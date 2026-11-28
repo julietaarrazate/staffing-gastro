@@ -448,6 +448,19 @@ function agenda2({ cj, b3, bT, dur, tango }) {
   { const x = nodo.gan(0); x.connect(abierto); env(x.gain, [[54.2, 0], [55.4, 0.02], [57.4, 0.012], [dur, 0]]); for (const f of [293.66, 440, 587.33, 739.99]) { const lp = nodo.filtro('lowpass', 1500, .5); lp.connect(x); osc('triangle', f, 54.2, dur, lp, (R() - .5) * 8); } }
 }
 
+// ---------- la vereda de La Vasca (prueba de fotos con profundidad): calle, pájaros, murmullo y la milonga bajita ----------
+export async function bandaVereda({ dur = 4.5, sr = 48000 } = {}) {
+  const bT = await bandaTango(dur, sr, [{ t0: 0, t1: dur, bpm: 124, modo: 'mayor', semilla: 9 }]);
+  const cj = caja(dur, sr, 99), { ac, R, nodo, cadena, env, tocar, osc, master } = cj, k = kit(cj, dur + 2);
+  const lp = nodo.filtro('lowpass', 420, .6), x = nodo.gan(0); cadena(lp, x, k.abierto); tocar(k.H.marron, 0, lp, { dura: dur }); env(x.gain, [[0, 0], [0.5, 0.13], [dur - 0.3, 0.12], [dur, 0]]);
+  k.zumbido(0.4, 2.6, 350, 1500, 0.09, k.abierto, 1.2);
+  { const g = nodo.gan(1), p = nodo.pan(-0.4); cadena(g, p, k.abierto); for (const [t, f] of [[0.7, 3600], [0.92, 4300], [2.4, 3900], [3.3, 4500]]) { const o = ac.createOscillator(), y = nodo.gan(0); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.3, t + 0.09); o.connect(y); y.connect(g); o.start(t); o.stop(t + 0.12); env(y.gain, [[t, 0], [t + 0.01, 0.03], [t + 0.1, 0]]); } }
+  const lejos = nodo.filtro('lowpass', 2200, 0.6); lejos.connect(k.salon); k.murmullo(0, dur, t => 0.7 * Math.min(1, t / 0.5) * Math.min(1, (dur - t) / 0.4), lejos, 12);
+  for (const t of [1.3, 2.9]) k.parciales(t, 3200 + R() * 600, [[1, 0.3, 0.4], [2.71, 0.12, 0.25]], k.salon, 0.08);
+  { const s = ac.createBufferSource(), g = nodo.gan(0), l = nodo.filtro('lowpass', 2600, .6); s.buffer = bT; cadena(s, l, g, master); s.start(0); env(g.gain, [[0, 0], [0.6, 0.35], [dur - 0.4, 0.35], [dur, 0]]); }
+  return await ac.startRendering();
+}
+
 // AudioBuffer → WAV de 24 bits
 export function wav(b) {
   const n = b.length, ch = b.numberOfChannels, sr = b.sampleRate, bps = 3, datos = n * ch * bps, ab = new ArrayBuffer(44 + datos), v = new DataView(ab);
