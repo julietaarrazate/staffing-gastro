@@ -163,7 +163,7 @@ export default function PushToggle() {
         Notificaciones push
       </span>
       {checking || loading ? (
-        <Spinner size={16} className="text-ink/40" />
+        <Spinner size={16} className="text-ink-mute" />
       ) : (
         <span
           className={

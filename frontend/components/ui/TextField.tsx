@@ -69,7 +69,7 @@ export default function TextField({
       {label && <span className="text-sm font-semibold text-ink/70">{label}</span>}
       <span className="relative flex items-center">
         {leftIcon && (
-          <span className="pointer-events-none absolute left-3.5 text-ink/40">{leftIcon}</span>
+          <span className="pointer-events-none absolute left-3.5 text-ink-mute">{leftIcon}</span>
         )}
         <input
           type={inputType}
@@ -101,7 +101,7 @@ export default function TextField({
             onClick={() => setReveal((v) => !v)}
             aria-label={reveal ? "Ocultar contraseña" : "Mostrar contraseña"}
             aria-pressed={reveal}
-            className="absolute right-2 flex h-10 w-10 items-center justify-center rounded-full text-ink/40 transition active:scale-90"
+            className="absolute right-2 flex h-10 w-10 items-center justify-center rounded-full text-ink-mute transition active:scale-90"
           >
             {reveal ? <EyeOffIcon size={18} /> : <EyeIcon size={18} />}
           </button>

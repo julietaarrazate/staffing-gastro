@@ -188,7 +188,7 @@ function StatChip({ children, onDark = false }: { children: React.ReactNode; onD
   return (
     <span
       className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${
-        onDark ? "bg-on-brand/10 text-on-brand/90" : "bg-surface text-ink/60"
+        onDark ? "bg-on-brand/10 text-on-brand/90" : "bg-surface text-ink-soft"
       }`}
     >
       {children}

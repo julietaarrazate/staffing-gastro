@@ -5,7 +5,8 @@ import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, sk
  * Buscar del comercio con la dirección suave (2026-11-21, ADR-0028,
  * docs/historial/2026-11-21-buscar-comercio-direccion-suave.md): el mapa es el
  * cielo con el título encima, los filtros de vidrio, los pines como teclas
- * blancas y cada persona en una fila suave; sin ámbar. Se mide renderizado, en
+ * blancas y cada persona en una fila suave; ningún botón ámbar (desde el
+ * 2026-11-28 las estrellas y el pin del local sí lo son). Se mide renderizado, en
  * claro y de noche. Reemplaza al spec de la dirección «con relieve».
  */
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
@@ -49,7 +50,7 @@ const contraste = (a: string, b: string) => {
 };
 
 for (const theme of ["light", "dark"] as const) {
-  test(`${theme}: título, filtros de vidrio y filas suaves sin relieve ni ámbar`, async ({ page }) => {
+  test(`${theme}: título, filtros de vidrio y filas suaves sin relieve; ámbar sólo en las estrellas`, async ({ page }) => {
     await buscar(page, theme);
     await expect(page.locator("main .estilo-suave, .estilo-suave").first()).toBeVisible();
     const panel = page.locator("aside");
@@ -89,8 +90,9 @@ for (const theme of ["light", "dark"] as const) {
     });
     expect(ambar).toBe(0);
 
-    // Las estrellas de la nota (en las filas y en los pines) no son el ámbar de
-    // `text-rating`: van en el azul de los links.
+    // Las estrellas de la nota (en las filas y en los pines) son el ámbar de
+    // `text-rating` desde el 2026-11-28 (eran azules): uno de los lugares fijos
+    // del ámbar. Ningún botón lleva ámbar (arriba).
     await expect(page.locator(".pin-nota svg").first()).toBeAttached();
     const estrellas = await page.evaluate(() => {
       const sonda = document.createElement("span");
@@ -104,7 +106,7 @@ for (const theme of ["light", "dark"] as const) {
       return { ambar, colores };
     });
     expect(estrellas.colores.length).toBeGreaterThan(4);
-    for (const c of estrellas.colores) expect(c).not.toBe(estrellas.ambar);
+    for (const c of estrellas.colores) expect(c).toBe(estrellas.ambar);
 
     // Todo lo escrito en las filas se lee contra la fila.
     const peor = await filas.evaluateAll((links) =>

@@ -38,10 +38,10 @@ export default function MessageBubble({
             : "burbuja-ajena rounded-bl-md bg-card ring-1 ring-line"
         }`}
       >
-        {author && <p className="mb-0.5 text-label font-semibold text-ink/50">{author}</p>}
+        {author && <p className="mb-0.5 text-label font-semibold text-ink-mute">{author}</p>}
         <div className="whitespace-pre-wrap break-words">{children}</div>
         {meta && (
-          <p className="burbuja-meta mt-1 flex items-center justify-end gap-1 text-label text-ink/45">
+          <p className="burbuja-meta mt-1 flex items-center justify-end gap-1 text-label text-ink-mute">
             {meta}
           </p>
         )}

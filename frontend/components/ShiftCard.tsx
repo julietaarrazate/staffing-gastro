@@ -46,7 +46,7 @@ const EnRouteMap = dynamic(() => import("@/components/employer/EnRouteMap"), {
 // de azul/amber sueltos (bug de la operadora: los turnos cancelados/
 // aceptados se veían iguales).
 const STATUS_COLORS: Record<string, string> = {
-  borrador: "bg-surface text-ink/60",
+  borrador: "bg-surface text-ink-soft",
   publicado: "bg-primary-tint text-primary-text",
   buscando_personal: "bg-primary-tint text-primary-text",
   asignado: "bg-primary-tint text-primary-text",
@@ -58,7 +58,7 @@ const STATUS_COLORS: Record<string, string> = {
   finalizado: "bg-success-tint text-success-text",
   pagado: "bg-success-tint text-success-text",
   cancelado: "bg-danger-tint text-danger-text",
-  no_cubierto: "bg-surface text-ink/60",
+  no_cubierto: "bg-surface text-ink-soft",
 };
 
 // El turno ya pasó (finalizado/pagado/cancelado/no_cubierto): no tiene
@@ -269,7 +269,7 @@ export default function ShiftCard({
             salían por el borde. Ahora bajan a la línea siguiente. */}
         <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
           <div>
-            <p className="font-mono text-label font-bold uppercase tracking-wide text-ink/45">
+            <p className="font-mono text-label font-bold uppercase tracking-wide text-ink-mute">
               Pago
             </p>
             {(() => {
@@ -287,7 +287,7 @@ export default function ShiftCard({
                     )}
                   </p>
                   {pay.note && (
-                    <p className="text-xs font-medium text-ink/60">
+                    <p className="text-xs font-medium text-ink-soft">
                       {pay.kind === "por_hora" && perspective === "employer"
                         ? "Se paga lo que reste desde que llegue el reemplazo"
                         : pay.note}
@@ -358,7 +358,7 @@ export default function ShiftCard({
             igual que el home y el detalle (DS v5.0). Sin la fila "1
             persona(s)": un turno es siempre una persona (ADR-0003). */}
         <p className="mt-3 flex items-center gap-1.5 text-sm text-ink/80">
-          <ClockIcon size={15} className="shrink-0 text-ink/50" />
+          <ClockIcon size={15} className="shrink-0 text-ink-mute" />
           <span>
             {/* A quien va a trabajar un turno reofrecido se le dice que ya
                 empezó; el comercio sigue viendo su horario. */}
@@ -368,7 +368,7 @@ export default function ShiftCard({
             {/* «Ya empezó · hasta las 23:00 · 4 h» mentiría: ya no son 4 h. */}
             {durationMin != null &&
               !(perspective === "worker" && shift.hourly_pay_amount != null) && (
-                <span className="text-ink/45"> · {formatDuration(durationMin)}</span>
+                <span className="text-ink-mute"> · {formatDuration(durationMin)}</span>
               )}
           </span>
         </p>
@@ -376,7 +376,7 @@ export default function ShiftCard({
         {/* La vestimenta es para quien va a trabajar: en el panel del
             comercio le repetía lo que él mismo escribió al publicar. */}
         {perspective === "worker" && shift.dress_code && (
-          <p className="mt-2 text-xs text-ink/65">Vestimenta: {shift.dress_code}</p>
+          <p className="mt-2 text-xs text-ink-soft">Vestimenta: {shift.dress_code}</p>
         )}
 
         {/* "Va en camino": sólo del lado del comercio, y sólo mientras el
@@ -416,7 +416,7 @@ export default function ShiftCard({
                 Última señal: {formatAgo(shift.en_route_at)}
               </p>
               {(shift.latitude == null || shift.longitude == null) && (
-                <p className="text-xs text-ink/60">
+                <p className="text-xs text-ink-soft">
                   Sin mapa: este turno no tiene la ubicación marcada.
                 </p>
               )}
@@ -476,7 +476,7 @@ export default function ShiftCard({
           <p className="mt-3 text-center">
             <Link
               href={reportShiftHref(shift.id)}
-              className="text-xs font-semibold text-ink/50 underline-offset-2 hover:text-ink hover:underline"
+              className="text-xs font-semibold text-ink-mute underline-offset-2 hover:text-ink hover:underline"
             >
               Reportar un problema
             </Link>

@@ -29,7 +29,7 @@ export default function PlanLimitModal({
       title={inactive ? "Activá tu plan para publicar" : "Llegaste al límite de tu plan"}
     >
       <div className="flex flex-col gap-4">
-        <p className="flex items-start gap-2 text-sm text-ink/60">
+        <p className="flex items-start gap-2 text-sm text-ink-soft">
           <AlertTriangleIcon size={18} className="mt-0.5 shrink-0 text-danger-text" />
           {message ?? "Alcanzaste el límite de turnos de tu plan actual."}
         </p>

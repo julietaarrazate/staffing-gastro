@@ -41,11 +41,11 @@ export default function CompareShiftsModal({
                 <p className="line-clamp-1 text-sm font-bold text-ink">
                   {shift.company_name ?? "Local"}
                 </p>
-                <p className="text-xs text-ink/50">{SKILL_LABELS[shift.position]}</p>
+                <p className="text-xs text-ink-mute">{SKILL_LABELS[shift.position]}</p>
 
                 <div className="mt-3 space-y-2.5 text-xs">
                   <div>
-                    <p className="text-label font-bold font-mono uppercase tracking-wide text-ink/40">Pago</p>
+                    <p className="text-label font-bold font-mono uppercase tracking-wide text-ink-mute">Pago</p>
                     <p className="text-base font-extrabold leading-tight text-primary-text">
                       {formatPayAmount(shift)}
                     </p>
@@ -53,7 +53,7 @@ export default function CompareShiftsModal({
                   {/* En un turno reofrecido el pago ya es por hora (U080). */}
                   {perHour !== null && payView(shift).kind !== "por_hora" && (
                     <div>
-                      <p className="text-label font-bold font-mono uppercase tracking-wide text-ink/40">
+                      <p className="text-label font-bold font-mono uppercase tracking-wide text-ink-mute">
                         Por hora
                       </p>
                       <p className="font-semibold text-ink">
@@ -62,13 +62,13 @@ export default function CompareShiftsModal({
                     </div>
                   )}
                   <div>
-                    <p className="text-label font-bold font-mono uppercase tracking-wide text-ink/40">Cuándo</p>
+                    <p className="text-label font-bold font-mono uppercase tracking-wide text-ink-mute">Cuándo</p>
                     <p className="font-medium leading-snug text-ink/80">
                       {formatShiftRange(shift.start_at, shift.end_at)}
                     </p>
                   </div>
                   <div>
-                    <p className="text-label font-bold font-mono uppercase tracking-wide text-ink/40">
+                    <p className="text-label font-bold font-mono uppercase tracking-wide text-ink-mute">
                       Distancia
                     </p>
                     <p className="font-medium text-ink/80">
@@ -77,7 +77,7 @@ export default function CompareShiftsModal({
                   </div>
                   {(shift.tips || shift.meal) && (
                     <div>
-                      <p className="text-label font-bold font-mono uppercase tracking-wide text-ink/40">
+                      <p className="text-label font-bold font-mono uppercase tracking-wide text-ink-mute">
                         Beneficios
                       </p>
                       <p className="font-medium text-ink/80">

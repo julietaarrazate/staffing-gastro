@@ -46,7 +46,7 @@ export default function PaginaAviso({
         <LogoGlyph size={40} color="var(--color-on-brand-label)" />
       </span>
       <h1 className="mt-6 font-display text-h1 font-medium text-ink">{titulo}</h1>
-      <p className="mt-2 max-w-sm text-body leading-relaxed text-ink/60">{texto}</p>
+      <p className="mt-2 max-w-sm text-body leading-relaxed text-ink-soft">{texto}</p>
       <div className="mt-7 flex w-full max-w-xs flex-col gap-2.5">
         {children}
         {principal && (

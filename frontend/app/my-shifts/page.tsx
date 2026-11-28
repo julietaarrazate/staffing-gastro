@@ -33,6 +33,7 @@ import dynamic from "next/dynamic";
 import {
   Button,
   CardSkeletons,
+  DibujoAlmanaque,
   EmptyState,
   ErrorState,
   Modal,
@@ -759,9 +760,10 @@ function MatchesContent() {
   };
   const sinNadaVisible = fuente.length > 0 && !fuente.some((f) => enLaVista(f.shift));
   const diaVacio = (
-    <p data-testid="dia-vacio" role="status" className="py-6 text-center text-body font-medium text-ink-soft">
-      {dia ? `Nada el ${diaEnPalabras(dia)}` : "Nada en esta semana"}
-    </p>
+    <div data-testid="dia-vacio" role="status" className="vacio-semana">
+      <DibujoAlmanaque />
+      <p className="text-body font-semibold text-ink">{dia ? `Nada el ${diaEnPalabras(dia)}` : "Nada en esta semana"}</p>
+    </div>
   );
   const vistos = shifts.filter(enLaVista);
   const activeShifts = vistos.filter((s) => !FINISHED_STATUSES.includes(s.status));
@@ -1062,7 +1064,7 @@ function MatchesContent() {
                           className={`absolute -right-2 -top-2 z-10 flex h-7 w-7 items-center justify-center rounded-full ring-2 ring-card transition disabled:opacity-40 ${
                             // Sin elegir va con borde azul: sobre la hoja, el
                             // círculo blanco no se veía.
-                            selected ? "bg-primary-text text-card" : "bg-card text-ink/40 ring-primary-text"
+                            selected ? "bg-primary-text text-card" : "bg-card text-ink-mute ring-primary-text"
                           }`}
                         >
                           {selected ? <CheckIcon size={14} /> : null}
@@ -1143,7 +1145,7 @@ function MatchesContent() {
         onClose={() => setConfirmWithdrawId(null)}
         title="¿Cancelar tu postulación?"
       >
-        <p className="text-sm text-ink/60">
+        <p className="text-sm text-ink-soft">
           El comercio ya no te va a ver como candidato para este turno. Si
           sigue abierto, podés volver a postularte más adelante.
         </p>
@@ -1173,7 +1175,7 @@ function MatchesContent() {
         onClose={() => setConfirmAction(null)}
         title={CONFIRM_COPY[lastConfirmPath].title}
       >
-        <p className="text-sm text-ink/60">
+        <p className="text-sm text-ink-soft">
           {confirmCopy(lastConfirmPath, lastConAviso)}
         </p>
         <div className="mt-4 flex justify-end gap-2">
@@ -1204,7 +1206,7 @@ function MatchesContent() {
         <div className="flex flex-col items-center text-center">
           <ShiftCoveredIllustration size={56} color="var(--color-primary-text)" />
           <h3 className="mt-3 text-xl font-extrabold tracking-tight text-ink">¡Turno confirmado!</h3>
-          <p className="mt-1 text-sm text-ink/60">Ya estás en la lista. Nos vemos en el turno.</p>
+          <p className="mt-1 text-sm text-ink-soft">Ya estás en la lista. Nos vemos en el turno.</p>
         </div>
         <div className="mt-5">
           <Button fullWidth onClick={() => setJustConfirmedId(null)}>

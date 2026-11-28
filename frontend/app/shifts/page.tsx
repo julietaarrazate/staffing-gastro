@@ -48,7 +48,7 @@ import { noShowConfirmCopy } from "@/lib/turno-reofrecido";
 import dynamic from "next/dynamic";
 import type { TourStep } from "@/components/GuidedTour";
 import { useTourPendiente } from "@/lib/use-tour-pendiente";
-import { Button, CardSkeletons, ErrorBanner, Modal, Skeleton, useToast } from "@/components/ui";
+import { Button, CardSkeletons, DibujoAlmanaque, ErrorBanner, Modal, Skeleton, useToast } from "@/components/ui";
 
 // Recorrido de una sola vez: se baja sólo si hay algo que mostrar.
 const GuidedTour = dynamic(() => import("@/components/GuidedTour"), { ssr: false });
@@ -673,9 +673,10 @@ function MyShiftsPanel() {
               (auditoría visual 2026-09-24, A3). Ahora dos familias de un
               turno cada una comparten fila, cada una con su título. */}
           {vistos.length === 0 && (
-            <p data-testid="dia-vacio" role="status" className="py-6 text-center text-body font-medium text-ink-soft">
-              {dia ? `Nada el ${diaEnPalabras(dia)}` : "Nada en esta semana"}
-            </p>
+            <div data-testid="dia-vacio" role="status" className="vacio-semana">
+              <DibujoAlmanaque />
+              <p className="text-body font-semibold text-ink">{dia ? `Nada el ${diaEnPalabras(dia)}` : "Nada en esta semana"}</p>
+            </div>
           )}
           <div
             data-testid="shifts-panel-list"
@@ -748,7 +749,7 @@ function MyShiftsPanel() {
         title="¿Marcar que no se presentó?"
       >
         {/* Qué pasa con el turno depende de cuánto horario le queda (U080). */}
-        <p className="text-sm text-ink/60">
+        <p className="text-sm text-ink-soft">
           {noShowShift
             ? noShowConfirmCopy(noShowShift)
             : "El turno se libera para volver a buscar personal y le va a impactar la reputación al trabajador. Esta acción queda registrada."}
@@ -782,7 +783,7 @@ function MyShiftsPanel() {
           </div>
         ) : (
           <>
-            <p className="text-sm text-ink/60">{cancelCopy.body}</p>
+            <p className="text-sm text-ink-soft">{cancelCopy.body}</p>
             {/* El costo va antes de confirmar y sólo cuando aplica (ADR-0007:
                 cancelar con el trabajador ya confirmado). */}
             {cancelCopy.lateCancellation && (
@@ -819,10 +820,10 @@ function MyShiftsPanel() {
             <Skeleton className="mt-2 h-4 w-2/3" />
           </div>
         ) : eventCopy.count === 0 ? (
-          <p className="text-sm text-ink/60">Este evento ya no tiene puestos para cancelar.</p>
+          <p className="text-sm text-ink-soft">Este evento ya no tiene puestos para cancelar.</p>
         ) : (
           <>
-            <p className="text-sm text-ink/60">{eventCopy.body}</p>
+            <p className="text-sm text-ink-soft">{eventCopy.body}</p>
             {eventCopy.lateCancellation && (
               <p className="mt-2 text-sm font-semibold text-ink">{eventCopy.lateCancellation}</p>
             )}
@@ -850,7 +851,7 @@ function MyShiftsPanel() {
         }}
         title="¿Ya le pagaste este turno?"
       >
-        <p className="text-sm text-ink/60">
+        <p className="text-sm text-ink-soft">
           Se le avisa {payingWorkerName ? `a ${payingWorkerName}` : "al trabajador"} que ya cobró
           este turno y no vas a poder deshacerlo.
         </p>

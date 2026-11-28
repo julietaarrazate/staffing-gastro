@@ -75,7 +75,7 @@ export default function SaveShiftButton({
       aria-label={isSaved ? "Quitar de guardados" : "Guardar para después"}
       aria-pressed={isSaved}
       className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-card shadow-sm transition active:scale-90 disabled:opacity-60 ${
-        isSaved ? "text-primary" : "text-ink/60"
+        isSaved ? "text-primary" : "text-ink-soft"
       } ${className}`}
     >
       <BookmarkIcon size={iconSize} filled={isSaved} />

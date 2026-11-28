@@ -150,7 +150,8 @@ test("admin con el alta de dos pasos pendiente: se sabe al abrir la sesión y no
 });
 
 // Con la barra flotante (2026-11-20, docs/historial/2026-11-20-barra-flotante-y-encabezado.md):
-// una píldora sin vidrio; lo activo es un óvalo celeste detrás del ícono, ya
+// una píldora sin vidrio; lo activo es un óvalo detrás del ícono (celeste hasta el
+// 2026-11-28, ámbar desde entonces), ya
 // sin la raya de 3 px de la dirección «con relieve». Los nombres de las
 // secciones se leen (4,5) y el óvalo se distingue del fondo, en claro y de noche.
 for (const theme of ["light", "dark"] as const) {
