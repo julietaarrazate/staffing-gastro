@@ -19,7 +19,9 @@ pantallas de la app (no a la landing):
   (7,6) y `/35` a `/55` a `text-ink-mute` (5,6; ya no llegaban a 4,5 con el
   negro). Desde `/70` siguen igual (4,8 o más).
 - **El «oído» crema:** `Logo sobreCielo` usa `.marca-crema` (la cara crema de
-  la letra fileteada, con borde y relieve azul hondo). Se suma al cielo del
+  la letra fileteada, con borde y relieve azul hondo) y crece de 30 a 44
+  (Julieta, al verlo: «¿no debería verse más grande?»; en la referencia ocupa
+  un cuarto del ancho y a 30 el trazo crema se perdía). Se suma al cielo del
   Perfil de quien trabaja y del comercio (`worker/PerfilTrabajador.tsx`,
   `company/PerfilComercio.tsx`), como en la referencia; en la compu sigue en la
   barra de arriba, plano y azul.

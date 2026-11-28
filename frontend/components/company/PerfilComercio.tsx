@@ -72,7 +72,7 @@ export default function PerfilComercio() {
             cielo, como en el Panel (la captura de referencia de Julieta,
             2026-11-28). En la compu está en la barra de arriba. */}
         <div className="mb-3 md:hidden">
-          <Logo size={30} sobreCielo />
+          <Logo size={44} sobreCielo />
         </div>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">

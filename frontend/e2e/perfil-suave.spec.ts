@@ -88,10 +88,13 @@ async function perfil(
 }
 
 /** Cuántos elementos a la vista están pintados de ámbar (fondo o degradé). */
+// Las estrellas son ámbar a propósito desde el 2026-11-28
+// (docs/design-system/marca-hoy.md, regla 2): no cuentan.
 async function ambares(page: Page) {
   return page.evaluate((fuente) => {
     const ambar = new RegExp(fuente);
     return [...document.querySelectorAll<HTMLElement>("main *, .estilo-suave *")].filter((el) => {
+      if (el.closest('svg.lucide-star, [aria-label$="de 5 estrellas"]')) return false;
       const cs = getComputedStyle(el);
       const r = el.getBoundingClientRect();
       return r.width > 0 && r.height > 0 && (ambar.test(cs.backgroundColor) || ambar.test(cs.backgroundImage) || ambar.test(cs.color));

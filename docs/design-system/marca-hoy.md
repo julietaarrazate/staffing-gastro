@@ -67,7 +67,7 @@ Buenos Aires, el papel de la comanda y el filete de los carteles de bodegón.
    - **sobre el cielo de la app** (Inicio, Panel y Perfil en el celular;
      `Logo sobreCielo`, desde el 2026-11-28) va **en crema**, la cara de la
      letra fileteada (`#FFF9DC` → `#F2DC9A`), con borde y relieve azul hondo
-     (`.marca-crema`), sin adornos;
+     (`.marca-crema`), sin adornos y a 44 (41 px de letra);
    - `cinta` («¡Oído!»): la comanda.
    **Los adornos tienen cuerpo** (Julieta, 2026-11-18: los de línea fina
    dorada «quedaron demasiado finos»; eligió sobre una prueba con tres

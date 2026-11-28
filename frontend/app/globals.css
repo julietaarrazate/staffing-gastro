@@ -3145,15 +3145,18 @@ body:has([data-landing]) main {
    azul hondo, para que se lea sobre el celeste (Julieta, 2026-11-28, con su
    captura de referencia; antes iba plano en la tinta del cielo). El crema
    sigue viviendo sólo adentro de la letra. Sobre blanco (la barra de la
-   compu) la palabra sigue plana en azul hondo. */
+   compu) la palabra sigue plana en azul hondo. Va a 44 (41 px de letra),
+   como en la referencia: a 30 se leía como una etiqueta y el trazo crema se
+   perdía en el celeste. */
 .marca-crema {
   color: #fff9dc;
   background: linear-gradient(180deg, #fff9dc 35%, #f2dc9a);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  -webkit-text-stroke: 1px #14456a;
-  filter: drop-shadow(1.5px 1.5px 0 #0f3a5b);
+  /* Borde y relieve en `em`: acompañan el tamaño (1,4 y 2 px a 41 px). */
+  -webkit-text-stroke: 0.035em #14456a;
+  filter: drop-shadow(0.05em 0.05em 0 #0f3a5b);
 }
 /* El botón redondo de vidrio sobre el cielo (volver). */
 .boton-vidrio {
