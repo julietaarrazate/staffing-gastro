@@ -44,3 +44,16 @@ lugar real ni ninguna marca.
 y cada versión se redibuja sola. Las personas como siluetas oscuras con un filo de
 luz cálida respetan la regla «manos, sombras, espaldas y luces» y no cuestan
 nada; quien llega por Oído es sólo su sombra en la vereda, como en la primera.
+
+**La exploración «Oído · La Vasca»:** Julieta pidió después un teaser realista de 40 s
+con su storyboard y sus imágenes (generadas por ella, para tener los derechos). El
+conector de video de ElevenLabs exige un plan pago, así que se hizo gratis y por código:
+cada foto se limpia (sin el reloj ni el cartel del storyboard: el cartel semitransparente
+se descuenta y el texto se rellena), se le calcula la profundidad con Depth Anything V2
+small (ONNX, local) y se vuelve una superficie con relieve por la que se mueve la cámara
+(`src/foto25.js`, `src/vasca.js`). Las pantallas de Oído se dibujan por código y se
+montan sobre los celulares de las fotos con una homografía; el mapa y los cierres usan el
+logo original con la curva inversa del revelado para que los colores salgan exactos. La
+banda (`bandaVasca`) sigue el estilo del teaser: golpes, barridos, la milonga que se
+corta y la resolución en re mayor. Las personas no se mueven: eso necesita un motor de
+video.
