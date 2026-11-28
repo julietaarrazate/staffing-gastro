@@ -253,20 +253,20 @@ function SupportContent() {
               <div className="min-w-0 text-sm">
                 {refInfo?.shift ? (
                   <>
-                    <p className="text-xs font-semibold text-ink/50">Turno que reportás</p>
+                    <p className="text-xs font-semibold text-ink-mute">Turno que reportás</p>
                     <p className="truncate font-semibold text-ink">{refInfo.shift.title}</p>
-                    <p className="text-ink/60">
+                    <p className="text-ink-soft">
                       {formatShiftDate(refInfo.shift.start_at)} · {formatShiftTime(refInfo.shift.start_at)}
                       {refInfo.shift.company_name ? ` · ${refInfo.shift.company_name}` : ""}
                     </p>
                   </>
                 ) : refInfo?.company ? (
                   <>
-                    <p className="text-xs font-semibold text-ink/50">Comercio que reportás</p>
+                    <p className="text-xs font-semibold text-ink-mute">Comercio que reportás</p>
                     <p className="truncate font-semibold text-ink">{refInfo.company.name}</p>
                   </>
                 ) : (
-                  <p className="text-ink/60">
+                  <p className="text-ink-soft">
                     No pudimos asociar el turno o comercio. Contanos igual qué pasó y lo vemos.
                   </p>
                 )}

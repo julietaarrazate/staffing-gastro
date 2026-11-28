@@ -356,7 +356,7 @@ function SubscriptionContent() {
               <div className="mt-3 flex flex-col gap-4">
                 {canCancelRenewal && (
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                    <p className="text-sm text-ink/60">
+                    <p className="text-sm text-ink-soft">
                       Si das de baja, no te recordamos más el pago y tu plan sigue hasta el final del mes ya
                       pagado.
                     </p>
@@ -367,7 +367,7 @@ function SubscriptionContent() {
                 )}
                 {withdrawalUntil && (
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                    <p className="text-sm text-ink/60">
+                    <p className="text-sm text-ink-soft">
                       Tenés hasta el {formatPlainDate(withdrawalUntil)} para arrepentirte de tu primer mes: te
                       devolvemos todo lo pagado.
                     </p>
@@ -391,18 +391,18 @@ function SubscriptionContent() {
           <div className="flex flex-col gap-4">
             {billing ? (
               <>
-                <p className="text-sm text-ink/60">
+                <p className="text-sm text-ink-soft">
                   Vas a pagar <strong>{formatArs(pendingPlan.price_ars)}</strong> por 30 días del plan{" "}
                   <strong>{pendingPlan.name}</strong>.
                 </p>
-                <p className="text-sm text-ink/60">
+                <p className="text-sm text-ink-soft">
                   En la compu te mostramos un QR para escanear con la app de Mercado Pago; en el celular se abre
                   la app. Podés pagar con dinero en cuenta, débito o transferencia. No es un débito automático:
                   cuando se acerque el vencimiento te avisamos para pagar de nuevo.
                 </p>
               </>
             ) : (
-              <p className="text-sm text-ink/60">
+              <p className="text-sm text-ink-soft">
                 ¿Confirmás el cambio al plan <strong>{pendingPlan.name}</strong> por{" "}
                 <strong>{formatArs(pendingPlan.price_ars)}/mes</strong>?
               </p>
@@ -430,7 +430,7 @@ function SubscriptionContent() {
         title={pendingAction === "baja" ? "¿Dar de baja tu plan?" : "¿Te arrepentís del plan?"}
       >
         <div className="flex flex-col gap-4">
-          <p className="text-sm text-ink/60">
+          <p className="text-sm text-ink-soft">
             {pendingAction === "baja"
               ? "Tu plan sigue activo hasta el final del mes que ya pagaste. Después no se renueva y no te pedimos más pagos. Podés volver a pagar cuando quieras."
               : "Cancelamos tu plan ahora mismo y le pedimos a Mercado Pago que te devuelva todo lo pagado. La devolución puede tardar unos días en verse en tu cuenta."}

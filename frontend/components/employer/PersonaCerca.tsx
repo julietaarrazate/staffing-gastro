@@ -71,8 +71,8 @@ export default function PersonaCerca({ worker }: { worker: WorkerMapResult }) {
           {worker.full_name}
         </p>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-          {/* Las estrellas en el azul de los links (`Estrellas` del Perfil), no
-              las ámbar de `RatingOrNew`: esta pantalla no lleva ámbar. */}
+          {/* Las estrellas de `Estrellas` del Perfil, en ámbar como en toda la
+              app (2026-11-28). */}
           {hasRating(worker.rating) ? (
             <>
               <Estrellas valor={worker.rating} size={13} />

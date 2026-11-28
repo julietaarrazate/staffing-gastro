@@ -62,7 +62,7 @@ export default function LateCancellations({
         <p className="text-sm font-semibold text-ink">
           {count === 1 ? "Cancelación tardía" : "Cancelaciones tardías"}
         </p>
-        <p className={suave ? "text-caption text-ink-soft" : "text-xs text-ink/50"}>
+        <p className={suave ? "text-caption text-ink-soft" : "text-xs text-ink-mute"}>
           Turnos que cancelaste con el trabajador ya confirmado.
         </p>
       </div>

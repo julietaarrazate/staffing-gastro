@@ -379,7 +379,7 @@ export default function BuscarPage() {
             onClick={() => setUrgentOnly((v) => !v)}
             className={chipClass(urgentOnly)}
           >
-            <FlameIcon size={14} /> Urgentes
+            <FlameIcon size={14} className="chip-icono-ambar" /> Urgentes
           </button>
           <button
             type="button"
@@ -387,7 +387,7 @@ export default function BuscarPage() {
             onClick={() => setSort((v) => (v === "pay" ? "nearby" : "pay"))}
             className={chipClass(sort === "pay")}
           >
-            <StarIcon size={14} filled /> Mejores pagos
+            <StarIcon size={14} filled className="chip-icono-ambar" /> Mejores pagos
           </button>
         </div>
 

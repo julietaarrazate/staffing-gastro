@@ -111,13 +111,13 @@ export default function CvUpload({
           campo de texto alternativo, no un único control fijo asociable —
           jsx-a11y/label-has-associated-control, TECH_DEBT.md F4. */}
       <p className="block text-sm font-medium text-ink/70">CV</p>
-      <p className="cv-ayuda mt-0.5 text-xs text-ink/50">
+      <p className="cv-ayuda mt-0.5 text-xs text-ink-mute">
         Opcional. Un CV le da más seguridad al comercio a la hora de elegir.
       </p>
 
       {isUploadedFile ? (
         <div className="campo mt-2 flex items-center gap-2.5 rounded-[var(--radius-input)] bg-surface px-3.5 py-2.5 ring-1 ring-line">
-          <FileTextIcon size={18} className="shrink-0 text-ink/50" />
+          <FileTextIcon size={18} className="shrink-0 text-ink-mute" />
           {onOpen ? (
             <button
               type="button"
@@ -144,7 +144,7 @@ export default function CvUpload({
             type="button"
             aria-label="Quitar CV"
             onClick={() => onChange(NO_CV)}
-            className="shrink-0 text-ink/40 hover:text-danger-text"
+            className="shrink-0 text-ink-mute hover:text-danger-text"
           >
             <TrashIcon size={16} />
           </button>
@@ -168,12 +168,12 @@ export default function CvUpload({
           {uploading ? (
             <span className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
           ) : (
-            <UploadIcon size={20} className="text-ink/40" />
+            <UploadIcon size={20} className="text-ink-mute" />
           )}
           <span className="text-sm font-medium text-ink/70">
             {uploading ? "Subiendo..." : "Arrastrá tu CV acá, o tocá para elegir un archivo"}
           </span>
-          <span className="text-xs text-ink/40">PDF, Word o foto, hasta 10MB</span>
+          <span className="text-xs text-ink-mute">PDF, Word o foto, hasta 10MB</span>
         </button>
       )}
       <input ref={inputRef} type="file" accept={ACCEPT} onChange={handleFileInput} className="hidden" />

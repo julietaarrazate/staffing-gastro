@@ -115,7 +115,7 @@ export default function SubscriptionStatusCard({
                 : `${turnos_usados_mes} de ${plural(max_turnos_mes, "turno usado", "turnos usados")}`}
           </span>
         </div>
-        {!conTope && <p className="mt-1 text-sm text-ink/60">{BETA_SIN_TOPE_TEXT}</p>}
+        {!conTope && <p className="mt-1 text-sm text-ink-soft">{BETA_SIN_TOPE_TEXT}</p>}
         {conTope && !unlimited && (
           <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-surface">
             <div

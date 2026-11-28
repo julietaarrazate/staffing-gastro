@@ -87,8 +87,9 @@ for (const theme of ["light", "dark"] as const) {
     await expect(otro).toHaveCSS("background-color", theme === "light" ? "rgb(255, 255, 255)" : "rgb(29, 40, 51)");
     const [altoElegido, altoOtro] = await Promise.all([elegido, otro].map((p) => p.evaluate((el) => el.getBoundingClientRect().height)));
     expect(altoElegido).toBeGreaterThan(altoOtro);
-    // Sin ámbar en el mapa: ni el pin, ni el punto de «estás acá».
-    await expect(page.locator(".puck-punto")).toHaveCSS("background-color", "rgb(42, 115, 163)");
+    // Los pines de los turnos no son ámbar; el punto de «estás acá» sí, desde
+    // el 2026-11-28 (el pin del mapa de la captura de referencia de Julieta).
+    await expect(page.locator(".puck-punto")).toHaveCSS("background-color", "rgb(217, 119, 6)");
 
     // La hoja: filas suaves, con el cielo donde no hay foto (no el cuadradito de color por rubro).
     const filas = page.locator(".mapa-hoja .mapa-turno");

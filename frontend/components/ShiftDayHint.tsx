@@ -62,8 +62,8 @@ export default function ShiftDayHint({
   }
 
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink/55">
-      <CalendarIcon size={13} className="text-ink/35" />
+    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-mute">
+      <CalendarIcon size={13} className="text-ink-mute" />
       {dia} · {formatShiftTime(iso)}
     </span>
   );

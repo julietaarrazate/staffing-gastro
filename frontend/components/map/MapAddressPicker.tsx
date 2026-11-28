@@ -192,14 +192,14 @@ export default function MapAddressPicker({
     <div className="flex flex-col gap-3">
       <div className="relative">
         <div className="foco-contenedor flex items-center gap-2 rounded-[var(--radius-input)] bg-card px-3.5 ring-1 ring-line">
-          <SearchIcon size={17} className="shrink-0 text-ink/40" />
+          <SearchIcon size={17} className="shrink-0 text-ink-mute" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Buscá la dirección de tu local"
             aria-label="Buscar dirección"
             data-foco-contenedor
-            className="min-h-[48px] w-full bg-transparent text-body text-ink outline-none placeholder:text-ink/40"
+            className="min-h-[48px] w-full bg-transparent text-body text-ink outline-none placeholder:text-ink-mute"
           />
           {status === "loading" && (
             <span className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-primary border-t-transparent" />
@@ -213,7 +213,7 @@ export default function MapAddressPicker({
                 setResults([]);
                 setStatus("idle");
               }}
-              className="shrink-0 text-ink/25 hover:text-ink/50"
+              className="shrink-0 text-ink/25 hover:text-ink-mute"
             >
               <XCircleIcon size={17} />
             </button>
@@ -229,7 +229,7 @@ export default function MapAddressPicker({
                   onClick={() => selectResult(result)}
                   className="flex w-full items-start gap-2 px-3.5 py-2.5 text-left text-sm hover:bg-surface"
                 >
-                  <MapPinIcon size={16} className="mt-0.5 shrink-0 text-ink/40" />
+                  <MapPinIcon size={16} className="mt-0.5 shrink-0 text-ink-mute" />
                   <span className="min-w-0">
                     <span className="block truncate font-medium text-ink">{result.address}</span>
                     {result.city && (

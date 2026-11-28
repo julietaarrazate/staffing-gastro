@@ -7,6 +7,7 @@ export { default as Spinner } from "./Spinner";
 export { default as Skeleton, CardSkeleton, CardSkeletons } from "./Skeleton";
 export { default as TextField } from "./TextField";
 export { default as EmptyState } from "./EmptyState";
+export { default as DibujoAlmanaque } from "./DibujoAlmanaque";
 export { default as ErrorBanner } from "./ErrorBanner";
 export { default as ErrorState, CARGA_FALLIDA_TITULO, CARGA_FALLIDA_TEXTO } from "./ErrorState";
 export { default as Sheet } from "./Sheet";

@@ -198,7 +198,7 @@ export default function CieloInicio({
           el chip baja a su renglón). */}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-5 md:gap-y-2">
         <span className="md:hidden">
-          <Logo size={30} sobreCielo />
+          <Logo size={44} sobreCielo />
         </span>
         <p className="order-last min-w-min basis-full break-words text-base font-semibold md:order-none md:flex-1 md:basis-0">
           {saludo}
