@@ -461,6 +461,66 @@ export async function bandaVereda({ dur = 4.5, sr = 48000 } = {}) {
   return await ac.startRendering();
 }
 
+// ---------- «Oído · La Vasca» (prueba realista, 40,5 s): golpes, barridos y destellos en los cortes, el caos y la resolución ----------
+export async function bandaVasca({ dur = 40.5, sr = 48000 } = {}) {
+  const bT = await bandaTango(dur, sr, [{ t0: 0, t1: 6.3, bpm: 120, modo: 'mayor', semilla: 21 }]);
+  const cj = caja(dur, sr, 4040), { ac, R, nodo, cadena, env, tocar, osc, master } = cj, k = kit(cj, dur + 2);
+  const { H, parciales, campana, nota, vibra, zumbido, granos, golpeGrave, murmullo, acorde, seco, cuarto, abierto, salon } = k;
+  const calle = (t0, t1, g) => { const lp = nodo.filtro('lowpass', 380, .6), x = nodo.gan(0); cadena(lp, x, abierto); tocar(H.marron, t0, lp, { desde: t0 % 20, dura: t1 - t0 + 0.1 }); env(x.gain, [[t0, 0], [t0 + 0.3, g], [t1 - 0.2, g], [t1, 0]]); };
+  const pajaros = (t0, t1) => { for (let t = t0 + 0.2; t < t1; t += 0.5 + R() * 0.9) { const f = 3300 + R() * 1300, o = ac.createOscillator(), y = nodo.gan(0); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.3, t + 0.08); o.connect(y); y.connect(abierto); o.start(t); o.stop(t + 0.11); env(y.gain, [[t, 0], [t + 0.01, 0.022], [t + 0.09, 0]]); } };
+  const chispa = (t0, t1, g, dest) => { const bp = nodo.filtro('bandpass', 5200, 0.8), x = nodo.gan(0); cadena(bp, x, dest); tocar(H.blanco, t0, bp, { desde: 0.1, dura: Math.min(2.8, t1 - t0) }); let t = t0; x.gain.setValueAtTime(0, t0); while (t < Math.min(t1, t0 + 2.8)) { t += 0.03 + R() * 0.05; x.gain.linearRampToValueAtTime(g * (0.4 + R() * 0.6), t); } x.gain.linearRampToValueAtTime(0, Math.min(t1, t0 + 2.8) + 0.05); if (t1 - t0 > 2.8) chispa(t0 + 2.8, t1, g, dest); };
+  const lejos = nodo.filtro('lowpass', 1600, 0.6); lejos.connect(salon);
+  // ---------- los cortes ----------
+  const barrido = t => { zumbido(t - 0.28, 0.5, 380, 3800, 0.2, seco, 0.8, 'blanco'); golpeGrave(t, 95, 48, 0.35, 0.28, seco); };
+  const corte = t => { golpeGrave(t, 75, 38, 0.9, 0.5, abierto); granos(t, t + 0.05, 300, 2000, 6000, 0.12, seco, 1.2, 0.02); };
+  const destello = t => { zumbido(t - 0.9, 0.95, 300, 6500, 0.16, abierto, 0.7, 'blanco'); golpeGrave(t, 110, 42, 1.4, 0.55, abierto); parciales(t, 2093, [[1, 0.3, 1.4], [2.41, 0.15, 0.9], [3.93, 0.08, 0.5]], abierto, 0.25); };
+  for (const t of [3.0, 6.0, 10.0, 22.0, 26.0, 28.0, 32.0]) barrido(t);
+  for (const t of [8.0, 12.0, 20.0, 38.0]) corte(t);
+  for (const t of [18.0, 35.0]) destello(t);
+  // ---------- 1. la vereda y el salón a pleno (0–6): calle, pájaros, la milonga del bodegón ----------
+  calle(0, 3.3, 0.12); pajaros(0, 3.0); zumbido(0.5, 2.4, 330, 1500, 0.08, abierto, 1.2);
+  murmullo(0, 6.1, t => (t < 3 ? 0.45 : 1.0) * Math.min(1, t / 0.5) * (t > 5.9 ? Math.max(0, (6.1 - t) / 0.2) : 1), salon, 61);
+  for (let i = 0; i < 12; i++) parciales(3.1 + R() * 2.7, 1500 + R() * 2600, [[1, 0.4, 0.2], [2.7, 0.2, 0.12]], salon, 0.06);
+  { const s = ac.createBufferSource(), g = nodo.gan(0), l = nodo.filtro('lowpass', 1200, .6); s.buffer = bT; cadena(s, l, g, master); s.start(0); env(g.gain, [[0, 0], [0.5, 0.3], [2.9, 0.32], [3.1, 0.5], [5.95, 0.5], [6.02, 0]]); env(l.frequency, [[0, 1100], [2.9, 1300], [3.1, 3600], [6.0, 3600]]); }
+  // ---------- 2. falta alguien (6–15): se corta la música, queda una tensión grave que sube, el tic-tac, la campanilla del pase ----------
+  golpeGrave(6.0, 55, 32, 2.2, 0.55, abierto); zumbido(5.3, 0.75, 4000, 300, 0.12, abierto, 0.8); // la caída
+  acorde(6.0, 15.2, [[73.42, -5], [110, 4], [155.56, 0], [103.83, 3]], [[6.0, 0], [6.6, 0.035], [12.0, 0.05], [14.8, 0.07], [15.05, 0]], [[6.0, 300], [12.0, 900], [15.0, 2600]], abierto);
+  { let t = 6.4, p = 0.55, n = 0; while (t < 15.0) { parciales(t, n % 2 ? 3100 : 2600, [[1, 0.5, 0.05], [2.3, 0.2, 0.03]], seco, 0.07, 0.001); p = Math.max(0.17, p * 0.95); t += p; n++; } }
+  murmullo(6.0, 12.0, t => 0.4 * Math.min(1, (t - 6) / 0.4), lejos, 62); chispa(6.0, 12.0, 0.02, salon);
+  parciales(8.35, 2850, [[1, 0.5, 1.6], [2.76, 0.18, 0.8], [5.4, 0.08, 0.4]], salon, 0.35, 0.001); // la campanilla del pase
+  granos(8.05, 8.12, 300, 1500, 4000, 0.12, seco, 1.4, 0.02); // la comanda contra el acero
+  vibra(10.5, 0.4, seco, 1.2); // el celular
+  for (const t of [12.55, 13.15, 13.75, 14.3]) { parciales(t, 1800, [[1, 0.35, 0.05], [2.2, 0.12, 0.03]], seco, 0.14, 0.001); granos(t, t + 0.01, 400, 3000, 6000, 0.05, seco, 1.5, 0.008); } // toques en la pantalla
+  nota(14.35, 1174.66, 0.18, abierto, 0.9); nota(14.5, 1567.98, 0.16, abierto, 1.1); // publicado
+  zumbido(14.45, 0.6, 500, 5200, 0.2, abierto, 0.8, 'blanco'); // nos metemos en la pantalla
+  // ---------- 3. el mapa (15–18): ondas que buscan, pulso grave, notas que se encienden ----------
+  for (let t = 15.15; t < 17.9; t += 0.75) { nota(t, 1046.5, 0.12, abierto, 1.6); nota(t + 0.01, 523.25, 0.08, abierto, 1.2); golpeGrave(t, 62, 45, 0.35, 0.22, seco); }
+  [[15.55, 880], [15.85, 1174.66], [16.15, 1318.51]].forEach(([t, f]) => nota(t, f, 0.14, abierto, 1.2)); nota(17.2, 1760, 0.2, abierto, 1.5); // aparecen los perfiles; se enciende el de 600 m
+  acorde(15.0, 18.1, [[146.83, -3], [220, 4], [293.66, 0], [329.63, 3]], [[15.0, 0], [15.6, 0.04], [17.8, 0.06], [18.05, 0]], [[15.0, 800], [17.9, 3000]], abierto);
+  // ---------- 4. la cocinera (18–22): el aviso, «Postularme», «¡Turno tomado!» ----------
+  calle(18.0, 22.0, 0.08); pajaros(18.2, 21.8);
+  nota(18.3, 1318.51, 0.24, seco, 0.9); nota(18.45, 1760, 0.2, seco, 1.2); vibra(18.3, 0.35, seco, 1.0); // la firma de Oído: el aviso
+  parciales(19.75, 1800, [[1, 0.35, 0.05]], seco, 0.16, 0.001); // toca «Postularme»
+  [[20.05, 1174.66], [20.17, 1479.98], [20.29, 1760]].forEach(([t, f]) => nota(t, f, 0.22, abierto, 1.4)); // ¡Turno tomado!
+  // ---------- 5. la resolución (20–35): re mayor con pulso, la bici, la llegada, la cocina, los platos ----------
+  const prog = [[146.83, 185, 220, 293.66], [110, 220, 277.18, 329.63], [123.47, 246.94, 293.66, 369.99], [98, 196, 246.94, 293.66]];
+  for (let n = 0, t = 20.0; t < 35.0; n++, t += 2.4) { const ch = prog[n % 4]; acorde(t, t + 2.5, ch.map((f, i) => [f, (i - 1.5) * 3]), [[t, 0], [t + 0.25, 0.04], [t + 2.2, 0.035], [t + 2.5, 0]], [[t, 1500], [t + 2.4, 2400]], abierto); }
+  for (let t = 20.0; t < 35.0; t += 0.6) golpeGrave(t, 70, 48, 0.3, 0.16, seco); // pulso
+  { const esc = [587.33, 659.25, 739.99, 880, 987.77]; for (let t = 22.0, i = 0; t < 35.0; t += 0.3, i++) nota(t, esc[(i * 2 + (i >> 3)) % 5], 0.045, abierto, 0.8); } // arpegio
+  { const vb = nodo.filtro('bandpass', 700, .45), vg = nodo.gan(0); cadena(vb, vg, abierto); tocar(H.pink, 22.0, vb, { desde: 3, dura: 4.1 }); env(vg.gain, [[22.0, 0], [22.4, 0.14], [25.6, 0.12], [26.0, 0]]); granos(22.1, 25.9, 16, 3300, 3900, 0.05, abierto, 3, 0.008); calle(22.0, 26.0, 0.07); } // la bici: viento y el piñón libre
+  { const bp = nodo.filtro('bandpass', 900, 5), x = nodo.gan(0); cadena(bp, x, abierto); const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(95, 26.1); for (let t = 26.1; t < 26.7; t += 0.05) o.frequency.linearRampToValueAtTime(85 + R() * 30, t); o.connect(bp); o.start(26.1); o.stop(26.8); env(x.gain, [[26.1, 0], [26.2, 0.08], [26.6, 0.04], [26.75, 0]]); } // la puerta
+  golpeGrave(26.9, 90, 60, 0.5, 0.22, seco); murmullo(26.0, 28.0, t => 0.5, lejos, 63); // el apretón de manos
+  chispa(28.0, 32.0, 0.05, cuarto); for (const t of [29.2, 30.7]) { zumbido(t, 0.55, 260, 1300, 0.14, cuarto, 0.6); golpeGrave(t, 70, 45, 0.3, 0.12, cuarto); } // la sartén y las llamaradas
+  for (let i = 0; i < 8; i++) parciales(28.2 + R() * 3.6, 1400 + R() * 2000, [[1, 0.4, 0.18]], cuarto, 0.06);
+  murmullo(32.0, 35.2, t => Math.min(1, (t - 32) / 0.3) * (t > 34.9 ? Math.max(0, (35.2 - t) / 0.3) : 1), salon, 64);
+  for (const t of [32.4, 32.55, 33.6]) parciales(t, 2400 + R() * 600, [[1, 0.35, 0.3], [2.6, 0.15, 0.15]], salon, 0.12);
+  // ---------- 6. el cierre (35–40,5): la pregunta, «Oído lo resuelve.», el logo con la campanita ----------
+  acorde(35.0, dur, [[146.83, 0], [220, 4], [293.66, -2], [369.99, 3], [440, -4]], [[35.0, 0], [35.5, 0.04], [38.0, 0.05], [39.6, 0.04], [dur, 0]], [[35.0, 900], [38.2, 3200], [dur, 1500]], abierto);
+  nota(36.0, 880, 0.18, abierto, 1.0); nota(36.02, 1318.51, 0.12, abierto, 1.0); // aparece la píldora
+  campana(38.05, 0.9, abierto); golpeGrave(38.05, 60, 36, 1.8, 0.4, abierto); // el logo
+  return await ac.startRendering();
+}
+
 // AudioBuffer → WAV de 24 bits
 export function wav(b) {
   const n = b.length, ch = b.numberOfChannels, sr = b.sampleRate, bps = 3, datos = n * ch * bps, ab = new ArrayBuffer(44 + datos), v = new DataView(ab);
