@@ -463,7 +463,10 @@ pasaron y no hay que reintroducir: [`BUGS.md`](./BUGS.md).
   abogada amiga; y el backend pasa a **Render Starter** (USD 7 por mes)
   antes del piloto, con todo lo demás en $0. Falta de Julieta: hacer la
   consulta con el cuestionario de la pestaña Lanzamiento de beta (antes del
-  4/12) y contratar Render Starter antes del piloto. Del lado del código, el
+  4/12) y contratar Render Starter antes del piloto (al hacerlo, cambiar
+  también `plan: free` en `render.yaml` en un PR: el servicio lo maneja el
+  Blueprint y una sincronización puede devolverlo al plan gratis, como el
+  archivo advierte para CORS). Del lado del código, el
   origen de cada alta ya se guarda y se ve en Administración → Métricas,
   «Altas por origen» (enlaces con `?ref=`, `utm_source` y `utm_campaign`;
   [historial](./historial/2026-11-18-origen-de-cada-alta.md)), y la serie
@@ -505,7 +508,13 @@ pasaron y no hay que reintroducir: [`BUGS.md`](./BUGS.md).
   refresh token, TECH_DEBT S1) y `GEMINI_API_KEY` (sin ella, "Describí el
   turno" y el asistente responden 503 con un mensaje claro).
 - **Ensayar un restore de Neon** antes de depender del backup con usuarios
-  reales.
+  reales. Lo puede hacer una sesión con el conector de Neon (rama en un
+  momento del pasado, comparar conteos, borrarla) con el «sí» de Julieta, porque
+  lee producción; de paso, anotar cuántas horas hacia atrás deja volver el plan gratis.
+- **Medir los números reales** (pedidos por minuto, latencia p95, push que
+  fallan) con el conector de Render: falta que Julieta diga qué espacio de
+  trabajo usar. Con eso se decide cuándo pasar de Starter a la máquina siguiente
+  (diagnóstico de escalado, `historial/2026-11-28-reintentos-de-push.md`).
 - **Confirmar tres afirmaciones del video "historia de marca"** antes de
   publicarlo: "este año en Palermo", "nace en Buenos Aires" y el "¡oído!" de
   cocina como origen del nombre (`marketing/videos/historia-de-marca.md`).

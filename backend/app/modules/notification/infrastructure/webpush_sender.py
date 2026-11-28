@@ -4,11 +4,30 @@
 debajo); se corre en threadpool (`asyncio.to_thread`) para no bloquear el
 loop async del proceso — mismo motivo que cualquier adaptador infra que
 envuelve una librería síncrona en este proyecto.
+
+Reintentos: se reintenta solo lo que puede pasar solo (timeout o error de
+conexión, y estados 429/500/502/503/504 del servicio push), hasta 3 intentos
+en total, con espera exponencial de 1 s y 2 s multiplicada por un jitter en
+[0.5, 1.5]. Un 429 con `Retry-After` en segundos (hasta 5) espera eso; si pide
+más, no se reintenta. Motivo: el aviso de «turno cerca tuyo» es urgente y un
+503 pasajero lo dejaba perdido. Cualquier otro fallo no se reintenta. La cola
+durable queda para cuando haya datos de pérdidas que la justifiquen.
+
+Si el proveedor entregó pero respondió 5xx o hubo timeout de lectura, el
+reintento podría mostrar el aviso dos veces: por eso cada llamada a `send`
+genera un único `tag` (va en el payload y se reusa en todos sus reintentos), y
+el service worker lo usa como `tag` de la notificación, así el celular
+reemplaza en silencio en vez de apilar. Un `SSLError` no es pasajero: no se
+reintenta.
 """
 
 import asyncio
 import json
 import logging
+import random
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from uuid import uuid4
 
 from app.core.config import Settings
 from app.modules.notification.domain.entities import PushSubscription
@@ -20,14 +39,54 @@ logger = logging.getLogger(__name__)
 
 _PUSH_TIMEOUT_SECONDS = 10
 
+_MAX_INTENTOS = 3
+_BACKOFF_BASE_SECONDS = 1.0
+_JITTER_MIN = 0.5
+_JITTER_MAX = 1.5
+_STATUS_REINTENTABLES = frozenset({429, 500, 502, 503, 504})
+# Tope de espera por `Retry-After`: más que esto no vale la pena retener la
+# tarea (el apagado cancela las pendientes a los 10 s).
+_RETRY_AFTER_MAX_SECONDS = 5
+
+
+@dataclass(frozen=True)
+class _IntentoPush:
+    """Resultado interno de un intento: el del puerto, más si conviene
+    reintentar, cuánto pidió esperar el servicio y qué falló (para el log)."""
+
+    resultado: PushSendResult
+    reintentable: bool = False
+    retry_after: int | None = None
+    motivo: str = ""
+
+
+def _parsear_retry_after(valor: object) -> int | None:
+    """`Retry-After` en segundos enteros; una fecha HTTP u otro valor → None."""
+    if not isinstance(valor, str):
+        return None
+    valor = valor.strip()
+    # Largo acotado: un header gigante no debe llegar a `int()`.
+    if len(valor) > 4:
+        return None
+    return int(valor) if valor.isascii() and valor.isdigit() else None
+
 
 class WebPushSender(PushSender):
     """Adaptador real: envía la notificación al servicio push del navegador
     (Chrome/Firefox/Edge) cifrada con las claves de la suscripción, firmada
     con las claves VAPID del servidor."""
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        *,
+        dormir: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        jitter: Callable[[float, float], float] = random.uniform,
+    ) -> None:
         self._settings = settings
+        # Inyectables para que los tests no esperen de verdad.
+        self._dormir = dormir
+        self._jitter = jitter
 
     async def send(
         self,
@@ -49,17 +108,50 @@ class WebPushSender(PushSender):
                 subscription.user_id,
             )
             return PushSendResult.GONE
-        try:
-            return await asyncio.to_thread(self._send_sync, subscription, title, body, url, policy)
-        except Exception:
-            # Defensa en profundidad: aunque `_send_sync` ya atrapa sus
-            # propios errores, un fallo inesperado acá tampoco debe
-            # propagarse (contrato del puerto: nunca lanza).
-            logger.exception(
-                "WebPushSender: fallo inesperado enviando push (user_id=%s)",
+        # Un solo tag por llamada, igual en cada reintento (ver docstring).
+        tag = f"staffya-{uuid4().hex}"
+        intento = 1
+        while True:
+            try:
+                resultado = await asyncio.to_thread(
+                    self._send_sync, subscription, title, body, url, tag, policy
+                )
+            except Exception:
+                # Defensa en profundidad: aunque `_send_sync` ya atrapa sus
+                # propios errores, un fallo inesperado acá tampoco debe
+                # propagarse (contrato del puerto: nunca lanza).
+                logger.exception(
+                    "WebPushSender: fallo inesperado enviando push (user_id=%s)",
+                    subscription.user_id,
+                )
+                return PushSendResult.FAILED
+            if not resultado.reintentable:
+                return resultado.resultado
+            espera = self._espera_antes_de_reintentar(intento, resultado.retry_after)
+            if intento >= _MAX_INTENTOS or espera is None:
+                logger.warning(
+                    "WebPushSender: se rinde tras %s intento(s) (%s, user_id=%s)",
+                    intento,
+                    resultado.motivo,
+                    subscription.user_id,
+                )
+                return PushSendResult.FAILED
+            logger.info(
+                "WebPushSender: reintento (%s, intento %s de %s, user_id=%s)",
+                resultado.motivo,
+                intento,
+                _MAX_INTENTOS,
                 subscription.user_id,
             )
-            return PushSendResult.FAILED
+            await self._dormir(espera)
+            intento += 1
+
+    def _espera_antes_de_reintentar(self, intento: int, retry_after: int | None) -> float | None:
+        """Segundos a esperar, o None si el servicio pide esperar demasiado."""
+        if retry_after is not None:
+            return float(retry_after) if retry_after <= _RETRY_AFTER_MAX_SECONDS else None
+        base = _BACKOFF_BASE_SECONDS * (2 ** (intento - 1))
+        return base * self._jitter(_JITTER_MIN, _JITTER_MAX)
 
     def _send_sync(
         self,
@@ -67,8 +159,10 @@ class WebPushSender(PushSender):
         title: str,
         body: str,
         url: str,
+        tag: str,
         policy: PushPolicy,
-    ) -> PushSendResult:
+    ) -> _IntentoPush:
+        import requests
         from pywebpush import WebPushException, webpush
 
         try:
@@ -80,7 +174,7 @@ class WebPushSender(PushSender):
                         "auth": subscription.auth_key,
                     },
                 },
-                data=json.dumps({"title": title, "body": body, "url": url}),
+                data=json.dumps({"title": title, "body": body, "url": url, "tag": tag}),
                 vapid_private_key=self._settings.vapid_private_key,
                 vapid_claims={"sub": f"mailto:{self._settings.vapid_contact_email}"},
                 # Sin timeout, un servicio que no responde dejaba un hilo del
@@ -93,7 +187,17 @@ class WebPushSender(PushSender):
                 ttl=policy.ttl_seconds,
                 headers={"Urgency": policy.urgency.value},
             )
-            return PushSendResult.SENT
+            return _IntentoPush(PushSendResult.SENT)
+        except requests.exceptions.SSLError as exc:
+            # Subclase de ConnectionError pero no es pasajero: no se reintenta.
+            logger.warning(
+                "WebPushSender: error TLS, no se reintenta (user_id=%s): %s",
+                subscription.user_id,
+                type(exc).__name__,
+            )
+            return _IntentoPush(PushSendResult.FAILED)
+        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as exc:
+            return _IntentoPush(PushSendResult.FAILED, reintentable=True, motivo=type(exc).__name__)
         except WebPushException as exc:
             status_code = getattr(exc.response, "status_code", None)
             if status_code in (404, 410):
@@ -102,11 +206,22 @@ class WebPushSender(PushSender):
                     status_code,
                     subscription.user_id,
                 )
-                return PushSendResult.GONE
+                return _IntentoPush(PushSendResult.GONE)
+            if status_code in _STATUS_REINTENTABLES:
+                retry_after = None
+                if status_code == 429:
+                    headers = getattr(exc.response, "headers", None) or {}
+                    retry_after = _parsear_retry_after(headers.get("Retry-After"))
+                return _IntentoPush(
+                    PushSendResult.FAILED,
+                    reintentable=True,
+                    retry_after=retry_after,
+                    motivo=f"status={status_code}",
+                )
             logger.warning(
                 "WebPushSender: fallo del proveedor (status=%s, user_id=%s): %s",
                 status_code,
                 subscription.user_id,
                 exc,
             )
-            return PushSendResult.FAILED
+            return _IntentoPush(PushSendResult.FAILED)
