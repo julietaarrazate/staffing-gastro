@@ -14,7 +14,7 @@ import { ChevronLeftIcon, ChevronRightIcon, StarIcon } from "@/components/icons"
 
 export function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="px-1 text-xs font-semibold font-mono uppercase tracking-wide text-ink/40">
+    <p className="px-1 text-xs font-semibold font-mono uppercase tracking-wide text-ink-mute">
       {children}
     </p>
   );
@@ -26,7 +26,7 @@ export function SubpageHeader({ title }: { title: string }) {
     <>
       <Link
         href="/profile"
-        className="inline-flex items-center gap-1 text-sm font-semibold text-ink/50 hover:text-ink"
+        className="inline-flex items-center gap-1 text-sm font-semibold text-ink-mute hover:text-ink"
       >
         <ChevronLeftIcon size={16} /> Perfil
       </Link>
@@ -84,9 +84,10 @@ export function FilaSuave({
   );
 }
 
-/** Las cinco estrellas de una nota, en el azul de los links: el ámbar de
- * `StarRating` sumaba un segundo ámbar a la pantalla. Sólo se leen: la nota
- * va en `aria-label`. */
+/** Las cinco estrellas de una nota, en ámbar (`text-rating`, desde el
+ * 2026-11-28: las estrellas son uno de los lugares del ámbar en la captura de
+ * referencia de Julieta; antes iban en el azul de los links). Sólo se leen: la
+ * nota va en `aria-label`. */
 export function Estrellas({ valor, size = 16 }: { valor: number; size?: number }) {
   const llenas = Math.round(valor);
   return (
@@ -94,7 +95,7 @@ export function Estrellas({ valor, size = 16 }: { valor: number; size?: number }
       role="img"
       // La nota tal cual, no las estrellas llenas: 4,5 se dibuja con cinco.
       aria-label={`${formatDecimal1(valor).replace(",0", "")} de 5 estrellas`}
-      className="flex items-center gap-0.5 text-primary-text"
+      className="flex items-center gap-0.5 text-rating"
     >
       {[1, 2, 3, 4, 5].map((n) => (
         <StarIcon key={n} size={size} filled={n <= llenas} className={n <= llenas ? "" : "opacity-30"} />

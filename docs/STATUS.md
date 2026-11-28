@@ -528,6 +528,11 @@ El detalle de cada env var, y cuáles ya están cargadas, está en `CLAUDE.md`,
   celeste (v6) el 2026-10-09. La fuente de verdad es
   [`design-system/`](./design-system/README.md); `design/COLOR_SYSTEM.md` y
   `design/TYPOGRAPHY_SYSTEM.md` son históricos.
+- **El ámbar en lugares fijos y la letra azul marino** (Julieta, 2026-11-28,
+  con su captura de referencia): el «oído» crema sobre el cielo, la tinta de la
+  app `#0F3A5B` y el ámbar en la acción principal, el «+», la pestaña activa, el
+  día marcado, las estrellas y el pin del mapa. Lista completa en
+  [`design-system/marca-hoy.md`](./design-system/marca-hoy.md), regla 2.
 - **La app no se oscurece sola.** "Sistema" resuelve a claro; el oscuro es
   elección explícita.
 - **`quantity` = 1** por turno (ADR-0003). Multi-asignación, sólo con un ADR

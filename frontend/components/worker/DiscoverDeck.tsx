@@ -62,7 +62,7 @@ export default function DiscoverDeck({
           <h2 id="discover-title" className="font-display text-h2 font-medium text-ink">
             Descubrir rápido
           </h2>
-          <p className="text-xs text-ink/55">Deslizá para ver más turnos y postulate al que elijas.</p>
+          <p className="text-xs text-ink-mute">Deslizá para ver más turnos y postulate al que elijas.</p>
         </div>
         <button
           type="button"

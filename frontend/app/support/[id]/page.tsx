@@ -161,7 +161,7 @@ export default function SupportTicketPage() {
       </div>
 
       {isAdmin && ticket.opened_by && (
-        <p className="mt-3 text-sm text-ink/60">
+        <p className="mt-3 text-sm text-ink-soft">
           Abierto por{" "}
           <Link
             href={`/admin/personas/${ticket.opened_by.user_id}`}
@@ -257,7 +257,7 @@ export default function SupportTicketPage() {
                 </Button>
               </div>
               {suggestion && (
-                <p className="mt-2 text-sm text-ink/60">{suggestion.summary}</p>
+                <p className="mt-2 text-sm text-ink-soft">{suggestion.summary}</p>
               )}
               {suggestion && (
                 // De dónde sale el criterio: cada ticket que se cierra con una
@@ -277,7 +277,7 @@ export default function SupportTicketPage() {
             </div>
           )}
           {isAdmin && isClosed && (
-            <p className="text-sm text-ink/60">
+            <p className="text-sm text-ink-soft">
               Este ticket está cerrado. Si le escribís, se reabre y la persona puede contestar.
             </p>
           )}
@@ -311,7 +311,7 @@ export default function SupportTicketPage() {
         </p>
       )}
       <Modal open={confirmClose} onClose={() => setConfirmClose(false)} title="¿Cerrar este ticket?">
-        <p className="text-sm text-ink/60">
+        <p className="text-sm text-ink-soft">
           {isAdmin
             ? "La persona ya no va a poder contestar. Podés reabrirlo cuando quieras."
             : "Ya no vas a poder escribir en este ticket. Si necesitás algo más, vas a tener que abrir uno nuevo."}

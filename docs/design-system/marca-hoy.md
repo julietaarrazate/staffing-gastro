@@ -1,6 +1,6 @@
 # La marca hoy (ficha corta)
 
-> Estado al **2026-11-18** (letra Shrikhand e ícono «el pinche con oído»; la landing «con convicción» es del 2026-11-13). Una página para arrancar sin leer el historial.
+> Estado al **2026-11-28** (el reparto del ámbar y el «oído» crema en la app; letra Shrikhand e ícono «el pinche con oído» del 2026-11-18; la landing «con convicción» es del 2026-11-13). Una página para arrancar sin leer el historial.
 > Cómo habla la app (avisos, vacíos, mails) y dónde va el pinche: [`voz.md`](./voz.md) (2026-11-28).
 > Brand system navegable para el diseñador (colores en los dos temas,
 > tipografía, piezas y logos en vector): https://claude.ai/artifact/J8s5yUUpW3Ufz2hbWKYYns
@@ -31,12 +31,25 @@ Buenos Aires, el papel de la comanda y el filete de los carteles de bodegón.
    etiquetas ni textos grises que repitan la imagen. Vale también para lo que
    se anima: un solo movimiento por sección (Julieta, 2026-11-13: "llamativa
    pero clara").
-2. **Un solo ámbar por pantalla** (`--color-primary` `#D97706`, letra en
-   tinta): la acción principal. Links, chips, avatares, íconos de rubro y
-   pestaña activa van en celeste con azul hondo `#1C5478`. Lo "actual" de un
-   indicador (el paso del `ShiftLifecycleStepper`, el círculo de comparar) es
-   `bg-primary-text text-card`, nunca `bg-primary`. Un botón desactivado no usa
-   opacidad: `surface` + `ink-mute` (`Button`: `primary`, `surface` y `ghost`).
+2. **Un solo acento: el ámbar** (`--color-primary` `#D97706`, letra en
+   tinta), en lugares fijos (Julieta, 2026-11-28, con su captura de
+   referencia: «hoy está todo muy monocromático, sin contraste ni acentos»):
+   la acción principal de la pantalla, el «+» de «Publicar turno», la pestaña
+   activa de la barra (ícono y nombre en `#B45309` sobre un tinte ámbar), el
+   día marcado de la tira de la semana (hoy, o el día elegido: aro y número en
+   ámbar), las estrellas de una nota (`text-rating`, `Estrellas`), el pin del
+   origen en el mapa (el local, o dónde estás) y el del local en el mapa chico,
+   los íconos de «Urgentes» y «Mejores pagos» de Buscar turnos y los trazos de
+   los dibujos de los vacíos (`ui/DibujoAlmanaque`, el almanaque con tildes de
+   «Nada en esta semana»; en `EmptyState`, el ícono va sobre una tecla celeste
+   con esos trazos al costado). Nada más:
+   links, chips, avatares e íconos de rubro siguen en celeste con azul hondo
+   `#1C5478`. **La letra de la app es azul marino** (`--color-ink` `#0F3A5B`,
+   la tinta del cielo; era negra) sobre tarjetas claras; la landing conserva
+   el negro. Lo "actual" de un indicador (el paso del
+   `ShiftLifecycleStepper`, el círculo de comparar) es `bg-primary-text
+   text-card`, nunca `bg-primary`. Un botón desactivado no usa opacidad:
+   `surface` + `ink-mute` (`Button`: `primary`, `surface` y `ghost`).
 3. **La marca es una sola: el «oído» en Shrikhand**, gorda e inclinada como la
    letra fantasía del fileteado (desde el 2026-11-17; antes Sancreek, que se
    iba al Far West y se parecía a la letra de otra marca del rubro). Fileteada en
@@ -47,11 +60,15 @@ Buenos Aires, el papel de la comanda y el filete de los carteles de bodegón.
      sobre las nubes, sólo lo legal y el ©. Desde el 2026-11-18 (antes iba
      gigante y cortada por el borde, con el Sol de Mayo detrás: Julieta, «queda
      raro ese oído cortado»);
-   - en el **encabezado de la landing y de la app** va la misma letra, **plana
-     y en azul hondo** (`.landing-marca` desde el 2026-11-13; `components/Logo.tsx`
-     desde el 2026-11-17, celeste en oscuro): con el relieve y el dorado
-     chocaba con el resto, que es liso. El fileteado completo se ve una sola
-     vez, al cierre;
+   - en el **encabezado de la landing y de la barra de la compu** va la misma
+     letra, **plana y en azul hondo** (`.landing-marca` desde el 2026-11-13;
+     `components/Logo.tsx` desde el 2026-11-17, celeste en oscuro): con el
+     relieve y el dorado chocaba con el resto, que es liso. El fileteado
+     completo se ve una sola vez, al cierre;
+   - **sobre el cielo de la app** (Inicio, Panel y Perfil en el celular;
+     `Logo sobreCielo`, desde el 2026-11-28) va **en crema**, la cara de la
+     letra fileteada (`#FFF9DC` → `#F2DC9A`), con borde y relieve azul hondo
+     (`.marca-crema`), sin adornos y a 44 (41 px de letra);
    - `cinta` («¡Oído!»): la comanda.
    **Los adornos tienen cuerpo** (Julieta, 2026-11-18: los de línea fina
    dorada «quedaron demasiado finos»; eligió sobre una prueba con tres
@@ -144,7 +161,7 @@ capa). Lo cuida `frontend/e2e/un-solo-foco.spec.ts`.
 | Lienzo | `#F8FBFC` | `#0D131A` |
 | Tarjeta | `#FFFFFF` | `#151D26` |
 | Recesado | `#E5EEF1` | `#1C2631` |
-| Tinta / suave / apagada | `#111111` / `#4B5563` / `#686572` | `#EEF3F6` / `#A9B6C2` / `#8494A3` |
+| Tinta / suave / apagada (la tinta clara es azul marino desde el 2026-11-28; la landing sigue en `#111111`) | `#0F3A5B` / `#4B5563` / `#686572` | `#EEF3F6` / `#A9B6C2` / `#8494A3` |
 | Celeste / fuerte / tinte | `#C4E3ED` / `#9AC9E7` / `#DEECF0` | velo celeste 12–14 % / `#9AC9E7` |
 | Azul hondo (links, letra sobre celeste) | `#1C5478` | `#9AC9E7` |
 | Ámbar (acción) / como texto | `#D97706` / `#B45309` | `#D97706` / `#E8920F` |

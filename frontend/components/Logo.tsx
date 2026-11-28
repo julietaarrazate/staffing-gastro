@@ -11,8 +11,9 @@
  *   (`public/logo-mark.svg`) es la de los íconos grandes de la app
  *   (`scripts/build-icons.mjs`).
  * - `Logo` (default): la palabra «oído» plana en Shrikhand, en azul hondo
- *   (celeste en oscuro), como el encabezado de la landing. Sin la palabra,
- *   el ícono.
+ *   (celeste en oscuro), como el encabezado de la landing. Sobre el cielo
+ *   (`sobreCielo`, desde el 2026-11-28) va en crema con borde y relieve azul
+ *   hondo (`.marca-crema`). Sin la palabra, el ícono.
  */
 export function LogoGlyph({ size = 28, color = "#fff" }: { size?: number; color?: string }) {
   // Por debajo de 24 px la silueta entera del pinche no se lee: va la «o» sola.
@@ -51,8 +52,8 @@ export default function Logo({
 }: {
   size?: number;
   withWordmark?: boolean;
-  /** Sobre el cielo de una pantalla: toma la tinta del cielo (blanca en el
-   *  cielo hondo) en vez del azul hondo de la marca. */
+  /** Sobre el cielo de una pantalla: la letra crema con borde azul hondo
+   *  (`.marca-crema`) en vez del azul hondo plano. */
   sobreCielo?: boolean;
 }) {
   if (!withWordmark) return <LogoMark size={size} />;
@@ -60,7 +61,7 @@ export default function Logo({
     <span
       role="img"
       aria-label="Oído"
-      className={`inline-block font-oido leading-none ${sobreCielo ? "" : "text-primary-text"}`}
+      className={`inline-block font-oido leading-none ${sobreCielo ? "marca-crema" : "text-primary-text"}`}
       style={{ fontSize: Math.round(size * 0.93), paddingTop: Math.round(size * 0.08) }}
     >
       oído

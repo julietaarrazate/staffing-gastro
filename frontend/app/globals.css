@@ -153,14 +153,12 @@
   --color-accent: #a78bfa;
   --color-accent-tint: #ede9fe; /* superficie pálida del acento */
   --color-accent-text: #6d47d9; /* violeta como texto sobre claro (AA) */
-  /* Estrella de calificación (auditoría de colores crudos, rediseño 2026-09):
-     mismo `amber-400` de Tailwind que ya usaban por igual StarRating,
-     Rating, WorkerGameCard y WorkerMarker — se formaliza como token en vez
-     de 4 clases crudas idénticas. No es un acento de marca (no compite con
-     naranja/manteca/cielo): es la convención universal de "estrella
-     dorada" para una calificación, ninguna tinta de la paleta cálida la
-     reemplaza sin perder legibilidad como rating. */
-  --color-rating: #fbbf24;
+  /* Estrella de calificación (token desde la auditoría de colores crudos de
+     2026-09; era el `amber-400` #fbbf24, que la landing conserva). Desde el
+     2026-11-28 es el ámbar de la marca, #d97706 (3,2 sobre blanco; un gráfico
+     pide 3): las estrellas son uno de los lugares fijos del ámbar
+     (docs/design-system/marca-hoy.md, regla 2), con `Estrellas` del Perfil. */
+  --color-rating: #d97706;
   --color-ink: #111111; /* Text/Primary (board v5.0) — genera text-ink, bg-ink, etc. */
   /* Text/Secondary y Text/Muted del board (#4B5563 / #7C8A9A). Generan
      text-ink-soft / text-ink-mute. Conviven con los usos existentes de
@@ -617,6 +615,16 @@
   color: color-mix(in srgb, var(--color-ink) 70%, transparent);
 }
 
+/* La landing y `/historia` (siempre claras, con `data-theme="light"` en su
+   raíz) conservan la tinta negra y la estrella dorada: el azul marino y las
+   estrellas ámbar son de la app (2026-11-28).
+   Pesa más que `:root[data-theme="dark"] [data-theme="light"]`. */
+:root .estilo-relieve.estilo-relieve[data-theme="light"] {
+  --foreground: #111111;
+  --color-ink: #111111;
+  --color-rating: #fbbf24;
+}
+
 /* Forzado a claro: los tokens de :root ya son claros; sólo hay que asegurar
    que el navegador pinte controles nativos (scrollbars, inputs) en claro. */
 :root[data-theme="light"] {
@@ -713,7 +721,14 @@
   /* Lienzo casi blanco y frío (2026-10-19), como la landing; era el gris
      #f3f3f3. Las tarjetas blancas se despegan por la hairline y la sombra. */
   --background: #f8fbfc;
-  --foreground: #111111;
+  /* La letra de la app es azul marino, la tinta del cielo (Julieta,
+     2026-11-28: «tarjetas claras con letra azul marino»; era el negro
+     #111111). 11,9 sobre blanco. La landing conserva el negro
+     (`.estilo-relieve`, más arriba). Este bloque va después del de «claro
+     forzado en un subárbol», así que en un `data-theme="light"` dentro del
+     oscuro (el encabezado de la encuesta) también manda el azul marino. */
+  --foreground: #0f3a5b;
+  --color-ink: #0f3a5b;
   --line: #deecf0;
   --color-line: #deecf0;
   --color-surface: #e5eef1;
@@ -745,7 +760,7 @@
   /* El mapa chico (components/MiniMap.tsx): un dibujo del barrio con los
      colores de siempre de un mapa (gris claro, avenidas amarillas, plazas
      verdes), elegido por Julieta el 2026-11-19 sobre una versión celeste. El
-     local va en azul hondo con relieve. Es papel claro también de noche,
+     local va en ámbar con relieve. Es papel claro también de noche,
      como la comanda donde va: estos tokens no cambian con el tema. El
      amarillo pálido de las avenidas es el de un mapa, no el ámbar de las
      acciones: no cuenta para «un solo ámbar por pantalla». */
@@ -757,8 +772,12 @@
   --mapa-avenida: #fde7a6;
   --mapa-borde-avenida: #e9c56a;
   --mapa-rotulo: #5f6368;
-  --mapa-local: #1c5478;
-  --mapa-local-relieve: #0f3a5b;
+  /* El local: ámbar con relieve (2026-11-28, el pin del mapa de la captura
+     de referencia de Julieta; era azul hondo). Su etiqueta sigue en azul
+     hondo, que se lee como texto (`--mapa-local-tinta`). */
+  --mapa-local: #d97706;
+  --mapa-local-relieve: #b45309;
+  --mapa-local-tinta: #1c5478;
   --mapa-papel: #ffffff;
   --mapa-etiqueta-borde: rgb(28 84 120 / 0.35);
   --mapa-credito-fondo: rgb(255 255 255 / 0.75);
@@ -1189,7 +1208,7 @@ body:has([data-landing]) main {
   border-radius: 4px;
   background: var(--mapa-papel);
   box-shadow: 0 0 0 1px var(--mapa-etiqueta-borde);
-  color: var(--mapa-local);
+  color: var(--mapa-local-tinta);
   font-size: 11px;
   font-weight: 600;
   line-height: 1.35;
@@ -3121,6 +3140,24 @@ body:has([data-landing]) main {
   line-height: 1.1;
   letter-spacing: -0.02em;
 }
+/* El «oído» del encabezado sobre el cielo (`Logo sobreCielo`): la cara crema
+   de la letra fileteada (`#fff9dc` → `#f2dc9a`), con el borde y el relieve en
+   azul hondo, para que se lea sobre el celeste (Julieta, 2026-11-28, con su
+   captura de referencia; antes iba plano en la tinta del cielo). El crema
+   sigue viviendo sólo adentro de la letra. Sobre blanco (la barra de la
+   compu) la palabra sigue plana en azul hondo. Va a 44 (41 px de letra),
+   como en la referencia: a 30 se leía como una etiqueta y el trazo crema se
+   perdía en el celeste. */
+.marca-crema {
+  color: #fff9dc;
+  background: linear-gradient(180deg, #fff9dc 35%, #f2dc9a);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  /* Borde y relieve en `em`: acompañan el tamaño (1,4 y 2 px a 41 px). */
+  -webkit-text-stroke: 0.035em #14456a;
+  filter: drop-shadow(0.05em 0.05em 0 #0f3a5b);
+}
 /* El botón redondo de vidrio sobre el cielo (volver). */
 .boton-vidrio {
   display: inline-flex;
@@ -3506,6 +3543,29 @@ body:has([data-landing]) main {
    trazo en el ámbar de marca, que sumaba un segundo ámbar a la pantalla. En la
    dirección suave va en el azul de los links (`primary-text`). Fuera de ella no
    cambia. */
+/* Los dibujos de los vacíos (`ui/DibujoAlmanaque`, 2026-11-28): la hoja en la
+   tecla, el trazo en la tinta, la franja celeste y los acentos en el ámbar del
+   botón. De noche, la hoja es la tecla oscura y el trazo, celeste. */
+:root {
+  --dibujo-papel: #ffffff;
+  --dibujo-tinta: #0f3a5b;
+  --dibujo-cielo: #c4e3ed;
+  --dibujo-ambar: #e58e0f;
+}
+:root[data-theme="dark"] {
+  --dibujo-papel: #1d2833;
+  --dibujo-tinta: #9ac9e7;
+  --dibujo-cielo: rgba(154, 201, 231, 0.22);
+  --dibujo-ambar: #f6a92a;
+}
+.vacio-semana {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 0 8px;
+  text-align: center;
+}
 :root .empty-state-icono svg [stroke]:not([stroke="none"]) {
   stroke: var(--color-primary-text);
 }
@@ -3514,6 +3574,20 @@ body:has([data-landing]) main {
 /* Un chip que filtra (`/buscar`): de vidrio sobre el cielo o suave en la
    hoja, con 44 px de alto (lo que se toca). El elegido va en azul hondo, con
    letra blanca (5,2 sobre el tono más claro), también de noche. */
+/* El ícono de «Urgentes» y «Mejores pagos» (Buscar turnos), en ámbar como en la
+   captura de referencia de Julieta (2026-11-28); con el chip prendido (azul
+   hondo) toma la letra del chip. */
+.chip-icono-ambar {
+  /* #b45309: 4,5 sobre el relleno del chip (#e5eef1); el #d97706 daba 2,7. */
+  color: #b45309;
+}
+:root[data-theme="dark"] .chip-icono-ambar {
+  color: #f6a92a;
+}
+[aria-pressed="true"] > .chip-icono-ambar,
+[aria-checked="true"] > .chip-icono-ambar {
+  color: inherit;
+}
 .chip-filtro {
   flex: none;
   min-height: 44px;
@@ -3985,8 +4059,9 @@ body:has([data-landing]) main {
 }
 
 /* ===== Mis turnos con la dirección suave (2026-11-20, maqueta `T-Mis-turnos`) ===== */
-/* La semana en el cielo: hoy es un círculo blanco (igual de día y de noche,
-   `#0f3a5b` sobre blanco da más de 10) y el día con turno lleva un punto. */
+/* La semana en el cielo: el día elegido es un círculo blanco (igual de día y
+   de noche) con el aro y el número en ámbar (2026-11-28: `#b45309` sobre
+   blanco da 5,0), y el día con turno lleva un punto. */
 .dia-cielo {
   display: flex;
   align-items: center;
@@ -4000,8 +4075,10 @@ body:has([data-landing]) main {
 }
 .dia-cielo-hoy {
   background: #ffffff;
-  color: #0f3a5b;
-  box-shadow: 0 6px 14px rgba(15, 58, 91, 0.18);
+  color: #b45309;
+  box-shadow:
+    inset 0 0 0 2px #d97706,
+    0 6px 14px rgba(15, 58, 91, 0.18);
 }
 .dia-cielo-punto {
   width: 6px;
@@ -4184,8 +4261,9 @@ body:has([data-landing]) main {
 .pin-onda {
   background: rgba(42, 115, 163, 0.4);
 }
-/* Varios turnos juntos y el punto de «estás acá»: en el azul hondo, sin ámbar.
-   Las dos piezas son compartidas con el mapa de Buscar del comercio. */
+/* Varios turnos juntos: en el azul hondo, sin ámbar. El punto de «estás acá»
+   (compartido con el mapa de Buscar del comercio, donde es el local) va en
+   ámbar desde el 2026-11-28. */
 :root .pin-grupo {
   background: var(--suave-tecla);
   color: var(--color-ink);
@@ -4195,11 +4273,13 @@ body:has([data-landing]) main {
 }
 :root .puck-punto {
   border-width: 4px;
-  background: #2a73a3;
+  background: #d97706;
   box-shadow: 0 2px 6px rgba(15, 58, 91, 0.3);
 }
+/* El pin del origen (el local en Buscar del comercio, dónde estás en el
+   mapa de quien trabaja) es el ámbar de la pantalla desde el 2026-11-28. */
 :root .puck-halo {
-  background: rgba(42, 115, 163, 0.25);
+  background: rgba(246, 169, 42, 0.45);
 }
 /* La hoja con los turnos (celular, `worker/MapSheet`) y el panel (compu). */
 .mapa-hoja {
@@ -4359,19 +4439,31 @@ body:has([data-landing]) main {
 
 /* ===== La barra flotante y la barra de la compu (2026-11-20, ADR-0028) =====
    Decidido por Julieta sobre la maqueta `.barra` del lienzo «identidad por
-   pantalla»: una píldora blanca con sombra difusa, separada de los bordes; la
-   pestaña activa lleva un óvalo celeste detrás del ícono. Al lado, para el
-   comercio, «Publicar turno»: un «+» redondo azul hondo. */
+   pantalla»: una píldora blanca con sombra difusa, separada de los bordes.
+   Desde el 2026-11-28 (su captura de referencia, «hoy está todo muy
+   monocromático») la pestaña activa y el «+» de «Publicar turno» del comercio
+   van en ámbar: el óvalo detrás del ícono es un tinte ámbar y el «+», el
+   degradé del botón principal con el signo en la tinta (el blanco sobre ámbar
+   da 2,4). */
 :root {
   --barra-fondo: #ffffff;
   --barra-sombra: 0 14px 30px rgba(15, 58, 91, 0.16), 0 0 0 1px rgba(15, 58, 91, 0.05);
   --barra-hondo: linear-gradient(180deg, #2a73a3, #1c5478);
+  --barra-ambar: linear-gradient(180deg, #f6a92a, #e58e0f);
+  --barra-ambar-sombra: 0 10px 20px rgba(217, 119, 6, 0.35);
+  /* La pestaña activa: el ámbar como texto (5,0 sobre el blanco de la
+     píldora) y su tinte detrás del ícono. */
+  --barra-activa: #b45309;
+  --barra-activa-fondo: #fff4e6;
   --cielo-hondo-0: #174a6c;
 }
 :root[data-theme="dark"] {
   --cielo-hondo-0: #0b1a28;
   --barra-fondo: #1d2833;
   --barra-sombra: 0 14px 30px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --barra-ambar-sombra: 0 10px 20px rgba(0, 0, 0, 0.4);
+  --barra-activa: #f6a92a;
+  --barra-activa-fondo: rgba(217, 119, 6, 0.2);
 }
 /* Sin encabezado en el celular (quien trabaja y el comercio): arriba sólo
    queda la zona segura del equipo. */
@@ -4493,10 +4585,10 @@ body:has([data-landing]) main {
   border-radius: 999px;
 }
 .barra-app-pestana[aria-current="page"] {
-  color: var(--color-primary-text);
+  color: var(--barra-activa);
 }
 .barra-app-pestana[aria-current="page"] .barra-app-icono {
-  background: var(--color-primary-tint);
+  background: var(--barra-activa-fondo);
 }
 /* «Publicar turno» del comercio: el «+» en el centro de la píldora, dos
    pestañas de cada lado (Julieta, 2026-11-21). Ocupa su lugar en la fila (56 px
@@ -4515,12 +4607,13 @@ body:has([data-landing]) main {
   height: 56px;
   margin-inline: 4px;
   border-radius: 999px;
-  background: var(--barra-hondo);
-  color: #ffffff;
+  background: var(--barra-ambar);
+  color: #0f3a5b;
   transform: translateY(-14px);
   box-shadow:
     0 0 0 4px var(--barra-fondo),
-    0 10px 20px rgba(28, 84, 120, 0.35);
+    var(--barra-ambar-sombra),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
 }
 .barra-app-mas:focus-visible {
   outline: 2px solid var(--focus-ring, var(--color-primary));
@@ -4551,12 +4644,12 @@ body:has([data-landing]) main {
   height: 52px;
   padding: 0 14px;
   border-radius: 999px;
-  background: var(--barra-hondo);
-  color: #ffffff;
+  background: var(--barra-ambar);
+  color: #0f3a5b;
   font-size: 0.875rem;
   font-weight: 700;
   white-space: nowrap;
-  box-shadow: 0 10px 22px rgba(28, 84, 120, 0.3);
+  box-shadow: var(--barra-ambar-sombra), inset 0 1px 0 rgba(255, 255, 255, 0.45);
 }
 
 /* ===== Buscar del comercio con la dirección suave (2026-11-21) ===== */
@@ -4837,7 +4930,10 @@ body:has([data-landing]) main {
 
 /* ===== La tira de días que se toca (`components/SemanaTira.tsx`, `MasAdelante.tsx`) ===== */
 /* Cada día es un botón de 44 px como mínimo de alto. Elegido, lleva la tecla
-   blanca (`.dia-cielo-hoy`); hoy sin elegir, un aro fino del color de la tinta. */
+   blanca con el aro ámbar (`.dia-cielo-hoy`). Hoy, mientras no hay otro día
+   elegido, es el día marcado: aro y número en ámbar sobre un velo blanco (la
+   captura de referencia de Julieta, 2026-11-28); con otro elegido, un aro fino
+   del color de la tinta. */
 :root .dia-boton {
   display: flex;
   flex-direction: column;
@@ -4867,6 +4963,16 @@ body:has([data-landing]) main {
 }
 :root .dia-cielo-aro {
   box-shadow: inset 0 0 0 1.5px currentColor;
+}
+:root .semana-tira:not(:has(.dia-cielo-hoy)) .dia-cielo-aro {
+  background: rgba(255, 255, 255, 0.9);
+  color: #b45309;
+  box-shadow: inset 0 0 0 2px #d97706;
+}
+:root:root[data-theme="dark"] .semana-tira:not(:has(.dia-cielo-hoy)) .dia-cielo-aro {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f6a92a;
+  box-shadow: inset 0 0 0 2px #f6a92a;
 }
 /* Las flechas para pasar de semana: vidrio chico, con el área de toque de 44 px. */
 :root .flecha-vidrio {

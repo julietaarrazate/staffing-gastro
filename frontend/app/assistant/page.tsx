@@ -128,7 +128,7 @@ function AssistantChatShell({
           type="button"
           onClick={() => router.back()}
           aria-label="Cerrar"
-          className="flex h-9 w-9 items-center justify-center rounded-full bg-surface text-ink/60 ring-1 ring-line"
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-surface text-ink-soft ring-1 ring-line"
         >
           <ChevronLeftIcon size={18} />
         </button>
@@ -149,7 +149,7 @@ function AssistantChatShell({
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-structure)]">
               <LogoGlyph size={18} color="#fff" />
             </span>
-            <p className="text-sm text-ink/60">{emptyStateMessage}</p>
+            <p className="text-sm text-ink-soft">{emptyStateMessage}</p>
           </div>
         ) : (
           history.map((entry) => (
@@ -204,7 +204,7 @@ function AssistantChatShell({
               className={`absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full transition ${
                 listening
                   ? "animate-pulse bg-danger text-white"
-                  : "bg-card text-ink/50 ring-1 ring-line"
+                  : "bg-card text-ink-mute ring-1 ring-line"
               }`}
             >
               {listening ? <MicOffIcon size={14} /> : <MicIcon size={14} />}

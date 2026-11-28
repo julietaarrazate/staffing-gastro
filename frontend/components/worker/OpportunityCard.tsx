@@ -256,7 +256,7 @@ export default function OpportunityCard({
             tenía dos ámbares compitiendo. Mismo criterio que `ShiftCard` desde
             la fase N; el tamaño (`text-price`) es lo que lo hace dominar. */}
         <div>
-          <p className="text-label font-bold uppercase tracking-wide text-ink/40">Pago</p>
+          <p className="text-label font-bold uppercase tracking-wide text-ink-mute">Pago</p>
           <p className="text-price font-extrabold tracking-tight text-ink">
             {pay.amount}
             {pay.suffix && (
@@ -266,10 +266,10 @@ export default function OpportunityCard({
           {/* Turno reofrecido (U080): el número ya es por hora; la línea dice
               por qué. En los demás, el pago por hora de siempre. */}
           {pay.note ? (
-            <p className="text-xs font-medium text-ink/60">{pay.note}</p>
+            <p className="text-xs font-medium text-ink-soft">{pay.note}</p>
           ) : (
             perHour && (
-              <p className="text-xs font-medium text-ink/50">
+              <p className="text-xs font-medium text-ink-mute">
                 ≈ {formatMoney(perHour, shift.currency)} por hora
               </p>
             )
@@ -278,11 +278,11 @@ export default function OpportunityCard({
 
         <div className="space-y-1.5 text-body text-ink/80">
           <p className="flex items-center gap-2">
-            <ClockIcon size={18} className="shrink-0 text-ink/35" />
+            <ClockIcon size={18} className="shrink-0 text-ink-mute" />
             <span>
               {formatShiftWhenLive(shift)}
               {minutes != null && pay.kind !== "por_hora" && (
-                <span className="text-ink/45"> · {formatDuration(minutes)}</span>
+                <span className="text-ink-mute"> · {formatDuration(minutes)}</span>
               )}
             </span>
           </p>

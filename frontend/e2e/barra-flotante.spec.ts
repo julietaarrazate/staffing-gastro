@@ -382,18 +382,22 @@ for (const ancho of [390, 320]) {
   }
 }
 
-test("«+» al centro: azul hondo (no ámbar), con aro del color de la píldora, y el velo no lo corta ni lo lava", async ({ page }) => {
+// Desde el 2026-11-28 el «+» es ámbar (la captura de referencia de Julieta):
+// el degradé del botón principal, con el signo en azul marino.
+test("«+» al centro: ámbar, con aro del color de la píldora, el signo se lee y el velo no lo corta ni lo lava", async ({ page }) => {
   await abrir(page, "employer", "/shifts");
   const mas = barra(page).getByRole("link", { name: "Publicar turno" });
   const estilo = await mas.evaluate((el) => {
     const c = getComputedStyle(el);
     const fondoPildora = getComputedStyle(el.closest("nav")!).backgroundColor;
-    return { fondo: c.backgroundImage, sombra: c.boxShadow, fondoPildora };
+    return { fondo: c.backgroundImage, sombra: c.boxShadow, fondoPildora, signo: c.color };
   });
   expect(estilo.fondo).toContain("linear-gradient");
-  expect(estilo.fondo).not.toMatch(/246, 169, 42|229, 142, 15|245, 158, 11|217, 119, 6|255, 171, 37/);
+  expect(estilo.fondo).toMatch(/246, 169, 42/);
   expect(estilo.sombra).toContain(estilo.fondoPildora); // el aro
-  // Píxeles reales: el centro del «+» es azul (no se lavó con el velo) y la
+  // El signo en azul marino (el blanco sobre ámbar no llega a 3).
+  expect(estilo.signo).toBe("rgb(15, 58, 91)");
+  // Píxeles reales: el fondo del «+» es ámbar (no se lavó con el velo) y la
   // punta que sobresale por arriba de la píldora también.
   const c = (await mas.boundingBox())!;
   const [centro, punta] = await pixeles(page, [
@@ -401,8 +405,8 @@ test("«+» al centro: azul hondo (no ámbar), con aro del color de la píldora,
     [Math.round(c.x + c.width / 2), Math.round(c.y + 3)],
   ]);
   for (const px of [centro, punta]) {
-    expect(px[2]).toBeGreaterThan(px[0] + 30); // más azul que rojo
-    expect(px[0]).toBeLessThan(120);
+    expect(px[0]).toBeGreaterThan(px[2] + 100); // mucho más rojo que azul: ámbar
+    expect(px[0]).toBeGreaterThan(200);
   }
 });
 

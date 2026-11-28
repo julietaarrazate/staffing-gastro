@@ -654,7 +654,7 @@ function WorkerFeedPanel() {
             type="button"
             onClick={() => router.push("/feed")}
             aria-label="Ver todos los turnos"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface text-ink/50"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface text-ink-mute"
           >
             <CloseIcon size={14} />
           </button>

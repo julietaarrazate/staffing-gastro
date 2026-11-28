@@ -132,7 +132,7 @@ export default function EnRouteMap({
           <p className="truncate text-sm font-semibold text-ink">
             {workerName ? `${workerName} va en camino` : "Va en camino"}
           </p>
-          <p className="text-xs text-ink/60">
+          <p className="text-xs text-ink-soft">
             a {formatDistance(distanceKm)}
             {" · "}
             {formatAgo(reportedAt)}

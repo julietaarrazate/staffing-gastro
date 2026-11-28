@@ -101,7 +101,7 @@ export default function TwoFactorLoginStep({
         </span>
         <div>
           <h2 className="font-display text-h3 font-semibold text-ink">Verificación en dos pasos</h2>
-          <p className="mt-0.5 text-sm text-ink/60">
+          <p className="mt-0.5 text-sm text-ink-soft">
             {mode === "app"
               ? "Escribí el código de 6 dígitos que muestra tu app autenticadora."
               : "Escribí uno de tus códigos de recuperación. Cada uno sirve una vez."}

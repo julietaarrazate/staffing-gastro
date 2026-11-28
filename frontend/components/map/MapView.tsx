@@ -374,7 +374,7 @@ const MapView = forwardRef<MapRef, MapViewProps>(function MapView(
         {falloCarga && !loaded && (
           <div className="absolute inset-0 z-[1] flex flex-col items-center justify-center gap-3 bg-surface p-6 text-center">
             <p className="text-sm font-semibold text-ink">No pudimos cargar el mapa</p>
-            <p className="max-w-[28ch] text-sm text-ink/60">
+            <p className="max-w-[28ch] text-sm text-ink-soft">
               Puede ser la conexión. Los turnos siguen disponibles en la lista.
             </p>
             <button

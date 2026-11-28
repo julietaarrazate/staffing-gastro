@@ -15,6 +15,7 @@ import {
 } from "@/lib/reputation";
 import { ErrorBanner, NubesCielo, SinFoto, Skeleton } from "@/components/ui";
 import EditableName from "@/components/EditableName";
+import Logo from "@/components/Logo";
 import AvailableNowToggle from "@/components/worker/AvailableNowToggle";
 import IdentityVerificationCard from "@/components/worker/IdentityVerificationCard";
 import ReceivedReviews from "@/components/ReceivedReviews";
@@ -113,6 +114,12 @@ export default function PerfilTrabajador() {
           acá sino en la hoja, que la sube 60 px sobre el cielo. */}
       <div className="app-cielo cielo-limpio px-5 pb-11 pt-5 md:rounded-t-[28px] md:px-6 md:pt-6">
         <NubesCielo nubes={[{ forma: "a", ancho: 250, pos: { right: -56, top: 44 } }]} />
+        {/* En el celular no hay encabezado: el «oído» crema va arriba, sobre el
+            cielo, como en el Inicio y el Panel (la captura de referencia de
+            Julieta, 2026-11-28). En la compu está en la barra de arriba. */}
+        <div className="mb-3 md:hidden">
+          <Logo size={44} sobreCielo />
+        </div>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             {/* El título de la pantalla es el nombre. El botón que lo edita

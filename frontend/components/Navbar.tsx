@@ -156,7 +156,7 @@ export default function Navbar() {
               ni los links de la cuenta ni «Ingresar», que haría creer que la
               sesión se perdió. `AuthProvider` reintenta solo. */}
           {!loading && !user && reconnecting && (
-            <span role="status" className="whitespace-nowrap text-ink/60">
+            <span role="status" className="whitespace-nowrap text-ink-soft">
               Reconectando…
             </span>
           )}

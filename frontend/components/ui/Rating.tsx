@@ -23,7 +23,7 @@ export default function Rating({
     <span className={cn("inline-flex items-center gap-1 text-sm font-semibold text-ink/70", className)}>
       <StarIcon size={size} filled className="text-rating" />
       {formatDecimal1(value)}
-      {count != null && <span className="font-normal text-ink/40">({count})</span>}
+      {count != null && <span className="font-normal text-ink-mute">({count})</span>}
     </span>
   );
 }
