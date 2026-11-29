@@ -7,7 +7,7 @@
 > (privado: compartirlo desde su menú Share). Los vectores, con la letra
 > convertida a trazos (se abren en Illustrator o Figma sin la fuente), están
 > en [`marca/`](./marca/): `oido-filete` (con adornos, nivel «medio»),
-> `oido-filete-cargado` (el de la miniatura), `oido-filete-marca`
+> `oido-filete-cargado` (el de la miniatura hasta el 2026-11-29), `oido-filete-marca`
 > (sola, con relieve), `oido-filete-cinta` («¡Oído!»), `oido-plano` y
 > `oido-plano-blanco`, e `isotipo-oido` (el ícono vigente, con sus variantes
 > `-chico`, `-maskable`, `-silueta` y `-o-silueta`; los `isotipo-pinche*` y
@@ -80,8 +80,10 @@ Buenos Aires, el papel de la comanda y el filete de los carteles de bodegón.
    botón azul. Dos niveles, y no se mezclan:
    - **medio** en el final de la landing y en la bienvenida: cuatro volutas,
      una flor roja arriba y una rosa abajo;
-   - **cargado** sólo en la miniatura para compartir
-     (`assets/og/filete-oido.png`), que se ve chica y de pasada: suma el ramo
+   - **cargado** (fue la miniatura para compartir del 2026-11-18 al
+     2026-11-29; desde entonces la miniatura lleva el isotipo y el tagline
+     sobre el cielo, `lib/og-brand.tsx`, y el cargado queda de archivo en
+     `assets/og/filete-oido.png`): suma el ramo
      de tres flores, una flor a cada costado, la cinta celeste y blanca y
      rulos dorados arriba.
    **El rojo y el rosa viven sólo adentro del filete**, en las flores, igual
@@ -191,7 +193,8 @@ Detalle: [`typography.md`](./typography.md).
 ## Piezas propias
 
 La comanda impresa con la cinta «¡Oído!», el mapa «va en camino» sobre
-Palermo dibujado, la rueda de fotos del inicio y la miniatura al compartir.
+Palermo dibujado y la rueda de fotos del inicio. La miniatura al compartir
+lleva el isotipo y el tagline sobre el cielo (desde el 2026-11-29).
 
 ## Pendiente
 

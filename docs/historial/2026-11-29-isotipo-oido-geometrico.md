@@ -29,8 +29,16 @@ los avisos y el cargando.
   no se vea un cuadrado.
 - `LogoGlyph` (`frontend/components/Logo.tsx`): cuando va la palabra entera,
   la caja es una vez y media más ancha que alta (en un cuadrado quedaba chica).
-- Docs: `docs/design-system/marca-hoy.md` (regla 4), `voz.md`, la fila del
-  `Logo` en `docs/reference/MAPA_DEL_CODIGO.md`.
+- **La miniatura al compartir un link** (WhatsApp, X; `frontend/lib/og-brand.tsx`)
+  pasa del filete «cargado» al isotipo con «Personal gastronómico, ya.» abajo,
+  sobre el cielo de la app (Julieta, después de verlas como las muestra
+  WhatsApp: en la miniatura chica el filete quedaba diminuto y la frase no se
+  leía). El PNG del isotipo sin fondo (`assets/og/isotipo-oido.png`) lo escribe
+  `build-icons.mjs` desde `marca/isotipo-oido-simbolo.svg`; el filete queda de
+  archivo.
+- Docs: `docs/design-system/marca-hoy.md` (reglas 3 y 4), `voz.md`, las filas
+  del `Logo` y de la miniatura en `docs/reference/MAPA_DEL_CODIGO.md`,
+  `assets/og/README.md`.
 
 **Por qué así:** la lámina venía como imagen y su SVG no tenía el palo de la
 «d» (se leía «óbo»); se redibujó midiendo la lámina píxel por píxel. El celeste

@@ -26,6 +26,10 @@ Escribe en `public/` los cinco SVG que usa la app (y una copia en
 - `logo-o.svg`: la «o» con su cinta en silueta, por debajo de 24 px y para el
   badge de las notificaciones de Android (que usa sólo el alfa).
 
+Y en `docs/design-system/marca/isotipo-oido-simbolo.svg` la palabra en color sin
+fondo, recortada a ella: de ahí `build-icons.mjs` saca el PNG de la imagen al
+compartir un link (`assets/og/isotipo-oido.png`, `lib/og-brand.tsx`).
+
 Las coordenadas del dibujo están medidas sobre la lámina (el recorte de 750 px
 de ancho); `lienzo()` las lleva al cuadro de 512.
 """
@@ -118,6 +122,14 @@ def icono(ancho, redondo=True, luz=True, fondo_liso=False):
             f'<g transform="{lienzo(ancho)}">{palabra()}</g></g></svg>\n')
 
 
+def simbolo():
+    """La palabra en color, sin fondo y con el cuadro recortado a ella (con el
+    borde y el relieve adentro)."""
+    defs = CREMA.format(y0=24, y1=340) + AMBAR.format(x0=250, x1=660)
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="14 13 730 373" width="730" height="373" '
+            f'role="img" aria-label="Oído"><title>Oído</title><defs>{defs}</defs>{palabra()}</svg>\n')
+
+
 def chico():
     defs = DEFS + CREMA.format(y0=130, y1=362) + AMBAR.format(x0=140, x1=410)
     relieve = (f'<g transform="translate({REL_CHICA} {REL_CHICA})">'
@@ -169,7 +181,8 @@ def main():
     for (publico, marca), svg in salidas.items():
         (PUBLIC / publico).write_text(svg, encoding="utf-8")
         (MARCA / marca).write_text(svg, encoding="utf-8")
-    print("vectores escritos:", ", ".join(n for par in salidas for n in par))
+    (MARCA / "isotipo-oido-simbolo.svg").write_text(simbolo(), encoding="utf-8")
+    print("vectores escritos:", ", ".join(n for par in salidas for n in par), "e isotipo-oido-simbolo.svg")
 
 
 if __name__ == "__main__":

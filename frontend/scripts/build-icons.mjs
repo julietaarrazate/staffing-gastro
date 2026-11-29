@@ -74,6 +74,13 @@ await writeFile(
   await sharp(palabra, { density: 384 }).resize({ height: 78 }).png().toBuffer(),
 );
 
+// La palabra en color, sin fondo, para la imagen que acompaña un link al
+// compartirlo (`lib/og-brand.tsx`; satori la pide como PNG). 1200 px de ancho.
+const simbolo = await readFile(new URL("../../docs/design-system/marca/isotipo-oido-simbolo.svg", import.meta.url));
+await writeFile(
+  new URL("../assets/og/isotipo-oido.png", import.meta.url),
+  await sharp(simbolo, { density: 384 }).resize({ width: 1200 }).png().toBuffer(),
+);
 console.log(
-  "íconos regenerados: icon-192/512, apple-icon, icon-maskable-512, badge-96, favicon.ico (16/32/48), mail/pinche.png, mail/oido.png",
+  "íconos regenerados: icon-192/512, apple-icon, icon-maskable-512, badge-96, favicon.ico (16/32/48), mail/pinche.png, mail/oido.png, assets/og/isotipo-oido.png",
 );

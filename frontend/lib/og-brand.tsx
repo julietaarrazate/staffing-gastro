@@ -1,57 +1,57 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
-import { OG_FILETE } from "./og";
+import { OG_ISOTIPO } from "./og";
 
 /**
  * La imagen que acompaña un link de Oído al compartirlo (WhatsApp, Slack, X).
  * Generada desde el código y no un PNG entero commiteado: si cambia la marca,
- * se cambia acá (colores y textos de abajo) o el filete de
- * `assets/og/filete-oido.png`.
+ * se cambia acá (colores y textos de abajo) o el isotipo de
+ * `assets/og/isotipo-oido.png`.
  *
- * Desde el 2026-10-18 sigue a la landing "cielo": la palabra "oído" fileteada
- * (guardada como PNG porque satori no dibuja texto dentro de un SVG) y el
- * tagline, sobre el cielo celeste. Desde el 2026-11-18 el PNG es el filete
- * «cargado»: el mismo dibujo con cuerpo del final de la landing
- * (`components/landing/Filete.tsx`), más la cinta celeste y blanca, el ramo de
- * tres flores y las flores de los costados. La miniatura va un nivel más
- * cargada que la landing a propósito (Julieta): se ve chica y de pasada. Para
- * regenerarlo, `node scripts/build-filete.mjs` (escribe también los vectores
- * de `docs/design-system/marca/`). Sin el isotipo (Julieta): el ícono ya lo muestra la
- * app y su ámbar competía con el del filete. Todo centrado: hasta el 2026-10-05 era apaisada
- * con el logo a la izquierda y una tarjeta de turno a la derecha, y en
- * WhatsApp se veía como "un pedazo recortado del ticket": WhatsApp la
- * mostraba como miniatura cuadrada recortando el centro, que caía justo
- * entre las dos mitades y dejaba afuera el logo. Centrada, cualquier recorte
- * cuadrado la conserva.
+ * Desde el 2026-11-29 lleva el isotipo de la app (la palabra «oído»
+ * geométrica: crema con borde azul hondo, tilde y cinta en ámbar) y el tagline
+ * sobre el cielo de la app, como el ícono. Julieta lo eligió frente al filete
+ * «cargado» que iba desde el 2026-11-18, porque en la miniatura chica de
+ * WhatsApp el filete quedaba diminuto y la frase no se leía. El PNG lo escribe
+ * `node scripts/build-icons.mjs` (después de `python3
+ * scripts/build-isotipo-oido.py`); satori no dibuja SVG con máscaras, por eso
+ * va como PNG. Todo centrado: hasta el 2026-10-05 era apaisada con el logo a
+ * la izquierda y una tarjeta de turno a la derecha, y en WhatsApp se veía como
+ * "un pedazo recortado del ticket": WhatsApp la mostraba como miniatura
+ * cuadrada recortando el centro, que caía justo entre las dos mitades y
+ * dejaba afuera el logo. Centrada, cualquier recorte cuadrado la conserva.
  *
  * Dos formatos: cuadrado para `og:image` (lo que WhatsApp, Facebook e
  * iMessage leen), servido como JPEG en `app/og/oido.jpg/route.ts`, y
  * apaisado para `twitter:image` (X recorta a 2:1).
  */
-export const LIENZO = "#c4e3ed";
-const CIELO = "radial-gradient(120% 80% at 50% 0%, #ffffff 0%, #e4f2f8 35%, #c4e3ed 65%, #9ac9e7 100%)";
-const TINTA = "#111111";
+// El cielo de la app (`--app-cielo-*`); el tagline va abajo, sobre el tono más
+// claro, en la tinta del cielo (#0f3a5b da 9,6 sobre #bfe1f6) con el «ya.» en
+// el ámbar como texto (#b45309, 4,0 sobre #bfe1f6: alcanza para texto grande).
+export const LIENZO = "#84c0ec";
+const CIELO = "linear-gradient(180deg, #5ba8e0 0%, #84c0ec 55%, #bfe1f6 100%)";
+const TINTA = "#0f3a5b";
 const AMBAR_TEXTO = "#b45309";
 const TAGLINE = "Personal gastronómico,";
 const TAGLINE_ACENTO = "ya.";
-/** Proporción del PNG del filete. */
-const FILETE_ALTO = OG_FILETE.height / OG_FILETE.width;
+/** Proporción del PNG del isotipo. */
+const ISOTIPO_ALTO = OG_ISOTIPO.height / OG_ISOTIPO.width;
 
 export { OG_ALT, OG_SQUARE, OG_WIDE } from "./og";
 
 export async function renderBrandImage(size: { width: number; height: number }) {
   const root = process.cwd();
-  const [inter, filete] = await Promise.all([
+  const [inter, isotipo] = await Promise.all([
     readFile(join(root, "assets/og/Inter-SemiBold.ttf")),
-    readFile(join(root, "assets/og/filete-oido.png")),
+    readFile(join(root, "assets/og/isotipo-oido.png")),
   ]);
-  const fileteSrc = `data:image/png;base64,${filete.toString("base64")}`;
+  const isotipoSrc = `data:image/png;base64,${isotipo.toString("base64")}`;
 
   // Todo escala con el lado corto: el mismo diseño entra en 1200×1200 y en
   // 1200×630 sin tocar nada más.
   const u = Math.min(size.width, size.height) / 100;
-  const fileteAncho = Math.round(u * 90);
+  const isotipoAncho = Math.round(u * 78);
 
   return new ImageResponse(
     (
@@ -70,12 +70,12 @@ export async function renderBrandImage(size: { width: number; height: number }) 
         }}
       >
         <img
-          src={fileteSrc}
-          width={fileteAncho}
-          height={Math.round(fileteAncho * FILETE_ALTO)}
+          src={isotipoSrc}
+          width={isotipoAncho}
+          height={Math.round(isotipoAncho * ISOTIPO_ALTO)}
           alt=""
         />
-        <div style={{ display: "flex", fontSize: Math.round(u * 5.4), marginTop: Math.round(u * 3) }}>
+        <div style={{ display: "flex", fontSize: Math.round(u * 6), marginTop: Math.round(u * 6) }}>
           {TAGLINE}&nbsp;<span style={{ color: AMBAR_TEXTO }}>{TAGLINE_ACENTO}</span>
         </div>
       </div>
