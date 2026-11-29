@@ -7,13 +7,14 @@
 // viejo durante semanas (el .ico, además, porque `sharp` no escribe ICO).
 // El .ico se arma a mano: un ICO puede contener PNG tal cual (Vista+ y todos
 // los navegadores), así que alcanza con un encabezado + un directorio.
-// Desde el 2026-11-18 el ícono es el pinche con «oído»: la comanda clavada en
-// el pinche, con relieve y la palabra en los grandes (logo-mark.svg), plana y
-// con la «o» sola en el favicon (logo-mark-chico.svg: a 16–48 px el relieve
-// se empasta) y en silueta blanca con la «o» calada para el badge de las
-// notificaciones de Android (logo-figure.svg: Android usa sólo el alfa).
-// Los SVG (letra ya convertida a trazos) los escribe
-// `python3 scripts/build-isotipo-pinche.py`; este script sólo los rasteriza.
+// Desde el 2026-11-29 el ícono es la palabra «oído» geométrica sobre el cielo
+// (crema con borde y relieve azul hondo, la tilde y la cinta en ámbar): entera
+// en los grandes (logo-mark.svg), la «o» sola con su cinta en el favicon
+// (logo-mark-chico.svg: a 16–48 px la palabra no se lee) y esa «o» en silueta
+// blanca para el badge de las notificaciones de Android (logo-o.svg: Android
+// usa sólo el alfa). Antes fue el pinche con «oído» (2026-11-18 al 2026-11-29).
+// Los SVG los escribe `python3 scripts/build-isotipo-oido.py`; este script sólo
+// los rasteriza.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import sharp from "sharp";
 
@@ -21,7 +22,7 @@ const pub = new URL("../public/", import.meta.url);
 const mark = await readFile(new URL("logo-mark.svg", pub));
 const chico = await readFile(new URL("logo-mark-chico.svg", pub));
 const maskable = await readFile(new URL("logo-maskable.svg", pub));
-const silueta = await readFile(new URL("logo-figure.svg", pub));
+const silueta = await readFile(new URL("logo-o.svg", pub));
 
 const png = (svg, size) => sharp(svg, { density: 384 }).resize(size, size).png().toBuffer();
 
@@ -73,6 +74,13 @@ await writeFile(
   await sharp(palabra, { density: 384 }).resize({ height: 78 }).png().toBuffer(),
 );
 
+// La palabra en color, sin fondo, para la imagen que acompaña un link al
+// compartirlo (`lib/og-brand.tsx`; satori la pide como PNG). 1200 px de ancho.
+const simbolo = await readFile(new URL("../../docs/design-system/marca/isotipo-oido-simbolo.svg", import.meta.url));
+await writeFile(
+  new URL("../assets/og/isotipo-oido.png", import.meta.url),
+  await sharp(simbolo, { density: 384 }).resize({ width: 1200 }).png().toBuffer(),
+);
 console.log(
-  "íconos regenerados: icon-192/512, apple-icon, icon-maskable-512, badge-96, favicon.ico (16/32/48), mail/pinche.png, mail/oido.png",
+  "íconos regenerados: icon-192/512, apple-icon, icon-maskable-512, badge-96, favicon.ico (16/32/48), mail/pinche.png, mail/oido.png, assets/og/isotipo-oido.png",
 );

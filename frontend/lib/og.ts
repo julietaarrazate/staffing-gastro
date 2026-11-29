@@ -8,7 +8,14 @@ export const OG_WIDE = { width: 1200, height: 630 };
 /** La versión cuadrada en JPEG (`app/og/oido.jpg/route.ts`). */
 export const OG_IMAGE_URL = "/og/oido.jpg";
 /**
- * Medidas del PNG del filete que va adentro de la miniatura
- * (`assets/og/filete-oido.png`, lo escribe `scripts/build-filete.mjs`).
+ * Medidas del PNG del isotipo que va adentro de la miniatura
+ * (`assets/og/isotipo-oido.png`, lo escribe `scripts/build-icons.mjs` desde
+ * `docs/design-system/marca/isotipo-oido-simbolo.svg`).
+ */
+export const OG_ISOTIPO = { width: 1200, height: 613 };
+/**
+ * Medidas del PNG del filete «cargado» (`assets/og/filete-oido.png`, lo
+ * escribe `scripts/build-filete.mjs`). Fue la miniatura del 2026-11-18 al
+ * 2026-11-29; queda de archivo y lo sigue cuidando `build-filete.test.ts`.
  */
 export const OG_FILETE = { width: 1200, height: 676 };

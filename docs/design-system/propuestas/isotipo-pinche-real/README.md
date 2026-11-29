@@ -18,7 +18,7 @@ de cocina cada comanda se clava como viene: quedan giradas para los dos lados y 
 y menos la pila se empasta: para la pestaña y el favicon queda el ícono chico y plano de hoy.
 
 **Para pasarla a la marca** (cuando Julieta elija): llevar el dibujo a
-`frontend/scripts/build-isotipo-pinche.py` (que escribe todos los tamaños: grande, maskable para
+`frontend/scripts/build-isotipo-pinche.py` (borrado el 2026-11-29, cuando el ícono pasó a ser la palabra «oído» geométrica: esta propuesta queda de archivo; escribía todos los tamaños: grande, maskable para
 Android con la zona segura, chico, silueta), regenerar `public/` y la miniatura, actualizar
 `marca-hoy.md` y mirarlo en un celular real. Ojo: estos SVG usan degradés y filtros de sombra; para
 la versión maskable y la silueta hay que simplificarlos.

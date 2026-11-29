@@ -860,8 +860,9 @@ function MatchesContent() {
       {!loading && !error && tab === "asignados" && (
         <div className="mt-5">
           {shifts.length === 0 ? (
-            // Sin `icon`: va el pinche, lo que espera turno (firma de la app,
-            // 2026-11-28). El maletín era de oficina.
+            // Sin `icon`: va la silueta del isotipo (la firma de la app,
+            // 2026-11-28; hasta el 2026-11-29 era el pinche). El maletín era de
+            // oficina.
             <EmptyState
               title="Todavía no hay turno a tu nombre"
               subtitle="Cuando un local te elija, queda clavado acá, con el horario y cómo llegar."
