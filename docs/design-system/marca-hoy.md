@@ -1,7 +1,7 @@
 # La marca hoy (ficha corta)
 
-> Estado al **2026-11-28** (el reparto del ámbar y el «oído» crema en la app; letra Shrikhand e ícono «el pinche con oído» del 2026-11-18; la landing «con convicción» es del 2026-11-13). Una página para arrancar sin leer el historial.
-> Cómo habla la app (avisos, vacíos, mails) y dónde va el pinche: [`voz.md`](./voz.md) (2026-11-28).
+> Estado al **2026-11-29** (el ícono nuevo: la palabra «oído» geométrica sobre el cielo; el reparto del ámbar y el «oído» crema en la app son del 2026-11-28; letra Shrikhand del 2026-11-17; la landing «con convicción» es del 2026-11-13). Una página para arrancar sin leer el historial.
+> Cómo habla la app (avisos, vacíos, mails) y dónde va la silueta del isotipo: [`voz.md`](./voz.md) (2026-11-28).
 > Brand system navegable para el diseñador (colores en los dos temas,
 > tipografía, piezas y logos en vector): https://claude.ai/artifact/J8s5yUUpW3Ufz2hbWKYYns
 > (privado: compartirlo desde su menú Share). Los vectores, con la letra
@@ -9,9 +9,9 @@
 > en [`marca/`](./marca/): `oido-filete` (con adornos, nivel «medio»),
 > `oido-filete-cargado` (el de la miniatura), `oido-filete-marca`
 > (sola, con relieve), `oido-filete-cinta` («¡Oído!»), `oido-plano` y
-> `oido-plano-blanco`, `isotipo-pinche` (con relieve), `isotipo-pinche-chico`,
-> `isotipo-pinche-maskable` e `isotipo-pinche-silueta` (el ícono vigente; los
-> `isotipo-oi*` son el «oí» anterior, que queda de archivo), más el manual en
+> `oido-plano-blanco`, e `isotipo-oido` (el ícono vigente, con sus variantes
+> `-chico`, `-maskable`, `-silueta` y `-o-silueta`; los `isotipo-pinche*` y
+> `isotipo-oi*` son los íconos anteriores, de archivo), más el manual en
 > PDF para el diseñador (`oido-manual-de-marca.pdf`, todavía con el «oí»).
 
 > **2026-11-19:** la app pasa, pantalla por pantalla, a la **dirección suave**
@@ -93,37 +93,42 @@ Buenos Aires, el papel de la comanda y el filete de los carteles de bodegón.
    `frontend/scripts/build-filete.mjs` (el módulo que usa `Filete.tsx`, los
    dos vectores de [`marca/`](./marca/) y el PNG de la miniatura).
    No va en ningún otro lugar ni con otra palabra.
-4. **El ícono es el pinche con «oído»** (Julieta, 2026-11-18, después de
-   verlo; reemplaza al «oí» provisorio del 2026-11-17, y antes a las manos y
-   la oreja, que en chico se parecían al ícono de otra marca del rubro): la
-   comanda de papel clavada en el pinche de la cocina, con la palabra «oído»
-   fileteada en el papel (el pedido que queda a la vista hasta que alguien lo
-   toma). Papel blanco, pinche celeste y letra crema con relieve sobre azul
-   hondo `#1C5478`; el relieve duro `#0F3A5B` corrido abajo a la derecha es
-   el del filete. **Grande** (con relieve y la palabra): app en el celular,
-   Apple, 192 y 512, `public/logo-mark.svg`. **Con margen** para Android
-   (`logo-maskable.svg`): la misma, achicada para entrar entera en la zona
-   segura (círculo central del 80 %) y con el fondo azul a sangre. **Chica y
-   plana** de 48 px para abajo (pestaña, `favicon.ico`, encabezado de
-   `/bienvenida`: `logo-mark-chico.svg`): la misma comanda con la «o» sola,
-   sin relieve, porque la palabra no entra y el relieve se empasta. En
-   **silueta de un solo color** (papel, pinche y base, con la «o» calada)
-   para el badge de las notificaciones de Android y los estados vacíos de
-   turnos ([`voz.md`](./voz.md))
-   (`logo-figure.svg`) de 24 px para arriba; **por debajo de 24 px** (el
-   glifo de 14 y 18 px en el asistente y las réplicas de la landing) la
-   silueta entera no se lee y va **la «o» sola** de un color (`logo-o.svg`).
-   Es **sólo ícono de la app**: no va al lado de la
-   palabra «oído» en encabezados ni en la landing, y el Sol de Mayo no se
-   usa. La letra va **convertida a trazos** (no depende de la fuente):
-   `frontend/scripts/build-isotipo-pinche.py` escribe los vectores (en
-   `public/` y en [`marca/`](./marca/)) y `node scripts/build-icons.mjs` los
-   PNG y el `.ico`. **En los mails** (desde el 2026-11-28) va la grande arriba,
-   a 56 px (el ícono de la app, no la chica), y la palabra «oído» plana en
-   azul hondo en el pie, las dos como PNG del sitio (`frontend/public/mail/`,
-   del mismo script): Gmail no muestra SVG.
-   El resto del mail sigue las reglas de pantalla: lienzo claro sin brillos
-   ámbar, título en Inter gruesa y el ámbar sólo en el botón.
+4. **El ícono es la palabra «oído» geométrica** (Julieta, 2026-11-29, sobre
+   una lámina propia y después de compararla con el pinche, con un ícono en
+   Shrikhand y con dos carteles fileteados en 3D: «se entiende más que dice
+   oído»). Es la palabra hecha con trazos redondos: la «o», la «í» y la «d»
+   comparten una U (el palo de la «í» baja y hace el piso de la «d»), la panza
+   de la «d» es un arco abierto que no toca la «í» (ese hueco hace que se lea
+   «í»), la última «o» se apoya en el palo de la «d» y una **cinta ámbar** pasa
+   por debajo de la «d» y por encima de la última «o»: el encuentro entre el
+   local y la persona. Con los colores de la app: **el cielo** de fondo
+   (`#5BA8E0` → `#84C0EC`, con la luz arriba a la derecha), la letra en el
+   **crema** del «oído» con **borde y relieve azul hondo** (`#14456A` /
+   `#0F3A5B`, como `.marca-crema`) y la tilde y la cinta en el **ámbar** del
+   botón (`#F6A92A` → `#E58E0F`). **Grande**, con la palabra entera: app en el
+   celular, Apple, 192 y 512, mails (`public/logo-mark.svg`). **Con margen**
+   para Android (`logo-maskable.svg`): a sangre sobre el celeste liso
+   `#5BA8E0`, que es también el `background_color` del manifiesto. **Chica**,
+   de 48 px para abajo (favicon, `LogoMark`): la «o» sola con su cinta
+   (`logo-mark-chico.svg`), porque a ese tamaño la palabra no se lee. **En
+   silueta** de un color con los bordes calados (`logo-figure.svg`, la que
+   tiñe `LogoGlyph` en los vacíos y los avisos, de 24 px para arriba) y la «o»
+   con su cinta en silueta por debajo de 24 px y para el badge de las
+   notificaciones de Android (`logo-o.svg`). Es sólo geometría, sin fuentes:
+   `frontend/scripts/build-isotipo-oido.py` escribe los vectores (en `public/`
+   y en [`marca/`](./marca/), `isotipo-oido*.svg`) y
+   `node scripts/build-icons.mjs` las PNG, el `.ico` y el ícono de los mails.
+   **La letra de la marca sigue siendo la Shrikhand** (regla 3): el ícono es
+   el único lugar donde la palabra va geométrica. El pinche con «oído»
+   (2026-11-18 al 2026-11-29, `marca/isotipo-pinche*.svg`) y el «oí» anterior
+   (`isotipo-oi*`) quedan de archivo.
+   **En los mails** va el ícono grande arriba, a 56 px, y la palabra «oído»
+   plana en azul hondo en el pie, las dos como PNG del sitio
+   (`frontend/public/mail/`; el archivo del ícono se sigue llamando
+   `pinche.png` porque la plantilla del backend lo pide con ese nombre):
+   Gmail no muestra SVG. El resto del mail sigue las reglas de pantalla:
+   lienzo claro sin brillos ámbar, título en Inter gruesa y el ámbar sólo en
+   el botón.
 5. **Lo que no se hace, para no parecerse a otra marca del rubro** (crema,
    azul francia, grabados y un ticket; análisis del 2026-11-17 en el
    historial): el crema
@@ -190,9 +195,8 @@ Palermo dibujado, la rueda de fotos del inicio y la miniatura al compartir.
 
 ## Pendiente
 
-- **Fileteador para el isotipo (opcional):** el pinche con «oído» ya es el
-  ícono en el código, dibujado por nosotros. Si se encarga a un fileteador,
-  que parta de `marca/isotipo-pinche*.svg` y mantenga el concepto cerrado.
+- **El manual de marca en PDF** sigue con el «oí»: regenerarlo con el ícono
+  vigente (`marca/isotipo-oido*.svg`, regla 4) y la letra Shrikhand.
 - **La dirección «con relieve» ya no rige en la app** (2026-11-21): la app
   entera usa la dirección suave ([ADR-0028](../adr/ADR-0028-direccion-suave.md):
   el cielo, la hoja y sombras difusas). El relieve del filete

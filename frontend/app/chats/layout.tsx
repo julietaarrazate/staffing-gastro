@@ -123,7 +123,7 @@ export default function ChatsLayout({ children }: { children: React.ReactNode })
             )}
             {!loading && conversations.length === 0 && !error && (
               <div className="px-5 pt-3">
-                {/* Sin `icon`: el pinche, como en los otros vacíos de turnos. */}
+                {/* Sin `icon`: la silueta del isotipo, como en los otros vacíos de turnos. */}
                 <EmptyState
                   title="Acá se arreglan los detalles"
                   subtitle="Cuando un turno tiene a alguien elegido se abre su chat: a qué hora llegar, por dónde entrar, qué llevar."

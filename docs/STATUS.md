@@ -51,11 +51,10 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
      abono, precios nuevos, cobrar a 35 días en Mercado Pago). Julieta lo valida con fundadores y
      con su contador; hasta su «sí» no se toca el código de planes. Lo fiscal (inscribirse antes
      del 28/2) está en la misma pestaña.
-  5. **Ícono nuevo, propuesta sin decidir:** «el pinche real» (varias comandas
-     clavadas como vienen, la de arriba con «oído»), en
+  5. ~~Ícono nuevo, «el pinche real»~~: superado el 2026-11-29, cuando Julieta eligió otro ícono
+     (la palabra «oído» geométrica sobre el cielo; [historial](./historial/2026-11-29-isotipo-oido-geometrico.md)).
+     La propuesta queda de archivo en
      [`design-system/propuestas/isotipo-pinche-real/`](./design-system/propuestas/isotipo-pinche-real/README.md).
-     Recomendada la variante 3 para el ícono grande; el chico de 48 px y menos
-     queda como hoy. Espera que Julieta elija; después se pasa a la marca (ver el README).
   6. **Horarios del equipo:** la evaluación y los criterios para seguir o cortar están en su
      pestaña del documento privado (resumen: sí, chico, después del 12/12).
 
@@ -160,7 +159,7 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   fila, en [`planning/BETA_TABLERO.md`](./planning/BETA_TABLERO.md). Es lo
   primero que se lee y lo que se edita en cada PR de la beta.
 
-0. 🟡 **Marca: Shrikhand e ícono «el pinche con oído» (beta, etapa 4).** **2026-11-19: la app pasa a
+0. 🟡 **Marca: Shrikhand e ícono de la app (beta, etapa 4; el ícono es la palabra «oído» geométrica desde el 2026-11-29).** **2026-11-19: la app pasa a
    la dirección suave** ([ADR-0028](./adr/ADR-0028-direccion-suave.md), «la hoja sobre el cielo»),
    de a una pantalla. **Qué pantalla está hecha y cuál falta, renglón por renglón, en
    [`planning/DIRECCION_SUAVE_PANTALLAS.md`](./planning/DIRECCION_SUAVE_PANTALLAS.md)**: el PR de cada
@@ -187,13 +186,12 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
    `direccion-relieve.md`, «Identidad por pantalla»). Julieta eligió el
    2026-11-17 la letra Shrikhand y seguir con el ámbar. El 2026-11-18 eligió,
    después de ver cinco conceptos (https://claude.ai/artifact/TqfGBkrBX1aGFJSygrsQkS),
-   el ícono **«el pinche con oído»** (la comanda clavada en el pinche, con
-   «oído» en el papel; «o» sola de 48 px para abajo), sólo como ícono de la
-   app: **ya está en el código** (íconos grandes, maskable, favicon, silueta y
-   los vectores `isotipo-pinche*` de `design-system/marca/`;
-   [historial](./historial/2026-11-18-icono-pinche-oido.md)). Falta, opcional,
-   decidir si se encarga a un fileteador y regenerar el manual en PDF, que
-   sigue con el «oí». La app, la landing,
+   el ícono **«el pinche con oído»** ([historial](./historial/2026-11-18-icono-pinche-oido.md)),
+   que rigió hasta el 2026-11-29: ese día lo reemplazó **la palabra «oído»
+   geométrica sobre el cielo** (crema con borde azul hondo, tilde y cinta ámbar;
+   la «o» sola en los chicos), ya en el código
+   ([historial](./historial/2026-11-29-isotipo-oido-geometrico.md)). Falta
+   regenerar el manual en PDF, que sigue con el «oí». La app, la landing,
    la miniatura, los vectores y el manual en PDF de
    `design-system/marca/` y el brand system navegable ya están
    ([historial](./historial/2026-11-17-marca-shrikhand-isotipo-oi.md)). **Los
@@ -542,6 +540,11 @@ El detalle de cada env var, y cuáles ya están cargadas, está en `CLAUDE.md`,
   app `#0F3A5B` y el ámbar en la acción principal, el «+», la pestaña activa, el
   día marcado, las estrellas y el pin del mapa. Lista completa en
   [`design-system/marca-hoy.md`](./design-system/marca-hoy.md), regla 2.
+- **El ícono de la app es la palabra «oído» geométrica sobre el cielo**
+  (Julieta, 2026-11-29): crema con borde azul hondo, la tilde y la cinta en
+  ámbar; la «o» sola en los tamaños chicos. Regla 4 de
+  [`design-system/marca-hoy.md`](./design-system/marca-hoy.md); lo escribe
+  `frontend/scripts/build-isotipo-oido.py`.
 - **La app no se oscurece sola.** "Sistema" resuelve a claro; el oscuro es
   elección explícita.
 - **`quantity` = 1** por turno (ADR-0003). Multi-asignación, sólo con un ADR

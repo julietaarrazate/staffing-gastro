@@ -26,8 +26,9 @@ destacada de planes (`bg-glow`) y no usa el petróleo de la verificación.
 (Hasta el 2026-11-28 llevaba además un lienzo gris con brillo ámbar arriba.)
 
 Desde el 2026-11-28 (Julieta: "los mail tienen identidad vieja") siguen a la
-marca vigente (`docs/design-system/marca-hoy.md`): el pinche con la «o» en
-lugar de las manos y la oreja sobre ámbar, el lienzo claro de la app sin el
+marca vigente (`docs/design-system/marca-hoy.md`): el ícono de la app (desde
+el 2026-11-29, la palabra «oído» geométrica sobre el cielo; antes, el pinche)
+en lugar de las manos y la oreja sobre ámbar, el lienzo claro de la app sin el
 brillo ámbar (junto con el toque ámbar del encabezado se veía beige), el
 título en Inter gruesa como los títulos de la app, la palabra «oído» del pie
 en la letra de la marca y el ámbar sólo en el botón.
@@ -97,7 +98,8 @@ _PALABRA_ANCHO_SOBRE_ALTO = 233.9 / 81
 
 
 def _logo_img(size: int = 56) -> str:
-    """El ícono de la app: el pinche con la palabra «oído», el mismo que se ve
+    """El ícono de la app (la palabra «oído» geométrica sobre el cielo desde el
+    2026-11-29; el archivo se sigue llamando `pinche.png`), el mismo que se ve
     en el celular (Julieta, 2026-11-28: «el ícono que va es la miniatura de la
     app»; el chico con la «o» sola se probó y no).
     Hasta el 2026-11-28 acá seguía el ícono anterior (las manos y la oreja

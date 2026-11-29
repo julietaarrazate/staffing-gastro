@@ -37,11 +37,12 @@ Cada palabra tiene su momento: *cantar* (publicar), *marchando* (buscando),
 
 ## La firma en los vacíos
 
-- **El pinche** (la silueta por defecto de `EmptyState`) quiere decir «acá
-  todavía no hay nada clavado»: va en los vacíos **de turnos** (Mis turnos,
-  Candidatos, Chats), en la página no encontrada y en el cargando.
+- **La silueta del isotipo** (la palabra «oído» geométrica, por defecto en
+  `EmptyState`; hasta el 2026-11-29 era el pinche) va en los vacíos **de
+  turnos** (Mis turnos, Candidatos, Chats), en la página no encontrada y en el
+  cargando (ahí, la «o» con su cinta).
 - En los vacíos que no son de turnos (Favoritos, Soporte) va un ícono propio,
-  no el pinche. Uno por pantalla.
+  no el isotipo. Uno por pantalla.
 - La cinta «¡Oído!» fileteada sigue con la regla 3 de
   [`marca-hoy.md`](./marca-hoy.md): sus dos usos nuevos propuestos (al
   confirmar y en el mail «Te eligieron») esperan otra decisión.
