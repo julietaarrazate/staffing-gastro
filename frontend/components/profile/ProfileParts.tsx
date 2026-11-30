@@ -226,24 +226,33 @@ export function SubpaginaSuave({
   volver?: { href: string; label: string };
   /** Una línea debajo del título, sobre el cielo. */
   bajada?: string;
-  /** Para una pantalla con grilla (Mi plan): en la compu ocupa el ancho de la app. */
+  /** Para una pantalla con grilla (Mi plan, Favoritos): desde `md` el cielo va
+   *  de borde a borde y la hoja mide la grilla de la compu (ADR-0032). */
   ancha?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <div
-      className={`estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))] md:px-4 md:pt-4 ${
-        ancha ? "md:max-w-2xl lg:max-w-5xl" : lectura ? "md:max-w-[var(--app-reading)]" : formulario ? "md:max-w-[40rem]" : "md:max-w-xl"
+      className={`estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col ${
+        ancha ? "pagina-compu md:min-h-0" : "md:min-h-[calc(100dvh-var(--chrome-top))] md:px-4 md:pt-4"
+      } ${
+        ancha ? "" : lectura ? "md:max-w-[var(--app-reading)]" : formulario ? "md:max-w-[40rem]" : "md:max-w-xl"
       }`}
     >
-      <div className="app-cielo cielo-limpio px-4 pb-12 pt-4 md:rounded-t-[28px] md:px-6 md:pt-5">
+      <div
+        className={`app-cielo cielo-limpio px-4 pb-12 pt-4 md:pt-5 ${ancha ? "cielo-franja" : "md:rounded-t-[28px] md:px-6"}`}
+      >
         <Link href={volver.href} aria-label={volver.label} className="boton-vidrio h-11 w-11">
           <ChevronLeftIcon size={18} />
         </Link>
         <h1 className="titulo-pantalla mt-4 break-words">{title}</h1>
         {bajada && <p className="mt-1 break-words text-sm font-medium">{bajada}</p>}
       </div>
-      <div className="hoja -mt-7 flex-1 px-4 pb-8 pt-6 md:px-6">{children}</div>
+      <div
+        className={`hoja -mt-7 px-4 pb-8 pt-6 md:px-6 ${ancha ? "flex-1 md:flex-none hoja-grilla" : "flex-1"}`}
+      >
+        {children}
+      </div>
     </div>
   );
 }

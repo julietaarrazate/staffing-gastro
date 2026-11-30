@@ -49,7 +49,7 @@ const RUTAS: Array<[keyof typeof SESSIONS, string]> = [
   ["worker", "/chats"],
   ["worker", "/support"],
   ["employer", "/shifts"],
-  ["employer", "/favorites"],
+  // «/favorites» ya está en la grilla (ADR-0032): lo mide e2e/favoritos-soporte-suave.spec.ts.
 ];
 
 async function setup(page: Page, role: keyof typeof SESSIONS) {

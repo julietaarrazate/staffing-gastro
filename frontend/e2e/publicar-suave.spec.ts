@@ -173,11 +173,23 @@ test("en la compu, el último paso no repite la tarjeta del turno: queda sólo l
   await expect(page.getByRole("region", { name: "El turno", exact: true })).toBeHidden();
   const vista = page.getByRole("region", { name: "Vista previa del turno" });
   await expect(vista.getByText("$48.000")).toBeVisible();
-  // Formulario con ancho de lectura, a la izquierda de la vista previa.
+  // ADR-0032: cielo de borde a borde, hoja de la grilla (x=48) y, adentro, el
+  // formulario en 7 columnas (640 px como mucho) con la vista previa en 5 a la
+  // derecha, pegada arriba al bajar.
+  const cielo = await page.locator(".cielo-franja").boundingBox();
+  expect(cielo!.x).toBe(0);
+  expect(cielo!.width).toBe(1440);
   const hoja = await page.locator(".hoja").boundingBox();
+  expect(hoja!.x).toBe(48);
+  expect(hoja!.width).toBe(1440 - 96);
   const caja = await vista.boundingBox();
-  expect(hoja!.width).toBeLessThanOrEqual(660);
-  expect(caja!.x).toBeGreaterThanOrEqual(hoja!.x + hoja!.width);
+  const campoForm = await page.getByRole("button", { name: "Publicar turno" }).boundingBox();
+  expect(campoForm!.width).toBeLessThanOrEqual(640);
+  expect(caja!.x).toBeGreaterThan(campoForm!.x + campoForm!.width);
+  expect(caja!.x + caja!.width).toBeLessThanOrEqual(hoja!.x + hoja!.width);
+  expect(await vista.evaluate((el) => getComputedStyle(el.parentElement!).position)).toBe("sticky");
+  const sobra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(sobra).toBeLessThanOrEqual(0);
 });
 
 test("en la compu, publicar evento suma un resumen al costado y el formulario queda en ancho de lectura", async ({ page }) => {
@@ -191,13 +203,23 @@ test("en la compu, publicar evento suma un resumen al costado y el formulario qu
   await expect(resumen.getByText("Boda Martínez")).toBeVisible();
   await expect(resumen.getByText("1 × Mozo/a")).toBeVisible();
   await expect(resumen.getByText("Total en pagos: $30.000")).toBeVisible();
+  // ADR-0032: cielo de borde a borde, hoja de la grilla (x=48) y el resumen
+  // en las 5 columnas de la derecha, pegado arriba al bajar.
+  const cielo = await page.locator(".cielo-franja").boundingBox();
+  expect(cielo!.x).toBe(0);
+  expect(cielo!.width).toBe(1440);
   const hoja = await page.locator(".hoja").boundingBox();
   const lado = await resumen.boundingBox();
-  expect(hoja!.width).toBeLessThanOrEqual(660);
-  expect(lado!.x).toBeGreaterThanOrEqual(hoja!.x + hoja!.width);
+  expect(hoja!.x).toBe(48);
+  expect(hoja!.width).toBe(1440 - 96);
   await expect(page.getByLabel("Nombre del evento")).toBeVisible();
   const campo = await page.getByLabel("Nombre del evento").boundingBox();
   expect(campo!.width).toBeLessThanOrEqual(640);
+  expect(lado!.x).toBeGreaterThan(campo!.x + campo!.width);
+  expect(lado!.x + lado!.width).toBeLessThanOrEqual(hoja!.x + hoja!.width);
+  expect(await resumen.locator("> div").evaluate((el) => getComputedStyle(el).position)).toBe("sticky");
+  const sobra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(sobra).toBeLessThanOrEqual(0);
 });
 
 test("en el celular, publicar evento no muestra el resumen del costado", async ({ page }) => {
