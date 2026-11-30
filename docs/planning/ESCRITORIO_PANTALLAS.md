@@ -5,7 +5,7 @@ Hoy casi todas son una columna de celular centrada (`max-w-md`, unos 450 px) y e
 como un celular en el medio; ya se acomodan Chats (lista y conversación lado a lado) y algunas de la
 admin.
 
-**Tanda 2 (2026-11-30, [ADR-0032](../adr/ADR-0032-la-app-en-la-compu-a-todo-el-ancho.md)): a todo el
+**✅ Tanda 2 hecha el 2026-11-30 (#772 a #776).** **Tanda 2 (2026-11-30, [ADR-0032](../adr/ADR-0032-la-app-en-la-compu-a-todo-el-ancho.md)): a todo el
 ancho.** Lo de la tanda 1 vivía en un marco de 1024 px; ahora la barra y el cielo van de borde a
 borde y cada pantalla se pasa a la grilla de la compu (márgenes de 24 a 64 px, máximo 1792), por
 grupos: 1) la cáscara y las tres pantallas con mapa; 2) Panel, Candidatos y Mis turnos; 3) Inicio,

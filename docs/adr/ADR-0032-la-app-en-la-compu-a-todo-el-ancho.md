@@ -122,3 +122,28 @@ Maquetas aprobadas: https://claude.ai/artifact/MjFkBMeue2JP9tdCbrJsFk (privado).
   usa los nombres cortos de las teclas («Todos los puestos» no entraba al lado de los dos chips en
   460 px). En el celular y la tablet siguen las teclas.
 - La regla de fondo sigue: **el contenido alinea con la barra**; sólo cambia cuánto mide.
+
+## Nota de cierre (2026-11-30)
+
+Se ejecutaron los cinco grupos el mismo día (#772 la cáscara y los mapas; #773 Panel, Candidatos y
+Mis turnos; #774 Inicio, perfiles, fichas y detalle del turno; #775 publicar, plan, favoritos,
+chats, soporte, ajustes, acceso, legales y encuesta; #776 la admin). Todas las pantallas de los
+tres roles usan la grilla, con tres piezas comunes en `globals.css`: `.pagina-compu`,
+`.cielo-franja` y `.hoja-grilla` (más `--app-borde`), que sólo valen en pantalla (al imprimir no
+aplican). Cada pantalla tiene su prueba a 1024, 1440 y 1920 px y su comparación a 390 px contra el
+celular anterior. La landing y `/historia` quedan como estaban (decisión del 2026-11-24).
+
+Distinto de lo escrito arriba, decidido al programar:
+
+- `--app-reading` siguió en 672 px: las columnas de lectura de 640 px (legales, formularios,
+  ticket de soporte) se escriben como `640px`/`max-w-[640px]` donde hacen falta.
+- El Panel vacío del primer día lleva el «Publicar turno» ámbar en el cuerpo (además del «+» de la
+  barra): es la acción principal de esa pantalla y la barra sola dejaba el arranque sin acción
+  visible.
+- En `/feed` las tarjetas de la compu miden ~393 px de alto (no ≤ 360): conservan «Cómo llegar» y
+  «Compartir».
+
+Queda abierto (chico): `--app-frame` sólo lo usan ya esqueletos de carga y el test
+`anchos-de-contenedor` para `/chats` y `/support`; cuando se migren esos esqueletos se borra el
+token y su test.
+
