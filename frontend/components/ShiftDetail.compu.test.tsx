@@ -37,12 +37,16 @@ describe("ShiftDetail en la compu", () => {
     const { container } = render(<ShiftDetail publicShift={SHIFT} />);
     const raiz = container.firstElementChild as HTMLElement;
     expect(raiz.className).toMatch(/\blg:grid\b/);
-    expect(raiz.className).toMatch(/lg:grid-cols-\[minmax\(0,2fr\)_minmax\(0,3fr\)\]/);
-    expect(raiz.className).toMatch(/lg:max-w-\[var\(--app-frame\)\]/);
+    // ADR-0032: la grilla de 12 columnas; la portada en 7 y la hoja en 5.
+    expect(raiz.className).toMatch(/lg:grid-cols-12/);
+    expect(raiz.className).toMatch(/lg:max-w-\[calc\(var\(--app-ancho-max\)\+2\*var\(--app-margen\)\)\]/);
     expect(raiz.className).toMatch(/\bflex flex-col\b/);
     const portada = container.querySelector("header") as HTMLElement;
     expect(portada.className).toMatch(/lg:h-auto/);
+    expect(portada.className).toMatch(/lg:col-span-7/);
     const hoja = screen.getByRole("region", { name: "El turno" });
     expect(hoja.className).toMatch(/lg:mt-0/);
+    expect(hoja.className).toMatch(/lg:col-span-5/);
+    expect(hoja.className).toMatch(/lg:sticky!/);
   });
 });

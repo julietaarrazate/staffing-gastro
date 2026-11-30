@@ -42,7 +42,7 @@ const SESSIONS = {
 } as const;
 
 const RUTAS: Array<[keyof typeof SESSIONS, string]> = [
-  ["worker", "/feed"],
+  // `/feed` pasó a la grilla (ADR-0032, tanda 2): `e2e/compu-grilla-g3.spec.ts` mide su disposición.
   // `/buscar` (como `/map` y `/search`) es mapa de borde a borde en la compu
   // (ADR-0032): su disposición la mide `buscar-suave.spec.ts`.
   // `/my-shifts` y `/shifts` (el Panel) también: son la grilla de la compu
@@ -146,54 +146,6 @@ test.describe("ninguna pantalla se escapa del marco del header", () => {
  * dos anchos del sistema (`--app-frame` o `--app-reading`), nunca uno escrito
  * a mano.
  */
-const COMPANY = {
-  id: "c1",
-  user_id: "u-c1",
-  name: "Parrilla y Vermutería Don Julián",
-  logo_url: null,
-  cover_photo_url: null,
-  category: "parrilla",
-  description: "Parrilla de barrio.",
-  address: "Honduras 5000",
-  city: "Palermo",
-  latitude: -34.58,
-  longitude: -58.43,
-  capacity: 60,
-  opening_hours: null,
-  rating: 4.6,
-  events_published: 12,
-  on_time_payment_rate: 1,
-  late_cancellations: 0,
-};
-
-const WORKER = {
-  id: "w1",
-  user_id: "u-w1",
-  full_name: "Juana Pérez",
-  photo_url: null,
-  birth_date: null,
-  age: 27,
-  city: "Palermo",
-  bio: "Bartender.",
-  latitude: null,
-  longitude: null,
-  skills: [],
-  years_experience: 3,
-  languages: [],
-  certifications: [],
-  cv_url: null,
-  cv_filename: null,
-  is_available: true,
-  rating: 4.8,
-  events_completed: 10,
-  punctuality_rate: 1,
-  cancellations: 0,
-  no_shows: 0,
-  badges: [],
-  level: "bronce",
-  identidad_verificada: true,
-};
-
 const TICKET = {
   id: "t1",
   user_id: "u-w",
@@ -220,8 +172,7 @@ const DETALLES: Array<{
   body: unknown;
   ancho: "--app-frame" | "--app-reading";
 }> = [
-  { role: "worker", ruta: "/companies/c1", api: "**/api/v1/companies/c1", body: COMPANY, ancho: "--app-frame" },
-  { role: "employer", ruta: "/workers/w1", api: "**/api/v1/workers/w1", body: WORKER, ancho: "--app-frame" },
+  // `/companies/[id]` y `/workers/[id]` pasaron a la grilla (ADR-0032, tanda 2): su disposición la mide `compu-grilla-g3.spec.ts`.
   { role: "worker", ruta: "/support/t1", api: "**/api/v1/support/tickets/t1", body: TICKET, ancho: "--app-reading" },
 ];
 
