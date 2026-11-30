@@ -650,7 +650,7 @@ function MyShiftsPanel() {
           sobrecarga): Publicar y Evento (en el cielo) y el asistente. En la
           compu pasa a la columna de la derecha. */}
       {!sinPerfil && (
-        <div className="panel-asistente lg:col-span-4 lg:col-start-9 lg:row-start-2 lg:mt-6">
+        <div className={`panel-asistente lg:col-span-4 lg:col-start-9 lg:row-start-2 ${semanaCard ? "lg:mt-6" : ""}`}>
           <AIAssistantBar />
         </div>
       )}
@@ -662,6 +662,7 @@ function MyShiftsPanel() {
           semana={semanaCard}
           rotulo={semanaOffset === 0 ? "Esta semana" : "Esa semana"}
           vacio={shifts.length === 0}
+          now={now}
           className="mt-4 hidden md:block lg:col-span-4 lg:col-start-9 lg:row-start-1 lg:mt-0"
         />
       )}
@@ -819,13 +820,13 @@ function MyShiftsPanel() {
                   {futuros.length > 0 && (
                     <button
                       type="button"
-                      onClick={() => {
-                        setSemanaOffset((o) => o + 1);
-                        setDiaElegido(null);
-                      }}
+                      // Al día del próximo turno (el más cercano: «Más adelante» va
+                      // ordenado con los que buscan personal primero), aunque esté a
+                      // varias semanas.
+                      onClick={() => irADia(futuros.reduce((a, b) => (b.clave < a.clave ? b : a)).clave)}
                       className="tecla atajo-tecla cursor-pointer px-6"
                     >
-                      Ir a la semana que viene
+                      Ver el próximo turno
                     </button>
                   )}
                 </div>

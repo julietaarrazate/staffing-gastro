@@ -92,10 +92,10 @@ for (const ancho of [1440, 1920]) {
     expect(dibujo.width).toBeLessThanOrEqual(120);
     // Con aire: el dibujo no pega arriba del área.
     expect(dibujo.y - area.y).toBeGreaterThanOrEqual(48);
-    // La acción: «Publicar turno» (el ámbar del vacío), sin «Ir a la semana que viene» (no hay nada por delante).
+    // La acción: «Publicar turno» (el ámbar del vacío), sin «Ver el próximo turno» (no hay nada por delante).
     const acciones = page.getByTestId("dia-vacio-acciones");
     await expect(acciones.getByRole("link", { name: "Publicar turno" })).toHaveAttribute("href", "/shifts/new");
-    await expect(acciones.getByRole("button", { name: "Ir a la semana que viene" })).toHaveCount(0);
+    await expect(acciones.getByRole("button", { name: "Ver el próximo turno" })).toHaveCount(0);
     // R1: el cielo no lleva la tarjeta «Esta semana» ni el chip «Evento»; la tarjeta es la primera del costado.
     const cielo = page.getByTestId("panel-cielo");
     await expect(cielo.getByTestId("panel-semana")).toHaveCount(0);
@@ -113,11 +113,17 @@ for (const ancho of [1440, 1920]) {
     await sinScrollLateral(page);
   });
 
-  test(`R4 a ${ancho}: Panel con turnos más adelante, «Ir a la semana que viene» lleva a la semana siguiente`, async ({ page }) => {
-    await abrir(page, "/shifts", ancho, { turnos: [shift("f1", "publicado", { start_at: isoDesdeJueves(7, "20:00"), end_at: isoDesdeJueves(8, "01:00") })] });
+  test(`R4 a ${ancho}: Panel con turnos más adelante, «Ver el próximo turno» lleva a su semana aunque esté a tres`, async ({ page }) => {
+    // El más cercano es el de dentro de 3 semanas (el otro, a 5, busca personal y va primero en «Más adelante»).
+    await abrir(page, "/shifts", ancho, {
+      turnos: [
+        shift("f2", "publicado", { start_at: isoDesdeJueves(35, "20:00"), end_at: isoDesdeJueves(36, "01:00") }),
+        shift("f1", "confirmado", { start_at: isoDesdeJueves(21, "20:00"), end_at: isoDesdeJueves(22, "01:00") }),
+      ],
+    });
     await expect(page.getByTestId("dia-vacio-proximo")).toContainText("Tu próximo turno es");
-    await page.getByTestId("dia-vacio-acciones").getByRole("button", { name: "Ir a la semana que viene" }).click();
-    await expect(page.getByTestId("semana-tira")).toContainText("23 – 29 nov");
+    await page.getByTestId("dia-vacio-acciones").getByRole("button", { name: "Ver el próximo turno" }).click();
+    await expect(page.getByTestId("semana-tira")).toContainText("7 – 13 dic");
     await expect(page.getByTestId("dia-vacio")).toHaveCount(0);
     await expect(page.getByTestId("shift-card")).toHaveCount(1);
   });

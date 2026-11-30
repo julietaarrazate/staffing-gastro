@@ -15,6 +15,7 @@ export default function TarjetaSemana({
   semana,
   rotulo,
   vacio,
+  now,
   className = "",
 }: {
   semana: EstaSemana;
@@ -22,6 +23,8 @@ export default function TarjetaSemana({
   rotulo: string;
   /** El primer día: ningún turno todavía. */
   vacio: boolean;
+  /** El reloj de la pantalla: «hoy»/«mañana» igual que en el vacío de la hoja. */
+  now?: Date;
   className?: string;
 }) {
   return (
@@ -54,7 +57,7 @@ export default function TarjetaSemana({
       ) : (
         <p className="mt-1 max-w-[68ch] text-fila font-bold leading-snug text-ink" data-testid="panel-semana-vacia">
           {semana.proximo
-            ? `Próximo turno: ${formatShiftStartPhrase(semana.proximo.start_at)} · ${SKILL_LABELS[semana.proximo.position]}`
+            ? `Próximo turno: ${formatShiftStartPhrase(semana.proximo.start_at, now)} · ${SKILL_LABELS[semana.proximo.position]}`
             : vacio
               ? "Todavía no publicaste turnos"
               : "No hay turnos por delante"}

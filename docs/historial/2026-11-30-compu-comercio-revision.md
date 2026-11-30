@@ -16,7 +16,7 @@ contra `origin/main`, no cambia):
   semana vacía, el vacío se compone centrado en las 8 columnas: el almanaque de 120 px, «Nada en esta
   semana», «Tu próximo turno es …» o «Tu último turno fue …» (`ultimoTurno` en
   `lib/panel-comercio.ts`, con su prueba) y las acciones «Publicar turno» (el ámbar, salvo que el
-  cielo ya pida «Elegir a quién va») e «Ir a la semana que viene» si hay turnos más adelante. De
+  cielo ya pida «Elegir a quién va») e «Ver el próximo turno» (lleva a la semana del turno más cercano) si hay turnos más adelante. De
   paso: el «+» de «Publicar turno» del vacío medía 112 px en tablet y en la compu (la regla del
   dibujo tomaba cualquier `svg`); ahora sólo el dibujo.
 - **Favoritos** (`app/favorites/page.tsx`): el vacío centrado en la hoja, con aire, la frase en dos
