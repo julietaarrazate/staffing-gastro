@@ -689,7 +689,7 @@ function NewShiftWizard() {
   }
 
   return (
-    <div className={`${LETRAS_APP} estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col px-4 pt-4 md:min-h-[calc(100dvh-var(--chrome-top))] lg:max-w-5xl lg:flex-row lg:items-start lg:gap-10 lg:px-6 lg:pt-10`}>
+    <div className={`${LETRAS_APP} estilo-suave pagina-compu mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col px-4 pt-4 md:min-h-0`}>
     <div className="flex flex-1 flex-col">
       {/* La dirección suave (ADR-0028, 2026-11-19; Julieta eligió «la hoja
           sobre el cielo» entre varias pruebas: sin cielo «sigue pareciendo muy
@@ -698,7 +698,8 @@ function NewShiftWizard() {
           paso en letra grande; abajo, la hoja blanca con el paso. Antes,
           barritas de progreso en ámbar y el título en serif adentro de cada
           paso. */}
-      <div className="app-cielo -mx-4 -mt-4 px-4 pb-14 pt-4 md:mx-0 md:mt-0 md:rounded-t-[28px] md:px-6 md:pt-5">
+      {/* ADR-0032: desde `md` el cielo es una franja de borde a borde y la hoja mide la grilla; desde `lg` el formulario (7 columnas, 640 px como mucho) y la vista previa (5) comparten la hoja. */}
+      <div className="app-cielo cielo-franja -mx-4 -mt-4 px-4 pb-14 pt-4 md:mx-0 md:mt-0 md:pt-5">
       <div className="flex items-center gap-3">
         {step > 0 ? (
           <button
@@ -729,7 +730,8 @@ function NewShiftWizard() {
 
 
       {/* Pasos */}
-      <div className="hoja -mx-4 -mt-8 flex flex-1 flex-col px-4 pb-4 pt-1 md:mx-0 md:-mt-8 md:px-6">
+      <div className="hoja hoja-grilla -mx-4 -mt-8 flex flex-1 flex-col px-4 pb-4 pt-1 md:mx-0 md:flex-none md:px-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-8 2xl:gap-10">
+      <div className="flex flex-1 flex-col md:max-w-[640px] lg:col-span-7">
       {/* `-mx-4 px-4 pb-6`: la caja recorta (la animación de un paso al otro) y
           cortaba las sombras de las teclas y de la tarjeta. */}
       <div className="relative -mx-4 flex-1 overflow-hidden px-4 pb-6 pt-5">
@@ -1052,7 +1054,6 @@ function NewShiftWizard() {
         )}
       </div>
       </div>
-    </div>
 
       {/* Vista previa (lg+): antes el wizard quedaba como una tarjeta angosta
           flotando en el medio de la pantalla en desktop, sin ningún uso del
@@ -1061,8 +1062,8 @@ function NewShiftWizard() {
           suma este panel fijo al lado con lo mismo que ya se mostraba recién
           en el resumen del último paso — visible desde el principio, se va
           completando a medida que el comercio avanza. */}
-      <div className="hidden lg:block lg:w-[360px] lg:shrink-0">
-        <div className="sticky top-24">
+      <div className="hidden lg:col-span-5 lg:block lg:self-stretch lg:pt-5">
+        <div className="lg:sticky lg:top-[calc(var(--chrome-top)+2rem)] lg:-m-2 lg:max-h-[calc(100dvh-var(--chrome-top)-4rem)] lg:overflow-y-auto lg:p-2">
           <p className="font-semibold text-ink">Vista previa</p>
           <p className="mt-1 text-sm text-ink-soft">Así se va armando el turno.</p>
           <PedidoTarjeta
@@ -1091,6 +1092,8 @@ function NewShiftWizard() {
           )}
         </div>
       </div>
+      </div>
+    </div>
 
       <PlanLimitModal
         open={planLimitMessage !== null}

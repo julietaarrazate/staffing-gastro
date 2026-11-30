@@ -150,11 +150,9 @@ export default function SupportTicketPage() {
 
   const isClosed = ticket.status === "cerrado";
 
-  return (
-    // Con la dirección suave (ADR-0028, 2026-11-21): el asunto es el título
-    // sobre el cielo, con la vuelta a la lista; la conversación va en la hoja.
-    <SubpaginaSuave title={ticket.subject} bajada={TICKET_CATEGORY_LABELS[ticket.category]} volver={volver} lectura>
-      <div className="flex justify-end">
+  const datos = (
+    <>
+      <div className="flex justify-end lg:justify-start">
         <Badge tone={isClosed ? "neutral" : "secondary"}>
           {isClosed ? "Cerrado" : "Abierto"}
         </Badge>
@@ -226,8 +224,14 @@ export default function SupportTicketPage() {
           )}
         </div>
       )}
+    </>
+  );
 
-      <div className="mt-5 space-y-3">
+  return (
+    // Con la dirección suave (ADR-0028, 2026-11-21): el asunto es el título
+    // sobre el cielo, con la vuelta a la lista; la conversación va en la hoja.
+    <SubpaginaSuave title={ticket.subject} bajada={TICKET_CATEGORY_LABELS[ticket.category]} volver={volver} lectura datos={datos} datosLabel="Datos del ticket">
+      <div className="mt-5 space-y-3 md:mt-4 lg:mt-0">
         {ticket.messages.map((m) => {
           const isMine = m.sender_user_id === user?.id;
           return (

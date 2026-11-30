@@ -545,7 +545,8 @@ test("en la compu la ficha de una persona lleva las reseñas al lado de los dato
   await expect(resenas).toBeVisible();
   const [r, s, h] = await Promise.all([reputacion.boundingBox(), resenas.boundingBox(), hoja(page).boundingBox()]);
   expect(s!.x).toBeGreaterThan(r!.x + 450);
-  expect(h!.width).toBeLessThanOrEqual(1024);
+  // ADR-0032: la hoja mide la grilla (1440 - 2 × 48 de margen), ya no el marco de 1024.
+  expect(h!.width).toBe(1344);
   expect(await sinScrollHorizontal(page)).toBe(true);
 
   await page.goto("/companies/c-1");

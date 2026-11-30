@@ -87,11 +87,12 @@ export default function ChatsLayout({ children }: { children: React.ReactNode })
     // sin nubes, con el título en letra normal, y la hoja con la lista, donde
     // cada chat cuelga de su turno. En el celular la conversación abierta
     // ocupa la pantalla con su propio cielo (ver `[shiftId]/page.tsx`), así
-    // que el de la lista se guarda; en la compu el cielo queda y la hoja lleva
-    // la lista y la conversación lado a lado.
-    <div className="estilo-suave mx-auto flex h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] w-full flex-col md:h-[calc(100dvh-var(--chrome-top))] md:max-w-5xl md:px-4 md:pb-4 md:pt-4">
+    // que el de la lista se guarda; en la compu (ADR-0032) el cielo es una franja
+    // de borde a borde y la hoja mide la grilla, con el alto de la ventana: se
+    // desplazan la lista y los mensajes, no la página.
+    <div className="estilo-suave pagina-compu mx-auto flex h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] w-full flex-col md:h-[calc(100dvh-var(--chrome-top))] md:min-h-[36rem] md:max-w-none">
       <div
-        className={`app-cielo cielo-limpio shrink-0 px-5 pb-11 pt-5 md:block md:rounded-t-[28px] md:px-6 md:pt-6 ${
+        className={`app-cielo cielo-limpio cielo-franja shrink-0 px-5 pb-11 pt-5 md:block md:pt-6 ${
           isIndex ? "" : "hidden"
         }`}
       >
@@ -99,7 +100,7 @@ export default function ChatsLayout({ children }: { children: React.ReactNode })
       </div>
 
       <div
-        className={`flex min-h-0 flex-1 md:-mt-7 md:overflow-hidden ${
+        className={`chats-hoja hoja-grilla flex min-h-0 flex-1 md:overflow-hidden ${
           isIndex ? "hoja -mt-7 overflow-hidden" : "hoja-compu"
         }`}
       >

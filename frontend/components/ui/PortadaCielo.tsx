@@ -41,7 +41,7 @@ const NUBE: Record<VariantePortada, { w: number; h: number; ancho: number; right
 
 /** Dónde va el círculo del ícono: arriba a la derecha (franjas bajas, con los
  *  chips a la izquierda) o al centro a la izquierda (portadas altas). */
-type LugarIcono = "arriba-der" | "centro-izq";
+type LugarIcono = "arriba-der" | "centro-izq" | "ninguno";
 
 /** Dónde cae la nube: cortada por el borde de abajo (franjas bajas) o a media
  *  altura, a la derecha (portadas altas, donde el puesto y el barrio ocupan
@@ -97,6 +97,7 @@ export default function PortadaCielo({
         className="portada-nube"
         style={{ width: n.ancho, right: n.right, bottom: nubeEn === "medio" ? "34%" : n.bottom }}
       />
+      {iconoEn !== "ninguno" && (
       <span
         className={`portada-vidrio absolute flex h-11 w-11 items-center justify-center rounded-full ${
           iconoEn === "arriba-der" ? "right-3 top-3" : "left-5 top-1/2 h-14 w-14 -translate-y-1/2"
@@ -104,6 +105,7 @@ export default function PortadaCielo({
       >
         <Icon size={iconoEn === "arriba-der" ? 22 : 28} />
       </span>
+      )}
     </div>
   );
 }

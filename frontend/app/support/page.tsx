@@ -181,6 +181,7 @@ function SupportContent() {
       title="Soporte"
       bajada="¿Algún problema con la app? Contanos y te respondemos por acá."
       volver={{ href: "/profile/settings", label: "Volver a Ajustes" }}
+      lectura
     >
       {/* Con la lista vacía este botón NO va: el estado vacío ya trae su
           propio «Abrir un ticket», y serían dos ámbar para la misma acción
@@ -214,7 +215,7 @@ function SupportContent() {
             <Link
               key={t.id}
               href={`/support/${t.id}`}
-              className="tecla block p-4"
+              className="tecla soporte-ticket block p-4"
             >
               <div className="flex items-center justify-between gap-2">
                 <p className="truncate font-semibold text-ink">{t.subject}</p>
