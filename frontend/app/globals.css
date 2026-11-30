@@ -3185,6 +3185,41 @@ body:has([data-landing]) main {
     border-radius: 28px;
   }
 }
+/* ===== La grilla de la compu en cada pantalla (ADR-0032, 2026-11-30) =====
+   Tres piezas para pasar una pantalla del marco de 1024 px a la grilla, sólo
+   desde `md` (el celular no cambia):
+   - `.pagina-compu` en la raíz: suelta el `max-width` y el relleno del marco;
+   - `.cielo-franja` en el cielo: de borde a borde, sin esquinas, con lo de
+     adentro alineado a la grilla y aire abajo para que suba la hoja;
+   - `.hoja-grilla` en la hoja: mide el ancho de la grilla (margen de la
+     pantalla, máximo 1792 px) y es alta como su contenido, con las cuatro
+     esquinas redondas y aire abajo (un vacío no flota en una hoja enorme).
+   `--app-borde` es la distancia del borde a la grilla. Va con `%` y no con
+   `vw` (que cuenta la barra de desplazamiento): se resuelve donde se usa, así
+   que vale en el relleno o el margen de un bloque del ancho de la pantalla. */
+:root {
+  --app-borde: max(var(--app-margen), calc((100% - var(--app-ancho-max)) / 2));
+}
+@media (min-width: 768px) {
+  :root .pagina-compu {
+    width: 100%;
+    max-width: none;
+    margin-inline: 0;
+    padding-inline: 0;
+    padding-top: 0;
+  }
+  :root .cielo-franja {
+    border-radius: 0;
+    padding-inline: var(--app-borde);
+    padding-bottom: 56px;
+  }
+  :root .hoja-grilla {
+    margin-inline: var(--app-borde);
+    margin-top: -32px;
+    margin-bottom: 32px;
+    border-radius: 28px;
+  }
+}
 /* El título de la pantalla en letra normal, grande y negrita (la brocha
    queda para la marca). Toma el color de donde va (la tinta del cielo). */
 .titulo-pantalla {
