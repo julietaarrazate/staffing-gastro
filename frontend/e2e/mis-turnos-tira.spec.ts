@@ -332,11 +332,15 @@ test("con la letra al 200 % y movimiento reducido la tira y las filas se leen y 
   for (let i = 1; i < cajas.length; i++) expect(cajas[i][0]).toBeGreaterThanOrEqual(cajas[i - 1][1] - 0.5);
 });
 
-test("en la compu (1280) la tira y «Más adelante» no se estiran por toda la pantalla", async ({ page }) => {
+// ADR-0032 (2026-11-30): la tira va a todo el ancho de la grilla; «Más adelante»
+// sigue con su ancho de lectura.
+test("en la compu (1280) la tira mide la grilla y «Más adelante» no se estira por toda la pantalla", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await abrir(page);
   const tira = await page.getByTestId("semana-tira").boundingBox();
-  expect(tira!.width).toBeLessThanOrEqual(448 + 1);
+  const hoja = await page.locator(".hoja").boundingBox();
+  expect(tira!.x).toBe(40);
+  expect(tira!.width).toBe(hoja!.width);
   const mas = await page.getByTestId("mas-adelante").locator("ul").boundingBox();
   expect(mas!.width).toBeLessThanOrEqual(576 + 1);
 });

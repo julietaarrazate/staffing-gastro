@@ -76,7 +76,9 @@ async function setup(page: Page) {
   );
 }
 
-test("a 768px dos familias de un turno cada una comparten la fila", async ({ page }) => {
+// ADR-0032 (2026-11-30): la hoja del Panel es una sola columna de filas; antes,
+// a 768 px dos familias de un turno compartían la fila.
+test("a 768px las familias van una debajo de la otra, en la misma columna", async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 1024 });
   await setup(page);
   await page.goto("/shifts");
@@ -86,8 +88,8 @@ test("a 768px dos familias de un turno cada una comparten la fila", async ({ pag
   await expect(enMarcha).toBeVisible();
   const a = (await buscando.boundingBox())!;
   const b = (await enMarcha.boundingBox())!;
-  expect(Math.abs(a.y - b.y)).toBeLessThan(2);
-  expect(b.x).toBeGreaterThan(a.x + a.width - 1);
+  expect(b.y).toBeGreaterThan(a.y + a.height - 1);
+  expect(Math.abs(a.x - b.x)).toBeLessThan(2);
 });
 
 for (const width of [768, 1440]) {
