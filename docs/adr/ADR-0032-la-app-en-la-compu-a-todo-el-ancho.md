@@ -1,0 +1,119 @@
+# ADR-0032 — La app en la compu, a todo el ancho
+
+**Estado:** propuesto (falta el «sí» de Julieta sobre las maquetas) · **Fecha:** 2026-11-30 ·
+**Reemplaza:** la regla «ninguna pantalla más ancha que `--app-frame` (1024 px)» de
+[`design/DESIGN_TOKENS.md`](../design/DESIGN_TOKENS.md) §3.bis y §4.0 (fase K), y adelanta el
+pendiente de `STATUS.md` «subir el ancho a unos 1200 px después de la beta». **No toca:** el
+celular (menos de 768 px), la marca ([`marca-hoy.md`](../design-system/marca-hoy.md)) ni la
+dirección suave ([ADR-0028](./ADR-0028-direccion-suave.md)).
+
+## Contexto
+
+La tanda del 2026-11-24 ([`ESCRITORIO_PANTALLAS.md`](../planning/ESCRITORIO_PANTALLAS.md))
+adaptó cada pantalla **adentro** de un marco de 1024 px. El marco quedó: a 1440 px sobra un
+tercio de la pantalla y a 1920 px casi la mitad. Julieta lo resumió como «una app de celular
+estirada». Medido el 2026-11-30, a 1440 y 1920 px en claro y oscuro:
+
+- la barra de arriba es una píldora flotante del ancho del marco, con «Publicar turno» suelto afuera;
+- el cielo es una tarjeta redondeada en el medio, no una franja;
+- Panel: la tira de la semana ocupa la mitad izquierda del cielo y la derecha queda vacía; el vacío
+  flota en una hoja blanca de 900 px de alto;
+- Buscar turnos: los rubros ocupan dos renglones; la lista, media hoja; el mapa es una tarjeta
+  cortada abajo con el degradé del cielo encima;
+- Buscar del comercio (`/search`) ya es pantalla completa, pero su barra mide 1024: corta.
+
+La regla de 1024 px resolvió un problema real (cada pantalla elegía su ancho y el contenido se
+escapaba del header). Lo que se cambia es el **valor**, no la idea: sigue habiendo una sola
+regla, por token, que el header y el contenido comparten.
+
+## Decisión
+
+### 1. La cáscara: barra y cielo de borde a borde
+
+- **La barra de arriba es una franja**, de borde a borde, de 64 px de alto, en `--barra-fondo`
+  con una raya de `--color-line` abajo (la sombra aparece recién al bajar). Adentro, alineado a la
+  grilla (punto 2): el logo plano, las pestañas, y a la derecha la campanita, **«Publicar turno»
+  adentro de la barra** (el ámbar de siempre, `--barra-ambar`, 40 px de alto) y el menú de la
+  cuenta (inicial y nombre corto; «Salir» adentro del menú). Se terminan la píldora flotante y el
+  degradé de `.barra-compu-cielo`.
+- **El cielo es una franja** de borde a borde debajo de la barra (`.app-cielo` sin radio ni
+  margen en la compu). Lo que lleva adentro (título, saludo, resumen) se alinea a la grilla.
+- **La hoja sube sobre el cielo** como hasta ahora (32 px de solape, 28 px de radio arriba), pero
+  mide el ancho del contenido de la grilla, no 1024. Su alto es el de lo que lleva: no se estira
+  hasta el pie de la ventana para que un vacío no flote en una hoja enorme.
+
+### 2. La grilla
+
+| Corte | Ancho | Margen lateral (`--app-margen`) | Columnas | Separación |
+|---|---|---|---|---|
+| celular | < 768 | 16 px | 1 | — (no cambia) |
+| `md` tablet | 768 – 1023 | 24 px | 8 | 16 px |
+| `lg` compu chica | 1024 – 1279 | 32 px | 12 | 24 px |
+| `xl` notebook | 1280 – 1439 | 40 px | 12 | 24 px |
+| `2xl` compu | 1440 – 1919 | 48 px | 12 | 32 px |
+| `3xl` monitor ancho | ≥ 1920 | 64 px | 12 | 32 px |
+
+- **Ancho máximo del contenido: `--app-ancho-max: 112rem` (1792 px)**, que es lo que queda a
+  1920 px con 64 de margen. En un monitor más ancho el contenido se centra y la barra, el cielo
+  y el mapa siguen de borde a borde.
+- En Tailwind 4 se redefine `2xl` a 1440 px (hoy es 1536 y nadie lo usa: 0 apariciones el
+  2026-11-30) y se agrega `3xl` a 1920 px, en el `@theme` de `globals.css`.
+- `--app-frame` pasa a valer `min(100% - 2 * var(--app-margen), var(--app-ancho-max))`, así que
+  `.app-container` y todas las pantallas que ya lo usan se ensanchan solas;
+  `e2e/anchos-de-contenedor.spec.ts` pasa a medir que el contenido alinea con el logo de la barra
+  (la regla de fondo) en vez de un número fijo.
+
+### 3. Los patrones por tipo de pantalla
+
+1. **Mapa a pantalla completa** (`/buscar`, `/map`, `/search`; decidido el 2026-11-26): la lista
+   fija a la izquierda, de **460 px**, con su propio encabezado de cielo (título y cuenta) y los
+   filtros **en un renglón** (los rubros pasan a un desplegable «Puesto»; «Urgentes» y «Mejores
+   pagos» quedan como chips); el mapa ocupa el resto, hasta el borde derecho y el pie, **sin el
+   degradé del cielo encima** (en la compu se apaga la máscara de `.maplibregl-canvas`). Pasar el
+   mouse por una fila resalta su pin y al revés, como hoy. En tablet sigue la lista con el
+   conmutador Lista / Mapa.
+2. **Lista con su detalle al lado** (Candidatos, Chats, Soporte, Mis turnos): la lista de 380 a
+   460 px y el detalle en el resto; el detalle, si es texto, con ancho de lectura y una columna de
+   datos al costado.
+3. **Tablero** (Panel; admin): el cielo con el título a la izquierda y un resumen a la derecha (la
+   mitad derecha nunca queda vacía); en la hoja, 8 columnas para el trabajo (los turnos del día
+   elegido) y 4 para lo que hay que atender y los accesos.
+4. **Grilla de tarjetas** (Inicio, Favoritos, Mis turnos): `repeat(auto-fill, minmax(296px, 1fr))`,
+   que da 3 columnas a 1024, 4 a 1440 y 5 a 1920. Una tarjeta no pasa de 400 px de ancho ni de
+   360 de alto: si sobra lugar entra otra columna, no se estira.
+5. **Formulario y texto largo** (Publicar, Editar perfil, Ajustes, legales): la columna de
+   escribir o leer mide **640 px** (`--app-reading` pasa de 672 a 640) y lo que sobra se usa con
+   una vista previa, una ayuda o un índice al costado, alineados a la grilla.
+
+### 4. Reglas de detalle
+
+- **Renglones de texto de 75 caracteres como mucho** (`max-width: 68ch` en los párrafos).
+- **Los vacíos** van en la columna que les toca, con su dibujo, una frase y una acción, nunca en
+  el medio de una hoja de alto de ventana.
+- **Mouse y teclado**: toda fila o tarjeta que se toca tiene `hover` (el fondo pasa a
+  `--suave-campo`, el cursor a mano) y el contorno de foco de siempre (uno solo).
+- **Ningún color nuevo**: todo con los tokens de `globals.css`; los tres tokens nuevos son de
+  medida (`--app-margen`, `--app-ancho-max`, `--app-lista-mapa: 460px`).
+- **Todo detrás de `md:`, `lg:`, `xl:`, `2xl:` y `3xl:`**. El celular no cambia: lo cuida la
+  prueba de cada PR a 390 px.
+
+## Cómo se ejecuta
+
+Un PR por grupo chico, cada uno con capturas a 390, 1024, 1440 y 1920 px en claro y oscuro, y su
+renglón de [`ESCRITORIO_PANTALLAS.md`](../planning/ESCRITORIO_PANTALLAS.md):
+
+1. la cáscara (barra, cielo, grilla y tokens) y las tres pantallas con mapa — con el «sí» de Julieta;
+2. el Panel, Candidatos y Mis turnos;
+3. Inicio, perfiles y fichas;
+4. Chats, Publicar, Mi plan, Favoritos, Soporte y Ajustes;
+5. la admin.
+
+Maquetas aprobadas: https://claude.ai/artifact/MjFkBMeue2JP9tdCbrJsFk (privado).
+
+## Consecuencias
+
+- Mientras dure la tanda conviven pantallas a todo el ancho y pantallas que todavía piensan en
+  1024: el PR de la cáscara ensancha `--app-frame` para todas, así que cada pantalla no migrada se
+  revisa a 1920 en ese mismo PR y, si algo se estira mal, se le pone un tope propio hasta su turno.
+- `DESIGN_TOKENS.md` §3.bis y §4.0 se reescriben en el PR de la cáscara.
+- La regla de fondo sigue: **el contenido alinea con la barra**; sólo cambia cuánto mide.
