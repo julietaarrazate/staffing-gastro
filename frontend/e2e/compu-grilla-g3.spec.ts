@@ -1,6 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-// @ts-expect-error -- el decodificador de PNG que trae Playwright no tiene tipos
-import { PNG } from "playwright-core/lib/utilsBundle";
+import sharp from "sharp";
 import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
 import { deContrato } from "./contrato";
 
@@ -73,13 +72,13 @@ async function contrasteSobreFondo(page: Page, sel: string) {
   const el = page.locator(sel).first();
   const letra = await el.evaluate((n) => getComputedStyle(n).color);
   await page.addStyleTag({ content: `${sel}, ${sel} * { color: transparent !important; text-shadow: none !important; } ${sel} svg, ${sel} .tecla-blanca { visibility: hidden !important; }` });
-  const png = PNG.sync.read(await el.screenshot());
+  const { data, info } = await sharp(await el.screenshot()).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   let peor = Infinity;
   // Sin los 16 px de las esquinas redondas, que dejan ver lo de afuera de la caja.
-  for (let y = 16; y < png.height - 16; y += 3) {
-    for (let x = 16; x < png.width - 16; x += 3) {
-      const i = (y * png.width + x) * 4;
-      peor = Math.min(peor, contraste(rgb(letra), [png.data[i], png.data[i + 1], png.data[i + 2]]));
+  for (let y = 16; y < info.height - 16; y += 3) {
+    for (let x = 16; x < info.width - 16; x += 3) {
+      const i = (y * info.width + x) * 3;
+      peor = Math.min(peor, contraste(rgb(letra), [data[i], data[i + 1], data[i + 2]]));
     }
   }
   return peor;
@@ -145,6 +144,22 @@ test("Inicio a 1024: tres tarjetas por fila y sin la tarjeta de vidrio sin turno
   for (let i = 0; i < 6; i++) xs.add(Math.round((await page.getByTestId("feed-grid-card").nth(i).boundingBox())!.x));
   expect(xs.size).toBe(3);
   await cieloYHoja(page, 1024);
+});
+
+test("Inicio a 1024: «Postularme» queda en una línea y ningún botón de la fila de la tarjeta mide menos de 44 px", async ({ page }) => {
+  await inicio(page, 1024, null);
+  const tarjeta = page.getByTestId("feed-grid-card").first();
+  const botones = tarjeta.locator("button:visible");
+  expect(await botones.count()).toBeGreaterThanOrEqual(4);
+  for (const nombre of ["No, gracias", "Cómo llegar", "Compartir", "Postularme"]) {
+    const b = (await tarjeta.getByRole("button", { name: nombre }).boundingBox())!;
+    expect(b.width, nombre).toBeGreaterThanOrEqual(44);
+    expect(b.height, nombre).toBeGreaterThanOrEqual(44);
+  }
+  const post = tarjeta.getByRole("button", { name: "Postularme" });
+  const medidas = await post.evaluate((el) => ({ cortado: el.scrollWidth > el.clientWidth, alto: el.getBoundingClientRect().height, linea: parseFloat(getComputedStyle(el).lineHeight) }));
+  expect(medidas.cortado).toBe(false);
+  expect(medidas.alto).toBeLessThan(medidas.linea * 2 + 16);
 });
 
 test("Inicio a 1920: cinco tarjetas por fila", async ({ page }) => {

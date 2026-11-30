@@ -86,14 +86,44 @@ test("con una descripción larga, «Postularme» se ve sin bajar y la hoja se de
   expect(h.y).toBeGreaterThanOrEqual(64);
   expect(h.y + h.height).toBeLessThanOrEqual(900 - 24);
   // La hoja tiene su propio scroll (la descripción no entra) y la acción queda pegada al pie.
-  expect(await hoja.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
-  await hoja.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  const scroll = hoja.locator(":scope > div").last();
+  expect(await scroll.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  await scroll.evaluate((el) => el.scrollTo(0, el.scrollHeight));
   await expect(post).toBeInViewport({ ratio: 1 });
-  await hoja.evaluate((el) => el.scrollTo(0, 0));
+  await scroll.evaluate((el) => el.scrollTo(0, 0));
   await expect(post).toBeInViewport({ ratio: 1 });
   // Bajar la página no mete la hoja bajo la barra.
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   expect((await hoja.boundingBox())!.y).toBeGreaterThanOrEqual(64);
+});
+
+test("al postularse la cinta «¡Oído!» se ve entera sobre la hoja, sin que su scroll la recorte", async ({ page }) => {
+  await page.route(`**/api/v1/applications/shifts/${ID}`, (r) => r.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ id: "a1", status: "pendiente", shift_id: ID }) }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/turno/${ID}`);
+  const hoja = page.getByRole("region", { name: "El turno" });
+  await page.getByRole("button", { name: "Postularme" }).click();
+  const cinta = page.locator(".cinta-oido");
+  await expect(cinta).toBeVisible();
+  await page.waitForTimeout(900); // termina el golpe de la animación
+  const c = (await cinta.boundingBox())!;
+  const h = (await hoja.boundingBox())!;
+  // Asoma sobre el borde de arriba de la hoja, adentro de la ventana.
+  expect(c.y).toBeGreaterThanOrEqual(64);
+  expect(c.y).toBeLessThan(h.y);
+  expect(c.y + c.height).toBeGreaterThan(h.y);
+  // Ningún ancestro con overflow la recorta.
+  const recortada = await cinta.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+      const cs = getComputedStyle(n);
+      if (cs.overflowX === "visible" && cs.overflowY === "visible") continue;
+      const p = n.getBoundingClientRect();
+      if (r.top < p.top - 0.5 || r.bottom > p.bottom + 0.5 || r.left < p.left - 0.5 || r.right > p.right + 0.5) return true;
+    }
+    return false;
+  });
+  expect(recortada).toBe(false);
 });
 
 test("en el celular la portada va arriba y la hoja debajo", async ({ page }) => {

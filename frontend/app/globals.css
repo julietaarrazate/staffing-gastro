@@ -1476,6 +1476,13 @@ body:has([data-landing]) main {
   transform: rotate(-8deg);
   pointer-events: none;
 }
+/* En la compu (ADR-0032) la hoja arranca justo debajo de la barra de 64 px: la
+   cinta asoma menos sobre su borde para no meterse debajo de la barra. */
+@media (min-width: 1024px) {
+  .cinta-oido {
+    top: -6px;
+  }
+}
 .cinta-oido-pega {
   animation: cintaOidoPega 0.55s cubic-bezier(0.2, 1.4, 0.4, 1) both;
 }

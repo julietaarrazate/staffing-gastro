@@ -376,7 +376,7 @@ export default function ShiftDetail({ publicShift }: { publicShift: ShiftPublic 
 
       {/* La hoja. `flex-1` y la acción con `mt-auto`: con poco contenido la
           hoja llega igual hasta abajo y la acción queda en el borde. */}
-      <section aria-label="El turno" className="hoja -mt-7 flex flex-1 flex-col px-5 pt-6 md:px-8 md:pt-7 lg:sticky! lg:top-[calc(var(--chrome-top)+1rem)] lg:col-span-5 lg:mt-0 lg:max-h-[calc(100dvh-var(--chrome-top)-4rem)] lg:flex-none lg:self-start lg:overflow-y-auto lg:[&>*]:shrink-0">
+      <section aria-label="El turno" className="hoja -mt-7 flex flex-1 flex-col lg:sticky! lg:top-[calc(var(--chrome-top)+1rem)] lg:col-span-5 lg:mt-0 lg:flex-none lg:self-start">
         {/* Postulado: la cinta «¡Oído!» pegada sobre el borde de la hoja, como
             en la cocina cuando se canta el pedido. Se pega con un golpe sólo
             si la postulación pasó en esta pantalla (y sin movimiento si así
@@ -386,6 +386,10 @@ export default function ShiftDetail({ publicShift }: { publicShift: ShiftPublic 
             <Filete palabra="¡Oído!" tam="cinta" className="block h-auto w-full" />
           </div>
         )}
+
+        {/* El contenido de la hoja. Desde `lg` es lo que se desplaza (con la acción pegada
+            a su pie); la cinta queda afuera para que el scroll no la recorte. */}
+        <div className="flex flex-1 flex-col px-5 pt-6 md:px-8 md:pt-7 lg:max-h-[calc(100dvh-var(--chrome-top)-4rem)] lg:flex-none lg:overflow-y-auto lg:rounded-[28px] lg:[&>*]:shrink-0">
 
         <h1 className="titulo-pantalla break-words text-ink">{label}</h1>
         {(shift.company_name || shift.city) && (
@@ -529,6 +533,7 @@ export default function ShiftDetail({ publicShift }: { publicShift: ShiftPublic 
             />
           </div>
         )}
+        </div>
       </section>
     </div>
   );

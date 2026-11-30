@@ -57,7 +57,7 @@ function TarjetaProximo({ proximo }: { proximo: ProximoTurno }) {
       data-testid="inicio-proximo"
       className="tarjeta-proximo hidden lg:col-span-5 lg:col-start-8 lg:row-start-2 lg:mt-2 lg:block lg:self-start"
     >
-      <p className="text-caption font-semibold opacity-80">{rotulo}</p>
+      <p className="text-caption font-semibold">{rotulo}</p>
       <p className="mt-1 break-words text-puesto font-extrabold leading-tight tracking-[-0.01em]">
         <PuestoEnLocal turno={turno} />
       </p>
