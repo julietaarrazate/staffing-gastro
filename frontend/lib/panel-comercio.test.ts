@@ -206,6 +206,24 @@ describe("estaSemana y paraAtender (la tarjeta «Esta semana» de la compu)", ()
     );
     expect(r).toMatchObject({ turnos: 3, cubiertos: 2, porCubrir: 1, proximo: null });
   });
+  it("los números cierran: Turnos = Cubiertos + Por cubrir + Sin confirmar (con un asignado y uno en curso)", () => {
+    const r = estaSemana(
+      [turno("a", "asignado"), turno("b", "trabajando", { start_at: AYER, end_at: "2026-11-21T02:00:00-03:00" }), turno("c", "publicado"), turno("d", "confirmado")],
+      semana,
+      AHORA
+    );
+    expect(r).toMatchObject({ turnos: 4, cubiertos: 2, porCubrir: 1, sinConfirmar: 1 });
+    expect(r.cubiertos + r.porCubrir + r.sinConfirmar).toBe(r.turnos);
+  });
+  it("con otra semana (offset) cuenta sólo esa", () => {
+    const sig = semanaArgentina(AHORA, 1);
+    const r = estaSemana(
+      [turno("hoy", "asignado"), turno("sig1", "asignado", { start_at: "2026-11-24T21:00:00-03:00" }), turno("sig2", "confirmado", { start_at: "2026-11-25T21:00:00-03:00" })],
+      sig,
+      AHORA
+    );
+    expect(r).toMatchObject({ turnos: 2, cubiertos: 1, porCubrir: 0, sinConfirmar: 1 });
+  });
   it("con la semana vacía devuelve el próximo turno que sigue", () => {
     const r = estaSemana(
       [turno("lejos", "publicado", { start_at: "2026-12-20T21:00:00-03:00" }), turno("cerca", "publicado", { start_at: "2026-12-10T21:00:00-03:00" })],

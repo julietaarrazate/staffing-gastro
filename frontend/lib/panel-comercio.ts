@@ -207,6 +207,8 @@ export interface EstaSemana {
   turnos: number;
   cubiertos: number;
   porCubrir: number;
+  /** Asignados que todavía no confirmaron: Turnos = Cubiertos + Por cubrir + Sin confirmar. */
+  sinConfirmar: number;
   proximo: Shift | null;
 }
 
@@ -226,6 +228,7 @@ export function estaSemana(shifts: Shift[], dias: DiaSemana[], ahora: Date = new
     turnos: delaSemana.length,
     cubiertos: delaSemana.filter((s) => esCubierto(s.status)).length,
     porCubrir: delaSemana.filter((s) => familyOf(s.status) === "buscando").length,
+    sinConfirmar: delaSemana.filter((s) => s.status === "asignado").length,
     proximo,
   };
 }

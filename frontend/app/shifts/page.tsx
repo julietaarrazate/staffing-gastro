@@ -52,7 +52,7 @@ import { noShowConfirmCopy } from "@/lib/turno-reofrecido";
 import dynamic from "next/dynamic";
 import type { TourStep } from "@/components/GuidedTour";
 import { useTourPendiente } from "@/lib/use-tour-pendiente";
-import { CalendarPlusIcon, HeartIcon } from "@/components/icons";
+import { CalendarPlusIcon, HeartIcon, PlusIcon } from "@/components/icons";
 import Link from "next/link";
 import { Button, CardSkeletons, DibujoAlmanaque, ErrorBanner, Modal, Skeleton, useToast } from "@/components/ui";
 
@@ -604,7 +604,7 @@ function MyShiftsPanel() {
           12: 8 columnas para los turnos y 4 para el campo del asistente, lo
           que hay que atender y los atajos. */}
       <div className="hoja hoja-grilla -mt-7 flex-1 px-4 pb-10 pt-5 md:flex-none md:px-6 md:pb-8 md:pt-6 2xl:px-8">
-      <div className="lg:grid lg:grid-cols-12 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-6 2xl:gap-x-8">
+      <div className="lg:grid lg:grid-cols-12 lg:grid-rows-[auto_auto_1fr] lg:items-start lg:gap-x-6 2xl:gap-x-8">
       {/* Arriba, sólo lo que se hace desde acá (2026-09-28, diagnóstico de
           sobrecarga): Publicar y Evento (en el cielo) y el asistente. En la
           compu pasa a la columna de la derecha. */}
@@ -614,7 +614,36 @@ function MyShiftsPanel() {
         </div>
       )}
 
-      <div className="min-w-0 lg:col-span-8 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+      {/* «Para atender» (desde `md`): lo que urge va antes que la lista, también
+          en tablet; en la compu, en la columna de la derecha. */}
+      {porAtender.length > 0 && !loading && !sinPerfil && (
+        <section
+          data-testid="panel-para-atender"
+          aria-label="Para atender"
+          className="tarjeta-suave mb-6 hidden p-4 md:block lg:col-span-4 lg:col-start-9 lg:row-start-2 lg:mb-6 lg:mt-6 2xl:p-5"
+        >
+          <h2 className="titulo-seccion mb-2 px-2">
+            Para atender
+            <span className="ml-1.5 text-sm font-semibold text-ink-soft">{porAtender.length}</span>
+          </h2>
+          {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- sin viñetas, Safari le saca el rol de lista */}
+          <ul role="list" className="flex flex-col gap-1">
+            {porAtender.map((s) => (
+              <li key={s.id}>
+                <Link href={`/shifts/${s.id}/candidates`} className="fila-atender">
+                  <span className="text-fila font-bold text-ink">Elegí para {SKILL_LABELS[s.position]}</span>
+                  <span className="text-caption text-ink-soft">
+                    {formatShiftStartPhrase(s.start_at)} · {s.pending_applicants_count}{" "}
+                    {s.pending_applicants_count === 1 ? "postulante" : "postulantes"}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <div className="min-w-0 lg:col-span-8 lg:col-start-1 lg:row-span-3 lg:row-start-1">
       {sinPerfil && !loading && (
         <PerfilFaltanteCard
           title="Te falta completar tu comercio"
@@ -638,6 +667,14 @@ function MyShiftsPanel() {
               <div>
                 <p className="text-body font-semibold text-ink">Nada en esta semana</p>
                 <p className="mt-1 text-sm text-ink-soft">Cuando publiques un turno, lo vas a ver acá.</p>
+                {/* La acción principal de la pantalla: en la compu el cielo ya no
+                    lleva «Publicar turno» (el «+» de la barra es un lugar fijo). */}
+                <Link
+                  href="/shifts/new"
+                  className="boton-relieve mt-4 inline-flex min-h-[52px] items-center justify-center gap-1.5 bg-primary px-6 text-body font-bold text-night"
+                >
+                  <PlusIcon size={18} /> Publicar turno
+                </Link>
               </div>
             </div>
           </div>
@@ -762,41 +799,19 @@ function MyShiftsPanel() {
       )}
       </div>
 
-      {/* La columna de la derecha (desde `md`, debajo en tablet): lo que espera
-          que elijas y los atajos. */}
+      {/* Los atajos (desde `md`, debajo en tablet). */}
       {!loading && !sinPerfil && (
-        <aside aria-label="Para hacer" className="mt-8 hidden space-y-6 md:block lg:col-span-4 lg:col-start-9 lg:row-start-2 lg:mt-6">
-          {porAtender.length > 0 && (
-            <section data-testid="panel-para-atender" className="tarjeta-suave p-4 2xl:p-5">
-              <h2 className="titulo-seccion mb-2 px-2">
-                Para atender
-                <span className="ml-1.5 text-sm font-semibold text-ink-soft">{porAtender.length}</span>
-              </h2>
-              {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- sin viñetas, Safari le saca el rol de lista */}
-              <ul role="list" className="flex flex-col gap-1">
-                {porAtender.slice(0, 5).map((s) => (
-                  <li key={s.id}>
-                    <Link href={`/shifts/${s.id}/candidates`} className="fila-atender">
-                      <span className="text-fila font-bold text-ink">Elegí para {SKILL_LABELS[s.position]}</span>
-                      <span className="text-caption text-ink-soft">
-                        {formatShiftStartPhrase(s.start_at)} · {s.pending_applicants_count}{" "}
-                        {s.pending_applicants_count === 1 ? "postulante" : "postulantes"}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          <nav aria-label="Atajos" className="grid grid-cols-[repeat(auto-fit,minmax(10.5rem,1fr))] gap-3">
-            <Link href="/shifts/new-event" className="tecla atajo-tecla">
-              <CalendarPlusIcon size={18} /> Publicar evento
-            </Link>
-            <Link href="/favorites" className="tecla atajo-tecla">
-              <HeartIcon size={18} /> Favoritos
-            </Link>
-          </nav>
-        </aside>
+        <nav
+          aria-label="Atajos"
+          className="mt-8 hidden grid-cols-[repeat(auto-fit,minmax(10.5rem,1fr))] gap-3 md:grid lg:col-span-4 lg:col-start-9 lg:row-start-3 lg:mt-0"
+        >
+          <Link href="/shifts/new-event" className="tecla atajo-tecla">
+            <CalendarPlusIcon size={18} /> Publicar evento
+          </Link>
+          <Link href="/favorites" className="tecla atajo-tecla">
+            <HeartIcon size={18} /> Favoritos
+          </Link>
+        </nav>
       )}
       </div>
       </div>

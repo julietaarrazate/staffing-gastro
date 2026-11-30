@@ -114,7 +114,7 @@ function confirmCopy(path: "reject" | "worker-cancel" | "check-out", conAviso = 
 export default function MatchesPage() {
   // `useSearchParams` pide Suspense en las rutas prerenderizadas.
   return (
-    <Suspense fallback={<div className="mx-auto max-w-md px-4 pb-10 pt-6 md:max-w-5xl" />}>
+    <Suspense fallback={<div className="mx-auto max-w-md px-4 pb-10 pt-6" />}>
       <MatchesContent />
     </Suspense>
   );

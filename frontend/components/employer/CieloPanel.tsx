@@ -213,20 +213,29 @@ export default function CieloPanel({
           >
             <h2 className="text-caption font-bold">{rotuloSemana}</h2>
             {semana.turnos > 0 ? (
-              <dl className="mt-3 grid grid-cols-3 gap-3">
-                {[
-                  ["turnos", semana.turnos, "Turnos"],
-                  ["cubiertos", semana.cubiertos, "Cubiertos"],
-                  ["por-cubrir", semana.porCubrir, "Por cubrir"],
-                ].map(([id, n, rotulo]) => (
-                  <div key={id} className="flex flex-col-reverse justify-end gap-1">
-                    <dt className="text-caption font-semibold">{rotulo}</dt>
-                    <dd data-testid={`panel-semana-${id}`} className="text-pantalla font-extrabold leading-none tabular-nums tracking-tight">
-                      {n}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
+              <>
+                <dl className="mt-3 grid grid-cols-3 gap-3">
+                  {[
+                    ["turnos", semana.turnos, "Turnos"],
+                    ["cubiertos", semana.cubiertos, "Cubiertos"],
+                    ["por-cubrir", semana.porCubrir, "Por cubrir"],
+                  ].map(([id, n, rotulo]) => (
+                    <div key={id} className="flex flex-col-reverse justify-end gap-1">
+                      <dt className="text-caption font-semibold">{rotulo}</dt>
+                      <dd data-testid={`panel-semana-${id}`} className="text-pantalla font-extrabold leading-none tabular-nums tracking-tight">
+                        {n}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                {semana.sinConfirmar > 0 && (
+                  <p className="mt-3 text-caption font-semibold" data-testid="panel-semana-sin-confirmar">
+                    {semana.sinConfirmar === 1
+                      ? "1 espera que la persona confirme"
+                      : `${semana.sinConfirmar} esperan que la persona confirme`}
+                  </p>
+                )}
+              </>
             ) : (
               <p className="mt-2 max-w-[68ch] text-body font-extrabold leading-snug tracking-tight" data-testid="panel-semana-vacia">
                 {semana.proximo

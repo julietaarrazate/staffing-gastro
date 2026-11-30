@@ -2329,7 +2329,6 @@ body:has([data-landing]) main {
 @keyframes landingOnda {
   from {
     transform: translate(-50%, -50%) scale(0);
-    opacity: 0.9;
   }
   to {
     transform: translate(-50%, -50%) scale(1);
@@ -3092,7 +3091,6 @@ body:has([data-landing]) main {
 @keyframes storyRing {
   0% {
     transform: translate(-50%, -50%) scale(0.2);
-    opacity: 0.9;
   }
   100% {
     transform: translate(-50%, -50%) scale(1);
@@ -3948,11 +3946,6 @@ body:has([data-landing]) main {
 /* El Panel en la compu (ADR-0032, patrón «tablero»). La tarjeta «Esta semana»
    del cielo es `.panel-vidrio`; acá, lo de la hoja. */
 @media (min-width: 768px) {
-  /* Un turno de la lista, con el mouse encima: el fondo del campo. Las filas
-     apagadas ya tienen el suyo. */
-  :root .panel-lista .turno-fila:not(.turno-apagado):hover {
-    background: var(--suave-campo);
-  }
   /* El vacío compacto: el dibujo al lado de la frase, alineado a la izquierda
      de su columna (no flotando en el medio). */
   :root .vacio-semana-compu {
@@ -5152,17 +5145,21 @@ body:has([data-landing]) main {
     background: rgba(255, 255, 255, 0.24);
   }
   :root .semana-tira-ancha .dia-nombre {
-    font-size: 13px;
+    font-size: var(--text-caption);
   }
   :root .semana-tira-ancha .dia-cielo-punto {
     display: none;
   }
   :root .semana-tira-ancha .dia-cuenta {
     display: block;
-    font-size: 12px;
+    font-size: var(--text-metadata);
     font-weight: 600;
     line-height: 1.2;
-    opacity: 0.9;
+  }
+}
+@media (min-width: 768px) and (prefers-reduced-motion: reduce) {
+  :root .semana-tira-ancha .dia-boton {
+    transition: none;
   }
 }
 :root .dia-cielo-aro {

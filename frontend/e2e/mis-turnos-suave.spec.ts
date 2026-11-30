@@ -237,5 +237,10 @@ test("en la compu: hoy primero, los demás en orden en la grilla, y nadie salta 
     });
     const despues = await cajas();
     for (const k of Object.keys(antes)) expect(Math.abs(despues[k].x - antes[k].x)).toBeLessThan(2);
+    // Y la que crece no tapa a otra de su misma columna: cada una empieza después de que termina la de arriba.
+    const porColumna = new Map<number, string[]>();
+    for (const k of orden) porColumna.set(Math.round(despues[k].x), [...(porColumna.get(Math.round(despues[k].x)) ?? []), k]);
+    for (const ids of porColumna.values())
+      for (let i = 1; i < ids.length; i++) expect(despues[ids[i]].y).toBeGreaterThanOrEqual(despues[ids[i - 1]].y + despues[ids[i - 1]].height - 1);
   }
 });

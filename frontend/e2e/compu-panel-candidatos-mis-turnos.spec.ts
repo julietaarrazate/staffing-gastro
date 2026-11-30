@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { fulfillContrato, deContrato } from "./contrato";
-import { AHORA_JUEVES, blockExternalHosts, injectSession, isoDesdeJueves, mockEmptyNotifications, skipSplash } from "./mocks";
+import { AHORA_JUEVES, blockExternalHosts, injectSession, isoDesdeJueves, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
 
 /**
  * ADR-0032 (2026-11-30): Panel, Candidatos y Mis turnos de quien trabaja a
@@ -24,8 +24,9 @@ function shift(id: string, status: string, position: string, extra: Record<strin
 }
 const HOY = { start_at: isoDesdeJueves(0, "23:00"), end_at: isoDesdeJueves(1, "02:00") };
 
-async function panel(page: Page, turnos: unknown[]) {
-  await page.setViewportSize({ width: 1440, height: 900 });
+async function panel(page: Page, turnos: unknown[], ancho = 1440, tema?: "light" | "dark") {
+  await page.setViewportSize({ width: ancho, height: 900 });
+  if (tema) await setTheme(page, tema);
   await page.clock.setFixedTime(AHORA_JUEVES);
   await injectSession(page);
   await skipSplash(page);
@@ -78,7 +79,7 @@ test("Panel a 1440: cielo de borde a borde, 8 + 4 columnas y la tarjeta «Esta s
   await sinScrollLateral(page);
 });
 
-test("Panel a 1440, semana vacía: el vacío compacto con el próximo turno y los tres pasos si es el primer día", async ({ page }) => {
+test("Panel a 1440, semana vacía: el vacío compacto con el próximo turno (y sin «Para atender»)", async ({ page }) => {
   await panel(page, [shift("s9", "publicado", "mozo", { start_at: isoDesdeJueves(12, "20:00"), end_at: isoDesdeJueves(13, "01:00") })]);
   await page.goto("/shifts");
   await expect(page.getByTestId("dia-vacio")).toContainText("Nada en esta semana");
@@ -156,4 +157,120 @@ test("Mis turnos (trabajador) a 1440: cielo de franja, tira a todo el ancho y ta
   const filas = await page.locator("[data-shift-id]").evaluateAll((els) => new Set(els.map((e) => Math.round(e.getBoundingClientRect().y))).size);
   expect(filas).toBeLessThan(anchos.length);
   await sinScrollLateral(page);
+});
+
+// El margen de la grilla y su ancho máximo por corte (ADR-0032 §2).
+const MARGEN: Record<number, number> = { 1024: 32, 1440: 48, 1920: 64 };
+
+for (const ancho of [1024, 1920]) {
+  test(`Panel a ${ancho}: cielo de borde a borde, hoja en la grilla, 8 + 4 columnas y sin correr de costado`, async ({ page }) => {
+    await panel(
+      page,
+      [
+        shift("s1", "publicado", "mozo", { pending_applicants_count: 4, ...HOY }),
+        shift("s2", "confirmado", "bartender", { worker_name: "Camila Rojas", ...HOY }),
+      ],
+      ancho
+    );
+    await page.goto("/shifts");
+    await expect(page.getByTestId("shifts-panel-list")).toBeVisible();
+    const cielo = await box(page, '[data-testid="panel-cielo"]');
+    expect([cielo.x, cielo.width]).toEqual([0, ancho]);
+    const hoja = await box(page, ".hoja");
+    expect(hoja.x).toBe(MARGEN[ancho]);
+    expect(hoja.width).toBe(ancho - 2 * MARGEN[ancho]);
+    const lista = await box(page, '[data-testid="shifts-panel-list"]');
+    const asist = await box(page, ".panel-asistente");
+    expect(lista.x + lista.width).toBeLessThanOrEqual(asist.x);
+    const sem = await box(page, '[data-testid="panel-semana"]');
+    const tira = await box(page, '[data-testid="semana-tira"]');
+    expect(tira.x + tira.width).toBeLessThanOrEqual(sem.x);
+    await sinScrollLateral(page);
+  });
+}
+
+// Contraste WCAG de un elemento contra lo que tiene detrás: el fondo se lee de
+// una captura (los degradés y el vidrio no se resuelven con `getComputedStyle`).
+async function contraste(page: Page, selector: string): Promise<number> {
+  const el = page.locator(selector).first();
+  const caja = (await el.boundingBox())!;
+  const color = await el.evaluate((e) => getComputedStyle(e).color);
+  const [r, g, b] = color.match(/[\d.]+/g)!.map(Number);
+  // Se esconde la letra para que la captura sea sólo el fondo.
+  await el.evaluate((e) => ((e as HTMLElement).style.color = "transparent"));
+  const png = (await page.screenshot({ clip: { x: caja.x, y: caja.y, width: caja.width, height: caja.height } })).toString("base64");
+  await el.evaluate((e) => ((e as HTMLElement).style.color = ""));
+  const fondo = await page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = document.createElement("canvas");
+    c.width = img.width;
+    c.height = img.height;
+    const ctx = c.getContext("2d")!;
+    ctx.drawImage(img, 0, 0);
+    const d = ctx.getImageData(0, 0, c.width, c.height).data;
+    let R = 0, G = 0, B = 0;
+    const n = d.length / 4;
+    for (let i = 0; i < d.length; i += 4) { R += d[i]; G += d[i + 1]; B += d[i + 2]; }
+    return [R / n, G / n, B / n];
+  }, png);
+  const lum = ([x, y, z]: number[]) => {
+    const f = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * f(x) + 0.7152 * f(y) + 0.0722 * f(z);
+  };
+  const [a, c] = [lum([r, g, b]), lum(fondo)];
+  return (Math.max(a, c) + 0.05) / (Math.min(a, c) + 0.05);
+}
+
+for (const tema of ["light", "dark"] as const) {
+  test(`Panel a 1440 (${tema}): la tarjeta de vidrio y la cuenta de la tira se leen (contraste ≥ 4,5)`, async ({ page }) => {
+    await panel(page, [shift("s1", "publicado", "mozo", { pending_applicants_count: 4, ...HOY }), shift("s2", "confirmado", "bartender", { worker_name: "Camila", ...HOY })], 1440, tema);
+    await page.goto("/shifts");
+    await expect(page.getByTestId("panel-semana")).toBeVisible();
+    for (const sel of ['[data-testid="panel-semana"] h2', '[data-testid="panel-semana-turnos"]', '[data-testid="panel-semana"] dt', '[data-dia="2026-11-20"] .dia-cuenta', '[data-dia="2026-11-19"] .dia-cuenta']) {
+      expect(await contraste(page, sel), sel).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+}
+
+test("Panel a 1440: «Para atender» muestra todos los turnos con postulantes (7 de 7)", async ({ page }) => {
+  const siete = Array.from({ length: 7 }, (_, i) => shift(`p${i}`, "publicado", "mozo", { pending_applicants_count: i + 1, start_at: isoDesdeJueves(1, `${10 + i}:00`), end_at: isoDesdeJueves(2, "02:00") }));
+  await panel(page, siete);
+  await page.goto("/shifts");
+  const atender = page.getByTestId("panel-para-atender");
+  await expect(atender.getByRole("heading", { name: /Para atender/ })).toContainText("7");
+  await expect(atender.getByRole("link")).toHaveCount(7);
+});
+
+test("Panel a 1440: los números cierran y los asignados sin confirmar tienen su línea", async ({ page }) => {
+  await panel(page, [
+    shift("a", "asignado", "mozo", HOY),
+    shift("b", "asignado", "barista", HOY),
+    shift("c", "confirmado", "bartender", { worker_name: "Camila", ...HOY }),
+    shift("d", "publicado", "cocinero", HOY),
+  ]);
+  await page.goto("/shifts");
+  const n = async (id: string) => Number(await page.getByTestId(`panel-semana-${id}`).textContent());
+  const turnos = await n("turnos");
+  expect(turnos).toBe(4);
+  expect((await n("cubiertos")) + (await n("por-cubrir"))).toBe(2);
+  await expect(page.getByTestId("panel-semana-sin-confirmar")).toHaveText("2 esperan que la persona confirme");
+});
+
+test("Panel a 1440, primer día: el bloque vacío lleva «Publicar turno» (el ámbar) y el cielo no", async ({ page }) => {
+  await panel(page, []);
+  await page.goto("/shifts");
+  const boton = page.getByTestId("panel-vacio-compu").getByRole("link", { name: "Publicar turno" });
+  await expect(boton).toHaveAttribute("href", "/shifts/new");
+  await expect(page.getByTestId("panel-cielo").getByRole("link", { name: "Publicar turno" })).toBeHidden();
+  await expect(page.locator("main a.boton-relieve:visible, main button.boton-relieve:visible")).toHaveCount(1);
+});
+
+test("Panel a 900 (tablet): «Para atender» va antes que la lista de turnos", async ({ page }) => {
+  await panel(page, [shift("s1", "publicado", "mozo", { pending_applicants_count: 4, ...HOY })], 900);
+  await page.goto("/shifts");
+  const atender = await box(page, '[data-testid="panel-para-atender"]');
+  const lista = await box(page, '[data-testid="shifts-panel-list"]');
+  expect(atender.y + atender.height).toBeLessThanOrEqual(lista.y);
 });
