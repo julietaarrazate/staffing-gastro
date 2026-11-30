@@ -253,7 +253,7 @@ function NewEventForm() {
       </div>
 
       <div className="hoja hoja-grilla -mx-4 -mt-8 flex flex-1 flex-col px-4 pb-4 pt-6 md:mx-0 md:flex-none md:px-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-8 2xl:gap-10">
-      <div className="flex flex-1 flex-col lg:col-span-7 lg:max-w-[640px]">
+      <div className="flex flex-1 flex-col md:max-w-[640px] lg:col-span-7">
       <div className="flex-1 space-y-5 pb-4">
         <TextField
           label="Nombre del evento"
@@ -472,9 +472,9 @@ function NewEventForm() {
           el total de personas y lo que cuesta la jornada. */}
       <aside
         aria-label="Resumen del evento"
-        className="hidden lg:col-span-5 lg:block"
+        className="hidden lg:col-span-5 lg:block lg:self-stretch"
       >
-        <div className="sticky top-24">
+        <div className="lg:sticky lg:top-[calc(var(--chrome-top)+2rem)] lg:-m-2 lg:max-h-[calc(100dvh-var(--chrome-top)-4rem)] lg:overflow-y-auto lg:p-2">
           <p className="font-semibold text-ink">Resumen</p>
           <p className="mt-1 text-sm text-ink-soft">Así se va armando el evento.</p>
           <div className="tarjeta-suave mt-4 p-5">

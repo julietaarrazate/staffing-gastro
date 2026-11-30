@@ -183,9 +183,26 @@ test("en la compu (1440 px) el cielo va de borde a borde, la hoja mide la grilla
   expect(Math.max(...planes.map((p) => p.y)) - Math.min(...planes.map((p) => p.y))).toBeLessThan(2);
   const izq = planes[0].x;
   const der = planes[2].x + planes[2].w;
-  expect(Math.abs(izq - hoja.x - (hoja.x + hoja.width - der))).toBeLessThan(40);
+  expect(Math.abs(izq - hoja.x - (hoja.x + hoja.width - der))).toBeLessThanOrEqual(2);
   const estado = (await page.locator(".hoja .tarjeta-suave").first().boundingBox())!;
   expect(estado.width).toBeLessThanOrEqual(672);
   const sobra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(sobra).toBeLessThanOrEqual(0);
 });
+
+for (const [ancho, tema] of [[1024, "light"], [1920, "light"], [1440, "dark"]] as const) {
+  test(`Mi plan a ${ancho} px (${tema}): cielo de borde a borde, hoja de la grilla, planes de 400 px como mucho`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 900 });
+    await miPlan(page, "suscripcion_comercio", {}, tema);
+    const margen = ancho >= 1920 ? 64 : ancho >= 1440 ? 48 : 32;
+    const cielo = (await page.locator(".cielo-franja").boundingBox())!;
+    expect(cielo.x).toBe(0);
+    expect(cielo.width).toBe(ancho);
+    const hoja = (await page.locator(".hoja").boundingBox())!;
+    expect(hoja.x).toBe(margen);
+    expect(hoja.width).toBe(ancho - 2 * margen);
+    const planes = await page.locator("#planes .tarjeta-suave").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
+    for (const w of planes) expect(w).toBeLessThanOrEqual(400);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  });
+}

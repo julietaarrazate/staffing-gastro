@@ -78,7 +78,7 @@ export default function FavoritesPage() {
           {favorites.map((f) => (
             <div
               key={f.worker_profile_id}
-              className="tarjeta-suave no-select flex min-w-0 items-center gap-3 p-4 md:max-w-[400px] md:hover:bg-[var(--suave-campo)]"
+              className="tarjeta-suave no-select flex min-w-0 items-center gap-3 p-4 md:max-w-[400px]"
             >
               {/* La foto repite el enlace del nombre: para el teclado y el lector de
                   pantalla alcanza con ese (sin foto, éste quedaba sin nombre). */}

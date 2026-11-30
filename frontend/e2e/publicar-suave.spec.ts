@@ -229,3 +229,79 @@ test("en el celular, publicar evento no muestra el resumen del costado", async (
   await expect(page.getByRole("heading", { name: "Publicar para un evento" })).toBeVisible();
   await expect(page.getByRole("complementary", { name: "Resumen del evento" })).toBeHidden();
 });
+
+// Revisión de la tanda 2 (ADR-0032, 2026-11-30): la vista previa y el Resumen se
+// pegan de verdad (siguen dentro de la ventana y debajo de la barra al bajar),
+// y en tablet el formulario no pasa de 640 px.
+async function aPaso4(page: Page) {
+  await page.goto("/shifts/new");
+  await page.getByRole("button", { name: "Bartender" }).click();
+  const fechas = page.locator('input[type="datetime-local"]');
+  await fechas.nth(0).fill(enDias(3, "20:00"));
+  await fechas.nth(1).fill(enDias(4, "03:00"));
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await page.getByPlaceholder("48.000").fill("48000");
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await expect(page.getByRole("heading", { name: "¿Dónde es?" })).toBeVisible();
+}
+
+async function pegado(page: Page, bloque: ReturnType<Page["locator"]>) {
+  await page.evaluate(() => window.scrollTo(0, 600));
+  await page.waitForTimeout(200);
+  const y = await page.evaluate(() => window.scrollY);
+  expect(y).toBeGreaterThan(0);
+  const c = (await bloque.boundingBox())!;
+  const alto = await page.evaluate(() => window.innerHeight);
+  expect(c.y).toBeGreaterThanOrEqual(64);
+  expect(c.y + c.height).toBeLessThanOrEqual(alto);
+}
+
+test("a 1440×600 la vista previa de Publicar turno sigue a la vista al bajar la página", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 600 });
+  await preparar(page);
+  await aPaso4(page);
+  await pegado(page, page.getByRole("region", { name: "Vista previa del turno" }).locator("xpath=.."));
+});
+
+test("a 1440×700 el Resumen de Publicar evento sigue a la vista con muchos roles", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await preparar(page);
+  await page.goto("/shifts/new-event");
+  for (let i = 0; i < 6; i++) await page.getByRole("button", { name: /Agregar otro rol/ }).click();
+  await pegado(page, page.getByRole("complementary", { name: "Resumen del evento" }).locator("> div"));
+});
+
+for (const ancho of [768, 900]) {
+  test(`a ${ancho} px los formularios de publicar miden 640 px como mucho y no corren de costado`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 900 });
+    await preparar(page);
+    await page.goto("/shifts/new-event");
+    const campo = (await page.getByLabel("Nombre del evento").boundingBox())!;
+    expect(campo.width).toBeLessThanOrEqual(640);
+    await sinScrollHorizontal(page);
+    await aPaso4(page);
+    const boton = (await page.getByRole("button", { name: "Publicar turno" }).boundingBox())!;
+    expect(boton.width).toBeLessThanOrEqual(640);
+    await sinScrollHorizontal(page);
+  });
+}
+
+for (const [ancho, tema] of [[1024, "light"], [1920, "light"], [1440, "dark"]] as const) {
+  test(`a ${ancho} px (${tema}) publicar turno y evento van en la grilla`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 900 });
+    await preparar(page, tema);
+    const margen = ancho >= 1920 ? 64 : ancho >= 1440 ? 48 : 32;
+    await page.goto("/shifts/new-event");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", tema);
+    for (const ruta of ["evento", "turno"]) {
+      if (ruta === "turno") await aPaso4(page);
+      const cielo = (await page.locator(".cielo-franja").boundingBox())!;
+      expect(cielo.x).toBe(0);
+      expect(cielo.width).toBe(ancho);
+      const hoja = (await page.locator(".hoja").boundingBox())!;
+      expect(hoja.x).toBe(margen);
+      expect(hoja.width).toBe(ancho - 2 * margen);
+      await sinScrollHorizontal(page);
+    }
+  });
+}

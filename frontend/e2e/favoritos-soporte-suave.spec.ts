@@ -207,3 +207,23 @@ test("en la compu (1440) el ticket queda en ancho de lectura, con burbujas de ha
   const campo = (await page.getByPlaceholder("Escribí tu respuesta...").boundingBox())!;
   expect(campo.width).toBeLessThanOrEqual(640);
 });
+
+for (const [ancho, tema] of [[1024, "light"], [1920, "light"], [1440, "dark"]] as const) {
+  test(`Favoritos a ${ancho} px (${tema}): grilla de la compu y tarjetas de 296 a 400 px`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 900 });
+    await abrir(page, "/favorites", { tema, favoritos: [fav("w1", "Juana Pérez"), fav("w2", "Lucía Gómez"), fav("w3", "Tomás Rivero")] });
+    const margen = ancho >= 1920 ? 64 : ancho >= 1440 ? 48 : 32;
+    await expect(page.locator(".hoja .tarjeta-suave")).toHaveCount(3);
+    const cielo = (await page.locator(".cielo-franja").boundingBox())!;
+    expect(cielo.x).toBe(0);
+    expect(cielo.width).toBe(ancho);
+    const hoja = (await page.locator(".hoja").boundingBox())!;
+    expect(hoja.x).toBe(margen);
+    expect(hoja.width).toBe(ancho - 2 * margen);
+    for (const w of await page.locator(".hoja .tarjeta-suave").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width))) {
+      expect(w).toBeGreaterThanOrEqual(296);
+      expect(w).toBeLessThanOrEqual(400);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  });
+}
