@@ -1482,6 +1482,11 @@ body:has([data-landing]) main {
   .cinta-oido {
     top: -6px;
   }
+  /* Ahí la cinta ocupa la franja donde arranca el título: un puesto largo
+     («Personal de eventos») quedaba debajo. El título le deja su lugar. */
+  .cinta-oido ~ div .titulo-pantalla {
+    padding-right: 150px;
+  }
 }
 .cinta-oido-pega {
   animation: cintaOidoPega 0.55s cubic-bezier(0.2, 1.4, 0.4, 1) both;
