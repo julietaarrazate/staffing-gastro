@@ -5201,13 +5201,15 @@ body:has([data-landing]) main {
   scroll-padding-inline: 16px;
   list-style: none;
 }
-/* En la compu (md+) la fila deja de ser un carril: una grilla que reparte el
-   ancho (2 por fila en tablet, 4 en el marco de 1024 px), sin scroll de costado
-   ni media pantalla vacía a la derecha. */
+/* En la compu (md+) la fila deja de ser un carril: una grilla de tarjetas de
+   296 px como mínimo (3 por fila a 1024, 4 a 1440, 5 a 1920; ADR-0032), sin
+   scroll de costado ni media pantalla vacía. Una tarjeta sola no se estira:
+   `auto-fill` deja las columnas vacías en su lugar. */
 @media (min-width: 768px) {
   :root .urgentes-carril {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(296px, 1fr));
+    gap: 16px;
     margin-inline: 0;
     padding-inline: 0;
     overflow: visible;
@@ -5216,10 +5218,17 @@ body:has([data-landing]) main {
   :root .urgentes-carril .urgente-item {
     width: auto;
   }
+  /* El ícono de «Urgentes» en el ámbar de los lugares fijos (marca-hoy, regla 2). */
+  :root .urgentes > h2 svg {
+    color: #b45309;
+  }
+  :root[data-theme="dark"] .urgentes > h2 svg {
+    color: #f6a92a;
+  }
 }
-@media (min-width: 1024px) {
+@media (min-width: 1440px) {
   :root .urgentes-carril {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 32px;
   }
 }
 /* Ancho en rem para que crezca con la letra, y nunca más que el 80 % de la
@@ -5261,6 +5270,51 @@ body:has([data-landing]) main {
   font-variant-numeric: tabular-nums;
   color: var(--color-ink);
   overflow-wrap: anywhere;
+}
+
+/* «Tu próximo turno» en el cielo del Inicio, sólo desde `lg` (ADR-0032,
+   `worker/CieloInicio`): una tarjeta de vidrio como el chip «Disponible», con
+   dos teclas blancas (Cómo llegar, Mensaje). Sobre el cielo hondo, el vidrio
+   se oscurece y la letra va en blanco (la tinta del cielo ya cambia sola). */
+:root .tarjeta-proximo {
+  padding: 20px 24px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.62);
+  color: var(--app-cielo-tinta);
+  backdrop-filter: blur(8px);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+:root[data-theme="dark"] .tarjeta-proximo {
+  background: rgba(255, 255, 255, 0.1);
+  color: #e6eef4;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+:root .app-cielo.cielo-hondo .tarjeta-proximo {
+  background:
+    linear-gradient(rgba(8, 28, 48, 0.2), rgba(8, 28, 48, 0.2)),
+    rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+:root .tecla-blanca {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #0f3a5b;
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: background-color 0.15s ease;
+}
+:root .tecla-blanca:hover {
+  background: #ffffff;
 }
 
 /* Accesos por rubro de Buscar (`app/buscar/page.tsx`): una tecla suave con el

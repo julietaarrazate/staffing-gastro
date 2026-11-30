@@ -112,24 +112,24 @@ export default function PublicCompanyProfilePage() {
       idFoto={params.id}
       onVolver={goBack}
     >
-      {profile.cover_photo_url && !portadaRota && (
-        // eslint-disable-next-line @next/next/no-img-element -- foto del local, ancho de la hoja
-        <img
-          src={cldThumb(profile.cover_photo_url, 800)}
-          alt={profile.name}
-          loading="lazy"
-          decoding="async"
-          onError={() => setPortadaRota(true)}
-          className="mb-6 h-44 w-full rounded-[20px] object-cover md:h-56"
-        />
-      )}
 
       {/* Con coordenadas, la ubicación (mapa y «Cómo llegar») pasa a la columna
           de al lado en lg+: es lo que hace falta para decidir si conviene ir
           (Julieta, 2026-07-29). Sin ellas no hay contenido para una segunda
           columna y no se fuerza la grilla. */}
-      <div className={hasCoords ? "lg:grid lg:grid-cols-5 lg:items-start lg:gap-10" : "lg:max-w-2xl"}>
-        <div className="flex flex-col gap-5 lg:col-span-3">
+      <div className={hasCoords ? "lg:grid lg:grid-cols-12 lg:items-start lg:gap-6 2xl:gap-8" : "lg:max-w-[68ch]"}>
+        <div className="flex flex-col gap-5 lg:col-span-8">
+        {profile.cover_photo_url && !portadaRota && (
+          // eslint-disable-next-line @next/next/no-img-element -- foto del local, ancho de la hoja
+          <img
+            src={cldThumb(profile.cover_photo_url, 800)}
+            alt={profile.name}
+            loading="lazy"
+            decoding="async"
+            onError={() => setPortadaRota(true)}
+            className="mb-1 h-44 w-full rounded-[20px] object-cover md:h-56 lg:h-64"
+          />
+        )}
           <ReputacionGrande
             rating={profile.rating}
             cantidad={profile.events_published}
@@ -156,7 +156,7 @@ export default function PublicCompanyProfilePage() {
             <p className="text-sm text-ink-soft">A cargo de {profile.owner_full_name}</p>
           )}
 
-          {profile.description && <p className="break-words text-base text-ink">{profile.description}</p>}
+          {profile.description && <p className="max-w-[68ch] break-words text-base text-ink">{profile.description}</p>}
 
           {hayDatos && (
             <FilasSuaves as="dl">
@@ -170,7 +170,7 @@ export default function PublicCompanyProfilePage() {
         </div>
 
         {hasCoords && (
-          <section aria-labelledby="ubicacion" className="mt-7 lg:col-span-2 lg:mt-0">
+          <section aria-labelledby="ubicacion" className="mt-7 lg:col-span-4 lg:mt-0">
             <h2 id="ubicacion" className="px-1 text-caption font-semibold text-ink-soft">
               Ubicación
             </h2>

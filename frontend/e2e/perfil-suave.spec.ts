@@ -281,7 +281,8 @@ test("en la compu el perfil va en dos columnas dentro del marco, y el celular si
   await expect(numero).toBeVisible();
   const [n, a, hoja] = await Promise.all([numero.boundingBox(), ajustes.boundingBox(), page.locator(".hoja").boundingBox()]);
   expect(a!.x).toBeGreaterThan(n!.x + 450);
-  expect(hoja!.width).toBeLessThanOrEqual(1024);
+  // ADR-0032: la hoja mide la grilla (1440 - 2 × 48 de margen), ya no el marco de 1024.
+  expect(hoja!.width).toBe(1344);
   expect(hoja!.width).toBeGreaterThan(900);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 

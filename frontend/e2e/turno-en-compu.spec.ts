@@ -59,8 +59,15 @@ test("en la compu la portada va a la izquierda y la hoja con la acción a la der
   const h = (await hoja.boundingBox())!;
   expect(h.x).toBeGreaterThanOrEqual(portada.x + portada.width);
   expect(Math.abs(h.y - portada.y)).toBeLessThan(2);
-  expect(portada.width).toBeGreaterThan(300);
-  expect(h.width).toBeGreaterThan(480);
+  // ADR-0032: la portada ocupa 7 de las 12 columnas y la hoja 5 (a 1440 px: margen de 48, separación de 32).
+  const col = (1344 - 11 * 32) / 12;
+  expect(portada.x).toBe(48);
+  expect(Math.abs(portada.width - (7 * col + 6 * 32))).toBeLessThan(2);
+  expect(Math.abs(h.width - (5 * col + 4 * 32))).toBeLessThan(2);
+  expect(Math.round(h.x + h.width)).toBe(1392);
+  // La hoja queda pegada arriba al bajar.
+  expect(await hoja.evaluate((el) => { const c = getComputedStyle(el); return `${c.position} ${c.top}`; })).toBe("sticky 0px");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   const accion = (await page.getByRole("button", { name: "Postularme" }).boundingBox())!;
   expect(accion.x).toBeGreaterThanOrEqual(h.x);
   expect(accion.y + accion.height).toBeLessThanOrEqual(h.y + h.height);

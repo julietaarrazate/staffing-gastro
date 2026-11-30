@@ -306,7 +306,7 @@ export default function ShiftDetail({ publicShift }: { publicShift: ShiftPublic 
     <div
       // En la compu (lg) el marco se ensancha y la portada pasa a una columna
       // al lado de la hoja; en el celular y la tablet, igual que siempre.
-      className={`${LETRAS_APP} estilo-suave mx-auto w-full max-w-[var(--app-reading)] flex flex-col md:mb-0 md:min-h-0 md:px-4 md:pb-10 md:pt-6 lg:grid lg:max-w-[var(--app-frame)] lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-5 ${
+      className={`${LETRAS_APP} estilo-suave mx-auto w-full max-w-[var(--app-reading)] flex flex-col md:mb-0 md:min-h-0 md:px-4 md:pb-10 md:pt-6 lg:grid lg:max-w-[calc(var(--app-ancho-max)+2*var(--app-margen))] lg:grid-cols-12 lg:items-start lg:gap-6 lg:px-[var(--app-margen)] 2xl:gap-8 ${
         conBarra
           ? "min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))]"
           : "-mb-[var(--chrome-bottom)] min-h-[calc(100dvh-var(--chrome-top))]"
@@ -317,7 +317,7 @@ export default function ShiftDetail({ publicShift }: { publicShift: ShiftPublic 
           foto no cambia de noche). */}
       {/* El alto sigue a la pantalla: en un celular bajo la foto no se lleva
           el lugar del puesto y del pago. */}
-      <header className="relative h-[clamp(180px,34dvh,300px)] shrink-0 overflow-hidden bg-surface md:h-[clamp(180px,45dvh,340px)] md:rounded-t-[28px] lg:h-auto lg:min-h-[30rem] lg:rounded-[28px]">
+      <header className="relative h-[clamp(180px,34dvh,300px)] shrink-0 overflow-hidden bg-surface md:h-[clamp(180px,45dvh,340px)] md:rounded-t-[28px] lg:col-span-7 lg:h-auto lg:min-h-[max(30rem,calc(100dvh-var(--chrome-top)-8rem))] lg:self-stretch lg:rounded-[28px]">
         {photo ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element -- la optimización la hace Cloudinary (cldThumb) */}
@@ -373,7 +373,7 @@ export default function ShiftDetail({ publicShift }: { publicShift: ShiftPublic 
 
       {/* La hoja. `flex-1` y la acción con `mt-auto`: con poco contenido la
           hoja llega igual hasta abajo y la acción queda en el borde. */}
-      <section aria-label="El turno" className="hoja -mt-7 flex flex-1 flex-col px-5 pt-6 md:px-8 md:pt-7 lg:mt-0">
+      <section aria-label="El turno" className="hoja -mt-7 flex flex-1 flex-col px-5 pt-6 md:px-8 md:pt-7 lg:sticky! lg:top-0 lg:col-span-5 lg:mt-0 lg:flex-none lg:self-start">
         {/* Postulado: la cinta «¡Oído!» pegada sobre el borde de la hoja, como
             en la cocina cuando se canta el pedido. Se pega con un golpe sólo
             si la postulación pasó en esta pantalla (y sin movimiento si así
@@ -506,7 +506,7 @@ export default function ShiftDetail({ publicShift }: { publicShift: ShiftPublic 
           <div
             ref={accionRef}
             data-testid="turno-accion"
-            className={`turno-accion z-[5] -mx-5 mt-auto px-5 pt-7 md:bottom-0 md:-mx-8 md:rounded-b-[28px] md:px-8 md:pb-6 ${
+            className={`turno-accion z-[5] -mx-5 mt-auto px-5 pt-7 md:bottom-0 md:-mx-8 md:rounded-b-[28px] md:px-8 md:pb-6 lg:static lg:bg-none lg:pt-5 lg:pb-8 ${
               accionSuelta ? "" : "sticky"
             } ${
               conBarra

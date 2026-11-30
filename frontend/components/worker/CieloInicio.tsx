@@ -6,7 +6,18 @@ import { NubesCielo } from "@/components/ui";
 import AIAssistantBar from "@/components/AIAssistantBar";
 import Logo from "@/components/Logo";
 import NotificationBell from "@/components/NotificationBell";
+import { ClockIcon, MapPinIcon, MessageIcon, RouteIcon } from "@/components/icons";
+import { formatDistance } from "@/lib/format";
 import type { InicioEstado, TurnoDeHoy } from "@/lib/inicio-estado";
+
+/** Lo que la tarjeta «Tu próximo turno» (sólo desde `lg`) sabe del turno de hoy. */
+export interface ProximoTurno {
+  turno: TurnoDeHoy;
+  /** Desde donde está parada la persona, si se sabe. */
+  distanciaKm: number | null;
+  latitude: number | null;
+  longitude: number | null;
+}
 
 /**
  * El cielo del Inicio de quien trabaja: saludo, título, zona y buscador. El
@@ -33,12 +44,56 @@ function PuestoEnLocal({ turno }: { turno: TurnoDeHoy }) {
   return <>{turno.local ? `${turno.puesto} en ${turno.local}` : turno.puesto}</>;
 }
 
+function TarjetaProximo({ proximo }: { proximo: ProximoTurno }) {
+  const { turno, distanciaKm, latitude, longitude } = proximo;
+  const comoLlegar = latitude != null && longitude != null;
+  return (
+    <section
+      aria-label="Tu próximo turno"
+      data-testid="inicio-proximo"
+      className="tarjeta-proximo hidden lg:col-span-5 lg:col-start-8 lg:row-start-2 lg:mt-2 lg:block lg:self-start"
+    >
+      <p className="text-caption font-semibold opacity-80">Tu próximo turno</p>
+      <p className="mt-1 break-words text-puesto font-extrabold leading-tight tracking-[-0.01em]">
+        <PuestoEnLocal turno={turno} />
+      </p>
+      <p className="mt-3 flex items-center gap-2 text-fila font-semibold">
+        <ClockIcon size={18} aria-hidden /> {turno.horaInicio} – {turno.horaFin}
+      </p>
+      {(turno.lugar || distanciaKm != null) && (
+        <p className="mt-1.5 flex items-start gap-2 text-body">
+          <MapPinIcon size={18} aria-hidden className="mt-0.5 shrink-0" />
+          <span className="min-w-0 break-words">
+            {[turno.lugar, distanciaKm != null ? `a ${formatDistance(distanciaKm)}` : null].filter(Boolean).join(" · ")}
+          </span>
+        </p>
+      )}
+      <div className="mt-4 flex flex-wrap gap-2">
+        {comoLlegar && (
+          <a
+            href={`https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="tecla-blanca"
+          >
+            <RouteIcon size={16} aria-hidden /> Cómo llegar
+          </a>
+        )}
+        <Link href={`/chats/${turno.shiftId}`} className="tecla-blanca">
+          <MessageIcon size={16} aria-hidden /> Mensaje
+        </Link>
+      </div>
+    </section>
+  );
+}
+
 export default function CieloInicio({
   estado,
   firstName,
   available,
   onToggleAvailable,
   zona,
+  proximo,
 }: {
   estado: InicioEstado;
   firstName: string | undefined;
@@ -46,6 +101,8 @@ export default function CieloInicio({
   onToggleAvailable: () => void;
   /** La zona (`LocationBar`) o, en una búsqueda del asistente, su renglón. */
   zona: ReactNode;
+  /** El turno de hoy, para la tarjeta de vidrio de la derecha (desde `lg`). */
+  proximo?: ProximoTurno | null;
 }) {
   const hondo = estado.tipo === "hoy-por-empezar" || estado.tipo === "hoy-en-curso" || estado.tipo === "hoy-empezo";
   const hola = firstName ? `Hola, ${firstName}.` : "Hola.";
@@ -167,7 +224,7 @@ export default function CieloInicio({
     <div
       data-testid="inicio-cielo"
       data-estado={estado.tipo}
-      className={`cielo-de-pantalla app-cielo cielo-limpio${hondo ? " cielo-hondo" : ""} px-4 pb-11 pt-4 md:rounded-t-[28px] md:px-6 md:pb-12 md:pt-6`}
+      className={`cielo-de-pantalla app-cielo cielo-limpio${hondo ? " cielo-hondo" : ""} cielo-franja px-4 pb-11 pt-4 md:px-6 md:pt-6`}
     >
       {/* Una nube grande que asoma arriba a la derecha y una chica «de lejos»
           a la derecha del título (se oculta por debajo de 360 px: `max-[360px]`
@@ -196,14 +253,19 @@ export default function CieloInicio({
           compu la marca y la campanita están en la barra de arriba, y el
           saludo ocupa lo que deja el chip (si una palabra no entra al lado,
           el chip baja a su renglón). */}
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-5 md:gap-y-2">
+      {/* Desde `lg` el cielo es una grilla de 12: a la izquierda (7) el saludo,
+          el titular, la zona y el buscador; a la derecha (5) el chip y, con un
+          turno hoy, la tarjeta «Tu próximo turno». El renglón de arriba se
+          vuelve `contents` para que el saludo y el chip se ubiquen solos. */}
+      <div className="lg:grid lg:grid-cols-12 lg:gap-x-8">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-5 md:gap-y-2 lg:contents">
         <span className="md:hidden">
           <Logo size={44} sobreCielo />
         </span>
-        <p className="order-last min-w-min basis-full break-words text-base font-semibold md:order-none md:flex-1 md:basis-0">
+        <p className="order-last min-w-min basis-full break-words text-base font-semibold md:order-none md:flex-1 md:basis-0 lg:col-span-7 lg:col-start-1 lg:row-start-1">
           {saludo}
         </p>
-        <div className="ml-auto flex shrink-0 items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-2 lg:col-span-5 lg:col-start-8 lg:row-start-1 lg:justify-self-end">
           {/* «Disponible»: un chip de vidrio con un punto verde cuando está
               prendido y gris cuando no. Mismo estado y mismo guardado de siempre. */}
           <button
@@ -221,15 +283,16 @@ export default function CieloInicio({
           </span>
         </div>
       </div>
+      <div className="lg:col-span-7 lg:col-start-1 lg:row-start-2">
       {titulo}
-      {detalle}
+      {proximo ? <div className="lg:hidden">{detalle}</div> : detalle}
       {/* El único ámbar de la pantalla: las acciones del turno viven en Mis
           turnos, acá sólo se va para allá. */}
       {(estado.tipo === "hoy-mas-tarde" || estado.tipo === "hoy-por-empezar" || estado.tipo === "hoy-en-curso" || estado.tipo === "hoy-empezo") && (
         <Link
           href="/my-shifts"
           data-testid="inicio-ver-turno"
-          className="boton-relieve mt-4 flex min-h-[48px] w-full items-center justify-center bg-primary px-4 text-body font-bold text-night"
+          className="boton-relieve mt-4 flex min-h-[48px] w-full items-center justify-center bg-primary px-4 text-body font-bold text-night lg:inline-flex lg:w-auto lg:min-w-[220px]"
         >
           Ver mi turno
         </Link>
@@ -237,7 +300,12 @@ export default function CieloInicio({
       {/* Desde dónde se mide el feed, debajo del título y a todo el ancho. */}
       <div className="mb-4 mt-3">{zona}</div>
 
-      <AIAssistantBar vidrio />
+      <div data-testid="inicio-buscador" className="lg:max-w-[600px]">
+        <AIAssistantBar vidrio />
+      </div>
+      </div>
+      {proximo && <TarjetaProximo proximo={proximo} />}
+      </div>
     </div>
   );
 }
