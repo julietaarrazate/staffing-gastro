@@ -277,11 +277,12 @@ for (const ancho of [768, 900]) {
     await preparar(page);
     await page.goto("/shifts/new-event");
     const campo = (await page.getByLabel("Nombre del evento").boundingBox())!;
-    expect(campo.width).toBeLessThanOrEqual(640);
+    // Medio píxel de margen: la caja sale en subpíxeles (640,0000076 en CI).
+    expect(campo.width).toBeLessThanOrEqual(640.5);
     await sinScrollHorizontal(page);
     await aPaso4(page);
     const boton = (await page.getByRole("button", { name: "Publicar turno" }).boundingBox())!;
-    expect(boton.width).toBeLessThanOrEqual(640);
+    expect(boton.width).toBeLessThanOrEqual(640.5);
     await sinScrollHorizontal(page);
   });
 }
