@@ -1,6 +1,6 @@
 # ADR-0032 — La app en la compu, a todo el ancho
 
-**Estado:** propuesto (falta el «sí» de Julieta sobre las maquetas) · **Fecha:** 2026-11-30 ·
+**Estado:** aceptado (Julieta aprobó las maquetas el 2026-11-30) · **Fecha:** 2026-11-30 ·
 **Reemplaza:** la regla «ninguna pantalla más ancha que `--app-frame` (1024 px)» de
 [`design/DESIGN_TOKENS.md`](../design/DESIGN_TOKENS.md) §3.bis y §4.0 (fase K), y adelanta el
 pendiente de `STATUS.md` «subir el ancho a unos 1200 px después de la beta». **No toca:** el
@@ -31,11 +31,12 @@ regla, por token, que el header y el contenido comparten.
 ### 1. La cáscara: barra y cielo de borde a borde
 
 - **La barra de arriba es una franja**, de borde a borde, de 64 px de alto, en `--barra-fondo`
-  con una raya de `--color-line` abajo (la sombra aparece recién al bajar). Adentro, alineado a la
-  grilla (punto 2): el logo plano, las pestañas, y a la derecha la campanita, **«Publicar turno»
-  adentro de la barra** (el ámbar de siempre, `--barra-ambar`, 40 px de alto) y el menú de la
-  cuenta (inicial y nombre corto; «Salir» adentro del menú). Se terminan la píldora flotante y el
-  degradé de `.barra-compu-cielo`.
+  con una raya de `--color-line` abajo. Adentro, alineado a la grilla (punto 2): el logo plano,
+  las pestañas, y a la derecha la campanita, **«Publicar turno» adentro de la barra** (el ámbar de
+  siempre, `--barra-ambar`, 40 px de alto; sólo el «+» en tablet) y «Salir». Se terminan la
+  píldora flotante y el degradé de `.barra-compu-cielo`. (La maqueta mostraba un menú de la cuenta
+  con la inicial y el nombre; al programar quedó «Salir» a la vista, como antes: un menú nuevo era
+  una pieza más para tan poco, y con el nombre del comercio la barra no entra en una tablet.)
 - **El cielo es una franja** de borde a borde debajo de la barra (`.app-cielo` sin radio ni
   margen en la compu). Lo que lleva adentro (título, saludo, resumen) se alinea a la grilla.
 - **La hoja sube sobre el cielo** como hasta ahora (32 px de solape, 28 px de radio arriba), pero
@@ -58,10 +59,10 @@ regla, por token, que el header y el contenido comparten.
   y el mapa siguen de borde a borde.
 - En Tailwind 4 se redefine `2xl` a 1440 px (hoy es 1536 y nadie lo usa: 0 apariciones el
   2026-11-30) y se agrega `3xl` a 1920 px, en el `@theme` de `globals.css`.
-- `--app-frame` pasa a valer `min(100% - 2 * var(--app-margen), var(--app-ancho-max))`, así que
-  `.app-container` y todas las pantallas que ya lo usan se ensanchan solas;
-  `e2e/anchos-de-contenedor.spec.ts` pasa a medir que el contenido alinea con el logo de la barra
-  (la regla de fondo) en vez de un número fijo.
+- Los tokens viven en `globals.css`: `--app-margen` (cambia en cada corte), `--app-ancho-max` y
+  `--app-lista-mapa`; la clase `.app-ancho` aplica el margen y el máximo (la usa la barra).
+- `--app-frame` (1024 px) queda como el marco de las pantallas que todavía no se migraron; cada PR
+  de la tanda pasa las suyas a la grilla. Cuando no quede ninguna, se borra.
 
 ### 3. Los patrones por tipo de pantalla
 
@@ -113,7 +114,11 @@ Maquetas aprobadas: https://claude.ai/artifact/MjFkBMeue2JP9tdCbrJsFk (privado).
 ## Consecuencias
 
 - Mientras dure la tanda conviven pantallas a todo el ancho y pantallas que todavía piensan en
-  1024: el PR de la cáscara ensancha `--app-frame` para todas, así que cada pantalla no migrada se
-  revisa a 1920 en ese mismo PR y, si algo se estira mal, se le pone un tope propio hasta su turno.
-- `DESIGN_TOKENS.md` §3.bis y §4.0 se reescriben en el PR de la cáscara.
+  1024: la barra ya es de borde a borde, y una pantalla no migrada queda centrada en su marco de
+  1024 debajo, hasta su PR. Se eligió así (y no ensanchar `--app-frame` para todas de una) porque
+  ensanchar sin rediseñar es justo lo que se lee como «un celular estirado».
+- `DESIGN_TOKENS.md` §3.bis y §4.0 se reescribieron en el PR de la cáscara.
+- En `/buscar` los diez rubros pasan en la compu a un desplegable que dice «Puesto» sin elegir y
+  usa los nombres cortos de las teclas («Todos los puestos» no entraba al lado de los dos chips en
+  460 px). En el celular y la tablet siguen las teclas.
 - La regla de fondo sigue: **el contenido alinea con la barra**; sólo cambia cuánto mide.

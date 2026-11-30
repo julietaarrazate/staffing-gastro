@@ -232,15 +232,18 @@ test("con 50 resultados el título dice «50 o más» y «Ver más personas» tr
   expect(pedidos).toContain("50/50");
 });
 
-// Escritorio, renglón 4 (2026-11-24): en la compu el comercio ya ve la lista de
-// personas a la izquierda (panel de 400 px) y el mapa ocupando el resto.
+// Escritorio, renglón 4 (2026-11-24; ADR-0032, 2026-11-30): en la compu el
+// comercio ve la lista de personas a la izquierda (panel de 460 px, con el cielo
+// arriba) y el mapa hasta el borde, sin que la página corra.
 test("en la compu el panel de personas va a la izquierda y el mapa ocupa el resto", async ({ page }) => {
   await buscar(page, "light", null, 1440);
   const panel = (await page.locator("aside").boundingBox())!;
   const mapa = (await page.locator(".buscar-mapa").boundingBox())!;
-  expect(panel.width).toBeLessThanOrEqual(401);
+  expect(Math.abs(panel.width - 460)).toBeLessThanOrEqual(1);
   expect(Math.abs(mapa.x - (panel.x + panel.width))).toBeLessThan(2);
-  expect(mapa.width).toBeGreaterThan(900);
+  expect(Math.abs(mapa.x + mapa.width - 1440)).toBeLessThanOrEqual(1);
+  await expect(page.locator("aside .app-cielo h1")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(900);
   expect(Math.abs(mapa.y - panel.y)).toBeLessThan(2);
   const filas = page.locator("aside").getByRole("link").filter({ hasText: /Ramírez|Medina/ });
   const [a, b] = [(await filas.nth(0).boundingBox())!, (await filas.nth(1).boundingBox())!];

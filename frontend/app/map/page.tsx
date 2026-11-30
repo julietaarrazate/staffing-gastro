@@ -459,36 +459,43 @@ export default function MapPage() {
   const hayChips = !loading && shiftsAll.length > 0;
 
   return (
-    <div className="estilo-suave flex h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] overflow-hidden md:h-[calc(100dvh-var(--chrome-top))]">
+    <div className="estilo-suave mapa-pantalla flex h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] overflow-hidden md:h-[calc(100dvh-var(--chrome-top))]">
       {/* Panel lateral (desktop, md+): la MISMA lista de turnos que en mobile
           vive en el sheet inferior, acá como columna fija — así la función
           del mapa no queda "escondida"/reducida en la versión web (antes el
           bottom-sheet mobile se estiraba tal cual a una tarjeta gigantesca
           y vacía en pantallas anchas). En mobile no se renderiza (hidden). */}
-      <aside className="mapa-panel hidden w-full max-w-[380px] shrink-0 flex-col overflow-y-auto bg-card md:flex">
-        <div className="sticky top-0 z-20 bg-card/95 px-5 pb-3 pt-5 backdrop-blur">
-          {/* El conmutador Lista / Mapa: sólo quien trabaja tiene la lista
-              (el admin entra al mapa a mirar). */}
-          {user?.role === "worker" && <ListaMapa actual="mapa" className="conmutador-hoja mb-3 w-fit" />}
-          <h1 className="titulo-pantalla text-ink">
-            {loading
-              ? "Buscando turnos..."
-              : locationUnavailable
-                ? "Turnos en el centro de Buenos Aires"
-                : usingZone
-                  ? `${plural(shifts.length, "turno", "turnos")} cerca de tu zona`
-                  : `${plural(shifts.length, "turno", "turnos")} cerca tuyo`}
-          </h1>
-          {!loading && locationUnavailable && (
-            <p className="mt-1.5 text-sm text-ink-soft">
-              No pudimos ubicarte — activá la ubicación para ver los turnos
-              realmente cerca tuyo.
-            </p>
-          )}
-          {hayChips && <FiltrosMapaChips variante="panel" filtros={filtros} onChange={cambiarFiltros} />}
-          {!loading && error && shifts.length > 0 && (
-            <ErrorBanner message={`${CARGA_FALLIDA_TITULO}. ${CARGA_FALLIDA_TEXTO}`} onRetry={() => load()} />
-          )}
+      <aside className="mapa-panel hidden w-full max-w-[380px] shrink-0 flex-col overflow-y-auto bg-card md:flex lg:max-w-(--app-lista-mapa)">
+        {/* Arriba del panel, el cielo con el título (ADR-0032, 2026-11-30): en
+            la compu el mapa va hasta el borde sin el cielo encima, así que el
+            cielo de la pantalla vive acá. Los filtros, en la hoja que sube. */}
+        <div className="sticky top-0 z-20">
+          <div className="app-cielo cielo-limpio px-6 pb-9 pt-5">
+            {/* El conmutador Lista / Mapa: sólo quien trabaja tiene la lista
+                (el admin entra al mapa a mirar). */}
+            {user?.role === "worker" && <ListaMapa actual="mapa" className="mb-3 w-fit" />}
+            <h1 className="titulo-pantalla">
+              {loading
+                ? "Buscando turnos..."
+                : locationUnavailable
+                  ? "Turnos en el centro de Buenos Aires"
+                  : usingZone
+                    ? `${plural(shifts.length, "turno", "turnos")} cerca de tu zona`
+                    : `${plural(shifts.length, "turno", "turnos")} cerca tuyo`}
+            </h1>
+            {!loading && locationUnavailable && (
+              <p className="mt-1.5 text-sm">
+                No pudimos ubicarte — activá la ubicación para ver los turnos
+                realmente cerca tuyo.
+              </p>
+            )}
+          </div>
+          <div className="relative -mt-5 rounded-t-[24px] bg-card px-5 pb-2 pt-3">
+            {hayChips && <FiltrosMapaChips variante="panel" filtros={filtros} onChange={cambiarFiltros} />}
+            {!loading && error && shifts.length > 0 && (
+              <ErrorBanner message={`${CARGA_FALLIDA_TITULO}. ${CARGA_FALLIDA_TEXTO}`} onRetry={() => load()} />
+            )}
+          </div>
         </div>
         <div className="flex-1 px-4 pb-5 pt-1">
           {loading ? (

@@ -43,7 +43,8 @@ const SESSIONS = {
 
 const RUTAS: Array<[keyof typeof SESSIONS, string]> = [
   ["worker", "/feed"],
-  ["worker", "/buscar"],
+  // `/buscar` (como `/map` y `/search`) es mapa de borde a borde en la compu
+  // (ADR-0032): su disposición la mide `buscar-suave.spec.ts`.
   ["worker", "/my-shifts"],
   ["worker", "/chats"],
   ["worker", "/support"],
@@ -99,6 +100,8 @@ test.describe("ninguna pantalla se escapa del marco del header", () => {
       // mañana el marco cambia, el test sigue diciendo la verdad en vez de
       // fijar un número que quedó viejo.
       const anchos = await page.evaluate(() => {
+        // El marco es lo de adentro de la barra (desde el 2026-11-30 la barra va
+        // de borde a borde y su contenido lleva el margen de la grilla).
         const header = document.querySelector("header > div");
         const main = document.querySelector("main");
         let contenedor: Element | null = null;
@@ -113,7 +116,13 @@ test.describe("ninguna pantalla se escapa del marco del header", () => {
         };
         walk(main, 0);
         return {
-          marco: header ? Math.round(header.getBoundingClientRect().width) : null,
+          marco: header
+            ? Math.round(
+                header.getBoundingClientRect().width -
+                  parseFloat(getComputedStyle(header).paddingLeft) -
+                  parseFloat(getComputedStyle(header).paddingRight)
+              )
+            : null,
           contenido: contenedor
             ? Math.round((contenedor as Element).getBoundingClientRect().width)
             : null,
@@ -267,3 +276,37 @@ test.describe("las pantallas de detalle usan los anchos del sistema", () => {
     }
   }
 });
+
+/**
+ * La grilla de la compu (ADR-0032, 2026-11-30): la barra de arriba va de borde
+ * a borde y su contenido arranca en el margen de la grilla, que crece con la
+ * pantalla; en un monitor más ancho que 1920 el contenido se centra en 1792 px.
+ */
+test.describe("la barra de arriba sigue la grilla de la compu", () => {
+  for (const [ancho, margen, contenido] of [
+    [768, 24, 720],
+    [1024, 32, 960],
+    [1280, 40, 1200],
+    [1440, 48, 1344],
+    [1920, 64, 1792],
+    [2560, 384, 1792],
+  ] as const) {
+    test(`a ${ancho} px la barra mide el ancho entero y el logo arranca a ${margen} px`, async ({ page }) => {
+      await page.setViewportSize({ width: ancho, height: 900 });
+      await setup(page, "employer");
+      await page.goto("/shifts");
+      const barra = page.locator("header.barra-compu");
+      await expect(barra).toBeVisible();
+      const caja = (await barra.boundingBox())!;
+      expect(Math.round(caja.x)).toBe(0);
+      expect(Math.round(caja.width)).toBe(ancho);
+      // 64 px justos: las pantallas de alto fijo descuentan `--chrome-top`.
+      expect(Math.round(caja.height)).toBe(64);
+      const logo = (await barra.getByRole("link", { name: "Inicio" }).boundingBox())!;
+      expect(Math.round(logo.x)).toBe(margen);
+      const ultimo = (await barra.getByRole("button", { name: /^Salir/ }).boundingBox())!;
+      expect(Math.round(ultimo.x + ultimo.width)).toBe(margen + contenido);
+    });
+  }
+});
+
