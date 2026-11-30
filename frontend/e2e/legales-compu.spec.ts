@@ -46,10 +46,35 @@ for (const ruta of ["/terminos", "/privacidad"]) {
 test.describe("sin JavaScript (antes de hidratar)", () => {
   test.use({ javaScriptEnabled: false, viewport: { width: 1440, height: 900 } });
   for (const ruta of ["/terminos", "/privacidad"]) {
-    test(`${ruta}: la tarjeta ya mide 736 px en el HTML del servidor`, async ({ page }) => {
+    test(`${ruta}: el texto ya mide 640 px en el HTML del servidor (ADR-0032)`, async ({ page }) => {
       await page.goto(ruta);
       const w = (await page.locator("#cuerpo-legal").boundingBox())!.width;
-      expect(Math.round(w)).toBe(736);
+      expect(Math.round(w)).toBe(640);
     });
   }
 });
+
+// ADR-0032 (2026-11-30): el cielo de borde a borde, la hoja alineada con la barra
+// (x = 48 a 1440) y el índice y el texto dentro de la grilla.
+for (const ruta of ["/terminos", "/privacidad"]) {
+  test(`${ruta} a 1440 px: cielo de borde a borde, hoja de la grilla, índice y texto de 640 px`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await skipSplash(page);
+    await blockExternalHosts(page);
+    await page.goto(ruta);
+    const indice = page.getByRole("navigation", { name: "Índice del documento" });
+    await expect(indice).toBeVisible();
+    const cielo = (await page.locator(".app-cielo.cielo-franja").boundingBox())!;
+    expect(cielo.x).toBe(0);
+    expect(cielo.width).toBe(1440);
+    const hoja = (await page.locator(".hoja-grilla").boundingBox())!;
+    expect(hoja.x).toBe(48);
+    expect(hoja.width).toBe(1344);
+    const texto = (await page.locator("#cuerpo-legal").boundingBox())!;
+    expect(Math.round(texto.width)).toBe(640);
+    const i = (await indice.boundingBox())!;
+    expect(i.x).toBeGreaterThanOrEqual(hoja.x);
+    expect(i.x + i.width).toBeLessThanOrEqual(texto.x);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  });
+}

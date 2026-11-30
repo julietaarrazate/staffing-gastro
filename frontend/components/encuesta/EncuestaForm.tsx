@@ -161,7 +161,7 @@ export default function EncuestaForm({ refParam }: { refParam: string | null }) 
         {AYUDAS[paso] && <p className="mt-2.5 text-sm text-ink/70">{AYUDAS[paso]}</p>}
       </header>
 
-      <main className="mx-auto w-full max-w-xl flex-1 px-4 pb-6 pt-6">
+      <main className="encuesta-columna mx-auto w-full max-w-xl flex-1 px-4 pb-6 pt-6">
         <Pregunta paso={paso} r={r} set={set} />
         {/* Honeypot: un campo que una persona no ve ni toca; un robot lo llena. */}
         <input
@@ -189,7 +189,7 @@ export default function EncuestaForm({ refParam }: { refParam: string | null }) 
       </main>
 
       <footer className="safe-bottom sticky bottom-0 border-t border-line bg-chrome backdrop-blur-xl">
-        <div className="mx-auto flex w-full max-w-xl gap-3 px-4 py-3">
+        <div className="encuesta-columna mx-auto flex w-full max-w-xl gap-3 px-4 py-3">
           {indice > 0 && (
             <Button variant="surface" size="lg" onClick={atras} disabled={enviando}>
               Atrás

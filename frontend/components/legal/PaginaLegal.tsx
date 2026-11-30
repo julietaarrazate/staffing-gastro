@@ -25,21 +25,22 @@ export default function PaginaLegal({
   otra: { href: string; pregunta: string; nombre: string };
   children: ReactNode;
 }) {
-  // 66,5 rem en la compu: el índice (13) + el aire (2,5) + el texto a su ancho
-  // de lectura (46 rem = 736 px) + los márgenes de la hoja y del marco (5).
+  // ADR-0032: desde `md` el cielo es una franja de borde a borde y la hoja mide
+  // la grilla; desde `lg`, el índice ocupa 3 columnas y el texto, a 640 px de
+  // ancho de lectura, arranca en la cuarta.
   return (
-    <div className="estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))] md:max-w-[var(--app-reading)] md:px-4 md:pt-4 lg:max-w-[66.5rem]">
-      <div className="app-cielo cielo-limpio px-4 pb-12 pt-4 md:rounded-t-[28px] md:px-6 md:pt-5">
+    <div className="estilo-suave pagina-compu mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))]">
+      <div className="app-cielo cielo-limpio cielo-franja px-4 pb-12 pt-4 md:pt-5">
         <Link href="/" aria-label="Volver al inicio" className="boton-vidrio h-11 w-11">
           <ChevronLeftIcon size={18} />
         </Link>
         <h1 className="titulo-pantalla mt-4 break-words">{titulo}</h1>
         <p className="mt-1 text-sm font-medium">{LEGAL_LAST_UPDATED}</p>
       </div>
-      <div className="hoja -mt-7 flex-1 px-4 pb-8 pt-6 md:px-6">
-        <div className="lg:grid lg:grid-cols-[13rem_minmax(0,46rem)] lg:gap-10">
+      <div className="hoja hoja-grilla -mt-7 flex-1 px-4 pb-8 pt-6 md:flex-none md:px-8 md:pb-10 md:pt-8">
+        <div className="md:grid md:grid-cols-8 md:gap-6 lg:grid-cols-12 2xl:gap-8">
           <IndiceLegal />
-          <div id="cuerpo-legal" className="lg:col-start-2">
+          <div id="cuerpo-legal" className="min-w-0 md:col-span-8 md:max-w-[40rem] lg:col-span-7 lg:col-start-4">
             {children}
             <p className="mt-10 text-sm text-ink-soft">
               {otra.pregunta}{" "}

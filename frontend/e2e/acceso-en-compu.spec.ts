@@ -39,3 +39,23 @@ test("/login en el celular: una columna y sin el bloque de qué es Oído", async
   const h = (await page.locator(".acceso > .acceso-hoja").boundingBox())!;
   expect(h.y).toBeGreaterThan(c.y + c.height - 40);
 });
+
+// ADR-0032 (2026-11-30): el cielo de borde a borde y las columnas alineadas a la
+// grilla (48 px de margen a 1440), sin el tope de 1024.
+test("/login a 1440 px: el cielo arranca en el borde, el logo en la grilla y la hoja llega al borde derecho", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await skipSplash(page);
+  await blockExternalHosts(page);
+  await page.goto("/login");
+  await expect(page.getByText(QUE_ES)).toBeVisible();
+  const c = (await page.locator(".acceso > .app-cielo").boundingBox())!;
+  const h = (await page.locator(".acceso > .acceso-hoja").boundingBox())!;
+  expect(c.x).toBe(0);
+  expect(h.x + h.width).toBe(1440);
+  const logo = (await page.getByRole("link", { name: "Inicio" }).boundingBox())!;
+  expect(logo.x).toBe(48);
+  // El formulario queda centrado en lo que sobra de la hoja, dentro del margen derecho.
+  const campo = (await page.getByLabel("Email").boundingBox())!;
+  expect(campo.x + campo.width).toBeLessThanOrEqual(1440 - 48);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});

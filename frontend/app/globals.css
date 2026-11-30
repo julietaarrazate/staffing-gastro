@@ -2595,6 +2595,21 @@ body:has([data-landing]) main {
     padding-inline: max(32px, calc((100% - 544px) / 2 - var(--l-margen)));
   }
 }
+/* ADR-0032, desde `lg`: el texto del cielo y la columna de las preguntas (y
+   la fila de «Atrás» / «Siguiente») arrancan en el borde de la grilla
+   (`--app-borde`) y la columna mide el ancho de lectura, 640 px, en vez de
+   quedar centrada. El cielo tiene su propio margen (`--l-margen`), que se
+   descuenta del relleno para que el título y las opciones queden en el mismo x. */
+@media (min-width: 1024px) {
+  .encuesta-cielo {
+    padding-inline: calc(var(--app-borde) - var(--l-margen));
+  }
+  .encuesta-columna {
+    max-width: 40rem;
+    margin-inline: var(--app-borde) auto;
+    padding-inline: 0;
+  }
+}
 /* «Para trabajar»: la noche azul de la app, en un panel. */
 .landing-noche {
   margin: var(--l-margen) var(--l-margen) 0;
@@ -3984,6 +3999,26 @@ body:has([data-landing]) main {
 :root .hoja-compu [data-skeleton],
 :root .hoja-celular [data-skeleton] {
   background-color: var(--suave-campo);
+}
+/* Chats en la compu (ADR-0032): la hoja de la grilla mide el alto de la
+   ventana (el cielo de 7,2 rem menos lo que sube la hoja y su aire de abajo
+   se descuentan), así se desplazan la lista y los mensajes y no la página;
+   las burbujas no pasan de 68ch. */
+@media (min-width: 768px) {
+  :root .chats-hoja {
+    flex: none;
+    height: max(30rem, calc(100dvh - var(--chrome-top) - 7.2rem));
+  }
+  :root .chats-hilo .burbuja {
+    max-width: min(80%, 68ch);
+  }
+}
+/* Soporte en la compu: cada ticket de la lista, con el relleno del campo al
+   pasar el mouse (ADR-0032 §4). */
+@media (hover: hover) and (min-width: 768px) {
+  :root .soporte-ticket:hover {
+    background: var(--suave-campo);
+  }
 }
 /* Una fila de la lista: la raya que la separa de la anterior arranca después
    de la foto. La conversación abierta (en la compu) lleva el relleno del

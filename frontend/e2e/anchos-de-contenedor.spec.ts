@@ -219,10 +219,12 @@ const DETALLES: Array<{
   api: string;
   body: unknown;
   ancho: "--app-frame" | "--app-reading";
+  /** ADR-0032: la columna de lectura del ticket mide 640 px (40rem), no el token. */
+  px?: number;
 }> = [
   { role: "worker", ruta: "/companies/c1", api: "**/api/v1/companies/c1", body: COMPANY, ancho: "--app-frame" },
   { role: "employer", ruta: "/workers/w1", api: "**/api/v1/workers/w1", body: WORKER, ancho: "--app-frame" },
-  { role: "worker", ruta: "/support/t1", api: "**/api/v1/support/tickets/t1", body: TICKET, ancho: "--app-reading" },
+  { role: "worker", ruta: "/support/t1", api: "**/api/v1/support/tickets/t1", body: TICKET, ancho: "--app-reading", px: 640 },
 ];
 
 test.describe("las pantallas de detalle usan los anchos del sistema", () => {
@@ -269,7 +271,7 @@ test.describe("las pantallas de detalle usan los anchos del sistema", () => {
         }, d.ancho);
 
         expect(medida.maxWidth, `no se encontró el contenedor de ${d.ruta}`).not.toBeNull();
-        expect(medida.maxWidth).toBe(medida.esperado);
+        expect(medida.maxWidth).toBe(d.px ?? medida.esperado);
       });
     }
   }

@@ -53,6 +53,7 @@ async function abrir(page: Page, ruta: string, o: Opciones = {}) {
 }
 
 const cielo = (page: Page) => page.locator(".app-cielo");
+const cielo_ = cielo;
 const hoja = (page: Page) => page.locator(".hoja");
 const ambares = (page: Page) =>
   page.locator("main a, main button").evaluateAll((els) =>
@@ -181,17 +182,41 @@ test("Favoritos en la compu (1440 px): grilla de dos columnas con «Quitar» a l
   for (const q of await page.getByRole("button", { name: "Quitar" }).all()) await expect(q).toBeInViewport();
 });
 
-// Escritorio, renglón 17 (2026-11-24): el ticket ya mide el ancho de lectura;
-// se mide que las burbujas no pasen de ~560 px y que el campo no se estire.
-test("en la compu (1440) el ticket queda en ancho de lectura, con burbujas de hasta 560 px", async ({ page }) => {
+// Escritorio, renglón 17 (2026-11-24; ADR-0032, 2026-11-30): la hoja mide la
+// grilla (48 px de margen a 1440), la conversación va en ancho de lectura a la
+// izquierda y los datos del ticket (estado, turno) al costado. Las burbujas no
+// pasan de ~560 px y el campo no se estira.
+test("en la compu (1440) el ticket queda en ancho de lectura, con los datos al costado", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await abrir(page, "/support/t1");
   await expect(page.getByText("Probá con una foto.")).toBeVisible();
+  const cielo = (await cielo_(page).boundingBox())!;
+  expect(cielo.x).toBe(0);
+  expect(cielo.width).toBe(1440);
   const hoja = (await page.locator(".hoja").boundingBox())!;
-  expect(hoja.width).toBeLessThanOrEqual(672);
+  expect(hoja.x).toBe(48);
+  expect(hoja.width).toBe(1344);
   for (const burbuja of await page.locator(".burbuja").all()) {
     expect((await burbuja.boundingBox())!.width).toBeLessThanOrEqual(560);
   }
   const campo = (await page.getByPlaceholder("Escribí tu respuesta...").boundingBox())!;
   expect(campo.width).toBeLessThanOrEqual(640);
+  // Los datos del ticket quedan a la derecha de la conversación, arriba de todo.
+  const estado = (await page.getByText("Abierto", { exact: true }).boundingBox())!;
+  expect(estado.x).toBeGreaterThan(campo.x + campo.width);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
+// ADR-0032: la lista de tickets, en la grilla y con su ancho de lectura.
+test("en la compu (1440) la lista de tickets mide el ancho de lectura, a la izquierda de la grilla", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await abrir(page, "/support");
+  await expect(page.getByText("No puedo subir mi CV")).toBeVisible();
+  const hoja = (await page.locator(".hoja").boundingBox())!;
+  expect(hoja.x).toBe(48);
+  expect(hoja.width).toBe(1344);
+  const t = (await page.getByRole("link", { name: /No puedo subir mi CV/ }).boundingBox())!;
+  expect(t.x).toBe(80);
+  expect(t.width).toBeLessThanOrEqual(640);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });

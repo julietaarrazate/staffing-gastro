@@ -213,37 +213,69 @@ export function SubpaginaSuave({
   lectura = false,
   formulario = false,
   volver = VOLVER_AL_PERFIL,
+  datos,
   children,
 }: {
   title: string;
-  /** Una pantalla de lectura (un ticket de soporte): en la compu mide
-   *  `--app-reading`, el ancho de lectura del sistema. */
+  /** Una pantalla de lectura (soporte): en la compu, la columna de leer mide
+   *  640 px a la izquierda de la grilla. */
   lectura?: boolean;
-  /** Un formulario o una lista de ajustes: en la compu mide 640 px, el ancho de
-   *  lectura de un formulario (no se estira ni queda de celular). */
+  /** Un formulario o una lista de ajustes: en la compu, la columna mide 640 px
+   *  a la izquierda de la grilla (no centrada bajo un marco). */
   formulario?: boolean;
   /** A dónde lleva la vuelta del cielo; por defecto, al perfil. */
   volver?: { href: string; label: string };
+  /** Lo que va al costado en la compu (desde `lg`), sólo con `formulario` o
+   *  `lectura`: una ayuda corta o los datos del ticket. En el celular y la
+   *  tablet queda arriba de la columna principal. */
+  datos?: React.ReactNode;
   /** Una línea debajo del título, sobre el cielo. */
   bajada?: string;
   /** Para una pantalla con grilla (Mi plan): en la compu ocupa el ancho de la app. */
   ancha?: boolean;
   children: React.ReactNode;
 }) {
+  // ADR-0032: el formulario y la lectura pasan a la grilla de la compu (cielo
+  // de borde a borde, hoja de la grilla, 640 px a la izquierda y el costado a
+  // la derecha). El resto de las subpantallas siguen en su marco hasta su PR.
+  const grilla = formulario || lectura;
   return (
     <div
-      className={`estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))] md:px-4 md:pt-4 ${
-        ancha ? "md:max-w-2xl lg:max-w-5xl" : lectura ? "md:max-w-[var(--app-reading)]" : formulario ? "md:max-w-[40rem]" : "md:max-w-xl"
+      className={`estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))] ${
+        grilla
+          ? "pagina-compu"
+          : `md:px-4 md:pt-4 ${ancha ? "md:max-w-2xl lg:max-w-5xl" : "md:max-w-xl"}`
       }`}
     >
-      <div className="app-cielo cielo-limpio px-4 pb-12 pt-4 md:rounded-t-[28px] md:px-6 md:pt-5">
+      <div
+        className={`app-cielo cielo-limpio px-4 pb-12 pt-4 ${
+          grilla ? "cielo-franja md:pt-5" : "md:rounded-t-[28px] md:px-6 md:pt-5"
+        }`}
+      >
         <Link href={volver.href} aria-label={volver.label} className="boton-vidrio h-11 w-11">
           <ChevronLeftIcon size={18} />
         </Link>
         <h1 className="titulo-pantalla mt-4 break-words">{title}</h1>
         {bajada && <p className="mt-1 break-words text-sm font-medium">{bajada}</p>}
       </div>
-      <div className="hoja -mt-7 flex-1 px-4 pb-8 pt-6 md:px-6">{children}</div>
+      {grilla ? (
+        <div className="hoja hoja-grilla -mt-7 flex-1 px-4 pb-8 pt-6 md:flex-none md:px-8 md:pb-10 md:pt-8">
+          <div className="md:grid md:grid-cols-8 md:gap-6 lg:grid-cols-12 2xl:gap-8">
+            {/* El costado va primero en el DOM para que en el celular y la tablet
+                quede arriba, como siempre; desde `lg` se acomoda a la derecha. */}
+            {datos && (
+              <aside className="min-w-0 md:col-span-8 md:max-w-[40rem] lg:col-span-4 lg:col-start-9 lg:row-start-1 lg:max-w-none">
+                {datos}
+              </aside>
+            )}
+            <div className="min-w-0 md:col-span-8 md:max-w-[40rem] lg:col-span-7 lg:col-start-1 lg:row-start-1">
+              {children}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="hoja -mt-7 flex-1 px-4 pb-8 pt-6 md:px-6">{children}</div>
+      )}
     </div>
   );
 }
