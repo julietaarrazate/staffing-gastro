@@ -56,17 +56,28 @@ export default function FavoritesPage() {
       title="Trabajadores favoritos"
       bajada="La gente que ya te dio confianza. Encontralos rápido para el próximo turno."
       ancha
+      enBarra
     >
       {loading && <CardSkeletons />}
       {error && <ErrorBanner message={error} onRetry={load} />}
 
       {!loading && !error && favorites.length === 0 && (
-        <div className="md:max-w-[480px]">
+        // En la compu (ADR-0032, revisión del 2026-11-30, R4) el vacío se
+        // compone en el medio de la hoja, con aire, la frase en dos renglones
+        // y una acción: buscar a quién sumar. En el celular, como siempre.
+        <div data-testid="favoritos-vacio" className="md:flex md:flex-col md:items-center md:py-12 lg:py-16">
           <EmptyState
             icon={<HeartIcon size={28} />}
             title="Tu gente de confianza va acá"
             subtitle="Cuando alguien trabaje bien en tu local, sumalo desde su perfil con «Agregar a favoritos». La próxima vez lo encontrás rápido."
+            className="md:mt-0 md:max-w-[34rem]"
           />
+          <Link
+            href="/search"
+            className="tecla atajo-tecla mt-6 hidden min-w-[12rem] px-6 md:flex"
+          >
+            Buscar personal
+          </Link>
         </div>
       )}
 

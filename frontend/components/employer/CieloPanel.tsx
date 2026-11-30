@@ -4,7 +4,7 @@ import { CalendarPlusIcon, PlusIcon } from "@/components/icons";
 import Logo from "@/components/Logo";
 import NotificationBell from "@/components/NotificationBell";
 import { formatShiftStartPhrase } from "@/lib/datetime";
-import type { EstaSemana, ResumenPanel, TituloDelDia } from "@/lib/panel-comercio";
+import type { ResumenPanel, TituloDelDia } from "@/lib/panel-comercio";
 import { SKILL_LABELS, type Shift } from "@/lib/types";
 
 /** «Cocinero/a, hoy a las 21:00»: de qué turno habla el cielo. */
@@ -36,10 +36,12 @@ function cualTurno(shift: Shift): string {
  * todavía no se sabe (cargando, error o comercio sin perfil) y el cielo sólo
  * saluda.
  *
- * En la compu (ADR-0032, patrón «tablero»), desde `lg` el cielo es una grilla
- * de 12: a la izquierda (8) el saludo, el título y la tira de la semana a todo
- * su ancho; a la derecha (4) la tarjeta de vidrio «Esta semana» (`semana`).
- * En tablet va una sola columna, con la tarjeta debajo.
+ * En la compu (ADR-0032, patrón «tablero»; revisión del 2026-11-30): el cielo
+ * lleva el título y la navegación de la pantalla, nada más. Desde `lg`, el
+ * título (del tamaño de `.titulo-pantalla`) va en 8 columnas con la tarjeta de
+ * elegir en las 4 de la derecha, y la tira de los siete días a lo ancho de las
+ * 12. El resumen de la semana es `employer/TarjetaSemana`, en la hoja, y el
+ * chip «Evento» se esconde desde `lg` (está en los atajos de la hoja).
  */
 export default function CieloPanel({
   nombre,
@@ -48,8 +50,6 @@ export default function CieloPanel({
   conAcciones,
   vacio = false,
   tira = null,
-  semana = null,
-  rotuloSemana = "Esta semana",
 }: {
   nombre?: string;
   resumen: ResumenPanel | null;
@@ -60,10 +60,6 @@ export default function CieloPanel({
   vacio?: boolean;
   /** La semana que se toca (`SemanaTira`), debajo. */
   tira?: React.ReactNode;
-  /** Lo que cuenta la tarjeta «Esta semana» (sólo desde `md`); `null`: no hay tarjeta. */
-  semana?: EstaSemana | null;
-  /** El título de la tarjeta: «Esta semana», o la semana que se ve si es otra. */
-  rotuloSemana?: string;
 }) {
   const hola = nombre ? `Hola, ${nombre}.` : "Hola.";
   const hondo = resumen?.enMarcha ?? false;
@@ -73,14 +69,20 @@ export default function CieloPanel({
 
   const chipEvento = conAcciones ? (
     // El área de toque llega a 44 px aunque el chip sea chico.
-    <Link href="/shifts/new-event" className="chip-vidrio relative shrink-0 before:absolute before:-inset-2 before:content-['']">
+    <Link href="/shifts/new-event" className="chip-vidrio relative shrink-0 before:absolute before:-inset-2 before:content-[''] lg:hidden!">
       <CalendarPlusIcon size={15} /> Evento
     </Link>
   ) : null;
   const filaDeEstado = (
     // En la compu el chip «Evento» va junto a «Marchando»: con el título en
     // la columna de la izquierda, pegado al borde quedaba flotando en el medio.
-    <div className="flex min-h-[32px] items-center justify-between gap-2 md:justify-start">
+    // Desde `lg` sin «Marchando» la fila queda vacía (el chip «Evento» pasa a
+    // los atajos de la hoja): no se dibuja, para que el título arranque arriba.
+    <div
+      className={`flex min-h-[32px] items-center justify-between gap-2 md:justify-start ${
+        resumen?.marchando ? "lg:mb-3" : "lg:hidden"
+      }`}
+    >
       {resumen?.marchando ? (
         <span className="chip-vidrio gap-2">
           <span aria-hidden className="pulso-cielo" />
@@ -107,7 +109,9 @@ export default function CieloPanel({
       <NubesCielo
         nubes={[
           { forma: "a", ancho: 230, pos: { right: -64, top: -58 }, className: "md:hidden" },
-          { forma: "a", ancho: 250, pos: { left: "30%", top: -74 }, className: "hidden md:block" },
+          { forma: "a", ancho: 250, pos: { left: "30%", top: -74 }, className: "hidden md:block lg:hidden" },
+          // Desde `lg` el título mide 32 px y llega más lejos: la nube, más a la derecha.
+          { forma: "a", ancho: 250, pos: { left: "45%", top: -74 }, className: "hidden lg:block" },
         ]}
       />
 
@@ -118,16 +122,15 @@ export default function CieloPanel({
         <NotificationBell variante="vidrio" />
       </div>
 
-      <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-6 2xl:gap-8">
-        <div className="min-w-0 lg:col-span-8">
+      <div className="min-w-0">
       {vacio && conAcciones ? (
-        <div className="md:max-w-md">
+        <div className="md:max-w-md lg:max-w-none">
           {filaDeEstado}
-          <p aria-hidden className="mt-3 break-words text-body font-semibold">
+          <p aria-hidden className="mt-3 break-words text-body font-semibold lg:mt-0">
             {hola}
           </p>
           <h1
-            className="mt-1 text-[min(2.25rem,9.5vw)] font-extrabold leading-none tracking-[-0.035em]"
+            className="panel-titulo-compu mt-1 text-[min(2.25rem,9.5vw)] font-extrabold leading-none tracking-[-0.035em]"
             data-testid="panel-titulo"
           >
             <span className="sr-only">{hola} </span>
@@ -145,14 +148,14 @@ export default function CieloPanel({
       ) : !titulo || !resumen ? (
         <>
           {filaDeEstado}
-          <h1 className="titulo-pantalla mt-3 break-words">{nombre ? `Hola, ${nombre}` : "Hola"}</h1>
+          <h1 className="titulo-pantalla mt-3 break-words lg:mt-0">{nombre ? `Hola, ${nombre}` : "Hola"}</h1>
         </>
       ) : (
-        <div className="md:grid md:grid-cols-2 md:items-end md:gap-10">
-          <div className="min-w-0">
+        <div className="md:grid md:grid-cols-2 md:items-end md:gap-10 lg:grid-cols-12 lg:gap-6 2xl:gap-8">
+          <div className="min-w-0 lg:col-span-8">
             {filaDeEstado}
-            <h1 className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1.5" data-testid="panel-titulo">
-              <span className="min-w-0 break-words text-[min(1.375rem,5.6vw)] font-semibold leading-tight tracking-tight">
+            <h1 className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 lg:mt-0" data-testid="panel-titulo">
+              <span className="panel-titulo-compu min-w-0 break-words text-[min(1.375rem,5.6vw)] font-semibold leading-tight tracking-tight">
                 {titulo.conSaludo ? `${hola} ` : ""}
                 {titulo.antes}
                 {titulo.destacado && (
@@ -176,7 +179,7 @@ export default function CieloPanel({
           </div>
 
           {(elegir || nadie) && (
-            <div className="mt-3 min-w-0 md:mt-0">
+            <div className="mt-3 min-w-0 md:mt-0 lg:col-span-4">
               {elegir && (
                 <div className="panel-vidrio flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="panel-elegir">
                   <div className="min-w-[min(100%,10rem)] flex-1">
@@ -203,50 +206,7 @@ export default function CieloPanel({
           )}
         </div>
       )}
-      {tira && <div className="mt-4">{tira}</div>}
-        </div>
-        {semana && (
-          <section
-            data-testid="panel-semana"
-            aria-label={rotuloSemana}
-            className="panel-vidrio panel-semana mt-4 hidden md:block lg:col-span-4 lg:mt-0"
-          >
-            <h2 className="text-caption font-bold">{rotuloSemana}</h2>
-            {semana.turnos > 0 ? (
-              <>
-                <dl className="mt-3 grid grid-cols-3 gap-3">
-                  {[
-                    ["turnos", semana.turnos, "Turnos"],
-                    ["cubiertos", semana.cubiertos, "Cubiertos"],
-                    ["por-cubrir", semana.porCubrir, "Por cubrir"],
-                  ].map(([id, n, rotulo]) => (
-                    <div key={id} className="flex flex-col-reverse justify-end gap-1">
-                      <dt className="text-caption font-semibold">{rotulo}</dt>
-                      <dd data-testid={`panel-semana-${id}`} className="text-pantalla font-extrabold leading-none tabular-nums tracking-tight">
-                        {n}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-                {semana.sinConfirmar > 0 && (
-                  <p className="mt-3 text-caption font-semibold" data-testid="panel-semana-sin-confirmar">
-                    {semana.sinConfirmar === 1
-                      ? "1 espera que la persona confirme"
-                      : `${semana.sinConfirmar} esperan que la persona confirme`}
-                  </p>
-                )}
-              </>
-            ) : (
-              <p className="mt-2 max-w-[68ch] text-body font-extrabold leading-snug tracking-tight" data-testid="panel-semana-vacia">
-                {semana.proximo
-                  ? `Próximo turno: ${formatShiftStartPhrase(semana.proximo.start_at)} · ${SKILL_LABELS[semana.proximo.position]}`
-                  : vacio
-                    ? "Todavía no publicaste turnos"
-                    : "No hay más turnos por delante"}
-              </p>
-            )}
-          </section>
-        )}
+      {tira && <div className="mt-4 lg:mt-6">{tira}</div>}
       </div>
     </div>
   );

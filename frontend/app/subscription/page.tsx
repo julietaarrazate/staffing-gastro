@@ -269,10 +269,13 @@ function SubscriptionContent() {
     // Con la dirección suave (ADR-0028, 2026-11-21; sin maqueta): el cielo
     // corto con el título y la vuelta al perfil, y la hoja con el plan, los
     // planes y la baja. Los textos, los precios y las acciones no cambian.
-    // `ancha`: cielo de franja y hoja de la grilla (ADR-0032); desde lg los
-    // tres planes van lado a lado (400 px como mucho cada uno, centrados) y
-    // el estado del plan y la baja, en ancho de lectura a la izquierda.
-    <SubpaginaSuave title="Mi plan" bajada="Gestioná la suscripción de tu comercio a Oído." ancha>
+    // `ancha`: cielo de franja y hoja de la grilla (ADR-0032). Revisión del
+    // 2026-11-30 (R3, bordes compartidos): desde `lg` «Tu plan» es una franja
+    // a todo el ancho de la hoja y los tres planes, de 4 columnas cada uno,
+    // ocupan el mismo ancho (sus bordes coinciden con los de la franja); el
+    // aviso del plan elegido va arriba, del mismo ancho, y la baja debajo en
+    // ancho de lectura. Sin la vuelta en la compu: Mi plan está en la barra.
+    <SubpaginaSuave title="Mi plan" bajada="Gestioná la suscripción de tu comercio a Oído." ancha enBarra>
       {returnMessage && (
         <div role="status" className={`mb-5 md:max-w-[var(--app-reading)] rounded-[20px] p-4 ring-1 ${RETURN_TONE[returnMessage.tone]}`}>
           <p className="text-sm font-bold">{returnMessage.title}</p>
@@ -286,7 +289,7 @@ function SubscriptionContent() {
       {!loading && !error && subscription && (
         <>
           {elegido && estadoElegido && (
-            <div className="md:max-w-[var(--app-reading)]">
+            <div className="md:max-w-[var(--app-reading)] lg:max-w-none">
             <PlanElegidoAviso
               plan={elegido}
               estado={estadoElegido}
@@ -297,7 +300,7 @@ function SubscriptionContent() {
             </div>
           )}
 
-          <div className="md:max-w-[var(--app-reading)]">
+          <div data-testid="plan-franja" className="md:max-w-[var(--app-reading)] lg:max-w-none">
             <SubscriptionStatusCard
               subscription={subscription}
               planName={currentPlan?.name ?? subscription.plan_code}
@@ -320,7 +323,7 @@ function SubscriptionContent() {
                   ? "El plan gatea cuántos turnos podés publicar por mes."
                   : "Durante la beta no hay tope de turnos. Cuando empiece el cobro, el plan define cuántos podés publicar por mes."}
             </p>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,400px))] lg:justify-center">
+            <div data-testid="planes-grilla" className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6 2xl:gap-8">
               {plans.map((plan) => {
                 const card = (
                   <PlanCard

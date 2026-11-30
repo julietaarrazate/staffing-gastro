@@ -239,7 +239,7 @@ function NewEventForm() {
       {/* La dirección suave (ADR-0028, 2026-11-19), como «Publicar turno»:
           arriba el cielo con la vuelta y el título en letra grande, abajo la
           hoja blanca con el formulario. */}
-      {/* ADR-0032: cielo de franja y hoja de la grilla; desde `lg` el formulario (7 columnas, 640 px como mucho) y el resumen (5) comparten la hoja. */}
+      {/* ADR-0032: cielo de franja y hoja de la grilla; desde `lg` el formulario (7 columnas) y el resumen (5) comparten la hoja, sin hueco (revisión del 2026-11-30, R6; en tablet el formulario sigue en 640 px). */}
       <div className="app-cielo cielo-franja -mx-4 -mt-4 px-4 pb-14 pt-4 md:mx-0 md:mt-0 md:pt-5">
         <button
           onClick={() => router.push("/shifts")}
@@ -252,8 +252,8 @@ function NewEventForm() {
         <p className="mt-1.5 text-sm">Varios roles, un solo formulario.</p>
       </div>
 
-      <div className="hoja hoja-grilla -mx-4 -mt-8 flex flex-1 flex-col px-4 pb-4 pt-6 md:mx-0 md:flex-none md:px-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-8 2xl:gap-10">
-      <div className="flex flex-1 flex-col md:max-w-[640px] lg:col-span-7">
+      <div className="hoja hoja-grilla -mx-4 -mt-8 flex flex-1 flex-col px-4 pb-4 pt-6 md:mx-0 md:flex-none md:px-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-x-6 2xl:gap-x-8">
+      <div data-testid="publicar-formulario" className="flex flex-1 flex-col md:max-w-[640px] lg:col-span-7 lg:max-w-none">
       <div className="flex-1 space-y-5 pb-4">
         <TextField
           label="Nombre del evento"
@@ -474,7 +474,7 @@ function NewEventForm() {
         aria-label="Resumen del evento"
         className="hidden lg:col-span-5 lg:block lg:self-stretch"
       >
-        <div className="lg:sticky lg:top-[calc(var(--chrome-top)+2rem)] lg:-m-2 lg:max-h-[calc(100dvh-var(--chrome-top)-4rem)] lg:overflow-y-auto lg:p-2">
+        <div data-testid="publicar-costado" className="lg:sticky lg:top-[calc(var(--chrome-top)+2rem)] lg:-mx-6 lg:-mb-12 lg:-mt-2 lg:max-h-[calc(100dvh-var(--chrome-top)-2rem)] lg:overflow-y-auto lg:px-6 lg:pb-12 lg:pt-2">
           <p className="font-semibold text-ink">Resumen</p>
           <p className="mt-1 text-sm text-ink-soft">Así se va armando el evento.</p>
           <div className="tarjeta-suave mt-4 p-5">

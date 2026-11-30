@@ -210,6 +210,7 @@ export function SubpaginaSuave({
   title,
   bajada,
   ancha = false,
+  enBarra = false,
   lectura = false,
   formulario = false,
   volver = VOLVER_AL_PERFIL,
@@ -237,6 +238,10 @@ export function SubpaginaSuave({
   /** Para una pantalla con grilla (Mi plan, Favoritos): desde `md` el cielo va
    *  de borde a borde y la hoja mide la grilla de la compu (ADR-0032). */
   ancha?: boolean;
+  /** Una sección que ya está en la barra de arriba (Mi plan, Favoritos): en la
+   *  compu (desde `md`) el cielo no lleva la vuelta «‹», que sobra (ADR-0032,
+   *  revisión del 2026-11-30, R5). En el celular sigue. */
+  enBarra?: boolean;
   children: React.ReactNode;
 }) {
   // ADR-0032: el formulario y la lectura pasan a la grilla de la compu (cielo
@@ -250,12 +255,12 @@ export function SubpaginaSuave({
       }`}
     >
       <div
-        className={`app-cielo cielo-limpio px-4 pb-12 pt-4 md:pt-5 ${ancha || grilla ? "cielo-franja" : "md:rounded-t-[28px] md:px-6"}`}
+        className={`app-cielo cielo-limpio px-4 pb-12 pt-4 ${enBarra ? "md:pt-6" : "md:pt-5"} ${ancha || grilla ? "cielo-franja" : "md:rounded-t-[28px] md:px-6"}`}
       >
-        <Link href={volver.href} aria-label={volver.label} className="boton-vidrio h-11 w-11">
+        <Link href={volver.href} aria-label={volver.label} className={`boton-vidrio h-11 w-11 ${enBarra ? "md:hidden!" : ""}`}>
           <ChevronLeftIcon size={18} />
         </Link>
-        <h1 className="titulo-pantalla mt-4 break-words">{title}</h1>
+        <h1 className={`titulo-pantalla mt-4 break-words ${enBarra ? "md:mt-0" : ""}`}>{title}</h1>
         {bajada && <p className="mt-1 break-words text-sm font-medium">{bajada}</p>}
       </div>
       {/* Mismo relleno de la hoja en las tres variantes (ADR-0032): 16 px en el

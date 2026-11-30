@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Shift } from "@/lib/types";
 import { semanaArgentina } from "./semana";
-import { diaParaFamilia, estaSemana, paraAtender, familyOf, ordenMasAdelante, resumenPanel, tituloDelDia, turnosEnLaVista } from "./panel-comercio";
+import { diaParaFamilia, estaSemana, paraAtender, familyOf, ordenMasAdelante, resumenPanel, tituloDelDia, turnosEnLaVista, ultimoTurno } from "./panel-comercio";
 
 // Mediodía en Buenos Aires.
 const AHORA = new Date("2026-11-20T15:00:00Z");
@@ -241,5 +241,20 @@ describe("estaSemana y paraAtender (la tarjeta «Esta semana» de la compu)", ()
       turno("antes", "buscando_personal", { pending_applicants_count: 1 }),
     ]);
     expect(r.map((s) => s.id)).toEqual(["antes", "tarde"]);
+  });
+});
+
+describe("ultimoTurno (el vacío del Panel en la compu)", () => {
+  it("devuelve el que empezó más tarde de los pasados, sin cancelados ni borradores", () => {
+    const shifts = [
+      turno("a", "pagado", { start_at: dia(10) }),
+      turno("b", "finalizado", { start_at: AYER }),
+      turno("c", "cancelado", { start_at: dia(19) }),
+      turno("d", "publicado", { start_at: MANANA }),
+    ];
+    expect(ultimoTurno(shifts, AHORA)?.id).toBe("b");
+  });
+  it("sin turnos pasados, null", () => {
+    expect(ultimoTurno([turno("d", "publicado", { start_at: MANANA })], AHORA)).toBeNull();
   });
 });

@@ -147,3 +147,39 @@ Queda abierto (chico): `--app-frame` sólo lo usan ya esqueletos de carga y el t
 `anchos-de-contenedor` para `/chats` y `/support`; cuando se migren esos esqueletos se borra el
 token y su test.
 
+
+## Revisión del 2026-11-30 (Julieta: "mal distribuidas")
+
+Julieta miró en producción, en una compu de 1920 px, cinco pantallas del comercio (Panel, Favoritos
+vacío, Mi plan, Mi comercio y Publicar turno) y pidió «administrá mejor los espacios, que sea
+coherente». Lo que se veía: el título del Panel más chico que el de las demás; en el cielo del
+Panel una tarjeta «Esta semana» que decía «No hay más turnos por delante» y media franja vacía; los
+vacíos como un renglón chico o una celda de 300 px en la esquina de una hoja de 1100 a 1800 px;
+«Tu plan» de 840 px pegado a la izquierda con los planes centrados debajo (bordes que no
+coincidían); en Mi comercio bloques de anchos distintos apilados y «A cargo» suelto; en Publicar un
+hueco de ~200 px entre el formulario (640 px como mucho) y la vista previa, con una caja gris detrás
+(la sombra de la tarjeta recortada por el contenedor con scroll); y la vuelta «‹» en secciones que
+ya están en la barra. Las reglas que quedan, para estas pantallas y las que vengan:
+
+- **R1. El cielo lleva el título y la navegación de la pantalla; el contenido va en la hoja.** Nada
+  de tarjetas de resumen en el cielo que digan «nada»: los resúmenes van en la columna del costado
+  de la hoja.
+- **R2. Mismo título en todas:** `.titulo-pantalla` (32 px) en Panel, Favoritos, Mi plan, Mi
+  comercio y Publicar (en el Panel, `.panel-titulo-compu` desde `lg`).
+- **R3. Bordes compartidos:** lo que va arriba y lo que va abajo en la hoja usa las mismas columnas
+  de la grilla de 12; no hay grupos centrados debajo de bloques alineados a la izquierda, ni bloques
+  angostos sueltos en una columna ancha.
+- **R4. Los vacíos se componen:** centrados en el área que les toca (horizontal, con aire arriba y
+  abajo), con el dibujo de 96 a 120 px, un título, una frase de 68ch como mucho y una acción. Nunca
+  un renglón chico en la esquina.
+- **R5. Sin vuelta en las secciones de la barra:** desde `md` la «‹» del cielo se esconde en las
+  pantallas que están en la barra de arriba (`SubpaginaSuave enBarra`); sigue en subpantallas y
+  flujos (Datos del comercio, Ajustes, Publicar, Candidatos…). El celular no cambia.
+- **R6. Formulario + vista previa como una pieza:** el formulario ocupa sus 7 columnas enteras y la
+  vista previa las 5 de al lado, con el mismo margen superior; el contenedor pegado no dibuja fondo
+  propio (le deja lugar a la sombra de la tarjeta). En tablet el formulario sigue en 640 px.
+
+Cómo quedó cada pantalla, en [`ESCRITORIO_PANTALLAS.md`](../planning/ESCRITORIO_PANTALLAS.md)
+(renglones 1, 3, 6, 7 y 8) y en
+[`historial/2026-11-30-compu-comercio-revision.md`](../historial/2026-11-30-compu-comercio-revision.md).
+Las pruebas de cada regla, a 1440 y 1920 px: `frontend/e2e/compu-revision-comercio.spec.ts`.
