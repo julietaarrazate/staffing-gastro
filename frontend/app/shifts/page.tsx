@@ -21,7 +21,10 @@ import {
   FAMILY_ORDER,
   diaParaFamilia,
   familyOf,
+  estaSemana,
   ordenMasAdelante,
+  paraAtender,
+  proximoTurno,
   resumenPanel,
   tituloDelDia,
   turnosEnLaVista,
@@ -30,6 +33,7 @@ import {
 import { claveDeVista, claveDiaArgentina, diaEnPalabras, semanaArgentina, semanasHasta, turnosPorDia } from "@/lib/semana";
 import { useNow } from "@/lib/use-now";
 import { formatPayCompact } from "@/lib/pay";
+import { formatShiftStartPhrase } from "@/lib/datetime";
 import { SKILL_LABELS, STATUS_LABELS, Shift } from "@/lib/types";
 import SemanaTira from "@/components/SemanaTira";
 import MasAdelante, { type FilaFutura } from "@/components/MasAdelante";
@@ -48,6 +52,8 @@ import { noShowConfirmCopy } from "@/lib/turno-reofrecido";
 import dynamic from "next/dynamic";
 import type { TourStep } from "@/components/GuidedTour";
 import { useTourPendiente } from "@/lib/use-tour-pendiente";
+import { CalendarPlusIcon, HeartIcon } from "@/components/icons";
+import Link from "next/link";
 import { Button, CardSkeletons, DibujoAlmanaque, ErrorBanner, Modal, Skeleton, useToast } from "@/components/ui";
 
 // Recorrido de una sola vez: se baja sólo si hay algo que mostrar.
@@ -545,6 +551,11 @@ function MyShiftsPanel() {
   const cargado = !loading && !error && !sinPerfil;
   const resumen = useMemo(() => (cargado ? resumenPanel(shifts) : null), [cargado, shifts]);
   const titulo = useMemo(() => (cargado ? tituloDelDia(shifts, dia, now) : null), [cargado, shifts, dia, now]);
+  // La compu (ADR-0032): la tarjeta «Esta semana» del cielo y «Para atender»
+  // de la hoja salen de los mismos turnos que ya se cargan, sin pedidos nuevos.
+  const semanaCard = cargado ? estaSemana(shifts, semana, now) : null;
+  const proximo = cargado ? proximoTurno(shifts, now) : null;
+  const porAtender = cargado ? paraAtender(shifts) : [];
 
   return (
     // Desde el 2026-11-20 el panel lleva la dirección suave (ADR-0028,
@@ -553,18 +564,21 @@ function MyShiftsPanel() {
     // hoja, con los turnos como filas suaves (`employer/TurnoPanel`). Del
     // 2026-11-18 al 20 fue «con relieve» (saludo en brocha, comandas de papel
     // colgando del riel). La lógica no cambió.
-    <div className="estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))] md:max-w-5xl md:px-4 md:pt-4">
+    <div className="estilo-suave pagina-compu mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))] md:max-w-5xl md:px-4 md:pt-4">
       <CieloPanel
         nombre={firstName}
         resumen={resumen}
         titulo={titulo}
         conAcciones={!loading && !sinPerfil}
         vacio={cargado && shifts.length === 0}
+        semana={semanaCard}
+        rotuloSemana={semanaOffset === 0 ? "Esta semana" : "Esa semana"}
         tira={
           cargado && shifts.length > 0 ? (
             <div data-tour="shifts-tira">
               <SemanaTira
                 dias={semana}
+                ancha
                 turnosPorDia={conteoPorDia}
                 elegido={dia}
                 onElegir={setDiaElegido}
@@ -585,8 +599,22 @@ function MyShiftsPanel() {
         }
       />
 
-      {/* La hoja sube 28 px sobre el cielo y lleva todo lo que se toca. */}
-      <div className="hoja -mt-7 flex-1 px-4 pb-10 pt-5 md:px-6">
+      {/* La hoja sube 28 px sobre el cielo y lleva todo lo que se toca. En la
+          compu (ADR-0032, «tablero») mide la grilla y, desde `lg`, se parte en
+          12: 8 columnas para los turnos y 4 para el campo del asistente, lo
+          que hay que atender y los atajos. */}
+      <div className="hoja hoja-grilla -mt-7 flex-1 px-4 pb-10 pt-5 md:flex-none md:px-6 md:pb-8 md:pt-6 2xl:px-8">
+      <div className="lg:grid lg:grid-cols-12 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-6 2xl:gap-x-8">
+      {/* Arriba, sólo lo que se hace desde acá (2026-09-28, diagnóstico de
+          sobrecarga): Publicar y Evento (en el cielo) y el asistente. En la
+          compu pasa a la columna de la derecha. */}
+      {!sinPerfil && (
+        <div className="panel-asistente lg:col-span-4 lg:col-start-9 lg:row-start-1">
+          <AIAssistantBar />
+        </div>
+      )}
+
+      <div className="min-w-0 lg:col-span-8 lg:col-start-1 lg:row-span-2 lg:row-start-1">
       {sinPerfil && !loading && (
         <PerfilFaltanteCard
           title="Te falta completar tu comercio"
@@ -596,21 +624,23 @@ function MyShiftsPanel() {
         />
       )}
 
-      {/* Arriba, sólo lo que se hace desde acá (2026-09-28, diagnóstico de
-          sobrecarga): Publicar y Evento (en el cielo) y el asistente. */}
-      {!sinPerfil && (
-        <div className="panel-asistente">
-          <AIAssistantBar />
-        </div>
-      )}
-
       {loading && <CardSkeletons />}
       {error && !sinPerfil && <ErrorBanner message={error} onRetry={() => load()} />}
 
       {/* El primer día (maqueta `C-Panel-vacio`): la acción está en el cielo
           («Publicar turno», el ámbar) y la hoja cuenta qué va a pasar, en
-          tres pasos. */}
+          tres pasos. En la compu, antes, el vacío compacto con su dibujo. */}
       {!loading && !error && !sinPerfil && shifts.length === 0 && (
+        <>
+          <div className="hidden md:block">
+            <div data-testid="panel-vacio-compu" className="vacio-semana vacio-semana-compu">
+              <DibujoAlmanaque />
+              <div>
+                <p className="text-body font-semibold text-ink">Nada en esta semana</p>
+                <p className="mt-1 text-sm text-ink-soft">Cuando publiques un turno, lo vas a ver acá.</p>
+              </div>
+            </div>
+          </div>
         <section className="mt-7" data-testid="panel-primer-dia">
           <h2 className="titulo-seccion">Así sale un turno</h2>
           {/* En la compu los tres pasos van en fila, uno por columna. */}
@@ -631,8 +661,8 @@ function MyShiftsPanel() {
             ))}
           </ol>
         </section>
+        </>
       )}
-
       {!loading && !error && !sinPerfil && eventGroups.length > 0 && (
         <div className="mt-4 space-y-2.5">
           {eventGroups.map((event) => (
@@ -673,30 +703,35 @@ function MyShiftsPanel() {
               (auditoría visual 2026-09-24, A3). Ahora dos familias de un
               turno cada una comparten fila, cada una con su título. */}
           {vistos.length === 0 && (
-            <div data-testid="dia-vacio" role="status" className="vacio-semana">
+            <div data-testid="dia-vacio" role="status" className="vacio-semana vacio-semana-compu">
               <DibujoAlmanaque />
-              <p className="text-body font-semibold text-ink">{dia ? `Nada el ${diaEnPalabras(dia)}` : "Nada en esta semana"}</p>
+              <div>
+                <p className="text-body font-semibold text-ink">{dia ? `Nada el ${diaEnPalabras(dia)}` : "Nada en esta semana"}</p>
+                {proximo && (
+                  <p className="mt-1 hidden text-sm text-ink-soft md:block" data-testid="dia-vacio-proximo">
+                    El próximo turno es {formatShiftStartPhrase(proximo.start_at)} · {SKILL_LABELS[proximo.position]}.
+                  </p>
+                )}
+              </div>
             </div>
           )}
           <div
             data-testid="shifts-panel-list"
-            className="mt-6 grid items-start gap-x-4 gap-y-7 md:grid-cols-2"
+            className="panel-lista mt-6 grid items-start gap-x-4 gap-y-7"
           >
-            {/* En la compu, dos columnas como mucho (escritorio, renglón 1,
-                2026-11-24): en el marco de 1024 px, tres dejaban tarjetas de
-                ~300 px que partían el horario y la persona en dos líneas. */}
+            {/* En la compu, una columna (ADR-0032): la hoja tiene 8 de las 12
+                columnas y a la derecha va lo que hay que atender; de a dos
+                partían el horario y la persona en dos líneas. */}
             {visibleFamilies.map((family) => {
               const list = families[family];
-              const span = list.length >= 2 ? "md:col-span-2" : "";
-              const cols = list.length >= 2 ? "md:grid-cols-2" : "";
               return (
-                <section key={family} className={`min-w-0 scroll-mt-4 ${span}`} data-family={family}>
+                <section key={family} className="min-w-0 scroll-mt-4" data-family={family}>
                   <h2 className="titulo-seccion mb-3">
                     {TITULO_GRUPO[family]}
                     <span className="ml-1.5 text-sm font-semibold text-ink-soft">{list.length}</span>
                   </h2>
 
-                  <div className={`grid grid-cols-1 items-start gap-3 ${cols}`}>
+                  <div className="grid grid-cols-1 items-start gap-3">
                     {list.map((shift) => (
                       <TurnoPanel key={shift.id} shift={shift}>
                         <ShiftActions
@@ -725,6 +760,45 @@ function MyShiftsPanel() {
           <MasAdelante filas={futuros} onElegir={irADia} />
         </>
       )}
+      </div>
+
+      {/* La columna de la derecha (desde `md`, debajo en tablet): lo que espera
+          que elijas y los atajos. */}
+      {!loading && !sinPerfil && (
+        <aside aria-label="Para hacer" className="mt-8 hidden space-y-6 md:block lg:col-span-4 lg:col-start-9 lg:row-start-2 lg:mt-6">
+          {porAtender.length > 0 && (
+            <section data-testid="panel-para-atender" className="tarjeta-suave p-4 2xl:p-5">
+              <h2 className="titulo-seccion mb-2 px-2">
+                Para atender
+                <span className="ml-1.5 text-sm font-semibold text-ink-soft">{porAtender.length}</span>
+              </h2>
+              {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- sin viñetas, Safari le saca el rol de lista */}
+              <ul role="list" className="flex flex-col gap-1">
+                {porAtender.slice(0, 5).map((s) => (
+                  <li key={s.id}>
+                    <Link href={`/shifts/${s.id}/candidates`} className="fila-atender">
+                      <span className="text-fila font-bold text-ink">Elegí para {SKILL_LABELS[s.position]}</span>
+                      <span className="text-caption text-ink-soft">
+                        {formatShiftStartPhrase(s.start_at)} · {s.pending_applicants_count}{" "}
+                        {s.pending_applicants_count === 1 ? "postulante" : "postulantes"}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          <nav aria-label="Atajos" className="grid grid-cols-[repeat(auto-fit,minmax(10.5rem,1fr))] gap-3">
+            <Link href="/shifts/new-event" className="tecla atajo-tecla">
+              <CalendarPlusIcon size={18} /> Publicar evento
+            </Link>
+            <Link href="/favorites" className="tecla atajo-tecla">
+              <HeartIcon size={18} /> Favoritos
+            </Link>
+          </nav>
+        </aside>
+      )}
+      </div>
       </div>
 
       <PlanLimitModal

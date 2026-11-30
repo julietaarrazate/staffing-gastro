@@ -1,5 +1,6 @@
 import { claveDeVista, claveDiaArgentina, diaEnPalabras, type DiaSemana } from "@/lib/semana";
 import type { Shift, ShiftStatus } from "@/lib/types";
+import { esCubierto } from "@/lib/evento-cobertura";
 
 // Familias de estado del panel (bug de la operadora, docs/planning/PULIDO_ROADMAP.md
 // batch "panel-por-estados": "activos 2 pero abajo la lista completa con
@@ -194,4 +195,44 @@ export function diaParaFamilia(shifts: Shift[], family: Family, dias: DiaSemana[
   if (delGrupo.some((s) => claves.has(claveDeVista(s, ahora)))) return null;
   const proximo = delGrupo.find((s) => new Date(s.start_at).getTime() >= ahora.getTime()) ?? delGrupo[delGrupo.length - 1];
   return claveDiaArgentina(proximo.start_at);
+}
+
+/**
+ * Lo que dice la tarjeta «Esta semana» del cielo en la compu (ADR-0032): los
+ * turnos de la semana que se ve, cuántos ya tienen a alguien confirmado y
+ * cuántos siguen buscando. Sólo lo que ya trae `GET /shifts/me`. Con la
+ * semana vacía, `proximo` es el que sigue más adelante (si hay).
+ */
+export interface EstaSemana {
+  turnos: number;
+  cubiertos: number;
+  porCubrir: number;
+  proximo: Shift | null;
+}
+
+/** El turno que viene después de ahora (en curso, sin cancelados ni borradores), el que empieza antes. */
+export function proximoTurno(shifts: Shift[], ahora: Date = new Date()): Shift | null {
+  return (
+    shifts
+      .filter((s) => cuentaParaElDia(s) && enCurso(s) && new Date(s.start_at).getTime() >= ahora.getTime())
+      .sort(porInicio)[0] ?? null
+  );
+}
+
+export function estaSemana(shifts: Shift[], dias: DiaSemana[], ahora: Date = new Date()): EstaSemana {
+  const delaSemana = turnosEnLaVista(shifts, dias, null, ahora).filter(cuentaParaElDia);
+  const proximo = delaSemana.length > 0 ? null : proximoTurno(shifts, ahora);
+  return {
+    turnos: delaSemana.length,
+    cubiertos: delaSemana.filter((s) => esCubierto(s.status)).length,
+    porCubrir: delaSemana.filter((s) => familyOf(s.status) === "buscando").length,
+    proximo,
+  };
+}
+
+/** Los turnos que esperan que el comercio elija a alguien (con postulantes), el que empieza antes primero. */
+export function paraAtender(shifts: Shift[]): Shift[] {
+  return shifts
+    .filter((s) => familyOf(s.status) === "buscando" && (s.pending_applicants_count ?? 0) > 0)
+    .sort(porInicio);
 }

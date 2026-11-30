@@ -207,23 +207,27 @@ test("«Enviar calificación» va en azul hondo: con las estrellas puestas no su
   await expect(page.locator("button.boton-relieve:not(:disabled)")).toHaveCount(1);
 });
 
-// Escritorio, renglones 5 y 11 (2026-11-24): con tarjeta de hoy, dos columnas
-// explícitas (hoy a la izquierda, los demás en orden cronológico a la derecha);
-// ningún turno cambia de columna cuando una tarjeta crece.
-test("en la compu: hoy a la izquierda, los demás a la derecha en orden, y nadie salta de columna al crecer una tarjeta", async ({ page }) => {
+// Escritorio, renglones 5 y 11 (ADR-0032, 2026-11-30): la tarjeta de hoy y los
+// demás turnos comparten una grilla `auto-fill minmax(360px, 1fr)`: hoy primero,
+// los demás en orden cronológico (de izquierda a derecha y de arriba abajo);
+// ninguno cambia de columna cuando una tarjeta crece (sólo crece su fila).
+test("en la compu: hoy primero, los demás en orden en la grilla, y nadie salta de columna al crecer una tarjeta", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const mas = [
     turno({ id: "a", position: "mozo", status: "confirmado", start_at: isoEnDias(2, "21:00"), end_at: isoEnDias(3, "02:00") }),
     turno({ id: "b", position: "barista", status: "asignado", start_at: isoEnDias(2, "22:00"), end_at: isoEnDias(3, "02:00") }),
   ];
   await misTurnos(page, [...TURNOS(), ...mas]);
-  const orden = ["s1", "a", "b"]; // cronológico: mañana 21:00, +2 d 21:00, +2 d 22:00
-  const cajas = async () => Object.fromEntries(await Promise.all(["hoy", ...orden].map(async (id) => [id, (await page.locator(`[data-shift-id="${id}"]`).boundingBox())!])));
+  const orden = ["hoy", "s1", "a", "b"]; // hoy, y después cronológico: mañana 21:00, +2 d 21:00, +2 d 22:00
+  const cajas = async () => Object.fromEntries(await Promise.all(orden.map(async (id) => [id, (await page.locator(`[data-shift-id="${id}"]`).boundingBox())!])));
   const antes = await cajas();
-  expect(antes.hoy.width).toBeGreaterThan(380);
-  for (const id of orden) expect(antes[id].x).toBeGreaterThan(antes.hoy.x + antes.hoy.width - 1);
-  expect(new Set(orden.map((id) => Math.round(antes[id].x))).size).toBe(1);
-  for (let i = 1; i < orden.length; i++) expect(antes[orden[i]].y).toBeGreaterThan(antes[orden[i - 1]].y);
+  for (const id of orden) expect(antes[id].width).toBeGreaterThanOrEqual(360);
+  // Lectura en orden: cada una está a la derecha de la anterior o en una fila de abajo.
+  for (let i = 1; i < orden.length; i++) {
+    const p = antes[orden[i - 1]];
+    const c = antes[orden[i]];
+    expect(c.y > p.y + p.height - 1 || (Math.abs(c.y - p.y) < 2 && c.x > p.x + p.width - 1)).toBe(true);
+  }
   // Una tarjeta crece (+300 px, como un mapa o más acciones): nadie cambia de columna.
   for (const id of ["hoy", "s1", "b"]) {
     await page.locator(`[data-shift-id="${id}"]`).evaluate((el) => {
@@ -233,6 +237,5 @@ test("en la compu: hoy a la izquierda, los demás a la derecha en orden, y nadie
     });
     const despues = await cajas();
     for (const k of Object.keys(antes)) expect(Math.abs(despues[k].x - antes[k].x)).toBeLessThan(2);
-    for (let i = 1; i < orden.length; i++) expect(despues[orden[i]].y).toBeGreaterThan(despues[orden[i - 1]].y);
   }
 });
