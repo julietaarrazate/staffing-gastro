@@ -315,15 +315,19 @@ test("en la compu el puesto se elige en un desplegable, en el renglón de los fi
     (await page.getByRole("switch", { name: /Urgentes/ }).boundingBox())!,
     (await page.getByRole("button", { name: /Mejores pagos/ }).boundingBox())!,
   ];
+  expect(p.width).toBeGreaterThan(100);
   expect(Math.abs(p.y - u.y)).toBeLessThan(2);
   expect(Math.abs(u.y - m.y)).toBeLessThan(2);
-  expect(m.x + m.width).toBeLessThanOrEqual(460);
+  expect(m.x + m.width).toBeLessThanOrEqual(460 - 24 + 1);
+  expect(await page.locator(".buscar-chips").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   await puesto.selectOption("bartender");
   await expect.poll(() => pedidos.some((u) => /[?&]position=bartender(&|$)/.test(u))).toBe(true);
   await expect(puesto).toHaveClass(/buscar-puesto-elegido/);
   // Volver a «Puesto» suelta el filtro.
+  const antes = pedidos.length;
   await puesto.selectOption("");
   await expect(puesto).not.toHaveClass(/buscar-puesto-elegido/);
+  await expect.poll(() => pedidos.slice(antes).some((u) => !/[?&]position=/.test(u) && /positions=mozo/.test(u))).toBe(true);
 });
 
 test("el aire entre los botones de la fila también abre el detalle", async ({ page }) => {

@@ -100,8 +100,12 @@ test.describe("ninguna pantalla se escapa del marco del header", () => {
       // mañana el marco cambia, el test sigue diciendo la verdad en vez de
       // fijar un número que quedó viejo.
       const anchos = await page.evaluate(() => {
-        // El marco es lo de adentro de la barra (desde el 2026-11-30 la barra va
-        // de borde a borde y su contenido lleva el margen de la grilla).
+        // Desde el 2026-11-30 (ADR-0032) la barra va de borde a borde; las
+        // pantallas de esta lista todavía no se migraron a la grilla y viven
+        // en el marco de `--app-frame` (1024 px), centradas bajo la barra. Se
+        // mide contra el token, no contra un número escrito a mano. (Cuando
+        // una pantalla se migre, sale de esta lista y su PR mide la grilla.)
+        const frame = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--app-frame")) * 16;
         const header = document.querySelector("header > div");
         const main = document.querySelector("main");
         let contenedor: Element | null = null;
@@ -116,13 +120,7 @@ test.describe("ninguna pantalla se escapa del marco del header", () => {
         };
         walk(main, 0);
         return {
-          marco: header
-            ? Math.round(
-                header.getBoundingClientRect().width -
-                  parseFloat(getComputedStyle(header).paddingLeft) -
-                  parseFloat(getComputedStyle(header).paddingRight)
-              )
-            : null,
+          marco: header ? Math.round(frame) : null,
           contenido: contenedor
             ? Math.round((contenedor as Element).getBoundingClientRect().width)
             : null,
