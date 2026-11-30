@@ -19,6 +19,7 @@ const MENSAJES = [
   { id: "m1", shift_id: "s1", sender_user_id: "user-2", body: "Hola Camila, ¿venís?", created_at: haceMin(30), read: true },
   { id: "m2", shift_id: "s1", sender_user_id: "user-1", body: "Sí, llego 19:45.", created_at: haceMin(20), read: true },
 ];
+const LARGO = "Te cuento cómo es el armado: se entra por la puerta de servicio de la calle lateral y se avisa en la barra, ahí te dan el delantal y te muestran dónde dejar las cosas. ".repeat(6).trim();
 const AMBAR = /rgb\(246, 169, 42\)|rgb\(229, 142, 15\)|rgb\(245, 158, 11\)|rgb\(217, 119, 6\)|rgb\(255, 171, 37\)/;
 
 async function chats(page: Page, lista: unknown[] = CHATS) {
@@ -174,6 +175,11 @@ for (const tema of ["light", "dark"] as const) {
 test("en la compu (1440) las burbujas no pasan de 68ch y el campo queda en el panel", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await chats(page);
+  // Un mensaje de más de 800 caracteres, para que el tope se mida de verdad.
+  expect(LARGO.length).toBeGreaterThan(800);
+  await page.route("**/api/v1/chats/s1/messages", (r) =>
+    r.fulfill(json([...MENSAJES, { id: "m3", shift_id: "s1", sender_user_id: "user-2", body: LARGO, created_at: haceMin(10), read: true }])),
+  );
   await page.goto("/chats/s1");
   await expect(page.getByText("Sí, llego 19:45.")).toBeVisible();
   for (const burbuja of await page.locator(".burbuja").all()) {
@@ -214,4 +220,16 @@ test("en la compu (1440) el cielo va de borde a borde, la hoja alinea con la bar
   // La página no se desplaza: se desplazan la lista y los mensajes.
   expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
+// Con una ventana baja (1024 × 700) el campo de escribir queda visible sin
+// desplazar la página: la hoja es del alto de la ventana.
+test("en la compu a 1024 × 700 el campo de escribir se ve sin desplazar la página", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 700 });
+  await chats(page);
+  await page.goto("/chats/s1");
+  await expect(page.getByText("Sí, llego 19:45.")).toBeVisible();
+  const campo = page.getByPlaceholder("Escribí un mensaje...");
+  await expect(campo).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
 });

@@ -118,7 +118,7 @@ for (const [rol, ruta] of [["worker", "/profile/edit"], ["employer", "/profile/e
     const columna = (await page.locator(".estilo-suave .hoja > div > div").first().boundingBox())!;
     expect(columna.width).toBeGreaterThanOrEqual(639);
     expect(columna.width).toBeLessThanOrEqual(641);
-    expect(columna.x).toBe(caja.x + 32);
+    expect(columna.x).toBe(caja.x + 24);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.setViewportSize({ width: 390, height: 844 });
     expect((await cascara.boundingBox())!.width).toBeLessThanOrEqual(390);

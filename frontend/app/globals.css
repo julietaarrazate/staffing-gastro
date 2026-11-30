@@ -4000,15 +4000,10 @@ body:has([data-landing]) main {
 :root .hoja-celular [data-skeleton] {
   background-color: var(--suave-campo);
 }
-/* Chats en la compu (ADR-0032): la hoja de la grilla mide el alto de la
-   ventana (el cielo de 7,2 rem menos lo que sube la hoja y su aire de abajo
-   se descuentan), así se desplazan la lista y los mensajes y no la página;
-   las burbujas no pasan de 68ch. */
+/* Chats en la compu (ADR-0032): la pantalla mide el alto de la ventana (ver
+   `layout.tsx`) y la hoja es `flex-1`, así se desplazan la lista y los mensajes
+   y no la página; las burbujas no pasan de 68ch. */
 @media (min-width: 768px) {
-  :root .chats-hoja {
-    flex: none;
-    height: max(30rem, calc(100dvh - var(--chrome-top) - 7.2rem));
-  }
   :root .chats-hilo .burbuja {
     max-width: min(80%, 68ch);
   }

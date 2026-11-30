@@ -214,6 +214,7 @@ export function SubpaginaSuave({
   formulario = false,
   volver = VOLVER_AL_PERFIL,
   datos,
+  datosLabel,
   children,
 }: {
   title: string;
@@ -229,9 +230,12 @@ export function SubpaginaSuave({
    *  `lectura`: una ayuda corta o los datos del ticket. En el celular y la
    *  tablet queda arriba de la columna principal. */
   datos?: React.ReactNode;
+  /** El nombre del costado para los lectores de pantalla (es un landmark). */
+  datosLabel?: string;
   /** Una línea debajo del título, sobre el cielo. */
   bajada?: string;
-  /** Para una pantalla con grilla (Mi plan): en la compu ocupa el ancho de la app. */
+  /** Para una pantalla con grilla (Mi plan, Favoritos): desde `md` el cielo va
+   *  de borde a borde y la hoja mide la grilla de la compu (ADR-0032). */
   ancha?: boolean;
   children: React.ReactNode;
 }) {
@@ -241,16 +245,12 @@ export function SubpaginaSuave({
   const grilla = formulario || lectura;
   return (
     <div
-      className={`estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))] ${
-        grilla
-          ? "pagina-compu"
-          : `md:px-4 md:pt-4 ${ancha ? "md:max-w-2xl lg:max-w-5xl" : "md:max-w-xl"}`
+      className={`estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col ${
+        ancha || grilla ? "pagina-compu md:min-h-0" : "md:min-h-[calc(100dvh-var(--chrome-top))] md:max-w-xl md:px-4 md:pt-4"
       }`}
     >
       <div
-        className={`app-cielo cielo-limpio px-4 pb-12 pt-4 ${
-          grilla ? "cielo-franja md:pt-5" : "md:rounded-t-[28px] md:px-6 md:pt-5"
-        }`}
+        className={`app-cielo cielo-limpio px-4 pb-12 pt-4 md:pt-5 ${ancha || grilla ? "cielo-franja" : "md:rounded-t-[28px] md:px-6"}`}
       >
         <Link href={volver.href} aria-label={volver.label} className="boton-vidrio h-11 w-11">
           <ChevronLeftIcon size={18} />
@@ -258,24 +258,34 @@ export function SubpaginaSuave({
         <h1 className="titulo-pantalla mt-4 break-words">{title}</h1>
         {bajada && <p className="mt-1 break-words text-sm font-medium">{bajada}</p>}
       </div>
-      {grilla ? (
-        <div className="hoja hoja-grilla -mt-7 flex-1 px-4 pb-8 pt-6 md:flex-none md:px-8 md:pb-10 md:pt-8">
+      {/* Mismo relleno de la hoja en las tres variantes (ADR-0032): 16 px en el
+          celular y 24 desde `md`. */}
+      <div
+        className={`hoja -mt-7 flex-1 px-4 pb-8 pt-6 md:px-6 ${ancha || grilla ? "md:flex-none hoja-grilla" : ""}`}
+      >
+        {grilla ? (
           <div className="md:grid md:grid-cols-8 md:gap-6 lg:grid-cols-12 2xl:gap-8">
             {/* El costado va primero en el DOM para que en el celular y la tablet
                 quede arriba, como siempre; desde `lg` se acomoda a la derecha. */}
             {datos && (
-              <aside className="min-w-0 md:col-span-8 md:max-w-[40rem] lg:col-span-4 lg:col-start-9 lg:row-start-1 lg:max-w-none">
+              <aside
+                aria-label={datosLabel}
+                className="min-w-0 md:col-span-8 md:max-w-[40rem] lg:col-span-4 lg:col-start-9 lg:row-start-1 lg:max-w-none"
+              >
                 {datos}
               </aside>
             )}
-            <div className="min-w-0 md:col-span-8 md:max-w-[40rem] lg:col-span-7 lg:col-start-1 lg:row-start-1">
+            <div
+              data-testid="columna-principal"
+              className="min-w-0 md:col-span-8 md:max-w-[40rem] lg:col-span-7 lg:col-start-1 lg:row-start-1"
+            >
               {children}
             </div>
           </div>
-        </div>
-      ) : (
-        <div className="hoja -mt-7 flex-1 px-4 pb-8 pt-6 md:px-6">{children}</div>
-      )}
+        ) : (
+          children
+        )}
+      </div>
     </div>
   );
 }

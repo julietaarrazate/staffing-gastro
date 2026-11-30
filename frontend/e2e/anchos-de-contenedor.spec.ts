@@ -49,7 +49,7 @@ const RUTAS: Array<[keyof typeof SESSIONS, string]> = [
   ["worker", "/chats"],
   ["worker", "/support"],
   ["employer", "/shifts"],
-  ["employer", "/favorites"],
+  // «/favorites» ya está en la grilla (ADR-0032): lo mide e2e/favoritos-soporte-suave.spec.ts.
 ];
 
 async function setup(page: Page, role: keyof typeof SESSIONS) {
@@ -260,7 +260,11 @@ test.describe("las pantallas de detalle usan los anchos del sistema", () => {
             }
             for (const c of Array.from(el.children)) walk(c, depth + 1);
           };
-          walk(main, 0);
+          // El ticket mide siempre la columna del hilo (data-testid), no el primer
+          // contenedor con max-width que aparezca.
+          const columna = document.querySelector("[data-testid=columna-principal]");
+          if (columna && token === "--app-reading") contenedor = columna;
+          else walk(main, 0);
           const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
           const esperado =
             parseFloat(getComputedStyle(document.documentElement).getPropertyValue(token)) * rem;

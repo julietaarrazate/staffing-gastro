@@ -234,12 +234,13 @@ function NewEventForm() {
   }
 
   return (
-    <div className={`${LETRAS_APP} estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col px-4 pt-4 md:min-h-[calc(100dvh-var(--chrome-top))] lg:max-w-5xl lg:flex-row lg:items-start lg:gap-10 lg:px-6 lg:pt-10`}>
+    <div className={`${LETRAS_APP} estilo-suave pagina-compu mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col px-4 pt-4 md:min-h-0`}>
       <div className="flex flex-1 flex-col">
       {/* La dirección suave (ADR-0028, 2026-11-19), como «Publicar turno»:
           arriba el cielo con la vuelta y el título en letra grande, abajo la
           hoja blanca con el formulario. */}
-      <div className="app-cielo -mx-4 -mt-4 px-4 pb-14 pt-4 md:mx-0 md:mt-0 md:rounded-t-[28px] md:px-6 md:pt-5">
+      {/* ADR-0032: cielo de franja y hoja de la grilla; desde `lg` el formulario (7 columnas, 640 px como mucho) y el resumen (5) comparten la hoja. */}
+      <div className="app-cielo cielo-franja -mx-4 -mt-4 px-4 pb-14 pt-4 md:mx-0 md:mt-0 md:pt-5">
         <button
           onClick={() => router.push("/shifts")}
           aria-label="Cerrar"
@@ -251,7 +252,8 @@ function NewEventForm() {
         <p className="mt-1.5 text-sm">Varios roles, un solo formulario.</p>
       </div>
 
-      <div className="hoja -mx-4 -mt-8 flex flex-1 flex-col px-4 pb-4 pt-6 md:mx-0 md:px-6">
+      <div className="hoja hoja-grilla -mx-4 -mt-8 flex flex-1 flex-col px-4 pb-4 pt-6 md:mx-0 md:flex-none md:px-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-8 2xl:gap-10">
+      <div className="flex flex-1 flex-col md:max-w-[640px] lg:col-span-7">
       <div className="flex-1 space-y-5 pb-4">
         <TextField
           label="Nombre del evento"
@@ -464,16 +466,15 @@ function NewEventForm() {
         Publicar evento
       </Button>
       </div>
-      </div>
 
       {/* Resumen del evento (lg+): como la vista previa de «Publicar turno»,
           el costado deja de ser aire. Lo que se va cargando, a la vista, con
           el total de personas y lo que cuesta la jornada. */}
       <aside
         aria-label="Resumen del evento"
-        className="hidden lg:block lg:w-[320px] lg:shrink-0"
+        className="hidden lg:col-span-5 lg:block lg:self-stretch"
       >
-        <div className="sticky top-24">
+        <div className="lg:sticky lg:top-[calc(var(--chrome-top)+2rem)] lg:-m-2 lg:max-h-[calc(100dvh-var(--chrome-top)-4rem)] lg:overflow-y-auto lg:p-2">
           <p className="font-semibold text-ink">Resumen</p>
           <p className="mt-1 text-sm text-ink-soft">Así se va armando el evento.</p>
           <div className="tarjeta-suave mt-4 p-5">
@@ -532,6 +533,8 @@ function NewEventForm() {
           </div>
         </div>
       </aside>
+      </div>
+      </div>
     </div>
   );
 }

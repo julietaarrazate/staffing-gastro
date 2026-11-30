@@ -90,7 +90,7 @@ export default function ChatsLayout({ children }: { children: React.ReactNode })
     // que el de la lista se guarda; en la compu (ADR-0032) el cielo es una franja
     // de borde a borde y la hoja mide la grilla, con el alto de la ventana: se
     // desplazan la lista y los mensajes, no la página.
-    <div className="estilo-suave pagina-compu mx-auto flex h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] w-full flex-col md:h-auto md:max-w-none">
+    <div className="estilo-suave pagina-compu mx-auto flex h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] w-full flex-col md:h-[calc(100dvh-var(--chrome-top))] md:min-h-[36rem] md:max-w-none">
       <div
         className={`app-cielo cielo-limpio cielo-franja shrink-0 px-5 pb-11 pt-5 md:block md:pt-6 ${
           isIndex ? "" : "hidden"

@@ -61,7 +61,7 @@ export default function FavoritesPage() {
       {error && <ErrorBanner message={error} onRetry={load} />}
 
       {!loading && !error && favorites.length === 0 && (
-        <div>
+        <div className="md:max-w-[480px]">
           <EmptyState
             icon={<HeartIcon size={28} />}
             title="Tu gente de confianza va acá"
@@ -74,11 +74,11 @@ export default function FavoritesPage() {
         // `grid-cols-1`: sin columnas declaradas la grilla tomaba el ancho del
         // nombre más largo, y con un nombre largo todas las tarjetas se salían
         // de la pantalla y «Quitar» quedaba cortado (visto al migrar, 2026-11-21).
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(296px,1fr))] md:gap-4 2xl:gap-6">
           {favorites.map((f) => (
             <div
               key={f.worker_profile_id}
-              className="tarjeta-suave no-select flex min-w-0 items-center gap-3 p-4"
+              className="tarjeta-suave no-select flex min-w-0 items-center gap-3 p-4 md:max-w-[400px]"
             >
               {/* La foto repite el enlace del nombre: para el teclado y el lector de
                   pantalla alcanza con ese (sin foto, éste quedaba sin nombre). */}
