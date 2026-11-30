@@ -269,10 +269,12 @@ function SubscriptionContent() {
     // Con la dirección suave (ADR-0028, 2026-11-21; sin maqueta): el cielo
     // corto con el título y la vuelta al perfil, y la hoja con el plan, los
     // planes y la baja. Los textos, los precios y las acciones no cambian.
-    // `ancha`: en lg+ los tres planes van en tres columnas.
+    // `ancha`: cielo de franja y hoja de la grilla (ADR-0032); desde lg los
+    // tres planes van lado a lado (400 px como mucho cada uno, centrados) y
+    // el estado del plan y la baja, en ancho de lectura a la izquierda.
     <SubpaginaSuave title="Mi plan" bajada="Gestioná la suscripción de tu comercio a Oído." ancha>
       {returnMessage && (
-        <div role="status" className={`mb-5 rounded-[20px] p-4 ring-1 ${RETURN_TONE[returnMessage.tone]}`}>
+        <div role="status" className={`mb-5 md:max-w-[var(--app-reading)] rounded-[20px] p-4 ring-1 ${RETURN_TONE[returnMessage.tone]}`}>
           <p className="text-sm font-bold">{returnMessage.title}</p>
           <p className="mt-0.5 text-sm">{returnMessage.text}</p>
         </div>
@@ -284,6 +286,7 @@ function SubscriptionContent() {
       {!loading && !error && subscription && (
         <>
           {elegido && estadoElegido && (
+            <div className="md:max-w-[var(--app-reading)]">
             <PlanElegidoAviso
               plan={elegido}
               estado={estadoElegido}
@@ -291,9 +294,10 @@ function SubscriptionContent() {
               busy={subscribing && pendingPlan?.code === elegido.code}
               onActivar={() => setPendingPlan(elegido)}
             />
+            </div>
           )}
 
-          <div>
+          <div className="md:max-w-[var(--app-reading)]">
             <SubscriptionStatusCard
               subscription={subscription}
               planName={currentPlan?.name ?? subscription.plan_code}
@@ -309,14 +313,14 @@ function SubscriptionContent() {
 
           <div id="planes" className="mt-8 scroll-mt-[calc(var(--chrome-top)+1rem)]">
             <h2 className="titulo-seccion text-ink">Planes disponibles</h2>
-            <p className="mt-0.5 text-sm text-ink-soft">
+            <p className="mt-0.5 max-w-[68ch] text-sm text-ink-soft">
               {billing
                 ? "Pagás mes a mes con Mercado Pago, sin débito automático. El plan define cuántos turnos podés publicar."
                 : limiteExigido(subscription)
                   ? "El plan gatea cuántos turnos podés publicar por mes."
                   : "Durante la beta no hay tope de turnos. Cuando empiece el cobro, el plan define cuántos podés publicar por mes."}
             </p>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,400px))] lg:justify-center">
               {plans.map((plan) => {
                 const card = (
                   <PlanCard
@@ -351,7 +355,7 @@ function SubscriptionContent() {
           </div>
 
           {billing && (canCancelRenewal || withdrawalUntil) && (
-            <Card className="tarjeta-suave mt-8 p-5 ring-0">
+            <Card className="tarjeta-suave mt-8 p-5 ring-0 md:max-w-[var(--app-reading)]">
               <h2 className="text-base font-extrabold text-ink">Baja y arrepentimiento</h2>
               <div className="mt-3 flex flex-col gap-4">
                 {canCancelRenewal && (

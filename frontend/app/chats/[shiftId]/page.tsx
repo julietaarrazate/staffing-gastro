@@ -210,7 +210,7 @@ export default function ConversationPage() {
 
       {/* La hoja sube sobre el cielo (en la compu ya es la del layout). */}
       <div className="hoja-celular -mt-7 flex min-h-0 flex-1 flex-col md:mt-0">
-        <div className="flex-1 space-y-2 overflow-y-auto px-4 pb-2 pt-5 md:px-5">
+        <div className="chats-hilo flex-1 space-y-2 overflow-y-auto px-4 pb-2 pt-5 md:px-5">
           {loading && <ChatBubblesSkeleton />}
           {!loading && error && <ErrorBanner message={error} onRetry={load} />}
           {!loading && messages.length === 0 && !error && (

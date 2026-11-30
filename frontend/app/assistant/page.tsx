@@ -122,7 +122,10 @@ function AssistantChatShell({
   }, []);
 
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col px-4 pb-4 pt-4 md:min-h-[calc(100dvh-var(--chrome-top))] md:max-w-[var(--app-reading)]">
+    <div className="mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col px-4 pb-4 pt-4 md:min-h-[calc(100dvh-var(--chrome-top))] md:max-w-none md:px-[var(--app-borde)]">
+      {/* ADR-0032: en la compu la conversación mide el ancho de lectura (640 px)
+          y arranca en el borde de la grilla (`--app-borde`), alineada al logo. */}
+      <div className="flex w-full flex-1 flex-col md:max-w-[40rem]">
       <div className="flex items-center gap-3">
         <button
           type="button"
@@ -228,6 +231,7 @@ function AssistantChatShell({
             Completar
           </Button>
         </div>
+      </div>
       </div>
     </div>
   );

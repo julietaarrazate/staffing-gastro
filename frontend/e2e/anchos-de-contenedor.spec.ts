@@ -49,7 +49,7 @@ const RUTAS: Array<[keyof typeof SESSIONS, string]> = [
   // (ADR-0032, tanda 2); los mide `compu-panel-candidatos-mis-turnos.spec.ts`.
   ["worker", "/chats"],
   ["worker", "/support"],
-  ["employer", "/favorites"],
+  // «/favorites» ya está en la grilla (ADR-0032): lo mide e2e/favoritos-soporte-suave.spec.ts.
 ];
 
 async function setup(page: Page, role: keyof typeof SESSIONS) {
@@ -171,9 +171,11 @@ const DETALLES: Array<{
   api: string;
   body: unknown;
   ancho: "--app-frame" | "--app-reading";
+  /** ADR-0032: la columna de lectura del ticket mide 640 px (40rem), no el token. */
+  px?: number;
 }> = [
   // `/companies/[id]` y `/workers/[id]` pasaron a la grilla (ADR-0032, tanda 2): su disposición la mide `compu-grilla-g3.spec.ts`.
-  { role: "worker", ruta: "/support/t1", api: "**/api/v1/support/tickets/t1", body: TICKET, ancho: "--app-reading" },
+  { role: "worker", ruta: "/support/t1", api: "**/api/v1/support/tickets/t1", body: TICKET, ancho: "--app-reading", px: 640 },
 ];
 
 test.describe("las pantallas de detalle usan los anchos del sistema", () => {
@@ -209,7 +211,11 @@ test.describe("las pantallas de detalle usan los anchos del sistema", () => {
             }
             for (const c of Array.from(el.children)) walk(c, depth + 1);
           };
-          walk(main, 0);
+          // El ticket mide siempre la columna del hilo (data-testid), no el primer
+          // contenedor con max-width que aparezca.
+          const columna = document.querySelector("[data-testid=columna-principal]");
+          if (columna && token === "--app-reading") contenedor = columna;
+          else walk(main, 0);
           const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
           const esperado =
             parseFloat(getComputedStyle(document.documentElement).getPropertyValue(token)) * rem;
@@ -220,7 +226,7 @@ test.describe("las pantallas de detalle usan los anchos del sistema", () => {
         }, d.ancho);
 
         expect(medida.maxWidth, `no se encontró el contenedor de ${d.ruta}`).not.toBeNull();
-        expect(medida.maxWidth).toBe(medida.esperado);
+        expect(medida.maxWidth).toBe(d.px ?? medida.esperado);
       });
     }
   }
