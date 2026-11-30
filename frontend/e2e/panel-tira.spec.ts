@@ -205,7 +205,7 @@ test("elegir un día cambia el número y la lista; tocarlo otra vez vuelve a hoy
 test("un día sin turnos: «Nada el martes 17» y el cielo dice que no tenés turnos ese día", async ({ page }) => {
   await abrir(page);
   await dia(page, "martes 17").click();
-  await expect(page.getByTestId("dia-vacio")).toHaveText("Nada el martes 17");
+  await expect(page.getByTestId("dia-vacio")).toContainText("Nada el martes 17");
   // Es un día que ya pasó: va en pasado.
   await expect(titulo(page)).toContainText("El martes no tuviste turnos");
   await expect(page.getByTestId("panel-proximo")).toHaveCount(0);
@@ -213,7 +213,7 @@ test("un día sin turnos: «Nada el martes 17» y el cielo dice que no tenés tu
   await expect(page.getByTestId("mas-adelante")).toBeVisible();
   // Uno que viene, vacío: en presente y con «Mañana».
   await dia(page, "viernes 20").click();
-  await expect(page.getByTestId("dia-vacio")).toHaveText("Nada el viernes 20");
+  await expect(page.getByTestId("dia-vacio")).toContainText("Nada el viernes 20");
   await expect(titulo(page)).toContainText("Mañana no tenés turnos");
 });
 

@@ -33,6 +33,9 @@ export interface SemanaTiraProps {
   hayDespues?: boolean;
   /** Estando en otra semana: «Volver a esta semana». Sin esto no se muestra. */
   onVolver?: () => void;
+  /** En la compu (ADR-0032): ocupa todo el ancho de su columna y cada día es
+   *  una tecla más alta, con cuántos turnos tiene. Sin esto, la tira de siempre. */
+  ancha?: boolean;
 }
 
 function nombreDia(d: DiaSemana, n: number): string {
@@ -50,9 +53,10 @@ export default function SemanaTira({
   hayAntes = false,
   hayDespues = false,
   onVolver,
+  ancha = false,
 }: SemanaTiraProps) {
   return (
-    <div data-testid="semana-tira" className="semana-tira md:max-w-md">
+    <div data-testid="semana-tira" className={`semana-tira ${ancha ? "semana-tira-ancha" : "md:max-w-md"}`}>
       <div className="flex items-start justify-between gap-2">
         <button
           type="button"
@@ -104,6 +108,11 @@ export default function SemanaTira({
                 <span aria-hidden className={`dia-cielo ${es ? "dia-cielo-hoy" : d.esHoy ? "dia-cielo-aro" : ""}`}>
                   {d.numero}
                 </span>
+                {ancha && (
+                  <span aria-hidden className="dia-cuenta">
+                    {n === 0 ? "Sin turnos" : n === 1 ? "1 turno" : `${n} turnos`}
+                  </span>
+                )}
                 <span aria-hidden data-con-turno={n > 0 ? "" : undefined} className={`dia-cielo-punto ${n > 0 ? "" : "opacity-0"}`} />
               </button>
             </li>

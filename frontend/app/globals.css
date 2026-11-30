@@ -3185,6 +3185,41 @@ body:has([data-landing]) main {
     border-radius: 28px;
   }
 }
+/* ===== La grilla de la compu en cada pantalla (ADR-0032, 2026-11-30) =====
+   Tres piezas para pasar una pantalla del marco de 1024 px a la grilla, sólo
+   desde `md` (el celular no cambia):
+   - `.pagina-compu` en la raíz: suelta el `max-width` y el relleno del marco;
+   - `.cielo-franja` en el cielo: de borde a borde, sin esquinas, con lo de
+     adentro alineado a la grilla y aire abajo para que suba la hoja;
+   - `.hoja-grilla` en la hoja: mide el ancho de la grilla (margen de la
+     pantalla, máximo 1792 px) y es alta como su contenido, con las cuatro
+     esquinas redondas y aire abajo (un vacío no flota en una hoja enorme).
+   `--app-borde` es la distancia del borde a la grilla. Va con `%` y no con
+   `vw` (que cuenta la barra de desplazamiento): se resuelve donde se usa, así
+   que vale en el relleno o el margen de un bloque del ancho de la pantalla. */
+:root {
+  --app-borde: max(var(--app-margen), calc((100% - var(--app-ancho-max)) / 2));
+}
+@media (min-width: 768px) {
+  :root .pagina-compu {
+    width: 100%;
+    max-width: none;
+    margin-inline: 0;
+    padding-inline: 0;
+    padding-top: 0;
+  }
+  :root .cielo-franja {
+    border-radius: 0;
+    padding-inline: var(--app-borde);
+    padding-bottom: 56px;
+  }
+  :root .hoja-grilla {
+    margin-inline: var(--app-borde);
+    margin-top: -32px;
+    margin-bottom: 32px;
+    border-radius: 28px;
+  }
+}
 /* El título de la pantalla en letra normal, grande y negrita (la brocha
    queda para la marca). Toma el color de donde va (la tinta del cielo). */
 .titulo-pantalla {
@@ -3909,6 +3944,54 @@ body:has([data-landing]) main {
   border-radius: 16px;
   background: var(--suave-campo);
   box-shadow: none;
+}
+/* El Panel en la compu (ADR-0032, patrón «tablero»). La tarjeta «Esta semana»
+   del cielo es `.panel-vidrio`; acá, lo de la hoja. */
+@media (min-width: 768px) {
+  /* El vacío compacto: el dibujo al lado de la frase, alineado a la izquierda
+     de su columna (no flotando en el medio). */
+  :root .vacio-semana-compu {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 20px;
+    padding: 8px 0 0;
+    text-align: left;
+  }
+  :root .vacio-semana-compu svg {
+    flex: none;
+    width: 112px;
+    height: auto;
+  }
+  /* «Para atender»: una fila por turno con postulantes por elegir. */
+  :root .fila-atender {
+    display: flex;
+    min-height: 56px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 8px 12px;
+    border-radius: 14px;
+  }
+  :root .fila-atender:hover {
+    background: var(--suave-campo);
+  }
+  /* Los atajos: teclas suaves, una al lado de la otra. */
+  :root .atajo-tecla {
+    display: flex;
+    min-height: 52px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 8px 12px;
+    font-size: var(--text-fila);
+    font-weight: 700;
+    color: var(--color-ink);
+    text-align: center;
+  }
+  :root .atajo-tecla:hover {
+    background: var(--suave-campo);
+  }
 }
 
 /* ===== Chats con la dirección suave (2026-11-20) ===== */
@@ -5036,6 +5119,50 @@ body:has([data-landing]) main {
 :root .dia-nombre {
   font-size: clamp(11px, 0.75rem, 13px);
   line-height: 1.2;
+}
+/* La tira del Panel en la compu (ADR-0032, `SemanaTira ancha`): ocupa todo el
+   ancho de su columna y cada día es una tecla de vidrio más alta, con el
+   nombre, el número y cuántos turnos tiene. El día marcado sigue siendo el
+   lugar fijo del ámbar. */
+:root .dia-cuenta {
+  display: none;
+}
+@media (min-width: 768px) {
+  :root .semana-tira-ancha > ol {
+    gap: 8px;
+    margin-top: 14px;
+  }
+  :root .semana-tira-ancha .dia-boton {
+    min-height: 112px;
+    justify-content: center;
+    gap: 6px;
+    padding: 12px 4px;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.13);
+    transition:
+      transform 0.12s ease,
+      background-color 0.15s ease;
+  }
+  :root .semana-tira-ancha .dia-boton:hover {
+    background: rgba(255, 255, 255, 0.24);
+  }
+  :root .semana-tira-ancha .dia-nombre {
+    font-size: var(--text-caption);
+  }
+  :root .semana-tira-ancha .dia-cielo-punto {
+    display: none;
+  }
+  :root .semana-tira-ancha .dia-cuenta {
+    display: block;
+    font-size: var(--text-metadata);
+    font-weight: 600;
+    line-height: 1.2;
+  }
+}
+@media (min-width: 768px) and (prefers-reduced-motion: reduce) {
+  :root .semana-tira-ancha .dia-boton {
+    transition: none;
+  }
 }
 :root .dia-cielo-aro {
   box-shadow: inset 0 0 0 1.5px currentColor;

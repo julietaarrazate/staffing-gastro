@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Shift } from "@/lib/types";
 import { semanaArgentina } from "./semana";
-import { diaParaFamilia, familyOf, ordenMasAdelante, resumenPanel, tituloDelDia, turnosEnLaVista } from "./panel-comercio";
+import { diaParaFamilia, estaSemana, paraAtender, familyOf, ordenMasAdelante, resumenPanel, tituloDelDia, turnosEnLaVista } from "./panel-comercio";
 
 // Mediodía en Buenos Aires.
 const AHORA = new Date("2026-11-20T15:00:00Z");
@@ -186,5 +186,60 @@ describe("turnosEnLaVista con un turno que cruza la medianoche", () => {
     const semana = semanaArgentina(ahora);
     expect(turnosEnLaVista([enCurso], semana, null, ahora).map((s) => s.id)).toEqual(["noche"]);
     expect(turnosEnLaVista([enCurso], semana, "2026-11-23", ahora).map((s) => s.id)).toEqual(["noche"]);
+  });
+});
+
+describe("estaSemana y paraAtender (la tarjeta «Esta semana» de la compu)", () => {
+  const semana = semanaArgentina(AHORA);
+  it("cuenta turnos, cubiertos y por cubrir de la semana, sin cancelados ni borradores", () => {
+    const r = estaSemana(
+      [
+        turno("a", "confirmado"),
+        turno("b", "publicado"),
+        turno("c", "pagado", { start_at: AYER }),
+        turno("d", "cancelado"),
+        turno("e", "borrador"),
+        turno("f", "publicado", { start_at: "2026-12-20T21:00:00-03:00" }),
+      ],
+      semana,
+      AHORA
+    );
+    expect(r).toMatchObject({ turnos: 3, cubiertos: 2, porCubrir: 1, proximo: null });
+  });
+  it("los números cierran: Turnos = Cubiertos + Por cubrir + Sin confirmar (con un asignado y uno en curso)", () => {
+    const r = estaSemana(
+      [turno("a", "asignado"), turno("b", "trabajando", { start_at: AYER, end_at: "2026-11-21T02:00:00-03:00" }), turno("c", "publicado"), turno("d", "confirmado")],
+      semana,
+      AHORA
+    );
+    expect(r).toMatchObject({ turnos: 4, cubiertos: 2, porCubrir: 1, sinConfirmar: 1 });
+    expect(r.cubiertos + r.porCubrir + r.sinConfirmar).toBe(r.turnos);
+  });
+  it("con otra semana (offset) cuenta sólo esa", () => {
+    const sig = semanaArgentina(AHORA, 1);
+    const r = estaSemana(
+      [turno("hoy", "asignado"), turno("sig1", "asignado", { start_at: "2026-11-24T21:00:00-03:00" }), turno("sig2", "confirmado", { start_at: "2026-11-25T21:00:00-03:00" })],
+      sig,
+      AHORA
+    );
+    expect(r).toMatchObject({ turnos: 2, cubiertos: 1, porCubrir: 0, sinConfirmar: 1 });
+  });
+  it("con la semana vacía devuelve el próximo turno que sigue", () => {
+    const r = estaSemana(
+      [turno("lejos", "publicado", { start_at: "2026-12-20T21:00:00-03:00" }), turno("cerca", "publicado", { start_at: "2026-12-10T21:00:00-03:00" })],
+      semana,
+      AHORA
+    );
+    expect(r.turnos).toBe(0);
+    expect(r.proximo?.id).toBe("cerca");
+  });
+  it("paraAtender: sólo los que buscan y tienen postulantes, el que empieza antes primero", () => {
+    const r = paraAtender([
+      turno("tarde", "publicado", { start_at: MANANA, pending_applicants_count: 2 }),
+      turno("sin", "publicado", { pending_applicants_count: 0 }),
+      turno("ya", "confirmado", { pending_applicants_count: 3 }),
+      turno("antes", "buscando_personal", { pending_applicants_count: 1 }),
+    ]);
+    expect(r.map((s) => s.id)).toEqual(["antes", "tarde"]);
   });
 });

@@ -45,10 +45,10 @@ const RUTAS: Array<[keyof typeof SESSIONS, string]> = [
   ["worker", "/feed"],
   // `/buscar` (como `/map` y `/search`) es mapa de borde a borde en la compu
   // (ADR-0032): su disposición la mide `buscar-suave.spec.ts`.
-  ["worker", "/my-shifts"],
+  // `/my-shifts` y `/shifts` (el Panel) también: son la grilla de la compu
+  // (ADR-0032, tanda 2); los mide `compu-panel-candidatos-mis-turnos.spec.ts`.
   ["worker", "/chats"],
   ["worker", "/support"],
-  ["employer", "/shifts"],
   ["employer", "/favorites"],
 ];
 

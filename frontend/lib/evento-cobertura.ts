@@ -13,6 +13,9 @@ const CUBIERTOS: ReadonlySet<ShiftStatus> = new Set<ShiftStatus>([
   "pagado",
 ]);
 
+/** ¿Ya hay alguien confirmado (o más adelante en el ciclo)? */
+export const esCubierto = (status: ShiftStatus): boolean => CUBIERTOS.has(status);
+
 export type EventoCobertura = { name: string; total: number; covered: number };
 
 type PuestoDeEvento = {
