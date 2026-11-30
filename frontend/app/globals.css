@@ -3200,7 +3200,7 @@ body:has([data-landing]) main {
 :root {
   --app-borde: max(var(--app-margen), calc((100% - var(--app-ancho-max)) / 2));
 }
-@media (min-width: 768px) {
+@media screen and (min-width: 768px) {
   :root .pagina-compu {
     width: 100%;
     max-width: none;

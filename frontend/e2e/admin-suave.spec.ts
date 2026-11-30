@@ -183,7 +183,7 @@ test.describe("en la compu (1440 px)", () => {
 // ADR-0032 (tablero): a 1440 px el cielo va de borde a borde, la hoja mide la
 // grilla (x=48, ancho 1344), el menú es una columna de 240 px a la izquierda
 // y el contenido ocupa el resto, sin el tope de 72 rem ni scroll de costado.
-for (const [ancho, margen] of [[1440, 48], [1920, 64]] as const) {
+for (const [ancho, margen] of [[1024, 32], [1440, 48], [1920, 64]] as const) {
   test(`la admin a ${ancho} px: cielo de borde a borde, hoja en la grilla y menú de 240 px`, async ({ page }) => {
     await page.setViewportSize({ width: ancho, height: 900 });
     await mock(page);
@@ -200,6 +200,8 @@ for (const [ancho, margen] of [[1440, 48], [1920, 64]] as const) {
       expect(menu.width, ruta).toBeGreaterThanOrEqual(240);
       expect(menu.width, ruta).toBeLessThanOrEqual(260);
       expect(menu.x, ruta).toBeLessThanOrEqual(hoja.x + 32);
+      // El filete que separa el menú del contenido.
+      expect(await page.getByRole("navigation", { name: "Secciones del panel" }).evaluate((el) => getComputedStyle(el).borderRightStyle), ruta).toBe("solid");
       const o = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(o, ruta).toBeLessThanOrEqual(0);
     }
@@ -210,3 +212,21 @@ for (const [ancho, margen] of [[1440, 48], [1920, 64]] as const) {
     expect(lista.x + lista.width).toBeGreaterThan(hoja.x + hoja.width - 60);
   });
 }
+
+// Al imprimir (la lista «Comercios a captar» se imprime): las piezas de la
+// grilla de la compu sólo valen en pantalla, así que la hoja no se sube sobre
+// el borde del papel ni lleva los márgenes de la grilla (ADR-0032).
+test("al imprimir, la hoja de la admin no se sube ni lleva los márgenes de la grilla", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await mock(page);
+  await page.goto("/admin");
+  await expect(page.locator(".admin-hoja")).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+  const m = await page.locator(".admin-hoja").evaluate((el) => {
+    const cs = getComputedStyle(el);
+    return [cs.marginTop, cs.marginLeft, cs.marginRight];
+  });
+  expect(m[0]).not.toBe("-32px");
+  expect(m[1]).not.toBe("32px");
+});
+
