@@ -50,7 +50,7 @@ export default function FichaSuave({
 
   return (
     <div className="estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))] pagina-compu">
-      <div className="app-cielo cielo-limpio cielo-franja px-5 pb-11 pt-5 md:px-6 md:pt-6">
+      <div className="app-cielo cielo-limpio cielo-franja px-5 pb-11 pt-5 md:pt-6">
         <NubesCielo nubes={[{ forma: "a", ancho: 250, pos: { right: -56, top: 44 } }]} />
         {onVolver && (
           <button

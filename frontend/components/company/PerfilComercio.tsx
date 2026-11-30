@@ -66,7 +66,7 @@ export default function PerfilComercio() {
     <div className="estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))] pagina-compu">
       {/* El cielo medio: el nombre del local, el rubro y el barrio. El logo no
           vive acá sino en la hoja, que lo sube 60 px sobre el cielo. */}
-      <div className="app-cielo cielo-limpio cielo-franja px-5 pb-11 pt-5 md:px-6 md:pt-6">
+      <div className="app-cielo cielo-limpio cielo-franja px-5 pb-11 pt-5 md:pt-6">
         <NubesCielo nubes={[{ forma: "a", ancho: 250, pos: { right: -56, top: 44 } }]} />
         {/* En el celular no hay encabezado: el «oído» crema va arriba, sobre el
             cielo, como en el Panel (la captura de referencia de Julieta,

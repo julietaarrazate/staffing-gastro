@@ -174,7 +174,7 @@ function FeedGuard() {
         className="estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col pagina-compu"
       >
         <div className="app-cielo cielo-limpio cielo-franja h-[300px]" />
-        <div className="hoja hoja-grilla -mt-7 flex-1 space-y-5 px-4 pb-6 pt-5 md:-mt-7 md:flex-none md:px-6">
+        <div className="hoja hoja-grilla -mt-7 flex-1 space-y-5 px-4 pb-6 pt-5 md:flex-none md:px-6">
           <Skeleton className="h-[212px] w-full rounded-3xl" />
           <div className="space-y-2.5">
             {[0, 1].map((i) => (
@@ -583,6 +583,7 @@ function WorkerFeedPanel() {
     "turno" in estado
       ? {
           turno: estado.turno,
+          tipo: estado.tipo,
           distanciaKm: proximoShift ? distanceOf(proximoShift, origin) : null,
           latitude: proximoShift?.latitude ?? null,
           longitude: proximoShift?.longitude ?? null,
@@ -759,6 +760,7 @@ function WorkerFeedPanel() {
                         applied={appliedInGrid.has(shift.id)}
                         onApply={() => handleGridDecide(shift, "like")}
                         onPass={() => handleGridDecide(shift, "pass")}
+                        shareable
                         compacta
                         // Un solo ámbar por pantalla: sólo la primera tarjeta, y ninguna
                         // si el cielo ya trae el suyo («Ver mi turno», «Completar mi perfil»).

@@ -359,7 +359,7 @@ export default function OpportunityCard({
               por el que el "Compartir por WhatsApp" de 2026-08-16 se había
               sacado de esta tarjeta era justamente que empujaba "Cómo llegar"
               fuera de vista. */}
-          {!compacta && (hasDirections || shareable) && (
+          {(hasDirections || shareable) && !compacta && (
             <div className="flex gap-2">
               {hasDirections && (
                 <button
@@ -408,6 +408,40 @@ export default function OpportunityCard({
                   className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-card text-danger-text disabled:opacity-50"
                 >
                   <CloseIcon size={18} />
+                </button>
+              )}
+              {/* La tarjeta baja de la compu no lleva la fila de «Cómo llegar» y
+                  «Compartir»: van como dos teclas de ícono en esta fila. */}
+              {compacta && hasDirections && (
+                <button
+                  type="button"
+                  aria-label="Cómo llegar"
+                  title="Cómo llegar"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    window.open(
+                      `https://www.google.com/maps/dir/?api=1&destination=${shift.latitude},${shift.longitude}`,
+                      "_blank",
+                      "noopener,noreferrer"
+                    );
+                  }}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-card text-ink/80"
+                >
+                  <RouteIcon size={18} />
+                </button>
+              )}
+              {compacta && shareable && (
+                <button
+                  type="button"
+                  aria-label="Compartir"
+                  title="Compartir"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    shareShift(shift, `${window.location.origin}/turno/${shift.id}`);
+                  }}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-card text-ink/80"
+                >
+                  <ShareIcon size={18} />
                 </button>
               )}
               {onApply &&

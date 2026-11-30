@@ -13,6 +13,8 @@ import type { InicioEstado, TurnoDeHoy } from "@/lib/inicio-estado";
 /** Lo que la tarjeta «Tu próximo turno» (sólo desde `lg`) sabe del turno de hoy. */
 export interface ProximoTurno {
   turno: TurnoDeHoy;
+  /** Qué está pasando con el turno: el rótulo de la tarjeta lo dice. */
+  tipo: "hoy-mas-tarde" | "hoy-por-empezar" | "hoy-en-curso" | "hoy-empezo";
   /** Desde donde está parada la persona, si se sabe. */
   distanciaKm: number | null;
   latitude: number | null;
@@ -45,15 +47,17 @@ function PuestoEnLocal({ turno }: { turno: TurnoDeHoy }) {
 }
 
 function TarjetaProximo({ proximo }: { proximo: ProximoTurno }) {
-  const { turno, distanciaKm, latitude, longitude } = proximo;
+  const { turno, tipo, distanciaKm, latitude, longitude } = proximo;
+  const rotulo =
+    tipo === "hoy-en-curso" ? "Tu turno de hoy · En curso" : tipo === "hoy-empezo" ? "Tu turno de hoy · Ya empezó" : "Tu turno de hoy";
   const comoLlegar = latitude != null && longitude != null;
   return (
     <section
-      aria-label="Tu próximo turno"
+      aria-label={rotulo}
       data-testid="inicio-proximo"
       className="tarjeta-proximo hidden lg:col-span-5 lg:col-start-8 lg:row-start-2 lg:mt-2 lg:block lg:self-start"
     >
-      <p className="text-caption font-semibold opacity-80">Tu próximo turno</p>
+      <p className="text-caption font-semibold opacity-80">{rotulo}</p>
       <p className="mt-1 break-words text-puesto font-extrabold leading-tight tracking-[-0.01em]">
         <PuestoEnLocal turno={turno} />
       </p>
@@ -77,6 +81,7 @@ function TarjetaProximo({ proximo }: { proximo: ProximoTurno }) {
             className="tecla-blanca"
           >
             <RouteIcon size={16} aria-hidden /> Cómo llegar
+            <span className="sr-only">(se abre en otra pestaña)</span>
           </a>
         )}
         <Link href={`/chats/${turno.shiftId}`} className="tecla-blanca">
@@ -224,7 +229,7 @@ export default function CieloInicio({
     <div
       data-testid="inicio-cielo"
       data-estado={estado.tipo}
-      className={`cielo-de-pantalla app-cielo cielo-limpio${hondo ? " cielo-hondo" : ""} cielo-franja px-4 pb-11 pt-4 md:px-6 md:pt-6`}
+      className={`cielo-de-pantalla app-cielo cielo-limpio${hondo ? " cielo-hondo" : ""} cielo-franja px-4 pb-11 pt-4 md:pt-6`}
     >
       {/* Una nube grande que asoma arriba a la derecha y una chica «de lejos»
           a la derecha del título (se oculta por debajo de 360 px: `max-[360px]`

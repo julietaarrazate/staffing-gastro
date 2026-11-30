@@ -243,13 +243,17 @@ for (const ancho of [1440, 768]) {
     const caja = (await tarjetas.nth(0).boundingBox())!;
     const post = (await tarjetas.nth(0).getByRole("button", { name: "Postularme" }).boundingBox())!;
     expect(post.y + post.height).toBeLessThanOrEqual(caja.y + caja.height);
-    // Las tarjetas de una misma fila igualan su alto (ADR-0032: la tarjeta de la compu es baja, ya no de 560 px).
-    const b = (await tarjetas.nth(1).boundingBox())!;
-    expect(Math.abs(b.height - caja.height)).toBeLessThan(1);
-    expect(caja.height).toBeGreaterThanOrEqual(330);
+    // Las tarjetas de una misma fila igualan su alto (ADR-0032) y ninguna pasa de 620 px, ni con la vestimenta más larga:
+    // no depende de qué turno cae en qué lugar.
+    const porFila: Record<number, number[]> = {};
+    for (let i = 0; i < 4; i++) {
+      const bi = (await tarjetas.nth(i).boundingBox())!;
+      (porFila[Math.round(bi.y)] ??= []).push(Math.round(bi.height));
+      expect(bi.height).toBeLessThanOrEqual(620);
+    }
+    for (const alturas of Object.values(porFila)) expect(new Set(alturas).size).toBe(1);
     // El hero no se estira de forma rara con una tarjeta más alta (mismo alto que en la tarjeta corta de otra fila).
     const hero = async (i: number) => (await tarjetas.nth(i).locator("[data-hero]").boundingBox())!.height;
     expect(Math.abs((await hero(0)) - (await hero(3)))).toBeLessThan(1);
-    expect(caja.height).toBeGreaterThan(400);
   });
 }

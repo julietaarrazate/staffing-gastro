@@ -277,7 +277,10 @@ export default function ShiftDetail({ publicShift }: { publicShift: ShiftPublic 
       const suelta = alto > window.innerHeight * MAX_ACCION_PEGADA;
       setAccionSuelta(suelta);
       const abajo = Number.parseFloat(getComputedStyle(barra).bottom) || 0;
-      html.style.scrollPaddingBottom = suelta ? "" : `${Math.round(alto + abajo)}px`;
+      // Sólo con la acción pegada al pie de la ventana (celular y tablet): desde
+      // `lg` va pegada al pie de la hoja, que tiene su propio scroll.
+      const alPieDeLaVentana = !window.matchMedia?.("(min-width: 1024px)").matches;
+      html.style.scrollPaddingBottom = suelta || !alPieDeLaVentana ? "" : `${Math.round(alto + abajo)}px`;
     };
     medir();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(medir);
@@ -373,7 +376,7 @@ export default function ShiftDetail({ publicShift }: { publicShift: ShiftPublic 
 
       {/* La hoja. `flex-1` y la acción con `mt-auto`: con poco contenido la
           hoja llega igual hasta abajo y la acción queda en el borde. */}
-      <section aria-label="El turno" className="hoja -mt-7 flex flex-1 flex-col px-5 pt-6 md:px-8 md:pt-7 lg:sticky! lg:top-0 lg:col-span-5 lg:mt-0 lg:flex-none lg:self-start">
+      <section aria-label="El turno" className="hoja -mt-7 flex flex-1 flex-col px-5 pt-6 md:px-8 md:pt-7 lg:sticky! lg:top-[calc(var(--chrome-top)+1rem)] lg:col-span-5 lg:mt-0 lg:max-h-[calc(100dvh-var(--chrome-top)-4rem)] lg:flex-none lg:self-start lg:overflow-y-auto lg:[&>*]:shrink-0">
         {/* Postulado: la cinta «¡Oído!» pegada sobre el borde de la hoja, como
             en la cocina cuando se canta el pedido. Se pega con un golpe sólo
             si la postulación pasó en esta pantalla (y sin movimiento si así
@@ -506,7 +509,7 @@ export default function ShiftDetail({ publicShift }: { publicShift: ShiftPublic 
           <div
             ref={accionRef}
             data-testid="turno-accion"
-            className={`turno-accion z-[5] -mx-5 mt-auto px-5 pt-7 md:bottom-0 md:-mx-8 md:rounded-b-[28px] md:px-8 md:pb-6 lg:static lg:bg-none lg:pt-5 lg:pb-8 ${
+            className={`turno-accion z-[5] -mx-5 mt-auto px-5 pt-7 md:bottom-0 md:-mx-8 md:rounded-b-[28px] md:px-8 md:pb-6 lg:sticky! lg:bottom-0 lg:pt-5 lg:pb-6 ${
               accionSuelta ? "" : "sticky"
             } ${
               conBarra

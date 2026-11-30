@@ -117,8 +117,8 @@ export default function PublicCompanyProfilePage() {
           de al lado en lg+: es lo que hace falta para decidir si conviene ir
           (Julieta, 2026-07-29). Sin ellas no hay contenido para una segunda
           columna y no se fuerza la grilla. */}
-      <div className={hasCoords ? "lg:grid lg:grid-cols-12 lg:items-start lg:gap-6 2xl:gap-8" : "lg:max-w-[68ch]"}>
-        <div className="flex flex-col gap-5 lg:col-span-8">
+      <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-6 2xl:gap-8">
+        <div className={`flex flex-col gap-5 ${hasCoords ? "lg:col-span-8" : "lg:col-span-12"}`}>
         {profile.cover_photo_url && !portadaRota && (
           // eslint-disable-next-line @next/next/no-img-element -- foto del local, ancho de la hoja
           <img

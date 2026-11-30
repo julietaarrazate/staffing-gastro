@@ -65,12 +65,35 @@ test("en la compu la portada va a la izquierda y la hoja con la acción a la der
   expect(Math.abs(portada.width - (7 * col + 6 * 32))).toBeLessThan(2);
   expect(Math.abs(h.width - (5 * col + 4 * 32))).toBeLessThan(2);
   expect(Math.round(h.x + h.width)).toBe(1392);
-  // La hoja queda pegada arriba al bajar.
-  expect(await hoja.evaluate((el) => { const c = getComputedStyle(el); return `${c.position} ${c.top}`; })).toBe("sticky 0px");
+  // La hoja queda pegada arriba al bajar, por debajo de la barra de 64 px (`--chrome-top` + 1 rem).
+  expect(await hoja.evaluate((el) => { const c = getComputedStyle(el); return `${c.position} ${c.top}`; })).toBe("sticky 80px");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   const accion = (await page.getByRole("button", { name: "Postularme" }).boundingBox())!;
   expect(accion.x).toBeGreaterThanOrEqual(h.x);
   expect(accion.y + accion.height).toBeLessThanOrEqual(h.y + h.height);
+});
+
+test("con una descripción larga, «Postularme» se ve sin bajar y la hoja se desplaza adentro, bajo la barra", async ({ page }) => {
+  const larga = "Buscamos mozo con experiencia para la noche del jueves, con servicio de barra y salón. ".repeat(30);
+  await page.route(`**/api/v1/shifts/${ID}`, (r) => r.fulfill(json({ ...PUBLICO, company_id: "c1", quantity: 1, status: "publicado", address: null, latitude: null, longitude: null, title: null, description: larga, worker_profile_id: null, created_at: "2026-11-01T12:00:00-03:00" })));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/turno/${ID}`);
+  const hoja = page.getByRole("region", { name: "El turno" });
+  await expect(hoja.getByText(/Buscamos mozo/)).toBeVisible();
+  const post = page.getByRole("button", { name: "Postularme" });
+  await expect(post).toBeInViewport({ ratio: 1 });
+  const h = (await hoja.boundingBox())!;
+  expect(h.y).toBeGreaterThanOrEqual(64);
+  expect(h.y + h.height).toBeLessThanOrEqual(900 - 24);
+  // La hoja tiene su propio scroll (la descripción no entra) y la acción queda pegada al pie.
+  expect(await hoja.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  await hoja.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  await expect(post).toBeInViewport({ ratio: 1 });
+  await hoja.evaluate((el) => el.scrollTo(0, 0));
+  await expect(post).toBeInViewport({ ratio: 1 });
+  // Bajar la página no mete la hoja bajo la barra.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  expect((await hoja.boundingBox())!.y).toBeGreaterThanOrEqual(64);
 });
 
 test("en el celular la portada va arriba y la hoja debajo", async ({ page }) => {
