@@ -197,15 +197,18 @@ test("sin turnos, en el celular el aviso es una tarjeta baja que deja ver el map
   expect(await ambares(page)).toBe(1);
 });
 
-// Escritorio, renglón 10 (2026-11-24): en la compu los turnos van en un panel
-// a la izquierda (no más de 400 px) y el mapa ocupa el resto, hasta abajo.
+// Escritorio, renglón 10 (2026-11-24; ADR-0032, 2026-11-30): en la compu los
+// turnos van en un panel de 460 px a la izquierda, que abre con el cielo, y el
+// mapa ocupa el resto hasta el borde y el pie, sin que la página corra.
 test("en la compu el panel de turnos va a la izquierda y el mapa ocupa el resto", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await mapa(page, "light");
   const panel = (await page.locator("aside").first().boundingBox())!;
   const lienzo = (await page.locator(".maplibregl-map").first().boundingBox())!;
-  expect(panel.width).toBeLessThanOrEqual(401);
+  expect(Math.abs(panel.width - 460)).toBeLessThanOrEqual(1);
   expect(lienzo.x).toBeGreaterThanOrEqual(panel.x + panel.width - 2);
-  expect(lienzo.width).toBeGreaterThan(900);
+  expect(Math.abs(lienzo.x + lienzo.width - 1440)).toBeLessThanOrEqual(1);
   expect(lienzo.height).toBeGreaterThan(700);
+  await expect(page.locator("aside .app-cielo h1")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(900);
 });

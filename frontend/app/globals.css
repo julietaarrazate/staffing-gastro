@@ -47,6 +47,19 @@
   --app-frame: 64rem; /* 1024px — el marco: header y contenido comparten ancho */
   --app-reading: 42rem; /* 672px — lectura larga (legales), medida de línea */
 
+  /* La compu a todo el ancho (ADR-0032, 2026-11-30). La barra, el cielo y el
+   * mapa van de borde a borde; lo de adentro se alinea a una grilla con este
+   * margen lateral, que crece con la pantalla (24 en tablet, 32 a 1024, 40 a
+   * 1280, 48 a 1440 y 64 a 1920), y con un ancho máximo de contenido de
+   * 1792 px (lo que queda a 1920 con 64 de cada lado). `.app-ancho` lo aplica.
+   * `--app-frame` sigue siendo el marco de las pantallas que todavía no se
+   * migraron (ver ESCRITORIO_PANTALLAS.md). */
+  --app-margen: 1rem;
+  --app-ancho-max: 112rem;
+  /* La lista fija al lado del mapa (`/buscar`, `/map`, `/search`), decidida
+   * por Julieta el 2026-11-26. */
+  --app-lista-mapa: 460px;
+
   /* Sombras suaves: las cards flotan, nunca sombras pesadas. Con el lienzo
    * blanco (pivot 2026-09-20) la tarjeta ya no contrasta por color contra el
    * crema, así que la elevación la sostienen la hairline + estas sombras. Dos
@@ -119,6 +132,12 @@
 /* Colores de marca: registrados como tokens de Tailwind v4 (generan
  * utilidades bg-primary, text-secondary, ring-danger, etc.). */
 @theme {
+  /* Los cortes de la compu (ADR-0032, 2026-11-30): `2xl` pasa de 1536 a
+     1440 px (nadie lo usaba) y se suma `3xl` a 1920 px. `md`, `lg` y `xl`
+     quedan como en Tailwind (768, 1024, 1280). */
+  --breakpoint-2xl: 90rem;
+  --breakpoint-3xl: 120rem;
+
   /* CORAL de marca (board v5.0). Reemplaza el ámbar #d97706. Es el relleno del
      botón principal, el pin activo del mapa, el badge "Urgente". Como relleno
      va con texto BLANCO (board: "Botón principal" es coral con label claro):
@@ -975,6 +994,40 @@ input[data-foco-contenedor]:focus-visible {
   margin-inline: auto;
   width: 100%;
   max-width: var(--app-frame);
+}
+/* El ancho de la compu (ADR-0032): de borde a borde con el margen de la
+ * grilla, y centrado en un monitor más ancho que 1920. */
+@media (min-width: 768px) {
+  :root {
+    --app-margen: 1.5rem;
+  }
+}
+@media (min-width: 1024px) {
+  :root {
+    --app-margen: 2rem;
+  }
+}
+@media (min-width: 1280px) {
+  :root {
+    --app-margen: 2.5rem;
+  }
+}
+@media (min-width: 1440px) {
+  :root {
+    --app-margen: 3rem;
+  }
+}
+@media (min-width: 1920px) {
+  :root {
+    --app-margen: 4rem;
+  }
+}
+.app-ancho {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(var(--app-ancho-max) + 2 * var(--app-margen));
+  margin-inline: auto;
+  padding-inline: var(--app-margen);
 }
 /* Lectura larga (legales, textos corridos): una medida de línea cómoda pesa
  * más que alinear con el marco. */
@@ -4402,8 +4455,8 @@ body:has([data-landing]) main {
 
 /* ===== Lista / Mapa (2026-11-20, maquetas `T-Buscar` y `T-Mapa`) =====
    Un conmutador de vidrio sobre el cielo; la vista elegida, en azul hondo.
-   `.conmutador-hoja` es el mismo sobre la hoja blanca (el panel del mapa en
-   la compu): pista hundida en vez de vidrio. */
+   (Desde el 2026-11-30 el panel del mapa en la compu también abre con cielo,
+   así que ya no hay variante sobre la hoja.) */
 .conmutador {
   display: flex;
   flex: none;
@@ -4428,13 +4481,6 @@ body:has([data-landing]) main {
 .conmutador a[aria-current="page"] {
   background: linear-gradient(180deg, #2a73a3, #1c5478);
   color: #ffffff;
-}
-.conmutador.conmutador-hoja {
-  background: var(--color-surface);
-  backdrop-filter: none;
-}
-.conmutador.conmutador-hoja a:not([aria-current="page"]) {
-  color: var(--color-ink-soft);
 }
 
 /* ===== La barra flotante y la barra de la compu (2026-11-20, ADR-0028) =====
@@ -4619,37 +4665,67 @@ body:has([data-landing]) main {
   outline: 2px solid var(--focus-ring, var(--color-primary));
   outline-offset: 6px;
 }
-/* Lo que pasa por detrás de la barra de arriba al bajar se esfuma en el
-   lienzo, en vez de asomar entero por encima y por debajo de la píldora. */
-.barra-compu-cielo::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 -14px;
-  z-index: -1;
-  background: linear-gradient(180deg, var(--background) 70%, transparent);
-  pointer-events: none;
-}
+/* La barra de arriba de la compu (ADR-0032, 2026-11-30): una franja de borde a
+   borde, de 64 px, con una raya abajo (antes una píldora flotante del ancho del
+   marco de 1024 px, con «Publicar turno» suelto afuera). Lo de adentro se
+   alinea a la grilla (`.app-ancho`). */
 .barra-compu {
-  border-radius: 20px;
   background: var(--barra-fondo);
-  box-shadow: var(--barra-sombra);
+  /* La raya va por dentro: con un borde la barra mediría 65 px y las
+     pantallas de alto fijo (`100dvh - --chrome-top`) se pasarían 1 px. */
+  box-shadow: inset 0 -1px 0 var(--color-line);
 }
+/* En el celular sólo la ve el admin (quien trabaja y el comercio navegan con la
+   barra de abajo), y ahí sigue siendo la píldora flotante de antes: el celular
+   no cambia (ADR-0032). */
+@media (max-width: 767.98px) {
+  .barra-compu {
+    background: transparent;
+    box-shadow: none;
+  }
+  .barra-compu::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 -14px;
+    z-index: -1;
+    background: linear-gradient(180deg, var(--background) 70%, transparent);
+    pointer-events: none;
+  }
+  .barra-compu > .app-ancho {
+    height: 52px;
+    margin-top: 12px;
+    width: calc(100% - 2rem);
+    padding: 0 8px 0 20px;
+    border-radius: 20px;
+    background: var(--barra-fondo);
+    box-shadow: var(--barra-sombra);
+  }
+}
+/* «Publicar turno», adentro de la barra: el ámbar de siempre, de 40 px. */
 .barra-compu-mas {
   display: flex;
   flex: none;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-width: 52px;
-  height: 52px;
-  padding: 0 14px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 10px;
   border-radius: 999px;
   background: var(--barra-ambar);
   color: #0f3a5b;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 700;
   white-space: nowrap;
-  box-shadow: var(--barra-ambar-sombra), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  box-shadow: 0 6px 14px rgba(217, 119, 6, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+:root[data-theme="dark"] .barra-compu-mas {
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+@media (min-width: 1024px) {
+  .barra-compu-mas {
+    padding: 0 16px 0 12px;
+  }
 }
 
 /* ===== Buscar del comercio con la dirección suave (2026-11-21) ===== */
@@ -5205,43 +5281,9 @@ body:has([data-landing]) main {
   }
 }
 
-/* Buscar en la compu (desde `lg`): los filtros en una franja a todo el ancho.
-   Los rubros pasan de teclas altas (ícono arriba) a chips en un renglón
-   (ícono al lado), y «Urgentes» y «Mejores pagos» quedan debajo, alineados. */
-@media (min-width: 1024px) {
-  :root .buscar-filtros .tecla-rubro {
-    flex-direction: row;
-    gap: 8px;
-    width: auto;
-    padding: 5px 14px 5px 5px;
-    border-radius: 999px;
-  }
-  :root .buscar-filtros .tecla-rubro-icono {
-    width: 34px;
-    height: 34px;
-    border-radius: 999px;
-  }
-  :root .buscar-filtros .tecla-rubro-nombre {
-    font-size: 13.5px;
-    white-space: nowrap;
-  }
-  /* Un solo renglón que baja junto: los rubros y, a continuación, «Urgentes»
-     y «Mejores pagos» (si no, dos rubros quedaban solos en su renglón y los
-     dos chips en otro). Los dos grupos siguen en el árbol de accesibilidad. */
-  :root .buscar-filtros {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
-  }
-  :root .buscar-filtros > [data-testid="buscar-rubros"],
-  :root .buscar-filtros > .buscar-chips {
-    display: contents;
-  }
-  :root .buscar-filtros .buscar-chips > :first-child {
-    margin-left: 10px;
-  }
-}
+/* Buscar en la compu (desde `lg`, ADR-0032): los rubros se esconden
+   (`lg:hidden`) y los elige el desplegable «Puesto», en el mismo renglón que
+   «Urgentes» y «Mejores pagos». */
 
 /* ===== `/map`: pines con ícono, nombre del local y chips (2026-11-21) ===== */
 /* El ícono del rubro en el pin, antes del pago: azul hondo sobre la tecla
@@ -5606,16 +5648,53 @@ body:has([data-landing]) main {
   overflow-wrap: anywhere;
 }
 
-/* Buscar de quien trabaja en la compu (escritorio, renglón 10): el mapa al lado
-   de la lista. Alto de la ventana menos la barra de arriba y los márgenes; el
-   lienzo del mapa lleva el borde redondo de la hoja. */
-.buscar-mapa-lateral {
-  height: calc(100dvh - var(--chrome-top) - 2rem);
-  min-height: 420px;
-  border-radius: 20px;
-  background: var(--color-surface);
-  box-shadow: var(--suave-sombra);
+/* Las tres pantallas con mapa en la compu (ADR-0032, 2026-11-30): la lista fija
+   a la izquierda con el cielo arriba, y el mapa hasta el borde derecho y el pie,
+   sin el cielo encima (el lienzo ya no se esfuma: el título está en el panel). */
+@media (min-width: 768px) {
+  :root .mapa-pantalla .maplibregl-map {
+    background: var(--mapa-fondo);
+  }
+  :root .mapa-pantalla .maplibregl-canvas {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
 }
+/* `/buscar` en la compu: el mapa ocupa el alto de la ventana menos la barra. */
+@media (min-width: 1024px) {
+  .buscar-mapa-lateral {
+    height: 100%;
+    background: var(--mapa-fondo);
+  }
+}
+/* El desplegable «Puesto» de `/buscar` en la compu (los diez rubros no entran
+   en un renglón de 460 px): un campo suave con su flecha. */
+:root .buscar-puesto {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5l5-5' fill='none' stroke='%236f8797' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  text-overflow: ellipsis;
+  /* Píldora, como los chips de al lado (`.campo` la deja en 14 px). */
+  border-radius: 999px;
+}
+/* Con un puesto elegido, en azul hondo como los chips prendidos. */
+:root .buscar-puesto.buscar-puesto-elegido {
+  background-color: transparent;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5l5-5' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),
+    var(--suave-elegido);
+  background-position: right 14px center, 0 0;
+  background-repeat: no-repeat;
+  color: #ffffff;
+}
+:root .buscar-puesto option {
+  background: var(--color-card);
+  color: var(--color-ink);
+}
+
 /* La fila resaltada (por el pin, el mouse o el teclado): el aro azul de `/map`. */
 :root {
   --suave-aro: #2a73a3;

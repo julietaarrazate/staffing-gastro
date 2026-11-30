@@ -412,15 +412,20 @@ function SearchPageContent() {
   );
 
   return (
-    <div className="estilo-suave bajo-barra-hoja flex h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] overflow-hidden md:h-[calc(100dvh-var(--chrome-top))]">
+    <div className="estilo-suave mapa-pantalla bajo-barra-hoja flex h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] overflow-hidden md:h-[calc(100dvh-var(--chrome-top))]">
       {/* Panel lateral (desktop, md+): el título, los filtros y la MISMA lista
           que en mobile vive en la hoja (mismo patrón que `/map`). En mobile no
           se renderiza (hidden). */}
-      <aside className="mapa-panel hidden w-full max-w-[400px] shrink-0 flex-col overflow-hidden bg-card md:flex">
-        <div className="shrink-0 px-5 pb-3 pt-5">
-          <h1 className="titulo-pantalla break-words text-ink">{titulo}</h1>
-          {originNote && <div className="mt-1.5 text-ink-soft">{originNote}</div>}
-          <div className="mt-3">{filterControls}</div>
+      <aside className="mapa-panel hidden w-full max-w-[380px] shrink-0 flex-col overflow-hidden bg-card md:flex lg:max-w-(--app-lista-mapa)">
+        {/* Arriba, el cielo con el título y desde dónde se mide (ADR-0032,
+            2026-11-30: el mapa va hasta el borde sin el cielo encima); los
+            filtros, en un renglón, en la hoja que sube. */}
+        <div className="app-cielo cielo-limpio shrink-0 px-6 pb-9 pt-5">
+          <h1 className="titulo-pantalla break-words">{titulo}</h1>
+          {originNote && <div className="mt-1.5">{originNote}</div>}
+        </div>
+        <div className="relative -mt-5 shrink-0 rounded-t-[24px] bg-card px-5 pb-3 pt-4">
+          {filterControls}
           {placeBanner}
           {avisoError}
         </div>
