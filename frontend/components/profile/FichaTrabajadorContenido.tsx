@@ -118,8 +118,8 @@ export default function FichaTrabajadorContenido({
   const conHistoria = hasRate(profile.events_completed) || hasRating(profile.rating);
 
   return (
-    <div className={enColumnas ? "lg:grid lg:grid-cols-5 lg:items-start lg:gap-10" : undefined}>
-      <div className={`flex flex-col gap-5 ${enColumnas ? "lg:col-span-3" : ""}`}>
+    <div className={enColumnas ? "lg:grid lg:grid-cols-12 lg:items-start lg:gap-6 2xl:gap-8" : undefined}>
+      <div className={`flex flex-col gap-5 ${enColumnas ? "lg:col-span-8" : ""}`}>
         <ReputacionGrande
           rating={profile.rating}
           cantidad={profile.events_completed}
@@ -135,7 +135,7 @@ export default function FichaTrabajadorContenido({
             favoriteó: bookmark privado y unidireccional). */}
         {esComercio && token && <FavoriteToggle workerProfileId={workerId} token={token} />}
 
-        {profile.bio && <p className="break-words text-base text-ink">{profile.bio}</p>}
+        {profile.bio && <p className="max-w-[68ch] break-words text-base text-ink">{profile.bio}</p>}
 
         {puestos.length > 0 && (
           <ul className="flex flex-wrap gap-1.5">
@@ -204,7 +204,7 @@ export default function FichaTrabajadorContenido({
         )}
       </div>
 
-      <section aria-labelledby="resenas" className={`mt-7 ${enColumnas ? "lg:col-span-2 lg:mt-0" : ""}`}>
+      <section aria-labelledby="resenas" className={`mt-7 ${enColumnas ? "lg:col-span-4 lg:mt-0" : ""}`}>
         <h2 id="resenas" className="px-1 text-caption font-semibold text-ink-soft">
           Reseñas
         </h2>

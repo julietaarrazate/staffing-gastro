@@ -1476,6 +1476,18 @@ body:has([data-landing]) main {
   transform: rotate(-8deg);
   pointer-events: none;
 }
+/* En la compu (ADR-0032) la hoja arranca justo debajo de la barra de 64 px: la
+   cinta asoma menos sobre su borde para no meterse debajo de la barra. */
+@media (min-width: 1024px) {
+  .cinta-oido {
+    top: -6px;
+  }
+  /* Ahí la cinta ocupa la franja donde arranca el título: un puesto largo
+     («Personal de eventos») quedaba debajo. El título le deja su lugar. */
+  .cinta-oido ~ div .titulo-pantalla {
+    padding-right: 150px;
+  }
+}
 .cinta-oido-pega {
   animation: cintaOidoPega 0.55s cubic-bezier(0.2, 1.4, 0.4, 1) both;
 }
@@ -3564,12 +3576,14 @@ body:has([data-landing]) main {
   font-size: 13px;
   font-weight: 600;
 }
-.chip-vidrio {
+.chip-vidrio,
+.tarjeta-proximo {
   background: rgba(255, 255, 255, 0.62);
   color: var(--app-cielo-tinta);
   backdrop-filter: blur(6px);
 }
-:root[data-theme="dark"] .chip-vidrio {
+:root[data-theme="dark"] .chip-vidrio,
+:root[data-theme="dark"] .tarjeta-proximo {
   background: rgba(255, 255, 255, 0.1);
   color: #e6eef4;
 }
@@ -3580,6 +3594,7 @@ body:has([data-landing]) main {
    claro arriba, sólo en la dirección suave. De noche, más tenues. */
 :root .campo-vidrio,
 :root .chip-vidrio,
+:root .tarjeta-proximo,
 :root .boton-vidrio {
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.4),
@@ -3587,6 +3602,7 @@ body:has([data-landing]) main {
 }
 :root:root[data-theme="dark"] .campo-vidrio,
 :root:root[data-theme="dark"] .chip-vidrio,
+:root:root[data-theme="dark"] .tarjeta-proximo,
 :root:root[data-theme="dark"] .boton-vidrio {
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.12),
@@ -3628,9 +3644,11 @@ body:has([data-landing]) main {
    para ganarles en cualquier tema. */
 .app-cielo.cielo-hondo .chip-vidrio,
 .app-cielo.cielo-hondo .chip-vidrio.chip-disponible,
+.app-cielo.cielo-hondo .tarjeta-proximo,
 .app-cielo.cielo-hondo .boton-vidrio,
 .app-cielo.cielo-hondo .campo-vidrio,
 :root[data-theme="dark"] .app-cielo.cielo-hondo .chip-vidrio,
+:root[data-theme="dark"] .app-cielo.cielo-hondo .tarjeta-proximo,
 :root[data-theme="dark"] .app-cielo.cielo-hondo .boton-vidrio,
 :root[data-theme="dark"] .app-cielo.cielo-hondo .campo-vidrio {
   background:
@@ -3959,6 +3977,54 @@ body:has([data-landing]) main {
   border-radius: 16px;
   background: var(--suave-campo);
   box-shadow: none;
+}
+/* El Panel en la compu (ADR-0032, patrón «tablero»). La tarjeta «Esta semana»
+   del cielo es `.panel-vidrio`; acá, lo de la hoja. */
+@media (min-width: 768px) {
+  /* El vacío compacto: el dibujo al lado de la frase, alineado a la izquierda
+     de su columna (no flotando en el medio). */
+  :root .vacio-semana-compu {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 20px;
+    padding: 8px 0 0;
+    text-align: left;
+  }
+  :root .vacio-semana-compu svg {
+    flex: none;
+    width: 112px;
+    height: auto;
+  }
+  /* «Para atender»: una fila por turno con postulantes por elegir. */
+  :root .fila-atender {
+    display: flex;
+    min-height: 56px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 8px 12px;
+    border-radius: 14px;
+  }
+  :root .fila-atender:hover {
+    background: var(--suave-campo);
+  }
+  /* Los atajos: teclas suaves, una al lado de la otra. */
+  :root .atajo-tecla {
+    display: flex;
+    min-height: 52px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 8px 12px;
+    font-size: var(--text-fila);
+    font-weight: 700;
+    color: var(--color-ink);
+    text-align: center;
+  }
+  :root .atajo-tecla:hover {
+    background: var(--suave-campo);
+  }
 }
 
 /* ===== Chats con la dirección suave (2026-11-20) ===== */
@@ -5102,6 +5168,50 @@ body:has([data-landing]) main {
   font-size: clamp(11px, 0.75rem, 13px);
   line-height: 1.2;
 }
+/* La tira del Panel en la compu (ADR-0032, `SemanaTira ancha`): ocupa todo el
+   ancho de su columna y cada día es una tecla de vidrio más alta, con el
+   nombre, el número y cuántos turnos tiene. El día marcado sigue siendo el
+   lugar fijo del ámbar. */
+:root .dia-cuenta {
+  display: none;
+}
+@media (min-width: 768px) {
+  :root .semana-tira-ancha > ol {
+    gap: 8px;
+    margin-top: 14px;
+  }
+  :root .semana-tira-ancha .dia-boton {
+    min-height: 112px;
+    justify-content: center;
+    gap: 6px;
+    padding: 12px 4px;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.13);
+    transition:
+      transform 0.12s ease,
+      background-color 0.15s ease;
+  }
+  :root .semana-tira-ancha .dia-boton:hover {
+    background: rgba(255, 255, 255, 0.24);
+  }
+  :root .semana-tira-ancha .dia-nombre {
+    font-size: var(--text-caption);
+  }
+  :root .semana-tira-ancha .dia-cielo-punto {
+    display: none;
+  }
+  :root .semana-tira-ancha .dia-cuenta {
+    display: block;
+    font-size: var(--text-metadata);
+    font-weight: 600;
+    line-height: 1.2;
+  }
+}
+@media (min-width: 768px) and (prefers-reduced-motion: reduce) {
+  :root .semana-tira-ancha .dia-boton {
+    transition: none;
+  }
+}
 :root .dia-cielo-aro {
   box-shadow: inset 0 0 0 1.5px currentColor;
 }
@@ -5231,13 +5341,15 @@ body:has([data-landing]) main {
   scroll-padding-inline: 16px;
   list-style: none;
 }
-/* En la compu (md+) la fila deja de ser un carril: una grilla que reparte el
-   ancho (2 por fila en tablet, 4 en el marco de 1024 px), sin scroll de costado
-   ni media pantalla vacía a la derecha. */
+/* En la compu (md+) la fila deja de ser un carril: una grilla de tarjetas de
+   296 px como mínimo (3 por fila a 1024, 4 a 1440, 5 a 1920; ADR-0032), sin
+   scroll de costado ni media pantalla vacía. Una tarjeta sola no se estira:
+   `auto-fill` deja las columnas vacías en su lugar. */
 @media (min-width: 768px) {
   :root .urgentes-carril {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(296px, 1fr));
+    gap: 16px;
     margin-inline: 0;
     padding-inline: 0;
     overflow: visible;
@@ -5247,9 +5359,9 @@ body:has([data-landing]) main {
     width: auto;
   }
 }
-@media (min-width: 1024px) {
+@media (min-width: 1440px) {
   :root .urgentes-carril {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 32px;
   }
 }
 /* Ancho en rem para que crezca con la letra, y nunca más que el 80 % de la
@@ -5291,6 +5403,36 @@ body:has([data-landing]) main {
   font-variant-numeric: tabular-nums;
   color: var(--color-ink);
   overflow-wrap: anywhere;
+}
+
+/* «Tu próximo turno» en el cielo del Inicio, sólo desde `lg` (ADR-0032,
+   `worker/CieloInicio`): una tarjeta de vidrio (el vidrio, el brillo y el
+   cielo hondo son los de `.chip-vidrio`) con teclas blancas (Cómo llegar,
+   Mensaje). Sobre el cielo hondo el foco va en blanco, como en el Panel. */
+:root .tarjeta-proximo {
+  padding: 20px 24px;
+  border-radius: 24px;
+}
+.app-cielo.cielo-hondo .tarjeta-proximo {
+  --focus-ring: #ffffff;
+}
+:root .tecla-blanca {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--suave-tecla);
+  color: var(--color-ink);
+  box-shadow: var(--suave-sombra);
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: transform 0.12s ease;
+}
+:root .tecla-blanca:active {
+  transform: scale(0.97);
 }
 
 /* Accesos por rubro de Buscar (`app/buscar/page.tsx`): una tecla suave con el

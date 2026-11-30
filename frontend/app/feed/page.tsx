@@ -171,10 +171,10 @@ function FeedGuard() {
       <div
         data-testid="guarda-cargando"
         aria-busy
-        className="estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:max-w-5xl md:px-4 md:pt-4"
+        className="estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col pagina-compu"
       >
-        <div className="app-cielo cielo-limpio h-[300px] md:rounded-t-[28px]" />
-        <div className="hoja -mt-7 flex-1 space-y-5 px-4 pb-6 pt-5 md:-mt-7 md:px-6">
+        <div className="app-cielo cielo-limpio cielo-franja h-[300px]" />
+        <div className="hoja hoja-grilla -mt-7 flex-1 space-y-5 px-4 pb-6 pt-5 md:flex-none md:px-6">
           <Skeleton className="h-[212px] w-full rounded-3xl" />
           <div className="space-y-2.5">
             {[0, 1].map((i) => (
@@ -575,6 +575,20 @@ function WorkerFeedPanel() {
     conError: !!error,
   });
   const turnoDeHoy = estado.tipo.startsWith("hoy-");
+  // La tarjeta «Tu próximo turno» del cielo (desde `lg`): con el turno de hoy
+  // que ya trae `/applications/mine`, y la distancia desde donde está parada.
+  const proximoShift =
+    "turno" in estado ? applications?.find((a) => a.shift?.id === estado.turno.shiftId)?.shift : undefined;
+  const proximo =
+    "turno" in estado
+      ? {
+          turno: estado.turno,
+          tipo: estado.tipo,
+          distanciaKm: proximoShift ? distanceOf(proximoShift, origin) : null,
+          latitude: proximoShift?.latitude ?? null,
+          longitude: proximoShift?.longitude ?? null,
+        }
+      : null;
   const hayCartel = sinPerfil || incompleto || turnoDeHoy;
   const emptyState = sinPerfil ? null : (
     <EmptyState
@@ -596,9 +610,10 @@ function WorkerFeedPanel() {
     // (saludo en brocha, comanda, cartelito). La pantalla scrollea; el mazo
     // para deslizar sigue como "Descubrir rápido" (decisión de Julieta,
     // 2026-09-22). La lógica no cambió.
-    <div className="estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))] md:max-w-5xl md:px-4 md:pt-4">
+    <div className="estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))] pagina-compu">
       <CieloInicio
         estado={estado}
+        proximo={proximo}
         firstName={firstName}
         available={available}
         onToggleAvailable={toggleAvailable}
@@ -614,7 +629,7 @@ function WorkerFeedPanel() {
       />
 
       {/* La hoja sube 28 px sobre el cielo y lleva todo lo que se toca. */}
-      <div className="hoja -mt-7 flex-1 px-4 pb-6 pt-5 md:px-6">
+      <div className="hoja hoja-grilla -mt-7 flex-1 px-4 pb-6 pt-5 md:flex-none md:px-6 lg:px-5">
 
       {/* Alta a medias (G12, U034, U035): sin perfil, o con el perfil pero sin
           zona u oficio, el Inicio no puede personalizar nada. El cartel queda
@@ -733,9 +748,9 @@ function WorkerFeedPanel() {
                     {visibleShifts.length === 1 ? "1 turno" : `${visibleShifts.length} turnos`}
                   </p>
                 </div>
-                <div className="grid grid-cols-2 gap-5 pb-6 lg:grid-cols-3">
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(296px,1fr))] gap-4 pb-2 2xl:gap-8" data-testid="feed-grid">
                   {visibleShifts.map((shift, i) => (
-                    <div key={shift.id} data-testid="feed-grid-card" className="grid min-h-[560px] [&_[data-hero]]:h-[264px]">
+                    <div key={shift.id} data-testid="feed-grid-card" className="grid">
                       <OpportunityCard
                         shift={shift}
                         distanceKm={distanceOf(shift, origin)}
@@ -746,6 +761,7 @@ function WorkerFeedPanel() {
                         onApply={() => handleGridDecide(shift, "like")}
                         onPass={() => handleGridDecide(shift, "pass")}
                         shareable
+                        compacta
                         // Un solo ámbar por pantalla: sólo la primera tarjeta, y ninguna
                         // si el cielo ya trae el suyo («Ver mi turno», «Completar mi perfil»).
                         acento={i === 0 && !hayCartel}

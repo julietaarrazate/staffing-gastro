@@ -114,7 +114,7 @@ function confirmCopy(path: "reject" | "worker-cancel" | "check-out", conAviso = 
 export default function MatchesPage() {
   // `useSearchParams` pide Suspense en las rutas prerenderizadas.
   return (
-    <Suspense fallback={<div className="mx-auto max-w-md px-4 pb-10 pt-6 md:max-w-5xl" />}>
+    <Suspense fallback={<div className="mx-auto max-w-md px-4 pb-10 pt-6" />}>
       <MatchesContent />
     </Suspense>
   );
@@ -804,8 +804,8 @@ function MatchesContent() {
     // (`worker/TurnoSuave`). Del 2026-11-18 al 20 fue «con relieve» (título
     // en brocha sobre la banda azul y cada turno como comanda). La lógica y
     // las acciones no cambiaron.
-    <div className="estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))] md:max-w-5xl md:px-4 md:pt-4">
-      <div className="app-cielo cielo-limpio px-5 pb-11 pt-5 md:rounded-t-[28px] md:px-6 md:pt-6">
+    <div className="estilo-suave pagina-compu mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))]">
+      <div className="app-cielo cielo-limpio cielo-franja px-5 pb-11 pt-5 md:pt-6">
         {/* Una sola nube, que asoma por arriba. No se sale por el costado
             (ni cuando deriva): `overflow-audit` mide cada elemento contra el
             ancho de la pantalla. */}
@@ -813,6 +813,7 @@ function MatchesContent() {
         <h1 className="titulo-pantalla break-words">Mis turnos</h1>
         <div className="mt-4">
           <SemanaTira
+            ancha
             dias={semana}
             turnosPorDia={turnosDelDia}
             elegido={dia}
@@ -833,7 +834,7 @@ function MatchesContent() {
       </div>
 
       {/* La hoja sube 28 px sobre el cielo y lleva todo lo que se toca. */}
-      <div className="hoja -mt-7 flex-1 px-4 pb-10 pt-2 md:px-6">
+      <div className="hoja hoja-grilla -mt-7 flex-1 px-4 pb-10 pt-2 md:flex-none md:px-6 md:pb-8 md:pt-4 2xl:px-8">
         <SegmentedControl
           value={tab}
           onChange={(next) => {
@@ -879,14 +880,14 @@ function MatchesContent() {
                     columna cuando una tarjeta cambia de alto; sin ella, una
                     grilla de dos por fila. */}
                 {turnoDeHoy ? (
-                  <div data-testid="turnos-activos" className="flex flex-col gap-3 md:grid md:grid-cols-2 md:items-start">
+                  <div data-testid="turnos-activos" className="flex flex-col gap-3 md:grid md:grid-cols-[repeat(auto-fill,minmax(360px,1fr))] md:items-start md:gap-4 2xl:gap-6">
                     {renderAssigned(turnoDeHoy, true)}
                     {otrosActivos.length > 0 && (
-                      <div className="flex flex-col gap-3">{otrosActivos.map((s) => renderAssigned(s))}</div>
+                      <div className="flex flex-col gap-3 md:contents">{otrosActivos.map((s) => renderAssigned(s))}</div>
                     )}
                   </div>
                 ) : (
-                  <div data-testid="turnos-activos" className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
+                  <div data-testid="turnos-activos" className="grid grid-cols-1 items-start gap-3 md:grid-cols-[repeat(auto-fill,minmax(360px,1fr))] md:gap-4 2xl:gap-6">
                     {otrosActivos.map((s) => renderAssigned(s))}
                   </div>
                 )}
@@ -903,7 +904,7 @@ function MatchesContent() {
               >
                 Terminados
               </h2>
-              <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
+              <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-[repeat(auto-fill,minmax(360px,1fr))] md:gap-4 2xl:gap-6">
                 {finishedShifts.map((s) => renderAssigned(s))}
               </div>
             </>
@@ -959,7 +960,7 @@ function MatchesContent() {
                 )}
               </div>
             )}
-            <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-[repeat(auto-fill,minmax(360px,1fr))] md:gap-4 2xl:gap-6">
             {pending.map((application) => {
               const shift = appShifts[application.shift_id];
               if (!shift || !enLaVista(shift)) return null;
@@ -1049,7 +1050,7 @@ function MatchesContent() {
               )}
 
               <h2 className="sr-only">Guardados</h2>
-              <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
+              <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-[repeat(auto-fill,minmax(360px,1fr))] md:gap-4 2xl:gap-6">
                 {savedShifts.filter(enLaVista).map((shift) => {
                   const selected = selectedForCompare.includes(shift.id);
                   return (

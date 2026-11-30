@@ -261,8 +261,8 @@ function ShiftCandidatesContent() {
     // Del 2026-11-18 al 19 fue «con relieve» (título en brocha, el turno
     // como comanda, el destacado con el relieve del filete). El orden, quién
     // se destaca, las dos pestañas y la asignación no cambiaron.
-    <div className="estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))] md:max-w-2xl md:px-4 md:pt-4 lg:max-w-[var(--app-frame)]">
-      <div className="app-cielo cielo-limpio px-5 pb-12 pt-4 md:rounded-t-[28px] md:px-6 md:pt-6 lg:px-8">
+    <div className="estilo-suave pagina-compu mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))]">
+      <div className="app-cielo cielo-limpio cielo-franja px-5 pb-12 pt-4 md:pt-6">
         {/* Una sola nube, que asoma a la derecha detrás del título. */}
         <NubesCielo nubes={[{ forma: "a", ancho: 230, pos: { right: -90, top: 10 } }]} />
         <div className="flex min-h-11 items-center gap-3">
@@ -288,8 +288,8 @@ function ShiftCandidatesContent() {
       </div>
 
       {/* La hoja sube 28 px sobre el cielo y lleva todo lo que se toca. */}
-      <div className="hoja -mt-7 flex-1 px-5 pb-8 pt-3 md:px-6 lg:px-8">
-        <div className={ficha ? "lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-8" : undefined}>
+      <div className="hoja hoja-grilla -mt-7 flex-1 px-5 pb-8 pt-3 md:flex-none md:px-6 md:pb-6 md:pt-6 lg:px-8">
+        <div className={ficha ? "lg:grid lg:grid-cols-[420px_minmax(0,1fr)] lg:items-start lg:gap-8" : undefined}>
         <div className="min-w-0">
         {!shift && shiftError && !turnoNoEncontrado && (
           <ErrorBanner message="No pudimos cargar el estado del turno, así que por ahora no se puede asignar." onRetry={() => load()} />

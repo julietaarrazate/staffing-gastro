@@ -49,8 +49,8 @@ export default function FichaSuave({
   const conFoto = Boolean(fotoUrl) && rota !== fotoUrl;
 
   return (
-    <div className="estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))] md:max-w-5xl md:px-4 md:pt-4">
-      <div className="app-cielo cielo-limpio px-5 pb-11 pt-5 md:rounded-t-[28px] md:px-6 md:pt-6">
+    <div className="estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))] pagina-compu">
+      <div className="app-cielo cielo-limpio cielo-franja px-5 pb-11 pt-5 md:pt-6">
         <NubesCielo nubes={[{ forma: "a", ancho: 250, pos: { right: -56, top: 44 } }]} />
         {onVolver && (
           <button
@@ -82,7 +82,7 @@ export default function FichaSuave({
         <div aria-hidden className="mt-4 h-8" />
       </div>
 
-      <div className="hoja -mt-7 flex-1 px-5 pb-10 pt-[18px] md:px-6">
+      <div className="hoja hoja-grilla -mt-7 flex-1 px-5 pb-10 pt-[18px] md:flex-none md:px-6">
         <div className="perfil-foto absolute left-5 top-[-60px] z-[2] md:left-6">
           {conFoto ? (
             // eslint-disable-next-line @next/next/no-img-element -- foto chica (108 px) de Cloudinary, no amerita next/image
