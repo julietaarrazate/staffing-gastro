@@ -25,6 +25,7 @@ import {
   ordenMasAdelante,
   paraAtender,
   proximoTurno,
+  ultimoTurno,
   resumenPanel,
   tituloDelDia,
   turnosEnLaVista,
@@ -40,6 +41,7 @@ import MasAdelante, { type FilaFutura } from "@/components/MasAdelante";
 import { CLASE_TONO, TONO_ESTADO } from "@/components/worker/TurnoSuave";
 import TurnoPanel from "@/components/employer/TurnoPanel";
 import CieloPanel from "@/components/employer/CieloPanel";
+import TarjetaSemana from "@/components/employer/TarjetaSemana";
 import ShiftActions from "@/components/ShiftActions";
 import AIAssistantBar from "@/components/AIAssistantBar";
 import PerfilFaltanteCard from "@/components/PerfilFaltanteCard";
@@ -152,6 +154,44 @@ function mayBeOnTheWay(shift: Shift, now: number): boolean {
   if (shift.en_route_at != null) return true;
   const start = new Date(shift.start_at).getTime();
   return now >= start - 2 * HOUR_MS && now <= start + 2 * HOUR_MS;
+}
+
+/**
+ * El vacío del Panel («Nada en esta semana», «Nada el martes 17»). En el
+ * celular, el dibujo arriba y el título centrados; en tablet, compacto (el
+ * dibujo al lado de la frase); desde `lg` (ADR-0032, revisión del 2026-11-30)
+ * compuesto: centrado en su columna, con aire arriba y abajo, el dibujo
+ * grande, el título, una frase de 68ch como mucho y las acciones (`children`).
+ */
+function VacioPanel({
+  testId,
+  role,
+  titulo,
+  frase,
+  fraseTestId,
+  children,
+}: {
+  testId: string;
+  role?: "status";
+  titulo: string;
+  frase?: string | null;
+  fraseTestId?: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div data-testid={testId} role={role} className="vacio-semana vacio-semana-compu vacio-compuesto">
+      <DibujoAlmanaque />
+      <div className="min-w-0">
+        <p className="vacio-titulo text-body font-semibold text-ink">{titulo}</p>
+        {frase && (
+          <p className="mt-1 hidden max-w-[68ch] text-sm text-ink-soft md:block" data-testid={fraseTestId}>
+            {frase}
+          </p>
+        )}
+        {children}
+      </div>
+    </div>
+  );
 }
 
 function MyShiftsPanel() {
@@ -555,6 +595,7 @@ function MyShiftsPanel() {
   // de la hoja salen de los mismos turnos que ya se cargan, sin pedidos nuevos.
   const semanaCard = cargado ? estaSemana(shifts, semana, now) : null;
   const proximo = cargado ? proximoTurno(shifts, now) : null;
+  const ultimo = cargado && !proximo ? ultimoTurno(shifts, now) : null;
   const porAtender = cargado ? paraAtender(shifts) : [];
 
   return (
@@ -571,8 +612,6 @@ function MyShiftsPanel() {
         titulo={titulo}
         conAcciones={!loading && !sinPerfil}
         vacio={cargado && shifts.length === 0}
-        semana={semanaCard}
-        rotuloSemana={semanaOffset === 0 ? "Esta semana" : "Esa semana"}
         tira={
           cargado && shifts.length > 0 ? (
             <div data-tour="shifts-tira">
@@ -600,18 +639,32 @@ function MyShiftsPanel() {
       />
 
       {/* La hoja sube 28 px sobre el cielo y lleva todo lo que se toca. En la
-          compu (ADR-0032, «tablero») mide la grilla y, desde `lg`, se parte en
-          12: 8 columnas para los turnos y 4 para el campo del asistente, lo
-          que hay que atender y los atajos. */}
+          compu (ADR-0032, «tablero»; revisión del 2026-11-30) mide la grilla
+          y, desde `lg`, se parte en 12: 8 columnas para los turnos y 4 para el
+          costado, en este orden: la tarjeta «Esta semana», el campo del
+          asistente, lo que hay que atender y los atajos. El orden del DOM es
+          el del celular y la tablet; las filas de la grilla lo acomodan. */}
       <div className="hoja hoja-grilla -mt-7 flex-1 px-4 pb-10 pt-5 md:flex-none md:px-6 md:pb-8 md:pt-6 2xl:px-8">
-      <div className="lg:grid lg:grid-cols-12 lg:grid-rows-[auto_auto_1fr] lg:items-start lg:gap-x-6 2xl:gap-x-8">
+      <div className="lg:grid lg:grid-cols-12 lg:grid-rows-[auto_auto_auto_auto_1fr] lg:items-start lg:gap-x-6 2xl:gap-x-8">
       {/* Arriba, sólo lo que se hace desde acá (2026-09-28, diagnóstico de
           sobrecarga): Publicar y Evento (en el cielo) y el asistente. En la
           compu pasa a la columna de la derecha. */}
       {!sinPerfil && (
-        <div className="panel-asistente lg:col-span-4 lg:col-start-9 lg:row-start-1">
+        <div className={`panel-asistente lg:col-span-4 lg:col-start-9 lg:row-start-2 ${semanaCard ? "lg:mt-6" : ""}`}>
           <AIAssistantBar />
         </div>
+      )}
+
+      {/* «Esta semana» (desde `md`): arriba de la lista en tablet y arriba del
+          costado en la compu. Antes iba de vidrio en el cielo. */}
+      {semanaCard && (
+        <TarjetaSemana
+          semana={semanaCard}
+          rotulo={semanaOffset === 0 ? "Esta semana" : "Esa semana"}
+          vacio={shifts.length === 0}
+          now={now}
+          className="mt-4 hidden md:block lg:col-span-4 lg:col-start-9 lg:row-start-1 lg:mt-0"
+        />
       )}
 
       {/* «Para atender» (desde `md`): lo que urge va antes que la lista, también
@@ -620,7 +673,7 @@ function MyShiftsPanel() {
         <section
           data-testid="panel-para-atender"
           aria-label="Para atender"
-          className="tarjeta-suave mb-6 hidden p-4 md:block lg:col-span-4 lg:col-start-9 lg:row-start-2 lg:mb-6 lg:mt-6 2xl:p-5"
+          className="tarjeta-suave mb-6 hidden p-4 md:mt-4 md:block lg:col-span-4 lg:col-start-9 lg:row-start-3 lg:mb-0 lg:mt-6 2xl:p-5"
         >
           <h2 className="titulo-seccion mb-2 px-2">
             Para atender
@@ -643,7 +696,7 @@ function MyShiftsPanel() {
         </section>
       )}
 
-      <div className="min-w-0 lg:col-span-8 lg:col-start-1 lg:row-span-3 lg:row-start-1">
+      <div className="min-w-0 lg:col-span-8 lg:col-start-1 lg:row-span-5 lg:row-start-1">
       {sinPerfil && !loading && (
         <PerfilFaltanteCard
           title="Te falta completar tu comercio"
@@ -658,25 +711,21 @@ function MyShiftsPanel() {
 
       {/* El primer día (maqueta `C-Panel-vacio`): la acción está en el cielo
           («Publicar turno», el ámbar) y la hoja cuenta qué va a pasar, en
-          tres pasos. En la compu, antes, el vacío compacto con su dibujo. */}
+          tres pasos. En la compu, antes, el vacío con su dibujo (compacto en
+          tablet, compuesto desde `lg`). */}
       {!loading && !error && !sinPerfil && shifts.length === 0 && (
         <>
           <div className="hidden md:block">
-            <div data-testid="panel-vacio-compu" className="vacio-semana vacio-semana-compu">
-              <DibujoAlmanaque />
-              <div>
-                <p className="text-body font-semibold text-ink">Nada en esta semana</p>
-                <p className="mt-1 text-sm text-ink-soft">Cuando publiques un turno, lo vas a ver acá.</p>
-                {/* La acción principal de la pantalla: en la compu el cielo ya no
-                    lleva «Publicar turno» (el «+» de la barra es un lugar fijo). */}
-                <Link
-                  href="/shifts/new"
-                  className="boton-relieve mt-4 inline-flex min-h-[52px] items-center justify-center gap-1.5 bg-primary px-6 text-body font-bold text-night"
-                >
-                  <PlusIcon size={18} /> Publicar turno
-                </Link>
-              </div>
-            </div>
+            <VacioPanel testId="panel-vacio-compu" titulo="Nada en esta semana" frase="Cuando publiques un turno, lo vas a ver acá.">
+              {/* La acción principal de la pantalla: en la compu el cielo ya no
+                  lleva «Publicar turno» (el «+» de la barra es un lugar fijo). */}
+              <Link
+                href="/shifts/new"
+                className="boton-relieve mt-4 inline-flex min-h-[52px] items-center justify-center gap-1.5 bg-primary px-6 text-body font-bold text-night lg:mt-6"
+              >
+                <PlusIcon size={18} /> Publicar turno
+              </Link>
+            </VacioPanel>
           </div>
         <section className="mt-7" data-testid="panel-primer-dia">
           <h2 className="titulo-seccion">Así sale un turno</h2>
@@ -740,17 +789,49 @@ function MyShiftsPanel() {
               (auditoría visual 2026-09-24, A3). Ahora dos familias de un
               turno cada una comparten fila, cada una con su título. */}
           {vistos.length === 0 && (
-            <div data-testid="dia-vacio" role="status" className="vacio-semana vacio-semana-compu">
-              <DibujoAlmanaque />
-              <div>
-                <p className="text-body font-semibold text-ink">{dia ? `Nada el ${diaEnPalabras(dia)}` : "Nada en esta semana"}</p>
-                {proximo && (
-                  <p className="mt-1 hidden text-sm text-ink-soft md:block" data-testid="dia-vacio-proximo">
-                    El próximo turno es {formatShiftStartPhrase(proximo.start_at)} · {SKILL_LABELS[proximo.position]}.
-                  </p>
-                )}
-              </div>
-            </div>
+            // Desde `lg` (ADR-0032, revisión del 2026-11-30) el vacío se
+            // compone en su columna: el dibujo grande, el título, qué viene
+            // (o qué fue) y, con la semana entera vacía, las acciones. En el
+            // celular y la tablet sigue el de siempre.
+            <VacioPanel
+              testId="dia-vacio"
+              role="status"
+              titulo={dia ? `Nada el ${diaEnPalabras(dia)}` : "Nada en esta semana"}
+              frase={
+                proximo
+                  ? `Tu próximo turno es ${formatShiftStartPhrase(proximo.start_at, now)} · ${SKILL_LABELS[proximo.position]}.`
+                  : ultimo
+                    ? `Tu último turno fue ${formatShiftStartPhrase(ultimo.start_at, now)} · ${SKILL_LABELS[ultimo.position]}.`
+                    : null
+              }
+              fraseTestId="dia-vacio-proximo"
+            >
+              {!dia && (
+                <div className="mt-6 hidden flex-wrap items-center justify-center gap-3 lg:flex" data-testid="dia-vacio-acciones">
+                  {/* Un solo ámbar: si el cielo ya pide «Elegir a quién va», éste va suave. */}
+                  <Link
+                    href="/shifts/new"
+                    className={`inline-flex min-h-[52px] items-center justify-center gap-1.5 px-6 text-body font-bold ${
+                      resumen?.elegir ? "tecla atajo-tecla" : "boton-relieve bg-primary text-night"
+                    }`}
+                  >
+                    <PlusIcon size={18} /> Publicar turno
+                  </Link>
+                  {futuros.length > 0 && (
+                    <button
+                      type="button"
+                      // Al día del próximo turno (el más cercano: «Más adelante» va
+                      // ordenado con los que buscan personal primero), aunque esté a
+                      // varias semanas.
+                      onClick={() => irADia(futuros.reduce((a, b) => (b.clave < a.clave ? b : a)).clave)}
+                      className="tecla atajo-tecla cursor-pointer px-6"
+                    >
+                      Ver el próximo turno
+                    </button>
+                  )}
+                </div>
+              )}
+            </VacioPanel>
           )}
           <div
             data-testid="shifts-panel-list"
@@ -803,7 +884,7 @@ function MyShiftsPanel() {
       {!loading && !sinPerfil && (
         <nav
           aria-label="Atajos"
-          className="mt-8 hidden grid-cols-[repeat(auto-fit,minmax(10.5rem,1fr))] gap-3 md:grid lg:col-span-4 lg:col-start-9 lg:row-start-3 lg:mt-6"
+          className="mt-8 hidden grid-cols-[repeat(auto-fit,minmax(10.5rem,1fr))] gap-3 md:grid lg:col-span-4 lg:col-start-9 lg:row-start-4 lg:mt-6"
         >
           <Link href="/shifts/new-event" className="tecla atajo-tecla">
             <CalendarPlusIcon size={18} /> Publicar evento

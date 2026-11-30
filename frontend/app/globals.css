@@ -3991,7 +3991,9 @@ body:has([data-landing]) main {
     padding: 8px 0 0;
     text-align: left;
   }
-  :root .vacio-semana-compu svg {
+  /* Sólo el dibujo (hijo directo): con `svg` a secas el «+» de «Publicar
+     turno» del vacío también medía 112 px (visto el 2026-11-30). */
+  :root .vacio-semana-compu > svg {
     flex: none;
     width: 112px;
     height: auto;
@@ -4024,6 +4026,37 @@ body:has([data-landing]) main {
   }
   :root .atajo-tecla:hover {
     background: var(--suave-campo);
+  }
+}
+/* Revisión del 2026-11-30 (ADR-0032, Julieta: «mal distribuidas»): desde
+   `lg` el título del cielo mide lo mismo que el de las demás pantallas
+   (`.titulo-pantalla`), y el vacío se compone en su columna de 8: centrado,
+   con aire arriba y abajo, el dibujo grande, el título, la frase y las
+   acciones. En tablet sigue el vacío compacto. */
+@media (min-width: 1024px) {
+  :root .panel-titulo-compu {
+    font-size: var(--text-pantalla);
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+  }
+  :root .vacio-compuesto {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    padding: 64px 0;
+    text-align: center;
+  }
+  :root .vacio-compuesto > svg {
+    width: 120px;
+  }
+  :root .vacio-compuesto .vacio-titulo {
+    font-size: 1.125rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+  :root .vacio-compuesto p {
+    margin-inline: auto;
   }
 }
 
@@ -4178,6 +4211,22 @@ body:has([data-landing]) main {
   -webkit-line-clamp: 2;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+/* Mi comercio en la compu (ADR-0032, revisión del 2026-11-30): «A cargo» va
+   en una tarjeta suave debajo de los accesos (suelto se leía como un renglón
+   perdido) y los textos de la verificación, en ancho de lectura. */
+@media (min-width: 768px) {
+  :root .perfil-a-cargo {
+    padding: 16px 20px;
+    border-radius: 20px;
+    background: var(--color-card);
+    box-shadow: var(--suave-sombra);
+  }
+  /* Una sola medida para el párrafo y la nota chica (36 rem: unos 75
+     caracteres del párrafo): con 68ch cada uno, la nota quedaba más angosta. */
+  :root .perfil-verificacion p {
+    max-width: 36rem;
+  }
 }
 /* La reputación: el número más grande de la hoja. */
 .perfil-numero {

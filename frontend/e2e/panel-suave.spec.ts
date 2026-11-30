@@ -217,7 +217,19 @@ test("en la compu los turnos van en una columna, con lugar para el horario en un
   expect(cajas[1].y).toBeGreaterThan(cajas[0].y + cajas[0].height - 1);
   expect(cajas[2].y).toBeGreaterThan(cajas[1].y + cajas[1].height - 1);
   expect(cajas[0].width).toBeGreaterThan(600);
-  // «Evento» va junto a «Marchando», no flotando en el medio del cielo.
+  // ADR-0032, revisión del 2026-11-30 (R1): desde `lg` el cielo no lleva el
+  // chip «Evento» (antes junto a «Marchando»): está en los atajos de la hoja.
+  const cielo = page.getByTestId("panel-cielo");
+  await expect(cielo.getByText("Marchando")).toBeVisible();
+  await expect(cielo.getByRole("link", { name: "Evento" })).toBeHidden();
+  await expect(page.getByRole("navigation", { name: "Atajos" }).getByRole("link", { name: "Publicar evento" })).toBeVisible();
+});
+
+// En tablet (900) el chip «Evento» sigue junto a «Marchando», no flotando en el medio del cielo.
+test("en tablet «Evento» va junto a «Marchando»", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 900 });
+  await panel(page, [shift("a", "publicado", "mozo", { pending_applicants_count: 1, ...HOY })]);
+  await page.goto("/shifts");
   const cielo = page.getByTestId("panel-cielo");
   const marchando = (await cielo.getByText("Marchando").boundingBox())!;
   const evento = (await cielo.getByRole("link", { name: "Evento" }).boundingBox())!;

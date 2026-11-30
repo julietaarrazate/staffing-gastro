@@ -221,6 +221,16 @@ export function proximoTurno(shifts: Shift[], ahora: Date = new Date()): Shift |
   );
 }
 
+/**
+ * El último turno que ya empezó (sin cancelados ni borradores): el vacío del
+ * Panel en la compu lo nombra cuando no hay ninguno por delante («Tu último
+ * turno fue …»). `null` si no hay.
+ */
+export function ultimoTurno(shifts: Shift[], ahora: Date = new Date()): Shift | null {
+  const pasados = shifts.filter((s) => cuentaParaElDia(s) && new Date(s.start_at).getTime() < ahora.getTime()).sort(porInicio);
+  return pasados[pasados.length - 1] ?? null;
+}
+
 export function estaSemana(shifts: Shift[], dias: DiaSemana[], ahora: Date = new Date()): EstaSemana {
   const delaSemana = turnosEnLaVista(shifts, dias, null, ahora).filter(cuentaParaElDia);
   const proximo = delaSemana.length > 0 ? null : proximoTurno(shifts, ahora);

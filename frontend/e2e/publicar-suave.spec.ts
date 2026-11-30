@@ -174,8 +174,9 @@ test("en la compu, el último paso no repite la tarjeta del turno: queda sólo l
   const vista = page.getByRole("region", { name: "Vista previa del turno" });
   await expect(vista.getByText("$48.000")).toBeVisible();
   // ADR-0032: cielo de borde a borde, hoja de la grilla (x=48) y, adentro, el
-  // formulario en 7 columnas (640 px como mucho) con la vista previa en 5 a la
-  // derecha, pegada arriba al bajar.
+  // formulario en 7 columnas con la vista previa en 5 a la derecha, pegada
+  // arriba al bajar. ADR-0032, revisión del 2026-11-30 (R6): el formulario
+  // ocupa sus 7 columnas enteras (antes 640 px como mucho, con un hueco).
   const cielo = await page.locator(".cielo-franja").boundingBox();
   expect(cielo!.x).toBe(0);
   expect(cielo!.width).toBe(1440);
@@ -184,8 +185,9 @@ test("en la compu, el último paso no repite la tarjeta del turno: queda sólo l
   expect(hoja!.width).toBe(1440 - 96);
   const caja = await vista.boundingBox();
   const campoForm = await page.getByRole("button", { name: "Publicar turno" }).boundingBox();
-  expect(campoForm!.width).toBeLessThanOrEqual(640);
+  expect(campoForm!.width).toBeGreaterThan(640);
   expect(caja!.x).toBeGreaterThan(campoForm!.x + campoForm!.width);
+  expect(caja!.x - (campoForm!.x + campoForm!.width)).toBeLessThanOrEqual(40);
   expect(caja!.x + caja!.width).toBeLessThanOrEqual(hoja!.x + hoja!.width);
   expect(await vista.evaluate((el) => getComputedStyle(el.parentElement!).position)).toBe("sticky");
   const sobra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -204,7 +206,9 @@ test("en la compu, publicar evento suma un resumen al costado y el formulario qu
   await expect(resumen.getByText("1 × Mozo/a")).toBeVisible();
   await expect(resumen.getByText("Total en pagos: $30.000")).toBeVisible();
   // ADR-0032: cielo de borde a borde, hoja de la grilla (x=48) y el resumen
-  // en las 5 columnas de la derecha, pegado arriba al bajar.
+  // en las 5 columnas de la derecha, pegado arriba al bajar. ADR-0032,
+  // revisión del 2026-11-30 (R6): el formulario ocupa sus 7 columnas, sin el
+  // tope de 640 que dejaba un hueco antes del resumen.
   const cielo = await page.locator(".cielo-franja").boundingBox();
   expect(cielo!.x).toBe(0);
   expect(cielo!.width).toBe(1440);
@@ -214,8 +218,9 @@ test("en la compu, publicar evento suma un resumen al costado y el formulario qu
   expect(hoja!.width).toBe(1440 - 96);
   await expect(page.getByLabel("Nombre del evento")).toBeVisible();
   const campo = await page.getByLabel("Nombre del evento").boundingBox();
-  expect(campo!.width).toBeLessThanOrEqual(640);
+  expect(campo!.width).toBeGreaterThan(640);
   expect(lado!.x).toBeGreaterThan(campo!.x + campo!.width);
+  expect(lado!.x - (campo!.x + campo!.width)).toBeLessThanOrEqual(40);
   expect(lado!.x + lado!.width).toBeLessThanOrEqual(hoja!.x + hoja!.width);
   expect(await resumen.locator("> div").evaluate((el) => getComputedStyle(el).position)).toBe("sticky");
   const sobra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

@@ -21,12 +21,15 @@ export default function EmptyState({
   subtitle,
   primaryAction,
   secondaryAction,
+  className = "",
 }: {
   icon?: ReactNode;
   title: string;
   subtitle?: string;
   primaryAction?: { label: string; onClick: () => void };
   secondaryAction?: { label: string; onClick: () => void };
+  /** Clases de más para el contenedor (p. ej. el ancho en la compu). */
+  className?: string;
 }) {
   const reducedMotion = useReducedMotion();
   return (
@@ -34,7 +37,7 @@ export default function EmptyState({
       initial={reducedMotion ? false : { opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={reducedMotion ? { duration: 0 } : MOTION_UI}
-      className="mx-auto mt-10 flex max-w-xs flex-col items-center px-6 text-center"
+      className={`mx-auto mt-10 flex max-w-xs flex-col items-center px-6 text-center ${className}`}
     >
       <div className="relative">
         <div className="empty-state-icono flex h-24 w-24 items-center justify-center rounded-[28px] bg-[var(--dibujo-cielo)] text-primary-text">

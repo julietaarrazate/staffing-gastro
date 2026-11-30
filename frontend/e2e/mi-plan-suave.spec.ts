@@ -160,10 +160,11 @@ test("en la compu los tres planes van lado a lado, dentro del marco; en el celul
 });
 
 // ADR-0032 (2026-11-30): Mi plan en la grilla de la compu. Cielo de borde a
-// borde, hoja alineada al logo de la barra (x=48), los tres planes lado a lado
-// de 400 px como mucho y centrados en la hoja; el estado del plan, en ancho de
-// lectura a la izquierda.
-test("en la compu (1440 px) el cielo va de borde a borde, la hoja mide la grilla y los planes van centrados de a 400 px", async ({ page }) => {
+// borde, hoja alineada al logo de la barra (x=48). ADR-0032, revisión del
+// 2026-11-30: los tres planes, de 4 columnas cada uno, ocupan el ancho de la
+// hoja (ya no 400 px centrados) y «Tu plan» es una franja del mismo ancho
+// encima (bordes compartidos, R3).
+test("en la compu (1440 px) el cielo va de borde a borde, la hoja mide la grilla y los planes ocupan el ancho, con la franja de «Tu plan» encima", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await miPlan(page, "suscripcion_comercio");
   const cielo = (await page.locator(".cielo-franja").boundingBox())!;
@@ -179,19 +180,20 @@ test("en la compu (1440 px) el cielo va de borde a borde, la hoja mide la grilla
     })
   );
   expect(planes).toHaveLength(3);
-  for (const p of planes) expect(p.w).toBeLessThanOrEqual(400);
+  expect(Math.max(...planes.map((p) => p.w)) - Math.min(...planes.map((p) => p.w))).toBeLessThan(2);
   expect(Math.max(...planes.map((p) => p.y)) - Math.min(...planes.map((p) => p.y))).toBeLessThan(2);
   const izq = planes[0].x;
   const der = planes[2].x + planes[2].w;
   expect(Math.abs(izq - hoja.x - (hoja.x + hoja.width - der))).toBeLessThanOrEqual(2);
   const estado = (await page.locator(".hoja .tarjeta-suave").first().boundingBox())!;
-  expect(estado.width).toBeLessThanOrEqual(672);
+  expect(Math.abs(estado.x - izq)).toBeLessThanOrEqual(1);
+  expect(Math.abs(estado.x + estado.width - der)).toBeLessThanOrEqual(1);
   const sobra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(sobra).toBeLessThanOrEqual(0);
 });
 
 for (const [ancho, tema] of [[1024, "light"], [1920, "light"], [1440, "dark"]] as const) {
-  test(`Mi plan a ${ancho} px (${tema}): cielo de borde a borde, hoja de la grilla, planes de 400 px como mucho`, async ({ page }) => {
+  test(`Mi plan a ${ancho} px (${tema}): cielo de borde a borde, hoja de la grilla, los tres planes del mismo ancho a lo ancho de la hoja`, async ({ page }) => {
     await page.setViewportSize({ width: ancho, height: 900 });
     await miPlan(page, "suscripcion_comercio", {}, tema);
     const margen = ancho >= 1920 ? 64 : ancho >= 1440 ? 48 : 32;
@@ -201,8 +203,11 @@ for (const [ancho, tema] of [[1024, "light"], [1920, "light"], [1440, "dark"]] a
     const hoja = (await page.locator(".hoja").boundingBox())!;
     expect(hoja.x).toBe(margen);
     expect(hoja.width).toBe(ancho - 2 * margen);
+    // ADR-0032, revisión del 2026-11-30: de 4 columnas cada uno (antes, 400 px como mucho).
     const planes = await page.locator("#planes .tarjeta-suave").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
-    for (const w of planes) expect(w).toBeLessThanOrEqual(400);
+    expect(planes).toHaveLength(3);
+    expect(Math.max(...planes) - Math.min(...planes)).toBeLessThan(2);
+    expect(planes[0] * 3).toBeGreaterThan(hoja.width - 2 * 24 - 2 * 32 - 4);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });
 }

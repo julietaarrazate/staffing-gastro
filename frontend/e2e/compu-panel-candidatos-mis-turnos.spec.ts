@@ -37,7 +37,7 @@ async function panel(page: Page, turnos: unknown[], ancho = 1440, tema?: "light"
   await page.route("**/api/v1/shifts/me", (r) => r.fulfill(json(turnos)));
 }
 
-test("Panel a 1440: cielo de borde a borde, 8 + 4 columnas y la tarjeta «Esta semana»", async ({ page }) => {
+test("Panel a 1440: cielo de borde a borde, 8 + 4 columnas y la tarjeta «Esta semana» en el costado", async ({ page }) => {
   await panel(page, [
     shift("s1", "publicado", "mozo", { pending_applicants_count: 4, ...HOY }),
     shift("s2", "confirmado", "bartender", { worker_name: "Camila Rojas", ...HOY }),
@@ -65,10 +65,17 @@ test("Panel a 1440: cielo de borde a borde, 8 + 4 columnas y la tarjeta «Esta s
   await expect(semana.getByTestId("panel-semana-turnos")).toHaveText("3");
   await expect(semana.getByTestId("panel-semana-cubiertos")).toHaveText("1");
   await expect(semana.getByTestId("panel-semana-por-cubrir")).toHaveText("2");
+  // ADR-0032, revisión del 2026-11-30: la tira va a lo ancho de las 12
+  // columnas del cielo (los bordes de la hoja) y la tarjeta «Esta semana» sale
+  // del cielo: es la primera del costado de la hoja, arriba del asistente.
   const tira = await box(page, '[data-testid="semana-tira"]');
   const sem = await box(page, '[data-testid="panel-semana"]');
-  expect(tira.x + tira.width).toBeLessThanOrEqual(sem.x);
-  expect(tira.width).toBeGreaterThan(800);
+  expect(Math.abs(tira.x - hoja.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(tira.x + tira.width - (hoja.x + hoja.width))).toBeLessThanOrEqual(1);
+  expect(sem.y).toBeGreaterThan(hoja.y);
+  expect(sem.x).toBeGreaterThanOrEqual(lista.x + lista.width);
+  expect(Math.abs(sem.x - asist.x)).toBeLessThanOrEqual(1);
+  expect(sem.y + sem.height).toBeLessThanOrEqual(asist.y);
   // «Publicar turno» sólo en la barra; «Para atender» lleva a Candidatos.
   await expect(page.getByTestId("panel-cielo").getByRole("link", { name: "Publicar turno" })).toHaveCount(0);
   const atender = page.getByTestId("panel-para-atender");
@@ -79,11 +86,12 @@ test("Panel a 1440: cielo de borde a borde, 8 + 4 columnas y la tarjeta «Esta s
   await sinScrollLateral(page);
 });
 
-test("Panel a 1440, semana vacía: el vacío compacto con el próximo turno (y sin «Para atender»)", async ({ page }) => {
+test("Panel a 1440, semana vacía: el vacío compuesto con el próximo turno (y sin «Para atender»)", async ({ page }) => {
   await panel(page, [shift("s9", "publicado", "mozo", { start_at: isoDesdeJueves(12, "20:00"), end_at: isoDesdeJueves(13, "01:00") })]);
   await page.goto("/shifts");
   await expect(page.getByTestId("dia-vacio")).toContainText("Nada en esta semana");
-  await expect(page.getByTestId("dia-vacio-proximo")).toContainText("El próximo turno es");
+  // ADR-0032, revisión del 2026-11-30: la frase habla de vos («Tu próximo turno es …»).
+  await expect(page.getByTestId("dia-vacio-proximo")).toContainText("Tu próximo turno es");
   await expect(page.getByTestId("panel-semana-vacia")).toContainText("Próximo turno:");
   await expect(page.getByTestId("panel-para-atender")).toHaveCount(0);
   await sinScrollLateral(page);
@@ -182,9 +190,13 @@ for (const ancho of [1024, 1920]) {
     const lista = await box(page, '[data-testid="shifts-panel-list"]');
     const asist = await box(page, ".panel-asistente");
     expect(lista.x + lista.width).toBeLessThanOrEqual(asist.x);
+    // ADR-0032, revisión del 2026-11-30: la tira a todo el ancho del cielo y
+    // la tarjeta «Esta semana» en el costado de la hoja.
     const sem = await box(page, '[data-testid="panel-semana"]');
     const tira = await box(page, '[data-testid="semana-tira"]');
-    expect(tira.x + tira.width).toBeLessThanOrEqual(sem.x);
+    expect(Math.abs(tira.width - hoja.width)).toBeLessThanOrEqual(1);
+    expect(sem.x).toBeGreaterThanOrEqual(lista.x + lista.width);
+    expect(sem.y).toBeGreaterThan(hoja.y);
     await sinScrollLateral(page);
   });
 }
@@ -224,7 +236,7 @@ async function contraste(page: Page, selector: string): Promise<number> {
 }
 
 for (const tema of ["light", "dark"] as const) {
-  test(`Panel a 1440 (${tema}): la tarjeta de vidrio y la cuenta de la tira se leen (contraste ≥ 4,5)`, async ({ page }) => {
+  test(`Panel a 1440 (${tema}): la tarjeta «Esta semana» y la cuenta de la tira se leen (contraste ≥ 4,5)`, async ({ page }) => {
     await panel(page, [shift("s1", "publicado", "mozo", { pending_applicants_count: 4, ...HOY }), shift("s2", "confirmado", "bartender", { worker_name: "Camila", ...HOY })], 1440, tema);
     await page.goto("/shifts");
     await expect(page.getByTestId("panel-semana")).toBeVisible();

@@ -172,7 +172,7 @@ export default function PerfilComercio() {
                 nota baja al final de la columna. Es una sola tarjeta que
                 cambia de orden, no dos: montarla en dos lugares la hacía
                 saltar y pedir dos veces el estado (revisión del 2026-11-21). */}
-            <div className={`caja-suave ${verificado ? "order-last" : ""}`}>
+            <div className={`caja-suave perfil-verificacion ${verificado ? "order-last" : ""}`}>
               <BusinessVerificationCard onVerifiedChange={setVerificado} />
             </div>
 
@@ -189,8 +189,9 @@ export default function PerfilComercio() {
             </FilasSuaves>
 
             {/* Quién está a cargo: el nombre de la cuenta (se edita acá) y su
-                mail. Lo ve quien trabaja como «A cargo de …». */}
-            <div className="px-1">
+                mail. Lo ve quien trabaja como «A cargo de …». En la compu, en
+                una tarjeta suave (`.perfil-a-cargo`). */}
+            <div className="perfil-a-cargo px-1">
               <p className="text-caption font-semibold text-ink-soft">A cargo</p>
               <EditableName className="text-fila font-semibold text-ink" />
               <p className="truncate text-sm text-ink-soft">{user?.email}</p>
