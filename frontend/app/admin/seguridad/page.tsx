@@ -136,7 +136,7 @@ export default function AdminSecurityPage() {
   }
 
   return (
-    <div className="max-w-xl">
+    <div className="max-w-[640px]">
       <AdminHeading
         title="Seguridad"
         subtitle="Verificación en dos pasos: además de la contraseña, un código de tu celular."

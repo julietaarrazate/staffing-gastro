@@ -205,7 +205,7 @@ export default function IdentityReviewQueue() {
 
   if (loading) {
     return (
-      <div className="mt-2 grid gap-3 md:grid-cols-2">
+      <div className="mt-2 grid gap-3 md:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(360px,1fr))]">
         <ReviewCardSkeleton />
         <ReviewCardSkeleton />
       </div>
@@ -227,7 +227,7 @@ export default function IdentityReviewQueue() {
   }
 
   return (
-    <div className="mt-2 grid gap-3 md:grid-cols-2">
+    <div className="mt-2 grid gap-3 md:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(360px,1fr))]">
       {claims.map((claim) => (
         <div key={claim.claim_id} className="tarjeta-suave min-w-0 p-5">
           <div className="flex items-center gap-3">

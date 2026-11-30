@@ -179,3 +179,34 @@ test.describe("en la compu (1440 px)", () => {
     expect(menu.x + menu.width).toBeLessThan(a.x);
   });
 });
+
+// ADR-0032 (tablero): a 1440 px el cielo va de borde a borde, la hoja mide la
+// grilla (x=48, ancho 1344), el menú es una columna de 240 px a la izquierda
+// y el contenido ocupa el resto, sin el tope de 72 rem ni scroll de costado.
+for (const [ancho, margen] of [[1440, 48], [1920, 64]] as const) {
+  test(`la admin a ${ancho} px: cielo de borde a borde, hoja en la grilla y menú de 240 px`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 900 });
+    await mock(page);
+    for (const ruta of RUTAS) {
+      await page.goto(ruta);
+      await expect(page.getByRole("navigation", { name: "Secciones del panel" })).toBeVisible();
+      const cielo = (await page.locator(".app-cielo.cielo-franja").boundingBox())!;
+      expect(cielo.x, ruta).toBe(0);
+      expect(cielo.width, ruta).toBe(ancho);
+      const hoja = (await page.locator(".admin-hoja").boundingBox())!;
+      expect(hoja.x, ruta).toBe(margen);
+      expect(hoja.width, ruta).toBe(ancho - 2 * margen);
+      const menu = (await page.getByRole("navigation", { name: "Secciones del panel" }).boundingBox())!;
+      expect(menu.width, ruta).toBeGreaterThanOrEqual(240);
+      expect(menu.width, ruta).toBeLessThanOrEqual(260);
+      expect(menu.x, ruta).toBeLessThanOrEqual(hoja.x + 32);
+      const o = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(o, ruta).toBeLessThanOrEqual(0);
+    }
+    // El contenido llega hasta el margen derecho de la hoja.
+    await page.goto("/admin/personas");
+    const hoja = (await page.locator(".admin-hoja").boundingBox())!;
+    const lista = (await page.locator(".perfil-filas").boundingBox())!;
+    expect(lista.x + lista.width).toBeGreaterThan(hoja.x + hoja.width - 60);
+  });
+}

@@ -260,7 +260,7 @@ export default function AdminLiveShiftsPage() {
             subtitle={EMPTY_TEXT[filter].subtitle}
           />
         ) : (
-          <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2" aria-label="Turnos sin cubrir">
+          <ul className="grid grid-cols-1 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(360px,1fr))]" aria-label="Turnos sin cubrir">
             {board.shifts.map((shift) => (
               <li key={shift.id} className="min-w-0">
                 <LiveShiftCard
