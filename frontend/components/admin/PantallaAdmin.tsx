@@ -50,8 +50,8 @@ export function PantallaAdmin({
   const t = titulo ?? { title: tituloPorDefecto };
   return (
     <TituloCtx.Provider value={ctx}>
-      <div className="estilo-suave admin-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] w-full max-w-[72rem] flex-col md:min-h-[calc(100dvh-var(--chrome-top))] md:px-4 md:pt-4">
-        <div className="app-cielo cielo-limpio px-4 pb-12 pt-4 md:rounded-t-[28px] md:px-6 md:pt-5 print:hidden">
+      <div className="estilo-suave admin-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] w-full max-w-[72rem] flex-col md:min-h-[calc(100dvh-var(--chrome-top))] md:px-4 md:pt-4 pagina-compu">
+        <div className="app-cielo cielo-limpio cielo-franja px-4 pb-12 pt-4 md:pt-5 print:hidden">
           {t.volver ? (
             <Link href={t.volver.href} aria-label={t.volver.label} className="boton-vidrio h-11 w-11">
               <ChevronLeftIcon size={18} />
@@ -64,10 +64,10 @@ export function PantallaAdmin({
           <h1 className="titulo-pantalla mt-3 break-words">{t.title}</h1>
           {t.subtitle && <p className="mt-1 break-words text-sm font-medium">{t.subtitle}</p>}
         </div>
-        <div className="hoja admin-hoja -mt-7 flex-1 px-4 pb-10 pt-6 md:px-6 print:mt-0 print:shadow-none">
-          <div className="md:flex md:gap-8">
+        <div className="hoja hoja-grilla admin-hoja -mt-7 flex-1 md:flex-none px-4 pb-10 pt-6 md:px-6 print:mt-0 print:shadow-none">
+          <div className="md:flex md:gap-8 lg:gap-0">
             {menu}
-            <div className="mt-5 min-w-0 flex-1 md:mt-0">{children}</div>
+            <div className="mt-5 min-w-0 flex-1 md:mt-0 lg:pl-8 2xl:pl-10">{children}</div>
           </div>
         </div>
       </div>

@@ -98,7 +98,7 @@ function PeriodSection({ token }: { token: string | null }) {
           <ErrorBanner message={error} onRetry={load} />
         </div>
       )}
-      <div className="mt-2 grid grid-cols-2 gap-3 lg:grid-cols-3">
+      <div className="mt-2 grid grid-cols-2 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]">
         {!cur || !prev ? (
           !error && Array.from({ length: 7 }, (_, i) => <StatCardSkeleton key={i} />)
         ) : (
@@ -219,7 +219,7 @@ export default function AdminMetricsPage() {
 
       <div className="mt-8">
         <SectionLabel>Usuarios</SectionLabel>
-        <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+        <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]">
           {loading || !stats ? (
             Array.from({ length: 6 }, (_, i) => <StatCardSkeleton key={i} />)
           ) : (
@@ -242,7 +242,7 @@ export default function AdminMetricsPage() {
               datos (sin backfill: sólo cuenta desde que se empezó a medir). */}
           <div className="mt-8">
             <SectionLabel>La promesa de los 10 minutos, desde el principio</SectionLabel>
-            <div className="mt-2 grid grid-cols-2 gap-3">
+            <div className="mt-2 grid grid-cols-2 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]">
               <StatCard
                 label="Tiempo promedio hasta confirmar"
                 value={
@@ -271,7 +271,7 @@ export default function AdminMetricsPage() {
 
           <div className="mt-8">
             <SectionLabel>Métricas de producto</SectionLabel>
-            <div className="mt-2 grid grid-cols-2 gap-3 lg:grid-cols-3">
+            <div className="mt-2 grid grid-cols-2 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]">
               <RateCard
                 label="Turnos asignados (los eligió el comercio)"
                 pct={stats.shift_assignment_rate_pct}
@@ -330,7 +330,7 @@ export default function AdminMetricsPage() {
       {!loading && subscriptionStats && (
         <div className="mt-8">
           <SectionLabel>Suscripciones</SectionLabel>
-          <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]">
             <div className="tarjeta-suave col-span-2 min-w-0 p-5">
               <div className="flex flex-wrap items-center gap-1.5 text-ink-soft">
                 <WalletIcon size={14} />
@@ -354,7 +354,7 @@ export default function AdminMetricsPage() {
             <StatCard label="Comercios" value={subscriptionStats.total_companies} />
             <StatCard label="Cerca del límite" value={subscriptionStats.companies_at_plan_limit} />
           </div>
-          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(360px,1fr))]">
             <div data-testid="eligieron-plan">
             <div className="tarjeta-suave min-w-0 p-5">
               <p className="text-2xl font-extrabold text-ink">

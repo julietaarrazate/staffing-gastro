@@ -32,10 +32,10 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
      asesoría apruebe los textos del final del
      [ADR-0031](./adr/ADR-0031-orden-de-postulantes-y-reconfirmacion.md) y prender
      `RECONFIRMACION_ENABLED` en Render). Editar un turno sin nadie asignado ✅. Puntualidad real (P1) ✅.
-     **Sigue, en este orden:** la app en la compu a todo el ancho
-     ([ADR-0032](./adr/ADR-0032-la-app-en-la-compu-a-todo-el-ancho.md), aceptado el 2026-11-30;
-     grupo 1, la cáscara y las tres pantallas con mapa, en #772; siguen los grupos 2 a 5 de
-     [`ESCRITORIO_PANTALLAS.md`](./planning/ESCRITORIO_PANTALLAS.md)) → proponer un cambio de horario a quien ya está asignado
+     La app en la compu a todo el ancho ✅ (2026-11-30,
+     [ADR-0032](./adr/ADR-0032-la-app-en-la-compu-a-todo-el-ancho.md), #772 a #776: todas las
+     pantallas de los tres roles en la grilla; queda chico en «Queda abierto» del ADR).
+     **Sigue, en este orden:** proponer un cambio de horario a quien ya está asignado
      (la persona acepta o no con un toque; ADR propio) →
      «Mi equipo» (sumar a favoritos al calificar, y que se vea al publicar) → oferta directa
      (el urgente de un toque, P4, y los suplentes; un solo ADR, apagada hasta la opinión de la

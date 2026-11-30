@@ -95,7 +95,7 @@ export default function EncuestaPanel() {
   if (error && !resumen) return <ErrorBanner message={error} onRetry={cargar} />;
   if (!resumen || !lista) {
     return (
-      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]">
         <StatCardSkeleton />
         <StatCardSkeleton />
         <StatCardSkeleton />
@@ -106,7 +106,7 @@ export default function EncuestaPanel() {
   return (
     <div className="mt-5 space-y-8">
       <section aria-label="Resumen de la encuesta">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]">
           <StatCard label="Respuestas en total" value={resumen.total} />
           <StatCard label="De dueños y encargados" value={resumen.deciders} />
           <StatCard label="Con contacto para la beta" value={resumen.with_contact} />
