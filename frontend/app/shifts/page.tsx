@@ -803,7 +803,7 @@ function MyShiftsPanel() {
       {!loading && !sinPerfil && (
         <nav
           aria-label="Atajos"
-          className="mt-8 hidden grid-cols-[repeat(auto-fit,minmax(10.5rem,1fr))] gap-3 md:grid lg:col-span-4 lg:col-start-9 lg:row-start-3 lg:mt-0"
+          className="mt-8 hidden grid-cols-[repeat(auto-fit,minmax(10.5rem,1fr))] gap-3 md:grid lg:col-span-4 lg:col-start-9 lg:row-start-3 lg:mt-6"
         >
           <Link href="/shifts/new-event" className="tecla atajo-tecla">
             <CalendarPlusIcon size={18} /> Publicar evento

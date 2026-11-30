@@ -2329,6 +2329,7 @@ body:has([data-landing]) main {
 @keyframes landingOnda {
   from {
     transform: translate(-50%, -50%) scale(0);
+    opacity: 0.9;
   }
   to {
     transform: translate(-50%, -50%) scale(1);
@@ -3091,6 +3092,7 @@ body:has([data-landing]) main {
 @keyframes storyRing {
   0% {
     transform: translate(-50%, -50%) scale(0.2);
+    opacity: 0.9;
   }
   100% {
     transform: translate(-50%, -50%) scale(1);
