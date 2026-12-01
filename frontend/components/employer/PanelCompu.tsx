@@ -735,16 +735,21 @@ export default function PanelCompu(p: PanelCompuProps) {
       ).length
     : 0;
 
-  // La lista: la semana entera agrupada por día (hoy primero, si tiene
-  // turnos) o, con un día elegido, ese día.
+  // La lista: la semana entera agrupada por día o, con un día elegido, ese
+  // día. Primero hoy, después los días que vienen y al final, bajo «Antes en
+  // la semana», los que ya pasaron (cada tramo en orden).
   const hoyClave = claveDiaArgentina(now);
   const porFecha = [...p.vistos].sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime());
-  const dias = new Map<string, Shift[]>();
-  if (porFecha.some((s) => claveDeVista(s, now) === hoyClave)) dias.set(hoyClave, []);
+  const porDia = new Map<string, Shift[]>();
   for (const s of porFecha) {
     const c = claveDeVista(s, now);
-    dias.set(c, [...(dias.get(c) ?? []), s]);
+    porDia.set(c, [...(porDia.get(c) ?? []), s]);
   }
+  const claves = [...porDia.keys()];
+  const dias = new Map<string, Shift[]>(
+    [...claves.filter((c) => c >= hoyClave), ...claves.filter((c) => c < hoyClave)].map((c) => [c, porDia.get(c)!])
+  );
+  const primerPasado = !p.dia && p.semanaOffset === 0 ? claves.find((c) => c < hoyClave) : undefined;
   const ordenados = [...dias.values()].flat();
   // La primera fila de cada familia lleva `data-family`: el enlace
   // `/shifts?tab=<familia>` (el asistente) baja hasta ahí.
@@ -978,6 +983,11 @@ export default function PanelCompu(p: PanelCompuProps) {
                   <div data-testid="shifts-panel-list">
                     {[...dias.entries()].map(([clave, lista]) => (
                       <div key={clave} className="grupo-dia-compu">
+                        {clave === primerPasado && (
+                          <p className="antes-compu" data-testid="antes-en-la-semana">
+                            Antes en la semana
+                          </p>
+                        )}
                         {!p.dia && (
                           <p className="dia-grupo-compu" data-testid="dia-grupo">
                             {clave === hoyClave ? `Hoy, ${diaEnPalabras(clave)}` : capitalizar(diaEnPalabras(clave))}
@@ -1002,7 +1012,7 @@ export default function PanelCompu(p: PanelCompuProps) {
 
               <div className="costado-compu col-span-4" data-testid="panel-costado">
                 {arriba !== "marcha" && marcha.length > 0 && <EnMarcha shifts={marcha} verTurno={verTurno} />}
-                <Asistente className="flex-1" />
+                <Asistente />
                 {arriba !== "atajos" && <Atajos />}
               </div>
             </>

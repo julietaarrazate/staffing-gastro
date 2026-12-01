@@ -87,12 +87,24 @@ for (const ancho of [1440, 1920]) {
     expect(new Set(indicadores.map(([, y]) => Math.round(y))).size).toBe(1);
     expect(indicadores[0][0]).toBeCloseTo(prota.x, 0);
 
-    // Fila 3: «Esta semana» y su costado terminan a la misma altura.
+    // Fila 3: «Esta semana» y su costado arrancan juntos; el costado va a su
+    // altura (ninguna tarjeta estirada sin contenido) y, con la lista más larga,
+    // no pasa del final de la semana.
     const semana = await box(page, '[data-testid="panel-semana-compu"]');
     const costado = await box(page, '[data-testid="panel-costado"]');
-    const ultimaDelCostado = await page.getByTestId("panel-costado").locator(":scope > *").last().boundingBox();
     expect(Math.abs(semana.y - costado.y)).toBeLessThanOrEqual(1);
-    expect(Math.abs(semana.y + semana.height - (ultimaDelCostado!.y + ultimaDelCostado!.height))).toBeLessThanOrEqual(2);
+    expect(costado.y + costado.height).toBeLessThanOrEqual(semana.y + semana.height + 1);
+    const estiradas = await page.getByTestId("panel-costado").evaluate((c) =>
+      [...c.children].filter((card) => {
+        const cs = getComputedStyle(card);
+        const hijos = [...card.children].map((h) => h.getBoundingClientRect());
+        const contenido = Math.max(...hijos.map((h) => h.bottom)) - Math.min(...hijos.map((h) => h.top));
+        const relleno = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
+        return card.getBoundingClientRect().height > contenido + relleno + 2;
+      }).length
+    );
+    expect(estiradas).toBe(0);
+    await expect(page.getByTestId("panel-costado")).toHaveCSS("position", "sticky");
     // Sin día elegido, la semana entera: los cinco turnos.
     await expect(page.getByTestId("shift-card")).toHaveCount(5);
 
@@ -157,15 +169,22 @@ test("en el celular (390) sigue el cielo con la hoja, sin las tarjetas de la com
   await expect(page.getByTestId("panel-titulo")).toContainText("Hola, Julieta.");
 });
 
-test("a 1440 sin día elegido la semana va entera, agrupada por día con hoy primero; tocar un día filtra y volver a tocarlo suelta", async ({ page }) => {
+test("a 1440 sin día elegido la semana va entera, agrupada por día: hoy, lo que viene y «Antes en la semana»; tocar un día filtra y volver a tocarlo suelta", async ({ page }) => {
   await panel(page, 1440);
-  await expect(page.getByTestId("dia-grupo")).toHaveText(["Hoy, jueves 19", "Lunes 16", "Miércoles 18", "Sábado 21"]);
-  const sabado = page.getByRole("button", { name: /^sábado 21/ });
-  await sabado.click();
+  await expect(page.getByTestId("dia-grupo")).toHaveText(["Hoy, jueves 19", "Sábado 21", "Lunes 16", "Miércoles 18"]);
+  // El rótulo va justo antes del primer día que ya pasó.
+  const antes = await box(page, '[data-testid="antes-en-la-semana"]');
+  const lunes = await box(page, '[data-shift-id="s5"]');
+  const sabado = await box(page, '[data-shift-id="s3"]');
+  expect(antes.y).toBeGreaterThan(sabado.y + sabado.height);
+  expect(antes.y).toBeLessThan(lunes.y);
+  const tecla = page.getByRole("button", { name: /^sábado 21/ });
+  await tecla.click();
   await expect(page.getByTestId("shift-card")).toHaveCount(1);
   await expect(page.locator('[data-shift-id="s3"]')).toBeVisible();
   await expect(page.getByTestId("dia-grupo")).toHaveCount(0);
-  await sabado.click();
+  await expect(page.getByTestId("antes-en-la-semana")).toHaveCount(0);
+  await tecla.click();
   await expect(page.getByTestId("shift-card")).toHaveCount(5);
 });
 
@@ -246,3 +265,10 @@ test("a 1024 la fila más cargada (pastilla, «Calificar», «Marcar como pagado
   await expect(page.locator(".fila-compu-der").first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
+
+for (const [tema, ambar] of [["light", "rgb(180, 83, 9)"], ["dark", "rgb(246, 169, 42)"]] as const) {
+  test(`a 1440 (${tema}) el día marcado lleva el número en ámbar, como la tira del celular`, async ({ page }) => {
+    await panel(page, 1440, tema);
+    await expect(page.locator('[data-dia="2026-11-19"] .dia-compu-numero')).toHaveCSS("color", ambar);
+  });
+}

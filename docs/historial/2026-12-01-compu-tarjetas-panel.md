@@ -14,10 +14,11 @@ postulantes → próximo sin cubrir → en marcha → próximo turno; sin nada p
 vacío con el último turno) y al costado «Para atender» (elegir, cerrar, marcar el pago,
 publicar un borrador; tres y «Ver todo»), o «En marcha» o los atajos si no hay nada. Fila
 2: turnos de la semana, cubiertos, por cubrir y postulantes esperando. Fila 3: «Esta
-semana» con la tira compacta y la semana entera agrupada por día («Hoy, jueves 19»
-primero si tiene turnos; tocar un día filtra y volver a tocarlo suelta), cada turno como
+semana» con la tira compacta y la semana entera agrupada por día (hoy, después los días
+que vienen y al final, bajo «Antes en la semana», los que ya pasaron; tocar un día filtra
+y volver a tocarlo suelta), cada turno como
 fila compacta con el pago y sus extras, y al costado «En marcha», «Pedile a Oído» y
-«Atajos». Todo sale de `GET /shifts/me` y de lo que ya se pedía (la calificación de cada
+«Atajos», a su altura y pegados arriba al bajar (no se estiran con una lista larga). Todo sale de `GET /shifts/me` y de lo que ya se pedía (la calificación de cada
 turno terminado: la fila dice «Calificar» o «Tu calificación» con las estrellas).
 Revisión independiente del mismo día: «Para atender» suma los confirmados ya terminados
 sin la llegada marcada; sin perfil, cargando y error tienen su forma de tarjeta; un

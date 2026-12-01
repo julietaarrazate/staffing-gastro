@@ -4110,10 +4110,15 @@ body:has([data-landing]) main {
     grid-template-columns: repeat(12, minmax(0, 1fr));
     gap: 20px;
   }
+  /* El costado de «Esta semana» va a su altura (no se estira con una lista
+     larga) y queda pegado arriba mientras se recorre la semana. */
   :root .costado-compu {
+    position: sticky;
+    top: calc(var(--chrome-top) + 20px);
     display: flex;
     min-width: 0;
     flex-direction: column;
+    align-self: start;
     gap: 20px;
   }
   /* La tarjeta: blanca (de noche la tarjeta noche), radio 20, borde de 1 px,
@@ -4496,11 +4501,15 @@ body:has([data-landing]) main {
     background: var(--color-card);
     box-shadow: inset 0 0 0 2px var(--color-primary);
   }
+  /* El número en el ámbar de texto de la tira del celular (`#b45309` de día,
+     `#f6a92a` de noche: `--barra-activa`, el mismo par); de noche el aro
+     también va en ese ámbar claro. */
   :root .dia-compu[data-marcado] .dia-compu-numero {
-    color: var(--color-primary-text);
+    color: var(--barra-activa);
   }
   :root:root[data-theme="dark"] .dia-compu[data-marcado] {
     background: var(--suave-campo);
+    box-shadow: inset 0 0 0 2px var(--barra-activa);
   }
   /* Un turno de la semana, compacto: la hora, la barrita del estado, el
      puesto con su línea, la pastilla y las acciones. Si no entra, la pastilla
@@ -4640,6 +4649,17 @@ body:has([data-landing]) main {
   }
   :root .grupo-dia-compu + .grupo-dia-compu {
     margin-top: 18px;
+  }
+  /* Los días que ya pasaron, al final de la semana, separados por una raya. */
+  :root .antes-compu {
+    margin: 6px 0 14px;
+    padding-top: 16px;
+    border-top: 1px solid var(--color-line);
+    font-size: var(--text-label);
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--color-ink-soft);
   }
   /* «Más adelante» y los eventos, dentro de la tarjeta: filas del campo. */
   :root .tarjeta-compu .turno-fila {
