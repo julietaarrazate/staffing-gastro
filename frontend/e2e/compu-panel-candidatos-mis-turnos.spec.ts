@@ -37,7 +37,10 @@ async function panel(page: Page, turnos: unknown[], ancho = 1440, tema?: "light"
   await page.route("**/api/v1/shifts/me", (r) => r.fulfill(json(turnos)));
 }
 
-test("Panel a 1440: cielo de borde a borde, 8 + 4 columnas y la tarjeta «Esta semana» en el costado", async ({ page }) => {
+// ADR-0033 (2026-12-01): desde `lg` el Panel deja el cielo de franja y la hoja
+// (ADR-0032) y va en tarjetas sobre el lienzo. Lo que medía el cielo y la hoja
+// pasa a medir la grilla de tarjetas, alineada a la barra.
+test("Panel a 1440: sin cielo ni hoja, las tarjetas en la grilla de la barra, «Para atender» lleva a Candidatos", async ({ page }) => {
   await panel(page, [
     shift("s1", "publicado", "mozo", { pending_applicants_count: 4, ...HOY }),
     shift("s2", "confirmado", "bartender", { worker_name: "Camila Rojas", ...HOY }),
@@ -45,64 +48,60 @@ test("Panel a 1440: cielo de borde a borde, 8 + 4 columnas y la tarjeta «Esta s
   ]);
   await page.goto("/shifts");
   await expect(page.getByTestId("shifts-panel-list")).toBeVisible();
-  const cielo = await box(page, '[data-testid="panel-cielo"]');
-  expect([cielo.x, cielo.width]).toEqual([0, 1440]);
+  await expect(page.getByTestId("panel-cielo")).toHaveCount(0);
+  await expect(page.locator(".hoja")).toHaveCount(0);
   const logo = await box(page, ".barra-compu .app-ancho a");
-  const hoja = await box(page, ".hoja");
-  expect(hoja.x).toBe(48);
-  expect(hoja.x).toBe(logo.x);
-  expect(hoja.width).toBe(1440 - 96);
-  // Los turnos en una columna de 8 y la derecha de 4 (con la separación de 32 px).
-  const lista = await box(page, '[data-testid="shifts-panel-list"]');
-  const asist = await box(page, ".panel-asistente");
-  expect(lista.x + lista.width).toBeLessThanOrEqual(asist.x);
-  expect(Math.abs(asist.width - (hoja.width - 2 * 32 - 32) / 3)).toBeLessThan(40);
-  // Una sola columna de filas.
+  const prota = await box(page, '[data-testid="panel-protagonista"]');
+  const atender = await box(page, '[data-testid="panel-para-atender"]');
+  expect(prota.x).toBe(48);
+  expect(prota.x).toBe(logo.x);
+  expect(Math.round(atender.x + atender.width)).toBe(1440 - 48);
+  // Los turnos del día marcado (hoy), en una columna.
   const xs = await page.locator('[data-testid="shift-card"]').evaluateAll((els) => new Set(els.map((e) => Math.round(e.getBoundingClientRect().x))).size);
   expect(xs).toBe(1);
-  // La tarjeta «Esta semana»: 3 turnos, 1 cubierto, 2 por cubrir.
-  const semana = page.getByTestId("panel-semana");
-  await expect(semana.getByTestId("panel-semana-turnos")).toHaveText("3");
-  await expect(semana.getByTestId("panel-semana-cubiertos")).toHaveText("1");
-  await expect(semana.getByTestId("panel-semana-por-cubrir")).toHaveText("2");
-  // ADR-0032, revisión del 2026-11-30: la tira va a lo ancho de las 12
-  // columnas del cielo (los bordes de la hoja) y la tarjeta «Esta semana» sale
-  // del cielo: es la primera del costado de la hoja, arriba del asistente.
-  const tira = await box(page, '[data-testid="semana-tira"]');
-  const sem = await box(page, '[data-testid="panel-semana"]');
-  expect(Math.abs(tira.x - hoja.x)).toBeLessThanOrEqual(1);
-  expect(Math.abs(tira.x + tira.width - (hoja.x + hoja.width))).toBeLessThanOrEqual(1);
-  expect(sem.y).toBeGreaterThan(hoja.y);
-  expect(sem.x).toBeGreaterThanOrEqual(lista.x + lista.width);
-  expect(Math.abs(sem.x - asist.x)).toBeLessThanOrEqual(1);
-  expect(sem.y + sem.height).toBeLessThanOrEqual(asist.y);
-  // «Publicar turno» sólo en la barra; «Para atender» lleva a Candidatos.
-  await expect(page.getByTestId("panel-cielo").getByRole("link", { name: "Publicar turno" })).toHaveCount(0);
-  const atender = page.getByTestId("panel-para-atender");
-  await expect(atender.getByRole("link")).toHaveCount(2);
-  await expect(atender.getByRole("link").first()).toHaveAttribute("href", "/shifts/s1/candidates");
-  await expect(atender.getByRole("link").first()).toContainText("Elegí para Mozo/a");
-  await expect(atender.getByRole("link").first()).toContainText("4 postulantes");
+  await expect(page.getByTestId("shift-card")).toHaveCount(2);
+  // Los indicadores de la semana: 3 turnos, 1 cubierto, 2 por cubrir; 6 postulantes esperan.
+  await expect(page.getByTestId("panel-semana-turnos")).toHaveText("3");
+  await expect(page.getByTestId("panel-semana-cubiertos")).toHaveText("1");
+  await expect(page.getByTestId("panel-semana-por-cubrir")).toHaveText("2");
+  await expect(page.getByTestId("panel-postulantes-esperando")).toHaveText("6");
+  // «Publicar turno» va en el encabezado del Panel y la barra no lo repite.
+  await expect(page.locator("header.barra-compu").getByRole("link", { name: "Publicar turno" })).toBeHidden();
+  await expect(page.getByTestId("panel-compu").getByRole("link", { name: "Publicar turno" })).toHaveAttribute("href", "/shifts/new");
+  const lista = page.getByTestId("panel-para-atender");
+  await expect(lista.getByRole("link")).toHaveCount(2);
+  await expect(lista.getByRole("link").first()).toHaveAttribute("href", "/shifts/s1/candidates");
+  await expect(lista.getByRole("link").first()).toContainText("Elegí para Mozo/a");
+  await expect(lista.getByRole("link").first()).toContainText("4 postulantes");
   await sinScrollLateral(page);
 });
 
-test("Panel a 1440, semana vacía: el vacío compuesto con el próximo turno (y sin «Para atender»)", async ({ page }) => {
+// ADR-0033: con un turno más adelante, ése es la protagonista; la lista de hoy
+// está vacía y dice cuál es el próximo.
+test("Panel a 1440, semana vacía: el próximo turno es la protagonista y la lista lo nombra (sin «Para atender»)", async ({ page }) => {
   await panel(page, [shift("s9", "publicado", "mozo", { start_at: isoDesdeJueves(12, "20:00"), end_at: isoDesdeJueves(13, "01:00") })]);
   await page.goto("/shifts");
-  await expect(page.getByTestId("dia-vacio")).toContainText("Nada en esta semana");
-  // ADR-0032, revisión del 2026-11-30: la frase habla de vos («Tu próximo turno es …»).
+  await expect(page.getByTestId("dia-vacio")).toContainText("Hoy no tenés turnos");
   await expect(page.getByTestId("dia-vacio-proximo")).toContainText("Tu próximo turno es");
-  await expect(page.getByTestId("panel-semana-vacia")).toContainText("Próximo turno:");
+  await expect(page.getByTestId("panel-protagonista")).toContainText("Mozo/a para");
+  await expect(page.getByTestId("protagonista-estado")).toHaveText("Sin cubrir");
   await expect(page.getByTestId("panel-para-atender")).toHaveCount(0);
+  // Sin nada que atender, los atajos ocupan ese lugar.
+  await expect(page.getByRole("navigation", { name: "Atajos" })).toHaveCount(1);
   await sinScrollLateral(page);
 });
 
-test("Panel a 1440, primer día: «Todavía no publicaste turnos» y los tres pasos en fila", async ({ page }) => {
+// ADR-0033: el primer día la protagonista es el vacío y los tres pasos van al
+// costado, de la misma altura.
+test("Panel a 1440, primer día: «Todavía no publicaste turnos» y los tres pasos al costado", async ({ page }) => {
   await panel(page, []);
   await page.goto("/shifts");
-  await expect(page.getByTestId("panel-semana-vacia")).toHaveText("Todavía no publicaste turnos");
-  const pasos = await page.getByTestId("panel-primer-dia").getByRole("listitem").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().y)));
-  expect(new Set(pasos).size).toBe(1);
+  await expect(page.getByTestId("panel-vacio-compu")).toContainText("Todavía no publicaste turnos");
+  await expect(page.getByTestId("panel-primer-dia").getByRole("listitem")).toHaveCount(3);
+  const prota = await box(page, '[data-testid="panel-protagonista"]');
+  const pasos = await box(page, '[data-testid="panel-primer-dia"]');
+  expect(Math.abs(prota.height - pasos.height)).toBeLessThanOrEqual(2);
+  expect(pasos.x).toBeGreaterThan(prota.x + prota.width);
   await sinScrollLateral(page);
 });
 
@@ -170,8 +169,10 @@ test("Mis turnos (trabajador) a 1440: cielo de franja, tira a todo el ancho y ta
 // El margen de la grilla y su ancho máximo por corte (ADR-0032 §2).
 const MARGEN: Record<number, number> = { 1024: 32, 1440: 48, 1920: 64 };
 
+// ADR-0033: la grilla de tarjetas sigue a la barra en cada corte (margen y 12
+// columnas con 20 px entre tarjetas); antes medía el cielo y la hoja.
 for (const ancho of [1024, 1920]) {
-  test(`Panel a ${ancho}: cielo de borde a borde, hoja en la grilla, 8 + 4 columnas y sin correr de costado`, async ({ page }) => {
+  test(`Panel a ${ancho}: las tarjetas en la grilla de la barra, 8 + 4 columnas y sin correr de costado`, async ({ page }) => {
     await panel(
       page,
       [
@@ -182,21 +183,14 @@ for (const ancho of [1024, 1920]) {
     );
     await page.goto("/shifts");
     await expect(page.getByTestId("shifts-panel-list")).toBeVisible();
-    const cielo = await box(page, '[data-testid="panel-cielo"]');
-    expect([cielo.x, cielo.width]).toEqual([0, ancho]);
-    const hoja = await box(page, ".hoja");
-    expect(hoja.x).toBe(MARGEN[ancho]);
-    expect(hoja.width).toBe(ancho - 2 * MARGEN[ancho]);
-    const lista = await box(page, '[data-testid="shifts-panel-list"]');
-    const asist = await box(page, ".panel-asistente");
-    expect(lista.x + lista.width).toBeLessThanOrEqual(asist.x);
-    // ADR-0032, revisión del 2026-11-30: la tira a todo el ancho del cielo y
-    // la tarjeta «Esta semana» en el costado de la hoja.
-    const sem = await box(page, '[data-testid="panel-semana"]');
-    const tira = await box(page, '[data-testid="semana-tira"]');
-    expect(Math.abs(tira.width - hoja.width)).toBeLessThanOrEqual(1);
-    expect(sem.x).toBeGreaterThanOrEqual(lista.x + lista.width);
-    expect(sem.y).toBeGreaterThan(hoja.y);
+    const prota = await box(page, '[data-testid="panel-protagonista"]');
+    const atender = await box(page, '[data-testid="panel-para-atender"]');
+    const grilla = ancho - 2 * MARGEN[ancho];
+    const col = (grilla - 11 * 20) / 12;
+    expect(prota.x).toBe(MARGEN[ancho]);
+    expect(Math.abs(prota.width - (8 * col + 7 * 20))).toBeLessThanOrEqual(1);
+    expect(Math.abs(atender.width - (4 * col + 3 * 20))).toBeLessThanOrEqual(1);
+    expect(Math.abs(atender.x + atender.width - (MARGEN[ancho] + grilla))).toBeLessThanOrEqual(1);
     await sinScrollLateral(page);
   });
 }
@@ -235,23 +229,42 @@ async function contraste(page: Page, selector: string): Promise<number> {
   return (Math.max(a, c) + 0.05) / (Math.min(a, c) + 0.05);
 }
 
+// ADR-0033: lo que se lee en las tarjetas nuevas (contraste ≥ 4,5), sobre el
+// blanco, el campo, el cielo difuminado y el día marcado.
 for (const tema of ["light", "dark"] as const) {
-  test(`Panel a 1440 (${tema}): la tarjeta «Esta semana» y la cuenta de la tira se leen (contraste ≥ 4,5)`, async ({ page }) => {
+  test(`Panel a 1440 (${tema}): las tarjetas, los indicadores y la tira se leen (contraste ≥ 4,5)`, async ({ page }) => {
     await panel(page, [shift("s1", "publicado", "mozo", { pending_applicants_count: 4, ...HOY }), shift("s2", "confirmado", "bartender", { worker_name: "Camila", ...HOY })], 1440, tema);
     await page.goto("/shifts");
-    await expect(page.getByTestId("panel-semana")).toBeVisible();
-    for (const sel of ['[data-testid="panel-semana"] h2', '[data-testid="panel-semana-turnos"]', '[data-testid="panel-semana"] dt', '[data-dia="2026-11-20"] .dia-cuenta', '[data-dia="2026-11-19"] .dia-cuenta']) {
+    await expect(page.getByTestId("panel-protagonista")).toBeVisible();
+    for (const sel of [
+      '[data-testid="panel-bajada"]',
+      ".protagonista-titulo",
+      ".protagonista-meta",
+      '[data-testid="protagonista-estado"]',
+      ".tarjeta-compu-titulo",
+      '[data-testid="panel-semana-turnos"]',
+      ".indicador-compu-etiqueta",
+      '[data-testid="panel-semana-cubiertos-chip"]',
+      '[data-dia="2026-11-20"] .dia-compu-cuenta',
+      '[data-dia="2026-11-19"] .dia-compu-numero',
+      ".fila-compu-linea",
+      '[data-testid="para-atender-cuenta"]',
+    ]) {
       expect(await contraste(page, sel), sel).toBeGreaterThanOrEqual(4.5);
     }
   });
 }
 
-test("Panel a 1440: «Para atender» muestra todos los turnos con postulantes (7 de 7)", async ({ page }) => {
+// ADR-0033: «Para atender» muestra tres y «Ver todo» abre el resto, para que la
+// tarjeta no estire la fila de la protagonista.
+test("Panel a 1440: «Para atender» cuenta los 7 turnos con postulantes y «Ver todo» los muestra", async ({ page }) => {
   const siete = Array.from({ length: 7 }, (_, i) => shift(`p${i}`, "publicado", "mozo", { pending_applicants_count: i + 1, start_at: isoDesdeJueves(1, `${10 + i}:00`), end_at: isoDesdeJueves(2, "02:00") }));
   await panel(page, siete);
   await page.goto("/shifts");
   const atender = page.getByTestId("panel-para-atender");
-  await expect(atender.getByRole("heading", { name: /Para atender/ })).toContainText("7");
+  await expect(atender.getByTestId("para-atender-cuenta")).toHaveText("7");
+  await expect(atender.getByRole("link")).toHaveCount(3);
+  await atender.getByRole("button", { name: /Ver todo \(7\)/ }).click();
   await expect(atender.getByRole("link")).toHaveCount(7);
 });
 
@@ -267,16 +280,20 @@ test("Panel a 1440: los números cierran y los asignados sin confirmar tienen su
   const turnos = await n("turnos");
   expect(turnos).toBe(4);
   expect((await n("cubiertos")) + (await n("por-cubrir"))).toBe(2);
-  await expect(page.getByTestId("panel-semana-sin-confirmar")).toHaveText("2 esperan que la persona confirme");
+  // ADR-0033: la línea de los que esperan confirmar es la pastilla de «Cubiertos».
+  await expect(page.getByTestId("panel-semana-cubiertos-chip")).toHaveText("2 sin confirmar");
 });
 
-test("Panel a 1440, primer día: el bloque vacío lleva «Publicar turno» (el ámbar) y el cielo no", async ({ page }) => {
+// ADR-0033: el único ámbar fuerte es «Publicar turno» del encabezado (la barra
+// no lo repite en el Panel), también el primer día.
+test("Panel a 1440, primer día: «Publicar turno» es el ámbar del encabezado y no hay otro", async ({ page }) => {
   await panel(page, []);
   await page.goto("/shifts");
-  const boton = page.getByTestId("panel-vacio-compu").getByRole("link", { name: "Publicar turno" });
+  const boton = page.getByTestId("panel-compu").getByRole("link", { name: "Publicar turno" });
   await expect(boton).toHaveAttribute("href", "/shifts/new");
-  await expect(page.getByTestId("panel-cielo").getByRole("link", { name: "Publicar turno" })).toBeHidden();
-  await expect(page.locator("main a.boton-relieve:visible, main button.boton-relieve:visible")).toHaveCount(1);
+  await expect(boton).toHaveClass(/boton-compu-ambar/);
+  await expect(page.locator("header.barra-compu").getByRole("link", { name: "Publicar turno" })).toBeHidden();
+  await expect(page.locator("main .boton-compu-ambar:visible, main .boton-relieve:visible")).toHaveCount(1);
 });
 
 test("Panel a 900 (tablet): «Para atender» va antes que la lista de turnos", async ({ page }) => {

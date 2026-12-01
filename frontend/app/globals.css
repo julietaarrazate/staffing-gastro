@@ -4060,6 +4060,591 @@ body:has([data-landing]) main {
   }
 }
 
+/* ===== La compu en tarjetas (ADR-0033, 2026-12-01) =====
+   Desde `lg` (1024 px) la pantalla es un lienzo y todo va en tarjetas de una
+   sola familia (maqueta `docs/design-system/propuestas/compu-tarjetas/panel.html`).
+   Arranca con el Panel; las demás pantallas las suman cuando migran.
+   - `--cielo-difuso`: el celeste del cielo que entra desde arriba a la derecha
+     y se apaga hacia el texto. Sólo en la tarjeta protagonista y en la del
+     asistente. Son los tres celestes del cielo (`--app-cielo-0/1/2`); de noche,
+     el azul hondo y el celeste tenues sobre la tarjeta noche.
+   - La letra de la compu es la noche azul (`#0d131a`): se lee como negro y no
+     suma un color. El azul marino queda en el celular, sobre el cielo. De
+     noche la letra no cambia. */
+:root {
+  --cielo-difuso:
+    radial-gradient(55% 140% at 92% 10%, rgb(91 168 224 / 0.55), transparent 70%),
+    radial-gradient(45% 110% at 62% -10%, rgb(132 192 236 / 0.55), transparent 70%),
+    radial-gradient(40% 90% at 78% 110%, rgb(191 225 246 / 0.9), transparent 70%), var(--color-card);
+  --cielo-difuso-brillo: rgb(255 255 255 / 0.55);
+  --sombra-compu: 0 1px 2px rgb(15 58 91 / 0.05), 0 8px 24px rgb(15 58 91 / 0.06);
+  --lienzo-compu: var(--suave-campo);
+}
+:root[data-theme="dark"] {
+  --cielo-difuso:
+    radial-gradient(55% 140% at 92% 10%, rgb(42 115 163 / 0.42), transparent 70%),
+    radial-gradient(45% 110% at 62% -10%, rgb(154 201 231 / 0.14), transparent 70%),
+    radial-gradient(40% 90% at 78% 110%, rgb(28 84 120 / 0.5), transparent 70%), var(--color-card);
+  --cielo-difuso-brillo: rgb(255 255 255 / 0.05);
+  --sombra-compu: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.25);
+  --lienzo-compu: var(--background);
+}
+@media screen and (min-width: 1024px) {
+  :root:not([data-theme="dark"]) {
+    --color-ink: #0d131a;
+    --foreground: #0d131a;
+  }
+  /* El lienzo: un solo fondo, sin franja de cielo ni hoja. */
+  :root .lienzo-compu {
+    background: var(--lienzo-compu);
+  }
+  /* El contenido, alineado a la barra (`.app-ancho`), con aire arriba y abajo. */
+  :root .panel-compu {
+    padding-top: 36px;
+    padding-bottom: 56px;
+  }
+  /* La grilla de 12, con 20 px entre tarjetas. Las tarjetas de una fila
+     terminan a la misma altura (se estiran a la más alta). */
+  :root .grilla-compu {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 20px;
+  }
+  :root .costado-compu {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 20px;
+  }
+  /* La tarjeta: blanca (de noche la tarjeta noche), radio 20, borde de 1 px,
+     sombra suave. */
+  :root .tarjeta-compu {
+    min-width: 0;
+    padding: 22px 24px;
+    border: 1px solid var(--color-line);
+    border-radius: 20px;
+    background: var(--color-card);
+    box-shadow: var(--sombra-compu);
+  }
+  /* Su encabezado: el título a la izquierda y el dato o la acción a la derecha. */
+  :root .tarjeta-compu-cabeza {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  :root .tarjeta-compu-titulo {
+    font-size: 1.0625rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--color-ink);
+  }
+  /* El encabezado de la pantalla, en una fila: título y bajada a la
+     izquierda, las acciones a la derecha (la principal, en ámbar). */
+  :root .encabezado-compu {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 28px;
+  }
+  :root .encabezado-compu-titulo {
+    font-size: 2.375rem;
+    font-weight: 500;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    color: var(--color-ink);
+  }
+  :root .encabezado-compu-bajada {
+    margin-top: 8px;
+    max-width: 68ch;
+    font-size: var(--text-fila);
+    color: var(--color-ink-soft);
+  }
+  :root .encabezado-compu-bajada b {
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  :root .encabezado-compu-acciones {
+    display: flex;
+    flex: none;
+    gap: 12px;
+  }
+  /* Los botones de la compu: 46 px, radio 14. */
+  :root .boton-compu {
+    display: inline-flex;
+    min-height: 46px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 20px;
+    border-radius: 14px;
+    font-size: var(--text-fila);
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: filter 0.15s ease, background-color 0.15s ease;
+  }
+  :root .boton-compu-chico {
+    min-height: 40px;
+    padding: 0 14px;
+    border-radius: 12px;
+    font-size: var(--text-body);
+  }
+  :root .boton-compu-sec {
+    border: 1px solid var(--color-line);
+    background: var(--color-card);
+    color: var(--color-ink);
+    box-shadow: var(--sombra-compu);
+  }
+  :root .boton-compu-sec:hover {
+    background: var(--suave-campo);
+  }
+  /* El único ámbar fuerte de la pantalla: la acción principal del encabezado.
+     La letra es la noche azul (el blanco sobre ámbar da 2,4). */
+  :root .boton-compu-ambar {
+    background: var(--barra-ambar);
+    color: #0d131a;
+    box-shadow: 0 6px 14px rgb(217 119 6 / 0.28);
+  }
+  :root .boton-compu-ambar:hover {
+    filter: brightness(1.05);
+  }
+  /* Encima del cielo difuminado: blanco con un borde de 1 px (de noche, la
+     tarjeta noche). */
+  :root .boton-compu-vidrio {
+    background: var(--color-card);
+    color: var(--color-ink);
+    box-shadow: 0 0 0 1px var(--color-line);
+  }
+  :root .boton-compu-vidrio:hover {
+    background: var(--suave-campo);
+  }
+  /* Las pastillas: un dato corto (una cuenta, un estado, una fecha). */
+  :root .pastilla-compu {
+    display: inline-flex;
+    min-height: 28px;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    padding: 0 11px;
+    border-radius: 999px;
+    background: var(--suave-campo);
+    color: var(--color-ink-soft);
+    font-size: var(--text-caption);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  :root .pastilla-compu-hondo {
+    background: var(--color-primary-tint);
+    color: var(--color-primary-text);
+  }
+  :root .pastilla-compu-ok {
+    background: var(--color-success-tint);
+    color: var(--color-success-text);
+  }
+  :root .pastilla-compu-urg {
+    background: var(--color-danger-tint);
+    color: var(--color-danger-text);
+  }
+  :root .pastilla-compu-ambar {
+    background: var(--color-warning-tint);
+    color: var(--color-warning-text);
+  }
+  :root .pastilla-compu-blanca {
+    background: var(--color-card);
+    color: var(--color-ink);
+    box-shadow: 0 0 0 1px var(--color-line);
+  }
+  :root .pastilla-compu-punto {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: currentColor;
+  }
+  /* La tarjeta protagonista: el cielo difuminado y un brillo blanco difuso
+     detrás de las acciones. La letra va encima. */
+  :root .tarjeta-protagonista,
+  :root .tarjeta-cielo {
+    position: relative;
+    overflow: hidden;
+    background: var(--cielo-difuso);
+  }
+  :root .tarjeta-protagonista {
+    display: flex;
+    flex-direction: column;
+    padding: 26px 28px;
+  }
+  :root .tarjeta-protagonista::after {
+    content: "";
+    position: absolute;
+    top: 30%;
+    right: 8%;
+    width: 360px;
+    height: 120px;
+    border-radius: 50%;
+    background: var(--cielo-difuso-brillo);
+    filter: blur(40px);
+    pointer-events: none;
+  }
+  :root .tarjeta-protagonista > *,
+  :root .tarjeta-cielo > * {
+    position: relative;
+    z-index: 1;
+  }
+  :root .protagonista-titulo {
+    margin: 18px 0 6px;
+    font-size: 2.125rem;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    color: var(--color-ink);
+  }
+  :root .protagonista-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 18px;
+    font-size: var(--text-fila);
+    font-weight: 500;
+    color: var(--color-ink);
+  }
+  :root .protagonista-pie {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: auto;
+    padding-top: 26px;
+  }
+  /* La cuenta de postulantes en un círculo hondo. */
+  :root .cuenta-compu {
+    display: inline-flex;
+    width: 38px;
+    height: 38px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: var(--suave-elegido);
+    color: #ffffff;
+    font-size: var(--text-body);
+    font-weight: 800;
+    box-shadow: 0 0 0 3px var(--color-card);
+  }
+  /* El vacío como protagonista: el dibujo al lado de la frase, centrados en
+     la tarjeta. */
+  :root .protagonista-vacia {
+    flex-direction: row;
+    align-items: center;
+    gap: 28px;
+  }
+  :root .protagonista-vacia > svg {
+    width: 120px;
+    height: auto;
+    flex: none;
+  }
+  :root .protagonista-vacia .protagonista-titulo {
+    margin-top: 0;
+    font-size: 1.75rem;
+  }
+  /* «Para atender»: filas separadas por una raya y «Ver todo» abajo. */
+  :root .lista-compu > li + li {
+    border-top: 1px solid var(--color-line);
+  }
+  :root .fila-atender-compu {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-inline: -8px;
+    padding: 12px 8px;
+    border-radius: 12px;
+    text-align: left;
+    cursor: pointer;
+    width: calc(100% + 16px);
+  }
+  :root .fila-atender-compu:hover {
+    background: var(--suave-campo);
+  }
+  :root .punto-compu {
+    display: inline-flex;
+    width: 30px;
+    height: 30px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background: var(--color-primary-tint);
+    color: var(--color-primary-text);
+    font-size: var(--text-caption);
+    font-weight: 800;
+  }
+  :root .punto-compu-ambar {
+    background: var(--color-warning-tint);
+    color: var(--color-warning-text);
+  }
+  :root .enlace-compu {
+    display: inline-flex;
+    min-height: 32px;
+    align-items: center;
+    gap: 4px;
+    font-size: var(--text-body);
+    font-weight: 700;
+    color: var(--color-primary-text);
+    cursor: pointer;
+  }
+  :root .enlace-compu:hover {
+    text-decoration: underline;
+  }
+  /* Los indicadores: ícono y pastilla arriba, el número grande y la etiqueta. */
+  :root .indicador-compu {
+    padding: 20px 22px;
+  }
+  :root .indicador-compu-icono {
+    display: inline-flex;
+    width: 34px;
+    height: 34px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 11px;
+    background: var(--suave-campo);
+    color: var(--color-primary-text);
+  }
+  :root .indicador-compu-numero {
+    margin-top: 14px;
+    font-size: 2.625rem;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-ink);
+  }
+  :root .indicador-compu-etiqueta {
+    margin-top: 6px;
+    font-size: var(--text-body);
+    color: var(--color-ink-soft);
+  }
+  /* La tira compacta de «Esta semana» (`SemanaTira compu`). El día marcado (el
+     elegido o, sin elegido, hoy) va en blanco con el aro ámbar, como en el
+     celular; hoy con otro elegido, un aro fino. */
+  :root .flecha-compu {
+    display: inline-flex;
+    width: 28px;
+    height: 28px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: var(--suave-campo);
+    color: var(--color-ink-soft);
+    cursor: pointer;
+  }
+  :root .flecha-compu::before {
+    content: "";
+    position: absolute;
+    inset: -8px;
+  }
+  :root .flecha-compu:hover {
+    color: var(--color-ink);
+  }
+  :root .flecha-compu .flecha-punto {
+    box-shadow: 0 0 0 2px var(--color-card);
+  }
+  :root .dias-compu {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  :root .dia-compu {
+    display: flex;
+    width: 100%;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 10px 2px;
+    border-radius: 14px;
+    background: var(--suave-campo);
+    color: var(--color-ink);
+    cursor: pointer;
+  }
+  :root .dia-compu:hover {
+    background: var(--color-primary-tint);
+  }
+  :root .dia-compu-nombre {
+    font-size: var(--text-label);
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--color-ink-soft);
+  }
+  :root .dia-compu-numero {
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  :root .dia-compu-cuenta {
+    font-size: var(--text-metadata);
+    color: var(--color-ink-soft);
+  }
+  :root .dia-compu[data-hoy]:not([data-marcado]) {
+    box-shadow: inset 0 0 0 1.5px var(--color-ink-soft);
+  }
+  :root .dia-compu[data-marcado] {
+    background: var(--color-card);
+    box-shadow: inset 0 0 0 2px #d97706;
+  }
+  :root .dia-compu[data-marcado] .dia-compu-numero {
+    color: #b45309;
+  }
+  :root:root[data-theme="dark"] .dia-compu[data-marcado] {
+    background: var(--suave-campo);
+    box-shadow: inset 0 0 0 2px #f6a92a;
+  }
+  :root:root[data-theme="dark"] .dia-compu[data-marcado] .dia-compu-numero {
+    color: #f6a92a;
+  }
+  /* Un turno de la semana, compacto: la hora, la barrita del estado, el
+     puesto con su línea, la pastilla y las acciones. Si no entra, la pastilla
+     y las acciones bajan a la derecha. */
+  :root .fila-compu {
+    padding: 14px 16px;
+    border-radius: 16px;
+    background: var(--suave-campo);
+  }
+  :root .fila-compu + .fila-compu,
+  :root .dia-grupo-compu + .fila-compu {
+    margin-top: 10px;
+  }
+  :root .fila-compu-principal {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+  }
+  :root .fila-compu-izq {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 20rem;
+    align-items: center;
+    gap: 16px;
+  }
+  :root .fila-compu-der {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
+  }
+  :root .fila-compu-hora {
+    width: 80px;
+    flex: none;
+  }
+  :root .fila-compu-hora > p:first-child {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--color-ink);
+  }
+  :root .fila-compu-hora > p + p {
+    font-size: var(--text-metadata);
+    color: var(--color-ink-soft);
+  }
+  :root .fila-compu-barrita {
+    width: 4px;
+    height: 40px;
+    flex: none;
+    border-radius: 4px;
+    background: var(--color-secondary-strong);
+  }
+  :root .fila-compu-barrita[data-tono="ambar"] {
+    background: var(--color-primary);
+  }
+  :root .fila-compu-barrita[data-tono="verde"] {
+    background: var(--color-success-text);
+  }
+  :root .fila-compu-barrita[data-tono="rojo"] {
+    background: var(--color-danger-text);
+  }
+  :root .fila-compu-barrita[data-tono="azul"] {
+    background: var(--color-primary-text);
+  }
+  :root .fila-compu-puesto {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--color-ink);
+    overflow-wrap: anywhere;
+  }
+  :root .fila-compu-linea {
+    font-size: var(--text-caption);
+    color: var(--color-ink-soft);
+    overflow-wrap: anywhere;
+  }
+  :root .fila-compu-extra:empty {
+    display: none;
+  }
+  :root .fila-compu-extra {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  /* Adentro de una fila del campo, lo que antes iba sobre el campo va sobre
+     la tarjeta (la caja de la calificación, la nota del viaje). */
+  :root .fila-compu .caja-resena {
+    background: var(--color-card);
+  }
+  :root .fila-compu .caja-resena textarea {
+    background: var(--suave-campo);
+  }
+  :root .fila-compu .boton-quieto {
+    background: var(--color-card);
+  }
+  /* Lo que ya no tiene nada pendiente queda apagado, sin perder contraste. */
+  :root .fila-compu-apagada {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--color-line);
+  }
+  :root .acciones-compu {
+    display: flex;
+    flex: none;
+  }
+  /* El día, arriba de sus turnos, cuando la lista es la semana entera. */
+  :root .dia-grupo-compu {
+    margin-bottom: 8px;
+    font-size: var(--text-caption);
+    font-weight: 700;
+    color: var(--color-ink-soft);
+  }
+  :root .grupo-dia-compu + .grupo-dia-compu {
+    margin-top: 18px;
+  }
+  /* «Más adelante» y los eventos, dentro de la tarjeta: filas del campo. */
+  :root .tarjeta-compu .turno-fila {
+    background: var(--suave-campo);
+    box-shadow: none;
+  }
+  /* El vacío de la semana, dentro de la tarjeta: una caja del campo. */
+  :root .vacio-semana-compu-tarjeta {
+    padding: 20px;
+    border-radius: 16px;
+    background: var(--suave-campo);
+  }
+  /* El asistente en su tarjeta de cielo: el campo blanco con un borde. */
+  :root .asistente-compu > button {
+    min-height: 50px;
+    border-radius: 14px;
+    background: var(--color-card);
+    box-shadow: 0 0 0 1px var(--color-line);
+  }
+}
+@media screen and (min-width: 1024px) and (prefers-reduced-motion: reduce) {
+  :root .boton-compu {
+    transition: none;
+  }
+}
+
 /* ===== Chats con la dirección suave (2026-11-20) ===== */
 /* En el celular la conversación abierta trae su propio cielo y su hoja; en la
    compu el cielo y la hoja son los de la pantalla (`app/chats/layout.tsx`) y

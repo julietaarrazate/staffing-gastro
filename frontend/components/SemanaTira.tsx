@@ -36,6 +36,11 @@ export interface SemanaTiraProps {
   /** En la compu (ADR-0032): ocupa todo el ancho de su columna y cada día es
    *  una tecla más alta, con cuántos turnos tiene. Sin esto, la tira de siempre. */
   ancha?: boolean;
+  /** El Panel en la compu (ADR-0033): la tira compacta de la tarjeta «Esta
+   *  semana». El título de la tarjeta a la izquierda y las flechas con la
+   *  semana a la derecha; los días como teclas del campo, el marcado (el
+   *  elegido o, sin elegido, hoy) con su aro ámbar. Lleva el título. */
+  compu?: { titulo: string; marcado?: string | null };
 }
 
 function nombreDia(d: DiaSemana, n: number): string {
@@ -54,7 +59,78 @@ export default function SemanaTira({
   hayDespues = false,
   onVolver,
   ancha = false,
+  compu,
 }: SemanaTiraProps) {
+  if (compu) {
+    // El día marcado: el que dice quien la usa o, si no, el elegido u hoy.
+    const marcado = compu.marcado !== undefined ? compu.marcado : (elegido ?? dias.find((d) => d.esHoy)?.clave ?? null);
+    return (
+      <div data-testid="semana-tira" className="semana-compu">
+        <div className="tarjeta-compu-cabeza">
+          <h2 className="tarjeta-compu-titulo">{compu.titulo}</h2>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {!esActual && onVolver && (
+              <button type="button" onClick={onVolver} className="pastilla-compu pastilla-compu-hondo cursor-pointer">
+                Volver a esta semana
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onSemana(-1)}
+              className="flecha-compu relative"
+              aria-label={hayAntes ? "Semana anterior, con turnos" : "Semana anterior"}
+            >
+              <ChevronLeftIcon size={16} />
+              {hayAntes && <span aria-hidden data-punto="antes" className="flecha-punto" />}
+            </button>
+            <p className="pastilla-compu pastilla-compu-hondo" aria-live="polite">
+              <span className="sr-only">{esActual ? "Esta semana" : "Semana"} · </span>
+              {rotuloSemana(dias)}
+            </p>
+            <button
+              type="button"
+              onClick={() => onSemana(1)}
+              className="flecha-compu relative"
+              aria-label={hayDespues ? "Semana siguiente, con turnos" : "Semana siguiente"}
+            >
+              <ChevronRightIcon size={16} />
+              {hayDespues && <span aria-hidden data-punto="despues" className="flecha-punto" />}
+            </button>
+          </div>
+        </div>
+        {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- sin viñetas, Safari le saca el rol de lista */}
+        <ol role="list" aria-label="Días de la semana" className="dias-compu">
+          {dias.map((d) => {
+            const n = turnosPorDia.get(d.clave) ?? 0;
+            const es = elegido === d.clave;
+            return (
+              <li key={d.clave} data-dia={d.clave}>
+                <button
+                  type="button"
+                  aria-pressed={es}
+                  aria-label={nombreDia(d, n)}
+                  onClick={() => onElegir(es ? null : d.clave)}
+                  className="dia-compu"
+                  data-marcado={marcado === d.clave ? "" : undefined}
+                  data-hoy={d.esHoy ? "" : undefined}
+                >
+                  <span aria-hidden className="dia-compu-nombre">
+                    {d.corto}
+                  </span>
+                  <span aria-hidden className="dia-compu-numero">
+                    {d.numero}
+                  </span>
+                  <span aria-hidden className="dia-compu-cuenta">
+                    {n === 0 ? "—" : n === 1 ? "1 turno" : `${n} turnos`}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    );
+  }
   return (
     <div data-testid="semana-tira" className={`semana-tira ${ancha ? "semana-tira-ancha" : "md:max-w-md"}`}>
       <div className="flex items-start justify-between gap-2">

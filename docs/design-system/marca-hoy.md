@@ -46,7 +46,11 @@ Buenos Aires, el papel de la comanda y el filete de los carteles de bodegón.
    links, chips, avatares e íconos de rubro siguen en celeste con azul hondo
    `#1C5478`. **La letra de la app es azul marino** (`--color-ink` `#0F3A5B`,
    la tinta del cielo; era negra) sobre tarjetas claras; la landing conserva
-   el negro. Lo "actual" de un indicador (el paso del
+   el negro. **En la compu (desde `lg`, ADR-0033) la letra es la noche azul**
+   `#0D131A` en claro (se lee como negro; de noche no cambia), y el cielo va
+   **difuminado** (`--cielo-difuso`: el celeste que entra desde arriba a la
+   derecha sobre la tarjeta blanca) sólo en la tarjeta protagonista y en la
+   del asistente; el fondo es el lienzo y todo lo demás, tarjetas blancas. Lo "actual" de un indicador (el paso del
    `ShiftLifecycleStepper`, el círculo de comparar) es `bg-primary-text
    text-card`, nunca `bg-primary`. Un botón desactivado no usa opacidad:
    `surface` + `ink-mute` (`Button`: `primary`, `surface` y `ghost`).

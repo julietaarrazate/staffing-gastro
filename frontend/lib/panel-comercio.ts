@@ -249,3 +249,74 @@ export function paraAtender(shifts: Shift[]): Shift[] {
     .filter((s) => familyOf(s.status) === "buscando" && (s.pending_applicants_count ?? 0) > 0)
     .sort(porInicio);
 }
+
+/* ===== La compu en tarjetas (ADR-0033, 2026-12-01) =====
+ * Lo que arma el Panel desde `lg`: la tarjeta protagonista, «En marcha», «Para
+ * atender» y los indicadores. Todo sale de lo que ya trae `GET /shifts/me`.
+ */
+
+const HORA_MS = 3_600_000;
+
+/** Está pasando ahora (o por empezar en las próximas 2 h, la ventana de «va en
+ *  camino»): de la familia «en marcha» y sin terminar. */
+function estaEnMarchaAhora(s: Shift, ahora: number): boolean {
+  if (familyOf(s.status) !== "en_marcha") return false;
+  const inicio = new Date(s.start_at).getTime();
+  const fin = new Date(s.end_at).getTime();
+  return ahora >= inicio - 2 * HORA_MS && ahora < fin;
+}
+
+/** «En marcha»: los turnos que están pasando ahora, el que empieza antes primero. */
+export function enMarchaAhora(shifts: Shift[], ahora: Date = new Date()): Shift[] {
+  const t = ahora.getTime();
+  return shifts.filter((s) => estaEnMarchaAhora(s, t)).sort(porInicio);
+}
+
+/** Cuántas personas esperan respuesta: la suma de las postulaciones pendientes
+ *  de los turnos que siguen buscando. */
+export function postulantesEsperando(shifts: Shift[]): number {
+  return shifts
+    .filter((s) => familyOf(s.status) === "buscando")
+    .reduce((total, s) => total + (s.pending_applicants_count ?? 0), 0);
+}
+
+/** Por qué un turno es el protagonista del Panel (cambia los chips y la acción). */
+export type MotivoProtagonista = "elegir-hoy" | "sin-cubrir" | "en-marcha" | "proximo";
+
+/**
+ * El turno que más importa ahora, en este orden: el de hoy sin cubrir que ya
+ * tiene postulantes; el próximo sin cubrir; el que está en marcha; el próximo
+ * turno. `null`: no hay nada por delante (la protagonista es el vacío).
+ */
+export function protagonista(shifts: Shift[], ahora: Date = new Date()): { shift: Shift; motivo: MotivoProtagonista } | null {
+  const t = ahora.getTime();
+  const hoy = claveDiaArgentina(ahora);
+  const buscando = shifts
+    .filter((s) => familyOf(s.status) === "buscando" && new Date(s.end_at).getTime() > t)
+    .sort(porInicio);
+  const elegirHoy = buscando.find((s) => claveDiaArgentina(s.start_at) === hoy && (s.pending_applicants_count ?? 0) > 0);
+  if (elegirHoy) return { shift: elegirHoy, motivo: "elegir-hoy" };
+  if (buscando[0]) return { shift: buscando[0], motivo: "sin-cubrir" };
+  const marcha = enMarchaAhora(shifts, ahora)[0];
+  if (marcha) return { shift: marcha, motivo: "en-marcha" };
+  const proximo = proximoTurno(shifts, ahora);
+  return proximo ? { shift: proximo, motivo: "proximo" } : null;
+}
+
+/** Lo que el comercio tiene que hacer con un turno, para «Para atender». */
+export type Pendiente = "elegir" | "cerrar" | "pagar" | "publicar";
+
+/**
+ * «Para atender» en la compu: los turnos con postulantes por elegir (los de
+ * `paraAtender`, primero) y después los que esperan otra cosa del comercio
+ * (cerrar el turno, marcar el pago, publicar un borrador), por fecha.
+ */
+export function pendientesDelComercio(shifts: Shift[]): { shift: Shift; que: Pendiente }[] {
+  const otros: { shift: Shift; que: Pendiente }[] = [];
+  for (const s of [...shifts].sort(porInicio)) {
+    if (s.status === "check_out") otros.push({ shift: s, que: "cerrar" });
+    else if (s.status === "finalizado") otros.push({ shift: s, que: "pagar" });
+    else if (s.status === "borrador") otros.push({ shift: s, que: "publicar" });
+  }
+  return [...paraAtender(shifts).map((shift) => ({ shift, que: "elegir" as const })), ...otros];
+}

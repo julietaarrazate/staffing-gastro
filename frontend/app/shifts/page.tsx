@@ -41,6 +41,8 @@ import MasAdelante, { type FilaFutura } from "@/components/MasAdelante";
 import { CLASE_TONO, TONO_ESTADO } from "@/components/worker/TurnoSuave";
 import TurnoPanel from "@/components/employer/TurnoPanel";
 import CieloPanel from "@/components/employer/CieloPanel";
+import PanelCompu from "@/components/employer/PanelCompu";
+import { useEsCompu } from "@/lib/use-es-compu";
 import TarjetaSemana from "@/components/employer/TarjetaSemana";
 import ShiftActions from "@/components/ShiftActions";
 import AIAssistantBar from "@/components/AIAssistantBar";
@@ -196,6 +198,8 @@ function VacioPanel({
 
 function MyShiftsPanel() {
   const { token, user } = useRequireAuth({ roles: ["employer"] });
+  // La compu (ADR-0033, desde `lg`): otra composición, la misma lógica.
+  const esCompu = useEsCompu();
   const router = useRouter();
   const firstName = user?.full_name?.split(" ")[0];
   const toast = useToast();
@@ -512,6 +516,15 @@ function MyShiftsPanel() {
   const claveFin = semana[6].clave;
   const hayAntes = shifts.some((s) => claveDeVista(s, now) < claveInicio);
   const conteoPorDia = useMemo(() => turnosPorDia(shifts.map((s) => claveDeVista(s, now))), [shifts, now]);
+  // En la compu (ADR-0033) la lista de «Esta semana» es la del día marcado: el
+  // elegido o, sin elegido, hoy; si hoy no hay turnos, el próximo día de la
+  // semana que tiene. Mirando otra semana sin elegir, la semana entera.
+  const hoyEnLaSemana = semana.find((d) => d.esHoy)?.clave ?? null;
+  const diaCompu =
+    dia ??
+    (hoyEnLaSemana
+      ? (semana.find((d) => d.clave >= hoyEnLaSemana && (conteoPorDia.get(d.clave) ?? 0) > 0)?.clave ?? hoyEnLaSemana)
+      : null);
   // «Más adelante»: lo de semanas que vienen, los que buscan personal primero.
   const futuros: FilaFutura[] = ordenMasAdelante(shifts, claveFin).map((s) => ({
     id: s.id,
@@ -526,6 +539,24 @@ function MyShiftsPanel() {
     setDiaElegido(clave);
     window.scrollTo({ top: 0 });
   };
+  // En la compu, «Ver turno» (la protagonista, «Para atender», «En marcha»):
+  // el día del turno en «Esta semana» y, ya dibujado, baja hasta su fila.
+  const [filaPendiente, setFilaPendiente] = useState<string | null>(null);
+  const verTurno = (shift: Shift) => {
+    const clave = claveDeVista(shift, now);
+    setSemanaOffset(semanasHasta(clave, now));
+    setDiaElegido(clave);
+    setFilaPendiente(shift.id);
+  };
+  useEffect(() => {
+    if (!filaPendiente) return;
+    const el = document.querySelector(`[data-shift-id="${filaPendiente}"]`);
+    if (el) {
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      el.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+    }
+    setFilaPendiente(null);
+  }, [filaPendiente, semanaOffset, dia]);
 
   // Enlace a un grupo (`?tab=buscando`): con la lista cargada, si de ese grupo
   // no hay nada en la semana que se ve salta a la semana del turno que más
@@ -541,8 +572,17 @@ function MyShiftsPanel() {
     grupoHandledRef.current = grupoParam;
     if (esGrupo(grupoParam)) {
       const diaDelGrupo = diaParaFamilia(shifts, grupoParam, semanaArgentina(now), now);
-      if (diaDelGrupo) setSemanaOffset(semanasHasta(diaDelGrupo, now));
-      setDiaElegido(null);
+      const offset = diaDelGrupo ? semanasHasta(diaDelGrupo, now) : 0;
+      if (diaDelGrupo) setSemanaOffset(offset);
+      // En la compu la lista es la de un día (ADR-0033): el del primer turno
+      // de ese grupo en esa semana.
+      const claves = new Set(semanaArgentina(now, offset).map((d) => d.clave));
+      const primero = esCompu
+        ? shifts
+            .filter((s) => familyOf(s.status) === grupoParam && claves.has(claveDeVista(s, now)))
+            .sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime())[0]
+        : undefined;
+      setDiaElegido(primero ? claveDeVista(primero, now) : null);
       setGrupoPendiente(grupoParam);
     }
     const rest = new URLSearchParams(searchParams.toString());
@@ -550,7 +590,7 @@ function MyShiftsPanel() {
     rest.delete("familia");
     const qs = rest.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-  }, [grupoParam, loading, error, sinPerfil, shifts, now, router, pathname, searchParams]);
+  }, [grupoParam, loading, error, sinPerfil, shifts, now, router, pathname, searchParams, esCompu]);
 
   // Ya dibujada la semana, baja hasta el grupo.
   useEffect(() => {
@@ -598,6 +638,39 @@ function MyShiftsPanel() {
   const ultimo = cargado && !proximo ? ultimoTurno(shifts, now) : null;
   const porAtender = cargado ? paraAtender(shifts) : [];
 
+  // Los eventos con su cobertura y «Cancelar» (U084): arriba de la lista en el
+  // celular y en la tarjeta «Esta semana» en la compu (`compu`).
+  const eventos = (compu: boolean) =>
+    !loading && !error && !sinPerfil && eventGroups.length > 0 ? (
+      <div className={compu ? "mb-4 space-y-2.5" : "mt-4 space-y-2.5"}>
+        {eventGroups.map((event) => (
+          <div key={event.eventId} className="turno-fila flex items-center justify-between gap-3 px-4 py-3">
+            <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{event.name}</p>
+            <span
+              className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${
+                event.covered === event.total
+                  ? "bg-success-tint text-success-text"
+                  : "bg-primary-tint text-primary-text"
+              }`}
+            >
+              {event.covered}/{event.total} cubiertos
+            </span>
+            {shifts.some((s) => s.event_id === event.eventId && isCancellable(s.status)) && (
+              <button
+                type="button"
+                onClick={() => void askCancelEvent(event.eventId)}
+                disabled={busy !== null || tapGuard.locked}
+                aria-label={`Cancelar el evento ${event.name}`}
+                className="-my-2 -mr-2 min-h-[44px] shrink-0 rounded-full px-2 text-sm font-semibold text-danger-text hover:underline disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+    ) : null;
+
   return (
     // Desde el 2026-11-20 el panel lleva la dirección suave (ADR-0028,
     // maquetas `C-Panel*`): arriba el cielo, hondo mientras hay turnos en
@@ -605,7 +678,75 @@ function MyShiftsPanel() {
     // hoja, con los turnos como filas suaves (`employer/TurnoPanel`). Del
     // 2026-11-18 al 20 fue «con relieve» (saludo en brocha, comandas de papel
     // colgando del riel). La lógica no cambió.
-    <div className="estilo-suave pagina-compu mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))] md:max-w-5xl md:px-4 md:pt-4">
+    <div className="estilo-suave pagina-compu lienzo-compu mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))] md:max-w-5xl md:px-4 md:pt-4">
+      {esCompu ? (
+        // La compu (ADR-0033): el lienzo y las tarjetas. Las acciones de cada
+        // fila son las de siempre (`ShiftActions`, compactas).
+        <PanelCompu
+          nombre={firstName}
+          shifts={shifts}
+          now={now}
+          cargado={cargado}
+          estado={
+            sinPerfil && !loading ? (
+              <PerfilFaltanteCard
+                title="Te falta completar tu comercio"
+                body="Cargá el nombre y la ubicación para publicar turnos y que te encuentren los candidatos."
+                actionLabel="Completar mi comercio"
+                href={bienvenidaHref("/shifts")}
+              />
+            ) : loading ? (
+              <CardSkeletons />
+            ) : error ? (
+              <ErrorBanner message={error} onRetry={() => load()} />
+            ) : null
+          }
+          conAcciones={!loading && !sinPerfil}
+          semana={semana}
+          semanaOffset={semanaOffset}
+          dia={dia}
+          diaLista={diaCompu}
+          vistos={turnosEnLaVista(shifts, semana, diaCompu, now)}
+          conteoPorDia={conteoPorDia}
+          hayAntes={hayAntes}
+          futuros={futuros}
+          onElegirDia={setDiaElegido}
+          onSemana={(paso) => {
+            setSemanaOffset((o) => o + paso);
+            setDiaElegido(null);
+          }}
+          onVolver={() => {
+            setSemanaOffset(0);
+            setDiaElegido(null);
+          }}
+          irADia={irADia}
+          verTurno={verTurno}
+          eventos={eventos(true)}
+          acciones={(shift) => (
+            <ShiftActions
+              compacta
+              shift={shift}
+              busy={busy}
+              locked={tapGuard.locked}
+              onRun={run}
+              onMarkPaid={() => askMarkPaid(shift.id)}
+              onNoShow={() => setConfirmNoShowId(shift.id)}
+              onYaLlego={(aHorario) => void yaLlego(shift.id, aHorario)}
+              onCancel={() => void askCancel(shift.id)}
+            />
+          )}
+          cobro={(shift) =>
+            shift.status === "finalizado" || shift.status === "pagado" ? <CobroEnElTurno shift={shift} /> : null
+          }
+          calificar={(shift) =>
+            shift.status === "finalizado" || shift.status === "pagado" ? <ReviewBox shiftId={shift.id} /> : null
+          }
+        />
+      ) : (
+      // El celular y la tablet. Antes de saber el ancho (la primera pintura)
+      // también se dibuja esto: desde `lg` se esconde, para que la compu no
+      // vea el cielo un instante.
+      <div className="contents lg:hidden">
       <CieloPanel
         nombre={firstName}
         resumen={resumen}
@@ -749,35 +890,7 @@ function MyShiftsPanel() {
         </section>
         </>
       )}
-      {!loading && !error && !sinPerfil && eventGroups.length > 0 && (
-        <div className="mt-4 space-y-2.5">
-          {eventGroups.map((event) => (
-            <div key={event.eventId} className="turno-fila flex items-center justify-between gap-3 px-4 py-3">
-              <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{event.name}</p>
-              <span
-                className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${
-                  event.covered === event.total
-                    ? "bg-success-tint text-success-text"
-                    : "bg-primary-tint text-primary-text"
-                }`}
-              >
-                {event.covered}/{event.total} cubiertos
-              </span>
-              {shifts.some((s) => s.event_id === event.eventId && isCancellable(s.status)) && (
-                <button
-                  type="button"
-                  onClick={() => void askCancelEvent(event.eventId)}
-                  disabled={busy !== null || tapGuard.locked}
-                  aria-label={`Cancelar el evento ${event.name}`}
-                  className="-my-2 -mr-2 min-h-[44px] shrink-0 rounded-full px-2 text-sm font-semibold text-danger-text hover:underline disabled:opacity-50"
-                >
-                  Cancelar
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
+      {eventos(false)}
 
       {!loading && !error && !sinPerfil && shifts.length > 0 && (
         <>
@@ -896,6 +1009,8 @@ function MyShiftsPanel() {
       )}
       </div>
       </div>
+      </div>
+      )}
 
       <PlanLimitModal
         open={planLimitMessage !== null}

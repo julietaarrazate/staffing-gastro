@@ -206,7 +206,8 @@ test("a 320 px nada corre la página y el foco sobre el cielo hondo es blanco", 
 });
 
 // Escritorio, renglón 1: en la compu (1440) los turnos van en UNA columna de 8
-// de las 12 (ADR-0032, 2026-11-30; antes de a dos en el marco de 1024 px).
+// de las 12 (ADR-0032, 2026-11-30; antes de a dos en el marco de 1024 px). Desde
+// ADR-0033 (2026-12-01) en la tarjeta «Esta semana», como filas compactas.
 test("en la compu los turnos van en una columna, con lugar para el horario en una línea", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const tres = ["a", "b", "c"].map((id) => shift(id, "publicado", "mozo", { pending_applicants_count: 1, ...HOY }));
@@ -217,12 +218,9 @@ test("en la compu los turnos van en una columna, con lugar para el horario en un
   expect(cajas[1].y).toBeGreaterThan(cajas[0].y + cajas[0].height - 1);
   expect(cajas[2].y).toBeGreaterThan(cajas[1].y + cajas[1].height - 1);
   expect(cajas[0].width).toBeGreaterThan(600);
-  // ADR-0032, revisión del 2026-11-30 (R1): desde `lg` el cielo no lleva el
-  // chip «Evento» (antes junto a «Marchando»): está en los atajos de la hoja.
-  const cielo = page.getByTestId("panel-cielo");
-  await expect(cielo.getByText("Marchando")).toBeVisible();
-  await expect(cielo.getByRole("link", { name: "Evento" })).toBeHidden();
-  await expect(page.getByRole("navigation", { name: "Atajos" }).getByRole("link", { name: "Publicar evento" })).toBeVisible();
+  // ADR-0033: sin cielo; «Publicar evento» va en el encabezado, al lado de «Publicar turno».
+  await expect(page.getByTestId("panel-cielo")).toHaveCount(0);
+  await expect(page.getByTestId("panel-compu").getByRole("link", { name: "Publicar evento" })).toBeVisible();
 });
 
 // En tablet (900) el chip «Evento» sigue junto a «Marchando», no flotando en el medio del cielo.
@@ -236,12 +234,15 @@ test("en tablet «Evento» va junto a «Marchando»", async ({ page }) => {
   expect(evento.x - (marchando.x + marchando.width)).toBeLessThan(40);
 });
 
-test("en la compu, el Panel vacío cuenta los tres pasos en una fila", async ({ page }) => {
+// ADR-0033: el primer día los tres pasos van en la tarjeta del costado, uno
+// debajo del otro (antes, en fila en la hoja).
+test("en la compu, el Panel vacío cuenta los tres pasos al costado, uno debajo del otro", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await panel(page, []);
   await page.goto("/shifts");
   const pasos = page.getByTestId("panel-primer-dia").getByRole("listitem");
   await expect(pasos).toHaveCount(3);
   const ys = await Promise.all([0, 1, 2].map(async (i) => (await pasos.nth(i).boundingBox())!.y));
-  expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(2);
+  expect(ys[1]).toBeGreaterThan(ys[0]);
+  expect(ys[2]).toBeGreaterThan(ys[1]);
 });
