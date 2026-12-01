@@ -516,15 +516,6 @@ function MyShiftsPanel() {
   const claveFin = semana[6].clave;
   const hayAntes = shifts.some((s) => claveDeVista(s, now) < claveInicio);
   const conteoPorDia = useMemo(() => turnosPorDia(shifts.map((s) => claveDeVista(s, now))), [shifts, now]);
-  // En la compu (ADR-0033) la lista de «Esta semana» es la del día marcado: el
-  // elegido o, sin elegido, hoy; si hoy no hay turnos, el próximo día de la
-  // semana que tiene. Mirando otra semana sin elegir, la semana entera.
-  const hoyEnLaSemana = semana.find((d) => d.esHoy)?.clave ?? null;
-  const diaCompu =
-    dia ??
-    (hoyEnLaSemana
-      ? (semana.find((d) => d.clave >= hoyEnLaSemana && (conteoPorDia.get(d.clave) ?? 0) > 0)?.clave ?? hoyEnLaSemana)
-      : null);
   // «Más adelante»: lo de semanas que vienen, los que buscan personal primero.
   const futuros: FilaFutura[] = ordenMasAdelante(shifts, claveFin).map((s) => ({
     id: s.id,
@@ -572,17 +563,8 @@ function MyShiftsPanel() {
     grupoHandledRef.current = grupoParam;
     if (esGrupo(grupoParam)) {
       const diaDelGrupo = diaParaFamilia(shifts, grupoParam, semanaArgentina(now), now);
-      const offset = diaDelGrupo ? semanasHasta(diaDelGrupo, now) : 0;
-      if (diaDelGrupo) setSemanaOffset(offset);
-      // En la compu la lista es la de un día (ADR-0033): el del primer turno
-      // de ese grupo en esa semana.
-      const claves = new Set(semanaArgentina(now, offset).map((d) => d.clave));
-      const primero = esCompu
-        ? shifts
-            .filter((s) => familyOf(s.status) === grupoParam && claves.has(claveDeVista(s, now)))
-            .sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime())[0]
-        : undefined;
-      setDiaElegido(primero ? claveDeVista(primero, now) : null);
+      if (diaDelGrupo) setSemanaOffset(semanasHasta(diaDelGrupo, now));
+      setDiaElegido(null);
       setGrupoPendiente(grupoParam);
     }
     const rest = new URLSearchParams(searchParams.toString());
@@ -590,7 +572,7 @@ function MyShiftsPanel() {
     rest.delete("familia");
     const qs = rest.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-  }, [grupoParam, loading, error, sinPerfil, shifts, now, router, pathname, searchParams, esCompu]);
+  }, [grupoParam, loading, error, sinPerfil, shifts, now, router, pathname, searchParams]);
 
   // Ya dibujada la semana, baja hasta el grupo.
   useEffect(() => {
@@ -686,27 +668,15 @@ function MyShiftsPanel() {
           nombre={firstName}
           shifts={shifts}
           now={now}
-          cargado={cargado}
-          estado={
-            sinPerfil && !loading ? (
-              <PerfilFaltanteCard
-                title="Te falta completar tu comercio"
-                body="Cargá el nombre y la ubicación para publicar turnos y que te encuentren los candidatos."
-                actionLabel="Completar mi comercio"
-                href={bienvenidaHref("/shifts")}
-              />
-            ) : loading ? (
-              <CardSkeletons />
-            ) : error ? (
-              <ErrorBanner message={error} onRetry={() => load()} />
-            ) : null
-          }
+          estado={loading ? "cargando" : sinPerfil ? "sin-perfil" : error ? "error" : "listo"}
+          error={error}
+          onReintentar={() => load()}
+          perfilHref={bienvenidaHref("/shifts")}
           conAcciones={!loading && !sinPerfil}
           semana={semana}
           semanaOffset={semanaOffset}
           dia={dia}
-          diaLista={diaCompu}
-          vistos={turnosEnLaVista(shifts, semana, diaCompu, now)}
+          vistos={vistos}
           conteoPorDia={conteoPorDia}
           hayAntes={hayAntes}
           futuros={futuros}
@@ -738,8 +708,10 @@ function MyShiftsPanel() {
           cobro={(shift) =>
             shift.status === "finalizado" || shift.status === "pagado" ? <CobroEnElTurno shift={shift} /> : null
           }
-          calificar={(shift) =>
-            shift.status === "finalizado" || shift.status === "pagado" ? <ReviewBox shiftId={shift.id} /> : null
+          calificar={(shift, onMiNota) =>
+            shift.status === "finalizado" || shift.status === "pagado" ? (
+              <ReviewBox shiftId={shift.id} onMiNota={onMiNota} />
+            ) : null
           }
         />
       ) : (

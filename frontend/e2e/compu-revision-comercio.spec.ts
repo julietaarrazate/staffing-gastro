@@ -81,7 +81,7 @@ for (const ancho of [1440, 1920]) {
 
   // ADR-0033 (2026-12-01): sin turnos por delante, la protagonista es el vacío
   // compuesto (el dibujo al lado de la frase, con el último turno), en las 8
-  // columnas; la lista de hoy, vacía, no repite «Publicar turno» (está en el
+  // columnas; la lista de la semana, vacía, no repite «Publicar turno» (está en el
   // encabezado) ni ofrece «Ver el próximo turno» (no hay).
   test(`R1 + R4 a ${ancho}: Panel con la semana vacía, la protagonista es el vacío compuesto con el último turno`, async ({ page }) => {
     await abrir(page, "/shifts", ancho);
@@ -95,7 +95,7 @@ for (const ancho of [1440, 1920]) {
     expect(dibujo.width).toBeLessThanOrEqual(120);
     // Centrado en alto: el mismo aire arriba y abajo del dibujo (±24 px).
     expect(Math.abs(dibujo.y - area.y - (area.y + area.height - dibujo.y - dibujo.height))).toBeLessThanOrEqual(24);
-    await expect(page.getByTestId("dia-vacio")).toContainText("Hoy no tenés turnos");
+    await expect(page.getByTestId("dia-vacio")).toContainText("Nada en esta semana");
     await expect(page.getByTestId("dia-vacio-acciones")).toHaveCount(0);
     await expect(page.getByTestId("panel-cielo")).toHaveCount(0);
     await sinScrollLateral(page);

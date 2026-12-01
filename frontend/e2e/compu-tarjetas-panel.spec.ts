@@ -30,7 +30,7 @@ const SEMANA = [
   shift("s5", "pagado", "ayudante_cocina", { worker_name: "Lucía Paz", start_at: isoDesdeJueves(-3, "12:00"), end_at: isoDesdeJueves(-3, "18:00") }),
 ];
 
-async function panel(page: Page, ancho: number, tema: "light" | "dark" = "light", turnos: unknown[] = SEMANA) {
+async function panel(page: Page, ancho: number, tema: "light" | "dark" = "light", turnos: unknown[] = SEMANA, extra?: (page: Page) => Promise<void>) {
   await page.setViewportSize({ width: ancho, height: 900 });
   await setTheme(page, tema);
   await page.clock.setFixedTime(AHORA_JUEVES);
@@ -41,6 +41,7 @@ async function panel(page: Page, ancho: number, tema: "light" | "dark" = "light"
   await mockEmptyNotifications(page);
   await page.route("**/api/v1/auth/me", (r) => r.fulfill(json(EMPLOYER)));
   await page.route("**/api/v1/shifts/me", (r) => r.fulfill(json(turnos)));
+  if (extra) await extra(page);
   await page.goto("/shifts");
 }
 
@@ -57,7 +58,7 @@ for (const ancho of [1440, 1920]) {
     const titulo = page.getByTestId("panel-titulo");
     await expect(titulo).toHaveText("Hola, Julieta");
     await expect(titulo).toHaveCSS("font-size", "38px");
-    await expect(page.getByTestId("panel-bajada")).toHaveText("Hoy tenés 2 turnos · 1 sin cubrir · 6 personas esperan tu respuesta");
+    await expect(page.getByTestId("panel-bajada")).toHaveText("Hoy tenés 2 turnos · 1 sin cubrir · 6 postulaciones sin responder");
     const t = await box(page, '[data-testid="panel-titulo"]');
     const bajada = await box(page, '[data-testid="panel-bajada"]');
     const publicar = await box(page, '[data-testid="panel-compu"] a[href="/shifts/new"]');
@@ -92,8 +93,8 @@ for (const ancho of [1440, 1920]) {
     const ultimaDelCostado = await page.getByTestId("panel-costado").locator(":scope > *").last().boundingBox();
     expect(Math.abs(semana.y - costado.y)).toBeLessThanOrEqual(1);
     expect(Math.abs(semana.y + semana.height - (ultimaDelCostado!.y + ultimaDelCostado!.height))).toBeLessThanOrEqual(2);
-    // La lista es la del día marcado (hoy): sus dos turnos.
-    await expect(page.getByTestId("shift-card")).toHaveCount(2);
+    // Sin día elegido, la semana entera: los cinco turnos.
+    await expect(page.getByTestId("shift-card")).toHaveCount(5);
 
     // La letra de la compu, en claro, es la noche azul.
     await expect(titulo).toHaveCSS("color", "rgb(13, 19, 26)");
@@ -112,6 +113,8 @@ test("a 1440 de noche la letra no cambia (la tinta clara de siempre)", async ({ 
 
 test("a 1440 las filas compactas conservan las acciones: elegir, pagar, calificar, chat y «Más»", async ({ page }) => {
   await panel(page, 1440);
+  // El pago, con sus extras, en cada fila.
+  await expect(page.locator('[data-shift-id="s1"] .fila-compu-pago')).toContainText("+ propinas");
   // Hoy: «Elegir a alguien» del que busca y el chat del confirmado.
   await expect(page.locator('[data-shift-id="s1"]').getByRole("link", { name: /Elegir a alguien/ })).toHaveAttribute("href", "/shifts/s1/candidates");
   await expect(page.locator('[data-shift-id="s2"]').getByRole("link", { name: "Abrir chat con el trabajador" })).toHaveAttribute("href", "/chats/s2");
@@ -119,8 +122,16 @@ test("a 1440 las filas compactas conservan las acciones: elegir, pagar, califica
   await page.getByRole("button", { name: /^miércoles 18/ }).click();
   const ayer = page.locator('[data-shift-id="s4"]');
   await expect(ayer.getByRole("button", { name: "Marcar como pagado" })).toBeVisible();
-  await ayer.getByRole("button", { name: "Calificar" }).click();
+  const calificar = ayer.getByRole("button", { name: "Calificar" });
+  await expect(calificar).toHaveAttribute("aria-controls", "calificar-s4");
+  await calificar.click();
   await expect(ayer.getByText("Calificar este turno")).toBeVisible();
+  // Cerrar no desmonta la calificación: lo escrito sigue al volver a abrir.
+  await ayer.getByPlaceholder(/Comentario/).fill("Muy bien");
+  await calificar.click();
+  await expect(ayer.getByText("Calificar este turno")).toBeHidden();
+  await calificar.click();
+  await expect(ayer.getByPlaceholder(/Comentario/)).toHaveValue("Muy bien");
   await ayer.getByRole("button", { name: "Más acciones" }).click();
   await expect(page.getByRole("dialog", { name: "Más acciones" }).getByRole("link", { name: /Duplicar turno/ })).toBeVisible();
 });
@@ -130,11 +141,12 @@ test("a 1440 «Ver turno» de la protagonista lleva a su día y a su fila", asyn
     shift("s3", "publicado", "cocinero", { pending_applicants_count: 2, start_at: isoDesdeJueves(2, "20:00"), end_at: isoDesdeJueves(3, "01:00") }),
     shift("s2", "confirmado", "bartender", { worker_name: "Camila Rojas", ...HOY }),
   ]);
-  // Hoy tiene un turno: la lista es la de hoy; la protagonista, el del sábado sin cubrir.
-  await expect(page.getByTestId("shift-card")).toHaveCount(1);
+  // La semana entera; la protagonista, el del sábado sin cubrir.
+  await expect(page.getByTestId("shift-card")).toHaveCount(2);
   await page.getByTestId("panel-protagonista").getByRole("button", { name: "Ver turno" }).click();
   await expect(page.locator('[data-shift-id="s3"]')).toBeInViewport();
   await expect(page.getByRole("button", { name: /^sábado 21/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("shift-card")).toHaveCount(1);
 });
 
 test("en el celular (390) sigue el cielo con la hoja, sin las tarjetas de la compu", async ({ page }) => {
@@ -143,4 +155,94 @@ test("en el celular (390) sigue el cielo con la hoja, sin las tarjetas de la com
   await expect(page.locator(".hoja").first()).toBeVisible();
   await expect(page.getByTestId("panel-compu")).toHaveCount(0);
   await expect(page.getByTestId("panel-titulo")).toContainText("Hola, Julieta.");
+});
+
+test("a 1440 sin día elegido la semana va entera, agrupada por día con hoy primero; tocar un día filtra y volver a tocarlo suelta", async ({ page }) => {
+  await panel(page, 1440);
+  await expect(page.getByTestId("dia-grupo")).toHaveText(["Hoy, jueves 19", "Lunes 16", "Miércoles 18", "Sábado 21"]);
+  const sabado = page.getByRole("button", { name: /^sábado 21/ });
+  await sabado.click();
+  await expect(page.getByTestId("shift-card")).toHaveCount(1);
+  await expect(page.locator('[data-shift-id="s3"]')).toBeVisible();
+  await expect(page.getByTestId("dia-grupo")).toHaveCount(0);
+  await sabado.click();
+  await expect(page.getByTestId("shift-card")).toHaveCount(5);
+});
+
+test("a 1440 una fila calificada dice «Tu calificación» con las estrellas", async ({ page }) => {
+  await panel(page, 1440, "light", SEMANA, async (p) => {
+    await p.route("**/api/v1/reviews/shifts/s5", (r) =>
+      r.fulfill(json([{ id: "r1", shift_id: "s5", reviewer_user_id: "u-e", reviewee_user_id: "u-w", rating: 4, comment: null, created_at: "2026-11-17T10:00:00-03:00" }]))
+    );
+  });
+  await expect(page.locator('[data-shift-id="s5"]').getByRole("button", { name: /Tu calificación.*4 de 5/ })).toBeVisible();
+  await expect(page.locator('[data-shift-id="s4"]').getByRole("button", { name: "Calificar" })).toBeVisible();
+});
+
+test("a 1440 un turno confirmado que ya terminó espera que marques si vino («Para atender»)", async ({ page }) => {
+  await panel(page, 1440, "light", [
+    shift("v1", "confirmado", "mozo", { worker_name: "Ana Soto", start_at: isoDesdeJueves(0, "06:00"), end_at: isoDesdeJueves(0, "10:00") }),
+  ]);
+  await expect(page.getByTestId("panel-para-atender")).toContainText("Marcá si vino Ana");
+});
+
+test("a 1440 el enlace «?tab=buscando» baja hasta el primer turno que busca", async ({ page }) => {
+  const muchos = Array.from({ length: 6 }, (_, i) =>
+    shift(`c${i}`, "confirmado", "bartender", { worker_name: "Camila Rojas", start_at: isoDesdeJueves(-3 + (i % 3), "10:00"), end_at: isoDesdeJueves(-3 + (i % 3), "14:00") })
+  );
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await panel(page, 1440, "light", [...muchos, shift("b1", "publicado", "mozo", { pending_applicants_count: 1, start_at: isoDesdeJueves(3, "20:00"), end_at: isoDesdeJueves(3, "23:00") })]);
+  await page.goto("/shifts?tab=buscando");
+  await expect(page.locator('[data-family="buscando"]')).toHaveAttribute("data-shift-id", "b1");
+  await expect(page.locator('[data-shift-id="b1"]')).toBeInViewport();
+  await expect(page).toHaveURL(/\/shifts$/);
+});
+
+test("a 1440 sin perfil de comercio, la protagonista lleva a completarlo", async ({ page }) => {
+  await panel(page, 1440, "light", [], async (p) => {
+    await p.route("**/api/v1/shifts/me", (r) => r.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ detail: "Primero creá tu perfil de comercio" }) }));
+    await p.route("**/api/v1/companies/me/profile", (r) => r.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ detail: "Todavía no creaste tu perfil de comercio" }) }));
+  });
+  const prota = page.getByTestId("panel-protagonista");
+  await expect(prota).toContainText("Te falta completar tu comercio");
+  await expect(prota.getByRole("link", { name: "Completar mi comercio" })).toHaveAttribute("href", /bienvenida/);
+  await expect(page.getByTestId("panel-compu").getByRole("link", { name: "Publicar turno" })).toHaveCount(0);
+});
+
+test("a 1440 si falla la carga, el aviso con «Reintentar» va en lugar de la protagonista y vuelve a pedir", async ({ page }) => {
+  let pedidos = 0;
+  await panel(page, 1440, "light", [], async (p) => {
+    await p.route("**/api/v1/shifts/me", (r) => {
+      pedidos += 1;
+      return pedidos === 1
+        ? r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ detail: "falló" }) })
+        : r.fulfill(json(SEMANA));
+    });
+  });
+  const prota = page.getByTestId("panel-protagonista");
+  await expect(prota.getByRole("button", { name: "Reintentar" })).toBeVisible();
+  await prota.getByRole("button", { name: "Reintentar" }).click();
+  await expect(page.getByTestId("panel-protagonista")).toContainText("Mozo/a para esta noche");
+});
+
+test("a 1023 px (tablet) sigue el Panel con el cielo y la hoja", async ({ page }) => {
+  await panel(page, 1023);
+  await expect(page.getByTestId("panel-cielo")).toBeVisible();
+  await expect(page.locator(".hoja").first()).toBeVisible();
+  await expect(page.getByTestId("panel-compu")).toHaveCount(0);
+  // Y la barra conserva su «Publicar turno».
+  await expect(page.locator("header.barra-compu").getByRole("link", { name: "Publicar turno" })).toBeVisible();
+});
+
+test("a 1024 la fila más cargada (pastilla, «Calificar», «Marcar como pagado», chat y «Más») no se sale de la tarjeta", async ({ page }) => {
+  await panel(page, 1024);
+  const fila = page.locator('[data-shift-id="s4"]');
+  await expect(fila.getByRole("button", { name: "Marcar como pagado" })).toBeVisible();
+  const fuera = await fila.evaluate((f) => {
+    const caja = f.getBoundingClientRect();
+    return [...f.querySelectorAll(".fila-compu-der *")].filter((e) => e.getBoundingClientRect().right > caja.right + 0.5).length;
+  });
+  expect(fuera).toBe(0);
+  await expect(page.locator(".fila-compu-der").first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });

@@ -8,7 +8,7 @@ import MasAdelante, { type FilaFutura } from "@/components/MasAdelante";
 import { pistaDelTurno, CON_RELOJ } from "@/components/ShiftActions";
 import { AvisoPagoBajo, ViajeDelTurno } from "@/components/employer/TurnoPanel";
 import { TONO_ESTADO } from "@/components/worker/TurnoSuave";
-import { DibujoAlmanaque, SinFoto } from "@/components/ui";
+import { DibujoAlmanaque, ErrorBanner, SinFoto, Skeleton } from "@/components/ui";
 import {
   CalendarIcon,
   CalendarPlusIcon,
@@ -24,7 +24,7 @@ import {
   WalletIcon,
 } from "@/components/icons";
 import { formatDuration, formatShiftStartPhrase, formatShiftTime, shiftDurationMinutes } from "@/lib/datetime";
-import { formatPayCompact } from "@/lib/pay";
+import { formatPayCompact, payView } from "@/lib/pay";
 import { useNow } from "@/lib/use-now";
 import { effectiveStatus, firstNameOf } from "@/lib/shift-next-step";
 import { claveDeVista, claveDiaArgentina, diaEnPalabras, type DiaSemana } from "@/lib/semana";
@@ -67,19 +67,20 @@ export interface PanelCompuProps {
   nombre?: string;
   shifts: Shift[];
   now: Date;
-  /** La lista está cargada y es de fiar (ni cargando, ni error, ni sin perfil). */
-  cargado: boolean;
-  /** Mientras no está cargado: el esqueleto, el error o el cartel del perfil. */
-  estado: React.ReactNode;
+  /** En qué está la lista: `listo` (cargada y de fiar), `cargando`, `error`
+   *  (con `error` y `onReintentar`) o `sin-perfil` (el comercio no se terminó
+   *  de crear: `perfilHref` lleva a completarlo). */
+  estado: "listo" | "cargando" | "error" | "sin-perfil";
+  error: string | null;
+  onReintentar: () => void;
+  perfilHref: string;
   /** «Publicar evento» y «Publicar turno»: no van mientras carga ni sin perfil. */
   conAcciones: boolean;
   semana: DiaSemana[];
   semanaOffset: number;
-  /** El día elegido en la tira (`null`: ninguno). */
+  /** El día elegido en la tira (`null`: la semana entera). */
   dia: string | null;
-  /** El día cuya lista se ve: el elegido o, sin elegido, hoy (`null`: la semana). */
-  diaLista: string | null;
-  /** Los turnos de la lista (los de `diaLista`, o los de la semana). */
+  /** Los turnos de la lista: los del día elegido o los de la semana. */
   vistos: Shift[];
   conteoPorDia: ReadonlyMap<string, number>;
   hayAntes: boolean;
@@ -96,9 +97,11 @@ export interface PanelCompuProps {
   acciones: (shift: Shift) => React.ReactNode;
   /** Lo que va debajo de una fila terminada: el cobro (`CobroEnElTurno`). */
   cobro: (shift: Shift) => React.ReactNode;
-  /** La calificación de una fila terminada (`ReviewBox`): se abre con
-   *  «Calificar», para que la fila siga siendo de una línea. */
-  calificar: (shift: Shift) => React.ReactNode;
+  /** La calificación de una fila terminada (`ReviewBox`), o `null`. Se pide
+   *  al cargar, como antes, y avisa la nota con `onMiNota` (`null`: falta);
+   *  se abre con «Calificar» / «Tu calificación» para que la fila siga
+   *  siendo de una línea, y al cerrarse no se desmonta (no se pierde lo escrito). */
+  calificar: (shift: Shift, onMiNota: (nota: number | null) => void) => React.ReactNode;
 }
 
 const MAX_ATENDER = 3;
@@ -124,23 +127,39 @@ function cuandoCorto(iso: string, now: Date): string {
   return capitalizar(frase.replace(/^(hoy|mañana) a las /, "$1 ").replace(/ a las /, " · "));
 }
 
-/** «esta noche», «hoy», «mañana a la noche», «el sábado 21/11»: el final del título de la protagonista. */
+const HORA_MS = 3_600_000;
+
+/**
+ * «esta noche», «hoy», «mañana a la noche», «el sábado 21/11»: el final del
+ * título de la protagonista. Un turno que arranca de 00:00 a 05:59 es la
+ * noche del día anterior («esta noche» a las 02:00 del viernes, si hoy es
+ * jueves).
+ */
 function paraCuando(shift: Shift, now: Date): string {
-  const d = diasEntre(claveDiaArgentina(now), claveDiaArgentina(shift.start_at));
-  const noche = Number(formatShiftTime(shift.start_at).slice(0, 2)) >= 19;
-  if (d === 0) return noche ? "esta noche" : "hoy";
+  const hora = Number(formatShiftTime(shift.start_at).slice(0, 2));
+  const madrugada = hora < 6;
+  const ref = madrugada ? new Date(new Date(shift.start_at).getTime() - 6 * HORA_MS).toISOString() : shift.start_at;
+  const d = diasEntre(claveDiaArgentina(now), claveDiaArgentina(ref));
+  const noche = madrugada || hora >= 19;
+  if (d === 0 || (madrugada && d === -1)) return noche ? "esta noche" : "hoy";
   if (d === 1) return noche ? "mañana a la noche" : "mañana";
-  return formatShiftStartPhrase(shift.start_at, now).replace(/ a las .*$/, "");
+  const dia = formatShiftStartPhrase(ref, now).replace(/ a las .*$/, "");
+  return madrugada ? `la noche del ${dia.replace(/^el /, "")}` : dia;
 }
 
 /** La pastilla de cuándo, arriba de la protagonista. */
 function chipCuando(shift: Shift, now: Date): string {
   const t = now.getTime();
   const inicio = new Date(shift.start_at).getTime();
-  if (t >= inicio) return `En curso · hasta las ${formatShiftTime(shift.end_at)}`;
+  if (t >= inicio) {
+    // Uno que busca y ya empezó no está «en curso»: empezó sin nadie.
+    const empezo = familyOf(shift.status) === "buscando" ? "Empezó sin cubrir" : "En curso";
+    return `${empezo} · hasta las ${formatShiftTime(shift.end_at)}`;
+  }
   const d = diasEntre(claveDiaArgentina(now), claveDiaArgentina(shift.start_at));
   if (d === 0) {
     const min = Math.round((inicio - t) / 60_000);
+    if (min < 1) return "Hoy · empieza ahora";
     return min < 60 ? `Hoy · empieza en ${min} min` : `Hoy · empieza en ${Math.round(min / 60)} h`;
   }
   return cuandoCorto(shift.start_at, now);
@@ -215,7 +234,7 @@ function Protagonista({
               <span className="min-w-0 text-fila font-semibold text-ink">
                 {shift.worker_name}
                 <span className="block text-caption font-normal text-ink-soft">
-                  {pistaDelTurno(shift, now.getTime(), false) || STATUS_LABELS[effectiveStatus(shift)]}
+                  {pistaDelTurno(shift, now.getTime(), true) || STATUS_LABELS[effectiveStatus(shift)]}
                 </span>
               </span>
             </>
@@ -249,12 +268,17 @@ function ProtagonistaVacia({
   ultimo,
   now,
   verTurno,
+  proximoDia,
+  irADia,
 }: {
   semanaVacia: boolean;
   primerDia: boolean;
   ultimo: Shift | null;
   now: Date;
   verTurno: (shift: Shift) => void;
+  /** El día del turno más cercano de las semanas que vienen («Más adelante»), si hay. */
+  proximoDia: string | null;
+  irADia: (clave: string) => void;
 }) {
   return (
     <section
@@ -275,10 +299,20 @@ function ProtagonistaVacia({
               ? `Tu último turno fue ${formatShiftStartPhrase(ultimo.start_at, now)} · ${SKILL_LABELS[ultimo.position]}.`
               : "Cuando publiques un turno, lo vas a ver acá."}
         </p>
-        {ultimo && !primerDia && (
-          <button type="button" onClick={() => verTurno(ultimo)} className="boton-compu boton-compu-vidrio mt-5">
-            Ver el último turno
-          </button>
+        {!primerDia && (proximoDia || ultimo) && (
+          <div className="mt-5 flex flex-wrap gap-2.5">
+            {/* Como en la tablet: al día del turno más cercano, aunque esté a varias semanas. */}
+            {proximoDia && (
+              <button type="button" onClick={() => irADia(proximoDia)} className="boton-compu boton-compu-vidrio">
+                Ver el próximo turno
+              </button>
+            )}
+            {ultimo && (
+              <button type="button" onClick={() => verTurno(ultimo)} className="boton-compu boton-compu-vidrio">
+                Ver el último turno
+              </button>
+            )}
+          </div>
         )}
       </div>
     </section>
@@ -288,6 +322,7 @@ function ProtagonistaVacia({
 const QUE: Record<Pendiente, { titulo: (s: Shift) => string; Icon: typeof CheckIcon }> = {
   elegir: { titulo: (s) => `Elegí para ${SKILL_LABELS[s.position]}`, Icon: UsersIcon },
   cerrar: { titulo: (s) => `Cerrá el turno de ${firstNameOf(s.worker_name) ?? SKILL_LABELS[s.position]}`, Icon: CheckIcon },
+  asistencia: { titulo: (s) => `Marcá si vino ${firstNameOf(s.worker_name) ?? "la persona"}`, Icon: ClockIcon },
   pagar: { titulo: (s) => `Marcá el pago a ${firstNameOf(s.worker_name) ?? "quien trabajó"}`, Icon: WalletIcon },
   publicar: { titulo: (s) => `Publicá el borrador de ${SKILL_LABELS[s.position]}`, Icon: PencilIcon },
 };
@@ -491,9 +526,15 @@ function FilaTurnoCompu({
   ancla: boolean;
   acciones: React.ReactNode;
   cobro: React.ReactNode;
-  calificar: React.ReactNode;
+  calificar: PanelCompuProps["calificar"];
 }) {
   const [calificando, setCalificando] = useState(false);
+  // La nota que ya puso el comercio: `undefined` mientras se carga, `null` si falta.
+  const [miNota, setMiNota] = useState<number | null | undefined>(undefined);
+  const caja = calificar(shift, setMiNota);
+  const idCaja = `calificar-${shift.id}`;
+  const pay = payView(shift);
+  const extras = [shift.tips && "propinas", shift.meal && "comida"].filter(Boolean) as string[];
   // La hora corre para «todavía no marcó la llegada» (como `ShiftActions`).
   const now = useNow(30_000, CON_RELOJ.includes(shift.status));
   const familia = familyOf(shift.status);
@@ -530,8 +571,22 @@ function FilaTurnoCompu({
           </div>
           <span aria-hidden className="fila-compu-barrita" data-tono={tono} />
           <div className="min-w-0">
-            <h3 className="fila-compu-puesto">{SKILL_LABELS[shift.position]}</h3>
+            <h3 className="fila-compu-puesto">
+              {SKILL_LABELS[shift.position]}
+              {/* El pago y sus extras, como en la fila del celular. */}
+              <span className="fila-compu-pago">
+                <span className="sr-only">Pago: </span>
+                {pay.amount}
+                {pay.suffix && ` ${pay.suffix}`}
+                {extras.length > 0 && <span className="fila-compu-extras"> + {extras.join(" + ")}</span>}
+              </span>
+            </h3>
             {linea && <p className="fila-compu-linea">{linea}</p>}
+            {shift.event_name && (
+              <p className="fila-compu-evento">
+                <CalendarPlusIcon size={12} aria-hidden /> {shift.event_name}
+              </p>
+            )}
           </div>
         </div>
         <div className="fila-compu-der">
@@ -539,14 +594,29 @@ function FilaTurnoCompu({
             {tono === "verde" && <CheckIcon size={13} aria-hidden />}
             <span data-testid="shift-status">{STATUS_LABELS[shift.status]}</span>
           </span>
-          {calificar && (
+          {caja && (
             <button
               type="button"
               aria-expanded={calificando}
+              aria-controls={idCaja}
               onClick={() => setCalificando((c) => !c)}
               className="boton boton-quieto inline-flex min-h-[40px] shrink-0 items-center gap-1.5 px-3 py-2 text-sm font-semibold"
             >
-              <StarIcon size={15} /> Calificar
+              {typeof miNota === "number" ? (
+                <>
+                  Tu calificación
+                  <span className="sr-only">({miNota} de 5)</span>
+                  <span aria-hidden className="inline-flex">
+                    {[1, 2, 3, 4, 5].map((i) => (
+                      <StarIcon key={i} size={12} filled={i <= miNota} className={i <= miNota ? "text-rating" : "text-ink/25"} />
+                    ))}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <StarIcon size={15} /> Calificar
+                </>
+              )}
             </button>
           )}
           {acciones}
@@ -554,7 +624,11 @@ function FilaTurnoCompu({
       </div>
       <FilaExtra shift={shift}>
         {cobro}
-        {calificando && calificar}
+        {caja && (
+          <div id={idCaja} hidden={!calificando}>
+            {caja}
+          </div>
+        )}
       </FilaExtra>
     </article>
   );
@@ -568,6 +642,29 @@ function FilaExtra({ shift, children }: { shift: Shift; children: React.ReactNod
       <AvisoPagoBajo shift={shift} />
       <ViajeDelTurno shift={shift} />
       {children}
+    </div>
+  );
+}
+
+/** Mientras carga: esqueletos con la forma de las tarjetas. */
+function EsqueletoCompu() {
+  const caja = (clase: string, alto: string) => (
+    <div className={`tarjeta-compu ${clase}`}>
+      <Skeleton className={`${alto} w-full`} />
+    </div>
+  );
+  return (
+    <div className="grilla-compu" role="status" aria-busy="true" data-testid="panel-cargando">
+      <span className="sr-only">Cargando tus turnos…</span>
+      {caja("col-span-8", "h-56")}
+      {caja("col-span-4", "h-56")}
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className="contents">
+          {caja("col-span-3", "h-24")}
+        </div>
+      ))}
+      {caja("col-span-8", "h-72")}
+      {caja("col-span-4", "h-72")}
     </div>
   );
 }
@@ -591,7 +688,8 @@ function Indicador({
 }) {
   const Icon = ICONOS[icono];
   return (
-    <section data-testid="panel-indicador" aria-label={etiqueta} className="tarjeta-compu indicador-compu col-span-3">
+    // Un `div`, no una región: la etiqueta visible ya dice qué es.
+    <div data-testid="panel-indicador" className="tarjeta-compu indicador-compu col-span-3">
       <div className="flex items-center justify-between gap-2">
         <span aria-hidden className="indicador-compu-icono">
           <Icon size={18} />
@@ -604,12 +702,13 @@ function Indicador({
         {numero}
       </p>
       <p className="indicador-compu-etiqueta">{etiqueta}</p>
-    </section>
+    </div>
   );
 }
 
 export default function PanelCompu(p: PanelCompuProps) {
-  const { shifts, now, cargado, verTurno } = p;
+  const { shifts, now, verTurno } = p;
+  const cargado = p.estado === "listo";
   const titulo = p.nombre ? `Hola, ${p.nombre}` : "Hola";
 
   // Lo que se dibuja sale de los turnos que ya están cargados.
@@ -617,7 +716,7 @@ export default function PanelCompu(p: PanelCompuProps) {
   const esperando = cargado ? postulantesEsperando(shifts) : 0;
   const principal = cargado ? elegirProtagonista(shifts, now) : null;
   const marcha = cargado ? enMarchaAhora(shifts, now).filter((s) => s.id !== principal?.shift.id) : [];
-  const pendientes = cargado ? pendientesDelComercio(shifts) : [];
+  const pendientes = cargado ? pendientesDelComercio(shifts, now) : [];
   const semanaCard = cargado ? estaSemana(shifts, p.semana, now) : null;
   const primerDia = cargado && shifts.length === 0;
   const ultimo = cargado && !principal ? ultimoTurno(shifts, now) : null;
@@ -636,13 +735,17 @@ export default function PanelCompu(p: PanelCompuProps) {
       ).length
     : 0;
 
-  // La lista de la semana, por día (con el día arriba si son varios).
-  const ordenados = [...p.vistos].sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime());
+  // La lista: la semana entera agrupada por día (hoy primero, si tiene
+  // turnos) o, con un día elegido, ese día.
+  const hoyClave = claveDiaArgentina(now);
+  const porFecha = [...p.vistos].sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime());
   const dias = new Map<string, Shift[]>();
-  for (const s of ordenados) {
+  if (porFecha.some((s) => claveDeVista(s, now) === hoyClave)) dias.set(hoyClave, []);
+  for (const s of porFecha) {
     const c = claveDeVista(s, now);
     dias.set(c, [...(dias.get(c) ?? []), s]);
   }
+  const ordenados = [...dias.values()].flat();
   // La primera fila de cada familia lleva `data-family`: el enlace
   // `/shifts?tab=<familia>` (el asistente) baja hasta ahí.
   const anclas = new Set<string>();
@@ -654,8 +757,10 @@ export default function PanelCompu(p: PanelCompuProps) {
       anclas.add(s.id);
     }
   }
-  // El próximo turno (el más cercano), para el vacío de la lista.
+  // El próximo turno (el más cercano), para el vacío de la lista; y el día
+  // del más cercano de las semanas que vienen, para la protagonista vacía.
   const siguiente = cargado ? proximoTurno(shifts, now) : null;
+  const proximoDia = p.futuros.length > 0 ? p.futuros.reduce((a, b) => (b.clave < a.clave ? b : a)).clave : null;
 
   return (
     <div className="app-ancho panel-compu" data-testid="panel-compu">
@@ -684,8 +789,8 @@ export default function PanelCompu(p: PanelCompuProps) {
                   {esperando > 0 && (
                     <>
                       {" · "}
-                      <b>{esperando === 1 ? "1 persona" : `${esperando} personas`}</b>{" "}
-                      {esperando === 1 ? "espera" : "esperan"} tu respuesta
+                      {/* Postulaciones, no personas: una persona puede postularse a dos turnos. */}
+                      <b>{esperando === 1 ? "1 postulación" : `${esperando} postulaciones`}</b> sin responder
                     </>
                   )}
                 </>
@@ -705,8 +810,35 @@ export default function PanelCompu(p: PanelCompuProps) {
         )}
       </div>
 
-      {!cargado ? (
-        <div className="tarjeta-compu">{p.estado}</div>
+      {p.estado === "cargando" ? (
+        <EsqueletoCompu />
+      ) : p.estado !== "listo" ? (
+        <div className="grilla-compu">
+          {p.estado === "sin-perfil" ? (
+            <section
+              data-testid="panel-protagonista"
+              data-sin-perfil=""
+              aria-label="Tu comercio"
+              className="tarjeta-compu tarjeta-protagonista protagonista-vacia col-span-8"
+            >
+              <DibujoAlmanaque />
+              <div className="min-w-0">
+                <h2 className="protagonista-titulo">Te falta completar tu comercio</h2>
+                <p className="max-w-[68ch] text-fila text-ink-soft">
+                  Cargá el nombre y la ubicación para publicar turnos y que te encuentren los candidatos.
+                </p>
+                <Link href={p.perfilHref} className="boton-compu boton-hondo mt-5">
+                  Completar mi comercio
+                </Link>
+              </div>
+            </section>
+          ) : (
+            <section data-testid="panel-protagonista" data-error="" aria-label="Tus turnos" className="tarjeta-compu col-span-8">
+              <ErrorBanner message={p.error ?? "Error al cargar tus turnos"} onRetry={p.onReintentar} />
+            </section>
+          )}
+          {p.estado === "sin-perfil" ? <AsiSaleUnTurno /> : <Atajos apilados className="col-span-4" />}
+        </div>
       ) : (
         <div className="grilla-compu">
           {/* Fila 1: la protagonista y lo que hay que atender. */}
@@ -719,6 +851,8 @@ export default function PanelCompu(p: PanelCompuProps) {
               ultimo={ultimo}
               now={now}
               verTurno={verTurno}
+              proximoDia={proximoDia}
+              irADia={p.irADia}
             />
           )}
           {arriba === "atender" && <ParaAtender pendientes={pendientes} now={now} verTurno={verTurno} />}
@@ -801,7 +935,7 @@ export default function PanelCompu(p: PanelCompuProps) {
               >
                 <div data-tour="shifts-tira">
                   <SemanaTira
-                    compu={{ titulo: p.semanaOffset === 0 ? "Esta semana" : "Esa semana", marcado: p.diaLista }}
+                    compu={{ titulo: p.semanaOffset === 0 ? "Esta semana" : "Esa semana" }}
                     dias={p.semana}
                     turnosPorDia={p.conteoPorDia}
                     elegido={p.dia}
@@ -817,10 +951,10 @@ export default function PanelCompu(p: PanelCompuProps) {
                 {ordenados.length === 0 ? (
                   <div data-testid="dia-vacio" role="status" className="vacio-semana-compu-tarjeta">
                     <p className="vacio-titulo text-fila font-bold text-ink">
-                      {p.diaLista === claveDiaArgentina(now)
+                      {p.dia === hoyClave
                         ? "Hoy no tenés turnos"
-                        : p.diaLista
-                          ? `Nada el ${diaEnPalabras(p.diaLista)}`
+                        : p.dia
+                          ? `Nada el ${diaEnPalabras(p.dia)}`
                           : "Nada en esta semana"}
                     </p>
                     {siguiente && (
@@ -844,10 +978,9 @@ export default function PanelCompu(p: PanelCompuProps) {
                   <div data-testid="shifts-panel-list">
                     {[...dias.entries()].map(([clave, lista]) => (
                       <div key={clave} className="grupo-dia-compu">
-                        {dias.size > 1 && (
-                          <p className="dia-grupo-compu">
-                            {capitalizar(diaEnPalabras(clave))}
-                            {clave === claveDiaArgentina(now) && " · hoy"}
+                        {!p.dia && (
+                          <p className="dia-grupo-compu" data-testid="dia-grupo">
+                            {clave === hoyClave ? `Hoy, ${diaEnPalabras(clave)}` : capitalizar(diaEnPalabras(clave))}
                           </p>
                         )}
                         {lista.map((s) => (
@@ -857,7 +990,7 @@ export default function PanelCompu(p: PanelCompuProps) {
                             ancla={anclas.has(s.id)}
                             acciones={p.acciones(s)}
                             cobro={p.cobro(s)}
-                            calificar={p.calificar(s)}
+                            calificar={p.calificar}
                           />
                         ))}
                       </div>

@@ -56,10 +56,10 @@ test("Panel a 1440: sin cielo ni hoja, las tarjetas en la grilla de la barra, «
   expect(prota.x).toBe(48);
   expect(prota.x).toBe(logo.x);
   expect(Math.round(atender.x + atender.width)).toBe(1440 - 48);
-  // Los turnos del día marcado (hoy), en una columna.
+  // Los turnos de la semana entera, en una columna.
   const xs = await page.locator('[data-testid="shift-card"]').evaluateAll((els) => new Set(els.map((e) => Math.round(e.getBoundingClientRect().x))).size);
   expect(xs).toBe(1);
-  await expect(page.getByTestId("shift-card")).toHaveCount(2);
+  await expect(page.getByTestId("shift-card")).toHaveCount(3);
   // Los indicadores de la semana: 3 turnos, 1 cubierto, 2 por cubrir; 6 postulantes esperan.
   await expect(page.getByTestId("panel-semana-turnos")).toHaveText("3");
   await expect(page.getByTestId("panel-semana-cubiertos")).toHaveText("1");
@@ -76,12 +76,12 @@ test("Panel a 1440: sin cielo ni hoja, las tarjetas en la grilla de la barra, «
   await sinScrollLateral(page);
 });
 
-// ADR-0033: con un turno más adelante, ése es la protagonista; la lista de hoy
-// está vacía y dice cuál es el próximo.
+// ADR-0033: con un turno más adelante, ése es la protagonista; la lista de la
+// semana está vacía y dice cuál es el próximo.
 test("Panel a 1440, semana vacía: el próximo turno es la protagonista y la lista lo nombra (sin «Para atender»)", async ({ page }) => {
   await panel(page, [shift("s9", "publicado", "mozo", { start_at: isoDesdeJueves(12, "20:00"), end_at: isoDesdeJueves(13, "01:00") })]);
   await page.goto("/shifts");
-  await expect(page.getByTestId("dia-vacio")).toContainText("Hoy no tenés turnos");
+  await expect(page.getByTestId("dia-vacio")).toContainText("Nada en esta semana");
   await expect(page.getByTestId("dia-vacio-proximo")).toContainText("Tu próximo turno es");
   await expect(page.getByTestId("panel-protagonista")).toContainText("Mozo/a para");
   await expect(page.getByTestId("protagonista-estado")).toHaveText("Sin cubrir");

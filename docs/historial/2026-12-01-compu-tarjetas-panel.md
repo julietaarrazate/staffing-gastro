@@ -14,10 +14,15 @@ postulantes → próximo sin cubrir → en marcha → próximo turno; sin nada p
 vacío con el último turno) y al costado «Para atender» (elegir, cerrar, marcar el pago,
 publicar un borrador; tres y «Ver todo»), o «En marcha» o los atajos si no hay nada. Fila
 2: turnos de la semana, cubiertos, por cubrir y postulantes esperando. Fila 3: «Esta
-semana» con la tira compacta y los turnos del día marcado (hoy; si hoy no hay, el
-próximo día de la semana que tiene) como filas compactas, y al costado «En marcha»,
-«Pedile a Oído» y «Atajos». Todo sale de `GET /shifts/me`: ningún pedido nuevo (la
-calificación de una fila terminada se pide recién al tocar «Calificar»).
+semana» con la tira compacta y la semana entera agrupada por día («Hoy, jueves 19»
+primero si tiene turnos; tocar un día filtra y volver a tocarlo suelta), cada turno como
+fila compacta con el pago y sus extras, y al costado «En marcha», «Pedile a Oído» y
+«Atajos». Todo sale de `GET /shifts/me` y de lo que ya se pedía (la calificación de cada
+turno terminado: la fila dice «Calificar» o «Tu calificación» con las estrellas).
+Revisión independiente del mismo día: «Para atender» suma los confirmados ya terminados
+sin la llegada marcada; sin perfil, cargando y error tienen su forma de tarjeta; un
+turno que busca y ya empezó dice «Empezó sin cubrir»; la madrugada cuenta como la noche
+anterior; un asignado sin confirmar no está «en marcha».
 Piezas comunes en `globals.css` («La compu en tarjetas (ADR-0033)»): `--cielo-difuso`,
 `.lienzo-compu`, `.tarjeta-compu`, `.tarjeta-compu-cabeza`, `.encabezado-compu`,
 `.tarjeta-protagonista`, los botones y pastillas de la compu, y la letra de la compu
@@ -35,8 +40,8 @@ la compu que medían el cielo y la hoja, actualizados con «ADR-0033».
 `PanelCompu` y el celular y la tablet siguen con `CieloPanel` y la hoja sin tocarlos
 (capturas a 390 y 820 iguales a las de `main`). Las filas compactas reusan
 `ShiftActions` (elegir, pagar, cerrar, «Ya llegó», chat y «Más» con lo demás) en vez de
-botones nuevos. La lista muestra un día, como la maqueta, para que «Esta semana» y su
-costado terminen juntos sin estirar tarjetas vacías.
+botones nuevos. La lista no esconde turnos: la maqueta mostraba sólo hoy, pero eso dejaba
+fuera de la vista las acciones de los demás días.
 
 **Queda abierto:** las demás pantallas siguen con la cáscara de ADR-0032 (ya con la letra
 noche azul) hasta que migren. Las sugerencias de la maqueta en «Pedile a Oído» («Repetí

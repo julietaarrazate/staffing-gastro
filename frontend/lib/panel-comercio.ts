@@ -260,7 +260,8 @@ const HORA_MS = 3_600_000;
 /** Está pasando ahora (o por empezar en las próximas 2 h, la ventana de «va en
  *  camino»): de la familia «en marcha» y sin terminar. */
 function estaEnMarchaAhora(s: Shift, ahora: number): boolean {
-  if (familyOf(s.status) !== "en_marcha") return false;
+  // Un asignado todavía no confirmó: no está «en marcha» para el comercio.
+  if (familyOf(s.status) !== "en_marcha" || s.status === "asignado") return false;
   const inicio = new Date(s.start_at).getTime();
   const fin = new Date(s.end_at).getTime();
   return ahora >= inicio - 2 * HORA_MS && ahora < fin;
@@ -304,19 +305,24 @@ export function protagonista(shifts: Shift[], ahora: Date = new Date()): { shift
 }
 
 /** Lo que el comercio tiene que hacer con un turno, para «Para atender». */
-export type Pendiente = "elegir" | "cerrar" | "pagar" | "publicar";
+export type Pendiente = "elegir" | "asistencia" | "cerrar" | "pagar" | "publicar";
 
 /**
  * «Para atender» en la compu: los turnos con postulantes por elegir (los de
- * `paraAtender`, primero) y después los que esperan otra cosa del comercio
- * (cerrar el turno, marcar el pago, publicar un borrador), por fecha.
+ * `paraAtender`, primero) y después los que esperan otra cosa del comercio,
+ * por fecha: marcar si vino (confirmado y con el fin ya pasado: «Ya llegó» o
+ * «No se presentó»), cerrar el turno, marcar el pago y publicar un borrador
+ * que todavía no empezó.
  */
-export function pendientesDelComercio(shifts: Shift[]): { shift: Shift; que: Pendiente }[] {
+export function pendientesDelComercio(shifts: Shift[], ahora: Date = new Date()): { shift: Shift; que: Pendiente }[] {
+  const t = ahora.getTime();
   const otros: { shift: Shift; que: Pendiente }[] = [];
   for (const s of [...shifts].sort(porInicio)) {
-    if (s.status === "check_out") otros.push({ shift: s, que: "cerrar" });
+    if ((s.status === "confirmado" || s.status === "en_camino") && new Date(s.end_at).getTime() < t) {
+      otros.push({ shift: s, que: "asistencia" });
+    } else if (s.status === "check_out") otros.push({ shift: s, que: "cerrar" });
     else if (s.status === "finalizado") otros.push({ shift: s, que: "pagar" });
-    else if (s.status === "borrador") otros.push({ shift: s, que: "publicar" });
+    else if (s.status === "borrador" && new Date(s.start_at).getTime() > t) otros.push({ shift: s, que: "publicar" });
   }
   return [...paraAtender(shifts).map((shift) => ({ shift, que: "elegir" as const })), ...otros];
 }

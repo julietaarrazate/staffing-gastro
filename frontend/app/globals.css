@@ -4328,8 +4328,8 @@ body:has([data-landing]) main {
     align-items: center;
     justify-content: center;
     border-radius: 999px;
-    background: var(--suave-elegido);
-    color: #ffffff;
+    background: var(--color-primary-tint);
+    color: var(--color-primary-text);
     font-size: var(--text-body);
     font-weight: 800;
     box-shadow: 0 0 0 3px var(--color-card);
@@ -4494,17 +4494,13 @@ body:has([data-landing]) main {
   }
   :root .dia-compu[data-marcado] {
     background: var(--color-card);
-    box-shadow: inset 0 0 0 2px #d97706;
+    box-shadow: inset 0 0 0 2px var(--color-primary);
   }
   :root .dia-compu[data-marcado] .dia-compu-numero {
-    color: #b45309;
+    color: var(--color-primary-text);
   }
   :root:root[data-theme="dark"] .dia-compu[data-marcado] {
     background: var(--suave-campo);
-    box-shadow: inset 0 0 0 2px #f6a92a;
-  }
-  :root:root[data-theme="dark"] .dia-compu[data-marcado] .dia-compu-numero {
-    color: #f6a92a;
   }
   /* Un turno de la semana, compacto: la hora, la barrita del estado, el
      puesto con su línea, la pastilla y las acciones. Si no entra, la pastilla
@@ -4531,11 +4527,18 @@ body:has([data-landing]) main {
     align-items: center;
     gap: 16px;
   }
+  /* Lo de la derecha nunca desborda: si no entra al lado, baja entero a un
+     segundo renglón y, si ni así entra (1024 px con la fila más cargada), se
+     parte, alineado a la derecha. */
   :root .fila-compu-der {
     display: flex;
-    flex: none;
+    min-width: 0;
+    max-width: 100%;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    justify-content: flex-end;
+    gap: 8px 10px;
     margin-left: auto;
   }
   :root .fila-compu-hora {
@@ -4575,6 +4578,24 @@ body:has([data-landing]) main {
     font-weight: 700;
     color: var(--color-ink);
     overflow-wrap: anywhere;
+  }
+  :root .fila-compu-pago {
+    margin-left: 8px;
+    font-weight: 600;
+    color: var(--color-ink-soft);
+    white-space: nowrap;
+  }
+  :root .fila-compu-extras {
+    font-weight: 500;
+  }
+  :root .fila-compu-evento {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 2px;
+    font-size: var(--text-metadata);
+    font-weight: 700;
+    color: var(--color-primary-text);
   }
   :root .fila-compu-linea {
     font-size: var(--text-caption);
