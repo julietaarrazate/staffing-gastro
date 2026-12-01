@@ -1,4 +1,5 @@
 import { cn } from "@/lib/cn";
+import { CheckIcon } from "@/components/icons";
 
 /**
  * Los pasos de un formulario en un renglón, como en el pase de la cocina
@@ -11,17 +12,24 @@ import { cn } from "@/lib/cn";
  * `tono="cielo"`: sobre el cielo de arriba de una pantalla (`.app-cielo`)
  * todos van en la tinta del cielo (la letra suave no llegaba a 4,5 sobre el
  * celeste); el de ahora se distingue por la negrita y lo hecho por la tacha.
+ *
+ * `pastillas`: desde `lg` (la compu en tarjetas, ADR-0033) los mismos pasos se
+ * dibujan como pastillas numeradas (`.pasos-pastillas`): el de ahora con el
+ * número relleno y un anillo, los hechos con el tilde. Es la misma lista; en el
+ * celular y la tablet no cambia nada.
  */
 export default function PasosTachados({
   active,
   labels,
   className,
   tono = "lienzo",
+  pastillas = false,
 }: {
   active: number;
   labels: readonly string[];
   className?: string;
   tono?: "lienzo" | "cielo";
+  pastillas?: boolean;
 }) {
   return (
     // `role="list"` explícito: sin viñetas, Safari le saca a la lista su rol.
@@ -29,18 +37,28 @@ export default function PasosTachados({
     <ol
       role="list"
       aria-label={`Paso ${active + 1} de ${labels.length}: ${labels[active]}`}
-      className={cn("pasos-tachados flex flex-wrap items-baseline gap-x-4 gap-y-1", className)}
+      className={cn(
+        "pasos-tachados flex flex-wrap items-baseline gap-x-4 gap-y-1",
+        pastillas && "pasos-pastillas",
+        className
+      )}
     >
       {labels.map((label, i) => (
         <li
           key={label}
           aria-current={i === active ? "step" : undefined}
           className={cn(
+            pastillas && i < active && "paso-hecho",
             "text-sm",
             i === active ? "font-bold" : "font-medium",
             tono === "cielo" ? "text-[color:var(--app-cielo-tinta)]" : i === active ? "text-ink" : "text-ink-soft"
           )}
         >
+          {pastillas && (
+            <span className="paso-numero hidden" aria-hidden="true">
+              {i < active ? <CheckIcon size={14} strokeWidth={3} /> : i + 1}
+            </span>
+          )}
           <span className="relative">
             {label}
             {i < active && (

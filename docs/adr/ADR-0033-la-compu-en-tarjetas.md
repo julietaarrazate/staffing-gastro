@@ -52,6 +52,11 @@ claro y oscuro y su renglón de [`ESCRITORIO_PANTALLAS.md`](../planning/ESCRITOR
 piezas comunes (`.tarjeta-compu`, `.encabezado-compu`, `--cielo-difuso`, el lienzo y la letra de la
 compu) entran con el Panel.
 
+Para migrar una pantalla que hoy tiene cielo y hoja sin duplicar su JSX están `.cielo-compu` (el
+cielo pasa a ser el encabezado de una fila sobre el lienzo), `.hoja-tarjetas` (la hoja pierde su
+aspecto y las tarjetas quedan sobre el lienzo) y `.pantalla-compu` (el contenido alineado a la
+barra); las usan «Publicar turno» y «Publicar evento».
+
 ## Consecuencias
 
 - Hasta que se migren, las demás pantallas conviven con la cáscara de ADR-0032 (cielo de franja y hoja)

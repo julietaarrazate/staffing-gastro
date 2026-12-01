@@ -173,23 +173,22 @@ test("en la compu, el último paso no repite la tarjeta del turno: queda sólo l
   await expect(page.getByRole("region", { name: "El turno", exact: true })).toBeHidden();
   const vista = page.getByRole("region", { name: "Vista previa del turno" });
   await expect(vista.getByText("$48.000")).toBeVisible();
-  // ADR-0032: cielo de borde a borde, hoja de la grilla (x=48) y, adentro, el
-  // formulario en 7 columnas con la vista previa en 5 a la derecha, pegada
-  // arriba al bajar. ADR-0032, revisión del 2026-11-30 (R6): el formulario
-  // ocupa sus 7 columnas enteras (antes 640 px como mucho, con un hueco).
+  // ADR-0033 (2026-12-01): sin cielo de franja ni hoja; el encabezado y las
+  // tarjetas sobre el lienzo, alineados a la grilla (x=48), el formulario en 8
+  // columnas con «Tu turno» en 4 a la derecha, pegado arriba al bajar. (Antes,
+  // ADR-0032: cielo de borde a borde y hoja de la grilla con 7 + 5 columnas.)
   const cielo = await page.locator(".cielo-franja").boundingBox();
-  expect(cielo!.x).toBe(0);
-  expect(cielo!.width).toBe(1440);
+  expect(cielo!.x).toBe(48);
   const hoja = await page.locator(".hoja").boundingBox();
   expect(hoja!.x).toBe(48);
   expect(hoja!.width).toBe(1440 - 96);
+  expect(await page.locator(".hoja").evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
   const caja = await vista.boundingBox();
   const campoForm = await page.getByRole("button", { name: "Publicar turno" }).boundingBox();
-  expect(campoForm!.width).toBeGreaterThan(640);
+  expect(campoForm!.width).toBeGreaterThan(200);
   expect(caja!.x).toBeGreaterThan(campoForm!.x + campoForm!.width);
-  expect(caja!.x - (campoForm!.x + campoForm!.width)).toBeLessThanOrEqual(40);
   expect(caja!.x + caja!.width).toBeLessThanOrEqual(hoja!.x + hoja!.width);
-  expect(await vista.evaluate((el) => getComputedStyle(el.parentElement!).position)).toBe("sticky");
+  expect(await page.getByTestId("publicar-costado").evaluate((el) => getComputedStyle(el).position)).toBe("sticky");
   const sobra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(sobra).toBeLessThanOrEqual(0);
 });
@@ -204,14 +203,15 @@ test("en la compu, publicar evento suma un resumen al costado y el formulario qu
   await page.getByPlaceholder("15.000").fill("30000");
   await expect(resumen.getByText("Boda Martínez")).toBeVisible();
   await expect(resumen.getByText("1 × Mozo/a")).toBeVisible();
-  await expect(resumen.getByText("Total en pagos: $30.000")).toBeVisible();
-  // ADR-0032: cielo de borde a borde, hoja de la grilla (x=48) y el resumen
-  // en las 5 columnas de la derecha, pegado arriba al bajar. ADR-0032,
-  // revisión del 2026-11-30 (R6): el formulario ocupa sus 7 columnas, sin el
-  // tope de 640 que dejaba un hueco antes del resumen.
+  // ADR-0033 (2026-12-01): el total va en un renglón («Total en pagos» / «$30.000»).
+  await expect(resumen.getByText("Total en pagos")).toBeVisible();
+  await expect(resumen.getByText("$30.000", { exact: true })).toBeVisible();
+  // ADR-0033: sin cielo de franja ni hoja (el cielo es el encabezado, a x=48), el
+  // formulario en tarjetas de 8 columnas y el resumen en las 4 de la derecha,
+  // pegado arriba al bajar. (Antes, ADR-0032: cielo de borde a borde, hoja de la
+  // grilla y 7 + 5 columnas.)
   const cielo = await page.locator(".cielo-franja").boundingBox();
-  expect(cielo!.x).toBe(0);
-  expect(cielo!.width).toBe(1440);
+  expect(cielo!.x).toBe(48);
   const hoja = await page.locator(".hoja").boundingBox();
   const lado = await resumen.boundingBox();
   expect(hoja!.x).toBe(48);
@@ -220,7 +220,7 @@ test("en la compu, publicar evento suma un resumen al costado y el formulario qu
   const campo = await page.getByLabel("Nombre del evento").boundingBox();
   expect(campo!.width).toBeGreaterThan(640);
   expect(lado!.x).toBeGreaterThan(campo!.x + campo!.width);
-  expect(lado!.x - (campo!.x + campo!.width)).toBeLessThanOrEqual(40);
+  expect(lado!.x - (campo!.x + campo!.width)).toBeLessThanOrEqual(60);
   expect(lado!.x + lado!.width).toBeLessThanOrEqual(hoja!.x + hoja!.width);
   expect(await resumen.locator("> div").evaluate((el) => getComputedStyle(el).position)).toBe("sticky");
   const sobra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -257,15 +257,29 @@ async function pegado(page: Page, bloque: ReturnType<Page["locator"]>) {
   expect(y).toBeGreaterThan(0);
   const c = (await bloque.boundingBox())!;
   const alto = await page.evaluate(() => window.innerHeight);
+  // ADR-0033 (2026-12-01): el costado es una tarjeta a la altura de su contenido,
+  // sin contenedor con scroll: pegada debajo de la barra (64 px + 20 de aire) y,
+  // si es más alta que la ventana, el resto se ve al llegar al final de la página.
   expect(c.y).toBeGreaterThanOrEqual(64);
-  expect(c.y + c.height).toBeLessThanOrEqual(alto);
+  expect(c.y).toBeLessThanOrEqual(64 + 24);
+  if (c.height <= alto - 84) expect(c.y + c.height).toBeLessThanOrEqual(alto);
 }
 
-test("a 1440×600 la vista previa de Publicar turno sigue a la vista al bajar la página", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 600 });
+// ADR-0033 (2026-12-01): «Tu turno» es una tarjeta a la altura de su contenido, sin
+// contenedor con scroll (antes, a 1440×600, un contenedor pegado con scroll propio).
+// En el último paso el costado es más alto que el formulario, así que no hay
+// recorrido para pegarse: a 1440×800 se ve entero, debajo de la barra, también
+// después de bajar al final de la página.
+test("a 1440×800 «Tu turno» de Publicar turno se ve entero al bajar la página", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 800 });
   await preparar(page);
   await aPaso4(page);
-  await pegado(page, page.getByRole("region", { name: "Vista previa del turno" }).locator("xpath=.."));
+  await page.evaluate(() => window.scrollTo(0, 600));
+  await page.waitForTimeout(200);
+  const c = (await page.getByTestId("publicar-costado").boundingBox())!;
+  expect(c.y).toBeGreaterThanOrEqual(64);
+  expect(c.y + c.height).toBeLessThanOrEqual(800);
+  expect(await page.getByTestId("publicar-costado").evaluate((e) => getComputedStyle(e).overflowY)).toBe("visible");
 });
 
 test("a 1440×700 el Resumen de Publicar evento sigue a la vista con muchos roles", async ({ page }) => {
@@ -273,7 +287,7 @@ test("a 1440×700 el Resumen de Publicar evento sigue a la vista con muchos role
   await preparar(page);
   await page.goto("/shifts/new-event");
   for (let i = 0; i < 6; i++) await page.getByRole("button", { name: /Agregar otro rol/ }).click();
-  await pegado(page, page.getByRole("complementary", { name: "Resumen del evento" }).locator("> div"));
+  await pegado(page, page.getByTestId("publicar-costado"));
 });
 
 for (const ancho of [768, 900]) {
@@ -301,9 +315,10 @@ for (const [ancho, tema] of [[1024, "light"], [1920, "light"], [1440, "dark"]] a
     await expect(page.locator("html")).toHaveAttribute("data-theme", tema);
     for (const ruta of ["evento", "turno"]) {
       if (ruta === "turno") await aPaso4(page);
+      // ADR-0033 (2026-12-01): el cielo es el encabezado, alineado al margen (sin franja de borde a borde).
       const cielo = (await page.locator(".cielo-franja").boundingBox())!;
-      expect(cielo.x).toBe(0);
-      expect(cielo.width).toBe(ancho);
+      expect(cielo.x).toBe(margen);
+      expect(cielo.width).toBe(ancho - 2 * margen);
       const hoja = (await page.locator(".hoja").boundingBox())!;
       expect(hoja.x).toBe(margen);
       expect(hoja.width).toBe(ancho - 2 * margen);

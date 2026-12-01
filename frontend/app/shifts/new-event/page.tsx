@@ -19,6 +19,7 @@ import { pesosDesdeApi } from "@/lib/pesos";
 import { CalendarIcon, ChevronLeftIcon, FlameIcon, MapPinIcon, PlusIcon, TrashIcon, UtensilsIcon } from "@/components/icons";
 import { LIMITES } from "@/lib/limites";
 import { LETRAS_APP } from "@/lib/letras";
+import { useEsCompu } from "@/lib/use-es-compu";
 import { formatArs, plural } from "@/lib/format";
 
 interface RoleRow {
@@ -53,6 +54,8 @@ function NewEventForm() {
   const { token } = useRequireAuth({ roles: ["employer"] });
   const router = useRouter();
   const toast = useToast();
+  // La compu (ADR-0033): tarjetas, encabezado de una fila y el pie adentro de la última tarjeta.
+  const esCompu = useEsCompu();
   const searchParams = useSearchParams();
 
   const [name, setName] = useState("");
@@ -234,27 +237,37 @@ function NewEventForm() {
   }
 
   return (
-    <div className={`${LETRAS_APP} estilo-suave pagina-compu mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col px-4 pt-4 md:min-h-0`}>
-      <div className="flex flex-1 flex-col">
+    <div className={`${LETRAS_APP} estilo-suave pagina-compu lienzo-compu mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col px-4 pt-4 md:min-h-0 lg:min-h-[calc(100dvh-var(--chrome-top))]`}>
+      <div className="pantalla-compu flex flex-1 flex-col">
       {/* La dirección suave (ADR-0028, 2026-11-19), como «Publicar turno»:
           arriba el cielo con la vuelta y el título en letra grande, abajo la
           hoja blanca con el formulario. */}
       {/* ADR-0032: cielo de franja y hoja de la grilla; desde `lg` el formulario (7 columnas) y el resumen (5) comparten la hoja, sin hueco (revisión del 2026-11-30, R6; en tablet el formulario sigue en 640 px). */}
-      <div className="app-cielo cielo-franja -mx-4 -mt-4 px-4 pb-14 pt-4 md:mx-0 md:mt-0 md:pt-5">
+      {/* ADR-0033 (2026-12-01): desde `lg`, el encabezado de una fila sobre el lienzo y el formulario en tarjetas de 8 columnas con el resumen en 4. */}
+      <div className="app-cielo cielo-franja cielo-compu -mx-4 -mt-4 px-4 pb-14 pt-4 md:mx-0 md:mt-0 md:pt-5">
         <button
           onClick={() => router.push("/shifts")}
           aria-label="Cerrar"
-          className="boton-vidrio h-10 w-10 shrink-0"
+          className={
+            esCompu ? "vuelta-compu boton-compu boton-compu-sec" : "boton-vidrio h-10 w-10 shrink-0"
+          }
         >
           <ChevronLeftIcon size={18} />
         </button>
-        <h1 className="titulo-pantalla mt-5 break-words">Publicar para un evento</h1>
-        <p className="mt-1.5 text-sm">Varios roles, un solo formulario.</p>
+        <h1 className="titulo-pantalla encabezado-compu-titulo mt-5 break-words">Publicar para un evento</h1>
+        <p className="encabezado-compu-bajada mt-1.5 text-sm">Varios roles, un solo formulario.</p>
       </div>
 
-      <div className="hoja hoja-grilla -mx-4 -mt-8 flex flex-1 flex-col px-4 pb-4 pt-6 md:mx-0 md:flex-none md:px-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-x-6 2xl:gap-x-8">
-      <div data-testid="publicar-formulario" className="flex flex-1 flex-col md:max-w-[640px] lg:col-span-7 lg:max-w-none">
-      <div className="flex-1 space-y-5 pb-4">
+      <div className="hoja hoja-grilla hoja-tarjetas grilla-compu -mx-4 -mt-8 flex flex-1 flex-col px-4 pb-4 pt-6 md:mx-0 md:flex-none md:px-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-x-6 2xl:gap-x-8">
+      <div data-testid="publicar-formulario" className="flex flex-1 flex-col md:max-w-[640px] lg:col-span-8 lg:max-w-none">
+      {/* Desde `lg` la caja da el aire de la sombra de las tarjetas (como en «Publicar turno»). */}
+      <div className="flex-1 space-y-5 pb-4 lg:-mx-6 lg:-mt-5 lg:px-6 lg:pb-10 lg:pt-5">
+      <div className="tarjeta-compu space-y-5">
+        {esCompu && (
+          <div className="tarjeta-compu-cabeza">
+            <h2 className="tarjeta-compu-titulo">Datos del evento</h2>
+          </div>
+        )}
         <TextField
           label="Nombre del evento"
           value={name}
@@ -380,9 +393,14 @@ function NewEventForm() {
         {/* Roles: cada fila es "necesito N de este puesto, a tal pago" —
             se expande server-side a N turnos individuales (quantity=1 cada
             uno, ADR-0003 intacto). */}
+      </div>
+
+      <div className="tarjeta-compu space-y-5">
         <div>
-          <p className="text-sm font-semibold text-ink">¿Qué necesitás?</p>
-          <div className="mt-2 space-y-3">
+          <div className="tarjeta-compu-cabeza">
+            <p className="tarjeta-compu-titulo text-sm font-semibold text-ink">¿Qué necesitás?</p>
+          </div>
+          <div className="mt-2 space-y-3 lg:mt-0">
             {roles.map((role) => (
               <div key={role.key} className="tarjeta-suave p-3">
                 <div className="flex items-center gap-2">
@@ -455,16 +473,37 @@ function NewEventForm() {
             {totalRequested === 1 ? "persona" : "personas"}.
           </p>
         )}
+        {esCompu && (
+          <div className="pie-compu">
+            <p className="pie-compu-texto">
+              {!canSubmit && motivoBloqueo && <span data-testid="motivo-publicar">{motivoBloqueo}</span>}
+            </p>
+            <Button
+              size="lg"
+              className="boton-compu boton-compu-ambar min-w-[220px]"
+              disabled={!canSubmit}
+              loading={submitting}
+              onClick={submit}
+            >
+              Publicar evento
+            </Button>
+          </div>
+        )}
+      </div>
       </div>
 
-      {!canSubmit && motivoBloqueo && (
-        <p className="mb-2 text-center text-sm text-ink-soft" data-testid="motivo-publicar">
-          {motivoBloqueo}
-        </p>
+      {!esCompu && (
+        <>
+          {!canSubmit && motivoBloqueo && (
+            <p className="mb-2 text-center text-sm text-ink-soft" data-testid="motivo-publicar">
+              {motivoBloqueo}
+            </p>
+          )}
+          <Button fullWidth size="lg" disabled={!canSubmit} loading={submitting} onClick={submit}>
+            Publicar evento
+          </Button>
+        </>
       )}
-      <Button fullWidth size="lg" disabled={!canSubmit} loading={submitting} onClick={submit}>
-        Publicar evento
-      </Button>
       </div>
 
       {/* Resumen del evento (lg+): como la vista previa de «Publicar turno»,
@@ -472,65 +511,56 @@ function NewEventForm() {
           el total de personas y lo que cuesta la jornada. */}
       <aside
         aria-label="Resumen del evento"
-        className="hidden lg:col-span-5 lg:block lg:self-stretch"
+        className="hidden lg:col-span-4 lg:block lg:self-stretch"
       >
-        <div data-testid="publicar-costado" className="lg:sticky lg:top-[calc(var(--chrome-top)+2rem)] lg:-mx-6 lg:-mb-12 lg:-mt-2 lg:max-h-[calc(100dvh-var(--chrome-top)-2rem)] lg:overflow-y-auto lg:px-6 lg:pb-12 lg:pt-2">
-          <p className="font-semibold text-ink">Resumen</p>
-          <p className="mt-1 text-sm text-ink-soft">Así se va armando el evento.</p>
-          <div className="tarjeta-suave mt-4 p-5">
-            <h2 className="break-words text-lg font-extrabold leading-tight text-ink">
-              {name.trim() || <span className="text-ink-soft">Sin nombre todavía</span>}
-            </h2>
-            <ul className="mt-3 space-y-1.5 text-sm text-ink-soft">
-              <li className="flex items-start gap-2">
-                <CalendarIcon size={15} className="mt-0.5 shrink-0" />
-                {horario.valido ? (
-                  <span>
-                    <span className="first-letter:uppercase">
-                      {formatShiftDayLong(localInputToArgentinaISO(startAt))}
-                    </span>
-                    {" · "}
-                    {formatShiftTime(localInputToArgentinaISO(startAt))} →{" "}
-                    {formatShiftTime(localInputToArgentinaISO(horario.fin))}
-                  </span>
-                ) : (
-                  <span>Cuándo: todavía sin definir</span>
-                )}
-              </li>
-              <li className="flex items-start gap-2">
-                <MapPinIcon size={15} className="mt-0.5 shrink-0" />
-                <span>{hasPlace ? (usingCompanyPlace && companyPlace ? companyPlace.label : city) : "Dónde: todavía sin definir"}</span>
-              </li>
-            </ul>
-            <ul className="mt-4 divide-y divide-line border-t border-line">
-              {roles.map((r) => (
-                <li key={r.key} className="flex items-baseline justify-between gap-3 py-2 text-sm">
-                  <span className="font-semibold text-ink">
-                    {Number(r.count) || 0} × {SKILL_LABELS[r.position]}
-                  </span>
-                  <span className="text-ink-soft">
-                    {Number(r.payAmount) > 0 ? `${formatArs(Number(r.payAmount))} c/u` : "Sin pago"}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <p className="mt-3 text-sm text-ink-soft">
-              {plural(totalRequested, "persona", "personas")} en total
-            </p>
+        <div data-testid="publicar-costado" className="tarjeta-compu tarjeta-compu-pegada">
+          <div className="tarjeta-compu-cabeza">
+            <h2 className="tarjeta-compu-titulo">Resumen</h2>
+            <span className="pastilla-compu">{plural(totalRequested, "persona", "personas")}</span>
+          </div>
+          <p className="break-words text-lg font-extrabold leading-tight text-ink">
+            {name.trim() || <span className="text-ink-soft">Sin nombre todavía</span>}
+          </p>
+          <dl className="renglones-compu mt-2">
+            <div>
+              <dt>Cuándo</dt>
+              <dd data-falta={horario.valido ? undefined : ""}>
+                {horario.valido
+                  ? `${formatShiftDayLong(localInputToArgentinaISO(startAt))} · ${formatShiftTime(localInputToArgentinaISO(startAt))} → ${formatShiftTime(localInputToArgentinaISO(horario.fin))}`
+                  : "Todavía sin definir"}
+              </dd>
+            </div>
+            <div>
+              <dt>Dónde</dt>
+              <dd data-falta={hasPlace ? undefined : ""}>
+                {hasPlace ? (usingCompanyPlace && companyPlace ? companyPlace.label : city) : "Todavía sin definir"}
+              </dd>
+            </div>
+            {roles.map((r) => (
+              <div key={r.key}>
+                <dt>
+                  {Number(r.count) || 0} × {SKILL_LABELS[r.position]}
+                </dt>
+                <dd data-falta={Number(r.payAmount) > 0 ? undefined : ""}>
+                  {Number(r.payAmount) > 0 ? `${formatArs(Number(r.payAmount))} c/u` : "Sin pago"}
+                </dd>
+              </div>
+            ))}
             {roles.every((r) => Number(r.payAmount) > 0) && totalRequested > 0 && (
-              <p className="mt-1 text-sm font-semibold text-ink">
-                Total en pagos: {formatArs(totalPagar)}
-              </p>
-            )}
-            {(tips || meal || urgent || dressCode.trim() !== "") && (
-              <div className="mt-4 flex flex-wrap gap-2">
-                {tips && <span className="chip-suave">+ propinas</span>}
-                {meal && <span className="chip-suave">Comida</span>}
-                {urgent && <span className="chip-suave">Urgente</span>}
-                {dressCode.trim() !== "" && <span className="chip-suave">Dress code: {dressCode.trim()}</span>}
+              <div>
+                <dt>Total en pagos</dt>
+                <dd>{formatArs(totalPagar)}</dd>
               </div>
             )}
-          </div>
+          </dl>
+          {(tips || meal || urgent || dressCode.trim() !== "") && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {tips && <span className="chip-suave">+ propinas</span>}
+              {meal && <span className="chip-suave">Comida</span>}
+              {urgent && <span className="chip-suave">Urgente</span>}
+              {dressCode.trim() !== "" && <span className="chip-suave">Dress code: {dressCode.trim()}</span>}
+            </div>
+          )}
         </div>
       </aside>
       </div>
