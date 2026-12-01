@@ -130,6 +130,14 @@ test("a 1440: la ficha dice sólo lo que hay (sin turnos ni nota, «Nuevo en Oí
   await expect(page.getByTestId("ficha-candidato").getByText("0 años")).toBeVisible();
 });
 
+test("a 1440: sin turnos ni nota pero con años, sale «Nuevo en Oído» junto con la experiencia", async ({ page }) => {
+  await abrir(page, 1440, { perfil: (id, nombre) => PERFIL(id, nombre, { rating: null, events_completed: 0, punctuality_rate: 0, years_experience: 5 }) });
+  const ind = page.getByTestId("ficha-indicadores");
+  await expect(ind).toContainText("Nuevo en Oído");
+  await expect(ind).toContainText("5 años");
+  await expect(ind.locator("li")).toHaveCount(2);
+});
+
 test("a 1440: «Elegir a <nombre>» asigna como antes", async ({ page }) => {
   await abrir(page, 1440);
   let pedido: unknown = null;

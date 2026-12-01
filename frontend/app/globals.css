@@ -4913,7 +4913,9 @@ body:has([data-landing]) main {
     width: 46px;
     padding: 0;
   }
-  :root .boton-compu:disabled:not(.boton-compu-ambar) {
+  /* Sólo en Candidatos (la tarjeta de la lista y el corazón de la protagonista): el Panel y Publicar no cambian. */
+  :root .tarjeta-compu-lista .boton-compu:disabled,
+  :root .tarjeta-protagonista .boton-compu-cuadrado:disabled {
     opacity: 0.55;
     cursor: default;
   }

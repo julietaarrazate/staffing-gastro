@@ -86,6 +86,9 @@ export default function FichaCandidato({
   // Los cuatro indicadores, sólo con lo que hay: nunca un 0 que se lea como
   // «siempre llega tarde» ni una nota que no existe (`lib/reputation`).
   const indicadores = datos ? indicadoresDe(datos) : [];
+  // Como en la ficha entera: «Nuevo en Oído» siempre que no haya historia (ni turnos ni nota), con o sin años.
+  const sinHistoria = datos ? !(datos.events_completed > 0 || hasRating(datos.rating)) : false;
+  const columnas = indicadores.length + (sinHistoria ? 1 : 0);
   const pila = firstNameOf(nombre) ?? nombre;
 
   return (
@@ -142,23 +145,22 @@ export default function FichaCandidato({
           <ul
             data-testid="ficha-indicadores"
             className="indicadores-ficha-compu"
-            style={{ gridTemplateColumns: `repeat(${Math.max(indicadores.length, 1)}, minmax(0, 1fr))` }}
+            style={{ gridTemplateColumns: `repeat(${Math.max(columnas, 1)}, minmax(0, 1fr))` }}
           >
-            {indicadores.length === 0 ? (
+            {sinHistoria && (
               <li className="indicador-ficha-compu">
                 <p className="indicador-ficha-compu-etiqueta m-0! text-fila font-semibold text-ink">{NEW_LABEL}</p>
               </li>
-            ) : (
-              indicadores.map((i) => (
-                <li key={i.etiqueta} className="indicador-ficha-compu">
-                  <p className="indicador-ficha-compu-numero">
-                    {i.valor}
-                    {i.unidad && <span className="indicador-ficha-compu-unidad"> {i.unidad}</span>}
-                  </p>
-                  <p className="indicador-ficha-compu-etiqueta">{i.etiqueta}</p>
-                </li>
-              ))
             )}
+            {indicadores.map((i) => (
+              <li key={i.etiqueta} className="indicador-ficha-compu">
+                <p className="indicador-ficha-compu-numero">
+                  {i.valor}
+                  {i.unidad && <span className="indicador-ficha-compu-unidad"> {i.unidad}</span>}
+                </p>
+                <p className="indicador-ficha-compu-etiqueta">{i.etiqueta}</p>
+              </li>
+            ))}
           </ul>
         ) : (
           !falla && <Skeleton className="mt-6 h-[88px] w-full rounded-[16px]" />
