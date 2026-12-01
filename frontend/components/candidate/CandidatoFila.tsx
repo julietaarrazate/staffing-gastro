@@ -14,6 +14,11 @@ import { datosCandidato, type CandidateSignals } from "./CandidateSignals";
  * En la compu (`onSeleccionar`), tocar a la persona no se va al perfil: la
  * elige para verla en la ficha de al lado (`FichaCandidato`), y la fila
  * elegida se marca. El link sigue ahí (abrir en otra pestaña, teclado).
+ *
+ * ADR-0033 (2026-12-01): en la compu (`onSeleccionar`) la fila ya no es una
+ * tecla: va en la tarjeta de la lista, separada de la anterior por una raya,
+ * la elegida con el relleno del campo y un anillo azul hondo, y «Elegir» como
+ * botón secundario chico (el ámbar es de «Elegir a <nombre>» en la ficha).
  */
 export default function CandidatoFila({
   perfilId,
@@ -56,12 +61,20 @@ export default function CandidatoFila({
   faltaVerificar?: boolean;
 }) {
   const datos = datosCandidato(signals);
+  const enTarjeta = onSeleccionar !== undefined;
   return (
     // Si «Elegir» no entra al lado (letra muy grande en un celular chico),
     // baja a su renglón: el nombre nunca queda en una columna de una letra.
-    <div data-fila-candidato className={`tecla no-select flex min-w-0 flex-wrap items-center justify-end gap-2 p-2.5 pr-3 ${
-        seleccionada ? "outline outline-2 outline-primary-text" : ""
-      }`}
+    <div
+      data-fila-candidato
+      data-seleccionada={enTarjeta && seleccionada ? "" : undefined}
+      className={
+        enTarjeta
+          ? "fila-candidato-compu flex min-w-0 flex-wrap items-center justify-end gap-2"
+          : `tecla no-select flex min-w-0 flex-wrap items-center justify-end gap-2 p-2.5 pr-3 ${
+              seleccionada ? "outline outline-2 outline-primary-text" : ""
+            }`
+      }
     >
       <Link
         href={`/workers/${perfilId}`}
@@ -148,7 +161,25 @@ export default function CandidatoFila({
           </span>
         </span>
       </Link>
-      {onElegir && !faltaVerificar ? (
+      {onElegir && !faltaVerificar && enTarjeta ? (
+        <button
+          type="button"
+          onClick={onElegir}
+          disabled={bloqueado || eligiendo}
+          aria-busy={eligiendo}
+          aria-label={`Elegir a ${nombre}`}
+          className="boton-compu boton-compu-chico boton-compu-sec"
+        >
+          {eligiendo ? (
+            <>
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+              <span className="sr-only">Cargando…</span>
+            </>
+          ) : (
+            "Elegir"
+          )}
+        </button>
+      ) : onElegir && !faltaVerificar ? (
         <Button
           size="sm"
           variant="surface"

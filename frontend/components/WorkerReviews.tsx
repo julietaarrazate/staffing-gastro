@@ -33,9 +33,12 @@ function ReviewSkeleton() {
 export default function WorkerReviews({
   workerProfileId,
   suave = false,
+  onCount,
 }: {
   workerProfileId: string;
   suave?: boolean;
+  /** Cuántas reseñas llegaron (la tarjeta «Reseñas» de la compu lo muestra en su cabeza). Debe ser estable. */
+  onCount?: (cantidad: number) => void;
 }) {
   const { token } = useAuth();
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -48,10 +51,13 @@ export default function WorkerReviews({
     setError(null);
     api
       .get<Review[]>(`/reviews/workers/${workerProfileId}`, token)
-      .then(setReviews)
+      .then((data) => {
+        setReviews(data);
+        onCount?.(data.length);
+      })
       .catch((err) => setError(getErrorMessage(err, "No pudimos cargar las reseñas")))
       .finally(() => setLoading(false));
-  }, [token, workerProfileId]);
+  }, [token, workerProfileId, onCount]);
 
   useEffect(() => {
     load();
