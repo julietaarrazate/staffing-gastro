@@ -112,12 +112,46 @@ function NewShiftWizard() {
   // La compu (ADR-0033): las tarjetas, el encabezado de una fila y el pie
   // adentro de la última tarjeta. Lo que se resuelve con clases va en CSS.
   const esCompu = useEsCompu();
+  // En la compu el pie vive adentro del paso (que se desmonta al cambiar): si
+  // el paso se cambió con su botón, el foco vuelve al botón del paso nuevo.
+  const foco = useRef(false);
   const searchParams = useSearchParams();
   const duplicateId = searchParams.get("duplicate");
   // El paso va en la dirección: «Atrás» del navegador vuelve al paso anterior.
   const pasoUrl = pasoDeUrl(searchParams.get("paso"), STEPS.length - 1);
 
   const [step, setStep] = useState(0);
+  // En la compu «Tu turno» hace la página más alta que el paso: al cambiar de
+  // paso se vuelve arriba, así la tarjeta nueva (y su pie) quedan a la vista y no
+  // bajo la barra ni bajo el aviso del asistente.
+  useEffect(() => {
+    if (esCompu) window.scrollTo(0, 0);
+  }, [step, esCompu]);
+  useEffect(() => {
+    if (!foco.current) return;
+    // El paso nuevo se monta cuando termina la salida del anterior: se espera
+    // a su pie (`data-paso` es el paso en pantalla, no el que se está yendo).
+    let intentos = 0;
+    const id = setInterval(() => {
+      // Si la persona ya puso el foco en otro lado, no se le saca.
+      const activo = document.activeElement;
+      if (activo && activo !== document.body && !activo.closest("[data-pie]")) {
+        clearInterval(id);
+        foco.current = false;
+        return;
+      }
+      const pie = document.querySelector<HTMLElement>(`[data-pie][data-paso="${step}"]`);
+      const boton = pie?.querySelector<HTMLButtonElement>("button:not(:disabled)");
+      // «Continuar» queda apagado un segundo tras cambiar de paso (`useTapGuard`):
+      // se espera a que se prenda; si no se prende, el foco va al título del paso.
+      if (!boton && ++intentos < 40) return;
+      clearInterval(id);
+      foco.current = false;
+      if (boton) boton.focus();
+      else document.querySelector<HTMLElement>("[data-paso-titulo]")?.focus();
+    }, 50);
+    return () => clearInterval(id);
+  }, [step]);
   // Campos que la persona tocó a mano: la IA no los pisa (G15, U057/U135).
   const tocados = useRef<Set<CampoTurno>>(new Set());
   const [hidratado, setHidratado] = useState(false);
@@ -563,7 +597,7 @@ function NewShiftWizard() {
   // El pie del formulario. En el celular va debajo de la hoja; en la compu,
   // adentro de la última tarjeta, con «Paso N de 4» y el motivo a la izquierda.
   const pie = (
-    <div className={esCompu ? "pie-compu" : "pt-3"}>
+    <div data-pie data-paso={step} className={esCompu ? "pie-compu" : "pt-3"}>
       {esCompu ? (
         <p className="pie-compu-texto">
           Paso {step + 1} de {STEPS.length}
@@ -588,7 +622,10 @@ function NewShiftWizard() {
           size="lg"
           className={esCompu ? "boton-compu boton-compu-ambar min-w-[220px]" : undefined}
           disabled={!canNext || tapGuard.locked}
-          onClick={() => goGuarded(step + 1)}
+          onClick={() => {
+            foco.current = esCompu;
+            goGuarded(step + 1);
+          }}
         >
           Continuar
         </Button>
@@ -609,7 +646,9 @@ function NewShiftWizard() {
   // La cabeza de la tarjeta del formulario (pasos 2 a 4): la pregunta del paso.
   const cabezaPaso = esCompu && (
     <div className="tarjeta-compu-cabeza">
-      <h2 className="tarjeta-compu-titulo">{PREGUNTAS[step]}</h2>
+      <h2 className="tarjeta-compu-titulo" data-paso-titulo tabIndex={-1}>
+        {PREGUNTAS[step]}
+      </h2>
     </div>
   );
   const lugarPedido = (usingCompanyPlace && companyPlace ? companyPlace.label : city) || null;
@@ -804,7 +843,7 @@ function NewShiftWizard() {
           sombra de las tarjetas pide 24 px de aire a cada lado y abajo, y 20
           arriba (que el `-mt-5` devuelve para que la tarjeta arranque a la
           altura del costado). */}
-      <div className="relative -mx-4 flex-1 overflow-hidden px-4 pb-6 pt-5 lg:-mx-6 lg:-mt-5 lg:px-6 lg:pb-10">
+      <div className="relative -mx-4 flex-1 overflow-hidden px-4 pb-6 pt-5 lg:-ml-6 lg:-mr-5 lg:-mt-5 lg:pl-6 lg:pr-5 lg:pb-10">
         <AnimatePresence mode="wait" custom={dir}>
           <motion.div
             key={step}
@@ -817,6 +856,7 @@ function NewShiftWizard() {
           >
             {step === 0 && (
               <div>
+                {esCompu && <h2 className="sr-only">{PREGUNTAS[0]}</h2>}
                 {/* Turno por texto libre (P2, auditoría de producto 2026-08-10):
                     la IA sólo PRECARGA los pasos siguientes — nunca publica nada
                     sola, el comercio revisa y confirma cada paso a mano. */}
@@ -1168,7 +1208,7 @@ function NewShiftWizard() {
             </div>
             <div>
               <dt>Cuándo</dt>
-              <dd data-falta={horario.valido ? undefined : ""}>
+              <dd className="first-letter:uppercase" data-falta={horario.valido ? undefined : ""}>
                 {horario.valido
                   ? `${formatShiftDayLong(localInputToArgentinaISO(startAt))} · ${formatShiftTime(localInputToArgentinaISO(startAt))} → ${formatShiftTime(localInputToArgentinaISO(horario.fin))}`
                   : "En el paso 2"}

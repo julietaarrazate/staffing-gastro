@@ -16,7 +16,7 @@ import ShiftDayHint from "@/components/ShiftDayHint";
 import { resolverHorario } from "@/lib/turno-horario";
 import { Button, PesosInput, TextField, Toggle, useToast } from "@/components/ui";
 import { pesosDesdeApi } from "@/lib/pesos";
-import { CalendarIcon, ChevronLeftIcon, FlameIcon, MapPinIcon, PlusIcon, TrashIcon, UtensilsIcon } from "@/components/icons";
+import { ChevronLeftIcon, FlameIcon, MapPinIcon, PlusIcon, TrashIcon, UtensilsIcon } from "@/components/icons";
 import { LIMITES } from "@/lib/limites";
 import { LETRAS_APP } from "@/lib/letras";
 import { useEsCompu } from "@/lib/use-es-compu";
@@ -261,7 +261,7 @@ function NewEventForm() {
       <div className="hoja hoja-grilla hoja-tarjetas grilla-compu -mx-4 -mt-8 flex flex-1 flex-col px-4 pb-4 pt-6 md:mx-0 md:flex-none md:px-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-x-6 2xl:gap-x-8">
       <div data-testid="publicar-formulario" className="flex flex-1 flex-col md:max-w-[640px] lg:col-span-8 lg:max-w-none">
       {/* Desde `lg` la caja da el aire de la sombra de las tarjetas (como en «Publicar turno»). */}
-      <div className="flex-1 space-y-5 pb-4 lg:-mx-6 lg:-mt-5 lg:px-6 lg:pb-10 lg:pt-5">
+      <div className="flex-1 space-y-5 pb-4 lg:-ml-6 lg:-mr-5 lg:-mt-5 lg:pl-6 lg:pr-5 lg:pb-10 lg:pt-5">
       <div className="tarjeta-compu space-y-5">
         {esCompu && (
           <div className="tarjeta-compu-cabeza">
@@ -524,7 +524,7 @@ function NewEventForm() {
           <dl className="renglones-compu mt-2">
             <div>
               <dt>Cuándo</dt>
-              <dd data-falta={horario.valido ? undefined : ""}>
+              <dd className="first-letter:uppercase" data-falta={horario.valido ? undefined : ""}>
                 {horario.valido
                   ? `${formatShiftDayLong(localInputToArgentinaISO(startAt))} · ${formatShiftTime(localInputToArgentinaISO(startAt))} → ${formatShiftTime(localInputToArgentinaISO(horario.fin))}`
                   : "Todavía sin definir"}

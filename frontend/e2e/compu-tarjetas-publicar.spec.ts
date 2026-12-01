@@ -147,3 +147,34 @@ test("en el celular (390): el h1 es la pregunta del paso y no hay tarjetas ni pi
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("¿Cuándo?");
   await sinScrollLateral(page);
 });
+
+// Revisión del 2026-12-01: en la compu el pie vive adentro del paso (que se
+// desmonta al cambiar), así que el foco tiene que volver al botón del paso nuevo.
+test("a 1440: con el teclado, «Continuar» deja el foco en el botón del paso siguiente (no en el body)", async ({ page }) => {
+  await abrir(page, "/shifts/new", 1440);
+  await page.getByRole("button", { name: "Mozo/a" }).click();
+  await page.locator("input[type=datetime-local]").nth(0).fill("2027-03-05T20:00");
+  await page.locator("input[type=datetime-local]").nth(1).fill("2027-03-06T01:00");
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await page.getByLabel("Pago por la jornada, en pesos").fill("48000");
+  // Recién cambiado el paso, «Continuar» queda apagado un segundo (`useTapGuard`): no es un bug.
+  await expect(page.getByRole("button", { name: "Continuar" })).toBeEnabled({ timeout: 3000 });
+  await page.getByLabel("Pago por la jornada, en pesos").focus();
+  for (let i = 0; i < 30; i++) {
+    if (await page.evaluate(() => document.activeElement?.textContent?.trim() === "Continuar")) break;
+    await page.keyboard.press("Tab");
+  }
+  await expect(page.locator(":focus")).toHaveText("Continuar");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 2, name: "¿Dónde es?" })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toBe("BUTTON");
+  await expect(page.locator(":focus")).toHaveText("Publicar turno");
+});
+
+test("a 1440: el paso 1 tiene su h2 para el lector de pantalla y la caja del formulario no invade el costado", async ({ page }) => {
+  await abrir(page, "/shifts/new", 1440);
+  await expect(page.getByRole("heading", { level: 2, name: "¿Qué necesitás?" })).toBeAttached();
+  const caja = await page.getByTestId("publicar-formulario").locator("div.overflow-hidden").first().boundingBox();
+  const costado = await box(page, '[data-testid="publicar-costado"]');
+  expect(caja!.x + caja!.width).toBeLessThanOrEqual(costado.x);
+});
