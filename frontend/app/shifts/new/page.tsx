@@ -29,8 +29,11 @@ import {
 import {
   argentinaISOToLocalInput,
   formatDuration,
+  formatShiftDayLong,
+  formatShiftTime,
   localInputToArgentinaISO,
 } from "@/lib/datetime";
+import { useEsCompu } from "@/lib/use-es-compu";
 import { diasParaDuplicar, resolverHorario } from "@/lib/turno-horario";
 import { useVoiceDictation } from "@/lib/use-voice-dictation";
 import { AI_SHIFT_DRAFT_STORAGE_KEY } from "@/lib/use-ai-assistant";
@@ -106,12 +109,49 @@ function NewShiftWizard() {
   const { requestOptIn } = usePushPrompt();
   const router = useRouter();
   const toast = useToast();
+  // La compu (ADR-0033): las tarjetas, el encabezado de una fila y el pie
+  // adentro de la última tarjeta. Lo que se resuelve con clases va en CSS.
+  const esCompu = useEsCompu();
+  // En la compu el pie vive adentro del paso (que se desmonta al cambiar): si
+  // el paso se cambió con su botón, el foco vuelve al botón del paso nuevo.
+  const foco = useRef(false);
   const searchParams = useSearchParams();
   const duplicateId = searchParams.get("duplicate");
   // El paso va en la dirección: «Atrás» del navegador vuelve al paso anterior.
   const pasoUrl = pasoDeUrl(searchParams.get("paso"), STEPS.length - 1);
 
   const [step, setStep] = useState(0);
+  // En la compu «Tu turno» hace la página más alta que el paso: al cambiar de
+  // paso se vuelve arriba, así la tarjeta nueva (y su pie) quedan a la vista y no
+  // bajo la barra ni bajo el aviso del asistente.
+  useEffect(() => {
+    if (esCompu) window.scrollTo(0, 0);
+  }, [step, esCompu]);
+  useEffect(() => {
+    if (!foco.current) return;
+    // El paso nuevo se monta cuando termina la salida del anterior: se espera
+    // a su pie (`data-paso` es el paso en pantalla, no el que se está yendo).
+    let intentos = 0;
+    const id = setInterval(() => {
+      // Si la persona ya puso el foco en otro lado, no se le saca.
+      const activo = document.activeElement;
+      if (activo && activo !== document.body && !activo.closest("[data-pie]")) {
+        clearInterval(id);
+        foco.current = false;
+        return;
+      }
+      const pie = document.querySelector<HTMLElement>(`[data-pie][data-paso="${step}"]`);
+      const boton = pie?.querySelector<HTMLButtonElement>("button:not(:disabled)");
+      // «Continuar» queda apagado un segundo tras cambiar de paso (`useTapGuard`):
+      // se espera a que se prenda; si no se prende, el foco va al título del paso.
+      if (!boton && ++intentos < 40) return;
+      clearInterval(id);
+      foco.current = false;
+      if (boton) boton.focus();
+      else document.querySelector<HTMLElement>("[data-paso-titulo]")?.focus();
+    }, 50);
+    return () => clearInterval(id);
+  }, [step]);
   // Campos que la persona tocó a mano: la IA no los pisa (G15, U057/U135).
   const tocados = useRef<Set<CampoTurno>>(new Set());
   const [hidratado, setHidratado] = useState(false);
@@ -553,6 +593,69 @@ function NewShiftWizard() {
         : step === 2 && !(Number(payAmount) > 0)
           ? "Escribí cuánto pagás para seguir."
           : null;
+  const ultimoPaso = step === STEPS.length - 1;
+  // El pie del formulario. En el celular va debajo de la hoja; en la compu,
+  // adentro de la última tarjeta, con «Paso N de 4» y el motivo a la izquierda.
+  const pie = (
+    <div data-pie data-paso={step} className={esCompu ? "pie-compu" : "pt-3"}>
+      {esCompu ? (
+        <p className="pie-compu-texto">
+          Paso {step + 1} de {STEPS.length}
+          {!ultimoPaso && motivoBloqueo && (
+            <>
+              {" · "}
+              <span data-testid="motivo-continuar">{motivoBloqueo}</span>
+            </>
+          )}
+        </p>
+      ) : (
+        !ultimoPaso &&
+        motivoBloqueo && (
+          <p className="mb-2 text-center text-sm text-ink-soft" data-testid="motivo-continuar">
+            {motivoBloqueo}
+          </p>
+        )
+      )}
+      {!ultimoPaso ? (
+        <Button
+          fullWidth={!esCompu}
+          size="lg"
+          className={esCompu ? "boton-compu boton-compu-ambar min-w-[220px]" : undefined}
+          disabled={!canNext || tapGuard.locked}
+          onClick={() => {
+            foco.current = esCompu;
+            goGuarded(step + 1);
+          }}
+        >
+          Continuar
+        </Button>
+      ) : (
+        <Button
+          fullWidth={!esCompu}
+          size="lg"
+          className={esCompu ? "boton-compu boton-compu-ambar min-w-[220px]" : undefined}
+          loading={submitting}
+          disabled={!hasPlace || tapGuard.locked}
+          onClick={publish}
+        >
+          Publicar turno
+        </Button>
+      )}
+    </div>
+  );
+  // La cabeza de la tarjeta del formulario (pasos 2 a 4): la pregunta del paso.
+  const cabezaPaso = esCompu && (
+    <div className="tarjeta-compu-cabeza">
+      <h2 className="tarjeta-compu-titulo" data-paso-titulo tabIndex={-1}>
+        {PREGUNTAS[step]}
+      </h2>
+    </div>
+  );
+  const lugarPedido = (usingCompanyPlace && companyPlace ? companyPlace.label : city) || null;
+  const claseVuelta = esCompu
+    ? "vuelta-compu boton-compu boton-compu-sec disabled:opacity-50"
+    : "boton-vidrio h-10 w-10 shrink-0 disabled:opacity-50";
+  const payAmountNum = Number(payAmount);
   const payPerHour =
     durationMinutes != null && durationMinutes > 0 && Number(payAmount) > 0
       ? Math.round(Number(payAmount) / (durationMinutes / 60))
@@ -689,8 +792,8 @@ function NewShiftWizard() {
   }
 
   return (
-    <div className={`${LETRAS_APP} estilo-suave pagina-compu mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col px-4 pt-4 md:min-h-0`}>
-    <div className="flex flex-1 flex-col">
+    <div className={`${LETRAS_APP} estilo-suave pagina-compu lienzo-compu mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col px-4 pt-4 md:min-h-0 lg:min-h-[calc(100dvh-var(--chrome-top))]`}>
+    <div className="pantalla-compu flex flex-1 flex-col">
       {/* La dirección suave (ADR-0028, 2026-11-19; Julieta eligió «la hoja
           sobre el cielo» entre varias pruebas: sin cielo «sigue pareciendo muy
           plano», con filetes y sombra dura «muy duro»). Arriba el cielo con la
@@ -699,14 +802,15 @@ function NewShiftWizard() {
           barritas de progreso en ámbar y el título en serif adentro de cada
           paso. */}
       {/* ADR-0032: desde `md` el cielo es una franja de borde a borde y la hoja mide la grilla; desde `lg` el formulario (7 columnas) y la vista previa (5) comparten la hoja, sin hueco entre los dos (revisión del 2026-11-30, R6: antes el formulario se cortaba en 640 px; en tablet sigue ese tope). El contenedor pegado de la vista previa tiene lugar para la sombra de la tarjeta: con 8 px la recortaba y se veía una caja gris. */}
-      <div className="app-cielo cielo-franja -mx-4 -mt-4 px-4 pb-14 pt-4 md:mx-0 md:mt-0 md:pt-5">
-      <div className="flex items-center gap-3">
+      {/* ADR-0033 (2026-12-01): desde `lg` el cielo es el encabezado de una fila sobre el lienzo (`.cielo-compu`: la vuelta, «Publicar turno» con la bajada del paso y, a la derecha, los pasos como pastillas) y la hoja deja de serlo (`.hoja-tarjetas`): el formulario va en tarjetas de 8 columnas y «Tu turno» en 4. */}
+      <div className="app-cielo cielo-franja cielo-compu -mx-4 -mt-4 px-4 pb-14 pt-4 md:mx-0 md:mt-0 md:pt-5">
+      <div className="flex items-center gap-3 lg:contents">
         {step > 0 ? (
           <button
             onClick={() => goGuarded(step - 1)}
             disabled={tapGuard.locked}
             aria-label="Atrás"
-            className="boton-vidrio h-10 w-10 shrink-0 disabled:opacity-50"
+            className={claseVuelta}
           >
             <ChevronLeftIcon size={18} />
           </button>
@@ -714,27 +818,32 @@ function NewShiftWizard() {
           <button
             onClick={() => router.push("/shifts")}
             aria-label="Cerrar"
-            className="boton-vidrio h-10 w-10 shrink-0 disabled:opacity-50"
+            className={claseVuelta}
           >
             <ChevronLeftIcon size={18} />
           </button>
         )}
-        <PasosTachados active={step} labels={STEPS} tono="cielo" className="min-w-0 flex-1" />
+        <PasosTachados active={step} labels={STEPS} tono="cielo" pastillas className="cola-compu min-w-0 flex-1" />
       </div>
-      <h1 className="titulo-pantalla mt-5 break-words">{PREGUNTAS[step]}</h1>
+      <h1 className="titulo-pantalla encabezado-compu-titulo mt-5 break-words">
+        {esCompu ? "Publicar turno" : PREGUNTAS[step]}
+      </h1>
       {avisoFalta}
-      <p className="mt-1.5 text-sm">
+      <p className="encabezado-compu-bajada mt-1.5 text-sm">
         {step === 3 && !(usingCompanyPlace && companyPlace) ? BAJADA_ZONA : BAJADAS[step]}
       </p>
       </div>
 
 
       {/* Pasos */}
-      <div className="hoja hoja-grilla -mx-4 -mt-8 flex flex-1 flex-col px-4 pb-4 pt-1 md:mx-0 md:flex-none md:px-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-x-6 2xl:gap-x-8">
-      <div data-testid="publicar-formulario" className="flex flex-1 flex-col md:max-w-[640px] lg:col-span-7 lg:max-w-none">
+      <div className="hoja hoja-grilla hoja-tarjetas grilla-compu -mx-4 -mt-8 flex flex-1 flex-col px-4 pb-4 pt-1 md:mx-0 md:flex-none md:px-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-x-6 2xl:gap-x-8">
+      <div data-testid="publicar-formulario" className="flex flex-1 flex-col md:max-w-[640px] lg:col-span-8 lg:max-w-none">
       {/* `-mx-4 px-4 pb-6`: la caja recorta (la animación de un paso al otro) y
-          cortaba las sombras de las teclas y de la tarjeta. */}
-      <div className="relative -mx-4 flex-1 overflow-hidden px-4 pb-6 pt-5">
+          cortaba las sombras de las teclas y de la tarjeta. Desde `lg` la
+          sombra de las tarjetas pide 24 px de aire a cada lado y abajo, y 20
+          arriba (que el `-mt-5` devuelve para que la tarjeta arranque a la
+          altura del costado). */}
+      <div className="relative -mx-4 flex-1 overflow-hidden px-4 pb-6 pt-5 lg:-ml-6 lg:-mr-5 lg:-mt-5 lg:pl-6 lg:pr-5 lg:pb-10">
         <AnimatePresence mode="wait" custom={dir}>
           <motion.div
             key={step}
@@ -747,14 +856,18 @@ function NewShiftWizard() {
           >
             {step === 0 && (
               <div>
+                {esCompu && <h2 className="sr-only">{PREGUNTAS[0]}</h2>}
                 {/* Turno por texto libre (P2, auditoría de producto 2026-08-10):
                     la IA sólo PRECARGA los pasos siguientes — nunca publica nada
                     sola, el comercio revisa y confirma cada paso a mano. */}
-                <div className="nota-ayuda p-4">
-                  <p className="flex items-center gap-1.5 text-sm font-semibold text-ink">
-                    <LogoGlyph size={14} color="var(--color-primary-text)" /> Describilo y lo completamos
-                  </p>
-                  <div className="relative mt-2">
+                <div className="nota-ayuda tarjeta-compu tarjeta-cielo p-4">
+                  <div className="tarjeta-compu-cabeza">
+                    <p className="tarjeta-compu-titulo flex items-center gap-1.5 text-sm font-semibold text-ink">
+                      {!esCompu && <LogoGlyph size={14} color="var(--color-primary-text)" />} Describilo y lo completamos
+                    </p>
+                    <span className="pastilla-compu pastilla-compu-blanca hidden">Asistente</span>
+                  </div>
+                  <div className="relative mt-2 lg:mt-0">
                     <textarea
                       value={describeText}
                       onChange={(e) => {
@@ -827,7 +940,7 @@ function NewShiftWizard() {
                       type="button"
                       size="sm"
                       variant="surface"
-                      className="ml-auto"
+                      className={esCompu ? "boton-compu boton-compu-vidrio ml-auto" : "ml-auto"}
                       disabled={!describeText.trim()}
                       loading={parsingText}
                       onClick={parseWithAI}
@@ -837,13 +950,20 @@ function NewShiftWizard() {
                   </div>
                 </div>
 
-                <p className="mt-7 text-body font-bold text-ink">O elegí el puesto</p>
-                <RejillaPuestos position={position} locked={tapGuard.locked} onPick={elegirPuesto} />
+                <div className="tarjeta-compu mt-7 lg:mt-5">
+                  <div className="tarjeta-compu-cabeza">
+                    <p className="tarjeta-compu-titulo text-body font-bold text-ink">O elegí el puesto</p>
+                    <span className="pastilla-compu hidden">{WORKER_SKILLS.length} rubros</span>
+                  </div>
+                  <RejillaPuestos position={position} locked={tapGuard.locked} onPick={elegirPuesto} />
+                  {esCompu && pie}
+                </div>
               </div>
             )}
 
             {step === 1 && (
-              <div>
+              <div className="tarjeta-compu">
+                {cabezaPaso}
                 {/* `text-ink` NO es decorativo: sin él, el input hereda la
                     tinta del lienzo (oscura en los dos temas) y adentro de una
                     tarjeta oscura queda texto oscuro sobre fondo oscuro —
@@ -851,7 +971,7 @@ function NewShiftWizard() {
                     ponés la hora no se ve" (2026-09-16). Es la deuda F1
                     (inputs crudos fuera del sistema de tokens); el `TextField`
                     del Design System ya lo trae, estos dos no lo tenían. */}
-                <div className="mt-6 flex flex-col gap-4">
+                <div className="mt-6 flex flex-col gap-4 lg:mt-0 lg:grid lg:grid-cols-2 lg:gap-5">
                   <label className="flex flex-col gap-1.5">
                     <span className="text-sm font-semibold text-ink">Inicio</span>
                     <input
@@ -905,12 +1025,14 @@ function NewShiftWizard() {
                     Jornada de {formatDuration(durationMinutes)}
                   </div>
                 )}
+                {esCompu && pie}
               </div>
             )}
 
             {step === 2 && (
-              <div>
-                <div className="foco-contenedor campo mt-6 flex items-center gap-2 rounded-[var(--radius-input)] px-4">
+              <div className="tarjeta-compu">
+                {cabezaPaso}
+                <div className="foco-contenedor campo mt-6 flex lg:mt-0 lg:max-w-md items-center gap-2 rounded-[var(--radius-input)] px-4">
                   <span className="text-2xl font-bold text-ink-soft">$</span>
                   <PesosInput
                     aria-label="Pago por la jornada, en pesos"
@@ -966,14 +1088,16 @@ function NewShiftWizard() {
                     maxLength={LIMITES.codigoVestimenta}
                   />
                 </div>
+                {esCompu && pie}
               </div>
             )}
 
             {step === 3 && (
-              <div>
+              <div className="tarjeta-compu">
+                {cabezaPaso}
                 {usingCompanyPlace && companyPlace ? (
                   <>
-                    <div className="campo mt-5 flex items-center gap-3 rounded-[var(--radius-input)] px-4 py-3">
+                    <div className="campo mt-5 flex lg:mt-0 items-center gap-3 rounded-[var(--radius-input)] px-4 py-3">
                       <MapPinIcon size={18} className="shrink-0 text-primary-text" />
                       <span className="min-w-0 flex-1 text-sm font-semibold text-ink">
                         {companyPlace.label}
@@ -989,7 +1113,7 @@ function NewShiftWizard() {
                   </>
                 ) : (
                   <>
-                    <div className="mt-5">
+                    <div className="mt-5 lg:mt-0">
                       <LocationPicker
                         initialCity={city}
                         onSelect={(loc: LocationSelection) => {
@@ -1030,29 +1154,15 @@ function NewShiftWizard() {
                   dressCode={dressCode}
                   urgent={urgent}
                 />
+                {esCompu && pie}
               </div>
             )}
           </motion.div>
         </AnimatePresence>
       </div>
 
-      {/* Acción */}
-      <div className="pt-3">
-        {step < STEPS.length - 1 && motivoBloqueo && (
-          <p className="mb-2 text-center text-sm text-ink-soft" data-testid="motivo-continuar">
-            {motivoBloqueo}
-          </p>
-        )}
-        {step < STEPS.length - 1 ? (
-          <Button fullWidth size="lg" disabled={!canNext || tapGuard.locked} onClick={() => goGuarded(step + 1)}>
-            Continuar
-          </Button>
-        ) : (
-          <Button fullWidth size="lg" loading={submitting} disabled={!hasPlace || tapGuard.locked} onClick={publish}>
-            Publicar turno
-          </Button>
-        )}
-      </div>
+      {/* Acción: en la compu el pie va adentro de la última tarjeta. */}
+      {!esCompu && pie}
       </div>
 
       {/* Vista previa (lg+): antes el wizard quedaba como una tarjeta angosta
@@ -1062,12 +1172,18 @@ function NewShiftWizard() {
           suma este panel fijo al lado con lo mismo que ya se mostraba recién
           en el resumen del último paso — visible desde el principio, se va
           completando a medida que el comercio avanza. */}
-      <div className="hidden lg:col-span-5 lg:block lg:self-stretch lg:pt-5">
-        <div data-testid="publicar-costado" className="lg:sticky lg:top-[calc(var(--chrome-top)+2rem)] lg:-mx-6 lg:-mb-12 lg:-mt-2 lg:max-h-[calc(100dvh-var(--chrome-top)-2rem)] lg:overflow-y-auto lg:px-6 lg:pb-12 lg:pt-2">
-          <p className="font-semibold text-ink">Vista previa</p>
-          <p className="mt-1 text-sm text-ink-soft">Así se va armando el turno.</p>
+      <div className="hidden lg:col-span-4 lg:block lg:self-stretch">
+        {/* «Tu turno» (ADR-0033): una tarjeta a la altura de su contenido, pegada arriba
+            al recorrer el formulario. Sin contenedor con scroll ni márgenes
+            negativos (ese contenedor dibujaba la caja gris). */}
+        <div data-testid="publicar-costado" className="tarjeta-compu tarjeta-compu-pegada">
+          <div className="tarjeta-compu-cabeza">
+            <h2 className="tarjeta-compu-titulo">Tu turno</h2>
+            <span className="pastilla-compu">
+              Paso {step + 1} de {STEPS.length}
+            </span>
+          </div>
           <PedidoTarjeta
-            className="mt-4"
             aria-label="Vista previa del turno"
             position={position}
             startIso={startAt && (horario.valido ? horario.fin : endAt) ? localInputToArgentinaISO(startAt) : null}
@@ -1077,16 +1193,40 @@ function NewShiftWizard() {
                 : null
             }
             durationMinutes={durationMinutes}
-            place={(usingCompanyPlace && companyPlace ? companyPlace.label : city) || null}
+            place={lugarPedido}
             quantity={quantity}
-            payAmount={Number(payAmount) > 0 ? Number(payAmount) : null}
+            payAmount={payAmountNum > 0 ? payAmountNum : null}
             tips={tips}
             meal={meal}
             dressCode={dressCode}
             urgent={urgent}
           />
+          <dl className="renglones-compu mt-3">
+            <div>
+              <dt>Puesto</dt>
+              <dd data-falta={position ? undefined : ""}>{position ? SKILL_LABELS[position] : "En el paso 1"}</dd>
+            </div>
+            <div>
+              <dt>Cuándo</dt>
+              <dd className="first-letter:uppercase" data-falta={horario.valido ? undefined : ""}>
+                {horario.valido
+                  ? `${formatShiftDayLong(localInputToArgentinaISO(startAt))} · ${formatShiftTime(localInputToArgentinaISO(startAt))} → ${formatShiftTime(localInputToArgentinaISO(horario.fin))}`
+                  : "En el paso 2"}
+              </dd>
+            </div>
+            <div>
+              <dt>Dónde</dt>
+              <dd data-falta={lugarPedido ? undefined : ""}>{lugarPedido ?? "En el paso 4"}</dd>
+            </div>
+            <div>
+              <dt>Pago</dt>
+              <dd data-falta={payAmountNum > 0 ? undefined : ""}>
+                {payAmountNum > 0 ? formatArs(payAmountNum) : "En el paso 3"}
+              </dd>
+            </div>
+          </dl>
           {urgent && (
-            <p className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-ink-soft">
+            <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-ink-soft">
               <FlameIcon size={13} className="text-danger-text" /> Se muestra como urgente en el feed
             </p>
           )}
@@ -1140,7 +1280,7 @@ const RejillaPuestos = memo(function RejillaPuestos({
   // Antes, tarjetas redondeadas con un ícono por puesto: Julieta los vio
   // «muy genéricos», y la brocha queda para los títulos.
   return (
-    <div className="mt-3 grid grid-cols-2 gap-3">
+    <div className="mt-3 grid grid-cols-2 gap-3 lg:mt-0 lg:grid-cols-5">
       {WORKER_SKILLS.map((skill) => {
         const active = position === skill;
         return (

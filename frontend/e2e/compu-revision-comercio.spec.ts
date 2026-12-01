@@ -64,12 +64,12 @@ for (const ancho of [1440, 1920]) {
     const tamaños: Record<string, string> = {};
     // ADR-0033 (2026-12-01): el Panel ya va en tarjetas, con el título de la
     // compu (38 px, `.encabezado-compu`; lo mide `compu-tarjetas-panel.spec.ts`).
-    // Las demás siguen con el de ADR-0032 hasta que migren.
+    // Las demás siguen con el de ADR-0032 hasta que migren (Publicar ya migró:
+    // 38 px, lo mide `compu-tarjetas-publicar.spec.ts`).
     for (const [nombre, ruta, listo] of [
       ["Favoritos", "/favorites", "favoritos-vacio"],
       ["Mi plan", "/subscription", "planes-grilla"],
       ["Mi comercio", "/profile", null],
-      ["Publicar", "/shifts/new", "publicar-formulario"],
     ] as const) {
       await abrir(page, ruta, ancho);
       if (listo) await expect(page.getByTestId(listo)).toBeVisible();
@@ -172,17 +172,25 @@ for (const ancho of [1440, 1920]) {
     await sinScrollLateral(page);
   });
 
-  for (const [ruta, costado] of [["/shifts/new", "Vista previa del turno"], ["/shifts/new-event", "Resumen del evento"]] as const) {
-    test(`R6 a ${ancho}: ${ruta}, el formulario en sus 7 columnas y el costado al lado, sin hueco`, async ({ page }) => {
+  // ADR-0033 (2026-12-01): Publicar ya va en tarjetas (8 + 4 columnas, 20 px entre
+  // las dos); el costado es una tarjeta con fondo, borde y radio propios (antes un
+  // contenedor transparente que dejaba lugar a la sombra). Lo mide en detalle
+  // `compu-tarjetas-publicar.spec.ts`.
+  for (const ruta of ["/shifts/new", "/shifts/new-event"]) {
+    test(`R6 a ${ancho}: ${ruta}, el formulario en sus 8 columnas y el costado al lado, sin hueco`, async ({ page }) => {
       await abrir(page, ruta, ancho);
       const form = await box(page, '[data-testid="publicar-formulario"]');
-      const lado = await box(page, `[aria-label="${costado}"]`);
+      const lado = await box(page, '[data-testid="publicar-costado"]');
       const hueco = lado.x - (form.x + form.width);
       expect(hueco).toBeGreaterThan(0);
       expect(hueco).toBeLessThanOrEqual(40);
-      // El contenedor pegado no dibuja fondo propio.
-      const fondo = await page.getByTestId("publicar-costado").evaluate((e) => getComputedStyle(e).backgroundColor);
-      expect(fondo).toBe("rgba(0, 0, 0, 0)");
+      // El costado es una tarjeta: fondo propio y radio de 20 px.
+      const estilo = await page.getByTestId("publicar-costado").evaluate((e) => {
+        const c = getComputedStyle(e);
+        return [c.backgroundColor, c.borderTopLeftRadius];
+      });
+      expect(estilo[0]).not.toBe("rgba(0, 0, 0, 0)");
+      expect(estilo[1]).toBe("20px");
       await sinScrollLateral(page);
     });
   }

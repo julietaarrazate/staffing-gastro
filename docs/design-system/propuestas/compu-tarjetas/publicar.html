@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Shrikhand&display=swap">
+<style>
+:root{
+  --lienzo:#EDF4F8; --card:#FFFFFF; --linea:#DEECF0; --campo:#EDF4F8; --rec:#E5EEF1;
+  --ink:#0D131A; --soft:#4B5563; --mute:#686572; --hondo:#1C5478; --celeste:#DEECF0;
+  --ambar:linear-gradient(180deg,#F6A92A,#E58E0F); --ambar-txt:#B45309;
+  --cielo:radial-gradient(55% 140% at 92% 10%,rgba(91,168,224,.55),transparent 70%),radial-gradient(45% 110% at 62% -10%,rgba(132,192,236,.55),transparent 70%),radial-gradient(40% 90% at 78% 110%,rgba(191,225,246,.9),transparent 70%),#FFFFFF;
+  --sombra:0 1px 2px rgba(15,58,91,.05),0 8px 24px rgba(15,58,91,.06);
+  --ok:#15803D; --ok-f:#E7F6EC; --peligro:#B91C1C; --peligro-f:#FDECEC;
+}
+*{box-sizing:border-box} body{margin:0;background:var(--lienzo);color:var(--ink);font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.barra{height:64px;background:#fff;border-bottom:1px solid var(--linea);display:flex;align-items:center;gap:6px;padding:0 64px}
+.marca{font-family:Shrikhand,cursive;font-size:30px;color:var(--hondo);margin-right:20px;line-height:1}
+.tab{height:40px;display:inline-flex;align-items:center;padding:0 14px;border-radius:999px;font-weight:600;font-size:15px;color:var(--soft)}
+.tab.on{background:var(--celeste);color:var(--hondo)}
+.esp{flex:1}
+.icono{width:40px;height:40px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;color:var(--soft)}
+.avatar{width:36px;height:36px;border-radius:50%;background:var(--celeste);color:var(--hondo);display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:14px}
+main{max-width:1920px;margin:0 auto;padding:36px 64px 56px}
+.cabeza{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:28px}
+h1{margin:0;font-size:38px;font-weight:500;letter-spacing:-.02em;line-height:1.1}
+.sub{margin-top:8px;font-size:15px;color:var(--soft)}
+.sub b{color:var(--ink);font-weight:600}
+.acciones{display:flex;gap:12px}
+.btn{height:46px;display:inline-flex;align-items:center;gap:8px;padding:0 20px;border-radius:14px;font-weight:700;font-size:15px;border:0}
+.btn.sec{background:#fff;border:1px solid var(--linea);color:var(--ink);box-shadow:var(--sombra)}
+.btn.pri{background:var(--ambar);color:#0D131A;box-shadow:0 6px 14px rgba(217,119,6,.28)}
+.btn.hondo{background:linear-gradient(180deg,#2A73A3,#1C5478);color:#fff}
+.btn.vidrio{background:#fff;color:var(--ink);box-shadow:0 0 0 1px var(--linea)}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:20px}
+.c{background:var(--card);border:1px solid var(--linea);border-radius:20px;box-shadow:var(--sombra);padding:22px 24px;min-width:0}
+.ch{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.ct{font-size:17px;font-weight:700;letter-spacing:-.01em}
+.pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:999px;font-size:12.5px;font-weight:600;background:var(--campo);color:var(--soft)}
+.pill.hondo{background:var(--celeste);color:var(--hondo)}
+.pill.ok{background:var(--ok-f);color:var(--ok)} .pill.urg{background:var(--peligro-f);color:var(--peligro)}
+.pill.amb{background:#FEF3E2;color:var(--ambar-txt)}
+/* héroe */
+.heroe{grid-column:span 8;background:var(--cielo);border:1px solid var(--linea);position:relative;overflow:hidden;padding:26px 28px;color:#0D131A}
+.heroe:after{content:"";position:absolute;right:8%;top:30%;width:360px;height:120px;border-radius:50%;background:#fff;opacity:.55;filter:blur(40px)}
+.heroe .fila{display:flex;justify-content:space-between;align-items:center;position:relative;z-index:1}
+.heroe .chip{background:#fff;color:#0D131A;box-shadow:0 0 0 1px var(--linea)}
+.heroe h2{position:relative;z-index:1;margin:18px 0 6px;font-size:34px;font-weight:700;letter-spacing:-.02em}
+.heroe .meta{position:relative;z-index:1;display:flex;gap:18px;font-size:15px;font-weight:500}
+.heroe .pie{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;margin-top:26px}
+.caras{display:flex;align-items:center}
+.caras span{width:38px;height:38px;border-radius:50%;border:3px solid #BFE1F6;margin-left:-10px;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;color:#fff}
+.caras span:first-child{margin-left:0}
+/* para atender */
+.atender{grid-column:span 4;display:flex;flex-direction:column}
+.item{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--linea)}
+.item:first-of-type{border-top:0;padding-top:2px}
+.punto{width:30px;height:30px;border-radius:10px;flex:none;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:800}
+.item .t{font-size:15px;font-weight:600} .item .d{font-size:13px;color:var(--soft);margin-top:2px}
+.item .der{margin-left:auto}
+.link{margin-top:auto;padding-top:10px;font-size:14px;font-weight:700;color:var(--hondo)}
+/* indicadores */
+.kpi{grid-column:span 3;padding:20px 22px}
+.kpi .top{display:flex;justify-content:space-between;align-items:center}
+.kpi .ic{width:34px;height:34px;border-radius:11px;background:var(--campo);display:inline-flex;align-items:center;justify-content:center;color:var(--hondo)}
+.kpi .n{font-size:42px;font-weight:600;letter-spacing:-.03em;margin-top:14px;line-height:1}
+.kpi .l{font-size:14px;color:var(--soft);margin-top:6px}
+/* semana */
+.semana{grid-column:span 8}
+.dias{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-bottom:16px}
+.dia{border-radius:14px;background:var(--campo);padding:10px 0;text-align:center}
+.dia .n{font-size:20px;font-weight:700;margin:2px 0}
+.dia .x{font-size:11px;color:var(--soft);font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.dia .k{font-size:12px;color:var(--soft)}
+.dia.sel{background:#fff;box-shadow:inset 0 0 0 2px #D97706}
+.dia.sel .n{color:var(--ambar-txt)}
+.turno{display:grid;grid-template-columns:96px 4px minmax(0,1fr) auto auto;align-items:center;gap:16px;padding:14px 16px;border-radius:16px;background:var(--campo);margin-top:10px}
+.turno .h{font-weight:700;font-size:16px}.turno .hh{font-size:12.5px;color:var(--soft)}
+.barrita{height:40px;border-radius:4px}
+.turno .p{font-weight:700;font-size:16px}.turno .q{font-size:13.5px;color:var(--soft)}
+.btn.chico{height:38px;padding:0 14px;border-radius:12px;font-size:14px}
+/* costado */
+.costado{grid-column:span 4;display:flex;flex-direction:column;gap:20px}
+.asis{background:var(--cielo);border:1px solid var(--linea);position:relative;overflow:hidden}
+.asis .sug{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 14px}
+.asis .sug span{background:#fff;box-shadow:0 0 0 1px var(--linea);border-radius:999px;padding:7px 12px;font-size:13px;font-weight:600}
+.campo{display:flex;align-items:center;gap:10px;height:50px;border-radius:14px;background:#fff;box-shadow:0 0 0 1px var(--linea);padding:0 8px 0 16px;color:var(--soft);font-size:15px}
+.campo .ir{margin-left:auto;width:36px;height:36px;border-radius:11px;background:var(--ambar);display:inline-flex;align-items:center;justify-content:center;color:#0D131A}
+.marcha .fila{display:flex;align-items:center;gap:12px}
+
+.vuelta{width:44px;height:44px;border-radius:14px;background:#fff;border:1px solid var(--linea);display:inline-flex;align-items:center;justify-content:center;color:var(--ink);box-shadow:var(--sombra)}
+.pasos{display:flex;gap:8px;align-items:center}
+.paso{height:36px;display:inline-flex;align-items:center;gap:8px;padding:0 14px 0 6px;border-radius:999px;background:#fff;border:1px solid var(--linea);font-size:14px;font-weight:600;color:var(--soft)}
+.paso b{width:24px;height:24px;border-radius:50%;background:var(--campo);display:inline-flex;align-items:center;justify-content:center;font-size:12px;color:var(--soft)}
+.paso.on{color:var(--ink);box-shadow:0 0 0 2px #1C5478 inset}.paso.on b{background:#1C5478;color:#fff}
+.puestos{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.puesto{height:88px;border-radius:16px;background:#fff;border:1px solid var(--linea);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:15px;box-shadow:var(--sombra)}
+.puesto i{width:34px;height:34px;border-radius:11px;background:var(--campo);display:inline-flex;align-items:center;justify-content:center;color:var(--hondo);font-style:normal}
+.puesto.on{border-color:#1C5478;box-shadow:0 0 0 2px #1C5478 inset}
+.area{height:96px;border-radius:14px;background:#fff;border:1px solid var(--linea);padding:14px 16px;color:var(--mute);font-size:15px;position:relative}
+.area .mic{position:absolute;right:12px;top:12px;width:32px;height:32px;border-radius:10px;border:1px solid var(--linea);display:inline-flex;align-items:center;justify-content:center}
+.pie{display:flex;justify-content:space-between;align-items:center;margin-top:20px}
+.prev{border-radius:18px;overflow:hidden;border:1px solid var(--linea)}
+.prev .top{background:var(--cielo);padding:20px 22px;position:relative}
+.prev .top h3{margin:0 0 12px;font-size:28px;font-weight:700;letter-spacing:-.02em}
+.prev .bot{padding:18px 22px;background:#fff}
+.lista{display:flex;flex-direction:column;margin-top:6px}
+.lista div{display:flex;justify-content:space-between;padding:12px 0;border-top:1px solid var(--linea);font-size:14.5px}
+.lista div:first-child{border-top:0}
+.lista span{color:var(--soft)} .lista b{font-weight:600}
+.lista .falta{color:var(--mute);font-weight:500}
+</style></head><body>
+<div class="barra"><span class="marca">oído</span><span class="tab on">Panel</span><span class="tab">Buscar</span><span class="tab">Favoritos</span><span class="tab">Mensajes</span><span class="tab">Mi plan</span><span class="tab">Mi comercio</span><span class="esp"></span><span class="icono"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span><span class="avatar">B</span></div>
+<main><div class="cabeza">
+  <div style="display:flex;gap:16px;align-items:flex-start">
+    <span class="vuelta"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 6-6 6 6 6"/></svg></span>
+    <div><h1>Publicar turno</h1><div class="sub">Elegí el puesto a cubrir. Cada turno es para una persona: para varias, creá varios turnos o un evento.</div></div>
+  </div>
+  <div class="pasos"><span class="paso on"><b>1</b>Puesto</span><span class="paso"><b>2</b>Cuándo</span><span class="paso"><b>3</b>Pago</span><span class="paso"><b>4</b>Publicar</span></div>
+</div><div class="grid" style="align-items:start"><div style="grid-column:span 8;display:flex;flex-direction:column;gap:20px"><section class="c asis" style="background:var(--cielo)"><div class="ch"><span class="ct">Describilo y lo completamos</span><span class="pill" style="background:#fff;box-shadow:0 0 0 1px var(--linea)">Asistente</span></div>
+<div class="area">Ej: necesito un mozo el sábado a la noche, se paga 45000<span class="mic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span></div>
+<div style="display:flex;justify-content:flex-end;margin-top:12px"><span class="btn sec">Completar</span></div></section><section class="c"><div class="ch"><span class="ct">O elegí el puesto</span><span class="pill">10 rubros</span></div><div class="puestos"><div class="puesto on"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/></svg></i>Mozo/a</div><div class="puesto"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/></svg></i>Bartender</div><div class="puesto"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/></svg></i>Barista</div><div class="puesto"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/></svg></i>Runner</div><div class="puesto"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/></svg></i>Cocinero/a</div><div class="puesto"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/></svg></i>Cajero/a</div><div class="puesto"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/></svg></i>Recepcionista</div><div class="puesto"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/></svg></i>Personal de eventos</div><div class="puesto"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/></svg></i>Ayudante de cocina</div><div class="puesto"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/></svg></i>Personal de salón</div></div>
+<div class="pie"><span style="color:var(--soft);font-size:14px">Paso 1 de 4 · Elegí un puesto para seguir.</span><span class="btn pri" style="min-width:220px;justify-content:center">Continuar</span></div></section></div><div style="grid-column:span 4"><section class="c" style="position:sticky;top:20px"><div class="ch"><span class="ct">Tu turno</span><span class="pill">Paso 1 de 4</span></div><div class="prev"><div class="top"><h3>Mozo/a</h3><div style="display:flex;gap:8px;position:relative"><span class="pill" style="background:#fff">Cuándo: todavía sin definir</span><span class="pill" style="background:#fff">Honduras 5200</span></div></div>
+<div class="bot"><div style="font-size:13px;color:var(--soft)">Pago por la jornada</div><div style="font-size:24px;font-weight:700;margin:4px 0 10px">Todavía sin definir</div><span class="pill hondo">+ propinas</span></div></div>
+<div class="lista" style="margin-top:14px"><div><span>Puesto</span><b>Mozo/a</b></div><div><span>Cuándo</span><span class="falta">En el paso 2</span></div><div><span>Dónde</span><b>Honduras 5200 · Palermo</b></div><div><span>Pago</span><span class="falta">En el paso 3</span></div></div>
+</section></div></div></main></body></html>

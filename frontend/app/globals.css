@@ -4680,6 +4680,214 @@ body:has([data-landing]) main {
     box-shadow: 0 0 0 1px var(--color-line);
   }
 }
+/* Piezas para migrar una pantalla que hoy tiene cielo y hoja (Publicar turno
+   y Publicar evento, 2026-12-01). El JSX es el mismo que en el celular; desde
+   `lg` estas clases lo dejan sobre el lienzo y en tarjetas:
+   - `.pantalla-compu`: el contenido alineado a la barra (`.app-ancho`) con el
+     aire de `.panel-compu`, para una raíz que en el celular lleva su propio
+     relleno (`.app-ancho` lo cambiaría también ahí).
+   - `.cielo-compu` (junto a `.app-cielo`): el cielo de la pantalla pasa a ser
+     el encabezado de una fila sobre el lienzo, sin fondo, nubes ni franja. Es
+     una grilla de tres columnas: la vuelta, el título con su bajada y, a la
+     derecha, lo que sea la cola (los pasos). Los hijos se ubican por clase:
+     `.vuelta-compu` (col 1), `h1` y `p` (col 2), `.cola-compu` (col 3); la vuelta y la cola
+     pueden ir dentro de un envoltorio con `lg:contents`.
+   - `.hoja-tarjetas` (junto a `.hoja`): la hoja pierde su aspecto (sin fondo,
+     radio, sombra ni subida sobre el cielo) y las tarjetas quedan sobre el
+     lienzo. (`.hoja-compu`, de Chats, es otra cosa: la hoja del marco.) */
+@media screen and (min-width: 1024px) {
+  :root .pantalla-compu {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: calc(var(--app-ancho-max) + 2 * var(--app-margen));
+    margin-inline: auto;
+    padding: 36px var(--app-margen) 56px;
+  }
+  :root .cielo-compu {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    column-gap: 16px;
+    align-items: start;
+    margin: 0 0 28px;
+    padding: 0;
+    overflow: visible;
+    border-radius: 0;
+    background: none;
+    color: var(--color-ink);
+  }
+  :root .cielo-compu::before,
+  :root .cielo-compu::after {
+    content: none;
+  }
+  :root .cielo-compu .vuelta-compu {
+    grid-column: 1;
+    grid-row: 1;
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+  :root .cielo-compu > h1 {
+    grid-column: 2;
+    grid-row: 1;
+    margin-top: 0;
+  }
+  :root .cielo-compu > p {
+    grid-column: 2;
+    grid-row: 2;
+    max-width: 90ch;
+  }
+  :root .cielo-compu > p[role="status"] {
+    grid-row: 3;
+    justify-self: start;
+  }
+  :root .cielo-compu .cola-compu {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    align-self: end;
+  }
+  :root .hoja-tarjetas {
+    margin: 0;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  /* Los pasos como pastillas numeradas (`PasosTachados` con `pastillas`):
+     el de ahora, con el número relleno de azul hondo y un anillo; los hechos,
+     con el tilde; los que faltan, atenuados. */
+  :root .pasos-pastillas {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+  }
+  :root .pasos-pastillas > li {
+    display: inline-flex;
+    min-height: 36px;
+    align-items: center;
+    gap: 8px;
+    padding: 0 14px 0 6px;
+    border-radius: 999px;
+    background: var(--color-card);
+    box-shadow: 0 0 0 1px var(--color-line);
+    font-size: var(--text-body);
+    font-weight: 600;
+    color: var(--color-ink-soft);
+    white-space: nowrap;
+  }
+  :root .pasos-pastillas > li[aria-current="step"] {
+    color: var(--color-ink);
+    font-weight: 700;
+    box-shadow: 0 0 0 2px var(--color-primary-text);
+  }
+  :root .pasos-pastillas .paso-numero {
+    display: inline-flex;
+    width: 24px;
+    height: 24px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: var(--suave-campo);
+    color: var(--color-ink-soft);
+    font-size: var(--text-caption);
+    font-weight: 700;
+  }
+  :root .pasos-pastillas > li[aria-current="step"] .paso-numero {
+    background: var(--color-primary-text);
+    color: var(--color-card);
+  }
+  :root .pasos-pastillas > li.paso-hecho .paso-numero {
+    background: var(--color-primary-tint);
+    color: var(--color-primary-text);
+  }
+  :root .pasos-pastillas .tacha {
+    display: none;
+  }
+  /* El pie de la última tarjeta del formulario: «Paso N de 4» (y por qué no se
+     puede seguir) a la izquierda, la acción principal a la derecha. */
+  :root .pie-compu {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 20px;
+    margin-top: 22px;
+    padding-top: 18px;
+    border-top: 1px solid var(--color-line);
+  }
+  :root .pie-compu-texto {
+    min-width: 0;
+    font-size: var(--text-body);
+    color: var(--color-ink-soft);
+  }
+  :root .boton-compu-ambar:disabled {
+    background: var(--suave-campo);
+    color: var(--color-ink-mute);
+    box-shadow: none;
+    cursor: default;
+  }
+  /* La tarjeta pegada arriba mientras se recorre el formulario. */
+  :root .tarjeta-compu-pegada {
+    position: sticky;
+    top: calc(var(--chrome-top) + 20px);
+  }
+  /* Renglones etiqueta / valor separados por una raya (el resumen de «Tu
+     turno»). */
+  :root .renglones-compu > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 0;
+    font-size: var(--text-fila);
+  }
+  :root .renglones-compu > div + div {
+    border-top: 1px solid var(--color-line);
+  }
+  :root .renglones-compu dt {
+    flex: none;
+    color: var(--color-ink-soft);
+  }
+  :root .renglones-compu dd {
+    min-width: 0;
+    text-align: right;
+    font-weight: 600;
+    color: var(--color-ink);
+    overflow-wrap: anywhere;
+  }
+  :root .renglones-compu dd[data-falta] {
+    font-weight: 400;
+    color: var(--color-ink-soft);
+  }
+  /* El pedido adentro de una tarjeta: con borde y sin la sombra alta. */
+  :root .tarjeta-compu .pedido-tarjeta {
+    border: 1px solid var(--color-line);
+    border-radius: 16px;
+    background: var(--color-card);
+    box-shadow: none;
+  }
+  /* Una tarjeta suave adentro de la tarjeta (un rol del evento): con borde y
+     sin sombra, así los campos (`.campo`) se distinguen. */
+  :root .tarjeta-compu .tarjeta-suave {
+    border: 1px solid var(--color-line);
+    background: transparent;
+    box-shadow: none;
+  }
+  /* Los puestos, fichas de la tarjeta: blancas con borde; la elegida, con el
+     anillo azul hondo (sin relleno). */
+  :root .tarjeta-compu .tecla {
+    border: 1px solid var(--color-line);
+    background: var(--color-card);
+    box-shadow: none;
+    border-radius: 14px;
+  }
+  :root .tarjeta-compu .tecla[aria-pressed="true"] {
+    border-color: var(--color-primary-text);
+    background: var(--color-card);
+    color: var(--color-ink);
+    box-shadow: 0 0 0 2px var(--color-primary-text);
+  }
+}
 @media screen and (min-width: 1024px) and (prefers-reduced-motion: reduce) {
   :root .boton-compu {
     transition: none;
