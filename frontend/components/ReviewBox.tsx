@@ -8,7 +8,15 @@ import { Review } from "@/lib/types";
 import StarRating from "@/components/StarRating";
 import { Button } from "@/components/ui";
 
-export default function ReviewBox({ shiftId }: { shiftId: string }) {
+/** `onMiNota`: la fila compacta del Panel en la compu (ADR-0033) muestra si ya
+ *  calificaste («Tu calificación» y las estrellas) o falta («Calificar»). */
+export default function ReviewBox({
+  shiftId,
+  onMiNota,
+}: {
+  shiftId: string;
+  onMiNota?: (nota: number | null) => void;
+}) {
   const { token, user } = useAuth();
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
@@ -48,6 +56,11 @@ export default function ReviewBox({ shiftId }: { shiftId: string }) {
   useEffect(() => {
     load();
   }, [load]);
+
+  const miNota = !loading && !loadError && user ? (reviews.find((r) => r.reviewer_user_id === user.id)?.rating ?? null) : undefined;
+  useEffect(() => {
+    if (miNota !== undefined) onMiNota?.(miNota);
+  }, [miNota, onMiNota]);
 
   if (loading || !user) return null;
 

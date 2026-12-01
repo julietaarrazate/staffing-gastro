@@ -62,8 +62,10 @@ const tamañoTitulo = (page: Page) =>
 for (const ancho of [1440, 1920]) {
   test(`R2 a ${ancho}: el título mide lo mismo en Panel, Favoritos, Mi plan, Mi comercio y Publicar`, async ({ page }) => {
     const tamaños: Record<string, string> = {};
+    // ADR-0033 (2026-12-01): el Panel ya va en tarjetas, con el título de la
+    // compu (38 px, `.encabezado-compu`; lo mide `compu-tarjetas-panel.spec.ts`).
+    // Las demás siguen con el de ADR-0032 hasta que migren.
     for (const [nombre, ruta, listo] of [
-      ["Panel", "/shifts", "dia-vacio"],
       ["Favoritos", "/favorites", "favoritos-vacio"],
       ["Mi plan", "/subscription", "planes-grilla"],
       ["Mi comercio", "/profile", null],
@@ -77,39 +79,25 @@ for (const ancho of [1440, 1920]) {
     expect(new Set(Object.values(tamaños)), JSON.stringify(tamaños)).toEqual(new Set(["32px"]));
   });
 
-  test(`R1 + R4 a ${ancho}: Panel con la semana vacía, el vacío centrado en sus 8 columnas y «Esta semana» en el costado`, async ({ page }) => {
+  // ADR-0033 (2026-12-01): sin turnos por delante, la protagonista es el vacío
+  // compuesto (el dibujo al lado de la frase, con el último turno), en las 8
+  // columnas; la lista de la semana, vacía, no repite «Publicar turno» (está en el
+  // encabezado) ni ofrece «Ver el próximo turno» (no hay).
+  test(`R1 + R4 a ${ancho}: Panel con la semana vacía, la protagonista es el vacío compuesto con el último turno`, async ({ page }) => {
     await abrir(page, "/shifts", ancho);
-    const vacio = page.getByTestId("dia-vacio");
-    await expect(vacio).toContainText("Nada en esta semana");
-    await expect(page.getByTestId("dia-vacio-proximo")).toContainText("Tu último turno fue");
-    // Centrado en su columna: el dibujo y el título, ±24 px del centro.
-    const area = await box(page, '[data-testid="dia-vacio"]');
-    const dibujo = await box(page, '[data-testid="dia-vacio"] > svg');
-    const titulo = await box(page, '[data-testid="dia-vacio"] .vacio-titulo');
-    expect(Math.abs(centro(dibujo) - centro(area))).toBeLessThanOrEqual(24);
-    expect(Math.abs(centro(titulo) - centro(area))).toBeLessThanOrEqual(24);
+    const prota = page.getByTestId("panel-protagonista");
+    await expect(prota).toContainText("Nada en esta semana");
+    await expect(page.getByTestId("protagonista-frase")).toContainText("Tu último turno fue");
+    await expect(prota.getByRole("button", { name: "Ver el último turno" })).toBeVisible();
+    const area = await box(page, '[data-testid="panel-protagonista"]');
+    const dibujo = await box(page, '[data-testid="panel-protagonista"] > svg');
     expect(dibujo.width).toBeGreaterThanOrEqual(96);
     expect(dibujo.width).toBeLessThanOrEqual(120);
-    // Con aire: el dibujo no pega arriba del área.
-    expect(dibujo.y - area.y).toBeGreaterThanOrEqual(48);
-    // La acción: «Publicar turno» (el ámbar del vacío), sin «Ver el próximo turno» (no hay nada por delante).
-    const acciones = page.getByTestId("dia-vacio-acciones");
-    await expect(acciones.getByRole("link", { name: "Publicar turno" })).toHaveAttribute("href", "/shifts/new");
-    await expect(acciones.getByRole("button", { name: "Ver el próximo turno" })).toHaveCount(0);
-    // R1: el cielo no lleva la tarjeta «Esta semana» ni el chip «Evento»; la tarjeta es la primera del costado.
-    const cielo = page.getByTestId("panel-cielo");
-    await expect(cielo.getByTestId("panel-semana")).toHaveCount(0);
-    await expect(cielo.getByRole("link", { name: "Evento" })).toBeHidden();
-    await expect(page.getByTestId("panel-semana-vacia")).toHaveText("No hay turnos por delante");
-    const sem = await box(page, '[data-testid="panel-semana"]');
-    const asist = await box(page, ".panel-asistente");
-    expect(sem.x).toBeGreaterThanOrEqual(area.x + area.width);
-    expect(sem.y + sem.height).toBeLessThanOrEqual(asist.y);
-    // La tira de días a lo ancho de las 12 columnas: los bordes de la hoja.
-    const hoja = await box(page, ".hoja");
-    const tira = await box(page, '[data-testid="semana-tira"]');
-    expect(Math.abs(tira.x - hoja.x)).toBeLessThanOrEqual(1);
-    expect(Math.abs(tira.width - hoja.width)).toBeLessThanOrEqual(1);
+    // Centrado en alto: el mismo aire arriba y abajo del dibujo (±24 px).
+    expect(Math.abs(dibujo.y - area.y - (area.y + area.height - dibujo.y - dibujo.height))).toBeLessThanOrEqual(24);
+    await expect(page.getByTestId("dia-vacio")).toContainText("Nada en esta semana");
+    await expect(page.getByTestId("dia-vacio-acciones")).toHaveCount(0);
+    await expect(page.getByTestId("panel-cielo")).toHaveCount(0);
     await sinScrollLateral(page);
   });
 

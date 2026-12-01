@@ -1,7 +1,21 @@
 import { describe, expect, it } from "vitest";
 import type { Shift } from "@/lib/types";
 import { semanaArgentina } from "./semana";
-import { diaParaFamilia, estaSemana, paraAtender, familyOf, ordenMasAdelante, resumenPanel, tituloDelDia, turnosEnLaVista, ultimoTurno } from "./panel-comercio";
+import {
+  diaParaFamilia,
+  enMarchaAhora,
+  estaSemana,
+  paraAtender,
+  pendientesDelComercio,
+  postulantesEsperando,
+  protagonista,
+  familyOf,
+  ordenMasAdelante,
+  resumenPanel,
+  tituloDelDia,
+  turnosEnLaVista,
+  ultimoTurno,
+} from "./panel-comercio";
 
 // Mediodía en Buenos Aires.
 const AHORA = new Date("2026-11-20T15:00:00Z");
@@ -256,5 +270,102 @@ describe("ultimoTurno (el vacío del Panel en la compu)", () => {
   });
   it("sin turnos pasados, null", () => {
     expect(ultimoTurno([turno("d", "publicado", { start_at: MANANA })], AHORA)).toBeNull();
+  });
+});
+
+// ADR-0033: lo que arma el Panel en la compu.
+describe("protagonista", () => {
+  const fin = (iso: string) => new Date(new Date(iso).getTime() + 3 * 3_600_000).toISOString();
+  const t = (id: string, status: Shift["status"], start_at: string, extra: Partial<Shift> = {}) =>
+    turno(id, status, { start_at, end_at: fin(start_at), ...extra });
+
+  it("primero el de hoy sin cubrir con postulantes, aunque otro sin cubrir empiece antes", () => {
+    const p = protagonista(
+      [t("antes", "publicado", "2026-11-20T13:00:00-03:00"), t("elegir", "publicado", HOY, { pending_applicants_count: 3 })],
+      AHORA
+    );
+    expect(p).toEqual({ shift: expect.objectContaining({ id: "elegir" }), motivo: "elegir-hoy" });
+  });
+
+  it("después el próximo sin cubrir, después el que está en marcha y al final el próximo turno", () => {
+    const marcha = t("marcha", "trabajando", "2026-11-20T11:00:00-03:00");
+    const proximo = t("prox", "confirmado", MANANA);
+    expect(protagonista([marcha, proximo, t("busca", "publicado", MANANA)], AHORA)?.motivo).toBe("sin-cubrir");
+    expect(protagonista([marcha, proximo], AHORA)).toEqual({ shift: marcha, motivo: "en-marcha" });
+    expect(protagonista([proximo], AHORA)).toEqual({ shift: proximo, motivo: "proximo" });
+  });
+
+  it("sin nada por delante es null (la protagonista es el vacío)", () => {
+    expect(protagonista([t("viejo", "pagado", AYER), t("c", "cancelado", MANANA)], AHORA)).toBeNull();
+  });
+
+  it("no cuentan un publicado que ya terminó, un borrador ni un cancelado", () => {
+    const vencido = turno("vencido", "publicado", {
+      start_at: "2026-11-20T06:00:00-03:00",
+      end_at: "2026-11-20T10:00:00-03:00",
+      pending_applicants_count: 3,
+    });
+    expect(protagonista([vencido, t("borr", "borrador", MANANA), t("canc", "cancelado", MANANA)], AHORA)).toBeNull();
+  });
+
+  it("el día es el de Argentina: un turno a las 00:30 de allá (03:30 UTC) es de mañana, no de hoy", () => {
+    // Hoy 20/11 a la noche en UTC ya es 21/11; en Buenos Aires sigue siendo 20.
+    const ahora = new Date("2026-11-20T23:00:00-03:00");
+    const madrugada = t("madrugada", "publicado", "2026-11-21T00:30:00-03:00", { pending_applicants_count: 2 });
+    const hoyNoche = t("hoy", "publicado", "2026-11-20T23:30:00-03:00");
+    // El de hoy (sin postulantes) no gana el primer lugar; el de la madrugada no es «de hoy».
+    expect(protagonista([madrugada, hoyNoche], ahora)).toEqual({ shift: hoyNoche, motivo: "sin-cubrir" });
+  });
+});
+
+describe("enMarchaAhora, postulantesEsperando y pendientesDelComercio", () => {
+  it("en marcha: lo que pasa ahora o empieza en las próximas 2 h, no lo de mañana", () => {
+    const ya = turno("ya", "trabajando", { start_at: "2026-11-20T11:00:00-03:00", end_at: "2026-11-20T16:00:00-03:00" });
+    const pronto = turno("pronto", "confirmado", { start_at: "2026-11-20T13:30:00-03:00", end_at: "2026-11-20T18:00:00-03:00" });
+    const manana = turno("manana", "confirmado", { start_at: MANANA, end_at: MANANA });
+    expect(enMarchaAhora([pronto, manana, ya], AHORA).map((s) => s.id)).toEqual(["ya", "pronto"]);
+  });
+
+  it("los postulantes que esperan suman sólo los turnos que buscan", () => {
+    expect(
+      postulantesEsperando([
+        turno("a", "publicado", { pending_applicants_count: 4 }),
+        turno("b", "buscando_personal", { pending_applicants_count: 2 }),
+        turno("c", "confirmado", { pending_applicants_count: 9 }),
+        turno("d", "publicado"),
+      ])
+    ).toBe(6);
+  });
+
+  it("para atender: primero elegir, después asistencia, cerrar, pagar y publicar por fecha", () => {
+    const r = pendientesDelComercio(
+      [
+        turno("pagar", "finalizado", { start_at: AYER }),
+        turno("elegir", "publicado", { pending_applicants_count: 2 }),
+        turno("nadie", "publicado"),
+        turno("cerrar", "check_out", { start_at: HOY }),
+        turno("ok", "confirmado"),
+        turno("borrador", "borrador", { start_at: MANANA }),
+        // Confirmado y con el fin pasado: falta marcar si vino.
+        turno("vino", "confirmado", { start_at: "2026-11-20T08:00:00-03:00", end_at: "2026-11-20T11:00:00-03:00" }),
+      ],
+      AHORA
+    );
+    expect(r.map((p) => [p.shift.id, p.que])).toEqual([
+      ["elegir", "elegir"],
+      ["pagar", "pagar"],
+      ["vino", "asistencia"],
+      ["cerrar", "cerrar"],
+      ["borrador", "publicar"],
+    ]);
+  });
+
+  it("un borrador cuyo inicio ya pasó no se ofrece para publicar", () => {
+    expect(pendientesDelComercio([turno("viejo", "borrador", { start_at: AYER })], AHORA)).toEqual([]);
+  });
+
+  it("un asignado sin confirmar no está en marcha", () => {
+    const asignado = turno("a", "asignado", { start_at: "2026-11-20T11:00:00-03:00", end_at: "2026-11-20T16:00:00-03:00" });
+    expect(enMarchaAhora([asignado], AHORA)).toEqual([]);
   });
 });

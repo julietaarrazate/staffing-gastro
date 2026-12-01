@@ -266,9 +266,15 @@ function BarraConSesion() {
         </nav>
         <span className="flex-1" aria-hidden />
         {!twoFactorSetupPending && <NotificationBell />}
-        {/* Publicando no va: ya se está en eso. */}
+        {/* Publicando no va: ya se está en eso. En el Panel, desde `lg`, tampoco:
+            está en su encabezado (ADR-0033), y no se repite. */}
         {user.role === "employer" && !estaPublicando(pathname) && (
-          <Link href="/shifts/new" aria-label="Publicar turno" data-tour="shifts-publish" className="barra-compu-mas">
+          <Link
+            href="/shifts/new"
+            aria-label="Publicar turno"
+            data-tour="shifts-publish"
+            className={cn("barra-compu-mas", pathname === "/shifts" && "lg:hidden!")}
+          >
             <PlusIcon size={20} strokeWidth={2.2} />
             <span className="hidden lg:inline">Publicar turno</span>
           </Link>

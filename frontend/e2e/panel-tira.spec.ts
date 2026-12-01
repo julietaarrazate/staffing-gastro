@@ -73,7 +73,8 @@ async function abrir(page: Page, turnos: unknown[] = TURNOS(), url = "/shifts", 
   await page.route("**/api/v1/auth/me", (r) => r.fulfill(json(SESSION)));
   await page.route("**/api/v1/shifts/me", (r) => r.fulfill(json(turnos)));
   await page.goto(url);
-  await expect(page.getByTestId("panel-cielo")).toBeVisible();
+  // En la compu (ADR-0033, desde 1024 px) no hay cielo: el Panel va en tarjetas.
+  await expect(page.getByTestId((page.viewportSize()?.width ?? 0) >= 1024 ? "panel-compu" : "panel-cielo")).toBeVisible();
   if (turnos.length > 0) await expect(page.getByTestId("semana-tira")).toBeVisible();
 }
 
@@ -371,22 +372,21 @@ test("con la letra al 200 % el cielo y la tira se leen y no se salen", async ({ 
   expect(fuera).toBe(0);
 });
 
-test("en la compu (1280) el cielo y la tira van en el ancho del panel, con lo que se elige a la derecha", async ({ page }) => {
+// ADR-0033: en la compu la tira va en la tarjeta «Esta semana», debajo de la
+// protagonista (el turno por elegir) y de los indicadores.
+test("en la compu (1280) la tira va en la tarjeta «Esta semana», debajo del turno por elegir", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await abrir(page);
-  const cielo = (await page.getByTestId("panel-cielo").boundingBox())!;
+  const semana = (await page.getByTestId("panel-semana-compu").boundingBox())!;
   const tira = (await page.getByTestId("semana-tira").boundingBox())!;
-  const elegir = (await page.getByTestId("panel-elegir").boundingBox())!;
-  const tit = (await titulo(page).boundingBox())!;
-  expect(tira.x).toBeGreaterThanOrEqual(cielo.x);
-  expect(tira.x + tira.width).toBeLessThanOrEqual(cielo.x + cielo.width);
-  // El turno por elegir a la derecha del título, en la otra columna.
-  expect(elegir.x).toBeGreaterThan(tit.x + 200);
-  // La tira queda debajo y entra con sus siete días a la vista.
-  expect(tira.y).toBeGreaterThan(elegir.y);
+  const prota = (await page.getByTestId("panel-protagonista").boundingBox())!;
+  expect(tira.x).toBeGreaterThanOrEqual(semana.x);
+  expect(tira.x + tira.width).toBeLessThanOrEqual(semana.x + semana.width);
+  expect(tira.y).toBeGreaterThan(prota.y + prota.height);
+  await expect(page.getByTestId("panel-protagonista").getByRole("link", { name: "Elegir a alguien" })).toBeVisible();
   expect(await sinScroll(page)).toBe(true);
   await expect(page.getByRole("list", { name: "Días de la semana" }).getByRole("button")).toHaveCount(7);
-  // Y la lista, en la hoja.
+  // Y la lista del día, en la tarjeta.
   await expect(page.locator('[data-shift-id="h1"]')).toBeVisible();
 });
 
