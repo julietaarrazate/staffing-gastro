@@ -60,8 +60,11 @@ for (const ancho of [1440, 1920]) {
     // La x del encabezado y de la primera tarjeta = la x del logo de la barra.
     const logo = await box(page, "header.barra-compu a");
     expect(Math.abs(vuelta.x - logo.x)).toBeLessThanOrEqual(1);
-    const primera = await box(page, '[data-testid="publicar-formulario"] .tarjeta-compu');
-    expect(Math.abs(primera.x - logo.x)).toBeLessThanOrEqual(1);
+    // El paso entra con una animación de 40 px de costado (`motion.div`): se mide cuando terminó de entrar
+    // (en CI a 1920 se medía a mitad de camino: 2,3 px de diferencia).
+    const tarjeta = '[data-testid="publicar-formulario"] .tarjeta-compu';
+    await expect.poll(async () => Math.abs((await box(page, tarjeta)).x - logo.x)).toBeLessThanOrEqual(1);
+    const primera = await box(page, tarjeta);
 
     // La tarjeta del formulario y «Tu turno» arrancan a la misma altura.
     const costado = await box(page, '[data-testid="publicar-costado"]');
