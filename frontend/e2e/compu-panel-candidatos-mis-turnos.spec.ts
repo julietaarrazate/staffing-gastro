@@ -105,7 +105,10 @@ test("Panel a 1440, primer día: «Todavía no publicaste turnos» y los tres pa
   await sinScrollLateral(page);
 });
 
-test("Candidatos a 1440: la lista de 420 px a la izquierda y la ficha en el resto", async ({ page }) => {
+// ADR-0033 (2026-12-01): Candidatos pasó a tarjetas (lista de 5 columnas y ficha de 7 sobre el lienzo, sin cielo
+// de franja ni hoja). Antes medía «cielo a todo el ancho, hoja en x=48 y lista de 420 px»; ahora esos números
+// ya no existen. El detalle de la pantalla está en `compu-tarjetas-candidatos.spec.ts`.
+test("Candidatos a 1440: la lista a la izquierda y la ficha a la derecha, en tarjetas sobre el lienzo", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const persona = (id: string, nombre: string) => ({
     application_id: `app-${id}`, worker_profile_id: `wp-${id}`, full_name: nombre, photo_url: null, rating: 4.6, is_available: true,
@@ -122,15 +125,11 @@ test("Candidatos a 1440: la lista de 420 px a la izquierda y la ficha en el rest
   await page.route("**/api/v1/shifts/shift-1/candidates", (r) => r.fulfill(json([])));
   await page.goto("/shifts/shift-1/candidates");
   await expect(page.getByRole("button", { name: "Elegir a Sofía", exact: true })).toBeVisible();
-  const cielo = await box(page, ".app-cielo");
-  expect([cielo.x, cielo.width]).toEqual([0, 1440]);
-  const hoja = await box(page, ".hoja");
-  expect(hoja.x).toBe(48);
-  const lista = await box(page, "[data-fila-candidato]");
-  const ficha = await box(page, ".lg\\:sticky");
-  expect(ficha.x).toBeGreaterThan(48 + 420);
-  expect(ficha.x + ficha.width).toBeLessThanOrEqual(48 + hoja.width);
-  expect(lista.width).toBeLessThanOrEqual(420);
+  const lista = await box(page, ".tarjeta-compu-lista");
+  const ficha = await box(page, '[data-testid="ficha-candidato"]');
+  expect(lista.x).toBe(48);
+  expect(ficha.x).toBeGreaterThan(lista.x + lista.width);
+  expect(ficha.x + ficha.width).toBeLessThanOrEqual(1440 - 48);
   await sinScrollLateral(page);
 });
 

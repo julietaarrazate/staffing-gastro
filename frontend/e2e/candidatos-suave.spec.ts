@@ -357,10 +357,13 @@ test.describe("en la compu, la lista con la ficha al lado", () => {
     const caja = (await ficha.boundingBox())!;
     expect(caja.x).toBeGreaterThan(lista.x + lista.width);
     expect(Math.abs(caja.y - lista.y)).toBeLessThan(120);
-    expect(lista.width).toBeLessThan(480);
+    // ADR-0033 (2026-12-01): la lista es una tarjeta de 5 columnas (antes, 420 px) y el ámbar de la ficha es
+    // `.boton-compu-ambar` (antes, `.boton-relieve`); sigue siendo el único.
+    expect(lista.width).toBeLessThan(560);
     // El único ámbar es «Elegir a Sofía», en la ficha.
-    await expect(page.locator("button.boton-relieve")).toHaveCount(1);
-    await expect(ficha.getByRole("button", { name: "Elegir a Sofía", exact: true })).toHaveClass(/boton-relieve/);
+    await expect(page.locator("button.boton-compu-ambar")).toHaveCount(1);
+    await expect(page.locator("button.boton-relieve")).toHaveCount(0);
+    await expect(ficha.getByRole("button", { name: "Elegir a Sofía", exact: true })).toHaveClass(/boton-compu-ambar/);
   });
 
   test("tocar a otra persona cambia la ficha sin salir de la pantalla; elegirla asigna a esa persona", async ({ page }) => {

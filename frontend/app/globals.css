@@ -4894,6 +4894,145 @@ body:has([data-landing]) main {
   }
 }
 
+/* Candidatos en tarjetas (ADR-0033, 2026-12-01; maqueta
+   `docs/design-system/propuestas/compu-tarjetas/candidatos.html`). Piezas que
+   sirven a otras pantallas:
+   - `.segmentado-compu`: las pestañas como selector segmentado (una pista con
+     el relleno del campo y la activa en blanco encima), con su cuenta en una
+     pastilla. Es `SegmentedControl variante="segmentado"`: mismo rol y teclado.
+   - `.boton-compu-cuadrado`: el botón de un solo ícono (el corazón), de 46 px.
+   - `.costado-compu[data-libre]`: el costado que no entra en la ventana corre
+     con la página (pegado se cortaría; `lib/use-pegajosa.ts`).
+   - `.lista-candidatos-compu` / `.fila-candidato-compu`: filas separadas por
+     una raya dentro de una tarjeta; la elegida, con el relleno del campo y un
+     anillo azul hondo de 2 px.
+   - `.indicadores-ficha-compu`: los indicadores de una tarjeta protagonista,
+     en una fila de cajas blancas con borde (sólo los que tienen dato). */
+@media screen and (min-width: 1024px) {
+  :root .boton-compu-cuadrado {
+    width: 46px;
+    padding: 0;
+  }
+  :root .boton-compu:disabled:not(.boton-compu-ambar) {
+    opacity: 0.55;
+    cursor: default;
+  }
+  :root .costado-compu[data-libre] {
+    position: static;
+  }
+  :root .tarjeta-compu-lista {
+    padding: 14px;
+  }
+  :root .segmentado-compu {
+    display: flex;
+    width: fit-content;
+    max-width: 100%;
+    gap: 4px;
+    margin: 4px 0 12px 8px;
+    padding: 4px;
+    border-radius: 14px;
+    background: var(--suave-campo);
+  }
+  :root .segmentado-compu-boton {
+    display: inline-flex;
+    min-height: 38px;
+    min-width: 0;
+    align-items: center;
+    padding: 0 14px;
+    border-radius: 11px;
+    font-size: var(--text-body);
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--color-ink-soft);
+    cursor: pointer;
+  }
+  :root .segmentado-compu-boton > span {
+    align-items: center;
+    gap: 8px;
+  }
+  :root .segmentado-compu-boton[aria-pressed="true"] {
+    background: var(--color-card);
+    color: var(--color-ink);
+    box-shadow: 0 0 0 1px var(--color-line), 0 1px 2px rgb(15 58 91 / 0.08);
+  }
+  :root .segmentado-compu-cuenta {
+    display: inline-flex;
+    min-width: 22px;
+    height: 22px;
+    align-items: center;
+    justify-content: center;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--color-primary-tint);
+    color: var(--color-primary-text);
+    font-size: var(--text-caption);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  :root .lista-candidatos-compu > li {
+    position: relative;
+  }
+  :root .lista-candidatos-compu > li + li::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 12px;
+    left: 12px;
+    height: 1px;
+    background: var(--color-line);
+  }
+  /* Sin raya pegada a la fila elegida (arriba ni abajo). */
+  :root .lista-candidatos-compu > li:has([data-seleccionada])::before,
+  :root .lista-candidatos-compu > li:has([data-seleccionada]) + li::before {
+    display: none;
+  }
+  :root .fila-candidato-compu {
+    padding: 12px;
+    border-radius: 14px;
+  }
+  :root .fila-candidato-compu[data-seleccionada] {
+    background: var(--suave-campo);
+    box-shadow: inset 0 0 0 2px var(--color-primary-text);
+  }
+  :root .fila-candidato-compu[data-seleccionada] .chip-suave {
+    background: var(--color-card);
+  }
+  :root .indicadores-ficha-compu {
+    display: grid;
+    gap: 12px;
+    margin: 24px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  :root .indicador-ficha-compu {
+    min-width: 0;
+    padding: 14px 14px 12px 16px;
+    border: 1px solid var(--color-line);
+    border-radius: 16px;
+    background: var(--color-card);
+  }
+  :root .indicador-ficha-compu-numero {
+    font-size: clamp(1.5rem, 1.1rem + 0.9vw, 2.125rem);
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-ink);
+    white-space: nowrap;
+  }
+  :root .indicador-ficha-compu-unidad {
+    font-size: 0.6em;
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+  :root .indicador-ficha-compu-etiqueta {
+    margin-top: 4px;
+    font-size: var(--text-caption);
+    line-height: 1.3;
+    color: var(--color-ink-soft);
+  }
+}
+
 /* ===== Chats con la dirección suave (2026-11-20) ===== */
 /* En el celular la conversación abierta trae su propio cielo y su hoja; en la
    compu el cielo y la hoja son los de la pantalla (`app/chats/layout.tsx`) y
