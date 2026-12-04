@@ -26,6 +26,18 @@ esa entrada está en ese archivo: buscala por la fecha o el número de PR.
 
 Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
 
+- 🟠 **La compu en tarjetas ([ADR-0033](./adr/ADR-0033-la-compu-en-tarjetas.md), pedido de Julieta
+  del 2026-12-01), en curso.** Desde 1024 px cada pantalla pasa del cielo con la hoja a un lienzo con
+  tarjetas, encabezado de una fila y una tarjeta protagonista con el cielo difuminado (Julieta lo
+  confirmó otra vez sobre Candidatos el 2026-12-01, contra el celeste parejo). Celular y tablet no
+  cambian. **Hecho y en producción:** Panel (#778), Publicar turno y evento (#779), Candidatos (#780).
+  **Sigue, del comercio y en este orden:** Mi plan → Mi comercio → Favoritos → Buscar del comercio;
+  después las de quien trabaja y la admin. Cómo se hace cada una: maqueta a 1440 en
+  `design-system/propuestas/compu-tarjetas/` → «sí» de Julieta → un PR por pantalla con las piezas de
+  la sección ADR-0033 de `globals.css` (para una pantalla con cielo y hoja: `.pantalla-compu`,
+  `.cielo-compu`, `.hoja-tarjetas`) → revisión de otro agente → CI. Mi plan: no tocar textos,
+  precios ni nombres de planes. Anotado, sin tocar: en la ficha de Candidatos las estrellas de las
+  reseñas son ámbar (desde el 2026-11-28) y conviven con «Elegir a <nombre>».
 - 🟢 **Lo próximo (dejado por la sesión del 2026-11-24/25, en este orden).**
   1. **Orden acordado con Julieta el 2026-11-26** (el porqué está en el documento privado de
      crecimiento): P2 ✅ y P3 ✅ (la reconfirmación está construida y **apagada**: falta que la
@@ -43,9 +55,8 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
      el aviso «Turno cerca tuyo» de un turno programado deja de premiar la cercanía, pero se
      cambia junto con la oferta directa, no antes. (Lo de «subir el ancho a unos 1200 px después de la beta»
      queda dentro del ADR-0032, 2026-11-30.)
-  3. **Panel del comercio vacío, en la compu:** cuando no hay turnos esa semana, la hoja dice
-     cuándo es el próximo (o «Todavía no publicaste turnos») y la mitad derecha del cielo no queda
-     vacía (un «Publicar turno» o el resumen del mes). Cambio chico de diseño, sin decidir el detalle.
+  3. ~~Panel del comercio vacío, en la compu~~: hecho con la revisión del 2026-11-30 (#777) y el
+     Panel en tarjetas (#778).
   4. **Precios y planes:** análisis en la pestaña «Precios y planes» del documento privado de
      crecimiento (propuesta, sin decidir: contar turnos cubiertos y no publicados, una opción sin
      abono, precios nuevos, cobrar a 35 días en Mercado Pago). Julieta lo valida con fundadores y
