@@ -169,7 +169,7 @@ sobra. Se agrega una excepción sólo con el «sí» de Julieta.
 
 | Aviso | Paquete | Por qué se exceptúa | Vence |
 |---|---|---|---|
-| [GHSA-fc5q-39xc-vjpf](https://github.com/advisories/GHSA-fc5q-39xc-vjpf) | picomatch (ReDoS) | No hay versión corregida: la última publicada, 4.0.7, está en el rango afectado, y todo lo que lo trae (vite, vitest, tinyglobby, el lint de Next, los plugins de rollup de Sentry) pide `^4`. Sólo corre al compilar y al probar, nunca en la app que usa la gente, y el ataque necesita patrones de archivos escritos por un tercero. Decisión de Julieta, 2026-11-17. | 2026-12-17 |
+| — | — | Ninguna vigente (2026-12-04: la de picomatch GHSA-fc5q-39xc-vjpf se sacó porque el aviso ya no aparece). | — |
 
 ## Brechas abiertas (a cerrar — Fase de Seguridad)
 
