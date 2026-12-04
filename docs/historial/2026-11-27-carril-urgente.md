@@ -26,7 +26,7 @@ diálogo, el hook `useConfirmarPuedoIr` y los textos: un solo lugar),
 `frontend/lib/applicants.ts` (`PUEDE_IR_YA`, `textoElegir`) y
 `frontend/components/candidate/*`. Contrato de e2e regenerado.
 
-**Por qué así:** [ADR-0032](../adr/ADR-0032-carril-urgente.md). El
+**Por qué así:** [ADR-0034](../adr/ADR-0034-carril-urgente.md). El
 reconocimiento «Puedo ir ya» se guarda al postular (no se deduce de la fecha),
 y se descartó «gana el primero sin que el comercio elija»
 porque siempre aceptan las dos partes.
@@ -50,9 +50,19 @@ acepta `{"puedo_ir_ya": true}` y la postulación guarda `se_ofrecio_para_ya`
 y «Te ofreciste…» leen sólo esa columna; si el comercio cambia el horario se
 borra; volver a postularse la recalcula. El mail de aceptación tiene variante
 «ya quedó confirmado», y la pregunta suma «Si después no podés ir, cuenta como
-una cancelación.» Detalle en el ADR-0032.
+una cancelación.» Detalle en el ADR-0034.
 
 **Pruebas:** `backend/tests/test_urgente_directo.py` (16),
 `frontend/components/worker/ConfirmarPuedoIr.test.tsx`, casos nuevos en
 `SwipeDeck.test.tsx`, `ShiftDetail.test.tsx` y `lib/applicants.test.ts`,
 `frontend/e2e/carril-urgente.spec.ts` (9, claro y oscuro).
+
+**Puesta al día (2026-12-04):** el PR quedó una semana abierto y `main` avanzó
+(la compu a todo el ancho y en tarjetas, #767 a #780). Se fusionó `main` en la
+rama sin tocar historia: las pantallas son las de `main` con el carril urgente
+vuelto a enchufar (todo POST de postulación sale por `enviarPostulacion` +
+`useConfirmarPuedoIr`; el aviso de «ya postulaste» usa `postulacionEnviada` de
+la voz nueva, salvo «Te ofreciste»; la ficha de la compu lleva «Puede ir ya» y
+«Aceptar a …»). El ADR pasó de 0032 a **0034** (0032 y 0033 son los de la
+compu). `LEGAL_TERMS_VERSION` queda en `2026-11-28-1` (más nueva que la de
+`main`, `2026-11-27-1`).

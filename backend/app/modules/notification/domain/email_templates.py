@@ -458,7 +458,7 @@ def render_shift_accepted_email_html(
     argentina (`core/tz.format_turno_art`): esta función no toca fechas.
     `company_name` lo escribe el comercio, así que se escapa.
 
-    `confirmado` (carril urgente, ADR-0032): la persona ya había dicho «Puedo
+    `confirmado` (carril urgente, ADR-0034): la persona ya había dicho «Puedo
     ir ya», así que el turno quedó confirmado al aceptarla: el mail no pide
     confirmar nada."""
     if confirmado:

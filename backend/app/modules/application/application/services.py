@@ -85,7 +85,7 @@ class ApplicationService:
             # postulaciones. Mismo error que un turno que no está abierto.
             raise ShiftNotApplicableError(str(shift_id))
 
-        # Carril urgente (ADR-0032): postularse a un turno que empieza pronto
+        # Carril urgente (ADR-0034): postularse a un turno que empieza pronto
         # compromete, y el reconocimiento se GUARDA (no se deduce de la fecha).
         # Sin él (pantalla vieja, cargada antes de la ventana) no se crea nada:
         # la pantalla pregunta y reintenta con `puedo_ir_ya`.

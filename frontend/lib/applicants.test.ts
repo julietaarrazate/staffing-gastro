@@ -116,7 +116,7 @@ describe("quien tuvo el turno y lo dejó (G4)", () => {
   });
 });
 
-describe("carril urgente (ADR-0032)", () => {
+describe("carril urgente (ADR-0034)", () => {
   it("el botón dice «Aceptar» si ya se ofreció para ya, «Elegir» si no", async () => {
     const { textoElegir, PUEDE_IR_YA } = await import("./applicants");
     expect(PUEDE_IR_YA).toBe("Puede ir ya");

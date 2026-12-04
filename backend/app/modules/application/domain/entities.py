@@ -57,7 +57,7 @@ class ShiftApplication:
     # `EmployerWorkerRelation`); una fila que escribió el sistema, no. Tampoco
     # entra en las cuentas de postulaciones del panel de admin.
     se_postulo: bool = True
-    # Carril urgente (ADR-0032): la persona vio «Puedo ir ya», tocó «Sí, puedo
+    # Carril urgente (ADR-0034): la persona vio «Puedo ir ya», tocó «Sí, puedo
     # ir» y el turno empezaba en menos de 6 horas al postularse. Es un
     # reconocimiento que se GUARDA al postular: no se deduce después de la
     # fecha. Si el comercio la acepta, el turno queda confirmado.

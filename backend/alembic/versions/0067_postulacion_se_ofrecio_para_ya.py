@@ -2,7 +2,7 @@
 
 - `se_ofrecio_para_ya`: la persona tocó «Sí, puedo ir» al postularse a un turno
   que empezaba en menos de 6 horas. Se guarda al postular; si el comercio la
-  acepta, el turno queda confirmado (ADR-0032). Las postulaciones que ya
+  acepta, el turno queda confirmado (ADR-0034). Las postulaciones que ya
   existen quedan en falso: nadie dijo «Puedo ir ya» antes de que existiera.
 
 Revision ID: 0067

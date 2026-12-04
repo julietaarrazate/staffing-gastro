@@ -109,7 +109,7 @@ describe("SwipeDeck: toque vs arrastre (U069)", () => {
   });
 });
 
-describe("SwipeDeck: carril urgente (ADR-0032)", () => {
+describe("SwipeDeck: carril urgente (ADR-0034)", () => {
   const urgentes = ["a", "b"].map((id) => ({ id, start_at: "2026-11-27T20:00:00-03:00", apply_commits: true }) as Shift);
 
   function renderUrgente(onApply = vi.fn(async () => true)) {

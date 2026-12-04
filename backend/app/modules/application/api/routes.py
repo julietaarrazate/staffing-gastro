@@ -185,7 +185,7 @@ async def my_applications(
             shift=_shift_for_applicant(
                 shift, worker_profile_id, companies_by_id, verified_owner_ids
             ),
-            # Sólo el reconocimiento guardado al postular (ADR-0032).
+            # Sólo el reconocimiento guardado al postular (ADR-0034).
             se_ofrecio_para_ya=(
                 settings.urgente_directo
                 and application.status == ApplicationStatus.PENDIENTE

@@ -184,7 +184,7 @@ listados más abajo.
   cercanía del horario, no la marca «Urgente» del comercio. Sale de los
   turnos que el Inicio ya muestra (mismo radio, sin los que ya se postuló);
   sin ninguno, la sección no aparece. Siguen estando también en «Para vos».
-- **Carril urgente: «Puedo ir ya»** (2026-11-27, ADR-0032, **apagado** tras
+- **Carril urgente: «Puedo ir ya»** (2026-11-27, ADR-0034, **apagado** tras
   `URGENTE_DIRECTO`): en un turno que empieza en menos de 6 horas, postularse
   compromete. El botón dice «Puedo ir ya» y pregunta antes («¿Podés ir a este
   turno?»); si el comercio acepta a esa persona, el turno queda **confirmado**

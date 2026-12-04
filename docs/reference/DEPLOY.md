@@ -334,7 +334,7 @@ El default del código (`gemini_model` en `app/core/config.py`) sigue siendo
 la referencia cuando la variable está vacía; conviene actualizarlo en el
 repo después de un cambio de modelo así el próximo entorno arranca bien.
 
-## Runbook: interruptor `URGENTE_DIRECTO` (carril urgente, ADR-0032)
+## Runbook: interruptor `URGENTE_DIRECTO` (carril urgente, ADR-0034)
 
 Apagado por defecto. Se prende en Render con `URGENTE_DIRECTO=true`. El
 reconocimiento «Puedo ir ya» se guarda en cada postulación

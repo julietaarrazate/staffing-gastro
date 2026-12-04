@@ -1,4 +1,4 @@
-# ADR-0032 — Carril urgente: «Puedo ir ya» y confirmación directa (P4)
+# ADR-0034 — Carril urgente: «Puedo ir ya» y confirmación directa (P4)
 
 **Estado:** aceptado (Julieta, 2026-11-27), detrás de `URGENTE_DIRECTO`
 (apagado) · **Fecha:** 2026-11-27 ·

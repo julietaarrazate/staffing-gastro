@@ -67,7 +67,7 @@ export function motivosDe(
   return motivos;
 }
 
-/** Carril urgente (ADR-0032): la marca de quien se ofreció para ya. */
+/** Carril urgente (ADR-0034): la marca de quien se ofreció para ya. */
 export const PUEDE_IR_YA = "Puede ir ya";
 
 /** El botón que elige a alguien: «Aceptar» si ya se ofreció para ya

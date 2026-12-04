@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { blockExternalHosts, injectSession, isoEnDias, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
 
 /**
- * Carril urgente (ADR-0032, Julieta 2026-11-27): en un turno que empieza en
+ * Carril urgente (ADR-0034, Julieta 2026-11-27): en un turno que empieza en
  * menos de 6 horas, postularse es «Puedo ir ya» y, si el comercio acepta, el
  * turno queda confirmado. La persona lo ve (botón + pregunta antes de
  * postular) y el comercio también («Puede ir ya», «Aceptar», «ya quedó

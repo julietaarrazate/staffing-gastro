@@ -57,7 +57,7 @@ class ShiftApplicationModel(Base):
     se_postulo: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=true()
     )
-    # Carril urgente (ADR-0032): reconocimiento «Puedo ir ya» guardado al postular.
+    # Carril urgente (ADR-0034): reconocimiento «Puedo ir ya» guardado al postular.
     se_ofrecio_para_ya: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
     )

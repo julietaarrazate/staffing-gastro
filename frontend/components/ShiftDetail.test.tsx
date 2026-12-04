@@ -376,7 +376,7 @@ describe("ShiftDetail", () => {
   });
 });
 
-describe("ShiftDetail: carril urgente (ADR-0032)", () => {
+describe("ShiftDetail: carril urgente (ADR-0034)", () => {
   function conCompromiso(
     commits: boolean,
     applications: { shift_id: string; status: ApplicationStatus; se_ofrecio_para_ya?: boolean }[] = []

@@ -24,7 +24,7 @@ import { iniciales } from "./CandidatoDestacado";
  * diálogo (foco atrapado, Escape vuelve al panel). No decide nada: el turno ya
  * quedó asignado cuando se muestra, y la persona todavía tiene que confirmar,
  * así que el texto no dice que «toma» el turno. Salvo en el carril urgente
- * (ADR-0032): si se había ofrecido para ya, el turno quedó confirmado y se dice.
+ * (ADR-0034): si se había ofrecido para ya, el turno quedó confirmado y se dice.
  */
 export default function OidoElegido({
   nombre,
