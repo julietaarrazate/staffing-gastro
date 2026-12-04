@@ -101,7 +101,7 @@ Etapas y resultados en
 - **Trampa 1, parche de OpenNext** (`frontend/scripts/patch-opennext.mjs`, se aplica solo
   en el `postinstall`; no se usa `patch-package` porque trae dependencias con
   avisos "high" de `npm audit`): Next 16.4 lee un manifiesto nuevo,
-  `preview-props.json`, que OpenNext 1.20.13 (y antes) no empaqueta; sin el parche
+  `preview-props.json`, que OpenNext 1.20.13 (y antes) no empaqueta (1.20.20 ya lo incluye y el parche quedó de más); sin el parche
   **todas** las páginas dan 500 en el Worker. Es el mismo tipo de bug que
   OpenNext arregló en 1.17.3 para `prefetch-hints.json`. Al subir OpenNext,
   probar sin el parche y borrarlo si ya no hace falta.
