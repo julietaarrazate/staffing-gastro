@@ -67,6 +67,15 @@ sólo los archivos del área, y la completa una vez antes del push. No uses
   de tocar código hay que correr `npm run build` antes de `npm run test:e2e`.
 - `mapa-worker` falla siempre en la sesión porque no hay salida a los tiles
   de OSM. En CI pasa.
+- **Rama de la sesión con su PR ya mergeado (squash):** la rama remota queda con
+  historia que `main` ya tiene y el push de la rama nueva es rechazado; el
+  force-push lo frena el modo automático. Receta (2026-12-01, #778 a #780):
+  `git fetch origin <rama-sesión> && git merge -s ours --no-edit FETCH_HEAD`
+  sobre la rama que sale de `origin/main` y push normal. El árbol queda igual
+  al tuyo (`git diff origin/main HEAD` muestra sólo tu cambio).
+- **En el config temporal de Playwright, `webServer` lleva `url` o `port`, no
+  los dos** (Playwright falla con «Either 'port' or 'url'»): copiá `url` y
+  cambiá `command` a `npm run start -- -p <puerto>`.
 - **`playwright.config.ts` fija el puerto 3100 con `reuseExistingServer`.** Si
   en 3100 ya corre otra cosa (el entorno de `tools/e2e-local`, o el servidor
   de otro worktree), `npm run test:e2e` se engancha a ese servidor y prueba
