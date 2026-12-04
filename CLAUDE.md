@@ -23,6 +23,7 @@
 
 ## Antes de modificar código
 
+0. **Plan primero, siempre (Julieta, 2026-12-04).** Antes de escribir o cambiar código —también en arreglos chicos— proponé un plan corto (qué vas a cambiar, en qué archivos, cómo lo vas a probar) y **esperá el ok de Julieta**. Leer y diagnosticar no necesita ok; editar, sí.
 1. Entender el dominio (`docs/foundation/DOMAIN.md`) y el módulo (`backend/app/modules/<x>/`). Si el código contradice la doc, frená y corregí uno u otro.
 2. Buscar antes de crear: componentes en `frontend/components/ui/`, servicios y helpers existentes. No duplicar.
 3. Respetar capas `domain`/`application`/`infrastructure`/`api` (las dependencias apuntan al dominio; hay un test que lo exige: `backend/tests/test_arquitectura_capas.py`). Cruces entre módulos por puerto inyectado.
@@ -37,7 +38,7 @@ Backend `pytest -q`. Frontend `npm run typecheck` (TypeScript 7), `npm run lint`
 
 - Rama de feature, commits descriptivos, **PR en draft**, merge con **squash**, **no `git add -A`**.
 - Secuencia acordada con Julieta (no repreguntar): **CI y Security en verde (corrida real) → captura claro y oscuro si hay UI → "sí" de Julieta → squash merge y avisar qué quedó en producción.** Nunca mergear en rojo ni tocar el pipeline para que dé verde.
-- **Permiso permanente (Julieta, 2026-11-13):** un arreglo con CI y Security en verde, **revisión independiente aprobada** y **prueba en la app** (entorno local, [`tools/e2e-local`](./tools/e2e-local/README.md)) se mergea sin esperar el "sí" y se le avisa después, con capturas si toca pantalla. **Se pregunta antes** si toca textos legales, precios o planes, datos de producción, o cambia una regla del producto (quién ve o recibe qué, penalidades, plazos); ante la duda, se pregunta.
+- **Nada pasa a producción sin el «sí» de Julieta (2026-12-04).** Reemplaza el permiso del 2026-11-13 que dejaba mergear solos los arreglos verificados: ya no rige, tampoco para arreglos chicos. Todo PR queda en draft hasta su «sí».
 
 ## No hacer
 
