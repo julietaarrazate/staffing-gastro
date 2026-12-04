@@ -105,7 +105,7 @@ test("un día sin turnos es una línea tranquila, no un estado vacío grande", a
   await dia(page, "martes 17").click();
   await expect(page.getByTestId("dia-vacio")).toHaveText("Nada el martes 17");
   await expect(visibles(page)).toHaveCount(0);
-  await expect(page.getByText("Todavía no tenés turnos asignados")).toHaveCount(0);
+  await expect(page.getByText("Todavía no hay turno a tu nombre")).toHaveCount(0);
   // «Más adelante» sigue ahí, y volver a tocar el día trae la semana.
   await expect(page.getByTestId("mas-adelante")).toBeVisible();
   await dia(page, "martes 17").click();
@@ -246,7 +246,7 @@ test("un aviso a un turno de otra semana abre esa semana, no una lista sin la ta
 
 test("sin turnos la pantalla sigue siendo la de siempre: estado vacío y la tira quieta, sin «Más adelante»", async ({ page }) => {
   await abrir(page, []);
-  await expect(page.getByText("Todavía no tenés turnos asignados")).toBeVisible();
+  await expect(page.getByText("Todavía no hay turno a tu nombre")).toBeVisible();
   await expect(page.getByTestId("mas-adelante")).toHaveCount(0);
   await expect(page.getByTestId("dia-vacio")).toHaveCount(0);
   await expect(page.locator("[data-con-turno]")).toHaveCount(0);
@@ -332,11 +332,15 @@ test("con la letra al 200 % y movimiento reducido la tira y las filas se leen y 
   for (let i = 1; i < cajas.length; i++) expect(cajas[i][0]).toBeGreaterThanOrEqual(cajas[i - 1][1] - 0.5);
 });
 
-test("en la compu (1280) la tira y «Más adelante» no se estiran por toda la pantalla", async ({ page }) => {
+// ADR-0032 (2026-11-30): la tira va a todo el ancho de la grilla; «Más adelante»
+// sigue con su ancho de lectura.
+test("en la compu (1280) la tira mide la grilla y «Más adelante» no se estira por toda la pantalla", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await abrir(page);
   const tira = await page.getByTestId("semana-tira").boundingBox();
-  expect(tira!.width).toBeLessThanOrEqual(448 + 1);
+  const hoja = await page.locator(".hoja").boundingBox();
+  expect(tira!.x).toBe(40);
+  expect(tira!.width).toBe(hoja!.width);
   const mas = await page.getByTestId("mas-adelante").locator("ul").boundingBox();
   expect(mas!.width).toBeLessThanOrEqual(576 + 1);
 });

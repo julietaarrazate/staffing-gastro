@@ -15,6 +15,7 @@ import {
 } from "@/lib/reputation";
 import { ErrorBanner, NubesCielo, SinFoto, Skeleton } from "@/components/ui";
 import EditableName from "@/components/EditableName";
+import Logo from "@/components/Logo";
 import AvailableNowToggle from "@/components/worker/AvailableNowToggle";
 import IdentityVerificationCard from "@/components/worker/IdentityVerificationCard";
 import ReceivedReviews from "@/components/ReceivedReviews";
@@ -108,11 +109,17 @@ export default function PerfilTrabajador() {
     .join(" · ");
 
   return (
-    <div className="estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))] md:max-w-5xl md:px-4 md:pt-4">
+    <div className="estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))] pagina-compu">
       {/* El cielo medio: el nombre, los puestos y la zona. La foto no vive
           acá sino en la hoja, que la sube 60 px sobre el cielo. */}
-      <div className="app-cielo cielo-limpio px-5 pb-11 pt-5 md:rounded-t-[28px] md:px-6 md:pt-6">
+      <div className="app-cielo cielo-limpio cielo-franja px-5 pb-11 pt-5 md:pt-6">
         <NubesCielo nubes={[{ forma: "a", ancho: 250, pos: { right: -56, top: 44 } }]} />
+        {/* En el celular no hay encabezado: el «oído» crema va arriba, sobre el
+            cielo, como en el Inicio y el Panel (la captura de referencia de
+            Julieta, 2026-11-28). En la compu está en la barra de arriba. */}
+        <div className="mb-3 md:hidden">
+          <Logo size={44} sobreCielo />
+        </div>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             {/* El título de la pantalla es el nombre. El botón que lo edita
@@ -134,12 +141,12 @@ export default function PerfilTrabajador() {
           </Link>
         </div>
         {/* A la derecha de la foto, que asoma desde la hoja. */}
-        <div className="ml-[124px] mt-4 flex min-h-8 items-center">
+        <div className="ml-[124px] mt-4 flex min-h-8 items-center md:ml-[148px]">
           {profile && <span className="chip-vidrio">Nivel {levelLabel((profile.level ?? "bronce").toLowerCase())}</span>}
         </div>
       </div>
 
-      <div className="hoja -mt-7 flex-1 px-5 pb-10 pt-[18px] md:px-6">
+      <div className="hoja hoja-grilla -mt-7 flex-1 px-5 pb-10 pt-[18px] md:flex-none md:px-6">
         {/* La foto se sube ACÁ, tocándola (Julieta, 2026-09: «la foto se tiene
             que poder subir arriba con el nombre»), y se guarda sola. */}
         <div className="perfil-foto absolute left-5 top-[-60px] z-[2] md:left-6">
@@ -172,8 +179,8 @@ export default function PerfilTrabajador() {
           </p>
         )}
 
-        <div className="mt-7 lg:grid lg:grid-cols-5 lg:items-start lg:gap-10">
-          <div className="flex flex-col gap-5 lg:col-span-3">
+        <div className="mt-7 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6 2xl:gap-8">
+          <div className="flex flex-col gap-5 lg:col-span-8">
             {loading && (
               <div aria-hidden>
                 <Skeleton className="h-16 w-56" />
@@ -213,7 +220,7 @@ export default function PerfilTrabajador() {
             )}
           </div>
 
-          <div className="mt-5 flex flex-col gap-5 lg:col-span-2 lg:mt-0">
+          <div className="mt-5 flex flex-col gap-5 lg:col-span-4 lg:mt-0">
             <AvailableNowToggle token={token} quieta={verificacionALaVista} />
 
             {profile && (hasHistory || hasStrikes) && (

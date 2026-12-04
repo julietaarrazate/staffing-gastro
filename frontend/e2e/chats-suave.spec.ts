@@ -19,6 +19,7 @@ const MENSAJES = [
   { id: "m1", shift_id: "s1", sender_user_id: "user-2", body: "Hola Camila, ¿venís?", created_at: haceMin(30), read: true },
   { id: "m2", shift_id: "s1", sender_user_id: "user-1", body: "Sí, llego 19:45.", created_at: haceMin(20), read: true },
 ];
+const LARGO = "Te cuento cómo es el armado: se entra por la puerta de servicio de la calle lateral y se avisa en la barra, ahí te dan el delantal y te muestran dónde dejar las cosas. ".repeat(6).trim();
 const AMBAR = /rgb\(246, 169, 42\)|rgb\(229, 142, 15\)|rgb\(245, 158, 11\)|rgb\(217, 119, 6\)|rgb\(255, 171, 37\)/;
 
 async function chats(page: Page, lista: unknown[] = CHATS) {
@@ -169,16 +170,66 @@ for (const tema of ["light", "dark"] as const) {
 // Escritorio, renglón 14 (2026-11-24): ya estaba bien en la compu (lista al
 // costado y conversación al lado). Se mide que siga así: las burbujas no pasan
 // de ~560 px y el campo de escribir queda en el panel, sin estirarse al marco.
-test("en la compu (1440) las burbujas no pasan de 560 px y el campo no se estira", async ({ page }) => {
+// ADR-0032 (2026-11-30): las burbujas pasan a 68ch como mucho (antes 560 px) y
+// el campo ocupa el ancho del panel de la conversación, no el del marco de 1024.
+test("en la compu (1440) las burbujas no pasan de 68ch y el campo queda en el panel", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await chats(page);
+  // Un mensaje de más de 800 caracteres, para que el tope se mida de verdad.
+  expect(LARGO.length).toBeGreaterThan(800);
+  await page.route("**/api/v1/chats/s1/messages", (r) =>
+    r.fulfill(json([...MENSAJES, { id: "m3", shift_id: "s1", sender_user_id: "user-2", body: LARGO, created_at: haceMin(10), read: true }])),
+  );
+  await page.goto("/chats/s1");
+  await expect(page.getByText("Sí, llego 19:45.")).toBeVisible();
+  for (const burbuja of await page.locator(".burbuja").all()) {
+    const { ancho, ch } = await burbuja.evaluate((el) => {
+      const probe = document.createElement("span");
+      probe.style.cssText = "position:absolute;visibility:hidden;width:68ch";
+      el.appendChild(probe);
+      const ch = probe.getBoundingClientRect().width;
+      probe.remove();
+      return { ancho: el.getBoundingClientRect().width, ch };
+    });
+    expect(ancho).toBeLessThanOrEqual(ch + 1);
+  }
+  const lista = (await page.getByRole("link", { name: /Bar Mirasol/ }).boundingBox())!;
+  const form = (await page.getByPlaceholder("Escribí un mensaje...").boundingBox())!;
+  const hoja = (await page.locator(".chats-hoja").boundingBox())!;
+  expect(form.x).toBeGreaterThan(lista.x + lista.width);
+  expect(form.x + form.width).toBeLessThanOrEqual(hoja.x + hoja.width);
+});
+
+// ADR-0032: el cielo de franja, la hoja de la grilla y el alto de la ventana.
+test("en la compu (1440) el cielo va de borde a borde, la hoja alinea con la barra y la lista mide 380 px", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await chats(page);
   await page.goto("/chats/s1");
   await expect(page.getByText("Sí, llego 19:45.")).toBeVisible();
-  for (const burbuja of await page.locator(".burbuja").all()) {
-    expect((await burbuja.boundingBox())!.width).toBeLessThanOrEqual(560);
-  }
-  const lista = (await page.getByRole("link", { name: /Bar Mirasol/ }).boundingBox())!;
-  const form = (await page.getByPlaceholder("Escribí un mensaje...").boundingBox())!;
-  expect(form.width).toBeLessThanOrEqual(640);
-  expect(form.x).toBeGreaterThan(lista.x + lista.width);
+  const cielo = (await page.locator(".app-cielo.cielo-franja").boundingBox())!;
+  expect(cielo.x).toBe(0);
+  expect(cielo.width).toBe(1440);
+  const hoja = (await page.locator(".chats-hoja").boundingBox())!;
+  expect(hoja.x).toBe(48);
+  expect(hoja.width).toBe(1344);
+  // El logo de la barra arranca donde la hoja.
+  const logo = (await page.locator("header a[href]").first().boundingBox())!;
+  expect(Math.abs(logo.x - hoja.x)).toBeLessThanOrEqual(2);
+  const aside = (await page.locator(".chats-hoja > aside").boundingBox())!;
+  expect(aside.width).toBeLessThanOrEqual(381);
+  // La página no se desplaza: se desplazan la lista y los mensajes.
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
+// Con una ventana baja (1024 × 700) el campo de escribir queda visible sin
+// desplazar la página: la hoja es del alto de la ventana.
+test("en la compu a 1024 × 700 el campo de escribir se ve sin desplazar la página", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 700 });
+  await chats(page);
+  await page.goto("/chats/s1");
+  await expect(page.getByText("Sí, llego 19:45.")).toBeVisible();
+  const campo = page.getByPlaceholder("Escribí un mensaje...");
+  await expect(campo).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
 });

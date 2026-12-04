@@ -12,18 +12,20 @@ export default function manifest(): MetadataRoute.Manifest {
     display: "standalone",
     // `background_color` es el fondo de la pantalla de arranque que arma
     // Android al abrir la app instalada, antes de que cargue la nuestra. Va
-    // en el azul hondo del ícono (2026-11-18): Android muestra ahí el ícono
-    // con margen (`icon-maskable-512.png`), que es un cuadrado de ese azul, y
+    // en el color del fondo del ícono: Android muestra ahí el ícono
+    // con margen (`icon-maskable-512.png`), que es un cuadrado de ese color, y
     // sobre blanco quedaba un cuadradito suelto con «Oído» en letra de
     // sistema (Julieta: "se ve eso que es feo antes de leerse oído"). Con el
-    // mismo azul el cuadrado desaparece: se ve el pinche sobre un fondo
+    // mismo color el cuadrado desaparece: se ve el ícono sobre un fondo
     // entero. Si se cambia el fondo del ícono
-    // (`scripts/build-isotipo-pinche.py`), cambiar esto también.
+    // (`scripts/build-isotipo-oido.py`), cambiar esto también. Desde el
+    // 2026-11-29 es el celeste liso del cielo (`logo-maskable.svg`); antes, el
+    // azul hondo del pinche.
     //
     // Ojo: Android usa este color también para su barra de abajo mientras la
     // app está abierta (el 2026-10-19 era crema por eso, y se pasó a blanco).
     // `theme_color` (la barra de arriba) sigue en blanco.
-    background_color: "#1c5478",
+    background_color: "#5ba8e0",
     theme_color: "#ffffff",
     lang: "es",
     icons: [

@@ -7,7 +7,14 @@ from uuid import UUID, uuid4
 
 from app.core.dt import naive as _naive
 from app.core.geo import bounding_box, haversine_km
-from app.core.tz import ARG_TZ, format_duracion, format_inicio_art, format_turno_art, to_art
+from app.core.tz import (
+    ARG_TZ,
+    format_dia_y_hora_art,
+    format_duracion,
+    format_inicio_art,
+    format_turno_art,
+    to_art,
+)
 from app.modules.application.domain.repositories import ShiftApplicationRepository
 from app.modules.application.domain.entities import ASSIGNABLE_FROM, ShiftApplication
 from app.modules.application.domain.value_objects import (
@@ -359,7 +366,7 @@ class ShiftService(AccountSuspensionEffects, SuspendedAccountShiftCloser):
             start_at=data.start_at, end_at=data.end_at, pay_amount=data.pay_amount
         )
         avisar = bool(postulados) and importante
-        # Carril urgente (ADR-0032): quien dijo «Puedo ir ya» lo dijo para ESTE
+        # Carril urgente (ADR-0034): quien dijo «Puedo ir ya» lo dijo para ESTE
         # horario, pago y lugar. Si cambia cualquiera de los tres, vuelve a pedirse.
         cambia_lugar = (shift.address, shift.city, shift.latitude, shift.longitude) != (
             data.address,
@@ -761,10 +768,14 @@ class ShiftService(AccountSuspensionEffects, SuspendedAccountShiftCloser):
                     "Postulate ahora, antes de que lo tomen."
                 )
             else:
-                title = f"Turno de {puesto} cerca tuyo"
+                # El dato antes que el adjetivo (voz de la app, 2026-11-28):
+                # cuándo, quién, cuánto y por cuántas horas.
+                title = f"{puesto} {format_dia_y_hora_art(shift.start_at)}, cerca tuyo"
+                quien = company.name if company is not None else "Un local"
+                horas = format_duracion(shift.end_at - shift.start_at)
                 message = (
-                    f"{lugar} está buscando {puesto}. "
-                    "Entrá y postulate antes de que lo tomen."
+                    f"{quien} paga {_pesos(shift.pay_amount)} por {horas}. "
+                    "Si te sirve, postulate."
                 )
             await self._notifications.add_many(
                 [
@@ -1699,17 +1710,21 @@ class ShiftService(AccountSuspensionEffects, SuspendedAccountShiftCloser):
         )
         await self._accept_application(shift_id, worker_profile_id)
         await self._reject_pending_applicants(shift_id)
+        # Un verbo por acto: el local elige, quien trabaja confirma.
+        company = await self._companies.get_by_id(updated.company_id)
+        local = (company.name if company is not None else None) or "Un local"
         await self._notify_worker(
             worker_profile_id,
             NotificationType.SHIFT_ASSIGNED,
-            "Te asignaron un turno",
-            f"Te asignaron el turno \"{updated.title or updated.position.label}\". Confirmá tu asistencia.",
+            f"Te eligieron para {updated.title or updated.position.label}",
+            f"{local} te eligió para {format_dia_y_hora_art(updated.start_at)}. "
+            "Falta que digas «¡oído!»: confirmá que vas.",
         )
         await self._send_acceptance_email(worker_profile_id, updated)
         return updated
 
     async def _se_ofrecio_para_ya(self, shift: Shift, worker_profile_id: UUID) -> bool:
-        """Carril urgente (`shift/domain/urgente.py`, ADR-0032): la persona
+        """Carril urgente (`shift/domain/urgente.py`, ADR-0034): la persona
         reconoció «Puedo ir ya» al postularse, y eso se GUARDÓ en la
         postulación (`se_ofrecio_para_ya`): acá no se recalcula con fechas.
         Sólo cuenta una postulación vigente (PENDIENTE): a quien el comercio
@@ -1938,7 +1953,7 @@ class ShiftService(AccountSuspensionEffects, SuspendedAccountShiftCloser):
             company = await self._companies.get_by_id(shift.company_id)
             company_name = (company.name if company is not None else None) or "Un comercio"
             position_label = shift.position.label
-            subject = f"Te aceptaron: {position_label} en {company_name}"
+            subject = f"Te eligieron: {position_label} en {company_name}. Falta que confirmes"
             if confirmado:
                 subject = f"Turno confirmado: {position_label} en {company_name}"
             html = render_shift_accepted_email_html(
@@ -2003,11 +2018,16 @@ class ShiftService(AccountSuspensionEffects, SuspendedAccountShiftCloser):
         others = [s for s in others if s.id != shift.id]
         shift.confirm(others)
         updated = await self._shifts.update(shift)
+        # «¡Oído!» sólo cuando alguien dijo que sí. «Va en camino» lo prende
+        # la persona (nunca arranca solo): el aviso no promete que llegue.
+        nombre = await self._worker_name(worker_profile_id) or "La persona elegida"
         await self._notify_company(
             updated.company_id,
             NotificationType.SHIFT_CONFIRMED,
-            "Confirmaron un turno",
-            f"El trabajador asignado confirmó su asistencia al turno \"{updated.title or updated.position.label}\".",
+            f"¡Oído! {nombre} confirmó",
+            f"Va {format_dia_y_hora_art(updated.start_at)} a cubrir "
+            f"{updated.title or updated.position.label}. "
+            "Si avisa que sale para allá, te llega otro aviso.",
         )
         await self._withdraw_overlapping_applications(worker_profile_id, updated)
         # Nuevas deadlines: recordatorio de salida, de check-in y no-show
@@ -2598,11 +2618,13 @@ class ShiftService(AccountSuspensionEffects, SuspendedAccountShiftCloser):
         shift = await self._get_assigned_to(worker_profile_id, shift_id)
         shift.check_out(latitude, longitude)
         updated = await self._shifts.update(shift)
+        nombre = await self._worker_name(worker_profile_id) or "La persona elegida"
         await self._notify_company(
             updated.company_id,
             NotificationType.SHIFT_CHECKED_OUT,
-            "Terminó un turno",
-            f"El trabajador terminó el turno \"{updated.title or updated.position.label}\".",
+            f"{nombre} terminó el turno",
+            f"Marcó la salida de {updated.title or updated.position.label}. "
+            "Cerralo para calificar y registrar el pago.",
         )
         return updated
 

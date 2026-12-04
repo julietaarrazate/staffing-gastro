@@ -64,7 +64,7 @@ export default function CoverPhotoUpload({
   return (
     <div>
       <p className="text-sm font-medium text-ink/70">Foto del local</p>
-      <p className="mt-0.5 text-xs text-ink/50">
+      <p className="mt-0.5 text-xs text-ink-mute">
         El salón, la barra o la fachada. Es lo primero que ven los trabajadores de tu turno.
       </p>
 
@@ -79,7 +79,7 @@ export default function CoverPhotoUpload({
           // eslint-disable-next-line @next/next/no-img-element -- URL de Cloudinary ya redimensionada (cldThumb)
           <img src={cldThumb(value, 800)} alt="Foto del local" className="h-full w-full object-cover" />
         ) : (
-          <span className="flex h-full w-full flex-col items-center justify-center gap-2 text-ink/50">
+          <span className="flex h-full w-full flex-col items-center justify-center gap-2 text-ink-mute">
             <span className="flex h-11 w-11 items-center justify-center rounded-full bg-card text-primary-text ring-1 ring-line">
               <CameraIcon size={20} />
             </span>
@@ -101,7 +101,7 @@ export default function CoverPhotoUpload({
           <button
             type="button"
             onClick={() => onChange(null)}
-            className="inline-flex items-center gap-1 text-ink/50 hover:text-danger-text"
+            className="inline-flex items-center gap-1 text-ink-mute hover:text-danger-text"
           >
             <TrashIcon size={13} /> Sacar
           </button>

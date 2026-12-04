@@ -54,7 +54,7 @@ export default function EnRouteToggle({
         <span
           aria-hidden
           className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
-            sharing ? "bg-primary-text text-card" : "bg-card text-ink/45"
+            sharing ? "bg-primary-text text-card" : "bg-card text-ink-mute"
           }`}
         >
           <MapPinIcon size={15} />
@@ -63,7 +63,7 @@ export default function EnRouteToggle({
           <p className="text-sm font-semibold text-ink">
             {sharing ? "Estás avisando que vas en camino" : "Avisá que vas en camino"}
           </p>
-          <p className="mt-0.5 text-xs text-ink/60">
+          <p className="mt-0.5 text-xs text-ink-soft">
             {sharing
               ? "El comercio ve que estás llegando. Se corta solo cuando marcás tu llegada."
               : leftover

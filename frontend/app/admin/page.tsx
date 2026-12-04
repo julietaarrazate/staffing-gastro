@@ -98,7 +98,7 @@ export default function AdminTodayPage() {
 
       <div className="mt-6">
         <SectionLabel>Turnos de hoy</SectionLabel>
-        <div className="mt-2 grid grid-cols-2 gap-3">
+        <div className="mt-2 grid grid-cols-2 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]">
           {loaded ? (
             <>
               <PendingCard
@@ -129,7 +129,7 @@ export default function AdminTodayPage() {
 
       <div className="mt-8">
         <SectionLabel>Pendientes</SectionLabel>
-        <div className="mt-2 grid gap-3 sm:grid-cols-3">
+        <div className="mt-2 grid gap-3 sm:grid-cols-3 lg:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]">
           {loaded ? (
             <>
               <PendingCard
@@ -171,7 +171,7 @@ export default function AdminTodayPage() {
         <SectionLabel>La promesa: turno cubierto en menos de 10 minutos</SectionLabel>
         {stats ? (
           <>
-            <div className="mt-2 grid grid-cols-2 gap-3">
+            <div className="mt-2 grid grid-cols-2 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]">
               <StatCard
                 label="Tiempo promedio de cobertura"
                 value={
@@ -201,7 +201,7 @@ export default function AdminTodayPage() {
         ) : statsFailed ? (
           <ErrorBanner message={`No pudimos cargar los números. ${CARGA_FALLIDA_TEXTO}`} onRetry={loadStats} />
         ) : (
-          <div className="mt-2 grid grid-cols-2 gap-3" aria-hidden>
+          <div className="mt-2 grid grid-cols-2 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]" aria-hidden>
             <StatCardSkeleton />
             <StatCardSkeleton />
           </div>

@@ -10,6 +10,7 @@ import { ErrorBanner, NubesCielo, SinFoto, Skeleton } from "@/components/ui";
 import BusinessVerificationCard from "@/components/company/BusinessVerificationCard";
 import LateCancellations from "@/components/company/LateCancellations";
 import EditableName from "@/components/EditableName";
+import Logo from "@/components/Logo";
 import ReceivedReviews from "@/components/ReceivedReviews";
 import { FilaSuave, FilasSuaves, ReputacionGrande } from "@/components/profile/ProfileParts";
 import { CheckIcon, PencilIcon } from "@/components/icons";
@@ -62,11 +63,17 @@ export default function PerfilComercio() {
   const conPagos = profile ? hasPaymentRate(profile.payments_recorded, profile.events_published) : false;
 
   return (
-    <div className="estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))] md:max-w-5xl md:px-4 md:pt-4">
+    <div className="estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))] pagina-compu">
       {/* El cielo medio: el nombre del local, el rubro y el barrio. El logo no
           vive acá sino en la hoja, que lo sube 60 px sobre el cielo. */}
-      <div className="app-cielo cielo-limpio px-5 pb-11 pt-5 md:rounded-t-[28px] md:px-6 md:pt-6">
+      <div className="app-cielo cielo-limpio cielo-franja px-5 pb-11 pt-5 md:pt-6">
         <NubesCielo nubes={[{ forma: "a", ancho: 250, pos: { right: -56, top: 44 } }]} />
+        {/* En el celular no hay encabezado: el «oído» crema va arriba, sobre el
+            cielo, como en el Panel (la captura de referencia de Julieta,
+            2026-11-28). En la compu está en la barra de arriba. */}
+        <div className="mb-3 md:hidden">
+          <Logo size={44} sobreCielo />
+        </div>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             {/* Mientras no se sabe el nombre del local no se pone el de la
@@ -94,12 +101,12 @@ export default function PerfilComercio() {
           </Link>
         </div>
         {/* A la derecha del logo, que asoma desde la hoja. */}
-        <div className="ml-[124px] mt-4 flex min-h-8 items-center">
+        <div className="ml-[124px] mt-4 flex min-h-8 items-center md:ml-[148px]">
           <span className="chip-vidrio">Comercio</span>
         </div>
       </div>
 
-      <div className="hoja -mt-7 flex-1 px-5 pb-10 pt-[18px] md:px-6">
+      <div className="hoja hoja-grilla -mt-7 flex-1 px-5 pb-10 pt-[18px] md:flex-none md:px-6">
         {/* El logo se cambia en «Datos del comercio» (el lápiz de arriba). */}
         <div className="perfil-foto absolute left-5 top-[-60px] z-[2] md:left-6">
           {profile?.logo_url && !logoRoto ? (
@@ -130,8 +137,8 @@ export default function PerfilComercio() {
           )}
         </div>
 
-        <div className="mt-7 lg:grid lg:grid-cols-5 lg:items-start lg:gap-10">
-          <div className="flex flex-col gap-5 lg:col-span-3">
+        <div className="mt-7 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6 2xl:gap-8">
+          <div className="flex flex-col gap-5 lg:col-span-8">
             {loading && (
               <div aria-hidden>
                 <Skeleton className="h-16 w-56" />
@@ -165,7 +172,7 @@ export default function PerfilComercio() {
                 nota baja al final de la columna. Es una sola tarjeta que
                 cambia de orden, no dos: montarla en dos lugares la hacía
                 saltar y pedir dos veces el estado (revisión del 2026-11-21). */}
-            <div className={`caja-suave ${verificado ? "order-last" : ""}`}>
+            <div className={`caja-suave perfil-verificacion ${verificado ? "order-last" : ""}`}>
               <BusinessVerificationCard onVerifiedChange={setVerificado} />
             </div>
 
@@ -173,7 +180,7 @@ export default function PerfilComercio() {
             {profile && <LateCancellations suave count={profile.late_cancellations ?? 0} />}
           </div>
 
-          <div className="mt-5 flex flex-col gap-5 lg:col-span-2 lg:mt-0">
+          <div className="mt-5 flex flex-col gap-5 lg:col-span-4 lg:mt-0">
             <FilasSuaves>
               <FilaSuave href="/profile/edit">Datos del comercio</FilaSuave>
               <FilaSuave href="/subscription">Mi plan</FilaSuave>
@@ -182,8 +189,9 @@ export default function PerfilComercio() {
             </FilasSuaves>
 
             {/* Quién está a cargo: el nombre de la cuenta (se edita acá) y su
-                mail. Lo ve quien trabaja como «A cargo de …». */}
-            <div className="px-1">
+                mail. Lo ve quien trabaja como «A cargo de …». En la compu, en
+                una tarjeta suave (`.perfil-a-cargo`). */}
+            <div className="perfil-a-cargo px-1">
               <p className="text-caption font-semibold text-ink-soft">A cargo</p>
               <EditableName className="text-fila font-semibold text-ink" />
               <p className="truncate text-sm text-ink-soft">{user?.email}</p>

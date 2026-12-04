@@ -34,7 +34,7 @@ export default function OidoLoader({
         </span>
       </span>
       {label ? (
-        <span className={cn("font-medium text-ink/60", size === "sm" ? "text-xs" : "text-sm")}>{label}</span>
+        <span className={cn("font-medium text-ink-soft", size === "sm" ? "text-xs" : "text-sm")}>{label}</span>
       ) : (
         <span className="sr-only">Cargando…</span>
       )}

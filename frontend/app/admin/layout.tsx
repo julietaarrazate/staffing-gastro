@@ -56,7 +56,7 @@ function isActive(pathname: string, href: string): boolean {
 function AdminNav({ pathname }: { pathname: string }) {
   const { inbox } = useAdminInbox();
   return (
-    <nav aria-label="Secciones del panel" className="md:w-52 md:shrink-0 print:hidden">
+    <nav aria-label="Secciones del panel" className="admin-menu md:w-52 md:shrink-0 lg:w-60 print:hidden">
       <ul className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 md:sticky md:top-24 md:mx-0 md:flex-col md:overflow-visible md:px-0">
         {NAV.map((item) => {
           const active = isActive(pathname, item.href);

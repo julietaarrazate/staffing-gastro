@@ -38,7 +38,7 @@ export default function AppearanceControl() {
             className={`flex flex-1 flex-col items-center gap-1.5 rounded-[var(--radius-btn)] px-2 py-3 text-xs font-semibold transition active:scale-[0.97] ${
               active
                 ? "bg-primary text-night shadow-[var(--shadow-primary-sm)]"
-                : "text-ink/55 hover:bg-surface"
+                : "text-ink-mute hover:bg-surface"
             }`}
           >
             <Icon size={20} />

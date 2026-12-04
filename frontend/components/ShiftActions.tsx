@@ -41,6 +41,29 @@ const NO_SHOW_ELIGIBLE = ["confirmado", "en_camino"];
 // aplica la misma regla (`Shift.no_show`); `puedeMarcarAusencia` sólo evita
 // ofrecer la opción antes.
 
+/**
+ * La línea de qué está pasando con el turno, en el idioma del comercio: la de
+ * `nextStepFor`, salvo pasada la hora sin la llegada marcada (se dice lo que
+ * falta) y, con la salida marcada, cuándo lo cierra Oído (decisión 24).
+ * `conLlegada`: la pantalla ofrece «Ya llegó». Vacía si el chip ya lo dice.
+ */
+export function pistaDelTurno(shift: Shift, now: number, conLlegada: boolean): string {
+  const step = nextStepFor(shift);
+  const llegada = conLlegada && NO_SHOW_ELIGIBLE.includes(shift.status) && puedeMarcarLlegada(shift, now);
+  // Pasada la hora y sin llegada marcada, «Confirmó. Te avisamos cuando salga
+  // para allá» ya no es lo que pasa: se dice lo que falta.
+  const hint =
+    llegada && !shift.en_route_at
+      ? `${firstNameOf(shift.worker_name) ?? "La persona"} todavía no marcó la llegada.`
+      : step.hint;
+  if (!hint) return "";
+  const autoFinish = shift.status === "check_out" ? autoFinishPhrase(shift.check_out_at, new Date(now)) : null;
+  return autoFinish ? `${hint} Si no lo cerrás, se cierra solo ${autoFinish}.` : hint;
+}
+
+/** Los estados en los que la hora corre para «Ya llegó» y «No se presentó». */
+export const CON_RELOJ = NO_SHOW_ELIGIBLE;
+
 export default function ShiftActions({
   shift,
   busy,
@@ -50,6 +73,7 @@ export default function ShiftActions({
   onNoShow,
   onCancel,
   onYaLlego,
+  compacta = false,
 }: {
   shift: Shift;
   /** Qué botón muestra el indicador de carga (`<id>:<acción>`). */
@@ -66,6 +90,9 @@ export default function ShiftActions({
   /** «Ya llegó»: el comercio marca la llegada de quien no la marcó y dice si
    *  fue a horario (puntualidad real). Sin esto, la opción no se ofrece. */
   onYaLlego?: (aHorario: boolean) => void;
+  /** La fila compacta del Panel en la compu (ADR-0033): sólo los botones, en
+   *  una línea; la línea del estado (`pistaDelTurno`) la pone la fila. */
+  compacta?: boolean;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [llegadaOpen, setLlegadaOpen] = useState(false);
@@ -85,28 +112,17 @@ export default function ShiftActions({
   // tiene la última palabra: «Ya llegó» (acá) o «No se presentó» (en «Más»).
   const canYaLlego =
     Boolean(onYaLlego) && NO_SHOW_ELIGIBLE.includes(shift.status) && puedeMarcarLlegada(shift, now);
-  // Pasada la hora y sin llegada marcada, «Confirmó. Te avisamos cuando salga
-  // para allá» ya no es lo que pasa: se dice lo que falta.
-  const nombre = firstNameOf(shift.worker_name);
-  const hint =
-    canYaLlego && !shift.en_route_at
-      ? `${nombre ?? "La persona"} todavía no marcó la llegada.`
-      : step.hint;
+  const hint = compacta ? "" : pistaDelTurno(shift, now, Boolean(onYaLlego));
   const hasWorker = Boolean(shift.worker_profile_id) && shift.status !== "cancelado";
-  // Decisión 24: con la salida marcada, cuándo lo cierra Oído si no lo cierra
-  // el comercio. Va en la misma línea del estado, sin color propio.
-  const autoFinish =
-    shift.status === "check_out" ? autoFinishPhrase(shift.check_out_at, new Date(now)) : null;
 
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className={compacta ? "acciones-compu" : "flex flex-col gap-2.5"}>
       {hint && (
         <p className="text-sm text-ink-soft">
           {shift.status === "pagado" && (
             <CheckCircleIcon size={15} className="mr-1 inline-block align-[-2px] text-success-text" />
           )}
           {hint}
-          {autoFinish && ` Si no lo cerrás, se cierra solo ${autoFinish}.`}
         </p>
       )}
 
@@ -114,11 +130,11 @@ export default function ShiftActions({
           en tres renglones al lado de «Chat» y «Más»; ahora el principal pide
           11 rem (lo que mide en un renglón) y, si no los tiene, los otros dos
           bajan (revisión del 2026-11-19). A 390 px entran los tres. */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className={`flex items-center gap-2 ${compacta ? "flex-nowrap" : "flex-wrap"}`}>
         {step.action === "candidates" ? (
           <Link
             href={`/shifts/${shift.id}/candidates`}
-            className="boton boton-hondo flex min-h-[40px] flex-1 basis-44 items-center justify-center px-4 py-2 text-center text-sm font-semibold transition active:scale-[0.98]"
+            className={`boton boton-hondo flex min-h-[40px] items-center justify-center px-4 py-2 text-center text-sm font-semibold transition active:scale-[0.98] ${compacta ? "shrink-0" : "flex-1 basis-44"}`}
           >
             {step.actionLabel}
           </Link>
@@ -126,7 +142,7 @@ export default function ShiftActions({
           <Button
             size="sm"
             variant="surface"
-            className="boton-hondo flex-1 basis-44"
+            className={`boton-hondo ${compacta ? "shrink-0" : "flex-1 basis-44"}`}
             onClick={() =>
               step.action === "markPaid"
                 ? onMarkPaid()
@@ -141,7 +157,7 @@ export default function ShiftActions({
           <Button
             size="sm"
             variant="surface"
-            className="boton-hondo flex-1 basis-44"
+            className={`boton-hondo ${compacta ? "shrink-0" : "flex-1 basis-44"}`}
             onClick={() => setLlegadaOpen(true)}
             loading={busy === `${shift.id}:yaLlego`}
             disabled={locked}

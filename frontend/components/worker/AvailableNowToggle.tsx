@@ -36,7 +36,7 @@ export default function AvailableNowToggle({
         <span
           aria-hidden
           className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
-            active ? "disponible-activo bg-primary text-night" : "bg-card text-ink/45"
+            active ? "disponible-activo bg-primary text-night" : "bg-card text-ink-mute"
           }`}
         >
           <MapPinIcon size={15} />

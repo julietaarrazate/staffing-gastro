@@ -1,5 +1,6 @@
 import { claveDeVista, claveDiaArgentina, diaEnPalabras, type DiaSemana } from "@/lib/semana";
 import type { Shift, ShiftStatus } from "@/lib/types";
+import { esCubierto } from "@/lib/evento-cobertura";
 
 // Familias de estado del panel (bug de la operadora, docs/planning/PULIDO_ROADMAP.md
 // batch "panel-por-estados": "activos 2 pero abajo la lista completa con
@@ -194,4 +195,134 @@ export function diaParaFamilia(shifts: Shift[], family: Family, dias: DiaSemana[
   if (delGrupo.some((s) => claves.has(claveDeVista(s, ahora)))) return null;
   const proximo = delGrupo.find((s) => new Date(s.start_at).getTime() >= ahora.getTime()) ?? delGrupo[delGrupo.length - 1];
   return claveDiaArgentina(proximo.start_at);
+}
+
+/**
+ * Lo que dice la tarjeta «Esta semana» del cielo en la compu (ADR-0032): los
+ * turnos de la semana que se ve, cuántos ya tienen a alguien confirmado y
+ * cuántos siguen buscando. Sólo lo que ya trae `GET /shifts/me`. Con la
+ * semana vacía, `proximo` es el que sigue más adelante (si hay).
+ */
+export interface EstaSemana {
+  turnos: number;
+  cubiertos: number;
+  porCubrir: number;
+  /** Asignados que todavía no confirmaron: Turnos = Cubiertos + Por cubrir + Sin confirmar. */
+  sinConfirmar: number;
+  proximo: Shift | null;
+}
+
+/** El turno que viene después de ahora (en curso, sin cancelados ni borradores), el que empieza antes. */
+export function proximoTurno(shifts: Shift[], ahora: Date = new Date()): Shift | null {
+  return (
+    shifts
+      .filter((s) => cuentaParaElDia(s) && enCurso(s) && new Date(s.start_at).getTime() >= ahora.getTime())
+      .sort(porInicio)[0] ?? null
+  );
+}
+
+/**
+ * El último turno que ya empezó (sin cancelados ni borradores): el vacío del
+ * Panel en la compu lo nombra cuando no hay ninguno por delante («Tu último
+ * turno fue …»). `null` si no hay.
+ */
+export function ultimoTurno(shifts: Shift[], ahora: Date = new Date()): Shift | null {
+  const pasados = shifts.filter((s) => cuentaParaElDia(s) && new Date(s.start_at).getTime() < ahora.getTime()).sort(porInicio);
+  return pasados[pasados.length - 1] ?? null;
+}
+
+export function estaSemana(shifts: Shift[], dias: DiaSemana[], ahora: Date = new Date()): EstaSemana {
+  const delaSemana = turnosEnLaVista(shifts, dias, null, ahora).filter(cuentaParaElDia);
+  const proximo = delaSemana.length > 0 ? null : proximoTurno(shifts, ahora);
+  return {
+    turnos: delaSemana.length,
+    cubiertos: delaSemana.filter((s) => esCubierto(s.status)).length,
+    porCubrir: delaSemana.filter((s) => familyOf(s.status) === "buscando").length,
+    sinConfirmar: delaSemana.filter((s) => s.status === "asignado").length,
+    proximo,
+  };
+}
+
+/** Los turnos que esperan que el comercio elija a alguien (con postulantes), el que empieza antes primero. */
+export function paraAtender(shifts: Shift[]): Shift[] {
+  return shifts
+    .filter((s) => familyOf(s.status) === "buscando" && (s.pending_applicants_count ?? 0) > 0)
+    .sort(porInicio);
+}
+
+/* ===== La compu en tarjetas (ADR-0033, 2026-12-01) =====
+ * Lo que arma el Panel desde `lg`: la tarjeta protagonista, «En marcha», «Para
+ * atender» y los indicadores. Todo sale de lo que ya trae `GET /shifts/me`.
+ */
+
+const HORA_MS = 3_600_000;
+
+/** Está pasando ahora (o por empezar en las próximas 2 h, la ventana de «va en
+ *  camino»): de la familia «en marcha» y sin terminar. */
+function estaEnMarchaAhora(s: Shift, ahora: number): boolean {
+  // Un asignado todavía no confirmó: no está «en marcha» para el comercio.
+  if (familyOf(s.status) !== "en_marcha" || s.status === "asignado") return false;
+  const inicio = new Date(s.start_at).getTime();
+  const fin = new Date(s.end_at).getTime();
+  return ahora >= inicio - 2 * HORA_MS && ahora < fin;
+}
+
+/** «En marcha»: los turnos que están pasando ahora, el que empieza antes primero. */
+export function enMarchaAhora(shifts: Shift[], ahora: Date = new Date()): Shift[] {
+  const t = ahora.getTime();
+  return shifts.filter((s) => estaEnMarchaAhora(s, t)).sort(porInicio);
+}
+
+/** Cuántas personas esperan respuesta: la suma de las postulaciones pendientes
+ *  de los turnos que siguen buscando. */
+export function postulantesEsperando(shifts: Shift[]): number {
+  return shifts
+    .filter((s) => familyOf(s.status) === "buscando")
+    .reduce((total, s) => total + (s.pending_applicants_count ?? 0), 0);
+}
+
+/** Por qué un turno es el protagonista del Panel (cambia los chips y la acción). */
+export type MotivoProtagonista = "elegir-hoy" | "sin-cubrir" | "en-marcha" | "proximo";
+
+/**
+ * El turno que más importa ahora, en este orden: el de hoy sin cubrir que ya
+ * tiene postulantes; el próximo sin cubrir; el que está en marcha; el próximo
+ * turno. `null`: no hay nada por delante (la protagonista es el vacío).
+ */
+export function protagonista(shifts: Shift[], ahora: Date = new Date()): { shift: Shift; motivo: MotivoProtagonista } | null {
+  const t = ahora.getTime();
+  const hoy = claveDiaArgentina(ahora);
+  const buscando = shifts
+    .filter((s) => familyOf(s.status) === "buscando" && new Date(s.end_at).getTime() > t)
+    .sort(porInicio);
+  const elegirHoy = buscando.find((s) => claveDiaArgentina(s.start_at) === hoy && (s.pending_applicants_count ?? 0) > 0);
+  if (elegirHoy) return { shift: elegirHoy, motivo: "elegir-hoy" };
+  if (buscando[0]) return { shift: buscando[0], motivo: "sin-cubrir" };
+  const marcha = enMarchaAhora(shifts, ahora)[0];
+  if (marcha) return { shift: marcha, motivo: "en-marcha" };
+  const proximo = proximoTurno(shifts, ahora);
+  return proximo ? { shift: proximo, motivo: "proximo" } : null;
+}
+
+/** Lo que el comercio tiene que hacer con un turno, para «Para atender». */
+export type Pendiente = "elegir" | "asistencia" | "cerrar" | "pagar" | "publicar";
+
+/**
+ * «Para atender» en la compu: los turnos con postulantes por elegir (los de
+ * `paraAtender`, primero) y después los que esperan otra cosa del comercio,
+ * por fecha: marcar si vino (confirmado y con el fin ya pasado: «Ya llegó» o
+ * «No se presentó»), cerrar el turno, marcar el pago y publicar un borrador
+ * que todavía no empezó.
+ */
+export function pendientesDelComercio(shifts: Shift[], ahora: Date = new Date()): { shift: Shift; que: Pendiente }[] {
+  const t = ahora.getTime();
+  const otros: { shift: Shift; que: Pendiente }[] = [];
+  for (const s of [...shifts].sort(porInicio)) {
+    if ((s.status === "confirmado" || s.status === "en_camino") && new Date(s.end_at).getTime() < t) {
+      otros.push({ shift: s, que: "asistencia" });
+    } else if (s.status === "check_out") otros.push({ shift: s, que: "cerrar" });
+    else if (s.status === "finalizado") otros.push({ shift: s, que: "pagar" });
+    else if (s.status === "borrador" && new Date(s.start_at).getTime() > t) otros.push({ shift: s, que: "publicar" });
+  }
+  return [...paraAtender(shifts).map((shift) => ({ shift, que: "elegir" as const })), ...otros];
 }

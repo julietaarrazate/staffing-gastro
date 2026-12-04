@@ -44,7 +44,7 @@ const TONES: Record<IconChipTone, string> = {
   secondary: "bg-secondary-tint text-secondary-text",
   danger: "bg-danger-tint text-danger-text",
   primary: "bg-primary-tint text-primary-text",
-  neutral: "bg-surface text-ink/60",
+  neutral: "bg-surface text-ink-soft",
 };
 
 const SIZES = {

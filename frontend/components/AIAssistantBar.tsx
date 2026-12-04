@@ -52,7 +52,7 @@ export default function AIAssistantBar({ recto = false, vidrio = false }: { rect
           la oreja (2026-11-21, la eligió Julieta entre tres dibujos), en el azul hondo
           de los links, sin fondo propio. */}
       <OrejaIcon size={22} aria-hidden className="shrink-0 text-primary-text" />
-      <span className={`text-sm font-medium ${vidrio ? "text-ink-soft" : "text-ink/60"}`}>¿Qué necesitás?</span>
+      <span className="text-sm font-medium text-ink-soft">¿Qué necesitás?</span>
     </button>
   );
 }

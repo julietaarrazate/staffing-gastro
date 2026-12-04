@@ -165,10 +165,13 @@ async function abrir(page: Page, ruta: string, o: Opciones = {}) {
 }
 
 /** Cuántos elementos a la vista están pintados de ámbar. */
+// Desde el 2026-11-28 las estrellas y el local del mapa chico son ámbar a
+// propósito (docs/design-system/marca-hoy.md, regla 2): no cuentan.
 async function ambares(page: Page) {
   return page.evaluate((fuente) => {
     const ambar = new RegExp(fuente);
     return [...document.querySelectorAll<HTMLElement>("main *, .estilo-suave *")].filter((el) => {
+      if (el.closest('svg.lucide-star, [aria-label$="de 5 estrellas"], .mapa-chico-local')) return false;
       const cs = getComputedStyle(el);
       const r = el.getBoundingClientRect();
       return r.width > 0 && r.height > 0 && (ambar.test(cs.backgroundColor) || ambar.test(cs.backgroundImage) || ambar.test(cs.color));
@@ -182,7 +185,7 @@ const sinScrollHorizontal = (page: Page) =>
 const hoja = (page: Page) => page.locator(".hoja");
 
 for (const tema of ["light", "dark"] as const) {
-  test(`${tema}: ficha de quien trabaja, vista por un comercio: nombre y edad en el cielo, foto a caballo, reputación en grande, sin ámbar`, async ({ page }) => {
+  test(`${tema}: ficha de quien trabaja, vista por un comercio: nombre y edad en el cielo, foto a caballo, reputación en grande, ámbar sólo en las estrellas`, async ({ page }) => {
     await abrir(page, "/workers/wp-1", { tema });
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Vera Mozo, 29");
     await expect(page.locator(".app-cielo")).toContainText("Palermo, CABA");
@@ -210,7 +213,7 @@ for (const tema of ["light", "dark"] as const) {
     await expect(hoja(page)).toContainText("Impecable, llegó antes y se quedó hasta el final.");
     // Lo que NO es de la ficha: lo propio de la persona (cancelaciones, ausencias, ganancias).
     await expect(page.locator("main")).not.toContainText(/Cancelaciones|Ausencias|Ganado/);
-    // La nota y las reseñas no usan el ámbar (un solo ámbar por pantalla: acá, ninguno).
+    // Fuera de las estrellas, nada lleva ámbar: ni botones, ni textos, ni fondos.
     expect(await ambares(page)).toBe(0);
     expect(await sinScrollHorizontal(page)).toBe(true);
   });
@@ -542,7 +545,8 @@ test("en la compu la ficha de una persona lleva las reseñas al lado de los dato
   await expect(resenas).toBeVisible();
   const [r, s, h] = await Promise.all([reputacion.boundingBox(), resenas.boundingBox(), hoja(page).boundingBox()]);
   expect(s!.x).toBeGreaterThan(r!.x + 450);
-  expect(h!.width).toBeLessThanOrEqual(1024);
+  // ADR-0032: la hoja mide la grilla (1440 - 2 × 48 de margen), ya no el marco de 1024.
+  expect(h!.width).toBe(1344);
   expect(await sinScrollHorizontal(page)).toBe(true);
 
   await page.goto("/companies/c-1");

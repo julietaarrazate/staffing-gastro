@@ -121,7 +121,7 @@ test("un ticket con un asunto larguísimo y sin espacios no corre la página", a
 
 test("Favoritos vacío: el estado vacío de siempre, sobre la hoja", async ({ page }) => {
   await abrir(page, "/favorites", { favoritos: [] });
-  await expect(hoja(page).getByText("Todavía no marcaste favoritos")).toBeVisible();
+  await expect(hoja(page).getByText("Tu gente de confianza va acá")).toBeVisible();
 });
 
 test("Soporte: la vuelta lleva a Ajustes, y con tickets el único ámbar es «Nuevo»", async ({ page }) => {
@@ -161,9 +161,11 @@ test("el admin entra al mismo ticket y su vuelta lleva a la lista de Administrac
   await expect(cielo(page).getByRole("link", { name: "Volver a los tickets" })).toHaveAttribute("href", "/admin/support");
 });
 
-// Escritorio, renglón 8 (2026-11-24): en la compu Favoritos es una grilla de
-// dos columnas dentro del marco; en el celular, una columna.
-test("Favoritos en la compu (1440 px): grilla de dos columnas con «Quitar» a la vista", async ({ page }) => {
+// Escritorio, renglón 8. ADR-0032 (2026-11-30): en la compu Favoritos usa la
+// grilla: el cielo de borde a borde, la hoja alineada al logo de la barra y las
+// tarjetas en `repeat(auto-fill, minmax(296px, 1fr))` (4 a 1440 px), sin pasar
+// de 400 px. En el celular, una columna.
+test("Favoritos en la compu (1440 px): cielo de borde a borde, hoja de la grilla y tarjetas de 296 a 400 px", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await abrir(page, "/favorites", {
     favoritos: [fav("w1", "Juana Pérez"), fav("w2", "Lucía Gómez"), fav("w3", "Tomás Rivero")],
@@ -171,27 +173,81 @@ test("Favoritos en la compu (1440 px): grilla de dos columnas con «Quitar» a l
   const tarjetas = page.locator(".hoja .tarjeta-suave");
   await expect(tarjetas).toHaveCount(3);
   const c = await Promise.all([0, 1, 2].map(async (i) => (await tarjetas.nth(i).boundingBox())!));
+  // Las tres en el mismo renglón (caben 4 columnas), sin estirarse.
   expect(Math.abs(c[0].y - c[1].y)).toBeLessThan(2);
+  expect(Math.abs(c[0].y - c[2].y)).toBeLessThan(2);
   expect(c[1].x).toBeGreaterThan(c[0].x + c[0].width - 1);
-  expect(c[2].y).toBeGreaterThan(c[0].y + c[0].height - 1);
-  expect(c[0].width).toBeGreaterThan(380);
+  for (const caja of c) {
+    expect(caja.width).toBeGreaterThanOrEqual(296);
+    expect(caja.width).toBeLessThanOrEqual(400);
+  }
+  const cielo = (await page.locator(".cielo-franja").boundingBox())!;
+  expect(cielo.x).toBe(0);
+  expect(cielo.width).toBe(1440);
   const hoja = (await page.locator(".hoja").boundingBox())!;
-  expect(hoja.width).toBeLessThanOrEqual(1024);
-  expect(c[1].x + c[1].width).toBeLessThanOrEqual(hoja.x + hoja.width);
+  expect(hoja.x).toBe(48);
+  expect(hoja.width).toBe(1440 - 96);
+  expect(c[2].x + c[2].width).toBeLessThanOrEqual(hoja.x + hoja.width);
   for (const q of await page.getByRole("button", { name: "Quitar" }).all()) await expect(q).toBeInViewport();
+  const sobra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(sobra).toBeLessThanOrEqual(0);
 });
 
-// Escritorio, renglón 17 (2026-11-24): el ticket ya mide el ancho de lectura;
-// se mide que las burbujas no pasen de ~560 px y que el campo no se estire.
-test("en la compu (1440) el ticket queda en ancho de lectura, con burbujas de hasta 560 px", async ({ page }) => {
+// Escritorio, renglón 17 (2026-11-24; ADR-0032, 2026-11-30): la hoja mide la
+// grilla (48 px de margen a 1440), la conversación va en ancho de lectura a la
+// izquierda y los datos del ticket (estado, turno) al costado. Las burbujas no
+// pasan de ~560 px y el campo no se estira.
+test("en la compu (1440) el ticket queda en ancho de lectura, con los datos al costado", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await abrir(page, "/support/t1");
   await expect(page.getByText("Probá con una foto.")).toBeVisible();
+  const franja = (await cielo(page).boundingBox())!;
+  expect(franja.x).toBe(0);
+  expect(franja.width).toBe(1440);
   const hoja = (await page.locator(".hoja").boundingBox())!;
-  expect(hoja.width).toBeLessThanOrEqual(672);
+  expect(hoja.x).toBe(48);
+  expect(hoja.width).toBe(1344);
   for (const burbuja of await page.locator(".burbuja").all()) {
     expect((await burbuja.boundingBox())!.width).toBeLessThanOrEqual(560);
   }
   const campo = (await page.getByPlaceholder("Escribí tu respuesta...").boundingBox())!;
   expect(campo.width).toBeLessThanOrEqual(640);
+  // Los datos del ticket quedan a la derecha de la conversación, arriba de todo.
+  const estado = (await page.getByText("Abierto", { exact: true }).boundingBox())!;
+  expect(estado.x).toBeGreaterThan(campo.x + campo.width);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
+
+// ADR-0032: la lista de tickets, en la grilla y con su ancho de lectura.
+test("en la compu (1440) la lista de tickets mide el ancho de lectura, a la izquierda de la grilla", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await abrir(page, "/support");
+  await expect(page.getByText("No puedo subir mi CV")).toBeVisible();
+  const hoja = (await page.locator(".hoja").boundingBox())!;
+  expect(hoja.x).toBe(48);
+  expect(hoja.width).toBe(1344);
+  const t = (await page.getByRole("link", { name: /No puedo subir mi CV/ }).boundingBox())!;
+  expect(t.x).toBe(72);
+  expect(t.width).toBeLessThanOrEqual(640);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
+for (const [ancho, tema] of [[1024, "light"], [1920, "light"], [1440, "dark"]] as const) {
+  test(`Favoritos a ${ancho} px (${tema}): grilla de la compu y tarjetas de 296 a 400 px`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 900 });
+    await abrir(page, "/favorites", { tema, favoritos: [fav("w1", "Juana Pérez"), fav("w2", "Lucía Gómez"), fav("w3", "Tomás Rivero")] });
+    const margen = ancho >= 1920 ? 64 : ancho >= 1440 ? 48 : 32;
+    await expect(page.locator(".hoja .tarjeta-suave")).toHaveCount(3);
+    const cielo = (await page.locator(".cielo-franja").boundingBox())!;
+    expect(cielo.x).toBe(0);
+    expect(cielo.width).toBe(ancho);
+    const hoja = (await page.locator(".hoja").boundingBox())!;
+    expect(hoja.x).toBe(margen);
+    expect(hoja.width).toBe(ancho - 2 * margen);
+    for (const w of await page.locator(".hoja .tarjeta-suave").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width))) {
+      expect(w).toBeGreaterThanOrEqual(296);
+      expect(w).toBeLessThanOrEqual(400);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  });
+}

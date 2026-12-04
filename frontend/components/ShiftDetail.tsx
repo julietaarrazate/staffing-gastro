@@ -265,7 +265,7 @@ export default function ShiftDetail({ publicShift }: { publicShift: ShiftPublic 
       setJustApplied(true);
       setOfrecido(enviada.ofrecido);
       setApply("applied");
-      toast(avisoPostulacion({ apply_commits: enviada.ofrecido }));
+      toast(avisoPostulacion({ apply_commits: enviada.ofrecido }, shift.company_name));
       // La invitación a notificaciones espera a que se vea la confirmación
       // (el check se dibuja en ~0,5 s): si sale junto, su hoja la tapa.
       window.setTimeout(requestOptIn, reducedMotion ? 0 : 1200);
@@ -295,7 +295,10 @@ export default function ShiftDetail({ publicShift }: { publicShift: ShiftPublic 
       const suelta = alto > window.innerHeight * MAX_ACCION_PEGADA;
       setAccionSuelta(suelta);
       const abajo = Number.parseFloat(getComputedStyle(barra).bottom) || 0;
-      html.style.scrollPaddingBottom = suelta ? "" : `${Math.round(alto + abajo)}px`;
+      // Sólo con la acción pegada al pie de la ventana (celular y tablet): desde
+      // `lg` va pegada al pie de la hoja, que tiene su propio scroll.
+      const alPieDeLaVentana = !window.matchMedia?.("(min-width: 1024px)").matches;
+      html.style.scrollPaddingBottom = suelta || !alPieDeLaVentana ? "" : `${Math.round(alto + abajo)}px`;
     };
     medir();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(medir);
@@ -324,7 +327,7 @@ export default function ShiftDetail({ publicShift }: { publicShift: ShiftPublic 
     <div
       // En la compu (lg) el marco se ensancha y la portada pasa a una columna
       // al lado de la hoja; en el celular y la tablet, igual que siempre.
-      className={`${LETRAS_APP} estilo-suave mx-auto w-full max-w-[var(--app-reading)] flex flex-col md:mb-0 md:min-h-0 md:px-4 md:pb-10 md:pt-6 lg:grid lg:max-w-[var(--app-frame)] lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-5 ${
+      className={`${LETRAS_APP} estilo-suave mx-auto w-full max-w-[var(--app-reading)] flex flex-col md:mb-0 md:min-h-0 md:px-4 md:pb-10 md:pt-6 lg:grid lg:max-w-[calc(var(--app-ancho-max)+2*var(--app-margen))] lg:grid-cols-12 lg:items-start lg:gap-6 lg:px-[var(--app-margen)] 2xl:gap-8 ${
         conBarra
           ? "min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))]"
           : "-mb-[var(--chrome-bottom)] min-h-[calc(100dvh-var(--chrome-top))]"
@@ -335,7 +338,7 @@ export default function ShiftDetail({ publicShift }: { publicShift: ShiftPublic 
           foto no cambia de noche). */}
       {/* El alto sigue a la pantalla: en un celular bajo la foto no se lleva
           el lugar del puesto y del pago. */}
-      <header className="relative h-[clamp(180px,34dvh,300px)] shrink-0 overflow-hidden bg-surface md:h-[clamp(180px,45dvh,340px)] md:rounded-t-[28px] lg:h-auto lg:min-h-[30rem] lg:rounded-[28px]">
+      <header className="relative h-[clamp(180px,34dvh,300px)] shrink-0 overflow-hidden bg-surface md:h-[clamp(180px,45dvh,340px)] md:rounded-t-[28px] lg:col-span-7 lg:h-auto lg:min-h-[max(30rem,calc(100dvh-var(--chrome-top)-8rem))] lg:self-stretch lg:rounded-[28px]">
         {photo ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element -- la optimización la hace Cloudinary (cldThumb) */}
@@ -391,7 +394,7 @@ export default function ShiftDetail({ publicShift }: { publicShift: ShiftPublic 
 
       {/* La hoja. `flex-1` y la acción con `mt-auto`: con poco contenido la
           hoja llega igual hasta abajo y la acción queda en el borde. */}
-      <section aria-label="El turno" className="hoja -mt-7 flex flex-1 flex-col px-5 pt-6 md:px-8 md:pt-7 lg:mt-0">
+      <section aria-label="El turno" className="hoja -mt-7 flex flex-1 flex-col lg:sticky! lg:top-[calc(var(--chrome-top)+1rem)] lg:col-span-5 lg:mt-0 lg:flex-none lg:self-start">
         {/* Postulado: la cinta «¡Oído!» pegada sobre el borde de la hoja, como
             en la cocina cuando se canta el pedido. Se pega con un golpe sólo
             si la postulación pasó en esta pantalla (y sin movimiento si así
@@ -401,6 +404,10 @@ export default function ShiftDetail({ publicShift }: { publicShift: ShiftPublic 
             <Filete palabra="¡Oído!" tam="cinta" className="block h-auto w-full" />
           </div>
         )}
+
+        {/* El contenido de la hoja. Desde `lg` es lo que se desplaza (con la acción pegada
+            a su pie); la cinta queda afuera para que el scroll no la recorte. */}
+        <div className="flex flex-1 flex-col px-5 pt-6 md:px-8 md:pt-7 lg:max-h-[calc(100dvh-var(--chrome-top)-4rem)] lg:flex-none lg:overflow-y-auto lg:rounded-[28px] lg:[&>*]:shrink-0">
 
         <h1 className="titulo-pantalla break-words text-ink">{label}</h1>
         {(shift.company_name || shift.city) && (
@@ -524,7 +531,7 @@ export default function ShiftDetail({ publicShift }: { publicShift: ShiftPublic 
           <div
             ref={accionRef}
             data-testid="turno-accion"
-            className={`turno-accion z-[5] -mx-5 mt-auto px-5 pt-7 md:bottom-0 md:-mx-8 md:rounded-b-[28px] md:px-8 md:pb-6 ${
+            className={`turno-accion z-[5] -mx-5 mt-auto px-5 pt-7 md:bottom-0 md:-mx-8 md:rounded-b-[28px] md:px-8 md:pb-6 lg:sticky! lg:bottom-0 lg:pt-5 lg:pb-6 ${
               accionSuelta ? "" : "sticky"
             } ${
               conBarra
@@ -546,6 +553,7 @@ export default function ShiftDetail({ publicShift }: { publicShift: ShiftPublic 
             />
           </div>
         )}
+        </div>
       </section>
       {dialogo}
     </div>

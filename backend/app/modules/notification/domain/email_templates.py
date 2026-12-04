@@ -26,8 +26,9 @@ destacada de planes (`bg-glow`) y no usa el petróleo de la verificación.
 (Hasta el 2026-11-28 llevaba además un lienzo gris con brillo ámbar arriba.)
 
 Desde el 2026-11-28 (Julieta: "los mail tienen identidad vieja") siguen a la
-marca vigente (`docs/design-system/marca-hoy.md`): el pinche con la «o» en
-lugar de las manos y la oreja sobre ámbar, el lienzo claro de la app sin el
+marca vigente (`docs/design-system/marca-hoy.md`): el ícono de la app (desde
+el 2026-11-29, la palabra «oído» geométrica sobre el cielo; antes, el pinche)
+en lugar de las manos y la oreja sobre ámbar, el lienzo claro de la app sin el
 brillo ámbar (junto con el toque ámbar del encabezado se veía beige), el
 título en Inter gruesa como los títulos de la app, la palabra «oído» del pie
 en la letra de la marca y el ámbar sólo en el botón.
@@ -97,7 +98,8 @@ _PALABRA_ANCHO_SOBRE_ALTO = 233.9 / 81
 
 
 def _logo_img(size: int = 56) -> str:
-    """El ícono de la app: el pinche con la palabra «oído», el mismo que se ve
+    """El ícono de la app (la palabra «oído» geométrica sobre el cielo desde el
+    2026-11-29; el archivo se sigue llamando `pinche.png`), el mismo que se ve
     en el celular (Julieta, 2026-11-28: «el ícono que va es la miniatura de la
     app»; el chico con la «o» sola se probó y no).
     Hasta el 2026-11-28 acá seguía el ícono anterior (las manos y la oreja
@@ -248,18 +250,18 @@ def render_welcome_worker_email_html(full_name: str, link: str) -> str:
     pasos que el onboarding no cubre y que deciden si le llegan turnos."""
     body = f"""
     <p style="margin:0 0 4px;font-family:Inter,Arial,sans-serif;font-size:15px;line-height:1.6;color:{_TINTA};">Hola {escape(full_name)},</p>
-    <p style="margin:0 0 20px;font-family:Inter,Arial,sans-serif;font-size:15px;line-height:1.6;color:{_TINTA};">Gracias por sumarte. Tu cuenta ya está activa. Esto es lo que hace que te lleguen turnos:</p>
+    <p style="margin:0 0 20px;font-family:Inter,Arial,sans-serif;font-size:15px;line-height:1.6;color:{_TINTA};">Tu cuenta está activa. Tres cosas hacen que te lleguen turnos:</p>
     {_step_box(1, "Bajá Oído a tu celular", "Desde Chrome en Android: tocá los tres puntos ⋮ y elegí <strong>Instalar app</strong>. Desde Safari en iPhone: tocá Compartir y elegí <strong>Agregar a inicio</strong>. Abrila desde el ícono y tocá Activar cuando te lo pida: así te avisamos al instante cuando un comercio cerca tuyo necesita a alguien.", accent="destacado")}
     {_step_box(2, "Verificá tu identidad", "Subí tu DNI y una selfie desde tu perfil. Cuando un comercio mira a quién elegir, ve el sello de perfil verificado.", accent="tinte")}
-    {_step_box(3, "Postulate a tu primer turno", "Elegí uno del feed y tocá Postularme. Si dejaste tu zona o tu oficio para después, cargalos en tu perfil para ver los turnos que te sirven.")}
+    {_step_box(3, "Postulate a tu primer turno", "Elegí uno en Inicio y tocá Postularme. Si dejaste tu zona o tu oficio para después, cargalos en tu perfil para ver los turnos que te sirven.")}
     {_cta_button("Ver turnos cerca", link)}
     <p style="margin:24px 0 0;font-family:Inter,Arial,sans-serif;font-size:14px;line-height:1.6;color:{_TINTA};">Cualquier duda, respondé este mail.</p>
-    <p style="margin:4px 0 0;font-family:Inter,Arial,sans-serif;font-size:14px;line-height:1.6;color:{_TINTA};">¡Bienvenido/a!<br><strong>El equipo de Oído</strong></p>
+    <p style="margin:4px 0 0;font-family:Inter,Arial,sans-serif;font-size:14px;line-height:1.6;color:{_TINTA};">Nos vemos en el turno.<br><strong>Oído</strong></p>
     """
     return _shell(
         preheader="Bajá Oído a tu celular y empezá a recibir turnos cerca tuyo.",
-        eyebrow="TRABAJADOR · CUENTA NUEVA",
-        title_html="Ya sos parte de Oído",
+        eyebrow="CUENTA NUEVA",
+        title_html="Ya estás adentro",
         subtitle_html="",
         body_html=body,
         footer_note="Recibís este mail porque te registraste en Oído.",

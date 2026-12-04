@@ -295,15 +295,39 @@ test("con la letra al 200 % a 320 px nada se sale y ningún puesto se parte", as
   expect(await h2.evaluate((el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getClientRects().length; })).toBe(1);
 });
 
-test("en la compu todos los rubros quedan a la vista (bajan de renglón)", async ({ page }) => {
+// ADR-0032 (2026-11-30): en la compu los diez rubros no entran en la lista de
+// 460 px; los elige el desplegable «Puesto», en el mismo renglón que
+// «Urgentes» y «Mejores pagos», y el pedido lleva el puesto elegido.
+test("en la compu el puesto se elige en un desplegable, en el renglón de los filtros", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
+  const pedidos: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/shifts/feed")) pedidos.push(r.url());
+  });
   await conTurnos(page, [turno("c1", "bartender", "Bar Lavalle")]);
-  const carril = page.getByTestId("buscar-rubros");
-  const cajas = await carril.getByRole("button").evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().right));
-  // Desde `lg` el grupo de rubros no tiene caja propia (fluye en la franja de
-  // filtros junto con «Urgentes» y «Mejores pagos»): se mide contra la franja.
-  const borde = await page.locator(".buscar-filtros").evaluate((el) => el.getBoundingClientRect().right);
-  for (const r of cajas) expect(r).toBeLessThanOrEqual(borde + 1);
+  await expect(page.getByTestId("buscar-rubros")).toBeHidden();
+  const puesto = page.getByRole("combobox", { name: /Filtrar por puesto/ });
+  await expect(puesto).toBeVisible();
+  await expect(puesto.locator("option")).toHaveCount(11);
+  // Un solo renglón: el desplegable y los dos chips a la misma altura, sin salirse de la columna.
+  const [p, u, m] = [
+    (await puesto.boundingBox())!,
+    (await page.getByRole("switch", { name: /Urgentes/ }).boundingBox())!,
+    (await page.getByRole("button", { name: /Mejores pagos/ }).boundingBox())!,
+  ];
+  expect(p.width).toBeGreaterThan(100);
+  expect(Math.abs(p.y - u.y)).toBeLessThan(2);
+  expect(Math.abs(u.y - m.y)).toBeLessThan(2);
+  expect(m.x + m.width).toBeLessThanOrEqual(460 - 24 + 1);
+  expect(await page.locator(".buscar-chips").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  await puesto.selectOption("bartender");
+  await expect.poll(() => pedidos.some((u) => /[?&]position=bartender(&|$)/.test(u))).toBe(true);
+  await expect(puesto).toHaveClass(/buscar-puesto-elegido/);
+  // Volver a «Puesto» suelta el filtro.
+  const antes = pedidos.length;
+  await puesto.selectOption("");
+  await expect(puesto).not.toHaveClass(/buscar-puesto-elegido/);
+  await expect.poll(() => pedidos.slice(antes).some((u) => !/[?&]position=/.test(u) && /positions=mozo/.test(u))).toBe(true);
 });
 
 test("el aire entre los botones de la fila también abre el detalle", async ({ page }) => {
@@ -316,9 +340,10 @@ test("el aire entre los botones de la fila también abre el detalle", async ({ p
   await expect(page).toHaveURL(/\/turno\/a1$/);
 });
 
-// Escritorio, renglones 4 y 10 (2026-11-24): en la compu (1440) el mapa va al
-// lado de la lista, con el pin de cada turno; en el celular y la tablet no se
-// monta.
+// Escritorio, renglones 4 y 10 (2026-11-24; a todo el ancho desde el
+// 2026-11-30, ADR-0032): en la compu (1440) la lista va fija a la izquierda, de
+// 460 px, y el mapa ocupa el resto hasta el borde; en el celular y la tablet no
+// se monta.
 test("en la compu la lista y el mapa van lado a lado, y tocar un pin resalta su fila", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await conTurnos(page, [turno("c1", "bartender", "Bar Lavalle"), turno("c2", "mozo", "Café Belgrano", { pay_amount: "15000", latitude: -34.5885, longitude: -58.4262 })]);
@@ -333,9 +358,13 @@ test("en la compu la lista y el mapa van lado a lado, y tocar un pin resalta su 
   expect(m.width).toBeGreaterThan(380);
   expect(m.height).toBeGreaterThan(500);
   expect(m.y).toBeLessThan(f1.y + 40);
-  // Nada corre la página, ni se sale del marco de 1024 px.
+  // La lista mide 460 y el mapa llega al borde derecho y al pie. La página no
+  // corre ni de costado ni para abajo: la lista tiene su propio scroll.
+  expect(Math.abs(m.x - 460)).toBeLessThanOrEqual(2);
+  expect(Math.abs(m.x + m.width - 1440)).toBeLessThanOrEqual(1);
+  expect(Math.abs(m.y + m.height - 900)).toBeLessThanOrEqual(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1440);
-  expect(m.x + m.width).toBeLessThanOrEqual(1440 - (1440 - 1024) / 2 + 1);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(900);
   // Tocar el pin del segundo turno resalta su fila.
   await page.getByRole("button", { name: /^Turno de Mozo/ }).click({ timeout: 20_000 });
   await expect(page.locator('[data-turno-id="c2"]')).toHaveAttribute("data-elegido", "");

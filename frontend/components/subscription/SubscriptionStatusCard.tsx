@@ -20,6 +20,12 @@ const STATUS_TONE: Record<string, { tone: "primary" | "secondary" | "danger" | "
  * vs. límite del mes con barra de progreso, y aviso + CTA cuando está
  * cerca/al límite. `planName` viene de cruzar `plan_code` con `/subscription/plans`
  * porque el endpoint de estado no trae el nombre.
+ *
+ * Desde `lg` (ADR-0032, revisión del 2026-11-30) es una franja a todo el
+ * ancho de la hoja, en las mismas tres columnas que los planes de abajo: a la
+ * izquierda el nombre y el precio, en el medio el uso del mes y a la derecha
+ * el estado y la nota de la beta; los avisos (pagar, límite) a todo el ancho
+ * debajo. El orden del DOM es el del celular: la grilla lo acomoda.
  */
 export default function SubscriptionStatusCard({
   subscription,
@@ -73,18 +79,20 @@ export default function SubscriptionStatusCard({
   const nearLimit = acciones.cercaDelLimite;
 
   return (
-    <Card className="tarjeta-suave p-5 ring-0">
-      <div className="flex items-start justify-between gap-3">
-        <div>
+    <Card className="tarjeta-suave p-5 ring-0 lg:grid lg:grid-cols-3 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-6 lg:p-6 2xl:gap-x-8">
+      <div className="flex items-start justify-between gap-3 lg:contents">
+        <div className="lg:col-start-1 lg:row-span-2 lg:row-start-1">
           <p className="text-caption font-semibold text-ink-soft">Tu plan</p>
           <h2 className="mt-0.5 text-xl font-extrabold text-ink">{planName}</h2>
           <p className="mt-0.5 text-sm text-ink-soft">{formatArs(price_ars)}/mes</p>
         </div>
-        <Badge tone={statusInfo.tone}>{statusInfo.label}</Badge>
+        <Badge tone={statusInfo.tone} className="lg:col-start-3 lg:row-start-1 lg:justify-self-start">
+          {statusInfo.label}
+        </Badge>
       </div>
 
       {paidUntil && (
-        <p className="mt-3 text-sm text-ink/70">
+        <p className="mt-3 text-sm text-ink/70 lg:col-start-1 lg:row-start-3 lg:mt-2">
           {inGrace
             ? `Venció el ${formatShiftDate(paidUntil)}. Tenés 3 días de gracia para pagar.`
             : renews
@@ -94,7 +102,7 @@ export default function SubscriptionStatusCard({
       )}
 
       {acciones.pagar && onPay && (
-        <div className="mt-4 flex flex-col gap-3 rounded-2xl bg-warning-tint p-3.5 ring-1 ring-warning/20">
+        <div className="mt-4 flex flex-col gap-3 rounded-2xl bg-warning-tint p-3.5 ring-1 ring-warning/20 lg:col-span-3 lg:row-start-4">
           <p className="flex items-start gap-2 text-sm font-semibold text-warning-text">
             <AlertTriangleIcon size={16} className="mt-0.5 shrink-0" />
             {blocked ? blockedText : "Pagá el mes que viene para no cortar la publicación."}
@@ -105,8 +113,8 @@ export default function SubscriptionStatusCard({
         </div>
       )}
 
-      <div className="mt-4">
-        <div className="flex items-center justify-between text-sm">
+      <div className="mt-4 lg:contents">
+        <div className="flex items-center justify-between text-sm lg:col-start-2 lg:row-start-1 lg:pt-1">
           <span className="font-semibold text-ink/70">
             {!conTope
               ? usoSinTopeText(turnos_usados_mes)
@@ -115,9 +123,9 @@ export default function SubscriptionStatusCard({
                 : `${turnos_usados_mes} de ${plural(max_turnos_mes, "turno usado", "turnos usados")}`}
           </span>
         </div>
-        {!conTope && <p className="mt-1 text-sm text-ink/60">{BETA_SIN_TOPE_TEXT}</p>}
+        {!conTope && <p className="mt-1 text-sm text-ink-soft lg:col-start-3 lg:row-start-2 lg:mt-2">{BETA_SIN_TOPE_TEXT}</p>}
         {conTope && !unlimited && (
-          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-surface">
+          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-surface lg:col-start-2 lg:row-start-2">
             <div
               className={`h-full rounded-full transition-all ${atLimit ? "bg-danger" : "bg-[color:var(--focus-ring)]"}`}
               style={{ width: `${pct}%` }}
@@ -128,7 +136,7 @@ export default function SubscriptionStatusCard({
 
       {(atLimit || nearLimit) && (
         <div
-          className={`mt-4 flex flex-col gap-3 rounded-2xl p-3.5 ring-1 ${
+          className={`mt-4 flex flex-col gap-3 rounded-2xl p-3.5 ring-1 lg:col-span-3 lg:row-start-5 ${
             atLimit ? "bg-danger-tint ring-danger/20" : "bg-warning-tint ring-warning/20"
           }`}
         >

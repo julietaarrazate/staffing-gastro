@@ -73,7 +73,8 @@ async function abrir(page: Page, turnos: unknown[] = TURNOS(), url = "/shifts", 
   await page.route("**/api/v1/auth/me", (r) => r.fulfill(json(SESSION)));
   await page.route("**/api/v1/shifts/me", (r) => r.fulfill(json(turnos)));
   await page.goto(url);
-  await expect(page.getByTestId("panel-cielo")).toBeVisible();
+  // En la compu (ADR-0033, desde 1024 px) no hay cielo: el Panel va en tarjetas.
+  await expect(page.getByTestId((page.viewportSize()?.width ?? 0) >= 1024 ? "panel-compu" : "panel-cielo")).toBeVisible();
   if (turnos.length > 0) await expect(page.getByTestId("semana-tira")).toBeVisible();
 }
 
@@ -205,7 +206,7 @@ test("elegir un día cambia el número y la lista; tocarlo otra vez vuelve a hoy
 test("un día sin turnos: «Nada el martes 17» y el cielo dice que no tenés turnos ese día", async ({ page }) => {
   await abrir(page);
   await dia(page, "martes 17").click();
-  await expect(page.getByTestId("dia-vacio")).toHaveText("Nada el martes 17");
+  await expect(page.getByTestId("dia-vacio")).toContainText("Nada el martes 17");
   // Es un día que ya pasó: va en pasado.
   await expect(titulo(page)).toContainText("El martes no tuviste turnos");
   await expect(page.getByTestId("panel-proximo")).toHaveCount(0);
@@ -213,7 +214,7 @@ test("un día sin turnos: «Nada el martes 17» y el cielo dice que no tenés tu
   await expect(page.getByTestId("mas-adelante")).toBeVisible();
   // Uno que viene, vacío: en presente y con «Mañana».
   await dia(page, "viernes 20").click();
-  await expect(page.getByTestId("dia-vacio")).toHaveText("Nada el viernes 20");
+  await expect(page.getByTestId("dia-vacio")).toContainText("Nada el viernes 20");
   await expect(titulo(page)).toContainText("Mañana no tenés turnos");
 });
 
@@ -371,22 +372,21 @@ test("con la letra al 200 % el cielo y la tira se leen y no se salen", async ({ 
   expect(fuera).toBe(0);
 });
 
-test("en la compu (1280) el cielo y la tira van en el ancho del panel, con lo que se elige a la derecha", async ({ page }) => {
+// ADR-0033: en la compu la tira va en la tarjeta «Esta semana», debajo de la
+// protagonista (el turno por elegir) y de los indicadores.
+test("en la compu (1280) la tira va en la tarjeta «Esta semana», debajo del turno por elegir", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await abrir(page);
-  const cielo = (await page.getByTestId("panel-cielo").boundingBox())!;
+  const semana = (await page.getByTestId("panel-semana-compu").boundingBox())!;
   const tira = (await page.getByTestId("semana-tira").boundingBox())!;
-  const elegir = (await page.getByTestId("panel-elegir").boundingBox())!;
-  const tit = (await titulo(page).boundingBox())!;
-  expect(tira.x).toBeGreaterThanOrEqual(cielo.x);
-  expect(tira.x + tira.width).toBeLessThanOrEqual(cielo.x + cielo.width);
-  // El turno por elegir a la derecha del título, en la otra columna.
-  expect(elegir.x).toBeGreaterThan(tit.x + 200);
-  // La tira queda debajo y entra con sus siete días a la vista.
-  expect(tira.y).toBeGreaterThan(elegir.y);
+  const prota = (await page.getByTestId("panel-protagonista").boundingBox())!;
+  expect(tira.x).toBeGreaterThanOrEqual(semana.x);
+  expect(tira.x + tira.width).toBeLessThanOrEqual(semana.x + semana.width);
+  expect(tira.y).toBeGreaterThan(prota.y + prota.height);
+  await expect(page.getByTestId("panel-protagonista").getByRole("link", { name: "Elegir a alguien" })).toBeVisible();
   expect(await sinScroll(page)).toBe(true);
   await expect(page.getByRole("list", { name: "Días de la semana" }).getByRole("button")).toHaveCount(7);
-  // Y la lista, en la hoja.
+  // Y la lista del día, en la tarjeta.
   await expect(page.locator('[data-shift-id="h1"]')).toBeVisible();
 });
 

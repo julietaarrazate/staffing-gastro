@@ -242,7 +242,7 @@ export default function SwipeDeck({
           <ChevronRightIcon size={20} />
         </button>
       </div>
-      <p aria-live="polite" data-testid="swipe-deck-position" className="mt-2 text-center font-mono text-caption text-ink/55">
+      <p aria-live="polite" data-testid="swipe-deck-position" className="mt-2 text-center font-mono text-caption text-ink-mute">
         {safeIndex + 1} de {deck.length}
       </p>
       {dialogo}

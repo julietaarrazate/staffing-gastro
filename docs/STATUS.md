@@ -32,17 +32,17 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
      asesoría apruebe los textos del final del
      [ADR-0031](./adr/ADR-0031-orden-de-postulantes-y-reconfirmacion.md) y prender
      `RECONFIRMACION_ENABLED` en Render). Editar un turno sin nadie asignado ✅. Puntualidad real (P1) ✅.
-     **Sigue, en este orden:** el mapa a pantalla completa en la compu en las tres
-     pantallas con mapa (lista fija de unos 460 px y el mapa hasta el borde; decidido por Julieta
-     el 2026-11-26) → proponer un cambio de horario a quien ya está asignado
+     La app en la compu a todo el ancho ✅ (2026-11-30,
+     [ADR-0032](./adr/ADR-0032-la-app-en-la-compu-a-todo-el-ancho.md), #772 a #776: todas las
+     pantallas de los tres roles en la grilla; queda chico en «Queda abierto» del ADR).
+     **Sigue, en este orden:** proponer un cambio de horario a quien ya está asignado
      (la persona acepta o no con un toque; ADR propio) →
      «Mi equipo» (sumar a favoritos al calificar, y que se vea al publicar) → oferta directa
      (el urgente de un toque, P4, y los suplentes; un solo ADR, apagada hasta la opinión de la
      asesoría; incluye «Buscar reemplazo» de P3) → PRI-07 y PRI-09. **Decidido el 2026-11-26:**
      el aviso «Turno cerca tuyo» de un turno programado deja de premiar la cercanía, pero se
-     cambia junto con la oferta directa, no antes. **Después de abrir la beta:** subir el ancho de la
-     app en la compu a unos 1200 px en las pantallas de varias columnas (Panel, Candidatos, Mis
-     turnos); formularios y lectura quedan como están.
+     cambia junto con la oferta directa, no antes. (Lo de «subir el ancho a unos 1200 px después de la beta»
+     queda dentro del ADR-0032, 2026-11-30.)
   3. **Panel del comercio vacío, en la compu:** cuando no hay turnos esa semana, la hoja dice
      cuándo es el próximo (o «Todavía no publicaste turnos») y la mitad derecha del cielo no queda
      vacía (un «Publicar turno» o el resumen del mes). Cambio chico de diseño, sin decidir el detalle.
@@ -51,11 +51,10 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
      abono, precios nuevos, cobrar a 35 días en Mercado Pago). Julieta lo valida con fundadores y
      con su contador; hasta su «sí» no se toca el código de planes. Lo fiscal (inscribirse antes
      del 28/2) está en la misma pestaña.
-  5. **Ícono nuevo, propuesta sin decidir:** «el pinche real» (varias comandas
-     clavadas como vienen, la de arriba con «oído»), en
+  5. ~~Ícono nuevo, «el pinche real»~~: superado el 2026-11-29, cuando Julieta eligió otro ícono
+     (la palabra «oído» geométrica sobre el cielo; [historial](./historial/2026-11-29-isotipo-oido-geometrico.md)).
+     La propuesta queda de archivo en
      [`design-system/propuestas/isotipo-pinche-real/`](./design-system/propuestas/isotipo-pinche-real/README.md).
-     Recomendada la variante 3 para el ícono grande; el chico de 48 px y menos
-     queda como hoy. Espera que Julieta elija; después se pasa a la marca (ver el README).
   6. **Horarios del equipo:** la evaluación y los criterios para seguir o cortar están en su
      pestaña del documento privado (resumen: sí, chico, después del 12/12).
 
@@ -89,8 +88,10 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
      (`design-system/marca-hoy.md`); la landing queda como está. Los mails ya
      la llevan desde el 2026-11-28
      ([historial](./historial/2026-11-28-mails-con-la-marca-vigente.md)); falta
-     mirarlos en una casilla real de Gmail y de Outlook, y sus textos esperan
-     la revisión de voz (documento privado de crecimiento, pestaña «Voz y firma»).
+     mirarlos en una casilla real de Gmail y de Outlook. Sus textos ya tienen
+     la voz de la app (2026-11-28, [voz](./design-system/voz.md)); queda por
+     decidir, con captura a la vista, si la cinta «¡Oído!» va también al
+     confirmar y en el mail «Te eligieron» (cambia la regla 3 de la marca).
 
 - 🟠 **Crecimiento en redes y propuesta de horarios (2026-11-22).** Estado en
   el documento de crecimiento (https://claude.ai/artifact/HPGMp7JFA9prJmBdEazLPP:
@@ -158,7 +159,7 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   fila, en [`planning/BETA_TABLERO.md`](./planning/BETA_TABLERO.md). Es lo
   primero que se lee y lo que se edita en cada PR de la beta.
 
-0. 🟡 **Marca: Shrikhand e ícono «el pinche con oído» (beta, etapa 4).** **2026-11-19: la app pasa a
+0. 🟡 **Marca: Shrikhand e ícono de la app (beta, etapa 4; el ícono es la palabra «oído» geométrica desde el 2026-11-29).** **2026-11-19: la app pasa a
    la dirección suave** ([ADR-0028](./adr/ADR-0028-direccion-suave.md), «la hoja sobre el cielo»),
    de a una pantalla. **Qué pantalla está hecha y cuál falta, renglón por renglón, en
    [`planning/DIRECCION_SUAVE_PANTALLAS.md`](./planning/DIRECCION_SUAVE_PANTALLAS.md)**: el PR de cada
@@ -185,13 +186,12 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
    `direccion-relieve.md`, «Identidad por pantalla»). Julieta eligió el
    2026-11-17 la letra Shrikhand y seguir con el ámbar. El 2026-11-18 eligió,
    después de ver cinco conceptos (https://claude.ai/artifact/TqfGBkrBX1aGFJSygrsQkS),
-   el ícono **«el pinche con oído»** (la comanda clavada en el pinche, con
-   «oído» en el papel; «o» sola de 48 px para abajo), sólo como ícono de la
-   app: **ya está en el código** (íconos grandes, maskable, favicon, silueta y
-   los vectores `isotipo-pinche*` de `design-system/marca/`;
-   [historial](./historial/2026-11-18-icono-pinche-oido.md)). Falta, opcional,
-   decidir si se encarga a un fileteador y regenerar el manual en PDF, que
-   sigue con el «oí». La app, la landing,
+   el ícono **«el pinche con oído»** ([historial](./historial/2026-11-18-icono-pinche-oido.md)),
+   que rigió hasta el 2026-11-29: ese día lo reemplazó **la palabra «oído»
+   geométrica sobre el cielo** (crema con borde azul hondo, tilde y cinta ámbar;
+   la «o» sola en los chicos), ya en el código
+   ([historial](./historial/2026-11-29-isotipo-oido-geometrico.md)). Falta
+   regenerar el manual en PDF, que sigue con el «oí». La app, la landing,
    la miniatura, los vectores y el manual en PDF de
    `design-system/marca/` y el brand system navegable ya están
    ([historial](./historial/2026-11-17-marca-shrikhand-isotipo-oi.md)). **Los
@@ -461,7 +461,10 @@ pasaron y no hay que reintroducir: [`BUGS.md`](./BUGS.md).
   abogada amiga; y el backend pasa a **Render Starter** (USD 7 por mes)
   antes del piloto, con todo lo demás en $0. Falta de Julieta: hacer la
   consulta con el cuestionario de la pestaña Lanzamiento de beta (antes del
-  4/12) y contratar Render Starter antes del piloto. Del lado del código, el
+  4/12) y contratar Render Starter antes del piloto (al hacerlo, cambiar
+  también `plan: free` en `render.yaml` en un PR: el servicio lo maneja el
+  Blueprint y una sincronización puede devolverlo al plan gratis, como el
+  archivo advierte para CORS). Del lado del código, el
   origen de cada alta ya se guarda y se ve en Administración → Métricas,
   «Altas por origen» (enlaces con `?ref=`, `utm_source` y `utm_campaign`;
   [historial](./historial/2026-11-18-origen-de-cada-alta.md)), y la serie
@@ -503,7 +506,13 @@ pasaron y no hay que reintroducir: [`BUGS.md`](./BUGS.md).
   refresh token, TECH_DEBT S1) y `GEMINI_API_KEY` (sin ella, "Describí el
   turno" y el asistente responden 503 con un mensaje claro).
 - **Ensayar un restore de Neon** antes de depender del backup con usuarios
-  reales.
+  reales. Lo puede hacer una sesión con el conector de Neon (rama en un
+  momento del pasado, comparar conteos, borrarla) con el «sí» de Julieta, porque
+  lee producción; de paso, anotar cuántas horas hacia atrás deja volver el plan gratis.
+- **Medir los números reales** (pedidos por minuto, latencia p95, push que
+  fallan) con el conector de Render: falta que Julieta diga qué espacio de
+  trabajo usar. Con eso se decide cuándo pasar de Starter a la máquina siguiente
+  (diagnóstico de escalado, `historial/2026-11-28-reintentos-de-push.md`).
 - **Confirmar tres afirmaciones del video "historia de marca"** antes de
   publicarlo: "este año en Palermo", "nace en Buenos Aires" y el "¡oído!" de
   cocina como origen del nombre (`marketing/videos/historia-de-marca.md`).
@@ -526,6 +535,16 @@ El detalle de cada env var, y cuáles ya están cargadas, está en `CLAUDE.md`,
   celeste (v6) el 2026-10-09. La fuente de verdad es
   [`design-system/`](./design-system/README.md); `design/COLOR_SYSTEM.md` y
   `design/TYPOGRAPHY_SYSTEM.md` son históricos.
+- **El ámbar en lugares fijos y la letra azul marino** (Julieta, 2026-11-28,
+  con su captura de referencia): el «oído» crema sobre el cielo, la tinta de la
+  app `#0F3A5B` y el ámbar en la acción principal, el «+», la pestaña activa, el
+  día marcado, las estrellas y el pin del mapa. Lista completa en
+  [`design-system/marca-hoy.md`](./design-system/marca-hoy.md), regla 2.
+- **El ícono de la app es la palabra «oído» geométrica sobre el cielo**
+  (Julieta, 2026-11-29): crema con borde azul hondo, la tilde y la cinta en
+  ámbar; la «o» sola en los tamaños chicos. Regla 4 de
+  [`design-system/marca-hoy.md`](./design-system/marca-hoy.md); lo escribe
+  `frontend/scripts/build-isotipo-oido.py`.
 - **La app no se oscurece sola.** "Sistema" resuelve a claro; el oscuro es
   elección explícita.
 - **`quantity` = 1** por turno (ADR-0003). Multi-asignación, sólo con un ADR

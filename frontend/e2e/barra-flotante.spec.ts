@@ -69,7 +69,7 @@ test("celular: sin encabezado; fuera del Inicio la cuenta de avisos va en su pes
 }) => {
   await abrir(page, "worker", "/buscar");
   await expect(page.getByRole("banner")).toBeHidden();
-  await expect(page.getByRole("button", { name: "Notificaciones" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Avisos" })).toBeHidden();
   const inicio = barra(page).getByRole("link", { name: "Inicio, 2 avisos sin leer" });
   await expect(inicio).toBeVisible();
 
@@ -77,11 +77,11 @@ test("celular: sin encabezado; fuera del Inicio la cuenta de avisos va en su pes
   await expect(page).toHaveURL(/\/feed$/);
   // En el Inicio la cuenta está en la campanita, no repetida en la pestaña.
   await expect(barra(page).getByRole("link", { name: "Inicio", exact: true })).toBeVisible();
-  const campanita = page.getByTestId("inicio-cielo").getByRole("button", { name: "Notificaciones" });
+  const campanita = page.getByTestId("inicio-cielo").getByRole("button", { name: "Avisos" });
   await expect(campanita).toContainText("2");
 
   await campanita.click();
-  const hoja = page.getByRole("dialog", { name: "Notificaciones" });
+  const hoja = page.getByRole("dialog", { name: "Avisos" });
   await expect(hoja.getByRole("button", { name: "Marcar todas como leídas" })).toBeVisible();
   // La hoja entra en la pantalla: no se sale por los costados.
   const caja = await hoja.boundingBox();
@@ -98,7 +98,7 @@ test("celular, comercio: «oído» y la campanita sobre el cielo del Panel, y el
   await expect(page.getByRole("banner")).toBeHidden();
   const cielo = page.getByTestId("panel-cielo");
   await expect(cielo.getByRole("img", { name: "Oído" })).toBeVisible();
-  await expect(cielo.getByRole("button", { name: "Notificaciones" })).toBeVisible();
+  await expect(cielo.getByRole("button", { name: "Avisos" })).toBeVisible();
 
   const mas = page.locator(".barra-app").getByRole("link", { name: "Publicar turno" });
   const [cajaBarra, cajaMas] = await Promise.all([barra(page).boundingBox(), mas.boundingBox()]);
@@ -121,7 +121,7 @@ for (const tema of ["light", "dark"] as const) {
     await expect(barra(page)).toBeHidden();
     const arriba = page.getByRole("banner");
     await expect(arriba.getByRole("link", { name: "Buscar" })).toHaveAttribute("aria-current", "page");
-    await expect(arriba.getByRole("button", { name: "Notificaciones" })).toContainText("2");
+    await expect(arriba.getByRole("button", { name: "Avisos" })).toContainText("2");
     await arriba.getByRole("link", { name: "Publicar turno" }).click();
     await expect(page).toHaveURL(/\/shifts\/new$/);
   });
@@ -382,18 +382,22 @@ for (const ancho of [390, 320]) {
   }
 }
 
-test("«+» al centro: azul hondo (no ámbar), con aro del color de la píldora, y el velo no lo corta ni lo lava", async ({ page }) => {
+// Desde el 2026-11-28 el «+» es ámbar (la captura de referencia de Julieta):
+// el degradé del botón principal, con el signo en azul marino.
+test("«+» al centro: ámbar, con aro del color de la píldora, el signo se lee y el velo no lo corta ni lo lava", async ({ page }) => {
   await abrir(page, "employer", "/shifts");
   const mas = barra(page).getByRole("link", { name: "Publicar turno" });
   const estilo = await mas.evaluate((el) => {
     const c = getComputedStyle(el);
     const fondoPildora = getComputedStyle(el.closest("nav")!).backgroundColor;
-    return { fondo: c.backgroundImage, sombra: c.boxShadow, fondoPildora };
+    return { fondo: c.backgroundImage, sombra: c.boxShadow, fondoPildora, signo: c.color };
   });
   expect(estilo.fondo).toContain("linear-gradient");
-  expect(estilo.fondo).not.toMatch(/246, 169, 42|229, 142, 15|245, 158, 11|217, 119, 6|255, 171, 37/);
+  expect(estilo.fondo).toMatch(/246, 169, 42/);
   expect(estilo.sombra).toContain(estilo.fondoPildora); // el aro
-  // Píxeles reales: el centro del «+» es azul (no se lavó con el velo) y la
+  // El signo en azul marino (el blanco sobre ámbar no llega a 3).
+  expect(estilo.signo).toBe("rgb(15, 58, 91)");
+  // Píxeles reales: el fondo del «+» es ámbar (no se lavó con el velo) y la
   // punta que sobresale por arriba de la píldora también.
   const c = (await mas.boundingBox())!;
   const [centro, punta] = await pixeles(page, [
@@ -401,8 +405,8 @@ test("«+» al centro: azul hondo (no ámbar), con aro del color de la píldora,
     [Math.round(c.x + c.width / 2), Math.round(c.y + 3)],
   ]);
   for (const px of [centro, punta]) {
-    expect(px[2]).toBeGreaterThan(px[0] + 30); // más azul que rojo
-    expect(px[0]).toBeLessThan(120);
+    expect(px[0]).toBeGreaterThan(px[2] + 100); // mucho más rojo que azul: ámbar
+    expect(px[0]).toBeGreaterThan(200);
   }
 });
 

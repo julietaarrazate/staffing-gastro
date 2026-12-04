@@ -261,7 +261,7 @@ function ComerciosACaptar() {
         )}
 
         {!listLoading && !error && leads.length > 0 && (
-          <ul className="mt-5 grid gap-3 md:grid-cols-2">
+          <ul className="mt-5 grid gap-3 md:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(360px,1fr))]">
             {leads.map((lead) => (
               <LeadCard key={lead.id} lead={lead} onPatch={patchLead} />
             ))}

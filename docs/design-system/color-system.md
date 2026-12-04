@@ -87,13 +87,25 @@ bordes van claros y fríos (tinta `#EEF3F6`, suave `#A9B6C2`, apagada
 `#8494A3`); el brillo de arriba es celeste y el ámbar queda para la acción
 principal.
 
+**El reparto del ámbar (2026-11-28).** Julieta, con una captura de
+referencia: «hoy está todo muy monocromático, sin contraste ni acentos». Sin
+tonos nuevos, se repartieron los que había: la tinta clara pasa de `#111111` a
+`#0F3A5B` (la tinta del cielo; 11,9 sobre blanco), el «oído» sobre el cielo va
+en crema con borde azul hondo (`.marca-crema`) y el ámbar marca la pestaña
+activa (`--barra-activa` `#B45309`, 5,0 sobre la píldora blanca; `#F6A92A` de
+noche, sobre `--barra-activa-fondo`), el «+» (el degradé del botón, con el signo
+en `#0F3A5B`: el blanco daba 2,4), el día marcado de la tira (`#B45309` sobre
+blanco), las estrellas (`--color-rating` `#D97706`, 3,2 sobre blanco: un
+gráfico pide 3) y el pin del origen (`.puck-*`, `--mapa-local`). Lista
+completa en [`marca-hoy.md`](./marca-hoy.md), regla 2.
+
 **Noche azul (2026-10-19).** Hasta ese día la escala era café cálido
 (`#17130F` → `#221D18` → `#2B251F` → `#3D3630`, tinta crema `#F5F1EA`) con un
 resplandor ámbar en la esquina, de antes de la paleta celeste. Julieta: "un
 marrón y naranja que no tienen que ver con lo actual". Pasó a una noche azul,
 el cielo de la landing de noche, y los links (`primary-text`) a celeste. En
 claro, el resplandor de arriba (`--wash`) pasó de ámbar y durazno al celeste,
-y la pestaña activa del nav de abajo a `primary-tint` (celeste). Un solo ámbar por pantalla: avatares, ícono de
+y la pestaña activa del nav de abajo a `primary-tint` (celeste; desde el 2026-11-28, ámbar: ver abajo). Un solo ámbar por pantalla: avatares, ícono de
 ganancias y chips de rubro (`SKILL_ACCENT`) van en celeste con azul hondo; el
 botón principal desactivado va en `surface` con tinta apagada (no ámbar al
 50%); el lienzo claro pasa de `#F3F3F3` a `#F8FBFC`. Los `-text` se recalculan para el fondo oscuro en el bloque

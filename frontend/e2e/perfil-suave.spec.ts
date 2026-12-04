@@ -88,10 +88,13 @@ async function perfil(
 }
 
 /** Cuántos elementos a la vista están pintados de ámbar (fondo o degradé). */
+// Las estrellas son ámbar a propósito desde el 2026-11-28
+// (docs/design-system/marca-hoy.md, regla 2): no cuentan.
 async function ambares(page: Page) {
   return page.evaluate((fuente) => {
     const ambar = new RegExp(fuente);
     return [...document.querySelectorAll<HTMLElement>("main *, .estilo-suave *")].filter((el) => {
+      if (el.closest('svg.lucide-star, [aria-label$="de 5 estrellas"]')) return false;
       const cs = getComputedStyle(el);
       const r = el.getBoundingClientRect();
       return r.width > 0 && r.height > 0 && (ambar.test(cs.backgroundColor) || ambar.test(cs.backgroundImage) || ambar.test(cs.color));
@@ -278,7 +281,8 @@ test("en la compu el perfil va en dos columnas dentro del marco, y el celular si
   await expect(numero).toBeVisible();
   const [n, a, hoja] = await Promise.all([numero.boundingBox(), ajustes.boundingBox(), page.locator(".hoja").boundingBox()]);
   expect(a!.x).toBeGreaterThan(n!.x + 450);
-  expect(hoja!.width).toBeLessThanOrEqual(1024);
+  // ADR-0032: la hoja mide la grilla (1440 - 2 × 48 de margen), ya no el marco de 1024.
+  expect(hoja!.width).toBe(1344);
   expect(hoja!.width).toBeGreaterThan(900);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 

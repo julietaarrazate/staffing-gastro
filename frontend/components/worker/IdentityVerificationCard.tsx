@@ -178,7 +178,7 @@ export default function IdentityVerificationCard({
     if (sinSello) return null;
     return (
       <div className="flex justify-center py-8">
-        <Spinner size={22} className="text-ink/40" />
+        <Spinner size={22} className="text-ink-mute" />
       </div>
     );
   }

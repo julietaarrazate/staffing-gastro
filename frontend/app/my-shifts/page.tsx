@@ -35,6 +35,7 @@ import dynamic from "next/dynamic";
 import {
   Button,
   CardSkeletons,
+  DibujoAlmanaque,
   EmptyState,
   ErrorState,
   Modal,
@@ -44,7 +45,6 @@ import {
 } from "@/components/ui";
 import {
   BookmarkIcon,
-  BriefcaseIcon,
   CheckIcon,
   ClockIcon,
   CloseIcon,
@@ -121,7 +121,7 @@ function confirmCopy(path: "reject" | "worker-cancel" | "check-out", conAviso = 
 export default function MatchesPage() {
   // `useSearchParams` pide Suspense en las rutas prerenderizadas.
   return (
-    <Suspense fallback={<div className="mx-auto max-w-md px-4 pb-10 pt-6 md:max-w-5xl" />}>
+    <Suspense fallback={<div className="mx-auto max-w-md px-4 pb-10 pt-6" />}>
       <MatchesContent />
     </Suspense>
   );
@@ -469,7 +469,7 @@ function MatchesContent() {
       const enviada = await enviarPostulacion({ token, shift, key: keyFor(shift.id), confirmar });
       if (!enviada) return;
       clearIdempotencyKey(shift.id);
-      toast(avisoPostulacion({ apply_commits: enviada.ofrecido }));
+      toast(avisoPostulacion({ apply_commits: enviada.ofrecido }, shift.company_name));
       // Ya avanzó de "para evaluar" a "postulado" — sale de guardados solo.
       // Si falla, el trabajador lo puede sacar a mano: no se avisa. Pero se
       // espera a que termine antes de releer: si no, la relectura le ganaba
@@ -765,9 +765,10 @@ function MatchesContent() {
   };
   const sinNadaVisible = fuente.length > 0 && !fuente.some((f) => enLaVista(f.shift));
   const diaVacio = (
-    <p data-testid="dia-vacio" role="status" className="py-6 text-center text-body font-medium text-ink-soft">
-      {dia ? `Nada el ${diaEnPalabras(dia)}` : "Nada en esta semana"}
-    </p>
+    <div data-testid="dia-vacio" role="status" className="vacio-semana">
+      <DibujoAlmanaque />
+      <p className="text-body font-semibold text-ink">{dia ? `Nada el ${diaEnPalabras(dia)}` : "Nada en esta semana"}</p>
+    </div>
   );
   const vistos = shifts.filter(enLaVista);
   const activeShifts = vistos.filter((s) => !FINISHED_STATUSES.includes(s.status));
@@ -808,8 +809,8 @@ function MatchesContent() {
     // (`worker/TurnoSuave`). Del 2026-11-18 al 20 fue «con relieve» (título
     // en brocha sobre la banda azul y cada turno como comanda). La lógica y
     // las acciones no cambiaron.
-    <div className="estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))] md:max-w-5xl md:px-4 md:pt-4">
-      <div className="app-cielo cielo-limpio px-5 pb-11 pt-5 md:rounded-t-[28px] md:px-6 md:pt-6">
+    <div className="estilo-suave pagina-compu mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))]">
+      <div className="app-cielo cielo-limpio cielo-franja px-5 pb-11 pt-5 md:pt-6">
         {/* Una sola nube, que asoma por arriba. No se sale por el costado
             (ni cuando deriva): `overflow-audit` mide cada elemento contra el
             ancho de la pantalla. */}
@@ -817,6 +818,7 @@ function MatchesContent() {
         <h1 className="titulo-pantalla break-words">Mis turnos</h1>
         <div className="mt-4">
           <SemanaTira
+            ancha
             dias={semana}
             turnosPorDia={turnosDelDia}
             elegido={dia}
@@ -837,7 +839,7 @@ function MatchesContent() {
       </div>
 
       {/* La hoja sube 28 px sobre el cielo y lleva todo lo que se toca. */}
-      <div className="hoja -mt-7 flex-1 px-4 pb-10 pt-2 md:px-6">
+      <div className="hoja hoja-grilla -mt-7 flex-1 px-4 pb-10 pt-2 md:flex-none md:px-6 md:pb-8 md:pt-4 2xl:px-8">
         <SegmentedControl
           value={tab}
           onChange={(next) => {
@@ -864,10 +866,12 @@ function MatchesContent() {
       {!loading && !error && tab === "asignados" && (
         <div className="mt-5">
           {shifts.length === 0 ? (
+            // Sin `icon`: va la silueta del isotipo (la firma de la app,
+            // 2026-11-28; hasta el 2026-11-29 era el pinche). El maletín era de
+            // oficina.
             <EmptyState
-              icon={<BriefcaseIcon size={28} />}
-              title="Todavía no tenés turnos asignados"
-              subtitle="Cuando un comercio te elija de entre los postulantes, el turno aparece acá."
+              title="Todavía no hay turno a tu nombre"
+              subtitle="Cuando un local te elija, queda clavado acá, con el horario y cómo llegar."
             />
           ) : (
             activeShifts.length > 0 && (
@@ -881,14 +885,14 @@ function MatchesContent() {
                     columna cuando una tarjeta cambia de alto; sin ella, una
                     grilla de dos por fila. */}
                 {turnoDeHoy ? (
-                  <div data-testid="turnos-activos" className="flex flex-col gap-3 md:grid md:grid-cols-2 md:items-start">
+                  <div data-testid="turnos-activos" className="flex flex-col gap-3 md:grid md:grid-cols-[repeat(auto-fill,minmax(360px,1fr))] md:items-start md:gap-4 2xl:gap-6">
                     {renderAssigned(turnoDeHoy, true)}
                     {otrosActivos.length > 0 && (
-                      <div className="flex flex-col gap-3">{otrosActivos.map((s) => renderAssigned(s))}</div>
+                      <div className="flex flex-col gap-3 md:contents">{otrosActivos.map((s) => renderAssigned(s))}</div>
                     )}
                   </div>
                 ) : (
-                  <div data-testid="turnos-activos" className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
+                  <div data-testid="turnos-activos" className="grid grid-cols-1 items-start gap-3 md:grid-cols-[repeat(auto-fill,minmax(360px,1fr))] md:gap-4 2xl:gap-6">
                     {otrosActivos.map((s) => renderAssigned(s))}
                   </div>
                 )}
@@ -905,7 +909,7 @@ function MatchesContent() {
               >
                 Terminados
               </h2>
-              <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
+              <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-[repeat(auto-fill,minmax(360px,1fr))] md:gap-4 2xl:gap-6">
                 {finishedShifts.map((s) => renderAssigned(s))}
               </div>
             </>
@@ -961,7 +965,7 @@ function MatchesContent() {
                 )}
               </div>
             )}
-            <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-[repeat(auto-fill,minmax(360px,1fr))] md:gap-4 2xl:gap-6">
             {pending.map((application) => {
               const shift = appShifts[application.shift_id];
               if (!shift || !enLaVista(shift)) return null;
@@ -1051,7 +1055,7 @@ function MatchesContent() {
               )}
 
               <h2 className="sr-only">Guardados</h2>
-              <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
+              <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-[repeat(auto-fill,minmax(360px,1fr))] md:gap-4 2xl:gap-6">
                 {savedShifts.filter(enLaVista).map((shift) => {
                   const selected = selectedForCompare.includes(shift.id);
                   return (
@@ -1068,7 +1072,7 @@ function MatchesContent() {
                           className={`absolute -right-2 -top-2 z-10 flex h-7 w-7 items-center justify-center rounded-full ring-2 ring-card transition disabled:opacity-40 ${
                             // Sin elegir va con borde azul: sobre la hoja, el
                             // círculo blanco no se veía.
-                            selected ? "bg-primary-text text-card" : "bg-card text-ink/40 ring-primary-text"
+                            selected ? "bg-primary-text text-card" : "bg-card text-ink-mute ring-primary-text"
                           }`}
                         >
                           {selected ? <CheckIcon size={14} /> : null}
@@ -1149,7 +1153,7 @@ function MatchesContent() {
         onClose={() => setConfirmWithdrawId(null)}
         title="¿Cancelar tu postulación?"
       >
-        <p className="text-sm text-ink/60">
+        <p className="text-sm text-ink-soft">
           El comercio ya no te va a ver como candidato para este turno. Si
           sigue abierto, podés volver a postularte más adelante.
         </p>
@@ -1179,7 +1183,7 @@ function MatchesContent() {
         onClose={() => setConfirmAction(null)}
         title={CONFIRM_COPY[lastConfirmPath].title}
       >
-        <p className="text-sm text-ink/60">
+        <p className="text-sm text-ink-soft">
           {confirmCopy(lastConfirmPath, lastConAviso)}
         </p>
         <div className="mt-4 flex justify-end gap-2">
@@ -1210,7 +1214,7 @@ function MatchesContent() {
         <div className="flex flex-col items-center text-center">
           <ShiftCoveredIllustration size={56} color="var(--color-primary-text)" />
           <h3 className="mt-3 text-xl font-extrabold tracking-tight text-ink">¡Turno confirmado!</h3>
-          <p className="mt-1 text-sm text-ink/60">Ya estás en la lista. Nos vemos en el turno.</p>
+          <p className="mt-1 text-sm text-ink-soft">Ya estás en la lista. Nos vemos en el turno.</p>
         </div>
         <div className="mt-5">
           <Button fullWidth onClick={() => setJustConfirmedId(null)}>

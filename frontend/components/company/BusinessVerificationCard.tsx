@@ -116,7 +116,7 @@ export default function BusinessVerificationCard({
   if (loading) {
     return (
       <div className="flex justify-center py-8">
-        <Spinner size={22} className="text-ink/40" />
+        <Spinner size={22} className="text-ink-mute" />
       </div>
     );
   }
@@ -124,7 +124,7 @@ export default function BusinessVerificationCard({
   if (loadError) {
     return (
       <div className="p-4 text-center">
-        <p className="text-sm text-ink/60">
+        <p className="text-sm text-ink-soft">
           No se pudo cargar el estado de tu comercio.
         </p>
         <Button variant="ghost" onClick={() => void load()} className="mt-2">
@@ -157,13 +157,13 @@ export default function BusinessVerificationCard({
                 <CheckCircleIcon size={13} />
                 Comercio verificado
               </span>
-              <p className="mt-1.5 text-sm text-ink/55">
+              <p className="mt-1.5 text-sm text-ink-mute">
                 Los trabajadores ven este sello en tus turnos. No guardamos tu
                 constancia: sólo queda el registro de la verificación.
               </p>
             </div>
           ) : status === "pendiente" ? (
-            <p className="mt-1 text-sm text-ink/60">
+            <p className="mt-1 text-sm text-ink-soft">
               Estamos revisando tu constancia. Te avisamos apenas esté lista.
             </p>
           ) : status === "rechazada" ? (
@@ -173,7 +173,7 @@ export default function BusinessVerificationCard({
                 : "No pudimos verificarla. Revisá que se lea bien y reenviá."}
             </p>
           ) : (
-            <p className="mt-1 text-sm text-ink/60">
+            <p className="mt-1 text-sm text-ink-soft">
               Subí la constancia de inscripción de AFIP para que los
               trabajadores vean que tu local es un negocio registrado. Un turno
               de un comercio verificado se acepta más rápido.
@@ -206,7 +206,7 @@ export default function BusinessVerificationCard({
               <span className="block truncate text-sm font-medium text-ink">
                 {fileRef ? fileName : "Subir constancia"}
               </span>
-              <span className="block text-xs text-ink/50">
+              <span className="block text-xs text-ink-mute">
                 {fileRef ? "Tocá para cambiarla" : "PDF o foto, hasta 10MB"}
               </span>
             </span>
@@ -224,7 +224,7 @@ export default function BusinessVerificationCard({
             className="hidden"
           />
 
-          <p className="mt-3 text-label leading-relaxed text-ink/45">
+          <p className="mt-3 text-label leading-relaxed text-ink-mute">
             La bajás gratis del sitio de AFIP con tu CUIT. Queda privada: la
             revisa una persona de nuestro equipo y la eliminamos una vez
             revisada (Ley 25.326).

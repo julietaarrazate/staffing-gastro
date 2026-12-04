@@ -246,7 +246,8 @@ test("en la compu el perfil del comercio va en dos columnas dentro del marco, y 
   await expect(numero).toBeVisible();
   const [n, a, h] = await Promise.all([numero.boundingBox(), ajustes.boundingBox(), hoja(page).boundingBox()]);
   expect(a!.x).toBeGreaterThan(n!.x + 450);
-  expect(h!.width).toBeLessThanOrEqual(1024);
+  // ADR-0032: la hoja mide la grilla (1440 - 2 × 48 de margen), ya no el marco de 1024.
+  expect(h!.width).toBe(1344);
   expect(h!.width).toBeGreaterThan(900);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 

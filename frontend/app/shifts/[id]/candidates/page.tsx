@@ -32,6 +32,7 @@ import {
 } from "@/components/ui";
 import { useLiveRefresh } from "@/lib/live-refresh";
 import { useEsCompu } from "@/lib/use-es-compu";
+import { usePegajosa } from "@/lib/use-pegajosa";
 import { ChevronLeftIcon, UsersIcon } from "@/components/icons";
 
 type Tab = "postulantes" | "recomendados";
@@ -260,6 +261,68 @@ function ShiftCandidatesContent() {
   const elegir = (id: string, nombre: string, foto: string | null) =>
     canAssign ? () => assign(id, { nombre, foto }) : undefined;
   const ficha = fichaId ? fichaDe(fichaId) : null;
+  const barrioDelTurno = shift ? shift.city?.trim() || shift.address?.trim() || null : null;
+          {/* PARA QUÉ turno son estos candidatos: un comercio con varios
+              turnos abiertos puede llegar acá desde el panel, un link del
+              asistente o el próximo paso de publicar. Mismo `GET /shifts/{id}`
+              de siempre; el pago y la duración quedan en el panel. */}
+  const turnoDelEncabezado = shift && (
+            <p
+              data-testid="candidatos-turno"
+              className={
+                compu
+                  ? "encabezado-compu-bajada"
+                  : "min-w-0 break-words text-[length:var(--text-fila)] font-semibold leading-snug"
+              }
+            >
+              {compu ? <b>{SKILL_LABELS[shift.position]}</b> : SKILL_LABELS[shift.position]} ·{" "}
+              {/* El horario baja entero al renglón siguiente si no entra al lado del
+                  puesto; si ni así entra (320 px con la letra al 200 %), se parte adentro. */}
+              <span className="inline-block">
+                {formatShiftWhen(shift.start_at, shift.end_at).replace(" · ", ", ")}
+              </span>
+              {/* Desde `lg`, el barrio, sólo si el turno lo trae. */}
+              {compu && barrioDelTurno && ` · ${barrioDelTurno}`}
+            </p>
+          );
+
+  // Los avisos de arriba de la lista: el estado del turno que no cargó, que nadie se pueda elegir todavía y el turno cerrado.
+  const avisos = (
+    <>
+      {!shift && shiftError && !turnoNoEncontrado && (
+        <ErrorBanner message="No pudimos cargar el estado del turno, así que por ahora no se puede asignar." onRetry={() => load()} />
+      )}
+      {nadieElegible && (
+        <p
+          role="status"
+          data-testid="nadie-verificado"
+          className="mb-2 mt-2 rounded-[18px] bg-[var(--suave-campo)] p-3.5 text-sm text-ink-soft"
+        >
+          Nadie de esta lista verificó su identidad todavía, así que por ahora no podés elegir. En la app ya
+          les avisamos que les falta: cuando alguien la verifique, vas a poder elegirlo acá.
+        </p>
+      )}
+      {!canAssign && shift && (
+        <p
+          role="status"
+          data-testid="candidatos-turno-cerrado"
+          className="mb-2 mt-2 rounded-[18px] bg-[var(--suave-campo)] p-3.5 text-sm text-ink-soft"
+        >
+          {shift.status === "asignado"
+            ? "Este turno ya tiene a alguien asignado: no se puede asignar a otra persona."
+            : `Este turno está ${STATUS_LABELS[shift.status as keyof typeof STATUS_LABELS]?.toLowerCase() ?? shift.status}: ya no se puede asignar a nadie.`}
+        </p>
+      )}
+    </>
+  );
+  // Desde `lg`: «Si algo falla» sólo con una lista a la vista, y el reparto de columnas. Con ficha, la lista (5) y
+  // la ficha (7); sin ficha (vacío, error, turno que no está) la lista ocupa el ancho y el vacío va centrado;
+  // mientras carga queda en 5 para que la grilla no salte.
+  const cargandoLista = tab === "postulantes" ? loadingApps : loadingCands;
+  const listaConGente = !cargandoLista && !turnoNoEncontrado && idsDeLaLista.length > 0;
+  const columnaIzquierda = ficha || cargandoLista ? "col-span-5" : "col-span-12";
+  const claseVacio = compu ? "mt-4! mb-6" : undefined;
+  const { ref: costadoRef, cabe: costadoCabe } = usePegajosa<HTMLDivElement>(ficha !== null);
 
   return (
     // Con la dirección suave desde el 2026-11-20 (ADR-0028,
@@ -271,60 +334,35 @@ function ShiftCandidatesContent() {
     // Del 2026-11-18 al 19 fue «con relieve» (título en brocha, el turno
     // como comanda, el destacado con el relieve del filete). El orden, quién
     // se destaca, las dos pestañas y la asignación no cambiaron.
-    <div className="estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))] md:max-w-2xl md:px-4 md:pt-4 lg:max-w-[var(--app-frame)]">
-      <div className="app-cielo cielo-limpio px-5 pb-12 pt-4 md:rounded-t-[28px] md:px-6 md:pt-6 lg:px-8">
-        {/* Una sola nube, que asoma a la derecha detrás del título. */}
-        <NubesCielo nubes={[{ forma: "a", ancho: 230, pos: { right: -90, top: 10 } }]} />
-        <div className="flex min-h-11 items-center gap-3">
-          <Link href="/shifts" aria-label="Volver al panel" className="boton-vidrio h-11 w-11 shrink-0">
-            <ChevronLeftIcon size={22} />
+    // ADR-0033 (2026-12-01): desde `lg` el cielo es el encabezado de una fila sobre
+    // el lienzo (`.cielo-compu`: la vuelta, el título y la bajada con el turno) y
+    // la hoja deja de serlo (`.hoja-tarjetas`): la lista y «Si algo falla» en
+    // tarjetas a la izquierda (5 columnas) y la ficha de la persona elegida en
+    // tres tarjetas a la derecha (7). El celular y la tablet siguen igual.
+    <div className="estilo-suave pagina-compu pantalla-compu lienzo-compu mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))]">
+      <div className="app-cielo cielo-limpio cielo-franja cielo-compu px-5 pb-12 pt-4 md:pt-6">
+        {/* Una sola nube, que asoma a la derecha detrás del título (no desde `lg`). */}
+        {!compu && <NubesCielo nubes={[{ forma: "a", ancho: 230, pos: { right: -90, top: 10 } }]} />}
+        <div className="flex min-h-11 items-center gap-3 lg:contents">
+          <Link
+            href="/shifts"
+            aria-label="Volver al panel"
+            className={compu ? "vuelta-compu boton-compu boton-compu-sec" : "boton-vidrio h-11 w-11 shrink-0"}
+          >
+            <ChevronLeftIcon size={compu ? 18 : 22} />
           </Link>
-          {/* PARA QUÉ turno son estos candidatos: un comercio con varios
-              turnos abiertos puede llegar acá desde el panel, un link del
-              asistente o el próximo paso de publicar. Mismo `GET /shifts/{id}`
-              de siempre; el pago y la duración quedan en el panel. */}
-          {shift && (
-            <p data-testid="candidatos-turno" className="min-w-0 break-words text-[length:var(--text-fila)] font-semibold leading-snug">
-              {SKILL_LABELS[shift.position]} ·{" "}
-              {/* El horario baja entero al renglón siguiente si no entra al lado del
-                  puesto; si ni así entra (320 px con la letra al 200 %), se parte adentro. */}
-              <span className="inline-block">
-                {formatShiftWhen(shift.start_at, shift.end_at).replace(" · ", ", ")}
-              </span>
-            </p>
-          )}
+          {!compu && turnoDelEncabezado}
         </div>
-        <h1 className="titulo-pantalla mt-3.5 break-words">{titulo}</h1>
+        <h1 className="titulo-pantalla encabezado-compu-titulo mt-3.5 break-words">{titulo}</h1>
+        {compu && turnoDelEncabezado}
       </div>
 
-      {/* La hoja sube 28 px sobre el cielo y lleva todo lo que se toca. */}
-      <div className="hoja -mt-7 flex-1 px-5 pb-8 pt-3 md:px-6 lg:px-8">
-        <div className={ficha ? "lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-8" : undefined}>
-        <div className="min-w-0">
-        {!shift && shiftError && !turnoNoEncontrado && (
-          <ErrorBanner message="No pudimos cargar el estado del turno, así que por ahora no se puede asignar." onRetry={() => load()} />
-        )}
-        {nadieElegible && (
-          <p
-            role="status"
-            data-testid="nadie-verificado"
-            className="mb-2 mt-2 rounded-[18px] bg-[var(--suave-campo)] p-3.5 text-sm text-ink-soft"
-          >
-            Nadie de esta lista verificó su identidad todavía, así que por ahora no podés elegir. En la app ya
-            les avisamos que les falta: cuando alguien la verifique, vas a poder elegirlo acá.
-          </p>
-        )}
-        {!canAssign && shift && (
-          <p
-            role="status"
-            data-testid="candidatos-turno-cerrado"
-            className="mb-2 mt-2 rounded-[18px] bg-[var(--suave-campo)] p-3.5 text-sm text-ink-soft"
-          >
-            {shift.status === "asignado"
-              ? "Este turno ya tiene a alguien asignado: no se puede asignar a otra persona."
-              : `Este turno está ${STATUS_LABELS[shift.status as keyof typeof STATUS_LABELS]?.toLowerCase() ?? shift.status}: ya no se puede asignar a nadie.`}
-          </p>
-        )}
+      {/* La hoja sube 28 px sobre el cielo y lleva todo lo que se toca. Desde `lg` es la grilla de las tarjetas. */}
+      <div className="hoja hoja-grilla hoja-tarjetas -mt-7 flex-1 px-5 pb-8 pt-3 md:flex-none md:px-6 md:pb-6 md:pt-6 lg:px-8">
+        <div className={compu ? "grilla-compu items-start" : undefined}>
+        <div className={compu ? `${columnaIzquierda} flex min-w-0 flex-col gap-5` : "min-w-0"}>
+        <div className={compu ? "tarjeta-compu tarjeta-compu-lista" : undefined}>
+        {!compu && avisos}
 
         {turnoNoEncontrado ? (
           <EmptyState
@@ -332,17 +370,27 @@ function ShiftCandidatesContent() {
             title="No encontramos este turno"
             subtitle="Puede que el enlace esté mal o que el turno ya no esté disponible."
             primaryAction={{ label: "Volver al panel", onClick: () => router.push("/shifts") }}
+            className={claseVacio}
           />
         ) : (
         <>
         <SegmentedControl
           value={tab}
           onChange={setTab}
-          options={[
-            { value: "postulantes", label: `Postulantes${activeApplicants > 0 ? ` (${activeApplicants})` : ""}` },
-            { value: "recomendados", label: `Recomendados${candidates.length > 0 ? ` (${candidates.length})` : ""}` },
-          ]}
+          variante={compu ? "segmentado" : "raya"}
+          options={
+            compu
+              ? [
+                  { value: "postulantes", label: "Postulantes", count: activeApplicants },
+                  { value: "recomendados", label: "Recomendados", count: candidates.length },
+                ]
+              : [
+                  { value: "postulantes", label: `Postulantes${activeApplicants > 0 ? ` (${activeApplicants})` : ""}` },
+                  { value: "recomendados", label: `Recomendados${candidates.length > 0 ? ` (${candidates.length})` : ""}` },
+                ]
+          }
         />
+        {compu && avisos}
 
         {tab === "postulantes" && loadingApps && <CardSkeletons />}
         {tab === "recomendados" && loadingCands && <CardSkeletons />}
@@ -383,12 +431,13 @@ function ShiftCandidatesContent() {
         )}
 
         {tab === "postulantes" && !loadingApps && (!appsError || applicants.length > 0) && (
-          <div className="mt-4">
+          <div className={compu ? "mt-3" : "mt-4"}>
             {applicants.length === 0 ? (
+              // Sin `icon`: la silueta del isotipo, como en los otros vacíos de turnos.
               <EmptyState
-                icon={<UsersIcon size={28} />}
                 title="Todavía nadie se postuló"
                 subtitle="Cuando un trabajador se postule a tu turno, aparece acá. Mientras tanto, mirá los recomendados."
+                className={claseVacio}
               />
             ) : (
               <>
@@ -418,7 +467,7 @@ function ShiftCandidatesContent() {
                 {restoPostulantes.length > 0 && (
                   <>
                     {destacar && <h2 className="titulo-seccion mt-6">También se postularon</h2>}
-                    <ul className={`space-y-2.5 ${destacar ? "mt-3" : ""}`}>
+                    <ul className={compu ? "lista-candidatos-compu" : `space-y-2.5 ${destacar ? "mt-3" : ""}`}>
                       {restoPostulantes.map((a) => (
                         <li key={a.application_id}>
                           <CandidatoFila
@@ -446,7 +495,7 @@ function ShiftCandidatesContent() {
                     </ul>
                   </>
                 )}
-                {mostrarGarantia && (
+                {!compu && mostrarGarantia && (
                   <div className="mt-6">
                     <GuaranteeCard />
                   </div>
@@ -457,12 +506,13 @@ function ShiftCandidatesContent() {
         )}
 
         {tab === "recomendados" && !loadingCands && (!candsError || candidates.length > 0) && (
-          <div className="mt-4">
+          <div className={compu ? "mt-3" : "mt-4"}>
             {candidates.length === 0 ? (
+              // Sin `icon`: la silueta del isotipo, como en los otros vacíos de turnos.
               <EmptyState
-                icon={<UsersIcon size={28} />}
                 title="Sin recomendados por ahora"
-                subtitle="El sistema sigue buscando trabajadores disponibles para este turno en tiempo real."
+                subtitle="Seguimos buscando gente disponible para este turno."
+                className={claseVacio}
               />
             ) : (
               <>
@@ -485,7 +535,7 @@ function ShiftCandidatesContent() {
                 {(compu || candidates.length > 1) && (
                   <>
                     {!compu && <h2 className="titulo-seccion mt-6">También te recomendamos</h2>}
-                    <ul className={`space-y-2.5 ${compu ? "" : "mt-3"}`}>
+                    <ul className={compu ? "lista-candidatos-compu" : "space-y-2.5 mt-3"}>
                       {(compu ? candidates : candidates.slice(1)).map((c, i) => (
                         <li key={c.profile_id}>
                           <CandidatoFila
@@ -507,7 +557,7 @@ function ShiftCandidatesContent() {
                     </ul>
                   </>
                 )}
-                {mostrarGarantia && (
+                {!compu && mostrarGarantia && (
                   <div className="mt-6">
                     <GuaranteeCard />
                   </div>
@@ -519,8 +569,12 @@ function ShiftCandidatesContent() {
         </>
         )}
         </div>
+        {compu && listaConGente && mostrarGarantia && <GuaranteeCard enTarjeta />}
+        </div>
         {ficha && fichaId && (
-          <div className="lg:sticky lg:top-[calc(var(--chrome-top)+1rem)] lg:max-h-[calc(100dvh-var(--chrome-top)-2rem)] lg:overflow-y-auto lg:border-l lg:border-line lg:pl-8">
+          // Desde `lg` la ficha va en el costado (7 columnas), arriba a la altura de la lista y pegada mientras
+          // se recorre la lista, si entra entera en la ventana.
+          <div ref={costadoRef} data-libre={costadoCabe ? undefined : ""} className="costado-compu col-span-7">
             <FichaCandidato
               perfilId={fichaId}
               nombre={ficha.nombre}

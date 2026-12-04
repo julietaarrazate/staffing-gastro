@@ -43,7 +43,6 @@ export default function TurnoPanel({ shift, children }: { shift: Shift; children
   const durationMin = shiftDurationMinutes(shift.start_at, shift.end_at);
   const tono = TONO_ESTADO[shift.status] ?? "azul";
   const conPersona = Boolean(shift.worker_name) && shift.status !== "cancelado";
-  const enViaje = shift.en_route_at != null && effectiveStatus(shift) === "en_camino";
 
   return (
     <article
@@ -124,20 +123,39 @@ export default function TurnoPanel({ shift, children }: { shift: Shift; children
         </div>
       )}
 
-      {/* Información, no un reto (ADR-0012): manteca, no el rojo de error. */}
-      {shift.pay_band === "por_debajo" && CON_AVISO_DE_PAGO.has(shift.status) && (
-        <p className="rounded-[14px] bg-manteca-tint px-3 py-2 text-xs font-semibold text-manteca-text">
-          Paga por debajo de lo habitual para este puesto en la zona. Los turnos así suelen tardar más en
-          cubrirse.
-        </p>
-      )}
+      <AvisoPagoBajo shift={shift} />
 
       <ShiftLifecycleStepper shift={shift} perspective="employer" caption="cutShort" variante="barras" />
 
-      {/* «Va en camino»: sólo mientras la persona comparte el viaje. El backend
-          borra estos campos al marcar la llegada. */}
-      {enViaje &&
-        (shift.en_route_latitude != null &&
+      <ViajeDelTurno shift={shift} />
+
+      {children && <div>{children}</div>}
+    </article>
+  );
+}
+
+/** El aviso de pago bajo (ADR-0012), mientras el turno todavía se puede
+ *  corregir. Información, no un reto: manteca, no el rojo de error. También lo
+ *  usa la fila compacta del Panel en la compu (ADR-0033). */
+export function AvisoPagoBajo({ shift }: { shift: Shift }) {
+  if (shift.pay_band !== "por_debajo" || !CON_AVISO_DE_PAGO.has(shift.status)) return null;
+  return (
+    <p className="rounded-[14px] bg-manteca-tint px-3 py-2 text-xs font-semibold text-manteca-text">
+      Paga por debajo de lo habitual para este puesto en la zona. Los turnos así suelen tardar más en
+      cubrirse.
+    </p>
+  );
+}
+
+/** «Va en camino»: sólo mientras la persona comparte el viaje (el backend
+ *  borra estos campos al marcar la llegada). El mapa o, sin coordenadas, la
+ *  última señal. También lo usa la fila compacta del Panel en la compu. */
+export function ViajeDelTurno({ shift }: { shift: Shift }) {
+  const enViaje = shift.en_route_at != null && effectiveStatus(shift) === "en_camino";
+  if (!enViaje) return null;
+  return (
+    <>
+      {shift.en_route_latitude != null &&
         shift.en_route_longitude != null &&
         shift.latitude != null &&
         shift.longitude != null ? (
@@ -158,9 +176,7 @@ export default function TurnoPanel({ shift, children }: { shift: Shift; children
               <p className="text-xs text-ink-soft">Sin mapa: este turno no tiene la ubicación marcada.</p>
             )}
           </div>
-        ))}
-
-      {children && <div>{children}</div>}
-    </article>
+        )}
+    </>
   );
 }

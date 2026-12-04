@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
 import type { ApplicationStatus } from "@/lib/types";
-import { appliedShiftIds, enviarPostulacion, esPuedoIrYaRequerido, unassignedShiftIds } from "./applications";
+import {
+  appliedShiftIds,
+  enviarPostulacion,
+  esPuedoIrYaRequerido,
+  postulacionEnviada,
+  unassignedShiftIds,
+} from "./applications";
 
 const post = vi.fn();
 vi.mock("@/lib/api", async (importOriginal) => ({
@@ -40,7 +46,7 @@ describe("appliedShiftIds", () => {
   });
 });
 
-describe("enviarPostulacion (carril urgente, ADR-0032)", () => {
+describe("enviarPostulacion (carril urgente, ADR-0034)", () => {
   const requerido = () => new ApiError(409, "Este turno empieza pronto: confirmá que podés ir.", "puedo_ir_ya_requerido");
   const turno = { id: "t1", start_at: "2026-11-27T20:00:00-03:00" };
   beforeEach(() => post.mockReset());
@@ -93,5 +99,18 @@ describe("enviarPostulacion (carril urgente, ADR-0032)", () => {
     await expect(
       enviarPostulacion({ token: "tok", shift: { ...turno, apply_commits: false }, key: "k", confirmar: vi.fn() })
     ).rejects.toBe(otro);
+  });
+});
+
+describe("postulacionEnviada", () => {
+  it("dice a qué local fue y qué pasa ahora", () => {
+    expect(postulacionEnviada("Bar Palermo Soho")).toBe(
+      "Postulación enviada a Bar Palermo Soho. Te avisamos apenas responda."
+    );
+  });
+
+  it("sin nombre del local no deja un hueco", () => {
+    expect(postulacionEnviada(null)).toBe("Postulación enviada. Te avisamos apenas el local responda.");
+    expect(postulacionEnviada("")).toBe("Postulación enviada. Te avisamos apenas el local responda.");
   });
 });

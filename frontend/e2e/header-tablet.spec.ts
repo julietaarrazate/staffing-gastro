@@ -43,8 +43,10 @@ test("el header del comercio no se parte en tablet con un nombre largo", async (
   await expect(salir).toBeVisible();
 
   const partidos = await page.evaluate(() => {
-    const nav = document.querySelector('header nav[aria-label="Principal"]')!;
-    return [...nav.querySelectorAll("a, button")]
+    // Toda la barra: desde el 2026-11-30 (ADR-0032) la campanita, «Publicar
+    // turno» y «Salir» van fuera de la nav, en la misma franja.
+    const barra = document.querySelector("header")!;
+    return [...barra.querySelectorAll("a, button")]
       .filter((el) => el.getBoundingClientRect().width > 0 && (el as HTMLElement).innerText.trim())
       .filter((el) => {
         const lh = parseFloat(getComputedStyle(el).lineHeight);
@@ -58,4 +60,25 @@ test("el header del comercio no se parte en tablet con un nombre largo", async (
     () => document.documentElement.scrollWidth - window.innerWidth
   );
   expect(overflow).toBeLessThanOrEqual(0);
+  // Y nada se sale de la barra por la derecha (los links no se achican).
+  const fuera = await page.evaluate(() =>
+    [...document.querySelectorAll("header a, header button")]
+      .filter((el) => el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().right > window.innerWidth - 24 + 1)
+      .map((el) => (el as HTMLElement).innerText || el.getAttribute("aria-label"))
+  );
+  expect(fuera).toEqual([]);
+  // Ni se montan: la nav no desborda sobre la campanita, «Publicar turno» y «Salir».
+  const desborde = await page.evaluate(() => {
+    const nav = document.querySelector('header nav[aria-label="Principal"]') as HTMLElement;
+    return nav.scrollWidth - nav.clientWidth;
+  });
+  expect(desborde).toBeLessThanOrEqual(0);
+  const cajas = await page.evaluate(() =>
+    [...document.querySelectorAll("header nav a, header > div > a, header > div > button, header > div > div")]
+      .map((el) => el.getBoundingClientRect())
+      .filter((r) => r.width > 0)
+      .map((r) => [r.left, r.right] as const)
+      .sort((a, b) => a[0] - b[0])
+  );
+  for (let i = 1; i < cajas.length; i++) expect(cajas[i][0]).toBeGreaterThanOrEqual(cajas[i - 1][1] - 0.5);
 });

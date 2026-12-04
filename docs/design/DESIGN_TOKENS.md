@@ -189,13 +189,25 @@ header**, así que el contenido se escapaba del marco que lo enmarca.
 | `/feed`, `/buscar`, `/shifts/new`, `/admin/support` | 1024 | 1024 |
 | `/terminos`, `/privacidad` | 672 | 672 (lectura) |
 
-**La regla, en una línea: el header es el marco y mide `--app-frame`
-(1024px); ninguna pantalla lo excede.**
+**La regla, en una línea: el contenido alinea con la barra de arriba.**
+
+> **Desde el 2026-11-30 ([ADR-0032](../adr/ADR-0032-la-app-en-la-compu-a-todo-el-ancho.md))**
+> la barra ya no mide 1024: es de borde a borde, con el contenido en una grilla de
+> 12 columnas, un margen lateral que crece con la pantalla (`--app-margen`: 16, 24,
+> 32, 40, 48 y 64 px en el celular, 768, 1024, 1280, 1440 y 1920) y un máximo de
+> 1792 px (`--app-ancho-max`); la clase `.app-ancho` aplica las dos cosas. Las
+> pantallas se pasan a la grilla de a grupos
+> ([`ESCRITORIO_PANTALLAS.md`](../planning/ESCRITORIO_PANTALLAS.md)); hasta su PR, una
+> pantalla sigue en su marco de 1024 (`--app-frame`), centrada bajo la barra. Lo de
+> abajo es la regla de la fase K, que sigue valiendo para esas pantallas.
 
 | Token | Valor | Cuándo |
 |---|---|---|
 | `--app-frame` | `64rem` (1024px) | Default de toda pantalla de app. Es el ancho del header, así que el contenido alinea con el logo |
 | `--app-reading` | `42rem` (672px) | Texto corrido largo (legales), donde la medida de línea pesa más que alinear |
+| `--app-margen` | 16 → 64 px según el corte | Margen lateral de la grilla de la compu (ADR-0032) |
+| `--app-ancho-max` | `112rem` (1792px) | Ancho máximo del contenido en la compu (ADR-0032) |
+| `--app-lista-mapa` | `460px` | La lista fija al lado del mapa (`/buscar`, `/map`, `/search`) |
 
 Se usan por las clases `.app-container` y `.app-container-reading`
 (`globals.css`), no escribiendo el `max-w-*` a mano.
@@ -213,8 +225,9 @@ pantallas eligiendo a mano, la séptima vuelve a elegir mal. Hay un test E2E
 
 ## 4. Reglas
 
-0. **Ninguna pantalla más ancha que `--app-frame`.** El header es el marco; el
-   contenido no se le escapa. Ver §3.bis.
+0. **El contenido alinea con la barra.** Una pantalla migrada usa la grilla de la
+   compu (`--app-margen`, `--app-ancho-max`); una no migrada, su marco de
+   `--app-frame`. Ver §3.bis y ADR-0032.
 1. **Ningún valor visual repetido sin token.** Un color, radio, sombra o
    duración que aparece dos veces se nombra.
 2. **Un valor, un nombre.** Dos tokens con el mismo valor son un bug

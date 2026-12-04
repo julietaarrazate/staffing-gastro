@@ -54,7 +54,7 @@ export function esPuedoIrYaRequerido(err: unknown): boolean {
 }
 
 /**
- * `POST /applications/shifts/{id}`: la única forma de postularse (ADR-0032).
+ * `POST /applications/shifts/{id}`: la única forma de postularse (ADR-0034).
  *
  * Quien llama ya preguntó «¿Podés ir a este turno?» si `shift.apply_commits`;
  * en ese caso se manda `{ puedo_ir_ya: true }` y el servidor GUARDA ese
@@ -89,4 +89,15 @@ export async function enviarPostulacion(opts: {
       reconocido = true;
     }
   }
+}
+
+/**
+ * El aviso de «ya te postulaste», igual en las cinco pantallas donde se puede
+ * postular (Inicio, Buscar, Mapa, Guardados y el detalle del turno). Primero
+ * el dato: a qué local fue y qué pasa ahora (voz de la app, 2026-11-28).
+ */
+export function postulacionEnviada(comercio: string | null | undefined): string {
+  return comercio
+    ? `Postulación enviada a ${comercio}. Te avisamos apenas responda.`
+    : "Postulación enviada. Te avisamos apenas el local responda.";
 }

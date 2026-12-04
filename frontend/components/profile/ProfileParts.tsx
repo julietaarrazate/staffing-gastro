@@ -14,7 +14,7 @@ import { ChevronLeftIcon, ChevronRightIcon, StarIcon } from "@/components/icons"
 
 export function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="px-1 text-xs font-semibold font-mono uppercase tracking-wide text-ink/40">
+    <p className="px-1 text-xs font-semibold font-mono uppercase tracking-wide text-ink-mute">
       {children}
     </p>
   );
@@ -26,7 +26,7 @@ export function SubpageHeader({ title }: { title: string }) {
     <>
       <Link
         href="/profile"
-        className="inline-flex items-center gap-1 text-sm font-semibold text-ink/50 hover:text-ink"
+        className="inline-flex items-center gap-1 text-sm font-semibold text-ink-mute hover:text-ink"
       >
         <ChevronLeftIcon size={16} /> Perfil
       </Link>
@@ -84,9 +84,10 @@ export function FilaSuave({
   );
 }
 
-/** Las cinco estrellas de una nota, en el azul de los links: el ámbar de
- * `StarRating` sumaba un segundo ámbar a la pantalla. Sólo se leen: la nota
- * va en `aria-label`. */
+/** Las cinco estrellas de una nota, en ámbar (`text-rating`, desde el
+ * 2026-11-28: las estrellas son uno de los lugares del ámbar en la captura de
+ * referencia de Julieta; antes iban en el azul de los links). Sólo se leen: la
+ * nota va en `aria-label`. */
 export function Estrellas({ valor, size = 16 }: { valor: number; size?: number }) {
   const llenas = Math.round(valor);
   return (
@@ -94,7 +95,7 @@ export function Estrellas({ valor, size = 16 }: { valor: number; size?: number }
       role="img"
       // La nota tal cual, no las estrellas llenas: 4,5 se dibuja con cinco.
       aria-label={`${formatDecimal1(valor).replace(",0", "")} de 5 estrellas`}
-      className="flex items-center gap-0.5 text-primary-text"
+      className="flex items-center gap-0.5 text-rating"
     >
       {[1, 2, 3, 4, 5].map((n) => (
         <StarIcon key={n} size={size} filled={n <= llenas} className={n <= llenas ? "" : "opacity-30"} />
@@ -209,40 +210,87 @@ export function SubpaginaSuave({
   title,
   bajada,
   ancha = false,
+  enBarra = false,
   lectura = false,
   formulario = false,
   volver = VOLVER_AL_PERFIL,
+  datos,
+  datosLabel,
   children,
 }: {
   title: string;
-  /** Una pantalla de lectura (un ticket de soporte): en la compu mide
-   *  `--app-reading`, el ancho de lectura del sistema. */
+  /** Una pantalla de lectura (soporte): en la compu, la columna de leer mide
+   *  640 px a la izquierda de la grilla. */
   lectura?: boolean;
-  /** Un formulario o una lista de ajustes: en la compu mide 640 px, el ancho de
-   *  lectura de un formulario (no se estira ni queda de celular). */
+  /** Un formulario o una lista de ajustes: en la compu, la columna mide 640 px
+   *  a la izquierda de la grilla (no centrada bajo un marco). */
   formulario?: boolean;
   /** A dónde lleva la vuelta del cielo; por defecto, al perfil. */
   volver?: { href: string; label: string };
+  /** Lo que va al costado en la compu (desde `lg`), sólo con `formulario` o
+   *  `lectura`: una ayuda corta o los datos del ticket. En el celular y la
+   *  tablet queda arriba de la columna principal. */
+  datos?: React.ReactNode;
+  /** El nombre del costado para los lectores de pantalla (es un landmark). */
+  datosLabel?: string;
   /** Una línea debajo del título, sobre el cielo. */
   bajada?: string;
-  /** Para una pantalla con grilla (Mi plan): en la compu ocupa el ancho de la app. */
+  /** Para una pantalla con grilla (Mi plan, Favoritos): desde `md` el cielo va
+   *  de borde a borde y la hoja mide la grilla de la compu (ADR-0032). */
   ancha?: boolean;
+  /** Una sección que ya está en la barra de arriba (Mi plan, Favoritos): en la
+   *  compu (desde `md`) el cielo no lleva la vuelta «‹», que sobra (ADR-0032,
+   *  revisión del 2026-11-30, R5). En el celular sigue. */
+  enBarra?: boolean;
   children: React.ReactNode;
 }) {
+  // ADR-0032: el formulario y la lectura pasan a la grilla de la compu (cielo
+  // de borde a borde, hoja de la grilla, 640 px a la izquierda y el costado a
+  // la derecha). El resto de las subpantallas siguen en su marco hasta su PR.
+  const grilla = formulario || lectura;
   return (
     <div
-      className={`estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))] md:px-4 md:pt-4 ${
-        ancha ? "md:max-w-2xl lg:max-w-5xl" : lectura ? "md:max-w-[var(--app-reading)]" : formulario ? "md:max-w-[40rem]" : "md:max-w-xl"
+      className={`estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col ${
+        ancha || grilla ? "pagina-compu md:min-h-0" : "md:min-h-[calc(100dvh-var(--chrome-top))] md:max-w-xl md:px-4 md:pt-4"
       }`}
     >
-      <div className="app-cielo cielo-limpio px-4 pb-12 pt-4 md:rounded-t-[28px] md:px-6 md:pt-5">
-        <Link href={volver.href} aria-label={volver.label} className="boton-vidrio h-11 w-11">
+      <div
+        className={`app-cielo cielo-limpio px-4 pb-12 pt-4 ${enBarra ? "md:pt-6" : "md:pt-5"} ${ancha || grilla ? "cielo-franja" : "md:rounded-t-[28px] md:px-6"}`}
+      >
+        <Link href={volver.href} aria-label={volver.label} className={`boton-vidrio h-11 w-11 ${enBarra ? "md:hidden!" : ""}`}>
           <ChevronLeftIcon size={18} />
         </Link>
-        <h1 className="titulo-pantalla mt-4 break-words">{title}</h1>
+        <h1 className={`titulo-pantalla mt-4 break-words ${enBarra ? "md:mt-0" : ""}`}>{title}</h1>
         {bajada && <p className="mt-1 break-words text-sm font-medium">{bajada}</p>}
       </div>
-      <div className="hoja -mt-7 flex-1 px-4 pb-8 pt-6 md:px-6">{children}</div>
+      {/* Mismo relleno de la hoja en las tres variantes (ADR-0032): 16 px en el
+          celular y 24 desde `md`. */}
+      <div
+        className={`hoja -mt-7 flex-1 px-4 pb-8 pt-6 md:px-6 ${ancha || grilla ? "md:flex-none hoja-grilla" : ""}`}
+      >
+        {grilla ? (
+          <div className="md:grid md:grid-cols-8 md:gap-6 lg:grid-cols-12 2xl:gap-8">
+            {/* El costado va primero en el DOM para que en el celular y la tablet
+                quede arriba, como siempre; desde `lg` se acomoda a la derecha. */}
+            {datos && (
+              <aside
+                aria-label={datosLabel}
+                className="min-w-0 md:col-span-8 md:max-w-[40rem] lg:col-span-4 lg:col-start-9 lg:row-start-1 lg:max-w-none"
+              >
+                {datos}
+              </aside>
+            )}
+            <div
+              data-testid="columna-principal"
+              className="min-w-0 md:col-span-8 md:max-w-[40rem] lg:col-span-7 lg:col-start-1 lg:row-start-1"
+            >
+              {children}
+            </div>
+          </div>
+        ) : (
+          children
+        )}
+      </div>
     </div>
   );
 }

@@ -247,13 +247,13 @@ _MAIL_PUBLICO = _RAIZ / "frontend" / "public" / "mail"
 
 
 @todas
-def test_el_logo_es_el_pinche_como_imagen_y_no_un_svg(nombre: str):
+def test_el_logo_es_el_icono_de_la_app_como_imagen_y_no_un_svg(nombre: str):
     """Gmail no muestra SVG: el logo va como PNG del sitio público, con `alt`
     para cuando el cliente bloquea las imágenes."""
     html = _PLANTILLAS[nombre]()
     assert "<svg" not in html, f"{nombre} lleva un SVG en línea: Gmail no lo muestra"
     logo = re.search(r'<img src="([^"]+/pinche\.png)"[^>]*>', html)
-    assert logo, f"{nombre} no lleva el pinche"
+    assert logo, f"{nombre} no lleva el ícono de la app (pinche.png)"
     assert 'alt="Oído"' in logo.group(0)
     palabra = re.search(r'<img src="([^"]+/oido\.png)"[^>]*>', html)
     assert palabra, f"{nombre} no lleva la palabra «oído» en el pie"

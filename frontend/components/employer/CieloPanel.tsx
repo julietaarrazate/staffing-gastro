@@ -31,9 +31,17 @@ function cualTurno(shift: Shift): string {
  * Es el cielo hondo mientras hay turnos en curso y el de día si no. Un solo
  * ámbar: «Elegir a quién va»; **sin acción pendiente no hay «Publicar turno»
  * acá** (queda el «+» de la barra), salvo en el Panel vacío (`vacio`: ningún
- * turno todavía), donde es la acción de la pantalla. `titulo` en `null`:
+ * turno todavía), donde es la acción de la pantalla; desde `md` ni ahí: el
+ * ámbar de «Publicar turno» está en la barra de arriba (ADR-0032). `titulo` en `null`:
  * todavía no se sabe (cargando, error o comercio sin perfil) y el cielo sólo
  * saluda.
+ *
+ * En la compu (ADR-0032, patrón «tablero»; revisión del 2026-11-30): el cielo
+ * lleva el título y la navegación de la pantalla, nada más. Desde `lg`, el
+ * título (del tamaño de `.titulo-pantalla`) va en 8 columnas con la tarjeta de
+ * elegir en las 4 de la derecha, y la tira de los siete días a lo ancho de las
+ * 12. El resumen de la semana es `employer/TarjetaSemana`, en la hoja, y el
+ * chip «Evento» se esconde desde `lg` (está en los atajos de la hoja).
  */
 export default function CieloPanel({
   nombre,
@@ -61,14 +69,20 @@ export default function CieloPanel({
 
   const chipEvento = conAcciones ? (
     // El área de toque llega a 44 px aunque el chip sea chico.
-    <Link href="/shifts/new-event" className="chip-vidrio relative shrink-0 before:absolute before:-inset-2 before:content-['']">
+    <Link href="/shifts/new-event" className="chip-vidrio relative shrink-0 before:absolute before:-inset-2 before:content-[''] lg:hidden!">
       <CalendarPlusIcon size={15} /> Evento
     </Link>
   ) : null;
   const filaDeEstado = (
     // En la compu el chip «Evento» va junto a «Marchando»: con el título en
     // la columna de la izquierda, pegado al borde quedaba flotando en el medio.
-    <div className="flex min-h-[32px] items-center justify-between gap-2 md:justify-start">
+    // Desde `lg` sin «Marchando» la fila queda vacía (el chip «Evento» pasa a
+    // los atajos de la hoja): no se dibuja, para que el título arranque arriba.
+    <div
+      className={`flex min-h-[32px] items-center justify-between gap-2 md:justify-start ${
+        resumen?.marchando ? "lg:mb-3" : "lg:hidden"
+      }`}
+    >
       {resumen?.marchando ? (
         <span className="chip-vidrio gap-2">
           <span aria-hidden className="pulso-cielo" />
@@ -85,7 +99,7 @@ export default function CieloPanel({
     <div
       data-testid="panel-cielo"
       data-cielo={hondo ? "hondo" : "dia"}
-      className={`cielo-de-pantalla panel-cielo app-cielo cielo-limpio px-5 pb-11 pt-4 md:rounded-t-[28px] md:px-6 md:pt-6 ${
+      className={`cielo-de-pantalla panel-cielo app-cielo cielo-limpio cielo-franja px-5 pb-11 pt-4 md:pt-6 ${
         hondo ? "cielo-hondo" : ""
       }`}
     >
@@ -95,25 +109,28 @@ export default function CieloPanel({
       <NubesCielo
         nubes={[
           { forma: "a", ancho: 230, pos: { right: -64, top: -58 }, className: "md:hidden" },
-          { forma: "a", ancho: 250, pos: { left: "30%", top: -74 }, className: "hidden md:block" },
+          { forma: "a", ancho: 250, pos: { left: "30%", top: -74 }, className: "hidden md:block lg:hidden" },
+          // Desde `lg` el título mide 32 px y llega más lejos: la nube, más a la derecha.
+          { forma: "a", ancho: 250, pos: { left: "45%", top: -74 }, className: "hidden lg:block" },
         ]}
       />
 
       {/* En el celular no hay encabezado: «oído» y la campanita van acá, sobre
           el cielo. En la compu están en la barra de arriba. */}
       <div className="mb-3 flex items-center justify-between md:hidden">
-        <Logo size={30} sobreCielo />
+        <Logo size={44} sobreCielo />
         <NotificationBell variante="vidrio" />
       </div>
 
+      <div className="min-w-0">
       {vacio && conAcciones ? (
-        <div className="md:max-w-md">
+        <div className="md:max-w-md lg:max-w-none">
           {filaDeEstado}
-          <p aria-hidden className="mt-3 break-words text-body font-semibold">
+          <p aria-hidden className="mt-3 break-words text-body font-semibold lg:mt-0">
             {hola}
           </p>
           <h1
-            className="mt-1 text-[min(2.25rem,9.5vw)] font-extrabold leading-none tracking-[-0.035em]"
+            className="panel-titulo-compu mt-1 text-[min(2.25rem,9.5vw)] font-extrabold leading-none tracking-[-0.035em]"
             data-testid="panel-titulo"
           >
             <span className="sr-only">{hola} </span>
@@ -123,7 +140,7 @@ export default function CieloPanel({
           <Link
             href="/shifts/new"
             data-tour="shifts-publish"
-            className="boton-relieve mt-4 flex min-h-[52px] items-center justify-center gap-1.5 bg-primary px-4 text-body font-bold text-night"
+            className="boton-relieve mt-4 flex min-h-[52px] items-center justify-center gap-1.5 bg-primary px-4 text-body font-bold text-night md:hidden"
           >
             <PlusIcon size={18} /> Publicar turno
           </Link>
@@ -131,14 +148,14 @@ export default function CieloPanel({
       ) : !titulo || !resumen ? (
         <>
           {filaDeEstado}
-          <h1 className="titulo-pantalla mt-3 break-words">{nombre ? `Hola, ${nombre}` : "Hola"}</h1>
+          <h1 className="titulo-pantalla mt-3 break-words lg:mt-0">{nombre ? `Hola, ${nombre}` : "Hola"}</h1>
         </>
       ) : (
-        <div className="md:grid md:grid-cols-2 md:items-end md:gap-10">
-          <div className="min-w-0">
+        <div className="md:grid md:grid-cols-2 md:items-end md:gap-10 lg:grid-cols-12 lg:gap-6 2xl:gap-8">
+          <div className="min-w-0 lg:col-span-8">
             {filaDeEstado}
-            <h1 className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1.5" data-testid="panel-titulo">
-              <span className="min-w-0 break-words text-[min(1.375rem,5.6vw)] font-semibold leading-tight tracking-tight">
+            <h1 className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 lg:mt-0" data-testid="panel-titulo">
+              <span className="panel-titulo-compu min-w-0 break-words text-[min(1.375rem,5.6vw)] font-semibold leading-tight tracking-tight">
                 {titulo.conSaludo ? `${hola} ` : ""}
                 {titulo.antes}
                 {titulo.destacado && (
@@ -162,7 +179,7 @@ export default function CieloPanel({
           </div>
 
           {(elegir || nadie) && (
-            <div className="mt-3 min-w-0 md:mt-0">
+            <div className="mt-3 min-w-0 md:mt-0 lg:col-span-4">
               {elegir && (
                 <div className="panel-vidrio flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="panel-elegir">
                   <div className="min-w-[min(100%,10rem)] flex-1">
@@ -189,7 +206,8 @@ export default function CieloPanel({
           )}
         </div>
       )}
-      {tira && <div className="mt-4">{tira}</div>}
+      {tira && <div className="mt-4 lg:mt-6">{tira}</div>}
+      </div>
     </div>
   );
 }

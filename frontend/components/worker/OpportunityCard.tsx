@@ -32,6 +32,7 @@ export default function OpportunityCard({
   ofrecido = false,
   shareable = false,
   acento = true,
+  compacta = false,
   preview = false,
   href,
 }: {
@@ -63,6 +64,10 @@ export default function OpportunityCard({
    *  primera tarjeta lo lleva (un solo ámbar por pantalla, como en `/buscar`):
    *  las demás pasan `acento={false}` y van en azul hondo (`.boton-hondo`). */
   acento?: boolean;
+  /** La tarjeta baja de la compu (ADR-0032, Inicio en grilla): una banda de
+   *  cielo de 112 px con el local y guardar, y el puesto en letra de título
+   *  debajo, junto al pago. Sólo la pasa la grilla de `/feed` desde `md`. */
+  compacta?: boolean;
   /** Como imagen (la landing): el puesto va como texto y no como `h2`, y el
    *  comercio sin link, así los buscadores no leen títulos ni links de un
    *  turno de ejemplo. */
@@ -135,7 +140,12 @@ export default function OpportunityCard({
           la fila "1 persona") y a 31% quedaba un hueco blanco de ~300px entre
           el horario y "Cómo llegar". El `min-h` y el flex en flujo de abajo
           siguen evitando que los bloques del banner se pisen. */}
-      <div data-hero className="relative flex h-[42%] min-h-[148px] shrink-0 flex-col justify-between overflow-hidden">
+      <div
+        data-hero
+        className={`relative flex shrink-0 flex-col justify-between overflow-hidden ${
+          compacta ? "h-28" : "h-[42%] min-h-[148px]"
+        }`}
+      >
         {hasPhoto ? (
           <img
             src={cldThumb(heroPhoto, 800)}
@@ -149,7 +159,12 @@ export default function OpportunityCard({
           // Banner sin foto: el cielo (ADR-0028, 2026-11-19; Julieta no quería
           // el bloque de color plano por rubro). El ícono del rubro va en un
           // círculo de vidrio y la nube cambia según el turno.
-          <PortadaCielo id={shift.id} Icon={Icon} iconoEn="centro-izq" nubeEn="medio" />
+          <PortadaCielo
+            id={shift.id}
+            Icon={Icon}
+            iconoEn={compacta ? "ninguno" : "centro-izq"}
+            nubeEn={compacta ? "abajo" : "medio"}
+          />
         )}
         {/* Velo para legibilidad del texto sobre la foto */}
         {hasPhoto && (
@@ -175,10 +190,17 @@ export default function OpportunityCard({
               >
                 <Avatar src={shift.company_logo_url} name={shift.company_name ?? "Local"} size="sm" />
                 <span className="truncate text-sm font-bold text-ink">{shift.company_name ?? "Local"}</span>
+                {/* En la tarjeta baja el sello (ADR-0011) es el escudo junto al nombre. */}
+                {compacta && shift.company_verified && (
+                  <span title="Comercio verificado" className="flex shrink-0">
+                    <ShieldIcon size={14} className="text-cielo-text" aria-hidden />
+                    <span className="sr-only">Comercio verificado</span>
+                  </span>
+                )}
               </Link>
             )}
             {/* ADR-0011: el mismo sello que `ShiftCard`; el dato ya viaja. */}
-            {shift.company_verified && (
+            {shift.company_verified && !compacta && (
               <Badge tone="trust" icon={<ShieldIcon size={11} />} className="shadow-sm">
                 Comercio verificado
               </Badge>
@@ -197,24 +219,26 @@ export default function OpportunityCard({
         </div>
 
         {/* Bottom: puesto + ubicación. `line-clamp-2` tope al título (algunos
-            rubros, "Personal de eventos"/"Ayudante de cocina", ya ocupan 2
-            líneas en columnas angostas) para que nunca crezca más de lo que
-            el hero tiene reservado. */}
-        <div className="relative px-5 pb-4">
-          {/* Blanco sobre la foto con velo y sobre los tonos profundos; sobre
-              el color de marca, `on-brand` (ver `heroInk`). */}
-          <Title className={`line-clamp-2 font-display text-h1 font-medium ${ink.strong}`}>
-            {SKILL_LABELS[shift.position]}
-          </Title>
-          <p className={`mt-1 inline-flex items-center gap-1.5 text-sm font-medium ${ink.soft}`}>
-            <MapPinIcon size={15} />
-            {shift.city ?? "Ubicación a confirmar"}
-            {/* Al 85% y no al 70%: sobre el degradé violeta que probó la landing
-                el 70% daba 3,98:1 (medido con píxeles a 390 y 1440px); al
-                85%, 5,1. */}
-            {distanceKm != null && <span className={ink.softer}>· a {formatDistance(distanceKm)}</span>}
-          </p>
-        </div>
+              rubros, "Personal de eventos"/"Ayudante de cocina", ya ocupan 2
+              líneas en columnas angostas) para que nunca crezca más de lo que
+              el hero tiene reservado. */}
+        {!compacta && (
+          <div className="relative px-5 pb-4">
+            {/* Blanco sobre la foto con velo y sobre los tonos profundos; sobre
+                el color de marca, `on-brand` (ver `heroInk`). */}
+            <Title className={`line-clamp-2 font-display text-h1 font-medium ${ink.strong}`}>
+              {SKILL_LABELS[shift.position]}
+            </Title>
+            <p className={`mt-1 inline-flex items-center gap-1.5 text-sm font-medium ${ink.soft}`}>
+              <MapPinIcon size={15} />
+              {shift.city ?? "Ubicación a confirmar"}
+              {/* Al 85% y no al 70%: sobre el degradé violeta que probó la landing
+                  el 70% daba 3,98:1 (medido con píxeles a 390 y 1440px); al
+                  85%, 5,1. */}
+              {distanceKm != null && <span className={ink.softer}>· a {formatDistance(distanceKm)}</span>}
+            </p>
+          </div>
+          )}
       </div>
 
       {/* Cuerpo: ya no compite con el hero por el alto (el hero ahora es fijo,
@@ -248,6 +272,25 @@ export default function OpportunityCard({
           antes de la acción —ahí se lee como respiro— y no partiendo al medio
           el contenido, que es lo que lo hace ver como un error de layout. */}
       <div className="flex flex-1 flex-col gap-2.5 overflow-y-auto px-5 pb-5 pt-3 touch-pan-y md:overflow-visible">
+        {compacta && (
+          <div className="flex items-center gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-chip)] bg-cielo-tint text-cielo-text">
+              <Icon size={22} />
+            </span>
+            <div className="min-w-0">
+              <Title className="line-clamp-2 font-display text-h1 font-medium leading-tight text-ink">
+                {SKILL_LABELS[shift.position]}
+              </Title>
+              <p className="mt-0.5 flex items-center gap-1.5 text-sm font-medium text-ink-soft">
+                <MapPinIcon size={15} className="shrink-0" />
+                <span className="min-w-0 truncate">
+                  {shift.city ?? "Ubicación a confirmar"}
+                  {distanceKm != null && ` · a ${formatDistance(distanceKm)}`}
+                </span>
+              </p>
+            </div>
+          </div>
+        )}
         {/* Pago y horario (DS v5.0): el monto en el mismo formato que el
             home y el detalle ("$38.000"), con el pago por hora al lado —
             los turnos duran distinto, y el total solo engaña (ADR-0012) —; y
@@ -260,7 +303,7 @@ export default function OpportunityCard({
             tenía dos ámbares compitiendo. Mismo criterio que `ShiftCard` desde
             la fase N; el tamaño (`text-price`) es lo que lo hace dominar. */}
         <div>
-          <p className="text-label font-bold uppercase tracking-wide text-ink/40">Pago</p>
+          <p className={`text-label font-bold uppercase tracking-wide text-ink-mute ${compacta ? "sr-only" : ""}`}>Pago</p>
           <p className="text-price font-extrabold tracking-tight text-ink">
             {pay.amount}
             {pay.suffix && (
@@ -270,10 +313,10 @@ export default function OpportunityCard({
           {/* Turno reofrecido (U080): el número ya es por hora; la línea dice
               por qué. En los demás, el pago por hora de siempre. */}
           {pay.note ? (
-            <p className="text-xs font-medium text-ink/60">{pay.note}</p>
+            <p className="text-xs font-medium text-ink-soft">{pay.note}</p>
           ) : (
             perHour && (
-              <p className="text-xs font-medium text-ink/50">
+              <p className="text-xs font-medium text-ink-mute">
                 ≈ {formatMoney(perHour, shift.currency)} por hora
               </p>
             )
@@ -282,11 +325,11 @@ export default function OpportunityCard({
 
         <div className="space-y-1.5 text-body text-ink/80">
           <p className="flex items-center gap-2">
-            <ClockIcon size={18} className="shrink-0 text-ink/35" />
+            <ClockIcon size={18} className="shrink-0 text-ink-mute" />
             <span>
               {formatShiftWhenLive(shift)}
               {minutes != null && pay.kind !== "por_hora" && (
-                <span className="text-ink/45"> · {formatDuration(minutes)}</span>
+                <span className="text-ink-mute"> · {formatDuration(minutes)}</span>
               )}
             </span>
           </p>
@@ -295,6 +338,7 @@ export default function OpportunityCard({
         {/* Qué incluye: los mismos chips que el detalle del turno. */}
         {(shift.tips || shift.meal || shift.dress_code) && (
           <div className="flex flex-wrap gap-1.5">
+
             {shift.tips && <span className="rounded-full bg-surface px-2.5 py-1 text-xs font-semibold text-ink/70">Propinas</span>}
             {shift.meal && <span className="rounded-full bg-surface px-2.5 py-1 text-xs font-semibold text-ink/70">Comida del personal</span>}
             {shift.dress_code && (
@@ -319,7 +363,7 @@ export default function OpportunityCard({
               por el que el "Compartir por WhatsApp" de 2026-08-16 se había
               sacado de esta tarjeta era justamente que empujaba "Cómo llegar"
               fuera de vista. */}
-          {(hasDirections || shareable) && (
+          {(hasDirections || shareable) && !compacta && (
             <div className="flex gap-2">
               {hasDirections && (
                 <button
@@ -368,6 +412,40 @@ export default function OpportunityCard({
                   className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-card text-danger-text disabled:opacity-50"
                 >
                   <CloseIcon size={18} />
+                </button>
+              )}
+              {/* La tarjeta baja de la compu no lleva la fila de «Cómo llegar» y
+                  «Compartir»: van como dos teclas de ícono en esta fila. */}
+              {compacta && hasDirections && (
+                <button
+                  type="button"
+                  aria-label="Cómo llegar"
+                  title="Cómo llegar"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    window.open(
+                      `https://www.google.com/maps/dir/?api=1&destination=${shift.latitude},${shift.longitude}`,
+                      "_blank",
+                      "noopener,noreferrer"
+                    );
+                  }}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-card text-ink/80"
+                >
+                  <RouteIcon size={18} />
+                </button>
+              )}
+              {compacta && shareable && (
+                <button
+                  type="button"
+                  aria-label="Compartir"
+                  title="Compartir"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    shareShift(shift, `${window.location.origin}/turno/${shift.id}`);
+                  }}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-card text-ink/80"
+                >
+                  <ShareIcon size={18} />
                 </button>
               )}
               {onApply &&

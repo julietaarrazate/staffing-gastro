@@ -212,5 +212,12 @@ test("en compu el título del cielo queda alineado con la columna de las pregunt
   const o = (await page.getByRole("radio", { name: "Dueño o dueña" }).boundingBox())!;
   // Mismo borde izquierdo (±4 px: la opción tiene su propio borde) y no pegado al costado.
   expect(Math.abs(t.x - o.x)).toBeLessThanOrEqual(4);
-  expect(t.x).toBeGreaterThan(300);
+  // ADR-0032: la columna arranca en el borde de la grilla (48 px a 1440) y
+  // mide el ancho de lectura, 640 px; no queda centrada.
+  expect(t.x).toBeGreaterThanOrEqual(46);
+  expect(t.x).toBeLessThanOrEqual(52);
+  expect(o.width).toBeLessThanOrEqual(641);
+  const siguiente = (await page.getByRole("button", { name: "Siguiente" }).boundingBox())!;
+  expect(Math.abs(siguiente.x - o.x)).toBeLessThanOrEqual(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });

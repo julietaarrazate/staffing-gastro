@@ -21,7 +21,10 @@ describe("textos del carril urgente", () => {
       detalle: "Si te aceptan, queda confirmado.",
     });
     expect(estadoPostulado(false).titulo).toBe("Ya te postulaste");
-    expect(avisoPostulacion({ apply_commits: false })).toBe("¡Te postulaste! El comercio ya te puede ver");
+    expect(avisoPostulacion({ apply_commits: false }, "Bar Palermo")).toBe(
+      "Postulación enviada a Bar Palermo. Te avisamos apenas responda."
+    );
+    expect(avisoPostulacion({ apply_commits: true }, "Bar Palermo")).toContain("Te ofreciste");
   });
 });
 

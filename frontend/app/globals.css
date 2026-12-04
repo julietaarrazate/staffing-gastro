@@ -47,6 +47,19 @@
   --app-frame: 64rem; /* 1024px — el marco: header y contenido comparten ancho */
   --app-reading: 42rem; /* 672px — lectura larga (legales), medida de línea */
 
+  /* La compu a todo el ancho (ADR-0032, 2026-11-30). La barra, el cielo y el
+   * mapa van de borde a borde; lo de adentro se alinea a una grilla con este
+   * margen lateral, que crece con la pantalla (24 en tablet, 32 a 1024, 40 a
+   * 1280, 48 a 1440 y 64 a 1920), y con un ancho máximo de contenido de
+   * 1792 px (lo que queda a 1920 con 64 de cada lado). `.app-ancho` lo aplica.
+   * `--app-frame` sigue siendo el marco de las pantallas que todavía no se
+   * migraron (ver ESCRITORIO_PANTALLAS.md). */
+  --app-margen: 1rem;
+  --app-ancho-max: 112rem;
+  /* La lista fija al lado del mapa (`/buscar`, `/map`, `/search`), decidida
+   * por Julieta el 2026-11-26. */
+  --app-lista-mapa: 460px;
+
   /* Sombras suaves: las cards flotan, nunca sombras pesadas. Con el lienzo
    * blanco (pivot 2026-09-20) la tarjeta ya no contrasta por color contra el
    * crema, así que la elevación la sostienen la hairline + estas sombras. Dos
@@ -119,6 +132,12 @@
 /* Colores de marca: registrados como tokens de Tailwind v4 (generan
  * utilidades bg-primary, text-secondary, ring-danger, etc.). */
 @theme {
+  /* Los cortes de la compu (ADR-0032, 2026-11-30): `2xl` pasa de 1536 a
+     1440 px (nadie lo usaba) y se suma `3xl` a 1920 px. `md`, `lg` y `xl`
+     quedan como en Tailwind (768, 1024, 1280). */
+  --breakpoint-2xl: 90rem;
+  --breakpoint-3xl: 120rem;
+
   /* CORAL de marca (board v5.0). Reemplaza el ámbar #d97706. Es el relleno del
      botón principal, el pin activo del mapa, el badge "Urgente". Como relleno
      va con texto BLANCO (board: "Botón principal" es coral con label claro):
@@ -153,14 +172,12 @@
   --color-accent: #a78bfa;
   --color-accent-tint: #ede9fe; /* superficie pálida del acento */
   --color-accent-text: #6d47d9; /* violeta como texto sobre claro (AA) */
-  /* Estrella de calificación (auditoría de colores crudos, rediseño 2026-09):
-     mismo `amber-400` de Tailwind que ya usaban por igual StarRating,
-     Rating, WorkerGameCard y WorkerMarker — se formaliza como token en vez
-     de 4 clases crudas idénticas. No es un acento de marca (no compite con
-     naranja/manteca/cielo): es la convención universal de "estrella
-     dorada" para una calificación, ninguna tinta de la paleta cálida la
-     reemplaza sin perder legibilidad como rating. */
-  --color-rating: #fbbf24;
+  /* Estrella de calificación (token desde la auditoría de colores crudos de
+     2026-09; era el `amber-400` #fbbf24, que la landing conserva). Desde el
+     2026-11-28 es el ámbar de la marca, #d97706 (3,2 sobre blanco; un gráfico
+     pide 3): las estrellas son uno de los lugares fijos del ámbar
+     (docs/design-system/marca-hoy.md, regla 2), con `Estrellas` del Perfil. */
+  --color-rating: #d97706;
   --color-ink: #111111; /* Text/Primary (board v5.0) — genera text-ink, bg-ink, etc. */
   /* Text/Secondary y Text/Muted del board (#4B5563 / #7C8A9A). Generan
      text-ink-soft / text-ink-mute. Conviven con los usos existentes de
@@ -617,6 +634,16 @@
   color: color-mix(in srgb, var(--color-ink) 70%, transparent);
 }
 
+/* La landing y `/historia` (siempre claras, con `data-theme="light"` en su
+   raíz) conservan la tinta negra y la estrella dorada: el azul marino y las
+   estrellas ámbar son de la app (2026-11-28).
+   Pesa más que `:root[data-theme="dark"] [data-theme="light"]`. */
+:root .estilo-relieve.estilo-relieve[data-theme="light"] {
+  --foreground: #111111;
+  --color-ink: #111111;
+  --color-rating: #fbbf24;
+}
+
 /* Forzado a claro: los tokens de :root ya son claros; sólo hay que asegurar
    que el navegador pinte controles nativos (scrollbars, inputs) en claro. */
 :root[data-theme="light"] {
@@ -713,7 +740,14 @@
   /* Lienzo casi blanco y frío (2026-10-19), como la landing; era el gris
      #f3f3f3. Las tarjetas blancas se despegan por la hairline y la sombra. */
   --background: #f8fbfc;
-  --foreground: #111111;
+  /* La letra de la app es azul marino, la tinta del cielo (Julieta,
+     2026-11-28: «tarjetas claras con letra azul marino»; era el negro
+     #111111). 11,9 sobre blanco. La landing conserva el negro
+     (`.estilo-relieve`, más arriba). Este bloque va después del de «claro
+     forzado en un subárbol», así que en un `data-theme="light"` dentro del
+     oscuro (el encabezado de la encuesta) también manda el azul marino. */
+  --foreground: #0f3a5b;
+  --color-ink: #0f3a5b;
   --line: #deecf0;
   --color-line: #deecf0;
   --color-surface: #e5eef1;
@@ -745,7 +779,7 @@
   /* El mapa chico (components/MiniMap.tsx): un dibujo del barrio con los
      colores de siempre de un mapa (gris claro, avenidas amarillas, plazas
      verdes), elegido por Julieta el 2026-11-19 sobre una versión celeste. El
-     local va en azul hondo con relieve. Es papel claro también de noche,
+     local va en ámbar con relieve. Es papel claro también de noche,
      como la comanda donde va: estos tokens no cambian con el tema. El
      amarillo pálido de las avenidas es el de un mapa, no el ámbar de las
      acciones: no cuenta para «un solo ámbar por pantalla». */
@@ -757,8 +791,12 @@
   --mapa-avenida: #fde7a6;
   --mapa-borde-avenida: #e9c56a;
   --mapa-rotulo: #5f6368;
-  --mapa-local: #1c5478;
-  --mapa-local-relieve: #0f3a5b;
+  /* El local: ámbar con relieve (2026-11-28, el pin del mapa de la captura
+     de referencia de Julieta; era azul hondo). Su etiqueta sigue en azul
+     hondo, que se lee como texto (`--mapa-local-tinta`). */
+  --mapa-local: #d97706;
+  --mapa-local-relieve: #b45309;
+  --mapa-local-tinta: #1c5478;
   --mapa-papel: #ffffff;
   --mapa-etiqueta-borde: rgb(28 84 120 / 0.35);
   --mapa-credito-fondo: rgb(255 255 255 / 0.75);
@@ -956,6 +994,40 @@ input[data-foco-contenedor]:focus-visible {
   margin-inline: auto;
   width: 100%;
   max-width: var(--app-frame);
+}
+/* El ancho de la compu (ADR-0032): de borde a borde con el margen de la
+ * grilla, y centrado en un monitor más ancho que 1920. */
+@media (min-width: 768px) {
+  :root {
+    --app-margen: 1.5rem;
+  }
+}
+@media (min-width: 1024px) {
+  :root {
+    --app-margen: 2rem;
+  }
+}
+@media (min-width: 1280px) {
+  :root {
+    --app-margen: 2.5rem;
+  }
+}
+@media (min-width: 1440px) {
+  :root {
+    --app-margen: 3rem;
+  }
+}
+@media (min-width: 1920px) {
+  :root {
+    --app-margen: 4rem;
+  }
+}
+.app-ancho {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(var(--app-ancho-max) + 2 * var(--app-margen));
+  margin-inline: auto;
+  padding-inline: var(--app-margen);
 }
 /* Lectura larga (legales, textos corridos): una medida de línea cómoda pesa
  * más que alinear con el marco. */
@@ -1189,7 +1261,7 @@ body:has([data-landing]) main {
   border-radius: 4px;
   background: var(--mapa-papel);
   box-shadow: 0 0 0 1px var(--mapa-etiqueta-borde);
-  color: var(--mapa-local);
+  color: var(--mapa-local-tinta);
   font-size: 11px;
   font-weight: 600;
   line-height: 1.35;
@@ -1403,6 +1475,18 @@ body:has([data-landing]) main {
   width: 150px;
   transform: rotate(-8deg);
   pointer-events: none;
+}
+/* En la compu (ADR-0032) la hoja arranca justo debajo de la barra de 64 px: la
+   cinta asoma menos sobre su borde para no meterse debajo de la barra. */
+@media (min-width: 1024px) {
+  .cinta-oido {
+    top: -6px;
+  }
+  /* Ahí la cinta ocupa la franja donde arranca el título: un puesto largo
+     («Personal de eventos») quedaba debajo. El título le deja su lugar. */
+  .cinta-oido ~ div .titulo-pantalla {
+    padding-right: 150px;
+  }
 }
 .cinta-oido-pega {
   animation: cintaOidoPega 0.55s cubic-bezier(0.2, 1.4, 0.4, 1) both;
@@ -2523,6 +2607,21 @@ body:has([data-landing]) main {
     padding-inline: max(32px, calc((100% - 544px) / 2 - var(--l-margen)));
   }
 }
+/* ADR-0032, desde `lg`: el texto del cielo y la columna de las preguntas (y
+   la fila de «Atrás» / «Siguiente») arrancan en el borde de la grilla
+   (`--app-borde`) y la columna mide el ancho de lectura, 640 px, en vez de
+   quedar centrada. El cielo tiene su propio margen (`--l-margen`), que se
+   descuenta del relleno para que el título y las opciones queden en el mismo x. */
+@media (min-width: 1024px) {
+  .encuesta-cielo {
+    padding-inline: calc(var(--app-borde) - var(--l-margen));
+  }
+  .encuesta-columna {
+    max-width: 40rem;
+    margin-inline: var(--app-borde) auto;
+    padding-inline: 0;
+  }
+}
 /* «Para trabajar»: la noche azul de la app, en un panel. */
 .landing-noche {
   margin: var(--l-margen) var(--l-margen) 0;
@@ -3113,6 +3212,41 @@ body:has([data-landing]) main {
     border-radius: 28px;
   }
 }
+/* ===== La grilla de la compu en cada pantalla (ADR-0032, 2026-11-30) =====
+   Tres piezas para pasar una pantalla del marco de 1024 px a la grilla, sólo
+   desde `md` (el celular no cambia):
+   - `.pagina-compu` en la raíz: suelta el `max-width` y el relleno del marco;
+   - `.cielo-franja` en el cielo: de borde a borde, sin esquinas, con lo de
+     adentro alineado a la grilla y aire abajo para que suba la hoja;
+   - `.hoja-grilla` en la hoja: mide el ancho de la grilla (margen de la
+     pantalla, máximo 1792 px) y es alta como su contenido, con las cuatro
+     esquinas redondas y aire abajo (un vacío no flota en una hoja enorme).
+   `--app-borde` es la distancia del borde a la grilla. Va con `%` y no con
+   `vw` (que cuenta la barra de desplazamiento): se resuelve donde se usa, así
+   que vale en el relleno o el margen de un bloque del ancho de la pantalla. */
+:root {
+  --app-borde: max(var(--app-margen), calc((100% - var(--app-ancho-max)) / 2));
+}
+@media screen and (min-width: 768px) {
+  :root .pagina-compu {
+    width: 100%;
+    max-width: none;
+    margin-inline: 0;
+    padding-inline: 0;
+    padding-top: 0;
+  }
+  :root .cielo-franja {
+    border-radius: 0;
+    padding-inline: var(--app-borde);
+    padding-bottom: 56px;
+  }
+  :root .hoja-grilla {
+    margin-inline: var(--app-borde);
+    margin-top: -32px;
+    margin-bottom: 32px;
+    border-radius: 28px;
+  }
+}
 /* El título de la pantalla en letra normal, grande y negrita (la brocha
    queda para la marca). Toma el color de donde va (la tinta del cielo). */
 .titulo-pantalla {
@@ -3120,6 +3254,24 @@ body:has([data-landing]) main {
   font-weight: 800;
   line-height: 1.1;
   letter-spacing: -0.02em;
+}
+/* El «oído» del encabezado sobre el cielo (`Logo sobreCielo`): la cara crema
+   de la letra fileteada (`#fff9dc` → `#f2dc9a`), con el borde y el relieve en
+   azul hondo, para que se lea sobre el celeste (Julieta, 2026-11-28, con su
+   captura de referencia; antes iba plano en la tinta del cielo). El crema
+   sigue viviendo sólo adentro de la letra. Sobre blanco (la barra de la
+   compu) la palabra sigue plana en azul hondo. Va a 44 (41 px de letra),
+   como en la referencia: a 30 se leía como una etiqueta y el trazo crema se
+   perdía en el celeste. */
+.marca-crema {
+  color: #fff9dc;
+  background: linear-gradient(180deg, #fff9dc 35%, #f2dc9a);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  /* Borde y relieve en `em`: acompañan el tamaño (1,4 y 2 px a 41 px). */
+  -webkit-text-stroke: 0.035em #14456a;
+  filter: drop-shadow(0.05em 0.05em 0 #0f3a5b);
 }
 /* El botón redondo de vidrio sobre el cielo (volver). */
 .boton-vidrio {
@@ -3424,12 +3576,14 @@ body:has([data-landing]) main {
   font-size: 13px;
   font-weight: 600;
 }
-.chip-vidrio {
+.chip-vidrio,
+.tarjeta-proximo {
   background: rgba(255, 255, 255, 0.62);
   color: var(--app-cielo-tinta);
   backdrop-filter: blur(6px);
 }
-:root[data-theme="dark"] .chip-vidrio {
+:root[data-theme="dark"] .chip-vidrio,
+:root[data-theme="dark"] .tarjeta-proximo {
   background: rgba(255, 255, 255, 0.1);
   color: #e6eef4;
 }
@@ -3440,6 +3594,7 @@ body:has([data-landing]) main {
    claro arriba, sólo en la dirección suave. De noche, más tenues. */
 :root .campo-vidrio,
 :root .chip-vidrio,
+:root .tarjeta-proximo,
 :root .boton-vidrio {
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.4),
@@ -3447,6 +3602,7 @@ body:has([data-landing]) main {
 }
 :root:root[data-theme="dark"] .campo-vidrio,
 :root:root[data-theme="dark"] .chip-vidrio,
+:root:root[data-theme="dark"] .tarjeta-proximo,
 :root:root[data-theme="dark"] .boton-vidrio {
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.12),
@@ -3488,9 +3644,11 @@ body:has([data-landing]) main {
    para ganarles en cualquier tema. */
 .app-cielo.cielo-hondo .chip-vidrio,
 .app-cielo.cielo-hondo .chip-vidrio.chip-disponible,
+.app-cielo.cielo-hondo .tarjeta-proximo,
 .app-cielo.cielo-hondo .boton-vidrio,
 .app-cielo.cielo-hondo .campo-vidrio,
 :root[data-theme="dark"] .app-cielo.cielo-hondo .chip-vidrio,
+:root[data-theme="dark"] .app-cielo.cielo-hondo .tarjeta-proximo,
 :root[data-theme="dark"] .app-cielo.cielo-hondo .boton-vidrio,
 :root[data-theme="dark"] .app-cielo.cielo-hondo .campo-vidrio {
   background:
@@ -3506,6 +3664,29 @@ body:has([data-landing]) main {
    trazo en el ámbar de marca, que sumaba un segundo ámbar a la pantalla. En la
    dirección suave va en el azul de los links (`primary-text`). Fuera de ella no
    cambia. */
+/* Los dibujos de los vacíos (`ui/DibujoAlmanaque`, 2026-11-28): la hoja en la
+   tecla, el trazo en la tinta, la franja celeste y los acentos en el ámbar del
+   botón. De noche, la hoja es la tecla oscura y el trazo, celeste. */
+:root {
+  --dibujo-papel: #ffffff;
+  --dibujo-tinta: #0f3a5b;
+  --dibujo-cielo: #c4e3ed;
+  --dibujo-ambar: #e58e0f;
+}
+:root[data-theme="dark"] {
+  --dibujo-papel: #1d2833;
+  --dibujo-tinta: #9ac9e7;
+  --dibujo-cielo: rgba(154, 201, 231, 0.22);
+  --dibujo-ambar: #f6a92a;
+}
+.vacio-semana {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 0 8px;
+  text-align: center;
+}
 :root .empty-state-icono svg [stroke]:not([stroke="none"]) {
   stroke: var(--color-primary-text);
 }
@@ -3514,6 +3695,20 @@ body:has([data-landing]) main {
 /* Un chip que filtra (`/buscar`): de vidrio sobre el cielo o suave en la
    hoja, con 44 px de alto (lo que se toca). El elegido va en azul hondo, con
    letra blanca (5,2 sobre el tono más claro), también de noche. */
+/* El ícono de «Urgentes» y «Mejores pagos» (Buscar turnos), en ámbar como en la
+   captura de referencia de Julieta (2026-11-28); con el chip prendido (azul
+   hondo) toma la letra del chip. */
+.chip-icono-ambar {
+  /* #b45309: 4,5 sobre el relleno del chip (#e5eef1); el #d97706 daba 2,7. */
+  color: #b45309;
+}
+:root[data-theme="dark"] .chip-icono-ambar {
+  color: #f6a92a;
+}
+[aria-pressed="true"] > .chip-icono-ambar,
+[aria-checked="true"] > .chip-icono-ambar {
+  color: inherit;
+}
 .chip-filtro {
   flex: none;
   min-height: 44px;
@@ -3783,6 +3978,1062 @@ body:has([data-landing]) main {
   background: var(--suave-campo);
   box-shadow: none;
 }
+/* El Panel en la compu (ADR-0032, patrón «tablero»). La tarjeta «Esta semana»
+   del cielo es `.panel-vidrio`; acá, lo de la hoja. */
+@media (min-width: 768px) {
+  /* El vacío compacto: el dibujo al lado de la frase, alineado a la izquierda
+     de su columna (no flotando en el medio). */
+  :root .vacio-semana-compu {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 20px;
+    padding: 8px 0 0;
+    text-align: left;
+  }
+  /* Sólo el dibujo (hijo directo): con `svg` a secas el «+» de «Publicar
+     turno» del vacío también medía 112 px (visto el 2026-11-30). */
+  :root .vacio-semana-compu > svg {
+    flex: none;
+    width: 112px;
+    height: auto;
+  }
+  /* «Para atender»: una fila por turno con postulantes por elegir. */
+  :root .fila-atender {
+    display: flex;
+    min-height: 56px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 8px 12px;
+    border-radius: 14px;
+  }
+  :root .fila-atender:hover {
+    background: var(--suave-campo);
+  }
+  /* Los atajos: teclas suaves, una al lado de la otra. */
+  :root .atajo-tecla {
+    display: flex;
+    min-height: 52px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 8px 12px;
+    font-size: var(--text-fila);
+    font-weight: 700;
+    color: var(--color-ink);
+    text-align: center;
+  }
+  :root .atajo-tecla:hover {
+    background: var(--suave-campo);
+  }
+}
+/* Revisión del 2026-11-30 (ADR-0032, Julieta: «mal distribuidas»): desde
+   `lg` el título del cielo mide lo mismo que el de las demás pantallas
+   (`.titulo-pantalla`), y el vacío se compone en su columna de 8: centrado,
+   con aire arriba y abajo, el dibujo grande, el título, la frase y las
+   acciones. En tablet sigue el vacío compacto. */
+@media (min-width: 1024px) {
+  :root .panel-titulo-compu {
+    font-size: var(--text-pantalla);
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+  }
+  :root .vacio-compuesto {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    padding: 64px 0;
+    text-align: center;
+  }
+  :root .vacio-compuesto > svg {
+    width: 120px;
+  }
+  :root .vacio-compuesto .vacio-titulo {
+    font-size: 1.125rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+  :root .vacio-compuesto p {
+    margin-inline: auto;
+  }
+}
+
+/* ===== La compu en tarjetas (ADR-0033, 2026-12-01) =====
+   Desde `lg` (1024 px) la pantalla es un lienzo y todo va en tarjetas de una
+   sola familia (maqueta `docs/design-system/propuestas/compu-tarjetas/panel.html`).
+   Arranca con el Panel; las demás pantallas las suman cuando migran.
+   - `--cielo-difuso`: el celeste del cielo que entra desde arriba a la derecha
+     y se apaga hacia el texto. Sólo en la tarjeta protagonista y en la del
+     asistente. Son los tres celestes del cielo (`--app-cielo-0/1/2`); de noche,
+     el azul hondo y el celeste tenues sobre la tarjeta noche.
+   - La letra de la compu es la noche azul (`#0d131a`): se lee como negro y no
+     suma un color. El azul marino queda en el celular, sobre el cielo. De
+     noche la letra no cambia. */
+:root {
+  --cielo-difuso:
+    radial-gradient(55% 140% at 92% 10%, rgb(91 168 224 / 0.55), transparent 70%),
+    radial-gradient(45% 110% at 62% -10%, rgb(132 192 236 / 0.55), transparent 70%),
+    radial-gradient(40% 90% at 78% 110%, rgb(191 225 246 / 0.9), transparent 70%), var(--color-card);
+  --cielo-difuso-brillo: rgb(255 255 255 / 0.55);
+  --sombra-compu: 0 1px 2px rgb(15 58 91 / 0.05), 0 8px 24px rgb(15 58 91 / 0.06);
+  --lienzo-compu: var(--suave-campo);
+}
+:root[data-theme="dark"] {
+  --cielo-difuso:
+    radial-gradient(55% 140% at 92% 10%, rgb(42 115 163 / 0.42), transparent 70%),
+    radial-gradient(45% 110% at 62% -10%, rgb(154 201 231 / 0.14), transparent 70%),
+    radial-gradient(40% 90% at 78% 110%, rgb(28 84 120 / 0.5), transparent 70%), var(--color-card);
+  --cielo-difuso-brillo: rgb(255 255 255 / 0.05);
+  --sombra-compu: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.25);
+  --lienzo-compu: var(--background);
+}
+@media screen and (min-width: 1024px) {
+  :root:not([data-theme="dark"]) {
+    --color-ink: #0d131a;
+    --foreground: #0d131a;
+  }
+  /* El lienzo: un solo fondo, sin franja de cielo ni hoja. */
+  :root .lienzo-compu {
+    background: var(--lienzo-compu);
+  }
+  /* El contenido, alineado a la barra (`.app-ancho`), con aire arriba y abajo. */
+  :root .panel-compu {
+    padding-top: 36px;
+    padding-bottom: 56px;
+  }
+  /* La grilla de 12, con 20 px entre tarjetas. Las tarjetas de una fila
+     terminan a la misma altura (se estiran a la más alta). */
+  :root .grilla-compu {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 20px;
+  }
+  /* El costado de «Esta semana» va a su altura (no se estira con una lista
+     larga) y queda pegado arriba mientras se recorre la semana. */
+  :root .costado-compu {
+    position: sticky;
+    top: calc(var(--chrome-top) + 20px);
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-self: start;
+    gap: 20px;
+  }
+  /* La tarjeta: blanca (de noche la tarjeta noche), radio 20, borde de 1 px,
+     sombra suave. */
+  :root .tarjeta-compu {
+    min-width: 0;
+    padding: 22px 24px;
+    border: 1px solid var(--color-line);
+    border-radius: 20px;
+    background: var(--color-card);
+    box-shadow: var(--sombra-compu);
+  }
+  /* Su encabezado: el título a la izquierda y el dato o la acción a la derecha. */
+  :root .tarjeta-compu-cabeza {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  :root .tarjeta-compu-titulo {
+    font-size: 1.0625rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--color-ink);
+  }
+  /* El encabezado de la pantalla, en una fila: título y bajada a la
+     izquierda, las acciones a la derecha (la principal, en ámbar). */
+  :root .encabezado-compu {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 28px;
+  }
+  :root .encabezado-compu-titulo {
+    font-size: 2.375rem;
+    font-weight: 500;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    color: var(--color-ink);
+  }
+  :root .encabezado-compu-bajada {
+    margin-top: 8px;
+    max-width: 68ch;
+    font-size: var(--text-fila);
+    color: var(--color-ink-soft);
+  }
+  :root .encabezado-compu-bajada b {
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  :root .encabezado-compu-acciones {
+    display: flex;
+    flex: none;
+    gap: 12px;
+  }
+  /* Los botones de la compu: 46 px, radio 14. */
+  :root .boton-compu {
+    display: inline-flex;
+    min-height: 46px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 20px;
+    border-radius: 14px;
+    font-size: var(--text-fila);
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: filter 0.15s ease, background-color 0.15s ease;
+  }
+  :root .boton-compu-chico {
+    min-height: 40px;
+    padding: 0 14px;
+    border-radius: 12px;
+    font-size: var(--text-body);
+  }
+  :root .boton-compu-sec {
+    border: 1px solid var(--color-line);
+    background: var(--color-card);
+    color: var(--color-ink);
+    box-shadow: var(--sombra-compu);
+  }
+  :root .boton-compu-sec:hover {
+    background: var(--suave-campo);
+  }
+  /* El único ámbar fuerte de la pantalla: la acción principal del encabezado.
+     La letra es la noche azul (el blanco sobre ámbar da 2,4). */
+  :root .boton-compu-ambar {
+    background: var(--barra-ambar);
+    color: #0d131a;
+    box-shadow: 0 6px 14px rgb(217 119 6 / 0.28);
+  }
+  :root .boton-compu-ambar:hover {
+    filter: brightness(1.05);
+  }
+  /* Encima del cielo difuminado: blanco con un borde de 1 px (de noche, la
+     tarjeta noche). */
+  :root .boton-compu-vidrio {
+    background: var(--color-card);
+    color: var(--color-ink);
+    box-shadow: 0 0 0 1px var(--color-line);
+  }
+  :root .boton-compu-vidrio:hover {
+    background: var(--suave-campo);
+  }
+  /* Las pastillas: un dato corto (una cuenta, un estado, una fecha). */
+  :root .pastilla-compu {
+    display: inline-flex;
+    min-height: 28px;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    padding: 0 11px;
+    border-radius: 999px;
+    background: var(--suave-campo);
+    color: var(--color-ink-soft);
+    font-size: var(--text-caption);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  :root .pastilla-compu-hondo {
+    background: var(--color-primary-tint);
+    color: var(--color-primary-text);
+  }
+  :root .pastilla-compu-ok {
+    background: var(--color-success-tint);
+    color: var(--color-success-text);
+  }
+  :root .pastilla-compu-urg {
+    background: var(--color-danger-tint);
+    color: var(--color-danger-text);
+  }
+  :root .pastilla-compu-ambar {
+    background: var(--color-warning-tint);
+    color: var(--color-warning-text);
+  }
+  :root .pastilla-compu-blanca {
+    background: var(--color-card);
+    color: var(--color-ink);
+    box-shadow: 0 0 0 1px var(--color-line);
+  }
+  :root .pastilla-compu-punto {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: currentColor;
+  }
+  /* La tarjeta protagonista: el cielo difuminado y un brillo blanco difuso
+     detrás de las acciones. La letra va encima. */
+  :root .tarjeta-protagonista,
+  :root .tarjeta-cielo {
+    position: relative;
+    overflow: hidden;
+    background: var(--cielo-difuso);
+  }
+  :root .tarjeta-protagonista {
+    display: flex;
+    flex-direction: column;
+    padding: 26px 28px;
+  }
+  :root .tarjeta-protagonista::after {
+    content: "";
+    position: absolute;
+    top: 30%;
+    right: 8%;
+    width: 360px;
+    height: 120px;
+    border-radius: 50%;
+    background: var(--cielo-difuso-brillo);
+    filter: blur(40px);
+    pointer-events: none;
+  }
+  :root .tarjeta-protagonista > *,
+  :root .tarjeta-cielo > * {
+    position: relative;
+    z-index: 1;
+  }
+  :root .protagonista-titulo {
+    margin: 18px 0 6px;
+    font-size: 2.125rem;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    color: var(--color-ink);
+  }
+  :root .protagonista-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 18px;
+    font-size: var(--text-fila);
+    font-weight: 500;
+    color: var(--color-ink);
+  }
+  :root .protagonista-pie {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: auto;
+    padding-top: 26px;
+  }
+  /* La cuenta de postulantes en un círculo hondo. */
+  :root .cuenta-compu {
+    display: inline-flex;
+    width: 38px;
+    height: 38px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: var(--color-primary-tint);
+    color: var(--color-primary-text);
+    font-size: var(--text-body);
+    font-weight: 800;
+    box-shadow: 0 0 0 3px var(--color-card);
+  }
+  /* El vacío como protagonista: el dibujo al lado de la frase, centrados en
+     la tarjeta. */
+  :root .protagonista-vacia {
+    flex-direction: row;
+    align-items: center;
+    gap: 28px;
+  }
+  :root .protagonista-vacia > svg {
+    width: 120px;
+    height: auto;
+    flex: none;
+  }
+  :root .protagonista-vacia .protagonista-titulo {
+    margin-top: 0;
+    font-size: 1.75rem;
+  }
+  /* «Para atender»: filas separadas por una raya y «Ver todo» abajo. */
+  :root .lista-compu > li + li {
+    border-top: 1px solid var(--color-line);
+  }
+  :root .fila-atender-compu {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-inline: -8px;
+    padding: 12px 8px;
+    border-radius: 12px;
+    text-align: left;
+    cursor: pointer;
+    width: calc(100% + 16px);
+  }
+  :root .fila-atender-compu:hover {
+    background: var(--suave-campo);
+  }
+  :root .punto-compu {
+    display: inline-flex;
+    width: 30px;
+    height: 30px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background: var(--color-primary-tint);
+    color: var(--color-primary-text);
+    font-size: var(--text-caption);
+    font-weight: 800;
+  }
+  :root .punto-compu-ambar {
+    background: var(--color-warning-tint);
+    color: var(--color-warning-text);
+  }
+  :root .enlace-compu {
+    display: inline-flex;
+    min-height: 32px;
+    align-items: center;
+    gap: 4px;
+    font-size: var(--text-body);
+    font-weight: 700;
+    color: var(--color-primary-text);
+    cursor: pointer;
+  }
+  :root .enlace-compu:hover {
+    text-decoration: underline;
+  }
+  /* Los indicadores: ícono y pastilla arriba, el número grande y la etiqueta. */
+  :root .indicador-compu {
+    padding: 20px 22px;
+  }
+  :root .indicador-compu-icono {
+    display: inline-flex;
+    width: 34px;
+    height: 34px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 11px;
+    background: var(--suave-campo);
+    color: var(--color-primary-text);
+  }
+  :root .indicador-compu-numero {
+    margin-top: 14px;
+    font-size: 2.625rem;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-ink);
+  }
+  :root .indicador-compu-etiqueta {
+    margin-top: 6px;
+    font-size: var(--text-body);
+    color: var(--color-ink-soft);
+  }
+  /* La tira compacta de «Esta semana» (`SemanaTira compu`). El día marcado (el
+     elegido o, sin elegido, hoy) va en blanco con el aro ámbar, como en el
+     celular; hoy con otro elegido, un aro fino. */
+  :root .flecha-compu {
+    display: inline-flex;
+    width: 28px;
+    height: 28px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: var(--suave-campo);
+    color: var(--color-ink-soft);
+    cursor: pointer;
+  }
+  :root .flecha-compu::before {
+    content: "";
+    position: absolute;
+    inset: -8px;
+  }
+  :root .flecha-compu:hover {
+    color: var(--color-ink);
+  }
+  :root .flecha-compu .flecha-punto {
+    box-shadow: 0 0 0 2px var(--color-card);
+  }
+  :root .dias-compu {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  :root .dia-compu {
+    display: flex;
+    width: 100%;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 10px 2px;
+    border-radius: 14px;
+    background: var(--suave-campo);
+    color: var(--color-ink);
+    cursor: pointer;
+  }
+  :root .dia-compu:hover {
+    background: var(--color-primary-tint);
+  }
+  :root .dia-compu-nombre {
+    font-size: var(--text-label);
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--color-ink-soft);
+  }
+  :root .dia-compu-numero {
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  :root .dia-compu-cuenta {
+    font-size: var(--text-metadata);
+    color: var(--color-ink-soft);
+  }
+  :root .dia-compu[data-hoy]:not([data-marcado]) {
+    box-shadow: inset 0 0 0 1.5px var(--color-ink-soft);
+  }
+  :root .dia-compu[data-marcado] {
+    background: var(--color-card);
+    box-shadow: inset 0 0 0 2px var(--color-primary);
+  }
+  /* El número en el ámbar de texto de la tira del celular (`#b45309` de día,
+     `#f6a92a` de noche: `--barra-activa`, el mismo par); de noche el aro
+     también va en ese ámbar claro. */
+  :root .dia-compu[data-marcado] .dia-compu-numero {
+    color: var(--barra-activa);
+  }
+  :root:root[data-theme="dark"] .dia-compu[data-marcado] {
+    background: var(--suave-campo);
+    box-shadow: inset 0 0 0 2px var(--barra-activa);
+  }
+  /* Un turno de la semana, compacto: la hora, la barrita del estado, el
+     puesto con su línea, la pastilla y las acciones. Si no entra, la pastilla
+     y las acciones bajan a la derecha. */
+  :root .fila-compu {
+    padding: 14px 16px;
+    border-radius: 16px;
+    background: var(--suave-campo);
+  }
+  :root .fila-compu + .fila-compu,
+  :root .dia-grupo-compu + .fila-compu {
+    margin-top: 10px;
+  }
+  :root .fila-compu-principal {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+  }
+  :root .fila-compu-izq {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 20rem;
+    align-items: center;
+    gap: 16px;
+  }
+  /* Lo de la derecha nunca desborda: si no entra al lado, baja entero a un
+     segundo renglón y, si ni así entra (1024 px con la fila más cargada), se
+     parte, alineado a la derecha. */
+  :root .fila-compu-der {
+    display: flex;
+    min-width: 0;
+    max-width: 100%;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px 10px;
+    margin-left: auto;
+  }
+  :root .fila-compu-hora {
+    width: 80px;
+    flex: none;
+  }
+  :root .fila-compu-hora > p:first-child {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--color-ink);
+  }
+  :root .fila-compu-hora > p + p {
+    font-size: var(--text-metadata);
+    color: var(--color-ink-soft);
+  }
+  :root .fila-compu-barrita {
+    width: 4px;
+    height: 40px;
+    flex: none;
+    border-radius: 4px;
+    background: var(--color-secondary-strong);
+  }
+  :root .fila-compu-barrita[data-tono="ambar"] {
+    background: var(--color-primary);
+  }
+  :root .fila-compu-barrita[data-tono="verde"] {
+    background: var(--color-success-text);
+  }
+  :root .fila-compu-barrita[data-tono="rojo"] {
+    background: var(--color-danger-text);
+  }
+  :root .fila-compu-barrita[data-tono="azul"] {
+    background: var(--color-primary-text);
+  }
+  :root .fila-compu-puesto {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--color-ink);
+    overflow-wrap: anywhere;
+  }
+  :root .fila-compu-pago {
+    margin-left: 8px;
+    font-weight: 600;
+    color: var(--color-ink-soft);
+    white-space: nowrap;
+  }
+  :root .fila-compu-extras {
+    font-weight: 500;
+  }
+  :root .fila-compu-evento {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 2px;
+    font-size: var(--text-metadata);
+    font-weight: 700;
+    color: var(--color-primary-text);
+  }
+  :root .fila-compu-linea {
+    font-size: var(--text-caption);
+    color: var(--color-ink-soft);
+    overflow-wrap: anywhere;
+  }
+  :root .fila-compu-extra:empty {
+    display: none;
+  }
+  :root .fila-compu-extra {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  /* Adentro de una fila del campo, lo que antes iba sobre el campo va sobre
+     la tarjeta (la caja de la calificación, la nota del viaje). */
+  :root .fila-compu .caja-resena {
+    background: var(--color-card);
+  }
+  :root .fila-compu .caja-resena textarea {
+    background: var(--suave-campo);
+  }
+  :root .fila-compu .boton-quieto {
+    background: var(--color-card);
+  }
+  /* Lo que ya no tiene nada pendiente queda apagado, sin perder contraste. */
+  :root .fila-compu-apagada {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--color-line);
+  }
+  :root .acciones-compu {
+    display: flex;
+    flex: none;
+  }
+  /* El día, arriba de sus turnos, cuando la lista es la semana entera. */
+  :root .dia-grupo-compu {
+    margin-bottom: 8px;
+    font-size: var(--text-caption);
+    font-weight: 700;
+    color: var(--color-ink-soft);
+  }
+  :root .grupo-dia-compu + .grupo-dia-compu {
+    margin-top: 18px;
+  }
+  /* Los días que ya pasaron, al final de la semana, separados por una raya. */
+  :root .antes-compu {
+    margin: 6px 0 14px;
+    padding-top: 16px;
+    border-top: 1px solid var(--color-line);
+    font-size: var(--text-label);
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--color-ink-soft);
+  }
+  /* «Más adelante» y los eventos, dentro de la tarjeta: filas del campo. */
+  :root .tarjeta-compu .turno-fila {
+    background: var(--suave-campo);
+    box-shadow: none;
+  }
+  /* El vacío de la semana, dentro de la tarjeta: una caja del campo. */
+  :root .vacio-semana-compu-tarjeta {
+    padding: 20px;
+    border-radius: 16px;
+    background: var(--suave-campo);
+  }
+  /* El asistente en su tarjeta de cielo: el campo blanco con un borde. */
+  :root .asistente-compu > button {
+    min-height: 50px;
+    border-radius: 14px;
+    background: var(--color-card);
+    box-shadow: 0 0 0 1px var(--color-line);
+  }
+}
+/* Piezas para migrar una pantalla que hoy tiene cielo y hoja (Publicar turno
+   y Publicar evento, 2026-12-01). El JSX es el mismo que en el celular; desde
+   `lg` estas clases lo dejan sobre el lienzo y en tarjetas:
+   - `.pantalla-compu`: el contenido alineado a la barra (`.app-ancho`) con el
+     aire de `.panel-compu`, para una raíz que en el celular lleva su propio
+     relleno (`.app-ancho` lo cambiaría también ahí).
+   - `.cielo-compu` (junto a `.app-cielo`): el cielo de la pantalla pasa a ser
+     el encabezado de una fila sobre el lienzo, sin fondo, nubes ni franja. Es
+     una grilla de tres columnas: la vuelta, el título con su bajada y, a la
+     derecha, lo que sea la cola (los pasos). Los hijos se ubican por clase:
+     `.vuelta-compu` (col 1), `h1` y `p` (col 2), `.cola-compu` (col 3); la vuelta y la cola
+     pueden ir dentro de un envoltorio con `lg:contents`.
+   - `.hoja-tarjetas` (junto a `.hoja`): la hoja pierde su aspecto (sin fondo,
+     radio, sombra ni subida sobre el cielo) y las tarjetas quedan sobre el
+     lienzo. (`.hoja-compu`, de Chats, es otra cosa: la hoja del marco.) */
+@media screen and (min-width: 1024px) {
+  :root .pantalla-compu {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: calc(var(--app-ancho-max) + 2 * var(--app-margen));
+    margin-inline: auto;
+    padding: 36px var(--app-margen) 56px;
+  }
+  :root .cielo-compu {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    column-gap: 16px;
+    align-items: start;
+    margin: 0 0 28px;
+    padding: 0;
+    overflow: visible;
+    border-radius: 0;
+    background: none;
+    color: var(--color-ink);
+  }
+  :root .cielo-compu::before,
+  :root .cielo-compu::after {
+    content: none;
+  }
+  :root .cielo-compu .vuelta-compu {
+    grid-column: 1;
+    grid-row: 1;
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+  :root .cielo-compu > h1 {
+    grid-column: 2;
+    grid-row: 1;
+    margin-top: 0;
+  }
+  :root .cielo-compu > p {
+    grid-column: 2;
+    grid-row: 2;
+    max-width: 90ch;
+  }
+  :root .cielo-compu > p[role="status"] {
+    grid-row: 3;
+    justify-self: start;
+  }
+  :root .cielo-compu .cola-compu {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    align-self: end;
+  }
+  :root .hoja-tarjetas {
+    margin: 0;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  /* Los pasos como pastillas numeradas (`PasosTachados` con `pastillas`):
+     el de ahora, con el número relleno de azul hondo y un anillo; los hechos,
+     con el tilde; los que faltan, atenuados. */
+  :root .pasos-pastillas {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+  }
+  :root .pasos-pastillas > li {
+    display: inline-flex;
+    min-height: 36px;
+    align-items: center;
+    gap: 8px;
+    padding: 0 14px 0 6px;
+    border-radius: 999px;
+    background: var(--color-card);
+    box-shadow: 0 0 0 1px var(--color-line);
+    font-size: var(--text-body);
+    font-weight: 600;
+    color: var(--color-ink-soft);
+    white-space: nowrap;
+  }
+  :root .pasos-pastillas > li[aria-current="step"] {
+    color: var(--color-ink);
+    font-weight: 700;
+    box-shadow: 0 0 0 2px var(--color-primary-text);
+  }
+  :root .pasos-pastillas .paso-numero {
+    display: inline-flex;
+    width: 24px;
+    height: 24px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: var(--suave-campo);
+    color: var(--color-ink-soft);
+    font-size: var(--text-caption);
+    font-weight: 700;
+  }
+  :root .pasos-pastillas > li[aria-current="step"] .paso-numero {
+    background: var(--color-primary-text);
+    color: var(--color-card);
+  }
+  :root .pasos-pastillas > li.paso-hecho .paso-numero {
+    background: var(--color-primary-tint);
+    color: var(--color-primary-text);
+  }
+  :root .pasos-pastillas .tacha {
+    display: none;
+  }
+  /* El pie de la última tarjeta del formulario: «Paso N de 4» (y por qué no se
+     puede seguir) a la izquierda, la acción principal a la derecha. */
+  :root .pie-compu {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 20px;
+    margin-top: 22px;
+    padding-top: 18px;
+    border-top: 1px solid var(--color-line);
+  }
+  :root .pie-compu-texto {
+    min-width: 0;
+    font-size: var(--text-body);
+    color: var(--color-ink-soft);
+  }
+  :root .boton-compu-ambar:disabled {
+    background: var(--suave-campo);
+    color: var(--color-ink-mute);
+    box-shadow: none;
+    cursor: default;
+  }
+  /* La tarjeta pegada arriba mientras se recorre el formulario. */
+  :root .tarjeta-compu-pegada {
+    position: sticky;
+    top: calc(var(--chrome-top) + 20px);
+  }
+  /* Renglones etiqueta / valor separados por una raya (el resumen de «Tu
+     turno»). */
+  :root .renglones-compu > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 0;
+    font-size: var(--text-fila);
+  }
+  :root .renglones-compu > div + div {
+    border-top: 1px solid var(--color-line);
+  }
+  :root .renglones-compu dt {
+    flex: none;
+    color: var(--color-ink-soft);
+  }
+  :root .renglones-compu dd {
+    min-width: 0;
+    text-align: right;
+    font-weight: 600;
+    color: var(--color-ink);
+    overflow-wrap: anywhere;
+  }
+  :root .renglones-compu dd[data-falta] {
+    font-weight: 400;
+    color: var(--color-ink-soft);
+  }
+  /* El pedido adentro de una tarjeta: con borde y sin la sombra alta. */
+  :root .tarjeta-compu .pedido-tarjeta {
+    border: 1px solid var(--color-line);
+    border-radius: 16px;
+    background: var(--color-card);
+    box-shadow: none;
+  }
+  /* Una tarjeta suave adentro de la tarjeta (un rol del evento): con borde y
+     sin sombra, así los campos (`.campo`) se distinguen. */
+  :root .tarjeta-compu .tarjeta-suave {
+    border: 1px solid var(--color-line);
+    background: transparent;
+    box-shadow: none;
+  }
+  /* Los puestos, fichas de la tarjeta: blancas con borde; la elegida, con el
+     anillo azul hondo (sin relleno). */
+  :root .tarjeta-compu .tecla {
+    border: 1px solid var(--color-line);
+    background: var(--color-card);
+    box-shadow: none;
+    border-radius: 14px;
+  }
+  :root .tarjeta-compu .tecla[aria-pressed="true"] {
+    border-color: var(--color-primary-text);
+    background: var(--color-card);
+    color: var(--color-ink);
+    box-shadow: 0 0 0 2px var(--color-primary-text);
+  }
+}
+@media screen and (min-width: 1024px) and (prefers-reduced-motion: reduce) {
+  :root .boton-compu {
+    transition: none;
+  }
+}
+
+/* Candidatos en tarjetas (ADR-0033, 2026-12-01; maqueta
+   `docs/design-system/propuestas/compu-tarjetas/candidatos.html`). Piezas que
+   sirven a otras pantallas:
+   - `.segmentado-compu`: las pestañas como selector segmentado (una pista con
+     el relleno del campo y la activa en blanco encima), con su cuenta en una
+     pastilla. Es `SegmentedControl variante="segmentado"`: mismo rol y teclado.
+   - `.boton-compu-cuadrado`: el botón de un solo ícono (el corazón), de 46 px.
+   - `.costado-compu[data-libre]`: el costado que no entra en la ventana corre
+     con la página (pegado se cortaría; `lib/use-pegajosa.ts`).
+   - `.lista-candidatos-compu` / `.fila-candidato-compu`: filas separadas por
+     una raya dentro de una tarjeta; la elegida, con el relleno del campo y un
+     anillo azul hondo de 2 px.
+   - `.indicadores-ficha-compu`: los indicadores de una tarjeta protagonista,
+     en una fila de cajas blancas con borde (sólo los que tienen dato). */
+@media screen and (min-width: 1024px) {
+  :root .boton-compu-cuadrado {
+    width: 46px;
+    padding: 0;
+  }
+  /* Sólo en Candidatos (la tarjeta de la lista y el corazón de la protagonista): el Panel y Publicar no cambian. */
+  :root .tarjeta-compu-lista .boton-compu:disabled,
+  :root .tarjeta-protagonista .boton-compu-cuadrado:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+  :root .costado-compu[data-libre] {
+    position: static;
+  }
+  :root .tarjeta-compu-lista {
+    padding: 14px;
+  }
+  :root .segmentado-compu {
+    display: flex;
+    width: fit-content;
+    max-width: 100%;
+    gap: 4px;
+    margin: 4px 0 12px 8px;
+    padding: 4px;
+    border-radius: 14px;
+    background: var(--suave-campo);
+  }
+  :root .segmentado-compu-boton {
+    display: inline-flex;
+    min-height: 38px;
+    min-width: 0;
+    align-items: center;
+    padding: 0 14px;
+    border-radius: 11px;
+    font-size: var(--text-body);
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--color-ink-soft);
+    cursor: pointer;
+  }
+  :root .segmentado-compu-boton > span {
+    align-items: center;
+    gap: 8px;
+  }
+  :root .segmentado-compu-boton[aria-pressed="true"] {
+    background: var(--color-card);
+    color: var(--color-ink);
+    box-shadow: 0 0 0 1px var(--color-line), 0 1px 2px rgb(15 58 91 / 0.08);
+  }
+  :root .segmentado-compu-cuenta {
+    display: inline-flex;
+    min-width: 22px;
+    height: 22px;
+    align-items: center;
+    justify-content: center;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--color-primary-tint);
+    color: var(--color-primary-text);
+    font-size: var(--text-caption);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  :root .lista-candidatos-compu > li {
+    position: relative;
+  }
+  :root .lista-candidatos-compu > li + li::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 12px;
+    left: 12px;
+    height: 1px;
+    background: var(--color-line);
+  }
+  /* Sin raya pegada a la fila elegida (arriba ni abajo). */
+  :root .lista-candidatos-compu > li:has([data-seleccionada])::before,
+  :root .lista-candidatos-compu > li:has([data-seleccionada]) + li::before {
+    display: none;
+  }
+  :root .fila-candidato-compu {
+    padding: 12px;
+    border-radius: 14px;
+  }
+  :root .fila-candidato-compu[data-seleccionada] {
+    background: var(--suave-campo);
+    box-shadow: inset 0 0 0 2px var(--color-primary-text);
+  }
+  :root .fila-candidato-compu[data-seleccionada] .chip-suave {
+    background: var(--color-card);
+  }
+  :root .indicadores-ficha-compu {
+    display: grid;
+    gap: 12px;
+    margin: 24px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  :root .indicador-ficha-compu {
+    min-width: 0;
+    padding: 14px 14px 12px 16px;
+    border: 1px solid var(--color-line);
+    border-radius: 16px;
+    background: var(--color-card);
+  }
+  :root .indicador-ficha-compu-numero {
+    font-size: clamp(1.5rem, 1.1rem + 0.9vw, 2.125rem);
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-ink);
+    white-space: nowrap;
+  }
+  :root .indicador-ficha-compu-unidad {
+    font-size: 0.6em;
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+  :root .indicador-ficha-compu-etiqueta {
+    margin-top: 4px;
+    font-size: var(--text-caption);
+    line-height: 1.3;
+    color: var(--color-ink-soft);
+  }
+}
 
 /* ===== Chats con la dirección suave (2026-11-20) ===== */
 /* En el celular la conversación abierta trae su propio cielo y su hoja; en la
@@ -3822,6 +5073,21 @@ body:has([data-landing]) main {
 :root .hoja-compu [data-skeleton],
 :root .hoja-celular [data-skeleton] {
   background-color: var(--suave-campo);
+}
+/* Chats en la compu (ADR-0032): la pantalla mide el alto de la ventana (ver
+   `layout.tsx`) y la hoja es `flex-1`, así se desplazan la lista y los mensajes
+   y no la página; las burbujas no pasan de 68ch. */
+@media (min-width: 768px) {
+  :root .chats-hilo .burbuja {
+    max-width: min(80%, 68ch);
+  }
+}
+/* Soporte en la compu: cada ticket de la lista, con el relleno del campo al
+   pasar el mouse (ADR-0032 §4). */
+@media (hover: hover) and (min-width: 768px) {
+  :root .soporte-ticket:hover {
+    background: var(--suave-campo);
+  }
 }
 /* Una fila de la lista: la raya que la separa de la anterior arranca después
    de la foto. La conversación abierta (en la compu) lleva el relleno del
@@ -3921,6 +5187,22 @@ body:has([data-landing]) main {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+/* Mi comercio en la compu (ADR-0032, revisión del 2026-11-30): «A cargo» va
+   en una tarjeta suave debajo de los accesos (suelto se leía como un renglón
+   perdido) y los textos de la verificación, en ancho de lectura. */
+@media (min-width: 768px) {
+  :root .perfil-a-cargo {
+    padding: 16px 20px;
+    border-radius: 20px;
+    background: var(--color-card);
+    box-shadow: var(--suave-sombra);
+  }
+  /* Una sola medida para el párrafo y la nota chica (36 rem: unos 75
+     caracteres del párrafo): con 68ch cada uno, la nota quedaba más angosta. */
+  :root .perfil-verificacion p {
+    max-width: 36rem;
+  }
+}
 /* La reputación: el número más grande de la hoja. */
 .perfil-numero {
   font-size: 4rem;
@@ -3985,8 +5267,9 @@ body:has([data-landing]) main {
 }
 
 /* ===== Mis turnos con la dirección suave (2026-11-20, maqueta `T-Mis-turnos`) ===== */
-/* La semana en el cielo: hoy es un círculo blanco (igual de día y de noche,
-   `#0f3a5b` sobre blanco da más de 10) y el día con turno lleva un punto. */
+/* La semana en el cielo: el día elegido es un círculo blanco (igual de día y
+   de noche) con el aro y el número en ámbar (2026-11-28: `#b45309` sobre
+   blanco da 5,0), y el día con turno lleva un punto. */
 .dia-cielo {
   display: flex;
   align-items: center;
@@ -4000,8 +5283,10 @@ body:has([data-landing]) main {
 }
 .dia-cielo-hoy {
   background: #ffffff;
-  color: #0f3a5b;
-  box-shadow: 0 6px 14px rgba(15, 58, 91, 0.18);
+  color: #b45309;
+  box-shadow:
+    inset 0 0 0 2px #d97706,
+    0 6px 14px rgba(15, 58, 91, 0.18);
 }
 .dia-cielo-punto {
   width: 6px;
@@ -4184,8 +5469,9 @@ body:has([data-landing]) main {
 .pin-onda {
   background: rgba(42, 115, 163, 0.4);
 }
-/* Varios turnos juntos y el punto de «estás acá»: en el azul hondo, sin ámbar.
-   Las dos piezas son compartidas con el mapa de Buscar del comercio. */
+/* Varios turnos juntos: en el azul hondo, sin ámbar. El punto de «estás acá»
+   (compartido con el mapa de Buscar del comercio, donde es el local) va en
+   ámbar desde el 2026-11-28. */
 :root .pin-grupo {
   background: var(--suave-tecla);
   color: var(--color-ink);
@@ -4195,11 +5481,13 @@ body:has([data-landing]) main {
 }
 :root .puck-punto {
   border-width: 4px;
-  background: #2a73a3;
+  background: #d97706;
   box-shadow: 0 2px 6px rgba(15, 58, 91, 0.3);
 }
+/* El pin del origen (el local en Buscar del comercio, dónde estás en el
+   mapa de quien trabaja) es el ámbar de la pantalla desde el 2026-11-28. */
 :root .puck-halo {
-  background: rgba(42, 115, 163, 0.25);
+  background: rgba(246, 169, 42, 0.45);
 }
 /* La hoja con los turnos (celular, `worker/MapSheet`) y el panel (compu). */
 .mapa-hoja {
@@ -4322,8 +5610,8 @@ body:has([data-landing]) main {
 
 /* ===== Lista / Mapa (2026-11-20, maquetas `T-Buscar` y `T-Mapa`) =====
    Un conmutador de vidrio sobre el cielo; la vista elegida, en azul hondo.
-   `.conmutador-hoja` es el mismo sobre la hoja blanca (el panel del mapa en
-   la compu): pista hundida en vez de vidrio. */
+   (Desde el 2026-11-30 el panel del mapa en la compu también abre con cielo,
+   así que ya no hay variante sobre la hoja.) */
 .conmutador {
   display: flex;
   flex: none;
@@ -4349,29 +5637,34 @@ body:has([data-landing]) main {
   background: linear-gradient(180deg, #2a73a3, #1c5478);
   color: #ffffff;
 }
-.conmutador.conmutador-hoja {
-  background: var(--color-surface);
-  backdrop-filter: none;
-}
-.conmutador.conmutador-hoja a:not([aria-current="page"]) {
-  color: var(--color-ink-soft);
-}
 
 /* ===== La barra flotante y la barra de la compu (2026-11-20, ADR-0028) =====
    Decidido por Julieta sobre la maqueta `.barra` del lienzo «identidad por
-   pantalla»: una píldora blanca con sombra difusa, separada de los bordes; la
-   pestaña activa lleva un óvalo celeste detrás del ícono. Al lado, para el
-   comercio, «Publicar turno»: un «+» redondo azul hondo. */
+   pantalla»: una píldora blanca con sombra difusa, separada de los bordes.
+   Desde el 2026-11-28 (su captura de referencia, «hoy está todo muy
+   monocromático») la pestaña activa y el «+» de «Publicar turno» del comercio
+   van en ámbar: el óvalo detrás del ícono es un tinte ámbar y el «+», el
+   degradé del botón principal con el signo en la tinta (el blanco sobre ámbar
+   da 2,4). */
 :root {
   --barra-fondo: #ffffff;
   --barra-sombra: 0 14px 30px rgba(15, 58, 91, 0.16), 0 0 0 1px rgba(15, 58, 91, 0.05);
   --barra-hondo: linear-gradient(180deg, #2a73a3, #1c5478);
+  --barra-ambar: linear-gradient(180deg, #f6a92a, #e58e0f);
+  --barra-ambar-sombra: 0 10px 20px rgba(217, 119, 6, 0.35);
+  /* La pestaña activa: el ámbar como texto (5,0 sobre el blanco de la
+     píldora) y su tinte detrás del ícono. */
+  --barra-activa: #b45309;
+  --barra-activa-fondo: #fff4e6;
   --cielo-hondo-0: #174a6c;
 }
 :root[data-theme="dark"] {
   --cielo-hondo-0: #0b1a28;
   --barra-fondo: #1d2833;
   --barra-sombra: 0 14px 30px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --barra-ambar-sombra: 0 10px 20px rgba(0, 0, 0, 0.4);
+  --barra-activa: #f6a92a;
+  --barra-activa-fondo: rgba(217, 119, 6, 0.2);
 }
 /* Sin encabezado en el celular (quien trabaja y el comercio): arriba sólo
    queda la zona segura del equipo. */
@@ -4493,10 +5786,10 @@ body:has([data-landing]) main {
   border-radius: 999px;
 }
 .barra-app-pestana[aria-current="page"] {
-  color: var(--color-primary-text);
+  color: var(--barra-activa);
 }
 .barra-app-pestana[aria-current="page"] .barra-app-icono {
-  background: var(--color-primary-tint);
+  background: var(--barra-activa-fondo);
 }
 /* «Publicar turno» del comercio: el «+» en el centro de la píldora, dos
    pestañas de cada lado (Julieta, 2026-11-21). Ocupa su lugar en la fila (56 px
@@ -4515,48 +5808,79 @@ body:has([data-landing]) main {
   height: 56px;
   margin-inline: 4px;
   border-radius: 999px;
-  background: var(--barra-hondo);
-  color: #ffffff;
+  background: var(--barra-ambar);
+  color: #0f3a5b;
   transform: translateY(-14px);
   box-shadow:
     0 0 0 4px var(--barra-fondo),
-    0 10px 20px rgba(28, 84, 120, 0.35);
+    var(--barra-ambar-sombra),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
 }
 .barra-app-mas:focus-visible {
   outline: 2px solid var(--focus-ring, var(--color-primary));
   outline-offset: 6px;
 }
-/* Lo que pasa por detrás de la barra de arriba al bajar se esfuma en el
-   lienzo, en vez de asomar entero por encima y por debajo de la píldora. */
-.barra-compu-cielo::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 -14px;
-  z-index: -1;
-  background: linear-gradient(180deg, var(--background) 70%, transparent);
-  pointer-events: none;
-}
+/* La barra de arriba de la compu (ADR-0032, 2026-11-30): una franja de borde a
+   borde, de 64 px, con una raya abajo (antes una píldora flotante del ancho del
+   marco de 1024 px, con «Publicar turno» suelto afuera). Lo de adentro se
+   alinea a la grilla (`.app-ancho`). */
 .barra-compu {
-  border-radius: 20px;
   background: var(--barra-fondo);
-  box-shadow: var(--barra-sombra);
+  /* La raya va por dentro: con un borde la barra mediría 65 px y las
+     pantallas de alto fijo (`100dvh - --chrome-top`) se pasarían 1 px. */
+  box-shadow: inset 0 -1px 0 var(--color-line);
 }
+/* En el celular sólo la ve el admin (quien trabaja y el comercio navegan con la
+   barra de abajo), y ahí sigue siendo la píldora flotante de antes: el celular
+   no cambia (ADR-0032). */
+@media (max-width: 767.98px) {
+  .barra-compu {
+    background: transparent;
+    box-shadow: none;
+  }
+  .barra-compu::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 -14px;
+    z-index: -1;
+    background: linear-gradient(180deg, var(--background) 70%, transparent);
+    pointer-events: none;
+  }
+  .barra-compu > .app-ancho {
+    height: 52px;
+    margin-top: 12px;
+    width: calc(100% - 2rem);
+    padding: 0 8px 0 20px;
+    border-radius: 20px;
+    background: var(--barra-fondo);
+    box-shadow: var(--barra-sombra);
+  }
+}
+/* «Publicar turno», adentro de la barra: el ámbar de siempre, de 40 px. */
 .barra-compu-mas {
   display: flex;
   flex: none;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-width: 52px;
-  height: 52px;
-  padding: 0 14px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 10px;
   border-radius: 999px;
-  background: var(--barra-hondo);
-  color: #ffffff;
-  font-size: 0.875rem;
+  background: var(--barra-ambar);
+  color: #0f3a5b;
+  font-size: 0.9375rem;
   font-weight: 700;
   white-space: nowrap;
-  box-shadow: 0 10px 22px rgba(28, 84, 120, 0.3);
+  box-shadow: 0 6px 14px rgba(217, 119, 6, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+:root[data-theme="dark"] .barra-compu-mas {
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+@media (min-width: 1024px) {
+  .barra-compu-mas {
+    padding: 0 16px 0 12px;
+  }
 }
 
 /* ===== Buscar del comercio con la dirección suave (2026-11-21) ===== */
@@ -4837,7 +6161,10 @@ body:has([data-landing]) main {
 
 /* ===== La tira de días que se toca (`components/SemanaTira.tsx`, `MasAdelante.tsx`) ===== */
 /* Cada día es un botón de 44 px como mínimo de alto. Elegido, lleva la tecla
-   blanca (`.dia-cielo-hoy`); hoy sin elegir, un aro fino del color de la tinta. */
+   blanca con el aro ámbar (`.dia-cielo-hoy`). Hoy, mientras no hay otro día
+   elegido, es el día marcado: aro y número en ámbar sobre un velo blanco (la
+   captura de referencia de Julieta, 2026-11-28); con otro elegido, un aro fino
+   del color de la tinta. */
 :root .dia-boton {
   display: flex;
   flex-direction: column;
@@ -4865,8 +6192,62 @@ body:has([data-landing]) main {
   font-size: clamp(11px, 0.75rem, 13px);
   line-height: 1.2;
 }
+/* La tira del Panel en la compu (ADR-0032, `SemanaTira ancha`): ocupa todo el
+   ancho de su columna y cada día es una tecla de vidrio más alta, con el
+   nombre, el número y cuántos turnos tiene. El día marcado sigue siendo el
+   lugar fijo del ámbar. */
+:root .dia-cuenta {
+  display: none;
+}
+@media (min-width: 768px) {
+  :root .semana-tira-ancha > ol {
+    gap: 8px;
+    margin-top: 14px;
+  }
+  :root .semana-tira-ancha .dia-boton {
+    min-height: 112px;
+    justify-content: center;
+    gap: 6px;
+    padding: 12px 4px;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.13);
+    transition:
+      transform 0.12s ease,
+      background-color 0.15s ease;
+  }
+  :root .semana-tira-ancha .dia-boton:hover {
+    background: rgba(255, 255, 255, 0.24);
+  }
+  :root .semana-tira-ancha .dia-nombre {
+    font-size: var(--text-caption);
+  }
+  :root .semana-tira-ancha .dia-cielo-punto {
+    display: none;
+  }
+  :root .semana-tira-ancha .dia-cuenta {
+    display: block;
+    font-size: var(--text-metadata);
+    font-weight: 600;
+    line-height: 1.2;
+  }
+}
+@media (min-width: 768px) and (prefers-reduced-motion: reduce) {
+  :root .semana-tira-ancha .dia-boton {
+    transition: none;
+  }
+}
 :root .dia-cielo-aro {
   box-shadow: inset 0 0 0 1.5px currentColor;
+}
+:root .semana-tira:not(:has(.dia-cielo-hoy)) .dia-cielo-aro {
+  background: rgba(255, 255, 255, 0.9);
+  color: #b45309;
+  box-shadow: inset 0 0 0 2px #d97706;
+}
+:root:root[data-theme="dark"] .semana-tira:not(:has(.dia-cielo-hoy)) .dia-cielo-aro {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f6a92a;
+  box-shadow: inset 0 0 0 2px #f6a92a;
 }
 /* Las flechas para pasar de semana: vidrio chico, con el área de toque de 44 px. */
 :root .flecha-vidrio {
@@ -4984,13 +6365,15 @@ body:has([data-landing]) main {
   scroll-padding-inline: 16px;
   list-style: none;
 }
-/* En la compu (md+) la fila deja de ser un carril: una grilla que reparte el
-   ancho (2 por fila en tablet, 4 en el marco de 1024 px), sin scroll de costado
-   ni media pantalla vacía a la derecha. */
+/* En la compu (md+) la fila deja de ser un carril: una grilla de tarjetas de
+   296 px como mínimo (3 por fila a 1024, 4 a 1440, 5 a 1920; ADR-0032), sin
+   scroll de costado ni media pantalla vacía. Una tarjeta sola no se estira:
+   `auto-fill` deja las columnas vacías en su lugar. */
 @media (min-width: 768px) {
   :root .urgentes-carril {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(296px, 1fr));
+    gap: 16px;
     margin-inline: 0;
     padding-inline: 0;
     overflow: visible;
@@ -5000,9 +6383,9 @@ body:has([data-landing]) main {
     width: auto;
   }
 }
-@media (min-width: 1024px) {
+@media (min-width: 1440px) {
   :root .urgentes-carril {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 32px;
   }
 }
 /* Ancho en rem para que crezca con la letra, y nunca más que el 80 % de la
@@ -5044,6 +6427,36 @@ body:has([data-landing]) main {
   font-variant-numeric: tabular-nums;
   color: var(--color-ink);
   overflow-wrap: anywhere;
+}
+
+/* «Tu próximo turno» en el cielo del Inicio, sólo desde `lg` (ADR-0032,
+   `worker/CieloInicio`): una tarjeta de vidrio (el vidrio, el brillo y el
+   cielo hondo son los de `.chip-vidrio`) con teclas blancas (Cómo llegar,
+   Mensaje). Sobre el cielo hondo el foco va en blanco, como en el Panel. */
+:root .tarjeta-proximo {
+  padding: 20px 24px;
+  border-radius: 24px;
+}
+.app-cielo.cielo-hondo .tarjeta-proximo {
+  --focus-ring: #ffffff;
+}
+:root .tecla-blanca {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--suave-tecla);
+  color: var(--color-ink);
+  box-shadow: var(--suave-sombra);
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: transform 0.12s ease;
+}
+:root .tecla-blanca:active {
+  transform: scale(0.97);
 }
 
 /* Accesos por rubro de Buscar (`app/buscar/page.tsx`): una tecla suave con el
@@ -5099,43 +6512,9 @@ body:has([data-landing]) main {
   }
 }
 
-/* Buscar en la compu (desde `lg`): los filtros en una franja a todo el ancho.
-   Los rubros pasan de teclas altas (ícono arriba) a chips en un renglón
-   (ícono al lado), y «Urgentes» y «Mejores pagos» quedan debajo, alineados. */
-@media (min-width: 1024px) {
-  :root .buscar-filtros .tecla-rubro {
-    flex-direction: row;
-    gap: 8px;
-    width: auto;
-    padding: 5px 14px 5px 5px;
-    border-radius: 999px;
-  }
-  :root .buscar-filtros .tecla-rubro-icono {
-    width: 34px;
-    height: 34px;
-    border-radius: 999px;
-  }
-  :root .buscar-filtros .tecla-rubro-nombre {
-    font-size: 13.5px;
-    white-space: nowrap;
-  }
-  /* Un solo renglón que baja junto: los rubros y, a continuación, «Urgentes»
-     y «Mejores pagos» (si no, dos rubros quedaban solos en su renglón y los
-     dos chips en otro). Los dos grupos siguen en el árbol de accesibilidad. */
-  :root .buscar-filtros {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
-  }
-  :root .buscar-filtros > [data-testid="buscar-rubros"],
-  :root .buscar-filtros > .buscar-chips {
-    display: contents;
-  }
-  :root .buscar-filtros .buscar-chips > :first-child {
-    margin-left: 10px;
-  }
-}
+/* Buscar en la compu (desde `lg`, ADR-0032): los rubros se esconden
+   (`lg:hidden`) y los elige el desplegable «Puesto», en el mismo renglón que
+   «Urgentes» y «Mejores pagos». */
 
 /* ===== `/map`: pines con ícono, nombre del local y chips (2026-11-21) ===== */
 /* El ícono del rubro en el pin, antes del pago: azul hondo sobre la tecla
@@ -5474,6 +6853,16 @@ body:has([data-landing]) main {
 .admin-suave .boton.ring-line:disabled {
   color: var(--color-ink-mute);
 }
+/* La admin en la compu (ADR-0032, 2026-11-30, tablero): desde `lg` el menú es
+   una columna fija de 240 px pegada al borde izquierdo de la hoja, con su
+   filete, y el contenido ocupa el resto hasta el margen derecho de la grilla
+   (sin el tope de 72 rem). */
+@media (min-width: 1024px) {
+  :root .admin-menu {
+    border-right: 1px solid var(--color-line);
+    padding-right: 16px;
+  }
+}
 /* Las tarjetas y filas que llevan a otra pantalla. */
 :root .admin-tarjeta-link {
   transition: background-color 0.15s ease;
@@ -5500,16 +6889,53 @@ body:has([data-landing]) main {
   overflow-wrap: anywhere;
 }
 
-/* Buscar de quien trabaja en la compu (escritorio, renglón 10): el mapa al lado
-   de la lista. Alto de la ventana menos la barra de arriba y los márgenes; el
-   lienzo del mapa lleva el borde redondo de la hoja. */
-.buscar-mapa-lateral {
-  height: calc(100dvh - var(--chrome-top) - 2rem);
-  min-height: 420px;
-  border-radius: 20px;
-  background: var(--color-surface);
-  box-shadow: var(--suave-sombra);
+/* Las tres pantallas con mapa en la compu (ADR-0032, 2026-11-30): la lista fija
+   a la izquierda con el cielo arriba, y el mapa hasta el borde derecho y el pie,
+   sin el cielo encima (el lienzo ya no se esfuma: el título está en el panel). */
+@media (min-width: 768px) {
+  :root .mapa-pantalla .maplibregl-map {
+    background: var(--mapa-fondo);
+  }
+  :root .mapa-pantalla .maplibregl-canvas {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
 }
+/* `/buscar` en la compu: el mapa ocupa el alto de la ventana menos la barra. */
+@media (min-width: 1024px) {
+  .buscar-mapa-lateral {
+    height: 100%;
+    background: var(--mapa-fondo);
+  }
+}
+/* El desplegable «Puesto» de `/buscar` en la compu (los diez rubros no entran
+   en un renglón de 460 px): un campo suave con su flecha. */
+:root .buscar-puesto {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5l5-5' fill='none' stroke='%236f8797' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  text-overflow: ellipsis;
+  /* Píldora, como los chips de al lado (`.campo` la deja en 14 px). */
+  border-radius: 999px;
+}
+/* Con un puesto elegido, en azul hondo como los chips prendidos. */
+:root .buscar-puesto.buscar-puesto-elegido {
+  background-color: transparent;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5l5-5' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),
+    var(--suave-elegido);
+  background-position: right 14px center, 0 0;
+  background-repeat: no-repeat;
+  color: #ffffff;
+}
+:root .buscar-puesto option {
+  background: var(--color-card);
+  color: var(--color-ink);
+}
+
 /* La fila resaltada (por el pin, el mouse o el teclado): el aro azul de `/map`. */
 :root {
   --suave-aro: #2a73a3;

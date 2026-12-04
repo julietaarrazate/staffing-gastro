@@ -171,9 +171,9 @@ export default function ReceivedReviews({ suave = false }: { suave?: boolean } =
           <div key={review.id} className="rounded-xl bg-surface px-3 py-2.5">
             <div className="flex items-center justify-between gap-2">
               <StarRating value={review.rating} size={16} />
-              <span className="text-xs text-ink/40">{formatShiftDate(review.created_at)}</span>
+              <span className="text-xs text-ink-mute">{formatShiftDate(review.created_at)}</span>
             </div>
-            {review.comment && <p className="mt-1 text-sm text-ink/60">{review.comment}</p>}
+            {review.comment && <p className="mt-1 text-sm text-ink-soft">{review.comment}</p>}
           </div>
         ))}
       </div>

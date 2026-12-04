@@ -56,17 +56,28 @@ export default function FavoritesPage() {
       title="Trabajadores favoritos"
       bajada="La gente que ya te dio confianza. Encontralos rápido para el próximo turno."
       ancha
+      enBarra
     >
       {loading && <CardSkeletons />}
       {error && <ErrorBanner message={error} onRetry={load} />}
 
       {!loading && !error && favorites.length === 0 && (
-        <div>
+        // En la compu (ADR-0032, revisión del 2026-11-30, R4) el vacío se
+        // compone en el medio de la hoja, con aire, la frase en dos renglones
+        // y una acción: buscar a quién sumar. En el celular, como siempre.
+        <div data-testid="favoritos-vacio" className="md:flex md:flex-col md:items-center md:py-12 lg:py-16">
           <EmptyState
             icon={<HeartIcon size={28} />}
-            title="Todavía no marcaste favoritos"
-            subtitle="Desde el perfil de cualquier trabajador, tocá 'Agregar a favoritos' para encontrarlo rápido la próxima vez."
+            title="Tu gente de confianza va acá"
+            subtitle="Cuando alguien trabaje bien en tu local, sumalo desde su perfil con «Agregar a favoritos». La próxima vez lo encontrás rápido."
+            className="md:mt-0 md:max-w-[34rem]"
           />
+          <Link
+            href="/search"
+            className="tecla atajo-tecla mt-6 hidden min-w-[12rem] px-6 md:flex"
+          >
+            Buscar personal
+          </Link>
         </div>
       )}
 
@@ -74,11 +85,11 @@ export default function FavoritesPage() {
         // `grid-cols-1`: sin columnas declaradas la grilla tomaba el ancho del
         // nombre más largo, y con un nombre largo todas las tarjetas se salían
         // de la pantalla y «Quitar» quedaba cortado (visto al migrar, 2026-11-21).
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(296px,1fr))] md:gap-4 2xl:gap-6">
           {favorites.map((f) => (
             <div
               key={f.worker_profile_id}
-              className="tarjeta-suave no-select flex min-w-0 items-center gap-3 p-4"
+              className="tarjeta-suave no-select flex min-w-0 items-center gap-3 p-4 md:max-w-[400px]"
             >
               {/* La foto repite el enlace del nombre: para el teclado y el lector de
                   pantalla alcanza con ese (sin foto, éste quedaba sin nombre). */}

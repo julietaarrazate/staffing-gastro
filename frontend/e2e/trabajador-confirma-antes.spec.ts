@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { deContrato, fulfillContrato } from "./contrato";
-import { blockExternalHosts, injectSession, mockEmptyNotifications } from "./mocks";
+import { AHORA_JUEVES, blockExternalHosts, injectSession, mockEmptyNotifications } from "./mocks";
 
 /**
  * T2a (U004 y U005): las acciones del trabajador sin vuelta atrás piden
@@ -8,9 +8,13 @@ import { blockExternalHosts, injectSession, mockEmptyNotifications } from "./moc
  * La API está simulada: el spec cuenta los POST que llegan al "servidor".
  */
 
-// Turno de `GET /shifts/mine` (e2e/contrato): con la persona ya asignada.
+// Turno de `GET /shifts/mine` (e2e/contrato): con la persona ya asignada. El
+// reloj va fijo en un jueves al mediodía (`AHORA_JUEVES`): con la hora real, un
+// domingo a la tarde el turno de «en 10 horas» caía el lunes, en la semana que
+// viene, y Mis turnos lo mandaba a «Más adelante», sin las acciones (lo
+// encontró el CI el 2026-11-29).
 function shiftFixture(status: string, startOffsetMin: number) {
-  const start = new Date(Date.now() + startOffsetMin * 60_000);
+  const start = new Date(AHORA_JUEVES.getTime() + startOffsetMin * 60_000);
   const end = new Date(start.getTime() + 5 * 3_600_000);
   return deContrato("turnos_asignados_trabajador", [
     {
@@ -27,6 +31,7 @@ function shiftFixture(status: string, startOffsetMin: number) {
 async function setup(page: Page, initial: { status: string; startOffsetMin: number }) {
   const state = { shift: shiftFixture(initial.status, initial.startOffsetMin) };
   const posts: string[] = [];
+  await page.clock.setFixedTime(AHORA_JUEVES);
   await page.context().grantPermissions(["geolocation"]);
   await page.context().setGeolocation({ latitude: -34.5875, longitude: -58.4257 });
   await injectSession(page);

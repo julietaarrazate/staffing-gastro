@@ -37,9 +37,9 @@ export default function IndiceLegal() {
   if (entradas.length === 0) return null;
 
   return (
-    <nav aria-label="Índice del documento" className="hidden lg:block lg:pt-6">
+    <nav aria-label="Índice del documento" className="hidden lg:col-span-3 lg:col-start-1 lg:row-start-1 lg:block lg:pt-6">
       <div className="sticky top-20 max-h-[calc(100dvh-7rem)] overflow-y-auto pr-2">
-        <p className="mb-2 font-mono text-xs font-medium uppercase tracking-wide text-ink/50">En este documento</p>
+        <p className="mb-2 font-mono text-xs font-medium uppercase tracking-wide text-ink-mute">En este documento</p>
         <ul className="space-y-0.5 border-l border-line">
           {entradas.map((e) => (
             <li key={e.id}>
@@ -50,7 +50,7 @@ export default function IndiceLegal() {
                 className={`-ml-px block border-l-2 py-1.5 pl-3 text-sm leading-snug transition-colors ${
                   activa === e.id
                     ? "border-primary-text font-semibold text-ink"
-                    : "border-transparent text-ink/60 hover:text-ink"
+                    : "border-transparent text-ink-soft hover:text-ink"
                 }`}
               >
                 {e.titulo}

@@ -2,11 +2,12 @@
 
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { Button, Modal } from "@/components/ui";
+import { postulacionEnviada } from "@/lib/applications";
 import { formatShiftStartPhrase } from "@/lib/datetime";
 import type { Shift } from "@/lib/types";
 
 /**
- * Carril urgente (ADR-0032, Julieta 2026-11-27): en un turno que empieza en
+ * Carril urgente (ADR-0034, Julieta 2026-11-27): en un turno que empieza en
  * menos de 6 horas, postularse es un compromiso. Cuando `shift.apply_commits`
  * es true, el botón dice «Puedo ir ya» y, antes de postular, se le pregunta a
  * la persona. Es la única definición del texto y de la pregunta: todas las
@@ -23,11 +24,12 @@ export function textoPostularse(shift: ConCompromiso): string {
   return shift.apply_commits ? "Puedo ir ya" : "Postularme";
 }
 
-/** El aviso al terminar de postularse. */
-export function avisoPostulacion(shift: ConCompromiso): string {
+/** El aviso al terminar de postularse: el de siempre (`postulacionEnviada`,
+ *  con el nombre del local) o, si compromete, el de «Te ofreciste». */
+export function avisoPostulacion(shift: ConCompromiso, comercio?: string | null): string {
   return shift.apply_commits
-    ? "¡Te ofreciste! Si el comercio te acepta, el turno queda confirmado"
-    : "¡Te postulaste! El comercio ya te puede ver";
+    ? "Te ofreciste para ir ya. Si el local te acepta, el turno queda confirmado."
+    : postulacionEnviada(comercio);
 }
 
 /** Dónde la persona ve que ya se postuló (título y renglón de abajo).

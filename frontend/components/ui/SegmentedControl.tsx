@@ -28,6 +28,7 @@ export default function SegmentedControl<T extends string>({
   value,
   onChange,
   className,
+  variante = "raya",
 }: {
   // `count`: cuántos hay, como numerito aparte (más angosto que «(3)» pegado
   // al texto: tres pestañas con cantidad entran en 360 px sin scroll).
@@ -35,8 +36,11 @@ export default function SegmentedControl<T extends string>({
   value: T;
   onChange: (value: T) => void;
   className?: string;
+  /** `segmentado` (ADR-0033, la compu): una pista con el relleno del campo y la activa en blanco encima; mismo rol y teclado. */
+  variante?: "raya" | "segmentado";
 }) {
   const id = useId();
+  const segmentado = variante === "segmentado";
   return (
     // El filete va como sombra hacia adentro y no como `border-b`: así la
     // raya de la activa lo tapa sin salirse de la caja de las pestañas.
@@ -46,7 +50,13 @@ export default function SegmentedControl<T extends string>({
     // `gap-2.5` en el celular: con 16 px entre pestañas, a 320 las tres de Mis
     // turnos se recortaban aun con contadores de una cifra (revisión del
     // 2026-11-19); con 12 entraban con 11 px de sobra en local y no en CI.
-    <div data-pestanas className={cn("flex gap-2.5 shadow-[inset_0_-1px_0_var(--color-line)] sm:gap-6", className)}>
+    <div
+      data-pestanas
+      className={cn(
+        segmentado ? "segmentado-compu" : "flex gap-2.5 shadow-[inset_0_-1px_0_var(--color-line)] sm:gap-6",
+        className
+      )}
+    >
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -66,9 +76,13 @@ export default function SegmentedControl<T extends string>({
             // número) no se parte en dos renglones (Julieta, captura
             // 2026-08-17: una pestaña más alta que las otras). Debajo de `sm`,
             // 13 px: con 14 px las tres de Matches no entraban en 320 px.
-            className="relative flex min-h-[44px] min-w-0 flex-initial items-center whitespace-nowrap pb-3 pt-2.5 text-caption font-semibold sm:text-sm"
+            className={
+              segmentado
+                ? "segmentado-compu-boton"
+                : "relative flex min-h-[44px] min-w-0 flex-initial items-center whitespace-nowrap pb-3 pt-2.5 text-caption font-semibold sm:text-sm"
+            }
           >
-            {active && (
+            {active && !segmentado && (
               <motion.span
                 layoutId={`seg-${id}`}
                 transition={{ type: "spring", stiffness: 400, damping: 32 }}
@@ -86,7 +100,15 @@ export default function SegmentedControl<T extends string>({
             >
               <span className="truncate">{o.label}</span>
               {o.count ? (
-                <span className="ml-0.5 shrink-0 text-xs font-bold tabular-nums sm:ml-1">{o.count}</span>
+                <span
+                  className={
+                    segmentado
+                      ? "segmentado-compu-cuenta"
+                      : "ml-0.5 shrink-0 text-xs font-bold tabular-nums sm:ml-1"
+                  }
+                >
+                  {o.count}
+                </span>
               ) : null}
             </span>
           </button>

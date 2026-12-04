@@ -27,15 +27,18 @@ function ReviewSkeleton() {
 
 /**
  * Con `suave` (la ficha con la dirección suave, ADR-0028): las mismas reseñas
- * sobre la hoja, cada una en una caja con el relleno del campo, con estrellas
- * azules (el ámbar de `StarRating` sumaba otro a la pantalla).
+ * sobre la hoja, cada una en una caja con el relleno del campo, con las
+ * estrellas de `Estrellas` (en ámbar desde el 2026-11-28).
  */
 export default function WorkerReviews({
   workerProfileId,
   suave = false,
+  onCount,
 }: {
   workerProfileId: string;
   suave?: boolean;
+  /** Cuántas reseñas llegaron (la tarjeta «Reseñas» de la compu lo muestra en su cabeza). Debe ser estable. */
+  onCount?: (cantidad: number) => void;
 }) {
   const { token } = useAuth();
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -48,10 +51,13 @@ export default function WorkerReviews({
     setError(null);
     api
       .get<Review[]>(`/reviews/workers/${workerProfileId}`, token)
-      .then(setReviews)
+      .then((data) => {
+        setReviews(data);
+        onCount?.(data.length);
+      })
       .catch((err) => setError(getErrorMessage(err, "No pudimos cargar las reseñas")))
       .finally(() => setLoading(false));
-  }, [token, workerProfileId]);
+  }, [token, workerProfileId, onCount]);
 
   useEffect(() => {
     load();
@@ -86,7 +92,7 @@ export default function WorkerReviews({
     return suave ? (
       <p className="text-sm text-ink-soft">Todavía no tiene reseñas.</p>
     ) : (
-      <p className="text-sm text-ink/50">Todavía no tiene reseñas.</p>
+      <p className="text-sm text-ink-mute">Todavía no tiene reseñas.</p>
     );
   }
 
@@ -114,9 +120,9 @@ export default function WorkerReviews({
         <div key={review.id} className="rounded-xl bg-surface px-3 py-2.5">
           <div className="flex items-center justify-between gap-2">
             <StarRating value={review.rating} size={16} />
-            <span className="text-xs text-ink/40">{formatShiftDate(review.created_at)}</span>
+            <span className="text-xs text-ink-mute">{formatShiftDate(review.created_at)}</span>
           </div>
-          {review.comment && <p className="mt-1 text-sm text-ink/60">{review.comment}</p>}
+          {review.comment && <p className="mt-1 text-sm text-ink-soft">{review.comment}</p>}
         </div>
       ))}
     </div>

@@ -15,7 +15,32 @@ const POINTS = [
   "Podés chatear con el trabajador antes de confirmar la asignación.",
 ];
 
-export default function GuaranteeCard() {
+/**
+ * `enTarjeta` (ADR-0033, la compu): su propia tarjeta con el título a la
+ * izquierda. Sin la pastilla «Garantía» de la maqueta: el texto de acá dice a
+ * propósito que Oído no garantiza la asistencia (Términos), y esa palabra lo
+ * contradiría.
+ */
+export default function GuaranteeCard({ enTarjeta = false }: { enTarjeta?: boolean }) {
+  if (enTarjeta) {
+    return (
+      <section data-testid="si-algo-falla" aria-labelledby="si-algo-falla-titulo" className="tarjeta-compu">
+        <div className="tarjeta-compu-cabeza">
+          <h2 id="si-algo-falla-titulo" className="tarjeta-compu-titulo">
+            Si algo falla
+          </h2>
+        </div>
+        <ul className="space-y-2.5">
+          {POINTS.map((point) => (
+            <li key={point} className="flex items-start gap-2.5 text-body text-ink-soft">
+              <CheckIcon size={16} className="mt-0.5 shrink-0 text-primary-text" />
+              {point}
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  }
   return (
     <div className="rounded-[var(--radius-card)] bg-primary-tint p-4 ring-1 ring-primary/15">
       <p className="flex items-center gap-2 font-bold text-primary-text">

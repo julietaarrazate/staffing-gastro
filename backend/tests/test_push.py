@@ -739,3 +739,259 @@ async def test_el_envio_de_fondo_manda_la_politica_del_tipo(
     assert len(fake_sender.sent) == 1
     assert fake_sender.sent[0].policy.ttl_seconds == 1800
     assert fake_sender.sent[0].policy.urgency is PushUrgency.HIGH
+
+
+# --- Reintentos de WebPushSender (error pasajero del servicio push) ---------
+
+
+class _RespuestaFalsa:
+    def __init__(self, status_code: int, headers: dict[str, str] | None = None) -> None:
+        self.status_code = status_code
+        self.headers = headers or {}
+
+
+def _armar_sender_con_fallos(
+    monkeypatch: pytest.MonkeyPatch, fallos: list[Exception]
+) -> tuple[object, list[int], list[float]]:
+    """`WebPushSender` con `pywebpush.webpush` falso: lanza los `fallos` en
+    orden y después anda. Devuelve (sender, llamadas, esperas registradas)."""
+    from app.core.config import get_settings
+    from app.modules.notification.infrastructure.webpush_sender import WebPushSender
+
+    llamadas: list[int] = []
+    esperas: list[float] = []
+
+    def falso(**_: object) -> None:
+        llamadas.append(1)
+        if len(llamadas) <= len(fallos):
+            raise fallos[len(llamadas) - 1]
+
+    async def dormir(segundos: float) -> None:
+        esperas.append(segundos)
+
+    monkeypatch.setattr("pywebpush.webpush", falso)
+    sender = WebPushSender(get_settings(), dormir=dormir, jitter=lambda a, b: b)
+    return sender, llamadas, esperas
+
+
+def _http_error(status: int, headers: dict[str, str] | None = None) -> Exception:
+    from pywebpush import WebPushException
+
+    return WebPushException(f"HTTP {status}", response=_RespuestaFalsa(status, headers))
+
+
+async def _enviar(sender: object):
+    from app.modules.notification.domain.entities import PushSubscription
+
+    sub = PushSubscription(
+        user_id=UUID(int=1),
+        endpoint="https://fcm.googleapis.com/fcm/send/abc",
+        p256dh_key="p",
+        auth_key="a",
+    )
+    return await sender.send(sub, title="Turno", body="Cerca tuyo")  # type: ignore[attr-defined]
+
+
+async def test_webpush_503_y_despues_exito_reintenta(monkeypatch: pytest.MonkeyPatch):
+    sender, llamadas, esperas = _armar_sender_con_fallos(monkeypatch, [_http_error(503)])
+    assert await _enviar(sender) == PushSendResult.SENT
+    assert len(llamadas) == 2
+    assert len(esperas) == 1
+
+
+async def test_webpush_timeout_de_requests_y_despues_exito(monkeypatch: pytest.MonkeyPatch):
+    import requests
+
+    sender, llamadas, _ = _armar_sender_con_fallos(monkeypatch, [requests.exceptions.Timeout()])
+    assert await _enviar(sender) == PushSendResult.SENT
+    assert len(llamadas) == 2
+
+
+async def test_webpush_error_de_conexion_y_despues_exito(monkeypatch: pytest.MonkeyPatch):
+    import requests
+
+    sender, llamadas, _ = _armar_sender_con_fallos(
+        monkeypatch, [requests.exceptions.ConnectionError()]
+    )
+    assert await _enviar(sender) == PushSendResult.SENT
+    assert len(llamadas) == 2
+
+
+@pytest.mark.parametrize("status", [400, 401, 403, 413, 418])
+async def test_webpush_status_no_reintentable_falla_sin_reintentar(
+    monkeypatch: pytest.MonkeyPatch, status: int
+):
+    sender, llamadas, esperas = _armar_sender_con_fallos(monkeypatch, [_http_error(status)])
+    assert await _enviar(sender) == PushSendResult.FAILED
+    assert len(llamadas) == 1
+    assert esperas == []
+
+
+@pytest.mark.parametrize("status", [404, 410])
+async def test_webpush_endpoint_dado_de_baja_es_gone_sin_reintentar(
+    monkeypatch: pytest.MonkeyPatch, status: int
+):
+    sender, llamadas, _ = _armar_sender_con_fallos(monkeypatch, [_http_error(status)])
+    assert await _enviar(sender) == PushSendResult.GONE
+    assert len(llamadas) == 1
+
+
+async def test_webpush_503_tres_veces_se_rinde_con_tres_intentos(monkeypatch: pytest.MonkeyPatch):
+    sender, llamadas, esperas = _armar_sender_con_fallos(
+        monkeypatch, [_http_error(503), _http_error(503), _http_error(503)]
+    )
+    assert await _enviar(sender) == PushSendResult.FAILED
+    assert len(llamadas) == 3
+    assert len(esperas) == 2
+
+
+async def test_webpush_429_con_retry_after_corto_espera_eso(monkeypatch: pytest.MonkeyPatch):
+    sender, llamadas, esperas = _armar_sender_con_fallos(
+        monkeypatch, [_http_error(429, {"Retry-After": "2"})]
+    )
+    assert await _enviar(sender) == PushSendResult.SENT
+    assert len(llamadas) == 2
+    assert esperas == [2.0]
+
+
+async def test_webpush_429_con_retry_after_largo_no_reintenta(monkeypatch: pytest.MonkeyPatch):
+    sender, llamadas, esperas = _armar_sender_con_fallos(
+        monkeypatch, [_http_error(429, {"Retry-After": "60"})]
+    )
+    assert await _enviar(sender) == PushSendResult.FAILED
+    assert len(llamadas) == 1
+    assert esperas == []
+
+
+async def test_webpush_429_con_retry_after_fecha_usa_backoff(monkeypatch: pytest.MonkeyPatch):
+    sender, llamadas, esperas = _armar_sender_con_fallos(
+        monkeypatch, [_http_error(429, {"Retry-After": "Wed, 21 Oct 2026 07:28:00 GMT"})]
+    )
+    assert await _enviar(sender) == PushSendResult.SENT
+    assert len(llamadas) == 2
+    assert esperas == [1.5]  # base 1 s * jitter fijado en el tope (1.5)
+
+
+async def test_webpush_esperas_son_exponenciales_con_jitter(monkeypatch: pytest.MonkeyPatch):
+    from app.core.config import get_settings
+    from app.modules.notification.infrastructure.webpush_sender import WebPushSender
+
+    fallos = [_http_error(503), _http_error(502)]
+    llamadas: list[int] = []
+    esperas: list[float] = []
+
+    def falso(**_: object) -> None:
+        llamadas.append(1)
+        if len(llamadas) <= len(fallos):
+            raise fallos[len(llamadas) - 1]
+
+    async def dormir(segundos: float) -> None:
+        esperas.append(segundos)
+
+    monkeypatch.setattr("pywebpush.webpush", falso)
+    # Jitter real (sin fijar), para verificar los rangos.
+    sender = WebPushSender(get_settings(), dormir=dormir)
+    assert await _enviar(sender) == PushSendResult.SENT
+    assert len(esperas) == 2
+    assert 0.5 <= esperas[0] <= 1.5
+    assert 1.0 <= esperas[1] <= 3.0
+
+
+async def test_webpush_retry_after_en_el_tope_espera_y_mas_alla_no_reintenta(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    sender, llamadas, esperas = _armar_sender_con_fallos(
+        monkeypatch, [_http_error(429, {"Retry-After": "5"})]
+    )
+    assert await _enviar(sender) == PushSendResult.SENT
+    assert esperas == [5.0]
+
+    sender, llamadas, esperas = _armar_sender_con_fallos(
+        monkeypatch, [_http_error(429, {"Retry-After": "6"})]
+    )
+    assert await _enviar(sender) == PushSendResult.FAILED
+    assert len(llamadas) == 1
+    assert esperas == []
+
+
+async def test_webpush_retry_after_gigante_no_rompe(monkeypatch: pytest.MonkeyPatch):
+    sender, llamadas, _ = _armar_sender_con_fallos(
+        monkeypatch, [_http_error(429, {"Retry-After": "9" * 5000})]
+    )
+    assert await _enviar(sender) == PushSendResult.SENT
+    assert len(llamadas) == 2
+
+
+async def test_webpush_error_ssl_no_se_reintenta(monkeypatch: pytest.MonkeyPatch):
+    import requests
+
+    sender, llamadas, esperas = _armar_sender_con_fallos(
+        monkeypatch, [requests.exceptions.SSLError()]
+    )
+    assert await _enviar(sender) == PushSendResult.FAILED
+    assert len(llamadas) == 1
+    assert esperas == []
+
+
+async def test_webpush_cancelacion_durante_la_espera_se_propaga(monkeypatch: pytest.MonkeyPatch):
+    from app.core.config import get_settings
+    from app.modules.notification.infrastructure.webpush_sender import WebPushSender
+
+    llamadas: list[int] = []
+
+    def falso(**_: object) -> None:
+        llamadas.append(1)
+        raise _http_error(503)
+
+    async def dormir(_: float) -> None:
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr("pywebpush.webpush", falso)
+    sender = WebPushSender(get_settings(), dormir=dormir)
+    with pytest.raises(asyncio.CancelledError):
+        await _enviar(sender)
+    assert len(llamadas) == 1
+
+
+async def test_webpush_tag_igual_en_reintentos_y_distinto_entre_envios(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    import json
+
+    from app.core.config import get_settings
+    from app.modules.notification.infrastructure.webpush_sender import WebPushSender
+
+    tags: list[str] = []
+    cuenta = 0
+
+    def falso(**kwargs: object) -> None:
+        nonlocal cuenta
+        cuenta += 1
+        tags.append(json.loads(kwargs["data"])["tag"])  # type: ignore[arg-type]
+        if cuenta in (1, 2):
+            raise _http_error(503)
+
+    async def dormir(_: float) -> None:
+        return None
+
+    monkeypatch.setattr("pywebpush.webpush", falso)
+    sender = WebPushSender(get_settings(), dormir=dormir)
+    assert await _enviar(sender) == PushSendResult.SENT
+    assert await _enviar(sender) == PushSendResult.SENT
+    assert len(tags) == 4
+    assert tags[0] == tags[1] == tags[2]
+    assert tags[3] != tags[0]
+    assert tags[0].startswith("staffya-")
+
+
+async def test_webpush_endpoint_desconocido_es_gone_sin_post(monkeypatch: pytest.MonkeyPatch):
+    from app.core.config import get_settings
+    from app.modules.notification.domain.entities import PushSubscription
+    from app.modules.notification.infrastructure.webpush_sender import WebPushSender
+
+    sender, llamadas, _ = _armar_sender_con_fallos(monkeypatch, [])
+    sub = PushSubscription(
+        user_id=UUID(int=1), endpoint="https://169.254.169.254/x", p256dh_key="p", auth_key="a"
+    )
+    assert await WebPushSender(get_settings()).send(sub, title="t", body="b") == PushSendResult.GONE
+    assert llamadas == []

@@ -19,7 +19,7 @@ const SEVERITY = {
   // `worker/infrastructure/models.py`/`company/infrastructure/models.py`),
   // que NO es "mal desempeño" — es "todavía no hay datos". Mostrarlo en
   // rojo sería una alarma falsa contra alguien recién registrado.
-  neutral: { fill: "bg-line", track: "bg-surface", text: "text-ink/40" },
+  neutral: { fill: "bg-line", track: "bg-surface", text: "text-ink-mute" },
 } as const;
 
 function severityOf(rate: number): keyof typeof SEVERITY {
@@ -45,7 +45,7 @@ export default function RateMeter({
   return (
     <div>
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-xs font-semibold font-mono uppercase tracking-wide text-ink/40">{label}</span>
+        <span className="text-xs font-semibold font-mono uppercase tracking-wide text-ink-mute">{label}</span>
         <span className={`text-sm font-extrabold ${severity.text}`}>
           {hasHistory ? `${pct}%` : "Sin datos"}
         </span>

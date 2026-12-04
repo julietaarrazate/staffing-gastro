@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { SKILL_LABELS, WorkerProfile } from "@/lib/types";
@@ -17,12 +18,22 @@ import { DatoSuave, FilasSuaves, ReputacionGrande } from "@/components/profile/P
 import WorkerReviews from "@/components/WorkerReviews";
 import { AwardIcon, ClipboardIcon, DownloadIcon, HeartIcon } from "@/components/icons";
 import { plural } from "@/lib/format";
+import { firstNameOf } from "@/lib/shift-next-step";
 
 /** Botón "Favorito" (comercio → trabajador), sólo visible para empleadores
  * (el propio trabajador no ve ni sabe quién lo favoriteó — bookmark privado
  * y unidireccional, ver docs/STATUS.md). Idempotente en el backend: no hace
  * falta manejar 409 al togglear. */
-function FavoriteToggle({ workerProfileId, token }: { workerProfileId: string; token: string }) {
+export function FavoriteToggle({
+  workerProfileId,
+  token,
+  variante = "boton",
+}: {
+  workerProfileId: string;
+  token: string;
+  /** «corazon»: el botón cuadrado de la tarjeta protagonista de Candidatos en la compu (ADR-0033). */
+  variante?: "boton" | "corazon";
+}) {
   const [isFavorite, setIsFavorite] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -63,6 +74,21 @@ function FavoriteToggle({ workerProfileId, token }: { workerProfileId: string; t
 
   if (isFavorite === null) return null;
 
+  if (variante === "corazon") {
+    return (
+      <button
+        type="button"
+        onClick={toggle}
+        disabled={busy}
+        aria-pressed={isFavorite}
+        aria-label={isFavorite ? "Quitar de favoritos" : "Agregar a favoritos"}
+        className="boton-compu boton-compu-vidrio boton-compu-cuadrado disabled:opacity-60"
+      >
+        <HeartIcon size={20} filled={isFavorite} />
+      </button>
+    );
+  }
+
   // «Agregar» es la acción de la pantalla (azul hondo, el ámbar no se usa acá);
   // ya favorito, queda quieto con el corazón lleno.
   return (
@@ -89,7 +115,12 @@ function FavoriteToggle({ workerProfileId, token }: { workerProfileId: string; t
  * (`candidate/FichaCandidato`), para que las dos digan siempre lo mismo.
  *
  * `enColumnas`: en lg+ las reseñas pasan a la columna de al lado (la
- * pantalla entera); sin esto, todo va en una columna (el panel de Candidatos).
+ * pantalla entera); sin esto, todo va en una columna.
+ *
+ * `enTarjetas` (ADR-0033, Candidatos en la compu): en vez de una columna, las
+ * mismas partes en dos tarjetas, «Sobre <nombre>» y «Reseñas». La reputación
+ * y el favorito los pone quien la usa en la tarjeta protagonista
+ * (`candidate/FichaCandidato`): acá no se repiten. `/workers/[id]` no la usa.
  */
 export default function FichaTrabajadorContenido({
   profile,
@@ -97,13 +128,20 @@ export default function FichaTrabajadorContenido({
   token,
   esComercio,
   enColumnas = false,
+  enTarjetas = false,
+  nombre,
 }: {
   profile: WorkerProfile;
   workerId: string;
   token: string | null | undefined;
   esComercio: boolean;
   enColumnas?: boolean;
+  enTarjetas?: boolean;
+  /** El nombre de la persona, para «Sobre <nombre>» (la lista ya lo tiene). */
+  nombre?: string | null;
 }) {
+  // Cuántas reseñas hay, para la cabeza de su tarjeta (sólo en tarjetas).
+  const [cuentaResenas, setCuentaResenas] = useState<number | null>(null);
   const [cvError, setCvError] = useState<string | null>(null);
   // El CV se abre con un link que vence que se pide al tocar (ADR-0021): el
   // perfil no trae una URL que sirva sola. `cv_kind` sólo llega a quien hoy
@@ -117,9 +155,115 @@ export default function FichaTrabajadorContenido({
   const puestos = profile.skills.filter((skill) => SKILL_LABELS[skill]);
   const conHistoria = hasRate(profile.events_completed) || hasRating(profile.rating);
 
+  if (enTarjetas) {
+    const pila = firstNameOf(nombre ?? profile.full_name) ?? "esta persona";
+    return (
+      <>
+        <section aria-labelledby="sobre-ficha" className="tarjeta-compu">
+          <div className="tarjeta-compu-cabeza">
+            <h2 id="sobre-ficha" className="tarjeta-compu-titulo">
+              Sobre {pila}
+            </h2>
+            <Link href={`/workers/${workerId}`} className="enlace-compu">
+              Ver ficha completa
+            </Link>
+          </div>
+          {profile.bio && <p className="max-w-[68ch] break-words text-fila text-ink">{profile.bio}</p>}
+          {puestos.length > 0 && (
+            <ul className={`flex flex-wrap gap-2 ${profile.bio ? "mt-4" : ""}`}>
+              {puestos.map((skill) => (
+                <li key={skill} className="pastilla-compu pastilla-compu-hondo">
+                  {SKILL_LABELS[skill]}
+                </li>
+              ))}
+            </ul>
+          )}
+          <dl className={`renglones-compu ${profile.bio || puestos.length > 0 ? "mt-3" : ""}`}>
+            {/* La experiencia va en los indicadores de la tarjeta protagonista; sin años, acá, como hoy. */}
+            {profile.years_experience <= 0 && (
+              <div>
+                <dt>Experiencia</dt>
+                <dd>{plural(profile.years_experience, "año", "años")}</dd>
+              </div>
+            )}
+            <div>
+              <dt>Nivel</dt>
+              <dd>{levelLabel(profile.level)}</dd>
+            </div>
+            <div>
+              <dt>Disponibilidad</dt>
+              <dd>{profile.is_available ? "Disponible" : "No disponible"}</dd>
+            </div>
+            {profile.languages.length > 0 && (
+              <div>
+                <dt>Idiomas</dt>
+                <dd>{profile.languages.join(", ")}</dd>
+              </div>
+            )}
+            {profile.certifications.length > 0 && (
+              <div>
+                <dt>Certificaciones</dt>
+                <dd>{profile.certifications.join(", ")}</dd>
+              </div>
+            )}
+          </dl>
+          {profile.cv_kind && (
+            <div className="mt-4 border-t border-line pt-4">
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => void abrirCv(false)} className="boton-compu boton-compu-chico boton-compu-sec">
+                  <ClipboardIcon size={16} /> Ver CV
+                </button>
+                {profile.cv_kind === "file" && (
+                  <button type="button" onClick={() => void abrirCv(true)} className="boton-compu boton-compu-chico boton-compu-sec">
+                    <DownloadIcon size={16} /> Descargar
+                  </button>
+                )}
+              </div>
+              {cvError && (
+                <p role="alert" className="mt-2 text-sm text-danger-text">
+                  {cvError}
+                </p>
+              )}
+            </div>
+          )}
+          {profile.badges.length > 0 && (
+            <div className="mt-4 border-t border-line pt-4">
+              <h3 className="text-caption font-semibold text-ink-soft">Insignias</h3>
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {profile.badges.map((badge) => {
+                  const Icon = BADGE_ICONS[badge] ?? AwardIcon;
+                  return (
+                    <li key={badge} className="pastilla-compu">
+                      <Icon size={14} className="text-primary-text" aria-hidden />
+                      {BADGE_LABELS[badge] ?? badge}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+        </section>
+
+        <section aria-labelledby="resenas" className="tarjeta-compu">
+          <div className="tarjeta-compu-cabeza">
+            <h2 id="resenas" className="tarjeta-compu-titulo">
+              Reseñas
+            </h2>
+            {cuentaResenas !== null && cuentaResenas > 0 && (
+              <span className="pastilla-compu" aria-label={plural(cuentaResenas, "reseña", "reseñas")}>
+                {cuentaResenas}
+              </span>
+            )}
+          </div>
+          <WorkerReviews workerProfileId={workerId} suave onCount={setCuentaResenas} />
+        </section>
+      </>
+    );
+  }
+
   return (
-    <div className={enColumnas ? "lg:grid lg:grid-cols-5 lg:items-start lg:gap-10" : undefined}>
-      <div className={`flex flex-col gap-5 ${enColumnas ? "lg:col-span-3" : ""}`}>
+    <div className={enColumnas ? "lg:grid lg:grid-cols-12 lg:items-start lg:gap-6 2xl:gap-8" : undefined}>
+      <div className={`flex flex-col gap-5 ${enColumnas ? "lg:col-span-8" : ""}`}>
         <ReputacionGrande
           rating={profile.rating}
           cantidad={profile.events_completed}
@@ -135,7 +279,7 @@ export default function FichaTrabajadorContenido({
             favoriteó: bookmark privado y unidireccional). */}
         {esComercio && token && <FavoriteToggle workerProfileId={workerId} token={token} />}
 
-        {profile.bio && <p className="break-words text-base text-ink">{profile.bio}</p>}
+        {profile.bio && <p className="max-w-[68ch] break-words text-base text-ink">{profile.bio}</p>}
 
         {puestos.length > 0 && (
           <ul className="flex flex-wrap gap-1.5">
@@ -204,7 +348,7 @@ export default function FichaTrabajadorContenido({
         )}
       </div>
 
-      <section aria-labelledby="resenas" className={`mt-7 ${enColumnas ? "lg:col-span-2 lg:mt-0" : ""}`}>
+      <section aria-labelledby="resenas" className={`mt-7 ${enColumnas ? "lg:col-span-4 lg:mt-0" : ""}`}>
         <h2 id="resenas" className="px-1 text-caption font-semibold text-ink-soft">
           Reseñas
         </h2>

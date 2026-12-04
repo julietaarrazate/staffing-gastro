@@ -46,8 +46,8 @@ function NavLink({
       // La misma ancla que la barra de abajo (`BottomNav`): el recorrido
       // guiado señala el destino que se ve en cada ancho.
       data-tour={`nav-${href.slice(1)}`}
-      className={`hidden h-9 items-center whitespace-nowrap rounded-full px-2.5 md:inline-flex lg:px-3 ${
-        active ? "bg-primary-tint text-primary-text" : "text-ink-soft hover:text-primary-text"
+      className={`hidden h-10 items-center whitespace-nowrap rounded-full px-2.5 md:inline-flex lg:px-3 ${
+        active ? "bg-primary-tint text-primary-text" : "text-ink-soft hover:bg-surface hover:text-primary-text"
       }`}
     >
       {children}
@@ -147,7 +147,7 @@ export default function Navbar() {
         loading && "hidden md:block"
       )}
     >
-      <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
+      <div className="app-ancho flex items-center justify-between py-3">
         <Link href="/" aria-label="Inicio">
           <Logo />
         </Link>
@@ -156,7 +156,7 @@ export default function Navbar() {
               ni los links de la cuenta ni «Ingresar», que haría creer que la
               sesión se perdió. `AuthProvider` reintenta solo. */}
           {!loading && !user && reconnecting && (
-            <span role="status" className="whitespace-nowrap text-ink/60">
+            <span role="status" className="whitespace-nowrap text-ink-soft">
               Reconectando…
             </span>
           )}
@@ -210,10 +210,11 @@ function AuthLink({
 }
 
 /**
- * La barra de arriba con sesión (Julieta, 2026-11-20): la misma píldora blanca
- * que flota abajo en el celular, acá arriba, con la sección activa en su óvalo
- * celeste, la campanita y «Salir». Para el comercio, «Publicar turno» va al
- * lado, en azul hondo, como el «+» del celular.
+ * La barra de arriba con sesión. Desde el 2026-11-30 (ADR-0032) es una franja
+ * de borde a borde (antes, la píldora flotante del 2026-11-20 en un marco de
+ * 1024 px): el logo, las pestañas con la sección activa en su óvalo, y a la
+ * derecha la campanita, «Publicar turno» (el comercio, adentro de la barra) y
+ * «Salir». Lo de adentro se alinea a la grilla de la compu (`.app-ancho`).
  *
  * Quien trabaja y el comercio la ven sólo en la compu (en el celular navegan
  * con la barra de abajo); el admin, que no tiene cielo en sus pantallas, la
@@ -226,64 +227,69 @@ function BarraConSesion() {
   const soloCompu = user.role === "worker" || user.role === "employer";
 
   return (
-    <header className={cn("barra-compu-cielo safe-top sticky top-0 z-40 print:hidden", soloCompu && "hidden md:block")}>
-      <div className="mx-auto flex max-w-5xl items-center gap-2.5 px-4 pt-3">
-        <div className="barra-compu flex h-[52px] min-w-0 flex-1 items-center justify-between gap-2 pl-5 pr-2">
-          <Link href="/" aria-label="Inicio">
-            <Logo />
-          </Link>
-          <nav aria-label="Principal" className="flex items-center gap-0.5 text-sm font-semibold lg:gap-1">
-            {user.role === "worker" && (
-              <>
-                {/* Las mismas cinco secciones que la barra de abajo del
-                    celular (2026-11-20): el Mapa vive bajo Buscar. */}
-                <NavLink href="/feed">Inicio</NavLink>
-                <NavLink href="/buscar" tambien={["/map"]}>
-                  Buscar
-                </NavLink>
-                <NavLink href="/my-shifts">Turnos</NavLink>
-                <NavLink href="/chats">Mensajes</NavLink>
-                <NavLink href="/profile">Mi perfil</NavLink>
-              </>
-            )}
-            {user.role === "employer" && (
-              <>
-                <NavLink href="/shifts">Panel</NavLink>
-                <NavLink href="/search">Buscar</NavLink>
-                <NavLink href="/favorites">Favoritos</NavLink>
-                <NavLink href="/chats">Mensajes</NavLink>
-                <NavLink href="/subscription">Mi plan</NavLink>
-                <NavLink href="/profile">Mi comercio</NavLink>
-              </>
-            )}
-            {user.role === "admin" && !twoFactorSetupPending && (
-              <>
-                <NavLink href="/admin">Administración</NavLink>
-                <NavLink href="/map">Mapa</NavLink>
-                <NavLink href="/search">Buscar</NavLink>
-              </>
-            )}
-            {!twoFactorSetupPending && <NotificationBell />}
-            {/* Sólo «Salir», sin el nombre: con el nombre completo del comercio
-                la barra no entraba en una tablet. El nombre sigue en el nombre
-                accesible y en el tooltip. */}
-            <button
-              onClick={logout}
-              aria-label={`Salir (${user.full_name})`}
-              title={`Salir (${user.full_name})`}
-              className="hidden h-9 items-center whitespace-nowrap rounded-full px-2.5 text-ink-soft hover:bg-surface hover:text-ink md:inline-flex lg:px-3"
-            >
-              Salir
-            </button>
-          </nav>
-        </div>
-        {/* Publicando no va: ya se está en eso. */}
+    <header className={cn("barra-compu safe-top sticky top-0 z-40 print:hidden", soloCompu && "hidden md:block")}>
+      <div className="app-ancho flex h-16 items-center gap-1 lg:gap-3">
+        <Link href="/" aria-label="Inicio" className="mr-1 flex-none lg:mr-3">
+          <Logo />
+        </Link>
+        <nav aria-label="Principal" className="flex min-w-0 items-center gap-0.5 text-sm font-semibold lg:gap-1 lg:text-fila">
+          {user.role === "worker" && (
+            <>
+              {/* Las mismas cinco secciones que la barra de abajo del
+                  celular (2026-11-20): el Mapa vive bajo Buscar. */}
+              <NavLink href="/feed">Inicio</NavLink>
+              <NavLink href="/buscar" tambien={["/map"]}>
+                Buscar
+              </NavLink>
+              <NavLink href="/my-shifts">Turnos</NavLink>
+              <NavLink href="/chats">Mensajes</NavLink>
+              <NavLink href="/profile">Mi perfil</NavLink>
+            </>
+          )}
+          {user.role === "employer" && (
+            <>
+              <NavLink href="/shifts">Panel</NavLink>
+              <NavLink href="/search">Buscar</NavLink>
+              <NavLink href="/favorites">Favoritos</NavLink>
+              <NavLink href="/chats">Mensajes</NavLink>
+              <NavLink href="/subscription">Mi plan</NavLink>
+              <NavLink href="/profile">Mi comercio</NavLink>
+            </>
+          )}
+          {user.role === "admin" && !twoFactorSetupPending && (
+            <>
+              <NavLink href="/admin">Administración</NavLink>
+              <NavLink href="/map">Mapa</NavLink>
+              <NavLink href="/search">Buscar</NavLink>
+            </>
+          )}
+        </nav>
+        <span className="flex-1" aria-hidden />
+        {!twoFactorSetupPending && <NotificationBell />}
+        {/* Publicando no va: ya se está en eso. En el Panel, desde `lg`, tampoco:
+            está en su encabezado (ADR-0033), y no se repite. */}
         {user.role === "employer" && !estaPublicando(pathname) && (
-          <Link href="/shifts/new" aria-label="Publicar turno" data-tour="shifts-publish" className="barra-compu-mas">
-            <PlusIcon size={22} strokeWidth={2.2} />
+          <Link
+            href="/shifts/new"
+            aria-label="Publicar turno"
+            data-tour="shifts-publish"
+            className={cn("barra-compu-mas", pathname === "/shifts" && "lg:hidden!")}
+          >
+            <PlusIcon size={20} strokeWidth={2.2} />
             <span className="hidden lg:inline">Publicar turno</span>
           </Link>
         )}
+        {/* Sólo «Salir», sin el nombre: con el nombre completo del comercio
+            la barra no entraba en una tablet. El nombre sigue en el nombre
+            accesible y en el tooltip. */}
+        <button
+          onClick={logout}
+          aria-label={`Salir (${user.full_name})`}
+          title={`Salir (${user.full_name})`}
+          className="hidden h-10 flex-none items-center whitespace-nowrap rounded-full px-2.5 text-sm font-semibold text-ink-soft hover:bg-surface hover:text-ink md:inline-flex lg:px-3 lg:text-fila"
+        >
+          Salir
+        </button>
       </div>
     </header>
   );
