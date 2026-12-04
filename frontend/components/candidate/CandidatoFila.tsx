@@ -176,7 +176,7 @@ export default function CandidatoFila({
           onClick={onElegir}
           disabled={bloqueado || eligiendo}
           aria-busy={eligiendo}
-          aria-label={`Elegir a ${nombre}`}
+          aria-label={textoElegir(puedeIrYa, nombre)}
           className="boton-compu boton-compu-chico boton-compu-sec"
         >
           {eligiendo ? (
@@ -185,7 +185,7 @@ export default function CandidatoFila({
               <span className="sr-only">Cargando…</span>
             </>
           ) : (
-            "Elegir"
+            textoElegir(puedeIrYa)
           )}
         </button>
       ) : onElegir && !faltaVerificar ? (
