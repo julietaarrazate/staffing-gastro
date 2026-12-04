@@ -8,10 +8,10 @@
 - `@sentry/nextjs` ^11.8 → ^11.23 (deja de traer el `glob` viejo).
 - Override `terser` ^5.51.4 (GHSA-6jpm-p5cq-9q44; `@opennextjs/aws` y `vite` todavía piden una versión anterior). Se sacó el override de `glob` para `@node-minify/core`, que ya no está en el árbol.
 - `.github/scripts/npm-audit.mjs` y `docs/reference/SECURITY.md`: se sacó la excepción de picomatch (GHSA-fc5q-39xc-vjpf), que ya no aparece.
-- `frontend/scripts/patch-opennext.mjs` y `docs/reference/DEPLOY.md`: el parche de `preview-props.json` sigue haciendo falta en 1.20.20 (se verificó en el paquete publicado) y se aplica igual; se actualizó la versión citada.
+- `frontend/scripts/patch-opennext.mjs` y `docs/reference/DEPLOY.md`: OpenNext 1.20.20 ya empaqueta `server/preview-props.json` por su cuenta (lo encontró la revisión independiente), así que el parche quedó redundante. Se deja: no rompe nada y sacarlo pide probar un build real.
 
 Resultado: `npm audit` da 0 vulnerabilidades (antes 13: 3 altas, 10 moderadas).
 
 **Por qué así:** todas las subas son menores o de parche, sin cambio de versión mayor. Para `terser` se usó override porque no hay versión de OpenNext que lo traiga corregido.
 
-**Queda abierto:** nada.
+**Queda abierto:** borrar `frontend/scripts/patch-opennext.mjs` (y su `postinstall`) probando antes un build y un deploy reales sin el parche.
