@@ -76,7 +76,10 @@ for (const ancho of [1440, 1920]) {
       else await expect(page.getByRole("heading", { level: 1, name: "Bar Lavalle" })).toBeVisible();
       tamaños[nombre] = await tamañoTitulo(page);
     }
-    expect(new Set(Object.values(tamaños)), JSON.stringify(tamaños)).toEqual(new Set(["32px"]));
+    // ADR-0033 (2026-12-05): Mi plan ya va en tarjetas, con el título de la
+    // compu (38 px, `.encabezado-compu-titulo`; lo mide
+    // `compu-tarjetas-miplan.spec.ts`). Favoritos y Mi comercio siguen en 32.
+    expect(tamaños, JSON.stringify(tamaños)).toEqual({ Favoritos: "32px", "Mi plan": "38px", "Mi comercio": "32px" });
   });
 
   // ADR-0033 (2026-12-01): sin turnos por delante, la protagonista es el vacío
@@ -136,21 +139,30 @@ for (const ancho of [1440, 1920]) {
   test(`R3 + R5 a ${ancho}: Mi plan, la franja «Tu plan» y los tres planes comparten los bordes`, async ({ page }) => {
     await abrir(page, "/subscription", ancho);
     await expect(page.getByTestId("planes-grilla")).toBeVisible();
-    const franja = await box(page, '[data-testid="plan-franja"] > *');
+    // ADR-0033 (2026-12-05): la franja de «Tu plan» ya no es una sola tarjeta a
+    // todo el ancho sino dos en la grilla de 12 («Tu plan», 8 columnas, y «Este
+    // mes», 4): la primera empieza donde el primer plan y termina donde el
+    // segundo; la segunda termina donde el tercero.
+    const tarjetasFila = page.getByTestId("plan-franja").locator(":scope > *");
+    await expect(tarjetasFila).toHaveCount(2);
+    const franja = (await tarjetasFila.first().boundingBox())!;
+    const este = (await tarjetasFila.last().boundingBox())!;
     const planes = page.getByTestId("planes-grilla").locator(":scope > *");
     await expect(planes).toHaveCount(3);
     const primero = (await planes.first().boundingBox())!;
+    const segundo = (await planes.nth(1).boundingBox())!;
     const ultimo = (await planes.last().boundingBox())!;
     expect(Math.abs(franja.x - primero.x)).toBeLessThanOrEqual(1);
-    expect(Math.abs(franja.x + franja.width - (ultimo.x + ultimo.width))).toBeLessThanOrEqual(1);
-    // Los tres de 4 columnas: el mismo ancho y la misma altura de arriba.
+    expect(Math.abs(franja.x + franja.width - (segundo.x + segundo.width))).toBeLessThanOrEqual(1);
+    expect(Math.abs(este.x + este.width - (ultimo.x + ultimo.width))).toBeLessThanOrEqual(1);
+    // Los tres de 4 columnas: el mismo ancho.
     const anchos = await planes.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)));
     expect(Math.max(...anchos) - Math.min(...anchos)).toBeLessThanOrEqual(1);
-    // La franja es horizontal: el estado («Activo») a la altura del nombre del plan, a la derecha.
+    // El estado («Activo») a la altura del «Tu plan» de la cabeza, a la derecha de la tarjeta.
     const activo = await box(page, '[data-testid="plan-franja"] >> text=Activo');
-    const nombre = await box(page, '[data-testid="plan-franja"] h2');
+    const cabeza = await box(page, '[data-testid="plan-franja"] .tarjeta-compu-titulo');
     expect(activo.x).toBeGreaterThan(franja.x + (franja.width * 2) / 3 - 24);
-    expect(Math.abs(activo.y - nombre.y)).toBeLessThan(40);
+    expect(Math.abs(activo.y - cabeza.y)).toBeLessThan(40);
     await expect(page.locator(".app-cielo").getByRole("link", { name: "Volver al perfil" })).toBeHidden();
     await sinScrollLateral(page);
   });
