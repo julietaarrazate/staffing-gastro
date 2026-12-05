@@ -9,6 +9,7 @@ import { useIdempotencyKeys } from "@/lib/idempotency";
 import { Subscription, SubscriptionPlan } from "@/lib/types";
 import { formatArs } from "@/lib/format";
 import { useLiveRefresh } from "@/lib/live-refresh";
+import { useEsCompu } from "@/lib/use-es-compu";
 import {
   accionesDelPlanActual,
   endOfArgentinaDay,
@@ -64,6 +65,8 @@ function SubscriptionContent() {
   const { token } = useRequireAuth({ roles: ["employer"] });
   const toast = useToast();
   const searchParams = useSearchParams();
+  // ADR-0033: desde `lg` la pantalla va en tarjetas sobre el lienzo.
+  const compu = useEsCompu();
   const returnMessage = paymentReturnMessage(searchParams.get("pago"));
   const planPedido = planValido(searchParams.get("plan"));
   const tarjetaElegidaRef = useRef<HTMLDivElement>(null);
@@ -275,9 +278,15 @@ function SubscriptionContent() {
     // ocupan el mismo ancho (sus bordes coinciden con los de la franja); el
     // aviso del plan elegido va arriba, del mismo ancho, y la baja debajo en
     // ancho de lectura. Sin la vuelta en la compu: Mi plan está en la barra.
-    <SubpaginaSuave title="Mi plan" bajada="Gestioná la suscripción de tu comercio a Oído." ancha enBarra>
+    // ADR-0033 (2026-12-05, maqueta `docs/design-system/propuestas/compu-tarjetas/
+    // miplan.html`): desde `lg` es el lienzo con el título de una fila (sin
+    // cielo ni hoja) y todo va en tarjetas: «Tu plan» (8 columnas) y «Este mes»
+    // (4), los tres planes de 4 columnas con los botones al pie y la baja a todo
+    // el ancho. Textos, precios y acciones son los de siempre; la tablet y el
+    // celular no cambian.
+    <SubpaginaSuave title="Mi plan" bajada="Gestioná la suscripción de tu comercio a Oído." ancha enBarra tarjetas>
       {returnMessage && (
-        <div role="status" className={`mb-5 md:max-w-[var(--app-reading)] rounded-[20px] p-4 ring-1 ${RETURN_TONE[returnMessage.tone]}`}>
+        <div role="status" className={`mb-5 md:max-w-[var(--app-reading)] lg:max-w-none rounded-[20px] p-4 ring-1 ${RETURN_TONE[returnMessage.tone]}`}>
           <p className="text-sm font-bold">{returnMessage.title}</p>
           <p className="mt-0.5 text-sm">{returnMessage.text}</p>
         </div>
@@ -300,7 +309,7 @@ function SubscriptionContent() {
             </div>
           )}
 
-          <div data-testid="plan-franja" className="md:max-w-[var(--app-reading)] lg:max-w-none">
+          <div data-testid="plan-franja" className={`md:max-w-[var(--app-reading)] lg:max-w-none ${compu ? "grilla-compu" : ""}`}>
             <SubscriptionStatusCard
               subscription={subscription}
               planName={currentPlan?.name ?? subscription.plan_code}
@@ -311,10 +320,11 @@ function SubscriptionContent() {
               onPay={billing && currentPlan && !avisoConAccion ? () => setPendingPlan(currentPlan) : undefined}
               ahora={abiertaEn}
               ambarArriba={avisoConAccion}
+              enTarjetas={compu}
             />
           </div>
 
-          <div id="planes" className="mt-8 scroll-mt-[calc(var(--chrome-top)+1rem)]">
+          <div id="planes" className={`${compu ? "mt-10" : "mt-8"} scroll-mt-[calc(var(--chrome-top)+1rem)]`}>
             <h2 className="titulo-seccion text-ink">Planes disponibles</h2>
             <p className="mt-0.5 max-w-[68ch] text-sm text-ink-soft">
               {billing
@@ -323,7 +333,10 @@ function SubscriptionContent() {
                   ? "El plan gatea cuántos turnos podés publicar por mes."
                   : "Durante la beta no hay tope de turnos. Cuando empiece el cobro, el plan define cuántos podés publicar por mes."}
             </p>
-            <div data-testid="planes-grilla" className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6 2xl:gap-8">
+            <div
+              data-testid="planes-grilla"
+              className={`mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 ${compu ? "lg:gap-5" : "lg:gap-6 2xl:gap-8"}`}
+            >
               {plans.map((plan) => {
                 const card = (
                   <PlanCard
@@ -335,6 +348,7 @@ function SubscriptionContent() {
                     onSelect={() => setPendingPlan(plan)}
                     payLabel={plan.code === subscription.plan_code ? currentPayLabel : undefined}
                     sinAcento={plan.code !== destacado}
+                    enTarjetas={compu}
                   />
                 );
                 if (plan.code !== elegido?.code) return card;
@@ -358,8 +372,10 @@ function SubscriptionContent() {
           </div>
 
           {billing && (canCancelRenewal || withdrawalUntil) && (
-            <Card className="tarjeta-suave mt-8 p-5 ring-0 md:max-w-[var(--app-reading)]">
-              <h2 className="text-base font-extrabold text-ink">Baja y arrepentimiento</h2>
+            <Card
+              className={compu ? "tarjeta-compu mt-5" : "tarjeta-suave mt-8 p-5 ring-0 md:max-w-[var(--app-reading)]"}
+            >
+              <h2 className={compu ? "tarjeta-compu-titulo" : "text-base font-extrabold text-ink"}>Baja y arrepentimiento</h2>
               <div className="mt-3 flex flex-col gap-4">
                 {canCancelRenewal && (
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -367,7 +383,7 @@ function SubscriptionContent() {
                       Si das de baja, no te recordamos más el pago y tu plan sigue hasta el final del mes ya
                       pagado.
                     </p>
-                    <Button size="sm" variant="surface" onClick={() => setPendingAction("baja")}>
+                    <Button size="sm" variant="surface" className={compu ? "boton-compu boton-compu-chico boton-compu-sec" : undefined} onClick={() => setPendingAction("baja")}>
                       Dar de baja
                     </Button>
                   </div>
@@ -378,7 +394,7 @@ function SubscriptionContent() {
                       Tenés hasta el {formatPlainDate(withdrawalUntil)} para arrepentirte de tu primer mes: te
                       devolvemos todo lo pagado.
                     </p>
-                    <Button size="sm" variant="surface" onClick={() => setPendingAction("arrepentimiento")}>
+                    <Button size="sm" variant="surface" className={compu ? "boton-compu boton-compu-chico boton-compu-sec" : undefined} onClick={() => setPendingAction("arrepentimiento")}>
                       Arrepentirme
                     </Button>
                   </div>

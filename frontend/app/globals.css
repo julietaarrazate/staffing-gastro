@@ -5034,6 +5034,34 @@ body:has([data-landing]) main {
     color: var(--color-ink-soft);
   }
 }
+/* Mi plan en tarjetas (ADR-0033, 2026-12-05; maqueta
+   `docs/design-system/propuestas/compu-tarjetas/miplan.html`). Piezas que sirven
+   a otras pantallas con la misma forma:
+   - `.cielo-compu-solo` (junto a `.cielo-compu`): el encabezado de una pantalla
+     que ya está en la barra (sin la vuelta): el título y la bajada arrancan
+     en la primera columna, alineados al logo.
+   - `.tarjeta-compu-actual`: la tarjeta de lo que está en uso (el plan actual)
+     con un anillo de 2 px azul hondo adentro del borde, como la fila elegida
+     de Candidatos.
+   - `.boton-compu-sec:disabled`: el botón apagado, plano y gris. */
+@media screen and (min-width: 1024px) {
+  :root .cielo-compu-solo {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  :root .cielo-compu-solo > h1,
+  :root .cielo-compu-solo > p {
+    grid-column: 1;
+  }
+  :root .tarjeta-compu-actual {
+    box-shadow: inset 0 0 0 2px var(--color-primary-text), var(--sombra-compu);
+  }
+  :root .boton-compu-sec:disabled {
+    background: var(--suave-campo);
+    color: var(--color-ink-mute);
+    box-shadow: none;
+    cursor: default;
+  }
+}
 
 /* ===== Chats con la dirección suave (2026-11-20) ===== */
 /* En el celular la conversación abierta trae su propio cielo y su hoja; en la
