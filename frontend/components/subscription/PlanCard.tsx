@@ -39,12 +39,39 @@ export default function PlanCard({
   const priceArs = typeof plan.price_ars === "string" ? Number(plan.price_ars) : plan.price_ars;
   const isUpgrade = priceArs > currentPriceArs;
   const acento = isUpgrade && !sinAcento;
+  const topeTexto =
+    plan.max_turnos_mes === null
+      ? "Turnos ilimitados por mes"
+      : `Hasta ${plan.max_turnos_mes} ${plan.max_turnos_mes === 1 ? "turno" : "turnos"} por mes`;
+
+  // El botón del pie, el mismo en las dos disposiciones (sólo cambian las clases).
+  // Plan actual con cobro: secundario (el ámbar de la pantalla es "Mejorá tu plan"
+  // o el "Pagar el mes" del aviso de arriba; un solo acento por pantalla).
+  const compu = (sec: boolean) => (enTarjetas ? (sec ? "boton-compu boton-compu-sec" : "boton-compu boton-compu-ambar") : undefined);
+  const boton =
+    isCurrent && payLabel ? (
+      <Button fullWidth variant="surface" className={compu(true)} loading={busy} disabled={busy} onClick={onSelect}>
+        {payLabel}
+      </Button>
+    ) : isCurrent ? (
+      <Button fullWidth variant="surface" className={compu(true)} disabled>
+        Plan actual
+      </Button>
+    ) : (
+      <Button
+        fullWidth
+        variant={acento ? "primary" : "surface"}
+        className={compu(!acento)}
+        leftIcon={acento ? <SparklesIcon size={16} /> : undefined}
+        loading={busy}
+        disabled={busy}
+        onClick={onSelect}
+      >
+        {isUpgrade ? "Mejorá tu plan" : "Elegí este plan"}
+      </Button>
+    );
 
   if (enTarjetas) {
-    const topeTexto =
-      plan.max_turnos_mes === null
-        ? "Turnos ilimitados por mes"
-        : `Hasta ${plan.max_turnos_mes} ${plan.max_turnos_mes === 1 ? "turno" : "turnos"} por mes`;
     return (
       <div className={`tarjeta-compu flex flex-col ${isCurrent ? "tarjeta-compu-actual" : ""}`}>
         {/* Alto fijo: con o sin la pastilla, los tres nombres quedan a la misma altura. */}
@@ -65,29 +92,7 @@ export default function PlanCard({
             </li>
           ))}
         </ul>
-        <div className="mt-6">
-          {isCurrent && payLabel ? (
-            <Button fullWidth variant="surface" className="boton-compu boton-compu-sec" loading={busy} disabled={busy} onClick={onSelect}>
-              {payLabel}
-            </Button>
-          ) : isCurrent ? (
-            <Button fullWidth variant="surface" className="boton-compu boton-compu-sec" disabled>
-              Plan actual
-            </Button>
-          ) : (
-            <Button
-              fullWidth
-              variant={acento ? "primary" : "surface"}
-              className={acento ? "boton-compu boton-compu-ambar" : "boton-compu boton-compu-sec"}
-              leftIcon={acento ? <SparklesIcon size={16} /> : undefined}
-              loading={busy}
-              disabled={busy}
-              onClick={onSelect}
-            >
-              {isUpgrade ? "Mejorá tu plan" : "Elegí este plan"}
-            </Button>
-          )}
-        </div>
+        <div className="mt-6">{boton}</div>
       </div>
     );
   }
@@ -106,11 +111,7 @@ export default function PlanCard({
         <span className="text-sm font-medium text-ink-soft">/mes</span>
       </p>
 
-      <p className="mt-1 text-sm font-semibold text-ink-soft">
-        {plan.max_turnos_mes === null
-          ? "Turnos ilimitados por mes"
-          : `Hasta ${plan.max_turnos_mes} ${plan.max_turnos_mes === 1 ? "turno" : "turnos"} por mes`}
-      </p>
+      <p className="mt-1 text-sm font-semibold text-ink-soft">{topeTexto}</p>
 
       <ul className="mt-4 flex flex-1 flex-col gap-2">
         {plan.features.map((feature) => (
@@ -121,30 +122,7 @@ export default function PlanCard({
         ))}
       </ul>
 
-      <div className="mt-5">
-        {isCurrent && payLabel ? (
-          // Secundario: el ámbar de la pantalla es "Mejorá tu plan" o el
-          // "Pagar el mes" del aviso de arriba (un solo acento por pantalla).
-          <Button fullWidth variant="surface" loading={busy} disabled={busy} onClick={onSelect}>
-            {payLabel}
-          </Button>
-        ) : isCurrent ? (
-          <Button fullWidth variant="surface" disabled>
-            Plan actual
-          </Button>
-        ) : (
-          <Button
-            fullWidth
-            variant={acento ? "primary" : "surface"}
-            leftIcon={acento ? <SparklesIcon size={16} /> : undefined}
-            loading={busy}
-            disabled={busy}
-            onClick={onSelect}
-          >
-            {isUpgrade ? "Mejorá tu plan" : "Elegí este plan"}
-          </Button>
-        )}
-      </div>
+      <div className="mt-5">{boton}</div>
     </Card>
   );
 }

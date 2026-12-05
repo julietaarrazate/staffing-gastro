@@ -5043,7 +5043,9 @@ body:has([data-landing]) main {
    - `.tarjeta-compu-actual`: la tarjeta de lo que está en uso (el plan actual)
      con un anillo de 2 px azul hondo adentro del borde, como la fila elegida
      de Candidatos.
-   - `.boton-compu-sec:disabled`: el botón apagado, plano y gris. */
+   - `.tarjeta-compu-actual .boton-compu-sec:disabled`: el botón apagado
+     («Plan actual»), plano y gris; acotado a esa tarjeta para no cambiar los
+     botones deshabilitados de otras pantallas (p. ej. «Elegir» de Candidatos). */
 @media screen and (min-width: 1024px) {
   :root .cielo-compu-solo {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -5055,7 +5057,7 @@ body:has([data-landing]) main {
   :root .tarjeta-compu-actual {
     box-shadow: inset 0 0 0 2px var(--color-primary-text), var(--sombra-compu);
   }
-  :root .boton-compu-sec:disabled {
+  :root .tarjeta-compu-actual .boton-compu-sec:disabled {
     background: var(--suave-campo);
     color: var(--color-ink-mute);
     box-shadow: none;

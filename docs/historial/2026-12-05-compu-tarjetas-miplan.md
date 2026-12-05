@@ -24,7 +24,9 @@ render a 390 y 820 contra `origin/main` y es idéntico píxel a píxel.
   plan elegido en el ancho de la grilla; la baja como tarjeta.
 - `frontend/app/globals.css` (sección ADR-0033): piezas reutilizables `.cielo-compu-solo` (encabezado sin la vuelta,
   para pantallas que están en la barra), `.tarjeta-compu-actual` (anillo de lo que está en uso) y
-  `.boton-compu-sec:disabled`.
+  `.tarjeta-compu-actual .boton-compu-sec:disabled` («Plan actual» apagado; acotado a esa tarjeta para no
+  cambiar el «Elegir» deshabilitado de Candidatos, que marcó la revisión). `PlanCard` comparte el tope y el
+  botón del pie entre las dos disposiciones.
 - Specs: `e2e/compu-tarjetas-miplan.spec.ts` (nuevo, 1440 y 1920, y 390); actualizados con comentario ADR-0033
   `mi-plan-suave.spec.ts` y `compu-revision-comercio.spec.ts` (R2: Mi plan mide 38 px; R3+R5: los bordes de la
   fila de dos tarjetas y los tres planes).
