@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import type { CompanyProfile } from "@/lib/types";
-import { formatPunctuality, hasPaymentRate } from "@/lib/reputation";
+import { formatPunctuality, hasPaymentRate, hasRating } from "@/lib/reputation";
+import { useEsCompu } from "@/lib/use-es-compu";
 import { ErrorBanner, NubesCielo, SinFoto, Skeleton } from "@/components/ui";
 import BusinessVerificationCard from "@/components/company/BusinessVerificationCard";
 import LateCancellations from "@/components/company/LateCancellations";
@@ -13,7 +14,21 @@ import EditableName from "@/components/EditableName";
 import Logo from "@/components/Logo";
 import ReceivedReviews from "@/components/ReceivedReviews";
 import { FilaSuave, FilasSuaves, ReputacionGrande } from "@/components/profile/ProfileParts";
+import { iniciales } from "@/components/candidate/CandidatoDestacado";
 import { CheckIcon, PencilIcon } from "@/components/icons";
+
+/** Los accesos del perfil: los mismos enlaces en el celular (filas suaves) y en
+ *  la compu (las filas dentro de una tarjeta, ADR-0033). */
+function Accesos({ enTarjeta = false }: { enTarjeta?: boolean }) {
+  return (
+    <FilasSuaves enTarjeta={enTarjeta}>
+      <FilaSuave href="/profile/edit">Datos del comercio</FilaSuave>
+      <FilaSuave href="/subscription">Mi plan</FilaSuave>
+      <FilaSuave href="/favorites">Trabajadores favoritos</FilaSuave>
+      <FilaSuave href="/profile/settings">Ajustes</FilaSuave>
+    </FilasSuaves>
+  );
+}
 
 /**
  * El Perfil del comercio, con la dirección suave (ADR-0028; sin maqueta: con
@@ -31,9 +46,18 @@ import { CheckIcon, PencilIcon } from "@/components/icons";
  *
  * Sin perfil de comercio todavía (404), el cielo lleva el nombre de la cuenta
  * y la hoja sólo los accesos: «Datos del comercio» es por donde se completa.
+ *
+ * En la compu (desde `lg`, ADR-0033; maqueta
+ * `docs/design-system/propuestas/compu-tarjetas/micomercio.html`) es otra
+ * pantalla con los mismos datos: el lienzo con un encabezado de una fila (el
+ * logo, el nombre del local con sus pastillas y el lápiz), y debajo la grilla
+ * de 8 + 4: «Reputación» (la tarjeta protagonista, con el número, las
+ * estrellas y tres recuadros) y la verificación a la izquierda; los accesos y
+ * «A cargo» a la derecha. El celular y la tablet siguen con el cielo y la hoja.
  */
 export default function PerfilComercio() {
   const { token, user } = useAuth();
+  const compu = useEsCompu();
   const [profile, setProfile] = useState<CompanyProfile | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -61,6 +85,151 @@ export default function PerfilComercio() {
   const bajada = [profile?.category || null, profile?.city || null].filter(Boolean).join(" · ");
   const conHistoria = (profile?.events_published ?? 0) > 0;
   const conPagos = profile ? hasPaymentRate(profile.payments_recorded, profile.events_published) : false;
+  const tardias = profile?.late_cancellations ?? 0;
+
+  if (compu) {
+    // Los recuadros de «Reputación», sólo con lo que hay: nunca un 0 que se lea
+    // como «siempre paga tarde» ni un recuadro vacío.
+    const recuadros = (conHistoria ? 1 : 0) + (conPagos ? 1 : 0) + (tardias > 0 ? 1 : 0);
+    return (
+      <div
+        data-testid="perfil-comercio-compu"
+        className="estilo-suave pantalla-compu lienzo-compu min-h-[calc(100dvh-var(--chrome-top))]"
+      >
+        <div className="encabezado-compu items-center!">
+          <div className="flex min-w-0 items-center gap-[18px]">
+            {/* El logo se cambia en «Datos del comercio» (el lápiz de la derecha). */}
+            <div className="perfil-foto shrink-0">
+              {profile?.logo_url && !logoRoto ? (
+                // eslint-disable-next-line @next/next/no-img-element -- logo chico (64 px) de Cloudinary, no amerita next/image
+                <img
+                  src={profile.logo_url}
+                  alt=""
+                  width={64}
+                  height={64}
+                  onError={() => setLogoRoto(true)}
+                  className="foto-subir h-16 w-16 rounded-full object-cover"
+                />
+              ) : (
+                <div className="foto-subir h-16 w-16 overflow-hidden rounded-full">
+                  <SinFoto nombre={loading ? "" : nombre} id={profile?.id} />
+                </div>
+              )}
+            </div>
+            <div className="min-w-0">
+              {loading ? (
+                <>
+                  <h1 className="sr-only">Perfil</h1>
+                  <div aria-hidden className="h-[42px] w-60 animate-pulse rounded-full bg-[var(--color-line)] motion-reduce:animate-none" />
+                </>
+              ) : (
+                <h1 className="encabezado-compu-titulo line-clamp-2 break-words">{nombre}</h1>
+              )}
+              {bajada && <p className="encabezado-compu-bajada break-words">{bajada}</p>}
+            </div>
+            <div className="ml-1.5 flex flex-wrap items-center gap-2">
+              <span className="pastilla-compu pastilla-compu-hondo">Comercio</span>
+              {/* Sólo con la constancia aprobada (claim `negocio_verificado`, G5). */}
+              {verificado && (
+                <span className="pastilla-compu pastilla-compu-ok">
+                  <CheckIcon size={14} strokeWidth={2.6} aria-hidden />
+                  Comercio verificado
+                </span>
+              )}
+            </div>
+          </div>
+          <Link href="/profile/edit" aria-label="Editar perfil" className="boton-compu boton-compu-sec boton-compu-cuadrado">
+            <PencilIcon size={18} />
+          </Link>
+        </div>
+
+        <div className="grilla-compu items-start">
+          <div className="col-span-8 flex min-w-0 flex-col gap-5">
+            {loading && (
+              <section className="tarjeta-compu" aria-hidden>
+                <Skeleton className="h-6 w-32" />
+                <Skeleton className="mt-4 h-16 w-56" />
+                <Skeleton className="mt-5 h-24 w-full" />
+              </section>
+            )}
+            {error && <ErrorBanner message={error} />}
+
+            {/* La reputación, como la ve quien trabaja en la ficha del local. */}
+            {profile && (
+              <section className="tarjeta-compu tarjeta-protagonista" data-testid="tarjeta-reputacion">
+                <div className="tarjeta-compu-cabeza mb-1.5!">
+                  <h2 className="tarjeta-compu-titulo">Reputación</h2>
+                </div>
+                {conHistoria && hasRating(profile.rating) ? (
+                  <ReputacionGrande
+                    rating={profile.rating}
+                    cantidad={profile.events_published}
+                    singular="turno publicado"
+                    varios="turnos publicados"
+                    conHistoria
+                    mostrarCantidad={false}
+                  />
+                ) : (
+                  !conHistoria && <p className="text-fila font-semibold text-ink-soft">Tu reputación arranca con tu primer turno.</p>
+                )}
+                {recuadros > 0 && (
+                  <ul
+                    data-testid="reputacion-recuadros"
+                    className={`indicadores-ficha-compu ${conHistoria && hasRating(profile.rating) ? "" : "mt-1!"}`}
+                    style={{ gridTemplateColumns: `repeat(${recuadros}, minmax(0, 1fr))` }}
+                  >
+                    {conHistoria && (
+                      <li className="indicador-ficha-compu">
+                        <p className="indicador-ficha-compu-numero">{profile.events_published}</p>
+                        <p className="indicador-ficha-compu-etiqueta font-semibold text-ink!">
+                          {profile.events_published === 1 ? "Turno publicado" : "Turnos publicados"}
+                        </p>
+                      </li>
+                    )}
+                    {conPagos && (
+                      <li className="indicador-ficha-compu">
+                        <p className="indicador-ficha-compu-numero">{formatPunctuality(profile.on_time_payment_rate)}</p>
+                        <p className="indicador-ficha-compu-etiqueta font-semibold text-ink!">Pago a tiempo</p>
+                      </li>
+                    )}
+                    <LateCancellations enRecuadro count={tardias} />
+                  </ul>
+                )}
+              </section>
+            )}
+
+            <BusinessVerificationCard enTarjeta onVerifiedChange={setVerificado} />
+
+            {/* Sin reseñas no se muestra nada (sobrecarga visual, 2026-09-30). */}
+            <ReceivedReviews suave enTarjeta />
+          </div>
+
+          <div className="col-span-4 flex min-w-0 flex-col gap-5">
+            <div className="tarjeta-compu tarjeta-compu-filas">
+              <Accesos enTarjeta />
+            </div>
+
+            {/* Quién está a cargo: el nombre de la cuenta (se edita acá) y su mail. */}
+            <section className="tarjeta-compu">
+              <div className="tarjeta-compu-cabeza">
+                <h2 className="tarjeta-compu-titulo">A cargo</h2>
+              </div>
+              <div className="grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-0.5">
+                <span
+                  aria-hidden
+                  className="col-start-1 row-span-2 row-start-1 flex h-11 w-11 items-center justify-center rounded-full bg-primary-tint text-fila font-extrabold text-primary-text"
+                >
+                  {iniciales(user?.full_name ?? "")}
+                </span>
+                <EditableName lapizAparte className="text-fila font-bold text-ink" />
+                <p className="col-start-2 row-start-2 truncate text-sm text-ink-soft">{user?.email}</p>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))] pagina-compu">
@@ -177,16 +346,11 @@ export default function PerfilComercio() {
             </div>
 
             {/* Sólo con al menos una: en cero no dibuja nada. */}
-            {profile && <LateCancellations suave count={profile.late_cancellations ?? 0} />}
+            {profile && <LateCancellations suave count={tardias} />}
           </div>
 
           <div className="mt-5 flex flex-col gap-5 lg:col-span-4 lg:mt-0">
-            <FilasSuaves>
-              <FilaSuave href="/profile/edit">Datos del comercio</FilaSuave>
-              <FilaSuave href="/subscription">Mi plan</FilaSuave>
-              <FilaSuave href="/favorites">Trabajadores favoritos</FilaSuave>
-              <FilaSuave href="/profile/settings">Ajustes</FilaSuave>
-            </FilasSuaves>
+            <Accesos />
 
             {/* Quién está a cargo: el nombre de la cuenta (se edita acá) y su
                 mail. Lo ve quien trabaja como «A cargo de …». En la compu, en

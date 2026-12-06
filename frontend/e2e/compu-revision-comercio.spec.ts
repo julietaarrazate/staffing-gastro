@@ -78,8 +78,10 @@ for (const ancho of [1440, 1920]) {
     }
     // ADR-0033 (2026-12-05): Mi plan ya va en tarjetas, con el título de la
     // compu (38 px, `.encabezado-compu-titulo`; lo mide
-    // `compu-tarjetas-miplan.spec.ts`). Favoritos y Mi comercio siguen en 32.
-    expect(tamaños, JSON.stringify(tamaños)).toEqual({ Favoritos: "32px", "Mi plan": "38px", "Mi comercio": "32px" });
+    // `compu-tarjetas-miplan.spec.ts`). ADR-0033 (2026-12-06): Mi comercio
+    // también (38 px; lo mide `compu-tarjetas-comercio.spec.ts`). Favoritos
+    // sigue en 32.
+    expect(tamaños, JSON.stringify(tamaños)).toEqual({ Favoritos: "32px", "Mi plan": "38px", "Mi comercio": "38px" });
   });
 
   // ADR-0033 (2026-12-01): sin turnos por delante, la protagonista es el vacío
@@ -170,8 +172,12 @@ for (const ancho of [1440, 1920]) {
   test(`R3 a ${ancho}: Mi comercio en 8 + 4, «A cargo» en una tarjeta debajo de los accesos`, async ({ page }) => {
     await abrir(page, "/profile", ancho);
     await expect(page.getByRole("heading", { level: 1, name: "Bar Lavalle" })).toBeVisible();
-    const accesos = await box(page, ".perfil-filas");
-    const aCargo = page.locator(".perfil-a-cargo");
+    // ADR-0033 (2026-12-06): los accesos son una `.tarjeta-compu` (`.tarjeta-compu-filas`)
+    // y «A cargo» otra, debajo; la verificación es su propia tarjeta. Mismas
+    // aserciones (misma x y ancho, debajo, con sombra, la verificación a la
+    // izquierda) con los selectores nuevos.
+    const accesos = await box(page, ".tarjeta-compu-filas");
+    const aCargo = page.locator(".tarjeta-compu", { hasText: "A cargo" }).last();
     await expect(aCargo).toContainText("A cargo");
     const c = (await aCargo.boundingBox())!;
     expect(Math.abs(c.x - accesos.x)).toBeLessThanOrEqual(1);
@@ -179,7 +185,7 @@ for (const ancho of [1440, 1920]) {
     expect(c.y).toBeGreaterThan(accesos.y + accesos.height);
     expect(await aCargo.evaluate((e) => getComputedStyle(e).boxShadow)).not.toBe("none");
     // La verificación, a la izquierda de los accesos.
-    const verif = await box(page, ".perfil-verificacion");
+    const verif = await box(page, '[aria-label="Verificación del comercio"]');
     expect(verif.x + verif.width).toBeLessThanOrEqual(accesos.x);
     await sinScrollLateral(page);
   });
