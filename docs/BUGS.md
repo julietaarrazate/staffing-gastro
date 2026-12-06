@@ -97,6 +97,25 @@ que no", p. ej. 401). Nunca asumir que un `await fetch` resuelve en un tiempo ra
 
 ---
 
+## «Algo salió mal» que no se va: no llegó el código de la pantalla (2026-12-06)
+
+**Patrón:** al cambiar de pestaña (Chats, Publicar turno) la app baja el pedazo de código de esa
+pantalla. Si no llega (señal floja en el celular, o la app abierta desde antes de un deploy, que
+pide un archivo que ya no existe: los viejos dan 404), Next muestra `app/error.tsx`. «Probar de
+nuevo» llamaba a `reset()`, que no vuelve a pedir el código: la pantalla quedaba trabada. Julieta
+lo vio con el invitado; los registros de Render mostraban que la pestaña se rompía sin pedir nada
+al servidor.
+
+- **Fix:** `frontend/lib/recarga-por-error.ts` reconoce el error de carga (webpack, Turbopack,
+  Chrome, Safari, Firefox) y `app/error.tsx` / `app/global-error.tsx` recargan la página solos una
+  vez (a lo sumo una cada 30 s, sin loop si no hay conexión); «Probar de nuevo» también recarga.
+  Spec: `e2e/error-de-carga-recarga.spec.ts` (sin el arreglo reproduce la captura).
+
+**Cómo evitarlo:** un error de carga de código no se arregla redibujando; sólo con una carga
+completa. Toda pantalla de error con «Probar de nuevo» tiene que distinguirlo.
+
+---
+
 ## Encuadre de foto que sube el espejo de lo que se ve (`ImageCropModal`)
 
 **Patrón:** la vista previa corre la imagen con `translate(offset)` y el

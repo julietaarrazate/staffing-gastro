@@ -1,0 +1,43 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { CLAVE_RECARGA_POR_ERROR, esErrorDeCarga, puedeRecargarPorError } from "./recarga-por-error";
+
+describe("esErrorDeCarga", () => {
+  it.each([
+    Object.assign(new Error("Loading chunk 123 failed."), { name: "ChunkLoadError" }),
+    new Error("Loading CSS chunk 7 failed."),
+    new Error("Failed to load chunk /_next/static/chunks/abc.js from module 42"),
+    new TypeError("Failed to fetch dynamically imported module: https://x/_next/static/a.js"),
+    new TypeError("Importing a module script failed."),
+    new TypeError("error loading dynamically imported module"),
+  ])("reconoce %s", (error) => {
+    expect(esErrorDeCarga(error)).toBe(true);
+  });
+
+  it.each([
+    new TypeError("Cannot read properties of undefined (reading 'map')"),
+    new Error("Failed to fetch"),
+    null,
+    "Loading chunk 1 failed",
+  ])("no confunde %s", (error) => {
+    expect(esErrorDeCarga(error)).toBe(false);
+  });
+});
+
+describe("puedeRecargarPorError", () => {
+  beforeEach(() => sessionStorage.clear());
+
+  it("la primera vez sí, y deja la marca", () => {
+    expect(puedeRecargarPorError(1_000_000)).toBe(true);
+    expect(sessionStorage.getItem(CLAVE_RECARGA_POR_ERROR)).toBe("1000000");
+  });
+
+  it("no recarga de nuevo enseguida (sin loop si sigue sin conexión)", () => {
+    expect(puedeRecargarPorError(1_000_000)).toBe(true);
+    expect(puedeRecargarPorError(1_010_000)).toBe(false);
+  });
+
+  it("pasado el rato, vuelve a poder", () => {
+    expect(puedeRecargarPorError(1_000_000)).toBe(true);
+    expect(puedeRecargarPorError(1_031_000)).toBe(true);
+  });
+});
