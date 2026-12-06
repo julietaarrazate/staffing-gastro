@@ -156,9 +156,15 @@ test("en la compu los tres planes van lado a lado, dentro del marco; en el celul
   expect(hoja.width).toBe(1440 - 96);
   expect(cajas[2].x + cajas[2].width).toBeLessThanOrEqual(hoja.x + hoja.width);
   await page.setViewportSize({ width: 390, height: 844 });
-  const ys = await tarjetas.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
-  expect(ys[1]).toBeGreaterThan(ys[0]);
-  expect(ys[2]).toBeGreaterThan(ys[1]);
+  // ADR-0033: al cruzar `lg`, `useEsCompu` cambia la disposición (tarjetas de la
+  // compu → las del celular) y por un instante las tarjetas no tienen caja; se
+  // mide cuando el celular ya terminó de pintarse, no en el mismo tick del cambio.
+  await expect
+    .poll(async () => {
+      const ys = await tarjetas.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
+      return ys.length === 3 && ys[1] > ys[0] && ys[2] > ys[1];
+    })
+    .toBe(true);
 });
 
 // ADR-0033 (2026-12-05): desde `lg` Mi plan es el lienzo con el título de una
