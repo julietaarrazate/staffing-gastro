@@ -43,11 +43,14 @@ export function SubpageHeader({ title }: { title: string }) {
 export function FilasSuaves({
   children,
   as: Tag = "div",
+  enTarjeta = false,
 }: {
   children: React.ReactNode;
   as?: "div" | "dl";
+  /** ADR-0033: las filas van dentro de una `.tarjeta-compu` (sin tecla propia). */
+  enTarjeta?: boolean;
 }) {
-  return <Tag className="perfil-filas">{children}</Tag>;
+  return <Tag className={`perfil-filas${enTarjeta ? " perfil-filas-compu" : ""}`}>{children}</Tag>;
 }
 
 const FILA_SUAVE_CLASS =

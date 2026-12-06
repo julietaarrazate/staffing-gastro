@@ -241,11 +241,17 @@ for (const ancho of [1024, 1440, 1920]) {
     await page.route("**/api/v1/companies/me/profile", (r) => r.fulfill(json(deContrato("perfil_comercio", { name: "Bar Lavalle" }))));
     await page.goto("/profile");
     await expect(page.getByRole("main").getByRole("link", { name: "Mi plan" })).toBeVisible();
-    const { hoja } = await cieloYHoja(page, ancho);
-    const lado = costado(ancho, hoja);
-    const plan = (await page.getByRole("main").getByRole("link", { name: "Mi plan" }).boundingBox())!;
-    expect(Math.round(plan.x + plan.width)).toBe(lado.borde);
-    expect(Math.abs(plan.width - lado.ancho)).toBeLessThan(2);
+    // ADR-0033 (2026-12-06): Mi comercio ya va en tarjetas sobre el lienzo, sin
+    // cielo ni hoja. Lo que se mide es lo mismo con otra cáscara: la tarjeta de
+    // los accesos ocupa las 4 columnas de la derecha de la grilla de 12 y termina
+    // en el margen de la barra (el detalle, en `compu-tarjetas-comercio.spec.ts`).
+    const margen = MARGEN[ancho];
+    const gap = 20; // ADR-0033: 20 px entre tarjetas (las demás pantallas, SEPARACION)
+    const col = (ancho - 2 * margen - 11 * gap) / 12;
+    const accesos = (await page.locator(".tarjeta-compu-filas").boundingBox())!;
+    expect(Math.round(accesos.x + accesos.width)).toBe(ancho - margen);
+    expect(Math.abs(accesos.width - (4 * col + 3 * gap))).toBeLessThan(2);
+    expect(await sinCorrerseDeCostado(page)).toBe(true);
   });
 
   const COMERCIO = (extra: Record<string, unknown> = {}) => ({ id: "c-1", user_id: "u", owner_full_name: null, name: "Bar Lavalle", logo_url: null, cover_photo_url: null, category: "bar", description: "Bar de barrio con música en vivo los jueves, con cocina abierta hasta la madrugada y una carta que cambia cada temporada.", address: "Lavalle 1234", city: "Palermo", latitude: -34.6, longitude: -58.43, capacity: 80, opening_hours: "18 a 2", rating: 4.7, events_published: 23, on_time_payment_rate: 0.96, payments_recorded: 18, late_cancellations: 0, ...extra });

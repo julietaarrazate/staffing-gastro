@@ -20,11 +20,15 @@ import type { CompanyProfile } from "@/lib/types";
 export default function LateCancellations({
   count: conocida,
   suave = false,
+  enRecuadro = false,
 }: {
   /** La cuenta, si quien lo dibuja ya leyó el perfil: no se vuelve a pedir. */
   count?: number;
   /** Con la dirección suave: una caja con el relleno del campo, sin filete. */
   suave?: boolean;
+  /** ADR-0033: uno de los recuadros de la tarjeta «Reputación» (un `<li>` de
+   *  `.indicadores-ficha-compu`), con el mismo título y la misma explicación. */
+  enRecuadro?: boolean;
 } = {}) {
   const { token } = useAuth();
   const [leida, setCount] = useState(0);
@@ -47,6 +51,18 @@ export default function LateCancellations({
   }, [token, conocida]);
 
   if (count <= 0) return null;
+
+  if (enRecuadro) {
+    return (
+      <li className="indicador-ficha-compu" data-testid="recuadro-cancelaciones">
+        <p className="indicador-ficha-compu-numero">{count}</p>
+        <p className="indicador-ficha-compu-etiqueta font-semibold text-ink!">
+          {count === 1 ? "Cancelación tardía" : "Cancelaciones tardías"}
+        </p>
+        <p className="mt-1 text-caption text-ink-soft">Turnos que cancelaste con el trabajador ya confirmado.</p>
+      </li>
+    );
+  }
 
   return (
     <section

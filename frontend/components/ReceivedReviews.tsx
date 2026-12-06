@@ -51,7 +51,7 @@ function Pie({ review }: { review: Review }) {
  * una sola a la vista, con relleno de campo, y las demás detrás de «Ver las N
  * reseñas», que las despliega acá mismo (no hay pantalla de reseñas).
  */
-function ReviewsSuaves({ reviews }: { reviews: Review[] }) {
+function ReviewsSuaves({ reviews, enTarjeta = false }: { reviews: Review[]; enTarjeta?: boolean }) {
   const [abiertas, setAbiertas] = useState(false);
   const listaId = useId();
   // La destacada es la más nueva que dice algo; si ninguna tiene comentario,
@@ -59,7 +59,12 @@ function ReviewsSuaves({ reviews }: { reviews: Review[] }) {
   const destacada = reviews.find((r) => r.comment) ?? reviews[0];
   const resto = reviews.filter((r) => r.id !== destacada.id);
   return (
-    <section aria-label="Reseñas recibidas">
+    <section aria-label="Reseñas recibidas" className={enTarjeta ? "tarjeta-compu" : undefined}>
+      {enTarjeta && (
+        <div className="tarjeta-compu-cabeza">
+          <h2 className="tarjeta-compu-titulo">Reseñas recibidas</h2>
+        </div>
+      )}
       <div className="caja-suave p-4">
         {destacada.comment && (
           <p className="mb-2 break-words text-base font-semibold leading-snug text-ink">
@@ -95,7 +100,14 @@ function ReviewsSuaves({ reviews }: { reviews: Review[] }) {
   );
 }
 
-export default function ReceivedReviews({ suave = false }: { suave?: boolean } = {}) {
+export default function ReceivedReviews({
+  suave = false,
+  enTarjeta = false,
+}: {
+  suave?: boolean;
+  /** ADR-0033: la compu la dibuja en una `.tarjeta-compu` con su cabeza. */
+  enTarjeta?: boolean;
+} = {}) {
   const { token } = useAuth();
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
@@ -129,7 +141,7 @@ export default function ReceivedReviews({ suave = false }: { suave?: boolean } =
       );
     }
     if (reviews.length === 0) return null;
-    return <ReviewsSuaves reviews={reviews} />;
+    return <ReviewsSuaves reviews={reviews} enTarjeta={enTarjeta} />;
   }
 
   if (loading) {

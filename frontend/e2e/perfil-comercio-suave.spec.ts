@@ -242,16 +242,20 @@ test("en la compu el perfil del comercio va en dos columnas dentro del marco, y 
   await page.setViewportSize({ width: 1440, height: 900 });
   await perfil(page, { perfil: CON_HISTORIA });
   const numero = page.locator(".perfil-numero");
-  const ajustes = hoja(page).getByRole("link", { name: "Ajustes", exact: true });
+  // ADR-0033 (2026-12-06): en la compu no hay hoja (`.hoja`): los accesos son una
+  // tarjeta sobre el lienzo. Se mide lo mismo: los accesos a la derecha del número
+  // y la grilla del ancho de la barra (1440 - 2 × 48 de margen); el celular sigue en
+  // una columna con la hoja de siempre.
+  const ajustes = page.getByRole("main").getByRole("link", { name: "Ajustes", exact: true });
   await expect(numero).toBeVisible();
-  const [n, a, h] = await Promise.all([numero.boundingBox(), ajustes.boundingBox(), hoja(page).boundingBox()]);
+  const [n, a, g] = await Promise.all([numero.boundingBox(), ajustes.boundingBox(), page.locator(".grilla-compu").boundingBox()]);
   expect(a!.x).toBeGreaterThan(n!.x + 450);
-  // ADR-0032: la hoja mide la grilla (1440 - 2 × 48 de margen), ya no el marco de 1024.
-  expect(h!.width).toBe(1344);
-  expect(h!.width).toBeGreaterThan(900);
+  expect(g!.width).toBe(1344);
+  expect(g!.width).toBeGreaterThan(900);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  const [n2, a2] = await Promise.all([numero.boundingBox(), ajustes.boundingBox()]);
+  await expect(hoja(page).getByRole("link", { name: "Ajustes", exact: true })).toBeVisible();
+  const [n2, a2] = await Promise.all([numero.boundingBox(), hoja(page).getByRole("link", { name: "Ajustes", exact: true }).boundingBox()]);
   expect(a2!.y).toBeGreaterThan(n2!.y);
 });

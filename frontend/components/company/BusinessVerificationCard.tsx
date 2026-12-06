@@ -34,9 +34,14 @@ const ACCEPT = ".pdf,image/*";
  */
 export default function BusinessVerificationCard({
   onVerifiedChange,
+  enTarjeta = false,
 }: {
   /** Avisa si la constancia está aprobada (para el sello del encabezado del perfil). */
   onVerifiedChange?: (verified: boolean) => void;
+  /** ADR-0033 (la compu desde `lg`): la pieza es su propia `.tarjeta-compu`
+   *  (ícono, título con la pastilla de estado y el texto al lado). Mismos
+   *  estados, textos y acciones; sin relleno propio, lo pone la tarjeta. */
+  enTarjeta?: boolean;
 } = {}) {
   const { token } = useAuth();
   const [summary, setSummary] = useState<IdentitySummary | null>(null);
@@ -113,8 +118,18 @@ export default function BusinessVerificationCard({
     }
   }
 
+  // En la compu, cada estado va dentro de la tarjeta.
+  const envolver = (hijos: React.ReactNode) =>
+    enTarjeta ? (
+      <section aria-label="Verificación del comercio" className="tarjeta-compu">
+        {hijos}
+      </section>
+    ) : (
+      hijos
+    );
+
   if (loading) {
-    return (
+    return envolver(
       <div className="flex justify-center py-8">
         <Spinner size={22} className="text-ink-mute" />
       </div>
@@ -122,8 +137,8 @@ export default function BusinessVerificationCard({
   }
 
   if (loadError) {
-    return (
-      <div className="p-4 text-center">
+    return envolver(
+      <div className={enTarjeta ? "text-center" : "p-4 text-center"}>
         <p className="text-sm text-ink-soft">
           No se pudo cargar el estado de tu comercio.
         </p>
@@ -138,26 +153,41 @@ export default function BusinessVerificationCard({
   const status = claim?.status ?? "no_presentada";
   const showForm = status === "no_presentada" || status === "rechazada";
 
-  return (
-    <div className="p-4">
-      <div className="flex items-start gap-3">
+  return envolver(
+    <div className={enTarjeta ? undefined : "p-4"}>
+      <div className={`flex items-start ${enTarjeta ? "gap-4" : "gap-3"}`}>
         {/* Mismo truco que la tarjeta del trabajador: `bg-card` (no
             `bg-cielo-tint`) porque el contenedor entero ya es celeste, así
             que el chip necesita contraste contra ESE fondo. */}
-        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card text-cielo-text">
-          <ShieldIcon size={18} />
+        <span
+          className={
+            enTarjeta
+              ? "flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-[var(--suave-campo)] text-primary-text"
+              : "mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card text-cielo-text"
+          }
+        >
+          <ShieldIcon size={enTarjeta ? 20 : 18} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="font-display text-base font-semibold text-ink">
-            Verificación del comercio
-          </p>
+          {enTarjeta ? (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <h2 className="tarjeta-compu-titulo">Verificación del comercio</h2>
+              {status === "verificada" && <span className="pastilla-compu pastilla-compu-ok">Comercio verificado</span>}
+            </div>
+          ) : (
+            <p className="font-display text-base font-semibold text-ink">
+              Verificación del comercio
+            </p>
+          )}
           {status === "verificada" ? (
-            <div className="mt-1.5">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-cielo-tint px-2.5 py-1 text-xs font-semibold text-cielo-text">
-                <CheckCircleIcon size={13} />
-                Comercio verificado
-              </span>
-              <p className="mt-1.5 text-sm text-ink-mute">
+            <div className={enTarjeta ? "mt-2.5" : "mt-1.5"}>
+              {!enTarjeta && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-cielo-tint px-2.5 py-1 text-xs font-semibold text-cielo-text">
+                  <CheckCircleIcon size={13} />
+                  Comercio verificado
+                </span>
+              )}
+              <p className={`${enTarjeta ? "max-w-[68ch] text-ink-soft" : "mt-1.5 text-ink-mute"} text-sm`}>
                 Los trabajadores ven este sello en tus turnos. No guardamos tu
                 constancia: sólo queda el registro de la verificación.
               </p>
@@ -183,7 +213,7 @@ export default function BusinessVerificationCard({
       </div>
 
       {showForm && (
-        <div className="mt-4">
+        <div className={enTarjeta ? "mt-4 max-w-xl" : "mt-4"}>
           {/* No es un `<label>`: es un botón que abre el selector de
               archivos, no un control asociable — jsx-a11y/
               label-has-associated-control, mismo criterio que `CvUpload`. */}
@@ -234,7 +264,7 @@ export default function BusinessVerificationCard({
             onClick={handleSubmit}
             disabled={!fileRef || uploading || submitting}
             loading={submitting}
-            className="mt-3 w-full"
+            className={enTarjeta ? "mt-3" : "mt-3 w-full"}
           >
             {status === "rechazada" ? "Reenviar a revisión" : "Enviar a revisión"}
           </Button>
