@@ -7531,15 +7531,19 @@ body:has([data-landing]) main {
   }
   /* (La consulta mide la tarjeta lateral: un contenedor no se estila a sí mismo.) */
   @container (min-width: 640px) {
-    .acceso-oido {
+    :root .acceso-oido {
       flex-direction: row;
-      align-items: flex-end;
+      align-items: center;
       justify-content: space-between;
       gap: 28px;
     }
-    .acceso-oido-texto {
+    :root .acceso-oido-texto {
       min-width: 0;
       max-width: 26rem;
+    }
+    :root .acceso-oido-fotos {
+      align-self: center;
+      padding: 0 6px 0 0;
     }
   }
   /* La bienvenida: «Tu perfil en tres pasos» como pastillas en una columna y, al pie, el
