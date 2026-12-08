@@ -5,11 +5,7 @@
 // docs/reference/SECURITY.md («Excepciones del control de dependencias»).
 import { execFileSync } from "node:child_process";
 
-const EXCEPCIONES = {
-  // picomatch: ReDoS sin versión corregida publicada (la última, 4.0.7, está
-  // en el rango afectado). Llega sólo por herramientas de build y de pruebas.
-  "GHSA-fc5q-39xc-vjpf": { vence: "2026-12-17", motivo: "picomatch sin versión corregida" },
-};
+const EXCEPCIONES = {};
 
 const GRAVES = new Set(["high", "critical"]);
 const hoy = new Date().toISOString().slice(0, 10);
