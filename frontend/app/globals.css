@@ -3576,14 +3576,12 @@ body:has([data-landing]) main {
   font-size: 13px;
   font-weight: 600;
 }
-.chip-vidrio,
-.tarjeta-proximo {
+.chip-vidrio {
   background: rgba(255, 255, 255, 0.62);
   color: var(--app-cielo-tinta);
   backdrop-filter: blur(6px);
 }
-:root[data-theme="dark"] .chip-vidrio,
-:root[data-theme="dark"] .tarjeta-proximo {
+:root[data-theme="dark"] .chip-vidrio {
   background: rgba(255, 255, 255, 0.1);
   color: #e6eef4;
 }
@@ -3594,7 +3592,6 @@ body:has([data-landing]) main {
    claro arriba, sólo en la dirección suave. De noche, más tenues. */
 :root .campo-vidrio,
 :root .chip-vidrio,
-:root .tarjeta-proximo,
 :root .boton-vidrio {
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.4),
@@ -3602,7 +3599,6 @@ body:has([data-landing]) main {
 }
 :root:root[data-theme="dark"] .campo-vidrio,
 :root:root[data-theme="dark"] .chip-vidrio,
-:root:root[data-theme="dark"] .tarjeta-proximo,
 :root:root[data-theme="dark"] .boton-vidrio {
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.12),
@@ -3644,11 +3640,9 @@ body:has([data-landing]) main {
    para ganarles en cualquier tema. */
 .app-cielo.cielo-hondo .chip-vidrio,
 .app-cielo.cielo-hondo .chip-vidrio.chip-disponible,
-.app-cielo.cielo-hondo .tarjeta-proximo,
 .app-cielo.cielo-hondo .boton-vidrio,
 .app-cielo.cielo-hondo .campo-vidrio,
 :root[data-theme="dark"] .app-cielo.cielo-hondo .chip-vidrio,
-:root[data-theme="dark"] .app-cielo.cielo-hondo .tarjeta-proximo,
 :root[data-theme="dark"] .app-cielo.cielo-hondo .boton-vidrio,
 :root[data-theme="dark"] .app-cielo.cielo-hondo .campo-vidrio {
   background:
@@ -6489,17 +6483,6 @@ body:has([data-landing]) main {
   overflow-wrap: anywhere;
 }
 
-/* «Tu próximo turno» en el cielo del Inicio, sólo desde `lg` (ADR-0032,
-   `worker/CieloInicio`): una tarjeta de vidrio (el vidrio, el brillo y el
-   cielo hondo son los de `.chip-vidrio`) con teclas blancas (Cómo llegar,
-   Mensaje). Sobre el cielo hondo el foco va en blanco, como en el Panel. */
-:root .tarjeta-proximo {
-  padding: 20px 24px;
-  border-radius: 24px;
-}
-.app-cielo.cielo-hondo .tarjeta-proximo {
-  --focus-ring: #ffffff;
-}
 :root .tecla-blanca {
   display: inline-flex;
   align-items: center;
@@ -7427,6 +7410,27 @@ body:has([data-landing]) main {
   :root .inicio-columna-compu > .urgentes-compu {
     flex: 1 1 auto;
   }
+  /* Con «Tu turno de hoy»: fila 1 = protagonista (8) + el turno (4); fila 2 = «Urgentes» a los 12, en 2 columnas (3 desde 1800). */
+  :root .inicio-fila-compu:has(.proximo-compu) .inicio-protagonista {
+    grid-column: span 8;
+  }
+  :root .inicio-fila-compu .inicio-columna-compu:has(.proximo-compu) {
+    grid-column: span 4;
+  }
+  :root .inicio-columna-compu > .proximo-compu {
+    flex: 1 1 auto;
+  }
+  :root .urgentes-compu-ancho {
+    grid-column: span 12;
+  }
+  :root .urgentes-compu-ancho .urgentes-compu-lista {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 40px;
+  }
+  :root .urgentes-compu-ancho .urgentes-compu-lista > li:nth-child(-n + 2) {
+    border-top: 0;
+  }
   /* La protagonista */
   :root .inicio-protagonista-fila {
     display: flex;
@@ -7694,5 +7698,13 @@ body:has([data-landing]) main {
 @media screen and (min-width: 1800px) {
   :root .para-vos-compu {
     grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@media screen and (min-width: 1800px) {
+  :root .urgentes-compu-ancho .urgentes-compu-lista {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  :root .urgentes-compu-ancho .urgentes-compu-lista > li:nth-child(3) {
+    border-top: 0;
   }
 }

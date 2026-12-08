@@ -724,10 +724,14 @@ function WorkerFeedPanel() {
           {/* Vacía (sin turno de hoy ni urgentes) no se muestra y la protagonista ocupa todo el ancho. */}
           <div className="inicio-columna-compu">
             {!loading && !error && proximo && <TarjetaProximo proximo={proximo} />}
-            {!loading && !error && (
-              <UrgentesRow shifts={visibleShifts} distanceOf={distanceFromOrigin} compu={{ maxFilas: proximo ? 3 : 4 }} />
+            {!loading && !error && !proximo && (
+              <UrgentesRow shifts={visibleShifts} distanceOf={distanceFromOrigin} compu={{ maxFilas: 4 }} />
             )}
           </div>
+          {/* Con «Tu turno de hoy», «Urgentes» va en su propia fila, a los 12 de ancho. */}
+          {!loading && !error && proximo && (
+            <UrgentesRow shifts={visibleShifts} distanceOf={distanceFromOrigin} compu={{ maxFilas: 3, ancho: true }} />
+          )}
         </div>
 
         {loading ? (

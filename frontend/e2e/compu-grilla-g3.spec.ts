@@ -103,12 +103,12 @@ async function inicio(page: Page, ancho: number, mio: Record<string, unknown> | 
 }
 
 for (const tema of ["light", "dark"] as const) {
-  test(`Inicio a 1440 (${tema}): sin cielo, protagonista de 7 + 5 columnas, y grilla de 4 tarjetas`, async ({ page }) => {
+  test(`Inicio a 1440 (${tema}): sin cielo, protagonista de 8 + 4 columnas con el turno de hoy, y grilla de 4 tarjetas`, async ({ page }) => {
     await inicio(page, 1440, MIO["mas-tarde"], tema);
     await expect(page.getByTestId("inicio-proximo")).toBeVisible();
     // ADR-0033 (2026-12-08): el Inicio de quien trabaja va en tarjetas sobre el lienzo, sin cielo ni
     // hoja (el detalle, en `compu-tarjetas-inicio.spec.ts`). Se mide lo mismo con la otra cáscara:
-    // la columna de la derecha ocupa 5 de las 12 y termina en el margen de la barra.
+    // con el turno de hoy la columna de la derecha ocupa 4 de las 12 y termina en el margen de la barra.
     await expect(page.locator(".app-cielo")).toHaveCount(0);
     await expect(page.locator(".hoja")).toHaveCount(0);
     expect(await sinCorrerseDeCostado(page)).toBe(true);
@@ -117,7 +117,7 @@ for (const tema of ["light", "dark"] as const) {
     await expect(proximo).toContainText("Bodegón Lucio");
     await expect(proximo.getByRole("link", { name: "Mensaje" })).toHaveAttribute("href", "/chats/m1");
     const pb = (await proximo.boundingBox())!;
-    const columna = ((1344 - 11 * 20) / 12) * 5 + 4 * 20;
+    const columna = ((1344 - 11 * 20) / 12) * 4 + 3 * 20;
     expect(Math.abs(pb.width - columna)).toBeLessThan(2);
     expect(Math.round(pb.x + pb.width)).toBe(1440 - MARGEN[1440]);
     // Cuatro tarjetas por fila; las de una misma fila miden lo mismo y ninguna pasa de 420 px.

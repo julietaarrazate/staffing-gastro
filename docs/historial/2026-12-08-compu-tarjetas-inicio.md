@@ -7,3 +7,5 @@
 **Por qué así:** una sola lógica con dos disposiciones. «Urgentes» muestra hasta 4 filas (3 si hay «Tu turno de hoy»), y si hay más, «Ver todos en Buscar»; los demás siguen en «Para vos». A 1024 las dos tarjetas de arriba se reparten por mitades para que las filas entren en un renglón. Se sacó el cielo de `lg` de `CieloInicio` (la tarjeta de vidrio «Tu próximo turno» pasó a ser `TarjetaProximo`); `.tarjeta-proximo` en `globals.css` quedó sin uso.
 
 **Queda abierto:** nada.
+
+**Ajuste (mismo día):** con «Tu turno de hoy» la protagonista (8/12) y el turno (4/12) van en la fila 1 a la misma altura, y «Urgentes» pasa a una fila propia de 12 con las filas en 2 columnas (3 desde 1800), tope de 3. Sin turno de hoy sigue como antes. Se borró `.tarjeta-proximo` de `globals.css`.

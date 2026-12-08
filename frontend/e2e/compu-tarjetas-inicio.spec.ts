@@ -133,14 +133,20 @@ for (const ancho of [1440, 1920]) {
     expect(await sinScrollDePagina(page)).toBe(true);
   });
 
-  test(`a ${ancho}: con «Tu turno de hoy» va como tarjeta propia arriba de «Urgentes» y «Ver mi turno» es el único ámbar`, async ({ page }) => {
+  test(`a ${ancho}: con «Tu turno de hoy» va al lado de la protagonista y «Urgentes» pasa a su propia fila y «Ver mi turno» es el único ámbar`, async ({ page }) => {
     await abrir(page, ancho, CON_URGENTES(), HOY);
     const prot = await caja(page, '[data-testid="inicio-cielo"]');
     const proximo = await caja(page, '[data-testid="inicio-proximo"]');
     const urg = await caja(page, '[data-testid="feed-urgentes"]');
     expect(Math.abs(prot.y - proximo.y)).toBeLessThanOrEqual(1);
-    expect(urg.y).toBeGreaterThan(proximo.y + proximo.height);
-    expect(Math.abs(urg.x - proximo.x)).toBeLessThanOrEqual(1);
+    // Fila 1: protagonista (8) + turno (4), a la misma altura. Fila 2: «Urgentes» a los 12 de ancho.
+    expect(Math.abs(prot.y + prot.height - (proximo.y + proximo.height))).toBeLessThanOrEqual(1);
+    expect(proximo.x).toBeGreaterThan(prot.x + prot.width);
+    expect(urg.y).toBeGreaterThan(prot.y + prot.height);
+    expect(Math.abs(urg.x - prot.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(urg.x + urg.width - (proximo.x + proximo.width))).toBeLessThanOrEqual(1);
+    const filas = await page.getByTestId("feed-urgente-card").evaluateAll((els) => new Set(els.map((e) => Math.round(e.getBoundingClientRect().x))).size);
+    expect(filas).toBe(ancho >= 1800 ? 3 : 2);
     const t = page.getByTestId("inicio-proximo");
     await expect(t).toContainText("Tu turno de hoy");
     await expect(t).toContainText("Bartender en Bar Mirasol");

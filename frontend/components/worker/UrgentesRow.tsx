@@ -43,7 +43,7 @@ function UrgentesRow({
    *  con una fila por turno (la cuenta, puesto y local, distancia y pago). Cada
    *  fila lleva al mismo `/turno/[id]`. Hasta `MAX_FILAS_COMPU`; si hay más,
    *  «Ver todos en Buscar» (los demás siguen en «Para vos»). */
-  compu?: { maxFilas: number };
+  compu?: { maxFilas: number; ancho?: boolean };
 }) {
   const ahora = useAhora(shifts.length > 0, CADA_MS);
   const urgentes = urgentesDe(shifts, ahora);
@@ -52,7 +52,7 @@ function UrgentesRow({
   if (compu) {
     const visibles = urgentes.slice(0, compu.maxFilas);
     return (
-      <section data-testid="feed-urgentes" aria-labelledby="urgentes-titulo" className="tarjeta-compu urgentes-compu">
+      <section data-testid="feed-urgentes" aria-labelledby="urgentes-titulo" className={`tarjeta-compu urgentes-compu${compu.ancho ? " urgentes-compu-ancho" : ""}`}>
         <div className="tarjeta-compu-cabeza">
           <h2 id="urgentes-titulo" className="tarjeta-compu-titulo flex items-center gap-2">
             <FlameIcon size={18} className="text-danger-text" aria-hidden /> Urgentes
