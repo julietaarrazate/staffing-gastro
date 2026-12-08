@@ -52,7 +52,7 @@ function EmployerAssistant() {
   return (
     <AssistantChatShell
       emptyStateMessage="Contame qué necesitás — publicar un turno o evento, ver tus turnos, buscar candidatos, quién se postuló a algo, o si un postulante está verificado."
-      // ADR-0033: lo mismo que dice el mensaje de arriba, una cosa por renglón.
+      // ADR-0033: las partes literales del mensaje de arriba, una por renglón (sólo cambia la mayúscula inicial).
       pedidos={[
         "Publicar un turno o evento",
         "Ver tus turnos",
@@ -71,7 +71,8 @@ function WorkerAssistant() {
   return (
     <AssistantChatShell
       emptyStateMessage="Contame qué turno buscás — puesto, zona, a cuántos kilómetros y para cuándo."
-      pedidos={["El puesto", "La zona", "A cuántos kilómetros", "Para cuándo"]}
+      // ADR-0033: el mensaje de arriba lo dice en una sola frase; se muestra entera, sin reformular.
+      pedidos={["Contame qué turno buscás — puesto, zona, a cuántos kilómetros y para cuándo."]}
       placeholder="Ej: buscame un turno de mozo en Palermo a menos de 2 km para hoy"
       chat={chat}
     />
@@ -261,9 +262,9 @@ function AssistantChatShell({
           Qué podés pedirle
         </h2>
         <ul>
-          {pedidos.map((pedido, i) => (
+          {pedidos.map((pedido) => (
             <li key={pedido}>
-              <span aria-hidden>{i + 1}</span>
+              <span aria-hidden />
               {pedido}
             </li>
           ))}

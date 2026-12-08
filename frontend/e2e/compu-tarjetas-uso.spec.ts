@@ -96,7 +96,7 @@ async function encabezadoYBordes(page: Page, ancho: number, titulo: string, dere
   expect(Math.abs(ancho - (derecha.x + derecha.width) - logo.x)).toBeLessThanOrEqual(1);
 }
 
-for (const ancho of [1440, 1920]) {
+for (const ancho of [1024, 1440, 1920]) {
   test(`a ${ancho}: Chats con una conversación abierta, la lista (4) y la conversación (8) parejas, y «Enviar» el único ámbar`, async ({ page }) => {
     await abrir(page, ancho, "worker", "/chats/s1");
     await expect(page.getByText("Sí, llego 19:45.")).toBeVisible();
@@ -168,6 +168,15 @@ for (const ancho of [1440, 1920]) {
     await sinScrollLateral(page);
   });
 
+  test(`a ${ancho}: con la página desplazada, el aviso de error de guardado entra en pantalla`, async ({ page }) => {
+    await abrir(page, ancho, "worker", "/profile/edit", { falla: true }, 500);
+    const guardar = page.getByRole("button", { name: "Guardar cambios" });
+    await page.getByRole("switch", { name: "Disponible para tomar turnos" }).scrollIntoViewIfNeeded();
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(50);
+    await guardar.evaluate((b) => (b as HTMLButtonElement).form?.requestSubmit());
+    await expect(page.getByRole("alert").filter({ hasText: "No se pudo guardar el perfil" })).toBeInViewport();
+  });
+
   test(`a ${ancho}: Datos del comercio con «Guardar cambios» en el encabezado, la izquierda (5) y la ubicación (7) que terminan juntas`, async ({ page }) => {
     await abrir(page, ancho, "employer", "/profile/edit");
     const guardar = page.getByRole("button", { name: "Guardar cambios" });
@@ -209,7 +218,7 @@ for (const ancho of [1440, 1920]) {
     expect(Math.abs((conv.width + 20) / (pedidos.width + 20) - 2)).toBeLessThan(0.05);
     await expect(page.getByRole("heading", { level: 2, name: "Qué podés pedirle" })).toBeVisible();
     await expect(page.locator(".asistente-pedidos-compu li")).toHaveText(
-      ["1Publicar un turno o evento", "2Ver tus turnos", "3Buscar candidatos", "4Quién se postuló a algo", "5Si un postulante está verificado"],
+      ["Publicar un turno o evento", "Ver tus turnos", "Buscar candidatos", "Quién se postuló a algo", "Si un postulante está verificado"],
     );
     // Llena la ventana, con el campo de escribir al pie de la tarjeta.
     expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true);
@@ -227,10 +236,10 @@ for (const ancho of [1440, 1920]) {
     await sinScrollLateral(page);
   });
 
-  test(`a ${ancho}: Asistente de quien trabaja con «Qué podés pedirle» sacado de su mensaje`, async ({ page }) => {
+  test(`a ${ancho}: Asistente de quien trabaja con «Qué podés pedirle» con la frase de su mensaje, entera`, async ({ page }) => {
     await abrir(page, ancho, "worker", "/assistant");
-    await expect(page.getByText("Contame qué turno buscás — puesto, zona, a cuántos kilómetros y para cuándo.")).toBeVisible();
-    await expect(page.locator(".asistente-pedidos-compu li")).toHaveText(["1El puesto", "2La zona", "3A cuántos kilómetros", "4Para cuándo"]);
+    await expect(page.getByText("Contame qué turno buscás — puesto, zona, a cuántos kilómetros y para cuándo.").first()).toBeVisible();
+    await expect(page.locator(".asistente-pedidos-compu li")).toHaveText(["Contame qué turno buscás — puesto, zona, a cuántos kilómetros y para cuándo."]);
     await sinScrollLateral(page);
   });
 

@@ -434,7 +434,8 @@ test("en /feed (Inicio del trabajador) la barra prominente es el único punto de
   await bar.click();
   await expect(page).toHaveURL("/assistant");
   await expect(
-    page.getByText("Contame qué turno buscás — puesto, zona, a cuántos kilómetros y para cuándo.")
+    // ADR-0033: en la compu la frase también está en «Qué podés pedirle» (un <li>): se busca el <p> de bienvenida.
+    page.locator("p", { hasText: "Contame qué turno buscás — puesto, zona, a cuántos kilómetros y para cuándo." })
   ).toBeVisible();
 });
 

@@ -24,3 +24,7 @@
 - En el comercio, «Nombre del comercio» sigue siendo una etiqueta chica al lado del logo, no un título de tarjeta sobre los dos.
 - «Datos del ticket» conserva el texto «Turno: …» de hoy, sin las filas rotuladas «Estado» / «Turno» de la maqueta.
 - En el celular, el orden del formulario del trabajador es el de siempre; sólo la compu reordena (habilidades antes que años).
+- Al cruzar 1024 px con el formulario de Editar perfil abierto (girar la tablet, achicar o agrandar la ventana), el formulario cambia de disposición y se remontan `LocationPicker` y un `CvUpload` en curso: lo escrito en los campos del formulario se conserva, pero una subida de CV a medias se pierde.
+- El botón «Guardar cambios» del encabezado trae el encabezado a la vista (`scrollIntoView`) al terminar de guardar, sólo desde `lg`.
+- «Qué podés pedirle» del trabajador muestra la frase entera de su mensaje de bienvenida (no la parte en renglones): el mensaje no trae las partes como ítems propios y no se reformulan.
+- La burbuja del usuario en el Asistente lleva letra blanca literal sobre `--suave-elegido`, como el resto de la dirección suave: `--color-on-brand` hoy es casi negro y no se lee sobre ese azul.

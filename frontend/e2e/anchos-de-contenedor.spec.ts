@@ -186,8 +186,9 @@ test.describe("las pantallas de detalle usan los anchos del sistema", () => {
     { width: 1440, height: 900 },
   ]) {
     for (const d of DETALLES) {
+      // ADR-0033 (2026-12-08): a 1024 o más ese detalle es la grilla de tarjetas; lo cubre `compu-tarjetas-uso.spec.ts`.
+      if (d.tarjetasEnCompu && viewport.width >= 1024) continue;
       test(`${d.ruta} mide ${d.ancho} a ${viewport.width}px`, async ({ page }) => {
-        test.skip(!!d.tarjetasEnCompu && viewport.width >= 1024, "ADR-0033: en la compu es la grilla de tarjetas (compu-tarjetas-uso.spec.ts)");
         await page.setViewportSize(viewport);
         await setup(page, d.role);
         await page.route(d.api, (route) =>

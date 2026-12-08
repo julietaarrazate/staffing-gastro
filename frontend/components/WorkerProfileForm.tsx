@@ -277,6 +277,12 @@ export default function WorkerProfileForm({
     }
   }
 
+  // ADR-0033: al terminar de guardar (con error o con «Perfil guardado») el aviso vive en el
+  // encabezado; si la página está desplazada, se lo trae a la vista. Sólo en la compu.
+  useEffect(() => {
+    if (compu && encabezado && (saved || error)) encabezado.scrollIntoView({ block: "nearest" });
+  }, [compu, encabezado, saved, error]);
+
   if (loading) {
     return (
       <div className="flex flex-col gap-5">

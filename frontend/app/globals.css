@@ -7509,7 +7509,7 @@ body:has([data-landing]) main {
     border-bottom: 1px solid var(--color-line);
   }
   :root .chats-cabeza-nombre {
-    font-size: 1.0625rem;
+    font-size: var(--text-h3);
     font-weight: 700;
     letter-spacing: -0.01em;
   }
@@ -7596,6 +7596,13 @@ body:has([data-landing]) main {
     color: var(--color-ink);
   }
   /* Provincia y barrio, uno debajo del otro: en 4 columnas el nombre se corta. */
+  /* A 1024 las 4 columnas miden ~305 px: el nombre largo de la provincia no entra con el relleno de siempre. */
+  :root .perfil-zona-compu select {
+    padding-left: 12px;
+    padding-right: 26px;
+    font-size: var(--text-caption);
+    text-overflow: ellipsis;
+  }
   :root .perfil-zona-compu .ubicacion-campos {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -7669,6 +7676,7 @@ body:has([data-landing]) main {
     padding: 11px 16px;
     border-radius: 18px 18px 6px 18px;
     background: var(--suave-elegido);
+    /* Sobre el degradé celeste hondo (`--suave-elegido`) la letra es blanca, como en el resto de la dirección suave; `--color-on-brand` hoy es casi negro y no se lee ahí. */
     color: #ffffff;
     font-size: var(--text-fila);
   }
@@ -7717,17 +7725,11 @@ body:has([data-landing]) main {
     border-top: 0;
   }
   :root .asistente-pedidos-compu li > span {
-    display: inline-flex;
-    width: 30px;
-    height: 30px;
+    width: 8px;
+    height: 8px;
     flex: none;
-    align-items: center;
-    justify-content: center;
-    border-radius: 10px;
-    background: var(--color-primary-tint);
-    color: var(--color-primary-text);
-    font-size: var(--text-caption);
-    font-weight: 800;
+    border-radius: 999px;
+    background: var(--color-primary-text);
   }
 
   /* ── Soporte ── */
@@ -7740,7 +7742,12 @@ body:has([data-landing]) main {
     box-shadow: var(--sombra-compu);
   }
   :root .soporte-ticket > div > p {
-    font-size: 1.0625rem;
+    /* A 1024 la tarjeta mide ~305 px: el asunto baja de renglón en vez de cortarse. */
+    overflow: visible;
+    white-space: normal;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+    font-size: var(--text-h3);
     font-weight: 700;
     letter-spacing: -0.01em;
   }

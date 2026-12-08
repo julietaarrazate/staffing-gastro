@@ -181,6 +181,12 @@ export default function CompanyProfileForm({
     }
   }
 
+  // ADR-0033: al terminar de guardar (con error o con «Perfil guardado») el aviso vive en el
+  // encabezado; si la página está desplazada, se lo trae a la vista. Sólo en la compu.
+  useEffect(() => {
+    if (compu && encabezado && (saved || error)) encabezado.scrollIntoView({ block: "nearest" });
+  }, [compu, encabezado, saved, error]);
+
   if (loading) {
     return (
       <div className="flex flex-col gap-5">
@@ -201,7 +207,7 @@ export default function CompanyProfileForm({
   const guardar = (
     <>
       {error && (
-        <p role="alert" className="aviso-guardar-compu text-sm text-danger-text">
+        <p role="alert" className="aviso-guardar-compu break-words text-sm text-danger-text">
           {error}
         </p>
       )}
