@@ -47,8 +47,8 @@ const RUTAS: Array<[keyof typeof SESSIONS, string]> = [
   // (ADR-0032): su disposición la mide `buscar-suave.spec.ts`.
   // `/my-shifts` y `/shifts` (el Panel) también: son la grilla de la compu
   // (ADR-0032, tanda 2); los mide `compu-panel-candidatos-mis-turnos.spec.ts`.
-  ["worker", "/chats"],
-  ["worker", "/support"],
+  // `/chats` y `/support` pasaron a tarjetas (ADR-0033, 2026-12-08): salen de esta lista
+  // (medían el marco de 1024 a 1440 px) y su disposición la mide `compu-tarjetas-uso.spec.ts`.
   // «/favorites» ya está en la grilla (ADR-0032): lo mide e2e/favoritos-soporte-suave.spec.ts.
 ];
 
@@ -173,9 +173,11 @@ const DETALLES: Array<{
   ancho: "--app-frame" | "--app-reading";
   /** ADR-0032: la columna de lectura del ticket mide 640 px (40rem), no el token. */
   px?: number;
+  /** ADR-0033 (2026-12-08): a 1440 la pantalla es la grilla de tarjetas; la mide `compu-tarjetas-uso.spec.ts`. */
+  tarjetasEnCompu?: boolean;
 }> = [
   // `/companies/[id]` y `/workers/[id]` pasaron a la grilla (ADR-0032, tanda 2): su disposición la mide `compu-grilla-g3.spec.ts`.
-  { role: "worker", ruta: "/support/t1", api: "**/api/v1/support/tickets/t1", body: TICKET, ancho: "--app-reading", px: 640 },
+  { role: "worker", ruta: "/support/t1", api: "**/api/v1/support/tickets/t1", body: TICKET, ancho: "--app-reading", px: 640, tarjetasEnCompu: true },
 ];
 
 test.describe("las pantallas de detalle usan los anchos del sistema", () => {
@@ -184,6 +186,8 @@ test.describe("las pantallas de detalle usan los anchos del sistema", () => {
     { width: 1440, height: 900 },
   ]) {
     for (const d of DETALLES) {
+      // ADR-0033 (2026-12-08): a 1024 o más ese detalle es la grilla de tarjetas; lo cubre `compu-tarjetas-uso.spec.ts`.
+      if (d.tarjetasEnCompu && viewport.width >= 1024) continue;
       test(`${d.ruta} mide ${d.ancho} a ${viewport.width}px`, async ({ page }) => {
         await page.setViewportSize(viewport);
         await setup(page, d.role);
