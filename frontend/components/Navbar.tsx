@@ -170,28 +170,30 @@ function BarraVisitante({ soloCompu = false, soloLogo = false }: { soloCompu?: b
         <Link href="/" aria-label="Inicio">
           <Logo />
         </Link>
-        <nav aria-label="Principal" className="flex items-center gap-3 text-sm font-medium lg:gap-4">
-          {/* Hay una sesión guardada y el servidor todavía no contestó (U114):
-              ni los links de la cuenta ni «Ingresar», que haría creer que la
-              sesión se perdió. `AuthProvider` reintenta solo. */}
-          {!soloLogo && !loading && !user && reconnecting && (
-            <span role="status" className="whitespace-nowrap text-ink-soft">
-              Reconectando…
-            </span>
-          )}
-          {!soloLogo && !loading && !user && !reconnecting && (
-            <>
-              {/* El de la pantalla en la que estás queda marcado (celeste de
-                  marca), el otro en contorno. Antes "Crear cuenta" iba
-                  siempre en ámbar: en /login parecía el elegido e "Ingresar"
-                  quedaba en blanco (Julieta, 2026-10-13). Sin ámbar acá: el
-                  ámbar de la pantalla es su botón principal. */}
-              <Suspense fallback={<AuthLinks next={null} />}>
-                <AuthLinksConVuelta />
-              </Suspense>
-            </>
-          )}
-        </nav>
+        {!soloLogo && (
+          <nav aria-label="Principal" className="flex items-center gap-3 text-sm font-medium lg:gap-4">
+            {/* Hay una sesión guardada y el servidor todavía no contestó (U114):
+                ni los links de la cuenta ni «Ingresar», que haría creer que la
+                sesión se perdió. `AuthProvider` reintenta solo. */}
+            {!loading && !user && reconnecting && (
+              <span role="status" className="whitespace-nowrap text-ink-soft">
+                Reconectando…
+              </span>
+            )}
+            {!loading && !user && !reconnecting && (
+              <>
+                {/* El de la pantalla en la que estás queda marcado (celeste de
+                    marca), el otro en contorno. Antes "Crear cuenta" iba
+                    siempre en ámbar: en /login parecía el elegido e "Ingresar"
+                    quedaba en blanco (Julieta, 2026-10-13). Sin ámbar acá: el
+                    ámbar de la pantalla es su botón principal. */}
+                <Suspense fallback={<AuthLinks next={null} />}>
+                  <AuthLinksConVuelta />
+                </Suspense>
+              </>
+            )}
+          </nav>
+        )}
       </div>
     </header>
   );

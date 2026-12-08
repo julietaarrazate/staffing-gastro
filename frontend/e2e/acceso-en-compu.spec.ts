@@ -22,8 +22,8 @@ for (const ruta of ["/login", "/register"]) {
     await expect(page.getByText(QUE_ES)).toBeVisible();
     const c = (await lateral.boundingBox())!;
     const h = (await hoja.boundingBox())!;
-    const lado = ruta === "/login" ? [h, c] : [h, c];
-    expect(lado[1].x).toBeGreaterThanOrEqual(lado[0].x + lado[0].width + 18);
+    // La tarjeta del formulario va a la izquierda y la de Oído a su lado, a 20 px.
+    expect(c.x).toBeGreaterThanOrEqual(h.x + h.width + 18);
     expect(Math.abs(h.y - c.y)).toBeLessThanOrEqual(1);
     expect(Math.abs(h.height - c.height)).toBeLessThanOrEqual(1);
     expect(await page.locator("h1").count()).toBe(1);

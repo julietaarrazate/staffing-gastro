@@ -221,7 +221,12 @@ test("en compu la pregunta y las opciones van en dos tarjetas, con «Siguiente»
   expect(t.x + t.width).toBeLessThanOrEqual(izq.x + izq.width);
   const siguiente = (await page.getByRole("button", { name: "Siguiente" }).boundingBox())!;
   expect(siguiente.x).toBeGreaterThanOrEqual(der.x);
-  expect(Math.round(siguiente.x + siguiente.width)).toBe(Math.round(der.x + der.width) - 33);
+  // «Siguiente» llega al borde derecho de su tarjeta menos el borde (1 px) y el relleno (`padding-right`).
+  const relleno = await page.locator("main.encuesta-tarjeta-compu").evaluate((el) => {
+    const c = getComputedStyle(el);
+    return parseFloat(c.borderRightWidth) + parseFloat(c.paddingRight);
+  });
+  expect(Math.abs(siguiente.x + siguiente.width - (der.x + der.width - relleno))).toBeLessThanOrEqual(1);
   expect(siguiente.y + siguiente.height).toBeLessThanOrEqual(der.y + der.height);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });

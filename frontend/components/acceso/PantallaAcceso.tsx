@@ -87,14 +87,13 @@ export default function PantallaAcceso({
         )}
       </div>
       {/* La tarjeta lateral (sólo desde `lg`): la de Oído, o la de los pasos en la
-          bienvenida. */}
-      <div className="acceso-lateral tarjeta-compu tarjeta-protagonista hidden lg:flex">
-        {pasos ? (
-          <TarjetaPasos pasos={pasos} aviso={esCompu ? aviso : null} />
-        ) : (
-          <QueEsOido />
-        )}
-      </div>
+          bienvenida. El DOM del celular es el de antes: la de Oído ya estaba (oculta) sin
+          sesión; con sesión y la de los pasos se arman sólo en la compu. */}
+      {(esCompu || (!user && !pasos)) && (
+        <div className="acceso-lateral tarjeta-compu tarjeta-protagonista hidden lg:flex">
+          {pasos ? <TarjetaPasos pasos={pasos} aviso={aviso} /> : <QueEsOido />}
+        </div>
+      )}
       <div className="hoja acceso-hoja -mt-7 flex flex-1 flex-col px-4 pb-8 pt-6 md:px-6">
         <div className="flex flex-1 flex-col">
           {!esCompu && aviso}
