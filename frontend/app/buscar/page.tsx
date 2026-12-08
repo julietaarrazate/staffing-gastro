@@ -298,8 +298,11 @@ export default function BuscarPage() {
     const sorted = sort === "pay" ? sortByBestPay(byDistance) : byDistance;
     return filtrarTurnos(urgentOnly ? sorted.filter((s) => s.urgent) : sorted, filtrosMapa);
   }, [shifts, origin, sort, urgentOnly, filtrosMapa]);
-  // Había turnos y los chips los dejaron en cero (no es «no hay turnos»).
-  const sinResultadosPorChips = !loading && !error && sortedShifts.length === 0 && hayFiltros(filtrosMapa);
+  // Con algún filtro puesto (chips de día, «Urgentes» o un puesto) y la lista en
+  // cero, en la compu no es «no hay turnos»: es una línea con la salida, que
+  // quita todos los filtros. En el celular y la tablet sigue el aviso de siempre.
+  const hayFiltrosPuestos = hayFiltros(filtrosMapa) || urgentOnly || skill !== "";
+  const sinResultadosPorChips = esCompu && !loading && !error && sortedShifts.length === 0 && hayFiltrosPuestos;
   // Si cambia la lista (filtro, orden, turnos nuevos) o se pasa a celular, se
   // suelta el resaltado: su fila puede haber desaparecido y el pin quedaría
   // activo sin fila marcada.
@@ -371,7 +374,11 @@ export default function BuscarPage() {
       <StarIcon size={14} filled className="chip-icono-ambar" /> Mejores pagos
     </button>
   );
-  const quitarChips = () => setFiltrosMapa(SIN_FILTROS);
+  const quitarChips = () => {
+    setFiltrosMapa(SIN_FILTROS);
+    setUrgentOnly(false);
+    setSkill("");
+  };
 
   const filas = (
     <>

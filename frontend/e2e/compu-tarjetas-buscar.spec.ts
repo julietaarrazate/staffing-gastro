@@ -170,6 +170,28 @@ test("los chips de /map filtran lo cargado, «Estoy acá» está y el filtro sin
   await expect(page.getByTestId("buscar-card").first()).toBeVisible();
 });
 
+test("con un filtro que deja la lista vacía, «Quitar filtros» quita todos (chips, «Urgentes» y puesto) y vuelven los turnos", async ({ page }) => {
+  await abrir(page, 1440, 900, TRES);
+  await expect(page.getByTestId("buscar-card")).toHaveCount(3);
+  await page.getByRole("switch", { name: "Urgentes" }).click();
+  await page.getByRole("button", { name: "Hoy", exact: true }).click();
+  await page.getByRole("button", { name: "Paga más", exact: true }).click();
+  await expect(page.getByTestId("buscar-card")).toHaveCount(0);
+  await expect(page.getByTestId("mapa-sin-filtro")).toContainText("Sin turnos con estos filtros");
+  await page.getByRole("button", { name: "Quitar filtros" }).click();
+  await expect(page.getByTestId("buscar-card")).toHaveCount(3);
+  await expect(page.getByRole("switch", { name: "Urgentes" })).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByRole("button", { name: "Paga más", exact: true })).toHaveAttribute("aria-pressed", "false");
+});
+
+test("a 1023 px (tablet) /map con rol worker NO termina en /buscar", async ({ page }) => {
+  await abrir(page, 1023, 800, TRES, "/map");
+  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+  await page.waitForTimeout(800);
+  await expect(page).toHaveURL(/\/map$/);
+  await expect(page.locator(".buscar-tarjeta-compu")).toHaveCount(0);
+});
+
 test("sin turnos y sin ubicación se dicen en su tarjeta, sin scroll de la página a 1280×720", async ({ page }) => {
   await abrir(page, 1280, 720, []);
   await expect(page.getByText("No hay turnos en este rubro")).toBeVisible();

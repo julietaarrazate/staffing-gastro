@@ -317,7 +317,7 @@ test("en la compu el puesto se elige en un desplegable, en el renglón de los fi
   ];
   // ADR-0033 (2026-12-08): 96 px (antes > 100): el desplegable se achicó para que los
   // tres filtros sigan en un renglón de la tarjeta de 4 columnas a 1280 px.
-  expect(p.width).toBeGreaterThanOrEqual(90);
+  expect(p.width).toBeGreaterThanOrEqual(94);
   expect(Math.abs(p.y - u.y)).toBeLessThan(2);
   expect(Math.abs(u.y - m.y)).toBeLessThan(2);
   // ADR-0033 (2026-12-08): el renglón ya no se mide contra los 460 px de la
