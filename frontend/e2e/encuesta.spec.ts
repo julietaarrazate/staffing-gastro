@@ -202,22 +202,26 @@ test("a 390 px no hay scroll horizontal y no hay barras de la app", async ({ pag
   await expect(page.getByRole("navigation")).toHaveCount(0);
 });
 
-test("en compu el título del cielo queda alineado con la columna de las preguntas", async ({ page }) => {
+// ADR-0033 (2026-12-08): en la compu la pregunta va en la tarjeta protagonista (5 columnas) y las
+// opciones, con «Siguiente» adentro, en la otra (7): a la misma y, el título al borde de la grilla.
+test("en compu la pregunta y las opciones van en dos tarjetas, con «Siguiente» adentro de la de las opciones", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await preparar(page);
   await page.goto("/encuesta");
   const titulo = page.getByRole("heading", { name: "¿Cuál es tu rol en el local?" });
   await expect(titulo).toBeVisible();
+  const izq = (await page.locator("header.encuesta-cielo-compu").boundingBox())!;
+  const der = (await page.locator("main.encuesta-tarjeta-compu").boundingBox())!;
+  expect(izq.x).toBe(48);
+  expect(Math.abs(izq.y - der.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(izq.height - der.height)).toBeLessThanOrEqual(1);
+  expect(Math.round(der.x + der.width)).toBe(1440 - 48);
   const t = (await titulo.boundingBox())!;
-  const o = (await page.getByRole("radio", { name: "Dueño o dueña" }).boundingBox())!;
-  // Mismo borde izquierdo (±4 px: la opción tiene su propio borde) y no pegado al costado.
-  expect(Math.abs(t.x - o.x)).toBeLessThanOrEqual(4);
-  // ADR-0032: la columna arranca en el borde de la grilla (48 px a 1440) y
-  // mide el ancho de lectura, 640 px; no queda centrada.
-  expect(t.x).toBeGreaterThanOrEqual(46);
-  expect(t.x).toBeLessThanOrEqual(52);
-  expect(o.width).toBeLessThanOrEqual(641);
+  expect(t.x).toBeGreaterThanOrEqual(izq.x);
+  expect(t.x + t.width).toBeLessThanOrEqual(izq.x + izq.width);
   const siguiente = (await page.getByRole("button", { name: "Siguiente" }).boundingBox())!;
-  expect(Math.abs(siguiente.x - o.x)).toBeLessThanOrEqual(2);
+  expect(siguiente.x).toBeGreaterThanOrEqual(der.x);
+  expect(Math.round(siguiente.x + siguiente.width)).toBe(Math.round(der.x + der.width) - 33);
+  expect(siguiente.y + siguiente.height).toBeLessThanOrEqual(der.y + der.height);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });

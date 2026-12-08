@@ -10,11 +10,15 @@ for (const ruta of ["/terminos", "/privacidad"]) {
     await page.goto(ruta);
     const indice = page.getByRole("navigation", { name: "Índice del documento" });
     await expect(indice).toBeVisible();
+    // ADR-0033: `#cuerpo-legal` es ahora la tarjeta de 9 columnas; el texto (sus secciones)
+    // sigue a ancho de lectura, 704 px como máximo, centrado en ella.
     const tarjeta = (await page.locator("#cuerpo-legal").boundingBox())!;
-    expect(tarjeta.width).toBeLessThanOrEqual(740);
-    expect(tarjeta.width).toBeGreaterThanOrEqual(600);
+    const lectura = (await page.locator("#cuerpo-legal > section").first().boundingBox())!;
+    expect(lectura.width).toBeLessThanOrEqual(740);
+    expect(lectura.width).toBeGreaterThanOrEqual(600);
     const i0 = (await indice.boundingBox())!;
     expect(i0.x + i0.width).toBeLessThanOrEqual(tarjeta.x);
+    expect(lectura.x).toBeGreaterThanOrEqual(tarjeta.x);
     // Al bajar, el índice se queda a la vista.
     await page.evaluate(() => window.scrollTo(0, 1500));
     await page.waitForTimeout(300);
@@ -46,35 +50,34 @@ for (const ruta of ["/terminos", "/privacidad"]) {
 test.describe("sin JavaScript (antes de hidratar)", () => {
   test.use({ javaScriptEnabled: false, viewport: { width: 1440, height: 900 } });
   for (const ruta of ["/terminos", "/privacidad"]) {
-    test(`${ruta}: el texto ya mide 640 px en el HTML del servidor (ADR-0032)`, async ({ page }) => {
+    // ADR-0033: el texto ya mide 704 px (ancho de lectura dentro de la tarjeta) en el HTML del servidor.
+    test(`${ruta}: el texto ya mide 704 px en el HTML del servidor (ADR-0033)`, async ({ page }) => {
       await page.goto(ruta);
-      const w = (await page.locator("#cuerpo-legal").boundingBox())!.width;
-      expect(Math.round(w)).toBe(640);
+      const w = (await page.locator("#cuerpo-legal > section").first().boundingBox())!.width;
+      expect(Math.round(w)).toBe(704);
     });
   }
 });
 
-// ADR-0032 (2026-11-30): el cielo de borde a borde, la hoja alineada con la barra
-// (x = 48 a 1440) y el índice y el texto dentro de la grilla.
+// ADR-0033 (2026-12-08): el encabezado de una fila alineado al logo (x = 48 a 1440), el
+// índice (3 columnas) y el texto (9) en dos tarjetas de la grilla, a la misma y.
 for (const ruta of ["/terminos", "/privacidad"]) {
-  test(`${ruta} a 1440 px: cielo de borde a borde, hoja de la grilla, índice y texto de 640 px`, async ({ page }) => {
+  test(`${ruta} a 1440 px: encabezado alineado al logo, índice y texto en tarjetas de la grilla`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await skipSplash(page);
     await blockExternalHosts(page);
     await page.goto(ruta);
     const indice = page.getByRole("navigation", { name: "Índice del documento" });
     await expect(indice).toBeVisible();
-    const cielo = (await page.locator(".app-cielo.cielo-franja").boundingBox())!;
-    expect(cielo.x).toBe(0);
-    expect(cielo.width).toBe(1440);
-    const hoja = (await page.locator(".hoja-grilla").boundingBox())!;
-    expect(hoja.x).toBe(48);
-    expect(hoja.width).toBe(1344);
+    const logo = (await page.locator("header a").first().boundingBox())!;
+    const vuelta = (await page.getByRole("link", { name: "Volver al inicio" }).boundingBox())!;
+    expect(Math.abs(vuelta.x - logo.x)).toBeLessThanOrEqual(1);
+    const tarjetaIndice = (await indice.locator(".legal-indice").boundingBox())!;
     const texto = (await page.locator("#cuerpo-legal").boundingBox())!;
-    expect(Math.round(texto.width)).toBe(640);
-    const i = (await indice.boundingBox())!;
-    expect(i.x).toBeGreaterThanOrEqual(hoja.x);
-    expect(i.x + i.width).toBeLessThanOrEqual(texto.x);
+    expect(Math.abs(tarjetaIndice.x - logo.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(tarjetaIndice.y - texto.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(texto.x + texto.width - (1440 - 48))).toBeLessThanOrEqual(1);
+    expect(tarjetaIndice.x + tarjetaIndice.width).toBeLessThanOrEqual(texto.x);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   });
 }

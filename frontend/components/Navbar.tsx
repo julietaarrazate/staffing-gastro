@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Suspense, useEffect } from "react";
+import { useEsCompu } from "@/lib/use-es-compu";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import NotificationBell from "@/components/NotificationBell";
@@ -93,6 +94,9 @@ function esPantallaDeAcceso(pathname: string) {
 export default function Navbar() {
   const { user, loading, reconnecting } = useAuth();
   const pathname = usePathname();
+  // Las pantallas propias (acceso, bienvenida, encuesta) llevan la barra sólo en la compu
+  // (ADR-0033): en el celular y la tablet no hay ningún encabezado en el DOM.
+  const esCompu = useEsCompu();
   // Quien trabaja y el comercio no llevan encabezado en el celular (Julieta,
   // 2026-11-20): el cielo de cada pantalla llega hasta arriba, y «oído» y la
   // campanita van sobre el cielo del Inicio y del Panel. `data-cromo="app"` en
@@ -116,10 +120,13 @@ export default function Navbar() {
 
   // El onboarding es una pantalla de fondo ink con su propio logo: el header
   // blanco encima la cortaba al medio y duplicaba la marca.
-  if (pathname === "/bienvenida") return null;
+  // En la compu (ADR-0033, 2026-12-08) lleva la barra con sólo el logo; en el
+  // celular y la tablet no hay encabezado.
+  if (pathname === "/bienvenida") return esCompu ? <BarraVisitante soloCompu soloLogo /> : null;
   // El ingreso y sus pantallas hermanas llevan el «oído» en su propio cielo:
-  // sin sesión no hay encabezado (con sesión, el de siempre).
-  if (!user && esPantallaDeAcceso(pathname)) return null;
+  // sin sesión no hay encabezado en el celular ni en la tablet (con sesión, el
+  // de siempre); en la compu, la barra de quien no inició sesión.
+  if (!user && esPantallaDeAcceso(pathname)) return esCompu ? <BarraVisitante soloCompu /> : null;
   // La landing (visitante sin sesión) lleva su propio encabezado
   // (components/landing/LandingHeader.tsx). Con sesión, "/" redirige a la home del rol y este header sigue apareciendo.
   // Con una sesión guardada que todavía no se pudo confirmar tampoco va la de
@@ -128,11 +135,23 @@ export default function Navbar() {
   // /historia (la landing anterior, guardada para grabar reels) trae su
   // propio encabezado, con o sin sesión.
   if (pathname === "/historia") return null;
-  // La encuesta para locales es una pantalla propia, con su cielo y sin barras.
-  if (pathname === "/encuesta") return null;
+  // La encuesta para locales es una pantalla propia, con su cielo y sin barras
+  // (en la compu, la barra con sólo el logo).
+  if (pathname === "/encuesta") return esCompu ? <BarraVisitante soloCompu soloLogo /> : null;
 
   if (user) return <BarraConSesion />;
 
+  return <BarraVisitante />;
+}
+
+/**
+ * La barra de quien no inició sesión (el logo y «Ingresar» / «Crear cuenta»).
+ * `soloCompu`: en el celular y la tablet no se dibuja (las pantallas de acceso
+ * llevan su propio cielo); `soloLogo`: sin los enlaces (la bienvenida y la
+ * encuesta, que no tienen a dónde ir).
+ */
+function BarraVisitante({ soloCompu = false, soloLogo = false }: { soloCompu?: boolean; soloLogo?: boolean }) {
+  const { user, loading, reconnecting } = useAuth();
   return (
     // `safe-top`: con `viewport-fit=cover` (layout raíz) la página usa el alto
     // real de la pantalla, así que en PWA instalada el header arrancaría
@@ -144,10 +163,10 @@ export default function Navbar() {
     <header
       className={cn(
         "safe-top sticky top-0 z-40 border-b border-line bg-chrome backdrop-blur-xl backdrop-saturate-150 print:hidden",
-        loading && "hidden md:block"
+        soloCompu ? "hidden lg:block" : loading && "hidden md:block"
       )}
     >
-      <div className="app-ancho flex items-center justify-between py-3">
+      <div className="app-ancho flex items-center justify-between py-3 lg:min-h-[3.75rem]">
         <Link href="/" aria-label="Inicio">
           <Logo />
         </Link>
@@ -155,12 +174,12 @@ export default function Navbar() {
           {/* Hay una sesión guardada y el servidor todavía no contestó (U114):
               ni los links de la cuenta ni «Ingresar», que haría creer que la
               sesión se perdió. `AuthProvider` reintenta solo. */}
-          {!loading && !user && reconnecting && (
+          {!soloLogo && !loading && !user && reconnecting && (
             <span role="status" className="whitespace-nowrap text-ink-soft">
               Reconectando…
             </span>
           )}
-          {!loading && !user && !reconnecting && (
+          {!soloLogo && !loading && !user && !reconnecting && (
             <>
               {/* El de la pantalla en la que estás queda marcado (celeste de
                   marca), el otro en contorno. Antes "Crear cuenta" iba

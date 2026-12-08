@@ -1,0 +1,90 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Términos y Condiciones</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Shrikhand&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+:root{
+  --lienzo:#EDF4F8; --card:#FFFFFF; --linea:#DEECF0; --campo:#EDF4F8;
+  --ink:#0D131A; --soft:#4B5563; --mute:#686572; --hondo:#1C5478; --celeste:#DEECF0;
+  --ambar:linear-gradient(180deg,#F6A92A,#E58E0F); --ambar-txt:#B45309;
+  --cielo:radial-gradient(55% 140% at 92% 10%,rgba(91,168,224,.55),transparent 70%),radial-gradient(45% 110% at 62% -10%,rgba(132,192,236,.55),transparent 70%),radial-gradient(40% 90% at 78% 110%,rgba(191,225,246,.9),transparent 70%),#FFFFFF;
+  --sombra:0 1px 2px rgba(15,58,91,.05),0 8px 24px rgba(15,58,91,.06);
+  --ok:#15803D; --ok-f:#E7F6EC; --peligro:#B91C1C; --peligro-f:#FDECEC;
+}
+*{box-sizing:border-box} body{margin:0;background:var(--lienzo);color:var(--ink);font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.barra{height:64px;background:#fff;border-bottom:1px solid var(--linea);display:flex;align-items:center;gap:10px;padding:0 48px}
+.marca{font-family:Shrikhand,cursive;font-size:30px;color:var(--hondo);line-height:1}
+.esp{flex:1}
+main{max-width:1920px;margin:0 auto;padding:36px 48px 56px}
+.cabeza{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:28px}
+.cabeza .izq{display:flex;align-items:center;gap:16px}
+h1{margin:0;font-size:38px;font-weight:500;letter-spacing:-.02em;line-height:1.1}
+.sub{margin-top:8px;font-size:15px;color:var(--soft)}
+.btn{height:46px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 20px;border-radius:14px;font-weight:700;font-size:15px;border:0}
+.btn.sec{background:#fff;border:1px solid var(--linea);color:var(--ink);box-shadow:var(--sombra)}
+.btn.pri{background:var(--ambar);color:#0D131A;box-shadow:0 6px 14px rgba(217,119,6,.28)}
+.btn.barrab{height:40px;border-radius:999px;padding:0 18px;font-size:14.5px;box-shadow:none}
+.btn.full{width:100%;height:52px}
+.btn.fant{background:transparent;color:var(--soft)}
+.vuelta{width:44px;height:44px;border-radius:14px;background:#fff;border:1px solid var(--linea);display:inline-flex;align-items:center;justify-content:center;color:var(--ink);box-shadow:var(--sombra);font-size:18px}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:20px;align-items:stretch}
+.c{background:var(--card);border:1px solid var(--linea);border-radius:20px;box-shadow:var(--sombra);padding:28px 32px;min-width:0}
+.s3{grid-column:span 3}.s4{grid-column:span 4}.s5{grid-column:span 5}.s7{grid-column:span 7}.s8{grid-column:span 8}.s9{grid-column:span 9}
+.ct{font-size:17px;font-weight:700;letter-spacing:-.01em}
+.form{display:flex;flex-direction:column;gap:18px}
+.campo{display:flex;flex-direction:column;gap:7px}
+.campo label{font-size:13.5px;font-weight:600;color:var(--soft)}
+.in{height:50px;border-radius:14px;background:var(--campo);display:flex;align-items:center;padding:0 16px;font-size:15px;color:var(--mute);justify-content:space-between}
+.in.sel{color:var(--ink)}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.ayuda{font-size:12.5px;color:var(--soft)}
+.link{font-size:14px;font-weight:700;color:var(--hondo)}
+.centro{text-align:center}
+.peq{font-size:14px;color:var(--soft)}
+.o{display:flex;align-items:center;gap:12px;color:var(--soft);font-size:12.5px}
+.o:before,.o:after{content:"";flex:1;height:1px;background:var(--linea)}
+.google{height:48px;border-radius:999px;border:1px solid #dadce0;background:#fff;display:flex;align-items:center;justify-content:center;gap:10px;font-size:14.5px;font-weight:600;color:#3c4043}
+.teclas{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tecla{height:50px;border-radius:14px;background:#fff;border:1px solid var(--linea);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:15px;box-shadow:var(--sombra)}
+.tecla.on{border-color:var(--hondo);box-shadow:0 0 0 2px var(--hondo) inset;color:var(--hondo)}
+.chk{display:flex;gap:12px;align-items:flex-start;font-size:14px;color:var(--soft)}
+.chk i{width:20px;height:20px;border-radius:6px;border:1.5px solid #9CA3AF;flex:none;margin-top:1px}
+.chk b{color:var(--hondo);font-weight:600}
+.aviso{border-radius:16px;padding:14px 16px;font-size:14px;line-height:1.5}
+.aviso.ok{background:var(--ok-f);color:var(--ok);font-weight:500}
+.aviso.cel{background:var(--campo);color:var(--ink)}
+.err{font-size:14px;color:var(--peligro)}
+/* protagonista */
+.heroe{background:var(--cielo);position:relative;overflow:hidden;padding:36px 40px;display:flex;flex-direction:column}
+.heroe:after{content:"";position:absolute;right:8%;top:30%;width:360px;height:120px;border-radius:50%;background:#fff;opacity:.55;filter:blur(40px)}
+.heroe>*{position:relative;z-index:1}
+.heroe .cuerpo{display:flex;gap:28px;align-items:flex-end;justify-content:space-between;flex:1}
+.heroe h2{margin:0;font-size:32px;font-weight:700;letter-spacing:-.02em;line-height:1.15}
+.heroe ul{list-style:none;margin:20px 0 0;padding:0;display:flex;flex-direction:column;gap:12px}
+.heroe li{display:flex;gap:12px;font-size:16px;font-weight:500;line-height:1.4}
+.heroe li:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--hondo);opacity:.7;flex:none;margin-top:8px}
+.fotos{display:flex;gap:16px;flex:none;padding-bottom:6px}
+.fotos div{width:150px;height:190px;border-radius:18px;overflow:hidden;border:4px solid #fff;box-shadow:0 10px 24px rgba(15,58,91,.18)}
+.fotos div:first-child{transform:rotate(-3deg)}.fotos div:last-child{transform:translateY(14px) rotate(2deg)}
+.fotos img{width:100%;height:100%;object-fit:cover;display:block}
+.punteado{border:2px dashed #D97706;border-radius:14px;padding:10px 14px;font-size:13px;color:var(--ambar-txt);background:#FFFBF2}
+.paso{height:40px;display:inline-flex;align-items:center;gap:10px;padding:0 16px 0 6px;border-radius:999px;background:#fff;border:1px solid var(--linea);font-size:15px;font-weight:600;color:var(--soft)}
+.paso b{width:28px;height:28px;border-radius:50%;background:var(--campo);display:inline-flex;align-items:center;justify-content:center;font-size:13px;color:var(--soft)}
+.paso.on{color:var(--ink);box-shadow:0 0 0 2px #1C5478 inset}.paso.on b{background:#1C5478;color:#fff}
+
+.mono{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-bottom:12px}
+.idx{list-style:none;margin:0;padding:0 0 0 0;border-left:1px solid var(--linea)}
+.idx li{margin-left:-1px;border-left:2px solid transparent;padding:7px 0 7px 14px;font-size:14.5px;color:var(--soft);line-height:1.3}
+.idx li.on{border-left-color:var(--hondo);color:var(--ink);font-weight:600}
+.lectura{padding:44px 48px}.col{max-width:700px;margin:0 auto}
+.col section{margin-top:34px}.col section:first-child{margin-top:0}
+.col h2{margin:0 0 10px;font-size:20px;font-weight:700;letter-spacing:-.01em}
+.col p{margin:0 0 14px;font-size:16px;line-height:1.65;color:var(--soft)}
+.col strong{color:var(--ink)}.col a{color:var(--hondo);font-weight:600;text-decoration:underline}
+.corte{margin-top:30px;text-align:center;font-size:13px;color:var(--mute);padding-top:16px;border-top:1px dashed var(--linea)}
+</style></head><body><div class="barra"><span class="marca">oído</span><span class="esp"></span><span class="btn sec barrab">Ingresar</span><span class="btn sec barrab">Crear cuenta</span></div><main><div class="cabeza"><div class="izq"><span class=vuelta>‹</span><div><h1>Términos y Condiciones</h1><div class=sub>Última actualización: noviembre 2026</div></div></div></div><div class="grid">
+<div class="c s3" style="align-self:start;position:sticky;top:20px;padding:24px 22px"><div class="mono">En este documento</div><ul class="idx"><li class="on">Quién presta el servicio</li><li class="">Qué es Oído</li><li class="">Tu cuenta</li><li class="">Verificación</li><li class="">Qué ve la otra parte</li><li class="">Publicar y postularse a turnos</li><li class="">Cancelaciones y ausencias</li><li class="">Reputación y reseñas</li><li class="">Suscripciones del comercio</li><li class="">Conducta prohibida</li><li class="">Límite de responsabilidad</li><li class="">Cambios en estos términos</li><li class="">Ley aplicable y jurisdicción</li></ul></div>
+<div class="c s9 lectura"><div class="col">
+<section><h2>Quién presta el servicio</h2><p>Oído es un servicio de <strong>María Julieta Arrazate</strong>, CUIL 27-36316081-1, con domicilio en Av. General Las Heras 3515, Ciudad Autónoma de Buenos Aires, República Argentina. Contacto: <a>hola@oido.com.ar</a>.</p><p>Al crear tu cuenta, con tu email o con Google, aceptás estos Términos y la <a>Política de Privacidad</a>, que explica qué datos usamos y cómo.</p></section>
+<section><h2>Qué es Oído</h2><p>Oído es una plataforma de intermediación: conecta comercios gastronómicos que necesitan cubrir turnos con trabajadores que quieren tomarlos. Ahí termina nuestro rol.</p><p>Oído <strong>no es tu empleador</strong> ni el de nadie, y <strong>no es parte</strong> de la relación laboral o comercial que se arma entre el comercio y el trabajador. Tampoco garantizamos que un turno publicado se cubra, ni que un turno tomado se concrete tal cual se pactó: eso depende de las dos partes.</p><p>Para ayudar a que las dos partes se encuentren, Oído ordena y sugiere: muestra primero a quien el comercio ya conoce o tiene mejor historial, y avisa de los turnos a quienes están cerca. Son sugerencias. Quién trabaja en cada turno lo decide el comercio, y si lo toma o no, el trabajador.</p></section>
+<section><h2>Tu cuenta</h2><p>Para usar Oído tenés que ser mayor de 18 años: al crear la cuenta te pedimos tu fecha de nacimiento y, si sos menor, no la creamos. También tenés que cargar datos reales tuyos o de tu comercio: nombre, contacto y lo que te pidamos en el perfil. Nada de datos inventados.</p><p>Cada persona tiene una sola cuenta, y sos responsable de lo que se haga con ella: no compartas tu contraseña.</p></section>
+<section><h2>Verificación</h2><p>Para que un comercio pueda asignarte un turno tenés que verificar tu identidad, con tu DNI y una selfie. Registrarte, ver turnos y postularte no lo requiere. Los comercios pueden verificarse con su constancia de AFIP.</p><p>Una persona del equipo revisa cada verificación y, si se aprueba, la otra parte ve un sello de "verificado". Los documentos se borran apenas se decide.</p></section>
+<div class="corte">⋮ sigue el texto completo, sin cambios (9 secciones más)</div></div></div></div></main></body></html>

@@ -143,8 +143,13 @@ function Shell({
     if (tomarAvisoMail()) setAvisoMail(true);
   }, []);
   return (
-    <PantallaAcceso titulo={titulo} bajada={bajada} pasos={pasos}>
-      {avisoMail && user?.email && <AvisoMail email={user.email} />}
+    <PantallaAcceso
+      titulo={titulo}
+      bajada={bajada}
+      pasos={pasos}
+      columnas="4-8"
+      aviso={avisoMail && user?.email ? <AvisoMail email={user.email} /> : null}
+    >
       {children}
     </PantallaAcceso>
   );
