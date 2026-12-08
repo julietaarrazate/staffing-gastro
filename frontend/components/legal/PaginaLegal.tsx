@@ -29,18 +29,25 @@ export default function PaginaLegal({
   // la grilla; desde `lg`, el índice ocupa 3 columnas y el texto, a 640 px de
   // ancho de lectura, arranca en la cuarta.
   return (
-    <div className="estilo-suave pagina-compu mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))]">
-      <div className="app-cielo cielo-limpio cielo-franja px-4 pb-12 pt-4 md:pt-5">
-        <Link href="/" aria-label="Volver al inicio" className="boton-vidrio h-11 w-11">
+    <div className="estilo-suave pagina-compu pantalla-compu lienzo-compu mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))]">
+      {/* ADR-0033 (2026-12-08): desde `lg` el cielo es el encabezado de una fila sobre el
+          lienzo (`.cielo-compu`: la vuelta, el título y la fecha), la hoja deja de serlo
+          (`.hoja-tarjetas`) y quedan dos tarjetas en la grilla: el índice (3 columnas, pegado
+          arriba) y el texto (9, a ancho de lectura). Sólo la disposición: el texto no cambia. */}
+      <div className="app-cielo cielo-limpio cielo-franja cielo-compu px-4 pb-12 pt-4 md:pt-5">
+        <Link href="/" aria-label="Volver al inicio" className="boton-vidrio vuelta-compu legal-vuelta h-11 w-11">
           <ChevronLeftIcon size={18} />
         </Link>
-        <h1 className="titulo-pantalla mt-4 break-words">{titulo}</h1>
-        <p className="mt-1 text-sm font-medium">{LEGAL_LAST_UPDATED}</p>
+        <h1 className="titulo-pantalla encabezado-compu-titulo mt-4 break-words">{titulo}</h1>
+        <p className="encabezado-compu-bajada mt-1 text-sm font-medium">{LEGAL_LAST_UPDATED}</p>
       </div>
-      <div className="hoja hoja-grilla -mt-7 flex-1 px-4 pb-8 pt-6 md:flex-none md:px-8 md:pb-10 md:pt-8">
-        <div className="md:grid md:grid-cols-8 md:gap-6 lg:grid-cols-12 2xl:gap-8">
+      <div className="hoja hoja-grilla hoja-tarjetas -mt-7 flex-1 px-4 pb-8 pt-6 md:flex-none md:px-8 md:pb-10 md:pt-8">
+        <div className="md:grid md:grid-cols-8 md:gap-6 lg:grid-cols-12 lg:gap-5">
           <IndiceLegal />
-          <div id="cuerpo-legal" className="min-w-0 md:col-span-8 md:max-w-[40rem] lg:col-span-7 lg:col-start-4">
+          <div
+            id="cuerpo-legal"
+            className="legal-cuerpo-compu min-w-0 md:col-span-8 md:max-w-[40rem] lg:col-span-9 lg:col-start-4 lg:max-w-none"
+          >
             {children}
             <p className="mt-10 text-sm text-ink-soft">
               {otra.pregunta}{" "}

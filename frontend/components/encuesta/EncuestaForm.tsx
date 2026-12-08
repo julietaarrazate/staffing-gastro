@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/api";
+import { useEsCompu } from "@/lib/use-es-compu";
 import { getErrorMessage } from "@/lib/errors";
 import { borrarSesion, guardarSesion, leerSesion } from "@/lib/almacen-sesion";
 import { useIdempotencyKeys } from "@/lib/idempotency";
@@ -53,6 +54,7 @@ export default function EncuestaForm({ refParam }: { refParam: string | null }) 
   const titulo = useRef<HTMLHeadingElement>(null);
   const montada = useRef(false);
   const { keyFor, clear } = useIdempotencyKeys();
+  const esCompu = useEsCompu();
   const source = useMemo(() => limpiarRef(refParam), [refParam]);
 
   // Recupera lo contestado si la persona recargó o volvió a la pestaña.
@@ -125,13 +127,35 @@ export default function EncuestaForm({ refParam }: { refParam: string | null }) 
     setIndice(Math.max(0, indice - 1));
   };
 
-  if (terminada) return <Gracias quiereBeta={r.wantsBeta} tituloRef={titulo} />;
+  if (terminada) return <Gracias quiereBeta={r.wantsBeta} tituloRef={titulo} esCompu={esCompu} />;
+
+  // «Atrás» y «Siguiente»: el mismo par de botones y los mismos manejadores en los dos
+  // anchos; en el celular van en la barra fija de abajo y, desde `lg` (ADR-0033), adentro
+  // de la tarjeta de las opciones.
+  const botones = (
+    <>
+      {indice > 0 && (
+        <Button variant="surface" size="lg" onClick={atras} disabled={enviando}>
+          Atrás
+        </Button>
+      )}
+      <Button size="lg" fullWidth onClick={siguiente} loading={enviando} className="flex-1">
+        {ultimo ? "Enviar respuestas" : "Siguiente"}
+      </Button>
+    </>
+  );
 
   return (
-    <div data-landing className="flex min-h-dvh flex-col bg-background">
-      <header data-theme="light" className={CLASE_CIELO}>
-        <div className="flex items-center justify-between">
-          <Link href="/" aria-label="Oído, inicio" className="landing-marca">
+    <div data-landing className="encuesta-pantalla lienzo-compu flex min-h-dvh flex-col bg-background">
+      {/* ADR-0033 (2026-12-08): desde `lg` el cielo es la tarjeta protagonista (el cielo
+          difuso, con la pregunta al pie) y las opciones, con «Siguiente», otra tarjeta al
+          lado (5 + 7). Ahí el cielo deja de ser siempre claro: toma el tema de la app. */}
+      <header
+        data-theme={esCompu ? undefined : "light"}
+        className={`${CLASE_CIELO} encuesta-cielo-compu tarjeta-compu tarjeta-protagonista`}
+      >
+        <div className="flex items-center justify-between lg:justify-start">
+          <Link href="/" aria-label="Oído, inicio" className="landing-marca lg:hidden">
             oído
           </Link>
           <p className="font-mono text-xs font-medium uppercase tracking-wide text-ink">
@@ -154,14 +178,14 @@ export default function EncuestaForm({ refParam }: { refParam: string | null }) 
         <h1
           ref={titulo}
           tabIndex={-1}
-          className="font-display mt-7 text-[clamp(1.6rem,6.4vw,2.4rem)] leading-[1.1] tracking-[-0.03em] text-ink outline-none"
+          className="font-display mt-7 text-[clamp(1.6rem,6.4vw,2.4rem)] leading-[1.1] tracking-[-0.03em] text-ink outline-none lg:mt-auto"
         >
           {TITULOS[paso]}
         </h1>
         {AYUDAS[paso] && <p className="mt-2.5 text-sm text-ink/70">{AYUDAS[paso]}</p>}
       </header>
 
-      <main className="encuesta-columna mx-auto w-full max-w-xl flex-1 px-4 pb-6 pt-6">
+      <main className="encuesta-columna encuesta-tarjeta-compu tarjeta-compu mx-auto w-full max-w-xl flex-1 px-4 pb-6 pt-6">
         <Pregunta paso={paso} r={r} set={set} />
         {/* Honeypot: un campo que una persona no ve ni toca; un robot lo llena. */}
         <input
@@ -186,20 +210,14 @@ export default function EncuestaForm({ refParam }: { refParam: string | null }) 
             </p>
           )}
         </div>
+        {esCompu && <div className="encuesta-acciones-compu">{botones}</div>}
       </main>
 
-      <footer className="safe-bottom sticky bottom-0 border-t border-line bg-chrome backdrop-blur-xl">
-        <div className="encuesta-columna mx-auto flex w-full max-w-xl gap-3 px-4 py-3">
-          {indice > 0 && (
-            <Button variant="surface" size="lg" onClick={atras} disabled={enviando}>
-              Atrás
-            </Button>
-          )}
-          <Button size="lg" fullWidth onClick={siguiente} loading={enviando} className="flex-1">
-            {ultimo ? "Enviar respuestas" : "Siguiente"}
-          </Button>
-        </div>
-      </footer>
+      {!esCompu && (
+        <footer className="safe-bottom sticky bottom-0 border-t border-line bg-chrome backdrop-blur-xl">
+          <div className="encuesta-columna mx-auto flex w-full max-w-xl gap-3 px-4 py-3">{botones}</div>
+        </footer>
+      )}
     </div>
   );
 }
@@ -411,14 +429,19 @@ function Contacto({
 function Gracias({
   quiereBeta,
   tituloRef,
+  esCompu,
 }: {
   quiereBeta: boolean;
   tituloRef: React.RefObject<HTMLHeadingElement | null>;
+  esCompu: boolean;
 }) {
   return (
-    <div data-landing className="flex min-h-dvh flex-col bg-background">
-      <header data-theme="light" className={`${CLASE_CIELO} pb-14`}>
-        <Link href="/" aria-label="Oído, inicio" className="landing-marca">
+    <div data-landing className="encuesta-pantalla lienzo-compu flex min-h-dvh flex-col bg-background">
+      <header
+        data-theme={esCompu ? undefined : "light"}
+        className={`${CLASE_CIELO} encuesta-cielo-compu encuesta-gracias-compu tarjeta-compu tarjeta-protagonista pb-14`}
+      >
+        <Link href="/" aria-label="Oído, inicio" className="landing-marca lg:hidden">
           oído
         </Link>
         <h1
