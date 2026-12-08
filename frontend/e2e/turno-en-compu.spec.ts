@@ -1,56 +1,46 @@
-import { createServer, type Server } from "node:http";
 import { test, expect } from "@playwright/test";
 import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash } from "./mocks";
+import { ID_TURNO as ID, PUERTO_TURNO as PUERTO, TURNO_PUBLICO as PUBLICO } from "./turno-api-simulada";
 
 /**
  * Escritorio, renglón 12 (2026-11-24): el detalle del turno en la compu pone la
  * portada (la foto del local, o el cielo) a la izquierda y la hoja con el
- * pago, el cuándo, el dónde y «Postularme» a la derecha. En el celular, la
+ * pago, el cuándo, el dónde y la acción a la derecha. En el celular, la
  * portada arriba y la hoja debajo, como siempre.
  *
- * `/turno/[id]` se arma en el servidor y su API no se puede simular con
- * `page.route`: este spec levanta su propia API simulada, pero sólo sirve si el
- * build se hizo apuntando a ella (CI no lo hace, así que ahí se saltea):
+ * ADR-0033 (2026-12-08): quien trabaja ya no ve la portada y la hoja en la
+ * compu sino las tarjetas (`compu-tarjetas-detalle.spec.ts`). La portada y la
+ * hoja siguen para el comercio dueño del turno, y por eso los dos primeros
+ * casos corren como comercio (antes, como trabajador); la cinta «¡Oído!» es de
+ * quien se postula, así que su caso pasó al celular. Única aserción cambiada: la cinta ya no mide contra la barra de 64 px de la compu (en el celular no hay) sino contra el borde de la ventana.
  *
- *   NEXT_PUBLIC_API_URL=http://localhost:4111/api/v1 npm run build
- *   TURNO_API_PORT=4111 npx playwright test e2e/turno-en-compu.spec.ts
+ * Ver `turno-api-simulada.ts` para cómo correrlo.
  */
-const PUERTO = Number(process.env.TURNO_API_PORT ?? 0);
-const ID = "11111111-1111-4111-8111-111111111111";
-const PUBLICO = {
-  id: ID, position: "mozo", start_at: "2026-12-10T20:00:00-03:00", end_at: "2026-12-11T01:00:00-03:00", city: "Palermo",
-  pay_amount: "20000.00", currency: "ARS", company_name: "Bar Lavalle", tips: true, meal: true, dress_code: null, urgent: true,
-  company_cover_url: null,
-};
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 
 test.skip(!PUERTO, "necesita un build apuntando a una API simulada (TURNO_API_PORT)");
-// Un solo worker: la API simulada ocupa un puerto.
 test.describe.configure({ mode: "serial" });
 
-let api: Server;
-test.beforeAll(async () => {
-  api = createServer((req, res) => {
-    res.setHeader("content-type", "application/json");
-    if (req.url?.includes(`/shifts/${ID}/public`)) res.end(JSON.stringify(PUBLICO));
-    else { res.statusCode = 404; res.end("{}"); }
-  });
-  await new Promise<void>((ok) => api.listen(PUERTO, ok));
-});
-test.afterAll(() => api?.close());
+
+
+// Quién mira: el comercio dueño en los casos de la hoja, quien trabaja en el del celular.
+let rol: "worker" | "employer" = "employer";
 
 test.beforeEach(async ({ page }) => {
+  // Cada caso arranca como comercio dueño; los de quien trabaja lo cambian adentro.
+  rol = "employer";
   await injectSession(page);
   await skipSplash(page);
   await blockExternalHosts(page);
   await mockEmptyNotifications(page);
-  await page.route("**/api/v1/auth/me", (r) => r.fulfill(json({ id: "u1", email: "w@oido.test", full_name: "Lu", role: "worker", status: "activo", is_active: true, is_verified: true })));
+  await page.route("**/api/v1/auth/me", (r) => r.fulfill(json({ id: "u1", email: "w@oido.test", full_name: "Lu", role: rol, status: "activo", is_active: true, is_verified: true })));
+  await page.route("**/api/v1/companies/me/profile", (r) => r.fulfill(json({ id: "c1" })));
   await page.route(`**/api/v1/shifts/${ID}`, (r) => r.fulfill(json({ ...PUBLICO, company_id: "c1", quantity: 1, status: "publicado", address: null, latitude: null, longitude: null, title: null, description: null, worker_profile_id: null, created_at: "2026-11-01T12:00:00-03:00" })));
   await page.route("**/api/v1/applications/mine**", (r) => r.fulfill(json([])));
   await page.route("**/api/v1/saved-shifts**", (r) => r.fulfill(json([])));
 });
 
-test("en la compu la portada va a la izquierda y la hoja con la acción a la derecha", async ({ page }) => {
+test("en la compu la portada va a la izquierda y la hoja con la acción a la derecha (comercio dueño, ADR-0033)", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/turno/${ID}`);
   const hoja = page.getByRole("region", { name: "El turno" });
@@ -68,19 +58,19 @@ test("en la compu la portada va a la izquierda y la hoja con la acción a la der
   // La hoja queda pegada arriba al bajar, por debajo de la barra de 64 px (`--chrome-top` + 1 rem).
   expect(await hoja.evaluate((el) => { const c = getComputedStyle(el); return `${c.position} ${c.top}`; })).toBe("sticky 80px");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-  const accion = (await page.getByRole("button", { name: "Postularme" }).boundingBox())!;
+  const accion = (await page.getByRole("link", { name: "Ver postulantes" }).boundingBox())!;
   expect(accion.x).toBeGreaterThanOrEqual(h.x);
   expect(accion.y + accion.height).toBeLessThanOrEqual(h.y + h.height);
 });
 
-test("con una descripción larga, «Postularme» se ve sin bajar y la hoja se desplaza adentro, bajo la barra", async ({ page }) => {
+test("con una descripción larga, «Ver postulantes» (comercio dueño) se ve sin bajar y la hoja se desplaza adentro, bajo la barra", async ({ page }) => {
   const larga = "Buscamos mozo con experiencia para la noche del jueves, con servicio de barra y salón. ".repeat(30);
   await page.route(`**/api/v1/shifts/${ID}`, (r) => r.fulfill(json({ ...PUBLICO, company_id: "c1", quantity: 1, status: "publicado", address: null, latitude: null, longitude: null, title: null, description: larga, worker_profile_id: null, created_at: "2026-11-01T12:00:00-03:00" })));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/turno/${ID}`);
   const hoja = page.getByRole("region", { name: "El turno" });
   await expect(hoja.getByText(/Buscamos mozo/)).toBeVisible();
-  const post = page.getByRole("button", { name: "Postularme" });
+  const post = page.getByRole("link", { name: "Ver postulantes" });
   await expect(post).toBeInViewport({ ratio: 1 });
   const h = (await hoja.boundingBox())!;
   expect(h.y).toBeGreaterThanOrEqual(64);
@@ -97,9 +87,10 @@ test("con una descripción larga, «Postularme» se ve sin bajar y la hoja se de
   expect((await hoja.boundingBox())!.y).toBeGreaterThanOrEqual(64);
 });
 
-test("al postularse la cinta «¡Oído!» se ve entera sobre la hoja, sin que su scroll la recorte", async ({ page }) => {
+test("al postularse la cinta «¡Oído!» se ve entera sobre la hoja, sin que su scroll la recorte (celular, ADR-0033)", async ({ page }) => {
+  rol = "worker";
   await page.route(`**/api/v1/applications/shifts/${ID}`, (r) => r.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ id: "a1", status: "pendiente", shift_id: ID }) }));
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/turno/${ID}`);
   const hoja = page.getByRole("region", { name: "El turno" });
   await page.getByRole("button", { name: "Postularme" }).click();
@@ -109,7 +100,7 @@ test("al postularse la cinta «¡Oído!» se ve entera sobre la hoja, sin que su
   const c = (await cinta.boundingBox())!;
   const h = (await hoja.boundingBox())!;
   // Asoma sobre el borde de arriba de la hoja, adentro de la ventana.
-  expect(c.y).toBeGreaterThanOrEqual(64);
+  expect(c.y).toBeGreaterThanOrEqual(0);
   expect(c.y).toBeLessThan(h.y);
   expect(c.y + c.height).toBeGreaterThan(h.y);
   // Ningún ancestro con overflow la recorta.
@@ -127,6 +118,7 @@ test("al postularse la cinta «¡Oído!» se ve entera sobre la hoja, sin que su
 });
 
 test("en el celular la portada va arriba y la hoja debajo", async ({ page }) => {
+  rol = "worker";
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/turno/${ID}`);
   const hoja = page.getByRole("region", { name: "El turno" });

@@ -12,7 +12,7 @@ import { shiftHeroPhoto } from "@/lib/company-photo";
 import { formatDistance } from "@/lib/format";
 import { shareShift } from "@/lib/shift-share";
 import { Button, PortadaCielo } from "@/components/ui";
-import { CloseIcon, RouteIcon, ShareIcon, ShieldIcon } from "@/components/icons";
+import { ClockIcon, CloseIcon, RouteIcon, ShareIcon, ShieldIcon } from "@/components/icons";
 import SaveShiftButton from "@/components/worker/SaveShiftButton";
 
 /** Un botón redondo y quieto de la fila (44 px): relleno del campo, sin borde. */
@@ -40,6 +40,7 @@ export default function OportunidadFila({
   applying = false,
   locked = false,
   destacado = false,
+  compu = false,
 }: {
   shift: Shift;
   distanceKm: number | null;
@@ -48,6 +49,11 @@ export default function OportunidadFila({
   applying?: boolean;
   locked?: boolean;
   destacado?: boolean;
+  /** La compu (ADR-0033): el turno como tarjetita de la lista de `/buscar`, sin
+   *  foto, con el pago a la derecha. Mismos datos, mismos botones y mismos
+   *  manejadores. El ámbar de «Postularme» lo pone el CSS (la fila resaltada o,
+   *  sin resaltar, la primera): acá va siempre en azul hondo. */
+  compu?: boolean;
 }) {
   const [broken, setBroken] = useState(false);
   const heroPhoto = shiftHeroPhoto(shift);
@@ -58,6 +64,112 @@ export default function OportunidadFila({
   const distancia = distanceKm != null ? formatDistance(distanceKm) : null;
   const minutes = shiftDurationMinutes(shift.start_at, shift.end_at);
   const hasDirections = shift.latitude != null && shift.longitude != null;
+
+  const botonesCompu = (
+    <div className="fila-buscar-compu-pie">
+      <div className="fila-buscar-compu-iconos">
+        <SaveShiftButton shiftId={shift.id} className="pointer-events-auto !h-10 !w-10 !bg-[var(--suave-campo)] !shadow-none" />
+        {hasDirections && (
+          <button
+            type="button"
+            aria-label="Cómo llegar"
+            title="Cómo llegar"
+            onClick={() =>
+              window.open(
+                `https://www.google.com/maps/dir/?api=1&destination=${shift.latitude},${shift.longitude}`,
+                "_blank",
+                "noopener,noreferrer"
+              )
+            }
+            className={`${BOTON_REDONDO} !h-10 !w-10 text-primary-text`}
+          >
+            <RouteIcon size={17} />
+          </button>
+        )}
+        <button
+          type="button"
+          aria-label="Compartir"
+          title="Compartir"
+          onClick={() => shareShift(shift, `${window.location.origin}/turno/${shift.id}`)}
+          className={`${BOTON_REDONDO} !h-10 !w-10 text-primary-text`}
+        >
+          <ShareIcon size={17} />
+        </button>
+        <button
+          type="button"
+          aria-label="No, gracias"
+          title="No, gracias"
+          onClick={onPass}
+          disabled={applying || locked}
+          className={`${BOTON_REDONDO} !h-10 !w-10 text-danger-text`}
+        >
+          <CloseIcon size={17} />
+        </button>
+      </div>
+      <Button
+        size="sm"
+        variant="primary"
+        className="boton-hondo pointer-events-auto min-h-[40px] shrink-0 px-5"
+        loading={applying}
+        disabled={applying || locked}
+        onClick={onApply}
+      >
+        {textoPostularse(shift)}
+      </Button>
+    </div>
+  );
+
+  if (compu) {
+    return (
+      <article data-testid="buscar-card" className="fila-buscar-compu relative h-full">
+        <Link
+          href={`/turno/${shift.id}`}
+          data-testid="opportunity-card-link"
+          aria-label={`Ver el turno de ${label}${shift.company_name ? ` en ${shift.company_name}` : ""}`}
+          className="absolute inset-0 z-[1] rounded-[inherit]"
+        />
+        <div className="pointer-events-none relative z-[2] flex h-full flex-col">
+          <div className="fila-buscar-compu-cabeza">
+            <h2 className="fila-buscar-compu-puesto">{label}</h2>
+            <p data-testid="buscar-pago" className="fila-buscar-compu-pago">
+              {formatPayCompact(shift)}
+            </p>
+          </div>
+          {(where || distancia || shift.company_verified || shift.tips) && (
+            <p className="fila-buscar-compu-donde">
+              {shift.company_verified && (
+                <span
+                  role="img"
+                  aria-label="Comercio verificado"
+                  title="Comercio verificado"
+                  className="mr-1 inline-flex translate-y-[2px] text-cielo-text"
+                >
+                  <ShieldIcon size={13} />
+                </span>
+              )}
+              {where}
+              {distancia && (
+                <span className="whitespace-nowrap">
+                  {where ? " · " : ""}
+                  {distancia}
+                </span>
+              )}
+              {shift.tips && <span className="whitespace-nowrap"> · + propinas</span>}
+            </p>
+          )}
+          <p className="fila-buscar-compu-cuando">
+            <ClockIcon size={14} aria-hidden className="shrink-0 text-ink-mute" />
+            <span className="min-w-0">
+              {formatShiftWhenLive(shift)}
+              {minutes != null && <span className="font-medium text-ink-soft"> · {formatDuration(minutes)}</span>}
+            </span>
+            {shift.urgent && <span className="chip-suave chip-urgente fila-buscar-marca ml-auto">Urgente</span>}
+          </p>
+          {botonesCompu}
+        </div>
+      </article>
+    );
+  }
 
   return (
     <article data-testid="buscar-card" className="tecla fila-buscar relative h-full">
