@@ -7,7 +7,7 @@
 fastapi==0.163.1
 uvicorn[standard]==0.54.0
 pydantic==2.14.1
-pydantic-settings==2.16.1
+pydantic-settings==2.16.3
 email-validator==2.3.0
 
 # --- Base de datos ---
@@ -21,15 +21,15 @@ bcrypt==5.0.0
 # Cifrado del secreto de la verificación en dos pasos (Fernet, ADR-0023). Ya
 # venía instalada por pywebpush; se pinea porque ahora la usamos directo.
 cryptography==50.0.2
-python-multipart==0.0.32
+python-multipart==0.0.34
 
 # --- Notificaciones push (Web Push / VAPID, ver docs/reference/ACCESO_MODERNO.md) ---
 pywebpush==2.5.0
 
 # --- Tests ---
 # pytest: pineado a 9.0.3+ (fix de PYSEC-2026-1845, ver DUE_DILIGENCE_REPORT.md C4).
-pytest==9.1.1
-pytest-asyncio==1.4.1
+pytest==9.2.0
+pytest-asyncio==1.5.0
 httpx==0.28.1
 aiosqlite==0.22.1
-sentry-sdk[fastapi]==2.73.0
+sentry-sdk[fastapi]==2.75.0
