@@ -1,0 +1,9 @@
+# Mis turnos de quien trabaja en tarjetas, desde `lg` (ADR-0033)
+
+**Pedido:** Julieta aprobó (2026-12-08) la maqueta `docs/design-system/propuestas/compu-tarjetas/mis-turnos.html`: Mis turnos de quien trabaja sobre el lienzo, como el resto de las pantallas ya migradas. Celular y tablet no cambian.
+
+**Qué cambió:** desde 1024 px `/my-shifts` pierde el cielo y la hoja. Encabezado en una fila («Mis turnos», «Esta semana · 16 – 22 nov» y, si se cambió de semana, «Volver a esta semana»; a la derecha las pestañas Asignados / Postulaciones / Guardados como pastilla segmentada). La semana va en una tarjeta con flechas cuadradas y siete recuadros iguales; el día elegido (o, sin elegir, hoy) lleva borde ámbar. En Asignados, el turno de hoy es la tarjeta protagonista (7/12) con el mapa chico y «Avisá que vas en camino» lado a lado, las acciones en fila y al pie Cancelar (texto de peligro) y Reportar; «Próximos» (5/12) apila los demás turnos; «Terminados» y las pestañas Postulaciones y Guardados van en grilla de 3 tarjetas; «Más adelante» es una tarjeta a todo el ancho. Código: `components/worker/TurnoSuave.tsx` (`compu`, `partes`), `components/SemanaTira.tsx` (`tarjeta`), `components/MasAdelante.tsx` (`compu`), `app/my-shifts/page.tsx` (rama `useEsCompu`; las acciones y manejadores se arman una vez y se reparten entre celular y compu), CSS al final de `app/globals.css`. Spec nuevo: `e2e/compu-tarjetas-mis-turnos.spec.ts`.
+
+**Por qué así:** una sola lógica con dos disposiciones, como Favoritos y el Panel. Sin turno hoy, la protagonista es el próximo de lo que se ve (su rótulo dice «Mañana» o la fecha); no hay ámbar si no está en la ventana de «Voy en camino». Con un solo turno asignado, «Próximos» queda con «Sin otros turnos asignados.» para no dejar media pantalla vacía (texto nuevo).
+
+**Queda abierto:** nada.

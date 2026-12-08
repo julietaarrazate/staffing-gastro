@@ -332,17 +332,18 @@ test("con la letra al 200 % y movimiento reducido la tira y las filas se leen y 
   for (let i = 1; i < cajas.length; i++) expect(cajas[i][0]).toBeGreaterThanOrEqual(cajas[i - 1][1] - 0.5);
 });
 
-// ADR-0032 (2026-11-30): la tira va a todo el ancho de la grilla; «Más adelante»
-// sigue con su ancho de lectura.
-test("en la compu (1280) la tira mide la grilla y «Más adelante» no se estira por toda la pantalla", async ({ page }) => {
+// ADR-0032 (2026-11-30), reescrito con ADR-0033 (2026-12-08): la semana es una
+// tarjeta de la grilla (a 1280: margen de 40, 1200 de ancho) y «Más adelante» una
+// tarjeta debajo, sin pasarse del ancho de la grilla.
+test("en la compu (1280) la tira mide la grilla y «Más adelante» no se sale de ella", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await abrir(page);
-  const tira = await page.getByTestId("semana-tira").boundingBox();
-  const hoja = await page.locator(".hoja").boundingBox();
-  expect(tira!.x).toBe(40);
-  expect(tira!.width).toBe(hoja!.width);
-  const mas = await page.getByTestId("mas-adelante").locator("ul").boundingBox();
-  expect(mas!.width).toBeLessThanOrEqual(576 + 1);
+  const tarjeta = await page.locator(".tarjeta-compu-semana").boundingBox();
+  expect(tarjeta!.x).toBe(40);
+  expect(tarjeta!.width).toBe(1200);
+  const mas = await page.getByTestId("mas-adelante").boundingBox();
+  expect(mas!.x).toBe(40);
+  expect(mas!.width).toBeLessThanOrEqual(1200 + 1);
 });
 
 // Un turno de 21 a 3 que cruza la medianoche del domingo: el lunes a la 1 de la

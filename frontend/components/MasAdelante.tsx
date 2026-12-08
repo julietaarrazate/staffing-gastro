@@ -26,19 +26,35 @@ export const TOPE_MAS_ADELANTE = 3;
  * tres; el resto, con «Ver los N que siguen». Lo pasado no se lista. Pieza
  * compartida (Mis turnos y el Panel del comercio). Sin filas no pinta nada.
  */
-export default function MasAdelante({ filas, onElegir }: { filas: FilaFutura[]; onElegir: (clave: string) => void }) {
+export default function MasAdelante({
+  filas,
+  onElegir,
+  compu = false,
+}: {
+  filas: FilaFutura[];
+  onElegir: (clave: string) => void;
+  /** La compu (ADR-0033): una tarjeta a todo el ancho, con las filas de a tres. */
+  compu?: boolean;
+}) {
   const [todas, setTodas] = useState(false);
   if (filas.length === 0) return null;
   const vistas = todas ? filas : filas.slice(0, TOPE_MAS_ADELANTE);
   const resto = filas.length - TOPE_MAS_ADELANTE;
   return (
-    <section data-testid="mas-adelante" className="mt-8 min-w-0">
-      <h2 className="titulo-seccion mb-3">
-        Más adelante
-        <span className="ml-1.5 text-sm font-semibold text-ink-soft">{filas.length}</span>
-      </h2>
+    <section data-testid="mas-adelante" className={compu ? "tarjeta-compu mas-adelante-compu mt-5" : "mt-8 min-w-0"}>
+      {compu ? (
+        <div className="tarjeta-compu-cabeza">
+          <h2 className="tarjeta-compu-titulo">Más adelante</h2>
+          <span className="pastilla-compu">{filas.length}</span>
+        </div>
+      ) : (
+        <h2 className="titulo-seccion mb-3">
+          Más adelante
+          <span className="ml-1.5 text-sm font-semibold text-ink-soft">{filas.length}</span>
+        </h2>
+      )}
       {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- sin viñetas, Safari le saca el rol de lista */}
-      <ul role="list" className="flex flex-col gap-2 md:max-w-xl">
+      <ul role="list" className={compu ? "mas-adelante-lista-compu" : "flex flex-col gap-2 md:max-w-xl"}>
         {vistas.map((f) => (
           <li key={f.id}>
             <button
@@ -59,7 +75,7 @@ export default function MasAdelante({ filas, onElegir }: { filas: FilaFutura[]; 
         <button
           type="button"
           onClick={() => setTodas(true)}
-          className="mt-1 flex min-h-[44px] items-center px-1 text-sm font-bold text-primary-text"
+          className={compu ? "enlace-compu mt-2" : "mt-1 flex min-h-[44px] items-center px-1 text-sm font-bold text-primary-text"}
         >
           Ver {resto === 1 ? "el que sigue" : `los ${resto} que siguen`}
         </button>
