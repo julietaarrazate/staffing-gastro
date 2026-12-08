@@ -214,6 +214,12 @@ Dos canales, autenticados por token:
   ([CHAT.md](./CHAT.md)).
 - **Notificaciones:** `WS /api/v1/notifications/ws` — avisos del propio usuario.
 
+El navegador no puede mandar headers en un WebSocket, así que la sesión viaja
+en la dirección: un **pase de un solo uso** que vence en 30 segundos
+(`POST /api/v1/auth/ws-ticket`, después `?ticket=<pase>`; ADR-0035). El access
+token en `?token=` se acepta hasta que cierre ese ADR. El handshake rechaza un
+`Origin` que no esté en `CORS_ORIGINS`.
+
 Un socket autoriza **una sola vez, al conectarse**. Para que no siga entregando
 con una sesión que ya no vale: (1) se corta con código 1008 cuando vence el
 access token con el que se conectó (`app/core/ws_vigencia.py`; el cliente

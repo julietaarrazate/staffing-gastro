@@ -19,8 +19,10 @@ from app.core.tz import hoy_art
 from app.core.security import (
     ACCESS_TOKEN,
     REFRESH_TOKEN,
+    WS_TICKET,
     create_access_token,
     create_refresh_token,
+    create_ws_ticket,
     decode_token,
     hash_password,
     hash_password_async,
@@ -35,7 +37,7 @@ from app.modules.identity.application.dtos import (
     RegisterCommand,
     TokenPair,
 )
-from app.modules.identity.application.ports import LiveConnectionCloser
+from app.modules.identity.application.ports import LiveConnectionCloser, UsedTicketRegistry
 from app.modules.identity.application.two_factor import (
     TwoFactorChallengeIssued,
     TwoFactorLoginVerified,
@@ -127,6 +129,21 @@ GUEST_ACCOUNT_EMAILS: frozenset[str] = frozenset(
     email for email, _ in GUEST_ACCOUNTS.values()
 )
 
+# Cuentas de prueba del panel: una por rol, a las que la administradora
+# entra con «Ver como» (las crea y las usa el módulo admin,
+# `get_or_create_test_accounts`). Nadie conoce su contraseña y no son de
+# ninguna persona. Se definen acá porque identity tiene que reconocerlas:
+# como las invitadas, no tienen términos que aceptar.
+TEST_ACCOUNTS: dict[UserRole, tuple[str, str]] = {
+    UserRole.WORKER: ("prueba.trabajador@oido.beta", "Prueba · Trabajador"),
+    UserRole.EMPLOYER: ("prueba.comercio@oido.beta", "Prueba · Comercio"),
+}
+TEST_ACCOUNT_EMAILS: frozenset[str] = frozenset(
+    email for email, _ in TEST_ACCOUNTS.values()
+)
+# Las que no son de nadie: no hay quien acepte los términos por ellas.
+SHARED_ACCOUNT_EMAILS: frozenset[str] = GUEST_ACCOUNT_EMAILS | TEST_ACCOUNT_EMAILS
+
 # Vigencia del token de recuperación de contraseña.
 PASSWORD_RESET_TOKEN_TTL = timedelta(hours=1)
 # Rate-limit silencioso de reenvío: si ya hay un token vigente creado hace
@@ -160,6 +177,24 @@ TWO_FACTOR_CLAIM = "mfa"
 # Marca de un access token de «Ver como»: lleva el id de la admin que lo
 # pidió. Una sesión así es de sólo lectura (PRI-09, `get_current_session`).
 IMPERSONATED_BY_CLAIM = "imp"
+# En el pase de un WebSocket: cuándo vence la sesión que lo pidió. El socket
+# se corta solo en ese momento, igual que cuando se abría con el access token
+# (PRI-04).
+SESSION_EXPIRES_CLAIM = "sexp"
+
+# Quién ya aceptó la versión vigente de los términos, por (cuenta, versión).
+# Una aceptación no se deshace, así que alcanza con recordarla en el proceso:
+# el freno del servidor (`terms_pending`) consulta la base sólo por quien
+# todavía no aceptó.
+_TERMS_ACCEPTED: set[tuple[UUID, str]] = set()
+
+
+def _remember_terms_accepted(user: User) -> None:
+    """Se llama con la constancia a la vista: leída de la base, o recién
+    escrita junto con la cuenta (si ese alta no se confirma, la cuenta
+    tampoco existe). Al aceptar desde la app no: la constancia se lee de la
+    base en el pedido siguiente."""
+    _TERMS_ACCEPTED.add((user.id, LEGAL_TERMS_VERSION))
 
 
 class IdentityService:
@@ -176,6 +211,7 @@ class IdentityService:
         terms_acceptances: TermsAcceptanceRepository | None = None,
         two_factor: TwoFactorService | None = None,
         live_connections: LiveConnectionCloser | None = None,
+        ws_tickets: UsedTicketRegistry | None = None,
     ) -> None:
         self._users = users
         self._sessions = sessions
@@ -191,6 +227,9 @@ class IdentityService:
         # Cortar los sockets abiertos cuando se revocan todas las sesiones de
         # una cuenta (PRI-04). Sin él (scripts), sólo se revoca.
         self._live_connections = live_connections
+        # Pases de WebSocket ya usados (ADR-0035). Sin él no se puede saber si
+        # un pase es de primera mano: no se acepta ninguno (falla cerrado).
+        self._ws_tickets = ws_tickets
 
     async def _revoke_everything(self, user_id: UUID) -> None:
         """Revoca todas las sesiones de la cuenta y corta lo que tenga abierto
@@ -221,6 +260,7 @@ class IdentityService:
         created = await self._users.add(user)
         if command.accepted_terms:
             await self._record_terms_acceptance(created, TermsAcceptanceChannel.EMAIL)
+            _remember_terms_accepted(created)
         if self._verification_tokens is not None:
             await self._send_verification_email(created)
         return created
@@ -322,6 +362,7 @@ class IdentityService:
         user = await self._users.add(user)
         if command.accepted_terms:
             await self._record_terms_acceptance(user, TermsAcceptanceChannel.GOOGLE)
+            _remember_terms_accepted(user)
         # La bienvenida se manda cuando la cuenta queda activa. Con email eso
         # pasa al confirmarlo (`verify_email`); con Google la cuenta ya nace
         # confirmada, así que es acá. Antes estas cuentas no la recibían nunca.
@@ -400,8 +441,9 @@ class IdentityService:
         último que aceptó es otra versión (o no hay constancia de que haya
         aceptado alguna: cuentas anteriores al registro de aceptaciones).
 
-        Las cuentas invitadas compartidas no: no son de nadie."""
-        if self._terms_acceptances is None or user.email in GUEST_ACCOUNT_EMAILS:
+        Las cuentas invitadas compartidas y las de prueba del panel no: no
+        son de nadie."""
+        if self._terms_acceptances is None or user.email in SHARED_ACCOUNT_EMAILS:
             return False
         aceptadas = await self._terms_acceptances.list_for_user(user.id)
         return not any(a.version == LEGAL_TERMS_VERSION for a in aceptadas)
@@ -413,6 +455,25 @@ class IdentityService:
         if not await self.terms_acceptance_required(user):
             return
         await self._record_terms_acceptance(user, TermsAcceptanceChannel.APP)
+
+    async def terms_pending(self, session: AuthenticatedSession) -> bool:
+        """¿Esta sesión tiene frenado el uso de la app por no haber aceptado
+        los términos vigentes? Es lo mismo que le muestra el cartel de la app
+        (`terms_acceptance_required`), del lado del servidor (ADR-0035).
+
+        Con «Ver como» no: aceptar es de la persona, y la admin sólo mira."""
+        if session.impersonated_by is not None:
+            return False
+        key = (session.user.id, LEGAL_TERMS_VERSION)
+        if key in _TERMS_ACCEPTED:
+            return False
+        if await self.terms_acceptance_required(session.user):
+            return True
+        # Sin repositorio de aceptaciones (scripts) no hay constancia que
+        # recordar.
+        if self._terms_acceptances is not None:
+            _remember_terms_accepted(session.user)
+        return False
 
     async def refresh(self, refresh_token: str) -> TokenPair:
         """Emite un nuevo par de tokens a partir de un refresh token válido.
@@ -516,13 +577,49 @@ class IdentityService:
 
         if payload.get("type") != ACCESS_TOKEN:
             raise InvalidTokenError()
+        return await self._session_from_claims(payload, expires_at=payload.get("exp"))
 
+    def issue_ws_ticket(self, session: AuthenticatedSession) -> str:
+        """Pase de un solo uso para abrir un WebSocket con esta sesión
+        (ADR-0035). Lleva lo que el socket necesita saber de ella: si pasó
+        por los dos pasos, si es un «Ver como» y cuándo vence."""
+        claims: dict[str, object] = {}
+        if session.two_factor_verified:
+            claims[TWO_FACTOR_CLAIM] = True
+        if session.impersonated_by is not None:
+            claims[IMPERSONATED_BY_CLAIM] = str(session.impersonated_by)
+        if session.token_expires_at is not None:
+            claims[SESSION_EXPIRES_CLAIM] = session.token_expires_at
+        return create_ws_ticket(str(session.user.id), jti=str(uuid4()), extra_claims=claims)
+
+    async def resolve_ws_ticket(self, ticket: str) -> AuthenticatedSession:
+        """La sesión de un pase de WebSocket. El pase se gasta acá: el
+        segundo intento con el mismo no vale."""
+        try:
+            payload = decode_token(ticket)
+        except jwt.PyJWTError as exc:
+            raise InvalidTokenError() from exc
+        if payload.get("type") != WS_TICKET:
+            raise InvalidTokenError()
+        jti, expires_at = payload.get("jti"), payload.get("exp")
+        if not isinstance(jti, str) or not isinstance(expires_at, (int, float)):
+            raise InvalidTokenError()
+        if self._ws_tickets is None or not self._ws_tickets.consume(jti, float(expires_at)):
+            raise InvalidTokenError()
+        session_expires_at = payload.get(SESSION_EXPIRES_CLAIM)
+        if not isinstance(session_expires_at, (int, float)):
+            raise InvalidTokenError()
+        return await self._session_from_claims(payload, expires_at=float(session_expires_at))
+
+    async def _session_from_claims(
+        self, payload: dict, *, expires_at: float | None
+    ) -> AuthenticatedSession:
+        """La sesión que describen los datos de un token ya validado."""
         user = await self._users.get_by_id(UUID(payload["sub"]))
         if user is None:
             raise UserNotFoundError()
         if not user.is_active:
             raise InactiveUserError()
-        expires_at = payload.get("exp")
         impersonated_by = _admin_que_mira(payload)
         if not TwoFactorService.applies_to(user) or self._two_factor is None:
             return AuthenticatedSession(

@@ -1,0 +1,55 @@
+# La sesión en cookies, parte 1: el servidor acepta lo viejo y lo nuevo
+
+**Pedido:** la «sesión propia de seguridad» que Julieta había pedido para
+antes de abrir la beta (tablero, 2026-12-03). Plan aprobado el 2026-12-08.
+
+**Qué cambió:** para quien usa la app, nada todavía: es el primero de tres
+PRs ([ADR-0035](../adr/ADR-0035-sesion-en-cookies.md), «Cómo se publica») y
+la app publicada sigue funcionando igual. Del lado del servidor:
+
+- El access token se emite también como cookie `HttpOnly` (`staffya_access`),
+  junto a la de renovación, y las dos pasan a `SameSite=Lax`
+  (`backend/app/modules/identity/api/session_cookies.py`).
+- La puerta de todo pedido autenticado acepta el token de `Authorization`
+  (como hasta hoy) o la cookie. La cookie sola no alcanza: el pedido tiene
+  que traer la marca de la app (`X-Oido-App`) y un origen permitido
+  (`identity/api/dependencies.py::get_authenticated_session`,
+  `app/core/origin.py`).
+- Si el pedido dice de qué cuenta cree ser (`X-Oido-Cuenta`) y no es la de la
+  cookie, 409 `session_account_mismatch`.
+- `POST /auth/ws-ticket`: pase de un solo uso (30 segundos) para abrir el
+  chat y los avisos en vivo con `?ticket=`. El handshake rechaza un origen
+  ajeno. `?token=` sigue andando (`core/security.py::create_ws_ticket`,
+  `IdentityService.issue_ws_ticket` y `resolve_ws_ticket`,
+  `identity/infrastructure/used_ticket_registry.py`). Los registros de
+  uvicorn tapan también `?ticket=` (`core/observability.py`).
+- Quien no aceptó los términos vigentes recibe 403
+  `terms_acceptance_required` en todo menos `/auth/me`, aceptar y salir
+  (`IdentityService.terms_pending`, `get_current_user`).
+- Las cuentas de prueba del panel no tienen términos que aceptar, como las
+  invitadas: `TEST_ACCOUNTS` y `TEST_ACCOUNT_EMAILS` pasaron de
+  `admin/application/services.py` a `identity/application/services.py` (admin
+  las importa de ahí).
+- `/auth/logout` borra las dos cookies también cuando la de renovación ya no
+  vale. Sentry tapa `ticket` igual que `token`.
+- Se quitó `get_current_user_allow_pending_2fa`, que ninguna ruta usaba y
+  salteaba los frenos.
+- Tests: `backend/tests/test_sesion_en_cookies.py`.
+
+**Revisión:** otro agente intentó romperlo antes del push. No encontró forma
+de falsificar un pedido ni de reusar un pase. Encontró que «Ver como» de las
+cuentas de prueba quedaba trabado por el freno de términos (lo mostraba
+`test_admin.py::test_ver_como_una_cuenta_de_prueba_si_puede_operar`), que
+salir con una cookie de renovación inválida no borraba la de acceso, y que el
+pase no se tapaba en Sentry. Los tres están arreglados acá.
+
+**Por qué así:** está en el ADR. Lo que importa para este PR: tenía que poder
+publicarse sin tocar la app, así que no retira nada.
+
+**Queda abierto:** los otros dos PRs (la app, y el cierre del servidor). Para
+decidir: si quien no aceptó los términos nuevos tiene que poder darse de
+baja, arrepentirse o escribir a soporte (hoy no puede, ni por el cartel ni
+por el servidor; está en el ADR). La
+dirección `oido-frontend.julietaarrazate.workers.dev` sigue en
+`CORS_ORIGINS` (`render.yaml`) pero desde ahí ya no se puede ingresar: falta
+decidir si se saca de la lista.

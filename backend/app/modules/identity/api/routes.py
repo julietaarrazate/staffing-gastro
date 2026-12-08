@@ -4,18 +4,22 @@ import logging
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.responses import JSONResponse
 
-from app.core.config import settings
 from app.core.edge import client_ip
 from app.core.origin import require_allowed_origin
 from app.core.log_privacy import email_log_key
 from app.core.rate_limit import RateLimiter, retry_after_headers
+from app.core.security import WS_TICKET_TTL_SECONDS
 from app.core.turnstile import require_turnstile
 from app.modules.identity.api.dependencies import (
     get_current_session,
     get_current_user,
+    get_current_user_allow_pending_terms,
     get_identity_service,
     get_two_factor_service,
+    get_ws_ticket_session,
+    per_account_quota_key,
     two_factor_gate_error,
 )
 from app.modules.identity.api.schemas import (
@@ -44,6 +48,12 @@ from app.modules.identity.api.schemas import (
     UpdateMeRequest,
     UserResponse,
     VerifyEmailRequest,
+    WsTicketResponse,
+)
+from app.modules.identity.api.session_cookies import (
+    REFRESH_COOKIE_NAME,
+    clear_session_cookies,
+    set_session_cookies,
 )
 from app.modules.identity.application.dtos import (
     AuthenticatedSession,
@@ -51,6 +61,7 @@ from app.modules.identity.application.dtos import (
     GoogleRoleRequired,
     LoginCommand,
     RegisterCommand,
+    TokenPair,
 )
 from app.modules.identity.application.services import IdentityService
 from app.modules.identity.application.two_factor import (
@@ -136,48 +147,24 @@ _two_factor_manage_rate_limit = RateLimiter(
 )
 
 
+# Un pase por cada (re)conexión de un socket. Por cuenta, no por IP: holgado
+# para varias pestañas reconectando a la vez, y frena a quien los pida en
+# cadena. Las invitadas son una cuenta para todos: ahí va cuenta + IP
+# (`per_account_quota_key`).
+_ws_ticket_rate_limit = RateLimiter(max_attempts=120, window_seconds=60, name="ws_ticket")
+
+
 def _client_ip(request: Request) -> str:
     return client_ip(request)
 
 
-# --- Refresh token como cookie httpOnly (TECH_DEBT.md S1) -----------------
-# Antes viajaba en el body de la respuesta y se guardaba en `localStorage`
-# (frontend/lib/auth-context.tsx): un XSS podía leerlo y usarlo hasta sus 30
-# días completos de vigencia, incluso después de un "logout" (que sólo
-# borraba el localStorage local). Ahora nunca toca JS: el backend lo emite
-# como cookie `HttpOnly` y el frontend nunca lo guarda ni lo reenvía a mano
-# (sólo `credentials: "include"` para que el navegador la adjunte solo). El
-# access token (15 min) sigue viajando en el body/`localStorage` sin cambios
-# — su ventana de exposición ya es chica.
-_REFRESH_COOKIE_NAME = "staffya_refresh"
-# Acotada al propio router de auth: el navegador no la manda en el resto de
-# la API, sólo en /auth/refresh y /auth/logout.
-_REFRESH_COOKIE_PATH = "/api/v1/auth"
-
-
-def _set_refresh_cookie(response: Response, refresh_token: str) -> None:
-    response.set_cookie(
-        key=_REFRESH_COOKIE_NAME,
-        value=refresh_token,
-        max_age=settings.refresh_token_expire_days * 24 * 60 * 60,
-        httponly=True,
-        # `Secure` sólo puede faltar fuera de producción: en prod, frontend
-        # (Vercel) y backend (Render) son *sitios* distintos y una cookie
-        # `SameSite=None` exige `Secure` para que el navegador la acepte. En
-        # dev ambos corren en `localhost` (mismo *site* pese al puerto
-        # distinto), así que `Lax` alcanza sin necesitar HTTPS local.
-        secure=settings.is_production,
-        samesite="none" if settings.is_production else "lax",
-        path=_REFRESH_COOKIE_PATH,
-    )
-
-
-def _clear_refresh_cookie(response: Response) -> None:
-    response.delete_cookie(
-        key=_REFRESH_COOKIE_NAME,
-        path=_REFRESH_COOKIE_PATH,
-        secure=settings.is_production,
-        samesite="none" if settings.is_production else "lax",
+def _set_session_cookies(response: Response, tokens: TokenPair) -> None:
+    """Toda respuesta que abre o renueva una sesión deja sus dos cookies
+    (`session_cookies.py`). El access token sigue viajando además en el
+    cuerpo mientras haya versiones de la app que lo leen de ahí (ADR-0035,
+    «Cómo se publica»)."""
+    set_session_cookies(
+        response, access_token=tokens.access_token, refresh_token=tokens.refresh_token
     )
 
 
@@ -285,7 +272,7 @@ async def login(
         raise _account_suspended() from exc
     if isinstance(tokens, TwoFactorChallengeIssued):
         return _challenge_response(tokens)
-    _set_refresh_cookie(response, tokens.refresh_token)
+    _set_session_cookies(response, tokens)
     return TokenResponse(**tokens.__dict__)
 
 
@@ -338,7 +325,7 @@ async def guest_login(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="La cuenta de invitado no está activa",
         ) from exc
-    _set_refresh_cookie(response, tokens.refresh_token)
+    _set_session_cookies(response, tokens)
     return TokenResponse(**tokens.__dict__)
 
 
@@ -392,7 +379,7 @@ async def google_auth(
         return GoogleRoleRequiredResponse(email=result.email, full_name=result.full_name)
     if isinstance(result, TwoFactorChallengeIssued):
         return _challenge_response(result)
-    _set_refresh_cookie(response, result.refresh_token)
+    _set_session_cookies(response, result)
     return TokenResponse(**result.__dict__)
 
 
@@ -403,7 +390,7 @@ async def google_auth(
     dependencies=[Depends(require_allowed_origin), Depends(_refresh_rate_limit)],
 )
 async def refresh(service: ServiceDep, request: Request, response: Response) -> TokenResponse:
-    refresh_token = request.cookies.get(_REFRESH_COOKIE_NAME)
+    refresh_token = request.cookies.get(REFRESH_COOKIE_NAME)
     if refresh_token is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -428,30 +415,37 @@ async def refresh(service: ServiceDep, request: Request, response: Response) -> 
         ) from exc
     except InactiveUserError as exc:
         raise _account_suspended() from exc
-    _set_refresh_cookie(response, tokens.refresh_token)
+    _set_session_cookies(response, tokens)
     return TokenResponse(**tokens.__dict__)
 
 
 @router.post(
     "/logout",
     status_code=status.HTTP_204_NO_CONTENT,
+    # El 401 de una cookie que no vale se arma a mano (ver abajo).
+    response_model=None,
     summary="Cerrar sesión (revoca el refresh token)",
     dependencies=[Depends(require_allowed_origin)],
 )
-async def logout(service: ServiceDep, request: Request, response: Response) -> None:
-    refresh_token = request.cookies.get(_REFRESH_COOKIE_NAME)
-    _clear_refresh_cookie(response)
+async def logout(service: ServiceDep, request: Request, response: Response) -> Response | None:
+    refresh_token = request.cookies.get(REFRESH_COOKIE_NAME)
+    clear_session_cookies(response)
     # Sin cookie no hay nada que revocar: logout no-op, no un error (a
     # diferencia de una cookie presente pero inválida, que sí es 401 abajo).
     if refresh_token is None:
         return
     try:
         await service.logout(refresh_token)
-    except InvalidTokenError as exc:
-        raise HTTPException(
+    except InvalidTokenError:
+        # Las cookies se borran igual: la página no puede borrarlas (son
+        # `HttpOnly`), y la de acceso seguiría sirviendo hasta vencer. Una
+        # `HTTPException` descartaría los `Set-Cookie` de `response`.
+        rejected = JSONResponse(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Refresh token inválido",
-        ) from exc
+            content={"detail": "Refresh token inválido"},
+        )
+        clear_session_cookies(rejected)
+        return rejected
 
 
 @router.get(
@@ -483,10 +477,32 @@ async def me(
     summary="Aceptar la versión vigente de los términos y la política de privacidad",
 )
 async def accept_terms(
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(get_current_user_allow_pending_terms)],
     service: ServiceDep,
 ) -> None:
     await service.accept_current_terms(current_user)
+
+
+@router.post(
+    "/ws-ticket",
+    response_model=WsTicketResponse,
+    summary="Pase de un solo uso para abrir un WebSocket (avisos, chat)",
+)
+async def ws_ticket(
+    session: Annotated[AuthenticatedSession, Depends(get_ws_ticket_session)],
+    service: ServiceDep,
+    request: Request,
+    response: Response,
+) -> WsTicketResponse:
+    """Un WebSocket del navegador no puede llevar headers ni conviene que
+    lleve la sesión en su dirección (queda en historiales y registros). La
+    app pide este pase justo antes de conectarse y lo manda en `?ticket=`:
+    vale una sola vez y vence en segundos (ADR-0035)."""
+    _ws_ticket_rate_limit.check(per_account_quota_key(session.user, request))
+    response.headers["Cache-Control"] = "no-store"
+    return WsTicketResponse(
+        ticket=service.issue_ws_ticket(session), expires_in=WS_TICKET_TTL_SECONDS
+    )
 
 
 @router.patch(
@@ -681,7 +697,7 @@ async def two_factor_confirm(
         TwoFactorCodeInvalidError,
     ) as exc:
         raise _two_factor_http_error(exc) from exc
-    _set_refresh_cookie(response, tokens.refresh_token)
+    _set_session_cookies(response, tokens)
     return TwoFactorConfirmResponse(**tokens.__dict__, recovery_codes=codes)
 
 
@@ -726,7 +742,7 @@ async def two_factor_verify(
         raise _two_factor_http_error(exc) from exc
     except InactiveUserError as exc:
         raise _account_suspended() from exc
-    _set_refresh_cookie(response, tokens.refresh_token)
+    _set_session_cookies(response, tokens)
     return TwoFactorVerifyResponse(
         **tokens.__dict__,
         used_recovery_code=verified.used_recovery_code,

@@ -63,7 +63,7 @@
 - **Candado:** `get_current_user` responde 403 con `detail.code`
   (`two_factor_setup_required` / `two_factor_required`) a toda sesión admin
   sin `mfa`, en cualquier endpoint (también el WebSocket). Sólo `/auth/me` y
-  el alta usan `get_current_user_allow_pending_2fa`. Activarla cierra las
+  el alta dependen de `get_current_session` directo. Activarla cierra las
   demás sesiones de la cuenta.
 - **Cambiar de celular / códigos nuevos:** sesión verificada + un código
   actual. **Plan B:** `scripts/disable_two_factor.py` (dry-run por defecto).
@@ -88,9 +88,20 @@ asignado del turno; en notificaciones, el propio usuario. Ver
 
 ## Endurecimiento ya aplicado
 
-- **`Origin` verificado en `/auth/refresh` y `/auth/logout`** (cookie de refresh
-  con SameSite=None): si el header viene y no está en `CORS_ORIGINS`, 403. Sin
-  `Origin` pasa (`app/core/origin.py`).
+- **La sesión en cookies `HttpOnly` con `SameSite=Lax`** (ADR-0035): el
+  access token (`staffya_access`) y el de renovación (`staffya_refresh`). La
+  cookie sola no autentica: el pedido tiene que traer la marca de la app
+  (`X-Oido-App`) y, si trae `Origin`, uno de `CORS_ORIGINS`; en lo que cambia
+  algo el `Origin` es obligatorio (`app/core/origin.py`,
+  `identity/api/dependencies.py::get_authenticated_session`). Un pedido con
+  `Authorization` no usa la cookie.
+- **`Origin` verificado en `/auth/refresh` y `/auth/logout`**: si el header
+  viene y no está en `CORS_ORIGINS`, 403. Sin `Origin` pasa.
+- **Los WebSocket abren con un pase de un solo uso** de 30 segundos
+  (`POST /auth/ws-ticket`, `?ticket=`) y rechazan un `Origin` ajeno en el
+  handshake (ADR-0035).
+- **Los términos vigentes se exigen en el servidor**: sin aceptarlos, 403
+  `terms_acceptance_required` en todo menos `/auth/me`, aceptar y salir.
 - **422 sin eco del input:** el handler de `RequestValidationError` en
   `app/main.py` devuelve solo `type`, `loc` y `msg` (sin `input`, `ctx` ni `url`).
 - **`POST /shifts/{id}/assign` con trabajador inexistente** responde 404, no 500

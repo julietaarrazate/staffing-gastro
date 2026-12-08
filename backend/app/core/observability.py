@@ -91,8 +91,9 @@ class _PlainFormatter(logging.Formatter):
 # token viaja en `?token=` (`get_current_user_ws`). Uvicorn loguea el path
 # completo del handshake ("uvicorn.error") y de cada pedido ("uvicorn.access"),
 # y esos logs quedan en Render: quien los leyera tenía sesiones válidas por 15
-# minutos (revisión de seguridad 2026-10-20).
-_TOKEN_IN_QUERY = re.compile(r"([?&](?:token|access_token)=)[^&\s\"]+", re.IGNORECASE)
+# minutos (revisión de seguridad 2026-10-20). Desde el ADR-0035 lo que viaja
+# es un pase de un solo uso (`?ticket=`), que tampoco queda escrito.
+_TOKEN_IN_QUERY = re.compile(r"([?&](?:token|access_token|ticket)=)[^&\s\"]+", re.IGNORECASE)
 _TOKEN_LOGGERS = ("uvicorn.access", "uvicorn.error")
 
 
@@ -142,6 +143,7 @@ _SENSITIVE_KEYS = frozenset(
         "current_password",
         "pin",
         "token",
+        "ticket",
         "id_token",
         "access_token",
         "refresh_token",
@@ -156,7 +158,7 @@ _SENSITIVE_KEYS = frozenset(
 # Secretos pegados dentro de un texto: `?key=...`, `&token=...` en una URL
 # (así se filtró la clave de Gemini, STAFFYA-BACKEND-7) y `Bearer ...`.
 _SECRET_IN_TEXT = re.compile(
-    r"(?i)((?:^|[?&])(?:key|api_key|token|access_token|id_token)=)[^&\s'\"]+"
+    r"(?i)((?:^|[?&])(?:key|api_key|token|ticket|access_token|id_token)=)[^&\s'\"]+"
     r"|(bearer\s+)[A-Za-z0-9._~+/=-]+"
 )
 _FILTERED = "[Filtered]"

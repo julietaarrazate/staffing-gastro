@@ -1,7 +1,8 @@
 """Dependencias de FastAPI para el módulo de identidad.
 
 Cablea las capas: sesión DB -> repositorio (adaptador) -> servicio (caso de uso),
-y resuelve el usuario autenticado a partir del token Bearer.
+y resuelve el usuario autenticado a partir de la cookie de la sesión o del
+token Bearer (ADR-0035).
 """
 
 import logging
@@ -16,7 +17,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings as app_settings
 from app.core.database import get_session
 from app.core.edge import client_ip
+from app.core.origin import (
+    METODOS_DE_LECTURA,
+    carries_app_mark,
+    connection_origin_allowed,
+    require_app_origin,
+)
 from app.core.ws_manager import ws_manager
+from app.modules.identity.api.session_cookies import ACCESS_COOKIE_NAME
 from app.modules.identity.application.dtos import AuthenticatedSession
 from app.modules.identity.application.ports import LiveConnectionCloser
 from app.modules.identity.application.services import GUEST_ACCOUNT_EMAILS, IdentityService
@@ -39,6 +47,7 @@ from app.modules.identity.infrastructure.repositories import (
     SqlAlchemyTermsAcceptanceRepository,
     SqlAlchemyUserRepository,
 )
+from app.modules.identity.infrastructure.used_ticket_registry import used_ws_tickets
 from app.modules.identity.infrastructure.two_factor_repositories import (
     SqlAlchemyTwoFactorChallengeRepository,
     SqlAlchemyTwoFactorRepository,
@@ -46,7 +55,9 @@ from app.modules.identity.infrastructure.two_factor_repositories import (
 from app.modules.notification.api.dependencies import get_email_sender
 from app.modules.notification.domain.email_sender import EmailSender
 
-_bearer_scheme = HTTPBearer(auto_error=True)
+# Sin `auto_error`: cuando no hay `Authorization` todavía puede estar la
+# cookie de la sesión (`get_authenticated_session`).
+_bearer_scheme = HTTPBearer(auto_error=False)
 logger = logging.getLogger(__name__)
 
 
@@ -91,6 +102,7 @@ def get_identity_service(
         SqlAlchemyTermsAcceptanceRepository(session),
         two_factor,
         _WsConnectionCloser(),
+        used_ws_tickets,
     )
 
 
@@ -98,23 +110,78 @@ def get_identity_service(
 # con el token de una cuenta ajena la admin no escribe, no se postula, no
 # publica ni marca nada como visto. Se corta acá, en la única puerta por la
 # que pasa todo pedido autenticado, así un endpoint nuevo queda cubierto solo.
-METODOS_DE_LECTURA = frozenset({"GET", "HEAD", "OPTIONS"})
 IMPERSONATION_READ_ONLY_CODE = "impersonation_read_only"
+# La pestaña dice de qué cuenta cree ser (`X-Oido-Cuenta`, su id, que no es
+# un secreto). La cookie es una sola para todo el navegador: si otra pestaña
+# ingresó con otra cuenta, los pedidos de ésta saldrían a nombre de la otra.
+ACCOUNT_HEADER = "x-oido-cuenta"
+SESSION_ACCOUNT_MISMATCH_CODE = "session_account_mismatch"
+TERMS_REQUIRED_CODE = "terms_acceptance_required"
 
 
-async def get_current_session(
+def _not_authenticated() -> HTTPException:
+    """Pedido sin credenciales. Mismo cuerpo que daba `HTTPBearer`."""
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Not authenticated",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
+async def get_authenticated_session(
     request: Request,
-    credentials: Annotated[HTTPAuthorizationCredentials, Depends(_bearer_scheme)],
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer_scheme)],
     service: Annotated[IdentityService, Depends(get_identity_service)],
 ) -> AuthenticatedSession:
+    """De quién es el pedido (ADR-0035). Dos caminos, nunca mezclados:
+
+    - **`Authorization: Bearer`**: el token lo puso quien armó el pedido. Es
+      el camino de «Ver como» (su token vive sólo en la memoria de la pestaña
+      de la admin) y de lo que no es un navegador. Si el header viene, la
+      cookie no se mira aunque esté: un header inválido es 401, nunca «probá
+      con la cookie».
+    - **La cookie de la sesión**: la adjunta el navegador, así que sola no
+      alcanza. El pedido tiene que traer la marca de la app y un origen
+      permitido (`app/core/origin.py`); sin la marca cuenta como un pedido
+      sin credenciales.
+    """
+    from_cookie = False
+    if credentials is not None:
+        token = credentials.credentials
+    elif "authorization" in request.headers:
+        raise _not_authenticated()
+    else:
+        cookie = request.cookies.get(ACCESS_COOKIE_NAME) if carries_app_mark(request) else None
+        if not cookie:
+            raise _not_authenticated()
+        require_app_origin(request)
+        token = cookie
+        from_cookie = True
     try:
-        session = await service.resolve_session(credentials.credentials)
+        session = await service.resolve_session(token)
     except (InvalidTokenError, UserNotFoundError, InactiveUserError) as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="No autorizado",
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
+    if from_cookie:
+        expected = request.headers.get(ACCOUNT_HEADER)
+        if expected is not None and expected != str(session.user.id):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "code": SESSION_ACCOUNT_MISMATCH_CODE,
+                    "message": "En este navegador se ingresó con otra cuenta. Recargá la página.",
+                },
+            )
+    return session
+
+
+async def get_current_session(
+    request: Request,
+    session: Annotated[AuthenticatedSession, Depends(get_authenticated_session)],
+) -> AuthenticatedSession:
     if session.impersonated_by is not None and request.method not in METODOS_DE_LECTURA:
         logger.warning(
             "403 ver como, sólo lectura: admin=%s target=%s %s %s",
@@ -149,18 +216,9 @@ def two_factor_gate_error(gate: AdminGate) -> HTTPException:
     )
 
 
-async def get_current_user(
-    session: Annotated[AuthenticatedSession, Depends(get_current_session)],
-) -> User:
-    """Usuario autenticado, para todos los endpoints.
-
-    Una sesión admin sin la verificación en dos pasos (sin activar, o de
-    antes de activarla) recibe 403 con un `code` en TODO endpoint que use
-    esta dependencia, no sólo en `/admin`: el rol admin también abre cosas en
-    endpoints compartidos (tickets ajenos, el CV de un trabajador, el mapa de
-    trabajadores, el WebSocket), y un endpoint nuevo queda cubierto solo
-    (falla cerrado). Las únicas excepciones usan
-    `get_current_user_allow_pending_2fa`: `/auth/me` y el alta (ADR-0023)."""
+def _require_two_factor(session: AuthenticatedSession) -> None:
+    """Una sesión admin sin la verificación en dos pasos (sin activar, o de
+    antes de activarla) recibe 403 con un `code` (ADR-0023)."""
     gate = session.gate
     if gate is not AdminGate.GRANTED:
         logger.warning(
@@ -169,31 +227,86 @@ async def get_current_user(
             gate.value,
         )
         raise two_factor_gate_error(gate)
+
+
+async def _require_current_terms(session: AuthenticatedSession, service: IdentityService) -> None:
+    """Quien no aceptó los términos vigentes no opera (ADR-0035). Hasta acá
+    sólo lo frenaba el cartel de la app; el servidor lo dejaba seguir."""
+    if await service.terms_pending(session):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": TERMS_REQUIRED_CODE,
+                "message": "Para seguir usando Oído tenés que aceptar los términos vigentes.",
+            },
+        )
+
+
+async def get_current_user(
+    session: Annotated[AuthenticatedSession, Depends(get_current_session)],
+    service: Annotated[IdentityService, Depends(get_identity_service)],
+) -> User:
+    """Usuario autenticado, para todos los endpoints.
+
+    Una sesión admin sin la verificación en dos pasos (sin activar, o de
+    antes de activarla) recibe 403 con un `code` en TODO endpoint que use
+    esta dependencia, no sólo en `/admin`: el rol admin también abre cosas en
+    endpoints compartidos (tickets ajenos, el CV de un trabajador, el mapa de
+    trabajadores, el WebSocket), y un endpoint nuevo queda cubierto solo
+    (falla cerrado). Las únicas excepciones dependen de `get_current_session`
+    directo: `/auth/me` y el alta (ADR-0023).
+
+    Lo mismo quien todavía no aceptó los términos vigentes: 403 con
+    `terms_acceptance_required` en todo, salvo ver su cuenta (`/auth/me`),
+    aceptar (`get_current_user_allow_pending_terms`) y salir."""
+    _require_two_factor(session)
+    await _require_current_terms(session, service)
     return session.user
 
 
-async def get_current_user_allow_pending_2fa(
+async def get_current_user_allow_pending_terms(
     session: Annotated[AuthenticatedSession, Depends(get_current_session)],
 ) -> User:
-    """Como `get_current_user` pero deja pasar a un admin sin la
-    verificación. Sólo para `/auth/me` y los endpoints del alta: es lo único
-    que tiene que poder hacer esa sesión."""
+    """Como `get_current_user` pero sin el freno de los términos. Sólo para
+    aceptarlos."""
+    _require_two_factor(session)
     return session.user
+
+
+async def get_ws_ticket_session(
+    session: Annotated[AuthenticatedSession, Depends(get_authenticated_session)],
+    service: Annotated[IdentityService, Depends(get_identity_service)],
+) -> AuthenticatedSession:
+    """La sesión que pide un pase de WebSocket: los mismos frenos que
+    `get_current_user`, menos el de sólo lectura de «Ver como». Pedir el pase
+    es un POST, pero no cambia nada de la cuenta, y la admin que mira
+    necesita el chat y los avisos de esa persona (que el socket sólo
+    entrega)."""
+    _require_two_factor(session)
+    await _require_current_terms(session, service)
+    return session
 
 
 async def get_current_ws_session(
     websocket: WebSocket,
     service: Annotated[IdentityService, Depends(get_identity_service)],
     session: Annotated[AsyncSession, Depends(get_session)],
+    ticket: Annotated[str | None, Query()] = None,
     token: Annotated[str | None, Query()] = None,
 ) -> AuthenticatedSession:
-    """Resuelve la sesión autenticada en un handshake WebSocket, con el
-    vencimiento del token (`token_expires_at`): el socket autoriza sólo al
-    conectarse, así que cada ruta se corta sola al vencer (PRI-04, ver
+    """Resuelve la sesión autenticada en un handshake WebSocket, con su
+    vencimiento (`token_expires_at`): el socket autoriza sólo al conectarse,
+    así que cada ruta se corta sola al vencer (PRI-04, ver
     `app/core/ws_vigencia.py`).
 
-    No hay header Authorization disponible en un WebSocket del navegador,
-    así que el access token viaja como query param (`?token=...`).
+    Un WebSocket del navegador no puede llevar headers, así que la sesión
+    viaja en la dirección. Lo que viaja es un **pase de un solo uso**
+    (`?ticket=`, `POST /auth/ws-ticket`) que vence en segundos (ADR-0035).
+    El access token en `?token=` se sigue aceptando mientras haya versiones
+    de la app que lo mandan; se retira al cerrar ese ADR.
+
+    El handshake no pasa por CORS: si el navegador dice de dónde viene, tiene
+    que ser un origen permitido.
 
     Cierra la sesión de DB explícitamente apenas termina de autenticar. Una
     dependencia `Depends(get_session)` en una ruta WebSocket queda "abierta"
@@ -208,17 +321,21 @@ async def get_current_ws_session(
     está viva, y el cierre que hace FastAPI al desconectarse el WS encuentra
     una sesión ya cerrada (no-op).
     """
-    if token is None:
-        raise WebSocketException(code=status.WS_1008_POLICY_VIOLATION)
-
     try:
-        auth = await service.resolve_session(token)
-    except (InvalidTokenError, UserNotFoundError, InactiveUserError) as exc:
-        raise WebSocketException(code=status.WS_1008_POLICY_VIOLATION) from exc
+        if not connection_origin_allowed(websocket) or (ticket is None and token is None):
+            raise WebSocketException(code=status.WS_1008_POLICY_VIOLATION)
+        try:
+            if ticket is not None:
+                auth = await service.resolve_ws_ticket(ticket)
+            else:
+                auth = await service.resolve_session(token or "")
+            terms_pending = await service.terms_pending(auth)
+        except (InvalidTokenError, UserNotFoundError, InactiveUserError) as exc:
+            raise WebSocketException(code=status.WS_1008_POLICY_VIOLATION) from exc
     finally:
         await session.close()
-    # Mismo candado que `get_current_user` (ADR-0023).
-    if auth.gate is not AdminGate.GRANTED:
+    # Mismos frenos que `get_current_user` (ADR-0023, ADR-0035).
+    if auth.gate is not AdminGate.GRANTED or terms_pending:
         raise WebSocketException(code=status.WS_1008_POLICY_VIOLATION)
     return auth
 
