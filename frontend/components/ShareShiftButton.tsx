@@ -8,16 +8,32 @@ export default function ShareShiftButton({
   shift,
   shiftId,
   vidrio = false,
+  compu = false,
 }: {
   shift: ShareableShift;
   shiftId: string;
   /** Sólo el ícono, en un botón redondo de vidrio: para ir sobre la foto o el
    *  cielo del detalle del turno (ADR-0028). */
   vidrio?: boolean;
+  /** La compu en tarjetas (ADR-0033): botón cuadrado blanco con borde del encabezado. */
+  compu?: boolean;
 }) {
   function handleShare() {
     const publicUrl = `${window.location.origin}/turno/${shiftId}`;
     shareShift(shift, publicUrl);
+  }
+
+  if (compu) {
+    return (
+      <button
+        type="button"
+        onClick={handleShare}
+        aria-label="Compartir"
+        className="boton-compu boton-compu-sec boton-compu-cuadrado"
+      >
+        <ShareIcon size={20} />
+      </button>
+    );
   }
 
   if (vidrio) {

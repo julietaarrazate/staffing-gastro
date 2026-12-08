@@ -8,6 +8,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { api, ApiError } from "@/lib/api";
 import { enviarPostulacion, appliedShiftIds, unassignedShiftIds } from "@/lib/applications";
 import { useAuth } from "@/lib/auth-context";
+import { useEsCompu } from "@/lib/use-es-compu";
 import { useIdempotencyKeys } from "@/lib/idempotency";
 import { usePushPrompt } from "@/lib/push-prompt-context";
 import { getErrorMessage } from "@/lib/errors";
@@ -20,7 +21,7 @@ import TurnoNoDisponible from "@/components/TurnoNoDisponible";
 import ShareShiftButton from "@/components/ShareShiftButton";
 import SaveShiftButton from "@/components/worker/SaveShiftButton";
 import { useLiveRefresh } from "@/lib/live-refresh";
-import { Badge, PortadaCielo, Skeleton, useToast } from "@/components/ui";
+import { Avatar, Badge, PortadaCielo, Skeleton, useToast } from "@/components/ui";
 import Filete from "@/components/landing/Filete";
 import { LETRAS_APP } from "@/lib/letras";
 import DrawnCheck from "@/components/ui/DrawnCheck";
@@ -122,6 +123,11 @@ export default function ShiftDetail({ publicShift }: { publicShift: ShiftPublic 
   const [myCompanyId, setMyCompanyId] = useState<string | null>(null);
 
   const isWorker = user?.role === "worker";
+  // La compu en tarjetas (ADR-0033, desde `lg`): para quien trabaja. El comercio
+  // dueño y quien no inició sesión siguen con la portada y la hoja (la
+  // pantalla pública se arma en el servidor y no sabe quién mira).
+  const esCompu = useEsCompu();
+  const compuTrabajador = esCompu && isWorker;
 
   // El turno completo y, para el trabajador, si ya se postuló. Es lo que cambia
   // por fuera de esta pantalla (el comercio cancela, lo cubre otra persona), así
@@ -309,9 +315,17 @@ export default function ShiftDetail({ publicShift }: { publicShift: ShiftPublic 
       window.removeEventListener("resize", medir);
       html.style.scrollPaddingBottom = "";
     };
-  }, [accionVisible]);
+  }, [accionVisible, compuTrabajador]);
 
-  if (gone) return <TurnoNoDisponible />;
+  if (gone) {
+    return compuTrabajador ? (
+      <div className="estilo-suave lienzo-compu min-h-[calc(100dvh-var(--chrome-top))]">
+        <TurnoNoDisponible />
+      </div>
+    ) : (
+      <TurnoNoDisponible />
+    );
+  }
 
   // La barra de abajo de la app sólo existe con sesión (`BottomNav`), pero el
   // layout le reserva lugar siempre. Sin sesión, la pantalla ocupa ese lugar
@@ -322,6 +336,176 @@ export default function ShiftDetail({ publicShift }: { publicShift: ShiftPublic 
     !pay.note && perHour ? `≈ ${formatMoney(perHour, shift.currency)} por hora` : null,
     shift.tips ? "+ propinas" : null,
   ].filter(Boolean);
+
+
+  // La compu en tarjetas (ADR-0033; maqueta `docs/design-system/propuestas/compu-tarjetas/detalle-turno.html`):
+  // el lienzo, la vuelta y el puesto arriba, y una grilla de 8 + 4 (los datos a
+  // la izquierda; el pago y «Postularme» a la derecha, pegados bajo la barra).
+  // Mismos datos, manejadores y estados que la hoja del celular.
+  if (compuTrabajador) {
+    const dondeTitulo = shift.address ?? shift.city ?? "Zona a confirmar";
+    return (
+      <div data-testid="turno-compu" className={`${LETRAS_APP} estilo-suave pantalla-compu lienzo-compu min-h-[calc(100dvh-var(--chrome-top))]`}>
+        <div className="encabezado-compu detalle-compu-cabeza">
+          <div className="flex min-w-0 items-center gap-4">
+            <button
+              type="button"
+              onClick={() => (window.history.length > 1 ? router.back() : router.push("/feed"))}
+              aria-label="Volver"
+              className="boton-compu boton-compu-sec boton-compu-cuadrado"
+            >
+              <ChevronLeftIcon size={20} />
+            </button>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <h1 className="encabezado-compu-titulo break-words">{label}</h1>
+                {shift.urgent && <span className="pastilla-compu pastilla-compu-urg">Urgente</span>}
+              </div>
+              {(shift.company_name || shift.city) && (
+                <p className="encabezado-compu-bajada break-words">
+                  {[shift.company_name, shift.city].filter(Boolean).join(" · ")}
+                </p>
+              )}
+            </div>
+          </div>
+          <div className="encabezado-compu-acciones">
+            <SaveShiftButton shiftId={shift.id} iconSize={20} compu />
+            <ShareShiftButton shift={shift} shiftId={shift.id} compu />
+          </div>
+        </div>
+
+        <div className="grilla-compu items-start">
+          <div className="col-span-8 flex min-w-0 flex-col gap-5">
+            <section aria-label="Cuándo y dónde" className="tarjeta-compu">
+              <div className="tarjeta-compu-cabeza">
+                <h2 className="tarjeta-compu-titulo">Cuándo y dónde</h2>
+              </div>
+              <dl className="flex flex-col gap-3.5">
+                <Fila rotulo="Cuándo" icono={<ClockIcon size={20} />} titulo={formatShiftWhenLive(shift)} />
+                <Fila
+                  rotulo="Dónde"
+                  icono={<MapPinIcon size={20} />}
+                  titulo={dondeTitulo}
+                  detalle={shift.address ? shift.city : null}
+                >
+                  {comoLlegar && (
+                    <a
+                      href={comoLlegar}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex min-h-11 shrink-0 items-center text-sm font-semibold text-primary-text"
+                    >
+                      Cómo llegar
+                    </a>
+                  )}
+                </Fila>
+                {shift.quantity != null && shift.quantity > 1 && (
+                  <Fila rotulo="Personas" icono={<UsersIcon size={20} />} titulo={`${shift.quantity} personas`} />
+                )}
+              </dl>
+              {hasCoords && (
+                <div className="detalle-compu-mapa mt-4">
+                  <MiniMap latitude={shift.latitude!} longitude={shift.longitude!} className="h-full w-full" nombre={shift.company_name} />
+                </div>
+              )}
+            </section>
+
+            {(shift.meal || shift.tips || shift.dress_code) && (
+              <section aria-label="Qué incluye" className="tarjeta-compu">
+                <div className="tarjeta-compu-cabeza">
+                  <h2 className="tarjeta-compu-titulo">Qué incluye</h2>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {shift.tips && <Chip icon={<WalletIcon size={14} />}>Propinas</Chip>}
+                  {shift.meal && <Chip icon={<UtensilsIcon size={14} />}>Comida del personal</Chip>}
+                  {shift.dress_code && <Chip icon={<FileTextIcon size={14} />}>Vestimenta: {shift.dress_code}</Chip>}
+                </div>
+              </section>
+            )}
+
+            {full?.description && (
+              <section aria-label="Lo que piden" className="tarjeta-compu">
+                <div className="tarjeta-compu-cabeza">
+                  <h2 className="tarjeta-compu-titulo">Lo que piden</h2>
+                </div>
+                <p className="whitespace-pre-line break-words text-body leading-[1.5] text-ink-soft">{full.description}</p>
+              </section>
+            )}
+
+            {(shift.company_name || shift.company_id) && (
+              <section aria-label="El local" className="tarjeta-compu">
+                <div className="tarjeta-compu-cabeza">
+                  <h2 className="tarjeta-compu-titulo">El local</h2>
+                  {shift.company_id && (
+                    <Link
+                      href={`/companies/${shift.company_id}`}
+                      className="text-body font-bold text-primary-text underline-offset-2 hover:underline"
+                    >
+                      Ver perfil del local
+                    </Link>
+                  )}
+                </div>
+                <div className="flex items-center gap-4">
+                  <Avatar src={shift.company_logo_url} name={shift.company_name ?? "Local"} size="grande" cielo id={shift.id} />
+                  <div className="flex min-w-0 flex-col items-start gap-1.5">
+                    <p className="break-words text-fila font-bold text-ink">{shift.company_name ?? "El local"}</p>
+                    {shift.company_verified && (
+                      <span className="pastilla-compu pastilla-compu-ok">
+                        <ShieldIcon size={12} /> Comercio verificado
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* U110: discreto, sobre el lienzo. */}
+            <div className="px-1.5">
+              <Link
+                href={reportShiftHref(shift.id)}
+                className="inline-flex min-h-11 items-center text-sm font-semibold text-ink-soft underline-offset-2 hover:text-ink hover:underline"
+              >
+                Reportar un problema
+              </Link>
+            </div>
+          </div>
+
+          <div className="costado-compu col-span-4">
+            <section aria-label="Pago" className="tarjeta-compu tarjeta-protagonista">
+              <h2 className="tarjeta-compu-titulo">Pago</h2>
+              <div className="mt-3 flex flex-wrap items-baseline gap-x-1.5">
+                <span className="turno-pago">{pay.amount}</span>
+                {pay.suffix && <span className="text-base font-bold text-ink">{pay.suffix}</span>}
+              </div>
+              {extras.length > 0 && <p className="mt-2 text-body text-ink-soft">{extras.join(" · ")}</p>}
+              {pay.note && <p className="mt-2 text-body text-ink-soft">{pay.note}</p>}
+              {shift.pay_band === "por_encima" && (
+                <p className="mt-2 flex items-center gap-1 text-xs font-bold text-primary-text">
+                  <SparklesIcon size={12} /> Paga por encima de lo típico
+                </p>
+              )}
+              <div data-testid="turno-accion" className="mt-6">
+                <PrimaryAction
+                  compu
+                  loading={loading || (isWorker && apply === "unknown")}
+                  loggedIn={Boolean(user)}
+                  isWorker={isWorker}
+                  isOwner={isOwner}
+                  shiftId={shift.id}
+                  apply={apply}
+                  justApplied={justApplied}
+                  commits={Boolean(shift.apply_commits)}
+                  ofrecido={ofrecido}
+                  onApply={onApply}
+                />
+              </div>
+            </section>
+          </div>
+        </div>
+        {dialogo}
+      </div>
+    );
+  }
 
   return (
     <div
@@ -606,6 +790,7 @@ const PRIMARY_BUTTON =
   "flex min-h-[56px] w-full items-center justify-center gap-2 boton-relieve bg-primary px-6 text-base font-bold text-night disabled:opacity-70";
 
 function PrimaryAction({
+  compu = false,
   loading,
   loggedIn,
   isWorker,
@@ -617,6 +802,8 @@ function PrimaryAction({
   ofrecido,
   onApply,
 }: {
+  /** La compu en tarjetas: el botón con la forma de los demás (radio 14). */
+  compu?: boolean;
   loading: boolean;
   loggedIn: boolean;
   isWorker: boolean;
@@ -704,7 +891,7 @@ function PrimaryAction({
             type="button"
             onClick={onApply}
             disabled={apply === "applying"}
-            className={PRIMARY_BUTTON}
+            className={compu ? "boton-compu boton-compu-ambar w-full min-h-[52px] disabled:opacity-70" : PRIMARY_BUTTON}
           >
             {apply === "applying" ? "Enviando…" : textoPostularse({ apply_commits: commits })}
           </motion.button>
