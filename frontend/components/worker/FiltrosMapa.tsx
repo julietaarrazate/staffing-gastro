@@ -1,6 +1,7 @@
 "use client";
 
 import type { Cuando, FiltrosMapa } from "@/lib/map/filtros-mapa";
+import { Button } from "@/components/ui";
 
 const DIAS: ReadonlyArray<readonly [Cuando, string]> = [
   ["hoy", "Hoy"],
@@ -57,6 +58,20 @@ export default function FiltrosMapaChips({
           Paga más
         </span>
       </button>
+    </div>
+  );
+}
+
+/** Había turnos y los chips los dejaron en cero: no es «no hay turnos», es una
+ *  línea tranquila con la salida. La usan `/map` (celular y tablet) y `/buscar`
+ *  en la compu. */
+export function SinResultadosPorFiltro({ onQuitar }: { onQuitar: () => void }) {
+  return (
+    <div className="mapa-sin-filtro" data-testid="mapa-sin-filtro" role="status">
+      <span>Sin turnos con estos filtros</span>
+      <Button size="sm" variant="surface" className="boton-quieto min-h-[44px] shrink-0" onClick={onQuitar}>
+        Quitar filtros
+      </Button>
     </div>
   );
 }

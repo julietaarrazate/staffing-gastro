@@ -141,8 +141,10 @@ for (const theme of ["light", "dark"] as const) {
     await expect(detalle.getByRole("button", { name: "Postularme" })).toHaveCSS("background-image", AMBAR);
   });
 
-  test(`${theme}, compu: el panel es la lista con filas suaves, la elegida con su aro azul y el único ámbar; la fila lleva al turno`, async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
+  // ADR-0033 (2026-12-08): desde `lg` `/map` lleva a `/buscar` para quien
+  // trabaja; el panel de filas suaves de `/map` es ahora el de la tablet (900 px).
+  test(`${theme}, tablet: el panel es la lista con filas suaves, la elegida con su aro azul y el único ámbar; la fila lleva al turno`, async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 800 });
     await mapa(page, theme);
     await expect(page.getByRole("heading", { level: 1, name: "2 turnos cerca tuyo" })).toHaveClass(/titulo-pantalla/);
     const filas = page.locator(".mapa-panel .mapa-turno");
@@ -200,9 +202,21 @@ test("sin turnos, en el celular el aviso es una tarjeta baja que deja ver el map
 // Escritorio, renglón 10 (2026-11-24; ADR-0032, 2026-11-30): en la compu los
 // turnos van en un panel de 460 px a la izquierda, que abre con el cielo, y el
 // mapa ocupa el resto hasta el borde y el pie, sin que la página corra.
-test("en la compu el panel de turnos va a la izquierda y el mapa ocupa el resto", async ({ page }) => {
+// ADR-0033 (2026-12-08): para quien trabaja `/map` lleva a `/buscar`; este panel
+// y su mapa hasta el borde son ahora el mapa de sólo lectura del admin.
+test("en la compu el admin ve el panel de turnos a la izquierda y el mapa ocupa el resto", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await mapa(page, "light");
+  await setTheme(page, "light");
+  await injectSession(page);
+  await skipSplash(page);
+  await blockExternalHosts(page);
+  await page.route("**/api/v1/**", (r) => (r.request().method() === "GET" ? r.fulfill(json([])) : r.continue()));
+  await mockEmptyNotifications(page);
+  await page.route("**/api/v1/auth/me", (r) => r.fulfill(opcionesDeContrato("auth_me_admin")));
+  await page.route("**/api/v1/shifts/feed", (r) => r.fulfill(json(FEED())));
+  await page.goto("/map");
+  await expect(page.getByRole("button", { name: /^Turno de Bartender/ })).toBeVisible({ timeout: 20_000 });
+  await expect(page).toHaveURL(/\/map$/);
   const panel = (await page.locator("aside").first().boundingBox())!;
   const lienzo = (await page.locator(".maplibregl-map").first().boundingBox())!;
   expect(Math.abs(panel.width - 460)).toBeLessThanOrEqual(1);
