@@ -7288,11 +7288,15 @@ body:has([data-landing]) main {
     line-height: 1.2;
     color: var(--color-ink);
   }
+  /* Si el puesto y la pastilla no entran en un renglón, la pastilla baja: el
+     puesto no se parte («Bartend/er» a 1024 px). Sólo una palabra que no entra
+     en la tarjeta entera se corta. */
   :root .turno-compu-linea {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 10px;
+    gap: 4px 10px;
   }
   :root .turno-compu-nombre {
     min-width: 0;
@@ -7300,7 +7304,7 @@ body:has([data-landing]) main {
     font-weight: 700;
     letter-spacing: -0.01em;
     color: var(--color-ink);
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
   :root .turno-compu-dato {
     margin-top: 2px;
@@ -7324,6 +7328,27 @@ body:has([data-landing]) main {
   }
   :root .turno-compu .pasos-barras > li {
     overflow-wrap: normal;
+  }
+  /* La «×» del paso cancelado va pegada a su palabra, no en un renglón aparte:
+     la barra se dibuja arriba (no como un renglón más del flex), así la
+     columna mide «× Aceptado» entero. Misma distancia barra–palabra (11 px). */
+  :root .turno-compu .pasos-barras > li {
+    display: block;
+    position: relative;
+    padding-top: 11px;
+    white-space: nowrap;
+  }
+  :root .turno-compu .pasos-barras > li::before {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    margin: 0;
+  }
+  :root .turno-compu .pasos-barras > li > svg {
+    display: inline;
+    margin-right: 3px;
+    vertical-align: -1px;
   }
   /* «Próximos»: los turnos apilados, separados por una raya. */
   :root .lista-turnos-compu > div + div {
