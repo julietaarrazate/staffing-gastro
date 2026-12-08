@@ -315,10 +315,15 @@ test("en la compu el puesto se elige en un desplegable, en el renglón de los fi
     (await page.getByRole("switch", { name: /Urgentes/ }).boundingBox())!,
     (await page.getByRole("button", { name: /Mejores pagos/ }).boundingBox())!,
   ];
-  expect(p.width).toBeGreaterThan(100);
+  // ADR-0033 (2026-12-08): 96 px (antes > 100): el desplegable se achicó para que los
+  // tres filtros sigan en un renglón de la tarjeta de 4 columnas a 1280 px.
+  expect(p.width).toBeGreaterThanOrEqual(90);
   expect(Math.abs(p.y - u.y)).toBeLessThan(2);
   expect(Math.abs(u.y - m.y)).toBeLessThan(2);
-  expect(m.x + m.width).toBeLessThanOrEqual(460 - 24 + 1);
+  // ADR-0033 (2026-12-08): el renglón ya no se mide contra los 460 px de la
+  // lista fija sino contra su tarjeta (los tres filtros siguen en un renglón).
+  const tarjeta = (await page.locator(".buscar-tarjeta-compu").boundingBox())!;
+  expect(m.x + m.width).toBeLessThanOrEqual(tarjeta.x + tarjeta.width - 16 + 1);
   expect(await page.locator(".buscar-chips").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   await puesto.selectOption("bartender");
   await expect.poll(() => pedidos.some((u) => /[?&]position=bartender(&|$)/.test(u))).toBe(true);
@@ -340,10 +345,11 @@ test("el aire entre los botones de la fila también abre el detalle", async ({ p
   await expect(page).toHaveURL(/\/turno\/a1$/);
 });
 
-// Escritorio, renglones 4 y 10 (2026-11-24; a todo el ancho desde el
-// 2026-11-30, ADR-0032): en la compu (1440) la lista va fija a la izquierda, de
-// 460 px, y el mapa ocupa el resto hasta el borde; en el celular y la tablet no
-// se monta.
+// Escritorio, renglones 4 y 10 (2026-11-24; a todo el ancho el 2026-11-30,
+// ADR-0032; en tarjetas el 2026-12-08, ADR-0033): en la compu la lista y el mapa
+// son dos tarjetas lado a lado que llenan la ventana (la lista, de 4 columnas
+// desde 1280 px, antes una columna fija de 460 px y el mapa hasta el borde); en
+// el celular y la tablet no se monta el mapa.
 test("en la compu la lista y el mapa van lado a lado, y tocar un pin resalta su fila", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await conTurnos(page, [turno("c1", "bartender", "Bar Lavalle"), turno("c2", "mozo", "Café Belgrano", { pay_amount: "15000", latitude: -34.5885, longitude: -58.4262 })]);
@@ -357,12 +363,13 @@ test("en la compu la lista y el mapa van lado a lado, y tocar un pin resalta su 
   expect(m.x).toBeGreaterThan(f1.x + f1.width);
   expect(m.width).toBeGreaterThan(380);
   expect(m.height).toBeGreaterThan(500);
-  expect(m.y).toBeLessThan(f1.y + 40);
-  // La lista mide 460 y el mapa llega al borde derecho y al pie. La página no
-  // corre ni de costado ni para abajo: la lista tiene su propio scroll.
-  expect(Math.abs(m.x - 460)).toBeLessThanOrEqual(2);
-  expect(Math.abs(m.x + m.width - 1440)).toBeLessThanOrEqual(1);
-  expect(Math.abs(m.y + m.height - 900)).toBeLessThanOrEqual(1);
+  // ADR-0033: las dos tarjetas arrancan a la misma y, el mapa llega al pie de la
+  // lista y a la derecha de la grilla (ya no «hasta el borde» de la ventana). La
+  // página no corre ni de costado ni para abajo: la lista tiene su propio scroll.
+  const lista = (await page.locator(".buscar-tarjeta-compu").boundingBox())!;
+  expect(Math.abs(lista.y - m.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(lista.y + lista.height - (m.y + m.height))).toBeLessThanOrEqual(1);
+  expect(m.x + m.width).toBeLessThanOrEqual(1440);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1440);
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(900);
   // Tocar el pin del segundo turno resalta su fila.

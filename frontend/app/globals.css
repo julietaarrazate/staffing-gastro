@@ -7396,3 +7396,138 @@ body:has([data-landing]) main {
     gap: 10px;
   }
 }
+
+/* ── Buscar de quien trabaja (ADR-0033) ──
+   Maqueta `docs/design-system/propuestas/compu-tarjetas/buscar-trabajador.html`.
+   Desde `lg`, `/buscar` y `/map` son una sola pantalla: el encabezado sobre el
+   lienzo («N turnos cerca de <zona> · Estoy acá» debajo del título), la tarjeta
+   de la lista (4 columnas, con sus filtros y su scroll propio) y la del mapa
+   (8). Reusa `.buscar-compu`, `.buscar-tarjeta-compu` y `.tarjeta-compu-mapa`
+   de Buscar personal. Cada turno es una tarjetita (`.fila-buscar-compu`): el
+   puesto con el pago a la derecha, el local, el horario y las acciones. El
+   resaltado (por un pin o por el mouse) es el borde de la marca; el único
+   ámbar es el «Postularme» de la fila resaltada o, sin resaltar, el de la
+   primera: los demás van en azul hondo. A 1024 px la lista toma 5 columnas y el
+   mapa 7 (a 4 + 8 el pago y las acciones no entran); desde 1280, 4 + 8. */
+@media screen and (min-width: 1024px) {
+  :root .ubicacion-compu > p {
+    font-size: var(--text-fila);
+    color: var(--color-ink-soft);
+  }
+  :root .ubicacion-compu-accion {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-block: -14px;
+    color: var(--color-primary-text);
+  }
+  :root .buscar-trabajador-compu .buscar-tarjeta-compu {
+    padding: 18px 16px 0;
+  }
+  :root .buscar-filtros-compu {
+    padding-bottom: 12px;
+  }
+  :root .buscar-puesto-compu {
+    flex: none;
+  }
+  /* Los tres filtros de hoy en un renglón de 353 px (la tarjeta de 1280 px):
+     chips y desplegable un poco más compactos que en el celular. */
+  :root .buscar-trabajador-compu .buscar-chips {
+    gap: 6px;
+  }
+  :root .buscar-trabajador-compu .buscar-chips .chip-filtro {
+    padding-inline: 12px;
+    font-size: var(--text-caption);
+  }
+  :root .buscar-trabajador-compu .buscar-puesto-compu select {
+    width: 96px;
+    min-width: 0;
+    padding-left: 12px;
+    padding-right: 28px;
+    background-position: right 10px center;
+  }
+  :root .buscar-trabajador-compu .buscar-puesto-compu select.buscar-puesto-elegido {
+    background-position: right 10px center, 0 0;
+  }
+  :root .buscar-lista-compu {
+    margin-inline: -16px;
+    padding: 4px 16px 16px;
+  }
+  :root .lista-buscar-compu {
+    display: grid;
+    gap: 10px;
+  }
+  :root .lista-buscar-compu .fila-buscar-celda {
+    height: auto;
+    border: 1px solid var(--color-line);
+    border-radius: 16px;
+    background: var(--color-card);
+  }
+  :root .lista-buscar-compu .fila-buscar-celda[data-elegido] {
+    border-color: var(--suave-aro);
+    box-shadow: inset 0 0 0 1px var(--suave-aro);
+  }
+  :root .fila-buscar-compu {
+    padding: 14px 16px;
+    border-radius: inherit;
+  }
+  :root .fila-buscar-compu-cabeza {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  :root .fila-buscar-compu-puesto {
+    min-width: 0;
+    font-size: var(--text-h3);
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    color: var(--color-ink);
+  }
+  :root .fila-buscar-compu-pago {
+    flex: none;
+    font-size: var(--text-metric);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: var(--color-ink);
+  }
+  :root .fila-buscar-compu-donde {
+    margin-top: 4px;
+    font-size: var(--text-caption);
+    color: var(--color-ink-soft);
+    overflow-wrap: anywhere;
+  }
+  :root .fila-buscar-compu-cuando {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 2px;
+    min-height: 24px;
+    font-size: var(--text-caption);
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  :root .fila-buscar-compu-pie {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  :root .fila-buscar-compu-iconos {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  :root .lista-buscar-compu .fila-buscar-celda[data-elegido] .boton-hondo:not(:disabled),
+  :root .lista-buscar-compu:not(:has([data-elegido])) .fila-buscar-celda:first-child .boton-hondo:not(:disabled) {
+    background: var(--barra-ambar);
+    color: #0d131a;
+    box-shadow: 0 6px 14px rgb(217 119 6 / 0.28);
+  }
+}

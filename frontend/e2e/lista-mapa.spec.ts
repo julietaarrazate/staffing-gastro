@@ -170,12 +170,14 @@ for (const theme of ["light", "dark"] as const) {
 }
 
 // En la compu (desde `lg`) Buscar ya muestra el mapa al lado de la lista: no
-// lleva el conmutador (Julieta, 2026-11-24). El Mapa sigue existiendo y su
-// «Lista» vuelve a Buscar; la pestaña activa es «Buscar» en las dos.
+// lleva el conmutador (Julieta, 2026-11-24). ADR-0033 (2026-12-08, decisión de
+// Julieta): en la compu `/map` y `/buscar` son una sola pantalla, así que `/map`
+// lleva a `/buscar` (antes tenía el conmutador y su «Lista» volvía a Buscar). El
+// conmutador Lista / Mapa sigue en el celular y la tablet (casos de arriba).
 test.describe("compu (1280 px)", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test("Buscar no lleva el conmutador; el Mapa sí, y su «Lista» vuelve a Buscar", async ({ page }) => {
+  test("Buscar no lleva el conmutador y /map termina en Buscar", async ({ page }) => {
     await preparar(page);
     await page.goto("/buscar");
     await expect(page.getByRole("heading", { level: 1, name: "Buscar turnos" })).toBeVisible({ timeout: 20_000 });
@@ -183,10 +185,9 @@ test.describe("compu (1280 px)", () => {
     await expect(arriba(page).getByRole("link", { name: "Buscar", exact: true })).toHaveAttribute("aria-current", "page");
 
     await page.goto("/map");
-    await expect(conmutador(page)).toBeVisible({ timeout: 20_000 });
-    await expect(arriba(page).getByRole("link", { name: "Buscar", exact: true })).toHaveAttribute("aria-current", "page");
-    await conmutador(page).getByRole("link", { name: "Lista" }).click();
-    await expect(page).toHaveURL(/\/buscar$/);
+    await expect(page).toHaveURL(/\/buscar$/, { timeout: 20_000 });
+    await expect(page.getByRole("heading", { level: 1, name: "Buscar turnos" })).toBeVisible();
     await expect(conmutador(page)).toBeHidden();
+    await expect(arriba(page).getByRole("link", { name: "Buscar", exact: true })).toHaveAttribute("aria-current", "page");
   });
 });
