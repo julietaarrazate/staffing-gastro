@@ -142,8 +142,10 @@ test("al pasar de celular a escritorio y volver, el padding de la hoja sigue a l
   // Celular: el pin está bien arriba del centro (la hoja ocupa abajo).
   await expect.poll(async () => (await desvio()) < -60, { timeout: 10_000 }).toBe(true);
 
-  // Escritorio: la hoja está oculta, no tiene que quedar padding.
-  await page.setViewportSize({ width: 1280, height: 800 });
+  // Escritorio: la hoja está oculta, no tiene que quedar padding. ADR-0033
+  // (2026-12-08): desde `lg` `/map` lleva a `/buscar`, así que «escritorio» para
+  // esta hoja es la tablet (800 px), donde el panel reemplaza a la hoja.
+  await page.setViewportSize({ width: 800, height: 900 });
   await expect.poll(async () => Math.abs(await desvio()) <= 60, { timeout: 10_000 }).toBe(true);
 
   // Y de vuelta al celular, la hoja visible vuelve a dejar su franja libre.

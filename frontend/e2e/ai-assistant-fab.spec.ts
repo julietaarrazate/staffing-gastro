@@ -434,7 +434,8 @@ test("en /feed (Inicio del trabajador) la barra prominente es el único punto de
   await bar.click();
   await expect(page).toHaveURL("/assistant");
   await expect(
-    page.getByText("Contame qué turno buscás — puesto, zona, a cuántos kilómetros y para cuándo.")
+    // ADR-0033: en la compu la frase también está en «Qué podés pedirle» (un <li>): se busca el <p> de bienvenida.
+    page.locator("p", { hasText: "Contame qué turno buscás — puesto, zona, a cuántos kilómetros y para cuándo." })
   ).toBeVisible();
 });
 
@@ -555,9 +556,11 @@ test("en la compu (1440) el Asistente lee en ancho de lectura, con burbujas de h
   // La burbuja entera (la caja con fondo), no el párrafo de adentro: 85 % de
   // la columna de 640 px.
   const burbuja = (await page.getByText("No entendí bien qué turno buscás.").first().locator("xpath=..").boundingBox())!;
-  expect(burbuja.width).toBeLessThanOrEqual(560);
+  // ADR-0033 (2026-12-08): la conversación es la tarjeta de 8 columnas (campo de ~830 px), ya no
+  // la columna de 640; la burbuja sigue siendo una fracción de ella (≤ 640 en vez de ≤ 560).
+  expect(burbuja.width).toBeLessThanOrEqual(640);
   expect(burbuja.width).toBeGreaterThan(450);
   const caja = (await campo.boundingBox())!;
-  expect(caja.width).toBeLessThanOrEqual(640);
-  expect(caja.width).toBeGreaterThan(560);
+  expect(caja.width).toBeLessThanOrEqual(840);
+  expect(caja.width).toBeGreaterThan(640);
 });

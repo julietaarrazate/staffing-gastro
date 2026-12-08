@@ -23,11 +23,14 @@ export default function SaveShiftButton({
   shiftId,
   className = "",
   iconSize = 16,
+  compu = false,
 }: {
   shiftId: string;
   className?: string;
   /** Tamaño del marcador: 16 en las tarjetas, 20 en el botón de 44 px del detalle. */
   iconSize?: number;
+  /** La compu en tarjetas (ADR-0033): botón cuadrado blanco con borde del encabezado. */
+  compu?: boolean;
 }) {
   const { token } = useAuth();
   const toast = useToast();
@@ -74,9 +77,13 @@ export default function SaveShiftButton({
       disabled={busy}
       aria-label={isSaved ? "Quitar de guardados" : "Guardar para después"}
       aria-pressed={isSaved}
-      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-card shadow-sm transition active:scale-90 disabled:opacity-60 ${
-        isSaved ? "text-primary" : "text-ink-soft"
-      } ${className}`}
+      className={
+        compu
+          ? `boton-compu boton-compu-sec boton-compu-cuadrado disabled:opacity-60 ${className}`
+          : `flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-card shadow-sm transition active:scale-90 disabled:opacity-60 ${
+              isSaved ? "text-primary" : "text-ink-soft"
+            } ${className}`
+      }
     >
       <BookmarkIcon size={iconSize} filled={isSaved} />
     </button>

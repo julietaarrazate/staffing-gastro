@@ -17,6 +17,8 @@ const executablePath =
 // se buildea para no duplicar el paso en runs locales.
 export default defineConfig({
   testDir: "./e2e",
+  // La API simulada de `/turno/[id]`: sólo con `TURNO_API_PORT` (ver e2e/turno-api-simulada.ts).
+  globalSetup: "./e2e/global-turno-api.ts",
   fullyParallel: true,
   reporter: "html",
   use: {
