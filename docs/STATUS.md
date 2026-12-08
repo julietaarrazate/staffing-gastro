@@ -30,9 +30,13 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   del 2026-12-01), en curso.** Desde 1024 px cada pantalla pasa del cielo con la hoja a un lienzo con
   tarjetas, encabezado de una fila y una tarjeta protagonista con el cielo difuminado (Julieta lo
   confirmó otra vez sobre Candidatos el 2026-12-01, contra el celeste parejo). Celular y tablet no
-  cambian. **Hecho y en producción:** Panel (#778), Publicar turno y evento (#779), Candidatos (#780).
-  **Sigue, del comercio y en este orden:** Mi plan → Mi comercio → Favoritos → Buscar del comercio;
-  después las de quien trabaja y la admin. Cómo se hace cada una: maqueta a 1440 en
+  cambian. **Hecho y en producción:** Panel (#778), Publicar turno y evento (#779), Candidatos (#780),
+  Mi plan (#784), Mi comercio (#785), Favoritos y Buscar del comercio (#787), ficha pública y Mi
+  perfil de quien trabaja (#788), Mis turnos (#789). **Sigue, de quien trabaja y en este orden, con
+  la maqueta ya aprobada (2026-12-08):** Inicio → Buscar unificado (en la compu `/buscar` y `/map`
+  son una sola pantalla) → Detalle del turno («El local» sólo si los datos ya llegan); las maquetas
+  y las decisiones están en los renglones 9, 10 y 12 de `planning/ESCRITORIO_PANTALLAS.md`. Después,
+  la admin. Cómo se hace cada una: maqueta a 1440 en
   `design-system/propuestas/compu-tarjetas/` → «sí» de Julieta → un PR por pantalla con las piezas de
   la sección ADR-0033 de `globals.css` (para una pantalla con cielo y hoja: `.pantalla-compu`,
   `.cielo-compu`, `.hoja-tarjetas`) → revisión de otro agente → CI. Mi plan: no tocar textos,
