@@ -33,6 +33,7 @@ export default function OpportunityCard({
   shareable = false,
   acento = true,
   compacta = false,
+  compu = false,
   preview = false,
   href,
 }: {
@@ -68,6 +69,12 @@ export default function OpportunityCard({
    *  cielo de 112 px con el local y guardar, y el puesto en letra de título
    *  debajo, junto al pago. Sólo la pasa la grilla de `/feed` desde `md`. */
   compacta?: boolean;
+  /** La compu en tarjetas (ADR-0033, desde `lg`, maqueta
+   *  `compu-tarjetas/inicio-trabajador.html`): la misma oportunidad como tarjeta
+   *  blanca sobre el lienzo, sin banda de cielo — etiqueta del local, «Urgente»
+   *  y guardar arriba; puesto, zona y distancia; pago grande; horario; pastillas;
+   *  y la fila de acciones. Mismos datos, mismos manejadores y mismo link. */
+  compu?: boolean;
   /** Como imagen (la landing): el puesto va como texto y no como `h2`, y el
    *  comercio sin link, así los buscadores no leen títulos ni links de un
    *  turno de ejemplo. */
@@ -95,6 +102,152 @@ export default function OpportunityCard({
   const perHour = payPerHour(shift);
   const pay = payView(shift);
   const hasDirections = shift.latitude != null && shift.longitude != null;
+  // Las dos acciones de ícono (compacta y compu): un solo manejador cada una.
+  const comoLlegar = (e: { stopPropagation: () => void }) => {
+    e.stopPropagation();
+    window.open(
+      `https://www.google.com/maps/dir/?api=1&destination=${shift.latitude},${shift.longitude}`,
+      "_blank",
+      "noopener,noreferrer"
+    );
+  };
+  const compartir = (e: { stopPropagation: () => void }) => {
+    e.stopPropagation();
+    shareShift(shift, `${window.location.origin}/turno/${shift.id}`);
+  };
+
+  if (compu) {
+    return (
+      <div
+        data-testid="oportunidad-compu"
+        className={`tarjeta-compu oportunidad-compu relative flex h-full flex-col ${href && !preview ? "oportunidad-compu-enlace" : ""}`}
+      >
+        {href && !preview && (
+          <Link
+            href={href}
+            data-testid="opportunity-card-link"
+            aria-label={`Ver el turno de ${SKILL_LABELS[shift.position]}${shift.company_name ? ` en ${shift.company_name}` : ""}`}
+            className="absolute inset-0 z-[1] rounded-[20px] foco-propio focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--focus-ring)"
+          />
+        )}
+        <div className="oportunidad-compu-cabeza">
+          <Link
+            href={`/companies/${shift.company_id}`}
+            onClick={(e) => e.stopPropagation()}
+            className="pastilla-compu pastilla-compu-hondo oportunidad-compu-local relative z-10 min-w-0"
+          >
+            <span className="truncate">{shift.company_name ?? "Local"}</span>
+            {shift.company_verified && (
+              <span title="Comercio verificado" className="flex shrink-0">
+                <ShieldIcon size={13} aria-hidden />
+                <span className="sr-only">Comercio verificado</span>
+              </span>
+            )}
+          </Link>
+          {shift.urgent && (
+            <span className="pastilla-compu pastilla-compu-urg ml-auto">
+              <FlameIcon size={13} aria-hidden /> Urgente
+            </span>
+          )}
+          <span className={`relative z-10 ${shift.urgent ? "" : "ml-auto"}`}>
+            <SaveShiftButton shiftId={shift.id} className="oportunidad-compu-guardar" />
+          </span>
+        </div>
+        <Title className="oportunidad-compu-puesto line-clamp-2">{SKILL_LABELS[shift.position]}</Title>
+        <p className="oportunidad-compu-dato flex items-center gap-1.5">
+          <MapPinIcon size={15} className="shrink-0" aria-hidden />
+          <span className="min-w-0 truncate">
+            {shift.city ?? "Ubicación a confirmar"}
+            {distanceKm != null && ` · a ${formatDistance(distanceKm)}`}
+          </span>
+        </p>
+        <p className="oportunidad-compu-pago">
+          {pay.amount}
+          {pay.suffix && <span className="oportunidad-compu-sufijo">{pay.suffix}</span>}
+        </p>
+        {pay.note ? (
+          <p className="oportunidad-compu-dato">{pay.note}</p>
+        ) : (
+          perHour && <p className="oportunidad-compu-dato">≈ {formatMoney(perHour, shift.currency)} por hora</p>
+        )}
+        <p className="oportunidad-compu-dato mt-2 flex items-center gap-1.5">
+          <ClockIcon size={15} className="shrink-0" aria-hidden />
+          <span>
+            {formatShiftWhenLive(shift)}
+            {minutes != null && pay.kind !== "por_hora" && <> · {formatDuration(minutes)}</>}
+          </span>
+        </p>
+        {(shift.tips || shift.meal || shift.dress_code) && (
+          <div className="oportunidad-compu-pastillas">
+            {shift.tips && <span className="pastilla-compu">Propinas</span>}
+            {shift.meal && <span className="pastilla-compu">Comida del personal</span>}
+            {shift.dress_code && <span className="pastilla-compu">Vestimenta: {shift.dress_code}</span>}
+          </div>
+        )}
+        {(onApply || onPass) && (
+          <div className="oportunidad-compu-acciones relative z-10">
+            {onPass && (
+              <button
+                type="button"
+                aria-label="No, gracias"
+                title="No, gracias"
+                onClick={onPass}
+                disabled={applying || locked || applied}
+                className="oportunidad-compu-tecla text-danger-text"
+              >
+                <CloseIcon size={16} />
+              </button>
+            )}
+            {hasDirections && (
+              <button
+                type="button"
+                aria-label="Cómo llegar"
+                title="Cómo llegar"
+                onClick={comoLlegar}
+                className="oportunidad-compu-tecla"
+              >
+                <RouteIcon size={16} />
+              </button>
+            )}
+            {shareable && (
+              <button
+                type="button"
+                aria-label="Compartir"
+                title="Compartir"
+                onClick={compartir}
+                className="oportunidad-compu-tecla"
+              >
+                <ShareIcon size={16} />
+              </button>
+            )}
+            {onApply &&
+              (applied ? (
+                <p className="oportunidad-compu-hecho">
+                  <CheckIcon size={16} /> {ofrecido ? "Te ofreciste" : "Postulado"}
+                </p>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onApply}
+                  disabled={applying || locked}
+                  aria-busy={applying}
+                  className={`boton-compu boton-compu-chico oportunidad-compu-postular ${acento ? "boton-compu-ambar" : "boton-hondo"}`}
+                >
+                  {applying ? (
+                    <>
+                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                      <span className="sr-only">Cargando…</span>
+                    </>
+                  ) : (
+                    textoPostularse(shift)
+                  )}
+                </button>
+              ))}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div
@@ -421,14 +574,7 @@ export default function OpportunityCard({
                   type="button"
                   aria-label="Cómo llegar"
                   title="Cómo llegar"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    window.open(
-                      `https://www.google.com/maps/dir/?api=1&destination=${shift.latitude},${shift.longitude}`,
-                      "_blank",
-                      "noopener,noreferrer"
-                    );
-                  }}
+                  onClick={comoLlegar}
                   className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-card text-ink/80"
                 >
                   <RouteIcon size={18} />
@@ -439,10 +585,7 @@ export default function OpportunityCard({
                   type="button"
                   aria-label="Compartir"
                   title="Compartir"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    shareShift(shift, `${window.location.origin}/turno/${shift.id}`);
-                  }}
+                  onClick={compartir}
                   className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-card text-ink/80"
                 >
                   <ShareIcon size={18} />

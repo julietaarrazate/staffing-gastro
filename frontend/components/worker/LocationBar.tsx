@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { MapPinIcon } from "@/components/icons";
+import { plural } from "@/lib/format";
 import {
   captureCurrentLocation,
   clearStoredLocation,
@@ -20,11 +21,19 @@ export default function LocationBar({
   current,
   profileCity,
   onChange,
+  cantidad,
 }: {
   current: CurrentLocation | null;
   profileCity: string | null;
   onChange: (location: CurrentLocation | null) => void;
+  /** La compu de Buscar (ADR-0033): la línea del encabezado empieza con cuántos
+   *  turnos hay («3 turnos cerca de Palermo · Estoy acá»); `null` mientras no se
+   *  sabe (carga o error). Sin esto, la línea de siempre del Inicio. */
+  cantidad?: number | null;
 }) {
+  // `null` (cargando o con error): la línea de la compu, sin la cuenta todavía.
+  const compu = cantidad !== undefined;
+  const conCuenta = typeof cantidad === "number";
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -56,29 +65,41 @@ export default function LocationBar({
     // Desde el 2026-11-18 va sobre el cielo del Inicio (`.app-cielo`): la
     // letra hereda la tinta del cielo, y lo que se toca va subrayado en vez
     // de en el azul de los links, que sobre el celeste no llega a contraste.
-    <div className="mt-1">
+    <div className={compu ? "ubicacion-compu" : "mt-1"}>
       <p className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-sm">
-        <MapPinIcon size={14} className="shrink-0 opacity-70" />
+        {!compu && <MapPinIcon size={14} className="shrink-0 opacity-70" />}
         <span className="min-w-0 truncate">
+          {conCuenta && (
+            <>
+              <b data-testid="buscar-cuenta" className="font-semibold text-ink">
+                {plural(cantidad, "turno", "turnos")}
+              </b>{" "}
+            </>
+          )}
           {current ? (
             <>
-              Turnos cerca de <span className="font-semibold">donde estás ahora</span>
+              {conCuenta ? "cerca de " : "Turnos cerca de "}
+              <span className={compu ? "" : "font-semibold"}>donde estás ahora</span>
             </>
           ) : profileCity ? (
             <>
-              Turnos cerca de <span className="font-semibold">{profileCity}</span>
+              {conCuenta ? "cerca de " : "Turnos cerca de "}
+              <span className={compu ? "" : "font-semibold"}>{profileCity}</span>
             </>
+          ) : conCuenta ? (
+            "· sin tu ubicación"
           ) : (
             "Ordená los turnos por cercanía"
           )}
         </span>
+        {compu && <span aria-hidden>·</span>}
         {/* Sin punto entre la zona y la acción: a 320 px la acción baja de
             renglón y el punto quedaba colgando. La separa el subrayado. */}
         {current ? (
           <button
             type="button"
             onClick={backToProfile}
-            className="shrink-0 font-semibold underline underline-offset-2"
+            className={`shrink-0 font-semibold underline underline-offset-2 ${compu ? "ubicacion-compu-accion" : ""}`}
           >
             Volver a mi zona
           </button>
@@ -87,7 +108,7 @@ export default function LocationBar({
             type="button"
             onClick={useHere}
             disabled={loading}
-            className="shrink-0 font-semibold underline underline-offset-2 disabled:opacity-60"
+            className={`shrink-0 font-semibold underline underline-offset-2 disabled:opacity-60 ${compu ? "ubicacion-compu-accion" : ""}`}
           >
             {loading ? "Ubicando…" : "Estoy acá"}
           </button>

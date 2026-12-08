@@ -35,13 +35,79 @@ const CADA_MS = 60_000;
 function UrgentesRow({
   shifts,
   distanceOf,
+  compu,
 }: {
   shifts: Shift[];
   distanceOf: (s: Shift) => number | null;
+  /** La compu en tarjetas (ADR-0033, desde `lg`): la misma lista como una tarjeta
+   *  con una fila por turno (la cuenta, puesto y local, distancia y pago). Cada
+   *  fila lleva al mismo `/turno/[id]`. Hasta `MAX_FILAS_COMPU`; si hay más,
+   *  «Ver todos en Buscar» (los demás siguen en «Para vos»). */
+  compu?: { maxFilas: number; ancho?: boolean };
 }) {
   const ahora = useAhora(shifts.length > 0, CADA_MS);
   const urgentes = urgentesDe(shifts, ahora);
   if (urgentes.length === 0) return null;
+
+  if (compu) {
+    const visibles = urgentes.slice(0, compu.maxFilas);
+    return (
+      <section data-testid="feed-urgentes" aria-labelledby="urgentes-titulo" className={`tarjeta-compu urgentes-compu${compu.ancho ? " urgentes-compu-ancho" : ""}`}>
+        <div className="tarjeta-compu-cabeza">
+          <h2 id="urgentes-titulo" className="tarjeta-compu-titulo flex items-center gap-2">
+            <FlameIcon size={18} className="text-danger-text" aria-hidden /> Urgentes
+          </h2>
+          <span className="contador-compu" data-testid="feed-urgentes-cuenta">
+            {urgentes.length}
+          </span>
+        </div>
+        {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari/VoiceOver pierde la lista con `list-style: none`; el rol la mantiene */}
+        <ul role="list" className="urgentes-compu-lista">
+          {visibles.map(({ shift: s, faltaMs }) => {
+            const km = distanceOf(s);
+            const distancia = km != null ? formatDistance(km) : null;
+            const cuenta = empiezaEn(faltaMs);
+            const nombre = [
+              "Urgente",
+              SKILL_LABELS[s.position],
+              s.company_name ?? "Comercio",
+              cuenta.toLowerCase(),
+              formatPayAmount(s),
+              distancia ? `a ${distancia}` : null,
+            ]
+              .filter(Boolean)
+              .join(", ");
+            return (
+              <li key={s.id}>
+                <Link
+                  href={`/turno/${s.id}`}
+                  data-testid="feed-urgente-card"
+                  aria-label={nombre}
+                  className="urgente-fila-compu"
+                >
+                  <span className="pastilla-compu pastilla-compu-urg" data-testid="feed-urgente-cuenta">
+                    {cuenta}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-fila text-ink">
+                      <b className="font-bold">{SKILL_LABELS[s.position]}</b> · {s.company_name ?? "Comercio"}
+                    </span>
+                    {distancia && <span className="block truncate text-caption text-ink-soft">a {distancia}</span>}
+                  </span>
+                  <span className="urgente-fila-compu-pago">{formatPayCompact(s)}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+        {urgentes.length > visibles.length && (
+          <Link href="/buscar" className="urgentes-compu-todos">
+            Ver todos en Buscar
+          </Link>
+        )}
+      </section>
+    );
+  }
 
   return (
     <section data-testid="feed-urgentes" aria-labelledby="urgentes-titulo" className="urgentes">

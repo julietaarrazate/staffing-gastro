@@ -4,6 +4,8 @@ import dynamic from "next/dynamic";
 import { avisoPostulacion, textoPostularse, useConfirmarPuedoIr } from "@/components/worker/ConfirmarPuedoIr";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useEsCompu } from "@/lib/use-es-compu";
+import { useAuth } from "@/lib/auth-context";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLiveRefresh } from "@/lib/live-refresh";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -21,7 +23,7 @@ import { Button, CARGA_FALLIDA_TEXTO, CARGA_FALLIDA_TITULO, EmptyState, ErrorBan
 import { BikeIcon, CalendarIcon, CarIcon, FootprintsIcon, MapPinIcon, UsersIcon } from "@/components/icons";
 import { formatShiftRange, formatShiftTime } from "@/lib/datetime";
 import ListaMapa from "@/components/worker/ListaMapa";
-import FiltrosMapaChips from "@/components/worker/FiltrosMapa";
+import FiltrosMapaChips, { SinResultadosPorFiltro } from "@/components/worker/FiltrosMapa";
 import { filtrarTurnos, hayFiltros, SIN_FILTROS, type FiltrosMapa } from "@/lib/map/filtros-mapa";
 import MapSheet from "@/components/worker/MapSheet";
 import TurnoMapa, { MiniaturaTurno } from "@/components/worker/TurnoMapa";
@@ -165,18 +167,7 @@ function ShiftRow({
   );
 }
 
-function SinResultadosPorFiltro({ onQuitar }: { onQuitar: () => void }) {
-  return (
-    <div className="mapa-sin-filtro" data-testid="mapa-sin-filtro" role="status">
-      <span>Sin turnos con estos filtros</span>
-      <Button size="sm" variant="surface" className="boton-quieto min-h-[44px] shrink-0" onClick={onQuitar}>
-        Quitar filtros
-      </Button>
-    </div>
-  );
-}
-
-export default function MapPage() {
+function MapaCelularYTablet() {
   const { token, user } = useRequireAuth();
   const router = useRouter();
   const { requestOptIn } = usePushPrompt();
@@ -797,4 +788,28 @@ export default function MapPage() {
       {dialogo}
     </div>
   );
+}
+
+/**
+ * ADR-0033 (2026-12-08, decisión de Julieta): en la compu, `/buscar` y `/map` son
+ * UNA sola pantalla (la lista y el mapa juntos), la de `/buscar`. Desde `lg`
+ * quien trabaja llega acá y pasa a `/buscar` con un reemplazo (sin apilar
+ * historial: «atrás» no vuelve a un redireccionamiento), sin montar el mapa:
+ * ni pide la ubicación ni carga turnos. El admin, que entra a mirar el mapa en
+ * sólo lectura y no tiene `/buscar`, se queda con este. Celular y tablet siguen
+ * con este mapa, como siempre. Nada se dibuja hasta la primera pintura en el
+ * cliente: en el servidor y en la hidratación no se sabe el ancho.
+ */
+export default function MapPage() {
+  const router = useRouter();
+  const esCompu = useEsCompu();
+  const { user, loading } = useAuth();
+  const [listo, setListo] = useState(false);
+  useEffect(() => setListo(true), []);
+  const aBuscar = esCompu && user?.role === "worker";
+  useEffect(() => {
+    if (listo && aBuscar) router.replace("/buscar");
+  }, [listo, aBuscar, router]);
+  if (!listo || aBuscar || (esCompu && loading)) return null;
+  return <MapaCelularYTablet />;
 }

@@ -154,17 +154,21 @@ test.describe("celular (390 px)", () => {
   });
 });
 
-test("mapa en compu: la fila del panel lleva al detalle y «Postularme» no navega", async ({ page }) => {
+// ADR-0033 (2026-12-08): en la compu `/map` es `/buscar` (la lista y el mapa
+// juntos). La fila del panel que antes se probaba en `/map` es ahora la tarjetita
+// de `/buscar`: lleva al detalle y «Postularme» no navega.
+test("mapa en compu: /map lleva a /buscar y la fila lleva al detalle sin que «Postularme» navegue", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await base(page);
   await page.route(/basemaps\.cartocdn\.com\/gl\/.*\/style\.json/, (r) => r.abort());
   await page.goto("/map");
-  const link = page.getByTestId("map-row-link").first();
+  await expect(page).toHaveURL(/\/buscar$/, { timeout: 15_000 });
+  const link = page.getByTestId("buscar-card").first().getByTestId("opportunity-card-link");
   await expect(link).toHaveAttribute("href", "/turno/s1", { timeout: 15_000 });
-  // «Postularme» de la fila no navega (se abre una hoja, la URL no cambia).
+  // «Postularme» de la fila no navega (la URL no cambia).
   await page.getByRole("button", { name: "Postularme" }).first().click();
   await page.waitForTimeout(500);
-  await expect(page).toHaveURL(/\/map$/);
+  await expect(page).toHaveURL(/\/buscar$/);
   await page.keyboard.press("Escape");
   await link.focus();
   await page.keyboard.press("Enter");

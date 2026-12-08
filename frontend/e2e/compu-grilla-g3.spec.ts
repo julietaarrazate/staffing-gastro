@@ -103,19 +103,23 @@ async function inicio(page: Page, ancho: number, mio: Record<string, unknown> | 
 }
 
 for (const tema of ["light", "dark"] as const) {
-  test(`Inicio a 1440 (${tema}): cielo de borde a borde, 7 + 5 columnas, y grilla de 4 tarjetas bajas`, async ({ page }) => {
+  test(`Inicio a 1440 (${tema}): sin cielo, protagonista de 8 + 4 columnas con el turno de hoy, y grilla de 4 tarjetas`, async ({ page }) => {
     await inicio(page, 1440, MIO["mas-tarde"], tema);
     await expect(page.getByTestId("inicio-proximo")).toBeVisible();
-    const { cielo } = await cieloYHoja(page, 1440);
+    // ADR-0033 (2026-12-08): el Inicio de quien trabaja va en tarjetas sobre el lienzo, sin cielo ni
+    // hoja (el detalle, en `compu-tarjetas-inicio.spec.ts`). Se mide lo mismo con la otra cáscara:
+    // con el turno de hoy la columna de la derecha ocupa 4 de las 12 y termina en el margen de la barra.
+    await expect(page.locator(".app-cielo")).toHaveCount(0);
+    await expect(page.locator(".hoja")).toHaveCount(0);
+    expect(await sinCorrerseDeCostado(page)).toBe(true);
     const proximo = page.getByTestId("inicio-proximo");
     await expect(proximo).toContainText("Tu turno de hoy");
     await expect(proximo).toContainText("Bodegón Lucio");
     await expect(proximo.getByRole("link", { name: "Mensaje" })).toHaveAttribute("href", "/chats/m1");
     const pb = (await proximo.boundingBox())!;
-    const columna = ((1344 - 11 * 32) / 12) * 5 + 4 * 32;
+    const columna = ((1344 - 11 * 20) / 12) * 4 + 3 * 20;
     expect(Math.abs(pb.width - columna)).toBeLessThan(2);
-    expect(pb.x + pb.width).toBeLessThanOrEqual(cielo.width - 48 + 1);
-    expect((await page.getByTestId("inicio-buscador").boundingBox())!.width).toBeLessThanOrEqual(600);
+    expect(Math.round(pb.x + pb.width)).toBe(1440 - MARGEN[1440]);
     // Cuatro tarjetas por fila; las de una misma fila miden lo mismo y ninguna pasa de 420 px.
     const tarjetas = page.getByTestId("feed-grid-card");
     await expect(tarjetas).toHaveCount(6);
@@ -136,25 +140,28 @@ for (const tema of ["light", "dark"] as const) {
   });
 }
 
-test("Inicio a 1024: tres tarjetas por fila y sin la tarjeta de vidrio sin turno", async ({ page }) => {
+test("Inicio a 1024: tres tarjetas por fila y sin la tarjeta «Tu turno de hoy» sin turno", async ({ page }) => {
   await inicio(page, 1024, null);
   await expect(page.getByTestId("feed-grid-card")).toHaveCount(6);
   await expect(page.getByTestId("inicio-proximo")).toHaveCount(0);
   const xs = new Set<number>();
   for (let i = 0; i < 6; i++) xs.add(Math.round((await page.getByTestId("feed-grid-card").nth(i).boundingBox())!.x));
   expect(xs.size).toBe(3);
-  await cieloYHoja(page, 1024);
+  // ADR-0033: sin cielo ni hoja.
+  await expect(page.locator(".app-cielo")).toHaveCount(0);
+  expect(await sinCorrerseDeCostado(page)).toBe(true);
 });
 
-test("Inicio a 1024: «Postularme» queda en una línea y ningún botón de la fila de la tarjeta mide menos de 44 px", async ({ page }) => {
+test("Inicio a 1024: «Postularme» queda en una línea y ningún botón de la fila de la tarjeta mide menos de 40 px", async ({ page }) => {
   await inicio(page, 1024, null);
   const tarjeta = page.getByTestId("feed-grid-card").first();
   const botones = tarjeta.locator("button:visible");
   expect(await botones.count()).toBeGreaterThanOrEqual(4);
   for (const nombre of ["No, gracias", "Cómo llegar", "Compartir", "Postularme"]) {
     const b = (await tarjeta.getByRole("button", { name: nombre }).boundingBox())!;
-    expect(b.width, nombre).toBeGreaterThanOrEqual(44);
-    expect(b.height, nombre).toBeGreaterThanOrEqual(44);
+    // ADR-0033: las teclas y «Postularme» son de 40 px (como los botones chicos de la compu), no de 44.
+    expect(b.width, nombre).toBeGreaterThanOrEqual(40);
+    expect(b.height, nombre).toBeGreaterThanOrEqual(40);
   }
   const post = tarjeta.getByRole("button", { name: "Postularme" });
   const medidas = await post.evaluate((el) => ({ cortado: el.scrollWidth > el.clientWidth, alto: el.getBoundingClientRect().height, linea: parseFloat(getComputedStyle(el).lineHeight) }));
@@ -167,7 +174,8 @@ test("Inicio a 1920: cinco tarjetas por fila", async ({ page }) => {
   const xs = new Set<number>();
   for (let i = 0; i < 6; i++) xs.add(Math.round((await page.getByTestId("feed-grid-card").nth(i).boundingBox())!.x));
   expect(xs.size).toBe(5);
-  await cieloYHoja(page, 1920);
+  await expect(page.locator(".app-cielo")).toHaveCount(0);
+  expect(await sinCorrerseDeCostado(page)).toBe(true);
 });
 
 test.describe("«Tu turno de hoy» dice la verdad según el estado", () => {
@@ -198,25 +206,23 @@ test.describe("«Tu turno de hoy» dice la verdad según el estado", () => {
 });
 
 for (const tema of ["light", "dark"] as const) {
-  test(`Con el cielo hondo (${tema}) la tarjeta y sus teclas se leen (contraste ≥ 4,5) y el foco va en blanco`, async ({ page }) => {
+  // ADR-0033: en la compu ya no hay cielo hondo; «Tu turno de hoy» es una tarjeta blanca (de noche, la tarjeta
+  // noche) con las teclas de la familia. Se mide que se lean (contraste ≥ 4,5) y que el foco se vea.
+  test(`Con el turno en curso (${tema}) la tarjeta «Tu turno de hoy» y sus teclas se leen (contraste ≥ 4,5)`, async ({ page }) => {
     await inicio(page, 1440, MIO["en-curso"], tema);
-    const cielo = page.getByTestId("inicio-cielo");
-    await expect(cielo).toHaveClass(/cielo-hondo/);
+    await expect(page.getByTestId("inicio-cielo")).toHaveAttribute("data-estado", "hoy-en-curso");
     const proximo = page.getByTestId("inicio-proximo");
     await expect(proximo).toBeVisible();
     for (const nombre of ["Cómo llegar", "Mensaje"]) {
-      const tecla = proximo.getByRole(nombre === "Mensaje" ? "link" : "link", { name: nombre });
+      const tecla = proximo.getByRole("link", { name: nombre });
       const [fondo, letra] = await tecla.evaluate((n) => [getComputedStyle(n).backgroundColor, getComputedStyle(n).color]);
       expect(contraste(rgb(letra), rgb(fondo))).toBeGreaterThanOrEqual(4.5);
-      // Tecla con sombra suave (en claro se despega del vidrio).
-      expect(await tecla.evaluate((n) => getComputedStyle(n).boxShadow)).not.toBe("none");
     }
-    expect(await proximo.evaluate((n) => getComputedStyle(n).getPropertyValue("--focus-ring").trim())).toMatch(/^#(fff|ffffff)$/);
     expect(await contrasteSobreFondo(page, '[data-testid="inicio-proximo"]')).toBeGreaterThanOrEqual(4.5);
   });
 }
 
-test("Con el cielo de día (claro) la letra de la tarjeta de vidrio se lee (contraste ≥ 4,5)", async ({ page }) => {
+test("Con el turno de hoy (claro) la letra de la tarjeta se lee (contraste ≥ 4,5)", async ({ page }) => {
   await inicio(page, 1440, MIO["mas-tarde"]);
   await expect(page.getByTestId("inicio-proximo")).toBeVisible();
   expect(await contrasteSobreFondo(page, '[data-testid="inicio-proximo"]')).toBeGreaterThanOrEqual(4.5);
