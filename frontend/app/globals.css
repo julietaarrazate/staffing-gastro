@@ -3576,14 +3576,12 @@ body:has([data-landing]) main {
   font-size: 13px;
   font-weight: 600;
 }
-.chip-vidrio,
-.tarjeta-proximo {
+.chip-vidrio {
   background: rgba(255, 255, 255, 0.62);
   color: var(--app-cielo-tinta);
   backdrop-filter: blur(6px);
 }
-:root[data-theme="dark"] .chip-vidrio,
-:root[data-theme="dark"] .tarjeta-proximo {
+:root[data-theme="dark"] .chip-vidrio {
   background: rgba(255, 255, 255, 0.1);
   color: #e6eef4;
 }
@@ -3594,7 +3592,6 @@ body:has([data-landing]) main {
    claro arriba, sólo en la dirección suave. De noche, más tenues. */
 :root .campo-vidrio,
 :root .chip-vidrio,
-:root .tarjeta-proximo,
 :root .boton-vidrio {
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.4),
@@ -3602,7 +3599,6 @@ body:has([data-landing]) main {
 }
 :root:root[data-theme="dark"] .campo-vidrio,
 :root:root[data-theme="dark"] .chip-vidrio,
-:root:root[data-theme="dark"] .tarjeta-proximo,
 :root:root[data-theme="dark"] .boton-vidrio {
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.12),
@@ -3644,11 +3640,9 @@ body:has([data-landing]) main {
    para ganarles en cualquier tema. */
 .app-cielo.cielo-hondo .chip-vidrio,
 .app-cielo.cielo-hondo .chip-vidrio.chip-disponible,
-.app-cielo.cielo-hondo .tarjeta-proximo,
 .app-cielo.cielo-hondo .boton-vidrio,
 .app-cielo.cielo-hondo .campo-vidrio,
 :root[data-theme="dark"] .app-cielo.cielo-hondo .chip-vidrio,
-:root[data-theme="dark"] .app-cielo.cielo-hondo .tarjeta-proximo,
 :root[data-theme="dark"] .app-cielo.cielo-hondo .boton-vidrio,
 :root[data-theme="dark"] .app-cielo.cielo-hondo .campo-vidrio {
   background:
@@ -4209,12 +4203,18 @@ body:has([data-landing]) main {
   }
   /* El único ámbar fuerte de la pantalla: la acción principal del encabezado.
      La letra es la noche azul (el blanco sobre ámbar da 2,4). */
-  :root .boton-compu-ambar {
+  /* También lo lleva el «Postularme» de la fila resaltada de Buscar (o el de la
+     primera, sin resaltar): la misma regla, con su selector. */
+  :root .boton-compu-ambar,
+  :root .lista-buscar-compu .fila-buscar-celda[data-elegido] .boton-hondo:not(:disabled),
+  :root .lista-buscar-compu:not(:has([data-elegido])) .fila-buscar-celda:first-child .boton-hondo:not(:disabled) {
     background: var(--barra-ambar);
     color: #0d131a;
     box-shadow: 0 6px 14px rgb(217 119 6 / 0.28);
   }
-  :root .boton-compu-ambar:hover {
+  :root .boton-compu-ambar:hover,
+  :root .lista-buscar-compu .fila-buscar-celda[data-elegido] .boton-hondo:not(:disabled):hover,
+  :root .lista-buscar-compu:not(:has([data-elegido])) .fila-buscar-celda:first-child .boton-hondo:not(:disabled):hover {
     filter: brightness(1.05);
   }
   /* Encima del cielo difuminado: blanco con un borde de 1 px (de noche, la
@@ -6489,17 +6489,6 @@ body:has([data-landing]) main {
   overflow-wrap: anywhere;
 }
 
-/* «Tu próximo turno» en el cielo del Inicio, sólo desde `lg` (ADR-0032,
-   `worker/CieloInicio`): una tarjeta de vidrio (el vidrio, el brillo y el
-   cielo hondo son los de `.chip-vidrio`) con teclas blancas (Cómo llegar,
-   Mensaje). Sobre el cielo hondo el foco va en blanco, como en el Panel. */
-:root .tarjeta-proximo {
-  padding: 20px 24px;
-  border-radius: 24px;
-}
-.app-cielo.cielo-hondo .tarjeta-proximo {
-  --focus-ring: #ffffff;
-}
 :root .tecla-blanca {
   display: inline-flex;
   align-items: center;
@@ -7397,6 +7386,470 @@ body:has([data-landing]) main {
   }
 }
 
+/* ── Inicio de quien trabaja (ADR-0033) ──
+   Maqueta `docs/design-system/propuestas/compu-tarjetas/inicio-trabajador.html`.
+   Desde `lg`, sobre el lienzo (sin cielo ni hoja):
+   - `.inicio-fila-compu`: la fila de arriba, grilla de 12. La protagonista
+     (`.inicio-protagonista`, `CieloInicio compu`) ocupa 7 y `.inicio-columna-compu`
+     (5) lleva «Tu turno de hoy» (`.proximo-compu`) y «Urgentes» (`.urgentes-compu`).
+     Sin ninguna de las dos, la columna queda vacía, no se dibuja y la protagonista
+     ocupa los 12.
+   - `.para-vos-compu`: la grilla de `OpportunityCard compu` (`.oportunidad-compu*`):
+     3 columnas desde 1024, 4 desde 1360 y 5 desde 1800. */
+@media screen and (min-width: 1024px) {
+  :root .inicio-fila-compu {
+    align-items: stretch;
+  }
+  :root .inicio-columna-compu {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 20px;
+    grid-column: span 5;
+  }
+  :root .inicio-columna-compu:empty {
+    display: none;
+  }
+  :root .inicio-fila-compu[data-cargado]:not(:has(.inicio-columna-compu:not(:empty))) .inicio-protagonista {
+    grid-column: span 12;
+  }
+  :root .inicio-columna-compu > .urgentes-compu {
+    flex: 1 1 auto;
+  }
+  /* Con «Tu turno de hoy»: fila 1 = protagonista (8) + el turno (4); fila 2 = «Urgentes» a los 12, en 2 columnas (3 desde 1800). */
+  :root .inicio-fila-compu:has(.proximo-compu) .inicio-protagonista {
+    grid-column: span 8;
+  }
+  :root .inicio-fila-compu .inicio-columna-compu:has(.proximo-compu) {
+    grid-column: span 4;
+  }
+  :root .inicio-columna-compu > .proximo-compu {
+    flex: 1 1 auto;
+  }
+  :root .urgentes-compu-ancho {
+    grid-column: span 12;
+  }
+  :root .urgentes-compu-ancho .urgentes-compu-lista {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 40px;
+  }
+  :root .urgentes-compu-ancho .urgentes-compu-lista > li:nth-child(-n + 2) {
+    border-top: 0;
+  }
+  /* La protagonista */
+  :root .inicio-protagonista-fila {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  :root .inicio-protagonista-saludo {
+    min-width: 0;
+    font-size: var(--text-fila);
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  :root .inicio-protagonista-disponible {
+    min-height: 40px;
+    padding-inline: 14px;
+    color: var(--color-success-text);
+    font-weight: 700;
+  }
+  :root .inicio-protagonista-disponible.inicio-protagonista-no-disponible {
+    color: var(--color-ink-soft);
+  }
+  :root .inicio-protagonista h1 {
+    min-height: 0;
+    margin: 8px 0;
+    font-size: 2.5rem;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    color: var(--color-ink);
+  }
+  :root .inicio-protagonista h1 br {
+    display: none;
+  }
+  :root .inicio-protagonista h1.numero-gigante {
+    margin: 4px 0 8px;
+    font-size: 4rem;
+    line-height: 1;
+  }
+  :root .inicio-protagonista [data-testid="inicio-titulo-esqueleto"] {
+    min-height: 0;
+    gap: 10px;
+    margin: 8px 0;
+  }
+  /* El esqueleto del título (estado cargando): barras del campo, que se ven sobre la protagonista clara y la noche. */
+  :root .inicio-protagonista [data-testid="inicio-titulo-esqueleto"] > div {
+    background: var(--suave-campo);
+  }
+  :root .inicio-protagonista-zona {
+    margin-top: 2px;
+    font-size: var(--text-fila);
+    color: var(--color-ink);
+  }
+  :root .inicio-protagonista-zona p {
+    font-size: var(--text-fila);
+  }
+  :root .inicio-protagonista-zona :is(a, button) {
+    color: var(--color-primary-text);
+    font-weight: 600;
+  }
+  :root .inicio-protagonista-buscador {
+    margin-top: auto;
+    padding-top: 20px;
+  }
+  :root:root .inicio-protagonista .campo-vidrio {
+    min-height: 50px;
+    padding-block: 0;
+    border-radius: 14px;
+    background: var(--color-card);
+    backdrop-filter: none;
+    box-shadow: 0 0 0 1px var(--color-line);
+  }
+  /* «Tu turno de hoy» */
+  :root .proximo-compu-puesto {
+    font-size: 1.375rem;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    color: var(--color-ink);
+    overflow-wrap: break-word;
+  }
+  :root .proximo-compu-dato {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    font-size: var(--text-fila);
+    color: var(--color-ink-soft);
+  }
+  /* «Urgentes» */
+  :root .urgentes-compu-lista > li + li {
+    border-top: 1px solid var(--color-line);
+  }
+  :root .urgente-fila-compu {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 0;
+    border-radius: 12px;
+  }
+  :root .urgente-fila-compu-pago {
+    font-size: 1.1875rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    color: var(--color-ink);
+    white-space: nowrap;
+  }
+  :root .urgentes-compu-todos {
+    display: inline-block;
+    margin-top: 6px;
+    font-size: var(--text-body);
+    font-weight: 700;
+    color: var(--color-primary-text);
+  }
+  /* El cartel «Completá tu perfil»: una tarjeta de la familia, con el texto a la izquierda y la acción a la derecha. */
+  :root .pantalla-compu > .mb-4 {
+    margin-bottom: 20px;
+  }
+  :root .pantalla-compu [data-testid="perfil-faltante"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 24px;
+    align-items: center;
+    padding: 18px 24px;
+    border: 1px solid var(--color-line);
+    border-radius: 20px;
+    box-shadow: var(--sombra-compu);
+  }
+  :root .pantalla-compu [data-testid="perfil-faltante"] > h2,
+  :root .pantalla-compu [data-testid="perfil-faltante"] > p {
+    grid-column: 1;
+  }
+  :root .pantalla-compu [data-testid="perfil-faltante"] > a {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    min-width: 220px;
+    margin-top: 0;
+    padding-inline: 20px;
+  }
+  /* «Para vos» */
+  :root .para-vos-compu {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+  }
+  :root .oportunidad-compu {
+    padding: 20px;
+  }
+  :root .oportunidad-compu-enlace:hover {
+    border-color: color-mix(in srgb, var(--color-primary) 40%, var(--color-line));
+  }
+  :root .oportunidad-compu-cabeza {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  :root .oportunidad-compu-local {
+    flex: 0 1 auto;
+    max-width: 62%;
+  }
+  :root .oportunidad-compu-local > .truncate {
+    min-width: 0;
+  }
+  :root:root .oportunidad-compu .oportunidad-compu-guardar {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    background: var(--suave-campo);
+    box-shadow: none;
+  }
+  :root .oportunidad-compu-puesto {
+    font-size: 1.375rem;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    color: var(--color-ink);
+  }
+  :root .oportunidad-compu-dato {
+    margin-top: 2px;
+    font-size: var(--text-body);
+    color: var(--color-ink-soft);
+  }
+  :root .oportunidad-compu-pago {
+    margin-top: 10px;
+    font-size: 2.125rem;
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+    color: var(--color-ink);
+  }
+  :root .oportunidad-compu-sufijo {
+    margin-left: 6px;
+    font-size: var(--text-body);
+    font-weight: 700;
+    letter-spacing: 0;
+    color: var(--color-ink-soft);
+  }
+  :root .oportunidad-compu-pastillas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  :root .oportunidad-compu-pastillas .pastilla-compu {
+    min-height: 26px;
+    padding: 3px 11px;
+    border-radius: 14px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  :root .oportunidad-compu-acciones {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 16px;
+  }
+  :root .oportunidad-compu-tecla {
+    display: inline-flex;
+    width: 40px;
+    height: 40px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    background: var(--suave-campo);
+    color: var(--color-primary-text);
+    cursor: pointer;
+  }
+  :root .oportunidad-compu-tecla:hover:not(:disabled) {
+    filter: brightness(0.96);
+  }
+  :root .oportunidad-compu-tecla:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+  :root .oportunidad-compu-postular {
+    margin-left: auto;
+  }
+  :root .oportunidad-compu-hecho {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    padding: 0 14px;
+    border-radius: 12px;
+    background: var(--color-success-tint);
+    color: var(--color-success-text);
+    font-size: var(--text-body);
+    font-weight: 700;
+  }
+}
+@media screen and (min-width: 1024px) and (max-width: 1279px) {
+  /* A 1024 las dos columnas se reparten por mitades: la lista de «Urgentes» entra en un renglón por turno. */
+  :root .inicio-protagonista {
+    grid-column: span 6;
+  }
+  :root .inicio-columna-compu {
+    grid-column: span 6;
+  }
+}
+@media screen and (min-width: 1360px) {
+  :root .para-vos-compu {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media screen and (min-width: 1800px) {
+  :root .para-vos-compu {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@media screen and (min-width: 1800px) {
+  :root .urgentes-compu-ancho .urgentes-compu-lista {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  :root .urgentes-compu-ancho .urgentes-compu-lista > li:nth-child(3) {
+    border-top: 0;
+  }
+}
+
+/* ── Buscar de quien trabaja (ADR-0033) ──
+   Maqueta `docs/design-system/propuestas/compu-tarjetas/buscar-trabajador.html`.
+   Desde `lg`, `/buscar` y `/map` son una sola pantalla: el encabezado sobre el
+   lienzo («N turnos cerca de <zona> · Estoy acá» debajo del título), la tarjeta
+   de la lista (4 columnas, con sus filtros y su scroll propio) y la del mapa
+   (8). Reusa `.buscar-compu`, `.buscar-tarjeta-compu` y `.tarjeta-compu-mapa`
+   de Buscar personal. Cada turno es una tarjetita (`.fila-buscar-compu`): el
+   puesto con el pago a la derecha, el local, el horario y las acciones. El
+   resaltado (por un pin o por el mouse) es el borde de la marca; el único
+   ámbar es el «Postularme» de la fila resaltada o, sin resaltar, el de la
+   primera: los demás van en azul hondo. Hasta 1439 px la lista toma 5 columnas y el
+   mapa 7 (a 4 + 8 el pago, las acciones y los tres filtros no entran en
+   un renglón); desde 1440, 4 + 8. */
+@media screen and (min-width: 1024px) {
+  :root .ubicacion-compu > p {
+    font-size: var(--text-fila);
+    color: var(--color-ink-soft);
+  }
+  :root .ubicacion-compu-accion {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-block: -14px;
+    color: var(--color-primary-text);
+  }
+  :root .buscar-trabajador-compu .buscar-tarjeta-compu {
+    padding: 18px 16px 0;
+  }
+  :root .buscar-filtros-compu {
+    padding-bottom: 12px;
+  }
+  :root .buscar-puesto-compu {
+    flex: none;
+  }
+  /* Los tres filtros de hoy en un renglón de la tarjeta (5 columnas hasta 1439 px):
+     chips y desplegable un poco más compactos que en el celular. */
+  :root .buscar-trabajador-compu .buscar-chips {
+    gap: 6px;
+  }
+  :root .buscar-trabajador-compu .buscar-chips .chip-filtro {
+    padding-inline: 12px;
+    font-size: var(--text-caption);
+  }
+  :root .buscar-trabajador-compu .buscar-puesto-compu select {
+    width: 96px;
+    min-width: 0;
+    padding-left: 12px;
+    padding-right: 28px;
+    background-position: right 10px center;
+  }
+  :root .buscar-trabajador-compu .buscar-puesto-compu select.buscar-puesto-elegido {
+    background-position: right 10px center, 0 0;
+  }
+  :root .buscar-lista-compu {
+    margin-inline: -16px;
+    padding: 4px 16px 16px;
+  }
+  :root .lista-buscar-compu {
+    display: grid;
+    gap: 10px;
+  }
+  :root .lista-buscar-compu .fila-buscar-celda {
+    height: auto;
+    border: 1px solid var(--color-line);
+    border-radius: 16px;
+    background: var(--color-card);
+  }
+  :root .lista-buscar-compu .fila-buscar-celda[data-elegido] {
+    border-color: var(--suave-aro);
+    box-shadow: inset 0 0 0 1px var(--suave-aro);
+  }
+  :root .fila-buscar-compu {
+    padding: 14px 16px;
+    border-radius: inherit;
+  }
+  :root .fila-buscar-compu-cabeza {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  :root .fila-buscar-compu-puesto {
+    min-width: 0;
+    font-size: var(--text-h3);
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    color: var(--color-ink);
+  }
+  :root .fila-buscar-compu-pago {
+    flex: none;
+    font-size: var(--text-metric);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: var(--color-ink);
+  }
+  :root .fila-buscar-compu-donde {
+    margin-top: 4px;
+    font-size: var(--text-caption);
+    color: var(--color-ink-soft);
+    overflow-wrap: anywhere;
+  }
+  :root .fila-buscar-compu-cuando {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 2px;
+    min-height: 24px;
+    font-size: var(--text-caption);
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  :root .fila-buscar-compu-pie {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  :root .fila-buscar-compu-iconos {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+}
+
 /* ── Detalle del turno de quien trabaja (ADR-0033) ──
    Maqueta `docs/design-system/propuestas/compu-tarjetas/detalle-turno.html`.
    Desde `lg`, `ShiftDetail` (vista de quien trabaja) es el lienzo con la vuelta
@@ -7418,6 +7871,382 @@ body:has([data-landing]) main {
     overflow: hidden;
     border-radius: 14px;
     box-shadow: 0 0 0 1px var(--color-line);
+  }
+}
+
+/* ── Uso diario en tarjetas (ADR-0033, 2026-12-08) ──
+   Maquetas `docs/design-system/propuestas/compu-tarjetas/{chats,chats-comercio,
+   editar-perfil,editar-perfil-comercio,ajustes,asistente-*,soporte,soporte-ticket}.html`.
+   Chats, Editar perfil, Ajustes, Asistente y Soporte, sólo desde `lg`:
+   - `.pantalla-compu-alta`: una pantalla que llena el alto de la ventana (Chats y
+     Asistente): el encabezado arriba y dos tarjetas que se estiran a lo que queda.
+   - `.cielo-compu-vuelta`: el encabezado con la vuelta (botón blanco) a la
+     izquierda, centrada en el alto del título y su bajada.
+   - Editar perfil: «Guardar cambios» va en el encabezado (`.aviso-guardar-compu` es
+     el aviso de error o de «guardado» que lo acompaña) y el formulario son tarjetas
+     en la grilla de 12 (`WorkerProfileForm`, `CompanyProfileForm`).
+   - Asistente: el cielo difuso ancho de la tarjeta de la conversación y la
+     tarjeta «Qué podés pedirle».
+   - Soporte: los tickets como tarjetas y «Datos del ticket». */
+:root {
+  --cielo-difuso-ancho:
+    radial-gradient(38% 55% at 96% 4%, rgb(91 168 224 / 0.5), transparent 70%),
+    radial-gradient(30% 45% at 72% -8%, rgb(132 192 236 / 0.5), transparent 70%),
+    radial-gradient(32% 30% at 92% 104%, rgb(191 225 246 / 0.85), transparent 70%), var(--color-card);
+}
+:root[data-theme="dark"] {
+  --cielo-difuso-ancho:
+    radial-gradient(38% 55% at 96% 4%, rgb(42 115 163 / 0.42), transparent 70%),
+    radial-gradient(30% 45% at 72% -8%, rgb(154 201 231 / 0.14), transparent 70%),
+    radial-gradient(32% 30% at 92% 104%, rgb(28 84 120 / 0.5), transparent 70%), var(--color-card);
+}
+@media screen and (min-width: 1024px) {
+  :root .pantalla-compu-alta {
+    box-sizing: border-box;
+    display: grid;
+    width: 100%;
+    max-width: none;
+    min-height: 600px;
+    margin-inline: 0;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: 20px;
+    padding: 36px var(--app-borde) 36px;
+  }
+  :root .pantalla-compu-alta > .cielo-compu,
+  :root .pantalla-compu-alta > div > .cielo-compu {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    margin: 0 0 22px;
+  }
+  :root .cielo-compu.cielo-compu-vuelta .vuelta-compu {
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+  :root .cielo-compu.cielo-compu-vuelta > h1 {
+    align-self: center;
+  }
+  :root .cielo-compu.cielo-compu-vuelta .cola-compu {
+    grid-row: 1 / span 2;
+  }
+
+  /* ── Chats ── */
+  :root .chats-compu > .chats-hoja {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+    gap: 20px;
+    min-height: 0;
+    margin: 0;
+    overflow: visible;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  :root .chats-compu .chats-lista-compu {
+    display: flex;
+    grid-column: span 4;
+    max-width: none;
+    min-height: 0;
+    padding: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  :root .chats-compu .chats-conversacion-compu {
+    display: flex;
+    grid-column: span 8;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+  /* Sin conversaciones no hay nada que abrir: la lista (con su aviso) va a todo el
+     ancho, a su altura, y no queda un panel vacío al lado. */
+  :root .chats-compu .chats-vacio .chats-lista-compu,
+  :root .chats-compu > .chats-vacio .chats-lista-compu {
+    grid-column: 1 / -1;
+    align-self: start;
+    max-height: 100%;
+  }
+  :root .chats-compu > .chats-vacio .chats-conversacion-compu {
+    display: none;
+  }
+  :root .chats-lista-compu .chats-leyenda-compu {
+    padding: 20px 24px 8px;
+  }
+  :root .chats-lista-compu .chat-fila a {
+    padding-inline: 24px;
+  }
+  :root .chats-lista-compu .chat-fila + .chat-fila::before {
+    left: 0;
+  }
+  :root .chats-cabeza-compu {
+    padding: 18px 24px;
+    border-bottom: 1px solid var(--color-line);
+  }
+  :root .chats-cabeza-nombre {
+    font-size: var(--text-h3);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  /* El turno de la conversación, en una pastilla. */
+  :root .chats-cabeza-turno {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    margin-top: 4px;
+    padding: 0 11px;
+    border-radius: 999px;
+    background: var(--color-primary-tint);
+    color: var(--color-primary-text);
+    font-size: var(--text-caption);
+    font-weight: 600;
+    line-height: 28px;
+  }
+  :root .chats-conversacion-compu .chats-hilo {
+    padding: 22px 24px 8px;
+  }
+  :root .chats-envia-compu {
+    padding: 12px 24px 22px;
+    gap: 12px;
+  }
+  :root .chats-envia-compu .campo,
+  :root .chats-envia-compu button {
+    height: 52px;
+  }
+  :root .chats-envia-compu button {
+    padding-inline: 26px;
+  }
+
+  /* ── Editar perfil ── */
+  :root .encabezado-compu-acciones {
+    align-items: center;
+  }
+  :root .aviso-guardar-compu {
+    max-width: 320px;
+    font-size: var(--text-caption);
+    text-align: right;
+  }
+  :root .tarjeta-compu .tarjeta-compu-titulo {
+    margin-bottom: 4px;
+  }
+  /* Las dos columnas del formulario: las tarjetas apiladas, y la última se estira
+     para que las dos terminen a la misma altura. */
+  :root .perfil-columna-compu {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 20px;
+  }
+  :root .perfil-columna-compu > :last-child {
+    flex: 1;
+  }
+  :root .perfil-cv-compu {
+    display: flex;
+    flex-direction: column;
+  }
+  :root .perfil-cv-compu > div {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
+  :root .perfil-cv-compu .cv-soltar {
+    flex: 1;
+    justify-content: center;
+  }
+  :root .tarjeta-compu-toggle {
+    display: flex;
+    padding: 0;
+  }
+  :root .tarjeta-compu-toggle .tecla {
+    flex: 1;
+    min-height: 72px;
+    width: 100%;
+    padding: 0 24px;
+    border: 0;
+    border-radius: 20px;
+    background: transparent;
+  }
+  :root .tarjeta-compu-toggle .tecla > span:first-child {
+    font-size: 1rem;
+    color: var(--color-ink);
+  }
+  /* Provincia y barrio, uno debajo del otro: en 4 columnas el nombre se corta. */
+  /* A 1024 las 4 columnas miden ~305 px: el nombre largo de la provincia no entra con el relleno de siempre. */
+  :root .perfil-zona-compu select {
+    padding-left: 12px;
+    padding-right: 26px;
+    font-size: var(--text-caption);
+    text-overflow: ellipsis;
+  }
+  :root .perfil-zona-compu .ubicacion-campos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Datos del comercio: el logo a la izquierda y el nombre al lado. */
+  :root .perfil-nombre-compu {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 20px;
+  }
+  :root .perfil-ubicacion-compu .mapa-selector {
+    height: 300px;
+  }
+
+  /* ── Ajustes ── */
+  :root .ajustes-apariencia-compu .apariencia {
+    flex: 1;
+    gap: 8px;
+    padding: 8px;
+  }
+  :root .ajustes-apariencia-compu .apariencia > button {
+    justify-content: center;
+    gap: 8px;
+    font-size: var(--text-body);
+  }
+  :root .ajustes-cuenta-compu {
+    padding: 22px 8px 8px;
+  }
+  :root .ajustes-cuenta-compu .tarjeta-compu-titulo {
+    padding-inline: 16px;
+  }
+
+  /* ── Asistente ── */
+  :root .asistente-compu > div > .asistente-tarjeta-compu {
+    grid-column: 1 / span 8;
+    grid-row: 2;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+    background: var(--cielo-difuso-ancho);
+  }
+  :root .asistente-compu {
+    height: calc(100dvh - var(--chrome-top));
+  }
+  :root .asistente-compu h1 {
+    font-family: inherit;
+  }
+  :root .asistente-compu .asistente-cuerpo-compu {
+    min-height: 0;
+    margin: 0;
+    padding: 28px;
+  }
+  :root .asistente-compu .asistente-bienvenida {
+    max-width: 560px;
+    margin: 60px auto 0;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+    gap: 14px;
+  }
+  :root .asistente-compu .asistente-bienvenida p {
+    font-size: var(--text-fila);
+    line-height: 1.5;
+  }
+  :root .asistente-compu .asistente-glifo {
+    width: 48px;
+    height: 48px;
+  }
+  :root .asistente-compu .asistente-burbuja-usuario {
+    max-width: 70%;
+    padding: 11px 16px;
+    border-radius: 18px 18px 6px 18px;
+    background: var(--suave-elegido);
+    /* Sobre el degradé celeste hondo (`--suave-elegido`) la letra es blanca, como en el resto de la dirección suave; `--color-on-brand` hoy es casi negro y no se lee ahí. */
+    color: #ffffff;
+    font-size: var(--text-fila);
+  }
+  :root .asistente-compu .asistente-burbuja-respuesta {
+    max-width: 70%;
+    padding: 12px 16px;
+    border-radius: 18px 18px 18px 6px;
+    background: var(--color-card);
+    box-shadow: 0 0 0 1px var(--color-line);
+  }
+  :root .asistente-compu .asistente-burbuja-respuesta > p {
+    font-size: var(--text-fila);
+  }
+  :root .asistente-compu .asistente-pie-compu {
+    padding: 0 28px 24px;
+  }
+  :root .asistente-compu .asistente-campo-compu {
+    min-height: 84px;
+    padding: 14px 52px 14px 18px;
+    border-radius: 16px;
+    background: var(--color-card);
+    box-shadow: 0 0 0 1px var(--color-line);
+    font-size: var(--text-fila);
+  }
+  :root .asistente-compu .asistente-pedidos-compu {
+    grid-column: 9 / span 4;
+    grid-row: 2;
+    align-self: start;
+  }
+  :root .asistente-pedidos-compu ul {
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  :root .asistente-pedidos-compu li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 13px 0;
+    border-top: 1px solid var(--color-line);
+    font-size: var(--text-fila);
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  :root .asistente-pedidos-compu li:first-child {
+    border-top: 0;
+  }
+  :root .asistente-pedidos-compu li > span {
+    width: 8px;
+    height: 8px;
+    flex: none;
+    border-radius: 999px;
+    background: var(--color-primary-text);
+  }
+
+  /* ── Soporte ── */
+  :root .soporte-ticket.tarjeta-compu {
+    display: block;
+    padding: 22px 24px;
+    border: 1px solid var(--color-line);
+    border-radius: 20px;
+    background: var(--color-card);
+    box-shadow: var(--sombra-compu);
+  }
+  :root .soporte-ticket > div > p {
+    /* A 1024 la tarjeta mide ~305 px: el asunto baja de renglón en vez de cortarse. */
+    overflow: visible;
+    white-space: normal;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+    font-size: var(--text-h3);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  :root .soporte-ticket > p {
+    margin-top: 6px;
+    font-size: var(--text-body);
+  }
+  :root .soporte-conversacion-compu {
+    display: flex;
+    height: 100%;
+    flex-direction: column;
+  }
+  :root .soporte-referencia {
+    padding: 14px 0 0;
+    border-top: 1px solid var(--color-line);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  :root .soporte-abierto-por {
+    padding-top: 14px;
+    border-top: 1px solid var(--color-line);
   }
 }
 

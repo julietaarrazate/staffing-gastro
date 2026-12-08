@@ -62,8 +62,8 @@ export default function CoverPhotoUpload({
   }
 
   return (
-    <div>
-      <p className="text-sm font-medium text-ink/70">Foto del local</p>
+    <div className="lg:flex lg:flex-1 lg:flex-col">
+      <p className="tarjeta-compu-titulo text-sm font-medium text-ink/70">Foto del local</p>
       <p className="mt-0.5 text-xs text-ink-mute">
         El salón, la barra o la fachada. Es lo primero que ven los trabajadores de tu turno.
       </p>
@@ -73,7 +73,7 @@ export default function CoverPhotoUpload({
         onClick={pick}
         disabled={uploading}
         aria-label={value ? "Cambiar la foto del local" : "Subir una foto del local"}
-        className="relative mt-2 block aspect-video w-full overflow-hidden rounded-[var(--radius-card)] bg-surface ring-1 ring-line transition active:scale-[0.99] disabled:opacity-70"
+        className="relative mt-2 block aspect-video w-full overflow-hidden lg:aspect-auto lg:min-h-[260px] lg:flex-1 rounded-[var(--radius-card)] bg-surface ring-1 ring-line transition active:scale-[0.99] disabled:opacity-70"
       >
         {value ? (
           // eslint-disable-next-line @next/next/no-img-element -- URL de Cloudinary ya redimensionada (cldThumb)

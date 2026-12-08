@@ -201,14 +201,17 @@ test("en la compu (1440) las burbujas no pasan de 68ch y el campo queda en el pa
 });
 
 // ADR-0032: el cielo de franja, la hoja de la grilla y el alto de la ventana.
-test("en la compu (1440) el cielo va de borde a borde, la hoja alinea con la barra y la lista mide 380 px", async ({ page }) => {
+test("en la compu (1440) la hoja alinea con la barra y la lista es la tarjeta de 4 columnas", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await chats(page);
   await page.goto("/chats/s1");
   await expect(page.getByText("Sí, llego 19:45.")).toBeVisible();
+  // ADR-0033 (2026-12-08): el cielo de franja de borde a borde se fue: el encabezado de Chats
+  // es el de las tarjetas, sin fondo propio y en el marco de la grilla (48 → 1344 px), no de 0 → 1440.
   const cielo = (await page.locator(".app-cielo.cielo-franja").boundingBox())!;
-  expect(cielo.x).toBe(0);
-  expect(cielo.width).toBe(1440);
+  expect(cielo.x).toBe(48);
+  expect(cielo.width).toBe(1344);
+  expect(await page.locator(".app-cielo.cielo-franja").evaluate((e) => getComputedStyle(e).backgroundImage)).toBe("none");
   const hoja = (await page.locator(".chats-hoja").boundingBox())!;
   expect(hoja.x).toBe(48);
   expect(hoja.width).toBe(1344);
@@ -216,7 +219,8 @@ test("en la compu (1440) el cielo va de borde a borde, la hoja alinea con la bar
   const logo = (await page.locator("header a[href]").first().boundingBox())!;
   expect(Math.abs(logo.x - hoja.x)).toBeLessThanOrEqual(2);
   const aside = (await page.locator(".chats-hoja > aside").boundingBox())!;
-  expect(aside.width).toBeLessThanOrEqual(381);
+  // ADR-0033: 4 de 12 columnas de la grilla (a 1440: (1344 - 11 × 20) / 12 × 4 + 3 × 20 = 435 px), ya no 380.
+  expect(Math.abs(aside.width - 435)).toBeLessThanOrEqual(1);
   // La página no se desplaza: se desplazan la lista y los mensajes.
   expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);

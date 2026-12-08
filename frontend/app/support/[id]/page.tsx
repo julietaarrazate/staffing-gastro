@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { SubpaginaSuave } from "@/components/profile/ProfileParts";
 import { useRequireAuth } from "@/lib/use-require-auth";
+import { useEsCompu } from "@/lib/use-es-compu";
 import { useIdempotencyKeys } from "@/lib/idempotency";
 import Link from "next/link";
 import { SupportTicketDetail, TicketSuggestion, TICKET_CATEGORY_LABELS } from "@/lib/types";
@@ -22,6 +23,7 @@ const ROLE_LABELS: Record<string, string> = {
 export default function SupportTicketPage() {
   const { token, user } = useRequireAuth();
   const toast = useToast();
+  const compu = useEsCompu();
   const params = useParams<{ id: string }>();
   const [ticket, setTicket] = useState<SupportTicketDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -134,7 +136,7 @@ export default function SupportTicketPage() {
 
   if (loading) {
     return (
-      <SubpaginaSuave title="Soporte" volver={volver} lectura>
+      <SubpaginaSuave title="Soporte" volver={volver} lectura tarjetas>
         <CardSkeletons />
       </SubpaginaSuave>
     );
@@ -142,7 +144,7 @@ export default function SupportTicketPage() {
 
   if (error || !ticket) {
     return (
-      <SubpaginaSuave title="Soporte" volver={volver} lectura>
+      <SubpaginaSuave title="Soporte" volver={volver} lectura tarjetas>
         <ErrorBanner message={error ?? "Ticket no encontrado"} onRetry={load} />
       </SubpaginaSuave>
     );
@@ -152,14 +154,20 @@ export default function SupportTicketPage() {
 
   const datos = (
     <>
+      {/* ADR-0033: el título de la tarjeta, sólo desde `lg` (en el celular y la
+          tablet los datos son una franja sin título). */}
+      <h2 className="tarjeta-compu-titulo hidden lg:mb-3.5 lg:block">Datos del ticket</h2>
       <div className="flex justify-end lg:justify-start">
-        <Badge tone={isClosed ? "neutral" : "secondary"}>
+        <Badge
+          tone={isClosed ? "neutral" : "secondary"}
+          className={isClosed ? "pastilla-compu" : "pastilla-compu pastilla-compu-ok"}
+        >
           {isClosed ? "Cerrado" : "Abierto"}
         </Badge>
       </div>
 
       {isAdmin && ticket.opened_by && (
-        <p className="mt-3 text-sm text-ink-soft">
+        <p className="soporte-abierto-por mt-3 text-sm text-ink-soft">
           Abierto por{" "}
           <Link
             href={`/admin/personas/${ticket.opened_by.user_id}`}
@@ -174,7 +182,7 @@ export default function SupportTicketPage() {
       {(ticket.references?.shift || ticket.references?.company) && (
         <div
           data-testid="ticket-reference"
-          className="mt-3 rounded-[var(--radius-card)] bg-surface px-4 py-3 text-sm ring-1 ring-line"
+          className="soporte-referencia mt-3 rounded-[var(--radius-card)] bg-surface px-4 py-3 text-sm ring-1 ring-line"
         >
           {ticket.references.shift && (
             <p className="text-ink/70">
@@ -224,13 +232,32 @@ export default function SupportTicketPage() {
           )}
         </div>
       )}
+
+      {/* ADR-0033: desde `lg`, «Cerrar ticket» va al pie de «Datos del ticket»
+          (en el celular y la tablet sigue junto a «Enviar»). */}
+      {compu && !isClosed && (
+        <div className="mt-auto pt-5">
+          <Button
+            type="button"
+            variant="surface"
+            className="boton-compu boton-compu-sec w-full"
+            onClick={() => setConfirmClose(true)}
+            loading={closing}
+          >
+            Cerrar ticket
+          </Button>
+        </div>
+      )}
     </>
   );
 
   return (
     // Con la dirección suave (ADR-0028, 2026-11-21): el asunto es el título
     // sobre el cielo, con la vuelta a la lista; la conversación va en la hoja.
-    <SubpaginaSuave title={ticket.subject} bajada={TICKET_CATEGORY_LABELS[ticket.category]} volver={volver} lectura datos={datos} datosLabel="Datos del ticket">
+    // ADR-0033 (2026-12-08, maqueta `compu-tarjetas/soporte-ticket.html`): desde
+    // `lg`, la conversación (8 columnas) y «Datos del ticket» (4) en dos tarjetas.
+    <SubpaginaSuave title={ticket.subject} bajada={TICKET_CATEGORY_LABELS[ticket.category]} volver={volver} lectura tarjetas datos={datos} datosLabel="Datos del ticket">
+      <div className="tarjeta-compu soporte-conversacion-compu">
       <div className="mt-5 space-y-3 md:mt-4 lg:mt-0">
         {ticket.messages.map((m) => {
           const isMine = m.sender_user_id === user?.id;
@@ -243,7 +270,7 @@ export default function SupportTicketPage() {
       </div>
 
       {!isClosed || isAdmin ? (
-        <form onSubmit={sendReply} className="mt-5 flex flex-col gap-2.5">
+        <form onSubmit={sendReply} className="mt-5 flex flex-col gap-2.5 lg:mt-auto lg:pt-5">
           {isAdmin && (
             <div className="rounded-[var(--radius-card)] bg-surface p-3.5 ring-1 ring-line">
               <div className="flex items-center justify-between gap-2">
@@ -294,16 +321,27 @@ export default function SupportTicketPage() {
             className="campo w-full px-4 py-3 text-body text-ink outline-none"
           />
           <div className="flex gap-2">
-            <Button type="submit" loading={sending} disabled={!reply.trim()}>
+            <Button
+              type="submit"
+              className="boton-compu boton-compu-ambar"
+              loading={sending}
+              disabled={!reply.trim()}
+            >
               Enviar
             </Button>
-            {!isClosed && (
+            {!isClosed && !compu && (
               <Button type="button" variant="surface" onClick={() => setConfirmClose(true)} loading={closing}>
                 Cerrar ticket
               </Button>
             )}
             {isClosed && isAdmin && (
-              <Button type="button" variant="surface" onClick={reopenTicket} loading={reopening}>
+              <Button
+                type="button"
+                variant="surface"
+                className="boton-compu boton-compu-sec"
+                onClick={reopenTicket}
+                loading={reopening}
+              >
                 Reabrir
               </Button>
             )}
@@ -314,6 +352,7 @@ export default function SupportTicketPage() {
           Este ticket está cerrado. Si necesitás algo más, abrí uno nuevo.
         </p>
       )}
+      </div>
       <Modal open={confirmClose} onClose={() => setConfirmClose(false)} title="¿Cerrar este ticket?">
         <p className="text-sm text-ink-soft">
           {isAdmin

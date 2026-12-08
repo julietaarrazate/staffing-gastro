@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import WorkerProfileForm from "@/components/WorkerProfileForm";
 import CompanyProfileForm from "@/components/CompanyProfileForm";
@@ -17,6 +17,9 @@ import { Skeleton } from "@/components/ui";
 export default function EditProfilePage() {
   const { user, loading } = useRequireAuth();
   const router = useRouter();
+  // ADR-0033: desde `lg`, «Guardar cambios» va en el encabezado de la pantalla;
+  // el formulario lo pone en este lugar.
+  const [acciones, setAcciones] = useState<HTMLDivElement | null>(null);
 
   // Un admin no tiene perfil de trabajador ni de comercio: el formulario del
   // comercio le daría 403 ("Permisos insuficientes").
@@ -26,7 +29,7 @@ export default function EditProfilePage() {
 
   if (loading || !user) {
     return (
-      <SubpaginaSuave formulario title="">
+      <SubpaginaSuave formulario tarjetas title="">
         <div aria-hidden>
           <Skeleton className="h-24 w-full" />
           <Skeleton className="mt-5 h-64 w-full" />
@@ -41,8 +44,19 @@ export default function EditProfilePage() {
     // La dirección suave (ADR-0028, 2026-11-20): el cielo corto con la vuelta
     // y el título, y el formulario directo sobre la hoja (antes, una tarjeta
     // con filete sobre el lienzo).
-    <SubpaginaSuave formulario title={isWorker ? "Editar perfil" : "Datos del comercio"}>
-      {isWorker ? <WorkerProfileForm /> : user.role === "employer" ? <CompanyProfileForm /> : null}
+    // ADR-0033 (2026-12-08): desde `lg`, el lienzo con el encabezado de una fila
+    // («Guardar cambios» a la derecha) y el formulario en tarjetas.
+    <SubpaginaSuave
+      formulario
+      tarjetas
+      title={isWorker ? "Editar perfil" : "Datos del comercio"}
+      cola={<div ref={setAcciones} className="encabezado-compu-acciones items-center" />}
+    >
+      {isWorker ? (
+        <WorkerProfileForm encabezado={acciones} />
+      ) : user.role === "employer" ? (
+        <CompanyProfileForm encabezado={acciones} />
+      ) : null}
     </SubpaginaSuave>
   );
 }

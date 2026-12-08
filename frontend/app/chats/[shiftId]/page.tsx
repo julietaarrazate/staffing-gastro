@@ -187,7 +187,7 @@ export default function ConversationPage() {
           botón de vidrio; en la compu la lista ya queda fija al costado (ver
           layout.tsx), así que va sobre la hoja, sin vuelta y con una raya
           debajo (`.cielo-celular` apaga el cielo desde `md`). */}
-      <div className="app-cielo cielo-limpio cielo-celular flex shrink-0 items-center gap-3 px-4 pb-10 pt-3 md:border-b md:border-line md:px-5 md:py-3.5">
+      <div className="chats-cabeza-compu app-cielo cielo-limpio cielo-celular flex shrink-0 items-center gap-3 px-4 pb-10 pt-3 md:border-b md:border-line md:px-5 md:py-3.5">
         <Link
           href="/chats"
           aria-label="Volver a mensajes"
@@ -199,10 +199,10 @@ export default function ConversationPage() {
           <>
             <Avatar src={conversation.photo} name={conversation.name} size="md" cielo />
             <div className="min-w-0">
-              <p className="truncate text-h3 font-extrabold leading-tight">
+              <p className="chats-cabeza-nombre truncate text-h3 font-extrabold leading-tight">
                 {conversation.name}
               </p>
-              <p className="mt-0.5 truncate text-caption font-semibold">{conversation.title}</p>
+              <p className="chats-cabeza-turno mt-0.5 truncate text-caption font-semibold">{conversation.title}</p>
             </div>
           </>
         )}
@@ -268,7 +268,7 @@ export default function ConversationPage() {
         {/* Donde se escribe: el campo con relleno y «Enviar», la única acción
             (el único ámbar de la pantalla). */}
         {!unavailable && (
-          <form onSubmit={send} className="flex gap-2 px-4 pb-3 pt-2.5 md:px-5 md:pb-4">
+          <form onSubmit={send} className="chats-envia-compu flex gap-2 px-4 pb-3 pt-2.5 md:px-5 md:pb-4">
             <input
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
@@ -280,7 +280,7 @@ export default function ConversationPage() {
             <button
               type="submit"
               disabled={sending || !draft.trim()}
-              className="boton-relieve flex h-12 shrink-0 items-center justify-center bg-primary px-5 text-sm font-bold text-night hover:bg-primary-strong disabled:bg-surface disabled:text-ink-mute"
+              className="boton-relieve boton-compu boton-compu-ambar flex h-12 shrink-0 items-center justify-center bg-primary px-5 text-sm font-bold text-night hover:bg-primary-strong disabled:bg-surface disabled:text-ink-mute"
             >
               Enviar
             </button>

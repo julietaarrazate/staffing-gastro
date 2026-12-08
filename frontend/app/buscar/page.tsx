@@ -20,13 +20,17 @@ import {
   WorkerSkill,
 } from "@/lib/types";
 import {
+  CurrentLocation,
   distanceOf,
   getStoredLocation,
   sortByDistance,
 } from "@/lib/current-location";
+import { filtrarTurnos, hayFiltros, SIN_FILTROS, type FiltrosMapa } from "@/lib/map/filtros-mapa";
 import { sortByBestPay } from "@/lib/pay";
 import { FlameIcon, StarIcon } from "@/components/icons";
 import OportunidadFila from "@/components/worker/OportunidadFila";
+import LocationBar from "@/components/worker/LocationBar";
+import FiltrosMapaChips, { SinResultadosPorFiltro } from "@/components/worker/FiltrosMapa";
 import { avisoPostulacion, useConfirmarPuedoIr } from "@/components/worker/ConfirmarPuedoIr";
 import { SKILL_ACCENT } from "@/lib/skill-style";
 import { EmptyState, ErrorState, NubesCielo, Skeleton, useToast } from "@/components/ui";
@@ -107,7 +111,7 @@ const MapaLateral = memo(function MapaLateral({
     <aside
       aria-label="Mapa de turnos"
       data-testid="buscar-mapa"
-      className="buscar-mapa-lateral relative overflow-hidden"
+      className="buscar-mapa-lateral absolute inset-0 overflow-hidden"
     >
       <ShiftMap shifts={shifts} center={center} activeId={id} onSelect={onSelect} followActive={seguir} sinOrigen={sinOrigen} />
     </aside>
@@ -165,6 +169,14 @@ export default function BuscarPage() {
   const [urgentOnly, setUrgentOnly] = useState(false);
   const [sort, setSort] = useState<"nearby" | "pay">("nearby");
   const { keyFor, clear: clearIdempotencyKey } = useIdempotencyKeys();
+  // Los chips de `/map` («Hoy», «Mañana», «Fin de semana», «Paga más»): en la
+  // compu, donde `/map` y `/buscar` son la misma pantalla, filtran acá en el
+  // cliente lo ya cargado. En el celular y la tablet no hay chips y quedan sin filtro.
+  const [filtrosMapa, setFiltrosMapa] = useState<FiltrosMapa>(SIN_FILTROS);
+  // «Estoy acá» (la ubicación de esta pestaña, que no sale del dispositivo): desde
+  // dónde se miden y se ordenan los turnos; sin ella, la zona del perfil.
+  const [here, setHere] = useState<CurrentLocation | null>(null);
+  useEffect(() => setHere(getStoredLocation()), []);
   // En la compu, el mapa al lado: el turno resaltado (por el pin o por pasar el
   // mouse sobre su fila) y si la cámara lo acompaña (sólo cuando se toca un pin).
   const esCompu = useEsCompu();
@@ -275,9 +287,8 @@ export default function BuscarPage() {
     }
   }
 
-  const stored = getStoredLocation();
-  const originLat = stored?.latitude ?? profile?.latitude ?? null;
-  const originLng = stored?.longitude ?? profile?.longitude ?? null;
+  const originLat = here?.latitude ?? profile?.latitude ?? null;
+  const originLng = here?.longitude ?? profile?.longitude ?? null;
   const origin = useMemo<[number, number] | null>(
     () => (originLat != null && originLng != null ? [originLat, originLng] : null),
     [originLat, originLng]
@@ -285,8 +296,13 @@ export default function BuscarPage() {
   const sortedShifts = useMemo(() => {
     const byDistance = sortByDistance(shifts, origin);
     const sorted = sort === "pay" ? sortByBestPay(byDistance) : byDistance;
-    return urgentOnly ? sorted.filter((s) => s.urgent) : sorted;
-  }, [shifts, origin, sort, urgentOnly]);
+    return filtrarTurnos(urgentOnly ? sorted.filter((s) => s.urgent) : sorted, filtrosMapa);
+  }, [shifts, origin, sort, urgentOnly, filtrosMapa]);
+  // Con algún filtro puesto (chips de día, «Urgentes» o un puesto) y la lista en
+  // cero, en la compu no es «no hay turnos»: es una línea con la salida, que
+  // quita todos los filtros. En el celular y la tablet sigue el aviso de siempre.
+  const hayFiltrosPuestos = hayFiltros(filtrosMapa) || urgentOnly || skill !== "";
+  const sinResultadosPorChips = esCompu && !loading && !error && sortedShifts.length === 0 && hayFiltrosPuestos;
   // Si cambia la lista (filtro, orden, turnos nuevos) o se pasa a celular, se
   // suelta el resaltado: su fila puede haber desaparecido y el pin quedaría
   // activo sin fila marcada.
@@ -315,184 +331,228 @@ export default function BuscarPage() {
     if (!resaltado.hoverBloqueado()) resaltado.poner(id, false);
   };
 
-  return (
-    <div className="estilo-suave mapa-pantalla mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))] md:max-w-5xl md:px-4 md:pt-4 lg:h-[calc(100dvh-var(--chrome-top))] lg:min-h-0 lg:max-w-none lg:flex-row lg:overflow-hidden lg:p-0">
-      {/* En la compu (desde `lg`, ADR-0032, 2026-11-30) la pantalla es el mapa
-          de borde a borde con la lista fija a la izquierda, de 460 px: el cielo
-          con el título, los filtros en un renglón y los turnos. En el celular y
-          la tablet, esta columna es la pantalla entera, como siempre. */}
-      <div className="flex flex-1 flex-col lg:relative lg:z-10 lg:w-(--app-lista-mapa) lg:flex-none lg:overflow-y-auto lg:overscroll-contain lg:border-r lg:border-line lg:bg-card">
-      {/* El cielo corto: el título y la frase. Los rubros van en la hoja. La
-          hoja sube 28 px encima. */}
-      <div className="app-cielo cielo-limpio shrink-0 px-4 pb-10 pt-5 md:rounded-t-[28px] md:px-6 md:pt-6 lg:rounded-none lg:pt-5">
-        <NubesCielo nubes={[{ forma: "a", ancho: 250, pos: { right: -100, top: -66 } }]} />
-        {/* El título y, a su lado, el conmutador Lista / Mapa. En la compu
-            (desde `lg`) no va: el mapa ya está al lado de la lista (Julieta,
-            2026-11-24). `!` porque `.conmutador` pone su propio `display`. */}
-        <div className="flex items-start justify-between gap-3">
-          <h1 className="titulo-pantalla min-w-0 break-words">Buscar turnos</h1>
-          <ListaMapa actual="lista" className="shrink-0 lg:hidden!" />
-        </div>
-        <p className="mt-1 text-sm">Todos los turnos abiertos, también los que no son de tu puesto.</p>
-      </div>
+  // Los pedazos que comparten el celular, la tablet y la compu: los mismos
+  // manejadores, los mismos filtros y la misma lista; cambia dónde se ponen.
+  const selectPuesto = (
+    <label className="buscar-puesto-compu min-w-0">
+      <span className="sr-only">Filtrar por puesto</span>
+      <select
+        data-testid="buscar-puesto"
+        value={skill}
+        onChange={(e) => setSkill(e.target.value as WorkerSkill | "")}
+        className={`campo buscar-puesto h-11 w-full rounded-full pl-3.5 text-caption font-semibold ${skill ? "buscar-puesto-elegido" : "text-ink"}`}
+      >
+        {/* Sin elegir dice «Puesto», como el nombre del filtro; los rubros, con
+            el nombre corto de las teclas («Personal de eventos» no entra). */}
+        <option value="">Puesto</option>
+        {WORKER_SKILLS.map((sk) => (
+          <option key={sk} value={sk}>
+            {NOMBRE_CORTO[sk]}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  const chipUrgentes = (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={urgentOnly}
+      onClick={() => setUrgentOnly((v) => !v)}
+      className={chipClass(urgentOnly)}
+    >
+      <FlameIcon size={14} className="chip-icono-ambar" /> Urgentes
+    </button>
+  );
+  const chipMejoresPagos = (
+    <button
+      type="button"
+      aria-pressed={sort === "pay"}
+      onClick={() => setSort((v) => (v === "pay" ? "nearby" : "pay"))}
+      className={chipClass(sort === "pay")}
+    >
+      <StarIcon size={14} filled className="chip-icono-ambar" /> Mejores pagos
+    </button>
+  );
+  const quitarChips = () => {
+    setFiltrosMapa(SIN_FILTROS);
+    setUrgentOnly(false);
+    setSkill("");
+  };
 
-      <div className="hoja -mt-7 flex-1 shrink-0 px-4 pb-8 pt-5 md:px-6 lg:rounded-b-none!">
-        {/* Los filtros. En la compu (desde `lg`) van en un solo renglón: los
-            diez rubros pasan a un desplegable «Puesto» al lado de «Urgentes» y
-            «Mejores pagos» (ADR-0032; en dos filas de teclas se veía como un
-            celular agrandado, Julieta, 2026-11-26). */}
-        <div className="buscar-filtros min-w-0">
-        {/* Accesos por rubro: una tecla suave con el ícono y el nombre corto de
-            cada rubro. Tocar una filtra; tocarla de nuevo la suelta (no hay
-            «Todos»). Un carril que se desliza en el celular; en la compu, donde
-            no hay cómo deslizarlo, bajan de renglón. */}
-        <div
-          role="group"
-          aria-label="Rubro"
-          data-testid="buscar-rubros"
-          className="no-scrollbar -mx-4 flex gap-2.5 overflow-x-auto scroll-px-4 px-4 pb-3 pt-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0 lg:hidden"
-        >
-          {WORKER_SKILLS.map((sk) => {
-            const { Icon } = SKILL_ACCENT[sk];
-            const elegido = skill === sk;
-            return (
-              <button
-                key={sk}
-                type="button"
-                aria-pressed={elegido}
-                aria-label={SKILL_LABELS[sk]}
-                onClick={() => setSkill(elegido ? "" : sk)}
-                className="tecla-rubro"
-              >
-                <span aria-hidden className="tecla-rubro-icono">
-                  <Icon size={22} />
-                </span>
-                <span aria-hidden className="tecla-rubro-nombre">
-                  {NOMBRE_CORTO[sk]}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="buscar-chips no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-1 md:-mx-6 md:px-6">
-          <label className="hidden min-w-0 flex-1 lg:block">
-            <span className="sr-only">Filtrar por puesto</span>
-            <select
-              data-testid="buscar-puesto"
-              value={skill}
-              onChange={(e) => setSkill(e.target.value as WorkerSkill | "")}
-              className={`campo buscar-puesto h-11 w-full rounded-full pl-3.5 text-caption font-semibold ${skill ? "buscar-puesto-elegido" : "text-ink"}`}
-            >
-              {/* Sin elegir dice «Puesto», como el nombre del filtro; los
-                  rubros, con el nombre corto de las teclas: «Todos los
-                  puestos» o «Personal de eventos» no entran al lado de los
-                  dos chips en 460 px. */}
-              <option value="">Puesto</option>
-              {WORKER_SKILLS.map((sk) => (
-                <option key={sk} value={sk}>
-                  {NOMBRE_CORTO[sk]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={urgentOnly}
-            onClick={() => setUrgentOnly((v) => !v)}
-            className={chipClass(urgentOnly)}
-          >
-            <FlameIcon size={14} className="chip-icono-ambar" /> Urgentes
-          </button>
-          <button
-            type="button"
-            aria-pressed={sort === "pay"}
-            onClick={() => setSort((v) => (v === "pay" ? "nearby" : "pay"))}
-            className={chipClass(sort === "pay")}
-          >
-            <StarIcon size={14} filled className="chip-icono-ambar" /> Mejores pagos
-          </button>
-        </div>
-
-        </div>
-
-        <div className="min-w-0">
-        <div className="mt-4">
-          {loading ? (
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              {Array.from({ length: 6 }, (_, i) => (
-                <Skeleton key={i} className="h-[156px] w-full rounded-[18px]" />
-              ))}
-            </div>
-          ) : error ? (
-            <ErrorState onRetry={() => load()} />
-          ) : sortedShifts.length === 0 ? (
-            <EmptyState
-              icon={<EmptyFeedIllustration color="var(--color-primary)" />}
-              title={urgentOnly ? "No hay turnos urgentes ahora" : "No hay turnos en este rubro"}
-              subtitle={
-                urgentOnly
-                  ? "Sacá el filtro para ver el resto de las oportunidades."
-                  : "Probá con otra categoría o volvé más tarde."
+  const filas = (
+    <>
+      <p data-testid="buscar-resumen" className="mb-3 text-caption font-medium text-ink-soft">
+        {resumen(sortedShifts.length, { urgentes: urgentOnly, porPago: sort === "pay", conOrigen: origin !== null })}
+      </p>
+      {/* Cada turno es una fila suave con el pago en grande. Un solo ámbar por
+          pantalla: «Postularme» va en ámbar en el primero de la lista y quieto
+          en los demás (como «Elegir» en Candidatos); en la compu, en el
+          resaltado o, sin resaltar, en el primero (lo pone el CSS). */}
+      <div
+        ref={listaRef}
+        className={esCompu ? "lista-buscar-compu" : "grid grid-cols-1 gap-3 md:grid-cols-2"}
+        onMouseLeave={esCompu ? () => resaltado.poner(null, false) : undefined}
+        onBlurCapture={
+          esCompu
+            ? (e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) resaltado.poner(null, false);
               }
+            : undefined
+        }
+      >
+        {sortedShifts.map((shift, i) => (
+          <div
+            key={shift.id}
+            data-turno-id={shift.id}
+            onMouseEnter={esCompu ? () => resaltarFila(shift.id) : undefined}
+            onFocusCapture={esCompu ? () => resaltarFila(shift.id) : undefined}
+            className="fila-buscar-celda"
+          >
+            <OportunidadFila
+              shift={shift}
+              distanceKm={distanceOf(shift, origin)}
+              destacado={i === 0}
+              compu={esCompu}
+              applying={decidingId === shift.id}
+              onApply={() => handleDecide(shift, "like")}
+              onPass={() => handleDecide(shift, "pass")}
             />
-          ) : (
-            <>
-              <p data-testid="buscar-resumen" className="mb-3 text-caption font-medium text-ink-soft">
-                {resumen(sortedShifts.length, { urgentes: urgentOnly, porPago: sort === "pay", conOrigen: origin !== null })}
-              </p>
-              {/* Cada turno es una fila suave con el pago en grande. Un solo
-                  ámbar por pantalla: «Postularme» va en ámbar en el primero de
-                  la lista y quieto en los demás (como «Elegir» en Candidatos). */}
-              <div
-                ref={listaRef}
-                className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-1"
-                onMouseLeave={esCompu ? () => resaltado.poner(null, false) : undefined}
-                onBlurCapture={
-                  esCompu
-                    ? (e) => {
-                        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) resaltado.poner(null, false);
-                      }
-                    : undefined
-                }
-              >
-                {sortedShifts.map((shift, i) => (
-                  <div
-                    key={shift.id}
-                    data-turno-id={shift.id}
-                    onMouseEnter={esCompu ? () => resaltarFila(shift.id) : undefined}
-                    onFocusCapture={esCompu ? () => resaltarFila(shift.id) : undefined}
-                    className="fila-buscar-celda"
-                  >
-                    <OportunidadFila
-                      shift={shift}
-                      distanceKm={distanceOf(shift, origin)}
-                      destacado={i === 0}
-                      applying={decidingId === shift.id}
-                      onApply={() => handleDecide(shift, "like")}
-                      onPass={() => handleDecide(shift, "pass")}
-                    />
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-        </div>
-        {dialogo}
-
+          </div>
+        ))}
       </div>
-      </div>
+    </>
+  );
+  const listaOEstado = loading ? (
+    <div className={esCompu ? "grid grid-cols-1 gap-3" : "grid grid-cols-1 gap-3 md:grid-cols-2"}>
+      {Array.from({ length: 6 }, (_, i) => (
+        <Skeleton key={i} className={`${esCompu ? "h-[124px]" : "h-[156px]"} w-full rounded-[18px]`} />
+      ))}
+    </div>
+  ) : error ? (
+    <ErrorState onRetry={() => load()} />
+  ) : sinResultadosPorChips ? (
+    <SinResultadosPorFiltro onQuitar={quitarChips} />
+  ) : sortedShifts.length === 0 ? (
+    <EmptyState
+      icon={<EmptyFeedIllustration color="var(--color-primary)" />}
+      title={urgentOnly ? "No hay turnos urgentes ahora" : "No hay turnos en este rubro"}
+      subtitle={
+        urgentOnly
+          ? "Sacá el filtro para ver el resto de las oportunidades."
+          : "Probá con otra categoría o volvé más tarde."
+      }
+    />
+  ) : (
+    filas
+  );
 
-      {/* En la compu, el mapa al lado de la lista, de borde a borde (ADR-0032):
-          los turnos con su pago en el pin; tocar un pin resalta su fila. En el
-          celular y la tablet no se monta. */}
-      {esCompu && (
-        <div className="min-w-0 flex-1">
+  // ADR-0033 (2026-12-08, maqueta `compu-tarjetas/buscar-trabajador.html`; decisión
+  // de Julieta: en la compu `/buscar` y `/map` son una sola pantalla). Desde `lg`
+  // es el lienzo con el encabezado arriba y dos tarjetas (4 + 8 columnas) que
+  // llenan el alto: a la izquierda los filtros con la lista, a la derecha el
+  // mapa. Es todo lo que hacía `/map` en la compu (los chips de día, «Paga más»,
+  // la sincronía lista y pines, «Estoy acá») más lo de `/buscar` (el puesto, las
+  // acciones de cada turno). Celular y tablet, abajo, como siempre.
+  if (esCompu) {
+    return (
+      <div className="estilo-suave mapa-pantalla bajo-barra-hoja buscar-compu buscar-trabajador-compu lienzo-compu grid h-[calc(100dvh-var(--chrome-top))] grid-cols-12 grid-rows-[auto_minmax(0,1fr)] overflow-hidden">
+        <div className="app-cielo cielo-limpio cielo-compu cielo-compu-solo col-span-12 mb-5!">
+          <h1 className="titulo-pantalla encabezado-compu-titulo break-words">Buscar turnos</h1>
+          <div>
+            <LocationBar
+              current={here}
+              profileCity={profile?.city ?? null}
+              onChange={setHere}
+              cantidad={loading || error ? null : sortedShifts.length}
+            />
+          </div>
+        </div>
+        <div className="buscar-tarjeta-compu tarjeta-compu col-span-5 min-[1440px]:col-span-4 flex min-h-0 flex-col overflow-hidden">
+          <div className="buscar-filtros-compu shrink-0 min-w-0">
+            <div className="buscar-chips flex flex-wrap items-center gap-2">
+              {selectPuesto}
+              {chipUrgentes}
+              {chipMejoresPagos}
+            </div>
+            {!loading && shifts.length > 0 && (
+              <FiltrosMapaChips variante="panel" filtros={filtrosMapa} onChange={setFiltrosMapa} />
+            )}
+          </div>
+          <div data-testid="buscar-lista" className="buscar-lista-compu min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            {listaOEstado}
+          </div>
+          {dialogo}
+        </div>
+        <div className="buscar-mapa tarjeta-compu tarjeta-compu-mapa relative col-span-7 min-[1440px]:col-span-8 min-h-0 overflow-hidden">
           <MapaLateral shifts={sortedShifts} center={centro} sinOrigen={origin === null} store={resaltado} onSelect={elegirEnMapa} />
         </div>
-      )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="estilo-suave mapa-pantalla mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))] md:max-w-5xl md:px-4 md:pt-4">
+      <div className="flex flex-1 flex-col">
+        {/* El cielo corto: el título y la frase. Los rubros van en la hoja. La
+            hoja sube 28 px encima. */}
+        <div className="app-cielo cielo-limpio shrink-0 px-4 pb-10 pt-5 md:rounded-t-[28px] md:px-6 md:pt-6">
+          <NubesCielo nubes={[{ forma: "a", ancho: 250, pos: { right: -100, top: -66 } }]} />
+          {/* El título y, a su lado, el conmutador Lista / Mapa. */}
+          <div className="flex items-start justify-between gap-3">
+            <h1 className="titulo-pantalla min-w-0 break-words">Buscar turnos</h1>
+            <ListaMapa actual="lista" className="shrink-0" />
+          </div>
+          <p className="mt-1 text-sm">Todos los turnos abiertos, también los que no son de tu puesto.</p>
+        </div>
+
+        <div className="hoja -mt-7 flex-1 shrink-0 px-4 pb-8 pt-5 md:px-6">
+          <div className="buscar-filtros min-w-0">
+            {/* Accesos por rubro: una tecla suave con el ícono y el nombre corto
+                de cada rubro. Tocar una filtra; tocarla de nuevo la suelta (no
+                hay «Todos»). Un carril que se desliza en el celular; en la
+                tablet, donde no hay cómo deslizarlo, bajan de renglón. */}
+            <div
+              role="group"
+              aria-label="Rubro"
+              data-testid="buscar-rubros"
+              className="no-scrollbar -mx-4 flex gap-2.5 overflow-x-auto scroll-px-4 px-4 pb-3 pt-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0"
+            >
+              {WORKER_SKILLS.map((sk) => {
+                const { Icon } = SKILL_ACCENT[sk];
+                const elegido = skill === sk;
+                return (
+                  <button
+                    key={sk}
+                    type="button"
+                    aria-pressed={elegido}
+                    aria-label={SKILL_LABELS[sk]}
+                    onClick={() => setSkill(elegido ? "" : sk)}
+                    className="tecla-rubro"
+                  >
+                    <span aria-hidden className="tecla-rubro-icono">
+                      <Icon size={22} />
+                    </span>
+                    <span aria-hidden className="tecla-rubro-nombre">
+                      {NOMBRE_CORTO[sk]}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="buscar-chips no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-1 md:-mx-6 md:px-6">
+              {chipUrgentes}
+              {chipMejoresPagos}
+            </div>
+          </div>
+
+          <div className="min-w-0">
+            <div className="mt-4">{listaOEstado}</div>
+          </div>
+          {dialogo}
+        </div>
+      </div>
     </div>
   );
 }

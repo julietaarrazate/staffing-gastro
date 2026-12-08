@@ -110,7 +110,7 @@ export default function CvUpload({
       {/* No es un `<label>`: abajo hay un dropzone/archivo adjunto o un
           campo de texto alternativo, no un único control fijo asociable —
           jsx-a11y/label-has-associated-control, TECH_DEBT.md F4. */}
-      <p className="block text-sm font-medium text-ink/70">CV</p>
+      <p className="tarjeta-compu-titulo block text-sm font-medium text-ink/70">CV</p>
       <p className="cv-ayuda mt-0.5 text-xs text-ink-mute">
         Opcional. Un CV le da más seguridad al comercio a la hora de elegir.
       </p>
