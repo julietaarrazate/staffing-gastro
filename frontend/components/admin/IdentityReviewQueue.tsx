@@ -140,9 +140,9 @@ function isBusiness(claim: PendingClaim): boolean {
   return claim.claim_type === BUSINESS_CLAIM_TYPE;
 }
 
-function ReviewCardSkeleton() {
+function ReviewCardSkeleton({ compu }: { compu: boolean }) {
   return (
-    <div className="tarjeta-suave tarjeta-compu admin-c6 p-5" aria-hidden>
+    <div className={compu ? "tarjeta-compu admin-c6" : "tarjeta-suave p-5"} aria-hidden>
       <div className="flex items-center gap-3">
         <Skeleton className="h-11 w-11 rounded-full" />
         <Skeleton className="h-4 w-1/3" />
@@ -210,8 +210,8 @@ export default function IdentityReviewQueue() {
   if (loading) {
     return (
       <div className={grilla}>
-        <ReviewCardSkeleton />
-        <ReviewCardSkeleton />
+        <ReviewCardSkeleton compu={compu} />
+        <ReviewCardSkeleton compu={compu} />
       </div>
     );
   }
