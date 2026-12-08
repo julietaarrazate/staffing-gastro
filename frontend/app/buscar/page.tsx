@@ -468,7 +468,7 @@ export default function BuscarPage() {
             />
           </div>
         </div>
-        <div className="buscar-tarjeta-compu tarjeta-compu col-span-5 min-[1280px]:col-span-4 flex min-h-0 flex-col overflow-hidden">
+        <div className="buscar-tarjeta-compu tarjeta-compu col-span-5 min-[1440px]:col-span-4 flex min-h-0 flex-col overflow-hidden">
           <div className="buscar-filtros-compu shrink-0 min-w-0">
             <div className="buscar-chips flex flex-wrap items-center gap-2">
               {selectPuesto}
@@ -484,7 +484,7 @@ export default function BuscarPage() {
           </div>
           {dialogo}
         </div>
-        <div className="buscar-mapa tarjeta-compu tarjeta-compu-mapa relative col-span-7 min-[1280px]:col-span-8 min-h-0 overflow-hidden">
+        <div className="buscar-mapa tarjeta-compu tarjeta-compu-mapa relative col-span-7 min-[1440px]:col-span-8 min-h-0 overflow-hidden">
           <MapaLateral shifts={sortedShifts} center={centro} sinOrigen={origin === null} store={resaltado} onSelect={elegirEnMapa} />
         </div>
       </div>

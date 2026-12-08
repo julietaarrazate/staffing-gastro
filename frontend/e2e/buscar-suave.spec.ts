@@ -316,7 +316,7 @@ test("en la compu el puesto se elige en un desplegable, en el renglón de los fi
     (await page.getByRole("button", { name: /Mejores pagos/ }).boundingBox())!,
   ];
   // ADR-0033 (2026-12-08): 96 px (antes > 100): el desplegable se achicó para que los
-  // tres filtros sigan en un renglón de la tarjeta de 4 columnas a 1280 px.
+  // tres filtros sigan en un renglón de la tarjeta (5 columnas a 1280 px).
   expect(p.width).toBeGreaterThanOrEqual(94);
   expect(Math.abs(p.y - u.y)).toBeLessThan(2);
   expect(Math.abs(u.y - m.y)).toBeLessThan(2);
@@ -348,7 +348,7 @@ test("el aire entre los botones de la fila también abre el detalle", async ({ p
 // Escritorio, renglones 4 y 10 (2026-11-24; a todo el ancho el 2026-11-30,
 // ADR-0032; en tarjetas el 2026-12-08, ADR-0033): en la compu la lista y el mapa
 // son dos tarjetas lado a lado que llenan la ventana (la lista, de 4 columnas
-// desde 1280 px, antes una columna fija de 460 px y el mapa hasta el borde); en
+// desde 1440 px y 5 antes, antes una columna fija de 460 px y el mapa hasta el borde); en
 // el celular y la tablet no se monta el mapa.
 test("en la compu la lista y el mapa van lado a lado, y tocar un pin resalta su fila", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

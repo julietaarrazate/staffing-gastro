@@ -7413,8 +7413,9 @@ body:has([data-landing]) main {
    puesto con el pago a la derecha, el local, el horario y las acciones. El
    resaltado (por un pin o por el mouse) es el borde de la marca; el único
    ámbar es el «Postularme» de la fila resaltada o, sin resaltar, el de la
-   primera: los demás van en azul hondo. A 1024 px la lista toma 5 columnas y el
-   mapa 7 (a 4 + 8 el pago y las acciones no entran); desde 1280, 4 + 8. */
+   primera: los demás van en azul hondo. Hasta 1439 px la lista toma 5 columnas y el
+   mapa 7 (a 4 + 8 el pago, las acciones y los tres filtros no entran en
+   un renglón); desde 1440, 4 + 8. */
 @media screen and (min-width: 1024px) {
   :root .ubicacion-compu > p {
     font-size: var(--text-fila);
@@ -7436,7 +7437,7 @@ body:has([data-landing]) main {
   :root .buscar-puesto-compu {
     flex: none;
   }
-  /* Los tres filtros de hoy en un renglón de 353 px (la tarjeta de 1280 px):
+  /* Los tres filtros de hoy en un renglón de la tarjeta (5 columnas hasta 1439 px):
      chips y desplegable un poco más compactos que en el celular. */
   :root .buscar-trabajador-compu .buscar-chips {
     gap: 6px;
