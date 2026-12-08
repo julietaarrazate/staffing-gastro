@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 import { cldThumb } from "@/lib/cloudinary";
 import SinFoto from "./SinFoto";
 
-const SIZES = { sm: 32, md: 44, lg: 64, xl: 96 } as const;
+const SIZES = { sm: 32, md: 44, lg: 64, grande: 72, xl: 96 } as const;
 
 /**
  * Avatar con fallback robusto: si no hay foto (o la imagen falla al cargar),

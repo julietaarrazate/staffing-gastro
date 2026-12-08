@@ -7,8 +7,10 @@ import { getErrorMessage } from "@/lib/errors";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import { FavoriteWorker, SKILL_LABELS } from "@/lib/types";
 import { Avatar, Badge, Button, CardSkeletons, EmptyState, ErrorBanner, useToast } from "@/components/ui";
-import { HeartIcon } from "@/components/icons";
-import { SubpaginaSuave } from "@/components/profile/ProfileParts";
+import { HeartIcon, SearchIcon } from "@/components/icons";
+import { Estrellas, SubpaginaSuave } from "@/components/profile/ProfileParts";
+import { useEsCompu } from "@/lib/use-es-compu";
+import { formatRating, hasRating, NEW_LABEL } from "@/lib/reputation";
 
 export default function FavoritesPage() {
   const { token } = useRequireAuth({ roles: ["employer"] });
@@ -17,6 +19,8 @@ export default function FavoritesPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [removing, setRemoving] = useState<string | null>(null);
+  // ADR-0033: desde `lg` cada persona es una tarjeta de la grilla de 3.
+  const compu = useEsCompu();
 
   const load = useCallback(() => {
     if (!token) return;
@@ -57,6 +61,13 @@ export default function FavoritesPage() {
       bajada="La gente que ya te dio confianza. Encontralos rápido para el próximo turno."
       ancha
       enBarra
+      tarjetas
+      cola={
+        <Link href="/search" className="boton-compu boton-compu-sec">
+          <SearchIcon size={18} aria-hidden />
+          Buscar personal
+        </Link>
+      }
     >
       {loading && <CardSkeletons />}
       {error && <ErrorBanner message={error} onRetry={load} />}
@@ -85,8 +96,76 @@ export default function FavoritesPage() {
         // `grid-cols-1`: sin columnas declaradas la grilla tomaba el ancho del
         // nombre más largo, y con un nombre largo todas las tarjetas se salían
         // de la pantalla y «Quitar» quedaba cortado (visto al migrar, 2026-11-21).
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(296px,1fr))] md:gap-4 2xl:gap-6">
-          {favorites.map((f) => (
+        <div className={compu ? "grilla-compu" : "grid grid-cols-1 gap-3 md:gap-4"}>
+          {favorites.map((f) => compu ? (
+            // ADR-0033 (maqueta `compu-tarjetas/favoritos.html`): foto grande, nombre
+            // y nota con los trabajos hechos; los puestos y «Disponible» en
+            // pastillas; al pie los turnos juntos y las dos acciones.
+            <div key={f.worker_profile_id} data-testid="favorito-tarjeta" className="tarjeta-compu tarjeta-compu-persona no-select">
+              <div className="flex min-w-0 items-center gap-4">
+                <Link href={`/workers/${f.worker_profile_id}`} aria-hidden tabIndex={-1} className="shrink-0">
+                  <Avatar src={f.photo_url} name={f.full_name} size="grande" id={f.worker_profile_id} cielo />
+                </Link>
+                <div className="min-w-0 flex-1">
+                  <Link href={`/workers/${f.worker_profile_id}`} className="persona-nombre-compu">
+                    {f.full_name}
+                  </Link>
+                  <div className="persona-nota-compu">
+                    {hasRating(f.rating) && (
+                      <>
+                        <Estrellas valor={f.rating} size={14} />
+                        <span className="persona-nota-valor">{formatRating(f.rating)}</span>
+                      </>
+                    )}
+                    {f.events_completed > 0 && (
+                      <span className="whitespace-nowrap">
+                        {hasRating(f.rating) && <span aria-hidden>· </span>}
+                        {f.events_completed} trabajo{f.events_completed !== 1 ? "s" : ""}
+                      </span>
+                    )}
+                    {!hasRating(f.rating) && f.events_completed <= 0 && <span>{NEW_LABEL}</span>}
+                  </div>
+                </div>
+              </div>
+              <div className="pastillas-compu">
+                {f.skills.length === 0 && !f.is_available ? <span className="pastilla-compu">Sin rubro</span> : null}
+                {f.skills.map((s) => (
+                  <span key={s} className="pastilla-compu">{SKILL_LABELS[s]}</span>
+                ))}
+                {f.is_available && (
+                  <span className="pastilla-compu pastilla-compu-ok">
+                    <span className="pastilla-compu-punto" aria-hidden />
+                    Disponible
+                  </span>
+                )}
+              </div>
+              <div className="pie-tarjeta-compu">
+                <p className="pie-tarjeta-compu-texto">
+                  {f.shifts_together > 0 ? (
+                    <>
+                      <b>{f.shifts_together}</b> turno{f.shifts_together !== 1 ? "s" : ""} juntos
+                    </>
+                  ) : (
+                    "Todavía sin turnos juntos"
+                  )}
+                </p>
+                <div className="pie-tarjeta-compu-acciones">
+                  <button
+                    type="button"
+                    className="boton-compu boton-compu-chico boton-compu-fantasma"
+                    onClick={() => remove(f.worker_profile_id)}
+                    disabled={removing !== null}
+                    aria-busy={removing === f.worker_profile_id}
+                  >
+                    Quitar
+                  </button>
+                  <Link href={`/workers/${f.worker_profile_id}`} className="boton-compu boton-compu-chico boton-compu-sec">
+                    Ver perfil
+                  </Link>
+                </div>
+              </div>
+            </div>
+          ) : (
             <div
               key={f.worker_profile_id}
               className="tarjeta-suave no-select flex min-w-0 items-center gap-3 p-4 md:max-w-[400px]"
