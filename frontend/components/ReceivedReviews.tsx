@@ -51,18 +51,39 @@ function Pie({ review }: { review: Review }) {
  * una sola a la vista, con relleno de campo, y las demás detrás de «Ver las N
  * reseñas», que las despliega acá mismo (no hay pantalla de reseñas).
  */
-function ReviewsSuaves({ reviews, enTarjeta = false }: { reviews: Review[]; enTarjeta?: boolean }) {
+function ReviewsSuaves({
+  reviews,
+  enTarjeta = false,
+  verEnCabeza = false,
+}: {
+  reviews: Review[];
+  enTarjeta?: boolean;
+  verEnCabeza?: boolean;
+}) {
   const [abiertas, setAbiertas] = useState(false);
   const listaId = useId();
   // La destacada es la más nueva que dice algo; si ninguna tiene comentario,
   // la más nueva.
   const destacada = reviews.find((r) => r.comment) ?? reviews[0];
   const resto = reviews.filter((r) => r.id !== destacada.id);
+  const ver =
+    resto.length > 0 ? (
+      <button
+        type="button"
+        aria-expanded={abiertas}
+        aria-controls={listaId}
+        onClick={() => setAbiertas((v) => !v)}
+        className={verEnCabeza ? "enlace-compu" : "flex min-h-11 items-center text-sm font-semibold text-primary-text"}
+      >
+        {abiertas ? "Ver menos reseñas" : `Ver las ${reviews.length} reseñas`}
+      </button>
+    ) : null;
   return (
     <section aria-label="Reseñas recibidas" className={enTarjeta ? "tarjeta-compu" : undefined}>
       {enTarjeta && (
         <div className="tarjeta-compu-cabeza">
-          <h2 className="tarjeta-compu-titulo">Reseñas recibidas</h2>
+          <h2 className="tarjeta-compu-titulo">{verEnCabeza ? "Reseñas" : "Reseñas recibidas"}</h2>
+          {verEnCabeza && ver}
         </div>
       )}
       <div className="caja-suave p-4">
@@ -75,15 +96,7 @@ function ReviewsSuaves({ reviews, enTarjeta = false }: { reviews: Review[]; enTa
       </div>
       {resto.length > 0 && (
         <>
-          <button
-            type="button"
-            aria-expanded={abiertas}
-            aria-controls={listaId}
-            onClick={() => setAbiertas((v) => !v)}
-            className="flex min-h-11 items-center text-sm font-semibold text-primary-text"
-          >
-            {abiertas ? "Ver menos reseñas" : `Ver las ${reviews.length} reseñas`}
-          </button>
+          {!verEnCabeza && ver}
           <ul id={listaId} hidden={!abiertas} className="divide-y divide-line">
             {resto.map((review) => (
               <li key={review.id} className="py-3 first:pt-1">
@@ -103,10 +116,13 @@ function ReviewsSuaves({ reviews, enTarjeta = false }: { reviews: Review[]; enTa
 export default function ReceivedReviews({
   suave = false,
   enTarjeta = false,
+  verEnCabeza = false,
 }: {
   suave?: boolean;
   /** ADR-0033: la compu la dibuja en una `.tarjeta-compu` con su cabeza. */
   enTarjeta?: boolean;
+  /** ADR-0033 (Mi perfil de quien trabaja): la tarjeta se llama «Reseñas» y «Ver las N reseñas» va a la derecha de su cabeza. */
+  verEnCabeza?: boolean;
 } = {}) {
   const { token } = useAuth();
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -141,7 +157,7 @@ export default function ReceivedReviews({
       );
     }
     if (reviews.length === 0) return null;
-    return <ReviewsSuaves reviews={reviews} enTarjeta={enTarjeta} />;
+    return <ReviewsSuaves reviews={reviews} enTarjeta={enTarjeta} verEnCabeza={verEnCabeza} />;
   }
 
   if (loading) {

@@ -13,6 +13,7 @@ import {
   formatPunctuality,
   levelLabel,
 } from "@/lib/reputation";
+import { useEsCompu } from "@/lib/use-es-compu";
 import { ErrorBanner, NubesCielo, SinFoto, Skeleton } from "@/components/ui";
 import EditableName from "@/components/EditableName";
 import Logo from "@/components/Logo";
@@ -20,9 +21,10 @@ import AvailableNowToggle from "@/components/worker/AvailableNowToggle";
 import IdentityVerificationCard from "@/components/worker/IdentityVerificationCard";
 import ReceivedReviews from "@/components/ReceivedReviews";
 import { DatoSuave as Dato, FilaSuave, FilasSuaves, ReputacionGrande } from "@/components/profile/ProfileParts";
+import TarjetaPersona, { IndicadoresPersona, indicadoresDe } from "@/components/profile/TarjetaPersonaCompu";
 import { shareBusinessInvite } from "@/lib/business-invite";
 import { AwardIcon, CheckIcon, PencilIcon } from "@/components/icons";
-import { formatArs } from "@/lib/format";
+import { formatArs, plural } from "@/lib/format";
 
 const LISTA = new Intl.ListFormat("es", { style: "long", type: "conjunction" });
 
@@ -38,9 +40,19 @@ const LISTA = new Intl.ListFormat("es", { style: "long", type: "conjunction" });
  * verificación de identidad, «Disponible ahora», editar, invitar, ajustes y
  * las reseñas). El perfil del comercio y el del admin siguen en
  * `app/profile/page.tsx`, sin cambios.
+ *
+ * En la compu (desde `lg`, ADR-0033; maqueta
+ * `docs/design-system/propuestas/compu-tarjetas/perfil-trabajador.html`) es la
+ * misma forma que la ficha pública, para que quien trabaja se vea como lo ve el
+ * comercio: el lienzo y la grilla de 8 + 4. A la izquierda la tarjeta
+ * protagonista (`TarjetaPersona`: la foto con su cámara, el nombre con su lápiz,
+ * el nivel, la identidad y los cuatro indicadores), las reseñas y las
+ * insignias; a la derecha «Disponible ahora», las ganancias, los accesos y la
+ * nota de identidad. El celular y la tablet siguen con el cielo y la hoja.
  */
 export default function PerfilTrabajador() {
   const { token, user } = useAuth();
+  const compu = useEsCompu();
   const [profile, setProfile] = useState<WorkerProfile | null>(null);
   const [earnings, setEarnings] = useState<WorkerEarnings | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -107,6 +119,175 @@ export default function PerfilTrabajador() {
   const bajada = [puestos.length > 0 ? LISTA.format(puestos) : null, profile?.city || null]
     .filter(Boolean)
     .join(" · ");
+
+  if (compu) {
+    const nombre = user?.full_name ?? "Perfil";
+    const indicadores = profile ? indicadoresDe(profile) : [];
+    return (
+      <div
+        data-testid="perfil-trabajador-compu"
+        className="estilo-suave pantalla-compu lienzo-compu min-h-[calc(100dvh-var(--chrome-top))]"
+      >
+        <div className="grilla-compu items-start">
+          <div className="col-span-8 flex min-w-0 flex-col gap-5">
+            <TarjetaPersona
+              testId="perfil-protagonista"
+              accionesArriba
+              avatar={
+                // La foto se sube tocándola, y se guarda sola (como en el celular).
+                <div className="perfil-foto shrink-0">
+                  {profile ? (
+                    <ImageUpload avatar size={96} value={profile.photo_url} onChange={savePhoto} fallbackLabel={nombre} />
+                  ) : (
+                    <div className="foto-subir h-24 w-24 overflow-hidden rounded-full">
+                      <SinFoto nombre={user?.full_name ?? "V"} id={user?.id} />
+                    </div>
+                  )}
+                </div>
+              }
+              titulo={
+                <>
+                  {/* El título de la pantalla es el nombre; el botón que lo edita se llama «Editar nombre», así que el encabezado va aparte. */}
+                  <h1 className="sr-only">{nombre}</h1>
+                  <EditableName className="protagonista-titulo m-0! break-words" />
+                </>
+              }
+              lugar={bajada && <p className="mt-1 break-words text-fila font-medium text-ink">{bajada}</p>}
+              pastillas={
+                <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                  {profile && <span className="pastilla-compu pastilla-compu-hondo">Nivel {levelLabel((profile.level ?? "bronce").toLowerCase())}</span>}
+                  {verificada && (
+                    <span className="pastilla-compu pastilla-compu-ok">
+                      <CheckIcon size={14} strokeWidth={2.6} aria-hidden />
+                      Identidad verificada
+                    </span>
+                  )}
+                </div>
+              }
+              acciones={
+                <Link href="/profile/edit" aria-label="Editar perfil" className="boton-compu boton-compu-vidrio boton-compu-cuadrado">
+                  <PencilIcon size={18} />
+                </Link>
+              }
+            >
+              {profile ? (
+                hasHistory ? (
+                  <IndicadoresPersona indicadores={indicadores} />
+                ) : (
+                  <p className="mt-5 text-fila font-semibold text-ink-soft">Tu reputación arranca con tu primer turno.</p>
+                )
+              ) : (
+                loading && <Skeleton className="mt-6 h-[88px] w-full rounded-[16px]" />
+              )}
+              {photoError && (
+                <p role="alert" className="mt-4 text-sm font-semibold text-danger-text">
+                  {photoError}
+                </p>
+              )}
+            </TarjetaPersona>
+
+            {error && (
+              <section className="tarjeta-compu [&>[role=alert]]:mt-0">
+                <ErrorBanner message={error} />
+              </section>
+            )}
+
+            {/* La verificación va arriba mientras no está aprobada: es lo que destraba todo. Aprobada, el sello es la pastilla de arriba y queda sólo la nota, a la derecha. */}
+            {!verificada && (
+              <section className="tarjeta-compu p-2!">
+                <div className="max-w-xl">
+                  <IdentityVerificationCard onStatusChange={setEstadoIdentidad} />
+                </div>
+              </section>
+            )}
+
+            {/* Sin reseñas no se muestra nada: una sección que dice «Todavía no tenés reseñas» es otra cosa que le cuenta a la persona nueva lo que no tiene. */}
+            <ReceivedReviews suave enTarjeta verEnCabeza />
+
+            {profile && hasHistory && (
+              <section aria-labelledby="insignias-perfil" className="tarjeta-compu">
+                <div className="tarjeta-compu-cabeza">
+                  <h2 id="insignias-perfil" className="tarjeta-compu-titulo">
+                    Insignias
+                  </h2>
+                </div>
+                {profile.badges.length > 0 ? (
+                  <ul className="flex flex-wrap gap-2">
+                    {profile.badges.map((badge) => {
+                      const Icon = BADGE_ICONS[badge] ?? AwardIcon;
+                      return (
+                        <li key={badge} className="pastilla-compu">
+                          <Icon size={14} className="text-primary-text" aria-hidden />
+                          {BADGE_LABELS[badge] ?? badge}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-ink-soft">Todavía no tenés insignias — completá turnos para ganarlas.</p>
+                )}
+              </section>
+            )}
+          </div>
+
+          <div className="col-span-4 flex min-w-0 flex-col gap-5">
+            <AvailableNowToggle token={token} quieta={verificacionALaVista} enTarjeta />
+
+            {profile && (hasHistory || hasStrikes) && (
+              <section aria-label="Ganancias y cancelaciones" className="tarjeta-compu">
+                <dl className={`renglones-compu m-0 -mt-3 ${hasStrikes ? "" : "-mb-3"}`}>
+                  {conGanancias && earnings && (
+                    <div>
+                      <dt>
+                        <span className="block font-bold text-ink">Ganado este mes</span>
+                        <span className="block text-caption text-ink-soft">{`${formatArs(Number(earnings.total_earned))} en total`}</span>
+                      </dt>
+                      <dd className="text-h3">{formatArs(Number(earnings.this_month_earned))}</dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt>Cancelaciones</dt>
+                    <dd>{String(profile.cancellations)}</dd>
+                  </div>
+                  {(profile.no_shows > 0 || !hasHistory) && (
+                    <div>
+                      <dt>Ausencias</dt>
+                      <dd>{String(profile.no_shows)}</dd>
+                    </div>
+                  )}
+                  {/* Los años van en los indicadores; sin ellos (cero), acá como hoy. */}
+                  {hasHistory && profile.years_experience <= 0 && (
+                    <div>
+                      <dt>Años de experiencia</dt>
+                      <dd>{plural(profile.years_experience, "año", "años")}</dd>
+                    </div>
+                  )}
+                </dl>
+                {/* Si una no corresponde, el camino es Soporte: un toque, no «buscalo en Ajustes». */}
+                {hasStrikes && (
+                  <p className="mt-3 text-caption text-ink-soft">
+                    ¿Alguna no corresponde? Escribinos a{" "}
+                    <Link href="/support" className="font-semibold text-primary-text underline underline-offset-2">
+                      Soporte
+                    </Link>
+                  </p>
+                )}
+              </section>
+            )}
+
+            <div className="tarjeta-compu tarjeta-compu-filas">
+              <FilasSuaves enTarjeta>
+                <FilaSuave onClick={shareBusinessInvite}>Invitá a tu comercio</FilaSuave>
+                <FilaSuave href="/profile/settings">Ajustes</FilaSuave>
+              </FilasSuaves>
+            </div>
+
+            {verificada && <IdentityVerificationCard sinSello onStatusChange={setEstadoIdentidad} />}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))] pagina-compu">

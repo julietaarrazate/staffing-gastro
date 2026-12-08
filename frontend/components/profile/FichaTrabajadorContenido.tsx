@@ -31,8 +31,9 @@ export function FavoriteToggle({
 }: {
   workerProfileId: string;
   token: string;
-  /** «corazon»: el botón cuadrado de la tarjeta protagonista de Candidatos en la compu (ADR-0033). */
-  variante?: "boton" | "corazon";
+  /** «corazon»: el botón cuadrado de la tarjeta protagonista de Candidatos en la compu (ADR-0033).
+   *  «compu»: el mismo botón con su texto, en la tarjeta protagonista de la ficha pública. */
+  variante?: "boton" | "corazon" | "compu";
 }) {
   const [isFavorite, setIsFavorite] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
@@ -89,6 +90,21 @@ export function FavoriteToggle({
     );
   }
 
+  if (variante === "compu") {
+    return (
+      <button
+        type="button"
+        onClick={toggle}
+        disabled={busy}
+        aria-pressed={isFavorite}
+        className="boton-compu boton-compu-vidrio disabled:opacity-60"
+      >
+        <HeartIcon size={18} filled={isFavorite} />
+        {isFavorite ? "Favorito" : "Agregar a favoritos"}
+      </button>
+    );
+  }
+
   // «Agregar» es la acción de la pantalla (azul hondo, el ámbar no se usa acá);
   // ya favorito, queda quieto con el corazón lleno.
   return (
@@ -120,7 +136,12 @@ export function FavoriteToggle({
  * `enTarjetas` (ADR-0033, Candidatos en la compu): en vez de una columna, las
  * mismas partes en dos tarjetas, «Sobre <nombre>» y «Reseñas». La reputación
  * y el favorito los pone quien la usa en la tarjeta protagonista
- * (`candidate/FichaCandidato`): acá no se repiten. `/workers/[id]` no la usa.
+ * (`candidate/FichaCandidato`): acá no se repiten.
+ *
+ * `enGrilla` (ADR-0033, la ficha pública en la compu): la grilla de 8 + 4 entera.
+ * A la izquierda `cabeza` (la tarjeta protagonista, que pone la pantalla) y
+ * «Sobre <nombre>»; a la derecha «Reseñas» e «Insignias», cada una en su
+ * tarjeta. Sin «Ver ficha completa»: ya se está en ella.
  */
 export default function FichaTrabajadorContenido({
   profile,
@@ -129,6 +150,8 @@ export default function FichaTrabajadorContenido({
   esComercio,
   enColumnas = false,
   enTarjetas = false,
+  enGrilla = false,
+  cabeza,
   nombre,
 }: {
   profile: WorkerProfile;
@@ -137,6 +160,9 @@ export default function FichaTrabajadorContenido({
   esComercio: boolean;
   enColumnas?: boolean;
   enTarjetas?: boolean;
+  enGrilla?: boolean;
+  /** Sólo con `enGrilla`: lo que va arriba de «Sobre <nombre>», en la columna de la izquierda. */
+  cabeza?: React.ReactNode;
   /** El nombre de la persona, para «Sobre <nombre>» (la lista ya lo tiene). */
   nombre?: string | null;
 }) {
@@ -155,108 +181,139 @@ export default function FichaTrabajadorContenido({
   const puestos = profile.skills.filter((skill) => SKILL_LABELS[skill]);
   const conHistoria = hasRate(profile.events_completed) || hasRating(profile.rating);
 
-  if (enTarjetas) {
+  if (enTarjetas || enGrilla) {
     const pila = firstNameOf(nombre ?? profile.full_name) ?? "esta persona";
-    return (
-      <>
-        <section aria-labelledby="sobre-ficha" className="tarjeta-compu">
-          <div className="tarjeta-compu-cabeza">
-            <h2 id="sobre-ficha" className="tarjeta-compu-titulo">
-              Sobre {pila}
-            </h2>
+    const insignias = profile.badges.map((badge) => {
+      const Icon = BADGE_ICONS[badge] ?? AwardIcon;
+      return (
+        <li key={badge} className="pastilla-compu">
+          <Icon size={14} className="text-primary-text" aria-hidden />
+          {BADGE_LABELS[badge] ?? badge}
+        </li>
+      );
+    });
+    const sobre = (
+      <section aria-labelledby="sobre-ficha" className="tarjeta-compu">
+        <div className="tarjeta-compu-cabeza">
+          <h2 id="sobre-ficha" className="tarjeta-compu-titulo">
+            Sobre {pila}
+          </h2>
+          {!enGrilla && (
             <Link href={`/workers/${workerId}`} className="enlace-compu">
               Ver ficha completa
             </Link>
-          </div>
-          {profile.bio && <p className="max-w-[68ch] break-words text-fila text-ink">{profile.bio}</p>}
-          {puestos.length > 0 && (
-            <ul className={`flex flex-wrap gap-2 ${profile.bio ? "mt-4" : ""}`}>
-              {puestos.map((skill) => (
-                <li key={skill} className="pastilla-compu pastilla-compu-hondo">
-                  {SKILL_LABELS[skill]}
-                </li>
-              ))}
-            </ul>
           )}
-          <dl className={`renglones-compu ${profile.bio || puestos.length > 0 ? "mt-3" : ""}`}>
-            {/* La experiencia va en los indicadores de la tarjeta protagonista; sin años, acá, como hoy. */}
-            {profile.years_experience <= 0 && (
-              <div>
-                <dt>Experiencia</dt>
-                <dd>{plural(profile.years_experience, "año", "años")}</dd>
-              </div>
-            )}
+        </div>
+        {profile.bio && <p className="max-w-[68ch] break-words text-fila text-ink">{profile.bio}</p>}
+        {puestos.length > 0 && (
+          <ul className={`flex flex-wrap gap-2 ${profile.bio ? "mt-4" : ""}`}>
+            {puestos.map((skill) => (
+              <li key={skill} className="pastilla-compu pastilla-compu-hondo">
+                {SKILL_LABELS[skill]}
+              </li>
+            ))}
+          </ul>
+        )}
+        <dl className={`renglones-compu ${profile.bio || puestos.length > 0 ? "mt-3" : ""}`}>
+          {/* La experiencia va en los indicadores de la tarjeta protagonista; sin años, acá, como hoy. */}
+          {profile.years_experience <= 0 && (
             <div>
-              <dt>Nivel</dt>
-              <dd>{levelLabel(profile.level)}</dd>
+              <dt>Experiencia</dt>
+              <dd>{plural(profile.years_experience, "año", "años")}</dd>
             </div>
+          )}
+          <div>
+            <dt>Nivel</dt>
+            <dd>{levelLabel(profile.level)}</dd>
+          </div>
+          <div>
+            <dt>Disponibilidad</dt>
+            <dd>{profile.is_available ? "Disponible" : "No disponible"}</dd>
+          </div>
+          {profile.languages.length > 0 && (
             <div>
-              <dt>Disponibilidad</dt>
-              <dd>{profile.is_available ? "Disponible" : "No disponible"}</dd>
+              <dt>Idiomas</dt>
+              <dd>{profile.languages.join(", ")}</dd>
             </div>
-            {profile.languages.length > 0 && (
-              <div>
-                <dt>Idiomas</dt>
-                <dd>{profile.languages.join(", ")}</dd>
-              </div>
-            )}
-            {profile.certifications.length > 0 && (
-              <div>
-                <dt>Certificaciones</dt>
-                <dd>{profile.certifications.join(", ")}</dd>
-              </div>
-            )}
-          </dl>
-          {profile.cv_kind && (
-            <div className="mt-4 border-t border-line pt-4">
-              <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={() => void abrirCv(false)} className="boton-compu boton-compu-chico boton-compu-sec">
-                  <ClipboardIcon size={16} /> Ver CV
+          )}
+          {profile.certifications.length > 0 && (
+            <div>
+              <dt>Certificaciones</dt>
+              <dd>{profile.certifications.join(", ")}</dd>
+            </div>
+          )}
+        </dl>
+        {profile.cv_kind && (
+          <div className="mt-4 border-t border-line pt-4">
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => void abrirCv(false)} className="boton-compu boton-compu-chico boton-compu-sec">
+                <ClipboardIcon size={16} /> Ver CV
+              </button>
+              {profile.cv_kind === "file" && (
+                <button type="button" onClick={() => void abrirCv(true)} className="boton-compu boton-compu-chico boton-compu-sec">
+                  <DownloadIcon size={16} /> Descargar
                 </button>
-                {profile.cv_kind === "file" && (
-                  <button type="button" onClick={() => void abrirCv(true)} className="boton-compu boton-compu-chico boton-compu-sec">
-                    <DownloadIcon size={16} /> Descargar
-                  </button>
-                )}
-              </div>
-              {cvError && (
-                <p role="alert" className="mt-2 text-sm text-danger-text">
-                  {cvError}
-                </p>
               )}
             </div>
-          )}
-          {profile.badges.length > 0 && (
-            <div className="mt-4 border-t border-line pt-4">
-              <h3 className="text-caption font-semibold text-ink-soft">Insignias</h3>
-              <ul className="mt-2 flex flex-wrap gap-2">
-                {profile.badges.map((badge) => {
-                  const Icon = BADGE_ICONS[badge] ?? AwardIcon;
-                  return (
-                    <li key={badge} className="pastilla-compu">
-                      <Icon size={14} className="text-primary-text" aria-hidden />
-                      {BADGE_LABELS[badge] ?? badge}
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          )}
-        </section>
-
-        <section aria-labelledby="resenas" className="tarjeta-compu">
-          <div className="tarjeta-compu-cabeza">
-            <h2 id="resenas" className="tarjeta-compu-titulo">
-              Reseñas
-            </h2>
-            {cuentaResenas !== null && cuentaResenas > 0 && (
-              <span className="pastilla-compu" aria-label={plural(cuentaResenas, "reseña", "reseñas")}>
-                {cuentaResenas}
-              </span>
+            {cvError && (
+              <p role="alert" className="mt-2 text-sm text-danger-text">
+                {cvError}
+              </p>
             )}
           </div>
-          <WorkerReviews workerProfileId={workerId} suave onCount={setCuentaResenas} />
-        </section>
+        )}
+        {/* Con `enGrilla` las insignias tienen su propia tarjeta. */}
+        {!enGrilla && profile.badges.length > 0 && (
+          <div className="mt-4 border-t border-line pt-4">
+            <h3 className="text-caption font-semibold text-ink-soft">Insignias</h3>
+            <ul className="mt-2 flex flex-wrap gap-2">{insignias}</ul>
+          </div>
+        )}
+      </section>
+    );
+    const resenas = (
+      <section aria-labelledby="resenas" className="tarjeta-compu">
+        <div className="tarjeta-compu-cabeza">
+          <h2 id="resenas" className="tarjeta-compu-titulo">
+            Reseñas
+          </h2>
+          {cuentaResenas !== null && cuentaResenas > 0 && (
+            <span className="pastilla-compu" aria-label={plural(cuentaResenas, "reseña", "reseñas")}>
+              {cuentaResenas}
+            </span>
+          )}
+        </div>
+        <WorkerReviews workerProfileId={workerId} suave onCount={setCuentaResenas} />
+      </section>
+    );
+
+    if (enGrilla) {
+      return (
+        <div className="grilla-compu items-start">
+          <div className="col-span-8 flex min-w-0 flex-col gap-5">
+            {cabeza}
+            {sobre}
+          </div>
+          <div className="col-span-4 flex min-w-0 flex-col gap-5">
+            {resenas}
+            {profile.badges.length > 0 && (
+              <section aria-labelledby="insignias" className="tarjeta-compu">
+                <div className="tarjeta-compu-cabeza">
+                  <h2 id="insignias" className="tarjeta-compu-titulo">
+                    Insignias
+                  </h2>
+                </div>
+                <ul className="flex flex-wrap gap-2">{insignias}</ul>
+              </section>
+            )}
+          </div>
+        </div>
+      );
+    }
+    return (
+      <>
+        {sobre}
+        {resenas}
       </>
     );
   }

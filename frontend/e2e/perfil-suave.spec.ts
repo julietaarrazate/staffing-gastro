@@ -276,17 +276,24 @@ test("en la compu el perfil va en dos columnas dentro del marco, y el celular si
   await page.setViewportSize({ width: 1440, height: 900 });
   await perfil(page);
   await page.goto("/profile");
-  const numero = page.locator(".perfil-numero");
-  const ajustes = page.locator(".hoja").getByRole("link", { name: "Ajustes", exact: true });
-  await expect(numero).toBeVisible();
-  const [n, a, hoja] = await Promise.all([numero.boundingBox(), ajustes.boundingBox(), page.locator(".hoja").boundingBox()]);
-  expect(a!.x).toBeGreaterThan(n!.x + 450);
-  // ADR-0032: la hoja mide la grilla (1440 - 2 × 48 de margen), ya no el marco de 1024.
-  expect(hoja!.width).toBe(1344);
-  expect(hoja!.width).toBeGreaterThan(900);
+  // ADR-0033 (2026-12-08): en la compu el perfil va en tarjetas sobre el lienzo, sin cielo ni hoja: la tarjeta
+  // protagonista a la izquierda (la reputación va en sus indicadores, ya no es el `.perfil-numero`) y los
+  // accesos a la derecha, en la grilla de 12 (1440 - 2 × 48 de margen). Antes se medía el `.perfil-numero`
+  // contra el ancho de la hoja (1344). El detalle, en `compu-tarjetas-ficha-perfil.spec.ts`.
+  const prota = page.getByTestId("perfil-protagonista");
+  const ajustes = page.getByRole("main").getByRole("link", { name: "Ajustes", exact: true });
+  await expect(prota).toBeVisible();
+  const [n, a] = await Promise.all([prota.boundingBox(), ajustes.boundingBox()]);
+  expect(a!.x).toBeGreaterThan(n!.x + n!.width);
+  expect(Math.round(a!.x + a!.width)).toBeLessThanOrEqual(1440 - 48);
+  await expect(page.locator(".hoja")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
+  // El celular sigue en una columna, con el cielo y la hoja de siempre.
   await page.setViewportSize({ width: 390, height: 844 });
-  const [n2, a2] = await Promise.all([numero.boundingBox(), ajustes.boundingBox()]);
+  const numero = page.locator(".perfil-numero");
+  const ajustes2 = page.locator(".hoja").getByRole("link", { name: "Ajustes", exact: true });
+  await expect(numero).toBeVisible();
+  const [n2, a2] = await Promise.all([numero.boundingBox(), ajustes2.boundingBox()]);
   expect(a2!.y).toBeGreaterThan(n2!.y);
 });
