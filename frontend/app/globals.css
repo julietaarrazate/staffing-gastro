@@ -7531,3 +7531,27 @@ body:has([data-landing]) main {
     gap: 6px;
   }
 }
+
+/* ── Detalle del turno de quien trabaja (ADR-0033) ──
+   Maqueta `docs/design-system/propuestas/compu-tarjetas/detalle-turno.html`.
+   Desde `lg`, `ShiftDetail` (vista de quien trabaja) es el lienzo con la vuelta
+   y el puesto arriba y la grilla de 8 + 4: «Cuándo y dónde», «Qué incluye»,
+   «Lo que piden» y «El local» a la izquierda; «Pago» (protagonista, pegada
+   bajo la barra) a la derecha. El comercio dueño y quien no inició sesión
+   siguen con la portada y la hoja. */
+@media (min-width: 1024px) {
+  :root .detalle-compu-cabeza {
+    align-items: center;
+  }
+  /* El marcador guardado se ve también en el botón cuadrado (la letra del
+     botón es la tinta; el relleno del ícono ya marca el estado). */
+  :root .boton-compu-cuadrado[aria-pressed="true"] {
+    color: var(--color-primary-text);
+  }
+  :root .detalle-compu-mapa {
+    height: 220px;
+    overflow: hidden;
+    border-radius: 14px;
+    box-shadow: 0 0 0 1px var(--color-line);
+  }
+}
