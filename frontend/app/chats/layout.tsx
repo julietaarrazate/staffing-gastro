@@ -77,6 +77,9 @@ export default function ChatsLayout({ children }: { children: React.ReactNode })
   );
 
   const isIndex = pathname === "/chats";
+  // Sin conversaciones y sin error, en la compu no hay nada que abrir: la lista
+  // (con su aviso) ocupa el ancho y no queda un panel vacío al lado.
+  const sinConversaciones = isIndex && !loading && !error && conversations.length === 0;
   // Al entrar a una conversación ya se marcó como leída del lado del backend
   // (GET /chats/{id}/messages hace mark_read) — bajamos el contador acá
   // mismo para no esperar un refetch completo de la lista.
@@ -90,22 +93,26 @@ export default function ChatsLayout({ children }: { children: React.ReactNode })
     // que el de la lista se guarda; en la compu (ADR-0032) el cielo es una franja
     // de borde a borde y la hoja mide la grilla, con el alto de la ventana: se
     // desplazan la lista y los mensajes, no la página.
-    <div className="estilo-suave pagina-compu mx-auto flex h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] w-full flex-col md:h-[calc(100dvh-var(--chrome-top))] md:min-h-[36rem] md:max-w-none">
+    // ADR-0033 (2026-12-08, maquetas `compu-tarjetas/chats.html` y
+    // `chats-comercio.html`): desde `lg` es el lienzo con el título arriba y dos
+    // tarjetas que llenan el alto de la ventana, la lista (4 columnas) y la
+    // conversación abierta (8). La tablet sigue con la hoja.
+    <div className="estilo-suave chats-compu pantalla-compu-alta lienzo-compu pagina-compu mx-auto flex h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] w-full flex-col md:h-[calc(100dvh-var(--chrome-top))] md:min-h-[36rem] md:max-w-none">
       <div
-        className={`app-cielo cielo-limpio cielo-franja shrink-0 px-5 pb-11 pt-5 md:block md:pt-6 ${
+        className={`app-cielo cielo-limpio cielo-franja cielo-compu cielo-compu-solo shrink-0 px-5 pb-11 pt-5 md:block md:pt-6 ${
           isIndex ? "" : "hidden"
         }`}
       >
-        <h1 className="titulo-pantalla">Chats</h1>
+        <h1 className="titulo-pantalla encabezado-compu-titulo">Chats</h1>
       </div>
 
       <div
         className={`chats-hoja hoja-grilla flex min-h-0 flex-1 md:overflow-hidden ${
           isIndex ? "hoja -mt-7 overflow-hidden" : "hoja-compu"
-        }`}
+        } ${sinConversaciones ? "chats-vacio" : ""}`}
       >
         <aside
-          className={`w-full shrink-0 flex-col overflow-y-auto md:flex md:max-w-[380px] md:border-r md:border-line ${
+          className={`chats-lista-compu tarjeta-compu w-full shrink-0 flex-col overflow-y-auto md:flex md:max-w-[380px] md:border-r md:border-line ${
             isIndex ? "flex" : "hidden"
           }`}
         >
@@ -134,7 +141,7 @@ export default function ChatsLayout({ children }: { children: React.ReactNode })
 
             {conversations.length > 0 && (
               <>
-                <p className="px-5 pb-1 pt-3.5 text-caption font-bold text-ink-soft">
+                <p className="chats-leyenda-compu px-5 pb-1 pt-3.5 text-caption font-bold text-ink-soft">
                   Un chat por cada turno.
                 </p>
                 <ul>
@@ -213,7 +220,7 @@ export default function ChatsLayout({ children }: { children: React.ReactNode })
             — visible en el render a 1440px (auditoría fase I). El panel sólo
             conoce su propia ruta, así que la decisión vive acá, que es donde se
             sabe cuántas conversaciones hay. */}
-        <div className={`min-w-0 flex-1 flex-col md:flex ${isIndex ? "hidden" : "flex"}`}>
+        <div className={`chats-conversacion-compu tarjeta-compu min-w-0 flex-1 flex-col md:flex ${isIndex ? "hidden" : "flex"}`}>
           <ConversationsContext.Provider value={conversations}>
             <ConversationsControlContext.Provider value={control}>
               {isIndex && !loading && !error && conversations.length === 0 ? null : children}

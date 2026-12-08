@@ -4,6 +4,7 @@ import Link from "next/link";
 import { formatDecimal1, plural } from "@/lib/format";
 import { formatRating, hasRating } from "@/lib/reputation";
 import { ChevronLeftIcon, ChevronRightIcon, StarIcon } from "@/components/icons";
+import { useEsCompu } from "@/lib/use-es-compu";
 
 /**
  * Piezas compartidas por las tres pantallas del perfil (`/profile`,
@@ -260,6 +261,7 @@ export function SubpaginaSuave({
   // de borde a borde, hoja de la grilla, 640 px a la izquierda y el costado a
   // la derecha). El resto de las subpantallas siguen en su marco hasta su PR.
   const grilla = formulario || lectura;
+  const compu = useEsCompu();
   return (
     <div
       className={`estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col ${
@@ -267,9 +269,18 @@ export function SubpaginaSuave({
       } ${tarjetas ? "pantalla-compu lienzo-compu lg:min-h-[calc(100dvh-var(--chrome-top))]" : ""}`}
     >
       <div
-        className={`app-cielo cielo-limpio px-4 pb-12 pt-4 ${enBarra ? "md:pt-6" : "md:pt-5"} ${ancha || grilla ? "cielo-franja" : "md:rounded-t-[28px] md:px-6"} ${tarjetas ? `cielo-compu${enBarra ? " cielo-compu-solo" : ""}` : ""}`}
+        className={`app-cielo cielo-limpio px-4 pb-12 pt-4 ${enBarra ? "md:pt-6" : "md:pt-5"} ${ancha || grilla ? "cielo-franja" : "md:rounded-t-[28px] md:px-6"} ${tarjetas ? `cielo-compu${enBarra ? " cielo-compu-solo" : " cielo-compu-vuelta"}` : ""}`}
       >
-        <Link href={volver.href} aria-label={volver.label} className={`boton-vidrio h-11 w-11 ${enBarra ? "md:hidden!" : ""}`}>
+        <Link
+          href={volver.href}
+          aria-label={volver.label}
+          // ADR-0033: en la compu la vuelta es un botón blanco con borde, en la primera columna.
+          className={
+            tarjetas && compu && !enBarra
+              ? "vuelta-compu boton-compu boton-compu-sec"
+              : `boton-vidrio h-11 w-11 ${enBarra ? "md:hidden!" : ""}`
+          }
+        >
           <ChevronLeftIcon size={18} />
         </Link>
         <h1 className={`titulo-pantalla mt-4 break-words ${enBarra ? "md:mt-0" : ""} ${tarjetas ? "encabezado-compu-titulo" : ""}`}>{title}</h1>
@@ -282,20 +293,24 @@ export function SubpaginaSuave({
         className={`hoja -mt-7 flex-1 px-4 pb-8 pt-6 md:px-6 ${ancha || grilla ? "md:flex-none hoja-grilla" : ""} ${tarjetas ? "hoja-tarjetas" : ""}`}
       >
         {grilla ? (
-          <div className="md:grid md:grid-cols-8 md:gap-6 lg:grid-cols-12 2xl:gap-8">
+          <div
+            className={`md:grid md:grid-cols-8 md:gap-6 lg:grid-cols-12 ${tarjetas ? "lg:gap-5 2xl:gap-5" : "2xl:gap-8"}`}
+          >
             {/* El costado va primero en el DOM para que en el celular y la tablet
                 quede arriba, como siempre; desde `lg` se acomoda a la derecha. */}
             {datos && (
               <aside
                 aria-label={datosLabel}
-                className="min-w-0 md:col-span-8 md:max-w-[40rem] lg:col-span-4 lg:col-start-9 lg:row-start-1 lg:max-w-none"
+                className={`min-w-0 md:col-span-8 md:max-w-[40rem] lg:col-span-4 lg:col-start-9 lg:row-start-1 lg:max-w-none ${tarjetas ? "tarjeta-compu lg:flex lg:flex-col" : ""}`}
               >
                 {datos}
               </aside>
             )}
             <div
               data-testid="columna-principal"
-              className="min-w-0 md:col-span-8 md:max-w-[40rem] lg:col-span-7 lg:col-start-1 lg:row-start-1"
+              className={`min-w-0 md:col-span-8 md:max-w-[40rem] lg:col-start-1 lg:row-start-1 ${
+                tarjetas ? `lg:max-w-none ${datos ? "lg:col-span-8" : "lg:col-span-12"}` : "lg:col-span-7"
+              }`}
             >
               {children}
             </div>

@@ -21,7 +21,7 @@ export default function SettingsPage() {
   // Mismo criterio que `/profile`, que espera a la sesión con un skeleton.
   if (loading || !user) {
     return (
-      <SubpaginaSuave formulario title="">
+      <SubpaginaSuave formulario tarjetas title="">
         <div aria-hidden>
           <Skeleton className="h-20 w-full" />
           <Skeleton className="mt-8 h-44 w-full" />
@@ -32,27 +32,34 @@ export default function SettingsPage() {
 
   // La dirección suave (ADR-0028, 2026-11-20): el cielo corto con la vuelta y
   // el título; en la hoja, la apariencia y la cuenta como filas suaves, sin
-  // íconos de colores.
+  // íconos de colores. ADR-0033 (2026-12-08, maqueta `compu-tarjetas/ajustes.html`):
+  // desde `lg`, el lienzo con dos tarjetas, «Apariencia» (5 columnas) y «Cuenta» (7).
   return (
-    <SubpaginaSuave formulario title="Ajustes">
-      <h2 className="titulo-seccion">Apariencia</h2>
-      <div className="mt-3">
-        <AppearanceControl />
-      </div>
+    <SubpaginaSuave formulario tarjetas title="Ajustes">
+      <div className="lg:grid lg:grid-cols-12 lg:gap-5">
+        <section className="ajustes-apariencia-compu tarjeta-compu flex flex-col lg:col-span-5">
+          <h2 className="titulo-seccion tarjeta-compu-titulo">Apariencia</h2>
+          <div className="mt-3 flex flex-1 flex-col">
+            <AppearanceControl />
+          </div>
+        </section>
 
-      <h2 className="titulo-seccion mt-8">Cuenta</h2>
-      <div className="mt-3">
-        <FilasSuaves>
-          <PushToggle />
-          {/* `/support` es "mis tickets" (GET /support/tickets/mine): para
-              un admin es casi siempre una lista vacía, porque los tickets
-              que importan son los que abren OTROS usuarios. Al admin lo
-              manda al inbox real (/admin/support). */}
-          <FilaSuave href={user.role === "admin" ? "/admin/support" : "/support"}>Soporte</FilaSuave>
-          {/* Verificación en dos pasos, obligatoria para admin (ADR-0023). */}
-          {user.role === "admin" && <FilaSuave href="/admin/seguridad">Verificación en dos pasos</FilaSuave>}
-          <FilaSuave onClick={logout}>Cerrar sesión</FilaSuave>
-        </FilasSuaves>
+        <section className="ajustes-cuenta-compu tarjeta-compu mt-8 lg:col-span-7 lg:mt-0">
+          <h2 className="titulo-seccion tarjeta-compu-titulo">Cuenta</h2>
+          <div className="mt-3">
+            <FilasSuaves enTarjeta>
+              <PushToggle />
+              {/* `/support` es "mis tickets" (GET /support/tickets/mine): para
+                  un admin es casi siempre una lista vacía, porque los tickets
+                  que importan son los que abren OTROS usuarios. Al admin lo
+                  manda al inbox real (/admin/support). */}
+              <FilaSuave href={user.role === "admin" ? "/admin/support" : "/support"}>Soporte</FilaSuave>
+              {/* Verificación en dos pasos, obligatoria para admin (ADR-0023). */}
+              {user.role === "admin" && <FilaSuave href="/admin/seguridad">Verificación en dos pasos</FilaSuave>}
+              <FilaSuave onClick={logout}>Cerrar sesión</FilaSuave>
+            </FilasSuaves>
+          </div>
+        </section>
       </div>
     </SubpaginaSuave>
   );

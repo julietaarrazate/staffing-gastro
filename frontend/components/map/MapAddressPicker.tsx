@@ -265,7 +265,7 @@ export default function MapAddressPicker({
         </div>
       )}
 
-      <div className="relative h-64 w-full overflow-hidden rounded-[var(--radius-card)] ring-1 ring-line">
+      <div className="mapa-selector relative h-64 w-full overflow-hidden rounded-[var(--radius-card)] ring-1 ring-line">
         <MapView
           center={pin ? [pin.lat, pin.lng] : DEFAULT_CENTER}
           zoom={hasInitialPin ? 16 : 12}

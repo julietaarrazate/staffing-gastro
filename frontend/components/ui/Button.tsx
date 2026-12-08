@@ -65,6 +65,7 @@ export default function Button({
   leftIcon,
   rightIcon,
   className,
+  form,
   "aria-label": ariaLabel,
 }: {
   children?: ReactNode;
@@ -78,11 +79,16 @@ export default function Button({
   leftIcon?: ReactNode;
   rightIcon?: ReactNode;
   className?: string;
+  /** El `id` de un `<form>` al que pertenece el botón aunque no esté adentro:
+   *  ADR-0033, «Guardar cambios» va en el encabezado de la pantalla, fuera del
+   *  formulario. */
+  form?: string;
   "aria-label"?: string;
 }) {
   return (
     <motion.button
       type={type}
+      form={form}
       onClick={onClick}
       disabled={disabled || loading}
       aria-busy={loading}

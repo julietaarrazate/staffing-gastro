@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { api } from "@/lib/api";
 import { getErrorMessage, isNotFound } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
@@ -12,6 +13,7 @@ import { saveProfilePart, WorkerProfileInput } from "@/lib/worker-profile";
 import { Button, ErrorBanner, Skeleton, TextField, Toggle } from "@/components/ui";
 import { normalizeUserLink } from "@/lib/safe-url";
 import { LIMITES } from "@/lib/limites";
+import { useEsCompu } from "@/lib/use-es-compu";
 
 /**
  * Encabezado de sección con ícono de acento (mismo patrón que los
@@ -26,8 +28,9 @@ import { LIMITES } from "@/lib/limites";
  */
 /** El nombre de un grupo del formulario. Con la dirección suave (2026-11-20)
  * va sin el ícono de color que llevaba antes. */
-function FieldHeading({ children }: { children: React.ReactNode }) {
-  return <p className="text-sm font-semibold text-ink">{children}</p>;
+function FieldHeading({ children, titulo = false }: { children: React.ReactNode; titulo?: boolean }) {
+  // `titulo` (ADR-0033): el nombre de una tarjeta, no el de un campo.
+  return <p className={`${titulo ? "tarjeta-compu-titulo " : ""}text-sm font-semibold text-ink`}>{children}</p>;
 }
 
 /** "Español, Inglés" → ["Español", "Inglés"] (limpia vacíos y espacios). */
@@ -116,8 +119,18 @@ export function changedFields(now: FormFields, loaded: FormFields): Partial<Form
   return out;
 }
 
-export default function WorkerProfileForm() {
+const FORM_ID = "form-perfil-trabajador";
+
+export default function WorkerProfileForm({
+  encabezado = null,
+}: {
+  /** ADR-0033: desde `lg`, el lugar del encabezado de la pantalla donde va
+   *  «Guardar cambios» (con el aviso de error o de «guardado»). Sin él, o en el
+   *  celular y la tablet, el botón va al pie del formulario. */
+  encabezado?: HTMLElement | null;
+}) {
   const { token } = useAuth();
+  const compu = useEsCompu();
   const [exists, setExists] = useState(false);
   const [city, setCity] = useState("");
   const [skills, setSkills] = useState<WorkerSkill[]>([]);
@@ -278,88 +291,141 @@ export default function WorkerProfileForm() {
     return <ErrorBanner message={loadError} onRetry={load} />;
   }
 
-  return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+  // El aviso y el botón de guardar: al pie del formulario, o (ADR-0033, desde
+  // `lg`) en el encabezado de la pantalla. El mismo botón, el mismo manejador.
+  const alEncabezado = compu && encabezado;
+  const guardar = (
+    <>
+      {error && (
+        <p role="alert" className="aviso-guardar-compu break-words text-sm text-danger-text">
+          {error}
+        </p>
+      )}
+      {saved && (
+        <p className="aviso-guardar-compu text-sm font-medium text-success-text">Perfil guardado</p>
+      )}
+      <Button
+        type="submit"
+        form={FORM_ID}
+        loading={submitting}
+        disabled={submitting}
+        className={alEncabezado ? "boton-compu boton-compu-ambar" : undefined}
+      >
+        {exists ? "Guardar cambios" : "Crear perfil"}
+      </Button>
+    </>
+  );
+
+  // Las cinco tarjetas del formulario. En el celular y la tablet van una debajo de
+  // la otra, en este orden; desde `lg` (ADR-0033, 2026-12-08, maqueta
+  // `compu-tarjetas/editar-perfil.html`) se acomodan en dos columnas: «Habilidades»,
+  // «Sobre mí» y «Disponible» (8 columnas) y «Ubicación» y «CV» (4). Son las
+  // mismas piezas con los mismos manejadores; sólo cambia dónde se ponen.
+  const tarjetaUbicacion = (
+    <div key="ubicacion" className="perfil-zona-compu tarjeta-compu">
       {/* La foto no se edita acá: se sube tocando el avatar del hero de
           `WorkerGameCard`, arriba en la misma pantalla, junto al nombre.
           Tener además un "Subir foto" en este formulario era el mismo dato
           pedido dos veces en una pantalla que ya se titula "Perfil". */}
-      <div>
-        {/* No es un `<label>`: el selector de abajo es un widget compuesto
-            (cascada provincia/localidad), no un único control asociable —
-            jsx-a11y/label-has-associated-control, TECH_DEBT.md F4. */}
-        <FieldHeading>
-          Ubicación
-        </FieldHeading>
-        <p className="mt-0.5 text-caption text-ink-soft">
-          Tu zona define qué turnos ves en el Inicio y de cuáles te avisamos.
-        </p>
-        <div className="mt-2">
-          <LocationPicker
-            initialCity={city}
-            onSelect={(loc: LocationSelection) => {
-              setCity(loc.city);
-              setLatitude(loc.latitude);
-              setLongitude(loc.longitude);
-            }}
-          />
-        </div>
-        {city && (
-          <p className="mt-2 text-sm font-medium text-ink-soft">
-            Tu zona: <span className="text-primary-text">{city}</span>
-          </p>
-        )}
-      </div>
-
-      <div className="flex flex-col gap-1.5">
-        <FieldHeading>
-          Años de experiencia
-        </FieldHeading>
-        <TextField
-          type="number"
-          inputMode="numeric"
-          min={LIMITES.aniosExperienciaMin}
-          max={LIMITES.aniosExperienciaMax}
-          step={1}
-          value={yearsExperience}
-          onChange={(v) => setYearsExperience(v.replace(/\D/g, "").replace(/^0+(?=\d)/, ""))}
+      {/* No es un `<label>`: el selector de abajo es un widget compuesto
+          (cascada provincia/localidad), no un único control asociable —
+          jsx-a11y/label-has-associated-control, TECH_DEBT.md F4. */}
+      <FieldHeading titulo>
+        Ubicación
+      </FieldHeading>
+      <p className="mt-0.5 text-caption text-ink-soft">
+        Tu zona define qué turnos ves en el Inicio y de cuáles te avisamos.
+      </p>
+      <div className="mt-2">
+        <LocationPicker
+          initialCity={city}
+          onSelect={(loc: LocationSelection) => {
+            setCity(loc.city);
+            setLatitude(loc.latitude);
+            setLongitude(loc.longitude);
+          }}
         />
       </div>
-
-      <div>
-        {/* No es un `<label>`: es un grupo de botones toggle, no un único
-            control — `role="group"` + `aria-labelledby` es el patrón
-            correcto para que un lector de pantalla anuncie el conjunto
-            (jsx-a11y/label-has-associated-control, TECH_DEBT.md F4). */}
-        <p id="worker-skills-heading" className="block text-sm font-semibold text-ink">
-          Habilidades
+      {city && (
+        <p className="mt-2 text-sm font-medium text-ink-soft">
+          Tu zona: <span className="text-primary-text">{city}</span>
         </p>
-        <div role="group" aria-labelledby="worker-skills-heading" className="mt-2 flex flex-wrap gap-2">
-          {WORKER_SKILLS.map((skill) => {
-            const active = skills.includes(skill);
-            return (
-              <button
-                type="button"
-                key={skill}
-                aria-pressed={active}
-                onClick={() => toggleSkill(skill)}
-                // Un chip suave de 44 px; el elegido va en azul hondo (antes,
-                // ámbar): el único ámbar de la pantalla es «Guardar cambios».
-                className={`chip-suave chip-filtro${active ? " chip-elegido" : ""}`}
-              >
-                {SKILL_LABELS[skill]}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      )}
+    </div>
+  );
 
-      {/* Perfil profesional: lo que el comercio ve para decidir a quién
-          contratar. El modelo/API ya soportaba estos campos; antes el form no
-          los dejaba cargar, así que el perfil se veía pobre aunque hubiera
-          datos para mostrar. */}
+  const bloqueAnios = (
+    <div key="anios" className="flex flex-col gap-1.5 lg:mt-auto lg:border-t lg:border-line lg:pt-[18px]">
+      <FieldHeading>
+        Años de experiencia
+      </FieldHeading>
+      <TextField
+        type="number"
+        inputMode="numeric"
+        min={LIMITES.aniosExperienciaMin}
+        max={LIMITES.aniosExperienciaMax}
+        step={1}
+        value={yearsExperience}
+        onChange={(v) => setYearsExperience(v.replace(/\D/g, "").replace(/^0+(?=\d)/, ""))}
+        className="lg:max-w-[260px]"
+      />
+    </div>
+  );
+
+  const bloqueHabilidades = (
+    <div key="habilidades" className="lg:mb-[22px]">
+      {/* No es un `<label>`: es un grupo de botones toggle, no un único
+          control — `role="group"` + `aria-labelledby` es el patrón
+          correcto para que un lector de pantalla anuncie el conjunto
+          (jsx-a11y/label-has-associated-control, TECH_DEBT.md F4). */}
+      <p id="worker-skills-heading" className="tarjeta-compu-titulo block text-sm font-semibold text-ink">
+        Habilidades
+      </p>
+      <div role="group" aria-labelledby="worker-skills-heading" className="mt-2 flex flex-wrap gap-2">
+        {WORKER_SKILLS.map((skill) => {
+          const active = skills.includes(skill);
+          return (
+            <button
+              type="button"
+              key={skill}
+              aria-pressed={active}
+              onClick={() => toggleSkill(skill)}
+              // Un chip suave de 44 px; el elegido va en azul hondo (antes,
+              // ámbar): el único ámbar de la pantalla es «Guardar cambios».
+              className={`chip-suave chip-filtro${active ? " chip-elegido" : ""}`}
+            >
+              {SKILL_LABELS[skill]}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  // En la compu, las habilidades arriba y los años abajo; en el celular, al revés.
+  const tarjetaHabilidades = (
+    <div key="tarjeta-habilidades" className="tarjeta-compu flex flex-col gap-6 lg:gap-0">
+      {compu ? (
+        <>
+          {bloqueHabilidades}
+          {bloqueAnios}
+        </>
+      ) : (
+        <>
+          {bloqueAnios}
+          {bloqueHabilidades}
+        </>
+      )}
+    </div>
+  );
+
+  // Perfil profesional: lo que el comercio ve para decidir a quién contratar. El
+  // modelo/API ya soportaba estos campos; antes el form no los dejaba cargar, así
+  // que el perfil se veía pobre aunque hubiera datos para mostrar.
+  const tarjetaSobreMi = (
+    <div key="sobre-mi" className="tarjeta-compu flex flex-col gap-6">
       <div>
-        <label htmlFor="worker-bio" className="block text-sm font-semibold text-ink">
+        <label htmlFor="worker-bio" className="tarjeta-compu-titulo block text-sm font-semibold text-ink">
           Sobre mí
         </label>
         <p className="mt-0.5 text-caption text-ink-soft">
@@ -372,24 +438,30 @@ export default function WorkerProfileForm() {
           rows={3}
           maxLength={LIMITES.bio}
           placeholder="Ej: Mozo con 5 años en cafeterías de especialidad, experiencia en barra y salón."
-          className="campo mt-2 w-full rounded-[var(--radius-input)] bg-surface px-3.5 py-2.5 text-sm text-ink outline-none ring-1 ring-line"
+          className="campo mt-2 w-full rounded-[var(--radius-input)] bg-surface px-3.5 py-2.5 text-sm text-ink outline-none ring-1 ring-line lg:min-h-[104px]"
         />
       </div>
 
-      <TextField
-        label="Idiomas"
-        value={languagesText}
-        onChange={setLanguagesText}
-        placeholder="Ej: Español, Inglés"
-      />
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:gap-4">
+        <TextField
+          label="Idiomas"
+          value={languagesText}
+          onChange={setLanguagesText}
+          placeholder="Ej: Español, Inglés"
+        />
 
-      <TextField
-        label="Certificaciones"
-        value={certificationsText}
-        onChange={setCertificationsText}
-        placeholder="Ej: Manipulación de alimentos, Carnet de manipulador"
-      />
+        <TextField
+          label="Certificaciones"
+          value={certificationsText}
+          onChange={setCertificationsText}
+          placeholder="Ej: Manipulación de alimentos, Carnet de manipulador"
+        />
+      </div>
+    </div>
+  );
 
+  const tarjetaCv = (
+    <div key="cv" className="tarjeta-compu perfil-cv-compu">
       <CvUpload
         value={cv}
         token={token}
@@ -400,23 +472,52 @@ export default function WorkerProfileForm() {
             : undefined
         }
       />
+    </div>
+  );
 
+  const tarjetaDisponible = (
+    <div key="disponible" className="tarjeta-compu tarjeta-compu-toggle flex flex-col">
       <Toggle
         label="Disponible para tomar turnos"
         checked={isAvailable}
         onChange={setIsAvailable}
       />
+    </div>
+  );
 
-      {error && (
-        <p role="alert" className="break-words text-sm text-danger-text">
-          {error}
-        </p>
+  return (
+    <form
+      id={FORM_ID}
+      onSubmit={handleSubmit}
+      className="flex flex-col gap-6 lg:grid lg:grid-cols-12 lg:gap-5"
+    >
+      {compu ? (
+        <>
+          <div className="perfil-columna-compu lg:col-span-8">
+            {tarjetaHabilidades}
+            {tarjetaSobreMi}
+            {tarjetaDisponible}
+          </div>
+          <div className="perfil-columna-compu lg:col-span-4">
+            {tarjetaUbicacion}
+            {tarjetaCv}
+          </div>
+        </>
+      ) : (
+        <>
+          {tarjetaUbicacion}
+          {tarjetaHabilidades}
+          {tarjetaSobreMi}
+          {tarjetaCv}
+          {tarjetaDisponible}
+        </>
       )}
-      {saved && <p className="text-sm font-medium text-success-text">Perfil guardado</p>}
 
-      <Button type="submit" loading={submitting} disabled={submitting}>
-        {exists ? "Guardar cambios" : "Crear perfil"}
-      </Button>
+      {alEncabezado ? (
+        createPortal(guardar, encabezado)
+      ) : (
+        <div className="flex flex-col gap-6">{guardar}</div>
+      )}
     </form>
   );
 }

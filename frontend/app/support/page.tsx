@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { SubpaginaSuave } from "@/components/profile/ProfileParts";
 import { useRequireAuth } from "@/lib/use-require-auth";
+import { useEsCompu } from "@/lib/use-es-compu";
 import { useIdempotencyKeys } from "@/lib/idempotency";
 import { parseSupportPrefill } from "@/lib/support-reference";
 import { formatShiftDate, formatShiftTime } from "@/lib/datetime";
@@ -57,6 +58,7 @@ function SupportContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const toast = useToast();
+  const compu = useEsCompu();
   const { keyFor, clear } = useIdempotencyKeys();
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [loading, setLoading] = useState(true);
@@ -172,34 +174,47 @@ function SupportContent() {
   }
 
   const showEmptyState = !loading && !error && tickets.length === 0;
+  // «Nuevo»: en el celular, arriba de la lista; en la compu (desde `lg`), el botón
+  // ámbar del encabezado. El mismo botón y el mismo manejador.
+  const botonNuevo = (enEncabezado: boolean) =>
+    showEmptyState ? undefined : (
+      <Button
+        size="sm"
+        className={enEncabezado ? "boton-compu boton-compu-ambar" : undefined}
+        onClick={() => setShowNew(true)}
+      >
+        <PlusIcon size={16} /> Nuevo
+      </Button>
+    );
 
   return (
     // Con la dirección suave (ADR-0028, 2026-11-21; sin maqueta): el cielo
     // corto con el título y la vuelta a Ajustes (por donde se llega), y la
     // hoja con los tickets como tarjetas suaves.
+    // ADR-0033 (2026-12-08, maqueta `compu-tarjetas/soporte.html`): desde `lg` es
+    // el lienzo con «Nuevo» en el encabezado y los tickets en una grilla de 3
+    // tarjetas. El celular y la tablet, como siempre.
     <SubpaginaSuave
       title="Soporte"
       bajada="¿Algún problema con la app? Contanos y te respondemos por acá."
       volver={{ href: "/profile/settings", label: "Volver a Ajustes" }}
       lectura
+      tarjetas
+      cola={compu ? botonNuevo(true) : undefined}
     >
       {/* Con la lista vacía este botón NO va: el estado vacío ya trae su
           propio «Abrir un ticket», y serían dos ámbar para la misma acción
           (un solo acento por pantalla, ADR-0011). Aparece recién cuando hay
           tickets y el foco pasa a la lista. */}
-      {!showEmptyState && (
-        <div className="mb-4 flex justify-end">
-          <Button size="sm" onClick={() => setShowNew(true)}>
-            <PlusIcon size={16} /> Nuevo
-          </Button>
-        </div>
+      {!showEmptyState && !compu && (
+        <div className="mb-4 flex justify-end">{botonNuevo(false)}</div>
       )}
 
       {loading && <CardSkeletons />}
       {error && <ErrorBanner message={error} onRetry={load} />}
 
       {showEmptyState && (
-        <div>
+        <div className="tarjeta-compu">
           <EmptyState
             icon={<MessageIcon size={28} />}
             title="Todavía no abriste ningún ticket"
@@ -210,16 +225,19 @@ function SupportContent() {
       )}
 
       {!loading && !error && tickets.length > 0 && (
-        <div className="space-y-2.5">
+        <div className="space-y-2.5 lg:grid lg:grid-cols-3 lg:gap-5 lg:space-y-0">
           {tickets.map((t) => (
             <Link
               key={t.id}
               href={`/support/${t.id}`}
-              className="tecla soporte-ticket block p-4"
+              className="tecla soporte-ticket tarjeta-compu block p-4"
             >
               <div className="flex items-center justify-between gap-2">
                 <p className="truncate font-semibold text-ink">{t.subject}</p>
-                <Badge tone={t.status === "abierto" ? "secondary" : "neutral"}>
+                <Badge
+                  tone={t.status === "abierto" ? "secondary" : "neutral"}
+                  className={t.status === "abierto" ? "pastilla-compu pastilla-compu-ok" : "pastilla-compu"}
+                >
                   {t.status === "abierto" ? "Abierto" : "Cerrado"}
                 </Badge>
               </div>

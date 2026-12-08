@@ -52,6 +52,14 @@ function EmployerAssistant() {
   return (
     <AssistantChatShell
       emptyStateMessage="Contame qué necesitás — publicar un turno o evento, ver tus turnos, buscar candidatos, quién se postuló a algo, o si un postulante está verificado."
+      // ADR-0033: lo mismo que dice el mensaje de arriba, una cosa por renglón.
+      pedidos={[
+        "Publicar un turno o evento",
+        "Ver tus turnos",
+        "Buscar candidatos",
+        "Quién se postuló a algo",
+        "Si un postulante está verificado",
+      ]}
       placeholder="Ej: necesito un mozo el sábado a la noche, se paga 45000"
       chat={chat}
     />
@@ -63,6 +71,7 @@ function WorkerAssistant() {
   return (
     <AssistantChatShell
       emptyStateMessage="Contame qué turno buscás — puesto, zona, a cuántos kilómetros y para cuándo."
+      pedidos={["El puesto", "La zona", "A cuántos kilómetros", "Para cuándo"]}
       placeholder="Ej: buscame un turno de mozo en Palermo a menos de 2 km para hoy"
       chat={chat}
     />
@@ -86,10 +95,14 @@ interface AssistantChat {
 
 function AssistantChatShell({
   emptyStateMessage,
+  pedidos,
   placeholder,
   chat,
 }: {
   emptyStateMessage: string;
+  /** ADR-0033: lo que dice `emptyStateMessage`, en renglones, para la tarjeta
+   *  «Qué podés pedirle» de la compu (desde `lg`). */
+  pedidos: string[];
   placeholder: string;
   chat: AssistantChat;
 }) {
@@ -122,23 +135,28 @@ function AssistantChatShell({
   }, []);
 
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col px-4 pb-4 pt-4 md:min-h-[calc(100dvh-var(--chrome-top))] md:max-w-none md:px-[var(--app-borde)]">
-      {/* ADR-0032: en la compu la conversación mide el ancho de lectura (640 px)
-          y arranca en el borde de la grilla (`--app-borde`), alineada al logo. */}
-      <div className="flex w-full flex-1 flex-col md:max-w-[40rem]">
-      <div className="flex items-center gap-3">
+    // ADR-0032: en la tablet la conversación mide el ancho de lectura (640 px) y
+    // arranca en el borde de la grilla (`--app-borde`), alineada al logo.
+    // ADR-0033 (2026-12-08, maqueta `compu-tarjetas/asistente-comercio.html`):
+    // desde `lg` es el lienzo con el encabezado de una fila y dos tarjetas que
+    // llenan el alto de la ventana: la conversación (8 columnas, con el campo de
+    // escribir al pie) y «Qué podés pedirle» (4).
+    <div className="asistente-compu pantalla-compu-alta lienzo-compu mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col px-4 pb-4 pt-4 md:min-h-[calc(100dvh-var(--chrome-top))] md:max-w-none md:px-[var(--app-borde)]">
+      <div className="flex w-full flex-1 flex-col md:max-w-[40rem] lg:contents">
+      <div className="cielo-compu cielo-compu-vuelta flex items-center gap-3">
         <button
           type="button"
           onClick={() => router.back()}
           aria-label="Cerrar"
-          className="flex h-9 w-9 items-center justify-center rounded-full bg-surface text-ink-soft ring-1 ring-line"
+          className="vuelta-compu boton-compu boton-compu-sec flex h-9 w-9 items-center justify-center rounded-full bg-surface text-ink-soft ring-1 ring-line"
         >
           <ChevronLeftIcon size={18} />
         </button>
-        <h1 className="font-display text-lg font-semibold text-ink">Asistente</h1>
+        <h1 className="encabezado-compu-titulo font-display text-lg font-semibold text-ink">Asistente</h1>
       </div>
 
-      <div className="mt-4 flex-1 space-y-3 overflow-y-auto">
+      <div className="asistente-tarjeta-compu tarjeta-compu flex flex-1 flex-col">
+      <div className="asistente-cuerpo-compu mt-4 flex-1 space-y-3 overflow-y-auto">
         {history.length === 0 ? (
           // Tarjeta blanca, no bg-surface (reporte real de Julieta: "todo
           // beige, se confunde, parece teñido") — bg-surface es para chips/
@@ -148,8 +166,8 @@ function AssistantChatShell({
           // El ícono usa Espresso (ADR-0011, "momento de marca") en vez de
           // naranja — distingue esta tarjeta de bienvenida de los globos de
           // chat de abajo, que sí son naranja/superficie.
-          <div className="flex flex-col items-center gap-2 rounded-2xl bg-card px-4 py-8 text-center shadow-[var(--shadow-soft)] ring-1 ring-line">
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-structure)]">
+          <div className="asistente-bienvenida flex flex-col items-center gap-2 rounded-2xl bg-card px-4 py-8 text-center shadow-[var(--shadow-soft)] ring-1 ring-line">
+            <span className="asistente-glifo flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-structure)]">
               <LogoGlyph size={18} color="#fff" />
             </span>
             <p className="text-sm text-ink-soft">{emptyStateMessage}</p>
@@ -157,17 +175,17 @@ function AssistantChatShell({
         ) : (
           history.map((entry) => (
             <div key={entry.id} className="space-y-1.5">
-              <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-tr-md bg-primary px-3.5 py-2 text-sm text-night">
+              <p className="asistente-burbuja-usuario ml-auto w-fit max-w-[85%] rounded-2xl rounded-tr-md bg-primary px-3.5 py-2 text-sm text-night">
                 {entry.question}
               </p>
-              <div className="mr-auto w-fit max-w-[85%] rounded-2xl rounded-tl-md bg-surface px-3.5 py-2.5">
+              <div className="asistente-burbuja-respuesta mr-auto w-fit max-w-[85%] rounded-2xl rounded-tl-md bg-surface px-3.5 py-2.5">
                 <p className="text-sm text-ink">{entry.result.message}</p>
                 {entry.result.actionLabel && entry.result.onAction && (
                   <Button
                     type="button"
                     size="sm"
                     variant="surface"
-                    className="mt-2"
+                    className="boton-compu boton-compu-sec boton-compu-chico mt-2"
                     onClick={entry.result.onAction}
                   >
                     {entry.result.actionLabel}
@@ -185,7 +203,7 @@ function AssistantChatShell({
         <div ref={historyEndRef} />
       </div>
 
-      <div className="sticky bottom-0 mt-3 bg-background pt-1">
+      <div className="asistente-pie-compu sticky bottom-0 mt-3 bg-background pt-1 lg:static lg:mt-0 lg:bg-transparent lg:pt-0">
         <div className="relative">
           <textarea
             ref={textareaRef}
@@ -194,7 +212,7 @@ function AssistantChatShell({
             rows={2}
             maxLength={500}
             placeholder={placeholder}
-            className={`w-full resize-none rounded-2xl bg-surface px-3.5 py-2.5 text-sm text-ink outline-none ring-1 ring-line ${
+            className={`asistente-campo-compu w-full resize-none rounded-2xl bg-surface px-3.5 py-2.5 text-sm text-ink outline-none ring-1 ring-line ${
               speechSupported ? "pr-10" : ""
             }`}
           />
@@ -223,7 +241,7 @@ function AssistantChatShell({
           <Button
             type="button"
             size="sm"
-            className="ml-auto"
+            className="boton-compu boton-compu-ambar ml-auto"
             disabled={!text.trim()}
             loading={loading}
             onClick={handleSubmit}
@@ -232,6 +250,25 @@ function AssistantChatShell({
           </Button>
         </div>
       </div>
+      </div>
+
+      {/* Sólo en la compu: lo que dice el mensaje de bienvenida, en renglones. */}
+      <aside
+        aria-labelledby="asistente-pedidos"
+        className="asistente-pedidos-compu tarjeta-compu hidden lg:block"
+      >
+        <h2 id="asistente-pedidos" className="tarjeta-compu-titulo">
+          Qué podés pedirle
+        </h2>
+        <ul>
+          {pedidos.map((pedido, i) => (
+            <li key={pedido}>
+              <span aria-hidden>{i + 1}</span>
+              {pedido}
+            </li>
+          ))}
+        </ul>
+      </aside>
       </div>
     </div>
   );

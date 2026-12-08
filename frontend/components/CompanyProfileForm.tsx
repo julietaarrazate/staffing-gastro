@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { api } from "@/lib/api";
 import { getErrorMessage, isNotFound } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
@@ -13,6 +14,7 @@ import CoverPhotoUpload from "@/components/CoverPhotoUpload";
 import { Button, ErrorBanner, Skeleton, TextField } from "@/components/ui";
 import { LIMITES } from "@/lib/limites";
 import { saveCompanyProfilePart, type CompanyProfileChanges } from "@/lib/company-profile";
+import { useEsCompu } from "@/lib/use-es-compu";
 
 // maplibre pesa ~286 KB comprimidos: se carga recién cuando se muestra el
 // mapa, no con la página (medido 2026-10-22, ver historial).
@@ -70,8 +72,18 @@ export function changedCompanyFields(
   return out;
 }
 
-export default function CompanyProfileForm() {
+const FORM_ID = "form-perfil-comercio";
+
+export default function CompanyProfileForm({
+  encabezado = null,
+}: {
+  /** ADR-0033: desde `lg`, el lugar del encabezado de la pantalla donde va
+   *  «Guardar cambios» (con el aviso de error o de «guardado»). Sin él, o en el
+   *  celular y la tablet, el botón va al pie del formulario. */
+  encabezado?: HTMLElement | null;
+}) {
   const { token } = useAuth();
+  const compu = useEsCompu();
   const [exists, setExists] = useState(false);
   const [name, setName] = useState("");
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
@@ -183,24 +195,61 @@ export default function CompanyProfileForm() {
     return <ErrorBanner message={loadError} onRetry={load} />;
   }
 
-  return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-      <ImageUpload value={logoUrl} onChange={setLogoUrl} fallbackLabel={name || "C"} shape="square" />
+  // El aviso y el botón de guardar: al pie del formulario, o (ADR-0033, desde
+  // `lg`) en el encabezado de la pantalla. El mismo botón, el mismo manejador.
+  const alEncabezado = compu && encabezado;
+  const guardar = (
+    <>
+      {error && (
+        <p role="alert" className="aviso-guardar-compu text-sm text-danger-text">
+          {error}
+        </p>
+      )}
+      {saved && (
+        <p className="aviso-guardar-compu text-sm font-medium text-success-text">Perfil guardado</p>
+      )}
+      <Button
+        type="submit"
+        form={FORM_ID}
+        loading={submitting}
+        disabled={submitting}
+        className={alEncabezado ? "boton-compu boton-compu-ambar" : undefined}
+      >
+        {exists ? "Guardar cambios" : "Crear perfil"}
+      </Button>
+    </>
+  );
 
-      <TextField
-        label="Nombre del comercio"
-        value={name}
-        onChange={setName}
-        required
-        maxLength={LIMITES.nombreComercio}
-      />
-      <CoverPhotoUpload value={coverUrl} onChange={setCoverUrl} />
-      <div>
+  return (
+    // ADR-0033 (2026-12-08, maqueta `compu-tarjetas/editar-perfil-comercio.html`):
+    // desde `lg`, a la izquierda (5 columnas) «Nombre del comercio» con el logo y
+    // «Foto del local», y a la derecha (7) la ubicación con el mapa. El orden del
+    // DOM es el del celular.
+    <form
+      id={FORM_ID}
+      onSubmit={handleSubmit}
+      className="flex flex-col gap-5 lg:grid lg:grid-cols-12 lg:grid-rows-[auto_1fr] lg:gap-5"
+    >
+      <div className="perfil-nombre-compu flex flex-col gap-5 tarjeta-compu lg:col-span-5 lg:col-start-1 lg:row-start-1">
+        <ImageUpload value={logoUrl} onChange={setLogoUrl} fallbackLabel={name || "C"} shape="square" />
+
+        <TextField
+          label="Nombre del comercio"
+          value={name}
+          onChange={setName}
+          required
+          maxLength={LIMITES.nombreComercio}
+        />
+      </div>
+      <div className="tarjeta-compu flex flex-col lg:col-span-5 lg:col-start-1 lg:row-start-2">
+        <CoverPhotoUpload value={coverUrl} onChange={setCoverUrl} />
+      </div>
+      <div className="perfil-ubicacion-compu tarjeta-compu lg:col-span-7 lg:col-start-6 lg:row-span-2 lg:row-start-1">
         {/* No es un `<label>`: no hay un único control al que asociar (el
             selector de ubicación de abajo es un widget compuesto, mapa o
             cascada de provincia/localidad — jsx-a11y/label-has-associated-
             control, TECH_DEBT.md F4). */}
-        <p className="text-sm font-semibold text-ink">Ubicación del comercio</p>
+        <p className="tarjeta-compu-titulo text-sm font-semibold text-ink">Ubicación del comercio</p>
         <div className="mt-2">
           {useManualPicker ? (
             <div className="flex flex-col gap-2">
@@ -240,16 +289,11 @@ export default function CompanyProfileForm() {
         )}
       </div>
 
-      {error && (
-        <p role="alert" className="text-sm text-danger-text">
-          {error}
-        </p>
+      {alEncabezado ? (
+        createPortal(guardar, encabezado)
+      ) : (
+        <div className="flex flex-col gap-5">{guardar}</div>
       )}
-      {saved && <p className="text-sm font-medium text-success-text">Perfil guardado</p>}
-
-      <Button type="submit" loading={submitting} disabled={submitting}>
-        {exists ? "Guardar cambios" : "Crear perfil"}
-      </Button>
     </form>
   );
 }
