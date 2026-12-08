@@ -934,13 +934,28 @@ porque el servidor y la app se publican por separado.
 
 | PR | Qué | Estado |
 |---|---|---|
-| 1 | Servidor, compatible con lo viejo y lo nuevo: las dos cookies, la marca de la app y el origen, el pase de un solo uso del chat, el freno de términos ([historial](../historial/2026-12-08-sesion-en-cookies-servidor.md)) | 🔵 |
+| 1 | Servidor, compatible con lo viejo y lo nuevo: las dos cookies, la marca de la app y el origen, el pase de un solo uso del chat, el freno de términos ([historial](../historial/2026-12-08-sesion-en-cookies-servidor.md)) | 🔵 PR #798, en borrador hasta el «sí» |
 | 2 | App: deja de guardar y de mandar el pase corto, manda la marca y la cuenta, abre el chat con el pase, y recarga las pantallas al aceptar los términos | ⚪ |
 | 3 | Servidor, cierre: el pase corto deja de viajar en la respuesta y `?token=` deja de abrir el chat | ⚪ |
 
 - Red de seguridad: el ensayo general (`tools/e2e-local/ensayo/`) recorre el
   ingreso de los tres roles, el chat y «Ver como»; correrlo antes y después
   de cada PR.
+- 🔵 El guion del ensayo quedó atrás de la app: corrido el 2026-12-08 con el
+  PR 1, 189 pasos bien y 7 en rojo, y los mismos pasos fallan contra el
+  servidor de `main`. Son textos y pantallas que cambiaron después de #761
+  (el mail «Te eligieron», «Elegir a…» en la ficha, las tarjetas del panel,
+  campos nuevos de la página pública del turno, el tope de avisos de un
+  urgente). Hay que ponerlo al día antes del PR 2, que es el que toca la
+  app: tres escenarios se cortan antes de terminar.
+- ⏸️ Para decidir antes de publicar el PR 1: el freno de términos del
+  servidor le cambia algo a la app de hoy. Probado el 2026-12-08: quien entra
+  con términos sin aceptar ve el cartel, pero la pantalla de atrás ya pidió
+  sus datos, recibió el rechazo y queda en «No pudimos cargar · Reintentar»;
+  después de «Acepto» sigue así hasta tocar «Reintentar» o cambiar de
+  pantalla. Sólo le pasa a quien tiene términos pendientes. Opciones: dejar
+  el freno apagado hasta que la app nueva (PR 2) no cargue nada detrás del
+  cartel, o publicarlo así.
 - ⏸️ Para decidir: si quien no aceptó los términos nuevos tiene que poder
   darse de baja, usar «Arrepentirme» o escribir a soporte. Hoy no puede: el
   cartel sólo ofrece aceptar o salir, y desde el PR 1 el servidor tampoco lo

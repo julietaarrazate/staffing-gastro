@@ -1,4 +1,4 @@
-# La sesión en cookies, parte 1: el servidor acepta lo viejo y lo nuevo
+# La sesión en cookies, parte 1: el servidor acepta lo viejo y lo nuevo (#798)
 
 **Pedido:** la «sesión propia de seguridad» que Julieta había pedido para
 antes de abrir la beta (tablero, 2026-12-03). Plan aprobado el 2026-12-08.
@@ -42,6 +42,19 @@ cuentas de prueba quedaba trabado por el freno de términos (lo mostraba
 `test_admin.py::test_ver_como_una_cuenta_de_prueba_si_puede_operar`), que
 salir con una cookie de renovación inválida no borraba la de acceso, y que el
 pase no se tapaba en Sentry. Los tres están arreglados acá.
+
+**Ensayo general:** la app de hoy contra este servidor, 189 pasos bien y 7
+en rojo. Los mismos pasos fallan contra el servidor de `main`: el guion
+espera textos y pantallas que cambiaron después de #761 (queda anotado en el
+tablero). Ningún ingreso, chat ni «Ver como» falló, y el servidor no devolvió
+ningún 401 ni 403 fuera de los que el guion busca.
+
+El ensayo no ejercita el freno de términos del servidor (su guion «cambia
+los términos» editando la constancia de una cuenta recién creada, que el
+servidor ya recuerda como aceptada), así que se probó aparte, reiniciando el
+servidor: la persona con términos pendientes ve el cartel y puede aceptar,
+pero la pantalla de atrás queda en «No pudimos cargar» hasta que toca
+«Reintentar» o navega. Está en el tablero para decidir antes de publicar.
 
 **Por qué así:** está en el ADR. Lo que importa para este PR: tenía que poder
 publicarse sin tocar la app, así que no retira nada.
