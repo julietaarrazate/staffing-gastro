@@ -20,6 +20,8 @@ import { periodDelta } from "@/components/admin/live";
 import AltasPorOrigen from "@/components/admin/AltasPorOrigen";
 import SerieSemanal from "@/components/admin/SerieSemanal";
 import { formatArs, plural } from "@/lib/format";
+import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
+import { useEsCompu } from "@/lib/use-es-compu";
 import {
   AdminHeading,
   DeltaStatCard,
@@ -76,34 +78,25 @@ function PeriodSection({ token }: { token: string | null }) {
 
   const cur = data?.current;
   const prev = data?.previous;
-
-  return (
-    <div className="mt-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <SectionLabel>
-          {cur ? `Período: ${periodRange(cur)}` : "Período"}
-        </SectionLabel>
-        <SegmentedControl<Period>
-          className="sm:w-72"
-          value={period}
-          onChange={setPeriod}
-          options={[
-            { value: "7", label: "Últimos 7 días" },
-            { value: "30", label: "Últimos 30 días" },
-          ]}
-        />
-      </div>
-      {error && (
-        <div className="mt-2">
-          <ErrorBanner message={error} onRetry={load} />
-        </div>
-      )}
-      <div className="mt-2 grid grid-cols-2 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]">
-        {!cur || !prev ? (
-          !error && Array.from({ length: 7 }, (_, i) => <StatCardSkeleton key={i} />)
-        ) : (
+  const compu = useEsCompu();
+  const selector = (
+    <SegmentedControl<Period>
+      className={compu ? "" : "sm:w-72"}
+      variante={compu ? "segmentado" : "raya"}
+      value={period}
+      onChange={setPeriod}
+      options={[
+        { value: "7", label: "Últimos 7 días" },
+        { value: "30", label: "Últimos 30 días" },
+      ]}
+    />
+  );
+  const tarjetas = !cur || !prev ? (
+    !error && Array.from({ length: 7 }, (_, i) => <StatCardSkeleton key={i} span={i < 4 ? "admin-c3" : "admin-c4"} />)
+  ) : (
           <>
             <DeltaStatCard
+              span="admin-c3"
               label="Locales activos"
               value={String(cur.active_companies)}
               previous={String(prev.active_companies)}
@@ -111,6 +104,7 @@ function PeriodSection({ token }: { token: string | null }) {
               caption={`${cur.companies_with_covered} con un turno cubierto`}
             />
             <DeltaStatCard
+              span="admin-c3"
               label="Turnos publicados"
               value={String(cur.shifts_published)}
               previous={String(prev.shifts_published)}
@@ -118,6 +112,7 @@ function PeriodSection({ token }: { token: string | null }) {
             />
             {/* «Cubierto» = la persona confirmó, no que el comercio eligió. */}
             <DeltaStatCard
+              span="admin-c3"
               label="Turnos cubiertos"
               value={String(cur.shifts_covered)}
               previous={String(prev.shifts_covered)}
@@ -129,6 +124,7 @@ function PeriodSection({ token }: { token: string | null }) {
               }
             />
             <DeltaStatCard
+              span="admin-c3"
               label="Mediana hasta confirmar"
               value={minutes(cur.median_minutes_to_cover)}
               previous={minutes(prev.median_minutes_to_cover)}
@@ -142,6 +138,7 @@ function PeriodSection({ token }: { token: string | null }) {
               }
             />
             <DeltaStatCard
+              span="admin-c4"
               label="Con menos de 24 h de aviso, en menos de 10 min"
               value={pct(cur.short_notice_under_10_min_pct)}
               previous={pct(prev.short_notice_under_10_min_pct)}
@@ -154,6 +151,7 @@ function PeriodSection({ token }: { token: string | null }) {
               } con aviso corto`}
             />
             <DeltaStatCard
+              span="admin-c4"
               label="Cumplidos"
               value={pct(cur.fulfilled_pct)}
               previous={pct(prev.fulfilled_pct)}
@@ -161,17 +159,54 @@ function PeriodSection({ token }: { token: string | null }) {
               caption={`${cur.fulfilled} de ${plural(cur.shifts_covered, "cubierto", "cubiertos")} con llegada al local`}
             />
             <DeltaStatCard
+              span="admin-c4"
               label="Postulaciones"
               value={String(cur.applications)}
               previous={String(prev.applications)}
               delta={periodDelta(cur.applications, prev.applications)}
             />
           </>
+  );
+  const nota = `Contra los ${period} días anteriores. Los días se cortan a la medianoche de Argentina.`;
+
+  if (compu) {
+    // ADR-0033: el período como un encabezado de sección con su selector, siete
+    // indicadores (4 + 3) y la tabla de altas por origen.
+    return (
+      <div className="contents">
+        <div className="admin-seccion-compu">
+          <h2>{cur ? `Período: ${periodRange(cur)}` : "Período"}</h2>
+          {selector}
+        </div>
+        {error && (
+          <div className="admin-c12">
+            <ErrorBanner message={error} onRetry={load} />
+          </div>
         )}
+        {tarjetas}
+        <p className="admin-nota-compu">{nota}</p>
+        {data?.signups_by_origin && <AltasPorOrigen filas={data.signups_by_origin} />}
       </div>
-      <p className="mt-1.5 px-1 text-xs text-ink-soft">
-        Contra los {period} días anteriores. Los días se cortan a la medianoche de Argentina.
-      </p>
+    );
+  }
+
+  return (
+    <div className="mt-6">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <SectionLabel>
+          {cur ? `Período: ${periodRange(cur)}` : "Período"}
+        </SectionLabel>
+        {selector}
+      </div>
+      {error && (
+        <div className="mt-2">
+          <ErrorBanner message={error} onRetry={load} />
+        </div>
+      )}
+      <div className="mt-2 grid grid-cols-2 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]">
+        {tarjetas}
+      </div>
+      <p className="mt-1.5 px-1 text-xs text-ink-soft">{nota}</p>
       {data?.signups_by_origin && <AltasPorOrigen filas={data.signups_by_origin} />}
     </div>
   );
@@ -203,6 +238,185 @@ export default function AdminMetricsPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // ADR-0033 (maqueta `compu-tarjetas/admin-metricas.html`): indicadores en
+  // tarjetas, tablas, usuarios junto a la promesa, producto y suscripciones.
+  const compu = useEsCompu();
+  if (compu) {
+    const sub = subscriptionStats;
+    return (
+      <div className="admin-grilla admin-grilla-alta">
+        <AdminHeading title="Métricas" subtitle="Cómo va el negocio, con los datos reales de la app." />
+
+        {error && (
+          <div className="admin-c12">
+            <ErrorBanner message={error} onRetry={load} />
+          </div>
+        )}
+
+        <PeriodSection token={token} />
+        <SerieSemanal token={token} />
+
+        <TarjetaAdmin titulo="Usuarios" className="admin-c7">
+          <div className="rec-compu-grilla rec-compu-6">
+            {loading || !stats ? (
+              Array.from({ length: 6 }, (_, i) => <StatCardSkeleton key={i} />)
+            ) : (
+              <>
+                <StatCard variante="rec" label="Usuarios" value={stats.total_users} />
+                <StatCard variante="rec" label="Trabajadores" value={stats.workers} />
+                <StatCard variante="rec" label="Comercios" value={stats.employers} />
+                <StatCard variante="rec" label="Admins" value={stats.admins} />
+                <StatCard variante="rec" label="Verificados" value={stats.verified} />
+                <StatCard variante="rec" label="Suspendidos" value={stats.suspended} />
+              </>
+            )}
+          </div>
+        </TarjetaAdmin>
+
+        {!loading && stats && (
+          <>
+            {/* Promesa central del negocio: `coverage_sample_size` se muestra
+                siempre para que el promedio no se lea como certeza con pocos
+                datos (sin backfill: sólo cuenta desde que se empezó a medir). */}
+            <TarjetaAdmin protagonista titulo="La promesa de los 10 minutos, desde el principio" className="admin-c5">
+              <div className="rec-compu-grilla rec-compu-2">
+                <StatCard
+                  variante="rec"
+                  label="Tiempo promedio hasta confirmar"
+                  value={
+                    stats.avg_time_to_fill_minutes === null
+                      ? "—"
+                      : `${stats.avg_time_to_fill_minutes.toFixed(0)} min`
+                  }
+                />
+                <StatCard
+                  variante="rec"
+                  label="Cubiertos en menos de 10 min"
+                  value={
+                    stats.pct_filled_under_10_min === null
+                      ? "—"
+                      : `${stats.pct_filled_under_10_min.toFixed(0)}%`
+                  }
+                />
+              </div>
+              <p className="tabla-compu-nota">
+                Desde que se publica hasta que la persona confirma. Sobre {stats.coverage_sample_size} turno
+                {stats.coverage_sample_size === 1 ? "" : "s"} cubierto
+                {stats.coverage_sample_size === 1 ? "" : "s"} hasta ahora, sin cuentas de prueba ni invitadas.
+              </p>
+            </TarjetaAdmin>
+
+            <div className="admin-seccion-compu">
+              <h2>Métricas de producto</h2>
+            </div>
+            <TarjetaAdmin className="admin-c12">
+              <div className="rec-compu-grilla rec-compu-6">
+                <RateCard
+                  variante="rec"
+                  label="Turnos asignados (los eligió el comercio)"
+                  pct={stats.shift_assignment_rate_pct}
+                  caption={sampleCaption(stats.shift_assignment_rate_sample_size, "turno publicado", "turnos publicados")}
+                />
+                <RateCard
+                  variante="rec"
+                  label="Turnos completados"
+                  pct={stats.shift_completion_rate_pct}
+                  caption={sampleCaption(stats.shift_completion_rate_sample_size, "turno publicado", "turnos publicados")}
+                />
+                <RateCard
+                  variante="rec"
+                  label="Postulaciones aceptadas"
+                  pct={stats.application_to_acceptance_rate_pct}
+                  caption={sampleCaption(stats.application_acceptance_sample_size, "postulación", "postulaciones")}
+                />
+                <RateCard
+                  variante="rec"
+                  label="Ausencias"
+                  pct={stats.no_show_rate_pct}
+                  caption={sampleCaption(stats.no_show_sample_size, "asignación", "asignaciones")}
+                />
+                <RateCard
+                  variante="rec"
+                  label="Trabajadores que repiten"
+                  pct={stats.worker_completion_repeat_rate_pct}
+                  caption={sampleCaption(
+                    stats.worker_completion_repeat_sample_size,
+                    "trabajador con turno completo",
+                    "trabajadores con turnos completos"
+                  )}
+                />
+                <RateCard
+                  variante="rec"
+                  label="Comercios que vuelven a publicar (30 días)"
+                  pct={stats.employer_return_30d_rate_pct}
+                  caption={sampleCaption(
+                    stats.employer_return_30d_sample_size,
+                    "comercio con su primer turno cubierto hace más de 30 días",
+                    "comercios con su primer turno cubierto hace más de 30 días"
+                  )}
+                />
+              </div>
+            </TarjetaAdmin>
+          </>
+        )}
+
+        {!loading && sub && (
+          <>
+            <div className="admin-seccion-compu">
+              <h2>Suscripciones</h2>
+            </div>
+            <div className="tarjeta-compu indicador-compu admin-c6">
+              <div className="flex flex-wrap items-center gap-1.5 text-ink-soft">
+                <WalletIcon size={14} />
+                <p className="text-sm font-medium">Ingreso mensual recurrente</p>
+                {!sub.billing_enabled && <Badge tone="neutral">Cobro no activado</Badge>}
+              </div>
+              <p className="indicador-compu-numero">{formatArs(sub.billing_enabled ? sub.mrr_ars : 0)}</p>
+              {/* Con el cobro apagado, `mrr_ars` es lo que se cobraría: nunca
+                  se muestra como ingreso real (auditoría 2026-08-15, F1). */}
+              {!sub.billing_enabled && (
+                <p className="indicador-compu-nota">Potencial si se cobrara: {formatArs(sub.mrr_ars)}</p>
+              )}
+              {/* El ingreso es una foto de hoy: no se guarda su historia, así
+                  que no hay período anterior contra el cual comparar. */}
+              <p className="indicador-compu-nota">Hoy, sin comparación por período.</p>
+            </div>
+            <div className="tarjeta-compu indicador-compu admin-c3">
+              <p className="indicador-compu-numero">{sub.total_companies}</p>
+              <p className="indicador-compu-etiqueta">Comercios</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {Object.entries(sub.companies_by_plan).map(([planCode, count]) => (
+                  <Badge key={planCode} tone="neutral">
+                    {PLAN_LABELS[planCode] ?? planCode}: {count}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+            <StatCard span="admin-c3" label="Cerca del límite" value={sub.companies_at_plan_limit} />
+            <div data-testid="eligieron-plan" className="tarjeta-compu indicador-compu admin-c6">
+              <p className="indicador-compu-numero">
+                {Object.values(sub.companies_with_chosen_plan ?? {}).reduce((a, b) => a + b, 0)}
+              </p>
+              <p className="indicador-compu-etiqueta">Eligieron un plan al darse de alta</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {Object.entries(sub.companies_with_chosen_plan ?? {}).map(([planCode, count]) => (
+                  <Badge key={planCode} tone="neutral">
+                    {PLAN_LABELS[planCode] ?? planCode}: {count}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+            <div data-testid="se-comprometieron" className="tarjeta-compu indicador-compu admin-c6">
+              <p className="indicador-compu-numero">{sub.committed_companies ?? 0}</p>
+              <p className="indicador-compu-etiqueta">Se comprometieron a pagar</p>
+              <p className="mt-3 text-sm font-semibold text-ink">{formatArs(sub.committed_mrr_ars ?? 0)}/mes</p>
+            </div>
+          </>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div>

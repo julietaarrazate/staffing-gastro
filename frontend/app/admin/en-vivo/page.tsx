@@ -23,6 +23,9 @@ import {
 } from "@/components/ui";
 import { CheckCircleIcon, ClockIcon, FlameIcon, UsersIcon } from "@/components/icons";
 import { AdminHeading } from "@/components/admin/AdminStats";
+import { AdminBajadaExtra, AdminCola } from "@/components/admin/PantallaAdmin";
+import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
+import { useEsCompu } from "@/lib/use-es-compu";
 import { LIVE_REFRESH_MS, PROMISE_MINUTES, formatMinutesOpen } from "@/components/admin/live";
 import { plural } from "@/lib/format";
 
@@ -60,20 +63,22 @@ function filterFromUrl(): Filter {
   return value === "urgentes" || value === "escalados" || value === "ausencias" ? value : "todos";
 }
 
-function LiveShiftCard({ shift, showAbsence }: { shift: LiveShift; showAbsence: boolean }) {
+function LiveShiftCard({ shift, showAbsence, compu = false }: { shift: LiveShift; showAbsence: boolean; compu?: boolean }) {
   const assigned = shift.status === "asignado";
   const late = !assigned && shift.minutes_open > PROMISE_MINUTES;
   const where = [SKILL_LABELS[shift.position] ?? shift.position, shift.company_name, shift.city]
     .filter(Boolean)
     .join(" · ");
   return (
-    <div className="tarjeta-suave min-w-0 p-4 sm:p-5">
+    // ADR-0033: desde `lg` una tarjeta de la grilla de 3; el título y la línea
+    // del local se parten en vez de cortarse.
+    <div className={compu ? "tarjeta-compu" : "tarjeta-suave min-w-0 p-4 sm:p-5"}>
       <div className="flex min-w-0 items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold text-ink">
+          <p className={`${compu ? "break-words" : "truncate"} font-semibold text-ink`}>
             {shift.title || SKILL_LABELS[shift.position] || "Turno"}
           </p>
-          <p className="mt-0.5 truncate text-sm text-ink-soft">{where}</p>
+          <p className={`mt-0.5 ${compu ? "break-words" : "truncate"} text-sm text-ink-soft`}>{where}</p>
           <p className="mt-1.5 flex items-center gap-1.5 text-sm text-ink-soft">
             <ClockIcon size={14} />
             {formatShiftWhen(shift.start_at, shift.end_at)}
@@ -196,41 +201,117 @@ export default function AdminLiveShiftsPage() {
   const counts = board ?? { total: 0, urgent: 0, escalated: 0, no_shows: 0 };
   const label = (text: string, n: number) => (board ? `${text} (${n})` : text);
 
+  const compu = useEsCompu();
+  const encabezado = (
+    <AdminHeading
+      title="Turnos en vivo"
+      subtitle="Lo publicado que todavía no tiene a nadie confirmado, lo más urgente primero."
+    />
+  );
+  const filtros = (
+    <div
+      ref={filtersRef}
+      className={compu ? "" : "no-scrollbar -mx-1 -my-1 min-w-0 scroll-px-2 overflow-x-auto px-1 py-1 sm:w-[34rem]"}
+    >
+      <SegmentedControl<Filter>
+        className={compu ? "" : "w-max min-w-full"}
+        variante={compu ? "segmentado" : "raya"}
+        value={filter}
+        onChange={changeFilter}
+        options={[
+          { value: "todos", label: label("Todos", counts.total) },
+          { value: "urgentes", label: label("Urgentes", counts.urgent) },
+          {
+            value: "escalados",
+            label: label("Escalados", counts.escalated),
+          },
+          {
+            value: "ausencias",
+            label: label("Ausencias", counts.no_shows ?? 0),
+          },
+        ]}
+      />
+    </div>
+  );
+  const actualizar = (
+    <Button variant="surface" size="sm" onClick={() => void load()} disabled={refreshing}>
+      Actualizar
+    </Button>
+  );
+  const topeVivo =
+    board &&
+    filter !== "ausencias" &&
+    board.limit != null &&
+    board.limit > 0 &&
+    (board.shown_live ?? 0) >= board.limit &&
+    (board.shown_live ?? 0) < board.total;
+
+  if (compu) {
+    // ADR-0033 (maqueta `compu-tarjetas/admin-en-vivo.html`): los filtros y
+    // «Actualizar» en el encabezado, la hora de la última carga en la bajada y
+    // los turnos en la grilla de 3.
+    return (
+      <div className="admin-grilla admin-grilla-alta">
+        {encabezado}
+        <AdminCola>
+          {filtros}
+          {actualizar}
+        </AdminCola>
+        <AdminBajadaExtra>{board ? ` · Actualizado ${formatShiftTime(board.generated_at)} · cada 30 s` : " · Cargando…"}</AdminBajadaExtra>
+        {error && (
+          <div className="admin-c12">
+            <ErrorBanner message={error} onRetry={() => void load()} />
+          </div>
+        )}
+        {topeVivo && board && (
+          <p role="status" className="admin-c12 rounded-[14px] bg-warning-tint px-4 py-3 text-sm font-medium text-warning-text">
+            Mostrando {board.shown_live} de {plural(board.total, "turno", "turnos")} en vivo: faltan los más viejos.
+            Los totales de arriba cuentan todos.
+          </p>
+        )}
+        {!board ? (
+          !error && (
+            <div className="admin-c12">
+              <CardSkeletons count={3} />
+            </div>
+          )
+        ) : board.shifts.length === 0 ? (
+          <TarjetaAdmin className="admin-c12">
+            <EmptyState
+              icon={<CheckCircleIcon size={26} />}
+              title={EMPTY_TEXT[filter].title}
+              subtitle={EMPTY_TEXT[filter].subtitle}
+            />
+          </TarjetaAdmin>
+        ) : (
+          <ul className="admin-lista-3" aria-label="Turnos sin cubrir">
+            {board.shifts.map((shift) => (
+              <li key={shift.id}>
+                <LiveShiftCard
+                  compu
+                  shift={shift}
+                  showAbsence={filter === "ausencias" && Boolean(shift.no_show_at)}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div>
-      <AdminHeading
-        title="Turnos en vivo"
-        subtitle="Lo publicado que todavía no tiene a nadie confirmado, lo más urgente primero."
-      />
+      {encabezado}
 
       <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div ref={filtersRef} className="no-scrollbar -mx-1 -my-1 min-w-0 scroll-px-2 overflow-x-auto px-1 py-1 sm:w-[34rem]">
-          <SegmentedControl<Filter>
-            className="w-max min-w-full"
-            value={filter}
-            onChange={changeFilter}
-            options={[
-              { value: "todos", label: label("Todos", counts.total) },
-              { value: "urgentes", label: label("Urgentes", counts.urgent) },
-              {
-                value: "escalados",
-                label: label("Escalados", counts.escalated),
-              },
-              {
-                value: "ausencias",
-                label: label("Ausencias", counts.no_shows ?? 0),
-              },
-            ]}
-          />
-        </div>
+        {filtros}
         {/* `flex-wrap`: con la letra grande, «Actualizar» baja de renglón en vez de salirse. */}
         <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
           <p className="min-w-0 text-xs text-ink-soft" aria-live="polite">
             {board ? `Actualizado ${formatShiftTime(board.generated_at)} · cada 30 s` : "Cargando…"}
           </p>
-          <Button variant="surface" size="sm" onClick={() => void load()} disabled={refreshing}>
-            Actualizar
-          </Button>
+          {actualizar}
         </div>
       </div>
 

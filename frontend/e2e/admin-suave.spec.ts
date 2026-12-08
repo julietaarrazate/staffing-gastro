@@ -87,7 +87,8 @@ test("en la compu la hoja aprovecha el ancho y el menú queda a la izquierda", a
   await page.goto("/admin/personas");
   const hoja = await page.locator(".admin-hoja").boundingBox();
   const menu = await page.getByRole("navigation", { name: "Secciones del panel" }).boundingBox();
-  const lista = await page.locator(".perfil-filas").boundingBox();
+  // ADR-0033: en la compu Personas es una tarjeta con dos columnas (`.filas-compu-2`), ya no `.perfil-filas`.
+  const lista = await page.locator(".filas-compu-2").boundingBox();
   expect(hoja!.width).toBeGreaterThan(1000);
   expect(menu!.x).toBeLessThan(lista!.x);
   expect(lista!.width).toBeGreaterThan(700);
@@ -169,7 +170,9 @@ test.describe("en la compu (1440 px)", () => {
     const badge = page.getByText("Prioridad baja").first();
     await expect(badge).toBeVisible();
     expect((await badge.boundingBox())!.height).toBeLessThan(32);
-    const lista = page.locator("li.tarjeta-suave");
+    // ADR-0033: en la compu los comercios son tarjetas (`.admin-lista-3 > li`, grilla de 3), ya no `li.tarjeta-suave` de a dos.
+    // Las dos primeras siguen en la misma fila y una al lado de la otra.
+    const lista = page.locator(".admin-lista-3 > li");
     const a = (await lista.nth(0).boundingBox())!;
     const b = (await lista.nth(1).boundingBox())!;
     expect(Math.abs(a.y - b.y)).toBeLessThan(2);
@@ -180,35 +183,37 @@ test.describe("en la compu (1440 px)", () => {
   });
 });
 
-// ADR-0032 (tablero): a 1440 px el cielo va de borde a borde, la hoja mide la
-// grilla (x=48, ancho 1344), el menú es una columna de 240 px a la izquierda
-// y el contenido ocupa el resto, sin el tope de 72 rem ni scroll de costado.
+// ADR-0032 (tablero): a 1440 px la hoja mide la grilla (x=48, ancho 1344).
+// ADR-0033 (2026-12-08) cambió dos cosas en la compu: el cielo ya no va de borde a
+// borde sino alineado a la grilla (x=margen, ancho = ancho - 2*margen, como la hoja),
+// y el menú ya no es una columna de 240-260 px con filete sino una tarjeta fija de 232 px
+// a la izquierda de la hoja. El resto (hoja en la grilla, sin scroll de costado) sigue.
 for (const [ancho, margen] of [[1024, 32], [1440, 48], [1920, 64]] as const) {
-  test(`la admin a ${ancho} px: cielo de borde a borde, hoja en la grilla y menú de 240 px`, async ({ page }) => {
+  test(`la admin a ${ancho} px: cielo y hoja en la grilla y menú en tarjeta de 232 px`, async ({ page }) => {
     await page.setViewportSize({ width: ancho, height: 900 });
     await mock(page);
     for (const ruta of RUTAS) {
       await page.goto(ruta);
       await expect(page.getByRole("navigation", { name: "Secciones del panel" })).toBeVisible();
       const cielo = (await page.locator(".app-cielo.cielo-franja").boundingBox())!;
-      expect(cielo.x, ruta).toBe(0);
-      expect(cielo.width, ruta).toBe(ancho);
+      // ADR-0033: antes x=0 y ancho completo; ahora alineado a la grilla.
+      expect(cielo.x, ruta).toBe(margen);
+      expect(cielo.width, ruta).toBe(ancho - 2 * margen);
       const hoja = (await page.locator(".admin-hoja").boundingBox())!;
       expect(hoja.x, ruta).toBe(margen);
       expect(hoja.width, ruta).toBe(ancho - 2 * margen);
       const menu = (await page.getByRole("navigation", { name: "Secciones del panel" }).boundingBox())!;
-      expect(menu.width, ruta).toBeGreaterThanOrEqual(240);
-      expect(menu.width, ruta).toBeLessThanOrEqual(260);
-      expect(menu.x, ruta).toBeLessThanOrEqual(hoja.x + 32);
-      // El filete que separa el menú del contenido.
-      expect(await page.getByRole("navigation", { name: "Secciones del panel" }).evaluate((el) => getComputedStyle(el).borderRightStyle), ruta).toBe("solid");
+      // ADR-0033: antes 240-260 px con `border-right` (filete); ahora tarjeta de 232 px pegada al borde de la hoja.
+      expect(menu.width, ruta).toBe(232);
+      expect(menu.x, ruta).toBe(hoja.x);
       const o = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(o, ruta).toBeLessThanOrEqual(0);
     }
     // El contenido llega hasta el margen derecho de la hoja.
     await page.goto("/admin/personas");
     const hoja = (await page.locator(".admin-hoja").boundingBox())!;
-    const lista = (await page.locator(".perfil-filas").boundingBox())!;
+    // ADR-0033: la lista de Personas es `.filas-compu-2` (antes `.perfil-filas`).
+    const lista = (await page.locator(".filas-compu-2").boundingBox())!;
     expect(lista.x + lista.width).toBeGreaterThan(hoja.x + hoja.width - 60);
   });
 }

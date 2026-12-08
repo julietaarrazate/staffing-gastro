@@ -17,6 +17,7 @@ import {
 import { Avatar, Button, EmptyState, ErrorBanner, Skeleton, TextField } from "@/components/ui";
 import { FileTextIcon, ShieldIcon } from "@/components/icons";
 import { safeHttpsUrl } from "@/lib/safe-url";
+import { useEsCompu } from "@/lib/use-es-compu";
 
 /**
  * Una evidencia en la cola. La constancia de AFIP suele ser un **PDF**, y un
@@ -139,9 +140,9 @@ function isBusiness(claim: PendingClaim): boolean {
   return claim.claim_type === BUSINESS_CLAIM_TYPE;
 }
 
-function ReviewCardSkeleton() {
+function ReviewCardSkeleton({ compu }: { compu: boolean }) {
   return (
-    <div className="tarjeta-suave p-5" aria-hidden>
+    <div className={compu ? "tarjeta-compu admin-c6" : "tarjeta-suave p-5"} aria-hidden>
       <div className="flex items-center gap-3">
         <Skeleton className="h-11 w-11 rounded-full" />
         <Skeleton className="h-4 w-1/3" />
@@ -163,6 +164,9 @@ export default function IdentityReviewQueue() {
   // Claim en modo "rechazo" (muestra el motivo) → id del claim, y el texto.
   const [rejecting, setRejecting] = useState<string | null>(null);
   const [reason, setReason] = useState("");
+  // ADR-0033: desde `lg` las revisiones son tarjetas en dos columnas (2 × 2).
+  const compu = useEsCompu();
+  const grilla = compu ? "admin-grilla admin-grilla-alta" : "mt-2 grid gap-3 md:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(360px,1fr))]";
 
   const load = useCallback(() => {
     if (!token) return;
@@ -205,9 +209,9 @@ export default function IdentityReviewQueue() {
 
   if (loading) {
     return (
-      <div className="mt-2 grid gap-3 md:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(360px,1fr))]">
-        <ReviewCardSkeleton />
-        <ReviewCardSkeleton />
+      <div className={grilla}>
+        <ReviewCardSkeleton compu={compu} />
+        <ReviewCardSkeleton compu={compu} />
       </div>
     );
   }
@@ -216,7 +220,7 @@ export default function IdentityReviewQueue() {
 
   if (claims.length === 0) {
     return (
-      <div className="mt-2">
+      <div className={compu ? "tarjeta-compu" : "mt-2"}>
         <EmptyState
           icon={<ShieldIcon size={24} />}
           title="No hay identidades por revisar"
@@ -227,9 +231,9 @@ export default function IdentityReviewQueue() {
   }
 
   return (
-    <div className="mt-2 grid gap-3 md:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(360px,1fr))]">
+    <div className={grilla}>
       {claims.map((claim) => (
-        <div key={claim.claim_id} className="tarjeta-suave min-w-0 p-5">
+        <div key={claim.claim_id} className={compu ? "tarjeta-compu admin-c6" : "tarjeta-suave min-w-0 p-5"}>
           <div className="flex items-center gap-3">
             <Avatar
               name={
