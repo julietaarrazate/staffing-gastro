@@ -43,11 +43,14 @@ export function SubpageHeader({ title }: { title: string }) {
 export function FilasSuaves({
   children,
   as: Tag = "div",
+  enTarjeta = false,
 }: {
   children: React.ReactNode;
   as?: "div" | "dl";
+  /** ADR-0033: las filas van dentro de una `.tarjeta-compu` (sin tecla propia). */
+  enTarjeta?: boolean;
 }) {
-  return <Tag className="perfil-filas">{children}</Tag>;
+  return <Tag className={`perfil-filas${enTarjeta ? " perfil-filas-compu" : ""}`}>{children}</Tag>;
 }
 
 const FILA_SUAVE_CLASS =
@@ -211,6 +214,7 @@ export function SubpaginaSuave({
   bajada,
   ancha = false,
   enBarra = false,
+  tarjetas = false,
   lectura = false,
   formulario = false,
   volver = VOLVER_AL_PERFIL,
@@ -242,6 +246,10 @@ export function SubpaginaSuave({
    *  compu (desde `md`) el cielo no lleva la vuelta «‹», que sobra (ADR-0032,
    *  revisión del 2026-11-30, R5). En el celular sigue. */
   enBarra?: boolean;
+  /** ADR-0033: desde `lg` la pantalla es el lienzo con el encabezado de una fila
+   *  (sin cielo ni hoja) y lo de adentro va en tarjetas. Para una pantalla con
+   *  `ancha` y `enBarra` (Mi plan); el celular y la tablet siguen igual. */
+  tarjetas?: boolean;
   children: React.ReactNode;
 }) {
   // ADR-0032: el formulario y la lectura pasan a la grilla de la compu (cielo
@@ -252,21 +260,21 @@ export function SubpaginaSuave({
     <div
       className={`estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col ${
         ancha || grilla ? "pagina-compu md:min-h-0" : "md:min-h-[calc(100dvh-var(--chrome-top))] md:max-w-xl md:px-4 md:pt-4"
-      }`}
+      } ${tarjetas ? "pantalla-compu lienzo-compu lg:min-h-[calc(100dvh-var(--chrome-top))]" : ""}`}
     >
       <div
-        className={`app-cielo cielo-limpio px-4 pb-12 pt-4 ${enBarra ? "md:pt-6" : "md:pt-5"} ${ancha || grilla ? "cielo-franja" : "md:rounded-t-[28px] md:px-6"}`}
+        className={`app-cielo cielo-limpio px-4 pb-12 pt-4 ${enBarra ? "md:pt-6" : "md:pt-5"} ${ancha || grilla ? "cielo-franja" : "md:rounded-t-[28px] md:px-6"} ${tarjetas ? `cielo-compu${enBarra ? " cielo-compu-solo" : ""}` : ""}`}
       >
         <Link href={volver.href} aria-label={volver.label} className={`boton-vidrio h-11 w-11 ${enBarra ? "md:hidden!" : ""}`}>
           <ChevronLeftIcon size={18} />
         </Link>
-        <h1 className={`titulo-pantalla mt-4 break-words ${enBarra ? "md:mt-0" : ""}`}>{title}</h1>
-        {bajada && <p className="mt-1 break-words text-sm font-medium">{bajada}</p>}
+        <h1 className={`titulo-pantalla mt-4 break-words ${enBarra ? "md:mt-0" : ""} ${tarjetas ? "encabezado-compu-titulo" : ""}`}>{title}</h1>
+        {bajada && <p className={`mt-1 break-words text-sm font-medium ${tarjetas ? "encabezado-compu-bajada" : ""}`}>{bajada}</p>}
       </div>
       {/* Mismo relleno de la hoja en las tres variantes (ADR-0032): 16 px en el
           celular y 24 desde `md`. */}
       <div
-        className={`hoja -mt-7 flex-1 px-4 pb-8 pt-6 md:px-6 ${ancha || grilla ? "md:flex-none hoja-grilla" : ""}`}
+        className={`hoja -mt-7 flex-1 px-4 pb-8 pt-6 md:px-6 ${ancha || grilla ? "md:flex-none hoja-grilla" : ""} ${tarjetas ? "hoja-tarjetas" : ""}`}
       >
         {grilla ? (
           <div className="md:grid md:grid-cols-8 md:gap-6 lg:grid-cols-12 2xl:gap-8">

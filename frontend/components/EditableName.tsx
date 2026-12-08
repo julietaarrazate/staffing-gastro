@@ -15,7 +15,17 @@ import { LIMITES } from "@/lib/limites";
  * sirve igual en la tarjeta del perfil del comercio y sobre el cielo de
  * `PerfilTrabajador`).
  */
-export default function EditableName({ className = "" }: { className?: string }) {
+export default function EditableName({
+  className = "",
+  lapizAparte = false,
+}: {
+  className?: string;
+  /** ADR-0033 («A cargo» en la compu): el nombre es texto y el lápiz un botón
+   *  cuadrado aparte. Devuelve dos celdas de una grilla de tres columnas (el
+   *  nombre en la 2 y el lápiz en la 3, alto de dos filas); editando, el
+   *  formulario ocupa las dos. Mismo `aria-label` y misma edición. */
+  lapizAparte?: boolean;
+}) {
   const { user, updateFullName } = useAuth();
   const toast = useToast();
   const [editing, setEditing] = useState(false);
@@ -53,7 +63,7 @@ export default function EditableName({ className = "" }: { className?: string })
           e.preventDefault();
           save();
         }}
-        className="flex items-center gap-1.5"
+        className={`flex items-center gap-1.5 ${lapizAparte ? "col-span-2 col-start-2 row-start-1" : ""}`}
       >
         {/* autoFocus es intencional acá, no el antipatrón que la regla
             previene (foco inesperado al cargar la página): este input sólo
@@ -86,6 +96,22 @@ export default function EditableName({ className = "" }: { className?: string })
           <CloseIcon size={18} />
         </button>
       </form>
+    );
+  }
+
+  if (lapizAparte) {
+    return (
+      <>
+        <span className={`col-start-2 row-start-1 min-w-0 truncate ${className}`}>{user.full_name}</span>
+        <button
+          type="button"
+          onClick={startEditing}
+          aria-label="Editar nombre"
+          className="boton-compu boton-compu-sec boton-compu-chico boton-compu-cuadrado col-start-3 row-span-2 row-start-1"
+        >
+          <PencilIcon size={16} />
+        </button>
+      </>
     );
   }
 

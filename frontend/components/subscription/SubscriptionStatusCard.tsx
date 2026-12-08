@@ -26,6 +26,13 @@ const STATUS_TONE: Record<string, { tone: "primary" | "secondary" | "danger" | "
  * izquierda el nombre y el precio, en el medio el uso del mes y a la derecha
  * el estado y la nota de la beta; los avisos (pagar, límite) a todo el ancho
  * debajo. El orden del DOM es el del celular: la grilla lo acomoda.
+ *
+ * `enTarjetas` (ADR-0033, 2026-12-05; la compu desde `lg`): en vez de una sola
+ * tarjeta devuelve las dos de la fila de arriba de Mi plan, «Tu plan» (8
+ * columnas, la protagonista, con el estado, el precio, la nota de la beta y
+ * los avisos con sus acciones) y «Este mes» (4, el uso del mes). La lógica, los
+ * textos y quién lleva el ámbar son los mismos; el contenedor es quien las
+ * pone en la grilla (`grilla-compu`).
  */
 export default function SubscriptionStatusCard({
   subscription,
@@ -34,6 +41,7 @@ export default function SubscriptionStatusCard({
   onPay,
   ahora,
   ambarArriba = false,
+  enTarjetas = false,
 }: {
   subscription: Subscription;
   planName: string;
@@ -45,6 +53,8 @@ export default function SubscriptionStatusCard({
   ahora?: number;
   /** Arriba ya hay una acción en ámbar (el aviso del plan elegido): acá no. */
   ambarArriba?: boolean;
+  /** Las dos tarjetas de la compu (ADR-0033) en lugar de la franja. */
+  enTarjetas?: boolean;
 }) {
   const { max_turnos_mes, turnos_usados_mes, status, price_ars } = subscription;
   const billing = subscription.billing_enabled === true;
@@ -78,6 +88,121 @@ export default function SubscriptionStatusCard({
   const atLimit = acciones.alLimite;
   const nearLimit = acciones.cercaDelLimite;
 
+  const avisoPagar =
+    acciones.pagar && onPay ? (
+      <div
+        className={
+          enTarjetas
+            ? "flex flex-col gap-3 rounded-2xl bg-warning-tint p-3.5 ring-1 ring-warning/20 sm:flex-row sm:items-center sm:justify-between"
+            : "mt-4 flex flex-col gap-3 rounded-2xl bg-warning-tint p-3.5 ring-1 ring-warning/20 lg:col-span-3 lg:row-start-4"
+        }
+      >
+        <p className="flex items-start gap-2 text-sm font-semibold text-warning-text">
+          <AlertTriangleIcon size={16} className="mt-0.5 shrink-0" />
+          {blocked ? blockedText : "Pagá el mes que viene para no cortar la publicación."}
+        </p>
+        <Button size="sm" onClick={onPay}>
+          Pagar el mes
+        </Button>
+      </div>
+    ) : null;
+
+  const avisoLimite =
+    atLimit || nearLimit ? (
+      <div
+        className={`flex flex-col gap-3 rounded-2xl p-3.5 ring-1 ${
+          enTarjetas ? "sm:flex-row sm:items-center sm:justify-between" : "mt-4 lg:col-span-3 lg:row-start-5"
+        } ${atLimit ? "bg-danger-tint ring-danger/20" : "bg-warning-tint ring-warning/20"}`}
+      >
+        <p
+          className={`flex items-start gap-2 text-sm font-semibold ${
+            atLimit ? "text-danger-text" : "text-warning-text"
+          }`}
+        >
+          <AlertTriangleIcon size={16} className="mt-0.5 shrink-0" />
+          {atLimit
+            ? "Alcanzaste el límite de turnos de tu plan este mes."
+            : `Te quedan ${remaining} ${remaining === 1 ? "turno" : "turnos"} este mes.`}
+        </p>
+        {/* Con «Pagar el mes» a la vista, ése es el ámbar. */}
+        <Button size="sm" variant={acciones.pagar || ambarArriba ? "surface" : "primary"} onClick={onUpgrade}>
+          Mejorá tu plan
+        </Button>
+      </div>
+    ) : null;
+
+  const textoUso = !conTope
+    ? usoSinTopeText(turnos_usados_mes)
+    : unlimited
+      ? "Turnos ilimitados este mes"
+      : `${turnos_usados_mes} de ${plural(max_turnos_mes, "turno usado", "turnos usados")}`;
+
+  const textoPagado = paidUntil
+    ? inGrace
+      ? `Venció el ${formatShiftDate(paidUntil)}. Tenés 3 días de gracia para pagar.`
+      : renews
+        ? `Pagado hasta el ${formatShiftDate(paidUntil)}.`
+        : `Activo hasta el ${formatShiftDate(paidUntil)}. Después no se renueva.`
+    : null;
+
+  if (enTarjetas) {
+    // El uso: el número grande y, al lado en el texto, lo que cuenta («3
+    // turnos publicados este mes»). Sin número («Turnos ilimitados este mes»),
+    // la frase sola.
+    const uso = /^(\d+) (.*)$/.exec(textoUso);
+    const claseEstado = {
+      primary: "pastilla-compu-hondo",
+      secondary: "pastilla-compu-ok",
+      danger: "pastilla-compu-urg",
+      neutral: "",
+    }[statusInfo.tone];
+    return (
+      <>
+        <div className="tarjeta-compu tarjeta-protagonista lg:col-span-8">
+          <div className="tarjeta-compu-cabeza !mb-0">
+            <p className="tarjeta-compu-titulo">Tu plan</p>
+            <span className={`pastilla-compu ${claseEstado}`}>{statusInfo.label}</span>
+          </div>
+          <h2 className="protagonista-titulo">{planName}</h2>
+          <p className="text-fila text-ink-soft">{formatArs(price_ars)}/mes</p>
+          {textoPagado && <p className="mt-3 text-body text-ink-soft">{textoPagado}</p>}
+          {!conTope && (
+            <div className="protagonista-pie">
+              <p className="text-fila text-ink-soft">{BETA_SIN_TOPE_TEXT}</p>
+            </div>
+          )}
+          {(avisoPagar || avisoLimite) && (
+            <div className="mt-5 flex flex-col gap-3">
+              {avisoPagar}
+              {avisoLimite}
+            </div>
+          )}
+        </div>
+        <div className="tarjeta-compu lg:col-span-4">
+          <div className="tarjeta-compu-cabeza !mb-0">
+            <p className="tarjeta-compu-titulo">Este mes</p>
+          </div>
+          {uso ? (
+            <p>
+              <span className="indicador-compu-numero block">{uso[1]}</span>{" "}
+              <span className="indicador-compu-etiqueta block">{uso[2]}</span>
+            </p>
+          ) : (
+            <p className="indicador-compu-etiqueta mt-4 text-xl font-semibold text-ink">{textoUso}</p>
+          )}
+          {conTope && !unlimited && (
+            <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-surface">
+              <div
+                className={`h-full rounded-full transition-all ${atLimit ? "bg-danger" : "bg-[color:var(--focus-ring)]"}`}
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+          )}
+        </div>
+      </>
+    );
+  }
+
   return (
     <Card className="tarjeta-suave p-5 ring-0 lg:grid lg:grid-cols-3 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-6 lg:p-6 2xl:gap-x-8">
       <div className="flex items-start justify-between gap-3 lg:contents">
@@ -91,36 +216,16 @@ export default function SubscriptionStatusCard({
         </Badge>
       </div>
 
-      {paidUntil && (
-        <p className="mt-3 text-sm text-ink/70 lg:col-start-1 lg:row-start-3 lg:mt-2">
-          {inGrace
-            ? `Venció el ${formatShiftDate(paidUntil)}. Tenés 3 días de gracia para pagar.`
-            : renews
-              ? `Pagado hasta el ${formatShiftDate(paidUntil)}.`
-              : `Activo hasta el ${formatShiftDate(paidUntil)}. Después no se renueva.`}
-        </p>
+      {textoPagado && (
+        <p className="mt-3 text-sm text-ink/70 lg:col-start-1 lg:row-start-3 lg:mt-2">{textoPagado}</p>
       )}
 
-      {acciones.pagar && onPay && (
-        <div className="mt-4 flex flex-col gap-3 rounded-2xl bg-warning-tint p-3.5 ring-1 ring-warning/20 lg:col-span-3 lg:row-start-4">
-          <p className="flex items-start gap-2 text-sm font-semibold text-warning-text">
-            <AlertTriangleIcon size={16} className="mt-0.5 shrink-0" />
-            {blocked ? blockedText : "Pagá el mes que viene para no cortar la publicación."}
-          </p>
-          <Button size="sm" onClick={onPay}>
-            Pagar el mes
-          </Button>
-        </div>
-      )}
+      {avisoPagar}
 
       <div className="mt-4 lg:contents">
         <div className="flex items-center justify-between text-sm lg:col-start-2 lg:row-start-1 lg:pt-1">
           <span className="font-semibold text-ink/70">
-            {!conTope
-              ? usoSinTopeText(turnos_usados_mes)
-              : unlimited
-                ? "Turnos ilimitados este mes"
-                : `${turnos_usados_mes} de ${plural(max_turnos_mes, "turno usado", "turnos usados")}`}
+            {textoUso}
           </span>
         </div>
         {!conTope && <p className="mt-1 text-sm text-ink-soft lg:col-start-3 lg:row-start-2 lg:mt-2">{BETA_SIN_TOPE_TEXT}</p>}
@@ -134,28 +239,7 @@ export default function SubscriptionStatusCard({
         )}
       </div>
 
-      {(atLimit || nearLimit) && (
-        <div
-          className={`mt-4 flex flex-col gap-3 rounded-2xl p-3.5 ring-1 lg:col-span-3 lg:row-start-5 ${
-            atLimit ? "bg-danger-tint ring-danger/20" : "bg-warning-tint ring-warning/20"
-          }`}
-        >
-          <p
-            className={`flex items-start gap-2 text-sm font-semibold ${
-              atLimit ? "text-danger-text" : "text-warning-text"
-            }`}
-          >
-            <AlertTriangleIcon size={16} className="mt-0.5 shrink-0" />
-            {atLimit
-              ? "Alcanzaste el límite de turnos de tu plan este mes."
-              : `Te quedan ${remaining} ${remaining === 1 ? "turno" : "turnos"} este mes.`}
-          </p>
-          {/* Con «Pagar el mes» a la vista, ése es el ámbar. */}
-          <Button size="sm" variant={acciones.pagar || ambarArriba ? "surface" : "primary"} onClick={onUpgrade}>
-            Mejorá tu plan
-          </Button>
-        </div>
-      )}
+      {avisoLimite}
     </Card>
   );
 }

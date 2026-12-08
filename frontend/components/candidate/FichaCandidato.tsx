@@ -7,6 +7,7 @@ import type { WorkerProfile } from "@/lib/types";
 import { Avatar, ErrorBanner, Skeleton } from "@/components/ui";
 import FichaTrabajadorContenido, { FavoriteToggle } from "@/components/profile/FichaTrabajadorContenido";
 import { CheckIcon } from "@/components/icons";
+import { PUEDE_IR_YA, textoElegir } from "@/lib/applicants";
 import { firstNameOf } from "@/lib/shift-next-step";
 import { formatPunctuality, formatRating, hasRate, hasRating, NEW_LABEL } from "@/lib/reputation";
 
@@ -31,6 +32,7 @@ export default function FichaCandidato({
   token,
   onElegir,
   faltaVerificar = false,
+  puedeIrYa = false,
   eligiendo = false,
   bloqueado = false,
 }: {
@@ -42,6 +44,8 @@ export default function FichaCandidato({
   onElegir?: () => void;
   /** No verificó su identidad y hace falta para elegirla. */
   faltaVerificar?: boolean;
+  /** Se ofreció para ya (carril urgente): lleva la marca y «Aceptar a …». */
+  puedeIrYa?: boolean;
   eligiendo?: boolean;
   bloqueado?: boolean;
 }) {
@@ -100,6 +104,11 @@ export default function FichaCandidato({
             <div className="min-w-0 flex-1">
               <h2 className="protagonista-titulo m-0! break-words">{datos?.age != null ? `${nombre}, ${datos.age}` : nombre}</h2>
               {datos?.city && <p className="mt-1 break-words text-fila font-medium text-ink">{datos.city}</p>}
+              {puedeIrYa && (
+                <span data-testid="puede-ir-ya" className="pastilla-compu pastilla-compu-hondo mr-1.5 mt-2">
+                  {PUEDE_IR_YA}
+                </span>
+              )}
               {datos?.identidad_verificada && (
                 <span className="pastilla-compu pastilla-compu-ok mt-2">
                   <CheckIcon size={14} strokeWidth={2.6} aria-hidden />
@@ -133,7 +142,7 @@ export default function FichaCandidato({
                       <span className="sr-only">Cargando…</span>
                     </>
                   ) : (
-                    <>Elegir a {pila}</>
+                    <>{textoElegir(puedeIrYa, pila)}</>
                   )}
                 </button>
               )
