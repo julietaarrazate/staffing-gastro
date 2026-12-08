@@ -444,8 +444,10 @@ for (const ancho of [320, 390]) {
 
 test("1280 px: las reseñas pasan a la columna de al lado, sobre la misma hoja", async ({ page }) => {
   await abrir(page, "/workers/wp-1", { ancho: 1280, alto: 900 });
-  const principal = (await page.locator("dl.perfil-filas").boundingBox())!;
-  const resenas = (await hoja(page).getByRole("heading", { name: "Reseñas" }).boundingBox())!;
+  // ADR-0033 (2026-12-08): en la compu la ficha de una persona va en tarjetas sobre el lienzo (sin hoja):
+  // los datos («Sobre …») a la izquierda y la tarjeta «Reseñas» a su derecha.
+  const principal = (await page.locator("dl.renglones-compu").boundingBox())!;
+  const resenas = (await page.getByRole("heading", { name: "Reseñas" }).boundingBox())!;
   expect(resenas.x).toBeGreaterThan(principal.x + principal.width);
   expect(await sinScrollHorizontal(page)).toBe(true);
 });
@@ -540,13 +542,16 @@ test("con nota y sin turnos hechos, la ficha no escribe «0 turnos»", async ({ 
 // identidad y datos a la izquierda; las reseñas (persona) o el mapa (comercio) a la derecha.
 test("en la compu la ficha de una persona lleva las reseñas al lado de los datos, y la del comercio el mapa", async ({ page }) => {
   await abrir(page, "/workers/wp-1", { ancho: 1440, alto: 900 });
-  const reputacion = page.locator(".perfil-numero");
+  // ADR-0033 (2026-12-08): la ficha de una persona va en tarjetas sobre el lienzo, sin cielo ni hoja: la
+  // tarjeta protagonista (la reputación en los indicadores) a la izquierda y «Reseñas» a su derecha, en la
+  // grilla de 12 (1440 - 2 × 48 de margen). Antes se medía el `.perfil-numero` y el ancho de la hoja.
+  const reputacion = page.getByTestId("ficha-protagonista");
   const resenas = page.getByRole("region", { name: "Reseñas" });
   await expect(resenas).toBeVisible();
-  const [r, s, h] = await Promise.all([reputacion.boundingBox(), resenas.boundingBox(), hoja(page).boundingBox()]);
-  expect(s!.x).toBeGreaterThan(r!.x + 450);
-  // ADR-0032: la hoja mide la grilla (1440 - 2 × 48 de margen), ya no el marco de 1024.
-  expect(h!.width).toBe(1344);
+  await expect(page.locator(".hoja")).toHaveCount(0);
+  const [r, s] = await Promise.all([reputacion.boundingBox(), resenas.boundingBox()]);
+  expect(s!.x).toBeGreaterThan(r!.x + r!.width);
+  expect(Math.round(s!.x + s!.width)).toBe(1440 - 48);
   expect(await sinScrollHorizontal(page)).toBe(true);
 
   await page.goto("/companies/c-1");

@@ -20,13 +20,61 @@ import { useAvailableNow } from "@/lib/use-available-now";
 export default function AvailableNowToggle({
   token,
   quieta = false,
+  enTarjeta = false,
 }: {
   token: string | null;
   /** La acción de la pantalla es otra (un solo ámbar por pantalla): el botón
    * va quieto, con el relleno de la hoja y la letra azul. */
   quieta?: boolean;
+  /** ADR-0033 (Mi perfil en la compu): una `.tarjeta-compu` con el mismo texto
+   * y los mismos estados; el botón es `.boton-compu` (ámbar sólo si es la acción). */
+  enTarjeta?: boolean;
 }) {
   const { active, until, loading, error, start, stop } = useAvailableNow(token);
+
+  if (enTarjeta) {
+    return (
+      <section data-testid="disponible-ahora" aria-label="Disponible ahora" className="tarjeta-compu">
+        <div className="tarjeta-compu-cabeza mb-1.5!">
+          <h2 className="tarjeta-compu-titulo">
+            {active ? "Estás disponible ahora" : "Avisá que estás disponible ahora"}
+          </h2>
+        </div>
+        <p className="text-caption text-ink-soft">
+          {active
+            ? `El comercio ve la distancia real hasta las ${
+                until ? formatShiftTime(until) : ""
+              }, o hasta que lo apagués. Es una sola posición, no un seguimiento.`
+            : "Compartís tu posición UNA vez (no un seguimiento) para que la distancia que ve el comercio sea la real, no la de tu domicilio. Se apaga solo en unas horas, o cuando quieras."}
+        </p>
+
+        {error && (
+          <div className="mt-3">
+            <ErrorBanner message={error} />
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={active ? stop : start}
+          disabled={loading}
+          aria-busy={loading}
+          className={`boton-compu mt-4 w-full ${active || quieta ? "boton-compu-sec" : "boton-compu-ambar"} disabled:opacity-60`}
+        >
+          {loading ? (
+            <>
+              <span className="h-5 w-5 animate-spin rounded-full border-2 border-current border-t-transparent" />
+              <span className="sr-only">Cargando…</span>
+            </>
+          ) : active ? (
+            "Dejar de compartir"
+          ) : (
+            "Estoy disponible ahora"
+          )}
+        </button>
+      </section>
+    );
+  }
 
   return (
     // `caja-suave`, `disponible-activo` y `boton-quieto`: los ganchos de la

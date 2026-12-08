@@ -229,11 +229,17 @@ for (const ancho of [1024, 1440, 1920]) {
     await page.route("**/api/v1/reviews/received", (r) => r.fulfill(json(RESENAS)));
     await page.goto("/profile");
     await expect(page.getByRole("main").getByRole("link", { name: "Ajustes" })).toBeVisible();
-    const { hoja } = await cieloYHoja(page, ancho);
-    const lado = costado(ancho, hoja);
-    const ajustes = (await page.getByRole("main").getByRole("link", { name: "Ajustes" }).boundingBox())!;
-    expect(Math.round(ajustes.x + ajustes.width)).toBe(lado.borde);
-    expect(Math.abs(ajustes.width - lado.ancho)).toBeLessThan(2);
+    // ADR-0033 (2026-12-08): Mi perfil de quien trabaja ya va en tarjetas sobre el
+    // lienzo, sin cielo ni hoja. Lo que se mide es lo mismo con otra cáscara: la
+    // tarjeta de los accesos ocupa las 4 columnas de la derecha de la grilla de 12
+    // y termina en el margen de la barra (el detalle, en `compu-tarjetas-ficha-perfil.spec.ts`).
+    const margen = MARGEN[ancho];
+    const gap = 20; // ADR-0033: 20 px entre tarjetas
+    const col = (ancho - 2 * margen - 11 * gap) / 12;
+    const accesos = (await page.locator(".tarjeta-compu-filas").boundingBox())!;
+    expect(Math.round(accesos.x + accesos.width)).toBe(ancho - margen);
+    expect(Math.abs(accesos.width - (4 * col + 3 * gap))).toBeLessThan(2);
+    expect(await sinCorrerseDeCostado(page)).toBe(true);
   });
 
   test(`Perfil del comercio a ${ancho}: hoja de 8 + 4 columnas`, async ({ page }) => {
@@ -288,10 +294,15 @@ for (const ancho of [1024, 1440, 1920]) {
     await page.route("**/api/v1/reviews/worker/**", (r) => r.fulfill(json(RESENAS)));
     await page.goto("/workers/wp-1");
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Vera");
-    const { hoja } = await cieloYHoja(page, ancho);
-    const lado = costado(ancho, hoja);
-    const resenas = (await page.getByRole("heading", { name: "Reseñas" }).boundingBox())!;
-    // El costado empieza 8 columnas (más 8 separaciones) después del borde de la hoja.
-    expect(Math.abs(resenas.x - (hoja.x + 24 + 8 * lado.col + 8 * lado.gap))).toBeLessThan(lado.gap + 8);
+    // ADR-0033 (2026-12-08): la ficha pública va en tarjetas sobre el lienzo, sin
+    // cielo ni hoja: «Reseñas» ocupa las 4 columnas de la derecha de la grilla de
+    // 12 y termina en el margen de la barra (el detalle, en `compu-tarjetas-ficha-perfil.spec.ts`).
+    const margen = MARGEN[ancho];
+    const gap = 20;
+    const col = (ancho - 2 * margen - 11 * gap) / 12;
+    const resenas = (await page.locator('section[aria-labelledby="resenas"]').boundingBox())!;
+    expect(Math.round(resenas.x + resenas.width)).toBe(ancho - margen);
+    expect(Math.abs(resenas.width - (4 * col + 3 * gap))).toBeLessThan(2);
+    expect(await sinCorrerseDeCostado(page)).toBe(true);
   });
 }

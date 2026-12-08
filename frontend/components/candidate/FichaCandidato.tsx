@@ -9,7 +9,8 @@ import FichaTrabajadorContenido, { FavoriteToggle } from "@/components/profile/F
 import { CheckIcon } from "@/components/icons";
 import { PUEDE_IR_YA, textoElegir } from "@/lib/applicants";
 import { firstNameOf } from "@/lib/shift-next-step";
-import { formatPunctuality, formatRating, hasRate, hasRating, NEW_LABEL } from "@/lib/reputation";
+import TarjetaPersona, { IndicadoresCargando, IndicadoresPersona, indicadoresDe } from "@/components/profile/TarjetaPersonaCompu";
+import { hasRating } from "@/lib/reputation";
 
 /**
  * La ficha de la persona elegida en la lista, al lado de Candidatos en la
@@ -89,35 +90,35 @@ export default function FichaCandidato({
 
   // Los cuatro indicadores, sólo con lo que hay: nunca un 0 que se lea como
   // «siempre llega tarde» ni una nota que no existe (`lib/reputation`).
-  const indicadores = datos ? indicadoresDe(datos) : [];
+  const indicadores = datos ? indicadoresDe(datos, "candidatos") : [];
   // Como en la ficha entera: «Nuevo en Oído» siempre que no haya historia (ni turnos ni nota), con o sin años.
   const sinHistoria = datos ? !(datos.events_completed > 0 || hasRating(datos.rating)) : false;
-  const columnas = indicadores.length + (sinHistoria ? 1 : 0);
   const pila = firstNameOf(nombre) ?? nombre;
 
   return (
     <aside data-testid="ficha-candidato" aria-label={`Ficha de ${nombre}`} className="flex flex-col gap-5">
-      <section className="tarjeta-compu tarjeta-protagonista">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-4">
-          <div className="flex min-w-0 flex-[1_1_20rem] items-center gap-5">
-            <Avatar src={datos?.photo_url ?? foto} name={nombre} id={perfilId} size="xl" cielo />
-            <div className="min-w-0 flex-1">
-              <h2 className="protagonista-titulo m-0! break-words">{datos?.age != null ? `${nombre}, ${datos.age}` : nombre}</h2>
-              {datos?.city && <p className="mt-1 break-words text-fila font-medium text-ink">{datos.city}</p>}
-              {puedeIrYa && (
-                <span data-testid="puede-ir-ya" className="pastilla-compu pastilla-compu-hondo mr-1.5 mt-2">
-                  {PUEDE_IR_YA}
-                </span>
-              )}
-              {datos?.identidad_verificada && (
-                <span className="pastilla-compu pastilla-compu-ok mt-2">
-                  <CheckIcon size={14} strokeWidth={2.6} aria-hidden />
-                  Identidad verificada
-                </span>
-              )}
-            </div>
-          </div>
-          <div className="ml-auto flex items-center gap-3">
+      {/* La cabeza es la pieza compartida con la ficha pública y Mi perfil (`TarjetaPersona`). */}
+      <TarjetaPersona
+        avatar={<Avatar src={datos?.photo_url ?? foto} name={nombre} id={perfilId} size="xl" cielo />}
+        titulo={<h2 className="protagonista-titulo m-0! break-words">{datos?.age != null ? `${nombre}, ${datos.age}` : nombre}</h2>}
+        lugar={datos?.city && <p className="mt-1 break-words text-fila font-medium text-ink">{datos.city}</p>}
+        pastillas={
+          <>
+            {puedeIrYa && (
+              <span data-testid="puede-ir-ya" className="pastilla-compu pastilla-compu-hondo mr-1.5 mt-2">
+                {PUEDE_IR_YA}
+              </span>
+            )}
+            {datos?.identidad_verificada && (
+              <span className="pastilla-compu pastilla-compu-ok mt-2">
+                <CheckIcon size={14} strokeWidth={2.6} aria-hidden />
+                Identidad verificada
+              </span>
+            )}
+          </>
+        }
+        acciones={
+          <>
             {/* El favorito: el mismo de la ficha entera (`FavoriteToggle`); sólo el comercio. `key`: al cambiar de persona no queda el estado de la anterior. */}
             {token && <FavoriteToggle key={perfilId} workerProfileId={perfilId} token={token} variante="corazon" />}
             {faltaVerificar ? (
@@ -147,34 +148,11 @@ export default function FichaCandidato({
                 </button>
               )
             )}
-          </div>
-        </div>
-
-        {datos ? (
-          <ul
-            data-testid="ficha-indicadores"
-            className="indicadores-ficha-compu"
-            style={{ gridTemplateColumns: `repeat(${Math.max(columnas, 1)}, minmax(0, 1fr))` }}
-          >
-            {sinHistoria && (
-              <li className="indicador-ficha-compu">
-                <p className="indicador-ficha-compu-etiqueta m-0! text-fila font-semibold text-ink">{NEW_LABEL}</p>
-              </li>
-            )}
-            {indicadores.map((i) => (
-              <li key={i.etiqueta} className="indicador-ficha-compu">
-                <p className="indicador-ficha-compu-numero">
-                  {i.valor}
-                  {i.unidad && <span className="indicador-ficha-compu-unidad"> {i.unidad}</span>}
-                </p>
-                <p className="indicador-ficha-compu-etiqueta">{i.etiqueta}</p>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          !falla && <Skeleton className="mt-6 h-[88px] w-full rounded-[16px]" />
-        )}
-      </section>
+          </>
+        }
+      >
+        {datos ? <IndicadoresPersona indicadores={indicadores} conNuevo={sinHistoria} /> : !falla && <IndicadoresCargando />}
+      </TarjetaPersona>
 
       {falla ? (
         <section className="tarjeta-compu [&>[role=alert]]:mt-0">
@@ -192,14 +170,4 @@ export default function FichaCandidato({
       )}
     </aside>
   );
-}
-
-/** Los indicadores de la tarjeta protagonista: sólo los que tienen dato real. */
-function indicadoresDe(p: WorkerProfile) {
-  const lista: { valor: string; unidad?: string; etiqueta: string }[] = [];
-  if (p.events_completed > 0) lista.push({ valor: String(p.events_completed), etiqueta: p.events_completed === 1 ? "turno hecho" : "turnos hechos" });
-  if (hasRate(p.events_completed)) lista.push({ valor: formatPunctuality(p.punctuality_rate), etiqueta: "puntualidad" });
-  if (hasRating(p.rating)) lista.push({ valor: formatRating(p.rating), etiqueta: "calificación" });
-  if (p.years_experience > 0) lista.push({ valor: String(p.years_experience), unidad: p.years_experience === 1 ? "año" : "años", etiqueta: "de experiencia" });
-  return lista;
 }
