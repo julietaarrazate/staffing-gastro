@@ -342,10 +342,10 @@ function SearchPageContent() {
   // Desde dónde se mide, dicho en pantalla (el comercio no debería adivinarlo).
   const originNote =
     origin === "local" && companyPlace ? (
-      <p data-testid="search-origin" className="flex items-center gap-1.5 text-xs font-semibold">
+      <p data-testid="search-origin" className="buscar-origen flex items-center gap-1.5 text-xs font-semibold lg:text-body lg:font-medium">
         <MapPinIcon size={13} className="shrink-0" />
         <span className="min-w-0 truncate">
-          Desde tu local · {companyPlace.label}
+          Desde tu local · <span className="lg:font-semibold lg:text-ink">{companyPlace.label}</span>
         </span>
       </p>
     ) : sinLocal ? (
@@ -412,28 +412,34 @@ function SearchPageContent() {
   );
 
   return (
-    <div className="estilo-suave mapa-pantalla bajo-barra-hoja flex h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] overflow-hidden md:h-[calc(100dvh-var(--chrome-top))]">
+    // ADR-0033 (2026-12-08, maqueta `compu-tarjetas/buscar-comercio.html`): desde
+    // `lg` es el lienzo con el encabezado arriba y dos tarjetas (4 + 8 columnas)
+    // que llenan el alto: a la izquierda los filtros con la lista, a la derecha
+    // el mapa. Celular y tablet, como siempre.
+    <div className="estilo-suave mapa-pantalla bajo-barra-hoja buscar-compu lienzo-compu flex h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] overflow-hidden md:h-[calc(100dvh-var(--chrome-top))] lg:grid lg:grid-cols-12 lg:grid-rows-[auto_minmax(0,1fr)]">
       {/* Panel lateral (desktop, md+): el título, los filtros y la MISMA lista
           que en mobile vive en la hoja (mismo patrón que `/map`). En mobile no
           se renderiza (hidden). */}
-      <aside className="mapa-panel hidden w-full max-w-[380px] shrink-0 flex-col overflow-hidden bg-card md:flex lg:max-w-(--app-lista-mapa)">
+      <aside className="mapa-panel hidden w-full max-w-[380px] shrink-0 flex-col overflow-hidden bg-card md:flex lg:contents">
         {/* Arriba, el cielo con el título y desde dónde se mide (ADR-0032,
             2026-11-30: el mapa va hasta el borde sin el cielo encima); los
             filtros, en un renglón, en la hoja que sube. */}
-        <div className="app-cielo cielo-limpio shrink-0 px-6 pb-9 pt-5">
-          <h1 className="titulo-pantalla break-words">{titulo}</h1>
+        <div className="app-cielo cielo-limpio cielo-compu cielo-compu-solo shrink-0 px-6 pb-9 pt-5 lg:col-span-12 lg:mb-5!">
+          <h1 className="titulo-pantalla encabezado-compu-titulo break-words">{titulo}</h1>
           {originNote && <div className="mt-1.5">{originNote}</div>}
         </div>
-        <div className="relative -mt-5 shrink-0 rounded-t-[24px] bg-card px-5 pb-3 pt-4">
-          {filterControls}
-          {placeBanner}
-          {avisoError}
+        <div className="buscar-tarjeta-compu tarjeta-compu md:contents lg:col-span-4 lg:flex lg:min-h-0 lg:flex-col lg:overflow-hidden">
+          <div className="relative -mt-5 shrink-0 rounded-t-[24px] bg-card px-5 pb-3 pt-4 lg:mt-0 lg:rounded-none lg:bg-transparent lg:p-0 lg:pb-4">
+            {filterControls}
+            {placeBanner}
+            {avisoError}
+          </div>
+          <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-4 pt-1 lg:min-h-0 lg:px-0 lg:pb-0">{workerList}</div>
         </div>
-        <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-4 pt-1">{workerList}</div>
       </aside>
 
       {/* Mapa + overlays mobile */}
-      <div ref={mapaRef} className="buscar-mapa relative h-full flex-1 overflow-hidden">
+      <div ref={mapaRef} className="buscar-mapa tarjeta-compu tarjeta-compu-mapa relative h-full flex-1 overflow-hidden lg:col-span-8 lg:h-auto lg:min-h-0">
         <WorkerSearchMap center={center} workers={workers} showOrigin={origin === "local" || origin === "cerca"} className="absolute inset-0 h-full w-full" />
 
         {/* El mapa es el cielo (ADR-0028, como `/map`): arriba se funde con el

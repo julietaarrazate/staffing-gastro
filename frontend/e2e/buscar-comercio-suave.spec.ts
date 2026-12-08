@@ -111,10 +111,18 @@ for (const theme of ["light", "dark"] as const) {
     // Todo lo escrito en las filas se lee contra la fila.
     const peor = await filas.evaluateAll((links) =>
       links.flatMap((link) => {
-        const bg = getComputedStyle(link).backgroundColor;
+        // ADR-0033 (2026-12-08): desde `lg` la fila es plana sobre la tarjeta
+        // (fondo transparente): se lee contra el primer fondo opaco de arriba.
+        const fondo = (el: Element | null): string => {
+          for (let n = el; n; n = n.parentElement) {
+            const c = getComputedStyle(n).backgroundColor;
+            if (!/rgba\(.*, 0\)$/.test(c) && c !== "transparent") return c;
+          }
+          return "rgb(255, 255, 255)";
+        };
         return [...link.querySelectorAll("p, span")]
           .filter((el) => el.children.length === 0 && (el.textContent ?? "").trim().length > 1)
-          .map((el) => ({ t: el.textContent, c: getComputedStyle(el).color, bg: getComputedStyle(el.closest(".chip-suave") ?? link).backgroundColor || bg }));
+          .map((el) => ({ t: el.textContent, c: getComputedStyle(el).color, bg: fondo(el.closest(".chip-suave") ?? link) }));
       }),
     );
     for (const p of peor) expect(contraste(p.c, p.bg), String(p.t)).toBeGreaterThanOrEqual(4.5);
@@ -232,19 +240,23 @@ test("con 50 resultados el título dice «50 o más» y «Ver más personas» tr
   expect(pedidos).toContain("50/50");
 });
 
-// Escritorio, renglón 4 (2026-11-24; ADR-0032, 2026-11-30): en la compu el
-// comercio ve la lista de personas a la izquierda (panel de 460 px, con el cielo
-// arriba) y el mapa hasta el borde, sin que la página corra.
-test("en la compu el panel de personas va a la izquierda y el mapa ocupa el resto", async ({ page }) => {
+// Escritorio, renglón 4 (2026-11-24; ADR-0032, 2026-11-30). ADR-0033
+// (2026-12-08): en la compu el comercio ve el título arriba y dos tarjetas que
+// llenan el alto: la lista con sus filtros (4 columnas) y el mapa (8), a 20 px
+// una de otra y alineadas a la barra; la página no corre. (Antes: panel de
+// 460 px con el cielo arriba y el mapa hasta el borde.)
+test("en la compu la lista de personas va en una tarjeta a la izquierda y el mapa en otra a la derecha", async ({ page }) => {
   await buscar(page, "light", null, 1440);
-  const panel = (await page.locator("aside").boundingBox())!;
+  const logo = (await page.locator("header.barra-compu a").first().boundingBox())!;
+  const panel = (await page.locator(".buscar-tarjeta-compu").boundingBox())!;
   const mapa = (await page.locator(".buscar-mapa").boundingBox())!;
-  expect(Math.abs(panel.width - 460)).toBeLessThanOrEqual(1);
-  expect(Math.abs(mapa.x - (panel.x + panel.width))).toBeLessThan(2);
-  expect(Math.abs(mapa.x + mapa.width - 1440)).toBeLessThanOrEqual(1);
+  expect(Math.abs(panel.x - logo.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(mapa.x - (panel.x + panel.width + 20))).toBeLessThanOrEqual(1);
+  expect(Math.abs(mapa.x + mapa.width - (1440 - 48))).toBeLessThanOrEqual(1);
   await expect(page.locator("aside .app-cielo h1")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(900);
   expect(Math.abs(mapa.y - panel.y)).toBeLessThan(2);
+  expect(Math.abs(mapa.height - panel.height)).toBeLessThan(2);
   const filas = page.locator("aside").getByRole("link").filter({ hasText: /Ramírez|Medina/ });
   const [a, b] = [(await filas.nth(0).boundingBox())!, (await filas.nth(1).boundingBox())!];
   expect(Math.abs(a.x - b.x)).toBeLessThan(2);

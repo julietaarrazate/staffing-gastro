@@ -86,7 +86,7 @@ export default function PersonaCerca({ worker }: { worker: WorkerMapResult }) {
           )}
         </div>
         {worker.is_live && (
-          <p className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-success-text">
+          <p className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-success-text lg:flex-wrap lg:whitespace-nowrap">
             <span className="h-2 w-2 shrink-0 rounded-full bg-success" aria-hidden />
             Disponible ahora
             {worker.position_updated_at && (

@@ -81,7 +81,7 @@ for (const ancho of [1440, 1920]) {
     // `compu-tarjetas-miplan.spec.ts`). ADR-0033 (2026-12-06): Mi comercio
     // también (38 px; lo mide `compu-tarjetas-comercio.spec.ts`). Favoritos
     // sigue en 32.
-    expect(tamaños, JSON.stringify(tamaños)).toEqual({ Favoritos: "32px", "Mi plan": "38px", "Mi comercio": "38px" });
+    expect(tamaños, JSON.stringify(tamaños)).toEqual({ Favoritos: "38px", "Mi plan": "38px", "Mi comercio": "38px" });
   });
 
   // ADR-0033 (2026-12-01): sin turnos por delante, la protagonista es el vacío

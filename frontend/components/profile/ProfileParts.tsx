@@ -215,6 +215,7 @@ export function SubpaginaSuave({
   ancha = false,
   enBarra = false,
   tarjetas = false,
+  cola,
   lectura = false,
   formulario = false,
   volver = VOLVER_AL_PERFIL,
@@ -250,6 +251,9 @@ export function SubpaginaSuave({
    *  (sin cielo ni hoja) y lo de adentro va en tarjetas. Para una pantalla con
    *  `ancha` y `enBarra` (Mi plan); el celular y la tablet siguen igual. */
   tarjetas?: boolean;
+  /** ADR-0033: con `tarjetas`, lo que va a la derecha del encabezado de una fila
+   *  (una acción secundaria, p. ej. «Buscar personal»). Sólo desde `lg`. */
+  cola?: React.ReactNode;
   children: React.ReactNode;
 }) {
   // ADR-0032: el formulario y la lectura pasan a la grilla de la compu (cielo
@@ -270,6 +274,7 @@ export function SubpaginaSuave({
         </Link>
         <h1 className={`titulo-pantalla mt-4 break-words ${enBarra ? "md:mt-0" : ""} ${tarjetas ? "encabezado-compu-titulo" : ""}`}>{title}</h1>
         {bajada && <p className={`mt-1 break-words text-sm font-medium ${tarjetas ? "encabezado-compu-bajada" : ""}`}>{bajada}</p>}
+        {tarjetas && cola && <div className="cola-compu hidden lg:flex">{cola}</div>}
       </div>
       {/* Mismo relleno de la hoja en las tres variantes (ADR-0032): 16 px en el
           celular y 24 desde `md`. */}

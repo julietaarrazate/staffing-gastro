@@ -161,33 +161,27 @@ test("el admin entra al mismo ticket y su vuelta lleva a la lista de Administrac
   await expect(cielo(page).getByRole("link", { name: "Volver a los tickets" })).toHaveAttribute("href", "/admin/support");
 });
 
-// Escritorio, renglón 8. ADR-0032 (2026-11-30): en la compu Favoritos usa la
-// grilla: el cielo de borde a borde, la hoja alineada al logo de la barra y las
-// tarjetas en `repeat(auto-fill, minmax(296px, 1fr))` (4 a 1440 px), sin pasar
-// de 400 px. En el celular, una columna.
-test("Favoritos en la compu (1440 px): cielo de borde a borde, hoja de la grilla y tarjetas de 296 a 400 px", async ({ page }) => {
+// Escritorio, renglón 8. ADR-0032 (2026-11-30): la grilla con el cielo de borde
+// a borde y la hoja alineada al logo. ADR-0033 (2026-12-08): desde `lg` es el
+// lienzo sin cielo ni hoja y las personas van en tarjetas de a 3 (12 columnas,
+// span 4, 20 px entre ellas), alineadas al logo de la barra; lo mide en detalle
+// `compu-tarjetas-favoritos-buscar.spec.ts`. En el celular, una columna.
+test("Favoritos en la compu (1440 px): lienzo sin cielo ni hoja y tarjetas de a 3 alineadas a la grilla", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await abrir(page, "/favorites", {
     favoritos: [fav("w1", "Juana Pérez"), fav("w2", "Lucía Gómez"), fav("w3", "Tomás Rivero")],
   });
-  const tarjetas = page.locator(".hoja .tarjeta-suave");
+  const tarjetas = page.getByTestId("favorito-tarjeta");
   await expect(tarjetas).toHaveCount(3);
   const c = await Promise.all([0, 1, 2].map(async (i) => (await tarjetas.nth(i).boundingBox())!));
-  // Las tres en el mismo renglón (caben 4 columnas), sin estirarse.
+  // Las tres en el mismo renglón, de a 4 columnas (1344 = 3 × 434.67 + 2 × 20).
   expect(Math.abs(c[0].y - c[1].y)).toBeLessThan(2);
   expect(Math.abs(c[0].y - c[2].y)).toBeLessThan(2);
   expect(c[1].x).toBeGreaterThan(c[0].x + c[0].width - 1);
-  for (const caja of c) {
-    expect(caja.width).toBeGreaterThanOrEqual(296);
-    expect(caja.width).toBeLessThanOrEqual(400);
-  }
-  const cielo = (await page.locator(".cielo-franja").boundingBox())!;
-  expect(cielo.x).toBe(0);
-  expect(cielo.width).toBe(1440);
-  const hoja = (await page.locator(".hoja").boundingBox())!;
-  expect(hoja.x).toBe(48);
-  expect(hoja.width).toBe(1440 - 96);
-  expect(c[2].x + c[2].width).toBeLessThanOrEqual(hoja.x + hoja.width);
+  for (const caja of c) expect(Math.abs(caja.width - (1344 - 40) / 3)).toBeLessThanOrEqual(1);
+  expect(await page.locator(".cielo-compu").evaluate((el) => getComputedStyle(el).backgroundImage)).toBe("none");
+  expect(Math.abs(c[0].x - 48)).toBeLessThanOrEqual(1);
+  expect(Math.abs(c[2].x + c[2].width - (1440 - 48))).toBeLessThanOrEqual(1);
   for (const q of await page.getByRole("button", { name: "Quitar" }).all()) await expect(q).toBeInViewport();
   const sobra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(sobra).toBeLessThanOrEqual(0);
@@ -232,22 +226,20 @@ test("en la compu (1440) la lista de tickets mide el ancho de lectura, a la izqu
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 
+// ADR-0033 (2026-12-08): antes medía la hoja y las tarjetas de 296 a 400 px; ahora,
+// las tarjetas de a 3 entre los márgenes de la barra (32, 48 y 64 px).
 for (const [ancho, tema] of [[1024, "light"], [1920, "light"], [1440, "dark"]] as const) {
-  test(`Favoritos a ${ancho} px (${tema}): grilla de la compu y tarjetas de 296 a 400 px`, async ({ page }) => {
+  test(`Favoritos a ${ancho} px (${tema}): tarjetas de a 3 entre los márgenes de la barra`, async ({ page }) => {
     await page.setViewportSize({ width: ancho, height: 900 });
     await abrir(page, "/favorites", { tema, favoritos: [fav("w1", "Juana Pérez"), fav("w2", "Lucía Gómez"), fav("w3", "Tomás Rivero")] });
     const margen = ancho >= 1920 ? 64 : ancho >= 1440 ? 48 : 32;
-    await expect(page.locator(".hoja .tarjeta-suave")).toHaveCount(3);
-    const cielo = (await page.locator(".cielo-franja").boundingBox())!;
-    expect(cielo.x).toBe(0);
-    expect(cielo.width).toBe(ancho);
-    const hoja = (await page.locator(".hoja").boundingBox())!;
-    expect(hoja.x).toBe(margen);
-    expect(hoja.width).toBe(ancho - 2 * margen);
-    for (const w of await page.locator(".hoja .tarjeta-suave").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width))) {
-      expect(w).toBeGreaterThanOrEqual(296);
-      expect(w).toBeLessThanOrEqual(400);
-    }
+    const tarjetas = page.getByTestId("favorito-tarjeta");
+    await expect(tarjetas).toHaveCount(3);
+    expect(await page.locator(".cielo-compu").evaluate((el) => getComputedStyle(el).backgroundImage)).toBe("none");
+    const c = await Promise.all([0, 1, 2].map(async (i) => (await tarjetas.nth(i).boundingBox())!));
+    expect(Math.abs(c[0].x - margen)).toBeLessThanOrEqual(1);
+    expect(Math.abs(c[2].x + c[2].width - (ancho - margen))).toBeLessThanOrEqual(1);
+    for (const caja of c) expect(Math.abs(caja.width - (ancho - 2 * margen - 40) / 3)).toBeLessThanOrEqual(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });
 }

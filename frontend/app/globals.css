@@ -7010,3 +7010,137 @@ body:has([data-landing]) main {
 :root .fila-buscar-celda[data-elegido] {
   box-shadow: 0 0 0 2px var(--suave-aro);
 }
+
+/* Favoritos y Buscar personal en tarjetas (ADR-0033, 2026-12-08; maquetas
+   `docs/design-system/propuestas/compu-tarjetas/favoritos.html` y
+   `buscar-comercio.html`). Piezas que sirven a otras pantallas con la misma forma:
+   - `.cielo-compu-solo .cola-compu`: la acción del encabezado (sin vuelta) va en
+     la segunda columna, a la derecha.
+   - `.tarjeta-compu-persona`: una persona en una tarjeta de la grilla de 3 (foto,
+     nombre y nota, pastillas y el pie); todas de la misma altura.
+   - `.pastillas-compu`: una fila de `.pastilla-compu` que pasa a otro renglón.
+   - `.pie-tarjeta-compu`: el pie de una tarjeta, separado por `--color-line`, con
+     un texto a la izquierda y las acciones a la derecha (siempre al pie).
+   - `.boton-compu-fantasma`: el botón de texto suave («Quitar»).
+   - `.tarjeta-compu-mapa`: la tarjeta sin relleno que recorta un mapa con sus
+     esquinas redondeadas.
+   - `.pantalla-compu-alta` + `.tarjeta-compu-alta`: una pantalla que llena el alto
+     de la ventana (encabezado arriba y dos tarjetas que se estiran). */
+@media screen and (min-width: 1024px) {
+  :root .cielo-compu-solo .cola-compu {
+    grid-column: 2;
+  }
+  :root .tarjeta-compu-persona {
+    display: flex;
+    grid-column: span 4;
+    flex-direction: column;
+    gap: 16px;
+  }
+  :root .persona-nombre-compu {
+    display: block;
+    overflow: hidden;
+    font-size: 1.0625rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--color-ink);
+  }
+  :root .persona-nota-compu {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 6px;
+    margin-top: 4px;
+    font-size: var(--text-caption);
+    color: var(--color-ink-soft);
+  }
+  :root .persona-nota-valor {
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  :root .pastillas-compu {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  :root .pie-tarjeta-compu {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    margin-top: auto;
+    padding-top: 16px;
+    border-top: 1px solid var(--color-line);
+  }
+  :root .pie-tarjeta-compu-texto {
+    min-width: 0;
+    font-size: var(--text-body);
+    color: var(--color-ink-soft);
+  }
+  :root .pie-tarjeta-compu-texto b {
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  :root .pie-tarjeta-compu-acciones {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+  }
+  :root .boton-compu-fantasma {
+    background: transparent;
+    color: var(--color-ink-soft);
+  }
+  :root .boton-compu-fantasma:hover:not(:disabled) {
+    background: var(--suave-campo);
+    color: var(--color-ink);
+  }
+  :root .boton-compu-fantasma:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+}
+
+/* Buscar personal (comercio) en tarjetas (ADR-0033, 2026-12-08): desde `lg` la
+   pantalla llena el alto de la ventana; el encabezado arriba (la línea de
+   origen debajo del título) y dos tarjetas, la lista con sus filtros (4) y el
+   mapa (8), que se estiran a lo que queda. */
+@media screen and (min-width: 1024px) {
+  :root .buscar-compu {
+    box-sizing: border-box;
+    min-height: 640px;
+    column-gap: 20px;
+    padding: 28px max(var(--app-margen), calc((100% - var(--app-ancho-max)) / 2)) 28px;
+  }
+  :root .cielo-compu-solo > div:not(.cola-compu) {
+    grid-column: 1;
+    grid-row: 2;
+    margin: 6px 0 0;
+  }
+  :root .mapa-panel .encabezado-compu-titulo {
+    font-size: 2.375rem;
+  }
+  :root .buscar-origen {
+    color: var(--color-ink-soft);
+  }
+  :root .tarjeta-compu-mapa {
+    padding: 0;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  /* La lista adentro de la tarjeta: filas planas, con el relleno del campo al
+     pasar el puntero. */
+  :root .buscar-tarjeta-compu {
+    padding: 18px 16px 8px;
+  }
+  :root .buscar-tarjeta-compu .persona-fila {
+    border-radius: 14px;
+    background: transparent;
+    box-shadow: none;
+  }
+  :root .buscar-tarjeta-compu a.persona-fila:hover {
+    background: var(--suave-campo);
+  }
+}
