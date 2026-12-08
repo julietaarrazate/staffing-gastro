@@ -7144,3 +7144,230 @@ body:has([data-landing]) main {
     background: var(--suave-campo);
   }
 }
+
+/* Mis turnos de quien trabaja en tarjetas (ADR-0033, 2026-12-08; maqueta
+   `docs/design-system/propuestas/compu-tarjetas/mis-turnos.html`). Desde `lg`:
+   - `.tarjeta-compu-semana` + `.semana-tarjeta-compu`: la semana a todo el ancho,
+     las flechas (`.boton-compu-cuadrado`) a los costados y los siete días como
+     recuadros iguales (`SemanaTira tarjeta`); el elegido, con el borde ámbar.
+   - `.encabezado-compu .segmentado-compu`: las pestañas sobre el lienzo, en una
+     pastilla blanca con borde (la pista del campo se perdería contra el lienzo).
+   - `.turno-compu` / `.turno-compu-protagonista`: el turno en una tarjeta
+     (`TurnoSuave compu`): la protagonista con el cielo difuso y la tarjeta
+     «Avisá que vas en camino» al lado del mapa; las demás con el día en recuadro,
+     el estado en pastilla, las acciones en fila y el pie (Cancelar a la izquierda,
+     Reportar a la derecha).
+   - `.lista-turnos-compu`, `.seccion-compu-cabeza`, `.contador-compu`,
+     `.boton-peligro-compu`, `.mas-adelante-compu`: las piezas sueltas. */
+@media screen and (min-width: 1024px) {
+  :root .encabezado-compu .segmentado-compu {
+    margin: 0;
+    background: var(--color-card);
+    box-shadow: 0 0 0 1px var(--color-line);
+  }
+  :root .encabezado-compu .segmentado-compu-boton[aria-pressed="true"] {
+    background: var(--color-primary-tint);
+    color: var(--color-primary-text);
+    box-shadow: none;
+  }
+  :root .encabezado-compu .segmentado-compu-boton[aria-pressed="true"] > span {
+    color: var(--color-primary-text);
+  }
+  :root .tarjeta-compu-semana {
+    padding: 16px 18px;
+  }
+  :root .semana-tarjeta-compu {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  :root .semana-tarjeta-compu .dias-compu {
+    min-width: 0;
+    flex: 1;
+    margin: 0;
+  }
+  :root .semana-tarjeta-compu .dia-compu {
+    padding-block: 12px;
+  }
+  :root .boton-compu-cuadrado .flecha-punto {
+    box-shadow: 0 0 0 2px var(--color-card);
+  }
+
+  /* El turno en una tarjeta. */
+  :root .turno-compu {
+    display: flex;
+    min-width: 0;
+    height: 100%;
+    flex-direction: column;
+    gap: 14px;
+  }
+  :root .turno-compu-protagonista {
+    height: auto;
+    gap: 14px;
+    padding: 24px 26px;
+  }
+  :root .turno-compu-dia {
+    font-size: var(--text-caption);
+    font-weight: 700;
+    color: var(--color-ink);
+  }
+  :root .turno-compu-protagonista .turno-compu-puesto {
+    margin: -10px 0 -8px;
+  }
+  :root .turno-compu-protagonista .protagonista-meta {
+    display: block;
+  }
+  :root .turno-compu-protagonista .pastillas-compu {
+    align-items: center;
+  }
+  :root .turno-compu-medio {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  :root .turno-compu-medio:not(:has(> :nth-child(2))) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :root .turno-compu-mapa {
+    position: relative;
+    min-height: 170px;
+    overflow: hidden;
+    border-radius: 14px;
+    box-shadow: 0 0 0 1px var(--color-line);
+  }
+  /* «Avisá que vas en camino»: sobre el cielo, una tarjeta blanca con borde; en
+     las demás, el relleno del campo. El botón queda al pie de la caja. */
+  :root .turno-compu .caja-en-camino {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    margin-top: 0;
+  }
+  :root .turno-compu-protagonista .caja-en-camino {
+    background: var(--color-card);
+    box-shadow: 0 0 0 1px var(--color-line);
+  }
+  :root .turno-compu-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  :root .turno-compu-avisos:empty {
+    display: none;
+  }
+  :root .turno-compu-avisos > p,
+  :root .turno-compu > p.mt-2 {
+    margin-top: 0;
+  }
+  :root .turno-compu-cabeza {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+  }
+  :root .turno-compu-fecha {
+    display: flex;
+    width: 56px;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    padding: 8px 0;
+    border-radius: 14px;
+    background: var(--suave-campo);
+  }
+  :root .turno-compu-fecha > span {
+    font-size: var(--text-label);
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--color-ink-soft);
+  }
+  :root .turno-compu-fecha > b {
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--color-ink);
+  }
+  :root .turno-compu-linea {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  :root .turno-compu-nombre {
+    min-width: 0;
+    font-size: 1.0625rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--color-ink);
+    overflow-wrap: anywhere;
+  }
+  :root .turno-compu-dato {
+    margin-top: 2px;
+    font-size: var(--text-body);
+    color: var(--color-ink-soft);
+  }
+  :root .turno-compu-pago {
+    margin-top: 6px;
+    font-size: var(--text-caption);
+    color: var(--color-ink-soft);
+  }
+  :root .turno-compu-pago > b {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--color-ink);
+  }
+  /* Los cuatro pasos nunca parten una palabra («Finalizad/o» en la tarjeta angosta
+     de 1024 px): cada columna mide, como mínimo, su palabra más larga. */
+  :root .turno-compu .pasos-barras {
+    grid-template-columns: repeat(4, minmax(min-content, 1fr));
+  }
+  :root .turno-compu .pasos-barras > li {
+    overflow-wrap: normal;
+  }
+  /* «Próximos»: los turnos apilados, separados por una raya. */
+  :root .lista-turnos-compu > div + div {
+    margin-top: 18px;
+    padding-top: 18px;
+    border-top: 1px solid var(--color-line);
+  }
+  :root .lista-turnos-compu .turno-compu {
+    height: auto;
+  }
+  /* «Terminados» sobre el lienzo, con su cuenta a la derecha. */
+  :root .seccion-compu-cabeza {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 32px 0 14px;
+  }
+  :root .seccion-compu-titulo {
+    font-size: 1.375rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--color-ink);
+  }
+  :root .contador-compu {
+    font-size: var(--text-body);
+    font-weight: 600;
+    color: var(--color-ink-soft);
+  }
+  /* «Cancelar mi asignación»: texto de peligro, sin relleno. */
+  :root:root .boton-peligro-compu {
+    background: transparent;
+    color: var(--color-danger-text);
+    padding-inline: 8px;
+    margin-left: -8px;
+    font-weight: 700;
+    box-shadow: none;
+  }
+  :root:root .boton-peligro-compu:hover:not(:disabled) {
+    background: var(--color-danger-tint);
+  }
+  :root .mas-adelante-lista-compu {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+}

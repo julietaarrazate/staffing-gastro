@@ -12,7 +12,8 @@ import { useRequireAuth } from "@/lib/use-require-auth";
 import { useIdempotencyKeys } from "@/lib/idempotency";
 import { useTapGuard } from "@/lib/use-tap-guard";
 import { formatShiftStartPhrase, isTodayInArgentina } from "@/lib/datetime";
-import { claveDeVista, diaEnPalabras, semanaArgentina, semanasHasta, turnosPorDia } from "@/lib/semana";
+import { claveDeVista, diaEnPalabras, rotuloSemana, semanaArgentina, semanasHasta, turnosPorDia } from "@/lib/semana";
+import { useEsCompu } from "@/lib/use-es-compu";
 import MasAdelante, { type FilaFutura } from "@/components/MasAdelante";
 import SemanaTira from "@/components/SemanaTira";
 import { autoFinishWorkerNote } from "@/lib/shift-next-step";
@@ -25,7 +26,7 @@ import {
   originFor,
   type CurrentLocation,
 } from "@/lib/current-location";
-import TurnoSuave, { CLASE_TONO, TONO_ESTADO } from "@/components/worker/TurnoSuave";
+import TurnoSuave, { CLASE_TONO, TONO_ESTADO, type PartesCompu } from "@/components/worker/TurnoSuave";
 import ShareShiftButton from "@/components/ShareShiftButton";
 import ReviewBox from "@/components/ReviewBox";
 import CobroDeLaPersona from "@/components/CobroDeLaPersona";
@@ -130,6 +131,8 @@ export default function MatchesPage() {
 function MatchesContent() {
   const { token } = useRequireAuth({ roles: ["worker"] });
   const toast = useToast();
+  // La compu (ADR-0033, desde `lg`): otra composición con la misma lógica.
+  const compu = useEsCompu();
   const [tab, setTab] = useState<Tab>("asignados");
   // La tira de días del cielo: qué semana se ve (0 = la de hoy, en pasos de
   // semanas) y, si se tocó uno, el día (clave "YYYY-MM-DD" de Argentina).
@@ -515,205 +518,367 @@ function MatchesContent() {
     });
   }, []);
 
-  function renderAssigned(shift: Shift, destacado = false) {
+  // `compuVista` (ADR-0033, desde `lg`): el mismo turno con las mismas acciones
+  // y manejadores, pero en tarjetas sobre el lienzo. `protagonista` es el de
+  // hoy; `tarjeta` una tarjeta suelta (Terminados); `interna` va adentro de la
+  // tarjeta «Próximos». Sin `compuVista`, el celular y la tablet de siempre.
+  function renderAssigned(shift: Shift, destacado = false, compuVista?: "protagonista" | "tarjeta" | "interna") {
     const fase = arrivalPhase(shift);
-    const size = destacado ? "md" : "sm";
+    const enCompu = compuVista !== undefined;
+    // En la compu todos los botones son de la fila compacta; en el celular, el
+    // de hoy es grande y reparte el ancho.
+    const grande = destacado && !enCompu;
+    const size = grande ? "md" : "sm";
     // Un solo ámbar por pantalla: el de la tarjeta de hoy. En una fila, la
     // misma acción va quieta.
     const accion = (activa = true) =>
       destacado && activa
-        ? ({ variant: "primary", className: "flex-1" } as const)
-        : ({ variant: "surface", className: destacado ? `${QUIETO} flex-1` : QUIETO } as const);
+        ? ({ variant: "primary", className: grande ? "flex-1" : undefined } as const)
+        : ({ variant: "surface", className: grande ? `${QUIETO} flex-1` : QUIETO } as const);
+
+    // Las piezas de las acciones: el celular las junta en una fila y la compu
+    // las reparte (la fila de arriba, los avisos, el pie), con los mismos
+    // manejadores.
+    const chatear = shift.status !== "cancelado" && (
+      <Link
+        href={`/chats/${shift.id}`}
+        className={`boton ${QUIETO} inline-flex items-center justify-center gap-1.5 font-semibold transition active:scale-95 ${
+          grande ? "min-h-[48px] px-4 text-body" : "min-h-[40px] px-3 text-sm"
+        }`}
+      >
+        <MessageIcon size={grande ? 18 : 16} /> Chatear
+      </Link>
+    );
+    const confirmarYRechazar = shift.status === "asignado" && (
+      <>
+        <Button
+          size={size}
+          variant="secondary"
+          className={grande ? "flex-1" : undefined}
+          onClick={() => act(shift.id, "confirm")}
+          loading={busy === `${shift.id}:confirm`}
+          disabled={busy !== null}
+        >
+          Confirmar
+        </Button>
+        <Button
+          size={size}
+          variant="surface"
+          className={QUIETO}
+          onClick={() => pedirConfirmacion(shift.id, "reject")}
+          loading={busy === `${shift.id}:reject`}
+          disabled={busy !== null || tapGuard.locked}
+        >
+          Rechazar
+        </Button>
+      </>
+    );
+    const reconfirmar = shift.status === "confirmado" && shift.reconfirmation_pending && (
+      // Reconfirmación antes del turno (ADR-0031, P3): la pregunta
+      // ocupa el renglón entero, arriba de las acciones de siempre.
+      <div data-reconfirmar className="w-full rounded-[14px] bg-surface p-3">
+        <p className="text-sm font-bold text-ink">¿Seguís disponible para este turno?</p>
+        <p className="mt-0.5 text-caption text-ink-soft">
+          Indicá si mantenés tu disponibilidad para que el comercio pueda organizarse.
+        </p>
+        <div className="mt-2.5 flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            variant="surface"
+            className={QUIETO}
+            onClick={() => void tapGuard.run(() => act(shift.id, "reconfirm"))}
+            leftIcon={<CheckIcon size={16} />}
+            loading={busy === `${shift.id}:reconfirm`}
+            disabled={busy !== null || tapGuard.locked}
+          >
+            Sí, sigo disponible
+          </Button>
+          <Button
+            size="sm"
+            variant="surface"
+            className={QUIETO}
+            onClick={() => pedirConfirmacion(shift.id, "worker-cancel")}
+            loading={busy === `${shift.id}:worker-cancel`}
+            disabled={busy !== null || tapGuard.locked}
+          >
+            Ya no estoy disponible
+          </Button>
+        </div>
+      </div>
+    );
+    // ADR-0008: antes eran 4 toques (salir → llegada → empezar a trabajar →
+    // salida) — el paso "Salir hacia el turno" no sumaba nada real y bajaba la
+    // adhesión (gente que sí llegaba pero se olvidaba de tocarlo). "Llegué"
+    // marca la ubicación real directo.
+    const llegue = shift.status === "confirmado" && (
+      <Button
+        size={size}
+        {...accion(fase === "llegada")}
+        onClick={() => void tapGuard.run(() => act(shift.id, "check-in", true))}
+        leftIcon={<MapPinIcon size={16} />}
+        loading={busy === `${shift.id}:check-in`}
+        disabled={busy !== null || tapGuard.locked || fase !== "llegada"}
+      >
+        Llegué
+      </Button>
+    );
+    const cancelar = shift.status === "confirmado" && (
+      <Button
+        size="sm"
+        variant={enCompu ? "ghost" : "surface"}
+        // En la compu, texto de peligro al pie de la tarjeta (ADR-0033).
+        className={enCompu ? "boton-peligro-compu" : `${QUIETO} ${grande ? "min-h-[48px]" : ""}`}
+        onClick={() => pedirConfirmacion(shift.id, "worker-cancel")}
+        leftIcon={<CloseIcon size={16} />}
+        loading={busy === `${shift.id}:worker-cancel`}
+        disabled={busy !== null || tapGuard.locked}
+      >
+        Cancelar mi asignación
+      </Button>
+    );
+    // Legacy (ADR-0008): turnos que ya estaban "en camino" al desplegar el
+    // cambio siguen pudiendo marcar llegada acá — ya no es un paso que se
+    // ofrezca de entrada.
+    const marcarLlegada = shift.status === "en_camino" && (
+      <Button
+        size={size}
+        {...accion()}
+        onClick={() => void tapGuard.run(() => act(shift.id, "check-in", true))}
+        leftIcon={<MapPinIcon size={16} />}
+        loading={busy === `${shift.id}:check-in`}
+        disabled={busy !== null || tapGuard.locked}
+      >
+        Marcar llegada
+      </Button>
+    );
+    // Llegó temprano: la salida no tiene sentido antes de que empiece el turno
+    // (el servidor también la rechaza).
+    const meFui = shift.status === "check_in" && new Date(shift.start_at) <= now && (
+      <Button
+        size={size}
+        {...accion()}
+        onClick={() => pedirConfirmacion(shift.id, "check-out")}
+        leftIcon={<MapPinIcon size={16} />}
+        loading={busy === `${shift.id}:check-out`}
+        disabled={busy !== null || tapGuard.locked}
+      >
+        Me fui
+      </Button>
+    );
+    // Legacy (ADR-0008): idem, para turnos ya en "trabajando".
+    const marcarSalida = shift.status === "trabajando" && (
+      <Button
+        size={size}
+        {...accion()}
+        onClick={() => pedirConfirmacion(shift.id, "check-out")}
+        leftIcon={<MapPinIcon size={16} />}
+        loading={busy === `${shift.id}:check-out`}
+        disabled={busy !== null || tapGuard.locked}
+      >
+        Marcar salida
+      </Button>
+    );
+    const seHabilita = shift.status === "confirmado" && fase !== "llegada" && (
+      <p className="mt-2 text-xs text-ink-soft">Se habilita 30 min antes del turno.</p>
+    );
+    // "Va en camino": debajo de "Llegué" y sólo con el turno confirmado. El
+    // backend además exige estar dentro de las 2h previas al inicio, así que en
+    // un turno de mañana el botón devuelve el error explicando desde cuándo se
+    // puede.
+    const enCamino = shift.status === "confirmado" && (
+      <EnRouteToggle
+        shiftId={shift.id}
+        token={token}
+        prominent={destacado && fase === "en_camino"}
+        lastSharedAt={shift.en_route_at}
+        onSharingChange={(on) => setEnRouteSharing(shift.id, on)}
+      />
+    );
+    const llegadaMarcada = shift.status === "check_in" && new Date(shift.start_at) > now && (
+      <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-success-text">
+        <CheckIcon size={16} /> Llegada marcada · el turno empieza {formatShiftStartPhrase(shift.start_at, now)}
+      </p>
+    );
+    const salidaMarcada = shift.status === "check_out" && (
+      // Con el plazo es información que la persona tiene que poder leer bien.
+      <p className="mt-2 text-sm text-ink-soft">{autoFinishWorkerNote(shift.check_out_at, now)}</p>
+    );
+    const terminado = (shift.status === "finalizado" || shift.status === "pagado") && (
+      <div className={enCompu ? "flex flex-col gap-3" : "mt-2 flex flex-col gap-2"}>
+        <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-success-text">
+          <CheckIcon size={16} /> {shift.status === "pagado" ? "Turno pagado" : "Turno finalizado"}
+        </p>
+        {/* «¿Ya cobraste?»: primero lo que importa a la persona (la plata),
+            después calificar. */}
+        <CobroDeLaPersona shift={shift} now={now} onChanged={() => load({ silent: true })} />
+        <ReviewBox shiftId={shift.id} />
+      </div>
+    );
+
+    const compuPartes: PartesCompu = {
+      // Lo terminado no tiene fila de acciones: «Chatear» va al pie.
+      acciones: (
+        <>
+          {!FINISHED_STATUSES.includes(shift.status) && chatear}
+          {confirmarYRechazar}
+          {llegue}
+          {marcarLlegada}
+          {meFui}
+          {marcarSalida}
+        </>
+      ),
+      avisos: (
+        <>
+          {reconfirmar}
+          {seHabilita}
+          {llegadaMarcada}
+          {salidaMarcada}
+        </>
+      ),
+      enCamino,
+      extra: terminado,
+      pieIzq: FINISHED_STATUSES.includes(shift.status) ? chatear : cancelar,
+    };
+
     return (
       <div
         key={shift.id}
         id={`turno-${shift.id}`}
         // El anillo del turno resaltado (`?turno=`), despegado de la tarjeta.
         className={`scroll-mt-24 transition-shadow motion-reduce:transition-none ${
-          destacado ? "rounded-[24px]" : "rounded-[18px]"
-        } ${highlightId === shift.id ? "ring-2 ring-primary-text ring-offset-4 ring-offset-card" : ""}`}
+          compuVista === "tarjeta" ? "col-span-4 h-full min-w-0 " : compuVista === "protagonista" ? "col-span-7 min-w-0 " : ""
+        }${destacado || enCompu ? "rounded-[24px]" : "rounded-[18px]"} ${
+          highlightId === shift.id ? "ring-2 ring-primary-text ring-offset-4 ring-offset-card" : ""
+        }`}
       >
-        <TurnoSuave shift={shift} destacado={destacado}>
-          <div className="flex flex-wrap gap-2">
-            {shift.status !== "cancelado" && (
-              <Link
-                href={`/chats/${shift.id}`}
-                className={`boton ${QUIETO} inline-flex items-center justify-center gap-1.5 font-semibold transition active:scale-95 ${
-                  destacado ? "min-h-[48px] px-4 text-body" : "min-h-[40px] px-3 text-sm"
-                }`}
-              >
-                <MessageIcon size={destacado ? 18 : 16} /> Chatear
-              </Link>
-            )}
-            {shift.status === "asignado" && (
-              <>
-                <Button
-                  size={size}
-                  variant="secondary"
-                  className={destacado ? "flex-1" : undefined}
-                  onClick={() => act(shift.id, "confirm")}
-                  loading={busy === `${shift.id}:confirm`}
-                  disabled={busy !== null}
-                >
-                  Confirmar
-                </Button>
-                <Button
-                  size={size}
-                  variant="surface"
-                  className={QUIETO}
-                  onClick={() => pedirConfirmacion(shift.id, "reject")}
-                  loading={busy === `${shift.id}:reject`}
-                  disabled={busy !== null || tapGuard.locked}
-                >
-                  Rechazar
-                </Button>
-              </>
-            )}
-            {shift.status === "confirmado" && shift.reconfirmation_pending && (
-              // Reconfirmación antes del turno (ADR-0031, P3): la pregunta
-              // ocupa el renglón entero, arriba de las acciones de siempre.
-              <div data-reconfirmar className="w-full rounded-[14px] bg-surface p-3">
-                <p className="text-sm font-bold text-ink">¿Seguís disponible para este turno?</p>
-                <p className="mt-0.5 text-caption text-ink-soft">
-                  Indicá si mantenés tu disponibilidad para que el comercio pueda organizarse.
-                </p>
-                <div className="mt-2.5 flex flex-wrap gap-2">
-                  <Button
-                    size="sm"
-                    variant="surface"
-                    className={QUIETO}
-                    onClick={() => void tapGuard.run(() => act(shift.id, "reconfirm"))}
-                    leftIcon={<CheckIcon size={16} />}
-                    loading={busy === `${shift.id}:reconfirm`}
-                    disabled={busy !== null || tapGuard.locked}
-                  >
-                    Sí, sigo disponible
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="surface"
-                    className={QUIETO}
-                    onClick={() => pedirConfirmacion(shift.id, "worker-cancel")}
-                    loading={busy === `${shift.id}:worker-cancel`}
-                    disabled={busy !== null || tapGuard.locked}
-                  >
-                    Ya no estoy disponible
-                  </Button>
-                </div>
-              </div>
-            )}
-            {shift.status === "confirmado" && (
-              <>
-                {/* ADR-0008: antes eran 4 toques (salir → llegada →
-                    empezar a trabajar → salida) — el paso "Salir hacia
-                    el turno" no sumaba nada real y bajaba la adhesión
-                    (gente que sí llegaba pero se olvidaba de tocarlo).
-                    "Llegué" marca la ubicación real directo. */}
-                <Button
-                  size={size}
-                  {...accion(fase === "llegada")}
-                  onClick={() => void tapGuard.run(() => act(shift.id, "check-in", true))}
-                  leftIcon={<MapPinIcon size={16} />}
-                  loading={busy === `${shift.id}:check-in`}
-                  disabled={busy !== null || tapGuard.locked || fase !== "llegada"}
-                >
-                  Llegué
-                </Button>
-                <Button
-                  size="sm"
-                  variant="surface"
-                  className={`${QUIETO} ${destacado ? "min-h-[48px]" : ""}`}
-                  onClick={() => pedirConfirmacion(shift.id, "worker-cancel")}
-                  leftIcon={<CloseIcon size={16} />}
-                  loading={busy === `${shift.id}:worker-cancel`}
-                  disabled={busy !== null || tapGuard.locked}
-                >
-                  Cancelar mi asignación
-                </Button>
-              </>
-            )}
-            {/* Legacy (ADR-0008): turnos que ya estaban "en camino" al
-                desplegar el cambio siguen pudiendo marcar llegada acá —
-                ya no es un paso que se ofrezca de entrada. */}
-            {shift.status === "en_camino" && (
-              <Button
-                size={size}
-                {...accion()}
-                onClick={() => void tapGuard.run(() => act(shift.id, "check-in", true))}
-                leftIcon={<MapPinIcon size={16} />}
-                loading={busy === `${shift.id}:check-in`}
-                disabled={busy !== null || tapGuard.locked}
-              >
-                Marcar llegada
-              </Button>
-            )}
-            {/* Llegó temprano: la salida no tiene sentido antes de que
-                empiece el turno (el servidor también la rechaza). */}
-            {shift.status === "check_in" && new Date(shift.start_at) <= now && (
-              <Button
-                size={size}
-                {...accion()}
-                onClick={() => pedirConfirmacion(shift.id, "check-out")}
-                leftIcon={<MapPinIcon size={16} />}
-                loading={busy === `${shift.id}:check-out`}
-                disabled={busy !== null || tapGuard.locked}
-              >
-                Me fui
-              </Button>
-            )}
-            {/* Legacy (ADR-0008): idem, para turnos ya en "trabajando". */}
-            {shift.status === "trabajando" && (
-              <Button
-                size={size}
-                {...accion()}
-                onClick={() => pedirConfirmacion(shift.id, "check-out")}
-                leftIcon={<MapPinIcon size={16} />}
-                loading={busy === `${shift.id}:check-out`}
-                disabled={busy !== null || tapGuard.locked}
-              >
-                Marcar salida
-              </Button>
-            )}
-          </div>
-          {shift.status === "confirmado" && fase !== "llegada" && (
-            <p className="mt-2 text-xs text-ink-soft">Se habilita 30 min antes del turno.</p>
-          )}
-          {/* "Va en camino": debajo de "Llegué" y sólo con el turno
-              confirmado. El backend además exige estar dentro de las 2h
-              previas al inicio, así que en un turno de mañana el botón
-              devuelve el error explicando desde cuándo se puede. */}
-          {shift.status === "confirmado" && (
-            <EnRouteToggle
-              shiftId={shift.id}
-              token={token}
-              prominent={destacado && fase === "en_camino"}
-              lastSharedAt={shift.en_route_at}
-              onSharingChange={(on) => setEnRouteSharing(shift.id, on)}
-            />
-          )}
-          {shift.status === "check_in" && new Date(shift.start_at) > now && (
-            <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-success-text">
-              <CheckIcon size={16} /> Llegada marcada · el turno empieza{" "}
-              {formatShiftStartPhrase(shift.start_at, now)}
-            </p>
-          )}
-          {shift.status === "check_out" && (
-            // Con el plazo es información que la persona tiene que poder leer bien.
-            <p className="mt-2 text-sm text-ink-soft">{autoFinishWorkerNote(shift.check_out_at, now)}</p>
-          )}
-          {(shift.status === "finalizado" || shift.status === "pagado") && (
-            <div className="mt-2 flex flex-col gap-2">
-              <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-success-text">
-                <CheckIcon size={16} /> {shift.status === "pagado" ? "Turno pagado" : "Turno finalizado"}
-              </p>
-              {/* «¿Ya cobraste?»: primero lo que importa a la persona (la plata),
-                  después calificar. */}
-              <CobroDeLaPersona shift={shift} now={now} onChanged={() => load({ silent: true })} />
-              <ReviewBox shiftId={shift.id} />
+        {enCompu ? (
+          <TurnoSuave
+            shift={shift}
+            compu={compuVista === "protagonista" ? "protagonista" : "tarjeta"}
+            conTarjeta={compuVista !== "interna"}
+            partes={compuPartes}
+          />
+        ) : (
+          <TurnoSuave shift={shift} destacado={destacado}>
+            <div className="flex flex-wrap gap-2">
+              {chatear}
+              {confirmarYRechazar}
+              {reconfirmar}
+              {llegue}
+              {cancelar}
+              {marcarLlegada}
+              {meFui}
+              {marcarSalida}
             </div>
-          )}
-        </TurnoSuave>
+            {seHabilita}
+            {enCamino}
+            {llegadaMarcada}
+            {salidaMarcada}
+            {terminado}
+          </TurnoSuave>
+        )}
       </div>
+    );
+  }
+
+  // Lo que se hace con una postulación (celular y compu comparten manejadores).
+  function accionesPostulacion(application: ShiftApplication, shift: Shift) {
+    const isOpen = OPEN_SHIFT_STATUSES.includes(shift.status);
+    return isOpen ? (
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="chip-suave text-primary-text">
+          <ClockIcon size={15} /> {etiquetaPostulacion(application)}
+        </p>
+        {/* Compartir a un colega: este turno sigue abierto, pasarlo
+            por WhatsApp suma gente a la plataforma (mismas piezas
+            que el feed y la página pública). */}
+        <ShareShiftButton shift={shift} shiftId={shift.id} />
+        <Button
+          size="sm"
+          variant="surface"
+          className={QUIETO}
+          leftIcon={<CloseIcon size={16} />}
+          onClick={() => void tapGuard.run(() => setConfirmWithdrawId(application.id))}
+          loading={withdrawing === application.id}
+          disabled={withdrawing !== null || tapGuard.locked}
+        >
+          Cancelar postulación
+        </Button>
+      </div>
+    ) : (
+      // U088: el turno ya no se abre; no hay nada que esperar.
+      // Sin compartir (nadie puede postularse) y con una sola
+      // acción: sacarlo de la lista.
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="chip-suave text-ink-soft">
+          <CloseIcon size={15} /> {closedShiftLabel(shift.status)}
+        </p>
+        <Button
+          size="sm"
+          variant="surface"
+          className={QUIETO}
+          onClick={() => void tapGuard.run(() => withdrawApplication(application.id))}
+          loading={withdrawing === application.id}
+          disabled={withdrawing !== null || tapGuard.locked}
+        >
+          Quitar de la lista
+        </Button>
+      </div>
+    );
+  }
+
+  // Lo que se hace con un turno guardado.
+  function accionesGuardado(shift: Shift) {
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        {/* Quieto: con un «Postularme» ámbar por fila, la
+            pantalla tenía tantos ámbar como guardados. */}
+        <Button
+          size="sm"
+          variant="surface"
+          className={QUIETO}
+          onClick={() => applyToSavedShift(shift)}
+          loading={applyingSaved === shift.id}
+          disabled={applyingSaved !== null || unsaving !== null}
+        >
+          {textoPostularse(shift)}
+        </Button>
+        <ShareShiftButton shift={shift} shiftId={shift.id} />
+        <Button
+          size="sm"
+          variant="surface"
+          className={QUIETO}
+          leftIcon={<CloseIcon size={16} />}
+          onClick={() => unsaveShift(shift.id)}
+          loading={unsaving === shift.id}
+          disabled={unsaving !== null || applyingSaved !== null}
+        >
+          Quitar de guardados
+        </Button>
+      </div>
+    );
+  }
+
+  // El círculo para sumar un guardado a la comparación (sólo en modo comparar).
+  function marcaComparar(shift: Shift, selected: boolean) {
+    if (!compareMode) return null;
+    return (
+      <button
+        type="button"
+        onClick={() => toggleCompareSelection(shift.id)}
+        disabled={!selected && selectedForCompare.length >= MAX_COMPARE}
+        aria-pressed={selected}
+        aria-label={selected ? "Sacar de la comparación" : "Sumar a la comparación"}
+        // Arriba a la derecha, por fuera de la fila: adentro
+        // tapaba el estado.
+        className={`absolute -right-2 -top-2 z-10 flex h-7 w-7 items-center justify-center rounded-full ring-2 ring-card transition disabled:opacity-40 ${
+          // Sin elegir va con borde azul: sobre la hoja, el
+          // círculo blanco no se veía.
+          selected ? "bg-primary-text text-card" : "bg-card text-ink-mute ring-primary-text"
+        }`}
+      >
+        {selected ? <CheckIcon size={14} /> : null}
+      </button>
     );
   }
 
@@ -801,6 +966,355 @@ function MatchesContent() {
     .map((id) => savedShifts.find((s) => s.id === id))
     .filter((s): s is Shift => s !== undefined);
 
+  const opcionesPestanas: { value: Tab; label: string; count: number }[] = [
+    { value: "asignados", label: "Asignados", count: shifts.length },
+    {
+      value: "postulaciones",
+      label: "Postulaciones",
+      count: pending.filter((a) => {
+        const st = appShifts[a.shift_id]?.status;
+        return st !== undefined && OPEN_SHIFT_STATUSES.includes(st);
+      }).length,
+    },
+    { value: "guardados", label: "Guardados", count: savedShifts.length },
+  ];
+  const cambiarPestana = (next: Tab) => {
+    setTab(next);
+    exitCompareMode();
+  };
+
+  const capasComunes = (
+    <>
+      {/* Barra flotante de comparación: aparece recién con 2+ elegidos (un
+          turno solo no compara contra nada). Fija sobre el bottom nav
+          (z-40, mismo nivel que otros overlays flotantes de la app). */}
+      {compareMode && selectedForCompare.length >= 2 && (
+        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 flex justify-center px-4 md:bottom-4">
+          <Button
+            // Neutro: el ámbar queda para la acción del turno de hoy.
+            variant="surface"
+            leftIcon={<ScaleIcon size={16} />}
+            onClick={() => {
+              setCompareMounted(true);
+              setCompareOpen(true);
+            }}
+            className="shadow-[var(--shadow-float)]"
+          >
+            Comparar ({selectedForCompare.length})
+          </Button>
+        </div>
+      )}
+
+      {compareMounted && (
+        <CompareShiftsModal
+          shifts={compareShifts}
+          origin={origin}
+          open={compareOpen}
+          onClose={() => setCompareOpen(false)}
+        />
+      )}
+
+      <Modal
+        open={confirmWithdrawId !== null}
+        onClose={() => setConfirmWithdrawId(null)}
+        title="¿Cancelar tu postulación?"
+      >
+        <p className="text-sm text-ink-soft">
+          El comercio ya no te va a ver como candidato para este turno. Si
+          sigue abierto, podés volver a postularte más adelante.
+        </p>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button variant="surface" size="sm" onClick={() => setConfirmWithdrawId(null)}>
+            Volver
+          </Button>
+          <Button
+            variant="danger"
+            size="sm"
+            disabled={tapGuard.locked || withdrawing !== null}
+            onClick={() => {
+              if (!confirmWithdrawId) return;
+              const id = confirmWithdrawId;
+              void tapGuard.run(() => withdrawApplication(id));
+            }}
+          >
+            Sí, cancelar
+          </Button>
+        </div>
+      </Modal>
+
+      {/* Acciones sin vuelta atrás del trabajador (U005): misma confirmación
+          que retirar una postulación. */}
+      <Modal
+        open={confirmAction !== null}
+        onClose={() => setConfirmAction(null)}
+        title={CONFIRM_COPY[lastConfirmPath].title}
+      >
+        <p className="text-sm text-ink-soft">
+          {confirmCopy(lastConfirmPath, lastConAviso)}
+        </p>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button variant="surface" size="sm" onClick={() => setConfirmAction(null)}>
+            Volver
+          </Button>
+          <Button
+            variant={lastConfirmPath === "check-out" ? "primary" : "danger"}
+            size="sm"
+            disabled={tapGuard.locked}
+            onClick={() => {
+              if (!confirmAction) return;
+              const { id, path } = confirmAction;
+              void tapGuard.run(async () => {
+                setConfirmAction(null);
+                await act(id, path, path === "check-out");
+              });
+            }}
+          >
+            {CONFIRM_COPY[lastConfirmPath].yes}
+          </Button>
+        </div>
+      </Modal>
+
+      {/* "Turno cubierto" (ART_DIRECTION.md §10.4): antes confirmar un turno
+          asignado no daba ningún feedback de éxito. */}
+      <Modal open={justConfirmedId !== null} onClose={() => setJustConfirmedId(null)}>
+        <div className="flex flex-col items-center text-center">
+          <ShiftCoveredIllustration size={56} color="var(--color-primary-text)" />
+          <h3 className="mt-3 text-xl font-extrabold tracking-tight text-ink">¡Turno confirmado!</h3>
+          <p className="mt-1 text-sm text-ink-soft">Ya estás en la lista. Nos vemos en el turno.</p>
+        </div>
+        <div className="mt-5">
+          <Button fullWidth onClick={() => setJustConfirmedId(null)}>
+            Entendido
+          </Button>
+        </div>
+      </Modal>
+      {dialogo}
+    </>
+  );
+
+  // La compu (ADR-0033, desde `lg`, maqueta `compu-tarjetas/mis-turnos.html`): el
+  // lienzo, el encabezado en una fila con las pestañas a la derecha, la semana
+  // en una tarjeta y, debajo, tarjetas. Es la misma lógica y los mismos
+  // manejadores; cambia sólo dónde se dibuja cada cosa.
+  if (compu) {
+    const protagonista = turnoDeHoy ?? otrosActivos[0] ?? null;
+    const proximos = turnoDeHoy ? otrosActivos : otrosActivos.slice(1);
+    const enVista = !loading && !error;
+    const vacioDelDia = sinNadaVisible && <div className="tarjeta-compu mt-5">{diaVacio}</div>;
+    const avisoVerificar =
+      profile?.verificacion_requerida && !profile.identidad_verificada ? (
+        // Postularse es libre, pero sin la identidad verificada el
+        // comercio no puede elegirla (2026-11-26).
+        <div role="status" data-testid="falta-verificar" className="tarjeta-compu mb-5">
+          {profile.verificacion_en_revision ? (
+            <>
+              <p className="text-sm font-bold text-ink">Estamos revisando tu identidad</p>
+              <p className="mt-1 text-caption text-ink-soft">
+                Ya recibimos tu DNI y tu selfie. Cuando una persona del equipo los apruebe, el comercio va a poder
+                elegirte.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-sm font-bold text-ink">Te falta verificar tu identidad</p>
+              <p className="mt-1 text-caption text-ink-soft">
+                Ya te postulaste, pero el comercio sólo puede elegirte cuando tu identidad esté verificada. Cargás tu
+                DNI y una selfie en unos minutos, y la revisa una persona del equipo.
+              </p>
+              <Link href="/profile" className="mt-2 inline-block text-sm font-bold text-ink underline underline-offset-2">
+                Verificar mi identidad
+              </Link>
+            </>
+          )}
+        </div>
+      ) : null;
+
+    return (
+      <div className="estilo-suave pagina-compu pantalla-compu lienzo-compu mx-auto min-h-[calc(100dvh-var(--chrome-top))]">
+        <div className="encabezado-compu">
+          <div>
+            <h1 className="encabezado-compu-titulo">Mis turnos</h1>
+            <p className="encabezado-compu-bajada flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span aria-live="polite">
+                {semanaOffset === 0 ? "Esta semana" : "Semana"} · <b>{rotuloSemana(semana)}</b>
+              </span>
+              {semanaOffset !== 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSemanaOffset(0);
+                    setDiaElegido(null);
+                  }}
+                  className="pastilla-compu pastilla-compu-hondo cursor-pointer"
+                >
+                  Volver a esta semana
+                </button>
+              )}
+            </p>
+          </div>
+          <SegmentedControl variante="segmentado" value={tab} onChange={cambiarPestana} options={opcionesPestanas} />
+        </div>
+
+        <div className="tarjeta-compu tarjeta-compu-semana">
+          <SemanaTira
+            tarjeta
+            dias={semana}
+            turnosPorDia={turnosDelDia}
+            elegido={dia}
+            onElegir={setDiaElegido}
+            onSemana={(paso) => {
+              setSemanaOffset((o) => o + paso);
+              setDiaElegido(null);
+            }}
+            esActual={semanaOffset === 0}
+            hayAntes={hayAntes}
+            hayDespues={futuros.length > 0}
+            onVolver={() => {
+              setSemanaOffset(0);
+              setDiaElegido(null);
+            }}
+          />
+        </div>
+
+        <div className="mt-5">
+          {loading && <CardSkeletons />}
+          {error && <ErrorState onRetry={() => load()} />}
+
+          {enVista && tab === "asignados" && (
+            <>
+              {shifts.length === 0 ? (
+                <div className="tarjeta-compu">
+                  <EmptyState
+                    title="Todavía no hay turno a tu nombre"
+                    subtitle="Cuando un local te elija, queda clavado acá, con el horario y cómo llegar."
+                  />
+                </div>
+              ) : (
+                protagonista && (
+                  <>
+                    {/* Oculto: los puestos de las tarjetas son h3 y no tienen que saltar desde el h1. */}
+                    <h2 className="sr-only">Asignados</h2>
+                    {/* El de hoy (o, si hoy no hay, el más cercano de lo que se ve) a la
+                        izquierda y el resto a la derecha, a la misma altura de arriba. */}
+                    <div data-testid="turnos-activos" className="grilla-compu items-start">
+                      {renderAssigned(protagonista, true, "protagonista")}
+                      <section data-testid="turnos-proximos" className="tarjeta-compu col-span-5">
+                        <div className="tarjeta-compu-cabeza">
+                          <h2 className="tarjeta-compu-titulo">Próximos</h2>
+                          <span className="contador-compu">{proximos.length}</span>
+                        </div>
+                        {proximos.length > 0 ? (
+                          <div className="lista-turnos-compu">{proximos.map((s) => renderAssigned(s, false, "interna"))}</div>
+                        ) : (
+                          <p className="text-body text-ink-soft">Sin otros turnos asignados.</p>
+                        )}
+                      </section>
+                    </div>
+                  </>
+                )
+              )}
+              {vacioDelDia}
+              {/* U066: lo terminado (pagado, cancelado, no cubierto) va aparte, debajo de lo que todavía hay que hacer. */}
+              {finishedShifts.length > 0 && (
+                <>
+                  <div className="seccion-compu-cabeza">
+                    <h2 className="seccion-compu-titulo">Terminados</h2>
+                    <span className="contador-compu">{finishedShifts.length}</span>
+                  </div>
+                  <div className="grilla-compu">{finishedShifts.map((s) => renderAssigned(s, false, "tarjeta"))}</div>
+                </>
+              )}
+              <MasAdelante compu filas={futuros} onElegir={irADia} />
+            </>
+          )}
+
+          {enVista && tab === "postulaciones" && (
+            <>
+              {appsError ? (
+                <div className="tarjeta-compu">
+                  <ErrorState onRetry={() => load()} />
+                </div>
+              ) : pending.length === 0 ? (
+                <div className="tarjeta-compu">
+                  <EmptyState
+                    icon={<ClockIcon size={28} />}
+                    title="No tenés postulaciones activas"
+                    subtitle="Postulate a un turno desde Inicio. Acá vas a seguir su estado."
+                  />
+                </div>
+              ) : (
+                <>
+                  <h2 className="sr-only">Postulaciones</h2>
+                  {avisoVerificar}
+                  <div className="grilla-compu">
+                    {pending.map((application) => {
+                      const shift = appShifts[application.shift_id];
+                      if (!shift || !enLaVista(shift)) return null;
+                      return (
+                        <div key={application.id} className="col-span-4 h-full min-w-0">
+                          <TurnoSuave shift={shift} compu="tarjeta" partes={{ extra: accionesPostulacion(application, shift) }} />
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {vacioDelDia}
+                  <MasAdelante compu filas={futuros} onElegir={irADia} />
+                </>
+              )}
+            </>
+          )}
+
+          {enVista && tab === "guardados" && (
+            <>
+              {savedError ? (
+                <div className="tarjeta-compu">
+                  <ErrorState onRetry={() => load()} />
+                </div>
+              ) : savedShifts.length === 0 ? (
+                <div className="tarjeta-compu">
+                  <EmptyState
+                    icon={<BookmarkIcon size={28} />}
+                    title="No tenés turnos guardados"
+                    subtitle="Tocá el marcador en una tarjeta de Inicio para guardarla y decidir con calma después."
+                  />
+                </div>
+              ) : (
+                <>
+                  {/* Comparador: sólo tiene sentido con 2+ turnos guardados. */}
+                  {savedShifts.length > 1 && (
+                    <div className="mb-4 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => (compareMode ? exitCompareMode() : setCompareMode(true))}
+                        aria-pressed={compareMode}
+                        className="boton-compu boton-compu-chico boton-compu-sec"
+                      >
+                        <ScaleIcon size={14} />
+                        {compareMode ? "Cancelar comparación" : "Comparar"}
+                      </button>
+                    </div>
+                  )}
+                  <h2 className="sr-only">Guardados</h2>
+                  <div className="grilla-compu">
+                    {savedShifts.filter(enLaVista).map((shift) => (
+                      <div key={shift.id} className="relative col-span-4 h-full min-w-0">
+                        {marcaComparar(shift, selectedForCompare.includes(shift.id))}
+                        <TurnoSuave shift={shift} showLifecycle={false} compu="tarjeta" partes={{ extra: accionesGuardado(shift) }} />
+                      </div>
+                    ))}
+                  </div>
+                  {vacioDelDia}
+                  <MasAdelante compu filas={futuros} onElegir={irADia} />
+                </>
+              )}
+            </>
+          )}
+        </div>
+        {capasComunes}
+      </div>
+    );
+  }
+
   return (
     // Desde el 2026-11-20 con la dirección suave (ADR-0028, maqueta
     // `T-Mis-turnos`): un cielo medio con la semana (hoy y los días con
@@ -842,22 +1356,8 @@ function MatchesContent() {
       <div className="hoja hoja-grilla -mt-7 flex-1 px-4 pb-10 pt-2 md:flex-none md:px-6 md:pb-8 md:pt-4 2xl:px-8">
         <SegmentedControl
           value={tab}
-          onChange={(next) => {
-            setTab(next);
-            exitCompareMode();
-          }}
-          options={[
-            { value: "asignados", label: "Asignados", count: shifts.length },
-            {
-              value: "postulaciones",
-              label: "Postulaciones",
-              count: pending.filter((a) => {
-                const st = appShifts[a.shift_id]?.status;
-                return st !== undefined && OPEN_SHIFT_STATUSES.includes(st);
-              }).length,
-            },
-            { value: "guardados", label: "Guardados", count: savedShifts.length },
-          ]}
+          onChange={cambiarPestana}
+          options={opcionesPestanas}
         />
 
       {loading && <CardSkeletons />}
@@ -969,50 +1469,9 @@ function MatchesContent() {
             {pending.map((application) => {
               const shift = appShifts[application.shift_id];
               if (!shift || !enLaVista(shift)) return null;
-              const isOpen = OPEN_SHIFT_STATUSES.includes(shift.status);
               return (
                 <TurnoSuave key={application.id} shift={shift}>
-                  {isOpen ? (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="chip-suave text-primary-text">
-                        <ClockIcon size={15} /> {etiquetaPostulacion(application)}
-                      </p>
-                      {/* Compartir a un colega: este turno sigue abierto, pasarlo
-                          por WhatsApp suma gente a la plataforma (mismas piezas
-                          que el feed y la página pública). */}
-                      <ShareShiftButton shift={shift} shiftId={shift.id} />
-                      <Button
-                        size="sm"
-                        variant="surface"
-                        className={QUIETO}
-                        leftIcon={<CloseIcon size={16} />}
-                        onClick={() => void tapGuard.run(() => setConfirmWithdrawId(application.id))}
-                        loading={withdrawing === application.id}
-                        disabled={withdrawing !== null || tapGuard.locked}
-                      >
-                        Cancelar postulación
-                      </Button>
-                    </div>
-                  ) : (
-                    // U088: el turno ya no se abre; no hay nada que esperar.
-                    // Sin compartir (nadie puede postularse) y con una sola
-                    // acción: sacarlo de la lista.
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="chip-suave text-ink-soft">
-                        <CloseIcon size={15} /> {closedShiftLabel(shift.status)}
-                      </p>
-                      <Button
-                        size="sm"
-                        variant="surface"
-                        className={QUIETO}
-                        onClick={() => void tapGuard.run(() => withdrawApplication(application.id))}
-                        loading={withdrawing === application.id}
-                        disabled={withdrawing !== null || tapGuard.locked}
-                      >
-                        Quitar de la lista
-                      </Button>
-                    </div>
-                  )}
+                  {accionesPostulacion(application, shift)}
                 </TurnoSuave>
               );
             })}
@@ -1060,51 +1519,9 @@ function MatchesContent() {
                   const selected = selectedForCompare.includes(shift.id);
                   return (
                     <div key={shift.id} className="relative">
-                      {compareMode && (
-                        <button
-                          type="button"
-                          onClick={() => toggleCompareSelection(shift.id)}
-                          disabled={!selected && selectedForCompare.length >= MAX_COMPARE}
-                          aria-pressed={selected}
-                          aria-label={selected ? "Sacar de la comparación" : "Sumar a la comparación"}
-                          // Arriba a la derecha, por fuera de la fila: adentro
-                          // tapaba el estado.
-                          className={`absolute -right-2 -top-2 z-10 flex h-7 w-7 items-center justify-center rounded-full ring-2 ring-card transition disabled:opacity-40 ${
-                            // Sin elegir va con borde azul: sobre la hoja, el
-                            // círculo blanco no se veía.
-                            selected ? "bg-primary-text text-card" : "bg-card text-ink-mute ring-primary-text"
-                          }`}
-                        >
-                          {selected ? <CheckIcon size={14} /> : null}
-                        </button>
-                      )}
+                      {marcaComparar(shift, selected)}
                       <TurnoSuave shift={shift} showLifecycle={false}>
-                        <div className="flex flex-wrap items-center gap-2">
-                          {/* Quieto: con un «Postularme» ámbar por fila, la
-                              pantalla tenía tantos ámbar como guardados. */}
-                          <Button
-                            size="sm"
-                            variant="surface"
-                            className={QUIETO}
-                            onClick={() => applyToSavedShift(shift)}
-                            loading={applyingSaved === shift.id}
-                            disabled={applyingSaved !== null || unsaving !== null}
-                          >
-                            {textoPostularse(shift)}
-                          </Button>
-                          <ShareShiftButton shift={shift} shiftId={shift.id} />
-                          <Button
-                            size="sm"
-                            variant="surface"
-                            className={QUIETO}
-                            leftIcon={<CloseIcon size={16} />}
-                            onClick={() => unsaveShift(shift.id)}
-                            loading={unsaving === shift.id}
-                            disabled={unsaving !== null || applyingSaved !== null}
-                          >
-                            Quitar de guardados
-                          </Button>
-                        </div>
+                        {accionesGuardado(shift)}
                       </TurnoSuave>
                     </div>
                   );
@@ -1119,110 +1536,7 @@ function MatchesContent() {
 
       </div>
 
-      {/* Barra flotante de comparación: aparece recién con 2+ elegidos (un
-          turno solo no compara contra nada). Fija sobre el bottom nav
-          (z-40, mismo nivel que otros overlays flotantes de la app). */}
-      {compareMode && selectedForCompare.length >= 2 && (
-        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 flex justify-center px-4 md:bottom-4">
-          <Button
-            // Neutro: el ámbar queda para la acción del turno de hoy.
-            variant="surface"
-            leftIcon={<ScaleIcon size={16} />}
-            onClick={() => {
-              setCompareMounted(true);
-              setCompareOpen(true);
-            }}
-            className="shadow-[var(--shadow-float)]"
-          >
-            Comparar ({selectedForCompare.length})
-          </Button>
-        </div>
-      )}
-
-      {compareMounted && (
-        <CompareShiftsModal
-          shifts={compareShifts}
-          origin={origin}
-          open={compareOpen}
-          onClose={() => setCompareOpen(false)}
-        />
-      )}
-
-      <Modal
-        open={confirmWithdrawId !== null}
-        onClose={() => setConfirmWithdrawId(null)}
-        title="¿Cancelar tu postulación?"
-      >
-        <p className="text-sm text-ink-soft">
-          El comercio ya no te va a ver como candidato para este turno. Si
-          sigue abierto, podés volver a postularte más adelante.
-        </p>
-        <div className="mt-4 flex justify-end gap-2">
-          <Button variant="surface" size="sm" onClick={() => setConfirmWithdrawId(null)}>
-            Volver
-          </Button>
-          <Button
-            variant="danger"
-            size="sm"
-            disabled={tapGuard.locked || withdrawing !== null}
-            onClick={() => {
-              if (!confirmWithdrawId) return;
-              const id = confirmWithdrawId;
-              void tapGuard.run(() => withdrawApplication(id));
-            }}
-          >
-            Sí, cancelar
-          </Button>
-        </div>
-      </Modal>
-
-      {/* Acciones sin vuelta atrás del trabajador (U005): misma confirmación
-          que retirar una postulación. */}
-      <Modal
-        open={confirmAction !== null}
-        onClose={() => setConfirmAction(null)}
-        title={CONFIRM_COPY[lastConfirmPath].title}
-      >
-        <p className="text-sm text-ink-soft">
-          {confirmCopy(lastConfirmPath, lastConAviso)}
-        </p>
-        <div className="mt-4 flex justify-end gap-2">
-          <Button variant="surface" size="sm" onClick={() => setConfirmAction(null)}>
-            Volver
-          </Button>
-          <Button
-            variant={lastConfirmPath === "check-out" ? "primary" : "danger"}
-            size="sm"
-            disabled={tapGuard.locked}
-            onClick={() => {
-              if (!confirmAction) return;
-              const { id, path } = confirmAction;
-              void tapGuard.run(async () => {
-                setConfirmAction(null);
-                await act(id, path, path === "check-out");
-              });
-            }}
-          >
-            {CONFIRM_COPY[lastConfirmPath].yes}
-          </Button>
-        </div>
-      </Modal>
-
-      {/* "Turno cubierto" (ART_DIRECTION.md §10.4): antes confirmar un turno
-          asignado no daba ningún feedback de éxito. */}
-      <Modal open={justConfirmedId !== null} onClose={() => setJustConfirmedId(null)}>
-        <div className="flex flex-col items-center text-center">
-          <ShiftCoveredIllustration size={56} color="var(--color-primary-text)" />
-          <h3 className="mt-3 text-xl font-extrabold tracking-tight text-ink">¡Turno confirmado!</h3>
-          <p className="mt-1 text-sm text-ink-soft">Ya estás en la lista. Nos vemos en el turno.</p>
-        </div>
-        <div className="mt-5">
-          <Button fullWidth onClick={() => setJustConfirmedId(null)}>
-            Entendido
-          </Button>
-        </div>
-      </Modal>
-      {dialogo}
+      {capasComunes}
     </div>
   );
 }

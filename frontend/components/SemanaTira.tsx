@@ -41,6 +41,12 @@ export interface SemanaTiraProps {
    *  semana a la derecha; los días como teclas del campo, el marcado (el
    *  elegido o, sin elegido, hoy) con su aro ámbar. Lleva el título. */
   compu?: { titulo: string; marcado?: string | null };
+  /** Mis turnos en la compu (ADR-0033): la semana a todo el ancho de su tarjeta,
+   *  las flechas a los costados y los siete días como recuadros iguales (día,
+   *  número y cuántos turnos), el elegido (o, sin elegir, hoy) con el borde
+   *  ámbar fino. No lleva rótulo ni «Volver»: van en el encabezado de la
+   *  pantalla. Sin esto, la tira de siempre. */
+  tarjeta?: boolean;
 }
 
 function nombreDia(d: DiaSemana, n: number): string {
@@ -60,7 +66,63 @@ export default function SemanaTira({
   onVolver,
   ancha = false,
   compu,
+  tarjeta = false,
 }: SemanaTiraProps) {
+  if (tarjeta) {
+    const marcado = elegido ?? dias.find((d) => d.esHoy)?.clave ?? null;
+    return (
+      <div data-testid="semana-tira" className="semana-tarjeta-compu">
+        <button
+          type="button"
+          onClick={() => onSemana(-1)}
+          className="boton-compu boton-compu-sec boton-compu-cuadrado relative"
+          aria-label={hayAntes ? "Semana anterior, con turnos" : "Semana anterior"}
+        >
+          <ChevronLeftIcon size={18} />
+          {hayAntes && <span aria-hidden data-punto="antes" className="flecha-punto" />}
+        </button>
+        {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- sin viñetas, Safari le saca el rol de lista */}
+        <ol role="list" aria-label="Días de la semana" className="dias-compu">
+          {dias.map((d) => {
+            const n = turnosPorDia.get(d.clave) ?? 0;
+            const es = elegido === d.clave;
+            return (
+              <li key={d.clave} data-dia={d.clave}>
+                <button
+                  type="button"
+                  aria-pressed={es}
+                  aria-label={nombreDia(d, n)}
+                  onClick={() => onElegir(es ? null : d.clave)}
+                  className="dia-compu"
+                  data-marcado={marcado === d.clave ? "" : undefined}
+                  data-hoy={d.esHoy ? "" : undefined}
+                >
+                  <span aria-hidden className="dia-compu-nombre">
+                    {d.corto}
+                  </span>
+                  <span aria-hidden className="dia-compu-numero">
+                    {d.numero}
+                  </span>
+                  <span aria-hidden className="dia-compu-cuenta">
+                    {n === 0 ? "Sin turnos" : n === 1 ? "1 turno" : `${n} turnos`}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+        <button
+          type="button"
+          onClick={() => onSemana(1)}
+          className="boton-compu boton-compu-sec boton-compu-cuadrado relative"
+          aria-label={hayDespues ? "Semana siguiente, con turnos" : "Semana siguiente"}
+        >
+          <ChevronRightIcon size={18} />
+          {hayDespues && <span aria-hidden data-punto="despues" className="flecha-punto" />}
+        </button>
+      </div>
+    );
+  }
   if (compu) {
     // El día marcado: el que dice quien la usa o, si no, el elegido u hoy.
     const marcado = compu.marcado !== undefined ? compu.marcado : (elegido ?? dias.find((d) => d.esHoy)?.clave ?? null);

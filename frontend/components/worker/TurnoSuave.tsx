@@ -58,17 +58,44 @@ export const CLASE_TONO = {
  * acciones del turno llegan como `children`. `ShiftCard` sigue siendo la
  * tarjeta del panel del comercio hasta su PR.
  */
+/**
+ * Las piezas de un turno en la compu (ADR-0033, `compu`): quien lo usa arma
+ * las acciones (con sus manejadores) y acá se acomodan. Sin `compu`, todo va
+ * como `children`, igual que en el celular.
+ */
+export interface PartesCompu {
+  /** Se suman, en la misma fila, a «Cómo llegar» y «Agendar». */
+  acciones?: React.ReactNode;
+  /** Debajo de esa fila: «Se habilita 30 min antes del turno.», avisos. */
+  avisos?: React.ReactNode;
+  /** «Avisá que vas en camino». */
+  enCamino?: React.ReactNode;
+  /** Un bloque a todo el ancho (cobro, calificación, la fila de una postulación). */
+  extra?: React.ReactNode;
+  /** A la izquierda del pie (Cancelar mi asignación, Chatear); «Reportar un problema» va a la derecha. */
+  pieIzq?: React.ReactNode;
+}
+
 export default function TurnoSuave({
   shift,
   destacado = false,
   showLifecycle = true,
   children,
+  compu,
+  partes,
+  conTarjeta = true,
 }: {
   shift: Shift;
   destacado?: boolean;
   /** Un turno guardado todavía no tiene pasos: nadie se postuló. */
   showLifecycle?: boolean;
   children?: React.ReactNode;
+  /** La compu (ADR-0033): `protagonista` (el turno de hoy, con el cielo difuso) o
+   *  `tarjeta` (los demás). Ignora `destacado` y `children`; usa `partes`. */
+  compu?: "protagonista" | "tarjeta";
+  partes?: PartesCompu;
+  /** Con `compu="tarjeta"`: `false` cuando va adentro de otra tarjeta («Próximos»). */
+  conTarjeta?: boolean;
 }) {
   const pasado = PASADOS.has(shift.status);
   const apagado = APAGADOS.has(shift.status);
@@ -79,7 +106,7 @@ export default function TurnoSuave({
   const [dia, ...restoCuando] = formatShiftWhenLive(shift).split(" · ");
   const horario = restoCuando.join(" · ");
   const diaEsFecha = /\d/.test(dia);
-  const tono = TONO_ESTADO[shift.status] ?? "azul";
+  const tono = (TONO_ESTADO[shift.status] ?? "azul") as keyof typeof CLASE_TONO;
   const conMapa = shift.latitude != null && shift.longitude != null;
   // Con la dirección exacta (sólo llega con sesión) se lee entera; sin ella, la zona.
   const lugar = lugarDelTurno(shift) ?? "Ubicación a confirmar";
@@ -166,6 +193,200 @@ export default function TurnoSuave({
       </p>
     </>
   );
+
+  // La compu (ADR-0033): mismos datos y mismas salidas, en tarjetas sobre el lienzo.
+  if (compu) {
+    const p = partes ?? {};
+    const protagonista = compu === "protagonista";
+    const pastillaTono = tono === "verde" ? "pastilla-compu-ok" : tono === "rojo" ? "pastilla-compu-urg" : tono === "azul" ? "pastilla-compu-hondo" : "";
+    const pastillaBase = protagonista ? "pastilla-compu-blanca" : "";
+    const puesto = SKILL_LABELS[shift.position];
+    const lugarLinea = (
+      <>
+        {shift.company_name && (
+          <>
+            <Link href={`/companies/${shift.company_id}`} className="font-semibold underline-offset-2 hover:underline">
+              {shift.company_name}
+            </Link>
+            {" · "}
+          </>
+        )}
+        {lugar}
+      </>
+    );
+    const extras = (
+      <>
+        {shift.tips && <span className={`pastilla-compu ${pastillaBase}`}>+ propinas</span>}
+        {shift.meal && <span className={`pastilla-compu ${pastillaBase}`}>+ comida</span>}
+        {shift.company_verified && (
+          <Badge tone="trust" icon={<ShieldIcon size={11} />}>
+            Comercio verificado
+          </Badge>
+        )}
+        {shift.event_name && (
+          <span className="inline-flex items-center gap-1 text-xs font-bold text-primary-text">
+            <CalendarPlusIcon size={12} /> {shift.event_name}
+          </span>
+        )}
+      </>
+    );
+    const notas = (
+      <>
+        {pay.note && <p className="text-xs font-medium text-ink-soft">{pay.note}</p>}
+        {shift.dress_code && <p className="text-xs text-ink-soft">Vestimenta: {shift.dress_code}</p>}
+      </>
+    );
+    const pasos = showLifecycle && (
+      <ShiftLifecycleStepper shift={shift} perspective="worker" caption="cutShort" variante="barras" />
+    );
+    const botones = !pasado && (
+      <div className="turno-compu-acciones">
+        {comoLlegar && (
+          <Button
+            variant="surface"
+            size="sm"
+            className="boton-quieto"
+            leftIcon={<RouteIcon size={15} />}
+            onClick={() => window.open(comoLlegar, "_blank", "noopener,noreferrer")}
+          >
+            Cómo llegar
+          </Button>
+        )}
+        <Button
+          variant="surface"
+          size="sm"
+          className="boton-quieto"
+          leftIcon={<CalendarPlusIcon size={15} />}
+          onClick={() => downloadShiftIcs(shift)}
+        >
+          Agendar
+        </Button>
+        {p.acciones}
+      </div>
+    );
+    const pie = (
+      <div className="pie-tarjeta-compu">
+        {p.pieIzq}
+        {/* U110: discreto, sin acento. */}
+        <Link
+          href={reportShiftHref(shift.id)}
+          className="ml-auto text-xs font-semibold text-ink-soft underline-offset-2 hover:text-ink hover:underline"
+        >
+          Reportar un problema
+        </Link>
+      </div>
+    );
+
+    if (protagonista) {
+      return (
+        <article
+          data-testid="shift-card"
+          data-shift-id={shift.id}
+          data-turno="destacado"
+          className="tarjeta-compu tarjeta-protagonista turno-compu turno-compu-protagonista no-select"
+        >
+          <p className="turno-compu-dia">{dia}</p>
+          <h3 className="protagonista-titulo turno-compu-puesto">{puesto}</h3>
+          <p className="protagonista-meta">{lugarLinea}</p>
+          <div className="pastillas-compu">
+            <span className={`pastilla-compu ${pastillaBase}`}>
+              {estado}
+            </span>
+            {horario && (
+              <span className={`pastilla-compu ${pastillaBase}`}>
+                {horario}
+                {duracion && ` · ${duracion}`}
+              </span>
+            )}
+            <span className={`pastilla-compu ${pastillaBase}`}>
+              <span className="sr-only">Pago: </span>
+              {pay.amount}
+              {pay.suffix && ` ${pay.suffix}`}
+            </span>
+            {shift.urgent && (
+              <span className="pastilla-compu pastilla-compu-blanca chip-urgente">
+                <FlameIcon size={14} /> Urgente
+              </span>
+            )}
+            {extras}
+          </div>
+          {notas}
+          {pasos}
+          {(p.enCamino || (!pasado && conMapa)) && (
+            <div className="turno-compu-medio">
+              {!pasado && conMapa && (
+                <div className="turno-compu-mapa">
+                  <MiniMap
+                    latitude={shift.latitude as number}
+                    longitude={shift.longitude as number}
+                    nombre={shift.company_name}
+                    className="absolute inset-0 h-full w-full"
+                  />
+                </div>
+              )}
+              {p.enCamino}
+            </div>
+          )}
+          {botones}
+          <div className="turno-compu-avisos">{p.avisos}</div>
+          {p.extra}
+          {pie}
+        </article>
+      );
+    }
+
+    return (
+      <article
+        data-testid="shift-card"
+        data-shift-id={shift.id}
+        data-turno="fila"
+        data-apagado={apagado ? "" : undefined}
+        className={`turno-compu no-select ${conTarjeta ? "tarjeta-compu" : ""}`}
+      >
+        <div className="turno-compu-cabeza">
+          <div className="turno-compu-fecha" aria-hidden>
+            <span>{diaCortoArgentina(shift.start_at).corto}</span>
+            <b>{diaCortoArgentina(shift.start_at).numero}</b>
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="turno-compu-linea">
+              <h3 className="turno-compu-nombre">
+                {puesto}
+                {shift.urgent && (
+                  <span className="ml-2 inline-flex items-center gap-0.5 align-middle text-xs font-bold text-danger-text">
+                    <FlameIcon size={12} /> Urgente
+                  </span>
+                )}
+              </h3>
+              <span className={`pastilla-compu ${pastillaTono}`}>{estado}</span>
+            </div>
+            <p className="turno-compu-dato">
+              {/* «Hoy», «Mañana» y «Ya empezó» se dicen; una fecha ya está en el bloque. */}
+              {diaEsFecha ? <span className="sr-only">{dia} · </span> : `${dia} · `}
+              {horario}
+              {duracion && <span className="whitespace-nowrap"> · {duracion}</span>}
+            </p>
+            <p className="turno-compu-dato break-words">{lugarLinea}</p>
+            <p className="turno-compu-pago">
+              <span className="sr-only">Pago: </span>
+              <b>{pay.amount}</b>
+              {pay.suffix && <span> {pay.suffix}</span>}
+            </p>
+          </div>
+        </div>
+        {(shift.tips || shift.meal || shift.company_verified || shift.event_name) && (
+          <div className="pastillas-compu">{extras}</div>
+        )}
+        {notas}
+        {pasos}
+        {botones}
+        <div className="turno-compu-avisos">{p.avisos}</div>
+        {p.enCamino}
+        {p.extra}
+        {pie}
+      </article>
+    );
+  }
 
   if (destacado) {
     return (

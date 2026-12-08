@@ -133,7 +133,10 @@ test("Candidatos a 1440: la lista a la izquierda y la ficha a la derecha, en tar
   await sinScrollLateral(page);
 });
 
-test("Mis turnos (trabajador) a 1440: cielo de franja, tira a todo el ancho y tarjetas de 360 px o más", async ({ page }) => {
+// ADR-0033 (2026-12-08): se cambió lo que medía lo viejo (cielo de franja, `.hoja` y
+// tarjetas `auto-fill` de 360 px): ahora no hay cielo ni hoja, la semana es una
+// tarjeta a todo el ancho de la grilla y los turnos van en la grilla de 12.
+test("Mis turnos (trabajador) a 1440: sin cielo, semana en una tarjeta a todo el ancho y tarjetas en la grilla", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const a = (dia: string, hora = "21:00") => `${dia}T${hora}:00-03:00`;
   const asig = (id: string, dia: string, o: Record<string, unknown> = {}) =>
@@ -150,18 +153,16 @@ test("Mis turnos (trabajador) a 1440: cielo de franja, tira a todo el ancho y ta
   );
   await page.goto("/my-shifts");
   await expect(page.getByTestId("semana-tira")).toBeVisible();
-  const cielo = await box(page, ".app-cielo");
-  expect([cielo.x, cielo.width]).toEqual([0, 1440]);
-  const hoja = await box(page, ".hoja");
-  expect(hoja.x).toBe(48);
-  const tira = await box(page, '[data-testid="semana-tira"]');
+  await expect(page.locator(".app-cielo")).toHaveCount(0);
+  await expect(page.locator(".hoja")).toHaveCount(0);
+  const tira = await box(page, ".tarjeta-compu-semana");
   expect(tira.x).toBe(48);
-  expect(tira.width).toBe(hoja.width);
-  const anchos = await page.locator("[data-shift-id]").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)));
-  expect(anchos.length).toBeGreaterThanOrEqual(3);
-  for (const w of anchos) expect(w).toBeGreaterThanOrEqual(360);
-  const filas = await page.locator("[data-shift-id]").evaluateAll((els) => new Set(els.map((e) => Math.round(e.getBoundingClientRect().y))).size);
-  expect(filas).toBeLessThan(anchos.length);
+  expect(tira.width).toBe(1344);
+  const hoy = await box(page, '[data-shift-id="hoy"]');
+  const proximos = await box(page, '[data-testid="turnos-proximos"]');
+  expect(hoy.x).toBe(48);
+  expect(Math.round(proximos.x + proximos.width)).toBe(1392);
+  expect(Math.abs(hoy.y - proximos.y)).toBeLessThanOrEqual(1);
   await sinScrollLateral(page);
 });
 
