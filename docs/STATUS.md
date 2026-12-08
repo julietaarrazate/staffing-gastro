@@ -26,22 +26,18 @@ esa entrada está en ese archivo: buscala por la fecha o el número de PR.
 
 Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
 
-- 🟠 **La compu en tarjetas ([ADR-0033](./adr/ADR-0033-la-compu-en-tarjetas.md), pedido de Julieta
-  del 2026-12-01), en curso.** Desde 1024 px cada pantalla pasa del cielo con la hoja a un lienzo con
-  tarjetas, encabezado de una fila y una tarjeta protagonista con el cielo difuminado (Julieta lo
-  confirmó otra vez sobre Candidatos el 2026-12-01, contra el celeste parejo). Celular y tablet no
-  cambian. **Hecho y en producción:** Panel (#778), Publicar turno y evento (#779), Candidatos (#780),
-  Mi plan (#784), Mi comercio (#785), Favoritos y Buscar del comercio (#787), ficha pública y Mi
-  perfil de quien trabaja (#788), Mis turnos (#789). **Sigue, de quien trabaja y en este orden, con
-  la maqueta ya aprobada (2026-12-08):** Inicio → Buscar unificado (en la compu `/buscar` y `/map`
-  son una sola pantalla) → Detalle del turno («El local» sólo si los datos ya llegan); las maquetas
-  y las decisiones están en los renglones 9, 10 y 12 de `planning/ESCRITORIO_PANTALLAS.md`. Después,
-  la admin. Cómo se hace cada una: maqueta a 1440 en
-  `design-system/propuestas/compu-tarjetas/` → «sí» de Julieta → un PR por pantalla con las piezas de
-  la sección ADR-0033 de `globals.css` (para una pantalla con cielo y hoja: `.pantalla-compu`,
-  `.cielo-compu`, `.hoja-tarjetas`) → revisión de otro agente → CI. Mi plan: no tocar textos,
-  precios ni nombres de planes. Anotado, sin tocar: en la ficha de Candidatos las estrellas de las
-  reseñas son ámbar (desde el 2026-11-28) y conviven con «Elegir a <nombre>».
+- ✅ **La compu en tarjetas ([ADR-0033](./adr/ADR-0033-la-compu-en-tarjetas.md), pedido de Julieta
+  del 2026-12-01), terminada el 2026-12-08.** Desde 1024 px todas las pantallas de los tres roles
+  son un lienzo con tarjetas, encabezado de una fila y una tarjeta protagonista con el cielo
+  difuminado; celular y tablet no cambian. En producción: Panel (#778), Publicar turno y evento
+  (#779), Candidatos (#780), Mi plan (#784), Mi comercio (#785), Favoritos y Buscar del comercio
+  (#787), ficha pública y Mi perfil de quien trabaja (#788), Mis turnos (#789), Detalle del turno
+  (#791), Buscar unificado (#792; en la compu `/map` lleva a `/buscar`), Inicio de quien trabaja
+  (#793), Chats, Editar perfil, Ajustes, Asistente y Soporte (#794), Ingreso, legales y encuesta
+  (#795) y la administración (este PR). Quedan afuera, a propósito, la landing y `/historia`. El
+  estado por pantalla está en `planning/ESCRITORIO_PANTALLAS.md`. Anotado, sin tocar: en la ficha
+  de Candidatos las estrellas de las reseñas son ámbar (desde el 2026-11-28) y conviven con
+  «Elegir a <nombre>».
 - 🟢 **Lo próximo (dejado por la sesión del 2026-11-24/25, en este orden).**
   1. **Orden acordado con Julieta el 2026-11-26** (el porqué está en el documento privado de
      crecimiento): P2 ✅ y P3 ✅ (la reconfirmación está construida y **apagada**: falta que la
