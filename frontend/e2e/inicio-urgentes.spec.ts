@@ -195,39 +195,52 @@ test("en la compu (1280) la fila va arriba de la grilla y no desborda", async ({
   expect(await sinScrollDePagina(page)).toBe(true);
 });
 
-test("en la compu (1440) «Urgentes» es una grilla de 4 por fila que reparte el ancho y la grilla de turnos lleva su título", async ({ page }) => {
+test("en la compu (1440) «Urgentes» es una tarjeta de filas (hasta 4, y «Ver todos en Buscar») y la grilla de turnos lleva su título", async ({ page }) => {
+  // ADR-0033 (2026-12-08): en la compu «Urgentes» es una tarjeta con una fila por turno al lado de la
+  // protagonista, no una grilla de 4 por fila (el detalle, en `compu-tarjetas-inicio.spec.ts`).
   await page.setViewportSize({ width: 1440, height: 900 });
   await inicio(page, [
     turno("a", 30, { pay_amount: "30000" }), turno("b", 60, { pay_amount: "30000" }), turno("c", 90, { pay_amount: "30000" }),
     turno("d", 120, { pay_amount: "30000" }), turno("e", 150, { pay_amount: "30000" }),
   ]);
-  const tarjetas = region(page).getByTestId("feed-urgente-card");
-  await expect(tarjetas).toHaveCount(5);
-  const lista = (await region(page).locator("ul").boundingBox())!;
+  const filas = region(page).getByTestId("feed-urgente-card");
+  await expect(filas).toHaveCount(4);
+  await expect(page.getByTestId("feed-urgentes-cuenta")).toHaveText("5");
+  await expect(region(page).getByRole("link", { name: "Ver todos en Buscar" })).toHaveAttribute("href", "/buscar");
   const cajas = [];
-  for (let i = 0; i < 5; i++) cajas.push((await tarjetas.nth(i).boundingBox())!);
-  // Cuatro en la primera fila, la quinta abajo; todas del mismo ancho y sin scroll de costado.
-  expect(new Set(cajas.slice(0, 4).map((c) => Math.round(c.y))).size).toBe(1);
-  expect(cajas[4].y).toBeGreaterThan(cajas[0].y + cajas[0].height - 1);
-  expect(Math.abs(cajas[0].width - cajas[3].width)).toBeLessThan(1);
-  // Reparten el ancho de la lista (no quedan 232 px con media pantalla vacía).
-  expect(cajas[3].x + cajas[3].width).toBeGreaterThan(lista.x + lista.width - 4);
-  expect(await region(page).locator("ul").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  for (let i = 0; i < 4; i++) cajas.push((await filas.nth(i).boundingBox())!);
+  // Apiladas, del mismo ancho y sin scroll de costado.
+  for (let i = 1; i < 4; i++) {
+    expect(cajas[i].y).toBeGreaterThan(cajas[i - 1].y + cajas[i - 1].height - 1);
+    expect(Math.abs(cajas[i].width - cajas[0].width)).toBeLessThan(1);
+  }
   expect(await sinScrollDePagina(page)).toBe(true);
   await expect(page.getByRole("heading", { name: "Para vos" })).toBeVisible();
   await expect(page.getByTestId("feed-grid-cuenta")).toHaveText("5 turnos");
 });
+
+const ambaresVisibles = (page: Page) =>
+  page.evaluate(
+    () =>
+      [...document.querySelectorAll("main button, main a")].filter((e) => {
+        const r = e.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && getComputedStyle(e).backgroundImage.includes("rgb(246, 169, 42)");
+      }).length,
+  );
 
 for (const [caso, post] of [["sin turno de hoy", []], ["con turno de hoy", [{ status: "aceptada", shift_id: "h1", shift: { id: "h1", position: "bartender", status: "confirmado", company_name: "Bar Mirasol", address: "Thames 1840", city: "Palermo", start_at: "2026-11-21T20:00:00-03:00", end_at: "2026-11-22T02:00:00-03:00" } }]]] as const) {
   test(`en la compu (1440) ${caso}: un solo ámbar visible en toda la pantalla`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await inicio(page, [turno("a", 30, { pay_amount: "30000" }), turno("b", 60), turno("c", 400), turno("d", 500)], "light", deContrato("postulaciones_mias", post as never));
     await expect(page.getByTestId("feed-grid-card")).toHaveCount(4);
-    const ambares = page.locator("main a.boton-relieve:visible, main button.boton-relieve:visible");
-    await expect(ambares).toHaveCount(1);
-    // Sin turno de hoy es el «Postularme» de la primera tarjeta; con turno de hoy, el del cielo.
-    if (post.length === 0) await expect(page.getByTestId("feed-grid-card").first().locator(".boton-relieve")).toHaveCount(1);
-    else await expect(page.getByTestId("feed-grid-card").locator(".boton-relieve")).toHaveCount(0);
+    // ADR-0033: el ámbar es el degradé de `.boton-compu-ambar` (ya no `.boton-relieve`).
+    expect(await ambaresVisibles(page)).toBe(1);
+    // Sin turno de hoy es el «Postularme» de la primera tarjeta; con turno de hoy, «Ver mi turno» de la protagonista.
+    if (post.length === 0) await expect(page.getByTestId("feed-grid-card").first().locator(".boton-compu-ambar")).toHaveCount(1);
+    else {
+      await expect(page.getByTestId("feed-grid-card").locator(".boton-compu-ambar")).toHaveCount(0);
+      await expect(page.getByTestId("inicio-ver-turno")).toBeVisible();
+    }
     await expect(page.getByTestId("feed-grid-card").nth(1).locator(".boton-hondo")).toHaveCount(1);
   });
 }
@@ -253,7 +266,10 @@ for (const ancho of [1440, 768]) {
     }
     for (const alturas of Object.values(porFila)) expect(new Set(alturas).size).toBe(1);
     // El hero no se estira de forma rara con una tarjeta más alta (mismo alto que en la tarjeta corta de otra fila).
-    const hero = async (i: number) => (await tarjetas.nth(i).locator("[data-hero]").boundingBox())!.height;
-    expect(Math.abs((await hero(0)) - (await hero(3)))).toBeLessThan(1);
+    // ADR-0033: desde `lg` la tarjeta no tiene hero (banda de cielo); sólo se mide a 768.
+    if (ancho < 1024) {
+      const hero = async (i: number) => (await tarjetas.nth(i).locator("[data-hero]").boundingBox())!.height;
+      expect(Math.abs((await hero(0)) - (await hero(3)))).toBeLessThan(1);
+    }
   });
 }

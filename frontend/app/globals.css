@@ -7396,3 +7396,303 @@ body:has([data-landing]) main {
     gap: 10px;
   }
 }
+
+/* ── Inicio de quien trabaja (ADR-0033) ──
+   Maqueta `docs/design-system/propuestas/compu-tarjetas/inicio-trabajador.html`.
+   Desde `lg`, sobre el lienzo (sin cielo ni hoja):
+   - `.inicio-fila-compu`: la fila de arriba, grilla de 12. La protagonista
+     (`.inicio-protagonista`, `CieloInicio compu`) ocupa 7 y `.inicio-columna-compu`
+     (5) lleva «Tu turno de hoy» (`.proximo-compu`) y «Urgentes» (`.urgentes-compu`).
+     Sin ninguna de las dos, la columna queda vacía, no se dibuja y la protagonista
+     ocupa los 12.
+   - `.para-vos-compu`: la grilla de `OpportunityCard compu` (`.oportunidad-compu*`):
+     3 columnas desde 1024, 4 desde 1360 y 5 desde 1800. */
+@media screen and (min-width: 1024px) {
+  :root .inicio-fila-compu {
+    align-items: stretch;
+  }
+  :root .inicio-columna-compu {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 20px;
+    grid-column: span 5;
+  }
+  :root .inicio-columna-compu:empty {
+    display: none;
+  }
+  :root .inicio-fila-compu:not(:has(.inicio-columna-compu:not(:empty))) .inicio-protagonista {
+    grid-column: span 12;
+  }
+  :root .inicio-columna-compu > .urgentes-compu {
+    flex: 1 1 auto;
+  }
+  /* La protagonista */
+  :root .inicio-protagonista-fila {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  :root .inicio-protagonista-saludo {
+    min-width: 0;
+    font-size: var(--text-fila);
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  :root .inicio-protagonista-disponible {
+    min-height: 32px;
+    color: var(--color-success-text);
+    font-weight: 700;
+  }
+  :root .inicio-protagonista-disponible.inicio-protagonista-no-disponible {
+    color: var(--color-ink-soft);
+  }
+  :root .inicio-protagonista h1 {
+    min-height: 0;
+    margin: 8px 0;
+    font-size: 2.5rem;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    color: var(--color-ink);
+  }
+  :root .inicio-protagonista h1 br {
+    display: none;
+  }
+  :root .inicio-protagonista h1.numero-gigante {
+    margin: 4px 0 8px;
+    font-size: 4rem;
+    line-height: 1;
+  }
+  :root .inicio-protagonista [data-testid="inicio-titulo-esqueleto"] {
+    min-height: 0;
+    gap: 10px;
+    margin: 8px 0;
+  }
+  :root .inicio-protagonista-zona {
+    margin-top: 2px;
+    font-size: var(--text-fila);
+    color: var(--color-ink);
+  }
+  :root .inicio-protagonista-zona p {
+    font-size: var(--text-fila);
+  }
+  :root .inicio-protagonista-zona :is(a, button) {
+    color: var(--color-primary-text);
+    font-weight: 600;
+  }
+  :root .inicio-protagonista-buscador {
+    margin-top: auto;
+    padding-top: 20px;
+  }
+  :root:root .inicio-protagonista .campo-vidrio {
+    min-height: 50px;
+    padding-block: 0;
+    border-radius: 14px;
+    background: var(--color-card);
+    backdrop-filter: none;
+    box-shadow: 0 0 0 1px var(--color-line);
+  }
+  /* «Tu turno de hoy» */
+  :root .proximo-compu-puesto {
+    font-size: 1.375rem;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    color: var(--color-ink);
+    overflow-wrap: break-word;
+  }
+  :root .proximo-compu-dato {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    font-size: var(--text-fila);
+    color: var(--color-ink-soft);
+  }
+  /* «Urgentes» */
+  :root .urgentes-compu-lista > li + li {
+    border-top: 1px solid var(--color-line);
+  }
+  :root .urgente-fila-compu {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 0;
+    border-radius: 12px;
+  }
+  :root .urgente-fila-compu-pago {
+    font-size: 1.1875rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    color: var(--color-ink);
+    white-space: nowrap;
+  }
+  :root .urgentes-compu-todos {
+    display: inline-block;
+    margin-top: 6px;
+    font-size: var(--text-body);
+    font-weight: 700;
+    color: var(--color-primary-text);
+  }
+  /* El cartel «Completá tu perfil»: una tarjeta de la familia, con el texto a la izquierda y la acción a la derecha. */
+  :root .pantalla-compu > .mb-4 {
+    margin-bottom: 20px;
+  }
+  :root .pantalla-compu [data-testid="perfil-faltante"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 24px;
+    align-items: center;
+    padding: 18px 24px;
+    border: 1px solid var(--color-line);
+    border-radius: 20px;
+    box-shadow: var(--sombra-compu);
+  }
+  :root .pantalla-compu [data-testid="perfil-faltante"] > h2,
+  :root .pantalla-compu [data-testid="perfil-faltante"] > p {
+    grid-column: 1;
+  }
+  :root .pantalla-compu [data-testid="perfil-faltante"] > a {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    min-width: 220px;
+    margin-top: 0;
+    padding-inline: 20px;
+  }
+  /* «Para vos» */
+  :root .para-vos-compu {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+  }
+  :root .oportunidad-compu {
+    padding: 20px;
+  }
+  :root .oportunidad-compu-enlace:hover {
+    border-color: color-mix(in srgb, var(--color-primary) 40%, var(--color-line));
+  }
+  :root .oportunidad-compu-cabeza {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  :root .oportunidad-compu-local {
+    flex: 0 1 auto;
+    max-width: 62%;
+  }
+  :root .oportunidad-compu-local > .truncate {
+    min-width: 0;
+  }
+  :root:root .oportunidad-compu .oportunidad-compu-guardar {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    background: var(--suave-campo);
+    box-shadow: none;
+  }
+  :root .oportunidad-compu-puesto {
+    font-size: 1.375rem;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    color: var(--color-ink);
+  }
+  :root .oportunidad-compu-dato {
+    margin-top: 2px;
+    font-size: var(--text-body);
+    color: var(--color-ink-soft);
+  }
+  :root .oportunidad-compu-pago {
+    margin-top: 10px;
+    font-size: 2.125rem;
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+    color: var(--color-ink);
+  }
+  :root .oportunidad-compu-sufijo {
+    margin-left: 6px;
+    font-size: var(--text-body);
+    font-weight: 700;
+    letter-spacing: 0;
+    color: var(--color-ink-soft);
+  }
+  :root .oportunidad-compu-pastillas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  :root .oportunidad-compu-pastillas .pastilla-compu {
+    min-height: 26px;
+    padding: 3px 11px;
+    border-radius: 14px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  :root .oportunidad-compu-acciones {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 16px;
+  }
+  :root .oportunidad-compu-tecla {
+    display: inline-flex;
+    width: 40px;
+    height: 40px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    background: var(--suave-campo);
+    color: var(--color-primary-text);
+    cursor: pointer;
+  }
+  :root .oportunidad-compu-tecla:hover:not(:disabled) {
+    filter: brightness(0.96);
+  }
+  :root .oportunidad-compu-tecla:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+  :root .oportunidad-compu-postular {
+    margin-left: auto;
+  }
+  :root .oportunidad-compu-hecho {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    padding: 0 14px;
+    border-radius: 12px;
+    background: var(--color-success-tint);
+    color: var(--color-success-text);
+    font-size: var(--text-body);
+    font-weight: 700;
+  }
+}
+@media screen and (min-width: 1024px) and (max-width: 1279px) {
+  /* A 1024 las dos columnas se reparten por mitades: la lista de «Urgentes» entra en un renglón por turno. */
+  :root .inicio-protagonista {
+    grid-column: span 6;
+  }
+  :root .inicio-columna-compu {
+    grid-column: span 6;
+  }
+}
+@media screen and (min-width: 1360px) {
+  :root .para-vos-compu {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media screen and (min-width: 1800px) {
+  :root .para-vos-compu {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}

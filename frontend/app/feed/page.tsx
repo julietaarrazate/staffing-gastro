@@ -35,6 +35,8 @@ import { avisoPostulacion, useConfirmarPuedoIr } from "@/components/worker/Confi
 import OpportunityCard from "@/components/worker/OpportunityCard";
 import FeedHero from "@/components/worker/FeedHero";
 import UrgentesRow from "@/components/worker/UrgentesRow";
+import { TarjetaProximo } from "@/components/worker/CieloInicio";
+import { useEsCompu } from "@/lib/use-es-compu";
 import NearbyRow from "@/components/worker/NearbyRow";
 import DiscoverDeck from "@/components/worker/DiscoverDeck";
 import dynamic from "next/dynamic";
@@ -163,10 +165,25 @@ export default function WorkerHomePage() {
 // mientras la guarda redirige a la home de su rol.
 function FeedGuard() {
   const { allowed, user } = useRequireAuth({ roles: ["worker"] });
+  const compu = useEsCompu();
   // Con rol equivocado ya conocido, nada (redirige). Mientras el rol no se
   // conoce (el backend dormido puede tardar segundos en `/auth/me`), el mismo
   // esqueleto de siempre, sin pedir datos ni ubicación.
   if (!allowed) return null;
+  if (!user && compu) {
+    return (
+      <div
+        data-testid="guarda-cargando"
+        aria-busy
+        className="estilo-suave pagina-compu pantalla-compu lienzo-compu mx-auto min-h-[calc(100dvh-var(--chrome-top))]"
+      >
+        <div className="grilla-compu">
+          <Skeleton className="col-span-7 h-[256px] w-full rounded-[20px]" />
+          <Skeleton className="col-span-5 h-[256px] w-full rounded-[20px]" />
+        </div>
+      </div>
+    );
+  }
   if (!user) {
     return (
       <div
@@ -532,6 +549,8 @@ function WorkerFeedPanel() {
   const heroShift = visibleShifts[0];
   const restShifts = useMemo(() => visibleShifts.slice(1), [visibleShifts]);
   const isDesktop = useIsDesktop();
+  // La compu en tarjetas (ADR-0033, desde `lg`): otra composición con la misma lógica.
+  const compu = useEsCompu();
   // Con "Estoy acá" lo que se muestra es lo cercano a ese punto. Si ahí no hay
   // nada, se dice eso y se manda a Buscar, que es donde se ve todo: el Inicio
   // sólo trae lo de la zona del perfil, así que no puede afirmar que no hay
@@ -605,37 +624,10 @@ function WorkerFeedPanel() {
     />
   );
 
-  return (
-    // Home del trabajador. Desde el 2026-11-19 lleva la dirección «suave»
-    // (ADR-0028, docs/design-system/direccion-relieve.md): arriba el cielo con
-    // el saludo, el título «Hay turno a la vuelta», la zona y el buscador de
-    // vidrio; debajo sube la hoja con lo primero que hay para ver (el turno
-    // recomendado como tarjeta, o el cartel de perfil, o el vacío), «Descubrir
-    // rápido» y «Cerca tuyo». Desde el 2026-11-18 al 19 era «con relieve»
-    // (saludo en brocha, comanda, cartelito). La pantalla scrollea; el mazo
-    // para deslizar sigue como "Descubrir rápido" (decisión de Julieta,
-    // 2026-09-22). La lógica no cambió.
-    <div className="estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))] pagina-compu">
-      <CieloInicio
-        estado={estado}
-        proximo={proximo}
-        firstName={firstName}
-        available={available}
-        onToggleAvailable={toggleAvailable}
-        zona={
-          // Mientras hay una búsqueda del asistente, manda la zona pedida
-          // (cartel de abajo).
-          assistantSearch ? (
-            <p className="mt-1 text-sm">Encontrá tu próximo turno.</p>
-          ) : (
-            <LocationBar current={here} profileCity={profile?.city ?? null} onChange={setHere} />
-          )
-        }
-      />
-
-      {/* La hoja sube 28 px sobre el cielo y lleva todo lo que se toca. */}
-      <div className="hoja hoja-grilla -mt-7 flex-1 px-4 pb-6 pt-5 md:flex-none md:px-6 lg:px-5">
-
+  // Las piezas que comparten el celular y la compu: los mismos carteles, el mismo
+  // aviso de la búsqueda del asistente y el mismo cierre (mazo, recorrido, diálogo).
+  const carteles = (
+    <>
       {/* Alta a medias (G12, U034, U035): sin perfil, o con el perfil pero sin
           zona u oficio, el Inicio no puede personalizar nada. El cartel queda
           fijo hasta que se completa (no se cierra). */}
@@ -661,25 +653,157 @@ function WorkerFeedPanel() {
           />
         </div>
       )}
-
-      {assistantSearch && (
-        // Reemplaza a LocationBar mientras hay una búsqueda del asistente
-        // activa: el origen ya no es "acá ahora"/perfil, es la zona pedida
-        // — mostrar los dos juntos confundiría cuál manda.
-        <div className="tecla mb-3 flex items-center justify-between gap-2 px-4 py-3">
-          <p className="text-sm text-ink/70">
-            Turnos que buscaste en <span className="font-semibold text-ink">{assistantSearch.zoneName}</span>
-          </p>
-          <button
-            type="button"
-            onClick={() => router.push("/feed")}
-            aria-label="Ver todos los turnos"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface text-ink-mute"
-          >
-            <CloseIcon size={14} />
-          </button>
-        </div>
+    </>
+  );
+  const avisoAsistente = assistantSearch && (
+    // Reemplaza a LocationBar mientras hay una búsqueda del asistente
+    // activa: el origen ya no es "acá ahora"/perfil, es la zona pedida
+    // — mostrar los dos juntos confundiría cuál manda.
+    <div className={`${compu ? "tarjeta-compu mb-5 flex items-center justify-between gap-2 !py-3" : "tecla mb-3 flex items-center justify-between gap-2 px-4 py-3"}`}>
+      <p className="text-sm text-ink/70">
+        Turnos que buscaste en <span className="font-semibold text-ink">{assistantSearch.zoneName}</span>
+      </p>
+      <button
+        type="button"
+        onClick={() => router.push("/feed")}
+        aria-label="Ver todos los turnos"
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface text-ink-mute"
+      >
+        <CloseIcon size={14} />
+      </button>
+    </div>
+  );
+  const zonaInicio = assistantSearch ? (
+    // Mientras hay una búsqueda del asistente, manda la zona pedida (cartel de abajo).
+    <p className="mt-1 text-sm">Encontrá tu próximo turno.</p>
+  ) : (
+    <LocationBar current={here} profileCity={profile?.city ?? null} onChange={setHere} />
+  );
+  const cierre = (
+    <>
+      {deckShifts && (
+        <DiscoverDeck
+          shifts={deckShifts}
+          onApply={onDeckApply}
+          onClose={closeDiscover}
+          onOpen={(shift) => router.push(`/turno/${shift.id}`)}
+          renderCard={(shift) => <OpportunityCard shift={shift} distanceKm={distanceOf(shift, origin)} />}
+          empty={
+            <EmptyState
+              icon={<EmptyFeedIllustration color="var(--color-primary)" />}
+              title="Viste todos los turnos"
+              subtitle="Cerrá para volver al inicio. Van apareciendo nuevos en tiempo real."
+              primaryAction={{ label: "Volver al inicio", onClick: closeDiscover }}
+            />
+          }
+        />
       )}
+
+      {!loading && tourPendiente && <GuidedTour steps={WORKER_FEED_TOUR} storageKey="staffya_tour_worker_feed" />}
+      {dialogo}
+    </>
+  );
+
+  // La compu (ADR-0033, desde `lg`, maqueta `compu-tarjetas/inicio-trabajador.html`):
+  // sobre el lienzo, la tarjeta protagonista (saludo, titular, zona y buscador) y, a su
+  // lado, «Tu turno de hoy» y «Urgentes»; debajo «Para vos» en una grilla de tarjetas.
+  if (compu) {
+    return (
+      <div className="estilo-suave pagina-compu pantalla-compu lienzo-compu mx-auto min-h-[calc(100dvh-var(--chrome-top))]">
+        {carteles}
+        {avisoAsistente}
+        <div className="grilla-compu inicio-fila-compu">
+          <CieloInicio
+            compu
+            estado={estado}
+            firstName={firstName}
+            available={available}
+            onToggleAvailable={toggleAvailable}
+            zona={zonaInicio}
+          />
+          {/* Vacía (sin turno de hoy ni urgentes) no se muestra y la protagonista ocupa todo el ancho. */}
+          <div className="inicio-columna-compu">
+            {!loading && !error && proximo && <TarjetaProximo proximo={proximo} />}
+            {!loading && !error && (
+              <UrgentesRow shifts={visibleShifts} distanceOf={distanceFromOrigin} compu={{ maxFilas: proximo ? 3 : 4 }} />
+            )}
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="para-vos-compu mt-8" aria-hidden>
+            {[0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-[330px] w-full rounded-[20px]" />
+            ))}
+          </div>
+        ) : error ? (
+          <div className="tarjeta-compu mt-5">
+            <ErrorState onRetry={() => load()} />
+          </div>
+        ) : visibleShifts.length === 0 ? (
+          emptyState && <div className="tarjeta-compu mt-5">{emptyState}</div>
+        ) : (
+          <>
+            <div className="seccion-compu-cabeza">
+              <h2 className="seccion-compu-titulo">Para vos</h2>
+              <p className="contador-compu" data-testid="feed-grid-cuenta">
+                {visibleShifts.length === 1 ? "1 turno" : `${visibleShifts.length} turnos`}
+              </p>
+            </div>
+            <div className="para-vos-compu" data-testid="feed-grid">
+              {visibleShifts.map((shift, i) => (
+                <div key={shift.id} data-testid="feed-grid-card" className="grid">
+                  <OpportunityCard
+                    compu
+                    shift={shift}
+                    distanceKm={distanceOf(shift, origin)}
+                    href={`/turno/${shift.id}`}
+                    applying={decidingId === shift.id}
+                    locked={tapGuard.locked}
+                    applied={appliedInGrid.has(shift.id)}
+                    ofrecido={ofrecidosEnGrilla.has(shift.id)}
+                    onApply={() => handleGridDecide(shift, "like")}
+                    onPass={() => handleGridDecide(shift, "pass")}
+                    shareable
+                    // Un solo relleno ámbar por pantalla: sólo la primera tarjeta, y ninguna si
+                    // la protagonista ya trae el suyo («Ver mi turno», «Completar mi perfil»).
+                    acento={i === 0 && !hayCartel}
+                  />
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+        {cierre}
+      </div>
+    );
+  }
+
+  return (
+    // Home del trabajador. Desde el 2026-11-19 lleva la dirección «suave»
+    // (ADR-0028, docs/design-system/direccion-relieve.md): arriba el cielo con
+    // el saludo, el título «Hay turno a la vuelta», la zona y el buscador de
+    // vidrio; debajo sube la hoja con lo primero que hay para ver (el turno
+    // recomendado como tarjeta, o el cartel de perfil, o el vacío), «Descubrir
+    // rápido» y «Cerca tuyo». Desde el 2026-11-18 al 19 era «con relieve»
+    // (saludo en brocha, comanda, cartelito). La pantalla scrollea; el mazo
+    // para deslizar sigue como "Descubrir rápido" (decisión de Julieta,
+    // 2026-09-22). La lógica no cambió.
+    <div className="estilo-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))] pagina-compu">
+      <CieloInicio
+        estado={estado}
+        firstName={firstName}
+        available={available}
+        onToggleAvailable={toggleAvailable}
+        zona={zonaInicio}
+      />
+
+      {/* La hoja sube 28 px sobre el cielo y lleva todo lo que se toca. */}
+      <div className="hoja hoja-grilla -mt-7 flex-1 px-4 pb-6 pt-5 md:flex-none md:px-6 lg:px-5">
+
+      {carteles}
+
+      {avisoAsistente}
 
       {loading ? (
         <>
@@ -784,26 +908,7 @@ function WorkerFeedPanel() {
 
       </div>
 
-      {deckShifts && (
-        <DiscoverDeck
-          shifts={deckShifts}
-          onApply={onDeckApply}
-          onClose={closeDiscover}
-          onOpen={(shift) => router.push(`/turno/${shift.id}`)}
-          renderCard={(shift) => <OpportunityCard shift={shift} distanceKm={distanceOf(shift, origin)} />}
-          empty={
-            <EmptyState
-              icon={<EmptyFeedIllustration color="var(--color-primary)" />}
-              title="Viste todos los turnos"
-              subtitle="Cerrá para volver al inicio. Van apareciendo nuevos en tiempo real."
-              primaryAction={{ label: "Volver al inicio", onClick: closeDiscover }}
-            />
-          }
-        />
-      )}
-
-      {!loading && tourPendiente && <GuidedTour steps={WORKER_FEED_TOUR} storageKey="staffya_tour_worker_feed" />}
-      {dialogo}
+      {cierre}
     </div>
   );
 }
