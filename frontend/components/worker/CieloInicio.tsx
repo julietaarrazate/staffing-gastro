@@ -99,7 +99,6 @@ export default function CieloInicio({
   onToggleAvailable,
   zona,
   compu = false,
-  alAncho = false,
 }: {
   estado: InicioEstado;
   firstName: string | undefined;
@@ -110,8 +109,6 @@ export default function CieloInicio({
   /** La compu en tarjetas (ADR-0033, desde `lg`): en vez del cielo, la tarjeta
    *  protagonista con el cielo difuso (saludo, titular, zona y buscador). */
   compu?: boolean;
-  /** Con `compu`: sin tarjeta a la derecha (sin urgentes ni turno de hoy), ocupa todo el ancho. */
-  alAncho?: boolean;
 }) {
   const hondo = estado.tipo === "hoy-por-empezar" || estado.tipo === "hoy-en-curso" || estado.tipo === "hoy-empezo";
   const hola = firstName ? `Hola, ${firstName}.` : "Hola.";
@@ -235,7 +232,7 @@ export default function CieloInicio({
         data-testid="inicio-cielo"
         data-estado={estado.tipo}
         aria-label="Inicio"
-        className={`tarjeta-compu tarjeta-protagonista inicio-protagonista ${alAncho ? "col-span-12" : "col-span-7"}`}
+        className={`tarjeta-compu tarjeta-protagonista inicio-protagonista col-span-7`}
       >
         <div className="inicio-protagonista-fila">
           <p className="inicio-protagonista-saludo">{saludo}</p>

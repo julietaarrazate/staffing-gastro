@@ -712,7 +712,7 @@ function WorkerFeedPanel() {
       <div className="estilo-suave pagina-compu pantalla-compu lienzo-compu mx-auto min-h-[calc(100dvh-var(--chrome-top))]">
         {carteles}
         {avisoAsistente}
-        <div className="grilla-compu inicio-fila-compu">
+        <div className="grilla-compu inicio-fila-compu" data-cargado={!loading && estado.tipo !== "cargando" ? "" : undefined}>
           <CieloInicio
             compu
             estado={estado}
