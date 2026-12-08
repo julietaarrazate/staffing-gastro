@@ -27,6 +27,8 @@ test.describe.configure({ mode: "serial" });
 let rol: "worker" | "employer" = "employer";
 
 test.beforeEach(async ({ page }) => {
+  // Cada caso arranca como comercio dueño; los de quien trabaja lo cambian adentro.
+  rol = "employer";
   await injectSession(page);
   await skipSplash(page);
   await blockExternalHosts(page);

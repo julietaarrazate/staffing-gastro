@@ -315,7 +315,7 @@ export default function ShiftDetail({ publicShift }: { publicShift: ShiftPublic 
       window.removeEventListener("resize", medir);
       html.style.scrollPaddingBottom = "";
     };
-  }, [accionVisible]);
+  }, [accionVisible, compuTrabajador]);
 
   if (gone) {
     return compuTrabajador ? (
