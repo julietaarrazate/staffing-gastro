@@ -12,7 +12,9 @@
 import Link from "next/link";
 import { createContext, useContext, useLayoutEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { ChevronLeftIcon, ShieldIcon } from "@/components/icons";
+import { useEsCompu } from "@/lib/use-es-compu";
 
 export type TituloAdmin = {
   title: string;
@@ -21,8 +23,35 @@ export type TituloAdmin = {
   volver?: { href: string; label: string };
 };
 
-type Ctx = { setTitulo: (t: TituloAdmin | null) => void };
-const TituloCtx = createContext<Ctx>({ setTitulo: () => {} });
+type Ctx = {
+  setTitulo: (t: TituloAdmin | null) => void;
+  /** ADR-0033: el hueco de la derecha del encabezado (desde `lg`) y el de la
+   *  bajada, donde las pantallas ponen sus acciones y su estado. */
+  colaEl: HTMLElement | null;
+  bajadaEl: HTMLElement | null;
+};
+const TituloCtx = createContext<Ctx>({ setTitulo: () => {}, colaEl: null, bajadaEl: null });
+
+/**
+ * ADR-0033: lo que en el celular va en el cuerpo de la pantalla (los filtros,
+ * «Actualizar», las pestañas) desde `lg` va a la derecha del encabezado de una
+ * fila. Es el mismo elemento con los mismos manejadores: sólo cambia dónde se
+ * dibuja. Fuera de la compu (o sin cáscara) queda donde lo puso la pantalla.
+ */
+export function AdminCola({ children }: { children: ReactNode }) {
+  const { colaEl } = useContext(TituloCtx);
+  const compu = useEsCompu();
+  if (!compu) return <>{children}</>;
+  return colaEl ? createPortal(children, colaEl) : null;
+}
+
+/** Lo mismo para una línea de estado que en la compu se suma a la bajada. */
+export function AdminBajadaExtra({ children }: { children: ReactNode }) {
+  const { bajadaEl } = useContext(TituloCtx);
+  const compu = useEsCompu();
+  if (!compu) return <>{children}</>;
+  return bajadaEl ? createPortal(children, bajadaEl) : null;
+}
 
 /** Lo llama `AdminHeading`: dice qué título lleva el cielo mientras la pantalla está montada. */
 export function useTituloAdmin(t: TituloAdmin) {
@@ -46,28 +75,43 @@ export function PantallaAdmin({
   children: ReactNode;
 }) {
   const [titulo, setTitulo] = useState<TituloAdmin | null>(null);
-  const ctx = useMemo(() => ({ setTitulo }), []);
+  const [colaEl, setColaEl] = useState<HTMLElement | null>(null);
+  const [bajadaEl, setBajadaEl] = useState<HTMLElement | null>(null);
+  const ctx = useMemo(() => ({ setTitulo, colaEl, bajadaEl }), [colaEl, bajadaEl]);
   const t = titulo ?? { title: tituloPorDefecto };
+  // Sin menú (el alta de la verificación en dos pasos) el contenido ocupa todo.
+  const conMenu = Boolean(menu);
   return (
     <TituloCtx.Provider value={ctx}>
-      <div className="estilo-suave admin-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] w-full max-w-[72rem] flex-col md:min-h-[calc(100dvh-var(--chrome-top))] md:px-4 md:pt-4 pagina-compu">
-        <div className="app-cielo cielo-limpio cielo-franja px-4 pb-12 pt-4 md:pt-5 print:hidden">
+      {/* ADR-0033: desde `lg` el lienzo con el encabezado de una fila y las
+          tarjetas (clases de SubpaginaSuave `tarjetas`); el celular y la
+          tablet siguen con el cielo y la hoja. */}
+      <div className="estilo-suave admin-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] w-full max-w-[72rem] flex-col md:min-h-[calc(100dvh-var(--chrome-top))] md:px-4 md:pt-4 pagina-compu pantalla-compu lienzo-compu lg:min-h-[calc(100dvh-var(--chrome-top))]">
+        <div
+          className={`app-cielo cielo-limpio cielo-franja cielo-compu admin-cabeza-compu ${t.volver ? "admin-cabeza-vuelta" : "cielo-compu-solo"} px-4 pb-12 pt-4 md:pt-5 print:hidden`}
+        >
           {t.volver ? (
-            <Link href={t.volver.href} aria-label={t.volver.label} className="boton-vidrio h-11 w-11">
+            <Link href={t.volver.href} aria-label={t.volver.label} className="boton-vidrio vuelta-compu h-11 w-11">
               <ChevronLeftIcon size={18} />
             </Link>
           ) : (
-            <p className="flex items-center gap-1.5 text-sm font-semibold">
+            <p className="flex items-center gap-1.5 text-sm font-semibold lg:hidden!">
               <ShieldIcon size={15} /> Administración
             </p>
           )}
-          <h1 className="titulo-pantalla mt-3 break-words">{t.title}</h1>
-          {t.subtitle && <p className="mt-1 break-words text-sm font-medium">{t.subtitle}</p>}
+          <h1 className="titulo-pantalla encabezado-compu-titulo mt-3 break-words lg:mt-0">{t.title}</h1>
+          {t.subtitle && (
+            <p className="encabezado-compu-bajada mt-1 break-words text-sm font-medium">
+              {t.subtitle}
+              <span ref={setBajadaEl} aria-live="polite" className="hidden lg:inline" />
+            </p>
+          )}
+          <div ref={setColaEl} className="cola-compu hidden lg:flex" />
         </div>
-        <div className="hoja hoja-grilla admin-hoja -mt-7 flex-1 md:flex-none px-4 pb-10 pt-6 md:px-6 print:mt-0 print:shadow-none">
-          <div className="md:flex md:gap-8 lg:gap-0">
+        <div className="hoja hoja-grilla hoja-tarjetas admin-hoja -mt-7 flex-1 md:flex-none px-4 pb-10 pt-6 md:px-6 print:mt-0 print:shadow-none">
+          <div className={`md:flex md:gap-8 ${conMenu ? "lg:grid lg:grid-cols-[232px_minmax(0,1fr)] lg:items-start lg:gap-5" : "lg:block"}`}>
             {menu}
-            <div className="mt-5 min-w-0 flex-1 md:mt-0 lg:pl-8 2xl:pl-10">{children}</div>
+            <div className="mt-5 min-w-0 flex-1 md:mt-0 lg:pl-0 2xl:pl-0">{children}</div>
           </div>
         </div>
       </div>

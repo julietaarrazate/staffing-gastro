@@ -23,6 +23,8 @@ import { Badge, Button, ErrorBanner, SegmentedControl, Skeleton } from "@/compon
 import { DownloadIcon } from "@/components/icons";
 import { SectionLabel } from "@/components/admin/AdminStats";
 import { etiquetaOrigen } from "@/components/admin/AltasPorOrigen";
+import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
+import { useEsCompu } from "@/lib/use-es-compu";
 
 type Semanas = "8" | "12" | "26";
 
@@ -42,9 +44,9 @@ function ConPct({ n, p }: { n: number; p: number | null }) {
   );
 }
 
-function TablaSemanas({ semanas }: { semanas: WeekSummary[] }) {
+function TablaSemanas({ semanas, compu = false }: { semanas: WeekSummary[]; compu?: boolean }) {
   return (
-    <div className="tarjeta-suave mt-2 overflow-x-auto p-0">
+    <div className={compu ? "tabla-compu overflow-x-auto" : "tarjeta-suave mt-2 overflow-x-auto p-0"}>
       <table className="w-full text-sm">
         <caption className="sr-only">Indicadores de cada semana, la más nueva primero</caption>
         <thead>
@@ -94,17 +96,17 @@ function TablaSemanas({ semanas }: { semanas: WeekSummary[] }) {
   );
 }
 
-function TablaOrigenes({ semanas }: { semanas: WeekSummary[] }) {
+function TablaOrigenes({ semanas, compu = false }: { semanas: WeekSummary[]; compu?: boolean }) {
   const origenes = origenesDeLaSerie(semanas);
   if (origenes.length === 0) {
     return (
-      <div className="tarjeta-suave mt-2 p-5">
+      <div className={compu ? "tabla-compu" : "tarjeta-suave mt-2 p-5"}>
         <p className="text-sm text-ink-soft">Ninguna cuenta nueva en estas semanas.</p>
       </div>
     );
   }
   return (
-    <div className="tarjeta-suave mt-2 overflow-x-auto p-0">
+    <div className={compu ? "tabla-compu overflow-x-auto" : "tarjeta-suave mt-2 overflow-x-auto p-0"}>
       <table className="w-full text-sm">
         <caption className="sr-only">
           Cuentas nuevas de cada semana por origen: trabajadores y comercios
@@ -186,6 +188,9 @@ export default function SerieSemanal({ token }: { token: string | null }) {
   // La API las da de la más vieja a la más nueva (como el CSV); en pantalla
   // va primero la de hoy.
   const recientes = data ? [...data.weeks].reverse() : null;
+  // ADR-0033: desde `lg`, un encabezado de sección con los controles y las tablas
+  // en tarjetas de la grilla (con su nota adentro).
+  const compu = useEsCompu();
 
   const exportar = () => {
     if (!data || data.weeks.length === 0) return;
@@ -193,25 +198,62 @@ export default function SerieSemanal({ token }: { token: string | null }) {
     downloadCsv(serieACsv(data.weeks), `oido-semanas-desde-${desde}.csv`);
   };
 
+  const controles = (
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <SegmentedControl<Semanas>
+        className={compu ? "" : "min-w-0 flex-1 sm:flex-none"}
+        variante={compu ? "segmentado" : "raya"}
+        value={cuantas}
+        onChange={setCuantas}
+        options={[
+          { value: "8", label: "8 semanas" },
+          { value: "12", label: "12 semanas" },
+          { value: "26", label: "26 semanas" },
+        ]}
+      />
+      <Button size="sm" variant="surface" onClick={exportar} disabled={!data}>
+        <DownloadIcon size={16} /> CSV
+      </Button>
+    </div>
+  );
+  const notaSemanas =
+    "Semanas de lunes a domingo, hora argentina. Cada turno cuenta en la semana en que se publicó. Cubierto: la persona confirmó; cumplido: llegó al local. El CSV va de la semana más vieja a la más nueva, con las altas de cada origen.";
+
+  if (compu) {
+    return (
+      <div className="contents" data-testid="serie-semanal">
+        <div className="admin-seccion-compu">
+          <h2>Semana por semana</h2>
+          {controles}
+        </div>
+        {error && (
+          <div className="admin-c12">
+            <ErrorBanner message={error} onRetry={load} />
+          </div>
+        )}
+        {!recientes ? (
+          !error && <Skeleton className="admin-c12 h-64 w-full" />
+        ) : (
+          <>
+            <TarjetaAdmin className="admin-c12">
+              <TablaSemanas semanas={recientes} compu />
+              <p className="tabla-compu-nota">{notaSemanas}</p>
+            </TarjetaAdmin>
+            <TarjetaAdmin titulo="Altas por origen, semana por semana" className="admin-c12">
+              <TablaOrigenes semanas={recientes} compu />
+              <p className="tabla-compu-nota">Cada celda: trabajadores · comercios.</p>
+            </TarjetaAdmin>
+          </>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="mt-8" data-testid="serie-semanal">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <SectionLabel>Semana por semana</SectionLabel>
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <SegmentedControl<Semanas>
-            className="min-w-0 flex-1 sm:flex-none"
-            value={cuantas}
-            onChange={setCuantas}
-            options={[
-              { value: "8", label: "8 semanas" },
-              { value: "12", label: "12 semanas" },
-              { value: "26", label: "26 semanas" },
-            ]}
-          />
-          <Button size="sm" variant="surface" onClick={exportar} disabled={!data}>
-            <DownloadIcon size={16} /> CSV
-          </Button>
-        </div>
+        {controles}
       </div>
       {error && (
         <div className="mt-2">
@@ -223,11 +265,7 @@ export default function SerieSemanal({ token }: { token: string | null }) {
       ) : (
         <>
           <TablaSemanas semanas={recientes} />
-          <p className="mt-1.5 px-1 text-xs text-ink-soft">
-            Semanas de lunes a domingo, hora argentina. Cada turno cuenta en la semana en que se
-            publicó. Cubierto: la persona confirmó; cumplido: llegó al local. El CSV va de la semana
-            más vieja a la más nueva, con las altas de cada origen.
-          </p>
+          <p className="mt-1.5 px-1 text-xs text-ink-soft">{notaSemanas}</p>
           <div className="mt-6">
             <SectionLabel>Altas por origen, semana por semana</SectionLabel>
           </div>

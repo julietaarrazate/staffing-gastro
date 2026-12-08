@@ -29,6 +29,8 @@ import { Button, ErrorBanner, Skeleton, TextField } from "@/components/ui";
 import { CheckIcon, CopyIcon, ShieldIcon, SmartphoneIcon } from "@/components/icons";
 import { AdminHeading } from "@/components/admin/AdminStats";
 import RecoveryCodesPanel from "@/components/admin/RecoveryCodesPanel";
+import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
+import { useEsCompu } from "@/lib/use-es-compu";
 import dynamic from "next/dynamic";
 
 // `uqr` (~27 KB) sólo hace falta en el paso del QR; el hueco reserva los 200 px.
@@ -135,28 +137,31 @@ export default function AdminSecurityPage() {
     }
   }
 
+  // ADR-0033 (maquetas `compu-tarjetas/admin-seguridad*.html`): desde `lg` cada
+  // paso es una o dos tarjetas de la grilla de 12 (el alta, sin menú, a todo el ancho).
+  const compu = useEsCompu();
   return (
-    <div className="max-w-[640px]">
+    <div className={compu ? "admin-grilla admin-grilla-alta" : "max-w-[640px]"}>
       <AdminHeading
         title="Seguridad"
         subtitle="Verificación en dos pasos: además de la contraseña, un código de tu celular."
       />
       {error && (
-        <div className="mt-4">
+        <div className={compu ? "admin-c12" : "mt-4"}>
           <ErrorBanner message={error} onRetry={phase.name === "loading" ? load : undefined} />
         </div>
       )}
 
-      {phase.name === "loading" && !error && <Skeleton className="mt-5 h-48 w-full" />}
+      {phase.name === "loading" && !error && <Skeleton className={`mt-5 h-48 w-full ${compu ? "admin-c12" : ""}`} />}
 
       {phase.name === "intro" && (
-        <div className="tarjeta-suave mt-5 p-5">
-          <p className="text-sm text-ink-soft">
+        <div className={compu ? "tarjeta-compu tarjeta-protagonista admin-c12" : "tarjeta-suave mt-5 p-5"}>
+          <p className={compu ? "max-w-[68ch] text-ink" : "text-sm text-ink-soft"}>
             El panel de admin muestra datos de personas y sus documentos. Para entrar vas a usar tu
             contraseña y un código de 6 dígitos que cambia cada 30 segundos en una app
             autenticadora (Google Authenticator, Microsoft Authenticator, 1Password…).
           </p>
-          <Button className="mt-4" fullWidth loading={busy} onClick={() => start()}>
+          <Button className="mt-4 lg:w-fit" fullWidth loading={busy} onClick={() => start()}>
             Activar la verificación
           </Button>
         </div>
@@ -234,8 +239,9 @@ function ScanStep({
     onConfirm(code);
   }
 
-  return (
-    <div className="tarjeta-suave mt-5 p-5">
+  const compu = useEsCompu();
+  const paso1 = (
+    <>
       <StepLabel n={1}>
         {changingPhone ? "En el celular nuevo, escaneá" : "Escaneá"} este código con tu app
         autenticadora.
@@ -258,29 +264,45 @@ function ScanStep({
           {copied ? "Copiada" : "Copiar"}
         </Button>
       </div>
-
-      <form onSubmit={submit} className="mt-6 flex flex-col gap-3">
-        <StepLabel n={2}>Escribí el código de 6 dígitos que muestra la app.</StepLabel>
-        <TextField
-          label="Código de la app"
-          name="one-time-code"
-          autoComplete="one-time-code"
-          inputMode="numeric"
-          value={code}
-          onChange={(v) => setCode(sanitizeAppCode(v))}
-          placeholder="123456"
-          maxLength={6}
-          error={fieldError ?? undefined}
-        />
-        <Button type="submit" fullWidth loading={busy}>
-          {changingPhone ? "Usar este celular" : "Activar"}
+    </>
+  );
+  const paso2 = (
+    <form onSubmit={submit} className={`${compu ? "" : "mt-6"} flex flex-col gap-3`}>
+      <StepLabel n={2}>Escribí el código de 6 dígitos que muestra la app.</StepLabel>
+      <TextField
+        label="Código de la app"
+        name="one-time-code"
+        autoComplete="one-time-code"
+        inputMode="numeric"
+        value={code}
+        onChange={(v) => setCode(sanitizeAppCode(v))}
+        placeholder="123456"
+        maxLength={6}
+        error={fieldError ?? undefined}
+      />
+      <Button type="submit" fullWidth loading={busy}>
+        {changingPhone ? "Usar este celular" : "Activar"}
+      </Button>
+      {onCancel && (
+        <Button variant="ghost" size="sm" onClick={onCancel} disabled={busy}>
+          Cancelar
         </Button>
-        {onCancel && (
-          <Button variant="ghost" size="sm" onClick={onCancel} disabled={busy}>
-            Cancelar
-          </Button>
-        )}
-      </form>
+      )}
+    </form>
+  );
+
+  if (compu) {
+    return (
+      <>
+        <TarjetaAdmin className="admin-c6">{paso1}</TarjetaAdmin>
+        <TarjetaAdmin className="admin-c6">{paso2}</TarjetaAdmin>
+      </>
+    );
+  }
+  return (
+    <div className="tarjeta-suave mt-5 p-5">
+      {paso1}
+      {paso2}
     </div>
   );
 }
@@ -299,8 +321,9 @@ function CodesStep({
   onDone: () => void;
 }) {
   const [saved, setSaved] = useState(false);
-  return (
-    <div className="tarjeta-suave mt-5 p-5">
+  const compu = useEsCompu();
+  const texto = (
+    <>
       <p className="flex items-center gap-2 text-h3 font-bold text-ink">
         <span className="flex h-7 w-7 items-center justify-center rounded-full bg-success-tint text-success-text">
           <CheckIcon size={16} />
@@ -314,7 +337,11 @@ function CodesStep({
       <div className="mt-4">
         <RecoveryCodesPanel codes={codes} email={email} />
       </div>
-      <label className="mt-5 flex items-start gap-2.5 text-sm text-ink-soft">
+    </>
+  );
+  const confirmar = (
+    <>
+      <label className={`${compu ? "" : "mt-5"} flex items-start gap-2.5 text-sm text-ink-soft`}>
         <input
           type="checkbox"
           checked={saved}
@@ -326,6 +353,20 @@ function CodesStep({
       <Button className="mt-4" fullWidth disabled={!saved} onClick={onDone}>
         {doneLabel}
       </Button>
+    </>
+  );
+  if (compu) {
+    return (
+      <>
+        <TarjetaAdmin className="admin-c7">{texto}</TarjetaAdmin>
+        <TarjetaAdmin className="admin-c5">{confirmar}</TarjetaAdmin>
+      </>
+    );
+  }
+  return (
+    <div className="tarjeta-suave mt-5 p-5">
+      {texto}
+      {confirmar}
     </div>
   );
 }
@@ -364,81 +405,103 @@ function ActiveStep({
     else onChangePhone(trimmed);
   }
 
+  const compu = useEsCompu();
+  const estado = (
+    <>
+      <div className="flex items-start gap-3">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-success-tint text-success-text">
+          <ShieldIcon size={18} />
+        </span>
+        <div>
+          <p className="font-semibold text-ink">Activa</p>
+          <p className="text-sm text-ink-soft">
+            Desde el {status.enabled_at ? formatShiftDate(status.enabled_at) : "—"}.
+          </p>
+        </div>
+      </div>
+      <p
+        className={
+          fewLeft
+            ? "mt-4 rounded-xl bg-warning-tint px-3.5 py-2.5 text-sm font-medium text-warning-text"
+            : "mt-4 text-sm text-ink-soft"
+        }
+      >
+        Te quedan {status.recovery_codes_left} códigos de recuperación.
+        {fewLeft && " Generá códigos nuevos."}
+      </p>
+    </>
+  );
+  const acciones = (
+    <>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Button
+          variant="surface"
+          size="sm"
+          onClick={() => open("codes")}
+          disabled={busy}
+          className={action === "codes" ? "ring-2 ring-ink/40" : undefined}
+        >
+          Generar códigos nuevos
+        </Button>
+        <Button
+          variant="surface"
+          size="sm"
+          onClick={() => open("phone")}
+          disabled={busy}
+          leftIcon={<SmartphoneIcon size={16} />}
+          className={action === "phone" ? "ring-2 ring-ink/40" : undefined}
+        >
+          Cambiar de celular
+        </Button>
+      </div>
+      {action && (
+        <form onSubmit={submit} className="mt-4 flex flex-col gap-3">
+          <p className="text-sm text-ink-soft">
+            {action === "codes"
+              ? "Los códigos anteriores dejan de servir."
+              : "El celular actual deja de servir cuando confirmes el nuevo."}{" "}
+            Para seguir, escribí el código de la app o uno de recuperación.
+          </p>
+          <TextField
+            label="Código actual"
+            name="current-code"
+            autoComplete="one-time-code"
+            value={code}
+            onChange={setCode}
+            placeholder="123456 o xxxx-xxxx-xxxx"
+            maxLength={20}
+            error={fieldError ?? undefined}
+          />
+          <Button type="submit" fullWidth loading={busy}>
+            {action === "codes" ? "Generar códigos nuevos" : "Seguir"}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => setAction(null)} disabled={busy}>
+            Cancelar
+          </Button>
+        </form>
+      )}
+    </>
+  );
+
+  if (compu) {
+    // El estado protagonista (5) y las acciones (7); «Código actual» se abre
+    // debajo de las acciones, en la misma tarjeta.
+    return (
+      <>
+        <TarjetaAdmin protagonista className="admin-c5">
+          {estado}
+        </TarjetaAdmin>
+        <TarjetaAdmin titulo="Códigos y celular" className="admin-c7">
+          {acciones}
+        </TarjetaAdmin>
+      </>
+    );
+  }
   return (
     <>
-      <div className="tarjeta-suave mt-5 p-5">
-        <div className="flex items-start gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-success-tint text-success-text">
-            <ShieldIcon size={18} />
-          </span>
-          <div>
-            <p className="font-semibold text-ink">Activa</p>
-            <p className="text-sm text-ink-soft">
-              Desde el {status.enabled_at ? formatShiftDate(status.enabled_at) : "—"}.
-            </p>
-          </div>
-        </div>
-        <p
-          className={
-            fewLeft
-              ? "mt-4 rounded-xl bg-warning-tint px-3.5 py-2.5 text-sm font-medium text-warning-text"
-              : "mt-4 text-sm text-ink-soft"
-          }
-        >
-          Te quedan {status.recovery_codes_left} códigos de recuperación.
-          {fewLeft && " Generá códigos nuevos."}
-        </p>
-      </div>
+      <div className="tarjeta-suave mt-5 p-5">{estado}</div>
 
-      <div className="tarjeta-suave mt-4 p-5">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Button
-            variant="surface"
-            size="sm"
-            onClick={() => open("codes")}
-            disabled={busy}
-            className={action === "codes" ? "ring-2 ring-ink/40" : undefined}
-          >
-            Generar códigos nuevos
-          </Button>
-          <Button
-            variant="surface"
-            size="sm"
-            onClick={() => open("phone")}
-            disabled={busy}
-            leftIcon={<SmartphoneIcon size={16} />}
-            className={action === "phone" ? "ring-2 ring-ink/40" : undefined}
-          >
-            Cambiar de celular
-          </Button>
-        </div>
-        {action && (
-          <form onSubmit={submit} className="mt-4 flex flex-col gap-3">
-            <p className="text-sm text-ink-soft">
-              {action === "codes"
-                ? "Los códigos anteriores dejan de servir."
-                : "El celular actual deja de servir cuando confirmes el nuevo."}{" "}
-              Para seguir, escribí el código de la app o uno de recuperación.
-            </p>
-            <TextField
-              label="Código actual"
-              name="current-code"
-              autoComplete="one-time-code"
-              value={code}
-              onChange={setCode}
-              placeholder="123456 o xxxx-xxxx-xxxx"
-              maxLength={20}
-              error={fieldError ?? undefined}
-            />
-            <Button type="submit" fullWidth loading={busy}>
-              {action === "codes" ? "Generar códigos nuevos" : "Seguir"}
-            </Button>
-            <Button variant="ghost" size="sm" onClick={() => setAction(null)} disabled={busy}>
-              Cancelar
-            </Button>
-          </form>
-        )}
-      </div>
+      <div className="tarjeta-suave mt-4 p-5">{acciones}</div>
     </>
   );
 }

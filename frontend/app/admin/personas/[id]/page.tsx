@@ -29,6 +29,9 @@ import {
 } from "@/components/ui";
 import { CheckCircleIcon, EyeIcon, UsersIcon } from "@/components/icons";
 import { AdminHeading, SectionLabel } from "@/components/admin/AdminStats";
+import { AdminCola } from "@/components/admin/PantallaAdmin";
+import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
+import { useEsCompu } from "@/lib/use-es-compu";
 import PlanCompromiso from "@/components/admin/PlanCompromiso";
 import CerrarTurnoDialog, { type CerrarTurnoTarget } from "@/components/admin/CerrarTurnoDialog";
 import {
@@ -72,6 +75,9 @@ export default function AdminPersonPage() {
   const [closing, setClosing] = useState<CerrarTurnoTarget | null>(null);
   // El doble toque sobre «Cerrar turno» no confirma el diálogo que abre.
   const tapGuard = useTapGuard();
+  // ADR-0033 (maquetas `compu-tarjetas/admin-personas-detalle*.html`): desde `lg`,
+  // las acciones en el encabezado y la ficha en dos columnas (4 + 8).
+  const compu = useEsCompu();
 
   const load = useCallback(() => {
     if (!token) return;
@@ -164,33 +170,25 @@ export default function AdminPersonPage() {
   const u = detail.user;
   const isMe = u.id === me?.id;
 
-  return (
-    <div>
-      <AdminHeading title={u.full_name} subtitle={u.email} volver={volver} />
-
-      <div className="flex items-center gap-4">
-        <Avatar src={u.photo_url} name={u.full_name} size="lg" />
-        <div className="flex min-w-0 flex-wrap gap-1.5">
-          {u.is_verified && (
-            <Badge tone="trust" icon={<CheckCircleIcon size={14} />}>
-              <span className="sr-only">Verificado</span>
-            </Badge>
-          )}
-          <Badge tone="neutral">{ROLE_LABELS[u.role] ?? u.role}</Badge>
-          <Badge tone={u.status === "active" ? "secondary" : "danger"}>
-            {STATUS_LABELS[u.status] ?? u.status}
+  const quien = (
+    <div className={`flex items-center gap-4 ${compu ? "flex-col items-start" : ""}`}>
+      <Avatar src={u.photo_url} name={u.full_name} size={compu ? "grande" : "lg"} />
+      <div className="flex min-w-0 flex-wrap gap-1.5">
+        {u.is_verified && (
+          <Badge tone="trust" icon={<CheckCircleIcon size={14} />}>
+            <span className="sr-only">Verificado</span>
           </Badge>
-          {u.created_at && <Badge tone="neutral">Desde {formatShiftDate(u.created_at)}</Badge>}
-        </div>
+        )}
+        <Badge tone="neutral">{ROLE_LABELS[u.role] ?? u.role}</Badge>
+        <Badge tone={u.status === "active" ? "secondary" : "danger"}>
+          {STATUS_LABELS[u.status] ?? u.status}
+        </Badge>
+        {u.created_at && <Badge tone="neutral">Desde {formatShiftDate(u.created_at)}</Badge>}
       </div>
-
-      {error && (
-        <div className="mt-4">
-          <ErrorBanner message={error} />
-        </div>
-      )}
-
-      <div className="mt-5 flex flex-wrap gap-2">
+    </div>
+  );
+  const acciones = (
+    <>
         {u.role !== "admin" && (
           <Button
             size="sm"
@@ -218,6 +216,7 @@ export default function AdminPersonPage() {
           <Button
             size="sm"
             variant="danger"
+            className={compu ? "admin-btn-peligro" : undefined}
             disabled={busy !== null || isMe}
             loading={busy === "suspend"}
             onClick={askSuspend}
@@ -246,8 +245,10 @@ export default function AdminPersonPage() {
             Hacer admin
           </Button>
         )}
-      </div>
+    </>
+  );
 
+  const dialogoConfirmar = (
       <Modal
         open={confirm !== null}
         onClose={() => setConfirm(null)}
@@ -298,61 +299,206 @@ export default function AdminPersonPage() {
           </Button>
         </div>
       </Modal>
+  );
+
+  const datosTrabajador = detail.worker && (
+    <>
+      <div className="hechos-compu grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <Fact label="Turnos completados" value={detail.worker.events_completed} />
+        <Fact label="Calificación" value={formatRatingOrNone(detail.worker.rating)} />
+        <Fact label="Puntualidad" value={formatRateOrNone(detail.worker.punctuality_rate, detail.worker.events_completed)} />
+        <Fact label="Nivel" value={levelLabel(detail.worker.level)} />
+        <Fact label="Cancelaciones" value={detail.worker.cancellations} />
+        <Fact label="No se presentó" value={detail.worker.no_shows} />
+        <Fact label="Experiencia" value={`${detail.worker.years_experience} años`} />
+        <Fact label="Disponible" value={detail.worker.is_available ? "Sí" : "No"} />
+      </div>
+      <p className="mt-4 text-sm text-ink-soft">
+        {detail.worker.skills.map(skillLabel).join(" · ") || "Sin puestos cargados"}
+        {detail.worker.city ? ` — ${detail.worker.city}` : ""}
+      </p>
+    </>
+  );
+
+  const datosComercio = detail.company && (
+    <>
+      <p className="font-semibold text-ink">{detail.company.name}</p>
+      <p className="text-sm text-ink-soft">
+        {[detail.company.address, detail.company.city].filter(Boolean).join(", ") ||
+          "Sin dirección cargada"}
+      </p>
+      <div className="hechos-compu mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <Fact label="Turnos publicados" value={detail.company.events_published} />
+        <Fact label="Calificación" value={formatRatingOrNone(detail.company.rating)} />
+        <Fact
+          label="Paga a tiempo"
+          value={hasPaymentRate(detail.company.payments_recorded, detail.company.events_published)
+              ? formatPunctuality(detail.company.on_time_payment_rate)
+              : "Sin pagos"}
+        />
+        <Fact label="Cancelaciones tardías" value={detail.company.late_cancellations} />
+      </div>
+    </>
+  );
+
+  const plan = detail.company && detail.subscription && token && (
+    <PlanCompromiso
+      userId={detail.user.id}
+      token={token}
+      summary={detail.subscription}
+      onChange={(subscription) => setDetail({ ...detail, subscription })}
+    />
+  );
+
+  const filasTurnos = detail.recent_shifts.map((s) => {
+    const name = s.title || skillLabel(s.position);
+    const closeAction = s.admin_close;
+    return (
+      <li key={s.id} className={compu ? "py-3" : "px-4 py-3"}>
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="truncate font-medium text-ink">{name}</p>
+            <p className="text-xs text-ink-soft">
+              {formatShiftDate(s.start_at)} · {formatAmountDue(s)}
+            </p>
+          </div>
+          {/* Sin achicarse: un título largo cortaba el estado en dos
+              renglones («Check-» / «in») a 390 px. */}
+          <div className="shrink-0 whitespace-nowrap">
+            {s.absent ? (
+              <Badge tone="danger">No se presentó</Badge>
+            ) : (
+              <Badge tone="neutral">
+                {SHIFT_STATUS_LABELS[s.status as ShiftStatus] ?? s.status}
+              </Badge>
+            )}
+          </div>
+        </div>
+        {closeAction && (
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <p className="text-xs text-ink-soft">{adminCloseHint(closeAction)}</p>
+            <Button
+              size="sm"
+              variant="surface"
+              disabled={tapGuard.locked || busy !== null}
+              onClick={() =>
+                void tapGuard.run(() =>
+                  setClosing({ id: s.id, name, action: closeAction })
+                )
+              }
+            >
+              Cerrar turno
+            </Button>
+          </div>
+        )}
+      </li>
+    );
+  });
+  const turnos = (
+    <ul className={compu ? "filas-compu" : "perfil-filas !mt-2"}>{filasTurnos}</ul>
+  );
+
+  const dialogoCerrar = closing && token && (
+    <CerrarTurnoDialog
+      key={closing.id}
+      target={closing}
+      token={token}
+      tapGuard={tapGuard}
+      onClose={() => setClosing(null)}
+      onChanged={load}
+    />
+  );
+
+  const filasTickets = detail.tickets.map((t) => (
+    <li key={t.id}>
+      <Link
+        href={`/support/${t.id}`}
+        className={`admin-fila-link flex items-center justify-between gap-3 py-3 ${compu ? "" : "px-4"}`}
+      >
+        <p className="truncate font-medium text-ink">{t.subject}</p>
+        <Badge tone={t.status === "abierto" ? "secondary" : "neutral"}>
+          {TICKET_STATUS_LABELS[t.status] ?? t.status}
+        </Badge>
+      </Link>
+    </li>
+  ));
+  const tickets = (
+    <ul className={compu ? "filas-compu" : "perfil-filas !mt-2"}>{filasTickets}</ul>
+  );
+
+  if (compu) {
+    return (
+      <div className="admin-grilla admin-grilla-alta">
+        <AdminHeading title={u.full_name} subtitle={u.email} volver={volver} />
+        <AdminCola>{acciones}</AdminCola>
+        {dialogoConfirmar}
+        {dialogoCerrar}
+        {error && (
+          <div className="admin-c12">
+            <ErrorBanner message={error} />
+          </div>
+        )}
+        <div className="admin-c4 admin-col admin-ficha-izq">
+          <TarjetaAdmin protagonista className="tarjeta-compu-quien">
+            {quien}
+          </TarjetaAdmin>
+          <TarjetaAdmin titulo="Soporte">
+            {detail.tickets.length === 0 ? (
+              <p className="text-sm text-ink-soft">No abrió tickets.</p>
+            ) : (
+              tickets
+            )}
+          </TarjetaAdmin>
+        </div>
+        <div className="admin-c8 admin-col admin-ficha-der">
+          {datosTrabajador && <TarjetaAdmin titulo="Como trabajador">{datosTrabajador}</TarjetaAdmin>}
+          {datosComercio && <TarjetaAdmin titulo="Como comercio">{datosComercio}</TarjetaAdmin>}
+          {plan}
+          {(detail.worker || detail.company) && (
+            <TarjetaAdmin titulo="Turnos recientes">
+              {detail.recent_shifts.length === 0 ? (
+                <p className="text-sm text-ink-soft">Todavía no tiene turnos.</p>
+              ) : (
+                turnos
+              )}
+            </TarjetaAdmin>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <AdminHeading title={u.full_name} subtitle={u.email} volver={volver} />
+
+      {quien}
+
+      {error && (
+        <div className="mt-4">
+          <ErrorBanner message={error} />
+        </div>
+      )}
+
+      <div className="mt-5 flex flex-wrap gap-2">{acciones}</div>
+
+      {dialogoConfirmar}
 
       {detail.worker && (
         <div className="mt-8">
           <SectionLabel>Como trabajador</SectionLabel>
-          <div className="tarjeta-suave mt-2 p-5">
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-              <Fact label="Turnos completados" value={detail.worker.events_completed} />
-              <Fact label="Calificación" value={formatRatingOrNone(detail.worker.rating)} />
-              <Fact label="Puntualidad" value={formatRateOrNone(detail.worker.punctuality_rate, detail.worker.events_completed)} />
-              <Fact label="Nivel" value={levelLabel(detail.worker.level)} />
-              <Fact label="Cancelaciones" value={detail.worker.cancellations} />
-              <Fact label="No se presentó" value={detail.worker.no_shows} />
-              <Fact label="Experiencia" value={`${detail.worker.years_experience} años`} />
-              <Fact label="Disponible" value={detail.worker.is_available ? "Sí" : "No"} />
-            </div>
-            <p className="mt-4 text-sm text-ink-soft">
-              {detail.worker.skills.map(skillLabel).join(" · ") || "Sin puestos cargados"}
-              {detail.worker.city ? ` — ${detail.worker.city}` : ""}
-            </p>
-          </div>
+          <div className="tarjeta-suave mt-2 p-5">{datosTrabajador}</div>
         </div>
       )}
 
       {detail.company && (
         <div className="mt-8">
           <SectionLabel>Como comercio</SectionLabel>
-          <div className="tarjeta-suave mt-2 p-5">
-            <p className="font-semibold text-ink">{detail.company.name}</p>
-            <p className="text-sm text-ink-soft">
-              {[detail.company.address, detail.company.city].filter(Boolean).join(", ") ||
-                "Sin dirección cargada"}
-            </p>
-            <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
-              <Fact label="Turnos publicados" value={detail.company.events_published} />
-              <Fact label="Calificación" value={formatRatingOrNone(detail.company.rating)} />
-              <Fact
-                label="Paga a tiempo"
-                value={hasPaymentRate(detail.company.payments_recorded, detail.company.events_published)
-                    ? formatPunctuality(detail.company.on_time_payment_rate)
-                    : "Sin pagos"}
-              />
-              <Fact label="Cancelaciones tardías" value={detail.company.late_cancellations} />
-            </div>
-          </div>
+          <div className="tarjeta-suave mt-2 p-5">{datosComercio}</div>
         </div>
       )}
 
-      {detail.company && detail.subscription && token && (
-        <PlanCompromiso
-          userId={detail.user.id}
-          token={token}
-          summary={detail.subscription}
-          onChange={(subscription) => setDetail({ ...detail, subscription })}
-        />
-      )}
+      {plan}
 
       {(detail.worker || detail.company) && (
         <div className="mt-8">
@@ -360,87 +506,19 @@ export default function AdminPersonPage() {
           {detail.recent_shifts.length === 0 ? (
             <p className="mt-2 px-1 text-sm text-ink-soft">Todavía no tiene turnos.</p>
           ) : (
-            <ul className="perfil-filas !mt-2">
-              {detail.recent_shifts.map((s) => {
-                const name = s.title || skillLabel(s.position);
-                const closeAction = s.admin_close;
-                return (
-                  <li key={s.id} className="px-4 py-3">
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="truncate font-medium text-ink">{name}</p>
-                        <p className="text-xs text-ink-soft">
-                          {formatShiftDate(s.start_at)} · {formatAmountDue(s)}
-                        </p>
-                      </div>
-                      {/* Sin achicarse: un título largo cortaba el estado en dos
-                          renglones («Check-» / «in») a 390 px. */}
-                      <div className="shrink-0 whitespace-nowrap">
-                        {s.absent ? (
-                          <Badge tone="danger">No se presentó</Badge>
-                        ) : (
-                          <Badge tone="neutral">
-                            {SHIFT_STATUS_LABELS[s.status as ShiftStatus] ?? s.status}
-                          </Badge>
-                        )}
-                      </div>
-                    </div>
-                    {closeAction && (
-                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                        <p className="text-xs text-ink-soft">{adminCloseHint(closeAction)}</p>
-                        <Button
-                          size="sm"
-                          variant="surface"
-                          disabled={tapGuard.locked || busy !== null}
-                          onClick={() =>
-                            void tapGuard.run(() =>
-                              setClosing({ id: s.id, name, action: closeAction })
-                            )
-                          }
-                        >
-                          Cerrar turno
-                        </Button>
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+            turnos
           )}
         </div>
       )}
 
-      {closing && token && (
-        <CerrarTurnoDialog
-          key={closing.id}
-          target={closing}
-          token={token}
-          tapGuard={tapGuard}
-          onClose={() => setClosing(null)}
-          onChanged={load}
-        />
-      )}
+      {dialogoCerrar}
 
       <div className="mt-8">
         <SectionLabel>Soporte</SectionLabel>
         {detail.tickets.length === 0 ? (
           <p className="mt-2 px-1 text-sm text-ink-soft">No abrió tickets.</p>
         ) : (
-          <ul className="perfil-filas !mt-2">
-            {detail.tickets.map((t) => (
-              <li key={t.id}>
-                <Link
-                  href={`/support/${t.id}`}
-                  className="admin-fila-link flex items-center justify-between gap-3 px-4 py-3"
-                >
-                  <p className="truncate font-medium text-ink">{t.subject}</p>
-                  <Badge tone={t.status === "abierto" ? "secondary" : "neutral"}>
-                    {TICKET_STATUS_LABELS[t.status] ?? t.status}
-                  </Badge>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          tickets
         )}
       </div>
     </div>

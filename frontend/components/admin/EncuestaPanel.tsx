@@ -25,6 +25,8 @@ import { formatArs } from "@/lib/format";
 import { SectionLabel, StatCard, StatCardSkeleton } from "@/components/admin/AdminStats";
 import { Badge, Button, EmptyState, ErrorBanner } from "@/components/ui";
 import { BuildingIcon } from "@/components/icons";
+import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
+import { useEsCompu } from "@/lib/use-es-compu";
 
 const PAGINA = 20;
 
@@ -34,6 +36,9 @@ export default function EncuestaPanel() {
   const [lista, setLista] = useState<EncuestaLista | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cargandoMas, setCargandoMas] = useState(false);
+  // ADR-0033 (maqueta `compu-tarjetas/admin-leads-encuesta.html`): desde `lg`,
+  // indicadores en una fila de tarjetas, distribuciones 2 × 2 y los contactos.
+  const compu = useEsCompu();
 
   const cargar = useCallback(() => {
     if (!token) return;
@@ -103,6 +108,161 @@ export default function EncuestaPanel() {
     );
   }
 
+  const filasContacto = (
+    <>
+    {lista.items.map((r) => (
+      <li key={r.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 p-4">
+        <div className="min-w-0">
+          <p className="font-semibold text-ink">{r.business_name}</p>
+          <p className="mt-0.5 text-sm text-ink-soft">
+            {[
+              r.contact_name,
+              etiquetaDe(RESPONDENT_ROLES, r.respondent_role),
+              etiquetaDe(LOCAL_KINDS, r.local_kind),
+              r.barrio,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+          <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-sm">
+            {r.phone && (
+              <a href={`tel:${r.phone.replace(/[^\d+]/g, "")}`} className="font-medium text-ink underline">
+                {r.phone}
+              </a>
+            )}
+            {r.email && (
+              <a href={`mailto:${r.email.split("?")[0]}`} className="font-medium text-ink underline">
+                {r.email}
+              </a>
+            )}
+          </div>
+          <p className="mt-1.5 text-xs text-ink-soft">
+            {[
+              `Eventuales: ${etiquetaDe(EVENTUAL_RANGES, r.eventuals_normal_month).toLowerCase()}`,
+              r.roles.length > 0
+                ? r.roles.map((x) => etiquetaDe(ROLES, x).toLowerCase()).join(", ")
+                : null,
+              r.current_channels.length > 0
+                ? `Hoy: ${r.current_channels.map((x) => etiquetaDe(CHANNELS, x).toLowerCase()).join(", ")}`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        </div>
+        <div className="flex flex-col items-end gap-1 text-xs text-ink-soft">
+          {r.wants_beta && <Badge tone="secondary">Quiere la beta</Badge>}
+          <span>{new Date(r.created_at).toLocaleDateString("es-AR")}</span>
+          {r.source && <span className="font-mono">ref: {r.source}</span>}
+        </div>
+        <div className="w-full pt-2">
+          {confirmando === r.id ? (
+            <div
+              role="group"
+              aria-label={`Confirmar el borrado del contacto de ${r.business_name}`}
+              className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[var(--radius-card)] bg-surface p-3 text-sm text-ink"
+            >
+              <span className="font-medium">
+                ¿Borrar el contacto de {r.business_name}? Queda la respuesta como estadística.
+              </span>
+              <span className="flex gap-2">
+                <Button size="sm" variant="surface" onClick={() => setConfirmando(null)} disabled={borrando}>
+                  Cancelar
+                </Button>
+                <Button size="sm" variant="danger" onClick={() => borrarContacto(r.id)} loading={borrando}>
+                  Borrar contacto
+                </Button>
+              </span>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmando(r.id)}
+              aria-label={`Borrar contacto de ${r.business_name}`}
+              className="text-sm font-semibold text-danger-text underline underline-offset-2"
+            >
+              Borrar contacto
+            </button>
+          )}
+        </div>
+      </li>
+    ))}
+    </>
+  );
+
+  const estadisticas = [
+    { etiqueta: "Respuestas en total", valor: resumen.total },
+    { etiqueta: "De dueños y encargados", valor: resumen.deciders },
+    { etiqueta: "Con contacto para la beta", valor: resumen.with_contact },
+    {
+      etiqueta:
+        resumen.pay_per_shift_samples > 0
+          ? `Mediana del pago por jornada (${resumen.pay_per_shift_samples} ${resumen.pay_per_shift_samples === 1 ? "respuesta" : "respuestas"})`
+          : "Mediana del pago por jornada",
+      valor:
+        resumen.pay_per_shift_median_ars === null ? "Sin datos" : formatArs(resumen.pay_per_shift_median_ars),
+    },
+  ];
+  const notaDeciders = (
+    <>
+      Las distribuciones y la mediana del pago cuentan sólo las {resumen.deciders} respuestas de
+      dueños y encargados, que son quienes deciden.
+    </>
+  );
+  const distribuciones = (
+    <>
+      <Distribucion compu={compu} titulo="Cómo arman el equipo" conteo={resumen.team_model} opciones={TEAM_MODELS} />
+      <Distribucion
+        compu={compu}
+        titulo="Eventuales en un mes normal"
+        conteo={resumen.eventuals_normal_month}
+        opciones={EVENTUAL_RANGES}
+      />
+      <Distribucion compu={compu} titulo="Puestos que buscan" conteo={resumen.roles} opciones={ROLES} />
+      <Distribucion
+        compu={compu}
+        titulo="Cómo preferirían pagar"
+        conteo={resumen.pricing_preference}
+        opciones={PRICING_PREFERENCES}
+      />
+    </>
+  );
+  const masContactos = lista.items.length < lista.total && (
+    <div className={compu ? "mt-4" : "mt-3"}>
+      <Button size="sm" variant="surface" onClick={verMas} loading={cargandoMas}>
+        Ver más
+      </Button>
+    </div>
+  );
+
+  if (compu) {
+    return (
+      <div className="admin-grilla admin-grilla-alta">
+        {estadisticas.map((e) => (
+          <div key={e.etiqueta} className="tarjeta-compu indicador-compu admin-c3">
+            <p className="indicador-compu-numero">{e.valor}</p>
+            <p className="indicador-compu-etiqueta">{e.etiqueta}</p>
+          </div>
+        ))}
+        <p className="admin-nota-compu">{notaDeciders}</p>
+        {distribuciones}
+        <TarjetaAdmin titulo={`Locales que dejaron contacto · ${lista.total}`} className="admin-c12" aria-label="Locales con contacto">
+          {lista.items.length === 0 ? (
+            <EmptyState
+              icon={<BuildingIcon size={28} />}
+              title="Todavía nadie dejó su contacto"
+              subtitle="Cuando alguien lo deje en la encuesta, aparece acá."
+            />
+          ) : (
+            <ul className="filas-compu">{filasContacto}</ul>
+          )}
+          {masContactos}
+          {error && <ErrorBanner message={error} />}
+        </TarjetaAdmin>
+      </div>
+    );
+  }
+
   return (
     <div className="mt-5 space-y-8">
       <section aria-label="Resumen de la encuesta">
@@ -156,83 +316,7 @@ export default function EncuestaPanel() {
           </div>
         ) : (
           <ul className="perfil-filas !mt-3">
-            {lista.items.map((r) => (
-              <li key={r.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 p-4">
-                <div className="min-w-0">
-                  <p className="font-semibold text-ink">{r.business_name}</p>
-                  <p className="mt-0.5 text-sm text-ink-soft">
-                    {[
-                      r.contact_name,
-                      etiquetaDe(RESPONDENT_ROLES, r.respondent_role),
-                      etiquetaDe(LOCAL_KINDS, r.local_kind),
-                      r.barrio,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </p>
-                  <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-sm">
-                    {r.phone && (
-                      <a href={`tel:${r.phone.replace(/[^\d+]/g, "")}`} className="font-medium text-ink underline">
-                        {r.phone}
-                      </a>
-                    )}
-                    {r.email && (
-                      <a href={`mailto:${r.email.split("?")[0]}`} className="font-medium text-ink underline">
-                        {r.email}
-                      </a>
-                    )}
-                  </div>
-                  <p className="mt-1.5 text-xs text-ink-soft">
-                    {[
-                      `Eventuales: ${etiquetaDe(EVENTUAL_RANGES, r.eventuals_normal_month).toLowerCase()}`,
-                      r.roles.length > 0
-                        ? r.roles.map((x) => etiquetaDe(ROLES, x).toLowerCase()).join(", ")
-                        : null,
-                      r.current_channels.length > 0
-                        ? `Hoy: ${r.current_channels.map((x) => etiquetaDe(CHANNELS, x).toLowerCase()).join(", ")}`
-                        : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </p>
-                </div>
-                <div className="flex flex-col items-end gap-1 text-xs text-ink-soft">
-                  {r.wants_beta && <Badge tone="secondary">Quiere la beta</Badge>}
-                  <span>{new Date(r.created_at).toLocaleDateString("es-AR")}</span>
-                  {r.source && <span className="font-mono">ref: {r.source}</span>}
-                </div>
-                <div className="w-full pt-2">
-                  {confirmando === r.id ? (
-                    <div
-                      role="group"
-                      aria-label={`Confirmar el borrado del contacto de ${r.business_name}`}
-                      className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[var(--radius-card)] bg-surface p-3 text-sm text-ink"
-                    >
-                      <span className="font-medium">
-                        ¿Borrar el contacto de {r.business_name}? Queda la respuesta como estadística.
-                      </span>
-                      <span className="flex gap-2">
-                        <Button size="sm" variant="surface" onClick={() => setConfirmando(null)} disabled={borrando}>
-                          Cancelar
-                        </Button>
-                        <Button size="sm" variant="danger" onClick={() => borrarContacto(r.id)} loading={borrando}>
-                          Borrar contacto
-                        </Button>
-                      </span>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmando(r.id)}
-                      aria-label={`Borrar contacto de ${r.business_name}`}
-                      className="text-sm font-semibold text-danger-text underline underline-offset-2"
-                    >
-                      Borrar contacto
-                    </button>
-                  )}
-                </div>
-              </li>
-            ))}
+            {filasContacto}
           </ul>
         )}
         {lista.items.length < lista.total && (
@@ -253,16 +337,16 @@ function Distribucion<T extends string>({
   titulo,
   conteo,
   opciones,
+  compu = false,
 }: {
   titulo: string;
   conteo: Record<string, number>;
   opciones: Opcion<T>[];
+  compu?: boolean;
 }) {
   const filas = filasDeDistribucion(conteo, opciones);
-  return (
-    <div>
-      <SectionLabel>{titulo}</SectionLabel>
-      <ul className="mt-2 space-y-1.5">
+  const lista = (
+    <ul className={compu ? "distribucion-compu space-y-1.5" : "mt-2 space-y-1.5"}>
         {filas.map((f) => (
           <li key={f.etiqueta} className="grid grid-cols-[minmax(0,11rem)_1fr_2rem] items-center gap-2 text-sm">
             <span className="text-ink-soft">{f.etiqueta}</span>
@@ -276,6 +360,12 @@ function Distribucion<T extends string>({
           </li>
         ))}
       </ul>
+  );
+  if (compu) return <TarjetaAdmin titulo={titulo} className="admin-c6">{lista}</TarjetaAdmin>;
+  return (
+    <div>
+      <SectionLabel>{titulo}</SectionLabel>
+      {lista}
     </div>
   );
 }

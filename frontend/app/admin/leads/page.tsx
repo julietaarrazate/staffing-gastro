@@ -43,6 +43,9 @@ import {
 } from "@/components/icons";
 import { plural } from "@/lib/format";
 import { downloadCsv } from "@/lib/csv";
+import { AdminCola } from "@/components/admin/PantallaAdmin";
+import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
+import { useEsCompu } from "@/lib/use-es-compu";
 
 type Filter = LeadStatus | "todos";
 
@@ -55,6 +58,21 @@ export default function AdminLeadsPage() {
   // «Crecimiento» tiene dos secciones: la lista de comercios a captar y los
   // resultados de la encuesta para locales (ADR-0024).
   const [seccion, setSeccion] = useState<Seccion>("comercios");
+  // ADR-0033 (maquetas `compu-tarjetas/admin-leads*.html`): desde `lg` las
+  // pestañas Comercios / Encuesta van en el encabezado.
+  const compu = useEsCompu();
+  const pestanas = (
+    <SegmentedControl
+      className={compu ? "" : "mt-4 max-w-sm"}
+      variante={compu ? "segmentado" : "raya"}
+      value={seccion}
+      onChange={setSeccion}
+      options={[
+        { value: "comercios", label: "Comercios" },
+        { value: "encuesta", label: "Encuesta" },
+      ]}
+    />
+  );
   return (
     <div>
       <div className="print:hidden">
@@ -66,15 +84,7 @@ export default function AdminLeadsPage() {
               : "Cómo usan personal eventual los locales y quiénes quieren la beta."
           }
         />
-        <SegmentedControl
-          className="mt-4 max-w-sm"
-          value={seccion}
-          onChange={setSeccion}
-          options={[
-            { value: "comercios", label: "Comercios" },
-            { value: "encuesta", label: "Encuesta" },
-          ]}
-        />
+        {compu ? <AdminCola>{pestanas}</AdminCola> : pestanas}
       </div>
       {seccion === "comercios" ? <ComerciosACaptar /> : <EncuestaPanel />}
     </div>
@@ -172,68 +182,138 @@ function ComerciosACaptar() {
   const exportCsv = () =>
     downloadCsv(leadsToCsv(leads), `comercios-${barrio.toLowerCase().replace(/\s+/g, "-")}.csv`);
 
+  const compu = useEsCompu();
+  const barrioSelect = (
+    <select
+      aria-label="Barrio"
+      value={barrio}
+      onChange={(e) => setBarrio(e.target.value)}
+      className={SELECT_CLASS}
+    >
+      {(barrios.length > 0 ? barrios : ["Palermo"]).map((b) => (
+        <option key={b} value={b}>
+          {b}
+        </option>
+      ))}
+    </select>
+  );
+  const botones = (
+    <>
+      <Button size="sm" onClick={importBarrio} disabled={importing}>
+        <MapPinIcon size={16} />
+        {importing ? "Buscando comercios…" : "Traer comercios del barrio"}
+      </Button>
+      <Button size="sm" variant="surface" onClick={exportCsv} disabled={leads.length === 0}>
+        <DownloadIcon size={16} /> CSV
+      </Button>
+      <Button size="sm" variant="surface" onClick={() => window.print()} disabled={leads.length === 0}>
+        <PrinterIcon size={16} /> Imprimir
+      </Button>
+    </>
+  );
+  const estadoCopia = summary && (
+    <p className={compu ? "admin-leads-copia" : "mt-2 text-sm text-ink-soft"} role="status">
+      {snapshotLabel(summary.snapshots?.[barrio])}
+    </p>
+  );
+  const chips = summary && summary.total > 0 && (
+    <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Filtrar por estado">
+      <FilterChip active={filter === "todos"} onClick={() => setFilter("todos")} label={`Todos · ${summary.total}`} />
+      {LEAD_STATUSES.map((s) => (
+        <FilterChip
+          key={s}
+          active={filter === s}
+          onClick={() => setFilter(s)}
+          label={`${LEAD_STATUS_LABELS[s]} · ${summary.counts[s] ?? 0}`}
+        />
+      ))}
+    </div>
+  );
+  const vacio = (
+    <EmptyState
+      icon={<BuildingIcon size={28} />}
+      title={filter === "todos" ? `Todavía no hay comercios de ${barrio}` : "Ninguno en este estado"}
+      subtitle={
+        filter === "todos"
+          ? "Tocá \"Traer comercios del barrio\" para armar la lista desde OpenStreetMap."
+          : "Probá con otro estado o con \"Todos\"."
+      }
+    />
+  );
+  const credito = (
+    <>
+      Datos de comercios ©{" "}
+      <a
+        href="https://www.openstreetmap.org/copyright"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="underline"
+      >
+        colaboradores de OpenStreetMap
+      </a>{" "}
+      (ODbL). Usalos para contactar comercios, no para enviar publicidad masiva.
+    </>
+  );
+  const imprimir = (
+    <ComerciosImprimir
+      leads={leads}
+      barrio={barrio}
+      filtro={filter === "todos" ? "Todos" : LEAD_STATUS_LABELS[filter]}
+    />
+  );
+
+  if (compu) {
+    // Una tarjeta de herramientas (el barrio, el único ámbar, CSV, Imprimir y la
+    // fecha de la copia) con los filtros por estado debajo, y los comercios en la
+    // grilla de 3.
+    return (
+      <>
+        <div className="admin-grilla admin-grilla-alta print:hidden">
+          <TarjetaAdmin className="admin-c12">
+            <div className="admin-leads-barra">
+              {barrioSelect}
+              {botones}
+              {estadoCopia}
+            </div>
+            {chips}
+          </TarjetaAdmin>
+          {error && (
+            <div className="admin-c12">
+              <ErrorBanner message={error} onRetry={load} />
+            </div>
+          )}
+          {listLoading && (
+            <div className="admin-c12">
+              <CardSkeletons />
+            </div>
+          )}
+          {!listLoading && !error && leads.length === 0 && <TarjetaAdmin className="admin-c12">{vacio}</TarjetaAdmin>}
+          {!listLoading && !error && leads.length > 0 && (
+            <ul className="admin-lista-3">
+              {leads.map((lead) => (
+                <LeadCard key={lead.id} lead={lead} onPatch={patchLead} compu />
+              ))}
+            </ul>
+          )}
+          <p className="admin-nota-compu">{credito}</p>
+        </div>
+        {imprimir}
+      </>
+    );
+  }
+
   return (
     <>
       {/* Lo interactivo no sale en papel: al imprimir sólo queda la lista
           de `ComerciosImprimir`, la misma que está en pantalla. */}
       <div className="print:hidden">
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Barrio"
-            value={barrio}
-            onChange={(e) => setBarrio(e.target.value)}
-            className={SELECT_CLASS}
-          >
-            {(barrios.length > 0 ? barrios : ["Palermo"]).map((b) => (
-              <option key={b} value={b}>
-                {b}
-              </option>
-            ))}
-          </select>
-          <Button size="sm" onClick={importBarrio} disabled={importing}>
-            <MapPinIcon size={16} />
-            {importing ? "Buscando comercios…" : "Traer comercios del barrio"}
-          </Button>
-          <Button
-            size="sm"
-            variant="surface"
-            onClick={exportCsv}
-            disabled={leads.length === 0}
-          >
-            <DownloadIcon size={16} /> CSV
-          </Button>
-          <Button
-            size="sm"
-            variant="surface"
-            onClick={() => window.print()}
-            disabled={leads.length === 0}
-          >
-            <PrinterIcon size={16} /> Imprimir
-          </Button>
+          {barrioSelect}
+          {botones}
         </div>
-        {summary && (
-          <p className="mt-2 text-sm text-ink-soft" role="status">
-            {snapshotLabel(summary.snapshots?.[barrio])}
-          </p>
-        )}
+        {estadoCopia}
 
-        {summary && summary.total > 0 && (
-          <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Filtrar por estado">
-            <FilterChip
-              active={filter === "todos"}
-              onClick={() => setFilter("todos")}
-              label={`Todos · ${summary.total}`}
-            />
-            {LEAD_STATUSES.map((s) => (
-              <FilterChip
-                key={s}
-                active={filter === s}
-                onClick={() => setFilter(s)}
-                label={`${LEAD_STATUS_LABELS[s]} · ${summary.counts[s] ?? 0}`}
-              />
-            ))}
-          </div>
-        )}
+        {chips}
 
         {error && (
           <div className="mt-5">
@@ -246,19 +326,7 @@ function ComerciosACaptar() {
           </div>
         )}
 
-        {!listLoading && !error && leads.length === 0 && (
-          <div className="mt-5">
-            <EmptyState
-              icon={<BuildingIcon size={28} />}
-              title={filter === "todos" ? `Todavía no hay comercios de ${barrio}` : "Ninguno en este estado"}
-              subtitle={
-                filter === "todos"
-                  ? "Tocá \"Traer comercios del barrio\" para armar la lista desde OpenStreetMap."
-                  : "Probá con otro estado o con \"Todos\"."
-              }
-            />
-          </div>
-        )}
+        {!listLoading && !error && leads.length === 0 && <div className="mt-5">{vacio}</div>}
 
         {!listLoading && !error && leads.length > 0 && (
           <ul className="mt-5 grid gap-3 md:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(360px,1fr))]">
@@ -268,24 +336,9 @@ function ComerciosACaptar() {
           </ul>
         )}
 
-        <p className="mt-8 text-xs text-ink-soft">
-          Datos de comercios ©{" "}
-          <a
-            href="https://www.openstreetmap.org/copyright"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="underline"
-          >
-            colaboradores de OpenStreetMap
-          </a>{" "}
-          (ODbL). Usalos para contactar comercios, no para enviar publicidad masiva.
-        </p>
+        <p className="mt-8 text-xs text-ink-soft">{credito}</p>
       </div>
-      <ComerciosImprimir
-        leads={leads}
-        barrio={barrio}
-        filtro={filter === "todos" ? "Todos" : LEAD_STATUS_LABELS[filter]}
-      />
+      {imprimir}
     </>
   );
 }
@@ -314,9 +367,11 @@ function FilterChip({
 function LeadCard({
   lead,
   onPatch,
+  compu = false,
 }: {
   lead: Lead;
   onPatch: (lead: Lead, body: { status?: LeadStatus; notes?: string }) => Promise<void>;
+  compu?: boolean;
 }) {
   const [notes, setNotes] = useState(lead.notes);
   const web = websiteHref(lead.website);
@@ -326,7 +381,7 @@ function LeadCard({
   useEffect(() => setNotes(lead.notes), [lead.notes]);
 
   return (
-    <li className="tarjeta-suave min-w-0 p-4">
+    <li className={compu ? "tarjeta-compu flex-col" : "tarjeta-suave min-w-0 p-4"}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="truncate font-semibold text-ink">{lead.name}</p>

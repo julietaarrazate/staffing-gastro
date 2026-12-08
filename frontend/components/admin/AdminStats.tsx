@@ -9,8 +9,47 @@ import { Skeleton } from "@/components/ui";
 import { useTituloAdmin } from "@/components/admin/PantallaAdmin";
 import { formatDelta } from "@/components/admin/live";
 import type { Delta } from "@/components/admin/live";
+import { useEsCompu } from "@/lib/use-es-compu";
 
-export function StatCard({ label, value }: { label: string; value: string | number }) {
+// ADR-0033: desde `lg` los números van en tarjetas de la compu (`variante`
+// «tarjeta», con su celda de la grilla en `span`) o en cajas con borde dentro de
+// una tarjeta (`rec`). Los mismos números y textos que en el celular.
+type Variante = "tarjeta" | "rec";
+function CajaCompu({
+  variante = "tarjeta",
+  span = "",
+  numero,
+  etiqueta,
+  children,
+}: {
+  variante?: Variante;
+  span?: string;
+  numero: ReactNode;
+  etiqueta: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <div className={`${variante === "rec" ? "rec-compu rec-compu-grande" : "tarjeta-compu indicador-compu"} ${span}`}>
+      <p className={variante === "rec" ? "rec-compu-n" : "indicador-compu-numero"}>{numero}</p>
+      <p className={variante === "rec" ? "rec-compu-l" : "indicador-compu-etiqueta"}>{etiqueta}</p>
+      {children}
+    </div>
+  );
+}
+
+export function StatCard({
+  label,
+  value,
+  variante,
+  span,
+}: {
+  label: string;
+  value: string | number;
+  variante?: Variante;
+  span?: string;
+}) {
+  const compu = useEsCompu();
+  if (compu) return <CajaCompu variante={variante} span={span} numero={value} etiqueta={label} />;
   return (
     <div className="tarjeta-suave min-w-0 p-5">
       <p className="text-2xl font-extrabold text-ink">{value}</p>
@@ -31,15 +70,29 @@ export function DeltaStatCard({
   previous,
   delta,
   caption,
+  span,
 }: {
   label: string;
   value: string;
   previous: string;
   delta: Delta;
   caption?: string;
+  span?: string;
 }) {
+  const compu = useEsCompu();
   const tone =
     delta.good === true ? "text-success-text" : delta.good === false ? "text-danger-text" : "text-ink-soft";
+  if (compu) {
+    return (
+      <CajaCompu span={span} numero={value} etiqueta={label}>
+        <p className="indicador-compu-delta">
+          <span className={`font-bold ${tone}`}>{formatDelta(delta)}</span>
+          <span> antes {previous}</span>
+        </p>
+        {caption && <p className="indicador-compu-nota">{caption}</p>}
+      </CajaCompu>
+    );
+  }
   return (
     <div className="tarjeta-suave min-w-0 p-5">
       <p className="text-2xl font-extrabold text-ink">{value}</p>
@@ -53,7 +106,16 @@ export function DeltaStatCard({
   );
 }
 
-export function StatCardSkeleton() {
+export function StatCardSkeleton({ span }: { span?: string } = {}) {
+  const compu = useEsCompu();
+  if (compu) {
+    return (
+      <div className={`tarjeta-compu indicador-compu ${span ?? ""}`} aria-hidden>
+        <Skeleton className="h-10 w-16" />
+        <Skeleton className="mt-3 h-3 w-24" />
+      </div>
+    );
+  }
   return (
     <div className="tarjeta-suave min-w-0 p-5" aria-hidden>
       <Skeleton className="h-7 w-10" />
@@ -66,11 +128,28 @@ export function RateCard({
   label,
   pct,
   caption,
+  variante,
+  span,
 }: {
   label: string;
   pct: number | null;
   caption: string;
+  variante?: Variante;
+  span?: string;
 }) {
+  const compu = useEsCompu();
+  if (compu) {
+    return (
+      <CajaCompu
+        variante={variante}
+        span={span}
+        numero={pct === null ? "—" : `${pct.toFixed(0)}%`}
+        etiqueta={label}
+      >
+        <p className="indicador-compu-nota">{caption}</p>
+      </CajaCompu>
+    );
+  }
   return (
     <div className="tarjeta-suave min-w-0 p-5">
       <p className="text-2xl font-extrabold text-ink">{pct === null ? "—" : `${pct.toFixed(0)}%`}</p>

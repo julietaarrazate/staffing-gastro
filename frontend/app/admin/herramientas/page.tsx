@@ -14,6 +14,8 @@ import type { TestAccount } from "@/lib/types";
 import { Button, ErrorBanner, Skeleton } from "@/components/ui";
 import { EyeIcon, FlaskIcon } from "@/components/icons";
 import { AdminHeading } from "@/components/admin/AdminStats";
+import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
+import { useEsCompu } from "@/lib/use-es-compu";
 
 const TEST_ACCOUNT_ROLE_LABELS: Record<string, string> = {
   worker: "Ver como trabajador",
@@ -50,12 +52,63 @@ export default function AdminToolsPage() {
     }
   }
 
+  // ADR-0033 (maqueta `compu-tarjetas/admin-herramientas.html`): una tarjeta ancha.
+  const compu = useEsCompu();
+  const encabezado = (
+    <AdminHeading
+      title="Herramientas"
+      subtitle="Para probar la app sin tocar cuentas de usuarios reales."
+    />
+  );
+  const cuentas = (
+    <div className={`${compu ? "" : "mt-3"} flex flex-wrap gap-2`}>
+      {accounts === null && !error ? (
+        <Skeleton className="h-10 w-48" />
+      ) : (
+        (accounts ?? []).map((account) => (
+          <Button
+            key={account.id}
+            size="sm"
+            variant="surface"
+            leftIcon={<EyeIcon size={14} />}
+            disabled={busy !== null}
+            loading={busy === account.id}
+            onClick={() => handleImpersonate(account.id)}
+          >
+            {TEST_ACCOUNT_ROLE_LABELS[account.role] ?? account.full_name}
+          </Button>
+        ))
+      )}
+    </div>
+  );
+
+  if (compu) {
+    return (
+      <div className="admin-grilla admin-grilla-alta">
+        {encabezado}
+        {error && (
+          <div className="admin-c12">
+            <ErrorBanner message={error} />
+          </div>
+        )}
+        <TarjetaAdmin
+          className="admin-c12"
+          titulo={
+            <span className="inline-flex items-center gap-2">
+              <FlaskIcon size={18} className="text-ink-soft" />
+              Mis cuentas de prueba
+            </span>
+          }
+        >
+          {cuentas}
+        </TarjetaAdmin>
+      </div>
+    );
+  }
+
   return (
     <div>
-      <AdminHeading
-        title="Herramientas"
-        subtitle="Para probar la app sin tocar cuentas de usuarios reales."
-      />
+      {encabezado}
       {error && (
         <div className="mt-4">
           <ErrorBanner message={error} />
@@ -68,25 +121,7 @@ export default function AdminToolsPage() {
             Mis cuentas de prueba
           </p>
         </div>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {accounts === null && !error ? (
-            <Skeleton className="h-10 w-48" />
-          ) : (
-            (accounts ?? []).map((account) => (
-              <Button
-                key={account.id}
-                size="sm"
-                variant="surface"
-                leftIcon={<EyeIcon size={14} />}
-                disabled={busy !== null}
-                loading={busy === account.id}
-                onClick={() => handleImpersonate(account.id)}
-              >
-                {TEST_ACCOUNT_ROLE_LABELS[account.role] ?? account.full_name}
-              </Button>
-            ))
-          )}
-        </div>
+        {cuentas}
       </div>
     </div>
   );

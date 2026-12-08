@@ -7420,3 +7420,383 @@ body:has([data-landing]) main {
     box-shadow: 0 0 0 1px var(--color-line);
   }
 }
+
+/* ── Administración en tarjetas (ADR-0033, 2026-12-08) ──
+   Maquetas `docs/design-system/propuestas/compu-tarjetas/admin-*.html`. Desde `lg`
+   el panel es el lienzo con el encabezado de una fila (el título, su bajada y a la
+   derecha las acciones de la pantalla: `AdminCola`), el menú de las nueve secciones
+   como una tarjeta fija a la izquierda (232 px) y el contenido en tarjetas de la
+   grilla de 12 a la derecha. Piezas:
+   - `.admin-cabeza-compu`: el encabezado (con vuelta: `.admin-cabeza-vuelta`); sus
+     botones y pestañas toman la forma de la compu.
+   - `.admin-menu`: la tarjeta del menú (los mismos enlaces y contadores de hoy).
+   - `.admin-grilla` + `.admin-c3…c12`: la grilla de 12 de una pantalla; `.admin-col`,
+     una columna de tarjetas apiladas.
+   - `.rec-compu*`: la caja con borde de un número dentro de una tarjeta.
+   - `.filas-compu-2`, `.hechos-compu`, `.tabla-compu`, `.distribucion-compu`:
+     listas, datos y tablas dentro de una tarjeta. */
+@media screen and (min-width: 1024px) {
+  :root .admin-cabeza-vuelta {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+  }
+  :root .admin-cabeza-vuelta > h1,
+  :root .admin-cabeza-vuelta > p {
+    grid-column: 2;
+  }
+  :root .admin-cabeza-compu .cola-compu {
+    align-items: center;
+    gap: 12px;
+  }
+  /* Los botones del encabezado: blancos con filete (el peligro, con la letra roja). */
+  :root .admin-suave .admin-cabeza-compu .boton {
+    min-height: 46px;
+    padding: 0 20px;
+    border-radius: 14px;
+    border: 1px solid var(--color-line);
+    background: var(--color-card);
+    color: var(--color-ink);
+    font-size: var(--text-fila);
+    font-weight: 700;
+    box-shadow: var(--sombra-compu);
+  }
+  :root .admin-suave .admin-cabeza-compu .boton:hover:not(:disabled) {
+    background: var(--suave-campo);
+    filter: none;
+  }
+  :root .admin-suave .admin-cabeza-compu .boton:disabled {
+    background: var(--suave-campo);
+    color: var(--color-ink-mute);
+    box-shadow: none;
+  }
+  :root .admin-suave .admin-cabeza-compu .boton.admin-btn-peligro {
+    color: var(--color-danger-text);
+  }
+  :root .admin-cabeza-compu .segmentado-compu {
+    margin: 0;
+    background: var(--color-card);
+    box-shadow: 0 0 0 1px var(--color-line);
+  }
+  :root .admin-cabeza-compu .segmentado-compu-boton[aria-pressed="true"] {
+    background: var(--color-primary-tint);
+    color: var(--color-primary-text);
+    box-shadow: none;
+  }
+  :root .admin-cabeza-compu .segmentado-compu-boton[aria-pressed="true"] > span {
+    color: var(--color-primary-text);
+  }
+  :root .admin-cabeza-compu .cola-compu > div[data-pestanas] {
+    flex: none;
+  }
+  /* Adentro de una tarjeta, los botones quietos pasan a blancos con filete (como en
+     el resto de la compu); el campo (`.campo`) conserva su relleno. */
+  :root .admin-suave .tarjeta-compu .boton.ring-line {
+    border-radius: 12px;
+    background: var(--color-card);
+    color: var(--color-ink);
+    box-shadow: 0 0 0 1px var(--color-line), var(--sombra-compu);
+  }
+  :root .admin-suave .tarjeta-compu .boton.ring-line:hover:not(:disabled) {
+    background: var(--suave-campo);
+    filter: none;
+  }
+  :root .admin-suave .tarjeta-compu .boton.ring-line:disabled {
+    background: var(--suave-campo);
+    color: var(--color-ink-mute);
+    box-shadow: none;
+  }
+  :root .admin-suave .tarjeta-compu .boton.admin-btn-hondo {
+    background: var(--suave-elegido);
+    color: #ffffff;
+    box-shadow: none;
+  }
+
+  /* El menú: una tarjeta fija bajo la barra, con las nueve secciones. */
+  :root .admin-menu {
+    position: sticky;
+    top: calc(var(--chrome-top) + 20px);
+    width: auto;
+    padding: 12px;
+    border: 1px solid var(--color-line);
+    border-radius: 20px;
+    background: var(--color-card);
+    box-shadow: var(--sombra-compu);
+  }
+  :root .admin-menu > ul {
+    position: static;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+  :root .admin-menu .admin-nav-item {
+    padding: 0 14px;
+  }
+  :root .admin-menu .admin-nav-item[aria-current="page"] > span {
+    background: var(--color-card);
+  }
+
+  /* La grilla de 12 de una pantalla y sus columnas. */
+  :root .admin-grilla {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 20px;
+    align-items: stretch;
+  }
+  :root .admin-grilla-alta {
+    align-items: start;
+  }
+  :root .admin-c3 { grid-column: span 3; }
+  :root .admin-c4 { grid-column: span 4; }
+  :root .admin-c5 { grid-column: span 5; }
+  :root .admin-c6 { grid-column: span 6; }
+  :root .admin-c7 { grid-column: span 7; }
+  :root .admin-c8 { grid-column: span 8; }
+  :root .admin-c12 { grid-column: 1 / -1; }
+  :root .admin-col {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 20px;
+  }
+  /* Una lista de tarjetas en la grilla de 3 (turnos en vivo, tickets, comercios). */
+  :root .admin-lista-3 {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  :root .admin-lista-3 > li {
+    display: flex;
+    min-width: 0;
+  }
+  :root .admin-lista-3 > li > .tarjeta-compu {
+    width: 100%;
+  }
+  :root .admin-lista-2 {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+  :root .admin-nota-compu {
+    grid-column: 1 / -1;
+    margin: -4px 2px 0;
+    font-size: var(--text-metadata);
+    line-height: 1.5;
+    color: var(--color-ink-soft);
+  }
+  :root .admin-seccion-compu {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 12px;
+  }
+  :root .admin-seccion-compu > h2 {
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--color-ink);
+  }
+
+  /* Una caja con borde con un número: «Urgentes sin cubrir», «Locales activos». */
+  :root .rec-compu {
+    display: block;
+    min-width: 0;
+    padding: 14px 16px;
+    border: 1px solid var(--color-line);
+    border-radius: 16px;
+    background: var(--color-card);
+  }
+  :root .rec-compu-n {
+    display: block;
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-ink);
+  }
+  :root .rec-compu-n-quieto {
+    color: var(--color-ink-mute);
+  }
+  :root .rec-compu-l {
+    display: block;
+    margin-top: 2px;
+    font-size: var(--text-caption);
+    color: var(--color-ink-soft);
+  }
+  :root .rec-compu-a {
+    display: block;
+    margin-top: 8px;
+    font-size: var(--text-caption);
+    font-weight: 700;
+    color: var(--color-primary-text);
+  }
+  :root .rec-compu-link:hover {
+    background: var(--suave-campo);
+  }
+  :root .rec-compu-grande .rec-compu-n {
+    font-size: 2.5rem;
+    line-height: 1.1;
+  }
+  :root .rec-compu-grande .rec-compu-l {
+    font-size: var(--text-body);
+  }
+  :root .rec-compu-grande {
+    padding: 18px 20px;
+  }
+  :root .rec-compu-grilla {
+    display: grid;
+    gap: 12px;
+  }
+  :root .rec-compu-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root .rec-compu-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  :root .rec-compu-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  :root .rec-compu-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* Hoy: la promesa, el título con su nota y las dos cajas grandes. */
+  :root .admin-promesa-grilla {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 28px;
+    align-items: center;
+  }
+  :root .admin-promesa-compu {
+    padding: 28px 30px;
+  }
+  :root .admin-promesa-titulo {
+    font-size: var(--text-h2);
+    line-height: 1.25;
+  }
+  :root .admin-promesa-nota {
+    margin-top: 10px;
+    font-size: var(--text-body);
+    color: var(--color-ink);
+  }
+  :root .admin-promesa-error {
+    grid-column: span 2;
+  }
+}
+@media screen and (min-width: 1024px) {
+  /* Filas separadas por una raya dentro de una tarjeta (turnos recientes, tickets,
+     locales con contacto). */
+  :root .filas-compu > li {
+    padding-block: 12px;
+    padding-inline: 0;
+    border-top: 1px solid var(--color-line);
+  }
+  :root .filas-compu > li:first-child {
+    border-top: 0;
+    padding-top: 0;
+  }
+  :root .filas-compu > li:last-child {
+    padding-bottom: 0;
+  }
+  :root .filas-compu .admin-fila-link {
+    padding-block: 0;
+  }
+  /* Las personas en dos columnas, cada fila con su raya. */
+  :root .filas-compu-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 40px;
+  }
+  :root .filas-compu-2 > li {
+    border-top: 1px solid var(--color-line);
+  }
+  :root .filas-compu-2 > li:nth-child(-n + 2) {
+    border-top: 0;
+  }
+  :root .filas-compu-2 .admin-fila-link {
+    margin-inline: -8px;
+    padding-inline: 8px;
+    border-radius: 12px;
+  }
+  /* Los datos de la ficha (etiqueta chica y valor). */
+  :root .hechos-compu > div > p:first-child {
+    font-size: var(--text-body);
+    color: var(--color-ink-soft);
+  }
+  :root .hechos-compu > div > p:last-child {
+    font-size: var(--text-fila);
+  }
+  /* Tablas dentro de una tarjeta: la primera columna alineada a la izquierda del
+     título y la última, a la derecha. */
+  :root .tabla-compu table th:first-child,
+  :root .tabla-compu table td:first-child {
+    padding-left: 0;
+  }
+  :root .tabla-compu table th:last-child,
+  :root .tabla-compu table td:last-child {
+    padding-right: 0;
+  }
+  :root .tabla-compu table thead th {
+    padding-top: 0;
+  }
+  :root .tabla-compu > p {
+    padding: 0;
+  }
+  :root .tabla-compu-nota {
+    margin-top: 14px;
+    font-size: var(--text-metadata);
+    line-height: 1.5;
+    color: var(--color-ink-soft);
+  }
+  /* Indicadores con comparación: la línea del cambio y la nota. */
+  :root .indicador-compu-delta {
+    margin-top: 8px;
+    font-size: var(--text-caption);
+    color: var(--color-ink-soft);
+  }
+  :root .indicador-compu-nota {
+    margin-top: 4px;
+    font-size: var(--text-caption);
+    color: var(--color-ink-soft);
+  }
+  /* Distribuciones de la encuesta. */
+  :root .distribucion-compu > li {
+    grid-template-columns: minmax(0, 11rem) 1fr 2rem;
+    padding-block: 3px;
+  }
+  /* Crecimiento: la barra de herramientas (barrio, ámbar, CSV, Imprimir y la fecha
+     de la copia a la derecha). */
+  :root .admin-leads-barra {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+  :root .admin-leads-copia {
+    margin-left: auto;
+    font-size: var(--text-body);
+    color: var(--color-ink-soft);
+  }
+  /* Los filtros (chips) adentro de una tarjeta: blancos con filete; el prendido,
+     celeste. */
+  :root .admin-suave .tarjeta-compu .chip-filtro:not(.chip-elegido) {
+    background: var(--color-card);
+    box-shadow: 0 0 0 1px var(--color-line);
+  }
+  /* El campo del buscador y las notas, sobre la tarjeta: el relleno del campo. */
+  :root .admin-grilla .tarjeta-compu .campo {
+    background: var(--suave-campo);
+  }
+}
+
+/* Administración en tarjetas, 1024–1279: la columna de contenido mide ~700 px, así
+   que las grillas de 3 y de 4 pasan a 2 y las de 5+7 se apilan. */
+@media screen and (min-width: 1024px) and (max-width: 1279px) {
+  :root .admin-lista-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root .admin-c3 { grid-column: span 6; }
+  :root .admin-ficha-izq { grid-column: span 5; }
+  :root .admin-ficha-der { grid-column: span 7; }
+  :root .admin-c5,
+  :root .admin-c7,
+  :root .admin-hoy-ancho { grid-column: 1 / -1; }
+}

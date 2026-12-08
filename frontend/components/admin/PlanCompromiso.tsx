@@ -9,6 +9,8 @@ import type { AdminSubscriptionSummary } from "@/lib/types";
 import { Button, ErrorBanner, Modal } from "@/components/ui";
 import PesosInput from "@/components/ui/PesosInput";
 import { SectionLabel } from "@/components/admin/AdminStats";
+import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
+import { useEsCompu } from "@/lib/use-es-compu";
 
 const PLANES = [
   { value: "inicial", label: "Inicial" },
@@ -38,6 +40,8 @@ export default function PlanCompromiso({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmarBorrado, setConfirmarBorrado] = useState(false);
+  // ADR-0033: desde `lg` es una tarjeta de la columna de la ficha.
+  const compu = useEsCompu();
 
   const compromiso = summary.commitment;
   const precioValido = precio !== "" && Number(precio) > 0;
@@ -74,10 +78,8 @@ export default function PlanCompromiso({
     }
   }
 
-  return (
-    <div className="mt-8" data-testid="plan-compromiso">
-      <SectionLabel>Plan</SectionLabel>
-      <div className="tarjeta-suave mt-2 p-5">
+  const cuerpo = (
+    <>
         <p className="text-xs text-ink-soft">Plan actual</p>
         <p className="font-semibold text-ink">{summary.plan_name}</p>
         {summary.chosen_plan_name && summary.chosen_plan_at && (
@@ -139,8 +141,9 @@ export default function PlanCompromiso({
             </div>
           )}
         </div>
-      </div>
-
+    </>
+  );
+  const dialogo = (
       <Modal open={confirmarBorrado} onClose={() => setConfirmarBorrado(false)} title="¿Borrar el compromiso de pago?">
         <p className="text-sm text-ink-soft">
           Se quita de la ficha y deja de contar en las métricas. Podés volver a registrarlo.
@@ -154,6 +157,24 @@ export default function PlanCompromiso({
           </Button>
         </div>
       </Modal>
+  );
+
+  if (compu) {
+    return (
+      <TarjetaAdmin titulo="Plan" testId="plan-compromiso">
+        {cuerpo}
+        {dialogo}
+      </TarjetaAdmin>
+    );
+  }
+
+  return (
+    <div className="mt-8" data-testid="plan-compromiso">
+      <SectionLabel>Plan</SectionLabel>
+      <div className="tarjeta-suave mt-2 p-5">
+        {cuerpo}
+      </div>
+      {dialogo}
     </div>
   );
 }

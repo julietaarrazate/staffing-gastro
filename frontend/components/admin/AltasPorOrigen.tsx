@@ -6,6 +6,8 @@
 
 import { SectionLabel } from "@/components/admin/AdminStats";
 import type { SignupsByOrigin } from "@/lib/types";
+import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
+import { useEsCompu } from "@/lib/use-es-compu";
 
 export const SIN_DATO = "Sin dato";
 
@@ -17,10 +19,17 @@ export function etiquetaOrigen(origin: string | null): string {
 export default function AltasPorOrigen({ filas }: { filas: SignupsByOrigin[] }) {
   const total = filas.reduce((suma, f) => suma + f.total, 0);
   const haySinDato = filas.some((f) => f.origin === null);
-  return (
-    <div className="mt-6" data-testid="altas-por-origen">
-      <SectionLabel>Altas por origen</SectionLabel>
-      <div className="tarjeta-suave mt-2 overflow-x-auto p-0">
+  // ADR-0033: desde `lg` es una tarjeta de la grilla, con la nota adentro.
+  const compu = useEsCompu();
+  const nota = (
+    <>
+      Cuentas nuevas del período según el enlace con el que llegaron (?ref= o utm). «directo»:
+      entraron sin un enlace con código.
+      {haySinDato && " «Sin dato»: cuentas creadas antes de que se guardara el origen."}
+    </>
+  );
+  const cuerpo = (
+    <>
         {filas.length === 0 ? (
           <p className="p-5 text-sm text-ink-soft">Ninguna cuenta nueva en el período.</p>
         ) : (
@@ -71,12 +80,21 @@ export default function AltasPorOrigen({ filas }: { filas: SignupsByOrigin[] }) 
             </tfoot>
           </table>
         )}
-      </div>
-      <p className="mt-1.5 px-1 text-xs text-ink-soft">
-        Cuentas nuevas del período según el enlace con el que llegaron (?ref= o utm). «directo»:
-        entraron sin un enlace con código.
-        {haySinDato && " «Sin dato»: cuentas creadas antes de que se guardara el origen."}
-      </p>
+    </>
+  );
+  if (compu) {
+    return (
+      <TarjetaAdmin titulo="Altas por origen" className="admin-c12" testId="altas-por-origen">
+        <div className="tabla-compu overflow-x-auto">{cuerpo}</div>
+        <p className="tabla-compu-nota">{nota}</p>
+      </TarjetaAdmin>
+    );
+  }
+  return (
+    <div className="mt-6" data-testid="altas-por-origen">
+      <SectionLabel>Altas por origen</SectionLabel>
+      <div className="tarjeta-suave mt-2 overflow-x-auto p-0">{cuerpo}</div>
+      <p className="mt-1.5 px-1 text-xs text-ink-soft">{nota}</p>
     </div>
   );
 }
