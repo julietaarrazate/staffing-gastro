@@ -34,7 +34,7 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   (#787), ficha pública y Mi perfil de quien trabaja (#788), Mis turnos (#789), Detalle del turno
   (#791), Buscar unificado (#792; en la compu `/map` lleva a `/buscar`), Inicio de quien trabaja
   (#793), Chats, Editar perfil, Ajustes, Asistente y Soporte (#794), Ingreso, legales y encuesta
-  (#795) y la administración (este PR). Quedan afuera, a propósito, la landing y `/historia`. El
+  (#795) y la administración (#796). Quedan afuera, a propósito, la landing y `/historia`. El
   estado por pantalla está en `planning/ESCRITORIO_PANTALLAS.md`. Anotado, sin tocar: en la ficha
   de Candidatos las estrellas de las reseñas son ámbar (desde el 2026-11-28) y conviven con
   «Elegir a <nombre>».
