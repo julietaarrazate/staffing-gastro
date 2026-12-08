@@ -113,7 +113,7 @@ function RegisterForm() {
   }
 
   return (
-    <PantallaAcceso titulo="Crear cuenta" bajada="Empezá a cubrir o conseguir turnos en minutos.">
+    <PantallaAcceso titulo="Crear cuenta" columnas="7-5" bajada="Empezá a cubrir o conseguir turnos en minutos.">
       {/* El rol: dos teclas suaves; la elegida va en azul hondo (el ámbar es de
           «Crear cuenta»). */}
       <div className="grid grid-cols-2 gap-3">
@@ -130,7 +130,7 @@ function RegisterForm() {
         ))}
       </div>
 
-      <form onSubmit={handleSubmit} className="mt-5 flex flex-col gap-4">
+      <form onSubmit={handleSubmit} className="acceso-form-dos mt-5 flex flex-col gap-4">
         <TextField
           label="Nombre completo"
           name="name"
@@ -214,21 +214,23 @@ function RegisterForm() {
         }}
       />
 
-      <p className="mt-5 text-center text-sm text-ink-soft">
-        ¿Ya tenés cuenta?{" "}
-        <Link href={loginHref({ next })} className="font-semibold text-primary-text">
-          Ingresá
-        </Link>
-      </p>
-      {/* La recuperación existía (`/recuperar`) pero sólo se llegaba desde
-          /login: quien intentaba registrarse con un email ya usado quedaba
-          sin salida visible. */}
-      <p className="mt-2 text-center text-sm text-ink-soft">
-        ¿Olvidaste tu contraseña?{" "}
-        <Link href="/recuperar" className="font-semibold text-primary-text">
-          Recuperala
-        </Link>
-      </p>
+      <div className="acceso-pie-dos">
+        <p className="mt-5 text-center text-sm text-ink-soft">
+          ¿Ya tenés cuenta?{" "}
+          <Link href={loginHref({ next })} className="font-semibold text-primary-text">
+            Ingresá
+          </Link>
+        </p>
+        {/* La recuperación existía (`/recuperar`) pero sólo se llegaba desde
+            /login: quien intentaba registrarse con un email ya usado quedaba
+            sin salida visible. */}
+        <p className="mt-2 text-center text-sm text-ink-soft">
+          ¿Olvidaste tu contraseña?{" "}
+          <Link href="/recuperar" className="font-semibold text-primary-text">
+            Recuperala
+          </Link>
+        </p>
+      </div>
     </PantallaAcceso>
   );
 }

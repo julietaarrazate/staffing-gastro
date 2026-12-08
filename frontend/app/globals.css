@@ -6206,18 +6206,8 @@ body:has([data-landing]) main {
   font-family: inherit;
   font-weight: 700;
 }
-/* En la compu (desde `lg`, 2026-11-24) el acceso ocupa la pantalla entera en dos
-   columnas y el título, sobre el cielo grande de la izquierda, sube de tamaño. */
-@media (min-width: 1024px) {
-  .acceso .titulo-pantalla {
-    font-size: var(--text-display);
-    line-height: var(--text-display--line-height);
-  }
-  /* La pantalla entera partida en dos: la hoja va de borde a borde, sin esquinas. */
-  .acceso .acceso-hoja {
-    border-radius: 0;
-  }
-}
+/* En la compu (desde `lg`) el acceso es una pantalla de tarjetas: ver «Ingreso y
+   páginas públicas en tarjetas (ADR-0033, 2026-12-08)» al final del archivo. */
 
 /* ===== La tira de días que se toca (`components/SemanaTira.tsx`, `MasAdelante.tsx`) ===== */
 /* Cada día es un botón de 44 px como mínimo de alto. Elegido, lleva la tecla
@@ -8247,5 +8237,281 @@ body:has([data-landing]) main {
   :root .soporte-abierto-por {
     padding-top: 14px;
     border-top: 1px solid var(--color-line);
+  }
+}
+
+/* ── Ingreso y páginas públicas en tarjetas (ADR-0033, 2026-12-08) ──
+   Maquetas `docs/design-system/propuestas/compu-tarjetas/{ingresar,crear-cuenta,recuperar,
+   restablecer,verificar-email,bienvenida}.html` (`PantallaAcceso`). Desde `lg`: el
+   lienzo, el encabezado de una fila (el título y la bajada, a la x del logo de la barra)
+   y dos tarjetas en la grilla de 12: la del formulario (la hoja) y la lateral (la de
+   Oído, o la de los pasos en la bienvenida). El cielo del celular pasa a
+   `display: contents`: su título y su bajada quedan sobre el lienzo. */
+@media screen and (min-width: 1024px) {
+  :root .acceso-compu {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-rows: auto auto auto;
+    align-content: start;
+    column-gap: 20px;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: calc(var(--app-ancho-max) + 2 * var(--app-margen));
+    margin-inline: auto;
+    padding: 36px var(--app-margen) 56px;
+  }
+  :root .acceso-cielo {
+    display: contents;
+  }
+  :root .acceso-cielo::before,
+  :root .acceso-cielo::after {
+    content: none;
+  }
+  :root .acceso-cielo > h1 {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    margin: 0;
+  }
+  :root .acceso-cielo > p {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    max-width: 90ch;
+    font-weight: 400;
+  }
+  :root .acceso-hoja,
+  :root .acceso-lateral {
+    grid-row: 3;
+    min-width: 0;
+    margin-top: 28px;
+  }
+  /* La hoja, hecha tarjeta. */
+  :root .acceso-hoja {
+    padding: 28px 32px;
+    border: 1px solid var(--color-line);
+    border-radius: 20px;
+    background: var(--color-card);
+    box-shadow: var(--sombra-compu);
+  }
+  :root .acceso-compu[data-columnas="5-7"] > .acceso-hoja {
+    grid-column: 1 / span 5;
+  }
+  :root .acceso-compu[data-columnas="5-7"] > .acceso-lateral {
+    grid-column: 6 / span 7;
+  }
+  :root .acceso-compu[data-columnas="7-5"] > .acceso-hoja {
+    grid-column: 1 / span 7;
+  }
+  :root .acceso-compu[data-columnas="7-5"] > .acceso-lateral {
+    grid-column: 8 / span 5;
+  }
+  :root .acceso-compu[data-columnas="4-8"] > .acceso-lateral {
+    grid-column: 1 / span 4;
+  }
+  :root .acceso-compu[data-columnas="4-8"] > .acceso-hoja {
+    grid-column: 5 / span 8;
+  }
+  /* La tarjeta de Oído: la frase, tres puntos y las dos fotos de la landing. Ancha, el
+     texto a la izquierda y las fotos a la derecha; angosta (Crear cuenta, a 1024),
+     el texto arriba y las fotos abajo. */
+  :root .acceso-lateral {
+    padding: 32px 36px;
+  }
+  :root .acceso-lateral {
+    container-type: inline-size;
+  }
+  :root .acceso-oido {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 28px;
+  }
+  :root .acceso-oido-titulo {
+    margin: 0;
+    font-size: var(--text-pantalla);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    color: var(--color-ink);
+  }
+  :root .acceso-oido-puntos {
+    display: flex;
+    margin: 20px 0 0;
+    padding: 0;
+    flex-direction: column;
+    gap: 12px;
+    list-style: none;
+  }
+  :root .acceso-oido-puntos > li {
+    display: flex;
+    gap: 12px;
+    font-size: var(--text-fila);
+    font-weight: 500;
+    line-height: 1.4;
+    color: var(--color-ink);
+  }
+  :root .acceso-oido-puntos > li::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    margin-top: 7px;
+    flex: none;
+    border-radius: 50%;
+    background: var(--color-primary-text);
+    opacity: 0.7;
+  }
+  :root .acceso-oido-fotos {
+    display: flex;
+    flex: none;
+    align-self: flex-end;
+    gap: 16px;
+    padding: 0 6px 14px 0;
+  }
+  :root .acceso-oido-foto {
+    position: relative;
+    width: 150px;
+    height: 190px;
+    overflow: hidden;
+    border: 4px solid var(--color-card);
+    border-radius: 18px;
+    box-shadow: var(--shadow-float);
+  }
+  :root .acceso-oido-foto:first-child {
+    transform: rotate(-3deg);
+  }
+  :root .acceso-oido-foto:last-child {
+    transform: translateY(14px) rotate(2deg);
+  }
+  /* (La consulta mide la tarjeta lateral: un contenedor no se estila a sí mismo.) */
+  @container (min-width: 640px) {
+    :root .acceso-oido {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 28px;
+    }
+    :root .acceso-oido-texto {
+      min-width: 0;
+      max-width: 26rem;
+    }
+    :root .acceso-oido-fotos {
+      align-self: center;
+      padding: 0 6px 0 0;
+    }
+  }
+  /* La bienvenida: «Tu perfil en tres pasos» como pastillas en una columna y, al pie, el
+     aviso del mail en una tarjeta blanca. */
+  :root .acceso-pasos {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 16px;
+  }
+  :root .acceso-pasos .pasos-pastillas {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  :root .acceso-pasos-aviso {
+    margin-top: auto;
+    padding-top: 24px;
+  }
+  :root .acceso-pasos-aviso [data-testid="aviso-mail"] {
+    margin: 0;
+    padding: 16px 18px;
+    background: var(--color-card);
+    box-shadow: 0 0 0 1px var(--color-line);
+  }
+  /* Crear cuenta: los cuatro campos en dos columnas (nombre y fecha; email y contraseña);
+     el resto (la casilla, los avisos, el botón) a todo el ancho. */
+  :root .acceso-form-dos {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 16px;
+    align-items: start;
+  }
+  :root .acceso-form-dos > :nth-child(n + 5) {
+    grid-column: 1 / -1;
+  }
+  :root .acceso-pie-dos {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 16px;
+  }
+  :root .acceso-pie-dos > p {
+    margin-top: 20px;
+  }
+
+  /* Términos y Privacidad: el índice (3 columnas) y el texto (9) en dos tarjetas; el texto,
+     a ancho de lectura y centrado en la suya. La vuelta, una tecla blanca con borde. */
+  :root .legal-vuelta,
+  :root[data-theme="dark"] .legal-vuelta {
+    border-radius: 14px;
+    background: var(--color-card);
+    color: var(--color-ink);
+    box-shadow: 0 0 0 1px var(--color-line), var(--sombra-compu);
+    backdrop-filter: none;
+  }
+  :root .legal-cuerpo-compu {
+    padding: 36px 40px 40px;
+    border: 1px solid var(--color-line);
+    border-radius: 20px;
+    background: var(--color-card);
+    box-shadow: var(--sombra-compu);
+  }
+  :root .legal-cuerpo-compu > * {
+    max-width: 44rem;
+    margin-inline: auto;
+  }
+  /* La encuesta para locales: la pregunta en la tarjeta protagonista (5) y las opciones,
+     con «Siguiente», en la otra (7). */
+  :root .encuesta-pantalla {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    align-content: start;
+    gap: 20px;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: calc(100dvh - 3.8125rem);
+    max-width: calc(var(--app-ancho-max) + 2 * var(--app-margen));
+    margin-inline: auto;
+    padding: 36px var(--app-margen) 56px;
+  }
+  :root .encuesta-cielo-compu {
+    grid-column: 1 / span 5;
+    min-height: 420px;
+    margin: 0;
+    padding: 32px 36px;
+  }
+  /* El logo ya está en la barra; el avance, en el celeste de la marca. */
+  :root .encuesta-cielo-compu .landing-marca {
+    display: none;
+  }
+  :root .encuesta-cielo-compu [role="progressbar"] {
+    background: var(--color-primary-tint);
+  }
+  :root .encuesta-tarjeta-compu {
+    display: flex;
+    grid-column: 6 / span 7;
+    flex-direction: column;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: 32px;
+  }
+  :root .encuesta-gracias-compu {
+    grid-column: 1 / -1;
+    padding: 36px 40px;
+  }
+  :root .encuesta-acciones-compu {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: auto;
+    padding-top: 28px;
+  }
+  :root .encuesta-acciones-compu > button:last-child {
+    flex: none;
+    width: 240px;
   }
 }

@@ -37,8 +37,8 @@ export default function IndiceLegal() {
   if (entradas.length === 0) return null;
 
   return (
-    <nav aria-label="Índice del documento" className="hidden lg:col-span-3 lg:col-start-1 lg:row-start-1 lg:block lg:pt-6">
-      <div className="sticky top-20 max-h-[calc(100dvh-7rem)] overflow-y-auto pr-2">
+    <nav aria-label="Índice del documento" className="hidden lg:col-span-3 lg:col-start-1 lg:row-start-1 lg:block">
+      <div className="tarjeta-compu legal-indice sticky top-20 max-h-[calc(100dvh-7rem)] overflow-y-auto pr-2 lg:top-[calc(var(--chrome-top)+20px)] lg:max-h-[calc(100dvh-var(--chrome-top)-40px)]">
         <p className="mb-2 font-mono text-xs font-medium uppercase tracking-wide text-ink-mute">En este documento</p>
         <ul className="space-y-0.5 border-l border-line">
           {entradas.map((e) => (

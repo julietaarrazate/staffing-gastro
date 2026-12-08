@@ -9,20 +9,23 @@ import { blockExternalHosts, skipSplash } from "./mocks";
  */
 const QUE_ES = "Turnos de gastronomía en CABA, en el momento.";
 
+// ADR-0033 (2026-12-08): desde `lg` son dos tarjetas en la grilla (el formulario y la de Oído), una
+// al lado de la otra a la misma y; el título va sobre el lienzo.
 for (const ruta of ["/login", "/register"]) {
-  test(`${ruta} en la compu: dos columnas, sin desborde`, async ({ page }) => {
+  test(`${ruta} en la compu: dos tarjetas lado a lado, sin desborde`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await skipSplash(page);
     await blockExternalHosts(page);
     await page.goto(ruta);
-    const cielo = page.locator(".acceso > .app-cielo");
+    const lateral = page.locator(".acceso > .acceso-lateral");
     const hoja = page.locator(".acceso > .acceso-hoja");
     await expect(page.getByText(QUE_ES)).toBeVisible();
-    const c = (await cielo.boundingBox())!;
+    const c = (await lateral.boundingBox())!;
     const h = (await hoja.boundingBox())!;
-    // La hoja va al lado del cielo, no debajo.
-    expect(h.x).toBeGreaterThanOrEqual(c.x + c.width - 2);
-    expect(Math.abs(h.y - c.y)).toBeLessThan(4);
+    // La tarjeta del formulario va a la izquierda y la de Oído a su lado, a 20 px.
+    expect(c.x).toBeGreaterThanOrEqual(h.x + h.width + 18);
+    expect(Math.abs(h.y - c.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(h.height - c.height)).toBeLessThanOrEqual(1);
     expect(await page.locator("h1").count()).toBe(1);
     const ancho = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(ancho).toBeLessThanOrEqual(0);
@@ -40,22 +43,22 @@ test("/login en el celular: una columna y sin el bloque de qué es Oído", async
   expect(h.y).toBeGreaterThan(c.y + c.height - 40);
 });
 
-// ADR-0032 (2026-11-30): el cielo de borde a borde y las columnas alineadas a la
-// grilla (48 px de margen a 1440), sin el tope de 1024.
-test("/login a 1440 px: el cielo arranca en el borde, el logo en la grilla y la hoja llega al borde derecho", async ({ page }) => {
+// ADR-0033: a 1440 px el título y el logo de la barra en la grilla (48 px), y las dos tarjetas de borde a borde de la grilla.
+test("/login a 1440 px: el título alineado al logo y las tarjetas de borde a borde de la grilla", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await skipSplash(page);
   await blockExternalHosts(page);
   await page.goto("/login");
   await expect(page.getByText(QUE_ES)).toBeVisible();
-  const c = (await page.locator(".acceso > .app-cielo").boundingBox())!;
   const h = (await page.locator(".acceso > .acceso-hoja").boundingBox())!;
-  expect(c.x).toBe(0);
-  expect(h.x + h.width).toBe(1440);
-  const logo = (await page.getByRole("link", { name: "Inicio" }).boundingBox())!;
-  expect(logo.x).toBe(48);
-  // El formulario queda centrado en lo que sobra de la hoja, dentro del margen derecho.
+  const c = (await page.locator(".acceso > .acceso-lateral").boundingBox())!;
+  expect(h.x).toBe(48);
+  expect(Math.round(c.x + c.width)).toBe(1440 - 48);
+  const logo = (await page.locator("header").getByRole("link", { name: "Inicio" }).boundingBox())!;
+  const titulo = (await page.locator("h1").boundingBox())!;
+  expect(Math.abs(titulo.x - logo.x)).toBeLessThanOrEqual(1);
+  // El campo queda dentro de la tarjeta del formulario.
   const campo = (await page.getByLabel("Email").boundingBox())!;
-  expect(campo.x + campo.width).toBeLessThanOrEqual(1440 - 48);
+  expect(campo.x + campo.width).toBeLessThanOrEqual(h.x + h.width);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
