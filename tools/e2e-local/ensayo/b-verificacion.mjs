@@ -27,14 +27,18 @@ export async function correr(ctx) {
   });
 
   const sc = await ctx.sesion({ name: "ens-b-comercio", viewport: "mobile", theme: "light" });
-  await ctx.paso("UI · En Candidatos, al tocar «Elegir a Valeria» el comercio ve el mensaje claro y el turno sigue abierto", async () => {
+  await ctx.paso("UI · En Candidatos, sin verificar, no hay «Elegir a Valeria»: la ficha dice «Todavía no verificó su identidad», el cartel de arriba lo explica y el turno sigue abierto", async () => {
     await kit.loginAs(sc.page, com);
     await sc.page.goto(`/shifts/${t.id}/candidates`);
-    await sc.page.getByRole("button", { name: "Elegir a Valeria" }).click({ timeout: 15000 });
-    await sc.page.getByText(/todavía no verificó su identidad/i).first().waitFor({ timeout: 10000 });
+    const aviso = sc.page.getByTestId("falta-verificar-candidato").first();
+    await aviso.waitFor({ timeout: 15000 });
+    contiene(await aviso.innerText(), /Todavía no verificó su identidad/i, "la ficha no dice que falta verificar");
+    contiene(await texto(sc.page), /Nadie de esta lista verificó su identidad todavía/i, "falta el cartel que explica por qué no se puede elegir");
+    igual(await sc.page.getByRole("button", { name: /^Elegir a / }).count(), 0, "hay un botón «Elegir a …» para alguien sin verificar");
+    igual((await kit.api("GET", `/shifts/${t.id}`, { token: com.token })).data.status, "publicado", "el turno no debería haber cambiado");
     await sc.shot("b-elegir-sin-verificar");
   });
-  await ctx.pantallaLimpia(sc, "elegir sin verificación", [/\b409\b/]);
+  await ctx.pantallaLimpia(sc, "Candidatos sin verificación");
 
   const sw = await ctx.sesion({ name: "ens-b-persona", viewport: "mobile", theme: "light" });
   const pw = sw.page;
@@ -113,12 +117,12 @@ export async function correr(ctx) {
   }, { critico: true });
   await ctx.paso("UI · En Verificación aparece la solicitud de Valeria con «Documento + selfie» y se la aprueba", async () => {
     await admin.page.goto("/admin/verificacion");
-    const tarjeta = admin.page.locator(".tarjeta-suave", { hasText: nombreW }).first();
+    const tarjeta = admin.page.locator(".tarjeta-compu, .tarjeta-suave", { hasText: nombreW }).first();
     await tarjeta.waitFor({ timeout: 20000 });
     contiene(await tarjeta.innerText(), "Documento + selfie", "la tarjeta no dice qué se revisa");
     await admin.shot("b-admin-cola");
     await tarjeta.getByRole("button", { name: "Aprobar" }).click();
-    await admin.page.locator(".tarjeta-suave", { hasText: nombreW }).waitFor({ state: "detached", timeout: 15000 });
+    await admin.page.locator(".tarjeta-compu, .tarjeta-suave", { hasText: nombreW }).waitFor({ state: "detached", timeout: 15000 });
   }, { critico: true });
   await ctx.pantallaLimpia(admin, "la cola de verificación y la aprobación");
 

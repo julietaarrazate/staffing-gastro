@@ -49,6 +49,8 @@ from app.modules.company.domain.repositories import CompanyProfileRepository
 from app.modules.identity.application.services import (
     GUEST_ACCOUNT_EMAILS,
     IMPERSONATED_BY_CLAIM,
+    TEST_ACCOUNT_EMAILS,
+    TEST_ACCOUNTS,
 )
 from app.modules.identity.domain.entities import User
 from app.modules.identity.domain.repositories import (
@@ -83,18 +85,12 @@ from app.modules.worker.domain.repositories import WorkerProfileRepository
 #
 # Exportada sin `_` (antes privada) para que `scripts/seed_demo_data.py` pueda
 # resolver email+nombre por rol sin duplicar estos datos a mano.
-TEST_ACCOUNTS: dict[UserRole, tuple[str, str]] = {
-    UserRole.WORKER: ("prueba.trabajador@oido.beta", "Prueba · Trabajador"),
-    UserRole.EMPLOYER: ("prueba.comercio@oido.beta", "Prueba · Comercio"),
-}
-
-# Emails de las cuentas de prueba, para excluirlas de las métricas del panel
-# (mismo motivo que `GUEST_ACCOUNT_EMAILS` en identity — auditoría
-# 2026-08-15, F2: se creaban solas al abrir el panel y se contaban como
-# usuarios reales).
-TEST_ACCOUNT_EMAILS: frozenset[str] = frozenset(
-    email for email, _ in TEST_ACCOUNTS.values()
-)
+#
+# Los datos viven en identity (`TEST_ACCOUNTS`, `TEST_ACCOUNT_EMAILS`) desde
+# el ADR-0035: identity también tiene que reconocerlas, porque no son de
+# nadie y no tienen términos que aceptar. Se excluyen de las métricas del
+# panel por el mismo motivo que `GUEST_ACCOUNT_EMAILS` (auditoría 2026-08-15,
+# F2: se creaban solas al abrir el panel y se contaban como usuarios reales).
 
 # «Comercios que vuelven a publicar»: días desde la primera confirmación en
 # los que otro turno publicado cuenta como «volvió».

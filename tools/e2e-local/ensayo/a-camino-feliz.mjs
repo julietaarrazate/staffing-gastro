@@ -108,13 +108,13 @@ export async function correr(ctx) {
     afirmar(vista.data.address && /Gorriti/.test(vista.data.address), `el turno publicado por la pantalla no guarda la dirección (address=${JSON.stringify(vista.data.address)}, city=${JSON.stringify(vista.data.city)}); la persona sólo ve la zona`);
   });
 
-  await ctx.paso("Al publicarse se avisa a personas cercanas («Turno cerca tuyo», tope de 10 por tanda)", async () => {
+  await ctx.paso("Al publicarse se avisa a personas cercanas («Turno cerca tuyo», tope de 20 por tanda)", async () => {
     const n = await esperar(async () => {
       const filas = kit.db(`select count(*)::int as n from notifications where type = 'new_shift_nearby' and link = '/turno/${turnoId}'`);
       return Number(filas[0].n) || null;
     }, "avisos de turno cercano", 15000);
-    afirmar(n >= 1 && n <= 10, `esperaba entre 1 y 10 avisos y hay ${n}`);
-    ctx.nota(`Avisos «Turno cerca tuyo» al publicar: ${n} (la tanda sólo llega a las 10 personas mejor rankeadas; la persona del ensayo, sin historial, ${(await avisos(w, "new_shift_nearby")).some((a) => (a.link || "").includes(turnoId)) ? "sí" : "no"} estuvo entre ellas)`);
+    afirmar(n >= 1 && n <= 20, `esperaba entre 1 y 20 avisos y hay ${n}`);
+    ctx.nota(`Avisos «Turno cerca tuyo» al publicar: ${n} (la tanda sólo llega a las 20 personas mejor rankeadas; la persona del ensayo, sin historial, ${(await avisos(w, "new_shift_nearby")).some((a) => (a.link || "").includes(turnoId)) ? "sí" : "no"} estuvo entre ellas)`);
   });
 
   // ── Ella se postula por la pantalla ──
@@ -146,17 +146,20 @@ export async function correr(ctx) {
   }, { critico: true });
   await ctx.pantallaLimpia(sc, "Candidatos y elegir");
 
-  await ctx.paso("El turno pasó a «asignado» y ella recibe el aviso y el mail «Te aceptaron»", async () => {
+  await ctx.paso("El turno pasó a «asignado» y ella recibe el aviso y el mail «Te eligieron… Falta que confirmes»", async () => {
     igual((await leerTurno(com.token, turnoId)).status, "asignado", "estado");
     afirmar((await avisos(w, "shift_assigned")).length >= 1, "no hay aviso shift_assigned");
-    const mail = await kit.waitForMail(w.email, { subject: /Te aceptaron/i, timeoutMs: 20000 });
+    const mail = await kit.waitForMail(w.email, { subject: /Te eligieron/i, timeoutMs: 20000 });
     contiene(mail.subject, "Bar Ensayo A", "el asunto no nombra al comercio");
   });
 
   // ── Ella confirma por la pantalla ──
   await ctx.paso("UI · En Mis turnos la persona ve el turno «Asignado» y toca «Confirmar»", async () => {
     await pw.goto("/my-shifts");
-    await pw.getByText(/Más adelante/).first().click({ timeout: 15000 });
+    // Un turno de más de una semana queda en «Más adelante» (hay que saltar a su día); uno de esta semana ya se ve.
+    await pw.waitForLoadState("networkidle").catch(() => {});
+    const masAdelante = pw.getByText(/Más adelante/).first();
+    if (await masAdelante.count()) await masAdelante.click({ timeout: 15000 });
     await pw.getByText("Mozo/a", { exact: true }).first().click({ timeout: 15000 });
     await pw.getByRole("button", { name: "Confirmar", exact: true }).click({ timeout: 15000 });
     await esperar(async () => (await leerTurno(w.token, turnoId)).status === "confirmado", "estado confirmado", 15000);
@@ -292,6 +295,6 @@ export async function correr(ctx) {
     ctx.nota(`Mails al comercio: ${JSON.stringify(delCom)}`);
     ctx.nota(`Mails a la persona: ${JSON.stringify(delW)}`);
     afirmar(delCom.some((s) => /Confirm[aá] tu email/i.test(s)), "falta el mail de confirmación");
-    afirmar(delW.some((s) => /Te aceptaron/.test(s)), "falta el mail de aceptación");
+    afirmar(delW.some((s) => /Te eligieron/.test(s)), "falta el mail de «te eligieron»");
   });
 }

@@ -155,6 +155,14 @@ class ResendVerificationResponse(BaseModel):
     message: str = "Si el email existe y todavía no está verificado, te enviamos un enlace."
 
 
+class WsTicketResponse(BaseModel):
+    """Pase de un solo uso para abrir un WebSocket (ADR-0035)."""
+
+    ticket: str
+    # Segundos de vida del pase: hay que conectarse enseguida.
+    expires_in: int
+
+
 class TokenResponse(BaseModel):
     access_token: str
     # TECH_DEBT.md S1: el refresh token YA NO viaja en el body — se emite

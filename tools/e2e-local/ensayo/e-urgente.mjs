@@ -18,7 +18,7 @@ export async function correr(ctx) {
     tu = await turno(com, { inicioH: 1.5, urgent: true });
     afirmar((await leerTurno(com.token, tu.id)).urgent === true, "el turno no quedó urgente");
     const n = await esperar(async () => avisosDelTurno("new_shift_nearby", tu.id) || null, "avisos de turno cercano", 15000);
-    afirmar(n >= 1 && n <= 10, `esperaba entre 1 y 10 avisos y hay ${n}`);
+    afirmar(n >= 1 && n <= 20, `esperaba entre 1 y 20 avisos y hay ${n}`);
     const titulos = kit.db(`select distinct title from notifications where type = 'new_shift_nearby' and link = '/turno/${tu.id}'`).map((r) => r.title);
     afirmar(titulos.every((t) => /Urgente/.test(t)), `el aviso de un turno urgente no dice «Urgente»: ${JSON.stringify(titulos)}`);
   }, { critico: true });

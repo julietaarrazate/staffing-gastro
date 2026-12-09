@@ -209,5 +209,5 @@ Las cuentas llevan prefijo `ens-`. Las admin son las del arnés (`admin1..8`: ca
 ### Reglas del ensayo
 
 - `db()` sólo sobre filas propias del escenario (adelantar el reloj de un turno propio, la versión de Términos de una cuenta propia, desmarcar un mensaje propio). Cada paso que lo usa lo dice en su nombre, y queda en `logs/db.jsonl`.
-- Cada escenario crea sus cuentas y sus turnos: no depende del orden ni de los datos demo, y se puede correr solo. Los datos de la base compartida (otros turnos y personas cerca) pueden alterar lo que se mide: por eso los avisos a cercanos se cuentan (tope de 10 por tanda), no se esperan para una persona en particular.
+- Cada escenario crea sus cuentas y sus turnos: no depende del orden ni de los datos demo, y se puede correr solo. Los datos de la base compartida (otros turnos y personas cerca) pueden alterar lo que se mide: por eso los avisos a cercanos se cuentan (tope de 20 por tanda, `NEARBY_NOTIFICATION_LIMIT`), no se esperan para una persona en particular.
 - Los escenarios que adelantan el reloj esperan al scheduler real (hasta ~100 s por paso).

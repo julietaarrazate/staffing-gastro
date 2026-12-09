@@ -146,6 +146,15 @@ class Settings(BaseSettings):
     # cuando los Términos lo digan.
     urgente_directo: bool = False
 
+    # Freno de términos del lado del servidor (ADR-0035): quien no aceptó
+    # los términos vigentes recibe 403 `terms_acceptance_required` y no abre
+    # sockets. Default OFF: la app publicada pide los datos de la pantalla
+    # antes de mostrar el cartel, y con el freno prendido esa pantalla queda
+    # en «No pudimos cargar». Se prende cuando esté publicada la app que no
+    # carga nada detrás del cartel (PR 3 de la serie). Apagado, el único
+    # freno sigue siendo el cartel de la app, como hasta ahora.
+    freno_terminos_enabled: bool = False
+
     # --- Email transaccional (Resend) ---
     # Sin `resend_api_key` configurada se inyecta un `NullEmailSender` que sólo
     # loguea y nunca falla (mismo patrón "flag por ausencia" que

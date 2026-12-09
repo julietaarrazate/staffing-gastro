@@ -15,3 +15,14 @@ class LiveConnectionCloser(ABC):
     @abstractmethod
     async def close_for_user(self, user_id: UUID) -> int:
         """Cierra lo que esa persona tenga abierto. Devuelve cuántas conexiones."""
+
+
+class UsedTicketRegistry(ABC):
+    """Puerto: recordar qué pases de WebSocket ya se usaron (ADR-0035).
+
+    Un pase vale una sola vez. Sólo hace falta recordarlo hasta que vence
+    (segundos)."""
+
+    @abstractmethod
+    def consume(self, jti: str, expires_at: float) -> bool:
+        """Marca el pase como usado. `False` si ya lo estaba."""

@@ -757,7 +757,8 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
 - [x] Confirmar en Render `ENVIRONMENT=production` y `SEED_DEMO_DATA=false`
   (mirado el 2026-11-27).
 - [ ] Backend en Render Starter (decidido el 2026-11-18), para que el
-  scheduler no se duerma. **Urgente desde el 2026-11-27:** el servicio sigue
+  scheduler no se duerma. **Julieta lo prende el 20/12** (dicho el
+  2026-12-09; mirado ese día: sigue en Free). **Urgente desde el 2026-11-27:** el servicio sigue
   en Free, y dormido no salen los recordatorios de llegada (#749) ni la
   pregunta de disponibilidad, que ya están prendidos. Lo hace Julieta (es un
   gasto).
@@ -927,17 +928,39 @@ grande y el día anterior a abrir.
 
 ## Sesión propia de seguridad (pedida por Julieta para el jueves 2026-12-03)
 
-Va con el modelo más capaz y antes de abrir. Un solo cambio, delicado: toca
-el ingreso, la renovación de sesión, el chat en vivo y «Ver como».
+Va con el modelo más capaz y antes de abrir. Toca el ingreso, la renovación
+de sesión, el chat en vivo y «Ver como». Plan aprobado por Julieta el
+2026-12-08: [ADR-0035](../adr/ADR-0035-sesion-en-cookies.md), en tres PRs
+porque el servidor y la app se publican por separado.
 
-- ⚪ El pase corto de la sesión (15 minutos) deja de guardarse donde el código
-  de la página lo puede leer y pasa a una cookie `httpOnly`, junto con la
-  llave larga, que ya está así.
-- ⚪ Protección contra pedidos falsificados desde otros sitios, que ese cambio
-  vuelve necesaria (la app y el servidor están en dominios distintos).
-- ⚪ El chat en vivo deja de llevar la sesión en la dirección de la conexión:
-  se conecta con un pase de un solo uso que vence en segundos.
-- ⚪ Términos nuevos también del lado del servidor: hoy el cartel frena en
-  pantalla, pero el servidor deja operar a quien no aceptó.
+| PR | Qué | Estado |
+|---|---|---|
+| 1 | Servidor, compatible con lo viejo y lo nuevo: las dos cookies, la marca de la app y el origen, el pase de un solo uso del chat, el freno de términos ([historial](../historial/2026-12-08-sesion-en-cookies-servidor.md)) | 🔵 PR #798, en borrador hasta el «sí» |
+| 2 | App: deja de guardar y de mandar el pase corto, manda la marca y la cuenta, abre el chat con el pase, y recarga las pantallas al aceptar los términos | ⚪ |
+| 3 | Servidor, cierre: el pase corto deja de viajar en la respuesta, `?token=` deja de abrir el chat y se prende el freno de términos | ⚪ |
+
 - Red de seguridad: el ensayo general (`tools/e2e-local/ensayo/`) recorre el
-  ingreso de los tres roles, el chat y «Ver como»; correrlo antes y después.
+  ingreso de los tres roles, el chat y «Ver como»; correrlo antes y después
+  de cada PR.
+- ✅ El guion del ensayo, al día (2026-12-09, en el PR #798). El 2026-12-08
+  daba 7 pasos en rojo, los mismos contra `main`: eran textos y pantallas
+  que cambiaron después de #761 (el mail «Te eligieron», la ficha de
+  Candidatos sin «Elegir a…» para quien no verificó, las tarjetas del panel,
+  el tope de avisos que pasó de 10 a 20, la dirección del local en la página
+  pública). Corrida completa con el guion nuevo: 239 pasos bien, 0 en rojo,
+  2 sin cubrir. Ningún hallazgo real de la app. Para mirar: el «sin cubrir»
+  del pago puede pasar a ser un paso, porque desde #765 la persona dice si
+  cobró.
+- ✅ Decidido el 2026-12-09: el freno de términos del servidor sale
+  **construido y apagado** (`FRENO_TERMINOS_ENABLED`) y se prende en el PR 3.
+  Probado el 2026-12-08 con la app de hoy: prendido, quien entra con
+  términos sin aceptar ve el cartel, pero la pantalla de atrás ya pidió sus
+  datos, recibió el rechazo y queda en «No pudimos cargar · Reintentar»,
+  también después de «Acepto».
+- ⏸️ Para decidir antes de prender el freno (PR 3): si quien no aceptó los
+  términos nuevos tiene que poder darse de baja, usar «Arrepentirme» o
+  escribir a soporte. El cartel sólo ofrece aceptar o salir, y con el freno
+  prendido el servidor tampoco lo deja (ADR-0035, punto 6).
+- Para decidir: `CORS_ORIGINS` todavía lista
+  `oido-frontend.julietaarrazate.workers.dev`, y desde ahí ya no se puede
+  ingresar (las cookies sólo valen dentro de `oido.com.ar`).

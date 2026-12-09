@@ -26,6 +26,10 @@ def _bcrypt_input(plain_password: str) -> bytes:
 # Tipos de token emitidos
 ACCESS_TOKEN = "access"
 REFRESH_TOKEN = "refresh"
+# Pase de un solo uso para abrir un WebSocket (ADR-0035). Vence en segundos:
+# es lo único de la sesión que viaja en una dirección.
+WS_TICKET = "ws_ticket"
+WS_TICKET_TTL_SECONDS = 30
 
 
 # --- Contraseñas ---
@@ -101,6 +105,17 @@ def create_refresh_token(
         subject,
         REFRESH_TOKEN,
         timedelta(days=settings.refresh_token_expire_days),
+        extra_claims={**(extra_claims or {}), "jti": jti},
+    )
+
+
+def create_ws_ticket(subject: str, jti: str, extra_claims: dict[str, Any] | None = None) -> str:
+    """Genera el pase para abrir un WebSocket. `jti` lo identifica para que
+    se pueda usar una sola vez (lo registra la capa de aplicación)."""
+    return _create_token(
+        subject,
+        WS_TICKET,
+        timedelta(seconds=WS_TICKET_TTL_SECONDS),
         extra_claims={**(extra_claims or {}), "jti": jti},
     )
 
