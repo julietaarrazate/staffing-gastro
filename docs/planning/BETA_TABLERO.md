@@ -942,13 +942,15 @@ porque el servidor y la app se publican por separado.
 - Red de seguridad: el ensayo general (`tools/e2e-local/ensayo/`) recorre el
   ingreso de los tres roles, el chat y «Ver como»; correrlo antes y después
   de cada PR.
-- 🔵 El guion del ensayo quedó atrás de la app: corrido el 2026-12-08 con el
-  PR 1, 189 pasos bien y 7 en rojo, y los mismos pasos fallan contra el
-  servidor de `main`. Son textos y pantallas que cambiaron después de #761
-  (el mail «Te eligieron», «Elegir a…» en la ficha, las tarjetas del panel,
-  campos nuevos de la página pública del turno, el tope de avisos de un
-  urgente). Hay que ponerlo al día antes del PR 2, que es el que toca la
-  app: tres escenarios se cortan antes de terminar.
+- ✅ El guion del ensayo, al día (2026-12-09, en el PR #798). El 2026-12-08
+  daba 7 pasos en rojo, los mismos contra `main`: eran textos y pantallas
+  que cambiaron después de #761 (el mail «Te eligieron», la ficha de
+  Candidatos sin «Elegir a…» para quien no verificó, las tarjetas del panel,
+  el tope de avisos que pasó de 10 a 20, la dirección del local en la página
+  pública). Corrida completa con el guion nuevo: 239 pasos bien, 0 en rojo,
+  2 sin cubrir. Ningún hallazgo real de la app. Para mirar: el «sin cubrir»
+  del pago puede pasar a ser un paso, porque desde #765 la persona dice si
+  cobró.
 - ✅ Decidido el 2026-12-09: el freno de términos del servidor sale
   **construido y apagado** (`FRENO_TERMINOS_ENABLED`) y se prende en el PR 3.
   Probado el 2026-12-08 con la app de hoy: prendido, quien entra con

@@ -12,10 +12,22 @@ export async function correr(ctx) {
   const sc = await ctx.sesion({ name: "ens-i-comercio", viewport: "mobile", theme: "light" });
   const p = sc.page;
   await kit.loginAs(p, com);
+  // Causa de la intermitencia (reproducida con la máquina cargada): el asistente restaura el borrador del turno
+  // desde sessionStorage DESPUÉS de montarse y pisa lo escrito, así que el guion «completaba» con el texto del
+  // paso anterior (la IA caída respondía 503 también al pedido de «respuesta inválida»). El guion parte de un
+  // borrador vacío y, si la pantalla todavía no hidrató (el botón sigue apagado), vuelve a escribir.
   const describir = async (texto_) => {
+    await p.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith("staffya:borrador:")).forEach((k) => sessionStorage.removeItem(k)));
     await p.goto("/shifts/new");
-    await p.getByPlaceholder(/necesito un mozo el sábado/).fill(texto_);
-    await p.getByRole("button", { name: "Completar" }).click();
+    const campo = p.getByPlaceholder(/necesito un mozo el sábado/);
+    const boton = p.getByRole("button", { name: "Completar" });
+    await campo.waitFor({ timeout: 15000 });
+    await esperar(async () => {
+      await campo.fill(texto_);
+      await p.waitForTimeout(250);
+      return (await boton.isEnabled()) && (await campo.inputValue()) === texto_;
+    }, "que el texto quede escrito y el botón «Completar» se habilite", 15000);
+    await boton.click();
   };
 
   await ctx.paso("UI · IA funcionando (control): «necesito un mozo el sábado a la noche, se paga 45000» completa lo que entiende y pregunta lo que falta", async () => {
@@ -45,12 +57,9 @@ export async function correr(ctx) {
   await ctx.pantallaLimpia(sc, "IA inválida", [/\b502\b/, /Failed to load resource.*502/]);
 
   await ctx.paso("UI · IA lenta (8 s): el botón muestra que está trabajando, no se duplica el pedido y al final completa", async () => {
-    await p.goto("/shifts/new");
     let pedidos = 0;
     p.on("request", (r) => r.url().includes("/shifts/parse-text") && pedidos++);
-    await p.getByPlaceholder(/necesito un mozo el sábado/).fill("E1_IA_LENTA necesito un mozo el sábado a la noche, se paga 45000");
-    const boton = p.getByRole("button", { name: "Completar" });
-    await boton.click();
+    await describir("E1_IA_LENTA necesito un mozo el sábado a la noche, se paga 45000");
     await p.waitForTimeout(1500);
     afirmar((await p.getByText(/Leyendo tu pedido/).count()) >= 1, "mientras la IA tarda no se ve que está trabajando («Leyendo tu pedido…»)");
     await sc.shot("i-ia-lenta-esperando");

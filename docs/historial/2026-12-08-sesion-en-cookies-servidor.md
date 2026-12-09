@@ -59,6 +59,17 @@ pero la pantalla de atrás queda en «No pudimos cargar» hasta que toca
 «Reintentar» o navega. Por eso el freno sale apagado (Julieta,
 2026-12-09) y se prende en el PR 3, con la app nueva ya publicada.
 
+**El guion del ensayo, al día (2026-12-09):** lo hizo otro agente, sin
+tocar la app. Los siete pasos eran guion viejo, ninguno una falla de la app:
+el mail «Te eligieron» (el «Te aceptaron» sólo sale en el carril urgente,
+apagado), «Más adelante» en Mis turnos, la ficha de Candidatos (a quien no
+verificó ya no se le ofrece «Elegir a…»: ahora se verifica eso), las tarjetas
+del panel en la compu, el tope de avisos (20 desde el 2026-11-28) y la
+página pública del turno (pasa a lista cerrada de campos, más estricta). Los
+pasos de la IA caída fallaban a veces porque Publicar turno restaura el
+borrador después de montarse y pisaba lo que el guion acababa de escribir.
+Corrida completa: 239 bien, 0 en rojo, 2 sin cubrir.
+
 **Por qué así:** está en el ADR. Lo que importa para este PR: tenía que poder
 publicarse sin tocar la app, así que no retira nada.
 

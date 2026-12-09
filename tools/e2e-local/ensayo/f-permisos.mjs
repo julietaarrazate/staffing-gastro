@@ -111,7 +111,12 @@ export async function correr(ctx) {
     await postular(w2, abierto.id);
     const r = estado(await kit.api("GET", `/shifts/${abierto.id}/public`), 200, "página pública");
     const campos = Object.keys(r);
-    afirmar(!campos.some((k) => /worker|applicant|email|phone|latitude|longitude|address|user/i.test(k)), `la página pública expone campos de más: ${campos.join(",")}`);
+    // Lista cerrada = `ShiftPublicResponse` (shift/api/schemas.py). Todos son del turno o del local, ninguno de una persona.
+    // `address` es la dirección escrita del local (pública por decisión del 2026-11-27); las coordenadas exactas siguen afuera.
+    const permitidos = ["id", "position", "start_at", "end_at", "address", "city", "pay_amount", "currency", "reoffered_at", "hourly_pay_amount", "company_name", "tips", "meal", "dress_code", "urgent", "published_at", "company_cover_url"];
+    const demas = campos.filter((k) => !permitidos.includes(k));
+    afirmar(demas.length === 0, `la página pública expone campos que no están en la lista permitida: ${demas.join(",")}`);
+    afirmar(!campos.some((k) => /worker|applicant|email|phone|latitude|longitude|user/i.test(k)), `la página pública expone datos de personas o coordenadas: ${campos.join(",")}`);
     const html = await (await fetch(`http://localhost:3100/turno/${abierto.id}`)).text();
     afirmar(!/Walter Ajeno|Wanda Privada|@e1\.test/.test(html), "el HTML público nombra a una persona o muestra un email");
   });
