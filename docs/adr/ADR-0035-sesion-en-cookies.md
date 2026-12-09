@@ -100,7 +100,15 @@ cambia nada de la cuenta, y el chat y los avisos sólo llegan por el socket.
 
 ### 6. Los términos frenan también en el servidor
 
-`get_current_user` responde **403 `terms_acceptance_required`** a quien no
+**Construido y apagado** (`FRENO_TERMINOS_ENABLED`, por defecto `false`;
+recomendado el 2026-12-08 y aceptado por Julieta el 2026-12-09). La app publicada pide los datos de la
+pantalla antes de mostrar el cartel: con el freno prendido esos pedidos dan
+403 y la pantalla de atrás queda en «No pudimos cargar · Reintentar», también
+después de aceptar (probado el 2026-12-08). Se prende en el PR 3, cuando ya
+esté publicada la app que no carga nada detrás del cartel. Apagado, el
+servidor informa (`/auth/me`) y frena sólo el cartel, como hasta ahora.
+
+Prendido, `get_current_user` responde **403 `terms_acceptance_required`** a quien no
 aceptó la versión vigente, en todo. Lo que sí puede: ver su cuenta
 (`/auth/me`, donde se entera), aceptar (`POST /auth/terms/accept`) y salir.
 Los sockets tampoco le abren. Mismas excepciones que el cartel: la admin que
@@ -129,14 +137,17 @@ celulares con la app instalada que tardan en tomar la versión nueva. Por eso
 va en tres PRs:
 
 1. **Servidor, compatible con lo viejo y lo nuevo.** Emite y acepta las
-   cookies, suma la marca, el origen, el pase y el freno de términos. El
+   cookies, suma la marca, el origen, el pase y el freno de términos (este
+   último apagado). El
    access token sigue viajando además en el cuerpo de la respuesta y
    `?token=` sigue abriendo los sockets.
 2. **App.** Deja de guardar y de mandar el token, manda la marca y la cuenta,
-   y abre los sockets con el pase.
+   abre los sockets con el pase, y no carga nada detrás del cartel de
+   términos (o lo recarga al aceptar).
 3. **Servidor, cierre.** El access token deja de viajar en el cuerpo
    (salvo el de «Ver como») y `?token=` deja de abrir sockets. `/auth/refresh`
-   y `/auth/logout` pasan a pedir también la marca.
+   y `/auth/logout` pasan a pedir también la marca. Se prende el freno de
+   términos (y se quita el interruptor).
 
 ## Qué se descartó
 
@@ -175,8 +186,8 @@ va en tres PRs:
 - **Con más de una instancia del backend** el registro de pases usados deja
   de ser exacto: un pase usado en una instancia se podría repetir en otra
   durante sus 30 segundos. Ese día pasa a un almacén compartido (va con R4).
-- **Entre el PR 1 y el PR 2**, a quien le falte aceptar los términos las
-  pantallas de atrás del cartel le muestran un error de carga hasta que
-  recarga: la app publicada todavía no sabe leer el 403 nuevo.
+- **Hasta el PR 3 los términos los sigue frenando sólo el cartel**: quien
+  llame a la API por fuera de la app puede operar sin haber aceptado, igual
+  que antes de esta serie.
 - **El texto de `/privacidad`** («una cookie propia») no se toca ahora: se
   corrige junto con PRI-07, en una sola subida de la versión legal.

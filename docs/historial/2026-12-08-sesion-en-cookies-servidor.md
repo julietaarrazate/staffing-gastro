@@ -23,9 +23,11 @@ la app publicada sigue funcionando igual. Del lado del servidor:
   `IdentityService.issue_ws_ticket` y `resolve_ws_ticket`,
   `identity/infrastructure/used_ticket_registry.py`). Los registros de
   uvicorn tapan también `?ticket=` (`core/observability.py`).
-- Quien no aceptó los términos vigentes recibe 403
-  `terms_acceptance_required` en todo menos `/auth/me`, aceptar y salir
-  (`IdentityService.terms_pending`, `get_current_user`).
+- El freno de términos del servidor queda **construido y apagado**
+  (`FRENO_TERMINOS_ENABLED`, por defecto `false`): prendido, quien no aceptó
+  los términos vigentes recibe 403 `terms_acceptance_required` en todo menos
+  `/auth/me`, aceptar y salir (`IdentityService.terms_pending`,
+  `get_current_user`). Apagado, frena sólo el cartel, como hasta ahora.
 - Las cuentas de prueba del panel no tienen términos que aceptar, como las
   invitadas: `TEST_ACCOUNTS` y `TEST_ACCOUNT_EMAILS` pasaron de
   `admin/application/services.py` a `identity/application/services.py` (admin
@@ -54,15 +56,16 @@ los términos» editando la constancia de una cuenta recién creada, que el
 servidor ya recuerda como aceptada), así que se probó aparte, reiniciando el
 servidor: la persona con términos pendientes ve el cartel y puede aceptar,
 pero la pantalla de atrás queda en «No pudimos cargar» hasta que toca
-«Reintentar» o navega. Está en el tablero para decidir antes de publicar.
+«Reintentar» o navega. Por eso el freno sale apagado (Julieta,
+2026-12-09) y se prende en el PR 3, con la app nueva ya publicada.
 
 **Por qué así:** está en el ADR. Lo que importa para este PR: tenía que poder
 publicarse sin tocar la app, así que no retira nada.
 
 **Queda abierto:** los otros dos PRs (la app, y el cierre del servidor). Para
-decidir: si quien no aceptó los términos nuevos tiene que poder darse de
-baja, arrepentirse o escribir a soporte (hoy no puede, ni por el cartel ni
-por el servidor; está en el ADR). La
+decidir antes de prender el freno: si quien no aceptó los términos nuevos
+tiene que poder darse de baja, arrepentirse o escribir a soporte (el cartel
+no lo ofrece; está en el ADR). La
 dirección `oido-frontend.julietaarrazate.workers.dev` sigue en
 `CORS_ORIGINS` (`render.yaml`) pero desde ahí ya no se puede ingresar: falta
 decidir si se saca de la lista.

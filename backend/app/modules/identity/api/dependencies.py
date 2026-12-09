@@ -229,10 +229,18 @@ def _require_two_factor(session: AuthenticatedSession) -> None:
         raise two_factor_gate_error(gate)
 
 
+async def _terms_block(session: AuthenticatedSession, service: IdentityService) -> bool:
+    """Si a esta sesión la frenan los términos sin aceptar. Con
+    `freno_terminos_enabled` apagado nunca: frena sólo el cartel de la app."""
+    if not app_settings.freno_terminos_enabled:
+        return False
+    return await service.terms_pending(session)
+
+
 async def _require_current_terms(session: AuthenticatedSession, service: IdentityService) -> None:
     """Quien no aceptó los términos vigentes no opera (ADR-0035). Hasta acá
     sólo lo frenaba el cartel de la app; el servidor lo dejaba seguir."""
-    if await service.terms_pending(session):
+    if await _terms_block(session, service):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={
@@ -329,7 +337,7 @@ async def get_current_ws_session(
                 auth = await service.resolve_ws_ticket(ticket)
             else:
                 auth = await service.resolve_session(token or "")
-            terms_pending = await service.terms_pending(auth)
+            terms_pending = await _terms_block(auth, service)
         except (InvalidTokenError, UserNotFoundError, InactiveUserError) as exc:
             raise WebSocketException(code=status.WS_1008_POLICY_VIOLATION) from exc
     finally:

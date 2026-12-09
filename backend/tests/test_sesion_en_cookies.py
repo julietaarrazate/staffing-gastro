@@ -507,9 +507,34 @@ async def _aceptacion_vieja(session_factory) -> None:
         await session.commit()
 
 
+@pytest.fixture
+def freno_prendido(monkeypatch):
+    """El freno del servidor nace apagado (`freno_terminos_enabled`): se
+    prende cuando la app publicada ya no carga nada detrás del cartel."""
+    monkeypatch.setattr(settings, "freno_terminos_enabled", True)
+
+
+@pytest.mark.asyncio
+async def test_con_el_freno_apagado_el_servidor_informa_pero_no_frena(
+    client: AsyncClient, session_factory
+):
+    """Así sale el PR 1: la app publicada pide los datos de la pantalla antes
+    de mostrar el cartel, y un 403 la dejaría en «No pudimos cargar»."""
+    assert settings.freno_terminos_enabled is False
+    headers = await auth_headers(client, "worker", "terminos0@staffya.com")
+    await _aceptacion_vieja(session_factory)
+    identity_services._TERMS_ACCEPTED.clear()
+
+    me = await client.get("/api/v1/auth/me", headers=headers)
+    assert me.json()["terms_acceptance_required"] is True
+    assert (await client.get("/api/v1/notifications", headers=headers)).status_code == 200
+    assert (await client.post("/api/v1/auth/ws-ticket", headers=headers)).status_code == 200
+    assert (await client.post("/api/v1/auth/terms/accept", headers=headers)).status_code == 204
+
+
 @pytest.mark.asyncio
 async def test_quien_no_acepto_los_terminos_vigentes_no_opera_hasta_aceptar(
-    client: AsyncClient, session_factory
+    client: AsyncClient, session_factory, freno_prendido
 ):
     headers = await auth_headers(client, "worker", "terminos1@staffya.com")
     assert (await client.get("/api/v1/notifications", headers=headers)).status_code == 200
@@ -537,7 +562,7 @@ async def test_quien_no_acepto_los_terminos_vigentes_no_opera_hasta_aceptar(
 
 @pytest.mark.asyncio
 async def test_una_version_nueva_de_los_terminos_frena_a_quien_ya_habia_aceptado_la_anterior(
-    client: AsyncClient, monkeypatch
+    client: AsyncClient, monkeypatch, freno_prendido
 ):
     """La aceptación se recuerda en memoria por versión: al subir la versión
     legal, lo recordado de la anterior no deja pasar a nadie."""
@@ -553,7 +578,7 @@ async def test_una_version_nueva_de_los_terminos_frena_a_quien_ya_habia_aceptado
 
 @pytest.mark.asyncio
 async def test_ver_como_puede_mirar_a_quien_todavia_no_acepto(
-    client: AsyncClient, session_factory
+    client: AsyncClient, session_factory, freno_prendido
 ):
     """Aceptar es de la persona: la admin que mira no queda trabada (ni
     puede aceptar por ella, la sesión es de sólo lectura)."""
@@ -571,7 +596,11 @@ async def test_ver_como_puede_mirar_a_quien_todavia_no_acepto(
     assert (await client.get("/api/v1/notifications", headers=propia)).status_code == 403
 
 
-def test_con_los_terminos_sin_aceptar_tampoco_abren_los_sockets():
+@pytest.mark.parametrize("freno", [True, False])
+def test_con_los_terminos_sin_aceptar_los_sockets_abren_solo_si_el_freno_esta_apagado(
+    freno, monkeypatch
+):
+    monkeypatch.setattr(settings, "freno_terminos_enabled", freno)
     from sqlalchemy import update as sql_update
     from starlette.websockets import WebSocketDisconnect
 
@@ -594,6 +623,12 @@ def test_con_los_terminos_sin_aceptar_tampoco_abren_los_sockets():
             client.portal.call(_vieja)
             identity_services._TERMS_ACCEPTED.clear()
 
+            if not freno:
+                with client.websocket_connect(f"{ws_url}?token={cuerpo['access_token']}"):
+                    pass
+                with client.websocket_connect(f"{ws_url}?ticket={pase_de_antes}"):
+                    pass
+                return
             # Ni con el token de la app publicada ni con un pase pedido antes.
             with pytest.raises(WebSocketDisconnect):
                 with client.websocket_connect(f"{ws_url}?token={cuerpo['access_token']}"):

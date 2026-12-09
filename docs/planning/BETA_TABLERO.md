@@ -757,7 +757,8 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
 - [x] Confirmar en Render `ENVIRONMENT=production` y `SEED_DEMO_DATA=false`
   (mirado el 2026-11-27).
 - [ ] Backend en Render Starter (decidido el 2026-11-18), para que el
-  scheduler no se duerma. **Urgente desde el 2026-11-27:** el servicio sigue
+  scheduler no se duerma. **Julieta lo prende el 20/12** (dicho el
+  2026-12-09; mirado ese día: sigue en Free). **Urgente desde el 2026-11-27:** el servicio sigue
   en Free, y dormido no salen los recordatorios de llegada (#749) ni la
   pregunta de disponibilidad, que ya están prendidos. Lo hace Julieta (es un
   gasto).
@@ -936,7 +937,7 @@ porque el servidor y la app se publican por separado.
 |---|---|---|
 | 1 | Servidor, compatible con lo viejo y lo nuevo: las dos cookies, la marca de la app y el origen, el pase de un solo uso del chat, el freno de términos ([historial](../historial/2026-12-08-sesion-en-cookies-servidor.md)) | 🔵 PR #798, en borrador hasta el «sí» |
 | 2 | App: deja de guardar y de mandar el pase corto, manda la marca y la cuenta, abre el chat con el pase, y recarga las pantallas al aceptar los términos | ⚪ |
-| 3 | Servidor, cierre: el pase corto deja de viajar en la respuesta y `?token=` deja de abrir el chat | ⚪ |
+| 3 | Servidor, cierre: el pase corto deja de viajar en la respuesta, `?token=` deja de abrir el chat y se prende el freno de términos | ⚪ |
 
 - Red de seguridad: el ensayo general (`tools/e2e-local/ensayo/`) recorre el
   ingreso de los tres roles, el chat y «Ver como»; correrlo antes y después
@@ -948,18 +949,16 @@ porque el servidor y la app se publican por separado.
   campos nuevos de la página pública del turno, el tope de avisos de un
   urgente). Hay que ponerlo al día antes del PR 2, que es el que toca la
   app: tres escenarios se cortan antes de terminar.
-- ⏸️ Para decidir antes de publicar el PR 1: el freno de términos del
-  servidor le cambia algo a la app de hoy. Probado el 2026-12-08: quien entra
-  con términos sin aceptar ve el cartel, pero la pantalla de atrás ya pidió
-  sus datos, recibió el rechazo y queda en «No pudimos cargar · Reintentar»;
-  después de «Acepto» sigue así hasta tocar «Reintentar» o cambiar de
-  pantalla. Sólo le pasa a quien tiene términos pendientes. Opciones: dejar
-  el freno apagado hasta que la app nueva (PR 2) no cargue nada detrás del
-  cartel, o publicarlo así.
-- ⏸️ Para decidir: si quien no aceptó los términos nuevos tiene que poder
-  darse de baja, usar «Arrepentirme» o escribir a soporte. Hoy no puede: el
-  cartel sólo ofrece aceptar o salir, y desde el PR 1 el servidor tampoco lo
-  deja (ADR-0035, punto 6).
+- ✅ Decidido el 2026-12-09: el freno de términos del servidor sale
+  **construido y apagado** (`FRENO_TERMINOS_ENABLED`) y se prende en el PR 3.
+  Probado el 2026-12-08 con la app de hoy: prendido, quien entra con
+  términos sin aceptar ve el cartel, pero la pantalla de atrás ya pidió sus
+  datos, recibió el rechazo y queda en «No pudimos cargar · Reintentar»,
+  también después de «Acepto».
+- ⏸️ Para decidir antes de prender el freno (PR 3): si quien no aceptó los
+  términos nuevos tiene que poder darse de baja, usar «Arrepentirme» o
+  escribir a soporte. El cartel sólo ofrece aceptar o salir, y con el freno
+  prendido el servidor tampoco lo deja (ADR-0035, punto 6).
 - Para decidir: `CORS_ORIGINS` todavía lista
   `oido-frontend.julietaarrazate.workers.dev`, y desde ahí ya no se puede
   ingresar (las cookies sólo valen dentro de `oido.com.ar`).

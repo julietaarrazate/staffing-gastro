@@ -100,8 +100,10 @@ asignado del turno; en notificaciones, el propio usuario. Ver
 - **Los WebSocket abren con un pase de un solo uso** de 30 segundos
   (`POST /auth/ws-ticket`, `?ticket=`) y rechazan un `Origin` ajeno en el
   handshake (ADR-0035).
-- **Los términos vigentes se exigen en el servidor**: sin aceptarlos, 403
+- **Los términos vigentes, en el servidor (construido y apagado,
+  `FRENO_TERMINOS_ENABLED`)**: prendido, sin aceptarlos da 403
   `terms_acceptance_required` en todo menos `/auth/me`, aceptar y salir.
+  Hasta que se prenda (PR 3 de ADR-0035) frena sólo el cartel de la app.
 - **422 sin eco del input:** el handler de `RequestValidationError` en
   `app/main.py` devuelve solo `type`, `loc` y `msg` (sin `input`, `ctx` ni `url`).
 - **`POST /shifts/{id}/assign` con trabajador inexistente** responde 404, no 500
