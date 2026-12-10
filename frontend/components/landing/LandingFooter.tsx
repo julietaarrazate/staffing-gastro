@@ -22,7 +22,7 @@ export default function LandingFooter() {
   return (
     <footer className="landing-firma">
       <BancoDeNubes id="landing-final" className="landing-firma-nubes" />
-      <Filete palabra="oído" tam="firma" className="landing-firma-palabra" />
+      <Filete palabra="oído" tam="marca" className="landing-firma-palabra" />
       <div className="landing-pie-fila">
         <nav aria-label="Pie" className="flex flex-wrap justify-center gap-x-5 gap-y-1">
           {/* Un link directo para pasar la página (Julieta, 2026-11-18): acá,

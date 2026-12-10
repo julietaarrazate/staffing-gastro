@@ -1,17 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { leerPedido } from "@/lib/pedido-natural";
 import { cn } from "@/lib/cn";
-import Filete from "./Filete";
+import BancoDeNubes from "./Nubes";
 import { PEDIDO, RELOJ } from "./fixtures";
 
 /**
  * "Pedilo como lo dirías" (2026-10-18): el pedido se escribe como se habla,
- * sale impreso en una comanda y cae "¡Oído!" fileteado, lo que se contesta en
- * la cocina cuando entra una comanda. Es el momento de marca de la página:
- * banda de cielo, papel blanco, volutas y guarda de filete porteño (con el
- * "oído" del final, lo único decorado de la landing, a propósito).
+ * sale impreso en una comanda y cae "¡Oído!", lo que se contesta en la cocina
+ * cuando entra una comanda. Es el momento de marca de la página.
+ *
+ * Desde el 2026-12-10 (Julieta) va sobre el cielo intenso del cierre, con el
+ * título en la letra de cartel, blanca y con relieve, cuyas letras suben de a
+ * una al aparecer. La comanda ya no lleva volutas ni guarda: el puesto en
+ * grande, la cinta roja "¡Oído!" y, una vez impresa, el papel queda colgando
+ * inclinado de la impresora y se mece.
  *
  * Se escribe sola cuando aparece el campo y se imprime cuando se ve el
  * ticket, apretando Pedir; al caer "¡Oído!" el papel da un golpecito. Vuelve
@@ -22,30 +26,32 @@ import { PEDIDO, RELOJ } from "./fixtures";
  * está impresa.
  */
 const EJEMPLO = PEDIDO;
+const TITULO = "Pedilo como lo dirías";
+// Cada palabra con el número de orden de su primera letra, para escalonar.
+const PALABRAS = TITULO.split(" ").reduce<{ letras: string[]; desde: number }[]>((lista, palabra) => {
+  const anterior = lista[lista.length - 1];
+  lista.push({ letras: Array.from(palabra), desde: anterior ? anterior.desde + anterior.letras.length : 0 });
+  return lista;
+}, []);
 
 type Comanda = { puesto: string; cuando?: string; pago?: string };
 
 function aComanda(texto: string): Comanda | null {
   const p = leerPedido(texto);
   if (!p.puesto) return null;
-  const cuando = p.dia || p.horario ? [p.dia ?? "Hoy", p.horario].filter(Boolean).join(" ") : undefined;
+  const cuando = p.dia || p.horario ? [p.dia ?? "Hoy", p.horario].filter(Boolean).join(" · ") : undefined;
   return { puesto: (p.cantidad ? `${p.cantidad} × ` : "") + p.puesto, cuando, pago: p.pago };
-}
-
-function Voluta({ derecha }: { derecha?: boolean }) {
-  return (
-    <svg aria-hidden viewBox="0 0 64 64" className={cn("landing-voluta", derecha && "landing-voluta-der")}>
-      <path d="M5 60C5 34 19 14 41 9c12-3 19 5 15 13-4 8-16 6-14-2 1-4 6-4 6 0" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-      <path d="M14 44c6-10 16-13 21-11-6 4-12 9-21 11z" fill="var(--color-secondary)" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
-      <path d="M9 53c6-5 13-5 15-1 1 3-3 5-5 2" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-      <circle cx="48" cy="20" r="2.4" fill="var(--color-primary)" />
-    </svg>
-  );
 }
 
 export default function Comanda() {
   const seccion = useRef<HTMLElement>(null);
   const campo = useRef<HTMLTextAreaElement>(null);
+  const titulo = useRef<HTMLHeadingElement>(null);
+  // Las letras del título esperan escondidas (por CSS, sólo con JavaScript y
+  // sin "reducir movimiento") y entran cuando el título sube al 70 % de la
+  // pantalla: en el celular asoma abajo del inicio y, si entraran al cargar,
+  // nadie las vería. "inicio" es el HTML del servidor, antes de montar.
+  const [letras, setLetras] = useState<"inicio" | "quietas" | "esperan" | "entran">("inicio");
   const [texto, setTexto] = useState(EJEMPLO);
   const [comanda, setComanda] = useState<Comanda>(() => aComanda(EJEMPLO)!);
   // "quieta": impresa desde el principio (servidor, sin JS, reducir movimiento).
@@ -176,6 +182,25 @@ export default function Comanda() {
 
   useEffect(crecer, [texto]);
 
+  useEffect(() => {
+    const el = titulo.current;
+    if (!el || typeof IntersectionObserver === "undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setLetras("quietas");
+      return;
+    }
+    setLetras("esperan");
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return;
+        setLetras("entran");
+        io.disconnect();
+      },
+      { rootMargin: "0px 0px -30% 0px" }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
   const tomarControl = () => {
     setTomado(true);
     if (!demo.current) return;
@@ -189,10 +214,32 @@ export default function Comanda() {
       id="como"
       aria-labelledby="comanda-titulo"
       data-tone="light"
-      className={cn("landing-sec landing-cielo scroll-mt-[var(--lht)]", estado === "esperando" && "landing-espera", estado === "imprimiendo" && "landing-imprime")}
+      className={cn("landing-sec landing-cielo landing-pedilo scroll-mt-[var(--lht)]", estado === "esperando" && "landing-espera", estado === "imprimiendo" && "landing-imprime")}
     >
-      <h2 id="comanda-titulo" className="landing-h2">
-        Pedilo como lo dirías
+      <BancoDeNubes id="landing-pedilo" className="landing-pedilo-nubes" />
+      <h2
+        ref={titulo}
+        id="comanda-titulo"
+        aria-label={TITULO}
+        className={cn(
+          "landing-cartel landing-pedilo-titulo",
+          letras === "quietas" && "landing-letras-quietas",
+          letras === "esperan" && "landing-letras-esperan",
+          letras === "entran" && "landing-letras-entran"
+        )}
+      >
+        {PALABRAS.map(({ letras: deLaPalabra, desde }, k) => (
+          <Fragment key={desde}>
+            {k > 0 && " "}
+            <span aria-hidden className="landing-pedilo-palabra">
+              {deLaPalabra.map((letra, n) => (
+                <span key={n} className="landing-pedilo-letra" style={{ "--i": desde + n } as CSSProperties}>
+                  {letra}
+                </span>
+              ))}
+            </span>
+          </Fragment>
+        ))}
       </h2>
 
       <div className="mx-auto mt-[var(--aire)] w-full max-w-[640px]">
@@ -244,33 +291,29 @@ export default function Comanda() {
         <span className="landing-impresora-ranura" />
       </div>
       <div data-comanda className="landing-comanda-marco">
-        <div key={vuelta} className="landing-comanda" aria-live="polite">
-          <Voluta />
-          <Voluta derecha />
-          <p className="landing-comanda-tope">
-            <span>Comanda</span> <span>· Tu bar · {RELOJ.sinCubrir.hora}</span>
-          </p>
-          <div aria-hidden className="landing-orla">
-            <i />
+        <div key={vuelta} className="landing-comanda-cuelga">
+          <div className="landing-comanda" aria-live="polite">
+            <p className="landing-comanda-tope">
+              Comanda · Tu bar · {RELOJ.sinCubrir.hora}
+            </p>
+            {/* Los rótulos quedan para lectores de pantalla; a la vista van
+                sólo los datos, con el puesto en grande. */}
+            <dl>
+              <div>
+                <dt className="sr-only">Puesto</dt>
+                <dd className="landing-comanda-puesto">{comanda.puesto}</dd>
+              </div>
+              <div>
+                <dt className="sr-only">Cuándo</dt>
+                <dd className={cn("landing-comanda-dato", !comanda.cuando && "landing-falta")}>{comanda.cuando ?? "Horario a coordinar"}</dd>
+              </div>
+              <div>
+                <dt className="sr-only">Paga</dt>
+                <dd className={cn("landing-comanda-dato", !comanda.pago && "landing-falta")}>{comanda.pago ?? "Paga a coordinar"}</dd>
+              </div>
+            </dl>
+            <p className="landing-cinta">¡Oído!</p>
           </div>
-          <dl>
-            <div className="landing-comanda-fila">
-              <dt>Puesto</dt>
-              <dd>{comanda.puesto}</dd>
-            </div>
-            <div className="landing-comanda-fila">
-              <dt>Cuándo</dt>
-              <dd className={cn(!comanda.cuando && "landing-falta")}>{comanda.cuando ?? "A coordinar"}</dd>
-            </div>
-            <div className="landing-comanda-fila">
-              <dt>Paga</dt>
-              <dd className={cn(!comanda.pago && "landing-falta")}>{comanda.pago ?? "A coordinar"}</dd>
-            </div>
-          </dl>
-          <div className="landing-cinta">
-            <Filete palabra="¡Oído!" tam="cinta" className="landing-cinta-svg" />
-          </div>
-          <div aria-hidden className="landing-guarda" />
         </div>
       </div>
     </section>

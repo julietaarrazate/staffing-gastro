@@ -231,7 +231,11 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
    pizarra, mapa sin reloj, final de cielo con el «oído» entero y sólo lo
    legal debajo, sin el Sol de Mayo; tokens del
    relieve y ADR-0027;
-   [historial](./historial/2026-11-18-landing-hibrida.md)). **La app va
+   [historial](./historial/2026-11-18-landing-hibrida.md)). Desde el
+   2026-12-10 la brocha de la landing pasa a una letra de cartel (Anton) y
+   el final va con la palabra «oído» sola, sin los adornos del filete
+   ([historial](./historial/2026-12-10-landing-letra-de-cartel.md)); la app
+   sigue con la brocha. **La app va
    pantalla por pantalla**, un PR cada una, sin tocar la lógica (Julieta,
    2026-11-18). Hecho: el Inicio del trabajador
    ([historial](./historial/2026-11-18-inicio-trabajador-relieve.md)) y el

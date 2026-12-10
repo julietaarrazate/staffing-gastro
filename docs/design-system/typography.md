@@ -21,13 +21,14 @@ Young Serif ni DM Mono**. Sus tres letras se cargan sólo ahí
 
 | Familia | Dónde | Variable / clase |
 |---|---|---|
-| **Sedgwick Ave Display** («brocha») | Sólo donde habría un cartel pintado: el título del inicio, el del cierre y los nombres de la carta (y el plan en la pizarra). Siempre en mayúsculas | `--font-brocha` → `.landing-cartel` |
+| **Anton** («cartel»; desde el 2026-12-10, antes la brocha Sedgwick Ave Display) | Sólo donde habría un cartel pintado: el título del inicio, el del cierre y los nombres de la carta (y el plan en la pizarra). Siempre en mayúsculas | `--font-cartel` → `.landing-cartel` |
 | **Abril Fatface** | Títulos de sección. Es la hermana derecha de la Shrikhand del «oído». Un solo peso | `--font-abril` → `.landing-h2` |
 | **Mansalva** | Lo anotado a mano: «sugerencia de la casa», la tiza de la pizarra. En azul hondo sobre papel | `--font-mano` → `.landing-mano` |
 | **Inter** | Todo el texto, los precios y las preguntas | `font-sans` |
 
-La brocha no va con barras ni signos raros («Mozo/a» se leía «MOZOIA»): si un
-texto los tiene, va en Inter. En la app todavía no rige; ahí sigue la tabla de
+La brocha no iba con barras ni signos raros («Mozo/a» se leía «MOZOIA»): en la
+landing ya no se usa (Julieta, 2026-12-10: «cambiaría la brocha de toda la
+landing») y sigue en la app. En la app la letra mixta todavía no rige; ahí sigue la tabla de
 arriba hasta que cada pantalla migre. Las que ya migraron (el Inicio del
 trabajador, 2026-11-18) usan la brocha en el título de la pantalla y en el
 puesto de la comanda (`.letra-cartel`) y Mansalva en un apunte

@@ -1598,6 +1598,10 @@ body:has([data-landing]) main {
   --l-tinte: #e2eef6;
   --l-noche: #0d131a;
   --l-hondo: #0f3a5b;
+  /* La cinta «¡Oído!» de la comanda (2026-12-10): el rojo y el crema del
+     filete, fuera de las flores sólo ahí. */
+  --l-cinta: #d8262f;
+  --l-crema: #fff4cf;
   /* Los paneles van con margen y esquinas redondas. */
   --l-margen: 12px;
   --l-panel: 12px;
@@ -1636,15 +1640,16 @@ body:has([data-landing]) main {
   color: var(--color-ink);
   text-wrap: balance;
 }
-/* La brocha, sólo donde habría un cartel pintado: el título del inicio, el
-   cierre y los nombres de la carta. En mayúsculas y en el azul de la marca. */
+/* La letra de cartel (Anton desde el 2026-12-10; antes la brocha), sólo
+   donde habría un cartel pintado: el título del inicio, el cierre y los
+   nombres de la carta. En mayúsculas y en el azul de la marca. */
 .landing-cartel {
-  font-family: var(--font-brocha), "Trebuchet MS", sans-serif;
+  font-family: var(--font-cartel), "Arial Narrow", Arial, sans-serif;
   font-weight: 400;
   font-synthesis-weight: none;
   text-transform: uppercase;
-  line-height: 1.02;
-  letter-spacing: 0;
+  line-height: 1;
+  letter-spacing: 0.01em;
   color: var(--l-hondo);
   text-wrap: balance;
 }
@@ -1715,8 +1720,22 @@ body:has([data-landing]) main {
      mitad de arriba, `.landing-firma` la de abajo. */
   margin: 0 var(--l-margen);
   border-radius: var(--l-panel) var(--l-panel) 0 0;
+  /* Un cielo algo más intenso sólo en este panel (2026-12-10): el cierre es
+     el único lugar donde el botón principal va en ámbar. */
+  --l-cielo-1: #5ba8e0;
+  --l-cielo-2: #84c0ec;
   background: linear-gradient(180deg, var(--l-cielo-1) 0%, var(--l-cielo-2) 100%);
   padding-bottom: clamp(20px, 3vw, 40px);
+}
+/* El botón principal del cierre, en ámbar con letra tinta (6,3 de contraste).
+   Es el único ámbar de esa pantalla. */
+.landing-btn-ambar {
+  background: var(--l-ambar-cierre, #d97706);
+  color: #111111;
+}
+.landing-btn-ambar .landing-btn-flecha {
+  background: #111111;
+  color: #ffffff;
 }
 
 /* Botones de la landing, con la flecha en un círculo. Desde el 2026-11-18
@@ -1978,7 +1997,7 @@ body:has([data-landing]) main {
   }
 }
 
-/* La comanda: banda de cielo, impresora, ticket con filete y cinta. */
+/* La comanda: banda de cielo, impresora, papel y cinta «¡Oído!». */
 .landing-cielo {
   /* Un panel de celeste plano con esquinas redondas (2026-11-13); antes era
      un degradé que iba y volvía del blanco. */
@@ -1987,6 +2006,76 @@ body:has([data-landing]) main {
   background: var(--l-tinte);
   padding-bottom: clamp(40px, 6vw, 88px);
 }
+/* Desde el 2026-12-10 el panel de la comanda va con el cielo intenso del
+   cierre y un banco de nubes abajo, y el título en la letra de cartel, blanca
+   con el relieve azul hondo (que es lo que la sostiene sobre el cielo). */
+.landing-pedilo {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  --l-cielo-1: #5ba8e0;
+  --l-cielo-2: #84c0ec;
+  background: linear-gradient(180deg, var(--l-cielo-1) 0%, var(--l-cielo-2) 55%, var(--l-cielo-3) 100%);
+}
+.landing-pedilo-nubes {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: -1;
+  width: 100%;
+  height: 24%;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 30%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 30%);
+  pointer-events: none;
+}
+.landing-pedilo-titulo {
+  max-width: 11ch;
+  margin-inline: auto;
+  font-size: clamp(3.4rem, 15.5vw, 7.5rem);
+  line-height: 0.98;
+  color: var(--color-card);
+  text-shadow: 0.045em 0.045em 0 var(--relieve);
+}
+.landing-pedilo-palabra {
+  display: inline-block;
+  white-space: nowrap;
+}
+.landing-pedilo-letra {
+  display: inline-block;
+}
+/* Las letras suben de a una cuando el título entra en pantalla
+   (Comanda.tsx pone la clase). Esperan escondidas desde el primer pintado,
+   sin parpadeo; por eso el estado escondido existe sólo con JavaScript y sin
+   "reducir movimiento". Si el JavaScript nunca llega a montar, entran solas
+   a los 8 s: el título no queda escondido. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .landing-pedilo-letra {
+    animation: landingLetra 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.15) 8s both;
+  }
+  .landing-letras-esperan .landing-pedilo-letra {
+    animation: none;
+    opacity: 0;
+    transform: translateY(0.55em) rotate(9deg);
+  }
+  .landing-letras-entran .landing-pedilo-letra {
+    animation: landingLetra 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+    animation-delay: calc(var(--i) * 38ms);
+  }
+  .landing-letras-quietas .landing-pedilo-letra {
+    animation: none;
+  }
+}
+@keyframes landingLetra {
+  from {
+    opacity: 0;
+    transform: translateY(0.55em) rotate(9deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
 .landing-campo {
   display: flex;
   align-items: center;
@@ -1994,11 +2083,12 @@ body:has([data-landing]) main {
   padding: 8px 8px 8px 24px;
   border-radius: var(--radius-card);
   background: var(--color-card);
-  box-shadow: 0 0 0 1.5px rgb(17 17 17 / 0.85), 0 1px 2px rgb(20 50 70 / 0.06), 0 28px 56px -32px rgb(28 84 120 / 0.38);
+  /* Sobre el cielo intenso va con el relieve del filete, como los botones. */
+  box-shadow: 0 0 0 1.5px rgb(17 17 17 / 0.85), 4px 4px 0 var(--relieve);
   text-align: left;
 }
 .landing-campo:focus-within {
-  box-shadow: 0 0 0 2.5px var(--color-primary), 0 1px 2px rgb(20 50 70 / 0.06), 0 28px 56px -32px rgb(28 84 120 / 0.38);
+  box-shadow: 0 0 0 2.5px var(--color-primary), 4px 4px 0 var(--relieve);
 }
 .landing-campo textarea {
   flex: 1;
@@ -2083,123 +2173,60 @@ body:has([data-landing]) main {
   box-shadow: inset 0 2px 3px rgb(0 0 0 / 0.8);
 }
 .landing-comanda-marco {
-  width: min(360px, 86%);
+  /* El margen de los costados deja lugar a la cinta, que sobresale del
+     papel, y al vaivén; el de abajo, a la cinta y a la sombra. */
+  width: min(320px, 76%);
   margin-top: -14px;
-  padding: 0 24px 32px;
+  padding: 0 40px 56px;
   box-sizing: content-box;
   overflow: hidden;
 }
+/* El papel cuelga de la ranura: gira desde arriba. Quieto queda inclinado. */
+.landing-comanda-cuelga {
+  transform-origin: 50% 0;
+  transform: rotate(-3deg);
+}
 .landing-comanda {
   position: relative;
-  padding: 34px 22px 30px;
+  padding: 30px 20px 58px;
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
   background: var(--color-card);
   color: #141c24;
-  /* Papel de cocina, no ticket de caja (marca-hoy.md, regla 5): los datos
-     van en Inter, los renglones con filete liso y el corte es recto. */
   font-family: var(--font-inter), system-ui, sans-serif;
   text-align: left;
-  /* La sombra entra en el margen de `.landing-comanda-marco`, que recorta
-     (antes la tapaba la máscara del zigzag). */
-  box-shadow: 0 14px 18px -10px rgb(20 69 106 / 0.4), 0 0 0 1px rgb(20 69 106 / 0.1);
-}
-.landing-voluta {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  width: 38px;
-  height: 38px;
-  color: var(--color-secondary-text);
-}
-.landing-voluta-der {
-  left: auto;
-  right: 8px;
-  transform: scaleX(-1);
+  box-shadow: 0 22px 30px -14px rgb(15 58 91 / 0.5);
 }
 .landing-comanda-tope {
-  padding-bottom: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
+  font-family: var(--font-dm-mono), ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
-  text-align: center;
   color: var(--color-secondary-text);
 }
-.landing-orla {
-  position: relative;
-  height: 10px;
-  margin-bottom: 4px;
+.landing-comanda-puesto {
+  margin: 8px 0 10px;
+  font-family: var(--font-cartel), "Arial Narrow", Arial, sans-serif;
+  font-weight: 400;
+  font-synthesis-weight: none;
+  font-size: clamp(2.2rem, 11vw, 2.9rem);
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: var(--l-hondo);
+  overflow-wrap: anywhere;
 }
-.landing-orla::before,
-.landing-orla::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 1.5px;
-  background: var(--color-secondary-text);
-}
-.landing-orla::before {
-  top: 2px;
-}
-.landing-orla::after {
-  top: 7px;
-  background: var(--color-secondary-strong);
-}
-.landing-orla i {
-  position: absolute;
-  left: 50%;
-  top: 0;
-  width: 10px;
-  height: 10px;
-  background: var(--color-card);
-  border: 1.5px solid var(--color-secondary-text);
-  transform: translateX(-50%) rotate(45deg);
-}
-.landing-comanda-fila {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 16px;
-  padding: 12px 0;
-  border-bottom: 1px solid #dbe7ee;
-}
-.landing-comanda-fila dt {
-  font-size: 14px;
-  color: var(--color-secondary-text);
-}
-.landing-comanda-fila dd {
-  font-size: 17px;
+.landing-comanda-dato {
+  font-size: 16px;
   font-weight: 600;
-  text-align: right;
-  white-space: nowrap;
+  line-height: 1.5;
 }
-@media (max-width: 640px) {
-  .landing-comanda-fila {
-    padding-block: 9px;
-  }
-  .landing-comanda-fila dd {
-    font-size: 14px;
-  }
-  .landing-comanda {
-    padding-top: 28px;
-    padding-inline: 18px;
-  }
-  .landing-cinta-svg {
-    width: 220px;
-  }
-}
-/* En celulares angostos «Sábado 20:00 – 03:00» no entraba en el renglón. */
+/* En celulares angostos el tope no entraba en un renglón. */
 @media (max-width: 360px) {
   .landing-comanda-tope {
-    font-size: 11px;
-    letter-spacing: 0.04em;
-  }
-  .landing-comanda-fila {
-    gap: 10px;
-  }
-  .landing-comanda-fila dt,
-  .landing-comanda-fila dd {
-    font-size: 13px;
+    font-size: 10px;
+    letter-spacing: 0.1em;
   }
 }
 .landing-falta {
@@ -2207,34 +2234,32 @@ body:has([data-landing]) main {
   color: var(--color-ink-mute);
   font-weight: 400;
 }
+/* La cinta roja con las puntas en cola de golondrina, cruzada sobre el borde
+   de abajo del papel. */
 .landing-cinta {
-  display: flex;
-  justify-content: center;
-  padding-top: 20px;
-}
-.landing-cinta-svg {
-  display: block;
-  width: 270px;
-  max-width: 100%;
-  height: auto;
-  transform: rotate(-4deg);
-}
-.landing-guarda {
-  height: 12px;
-  margin: 18px -22px 0;
-  background: repeating-linear-gradient(
-    90deg,
-    var(--color-secondary-text) 0 10px,
-    var(--color-card) 10px 12px,
-    var(--color-secondary-strong) 12px 22px,
-    var(--color-card) 22px 24px,
-    var(--color-primary) 24px 28px,
-    var(--color-card) 28px 30px
-  );
+  position: absolute;
+  left: -18px;
+  right: -18px;
+  bottom: -20px;
+  padding: 7px 0 11px;
+  transform: rotate(-3deg);
+  background: var(--l-cinta);
+  color: var(--l-crema);
+  font-family: var(--font-oido);
+  font-size: 32px;
+  line-height: 1;
+  text-align: center;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 50%, 100% 100%, 0 100%, 14px 50%);
 }
 /* Esperando que aparezca: el papel todavía está adentro de la impresora. */
 .landing-espera .landing-comanda {
-  transform: translateY(-104%);
+  transform: translateY(-112%);
+}
+.landing-espera .landing-comanda-cuelga {
+  transform: none;
+}
+.landing-espera .landing-cinta {
+  opacity: 0;
 }
 /* Sale en 2,4 s en 20 pasos y, cuando cae "¡Oído!", el papel da un golpecito. */
 .landing-imprime .landing-comanda {
@@ -2247,15 +2272,21 @@ body:has([data-landing]) main {
     translate: 0 3px;
   }
 }
-.landing-imprime .landing-cinta-svg {
+.landing-imprime .landing-cinta {
   animation: landingCinta 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) 2.9s both;
+}
+/* Ya impreso, el papel se inclina y queda meciéndose apenas. */
+.landing-imprime .landing-comanda-cuelga {
+  animation:
+    landingInclina 0.7s cubic-bezier(0.3, 1.4, 0.5, 1) 3.5s both,
+    landingMece 5s ease-in-out 4.2s infinite alternate;
 }
 .landing-imprime .landing-impresora-luz {
   animation: landingTitila 0.3s steps(2) 5;
 }
 @keyframes landingImprimir {
   from {
-    transform: translateY(-104%);
+    transform: translateY(-112%);
   }
   to {
     transform: none;
@@ -2264,11 +2295,27 @@ body:has([data-landing]) main {
 @keyframes landingCinta {
   from {
     opacity: 0;
-    transform: rotate(-4deg) scale(2.2);
+    transform: rotate(-9deg) scale(1.7);
   }
   to {
     opacity: 1;
-    transform: rotate(-4deg) scale(1);
+    transform: rotate(-3deg) scale(1);
+  }
+}
+@keyframes landingInclina {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-3deg);
+  }
+}
+@keyframes landingMece {
+  from {
+    transform: rotate(-3deg);
+  }
+  to {
+    transform: rotate(-1.2deg);
   }
 }
 @keyframes landingTitila {
@@ -2510,6 +2557,7 @@ body:has([data-landing]) main {
   margin: 0 var(--l-margen) max(var(--l-margen), env(safe-area-inset-bottom, 0px));
   border-radius: 0 0 var(--l-panel) var(--l-panel);
   padding: clamp(20px, 4vw, 48px) max(16px, env(safe-area-inset-right, 0px)) 22px max(16px, env(safe-area-inset-left, 0px));
+  --l-cielo-2: #84c0ec;
   background: linear-gradient(180deg, var(--l-cielo-2) 0%, var(--l-cielo-3) 50%, var(--l-cielo-4) 100%);
   text-align: center;
 }
@@ -2526,11 +2574,16 @@ body:has([data-landing]) main {
   mask-image: linear-gradient(to bottom, transparent 0%, #000 20%);
   pointer-events: none;
 }
+/* Desde el 2026-12-10 va la palabra sola, sin los adornos del filete
+   (Julieta: "sin el filete"). El dibujo `marca` de Filete.tsx recorta justo
+   sobre la letra: el relieve se sale de la caja, por eso `overflow: visible`
+   y un ancho menor que deja lugar a los costados. */
 .landing-firma-palabra {
   position: relative;
   z-index: 1;
   display: block;
-  width: min(520px, 84%);
+  overflow: visible;
+  width: min(400px, 62%);
   height: auto;
   margin: 0 auto;
 }
@@ -2732,7 +2785,8 @@ body:has([data-landing]) main {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 12px;
-  font-family: var(--font-brocha), "Trebuchet MS", sans-serif;
+  font-family: var(--font-cartel), "Arial Narrow", Arial, sans-serif;
+  letter-spacing: 0.01em;
   font-size: clamp(1.7rem, 3.6vw, 2.3rem);
   font-weight: 400;
   font-synthesis-weight: none;
@@ -2835,7 +2889,8 @@ body:has([data-landing]) main {
   color: #c9d5de;
 }
 .landing-tiza-nombre {
-  font-family: var(--font-brocha), "Trebuchet MS", sans-serif;
+  font-family: var(--font-cartel), "Arial Narrow", Arial, sans-serif;
+  letter-spacing: 0.02em;
   font-size: 2.7rem;
   line-height: 1;
   text-transform: uppercase;
@@ -2930,7 +2985,8 @@ body:has([data-landing]) main {
 @media (prefers-reduced-motion: reduce) {
   .landing-palabra b,
   .landing-imprime .landing-comanda,
-  .landing-imprime .landing-cinta-svg,
+  .landing-imprime .landing-comanda-cuelga,
+  .landing-imprime .landing-cinta,
   .landing-imprime .landing-impresora-luz {
     animation: none;
   }
