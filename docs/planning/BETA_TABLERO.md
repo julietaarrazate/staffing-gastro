@@ -837,8 +837,14 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
   automáticas de seguridad siguen apagadas. Primer resultado: 4 alertas, todas
   en `marketing/remotion/package-lock.json` (la herramienta de los videos, que
   no se despliega); `frontend/` ya tiene esas versiones corregidas.
-- [ ] Subir `cross-spawn` y `ws` en `marketing/remotion` para cerrar esas 4
-  alertas.
+- [x] `cross-spawn` y `ws` subidos en `marketing/remotion` (2026-12-10):
+  `cross-spawn` 7.1.2 y, para `ws` 8.23.0, Remotion de 4.0.545 a 4.0.549.
+  `npm audit` da 0; los tipos pasan y un video de prueba sigue saliendo
+  igual. Las alertas se cierran solas al llegar a `main`.
+- [x] Dependabot deja de proponer eslint 10 (regla en
+  `.github/dependabot.yml`, 2026-12-10): tres complementos del frontend
+  todavía no lo aceptan. El PR #695 quedó cerrado. Sacar la regla cuando lo
+  acepten.
 - [x] Versión mínima de TLS de `oido.com.ar` en Cloudflare subida de 1.0 a
   1.2 (2026-12-10).
 - [ ] El cobro sigue apagado: los comercios fundadores no pagan hasta el 28/2
