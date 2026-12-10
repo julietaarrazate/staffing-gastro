@@ -795,7 +795,7 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
   **Mirado el 2026-12-10:** desde el 1/12 hubo 7 corridas (#6 a #12), las 7
   en verde; la última, el 9/12; las rojas #3 a #5 son del 28 al 30/11, con
   el cupo agotado. **No es diaria de verdad:** está programada a las 03:17 de
-  Argentina y GitHub la arranca entre 1 y 15 horas tarde; en diez días se
+  Argentina y GitHub la arranca entre 1 y 20 horas tarde; en diez días se
   salteó dos (las del 2/12 y el 7/12), sin avisar. Falta: un segundo horario
   en el mismo archivo (`respaldo.yml`) para que un salteo no deje un día sin
   copia, y ensayar una restauración con esa copia. Ojo: `staffing-gastro` usa unos 23.000 minutos por mes, gratis por
