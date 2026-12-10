@@ -151,7 +151,10 @@ Buenos Aires, el papel de la comanda y el filete de los carteles de bodegón.
    panel de la comanda y el plan del medio, y **noche azul** para «Turnos
    cerca tuyo» (ahí se le habla a quien trabaja). El resto, blanco. El mapa
    va en celeste, no en beige. El ámbar queda sólo en la palabra que cambia
-   del inicio.
+   del inicio y, desde el 2026-12-10, en el botón principal del cierre (uno
+   por pantalla). Ese día la landing cambió la brocha por Anton
+   ([`typography.md`](./typography.md)) y el final dejó los adornos del
+   filete: va la palabra «oído» sola, con su relieve.
 
 **Foco: un solo indicador por elemento.** El contorno global de
 `globals.css` (`:focus-visible`, 2px, `--focus-ring`: azul de marca en claro,

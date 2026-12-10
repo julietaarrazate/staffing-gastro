@@ -1636,15 +1636,16 @@ body:has([data-landing]) main {
   color: var(--color-ink);
   text-wrap: balance;
 }
-/* La brocha, sólo donde habría un cartel pintado: el título del inicio, el
-   cierre y los nombres de la carta. En mayúsculas y en el azul de la marca. */
+/* La letra de cartel (Anton desde el 2026-12-10; antes la brocha), sólo
+   donde habría un cartel pintado: el título del inicio, el cierre y los
+   nombres de la carta. En mayúsculas y en el azul de la marca. */
 .landing-cartel {
-  font-family: var(--font-brocha), "Trebuchet MS", sans-serif;
+  font-family: var(--font-cartel), "Arial Narrow", Arial, sans-serif;
   font-weight: 400;
   font-synthesis-weight: none;
   text-transform: uppercase;
-  line-height: 1.02;
-  letter-spacing: 0;
+  line-height: 1;
+  letter-spacing: 0.01em;
   color: var(--l-hondo);
   text-wrap: balance;
 }
@@ -1715,8 +1716,22 @@ body:has([data-landing]) main {
      mitad de arriba, `.landing-firma` la de abajo. */
   margin: 0 var(--l-margen);
   border-radius: var(--l-panel) var(--l-panel) 0 0;
+  /* Un cielo algo más intenso sólo en este panel (2026-12-10): el cierre es
+     el único lugar donde el botón principal va en ámbar. */
+  --l-cielo-1: #5ba8e0;
+  --l-cielo-2: #84c0ec;
   background: linear-gradient(180deg, var(--l-cielo-1) 0%, var(--l-cielo-2) 100%);
   padding-bottom: clamp(20px, 3vw, 40px);
+}
+/* El botón principal del cierre, en ámbar con letra tinta (6,3 de contraste).
+   Es el único ámbar de esa pantalla. */
+.landing-btn-ambar {
+  background: var(--l-ambar-cierre, #d97706);
+  color: #111111;
+}
+.landing-btn-ambar .landing-btn-flecha {
+  background: #111111;
+  color: #ffffff;
 }
 
 /* Botones de la landing, con la flecha en un círculo. Desde el 2026-11-18
@@ -2510,6 +2525,7 @@ body:has([data-landing]) main {
   margin: 0 var(--l-margen) max(var(--l-margen), env(safe-area-inset-bottom, 0px));
   border-radius: 0 0 var(--l-panel) var(--l-panel);
   padding: clamp(20px, 4vw, 48px) max(16px, env(safe-area-inset-right, 0px)) 22px max(16px, env(safe-area-inset-left, 0px));
+  --l-cielo-2: #84c0ec;
   background: linear-gradient(180deg, var(--l-cielo-2) 0%, var(--l-cielo-3) 50%, var(--l-cielo-4) 100%);
   text-align: center;
 }
@@ -2526,11 +2542,16 @@ body:has([data-landing]) main {
   mask-image: linear-gradient(to bottom, transparent 0%, #000 20%);
   pointer-events: none;
 }
+/* Desde el 2026-12-10 va la palabra sola, sin los adornos del filete
+   (Julieta: "sin el filete"). El dibujo `marca` de Filete.tsx recorta justo
+   sobre la letra: el relieve se sale de la caja, por eso `overflow: visible`
+   y un ancho menor que deja lugar a los costados. */
 .landing-firma-palabra {
   position: relative;
   z-index: 1;
   display: block;
-  width: min(520px, 84%);
+  overflow: visible;
+  width: min(400px, 62%);
   height: auto;
   margin: 0 auto;
 }
@@ -2732,7 +2753,8 @@ body:has([data-landing]) main {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 12px;
-  font-family: var(--font-brocha), "Trebuchet MS", sans-serif;
+  font-family: var(--font-cartel), "Arial Narrow", Arial, sans-serif;
+  letter-spacing: 0.01em;
   font-size: clamp(1.7rem, 3.6vw, 2.3rem);
   font-weight: 400;
   font-synthesis-weight: none;
@@ -2835,7 +2857,8 @@ body:has([data-landing]) main {
   color: #c9d5de;
 }
 .landing-tiza-nombre {
-  font-family: var(--font-brocha), "Trebuchet MS", sans-serif;
+  font-family: var(--font-cartel), "Arial Narrow", Arial, sans-serif;
+  letter-spacing: 0.02em;
   font-size: 2.7rem;
   line-height: 1;
   text-transform: uppercase;
