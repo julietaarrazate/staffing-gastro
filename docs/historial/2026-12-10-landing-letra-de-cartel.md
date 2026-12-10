@@ -1,4 +1,4 @@
-# La landing cambia la brocha por una letra de cartel y el cierre va sin filete
+# La landing cambia la brocha por una letra de cartel y el cierre va sin filete (#799)
 
 **Pedido:** Julieta (2026-12-10), mirando el cierre de la landing junto a una
 demo nueva: «en esos colores creo que quedaría mejor y con la nueva letra, sin
