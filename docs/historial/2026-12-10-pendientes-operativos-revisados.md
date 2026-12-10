@@ -20,6 +20,7 @@ y en [`STATUS.md`](../STATUS.md).
 - **Alertas de Dependabot: activadas.** Ya listan 4 alertas, todas en
   `marketing/remotion` (no se despliega); la app no está afectada.
 - **TLS mínimo 1.2** en Cloudflare para `oido.com.ar`.
+- **Search Console:** la cuenta personal quedó como segunda propietaria.
 - **AAIP:** requisitos de los dos trámites anotados en el tablero.
 - **Dominio de la API en Render:** sigue «Waiting for DNS»; `/health`
   responde 200 por `api.oido.com.ar` (comprobado desde la sesión).
@@ -29,5 +30,5 @@ informe de Claude in Chrome que pasó Julieta; lo de Sentry y el `/health` se
 comprobó además desde la sesión. Nada se marca como hecho si falta un paso.
 
 **Queda abierto:** rotar la clave de Gemini, ensayar una restauración con
-la copia diaria (distinta del ensayo en Neon), sumar la cuenta personal en Search Console,
+la copia diaria (distinta del ensayo en Neon), cargar el horario y verificar el perfil de empresa en Google,
 cerrar las 4 alertas de `marketing/remotion`, Render Starter el 20/12 y vaciar `GUEST_ACCESS_PIN` el día que abre.

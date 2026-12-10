@@ -883,7 +883,8 @@ servidor con un solo `h1`).
 - [x] `oido.com.ar` dado de alta en Google Search Console como propiedad de
   dominio, con la cuenta de Oído; mapa del sitio enviado y leído (5 páginas) e
   indexación de la portada pedida (2026-11-27).
-- [ ] Sumar la cuenta personal como segunda propietaria en Search Console.
+- [x] Cuenta personal sumada como segunda propietaria en Search Console
+  (2026-12-10); la cuenta de Oído sigue como propietaria verificada.
 - [x] Perfil de empresa en Google creado con la cuenta de Oído (2026-11-27):
   categorías «Compañía de software» y «Reclutador» (ninguna con «agencia» ni
   «temporal»: Oído no es empleador), sin dirección ni teléfono públicos, zona
