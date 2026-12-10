@@ -338,6 +338,9 @@ test("G11 · con el tope exigido: todo como siempre", async ({ page }) => {
 test("G11 · «Pagado hasta» se vuelve a pedir al volver a la pestaña, sin esqueleto", async ({ page }) => {
   await mockAuthAndSession(page);
   await mockPlans(page);
+  // Reloj fijo antes del vencimiento: la tarjeta compara «pagado hasta» con la
+  // hora del navegador y, una vez pasada la fecha, dice «Venció el…».
+  await page.clock.setFixedTime(new Date("2026-12-01T12:00:00-03:00"));
   let pagadoHasta = "2026-12-10T12:00:00Z";
   await page.route("**/api/v1/subscription", (route) =>
     route.fulfill(opcionesDeContrato("suscripcion_comercio", {

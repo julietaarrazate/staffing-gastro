@@ -43,3 +43,12 @@ Analytics en el panel con el sitio publicado.
 
 **Queda abierto:** activar Web Analytics para `oido.com.ar` en Cloudflare y
 comprobarlo en producción (ítem en el tablero, Etapa 6).
+
+## Prueba que venció el mismo día
+
+La corrida de E2E del PR falló en `e2e/subscription.spec.ts` («Pagado hasta» se
+vuelve a pedir al volver a la pestaña). No era por este cambio: la prueba usaba
+`paid_until = 2026-12-10T12:00Z` sin fijar el reloj, y pasada esa hora la
+tarjeta dice «Venció el…» en vez de «Pagado hasta el…». Se le fijó el reloj
+(`page.clock.setFixedTime`), como ya hacen otras pruebas. Con la versión
+original falla; con el reloj fijo pasan las 14 de ese archivo.
