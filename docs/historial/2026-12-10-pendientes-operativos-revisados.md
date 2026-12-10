@@ -14,6 +14,9 @@ y en [`STATUS.md`](../STATUS.md).
   de Gemini sigue abierta.
 - **Copia diaria:** 7 corridas en verde desde el 1/12, la última el 9/12; sin
   corrida el 7/12. Sigue abierto el ensayo de restauración con esa copia.
+- **Restauración en Neon: ensayada.** Rama nueva a un punto de 3 horas
+  antes; los conteos de `users` y `shifts` coinciden con la principal
+  (comparado desde la sesión con el conector de Neon). Queda cerrado.
 - **AAIP:** requisitos de los dos trámites anotados en el tablero.
 - **Dominio de la API en Render:** sigue «Waiting for DNS»; `/health`
   responde 200 por `api.oido.com.ar` (comprobado desde la sesión).
@@ -22,7 +25,7 @@ y en [`STATUS.md`](../STATUS.md).
 informe de Claude in Chrome que pasó Julieta; lo de Sentry y el `/health` se
 comprobó además desde la sesión. Nada se marca como hecho si falta un paso.
 
-**Queda abierto:** rotar la clave de Gemini, el ensayo de restauración en
-Neon (plan acordado, en curso), sumar la cuenta personal en Search Console,
+**Queda abierto:** rotar la clave de Gemini, ensayar una restauración con
+la copia diaria (distinta del ensayo en Neon), sumar la cuenta personal en Search Console,
 activar las alertas de Dependabot, subir el TLS mínimo a 1.2 en Cloudflare,
 Render Starter el 20/12 y vaciar `GUEST_ACCESS_PIN` el día que abre.

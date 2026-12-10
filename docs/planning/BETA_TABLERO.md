@@ -771,7 +771,10 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
   2026-12-10: el issue no existe y no hay ninguno con `generativelanguage`).
   El único que nombra a Gemini es `STAFFYA-BACKEND-P` (una respuesta cortada
   el 20/11, manejada, sin clave a la vista).
-- [ ] Un restore de Neon ensayado. Mirado el 2026-11-27: la base de
+- [x] Un restore de Neon ensayado (2026-12-10): rama `ensayo-restauracion`
+  tomada de la principal a un punto de 3 horas antes (14:00 de Argentina);
+  `users` 13 y `shifts` 9, iguales a la principal en ese momento. Sólo
+  lecturas; la rama de ensayo se borra al terminar. Mirado el 2026-11-27: la base de
   producción es el proyecto `staffya-us-east` (organización personal; la
   organización «Vercel: …» está vacía, la creó la integración). El plan es
   el gratuito y **el historial para restaurar es de 6 horas**: el ensayo va
