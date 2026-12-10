@@ -12,19 +12,23 @@ paga (Saans, que mostraba el style-guide) se descartó por decisión de Julieta.
 | **Inter** | Texto, botones, inputs **y encabezados de sección** ("Cerca tuyo", "Sobre el puesto") | `--font-inter` → `font-sans` |
 | **DM Mono** | Datos y eyebrows en mayúscula (métricas, rótulos) | `--font-dm-mono` → `font-mono` |
 
-## La landing: letra mixta (2026-11-18)
+## La landing: letra de cartel (2026-12-10; antes letra mixta, 2026-11-18)
 
 Decisión de Julieta sobre la prueba híbrida
 ([`direccion-relieve.md`](./direccion-relieve.md)). La landing ya **no usa
-Young Serif ni DM Mono**. Sus tres letras se cargan sólo ahí
+Young Serif ni DM Mono**. Sus letras se cargan sólo ahí
 (`frontend/components/landing/letras.ts`), no en el layout raíz:
 
 | Familia | Dónde | Variable / clase |
 |---|---|---|
-| **Anton** («cartel»; desde el 2026-12-10, antes la brocha Sedgwick Ave Display) | Sólo donde habría un cartel pintado: el título del inicio, el del cierre y los nombres de la carta (y el plan en la pizarra). Siempre en mayúsculas | `--font-cartel` → `.landing-cartel` |
-| **Abril Fatface** | Títulos de sección. Es la hermana derecha de la Shrikhand del «oído». Un solo peso | `--font-abril` → `.landing-h2` |
+| **Anton** («cartel»; desde el 2026-12-10, antes la brocha Sedgwick Ave Display) | Todos los títulos: el del inicio, los de sección, el del cierre y los nombres de la carta (y el plan en la pizarra). Siempre en mayúsculas | `--font-cartel` → `.landing-cartel`, `.landing-h2` |
 | **Mansalva** | Lo anotado a mano: «sugerencia de la casa», la tiza de la pizarra. En azul hondo sobre papel | `--font-mano` → `.landing-mano` |
 | **Inter** | Todo el texto, los precios y las preguntas | `font-sans` |
+
+Hasta el 2026-12-10 los títulos de sección iban en **Abril Fatface** (la
+«letra mixta»). Julieta, ese día, sobre «Alguien libre, a pocas cuadras» y
+«Sin comisión por turno»: esa fuente «ya no va más». Pasaron a Anton y la
+Abril Fatface dejó de cargarse.
 
 La brocha no iba con barras ni signos raros («Mozo/a» se leía «MOZOIA»): en la
 landing ya no se usa (Julieta, 2026-12-10: «cambiaría la brocha de toda la

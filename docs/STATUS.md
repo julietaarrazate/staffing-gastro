@@ -235,7 +235,10 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
    2026-12-10 la brocha de la landing pasa a una letra de cartel (Anton) y
    el final va con la palabra «oído» sola, sin los adornos del filete
    ([historial](./historial/2026-12-10-landing-letra-de-cartel.md)); la app
-   sigue con la brocha. **La app va
+   sigue con la brocha. Ese mismo día los títulos de sección dejaron la
+   Abril Fatface y pasaron a la misma letra de cartel
+   ([historial](./historial/2026-12-10-landing-titulos-en-letra-de-cartel.md)).
+   **La app va
    pantalla por pantalla**, un PR cada una, sin tocar la lógica (Julieta,
    2026-11-18). Hecho: el Inicio del trabajador
    ([historial](./historial/2026-11-18-inicio-trabajador-relieve.md)) y el

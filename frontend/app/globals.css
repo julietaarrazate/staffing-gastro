@@ -1625,20 +1625,27 @@ body:has([data-landing]) main {
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
 }
-/* Letra mixta (Julieta, 2026-11-18; components/landing/letras.ts). Los
-   títulos de sección van en Abril Fatface, la hermana derecha de la Shrikhand
-   del «oído». Un solo peso: sin negrita sintética. */
+/* Los títulos de sección van en la letra de cartel, como el inicio y el
+   cierre (Julieta, 2026-12-10: la Abril Fatface de la letra mixta «ya no va
+   más»). En mayúsculas y en el azul de la marca; sobre la noche, claros. */
 .landing-h2 {
-  max-width: 16ch;
+  max-width: 15ch;
   margin-inline: auto;
-  font-family: var(--font-abril), Georgia, serif;
+  font-family: var(--font-cartel), "Arial Narrow", Arial, sans-serif;
   font-weight: 400;
   font-synthesis-weight: none;
-  font-size: clamp(2.3rem, 4.8vw, 3.9rem);
-  line-height: 1.04;
-  letter-spacing: -0.01em;
-  color: var(--color-ink);
+  font-size: clamp(2.9rem, 6vw, 4.8rem);
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: var(--l-hondo);
   text-wrap: balance;
+}
+/* A 320 px «CUANDO QUIERAS» y «ALGUIEN LIBRE,» quedaban al ras del borde. */
+@media (max-width: 359px) {
+  .landing-h2 {
+    font-size: 2.5rem;
+  }
 }
 /* La letra de cartel (Anton desde el 2026-12-10; antes la brocha), sólo
    donde habría un cartel pintado: el título del inicio, el cierre y los
@@ -1696,8 +1703,11 @@ body:has([data-landing]) main {
   }
   .landing-sec-dos .landing-h2 {
     grid-column: 1;
-    max-width: 14ch;
+    /* En la columna, un poco más chico: a 6vw «A POCAS CUADRAS» (que no
+       corta) se salía de la columna y se arrimaba al mapa. */
+    max-width: 100%;
     margin: 0;
+    font-size: clamp(3rem, 4.9vw, 4.4rem);
   }
   .landing-sec-dos .landing-sec-cosa {
     grid-column: 2;
