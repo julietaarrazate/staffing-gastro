@@ -834,7 +834,9 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
   verificación.
 - [x] Alertas de Dependabot activadas en el repositorio (2026-12-10; antes
   GitHub no avisaba de vulnerabilidades conocidas). Las actualizaciones
-  automáticas de seguridad siguen apagadas. Primer resultado: 4 alertas, todas
+  automáticas de seguridad («Dependabot security updates») quedaron
+  prendidas el mismo día desde el panel: cada alerta con parche abre su PR,
+  que no se fusiona solo. Primer resultado: 4 alertas, todas
   en `marketing/remotion/package-lock.json` (la herramienta de los videos, que
   no se despliega); `frontend/` ya tiene esas versiones corregidas.
 - [x] `cross-spawn` y `ws` subidos en `marketing/remotion` (2026-12-10):
@@ -901,8 +903,8 @@ servidor con un solo `h1`).
   (2026-12-10); la cuenta de Oído sigue como propietaria verificada.
 - [ ] Medición de visitas desde el día uno (pedido de Julieta, 2026-12-10):
   Cloudflare Web Analytics, gratis y sin cookies. El código ya lo permite
-  (CSP, `/privacidad` y versión de términos `2026-12-10-1`). Falta, después
-  de publicar: activar Web Analytics para `oido.com.ar` en el panel de
+  (CSP, `/privacidad` y versión de términos `2026-12-10-1`) y está publicado
+  (#814, 2026-12-10). Falta: activar Web Analytics para `oido.com.ar` en el panel de
   Cloudflare y comprobar en producción que el script aparece y no hay
   errores en la consola; si no aparece, cargar `NEXT_PUBLIC_CF_ANALYTICS_TOKEN`
   en el build. La descripción del sitio pasó a 146 caracteres (LinkedIn
