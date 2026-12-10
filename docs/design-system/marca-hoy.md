@@ -23,7 +23,9 @@
 
 **Celeste y blanco con un solo ámbar**, porteña y gastronómica: el cielo de
 Buenos Aires, el papel de la comanda y el filete de los carteles de bodegón.
-(El rojo y el rosa existen sólo en las flores del filete: regla 3.)
+(El rojo y el rosa existen sólo en las flores del filete y, desde el
+2026-12-10, el rojo también en la cinta «¡Oído!» de la comanda de la landing:
+regla 3.)
 
 ## Reglas
 
@@ -73,7 +75,9 @@ Buenos Aires, el papel de la comanda y el filete de los carteles de bodegón.
      `Logo sobreCielo`, desde el 2026-11-28) va **en crema**, la cara de la
      letra fileteada (`#FFF9DC` → `#F2DC9A`), con borde y relieve azul hondo
      (`.marca-crema`), sin adornos y a 44 (41 px de letra);
-   - `cinta` («¡Oído!»): la comanda.
+   - `cinta` («¡Oído!»): la comanda de la app. En la landing, desde el
+     2026-12-10, la comanda lleva una cinta roja lisa con «¡Oído!» en crema
+     (`.landing-cinta`), sin volutas ni guarda.
    **Los adornos tienen cuerpo** (Julieta, 2026-11-18: los de línea fina
    dorada «quedaron demasiado finos»; eligió sobre una prueba con tres
    cargas, https://claude.ai/artifact/TYzBvehuyCPXNM7pNhrh6R, y pidió más
@@ -92,7 +96,9 @@ Buenos Aires, el papel de la comanda y el filete de los carteles de bodegón.
      rulos dorados arriba.
    **El rojo y el rosa viven sólo adentro del filete**, en las flores, igual
    que el crema vive sólo adentro de la letra: no son colores de la interfaz
-   y el ámbar sigue siendo el único acento de las pantallas. **La letra no
+   y el ámbar sigue siendo el único acento de las pantallas. La única
+   excepción es la cinta roja de la comanda de la landing (Julieta,
+   2026-12-10). **La letra no
    cambió**: crema con relieve azul hondo (el relieve rojo se probó y se
    descartó: compite con las flores y obliga a rehacer el ícono y la cinta).
    El dibujo no se toca a mano: lo escribe
@@ -148,7 +154,9 @@ Buenos Aires, el papel de la comanda y el filete de los carteles de bodegón.
 8. **La landing usa tres superficies con borde claro, sin degradés que se
    lavan** (2026-11-13), en paneles con margen y esquinas redondas:
    **cielo pleno** con nubes para abrir y cerrar, **celeste plano** para el
-   panel de la comanda y el plan del medio, y **noche azul** para «Turnos
+   plan del medio (y, hasta el 2026-12-10, el panel de la comanda, que desde
+   ese día va sobre el cielo intenso del cierre, con el título en Anton
+   blanco con relieve azul hondo), y **noche azul** para «Turnos
    cerca tuyo» (ahí se le habla a quien trabaja). El resto, blanco. El mapa
    va en celeste, no en beige. El ámbar queda sólo en la palabra que cambia
    del inicio y, desde el 2026-12-10, en el botón principal del cierre (uno

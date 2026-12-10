@@ -103,7 +103,7 @@ test("la comanda lee el pedido escrito como se habla", async ({ page }) => {
   await campo.click();
   await campo.fill("dos bartenders el sábado de 20 a 3, 80 mil");
   await comanda.getByRole("button", { name: "Pedir" }).click();
-  await expect(comanda.locator("dd")).toHaveText(["2 × Bartender", "Sábado 20:00 – 03:00", "$80.000"]);
+  await expect(comanda.locator("dd")).toHaveText(["2 × Bartender", "Sábado · 20:00 – 03:00", "$80.000"]);
   // Sin puesto no imprime: pide que lo diga.
   await campo.fill("hola, necesito alguien");
   await campo.press("Enter");
