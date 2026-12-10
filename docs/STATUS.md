@@ -413,11 +413,6 @@ Revisado contra el código y los PRs el 2026-10-03.
    por prioridad"). Un PR por tema; al cerrar uno, borrarlo de esta lista.
    Origen en
    [`historial/2026-10-20-revision-seguridad-clave-gemini.md`](./historial/2026-10-20-revision-seguridad-clave-gemini.md).
-   - **Clave de Gemini en Sentry y token del WebSocket en los logs:** el
-     código ya no manda la clave en la URL, Sentry filtra secretos y los logs
-     de uvicorn tapan `?token=`. Falta lo de Julieta: rotar la clave (ver
-     "Pendiente de Julieta"). `STAFFYA-BACKEND-7` ya no figura en Sentry
-     (mirado el 2026-12-10).
    - **Media — cuota de Gemini:** tope global diario además del de usuario,
      y email verificado para usar la IA (`modules/assistant/api/routes.py`,
      `modules/shift/api/routes.py`).
@@ -510,10 +505,6 @@ pasaron y no hay que reintroducir: [`BUGS.md`](./BUGS.md).
   `oido-frontend` → Settings → Build, activar los builds de ramas que no son
   de producción con el comando `npx wrangler preview`
   ([`DEPLOY.md`](./reference/DEPLOY.md), "Vistas previas por PR").
-- **Rotar la clave de Gemini** (estuvo expuesta en Sentry): clave nueva en
-  Google AI Studio, borrar la vieja y cargarla en Render (`GEMINI_API_KEY`).
-  El error `STAFFYA-BACKEND-7` ya no figura en Sentry (mirado el 2026-12-10).
-  Ver ítem 13.
 - **Documentos de identidad (ADR-0021), después del merge:** cargar
   `CLOUDINARY_CLOUD_NAME` en Render (mismo valor que el de Vercel; sin ella
   tampoco se borran los documentos al decidir) y correr una vez

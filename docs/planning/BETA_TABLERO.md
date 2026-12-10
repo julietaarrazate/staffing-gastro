@@ -765,8 +765,13 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
 - [x] Verificación en dos pasos de la cuenta admin activada (Julieta,
   2026-11-26). Confirmar que los códigos de recuperación están guardados
   fuera del celular.
-- [ ] Clave de Gemini rotada (la crea y la carga Julieta en Render; después
-  se borra la vieja en AI Studio).
+- [x] Clave de Gemini rotada: ya estaba hecha desde el 2026-10-22
+  (comprobado el 2026-12-10, no hizo falta crear otra). En AI Studio la única
+  clave del proyecto `staffya` es del 22/10, posterior a la exposición del
+  20/10; ese día hay dos despliegues manuales de Julieta en Render; y el uso
+  de esa clave (18, 19, 20 y 27/11) incluye el pedido de producción del 20/11
+  que quedó en Sentry como `STAFFYA-BACKEND-P`. No queda ninguna clave
+  anterior al 22/10 en esa cuenta.
 - [x] El error viejo `STAFFYA-BACKEND-7` ya no está en Sentry (mirado el
   2026-12-10: el issue no existe y no hay ninguno con `generativelanguage`).
   El único que nombra a Gemini es `STAFFYA-BACKEND-P` (una respuesta cortada
