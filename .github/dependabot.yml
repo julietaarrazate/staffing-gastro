@@ -29,6 +29,14 @@ updates:
       # ítem 5 («Pasar del todo a TypeScript 7»).
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # `eslint` queda en 9: `eslint-plugin-jsx-a11y`, `eslint-plugin-react` y
+      # `eslint-plugin-import` (los dos últimos llegan con `eslint-config-next`)
+      # todavía no aceptan la 10 (mirado el 2026-12-10: 6.10.2, 7.37.5 y
+      # 2.32.0 piden eslint ^9). El PR automático a la 10 rompía CI (#695).
+      # Sólo frena las versiones mayores; las alertas de seguridad siguen
+      # llegando. Sacar cuando los tres acepten eslint 10.
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
