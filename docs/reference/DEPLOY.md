@@ -156,6 +156,9 @@ Etapas y resultados en
   `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`,
   `NEXT_PUBLIC_GOOGLE_CLIENT_ID` y `NEXT_PUBLIC_SENTRY_DSN`. Van en
   *Build variables*, no en las de runtime: Next las incrusta al compilar.
+  Opcional: `NEXT_PUBLIC_CF_ANALYTICS_TOKEN` (la etiqueta del sitio en
+  Cloudflare Web Analytics), sólo si la inyección automática no llega a las
+  páginas; con las dos a la vez las visitas se cuentan doble.
 - **Para que el login ande ahí**, la dirección tiene que estar en:
   - `CORS_ORIGINS` (en `render.yaml`, valor fijo, y en el dashboard);
   - los hostnames del widget de Turnstile;

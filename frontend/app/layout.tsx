@@ -15,6 +15,7 @@ import { AvisosProvider } from "@/lib/avisos";
 import ImpersonationBanner from "@/components/ImpersonationBanner";
 import CapturaOrigen from "@/components/CapturaOrigen";
 import ActualizadorVersion from "@/components/ActualizadorVersion";
+import MedicionVisitas from "@/components/MedicionVisitas";
 import { SITE_URL } from "@/lib/site";
 import { OG_ALT, OG_IMAGE_URL, OG_SQUARE } from "@/lib/og";
 
@@ -60,7 +61,7 @@ const dmMono = DM_Mono({
 
 const TAGLINE = "Personal gastronómico, ya.";
 const DESCRIPTION =
-  "Publicás un turno y en minutos tenés candidatos rankeados por cercanía y reputación.";
+  "Oído conecta comercios gastronómicos con personal disponible: publicás un turno y en minutos tenés candidatos rankeados por cercanía y reputación.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -169,6 +170,7 @@ export default function RootLayout({
             </ToastProvider>
           </AuthProvider>
         </ThemeProvider>
+        <MedicionVisitas />
       </body>
     </html>
   );
