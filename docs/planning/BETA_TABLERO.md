@@ -891,7 +891,8 @@ servidor con un solo `h1`).
   CABA, logo y portada subidos.
 - [ ] Verificar ese perfil: Google pide un video o una videollamada desde el
   celular. Hasta entonces no es visible. No bloquea la beta.
-- [ ] Cargar el horario «Abierto las 24 horas» en el perfil.
+- [x] Horario «Abierto las 24 horas», los 7 días, cargado en el perfil
+  (2026-12-10). No se ve en Búsqueda ni en Maps hasta verificar el perfil.
 - [ ] Probar una página de turno abierto en la prueba de resultados
   enriquecidos de Google (pide un turno publicado en ese momento).
 - [x] Los turnos abiertos van al mapa del sitio: **sí** (Julieta,
