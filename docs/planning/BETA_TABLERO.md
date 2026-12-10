@@ -765,8 +765,13 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
 - [x] Verificación en dos pasos de la cuenta admin activada (Julieta,
   2026-11-26). Confirmar que los códigos de recuperación están guardados
   fuera del celular.
-- [ ] Clave de Gemini rotada (la crea y la carga Julieta en Render; después
-  se borra la vieja en AI Studio).
+- [x] Clave de Gemini rotada: ya estaba hecha desde el 2026-10-22
+  (comprobado el 2026-12-10, no hizo falta crear otra). En AI Studio la única
+  clave del proyecto `staffya` es del 22/10, posterior a la exposición del
+  20/10; ese día hay dos despliegues manuales de Julieta en Render; y el uso
+  de esa clave (18, 19, 20 y 27/11) incluye el pedido de producción del 20/11
+  que quedó en Sentry como `STAFFYA-BACKEND-P`. No queda ninguna clave
+  anterior al 22/10 en esa cuenta.
 - [x] El error viejo `STAFFYA-BACKEND-7` ya no está en Sentry (mirado el
   2026-12-10: el issue no existe y no hay ninguno con `generativelanguage`).
   El único que nombra a Gemini es `STAFFYA-BACKEND-P` (una respuesta cortada
@@ -788,9 +793,12 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
   se agotó (lo gastó otro repositorio que fue privado parte del mes) y el
   límite de gasto está en $0. Desde diciembre gasta unos 30 minutos de 2.000.
   **Mirado el 2026-12-10:** desde el 1/12 hubo 7 corridas (#6 a #12), las 7
-  en verde; la última, el 9/12. No hubo corrida el 7/12 (las programadas de
-  GitHub a veces se saltean); las rojas #3 a #5 son del 28 al 30/11, con el
-  cupo agotado. Falta: ensayar una restauración con esa copia. Ojo: `staffing-gastro` usa unos 23.000 minutos por mes, gratis por
+  en verde; la última, el 9/12; las rojas #3 a #5 son del 28 al 30/11, con
+  el cupo agotado. **No es diaria de verdad:** está programada a las 03:17 de
+  Argentina y GitHub la arranca entre 1 y 20 horas tarde; en diez días se
+  salteó dos (las del 2/12 y el 7/12), sin avisar. Falta: un segundo horario
+  en el mismo archivo (`respaldo.yml`) para que un salteo no deje un día sin
+  copia, y ensayar una restauración con esa copia. Ojo: `staffing-gastro` usa unos 23.000 minutos por mes, gratis por
   ser público; si alguna vez se hace privado, eso pasa a cobrarse.
 - [ ] Base inscripta en el Registro Nacional de Bases de Datos (AAIP) y la
   consulta legal hecha (pestaña «Lanzamiento de beta» del plan).
