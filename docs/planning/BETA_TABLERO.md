@@ -765,7 +765,12 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
 - [x] Verificación en dos pasos de la cuenta admin activada (Julieta,
   2026-11-26). Confirmar que los códigos de recuperación están guardados
   fuera del celular.
-- [ ] Clave de Gemini rotada y el error viejo borrado de Sentry.
+- [ ] Clave de Gemini rotada (la crea y la carga Julieta en Render; después
+  se borra la vieja en AI Studio).
+- [x] El error viejo `STAFFYA-BACKEND-7` ya no está en Sentry (mirado el
+  2026-12-10: el issue no existe y no hay ninguno con `generativelanguage`).
+  El único que nombra a Gemini es `STAFFYA-BACKEND-P` (una respuesta cortada
+  el 20/11, manejada, sin clave a la vista).
 - [ ] Un restore de Neon ensayado. Mirado el 2026-11-27: la base de
   producción es el proyecto `staffya-us-east` (organización personal; la
   organización «Vercel: …» está vacía, la creó la integración). El plan es
@@ -779,11 +784,20 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
   1/12:** el cupo de minutos de GitHub para repositorios privados de noviembre
   se agotó (lo gastó otro repositorio que fue privado parte del mes) y el
   límite de gasto está en $0. Desde diciembre gasta unos 30 minutos de 2.000.
-  Falta: ver la corrida del 1/12 en verde y ensayar una restauración con esa
-  copia. Ojo: `staffing-gastro` usa unos 23.000 minutos por mes, gratis por
+  **Mirado el 2026-12-10:** desde el 1/12 hubo 7 corridas (#6 a #12), las 7
+  en verde; la última, el 9/12. No hubo corrida el 7/12 (las programadas de
+  GitHub a veces se saltean); las rojas #3 a #5 son del 28 al 30/11, con el
+  cupo agotado. Falta: ensayar una restauración con esa copia. Ojo: `staffing-gastro` usa unos 23.000 minutos por mes, gratis por
   ser público; si alguna vez se hace privado, eso pasa a cobrarse.
 - [ ] Base inscripta en el Registro Nacional de Bases de Datos (AAIP) y la
   consulta legal hecha (pestaña «Lanzamiento de beta» del plan).
+  **Requisitos relevados el 2026-12-10** (sitio de la AAIP): son dos trámites
+  gratuitos y la inscripción no vence. Primero «Inscripción del Responsable»,
+  con clave fiscal nivel 2 (si es una sociedad, con estatuto o contrato
+  social); devuelve por mail un código de responsable. Después, en TAD,
+  «Inscripción de bases de datos privadas» con ese código; hay que declarar
+  los países a los que se exportan datos (la base y el servidor están fuera
+  del país). Falta hacer los dos trámites y la consulta legal.
 - [ ] Las pruebas de persona de arriba («Pruebas que tiene que hacer una
   persona»).
 - [x] Reconfirmación antes del turno: `RECONFIRMACION_ENABLED=true` en Render
@@ -803,8 +817,9 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
   frenan, no se cobran. El único repositorio privado con tareas es
   `oido-respaldos`.
 - [ ] En Render, `api.oido.com.ar` figura «Waiting for DNS» y su certificado
-  «Waiting for Verification» (visto el 2026-11-27). La API responde bien por
-  Cloudflare; falta confirmar que el certificado de origen no dependa de esa
+  «Waiting for Verification» (visto el 2026-11-27 y de nuevo el 2026-12-10,
+  sin cambios). La API responde bien por Cloudflare (`/health` 200 el
+  2026-12-10); falta confirmar que el certificado de origen no dependa de esa
   verificación.
 - [ ] El cobro sigue apagado: los comercios fundadores no pagan hasta el 28/2
   (STATUS, ítem 6).
