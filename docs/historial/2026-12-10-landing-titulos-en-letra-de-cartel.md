@@ -1,4 +1,4 @@
-# Los títulos de sección de la landing pasan a la letra de cartel
+# Los títulos de sección de la landing pasan a la letra de cartel (#800)
 
 **Pedido:** Julieta (2026-12-10), con #799 ya publicado: «lo que dice alguien
 cerca y sin comisión, esa [fuente] ya no va más». Vio el antes y el después
