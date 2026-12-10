@@ -84,6 +84,14 @@ const TURNSTILE = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
   ? " https://challenges.cloudflare.com"
   : "";
 
+// Cloudflare Web Analytics: cuenta visitas de forma agregada, sin cookies.
+// El script lo inyecta Cloudflare en el borde (y ahí reporta al mismo dominio,
+// que ya cubre 'self') o, si eso no alcanza, lo pone la app con
+// `NEXT_PUBLIC_CF_ANALYTICS_TOKEN` (`components/MedicionVisitas.tsx`), que
+// reporta a cloudflareinsights.com. Sin esto el navegador lo bloquea.
+const CF_ANALYTICS_SCRIPT = " https://static.cloudflareinsights.com";
+const CF_ANALYTICS_CONNECT = " https://cloudflareinsights.com";
+
 const CSP = [
   "default-src 'self'",
   "base-uri 'self'",
@@ -91,9 +99,9 @@ const CSP = [
   "object-src 'none'",
   "frame-ancestors 'none'",
   `frame-src https://accounts.google.com${TURNSTILE}`,
-  `script-src 'self' 'unsafe-inline' blob:${VERCEL_LIVE}${TURNSTILE} https://accounts.google.com`,
+  `script-src 'self' 'unsafe-inline' blob:${VERCEL_LIVE}${TURNSTILE}${CF_ANALYTICS_SCRIPT} https://accounts.google.com`,
   "style-src 'self' 'unsafe-inline'",
-  `connect-src 'self' ${API_ORIGIN} ${API_WS_ORIGIN} https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com https://nominatim.openstreetmap.org https://api.cloudinary.com${VERCEL_LIVE} https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io https://accounts.google.com`,
+  `connect-src 'self' ${API_ORIGIN} ${API_WS_ORIGIN} https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com https://nominatim.openstreetmap.org https://api.cloudinary.com${VERCEL_LIVE} https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io${CF_ANALYTICS_CONNECT} https://accounts.google.com`,
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   "worker-src 'self' blob:",

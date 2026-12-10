@@ -127,7 +127,8 @@ asignado del turno; en notificaciones, el propio usuario. Ver
   afecta a quien se postula a turnos distintos.
 - **Content-Security-Policy** (R1.3, `frontend/next.config.ts`, sólo en
   producción): restringe scripts/estilos/conexiones al propio origen + backend
-  + tiles vectoriales de CARTO (ADR-0001) + Cloudinary; sin `frame-ancestors`
+  + tiles vectoriales de CARTO (ADR-0001) + Cloudinary + el script de
+  medición de visitas de Cloudflare (sin cookies, 2026-12-10); sin `frame-ancestors`
   (mitiga XSS/clickjacking). Mitiga el impacto de un eventual XSS dado que los
   tokens viven en `localStorage` (ver brecha abajo).
 - **Verificación de email** (PRODUCTION_HARDENING.md): al registrarse con

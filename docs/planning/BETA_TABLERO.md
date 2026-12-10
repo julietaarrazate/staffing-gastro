@@ -899,6 +899,14 @@ servidor con un solo `h1`).
   indexación de la portada pedida (2026-11-27).
 - [x] Cuenta personal sumada como segunda propietaria en Search Console
   (2026-12-10); la cuenta de Oído sigue como propietaria verificada.
+- [ ] Medición de visitas desde el día uno (pedido de Julieta, 2026-12-10):
+  Cloudflare Web Analytics, gratis y sin cookies. El código ya lo permite
+  (CSP, `/privacidad` y versión de términos `2026-12-10-1`). Falta, después
+  de publicar: activar Web Analytics para `oido.com.ar` en el panel de
+  Cloudflare y comprobar en producción que el script aparece y no hay
+  errores en la consola; si no aparece, cargar `NEXT_PUBLIC_CF_ANALYTICS_TOKEN`
+  en el build. La descripción del sitio pasó a 146 caracteres (LinkedIn
+  avisaba que tenía menos de 100).
 - [x] Perfil de empresa en Google creado con la cuenta de Oído (2026-11-27):
   categorías «Compañía de software» y «Reclutador» (ninguna con «agencia» ni
   «temporal»: Oído no es empleador), sin dirección ni teléfono públicos, zona

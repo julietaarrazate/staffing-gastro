@@ -275,8 +275,9 @@ export default function PrivacidadPage() {
               <li>
                 Cloudflare: sirve la app web, el dominio y la conexión segura
                 con el servidor, la protección contra ataques y la
-                verificación anti-robots al entrar o registrarte (EE.UU. y red
-                global). Ve tu dirección IP y datos técnicos del navegador.
+                verificación anti-robots al entrar o registrarte, y la
+                medición de visitas (EE.UU. y red global). Ve tu dirección IP
+                y datos técnicos del navegador.
               </li>
               <li>Render: servidor de la app (EE.UU.).</li>
               <li>Neon: base de datos (EE.UU.).</li>
@@ -426,6 +427,12 @@ export default function PrivacidadPage() {
               llegaste por un enlace con código, ese código hasta que crees tu
               cuenta (como máximo 30 días). No usamos cookies de terceros, ni
               de publicidad, ni de seguimiento.
+            </p>
+            <p>
+              Para saber cuánta gente entra a Oído, qué páginas se ven y desde
+              dónde llegan usamos la medición de visitas de Cloudflare. Cuenta
+              las visitas en conjunto: no usa cookies, no guarda nada en tu
+              navegador y no arma un perfil tuyo.
             </p>
           </Section>
 
