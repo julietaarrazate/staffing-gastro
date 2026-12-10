@@ -824,6 +824,15 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
   sin cambios). La API responde bien por Cloudflare (`/health` 200 el
   2026-12-10); falta confirmar que el certificado de origen no dependa de esa
   verificación.
+- [x] Alertas de Dependabot activadas en el repositorio (2026-12-10; antes
+  GitHub no avisaba de vulnerabilidades conocidas). Las actualizaciones
+  automáticas de seguridad siguen apagadas. Primer resultado: 4 alertas, todas
+  en `marketing/remotion/package-lock.json` (la herramienta de los videos, que
+  no se despliega); `frontend/` ya tiene esas versiones corregidas.
+- [ ] Subir `cross-spawn` y `ws` en `marketing/remotion` para cerrar esas 4
+  alertas.
+- [x] Versión mínima de TLS de `oido.com.ar` en Cloudflare subida de 1.0 a
+  1.2 (2026-12-10).
 - [ ] El cobro sigue apagado: los comercios fundadores no pagan hasta el 28/2
   (STATUS, ítem 6).
 

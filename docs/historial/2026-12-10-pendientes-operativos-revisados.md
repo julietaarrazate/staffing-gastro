@@ -17,6 +17,9 @@ y en [`STATUS.md`](../STATUS.md).
 - **Restauración en Neon: ensayada.** Rama nueva a un punto de 3 horas
   antes; los conteos de `users` y `shifts` coinciden con la principal
   (comparado desde la sesión con el conector de Neon). Queda cerrado.
+- **Alertas de Dependabot: activadas.** Ya listan 4 alertas, todas en
+  `marketing/remotion` (no se despliega); la app no está afectada.
+- **TLS mínimo 1.2** en Cloudflare para `oido.com.ar`.
 - **AAIP:** requisitos de los dos trámites anotados en el tablero.
 - **Dominio de la API en Render:** sigue «Waiting for DNS»; `/health`
   responde 200 por `api.oido.com.ar` (comprobado desde la sesión).
@@ -27,5 +30,4 @@ comprobó además desde la sesión. Nada se marca como hecho si falta un paso.
 
 **Queda abierto:** rotar la clave de Gemini, ensayar una restauración con
 la copia diaria (distinta del ensayo en Neon), sumar la cuenta personal en Search Console,
-activar las alertas de Dependabot, subir el TLS mínimo a 1.2 en Cloudflare,
-Render Starter el 20/12 y vaciar `GUEST_ACCESS_PIN` el día que abre.
+cerrar las 4 alertas de `marketing/remotion`, Render Starter el 20/12 y vaciar `GUEST_ACCESS_PIN` el día que abre.
