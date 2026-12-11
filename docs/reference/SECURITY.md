@@ -165,8 +165,8 @@ asignado del turno; en notificaciones, el propio usuario. Ver
   Cloudinary (`destroy` con `invalidate=true`; si falla, la cola
   `identity_evidence_file_deletions` reintenta desde el scheduler).
 
-- **Análisis estático del código en CI** (2026-10-21, job `static-analysis`
-  de `.github/workflows/security.yml`): Semgrep con las reglas de Python,
+- **Análisis estático del código en CI** (2026-10-21; desde el 2026-12-11 es un paso
+  del job único `seguridad` de `.github/workflows/security.yml`): Semgrep con las reglas de Python,
   TypeScript, React, Next.js y secretos. Falla el PR con hallazgos de
   severidad ERROR. Complementa a pip-audit y npm audit, que sólo miran las
   librerías. No es CodeQL porque en un repo privado eso es pago.
