@@ -40,3 +40,8 @@ nadie lo viera.
 rehacer #817 y #819 con la regla ya en `main` y fusionarlos; pasar a
 Sentry 3; pasar a `motion` 15. Conviene sumar una prueba que falle si Sentry
 no enciende: hoy ese error es invisible.
+
+**Después del merge (2026-12-11):** con la regla en `main`, Dependabot cerró
+solo #817 y #819. Los PR nuevos, sin esas dos versiones mayores, salen en su
+próxima pasada semanal o cuando se le pida desde GitHub. Falta repetir sobre
+ellos las dos comprobaciones antes de fusionarlos.
