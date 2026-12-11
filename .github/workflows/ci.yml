@@ -1,25 +1,48 @@
-# CI de Staffya: los mismos gates que exige CLAUDE.md, ahora obligatorios en
-# cada PR y push a main (el deploy a Render/Cloudflare es automático desde main,
-# así que nada entra sin pasar por acá). Ver docs/reference/TESTING.md y ROADMAP R0.3.
+# CI de Staffya: los mismos gates que exige CLAUDE.md. El deploy a Render y
+# Cloudflare es automático desde main, así que nada entra sin pasar por acá.
+# Ver docs/reference/TESTING.md y ROADMAP R0.3.
 name: CI
 
-# `push` incluye las ramas de trabajo, no sólo `main` (2026-09-16). El motivo
-# es concreto: un PR abierto desde la API con el token de una GitHub App NO
-# dispara workflows —GitHub lo evita a propósito, para que un workflow no se
-# dispare a sí mismo en cadena—, así que un PR abierto por el asistente se
-# quedaba sin CI y la única señal era una corrida local que no queda
-# registrada en el PR. Escuchar el `push` saca ese problema de encima: el
-# push lleva la identidad de quien empuja, no la de la App, y no depende de
-# quién abrió el PR.
+# CUÁNDO CORREN LAS PRUEBAS COMPLETAS (2026-12-11, repo privado: los minutos
+# de Actions tienen cupo mensual). Las pruebas pesadas —pytest, build y E2E—
+# corren UNA vez por PR, cuando el trabajo está terminado, y no en cada subida:
 #
-# `workflow_dispatch` es la otra mitad: permite relanzar CI a mano (o por API)
-# sin tener que inventar un commit vacío para "despertarla", que es
-# exactamente el atajo que no queremos.
+#   · PR en borrador: no corren. Sólo corre «Detectar cambios» (y Security,
+#     que no depende de esto). Mientras se itera, las pruebas se corren en la
+#     sesión, que no gasta minutos.
+#   · PR marcado «listo para revisión» (`ready_for_review`), o cualquier PR
+#     que no es borrador (Dependabot, uno abierto a mano): corren completas,
+#     y de nuevo en cada subida mientras siga sin ser borrador.
+#   · A mano con `workflow_dispatch`: corren siempre.
+#
+# FALLA HACIA CORRER: lo único que las saltea es un PR explícitamente en
+# borrador. Un PR en borrador con todo en verde NO pasó las pruebas: hay que
+# marcarlo listo y esperar esa corrida antes de pedir el merge.
+#
+# Ya no se repite la corrida sobre `main` después del merge: la del PR prueba
+# el merge efímero de la rama dentro de `main` (`refs/pull/N/merge`), o sea lo
+# que va a quedar. Si `main` cambió entre esa corrida y el merge, se actualiza
+# la rama y se vuelve a correr (ver CLAUDE.md, «Git y cierre de PR»).
+#
+# `push` a las ramas de trabajo sigue escuchándose (2026-09-16): un PR abierto
+# desde la API con el token de una GitHub App NO dispara workflows —GitHub lo
+# evita a propósito, para que un workflow no se dispare a sí mismo en
+# cadena—. El push lleva la identidad de quien empuja y cubre la rama que
+# todavía no tiene PR; con el PR abierto, esa corrida se saltea sola
+# (`.github/actions/corrida-duplicada`).
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
-    branches: [main, 'claude/**']
+    branches: ['claude/**']
   workflow_dispatch:
+
+# Dos subidas seguidas al mismo PR: la corrida vieja se cancela, porque la
+# nueva la reemplaza. Sólo entre corridas de `pull_request` del mismo PR; las
+# de `push` y las manuales nunca se cancelan entre sí (grupo propio por commit).
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Detecta qué área cambió para no correr los 3 jobs completos en cada push
@@ -46,8 +69,11 @@ jobs:
       # lanza quiere una validación completa, y un filtro que no encuentre
       # cambios dejaría una CI verde que en realidad no ejecutó nada — el peor
       # resultado posible, porque miente.
-      backend: ${{ steps.duplicada.outputs.correr == 'true' && (github.event_name == 'workflow_dispatch' || steps.filter.outputs.backend == 'true') }}
-      frontend: ${{ steps.duplicada.outputs.correr == 'true' && (github.event_name == 'workflow_dispatch' || steps.filter.outputs.frontend == 'true') }}
+      # `!(… draft)`: con el PR en borrador las pruebas pesadas no corren
+      # (ver arriba). En `push` y `workflow_dispatch` no hay PR en el evento,
+      # así que esa parte da siempre verdadero.
+      backend: ${{ steps.duplicada.outputs.correr == 'true' && !(github.event_name == 'pull_request' && github.event.pull_request.draft) && (github.event_name == 'workflow_dispatch' || steps.filter.outputs.backend == 'true') }}
+      frontend: ${{ steps.duplicada.outputs.correr == 'true' && !(github.event_name == 'pull_request' && github.event.pull_request.draft) && (github.event_name == 'workflow_dispatch' || steps.filter.outputs.frontend == 'true') }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/corrida-duplicada
@@ -69,6 +95,12 @@ jobs:
             frontend:
               - 'frontend/**'
               - '.github/workflows/ci.yml'
+      - name: Avisar si el PR está en borrador
+        if: github.event_name == 'pull_request' && github.event.pull_request.draft
+        run: |
+          echo "::notice title=PR en borrador::Las pruebas completas (pytest, build y E2E) no corrieron. Marcá el PR como listo para revisión para que corran."
+          echo "### PR en borrador: las pruebas completas no corrieron" >> "$GITHUB_STEP_SUMMARY"
+          echo "Marcá el PR como listo para revisión para que corran pytest, build y E2E." >> "$GITHUB_STEP_SUMMARY"
 
   backend:
     name: Backend (pytest)

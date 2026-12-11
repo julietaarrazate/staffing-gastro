@@ -22,11 +22,12 @@ outputs:
 #     mergea sin conflicto porque tocaron líneas distintas, y el resultado
 #     igual está roto—. Por eso es LA corrida que decide si se mergea.
 #
-#   · `push` corre la rama tal cual. Hace falta igual en dos casos: en `main`
-#     (que deploya solo a Render y Cloudflare, así que se verifica lo que quedó,
-#     no lo que se predijo) y en una rama de trabajo TODAVÍA SIN PR — porque
-#     un PR abierto con el token de una GitHub App no dispara `pull_request`
-#     (GitHub lo evita para que un workflow no se encadene a sí mismo).
+#   · `push` corre la rama tal cual. Hace falta en una rama de trabajo
+#     TODAVÍA SIN PR — porque un PR abierto con el token de una GitHub App no
+#     dispara `pull_request` (GitHub lo evita para que un workflow no se
+#     encadene a sí mismo). Hasta el 2026-12-11 también corría en `main`
+#     después de cada merge; se quitó al pasar el repo a privado, para no
+#     pagar dos veces la misma validación (ver el encabezado de `ci.yml`).
 #
 # El problema aparece cuando el PR ya existe: ahí disparan las dos y se paga
 # el doble por la misma validación, con la de `push` aportando estrictamente

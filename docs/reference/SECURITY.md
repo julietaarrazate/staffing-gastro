@@ -173,7 +173,8 @@ asignado del turno; en notificaciones, el propio usuario. Ver
 
 ## Excepciones del control de dependencias
 
-El job «Frontend dependency audit» del workflow Security corre
+El paso «Frontend dependency audit» del workflow Security (un solo job
+desde el 2026-12-11, con los cuatro controles) corre
 `.github/scripts/npm-audit.mjs`. El script falla igual que
 `npm audit --audit-level=high`, salvo los avisos listados en su
 `EXCEPCIONES`. Cada excepción tiene motivo y fecha de vencimiento; pasada la
