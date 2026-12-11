@@ -837,14 +837,15 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
   *Verified* (el orden de `DEPLOY.md` era al revés). Lleva así al menos desde
   el 27/11 sin fallas. Arreglarlo exige sacar el proxy un rato, y en ese rato
   la app no anda: sin el proxy no llega `X-Oido-Edge` y el backend responde
-  403. Recomendación (falta el ok de Julieta): no tocarlo antes de abrir; si algún día se hace, es un
+  403. Decisión de Julieta (2026-12-10): no tocarlo hasta después de abrir; cuando se haga, es un
   corte planificado (vaciar `EDGE_SHARED_SECRET`, pasar a «DNS only»,
   esperar *Verified* y el certificado, y volver atrás en orden inverso).
 - [x] Avisos de caída para el dominio de la API y para la web (2026-12-10):
   dos monitores nuevos en UptimeRobot, `https://api.oido.com.ar/health` y
   `https://www.oido.com.ar/`, además del de `onrender.com`, que no veía
-  fallas del dominio propio. Los tres en verde. Avisan sólo por mail; falta
-  sumar el aviso al celular (app de UptimeRobot). Detalle en
+  fallas del dominio propio. Los tres en verde. Avisan por mail; Julieta
+  instaló la app de UptimeRobot en el celular (falta confirmar que el aviso
+  push llegue). Detalle en
   [`OBSERVABILITY.md`](../reference/OBSERVABILITY.md).
 - [x] Alertas de Dependabot activadas en el repositorio (2026-12-10; antes
   GitHub no avisaba de vulnerabilidades conocidas). Las actualizaciones
