@@ -1,4 +1,4 @@
-# PRI-03 cerrado: la prueba de los 6 minutos salió bien
+# PRI-03 cerrado: la prueba de los 6 minutos salió bien (#829)
 
 **Pedido:** Julieta hizo en producción la prueba que faltaba para cerrar
 PRI-03 (documentos y CV con acceso que no vencía) y pasó el resultado.
