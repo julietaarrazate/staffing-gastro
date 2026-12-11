@@ -185,6 +185,27 @@ test("los precios salen de la API cuando contesta", async ({ page }) => {
   }
 });
 
+test("el resultado de Google: título y descripción propios, y los planes fuera del recorte", async ({ page }) => {
+  // Pedido de Julieta, 2026-12-11: Google mostraba «oído — Personal
+  // gastronómico, ya.» y armaba la descripción con la carta («Inicial$9.900
+  // por mes…»), con las palabras pegadas.
+  await sinSesion(page);
+  await page.goto("/");
+  await expect(page).toHaveTitle("Oído: pedí un mozo, bartender o cocinero online");
+  const descripcion = page.locator('meta[name="description"]');
+  await expect(descripcion).toHaveAttribute("content", /^Oído es una plataforma argentina que conecta locales gastronómicos con mozos, bartenders, cocineros, bacheros y baristas\./);
+  // La tarjeta para compartir dice lo mismo y no pierde la imagen.
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", "Oído: pedí un mozo, bartender o cocinero online");
+  await expect(page.locator('meta[property="og:image"]').first()).toHaveAttribute("content", /\/og\/oido\.jpg/);
+  // Google no usa la sección de precios para el recorte, pero la sigue viendo.
+  const precios = page.locator("#precios");
+  await expect(precios).toHaveAttribute("data-nosnippet", "");
+  // Como texto, nombre, precio y detalle van separados.
+  const platos = await precios.locator(".landing-plato").allTextContents();
+  expect(platos[0]).toMatch(/^Inicial: \$\s?9\.900 por mes\. \S/);
+  expect(platos[1]).toMatch(/^Básico, sugerencia de la casa: \$/);
+});
+
 test("un plan incompleto de la API no tira la carta, y a 320 px el nombre no pisa el precio", async ({ page }) => {
   // La revisión del 2026-11-18 encontró las dos cosas: sin `features` se caía
   // la sección entera, y a 320 px el nombre en brocha se encimaba al precio.

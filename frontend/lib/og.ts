@@ -1,3 +1,7 @@
+import type { Metadata } from "next";
+
+type OpenGraph = NonNullable<Metadata["openGraph"]>;
+
 /**
  * Datos de la imagen de vista previa que necesitan las páginas (sin el
  * renderizador, que vive en `lib/og-brand.tsx` y trae fuentes y `next/og`).
@@ -19,3 +23,16 @@ export const OG_ISOTIPO = { width: 1200, height: 613 };
  * 2026-11-29; queda de archivo y lo sigue cuidando `build-filete.test.ts`.
  */
 export const OG_FILETE = { width: 1200, height: 676 };
+
+/**
+ * Lo que comparte toda tarjeta de vista previa (nombre del sitio, idioma,
+ * tipo e imagen). Una página que declara su propio `openGraph` reemplaza el
+ * del layout entero, no lo mezcla: sin esto perdería la imagen.
+ */
+export const OG_COMUN: OpenGraph = {
+  siteName: "Oído",
+  locale: "es_AR",
+  type: "website",
+  // Diseño en `lib/og-brand.tsx`; ver `app/og/oido.jpg/route.ts`.
+  images: [{ url: OG_IMAGE_URL, width: OG_SQUARE.width, height: OG_SQUARE.height, alt: OG_ALT, type: "image/jpeg" }],
+};

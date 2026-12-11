@@ -2,14 +2,31 @@ import type { Metadata, Viewport } from "next";
 import LandingGate from "@/components/landing/LandingGate";
 import { PREGUNTAS } from "@/components/landing/preguntas";
 import { jsonLd, organizacionOido, sitioWebOido } from "@/lib/seo";
+import { OG_COMUN } from "@/lib/og";
 import { INSTALAR_SCRIPT } from "@/lib/instalar-script";
 
 // La home declara su URL canónica (sin parámetros como `?rol=` o los de las
 // campañas) y, en datos estructurados, quién es Oído y sus preguntas
 // frecuentes: la misma lista que se ve en la sección (components/landing/
 // preguntas.ts).
+//
+// Título y descripción propios (Julieta, 2026-12-11): son lo que muestra el
+// resultado de Google. El título nombra lo que se puede pedir; la descripción
+// dice qué es Oído y para quién, en una línea. «Conecta» y «elegís»: Oído es
+// el nexo, el comercio elige (no es agencia ni empleador). `absolute` para que
+// no se le sume el « — Oído» de la plantilla del layout.
+const TITULO = "Oído: pedí un mozo, bartender o cocinero online";
+const DESCRIPCION =
+  "Oído es una plataforma argentina que conecta locales gastronómicos con mozos, bartenders, cocineros, bacheros y baristas. Publicás un turno y en minutos elegís a quién sumar.";
+
 export const metadata: Metadata = {
+  title: { absolute: TITULO },
+  description: DESCRIPCION,
   alternates: { canonical: "/" },
+  // Un `openGraph` propio reemplaza entero el del layout: va con `OG_COMUN`
+  // para no perder la imagen. Sin `url`, como en el layout: la da `canonical`.
+  openGraph: { ...OG_COMUN, title: TITULO, description: DESCRIPCION },
+  twitter: { card: "summary_large_image", title: TITULO, description: DESCRIPCION },
 };
 
 // En la landing se puede agrandar con dos dedos (WCAG 1.4.4). El layout lo
