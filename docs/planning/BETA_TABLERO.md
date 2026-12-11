@@ -856,10 +856,10 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
   Julieta (2026-12-11): privatizar al final**, después de cerrar los
   documentos y CV viejos (PRI-03), la seguridad del ingreso (PR 2 y PR 3),
   los PR de Dependabot y la copia diaria, para que ese trabajo pesado corra
-  mientras las pruebas no gastan cupo. Los 10 PR de Dependabot abiertos
-  (#804 a #813) van **juntos en un solo PR** (ok de Julieta, 2026-12-11):
-  una corrida y un «sí» en vez de diez; los cinco de frontend salieron de un
-  `main` anterior al arreglo de #814 y están en rojo sólo por eso. Falta: anotar el consumo de minutos
+  mientras las pruebas no gastan cupo. Los 10 PR sueltos de Dependabot
+  (#804 a #813) los cerró el mismo Dependabot al agrupar (#816): quedaron
+  dos, **#817 (backend) y #819 (frontend)**; el estado y lo que falta están
+  más abajo, en «Actualizaciones de librerías». Falta: anotar el consumo de minutos
   el día que se privatice, pasar a privado `staffing-gastro`,
   `turnos-whatsapp`, `conciliacion-bancaria` y `laboratorio-rea` desde el
   panel (lo hace Julieta), comprobar el primer despliegue de Render y de
@@ -889,6 +889,32 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
   acepten.
 - [x] Versión mínima de TLS de `oido.com.ar` en Cloudflare subida de 1.0 a
   1.2 (2026-12-10).
+- **Actualizaciones de librerías (Dependabot), mirado el 2026-12-11.** Los
+  dos PR agrupados no se podían fusionar como venían
+  ([historial](../historial/2026-12-11-dependabot-frenar-sentry-3-y-motion-15.md)):
+  - [x] `.github/dependabot.yml` frena la versión mayor de `sentry-sdk` (3)
+    y de `motion` (15). Con Sentry 3 el servidor quedaba sin avisos de
+    errores, con las pruebas en verde; con `motion` 15 un doble toque sobre
+    el aviso cerraba el asistente de publicar y se perdía lo cargado.
+  - [ ] Con la regla en `main`: pedirle a Dependabot que rehaga #817 y #819
+    (`@dependabot recreate`), repetir las dos comprobaciones (Sentry
+    enciende con un DSN de prueba; `e2e/aviso-no-tapa-botones.spec.ts`) y
+    fusionarlos con el «sí» de Julieta. Traen 9 y 15 actualizaciones.
+  - [ ] **Pasar a Sentry 3 (backend), tarea aparte y con revisión de
+    privacidad.** `send_default_pii=False` ya no existe: hay que escribir
+    `data_collection` de modo que no salga nada personal (identidad,
+    cookies, encabezados, cuerpos, parámetros de la dirección, variables de
+    las trazas), comprobar que `scrub_sentry_event` sigue recibiendo los
+    eventos con la misma forma, y agregar una prueba que falle si
+    `setup_sentry` no deja a Sentry encendido (hoy ese error se traga a
+    propósito y ninguna prueba lo ve). Después, sacar la regla.
+  - [ ] **Pasar a `motion` 15 (frontend), tarea aparte.** Adaptar la salida
+    del aviso con «reducir movimiento» (`components/ui/Toast.tsx`, hoy
+    `transition: { duration: 0.3 }` en `exit`), mirar `Sheet.tsx` y las
+    otras piezas que usan `useReducedMotion`, correr el E2E completo y mirar
+    las animaciones en claro y oscuro. Después, sacar la regla.
+  - Siguen frenadas de antes, cada una con su motivo en el archivo:
+    `eslint` 10, `typescript` 6.1/7 y `@types/node` mayor.
 - [ ] El cobro sigue apagado: los comercios fundadores no pagan hasta el 28/2
   (STATUS, ítem 6).
 

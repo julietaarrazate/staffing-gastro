@@ -17,6 +17,17 @@ updates:
     groups:
       backend:
         patterns: ["*"]
+    ignore:
+      # `sentry-sdk` queda en 2: la 3 rechaza `send_default_pii` («Unknown
+      # option») y `setup_sentry` (backend/app/core/observability.py) atrapa
+      # ese error para no tirar el arranque, así que el servidor quedaba SIN
+      # avisos de errores y con las pruebas en verde (comprobado el
+      # 2026-12-11 con la 3.0.2). Además la 3 cambia qué datos junta por
+      # defecto (`data_collection`): pasar es una decisión de privacidad, no
+      # un bump. Sólo frena la versión mayor; las alertas de seguridad siguen
+      # llegando. Pasos para sacarla: docs/planning/BETA_TABLERO.md.
+      - dependency-name: "sentry-sdk"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /frontend
@@ -47,6 +58,15 @@ updates:
       # Sólo frena las versiones mayores; las alertas de seguridad siguen
       # llegando. Sacar cuando los tres acepten eslint 10.
       - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+      # `motion` queda en 14: con la 15, en una pantalla táctil con «reducir
+      # movimiento», el aviso (components/ui/Toast.tsx) sale en el acto y el
+      # segundo toque de un doble toque cae sobre «Cerrar» del asistente de
+      # publicar: se pierde lo cargado. Lo detecta
+      # e2e/aviso-no-tapa-botones.spec.ts:349 (3 de 3 en rojo con la 15, en
+      # verde con la 14 y el resto actualizado; 2026-12-11). Sacar cuando el
+      # aviso esté adaptado a la 15: docs/planning/BETA_TABLERO.md.
+      - dependency-name: "motion"
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
