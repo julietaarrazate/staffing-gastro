@@ -1,4 +1,4 @@
-# La sesión en cookies, parte 2: la app deja de guardar y de mandar el pase (#PRNUM)
+# La sesión en cookies, parte 2: la app deja de guardar y de mandar el pase (#820)
 
 **Pedido:** seguir con la «sesión propia de seguridad» (tablero; plan
 aprobado por Julieta el 2026-12-08, [ADR-0035](../adr/ADR-0035-sesion-en-cookies.md)).
