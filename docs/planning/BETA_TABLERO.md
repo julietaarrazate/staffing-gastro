@@ -916,14 +916,16 @@ servidor con un solo `h1`).
   indexación de la portada pedida (2026-11-27).
 - [x] Cuenta personal sumada como segunda propietaria en Search Console
   (2026-12-10); la cuenta de Oído sigue como propietaria verificada.
-- [ ] Medición de visitas desde el día uno (pedido de Julieta, 2026-12-10):
-  Cloudflare Web Analytics, gratis y sin cookies. El código ya lo permite
-  (CSP, `/privacidad` y versión de términos `2026-12-10-1`) y está publicado
-  (#814, 2026-12-10). Falta: activar Web Analytics para `oido.com.ar` en el panel de
-  Cloudflare y comprobar en producción que el script aparece y no hay
-  errores en la consola; si no aparece, cargar `NEXT_PUBLIC_CF_ANALYTICS_TOKEN`
-  en el build. La descripción del sitio pasó a 146 caracteres (LinkedIn
-  avisaba que tenía menos de 100).
+- [x] Medición de visitas desde el día uno (pedido de Julieta, 2026-12-10):
+  Cloudflare Web Analytics, gratis y sin cookies, midiendo desde el
+  2026-12-10. Estaba prendida en el panel hacía dos meses con 0 visitas:
+  Cloudflare insertaba el script pero la CSP lo bloqueaba. Con el #814
+  (CSP, `/privacidad` y versión de términos `2026-12-10-1`) el script carga
+  y el envío a `/cdn-cgi/rum` responde 204 en `/` y `/privacidad`, sin
+  errores en la consola. Usa la inserción automática, así que
+  `NEXT_PUBLIC_CF_ANALYTICS_TOKEN` queda sin cargar. En el panel está en
+  «excluyendo visitantes de la UE». La descripción del sitio pasó a 146
+  caracteres (LinkedIn avisaba que tenía menos de 100).
 - [x] Perfil de empresa en Google creado con la cuenta de Oído (2026-11-27):
   categorías «Compañía de software» y «Reclutador» (ninguna con «agencia» ni
   «temporal»: Oído no es empleador), sin dirección ni teléfono públicos, zona

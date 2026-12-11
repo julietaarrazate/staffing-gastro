@@ -31,4 +31,9 @@ hasta» (#814): hay que actualizarlos contra `main` y revisarlos uno por uno.
 - Dominio de la API en Render («Waiting for DNS»): el registro es el
   correcto; lo que impide verificar es el proxy de Cloudflare. Queda en el
   tablero como recomendación de no tocarlo antes de abrir.
+- Medición de visitas: Web Analytics ya estaba prendida en Cloudflare desde
+  hacía dos meses, con inserción automática y 0 visitas. La causa era la CSP,
+  que no dejaba cargar el script. Después del #814, en un navegador real el
+  script carga y el envío a `/cdn-cgi/rum` responde 204. No hizo falta el
+  componente de respaldo ni cargar un token.
 
