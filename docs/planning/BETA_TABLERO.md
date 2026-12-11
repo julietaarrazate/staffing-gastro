@@ -856,7 +856,10 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
   Julieta (2026-12-11): privatizar al final**, después de cerrar los
   documentos y CV viejos (PRI-03), la seguridad del ingreso (PR 2 y PR 3),
   los PR de Dependabot y la copia diaria, para que ese trabajo pesado corra
-  mientras las pruebas no gastan cupo. Falta: anotar el consumo de minutos
+  mientras las pruebas no gastan cupo. Los 10 PR de Dependabot abiertos
+  (#804 a #813) van **juntos en un solo PR** (ok de Julieta, 2026-12-11):
+  una corrida y un «sí» en vez de diez; los cinco de frontend salieron de un
+  `main` anterior al arreglo de #814 y están en rojo sólo por eso. Falta: anotar el consumo de minutos
   el día que se privatice, pasar a privado `staffing-gastro`,
   `turnos-whatsapp`, `conciliacion-bancaria` y `laboratorio-rea` desde el
   panel (lo hace Julieta), comprobar el primer despliegue de Render y de
@@ -1028,7 +1031,7 @@ porque el servidor y la app se publican por separado.
 | PR | Qué | Estado |
 |---|---|---|
 | 1 | Servidor, compatible con lo viejo y lo nuevo: las dos cookies, la marca de la app y el origen, el pase de un solo uso del chat, el freno de términos ([historial](../historial/2026-12-08-sesion-en-cookies-servidor.md)) | ✅ #798, publicado el 2026-12-09 |
-| 2 | App: deja de guardar y de mandar el pase corto, manda la marca y la cuenta, abre el chat con el pase, y recarga las pantallas al aceptar los términos ([historial](../historial/2026-12-11-sesion-en-cookies-app.md)) | 🔵 PR #820, espera el «sí» de Julieta |
+| 2 | App: deja de guardar y de mandar el pase corto, manda la marca y la cuenta, abre el chat con el pase, y recarga las pantallas al aceptar los términos ([historial](../historial/2026-12-11-sesion-en-cookies-app.md)) | ✅ #820, publicado el 2026-12-11 |
 | 3 | Servidor, cierre: el pase corto deja de viajar en la respuesta, `?token=` deja de abrir el chat y se prende el freno de términos | ⚪ |
 
 - Red de seguridad: el ensayo general (`tools/e2e-local/ensayo/`) recorre el
@@ -1049,10 +1052,19 @@ porque el servidor y la app se publican por separado.
   términos sin aceptar ve el cartel, pero la pantalla de atrás ya pidió sus
   datos, recibió el rechazo y queda en «No pudimos cargar · Reintentar»,
   también después de «Acepto».
-- ⏸️ Para decidir antes de prender el freno (PR 3): si quien no aceptó los
-  términos nuevos tiene que poder darse de baja, usar «Arrepentirme» o
-  escribir a soporte. El cartel sólo ofrece aceptar o salir, y con el freno
-  prendido el servidor tampoco lo deja (ADR-0035, punto 6).
+- ✅ Decidido por Julieta el 2026-12-11, para el PR 3: quien no aceptó los
+  términos nuevos puede, además de aceptar o salir, **darse de baja, usar
+  «Arrepentirme» y escribir a soporte**. Hoy el cartel sólo ofrece aceptar o
+  salir, y con el freno prendido el servidor tampoco deja lo demás
+  (ADR-0035, punto 6): el PR 3 tiene que abrir esas tres cosas en el
+  servidor y en el cartel. Queda para confirmar en la consulta legal.
+- Para el PR 3: una pestaña que quedó abierta con la app anterior al PR 2
+  renueva sin la marca y el PR 3 la rechaza. Con la beta cerrada (Julieta y
+  sus invitados) alcanza con recargar la app; no hace falta esperar días.
+  El arnés de pruebas (`tools/e2e-local/kit.mjs`) entra leyendo el
+  `access_token` del cuerpo, que el PR 3 deja de mandar.
+- Con el PR 2 publicado, el backend no puede volver a una versión anterior
+  al PR 1: la app ya no sabe entrar sin las cookies.
 - Para decidir: `CORS_ORIGINS` todavía lista
   `oido-frontend.julietaarrazate.workers.dev`, y desde ahí ya no se puede
   ingresar (las cookies sólo valen dentro de `oido.com.ar`).
