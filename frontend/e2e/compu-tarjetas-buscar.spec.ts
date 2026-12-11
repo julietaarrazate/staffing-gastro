@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { blockExternalHosts, injectSession, isoEnDias, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
+import { AHORA_JUEVES, blockExternalHosts, injectSession, isoDesdeJueves, isoEnDias, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
 
 /**
  * Buscar de quien trabaja en tarjetas (ADR-0033, 2026-12-08; maqueta
@@ -153,7 +153,12 @@ for (const ancho of [1440, 1920]) {
 }
 
 test("los chips de /map filtran lo cargado, «Estoy acá» está y el filtro sin resultados ofrece quitarlo", async ({ page }) => {
-  await abrir(page, 1440, 900, TRES);
+  // Reloj fijo en un jueves y turnos el viernes: con `isoEnDias(1)` este spec
+  // fallaba los viernes, porque «mañana» ya era sábado y «Fin de semana» no
+  // vaciaba la lista (pasó el 2026-12-11).
+  await page.clock.setFixedTime(AHORA_JUEVES);
+  const viernes = TRES.map((t) => ({ ...t, start_at: isoDesdeJueves(1, "21:00"), end_at: isoDesdeJueves(2, "02:00") }));
+  await abrir(page, 1440, 900, viernes);
   await expect(page.getByTestId("buscar-card")).toHaveCount(3);
   await page.getByRole("button", { name: "Fin de semana", exact: true }).click();
   await expect(page.getByTestId("buscar-card")).toHaveCount(0);

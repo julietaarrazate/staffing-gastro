@@ -100,6 +100,10 @@ cambia nada de la cuenta, y el chat y los avisos sólo llegan por el socket.
 
 ### 6. Los términos frenan también en el servidor
 
+*(Desde el PR 3, 2026-12-11, está prendido siempre y sin interruptor: ver
+la actualización al final de este punto. Lo que sigue cuenta cómo salió en
+el PR 1.)*
+
 **Construido y apagado** (`FRENO_TERMINOS_ENABLED`, por defecto `false`;
 recomendado el 2026-12-08 y aceptado por Julieta el 2026-12-09). La app publicada pide los datos de la
 pantalla antes de mostrar el cartel: con el freno prendido esos pedidos dan
@@ -124,11 +128,25 @@ sólo por quien todavía no aceptó. Se anota al leer la constancia de la base o
 al crear la cuenta, nunca al aceptar desde la app (ahí se lee en el pedido
 siguiente).
 
-**Sin decidir:** con los términos sin aceptar tampoco se puede dar de baja la
-suscripción, usar «Arrepentirme» ni escribir a soporte. Es lo mismo que hace
-hoy el cartel (sólo ofrece aceptar o salir), pero ahora también lo impide el
-servidor. Si Julieta decide abrir alguno, es una excepción más en
-`get_current_user_allow_pending_terms` y un botón en el cartel.
+**Decidido por Julieta el 2026-12-11:** con los términos sin aceptar la
+persona puede, además de aceptar y salir, **ver su plan, darlo de baja,
+usar «Arrepentirme» y escribir a soporte** (por donde también se pide borrar
+la cuenta: la app no tiene un botón para eso). Son derechos que no dependen
+de aceptar un texto nuevo; queda para confirmar en la consulta legal. En el
+servidor son excepciones explícitas (`get_current_user_allow_pending_terms`,
+`require_roles(..., allow_pending_terms=True)`): `GET /subscription`,
+`GET /subscription/plans`, `POST /subscription/cancel-renewal`,
+`POST /subscription/withdraw` y lo del dueño de un ticket en `/support`.
+La excepción no vale para la admin, que en esas rutas de soporte ve los
+tickets de los demás: sin aceptar sigue frenada, en el servidor y en el
+cartel.
+Pagar, elegir plan y todo lo demás siguen frenados. Una prueba recorre las
+rutas y falla si aparece una excepción que no está en la lista
+(`tests/test_freno_terminos_excepciones.py`). En la app, el cartel suma los
+dos enlaces y no tapa `/support` ni `/subscription`; al salir de ahí vuelve.
+
+**Actualización 2026-12-11 (PR 3):** el freno quedó prendido siempre y se
+quitó `FRENO_TERMINOS_ENABLED`. Si hiciera falta apagarlo, es un revert.
 
 ## Cómo se publica
 
@@ -146,8 +164,11 @@ va en tres PRs:
    términos (o lo recarga al aceptar).
 3. **Servidor, cierre.** El access token deja de viajar en el cuerpo
    (salvo el de «Ver como») y `?token=` deja de abrir sockets. `/auth/refresh`
-   y `/auth/logout` pasan a pedir también la marca. Se prende el freno de
-   términos (y se quita el interruptor).
+   pasa a pedir también la marca. `/auth/logout` no (corregido en la
+   revisión del PR 3): una pestaña con la app anterior al PR 2 no manda la
+   marca, y si salir le diera 401 la persona creería que cerró la sesión con
+   las cookies todavía puestas; a salir le alcanza con el chequeo de origen.
+   Se prende el freno de términos (y se quita el interruptor).
 
 ## Qué se descartó
 
@@ -186,8 +207,17 @@ va en tres PRs:
 - **Con más de una instancia del backend** el registro de pases usados deja
   de ser exacto: un pase usado en una instancia se podría repetir en otra
   durante sus 30 segundos. Ese día pasa a un almacén compartido (va con R4).
-- **Hasta el PR 3 los términos los sigue frenando sólo el cartel**: quien
-  llame a la API por fuera de la app puede operar sin haber aceptado, igual
-  que antes de esta serie.
+- **Hasta el PR 3 los términos los siguió frenando sólo el cartel**: quien
+  llamara a la API por fuera de la app podía operar sin haber aceptado.
+  Cerrado el 2026-12-11.
+- **Lo que no es un navegador saca el token de la cookie.** Desde el PR 3 el
+  cuerpo de la respuesta no lo trae, así que las pruebas del backend
+  (`tests/conftest.py::access_token_of`) y el arnés local
+  (`tools/e2e-local/kit.mjs::accessTokenFrom`) lo leen del `Set-Cookie` y lo
+  mandan por `Authorization`. Un navegador no puede hacer eso: la cookie es
+  `HttpOnly`.
+- **Una pestaña con la app anterior al PR 2** renueva sin la marca y recibe
+  401: ve «Tu sesión venció», y al ir al ingreso la app se recarga sola con
+  la versión nueva (`ActualizadorVersion`).
 - **El texto de `/privacidad`** («una cookie propia») no se toca ahora: se
   corrige junto con PRI-07, en una sola subida de la versión legal.

@@ -65,6 +65,16 @@ def save(entries: dict[int, dict]) -> None:
     ADMIN_FILE.chmod(0o600)
 
 
+def access_token_from(response: httpx.Response) -> str:
+    """El access token no viaja en el cuerpo (ADR-0035): va en la cookie
+    `staffya_access`. Se lee del encabezado y no de `response.cookies`, que
+    depende de las reglas del tarro de cookies (`Secure` sobre http)."""
+    for header in response.headers.get_list("set-cookie"):
+        if header.startswith("staffya_access="):
+            return header.split(";", 1)[0].split("=", 1)[1]
+    raise RuntimeError("la respuesta no trae la cookie staffya_access")
+
+
 def verification_token(client: httpx.Client, email: str) -> str | None:
     for _ in range(40):
         mails = client.get(f"{FAKES}/mailbox", params={"to": email}).json()
@@ -135,7 +145,7 @@ def main() -> int:
         if (body.get("user") or {}).get("role") != "admin":
             print(f"  ✗ {entry['email']} no quedó como admin (rol: {(body.get('user') or {}).get('role')})")
             return 1
-        auth = {"Authorization": f"Bearer {body['access_token']}"}
+        auth = {"Authorization": f"Bearer {access_token_from(login)}"}
         setup = client.post(f"{API}/auth/2fa/setup", json={}, headers=auth)
         setup.raise_for_status()
         secret = setup.json()["secret"]

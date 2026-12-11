@@ -16,7 +16,7 @@ from app.modules.identity.api.dependencies import get_google_verifier
 from app.modules.identity.domain.google_verifier import GoogleIdentity, GoogleTokenVerifier
 from app.modules.identity.domain.value_objects import LEGAL_TERMS_VERSION
 from app.modules.identity.infrastructure.models import TermsAcceptanceModel, UserModel
-from tests.conftest import register_user
+from tests.conftest import access_token_of, register_user
 
 pytestmark = pytest.mark.asyncio
 
@@ -109,5 +109,6 @@ async def test_google_existing_account_logs_in_without_asking_again(
 
     response = await client.post("/api/v1/auth/google", json={"id_token": "tok"})
     assert response.status_code == 200
-    assert "access_token" in response.json()
+    assert "access_token" not in response.json()
+    assert access_token_of(response)
     assert len(await _acceptances(session_factory, "g3@gmail.com")) == 1

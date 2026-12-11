@@ -261,6 +261,13 @@ cd frontend && npm run build && npx playwright test e2e/zz-captura.spec.ts
   (`…/ccr/convert_to_draft`). El repo es privado y los minutos tienen cupo:
   corré las pruebas en la sesión mientras trabajás. Tampoco hay corrida sobre
   `main` después del merge.
+- **Marcar listo pegado a un push puede no disparar las pruebas (2026-12-11,
+  #823).** La corrida de ese push vio el PR todavía en borrador, salteó
+  pytest, build y E2E y no apareció otra. Mirá los jobs de la corrida: si
+  dicen «skipped» con el PR ya listo, lanzala a mano, que corre todo:
+  `gh api -X POST repos/<dueño>/<repo>/actions/workflows/ci.yml/dispatches -f ref=<rama>`.
+  Mejor: subí primero, esperá a que aparezca la corrida y recién ahí marcá
+  listo.
 - **Si después del push no aparece ninguna corrida de CI en el PR, mirá
   primero si el PR tiene conflicto.** Con el PR abierto, la corrida de `push`
   se saltea a propósito (`.github/actions/corrida-duplicada`), y un PR en

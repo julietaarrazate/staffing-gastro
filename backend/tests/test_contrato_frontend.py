@@ -31,7 +31,7 @@ from app.core.config import settings
 from app.main import app
 from app.modules.subscription.api.dependencies import get_billing_gateway
 from app.modules.subscription.infrastructure.fake_billing_gateway import FakeBillingGateway
-from tests.conftest import current_totp, login, new_client, promote_to_admin, register_user
+from tests.conftest import access_token_of, APP_MARK, current_totp, login, new_client, promote_to_admin, register_user
 
 pytestmark = pytest.mark.asyncio
 
@@ -464,7 +464,7 @@ async def test_contrato_frontend(client: AsyncClient, session_factory):
     conf = await client.post(
         "/api/v1/auth/2fa/confirm",
         json={"code": current_totp(setup.json()["secret"])}, headers=pendiente)
-    verificado = {"Authorization": f"Bearer {conf.json()['access_token']}"}
+    verificado = {"Authorization": f"Bearer {access_token_of(conf)}"}
     cap.guardar("auth_me_admin", await client.get("/api/v1/auth/me", headers=verificado))
 
     # --- Cuenta suspendida (ADR-0024) ---------------------------------------
@@ -497,15 +497,26 @@ async def test_contrato_frontend(client: AsyncClient, session_factory):
     async with new_client() as otro:
         await otro.post("/api/v1/auth/login", json={
             "email": "contrato_w1@staffya.com", "password": "supersecreta123"})
-        cap.guardar("auth_refresh", await otro.post("/api/v1/auth/refresh"))
-        cap.guardar("auth_logout", await otro.post("/api/v1/auth/logout"))
+        cap.guardar("auth_refresh", await otro.post("/api/v1/auth/refresh", headers=APP_MARK))
+        cap.guardar("auth_logout", await otro.post("/api/v1/auth/logout", headers=APP_MARK))
     async with new_client() as sin_cookie:
-        cap.guardar("auth_refresh_sin_cookie", await sin_cookie.post("/api/v1/auth/refresh"))
+        cap.guardar("auth_refresh_sin_cookie", await sin_cookie.post("/api/v1/auth/refresh", headers=APP_MARK))
 
     # --- Compara o escribe ------------------------------------------------
     nuevo = cap.respuestas
     assert nuevo, "sin respuestas capturadas"
     assert not _JWT.search(json.dumps(nuevo)), "quedó un token en el contrato"
+    # ADR-0035: el access token va sólo en la cookie. El único cuerpo que lo
+    # trae es el de «Ver como»; ningún otro escenario puede tener la clave.
+    con_token = sorted(
+        n
+        for n, r in nuevo.items()
+        if isinstance(r["body"], dict)
+        and ("access_token" in r["body"] or "token_type" in r["body"])
+        and "ver_como" not in n
+        and "impersonate" not in n
+    )
+    assert not con_token, f"el cuerpo trae un token (ADR-0035): {con_token}"
     assert not _UUID.search(json.dumps(nuevo)), "quedó un UUID en el contrato"
     texto = json.dumps(nuevo, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
 

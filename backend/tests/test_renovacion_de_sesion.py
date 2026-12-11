@@ -27,6 +27,8 @@ from app.modules.identity.infrastructure.repositories import (
     SqlAlchemyRefreshSessionRepository,
 )
 from tests.conftest import (
+    access_token_of,
+    APP_MARK,
     DEFAULT_PASSWORD,
     enroll_admin,
     login,
@@ -129,7 +131,7 @@ async def test_renovacion_con_respuesta_perdida_no_cierra_ningun_dispositivo(
 
         reintento = await refresh_with_cookie(cookie_celular)
         assert reintento.status_code == 200
-        assert reintento.json()["access_token"]
+        assert access_token_of(reintento)
         cookie_nueva = reintento.cookies.get(COOKIE)
         assert cookie_nueva and cookie_nueva != cookie_celular
 
@@ -137,7 +139,7 @@ async def test_renovacion_con_respuesta_perdida_no_cierra_ningun_dispositivo(
         siguiente = await refresh_with_cookie(cookie_nueva)
         assert siguiente.status_code == 200
         # ...y la compu no se enteró de nada.
-        assert (await compu.post("/api/v1/auth/refresh")).status_code == 200
+        assert (await compu.post("/api/v1/auth/refresh", headers=APP_MARK)).status_code == 200
 
     # La sucesora que se perdió no queda viva 30 días sin dueño.
     huerfana = await _sesion_de(session_factory, perdida.cookies.get(COOKIE))
@@ -160,7 +162,7 @@ async def test_la_ventana_sirve_una_sola_vez(client: AsyncClient):
 
         assert (await refresh_with_cookie(viejo)).status_code == 401
         assert (await refresh_with_cookie(primero.cookies.get(COOKIE))).status_code == 401
-        assert (await celular.post("/api/v1/auth/refresh")).status_code == 401
+        assert (await celular.post("/api/v1/auth/refresh", headers=APP_MARK)).status_code == 401
 
 
 # --- CON-02: dos pestañas que chocan ---------------------------------------
@@ -187,7 +189,7 @@ async def test_dos_pestanas_que_chocan_no_cierran_la_sesion_del_celular(
         assert (await refresh_with_cookie(pestana_2.cookies.get(COOKIE))).status_code == 200
         assert (await _sesion_de(session_factory, pestana_1.cookies.get(COOKIE))).is_revoked
         # Y el celular, que no tuvo nada que ver, sigue adentro.
-        assert (await celular.post("/api/v1/auth/refresh")).status_code == 200
+        assert (await celular.post("/api/v1/auth/refresh", headers=APP_MARK)).status_code == 200
 
 
 async def test_la_ventana_no_cambia_la_verificacion_en_dos_pasos(
@@ -203,7 +205,7 @@ async def test_la_ventana_no_cambia_la_verificacion_en_dos_pasos(
     assert reintento.status_code == 200
     panel = await client.get(
         "/api/v1/admin/stats",
-        headers={"Authorization": f"Bearer {reintento.json()['access_token']}"},
+        headers={"Authorization": f"Bearer {access_token_of(reintento)}"},
     )
     assert panel.status_code == 200
 
@@ -219,12 +221,12 @@ async def test_reuso_fuera_de_la_ventana_sigue_cerrando_todo(
     viejo = client.cookies.get(COOKIE)
 
     async with _otro_dispositivo() as celular:
-        assert (await client.post("/api/v1/auth/refresh")).status_code == 200
+        assert (await client.post("/api/v1/auth/refresh", headers=APP_MARK)).status_code == 200
         await pasar_la_ventana_de_gracia(session_factory)
 
         assert (await refresh_with_cookie(viejo)).status_code == 401
-        assert (await client.post("/api/v1/auth/refresh")).status_code == 401
-        assert (await celular.post("/api/v1/auth/refresh")).status_code == 401
+        assert (await client.post("/api/v1/auth/refresh", headers=APP_MARK)).status_code == 401
+        assert (await celular.post("/api/v1/auth/refresh", headers=APP_MARK)).status_code == 401
 
 
 async def test_token_cerrado_con_salir_no_tiene_gracia_aunque_sea_reciente(
@@ -237,10 +239,10 @@ async def test_token_cerrado_con_salir_no_tiene_gracia_aunque_sea_reciente(
     cerrado = client.cookies.get(COOKIE)
 
     async with _otro_dispositivo() as celular:
-        assert (await client.post("/api/v1/auth/logout")).status_code == 204
+        assert (await client.post("/api/v1/auth/logout", headers=APP_MARK)).status_code == 204
 
         assert (await refresh_with_cookie(cerrado)).status_code == 401
-        assert (await celular.post("/api/v1/auth/refresh")).status_code == 401
+        assert (await celular.post("/api/v1/auth/refresh", headers=APP_MARK)).status_code == 401
 
 
 async def test_salir_con_la_sucesora_le_quita_la_ventana_al_token_anterior(
@@ -253,11 +255,11 @@ async def test_salir_con_la_sucesora_le_quita_la_ventana_al_token_anterior(
     r1 = client.cookies.get(COOKIE)
 
     async with _otro_dispositivo() as celular:
-        assert (await client.post("/api/v1/auth/refresh")).status_code == 200
-        assert (await client.post("/api/v1/auth/logout")).status_code == 204
+        assert (await client.post("/api/v1/auth/refresh", headers=APP_MARK)).status_code == 200
+        assert (await client.post("/api/v1/auth/logout", headers=APP_MARK)).status_code == 204
 
         assert (await refresh_with_cookie(r1)).status_code == 401
-        assert (await celular.post("/api/v1/auth/refresh")).status_code == 401
+        assert (await celular.post("/api/v1/auth/refresh", headers=APP_MARK)).status_code == 401
 
 
 async def test_contrasena_nueva_le_quita_la_gracia_al_token_recien_rotado(
@@ -270,7 +272,7 @@ async def test_contrasena_nueva_le_quita_la_gracia_al_token_recien_rotado(
     await register_user(client)
     await login(client, EMAIL)
     viejo = client.cookies.get(COOKIE)
-    assert (await client.post("/api/v1/auth/refresh")).status_code == 200
+    assert (await client.post("/api/v1/auth/refresh", headers=APP_MARK)).status_code == 200
 
     await client.post("/api/v1/auth/forgot-password", json={"email": EMAIL})
     token = _extract_token(fake_email_sender.sent[-1].html)
@@ -291,7 +293,7 @@ async def test_revocar_todo_no_toca_las_rotadas_fuera_del_plazo(
     await register_user(client)
     await login(client, EMAIL)
     viejo = client.cookies.get(COOKIE)
-    assert (await client.post("/api/v1/auth/refresh")).status_code == 200
+    assert (await client.post("/api/v1/auth/refresh", headers=APP_MARK)).status_code == 200
     await pasar_la_ventana_de_gracia(session_factory)
 
     async with session_factory() as base:
@@ -348,7 +350,7 @@ async def test_una_sesion_cerrada_no_se_rota(client: AsyncClient, session_factor
     await register_user(client)
     await login(client, EMAIL)
     jti = decode_token(client.cookies.get(COOKIE))["jti"]
-    assert (await client.post("/api/v1/auth/logout")).status_code == 204
+    assert (await client.post("/api/v1/auth/logout", headers=APP_MARK)).status_code == 204
 
     async with session_factory() as base:
         repo = SqlAlchemyRefreshSessionRepository(base)
@@ -365,7 +367,7 @@ async def test_usar_la_ventana_es_atomico_de_dos_lecturas_gana_una(
     await register_user(client)
     await login(client, EMAIL)
     viejo = client.cookies.get(COOKIE)
-    assert (await client.post("/api/v1/auth/refresh")).status_code == 200
+    assert (await client.post("/api/v1/auth/refresh", headers=APP_MARK)).status_code == 200
     jti = decode_token(viejo)["jti"]
 
     async with session_factory() as base_a, session_factory() as base_b:
@@ -443,7 +445,7 @@ async def test_dos_renovaciones_simultaneas_la_segunda_entra_como_reuso(
             await _sesion_de(session_factory, r.cookies.get(COOKIE)) for r in respuestas
         ]
         assert sorted(s.is_revoked for s in sesiones) == [False, True]
-        assert (await celular.post("/api/v1/auth/refresh")).status_code == 200
+        assert (await celular.post("/api/v1/auth/refresh", headers=APP_MARK)).status_code == 200
 
 
 async def test_dos_pedidos_a_la_vez_dentro_de_la_ventana_dan_un_solo_par(
@@ -456,7 +458,7 @@ async def test_dos_pedidos_a_la_vez_dentro_de_la_ventana_dan_un_solo_par(
     viejo = client.cookies.get(COOKIE)
 
     async with _otro_dispositivo() as celular:
-        assert (await client.post("/api/v1/auth/refresh")).status_code == 200
+        assert (await client.post("/api/v1/auth/refresh", headers=APP_MARK)).status_code == 200
         _cruzar_dos_renovaciones(monkeypatch)
         respuestas = await asyncio.gather(
             refresh_with_cookie(viejo), refresh_with_cookie(viejo)
@@ -467,4 +469,4 @@ async def test_dos_pedidos_a_la_vez_dentro_de_la_ventana_dan_un_solo_par(
         ganadora, rechazada = sorted(respuestas, key=lambda r: r.status_code)
         assert [ganadora.status_code, rechazada.status_code] == [200, 401]
         assert (await refresh_with_cookie(ganadora.cookies.get(COOKIE))).status_code == 401
-        assert (await celular.post("/api/v1/auth/refresh")).status_code == 401
+        assert (await celular.post("/api/v1/auth/refresh", headers=APP_MARK)).status_code == 401

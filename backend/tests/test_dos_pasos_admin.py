@@ -23,6 +23,8 @@ from app.modules.identity.infrastructure.models import (
 )
 from scripts import disable_two_factor
 from tests.conftest import (
+    access_token_of,
+    APP_MARK,
     DEFAULT_PASSWORD,
     auth_headers,
     current_totp,
@@ -116,7 +118,7 @@ async def test_admin_con_verificacion_no_queda_pendiente(client, session_factory
     ok = await _verify(client, challenge, current_totp(admin["secret"], 1))
     assert ok.status_code == 200 and ok.json()["two_factor_setup_required"] is False
     me = await client.get(
-        f"{API}/auth/me", headers=_bearer(ok.json()["access_token"])
+        f"{API}/auth/me", headers=_bearer(access_token_of(ok))
     )
     assert me.json()["two_factor_setup_required"] is False
 
@@ -144,8 +146,9 @@ async def test_alta_con_qr_codigo_y_codigos_de_recuperacion(client, session_fact
     assert len(body["recovery_codes"]) == 10
     assert "refresh_token" not in body
     assert "staffya_refresh" in confirm.cookies
+    assert "access_token" not in body
     assert (
-        await client.get(f"{API}/admin/stats", headers=_bearer(body["access_token"]))
+        await client.get(f"{API}/admin/stats", headers=_bearer(access_token_of(confirm)))
     ).status_code == 200
 
     # En la base: el secreto cifrado y los códigos sólo como hash.
@@ -159,7 +162,7 @@ async def test_alta_con_qr_codigo_y_codigos_de_recuperacion(client, session_fact
         assert len(hashes) == 10
         assert not set(hashes) & set(body["recovery_codes"])
 
-    status = await client.get(f"{API}/auth/2fa", headers=_bearer(body["access_token"]))
+    status = await client.get(f"{API}/auth/2fa", headers=_bearer(access_token_of(confirm)))
     assert status.json()["enabled"] is True and status.json()["recovery_codes_left"] == 10
 
 
@@ -226,15 +229,16 @@ async def test_login_pide_codigo_y_recien_ahi_da_la_sesion(client, session_facto
         assert body["user"]["role"] == "admin" and body["used_recovery_code"] is False
         assert "refresh_token" not in body  # sólo en la cookie httpOnly
         assert "staffya_refresh" in ok.cookies
+        assert "access_token" not in body
         assert (
-            await device.get(f"{API}/admin/stats", headers=_bearer(body["access_token"]))
+            await device.get(f"{API}/admin/stats", headers=_bearer(access_token_of(ok)))
         ).status_code == 200
 
         # La sesión verificada sigue verificada al renovarse.
-        refreshed = await device.post(f"{API}/auth/refresh")
+        refreshed = await device.post(f"{API}/auth/refresh", headers=APP_MARK)
         assert refreshed.status_code == 200
         stats = await device.get(
-            f"{API}/admin/stats", headers=_bearer(refreshed.json()["access_token"])
+            f"{API}/admin/stats", headers=_bearer(access_token_of(refreshed))
         )
         assert stats.status_code == 200
 
@@ -401,7 +405,7 @@ async def test_cambio_de_celular_tras_entrar_con_codigo_de_recuperacion(client, 
     login_ok = await _verify(
         client, await _challenge(client, "celu@oido.com.ar"), admin["recovery_codes"][0]
     )
-    headers = _bearer(login_ok.json()["access_token"])
+    headers = _bearer(access_token_of(login_ok))
 
     # Ya activa: sin un código actual no se puede empezar el cambio.
     no_code = await client.post(f"{API}/auth/2fa/setup", json={}, headers=headers)

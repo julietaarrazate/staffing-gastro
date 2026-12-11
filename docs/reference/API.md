@@ -28,10 +28,10 @@ Rutas relativas al prefijo del módulo (todas bajo `/api/v1`).
 | Método | Ruta | Qué hace |
 |--------|------|----------|
 | POST | `/register` | Alta de usuario (worker/employer) |
-| POST | `/login` | Login → access + refresh token |
+| POST | `/login` | Login: la sesión queda en dos cookies `HttpOnly` (ADR-0035); el cuerpo trae el usuario, ningún token |
 | POST | `/google` | Login/alta con Google (ID token de Google Identity Services) — ver [ACCESO_MODERNO.md](./ACCESO_MODERNO.md) |
-| POST | `/refresh` | Renueva tokens con el refresh token (rota la sesión, ADR-0002) |
-| POST | `/logout` | Revoca la sesión del refresh token dado (204) |
+| POST | `/refresh` | Renueva las cookies con la de renovación (rota la sesión, ADR-0002); pide la marca de la app |
+| POST | `/logout` | Revoca la sesión de la cookie de renovación y borra las cookies (204) |
 | GET | `/me` | Usuario autenticado |
 
 ### `worker` — `/workers`
@@ -217,8 +217,8 @@ Dos canales, autenticados por token:
 El navegador no puede mandar headers en un WebSocket, así que la sesión viaja
 en la dirección: un **pase de un solo uso** que vence en 30 segundos
 (`POST /api/v1/auth/ws-ticket`, después `?ticket=<pase>`; ADR-0035). El access
-token en `?token=` se acepta hasta que cierre ese ADR. El handshake rechaza un
-`Origin` que no esté en `CORS_ORIGINS`.
+token en `?token=` ya no abre nada (desde el 2026-12-11). El handshake rechaza
+un `Origin` que no esté en `CORS_ORIGINS`.
 
 Un socket autoriza **una sola vez, al conectarse**. Para que no siga entregando
 con una sesión que ya no vale: (1) se corta con código 1008 cuando vence el

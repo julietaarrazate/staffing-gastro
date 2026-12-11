@@ -52,6 +52,17 @@ def get_subscription_service(
     )
 
 
+async def _company_id_of(user: User, company_service: CompanyProfileService) -> UUID:
+    try:
+        profile = await company_service.get_my_profile(user.id)
+    except CompanyProfileNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Todavía no creaste tu perfil de comercio",
+        ) from exc
+    return profile.id
+
+
 async def get_my_company_id(
     current_user: Annotated[User, Depends(require_roles(UserRole.EMPLOYER))],
     company_service: Annotated[CompanyProfileService, Depends(get_company_service)],
@@ -61,11 +72,17 @@ async def get_my_company_id(
     404 si todavía no creó su perfil: no hay suscripción que ver/gestionar sin
     comercio dueño (mismo criterio de no-disclosure/recurso propio que
     `company/api/routes.py::get_my_profile`)."""
-    try:
-        profile = await company_service.get_my_profile(current_user.id)
-    except CompanyProfileNotFoundError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Todavía no creaste tu perfil de comercio",
-        ) from exc
-    return profile.id
+    return await _company_id_of(current_user, company_service)
+
+
+async def get_my_company_id_allow_pending_terms(
+    current_user: Annotated[
+        User, Depends(require_roles(UserRole.EMPLOYER, allow_pending_terms=True))
+    ],
+    company_service: Annotated[CompanyProfileService, Depends(get_company_service)],
+) -> UUID:
+    """Como `get_my_company_id`, pero también para quien no aceptó los
+    términos vigentes. Sólo para ver el plan, darlo de baja y arrepentirse:
+    son derechos que no dependen de aceptar un texto nuevo (ADR-0035, punto
+    6). Pagar y elegir plan siguen frenados."""
+    return await _company_id_of(current_user, company_service)
