@@ -1,21 +1,33 @@
 # Copia diaria de la base de producción
 
 **Para qué.** El plan gratuito de Neon deja restaurar sólo las últimas 6
-horas. Esta copia cubre lo que quede más atrás: un volcado completo por noche,
-guardado 30 días, sin costo.
+horas. Esta copia cubre lo que quede más atrás: un volcado completo dos veces
+por día, guardado 30 días, sin costo.
 
 **Dónde vive.** En un repositorio **privado** aparte (`oido-respaldos`), no en
 éste: este repositorio es público y los archivos que sube una corrida de
 GitHub Actions se pueden descargar desde afuera. Cada copia va además cifrada,
 así que ni siquiera quien entre a ese repositorio la lee sin la frase.
 
-**Qué hace cada noche (03:17 de Buenos Aires).**
+**Qué hace dos veces por día (03:17 y 17:17 de Buenos Aires, después de la
+cena y del almuerzo; desde el 2026-12-11).**
 1. Vuelca la base con `pg_dump` de la misma versión que Neon (17).
 2. Comprueba que el volcado se pueda leer y que no esté vacío.
 3. Lo cifra con una frase (AES-256).
 4. Lo guarda 30 días como archivo de la corrida.
 
 Si una corrida falla, GitHub le manda un mail a la dueña del repositorio.
+
+**El ensayo de restauración (desde el 2026-12-11).** En el mismo repositorio,
+la tarea «Ensayo de restauración» corre el 3 de cada mes y a mano: baja la
+última copia, la descifra, la restaura en una base descartable dentro de la
+corrida y cuenta tablas y filas. Falla si la última copia tiene más de 48
+horas, si no se descifra, si falta una tabla o si no hay cuentas. No toca
+producción y no muestra datos. El primero salió bien el 2026-12-11: 32
+tablas de 32, migración 0067.
+
+El README de `oido-respaldos` es la referencia al día de sus tareas; lo de
+abajo es la receta con la que se instaló.
 
 ## Los dos secretos del repositorio privado
 
@@ -32,6 +44,7 @@ name: Respaldo diario de la base
 on:
   schedule:
     - cron: "17 6 * * *" # 03:17 en Buenos Aires
+    - cron: "17 20 * * *" # 17:17 en Buenos Aires
   workflow_dispatch:
 
 permissions:
@@ -89,8 +102,8 @@ mira, y recién después se decide.
 
 ## Límites
 
-- Guarda una copia por día: lo que pase entre dos copias y quede fuera de las
-  6 horas de Neon no se recupera.
+- Guarda dos copias por día: lo que pase entre dos copias y quede fuera de
+  las 6 horas de Neon no se recupera.
 - No cubre los archivos de Cloudinary (fotos, CV), sólo la base.
 - El plan gratuito de GitHub alcanza de sobra hoy (una corrida de un par de
   minutos por día y copias de pocos megas). Si la base crece mucho, bajar los

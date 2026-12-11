@@ -338,7 +338,7 @@ horaria.
 |---|---|---|---|
 | Datos de otra persona en la vista del trabajador | PRI-01 (la ausencia de quien tuvo el turno antes), PRI-05 (cuándo se le pagó a otra persona) | menor | ✅ #661 |
 | Pin desplazado del trabajador (se podía deshacer conociendo un punto real de la persona) | PRI-02 | grave | ✅ #665 |
-| CV del trabajador y documentos de identidad (archivos con acceso que no vencía) | PRI-03 | grave | ✅ #669 (falta que Julieta corra los scripts y la prueba de los 6 minutos en producción, `PENDIENTE_OPERATIVO` 5c) |
+| CV del trabajador y documentos de identidad (archivos con acceso que no vencía) | PRI-03 | grave | ✅ #669; scripts corridos el 2026-12-11 (0 documentos y 0 CV por proteger, 2 archivos viejos borrados); **falta la prueba de los 6 minutos**, que hace Julieta (`PENDIENTE_OPERATIVO` 5c) |
 | Renovación de la sesión sin ventana de gracia ni coordinación entre pestañas | CON-02, CON-03, SES-01 | grave | ✅ #668 |
 | Pedidos repetidos (idempotencia de las acciones del turno, duplicados que dan 500) | CON-01, CON-05, CON-12, CON-14 | menor | ✅ #667 |
 | Postulación con el estado viejo | VIE-01, CON-04, CON-11 | menor | ✅ #671 |
@@ -784,7 +784,7 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
   organización «Vercel: …» está vacía, la creó la integración). El plan es
   el gratuito y **el historial para restaurar es de 6 horas**: el ensayo va
   sobre una rama nueva a un punto de hace 3 horas, nunca sobre la principal.
-- [ ] Copia diaria automática de la base, gratis (decidido por Julieta el
+- [x] Copia diaria automática de la base, gratis (decidido por Julieta el
   2026-11-27, en vez del plan pago de Neon por ahora): receta en
   [`reference/RESPALDO_DIARIO.md`](../reference/RESPALDO_DIARIO.md).
   **Instalada el 2026-11-27** en el repositorio privado `oido-respaldos`: la
@@ -796,9 +796,14 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
   en verde; la última, el 9/12; las rojas #3 a #5 son del 28 al 30/11, con
   el cupo agotado. **No es diaria de verdad:** está programada a las 03:17 de
   Argentina y GitHub la arranca entre 1 y 20 horas tarde; en diez días se
-  salteó dos (las del 2/12 y el 7/12), sin avisar. Falta: un segundo horario
-  en el mismo archivo (`respaldo.yml`) para que un salteo no deje un día sin
-  copia, y ensayar una restauración con esa copia. Ojo: `staffing-gastro` usa unos 23.000 minutos por mes, gratis por
+  salteó dos (las del 2/12 y el 7/12), sin avisar. **Cerrado el
+  2026-12-11** (`oido-respaldos` #1 y #2): corre dos veces por día (03:17 y
+  17:17, después de la cena y del almuerzo) y hay un «Ensayo de
+  restauración» mensual y a mano, que baja la última copia, la descifra, la
+  restaura en una base descartable y cuenta; el primero salió bien (32
+  tablas de 32, migración 0067). Queda de Julieta: tener la clave de cifrado
+  guardada también fuera de GitHub (si sólo está ahí y se pierde la cuenta,
+  las copias no se abren). Ojo: `staffing-gastro` usa unos 23.000 minutos por mes, gratis por
   ser público; si alguna vez se hace privado, eso pasa a cobrarse.
 - [ ] Base inscripta en el Registro Nacional de Bases de Datos (AAIP) y la
   consulta legal hecha (pestaña «Lanzamiento de beta» del plan).
@@ -860,7 +865,9 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
   mientras las pruebas no gastan cupo. Los 10 PR sueltos de Dependabot
   (#804 a #813) los cerró el mismo Dependabot al agrupar (#816): quedaron
   dos, **#817 (backend) y #819 (frontend)**; el estado y lo que falta están
-  más abajo, en «Actualizaciones de librerías». Falta: anotar el consumo de minutos
+  más abajo, en «Actualizaciones de librerías». Ojo: la tarea de `oido-respaldos` que corre los scripts de PRI-03 baja
+  el código de este repositorio sin clave; al privatizarlo va a necesitar
+  una de sólo lectura. Falta: anotar el consumo de minutos
   el día que se privatice, pasar a privado `staffing-gastro`,
   `turnos-whatsapp`, `conciliacion-bancaria` y `laboratorio-rea` desde el
   panel (lo hace Julieta), comprobar el primer despliegue de Render y de

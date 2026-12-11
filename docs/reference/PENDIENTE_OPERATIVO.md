@@ -147,6 +147,16 @@ toda vista previa y el sitemap apuntaban ahí.
    prueba de abajo hay que subir antes un CV de prueba, porque no hay
    ninguno.
 
+   **Corridos el 2026-12-11**, desde la tarea «Proteger documentos y CV
+   viejos» del repositorio privado `oido-respaldos` (no hizo falta una
+   compu con el repo: la tarea baja el código de `main` y usa las claves
+   guardadas ahí; sin escribir `APLICAR` sólo mira). Documentos: todo en
+   cero. CV: ningún perfil por migrar y 2 archivos viejos sin carpeta que
+   nadie usaba, borrados; una pasada más confirmó todo en cero. Quedan 7
+   «a revisar a mano» que no se tocan: son las imágenes de muestra que
+   Cloudinary pone en toda cuenta nueva (`sample`, `cld-sample`…). Si hace
+   falta de nuevo, se corre desde ahí. **Falta la prueba de abajo.**
+
    **Prueba obligatoria en producción después del paso 3: PRI-03 no se da
    por cerrado sin ella** (desde la sesión no se pudo abrir Cloudinary).
    Abrir un CV en PDF y uno en foto con «Ver CV» (tienen que verse en el
