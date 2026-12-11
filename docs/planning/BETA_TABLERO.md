@@ -866,6 +866,10 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
   panel (lo hace Julieta), comprobar el primer despliegue de Render y de
   Cloudflare, y medir la primera semana. Si no alcanza, lo siguiente es
   acortar las pruebas (pytest en paralelo, E2E por área).
+- [ ] Dejar privados los artefactos de Claude compartidos con la
+  organización (anotado el 2026-12-11): hay cuatro, y se cambia desde la
+  página de cada uno (lo hace Julieta; desde una sesión no se puede). La
+  lista está en el documento privado.
 - [x] Avisos de caída para el dominio de la API y para la web (2026-12-10):
   dos monitores nuevos en UptimeRobot, `https://api.oido.com.ar/health` y
   `https://www.oido.com.ar/`, además del de `onrender.com`, que no veía
@@ -991,6 +995,22 @@ servidor con un solo `h1`).
   celular. Hasta entonces no es visible. No bloquea la beta.
 - [x] Horario «Abierto las 24 horas», los 7 días, cargado en el perfil
   (2026-12-10). No se ve en Búsqueda ni en Maps hasta verificar el perfil.
+- [ ] **Cómo se ve Oído en Google (pedido de Julieta, 2026-12-11).** Hoy,
+  al buscar la marca, el resultado dice «oído — Personal gastronómico, ya.»
+  y debajo muestra un recorte de la tabla de precios con las palabras
+  pegadas («Inicial$9.900 por mes…»): Google no usa la descripción del
+  sitio y arma una con lo que encuentra en la portada. Lo que se busca: que
+  el resultado se entienda solo, nombrando lo que se puede pedir
+  (bartender, cocinero, bachero, mozo…), y que debajo aparezcan enlaces a
+  secciones del sitio. Para eso hacen falta: un título y una descripción que
+  digan qué es y para quién; que los planes de la portada se lean bien como
+  texto corrido; y páginas públicas propias, cada una con su título y su
+  descripción (cómo funciona, para comercios, para quien trabaja, precios,
+  una por puesto y quizá por zona). Los enlaces de abajo los decide Google:
+  no se piden, aparecen cuando el sitio tiene secciones claras. Hoy el mapa
+  del sitio lista la portada, el alta, el ingreso y los turnos abiertos. La
+  referencia que mostró Julieta y la comparación van en el documento
+  privado. Es contenido de la etapa 6: plan y ok antes de tocar la portada.
 - [ ] Probar una página de turno abierto en la prueba de resultados
   enriquecidos de Google (pide un turno publicado en ese momento).
 - [x] Los turnos abiertos van al mapa del sitio: **sí** (Julieta,
