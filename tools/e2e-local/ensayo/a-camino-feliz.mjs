@@ -49,8 +49,9 @@ export async function correr(ctx) {
   }, { critico: true });
 
   await ctx.paso("El perfil del comercio quedó guardado con nombre y ubicación (API)", async () => {
-    const session = estado(await kit.api("POST", "/auth/login", { body: { email: emailCom, password: CLAVE } }), 200, "login");
-    com = { email: emailCom, password: CLAVE, token: session.access_token, userId: session.user.id, role: "employer" };
+    const loginRes = await kit.api("POST", "/auth/login", { body: { email: emailCom, password: CLAVE } });
+    const session = estado(loginRes, 200, "login");
+    com = { email: emailCom, password: CLAVE, token: kit.accessTokenFrom(loginRes), userId: session.user.id, role: "employer" };
     const perfil = estado(await kit.api("GET", "/companies/me/profile", { token: com.token }), 200, "perfil");
     igual(perfil.name, "Bar Ensayo A", "nombre del comercio");
     afirmar(perfil.latitude && perfil.longitude, "el perfil quedó sin coordenadas");

@@ -25,7 +25,7 @@ from app.modules.identity.domain.google_verifier import GoogleIdentity, GoogleTo
 from app.modules.identity.domain.repositories import SignupOriginCount
 from app.modules.identity.domain.value_objects import UserRole
 from app.modules.identity.infrastructure.models import UserModel
-from tests.conftest import make_admin, register_user
+from tests.conftest import access_token_of, make_admin, register_user
 
 pytestmark = pytest.mark.asyncio
 
@@ -227,14 +227,12 @@ async def test_metricas_muestran_altas_por_origen_y_rol(client: AsyncClient, ses
 async def test_altas_por_origen_solo_para_admin(client: AsyncClient):
     response = await register_user(client, email="curioso@staffya.com")
     assert response.status_code == 201
-    tokens = (
-        await client.post(
-            "/api/v1/auth/login",
-            json={"email": "curioso@staffya.com", "password": "supersecreta123"},
-        )
-    ).json()
+    ingreso = await client.post(
+        "/api/v1/auth/login",
+        json={"email": "curioso@staffya.com", "password": "supersecreta123"},
+    )
     response = await client.get(
         "/api/v1/admin/period-metrics?period=7",
-        headers={"Authorization": f"Bearer {tokens['access_token']}"},
+        headers={"Authorization": f"Bearer {access_token_of(ingreso)}"},
     )
     assert response.status_code == 403

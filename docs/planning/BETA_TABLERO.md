@@ -1032,7 +1032,7 @@ porque el servidor y la app se publican por separado.
 |---|---|---|
 | 1 | Servidor, compatible con lo viejo y lo nuevo: las dos cookies, la marca de la app y el origen, el pase de un solo uso del chat, el freno de términos ([historial](../historial/2026-12-08-sesion-en-cookies-servidor.md)) | ✅ #798, publicado el 2026-12-09 |
 | 2 | App: deja de guardar y de mandar el pase corto, manda la marca y la cuenta, abre el chat con el pase, y recarga las pantallas al aceptar los términos ([historial](../historial/2026-12-11-sesion-en-cookies-app.md)) | ✅ #820, publicado el 2026-12-11 |
-| 3 | Servidor, cierre: el pase corto deja de viajar en la respuesta, `?token=` deja de abrir el chat y se prende el freno de términos | ⚪ |
+| 3 | Servidor, cierre: el pase corto deja de viajar en la respuesta, `?token=` deja de abrir el chat, renovar pide la marca de la app, y el freno de términos queda prendido siempre, con soporte, la baja y el arrepentimiento abiertos ([historial](../historial/2026-12-11-sesion-en-cookies-cierre.md)) | 🟡 #PRNUM, listo; se publica con el «sí» de Julieta |
 
 - Red de seguridad: el ensayo general (`tools/e2e-local/ensayo/`) recorre el
   ingreso de los tres roles, el chat y «Ver como»; correrlo antes y después
@@ -1047,7 +1047,8 @@ porque el servidor y la app se publican por separado.
   del pago puede pasar a ser un paso, porque desde #765 la persona dice si
   cobró.
 - ✅ Decidido el 2026-12-09: el freno de términos del servidor sale
-  **construido y apagado** (`FRENO_TERMINOS_ENABLED`) y se prende en el PR 3.
+  **construido y apagado** (`FRENO_TERMINOS_ENABLED`) y se prende en el PR 3
+  (hecho: desde el PR 3 está prendido siempre y el interruptor no existe).
   Probado el 2026-12-08 con la app de hoy: prendido, quien entra con
   términos sin aceptar ve el cartel, pero la pantalla de atrás ya pidió sus
   datos, recibió el rechazo y queda en «No pudimos cargar · Reintentar»,
@@ -1058,11 +1059,17 @@ porque el servidor y la app se publican por separado.
   salir, y con el freno prendido el servidor tampoco deja lo demás
   (ADR-0035, punto 6): el PR 3 tiene que abrir esas tres cosas en el
   servidor y en el cartel. Queda para confirmar en la consulta legal.
-- Para el PR 3: una pestaña que quedó abierta con la app anterior al PR 2
-  renueva sin la marca y el PR 3 la rechaza. Con la beta cerrada (Julieta y
-  sus invitados) alcanza con recargar la app; no hace falta esperar días.
-  El arnés de pruebas (`tools/e2e-local/kit.mjs`) entra leyendo el
-  `access_token` del cuerpo, que el PR 3 deja de mandar.
+- Con el PR 3: una pestaña que quedó abierta con la app anterior al PR 2
+  renueva sin la marca y el servidor la rechaza: ve «Tu sesión venció» y, al
+  ir al ingreso, la app se recarga sola con la versión nueva. Con la beta
+  cerrada (Julieta y sus invitados) alcanza con recargar la app.
+- Con el PR 3, lo que no es un navegador (las pruebas del backend, el arnés
+  `tools/e2e-local/`, un script) ya no encuentra el `access_token` en el
+  cuerpo: lo saca de la cookie `staffya_access`.
+- Después del PR 3: publicar una versión nueva de los Términos
+  (`LEGAL_TERMS_VERSION`) frena de verdad a quien no la aceptó. Antes de
+  subirla, mirar el cartel y las tres salidas (soporte, baja,
+  arrepentimiento) con una cuenta de prueba.
 - Con el PR 2 publicado, el backend no puede volver a una versión anterior
   al PR 1: la app ya no sabe entrar sin las cookies.
 - Para decidir: `CORS_ORIGINS` todavía lista

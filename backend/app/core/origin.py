@@ -37,15 +37,35 @@ def _origin_rejected() -> HTTPException:
 
 
 async def require_allowed_origin(request: Request) -> None:
-    """Para `/auth/refresh` y `/auth/logout`, que sólo usan la cookie de
-    renovación: si viene `Origin` y no es uno de los permitidos, se rechaza.
-    Sin `Origin` (clientes que no son navegador) se deja pasar: no pueden
-    usar la cookie de otra persona."""
+    """Para `/auth/logout`, que sólo usa la cookie de renovación: si viene
+    `Origin` y no es uno de los permitidos, se rechaza. Sin `Origin`
+    (clientes que no son navegador) se deja pasar: no pueden usar la cookie
+    de otra persona.
+
+    Salir no pide la marca de la app a propósito: una pestaña con una
+    versión vieja de la app (que no la manda) tiene que poder cerrar la
+    sesión de verdad; si no, la persona cree que salió y las cookies siguen
+    ahí. Forzarle la salida a alguien desde otro sitio ya lo impiden
+    `SameSite=Lax` y este chequeo."""
     origin = request.headers.get("origin")
     if origin is None:
         return
     if not origin_allowed(origin):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Origen no permitido")
+
+
+async def require_app_request(request: Request) -> None:
+    """Para `/auth/refresh`. Lo mismo que a un pedido autenticado con la
+    cookie de la sesión: tiene que traer **la marca de la app**, y sin ella
+    cuenta como un pedido sin credenciales (401, sin tocar las cookies).
+    Además, el chequeo de origen de `require_allowed_origin`."""
+    if not carries_app_mark(request):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not authenticated",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    await require_allowed_origin(request)
 
 
 def carries_app_mark(request: Request) -> bool:

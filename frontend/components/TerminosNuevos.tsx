@@ -12,6 +12,19 @@ import { Button, Modal, useToast } from "@/components/ui";
 /** Las páginas que se tienen que poder leer antes de aceptar. */
 const LEGALES = ["/terminos", "/privacidad"];
 
+/** Lo que se puede usar sin aceptar (decisión de Julieta, 2026-12-11;
+ * ADR-0035, punto 6): soporte, y el plan del comercio para darlo de baja o
+ * arrepentirse. El servidor abre esos mismos pedidos y frena todo lo demás. */
+const SIN_ACEPTAR = ["/support", "/subscription"];
+
+/** La excepción es para quien reclama por lo suyo: a la admin, que en
+ * soporte atiende los tickets de los demás, el servidor la frena igual. */
+function esLibre(pathname: string, role: string | undefined): boolean {
+  if (LEGALES.includes(pathname)) return true;
+  if (role === "admin") return false;
+  return SIN_ACEPTAR.some((base) => pathname === base || pathname.startsWith(`${base}/`));
+}
+
 /**
  * Los Términos cambiaron desde lo último que aceptó esta persona
  * (`terms_acceptance_required` en `/auth/me`): la app le pide aceptar la
@@ -25,8 +38,10 @@ const LEGALES = ["/terminos", "/privacidad"];
  * mientras tanto fue rechazado.
  *
  * No se puede cerrar sin decidir: se acepta o se cierra la sesión. No aparece
- * sobre las páginas legales (hay que poder leerlas), ni mientras una admin
- * mira la cuenta de otra persona con «Ver como»: aceptar es de la persona.
+ * sobre las páginas legales (hay que poder leerlas), ni sobre soporte y Mi
+ * plan (`SIN_ACEPTAR`: se llega desde el mismo cartel y al salir de ahí el
+ * cartel vuelve), ni mientras una admin mira la cuenta de otra persona con
+ * «Ver como»: aceptar es de la persona.
  */
 export default function TerminosNuevos() {
   const { user, token, impersonating, logout } = useAuth();
@@ -66,6 +81,10 @@ export default function TerminosNuevos() {
       // pantalla abierta) vuelve a mostrar el cartel.
       setAceptadoPor(null);
     });
+    // El rechazo pudo llegar antes de que este cartel empezara a escuchar
+    // (la pantalla pide sus datos apenas hay sesión): `api.ts` lo deja
+    // anotado y acá se levanta.
+    if (sesionFrenadaPorTerminos()) setFrenado(token);
     return () => setTermsRequiredHandler(null);
   }, [token, userId, impersonating]);
   const requerido =
@@ -77,7 +96,7 @@ export default function TerminosNuevos() {
     !user?.two_factor_setup_required &&
     aceptadoPor !== user?.id &&
     impersonating === null &&
-    !LEGALES.includes(pathname);
+    !esLibre(pathname, user?.role);
 
   // Mientras el cartel está, el recorrido guiado espera (`GuidedTour`): si no,
   // quedaba encima y tapaba «Acepto».
@@ -130,6 +149,25 @@ export default function TerminosNuevos() {
           Cerrar sesión
         </Button>
       </div>
+      {user?.role === "admin" ? null : (
+        <p className="mt-4 text-sm text-ink-soft">
+          Si no querés aceptarlos, igual podés{" "}
+          <Link href="/support" className="font-semibold text-primary-text underline">
+            escribir a soporte
+          </Link>
+          {user?.role === "employer" ? (
+            <>
+              {" "}
+              o{" "}
+              <Link href="/subscription" className="font-semibold text-primary-text underline">
+                ver tu plan
+              </Link>{" "}
+              para darlo de baja o arrepentirte de la compra
+            </>
+          ) : null}
+          .
+        </p>
+      )}
     </Modal>
   );
 }

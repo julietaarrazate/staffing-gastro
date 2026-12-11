@@ -402,6 +402,20 @@ export async function api(method, apiPath, { token, body, headers = {} } = {}) {
   return { status: res.status, ok: res.ok, data, headers: res.headers };
 }
 
+/**
+ * El access token de una respuesta que abre una sesión (login, 2 pasos).
+ * No viaja en el cuerpo (ADR-0035): va en la cookie `staffya_access`, que un
+ * navegador no deja leer pero un cliente de Node sí. Sirve para llamar a la
+ * API con `Authorization: Bearer`, el camino de lo que no es un navegador.
+ */
+export function accessTokenFrom(result) {
+  for (const cookie of result.headers.getSetCookie?.() ?? []) {
+    const match = /^staffya_access=([^;]+)/.exec(cookie);
+    if (match) return match[1];
+  }
+  throw new Error("accessTokenFrom: la respuesta no trae la cookie staffya_access");
+}
+
 function must(result, what) {
   if (!result.ok) throw new Error(`${what}: el backend respondió ${result.status} ${JSON.stringify(result.data).slice(0, 400)}`);
   return result.data;
@@ -457,8 +471,9 @@ export async function registerViaApi({ role = "worker", email, password = DEFAUL
     if (verified.status !== 204) throw new Error(`verificar email: ${verified.status} ${JSON.stringify(verified.data)}`);
   }
 
-  const session = must(await api("POST", "/auth/login", { body: { email, password } }), "login");
-  const token = session.access_token;
+  const loginRes = await api("POST", "/auth/login", { body: { email, password } });
+  const session = must(loginRes, "login");
+  const token = accessTokenFrom(loginRes);
   let savedProfile = null;
   if (profile !== false) {
     const payload = role === "worker" ? { ...DEFAULT_WORKER_PROFILE, ...profile } : { ...DEFAULT_COMPANY_PROFILE, ...profile };
@@ -470,9 +485,10 @@ export async function registerViaApi({ role = "worker", email, password = DEFAUL
 
 /** Access token nuevo por API (los tokens vencen a los 15 minutos). */
 export async function apiLogin({ email, password }) {
-  const data = must(await api("POST", "/auth/login", { body: { email, password } }), "login");
+  const res = await api("POST", "/auth/login", { body: { email, password } });
+  const data = must(res, "login");
   if (data.two_factor_required) throw new Error("apiLogin: la cuenta pide verificación en dos pasos (usá adminSession)");
-  return data.access_token;
+  return accessTokenFrom(res);
 }
 
 /** Login por la UI real (/login). Deja la página donde la app la mande. */
@@ -607,11 +623,12 @@ export async function adminSession(browser, opts = {}) {
  */
 export async function adminApiToken(n = 1) {
   const entry = admin(n);
-  const login = must(await api("POST", "/auth/login", { body: { email: entry.email, password: entry.password } }), "login admin");
-  if (!login.two_factor_required) return login.access_token; // admin9: sesión que sólo sirve para el alta
+  const loginRes = await api("POST", "/auth/login", { body: { email: entry.email, password: entry.password } });
+  const login = must(loginRes, "login admin");
+  if (!login.two_factor_required) return accessTokenFrom(loginRes); // admin9: sesión que sólo sirve para el alta
   for (let attempt = 1; ; attempt++) {
     const res = await api("POST", "/auth/2fa/verify", { body: { challenge_token: login.challenge_token, code: await totpFresh(n) } });
-    if (res.ok) return res.data.access_token;
+    if (res.ok) return accessTokenFrom(res);
     if (attempt >= 3) throw new Error(`adminApiToken: ${res.status} ${JSON.stringify(res.data)}`);
   }
 }

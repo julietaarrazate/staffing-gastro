@@ -6,9 +6,12 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.core.gemini import GeminiNotConfiguredError, GeminiRequestError, suggest_ticket_reply
-from app.core.idempotency import IdempotencyRecorder, idempotent
+from app.core.idempotency import IdempotencyRecorder, idempotent_allow_pending_terms
 from app.core.rate_limit import RateLimiter
-from app.modules.identity.api.dependencies import get_current_user, require_roles
+from app.modules.identity.api.dependencies import (
+    get_current_user_allow_pending_terms,
+    require_roles,
+)
 from app.modules.identity.domain.entities import User
 from app.modules.identity.domain.value_objects import UserRole
 from app.modules.support.api.dependencies import get_support_service
@@ -38,8 +41,12 @@ from app.modules.support.domain.value_objects import TicketStatus
 router = APIRouter(prefix="/support", tags=["support"])
 
 ServiceDep = Annotated[SupportService, Depends(get_support_service)]
-CurrentUserDep = Annotated[User, Depends(get_current_user)]
-RecorderDep = Annotated[IdempotencyRecorder, Depends(idempotent)]
+# Soporte queda abierto también para quien no aceptó los términos vigentes
+# (ADR-0035, punto 6): tiene que poder preguntar, reclamar o pedir que le
+# borren la cuenta sin aceptar antes un texto nuevo. Lo que es sólo de la
+# admin (`AdminDep`) sigue con todos los frenos.
+CurrentUserDep = Annotated[User, Depends(get_current_user_allow_pending_terms)]
+RecorderDep = Annotated[IdempotencyRecorder, Depends(idempotent_allow_pending_terms)]
 AdminDep = Annotated[User, Depends(require_roles(UserRole.ADMIN))]
 LimitDep = Annotated[int, Query(ge=1, le=100)]
 OffsetDep = Annotated[int, Query(ge=0)]

@@ -21,7 +21,7 @@ from starlette.websockets import WebSocketDisconnect
 from app.main import app
 from app.modules.chat.infrastructure.models import ChatMessageModel
 from tests._turno_empezado import empezar_turno_de_la_app
-from tests.conftest import auth_headers
+from tests.conftest import access_token_of, ws_ticket_of, auth_headers
 from tests.test_chat import _setup_in_memory_db
 
 # El turno todavía no empezó: una fecha fija ya pasada lo dejaba «empezado y
@@ -327,9 +327,9 @@ def _registrar(client: TestClient, email: str, nombre: str, role: str) -> tuple[
         },
     )
     assert registered.status_code == 201
-    token = client.post(
-        "/api/v1/auth/login", json={"email": email, "password": "supersecreta123"}
-    ).json()["access_token"]
+    token = access_token_of(
+        client.post("/api/v1/auth/login", json={"email": email, "password": "supersecreta123"})
+    )
     return token, {"Authorization": f"Bearer {token}"}
 
 
@@ -382,8 +382,8 @@ def test_una_conexion_abierta_sobre_el_hilo_anterior_no_recibe_el_hilo_nuevo():
                 assert sent.status_code == 201
 
             with (
-                client.websocket_connect(f"{ws_url}?token={token_anterior}") as ws_anterior,
-                client.websocket_connect(f"{ws_url}?token={token_comercio}") as ws_comercio,
+                client.websocket_connect(f"{ws_url}?ticket={ws_ticket_of(client, token_anterior)}") as ws_anterior,
+                client.websocket_connect(f"{ws_url}?ticket={ws_ticket_of(client, token_comercio)}") as ws_comercio,
             ):
                 enviar(comercio, "comercio a la primera persona")
                 assert ws_anterior.receive_json()["body"] == "comercio a la primera persona"
@@ -397,7 +397,7 @@ def test_una_conexion_abierta_sobre_el_hilo_anterior_no_recibe_el_hilo_nuevo():
                     json={"worker_profile_id": perfil_nueva},
                 )
 
-                with client.websocket_connect(f"{ws_url}?token={token_nueva}") as ws_nueva:
+                with client.websocket_connect(f"{ws_url}?ticket={ws_ticket_of(client, token_nueva)}") as ws_nueva:
                     enviar(comercio, "comercio a la segunda persona")
                     assert ws_nueva.receive_json()["body"] == "comercio a la segunda persona"
 
@@ -411,7 +411,7 @@ def test_una_conexion_abierta_sobre_el_hilo_anterior_no_recibe_el_hilo_nuevo():
                     # El comercio reconecta (su cliente lo hace solo) y sigue
                     # en vivo, ya sobre el hilo con la persona nueva.
                     with client.websocket_connect(
-                        f"{ws_url}?token={token_comercio}"
+                        f"{ws_url}?ticket={ws_ticket_of(client, token_comercio)}"
                     ) as ws_comercio_reconectado:
                         enviar(nueva, "la segunda persona al comercio")
                         recibido = ws_comercio_reconectado.receive_json()
@@ -420,7 +420,7 @@ def test_una_conexion_abierta_sobre_el_hilo_anterior_no_recibe_el_hilo_nuevo():
 
             # Quien ya no está asignado no puede volver a conectarse.
             with pytest.raises(WebSocketDisconnect):
-                with client.websocket_connect(f"{ws_url}?token={token_anterior}"):
+                with client.websocket_connect(f"{ws_url}?ticket={ws_ticket_of(client, token_anterior)}"):
                     pass
     finally:
         app.dependency_overrides.clear()

@@ -163,18 +163,18 @@ class WsTicketResponse(BaseModel):
     expires_in: int
 
 
-class TokenResponse(BaseModel):
-    access_token: str
-    # TECH_DEBT.md S1: el refresh token YA NO viaja en el body — se emite
-    # como cookie httpOnly (`Set-Cookie`, ver `api/routes.py::_set_refresh_
-    # cookie`). Si siguiera acá, un XSS que hookee `fetch`/`XHR` podría leerlo
-    # de la respuesta igual, sin importar dónde lo guarde el frontend — la
-    # cookie httpOnly sólo protege de verdad si el token nunca toca JS.
-    token_type: str = "bearer"
+class SessionResponse(BaseModel):
+    """Lo que contesta todo pedido que abre o renueva una sesión. Los dos
+    tokens NO viajan acá: van sólo en las cookies `HttpOnly` de la respuesta
+    (`session_cookies.py`, ADR-0035). En el cuerpo los podría leer un script
+    inyectado en la página que enganche `fetch`, y la cookie que la página no
+    puede leer dejaría de proteger. El único token que viaja en un cuerpo es
+    el de «Ver como» (`admin/api/schemas.py`)."""
+
     # Usuario embebido: presente en login/google/refresh para ahorrarle al
     # cliente un `GET /auth/me` tras entrar (un round-trip menos al backend
     # remoto). Forward-ref porque `UserResponse` se define más abajo; se
-    # resuelve con `TokenResponse.model_rebuild()` al final del módulo.
+    # resuelve con `SessionResponse.model_rebuild()` al final del módulo.
     user: "UserResponse | None" = None
     # Admin sin la verificación en dos pasos: la sesión sólo le deja activarla
     # (ADR-0023). Lo mismo que `MeResponse`, para el login.
@@ -230,9 +230,9 @@ class MeResponse(UserResponse):
     terms_acceptance_required: bool = False
 
 
-# Resuelve el forward-ref `user: "UserResponse"` de TokenResponse ahora que
+# Resuelve el forward-ref `user: "UserResponse"` de SessionResponse ahora que
 # UserResponse ya está definido.
-TokenResponse.model_rebuild()
+SessionResponse.model_rebuild()
 
 
 # --- Verificación en dos pasos (ADR-0023) ------------------------------------
@@ -257,7 +257,7 @@ class TwoFactorVerifyRequest(BaseModel):
     code: TwoFactorCode
 
 
-class TwoFactorVerifyResponse(TokenResponse):
+class TwoFactorVerifyResponse(SessionResponse):
     used_recovery_code: bool = False
     recovery_codes_left: int
 
@@ -284,7 +284,7 @@ class TwoFactorCodeRequest(BaseModel):
     code: TwoFactorCode
 
 
-class TwoFactorConfirmResponse(TokenResponse):
+class TwoFactorConfirmResponse(SessionResponse):
     """Sesión nueva, ya verificada, y los códigos de recuperación: se
     muestran esta única vez."""
 

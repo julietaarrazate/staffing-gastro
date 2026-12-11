@@ -230,16 +230,13 @@ def _require_two_factor(session: AuthenticatedSession) -> None:
 
 
 async def _terms_block(session: AuthenticatedSession, service: IdentityService) -> bool:
-    """Si a esta sesión la frenan los términos sin aceptar. Con
-    `freno_terminos_enabled` apagado nunca: frena sólo el cartel de la app."""
-    if not app_settings.freno_terminos_enabled:
-        return False
+    """Si a esta sesión la frenan los términos sin aceptar."""
     return await service.terms_pending(session)
 
 
 async def _require_current_terms(session: AuthenticatedSession, service: IdentityService) -> None:
-    """Quien no aceptó los términos vigentes no opera (ADR-0035). Hasta acá
-    sólo lo frenaba el cartel de la app; el servidor lo dejaba seguir."""
+    """Quien no aceptó los términos vigentes no opera (ADR-0035): el cartel
+    de la app sólo lo muestra, el que frena es el servidor."""
     if await _terms_block(session, service):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -266,7 +263,7 @@ async def get_current_user(
 
     Lo mismo quien todavía no aceptó los términos vigentes: 403 con
     `terms_acceptance_required` en todo, salvo ver su cuenta (`/auth/me`),
-    aceptar (`get_current_user_allow_pending_terms`) y salir."""
+    salir y lo que usa `get_current_user_allow_pending_terms`."""
     _require_two_factor(session)
     await _require_current_terms(session, service)
     return session.user
@@ -274,10 +271,22 @@ async def get_current_user(
 
 async def get_current_user_allow_pending_terms(
     session: Annotated[AuthenticatedSession, Depends(get_current_session)],
+    service: Annotated[IdentityService, Depends(get_identity_service)],
 ) -> User:
     """Como `get_current_user` pero sin el freno de los términos. Sólo para
-    aceptarlos."""
+    lo que una persona tiene que poder hacer aunque no acepte el texto nuevo
+    (decisión de Julieta, 2026-12-11; ADR-0035, punto 6): aceptarlos, ver su
+    plan, darlo de baja, arrepentirse de la compra y escribir a soporte
+    (que es también por donde se pide borrar la cuenta). Cada endpoint que
+    se sume acá es una excepción al freno: va con su prueba en
+    `tests/test_freno_terminos_excepciones.py`.
+
+    La excepción es para quien reclama por lo suyo, no para quien atiende:
+    a la admin el freno se le aplica igual, porque en las rutas compartidas
+    de soporte su rol abre los tickets de los demás."""
     _require_two_factor(session)
+    if session.user.role == UserRole.ADMIN:
+        await _require_current_terms(session, service)
     return session.user
 
 
@@ -300,7 +309,6 @@ async def get_current_ws_session(
     service: Annotated[IdentityService, Depends(get_identity_service)],
     session: Annotated[AsyncSession, Depends(get_session)],
     ticket: Annotated[str | None, Query()] = None,
-    token: Annotated[str | None, Query()] = None,
 ) -> AuthenticatedSession:
     """Resuelve la sesión autenticada en un handshake WebSocket, con su
     vencimiento (`token_expires_at`): el socket autoriza sólo al conectarse,
@@ -310,8 +318,8 @@ async def get_current_ws_session(
     Un WebSocket del navegador no puede llevar headers, así que la sesión
     viaja en la dirección. Lo que viaja es un **pase de un solo uso**
     (`?ticket=`, `POST /auth/ws-ticket`) que vence en segundos (ADR-0035).
-    El access token en `?token=` se sigue aceptando mientras haya versiones
-    de la app que lo mandan; se retira al cerrar ese ADR.
+    Es lo único que abre un socket: el access token en `?token=` dejó de
+    aceptarse (quedaba en historiales y registros).
 
     El handshake no pasa por CORS: si el navegador dice de dónde viene, tiene
     que ser un origen permitido.
@@ -330,13 +338,10 @@ async def get_current_ws_session(
     una sesión ya cerrada (no-op).
     """
     try:
-        if not connection_origin_allowed(websocket) or (ticket is None and token is None):
+        if not connection_origin_allowed(websocket) or ticket is None:
             raise WebSocketException(code=status.WS_1008_POLICY_VIOLATION)
         try:
-            if ticket is not None:
-                auth = await service.resolve_ws_ticket(ticket)
-            else:
-                auth = await service.resolve_session(token or "")
+            auth = await service.resolve_ws_ticket(ticket)
             terms_pending = await _terms_block(auth, service)
         except (InvalidTokenError, UserNotFoundError, InactiveUserError) as exc:
             raise WebSocketException(code=status.WS_1008_POLICY_VIOLATION) from exc
@@ -370,11 +375,19 @@ def per_account_quota_key(user: User, request: Request, account_key: str | None 
     return key
 
 
-def require_roles(*roles: UserRole) -> Callable[[User], User]:
-    """Factory de dependencia que exige que el usuario tenga uno de los roles dados."""
+def require_roles(
+    *roles: UserRole, allow_pending_terms: bool = False
+) -> Callable[[User], User]:
+    """Factory de dependencia que exige que el usuario tenga uno de los roles dados.
+
+    `allow_pending_terms=True` sólo para las excepciones al freno de los
+    términos (ver `get_current_user_allow_pending_terms`)."""
+    user_dependency = (
+        get_current_user_allow_pending_terms if allow_pending_terms else get_current_user
+    )
 
     async def _checker(
-        current_user: Annotated[User, Depends(get_current_user)],
+        current_user: Annotated[User, Depends(user_dependency)],
     ) -> User:
         if current_user.role not in roles:
             # PRODUCTION_HARDENING.md: se loguea el id (no el email, para no

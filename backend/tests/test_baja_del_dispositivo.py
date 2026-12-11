@@ -37,6 +37,8 @@ from app.modules.notification.infrastructure.repositories import (
 )
 from app.modules.shift.application import scheduler
 from tests.conftest import (
+    access_token_of,
+    APP_MARK,
     TEST_GUEST_PIN,
     auth_headers,
     current_totp,
@@ -560,7 +562,7 @@ async def test_cerrar_sesion_deja_a_la_cuenta_para_el_barrido_pasado_el_margen(
     headers = await auth_headers(client, "worker", "barrido_revocada@staffya.com")
     user_id = await _me(client, headers)
     await _subscribe(client, headers)
-    assert (await client.post(f"{API}/auth/logout")).status_code == 204
+    assert (await client.post(f"{API}/auth/logout", headers=APP_MARK)).status_code == 204
 
     # Recién revocada: todavía puede haber un access token suyo dando vueltas.
     assert await sweep_devices_of_revoked_accounts(session_factory) == 0
@@ -608,7 +610,7 @@ async def test_un_refresh_reutilizado_deja_a_la_cuenta_para_el_barrido(
     user_id = await _me(client, headers)
     await _subscribe(client, headers)
     viejo = client.cookies.get("staffya_refresh")
-    assert (await client.post(f"{API}/auth/refresh")).status_code == 200
+    assert (await client.post(f"{API}/auth/refresh", headers=APP_MARK)).status_code == 200
     # Rotó: la anterior está revocada y la nueva viva. No se borra nada.
     await _age_revocations(session_factory)
     assert await sweep_devices_of_revoked_accounts(session_factory) == 0
@@ -635,8 +637,8 @@ async def test_la_ventana_de_gracia_no_deja_sesiones_huerfanas_para_el_barrido(
     # Renueva y la respuesta no llega: el jar de `client` sigue con la vieja.
     assert (await refresh_with_cookie(viejo)).status_code == 200
     # El reintento sale con la vieja y usa la ventana.
-    assert (await client.post(f"{API}/auth/refresh")).status_code == 200
-    assert (await client.post(f"{API}/auth/logout")).status_code == 204
+    assert (await client.post(f"{API}/auth/refresh", headers=APP_MARK)).status_code == 200
+    assert (await client.post(f"{API}/auth/logout", headers=APP_MARK)).status_code == 204
     await _age_revocations(session_factory)
 
     assert await sweep_devices_of_revoked_accounts(session_factory) == 1
@@ -669,7 +671,7 @@ async def _entra_con_google(client: AsyncClient, session_factory) -> dict:
     finally:
         app.dependency_overrides.pop(get_google_verifier, None)
     assert response.status_code == 200, response.text
-    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+    return {"Authorization": f"Bearer {access_token_of(response)}"}
 
 
 async def _entra_como_invitada(client: AsyncClient, session_factory) -> dict:
@@ -677,7 +679,7 @@ async def _entra_como_invitada(client: AsyncClient, session_factory) -> dict:
         f"{API}/auth/guest", json={"pin": TEST_GUEST_PIN, "role": "worker"}
     )
     assert response.status_code == 200, response.text
-    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+    return {"Authorization": f"Bearer {access_token_of(response)}"}
 
 
 async def _entra_con_codigo_de_admin(client: AsyncClient, session_factory) -> dict:
@@ -685,23 +687,23 @@ async def _entra_con_codigo_de_admin(client: AsyncClient, session_factory) -> di
     email = "barrido_admin@staffya.com"
     alta = await enroll_admin(client, session_factory, email)
     # Sale de todos lados y vuelve a entrar por el paso del código.
-    assert (await client.post(f"{API}/auth/logout")).status_code == 204
+    assert (await client.post(f"{API}/auth/logout", headers=APP_MARK)).status_code == 204
     desafio = (await login(client, email))["challenge_token"]
     verificado = await client.post(
         f"{API}/auth/2fa/verify",
         json={"challenge_token": desafio, "code": current_totp(alta["secret"], steps_ahead=1)},
     )
     assert verificado.status_code == 200, verificado.text
-    return {"Authorization": f"Bearer {verificado.json()['access_token']}"}
+    return {"Authorization": f"Bearer {access_token_of(verificado)}"}
 
 
 async def _entra_y_renueva(client: AsyncClient, session_factory) -> dict:
     """La sesión abierta hace rato: el refresh rotó (la fila vieja quedó
     revocada y hay una nueva)."""
     await auth_headers(client, "worker", "barrido_renueva@staffya.com")
-    renovado = await client.post(f"{API}/auth/refresh")
+    renovado = await client.post(f"{API}/auth/refresh", headers=APP_MARK)
     assert renovado.status_code == 200, renovado.text
-    return {"Authorization": f"Bearer {renovado.json()['access_token']}"}
+    return {"Authorization": f"Bearer {access_token_of(renovado)}"}
 
 
 @pytest.mark.parametrize(

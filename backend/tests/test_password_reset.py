@@ -12,7 +12,7 @@ from app.main import app
 from app.modules.identity.infrastructure.models import PasswordResetTokenModel
 from app.modules.notification.api.dependencies import get_email_sender
 from app.modules.notification.infrastructure.fake_email_sender import FakeEmailSender
-from tests.conftest import login, register_user
+from tests.conftest import APP_MARK, login, register_user
 
 pytestmark = pytest.mark.asyncio
 
@@ -235,7 +235,7 @@ async def test_reset_password_revokes_active_refresh_sessions(
     # La sesión previa al reset quedó revocada: el refresh viejo no renueva
     # (la cookie del cliente sigue siendo la de antes del reset — ese
     # endpoint no la toca).
-    refreshed = await client.post("/api/v1/auth/refresh")
+    refreshed = await client.post("/api/v1/auth/refresh", headers=APP_MARK)
     assert refreshed.status_code == 401
 
 

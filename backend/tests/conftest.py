@@ -175,15 +175,52 @@ async def register_user(
     return await client.post("/api/v1/auth/register", json=payload)
 
 
+# La marca de la app (`app/core/origin.py`): la llevan los pedidos que usan
+# las cookies de la sesión, incluidos `/auth/refresh` y `/auth/logout`.
+APP_MARK = {"X-Oido-App": "1"}
+
+
+def access_token_of(response: Response) -> str:
+    """El access token de una respuesta que abre o renueva una sesión. No
+    viaja en el cuerpo (ADR-0035): va sólo en la cookie `staffya_access`. Un
+    test lo saca de ahí para llamar con `Authorization: Bearer`, el camino de
+    lo que no es un navegador. Se lee del encabezado y no del jar del
+    cliente, que puede tener la cookie de otra sesión."""
+    for header in response.headers.get_list("set-cookie"):
+        if header.startswith("staffya_access="):
+            return header.split(";", 1)[0].split("=", 1)[1]
+    raise AssertionError(f"la respuesta no trae la cookie staffya_access: {response.text}")
+
+
+def ws_ticket_of(client, access_token: str) -> str:
+    """Pase de un solo uso para abrir un WebSocket (`?ticket=`), pedido con el
+    `TestClient` sync de Starlette y un access token en `Authorization`. Los
+    sockets ya no aceptan `?token=` (ADR-0035): cada apertura pide su pase."""
+    response = client.post(
+        "/api/v1/auth/ws-ticket", headers={"Authorization": f"Bearer {access_token}"}
+    )
+    assert response.status_code == 200, response.text
+    return response.json()["ticket"]
+
+
 async def login(client: AsyncClient, email: str, password: str = DEFAULT_PASSWORD) -> dict:
-    """Inicia sesión y devuelve el body de tokens (access_token, token_type,
-    user). El refresh token no viaja acá — queda sólo en la cookie httpOnly
-    del jar de `client` (TECH_DEBT.md S1); usar `client.cookies.get
-    ("staffya_refresh")` si un test necesita su valor."""
+    """Inicia sesión y devuelve el cuerpo de la respuesta (`user`, …) más
+    `access_token`, que este helper AGREGA sacándolo de la cookie para que
+    los tests armen su `Authorization`: en la respuesta real el cuerpo no
+    trae ningún token (ADR-0035; lo afirma `test_sesion_en_cookies.py`). Si
+    el login no abrió una sesión (credenciales malas, desafío de dos pasos),
+    devuelve el cuerpo tal cual. El refresh token queda sólo en la cookie
+    del jar de `client`; usar `client.cookies.get("staffya_refresh")` si un
+    test necesita su valor."""
     response = await client.post(
         "/api/v1/auth/login", json={"email": email, "password": password}
     )
-    return response.json()
+    body = response.json()
+    if response.status_code == 200 and "staffya_access=" in response.headers.get(
+        "set-cookie", ""
+    ):
+        return {**body, "access_token": access_token_of(response)}
+    return body
 
 
 async def auth_headers(
@@ -222,7 +259,7 @@ async def refresh_with_cookie(cookie_value: str) -> Response:
     segundo header `Cookie` en vez de reemplazarla), así que un jar fresco es
     la única forma confiable de controlar el valor exacto enviado."""
     async with new_client(cookies={"staffya_refresh": cookie_value}) as ac:
-        return await ac.post("/api/v1/auth/refresh")
+        return await ac.post("/api/v1/auth/refresh", headers=APP_MARK)
 
 
 async def pasar_la_ventana_de_gracia(
@@ -292,7 +329,7 @@ async def enroll_admin(
     assert confirm.status_code == 200, confirm.text
     body = confirm.json()
     return {
-        "headers": {"Authorization": f"Bearer {body['access_token']}"},
+        "headers": {"Authorization": f"Bearer {access_token_of(confirm)}"},
         "secret": secret,
         "recovery_codes": body["recovery_codes"],
     }

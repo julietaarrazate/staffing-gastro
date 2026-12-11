@@ -95,15 +95,32 @@ asignado del turno; en notificaciones, el propio usuario. Ver
   algo el `Origin` es obligatorio (`app/core/origin.py`,
   `identity/api/dependencies.py::get_authenticated_session`). Un pedido con
   `Authorization` no usa la cookie.
-- **`Origin` verificado en `/auth/refresh` y `/auth/logout`**: si el header
-  viene y no está en `CORS_ORIGINS`, 403. Sin `Origin` pasa.
-- **Los WebSocket abren con un pase de un solo uso** de 30 segundos
+- **Ningún token de sesión viaja en el cuerpo de una respuesta** (ADR-0035,
+  cerrado el 2026-12-11): ingresar, renovar y los dos pasos contestan sólo
+  con las cookies. La única excepción es el token de «Ver como», que vive en
+  la memoria de la pestaña de la admin.
+- **`/auth/refresh` pide la marca de la app y verifica el `Origin`**
+  (`app/core/origin.py::require_app_request`): sin la marca, 401 sin tocar
+  las cookies; si el `Origin` viene y no está en `CORS_ORIGINS`, 403. Sin
+  `Origin` pasa.
+- **`/auth/logout` verifica sólo el `Origin`** (`require_allowed_origin`), a
+  propósito: una pestaña con una versión vieja de la app, que no manda la
+  marca, tiene que poder cerrar la sesión de verdad. Forzarle la salida a
+  alguien desde otro sitio ya lo impiden `SameSite=Lax` y ese chequeo.
+- **Los WebSocket abren sólo con un pase de un solo uso** de 30 segundos
   (`POST /auth/ws-ticket`, `?ticket=`) y rechazan un `Origin` ajeno en el
-  handshake (ADR-0035).
-- **Los términos vigentes, en el servidor (construido y apagado,
-  `FRENO_TERMINOS_ENABLED`)**: prendido, sin aceptarlos da 403
-  `terms_acceptance_required` en todo menos `/auth/me`, aceptar y salir.
-  Hasta que se prenda (PR 3 de ADR-0035) frena sólo el cartel de la app.
+  handshake (ADR-0035). El access token en `?token=` ya no abre nada.
+- **Los términos vigentes los frena el servidor**, siempre (sin interruptor
+  desde el 2026-12-11): sin aceptarlos, 403 `terms_acceptance_required` en
+  todo y los sockets no abren. Lo único que queda abierto: ver la cuenta
+  (`/auth/me`), aceptar, salir, el alta de los dos pasos de la admin
+  (`/auth/2fa`, `/auth/2fa/setup`, `/auth/2fa/confirm`), y lo que Julieta
+  decidió el 2026-12-11 que no depende de aceptar un texto nuevo: ver el
+  plan, darlo de baja, arrepentirse y soporte
+  (`get_current_user_allow_pending_terms`; la lista exacta la fija
+  `tests/test_freno_terminos_excepciones.py`). Esa excepción no vale para la
+  admin: en soporte su rol abre los tickets de los demás, así que sin
+  aceptar sigue frenada.
 - **422 sin eco del input:** el handler de `RequestValidationError` en
   `app/main.py` devuelve solo `type`, `loc` y `msg` (sin `input`, `ctx` ni `url`).
 - **`POST /shifts/{id}/assign` con trabajador inexistente** responde 404, no 500

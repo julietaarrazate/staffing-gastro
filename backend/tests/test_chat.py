@@ -8,7 +8,7 @@ from starlette.websockets import WebSocketDisconnect
 
 from app.core.database import Base, get_session
 from app.main import app
-from tests.conftest import auth_headers
+from tests.conftest import access_token_of, ws_ticket_of, auth_headers
 
 
 async def _employer_with_company(client: AsyncClient, email: str) -> dict:
@@ -242,7 +242,7 @@ def _setup_assigned_shift_sync(client: TestClient, emp_email: str, worker_email:
         "/api/v1/auth/login",
         json={"email": emp_email, "password": "supersecreta123"},
     )
-    employer_token = employer_login.json()["access_token"]
+    employer_token = access_token_of(employer_login)
     employer_headers = {"Authorization": f"Bearer {employer_token}"}
     client.post(
         "/api/v1/companies/me/profile",
@@ -267,7 +267,7 @@ def _setup_assigned_shift_sync(client: TestClient, emp_email: str, worker_email:
         "/api/v1/auth/login",
         json={"email": worker_email, "password": "supersecreta123"},
     )
-    worker_token = worker_login.json()["access_token"]
+    worker_token = access_token_of(worker_login)
     worker_headers = {"Authorization": f"Bearer {worker_token}"}
     worker_profile = client.post(
         "/api/v1/workers/me/profile",
@@ -310,7 +310,7 @@ def test_chat_websocket_pushes_new_messages():
             worker_headers = {"Authorization": f"Bearer {worker_token}"}
 
             with client.websocket_connect(
-                f"/api/v1/chats/{shift_id}/ws?token={worker_token}"
+                f"/api/v1/chats/{shift_id}/ws?ticket={ws_ticket_of(client, worker_token)}"
             ) as ws:
                 client.post(
                     f"/api/v1/chats/{shift_id}/messages",
@@ -359,7 +359,7 @@ def test_chat_websocket_closes_after_too_many_frames():
             )
 
             with client.websocket_connect(
-                f"/api/v1/chats/{shift_id}/ws?token={worker_token}"
+                f"/api/v1/chats/{shift_id}/ws?ticket={ws_ticket_of(client, worker_token)}"
             ) as ws:
                 # Los primeros 120 frames no cortan la conexión.
                 for _ in range(120):
