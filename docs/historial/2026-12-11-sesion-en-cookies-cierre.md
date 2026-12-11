@@ -75,6 +75,11 @@ entraban leyendo el token del cuerpo. Ahora lo sacan de la cookie
   corrida, no del cambio); repetidos A y B con esas dos variables, 61 bien y
   0 en rojo.
 - Capturas del cartel en claro y oscuro, celular y compu, miradas.
+- En GitHub, la primera corrida completa dio 1297 E2E bien y 1 en rojo:
+  `e2e/compu-tarjetas-buscar.spec.ts`, el chip «Fin de semana» de `/map`. No
+  era del cambio: el spec armaba los turnos «mañana» y un viernes eso ya es
+  sábado. Se corrigió acá con el reloj fijo en un jueves (`AHORA_JUEVES`),
+  como los demás specs que dependen del día.
 
 **Revisión:** otro agente revisó el cambio intentando romperlo. Encontró, y
 quedó arreglado en este PR:
