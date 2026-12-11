@@ -135,7 +135,16 @@ export default function Precios() {
   const t3 = 0.8 + tope.pasos * 0.07;
 
   return (
-    <section id="precios" aria-labelledby="precios-titulo" data-tone="light" className="landing-sec landing-plano scroll-mt-[var(--lht)]">
+    // `data-nosnippet`: Google no arma la descripción del resultado con los
+    // planes (pasaba: «Inicial$9.900 por mes…» en vez de la descripción de la
+    // portada). La sección se sigue indexando; sólo no sale en el recorte.
+    <section
+      id="precios"
+      aria-labelledby="precios-titulo"
+      data-tone="light"
+      data-nosnippet=""
+      className="landing-sec landing-plano scroll-mt-[var(--lht)]"
+    >
       <h2 id="precios-titulo" className="landing-h2 max-w-[14ch]">
         Sin comisión por turno
       </h2>
@@ -156,14 +165,26 @@ export default function Precios() {
                       setEscribe(true);
                     }}
                   >
+                    {/* Los `sr-only` separan nombre, precio y detalle como
+                        texto («Básico, sugerencia de la casa: $21.500 por
+                        mes. Hasta…») sin cambiar nada a la vista: sin ellos
+                        el texto salía pegado para un buscador o un lector de
+                        pantalla. Van fuera del flujo de la grilla. */}
                     <span className="landing-plato-nombre">
                       {p.name}
-                      {p.code === SUGERIDO && <span className="landing-plato-casa">sugerencia de la casa</span>}
+                      {p.code === SUGERIDO && (
+                        <>
+                          <span className="sr-only">, </span>
+                          <span className="landing-plato-casa">sugerencia de la casa</span>
+                        </>
+                      )}
                     </span>
+                    <span className="sr-only">: </span>
                     <span className="landing-plato-precio">
                       {formatArs(p.price_ars)} <small>por mes</small>
                       <Ovalo />
                     </span>
+                    <span className="sr-only">. </span>
                     {/* `?? []`: un plan sin `features` no puede tirar la landing. */}
                     <span className="landing-plato-detalle">{(p.features ?? []).join(" · ")}</span>
                   </button>

@@ -1018,6 +1018,17 @@ servidor con un solo `h1`).
   del sitio lista la portada, el alta, el ingreso y los turnos abiertos. La
   referencia que mostró Julieta y la comparación van en el documento
   privado. Es contenido de la etapa 6: plan y ok antes de tocar la portada.
+  - [x] Título y descripción propios de la portada, y la carta de precios
+    fuera del recorte (`data-nosnippet`) y legible como texto
+    ([historial](../historial/2026-12-11-resultado-de-google-portada.md)).
+    Después del deploy, Julieta pide de nuevo la indexación de la portada
+    en Search Console.
+  - [ ] Páginas públicas: cómo funciona, puestos (una por puesto), para
+    comercios, para trabajar, precios y Buenos Aires; enlazadas desde el pie
+    y en el mapa del sitio. Textos con el ok de Julieta antes de publicar.
+  - [ ] «Bachero» figura en la portada y en la descripción, pero no es un
+    puesto que se pueda publicar (`WorkerSkill` no lo tiene). Decidir si se
+    suma como puesto antes de su página propia.
 - [ ] Probar una página de turno abierto en la prueba de resultados
   enriquecidos de Google (pide un turno publicado en ese momento).
 - [x] Los turnos abiertos van al mapa del sitio: **sí** (Julieta,
