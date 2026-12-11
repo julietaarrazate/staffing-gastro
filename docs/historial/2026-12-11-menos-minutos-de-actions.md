@@ -49,3 +49,12 @@ cuatro nombres de control viejos dejan de existir; el nuevo es «Seguridad
 (gitleaks, pip-audit, npm audit, Semgrep)». Las máquinas gratis de un repo
 privado pueden ser más chicas que las de uno público: si las pruebas tardan
 más, el siguiente paso es acortarlas (pytest en paralelo, E2E por área).
+
+**Después del merge (#816):** en el PR en borrador corrieron sólo «Detectar
+cambios» y Seguridad (83 y 96 segundos); al marcarlo listo para revisión
+corrió todo y terminó en verde (pytest 1.158 s, E2E 732 s, build 175 s).
+Sobre `main` ya no corrió CI ni Security; Cloudflare publicó la web y la web
+y la API respondieron 200. Dependabot volvió a correr con la configuración
+agrupada. Julieta decidió privatizar al final, después de cerrar los
+pendientes de seguridad que más pruebas corren; el orden quedó en el
+tablero de la beta.
