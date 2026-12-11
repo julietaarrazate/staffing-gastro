@@ -1,4 +1,4 @@
-# Dependabot: frenar Sentry 3 y `motion` 15 (#PRNUM)
+# Dependabot: frenar Sentry 3 y `motion` 15 (#822)
 
 **Pedido:** los PR de Dependabot, de la lista de pendientes de seguridad.
 Julieta pidió (2026-12-11) elegir lo más seguro y dejar anotado lo hecho y
