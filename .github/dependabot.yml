@@ -4,17 +4,28 @@
 # detecta hasta que alguien lo busca a mano (ver DUE_DILIGENCE_REPORT.md C4).
 version: 2
 updates:
+  # AGRUPADAS (2026-12-11, repo privado: los minutos de Actions tienen cupo).
+  # Las actualizaciones de versión de cada área llegan en UN PR semanal en vez
+  # de uno por paquete: diez PR sueltos eran diez corridas completas de
+  # pruebas. Las correcciones de seguridad NO se agrupan: siguen llegando una
+  # por una y apenas hay parche.
   - package-ecosystem: pip
     directory: /backend
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      backend:
+        patterns: ["*"]
 
   - package-ecosystem: npm
     directory: /frontend
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      frontend:
+        patterns: ["*"]
     ignore:
       # Los tipos de Node siguen a la versión de Node que corre de verdad
       # (22 en CI, ver ci.yml). Subir a una mayor ofrecería APIs que en
@@ -43,3 +54,6 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns: ["*"]

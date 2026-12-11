@@ -235,7 +235,10 @@ sin romper el resto del sistema. Ninguna es una dependencia dura hoy:
 
 GitHub Actions (`.github/workflows/ci.yml` y workflows asociados), con
 detección de cambios por área (backend/frontend no corren si no cambió esa
-carpeta). Gates obligatorios en cada PR y push a `main`:
+carpeta). Gates obligatorios en cada PR (desde el 2026-12-11 las pruebas
+corren una vez por PR, al marcarlo listo para revisión, y ya no se repiten
+sobre `main`; los controles de seguridad corren en cada subida y además una
+vez por semana):
 
 - `pytest -q` (backend) — 429 tests a la fecha de esta revisión.
 - `tsc --noEmit` + `npm run build` (frontend).

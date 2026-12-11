@@ -253,6 +253,14 @@ cd frontend && npm run build && npx playwright test e2e/zz-captura.spec.ts
   rehacé la rama propia sin ese commit y pusheá con `--force-with-lease`.
 - **La plantilla de PR** está en `.github/pull_request_template.md` (desde el
   2026-10-03; antes no había, y cada sesión la buscaba).
+- **Con el PR en draft las pruebas completas no corren (2026-12-11).** Sólo
+  corre Security y «Detectar cambios», que deja un aviso. Para que corran
+  pytest, build y E2E hay que marcar el PR listo para revisión
+  (`gh api -X POST repos/<dueño>/<repo>/pulls/<n>/ccr/ready_for_review`) y
+  esperar esa corrida; para seguir iterando sin gastar, volverlo a draft
+  (`…/ccr/convert_to_draft`). El repo es privado y los minutos tienen cupo:
+  corré las pruebas en la sesión mientras trabajás. Tampoco hay corrida sobre
+  `main` después del merge.
 - **Si después del push no aparece ninguna corrida de CI en el PR, mirá
   primero si el PR tiene conflicto.** Con el PR abierto, la corrida de `push`
   se saltea a propósito (`.github/actions/corrida-duplicada`), y un PR en

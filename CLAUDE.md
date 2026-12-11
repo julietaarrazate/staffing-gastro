@@ -36,9 +36,10 @@ Backend `pytest -q`. Frontend `npm run typecheck` (TypeScript 7), `npm run lint`
 
 ## Git y cierre de PR
 
-- Rama de feature, commits descriptivos, **PR en draft**, merge con **squash**, **no `git add -A`**.
-- Secuencia acordada con Julieta (no repreguntar): **CI y Security en verde (corrida real) → captura claro y oscuro si hay UI → "sí" de Julieta → squash merge y avisar qué quedó en producción.** Nunca mergear en rojo ni tocar el pipeline para que dé verde.
-- **Nada pasa a producción sin el «sí» de Julieta (2026-12-04).** Reemplaza el permiso del 2026-11-13 que dejaba mergear solos los arreglos verificados: ya no rige, tampoco para arreglos chicos. Todo PR queda en draft hasta su «sí».
+- Rama de feature, commits descriptivos, **PR en draft mientras se trabaja**, merge con **squash**, **no `git add -A`**.
+- **Las pruebas completas corren una vez por PR (2026-12-11, repo privado: los minutos de GitHub Actions tienen cupo mensual).** Con el PR en draft sólo corre Security; pytest, build y E2E **no**. Mientras iterás, corré las pruebas en la sesión. Cuando el cambio está terminado, **marcá el PR «listo para revisión»**: eso dispara la corrida completa. Un PR en draft con todo en verde **no pasó las pruebas**. Si hay que seguir tocando, volvelo a draft antes de subir, para no pagar una corrida completa por cada subida.
+- Secuencia acordada con Julieta (no repreguntar): **PR listo para revisión → CI y Security en verde (corrida real, con las pruebas completas) → captura claro y oscuro si hay UI → "sí" de Julieta → squash merge y avisar qué quedó en producción.** Nunca mergear en rojo ni tocar el pipeline para que dé verde. Ya no hay corrida sobre `main` después del merge: si `main` cambió desde la corrida verde del PR, actualizá la rama y esperá la corrida nueva antes de mergear; después del merge, comprobá que la web y la API respondan.
+- **Nada pasa a producción sin el «sí» de Julieta (2026-12-04).** Reemplaza el permiso del 2026-11-13 que dejaba mergear solos los arreglos verificados: ya no rige, tampoco para arreglos chicos. «Listo para revisión» no es permiso para mergear: es sólo la señal para que corran las pruebas.
 
 ## No hacer
 

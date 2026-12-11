@@ -840,6 +840,17 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
   403. Decisión de Julieta (2026-12-10): no tocarlo hasta después de abrir; cuando se haga, es un
   corte planificado (vaciar `EDGE_SHARED_SECRET`, pasar a «DNS only»,
   esperar *Verified* y el certificado, y volver atrás en orden inverso).
+- [ ] Repositorio privado y minutos de GitHub Actions (decisión de Julieta,
+  2026-12-11: no quiere el código ni las auditorías a la vista). En privado
+  el plan gratis da 2.000 minutos por mes y la semana del 4 al 10/12 se
+  usaron 2.198. Hecho en el código: las pruebas completas corren una vez por
+  PR (al marcarlo listo para revisión) y no se repiten sobre `main`; los
+  cuatro controles de seguridad van en una sola máquina, siguen en cada
+  subida y suman una corrida semanal; Dependabot agrupa las actualizaciones
+  de versión en un PR por área. Falta: pasar el repo a privado desde el
+  panel (lo hace Julieta), comprobar que Render y Cloudflare sigan
+  publicando, y medir el consumo real de la primera semana. Si no alcanza,
+  lo siguiente es acortar las pruebas (pytest en paralelo, E2E por área).
 - [x] Avisos de caída para el dominio de la API y para la web (2026-12-10):
   dos monitores nuevos en UptimeRobot, `https://api.oido.com.ar/health` y
   `https://www.oido.com.ar/`, además del de `onrender.com`, que no veía
