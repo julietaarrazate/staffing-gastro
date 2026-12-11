@@ -1,4 +1,4 @@
-# La sesión en cookies, parte 3: el servidor cierra lo viejo y frena los términos (#PRNUM)
+# La sesión en cookies, parte 3: el servidor cierra lo viejo y frena los términos (#823)
 
 **Pedido:** cerrar la «sesión propia de seguridad» del tablero
 ([ADR-0035](../adr/ADR-0035-sesion-en-cookies.md), PR 3 de 3). Julieta dio el
