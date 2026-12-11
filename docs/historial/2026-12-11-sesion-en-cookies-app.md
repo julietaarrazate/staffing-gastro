@@ -111,3 +111,9 @@ leyendo el `access_token` del cuerpo, que el PR 3 deja de mandar. La prueba
 de humo (`tools/e2e-local/smoke.mjs`) tiene tres pasos con el guion viejo
 (documentos `authenticated`, alta con Google, buscador de direcciones), que
 no son de este cambio.
+
+**Publicado:** el 2026-12-11, con el «sí» de Julieta, después de la corrida
+completa de GitHub en verde (frontend, E2E y Security; la de backend no
+corre porque el PR no toca el servidor). Ese día Julieta también decidió lo
+que esperaba el PR 3: con los Términos sin aceptar se puede dar de baja,
+usar «Arrepentirme» y escribir a soporte (queda anotado en el tablero).
