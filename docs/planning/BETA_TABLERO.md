@@ -854,7 +854,8 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
   repos privados de la cuenta y `staffya-backend` despliega desde `main`,
   así que privatizar no debería cortar los despliegues. **Orden decidido por
   Julieta (2026-12-11): privatizar al final**, después de cerrar los
-  documentos y CV viejos (PRI-03), la seguridad del ingreso (PR 2 y PR 3),
+  documentos y CV viejos (PRI-03), la seguridad del ingreso (PR 2 y PR 3,
+  ya publicados: #820 y #823),
   los PR de Dependabot y la copia diaria, para que ese trabajo pesado corra
   mientras las pruebas no gastan cupo. Los 10 PR sueltos de Dependabot
   (#804 a #813) los cerró el mismo Dependabot al agrupar (#816): quedaron
@@ -1058,7 +1059,7 @@ porque el servidor y la app se publican por separado.
 |---|---|---|
 | 1 | Servidor, compatible con lo viejo y lo nuevo: las dos cookies, la marca de la app y el origen, el pase de un solo uso del chat, el freno de términos ([historial](../historial/2026-12-08-sesion-en-cookies-servidor.md)) | ✅ #798, publicado el 2026-12-09 |
 | 2 | App: deja de guardar y de mandar el pase corto, manda la marca y la cuenta, abre el chat con el pase, y recarga las pantallas al aceptar los términos ([historial](../historial/2026-12-11-sesion-en-cookies-app.md)) | ✅ #820, publicado el 2026-12-11 |
-| 3 | Servidor, cierre: el pase corto deja de viajar en la respuesta, `?token=` deja de abrir el chat, renovar pide la marca de la app, y el freno de términos queda prendido siempre, con soporte, la baja y el arrepentimiento abiertos ([historial](../historial/2026-12-11-sesion-en-cookies-cierre.md)) | 🟡 #823, listo; se publica con el «sí» de Julieta |
+| 3 | Servidor, cierre: el pase corto deja de viajar en la respuesta, `?token=` deja de abrir el chat, renovar pide la marca de la app, y el freno de términos queda prendido siempre, con soporte, la baja y el arrepentimiento abiertos ([historial](../historial/2026-12-11-sesion-en-cookies-cierre.md)) | ✅ #823, publicado el 2026-12-11 |
 
 - Red de seguridad: el ensayo general (`tools/e2e-local/ensayo/`) recorre el
   ingreso de los tres roles, el chat y «Ver como»; correrlo antes y después
