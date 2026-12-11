@@ -837,7 +837,7 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
   *Verified* (el orden de `DEPLOY.md` era al revés). Lleva así al menos desde
   el 27/11 sin fallas. Arreglarlo exige sacar el proxy un rato, y en ese rato
   la app no anda: sin el proxy no llega `X-Oido-Edge` y el backend responde
-  403. Decisión: no tocarlo antes de abrir; si algún día se hace, es un
+  403. Recomendación (falta el ok de Julieta): no tocarlo antes de abrir; si algún día se hace, es un
   corte planificado (vaciar `EDGE_SHARED_SECRET`, pasar a «DNS only»,
   esperar *Verified* y el certificado, y volver atrás en orden inverso).
 - [x] Alertas de Dependabot activadas en el repositorio (2026-12-10; antes
