@@ -6,11 +6,15 @@ import {
   api,
   ApiError,
   bindSessionToken,
+  boundSessionToken,
+  esSesionEnCookie,
   hasBoundSession,
   isAccountSuspended,
   isTransientFailure,
   NetworkError,
-  renewSessionToken,
+  nuevaSesionEnCookie,
+  setAccountMismatchHandler,
+  setSessionAccount,
   setTwoFactorGateHandler,
   setUnauthorizedHandler,
   NO_CONNECTION_MESSAGE,
@@ -51,7 +55,8 @@ export type GoogleLoginResult =
   | { requiresRole: false; twoFactor: boolean; sesion?: SesionAbierta };
 
 /** La sesión que se acaba de abrir: lo que hace falta para decidir a dónde
- * sigue el ingreso (¿tiene perfil?) antes de que el contexto se actualice. */
+ * sigue el ingreso (¿tiene perfil?) antes de que el contexto se actualice.
+ * `token` es el identificador de la sesión (ver `lib/api.ts`), no un token. */
 export type SesionAbierta = { token: string; user: User };
 
 /** Resultado de `register`: `signedIn: false` = la cuenta quedó creada pero
@@ -66,6 +71,9 @@ export type LoginOutcome = { twoFactor: boolean; sesion?: SesionAbierta };
 
 interface AuthState {
   user: User | null;
+  /** Identifica la sesión de esta pestaña: se le pasa a `api` y cambia sólo
+   * cuando la sesión cambia de manos. No es el token de acceso (ese vive en
+   * una cookie que la página no puede leer, ADR-0035), salvo en «Ver como». */
   token: string | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<LoginOutcome>;
@@ -106,12 +114,13 @@ interface AuthState {
    * `impersonate`). Sólo expone los datos de la admin real, para el banner. */
   impersonating: { adminUser: User; readOnly: boolean } | null;
   /** "Ver como": una admin entra a la cuenta de `userId` sin conocer su
-   * contraseña (`POST /admin/users/{id}/impersonate`). La sesión de admin
-   * queda en memoria (no en localStorage) para volver con `stopImpersonating`;
-   * si se recarga la página mientras se impersona, se recupera la sesión de la
-   * admin y se vuelve a pedir "ver como" a esa misma persona (sólo se guarda
-   * su id en sessionStorage, nunca el token impersonado). Si no se puede, se
-   * vuelve a la cuenta admin sin error. */
+   * contraseña (`POST /admin/users/{id}/impersonate`). El token de esa
+   * persona vive sólo en la memoria de esta pestaña (nunca en una cookie ni
+   * en localStorage) y la sesión de la admin sigue en sus cookies, para
+   * volver con `stopImpersonating`; si se recarga la página mientras se
+   * impersona, se recupera la sesión de la admin y se vuelve a pedir "ver
+   * como" a esa misma persona (sólo se guarda su id en sessionStorage). Si no
+   * se puede, se vuelve a la cuenta admin sin error. */
   impersonate: (userId: string) => Promise<void>;
   stopImpersonating: () => void;
   /** Cambia el nombre del usuario autenticado (único dato de identidad
@@ -135,9 +144,10 @@ interface AuthState {
 
 const AuthContext = createContext<AuthState | null>(null);
 
-// El access token vence a los 15 minutos (ver `access_token_expire_minutes`
-// en el backend); lo renovamos antes con el refresh token (30 días) para que
-// la sesión se mantenga abierta mientras la app esté en uso.
+// La cookie de acceso vence a los 15 minutos (ver
+// `access_token_expire_minutes` en el backend); se renueva antes con la de
+// renovación (30 días) para que la sesión se mantenga abierta mientras la
+// app esté en uso.
 const REFRESH_INTERVAL_MS = 10 * 60 * 1000;
 
 // Con una sesión guardada y el servidor sin contestar al abrir, se vuelve a
@@ -159,15 +169,17 @@ const REFRESH_HARD_TIMEOUT_MS = 90_000;
 // blanco — se degrada a mostrar el landing/login sin cerrar la sesión.
 const AUTH_TIMEOUT_MS = 12 * 1000;
 
-// TECH_DEBT.md S1: el refresh token viaja como cookie httpOnly (nunca en el
-// body de la respuesta ni en localStorage) — un XSS ya no puede leerlo ni
-// exfiltrarlo. El navegador la adjunta solo en cada request a `/auth/*`
-// (`credentials: "include"`, ver lib/api.ts); acá sólo queda el access token
-// (15 min, exposición chica) y una marca SIN secreto para saber si vale la
-// pena intentar `/auth/refresh` al abrir la app — sin ella, cada visita
-// anónima a la landing dispararía un refresh al pedo (la cookie httpOnly no
-// se puede leer desde JS para decidirlo de otra forma).
+// ADR-0035: los dos tokens de la sesión viajan en cookies `HttpOnly` (nunca
+// en el cuerpo que lee la app ni en localStorage): un script inyectado en la
+// página no puede leerlos ni llevárselos. El navegador las adjunta solo
+// (`credentials: "include"`, ver lib/api.ts). Acá sólo queda una marca SIN
+// secreto para saber si vale la pena preguntar por la sesión al abrir la app:
+// sin ella, cada visita anónima a la landing dispararía un pedido al pedo (una
+// cookie `HttpOnly` no se puede leer desde JS para decidirlo de otra forma).
 const HAS_SESSION_KEY = "staffya_has_session";
+// Donde las versiones anteriores de la app guardaban el token de acceso. Ya
+// no se escribe: si quedó uno, se borra al abrir la app y al cerrar la sesión.
+const LEGACY_TOKEN_KEY = "staffya_token";
 // Por qué se borró la marca, para las otras pestañas: sin esto no distinguen
 // «cerró sesión» (van a la landing) de «la sesión venció» (van al ingreso con
 // el motivo). Se escribe antes de borrar la marca y se limpia al ingresar.
@@ -189,8 +201,8 @@ const RELOADED_FOR_KEY = "staffya_reloaded_for";
 // A quién se está "viendo como" en esta pestaña (el id de la persona, que no
 // es un secreto; el token impersonado NUNCA se guarda). Vive en
 // sessionStorage: sólo sobrevive a recargar la misma pestaña. Al recargar, la
-// sesión que se recupera es la de la admin (cookie de renovación) y, si esta
-// marca está, se vuelve a pedir "ver como" con ese token de admin (U131).
+// sesión que se recupera es la de la admin (sus cookies) y, si esta marca
+// está, se vuelve a pedir "ver como" con esa sesión de admin (U131).
 const IMPERSONATING_KEY = "staffya_impersonating";
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -241,8 +253,9 @@ function forgetImpersonation() {
   }
 }
 
-function persistAccessToken(access: string) {
-  localStorage.setItem("staffya_token", access);
+/** Deja dicho, para esta pestaña y las otras, que hay una sesión abierta. */
+function markSessionOpen() {
+  localStorage.removeItem(LEGACY_TOKEN_KEY);
   localStorage.setItem(HAS_SESSION_KEY, "1");
   localStorage.removeItem(SESSION_END_KEY);
   localStorage.removeItem(SESSION_LOGOUT_KEY);
@@ -260,7 +273,7 @@ function storedSessionOwner(): string | null {
 }
 
 function clearSession() {
-  localStorage.removeItem("staffya_token");
+  localStorage.removeItem(LEGACY_TOKEN_KEY);
   localStorage.removeItem(HAS_SESSION_KEY);
   localStorage.removeItem(SESSION_USER_KEY);
   forgetImpersonation();
@@ -295,6 +308,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (esOtraCuenta(account.id)) limpiarDeLaCuentaAnterior();
     restoredAccount.current = account;
     sessionUserId.current = account.id;
+    // Desde acá los pedidos de la sesión dicen de qué cuenta son.
+    setSessionAccount(account.id);
     localStorage.setItem(SESSION_USER_KEY, account.id);
     recordarUltimaCuenta(account.id);
   }
@@ -316,6 +331,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
   // Snapshot de la sesión admin real mientras se está impersonando otro
   // usuario. Vive sólo en memoria (nunca en localStorage) a propósito.
+  // `adminToken` es el identificador de la sesión de la admin (sus cookies
+  // siguen intactas), no un token.
   const [impersonating, setImpersonating] = useState<
     { adminToken: string; adminUser: User; readOnly: boolean } | null
   >(null);
@@ -342,8 +359,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   /** Cambia de SESIÓN (login, logout, impersonar): el `token` del contexto
-   * sólo cambia acá. Renovar el access token no pasa por acá (ver
-   * `tryRefresh` y `lib/api.ts`), así que no recarga las pantallas. */
+   * sólo cambia acá. Renovar la sesión no pasa por acá (ver `tryRefresh` y
+   * `lib/api.ts`), así que no recarga las pantallas. */
   function setToken(next: string | null) {
     bindSessionToken(next);
     setTokenState(next);
@@ -393,20 +410,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // la cuenta. Quien no puede esperar deja de esperar (`timeoutMs`), pero el
   // pedido sigue (hasta `REFRESH_HARD_TIMEOUT_MS`) y el siguiente intento lo
   // reusa. Entre pestañas coordina el candado de `conCandadoDeRenovacion`.
-  const refreshInFlight = useRef<{ epoch: number; promise: Promise<string | null> } | null>(
-    null
-  );
+  const refreshInFlight = useRef<{ epoch: number; promise: Promise<boolean> } | null>(null);
   // Ingresos en curso (ver `signIn`): mientras haya uno no arranca ninguna
   // renovación de la sesión anterior.
   const signingIn = useRef(0);
+  // La salida que todavía no contestó: su respuesta borra las cookies, así
+  // que un ingreso espera a que termine (ver `signIn`).
+  const loggingOut = useRef<Promise<void> | null>(null);
+  // `true` mientras se recupera la sesión al abrir la app (`restoreOnce`).
+  const restoring = useRef(false);
 
-  function tryRefresh(timeoutMs?: number): Promise<string | null> {
+  /** Renueva la sesión: el servidor rota la cookie de renovación y emite
+   * una de acceso nueva. `true` si quedó renovada, `false` si la sesión ya
+   * no existe. Lo que vuelve en el cuerpo no se usa. */
+  function tryRefresh(timeoutMs?: number): Promise<boolean> {
     // Sin esta marca no hay (o ya no hay) sesión que renovar — el refresh
     // token real vive sólo en la cookie httpOnly, invisible para JS.
     if (!localStorage.getItem(HAS_SESSION_KEY)) {
       // Con una sesión en curso y sin la marca, la cerraron desde otro lado.
       if (hasBoundSession()) endSession("vencida", { announce: false });
-      return Promise.resolve(null);
+      return Promise.resolve(false);
     }
     // La que está en vuelo es de otra sesión (la que había antes de un
     // ingreso o una salida): no sirve para ésta, y hasta que no termine no
@@ -423,15 +446,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       // La respuesta es de la sesión que había al pedirla. Si mientras tanto
       // cambió de manos (ingreso, salida, cierre desde otra pestaña, «ver
-      // como»), no se aplica: ni se guarda el token, ni se renueva, ni se da
-      // por vencida la sesión de quien entró después. A quien la esperaba se
+      // como»), no se aplica: ni se da por renovada, ni se da por vencida la
+      // sesión de quien entró después. A quien la esperaba se
       // le contesta «sin conexión», no «tu sesión venció»: de la sesión de
       // ahora no dice nada.
       const epoch = sessionEpoch.current;
       const staleSession = () => new NetworkError(NO_CONNECTION_MESSAGE);
       // De a una pestaña por vez (CON-02): la que espera el candado sale
       // después de que la otra recibió su respuesta, con la cookie ya rotada.
-      const attempt: Promise<string | null> = conCandadoDeRenovacion(() => {
+      const attempt: Promise<boolean> = conCandadoDeRenovacion(() => {
         // Mientras esperaba, la sesión se cerró (acá o en otra pestaña), esta
         // pestaña cambió de sesión, u otra pestaña ingresó con otra cuenta (la
         // cookie ya es de esa cuenta): no hay nada que renovar. Se mira la
@@ -444,23 +467,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         ) {
           return Promise.reject(staleSession());
         }
-        return api.post<{ access_token: string }>(
-          "/auth/refresh",
-          undefined,
-          null,
-          REFRESH_HARD_TIMEOUT_MS
-        );
+        return api.post<unknown>("/auth/refresh", undefined, null, REFRESH_HARD_TIMEOUT_MS);
       }, REFRESH_HARD_TIMEOUT_MS)
         .then(
-          (tokens) => {
+          () => {
             if (sessionEpoch.current !== epoch) throw staleSession();
-            persistAccessToken(tokens.access_token);
-            // Con una sesión en curso, sólo se renueva el token vigente; el
-            // del contexto queda igual. Sin sesión (restaurando al abrir la
-            // app), la renovación ES el arranque de la sesión.
-            if (hasBoundSession()) renewSessionToken(tokens.access_token);
-            else setToken(tokens.access_token);
-            return tokens.access_token;
+            markSessionOpen();
+            // Con una sesión en curso no cambia nada acá: las cookies nuevas
+            // ya las guardó el navegador y el `token` del contexto queda
+            // igual. Sin sesión, la renovación ES el arranque de la sesión.
+            if (!hasBoundSession()) setToken(nuevaSesionEnCookie());
+            return true;
           },
           (err) => {
             // Un backend que no está (sin red, o 5xx/408/429 mientras Render
@@ -470,7 +487,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             if (isTransientFailure(err)) throw err;
             if (sessionEpoch.current !== epoch) throw staleSession();
             endSession(endReasonFrom(err));
-            return null;
+            return false;
           }
         )
         .finally(() => {
@@ -480,7 +497,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     const inFlight = refreshInFlight.current.promise;
     if (timeoutMs == null) return inFlight;
-    return new Promise<string | null>((resolve, reject) => {
+    return new Promise<boolean>((resolve, reject) => {
       const timer = setTimeout(
         () => reject(new NetworkError(TIMEOUT_MESSAGE)),
         timeoutMs
@@ -493,18 +510,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    * tope). Su respuesta trae cookie: lo que venga después tiene que salir
    * después. */
   async function settleRefresh() {
-    await refreshInFlight.current?.promise.catch(() => null);
+    await refreshInFlight.current?.promise.catch(() => false);
   }
 
   /** Todo pedido que abre una sesión pasa por acá. La respuesta de una
    * renovación trae cookie: si la de la sesión anterior llegara después de
-   * la del ingreso, el navegador se quedaría con la cookie de la cuenta
-   * anterior y la próxima renovación traería su token. Por eso primero se
+   * la del ingreso, el navegador se quedaría con las cookies de la cuenta
+   * anterior y la pestaña operaría a su nombre. Por eso primero se
    * espera a la que esté en vuelo, y mientras dura el ingreso no arranca
-   * otra. */
+   * otra. Lo mismo con una salida en vuelo: su respuesta borra las cookies,
+   * y si llegara después de la del ingreso dejaría a quien acaba de entrar
+   * con «Tu sesión venció». */
   async function signIn<T>(send: () => Promise<T>): Promise<T> {
     signingIn.current += 1;
     try {
+      await loggingOut.current;
       await settleRefresh();
       return await send();
     } finally {
@@ -512,10 +532,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  // Ante un 401 con el token de la sesión, `lib/api.ts` renueva y reintenta
-  // una vez. Va antes de `restoreSession` para cubrir también el access token
-  // guardado que ya venció. Impersonando no se renueva: el refresh traería un
-  // token de la admin real, no del usuario que se está viendo.
+  // Ante un 401 de la sesión en curso, `lib/api.ts` renueva y reintenta una
+  // vez. Va antes de `restoreSession` para cubrir también la cookie de acceso
+  // que ya venció al abrir la app. Impersonando no se renueva: la renovación
+  // es de la sesión de la admin real, no de la persona que se está viendo.
   useEffect(() => {
     setUnauthorizedHandler(() => {
       // Vencida la sesión «ver como», recargar no la estira: se borra la marca.
@@ -528,7 +548,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               "impersonation_expired"
             )
           )
-        : tryRefresh();
+        : // Al abrir la app no se espera a una renovación lenta más que al
+          // resto del arranque: pasado ese tope queda «Reconectando…» y la
+          // renovación sigue en vuelo (los reintentos la reusan).
+          tryRefresh(restoring.current ? AUTH_TIMEOUT_MS : undefined);
     });
     return () => setUnauthorizedHandler(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `tryRefresh` sólo usa setters estables y localStorage
@@ -565,46 +588,71 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setTwoFactorGateHandler(null);
   }, [router]);
 
+  // La cookie de la sesión es una sola para todo el navegador. Si otra
+  // pestaña ingresó con otra cuenta, los pedidos de ésta saldrían a nombre de
+  // la otra: como dicen de qué cuenta creen ser, el servidor los rechaza
+  // (409) y esta pestaña arranca de nuevo con la sesión que hay ahora. Es lo
+  // mismo que hace el evento `storage` (más abajo); esto cubre la ventana
+  // hasta que llega (ADR-0035, punto 3).
+  const restartingForAccount = useRef(false);
+  useEffect(() => {
+    setAccountMismatchHandler(() => {
+      if (restartingForAccount.current) return;
+      restartingForAccount.current = true;
+      sessionEpoch.current += 1;
+      sessionUserId.current = null;
+      clearAllCached();
+      restartAtHome();
+    });
+    return () => setAccountMismatchHandler(null);
+  }, []);
+
   /** Recupera la sesión guardada. `none`: no hay (o ya no sirve); `ok`: hay y
    * se sabe quién es; `transient`: hay, pero el servidor no contestó. No toca
    * `loading` ni `reconnecting`: eso lo decide quien llama. */
   async function restoreOnce(): Promise<"ok" | "none" | "transient"> {
     const epoch = sessionEpoch.current;
-    const storedAccess = localStorage.getItem("staffya_token");
-    const hasSession = localStorage.getItem(HAS_SESSION_KEY);
+    // El token de acceso ya no se guarda (ADR-0035): si quedó el de una
+    // versión anterior de la app, se borra.
+    localStorage.removeItem(LEGACY_TOKEN_KEY);
 
     // Sin la marca de sesión no hay (30 días vencidos, cookie borrada, o
-    // nunca hubo login) nada que restaurar: a login, sin intentar nada
-    // más. Si quedó un access token huérfano, lo limpiamos.
-    if (!hasSession) {
-      if (storedAccess) clearSession();
+    // nunca hubo login) nada que restaurar: a login, sin pedir nada. Si un
+    // intento anterior había dejado la sesión enlazada (servidor dormido) y
+    // mientras tanto la cerraron desde otra pestaña, se suelta.
+    if (!localStorage.getItem(HAS_SESSION_KEY)) {
+      if (esSesionEnCookie(boundSessionToken())) setToken(null);
       return "none";
     }
 
-    // Con refresh token disponible, intentamos restaurar en silencio:
-    // primero probamos el access token si lo tenemos (evita un round-trip
-    // extra cuando todavía es válido); si falta o venció, refrescamos.
-    // Todo el bloque va bajo un guard de `isTransientFailure`: si el backend
-    // no responde o responde 5xx, NO se cierra la sesión (los tokens siguen
-    // guardados) y se reintenta solo (ver el efecto de `reconnecting`).
+    // Con la marca, se pregunta quién es. Si la cookie de acceso venció (o
+    // todavía no existe: la app anterior no la usaba), ese pedido da 401 y
+    // `lib/api.ts` renueva y reintenta solo. Todo el bloque va bajo un guard
+    // de `isTransientFailure`: si el backend no responde o responde 5xx, NO
+    // se cierra la sesión (las cookies siguen ahí) y se reintenta solo (ver
+    // el efecto de `reconnecting`).
+    restoring.current = true;
     try {
-      if (storedAccess) {
-        setToken(storedAccess);
-        try {
-          const me = await api.get<User>("/auth/me", storedAccess, AUTH_TIMEOUT_MS);
-          if (sessionEpoch.current !== epoch) return "ok";
-          if (sessionMovedOn(me)) return "none";
-          setUser(me);
-          rememberSessionUser(me);
-          if (me.two_factor_setup_required) setTwoFactorSetupPending(true);
-          return "ok";
-        } catch (err) {
-          if (isTransientFailure(err)) throw err;
-          // Alguien ingresó o cerró la sesión mientras esto esperaba (o la
-          // renovación ya la dio por terminada): no se toca nada más.
-          if (sessionEpoch.current !== epoch) return "none";
-          // Access token vencido/inválido (ApiError): seguimos al refresh.
-        }
+      // Un reintento (servidor dormido) sigue con la misma sesión: si cada
+      // uno estrenara identificador, las pantallas se recargarían cada vez.
+      const bound = boundSessionToken();
+      const session = bound !== null && esSesionEnCookie(bound) ? bound : nuevaSesionEnCookie();
+      if (session !== bound) setToken(session);
+      try {
+        const me = await api.get<User>("/auth/me", session, AUTH_TIMEOUT_MS);
+        if (sessionEpoch.current !== epoch) return "ok";
+        if (sessionMovedOn(me)) return "none";
+        setUser(me);
+        rememberSessionUser(me);
+        if (me.two_factor_setup_required) setTwoFactorSetupPending(true);
+        return "ok";
+      } catch (err) {
+        if (isTransientFailure(err)) throw err;
+        // Alguien ingresó o cerró la sesión mientras esto esperaba (o la
+        // renovación ya la dio por terminada): no se toca nada más.
+        if (sessionEpoch.current !== epoch) return "none";
+        // Otro rechazo: se prueba renovar una vez más antes de darla por
+        // perdida (una cuenta suspendida se entera acá del motivo).
       }
 
       const refreshed = await tryRefresh(AUTH_TIMEOUT_MS);
@@ -616,7 +664,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return "none";
       }
       try {
-        const me = await api.get<User>("/auth/me", refreshed, AUTH_TIMEOUT_MS);
+        const me = await api.get<User>("/auth/me", session, AUTH_TIMEOUT_MS);
         if (sessionEpoch.current !== epoch) return "ok";
         if (sessionMovedOn(me)) return "none";
         setUser(me);
@@ -640,11 +688,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearSession();
       setToken(null);
       return "none";
+    } finally {
+      restoring.current = false;
     }
   }
 
-  /** Entra a la cuenta de `userId` con la sesión de la admin dada (`adminToken`
-   * y `adminUser`). Lo usan `impersonate` y la recuperación al recargar. */
+  /** Entra a la cuenta de `userId` con la sesión de la admin dada (`adminToken`,
+   * su identificador, y `adminUser`). Lo usan `impersonate` y la recuperación
+   * al recargar. El token que devuelve el servidor es el único que la app
+   * maneja a mano: vive en la memoria de esta pestaña y viaja en
+   * `Authorization` (si fuera una cookie, todas las pestañas pasarían a ser
+   * de la persona mirada). */
   async function enterImpersonation(adminToken: string, adminUser: User, userId: string) {
     const data = await api.post<{ access_token: string; user: User; read_only?: boolean }>(
       `/admin/users/${userId}/impersonate`,
@@ -668,7 +722,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   /** Tras recuperar la sesión, si la pestaña estaba "viendo como" alguien
-   * (marca en sessionStorage), vuelve a entrar a esa cuenta con el token de
+   * (marca en sessionStorage), vuelve a entrar a esa cuenta con la sesión de
    * la admin recuperada. Si no se puede (la persona ya no existe, el
    * servidor falla, la sesión recuperada no es de una admin) se vuelve
    * limpio a la sesión de la admin, sin error y sin quedar en una pantalla
@@ -678,14 +732,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!hasImpersonationMark()) return;
       const mark = pendingImpersonation();
       const admin = restoredAccount.current;
-      const adminToken = localStorage.getItem("staffya_token");
+      const adminToken = boundSessionToken();
       if (
         !mark ||
         result !== "ok" ||
         !admin ||
         admin.role !== "admin" ||
         admin.id !== mark.adminId ||
-        !adminToken
+        !adminToken ||
+        !esSesionEnCookie(adminToken)
       ) {
         forgetImpersonation();
         return;
@@ -844,8 +899,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     // Durante una impersonación el `token` activo es del usuario impersonado
-    // (sin refresh_token propio, ver `impersonate`): el auto-refresh periódico
-    // no debe correr, o pisaría ese token con uno nuevo del admin real.
+    // (sin renovación propia, ver `impersonate`): el auto-refresh periódico
+    // no corre (renovaría la sesión de la admin, que no es la que se usa).
     if (!token || impersonating) return;
     const interval = setInterval(() => {
       // El refresh periódico puede tirar NetworkError (backend momentáneamente
@@ -860,8 +915,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // ingresos (contraseña, Google, invitado, código de admin) y la sesión
   // recuperada al abrir la app. Una vez por sesión: `token` no cambia cuando
   // se renueva. Impersonando no se registra nada (el dispositivo es de la
-  // admin, no de la persona que está viendo), y al volver tampoco: su token
-  // es el que ya se registró.
+  // admin, no de la persona que está viendo), y al volver tampoco: su sesión
+  // es la que ya se registró.
   //
   // Tampoco se adelanta a la verificación en dos pasos de la admin
   // (ADR-0023). Con el alta pendiente no se manda: el backend lo rechazaría,
@@ -905,20 +960,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  /** Abre la sesión con los tokens de una respuesta de login. */
+  /** Abre la sesión con la respuesta de un ingreso. Las cookies ya las
+   * guardó el navegador; el token que todavía viaja en el cuerpo no se usa. */
   async function startSession(tokens: SessionTokens): Promise<SesionAbierta> {
     sessionEpoch.current += 1;
     // Un ingreso nuevo en esta pestaña deja sin efecto un «ver como» por retomar.
     forgetImpersonation();
     setResuming(false);
     setReconnecting(false);
-    persistAccessToken(tokens.access_token);
-    setToken(tokens.access_token);
+    markSessionOpen();
+    const session = nuevaSesionEnCookie();
+    setToken(session);
     // Fast path: el usuario viene embebido en la respuesta del login → sin un
     // `GET /auth/me` extra (un round-trip menos al backend al entrar). Fallback
     // al /auth/me sólo si no vino `user` — cubre el skew de deploy (frontend
     // nuevo contra backend viejo que todavía no lo embebe) y no rompe el login.
-    const account = tokens.user ?? (await api.get<User>("/auth/me", tokens.access_token));
+    const account = tokens.user ?? (await api.get<User>("/auth/me", session));
     // Otra cuenta sin haber cerrado sesión (o tras un vencimiento): nada de la
     // anterior pasa a ésta. La misma cuenta conserva sus borradores.
     setPendingTwoFactor(null);
@@ -931,7 +988,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setTwoFactorSetupPending(
       Boolean(tokens.two_factor_setup_required || account.two_factor_setup_required)
     );
-    return { token: tokens.access_token, user: account };
+    return { token: session, user: account };
   }
 
   async function login(email: string, password: string): Promise<LoginOutcome> {
@@ -973,7 +1030,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    * su respuesta trae la cookie de la sesión anterior, y si llegara después
    * de la del alta, la próxima renovación volvería a la sesión sin verificar
    * (y la admin tendría que ingresar de nuevo). No pasa por `signIn`: este
-   * pedido lleva el token de la sesión y, si venció, necesita renovarlo. */
+   * pedido es de la sesión en curso y, si venció, necesita renovarla. */
   async function adoptSession<T extends SessionTokens>(open: () => Promise<T>): Promise<T> {
     await settleRefresh();
     const tokens = await open();
@@ -1022,7 +1079,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const data = await signIn(() =>
       api.post<
         | { requires_role: true; email: string; full_name: string }
-        | { requires_role?: false; access_token: string; user?: User }
+        | { requires_role?: false; user?: User }
         | TwoFactorChallenge
       >("/auth/google", {
         id_token: idToken,
@@ -1056,7 +1113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function loginAsGuest(pin: string, role: "worker" | "employer") {
     const tokens = await signIn(() =>
-      api.post<{ access_token: string; user?: User }>("/auth/guest", { pin, role })
+      api.post<SessionTokens>("/auth/guest", { pin, role })
     );
     await startSession(tokens);
   }
@@ -1072,8 +1129,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     impersonatingRef.current = false;
     forgetImpersonation();
     clearAllCached();
-    // El token de la admin pudo haber vencido durante la impersonación (el
-    // auto-refresh estaba apagado): la primera request da 401 y se renueva.
+    // La cookie de acceso de la admin pudo haber vencido durante la
+    // impersonación (el auto-refresh estaba apagado): el primer pedido da
+    // 401 y se renueva.
     setToken(impersonating.adminToken);
     setUser(impersonating.adminUser);
     setImpersonating(null);
@@ -1097,17 +1155,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     // Sin sesión, este dispositivo no recibe los avisos de la cuenta: se da
-    // de baja en el servidor. No lleva el token (pudo haber vencido): la
+    // de baja en el servidor. No lleva la sesión (pudo haber vencido): la
     // prueba es la clave de la suscripción. No se espera: si no llega, el
     // cierre sigue, la baja queda pendiente y se reintenta sola. La
     // suscripción del navegador y el permiso no se tocan (ver
     // `claimPushForAccount`).
     const leaving = sessionOwner() ?? user?.id ?? null;
     if (leaving) releaseDevice(leaving);
-    // TECH_DEBT.md S1: el refresh token viaja como cookie httpOnly — el
-    // navegador la manda sola (`credentials: "include"`, lib/api.ts), no hay
-    // que leerla ni reenviarla a mano. El backend la revoca server-side y la
-    // limpia en la respuesta.
+    // Las cookies de la sesión son `HttpOnly`: el navegador las manda solas
+    // (`credentials: "include"`, lib/api.ts) y la página no puede borrarlas.
+    // El backend revoca la de renovación y limpia las dos en la respuesta.
     sessionEpoch.current += 1;
     sessionUserId.current = null;
     // Antes de quitar la marca de sesión: las otras pestañas lo leen al enterarse.
@@ -1128,14 +1185,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Si quedó una renovación en vuelo, su respuesta trae una cookie nueva y
     // válida: la salida va después, para que el servidor revoque esa y no la
     // anterior (si no, quedaría una sesión viva en este navegador).
-    await settleRefresh();
+    // Con tope: un ingreso que llegue enseguida espera a esta salida, y no
+    // puede quedar esperando a un servidor que no contesta.
+    const salida = (async () => {
+      await settleRefresh();
+      try {
+        await api.post("/auth/logout", undefined, undefined, AUTH_TIMEOUT_MS);
+      } catch {
+        // Best-effort: el usuario ya quedó deslogueado localmente. Si el
+        // backend no respondió (red caída, sin conexión), el refresh token
+        // sigue siendo válido server-side hasta que expire solo — no vale
+        // la pena bloquear ni mostrarle un error por esto.
+      }
+    })();
+    loggingOut.current = salida;
     try {
-      await api.post("/auth/logout");
-    } catch {
-      // Best-effort: el usuario ya quedó deslogueado localmente. Si el
-      // backend no respondió (red caída, sin conexión), el refresh token
-      // sigue siendo válido server-side hasta que expire solo — no vale
-      // la pena bloquear ni mostrarle un error por esto.
+      await salida;
+    } finally {
+      if (loggingOut.current === salida) loggingOut.current = null;
     }
   }
 

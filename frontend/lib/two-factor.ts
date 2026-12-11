@@ -31,8 +31,10 @@ export type TwoFactorChallenge = {
   expires_in: number;
 };
 
+/** Lo que la app lee de una respuesta que abre una sesión. La sesión en sí
+ * llega en cookies `HttpOnly` (ADR-0035): el `access_token` que todavía viaja
+ * en el cuerpo no se lee. */
 export type SessionTokens = {
-  access_token: string;
   user?: User;
   /** El login de un admin sin la verificación activada: ver `User`. */
   two_factor_setup_required?: boolean;

@@ -125,7 +125,6 @@ describe("el push no dispara el candado de dos pasos de la admin", () => {
   });
 
   it("sesión admin de antes de activar la verificación: abrir la app no la cierra por el registro del push", async () => {
-    localStorage.setItem("staffya_token", "token-viejo");
     localStorage.setItem("staffya_has_session", "1");
     backend["GET /auth/me"] = [200, ADMIN];
     backend["POST /push/subscribe"] = candado("two_factor_required");
@@ -135,7 +134,7 @@ describe("el push no dispara el candado de dos pasos de la admin", () => {
 
     expect(requestsSent()).toEqual(["GET /auth/me", "POST /push/subscribe"]);
     expect(auth().user?.id).toBe(ADMIN.id);
-    expect(localStorage.getItem("staffya_token")).toBe("token-viejo");
+    expect(localStorage.getItem("staffya_has_session")).toBe("1");
     expect(hasBoundSession()).toBe(true);
   });
 
@@ -144,7 +143,6 @@ describe("el push no dispara el candado de dos pasos de la admin", () => {
   // también lo da de baja (la recarga al ingreso puede cortar el pedido: la
   // baja ya quedó anotada como pendiente).
   it("la sesión que el candado cierra (two_factor_required) da de baja el dispositivo", async () => {
-    localStorage.setItem("staffya_token", "token-viejo");
     localStorage.setItem("staffya_has_session", "1");
     backend["GET /auth/me"] = [200, ADMIN];
     backend["POST /push/subscribe"] = candado("two_factor_required");

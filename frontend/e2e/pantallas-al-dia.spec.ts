@@ -1,6 +1,6 @@
 import { test, expect, type Page, type WebSocketRoute } from "@playwright/test";
 import { deContrato, fulfillContrato } from "./contrato";
-import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash } from "./mocks";
+import { blockExternalHosts, injectSession, mockEmptyNotifications, mockWsTicket, skipSplash } from "./mocks";
 
 /**
  * Pantallas al día (G1, U013/U014): un aviso que llega por el WebSocket de la
@@ -40,6 +40,7 @@ async function setup(page: Page, role: "employer" | "worker") {
   );
   // Guarda el socket de la campanita para mandarle un aviso después de cargar.
   const sockets: WebSocketRoute[] = [];
+  await mockWsTicket(page);
   await page.routeWebSocket(/\/notifications\/ws/, (ws) => {
     sockets.push(ws);
   });

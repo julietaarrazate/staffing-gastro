@@ -635,7 +635,9 @@ perfil"). Ver el ADR para el resto de la implementación.
 > cookie httpOnly no se puede leer desde JS para decidirlo de otra forma).
 > El access token sigue en `localStorage` sin cambios — su ventana de
 > exposición (15 min) ya era chica; el ítem original apuntaba puntualmente al
-> refresh de 30 días.
+> refresh de 30 días. **Actualización 2026-12-11:** ya no: desde el PR 2 de
+> [ADR-0035](./adr/ADR-0035-sesion-en-cookies.md) la app no guarda ni manda
+> el access token (también viaja en una cookie `HttpOnly`).
 >
 > **Importante para producción:** esto depende de que `ENVIRONMENT=production`
 > esté seteado en Render (`settings.is_production`) — si no lo está, la

@@ -4,10 +4,13 @@ import { AuthProvider, useAuth } from "@/lib/auth-context";
 import {
   api,
   ApiError,
+  ACCOUNT_HEADER,
+  APP_HEADER,
   bindSessionToken,
+  boundSessionToken,
+  esSesionEnCookie,
   NetworkError,
-  renewSessionToken,
-  resolveToken,
+  SESSION_ACCOUNT_MISMATCH_CODE,
 } from "@/lib/api";
 import { CANDADO_RENOVACION } from "@/lib/candado-renovacion";
 import {
@@ -86,6 +89,17 @@ const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
   );
 });
 
+/** Una ruta que contesta distinto en cada pedido (la última se repite): por
+ * ejemplo `/auth/me` con 401 (cookie de acceso vencida) y después 200. */
+function answers(route: string, ...replies: Reply[]) {
+  let i = 0;
+  Object.defineProperty(backend, route, {
+    configurable: true,
+    enumerable: true,
+    get: () => replies[Math.min(i++, replies.length - 1)],
+  });
+}
+
 function requestsSent(): string[] {
   return fetchMock.mock.calls.map(
     ([url, init]) => `${init.method} ${url.replace(/^.*\/api\/v1/, "")}`,
@@ -142,12 +156,14 @@ describe("AuthProvider: el push es de la cuenta que tiene la sesión abierta", (
     await loginAs(auth, TRABAJADORA, "token-trabajadora");
 
     expect(claim).toHaveBeenCalledTimes(1);
-    expect(claim).toHaveBeenCalledWith("token-trabajadora", TRABAJADORA.id);
+    // Se registra con el identificador de la sesión, no con el token de la
+    // respuesta (que la app ya no usa).
+    expect(auth().token).not.toBe("token-trabajadora");
+    expect(claim).toHaveBeenCalledWith(auth().token, TRABAJADORA.id);
     expect(release).not.toHaveBeenCalled();
   });
 
   it("al recuperar la sesión guardada también, una sola vez", async () => {
-    localStorage.setItem("staffya_token", "token-guardado");
     localStorage.setItem("staffya_has_session", "1");
     backend["GET /auth/me"] = [200, TRABAJADORA];
 
@@ -155,11 +171,10 @@ describe("AuthProvider: el push es de la cuenta que tiene la sesión abierta", (
 
     expect(auth().user?.id).toBe(TRABAJADORA.id);
     expect(claim).toHaveBeenCalledTimes(1);
-    expect(claim).toHaveBeenCalledWith("token-guardado", TRABAJADORA.id);
+    expect(claim).toHaveBeenCalledWith(auth().token, TRABAJADORA.id);
   });
 
   it("si la sesión guardada ya no sirve, no registra nada", async () => {
-    localStorage.setItem("staffya_token", "token-vencido");
     localStorage.setItem("staffya_has_session", "1");
     backend["GET /auth/me"] = [401, { detail: "No autorizado" }];
     backend["POST /auth/refresh"] = [401, { detail: "No autorizado" }];
@@ -173,9 +188,8 @@ describe("AuthProvider: el push es de la cuenta que tiene la sesión abierta", (
   it("al cerrar sesión da de baja el dispositivo para la cuenta que sale, sin el token", async () => {
     const auth = await mountApp();
     await loginAs(auth, TRABAJADORA, "token-trabajadora");
-    // La sesión siguió abierta y el access token se renovó (o venció): la
-    // baja no depende de ninguno de los dos.
-    renewSessionToken("token-renovado");
+    // La sesión siguió abierta y la cookie de acceso se renovó (o venció): la
+    // baja no depende de ninguna de las dos.
 
     await act(async () => {
       await auth().logout();
@@ -225,14 +239,15 @@ describe("AuthProvider: el push es de la cuenta que tiene la sesión abierta", (
     );
 
     expect(claim).toHaveBeenCalledTimes(1);
-    expect(claim).toHaveBeenCalledWith("token-otra", "u-otra");
+    expect(claim).toHaveBeenCalledWith(auth().token, "u-otra");
   });
 
   it("impersonando no registra ni da de baja; «cerrar sesión» sólo vuelve a la admin", async () => {
     const auth = await mountApp();
     await loginAs(auth, ADMIN, "token-admin");
     expect(claim).toHaveBeenCalledTimes(1);
-    expect(claim).toHaveBeenCalledWith("token-admin", ADMIN.id);
+    const sesionAdmin = auth().token;
+    expect(claim).toHaveBeenCalledWith(sesionAdmin, ADMIN.id);
     claim.mockClear();
     fetchMock.mockClear();
 
@@ -254,7 +269,7 @@ describe("AuthProvider: el push es de la cuenta que tiene la sesión abierta", (
       await auth().logout();
     });
     expect(auth().user?.id).toBe(ADMIN.id);
-    expect(auth().token).toBe("token-admin");
+    expect(auth().token).toBe(sesionAdmin);
     expect(auth().impersonating).toBeNull();
     // Volver a la cuenta admin no le saca sus avisos ni vuelve a registrar.
     expect(release).not.toHaveBeenCalled();
@@ -273,7 +288,6 @@ describe("AuthProvider: el push es de la cuenta que tiene la sesión abierta", (
   // admin (ADR-0023): mientras falta el alta o el código, el dispositivo no
   // se registra; sale solo cuando la sesión verificada queda abierta.
   it("admin con el alta de dos pasos pendiente: registra recién al adoptar la sesión verificada", async () => {
-    localStorage.setItem("staffya_token", "token-sin-verificar");
     localStorage.setItem("staffya_has_session", "1");
     // `/auth/me` tarda: una pantalla del panel ya pidió sus datos y recibió
     // el 403 del candado antes de que llegara el usuario.
@@ -293,9 +307,9 @@ describe("AuthProvider: el push es de la cuenta que tiene la sesión abierta", (
 
     const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
     const auth = () => result.current;
-    await waitFor(() => expect(auth().token).toBe("token-sin-verificar"));
+    await waitFor(() => expect(auth().token).not.toBeNull());
     await act(async () => {
-      await api.get("/admin/stats", "token-sin-verificar").catch(() => {});
+      await api.get("/admin/stats", auth().token).catch(() => {});
     });
     expect(auth().twoFactorSetupPending).toBe(true);
     await act(async () => {
@@ -314,7 +328,8 @@ describe("AuthProvider: el push es de la cuenta que tiene la sesión abierta", (
 
     expect(auth().twoFactorSetupPending).toBe(false);
     expect(claim).toHaveBeenCalledTimes(1);
-    expect(claim).toHaveBeenCalledWith("token-verificado", ADMIN.id);
+    expect(claim).toHaveBeenCalledWith(auth().token, ADMIN.id);
+    expect(auth().token).not.toBe("token-verificado");
   });
 
   // La campanita se dibuja y pide cuando hay usuario y NO hay alta pendiente
@@ -322,7 +337,6 @@ describe("AuthProvider: el push es de la cuenta que tiene la sesión abierta", (
   // backend rechaza (U133). Por eso la marca llega en el mismo paso que el
   // usuario, sin esperar al primer 403.
   it("admin sin dos pasos: al recuperar la sesión, el alta pendiente llega con el usuario", async () => {
-    localStorage.setItem("staffya_token", "token-sin-verificar");
     localStorage.setItem("staffya_has_session", "1");
     backend["GET /auth/me"] = [
       200,
@@ -385,7 +399,6 @@ describe("AuthProvider: el push es de la cuenta que tiene la sesión abierta", (
   });
 
   it("una cuenta que no tiene el alta pendiente no la marca", async () => {
-    localStorage.setItem("staffya_token", "token-guardado");
     localStorage.setItem("staffya_has_session", "1");
     backend["GET /auth/me"] = [
       200,
@@ -427,7 +440,7 @@ describe("AuthProvider: el push es de la cuenta que tiene la sesión abierta", (
     });
 
     expect(claim).toHaveBeenCalledTimes(1);
-    expect(claim).toHaveBeenCalledWith("token-verificado", ADMIN.id);
+    expect(claim).toHaveBeenCalledWith(auth().token, ADMIN.id);
   });
 });
 
@@ -487,7 +500,6 @@ describe("AuthProvider: la baja del dispositivo cuando la sesión termina sola",
   });
 
   it("la sesión guardada que ya no sirve al abrir la app: baja para la cuenta que la tenía", async () => {
-    localStorage.setItem("staffya_token", "token-vencido");
     localStorage.setItem("staffya_has_session", "1");
     localStorage.setItem("staffya_session_user", TRABAJADORA.id);
     backend["GET /auth/me"] = SIN_SESION;
@@ -546,7 +558,6 @@ describe("AuthProvider: la baja del dispositivo cuando la sesión termina sola",
 
       act(() => {
         if (motivo) localStorage.setItem("staffya_session_end", motivo);
-        localStorage.removeItem("staffya_token");
         localStorage.removeItem("staffya_has_session");
         window.dispatchEvent(
           new StorageEvent("storage", {
@@ -595,7 +606,6 @@ describe("AuthProvider: la baja del dispositivo cuando la sesión termina sola",
     });
 
     it("al abrir la app con una sesión guardada, avisa de quién es para no darla de baja", async () => {
-      localStorage.setItem("staffya_token", "token-guardado");
       localStorage.setItem("staffya_has_session", "1");
       localStorage.setItem("staffya_session_user", TRABAJADORA.id);
       backend["GET /auth/me"] = [200, TRABAJADORA];
@@ -685,7 +695,6 @@ describe("AuthProvider: la app siempre sabe si hay sesión", () => {
   /** Otra pestaña borró la marca de sesión (los navegadores le avisan a las
    * demás con un evento `storage`). */
   function otherTabClearsSession() {
-    localStorage.removeItem("staffya_token");
     localStorage.removeItem("staffya_has_session");
     window.dispatchEvent(
       new StorageEvent("storage", {
@@ -742,6 +751,7 @@ describe("AuthProvider: la app siempre sabe si hay sesión", () => {
     it("si el servidor no contesta la renovación, la sesión sigue y el error es de conexión", async () => {
       const auth = await mountApp();
       await loginAs(auth, TRABAJADORA, "token-trabajadora");
+      const sesion = auth().token;
       backend["GET /shifts/mine"] = SIN_SESION;
       backend["POST /auth/refresh"] = [503, { detail: "despertando" }];
 
@@ -751,14 +761,13 @@ describe("AuthProvider: la app siempre sabe si hay sesión", () => {
       });
 
       expect(error).toBeInstanceOf(NetworkError);
-      expect(auth().token).toBe("token-trabajadora");
+      expect(auth().token).toBe(sesion);
       expect(auth().user?.id).toBe(TRABAJADORA.id);
       expect(auth().sessionEnded).toBeNull();
       expect(localStorage.getItem("staffya_has_session")).toBe("1");
     });
 
     it("la sesión guardada que ya no sirve al abrir la app también deja el motivo", async () => {
-      localStorage.setItem("staffya_token", "token-vencido");
       localStorage.setItem("staffya_has_session", "1");
       backend["GET /auth/me"] = SIN_SESION;
       backend["POST /auth/refresh"] = SIN_SESION;
@@ -783,7 +792,7 @@ describe("AuthProvider: la app siempre sabe si hay sesión", () => {
       await loginAs(auth, TRABAJADORA, "token-nuevo");
 
       expect(auth().sessionEnded).toBeNull();
-      expect(auth().token).toBe("token-nuevo");
+      expect(esSesionEnCookie(auth().token)).toBe(true);
     });
 
     it("viendo como otra persona, un 401 no cierra la sesión de la admin ni dice «No autorizado»", async () => {
@@ -814,7 +823,6 @@ describe("AuthProvider: la app siempre sabe si hay sesión", () => {
   describe("servidor dormido al abrir la app", () => {
     beforeEach(() => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
-      localStorage.setItem("staffya_token", "token-guardado");
       localStorage.setItem("staffya_has_session", "1");
       backend["GET /auth/me"] = [503, { detail: "despertando" }];
     });
@@ -827,7 +835,8 @@ describe("AuthProvider: la app siempre sabe si hay sesión", () => {
 
       expect(auth().reconnecting).toBe(true);
       expect(auth().user).toBeNull();
-      expect(auth().token).toBe("token-guardado");
+      // La sesión sigue enlazada (hay identificador y cookies que probar).
+      expect(esSesionEnCookie(auth().token)).toBe(true);
       expect(auth().sessionEnded).toBeNull();
       expect(localStorage.getItem("staffya_has_session")).toBe("1");
       expect(claim).not.toHaveBeenCalled();
@@ -855,6 +864,7 @@ describe("AuthProvider: la app siempre sabe si hay sesión", () => {
 
     it("cuando el servidor despierta, la persona queda adentro y deja de reintentar", async () => {
       const auth = await mountApp();
+      const sesion = auth().token;
       backend["GET /auth/me"] = [200, TRABAJADORA];
 
       await act(async () => {
@@ -863,7 +873,9 @@ describe("AuthProvider: la app siempre sabe si hay sesión", () => {
 
       expect(auth().user?.id).toBe(TRABAJADORA.id);
       expect(auth().reconnecting).toBe(false);
-      expect(claim).toHaveBeenCalledWith("token-guardado", TRABAJADORA.id);
+      // El reintento reusa el identificador: las pantallas no se recargan.
+      expect(auth().token).toBe(sesion);
+      expect(claim).toHaveBeenCalledWith(sesion, TRABAJADORA.id);
       // Las pantallas que habían fallado se vuelven a pedir solas, una vez.
       expect(emitLiveRefresh).toHaveBeenCalledTimes(1);
       const sent = meRequests();
@@ -909,6 +921,7 @@ describe("AuthProvider: la app siempre sabe si hay sesión", () => {
 
     it("si la persona ingresa mientras se reintenta, la respuesta vieja no la pisa", async () => {
       const auth = await mountApp();
+      const sesionDelReintento = auth().token;
       let wake: (reply: Reply) => void = () => {};
       backend["GET /auth/me"] = new Promise<Reply>((resolve) => {
         wake = resolve;
@@ -924,7 +937,9 @@ describe("AuthProvider: la app siempre sabe si hay sesión", () => {
       });
 
       expect(auth().user?.id).toBe(ADMIN.id);
-      expect(auth().token).toBe("token-admin");
+      expect(esSesionEnCookie(auth().token)).toBe(true);
+      expect(auth().token).toBe(boundSessionToken());
+      expect(auth().token).not.toBe(sesionDelReintento);
       expect(auth().reconnecting).toBe(false);
     });
   });
@@ -948,7 +963,6 @@ describe("AuthProvider: la app siempre sabe si hay sesión", () => {
     /** Sesión guardada, servidor que despierta con el token ya vencido: el
      * reintento deja una renovación esperando respuesta. */
     async function reconnectingWithRefreshInFlight() {
-      localStorage.setItem("staffya_token", "token-guardado");
       localStorage.setItem("staffya_has_session", "1");
       backend["GET /auth/me"] = [503, { detail: "despertando" }];
       const auth = await mountApp();
@@ -993,10 +1007,11 @@ describe("AuthProvider: la app siempre sabe si hay sesión", () => {
       });
 
       expect(auth().user?.id).toBe(ADMIN.id);
-      expect(auth().token).toBe("token-admin");
+      expect(esSesionEnCookie(auth().token)).toBe(true);
+      expect(auth().token).toBe(boundSessionToken());
       expect(auth().sessionEnded).toBeNull();
-      expect(resolveToken("token-admin")).toBe("token-admin");
-      expect(localStorage.getItem("staffya_token")).toBe("token-admin");
+      expect(localStorage.getItem("staffya_has_session")).toBe("1");
+      expect(localStorage.getItem("staffya_token")).toBeNull();
     });
 
     it("la renovación de la admin que quedó en vuelo no se aplica al pasar a «ver como»", async () => {
@@ -1029,7 +1044,7 @@ describe("AuthProvider: la app siempre sabe si hay sesión", () => {
       expect(stale).toBeInstanceOf(NetworkError);
       // Los pedidos de la persona que se está viendo salen con su token.
       expect(auth().token).toBe("token-viendo-como");
-      expect(resolveToken("token-viendo-como")).toBe("token-viendo-como");
+      expect(boundSessionToken()).toBe("token-viendo-como");
       expect(auth().user?.id).toBe(TRABAJADORA.id);
     });
 
@@ -1165,7 +1180,8 @@ describe("AuthProvider: la app siempre sabe si hay sesión", () => {
       localStorage.setItem("staffya_has_session", "1");
       const refresh = deferred();
       backend["POST /auth/refresh"] = refresh.reply;
-      backend["GET /auth/me"] = [200, TRABAJADORA];
+      // La cookie de acceso venció: `/auth/me` da 401 y, renovada, 200.
+      answers("GET /auth/me", SIN_SESION, [200, TRABAJADORA]);
       const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
       const refreshes = () =>
         requestsSent().filter((r) => r === "POST /auth/refresh").length;
@@ -1188,12 +1204,13 @@ describe("AuthProvider: la app siempre sabe si hay sesión", () => {
       expect(refreshes()).toBe(1);
 
       await act(async () => {
-        refresh.release([200, { access_token: "token-renovado" }]);
+        refresh.release([200, {}]);
         await vi.advanceTimersByTimeAsync(20_000);
       });
       expect(refreshes()).toBe(1);
       expect(result.current.user?.id).toBe(TRABAJADORA.id);
-      expect(result.current.token).toBe("token-renovado");
+      expect(esSesionEnCookie(result.current.token)).toBe(true);
+      expect(result.current.token).toBe(boundSessionToken());
       expect(result.current.reconnecting).toBe(false);
     });
   });
@@ -1218,8 +1235,8 @@ describe("AuthProvider: la app siempre sabe si hay sesión", () => {
     it("la renovación de esta pestaña sale recién cuando la otra suelta el candado", async () => {
       const otra = candado.tomarComoOtraPestana(CANDADO_RENOVACION);
       localStorage.setItem("staffya_has_session", "1");
-      backend["POST /auth/refresh"] = [200, { access_token: "token-renovado" }];
-      backend["GET /auth/me"] = [200, TRABAJADORA];
+      backend["POST /auth/refresh"] = [200, {}];
+      answers("GET /auth/me", SIN_SESION, [200, TRABAJADORA]);
       const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
 
       await act(async () => {
@@ -1236,13 +1253,14 @@ describe("AuthProvider: la app siempre sabe si hay sesión", () => {
         candado.pedidos.filter((n) => n === CANDADO_RENOVACION),
       ).toHaveLength(2);
       await waitFor(() => expect(result.current.user?.id).toBe(TRABAJADORA.id));
-      expect(result.current.token).toBe("token-renovado");
+      expect(esSesionEnCookie(result.current.token)).toBe(true);
       expect(result.current.sessionEnded).toBeNull();
     });
 
     it("si mientras esperaba otra pestaña ingresó con otra cuenta, no renueva aunque el aviso no haya llegado", async () => {
       const auth = await mountApp();
       await loginAs(auth, TRABAJADORA, "token-trabajadora");
+      const sesion = auth().token;
       backend["GET /shifts/mine"] = [401, { detail: "No autorizado" }];
       backend["POST /auth/refresh"] = [
         200,
@@ -1264,18 +1282,15 @@ describe("AuthProvider: la app siempre sabe si hay sesión", () => {
       });
 
       expect(refreshes()).toBe(0);
-      expect(auth().token).toBe("token-trabajadora");
-      expect(resolveToken("token-trabajadora")).toBe("token-trabajadora");
+      expect(auth().token).toBe(sesion);
+      expect(boundSessionToken()).toBe(sesion);
     });
 
     it("si mientras esperaba otra pestaña cerró la sesión, no renueva", async () => {
       const otra = candado.tomarComoOtraPestana(CANDADO_RENOVACION);
       localStorage.setItem("staffya_has_session", "1");
-      backend["POST /auth/refresh"] = [
-        200,
-        { access_token: "token-de-otra-sesion" },
-      ];
-      backend["GET /auth/me"] = [200, TRABAJADORA];
+      backend["POST /auth/refresh"] = [200, {}];
+      answers("GET /auth/me", SIN_SESION, [200, TRABAJADORA]);
       const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
       await act(async () => {
         await vi.advanceTimersByTimeAsync(1_000);
@@ -1287,6 +1302,14 @@ describe("AuthProvider: la app siempre sabe si hay sesión", () => {
         await vi.advanceTimersByTimeAsync(100);
       });
       expect(refreshes()).toBe(0);
+      expect(result.current.user).toBeNull();
+      // El reintento de la recuperación ve que ya no hay marca de sesión.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3_000);
+      });
+      expect(refreshes()).toBe(0);
+      expect(result.current.user).toBeNull();
+      expect(result.current.reconnecting).toBe(false);
       expect(result.current.token).toBeNull();
     });
   });
@@ -1335,7 +1358,6 @@ describe("AuthProvider: la app siempre sabe si hay sesión", () => {
     });
 
     it("la sesión recuperada al abrir también deja dicho de quién es", async () => {
-      localStorage.setItem("staffya_token", "token-guardado");
       localStorage.setItem("staffya_has_session", "1");
       backend["GET /auth/me"] = [200, TRABAJADORA];
 
@@ -1347,7 +1369,6 @@ describe("AuthProvider: la app siempre sabe si hay sesión", () => {
     });
 
     it("si ingresa mientras esta pestaña todavía se estaba abriendo, no le pisa la cuenta: se recarga ésta", async () => {
-      localStorage.setItem("staffya_token", "token-guardado");
       localStorage.setItem("staffya_has_session", "1");
       localStorage.setItem("staffya_session_user", TRABAJADORA.id);
       let answer: (reply: Reply) => void = () => {};
@@ -1357,7 +1378,6 @@ describe("AuthProvider: la app siempre sabe si hay sesión", () => {
       const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
 
       // La otra pestaña ingresa con otra cuenta antes de que conteste.
-      localStorage.setItem("staffya_token", "token-admin");
       localStorage.setItem("staffya_session_user", ADMIN.id);
       await act(async () => {
         answer([200, TRABAJADORA]);
@@ -1373,7 +1393,6 @@ describe("AuthProvider: la app siempre sabe si hay sesión", () => {
       await mountApp();
 
       act(() => {
-        localStorage.setItem("staffya_token", "token-otra-pestaña");
         localStorage.setItem("staffya_has_session", "1");
         window.dispatchEvent(
           new StorageEvent("storage", {
@@ -1426,6 +1445,7 @@ describe("AuthProvider: la app siempre sabe si hay sesión", () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       const auth = await mountApp();
       await loginAs(auth, ADMIN, "token-admin");
+      const sesionAnterior = auth().token;
       let releaseRefresh: (reply: Reply) => void = () => {};
       backend["GET /admin/stats"] = SIN_SESION;
       backend["POST /auth/refresh"] = new Promise<Reply>((resolve) => {
@@ -1456,8 +1476,9 @@ describe("AuthProvider: la app siempre sabe si hay sesión", () => {
       });
 
       expect(order).toEqual(["alta"]);
-      expect(auth().token).toBe("token-verificado");
-      expect(resolveToken("token-verificado")).toBe("token-verificado");
+      expect(esSesionEnCookie(auth().token)).toBe(true);
+      expect(auth().token).toBe(boundSessionToken());
+      expect(auth().token).not.toBe(sesionAnterior);
     });
   });
 
@@ -1503,6 +1524,7 @@ describe("AuthProvider: la app siempre sabe si hay sesión", () => {
     it("un cambio en otra clave no cierra nada", async () => {
       const auth = await mountApp();
       await loginAs(auth, TRABAJADORA, "token-trabajadora");
+      const sesion = auth().token;
 
       act(() => {
         window.dispatchEvent(
@@ -1514,7 +1536,7 @@ describe("AuthProvider: la app siempre sabe si hay sesión", () => {
         );
       });
 
-      expect(auth().token).toBe("token-trabajadora");
+      expect(auth().token).toBe(sesion);
     });
   });
 });
@@ -1546,7 +1568,6 @@ describe("AuthProvider: lo guardado en el navegador es de la cuenta, no de la se
 
     act(() => {
       localStorage.setItem("staffya_session_end", "vencida");
-      localStorage.removeItem("staffya_token");
       localStorage.removeItem("staffya_has_session");
       window.dispatchEvent(
         new StorageEvent("storage", {
@@ -1584,7 +1605,6 @@ describe("AuthProvider: lo guardado en el navegador es de la cuenta, no de la se
 
     act(() => {
       localStorage.setItem("staffya_session_logout", "1");
-      localStorage.removeItem("staffya_token");
       localStorage.removeItem("staffya_has_session");
       window.dispatchEvent(
         new StorageEvent("storage", {
@@ -1606,7 +1626,6 @@ describe("AuthProvider: lo guardado en el navegador es de la cuenta, no de la se
     dejarCosasDeLaCuenta();
 
     act(() => {
-      localStorage.removeItem("staffya_token");
       localStorage.removeItem("staffya_has_session");
       window.dispatchEvent(
         new StorageEvent("storage", {
@@ -1630,7 +1649,6 @@ describe("AuthProvider: lo guardado en el navegador es de la cuenta, no de la se
     );
     sessionStorage.setItem("staffya_ai_shift_draft", "{}");
     sessionStorage.setItem("staffya_plan_elegido", "pro");
-    localStorage.setItem("staffya_token", "token-guardado");
     localStorage.setItem("staffya_has_session", "1");
     backend["GET /auth/me"] = [200, ADMIN];
 
@@ -1647,7 +1665,6 @@ describe("AuthProvider: lo guardado en el navegador es de la cuenta, no de la se
       JSON.stringify(TRABAJADORA.id),
     );
     sessionStorage.setItem("staffya_ai_shift_draft", "{}");
-    localStorage.setItem("staffya_token", "token-guardado");
     localStorage.setItem("staffya_has_session", "1");
     backend["GET /auth/me"] = [200, TRABAJADORA];
 
@@ -1672,7 +1689,6 @@ describe("AuthProvider: lo guardado en el navegador es de la cuenta, no de la se
     dejarCosasDeLaCuenta();
     act(() => {
       localStorage.setItem("staffya_session_end", "vencida");
-      localStorage.removeItem("staffya_token");
       localStorage.removeItem("staffya_has_session");
       window.dispatchEvent(
         new StorageEvent("storage", {
@@ -1703,5 +1719,323 @@ describe("AuthProvider: lo guardado en el navegador es de la cuenta, no de la se
     await loginAs(auth, TRABAJADORA, "token-trabajadora");
 
     expect(auth().pendingTwoFactor).toBeNull();
+  });
+});
+
+// ADR-0035: la sesión vive en cookies `HttpOnly`. La app ya no guarda ni
+// manda el token de acceso: `token` es un identificador de la sesión.
+describe("AuthProvider: la sesión en cookies", () => {
+  const SIN_SESION = [401, { detail: "No autorizado" }] as Reply;
+
+  /** Los headers con que salió el último pedido a `MÉTODO /ruta`. */
+  function headersSentTo(route: string): Record<string, string> {
+    const calls = fetchMock.mock.calls.filter(
+      ([url, init]) => `${init.method} ${url.replace(/^.*\/api\/v1/, "")}` === route,
+    );
+    expect(calls.length).toBeGreaterThan(0);
+    return calls[calls.length - 1][1].headers as Record<string, string>;
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("al ingresar no escribe el token en localStorage y borra el que hubiera de antes", async () => {
+    localStorage.setItem("staffya_token", "token-de-una-version-anterior");
+    const auth = await mountApp();
+    // Sin marca de sesión, abrir la app no la crea, pero el token viejo no se queda.
+    expect(localStorage.getItem("staffya_token")).toBeNull();
+    localStorage.setItem("staffya_token", "token-de-una-version-anterior");
+
+    await loginAs(auth, TRABAJADORA, "token-trabajadora");
+
+    expect(localStorage.getItem("staffya_token")).toBeNull();
+    expect(localStorage.getItem("staffya_has_session")).toBe("1");
+    expect(Object.values({ ...localStorage })).not.toContain("token-trabajadora");
+  });
+
+  it("el token del contexto es un identificador de la sesión, no el access_token de la respuesta", async () => {
+    const auth = await mountApp();
+
+    await loginAs(auth, TRABAJADORA, "token-trabajadora");
+
+    expect(esSesionEnCookie(auth().token)).toBe(true);
+    expect(auth().token).not.toBe("token-trabajadora");
+    expect(auth().token).toBe(boundSessionToken());
+  });
+
+  it("los pedidos de la sesión salen sin Authorization, con la marca y la cuenta", async () => {
+    const auth = await mountApp();
+    await loginAs(auth, TRABAJADORA, "token-trabajadora");
+    backend["GET /shifts/mine"] = [200, []];
+
+    await act(async () => {
+      await api.get("/shifts/mine", auth().token);
+    });
+
+    const headers = headersSentTo("GET /shifts/mine");
+    expect(headers.Authorization).toBeUndefined();
+    expect(headers[APP_HEADER]).toBe("1");
+    expect(headers[ACCOUNT_HEADER]).toBe(TRABAJADORA.id);
+  });
+
+  it("al abrir la app con un token viejo y la marca de sesión: borra el token y pregunta con la cookie", async () => {
+    localStorage.setItem("staffya_token", "token-de-una-version-anterior");
+    localStorage.setItem("staffya_has_session", "1");
+    backend["GET /auth/me"] = [200, TRABAJADORA];
+
+    const auth = await mountApp();
+
+    expect(auth().user?.id).toBe(TRABAJADORA.id);
+    expect(localStorage.getItem("staffya_token")).toBeNull();
+    const headers = headersSentTo("GET /auth/me");
+    expect(headers.Authorization).toBeUndefined();
+    expect(headers[APP_HEADER]).toBe("1");
+    expect(esSesionEnCookie(auth().token)).toBe(true);
+  });
+
+  it("al abrir con la cookie de acceso vencida: /auth/me 401, renueva y la persona queda adentro", async () => {
+    localStorage.setItem("staffya_has_session", "1");
+    answers("GET /auth/me", SIN_SESION, [200, TRABAJADORA]);
+    backend["POST /auth/refresh"] = [200, { access_token: "se-ignora" }];
+
+    const auth = await mountApp();
+
+    expect(requestsSent()).toEqual(["GET /auth/me", "POST /auth/refresh", "GET /auth/me"]);
+    expect(auth().user?.id).toBe(TRABAJADORA.id);
+    expect(auth().sessionEnded).toBeNull();
+    expect(esSesionEnCookie(auth().token)).toBe(true);
+    expect(headersSentTo("POST /auth/refresh")[APP_HEADER]).toBe("1");
+    expect(localStorage.getItem("staffya_token")).toBeNull();
+  });
+
+  it("renovar por un 401 no cambia el token del contexto", async () => {
+    const auth = await mountApp();
+    await loginAs(auth, TRABAJADORA, "token-trabajadora");
+    const sesion = auth().token;
+    answers("GET /shifts/mine", SIN_SESION, [200, []]);
+    backend["POST /auth/refresh"] = [200, { access_token: "se-ignora" }];
+
+    await act(async () => {
+      await api.get("/shifts/mine", auth().token);
+    });
+
+    expect(requestsSent()).toContain("POST /auth/refresh");
+    expect(auth().token).toBe(sesion);
+    expect(boundSessionToken()).toBe(sesion);
+    expect(auth().user?.id).toBe(TRABAJADORA.id);
+  });
+
+  it("la renovación periódica no cambia el token del contexto", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const auth = await mountApp();
+    await loginAs(auth, TRABAJADORA, "token-trabajadora");
+    const sesion = auth().token;
+    backend["POST /auth/refresh"] = [200, { access_token: "se-ignora" }];
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10 * 60 * 1000 + 100);
+    });
+
+    expect(requestsSent()).toContain("POST /auth/refresh");
+    expect(auth().token).toBe(sesion);
+    expect(localStorage.getItem("staffya_token")).toBeNull();
+  });
+
+  it("un 409 session_account_mismatch reinicia la pestaña, una sola vez", async () => {
+    const auth = await mountApp();
+    await loginAs(auth, TRABAJADORA, "token-trabajadora");
+    backend["GET /shifts/mine"] = [
+      409,
+      { detail: { code: SESSION_ACCOUNT_MISMATCH_CODE, message: "Otra cuenta" } },
+    ];
+    setCached("shifts", ["algo"]);
+
+    await act(async () => {
+      await Promise.all([
+        api.get("/shifts/mine", auth().token).catch(() => {}),
+        api.getFresco("/shifts/mine", auth().token).catch(() => {}),
+      ]);
+    });
+
+    expect(restartAtHome).toHaveBeenCalledTimes(1);
+    expect(getCached("shifts")).toBeUndefined();
+  });
+
+  it("un 409 con otro código no reinicia la pestaña", async () => {
+    const auth = await mountApp();
+    await loginAs(auth, TRABAJADORA, "token-trabajadora");
+    backend["GET /shifts/mine"] = [409, { detail: { code: "otro", message: "x" } }];
+
+    await act(async () => {
+      await api.get("/shifts/mine", auth().token).catch(() => {});
+    });
+
+    expect(restartAtHome).not.toHaveBeenCalled();
+  });
+
+  describe("un ingreso con la salida anterior en vuelo", () => {
+    it("no manda su pedido hasta que la salida contesta, y quien entró queda con su sesión", async () => {
+      const auth = await mountApp();
+      await loginAs(auth, TRABAJADORA, "token-trabajadora");
+      let soltarSalida: (r: Reply) => void = () => {};
+      backend["POST /auth/logout"] = new Promise<Reply>((r) => (soltarSalida = r));
+      let saliendo: Promise<void> = Promise.resolve();
+      await act(async () => {
+        saliendo = auth().logout();
+        await Promise.resolve();
+      });
+      expect(requestsSent()).toContain("POST /auth/logout");
+
+      backend["POST /auth/login"] = [200, { access_token: "token-admin", user: ADMIN }];
+      let ingresando: Promise<unknown> = Promise.resolve();
+      await act(async () => {
+        ingresando = auth().login(ADMIN.email, "una-clave");
+        await new Promise((r) => setTimeout(r, 50));
+      });
+      const loginsAntes = requestsSent().filter((r) => r === "POST /auth/login");
+      // Sólo el ingreso de la primera cuenta: el segundo espera a la salida.
+      expect(loginsAntes).toHaveLength(1);
+
+      await act(async () => {
+        soltarSalida([204]);
+        await saliendo;
+        await ingresando;
+      });
+
+      const orden = requestsSent().filter(
+        (r) => r === "POST /auth/logout" || r === "POST /auth/login",
+      );
+      expect(orden.slice(-2)).toEqual(["POST /auth/logout", "POST /auth/login"]);
+      expect(auth().user?.id).toBe(ADMIN.id);
+    });
+
+    it("si la salida no contesta, el ingreso sale pasado el tope de 12 s y no queda esperando para siempre", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const auth = await mountApp();
+      await loginAs(auth, TRABAJADORA, "token-trabajadora");
+      // Nunca contesta: sólo el tope de `request` la corta.
+      backend["POST /auth/logout"] = new Promise<Reply>(() => {});
+      let saliendo: Promise<void> = Promise.resolve();
+      await act(async () => {
+        saliendo = auth().logout();
+        await Promise.resolve();
+      });
+      backend["POST /auth/login"] = [200, { access_token: "token-admin", user: ADMIN }];
+      let ingresando: Promise<unknown> = Promise.resolve();
+      await act(async () => {
+        ingresando = auth().login(ADMIN.email, "una-clave");
+        await vi.advanceTimersByTimeAsync(11_000);
+      });
+      expect(requestsSent().filter((r) => r === "POST /auth/login")).toHaveLength(1);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1_500);
+        await saliendo;
+        await ingresando;
+      });
+
+      expect(requestsSent().filter((r) => r === "POST /auth/login")).toHaveLength(2);
+      expect(auth().user?.id).toBe(ADMIN.id);
+    });
+  });
+
+  describe("«ver como»", () => {
+    it("el pedido de impersonar sale con la sesión de la admin; el resto con el token impersonado; al volver, otra vez con la sesión", async () => {
+      const auth = await mountApp();
+      await loginAs(auth, ADMIN, "token-admin");
+      const sesionAdmin = auth().token;
+      backend[`POST /admin/users/${TRABAJADORA.id}/impersonate`] = [
+        200,
+        { access_token: "token-impersonado", user: TRABAJADORA },
+      ];
+      backend["GET /shifts/mine"] = [200, []];
+
+      await act(async () => {
+        await auth().impersonate(TRABAJADORA.id);
+      });
+
+      const impersonar = headersSentTo(`POST /admin/users/${TRABAJADORA.id}/impersonate`);
+      expect(impersonar.Authorization).toBeUndefined();
+      expect(impersonar[APP_HEADER]).toBe("1");
+      expect(impersonar[ACCOUNT_HEADER]).toBe(ADMIN.id);
+      expect(auth().token).toBe("token-impersonado");
+
+      await act(async () => {
+        await api.get("/shifts/mine", auth().token);
+      });
+      const viendo = headersSentTo("GET /shifts/mine");
+      expect(viendo.Authorization).toBe("Bearer token-impersonado");
+      expect(viendo[ACCOUNT_HEADER]).toBeUndefined();
+      expect(viendo[APP_HEADER]).toBeUndefined();
+
+      await act(async () => {
+        auth().stopImpersonating();
+      });
+      expect(auth().token).toBe(sesionAdmin);
+      await act(async () => {
+        await api.get("/shifts/mine", auth().token);
+      });
+      const vuelta = headersSentTo("GET /shifts/mine");
+      expect(vuelta.Authorization).toBeUndefined();
+      expect(vuelta[APP_HEADER]).toBe("1");
+      expect(vuelta[ACCOUNT_HEADER]).toBe(ADMIN.id);
+    });
+
+    it("al recargar con la marca de «ver como» vuelve a pedirlo con la sesión de la admin", async () => {
+      const admin = { ...ADMIN, id: "11111111-1111-4111-8111-111111111111" };
+      const vista = { ...TRABAJADORA, id: "22222222-2222-4222-8222-222222222222" };
+      localStorage.setItem("staffya_has_session", "1");
+      sessionStorage.setItem(
+        "staffya_impersonating",
+        JSON.stringify({ userId: vista.id, adminId: admin.id }),
+      );
+      backend["GET /auth/me"] = [200, admin];
+      backend[`POST /admin/users/${vista.id}/impersonate`] = [
+        200,
+        { access_token: "token-impersonado", user: vista },
+      ];
+
+      const auth = await mountApp();
+
+      const impersonar = headersSentTo(`POST /admin/users/${vista.id}/impersonate`);
+      expect(impersonar.Authorization).toBeUndefined();
+      expect(impersonar[APP_HEADER]).toBe("1");
+      expect(impersonar[ACCOUNT_HEADER]).toBe(admin.id);
+      expect(auth().user?.id).toBe(vista.id);
+      expect(auth().token).toBe("token-impersonado");
+      expect(auth().impersonating?.adminUser.id).toBe(admin.id);
+    });
+
+    it("tras recargar a mitad de «ver como» y volver a la admin, los pedidos salen con la cuenta de la admin", async () => {
+      const admin = { ...ADMIN, id: "11111111-1111-4111-8111-111111111111" };
+      const vista = { ...TRABAJADORA, id: "22222222-2222-4222-8222-222222222222" };
+      localStorage.setItem("staffya_has_session", "1");
+      sessionStorage.setItem(
+        "staffya_impersonating",
+        JSON.stringify({ userId: vista.id, adminId: admin.id }),
+      );
+      backend["GET /auth/me"] = [200, admin];
+      backend[`POST /admin/users/${vista.id}/impersonate`] = [
+        200,
+        { access_token: "token-impersonado", user: vista },
+      ];
+      backend["GET /shifts/mine"] = [200, []];
+      const auth = await mountApp();
+      expect(auth().token).toBe("token-impersonado");
+
+      await act(async () => {
+        auth().stopImpersonating();
+      });
+      await act(async () => {
+        await api.get("/shifts/mine", auth().token);
+      });
+
+      const vuelta = headersSentTo("GET /shifts/mine");
+      expect(vuelta.Authorization).toBeUndefined();
+      expect(vuelta[APP_HEADER]).toBe("1");
+      expect(vuelta[ACCOUNT_HEADER]).toBe(admin.id);
+      expect(sessionStorage.getItem("staffya_impersonating")).toBeNull();
+    });
   });
 });

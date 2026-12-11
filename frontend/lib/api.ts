@@ -272,26 +272,55 @@ export function isTransientFailure(err: unknown): boolean {
   return err.status >= 500 || err.status === 408 || err.status === 429;
 }
 
-// --- Token de la sesión: el que ven las pantallas y el que se manda --------
+// --- La sesión: lo que ven las pantallas y lo que se manda -----------------
 //
-// El access token vence a los 15 minutos y `AuthProvider` lo renueva cada 10.
-// Antes, cada renovación cambiaba el `token` del contexto, y como unas 30
-// pantallas cargan sus datos en un efecto que depende de `[token]`, todas se
-// recargaban cada 10 minutos: los formularios de perfil pisaban lo que la
-// persona estaba escribiendo, el chat se reconectaba, y "Va en camino" seguía
-// mandando con el token viejo (su intervalo lo había capturado) hasta dar 401
-// en silencio.
+// La sesión vive en dos cookies `HttpOnly` que la página no puede leer
+// (ADR-0035): el navegador las adjunta solo. Acá no hay ningún token que
+// guardar ni que mandar. Lo que el contexto expone como `token` es un
+// **identificador de la sesión** sin valor fuera de esta pestaña
+// (`nuevaSesionEnCookie`): las pantallas lo siguen pasando a `api.get(path,
+// token)` y lo usan de dependencia en sus efectos, como antes, y cambia sólo
+// cuando la sesión cambia de manos (ingreso, salida, «Ver como»), nunca al
+// renovarse.
 //
-// Ahora son dos valores: `sessionToken` identifica la sesión (es el que
-// expone el contexto y no cambia al renovar) y `liveToken` es el vigente.
-// Una request que trae el token de la sesión sale con el vigente; una que
-// trae cualquier otro token (el de una respuesta de login todavía no
-// adoptada, el de la admin al empezar a impersonar) sale tal cual.
+// Qué sale en cada pedido, según lo que trae:
+// - **el identificador de la sesión en curso**: sin `Authorization`, con la
+//   marca de la app (`X-Oido-App`, sin ella el servidor no mira la cookie) y
+//   la cuenta que la pestaña cree ser (`X-Oido-Cuenta`);
+// - **el identificador de una sesión que ya no es la de la pestaña** (un
+//   pedido que quedó de la cuenta anterior): no sale. La cookie ya es de
+//   otra sesión, y saldría a nombre de quien entró después;
+// - **un token de verdad** (el de «Ver como», que vive en la memoria de la
+//   pestaña de la admin): en `Authorization`, tal cual;
+// - **nada**: un pedido sin sesión (ingresar, lo público).
+const PREFIJO_SESION_EN_COOKIE = "sesion-en-cookie:";
+let sesiones = 0;
 let sessionToken: string | null = null;
-let liveToken: string | null = null;
-let renewOnUnauthorized: (() => Promise<string | null>) | null = null;
+/** De qué cuenta es cada sesión en cookie de esta pestaña (su id, que no es
+ * un secreto). */
+const cuentaDeLaSesion = new Map<string, string>();
+let renewOnUnauthorized: (() => Promise<boolean>) | null = null;
 
-/** Cómo terminó el intento de renovar: con token nuevo; sin poder saberlo
+/** Identificador nuevo para una sesión que vive en las cookies. No es un
+ * secreto ni sirve fuera de esta pestaña: nunca viaja. */
+export function nuevaSesionEnCookie(): string {
+  sesiones += 1;
+  return `${PREFIJO_SESION_EN_COOKIE}${sesiones}`;
+}
+
+export function esSesionEnCookie(token: string | null | undefined): boolean {
+  return typeof token === "string" && token.startsWith(PREFIJO_SESION_EN_COOKIE);
+}
+
+/** La marca de la app y el header de la cuenta (`backend/app/core/origin.py`
+ * e `identity/api/dependencies.py`). */
+export const APP_HEADER = "X-Oido-App";
+export const ACCOUNT_HEADER = "X-Oido-Cuenta";
+/** Pedidos sin sesión de la pestaña que igual usan una cookie (la de
+ * renovación): llevan la marca de la app. */
+const CON_MARCA_SIN_SESION = ["/auth/refresh", "/auth/logout"];
+
+/** Cómo terminó el intento de renovar: renovada; sin poder saberlo
  * (el servidor no contestó); con un error propio de quien renueva (viendo
  * como otra persona); o rechazado, que es una sesión que ya no existe. */
 type RenewOutcome =
@@ -319,39 +348,77 @@ export function isAccountSuspended(err: unknown): boolean {
 /** Arranca (o termina, con `null`) una sesión: login, logout, impersonar. */
 export function bindSessionToken(token: string | null) {
   sessionToken = token;
-  liveToken = token;
+  // Sin sesión no queda ninguna cuenta que recordar. Con «Ver como» sí: al
+  // volver, la sesión de la admin es la misma de antes.
+  if (token === null) cuentaDeLaSesion.clear();
+  frenadaPorTerminos = false;
   // La renovación que estuviera en curso era de la sesión anterior: la
   // nueva no la comparte (si no, su resultado se leería como propio).
   renewing = null;
-}
-
-/** Renovación del access token de la sesión en curso: no cambia su identidad. */
-export function renewSessionToken(token: string) {
-  liveToken = token;
 }
 
 export function hasBoundSession(): boolean {
   return sessionToken !== null;
 }
 
-/** El token con el que hay que salir de verdad (para quien no pasa por
- * `request`, como el WebSocket). */
-export function resolveToken(token: string | null | undefined): string | null {
-  if (!token) return null;
-  return token === sessionToken && liveToken ? liveToken : token;
+/** La sesión en curso en esta pestaña (su identificador, o el token de «Ver
+ * como»), o `null`. */
+export function boundSessionToken(): string | null {
+  return sessionToken;
 }
 
-/** Cómo renovar ante un 401 (lo registra `AuthProvider`). Devuelve el token
- * nuevo, o `null` si la sesión ya no existe (refresh vencido o revocado).
- * Si el servidor no contestó, tira ese error (no se sabe nada de la sesión);
- * si tira un `ApiError`, es el que recibe la pantalla. */
-export function setUnauthorizedHandler(handler: (() => Promise<string | null>) | null) {
+/** De qué cuenta es la sesión en cookie en curso: desde acá sus pedidos lo
+ * dicen (`X-Oido-Cuenta`), y si la cookie pasó a ser de otra cuenta (otra
+ * pestaña ingresó con otra) el servidor contesta 409 en vez de operar a
+ * nombre de la otra. Con «Ver como» en curso no cambia nada: la cuenta
+ * mirada no tiene cookie. */
+export function setSessionAccount(accountId: string) {
+  if (sessionToken !== null && esSesionEnCookie(sessionToken)) {
+    cuentaDeLaSesion.set(sessionToken, accountId);
+  }
+}
+
+/** El servidor rechazó un pedido de la sesión en curso porque la cookie es
+ * de otra cuenta (`session_account_mismatch`). `AuthProvider` registra qué
+ * hacer: arrancar la pestaña de nuevo. */
+export const SESSION_ACCOUNT_MISMATCH_CODE = "session_account_mismatch";
+let onAccountMismatch: (() => void) | null = null;
+
+export function setAccountMismatchHandler(handler: (() => void) | null) {
+  onAccountMismatch = handler;
+}
+
+/** El servidor frenó un pedido porque falta aceptar los Términos vigentes
+ * (`terms_acceptance_required`, ADR-0035 punto 6). Lo escucha el cartel
+ * (`components/TerminosNuevos.tsx`). */
+export const TERMS_REQUIRED_CODE = "terms_acceptance_required";
+let onTermsRequired: (() => void) | null = null;
+let frenadaPorTerminos = false;
+
+export function setTermsRequiredHandler(handler: (() => void) | null) {
+  onTermsRequired = handler;
+}
+
+/** ¿El servidor le frenó algún pedido a la sesión en curso por los Términos?
+ * Si pasó, lo que las pantallas pidieron no llegó: después de aceptar hay que
+ * pedirlo de nuevo. Se anota aunque todavía no haya nadie escuchando (el
+ * primer pedido tras ingresar sale antes de que el cartel se monte). */
+export function sesionFrenadaPorTerminos(): boolean {
+  return frenadaPorTerminos;
+}
+
+/** Cómo renovar ante un 401 (lo registra `AuthProvider`). Devuelve `true` si
+ * la sesión quedó renovada (el servidor emitió las cookies nuevas), o `false`
+ * si ya no existe (renovación vencida o revocada). Si el servidor no
+ * contestó, tira ese error (no se sabe nada de la sesión); si tira un
+ * `ApiError`, es el que recibe la pantalla. */
+export function setUnauthorizedHandler(handler: (() => Promise<boolean>) | null) {
   renewOnUnauthorized = handler;
 }
 
 /** Una sola renovación a la vez: diez requests que reciben 401 juntas (la
  * PWA que vuelve de estar suspendida) comparten el mismo refresh. */
-function renewOnce(handler: () => Promise<string | null>): Promise<RenewOutcome> {
+function renewOnce(handler: () => Promise<boolean>): Promise<RenewOutcome> {
   if (!renewing) {
     const mine: Promise<RenewOutcome> = handler()
       .then(
@@ -408,7 +475,14 @@ async function pedir<T>(path: string, options: RequestOptions = {}): Promise<T> 
     skipTwoFactorGate,
     ...rest
   } = options;
-  const token = resolveToken(requested);
+  const enCookie = esSesionEnCookie(requested);
+  // Un pedido que quedó de una sesión anterior de esta pestaña: la cookie ya
+  // es de otra sesión (o no hay ninguna). No sale.
+  if (enCookie && requested !== sessionToken) {
+    throw new ApiError(401, SESSION_EXPIRED_MESSAGE, SESSION_EXPIRED_CODE);
+  }
+  const cuenta = enCookie ? cuentaDeLaSesion.get(requested!) : undefined;
+  const conMarca = enCookie || (!requested && CON_MARCA_SIN_SESION.includes(path));
 
   // Timeout opcional vía AbortController: sin esto, un backend dormido
   // (cold start de Render) cuelga el fetch indefinidamente. Sólo se aplica
@@ -422,13 +496,15 @@ async function pedir<T>(path: string, options: RequestOptions = {}): Promise<T> 
     res = await fetch(`${API_URL}${path}`, {
       ...rest,
       signal: controller?.signal,
-      // TECH_DEBT.md S1: el refresh token viaja como cookie httpOnly, no en
-      // el body — sin esto el navegador no la manda ni la guarda (backend y
-      // frontend son sitios distintos en producción, Render/Vercel).
+      // Las cookies de la sesión son `HttpOnly` (ADR-0035): sin esto el
+      // navegador no las manda ni las guarda (la app y la API son orígenes
+      // distintos del mismo sitio).
       credentials: "include",
       headers: {
         "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(conMarca ? { [APP_HEADER]: "1" } : {}),
+        ...(cuenta ? { [ACCOUNT_HEADER]: cuenta } : {}),
+        ...(requested && !enCookie ? { Authorization: `Bearer ${requested}` } : {}),
         // Idempotencia (product/IDEMPOTENCIA_SPEC.md): el llamador genera un
         // UUID por intento de mutación y lo reusa al reintentar (mismo
         // intento = misma key), para que un doble-tap o un reintento de red
@@ -449,10 +525,10 @@ async function pedir<T>(path: string, options: RequestOptions = {}): Promise<T> 
     if (timer != null) clearTimeout(timer);
   }
 
-  // El access token venció (la app estuvo suspendida más de 15 minutos, o
-  // el timer de renovación no llegó a correr): se renueva una vez y se
+  // La cookie de acceso venció (la app estuvo suspendida más de 15 minutos,
+  // o el timer de renovación no llegó a correr): se renueva una vez y se
   // reintenta, en vez de mostrar "Not authenticated" hasta el próximo tick.
-  // Sólo para el token de la sesión: uno ajeno no se renueva desde acá.
+  // Sólo para la sesión en curso: un token ajeno no se renueva desde acá.
   if (
     res.status === 401 &&
     !retried &&
@@ -484,6 +560,21 @@ async function pedir<T>(path: string, options: RequestOptions = {}): Promise<T> 
     }
     if (res.status === 429) message = withRetryAfter(message, res.headers?.get?.("Retry-After") ?? null);
     if (res.status === 403 && isGateCode(code) && !skipTwoFactorGate) onTwoFactorGate?.(code);
+    // Las dos que siguen valen sólo si la sesión sigue siendo la que hizo el
+    // pedido: la respuesta tardía de una que ya cambió de manos no le muestra
+    // el cartel de Términos, ni reinicia, a la que entró después.
+    if (res.status === 403 && code === TERMS_REQUIRED_CODE && requested === sessionToken) {
+      frenadaPorTerminos = true;
+      onTermsRequired?.();
+    }
+    if (
+      res.status === 409 &&
+      code === SESSION_ACCOUNT_MISMATCH_CODE &&
+      enCookie &&
+      requested === sessionToken
+    ) {
+      onAccountMismatch?.();
+    }
     throw new ApiError(res.status, message, code);
   }
 
@@ -508,7 +599,7 @@ const copiar = <T,>(data: T): T =>
   data !== null && typeof data === "object" ? structuredClone(data) : data;
 
 function getDeduplicado<T>(path: string, token: string | null | undefined, timeoutMs?: number): Promise<T> {
-  const key = `${resolveToken(token) ?? ""}\n${timeoutMs ?? ""}\n${path}`;
+  const key = `${token ?? ""}\n${timeoutMs ?? ""}\n${path}`;
   const enVuelo = inflightGets.get(key);
   if (enVuelo && enVuelo.epoca === epocaMutaciones) {
     enVuelo.interesados++;
@@ -561,6 +652,25 @@ export const api = {
   del: <T>(path: string, body?: unknown, token?: string | null) =>
     request<T>(path, { method: "DELETE", body: body ? JSON.stringify(body) : undefined, token }),
 };
+
+const PASE_DE_SOCKET_TIMEOUT_MS = 12_000;
+
+/** Pase de un solo uso para abrir un WebSocket (`POST /auth/ws-ticket`,
+ * ADR-0035 punto 4): vence en segundos y se gasta al usarlo, así que se pide
+ * justo antes de cada conexión. No cuenta como una mutación (no cambia nada
+ * de la cuenta) y, como lo pide la app por su cuenta, no avisa al candado de
+ * los dos pasos (ver `backgroundApi`). */
+export async function pedirPaseDeSocket(token: string): Promise<string> {
+  const { ticket } = await pedir<{ ticket: string }>("/auth/ws-ticket", {
+    method: "POST",
+    token,
+    skipTwoFactorGate: true,
+    // Con tope: un pedido colgado (el celular que vuelve de estar suspendido)
+    // dejaba el socket en «conectando» sin reintentar.
+    timeoutMs: PASE_DE_SOCKET_TIMEOUT_MS,
+  });
+  return ticket;
+}
 
 /** Pedidos que la app hace por su cuenta, sin que una pantalla los pida. Hoy
  * son dos: registrar y dar de baja el push al abrir y cerrar la sesión

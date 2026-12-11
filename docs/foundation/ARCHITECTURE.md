@@ -168,10 +168,14 @@ el futuro se introduce un bus/outbox, debe registrarse como ADR y documentarse e
 - **App Router** (`frontend/app/*`), componentes cliente donde hay estado/gestos.
 - **Design System** propio en `frontend/components/ui/*`. Íconos **Lucide**.
 - **API remota** por `NEXT_PUBLIC_API_URL` (sin `localhost` en config).
-- **Sesión:** el access token (15 min) vive en `localStorage`; el refresh
-  token **no** — viaja sólo como cookie `httpOnly` (`Secure`+`SameSite=None`
-  en producción, requiere `ENVIRONMENT=production` en Render). El frontend
-  manda `credentials: "include"` en cada request.
+- **Sesión:** los dos tokens (acceso, 15 min; renovación, 30 días) viajan
+  sólo como cookies `HttpOnly` (`Secure`+`SameSite=Lax` en producción,
+  requiere `ENVIRONMENT=production` en Render): la página no los puede leer
+  ni los guarda. El frontend manda `credentials: "include"`, la marca de la
+  app (`X-Oido-App`) y la cuenta que la pestaña cree ser (`X-Oido-Cuenta`);
+  el chat y los avisos en vivo abren con un pase de un solo uso
+  ([ADR-0035](../adr/ADR-0035-sesion-en-cookies.md)). El único token que la
+  app maneja a mano es el de «Ver como», en la memoria de la pestaña.
 - **Mapas:** MapLibre GL vectorial + clustering (`supercluster`), sin API key
   de pago — reemplazó a Leaflet/CARTO (ADR-0001).
 - **PWA** instalable, con tokens de "safe area" (`--chrome-top`/`--chrome-bottom`)

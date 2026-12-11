@@ -1,6 +1,6 @@
 import { test, expect, type Page, type WebSocketRoute } from "@playwright/test";
 import { deContrato, fulfillContrato } from "./contrato";
-import { blockExternalHosts, injectSession, skipSplash } from "./mocks";
+import { blockExternalHosts, injectSession, mockWsTicket, skipSplash } from "./mocks";
 
 /**
  * «Marcar todas como leídas» (CON-10 / ESC-04): el pedido lleva los avisos que
@@ -20,6 +20,7 @@ async function setup(page: Page) {
   );
   await page.route("**/api/v1/auth/me", (route) => fulfillContrato(route, "auth_me_worker"));
   const sockets: WebSocketRoute[] = [];
+  await mockWsTicket(page);
   await page.routeWebSocket(/\/notifications\/ws/, (ws) => {
     sockets.push(ws);
   });

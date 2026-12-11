@@ -1,9 +1,8 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { tokenVencido, useWebSocket, WS_STABLE_AFTER_MS } from "./useWebSocket";
+import { useWebSocket, WS_STABLE_AFTER_MS } from "./useWebSocket";
 
-const apiGet = vi.fn();
-const live = vi.hoisted(() => ({ token: null as string | null }));
+const pedirPase = vi.fn();
 const errores = vi.hoisted(() => ({
   ApiError: class ApiError extends Error {
     constructor(public status: number) {
@@ -13,15 +12,8 @@ const errores = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/api", () => ({
   ApiError: errores.ApiError,
-  resolveToken: (t: string) => live.token ?? t,
-  api: { get: (...a: unknown[]) => apiGet(...a) },
+  pedirPaseDeSocket: (...a: unknown[]) => pedirPase(...a),
 }));
-
-function jwtQueVence(enSegundos: number): string {
-  const b64 = (o: object) => btoa(JSON.stringify(o)).replace(/=+$/, "");
-  const exp = Math.floor(Date.now() / 1000) + enSegundos;
-  return `${b64({ alg: "HS256" })}.${b64({ exp })}.firma`;
-}
 
 class FakeSocket {
   static all: FakeSocket[] = [];
@@ -37,9 +29,9 @@ class FakeSocket {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  apiGet.mockReset();
-  apiGet.mockResolvedValue(undefined);
-  live.token = null;
+  pedirPase.mockReset();
+  let n = 0;
+  pedirPase.mockImplementation(async () => `pase-${++n}`);
   FakeSocket.all = [];
   vi.stubGlobal("WebSocket", FakeSocket);
 });
@@ -51,6 +43,7 @@ afterEach(() => {
 describe("useWebSocket: backoff", () => {
   it("si el servidor abre y cierra enseguida, el backoff crece (no vuelve a ~1 s)", async () => {
     renderHook(() => useWebSocket("/x", "tok", () => {}));
+    await act(async () => {});
     const delays: number[] = [];
     for (let i = 0; i < 5; i++) {
       const ws = FakeSocket.all[FakeSocket.all.length - 1];
@@ -72,6 +65,7 @@ describe("useWebSocket: backoff", () => {
 
   it("una conexión estable que se cae reintenta rápido (reconexión normal)", async () => {
     renderHook(() => useWebSocket("/x", "tok", () => {}));
+    await act(async () => {});
     // Primero fallos rápidos para subir el backoff...
     for (let i = 0; i < 3; i++) {
       const ws = FakeSocket.all[FakeSocket.all.length - 1];
@@ -94,91 +88,108 @@ describe("useWebSocket: backoff", () => {
   });
 });
 
-describe("useWebSocket: token vencido (PRI-04)", () => {
-  it("tokenVencido: vencido o por vencer sí; vigente o ilegible no", () => {
-    expect(tokenVencido(jwtQueVence(-60))).toBe(true);
-    expect(tokenVencido(jwtQueVence(2))).toBe(true);
-    expect(tokenVencido(jwtQueVence(600))).toBe(false);
-    expect(tokenVencido("tok")).toBe(false);
-  });
-
-  it("si el servidor lo cortó por vencimiento, renueva con un pedido antes de reconectar", async () => {
-    const viejo = jwtQueVence(600);
-    const nuevo = jwtQueVence(900);
-    renderHook(() => useWebSocket("/x", viejo, () => {}));
-    expect(FakeSocket.all).toHaveLength(1);
-    expect(FakeSocket.all[0].url).toContain(encodeURIComponent(viejo));
-
-    // Pasa el tiempo: el token del socket venció y el servidor lo cortó.
-    const ws = FakeSocket.all[0];
-    act(() => ws.onopen?.());
-    live.token = viejo;
-    vi.setSystemTime(Date.now() + 700_000);
-    apiGet.mockImplementation(async () => {
-      live.token = nuevo; // lo que hace el 401 + refresh de `lib/api.ts`
-    });
-    act(() => ws.onclose?.());
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(1000);
-    });
-
-    expect(apiGet).toHaveBeenCalledTimes(1);
-    expect(apiGet).toHaveBeenCalledWith("/auth/me", viejo);
-    expect(FakeSocket.all).toHaveLength(2);
-    expect(FakeSocket.all[1].url).toContain(encodeURIComponent(nuevo));
-  });
-
-  it("con el token vigente reconecta sin pedir nada", async () => {
-    const vigente = jwtQueVence(600);
-    renderHook(() => useWebSocket("/x", vigente, () => {}));
-    act(() => FakeSocket.all[0].onopen?.());
-    act(() => vi.advanceTimersByTime(WS_STABLE_AFTER_MS + 1)); // conexión estable
-    act(() => FakeSocket.all[0].onclose?.());
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(1000);
-    });
-    expect(apiGet).not.toHaveBeenCalled();
-    expect(FakeSocket.all).toHaveLength(2);
-  });
-
-  it("si la renovación falla, reconecta igual (el backoff sigue)", async () => {
-    const viejo = jwtQueVence(-60);
-    apiGet.mockRejectedValue(new Error("sin red"));
-    renderHook(() => useWebSocket("/x", viejo, () => {}));
+describe("useWebSocket: pase de un solo uso (ADR-0035)", () => {
+  it("conecta con ?ticket= del pase pedido con la sesión, nunca con ?token=", async () => {
+    pedirPase.mockResolvedValue("pase/raro 1");
+    renderHook(() => useWebSocket("/x", "sesion-en-cookie:1", () => {}));
     await act(async () => {});
-    expect(apiGet).toHaveBeenCalledTimes(1);
+
+    expect(pedirPase).toHaveBeenCalledTimes(1);
+    expect(pedirPase).toHaveBeenCalledWith("sesion-en-cookie:1");
     expect(FakeSocket.all).toHaveLength(1);
+    expect(FakeSocket.all[0].url).toContain("/x?ticket=" + encodeURIComponent("pase/raro 1"));
+    expect(FakeSocket.all[0].url).not.toContain("token=");
   });
 
-  it("una conexión que cierra sin abrir o sin durar renueva en el próximo intento, aunque el reloj diga que el token sirve", async () => {
-    const vigente = jwtQueVence(600); // reloj atrasado: parece vigente, el servidor lo venció
-    renderHook(() => useWebSocket("/x", vigente, () => {}));
-    // Cierra sin haber abierto.
+  it("sin token o sin path no pide pase ni conecta", async () => {
+    const { result } = renderHook(() => useWebSocket("/x", null, () => {}));
+    await act(async () => {});
+    expect(pedirPase).not.toHaveBeenCalled();
+    expect(FakeSocket.all).toHaveLength(0);
+    expect(result.current.status).toBe("closed");
+  });
+
+  it("pide un pase nuevo en cada reconexión", async () => {
+    renderHook(() => useWebSocket("/x", "tok", () => {}));
+    await act(async () => {});
+    act(() => FakeSocket.all[0].onopen?.());
+    act(() => vi.advanceTimersByTime(WS_STABLE_AFTER_MS + 1));
     act(() => FakeSocket.all[0].onclose?.());
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
-    expect(apiGet).toHaveBeenCalledTimes(1);
+
+    expect(pedirPase).toHaveBeenCalledTimes(2);
     expect(FakeSocket.all).toHaveLength(2);
-    // Abre y cierra enseguida: otra vez.
-    act(() => FakeSocket.all[1].onopen?.());
-    act(() => FakeSocket.all[1].onclose?.());
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(2000);
-    });
-    expect(apiGet).toHaveBeenCalledTimes(2);
-    expect(FakeSocket.all).toHaveLength(3);
+    expect(FakeSocket.all[0].url).toContain("ticket=pase-1");
+    expect(FakeSocket.all[1].url).toContain("ticket=pase-2");
   });
 
-  it("si /auth/me responde 401 (la sesión terminó) corta los reintentos", async () => {
-    const vigente = jwtQueVence(600);
-    renderHook(() => useWebSocket("/x", vigente, () => {}));
-    apiGet.mockRejectedValue(new errores.ApiError(401));
-    act(() => FakeSocket.all[0].onclose?.());
+  it("si al pedir el pase la sesión terminó (401), queda cerrado y no reintenta", async () => {
+    pedirPase.mockRejectedValue(new errores.ApiError(401));
+    const { result } = renderHook(() => useWebSocket("/x", "tok", () => {}));
+    await act(async () => {});
     await act(async () => {
       await vi.advanceTimersByTimeAsync(60_000);
     });
-    expect(apiGet).toHaveBeenCalledTimes(1);
+
+    expect(pedirPase).toHaveBeenCalledTimes(1);
+    expect(FakeSocket.all).toHaveLength(0);
+    expect(result.current.status).toBe("closed");
+  });
+
+  it("si el pedido del pase falla por otra causa, reintenta con backoff", async () => {
+    pedirPase.mockRejectedValue(new Error("sin red"));
+    renderHook(() => useWebSocket("/x", "tok", () => {}));
+    await act(async () => {});
+    expect(pedirPase).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(999);
+    });
+    expect(pedirPase).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(pedirPase).toHaveBeenCalledTimes(2);
+    // El segundo intento espera 2 s.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1999);
+    });
+    expect(pedirPase).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(pedirPase).toHaveBeenCalledTimes(3);
+    expect(FakeSocket.all).toHaveLength(0);
+
+    // Cuando el pedido por fin sale, conecta.
+    pedirPase.mockResolvedValue("pase-ok");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4000);
+    });
     expect(FakeSocket.all).toHaveLength(1);
+    expect(FakeSocket.all[0].url).toContain("ticket=pase-ok");
+  });
+
+  it("un ApiError que no es 401 (p. ej. 429) también reintenta", async () => {
+    pedirPase.mockRejectedValueOnce(new errores.ApiError(429));
+    renderHook(() => useWebSocket("/x", "tok", () => {}));
+    await act(async () => {});
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(pedirPase).toHaveBeenCalledTimes(2);
+    expect(FakeSocket.all).toHaveLength(1);
+  });
+
+  it("si se desmonta mientras espera el pase, no abre el socket", async () => {
+    let soltar: (t: string) => void = () => {};
+    pedirPase.mockImplementation(() => new Promise<string>((r) => (soltar = r)));
+    const { unmount } = renderHook(() => useWebSocket("/x", "tok", () => {}));
+    unmount();
+    soltar("tarde");
+    await act(async () => {});
+    expect(FakeSocket.all).toHaveLength(0);
   });
 });

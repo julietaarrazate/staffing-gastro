@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { api, ApiError, resolveToken } from "@/lib/api";
+import { ApiError, pedirPaseDeSocket } from "@/lib/api";
 
 const HTTP_API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "https://staffya-backend.onrender.com/api/v1";
@@ -13,23 +13,15 @@ const MAX_RETRY_DELAY_MS = 15_000;
  *  de frames), el backoff sigue creciendo en vez de volver a ~1 s. */
 export const WS_STABLE_AFTER_MS = 5_000;
 
-/** ¿El access token ya venció (o vence en segundos)? Un token que no se puede
- *  leer cuenta como vigente: el servidor decide. */
-export function tokenVencido(jwt: string, ahoraMs = Date.now()): boolean {
-  try {
-    const payload = JSON.parse(atob(jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
-    return typeof payload.exp === "number" && payload.exp * 1000 <= ahoraMs + 5_000;
-  } catch {
-    return false;
-  }
-}
-
 export type WebSocketStatus = "connecting" | "open" | "closed";
 
 /**
  * Conecta un WebSocket al backend con reconexión automática (backoff exponencial)
- * y entrega cada mensaje JSON recibido a `onMessage`. El token viaja como query
- * param porque un WebSocket de navegador no puede llevar header Authorization.
+ * y entrega cada mensaje JSON recibido a `onMessage`. Un WebSocket de navegador
+ * no puede llevar headers, y la sesión no va en la dirección (queda en
+ * historiales y registros): antes de cada conexión se pide un pase de un solo
+ * uso (`POST /auth/ws-ticket`, vence en segundos) y es lo que viaja en
+ * `?ticket=` (ADR-0035). `token` es la sesión con la que se pide.
  *
  * Expone `status` para que la UI pueda avisar de forma discreta cuando la
  * conexión se cae y se está reintentando, y acepta `onOpen` para que el
@@ -70,40 +62,35 @@ export function useWebSocket<T>(
     let closedByCleanup = false;
     let attempt = 0;
     let openedAt: number | null = null;
-    // La conexión anterior cerró sin llegar a abrir o sin durar: puede ser un
-    // token vencido que el reloj del cliente no ve (reloj atrasado). El próximo
-    // intento renueva igual.
-    let renewNext = false;
+
+    function retryLater() {
+      const delay = Math.min(1000 * 2 ** attempt, MAX_RETRY_DELAY_MS);
+      attempt += 1;
+      retryTimeout = setTimeout(() => void connect(), delay);
+    }
 
     async function connect() {
       setStatus("connecting");
-      // `resolveToken`: cada (re)conexión sale con el access token vigente,
-      // no con el que había al montar (el contexto ya no cambia al renovarlo,
-      // ver `lib/api.ts`); sin esto, reconectar después de 15 min fallaba.
-      let current = resolveToken(token) ?? token!;
-      if (renewNext || tokenVencido(current)) {
-        renewNext = false;
-        // El servidor corta el socket (1008) cuando vence el token con el que
-        // se conectó (PRI-04), y el access token sólo se renueva con un pedido
-        // HTTP: sin esto, reconectar con el vencido sería rechazado en cada
-        // intento hasta que alguna pantalla pidiera algo. Un pedido liviano
-        // dispara la renovación; si falla, se intenta igual y el backoff sigue.
-        try {
-          await api.get("/auth/me", token);
-        } catch (err) {
-          if (closedByCleanup) return;
-          if (err instanceof ApiError && err.status === 401) {
-            // La sesión terminó de verdad (el refresh también falló): no hay
-            // token con el que reconectar, y seguir pidiendo no sirve.
-            setStatus("closed");
-            return;
-          }
-          // Sin red u otro error: se intenta igual y el backoff sigue.
-        }
+      // El pase se pide en cada (re)conexión: vale una sola vez. El pedido
+      // pasa por `lib/api.ts`, así que si la cookie de acceso venció (el
+      // servidor corta el socket cuando vence la sesión con la que se abrió,
+      // PRI-04) se renueva sola antes de reconectar.
+      let ticket: string;
+      try {
+        ticket = await pedirPaseDeSocket(token!);
+      } catch (err) {
         if (closedByCleanup) return;
-        current = resolveToken(token) ?? token!;
+        setStatus("closed");
+        // La sesión terminó de verdad (la renovación también falló, o venció
+        // el «ver como»): no hay con qué reconectar, y seguir pidiendo no
+        // sirve.
+        if (err instanceof ApiError && err.status === 401) return;
+        // Sin red, límite de pedidos, Términos sin aceptar: el backoff sigue.
+        retryLater();
+        return;
       }
-      socket = new WebSocket(`${WS_BASE_URL}${path}?token=${encodeURIComponent(current)}`);
+      if (closedByCleanup) return;
+      socket = new WebSocket(`${WS_BASE_URL}${path}?ticket=${encodeURIComponent(ticket)}`);
 
       socket.onopen = () => {
         // El backoff NO se reinicia acá sino al cerrarse, y sólo si la
@@ -126,11 +113,8 @@ export function useWebSocket<T>(
         setStatus("closed");
         const estable = openedAt !== null && Date.now() - openedAt >= WS_STABLE_AFTER_MS;
         if (estable) attempt = 0;
-        renewNext = !estable;
         openedAt = null;
-        const delay = Math.min(1000 * 2 ** attempt, MAX_RETRY_DELAY_MS);
-        attempt += 1;
-        retryTimeout = setTimeout(() => void connect(), delay);
+        retryLater();
       };
 
       socket.onerror = () => socket?.close();

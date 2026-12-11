@@ -73,3 +73,40 @@ test("las páginas legales se pueden leer sin el cartel encima", async ({ page }
   await expect(page.getByRole("heading", { name: "Cancelaciones y ausencias" })).toBeVisible();
   await expect(page.getByText(/no-show/i)).toHaveCount(0);
 });
+
+test("con el freno del servidor: el cartel aparece por el rechazo y, al aceptar, la pantalla se carga de nuevo", async ({ page }) => {
+  // Los Términos cambiaron con la app abierta: `/auth/me` todavía decía que no
+  // faltaba aceptar, pero el servidor ya frena todo lo demás (ADR-0035, punto
+  // 6). Lo que la pantalla pidió fue rechazado: al aceptar se vuelve a pedir.
+  await abrir(page, false);
+  let aceptado = false;
+  let cargasBien = 0;
+  await page.route("**/api/v1/auth/terms/accept", (r) => {
+    aceptado = true;
+    return r.fulfill({ status: 204 });
+  });
+  await page.route("**/api/v1/shifts/mine", (r) => {
+    if (aceptado) {
+      cargasBien += 1;
+      return r.fulfill(json([]));
+    }
+    return r.fulfill({
+      status: 403,
+      contentType: "application/json",
+      body: JSON.stringify({
+        detail: { code: "terms_acceptance_required", message: "Aceptá los Términos vigentes para seguir." },
+      }),
+    });
+  });
+  await page.goto("/my-shifts");
+
+  const cartel = page.getByRole("dialog", { name: "Actualizamos los Términos" });
+  await expect(cartel).toBeVisible();
+  expect(cargasBien).toBe(0);
+
+  await cartel.getByRole("button", { name: "Acepto" }).click();
+
+  await expect(cartel).toHaveCount(0);
+  await expect.poll(() => cargasBien).toBeGreaterThan(0);
+  await expect(page).toHaveURL(/\/my-shifts$/);
+});

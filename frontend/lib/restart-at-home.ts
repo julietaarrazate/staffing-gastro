@@ -6,3 +6,11 @@
 export function restartAtHome(): void {
   window.location.replace("/");
 }
+
+/** Vuelve a cargar la pantalla en la que está la persona, con carga completa.
+ * Lo usa el cartel de los Términos nuevos cuando el servidor había frenado
+ * los pedidos de la pantalla de atrás: al aceptar, se piden todos de nuevo.
+ * Aparte por lo mismo que `restartAtHome`. */
+export function reloadCurrentPage(): void {
+  window.location.reload();
+}
