@@ -17,7 +17,7 @@ from app.modules.identity.domain.exceptions import (
 from app.modules.identity.domain.google_verifier import GoogleIdentity, GoogleTokenVerifier
 from app.modules.notification.api.dependencies import get_email_sender
 from app.modules.notification.infrastructure.fake_email_sender import FakeEmailSender
-from tests.conftest import register_user
+from tests.conftest import access_token_of, APP_MARK, register_user
 
 pytestmark = pytest.mark.asyncio
 
@@ -80,12 +80,13 @@ async def test_google_login_new_user_with_role_creates_account(client: AsyncClie
     )
     assert response.status_code == 200
     tokens = response.json()
-    assert tokens["access_token"]
-    assert "refresh_token" not in tokens
+    # El token va sólo en la cookie (ADR-0035), el cuerpo no lo trae.
+    assert "access_token" not in tokens and "refresh_token" not in tokens
+    assert access_token_of(response)
     assert response.cookies.get("staffya_refresh")
 
     me = await client.get(
-        "/api/v1/auth/me", headers={"Authorization": f"Bearer {tokens['access_token']}"}
+        "/api/v1/auth/me", headers={"Authorization": f"Bearer {access_token_of(response)}"}
     )
     assert me.status_code == 200
     body = me.json()
@@ -112,10 +113,11 @@ async def test_google_login_existing_user_logs_in(client: AsyncClient):
     )
     assert response.status_code == 200
     tokens = response.json()
-    assert tokens["access_token"]
+    assert "access_token" not in tokens
+    assert access_token_of(response)
 
     me = await client.get(
-        "/api/v1/auth/me", headers={"Authorization": f"Bearer {tokens['access_token']}"}
+        "/api/v1/auth/me", headers={"Authorization": f"Bearer {access_token_of(response)}"}
     )
     assert me.status_code == 200
     body = me.json()
@@ -144,7 +146,7 @@ async def test_google_takes_over_an_account_nobody_verified(client: AsyncClient)
     owner = await client.post("/api/v1/auth/google", json={"id_token": "tok"})
     assert owner.status_code == 200
     me = await client.get(
-        "/api/v1/auth/me", headers={"Authorization": f"Bearer {owner.json()['access_token']}"}
+        "/api/v1/auth/me", headers={"Authorization": f"Bearer {access_token_of(owner)}"}
     )
     assert me.json()["is_verified"] is True
 
@@ -155,7 +157,7 @@ async def test_google_takes_over_an_account_nobody_verified(client: AsyncClient)
     assert again.status_code == 401
     # ...y su sesión abierta tampoco se puede renovar.
     client.cookies.set("staffya_refresh", attacker_refresh)
-    refreshed = await client.post("/api/v1/auth/refresh")
+    refreshed = await client.post("/api/v1/auth/refresh", headers=APP_MARK)
     assert refreshed.status_code == 401
 
 
@@ -295,7 +297,7 @@ async def test_si_falla_el_aviso_de_reclamo_el_ingreso_sigue(client: AsyncClient
         )
         response = await client.post("/api/v1/auth/google", json={"id_token": "tok"})
         assert response.status_code == 200
-        assert response.json()["access_token"]
+        assert access_token_of(response)
     finally:
         app.dependency_overrides.pop(get_email_sender, None)
 

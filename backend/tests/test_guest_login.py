@@ -4,7 +4,7 @@ import pytest
 from httpx import AsyncClient
 
 from app.core.config import settings
-from tests.conftest import TEST_GUEST_PIN
+from tests.conftest import TEST_GUEST_PIN, access_token_of
 
 pytestmark = pytest.mark.asyncio
 
@@ -59,8 +59,8 @@ async def test_guest_login_worker_creates_and_reuses_account(client: AsyncClient
     )
     assert resp.status_code == 200
     body = resp.json()
-    assert body["access_token"]
-    assert "refresh_token" not in body
+    assert "access_token" not in body and "refresh_token" not in body
+    assert access_token_of(resp)
     assert resp.cookies.get("staffya_refresh")
     assert body["user"]["role"] == "worker"
 

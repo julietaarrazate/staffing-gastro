@@ -16,7 +16,7 @@ from app.core.gemini import (
 from app.core.rate_limit import reset_all_rate_limiters
 from app.modules.assistant.api import routes as assistant_routes
 from app.modules.shift.api import routes as shift_routes
-from tests.conftest import TEST_GUEST_PIN, auth_headers
+from tests.conftest import access_token_of, TEST_GUEST_PIN, auth_headers
 from tests.test_gemini_shift_parser import _FakeAsyncClient, configured_gemini  # noqa: F401
 
 pytestmark = pytest.mark.asyncio
@@ -51,7 +51,7 @@ async def _guest_headers(client: AsyncClient, role: str, ip: str) -> dict:
         "/api/v1/auth/guest", json={"pin": TEST_GUEST_PIN, "role": role}, headers=_desde(ip)
     )
     assert resp.status_code == 200
-    return {"Authorization": f"Bearer {resp.json()['access_token']}"}
+    return {"Authorization": f"Bearer {access_token_of(resp)}"}
 
 
 # --- Presupuesto global por función ---------------------------------------

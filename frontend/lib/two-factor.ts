@@ -32,8 +32,7 @@ export type TwoFactorChallenge = {
 };
 
 /** Lo que la app lee de una respuesta que abre una sesión. La sesión en sí
- * llega en cookies `HttpOnly` (ADR-0035): el `access_token` que todavía viaja
- * en el cuerpo no se lee. */
+ * llega en cookies `HttpOnly` (ADR-0035): el cuerpo no trae ningún token. */
 export type SessionTokens = {
   user?: User;
   /** El login de un admin sin la verificación activada: ver `User`. */

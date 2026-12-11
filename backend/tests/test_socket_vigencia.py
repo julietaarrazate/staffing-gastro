@@ -24,6 +24,8 @@ from app.modules.identity.domain.google_verifier import GoogleIdentity
 from app.modules.notification.api.dependencies import get_email_sender
 from app.modules.notification.infrastructure.fake_email_sender import FakeEmailSender
 from tests.conftest import (
+    ws_ticket_of,
+    APP_MARK,
     login,
     make_admin,
     pasar_la_ventana_de_gracia,
@@ -73,7 +75,7 @@ def test_el_socket_de_avisos_se_corta_cuando_vence_el_token():
             # conectar y el socket ni se abría (falló así el 2026-11-27): se
             # le da margen para conectar y se espera a que venza.
             corto = _create_token(worker_user_id, ACCESS_TOKEN, VIDA_DEL_TOKEN_CORTO)
-            with client.websocket_connect(f"/api/v1/notifications/ws?token={corto}") as ws:
+            with client.websocket_connect(f"/api/v1/notifications/ws?ticket={ws_ticket_of(client, corto)}") as ws:
                 time.sleep(ESPERA_HASTA_QUE_VENCE)  # el token ya venció
                 assert _esperar_corte(ws) == 1008
     finally:
@@ -90,7 +92,7 @@ def test_el_socket_de_chat_se_corta_cuando_vence_el_token():
                 client, "pri04_chat_emp@staffya.com", "pri04_chat_w@staffya.com"
             )
             corto = _create_token(worker_user_id, ACCESS_TOKEN, VIDA_DEL_TOKEN_CORTO)
-            with client.websocket_connect(f"/api/v1/chats/{shift_id}/ws?token={corto}") as ws:
+            with client.websocket_connect(f"/api/v1/chats/{shift_id}/ws?ticket={ws_ticket_of(client, corto)}") as ws:
                 time.sleep(ESPERA_HASTA_QUE_VENCE)
                 assert _esperar_corte(ws) == 1008
     finally:
@@ -108,7 +110,7 @@ def test_un_token_vigente_no_se_corta_y_sigue_entregando():
             shift_id, employer_headers, worker_token, _ = _setup_assigned_shift_sync(
                 client, "pri04_ok_emp@staffya.com", "pri04_ok_w@staffya.com"
             )
-            with client.websocket_connect(f"/api/v1/chats/{shift_id}/ws?token={worker_token}") as ws:
+            with client.websocket_connect(f"/api/v1/chats/{shift_id}/ws?ticket={ws_ticket_of(client, worker_token)}") as ws:
                 time.sleep(1)
                 client.post(
                     f"/api/v1/chats/{shift_id}/messages",
@@ -140,8 +142,8 @@ def test_cambiar_la_contrasena_corta_los_sockets_abiertos():
             match = _TOKEN_RE.search(fake_email.sent[-1].html)
             assert match is not None
             with (
-                client.websocket_connect(f"/api/v1/notifications/ws?token={worker_token}") as avisos,
-                client.websocket_connect(f"/api/v1/chats/{shift_id}/ws?token={worker_token}") as chat,
+                client.websocket_connect(f"/api/v1/notifications/ws?ticket={ws_ticket_of(client, worker_token)}") as avisos,
+                client.websocket_connect(f"/api/v1/chats/{shift_id}/ws?ticket={ws_ticket_of(client, worker_token)}") as chat,
             ):
                 reset = client.post(
                     "/api/v1/auth/reset-password",
@@ -210,7 +212,7 @@ async def test_el_reuso_de_un_refresh_viejo_corta_los_sockets(
     await register_user(client, email="pri04_robo@staffya.com")
     await login(client, "pri04_robo@staffya.com")
     viejo = client.cookies.get("staffya_refresh")
-    assert (await client.post("/api/v1/auth/refresh")).status_code == 200
+    assert (await client.post("/api/v1/auth/refresh", headers=APP_MARK)).status_code == 200
     await pasar_la_ventana_de_gracia(session_factory)
     assert (await refresh_with_cookie(viejo)).status_code == 401
     assert len(cierres) == 1

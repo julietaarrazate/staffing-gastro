@@ -4,7 +4,7 @@ import pytest
 from httpx import AsyncClient
 
 from tests._turno_empezado import correr_reloj_del_turno
-from tests.conftest import auth_headers, make_admin
+from tests.conftest import access_token_of, ws_ticket_of, auth_headers, make_admin
 
 
 async def _employer_with_company(client: AsyncClient, email: str) -> dict:
@@ -271,9 +271,9 @@ def test_notifications_websocket_closes_after_too_many_frames():
                 "/api/v1/auth/login",
                 json={"email": "ws_notif_flood@staffya.com", "password": "supersecreta123"},
             )
-            token = login.json()["access_token"]
+            token = access_token_of(login)
 
-            with client.websocket_connect(f"/api/v1/notifications/ws?token={token}") as ws:
+            with client.websocket_connect(f"/api/v1/notifications/ws?ticket={ws_ticket_of(client, token)}") as ws:
                 for _ in range(120):
                     ws.send_text("ping")
                 ws.send_text("ping")

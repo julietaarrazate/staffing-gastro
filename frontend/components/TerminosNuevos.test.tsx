@@ -20,7 +20,8 @@ const authState = vi.hoisted(() => ({
   },
 }));
 vi.mock("@/lib/auth-context", () => ({ useAuth: () => authState.current }));
-vi.mock("next/navigation", () => ({ usePathname: () => "/my-shifts" }));
+const ruta = vi.hoisted(() => ({ actual: "/my-shifts" }));
+vi.mock("next/navigation", () => ({ usePathname: () => ruta.actual }));
 vi.mock("next/link", () => ({
   default: ({ children, href }: { children: ReactNode; href: string }) => <a href={href}>{children}</a>,
 }));
@@ -68,6 +69,7 @@ const sesionDe = (id: string, token: string, requerido: boolean) => ({
 });
 
 beforeEach(() => {
+  ruta.actual = "/my-shifts";
   fetchMock.mockReset();
   reload.mockReset();
   vi.stubGlobal("fetch", fetchMock);
@@ -101,6 +103,22 @@ describe("TerminosNuevos: cartel por freno del servidor", () => {
     });
 
     expect(sesionFrenadaPorTerminos()).toBe(true);
+    expect(cartel()).not.toBeNull();
+  });
+
+  it("si el rechazo llegó antes de que el cartel empezara a escuchar, igual aparece", async () => {
+    // La pantalla pide sus datos apenas hay sesión: su 403 puede ganarle al
+    // montaje del cartel. `api.ts` lo deja anotado y el cartel lo levanta.
+    const sesion = nuevaSesionEnCookie();
+    bindSessionToken(sesion);
+    setSessionAccount("u1");
+    authState.current = sesionDe("u1", sesion, false);
+    fetchMock.mockImplementation(async () => freno());
+    await api.get("/shifts/mine", sesion).catch(() => {});
+    expect(sesionFrenadaPorTerminos()).toBe(true);
+
+    render(<TerminosNuevos />);
+
     expect(cartel()).not.toBeNull();
   });
 
@@ -175,5 +193,90 @@ describe("TerminosNuevos: cartel por freno del servidor", () => {
     expect(cartel()).not.toBeNull();
     expect((screen.getByText("Acepto") as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByText("Cerrar sesión") as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe("TerminosNuevos: lo que se puede hacer sin aceptar", () => {
+  const conRol = (role: string) => {
+    const sesion = nuevaSesionEnCookie();
+    bindSessionToken(sesion);
+    setSessionAccount("u1");
+    authState.current = {
+      user: { id: "u1", role, terms_acceptance_required: true },
+      token: sesion,
+      impersonating: null,
+      logout: () => {},
+    };
+  };
+  const enlaces = () =>
+    Array.from(cartel()?.querySelectorAll("a") ?? []).map((a) => a.getAttribute("href"));
+
+  it("a un trabajador le ofrece escribir a soporte, y no el plan (no tiene)", () => {
+    conRol("worker");
+    render(<TerminosNuevos />);
+    expect(enlaces()).toContain("/support");
+    expect(enlaces()).not.toContain("/subscription");
+    expect(cartel()?.textContent).not.toContain("plan");
+  });
+
+  it("a un comercio le ofrece además su plan, para darlo de baja o arrepentirse", () => {
+    conRol("employer");
+    render(<TerminosNuevos />);
+    expect(enlaces()).toContain("/support");
+    expect(enlaces()).toContain("/subscription");
+    expect(cartel()?.textContent).toContain("darlo de baja o arrepentirte");
+  });
+
+  it.each(["/support", "/support/7f3c", "/subscription", "/terminos", "/privacidad"])(
+    "no tapa %s",
+    (pathname) => {
+      conRol("employer");
+      ruta.actual = pathname;
+      render(<TerminosNuevos />);
+      expect(cartel()).toBeNull();
+    }
+  );
+
+  // Sólo esas pantallas: un nombre parecido o una pantalla de adentro de otra
+  // sección no quedan libres.
+  it.each(["/supporters", "/subscriptions", "/shifts/new", "/profile/settings", "/chats/abc"])(
+    "sigue tapando %s",
+    (pathname) => {
+      conRol("employer");
+      ruta.actual = pathname;
+      render(<TerminosNuevos />);
+      expect(cartel()).not.toBeNull();
+    }
+  );
+
+  // La excepción es para quien reclama por lo suyo. La admin atiende los
+  // tickets de los demás: el servidor la frena igual, y el cartel también.
+  it.each(["/support", "/support/7f3c", "/subscription"])(
+    "a la admin sí le tapa %s, y no le ofrece soporte",
+    (pathname) => {
+      conRol("admin");
+      ruta.actual = pathname;
+      render(<TerminosNuevos />);
+      expect(cartel()).not.toBeNull();
+      expect(enlaces()).not.toContain("/support");
+      expect(enlaces()).not.toContain("/subscription");
+    }
+  );
+
+  it("la admin igual puede leer los textos legales sin el cartel", () => {
+    conRol("admin");
+    ruta.actual = "/terminos";
+    render(<TerminosNuevos />);
+    expect(cartel()).toBeNull();
+  });
+
+  it("al volver de soporte a otra pantalla, el cartel vuelve", () => {
+    conRol("worker");
+    ruta.actual = "/support";
+    const { rerender } = render(<TerminosNuevos />);
+    expect(cartel()).toBeNull();
+    ruta.actual = "/feed";
+    rerender(<TerminosNuevos />);
+    expect(cartel()).not.toBeNull();
   });
 });

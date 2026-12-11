@@ -637,7 +637,8 @@ perfil"). Ver el ADR para el resto de la implementación.
 > exposición (15 min) ya era chica; el ítem original apuntaba puntualmente al
 > refresh de 30 días. **Actualización 2026-12-11:** ya no: desde el PR 2 de
 > [ADR-0035](./adr/ADR-0035-sesion-en-cookies.md) la app no guarda ni manda
-> el access token (también viaja en una cookie `HttpOnly`).
+> el access token (también viaja en una cookie `HttpOnly`), y desde el PR 3
+> el servidor tampoco lo manda en el cuerpo de ninguna respuesta.
 >
 > **Importante para producción:** esto depende de que `ENVIRONMENT=production`
 > esté seteado en Render (`settings.is_production`) — si no lo está, la

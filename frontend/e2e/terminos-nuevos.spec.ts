@@ -110,3 +110,22 @@ test("con el freno del servidor: el cartel aparece por el rechazo y, al aceptar,
   await expect.poll(() => cargasBien).toBeGreaterThan(0);
   await expect(page).toHaveURL(/\/my-shifts$/);
 });
+
+test("sin aceptar igual se puede escribir a soporte, y el cartel vuelve al salir de ahí", async ({ page }) => {
+  // Reclamar o pedir la baja no puede depender de aceptar un texto nuevo
+  // (ADR-0035, punto 6): el cartel lleva a soporte y ahí no tapa la pantalla.
+  await abrir(page, true);
+  const cartel = page.getByRole("dialog", { name: "Actualizamos los Términos" });
+  await expect(cartel).toBeVisible();
+  // El plan es sólo del comercio: a quien trabaja no se le ofrece.
+  await expect(cartel.getByRole("link", { name: "ver tu plan" })).toHaveCount(0);
+
+  await cartel.getByRole("link", { name: "escribir a soporte" }).click();
+
+  await expect(page).toHaveURL(/\/support$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Soporte" })).toBeVisible();
+  await expect(cartel).toHaveCount(0);
+
+  await page.goto("/my-shifts");
+  await expect(cartel).toBeVisible();
+});

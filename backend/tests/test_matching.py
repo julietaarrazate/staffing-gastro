@@ -7,7 +7,7 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.geo import haversine_km
-from tests.conftest import TEST_GUEST_PIN, auth_headers, make_admin
+from tests.conftest import access_token_of, TEST_GUEST_PIN, auth_headers, make_admin
 
 pytestmark = pytest.mark.asyncio
 
@@ -231,7 +231,7 @@ async def test_guest_worker_excluded_from_search_results(client: AsyncClient):
     )
     assert guest_login.status_code == 200
     guest_headers = {
-        "Authorization": f"Bearer {guest_login.json()['access_token']}"
+        "Authorization": f"Bearer {access_token_of(guest_login)}"
     }
     await client.post(
         "/api/v1/workers/me/profile",

@@ -6,6 +6,8 @@ from httpx import AsyncClient
 from app.core.config import settings
 from app.core.rate_limit import reset_all_rate_limiters
 from tests.conftest import (
+    access_token_of,
+    APP_MARK,
     DEFAULT_PASSWORD,
     login,
     new_client,
@@ -81,8 +83,10 @@ async def test_login_success_and_me(client: AsyncClient):
     )
     assert login_response.status_code == 200
     tokens = login_response.json()
-    assert tokens["token_type"] == "bearer"
-    assert tokens["access_token"]
+    # ADR-0035: ningún token en el cuerpo, el access token va en su cookie.
+    assert "token_type" not in tokens
+    assert "access_token" not in tokens
+    assert access_token_of(login_response)
     assert "refresh_token" not in tokens
     # TECH_DEBT.md S1: el refresh token viaja como cookie httpOnly, nunca en
     # el body — así un XSS que lea la respuesta no puede exfiltrarlo.
@@ -95,7 +99,7 @@ async def test_login_success_and_me(client: AsyncClient):
 
     me = await client.get(
         "/api/v1/auth/me",
-        headers={"Authorization": f"Bearer {tokens['access_token']}"},
+        headers={"Authorization": f"Bearer {access_token_of(login_response)}"},
     )
     assert me.status_code == 200
     assert me.json()["email"] == "mozo@staffya.com"
@@ -153,9 +157,9 @@ async def test_refresh_rotates_tokens(client: AsyncClient, session_factory):
 
     # La cookie va sola (jar de httpx, como haría un navegador): no hace
     # falta reenviar el token a mano.
-    refreshed = await client.post("/api/v1/auth/refresh")
+    refreshed = await client.post("/api/v1/auth/refresh", headers=APP_MARK)
     assert refreshed.status_code == 200
-    assert refreshed.json()["access_token"]
+    assert access_token_of(refreshed)
     assert "refresh_token" not in refreshed.json()
     new_refresh_token = client.cookies.get("staffya_refresh")
     assert new_refresh_token
@@ -163,7 +167,7 @@ async def test_refresh_rotates_tokens(client: AsyncClient, session_factory):
 
     # El nuevo refresh token sí sirve (se verifica antes de "gastar" la
     # detección de reuso, que revocaría también esta sesión nueva).
-    again = await client.post("/api/v1/auth/refresh")
+    again = await client.post("/api/v1/auth/refresh", headers=APP_MARK)
     assert again.status_code == 200
 
     # El refresh token original (ya rotado en el primer /refresh) no debe
@@ -195,7 +199,7 @@ async def test_refresh_reuse_revokes_all_sessions(client: AsyncClient, session_f
         assert token_b
 
         # Se rota la sesión A con normalidad.
-        refreshed_a = await client.post("/api/v1/auth/refresh")
+        refreshed_a = await client.post("/api/v1/auth/refresh", headers=APP_MARK)
         assert refreshed_a.status_code == 200
         rotated_a = client.cookies.get("staffya_refresh")
 
@@ -210,7 +214,7 @@ async def test_refresh_reuse_revokes_all_sessions(client: AsyncClient, session_f
         assert rotated_a_refresh.status_code == 401
 
         # ...y también la sesión B, que nunca se usó de forma indebida.
-        session_b_refresh = await client_b.post("/api/v1/auth/refresh")
+        session_b_refresh = await client_b.post("/api/v1/auth/refresh", headers=APP_MARK)
         assert session_b_refresh.status_code == 401
 
 
@@ -219,20 +223,20 @@ async def test_logout_revokes_refresh_token(client: AsyncClient):
     await login(client, "mozo@staffya.com")
     assert client.cookies.get("staffya_refresh")
 
-    logout_response = await client.post("/api/v1/auth/logout")
+    logout_response = await client.post("/api/v1/auth/logout", headers=APP_MARK)
     assert logout_response.status_code == 204
     # El backend limpia la cookie en la respuesta (Set-Cookie con Max-Age=0);
     # httpx respeta la baja igual que lo haría un navegador.
     assert client.cookies.get("staffya_refresh") is None
 
     # Sin cookie, /auth/refresh no tiene qué renovar.
-    refreshed = await client.post("/api/v1/auth/refresh")
+    refreshed = await client.post("/api/v1/auth/refresh", headers=APP_MARK)
     assert refreshed.status_code == 401
 
 
 async def test_logout_invalid_token_returns_401(client: AsyncClient):
     async with new_client(cookies={"staffya_refresh": "no-es-un-jwt"}) as ac:
-        logout_response = await ac.post("/api/v1/auth/logout")
+        logout_response = await ac.post("/api/v1/auth/logout", headers=APP_MARK)
     assert logout_response.status_code == 401
 
 
@@ -240,7 +244,7 @@ async def test_logout_without_cookie_is_a_noop(client: AsyncClient):
     """Cerrar sesión sin haber iniciado una (sin cookie) no es un error: no
     hay nada que revocar, a diferencia de una cookie presente pero inválida
     (`test_logout_invalid_token_returns_401`, sí 401)."""
-    logout_response = await client.post("/api/v1/auth/logout")
+    logout_response = await client.post("/api/v1/auth/logout", headers=APP_MARK)
     assert logout_response.status_code == 204
 
 
@@ -248,7 +252,7 @@ async def test_login_still_works_end_to_end_after_logout(client: AsyncClient):
     """Un logout no afecta la posibilidad de volver a loguearse y operar normalmente."""
     await register_user(client)
     await login(client, "mozo@staffya.com")
-    await client.post("/api/v1/auth/logout")
+    await client.post("/api/v1/auth/logout", headers=APP_MARK)
 
     new_tokens = await login(client, "mozo@staffya.com")
     assert new_tokens["access_token"]
@@ -261,7 +265,7 @@ async def test_login_still_works_end_to_end_after_logout(client: AsyncClient):
     assert me.status_code == 200
     assert me.json()["email"] == "mozo@staffya.com"
 
-    refreshed = await client.post("/api/v1/auth/refresh")
+    refreshed = await client.post("/api/v1/auth/refresh", headers=APP_MARK)
     assert refreshed.status_code == 200
 
 
@@ -362,7 +366,8 @@ async def test_login_per_email_limit_never_blocks_the_right_password(
         reset_all_rate_limiters()
     assert fails == [401] * 20
     assert owner.status_code == 200
-    assert "access_token" in owner.json()
+    assert "access_token" not in owner.json()
+    assert access_token_of(owner)
     assert attacker.status_code == 429
     assert owner_again.status_code == 200
 
@@ -375,7 +380,7 @@ async def test_refresh_rate_limited(client: AsyncClient):
     try:
         async with new_client(cookies={"staffya_refresh": "no-es-un-token-valido"}) as ac:
             statuses = [
-                (await ac.post("/api/v1/auth/refresh")).status_code for _ in range(22)
+                (await ac.post("/api/v1/auth/refresh", headers=APP_MARK)).status_code for _ in range(22)
             ]
     finally:
         settings.rate_limit_enabled = False

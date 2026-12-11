@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
 
 from app.core.edge import client_ip
-from app.core.origin import require_allowed_origin
+from app.core.origin import require_allowed_origin, require_app_request
 from app.core.log_privacy import email_log_key
 from app.core.rate_limit import RateLimiter, retry_after_headers
 from app.core.security import WS_TICKET_TTL_SECONDS
@@ -36,7 +36,7 @@ from app.modules.identity.api.schemas import (
     ResendVerificationRequest,
     ResendVerificationResponse,
     ResetPasswordRequest,
-    TokenResponse,
+    SessionResponse,
     TwoFactorChallengeResponse,
     TwoFactorCodeRequest,
     TwoFactorConfirmResponse,
@@ -160,9 +160,8 @@ def _client_ip(request: Request) -> str:
 
 def _set_session_cookies(response: Response, tokens: TokenPair) -> None:
     """Toda respuesta que abre o renueva una sesión deja sus dos cookies
-    (`session_cookies.py`). El access token sigue viajando además en el
-    cuerpo mientras haya versiones de la app que lo leen de ahí (ADR-0035,
-    «Cómo se publica»)."""
+    (`session_cookies.py`). Los tokens viajan sólo ahí: el cuerpo
+    (`SessionResponse`) no los lleva (ADR-0035)."""
     set_session_cookies(
         response, access_token=tokens.access_token, refresh_token=tokens.refresh_token
     )
@@ -245,8 +244,8 @@ def _account_suspended() -> HTTPException:
 )
 async def login(
     payload: LoginRequest, service: ServiceDep, request: Request, response: Response
-) -> TokenResponse | TwoFactorChallengeResponse:
-    """`TokenResponse` con la sesión, o `TwoFactorChallengeResponse` si la
+) -> SessionResponse | TwoFactorChallengeResponse:
+    """`SessionResponse` con la sesión, o `TwoFactorChallengeResponse` si la
     cuenta es admin con la verificación en dos pasos activa: la sesión sale
     de `POST /auth/2fa/verify` con el código (ADR-0023)."""
     # Límite por email: cuenta solo los intentos FALLIDOS y se aplica después
@@ -273,7 +272,7 @@ async def login(
     if isinstance(tokens, TwoFactorChallengeIssued):
         return _challenge_response(tokens)
     _set_session_cookies(response, tokens)
-    return TokenResponse(**tokens.__dict__)
+    return SessionResponse(**tokens.__dict__)
 
 
 def _challenge_response(issued: TwoFactorChallengeIssued) -> TwoFactorChallengeResponse:
@@ -296,13 +295,13 @@ async def guest_access() -> GuestAccessResponse:
 
 @router.post(
     "/guest",
-    response_model=TokenResponse,
+    response_model=SessionResponse,
     summary="Entrar como invitado (beta) con un PIN, sin registrarse",
     dependencies=[Depends(_guest_rate_limit)],
 )
 async def guest_login(
     payload: GuestLoginRequest, service: ServiceDep, request: Request, response: Response
-) -> TokenResponse:
+) -> SessionResponse:
     """Acceso para testers de la beta: con el PIN correcto entra en una cuenta
     invitada compartida del rol elegido (trabajador o comercio), sin registro.
     El PIN se configura con la env var `GUEST_ACCESS_PIN`; sin ella, 404."""
@@ -326,7 +325,7 @@ async def guest_login(
             detail="La cuenta de invitado no está activa",
         ) from exc
     _set_session_cookies(response, tokens)
-    return TokenResponse(**tokens.__dict__)
+    return SessionResponse(**tokens.__dict__)
 
 
 @router.post(
@@ -336,8 +335,8 @@ async def guest_login(
 )
 async def google_auth(
     payload: GoogleAuthRequest, service: ServiceDep, response: Response
-) -> TokenResponse | GoogleRoleRequiredResponse | TwoFactorChallengeResponse:
-    """Ver docs/reference/ACCESO_MODERNO.md. Devuelve `TokenResponse` (mismo contrato
+) -> SessionResponse | GoogleRoleRequiredResponse | TwoFactorChallengeResponse:
+    """Ver docs/reference/ACCESO_MODERNO.md. Devuelve `SessionResponse` (mismo contrato
     que `/auth/login`) si el email ya tiene cuenta o si se indicó `role` para
     crear una; devuelve `GoogleRoleRequiredResponse` si el email es nuevo y
     todavía no se eligió rol — el frontend debe preguntar y reintentar."""
@@ -380,16 +379,16 @@ async def google_auth(
     if isinstance(result, TwoFactorChallengeIssued):
         return _challenge_response(result)
     _set_session_cookies(response, result)
-    return TokenResponse(**result.__dict__)
+    return SessionResponse(**result.__dict__)
 
 
 @router.post(
     "/refresh",
-    response_model=TokenResponse,
+    response_model=SessionResponse,
     summary="Renovar tokens",
-    dependencies=[Depends(require_allowed_origin), Depends(_refresh_rate_limit)],
+    dependencies=[Depends(require_app_request), Depends(_refresh_rate_limit)],
 )
-async def refresh(service: ServiceDep, request: Request, response: Response) -> TokenResponse:
+async def refresh(service: ServiceDep, request: Request, response: Response) -> SessionResponse:
     refresh_token = request.cookies.get(REFRESH_COOKIE_NAME)
     if refresh_token is None:
         raise HTTPException(
@@ -416,7 +415,7 @@ async def refresh(service: ServiceDep, request: Request, response: Response) -> 
     except InactiveUserError as exc:
         raise _account_suspended() from exc
     _set_session_cookies(response, tokens)
-    return TokenResponse(**tokens.__dict__)
+    return SessionResponse(**tokens.__dict__)
 
 
 @router.post(

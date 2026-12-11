@@ -38,6 +38,7 @@ import hashlib
 import logging
 import uuid
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any
 
@@ -50,7 +51,10 @@ from sqlalchemy.types import JSON
 
 from app.core.database import Base, get_session
 from app.core.types import GUID
-from app.modules.identity.api.dependencies import get_current_user
+from app.modules.identity.api.dependencies import (
+    get_current_user,
+    get_current_user_allow_pending_terms,
+)
 from app.modules.identity.domain.entities import User
 
 logger = logging.getLogger(__name__)
@@ -192,21 +196,12 @@ async def _lazy_cleanup(session: AsyncSession) -> None:
     await session.execute(delete(IdempotencyKeyModel).where(IdempotencyKeyModel.created_at < cutoff))
 
 
-async def idempotent(
-    request: Request,
-    current_user: Annotated[User, Depends(get_current_user)],
-    session: Annotated[AsyncSession, Depends(get_session)],
+@asynccontextmanager
+async def _reserva(
+    request: Request, current_user: User, session: AsyncSession
 ) -> AsyncIterator[IdempotencyRecorder]:
-    """Dependencia de FastAPI para proteger una mutación crítica.
-
-    Se declara como el ÚLTIMO parámetro de dependencia del endpoint (después
-    de la resolución de rol/perfil, p. ej. `company_id`/`worker_profile_id`)
-    para que un 403 de rol falle antes de reservar la key.
-
-    Es una dependencia con `yield` para poder liberar la reserva si el
-    handler termina sin guardar respuesta (ver `IdempotencyRecorder.release`):
-    sólo un éxito queda registrado; un error no "quema" la key.
-    """
+    """La reserva de la key, igual para las dos dependencias de abajo (que
+    sólo difieren en cómo resuelven la sesión)."""
     key = request.headers.get(IDEMPOTENCY_KEY_HEADER)
     if not key:
         logger.info(
@@ -261,6 +256,41 @@ async def idempotent(
         await _release_quietly(recorder, after_error=True)
         raise
     await _release_quietly(recorder, after_error=False)
+
+
+async def idempotent(
+    request: Request,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> AsyncIterator[IdempotencyRecorder]:
+    """Dependencia de FastAPI para proteger una mutación crítica.
+
+    Se declara como el ÚLTIMO parámetro de dependencia del endpoint (después
+    de la resolución de rol/perfil, p. ej. `company_id`/`worker_profile_id`)
+    para que un 403 de rol falle antes de reservar la key.
+
+    Es una dependencia con `yield` para poder liberar la reserva si el
+    handler termina sin guardar respuesta (ver `IdempotencyRecorder.release`):
+    sólo un éxito queda registrado; un error no "quema" la key.
+    """
+    async with _reserva(request, current_user, session) as recorder:
+        yield recorder
+
+
+async def idempotent_allow_pending_terms(
+    request: Request,
+    current_user: Annotated[User, Depends(get_current_user_allow_pending_terms)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> AsyncIterator[IdempotencyRecorder]:
+    """Igual que `idempotent`, para las pocas rutas que atienden a quien
+    todavía no aceptó los términos vigentes (escribir a soporte, ADR-0035).
+
+    Hace falta porque `idempotent` resuelve la sesión con `get_current_user`,
+    que aplica el freno: con ella, una ruta exceptuada del freno se frenaría
+    igual por acá.
+    """
+    async with _reserva(request, current_user, session) as recorder:
+        yield recorder
 
 
 async def _release_quietly(recorder: IdempotencyRecorder, *, after_error: bool) -> None:

@@ -13,6 +13,7 @@ from app.modules.identity.domain.entities import User
 from app.modules.identity.domain.value_objects import UserRole
 from app.modules.subscription.api.dependencies import (
     get_my_company_id,
+    get_my_company_id_allow_pending_terms,
     get_subscription_service,
 )
 from app.modules.subscription.api.schemas import (
@@ -45,7 +46,12 @@ router = APIRouter(prefix="/subscription", tags=["subscription"])
 
 ServiceDep = Annotated[SubscriptionService, Depends(get_subscription_service)]
 CompanyIdDep = Annotated[UUID, Depends(get_my_company_id)]
-EmployerDep = Annotated[User, Depends(require_roles(UserRole.EMPLOYER))]
+# Con los términos nuevos sin aceptar, el comercio igual puede ver su plan,
+# darlo de baja y arrepentirse (ADR-0035, punto 6). Lo demás usa las de arriba.
+CompanyIdPendingTermsDep = Annotated[UUID, Depends(get_my_company_id_allow_pending_terms)]
+EmployerPendingTermsDep = Annotated[
+    User, Depends(require_roles(UserRole.EMPLOYER, allow_pending_terms=True))
+]
 CurrentUserDep = Annotated[User, Depends(get_current_user)]
 # Idempotencia (product/IDEMPOTENCIA_SPEC.md): sólo la ruta, nunca la lógica
 # de conteo mensual (esa vive en ShiftService/SubscriptionService).
@@ -88,14 +94,14 @@ def _subscription_response(overview: SubscriptionOverview) -> SubscriptionRespon
 
 
 @router.get("", response_model=SubscriptionResponse, summary="Ver mi suscripción")
-async def get_my_subscription(company_id: CompanyIdDep, service: ServiceDep):
+async def get_my_subscription(company_id: CompanyIdPendingTermsDep, service: ServiceDep):
     return _subscription_response(await service.get_overview(company_id))
 
 
 @router.get(
     "/plans", response_model=PlansResponse, summary="Ver los planes disponibles"
 )
-async def get_plans(_current_user: EmployerDep, service: ServiceDep):
+async def get_plans(_current_user: EmployerPendingTermsDep, service: ServiceDep):
     return _plans_response(service.list_plans())
 
 
@@ -174,7 +180,7 @@ async def register_chosen_plan(
     response_model=SubscriptionResponse,
     summary="Dar de baja (no renovar; el plan sigue hasta el fin del mes pago)",
 )
-async def cancel_renewal(company_id: CompanyIdDep, service: ServiceDep):
+async def cancel_renewal(company_id: CompanyIdPendingTermsDep, service: ServiceDep):
     try:
         await service.cancel_renewal(company_id)
     except (BillingDisabledError, NothingToCancelError, SubscriptionChangedError) as exc:
@@ -187,7 +193,7 @@ async def cancel_renewal(company_id: CompanyIdDep, service: ServiceDep):
     response_model=SubscriptionResponse,
     summary="Arrepentimiento: devolución del primer mes dentro de los 10 días",
 )
-async def withdraw(company_id: CompanyIdDep, service: ServiceDep):
+async def withdraw(company_id: CompanyIdPendingTermsDep, service: ServiceDep):
     try:
         await service.withdraw(company_id)
     except (

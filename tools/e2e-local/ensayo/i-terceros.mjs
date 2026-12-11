@@ -93,7 +93,7 @@ export async function correr(ctx) {
     await s2.page.locator("select").nth(1).selectOption({ label: "Palermo" });
     await s2.page.getByRole("button", { name: "Terminar" }).click();
     await s2.page.waitForURL(/\/shifts/, { timeout: 20000 });
-    const tok = (await kit.api("POST", "/auth/login", { body: { email: nuevo.email, password: nuevo.password } })).data.access_token;
+    const tok = await kit.apiLogin({ email: nuevo.email, password: nuevo.password });
     const perfil = estado(await kit.api("GET", "/companies/me/profile", { token: tok }), 200, "perfil");
     afirmar(perfil.latitude != null && /Palermo/.test(perfil.city || ""), `el barrio elegido no quedó guardado (city=${perfil.city}, lat=${perfil.latitude})`);
   });
