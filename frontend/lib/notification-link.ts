@@ -20,6 +20,8 @@ const BY_TYPE: Record<NotificationType, string> = {
   worker_not_checked_in: "/shifts",
   departure_reminder: "/my-shifts",
   applied_shift_changed: "/my-shifts",
+  // Novedad de la app: cada aviso trae su link (perfil o publicar turno).
+  new_positions: "/profile",
   reconfirm_request: "/my-shifts",
   worker_not_reconfirmed: "/shifts",
   new_applicant: "/shifts",

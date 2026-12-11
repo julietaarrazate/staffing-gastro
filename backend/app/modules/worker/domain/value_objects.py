@@ -17,6 +17,19 @@ class WorkerSkill(str, Enum):
     PERSONAL_EVENTOS = "personal_eventos"
     AYUDANTE_COCINA = "ayudante_cocina"
     PERSONAL_SALON = "personal_salon"
+    # Sumados el 2026-12-11 (Julieta): oficios con nombre propio que antes
+    # caían en «cocinero» o no tenían lugar. El valor se guarda como texto
+    # (turnos y perfiles), así que sumar uno no pide migración.
+    BACHERO = "bachero"
+    PARRILLERO = "parrillero"
+    PIZZERO = "pizzero"
+    PASTELERO = "pastelero"
+    PANADERO = "panadero"
+    SUSHIMAN = "sushiman"
+    AYUDANTE_BARRA = "ayudante_barra"
+    SOMMELIER = "sommelier"
+    ENCARGADO_SALON = "encargado_salon"
+    MAESTRANZA = "maestranza"
 
     @property
     def label(self) -> str:
@@ -37,6 +50,16 @@ _SKILL_LABELS: dict[WorkerSkill, str] = {
     WorkerSkill.PERSONAL_EVENTOS: "Personal de eventos",
     WorkerSkill.AYUDANTE_COCINA: "Ayudante de cocina",
     WorkerSkill.PERSONAL_SALON: "Personal de salón",
+    WorkerSkill.BACHERO: "Bachero/a",
+    WorkerSkill.PARRILLERO: "Parrillero/a",
+    WorkerSkill.PIZZERO: "Pizzero/a",
+    WorkerSkill.PASTELERO: "Pastelero/a",
+    WorkerSkill.PANADERO: "Panadero/a",
+    WorkerSkill.SUSHIMAN: "Sushiman",
+    WorkerSkill.AYUDANTE_BARRA: "Ayudante de barra",
+    WorkerSkill.SOMMELIER: "Sommelier",
+    WorkerSkill.ENCARGADO_SALON: "Encargado/a de salón",
+    WorkerSkill.MAESTRANZA: "Maestranza y limpieza",
 }
 
 

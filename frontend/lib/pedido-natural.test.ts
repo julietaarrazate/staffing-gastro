@@ -49,4 +49,23 @@ describe("leerPedido", () => {
     expect(leerPedido("mozo mañana a la mañana").dia).toBe("Mañana");
     expect(leerPedido("mozo mañana viernes").dia).toBe("Viernes");
   });
+
+  it("reconoce los puestos sumados el 2026-12-11, los específicos antes que los generales", () => {
+    const casos: [string, string][] = [
+      ["un parrillero para el domingo", "Parrillero/a"],
+      ["dos pizzeros el viernes", "Pizzero/a"],
+      ["una pastelera mañana", "Pastelero/a"],
+      ["panadero de 5 a 11", "Panadero/a"],
+      ["sushiman hoy", "Sushiman"],
+      ["un ayudante de barra el sábado", "Ayudante de barra"],
+      ["encargada de salón para el finde", "Encargado/a de salón"],
+      ["un sommelier para la cena", "Sommelier"],
+      ["alguien de limpieza al cierre", "Maestranza y limpieza"],
+      ["un lavacopas hoy", "Bachero/a"],
+      ["una barista a la mañana", "Barista"],
+      ["un cocinero hoy", "Cocina"],
+    ];
+    for (const [texto, puesto] of casos) expect(leerPedido(texto).puesto, texto).toBe(puesto);
+    expect(leerPedido("dos pizzeros el viernes").cantidad).toBe(2);
+  });
 });

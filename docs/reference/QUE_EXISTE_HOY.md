@@ -34,6 +34,14 @@ listados más abajo.
 
 ## Qué existe HOY (funcionalidades vigentes, no históricas)
 
+- **20 puestos** (desde el 2026-12-11; `WorkerSkill`): mozo/a, runner,
+  personal de salón, encargado/a de salón, recepcionista, cajero/a,
+  bartender, ayudante de barra, barista, sommelier, cocinero/a, ayudante de
+  cocina, parrillero/a, pizzero/a, pastelero/a, panadero/a, sushiman,
+  bachero/a, personal de eventos y maestranza y limpieza. El comercio elige
+  uno al publicar; quien trabaja tilda y destilda los suyos en «Editar
+  perfil». Un puesto nuevo aparece solo en las tres pantallas, y una novedad
+  así se avisa una vez por persona con el deploy (`backend/scripts/novedades.py`).
 - Alta/login con email+contraseña, **recuperación de contraseña** por email
   transaccional (Resend, flag por ausencia de `RESEND_API_KEY`).
 - **Acceso con Google** (ID token de Google Identity Services, sin client

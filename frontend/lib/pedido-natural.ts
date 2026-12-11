@@ -18,16 +18,26 @@ export type PedidoLeido = {
   pago?: string;
 };
 
+// El primero que coincide gana: los más específicos van antes («ayudante de
+// barra» antes que «barra», «encargado de salón» antes que «mozo»).
 const PUESTOS: [RegExp, string][] = [
+  [/\b(ayudante de barra|barback)\b/, "Ayudante de barra"],
+  [/\b(encargad[oa]s?( de sal[oó]n)?|jefe de sal[oó]n)\b/, "Encargado/a de salón"],
   [/\b(moz[oa]s?|meser[oa]s?|camarer[oa]s?)\b/, "Mozo/a"],
   [/\b(bartenders?|barm[aá]n|barra)\b/, "Bartender"],
-  [/\b(bacher[oa]s?|bacha|lavaplatos)\b/, "Bachero/a"],
+  [/\b(bacher[oa]s?|bacha|lavaplatos|lavacopas)\b/, "Bachero/a"],
   [/\bbaristas?\b/, "Barista"],
-  [/\b(cociner[oa]s?|cocina|parriller[oa]s?|ayudante de cocina|chef)\b/, "Cocina"],
+  [/\b(parriller[oa]s?|parrilla|asador)\b/, "Parrillero/a"],
+  [/\b(pizzer[oa]s?)\b/, "Pizzero/a"],
+  [/\b(pasteler[oa]s?|pasteler[ií]a)\b/, "Pastelero/a"],
+  [/\b(panader[oa]s?|panader[ií]a)\b/, "Panadero/a"],
+  [/\b(sushiman|sushi)\b/, "Sushiman"],
+  [/\b(cociner[oa]s?|cocina|ayudante de cocina|chef)\b/, "Cocina"],
   [/\brunners?\b/, "Runner"],
   [/\b(cajer[oa]s?|caja)\b/, "Cajero/a"],
   [/\bsommeliers?\b/, "Sommelier"],
   [/\b(recepcionista|host(ess)?)\b/, "Recepción"],
+  [/\b(maestranza|limpieza)\b/, "Maestranza y limpieza"],
 ];
 
 // "pasado mañana" antes que "mañana", así no se queda con la palabra corta.
@@ -77,7 +87,7 @@ export function leerPedido(texto: string): PedidoLeido {
   if (pago) leido.pago = formatArs(pago);
 
   const cuantos = t.match(
-    /\b(\d|un[oa]?|dos|tres|cuatro|cinco)\s+(?:moz|meser|camarer|bartender|barm|bacher|barista|cociner|ayudante|runner|cajer|parriller)/
+    /\b(\d|un[oa]?|dos|tres|cuatro|cinco)\s+(?:moz|meser|camarer|bartender|barm|bacher|barista|cociner|ayudante|runner|cajer|parriller|pizzer|pasteler|panader|sushiman|encargad|sommelier)/
   );
   const cantidad = cuantos ? (NUMEROS[cuantos[1]] ?? Number(cuantos[1])) : 1;
   if (cantidad > 1) leido.cantidad = cantidad;

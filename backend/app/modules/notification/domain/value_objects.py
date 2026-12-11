@@ -92,6 +92,10 @@ class NotificationType(str, Enum):
     SUBSCRIPTION_EXPIRING = "subscription_expiring"
     SUBSCRIPTION_EXPIRED = "subscription_expired"
     SUBSCRIPTION_REFUNDED = "subscription_refunded"
+    # Novedad de la app para todo un rol (2026-12-11: puestos nuevos). Sale
+    # una sola vez por persona, con el deploy (`scripts/novedades.py`); el
+    # `link` de cada aviso lleva a donde se usa lo nuevo.
+    NEW_POSITIONS = "new_positions"
 
 
 # Pantalla que abre cada push al tocarlo. Sin esto todas las notificaciones
@@ -151,6 +155,9 @@ _DEEP_LINKS: dict[NotificationType, str] = {
     NotificationType.SUBSCRIPTION_EXPIRING: "/subscription",
     NotificationType.SUBSCRIPTION_EXPIRED: "/subscription",
     NotificationType.SUBSCRIPTION_REFUNDED: "/subscription",
+    # Respaldo: cada aviso trae su `link` (perfil o publicar turno, según el
+    # rol). Sin link, el perfil.
+    NotificationType.NEW_POSITIONS: "/profile",
 }
 
 

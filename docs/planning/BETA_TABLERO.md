@@ -1026,9 +1026,10 @@ servidor con un solo `h1`).
   - [ ] Páginas públicas: cómo funciona, puestos (una por puesto), para
     comercios, para trabajar, precios y Buenos Aires; enlazadas desde el pie
     y en el mapa del sitio. Textos con el ok de Julieta antes de publicar.
-  - [ ] «Bachero» figura en la portada y en la descripción, pero no es un
-    puesto que se pueda publicar (`WorkerSkill` no lo tiene). Decidir si se
-    suma como puesto antes de su página propia.
+  - [x] «Bachero» y nueve puestos más sumados a la app (de 10 a 20), con
+    un aviso «Sumamos puestos nuevos» que sale solo con el deploy
+    ([historial](../historial/2026-12-11-puestos-nuevos.md)). Las páginas
+    por puesto incluyen los nuevos.
 - [ ] Probar una página de turno abierto en la prueba de resultados
   enriquecidos de Google (pide un turno publicado en ese momento).
 - [x] Los turnos abiertos van al mapa del sitio: **sí** (Julieta,

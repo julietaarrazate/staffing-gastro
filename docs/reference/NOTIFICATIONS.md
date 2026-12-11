@@ -33,6 +33,7 @@ Las notificaciones son el efecto visible de los hitos del dominio. Tipos
 | `shift_auto_finished` | Oído cerró solo el turno a las 72 h de la salida porque el comercio no lo cerró (ADR-0008, act. 2026-11-18): «Oído cerró un turno» / «Cerramos automáticamente "<título>": pasaron 72 horas desde que la persona marcó la salida. Te queda marcarlo como pagado: como pasaron más de 48 horas desde el fin del turno, cuenta como pago tardío.»; abre `/shifts`. Push con la política por defecto (24 h); con la cuenta suspendida no se manda | comercio |
 | `chat_message` | llega un mensaje nuevo en el chat del turno | destinatario del mensaje |
 | `review_received` | recibió una reseña | calificado |
+| `new_positions` | una novedad de la app para todo un rol, con el deploy que la trae (`backend/scripts/novedades.py`, que corre en `scripts/startup_seed.py`). Una sola vez por persona: no se repite a quien ya tiene un aviso con el mismo `link`, y pasada su fecha tope deja de salir. La primera (2026-12-11, hasta el 15/1/2027): «Sumamos puestos nuevos» → `/profile/edit` a quien trabaja, «Ya podés pedir más puestos» → `/shifts/new` al comercio. Push con la política por defecto; a las cuentas suspendidas no les llega | cuentas activas del rol |
 
 ## Reglas de negocio
 

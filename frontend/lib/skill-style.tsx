@@ -2,13 +2,17 @@ import type { ComponentType } from "react";
 import { WorkerSkill } from "@/lib/types";
 import {
   BellIcon,
+  BriefcaseIcon,
   BuildingIcon,
   CalendarIcon,
   ChefHatIcon,
   CoffeeIcon,
+  FlameIcon,
   GlassIcon,
   RouteIcon,
+  SparklesIcon,
   UsersIcon,
+  UtensilsIcon,
   WalletIcon,
   type IconProps,
 } from "@/components/icons";
@@ -46,6 +50,16 @@ export const SKILL_ACCENT: Record<
   personal_eventos: { Icon: CalendarIcon, bg: TINTE, fg: TINTA },
   ayudante_cocina: { Icon: ChefHatIcon, bg: TINTE, fg: TINTA },
   personal_salon: { Icon: BuildingIcon, bg: TINTE, fg: TINTA },
+  bachero: { Icon: UtensilsIcon, bg: TINTE, fg: TINTA },
+  parrillero: { Icon: FlameIcon, bg: TINTE, fg: TINTA },
+  pizzero: { Icon: FlameIcon, bg: TINTE, fg: TINTA },
+  pastelero: { Icon: ChefHatIcon, bg: TINTE, fg: TINTA },
+  panadero: { Icon: ChefHatIcon, bg: TINTE, fg: TINTA },
+  sushiman: { Icon: UtensilsIcon, bg: TINTE, fg: TINTA },
+  ayudante_barra: { Icon: GlassIcon, bg: TINTE, fg: TINTA },
+  sommelier: { Icon: GlassIcon, bg: TINTE, fg: TINTA },
+  encargado_salon: { Icon: BriefcaseIcon, bg: TINTE, fg: TINTA },
+  maestranza: { Icon: SparklesIcon, bg: TINTE, fg: TINTA },
 };
 
 /**
@@ -76,6 +90,16 @@ export const SKILL_HERO_TONE: Record<WorkerSkill, string> = {
   personal_eventos: "bg-[#352642]", // ciruela
   ayudante_cocina: "bg-[#5a3a12]", // ámbar tostado
   personal_salon: "bg-[#34302b]", // piedra
+  bachero: "bg-[#2f3b46]", // gris azulado
+  parrillero: "bg-[#4f2416]", // brasa
+  pizzero: "bg-[#4d2c1a]", // horno de barro
+  pastelero: "bg-[#4a2c3a]", // frambuesa oscura
+  panadero: "bg-[#4b3a1f]", // trigo tostado
+  sushiman: "bg-[#1f3438]", // alga
+  ayudante_barra: "bg-[#1d3a44]", // petróleo más hondo
+  sommelier: "bg-[#3a2a3f]", // uva
+  encargado_salon: "bg-[#26303d]", // tinta
+  maestranza: "bg-[#2c3a33]", // verde gris
 };
 
 const HERO_INK_WHITE = {
@@ -137,4 +161,14 @@ export const SKILL_RAIL_BORDER: Record<WorkerSkill, string> = {
   personal_eventos: "border-l-emerald-700",
   ayudante_cocina: "border-l-amber-600",
   personal_salon: "border-l-stone-600",
+  bachero: "border-l-slate-500",
+  parrillero: "border-l-orange-700",
+  pizzero: "border-l-orange-600",
+  pastelero: "border-l-rose-700",
+  panadero: "border-l-amber-700",
+  sushiman: "border-l-teal-700",
+  ayudante_barra: "border-l-[#1e5566]",
+  sommelier: "border-l-purple-800",
+  encargado_salon: "border-l-slate-700",
+  maestranza: "border-l-emerald-800",
 };

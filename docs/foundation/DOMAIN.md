@@ -58,7 +58,11 @@ campos, estados o transiciones. Se documenta la realidad y se marca cada caso.
   (`GamificationLevel`).
 - **`WorkerSkill`:** `mozo`, `bartender`, `barista`, `runner`, `cocinero`,
   `cajero`, `recepcionista`, `personal_eventos`, `ayudante_cocina`,
-  `personal_salon`.
+  `personal_salon` y, desde el 2026-12-11, `bachero`, `parrillero`,
+  `pizzero`, `pastelero`, `panadero`, `sushiman`, `ayudante_barra`,
+  `sommelier`, `encargado_salon` y `maestranza` (20). Se guarda como texto:
+  sumar uno no pide migración, y aparece solo para elegir al publicar, en el
+  perfil (se tilda y se destilda) y en Buscar.
 - **`GamificationLevel`:** `bronce`, `plata`, `oro`, `platino`.
 - **`WorkerBadge`:** `nunca_falto`, `top_mozo`, `top_bartender`,
   `eventos_premium`, `perfil_verificado`.
