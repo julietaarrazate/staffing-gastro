@@ -840,6 +840,12 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
   403. Recomendación (falta el ok de Julieta): no tocarlo antes de abrir; si algún día se hace, es un
   corte planificado (vaciar `EDGE_SHARED_SECRET`, pasar a «DNS only»,
   esperar *Verified* y el certificado, y volver atrás en orden inverso).
+- [x] Avisos de caída para el dominio de la API y para la web (2026-12-10):
+  dos monitores nuevos en UptimeRobot, `https://api.oido.com.ar/health` y
+  `https://www.oido.com.ar/`, además del de `onrender.com`, que no veía
+  fallas del dominio propio. Los tres en verde. Avisan sólo por mail; falta
+  sumar el aviso al celular (app de UptimeRobot). Detalle en
+  [`OBSERVABILITY.md`](../reference/OBSERVABILITY.md).
 - [x] Alertas de Dependabot activadas en el repositorio (2026-12-10; antes
   GitHub no avisaba de vulnerabilidades conocidas). Las actualizaciones
   automáticas de seguridad («Dependabot security updates») quedaron

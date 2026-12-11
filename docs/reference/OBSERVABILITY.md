@@ -104,6 +104,20 @@ ver comentario en `app/main.py`). No reemplaza las alertas de negocio del
 punto 3 de arriba, pero significa que "cero alertas" no es del todo exacto:
 ya hay una señal externa de disponibilidad corriendo.
 
+Desde el 2026-12-10 son tres monitores en UptimeRobot, cada 5 minutos y en
+el plan gratis:
+
+| Monitor | Dirección | Qué detecta |
+|---|---|---|
+| `staffya-backend` | `staffya-backend.onrender.com/health` | El servidor en Render (y lo mantiene despierto en el plan Free) |
+| Oído API (dominio) | `https://api.oido.com.ar/health` | El camino real de la app: Cloudflare, el dominio y el servidor |
+| Oído web | `https://www.oido.com.ar/` | La web publicada en Cloudflare |
+
+Avisan sólo por mail a la cuenta personal de Julieta, una vez por caída; no
+hay SMS, push ni integraciones cargadas. Que «Oído API (dominio)» esté en
+verde no dice nada de la verificación pendiente del dominio en Render (ver
+el tablero de la beta): pasa por el proxy de Cloudflare.
+
 ## Principio
 
 La observabilidad debe crecer **con necesidad real**, sin introducir

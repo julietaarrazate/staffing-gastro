@@ -21,3 +21,14 @@ queda anotado según la confirmación del panel («Repository settings saved»).
 cambiar su configuración. Los 5 del backend están en verde; a los 5 del
 frontend les falla E2E, abiertos antes del arreglo de la prueba de «Pagado
 hasta» (#814): hay que actualizarlos contra `main` y revisarlos uno por uno.
+
+## También el 10/12: avisos de caída y dominio de la API
+
+- UptimeRobot vigilaba sólo `staffya-backend.onrender.com/health`. Se
+  sumaron dos monitores (`api.oido.com.ar/health` y `www.oido.com.ar`), los
+  dos en verde tras el primer chequeo. Antes se comprobó que ambas
+  direcciones responden 200 a `HEAD`, que es lo que usa UptimeRobot.
+- Dominio de la API en Render («Waiting for DNS»): el registro es el
+  correcto; lo que impide verificar es el proxy de Cloudflare. Queda en el
+  tablero como recomendación de no tocarlo antes de abrir.
+
