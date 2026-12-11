@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { blockExternalHosts, injectSession, mockEmptyNotifications } from "./mocks";
+import { blockExternalHosts, conSesionEnCookie, injectSession, mockEmptyNotifications } from "./mocks";
 
 /**
  * «Volver a admin» desde el chat estando en «Ver como»: al cambiar la sesión,
@@ -31,7 +31,6 @@ const TRABAJADOR = {
   is_active: true,
   is_verified: true,
 };
-const TOKEN_ADMIN = "e2e-fake-access-token";
 const TOKEN_IMPERSONADO = "e2e-impersonated-token";
 
 test("volver a admin desde un chat no pide la conversación con la sesión de la admin", async ({ page }) => {
@@ -39,11 +38,12 @@ test("volver a admin desde un chat no pide la conversación con la sesión de la
   await blockExternalHosts(page);
   await mockEmptyNotifications(page);
 
-  const pedidosDeChat: { url: string; auth: string }[] = [];
+  // `deLaAdmin`: el pedido salió con la sesión de la admin (la de las cookies).
+  const pedidosDeChat: { url: string; deLaAdmin: boolean }[] = [];
   page.on("request", (req) => {
     const u = new URL(req.url());
     if (u.pathname.startsWith("/api/v1/chats")) {
-      pedidosDeChat.push({ url: u.pathname, auth: req.headers()["authorization"] ?? "" });
+      pedidosDeChat.push({ url: u.pathname, deLaAdmin: conSesionEnCookie(req.headers()) });
     }
   });
 
@@ -76,7 +76,7 @@ test("volver a admin desde un chat no pide la conversación con la sesión de la
     )
   );
   await page.route("**/api/v1/chats/shift-9/messages", (r) =>
-    r.request().headers()["authorization"] === `Bearer ${TOKEN_ADMIN}`
+    conSesionEnCookie(r.request().headers())
       ? r.fulfill(json({ detail: "Chat no encontrado" }, 404))
       : r.fulfill(json([]))
   );
@@ -98,6 +98,6 @@ test("volver a admin desde un chat no pide la conversación con la sesión de la
   await expect(page).toHaveURL(/\/admin/);
   await page.waitForTimeout(800);
 
-  const conSesionAdmin = pedidosDeChat.slice(antes).filter((p) => p.auth === `Bearer ${TOKEN_ADMIN}`);
+  const conSesionAdmin = pedidosDeChat.slice(antes).filter((p) => p.deLaAdmin);
   expect(conSesionAdmin).toEqual([]);
 });

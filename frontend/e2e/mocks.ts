@@ -6,13 +6,14 @@ import { Page } from "@playwright/test";
  * en más de un spec (sesión en localStorage, hosts externos, notificaciones).
  */
 
-// Claves EXACTAS que usa frontend/lib/auth-context.tsx para persistir la
-// sesión. Si cambian ahí, hay que actualizarlas acá.
+// Claves EXACTAS que usa frontend/lib/auth-context.tsx para la sesión. Si
+// cambian ahí, hay que actualizarlas acá.
+// Donde las versiones anteriores de la app guardaban el token de acceso. La
+// app ya no lo escribe (ADR-0035: la sesión vive en cookies que la página no
+// puede leer); los specs la usan para comprobar que quede vacía.
 export const TOKEN_KEY = "staffya_token";
-// TECH_DEBT.md S1: el refresh token real ya no vive en localStorage (viaja
-// como cookie httpOnly) — esta es sólo la marca liviana que le dice al
-// frontend que vale la pena intentar `/auth/refresh` si el access token
-// vence, sin exponer ningún secreto.
+// La marca liviana, sin secreto, que le dice al frontend que hay una sesión
+// por la que vale la pena preguntar al abrir la app.
 export const HAS_SESSION_KEY = "staffya_has_session";
 // Hay dos claves más, que escribe y limpia `auth-context.tsx` para las
 // otras pestañas y que los specs no necesitan inyectar:
@@ -34,15 +35,34 @@ export const HAS_SESSION_KEY = "staffya_has_session";
 // ejercitar el flujo real.
 export const GUIDED_TOUR_KEYS = ["staffya_tour_worker_feed", "staffya_tour_employer_panel"];
 
-/** Inyecta una sesión ya logueada en localStorage antes de la primera carga. */
+/** Deja dicho que hay una sesión abierta antes de la primera carga. La sesión
+ * en sí (las cookies) no existe en los specs: la API está mockeada y contesta
+ * `/auth/me` sin mirarla. */
 export async function injectSession(page: Page) {
   await page.addInitScript(
-    ({ tokenKey, hasSessionKey, tourKeys }) => {
-      window.localStorage.setItem(tokenKey, "e2e-fake-access-token");
+    ({ hasSessionKey, tourKeys }) => {
       window.localStorage.setItem(hasSessionKey, "1");
       for (const key of tourKeys) window.localStorage.setItem(key, "1");
     },
-    { tokenKey: TOKEN_KEY, hasSessionKey: HAS_SESSION_KEY, tourKeys: GUIDED_TOUR_KEYS }
+    { hasSessionKey: HAS_SESSION_KEY, tourKeys: GUIDED_TOUR_KEYS }
+  );
+}
+
+/** ¿El pedido sale con la sesión en cookie de la pestaña? Lleva la marca de la
+ * app y ningún `Authorization` (ese header es sólo de «Ver como»). */
+export function conSesionEnCookie(headers: Record<string, string>): boolean {
+  return headers["x-oido-app"] !== undefined && headers["authorization"] === undefined;
+}
+
+/** El pase de un solo uso con el que la app abre los WebSocket (avisos, chat):
+ * sin este mock el socket no llega a conectarse. */
+export async function mockWsTicket(page: Page) {
+  await page.route("**/api/v1/auth/ws-ticket", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ ticket: "e2e-pase-de-socket", expires_in: 30 }),
+    })
   );
 }
 

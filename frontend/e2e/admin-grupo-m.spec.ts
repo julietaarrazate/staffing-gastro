@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import {
   blockExternalHosts,
+  conSesionEnCookie,
   injectSession,
   mockEmptyNotifications,
   skipSplash,
@@ -14,7 +15,6 @@ import {
 // Ids con forma de UUID generados en tiempo de ejecución (sin literales: gitleaks).
 const ADMIN_ID = crypto.randomUUID();
 const WORKER_ID = crypto.randomUUID();
-const ADMIN_TOKEN = "e2e-fake-access-token";
 
 const ADMIN = {
   id: ADMIN_ID,
@@ -87,10 +87,11 @@ test("«Ver como»: el cartel muestra el nombre en un celular y al recargar en u
     await new Promise((r) => setTimeout(r, 600));
     return route.fulfill(json({ access_token: "e2e-impersonated-token", user: WORKER_VIEW }));
   });
-  // Con el token de la admin, los endpoints del trabajador contestan 403 (como
-  // el backend real): si la pantalla pidiera con él, se vería el error.
+  // Con la sesión de la admin (la de las cookies; «Ver como» va en
+  // `Authorization`), los endpoints del trabajador contestan 403 (como el
+  // backend real): si la pantalla pidiera con ella, se vería el error.
   const asWorker = (body: unknown) => (route: import("@playwright/test").Route) =>
-    route.request().headers()["authorization"] === `Bearer ${ADMIN_TOKEN}`
+    conSesionEnCookie(route.request().headers())
       ? route.fulfill({
           status: 403,
           contentType: "application/json",
@@ -101,12 +102,12 @@ test("«Ver como»: el cartel muestra el nombre en un celular y al recargar en u
   await page.route("**/api/v1/saved-shifts", asWorker([]));
   await page.route("**/api/v1/applications/mine", asWorker([]));
 
-  // Pedidos con el token de la admin a algo que no sea sesión: no debería haber.
+  // Pedidos con la sesión de la admin a algo que no sea sesión: no debería haber.
   const withAdminToken: string[] = [];
   page.on("request", (req) => {
     const url = req.url();
     if (
-      req.headers()["authorization"] === `Bearer ${ADMIN_TOKEN}` &&
+      conSesionEnCookie(req.headers()) &&
       url.includes("/api/v1/") &&
       !/\/api\/v1\/(auth\/|admin\/users\/[^/]+\/impersonate)/.test(url)
     ) {
@@ -200,7 +201,6 @@ test("«Ver como»: con el servidor dormido al recargar, si se cierra la sesión
   // Otra pestaña cierra la sesión: se borra la marca de sesión.
   await page.evaluate(() => {
     localStorage.removeItem("staffya_has_session");
-    localStorage.removeItem("staffya_token");
     window.dispatchEvent(new StorageEvent("storage", { key: null, storageArea: localStorage }));
   });
   await expect(page).toHaveURL(/\/(login|$)/, { timeout: 10_000 });

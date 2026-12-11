@@ -1,6 +1,7 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
 import {
   blockExternalHosts,
+  HAS_SESSION_KEY,
   injectSession,
   mockEmptyNotifications,
   skipSplash,
@@ -90,7 +91,7 @@ test.describe("login de la admin con la verificación activa", () => {
     await fillLogin(page);
     await expect(page.getByRole("heading", { name: "Verificación en dos pasos" })).toBeVisible();
     // Sin sesión todavía.
-    expect(await page.evaluate((k) => localStorage.getItem(k), TOKEN_KEY)).toBeNull();
+    expect(await page.evaluate((k) => localStorage.getItem(k), HAS_SESSION_KEY)).toBeNull();
 
     const field = page.getByLabel("Código de la app");
     await field.fill("13579a");
@@ -102,9 +103,9 @@ test.describe("login de la admin con la verificación activa", () => {
     await page.getByLabel("Código de la app").fill("246810");
     await page.getByRole("button", { name: "Verificar" }).click();
     await expect(page).not.toHaveURL(/\/login/);
-    expect(await page.evaluate((k) => localStorage.getItem(k), TOKEN_KEY)).toBe(
-      "token-verificado"
-    );
+    // La sesión quedó abierta y el token no se guarda en la página (ADR-0035).
+    expect(await page.evaluate((k) => localStorage.getItem(k), HAS_SESSION_KEY)).toBe("1");
+    expect(await page.evaluate((k) => localStorage.getItem(k), TOKEN_KEY)).toBeNull();
     expect(sent).toEqual(["desafio-1:135790", "desafio-1:246810"]);
   });
 
@@ -230,7 +231,8 @@ test("una admin sin la verificación va al alta, la activa y guarda los códigos
   await page.getByRole("button", { name: "Activar", exact: true }).click();
   await expect(page.getByText("Listo: la verificación está activa")).toBeVisible();
   for (const code of RECOVERY) await expect(page.getByText(code)).toBeVisible();
-  expect(await page.evaluate((k) => localStorage.getItem(k), TOKEN_KEY)).toBe("token-verificado");
+  expect(await page.evaluate((k) => localStorage.getItem(k), HAS_SESSION_KEY)).toBe("1");
+  expect(await page.evaluate((k) => localStorage.getItem(k), TOKEN_KEY)).toBeNull();
 
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Descargar" }).click();

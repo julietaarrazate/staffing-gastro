@@ -161,14 +161,18 @@ await step("login por la UI → /feed con turnos demo", async () => {
   return `aterrizó en ${new URL(landed).pathname}`;
 });
 
-await step("cookie del refresh (Secure + SameSite=None) funciona sobre http://localhost", async () => {
+await step("las cookies de la sesión (HttpOnly + Secure + SameSite=Lax) funcionan sobre http://localhost", async () => {
   const { page, context } = trabajador;
   const cookies = await context.cookies(`${BACKEND}/api/v1/auth/refresh`);
-  const refresh = cookies.find((c) => c.name === "staffya_refresh");
-  assert(refresh, "el navegador no guardó la cookie staffya_refresh");
-  assert(refresh.secure && refresh.httpOnly && refresh.sameSite === "None", `atributos: ${JSON.stringify({ secure: refresh.secure, httpOnly: refresh.httpOnly, sameSite: refresh.sameSite })}`);
-  // Sin access token y con la marca de sesión: la app tiene que renovarse sola con la cookie.
-  await page.evaluate(() => window.localStorage.removeItem("staffya_token"));
+  for (const nombre of ["staffya_refresh", "staffya_access"]) {
+    const cookie = cookies.find((c) => c.name === nombre);
+    assert(cookie, `el navegador no guardó la cookie ${nombre}`);
+    assert(cookie.secure && cookie.httpOnly && cookie.sameSite === "Lax", `${nombre}: ${JSON.stringify({ secure: cookie.secure, httpOnly: cookie.httpOnly, sameSite: cookie.sameSite })}`);
+  }
+  // La app no guarda el token en la página (ADR-0035).
+  assert((await page.evaluate(() => window.localStorage.getItem("staffya_token"))) === null, "quedó un token en localStorage");
+  // Sin la cookie de acceso (vencida) y con la de renovación: la app tiene que renovarse sola.
+  await context.clearCookies({ name: "staffya_access" });
   const refreshed = page.waitForResponse((r) => r.url().endsWith("/auth/refresh") && r.request().method() === "POST", { timeout: 20000 });
   await page.reload();
   const response = await refreshed;

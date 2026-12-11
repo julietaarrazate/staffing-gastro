@@ -138,6 +138,15 @@ toda vista previa y el sitemap apuntaban ahí.
    mientras corría», volver a correr el script lo resuelve. Detalle en el
    ADR-0021.
 
+   **Mirado el 2026-12-11 en la base de producción** (sólo conteos, con el
+   mismo criterio que usan los scripts): 0 perfiles con un CV sin proteger
+   (ningún perfil tiene CV cargado) y 0 documentos de identidad sin proteger
+   (hay 2 filas en total). Lo que la base no dice es qué archivos sueltos
+   quedaron en Cloudinary (CV cambiados o sacados antes, subidas que nunca
+   se guardaron): para eso siguen haciendo falta los dos scripts. Para la
+   prueba de abajo hay que subir antes un CV de prueba, porque no hay
+   ninguno.
+
    **Prueba obligatoria en producción después del paso 3: PRI-03 no se da
    por cerrado sin ella** (desde la sesión no se pudo abrir Cloudinary).
    Abrir un CV en PDF y uno en foto con «Ver CV» (tienen que verse en el

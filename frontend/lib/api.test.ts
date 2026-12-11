@@ -7,10 +7,21 @@ import {
   isTransientFailure,
   NetworkError,
   parseErrorDetail,
-  renewSessionToken,
-  resolveToken,
+  nuevaSesionEnCookie,
+  pedirPaseDeSocket,
+  SESSION_ACCOUNT_MISMATCH_CODE,
+  SESSION_EXPIRED_CODE,
+  SESSION_EXPIRED_MESSAGE,
+  setAccountMismatchHandler,
+  setSessionAccount,
+  setTermsRequiredHandler,
   setTwoFactorGateHandler,
   setUnauthorizedHandler,
+  TERMS_REQUIRED_CODE,
+  ACCOUNT_HEADER,
+  APP_HEADER,
+  boundSessionToken,
+  sesionFrenadaPorTerminos,
 } from "@/lib/api";
 
 function jsonResponse(status: number, body: unknown = {}) {
@@ -20,118 +31,419 @@ function jsonResponse(status: number, body: unknown = {}) {
   });
 }
 
-function authHeaderOf(call: unknown[]): string | undefined {
-  const init = call[1] as RequestInit;
-  return (init.headers as Record<string, string>).Authorization;
+const fail = (p: Promise<unknown>) =>
+  p.then(
+    () => {
+      throw new Error("tenía que fallar");
+    },
+    (e: unknown) => e as ApiError
+  );
+
+function headersOf(call: unknown[]): Record<string, string> {
+  return (call[1] as RequestInit).headers as Record<string, string>;
 }
 
 describe("token de la sesión", () => {
   const fetchMock = vi.fn();
+  let sesion: string;
 
   beforeEach(() => {
     vi.stubGlobal("fetch", fetchMock);
     fetchMock.mockReset();
-    bindSessionToken("sesion");
+    sesion = nuevaSesionEnCookie();
+    bindSessionToken(sesion);
     setUnauthorizedHandler(null);
+    setAccountMismatchHandler(null);
+    setTermsRequiredHandler(null);
+    setTwoFactorGateHandler(null);
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
     bindSessionToken(null);
     setUnauthorizedHandler(null);
+    setAccountMismatchHandler(null);
+    setTermsRequiredHandler(null);
+    setTwoFactorGateHandler(null);
   });
 
-  it("una pantalla que pasa el token de la sesión sale con el renovado", async () => {
-    renewSessionToken("renovado");
-    fetchMock.mockResolvedValue(jsonResponse(200, { ok: true }));
+  it("un pedido de la sesión en cookie sale sin Authorization y con la marca de la app", async () => {
+    fetchMock.mockImplementation(async () => jsonResponse(200, { ok: true }));
 
-    await api.get("/x", "sesion");
+    await api.get("/x", sesion);
 
-    expect(authHeaderOf(fetchMock.mock.calls[0])).toBe("Bearer renovado");
+    const headers = headersOf(fetchMock.mock.calls[0]);
+    expect(headers.Authorization).toBeUndefined();
+    expect(headers[APP_HEADER]).toBe("1");
+    expect(headers[ACCOUNT_HEADER]).toBeUndefined();
+    expect((fetchMock.mock.calls[0][1] as RequestInit).credentials).toBe("include");
   });
 
-  it("un token que no es el de la sesión sale tal cual", async () => {
-    renewSessionToken("renovado");
-    fetchMock.mockResolvedValue(jsonResponse(200));
+  it("después de setSessionAccount el pedido dice de qué cuenta es la sesión", async () => {
+    fetchMock.mockImplementation(async () => jsonResponse(200));
+
+    setSessionAccount("cuenta-1");
+    await api.get("/x", sesion);
+
+    const headers = headersOf(fetchMock.mock.calls[0]);
+    expect(headers[ACCOUNT_HEADER]).toBe("cuenta-1");
+    expect(headers[APP_HEADER]).toBe("1");
+    expect(headers.Authorization).toBeUndefined();
+  });
+
+  it("el identificador de una sesión anterior no sale: 401 session_expired sin llamar a fetch", async () => {
+    const vieja = sesion;
+    bindSessionToken(nuevaSesionEnCookie());
+
+    const err = await fail(api.get("/x", vieja));
+
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err.status).toBe(401);
+    expect(err.code).toBe(SESSION_EXPIRED_CODE);
+    expect(err.message).toBe(SESSION_EXPIRED_MESSAGE);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("sin sesión enlazada, el identificador de una sesión tampoco sale", async () => {
+    bindSessionToken(null);
+
+    const err = await fail(api.get("/x", sesion));
+
+    expect(err.code).toBe(SESSION_EXPIRED_CODE);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("un token común sale en Authorization, sin marca ni cuenta", async () => {
+    fetchMock.mockImplementation(async () => jsonResponse(200));
+    setSessionAccount("cuenta-1");
 
     await api.get("/auth/me", "recien-logueado");
 
-    expect(authHeaderOf(fetchMock.mock.calls[0])).toBe("Bearer recien-logueado");
+    const headers = headersOf(fetchMock.mock.calls[0]);
+    expect(headers.Authorization).toBe("Bearer recien-logueado");
+    expect(headers[APP_HEADER]).toBeUndefined();
+    expect(headers[ACCOUNT_HEADER]).toBeUndefined();
   });
 
-  it("resolveToken sirve al WebSocket el mismo token que a las requests", () => {
-    renewSessionToken("renovado");
-    expect(resolveToken("sesion")).toBe("renovado");
-    expect(resolveToken("otro")).toBe("otro");
-    expect(resolveToken(null)).toBeNull();
+  it("sin token: sólo /auth/refresh y /auth/logout llevan la marca de la app", async () => {
+    fetchMock.mockImplementation(async () => jsonResponse(200));
+
+    await api.post("/auth/refresh");
+    await api.post("/auth/logout");
+    await api.post("/auth/login", { email: "a@b.com", password: "x" });
+    await api.get("/publico");
+
+    const [refresh, logout, login, publico] = fetchMock.mock.calls.map(headersOf);
+    expect(refresh[APP_HEADER]).toBe("1");
+    expect(logout[APP_HEADER]).toBe("1");
+    expect(login[APP_HEADER]).toBeUndefined();
+    expect(publico[APP_HEADER]).toBeUndefined();
+    for (const h of [refresh, logout, login, publico]) {
+      expect(h.Authorization).toBeUndefined();
+      expect(h[ACCOUNT_HEADER]).toBeUndefined();
+    }
   });
 
-  it("ante un 401 renueva una vez y reintenta", async () => {
-    const renew = vi.fn(async () => {
-      renewSessionToken("nuevo");
-      return "nuevo";
-    });
+  it("tras bindSessionToken(null) la cuenta recordada se olvida", async () => {
+    fetchMock.mockImplementation(async () => jsonResponse(200));
+    setSessionAccount("cuenta-1");
+    bindSessionToken(null);
+
+    const otra = nuevaSesionEnCookie();
+    bindSessionToken(otra);
+    await api.get("/x", otra);
+    expect(headersOf(fetchMock.mock.calls[0])[ACCOUNT_HEADER]).toBeUndefined();
+
+    // Y la misma sesión, vuelta a enlazar, tampoco la recuerda.
+    bindSessionToken(null);
+    bindSessionToken(sesion);
+    await api.get("/x", sesion);
+    expect(headersOf(fetchMock.mock.calls[1])[ACCOUNT_HEADER]).toBeUndefined();
+  });
+
+  it("setSessionAccount no hace nada con «Ver como» en curso", async () => {
+    fetchMock.mockImplementation(async () => jsonResponse(200));
+    bindSessionToken("token-impersonado");
+    setSessionAccount("cuenta-vista");
+
+    await api.get("/x", "token-impersonado");
+    bindSessionToken(sesion);
+    await api.get("/x", sesion);
+
+    expect(headersOf(fetchMock.mock.calls[0])[ACCOUNT_HEADER]).toBeUndefined();
+    expect(headersOf(fetchMock.mock.calls[1])[ACCOUNT_HEADER]).toBeUndefined();
+  });
+
+  it("boundSessionToken devuelve la sesión enlazada", () => {
+    expect(boundSessionToken()).toBe(sesion);
+    bindSessionToken(null);
+    expect(boundSessionToken()).toBeNull();
+  });
+
+  it("ante un 401 renueva una vez y reintenta con el mismo identificador", async () => {
+    const renew = vi.fn(async () => true);
     setUnauthorizedHandler(renew);
     fetchMock
       .mockResolvedValueOnce(jsonResponse(401, { detail: "Not authenticated" }))
       .mockResolvedValueOnce(jsonResponse(200, { ok: true }));
 
-    const result = await api.get<{ ok: boolean }>("/x", "sesion");
+    const result = await api.get<{ ok: boolean }>("/x", sesion);
 
     expect(result).toEqual({ ok: true });
     expect(renew).toHaveBeenCalledTimes(1);
-    expect(authHeaderOf(fetchMock.mock.calls[1])).toBe("Bearer nuevo");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const reintento = headersOf(fetchMock.mock.calls[1]);
+    expect(reintento.Authorization).toBeUndefined();
+    expect(reintento[APP_HEADER]).toBe("1");
   });
 
   it("varias requests con 401 a la vez comparten una sola renovación", async () => {
-    let resolveRenew: (token: string) => void = () => {};
+    let resolveRenew: (ok: boolean) => void = () => {};
     const renew = vi.fn(
       () =>
-        new Promise<string | null>((resolve) => {
-          resolveRenew = (token) => {
-            renewSessionToken(token);
-            resolve(token);
-          };
+        new Promise<boolean>((resolve) => {
+          resolveRenew = resolve;
         })
     );
     setUnauthorizedHandler(renew);
-    fetchMock.mockImplementation(async (_url, init: RequestInit) =>
-      (init.headers as Record<string, string>).Authorization === "Bearer nuevo"
-        ? jsonResponse(200)
-        : jsonResponse(401)
-    );
+    let renovada = false;
+    fetchMock.mockImplementation(async () => (renovada ? jsonResponse(200) : jsonResponse(401)));
 
-    const pending = Promise.all([api.get("/a", "sesion"), api.get("/b", "sesion")]);
+    const pending = Promise.all([api.get("/a", sesion), api.get("/b", sesion)]);
     await vi.waitFor(() => expect(renew).toHaveBeenCalled());
-    resolveRenew("nuevo");
+    renovada = true;
+    resolveRenew(true);
     await pending;
 
     expect(renew).toHaveBeenCalledTimes(1);
   });
 
-  it("si no se puede renovar, el 401 llega a la pantalla", async () => {
-    setUnauthorizedHandler(async () => null);
-    fetchMock.mockResolvedValue(jsonResponse(401, { detail: "Not authenticated" }));
+  it("si la sesión terminó (renovación en false), la pantalla recibe 401 session_expired", async () => {
+    setUnauthorizedHandler(async () => false);
+    fetchMock.mockImplementation(async () => jsonResponse(401, { detail: "Not authenticated" }));
 
-    await expect(api.get("/x", "sesion")).rejects.toBeInstanceOf(ApiError);
+    const err = await fail(api.get("/x", sesion));
+
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err.status).toBe(401);
+    expect(err.code).toBe(SESSION_EXPIRED_CODE);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("no reintenta en bucle si el token renovado también da 401", async () => {
-    setUnauthorizedHandler(async () => "nuevo");
-    fetchMock.mockResolvedValue(jsonResponse(401));
+  it("no reintenta en bucle si tras renovar también da 401", async () => {
+    setUnauthorizedHandler(async () => true);
+    fetchMock.mockImplementation(async () => jsonResponse(401));
 
-    await expect(api.get("/x", "sesion")).rejects.toBeInstanceOf(ApiError);
+    await expect(api.get("/x", sesion)).rejects.toBeInstanceOf(ApiError);
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("un 401 con un token ajeno no dispara la renovación", async () => {
-    const renew = vi.fn(async () => "nuevo");
+    const renew = vi.fn(async () => true);
     setUnauthorizedHandler(renew);
-    fetchMock.mockResolvedValue(jsonResponse(401));
+    fetchMock.mockImplementation(async () => jsonResponse(401));
 
     await expect(api.get("/x", "otro")).rejects.toBeInstanceOf(ApiError);
     expect(renew).not.toHaveBeenCalled();
+  });
+
+  it("session_account_mismatch en un pedido de la sesión en curso avisa al manejador", async () => {
+    const mismatch = vi.fn();
+    setAccountMismatchHandler(mismatch);
+    fetchMock.mockResolvedValue(
+      jsonResponse(409, { detail: { code: SESSION_ACCOUNT_MISMATCH_CODE, message: "Otra cuenta" } })
+    );
+
+    const err = await fail(api.get("/x", sesion));
+
+    expect(err.status).toBe(409);
+    expect(err.code).toBe(SESSION_ACCOUNT_MISMATCH_CODE);
+    expect(mismatch).toHaveBeenCalledTimes(1);
+  });
+
+  it("session_account_mismatch de un pedido que ya no es de la sesión en curso no avisa", async () => {
+    const mismatch = vi.fn();
+    setAccountMismatchHandler(mismatch);
+    let soltar: () => void = () => {};
+    fetchMock.mockImplementation(
+      () =>
+        new Promise<Response>((resolve) => {
+          soltar = () =>
+            resolve(
+              jsonResponse(409, { detail: { code: SESSION_ACCOUNT_MISMATCH_CODE, message: "x" } })
+            );
+        })
+    );
+
+    const pendiente = fail(api.get("/x", sesion));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    bindSessionToken(nuevaSesionEnCookie());
+    soltar();
+    const err = await pendiente;
+
+    expect(err.status).toBe(409);
+    expect(mismatch).not.toHaveBeenCalled();
+  });
+
+  it("session_account_mismatch con un token común tampoco avisa", async () => {
+    const mismatch = vi.fn();
+    setAccountMismatchHandler(mismatch);
+    fetchMock.mockResolvedValue(
+      jsonResponse(409, { detail: { code: SESSION_ACCOUNT_MISMATCH_CODE, message: "x" } })
+    );
+
+    await fail(api.get("/x", "tok"));
+
+    expect(mismatch).not.toHaveBeenCalled();
+  });
+
+  it("un 409 con otro código no avisa al manejador de cuenta", async () => {
+    const mismatch = vi.fn();
+    setAccountMismatchHandler(mismatch);
+    fetchMock.mockImplementation(async () => jsonResponse(409, { detail: { code: "otro", message: "x" } }));
+
+    await fail(api.get("/x", sesion));
+
+    expect(mismatch).not.toHaveBeenCalled();
+  });
+
+  it("un 403 terms_acceptance_required avisa al manejador de Términos y llega a la pantalla", async () => {
+    const terms = vi.fn();
+    setTermsRequiredHandler(terms);
+    fetchMock.mockResolvedValue(
+      jsonResponse(403, { detail: { code: TERMS_REQUIRED_CODE, message: "Aceptá los Términos" } })
+    );
+
+    expect(sesionFrenadaPorTerminos()).toBe(false);
+    const err = await fail(api.get("/x", sesion));
+
+    expect(err.status).toBe(403);
+    expect(err.code).toBe(TERMS_REQUIRED_CODE);
+    expect(terms).toHaveBeenCalledTimes(1);
+    expect(sesionFrenadaPorTerminos()).toBe(true);
+    bindSessionToken(nuevaSesionEnCookie());
+    expect(sesionFrenadaPorTerminos()).toBe(false);
+  });
+
+  it("el 403 de Términos se anota aunque no haya manejador registrado", async () => {
+    fetchMock.mockImplementation(async () =>
+      jsonResponse(403, { detail: { code: TERMS_REQUIRED_CODE, message: "x" } })
+    );
+
+    await fail(api.get("/x", sesion));
+
+    expect(sesionFrenadaPorTerminos()).toBe(true);
+  });
+
+  it("un 403 de Términos de un pedido que ya no es de la sesión en curso no frena ni avisa", async () => {
+    const terms = vi.fn();
+    setTermsRequiredHandler(terms);
+    let soltar: () => void = () => {};
+    fetchMock.mockImplementation(
+      () =>
+        new Promise<Response>((resolve) => {
+          soltar = () =>
+            resolve(jsonResponse(403, { detail: { code: TERMS_REQUIRED_CODE, message: "x" } }));
+        })
+    );
+
+    const pendiente = fail(api.get("/x", sesion));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    // La sesión cambia de manos mientras el pedido sigue en vuelo.
+    bindSessionToken(nuevaSesionEnCookie());
+    soltar();
+    const err = await pendiente;
+
+    expect(err.status).toBe(403);
+    expect(err.code).toBe(TERMS_REQUIRED_CODE);
+    expect(terms).not.toHaveBeenCalled();
+    expect(sesionFrenadaPorTerminos()).toBe(false);
+  });
+
+  it("un 403 con otro código no avisa al manejador de Términos", async () => {
+    const terms = vi.fn();
+    setTermsRequiredHandler(terms);
+    fetchMock.mockImplementation(async () => jsonResponse(403, { detail: { code: "otro", message: "x" } }));
+
+    await fail(api.get("/x", sesion));
+
+    expect(terms).not.toHaveBeenCalled();
+  });
+
+  it("pedirPaseDeSocket hace POST a /auth/ws-ticket con la sesión en cookie y devuelve el ticket", async () => {
+    fetchMock.mockImplementation(async () => jsonResponse(200, { ticket: "pase-1" }));
+    setSessionAccount("cuenta-1");
+
+    const ticket = await pedirPaseDeSocket(sesion);
+
+    expect(ticket).toBe("pase-1");
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url.endsWith("/auth/ws-ticket")).toBe(true);
+    expect(init.method).toBe("POST");
+    const headers = headersOf(fetchMock.mock.calls[0]);
+    expect(headers.Authorization).toBeUndefined();
+    expect(headers[APP_HEADER]).toBe("1");
+    expect(headers[ACCOUNT_HEADER]).toBe("cuenta-1");
+  });
+
+  it("pedirPaseDeSocket con un token común lo manda en Authorization", async () => {
+    fetchMock.mockImplementation(async () => jsonResponse(200, { ticket: "pase-2" }));
+
+    await pedirPaseDeSocket("token-impersonado");
+
+    expect(headersOf(fetchMock.mock.calls[0]).Authorization).toBe("Bearer token-impersonado");
+  });
+
+  it("un 403 de dos pasos al pedir el pase no avisa al candado, y el error llega igual", async () => {
+    const gate = vi.fn();
+    setTwoFactorGateHandler(gate);
+    fetchMock.mockResolvedValue(
+      jsonResponse(403, { detail: { code: "two_factor_required", message: "Volvé a ingresar" } })
+    );
+
+    const err = await fail(pedirPaseDeSocket(sesion));
+
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err.code).toBe("two_factor_required");
+    expect(gate).not.toHaveBeenCalled();
+  });
+
+  it("el pedido del pase sale con tope: si el servidor no contesta en 12 s, se corta con un error de conexión", async () => {
+    vi.useFakeTimers();
+    try {
+      fetchMock.mockImplementation(
+        (_url: string, init: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            init.signal?.addEventListener("abort", () =>
+              reject(new DOMException("aborted", "AbortError"))
+            );
+          })
+      );
+
+      const resultado = fail(pedirPaseDeSocket(sesion));
+      await vi.advanceTimersByTimeAsync(11_999);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      let terminado = false;
+      void resultado.then(() => (terminado = true));
+      await Promise.resolve();
+      expect(terminado).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(1);
+      const err = await resultado;
+      expect(err).toBeInstanceOf(NetworkError);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("si el pase da 401, renueva la sesión y lo vuelve a pedir", async () => {
+    setUnauthorizedHandler(async () => true);
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(401))
+      .mockResolvedValueOnce(jsonResponse(200, { ticket: "pase-3" }));
+
+    expect(await pedirPaseDeSocket(sesion)).toBe("pase-3");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -333,14 +645,6 @@ describe("errores con código (verificación en dos pasos, ADR-0023)", () => {
     expect(gate).not.toHaveBeenCalled();
   });
 });
-
-const fail = (p: Promise<unknown>) =>
-  p.then(
-    () => {
-      throw new Error("tenía que fallar");
-    },
-    (e: unknown) => e as ApiError
-  );
 
 describe("errores del servidor y sin conexión (U113, U144)", () => {
   const fetchMock = vi.fn();

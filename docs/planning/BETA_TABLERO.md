@@ -1027,8 +1027,8 @@ porque el servidor y la app se publican por separado.
 
 | PR | Qué | Estado |
 |---|---|---|
-| 1 | Servidor, compatible con lo viejo y lo nuevo: las dos cookies, la marca de la app y el origen, el pase de un solo uso del chat, el freno de términos ([historial](../historial/2026-12-08-sesion-en-cookies-servidor.md)) | 🔵 PR #798, en borrador hasta el «sí» |
-| 2 | App: deja de guardar y de mandar el pase corto, manda la marca y la cuenta, abre el chat con el pase, y recarga las pantallas al aceptar los términos | ⚪ |
+| 1 | Servidor, compatible con lo viejo y lo nuevo: las dos cookies, la marca de la app y el origen, el pase de un solo uso del chat, el freno de términos ([historial](../historial/2026-12-08-sesion-en-cookies-servidor.md)) | ✅ #798, publicado el 2026-12-09 |
+| 2 | App: deja de guardar y de mandar el pase corto, manda la marca y la cuenta, abre el chat con el pase, y recarga las pantallas al aceptar los términos ([historial](../historial/2026-12-11-sesion-en-cookies-app.md)) | 🔵 PR #820, espera el «sí» de Julieta |
 | 3 | Servidor, cierre: el pase corto deja de viajar en la respuesta, `?token=` deja de abrir el chat y se prende el freno de términos | ⚪ |
 
 - Red de seguridad: el ensayo general (`tools/e2e-local/ensayo/`) recorre el

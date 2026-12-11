@@ -1,5 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
-import { blockExternalHosts, GUIDED_TOUR_KEYS, mockEmptyNotifications, skipSplash } from "./mocks";
+import {
+  blockExternalHosts,
+  conSesionEnCookie,
+  GUIDED_TOUR_KEYS,
+  mockEmptyNotifications,
+  skipSplash,
+} from "./mocks";
 
 /**
  * Las notificaciones de un dispositivo son de la cuenta que tiene la sesión
@@ -52,7 +58,11 @@ const CANDADO_ALTA = {
 interface PushCall {
   /** "POST /push/subscribe" (el registro) o "POST /push/release" (la baja). */
   request: string;
+  /** Ningún pedido del push lleva un token: la sesión va en cookies. */
   authorization: string | undefined;
+  /** La cuenta que la pestaña dice ser (`X-Oido-Cuenta`), si el pedido salió
+   * con la sesión. */
+  cuenta: string | undefined;
   body: unknown;
 }
 
@@ -61,6 +71,7 @@ function bajaDe(email: Email): PushCall {
   return {
     request: "POST /push/release",
     authorization: undefined,
+    cuenta: undefined,
     body: { endpoint: ENDPOINT, auth: SUBSCRIPTION.keys.auth, user_id: CUENTAS[email].id },
   };
 }
@@ -68,7 +79,8 @@ function bajaDe(email: Email): PushCall {
 function altaDe(email: Email): PushCall {
   return {
     request: "POST /push/subscribe",
-    authorization: `Bearer ${CUENTAS[email].token}`,
+    authorization: undefined,
+    cuenta: CUENTAS[email].id,
     body: SUBSCRIPTION,
   };
 }
@@ -94,7 +106,10 @@ function usuario(email: Email) {
  * menos el ingreso y el alta. `bajaRetenida`: la baja no contesta hasta que
  * esa promesa se resuelva (una red trabada). `red.caida`: mientras sea
  * `true`, la baja no llega al servidor. `sesion.muerta`: el servidor ya no
- * reconoce ninguna sesión (venció o la revocaron). */
+ * reconoce ninguna sesión (venció o la revocaron).
+ *
+ * La sesión vive en una cookie que la página no ve: acá la hace `cookieDe`,
+ * la cuenta que ingresó última en este navegador. */
 async function mockBackend(
   page: Page,
   {
@@ -110,12 +125,14 @@ async function mockBackend(
   } = {}
 ): Promise<PushCall[]> {
   const pushCalls: PushCall[] = [];
+  let cookieDe: Email | null = null;
 
   // Lo que no importa para esta prueba (las pantallas a las que cae el
   // ingreso) contesta 404 en vez de salir a la red. El candado es sólo para
   // pedidos con sesión: lo público (la landing) nunca lo recibe.
   await page.route("**/api/v1/**", async (route) => {
-    const conSesion = (await route.request().headerValue("authorization")) != null;
+    const headers = route.request().headers();
+    const conSesion = headers["x-oido-app"] !== undefined || headers["authorization"] !== undefined;
     return route.fulfill(
       candado && conSesion ? json(CANDADO_ALTA, 403) : json({ detail: "sin mock" }, 404)
     );
@@ -136,13 +153,13 @@ async function mockBackend(
 
   await page.route("**/api/v1/auth/login", (route) => {
     const { email } = route.request().postDataJSON() as { email: Email };
+    cookieDe = email;
     return route.fulfill(json({ access_token: CUENTAS[email].token, token_type: "bearer" }));
   });
   await page.route("**/api/v1/auth/me", async (route) => {
-    const authorization = await route.request().headerValue("authorization");
-    const email = (Object.keys(CUENTAS) as Email[]).find(
-      (e) => authorization === `Bearer ${CUENTAS[e].token}`
-    );
+    // Como el servidor: la cookie sólo cuenta si el pedido trae la marca de
+    // la app y ningún `Authorization`.
+    const email = conSesionEnCookie(route.request().headers()) ? cookieDe : null;
     return email && !sesion.muerta
       ? route.fulfill(json(usuario(email)))
       : route.fulfill(json({ detail: "No autorizado" }, 401));
@@ -150,13 +167,17 @@ async function mockBackend(
   await page.route("**/api/v1/auth/refresh", (route) =>
     route.fulfill(json({ detail: "No autorizado" }, 401))
   );
-  await page.route("**/api/v1/auth/logout", (route) => route.fulfill({ status: 204 }));
+  await page.route("**/api/v1/auth/logout", (route) => {
+    cookieDe = null;
+    return route.fulfill({ status: 204 });
+  });
 
   await page.route("**/api/v1/push/subscribe", async (route) => {
     const request = route.request();
     pushCalls.push({
       request: `${request.method()} /push/subscribe`,
       authorization: (await request.headerValue("authorization")) ?? undefined,
+      cuenta: (await request.headerValue("x-oido-cuenta")) ?? undefined,
       body: request.postDataJSON(),
     });
     if (candado) return route.fulfill(json(CANDADO_ALTA, 403));
@@ -168,6 +189,7 @@ async function mockBackend(
     pushCalls.push({
       request: `${request.method()} /push/release`,
       authorization: (await request.headerValue("authorization")) ?? undefined,
+      cuenta: (await request.headerValue("x-oido-cuenta")) ?? undefined,
       body: request.postDataJSON(),
     });
     if (red.caida) return route.abort("internetdisconnected");

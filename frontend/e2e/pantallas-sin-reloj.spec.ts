@@ -1,6 +1,6 @@
 import { test, expect, type WebSocketRoute } from "@playwright/test";
 import { deContrato, fulfillContrato } from "./contrato";
-import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash } from "./mocks";
+import { blockExternalHosts, injectSession, mockEmptyNotifications, mockWsTicket, skipSplash } from "./mocks";
 
 /**
  * Pantallas con un estado que vence o se cierra (VIE-02, VIE-03): no se
@@ -22,6 +22,7 @@ async function setup(page: import("@playwright/test").Page) {
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
   const sockets: WebSocketRoute[] = [];
+  await mockWsTicket(page);
   await page.routeWebSocket(/\/notifications\/ws/, (ws) => {
     sockets.push(ws);
   });

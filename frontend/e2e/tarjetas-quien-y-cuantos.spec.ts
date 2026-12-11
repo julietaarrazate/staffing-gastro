@@ -1,6 +1,6 @@
 import { test, expect, type Page, type WebSocketRoute } from "@playwright/test";
 import { deContrato, fulfillContrato } from "./contrato";
-import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash } from "./mocks";
+import { blockExternalHosts, injectSession, mockEmptyNotifications, mockWsTicket, skipSplash } from "./mocks";
 
 /**
  * G19 (U065, U024, U025): las tarjetas dicen quién y cuántos.
@@ -38,6 +38,7 @@ async function setup(page: Page, role: "employer" | "worker") {
     fulfillContrato(route, role === "employer" ? "auth_me_employer" : "auth_me_worker")
   );
   const sockets: WebSocketRoute[] = [];
+  await mockWsTicket(page);
   await page.routeWebSocket(/\/notifications\/ws/, (ws) => {
     sockets.push(ws);
   });
