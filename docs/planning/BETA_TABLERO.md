@@ -830,8 +830,16 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
 - [ ] En Render, `api.oido.com.ar` figura «Waiting for DNS» y su certificado
   «Waiting for Verification» (visto el 2026-11-27 y de nuevo el 2026-12-10,
   sin cambios). La API responde bien por Cloudflare (`/health` 200 el
-  2026-12-10); falta confirmar que el certificado de origen no dependa de esa
-  verificación.
+  2026-12-10). Diagnóstico del 2026-12-10, mirando los dos paneles: el
+  `CNAME api → staffya-backend.onrender.com` es el que pide Render y los
+  registros CAA permiten a sus emisores; lo que le impide verificar es el
+  proxy de Cloudflare, que quedó prendido antes de que Render dijera
+  *Verified* (el orden de `DEPLOY.md` era al revés). Lleva así al menos desde
+  el 27/11 sin fallas. Arreglarlo exige sacar el proxy un rato, y en ese rato
+  la app no anda: sin el proxy no llega `X-Oido-Edge` y el backend responde
+  403. Decisión: no tocarlo antes de abrir; si algún día se hace, es un
+  corte planificado (vaciar `EDGE_SHARED_SECRET`, pasar a «DNS only»,
+  esperar *Verified* y el certificado, y volver atrás en orden inverso).
 - [x] Alertas de Dependabot activadas en el repositorio (2026-12-10; antes
   GitHub no avisaba de vulnerabilidades conocidas). Las actualizaciones
   automáticas de seguridad («Dependabot security updates») quedaron
