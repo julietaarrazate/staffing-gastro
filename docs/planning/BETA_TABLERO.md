@@ -847,10 +847,21 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
   PR (al marcarlo listo para revisión) y no se repiten sobre `main`; los
   cuatro controles de seguridad van en una sola máquina, siguen en cada
   subida y suman una corrida semanal; Dependabot agrupa las actualizaciones
-  de versión en un PR por área. Falta: pasar el repo a privado desde el
-  panel (lo hace Julieta), comprobar que Render y Cloudflare sigan
-  publicando, y medir el consumo real de la primera semana. Si no alcanza,
-  lo siguiente es acortar las pruebas (pytest en paralelo, E2E por área).
+  de versión en un PR por área (#816). Comprobado en ese PR: en borrador
+  corren sólo «Detectar cambios» y Seguridad (96 s en una máquina), y
+  marcarlo listo para revisión dispara la corrida completa. Comprobado en
+  Render (2026-12-11, sólo mirando): entra por su app de GitHub, ya lee
+  repos privados de la cuenta y `staffya-backend` despliega desde `main`,
+  así que privatizar no debería cortar los despliegues. **Orden decidido por
+  Julieta (2026-12-11): privatizar al final**, después de cerrar los
+  documentos y CV viejos (PRI-03), la seguridad del ingreso (PR 2 y PR 3),
+  los PR de Dependabot y la copia diaria, para que ese trabajo pesado corra
+  mientras las pruebas no gastan cupo. Falta: anotar el consumo de minutos
+  el día que se privatice, pasar a privado `staffing-gastro`,
+  `turnos-whatsapp`, `conciliacion-bancaria` y `laboratorio-rea` desde el
+  panel (lo hace Julieta), comprobar el primer despliegue de Render y de
+  Cloudflare, y medir la primera semana. Si no alcanza, lo siguiente es
+  acortar las pruebas (pytest en paralelo, E2E por área).
 - [x] Avisos de caída para el dominio de la API y para la web (2026-12-10):
   dos monitores nuevos en UptimeRobot, `https://api.oido.com.ar/health` y
   `https://www.oido.com.ar/`, además del de `onrender.com`, que no veía
