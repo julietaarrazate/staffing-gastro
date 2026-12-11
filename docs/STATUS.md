@@ -157,8 +157,8 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   la versión legal) y «Ver como» sólo para mirar, con registro de cada uso. Detalle en el tablero («Pasada por
   clase de error» y «Para la próxima sesión»). **Sigue, en una sesión
   nueva: P1 a P5** en el orden del tablero (antes de P3 y P4, la opinión de
-  la asesoría). Falta de Julieta, después del deploy del #669: los dos
-  scripts del CV y los documentos y la prueba de los 6 minutos
+  la asesoría). Los dos scripts del CV y los documentos se corrieron el
+  2026-12-11; falta de Julieta la prueba de los 6 minutos
   (`reference/PENDIENTE_OPERATIVO.md`, 5c). La próxima migración libre es
   la 0065. En paralelo, las
   etapas 4 (marca) y 5 (lista de salida: escrita en el tablero, lo de
