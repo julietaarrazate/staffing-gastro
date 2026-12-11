@@ -338,7 +338,7 @@ horaria.
 |---|---|---|---|
 | Datos de otra persona en la vista del trabajador | PRI-01 (la ausencia de quien tuvo el turno antes), PRI-05 (cuándo se le pagó a otra persona) | menor | ✅ #661 |
 | Pin desplazado del trabajador (se podía deshacer conociendo un punto real de la persona) | PRI-02 | grave | ✅ #665 |
-| CV del trabajador y documentos de identidad (archivos con acceso que no vencía) | PRI-03 | grave | ✅ #669; scripts corridos el 2026-12-11 (0 documentos y 0 CV por proteger, 2 archivos viejos borrados); **falta la prueba de los 6 minutos**, que hace Julieta (`PENDIENTE_OPERATIVO` 5c) |
+| CV del trabajador y documentos de identidad (archivos con acceso que no vencía) | PRI-03 | grave | ✅ #669; scripts corridos el 2026-12-11 (0 documentos y 0 CV por proteger, 2 archivos viejos borrados); **prueba de los 6 minutos aprobada el 2026-12-11** en producción (el link del CV venció a los 5 minutos; `PENDIENTE_OPERATIVO` 5c). Cerrado |
 | Renovación de la sesión sin ventana de gracia ni coordinación entre pestañas | CON-02, CON-03, SES-01 | grave | ✅ #668 |
 | Pedidos repetidos (idempotencia de las acciones del turno, duplicados que dan 500) | CON-01, CON-05, CON-12, CON-14 | menor | ✅ #667 |
 | Postulación con el estado viejo | VIE-01, CON-04, CON-11 | menor | ✅ #671 |
