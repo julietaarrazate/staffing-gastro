@@ -89,7 +89,7 @@ toda vista previa y el sitemap apuntaban ahí.
    Detalle en
    [`../adr/ADR-0021-documentos-de-identidad-privados.md`](../adr/ADR-0021-documentos-de-identidad-privados.md)
    ("Migración").
-5c. 🟠 **Documentos y CV ya subidos, a protegidos** (nuevo 2026-11-19, PRI-03
+5c. ✅ **Documentos y CV ya subidos, a protegidos** (nuevo 2026-11-19, PRI-03
    y su revisión; ADR-0021, «Actualización 2026-11-19: el CV también»).
    Desde ese deploy el DNI, la selfie, la constancia y el CV suben
    `authenticated` (ni el original ni una versión transformada se ven sin
@@ -155,7 +155,16 @@ toda vista previa y el sitemap apuntaban ahí.
    nadie usaba, borrados; una pasada más confirmó todo en cero. Quedan 7
    «a revisar a mano» que no se tocan: son las imágenes de muestra que
    Cloudinary pone en toda cuenta nueva (`sample`, `cld-sample`…). Si hace
-   falta de nuevo, se corre desde ahí. **Falta la prueba de abajo.**
+   falta de nuevo, se corre desde ahí.
+
+   **Prueba hecha el 2026-12-11 en producción, aprobada.** Con una cuenta
+   de trabajador de prueba se subió un CV en PDF con datos inventados, se
+   guardó y se abrió con «Ver tu CV»: se vio. El link traía su vencimiento
+   a los 5 minutos; pasados 6, la misma dirección abierta de nuevo sin
+   caché dio error de Cloudinary («Stale request - expires_at … has
+   passed»). Después se quitó el CV. No se probó un CV en foto ni abrir un
+   DNI pendiente como admin: son comprobaciones de que se vean, no de que
+   venzan (el vencimiento es el mismo mecanismo para los tres).
 
    **Prueba obligatoria en producción después del paso 3: PRI-03 no se da
    por cerrado sin ella** (desde la sesión no se pudo abrir Cloudinary).
