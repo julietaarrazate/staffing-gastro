@@ -897,10 +897,15 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
     y de `motion` (15). Con Sentry 3 el servidor quedaba sin avisos de
     errores, con las pruebas en verde; con `motion` 15 un doble toque sobre
     el aviso cerraba el asistente de publicar y se perdía lo cargado.
-  - [ ] Con la regla en `main`: pedirle a Dependabot que rehaga #817 y #819
-    (`@dependabot recreate`), repetir las dos comprobaciones (Sentry
-    enciende con un DSN de prueba; `e2e/aviso-no-tapa-botones.spec.ts`) y
-    fusionarlos con el «sí» de Julieta. Traen 9 y 15 actualizaciones.
+  - [ ] Con la regla en `main` (#822, 2026-12-11), Dependabot cerró solo
+    #817 y #819 («these dependencies are no longer being updated»): no hubo
+    que pedirle `recreate`. Va a abrir dos PR agrupados nuevos, sin Sentry 3
+    ni `motion` 15, en su próxima pasada semanal; para no esperar, Julieta
+    puede pedirla en GitHub (Insights → Dependency graph → Dependabot →
+    «Check for updates»). Cuando aparezcan: repetir las dos comprobaciones
+    (Sentry enciende con un DSN de prueba;
+    `e2e/aviso-no-tapa-botones.spec.ts`) y fusionarlos con el «sí» de
+    Julieta. Deberían traer 9 y 15 actualizaciones.
   - [ ] **Pasar a Sentry 3 (backend), tarea aparte y con revisión de
     privacidad.** `send_default_pii=False` ya no existe: hay que escribir
     `data_collection` de modo que no salga nada personal (identidad,
