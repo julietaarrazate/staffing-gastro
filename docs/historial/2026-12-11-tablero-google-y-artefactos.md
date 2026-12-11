@@ -1,4 +1,4 @@
-# Tablero: cómo se ve Oído en Google y los artefactos compartidos
+# Tablero: cómo se ve Oído en Google y los artefactos compartidos (#827)
 
 **Pedido:** Julieta quiso dejar anotado, antes de que se le pase, cómo
 aparece Oído al buscarlo en Google y cómo le gustaría que apareciera. De
