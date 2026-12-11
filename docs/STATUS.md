@@ -441,6 +441,27 @@ pasaron y no hay que reintroducir: [`BUGS.md`](./BUGS.md).
 
 ## Pendiente de Julieta (operativo, no es código)
 
+- **Pantallas de la app con más contraste (pedido de Julieta, 28/11):** hoy se ven
+  monocromáticas. Con su captura de referencia (la adjunta en la sesión nueva): cielo
+  celeste con nubes arriba, el «oído» en crema sobre el celeste, tarjetas claras con letra
+  azul marino y un solo acento ámbar (botón «+», pestaña activa, día elegido, estrellas,
+  pin del mapa). Sin colores nuevos: los tokens ya existen, falta repartirlos así. Va en
+  una sesión nueva, con el protocolo de pantallas (claro y oscuro, capturas, CI).
+- **Exploración «Oído · La Vasca» (28/11):** teaser realista de 40 s hecho con las
+  imágenes de Julieta y su storyboard, sin motor de video: fotos con profundidad (2,5D),
+  pantallas y mapa de Oído por código, banda propia al estilo del teaser. La vista previa
+  está enviada; falta su devolución y el render final (16:9 y 9:16). Receta en
+  `tools/pieza-falta-uno/src/vasca.js` y `foto25.js`; imágenes y guion en `trabajo/`
+  (privado). Un motor de video de verdad necesita un plan pago: lo decide ella.
+- **Pieza 3D «Falta uno» (2026-11-28):** la versión 1 (68 s y tres cortes) está en
+  la página privada «Pieza Falta uno». La versión 2, más porteña y cotidiana (fila
+  en la vereda, salón lleno, el pinche que rebalsa, llega alguien por Oído y todo
+  fluye; 58 s, fachada porteña de estilo francés, mesas en la vereda y un tango bajo; la
+  gente en siluetas sin gastar créditos), está en la misma página
+  y espera su mirada; los textos se ajustan después con ella. Faltan los cortes de
+  la versión 2 si los quiere, el carrusel C3-01 y los tips diarios de @turnosgastro
+  (el calendario está en la página). Qué es y cómo se rehace:
+  [`reference/PIEZA_FALTA_UNO.md`](./reference/PIEZA_FALTA_UNO.md).
 - **Teaser «El futuro de la gastronomía» (2026-11-27):** antes de publicar los
   videos o la presentación, repasar la lista «Antes de publicarlo» de la página
   privada del archivo. Qué es y dónde está cada pieza:
