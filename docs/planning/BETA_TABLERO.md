@@ -830,11 +830,28 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
 - [ ] En Render, `api.oido.com.ar` figura «Waiting for DNS» y su certificado
   «Waiting for Verification» (visto el 2026-11-27 y de nuevo el 2026-12-10,
   sin cambios). La API responde bien por Cloudflare (`/health` 200 el
-  2026-12-10); falta confirmar que el certificado de origen no dependa de esa
-  verificación.
+  2026-12-10). Diagnóstico del 2026-12-10, mirando los dos paneles: el
+  `CNAME api → staffya-backend.onrender.com` es el que pide Render y los
+  registros CAA permiten a sus emisores; lo que le impide verificar es el
+  proxy de Cloudflare, que quedó prendido antes de que Render dijera
+  *Verified* (el orden de `DEPLOY.md` era al revés). Lleva así al menos desde
+  el 27/11 sin fallas. Arreglarlo exige sacar el proxy un rato, y en ese rato
+  la app no anda: sin el proxy no llega `X-Oido-Edge` y el backend responde
+  403. Decisión de Julieta (2026-12-10): no tocarlo hasta después de abrir; cuando se haga, es un
+  corte planificado (vaciar `EDGE_SHARED_SECRET`, pasar a «DNS only»,
+  esperar *Verified* y el certificado, y volver atrás en orden inverso).
+- [x] Avisos de caída para el dominio de la API y para la web (2026-12-10):
+  dos monitores nuevos en UptimeRobot, `https://api.oido.com.ar/health` y
+  `https://www.oido.com.ar/`, además del de `onrender.com`, que no veía
+  fallas del dominio propio. Los tres en verde. Avisan por mail; Julieta
+  instaló la app de UptimeRobot en el celular (falta confirmar que el aviso
+  push llegue). Detalle en
+  [`OBSERVABILITY.md`](../reference/OBSERVABILITY.md).
 - [x] Alertas de Dependabot activadas en el repositorio (2026-12-10; antes
   GitHub no avisaba de vulnerabilidades conocidas). Las actualizaciones
-  automáticas de seguridad siguen apagadas. Primer resultado: 4 alertas, todas
+  automáticas de seguridad («Dependabot security updates») quedaron
+  prendidas el mismo día desde el panel: cada alerta con parche abre su PR,
+  que no se fusiona solo. Primer resultado: 4 alertas, todas
   en `marketing/remotion/package-lock.json` (la herramienta de los videos, que
   no se despliega); `frontend/` ya tiene esas versiones corregidas.
 - [x] `cross-spawn` y `ws` subidos en `marketing/remotion` (2026-12-10):
@@ -899,14 +916,16 @@ servidor con un solo `h1`).
   indexación de la portada pedida (2026-11-27).
 - [x] Cuenta personal sumada como segunda propietaria en Search Console
   (2026-12-10); la cuenta de Oído sigue como propietaria verificada.
-- [ ] Medición de visitas desde el día uno (pedido de Julieta, 2026-12-10):
-  Cloudflare Web Analytics, gratis y sin cookies. El código ya lo permite
-  (CSP, `/privacidad` y versión de términos `2026-12-10-1`). Falta, después
-  de publicar: activar Web Analytics para `oido.com.ar` en el panel de
-  Cloudflare y comprobar en producción que el script aparece y no hay
-  errores en la consola; si no aparece, cargar `NEXT_PUBLIC_CF_ANALYTICS_TOKEN`
-  en el build. La descripción del sitio pasó a 146 caracteres (LinkedIn
-  avisaba que tenía menos de 100).
+- [x] Medición de visitas desde el día uno (pedido de Julieta, 2026-12-10):
+  Cloudflare Web Analytics, gratis y sin cookies, midiendo desde el
+  2026-12-10. Estaba prendida en el panel hacía dos meses con 0 visitas:
+  Cloudflare insertaba el script pero la CSP lo bloqueaba. Con el #814
+  (CSP, `/privacidad` y versión de términos `2026-12-10-1`) el script carga
+  y el envío a `/cdn-cgi/rum` responde 204 en `/` y `/privacidad`, sin
+  errores en la consola. Usa la inserción automática, así que
+  `NEXT_PUBLIC_CF_ANALYTICS_TOKEN` queda sin cargar. En el panel está en
+  «excluyendo visitantes de la UE». La descripción del sitio pasó a 146
+  caracteres (LinkedIn avisaba que tenía menos de 100).
 - [x] Perfil de empresa en Google creado con la cuenta de Oído (2026-11-27):
   categorías «Compañía de software» y «Reclutador» (ninguna con «agencia» ni
   «temporal»: Oído no es empleador), sin dirección ni teléfono públicos, zona
