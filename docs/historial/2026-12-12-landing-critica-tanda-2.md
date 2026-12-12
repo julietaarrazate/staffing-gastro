@@ -85,7 +85,7 @@ fundir «Pedilo como lo dirías» en el inicio (opción A).
 - A los 0,9 s no queda nada animándose.
 - El inicio y el papel miden lo mismo antes y después de imprimir, también
   con un puesto largo.
-- «Para trabajar» va antes de los precios.
+- «Para trabajar» va antes de los planes.
 - Con «reducir movimiento», elegir un puesto la cambia sin animación.
 
 **Queda abierto:**
@@ -102,3 +102,40 @@ fundir «Pedilo como lo dirías» en el inicio (opción A).
 - **Siete fotos de prueba quedaron sin uso** en `public/landing/` (`mozo1`,
   `mozo2`, `bar1`, `bar2`, `barista2`, `cocina2` y `cocina3`): eran de la
   rueda. No se borran hasta que estén las fotos propias.
+
+## Sin precios en la portada (pedido de Julieta, mismo día)
+
+Julieta pidió no mostrar la carta de precios mientras se junta primero a
+quienes trabajan: los planes se anuncian más adelante. Las fechas son del
+documento privado de crecimiento; acá no van.
+
+- **`Planes.tsx`** reemplaza a la carta: «Los planes se anuncian pronto»,
+  una línea («Abrimos primero para quienes buscan trabajo…») y «Anotarme
+  como comercio» → `/register?rol=comercio`. Anotarse es crear la cuenta de
+  comercio; no hay una lista de espera aparte.
+- **Se borraron `Precios.tsx` y `Reveal.tsx`** con su CSS (carta, platos,
+  pizarra, tiza). Para recuperarlos cuando se anuncien los planes:
+  `git show 495acc4:frontend/components/landing/Precios.tsx` (y lo mismo
+  con `Reveal.tsx` y el bloque «La carta de bodegón» de `globals.css`).
+  `planes.ts` (el respaldo de los precios) queda: lo usa
+  `lib/plan-elegido.test.ts`.
+- **Pregunta nueva:** «¿Cuánto cuesta para un comercio?» → «Los planes se
+  anuncian pronto. Si te anotás, te avisamos antes de que empiece a
+  cobrarse.»
+- **El encabezado en escritorio** muestra «Quiero trabajar» al bajar (antes,
+  «Necesito personal»), como pide la decisión del botón fuerte.
+- **Los pagos de ejemplo** de la lista de turnos ahora son los de la
+  impresora (Bartender $85.000, Mozo/a $70.000, Bachero/a $50.000).
+- **`?plan=` sigue andando** en `/register`: la prueba de «Empezar con
+  Básico» (`e2e/plan-elegido.spec.ts`) arranca ahora desde ese enlace; la de
+  la carta se borró.
+
+**Pruebas:** `e2e/landing.spec.ts` comprueba que no hay `#precios` ni «por
+mes», que el botón lleva al alta de comercio, que está la pregunta y que no
+se nombran meses.
+
+**Queda abierto (otro PR, con el «sí» de Julieta):** «Mi plan»
+(`/subscription`) sigue mostrando precios a un comercio registrado, y
+`/historia` (`story/Carta.tsx`) también; su pie apunta a `/#precios`, que ya
+no existe.
+

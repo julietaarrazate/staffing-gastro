@@ -1,7 +1,7 @@
 import LandingHeader from "./LandingHeader";
 import Inicio, { HERO_CTA_ID } from "./Inicio";
 import MapaCamino from "./MapaCamino";
-import Precios from "./Precios";
+import Planes from "./Planes";
 import ParaTrabajar from "./ParaTrabajar";
 import Preguntas from "./Preguntas";
 import Cierre from "./Cierre";
@@ -33,8 +33,9 @@ import PrecargaIngreso from "./PrecargaIngreso";
  * Desde la tanda 2 de la crítica (2026-12-12): el inicio es la impresora
  * de comanda (la sección «Pedilo como lo dirías» quedó fundida en él y la
  * rueda de fotos se fue), y «Para trabajar» sube antes de los precios
- * mientras dure la captación. Orden: inicio, mapa, para trabajar, precios,
- * preguntas, cierre.
+ * mientras dure la captación. Orden: inicio, mapa, para trabajar, planes,
+ * preguntas, cierre. Los precios no se muestran hasta anunciar los planes
+ * (`Planes.tsx`, 2026-12-12).
  *
  * El contenido sale entero en el HTML del servidor; las animaciones
  * (impresora, mapa) arrancan en el navegador y se apagan con "reducir
@@ -52,7 +53,7 @@ export default function LandingCorta() {
       <Inicio />
       <MapaCamino />
       <ParaTrabajar />
-      <Precios />
+      <Planes />
       <Preguntas />
       <Cierre />
       <LandingFooter />

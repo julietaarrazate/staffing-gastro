@@ -1567,20 +1567,6 @@ body:has([data-landing]) main {
   animation: storyColon 1.333s steps(2, jump-none) infinite;
 }
 
-/* Entrada de la landing corta (components/landing/Reveal.tsx): una sola
-   vez, lenta a propósito (Julieta, 2026-10-12: "las animaciones están muy
-   rápidas"). Sin JavaScript o con reducir movimiento, `data-reveal` no se
-   pone y el bloque está visible desde el principio. */
-.landing-reveal {
-  transition:
-    opacity 0.7s cubic-bezier(0.2, 0.8, 0.2, 1),
-    transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.landing-reveal[data-reveal="pending"] {
-  opacity: 0;
-  transform: translateY(20px);
-}
-
 /* ── Landing "cielo" (2026-10-18): celeste y blanco con el ámbar de siempre.
    Cada sección como el inicio: un título y una sola cosa para mirar.
    Componentes: HeroRueda, Comanda, MapaCamino (con la ficha de quien va),
@@ -2724,264 +2710,22 @@ body:has([data-landing]) main {
   background: var(--color-ink);
   color: #fff;
 }
-/* ── Los precios como la carta de un bodegón (2026-11-18, Precios.tsx) ──
-   Un panel de celeste plano, como el de la comanda. Adentro, la carta de
-   papel con doble filete azul hondo y el relieve grande; al lado, la pizarra
-   donde la tiza escribe el plan elegido. */
+/* «Los planes se anuncian pronto» (Planes.tsx, 2026-12-12): un panel de
+   celeste plano. Hasta el 2026-12-12 era la carta de bodegón con la
+   pizarra; se sacó hasta que se anuncien los planes. */
 .landing-plano {
   margin: var(--l-margen) var(--l-margen) 0;
   border-radius: var(--l-panel);
   background: var(--l-tinte);
 }
-.landing-carta-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
-  gap: 44px;
-  align-items: start;
-  width: 100%;
-  max-width: 1080px;
-  margin-top: var(--aire);
-}
-@media (max-width: 860px) {
-  .landing-carta-grid {
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: center;
-    gap: 36px;
-  }
-}
-.landing-carta {
-  width: 100%;
-  padding: 12px;
-  background: var(--color-card);
-  color: var(--color-ink);
-  box-shadow: var(--shadow-relieve-lg);
-  text-align: left;
-}
-/* Doble filete: el borde y, 6 px adentro, una raya fina (es un adorno: la
-   carta no recibe foco). */
-.landing-carta-dentro {
-  border: 1.5px solid var(--relieve);
-  outline: 1px solid var(--relieve);
-  outline-offset: -6px;
-  padding: 26px clamp(18px, 4vw, 36px) 24px;
-}
-.landing-carta-cab {
-  margin-bottom: 14px;
-  text-align: center;
-  font-family: --theme(--font-titulo inline);
-  font-size: 17px;
-  font-weight: 400;
-  font-synthesis-weight: none;
-  line-height: 1.2;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-ink-soft);
-}
-.landing-plato {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px 16px;
-  align-items: baseline;
-  width: 100%;
-  padding: 18px 6px;
-  border-top: 1px solid var(--color-line);
-  background: transparent;
-  color: var(--color-ink);
-  text-align: left;
-  cursor: pointer;
-}
-.landing-carta li:first-child > .landing-plato {
-  border-top: 1.5px solid var(--relieve);
-}
-/* En pantallas muy angostas el nombre en brocha y el precio no entran en un
-   renglón (a 320 px se encimaban): el precio baja a su propio renglón. */
-@media (max-width: 380px) {
-  .landing-plato {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .landing-plato-precio {
-    justify-self: start;
-    margin-left: -8px;
-  }
-}
-@media (hover: hover) {
-  .landing-plato:hover {
-    background: rgb(28 84 120 / 0.05);
-  }
-}
-.landing-plato-nombre {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
-  font-family: --theme(--font-titulo inline);
-  letter-spacing: 0.01em;
-  font-size: clamp(1.7rem, 3.6vw, 2.3rem);
-  font-weight: 400;
-  font-synthesis-weight: none;
-  line-height: 1;
-  text-transform: uppercase;
-  color: var(--l-hondo);
-}
-.landing-plato-casa {
-  font-family: var(--font-mano), "Comic Sans MS", cursive;
-  font-size: 1.25rem;
-  text-transform: none;
-  white-space: nowrap;
-  color: var(--relieve);
-}
-.landing-plato-precio {
-  position: relative;
-  padding: 4px 8px;
-  font-family: --theme(--font-titulo inline);
-  font-size: 1.6rem;
-  font-weight: 400;
-  font-synthesis-weight: none;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.landing-plato-precio small {
-  font-family: var(--font-inter), system-ui, sans-serif;
-  font-size: 0.8rem;
+.landing-planes-texto {
+  max-width: 34ch;
+  margin: 18px auto 0;
+  font-size: clamp(1.0625rem, 1.4vw, 1.1875rem);
   font-weight: 500;
-  letter-spacing: normal;
-  color: var(--color-ink-soft);
-}
-.landing-plato-detalle {
-  grid-column: 1 / -1;
-  font-size: 13px;
-  font-weight: 600;
   line-height: 1.4;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--color-ink-soft);
-}
-/* Hasta 599 px la columna del nombre es más angosta que «sugerencia de la
-   casa»: la nota se salía 90 px de su caja y quedaba debajo del óvalo del
-   precio (crítica de la landing, 2026-12-12). Ahí la nota baja a su propio
-   renglón, a todo el ancho. `display: contents` saca la caja del nombre y
-   deja el nombre y la nota como celdas de la grilla del plato; la letra se
-   sigue heredando. Va después de las reglas de base del plato: con la misma
-   especificidad, gana la última. */
-@media (max-width: 599px) {
-  .landing-plato-nombre {
-    display: contents;
-  }
-  .landing-plato-casa {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    line-height: 1.1;
-  }
-  .landing-plato-precio {
-    grid-column: 2;
-    grid-row: 1;
-  }
-}
-/* A una sola columna el precio va debajo del nombre, y debajo de la nota en
-   el plato que la lleva. Sin la fila fijada, el detalle se colaba arriba del
-   precio en los platos sin nota. */
-@media (max-width: 380px) {
-  .landing-plato-precio {
-    grid-column: 1;
-    grid-row: 2;
-  }
-  .landing-plato:has(.landing-plato-casa) .landing-plato-precio {
-    grid-row: 3;
-  }
-}
-/* El plato elegido: el precio rodeado a mano, en azul hondo. */
-.landing-ovalo {
-  position: absolute;
-  inset: -6px -8px;
-  width: calc(100% + 16px);
-  height: calc(100% + 12px);
-  opacity: 0;
-  transition: opacity 0.2s;
-  pointer-events: none;
-}
-.landing-ovalo path {
-  fill: none;
-  stroke: var(--relieve);
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-}
-.landing-plato[aria-pressed="true"] .landing-ovalo {
-  opacity: 1;
-}
-.landing-carta-pie {
-  margin-top: 8px;
-  padding-top: 16px;
-  border-top: 1.5px solid var(--relieve);
-  text-align: center;
-  font-size: 14.5px;
-  color: var(--color-ink-soft);
-}
-.landing-cuenta {
-  display: grid;
-  gap: 30px;
-  width: 100%;
-  max-width: 340px;
-}
-.landing-cuenta .landing-btn {
-  width: 100%;
-}
-/* La pizarra: fondo de noche, marco blanco como el papel de la carta (en
-   celeste pálido se perdía contra el panel) y la tiza en Mansalva. */
-.landing-pizarra {
-  display: grid;
-  align-content: start;
-  gap: 9px;
-  padding: 22px 20px 24px;
-  border: 10px solid var(--color-card);
-  border-radius: 6px;
-  background: #16222e;
-  color: #eef3f6;
-  box-shadow: var(--shadow-relieve-md);
-  text-align: left;
-  transform: rotate(1.5deg);
-}
-.landing-tiza {
-  margin: 0;
-  font-family: var(--font-mano), "Comic Sans MS", cursive;
-  font-size: 1.45rem;
-  font-weight: 400;
-  font-synthesis-weight: none;
-  line-height: 1.1;
-}
-.landing-tiza-chica {
-  font-size: 1.2rem;
-  color: #c9d5de;
-}
-.landing-tiza-nombre {
-  font-family: --theme(--font-titulo inline);
-  letter-spacing: 0.02em;
-  font-size: 2.7rem;
-  line-height: 1;
-  text-transform: uppercase;
-}
-.landing-tiza-precio {
-  font-size: 2.3rem;
-}
-.landing-tiza-precio small {
-  font-size: 1.1rem;
-  color: #c9d5de;
-}
-/* La tiza escribe de izquierda a derecha, renglón por renglón (`--t`). */
-.landing-escribe .landing-tiza {
-  animation: landingTiza 0.5s cubic-bezier(0.3, 0.1, 0.3, 1) both;
-  animation-delay: var(--t);
-}
-/* El recorte deja aire arriba y abajo: con interlineado 1, el acento de
-   «Básico» queda fuera de la caja del renglón y se cortaba. */
-@keyframes landingTiza {
-  from {
-    clip-path: inset(-0.35em 100% -0.25em 0);
-  }
-  to {
-    clip-path: inset(-0.35em -6% -0.25em 0);
-  }
+  color: var(--l-hondo);
+  text-wrap: balance;
 }
 /* «Para trabajar» (desde la tanda 2, 2026-12-12): tres caras al frente,
    apoyadas y apenas torcidas, y la lista de turnos con el pago a la vista.
@@ -3073,8 +2817,7 @@ body:has([data-landing]) main {
 }
 @media (prefers-reduced-motion: reduce) {
   .landing-cirro,
-  .landing-entra,
-  .landing-escribe .landing-tiza {
+  .landing-entra {
     animation: none;
   }
   .landing-btn,

@@ -4,8 +4,9 @@
  * los datos estructurados (`FAQPage` en app/page.tsx), así lo que lee Google
  * es lo mismo que lee la persona.
  *
- * "¿Cuánto cuesta?" salió el 2026-10-18: los precios están justo arriba, en
- * su sección. Sólo van respuestas que el producto ya cumple (y, desde el
+ * "¿Cuánto cuesta?" salió el 2026-10-18, cuando los precios estaban en su
+ * sección; desde el 2026-12-12 vuelve como «¿Cuánto cuesta para un
+ * comercio?», porque los planes todavía no están anunciados. Sólo van respuestas que el producto ya cumple (y, desde el
  * 2026-12-12, las que dicen con franqueza lo que todavía no). Quedan afuera hasta tenerlas
  * validadas: quién es el empleador y si hace falta monotributo (asesoría
  * legal) y el medio de pago recomendado (auditoría de la landing,
@@ -26,6 +27,10 @@ export const PREGUNTAS: { pregunta: string; respuesta: string }[] = [
     pregunta: "¿Cuándo abre?",
     respuesta:
       "Abrimos primero en Palermo y todavía no tenemos fecha confirmada. Si dejás tu perfil, te avisamos apenas abra.",
+  },
+  {
+    pregunta: "¿Cuánto cuesta para un comercio?",
+    respuesta: "Los planes se anuncian pronto. Si te anotás, te avisamos antes de que empiece a cobrarse.",
   },
   {
     pregunta: "¿En qué zonas funciona?",

@@ -93,14 +93,10 @@ test("Empezar con Básico: alta, bienvenida y Mi plan con Básico resaltado", as
   );
   const suscripciones = await mockMiPlan(page);
 
-  // 1. Landing: el botón del Básico lleva al alta de comercio con el plan.
-  await page.goto("/#precios");
-  const empezar = page.locator("#precios").getByRole("link", { name: "Empezar con Básico" });
-  await expect(empezar).toHaveAttribute("href", "/register?rol=comercio&plan=basico");
-  await empezar.click();
-
-  // 2. Alta: ya viene marcado "Soy comercio".
-  await expect(page).toHaveURL(/\/register\?rol=comercio&plan=basico$/);
+  // 1. Alta con el plan en el enlace. Desde el 2026-12-12 la portada no
+  // muestra la carta de precios (planes sin anunciar), pero el enlace con
+  // ?plan= sigue andando para cuando vuelva. Ya viene marcado "Soy comercio".
+  await page.goto("/register?rol=comercio&plan=basico");
   await expect(page.getByRole("button", { name: "Soy comercio" })).toHaveAttribute("aria-pressed", "true");
   await page.getByPlaceholder("Nombre completo").fill("Dueña Nueva");
   await page.getByLabel("Fecha de nacimiento").fill("1995-05-20");
@@ -139,29 +135,6 @@ test("Empezar con Básico: alta, bienvenida y Mi plan con Básico resaltado", as
   expect(suscripciones).toEqual([{ plan_code: "basico" }]);
   // Al terminar el alta, el servidor se enteró del plan elegido (una vez).
   expect(planesRegistrados).toEqual([{ plan_code: "basico" }]);
-});
-
-test("la carta de precios: se elige otro plato y el botón lleva ese plan", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await skipSplash(page);
-  await blockExternalHosts(page);
-  await page.route("**/api/v1/**", (route) => route.fulfill(json({}, 404)));
-  await page.goto("/#precios");
-  const precios = page.locator("#precios");
-  // Desde el 2026-11-18 los planes son una carta: tres platos que se eligen
-  // y un solo botón, debajo de la pizarra, del ancho de la pizarra.
-  const boton = precios.getByRole("link", { name: /^Empezar con / });
-  await expect(boton).toHaveCount(1);
-  await precios.getByRole("button", { name: /^Pro/ }).click();
-  await expect(boton).toHaveAccessibleName("Empezar con Pro");
-  await expect(boton).toHaveAttribute("href", "/register?rol=comercio&plan=pro");
-  const anchos = await boton.evaluate((el) => ({
-    boton: Math.round(el.getBoundingClientRect().width),
-    columna: Math.round(el.parentElement!.getBoundingClientRect().width),
-  }));
-  expect(anchos.boton).toBe(anchos.columna);
-  // Sin ámbar: el botón no va en el color de la acción de la app.
-  expect(await boton.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe("rgb(217, 119, 6)");
 });
 
 test("con un plan que no existe, Mi plan queda como siempre", async ({ page }) => {

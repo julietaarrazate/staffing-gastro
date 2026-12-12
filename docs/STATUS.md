@@ -32,7 +32,9 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   producción desde el 2026-12-12 (#834, [historial](./historial/2026-12-12-landing-critica-tanda-1.md)).
   **La tanda 2 está en su PR** ([historial](./historial/2026-12-12-landing-critica-tanda-2.md)): el
   inicio es la impresora de comanda (elegís un puesto y sale), «Pedilo como lo dirías» quedó
-  fundido en él, «Quiero trabajar» es el botón fuerte y «Para trabajar» va antes de los precios.
+  fundido en él, «Quiero trabajar» es el botón fuerte y «Para trabajar» va antes de los planes. La
+  portada ya no muestra precios: «Los planes se anuncian pronto» con «Anotarme como comercio».
+  Pendiente aparte: esconder «Mi plan» dentro de la app y los precios de `/historia`.
   Se mira en la vista previa de Cloudflare del PR y pasa a producción con el «sí» de Julieta.
 
 - ✅ **La compu en tarjetas ([ADR-0033](./adr/ADR-0033-la-compu-en-tarjetas.md), pedido de Julieta

@@ -14,7 +14,7 @@ import CompartirLanding from "./CompartirLanding";
  * una tarjeta llena de cosas, quizás con términos y privacidad es
  * suficiente"). Antes la palabra iba gigante y cortada por el borde, y
  * debajo había un panel aparte con seis links (azul hondo en la primera
- * vuelta del híbrido, blanco antes). Los otros caminos (Precios, Para
+ * vuelta del híbrido, blanco antes). Los otros caminos (Planes, Para
  * trabajar, Preguntas, Ingresar) ya están en el encabezado y en la página.
  * El Sol de Mayo se fue en la primera vuelta; sigue en `Filete.tsx`.
  */

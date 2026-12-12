@@ -12,7 +12,8 @@ import { useHeroAtras } from "./useHeroAtras";
  * tramo de la historia y en escritorio arrancaba oscuro encima del hero claro
  * (auditoría de la landing).
  *
- * El botón "Necesito personal" aparece cuando el del hero salió de la pantalla y
+ * El botón "Quiero trabajar" (desde el 2026-12-12, mientras dure la captación;
+ * antes "Necesito personal") aparece cuando el del hero salió de la pantalla y
  * después ya no se esconde. En el celular no va (desde el 2026-10-18 tampoco
  * hay barra fija abajo: Julieta la sentía molesta). "Para trabajar" lleva a la sección de quien
  * trabaja; en el celular no entra al lado del botón, y ahí el camino del
@@ -71,7 +72,7 @@ export default function LandingHeader({ heroCtaId }: { heroCtaId: string }) {
             Crear cuenta
           </Link>
           <Link
-            href="/register?rol=comercio"
+            href="/register?rol=trabajador"
             data-cta="header"
             tabIndex={ctaVisible ? undefined : -1}
             aria-hidden={ctaVisible ? undefined : true}
@@ -82,7 +83,7 @@ export default function LandingHeader({ heroCtaId }: { heroCtaId: string }) {
               ctaVisible ? "max-w-[12rem] px-3.5 opacity-100" : "pointer-events-none max-w-0 px-0 opacity-0"
             )}
           >
-            Necesito personal
+            Quiero trabajar
           </Link>
         </nav>
       </div>

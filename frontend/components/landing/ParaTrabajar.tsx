@@ -6,7 +6,7 @@ import Rotulo from "./Rotulo";
 /**
  * La sección de quien trabaja, con su ancla (`#trabajar`, el link del
  * encabezado). Desde la tanda 2 de la crítica (2026-12-12) va antes de los
- * precios, mientras dure la captación (decisión de Julieta), y toma el
+ * planes, mientras dure la captación (decisión de Julieta), y toma el
  * mecanismo de Global Talent y Talent Collective: personas al frente y una
  * lista corta de turnos con el pago a la vista. Antes era una sola oferta
  * con foto.
@@ -19,9 +19,11 @@ import Rotulo from "./Rotulo";
 const CARAS = ["barista1", "bar3", "cocinera"];
 
 const TURNOS = [
-  { puesto: "Bartender", pago: "$70.000", donde: `${LOCAL_EJEMPLO} · Hoy, de 21 a 2 h` },
-  { puesto: "Mozo/a", pago: "$62.000", donde: `${BARRIO} · Viernes, de 20 a 1 h` },
-  { puesto: "Bachero/a", pago: "$48.000", donde: `${BARRIO} · Sábado, de 19 a 24 h` },
+  // Los mismos puestos, horarios y pagos que la impresora del inicio
+  // (Comanda.tsx, PUESTOS_COMANDA): los ejemplos no se contradicen.
+  { puesto: "Bartender", pago: "$85.000", donde: `${LOCAL_EJEMPLO} · Hoy, de 20 a 3 h` },
+  { puesto: "Mozo/a", pago: "$70.000", donde: `${BARRIO} · Hoy, de 21 a 2 h` },
+  { puesto: "Bachero/a", pago: "$50.000", donde: `${BARRIO} · Hoy, de 19 a 24 h` },
 ];
 
 export default function ParaTrabajar() {
