@@ -4,7 +4,8 @@ import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties 
 import { leerPedido } from "@/lib/pedido-natural";
 import { cn } from "@/lib/cn";
 import BancoDeNubes from "./Nubes";
-import { PEDIDO, RELOJ } from "./fixtures";
+import Rotulo from "./Rotulo";
+import { PEDIDO } from "./fixtures";
 
 /**
  * "Pedilo como lo dirías" (2026-10-18): el pedido se escribe como se habla,
@@ -243,6 +244,8 @@ export default function Comanda() {
       </h2>
 
       <div className="mx-auto mt-[var(--aire)] w-full max-w-[640px]">
+        {/* Es una muestra: no publica nada (crítica de la landing, 2026-12-12). */}
+        <Rotulo />
         <div key={sacudir} className={cn("landing-campo", sacudir > 0 && "landing-sacudida")}>
           <label htmlFor="pedido" className="sr-only">
             Tu pedido
@@ -294,7 +297,7 @@ export default function Comanda() {
         <div key={vuelta} className="landing-comanda-cuelga">
           <div className="landing-comanda" aria-live="polite">
             <p className="landing-comanda-tope">
-              Comanda · Tu bar · {RELOJ.sinCubrir.hora}
+              Comanda · Tu bar
             </p>
             {/* Los rótulos quedan para lectores de pantalla; a la vista van
                 sólo los datos, con el puesto en grande. */}

@@ -5,7 +5,7 @@ import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash }
 test("el botón de crear cuenta explica qué falta", async ({ page }) => {
   await blockExternalHosts(page);
   await skipSplash(page);
-  await page.goto("/register");
+  await page.goto("/register?rol=trabajador");
   const motivo = page.getByTestId("motivo-crear-cuenta");
   const boton = page.getByRole("button", { name: "Crear cuenta" });
 

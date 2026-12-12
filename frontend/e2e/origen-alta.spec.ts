@@ -40,6 +40,8 @@ async function mockAlta(page: Page): Promise<Record<string, unknown>[]> {
 }
 
 async function completarAlta(page: Page) {
+  // Sin `?rol=` el registro pregunta primero (2026-12-12).
+  await page.getByRole("button", { name: "Soy trabajador/a" }).click();
   await page.getByPlaceholder("Nombre completo").fill("Moza Nueva");
   await page.getByLabel("Fecha de nacimiento").fill("1995-05-20");
   await page.getByPlaceholder("Email").fill("nueva.moza@staffya.com");

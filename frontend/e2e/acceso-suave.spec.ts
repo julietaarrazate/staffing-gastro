@@ -104,7 +104,7 @@ test("recuperar, restablecer y verificar-email van sobre el cielo y la hoja", as
 
 test("a 320 px y con el teclado a 500 px de alto el botón principal se alcanza", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 500 });
-  await sinSesion(page, "light", "/register");
+  await sinSesion(page, "light", "/register?rol=trabajador");
   const boton = page.getByRole("button", { name: "Crear cuenta" });
   await boton.scrollIntoViewIfNeeded();
   await expect(boton).toBeInViewport();

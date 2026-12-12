@@ -11,7 +11,7 @@ const QUE_ES = "Turnos de gastronomía en CABA, en el momento.";
 
 // ADR-0033 (2026-12-08): desde `lg` son dos tarjetas en la grilla (el formulario y la de Oído), una
 // al lado de la otra a la misma y; el título va sobre el lienzo.
-for (const ruta of ["/login", "/register"]) {
+for (const ruta of ["/login", "/register", "/register?rol=trabajador"]) {
   test(`${ruta} en la compu: dos tarjetas lado a lado, sin desborde`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await skipSplash(page);

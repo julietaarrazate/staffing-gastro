@@ -18,9 +18,11 @@ import Reveal from "./Reveal";
  * una hoja de papel con doble filete azul hondo, cada plan como un plato
  * (el nombre en brocha, el precio y lo que trae), «sugerencia de la casa»
  * anotado a mano en el Básico y «No cobramos cubierto» al pie. Al lado, una
- * pizarra donde la tiza escribe el plan elegido y marca el tope de turnos
- * con palitos de a cinco. Los platos son botones que eligen; el camino al
- * alta es uno solo, «Empezar con <plan>», debajo de la pizarra.
+ * pizarra donde la tiza escribe el plan elegido. Los platos son botones que
+ * eligen; el camino al alta es uno solo, «Empezar con <plan>», debajo de la
+ * pizarra. Hasta el 2026-12-12 la pizarra marcaba el tope de turnos con
+ * palitos de a cinco: repetían la carta y, como cuenta de turnos ya
+ * hechos, sugerían clientes que todavía no hay (crítica de la landing, F5).
  *
  * Qué no cambió: los planes, los precios y a dónde lleva el botón
  * (`/register?rol=comercio&plan=<code>`, ver `lib/plan-elegido.ts`; al
@@ -41,41 +43,6 @@ import Reveal from "./Reveal";
 
 /** El plan que la casa sugiere y el que sale elegido. */
 const SUGERIDO = "basico";
-/** Más grupos de cinco que éstos no entran en la pizarra: siguen con puntos. */
-const GRUPOS_MAX = 6;
-
-type Trazo = { d: string; k: number };
-
-/**
- * Los palitos de la pizarra: cuatro derechos y uno cruzado por cada cinco
- * turnos, más los sueltos. Sin tope (Pro) son cuatro grupos y tres puntos:
- * «y sigue». Los palitos van apenas torcidos, como hechos a mano; la cuenta
- * es fija (no hay azar) para que el servidor y el navegador dibujen lo mismo.
- */
-function palitos(max: number | null) {
-  // `== null` y no `=== null`: si la API manda el plan sin el campo, se
-  // dibuja como sin tope en lugar de romper el dibujo con un NaN.
-  const sinTope = max == null || !Number.isFinite(max);
-  const enteros = sinTope ? 4 : Math.floor(max / 5);
-  const grupos = Math.min(enteros, GRUPOS_MAX);
-  const sueltos = sinTope || enteros > GRUPOS_MAX ? 0 : max % 5;
-  const sigue = sinTope || enteros > GRUPOS_MAX;
-  const trazos: Trazo[] = [];
-  const palito = (x0: number, g: number, n: number) => {
-    const x = x0 + n * 13 + (n % 2 ? 1.5 : -1);
-    trazos.push({ k: trazos.length, d: `M${x} ${6 + (n % 2) * 2}L${x + (((n + g) % 3) - 1) * 1.5} ${42 - (n % 2) * 2}` });
-  };
-  for (let g = 0; g < grupos; g++) {
-    const x0 = g * 74 + 8;
-    for (let n = 0; n < 4; n++) palito(x0, g, n);
-    trazos.push({ k: trazos.length, d: `M${x0 - 6} 36L${x0 + 50} 10` });
-  }
-  for (let n = 0; n < sueltos; n++) palito(grupos * 74 + 8, grupos, n);
-  const finPalitos = grupos * 74 + (sueltos ? sueltos * 13 + 10 : 0);
-  const puntos = sigue ? [0, 1, 2].map((n) => ({ k: trazos.length + n, cx: finPalitos + 12 + n * 13 })) : [];
-  return { trazos, puntos, ancho: Math.max(finPalitos + (sigue ? 46 : 0), 20), pasos: trazos.length + puntos.length };
-}
-
 /** El óvalo a mano que rodea el precio del plato elegido. */
 function Ovalo() {
   return (
@@ -130,9 +97,6 @@ export default function Precios() {
   // Un código que no conocemos (un plan nuevo en la API antes que en el
   // front) igual lleva al alta de comercio, sin plan.
   const conocido = planValido(plan.code);
-  const tope = palitos(plan.max_turnos_mes);
-  // Los renglones de abajo esperan a que terminen los palitos.
-  const t3 = 0.8 + tope.pasos * 0.07;
 
   return (
     // `data-nosnippet`: Google no arma la descripción del resultado con los
@@ -207,21 +171,13 @@ export default function Precios() {
               <p className="landing-tiza landing-tiza-nombre" style={demora(0.25)}>
                 {plan.name}
               </p>
-              <svg aria-hidden className="landing-palitos" viewBox={`0 0 ${tope.ancho} 48`} style={{ width: tope.ancho }}>
-                {tope.trazos.map((t) => (
-                  <path key={t.k} d={t.d} style={{ "--k": t.k } as CSSProperties} />
-                ))}
-                {tope.puntos.map((c) => (
-                  <circle key={c.k} cx={c.cx} cy={34} r={3} style={{ "--k": c.k } as CSSProperties} />
-                ))}
-              </svg>
-              <p className="landing-tiza" style={demora(t3)}>
+              <p className="landing-tiza" style={demora(0.5)}>
                 {plan.max_turnos_mes == null ? "turnos sin tope" : `hasta ${plan.max_turnos_mes} turnos por mes`}
               </p>
-              <p className="landing-tiza landing-tiza-precio" style={demora(t3 + 0.35)}>
+              <p className="landing-tiza landing-tiza-precio" style={demora(0.75)}>
                 {formatArs(plan.price_ars)} <small>por mes</small>
               </p>
-              <p className="landing-tiza landing-tiza-chica" style={demora(t3 + 0.7)}>
+              <p className="landing-tiza landing-tiza-chica" style={demora(1)}>
                 comisión por turno: $0
               </p>
             </div>

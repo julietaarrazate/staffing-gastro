@@ -17,7 +17,7 @@ import { INSTALAR_SCRIPT } from "@/lib/instalar-script";
 // no se le sume el « — Oído» de la plantilla del layout.
 const TITULO = "Oído: pedí un mozo, bartender o cocinero online";
 const DESCRIPCION =
-  "Oído es una plataforma argentina que conecta locales gastronómicos con mozos, bartenders, cocineros, bacheros y baristas. Publicás un turno y en minutos elegís a quién sumar.";
+  "Oído es una plataforma argentina que conecta locales gastronómicos con mozos, bartenders, cocineros, bacheros y baristas. Publicás un turno y elegís a quién sumar. Abrimos primero en Palermo.";
 
 export const metadata: Metadata = {
   title: { absolute: TITULO },

@@ -22,7 +22,7 @@ test("registro con un mail sin dominio dice que tiene que ser un mail válido", 
   await page.route("**/api/v1/auth/register", (route) =>
     fulfillContrato(route, "registro_mail_invalido")
   );
-  await page.goto("/register");
+  await page.goto("/register?rol=trabajador");
 
   // Los campos llevan los mismos límites que el servidor.
   await expect(page.getByPlaceholder("Nombre completo")).toHaveAttribute("maxlength", "255");

@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
-import { BARRIO, DISTANCIA_M, LOCAL } from "./fixtures";
+import { BARRIO, DISTANCIA_M, LOCAL_EJEMPLO } from "./fixtures";
+import Rotulo from "./Rotulo";
 
 /**
  * La sección de quien trabaja, con su ancla (`#trabajar`, el link del
@@ -14,6 +15,10 @@ import { BARRIO, DISTANCIA_M, LOCAL } from "./fixtures";
  * con el relieve del filete. El puesto es «Bartender», como en la foto y
  * en la prueba (antes «Mozo/a»), y va en Inter: la brocha es sólo para el
  * inicio, el cierre y la carta.
+ *
+ * Desde el 2026-12-12 la oferta lleva el rótulo «Así se ve en la app» y el
+ * nombre de un local de ejemplo: todavía no hay turnos publicados y la
+ * tarjeta se leía como una oferta real (crítica de la landing, F4 y F7).
  */
 export default function ParaTrabajar() {
   return (
@@ -25,14 +30,15 @@ export default function ParaTrabajar() {
           Turnos cerca tuyo, cuando quieras
         </h2>
         <div className="landing-sec-cosa w-full max-w-[360px] text-left">
+          <Rotulo />
           <div aria-hidden className="landing-tarjeta overflow-hidden bg-card">
             <div className="relative h-32 sm:h-40">
               <Image src="/landing/bar3.webp" alt="" fill sizes="360px" className="landing-foto object-cover" />
-              <span className="absolute left-3 top-3 rounded-[var(--radius-chip)] bg-white px-2 py-1 text-label font-semibold uppercase tracking-[0.06em] text-ink">A {DISTANCIA_M} m</span>
+              <span className="absolute left-3 top-3 rounded-[var(--radius-chip)] bg-white px-2 py-1 text-xs font-semibold uppercase tracking-[0.06em] text-ink">A {DISTANCIA_M} m</span>
             </div>
             <div className="p-5">
               <p className="text-sm text-ink-mute">
-                {LOCAL} · {BARRIO}
+                {LOCAL_EJEMPLO} · {BARRIO}
               </p>
               <p className="mt-0.5 text-xl font-bold tracking-[-0.02em] text-ink">Bartender</p>
               <p className="mt-1.5 flex items-baseline gap-1.5">

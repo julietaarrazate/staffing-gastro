@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { CANDIDATES, DISTANCIA_M, LOCAL } from "./fixtures";
+import Rotulo from "./Rotulo";
 
 /**
  * "Alguien libre, a pocas cuadras": el "va en camino" de la app
@@ -140,95 +141,99 @@ export default function MapaCamino() {
       <h2 id="mapa-titulo" className="landing-h2">
         Alguien libre, <span className="whitespace-nowrap">a pocas cuadras</span>
       </h2>
-      <figure className="landing-mapa landing-sec-cosa">
-        <div ref={caja} className="landing-mapa-calles">
-          <Image src="/landing/mapa-palermo.webp" alt="" fill sizes="560px" className="object-cover" />
-          {fase === 1 && (
-            <span aria-hidden className="landing-mapa-onda" style={{ left: `${LOCAL_XY.x * 100}%`, top: `${LOCAL_XY.y * 100}%` }} />
-          )}
-          {fase >= 3 && (
-            <svg aria-hidden className="absolute inset-0 z-[2] size-full" viewBox="0 0 100 75" preserveAspectRatio="none">
-              <line
-                x1={sx(lucia.x)}
-                y1={sy(lucia.y)}
-                x2={sx(LOCAL_XY.x)}
-                y2={sy(LOCAL_XY.y)}
-                className="landing-mapa-linea"
-                vectorEffect="non-scaling-stroke"
-              />
-            </svg>
-          )}
-          <div className="landing-mapa-local" style={{ left: `${LOCAL_XY.x * 100}%`, top: `${LOCAL_XY.y * 100}%` }}>
-            <span>{LOCAL}</span>
-            <i />
-          </div>
-          {AVISADOS.map((m, k) => (
-            <span
-              key={k}
-              aria-hidden
-              className={cn("landing-mapa-avisado", fase >= 1 && "landing-on", fase >= 3 && "landing-tenue")}
-              style={{ left: `${m.x * 100}%`, top: `${m.y * 100}%`, transitionDelay: fase === 1 ? demoraOnda(m) : undefined }}
-            />
-          ))}
-          {POSTULANTES.map((m, k) => {
-            const pos = k === 0 ? lucia : m;
-            return (
+      {/* El rótulo y el mapa van juntos en la grilla de la sección. */}
+      <div className="landing-sec-cosa landing-mapa-con-rotulo">
+        <Rotulo />
+        <figure className="landing-mapa">
+          <div ref={caja} className="landing-mapa-calles">
+            <Image src="/landing/mapa-palermo.webp" alt="" fill sizes="560px" className="object-cover" />
+            {fase === 1 && (
+              <span aria-hidden className="landing-mapa-onda" style={{ left: `${LOCAL_XY.x * 100}%`, top: `${LOCAL_XY.y * 100}%` }} />
+            )}
+            {fase >= 3 && (
+              <svg aria-hidden className="absolute inset-0 z-[2] size-full" viewBox="0 0 100 75" preserveAspectRatio="none">
+                <line
+                  x1={sx(lucia.x)}
+                  y1={sy(lucia.y)}
+                  x2={sx(LOCAL_XY.x)}
+                  y2={sy(LOCAL_XY.y)}
+                  className="landing-mapa-linea"
+                  vectorEffect="non-scaling-stroke"
+                />
+              </svg>
+            )}
+            <div className="landing-mapa-local" style={{ left: `${LOCAL_XY.x * 100}%`, top: `${LOCAL_XY.y * 100}%` }}>
+              <span>{LOCAL}</span>
+              <i />
+            </div>
+            {AVISADOS.map((m, k) => (
               <span
-                key={m.id}
+                key={k}
                 aria-hidden
-                className={cn(
-                  "landing-mapa-persona",
-                  fase === 1 && "landing-punto",
-                  fase >= 2 && "landing-on",
-                  fase >= 3 && k > 0 && "landing-tenue",
-                  fase >= 3 && k === 0 && "landing-elegida"
-                )}
-                style={{
-                  left: `${pos.x * 100}%`,
-                  top: `${pos.y * 100}%`,
-                  transitionDelay: fase === 1 ? demoraOnda(m) : fase === 2 ? `${(2 - k) * 160}ms` : undefined,
-                }}
-              >
-                {k === 0 && fase >= 3 && <i className={cn("landing-mapa-halo", llego && "landing-quieto")} />}
-                <span className="landing-mapa-cara">
-                  <Image
-                    src={`/landing/${m.foto}.webp`}
-                    alt=""
-                    fill
-                    sizes="96px"
-                    className="landing-foto object-cover"
-                    style={{ objectPosition: m.cara, transformOrigin: m.cara, transform: `scale(${m.zoom})` }}
-                  />
-                </span>
-              </span>
-            );
-          })}
-          <small className="landing-mapa-credito">© OpenStreetMap · © CARTO</small>
-        </div>
-        <figcaption className="landing-mapa-pie">
-          <div className={cn("landing-mapa-pie-dentro", fase >= 3 && "landing-on")}>
-            <span className="landing-mapa-persona-pie">
-              <Image
-                src={`/landing/${origen.foto}.webp`}
-                alt=""
-                fill
-                sizes="96px"
-                className="landing-foto object-cover"
-                style={{ objectPosition: origen.cara, transformOrigin: origen.cara, transform: `scale(${origen.zoom * 0.85})` }}
+                className={cn("landing-mapa-avisado", fase >= 1 && "landing-on", fase >= 3 && "landing-tenue")}
+                style={{ left: `${m.x * 100}%`, top: `${m.y * 100}%`, transitionDelay: fase === 1 ? demoraOnda(m) : undefined }}
               />
-            </span>
-            <span className="min-w-0">
-              <b className="block text-base leading-tight text-ink">{LUCIA.full_name.split(" ")[0]}, moza</b>
-              {/* Dos pedazos que no se parten: a 320 px el renglón se corta
-                  entre ellos y no deja «a» colgando. */}
-              <small className="block text-sm text-ink-soft">
-                <span className="whitespace-nowrap">Va en camino a {LOCAL}</span>{" "}
-                <span className="whitespace-nowrap">· a {metros} m</span>
-              </small>
-            </span>
+            ))}
+            {POSTULANTES.map((m, k) => {
+              const pos = k === 0 ? lucia : m;
+              return (
+                <span
+                  key={m.id}
+                  aria-hidden
+                  className={cn(
+                    "landing-mapa-persona",
+                    fase === 1 && "landing-punto",
+                    fase >= 2 && "landing-on",
+                    fase >= 3 && k > 0 && "landing-tenue",
+                    fase >= 3 && k === 0 && "landing-elegida"
+                  )}
+                  style={{
+                    left: `${pos.x * 100}%`,
+                    top: `${pos.y * 100}%`,
+                    transitionDelay: fase === 1 ? demoraOnda(m) : fase === 2 ? `${(2 - k) * 160}ms` : undefined,
+                  }}
+                >
+                  {k === 0 && fase >= 3 && <i className={cn("landing-mapa-halo", llego && "landing-quieto")} />}
+                  <span className="landing-mapa-cara">
+                    <Image
+                      src={`/landing/${m.foto}.webp`}
+                      alt=""
+                      fill
+                      sizes="96px"
+                      className="landing-foto object-cover"
+                      style={{ objectPosition: m.cara, transformOrigin: m.cara, transform: `scale(${m.zoom})` }}
+                    />
+                  </span>
+                </span>
+              );
+            })}
+            <small className="landing-mapa-credito">© OpenStreetMap · © CARTO</small>
           </div>
-        </figcaption>
-      </figure>
+          <figcaption className="landing-mapa-pie">
+            <div className={cn("landing-mapa-pie-dentro", fase >= 3 && "landing-on")}>
+              <span className="landing-mapa-persona-pie">
+                <Image
+                  src={`/landing/${origen.foto}.webp`}
+                  alt=""
+                  fill
+                  sizes="96px"
+                  className="landing-foto object-cover"
+                  style={{ objectPosition: origen.cara, transformOrigin: origen.cara, transform: `scale(${origen.zoom * 0.85})` }}
+                />
+              </span>
+              <span className="min-w-0">
+                <b className="block text-base leading-tight text-ink">{LUCIA.full_name.split(" ")[0]}, moza</b>
+                {/* Dos pedazos que no se parten: a 320 px el renglón se corta
+                    entre ellos y no deja «a» colgando. */}
+                <small className="block text-sm text-ink-soft">
+                  <span className="whitespace-nowrap">Va en camino a {LOCAL}</span>{" "}
+                  <span className="whitespace-nowrap">· a {metros} m</span>
+                </small>
+              </span>
+            </div>
+          </figcaption>
+        </figure>
+      </div>
     </section>
   );
 }

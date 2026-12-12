@@ -26,6 +26,14 @@ esa entrada está en ese archivo: buscala por la fecha o el número de PR.
 
 Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
 
+- 🔜 **Landing: la crítica de diseño del 2026-12-12, en dos tandas.** La tanda 1 (arreglos chicos:
+  la línea bajo el título, el aviso de Palermo, los rótulos «Así se ve en la app», la pizarra sin
+  palitos, 44 px, textos a 12, dos preguntas nuevas y `/register` que pregunta el rol) está en su
+  PR ([historial](./historial/2026-12-12-landing-critica-tanda-1.md)). **Falta la tanda 2**, en
+  otro PR y con plan aprobado por Julieta antes de editar: el inicio nuevo (un solo movimiento),
+  la sección de quien trabaja antes de los precios y el hueco celeste debajo del inicio en el
+  celular. No se fija contenido al scroll ni se prometen tiempos.
+
 - ✅ **La compu en tarjetas ([ADR-0033](./adr/ADR-0033-la-compu-en-tarjetas.md), pedido de Julieta
   del 2026-12-01), terminada el 2026-12-08.** Desde 1024 px todas las pantallas de los tres roles
   son un lienzo con tarjetas, encabezado de una fila y una tarjeta protagonista con el cielo
