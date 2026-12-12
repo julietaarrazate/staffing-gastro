@@ -137,6 +137,16 @@ const NOMBRE_CORTO: Record<WorkerSkill, string> = {
   personal_eventos: "Eventos",
   ayudante_cocina: "Ayudante",
   personal_salon: "Salón",
+  bachero: "Bacha",
+  parrillero: "Parrilla",
+  pizzero: "Pizza",
+  pastelero: "Pastelería",
+  panadero: "Panadería",
+  sushiman: "Sushi",
+  ayudante_barra: "Barback",
+  sommelier: "Sommelier",
+  encargado_salon: "Encargado",
+  maestranza: "Limpieza",
 };
 
 /** Cuántos turnos hay y en qué orden están, en una frase. */

@@ -6,7 +6,7 @@ Oído es una plataforma de intermediación. No es empleador ni parte de la relac
 
 ## Cómo funciona
 
-- Un comercio publica un turno: puesto (mozo/a, bartender, barista, runner, cocinero/a, ayudante de cocina, cajero/a y otros), día, horario y pago.
+- Un comercio publica un turno: puesto (mozo/a, runner, encargado/a de salón, bartender, ayudante de barra, barista, sommelier, cocinero/a, ayudante de cocina, parrillero/a, pizzero/a, pastelero/a, panadero/a, sushiman, bachero/a, cajero/a, recepcionista, personal de eventos, maestranza y limpieza), día, horario y pago.
 - Los trabajadores cercanos reciben el aviso y se postulan.
 - El comercio elige a quién quiere y esa persona confirma.
 - Si la persona no se presenta, el comercio lo marca y elige a otra de las postuladas, sin volver a publicar.

@@ -58,7 +58,8 @@ for (const theme of ["light", "dark"] as const) {
     await expect(rubros.locator("xpath=ancestor::*[contains(@class,'app-cielo')]")).toHaveCount(0);
     await expect(rubros.locator("xpath=ancestor::*[contains(@class,'hoja')]")).toHaveCount(1);
     await expect(rubros.getByRole("button", { name: "Todos" })).toHaveCount(0);
-    await expect(rubros.getByRole("button")).toHaveCount(10);
+    // Un rubro por puesto (20 desde el 2026-12-11).
+    await expect(rubros.getByRole("button")).toHaveCount(20);
     const bartender = rubros.getByRole("button", { name: "Bartender" });
     await expect(bartender).toHaveClass(/tecla-rubro/);
     await expect(bartender).toHaveAttribute("aria-pressed", "false");
@@ -175,7 +176,8 @@ test("con el teclado: Tab llega a cada rubro, Enter lo elige y Espacio lo suelta
   await page.keyboard.press("Space");
   await expect(mozo).toHaveAttribute("aria-pressed", "false");
   await page.keyboard.press("Tab");
-  await expect(rubros.getByRole("button", { name: "Bartender" })).toBeFocused();
+  // El que sigue en la lista (agrupada por salón, barra y cocina desde el 2026-12-11).
+  await expect(rubros.getByRole("button", { name: "Runner" })).toBeFocused();
 });
 
 for (const ancho of [320, 390]) {
@@ -308,7 +310,8 @@ test("en la compu el puesto se elige en un desplegable, en el renglón de los fi
   await expect(page.getByTestId("buscar-rubros")).toBeHidden();
   const puesto = page.getByRole("combobox", { name: /Filtrar por puesto/ });
   await expect(puesto).toBeVisible();
-  await expect(puesto.locator("option")).toHaveCount(11);
+  // «Todos» más un puesto por opción (20 desde el 2026-12-11).
+  await expect(puesto.locator("option")).toHaveCount(21);
   // Un solo renglón: el desplegable y los dos chips a la misma altura, sin salirse de la columna.
   const [p, u, m] = [
     (await puesto.boundingBox())!,

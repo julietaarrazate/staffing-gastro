@@ -125,3 +125,38 @@ for (const [rol, ruta] of [["worker", "/profile/edit"], ["employer", "/profile/e
     expect((await cascara.boundingBox())!.width).toBeLessThanOrEqual(390);
   });
 }
+
+test("los puestos nuevos aparecen sin tildar, y se tildan y destildan como los demás (2026-12-11)", async ({ page }) => {
+  await abrir(page, "light", "worker", "/profile/edit");
+  let skills = ["bartender", "cajero"];
+  const guardados: string[][] = [];
+  await page.route("**/api/v1/workers/me/profile", async (r) => {
+    if (r.request().method() === "PUT") {
+      skills = (r.request().postDataJSON() as { skills: string[] }).skills;
+      guardados.push(skills);
+    }
+    await r.fulfill(json(deContrato("perfil_trabajador", { skills, city: "Retiro, CABA" })));
+  });
+  const habilidades = page.getByRole("group", { name: "Habilidades" });
+  await expect(habilidades.getByRole("button")).toHaveCount(20);
+  const parrillero = habilidades.getByRole("button", { name: "Parrillero/a" });
+  await expect(parrillero).toHaveAttribute("aria-pressed", "false");
+  await expect(habilidades.getByRole("button", { name: "Bachero/a" })).toHaveAttribute("aria-pressed", "false");
+
+  await parrillero.click();
+  await expect(parrillero).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect.poll(() => guardados.length).toBe(1);
+  expect(guardados[0]).toEqual(expect.arrayContaining(["bartender", "cajero", "parrillero"]));
+
+  await page.goto("/profile/edit");
+  const otraVez = page.getByRole("group", { name: "Habilidades" }).getByRole("button", { name: "Parrillero/a" });
+  await expect(otraVez).toHaveAttribute("aria-pressed", "true");
+  await otraVez.click();
+  await expect(otraVez).toHaveAttribute("aria-pressed", "false");
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect.poll(() => guardados.length).toBe(2);
+  expect(guardados[1]).not.toContain("parrillero");
+  expect(guardados[1]).toEqual(expect.arrayContaining(["bartender", "cajero"]));
+});
+

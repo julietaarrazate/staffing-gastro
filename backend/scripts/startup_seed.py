@@ -2,7 +2,8 @@
 después de las migraciones. Todo acá es idempotente y NUNCA bloquea el
 arranque del servidor: si algo falla, lo registra y sigue.
 
-Son DOS cosas distintas, con reglas distintas a propósito:
+Son TRES cosas distintas, con reglas distintas a propósito (la tercera, los
+avisos de novedades de `scripts/novedades.py`, corre siempre y es idempotente):
 
 1. **Fotos de las 4 cuentas compartidas** (invitado + prueba): corren
    SIEMPRE. No dependen de ningún flag — ver `seed_shared_account_photos`.
@@ -23,7 +24,8 @@ usan SQLite. Ver docs/BUGS.md.
 import asyncio
 import os
 
-from app.core.database import engine
+from app.core.database import AsyncSessionLocal, engine
+from scripts.novedades import avisar
 from scripts.seed_demo_data import main, seed_shared_account_photos
 
 
@@ -66,10 +68,20 @@ async def _run_demo_data() -> None:
         print(f"[seed] omitido por error: {exc}")
 
 
+async def _run_novedades() -> None:
+    """Avisos de novedades de la app, una vez por persona (`scripts/novedades.py`)."""
+    try:
+        creados = await avisar(AsyncSessionLocal)
+        print(f"[novedades] {creados} avisos nuevos")
+    except Exception as exc:  # noqa: BLE001 - no queremos tumbar el servidor
+        print(f"[novedades] omitidas por error: {exc}")
+
+
 async def _run_all() -> None:
     try:
         await _run_shared_account_photos()
         await _run_demo_data()
+        await _run_novedades()
     finally:
         # Cierra el pool dentro del mismo loop: si no, asyncpg intenta
         # cerrar las conexiones cuando el loop ya no existe.

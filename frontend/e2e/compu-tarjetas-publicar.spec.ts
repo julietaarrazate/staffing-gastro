@@ -75,8 +75,15 @@ for (const ancho of [1440, 1920]) {
     expect(Math.abs(primera.width / costado.width - 2)).toBeLessThan(0.1);
 
     // Los puestos en 5 columnas.
-    const puestos = await page.getByRole("button", { name: /Mozo\/a|Bartender|Barista|Runner|Cocinero\/a/ }).evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().y)));
+    // La primera fila son los cinco primeros de la lista (agrupada por salón, barra y cocina desde el
+    // 2026-12-11); el sexto ya baja a la fila siguiente.
+    const puestos = await page
+      .getByRole("button", { name: /^(Mozo\/a|Runner|Personal de salón|Encargado\/a de salón|Recepcionista)$/ })
+      .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().y)));
+    expect(puestos).toHaveLength(5);
     expect(new Set(puestos).size).toBe(1);
+    const sexto = await page.getByRole("button", { name: /^Cajero\/a$/ }).boundingBox();
+    expect(sexto!.y).toBeGreaterThan(puestos[0]);
 
     // «Tu turno»: la vista previa y los renglones con lo que falta dicho en palabras.
     await expect(page.getByTestId("publicar-costado")).toContainText("Tu turno");

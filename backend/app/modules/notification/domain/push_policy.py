@@ -110,6 +110,8 @@ DEFAULT_POLICY_TYPES: frozenset[NotificationType] = frozenset(
         _N.SUBSCRIPTION_EXPIRING,
         _N.SUBSCRIPTION_EXPIRED,
         _N.SUBSCRIPTION_REFUNDED,
+        # Novedad de la app: informativa, no tiene apuro ni despierta a nadie.
+        _N.NEW_POSITIONS,
     }
 )
 

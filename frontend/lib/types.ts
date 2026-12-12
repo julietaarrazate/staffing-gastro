@@ -10,19 +10,49 @@ export type WorkerSkill =
   | "recepcionista"
   | "personal_eventos"
   | "ayudante_cocina"
-  | "personal_salon";
+  | "personal_salon"
+  // Sumados el 2026-12-11 (espeja `WorkerSkill` del backend).
+  | "bachero"
+  | "parrillero"
+  | "pizzero"
+  | "pastelero"
+  | "panadero"
+  | "sushiman"
+  | "ayudante_barra"
+  | "sommelier"
+  | "encargado_salon"
+  | "maestranza";
 
+/**
+ * Los puestos en el orden en que se muestran (al publicar, en el perfil, en
+ * Buscar): el salón, la barra, la cocina y lo demás. Desde el 2026-12-11 son
+ * 20 y van agrupados; antes eran 10 en el orden en que se fueron sumando.
+ */
 export const WORKER_SKILLS: WorkerSkill[] = [
+  // Salón
   "mozo",
-  "bartender",
-  "barista",
   "runner",
-  "cocinero",
-  "cajero",
-  "recepcionista",
-  "personal_eventos",
-  "ayudante_cocina",
   "personal_salon",
+  "encargado_salon",
+  "recepcionista",
+  "cajero",
+  // Barra
+  "bartender",
+  "ayudante_barra",
+  "barista",
+  "sommelier",
+  // Cocina
+  "cocinero",
+  "ayudante_cocina",
+  "parrillero",
+  "pizzero",
+  "pastelero",
+  "panadero",
+  "sushiman",
+  "bachero",
+  // Otros
+  "personal_eventos",
+  "maestranza",
 ];
 
 export const SKILL_LABELS: Record<WorkerSkill, string> = {
@@ -36,6 +66,16 @@ export const SKILL_LABELS: Record<WorkerSkill, string> = {
   personal_eventos: "Personal de eventos",
   ayudante_cocina: "Ayudante de cocina",
   personal_salon: "Personal de salón",
+  bachero: "Bachero/a",
+  parrillero: "Parrillero/a",
+  pizzero: "Pizzero/a",
+  pastelero: "Pastelero/a",
+  panadero: "Panadero/a",
+  sushiman: "Sushiman",
+  ayudante_barra: "Ayudante de barra",
+  sommelier: "Sommelier",
+  encargado_salon: "Encargado/a de salón",
+  maestranza: "Maestranza y limpieza",
 };
 
 export type ShiftStatus =
@@ -443,6 +483,7 @@ export type NotificationType =
   | "applied_shift_cancelled"
   | "applications_withdrawn"
   | "applied_shift_changed"
+  | "new_positions"
   | "shift_not_covered"
   | "checkin_reminder"
   | "worker_not_checked_in"
