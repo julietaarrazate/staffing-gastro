@@ -82,7 +82,7 @@ describe("snapshotLabel", () => {
 
   it("sin copia lo dice, sin fecha", () => {
     expect(snapshotLabel(undefined)).toBe(
-      "Todavía no tenemos la copia de OpenStreetMap de este barrio."
+      "Todavía no tenemos comercios de este barrio."
     );
   });
 });

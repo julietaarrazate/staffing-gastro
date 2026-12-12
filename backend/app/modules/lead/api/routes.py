@@ -25,7 +25,6 @@ from app.modules.lead.domain.exceptions import (
     UnknownBarrioError,
 )
 from app.modules.lead.domain.value_objects import BARRIOS_CABA, LeadStatus
-from app.modules.lead.infrastructure.place_snapshot_job import request_refresh
 
 router = APIRouter(prefix="/admin/leads", tags=["admin"])
 
@@ -81,15 +80,15 @@ async def import_barrio(body: LeadImportRequest, _: AdminDep, service: ServiceDe
             detail="Ese barrio no está en la lista de barrios de la Ciudad",
         ) from exc
     except PlaceSnapshotMissingError as exc:
-        # No se consulta OSM en vivo (ADR-0029): se pide la copia y se avisa.
-        request_refresh(body.barrio)
+        # No se consulta OSM en vivo (ADR-0029) y, con el refresco apagado
+        # (2026-12-12), tampoco se pide la copia: sólo se avisa que no hay.
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail={
                 "code": "snapshot_pending",
                 "message": (
-                    "Todavía no tenemos la copia de este barrio. "
-                    "La estamos pidiendo; probá de nuevo en un rato."
+                    "Todavía no tenemos comercios de este barrio. "
+                    "La carga está en pausa."
                 ),
             },
         ) from exc

@@ -1,6 +1,12 @@
 """Refresco de la copia semanal de OpenStreetMap por barrio (ADR-0029),
 armado con los adaptadores reales.
 
+**Apagado desde el 2026-12-12:** `app/main.py` ya no lo suma al scheduler ni
+llama a `enable`, y `POST /admin/leads/import` ya no llama a
+`request_refresh`. En producción no trajo ningún comercio (los servidores
+públicos de Overpass rechazan a Render o contestan vacío). El código y sus
+tests quedan por si se vuelve a encender con otra fuente.
+
 Es un chequeo del scheduler en proceso (`shift/application/scheduler.py`,
 inyectado desde `app/main.py` para no cruzar capas), como
 `verification/infrastructure/file_cleanup_job.py`:

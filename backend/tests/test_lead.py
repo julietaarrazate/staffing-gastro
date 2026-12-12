@@ -272,24 +272,21 @@ async def test_import_rejects_unknown_barrio(client, session_factory):
     assert place_snapshot_job._requested == []
 
 
-async def test_import_without_snapshot_queues_the_barrio_first(client, session_factory):
+async def test_import_without_snapshot_says_so_and_does_not_ask_overpass(client, session_factory):
     admin = await _make_admin(client, session_factory, "lead_admin4@staffya.com")
     woken: list[bool] = []
     place_snapshot_job.enable(lambda: woken.append(True))
 
-    await client.post("/api/v1/admin/leads/import", json={"barrio": "Boedo"}, headers=admin)
     res = await client.post("/api/v1/admin/leads/import", json={"barrio": "Palermo"}, headers=admin)
     assert res.status_code == 409
     assert res.json()["detail"] == {
         "code": "snapshot_pending",
-        "message": (
-            "Todavía no tenemos la copia de este barrio. "
-            "La estamos pidiendo; probá de nuevo en un rato."
-        ),
+        "message": "Todavía no tenemos comercios de este barrio. La carga está en pausa.",
     }
-    # El último pedido va primero en la cola, y se despierta al scheduler.
-    assert place_snapshot_job._requested == ["Palermo", "Boedo"]
-    assert woken == [True, True]
+    # Con el refresco apagado (2026-12-12) el botón no pide la copia ni
+    # despierta al scheduler.
+    assert place_snapshot_job._requested == []
+    assert woken == []
     assert (await client.get("/api/v1/admin/leads", headers=admin)).json() == []
 
 
@@ -300,7 +297,7 @@ async def test_import_from_an_empty_snapshot_counts_as_no_copy(client, session_f
     res = await client.post("/api/v1/admin/leads/import", json={"barrio": "Almagro"}, headers=admin)
     assert res.status_code == 409
     assert res.json()["detail"]["code"] == "snapshot_pending"
-    assert place_snapshot_job._requested == ["Almagro"]
+    assert place_snapshot_job._requested == []
     summary = await client.get("/api/v1/admin/leads/summary", headers=admin)
     assert "Almagro" not in summary.json()["snapshots"]
 
@@ -371,15 +368,15 @@ def test_next_refresh_skips_a_barrio_resting_after_a_failure():
 # --- refresco de la copia (chequeo del scheduler, sin red) ---------------------
 
 
-def test_main_le_pasa_el_refresco_de_la_copia_al_scheduler():
+def test_main_no_enciende_el_refresco_de_la_copia():
+    # Apagado el 2026-12-12: en producción nunca trajo un comercio y
+    # reintentaba todo el día contra Overpass. Si se vuelve a encender, que
+    # sea a propósito (y con este test cambiado).
     import inspect
 
     from app import main
 
-    source = inspect.getsource(main.lifespan)
-    checks = source.split("extra_checks=(", 1)[1].split(")", 1)[0]
-    assert "place_snapshot_job.run_place_snapshot_refresh" in checks
-    assert "place_snapshot_job.enable(notify_scheduler)" in source
+    assert "place_snapshot_job" not in inspect.getsource(main)
 
 
 async def _fresh_everywhere_but(session_factory, missing: str | None, fetched_at: datetime) -> None:

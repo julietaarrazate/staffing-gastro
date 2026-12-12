@@ -6,6 +6,18 @@
 
 > **Corrección (2026-11-22, tras el deploy):** una respuesta con 0 comercios nunca es éxito (falla con backoff) y una copia con 0 comercios cuenta como faltante; antes se guardaban copias vacías por 7 días. Ver `historial/2026-11-22-copia-osm-vacia.md`.
 
+> **Actualización 2026-12-12 — el refresco está apagado.** En producción la
+> copia no trajo ningún comercio: desde el 22/11 sólo quedaron cuatro barrios
+> con 0 comercios y la lista de Crecimiento sigue vacía. Los servidores
+> públicos de Overpass rechazan la conexión desde Render o contestan vacío
+> (unos 600 avisos por semana en los registros, y la base despierta para
+> nada). Julieta pidió sacarlo (2026-12-12). `app/main.py` ya no suma el
+> refresco al scheduler y «Traer comercios del barrio» ya no pide la copia:
+> sólo lee lo que haya. Las tablas, la pantalla y el código del refresco
+> quedan, porque la carga desde Overture Maps (decidida el 2026-11-22) usa
+> las mismas tablas. La decisión de fondo no cambia: nunca una consulta en
+> vivo con la admin esperando.
+
 ## Contexto
 
 «Traer comercios del barrio» (`POST /api/v1/admin/leads/import`) consultaba
