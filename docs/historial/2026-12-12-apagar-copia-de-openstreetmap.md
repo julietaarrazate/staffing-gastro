@@ -25,6 +25,11 @@ desde la sesión tampoco se llega a esos servidores.
 - Tests: `test_main_no_enciende_el_refresco_de_la_copia` y el del botón, que
   ahora comprueba que no se pide nada a Overpass.
 
+- De paso, una prueba de otra pantalla que falló en la corrida de este PR:
+  `e2e/compu-tarjetas-publicar.spec.ts` medía la separación entre tarjetas
+  (al medio píxel) cuando la tarjeta todavía terminaba de entrar. Ahora
+  espera a que quede quieta. No cambia qué se comprueba.
+
 **Por qué así:** se apaga la tarea y no se borra la función. Las tablas
 (`lead_snapshot_barrios`, `lead_place_snapshots`, `leads`) y la pantalla son
 las que va a usar la carga desde Overture Maps, ya decidida el 2026-11-22, y
