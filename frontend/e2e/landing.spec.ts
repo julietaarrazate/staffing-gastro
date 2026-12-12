@@ -107,9 +107,10 @@ test("el encabezado lleva a la sección de quien trabaja y muestra el botón al 
 test("la comanda lee el pedido escrito como se habla", async ({ page }) => {
   await sinSesion(page);
   await page.goto("/");
-  const comanda = page.locator("#como");
+  // Desde la tanda 2 (2026-12-12) la impresora vive en el inicio.
+  const comanda = page.locator(".landing-hero .landing-maquina");
   await comanda.scrollIntoViewIfNeeded();
-  const campo = comanda.getByLabel("Tu pedido");
+  const campo = comanda.getByLabel("¿Otro pedido? Escribilo como lo dirías");
   await campo.click();
   await campo.fill("dos bartenders el sábado de 20 a 3, 80 mil");
   await comanda.getByRole("button", { name: "Pedir" }).click();
@@ -119,6 +120,67 @@ test("la comanda lee el pedido escrito como se habla", async ({ page }) => {
   await campo.press("Enter");
   await expect(comanda.getByRole("status")).toContainText("Decí qué puesto necesitás");
   await expect(comanda.locator("dd").first()).toHaveText("2 × Bartender");
+  // Un puesto de los botones, escrito, marca su botón y la palabra del título.
+  await campo.fill("necesito un barista el domingo");
+  await campo.press("Enter");
+  await expect(comanda.getByRole("button", { name: "Barista" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("h1 .landing-palabra")).toHaveText("barista");
+});
+
+test("la impresora del inicio: elegís un puesto y sale su comanda, sin mover la página", async ({ page }) => {
+  await sinSesion(page);
+  await page.goto("/");
+  const maquina = page.locator(".landing-hero .landing-maquina");
+  // No imprime sola: al cargar ya está la de mozo, quieta.
+  await expect(maquina.getByRole("button", { name: "Mozo/a" })).toHaveAttribute("aria-pressed", "true");
+  await expect(maquina.locator("dd")).toHaveText(["Mozo/a", "Hoy · 21:00 – 02:00", "$70.000"]);
+  expect(await maquina.locator(".landing-comanda").evaluate((el) => el.getAnimations().length)).toBe(0);
+  const medir = () =>
+    page.evaluate(() => ({
+      inicio: Math.round(document.querySelector(".landing-hero")!.getBoundingClientRect().height),
+      papel: Math.round(document.querySelector("[data-comanda]")!.getBoundingClientRect().height),
+    }));
+  const antes = await medir();
+  // Elegir otro a mitad de la impresión la corta y sale la nueva.
+  await maquina.getByRole("button", { name: "Bachero/a" }).click();
+  await page.waitForTimeout(150);
+  await maquina.getByRole("button", { name: "Bartender" }).click();
+  await expect(maquina.locator("dd")).toHaveText(["Bartender", "Hoy · 20:00 – 03:00", "$85.000"]);
+  await expect(page.locator("h1 .landing-palabra")).toHaveText("bartender");
+  await expect(maquina.getByRole("button", { name: "Bachero/a" })).toHaveAttribute("aria-pressed", "false");
+  // Entera en menos de un segundo: a los 0,9 s no queda nada animándose.
+  await page.waitForTimeout(900);
+  expect(
+    await maquina.evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length)
+  ).toBe(0);
+  // El papel tiene el alto reservado: imprimir no mueve nada.
+  expect(await medir()).toEqual(antes);
+  // Un pedido escrito con un puesto largo tampoco (el renglón sí crece si
+  // el texto escrito no entra: eso lo mueve quien escribe).
+  const campo = maquina.getByLabel("¿Otro pedido? Escribilo como lo dirías");
+  await campo.fill("un encargado de salón");
+  await campo.press("Enter");
+  await expect(maquina.locator("dd").first()).toHaveText("Encargado/a de salón");
+  await page.waitForTimeout(900);
+  expect(await medir()).toEqual(antes);
+});
+
+test("«Para trabajar» va antes de los precios, con caras y turnos con el pago a la vista", async ({ page }) => {
+  await sinSesion(page);
+  await page.goto("/");
+  const orden = await page.locator("[data-landing] > section[id]").evaluateAll((els) => els.map((el) => el.id));
+  expect(orden.indexOf("trabajar")).toBeGreaterThan(-1);
+  expect(orden.indexOf("trabajar")).toBeLessThan(orden.indexOf("precios"));
+  // La sección «Pedilo como lo dirías» quedó fundida en el inicio.
+  await expect(page.locator("#como")).toHaveCount(0);
+  const trabajar = page.locator("#trabajar");
+  await expect(trabajar.locator(".landing-cara")).toHaveCount(3);
+  await expect(trabajar.locator(".landing-turnos li")).toHaveCount(3);
+  await expect(trabajar.locator(".landing-turno-pago").first()).toHaveText("$70.000");
+  // El botón fuerte del inicio y el ámbar del cierre son «Quiero trabajar».
+  await expect(page.locator("#hero-ctas a").first()).toHaveText(/Quiero trabajar/);
+  await expect(page.locator("#hero-ctas a").first()).toHaveClass(/landing-btn-primario/);
+  await expect(page.locator("#cierre .landing-btn-ambar")).toHaveText(/Quiero trabajar/);
 });
 
 test("las preguntas frecuentes también van como datos estructurados", async ({ page }) => {
@@ -325,8 +387,8 @@ for (const [ancho, alto] of [
     // Las dos escenas de ejemplo lo dicen, y la oferta no nombra «Tu bar».
     await expect(page.locator(".landing-mapa-con-rotulo .landing-rotulo")).toHaveText("Así se ve en la app");
     await expect(page.locator("#trabajar .landing-rotulo")).toHaveText("Así se ve en la app");
-    await expect(page.locator("#como .landing-rotulo")).toHaveText("Así se ve en la app");
-    await expect(page.locator("#trabajar")).toContainText("Bar El Fileteado · Palermo");
+    await expect(page.locator(".landing-maquina .landing-rotulo")).toHaveText("Así se ve en la app");
+    await expect(page.locator("#trabajar")).toContainText("Bar El Fileteado · Hoy, de 21 a 2 h");
     await expect(page.locator("#trabajar")).not.toContainText("Tu bar");
     // La pizarra ya no lleva la cuenta de turnos en palitos.
     await expect(page.locator("#precios .landing-pizarra svg")).toHaveCount(0);
@@ -479,7 +541,11 @@ test.describe("con reducir movimiento", () => {
     await sinSesion(page);
     await page.goto("/");
     // La comanda ya impresa y el mapa en su final ("va en camino").
-    await expect(page.locator("#como dd").first()).toHaveText("Mozo/a");
+    await expect(page.locator(".landing-maquina dd").first()).toHaveText("Mozo/a");
+    // Elegir otro puesto la cambia sin moverse.
+    await page.locator(".landing-maquina").getByRole("button", { name: "Barista" }).click();
+    await expect(page.locator(".landing-maquina dd").first()).toHaveText("Barista");
+    expect(await page.locator(".landing-comanda").evaluate((el) => el.getAnimations().length)).toBe(0);
     const ficha = page.locator(".landing-mapa-pie");
     await expect(ficha).toContainText("Lucía, moza");
     await expect(ficha).toContainText("Va en camino a Tu bar");

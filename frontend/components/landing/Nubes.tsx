@@ -1,5 +1,5 @@
 /**
- * El banco de nubes de la landing: abre la página (el inicio, HeroRueda.tsx)
+ * El banco de nubes de la landing: abre la página (el inicio, Inicio.tsx)
  * y la cierra (el final, LandingFooter.tsx). Va dibujado con un filtro de
  * ruido para que el borde no sea un óvalo borroso. Es un SVG quieto, que sale
  * en el HTML del servidor; el `id` distingue los filtros de cada copia.

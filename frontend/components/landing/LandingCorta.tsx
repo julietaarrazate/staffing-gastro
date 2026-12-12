@@ -1,6 +1,5 @@
 import LandingHeader from "./LandingHeader";
-import HeroRueda, { HERO_CTA_ID } from "./HeroRueda";
-import Comanda from "./Comanda";
+import Inicio, { HERO_CTA_ID } from "./Inicio";
 import MapaCamino from "./MapaCamino";
 import Precios from "./Precios";
 import ParaTrabajar from "./ParaTrabajar";
@@ -31,8 +30,14 @@ import PrecargaIngreso from "./PrecargaIngreso";
  * reloj y un final de cielo con el «oído» entero sobre las nubes y sólo lo
  * legal debajo, sin el Sol de Mayo.
  *
- * El contenido sale entero en el HTML del servidor; las animaciones (rueda,
- * palabra, comanda, mapa) arrancan en el navegador y se apagan con "reducir
+ * Desde la tanda 2 de la crítica (2026-12-12): el inicio es la impresora
+ * de comanda (la sección «Pedilo como lo dirías» quedó fundida en él y la
+ * rueda de fotos se fue), y «Para trabajar» sube antes de los precios
+ * mientras dure la captación. Orden: inicio, mapa, para trabajar, precios,
+ * preguntas, cierre.
+ *
+ * El contenido sale entero en el HTML del servidor; las animaciones
+ * (impresora, mapa) arrancan en el navegador y se apagan con "reducir
  * movimiento". Nada se fija al scroll.
  */
 export default function LandingCorta() {
@@ -44,11 +49,10 @@ export default function LandingCorta() {
     <div data-landing data-theme="light" data-palette="celeste" className={`${LETRAS_LANDING} estilo-relieve overflow-x-clip bg-card text-ink`}>
       <PrecargaIngreso />
       <LandingHeader heroCtaId={HERO_CTA_ID} />
-      <HeroRueda />
-      <Comanda />
+      <Inicio />
       <MapaCamino />
-      <Precios />
       <ParaTrabajar />
+      <Precios />
       <Preguntas />
       <Cierre />
       <LandingFooter />

@@ -27,7 +27,7 @@ import Rotulo from "./Rotulo";
  * lleva un aro azul hondo. El pie es una ficha con su foto, su nombre y su
  * oficio, «Va en camino a Tu bar» y los metros que faltan. Se fueron del pie
  * la estrella con el puntaje y el sello de identidad: la ficha dice una sola
- * cosa. Las fotos son de banco, como las del inicio (HeroRueda.tsx).
+ * cosa. Las fotos son de banco, como las de «Para trabajar» (ParaTrabajar.tsx).
  *
  * Sin reloj ni minutos desde el 2026-11-18 (Julieta, sobre la prueba
  * híbrida): antes un relojito pasaba de 20:46 a 20:54 ✓ y el pie decía

@@ -28,11 +28,12 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
 
 - 🔜 **Landing: la crítica de diseño del 2026-12-12, en dos tandas.** La tanda 1 (arreglos chicos:
   la línea bajo el título, el aviso de Palermo, los rótulos «Así se ve en la app», la pizarra sin
-  palitos, 44 px, textos a 12, dos preguntas nuevas y `/register` que pregunta el rol) está en su
-  PR ([historial](./historial/2026-12-12-landing-critica-tanda-1.md)). **Falta la tanda 2**, en
-  otro PR y con plan aprobado por Julieta antes de editar: el inicio nuevo (un solo movimiento),
-  la sección de quien trabaja antes de los precios y el hueco celeste debajo del inicio en el
-  celular. No se fija contenido al scroll ni se prometen tiempos.
+  palitos, 44 px, textos a 12, dos preguntas nuevas y `/register` que pregunta el rol) está en
+  producción desde el 2026-12-12 (#834, [historial](./historial/2026-12-12-landing-critica-tanda-1.md)).
+  **La tanda 2 está en su PR** ([historial](./historial/2026-12-12-landing-critica-tanda-2.md)): el
+  inicio es la impresora de comanda (elegís un puesto y sale), «Pedilo como lo dirías» quedó
+  fundido en él, «Quiero trabajar» es el botón fuerte y «Para trabajar» va antes de los precios.
+  Se mira en la vista previa de Cloudflare del PR y pasa a producción con el «sí» de Julieta.
 
 - ✅ **La compu en tarjetas ([ADR-0033](./adr/ADR-0033-la-compu-en-tarjetas.md), pedido de Julieta
   del 2026-12-01), terminada el 2026-12-08.** Desde 1024 px todas las pantallas de los tres roles

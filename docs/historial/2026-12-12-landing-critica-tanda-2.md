@@ -1,0 +1,85 @@
+# Landing: el inicio con la impresora de comanda (tanda 2 de la crítica)
+
+**Pedido:** Julieta, 2026-12-12. Es la segunda tanda de la crítica de diseño
+de la landing; la primera está en
+[2026-12-12-landing-critica-tanda-1.md](./2026-12-12-landing-critica-tanda-1.md).
+Pidió tres cosas: un inicio nuevo con un solo movimiento, la sección de quien
+trabaja antes de los precios con un botón fuerte, y que no quedara el panel
+celeste vacío debajo del inicio en el celular. Vio una maqueta antes y eligió
+fundir «Pedilo como lo dirías» en el inicio (opción A).
+
+**Qué cambió:**
+
+- **El inicio es una impresora de comanda.** Debajo del título hay cinco
+  puestos para tocar (mozo/a, bartender, bachero/a, cocinero/a y barista).
+  El que elegís imprime su comanda, con horario y pago de ejemplo, y pone su
+  palabra en el título: «Encontrá tu BARTENDER». Debajo del papel, el
+  renglón «¿Otro pedido? Escribilo como lo dirías» lo lee
+  `lib/pedido-natural.ts`, como antes; si lo escrito nombra uno de los
+  cinco puestos, se marca ese botón. Lleva el rótulo «Así se ve en la app».
+  El mecanismo sale de la plantilla Outfit Receipt de MotionSites; el
+  aspecto es el de la marca, sin código de barras ni bordes en zigzag.
+  Archivos: `components/landing/Inicio.tsx` (era `HeroRueda.tsx`) y
+  `Comanda.tsx`, que pasó de sección a pieza del inicio.
+- **Un solo movimiento.** Se fueron la rueda de doce fotos que giraba
+  alrededor del título y la palabra que cambiaba sola. La impresión:
+  - el papel sale de la ranura a saltos, como una impresora térmica, en
+    0,48 s, y después cae el sello «¡Oído!» en 0,22 s: entera en 0,7 s;
+  - no imprime sola: al cargar ya está impresa la de mozo;
+  - elegir otro puesto a mitad corta el papel y sale el nuevo, y el mismo
+    puesto otra vez no hace nada;
+  - el papel tiene el alto reservado, así que imprimir no mueve la página;
+    los puestos escritos largos («Encargado/a de salón») van más chicos
+    dentro del mismo alto;
+  - con «reducir movimiento» cambia sin moverse;
+  - sólo se animan `transform` y `opacity` (`.landing-sale`, `landingSale`
+    y `landingSello` en `globals.css`).
+- **Se fue la sección «Pedilo como lo dirías»** (`#como`), y con ella el
+  panel celeste que en el celular quedaba vacío hasta que el scroll llegaba
+  a imprimir. Se fueron también la demostración que escribía sola, el título
+  con letras que subían y el vaivén del papel.
+- **«Quiero trabajar» es el botón fuerte** mientras dure la captación: el
+  negro del inicio y el ámbar del cierre. «Necesito personal» queda con
+  borde, al lado.
+- **«Para trabajar» va antes de los precios.** El orden queda: inicio, mapa,
+  para trabajar, precios, preguntas, cierre. La sección toma el mecanismo de
+  Global Talent y Talent Collective: tres caras al frente, apoyadas y
+  torcidas, y una lista de tres turnos de ejemplo con el pago a la vista,
+  con el rótulo. Antes era una sola oferta con foto. Las caras son las fotos
+  de prueba de siempre (`docs/design-system/fotos-landing.md`).
+- **En escritorio**, desde 1024 px, el inicio va en dos columnas: el texto a
+  la izquierda y la impresora a la derecha. Desde 1280 px los cinco puestos
+  entran en un renglón.
+
+**Por qué así:**
+
+- **Opción A (fundir) antes que B (dos impresoras).** Con B el mismo gesto
+  aparecía dos veces y seguía el panel vacío del celular.
+- **Por qué no imprime sola al cargar.** Una animación que arranca sola en el
+  inicio pide atención antes de que la persona elija nada, y con la
+  impresa de entrada el inicio se entiende sin esperar.
+- **Por qué los saltos y la duración.** Los saltos (`steps`) dicen
+  «impresora» sin dibujar más; menos de un segundo es lo que pidió Julieta.
+- **Por qué el elegido va en azul hondo.** El ámbar de esa pantalla es la
+  palabra del título: un solo ámbar.
+
+**Pruebas** (`e2e/landing.spec.ts`):
+
+- La impresora no se anima al cargar.
+- Cortar una impresión a mitad deja la última elegida.
+- A los 0,9 s no queda nada animándose.
+- El inicio y el papel miden lo mismo antes y después de imprimir, también
+  con un puesto largo.
+- «Para trabajar» va antes de los precios.
+- Con «reducir movimiento», elegir un puesto la cambia sin animación.
+
+**Queda abierto:**
+
+- **Los pagos y horarios de ejemplo** de la impresora y de la lista son
+  inventados. Julieta puede pasar valores de referencia.
+- **El título del cierre** sigue siendo «¿Te falta alguien hoy?», que le
+  habla al comercio, sobre el botón ámbar «Quiero trabajar». Queda para que
+  Julieta decida.
+- **Siete fotos de prueba quedaron sin uso** en `public/landing/` (`mozo1`,
+  `mozo2`, `bar1`, `bar2`, `barista2`, `cocina2` y `cocina3`): eran de la
+  rueda. No se borran hasta que estén las fotos propias.

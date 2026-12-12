@@ -9,8 +9,7 @@
 
 | Lugar | Archivos | Cuántas | Cómo se ven |
 |---|---|---|---|
-| Rueda del inicio (`HeroRueda.tsx`) | `mozo1-3`, `bar1-3`, `barista1-2`, `cocina1-3`, `cocinera` | 12 | Fichas verticales que giran en círculo alrededor del título. Ancho en pantalla: 104 px (celular), 140 px (tablet), 170 px (escritorio); alto ×1,3. La parte de abajo se funde con el cielo (máscara del 62 % al 92 % del alto) |
-| «Turnos cerca tuyo» (`ParaTrabajar.tsx`) | `bar3` (la misma de la rueda; hasta el 2026-11-18, `mozo1`) | 1 | Franja de arriba de una tarjeta: 360 × 128 px en celular, 360 × 160 px en escritorio. Arriba a la izquierda lleva el chip «A 300 m» |
+| «Turnos cerca tuyo» (`ParaTrabajar.tsx`, desde la tanda 2 de la crítica, 2026-12-12) | `barista1`, `bar3`, `cocinera` | 3 | Tres caras verticales (3:4) apoyadas y torcidas, con borde blanco de 5 px: 112 px de ancho en celular, 148 px en escritorio. Hasta el 2026-12-12 había una rueda de 12 fotos en el inicio (`mozo1`, `mozo2`, `bar1`, `bar2`, `barista2`, `cocina2` y `cocina3` quedaron sin uso; `mozo3` y `cocina1` siguen en la pantalla de acceso) y una sola foto (`bar3`) en la oferta |
 | Mapa de «va en camino» (`MapaCamino.tsx`) | `mapa-palermo.webp` | — | No es foto: queda como está |
 | Quienes se postulan en el mapa (`MapaCamino.tsx`, desde el 2026-11-18) | `barista1` (la que va, y la de la ficha), `bar3`, `cocinera` | 3 | Caras en un círculo de 40 px y, la que va, en la ficha de 46 px. Cada una dice dónde está la cara y cuánto acercarla (`cara` y `zoom` en `POSTULANTES`): al cambiar una foto, ajustar esos dos valores mirándola |
 
@@ -80,7 +79,7 @@ antes.
 
 1. Exportar como dice arriba (mismo nombre de archivo).
 2. Reemplazar en `frontend/public/landing/`.
-3. Mirar la rueda en celular y escritorio, y la tarjeta de «Turnos cerca
-   tuyo»: que ninguna cara quede cortada ni en la parte que se funde.
-4. Sacar de `HeroRueda.tsx` el comentario de «fotos de prueba».
+3. Mirar las caras de «Turnos cerca tuyo» y las del mapa en celular y
+   escritorio: que ninguna cara quede cortada.
+4. Sacar de `ParaTrabajar.tsx` el comentario de «fotos de prueba».
 5. Cerrar el ítem 4 de `docs/STATUS.md` (o dejar sólo lo de la cita real).
