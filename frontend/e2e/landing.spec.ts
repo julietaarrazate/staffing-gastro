@@ -325,6 +325,7 @@ for (const [ancho, alto] of [
     // Las dos escenas de ejemplo lo dicen, y la oferta no nombra «Tu bar».
     await expect(page.locator(".landing-mapa-con-rotulo .landing-rotulo")).toHaveText("Así se ve en la app");
     await expect(page.locator("#trabajar .landing-rotulo")).toHaveText("Así se ve en la app");
+    await expect(page.locator("#como .landing-rotulo")).toHaveText("Así se ve en la app");
     await expect(page.locator("#trabajar")).toContainText("Bar El Fileteado · Palermo");
     await expect(page.locator("#trabajar")).not.toContainText("Tu bar");
     // La pizarra ya no lleva la cuenta de turnos en palitos.
@@ -484,6 +485,8 @@ test.describe("con reducir movimiento", () => {
     await expect(ficha).toContainText("Va en camino a Tu bar");
     // Sin reloj ni minutos: en la landing se leen como una promesa.
     await expect(page.locator(".landing-mapa")).not.toContainText(/\d min|\d{2}:\d{2}/);
+    // La comanda tampoco lleva hora (antes «Comanda · Tu bar · 20:46»).
+    await expect(page.locator(".landing-comanda-tope")).toHaveText("Comanda · Tu bar");
     // Ningún bloque queda esperando su entrada.
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await expect(page.locator('[data-reveal="pending"]')).toHaveCount(0);

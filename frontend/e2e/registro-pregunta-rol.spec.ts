@@ -19,6 +19,9 @@ test("sin rol en la dirección, el registro pregunta y el formulario aparece al 
   await page.goto("/register");
 
   await expect(page.getByText("¿Cómo vas a usar Oído?")).toBeVisible();
+  // Todavía no abrió: la bajada no promete tiempos (antes «…en minutos»).
+  await expect(page.getByText("Dejá tu perfil listo. Abrimos primero en Palermo.")).toBeVisible();
+  await expect(page.getByText(/en minutos/)).toHaveCount(0);
   const trabajador = page.getByRole("button", { name: "Soy trabajador/a" });
   const comercio = page.getByRole("button", { name: "Soy comercio" });
   // Nada elegido de antemano, y sin formulario que llenar a ciegas.
