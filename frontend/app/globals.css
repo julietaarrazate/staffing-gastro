@@ -2764,7 +2764,7 @@ body:has([data-landing]) main {
 /* ── Los precios como la carta de un bodegón (2026-11-18, Precios.tsx) ──
    Un panel de celeste plano, como el de la comanda. Adentro, la carta de
    papel con doble filete azul hondo y el relieve grande; al lado, la pizarra
-   donde la tiza escribe el plan elegido y marca los turnos con palitos. */
+   donde la tiza escribe el plan elegido. */
 .landing-plano {
   margin: var(--l-margen) var(--l-margen) 0;
   border-radius: var(--l-panel);
@@ -2908,9 +2908,15 @@ body:has([data-landing]) main {
     grid-row: 1;
   }
 }
+/* A una sola columna el precio va debajo del nombre, y debajo de la nota en
+   el plato que la lleva. Sin la fila fijada, el detalle se colaba arriba del
+   precio en los platos sin nota. */
 @media (max-width: 380px) {
   .landing-plato-precio {
     grid-column: 1;
+    grid-row: 2;
+  }
+  .landing-plato:has(.landing-plato-casa) .landing-plato-precio {
     grid-row: 3;
   }
 }

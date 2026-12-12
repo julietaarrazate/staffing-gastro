@@ -261,13 +261,14 @@ function medirPlatos(platos: Element[]) {
       nombre: caja(texto.getBoundingClientRect()),
       precio: caja(plato.querySelector(".landing-plato-precio")!.getBoundingClientRect()),
       nota: nota ? caja(nota.getBoundingClientRect()) : null,
+      detalle: caja(plato.querySelector(".landing-plato-detalle")!.getBoundingClientRect()),
     };
   });
 }
 
 // Crítica de la landing del 2026-12-12 (Impeccable, 23 de 32): lo que se
 // arregló en la primera tanda y no tiene que volver.
-for (const ancho of [320, 360, 390, 430, 599, 600, 768, 1024, 1440]) {
+for (const ancho of [320, 360, 380, 381, 390, 430, 599, 600, 768, 1024, 1440]) {
   test(`a ${ancho} px «sugerencia de la casa» queda dentro de su plato y no toca el precio`, async ({ page }) => {
     await page.setViewportSize({ width: ancho, height: 844 });
     await sinSesion(page);
@@ -283,6 +284,10 @@ for (const ancho of [320, 360, 390, 430, 599, 600, 768, 1024, 1440]) {
     const sePisan = (a: Caja, b: Caja) => !(a.der <= b.izq || a.izq >= b.der || a.abajo <= b.arriba || a.arriba >= b.abajo);
     expect(sePisan(nota!, precio)).toBe(false);
     expect(nombre.der <= precio.izq || precio.arriba >= nombre.abajo - 1).toBe(true);
+    // En todos los platos, con nota o sin ella, el detalle va debajo del precio
+    // (a 320 px se colaba arriba en los platos sin nota).
+    expect(cajas.length).toBeGreaterThanOrEqual(3);
+    for (const c of cajas) expect(c.detalle.arriba).toBeGreaterThanOrEqual(c.precio.abajo - 2);
   });
 }
 
