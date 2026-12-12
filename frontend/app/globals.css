@@ -2135,8 +2135,10 @@ body:has([data-landing]) main {
   line-height: 1.4;
   color: var(--color-ink);
 }
+/* Desde la tanda 2 el ejemplo del campo es lo primero que se lee del
+   renglón: con `ink-mute` pasa 4,5:1 (antes `#9aa0a8`, 2,6:1). */
 .landing-campo textarea::placeholder {
-  color: #9aa0a8;
+  color: var(--color-ink-mute);
 }
 .landing-campo .landing-btn {
   flex: none;
