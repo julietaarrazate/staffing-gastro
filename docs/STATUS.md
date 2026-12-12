@@ -72,11 +72,13 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
 - 🟠 **Tanda del 2026-11-22 (pedido de Julieta), lo que falta.** Hecho: la
   app se recarga sola con una versión nueva (#727; confirmar en el primer
   deploy que `/version.json` coincide con el bundle). Falta, en este orden:
-  1. **«Traer comercios del barrio»:** copia semanal de OpenStreetMap por
-     barrio, refrescada por el scheduler (#730, ADR-0029); el botón lee la copia.
-     Después del deploy: mirar en Render `lead.snapshot_refreshed` /
-     `lead.snapshot_failed` (el primer llenado son 48 barrios en serie).
-     **Sigue:** sumar Overture Maps (decidido por Julieta el 2026-11-22; en
+  1. **«Traer comercios del barrio»:** el refresco semanal desde
+     OpenStreetMap (#730, ADR-0029) quedó **apagado el 2026-12-12**: nunca
+     trajo un comercio (Overpass no le contesta a Render) y la lista de
+     Crecimiento está vacía. El botón lee la copia que haya y hoy no hay
+     ninguna con datos
+     ([historial](./historial/2026-12-12-apagar-copia-de-openstreetmap.md)).
+     **Sigue, y es lo que le da datos a la pantalla:** cargar Overture Maps (decidido por Julieta el 2026-11-22; en
      Palermo da 3.255 comercios contra 1.506, el 85 % con teléfono) con una
      GitHub Action mensual que manda la copia al backend: en Render no entra
      (DuckDB pide ~600 MB).

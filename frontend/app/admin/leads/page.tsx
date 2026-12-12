@@ -141,17 +141,17 @@ function ComerciosACaptar() {
     if (!token) return;
     setImporting(true);
     try {
-      // Lee la copia semanal del barrio (ADR-0029): no espera a OpenStreetMap.
+      // Lee la copia del barrio que haya en la base (ADR-0029): no consulta nada afuera.
       const result = await api.post<LeadImportResult>("/admin/leads/import", { barrio }, token);
       toast(
         result.found === 0
-          ? `OpenStreetMap no devolvió comercios para ${result.barrio}`
+          ? `No hay comercios cargados para ${result.barrio}`
           : `${plural(result.found, "comercio", "comercios")}: ${plural(result.created, "nuevo", "nuevos")}, ${plural(result.updated, "actualizado", "actualizados")}`,
         result.found === 0 ? "info" : "success"
       );
       load();
     } catch (err) {
-      // Sin copia todavía no es un error: el backend la pidió y llega sola.
+      // Sin copia no es un error: se avisa que todavía no hay comercios.
       const pending = err instanceof ApiError && err.code === SNAPSHOT_PENDING_CODE;
       toast(getErrorMessage(err, "No se pudo importar el barrio"), pending ? "info" : "error");
     } finally {
@@ -235,7 +235,7 @@ function ComerciosACaptar() {
       title={filter === "todos" ? `Todavía no hay comercios de ${barrio}` : "Ninguno en este estado"}
       subtitle={
         filter === "todos"
-          ? "Tocá \"Traer comercios del barrio\" para armar la lista desde OpenStreetMap."
+          ? "Todavía no hay comercios cargados. La carga está en pausa."
           : "Probá con otro estado o con \"Todos\"."
       }
     />

@@ -140,7 +140,7 @@ test("lista los comercios por prioridad, importa y cambia el estado", async ({ p
   await expect.poll(() => patched).toEqual({ status: "contactado" });
 });
 
-test("barrio sin copia de OpenStreetMap: lo dice y avisa que se baja sola", async ({ page }) => {
+test("barrio sin copia de comercios: lo dice y avisa que la carga está en pausa", async ({ page }) => {
   await setup(page);
   // Las rutas registradas después ganan: Villa Crespo todavía no tiene copia.
   await page.route("**/api/v1/admin/leads/import", (route) =>
@@ -150,7 +150,7 @@ test("barrio sin copia de OpenStreetMap: lo dice y avisa que se baja sola", asyn
       body: JSON.stringify({
         detail: {
           code: "snapshot_pending",
-          message: "Todavía no tenemos la copia de este barrio. La estamos pidiendo; probá de nuevo en un rato.",
+          message: "Todavía no tenemos comercios de este barrio. La carga está en pausa.",
         },
       }),
     })
@@ -159,12 +159,12 @@ test("barrio sin copia de OpenStreetMap: lo dice y avisa que se baja sola", asyn
   await expect(page.getByText("Café Tranquilo").first()).toBeVisible();
   await page.getByLabel("Barrio").selectOption("Villa Crespo");
   await expect(
-    page.getByText("Todavía no tenemos la copia de OpenStreetMap de este barrio.")
+    page.getByText("Todavía no tenemos comercios de este barrio.", { exact: true })
   ).toBeVisible();
 
   await page.getByRole("button", { name: "Traer comercios del barrio" }).click();
   await expect(
-    page.getByText("Todavía no tenemos la copia de este barrio. La estamos pidiendo; probá de nuevo en un rato.")
+    page.getByText("Todavía no tenemos comercios de este barrio. La carga está en pausa.")
   ).toBeVisible();
 });
 
