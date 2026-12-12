@@ -32,7 +32,15 @@ regla 3.)
 1. **Una idea por sección** en la landing: título y una cosa. Sin subtítulos,
    etiquetas ni textos grises que repitan la imagen. Vale también para lo que
    se anima: un solo movimiento por sección (Julieta, 2026-11-13: "llamativa
-   pero clara").
+   pero clara"). **Tres excepciones desde el 2026-12-12**, las tres en azul
+   hondo y ninguna repite la imagen: **una sola línea bajo el título del
+   inicio**, que dice qué es Oído y dónde, sin tiempos («Personal
+   gastronómico por turno en Buenos Aires.»); **el aviso de la apertura**
+   debajo de los botones del inicio y del cierre («Abrimos primero en
+   Palermo. Dejá tu perfil y te avisamos.»); y **el rótulo «Así se ve en la
+   app»** sobre las escenas de ejemplo (el mapa y la oferta), como epígrafe
+   fuera de la pieza
+   ([historial](../historial/2026-12-12-landing-critica-tanda-1.md)).
 2. **Un solo acento: el ámbar** (`--color-primary` `#D97706`, letra en
    tinta), en lugares fijos (Julieta, 2026-11-28, con su captura de
    referencia: «hoy está todo muy monocromático, sin contraste ni acentos»):

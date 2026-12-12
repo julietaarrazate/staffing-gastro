@@ -2,6 +2,7 @@
 
 import Image, { getImageProps } from "next/image";
 import Link from "next/link";
+import AvisoApertura from "./AvisoApertura";
 import BancoDeNubes from "./Nubes";
 import { useEffect, useRef, useState } from "react";
 import { preload } from "react-dom";
@@ -13,7 +14,11 @@ export const HERO_CTA_ID = "hero-ctas";
  * y una rueda de fotos de gente de gastronomía que gira despacio alrededor
  * del título, a la manera de coofounder.app. Julieta: "es clara con lo que
  * comunica, se entiende de inmediato qué hace Oído". Sin subtítulo: sólo el
- * título y los dos caminos.
+ * título y los dos caminos. Desde el 2026-12-12 lleva una sola línea debajo
+ * del título, que dice qué es Oído y dónde (sin tiempos: decisión del
+ * 2026-11-18), y el aviso de la apertura debajo de los botones: quien
+ * llegaba de un link no sabía si era bolsa de trabajo, agencia o mapa, ni
+ * que todavía no hay turnos (crítica de la landing, F1 y F3).
  *
  * El HTML del servidor trae el título y los botones; la rueda se arma en el
  * navegador porque depende del ancho, entra con un fundido y deja de girar
@@ -233,7 +238,8 @@ export default function HeroRueda() {
           <span className="sr-only">mozo, bartender, bachero o cocinero</span>
           <PalabraQueCambia />
         </h1>
-        <div id={HERO_CTA_ID} className="landing-par landing-entra landing-entra-2 mt-9">
+        <p className="landing-bajada landing-entra">Personal gastronómico por turno en Buenos Aires.</p>
+        <div id={HERO_CTA_ID} className="landing-par landing-entra landing-entra-2 mt-7">
           <Link href="/register?rol=comercio" data-cta="hero" className="landing-btn landing-btn-primario">
             Necesito personal <span aria-hidden className="landing-btn-flecha">→</span>
           </Link>
@@ -241,6 +247,7 @@ export default function HeroRueda() {
             Quiero trabajar <span aria-hidden className="landing-btn-flecha">→</span>
           </Link>
         </div>
+        <AvisoApertura className="landing-entra landing-entra-2" />
       </div>
     </section>
   );

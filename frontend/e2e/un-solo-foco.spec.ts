@@ -45,7 +45,7 @@ for (const theme of ["light", "dark"] as const) {
     await page.keyboard.press("Shift+Tab"); // teclado
     await afirmarUnSoloFoco(email);
 
-    await page.goto("/register");
+    await page.goto("/register?rol=trabajador");
     const nombre = page.getByLabel("Nombre completo");
     await nombre.click();
     await afirmarUnSoloFoco(nombre);

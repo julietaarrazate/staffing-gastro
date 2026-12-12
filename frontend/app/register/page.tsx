@@ -28,7 +28,13 @@ const ROLES: { value: Role; label: string }[] = [
 
 /** `?rol=comercio|trabajador` en la URL preselecciona la pestaña — lo usan
  * los CTA de la landing ("Necesito personal" / "Quiero trabajar", ver
- * `app/page.tsx`) para no hacer elegir dos veces al visitante. */
+ * `app/page.tsx`) para no hacer elegir dos veces al visitante.
+ *
+ * Sin `rol` no queda nada elegido (2026-12-12): la pantalla pregunta primero
+ * y el formulario aparece al elegir. Antes quedaba «trabajador» por defecto,
+ * y el dueño de un bar que tocaba «Crear cuenta» en el encabezado de la
+ * landing caía en el formulario equivocado sin aviso (crítica de la landing,
+ * F8). */
 function roleFromQuery(value: string | null): Role | null {
   if (value === "comercio") return "employer";
   if (value === "trabajador") return "worker";
@@ -53,7 +59,10 @@ function RegisterForm() {
   const [birthDate, setBirthDate] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<Role>(() => roleFromQuery(searchParams.get("rol")) ?? "worker");
+  // Si la dirección no trae el rol, se pregunta (y la pregunta queda a la
+  // vista después de elegir, para que las teclas no se muevan).
+  const [preguntaElRol] = useState(() => roleFromQuery(searchParams.get("rol")) === null);
+  const [role, setRole] = useState<Role | null>(() => roleFromQuery(searchParams.get("rol")));
   // `?plan=<code>`: el botón "Empezar con <plan>" de los precios de la
   // landing. Si la cuenta nueva es de comercio, se guarda para que al
   // terminar `/bienvenida` vaya a "Mi plan" con ese plan resaltado. Un código
@@ -83,7 +92,7 @@ function RegisterForm() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (motivoBloqueo) return;
+    if (motivoBloqueo || !role) return;
     setError(null);
     setSubmitting(true);
     try {
@@ -116,7 +125,12 @@ function RegisterForm() {
     <PantallaAcceso titulo="Crear cuenta" columnas="7-5" bajada="Empezá a cubrir o conseguir turnos en minutos.">
       {/* El rol: dos teclas suaves; la elegida va en azul hondo (el ámbar es de
           «Crear cuenta»). */}
-      <div className="grid grid-cols-2 gap-3">
+      {preguntaElRol && (
+        <p id="registro-rol" className="mb-3 text-base font-semibold text-ink">
+          ¿Cómo vas a usar Oído?
+        </p>
+      )}
+      <div role="group" aria-labelledby={preguntaElRol ? "registro-rol" : undefined} className="grid grid-cols-2 gap-3">
         {ROLES.map((o) => (
           <button
             key={o.value}
@@ -129,90 +143,95 @@ function RegisterForm() {
           </button>
         ))}
       </div>
+      {!role && <p className="mt-3.5 text-sm text-ink-soft">Elegí una opción para seguir.</p>}
 
-      <form onSubmit={handleSubmit} className="acceso-form-dos mt-5 flex flex-col gap-4">
-        <TextField
-          label="Nombre completo"
-          name="name"
-          autoComplete="name"
-          value={fullName}
-          onChange={setFullName}
-          placeholder="Nombre completo"
-          required
-          maxLength={LIMITES.nombre}
-        />
-        <div>
-          <TextField
-            type="date"
-            label="Fecha de nacimiento"
-            name="bday"
-            autoComplete="bday"
-            value={birthDate}
-            onChange={setBirthDate}
-            max={nacimientoMasReciente()}
-            required
-            // Sólo con la fecha completa: mientras se escribe no hay error.
-            error={errorNacimiento}
+      {role && (
+        <>
+          <form onSubmit={handleSubmit} className="acceso-form-dos mt-5 flex flex-col gap-4">
+            <TextField
+              label="Nombre completo"
+              name="name"
+              autoComplete="name"
+              value={fullName}
+              onChange={setFullName}
+              placeholder="Nombre completo"
+              required
+              maxLength={LIMITES.nombre}
+            />
+            <div>
+              <TextField
+                type="date"
+                label="Fecha de nacimiento"
+                name="bday"
+                autoComplete="bday"
+                value={birthDate}
+                onChange={setBirthDate}
+                max={nacimientoMasReciente()}
+                required
+                // Sólo con la fecha completa: mientras se escribe no hay error.
+                error={errorNacimiento}
+              />
+              {!errorNacimiento && (
+                <p className="mt-1.5 text-xs text-ink-soft">
+                  Oído es para mayores de {EDAD_MINIMA} años. No se la mostramos a nadie.
+                </p>
+              )}
+            </div>
+            <TextField
+              type="email"
+              name="email"
+              autoComplete="email"
+              label="Email"
+              value={email}
+              onChange={setEmail}
+              placeholder="Email"
+              required
+            />
+            <TextField
+              type="password"
+              name="new-password"
+              autoComplete="new-password"
+              label="Contraseña"
+              value={password}
+              onChange={setPassword}
+              placeholder="Contraseña (mín. 8 caracteres)"
+              required
+              minLength={LIMITES.contrasenaMin}
+              maxLength={LIMITES.contrasenaMax}
+            />
+            <AceptoTerminos checked={acceptedTerms} onChange={setAcceptedTerms} />
+            {error && (
+              <p role="alert" className="text-sm text-danger-text">
+                {error}
+              </p>
+            )}
+            <TurnstileWidget resetKey={turnstileReset} onTokenChange={setTurnstileToken} />
+            {motivoBloqueo && (
+              <p className="text-center text-sm text-ink-soft" data-testid="motivo-crear-cuenta">
+                {motivoBloqueo}
+              </p>
+            )}
+            <Button type="submit" fullWidth loading={submitting} disabled={Boolean(motivoBloqueo)}>
+              Crear cuenta
+            </Button>
+          </form>
+
+          {/* Cuenta nueva por Google → onboarding. `/bienvenida` reenvía solo
+              al comercio a su panel (o a "Mi plan" si eligió uno en la
+              landing). El rol y la aceptación de términos son los del formulario
+              (una sola casilla, sin volver a preguntar); el rol vuelve acá para
+              guardar el plan. */}
+          <GoogleAuthButton
+            rolElegido={role}
+            terminosAceptados={acceptedTerms}
+            nacimientoElegido={birthDate}
+            onDone={async (isNewAccount, nuevoRol, sesion) => {
+              if (isNewAccount && nuevoRol === "employer" && planElegido) guardarPlanElegido(planElegido);
+              router.replace(isNewAccount ? bienvenidaHref(next) : await destinoTrasIngreso(sesion, next));
+            }}
           />
-          {!errorNacimiento && (
-            <p className="mt-1.5 text-xs text-ink-soft">
-              Oído es para mayores de {EDAD_MINIMA} años. No se la mostramos a nadie.
-            </p>
-          )}
-        </div>
-        <TextField
-          type="email"
-          name="email"
-          autoComplete="email"
-          label="Email"
-          value={email}
-          onChange={setEmail}
-          placeholder="Email"
-          required
-        />
-        <TextField
-          type="password"
-          name="new-password"
-          autoComplete="new-password"
-          label="Contraseña"
-          value={password}
-          onChange={setPassword}
-          placeholder="Contraseña (mín. 8 caracteres)"
-          required
-          minLength={LIMITES.contrasenaMin}
-          maxLength={LIMITES.contrasenaMax}
-        />
-        <AceptoTerminos checked={acceptedTerms} onChange={setAcceptedTerms} />
-        {error && (
-          <p role="alert" className="text-sm text-danger-text">
-            {error}
-          </p>
-        )}
-        <TurnstileWidget resetKey={turnstileReset} onTokenChange={setTurnstileToken} />
-        {motivoBloqueo && (
-          <p className="text-center text-sm text-ink-soft" data-testid="motivo-crear-cuenta">
-            {motivoBloqueo}
-          </p>
-        )}
-        <Button type="submit" fullWidth loading={submitting} disabled={Boolean(motivoBloqueo)}>
-          Crear cuenta
-        </Button>
-      </form>
-
-      {/* Cuenta nueva por Google → onboarding. `/bienvenida` reenvía solo
-          al comercio a su panel (o a "Mi plan" si eligió uno en la
-          landing). El rol y la aceptación de términos son los del formulario
-          (una sola casilla, sin volver a preguntar); el rol vuelve acá para
-          guardar el plan. */}
-      <GoogleAuthButton
-        rolElegido={role}
-        terminosAceptados={acceptedTerms}
-        nacimientoElegido={birthDate}
-        onDone={async (isNewAccount, nuevoRol, sesion) => {
-          if (isNewAccount && nuevoRol === "employer" && planElegido) guardarPlanElegido(planElegido);
-          router.replace(isNewAccount ? bienvenidaHref(next) : await destinoTrasIngreso(sesion, next));
-        }}
-      />
+        </>
+      )}
 
       <div className="acceso-pie-dos">
         <p className="mt-5 text-center text-sm text-ink-soft">
