@@ -4,23 +4,23 @@
 # 0.115.6 permitía starlette<0.42.0 (0.41.3 instalada, vulnerable); hace
 # falta cruzar a la serie 1.x de starlette para tener los fixes, lo que
 # exige fastapi>=0.135.0 (0.130.0 todavía tope-a en starlette<1.0.0).
-fastapi==0.163.1
-uvicorn[standard]==0.54.0
-pydantic==2.14.1
-pydantic-settings==2.16.3
-email-validator==2.3.0
+fastapi==0.165.2
+uvicorn[standard]==0.56.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
+email-validator==2.4.0
 
 # --- Base de datos ---
-sqlalchemy[asyncio]==2.1.6
+sqlalchemy[asyncio]==2.1.10
 asyncpg==0.32.0
 alembic==1.20.1
 
 # --- Seguridad / Auth ---
 pyjwt==2.15.1
-bcrypt==5.0.0
+bcrypt==5.1.0
 # Cifrado del secreto de la verificación en dos pasos (Fernet, ADR-0023). Ya
 # venía instalada por pywebpush; se pinea porque ahora la usamos directo.
-cryptography==50.0.2
+cryptography==51.0.1
 python-multipart==0.0.34
 
 # --- Notificaciones push (Web Push / VAPID, ver docs/reference/ACCESO_MODERNO.md) ---
@@ -30,6 +30,6 @@ pywebpush==2.5.0
 # pytest: pineado a 9.0.3+ (fix de PYSEC-2026-1845, ver DUE_DILIGENCE_REPORT.md C4).
 pytest==9.2.0
 pytest-asyncio==1.5.0
-httpx==0.28.1
+httpx==0.29.0
 aiosqlite==0.22.1
-sentry-sdk[fastapi]==2.75.0
+sentry-sdk[fastapi]==2.77.0
