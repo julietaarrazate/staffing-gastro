@@ -406,6 +406,11 @@
   --font-display: var(--font-young-serif), ui-serif, Georgia, serif;
   --font-oido: var(--font-shrikhand), Georgia, serif;
   --font-mono: var(--font-dm-mono);
+  /* La letra de títulos de la landing (Anton, «cartel», 2026-12-10). Va en
+     `inline` porque `--font-cartel` lo define next/font sólo dentro de la
+     landing (components/landing/letras.ts): en la raíz no existe. Utilidad
+     `font-titulo`; en el CSS, `--theme(--font-titulo inline)`. */
+  --font-titulo: var(--font-cartel), "Arial Narrow", Arial, sans-serif;
 }
 
 /* Young Serif tiene un solo peso (400). Sin esto, `font-semibold`/`font-bold`
@@ -1631,7 +1636,7 @@ body:has([data-landing]) main {
 .landing-h2 {
   max-width: 15ch;
   margin-inline: auto;
-  font-family: var(--font-cartel), "Arial Narrow", Arial, sans-serif;
+  font-family: --theme(--font-titulo inline);
   font-weight: 400;
   font-synthesis-weight: none;
   font-size: clamp(2.9rem, 6vw, 4.8rem);
@@ -1651,7 +1656,7 @@ body:has([data-landing]) main {
    donde habría un cartel pintado: el título del inicio, el cierre y los
    nombres de la carta. En mayúsculas y en el azul de la marca. */
 .landing-cartel {
-  font-family: var(--font-cartel), "Arial Narrow", Arial, sans-serif;
+  font-family: --theme(--font-titulo inline);
   font-weight: 400;
   font-synthesis-weight: none;
   text-transform: uppercase;
@@ -2262,7 +2267,7 @@ body:has([data-landing]) main {
 }
 .landing-comanda-puesto {
   margin: 8px 0 10px;
-  font-family: var(--font-cartel), "Arial Narrow", Arial, sans-serif;
+  font-family: --theme(--font-titulo inline);
   font-weight: 400;
   font-synthesis-weight: none;
   font-size: clamp(2.2rem, 11vw, 2.9rem);
@@ -2805,10 +2810,12 @@ body:has([data-landing]) main {
 .landing-carta-cab {
   margin-bottom: 14px;
   text-align: center;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.3;
-  letter-spacing: 0.14em;
+  font-family: --theme(--font-titulo inline);
+  font-size: 17px;
+  font-weight: 400;
+  font-synthesis-weight: none;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-ink-soft);
 }
@@ -2849,7 +2856,7 @@ body:has([data-landing]) main {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 12px;
-  font-family: var(--font-cartel), "Arial Narrow", Arial, sans-serif;
+  font-family: --theme(--font-titulo inline);
   letter-spacing: 0.01em;
   font-size: clamp(1.7rem, 3.6vw, 2.3rem);
   font-weight: 400;
@@ -2868,14 +2875,19 @@ body:has([data-landing]) main {
 .landing-plato-precio {
   position: relative;
   padding: 4px 8px;
-  font-size: 1.25rem;
-  font-weight: 700;
+  font-family: --theme(--font-titulo inline);
+  font-size: 1.6rem;
+  font-weight: 400;
+  font-synthesis-weight: none;
+  letter-spacing: 0.02em;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 .landing-plato-precio small {
+  font-family: var(--font-inter), system-ui, sans-serif;
   font-size: 0.8rem;
   font-weight: 500;
+  letter-spacing: normal;
   color: var(--color-ink-soft);
 }
 .landing-plato-detalle {
@@ -2985,7 +2997,7 @@ body:has([data-landing]) main {
   color: #c9d5de;
 }
 .landing-tiza-nombre {
-  font-family: var(--font-cartel), "Arial Narrow", Arial, sans-serif;
+  font-family: --theme(--font-titulo inline);
   letter-spacing: 0.02em;
   font-size: 2.7rem;
   line-height: 1;
