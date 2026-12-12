@@ -2143,12 +2143,13 @@ body:has([data-landing]) main {
   padding: 8px 8px 8px 24px;
   border-radius: var(--radius-card);
   background: var(--color-card);
-  /* Sobre el cielo intenso va con el relieve del filete, como los botones. */
-  box-shadow: 0 0 0 1.5px rgb(17 17 17 / 0.85), 4px 4px 0 var(--relieve);
+  /* Sobre el cielo intenso va con el relieve del filete (ADR-0027), de la
+     escala de siempre: 3 px los botones, 5 px las piezas, 8 px la carta. */
+  box-shadow: 0 0 0 1.5px rgb(17 17 17 / 0.85), var(--shadow-relieve-md);
   text-align: left;
 }
 .landing-campo:focus-within {
-  box-shadow: 0 0 0 2.5px var(--color-primary), 4px 4px 0 var(--relieve);
+  box-shadow: 0 0 0 2.5px var(--color-primary), var(--shadow-relieve-md);
 }
 .landing-campo textarea {
   flex: 1;
@@ -2749,6 +2750,8 @@ body:has([data-landing]) main {
   margin: var(--l-margen) var(--l-margen) 0;
   border-radius: var(--l-panel);
   background: var(--l-noche);
+  /* El relieve de 5 px, en celeste: sobre la noche el azul hondo no se despega. */
+  --shadow-relieve-md: 5px 5px 0 #9ac9e7;
 }
 .landing-noche .landing-h2 {
   color: #eef3f6;
@@ -2980,7 +2983,7 @@ body:has([data-landing]) main {
   border-radius: 6px;
   background: #16222e;
   color: #eef3f6;
-  box-shadow: 6px 6px 0 var(--relieve);
+  box-shadow: var(--shadow-relieve-md);
   text-align: left;
   transform: rotate(1.5deg);
 }
@@ -3028,7 +3031,7 @@ body:has([data-landing]) main {
 /* La oferta, apoyada y apenas torcida, con el relieve del filete. Antes
    flotaba con una sombra difusa: con sombra dura, lo que flota se despega. */
 .landing-noche .landing-tarjeta {
-  box-shadow: 6px 6px 0 #1c5478;
+  box-shadow: var(--shadow-relieve-md);
   transform: rotate(1.5deg);
 }
 @media (prefers-reduced-motion: reduce) {
