@@ -135,6 +135,10 @@ test("la impresora del inicio: elegís un puesto y sale su comanda, sin mover la
   await expect(maquina.getByRole("button", { name: "Mozo/a" })).toHaveAttribute("aria-pressed", "true");
   await expect(maquina.locator("dd")).toHaveText(["Mozo/a", "Hoy · 21:00 – 02:00", "$70.000"]);
   expect(await maquina.locator(".landing-comanda").evaluate((el) => el.getAnimations().length)).toBe(0);
+  // El botón de cocina imprime el puesto como dice el botón.
+  await maquina.getByRole("button", { name: "Cocinero/a" }).click();
+  await expect(maquina.locator("dd").first()).toHaveText("Cocinero/a");
+  await maquina.getByRole("button", { name: "Mozo/a" }).click();
   const medir = () =>
     page.evaluate(() => ({
       inicio: Math.round(document.querySelector(".landing-hero")!.getBoundingClientRect().height),

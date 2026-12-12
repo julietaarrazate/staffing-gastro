@@ -51,6 +51,21 @@ fundir «Pedilo como lo dirías» en el inicio (opción A).
   la izquierda y la impresora a la derecha. Desde 1280 px los cinco puestos
   entran en un renglón.
 
+- **Lo que encontró la revisión adversarial, ya arreglado:**
+  - En celulares de 320 a 390 px, el aviso «Decí qué puesto necesitás» y
+    los horarios largos del papel empujaban la página unos 20 px. Ahora el
+    aviso entra en un renglón reservado y los datos del papel van en 14 px
+    hasta 380 px.
+  - El renglón para escribir crecía con el texto. Ahora es un campo de un
+    renglón, de 44 px de alto.
+  - El foco del campo era ámbar, un segundo ámbar en la pantalla. Ahora es
+    azul hondo.
+  - El tope del papel bajaba a 10 px en celulares angostos. Ahora queda en
+    12 px.
+  - El botón de cocina imprimía «Cocina». Ahora imprime «Cocinero/a».
+  - El aviso para lectores de pantalla pasó a un contenedor que no se
+    vuelve a montar.
+
 **Por qué así:**
 
 - **Opción A (fundir) antes que B (dos impresoras).** Con B el mismo gesto
@@ -80,6 +95,10 @@ fundir «Pedilo como lo dirías» en el inicio (opción A).
 - **El título del cierre** sigue siendo «¿Te falta alguien hoy?», que le
   habla al comercio, sobre el botón ámbar «Quiero trabajar». Queda para que
   Julieta decida.
+- **La palabra ámbar del título** (`#b45309` sobre el cielo) mide 2,3:1 en
+  celular y 2,7 a 3:1 en escritorio, debajo del 3:1 de texto grande. Ya era
+  así con la palabra que cambiaba sola; arreglarlo toca la paleta, que es
+  decisión de Julieta.
 - **Siete fotos de prueba quedaron sin uso** en `public/landing/` (`mozo1`,
   `mozo2`, `bar1`, `bar2`, `barista2`, `cocina2` y `cocina3`): eran de la
   rueda. No se borran hasta que estén las fotos propias.

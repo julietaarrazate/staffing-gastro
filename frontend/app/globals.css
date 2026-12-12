@@ -2118,15 +2118,15 @@ body:has([data-landing]) main {
   box-shadow: 0 0 0 1.5px rgb(17 17 17 / 0.85), var(--shadow-relieve-md);
   text-align: left;
 }
+/* El foco en azul hondo: el ámbar del inicio es la palabra del título. */
 .landing-campo:focus-within {
-  box-shadow: 0 0 0 2.5px var(--color-primary), var(--shadow-relieve-md);
+  box-shadow: 0 0 0 2.5px var(--l-hondo), var(--shadow-relieve-md);
 }
-.landing-campo textarea {
+.landing-campo input {
   flex: 1;
   min-width: 0;
-  padding: 6px 0;
-  overflow: hidden;
-  resize: none;
+  height: 44px;
+  padding: 0;
   border: 0;
   outline: 0;
   background: transparent;
@@ -2137,7 +2137,7 @@ body:has([data-landing]) main {
 }
 /* Desde la tanda 2 el ejemplo del campo es lo primero que se lee del
    renglón: con `ink-mute` pasa 4,5:1 (antes `#9aa0a8`, 2,6:1). */
-.landing-campo textarea::placeholder {
+.landing-campo input::placeholder {
   color: var(--color-ink-mute);
 }
 .landing-campo .landing-btn {
@@ -2266,11 +2266,19 @@ body:has([data-landing]) main {
   font-weight: 600;
   line-height: 1.5;
 }
-/* En celulares angostos el tope no entraba en un renglón. */
-@media (max-width: 360px) {
+/* En celulares angostos (hasta 380 px) el papel mide 172 px por dentro: el
+   tope va más junto y los datos, en 14 px y en un renglón, así ningún
+   puesto cambia el alto del papel. El tope no baja de 12 px. */
+@media (max-width: 380px) {
   .landing-comanda-tope {
-    font-size: 10px;
-    letter-spacing: 0.1em;
+    letter-spacing: 0.08em;
+  }
+  .landing-comanda-dato {
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .landing-comanda-puesto-largo {
+    font-size: 1.3rem;
   }
 }
 .landing-falta {

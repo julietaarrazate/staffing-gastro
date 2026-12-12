@@ -29,8 +29,10 @@ export type Puesto = {
   chip: string;
   /** La palabra del título: «Encontrá tu ___». */
   palabra: string;
-  /** Cómo lo nombra `leerPedido`, para marcar el botón si se escribe. */
+  /** Lo que sale impreso. */
   puesto: string;
+  /** Cómo lo nombra `leerPedido`, para marcar el botón si se escribe. */
+  lee: string;
   cuando: string;
   pago: string;
 };
@@ -38,11 +40,11 @@ export type Puesto = {
 // Pagos y horarios de ejemplo; el de mozo es el del pedido de siempre
 // (fixtures.ts, PEDIDO).
 export const PUESTOS_COMANDA: Puesto[] = [
-  { chip: "Mozo/a", palabra: "mozo", puesto: "Mozo/a", cuando: "Hoy · 21:00 – 02:00", pago: "$70.000" },
-  { chip: "Bartender", palabra: "bartender", puesto: "Bartender", cuando: "Hoy · 20:00 – 03:00", pago: "$85.000" },
-  { chip: "Bachero/a", palabra: "bachero", puesto: "Bachero/a", cuando: "Hoy · 19:00 – 00:00", pago: "$50.000" },
-  { chip: "Cocinero/a", palabra: "cocinero", puesto: "Cocina", cuando: "Mañana · 18:00 – 00:00", pago: "$80.000" },
-  { chip: "Barista", palabra: "barista", puesto: "Barista", cuando: "Sábado · 08:00 – 14:00", pago: "$45.000" },
+  { chip: "Mozo/a", palabra: "mozo", puesto: "Mozo/a", lee: "Mozo/a", cuando: "Hoy · 21:00 – 02:00", pago: "$70.000" },
+  { chip: "Bartender", palabra: "bartender", puesto: "Bartender", lee: "Bartender", cuando: "Hoy · 20:00 – 03:00", pago: "$85.000" },
+  { chip: "Bachero/a", palabra: "bachero", puesto: "Bachero/a", lee: "Bachero/a", cuando: "Hoy · 19:00 – 00:00", pago: "$50.000" },
+  { chip: "Cocinero/a", palabra: "cocinero", puesto: "Cocinero/a", lee: "Cocina", cuando: "Mañana · 18:00 – 00:00", pago: "$80.000" },
+  { chip: "Barista", palabra: "barista", puesto: "Barista", lee: "Barista", cuando: "Sábado · 08:00 – 14:00", pago: "$45.000" },
 ];
 
 // Corto, para que el ejemplo entre en un renglón también a 320 px.
@@ -50,11 +52,12 @@ const EJEMPLO_ESCRITO = "Un bartender el sábado";
 
 type Papel = { puesto: string; cuando?: string; pago?: string };
 
-function aPapel(texto: string): Papel | null {
+/** El papel y el puesto leído sin la cantidad, para marcar su botón. */
+function aPapel(texto: string): { papel: Papel; base: string } | null {
   const p = leerPedido(texto);
   if (!p.puesto) return null;
   const cuando = p.dia || p.horario ? [p.dia ?? "Hoy", p.horario].filter(Boolean).join(" · ") : undefined;
-  return { puesto: (p.cantidad ? `${p.cantidad} × ` : "") + p.puesto, cuando, pago: p.pago };
+  return { papel: { puesto: (p.cantidad ? `${p.cantidad} × ` : "") + p.puesto, cuando, pago: p.pago }, base: p.puesto };
 }
 
 export default function Comanda({ onPalabra }: { onPalabra: (palabra: string) => void }) {
@@ -83,15 +86,17 @@ export default function Comanda({ onPalabra }: { onPalabra: (palabra: string) =>
   const pedir = () => {
     const valor = texto.trim() ? texto : EJEMPLO_ESCRITO;
     if (!texto.trim()) setTexto(EJEMPLO_ESCRITO);
-    const nuevo = aPapel(valor);
-    if (!nuevo) {
+    const leido = aPapel(valor);
+    if (!leido) {
       setFaltaPuesto(true);
       setSacudir((n) => n + 1);
       return;
     }
     setFaltaPuesto(false);
-    const k = PUESTOS_COMANDA.findIndex((p) => nuevo.puesto === p.puesto);
-    imprimir(nuevo, k >= 0 ? k : null);
+    // Un puesto que no está en los botones («Sommelier») deja la palabra
+    // del título como estaba: una más larga partiría el título en dos.
+    const k = PUESTOS_COMANDA.findIndex((p) => leido.base === p.lee);
+    imprimir(leido.papel, k >= 0 ? k : null);
   };
 
   const largo = papel.puesto.length > 11;
@@ -118,8 +123,10 @@ export default function Comanda({ onPalabra }: { onPalabra: (palabra: string) =>
         <span className="landing-impresora-ranura" />
       </div>
       <div data-comanda className="landing-comanda-marco">
-        <div className="landing-comanda-cuelga">
-          <div key={vuelta} className={cn("landing-comanda", vuelta > 0 && "landing-sale")} aria-live="polite">
+        {/* El aviso para lectores de pantalla va en el contenedor que no se
+            vuelve a montar: uno nuevo con su contenido no se anuncia. */}
+        <div className="landing-comanda-cuelga" aria-live="polite">
+          <div key={vuelta} className={cn("landing-comanda", vuelta > 0 && "landing-sale")}>
             <p className="landing-comanda-tope">Comanda · Tu bar</p>
             {/* Los rótulos quedan para lectores de pantalla; a la vista van
                 sólo los datos, con el puesto en grande. */}
@@ -147,19 +154,20 @@ export default function Comanda({ onPalabra }: { onPalabra: (palabra: string) =>
           ¿Otro pedido? Escribilo como lo dirías
         </label>
         <div key={sacudir} className={cn("landing-campo", sacudir > 0 && "landing-sacudida")}>
-          <textarea
+          {/* Un renglón que no crece: escribir no mueve la página. */}
+          <input
             id="pedido"
-            rows={1}
+            type="text"
+            autoComplete="off"
+            enterKeyHint="send"
             value={texto}
             placeholder={EJEMPLO_ESCRITO}
             onChange={(e) => {
               setTexto(e.target.value);
               setFaltaPuesto(false);
-              e.target.style.height = "auto";
-              e.target.style.height = `${e.target.scrollHeight}px`;
             }}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
+              if (e.key === "Enter" && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 pedir();
               }
@@ -172,7 +180,7 @@ export default function Comanda({ onPalabra }: { onPalabra: (palabra: string) =>
         {/* El renglón existe siempre (vacío si no hace falta): así el aviso
             no empuja la página. */}
         <p role="status" className="landing-escribir-aviso">
-          {faltaPuesto ? "Decí qué puesto necesitás: mozo, bartender, bachero…" : ""}
+          {faltaPuesto ? "Decí qué puesto necesitás." : ""}
         </p>
       </div>
     </div>

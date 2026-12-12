@@ -63,7 +63,7 @@ export default function Inicio() {
         <div className="landing-inicio-texto">
           <h1 id="hero-titulo" className="landing-entra landing-cartel landing-cartel-inicio">
             <span className="block">Encontrá tu</span>
-            <span className="sr-only">mozo, bartender, bachero o cocinero</span>
+            <span className="sr-only">mozo, bartender, bachero, cocinero o barista</span>
             {/* La palabra la elige la persona en la impresora. */}
             <span aria-hidden className="landing-palabra block text-primary-strong">
               {palabra}
