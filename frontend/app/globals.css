@@ -2867,35 +2867,8 @@ body:has([data-landing]) main {
   animation: landingSacudida 0.45s ease-in-out 1;
 }
 
-/* Animaciones de las piezas DENTRO de un bloque que entra (`Reveal`): mientras
-   el bloque espera (`pending`) quedan en su estado inicial, y al entrar
-   (`shown`) corren una vez con el retraso de su `--d`. Sin JavaScript, con
-   "reducir movimiento" o si el bloque ya estaba en pantalla, ninguna de las
-   dos marcas está puesta y todo se ve quieto en su lugar. */
-@keyframes landingPop {
-  0% {
-    opacity: 0;
-    transform: scale(0.4);
-  }
-  70% {
-    opacity: 1;
-    transform: scale(1.12);
-  }
-  100% {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes landingRing {
-  0% {
-    opacity: 0;
-    transform: scale(0.15);
-  }
-  100% {
-    opacity: 1;
-    transform: none;
-  }
-}
+/* La usa `.landing-entra` (el inicio, más arriba). El resto de las
+   animaciones de `Reveal` se fue con la carta de precios (2026-12-12). */
 @keyframes landingRise {
   0% {
     opacity: 0;
@@ -2905,86 +2878,6 @@ body:has([data-landing]) main {
     opacity: 1;
     transform: none;
   }
-}
-@keyframes landingDrop {
-  0% {
-    opacity: 0;
-    transform: translateY(-28px);
-  }
-  100% {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes landingShout {
-  0% {
-    opacity: 0;
-    transform: scale(0.6) rotate(-4deg);
-  }
-  60% {
-    opacity: 1;
-    transform: scale(1.06) rotate(1deg);
-  }
-  100% {
-    opacity: 1;
-    transform: none;
-  }
-}
-[data-reveal="pending"] :is(.anim-pop, .anim-ring, .anim-rise, .anim-drop, .anim-shout) {
-  opacity: 0;
-}
-/* Sólo existe durante la animación (el reloj "Avisado a 10" del mapa):
-   quieto no se ve, porque el estado final es el que lo reemplaza. */
-.anim-out {
-  opacity: 0;
-}
-@keyframes landingInOut {
-  0% {
-    opacity: 0;
-    transform: scale(0.9);
-  }
-  12%,
-  88% {
-    opacity: 1;
-    transform: none;
-  }
-  100% {
-    opacity: 0;
-    transform: none;
-  }
-}
-[data-reveal="shown"] .anim-out {
-  animation: landingInOut 3.3s ease var(--d, 0s) both;
-}
-/* Las calles del mapa del paso 2 aparecen en un círculo desde el local. */
-@keyframes landingReveal {
-  0% {
-    clip-path: circle(0% at 50% 50%);
-  }
-  100% {
-    clip-path: circle(75% at 50% 50%);
-  }
-}
-[data-reveal="pending"] .anim-reveal {
-  clip-path: circle(0% at 50% 50%);
-}
-[data-reveal="shown"] .anim-reveal {
-  animation: landingReveal 1.6s cubic-bezier(0.4, 0, 0.2, 1) both;
-}
-[data-reveal="shown"] .anim-pop {
-  animation: landingPop 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) var(--d, 0s) both;
-}
-[data-reveal="shown"] .anim-ring {
-  animation: landingRing 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) var(--d, 0s) both;
-}
-[data-reveal="shown"] .anim-rise {
-  animation: landingRise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) var(--d, 0s) both;
-}
-[data-reveal="shown"] .anim-drop {
-  animation: landingDrop 0.8s cubic-bezier(0.3, 1.4, 0.4, 1) var(--d, 0.6s) both;
-}
-[data-reveal="shown"] .anim-shout {
-  animation: landingShout 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) var(--d, 0.2s) both;
 }
 
 /* ── La historia de un turno (/historia, components/landing/story/) ──

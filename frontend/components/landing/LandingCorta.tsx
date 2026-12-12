@@ -20,7 +20,8 @@ import PrecargaIngreso from "./PrecargaIngreso";
  * cada sección como el inicio (un título y una sola cosa para mirar), sin
  * subtítulos ni textos grises que repitan. Inicio con rueda de fotos, la
  * comanda que se escribe en lenguaje natural, el mapa de "va en camino",
- * la ficha, precios, para trabajar, preguntas, cierre y "oído" grande.
+ * la ficha, precios (hoy «Los planes se anuncian pronto»), para trabajar,
+ * preguntas, cierre y "oído" grande.
  * Recorrido y decisiones: docs/historial/2026-10-18-landing-cielo.md.
  *
  * Desde el 2026-11-18 ("híbrido", docs/design-system/direccion-relieve.md):
@@ -32,7 +33,7 @@ import PrecargaIngreso from "./PrecargaIngreso";
  *
  * Desde la tanda 2 de la crítica (2026-12-12): el inicio es la impresora
  * de comanda (la sección «Pedilo como lo dirías» quedó fundida en él y la
- * rueda de fotos se fue), y «Para trabajar» sube antes de los precios
+ * rueda de fotos se fue), y «Para trabajar» sube antes de los planes
  * mientras dure la captación. Orden: inicio, mapa, para trabajar, planes,
  * preguntas, cierre. Los precios no se muestran hasta anunciar los planes
  * (`Planes.tsx`, 2026-12-12).

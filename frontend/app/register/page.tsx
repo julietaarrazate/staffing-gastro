@@ -63,8 +63,9 @@ function RegisterForm() {
   // vista después de elegir, para que las teclas no se muevan).
   const [preguntaElRol] = useState(() => roleFromQuery(searchParams.get("rol")) === null);
   const [role, setRole] = useState<Role | null>(() => roleFromQuery(searchParams.get("rol")));
-  // `?plan=<code>`: el botón "Empezar con <plan>" de los precios de la
-  // landing. Si la cuenta nueva es de comercio, se guarda para que al
+  // `?plan=<code>`: el botón "Empezar con <plan>" que tenían los precios de
+  // la landing (sacados el 2026-12-12 hasta anunciar los planes; el enlace
+  // sigue andando). Si la cuenta nueva es de comercio, se guarda para que al
   // terminar `/bienvenida` vaya a "Mi plan" con ese plan resaltado. Un código
   // desconocido se ignora y el alta sigue como siempre. Quien ya tiene sesión
   // (de trabajador o de comercio) y abre este link ve el formulario como
