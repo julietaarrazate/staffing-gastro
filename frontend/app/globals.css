@@ -2833,7 +2833,6 @@ body:has([data-landing]) main {
   background: transparent;
   color: var(--color-ink);
   text-align: left;
-  cursor: pointer;
 }
 .landing-carta li:first-child > .landing-plato {
   border-top: 1.5px solid var(--relieve);
@@ -2847,11 +2846,6 @@ body:has([data-landing]) main {
   .landing-plato-precio {
     justify-self: start;
     margin-left: -8px;
-  }
-}
-@media (hover: hover) {
-  .landing-plato:hover {
-    background: rgb(28 84 120 / 0.05);
   }
 }
 .landing-plato-nombre {
@@ -2868,13 +2862,6 @@ body:has([data-landing]) main {
   text-transform: uppercase;
   color: var(--l-hondo);
 }
-.landing-plato-casa {
-  font-family: var(--font-mano), "Comic Sans MS", cursive;
-  font-size: 1.25rem;
-  text-transform: none;
-  white-space: nowrap;
-  color: var(--relieve);
-}
 .landing-plato-precio {
   position: relative;
   padding: 4px 8px;
@@ -2886,13 +2873,6 @@ body:has([data-landing]) main {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.landing-plato-precio small {
-  font-family: var(--font-inter), system-ui, sans-serif;
-  font-size: 0.8rem;
-  font-weight: 500;
-  letter-spacing: normal;
-  color: var(--color-ink-soft);
-}
 .landing-plato-detalle {
   grid-column: 1 / -1;
   font-size: 13px;
@@ -2902,40 +2882,15 @@ body:has([data-landing]) main {
   text-transform: uppercase;
   color: var(--color-ink-soft);
 }
-/* Hasta 599 px la columna del nombre es más angosta que «sugerencia de la
-   casa»: la nota se salía 90 px de su caja y quedaba debajo del óvalo del
-   precio (crítica de la landing, 2026-12-12). Ahí la nota baja a su propio
-   renglón, a todo el ancho. `display: contents` saca la caja del nombre y
-   deja el nombre y la nota como celdas de la grilla del plato; la letra se
-   sigue heredando. Va después de las reglas de base del plato: con la misma
-   especificidad, gana la última. */
-@media (max-width: 599px) {
-  .landing-plato-nombre {
-    display: contents;
-  }
-  .landing-plato-casa {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    line-height: 1.1;
-  }
-  .landing-plato-precio {
-    grid-column: 2;
-    grid-row: 1;
-  }
-}
-/* A una sola columna el precio va debajo del nombre, y debajo de la nota en
-   el plato que la lleva. Sin la fila fijada, el detalle se colaba arriba del
-   precio en los platos sin nota. */
+/* A una sola columna el precio va debajo del nombre. Sin la fila fijada,
+   el detalle se colaba arriba del precio. */
 @media (max-width: 380px) {
   .landing-plato-precio {
     grid-column: 1;
     grid-row: 2;
   }
-  .landing-plato:has(.landing-plato-casa) .landing-plato-precio {
-    grid-row: 3;
-  }
 }
-/* El plato elegido: el precio rodeado a mano, en azul hondo. */
+/* El plato destacado: el precio rodeado a mano, en azul hondo. */
 .landing-ovalo {
   position: absolute;
   inset: -6px -8px;
@@ -2952,7 +2907,7 @@ body:has([data-landing]) main {
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
 }
-.landing-plato[aria-pressed="true"] .landing-ovalo {
+.landing-plato[data-destacado] .landing-ovalo {
   opacity: 1;
 }
 .landing-carta-pie {
@@ -2971,6 +2926,17 @@ body:has([data-landing]) main {
 }
 .landing-cuenta .landing-btn {
   width: 100%;
+}
+/* El botón al alta y, debajo, para qué sirve la cuenta hoy. */
+.landing-cuenta-alta {
+  display: grid;
+  gap: 10px;
+}
+.landing-cuenta-alta p {
+  margin: 0;
+  text-align: center;
+  font-size: 14.5px;
+  color: var(--color-ink-soft);
 }
 /* La pizarra: fondo de noche, marco blanco como el papel de la carta (en
    celeste pálido se perdía contra el panel) y la tiza en Mansalva. */
@@ -3005,13 +2971,6 @@ body:has([data-landing]) main {
   font-size: 2.7rem;
   line-height: 1;
   text-transform: uppercase;
-}
-.landing-tiza-precio {
-  font-size: 2.3rem;
-}
-.landing-tiza-precio small {
-  font-size: 1.1rem;
-  color: #c9d5de;
 }
 /* La tiza escribe de izquierda a derecha, renglón por renglón (`--t`). */
 .landing-escribe .landing-tiza {

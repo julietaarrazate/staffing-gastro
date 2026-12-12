@@ -1030,6 +1030,10 @@ servidor con un solo `h1`).
     un aviso «Sumamos puestos nuevos» que sale solo con el deploy
     ([historial](../historial/2026-12-11-puestos-nuevos.md)). Las páginas
     por puesto incluyen los nuevos.
+  - [x] La portada sin montos de planes: la carta dice que los planes para
+    el local se anuncian pronto, sin comisión por turno y gratis para quien
+    trabaja; el botón lleva al alta de comercio
+    ([historial](../historial/2026-12-12-portada-sin-precios.md)).
 - [ ] Probar una página de turno abierto en la prueba de resultados
   enriquecidos de Google (pide un turno publicado en ese momento).
 - [x] Los turnos abiertos van al mapa del sitio: **sí** (Julieta,
