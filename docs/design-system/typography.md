@@ -21,9 +21,9 @@ Young Serif ni DM Mono**. Sus letras se cargan sólo ahí
 
 | Familia | Dónde | Variable / clase |
 |---|---|---|
-| **Anton** («cartel»; desde el 2026-12-10, antes la brocha Sedgwick Ave Display) | Todos los títulos: el del inicio, los de sección, el del cierre y los nombres de la carta (y el plan en la pizarra). Siempre en mayúsculas | `--font-cartel` → `.landing-cartel`, `.landing-h2` |
+| **Anton** («cartel»; desde el 2026-12-10, antes la brocha Sedgwick Ave Display) | Todos los títulos: el del inicio, los de sección, el del cierre y los nombres de la carta (y el plan en la pizarra). Desde el 2026-12-12 también las preguntas frecuentes, los precios de la carta y «La carta · planes para el local». Siempre en mayúsculas | `--font-cartel`, nombrada en el `@theme` como `--font-titulo` → utilidad `font-titulo`; en el CSS, `--theme(--font-titulo inline)`; clases `.landing-cartel`, `.landing-h2` |
 | **Mansalva** | Lo anotado a mano: «sugerencia de la casa», la tiza de la pizarra. En azul hondo sobre papel | `--font-mano` → `.landing-mano` |
-| **Inter** | Todo el texto, los precios y las preguntas | `font-sans` |
+| **Inter** | El texto corrido, los botones, el formulario y el detalle de cada plan | `font-sans` |
 
 Hasta el 2026-12-10 los títulos de sección iban en **Abril Fatface** (la
 «letra mixta»). Julieta, ese día, sobre «Alguien libre, a pocas cuadras» y

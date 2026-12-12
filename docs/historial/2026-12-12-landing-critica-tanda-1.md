@@ -82,6 +82,31 @@ o eligen el rol.
 - «Te avisamos»: el aviso promete avisar a quien deja su perfil cuando
   abra. No se revisó si ese envío existe; hoy es un compromiso a cumplir a
   mano o con un envío nuevo.
-- La bajada de `/register`, «Empezá a cubrir o conseguir turnos en
-  minutos.», promete tiempo. Está fuera de la landing y no se tocó.
 - «Hoy marcha» en la pizarra, que la crítica marcó como confuso, sigue.
+
+## Agregado, mismo día: letras, relieve y tres textos
+
+Pedido de Julieta sobre dos señales de la medición de Anti Slop («la
+tipografía de siempre» e «sombras duras desplazadas») y tres hallazgos de la
+segunda crítica de Impeccable (22 de 32):
+
+- **Letras.** Anton queda nombrada una vez en el `@theme` (`--font-titulo`,
+  en `inline` porque `--font-cartel` sólo existe dentro de la landing) y todo
+  el CSS de la landing la toma de ahí. Pasan a Anton las preguntas
+  frecuentes, los precios de la carta y «La carta · planes para el local».
+  Inter queda para el texto corrido, los botones y el formulario (Anton en
+  15 px no se lee bien en un botón). Medido en la portada a 1440 px: Inter
+  bajó del 83% al 74% del texto y Anton subió del 8% al 17%. No se sumó otra
+  fuente: Anton ya es la letra con carácter elegida el 2026-12-10.
+- **Relieve.** No se sacó: es el sistema de la marca (ADR-0027). Las tres
+  piezas que lo escribían a mano con otras medidas (el campo de «Pedilo como
+  lo dirías», 4 px; la pizarra, 6 px; la tarjeta de turno, 6 px con el azul
+  fijo) pasan a `--shadow-relieve-md` (5 px). En `.landing-noche` esa
+  variable va en celeste, como el relieve de sus botones. Queda la escala de
+  3, 5 y 8 px. El detector las sigue viendo: mide la forma, no si es sistema.
+- **Textos.** Sin «en minutos» en la bajada de `/register` y en las
+  descripciones para buscadores de la portada y del registro (dicen que
+  abrimos primero en Palermo). «Pedilo como lo dirías» lleva el rótulo «Así
+  se ve en la app». La comanda pierde la hora («Comanda · Tu bar»).
+- La descripción por defecto del sitio (`app/layout.tsx`) y la del
+  manifiesto todavía dicen «en minutos»; no se tocaron.
