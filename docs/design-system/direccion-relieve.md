@@ -147,7 +147,9 @@ El híbrido parte de la landing de hoy, sección por sección y con sus textos
 - **Los precios como carta**, con «sugerencia de la casa» en Mansalva. La
   acompaña una **pizarra de bodegón** donde la tiza escribe el plan elegido y
   marca los turnos con palitos de a cinco (uno para Inicial, tres para
-  Básico, y siguen con puntos para Pro). Primero tenía una segunda comanda
+  Básico, y siguen con puntos para Pro; **los palitos se fueron el
+  2026-12-12**: repetían la carta y sugerían turnos ya hechos,
+  [historial](../historial/2026-12-12-landing-critica-tanda-1.md)). Primero tenía una segunda comanda
   saliendo de la caja; Julieta la sacó el 2026-11-18: «dos comandas es
   redundante», la carta pide otra animación.
 - **La comanda** sale de la misma impresora oscura de hoy, como papel de

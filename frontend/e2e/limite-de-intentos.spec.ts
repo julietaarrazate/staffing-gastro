@@ -27,7 +27,7 @@ test("alta bien hecha con el ingreso automático frenado: va a /login con el avi
   });
   await page.route("**/api/v1/auth/login", (route) => route.fulfill(RATE_LIMIT_429));
 
-  await page.goto("/register?next=%2Fturno%2Fabc");
+  await page.goto("/register?rol=trabajador&next=%2Fturno%2Fabc");
   await page.getByPlaceholder("Nombre completo").fill("Nueva Persona");
   await page.getByLabel("Fecha de nacimiento").fill("1995-05-20");
   await page.getByPlaceholder("Email").fill("nueva@staffya.com");
@@ -91,7 +91,7 @@ test("si el alta misma falla con 429, sigue mostrando el error y no manda al ing
   await skipSplash(page);
   await page.route("**/api/v1/auth/register", (route) => route.fulfill(RATE_LIMIT_429));
 
-  await page.goto("/register");
+  await page.goto("/register?rol=trabajador");
   await page.getByPlaceholder("Nombre completo").fill("Nueva Persona");
   await page.getByLabel("Fecha de nacimiento").fill("1995-05-20");
   await page.getByPlaceholder("Email").fill("nueva@staffya.com");
@@ -100,7 +100,7 @@ test("si el alta misma falla con 429, sigue mostrando el error y no manda al ing
   await page.getByRole("button", { name: "Crear cuenta" }).click();
 
   await expect(page.locator("p[role='alert']")).toContainText("Demasiados intentos");
-  await expect(page).toHaveURL(/\/register$/);
+  await expect(page).toHaveURL(/\/register\?rol=trabajador$/);
 });
 
 test("/recuperar con 429 dice «Demasiados intentos. Esperá un momento y volvé a probar.» y deja reintentar", async ({ page }) => {

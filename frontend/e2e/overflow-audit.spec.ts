@@ -118,6 +118,7 @@ const SCREENS = [
   "/",
   "/login",
   "/register",
+  "/register?rol=trabajador",
   "/feed",
   "/shifts",
   "/shifts/new",

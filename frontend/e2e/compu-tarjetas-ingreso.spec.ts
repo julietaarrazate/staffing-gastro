@@ -46,6 +46,7 @@ const ambarEnElContenido = (page: Page) =>
 const PANTALLAS: { nombre: string; ruta: string; sesion?: "worker" | "employer"; hoja: string; lateral: string }[] = [
   { nombre: "login", ruta: "/login", hoja: ".acceso-hoja", lateral: ".acceso-lateral" },
   { nombre: "register", ruta: "/register", hoja: ".acceso-hoja", lateral: ".acceso-lateral" },
+  { nombre: "register con rol", ruta: "/register?rol=trabajador", hoja: ".acceso-hoja", lateral: ".acceso-lateral" },
   { nombre: "recuperar", ruta: "/recuperar", hoja: ".acceso-hoja", lateral: ".acceso-lateral" },
   { nombre: "restablecer", ruta: "/restablecer?token=abc", hoja: ".acceso-hoja", lateral: ".acceso-lateral" },
   { nombre: "verificar-email", ruta: "/verificar-email", hoja: ".acceso-hoja", lateral: ".acceso-lateral" },

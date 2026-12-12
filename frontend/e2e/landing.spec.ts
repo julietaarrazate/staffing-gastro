@@ -53,7 +53,17 @@ test("arriba de todo dice qué es y para quién, con los dos caminos al alta", a
     "href",
     "/register?rol=trabajador"
   );
-  // Sin bajada ni textos grises debajo de los botones (Julieta, 2026-10-18).
+  // Una sola línea bajo el título: qué es y dónde, sin tiempos (Julieta,
+  // 2026-12-12; hasta entonces el inicio iba sin bajada).
+  const inicio = page.locator(".landing-hero");
+  await expect(inicio.getByText("Personal gastronómico por turno en Buenos Aires.")).toBeVisible();
+  await expect(inicio.locator(".landing-bajada")).toHaveCount(1);
+  // El aviso de la apertura, en el inicio y en el cierre.
+  for (const zona of [inicio, page.locator("#cierre")]) {
+    await expect(zona.getByText("Abrimos primero en Palermo. Dejá tu perfil y te avisamos.")).toBeVisible();
+  }
+  // Nada promete tiempos (decisión del 2026-11-18).
+  await expect(page.locator("[data-landing]").getByText(/\bminutos?\b|\bmin\b/i)).toHaveCount(0);
   await expect(page.getByText(/Conseguí un reemplazo en minutos/)).toHaveCount(0);
   await expect(page.getByText(/Publicar tu primer turno es gratis/)).toHaveCount(0);
   // El Navbar de la app no se muestra en "/" sin sesión: la landing trae el
@@ -224,14 +234,115 @@ test("un plan incompleto de la API no tira la carta, y a 320 px el nombre no pis
   await expect(precios.getByRole("button", { name: /por mes/ })).toHaveCount(2);
   // Sin `max_turnos_mes`, la pizarra lo escribe como sin tope.
   await expect(precios.locator(".landing-pizarra")).toContainText("turnos sin tope");
-  const cajas = await precios.locator(".landing-plato").evaluateAll((platos) =>
-    platos.map((plato) => {
-      const nombre = plato.querySelector(".landing-plato-nombre")!.getBoundingClientRect();
-      const precio = plato.querySelector(".landing-plato-precio")!.getBoundingClientRect();
-      return { nombreAbajo: Math.round(nombre.bottom), precioArriba: Math.round(precio.top) };
-    })
-  );
-  for (const c of cajas) expect(c.precioArriba).toBeGreaterThanOrEqual(c.nombreAbajo);
+  const cajas = await precios.locator(".landing-plato").evaluateAll(medirPlatos);
+  expect(cajas.length).toBe(2);
+  for (const c of cajas) {
+    expect(c.nombre.alto).toBeGreaterThan(0);
+    expect(c.precio.arriba).toBeGreaterThanOrEqual(c.nombre.abajo - 1);
+  }
+});
+
+/** Las cajas de cada plato de la carta. El nombre se mide por su texto: hasta
+ *  599 px `.landing-plato-nombre` es `display: contents` y no tiene caja. */
+function medirPlatos(platos: Element[]) {
+  const caja = (r: DOMRect) => ({
+    izq: Math.round(r.left),
+    der: Math.round(r.right),
+    arriba: Math.round(r.top),
+    abajo: Math.round(r.bottom),
+    alto: Math.round(r.height),
+  });
+  return platos.map((plato) => {
+    const texto = document.createRange();
+    texto.selectNodeContents(plato.querySelector(".landing-plato-nombre")!.firstChild!);
+    const nota = plato.querySelector(".landing-plato-casa");
+    return {
+      plato: caja(plato.getBoundingClientRect()),
+      nombre: caja(texto.getBoundingClientRect()),
+      precio: caja(plato.querySelector(".landing-plato-precio")!.getBoundingClientRect()),
+      nota: nota ? caja(nota.getBoundingClientRect()) : null,
+      detalle: caja(plato.querySelector(".landing-plato-detalle")!.getBoundingClientRect()),
+    };
+  });
+}
+
+// Crítica de la landing del 2026-12-12 (Impeccable, 23 de 32): lo que se
+// arregló en la primera tanda y no tiene que volver.
+for (const ancho of [320, 360, 380, 381, 390, 430, 599, 600, 768, 1024, 1440]) {
+  test(`a ${ancho} px «sugerencia de la casa» queda dentro de su plato y no toca el precio`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 844 });
+    await sinSesion(page);
+    await page.goto("/#precios");
+    const cajas = await page.locator("#precios .landing-plato").evaluateAll(medirPlatos);
+    const basico = cajas.find((c) => c.nota);
+    expect(basico).toBeTruthy();
+    const { plato, nota, precio, nombre } = basico!;
+    expect(nota!.izq).toBeGreaterThanOrEqual(plato.izq);
+    expect(nota!.der).toBeLessThanOrEqual(plato.der);
+    // Ni la nota ni el nombre se pisan con el precio.
+    type Caja = typeof plato;
+    const sePisan = (a: Caja, b: Caja) => !(a.der <= b.izq || a.izq >= b.der || a.abajo <= b.arriba || a.arriba >= b.abajo);
+    expect(sePisan(nota!, precio)).toBe(false);
+    expect(nombre.der <= precio.izq || precio.arriba >= nombre.abajo - 1).toBe(true);
+    // En todos los platos, con nota o sin ella, el detalle va debajo del precio
+    // (a 320 px se colaba arriba en los platos sin nota).
+    expect(cajas.length).toBeGreaterThanOrEqual(3);
+    for (const c of cajas) expect(c.detalle.arriba).toBeGreaterThanOrEqual(c.precio.abajo - 2);
+  });
+}
+
+for (const [ancho, alto] of [
+  [390, 844],
+  [1440, 900],
+] as const) {
+  test(`a ${ancho} px: botones de 44 px, ningún texto de menos de 12 px y las escenas rotuladas`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: alto });
+    await sinSesion(page);
+    await page.goto("/");
+    await page.waitForTimeout(400);
+    await recorrer(page);
+    const medidas = await page.evaluate(() => {
+      const visible = (el: Element) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden";
+      };
+      const altos = [...document.querySelectorAll("header nav a, [data-landing] footer nav a, [data-landing] footer nav button")]
+        .filter(visible)
+        .map((el) => ({ texto: el.textContent!.trim(), alto: Math.round(el.getBoundingClientRect().height) }));
+      const chicos: string[] = [];
+      const nodos = document.createTreeWalker(document.querySelector("[data-landing]")!, NodeFilter.SHOW_TEXT);
+      while (nodos.nextNode()) {
+        const el = nodos.currentNode.parentElement!;
+        if (!nodos.currentNode.textContent!.trim() || el.closest(".sr-only") || !visible(el)) continue;
+        const px = parseFloat(getComputedStyle(el).fontSize);
+        if (px < 12) chicos.push(`${px}px «${nodos.currentNode.textContent!.trim().slice(0, 30)}»`);
+      }
+      return { altos, chicos };
+    });
+    expect(medidas.altos.length).toBeGreaterThanOrEqual(5);
+    for (const a of medidas.altos) expect(a.alto, a.texto).toBeGreaterThanOrEqual(44);
+    expect(medidas.chicos).toEqual([]);
+    // Las dos escenas de ejemplo lo dicen, y la oferta no nombra «Tu bar».
+    await expect(page.locator(".landing-mapa-con-rotulo .landing-rotulo")).toHaveText("Así se ve en la app");
+    await expect(page.locator("#trabajar .landing-rotulo")).toHaveText("Así se ve en la app");
+    await expect(page.locator("#trabajar")).toContainText("Bar El Fileteado · Palermo");
+    await expect(page.locator("#trabajar")).not.toContainText("Tu bar");
+    // La pizarra ya no lleva la cuenta de turnos en palitos.
+    await expect(page.locator("#precios .landing-pizarra svg")).toHaveCount(0);
+  });
+}
+
+test("las preguntas dicen que todavía no abrió y por dónde empieza", async ({ page }) => {
+  await sinSesion(page);
+  await page.goto("/");
+  const preguntas = page.locator("#preguntas");
+  await expect(preguntas.locator("summary").first()).toHaveText("¿Ya funciona?");
+  await preguntas.getByText("¿Ya funciona?").click();
+  await expect(preguntas.getByText(/Todavía no hay turnos publicados/)).toBeVisible();
+  await preguntas.getByText("¿Cuándo abre?").click();
+  await expect(preguntas.getByText(/todavía no tenemos fecha confirmada/)).toBeVisible();
+  await preguntas.getByText("¿En qué zonas funciona?").click();
+  await expect(preguntas.getByText(/Abrimos primero en Palermo y después seguimos/)).toBeVisible();
 });
 
 test("el pie tiene «Compartir»: abre el menú del teléfono con el link, o WhatsApp si no hay", async ({ page }) => {

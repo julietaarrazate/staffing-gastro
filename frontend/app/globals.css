@@ -1674,6 +1674,51 @@ body:has([data-landing]) main {
   margin-inline: auto;
   font-size: clamp(2.8rem, 6.4vw, 5.4rem);
 }
+/* La línea bajo el título del inicio (2026-12-12): qué es Oído y dónde, sin
+   tiempos. Es la única bajada de la landing. */
+.landing-bajada {
+  max-width: 24ch;
+  margin: 14px auto 0;
+  font-size: clamp(1.0625rem, 1.5vw, 1.3125rem);
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: -0.005em;
+  color: var(--l-hondo);
+  text-wrap: balance;
+}
+@media (min-width: 600px) {
+  .landing-bajada {
+    max-width: none;
+  }
+}
+/* El aviso de la apertura, debajo de los dos botones del inicio y del cierre. */
+.landing-aviso {
+  max-width: 32ch;
+  margin: 22px auto 0;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--l-hondo);
+  text-wrap: balance;
+}
+.landing-aviso b {
+  font-weight: 700;
+}
+/* El rótulo de las escenas de ejemplo: epígrafe fuera de la pieza. */
+.landing-rotulo {
+  margin: 0 0 10px;
+  font-family: var(--font-dm-mono), ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-align: left;
+  color: var(--l-hondo);
+}
+.landing-noche .landing-rotulo {
+  color: #9ac9e7;
+}
 /* Lo anotado a mano, siempre en azul hondo. */
 .landing-mano {
   font-family: var(--font-mano), "Comic Sans MS", cursive;
@@ -2208,7 +2253,7 @@ body:has([data-landing]) main {
 }
 .landing-comanda-tope {
   font-family: var(--font-dm-mono), ui-monospace, monospace;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 1.3;
   letter-spacing: 0.16em;
@@ -2347,6 +2392,14 @@ body:has([data-landing]) main {
   box-shadow: 0 0 0 1px var(--color-line), var(--shadow-relieve-md);
   text-align: left;
 }
+/* El rótulo «Así se ve en la app» y el mapa ocupan juntos el lugar del mapa. */
+.landing-mapa-con-rotulo {
+  width: min(560px, 100%);
+}
+.landing-mapa-con-rotulo .landing-mapa {
+  width: 100%;
+  margin-top: 0;
+}
 .landing-mapa-calles {
   position: relative;
   aspect-ratio: 4 / 3;
@@ -2382,7 +2435,7 @@ body:has([data-landing]) main {
   border-radius: var(--radius-chip);
   background: rgb(255 255 255 / 0.75);
   color: rgb(17 17 17 / 0.6);
-  font-size: 9px;
+  font-size: 12px;
 }
 /* La onda que sale de Tu bar: cada punto aparece cuando lo alcanza. */
 .landing-mapa-onda {
@@ -2434,7 +2487,7 @@ body:has([data-landing]) main {
   background: var(--color-ink);
   color: var(--color-card);
   font-family: var(--font-dm-mono), ui-monospace, monospace;
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -2612,9 +2665,10 @@ body:has([data-landing]) main {
 }
 .landing-pie-fila a,
 .landing-pie-fila button {
-  /* Con el relleno, el link mide 33 px de alto: se toca cómodo con el dedo. */
-  display: inline-block;
-  padding-block: 6px;
+  /* 44 px de alto para el dedo (eran 33; crítica de la landing, 2026-12-12). */
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   font-size: 14px;
   font-weight: 600;
   text-decoration: underline;
@@ -2710,7 +2764,7 @@ body:has([data-landing]) main {
 /* ── Los precios como la carta de un bodegón (2026-11-18, Precios.tsx) ──
    Un panel de celeste plano, como el de la comanda. Adentro, la carta de
    papel con doble filete azul hondo y el relieve grande; al lado, la pizarra
-   donde la tiza escribe el plan elegido y marca los turnos con palitos. */
+   donde la tiza escribe el plan elegido. */
 .landing-plano {
   margin: var(--l-margen) var(--l-margen) 0;
   border-radius: var(--l-panel);
@@ -2833,6 +2887,39 @@ body:has([data-landing]) main {
   text-transform: uppercase;
   color: var(--color-ink-soft);
 }
+/* Hasta 599 px la columna del nombre es más angosta que «sugerencia de la
+   casa»: la nota se salía 90 px de su caja y quedaba debajo del óvalo del
+   precio (crítica de la landing, 2026-12-12). Ahí la nota baja a su propio
+   renglón, a todo el ancho. `display: contents` saca la caja del nombre y
+   deja el nombre y la nota como celdas de la grilla del plato; la letra se
+   sigue heredando. Va después de las reglas de base del plato: con la misma
+   especificidad, gana la última. */
+@media (max-width: 599px) {
+  .landing-plato-nombre {
+    display: contents;
+  }
+  .landing-plato-casa {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    line-height: 1.1;
+  }
+  .landing-plato-precio {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+/* A una sola columna el precio va debajo del nombre, y debajo de la nota en
+   el plato que la lleva. Sin la fila fijada, el detalle se colaba arriba del
+   precio en los platos sin nota. */
+@media (max-width: 380px) {
+  .landing-plato-precio {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .landing-plato:has(.landing-plato-casa) .landing-plato-precio {
+    grid-row: 3;
+  }
+}
 /* El plato elegido: el precio rodeado a mano, en azul hondo. */
 .landing-ovalo {
   position: absolute;
@@ -2876,8 +2963,7 @@ body:has([data-landing]) main {
   display: grid;
   align-content: start;
   gap: 9px;
-  min-height: 300px;
-  padding: 20px 20px 18px;
+  padding: 22px 20px 24px;
   border: 10px solid var(--color-card);
   border-radius: 6px;
   background: #16222e;
@@ -2912,23 +2998,7 @@ body:has([data-landing]) main {
   font-size: 1.1rem;
   color: #c9d5de;
 }
-.landing-palitos {
-  display: block;
-  max-width: 100%;
-  height: 48px;
-  overflow: visible;
-}
-.landing-palitos path {
-  fill: none;
-  stroke: #eef3f6;
-  stroke-width: 3.4;
-  stroke-linecap: round;
-}
-.landing-palitos circle {
-  fill: #eef3f6;
-}
-/* La tiza escribe de izquierda a derecha, renglón por renglón (`--t`), y los
-   palitos se trazan de a uno (`--k`). */
+/* La tiza escribe de izquierda a derecha, renglón por renglón (`--t`). */
 .landing-escribe .landing-tiza {
   animation: landingTiza 0.5s cubic-bezier(0.3, 0.1, 0.3, 1) both;
   animation-delay: var(--t);
@@ -2943,28 +3013,6 @@ body:has([data-landing]) main {
     clip-path: inset(-0.35em -6% -0.25em 0);
   }
 }
-.landing-escribe .landing-palitos path {
-  stroke-dasharray: 70;
-  stroke-dashoffset: 70;
-  animation: landingTraza 0.16s ease-out forwards;
-  animation-delay: calc(0.7s + var(--k) * 0.07s);
-}
-.landing-escribe .landing-palitos circle {
-  opacity: 0;
-  animation: landingAsoma 0.2s forwards;
-  animation-delay: calc(0.7s + var(--k) * 0.07s);
-}
-@keyframes landingTraza {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-@keyframes landingAsoma {
-  to {
-    opacity: 1;
-  }
-}
-
 /* La oferta, apoyada y apenas torcida, con el relieve del filete. Antes
    flotaba con una sombra difusa: con sombra dura, lo que flota se despega. */
 .landing-noche .landing-tarjeta {
@@ -2974,18 +3022,8 @@ body:has([data-landing]) main {
 @media (prefers-reduced-motion: reduce) {
   .landing-cirro,
   .landing-entra,
-  .landing-escribe .landing-tiza,
-  .landing-escribe .landing-palitos path,
-  .landing-escribe .landing-palitos circle {
+  .landing-escribe .landing-tiza {
     animation: none;
-  }
-  /* Sin la animación, los palitos quedarían sin trazar: se ven enteros. */
-  .landing-escribe .landing-palitos path {
-    stroke-dasharray: none;
-    stroke-dashoffset: 0;
-  }
-  .landing-escribe .landing-palitos circle {
-    opacity: 1;
   }
   .landing-btn,
   .landing-btn-flecha {
