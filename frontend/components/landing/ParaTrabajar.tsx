@@ -1,6 +1,5 @@
 import Image from "next/image";
 import Link from "next/link";
-import { BARRIO, LOCAL_EJEMPLO } from "./fixtures";
 
 /**
  * La sección de quien trabaja, con su ancla (`#trabajar`, el link del
@@ -10,15 +9,16 @@ import { BARRIO, LOCAL_EJEMPLO } from "./fixtures";
  *
  * Las caras son fotos de prueba (dominio público o CC0, autores en
  * docs/historial/2026-10-18-landing-cielo.md); hay que reemplazarlas por
- * fotos propias. Los turnos son de ejemplo, con un local inventado. Sin el
+ * fotos propias. Los turnos son de ejemplo, con locales inventados (Julieta,
+ * 2026-12-13: «Bar La Vasca» y dos más). Sin el
  * rótulo «Así se ve en la app» desde el 2026-12-13 (Julieta: «es muy IA»).
  */
 const CARAS = ["barista1", "bar3", "cocinera"];
 
 const TURNOS = [
-  { puesto: "Bartender", pago: "$70.000", donde: `${LOCAL_EJEMPLO} · Hoy, de 21 a 2 h` },
-  { puesto: "Mozo/a", pago: "$62.000", donde: `${BARRIO} · Viernes, de 20 a 1 h` },
-  { puesto: "Bachero/a", pago: "$48.000", donde: `${BARRIO} · Sábado, de 19 a 24 h` },
+  { puesto: "Bartender", pago: "$70.000", donde: "Bar La Vasca · Hoy, de 21 a 2 h" },
+  { puesto: "Mozo/a", pago: "$62.000", donde: "Bodegón El Remanso · Viernes, de 20 a 1 h" },
+  { puesto: "Bachero/a", pago: "$65.000", donde: "Cantina Don Ernesto · Sábado, de 19 a 24 h" },
 ];
 
 export default function ParaTrabajar() {

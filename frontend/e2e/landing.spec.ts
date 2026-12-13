@@ -284,8 +284,8 @@ for (const [ancho, alto] of [
     const trabajar = page.locator("#trabajar");
     await expect(trabajar.locator(".landing-cara")).toHaveCount(3);
     await expect(trabajar.locator(".landing-turnos li")).toHaveCount(3);
-    await expect(trabajar.locator(".landing-turno-pago")).toHaveText(["$70.000", "$62.000", "$48.000"]);
-    await expect(trabajar).toContainText("Bar El Fileteado · Hoy, de 21 a 2 h");
+    await expect(trabajar.locator(".landing-turno-pago")).toHaveText(["$70.000", "$62.000", "$65.000"]);
+    await expect(trabajar).toContainText("Bar La Vasca · Hoy, de 21 a 2 h");
     await expect(trabajar).not.toContainText("Tu bar");
     // La pizarra ya no lleva la cuenta de turnos en palitos.
     await expect(page.locator("#precios .landing-pizarra svg")).toHaveCount(0);
