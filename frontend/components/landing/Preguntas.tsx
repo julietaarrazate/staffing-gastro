@@ -29,11 +29,15 @@ export default function Preguntas() {
                 </svg>
               </span>
             </summary>
-            <p className="max-w-[60ch] pb-5 text-body text-ink-soft lg:text-lg">{p.respuesta}</p>
-            {/* La de instalar suma los pasos de cada celular (y el botón en
-                Android). El texto de arriba es el que va en los datos
-                estructurados. */}
-            {p.pregunta === PREGUNTA_INSTALAR && <InstalarPasos />}
+            {/* La de instalar muestra sólo los pasos de cada celular (y el
+                botón en Android), sin el párrafo de arriba (Julieta,
+                2026-12-13: "no hace falta que escribas todo arriba"). Su
+                texto sigue en los datos estructurados de app/page.tsx. */}
+            {p.pregunta === PREGUNTA_INSTALAR ? (
+              <InstalarPasos />
+            ) : (
+              <p className="max-w-[60ch] pb-5 text-body text-ink-soft lg:text-lg">{p.respuesta}</p>
+            )}
           </details>
         ))}
       </div>

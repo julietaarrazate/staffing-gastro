@@ -391,14 +391,23 @@ const ANDROID_UA =
 test.describe("instalar en iPhone", () => {
   test.use({ userAgent: IPHONE_UA, viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test("muestra los dos caminos, primero Safari: Compartir y Agregar a inicio", async ({ page }) => {
+  test("abre en la pestaña de iPhone, con Safari primero, y cambia a Android", async ({ page }) => {
     await sinSesion(page);
     await page.goto("/");
-    // Es una pregunta frecuente: se abre y muestra los dos caminos.
+    // Es una pregunta frecuente: se abre y muestra los pasos del aparato que mira.
     const instalar = page.locator("#instalar");
     await instalar.locator("summary").click();
-    await expect(instalar.locator("h3")).toHaveText(["iPhone · desde Safari", "Android · desde Chrome"]);
-    await expect(instalar).toContainText("Agregar a inicio");
+    const iphone = instalar.getByRole("tab", { name: "iPhone" });
+    await expect(iphone).toHaveAttribute("aria-selected", "true");
+    const panel = instalar.getByRole("tabpanel");
+    await expect(panel).toHaveCount(1);
+    await expect(panel.locator("li").first()).toContainText("Abrí oido.com.ar en Safari");
+    await expect(panel).toContainText("Agregar a inicio");
+    // Sin el párrafo de arriba: los pasos alcanzan (2026-12-13).
+    await expect(instalar).not.toContainText("sin pasar por ninguna tienda");
+    await instalar.getByRole("tab", { name: "Android" }).click();
+    await expect(instalar.getByRole("tabpanel").locator("li").first()).toContainText("Abrí oido.com.ar en Chrome");
+    await expect(instalar.getByRole("tabpanel")).toContainText("los tres puntitos");
   });
 });
 
