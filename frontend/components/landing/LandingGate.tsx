@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { haySesionGuardada, useAuth } from "@/lib/auth-context";
 import { homeDelRol } from "@/lib/home-del-rol";
-import LandingCorta from "@/components/landing/LandingCorta";
+import Landing from "@/components/landing/vigente";
 
 // La puerta de "/": la landing para visitantes, la home del rol para quien ya
 // entró. Es cliente porque depende de la sesión; la página (app/page.tsx)
@@ -64,5 +64,5 @@ export default function LandingGate() {
     );
   }
 
-  return <LandingCorta />;
+  return <Landing />;
 }

@@ -4,6 +4,10 @@
 **Reemplaza, sólo en la landing,** el «celeste y blanco con un solo ámbar»
 de [`marca-hoy.md`](../design-system/marca-hoy.md). La app no cambia.
 
+> **Reemplazada en «/» el mismo día** por la landing «Pase»
+> ([ADR-0037](./ADR-0037-landing-pase.md)). La azul queda entera en el
+> código y se vuelve a ella desde `components/landing/vigente.ts`.
+
 ## Contexto
 
 - El ícono de la app pasó el mismo día al isotipo escrito a mano: «oído» en

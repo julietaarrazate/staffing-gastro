@@ -2,13 +2,14 @@ import { test, expect, type Page } from "@playwright/test";
 import { blockExternalHosts, injectSession, setTheme, skipSplash } from "./mocks";
 
 /**
- * La landing (components/landing/, "cielo" desde el 2026-10-18). Lo que se
- * fija acá es lo que tiene que valer siempre: qué es y para quién arriba de
- * todo, que los botones lleven al alta correcta, que los títulos no terminen
- * en punto, que la comanda lea un pedido escrito como se habla, que la
- * carta de precios no muestre montos, que las preguntas frecuentes
- * vayan también en datos estructurados, que no haya scroll horizontal a
- * 390px y que con "reducir movimiento" esté todo a la vista.
+ * La landing (components/landing/pase/, «Pase» desde el 2026-12-13,
+ * ADR-0037). Lo que se fija acá es lo que tiene que valer siempre: qué es y
+ * para quién arriba de todo, que los botones lleven al alta correcta, que
+ * los títulos no terminen en punto, que la comanda se imprima sola, que en
+ * el plano se pueda elegir a quien viene, que los precios no muestren
+ * montos, que las preguntas frecuentes vayan también en datos
+ * estructurados, que no haya scroll horizontal a 390px, que con "reducir
+ * movimiento" esté todo a la vista y que sin JavaScript se pueda leer.
  */
 
 async function sinSesion(page: Page) {
@@ -46,23 +47,62 @@ test("arriba de todo dice qué es y para quién, con los dos caminos al alta", a
   );
   // Una sola línea bajo el título: qué es y dónde, sin tiempos (Julieta,
   // 2026-12-12; hasta entonces el inicio iba sin bajada).
-  const inicio = page.locator(".landing-hero");
+  const inicio = page.locator("#inicio");
   await expect(inicio.getByText("Personal gastronómico por turno en Buenos Aires.")).toBeVisible();
-  await expect(inicio.locator(".landing-bajada")).toHaveCount(1);
-  // Sin el aviso de la apertura ni el rótulo «Así se ve en la app» (Julieta,
-  // 2026-12-13: redundantes, «muy IA»); la apertura queda en las preguntas.
+  await expect(inicio.locator(".pase-bajada")).toHaveCount(1);
+  // Bajo los botones, qué pasa al tocarlos mientras Oído abre barrio por
+  // barrio: en positivo y sin un barrio primero (Julieta, 2026-12-13).
+  await expect(inicio.locator(".pase-aviso")).toHaveText(
+    "Abrimos barrio por barrio. Creá tu cuenta ahora y te avisamos el día del arranque."
+  );
   const landing = page.locator("[data-landing]");
-  await expect(landing.getByText(/Abrimos primero en Palermo\./)).toHaveCount(0);
+  await expect(landing.getByText(/Abrimos primero en Palermo|Todavía no/)).toHaveCount(0);
   await expect(landing.getByText(/Así se ve en la app/i)).toHaveCount(0);
   // Nada promete tiempos (decisión del 2026-11-18).
-  await expect(page.locator("[data-landing]").getByText(/\bminutos?\b|\bmin\b/i)).toHaveCount(0);
+  await expect(landing.getByText(/\bminutos?\b|\bmin\b/i)).toHaveCount(0);
   await expect(page.getByText(/Conseguí un reemplazo en minutos/)).toHaveCount(0);
   await expect(page.getByText(/Publicar tu primer turno es gratis/)).toHaveCount(0);
   // El Navbar de la app no se muestra en "/" sin sesión: la landing trae el
-  // suyo, con "Ingresar" y "Crear cuenta" siempre a la vista.
+  // suyo, con "Ingresar" a la vista arriba de todo.
   const header = page.locator("header");
-  await expect(header.getByRole("link", { name: "Ingresar" })).toBeVisible();
-  await expect(header.getByRole("link", { name: "Crear cuenta" })).toHaveAttribute("href", "/register");
+  await expect(header).toHaveCount(1);
+  await expect(header.getByRole("link", { name: "Ingresar" })).toHaveAttribute("href", "/login");
+});
+
+test("el menú del celular: las secciones, los dos caminos al alta e ingresar; Esc lo cierra", async ({ page }) => {
+  await sinSesion(page);
+  await page.goto("/");
+  const abrir = page.getByRole("button", { name: "Abrir menú" });
+  await expect(abrir).toHaveAttribute("aria-expanded", "false");
+  await abrir.click();
+  const menu = page.getByRole("dialog", { name: "Menú" });
+  await expect(menu.getByRole("link")).toHaveText([
+    "Cómo funciona",
+    "Para trabajar",
+    "Precios",
+    "Preguntas",
+    "Necesito personal",
+    "Quiero trabajar",
+    "Ya tengo cuenta: ingresar",
+  ]);
+  await expect(menu.getByRole("link", { name: "Necesito personal" })).toHaveAttribute("href", "/register?rol=comercio");
+  await expect(menu.getByRole("link", { name: "Quiero trabajar" })).toHaveAttribute("href", "/register?rol=trabajador");
+  await expect(menu.getByRole("link", { name: "Ya tengo cuenta: ingresar" })).toHaveAttribute("href", "/login");
+  // Con el menú abierto, lo de atrás no se toca ni recibe el foco.
+  await expect(page.locator("#contenido")).toHaveAttribute("inert", "");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#contenido")).not.toHaveAttribute("inert", "");
+  await expect(abrir).toBeFocused();
+  // Una sección del menú baja hasta ella y deja su nombre en la dirección.
+  await abrir.click();
+  await menu.getByRole("link", { name: "Precios" }).click();
+  await expect(page).toHaveURL(/#precios$/);
+  await expect(page.getByRole("heading", { level: 2, name: "Precios" })).toBeInViewport();
+  // Pasado el inicio, el botón fuerte queda a mano en el encabezado.
+  await expect(page.locator("header").getByRole("link", { name: "Necesito personal" })).toHaveAttribute(
+    "href",
+    "/register?rol=comercio"
+  );
 });
 
 test("ningún título termina en punto", async ({ page }) => {
@@ -77,40 +117,87 @@ test("ningún título termina en punto", async ({ page }) => {
   await expect(page.locator('[data-landing] a[href^="/workers/"], [data-landing] a[href^="/companies/"]')).toHaveCount(0);
 });
 
-test("el encabezado lleva a la sección de quien trabaja y muestra el botón al pasar el hero", async ({ page }) => {
+test("el encabezado lleva a la sección de quien trabaja y ahí el botón fuerte es «Quiero trabajar»", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await sinSesion(page);
   await page.goto("/");
-  const pedir = page.locator("header").getByRole("link", { name: "Necesito personal" });
-  await expect(pedir).toHaveCount(0); // escondido: fuera del árbol accesible
-  await page.locator("header").getByRole("link", { name: "Para trabajar" }).click();
+  const header = page.locator("header");
+  // En la compu los dos caminos y «Ingresar» están siempre a la vista.
+  await expect(header.getByRole("link", { name: "Ingresar" })).toBeVisible();
+  await expect(header.getByRole("link", { name: "Necesito personal" })).toHaveAttribute("href", "/register?rol=comercio");
+  const trabajar = header.getByRole("link", { name: "Quiero trabajar" });
+  await expect(trabajar).toHaveAttribute("href", "/register?rol=trabajador");
+  await header.getByRole("link", { name: "Para trabajar" }).click();
   await expect(page).toHaveURL(/#trabajar$/);
   await expect(page.getByRole("heading", { level: 2, name: /Turnos cerca tuyo/ })).toBeInViewport();
-  await expect(page.locator("header").getByRole("link", { name: "Necesito personal" })).toHaveAttribute(
-    "href",
-    "/register?rol=comercio"
-  );
-  await expect(page.locator("#trabajar").getByRole("link", { name: "Crear mi perfil gratis" })).toHaveAttribute(
+  // El foco del teclado va a la sección, no se queda en el encabezado.
+  await expect(page.locator("#trabajar")).toBeFocused();
+  // Sobre la franja tomate el botón lleno pasa a ser el de quien trabaja.
+  await expect(trabajar).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(page.locator("#trabajar").getByRole("link", { name: "Quiero trabajar" })).toHaveAttribute(
     "href",
     "/register?rol=trabajador"
   );
 });
 
-test("la comanda lee el pedido escrito como se habla", async ({ page }) => {
+test("la comanda del inicio se escribe sola, se imprime y recibe el sello", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
   await sinSesion(page);
   await page.goto("/");
-  const comanda = page.locator("#como");
-  await comanda.scrollIntoViewIfNeeded();
-  const campo = comanda.getByLabel("Tu pedido");
-  await campo.click();
-  await campo.fill("dos bartenders el sábado de 20 a 3, 80 mil");
-  await comanda.getByRole("button", { name: "Pedir" }).click();
-  await expect(comanda.locator("dd")).toHaveText(["2 × Bartender", "Sábado · 20:00 – 03:00", "$80.000"]);
-  // Sin puesto no imprime: pide que lo diga.
-  await campo.fill("hola, necesito alguien");
-  await campo.press("Enter");
-  await expect(comanda.getByRole("status")).toContainText("Decí qué puesto necesitás");
-  await expect(comanda.locator("dd").first()).toHaveText("2 × Bartender");
+  const figura = page.locator("#inicio figure");
+  await expect(figura.locator("figcaption")).toHaveText("Pedilo como lo dirías");
+  // Es un ejemplo que se mira, no un campo: se lee entero aunque se esté escribiendo.
+  await expect(figura.getByRole("img", { name: "Ejemplo de pedido: Necesito un mozo hoy de 21 a 2, pago 70.000" })).toBeVisible();
+  await expect(page.locator("[data-landing]").getByRole("textbox")).toHaveCount(0);
+  // Sin hora (antes «Comanda · Tu bar · 20:46»).
+  await expect(figura.locator(".pase-comanda-tope")).toHaveText("Comanda · Tu bar");
+  await expect(figura.locator(".pase-papel")).toContainText("Mozo");
+  await expect(figura.locator(".pase-papel")).toContainText("Hoy, de 21 a 2 h");
+  await expect(figura.locator(".pase-papel")).toContainText("$70.000");
+  await expect(figura.locator(".pase-sello")).toHaveText("¡Oído!");
+  await expect(figura.locator(".pase-sello")).toHaveCSS("opacity", "1", { timeout: 15_000 });
+});
+
+test("en el celular la comanda va aparte, con su título, y se imprime al llegar a ella", async ({ page }) => {
+  await sinSesion(page);
+  await page.goto("/");
+  await expect(page.locator("#inicio figure")).toBeHidden();
+  const titulo = page.getByRole("heading", { level: 2, name: "Pedilo como lo dirías" });
+  await titulo.scrollIntoViewIfNeeded();
+  const aparte = page.locator('section[aria-labelledby="pedilo-titulo"]');
+  await aparte.locator(".pase-comandera").scrollIntoViewIfNeeded();
+  await expect(aparte.locator(".pase-sello")).toHaveCSS("opacity", "1", { timeout: 15_000 });
+});
+
+test("el plano: se postulan cuatro, elegís a quien quieras y viene para tu bar", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await sinSesion(page);
+  await page.goto("/#como");
+  const como = page.locator("#como");
+  await expect(como.getByRole("heading", { level: 2 })).toHaveText("Alguien libre,a pocas cuadras");
+  const postulados = como.locator(".pase-postulados");
+  // Las personas son de ejemplo y la lista lo dice.
+  await expect(postulados).toContainText("Ejemplo");
+  await expect(postulados.getByRole("button")).toHaveCount(4);
+  await postulados.getByRole("button", { name: "Elegir a Diego R." }).click();
+  await expect(como.getByRole("status")).toHaveText("Diego dijo «¡Oído!» y viene para tu bar.");
+  const elegido = postulados.getByRole("button", { name: "Elegiste a Diego R." });
+  await expect(elegido).toHaveAttribute("aria-pressed", "true");
+  await expect(elegido).toHaveText("Elegido");
+  await expect(postulados).toContainText(/En camino · a \d cuadras?/);
+  await expect(como.getByRole("img", { name: "Plano del barrio: Diego confirmó y viene caminando a tu bar" })).toBeVisible();
+  // Al elegir aparece el paso que sigue.
+  await expect(como.getByRole("link", { name: "Necesito personal" })).toHaveAttribute("href", "/register?rol=comercio");
+  // Sin reloj ni minutos: en la landing se leen como una promesa.
+  await expect(como).not.toContainText(/\d min|\d{2}:\d{2}/);
+  // Otra persona: «Elegida», en femenino.
+  await postulados.getByRole("button", { name: "Elegir a Camila P." }).click();
+  await expect(postulados.getByRole("button", { name: "Elegiste a Camila P." })).toHaveText("Elegida");
+  await expect(postulados.getByRole("button", { name: "Elegir a Diego R." })).toHaveText("Elegir");
+  // Tocar de nuevo a quien está elegida la suelta.
+  await postulados.getByRole("button", { name: "Elegiste a Camila P." }).click();
+  await expect(como.getByRole("status")).toHaveText("Se postularon 4. Elegí a quien quieras.");
+  await expect(como.getByRole("link", { name: "Necesito personal" })).toHaveCount(0);
 });
 
 test("las preguntas frecuentes también van como datos estructurados", async ({ page }) => {
@@ -135,6 +222,11 @@ test("las preguntas frecuentes también van como datos estructurados", async ({ 
   await page.getByText("¿Qué pasa si no viene?").click();
   await expect(page.getByText(/elegís a otra persona de las que se postularon/)).toBeVisible();
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /oido\.com\.ar\/?$/);
+  // Debajo, cómo escribirle a Oído: WhatsApp o mail (Julieta, 2026-12-13);
+  // las redes están en el pie.
+  const contacto = page.locator("#preguntas .pase-contacto");
+  await expect(contacto.getByRole("link", { name: "Escribinos por WhatsApp" })).toHaveAttribute("href", "https://wa.me/5491172995804");
+  await expect(contacto.getByRole("link", { name: "hola@oido.com.ar" })).toHaveAttribute("href", "mailto:hola@oido.com.ar");
 });
 
 test("se recorre entera sin errores ni scroll horizontal a 390px", async ({ page }) => {
@@ -153,10 +245,10 @@ test("se recorre entera sin errores ni scroll horizontal a 390px", async ({ page
   expect(errores).toEqual([]);
 });
 
-test("la carta no muestra montos: planes que se anuncian pronto y el botón al alta de comercio", async ({ page }) => {
+test("los precios no muestran montos: dos tarjetas, una por público, cada una con su camino al alta", async ({ page }) => {
   // Decisión de Julieta, 2026-12-12: los planes para comercios se anuncian
   // más adelante. Queda lo definido: sin comisión por turno y gratis para
-  // quien trabaja. Los planes ya no se piden a la API desde la landing.
+  // quien trabaja. Los planes no se piden a la API desde la landing.
   await sinSesion(page);
   const pedidos: string[] = [];
   page.on("request", (r) => {
@@ -164,29 +256,30 @@ test("la carta no muestra montos: planes que se anuncian pronto y el botón al a
   });
   await page.goto("/#precios");
   const precios = page.locator("#precios");
-  await expect(precios.getByRole("heading", { level: 2 })).toHaveText("Sin comisión por turno");
-  await expect(precios).toContainText("Comisión por turno");
-  await expect(precios).toContainText("Gratis");
-  await expect(precios).toContainText("Planes para el local");
-  await expect(precios.locator(".landing-pizarra")).toContainText("se anuncian pronto");
-  await expect(precios.locator(".landing-pizarra")).toContainText("comisión por turno: $0");
-  // Ningún monto de plan, ni platos para elegir.
-  await expect(precios).not.toContainText(/\$\s?\d{1,3}\.\d{3}/);
+  await expect(precios.getByRole("heading", { level: 2 })).toHaveText("Precios");
+  // Dos tarjetas con la misma forma: rótulo, palabra y botón, sin bajadas
+  // (Julieta, 2026-12-13). La comisión, que es cero, va en el rótulo del local.
+  const tarjetas = precios.locator("article");
+  await expect(tarjetas).toHaveCount(2);
+  const local = precios.locator('[data-precio="local"]');
+  await expect(local.getByRole("heading", { level: 3 })).toHaveText("Planes para el local, sin comisión por turno");
+  await expect(local.locator("p")).toHaveText(["Pronto"]);
+  await expect(local.getByRole("link")).toHaveAccessibleName("Necesito personal");
+  await expect(local.getByRole("link")).toHaveAttribute("href", "/register?rol=comercio");
+  const trabajo = precios.locator('[data-precio="trabajo"]');
+  await expect(trabajo.getByRole("heading", { level: 3 })).toHaveText("Para quien trabaja");
+  await expect(trabajo.locator("p")).toHaveText(["Gratis"]);
+  await expect(trabajo.getByRole("link")).toHaveAccessibleName("Quiero trabajar");
+  await expect(trabajo.getByRole("link")).toHaveAttribute("href", "/register?rol=trabajador");
+  // Ningún monto de plan, ni planes para elegir.
+  await expect(precios).not.toContainText(/\$\s?\d/);
   await expect(precios).not.toContainText("por mes");
   await expect(precios.getByRole("button")).toHaveCount(0);
-  // Un solo camino: el alta de comercio, sin plan.
-  const alta = precios.getByRole("link");
-  await expect(alta).toHaveCount(1);
-  await expect(alta).toHaveAccessibleName("Crear la cuenta de mi local");
-  await expect(alta).toHaveAttribute("href", "/register?rol=comercio");
-  await expect(precios).toContainText("Te avisamos cuando abran los planes.");
-  // El óvalo a mano marca el renglón de los planes, y sólo ése.
-  await expect(precios.locator(".landing-plato[data-destacado]")).toHaveCount(1);
-  await expect(precios.locator(".landing-plato[data-destacado]")).toContainText("Planes para el local");
+  await expect(precios.getByRole("link")).toHaveCount(2);
   expect(pedidos).toEqual([]);
 });
 
-test("el resultado de Google: título y descripción propios, y la carta fuera del recorte", async ({ page }) => {
+test("el resultado de Google: título y descripción propios, y los precios fuera del recorte", async ({ page }) => {
   // Pedido de Julieta, 2026-12-11: Google mostraba «oído — Personal
   // gastronómico, ya.» y armaba la descripción con la carta («Inicial$9.900
   // por mes…»), con las palabras pegadas.
@@ -199,51 +292,47 @@ test("el resultado de Google: título y descripción propios, y la carta fuera d
   await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", "Oído: pedí un mozo, bartender o cocinero online");
   await expect(page.locator('meta[property="og:image"]').first()).toHaveAttribute("content", /\/og\/oido\.jpg/);
   // Google no usa la sección de precios para el recorte, pero la sigue viendo.
-  const precios = page.locator("#precios");
-  await expect(precios).toHaveAttribute("data-nosnippet", "");
-  // Como texto, nombre, precio y detalle van separados.
-  const platos = await precios.locator(".landing-plato").allTextContents();
-  expect(platos[0]).toMatch(/^Comisión por turno: \$0\. A quien/);
-  expect(platos[2]).toMatch(/^Planes para el local: Pronto\. Creá/);
+  await expect(page.locator("#precios")).toHaveAttribute("data-nosnippet", "");
 });
 
-/** Las cajas de cada plato de la carta. El nombre se mide por su texto. */
-function medirPlatos(platos: Element[]) {
+/** Las cajas de cada tarjeta de precios: el rótulo, la palabra y el botón. */
+function medirTarjetas(tarjetas: Element[]) {
   const caja = (r: DOMRect) => ({
     izq: Math.round(r.left),
     der: Math.round(r.right),
     arriba: Math.round(r.top),
     abajo: Math.round(r.bottom),
-    alto: Math.round(r.height),
   });
-  return platos.map((plato) => {
-    const texto = document.createRange();
-    texto.selectNodeContents(plato.querySelector(".landing-plato-nombre")!.firstChild!);
+  return tarjetas.map((tarjeta) => {
+    const palabra = document.createRange();
+    palabra.selectNodeContents(tarjeta.querySelector("p")!);
     return {
-      plato: caja(plato.getBoundingClientRect()),
-      nombre: caja(texto.getBoundingClientRect()),
-      precio: caja(plato.querySelector(".landing-plato-precio")!.getBoundingClientRect()),
-      detalle: caja(plato.querySelector(".landing-plato-detalle")!.getBoundingClientRect()),
+      tarjeta: caja(tarjeta.getBoundingClientRect()),
+      rotulo: caja(tarjeta.querySelector("h3")!.getBoundingClientRect()),
+      palabra: caja(palabra.getBoundingClientRect()),
+      boton: caja(tarjeta.querySelector("a")!.getBoundingClientRect()),
     };
   });
 }
 
-// En ningún ancho el nombre en brocha pisa lo que cuesta, nada se sale del
-// plato y el detalle va debajo (crítica de la landing, 2026-12-12).
-for (const ancho of [320, 360, 380, 381, 390, 430, 599, 600, 768, 1024, 1440]) {
-  test(`a ${ancho} px los platos de la carta no se pisan`, async ({ page }) => {
+// En ningún ancho la palabra grande o el botón se salen de su tarjeta, ni se
+// pisan entre sí (crítica de la landing, 2026-12-12: en la carta anterior el
+// nombre pisaba lo que costaba).
+for (const ancho of [320, 360, 390, 430, 600, 768, 1024, 1440]) {
+  test(`a ${ancho} px las tarjetas de precios no se pisan ni se salen`, async ({ page }) => {
     await page.setViewportSize({ width: ancho, height: 844 });
     await sinSesion(page);
     await page.goto("/#precios");
-    const cajas = await page.locator("#precios .landing-plato").evaluateAll(medirPlatos);
-    expect(cajas.length).toBe(3);
-    for (const { plato, nombre, precio, detalle } of cajas) {
-      expect(nombre.alto).toBeGreaterThan(0);
-      expect(nombre.izq).toBeGreaterThanOrEqual(plato.izq);
-      expect(nombre.der).toBeLessThanOrEqual(plato.der);
-      expect(precio.der).toBeLessThanOrEqual(plato.der + 1);
-      expect(nombre.der <= precio.izq || precio.arriba >= nombre.abajo - 1).toBe(true);
-      expect(detalle.arriba).toBeGreaterThanOrEqual(precio.abajo - 2);
+    const cajas = await page.locator("#precios article").evaluateAll(medirTarjetas);
+    expect(cajas.length).toBe(2);
+    for (const { tarjeta, rotulo, palabra, boton } of cajas) {
+      for (const pieza of [rotulo, palabra, boton]) {
+        expect(pieza.izq).toBeGreaterThanOrEqual(tarjeta.izq);
+        expect(pieza.der).toBeLessThanOrEqual(tarjeta.der);
+      }
+      expect(palabra.arriba).toBeGreaterThanOrEqual(rotulo.abajo - 6);
+      expect(boton.arriba).toBeGreaterThanOrEqual(palabra.abajo - 6);
+      expect(boton.abajo).toBeLessThanOrEqual(tarjeta.abajo);
     }
   });
 }
@@ -252,7 +341,7 @@ for (const [ancho, alto] of [
   [390, 844],
   [1440, 900],
 ] as const) {
-  test(`a ${ancho} px: botones de 44 px, ningún texto de menos de 12 px y «Para trabajar» con tres caras y tres turnos`, async ({ page }) => {
+  test(`a ${ancho} px: botones de 44 px, ningún texto de menos de 12 px y «Para trabajar» con tres turnos de ejemplo`, async ({ page }) => {
     await page.setViewportSize({ width: ancho, height: alto });
     await sinSesion(page);
     await page.goto("/");
@@ -279,16 +368,15 @@ for (const [ancho, alto] of [
     expect(medidas.altos.length).toBeGreaterThanOrEqual(5);
     for (const a of medidas.altos) expect(a.alto, a.texto).toBeGreaterThanOrEqual(44);
     expect(medidas.chicos).toEqual([]);
-    // «Para trabajar» (2026-12-13): tres caras en abanico y tres turnos con
-    // el pago a la vista, en un local de ejemplo (no «Tu bar»).
+    // «Para trabajar»: tres turnos con el pago a la vista, en locales de
+    // ejemplo (no «Tu bar»), y la lista dice que son un ejemplo.
     const trabajar = page.locator("#trabajar");
-    await expect(trabajar.locator(".landing-cara")).toHaveCount(3);
-    await expect(trabajar.locator(".landing-turnos li")).toHaveCount(3);
-    await expect(trabajar.locator(".landing-turno-pago")).toHaveText(["$70.000", "$62.000", "$65.000"]);
+    await expect(trabajar.locator("[data-turno]")).toHaveCount(3);
+    await expect(trabajar.locator("[data-pago]")).toHaveText(["$70.000", "$62.000", "$65.000"]);
     await expect(trabajar).toContainText("Bar La Vasca · Hoy, de 21 a 2 h");
+    await expect(trabajar.locator(".pase-turnos li").first()).toHaveText("Ejemplo");
+    await expect(trabajar).toContainText("Te paga el local, directo y sin comisión.");
     await expect(trabajar).not.toContainText("Tu bar");
-    // La pizarra ya no lleva la cuenta de turnos en palitos.
-    await expect(page.locator("#precios .landing-pizarra svg")).toHaveCount(0);
   });
 }
 
@@ -375,24 +463,36 @@ test("con el tema oscuro elegido, la landing mantiene su paleta propia", async (
   await sinSesion(page);
   await page.goto("/");
   // La app sí se oscurece (data-theme="dark" en <html>); la landing fija la
-  // suya: la paleta «tinta» sobre blanco de mármol (2026-12-13, ADR-0036).
+  // suya: negro en el inicio y secciones claras en el medio (ADR-0037).
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  const fondo = await page
-    .locator("[data-landing]")
-    .evaluate((el) => getComputedStyle(el).backgroundColor);
-  expect(fondo).toBe("rgb(247, 247, 244)");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(10, 10, 10)");
+  await expect(page.locator("#como")).toHaveCSS("background-color", "rgb(232, 229, 233)");
+  await expect(page.locator("#preguntas")).toHaveCSS("background-color", "rgb(240, 237, 237)");
+  // Las piezas que comparte con la app (los pasos para instalar) se leen
+  // sobre la sección clara: su texto no pasa a claro con el tema.
+  await page.locator("#instalar summary").click();
+  const rotulo = await page.locator("#instalar dt").first().evaluate((el) => getComputedStyle(el).color);
+  const [r, g, b] = rotulo.match(/\d+/g)!.map(Number);
+  expect(Math.max(r, g, b)).toBeLessThan(110);
 });
 
-test("paleta tinta: el isotipo escrito a mano arriba y en el pie, sin nubes", async ({ page }) => {
+test("landing «Pase»: negra, con el título en tiza, el isotipo arriba y en el pie y la barra del celular en negro", async ({ page }) => {
   await sinSesion(page);
   await page.goto("/");
-  await expect(page.locator("[data-landing]")).toHaveAttribute("data-palette", "tinta");
-  await expect(page.locator("header img.landing-isotipo-cab")).toBeVisible();
-  await expect(page.locator("footer img.landing-isotipo-pie")).toHaveCount(1);
-  await expect(page.locator(".landing-firma-nubes")).toHaveCount(0);
-  // El inicio, en azul tinta pleno.
-  const inicio = await page.locator(".landing-hero").evaluate((el) => getComputedStyle(el).backgroundColor);
-  expect(inicio).toBe("rgb(33, 51, 140)");
+  await expect(page.locator("[data-landing]")).toHaveAttribute("data-palette", "pase");
+  await expect(page.locator("header").getByRole("img", { name: "Oído" })).toBeVisible();
+  await expect(page.locator("[data-landing] footer").getByRole("img", { name: "Oído" })).toHaveCount(1);
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(10, 10, 10)");
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#0a0a0a");
+  const letra = await page.getByRole("heading", { level: 1 }).evaluate((el) => getComputedStyle(el).fontFamily);
+  expect(letra).toMatch(/Covered.By.Your.Grace/i);
+  // El título dice la lista de puestos una vez; la palabra que cambia es
+  // sólo para la vista.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("Encontrá tu mozo, bartender, bachero, barista o cocinero");
+  // La foto del fondo son dos cuadros de la misma escena, decorativos.
+  await expect(page.locator('[data-landing] img[src^="/landing/pase/riel-"]')).toHaveCount(2);
+  // La azul «tinta» no se descarga: ni su encabezado ni su rueda de fotos.
+  await expect(page.locator(".landing-hero, .landing-isotipo-cab")).toHaveCount(0);
 });
 
 const IPHONE_UA =
@@ -443,7 +543,7 @@ test.describe("instalar en Android", () => {
   });
 });
 
-test("abierta desde el ícono instalado y sin sesión, muestra la landing con Ingresar y Crear cuenta", async ({ page }) => {
+test("abierta desde el ícono instalado y sin sesión, muestra la landing con Ingresar y los dos caminos al alta", async ({ page }) => {
   await sinSesion(page);
   await page.addInitScript(() => {
     const original = window.matchMedia.bind(window);
@@ -455,7 +555,8 @@ test("abierta desde el ícono instalado y sin sesión, muestra la landing con In
   await page.waitForTimeout(500);
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator("header").getByRole("link", { name: "Ingresar" })).toBeVisible();
-  await expect(page.locator("header").getByRole("link", { name: "Crear cuenta" })).toBeVisible();
+  // Crear la cuenta: los dos botones del inicio.
+  await expect(page.locator("#hero-ctas").getByRole("link")).toHaveText(["Necesito personal", "Quiero trabajar"]);
 });
 
 test.describe("con reducir movimiento", () => {
@@ -464,15 +565,23 @@ test.describe("con reducir movimiento", () => {
   test("todo está a la vista desde el principio, sin nada fijado al scroll", async ({ page }) => {
     await sinSesion(page);
     await page.goto("/");
-    // La comanda ya impresa y el mapa en su final ("va en camino").
-    await expect(page.locator("#como dd").first()).toHaveText("Mozo/a");
-    const ficha = page.locator(".landing-mapa-pie");
-    await expect(ficha).toContainText("Lucía, moza");
-    await expect(ficha).toContainText("Va en camino a Tu bar");
+    // Sin telón de apertura.
+    await expect(page.locator(".pase-apertura")).toBeHidden();
+    // La comanda ya impresa, con su sello, apenas se llega a ella.
+    const aparte = page.locator('section[aria-labelledby="pedilo-titulo"]');
+    await aparte.locator(".pase-comandera").scrollIntoViewIfNeeded();
+    await expect(aparte.locator(".pase-sello")).toHaveCSS("opacity", "1");
+    await expect(aparte.locator(".pase-comanda-tope")).toHaveText("Comanda · Tu bar");
+    // El plano, con Lucía ya en camino y quieta.
+    const como = page.locator("#como");
+    await como.locator(".pase-plano").scrollIntoViewIfNeeded();
+    await expect(como.getByRole("status")).toHaveText("Lucía dijo «¡Oído!» y viene para tu bar.");
+    await expect(como.locator(".pase-postulados")).toContainText("En camino · a 3 cuadras");
     // Sin reloj ni minutos: en la landing se leen como una promesa.
-    await expect(page.locator(".landing-mapa")).not.toContainText(/\d min|\d{2}:\d{2}/);
-    // La comanda tampoco lleva hora (antes «Comanda · Tu bar · 20:46»).
-    await expect(page.locator(".landing-comanda-tope")).toHaveText("Comanda · Tu bar");
+    await expect(como).not.toContainText(/\d min|\d{2}:\d{2}/);
+    // La palabra del título no cambia.
+    await page.waitForTimeout(600);
+    await expect(page.locator("#inicio h1")).toContainText("mozo");
     // Ningún bloque queda esperando su entrada.
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await expect(page.locator('[data-reveal="pending"]')).toHaveCount(0);
@@ -500,20 +609,41 @@ test("la historia de un turno sigue en /historia, fuera de los buscadores", asyn
   expect(errores).toEqual([]);
 });
 
-test("a 320 px, las tres caras de «Para trabajar» quedan dentro de su panel", async ({ page }) => {
+test("a 320 px, los turnos de «Para trabajar» quedan dentro de su panel y el pago no pisa al puesto", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 900 });
   await sinSesion(page);
   await page.goto("/");
   const panel = page.locator("#trabajar");
   await panel.scrollIntoViewIfNeeded();
   const caja = (await panel.boundingBox())!;
-  const caras = page.locator("#trabajar .landing-cara");
-  await expect(caras).toHaveCount(3);
+  const turnos = page.locator("#trabajar [data-turno]");
+  await expect(turnos).toHaveCount(3);
   for (let i = 0; i < 3; i++) {
-    const c = (await caras.nth(i).boundingBox())!;
-    expect(c.x).toBeGreaterThanOrEqual(caja.x);
-    expect(c.x + c.width).toBeLessThanOrEqual(caja.x + caja.width);
+    const t = (await turnos.nth(i).boundingBox())!;
+    expect(t.x).toBeGreaterThanOrEqual(caja.x);
+    expect(t.x + t.width).toBeLessThanOrEqual(caja.x + caja.width);
+    const puesto = (await turnos.nth(i).locator("div").boundingBox())!;
+    const pago = (await turnos.nth(i).locator("[data-pago]").boundingBox())!;
+    expect(pago.x).toBeGreaterThanOrEqual(puesto.x + puesto.width);
+    expect(pago.x + pago.width).toBeLessThanOrEqual(t.x + t.width);
   }
+});
+
+test.describe("sin JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("el telón de la apertura se va solo y la página se lee entera", async ({ page }) => {
+    await page.route("**/api/v1/**", (route) => route.fulfill({ status: 404, contentType: "application/json", body: "{}" }));
+    await page.goto("/");
+    await expect(page.locator(".pase-apertura")).toBeHidden({ timeout: 8_000 });
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Encontrá tu");
+    await expect(page.locator("#hero-ctas").getByRole("link")).toHaveCount(2);
+    // Las preguntas se abren igual (details/summary) y nada espera su entrada.
+    await expect(page.locator("#preguntas summary")).toHaveCount(7);
+    await page.getByText("¿Cómo le pago a quien trabaja?").click();
+    await expect(page.getByText("Le pagás vos directo, como acuerden, sin comisión y sin intermediarios.")).toBeVisible();
+    await expect(page.locator('[data-reveal="pending"]')).toHaveCount(0);
+  });
 });
 
 test("con una sesión guardada, mientras se verifica no se ve la landing de visitante", async ({ page }) => {

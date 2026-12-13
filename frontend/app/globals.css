@@ -9279,3 +9279,266 @@ body:has([data-landing]) main {
   :root .admin-c7,
   :root .admin-hoy-ancho { grid-column: 1 / -1; }
 }
+
+/* ── Landing «Pase» (2026-12-13, ADR-0037): negra, con el título en tiza, la
+   foto del riel de comandas de fondo y el tomate como único acento. Va sólo
+   con `data-palette="pase"` (`components/landing/pase/`); la azul «tinta» y
+   la celeste siguen enteras más arriba y se vuelve a ellas cambiando una
+   línea en `components/landing/vigente.ts`. La app no la usa.
+   Contrastes: blanco sobre el negro #0a0a0a, 19,8; negro sobre el papel
+   #f0eded, 18,1; blanco sobre el botón tomate #b8321c, 5,98; blanco sobre el
+   tomate #d63b22, 4,66 (sólo letra grande: el título de quien trabaja). ── */
+@theme {
+  --color-pase-fondo: #0a0a0a;
+  --color-pase-claro: #e8e5e9;
+  --color-pase-papel: #f0eded;
+  --color-pase-ficha: #ebe8eb;
+  --color-pase-manzana: #dcd8de;
+  --color-pase-tomate: #d63b22;
+  --color-pase-boton: #b8321c;
+}
+
+/* El lienzo detrás de la página: si no, asoma el blanco de la app al cargar
+   y al rebotar el scroll. Y lo enfocado con el teclado no queda tapado por
+   el encabezado fijo. */
+html:has([data-palette="pase"]) {
+  scroll-padding-top: 5rem;
+}
+html:has([data-palette="pase"]) body {
+  background: var(--color-pase-fondo);
+}
+/* Las secciones, en cambio, llegan al borde de arriba (`/#precios` cae igual
+   que tocando «Precios» en el encabezado): cada una ya trae su aire. */
+[data-palette="pase"] section[id] {
+  scroll-margin-top: -5rem;
+}
+
+[data-palette="pase"] {
+  font-family: var(--font-pase-texto), system-ui, sans-serif;
+  -moz-osx-font-smoothing: grayscale;
+}
+/* Un solo indicador de foco, de dos tonos (aro oscuro por dentro y blanco
+   por fuera), para que se vea sobre el negro, el tomate y lo claro. */
+[data-palette="pase"] :focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #17171a;
+}
+/* Que no quede una palabra sola en el último renglón. */
+[data-palette="pase"] :is(p, li) {
+  text-wrap: pretty;
+}
+[data-palette="pase"] :is(h1, h2, h3) {
+  text-wrap: balance;
+}
+
+/* Las tres letras (`components/landing/pase/letras.ts`). La tiza queda para
+   tres momentos: el inicio, la franja de quien trabaja y el cierre. Los
+   títulos de las secciones claras van en la letra del texto, en su peso
+   más lleno, para no sumar familias. */
+.pase-tiza {
+  font-family: var(--font-pase-tiza), "Comic Sans MS", cursive;
+  font-weight: 400;
+  font-synthesis-weight: none;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  line-height: 0.98;
+}
+.pase-titulo {
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+  font-size: clamp(2.25rem, 5.2vw, 4rem);
+}
+.pase-letra-comanda {
+  font-family: var(--font-pase-comanda), ui-monospace, monospace;
+}
+.pase-letra-texto {
+  font-family: var(--font-pase-texto), system-ui, sans-serif;
+}
+/* Las letras que se mezclan en el título: dibujadas, no escritas en la página. */
+.pase-mezcla::after {
+  content: attr(data-texto);
+}
+
+/* La apertura. El telón negro sale puesto del servidor; cuando el navegador
+   dibuja el primer cuadro del círculo, el telón pasa a ser el lienzo. Si el
+   navegador no arranca, se va solo. No frena los toques. */
+.pase-apertura {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  background: #000;
+  transition: opacity 0.4s;
+  animation: pase-telon-se-va 0.4s 3s forwards;
+}
+.pase-apertura[data-estado="abriendo"] {
+  background: transparent;
+  animation: none;
+}
+.pase-apertura[data-estado="yendose"] {
+  background: transparent;
+  opacity: 0;
+  animation: none;
+}
+.pase-apertura[data-estado="telon"] canvas {
+  visibility: hidden;
+}
+@keyframes pase-telon-se-va {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+/* La entrada del inicio: es CSS, así corre antes de que el navegador
+   termine de cargar el resto. `--t` es la espera de cada pieza. */
+@keyframes pase-sube {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+}
+@keyframes pase-aparece {
+  from {
+    opacity: 0;
+  }
+}
+.pase-entra {
+  animation: pase-sube 0.8s cubic-bezier(0.16, 1, 0.3, 1) var(--t, 0s) backwards;
+}
+.pase-aparece {
+  animation: pase-aparece 0.8s cubic-bezier(0.16, 1, 0.3, 1) var(--t, 0s) backwards;
+}
+
+/* La foto del fondo: dos cuadros que se funden ida y vuelta (se queda en
+   cada uno y funde corto, para que no se vean encimados) y respira apenas. */
+@keyframes pase-fondo-funde {
+  0%,
+  38% {
+    opacity: 0;
+  }
+  50%,
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes pase-fondo-respira {
+  from {
+    transform: scale(1.02);
+  }
+  to {
+    transform: scale(1.06);
+  }
+}
+.pase-fondo-funde {
+  opacity: 0;
+  animation: pase-fondo-funde 14s ease-in-out infinite;
+}
+.pase-fondo-respira {
+  transform-origin: center 60%;
+  transform: scale(1.02);
+  animation: pase-fondo-respira 14s ease-in-out infinite alternate;
+}
+
+/* La comandera: el cursor del pedido, el papel que sale a pasos (como una
+   impresora térmica), su borde dentado y el sello. */
+@keyframes pase-parpadeo {
+  50% {
+    opacity: 0;
+  }
+}
+.pase-cursor {
+  animation: pase-parpadeo 1s steps(1) infinite;
+}
+.pase-papel-sale {
+  transition: translate 1.8s steps(22);
+}
+.pase-papel {
+  --d: 10px;
+  -webkit-mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / var(--d) 51% repeat-x,
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--d) / 2) no-repeat;
+  mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / var(--d) 51% repeat-x,
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--d) / 2) no-repeat;
+}
+.pase-sello {
+  transition:
+    opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1),
+    scale 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* El aro que late alrededor de quien se mira en la lista y de quien viene. */
+@keyframes pase-late {
+  from {
+    transform: scale(1);
+    opacity: 0.5;
+  }
+  to {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+.pase-late::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 1px solid currentColor;
+  animation: pase-late 2.4s ease-out infinite;
+}
+
+/* La cinta de puestos que pasa de costado sobre el tomate. */
+@keyframes pase-cinta {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.pase-cinta {
+  animation: pase-cinta 38s linear infinite;
+}
+
+/* Las preguntas se abren de a poco donde el navegador lo permite; donde no,
+   se abren de una, como siempre. */
+@supports (interpolate-size: allow-keywords) {
+  .pase-pregunta {
+    interpolate-size: allow-keywords;
+  }
+  .pase-pregunta::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition:
+      block-size 0.5s cubic-bezier(0.16, 1, 0.3, 1),
+      content-visibility 0.5s allow-discrete;
+  }
+  .pase-pregunta[open]::details-content {
+    block-size: auto;
+  }
+}
+
+/* Con «reducir movimiento»: sin telón, sin entradas y todo quieto. (El piso
+   global ya acorta las animaciones; acá se apagan las que no terminan.) */
+@media (prefers-reduced-motion: reduce) {
+  .pase-apertura {
+    display: none;
+  }
+  .pase-entra,
+  .pase-aparece,
+  .pase-fondo-funde,
+  .pase-fondo-respira,
+  .pase-cursor,
+  .pase-late::after,
+  .pase-cinta {
+    animation: none;
+  }
+  .pase-papel-sale,
+  .pase-sello,
+  .pase-pregunta::details-content {
+    transition: none;
+  }
+}
