@@ -1,4 +1,4 @@
-# Pedido de revisión para Abril: SEO, GEO, banners y regla de diseño (#PR)
+# Pedido de revisión para Abril: SEO, GEO, banners y regla de diseño (#849)
 
 **Pedido:** Julieta, 2026-12-13: dejar anotada la revisión de lo que quedó
 desactualizado con la landing «Pase»; la hace Abril.
