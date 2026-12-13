@@ -3265,6 +3265,11 @@ body:has([data-landing]) main {
   --l-crema: var(--t-crema);
   --l-ambar-cierre: var(--t-tomate-boton);
   --l-sombra: 0 0 0 1px var(--color-line);
+  /* Secciones de borde a borde, sin margen ni esquinas (Julieta,
+     2026-12-13: los paneles redondeados con reborde «los usa mucho la IA»).
+     Los cortes los marcan los planos de color. */
+  --l-margen: 0px;
+  --l-panel: 0px;
   --foreground: var(--t-negra);
   --color-ink: var(--t-negra);
   --color-line: #d3d8ea;
