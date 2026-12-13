@@ -261,6 +261,13 @@ function markSessionOpen() {
   localStorage.removeItem(SESSION_LOGOUT_KEY);
 }
 
+/** Si este navegador dejó dicho que hay una sesión abierta (marca sin
+ * secreto). Para la puerta de "/": mientras se verifica, quien la tiene no es
+ * un visitante y no va la landing con «Ingresar». */
+export function haySesionGuardada(): boolean {
+  return typeof window !== "undefined" && !!localStorage.getItem(HAS_SESSION_KEY);
+}
+
 /** Qué dice el servidor al rechazar una renovación. */
 function endReasonFrom(err: unknown): SessionEndReason {
   return isAccountSuspended(err) ? "suspendida" : "vencida";

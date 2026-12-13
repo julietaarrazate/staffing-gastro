@@ -98,7 +98,8 @@ regla 3.)
    la izquierda), relieve duro azul hondo y sombra proyectada, alas de hojas
    en las esquinas, filete dorado por dentro y flores de cinco pétalos con
    botón azul. Dos niveles, y no se mezclan:
-   - **medio** en el final de la landing y en la bienvenida: cuatro volutas,
+   - **medio** en el final de la landing y en la bienvenida (la bienvenida
+     se sacó el 2026-12-13): cuatro volutas,
      una flor roja arriba y una rosa abajo;
    - **cargado** (fue la miniatura para compartir del 2026-11-18 al
      2026-11-29; desde entonces la miniatura lleva el isotipo y el tagline
@@ -233,7 +234,11 @@ Detalle: [`typography.md`](./typography.md).
 
 La comanda impresa con la cinta «¡Oído!», el mapa «va en camino» sobre
 Palermo dibujado y la rueda de fotos del inicio. La miniatura al compartir
-lleva el isotipo y el tagline sobre el cielo (desde el 2026-11-29).
+lleva desde el 2026-12-13 el isotipo escrito a mano (crema con el pin tomate)
+sobre azul tinta, con el tagline en crema y el «ya.» subrayado en tomate
+(`lib/og-brand.tsx`); del 2026-11-29 al 2026-12-13 fue el isotipo geométrico
+sobre el cielo. La pantalla de bienvenida (el filete sobre el cielo al abrir)
+ya no existe desde el 2026-12-13.
 
 ## Pendiente
 

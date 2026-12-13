@@ -2562,21 +2562,6 @@ body:has([data-landing]) main {
   translate: none;
 }
 
-/* Pantalla de bienvenida (SplashScreen): el cielo de la landing en claro y
-   la noche azul con brillo celeste en oscuro. */
-.splash-cielo {
-  background: linear-gradient(180deg, #ffffff 0%, #e4f2f8 45%, #c4e3ed 75%, #9ac9e7 100%);
-}
-:root[data-theme="dark"] .splash-cielo {
-  background: radial-gradient(120% 70% at 50% 0%, rgba(154, 201, 231, 0.22), transparent 70%), #0d131a;
-}
-.splash-ya {
-  color: #b45309; /* el ámbar del tagline de la miniatura: 5,0 sobre el cielo */
-}
-:root[data-theme="dark"] .splash-ya {
-  color: #e8920f;
-}
-
 /* El final (2026-11-18, segunda vuelta): la mitad de abajo del panel de
    cielo que empieza en `.landing-cierre`. La palabra «oído» entera, con sus
    adornos, apoyada sobre un banco de nubes como el del inicio; y sobre las

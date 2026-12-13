@@ -13,8 +13,5 @@ export const MOTION_EASE: [number, number, number, number] = [0.2, 0, 0, 1];
 /** Transiciones de interfaz: hojas, tooltips, fade de contenido. */
 export const MOTION_UI = { duration: 0.2, ease: MOTION_EASE };
 
-/** El gesto de marca: algo que llega y se asienta (splash, revelado de landing). */
-export const MOTION_BRAND = { duration: 0.5, ease: MOTION_EASE };
-
 /** Feedback táctil (`whileTap`) — mismo valor que usa `Button.tsx`. */
 export const MOTION_PRESS_SCALE = 0.96;
