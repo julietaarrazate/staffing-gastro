@@ -399,6 +399,7 @@ test.describe("instalar en iPhone", () => {
     await expect(instalar.locator("dt")).toHaveText(["iPhone", "Android"]);
     await expect(instalar.locator("dd").first()).toContainText("En Safari, tocá Compartir y elegí Agregar a inicio.");
     await expect(instalar.locator("dd").nth(1)).toContainText("En Chrome, tocá y elegí Instalar app.");
+    await expect(instalar).toContainText("¡Listo! Ya tenés Oído en tu celular.");
     // Corto: sin el párrafo de arriba (2026-12-13).
     await expect(instalar).not.toContainText("sin pasar por ninguna tienda");
   });

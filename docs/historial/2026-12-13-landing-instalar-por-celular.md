@@ -14,6 +14,9 @@ primero el del aparato que mira:
   instalar directo, sigue el botón «Instalar Oído».
 - **iPhone:** «En Safari, tocá Compartir y elegí Agregar a inicio.»
 
+Cierra con «¡Listo! Ya tenés Oído en tu celular.» (Julieta: «que cierre con
+algo entusiasta»).
+
 Se sacó el párrafo de arriba de esa pregunta
 (`frontend/components/landing/Preguntas.tsx`); su texto sigue en los datos
 estructurados (`frontend/app/page.tsx`).

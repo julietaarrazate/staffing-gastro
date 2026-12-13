@@ -46,10 +46,12 @@ export default function InstalarPasos() {
     </Renglon>
   );
 
+  // Cierra con el festejo, no con una instrucción más (Julieta, 2026-12-13).
   return (
-    <dl className="grid gap-3 pb-6">
-      {plataforma === "iphone" ? [iphone, android] : [android, iphone]}
-    </dl>
+    <div className="pb-6">
+      <dl className="grid gap-3">{plataforma === "iphone" ? [iphone, android] : [android, iphone]}</dl>
+      <p className="mt-4 text-body font-semibold text-ink lg:text-lg">¡Listo! Ya tenés Oído en tu celular.</p>
+    </div>
   );
 }
 
