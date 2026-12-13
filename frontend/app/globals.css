@@ -8973,3 +8973,13 @@ body:has([data-landing]) main {
   :root .admin-c7,
   :root .admin-hoy-ancho { grid-column: 1 / -1; }
 }
+
+/* Páginas públicas (`components/publicas/PaginaPublica.tsx`): desde `lg` el
+   cielo es un encabezado en fila (`.cielo-compu`) y la hoja no sube sobre él,
+   para no tapar la bajada. Las demás pantallas de escritorio lo resuelven con
+   `.hoja-tarjetas`; acá la hoja sigue siendo una sola tarjeta de lectura. */
+@media screen and (min-width: 1024px) {
+  :root .publica-hoja {
+    margin-top: 0;
+  }
+}

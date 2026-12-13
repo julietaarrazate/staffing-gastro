@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { PAGINAS_FIJAS, PUESTOS_PUBLICOS } from "@/lib/paginas-publicas";
 import { SITE_URL } from "@/lib/site";
 import { turnosParaElMapa } from "@/lib/sitemap-turnos";
 
@@ -11,7 +12,8 @@ const BASE_URL = SITE_URL;
 export const dynamic = "force-dynamic";
 
 /**
- * Sitemap de las páginas públicas indexables: las fijas (entrada y legales) más
+ * Sitemap de las páginas públicas indexables: las fijas (entrada, legales y las
+ * páginas de contenido de `lib/paginas-publicas.ts`, con un puesto por página) más
  * las de los turnos abiertos hoy (`/turno/[id]`, con `lastModified` = cuándo se
  * publicó), que pide `GET /shifts/public-index` (`lib/sitemap-turnos.ts`). Si el
  * backend no responde, sale igual sólo con las fijas: nunca un error.
@@ -26,6 +28,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${BASE_URL}/login`, changeFrequency: "yearly", priority: 0.5 },
     { url: `${BASE_URL}/terminos`, changeFrequency: "yearly", priority: 0.3 },
     { url: `${BASE_URL}/privacidad`, changeFrequency: "yearly", priority: 0.3 },
+    ...PAGINAS_FIJAS.map((p) => ({ url: `${BASE_URL}${p.ruta}`, changeFrequency: "monthly" as const, priority: 0.7 })),
+    ...PUESTOS_PUBLICOS.map((p) => ({ url: `${BASE_URL}${p.pagina.ruta}`, changeFrequency: "monthly" as const, priority: 0.6 })),
   ];
   const turnos = await turnosParaElMapa();
   return [...fijas, ...turnos.map((t) => ({ ...t, priority: 0.6 }))];

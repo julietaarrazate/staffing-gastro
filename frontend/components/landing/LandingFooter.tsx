@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PAGINAS_FIJAS } from "@/lib/paginas-publicas";
 import Filete from "./Filete";
 import BancoDeNubes from "./Nubes";
 import CompartirLanding from "./CompartirLanding";
@@ -8,7 +9,8 @@ import CompartirLanding from "./CompartirLanding";
  * (`.landing-cierre` arriba, `.landing-firma` abajo): la palabra «oído»
  * fileteada, **entera** y con sus adornos de cuerpo (la misma `firma` de la
  * pantalla de bienvenida), apoyada sobre un banco de nubes como el del
- * inicio; y sobre las nubes, una sola línea con lo legal y el ©.
+ * inicio; y sobre las nubes, una fila con las páginas públicas y otra con lo
+ * legal y el ©.
  *
  * 2026-11-18, segunda vuelta (Julieta: "queda raro ese oído cortado y abajo
  * una tarjeta llena de cosas, quizás con términos y privacidad es
@@ -24,6 +26,16 @@ export default function LandingFooter() {
       <BancoDeNubes id="landing-final" className="landing-firma-nubes" />
       <Filete palabra="oído" tam="marca" className="landing-firma-palabra" />
       <div className="landing-pie-fila">
+        {/* Las páginas públicas (2026-12-13): una fila discreta arriba de lo
+            legal. Le dan a Google las secciones que puede mostrar debajo del
+            resultado, y a quien llega, una explicación sin entrar a la app. */}
+        <nav aria-label="Sobre Oído" className="landing-pie-secciones flex flex-wrap justify-center gap-x-5 gap-y-0">
+          {PAGINAS_FIJAS.map((p) => (
+            <Link key={p.ruta} href={p.ruta}>
+              {p.nombre}
+            </Link>
+          ))}
+        </nav>
         <nav aria-label="Pie" className="flex flex-wrap justify-center gap-x-5 gap-y-1">
           {/* Un link directo para pasar la página (Julieta, 2026-11-18): acá,
               con lo legal, para que esté sin llamar la atención. */}
