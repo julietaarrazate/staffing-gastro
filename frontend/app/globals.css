@@ -1692,12 +1692,6 @@ body:has([data-landing]) main {
     max-width: none;
   }
 }
-/* Lo anotado a mano, siempre en azul hondo. */
-.landing-mano {
-  font-family: var(--font-mano), "Comic Sans MS", cursive;
-  font-weight: 400;
-  font-synthesis-weight: none;
-}
 .landing-sec-cosa {
   margin-top: var(--aire);
 }
@@ -2927,7 +2921,8 @@ body:has([data-landing]) main {
   color: var(--color-ink-soft);
 }
 /* La pizarra: fondo de noche, marco blanco como el papel de la carta (en
-   celeste pálido se perdía contra el panel) y la tiza en Mansalva. */
+   celeste pálido se perdía contra el panel) y la tiza en mayúsculas escritas
+   a mano (Covered By Your Grace desde el 2026-12-13; antes Mansalva). */
 .landing-pizarra {
   display: grid;
   align-content: start;
@@ -2943,22 +2938,21 @@ body:has([data-landing]) main {
 }
 .landing-tiza {
   margin: 0;
-  font-family: var(--font-mano), "Comic Sans MS", cursive;
-  font-size: 1.45rem;
+  font-family: var(--font-tiza), "Comic Sans MS", cursive;
+  font-size: 1.6rem;
   font-weight: 400;
   font-synthesis-weight: none;
   line-height: 1.1;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 .landing-tiza-chica {
-  font-size: 1.2rem;
+  font-size: 1.25rem;
   color: #c9d5de;
 }
 .landing-tiza-nombre {
-  font-family: --theme(--font-titulo inline);
-  letter-spacing: 0.02em;
-  font-size: 2.7rem;
+  font-size: 3rem;
   line-height: 1;
-  text-transform: uppercase;
 }
 /* La tiza escribe de izquierda a derecha, renglón por renglón (`--t`). */
 .landing-escribe .landing-tiza {
