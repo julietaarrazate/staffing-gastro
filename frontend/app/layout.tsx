@@ -60,7 +60,7 @@ const dmMono = DM_Mono({
 
 const TAGLINE = "Personal gastronómico, ya.";
 const DESCRIPTION =
-  "Oído conecta comercios gastronómicos con personal disponible: publicás un turno y en minutos tenés candidatos rankeados por cercanía y reputación.";
+  "Personal gastronómico por turno en Buenos Aires. Oído conecta locales gastronómicos con mozos, bartenders, cocineros, bacheros y baristas: publicás un turno y elegís a quién sumar.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

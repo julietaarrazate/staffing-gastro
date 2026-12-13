@@ -31,14 +31,14 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   como los de Julieta (`CLAUDE.md` → «Quién autoriza»). Hoy la landing es negra con tomate y
   tiza, y la app sigue celeste con ámbar (`docs/design-system/marca-hoy.md`).
   **Pedido de revisión para Abril (Julieta, 2026-12-13), después de la landing «Pase»:**
-  1. **SEO y GEO:** título y descripción de la home (`frontend/app/page.tsx`, `layout.tsx`)
+  1. ✅ **SEO y GEO** (hecho, [historial](./historial/2026-12-13-seo-geo-pase.md)): título y descripción de la home (`frontend/app/page.tsx`, `layout.tsx`)
      alineados con la landing nueva; datos estructurados (`frontend/lib/seo.ts`: logo tomate,
      preguntas frecuentes, redes); `frontend/public/llms.txt` al día; barra del celular
      (`theme_color`) negra en la landing, hoy queda blanca sobre negro.
   2. **Banners y portadas para redes** con el estilo «Pase» (Facebook 1640×624, LinkedIn
      1584×396, X 1500×500, YouTube 2560×1440, historias y destacadas de Instagram 1080×1920),
      junto a las fotos de perfil ya hechas en `catalogo-motionsites/miniaturas-app/redes/`.
-  3. **Aclarar la regla de diseño de `CLAUDE.md`** («celeste y blanco, un solo ámbar»): vale
+  3. ✅ **Aclarar la regla de diseño de `CLAUDE.md`** (hecho, mismo historial) («celeste y blanco, un solo ámbar»): vale
      para la app; la landing va negra con tomate (ADR-0037).
 - ✅ **La landing es «Pase» desde el 2026-12-13 por la noche** (ADR-0037): negra, con el título
   en tiza y la foto del riel de comandas; la azul «tinta» queda guardada y se vuelve a ella desde
