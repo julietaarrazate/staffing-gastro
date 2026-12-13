@@ -142,7 +142,7 @@ import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, sk
 for (const theme of ["light", "dark"] as const) {
   test(`captura ${theme}`, async ({ page }) => {
     await injectSession(page);          // sesión falsa + tours ya vistos
-    await skipSplash(page);             // la splash tapa todo ~1 s
+    await skipSplash(page);             // ya no hay splash (2026-12-13); no hace nada
     await setTheme(page, theme);
     await blockExternalHosts(page);
     await mockEmptyNotifications(page);

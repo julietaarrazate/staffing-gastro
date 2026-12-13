@@ -3,7 +3,14 @@ TTF/OTF/WOFF, no WOFF2, y el build no debería depender de la red.
 
 - `Inter-SemiBold.ttf` — Inter (peso 600), SIL Open Font License 1.1. Bajada
   de Google Fonts el 2026-09-23.
-- `isotipo-oido.png` — el isotipo de la app (la palabra «oído» geométrica, crema
+- `isotipo-tinta.png` — lo que lleva la miniatura desde el 2026-12-13: la palabra
+  «oído» escrita a mano, crema con el pin tomate, 1200 × 795 con fondo
+  transparente. Sale de `docs/design-system/marca/isotipo-tinta-tomate.png`
+  recortando el azul (cada píxel se separa en fondo y letra, crema o tomate,
+  con su transparencia). Si cambia el alto, cambiarlo también en `lib/og.ts`
+  (`OG_ISOTIPO`).
+- `isotipo-oido.png` — de archivo (fue la miniatura del 2026-11-29 al
+  2026-12-13; la sigue escribiendo `scripts/build-icons.mjs`): el isotipo de la app (la palabra «oído» geométrica, crema
   con borde azul hondo, tilde y cinta en ámbar), 1200 × 613 con fondo
   transparente: es lo que lleva la miniatura desde el 2026-11-29. No se edita a
   mano: la escribe `node scripts/build-icons.mjs` desde

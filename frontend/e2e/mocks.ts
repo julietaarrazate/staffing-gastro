@@ -90,9 +90,10 @@ export async function blockExternalHosts(page: Page) {
 }
 
 /**
- * Salta la splash de marca (components/SplashScreen.tsx): se muestra una vez
- * por `sessionStorage` con una coreografía de ~1.1s que en un screenshot
- * tapa todo el contenido de abajo. No hace falta para verificar los flujos.
+ * Saltaba la splash de marca, que se mostraba una vez por `sessionStorage`
+ * y en un screenshot tapaba el contenido. Desde el 2026-12-13 no hay splash
+ * (Julieta la sacó junto con la marca celeste); queda como función vacía de
+ * efecto para no tocar las más de cien pruebas que la llaman.
  */
 export async function skipSplash(page: Page) {
   await page.addInitScript(() => {
