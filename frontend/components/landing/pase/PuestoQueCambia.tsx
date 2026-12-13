@@ -1,9 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PUESTOS } from "./datos";
 
 const SIGNOS = "abcdefghijklmnopqrstuvwxyz";
+/** Cuánto se queda cada puesto en el título. */
+const CADA_PUESTO = 2600;
+/** Cuándo el título ya está a la vista, contado desde que carga la página. */
+const TITULO_A_LA_VISTA = 1000;
+/** Con la comanda al lado: cuánto se deja ver el sello antes del primer cambio. */
+const TRAS_EL_SELLO = 1100;
 
 /** `texto` armándose letra por letra desde letras al azar. Con «reducir movimiento» no se mezcla. */
 function useMezcla(texto: string, duracion = 700) {
@@ -37,6 +43,12 @@ function useMezcla(texto: string, duracion = 700) {
  * El puesto del título («mozo», «bartender»…): da una vuelta entera y se
  * queda en el primero. Con «reducir movimiento» no cambia.
  *
+ * Cuándo arranca (Abril, 2026-12-13):
+ * - Si la comanda del inicio está a la vista al lado del título (compu),
+ *   «mozo» la acompaña: el primer cambio llega cuando ya cayó el sello.
+ * - Si no se ve (celular, donde la comanda va más abajo), no espera nada:
+ *   «mozo» dura lo mismo que los demás puestos.
+ *
  * La palabra de verdad (invisible) guarda el ancho y las letras que se
  * mezclan van encima: así el título y el subrayado se mueven una sola vez,
  * cuando cambia la palabra, y no en cada cuadro. Las letras mezcladas se
@@ -44,28 +56,52 @@ function useMezcla(texto: string, duracion = 700) {
  * la palabra dos veces ni letras al azar. El lector de pantalla lee la
  * lista entera una vez (`sr-only` en el título), no cada cambio.
  */
-export default function PuestoQueCambia() {
+export default function PuestoQueCambia({
+  comandaALaVista,
+  comandaSellada,
+}: {
+  /** La comanda del inicio se ve junto al título. */
+  comandaALaVista: boolean;
+  /** Esa comanda ya recibió el sello. */
+  comandaSellada: boolean;
+}) {
   const [i, setI] = useState(0);
+  const [aLaVista, setALaVista] = useState(false);
+  const relojes = useRef<{ arranco: boolean; primero?: ReturnType<typeof setTimeout>; vuelta?: ReturnType<typeof setInterval> }>({ arranco: false });
 
   useEffect(() => {
+    const r = relojes.current;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    // En la compu espera a que la comanda de «mozo», que está al lado, reciba
-    // el sello; en el celular la comanda va más abajo y arranca antes.
-    const espera = window.matchMedia("(min-width: 640px)").matches ? 5500 : 2500;
-    let n = 0;
-    let vuelta: ReturnType<typeof setInterval> | undefined;
-    const arranque = setTimeout(() => {
-      vuelta = setInterval(() => {
-        n += 1;
-        setI(n % PUESTOS.length);
-        if (n >= PUESTOS.length) clearInterval(vuelta);
-      }, 2600);
-    }, espera);
+    const espera = setTimeout(() => setALaVista(true), TITULO_A_LA_VISTA);
     return () => {
-      clearTimeout(arranque);
-      clearInterval(vuelta);
+      clearTimeout(espera);
+      clearTimeout(r.primero);
+      clearInterval(r.vuelta);
+      r.arranco = false;
     };
   }, []);
+
+  // Arranca una sola vez: si después la comanda entra en pantalla (al bajar
+  // en una tablet, por ejemplo), la vuelta sigue como venía.
+  useEffect(() => {
+    const r = relojes.current;
+    if (!aLaVista || r.arranco) return;
+    if (comandaALaVista && !comandaSellada) return;
+    r.arranco = true;
+    let n = 0;
+    const cambiar = () => {
+      n += 1;
+      setI(n % PUESTOS.length);
+      if (n >= PUESTOS.length) clearInterval(r.vuelta);
+    };
+    r.primero = setTimeout(
+      () => {
+        cambiar();
+        r.vuelta = setInterval(cambiar, CADA_PUESTO);
+      },
+      comandaALaVista ? TRAS_EL_SELLO : CADA_PUESTO
+    );
+  }, [aLaVista, comandaALaVista, comandaSellada]);
 
   const mezclado = useMezcla(PUESTOS[i]);
   return (

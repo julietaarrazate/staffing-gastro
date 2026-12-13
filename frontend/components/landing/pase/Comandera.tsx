@@ -73,8 +73,12 @@ function Pedido({ texto, marcado }: { texto: string; marcado: boolean }) {
  * solo; la comandera lo imprime y cae el sello «¡Oído!». Es un ejemplo que
  * se mira, no un campo: acá no se escribe. Va sobre fondo oscuro.
  */
-export default function Comandera({ activa }: { activa: boolean }) {
+export default function Comandera({ activa, alSellar }: { activa: boolean; alSellar?: () => void }) {
   const { letras, fase } = useComanda(activa);
+
+  useEffect(() => {
+    if (fase === 3) alSellar?.();
+  }, [fase, alSellar]);
 
   return (
     <div className="pase-comandera w-full max-w-sm text-left">
