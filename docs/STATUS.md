@@ -563,11 +563,13 @@ El detalle de cada env var, y cuáles ya están cargadas, está en `CLAUDE.md`,
   app `#0F3A5B` y el ámbar en la acción principal, el «+», la pestaña activa, el
   día marcado, las estrellas y el pin del mapa. Lista completa en
   [`design-system/marca-hoy.md`](./design-system/marca-hoy.md), regla 2.
-- **El ícono de la app es la palabra «oído» geométrica sobre el cielo**
-  (Julieta, 2026-11-29): crema con borde azul hondo, la tilde y la cinta en
-  ámbar; la «o» sola en los tamaños chicos. Regla 4 de
-  [`design-system/marca-hoy.md`](./design-system/marca-hoy.md); lo escribe
-  `frontend/scripts/build-isotipo-oido.py`.
+- **El ícono de la app instalada es «oído» escrito a mano, en blanco sobre
+  tomate** `#B8321C` (Julieta, 2026-12-13), y la miniatura al compartir va
+  igual; lo escribe `frontend/scripts/build-icono-app.py`. Adentro de la app
+  sigue el isotipo geométrico sobre el cielo (Julieta, 2026-11-29: crema con
+  borde azul hondo, la tilde y la cinta en ámbar; la «o» sola en los tamaños
+  chicos), que escribe `frontend/scripts/build-isotipo-oido.py`. Regla 4 de
+  [`design-system/marca-hoy.md`](./design-system/marca-hoy.md).
 - **La app no se oscurece sola.** "Sistema" resuelve a claro; el oscuro es
   elección explícita.
 - **`quantity` = 1** por turno (ADR-0003). Multi-asignación, sólo con un ADR

@@ -7,13 +7,15 @@ import { OG_ISOTIPO } from "./og";
  * La imagen que acompaña un link de Oído al compartirlo (WhatsApp, Slack, X).
  * Generada desde el código y no un PNG entero commiteado: si cambia la marca,
  * se cambia acá (colores y textos de abajo) o el isotipo de
- * `assets/og/isotipo-tinta.png`.
+ * `assets/og/isotipo-blanco.png`.
  *
- * Desde el 2026-12-13 va con la paleta «tinta» de la landing (ADR-0036): el
- * isotipo escrito a mano (crema con el pin tomate) sobre azul tinta, y el
- * tagline en crema con el «ya.» subrayado en tomate (el tomate como letra
- * sobre el azul no se lee). Del 2026-11-29 al 2026-12-13 fue el isotipo
- * geométrico sobre el cielo celeste, y antes el filete «cargado».
+ * Desde la tarde del 2026-12-13 va igual que el ícono de la app (Julieta:
+ * "la miniatura para compartir con el nuevo color"): el isotipo escrito a
+ * mano en blanco sobre el tomate de los botones de la landing, y el tagline
+ * en blanco con el «ya.» subrayado en blanco (blanco sobre ese tomate da
+ * 5,98:1). Esa mañana fue crema con el pin tomate sobre azul tinta; del
+ * 2026-11-29 al 2026-12-13, el isotipo geométrico sobre el cielo celeste, y
+ * antes el filete «cargado».
  *
  * Todo centrado: hasta el 2026-10-05 era apaisada con el logo a la izquierda
  * y una tarjeta de turno a la derecha, y WhatsApp la mostraba como miniatura
@@ -24,9 +26,8 @@ import { OG_ISOTIPO } from "./og";
  * iMessage leen), servido como JPEG en `app/og/oido.jpg/route.ts`, y
  * apaisado para `twitter:image` (X recorta a 2:1).
  */
-export const LIENZO = "#21338c";
-const CREMA = "#f6f1e7";
-const TOMATE = "#d63b22";
+export const LIENZO = "#b8321c";
+const BLANCO = "#ffffff";
 const TAGLINE = "Personal gastronómico,";
 const TAGLINE_ACENTO = "ya.";
 /** Proporción del PNG del isotipo. */
@@ -38,7 +39,7 @@ export async function renderBrandImage(size: { width: number; height: number }) 
   const root = process.cwd();
   const [inter, isotipo] = await Promise.all([
     readFile(join(root, "assets/og/Inter-SemiBold.ttf")),
-    readFile(join(root, "assets/og/isotipo-tinta.png")),
+    readFile(join(root, "assets/og/isotipo-blanco.png")),
   ]);
   const isotipoSrc = `data:image/png;base64,${isotipo.toString("base64")}`;
 
@@ -59,7 +60,7 @@ export async function renderBrandImage(size: { width: number; height: number }) 
           justifyContent: "center",
           backgroundColor: LIENZO,
           fontFamily: "Inter",
-          color: CREMA,
+          color: BLANCO,
         }}
       >
         <img
@@ -74,7 +75,7 @@ export async function renderBrandImage(size: { width: number; height: number }) 
             style={{
               display: "flex",
               paddingBottom: Math.round(u * 0.6),
-              borderBottom: `${Math.max(3, Math.round(u * 0.7))}px solid ${TOMATE}`,
+              borderBottom: `${Math.max(3, Math.round(u * 0.7))}px solid ${BLANCO}`,
             }}
           >
             {TAGLINE_ACENTO}

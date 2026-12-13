@@ -13,8 +13,9 @@ export const OG_WIDE = { width: 1200, height: 630 };
 export const OG_IMAGE_URL = "/og/oido.jpg";
 /**
  * Medidas del PNG del isotipo que va adentro de la miniatura desde el
- * 2026-12-13 (`assets/og/isotipo-tinta.png`: la palabra «oído» escrita a mano,
- * crema con el pin tomate, sin fondo; ver `assets/og/README.md`).
+ * 2026-12-13 (`assets/og/isotipo-blanco.png`: la palabra «oído» escrita a
+ * mano, en blanco y sin fondo; es `isotipo-tinta.png` con otro color, así
+ * que miden lo mismo; ver `assets/og/README.md`).
  */
 export const OG_ISOTIPO = { width: 1200, height: 795 };
 /**
