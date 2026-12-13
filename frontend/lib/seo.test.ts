@@ -96,7 +96,11 @@ describe("datos estructurados de la portada", () => {
   it("no inventa teléfono, dirección ni redes", () => {
     const org = organizacionOido();
     for (const clave of ["telephone", "address", "email", "contactPoint"]) expect(org).not.toHaveProperty(clave);
-    expect(org.sameAs).toEqual(["https://www.instagram.com/oidoapp/"]);
+    expect(org.sameAs).toEqual([
+      "https://www.instagram.com/oidoapp/",
+      "https://www.tiktok.com/@oidoapp",
+      "https://x.com/oidoapp",
+    ]);
     expect(JSON.stringify(sitioWebOido())).not.toMatch(/employmentAgency|EmploymentAgency/);
     expect(JSON.stringify(org)).not.toMatch(/employmentAgency|EmploymentAgency/);
   });
