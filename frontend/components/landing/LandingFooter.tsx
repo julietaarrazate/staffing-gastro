@@ -3,14 +3,24 @@ import { PAGINAS_FIJAS } from "@/lib/paginas-publicas";
 import Filete from "./Filete";
 import BancoDeNubes from "./Nubes";
 import CompartirLanding from "./CompartirLanding";
+import { InstagramIcon, LinkedInIcon, TikTokIcon, XIcon } from "./iconos";
+import { REDES, type Red } from "@/lib/redes";
+
+const ICONO_RED: Record<Red["nombre"], typeof InstagramIcon> = {
+  Instagram: InstagramIcon,
+  TikTok: TikTokIcon,
+  X: XIcon,
+  LinkedIn: LinkedInIcon,
+};
 
 /**
  * El final. Cierra el panel de cielo que empieza en «¿Te falta alguien hoy?»
  * (`.landing-cierre` arriba, `.landing-firma` abajo): la palabra «oído»
  * fileteada, **entera** y con sus adornos de cuerpo (la misma `firma` de la
  * pantalla de bienvenida), apoyada sobre un banco de nubes como el del
- * inicio; y sobre las nubes, una fila con las páginas públicas y otra con lo
- * legal y el ©.
+ * inicio; y sobre las nubes, una fila con las páginas públicas, otra con lo
+ * legal y el ©, y debajo los íconos de las cuatro redes (2026-12-13), chicos y
+ * de un solo color.
  *
  * 2026-11-18, segunda vuelta (Julieta: "queda raro ese oído cortado y abajo
  * una tarjeta llena de cosas, quizás con términos y privacidad es
@@ -55,6 +65,22 @@ export default function LandingFooter() {
           </span>
           <span>Personal gastronómico en Buenos Aires</span>
         </p>
+        {/* Las redes (Julieta, 2026-12-13): íconos de trazo, sin texto, cada
+            uno con el nombre de la red para el lector de pantalla y 44 px
+            para el dedo. Abren en otra pestaña. `rel="me"` dice que la
+            cuenta es de este sitio. */}
+        <ul aria-label="Oído en redes" className="landing-pie-redes">
+          {REDES.map(({ nombre, url }) => {
+            const Icono = ICONO_RED[nombre];
+            return (
+              <li key={nombre}>
+                <a href={url} target="_blank" rel="me noopener noreferrer" aria-label={`Oído en ${nombre}`}>
+                  <Icono size={20} />
+                </a>
+              </li>
+            );
+          })}
+        </ul>
       </div>
     </footer>
   );

@@ -1,6 +1,7 @@
 import { SKILL_LABELS, type ShiftPublic } from "@/lib/types";
 import { buildShiftSummary } from "@/lib/shift-share";
 import { SITE_URL } from "@/lib/site";
+import { REDES } from "@/lib/redes";
 
 /**
  * Datos estructurados para buscadores y asistentes (etapa 6, SEO y GEO).
@@ -89,16 +90,10 @@ export function organizacionOido(): Record<string, unknown> {
     logo: `${SITE_URL}/icon-512.png`,
     description: DESCRIPCION_OIDO,
     areaServed: { "@type": "City", name: "Ciudad Autónoma de Buenos Aires" },
-    // Las cuentas oficiales de la marca: con esto un buscador sabe que esa
-    // cuenta y este sitio son lo mismo (Julieta, 2026-11-18). Si se suma otra
-    // red, va acá.
-    // Las cuentas oficiales, todas oidoapp.
-    sameAs: [
-      "https://www.instagram.com/oidoapp/",
-      "https://www.tiktok.com/@oidoapp",
-      "https://x.com/oidoapp",
-      "https://www.linkedin.com/company/oidoapp/",
-    ],
+    // Las cuentas oficiales de la marca: con esto un buscador sabe que esas
+    // cuentas y este sitio son lo mismo (Julieta, 2026-11-18). La lista vive
+    // en `lib/redes.ts`, la misma que usan los íconos del pie.
+    sameAs: REDES.map((r) => r.url),
   };
 }
 
