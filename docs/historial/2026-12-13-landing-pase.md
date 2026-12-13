@@ -1,4 +1,4 @@
-# La landing pasa a «Pase»: negra, con el título en tiza y la foto del riel (#PR)
+# La landing pasa a «Pase»: negra, con el título en tiza y la foto del riel (#847)
 
 **Pedido:** Julieta, 2026-12-13 por la noche. Después de la paleta «tinta»
 siguió probando aparte quince versiones de la landing y eligió la última:
