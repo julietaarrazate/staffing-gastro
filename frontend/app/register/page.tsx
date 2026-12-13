@@ -122,7 +122,7 @@ function RegisterForm() {
   }
 
   return (
-    <PantallaAcceso titulo="Crear cuenta" columnas="7-5" bajada="Dejá tu perfil listo. Abrimos primero en Palermo.">
+    <PantallaAcceso titulo="Crear cuenta" columnas="7-5" bajada="Dejá tu perfil listo. Te avisamos el día del arranque.">
       {/* El rol: dos teclas suaves; la elegida va en azul hondo (el ámbar es de
           «Crear cuenta»). */}
       {preguntaElRol && (

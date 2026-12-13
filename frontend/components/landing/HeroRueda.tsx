@@ -2,7 +2,6 @@
 
 import Image, { getImageProps } from "next/image";
 import Link from "next/link";
-import AvisoApertura from "./AvisoApertura";
 import BancoDeNubes from "./Nubes";
 import { useEffect, useRef, useState } from "react";
 import { preload } from "react-dom";
@@ -247,7 +246,6 @@ export default function HeroRueda() {
             Quiero trabajar <span aria-hidden className="landing-btn-flecha">→</span>
           </Link>
         </div>
-        <AvisoApertura className="landing-entra landing-entra-2" />
       </div>
     </section>
   );

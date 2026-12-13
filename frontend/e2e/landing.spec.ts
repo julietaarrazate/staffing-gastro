@@ -49,10 +49,11 @@ test("arriba de todo dice qué es y para quién, con los dos caminos al alta", a
   const inicio = page.locator(".landing-hero");
   await expect(inicio.getByText("Personal gastronómico por turno en Buenos Aires.")).toBeVisible();
   await expect(inicio.locator(".landing-bajada")).toHaveCount(1);
-  // El aviso de la apertura, en el inicio y en el cierre.
-  for (const zona of [inicio, page.locator("#cierre")]) {
-    await expect(zona.getByText("Abrimos primero en Palermo. Dejá tu perfil y te avisamos.")).toBeVisible();
-  }
+  // Sin el aviso de la apertura ni el rótulo «Así se ve en la app» (Julieta,
+  // 2026-12-13: redundantes, «muy IA»); la apertura queda en las preguntas.
+  const landing = page.locator("[data-landing]");
+  await expect(landing.getByText(/Abrimos primero en Palermo\./)).toHaveCount(0);
+  await expect(landing.getByText(/Así se ve en la app/i)).toHaveCount(0);
   // Nada promete tiempos (decisión del 2026-11-18).
   await expect(page.locator("[data-landing]").getByText(/\bminutos?\b|\bmin\b/i)).toHaveCount(0);
   await expect(page.getByText(/Conseguí un reemplazo en minutos/)).toHaveCount(0);
@@ -251,7 +252,7 @@ for (const [ancho, alto] of [
   [390, 844],
   [1440, 900],
 ] as const) {
-  test(`a ${ancho} px: botones de 44 px, ningún texto de menos de 12 px y las escenas rotuladas`, async ({ page }) => {
+  test(`a ${ancho} px: botones de 44 px, ningún texto de menos de 12 px y «Para trabajar» con tres caras y tres turnos`, async ({ page }) => {
     await page.setViewportSize({ width: ancho, height: alto });
     await sinSesion(page);
     await page.goto("/");
@@ -278,28 +279,30 @@ for (const [ancho, alto] of [
     expect(medidas.altos.length).toBeGreaterThanOrEqual(5);
     for (const a of medidas.altos) expect(a.alto, a.texto).toBeGreaterThanOrEqual(44);
     expect(medidas.chicos).toEqual([]);
-    // Las dos escenas de ejemplo lo dicen, y la oferta no nombra «Tu bar».
-    await expect(page.locator(".landing-mapa-con-rotulo .landing-rotulo")).toHaveText("Así se ve en la app");
-    await expect(page.locator("#trabajar .landing-rotulo")).toHaveText("Así se ve en la app");
-    await expect(page.locator("#como .landing-rotulo")).toHaveText("Así se ve en la app");
-    await expect(page.locator("#trabajar")).toContainText("Bar El Fileteado · Palermo");
-    await expect(page.locator("#trabajar")).not.toContainText("Tu bar");
+    // «Para trabajar» (2026-12-13): tres caras en abanico y tres turnos con
+    // el pago a la vista, en un local de ejemplo (no «Tu bar»).
+    const trabajar = page.locator("#trabajar");
+    await expect(trabajar.locator(".landing-cara")).toHaveCount(3);
+    await expect(trabajar.locator(".landing-turnos li")).toHaveCount(3);
+    await expect(trabajar.locator(".landing-turno-pago")).toHaveText(["$70.000", "$62.000", "$65.000"]);
+    await expect(trabajar).toContainText("Bar La Vasca · Hoy, de 21 a 2 h");
+    await expect(trabajar).not.toContainText("Tu bar");
     // La pizarra ya no lleva la cuenta de turnos en palitos.
     await expect(page.locator("#precios .landing-pizarra svg")).toHaveCount(0);
   });
 }
 
-test("las preguntas dicen que todavía no abrió y por dónde empieza", async ({ page }) => {
+test("las preguntas cuentan el arranque en positivo y por toda la Ciudad", async ({ page }) => {
   await sinSesion(page);
   await page.goto("/");
   const preguntas = page.locator("#preguntas");
   await expect(preguntas.locator("summary").first()).toHaveText("¿Ya funciona?");
   await preguntas.getByText("¿Ya funciona?").click();
-  await expect(preguntas.getByText(/Todavía no hay turnos publicados/)).toBeVisible();
-  await preguntas.getByText("¿Cuándo abre?").click();
-  await expect(preguntas.getByText(/todavía no tenemos fecha confirmada/)).toBeVisible();
-  await preguntas.getByText("¿En qué zonas funciona?").click();
-  await expect(preguntas.getByText(/Abrimos primero en Palermo y después seguimos/)).toBeVisible();
+  await expect(preguntas.getByText("Ya podés crear tu cuenta y dejar tu perfil listo. Te avisamos el día del arranque.")).toBeVisible();
+  await preguntas.getByText("¿En qué barrios va a estar?").click();
+  await expect(preguntas.getByText(/En toda la Ciudad de Buenos Aires\. Abrimos barrio por barrio/)).toBeVisible();
+  // Julieta, 2026-12-13: sin «todavía no» y sin un barrio primero.
+  await expect(preguntas.getByText(/Todavía no|Abrimos primero en Palermo/)).toHaveCount(0);
 });
 
 test("el pie tiene «Compartir»: abre el menú del teléfono con el link, o WhatsApp si no hay", async ({ page }) => {
@@ -480,4 +483,20 @@ test("la historia de un turno sigue en /historia, fuera de los buscadores", asyn
   await recorrer(page);
   await expect(page.getByText("¡Oído!").first()).toBeAttached();
   expect(errores).toEqual([]);
+});
+
+test("a 320 px, las tres caras de «Para trabajar» quedan dentro de su panel", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await sinSesion(page);
+  await page.goto("/");
+  const panel = page.locator("#trabajar");
+  await panel.scrollIntoViewIfNeeded();
+  const caja = (await panel.boundingBox())!;
+  const caras = page.locator("#trabajar .landing-cara");
+  await expect(caras).toHaveCount(3);
+  for (let i = 0; i < 3; i++) {
+    const c = (await caras.nth(i).boundingBox())!;
+    expect(c.x).toBeGreaterThanOrEqual(caja.x);
+    expect(c.x + c.width).toBeLessThanOrEqual(caja.x + caja.width);
+  }
 });

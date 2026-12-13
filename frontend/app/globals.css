@@ -1617,10 +1617,6 @@ body:has([data-landing]) main {
     --l-panel: 10px;
   }
 }
-.landing-tarjeta {
-  border-radius: var(--l-radio);
-  box-shadow: var(--l-sombra);
-}
 .landing-sec {
   display: flex;
   flex-direction: column;
@@ -1695,34 +1691,6 @@ body:has([data-landing]) main {
   .landing-bajada {
     max-width: none;
   }
-}
-/* El aviso de la apertura, debajo de los dos botones del inicio y del cierre. */
-.landing-aviso {
-  max-width: 32ch;
-  margin: 22px auto 0;
-  font-size: 0.9375rem;
-  font-weight: 500;
-  line-height: 1.4;
-  color: var(--l-hondo);
-  text-wrap: balance;
-}
-.landing-aviso b {
-  font-weight: 700;
-}
-/* El rótulo de las escenas de ejemplo: epígrafe fuera de la pieza. */
-.landing-rotulo {
-  margin: 0 0 10px;
-  font-family: var(--font-dm-mono), ui-monospace, monospace;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.3;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  text-align: left;
-  color: var(--l-hondo);
-}
-.landing-noche .landing-rotulo {
-  color: #9ac9e7;
 }
 /* Lo anotado a mano, siempre en azul hondo. */
 .landing-mano {
@@ -2398,11 +2366,11 @@ body:has([data-landing]) main {
   box-shadow: 0 0 0 1px var(--color-line), var(--shadow-relieve-md);
   text-align: left;
 }
-/* El rótulo «Así se ve en la app» y el mapa ocupan juntos el lugar del mapa. */
-.landing-mapa-con-rotulo {
+/* El mapa, del ancho de su lugar en la sección. */
+.landing-mapa-ancho {
   width: min(560px, 100%);
 }
-.landing-mapa-con-rotulo .landing-mapa {
+.landing-mapa-ancho .landing-mapa {
   width: 100%;
   margin-top: 0;
 }
@@ -3007,11 +2975,92 @@ body:has([data-landing]) main {
     clip-path: inset(-0.35em -6% -0.25em 0);
   }
 }
-/* La oferta, apoyada y apenas torcida, con el relieve del filete. Antes
-   flotaba con una sombra difusa: con sombra dura, lo que flota se despega. */
-.landing-noche .landing-tarjeta {
+/* «Para trabajar» (2026-12-13): tres caras en abanico,
+   apoyadas y apenas torcidas, y la lista de turnos con el pago a la vista.
+   Las dos con el relieve celeste de la noche. */
+.landing-trabajo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 440px;
+}
+.landing-caras {
+  display: flex;
+  justify-content: center;
+  padding-bottom: 12px;
+}
+.landing-cara {
+  position: relative;
+  /* En celulares de menos de 340 px el abanico se achica para no salirse del panel. */
+  width: min(112px, calc((100vw - 64px) / 3 + 10px));
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border: 5px solid var(--color-card);
+  border-radius: var(--l-radio);
+  background: var(--l-noche);
   box-shadow: var(--shadow-relieve-md);
-  transform: rotate(1.5deg);
+}
+.landing-cara:nth-child(1) {
+  transform: translateY(10px) rotate(-6deg);
+  margin-right: -14px;
+}
+.landing-cara:nth-child(2) {
+  z-index: 1;
+  transform: rotate(2deg);
+}
+.landing-cara:nth-child(3) {
+  transform: translateY(12px) rotate(7deg);
+  margin-left: -14px;
+}
+@media (min-width: 1024px) {
+  .landing-cara {
+    width: 148px;
+  }
+}
+.landing-turnos {
+  width: 100%;
+  margin-top: 32px;
+  text-align: left;
+  padding: 4px 18px;
+  border-radius: var(--l-radio);
+  background: var(--color-card);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-relieve-md);
+  transform: rotate(-1deg);
+}
+.landing-turnos li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 14px 0;
+  border-top: 1px solid var(--color-line);
+}
+.landing-turnos li:first-child {
+  border-top: 0;
+}
+.landing-turno-puesto,
+.landing-turno-pago {
+  font-family: --theme(--font-titulo inline);
+  font-weight: 400;
+  font-synthesis-weight: none;
+  font-size: 1.5rem;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+.landing-turno-puesto {
+  color: var(--l-hondo);
+}
+.landing-turno-pago {
+  font-variant-numeric: tabular-nums;
+}
+.landing-turno-donde {
+  grid-column: 1 / -1;
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--color-ink-soft);
 }
 @media (prefers-reduced-motion: reduce) {
   .landing-cirro,
