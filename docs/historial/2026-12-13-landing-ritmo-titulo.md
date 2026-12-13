@@ -1,4 +1,4 @@
-# En el título de la landing, «mozo» dura lo mismo que los demás puestos (#PR)
+# En el título de la landing, «mozo» dura lo mismo que los demás puestos (#850)
 
 **Pedido:** Abril, 2026-12-13: «cuando dice mozo tarda más segundos que
 cuando va el siguiente oficio» y «queda como si fuera estático al
