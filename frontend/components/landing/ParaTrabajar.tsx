@@ -38,7 +38,9 @@ export default function ParaTrabajar() {
               </div>
             ))}
           </div>
-          <ul className="landing-turnos">
+          {/* `role="list"` explícito: sin viñetas, Safari le saca a la lista su rol. */}
+          {/* eslint-disable-next-line jsx-a11y/no-redundant-roles */}
+          <ul role="list" className="landing-turnos">
             {TURNOS.map((t) => (
               <li key={t.puesto}>
                 <span className="landing-turno-puesto">{t.puesto}</span>

@@ -2972,12 +2972,13 @@ body:has([data-landing]) main {
 }
 .landing-cara {
   position: relative;
-  width: 112px;
+  /* En celulares de menos de 340 px el abanico se achica para no salirse del panel. */
+  width: min(112px, calc((100vw - 64px) / 3 + 10px));
   aspect-ratio: 3 / 4;
   overflow: hidden;
   border: 5px solid var(--color-card);
   border-radius: var(--l-radio);
-  background: #1d3346;
+  background: var(--l-noche);
   box-shadow: var(--shadow-relieve-md);
 }
 .landing-cara:nth-child(1) {

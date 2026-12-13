@@ -246,7 +246,7 @@ for (const [ancho, alto] of [
   [390, 844],
   [1440, 900],
 ] as const) {
-  test(`a ${ancho} px: botones de 44 px, ningún texto de menos de 12 px y las escenas rotuladas`, async ({ page }) => {
+  test(`a ${ancho} px: botones de 44 px, ningún texto de menos de 12 px y «Para trabajar» con tres caras y tres turnos`, async ({ page }) => {
     await page.setViewportSize({ width: ancho, height: alto });
     await sinSesion(page);
     await page.goto("/");
@@ -450,4 +450,20 @@ test("la historia de un turno sigue en /historia, fuera de los buscadores", asyn
   await recorrer(page);
   await expect(page.getByText("¡Oído!").first()).toBeAttached();
   expect(errores).toEqual([]);
+});
+
+test("a 320 px, las tres caras de «Para trabajar» quedan dentro de su panel", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await sinSesion(page);
+  await page.goto("/");
+  const panel = page.locator("#trabajar");
+  await panel.scrollIntoViewIfNeeded();
+  const caja = (await panel.boundingBox())!;
+  const caras = page.locator("#trabajar .landing-cara");
+  await expect(caras).toHaveCount(3);
+  for (let i = 0; i < 3; i++) {
+    const c = (await caras.nth(i).boundingBox())!;
+    expect(c.x).toBeGreaterThanOrEqual(caja.x);
+    expect(c.x + c.width).toBeLessThanOrEqual(caja.x + caja.width);
+  }
 });
