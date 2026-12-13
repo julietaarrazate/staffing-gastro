@@ -1,4 +1,4 @@
-# Sin pantalla de bienvenida y la miniatura para compartir con la paleta tinta (#PR)
+# Sin pantalla de bienvenida y la miniatura para compartir con la paleta tinta (#845)
 
 **Pedido:** Julieta, 2026-12-13, con una captura del celular: "Hay que corregir
 que no aparezca esta parte y preparar la nueva miniatura para compartir". La
