@@ -1,4 +1,4 @@
-# El ícono de la app y la miniatura para compartir, en blanco sobre tomate
+# El ícono de la app y la miniatura para compartir, en blanco sobre tomate (#846)
 
 **Pedido:** Julieta, 2026-12-13 por la tarde, después de comparar cinco
 combinaciones de color para el ícono de la app en las landings de prueba:
