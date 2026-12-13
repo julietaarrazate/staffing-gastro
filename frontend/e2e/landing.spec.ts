@@ -391,14 +391,17 @@ const ANDROID_UA =
 test.describe("instalar en iPhone", () => {
   test.use({ userAgent: IPHONE_UA, viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test("muestra los dos caminos, primero Safari: Compartir y Agregar a inicio", async ({ page }) => {
+  test("un renglón por celular, primero iPhone: Safari, Compartir y Agregar a inicio", async ({ page }) => {
     await sinSesion(page);
     await page.goto("/");
-    // Es una pregunta frecuente: se abre y muestra los dos caminos.
     const instalar = page.locator("#instalar");
     await instalar.locator("summary").click();
-    await expect(instalar.locator("h3")).toHaveText(["iPhone · desde Safari", "Android · desde Chrome"]);
-    await expect(instalar).toContainText("Agregar a inicio");
+    await expect(instalar.locator("dt")).toHaveText(["iPhone", "Android"]);
+    await expect(instalar.locator("dd").first()).toContainText("En Safari, tocá Compartir y elegí Agregar a inicio.");
+    await expect(instalar.locator("dd").nth(1)).toContainText("En Chrome, tocá y elegí Instalar app.");
+    await expect(instalar).toContainText("¡Listo! Ya tenés Oído en tu celular.");
+    // Corto: sin el párrafo de arriba (2026-12-13).
+    await expect(instalar).not.toContainText("sin pasar por ninguna tienda");
   });
 });
 
