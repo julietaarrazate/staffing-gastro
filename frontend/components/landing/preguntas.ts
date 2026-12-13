@@ -17,7 +17,7 @@ export const PREGUNTA_INSTALAR = "¿Cómo la bajo al celular?";
 export const PREGUNTAS: { pregunta: string; respuesta: string }[] = [
   // Las dos primeras son del 2026-12-12: la landing no decía que Oído todavía
   // no abrió (crítica de la landing, F3 y F19). Sin fecha: cuando haya una,
-  // va acá y en `AvisoApertura.tsx`.
+  // va acá (el aviso del inicio y del cierre se sacó el 2026-12-13).
   {
     pregunta: "¿Ya funciona?",
     respuesta: "Todavía no hay turnos publicados: estamos por abrir. Ya podés crear tu cuenta y dejar tu perfil listo.",

@@ -32,7 +32,11 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   PR ([historial](./historial/2026-12-12-landing-critica-tanda-1.md)). **Falta la tanda 2**, en
   otro PR y con plan aprobado por Julieta antes de editar: el inicio nuevo (un solo movimiento),
   la sección de quien trabaja antes de los precios y el hueco celeste debajo del inicio en el
-  celular. No se fija contenido al scroll ni se prometen tiempos.
+  celular. No se fija contenido al scroll ni se prometen tiempos. El 2026-12-13 Julieta decidió
+  seguir con la landing de producción y traer partes sueltas: «Para trabajar» con tres caras y la
+  lista de turnos, sin el aviso de Palermo ni los rótulos
+  ([historial](./historial/2026-12-13-landing-para-trabajar.md)). El PR #835 (la tanda 2 entera)
+  queda en pausa como banco de pruebas.
 
 - ✅ **La compu en tarjetas ([ADR-0033](./adr/ADR-0033-la-compu-en-tarjetas.md), pedido de Julieta
   del 2026-12-01), terminada el 2026-12-08.** Desde 1024 px todas las pantallas de los tres roles

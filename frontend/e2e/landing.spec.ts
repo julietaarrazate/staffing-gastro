@@ -49,10 +49,11 @@ test("arriba de todo dice qué es y para quién, con los dos caminos al alta", a
   const inicio = page.locator(".landing-hero");
   await expect(inicio.getByText("Personal gastronómico por turno en Buenos Aires.")).toBeVisible();
   await expect(inicio.locator(".landing-bajada")).toHaveCount(1);
-  // El aviso de la apertura, en el inicio y en el cierre.
-  for (const zona of [inicio, page.locator("#cierre")]) {
-    await expect(zona.getByText("Abrimos primero en Palermo. Dejá tu perfil y te avisamos.")).toBeVisible();
-  }
+  // Sin el aviso de la apertura ni el rótulo «Así se ve en la app» (Julieta,
+  // 2026-12-13: redundantes, «muy IA»); la apertura queda en las preguntas.
+  const landing = page.locator("[data-landing]");
+  await expect(landing.getByText(/Abrimos primero en Palermo\./)).toHaveCount(0);
+  await expect(landing.getByText(/Así se ve en la app/i)).toHaveCount(0);
   // Nada promete tiempos (decisión del 2026-11-18).
   await expect(page.locator("[data-landing]").getByText(/\bminutos?\b|\bmin\b/i)).toHaveCount(0);
   await expect(page.getByText(/Conseguí un reemplazo en minutos/)).toHaveCount(0);
@@ -272,12 +273,14 @@ for (const [ancho, alto] of [
     expect(medidas.altos.length).toBeGreaterThanOrEqual(5);
     for (const a of medidas.altos) expect(a.alto, a.texto).toBeGreaterThanOrEqual(44);
     expect(medidas.chicos).toEqual([]);
-    // Las dos escenas de ejemplo lo dicen, y la oferta no nombra «Tu bar».
-    await expect(page.locator(".landing-mapa-con-rotulo .landing-rotulo")).toHaveText("Así se ve en la app");
-    await expect(page.locator("#trabajar .landing-rotulo")).toHaveText("Así se ve en la app");
-    await expect(page.locator("#como .landing-rotulo")).toHaveText("Así se ve en la app");
-    await expect(page.locator("#trabajar")).toContainText("Bar El Fileteado · Palermo");
-    await expect(page.locator("#trabajar")).not.toContainText("Tu bar");
+    // «Para trabajar» (2026-12-13): tres caras en abanico y tres turnos con
+    // el pago a la vista, en un local de ejemplo (no «Tu bar»).
+    const trabajar = page.locator("#trabajar");
+    await expect(trabajar.locator(".landing-cara")).toHaveCount(3);
+    await expect(trabajar.locator(".landing-turnos li")).toHaveCount(3);
+    await expect(trabajar.locator(".landing-turno-pago")).toHaveText(["$70.000", "$62.000", "$48.000"]);
+    await expect(trabajar).toContainText("Bar El Fileteado · Hoy, de 21 a 2 h");
+    await expect(trabajar).not.toContainText("Tu bar");
     // La pizarra ya no lleva la cuenta de turnos en palitos.
     await expect(page.locator("#precios .landing-pizarra svg")).toHaveCount(0);
   });

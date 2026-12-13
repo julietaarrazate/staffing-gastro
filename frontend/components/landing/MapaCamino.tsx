@@ -4,7 +4,6 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { CANDIDATES, DISTANCIA_M, LOCAL } from "./fixtures";
-import Rotulo from "./Rotulo";
 
 /**
  * "Alguien libre, a pocas cuadras": el "va en camino" de la app
@@ -141,9 +140,7 @@ export default function MapaCamino() {
       <h2 id="mapa-titulo" className="landing-h2">
         Alguien libre, <span className="whitespace-nowrap">a pocas cuadras</span>
       </h2>
-      {/* El rótulo y el mapa van juntos en la grilla de la sección. */}
-      <div className="landing-sec-cosa landing-mapa-con-rotulo">
-        <Rotulo />
+      <div className="landing-sec-cosa landing-mapa-ancho">
         <figure className="landing-mapa">
           <div ref={caja} className="landing-mapa-calles">
             <Image src="/landing/mapa-palermo.webp" alt="" fill sizes="560px" className="object-cover" />
