@@ -26,6 +26,10 @@ esa entrada está en ese archivo: buscala por la fecha o el número de PR.
 
 Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
 
+- 🔵 **Identidad visual de la app, más parecida a la landing «Pase»** (2026-12-13): la lleva
+  Abril desde su cuenta, con autorización de Julieta para todo el repo; su ok y su «sí» valen
+  como los de Julieta (`CLAUDE.md` → «Quién autoriza»). Hoy la landing es negra con tomate y
+  tiza, y la app sigue celeste con ámbar (`docs/design-system/marca-hoy.md`).
 - ✅ **La landing es «Pase» desde el 2026-12-13 por la noche** (ADR-0037): negra, con el título
   en tiza y la foto del riel de comandas; la azul «tinta» queda guardada y se vuelve a ella desde
   `frontend/components/landing/vigente.ts` ([historial](./historial/2026-12-13-landing-pase.md)).
