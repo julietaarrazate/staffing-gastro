@@ -4,6 +4,10 @@
 
 **Staffya** (marca "Oído"): marketplace de staffing gastronómico en tiempo real; misión, cubrir un turno en menos de 10 min. Roles `worker`, `employer`, `admin`. Todo el producto en **español (AR)**. Backend FastAPI + SQLAlchemy async (DDD/hexagonal, Render), frontend Next.js/TS/Tailwind/PWA (Vercel), base en Neon (connection string **directa**, sin `-pooler`).
 
+## Quién autoriza (Julieta, 2026-12-13)
+
+**Abril trabaja en este repo desde su cuenta, con autorización de Julieta, en todo el repo.** Donde estas reglas piden el ok o el «sí» de Julieta (plan, paso a producción, gastos), **el de Abril vale igual**. Su primer frente: acercar la identidad visual de la app a la landing «Pase» (ADR-0037). Si las dos piden cosas que se contradicen, frená y preguntá. En la bitácora poné quién pidió cada cosa («Pedido: Abril…»).
+
 ## Ahorro de tokens (pedido de Julieta, 2026-10-09)
 
 1. **Leé lo mínimo, una vez.** Orden de arranque: este archivo → `docs/STATUS.md` → `docs/reference/MAPA_DEL_CODIGO.md` (antes de `grep`, y antes de proponer una función nueva). Después, solo los archivos que la tarea toca, con `Grep`/`Glob` primero y `Read` por rango de líneas. No releas lo que ya leíste en la sesión.
@@ -23,7 +27,7 @@
 
 ## Antes de modificar código
 
-0. **Plan primero, siempre (Julieta, 2026-12-04).** Antes de escribir o cambiar código —también en arreglos chicos— proponé un plan corto (qué vas a cambiar, en qué archivos, cómo lo vas a probar) y **esperá el ok de Julieta**. Leer y diagnosticar no necesita ok; editar, sí.
+0. **Plan primero, siempre (Julieta, 2026-12-04).** Antes de escribir o cambiar código —también en arreglos chicos— proponé un plan corto (qué vas a cambiar, en qué archivos, cómo lo vas a probar) y **esperá el ok de Julieta** (o de Abril, ver «Quién autoriza»). Leer y diagnosticar no necesita ok; editar, sí.
 1. Entender el dominio (`docs/foundation/DOMAIN.md`) y el módulo (`backend/app/modules/<x>/`). Si el código contradice la doc, frená y corregí uno u otro.
 2. Buscar antes de crear: componentes en `frontend/components/ui/`, servicios y helpers existentes. No duplicar.
 3. Respetar capas `domain`/`application`/`infrastructure`/`api` (las dependencias apuntan al dominio; hay un test que lo exige: `backend/tests/test_arquitectura_capas.py`). Cruces entre módulos por puerto inyectado.
@@ -39,7 +43,7 @@ Backend `pytest -q`. Frontend `npm run typecheck` (TypeScript 7), `npm run lint`
 - Rama de feature, commits descriptivos, **PR en draft mientras se trabaja**, merge con **squash**, **no `git add -A`**.
 - **Las pruebas completas corren una vez por PR (2026-12-11, repo privado: los minutos de GitHub Actions tienen cupo mensual).** Con el PR en draft sólo corre Security; pytest, build y E2E **no**. Mientras iterás, corré las pruebas en la sesión. Cuando el cambio está terminado, **marcá el PR «listo para revisión»**: eso dispara la corrida completa. Un PR en draft con todo en verde **no pasó las pruebas**. Si hay que seguir tocando, volvelo a draft antes de subir, para no pagar una corrida completa por cada subida.
 - Secuencia acordada con Julieta (no repreguntar): **PR listo para revisión → CI y Security en verde (corrida real, con las pruebas completas) → captura claro y oscuro si hay UI → "sí" de Julieta → squash merge y avisar qué quedó en producción.** Nunca mergear en rojo ni tocar el pipeline para que dé verde. Ya no hay corrida sobre `main` después del merge: si `main` cambió desde la corrida verde del PR, actualizá la rama y esperá la corrida nueva antes de mergear; después del merge, comprobá que la web y la API respondan.
-- **Nada pasa a producción sin el «sí» de Julieta (2026-12-04).** Reemplaza el permiso del 2026-11-13 que dejaba mergear solos los arreglos verificados: ya no rige, tampoco para arreglos chicos. «Listo para revisión» no es permiso para mergear: es sólo la señal para que corran las pruebas.
+- **Nada pasa a producción sin el «sí» de Julieta (2026-12-04)** o de Abril (2026-12-13, ver «Quién autoriza»). Reemplaza el permiso del 2026-11-13 que dejaba mergear solos los arreglos verificados: ya no rige, tampoco para arreglos chicos. «Listo para revisión» no es permiso para mergear: es sólo la señal para que corran las pruebas.
 
 ## No hacer
 
