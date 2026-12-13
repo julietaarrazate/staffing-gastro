@@ -3292,7 +3292,12 @@ body:has([data-landing]) main {
   background: var(--t-marmol);
 }
 [data-palette="tinta"] [data-tone="night"],
-[data-palette="tinta"] [data-tone="amber"] {
+[data-palette="tinta"] [data-tone="amber"],
+[data-palette="tinta"] .landing-hero,
+[data-palette="tinta"] .landing-plano,
+[data-palette="tinta"] .landing-cierre,
+[data-palette="tinta"] .landing-firma {
+  /* Sobre el azul tinta y la tinta casi negra el anillo tinta no se ve. */
   --focus-ring: var(--t-crema);
 }
 
@@ -3350,6 +3355,9 @@ body:has([data-landing]) main {
 [data-palette="tinta"] .landing-campo .landing-btn-flecha {
   background: #ffffff;
   color: var(--t-tinta);
+}
+[data-palette="tinta"] .landing-impresora-luz {
+  box-shadow: 0 0 8px 2px rgb(214 59 34 / 0.7);
 }
 [data-palette="tinta"] .landing-comanda {
   box-shadow: 0 22px 30px -14px rgb(33 51 140 / 0.45);
@@ -3432,8 +3440,11 @@ body:has([data-landing]) main {
    el azul del inicio); «Necesito personal» en tomate, «Crear cuenta» en
    tinta. */
 [data-palette="tinta"] header.sticky {
-  background-color: rgb(247 247 244 / 0.92);
+  background-color: var(--t-marmol);
   border-color: var(--color-line);
+}
+[data-palette="tinta"] header.sticky.backdrop-blur-xl {
+  background-color: rgb(247 247 244 / 0.92);
 }
 [data-palette="tinta"] .landing-noche {
   --shadow-relieve-md: none;

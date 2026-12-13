@@ -23,6 +23,9 @@ Julieta: «termina la landing acá».
   «Turnos cerca tuyo» en tomate; pie en tinta casi negra. Sin sombras
   corridas, sin nubes. El encabezado va siempre sobre mármol (transparente,
   la tinta se perdía sobre el azul del inicio).
+- Las secciones van de borde a borde, sin margen ni esquinas redondas
+  (Julieta: los paneles con reborde «los usa mucho la IA»); sólo con la
+  paleta tinta.
 - La pizarra de los planes pasa a papelito blanco con birome azul lapicera.
 - `LandingHeader` y `LandingFooter` muestran el isotipo
   (`public/landing/isotipo-tinta.webp`, 15 KB, e `isotipo-crema.webp`,
@@ -33,6 +36,15 @@ Julieta: «termina la landing acá».
 - El aviso de campo vacío que se había propuesto no hizo falta: «Pedir» con
   el campo vacío ya escribe el ejemplo y lo imprime, y el campo lo muestra
   de pista.
+
+**Revisión (otro agente que intentó romperla):** el anillo de foco tinta no
+se veía sobre el azul y el pie (pasa a crema ahí), el encabezado se veía
+gris arriba de todo (mármol pleno hasta que se baja) y la luz de la
+impresora seguía ámbar (tomate). Contrastes medidos en 119 textos: ninguno
+normal por debajo de 4,5:1; el más bajo, crema sobre tomate (4,14:1), es
+letra grande. Sin desborde en 320, 390, 768, 1024 y 1440; el tema oscuro de
+la app y «reducir movimiento» no la cambian; `/encuesta` y `/historia`
+siguen celestes.
 
 **Pruebas:** `e2e/landing.spec.ts` (la del tema oscuro ahora espera el
 mármol, y una nueva comprueba la paleta, los dos isotipos y el inicio en
