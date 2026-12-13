@@ -1,4 +1,4 @@
-# Abril trabaja en el repo con autorización de Julieta (#PR)
+# Abril trabaja en el repo con autorización de Julieta (#848)
 
 **Pedido:** Julieta, 2026-12-13: «Abril se va a encargar de trabajar en la
 plataforma para que la identidad visual sea un poco más parecida a la
