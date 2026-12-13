@@ -1,0 +1,81 @@
+# ADR-0037 — La landing pasa a «Pase»: negra, con tiza y la foto del riel
+
+**Estado:** aceptado (Julieta, 2026-12-13) · **Fecha:** 2026-12-13 ·
+**Reemplaza en «/»** a la landing azul de
+[ADR-0036](./ADR-0036-landing-paleta-tinta.md), que queda entera en el
+código. La app no cambia.
+
+## Contexto
+
+- El mismo día de la paleta «tinta», Julieta siguió probando aparte, fuera
+  de este repo: quince versiones de la landing armadas sobre una plantilla,
+  con los textos y los ejemplos de la landing de producción. Las fue
+  descartando por lo que veía: prefería las que «parecen menos IA», sin
+  subtítulos que repitan el título ni textos explicativos.
+- La última, «Pase revisada», pasó por tres revisiones automáticas además
+  de su mirada: la crítica y el detector de Impeccable, axe-core
+  (accesibilidad) y Hallmark. Se arreglaron los hallazgos graves y medios y
+  se midió el salto de la página al cargar (de 0,24 a 0,04 en el celular).
+- Julieta, 2026-12-13: «pasá la opción 15 a la landing real», con la azul
+  guardada para poder volver.
+
+## Decisión
+
+La landing (`/`) es «Pase» (`frontend/components/landing/pase/`):
+
+| Color | Valor | Dónde |
+|---|---|---|
+| Negro | `#0a0a0a` | El inicio, la comanda del celular, el menú y el lienzo detrás de la página; el pie va en negro pleno |
+| Claro | `#e8e5e9` | «Alguien libre, a pocas cuadras» y «Precios» |
+| Papel | `#f0eded` | «Preguntas frecuentes», las calles del plano, el papel de la comanda |
+| Tomate | `#d63b22` | La franja de quien trabaja, el subrayado del título, el camino ya recorrido |
+| Tomate de botón | `#b8321c` | El botón fuerte (letra blanca, 5,98:1), el sello «¡Oído!» |
+
+- **Letra:** Covered By Your Grace («tiza») en tres títulos (inicio, quien
+  trabaja y cierre); **Archivo** en todo lo demás, con los títulos de las
+  secciones claras en su peso 800; JetBrains Mono en el papel de la comanda,
+  los rótulos «Ejemplo» y el pago de cada turno. Se van Anton y la brocha.
+- **Un solo acento**, el tomate. Sin azul.
+- **Foto de fondo:** el riel de comandas de una cocina, fija detrás de la
+  página, apagada y fuera de foco. Se ve en el inicio y en el cierre. Son
+  dos cuadros generados para la landing, sin personas ni marcas.
+- **Apertura:** un círculo que destapa la página al cargar, una vez.
+- **Recorrido:** inicio con la comanda que se imprime sola (en el celular,
+  aparte y más abajo), el plano del barrio donde se elige entre cuatro
+  postulados, los turnos para quien trabaja, precios en dos tarjetas,
+  preguntas, cierre y pie centrado con el ícono real de cada red.
+- **Lo que no cambia:** las siete preguntas y sus datos estructurados, el
+  título y la descripción para Google, los enlaces de alta, los pasos para
+  instalar la app, «Compartir» en el pie, las direcciones `/#trabajar`,
+  `/#precios`, `/#preguntas` y `/#instalar`, y `/historia`.
+- **Lo que se va con la azul:** el campo donde se podía escribir un pedido
+  (la comanda ahora es un ejemplo que se mira), la rueda de fotos del
+  inicio, el mapa real de Palermo y las tres caras de «Para trabajar».
+- **«Ingresar»** queda siempre: a la vista en la compu, arriba de todo en el
+  celular y dentro del menú. «Crear cuenta» ya no es un link aparte: son los
+  dos botones («Necesito personal» y «Quiero trabajar»).
+
+## Cómo se vuelve a la azul
+
+`frontend/components/landing/vigente.ts` dice cuál se ve. Para volver, su
+única línea pasa a ser `export { default } from "./LandingCorta";` y
+`frontend/e2e/landing.spec.ts` vuelve a su versión anterior a este cambio
+(las pruebas describen la landing que se ve). La azul y la celeste siguen
+enteras: `LandingCorta.tsx`, `paleta.ts` y sus estilos en `globals.css`.
+
+Es una línea y no una condición a propósito: con una condición las dos
+landings entrarían en la página, y las letras de la que no se ve (Anton) se
+precargarían igual.
+
+## Consecuencias
+
+- La landing y la app siguen con marcas distintas: la app es celeste y
+  suave ([ADR-0028](./ADR-0028-direccion-suave.md)), la landing es negra. El
+  ícono de la app y la miniatura para compartir ya son tomate (#846).
+- La barra del celular se pinta de negro mientras se ve la landing
+  (`LandingPase.tsx`) y vuelve a la de la app al salir.
+- La azul ya no tiene pruebas en el navegador (como la celeste desde
+  ADR-0036): si se vuelve a ella hay que recuperar las suyas.
+- La encuesta (`/encuesta`) sigue celeste.
+- `lib/pedido-natural.ts` (leer un pedido escrito como se habla) queda sin
+  uso en «/»: lo siguen usando la landing guardada y sus pruebas.

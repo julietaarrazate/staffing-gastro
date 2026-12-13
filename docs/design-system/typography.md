@@ -14,6 +14,16 @@ paga (Saans, que mostraba el style-guide) se descartó por decisión de Julieta.
 
 ## La landing: letra de cartel (2026-12-10; antes letra mixta, 2026-11-18)
 
+> **Desde el 2026-12-13 por la noche la landing que se ve es «Pase»**
+> ([ADR-0037](../adr/ADR-0037-landing-pase.md)) y sus letras están en
+> `frontend/components/landing/pase/letras.ts`: Covered By Your Grace
+> («tiza», `--font-pase-tiza` → `.pase-tiza`) en el título del inicio, el de
+> quien trabaja y el del cierre; Archivo (`--font-pase-texto`) en todo lo
+> demás, con los títulos de las secciones claras en 800 (`.pase-titulo`); y
+> JetBrains Mono (`--font-pase-comanda` → `.pase-letra-comanda`) en el papel
+> de la comanda, los rótulos «Ejemplo» y el pago de cada turno. Lo que sigue
+> describe la landing azul, guardada.
+
 Decisión de Julieta sobre la prueba híbrida
 ([`direccion-relieve.md`](./direccion-relieve.md)). La landing ya **no usa
 Young Serif ni DM Mono**. Sus letras se cargan sólo ahí
@@ -22,8 +32,8 @@ Young Serif ni DM Mono**. Sus letras se cargan sólo ahí
 | Familia | Dónde | Variable / clase |
 |---|---|---|
 | **Anton** («cartel»; desde el 2026-12-10, antes la brocha Sedgwick Ave Display) | Todos los títulos: el del inicio, los de sección, el del cierre y los nombres de la carta (y el plan en la pizarra). Desde el 2026-12-12 también las preguntas frecuentes, los precios de la carta y «La carta · planes para el local». Siempre en mayúsculas | `--font-cartel`, nombrada en el `@theme` como `--font-titulo` → utilidad `font-titulo`; en el CSS, `--theme(--font-titulo inline)`; clases `.landing-cartel`, `.landing-h2` |
-| **Mansalva** | Lo anotado a mano: «sugerencia de la casa», la tiza de la pizarra. En azul hondo sobre papel | `--font-mano` → `.landing-mano` |
-| **Inter** | El texto corrido, los botones, el formulario y el detalle de cada plan | `font-sans` |
+| **Covered By Your Grace** («tiza», desde el 2026-12-13; antes Mansalva) | La pizarra de precios, en mayúsculas escritas a mano, como el menú de una vidriera. Sólo ahí. Mansalva sigue en los apuntes de la app | `--font-tiza` → `.landing-tiza` |
+| **Archivo** (desde el 2026-12-13, con la paleta «tinta», [ADR-0036](../adr/ADR-0036-landing-paleta-tinta.md); antes Inter) | El texto corrido, los botones, el formulario y el detalle de cada plan. Es de Omnibus-Type (Buenos Aires), OFL | `--font-archivo`; la paleta redeclara `--font-sans` y `--font-inter` |
 
 Hasta el 2026-12-10 los títulos de sección iban en **Abril Fatface** (la
 «letra mixta»). Julieta, ese día, sobre «Alguien libre, a pocas cuadras» y

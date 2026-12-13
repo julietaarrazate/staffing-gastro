@@ -9,8 +9,8 @@ export default function BuenosAiresPage() {
     <PaginaPublica pagina={BUENOS_AIRES}>
       <Seccion>
         <p>
-          Los turnos les llegan a quienes trabajan cerca del local: lo que se publica en Palermo les llega primero a
-          quienes están en Palermo y alrededores.
+          Los turnos les llegan a quienes trabajan cerca del local: un turno de un barrio les llega primero a quienes
+          están en ese barrio y alrededores.
         </p>
       </Seccion>
     </PaginaPublica>

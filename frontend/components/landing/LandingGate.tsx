@@ -1,10 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
-import { useAuth } from "@/lib/auth-context";
+import { useEffect, useState } from "react";
+import { haySesionGuardada, useAuth } from "@/lib/auth-context";
 import { homeDelRol } from "@/lib/home-del-rol";
-import LandingCorta from "@/components/landing/LandingCorta";
+import Landing from "@/components/landing/vigente";
 
 // La puerta de "/": la landing para visitantes, la home del rol para quien ya
 // entró. Es cliente porque depende de la sesión; la página (app/page.tsx)
@@ -16,6 +16,12 @@ import LandingCorta from "@/components/landing/LandingCorta";
 export default function LandingGate() {
   const { user, loading, reconnecting } = useAuth();
   const router = useRouter();
+  // Se lee después de montar: el HTML estático es de visitante (ver abajo) y
+  // la primera pintura del cliente tiene que coincidir con él.
+  const [conSesionGuardada, setConSesionGuardada] = useState(false);
+  useEffect(() => {
+    setConSesionGuardada(haySesionGuardada());
+  }, []);
 
   // Si ya hay sesión, no mostramos la landing de marketing: redirigimos a la
   // home del rol. La landing queda sólo para visitantes sin cuenta.
@@ -42,10 +48,12 @@ export default function LandingGate() {
   // breve del landing es preferible a un blanco para todos los visitantes).
   if (user) return null;
 
-  // Hay una sesión guardada pero el servidor no contesta (U114): no es un
-  // visitante, así que no va la landing con «Ingresar». Estado neutro hasta
-  // que `AuthProvider` sepa quién es (reintenta solo).
-  if (reconnecting) {
+  // Hay una sesión guardada y todavía se está verificando, o el servidor no
+  // contesta (U114): no es un visitante, así que no va la landing con
+  // «Ingresar». Estado neutro hasta que `AuthProvider` sepa quién es
+  // (reintenta solo). Hasta el 2026-12-13 la verificación la tapaba la
+  // pantalla de bienvenida, que se sacó.
+  if (reconnecting || (loading && conSesionGuardada)) {
     return (
       <main className="flex min-h-[60vh] flex-col items-center justify-center px-6 text-center">
         <p role="status" className="font-display text-h2 font-semibold tracking-tight text-ink">
@@ -56,5 +64,5 @@ export default function LandingGate() {
     );
   }
 
-  return <LandingCorta />;
+  return <Landing />;
 }

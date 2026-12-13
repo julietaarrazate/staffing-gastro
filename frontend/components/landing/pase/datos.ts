@@ -1,0 +1,46 @@
+import { LEGAL_OWNER } from "@/lib/legal";
+
+/**
+ * Textos y ejemplos de la landing «Pase». Las personas, los locales y los
+ * pagos son de ejemplo (inventados), y la página lo dice con el rótulo
+ * «Ejemplo» al lado de cada lista.
+ */
+
+/** Los puestos que pasan por el título y por la cinta de quien trabaja. */
+export const PUESTOS = ["mozo", "bartender", "bachero", "barista", "cocinero", "runner", "cajera", "moza"];
+
+/** El pedido que se escribe solo en la comandera, dicho como en el salón. */
+export const PEDIDO = "Necesito un mozo hoy de 21 a 2, pago 70.000";
+/** Los tres datos del pedido que se subrayan cuando ya se leyó. */
+export const PEDIDO_PARTES = ["mozo", "hoy de 21 a 2", "70.000"];
+
+export const TURNOS = [
+  { puesto: "Bartender", donde: "Bar La Vasca · Hoy, de 21 a 2 h", pago: "$70.000" },
+  { puesto: "Mozo/a", donde: "Bodegón El Remanso · Viernes, de 20 a 1 h", pago: "$62.000" },
+  { puesto: "Bachero/a", donde: "Cantina Don Ernesto · Sábado, de 19 a 24 h", pago: "$65.000" },
+];
+
+export const PERFILES = [
+  { nombre: "Lucía M.", puesto: "Moza", metros: 600, nota: "4,9", turnos: 23 },
+  { nombre: "Diego R.", puesto: "Mozo", metros: 900, nota: "4,7", turnos: 12 },
+  { nombre: "Camila P.", puesto: "Moza", metros: 400, nota: null, turnos: 0 },
+  { nombre: "Julián S.", puesto: "Mozo", metros: 800, nota: "4,8", turnos: 9 },
+];
+
+/** En cuadras, que es como se mide en Buenos Aires (una cuadra, unos 100 m). */
+export const distancia = (m: number) => `a ${Math.max(1, Math.round(m / 100))} cuadras`;
+
+/**
+ * Qué pasa al tocar un botón mientras Oído abre barrio por barrio. En
+ * positivo, con las palabras de las preguntas frecuentes (Julieta,
+ * 2026-12-13: «nunca hay que poner que no»).
+ */
+export const AVISO = "Abrimos barrio por barrio. Creá tu cuenta ahora y te avisamos el día del arranque.";
+
+export const ALTA_LOCAL = "/register?rol=comercio";
+export const ALTA_TRABAJO = "/register?rol=trabajador";
+
+/** El mail público de Oído: el mismo de Términos y Privacidad. */
+export const MAIL = LEGAL_OWNER.email;
+/** El WhatsApp de Oído (11 7299-5804, Julieta, 2026-12-13): abre el chat. */
+export const WHATSAPP = "https://wa.me/5491172995804";

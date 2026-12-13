@@ -8,7 +8,6 @@ import { ThemeProvider, THEME_INIT_SCRIPT } from "@/lib/theme";
 import { THEME_COLOR_LIGHT } from "@/lib/theme-color";
 import { PushPromptProvider } from "@/lib/push-prompt-context";
 import { ToastProvider } from "@/components/ui";
-import SplashScreen from "@/components/SplashScreen";
 import Navbar from "@/components/Navbar";
 import BottomNav from "@/components/BottomNav";
 import { AvisosProvider } from "@/lib/avisos";
@@ -139,7 +138,6 @@ export default function RootLayout({
             <ToastProvider>
               <PushPromptProvider>
                 <AvisosProvider>
-                <SplashScreen />
                 <CapturaOrigen />
                 <ActualizadorVersion />
                 <ImpersonationBanner />

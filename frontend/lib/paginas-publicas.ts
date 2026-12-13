@@ -59,7 +59,7 @@ export const COMO_FUNCIONA: PaginaPublica = {
       respuesta:
         "Cada persona tiene reseñas y puntualidad de sus turnos anteriores, y puede verificar su identidad. Los locales pueden verificar su comercio.",
     },
-    { pregunta: "¿Dónde funciona?", respuesta: "En la Ciudad de Buenos Aires. Abrimos primero en Palermo." },
+    { pregunta: "¿Dónde funciona?", respuesta: "En la Ciudad de Buenos Aires. Abrimos barrio por barrio." },
   ],
   principal: { label: "Necesito personal", href: ALTA_LOCAL },
   secundario: { label: "Quiero trabajar", href: ALTA_TRABAJO },
@@ -138,11 +138,12 @@ export const BUENOS_AIRES: PaginaPublica = {
   descripcion:
     "Mozos, bartenders, cocineros, bacheros y más para locales de la Ciudad de Buenos Aires. Publicá un turno en Oído y elegí entre quienes están cerca.",
   h1: "Personal gastronómico en la Ciudad de Buenos Aires",
-  bajada: "Oído funciona en la Ciudad de Buenos Aires y abre primero en Palermo.",
+  bajada: "Oído funciona en la Ciudad de Buenos Aires y abre barrio por barrio.",
   preguntas: [
     {
       pregunta: "¿En qué barrios funciona?",
-      respuesta: "Abrimos primero en Palermo. El aviso les llega primero a quienes están más cerca del local.",
+      respuesta:
+        "Abrimos barrio por barrio, cuando se anota suficiente gente para cubrir los turnos. El aviso les llega primero a quienes están más cerca del local.",
     },
     { pregunta: "¿Funciona fuera de CABA?", respuesta: "Todavía no." },
   ],

@@ -182,10 +182,13 @@ devuelve `BLOCKED`).
 - **Cómo se prende (Julieta, una sola vez):** en el panel de Cloudflare,
   Workers & Pages → `oido-frontend` → *Settings* → *Build*, activar los
   builds de las ramas que no son de producción y confirmar que el comando
-  de vista previa sea `npx wrangler preview`. No hace falta tocar
-  `wrangler.jsonc`: `preview_urls` maneja las direcciones por versión
+  de vista previa sea `npx wrangler preview`. Desde wrangler 4.17x,
+  `wrangler.jsonc` necesita el bloque `"previews": {}` (agregado el
+  2026-12-12; sin él el armado falla con «needs a `previews` block»).
+  `preview_urls` es otra cosa: maneja las direcciones por versión
   (`<versión>-oido-frontend…`), que Cloudflare desaconseja para probar PRs.
-- **Qué anda y qué no:** la landing, la splash, los términos y cualquier
+  Prendidas por Julieta el 2026-12-12.
+- **Qué anda y qué no:** la landing, los términos y cualquier
   pantalla que no pida datos al servidor. **El login no anda** (la dirección
   no está en `CORS_ORIGINS`, ni en Turnstile, ni en Google OAuth). Para
   sumarlo hace falta aceptar las direcciones de vista previa en esos tres

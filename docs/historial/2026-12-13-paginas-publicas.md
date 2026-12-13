@@ -29,7 +29,7 @@ aprobados por Julieta el 2026-12-13.
 no es agencia ni empleador, y no hay montos de planes. La prueba
 `lib/paginas-publicas.test.ts` lo controla junto con el largo de títulos y
 descripciones. Donde se habla de la zona, dice lo mismo que la portada:
-abrimos primero en Palermo.
+abrimos barrio por barrio en la Ciudad de Buenos Aires.
 
 **Pruebas:** `lib/paginas-publicas.test.ts` (9) y
 `e2e/paginas-publicas.spec.ts` (33: título, descripción, canónica, h1 y

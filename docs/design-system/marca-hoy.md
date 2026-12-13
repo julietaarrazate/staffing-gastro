@@ -14,6 +14,17 @@
 > `isotipo-oi*` son los íconos anteriores, de archivo), más el manual en
 > PDF para el diseñador (`oido-manual-de-marca.pdf`, todavía con el «oí»).
 
+> **2026-12-13:** la **landing** pasa a la paleta «tinta» (azul tinta,
+> blanco de mármol, tomate, azul lapicera, el isotipo escrito a mano y
+> Archivo para el texto): [ADR-0036](../adr/ADR-0036-landing-paleta-tinta.md).
+> Lo de esta ficha sigue valiendo para la app. La celeste de la landing
+> vuelve cambiando una palabra (`components/landing/paleta.ts`).
+
+> **2026-12-13, por la noche:** la landing que se ve en «/» pasa a «Pase»
+> (negra, con el título en tiza, la foto del riel de comandas y el tomate
+> como único acento): [ADR-0037](../adr/ADR-0037-landing-pase.md). La azul
+> queda guardada (`components/landing/vigente.ts`).
+
 > **2026-11-19:** la app pasa, pantalla por pantalla, a la **dirección suave**
 > ([ADR-0028](../adr/ADR-0028-direccion-suave.md)): el cielo arriba y una hoja
 > blanca encima, teclas y campos suaves, el título en letra normal grande y la
@@ -32,15 +43,13 @@ regla 3.)
 1. **Una idea por sección** en la landing: título y una cosa. Sin subtítulos,
    etiquetas ni textos grises que repitan la imagen. Vale también para lo que
    se anima: un solo movimiento por sección (Julieta, 2026-11-13: "llamativa
-   pero clara"). **Tres excepciones desde el 2026-12-12**, las tres en azul
-   hondo y ninguna repite la imagen: **una sola línea bajo el título del
-   inicio**, que dice qué es Oído y dónde, sin tiempos («Personal
-   gastronómico por turno en Buenos Aires.»); **el aviso de la apertura**
-   debajo de los botones del inicio y del cierre («Abrimos primero en
-   Palermo. Dejá tu perfil y te avisamos.»); y **el rótulo «Así se ve en la
-   app»** sobre las escenas de ejemplo (el mapa y la oferta), como epígrafe
-   fuera de la pieza
-   ([historial](../historial/2026-12-12-landing-critica-tanda-1.md)).
+   pero clara"). **Una excepción desde el 2026-12-12**, en azul hondo:
+   **una sola línea bajo el título del inicio**, que dice qué es Oído y
+   dónde, sin tiempos («Personal gastronómico por turno en Buenos Aires.»)
+   ([historial](../historial/2026-12-12-landing-critica-tanda-1.md)). El
+   aviso de la apertura y el rótulo «Así se ve en la app» se sacaron el
+   2026-12-13 (Julieta: redundantes, «muy IA»); la apertura queda en las
+   preguntas ([historial](../historial/2026-12-13-landing-para-trabajar.md)).
 2. **Un solo acento: el ámbar** (`--color-primary` `#D97706`, letra en
    tinta), en lugares fijos (Julieta, 2026-11-28, con su captura de
    referencia: «hoy está todo muy monocromático, sin contraste ni acentos»):
@@ -94,7 +103,8 @@ regla 3.)
    la izquierda), relieve duro azul hondo y sombra proyectada, alas de hojas
    en las esquinas, filete dorado por dentro y flores de cinco pétalos con
    botón azul. Dos niveles, y no se mezclan:
-   - **medio** en el final de la landing y en la bienvenida: cuatro volutas,
+   - **medio** en el final de la landing y en la bienvenida (la bienvenida
+     se sacó el 2026-12-13): cuatro volutas,
      una flor roja arriba y una rosa abajo;
    - **cargado** (fue la miniatura para compartir del 2026-11-18 al
      2026-11-29; desde entonces la miniatura lleva el isotipo y el tagline
@@ -142,6 +152,22 @@ regla 3.)
    el único lugar donde la palabra va geométrica. El pinche con «oído»
    (2026-11-18 al 2026-11-29, `marca/isotipo-pinche*.svg`) y el «oí» anterior
    (`isotipo-oi*`) quedan de archivo.
+   **El ícono de la app instalada cambió el 2026-12-13** (Julieta: "quiero
+   que la miniatura de la app se lea oído en el medio, el nuevo"): «oído»
+   escrito a mano, con un pin en lugar del punto de la «í», **en blanco sobre
+   tomate** `#B8321C` (el tomate de los botones de la landing; Julieta, esa
+   tarde: "fondo tomate, el más oscuro, y la letra blanca"). Esa mañana fue
+   crema `#FCF5EA` sobre azul tinta `#14268A` con el pin tomate, que es como
+   está el original,
+   [`marca/isotipo-tinta-tomate.png`](./marca/isotipo-tinta-tomate.png).
+   `python3 frontend/scripts/build-icono-app.py` (con Pillow) escribe
+   `icon-192.png`, `icon-512.png`, `apple-icon.png`, `icon-maskable-512.png`
+   y `favicon.ico`, con la palabra recortada, centrada y agrandada, y el
+   isotipo blanco de la miniatura al compartir; el `background_color` del
+   manifiesto va en el mismo tomate. **Sólo el ícono**:
+   adentro de la app, la landing y los mails siguen con lo de arriba, y
+   `build-icons.mjs` ya no se corre para esos cinco archivos (los pisaría con
+   el isotipo anterior). Si la marca grande también cambia, se decide aparte.
    **En los mails** va el ícono grande arriba, a 56 px, y la palabra «oído»
    plana en azul hondo en el pie, las dos como PNG del sitio
    (`frontend/public/mail/`; el archivo del ícono se sigue llamando
@@ -217,7 +243,12 @@ Detalle: [`typography.md`](./typography.md).
 
 La comanda impresa con la cinta «¡Oído!», el mapa «va en camino» sobre
 Palermo dibujado y la rueda de fotos del inicio. La miniatura al compartir
-lleva el isotipo y el tagline sobre el cielo (desde el 2026-11-29).
+lleva desde el 2026-12-13 el isotipo escrito a mano en blanco sobre el
+mismo tomate del ícono de la app, con el tagline en blanco y el «ya.»
+subrayado (`lib/og-brand.tsx`; esa mañana, crema con el pin tomate sobre azul
+tinta); del 2026-11-29 al 2026-12-13 fue el isotipo geométrico
+sobre el cielo. La pantalla de bienvenida (el filete sobre el cielo al abrir)
+ya no existe desde el 2026-12-13.
 
 ## Pendiente
 

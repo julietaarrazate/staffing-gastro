@@ -26,13 +26,22 @@ esa entrada está en ese archivo: buscala por la fecha o el número de PR.
 
 Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
 
+- ✅ **La landing es «Pase» desde el 2026-12-13 por la noche** (ADR-0037): negra, con el título
+  en tiza y la foto del riel de comandas; la azul «tinta» queda guardada y se vuelve a ella desde
+  `frontend/components/landing/vigente.ts` ([historial](./historial/2026-12-13-landing-pase.md)).
+  Lo que sigue, sobre la crítica del 2026-12-12 y sus tandas, habla de la landing azul: si se
+  retoma, primero hay que decidir sobre cuál de las dos.
 - 🔜 **Landing: la crítica de diseño del 2026-12-12, en dos tandas.** La tanda 1 (arreglos chicos:
   la línea bajo el título, el aviso de Palermo, los rótulos «Así se ve en la app», la pizarra sin
   palitos, 44 px, textos a 12, dos preguntas nuevas y `/register` que pregunta el rol) está en su
   PR ([historial](./historial/2026-12-12-landing-critica-tanda-1.md)). **Falta la tanda 2**, en
   otro PR y con plan aprobado por Julieta antes de editar: el inicio nuevo (un solo movimiento),
   la sección de quien trabaja antes de los precios y el hueco celeste debajo del inicio en el
-  celular. No se fija contenido al scroll ni se prometen tiempos.
+  celular. No se fija contenido al scroll ni se prometen tiempos. El 2026-12-13 Julieta decidió
+  seguir con la landing de producción y traer partes sueltas: «Para trabajar» con tres caras y la
+  lista de turnos, sin el aviso de Palermo ni los rótulos
+  ([historial](./historial/2026-12-13-landing-para-trabajar.md)). El PR #835 (la tanda 2 entera)
+  queda en pausa como banco de pruebas.
 
 - ✅ **La compu en tarjetas ([ADR-0033](./adr/ADR-0033-la-compu-en-tarjetas.md), pedido de Julieta
   del 2026-12-01), terminada el 2026-12-08.** Desde 1024 px todas las pantallas de los tres roles
@@ -559,11 +568,13 @@ El detalle de cada env var, y cuáles ya están cargadas, está en `CLAUDE.md`,
   app `#0F3A5B` y el ámbar en la acción principal, el «+», la pestaña activa, el
   día marcado, las estrellas y el pin del mapa. Lista completa en
   [`design-system/marca-hoy.md`](./design-system/marca-hoy.md), regla 2.
-- **El ícono de la app es la palabra «oído» geométrica sobre el cielo**
-  (Julieta, 2026-11-29): crema con borde azul hondo, la tilde y la cinta en
-  ámbar; la «o» sola en los tamaños chicos. Regla 4 de
-  [`design-system/marca-hoy.md`](./design-system/marca-hoy.md); lo escribe
-  `frontend/scripts/build-isotipo-oido.py`.
+- **El ícono de la app instalada es «oído» escrito a mano, en blanco sobre
+  tomate** `#B8321C` (Julieta, 2026-12-13), y la miniatura al compartir va
+  igual; lo escribe `frontend/scripts/build-icono-app.py`. Adentro de la app
+  sigue el isotipo geométrico sobre el cielo (Julieta, 2026-11-29: crema con
+  borde azul hondo, la tilde y la cinta en ámbar; la «o» sola en los tamaños
+  chicos), que escribe `frontend/scripts/build-isotipo-oido.py`. Regla 4 de
+  [`design-system/marca-hoy.md`](./design-system/marca-hoy.md).
 - **La app no se oscurece sola.** "Sistema" resuelve a claro; el oscuro es
   elección explícita.
 - **`quantity` = 1** por turno (ADR-0003). Multi-asignación, sólo con un ADR

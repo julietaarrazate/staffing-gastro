@@ -1617,10 +1617,6 @@ body:has([data-landing]) main {
     --l-panel: 10px;
   }
 }
-.landing-tarjeta {
-  border-radius: var(--l-radio);
-  box-shadow: var(--l-sombra);
-}
 .landing-sec {
   display: flex;
   flex-direction: column;
@@ -1695,40 +1691,6 @@ body:has([data-landing]) main {
   .landing-bajada {
     max-width: none;
   }
-}
-/* El aviso de la apertura, debajo de los dos botones del inicio y del cierre. */
-.landing-aviso {
-  max-width: 32ch;
-  margin: 22px auto 0;
-  font-size: 0.9375rem;
-  font-weight: 500;
-  line-height: 1.4;
-  color: var(--l-hondo);
-  text-wrap: balance;
-}
-.landing-aviso b {
-  font-weight: 700;
-}
-/* El rótulo de las escenas de ejemplo: epígrafe fuera de la pieza. */
-.landing-rotulo {
-  margin: 0 0 10px;
-  font-family: var(--font-dm-mono), ui-monospace, monospace;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.3;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  text-align: left;
-  color: var(--l-hondo);
-}
-.landing-noche .landing-rotulo {
-  color: #9ac9e7;
-}
-/* Lo anotado a mano, siempre en azul hondo. */
-.landing-mano {
-  font-family: var(--font-mano), "Comic Sans MS", cursive;
-  font-weight: 400;
-  font-synthesis-weight: none;
 }
 .landing-sec-cosa {
   margin-top: var(--aire);
@@ -2111,7 +2073,7 @@ body:has([data-landing]) main {
    a los 8 s: el título no queda escondido. */
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
   .landing-pedilo-letra {
-    animation: landingLetra 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.15) 8s both;
+    animation: landingLetra 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 8s both;
   }
   .landing-letras-esperan .landing-pedilo-letra {
     animation: none;
@@ -2119,7 +2081,7 @@ body:has([data-landing]) main {
     transform: translateY(0.55em) rotate(9deg);
   }
   .landing-letras-entran .landing-pedilo-letra {
-    animation: landingLetra 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+    animation: landingLetra 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
     animation-delay: calc(var(--i) * 38ms);
   }
   .landing-letras-quietas .landing-pedilo-letra {
@@ -2398,11 +2360,11 @@ body:has([data-landing]) main {
   box-shadow: 0 0 0 1px var(--color-line), var(--shadow-relieve-md);
   text-align: left;
 }
-/* El rótulo «Así se ve en la app» y el mapa ocupan juntos el lugar del mapa. */
-.landing-mapa-con-rotulo {
+/* El mapa, del ancho de su lugar en la sección. */
+.landing-mapa-ancho {
   width: min(560px, 100%);
 }
-.landing-mapa-con-rotulo .landing-mapa {
+.landing-mapa-ancho .landing-mapa {
   width: 100%;
   margin-top: 0;
 }
@@ -2598,21 +2560,6 @@ body:has([data-landing]) main {
 .landing-mapa-pie-dentro.landing-on {
   opacity: 1;
   translate: none;
-}
-
-/* Pantalla de bienvenida (SplashScreen): el cielo de la landing en claro y
-   la noche azul con brillo celeste en oscuro. */
-.splash-cielo {
-  background: linear-gradient(180deg, #ffffff 0%, #e4f2f8 45%, #c4e3ed 75%, #9ac9e7 100%);
-}
-:root[data-theme="dark"] .splash-cielo {
-  background: radial-gradient(120% 70% at 50% 0%, rgba(154, 201, 231, 0.22), transparent 70%), #0d131a;
-}
-.splash-ya {
-  color: #b45309; /* el ámbar del tagline de la miniatura: 5,0 sobre el cielo */
-}
-:root[data-theme="dark"] .splash-ya {
-  color: #e8920f;
 }
 
 /* El final (2026-11-18, segunda vuelta): la mitad de abajo del panel de
@@ -2959,7 +2906,8 @@ body:has([data-landing]) main {
   color: var(--color-ink-soft);
 }
 /* La pizarra: fondo de noche, marco blanco como el papel de la carta (en
-   celeste pálido se perdía contra el panel) y la tiza en Mansalva. */
+   celeste pálido se perdía contra el panel) y la tiza en mayúsculas escritas
+   a mano (Covered By Your Grace desde el 2026-12-13; antes Mansalva). */
 .landing-pizarra {
   display: grid;
   align-content: start;
@@ -2975,22 +2923,21 @@ body:has([data-landing]) main {
 }
 .landing-tiza {
   margin: 0;
-  font-family: var(--font-mano), "Comic Sans MS", cursive;
-  font-size: 1.45rem;
+  font-family: var(--font-tiza), "Comic Sans MS", cursive;
+  font-size: 1.6rem;
   font-weight: 400;
   font-synthesis-weight: none;
   line-height: 1.1;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 .landing-tiza-chica {
-  font-size: 1.2rem;
+  font-size: 1.25rem;
   color: #c9d5de;
 }
 .landing-tiza-nombre {
-  font-family: --theme(--font-titulo inline);
-  letter-spacing: 0.02em;
-  font-size: 2.7rem;
+  font-size: 3rem;
   line-height: 1;
-  text-transform: uppercase;
 }
 /* La tiza escribe de izquierda a derecha, renglón por renglón (`--t`). */
 .landing-escribe .landing-tiza {
@@ -3007,11 +2954,92 @@ body:has([data-landing]) main {
     clip-path: inset(-0.35em -6% -0.25em 0);
   }
 }
-/* La oferta, apoyada y apenas torcida, con el relieve del filete. Antes
-   flotaba con una sombra difusa: con sombra dura, lo que flota se despega. */
-.landing-noche .landing-tarjeta {
+/* «Para trabajar» (2026-12-13): tres caras en abanico,
+   apoyadas y apenas torcidas, y la lista de turnos con el pago a la vista.
+   Las dos con el relieve celeste de la noche. */
+.landing-trabajo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 440px;
+}
+.landing-caras {
+  display: flex;
+  justify-content: center;
+  padding-bottom: 12px;
+}
+.landing-cara {
+  position: relative;
+  /* En celulares de menos de 340 px el abanico se achica para no salirse del panel. */
+  width: min(112px, calc((100vw - 64px) / 3 + 10px));
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border: 5px solid var(--color-card);
+  border-radius: var(--l-radio);
+  background: var(--l-noche);
   box-shadow: var(--shadow-relieve-md);
-  transform: rotate(1.5deg);
+}
+.landing-cara:nth-child(1) {
+  transform: translateY(10px) rotate(-6deg);
+  margin-right: -14px;
+}
+.landing-cara:nth-child(2) {
+  z-index: 1;
+  transform: rotate(2deg);
+}
+.landing-cara:nth-child(3) {
+  transform: translateY(12px) rotate(7deg);
+  margin-left: -14px;
+}
+@media (min-width: 1024px) {
+  .landing-cara {
+    width: 148px;
+  }
+}
+.landing-turnos {
+  width: 100%;
+  margin-top: 32px;
+  text-align: left;
+  padding: 4px 18px;
+  border-radius: var(--l-radio);
+  background: var(--color-card);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-relieve-md);
+  transform: rotate(-1deg);
+}
+.landing-turnos li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 14px 0;
+  border-top: 1px solid var(--color-line);
+}
+.landing-turnos li:first-child {
+  border-top: 0;
+}
+.landing-turno-puesto,
+.landing-turno-pago {
+  font-family: --theme(--font-titulo inline);
+  font-weight: 400;
+  font-synthesis-weight: none;
+  font-size: 1.5rem;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+.landing-turno-puesto {
+  color: var(--l-hondo);
+}
+.landing-turno-pago {
+  font-variant-numeric: tabular-nums;
+}
+.landing-turno-donde {
+  grid-column: 1 / -1;
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--color-ink-soft);
 }
 @media (prefers-reduced-motion: reduce) {
   .landing-cirro,
@@ -3187,6 +3215,264 @@ body:has([data-landing]) main {
 }
 [data-reveal="shown"] .anim-shout {
   animation: landingShout 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) var(--d, 0.2s) both;
+}
+
+/* ── Paleta «tinta» de la landing (2026-12-13, ADR-0036) ──
+   Azul tinta, blanco de mesa de mármol, tomate, azul lapicera y tinta casi
+   negra, con el isotipo escrito a mano. Va sólo con `data-palette="tinta"`
+   en la raíz de la landing (`components/landing/paleta.ts`): la paleta
+   celeste sigue entera más arriba y se vuelve a ella cambiando esa palabra.
+   La app y la encuesta no la usan.
+   Contrastes: tinta #21338c sobre #f7f7f4, 10,2; crema #f6f1e7 sobre la
+   tinta, 9,7; blanco sobre el botón tomate #b8321c, 5,98; lapicera #2340b8
+   sobre blanco, 8,4. El tomate claro #d63b22 va sólo de fondo y subrayado,
+   nunca como letra sobre el azul (2,0).
+   El selector pesa más que `.estilo-relieve…[data-theme="light"]`, que
+   redeclara la tinta y el relieve en el mismo elemento. */
+:root .estilo-relieve.estilo-relieve[data-landing][data-palette="tinta"] {
+  --t-tinta: #21338c;
+  --t-tinta-honda: #1a2a75;
+  --t-marmol: #f7f7f4;
+  --t-azulejo: #e3e7f4;
+  --t-crema: #f6f1e7;
+  --t-tomate: #d63b22;
+  --t-tomate-boton: #b8321c;
+  --t-lapicera: #2340b8;
+  --t-negra: #17171a;
+  --l-cielo-1: var(--t-tinta);
+  --l-cielo-2: var(--t-tinta);
+  --l-cielo-3: var(--t-tinta);
+  --l-cielo-4: var(--t-tinta);
+  --l-tinte: var(--t-marmol);
+  --l-noche: var(--t-tomate);
+  --l-hondo: var(--t-tinta);
+  --l-cinta: var(--t-tomate);
+  --l-crema: var(--t-crema);
+  --l-ambar-cierre: var(--t-tomate-boton);
+  --l-sombra: 0 0 0 1px var(--color-line);
+  /* Secciones de borde a borde, sin margen ni esquinas (Julieta,
+     2026-12-13: los paneles redondeados con reborde «los usa mucho la IA»).
+     Los cortes los marcan los planos de color. */
+  --l-margen: 0px;
+  --l-panel: 0px;
+  --foreground: var(--t-negra);
+  --color-ink: var(--t-negra);
+  --color-line: #d3d8ea;
+  --line: #d3d8ea;
+  --color-primary: var(--t-tomate-boton);
+  --color-primary-strong: var(--t-tomate-boton);
+  --color-primary-text: var(--t-tomate-boton);
+  --color-secondary-text: var(--t-tinta);
+  --focus-ring: var(--t-tinta);
+  /* Sin sombra corrida: la profundidad la dan los planos de color. */
+  --relieve: var(--t-tinta);
+  --shadow-relieve: none;
+  --shadow-relieve-md: none;
+  --shadow-relieve-lg: none;
+  --relieve-btn: 0px;
+  /* Archivo (Omnibus-Type, Buenos Aires; OFL) para el texto corrido. */
+  --font-inter: var(--font-archivo);
+  --font-sans: var(--font-archivo), system-ui, sans-serif;
+  font-family: var(--font-archivo), system-ui, sans-serif;
+  background: var(--t-marmol);
+}
+[data-palette="tinta"] [data-tone="night"],
+[data-palette="tinta"] [data-tone="amber"],
+[data-palette="tinta"] .landing-hero,
+[data-palette="tinta"] .landing-plano,
+[data-palette="tinta"] .landing-cierre,
+[data-palette="tinta"] .landing-firma {
+  /* Sobre el azul tinta y la tinta casi negra el anillo tinta no se ve. */
+  --focus-ring: var(--t-crema);
+}
+
+/* Inicio, precios y cierre: azul tinta pleno, letra crema, sin nubes. */
+[data-palette="tinta"] .landing-hero,
+[data-palette="tinta"] .landing-cierre {
+  background: var(--t-tinta);
+}
+[data-palette="tinta"] .landing-hero .landing-cartel,
+[data-palette="tinta"] .landing-hero .landing-bajada,
+[data-palette="tinta"] .landing-cierre .landing-cartel,
+[data-palette="tinta"] .landing-plano .landing-h2,
+[data-palette="tinta"] .landing-cuenta-alta p {
+  color: var(--t-crema);
+}
+[data-palette="tinta"] .landing-hero .landing-palabra,
+[data-palette="tinta"] .landing-hero .landing-palabra b {
+  color: var(--t-crema);
+}
+[data-palette="tinta"] .landing-hero .landing-palabra b {
+  text-decoration: underline;
+  text-decoration-color: var(--t-tomate);
+  text-decoration-thickness: 0.09em;
+  text-underline-offset: 0.1em;
+}
+[data-palette="tinta"] .landing-nubes-banco,
+[data-palette="tinta"] .landing-cirro,
+[data-palette="tinta"] .landing-pedilo-nubes,
+[data-palette="tinta"] .landing-firma-nubes,
+[data-palette="tinta"] .landing-firma-palabra {
+  display: none;
+}
+[data-palette="tinta"] .landing-ficha {
+  box-shadow: 0 30px 44px -26px rgb(10 16 50 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.3);
+}
+
+/* «Pedilo como lo dirías»: azulejo claro con letra tinta. */
+[data-palette="tinta"] .landing-pedilo {
+  background: var(--t-azulejo);
+}
+[data-palette="tinta"] .landing-pedilo-titulo {
+  color: var(--t-tinta);
+  text-shadow: none;
+}
+[data-palette="tinta"] .landing-campo {
+  box-shadow: 0 0 0 1.5px var(--t-tinta);
+}
+[data-palette="tinta"] .landing-campo:focus-within {
+  box-shadow: 0 0 0 2.5px var(--t-tomate-boton);
+}
+[data-palette="tinta"] .landing-campo .landing-btn {
+  background: var(--t-tinta);
+  color: #ffffff;
+}
+[data-palette="tinta"] .landing-campo .landing-btn-flecha {
+  background: #ffffff;
+  color: var(--t-tinta);
+}
+[data-palette="tinta"] .landing-impresora-luz {
+  box-shadow: 0 0 8px 2px rgb(214 59 34 / 0.7);
+}
+[data-palette="tinta"] .landing-comanda {
+  box-shadow: 0 22px 30px -14px rgb(33 51 140 / 0.45);
+}
+
+/* El mapa: calles en gris azulado, en vez del celeste. */
+[data-palette="tinta"] .landing-mapa-calles {
+  background: var(--t-azulejo);
+}
+[data-palette="tinta"] .landing-mapa-calles::before {
+  background: #c9cfe6;
+}
+[data-palette="tinta"] .landing-mapa-calles::after {
+  background: rgb(211 216 234 / 0.25);
+}
+[data-palette="tinta"] .landing-mapa-onda {
+  border-color: rgb(33 51 140 / 0.45);
+}
+[data-palette="tinta"] .landing-mapa-halo {
+  background: rgb(33 51 140 / 0.25);
+}
+
+/* Precios: la carta en blanco con letra tinta y la pizarra pasa a ser un
+   papelito escrito con birome azul lapicera. */
+[data-palette="tinta"] .landing-plano {
+  background: var(--t-tinta);
+}
+[data-palette="tinta"] .landing-carta-cab,
+[data-palette="tinta"] .landing-carta-pie {
+  color: var(--t-tinta);
+}
+[data-palette="tinta"] .landing-ovalo path {
+  stroke: var(--t-lapicera);
+}
+[data-palette="tinta"] .landing-pizarra {
+  border: 0;
+  border-radius: 2px;
+  background: #ffffff;
+  color: var(--t-lapicera);
+  box-shadow: none;
+}
+[data-palette="tinta"] .landing-tiza-chica {
+  color: var(--t-lapicera);
+}
+
+/* Para trabajar: tomate, con la lista de turnos en blanco. */
+[data-palette="tinta"] .landing-noche .landing-h2 {
+  color: var(--t-crema);
+}
+[data-palette="tinta"] .landing-cara {
+  background: var(--t-negra);
+}
+[data-palette="tinta"] .landing-noche .landing-btn-primario {
+  background: #ffffff;
+  color: var(--t-negra);
+  box-shadow: none;
+}
+[data-palette="tinta"] .landing-noche .landing-btn-primario .landing-btn-flecha {
+  background: var(--t-tomate-boton);
+  color: #ffffff;
+}
+
+/* Botones: el fuerte en tomate (blanco encima), las flechas en blanco. */
+[data-palette="tinta"] .landing-btn-primario,
+[data-palette="tinta"] .landing-btn-ambar {
+  background: var(--t-tomate-boton);
+  color: #ffffff;
+}
+[data-palette="tinta"] .landing-btn-primario .landing-btn-flecha,
+[data-palette="tinta"] .landing-btn-ambar .landing-btn-flecha {
+  background: #ffffff;
+  color: var(--t-tomate-boton);
+}
+[data-palette="tinta"] .landing-btn-borde .landing-btn-flecha {
+  background: var(--t-tinta);
+  color: #ffffff;
+}
+
+/* Encabezado: siempre sobre mármol (transparente, la tinta se perdía sobre
+   el azul del inicio); «Necesito personal» en tomate, «Crear cuenta» en
+   tinta. */
+[data-palette="tinta"] header.sticky {
+  background-color: var(--t-marmol);
+  border-color: var(--color-line);
+}
+[data-palette="tinta"] header.sticky.backdrop-blur-xl {
+  background-color: rgb(247 247 244 / 0.92);
+}
+[data-palette="tinta"] .landing-noche {
+  --shadow-relieve-md: none;
+}
+/* Los botones del encabezado. */
+[data-palette="tinta"] a[data-cta="header"] {
+  background: var(--t-tomate-boton);
+  color: #ffffff;
+}
+[data-palette="tinta"] header nav a[href^="/register"]:not([data-cta]) {
+  color: var(--t-tinta);
+  --tw-ring-color: var(--t-tinta);
+}
+
+/* Pie: tinta casi negra con el isotipo en crema y el pin tomate. */
+[data-palette="tinta"] .landing-firma {
+  background: var(--t-negra);
+  padding-top: clamp(48px, 7vw, 80px);
+}
+[data-palette="tinta"] .landing-pie-fila {
+  color: var(--t-crema);
+}
+[data-palette="tinta"] .landing-pie-fila a,
+[data-palette="tinta"] .landing-pie-fila button {
+  text-decoration: underline;
+  text-decoration-color: rgb(246 241 231 / 0.45);
+  text-underline-offset: 3px;
+}
+.landing-isotipo-pie {
+  display: block;
+  width: min(300px, 64vw);
+  height: auto;
+  margin: 0 auto 28px;
+}
+.landing-isotipo-cab {
+  display: block;
+  width: auto;
+  height: 40px;
+}
+@media (min-width: 768px) {
+  .landing-isotipo-cab {
+    height: 44px;
+  }
 }
 
 /* ── La historia de un turno (/historia, components/landing/story/) ──
@@ -8992,6 +9278,269 @@ body:has([data-landing]) main {
   :root .admin-c5,
   :root .admin-c7,
   :root .admin-hoy-ancho { grid-column: 1 / -1; }
+}
+
+/* ── Landing «Pase» (2026-12-13, ADR-0037): negra, con el título en tiza, la
+   foto del riel de comandas de fondo y el tomate como único acento. Va sólo
+   con `data-palette="pase"` (`components/landing/pase/`); la azul «tinta» y
+   la celeste siguen enteras más arriba y se vuelve a ellas cambiando una
+   línea en `components/landing/vigente.ts`. La app no la usa.
+   Contrastes: blanco sobre el negro #0a0a0a, 19,8; negro sobre el papel
+   #f0eded, 18,1; blanco sobre el botón tomate #b8321c, 5,98; blanco sobre el
+   tomate #d63b22, 4,66 (sólo letra grande: el título de quien trabaja). ── */
+@theme {
+  --color-pase-fondo: #0a0a0a;
+  --color-pase-claro: #e8e5e9;
+  --color-pase-papel: #f0eded;
+  --color-pase-ficha: #ebe8eb;
+  --color-pase-manzana: #dcd8de;
+  --color-pase-tomate: #d63b22;
+  --color-pase-boton: #b8321c;
+}
+
+/* El lienzo detrás de la página: si no, asoma el blanco de la app al cargar
+   y al rebotar el scroll. Y lo enfocado con el teclado no queda tapado por
+   el encabezado fijo. */
+html:has([data-palette="pase"]) {
+  scroll-padding-top: 5rem;
+}
+html:has([data-palette="pase"]) body {
+  background: var(--color-pase-fondo);
+}
+/* Las secciones, en cambio, llegan al borde de arriba (`/#precios` cae igual
+   que tocando «Precios» en el encabezado): cada una ya trae su aire. */
+[data-palette="pase"] section[id] {
+  scroll-margin-top: -5rem;
+}
+
+[data-palette="pase"] {
+  font-family: var(--font-pase-texto), system-ui, sans-serif;
+  -moz-osx-font-smoothing: grayscale;
+}
+/* Un solo indicador de foco, de dos tonos (aro oscuro por dentro y blanco
+   por fuera), para que se vea sobre el negro, el tomate y lo claro. */
+[data-palette="pase"] :focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #17171a;
+}
+/* Que no quede una palabra sola en el último renglón. */
+[data-palette="pase"] :is(p, li) {
+  text-wrap: pretty;
+}
+[data-palette="pase"] :is(h1, h2, h3) {
+  text-wrap: balance;
+}
+
+/* Las tres letras (`components/landing/pase/letras.ts`). La tiza queda para
+   tres momentos: el inicio, la franja de quien trabaja y el cierre. Los
+   títulos de las secciones claras van en la letra del texto, en su peso
+   más lleno, para no sumar familias. */
+.pase-tiza {
+  font-family: var(--font-pase-tiza), "Comic Sans MS", cursive;
+  font-weight: 400;
+  font-synthesis-weight: none;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  line-height: 0.98;
+}
+.pase-titulo {
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+  font-size: clamp(2.25rem, 5.2vw, 4rem);
+}
+.pase-letra-comanda {
+  font-family: var(--font-pase-comanda), ui-monospace, monospace;
+}
+.pase-letra-texto {
+  font-family: var(--font-pase-texto), system-ui, sans-serif;
+}
+/* Las letras que se mezclan en el título: dibujadas, no escritas en la página. */
+.pase-mezcla::after {
+  content: attr(data-texto);
+}
+
+/* La apertura. El telón negro sale puesto del servidor; cuando el navegador
+   dibuja el primer cuadro del círculo, el telón pasa a ser el lienzo. Si el
+   navegador no arranca, se va solo. No frena los toques. */
+.pase-apertura {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  background: #000;
+  transition: opacity 0.4s;
+  animation: pase-telon-se-va 0.4s 3s forwards;
+}
+.pase-apertura[data-estado="abriendo"] {
+  background: transparent;
+  animation: none;
+}
+.pase-apertura[data-estado="yendose"] {
+  background: transparent;
+  opacity: 0;
+  animation: none;
+}
+.pase-apertura[data-estado="telon"] canvas {
+  visibility: hidden;
+}
+@keyframes pase-telon-se-va {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+/* La entrada del inicio: es CSS, así corre antes de que el navegador
+   termine de cargar el resto. `--t` es la espera de cada pieza. */
+@keyframes pase-sube {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+}
+@keyframes pase-aparece {
+  from {
+    opacity: 0;
+  }
+}
+.pase-entra {
+  animation: pase-sube 0.8s cubic-bezier(0.16, 1, 0.3, 1) var(--t, 0s) backwards;
+}
+.pase-aparece {
+  animation: pase-aparece 0.8s cubic-bezier(0.16, 1, 0.3, 1) var(--t, 0s) backwards;
+}
+
+/* La foto del fondo: dos cuadros que se funden ida y vuelta (se queda en
+   cada uno y funde corto, para que no se vean encimados) y respira apenas. */
+@keyframes pase-fondo-funde {
+  0%,
+  38% {
+    opacity: 0;
+  }
+  50%,
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes pase-fondo-respira {
+  from {
+    transform: scale(1.02);
+  }
+  to {
+    transform: scale(1.06);
+  }
+}
+.pase-fondo-funde {
+  opacity: 0;
+  animation: pase-fondo-funde 14s ease-in-out infinite;
+}
+.pase-fondo-respira {
+  transform-origin: center 60%;
+  transform: scale(1.02);
+  animation: pase-fondo-respira 14s ease-in-out infinite alternate;
+}
+
+/* La comandera: el cursor del pedido, el papel que sale a pasos (como una
+   impresora térmica), su borde dentado y el sello. */
+@keyframes pase-parpadeo {
+  50% {
+    opacity: 0;
+  }
+}
+.pase-cursor {
+  animation: pase-parpadeo 1s steps(1) infinite;
+}
+.pase-papel-sale {
+  transition: translate 1.8s steps(22);
+}
+.pase-papel {
+  --d: 10px;
+  -webkit-mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / var(--d) 51% repeat-x,
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--d) / 2) no-repeat;
+  mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / var(--d) 51% repeat-x,
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--d) / 2) no-repeat;
+}
+.pase-sello {
+  transition:
+    opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1),
+    scale 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* El aro que late alrededor de quien se mira en la lista y de quien viene. */
+@keyframes pase-late {
+  from {
+    transform: scale(1);
+    opacity: 0.5;
+  }
+  to {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+.pase-late::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 1px solid currentColor;
+  animation: pase-late 2.4s ease-out infinite;
+}
+
+/* La cinta de puestos que pasa de costado sobre el tomate. */
+@keyframes pase-cinta {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.pase-cinta {
+  animation: pase-cinta 38s linear infinite;
+}
+
+/* Las preguntas se abren de a poco donde el navegador lo permite; donde no,
+   se abren de una, como siempre. */
+@supports (interpolate-size: allow-keywords) {
+  .pase-pregunta {
+    interpolate-size: allow-keywords;
+  }
+  .pase-pregunta::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition:
+      block-size 0.5s cubic-bezier(0.16, 1, 0.3, 1),
+      content-visibility 0.5s allow-discrete;
+  }
+  .pase-pregunta[open]::details-content {
+    block-size: auto;
+  }
+}
+
+/* Con «reducir movimiento»: sin telón, sin entradas y todo quieto. (El piso
+   global ya acorta las animaciones; acá se apagan las que no terminan.) */
+@media (prefers-reduced-motion: reduce) {
+  .pase-apertura {
+    display: none;
+  }
+  .pase-entra,
+  .pase-aparece,
+  .pase-fondo-funde,
+  .pase-fondo-respira,
+  .pase-cursor,
+  .pase-late::after,
+  .pase-cinta {
+    animation: none;
+  }
+  .pase-papel-sale,
+  .pase-sello,
+  .pase-pregunta::details-content {
+    transition: none;
+  }
 }
 
 /* Páginas públicas (`components/publicas/PaginaPublica.tsx`): desde `lg` el
