@@ -391,23 +391,16 @@ const ANDROID_UA =
 test.describe("instalar en iPhone", () => {
   test.use({ userAgent: IPHONE_UA, viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test("abre en la pestaña de iPhone, con Safari primero, y cambia a Android", async ({ page }) => {
+  test("un renglón por celular, primero iPhone: Safari, Compartir y Agregar a inicio", async ({ page }) => {
     await sinSesion(page);
     await page.goto("/");
-    // Es una pregunta frecuente: se abre y muestra los pasos del aparato que mira.
     const instalar = page.locator("#instalar");
     await instalar.locator("summary").click();
-    const iphone = instalar.getByRole("tab", { name: "iPhone" });
-    await expect(iphone).toHaveAttribute("aria-selected", "true");
-    const panel = instalar.getByRole("tabpanel");
-    await expect(panel).toHaveCount(1);
-    await expect(panel.locator("li").first()).toContainText("Abrí oido.com.ar en Safari");
-    await expect(panel).toContainText("Agregar a inicio");
-    // Sin el párrafo de arriba: los pasos alcanzan (2026-12-13).
+    await expect(instalar.locator("dt")).toHaveText(["iPhone", "Android"]);
+    await expect(instalar.locator("dd").first()).toContainText("En Safari, tocá Compartir y elegí Agregar a inicio.");
+    await expect(instalar.locator("dd").nth(1)).toContainText("En Chrome, tocá y elegí Instalar app.");
+    // Corto: sin el párrafo de arriba (2026-12-13).
     await expect(instalar).not.toContainText("sin pasar por ninguna tienda");
-    await instalar.getByRole("tab", { name: "Android" }).click();
-    await expect(instalar.getByRole("tabpanel").locator("li").first()).toContainText("Abrí oido.com.ar en Chrome");
-    await expect(instalar.getByRole("tabpanel")).toContainText("los tres puntitos");
   });
 });
 
