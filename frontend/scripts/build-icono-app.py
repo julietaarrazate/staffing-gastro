@@ -33,6 +33,12 @@ ORIGINAL = RAIZ.parent / "docs" / "design-system" / "marca" / "isotipo-tinta-tom
 # del manifiesto (`app/manifest.ts`).
 TINTA = (20, 38, 138)
 
+# Cuánto se baja la palabra desde ahí, en fracción del lado del ícono: el palo
+# de la «d» y el pin pesan arriba, y con el cuerpo justo en el medio la palabra
+# se veía alta. Julieta eligió esta altura entre cuatro (2026-12-13: "como la
+# D es alta, se puede bajar un poquito para que dé más simetría").
+BAJA = 0.04
+
 
 def palabra() -> tuple[Image.Image, Image.Image]:
     """La palabra recortada a su caja, y su máscara (lo que no es fondo)."""
@@ -57,11 +63,12 @@ def centro_del_cuerpo(mascara: Image.Image) -> float:
     return (banda[0] + banda[-1] + 1) / 2 / chica.height
 
 
-def radio_relativo(mascara: Image.Image, cy: float) -> float:
+def radio_relativo(mascara: Image.Image, cy: float, ancho_palabra: float) -> float:
     """El punto de la palabra más lejos del centro del ícono, en unidades del
-    ancho de la palabra, con el cuerpo centrado (`cy`: fracción del alto)."""
+    ancho de la palabra, con el cuerpo centrado (`cy`: fracción del alto) y
+    bajado `BAJA`."""
     chica = mascara.resize((400, round(400 * mascara.height / mascara.width)))
-    cx, cy = chica.width / 2, chica.height * cy
+    cx, cy = chica.width / 2, chica.height * cy - BAJA / ancho_palabra * chica.width
     datos = chica.load()
     lejos = 0.0
     for y in range(chica.height):
@@ -73,11 +80,12 @@ def radio_relativo(mascara: Image.Image, cy: float) -> float:
 
 def icono(lado: int, ancho_palabra: float, recorte: Image.Image, cy: float) -> Image.Image:
     """Un cuadrado de `lado` con la palabra de `ancho_palabra` del lado, centrada
-    a lo ancho y con el cuerpo de las letras en el medio a lo alto."""
+    a lo ancho y con el cuerpo de las letras en el medio a lo alto, bajado
+    `BAJA`."""
     w = round(lado * ancho_palabra)
     h = round(w * recorte.height / recorte.width)
     lienzo = Image.new("RGB", (lado, lado), TINTA)
-    lienzo.paste(recorte.resize((w, h), Image.LANCZOS), ((lado - w) // 2, round(lado / 2 - h * cy)))
+    lienzo.paste(recorte.resize((w, h), Image.LANCZOS), ((lado - w) // 2, round(lado / 2 - h * cy + lado * BAJA)))
     return lienzo
 
 
@@ -95,7 +103,9 @@ def main() -> None:
     # el círculo central de radio 40 %. Se estira hasta un radio de 41,5 %:
     # sólo las puntas rozan ese borde, y en las formas cuadradas redondeadas
     # (Samsung, iPhone) entra entera con aire.
-    seguro = 0.415 / radio_relativo(mascara, cy)
+    seguro = lleno
+    for _ in range(3):  # el desplazamiento depende del tamaño: se ajusta
+        seguro = min(lleno, 0.415 / radio_relativo(mascara, cy, seguro))
     icono(512, min(lleno, seguro), recorte, cy).save(PUBLIC / "icon-maskable-512.png", optimize=True)
     # Pestaña del navegador: cada tamaño desde el original, la palabra casi a sangre.
     chico = min(0.92, 0.47 / (alto * cy))
