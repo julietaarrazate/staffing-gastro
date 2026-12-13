@@ -14,6 +14,16 @@ paga (Saans, que mostraba el style-guide) se descartó por decisión de Julieta.
 
 ## La landing: letra de cartel (2026-12-10; antes letra mixta, 2026-11-18)
 
+> **Desde el 2026-12-13 por la noche la landing que se ve es «Pase»**
+> ([ADR-0037](../adr/ADR-0037-landing-pase.md)) y sus letras están en
+> `frontend/components/landing/pase/letras.ts`: Covered By Your Grace
+> («tiza», `--font-pase-tiza` → `.pase-tiza`) en el título del inicio, el de
+> quien trabaja y el del cierre; Archivo (`--font-pase-texto`) en todo lo
+> demás, con los títulos de las secciones claras en 800 (`.pase-titulo`); y
+> JetBrains Mono (`--font-pase-comanda` → `.pase-letra-comanda`) en el papel
+> de la comanda, los rótulos «Ejemplo» y el pago de cada turno. Lo que sigue
+> describe la landing azul, guardada.
+
 Decisión de Julieta sobre la prueba híbrida
 ([`direccion-relieve.md`](./direccion-relieve.md)). La landing ya **no usa
 Young Serif ni DM Mono**. Sus letras se cargan sólo ahí

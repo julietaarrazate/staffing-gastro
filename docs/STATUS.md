@@ -26,6 +26,11 @@ esa entrada está en ese archivo: buscala por la fecha o el número de PR.
 
 Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
 
+- ✅ **La landing es «Pase» desde el 2026-12-13 por la noche** (ADR-0037): negra, con el título
+  en tiza y la foto del riel de comandas; la azul «tinta» queda guardada y se vuelve a ella desde
+  `frontend/components/landing/vigente.ts` ([historial](./historial/2026-12-13-landing-pase.md)).
+  Lo que sigue, sobre la crítica del 2026-12-12 y sus tandas, habla de la landing azul: si se
+  retoma, primero hay que decidir sobre cuál de las dos.
 - 🔜 **Landing: la crítica de diseño del 2026-12-12, en dos tandas.** La tanda 1 (arreglos chicos:
   la línea bajo el título, el aviso de Palermo, los rótulos «Así se ve en la app», la pizarra sin
   palitos, 44 px, textos a 12, dos preguntas nuevas y `/register` que pregunta el rol) está en su

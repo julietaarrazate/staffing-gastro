@@ -20,6 +20,11 @@
 > Lo de esta ficha sigue valiendo para la app. La celeste de la landing
 > vuelve cambiando una palabra (`components/landing/paleta.ts`).
 
+> **2026-12-13, por la noche:** la landing que se ve en «/» pasa a «Pase»
+> (negra, con el título en tiza, la foto del riel de comandas y el tomate
+> como único acento): [ADR-0037](../adr/ADR-0037-landing-pase.md). La azul
+> queda guardada (`components/landing/vigente.ts`).
+
 > **2026-11-19:** la app pasa, pantalla por pantalla, a la **dirección suave**
 > ([ADR-0028](../adr/ADR-0028-direccion-suave.md)): el cielo arriba y una hoja
 > blanca encima, teclas y campos suaves, el título en letra normal grande y la
