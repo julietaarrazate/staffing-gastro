@@ -43,11 +43,25 @@ def palabra() -> tuple[Image.Image, Image.Image]:
     return im.crop(caja), dif.crop(caja)
 
 
-def radio_relativo(mascara: Image.Image) -> float:
-    """El punto de la palabra más lejos del centro de su caja, en unidades del
-    ancho de la caja (para saber cuánto cabe dentro de un círculo)."""
+def centro_del_cuerpo(mascara: Image.Image) -> float:
+    """Dónde está el cuerpo de las letras (la franja de la «o», la «i» y la
+    panza de la «d», sin el palo de la «d» ni el pin), como fracción del alto
+    de la palabra. Se centra eso y no la caja: centrando la caja, el palo y el
+    pin tiran para arriba y la palabra se ve caída (Julieta: "no quiero que
+    quede abajo, centrado como el anterior")."""
     chica = mascara.resize((400, round(400 * mascara.height / mascara.width)))
-    cx, cy = chica.width / 2, chica.height / 2
+    datos = chica.load()
+    filas = [sum(1 for x in range(chica.width) if datos[x, y] > 128) for y in range(chica.height)]
+    tope = max(filas)
+    banda = [y for y, n in enumerate(filas) if n > 0.35 * tope]
+    return (banda[0] + banda[-1] + 1) / 2 / chica.height
+
+
+def radio_relativo(mascara: Image.Image, cy: float) -> float:
+    """El punto de la palabra más lejos del centro del ícono, en unidades del
+    ancho de la palabra, con el cuerpo centrado (`cy`: fracción del alto)."""
+    chica = mascara.resize((400, round(400 * mascara.height / mascara.width)))
+    cx, cy = chica.width / 2, chica.height * cy
     datos = chica.load()
     lejos = 0.0
     for y in range(chica.height):
@@ -57,35 +71,39 @@ def radio_relativo(mascara: Image.Image) -> float:
     return lejos / chica.width
 
 
-def icono(lado: int, ancho_palabra: float, recorte: Image.Image) -> Image.Image:
-    """Un cuadrado de `lado` con la palabra centrada, de `ancho_palabra` del lado."""
+def icono(lado: int, ancho_palabra: float, recorte: Image.Image, cy: float) -> Image.Image:
+    """Un cuadrado de `lado` con la palabra de `ancho_palabra` del lado, centrada
+    a lo ancho y con el cuerpo de las letras en el medio a lo alto."""
     w = round(lado * ancho_palabra)
     h = round(w * recorte.height / recorte.width)
     lienzo = Image.new("RGB", (lado, lado), TINTA)
-    lienzo.paste(recorte.resize((w, h), Image.LANCZOS), ((lado - w) // 2, (lado - h) // 2))
+    lienzo.paste(recorte.resize((w, h), Image.LANCZOS), ((lado - w) // 2, round(lado / 2 - h * cy)))
     return lienzo
 
 
 def main() -> None:
     recorte, mascara = palabra()
-    # Llena el ícono como el anterior: la palabra ocupa el 84 % del ancho.
-    lleno = 0.84
-    icono(192, lleno, recorte).save(PUBLIC / "icon-192.png", optimize=True)
-    icono(512, lleno, recorte).save(PUBLIC / "icon-512.png", optimize=True)
-    icono(180, lleno, recorte).save(PUBLIC / "apple-icon.png", optimize=True)
+    cy = centro_del_cuerpo(mascara)
+    alto = recorte.height / recorte.width
+    # Llena el ícono como el anterior: la palabra al 84 % del ancho, salvo que
+    # el palo de la «d» quede a menos del 6 % del borde de arriba.
+    lleno = min(0.84, 0.44 / (alto * cy))
+    icono(192, lleno, recorte, cy).save(PUBLIC / "icon-192.png", optimize=True)
+    icono(512, lleno, recorte, cy).save(PUBLIC / "icon-512.png", optimize=True)
+    icono(180, lleno, recorte, cy).save(PUBLIC / "apple-icon.png", optimize=True)
     # Android recorta el maskable con la forma del teléfono; lo garantizado es
-    # el círculo central de radio 40 %. Ahí la palabra quedaba chica (66 % del
-    # ancho), así que se estira hasta un radio de 41,5 %: sólo las puntas de la
-    # «d» y de la primera «o» rozan ese borde, y en las formas cuadradas
-    # redondeadas (Samsung, iPhone) entra entera con aire.
-    seguro = 0.415 / radio_relativo(mascara)
-    icono(512, min(lleno, seguro), recorte).save(PUBLIC / "icon-maskable-512.png", optimize=True)
+    # el círculo central de radio 40 %. Se estira hasta un radio de 41,5 %:
+    # sólo las puntas rozan ese borde, y en las formas cuadradas redondeadas
+    # (Samsung, iPhone) entra entera con aire.
+    seguro = 0.415 / radio_relativo(mascara, cy)
+    icono(512, min(lleno, seguro), recorte, cy).save(PUBLIC / "icon-maskable-512.png", optimize=True)
     # Pestaña del navegador: cada tamaño desde el original, la palabra casi a sangre.
-    chicos = [icono(n, 0.92, recorte) for n in (48, 32, 16)]
+    chico = min(0.92, 0.47 / (alto * cy))
+    chicos = [icono(n, chico, recorte, cy) for n in (48, 32, 16)]
     chicos[0].save(
         PUBLIC / "favicon.ico", format="ICO", sizes=[(48, 48), (32, 32), (16, 16)], append_images=chicos[1:]
     )
-    print(f"maskable: la palabra al {min(lleno, seguro):.0%} del ancho")
+    print(f"cuerpo al {cy:.0%} del alto; grande {lleno:.0%}, maskable {min(lleno, seguro):.0%}, favicon {chico:.0%}")
 
 
 if __name__ == "__main__":

@@ -8,11 +8,13 @@ la app: "que se lea oído en el medio", entrando y centrado como el de antes.
 **Qué cambió:**
 
 - `frontend/scripts/build-icono-app.py` (nuevo, con Pillow) recorta la
-  palabra del original (`docs/design-system/marca/isotipo-tinta-tomate.png`),
-  la centra y la agranda sobre el mismo azul: `icon-192.png`, `icon-512.png`
-  y `apple-icon.png` con la palabra al 84 % del ancho; `icon-maskable-512.png`
-  al 72 %, para que el recorte de Android no la corte; `favicon.ico` de 16, 32
-  y 48 px.
+  palabra del original (`docs/design-system/marca/isotipo-tinta-tomate.png`) y
+  la pone sobre el mismo azul con **el cuerpo de las letras en el medio** (no
+  la caja entera: el palo de la «d» y el pin tiraban la palabra para abajo;
+  Julieta: "centrado como el anterior"). `icon-192.png`, `icon-512.png` y
+  `apple-icon.png` con la palabra al 84 % del ancho; `icon-maskable-512.png`
+  al 68 %, para que el recorte redondo de Android no la corte; `favicon.ico`
+  de 16, 32 y 48 px.
 - `frontend/app/manifest.ts`: `background_color` al azul tinta `#14268a`, para
   que la pantalla de arranque de Android no muestre un cuadrado de otro color.
   Android usa ese color también en su barra de abajo con la app abierta.
