@@ -4,8 +4,8 @@
  * los datos estructurados (`FAQPage` en app/page.tsx), así lo que lee Google
  * es lo mismo que lee la persona.
  *
- * "¿Cuánto cuesta?" salió el 2026-10-18: los precios están justo arriba, en
- * su sección. Sólo van respuestas que el producto ya cumple (y, desde el
+ * "¿Cuánto cuesta?" salió el 2026-10-18: lo responde la sección de precios,
+ * más arriba. Sólo van respuestas que el producto ya cumple (y, desde el
  * 2026-12-12, las que dicen con franqueza lo que todavía no). Quedan afuera hasta tenerlas
  * validadas: quién es el empleador y si hace falta monotributo (asesoría
  * legal) y el medio de pago recomendado (auditoría de la landing,

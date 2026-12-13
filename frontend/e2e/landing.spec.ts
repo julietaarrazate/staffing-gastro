@@ -5,28 +5,19 @@ import { blockExternalHosts, setTheme, skipSplash } from "./mocks";
  * La landing (components/landing/, "cielo" desde el 2026-10-18). Lo que se
  * fija acá es lo que tiene que valer siempre: qué es y para quién arriba de
  * todo, que los botones lleven al alta correcta, que los títulos no terminen
- * en punto, que la comanda lea un pedido escrito como se habla, que los
- * precios estén aunque el backend no conteste, que las preguntas frecuentes
+ * en punto, que la comanda lea un pedido escrito como se habla, que la
+ * carta de precios no muestre montos, que las preguntas frecuentes
  * vayan también en datos estructurados, que no haya scroll horizontal a
  * 390px y que con "reducir movimiento" esté todo a la vista.
  */
 
-async function sinSesion(page: Page, planes?: { status: number; body?: unknown }) {
+async function sinSesion(page: Page) {
   await skipSplash(page);
   await blockExternalHosts(page);
   // Catch-all primero: Playwright resuelve las rutas al revés (gana la última).
   await page.route("**/api/v1/**", (route) =>
     route.fulfill({ status: 404, contentType: "application/json", body: "{}" })
   );
-  if (planes) {
-    await page.route("**/api/v1/subscription/plans/public", (route) =>
-      route.fulfill({
-        status: planes.status,
-        contentType: "application/json",
-        body: JSON.stringify(planes.body ?? {}),
-      })
-    );
-  }
 }
 
 /** Baja la página entera a pasos (como un dedo), para que cada bloque
@@ -155,47 +146,40 @@ test("se recorre entera sin errores ni scroll horizontal a 390px", async ({ page
   expect(errores).toEqual([]);
 });
 
-test("los precios salen de la API cuando contesta", async ({ page }) => {
-  await sinSesion(page, {
-    status: 200,
-    body: {
-      plans: [
-        { code: "inicial", name: "Inicial", price_ars: 9900, max_turnos_mes: 5, features: ["Hasta 5 turnos publicados por mes"] },
-        { code: "basico", name: "Básico", price_ars: 21500, max_turnos_mes: 15, features: ["Hasta 15 turnos publicados por mes"] },
-        { code: "pro", name: "Pro", price_ars: 47000, max_turnos_mes: null, features: ["Turnos publicados ilimitados", "Destacado en el feed"] },
-      ],
-    },
+test("la carta no muestra montos: planes que se anuncian pronto y el botón al alta de comercio", async ({ page }) => {
+  // Decisión de Julieta, 2026-12-12: los planes para comercios se anuncian
+  // más adelante. Queda lo definido: sin comisión por turno y gratis para
+  // quien trabaja. Los planes ya no se piden a la API desde la landing.
+  await sinSesion(page);
+  const pedidos: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/subscription/plans")) pedidos.push(r.url());
   });
   await page.goto("/#precios");
   const precios = page.locator("#precios");
-  await expect(precios).toContainText("$21.500");
-  await expect(precios).toContainText("$47.000");
-  // La carta (2026-11-18): cada plan es un plato que se elige, y el camino
-  // al alta es un solo botón que lleva el plan elegido. Sale el Básico.
-  const empezar = precios.getByRole("link", { name: /^Empezar con / });
-  await expect(empezar).toHaveCount(1);
-  await expect(empezar).toHaveAccessibleName("Empezar con Básico");
-  await expect(precios.getByRole("button", { name: /Básico/ })).toHaveAttribute("aria-pressed", "true");
-  const pizarra = precios.locator(".landing-pizarra");
-  await expect(pizarra).toContainText("$21.500");
-  for (const [nombre, code, tope] of [
-    ["Inicial", "inicial", "hasta 5 turnos por mes"],
-    ["Pro", "pro", "turnos sin tope"],
-    ["Básico", "basico", "hasta 15 turnos por mes"],
-  ]) {
-    const plato = precios.getByRole("button", { name: new RegExp(`^${nombre}`) });
-    await plato.click();
-    await expect(plato).toHaveAttribute("aria-pressed", "true");
-    await expect(precios.getByRole("button", { pressed: true })).toHaveCount(1);
-    await expect(empezar).toHaveAccessibleName(`Empezar con ${nombre}`);
-    await expect(empezar).toHaveAttribute("href", `/register?rol=comercio&plan=${code}`);
-    // La pizarra escribe el plan elegido, con su tope y sin comisión.
-    await expect(pizarra).toContainText(tope);
-    await expect(pizarra).toContainText("comisión por turno: $0");
-  }
+  await expect(precios.getByRole("heading", { level: 2 })).toHaveText("Sin comisión por turno");
+  await expect(precios).toContainText("Comisión por turno");
+  await expect(precios).toContainText("Gratis");
+  await expect(precios).toContainText("Planes para el local");
+  await expect(precios.locator(".landing-pizarra")).toContainText("se anuncian pronto");
+  await expect(precios.locator(".landing-pizarra")).toContainText("comisión por turno: $0");
+  // Ningún monto de plan, ni platos para elegir.
+  await expect(precios).not.toContainText(/\$\s?\d{1,3}\.\d{3}/);
+  await expect(precios).not.toContainText("por mes");
+  await expect(precios.getByRole("button")).toHaveCount(0);
+  // Un solo camino: el alta de comercio, sin plan.
+  const alta = precios.getByRole("link");
+  await expect(alta).toHaveCount(1);
+  await expect(alta).toHaveAccessibleName("Crear la cuenta de mi local");
+  await expect(alta).toHaveAttribute("href", "/register?rol=comercio");
+  await expect(precios).toContainText("Te avisamos cuando abran los planes.");
+  // El óvalo a mano marca el renglón de los planes, y sólo ése.
+  await expect(precios.locator(".landing-plato[data-destacado]")).toHaveCount(1);
+  await expect(precios.locator(".landing-plato[data-destacado]")).toContainText("Planes para el local");
+  expect(pedidos).toEqual([]);
 });
 
-test("el resultado de Google: título y descripción propios, y los planes fuera del recorte", async ({ page }) => {
+test("el resultado de Google: título y descripción propios, y la carta fuera del recorte", async ({ page }) => {
   // Pedido de Julieta, 2026-12-11: Google mostraba «oído — Personal
   // gastronómico, ya.» y armaba la descripción con la carta («Inicial$9.900
   // por mes…»), con las palabras pegadas.
@@ -212,38 +196,11 @@ test("el resultado de Google: título y descripción propios, y los planes fuera
   await expect(precios).toHaveAttribute("data-nosnippet", "");
   // Como texto, nombre, precio y detalle van separados.
   const platos = await precios.locator(".landing-plato").allTextContents();
-  expect(platos[0]).toMatch(/^Inicial: \$\s?9\.900 por mes\. \S/);
-  expect(platos[1]).toMatch(/^Básico, sugerencia de la casa: \$/);
+  expect(platos[0]).toMatch(/^Comisión por turno: \$0\. A quien/);
+  expect(platos[2]).toMatch(/^Planes para el local: Pronto\. Creá/);
 });
 
-test("un plan incompleto de la API no tira la carta, y a 320 px el nombre no pisa el precio", async ({ page }) => {
-  // La revisión del 2026-11-18 encontró las dos cosas: sin `features` se caía
-  // la sección entera, y a 320 px el nombre en brocha se encimaba al precio.
-  await page.setViewportSize({ width: 320, height: 700 });
-  await sinSesion(page, {
-    status: 200,
-    body: {
-      plans: [
-        { code: "inicial", name: "Inicial", price_ars: 9900, max_turnos_mes: 5 },
-        { code: "basico", name: "Básico", price_ars: 20000, features: ["Soporte prioritario"] },
-      ],
-    },
-  });
-  await page.goto("/#precios");
-  const precios = page.locator("#precios");
-  await expect(precios.getByRole("button", { name: /por mes/ })).toHaveCount(2);
-  // Sin `max_turnos_mes`, la pizarra lo escribe como sin tope.
-  await expect(precios.locator(".landing-pizarra")).toContainText("turnos sin tope");
-  const cajas = await precios.locator(".landing-plato").evaluateAll(medirPlatos);
-  expect(cajas.length).toBe(2);
-  for (const c of cajas) {
-    expect(c.nombre.alto).toBeGreaterThan(0);
-    expect(c.precio.arriba).toBeGreaterThanOrEqual(c.nombre.abajo - 1);
-  }
-});
-
-/** Las cajas de cada plato de la carta. El nombre se mide por su texto: hasta
- *  599 px `.landing-plato-nombre` es `display: contents` y no tiene caja. */
+/** Las cajas de cada plato de la carta. El nombre se mide por su texto. */
 function medirPlatos(platos: Element[]) {
   const caja = (r: DOMRect) => ({
     izq: Math.round(r.left),
@@ -255,39 +212,32 @@ function medirPlatos(platos: Element[]) {
   return platos.map((plato) => {
     const texto = document.createRange();
     texto.selectNodeContents(plato.querySelector(".landing-plato-nombre")!.firstChild!);
-    const nota = plato.querySelector(".landing-plato-casa");
     return {
       plato: caja(plato.getBoundingClientRect()),
       nombre: caja(texto.getBoundingClientRect()),
       precio: caja(plato.querySelector(".landing-plato-precio")!.getBoundingClientRect()),
-      nota: nota ? caja(nota.getBoundingClientRect()) : null,
       detalle: caja(plato.querySelector(".landing-plato-detalle")!.getBoundingClientRect()),
     };
   });
 }
 
-// Crítica de la landing del 2026-12-12 (Impeccable, 23 de 32): lo que se
-// arregló en la primera tanda y no tiene que volver.
+// En ningún ancho el nombre en brocha pisa lo que cuesta, nada se sale del
+// plato y el detalle va debajo (crítica de la landing, 2026-12-12).
 for (const ancho of [320, 360, 380, 381, 390, 430, 599, 600, 768, 1024, 1440]) {
-  test(`a ${ancho} px «sugerencia de la casa» queda dentro de su plato y no toca el precio`, async ({ page }) => {
+  test(`a ${ancho} px los platos de la carta no se pisan`, async ({ page }) => {
     await page.setViewportSize({ width: ancho, height: 844 });
     await sinSesion(page);
     await page.goto("/#precios");
     const cajas = await page.locator("#precios .landing-plato").evaluateAll(medirPlatos);
-    const basico = cajas.find((c) => c.nota);
-    expect(basico).toBeTruthy();
-    const { plato, nota, precio, nombre } = basico!;
-    expect(nota!.izq).toBeGreaterThanOrEqual(plato.izq);
-    expect(nota!.der).toBeLessThanOrEqual(plato.der);
-    // Ni la nota ni el nombre se pisan con el precio.
-    type Caja = typeof plato;
-    const sePisan = (a: Caja, b: Caja) => !(a.der <= b.izq || a.izq >= b.der || a.abajo <= b.arriba || a.arriba >= b.abajo);
-    expect(sePisan(nota!, precio)).toBe(false);
-    expect(nombre.der <= precio.izq || precio.arriba >= nombre.abajo - 1).toBe(true);
-    // En todos los platos, con nota o sin ella, el detalle va debajo del precio
-    // (a 320 px se colaba arriba en los platos sin nota).
-    expect(cajas.length).toBeGreaterThanOrEqual(3);
-    for (const c of cajas) expect(c.detalle.arriba).toBeGreaterThanOrEqual(c.precio.abajo - 2);
+    expect(cajas.length).toBe(3);
+    for (const { plato, nombre, precio, detalle } of cajas) {
+      expect(nombre.alto).toBeGreaterThan(0);
+      expect(nombre.izq).toBeGreaterThanOrEqual(plato.izq);
+      expect(nombre.der).toBeLessThanOrEqual(plato.der);
+      expect(precio.der).toBeLessThanOrEqual(plato.der + 1);
+      expect(nombre.der <= precio.izq || precio.arriba >= nombre.abajo - 1).toBe(true);
+      expect(detalle.arriba).toBeGreaterThanOrEqual(precio.abajo - 2);
+    }
   });
 }
 
@@ -382,21 +332,6 @@ test("el pie tiene «Compartir»: abre el menú del teléfono con el link, o Wha
   const abierto = await page.evaluate(() => (window as unknown as { __abierto?: string }).__abierto);
   expect(abierto).toMatch(/^https:\/\/wa\.me\/\?text=/);
   expect(decodeURIComponent(abierto ?? "")).toMatch(/ https:\/\/www\.oido\.com\.ar$/);
-});
-
-test("si la API de precios falla, la carta sigue estando (respaldo)", async ({ page }) => {
-  await sinSesion(page, { status: 500 });
-  await page.goto("/#precios");
-  const precios = page.locator("#precios");
-  await expect(precios).toContainText("$20.000");
-  await expect(precios).toContainText("$45.000");
-  // Lo que suma cada plan, los tres platos y el botón del elegido.
-  await expect(precios).toContainText("Soporte por email");
-  await expect(precios.getByRole("button", { name: /por mes/ })).toHaveCount(3);
-  await expect(precios.getByRole("link", { name: "Empezar con Básico" })).toHaveAttribute(
-    "href",
-    "/register?rol=comercio&plan=basico"
-  );
 });
 
 test("con el tema oscuro elegido, la landing mantiene su paleta propia", async ({ page }) => {
