@@ -5,14 +5,14 @@ TikTok, X y LinkedIn, y la web sólo nombraba a Instagram.
 
 **Qué cambió:** no se ve nada en pantalla.
 - `frontend/lib/seo.ts`: `sameAs` de la organización lista Instagram,
-  TikTok (`@oidoapp`) y X (`@oidoapp`).
-- `frontend/lib/seo.test.ts`: la prueba espera esas tres.
-- `frontend/public/llms.txt`: las tres en Contacto, junto al mail.
+  TikTok (`@oidoapp`), X (`@oidoapp`) y LinkedIn (`company/oidoapp`).
+- `frontend/lib/seo.test.ts`: la prueba espera esas cuatro.
+- `frontend/public/llms.txt`: las cuatro en Contacto, junto al mail.
 
 **Por qué así:** antes de sumarlas se comprobó que cada dirección abre su
-perfil. La de LinkedIn no se pudo comprobar (la página no responde a pedidos
-automáticos), así que no entra hasta que Julieta confirme la dirección.
+perfil. La de LinkedIn no responde a pedidos automáticos: la confirmó
+Julieta copiando el enlace de la página.
 
-**Queda abierto:** sumar LinkedIn con la dirección confirmada. Íconos de
+**Queda abierto:** íconos de
 redes en el pie: lo decide Julieta (hoy sobre las nubes del cierre va sólo
 lo legal y el ©).

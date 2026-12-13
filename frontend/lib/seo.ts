@@ -92,9 +92,13 @@ export function organizacionOido(): Record<string, unknown> {
     // Las cuentas oficiales de la marca: con esto un buscador sabe que esa
     // cuenta y este sitio son lo mismo (Julieta, 2026-11-18). Si se suma otra
     // red, va acá.
-    // Las cuentas oficiales, todas @oidoapp. LinkedIn se suma cuando esté
-    // confirmada la dirección de la página.
-    sameAs: ["https://www.instagram.com/oidoapp/", "https://www.tiktok.com/@oidoapp", "https://x.com/oidoapp"],
+    // Las cuentas oficiales, todas oidoapp.
+    sameAs: [
+      "https://www.instagram.com/oidoapp/",
+      "https://www.tiktok.com/@oidoapp",
+      "https://x.com/oidoapp",
+      "https://www.linkedin.com/company/oidoapp/",
+    ],
   };
 }
 

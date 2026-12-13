@@ -100,6 +100,7 @@ describe("datos estructurados de la portada", () => {
       "https://www.instagram.com/oidoapp/",
       "https://www.tiktok.com/@oidoapp",
       "https://x.com/oidoapp",
+      "https://www.linkedin.com/company/oidoapp/",
     ]);
     expect(JSON.stringify(sitioWebOido())).not.toMatch(/employmentAgency|EmploymentAgency/);
     expect(JSON.stringify(org)).not.toMatch(/employmentAgency|EmploymentAgency/);
