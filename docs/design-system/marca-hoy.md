@@ -140,6 +140,18 @@ regla 3.)
    el único lugar donde la palabra va geométrica. El pinche con «oído»
    (2026-11-18 al 2026-11-29, `marca/isotipo-pinche*.svg`) y el «oí» anterior
    (`isotipo-oi*`) quedan de archivo.
+   **El ícono de la app instalada cambió el 2026-12-13** (Julieta: "quiero
+   que la miniatura de la app se lea oído en el medio, el nuevo"): «oído»
+   escrito a mano en crema `#FCF5EA` sobre **azul tinta** `#14268A`, con un
+   **pin tomate** `#D84020` en lugar del punto de la «í». El original es
+   [`marca/isotipo-tinta-tomate.png`](./marca/isotipo-tinta-tomate.png) y
+   `python3 frontend/scripts/build-icono-app.py` (con Pillow) escribe
+   `icon-192.png`, `icon-512.png`, `apple-icon.png`, `icon-maskable-512.png`
+   y `favicon.ico`, con la palabra recortada, centrada y agrandada; el
+   `background_color` del manifiesto pasó al azul tinta. **Sólo el ícono**:
+   adentro de la app, la landing y los mails siguen con lo de arriba, y
+   `build-icons.mjs` ya no se corre para esos cinco archivos (los pisaría con
+   el isotipo anterior). Si la marca grande también cambia, se decide aparte.
    **En los mails** va el ícono grande arriba, a 56 px, y la palabra «oído»
    plana en azul hondo en el pie, las dos como PNG del sitio
    (`frontend/public/mail/`; el archivo del ícono se sigue llamando
