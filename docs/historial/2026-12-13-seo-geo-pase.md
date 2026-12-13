@@ -1,4 +1,4 @@
-# SEO y GEO al día con la landing «Pase», y la regla de diseño aclarada (#PR)
+# SEO y GEO al día con la landing «Pase», y la regla de diseño aclarada (#851)
 
 **Pedido:** Julieta, 2026-12-13, en `docs/STATUS.md` (#849): revisar lo que
 quedó desactualizado con la landing «Pase»; lo hace Abril. Abril, el mismo
