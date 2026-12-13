@@ -79,7 +79,7 @@ const DESCRIPCION_OIDO =
   "Es un nexo tecnológico: no es una agencia de empleo ni el empleador, cada turno lo acuerdan el comercio y la persona.";
 
 /** `Organization` de la portada: quién es Oído. Sólo datos ya públicos del
- *  sitio (logo, la cuenta oficial de Instagram); sin teléfono ni dirección. */
+ *  sitio (logo, las cuentas oficiales en redes); sin teléfono ni dirección. */
 export function organizacionOido(): Record<string, unknown> {
   return {
     "@context": "https://schema.org",
@@ -92,7 +92,13 @@ export function organizacionOido(): Record<string, unknown> {
     // Las cuentas oficiales de la marca: con esto un buscador sabe que esa
     // cuenta y este sitio son lo mismo (Julieta, 2026-11-18). Si se suma otra
     // red, va acá.
-    sameAs: ["https://www.instagram.com/oidoapp/"],
+    // Las cuentas oficiales, todas oidoapp.
+    sameAs: [
+      "https://www.instagram.com/oidoapp/",
+      "https://www.tiktok.com/@oidoapp",
+      "https://x.com/oidoapp",
+      "https://www.linkedin.com/company/oidoapp/",
+    ],
   };
 }
 

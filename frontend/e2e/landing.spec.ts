@@ -123,7 +123,12 @@ test("las preguntas frecuentes también van como datos estructurados", async ({ 
   expect(faq.mainEntity.map((q: { name: string }) => q.name)).toEqual(visibles.map((t) => t.trim()));
   const marca = datos.find((d) => d?.["@type"] === "Organization");
   // La cuenta oficial de Instagram va declarada para los buscadores.
-  expect(marca.sameAs).toEqual(["https://www.instagram.com/oidoapp/"]);
+  expect(marca.sameAs).toEqual([
+    "https://www.instagram.com/oidoapp/",
+    "https://www.tiktok.com/@oidoapp",
+    "https://x.com/oidoapp",
+    "https://www.linkedin.com/company/oidoapp/",
+  ]);
   // Se abre sin JavaScript (details/summary).
   await page.getByText("¿Qué pasa si no viene?").click();
   await expect(page.getByText(/elegís a otra persona de las que se postularon/)).toBeVisible();
