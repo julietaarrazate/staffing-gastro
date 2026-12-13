@@ -4,6 +4,10 @@ import { useEffect, useState } from "react";
 import { PUESTOS } from "./datos";
 
 const SIGNOS = "abcdefghijklmnopqrstuvwxyz";
+/** Cuánto se queda cada puesto en el título. */
+const CADA_PUESTO = 2600;
+/** Cuándo el título ya está a la vista, contado desde que carga la página. */
+const TITULO_A_LA_VISTA = 1000;
 
 /** `texto` armándose letra por letra desde letras al azar. Con «reducir movimiento» no se mezcla. */
 function useMezcla(texto: string, duracion = 700) {
@@ -49,9 +53,10 @@ export default function PuestoQueCambia() {
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    // En la compu espera a que la comanda de «mozo», que está al lado, reciba
-    // el sello; en el celular la comanda va más abajo y arranca antes.
-    const espera = window.matchMedia("(min-width: 640px)").matches ? 5500 : 2500;
+    // Todos los puestos duran lo mismo. El título termina de entrar más o
+    // menos al segundo de cargar (la apertura lo destapa y sube): desde ahí
+    // «mozo» se queda lo mismo que los demás. No espera a la comanda de al
+    // lado: esa responde al pedido que se escribe arriba de ella.
     let n = 0;
     let vuelta: ReturnType<typeof setInterval> | undefined;
     const arranque = setTimeout(() => {
@@ -59,8 +64,8 @@ export default function PuestoQueCambia() {
         n += 1;
         setI(n % PUESTOS.length);
         if (n >= PUESTOS.length) clearInterval(vuelta);
-      }, 2600);
-    }, espera);
+      }, CADA_PUESTO);
+    }, TITULO_A_LA_VISTA);
     return () => {
       clearTimeout(arranque);
       clearInterval(vuelta);

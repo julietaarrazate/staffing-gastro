@@ -158,6 +158,20 @@ test("la comanda del inicio se escribe sola, se imprime y recibe el sello", asyn
   await expect(figura.locator(".pase-sello")).toHaveCSS("opacity", "1", { timeout: 15_000 });
 });
 
+test("en el título «mozo» dura lo mismo que los demás puestos: no espera a la comanda", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await sinSesion(page);
+  await page.goto("/");
+  const puesto = page.locator("h1 .pase-mezcla");
+  await expect(puesto).toHaveAttribute("data-texto", "mozo");
+  // Antes, en la compu, «mozo» esperaba al sello de la comanda: más de 8 s
+  // quieto contra 2,6 s de cada puesto siguiente (Abril, 2026-12-13).
+  await expect(puesto).toHaveAttribute("data-texto", "bartender", { timeout: 6500 });
+  const desde = Date.now();
+  await expect(puesto).toHaveAttribute("data-texto", "bachero", { timeout: 6500 });
+  expect(Date.now() - desde).toBeLessThan(4500);
+});
+
 test("en el celular la comanda va aparte, con su título, y se imprime al llegar a ella", async ({ page }) => {
   await sinSesion(page);
   await page.goto("/");
