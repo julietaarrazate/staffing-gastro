@@ -292,17 +292,17 @@ for (const [ancho, alto] of [
   });
 }
 
-test("las preguntas dicen que todavía no abrió y por dónde empieza", async ({ page }) => {
+test("las preguntas cuentan el arranque en positivo y por toda la Ciudad", async ({ page }) => {
   await sinSesion(page);
   await page.goto("/");
   const preguntas = page.locator("#preguntas");
   await expect(preguntas.locator("summary").first()).toHaveText("¿Ya funciona?");
   await preguntas.getByText("¿Ya funciona?").click();
-  await expect(preguntas.getByText(/Todavía no hay turnos publicados/)).toBeVisible();
-  await preguntas.getByText("¿Cuándo abre?").click();
-  await expect(preguntas.getByText(/todavía no tenemos fecha confirmada/)).toBeVisible();
-  await preguntas.getByText("¿En qué zonas funciona?").click();
-  await expect(preguntas.getByText(/Abrimos primero en Palermo y después seguimos/)).toBeVisible();
+  await expect(preguntas.getByText("Ya podés crear tu cuenta y dejar tu perfil listo. Te avisamos el día del arranque.")).toBeVisible();
+  await preguntas.getByText("¿En qué barrios va a estar?").click();
+  await expect(preguntas.getByText(/En toda la Ciudad de Buenos Aires\. Abrimos barrio por barrio/)).toBeVisible();
+  // Julieta, 2026-12-13: sin «todavía no» y sin un barrio primero.
+  await expect(preguntas.getByText(/Todavía no|Abrimos primero en Palermo/)).toHaveCount(0);
 });
 
 test("el pie tiene «Compartir»: abre el menú del teléfono con el link, o WhatsApp si no hay", async ({ page }) => {

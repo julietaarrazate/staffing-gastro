@@ -19,6 +19,17 @@ Dejá tu perfil y te avisamos.»: «Esos subtítulos los sacaría. Es muy IA».
 - Sin aviso de la apertura en el inicio ni en el cierre; se borró
   `AvisoApertura.tsx` y sus estilos. La apertura en Palermo queda en las
   preguntas («¿Cuándo abre?»).
+- Preguntas en positivo y sin un barrio primero (Julieta: «nunca hay que
+  poner que no»; «si solo pongo Palermo, gente de otros barrios no se
+  anota»). «¿Ya funciona?» dice «Ya podés crear tu cuenta y dejar tu perfil
+  listo. Te avisamos el día del arranque.»; «¿Cuándo abre?» y «¿En qué zonas
+  funciona?» pasan a una sola, «¿En qué barrios va a estar?»: toda la Ciudad,
+  barrio por barrio, y cuanto antes se anota un barrio, antes abre. Sin «al
+  instante» en la de instalar (no se prometen tiempos). Lo mismo en la
+  bajada de `/register` y en las descripciones para buscadores
+  (`frontend/app/page.tsx`, `frontend/app/register/`).
+- Los turnos de ejemplo van en tres locales inventados (Bar La Vasca,
+  Bodegón El Remanso, Cantina Don Ernesto) y el bachero a $65.000.
 - Pruebas: `frontend/e2e/landing.spec.ts` comprueba que no estén el aviso ni
   el rótulo, y que haya tres caras, tres turnos y sus pagos.
 

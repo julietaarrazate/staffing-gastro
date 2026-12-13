@@ -15,25 +15,22 @@
 export const PREGUNTA_INSTALAR = "¿Cómo la bajo al celular?";
 
 export const PREGUNTAS: { pregunta: string; respuesta: string }[] = [
-  // Las dos primeras son del 2026-12-12: la landing no decía que Oído todavía
-  // no abrió (crítica de la landing, F3 y F19). Sin fecha: cuando haya una,
-  // va acá (el aviso del inicio y del cierre se sacó el 2026-12-13).
+  // Las dos primeras dicen cómo arranca Oído (crítica de la landing, F3 y
+  // F19). Desde el 2026-12-13, en positivo y sin un barrio primero (Julieta:
+  // «nunca hay que poner que no»; «si solo pongo Palermo, gente de otros
+  // barrios no se anota»). Sin fecha: cuando haya una, va en la primera.
   {
     pregunta: "¿Ya funciona?",
-    respuesta: "Todavía no hay turnos publicados: estamos por abrir. Ya podés crear tu cuenta y dejar tu perfil listo.",
+    respuesta: "Ya podés crear tu cuenta y dejar tu perfil listo. Te avisamos el día del arranque.",
   },
   {
-    pregunta: "¿Cuándo abre?",
+    pregunta: "¿En qué barrios va a estar?",
     respuesta:
-      "Abrimos primero en Palermo y todavía no tenemos fecha confirmada. Si dejás tu perfil, te avisamos apenas abra.",
-  },
-  {
-    pregunta: "¿En qué zonas funciona?",
-    respuesta: "Abrimos primero en Palermo y después seguimos por el resto de la Ciudad de Buenos Aires.",
+      "En toda la Ciudad de Buenos Aires. Abrimos barrio por barrio, cuando se anota suficiente gente para cubrir los turnos: cuanto antes se sume tu barrio, antes abre.",
   },
   {
     pregunta: "¿Cómo le pago a quien trabaja?",
-    respuesta: "Le pagás vos directo, como acuerden. Oído no cobra comisión ni pasa la plata por el medio.",
+    respuesta: "Le pagás vos directo, como acuerden, sin comisión y sin intermediarios.",
   },
   {
     pregunta: "¿Qué pasa si no viene?",
@@ -46,11 +43,11 @@ export const PREGUNTAS: { pregunta: string; respuesta: string }[] = [
   },
   {
     pregunta: "Si trabajo, ¿me cobran algo?",
-    respuesta: "No. Para trabajar no se paga nada, y el local te paga directo.",
+    respuesta: "Para trabajar es gratis, y el local te paga directo.",
   },
   {
     pregunta: PREGUNTA_INSTALAR,
     respuesta:
-      "Desde esta misma página, gratis y sin pasar por ninguna tienda. En Android tocá Instalar; en iPhone, Compartir y después Agregar a inicio. Queda como cualquier app y te llegan los avisos al instante.",
+      "Desde esta misma página, gratis y sin pasar por ninguna tienda. En Android tocá Instalar; en iPhone, Compartir y después Agregar a inicio. Queda como cualquier app y te llegan los avisos.",
   },
 ];
