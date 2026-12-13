@@ -9,6 +9,7 @@ import Cierre from "./Cierre";
 import LandingFooter from "./LandingFooter";
 import { LETRAS_LANDING } from "./letras";
 import PrecargaIngreso from "./PrecargaIngreso";
+import { PALETA_LANDING } from "./paleta";
 
 /**
  * La landing corta (2026-10-12). Reemplaza a la historia fijada al scroll
@@ -31,6 +32,10 @@ import PrecargaIngreso from "./PrecargaIngreso";
  * reloj y un final de cielo con el «oído» entero sobre las nubes y sólo lo
  * legal debajo, sin el Sol de Mayo.
  *
+ * Desde el 2026-12-13 («tinta», ADR-0036): azul tinta, blanco de mármol,
+ * tomate y el isotipo escrito a mano. La paleta se elige en `paleta.ts`; la
+ * celeste sigue lista para volver.
+ *
  * El contenido sale entero en el HTML del servidor; las animaciones (rueda,
  * palabra, comanda, mapa) arrancan en el navegador y se apagan con "reducir
  * movimiento". Nada se fija al scroll.
@@ -41,7 +46,7 @@ export default function LandingCorta() {
     // son tramos, no un tema). globals.css redeclara los tokens claros para
     // este subárbol. `overflow-x-clip` y no `hidden`: `hidden` rompería el
     // encabezado `sticky`.
-    <div data-landing data-theme="light" data-palette="celeste" className={`${LETRAS_LANDING} estilo-relieve overflow-x-clip bg-card text-ink`}>
+    <div data-landing data-theme="light" data-palette={PALETA_LANDING} className={`${LETRAS_LANDING} estilo-relieve overflow-x-clip bg-card text-ink`}>
       <PrecargaIngreso />
       <LandingHeader heroCtaId={HERO_CTA_ID} />
       <HeroRueda />

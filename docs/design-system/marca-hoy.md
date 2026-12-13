@@ -14,6 +14,12 @@
 > `isotipo-oi*` son los íconos anteriores, de archivo), más el manual en
 > PDF para el diseñador (`oido-manual-de-marca.pdf`, todavía con el «oí»).
 
+> **2026-12-13:** la **landing** pasa a la paleta «tinta» (azul tinta,
+> blanco de mármol, tomate, azul lapicera, el isotipo escrito a mano y
+> Archivo para el texto): [ADR-0036](../adr/ADR-0036-landing-paleta-tinta.md).
+> Lo de esta ficha sigue valiendo para la app. La celeste de la landing
+> vuelve cambiando una palabra (`components/landing/paleta.ts`).
+
 > **2026-11-19:** la app pasa, pantalla por pantalla, a la **dirección suave**
 > ([ADR-0028](../adr/ADR-0028-direccion-suave.md)): el cielo arriba y una hoja
 > blanca encima, teclas y campos suaves, el título en letra normal grande y la

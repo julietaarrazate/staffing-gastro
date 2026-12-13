@@ -375,12 +375,24 @@ test("con el tema oscuro elegido, la landing mantiene su paleta propia", async (
   await sinSesion(page);
   await page.goto("/");
   // La app sí se oscurece (data-theme="dark" en <html>); la landing fija la
-  // suya: blanco con cielo celeste y el ámbar de siempre (2026-10-18).
+  // suya: la paleta «tinta» sobre blanco de mármol (2026-12-13, ADR-0036).
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   const fondo = await page
     .locator("[data-landing]")
     .evaluate((el) => getComputedStyle(el).backgroundColor);
-  expect(fondo).toBe("rgb(255, 255, 255)");
+  expect(fondo).toBe("rgb(247, 247, 244)");
+});
+
+test("paleta tinta: el isotipo escrito a mano arriba y en el pie, sin nubes", async ({ page }) => {
+  await sinSesion(page);
+  await page.goto("/");
+  await expect(page.locator("[data-landing]")).toHaveAttribute("data-palette", "tinta");
+  await expect(page.locator("header img.landing-isotipo-cab")).toBeVisible();
+  await expect(page.locator("footer img.landing-isotipo-pie")).toHaveCount(1);
+  await expect(page.locator(".landing-firma-nubes")).toHaveCount(0);
+  // El inicio, en azul tinta pleno.
+  const inicio = await page.locator(".landing-hero").evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(inicio).toBe("rgb(33, 51, 140)");
 });
 
 const IPHONE_UA =
