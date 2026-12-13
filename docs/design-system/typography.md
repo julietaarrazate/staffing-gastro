@@ -23,7 +23,7 @@ Young Serif ni DM Mono**. Sus letras se cargan sólo ahí
 |---|---|---|
 | **Anton** («cartel»; desde el 2026-12-10, antes la brocha Sedgwick Ave Display) | Todos los títulos: el del inicio, los de sección, el del cierre y los nombres de la carta (y el plan en la pizarra). Desde el 2026-12-12 también las preguntas frecuentes, los precios de la carta y «La carta · planes para el local». Siempre en mayúsculas | `--font-cartel`, nombrada en el `@theme` como `--font-titulo` → utilidad `font-titulo`; en el CSS, `--theme(--font-titulo inline)`; clases `.landing-cartel`, `.landing-h2` |
 | **Covered By Your Grace** («tiza», desde el 2026-12-13; antes Mansalva) | La pizarra de precios, en mayúsculas escritas a mano, como el menú de una vidriera. Sólo ahí. Mansalva sigue en los apuntes de la app | `--font-tiza` → `.landing-tiza` |
-| **Inter** | El texto corrido, los botones, el formulario y el detalle de cada plan | `font-sans` |
+| **Archivo** (desde el 2026-12-13, con la paleta «tinta», [ADR-0036](../adr/ADR-0036-landing-paleta-tinta.md); antes Inter) | El texto corrido, los botones, el formulario y el detalle de cada plan. Es de Omnibus-Type (Buenos Aires), OFL | `--font-archivo`; la paleta redeclara `--font-sans` y `--font-inter` |
 
 Hasta el 2026-12-10 los títulos de sección iban en **Abril Fatface** (la
 «letra mixta»). Julieta, ese día, sobre «Alguien libre, a pocas cuadras» y

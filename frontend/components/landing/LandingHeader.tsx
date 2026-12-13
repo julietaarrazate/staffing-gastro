@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
 import { useHeroAtras } from "./useHeroAtras";
+import { PALETA_LANDING } from "./paleta";
 
 /**
  * Encabezado propio de la landing (el Navbar global no se muestra en "/" sin
@@ -44,9 +45,15 @@ export default function LandingHeader({ heroCtaId }: { heroCtaId: string }) {
             fileteado completo queda una sola vez, al cierre. El isotipo sigue
             como ícono de la app (pantalla de inicio, pestaña del navegador). */}
         <Link href="/" aria-label="Oído, inicio" className="inline-flex shrink-0 items-center">
-          <span aria-hidden className="landing-marca">
-            oído
-          </span>
+          {PALETA_LANDING === "tinta" ? (
+            // El isotipo escrito a mano (ADR-0036), en tinta con el pin tomate.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src="/landing/isotipo-tinta.webp" alt="" width={240} height={157} className="landing-isotipo-cab" />
+          ) : (
+            <span aria-hidden className="landing-marca">
+              oído
+            </span>
+          )}
         </Link>
         <nav aria-label="Principal" className="flex items-center gap-1 text-sm font-semibold">
           <Link

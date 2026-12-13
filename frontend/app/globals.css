@@ -2073,7 +2073,7 @@ body:has([data-landing]) main {
    a los 8 s: el título no queda escondido. */
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
   .landing-pedilo-letra {
-    animation: landingLetra 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.15) 8s both;
+    animation: landingLetra 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 8s both;
   }
   .landing-letras-esperan .landing-pedilo-letra {
     animation: none;
@@ -2081,7 +2081,7 @@ body:has([data-landing]) main {
     transform: translateY(0.55em) rotate(9deg);
   }
   .landing-letras-entran .landing-pedilo-letra {
-    animation: landingLetra 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+    animation: landingLetra 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
     animation-delay: calc(var(--i) * 38ms);
   }
   .landing-letras-quietas .landing-pedilo-letra {
@@ -3230,6 +3230,264 @@ body:has([data-landing]) main {
 }
 [data-reveal="shown"] .anim-shout {
   animation: landingShout 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) var(--d, 0.2s) both;
+}
+
+/* ── Paleta «tinta» de la landing (2026-12-13, ADR-0036) ──
+   Azul tinta, blanco de mesa de mármol, tomate, azul lapicera y tinta casi
+   negra, con el isotipo escrito a mano. Va sólo con `data-palette="tinta"`
+   en la raíz de la landing (`components/landing/paleta.ts`): la paleta
+   celeste sigue entera más arriba y se vuelve a ella cambiando esa palabra.
+   La app y la encuesta no la usan.
+   Contrastes: tinta #21338c sobre #f7f7f4, 10,2; crema #f6f1e7 sobre la
+   tinta, 9,7; blanco sobre el botón tomate #b8321c, 5,98; lapicera #2340b8
+   sobre blanco, 8,4. El tomate claro #d63b22 va sólo de fondo y subrayado,
+   nunca como letra sobre el azul (2,0).
+   El selector pesa más que `.estilo-relieve…[data-theme="light"]`, que
+   redeclara la tinta y el relieve en el mismo elemento. */
+:root .estilo-relieve.estilo-relieve[data-landing][data-palette="tinta"] {
+  --t-tinta: #21338c;
+  --t-tinta-honda: #1a2a75;
+  --t-marmol: #f7f7f4;
+  --t-azulejo: #e3e7f4;
+  --t-crema: #f6f1e7;
+  --t-tomate: #d63b22;
+  --t-tomate-boton: #b8321c;
+  --t-lapicera: #2340b8;
+  --t-negra: #17171a;
+  --l-cielo-1: var(--t-tinta);
+  --l-cielo-2: var(--t-tinta);
+  --l-cielo-3: var(--t-tinta);
+  --l-cielo-4: var(--t-tinta);
+  --l-tinte: var(--t-marmol);
+  --l-noche: var(--t-tomate);
+  --l-hondo: var(--t-tinta);
+  --l-cinta: var(--t-tomate);
+  --l-crema: var(--t-crema);
+  --l-ambar-cierre: var(--t-tomate-boton);
+  --l-sombra: 0 0 0 1px var(--color-line);
+  /* Secciones de borde a borde, sin margen ni esquinas (Julieta,
+     2026-12-13: los paneles redondeados con reborde «los usa mucho la IA»).
+     Los cortes los marcan los planos de color. */
+  --l-margen: 0px;
+  --l-panel: 0px;
+  --foreground: var(--t-negra);
+  --color-ink: var(--t-negra);
+  --color-line: #d3d8ea;
+  --line: #d3d8ea;
+  --color-primary: var(--t-tomate-boton);
+  --color-primary-strong: var(--t-tomate-boton);
+  --color-primary-text: var(--t-tomate-boton);
+  --color-secondary-text: var(--t-tinta);
+  --focus-ring: var(--t-tinta);
+  /* Sin sombra corrida: la profundidad la dan los planos de color. */
+  --relieve: var(--t-tinta);
+  --shadow-relieve: none;
+  --shadow-relieve-md: none;
+  --shadow-relieve-lg: none;
+  --relieve-btn: 0px;
+  /* Archivo (Omnibus-Type, Buenos Aires; OFL) para el texto corrido. */
+  --font-inter: var(--font-archivo);
+  --font-sans: var(--font-archivo), system-ui, sans-serif;
+  font-family: var(--font-archivo), system-ui, sans-serif;
+  background: var(--t-marmol);
+}
+[data-palette="tinta"] [data-tone="night"],
+[data-palette="tinta"] [data-tone="amber"],
+[data-palette="tinta"] .landing-hero,
+[data-palette="tinta"] .landing-plano,
+[data-palette="tinta"] .landing-cierre,
+[data-palette="tinta"] .landing-firma {
+  /* Sobre el azul tinta y la tinta casi negra el anillo tinta no se ve. */
+  --focus-ring: var(--t-crema);
+}
+
+/* Inicio, precios y cierre: azul tinta pleno, letra crema, sin nubes. */
+[data-palette="tinta"] .landing-hero,
+[data-palette="tinta"] .landing-cierre {
+  background: var(--t-tinta);
+}
+[data-palette="tinta"] .landing-hero .landing-cartel,
+[data-palette="tinta"] .landing-hero .landing-bajada,
+[data-palette="tinta"] .landing-cierre .landing-cartel,
+[data-palette="tinta"] .landing-plano .landing-h2,
+[data-palette="tinta"] .landing-cuenta-alta p {
+  color: var(--t-crema);
+}
+[data-palette="tinta"] .landing-hero .landing-palabra,
+[data-palette="tinta"] .landing-hero .landing-palabra b {
+  color: var(--t-crema);
+}
+[data-palette="tinta"] .landing-hero .landing-palabra b {
+  text-decoration: underline;
+  text-decoration-color: var(--t-tomate);
+  text-decoration-thickness: 0.09em;
+  text-underline-offset: 0.1em;
+}
+[data-palette="tinta"] .landing-nubes-banco,
+[data-palette="tinta"] .landing-cirro,
+[data-palette="tinta"] .landing-pedilo-nubes,
+[data-palette="tinta"] .landing-firma-nubes,
+[data-palette="tinta"] .landing-firma-palabra {
+  display: none;
+}
+[data-palette="tinta"] .landing-ficha {
+  box-shadow: 0 30px 44px -26px rgb(10 16 50 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.3);
+}
+
+/* «Pedilo como lo dirías»: azulejo claro con letra tinta. */
+[data-palette="tinta"] .landing-pedilo {
+  background: var(--t-azulejo);
+}
+[data-palette="tinta"] .landing-pedilo-titulo {
+  color: var(--t-tinta);
+  text-shadow: none;
+}
+[data-palette="tinta"] .landing-campo {
+  box-shadow: 0 0 0 1.5px var(--t-tinta);
+}
+[data-palette="tinta"] .landing-campo:focus-within {
+  box-shadow: 0 0 0 2.5px var(--t-tomate-boton);
+}
+[data-palette="tinta"] .landing-campo .landing-btn {
+  background: var(--t-tinta);
+  color: #ffffff;
+}
+[data-palette="tinta"] .landing-campo .landing-btn-flecha {
+  background: #ffffff;
+  color: var(--t-tinta);
+}
+[data-palette="tinta"] .landing-impresora-luz {
+  box-shadow: 0 0 8px 2px rgb(214 59 34 / 0.7);
+}
+[data-palette="tinta"] .landing-comanda {
+  box-shadow: 0 22px 30px -14px rgb(33 51 140 / 0.45);
+}
+
+/* El mapa: calles en gris azulado, en vez del celeste. */
+[data-palette="tinta"] .landing-mapa-calles {
+  background: var(--t-azulejo);
+}
+[data-palette="tinta"] .landing-mapa-calles::before {
+  background: #c9cfe6;
+}
+[data-palette="tinta"] .landing-mapa-calles::after {
+  background: rgb(211 216 234 / 0.25);
+}
+[data-palette="tinta"] .landing-mapa-onda {
+  border-color: rgb(33 51 140 / 0.45);
+}
+[data-palette="tinta"] .landing-mapa-halo {
+  background: rgb(33 51 140 / 0.25);
+}
+
+/* Precios: la carta en blanco con letra tinta y la pizarra pasa a ser un
+   papelito escrito con birome azul lapicera. */
+[data-palette="tinta"] .landing-plano {
+  background: var(--t-tinta);
+}
+[data-palette="tinta"] .landing-carta-cab,
+[data-palette="tinta"] .landing-carta-pie {
+  color: var(--t-tinta);
+}
+[data-palette="tinta"] .landing-ovalo path {
+  stroke: var(--t-lapicera);
+}
+[data-palette="tinta"] .landing-pizarra {
+  border: 0;
+  border-radius: 2px;
+  background: #ffffff;
+  color: var(--t-lapicera);
+  box-shadow: none;
+}
+[data-palette="tinta"] .landing-tiza-chica {
+  color: var(--t-lapicera);
+}
+
+/* Para trabajar: tomate, con la lista de turnos en blanco. */
+[data-palette="tinta"] .landing-noche .landing-h2 {
+  color: var(--t-crema);
+}
+[data-palette="tinta"] .landing-cara {
+  background: var(--t-negra);
+}
+[data-palette="tinta"] .landing-noche .landing-btn-primario {
+  background: #ffffff;
+  color: var(--t-negra);
+  box-shadow: none;
+}
+[data-palette="tinta"] .landing-noche .landing-btn-primario .landing-btn-flecha {
+  background: var(--t-tomate-boton);
+  color: #ffffff;
+}
+
+/* Botones: el fuerte en tomate (blanco encima), las flechas en blanco. */
+[data-palette="tinta"] .landing-btn-primario,
+[data-palette="tinta"] .landing-btn-ambar {
+  background: var(--t-tomate-boton);
+  color: #ffffff;
+}
+[data-palette="tinta"] .landing-btn-primario .landing-btn-flecha,
+[data-palette="tinta"] .landing-btn-ambar .landing-btn-flecha {
+  background: #ffffff;
+  color: var(--t-tomate-boton);
+}
+[data-palette="tinta"] .landing-btn-borde .landing-btn-flecha {
+  background: var(--t-tinta);
+  color: #ffffff;
+}
+
+/* Encabezado: siempre sobre mármol (transparente, la tinta se perdía sobre
+   el azul del inicio); «Necesito personal» en tomate, «Crear cuenta» en
+   tinta. */
+[data-palette="tinta"] header.sticky {
+  background-color: var(--t-marmol);
+  border-color: var(--color-line);
+}
+[data-palette="tinta"] header.sticky.backdrop-blur-xl {
+  background-color: rgb(247 247 244 / 0.92);
+}
+[data-palette="tinta"] .landing-noche {
+  --shadow-relieve-md: none;
+}
+/* Los botones del encabezado. */
+[data-palette="tinta"] a[data-cta="header"] {
+  background: var(--t-tomate-boton);
+  color: #ffffff;
+}
+[data-palette="tinta"] header nav a[href^="/register"]:not([data-cta]) {
+  color: var(--t-tinta);
+  --tw-ring-color: var(--t-tinta);
+}
+
+/* Pie: tinta casi negra con el isotipo en crema y el pin tomate. */
+[data-palette="tinta"] .landing-firma {
+  background: var(--t-negra);
+  padding-top: clamp(48px, 7vw, 80px);
+}
+[data-palette="tinta"] .landing-pie-fila {
+  color: var(--t-crema);
+}
+[data-palette="tinta"] .landing-pie-fila a,
+[data-palette="tinta"] .landing-pie-fila button {
+  text-decoration: underline;
+  text-decoration-color: rgb(246 241 231 / 0.45);
+  text-underline-offset: 3px;
+}
+.landing-isotipo-pie {
+  display: block;
+  width: min(300px, 64vw);
+  height: auto;
+  margin: 0 auto 28px;
+}
+.landing-isotipo-cab {
+  display: block;
+  width: auto;
+  height: 40px;
+}
+@media (min-width: 768px) {
+  .landing-isotipo-cab {
+    height: 44px;
+  }
 }
 
 /* ── La historia de un turno (/historia, components/landing/story/) ──

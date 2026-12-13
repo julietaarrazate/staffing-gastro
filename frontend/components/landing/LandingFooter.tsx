@@ -4,6 +4,7 @@ import BancoDeNubes from "./Nubes";
 import CompartirLanding from "./CompartirLanding";
 import { InstagramIcon, LinkedInIcon, TikTokIcon, XIcon } from "./iconos";
 import { REDES, type Red } from "@/lib/redes";
+import { PALETA_LANDING } from "./paleta";
 
 const ICONO_RED: Record<Red["nombre"], typeof InstagramIcon> = {
   Instagram: InstagramIcon,
@@ -31,8 +32,16 @@ const ICONO_RED: Record<Red["nombre"], typeof InstagramIcon> = {
 export default function LandingFooter() {
   return (
     <footer className="landing-firma">
-      <BancoDeNubes id="landing-final" className="landing-firma-nubes" />
-      <Filete palabra="oído" tam="marca" className="landing-firma-palabra" />
+      {PALETA_LANDING === "tinta" ? (
+        // El isotipo escrito a mano (ADR-0036), en crema con el pin tomate.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src="/landing/isotipo-crema.webp" alt="" width={600} height={393} loading="lazy" className="landing-isotipo-pie" />
+      ) : (
+        <>
+          <BancoDeNubes id="landing-final" className="landing-firma-nubes" />
+          <Filete palabra="oído" tam="marca" className="landing-firma-palabra" />
+        </>
+      )}
       <div className="landing-pie-fila">
         <nav aria-label="Pie" className="flex flex-wrap justify-center gap-x-5 gap-y-1">
           {/* Un link directo para pasar la página (Julieta, 2026-11-18): acá,
