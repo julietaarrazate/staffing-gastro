@@ -2657,6 +2657,26 @@ body:has([data-landing]) main {
 .landing-pie-fila button {
   cursor: pointer;
 }
+/* Las redes: una fila de íconos de trazo debajo del ©, sin subrayado. */
+.landing-pie-redes {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.landing-pie-redes a {
+  justify-content: center;
+  min-width: 44px;
+  text-decoration: none;
+  opacity: 0.8;
+  transition: opacity 0.15s;
+}
+.landing-pie-redes a:hover,
+.landing-pie-redes a:focus-visible {
+  opacity: 1;
+}
 
 /* La marca en el encabezado: la misma letra del «oído» fileteado, plana y en
    azul hondo (2026-11-13; Shrikhand desde el 2026-11-17). El fileteado

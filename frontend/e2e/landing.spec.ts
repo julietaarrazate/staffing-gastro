@@ -123,8 +123,14 @@ test("las preguntas frecuentes también van como datos estructurados", async ({ 
   const visibles = await page.locator("#preguntas summary").allTextContents();
   expect(faq.mainEntity.map((q: { name: string }) => q.name)).toEqual(visibles.map((t) => t.trim()));
   const marca = datos.find((d) => d?.["@type"] === "Organization");
-  // La cuenta oficial de Instagram va declarada para los buscadores.
-  expect(marca.sameAs).toEqual(["https://www.instagram.com/oidoapp/"]);
+  // Las cuentas oficiales van declaradas para los buscadores; son las
+  // mismas del pie (`lib/redes.ts`).
+  expect(marca.sameAs).toEqual([
+    "https://www.instagram.com/oidoapp/",
+    "https://www.tiktok.com/@oidoapp",
+    "https://x.com/oidoapp",
+    "https://www.linkedin.com/company/oidoapp/",
+  ]);
   // Se abre sin JavaScript (details/summary).
   await page.getByText("¿Qué pasa si no viene?").click();
   await expect(page.getByText(/elegís a otra persona de las que se postularon/)).toBeVisible();
@@ -335,6 +341,33 @@ test("el pie tiene «Compartir»: abre el menú del teléfono con el link, o Wha
   const abierto = await page.evaluate(() => (window as unknown as { __abierto?: string }).__abierto);
   expect(abierto).toMatch(/^https:\/\/wa\.me\/\?text=/);
   expect(decodeURIComponent(abierto ?? "")).toMatch(/ https:\/\/www\.oido\.com\.ar$/);
+});
+
+test("el pie tiene las cuatro redes de Oído, con nombre para el lector y 44 px para el dedo", async ({ page }) => {
+  // Julieta, 2026-12-13: íconos chicos de un solo color debajo del ©. Son
+  // las mismas direcciones que los datos estructurados (`lib/redes.ts`).
+  await sinSesion(page);
+  await page.goto("/");
+  const redes = page.getByRole("list", { name: "Oído en redes" });
+  await redes.scrollIntoViewIfNeeded();
+  const links = redes.getByRole("link");
+  await expect(links).toHaveCount(4);
+  const esperadas = [
+    ["Oído en Instagram", "https://www.instagram.com/oidoapp/"],
+    ["Oído en TikTok", "https://www.tiktok.com/@oidoapp"],
+    ["Oído en X", "https://x.com/oidoapp"],
+    ["Oído en LinkedIn", "https://www.linkedin.com/company/oidoapp/"],
+  ];
+  for (const [i, [nombre, url]] of esperadas.entries()) {
+    const link = links.nth(i);
+    await expect(link).toHaveAccessibleName(nombre);
+    await expect(link).toHaveAttribute("href", url);
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", /noopener/);
+    const caja = await link.boundingBox();
+    expect(caja!.width).toBeGreaterThanOrEqual(44);
+    expect(caja!.height).toBeGreaterThanOrEqual(44);
+  }
 });
 
 test("con el tema oscuro elegido, la landing mantiene su paleta propia", async ({ page }) => {

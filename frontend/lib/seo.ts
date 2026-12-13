@@ -1,6 +1,7 @@
 import { SKILL_LABELS, type ShiftPublic } from "@/lib/types";
 import { buildShiftSummary } from "@/lib/shift-share";
 import { SITE_URL } from "@/lib/site";
+import { REDES } from "@/lib/redes";
 
 /**
  * Datos estructurados para buscadores y asistentes (etapa 6, SEO y GEO).
@@ -79,7 +80,7 @@ const DESCRIPCION_OIDO =
   "Es un nexo tecnológico: no es una agencia de empleo ni el empleador, cada turno lo acuerdan el comercio y la persona.";
 
 /** `Organization` de la portada: quién es Oído. Sólo datos ya públicos del
- *  sitio (logo, la cuenta oficial de Instagram); sin teléfono ni dirección. */
+ *  sitio (logo, las cuentas oficiales en redes); sin teléfono ni dirección. */
 export function organizacionOido(): Record<string, unknown> {
   return {
     "@context": "https://schema.org",
@@ -89,10 +90,10 @@ export function organizacionOido(): Record<string, unknown> {
     logo: `${SITE_URL}/icon-512.png`,
     description: DESCRIPCION_OIDO,
     areaServed: { "@type": "City", name: "Ciudad Autónoma de Buenos Aires" },
-    // Las cuentas oficiales de la marca: con esto un buscador sabe que esa
-    // cuenta y este sitio son lo mismo (Julieta, 2026-11-18). Si se suma otra
-    // red, va acá.
-    sameAs: ["https://www.instagram.com/oidoapp/"],
+    // Las cuentas oficiales de la marca: con esto un buscador sabe que esas
+    // cuentas y este sitio son lo mismo (Julieta, 2026-11-18). La lista vive
+    // en `lib/redes.ts`, la misma que usan los íconos del pie.
+    sameAs: REDES.map((r) => r.url),
   };
 }
 
