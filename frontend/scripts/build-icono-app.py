@@ -1,11 +1,18 @@
 """Arma los íconos de la app instalada con el isotipo nuevo (2026-12-13).
 
-El isotipo es «oído» escrito a mano, en crema, sobre azul tinta, con un pin
-tomate en lugar del punto de la «í» (lo armó Julieta; el original está en
-`docs/design-system/marca/isotipo-tinta-tomate.png`). Julieta: "quiero que la
-miniatura de la app se lea oído en el medio". Por eso acá se recorta la
-palabra (con el pin) a su caja, se centra y se agranda hasta llenar el ícono,
-sobre el mismo azul del original.
+El isotipo es «oído» escrito a mano con un pin en lugar del punto de la «í»
+(lo armó Julieta; el original, crema sobre azul tinta con el pin tomate, está
+en `docs/design-system/marca/isotipo-tinta-tomate.png`). Julieta: "quiero que
+la miniatura de la app se lea oído en el medio". Por eso acá se recorta la
+palabra (con el pin) a su caja, se centra y se agranda hasta llenar el ícono.
+
+Desde la tarde del mismo 2026-12-13 va **en blanco sobre tomate** (Julieta:
+"fondo tomate, el más oscuro, y la letra blanca"): el tomate de los botones
+de la landing, `#b8321c`, que con el blanco da 5,98:1. Es el único de los
+probados cuyo cuadrado se distingue en la pantalla de inicio tanto en modo
+claro como en oscuro (el azul tinta se perdía en oscuro). El pin también va
+blanco: tomate sobre tomate no se ve. La forma sale de la transparencia de
+`assets/og/isotipo-tinta.png`, que es la misma palabra ya separada del fondo.
 
 Sólo cambia el ícono de la app (pantalla de inicio, Apple, Android y la
 pestaña del navegador). Los SVG de `scripts/build-isotipo-oido.py` siguen
@@ -18,20 +25,25 @@ Necesita Pillow:
 Escribe en `public/`: `icon-192.png`, `icon-512.png`, `apple-icon.png`,
 `icon-maskable-512.png` (la palabra entera dentro del círculo central del
 80 %, que es lo que Android garantiza que no recorta) y `favicon.ico`
-(16, 32 y 48 px).
+(16, 32 y 48 px). Y en `assets/og/`, `isotipo-blanco.png`: la misma palabra
+en blanco, sin fondo, para la miniatura al compartir (`lib/og-brand.tsx`).
 """
 import math
 from pathlib import Path
 
-from PIL import Image, ImageChops
+from PIL import Image
 
 RAIZ = Path(__file__).resolve().parent.parent
 PUBLIC = RAIZ / "public"
-ORIGINAL = RAIZ.parent / "docs" / "design-system" / "marca" / "isotipo-tinta-tomate.png"
+OG = RAIZ / "assets" / "og"
+# La palabra con el pin ya separada del fondo (1200 × 795, con transparencia).
+ISOTIPO = OG / "isotipo-tinta.png"
 
-# El azul del original, medido en su fondo. Es también el `background_color`
-# del manifiesto (`app/manifest.ts`).
-TINTA = (20, 38, 138)
+# El fondo: el tomate de los botones de la landing, `#b8321c`. Es también el
+# `background_color` del manifiesto (`app/manifest.ts`) y el fondo de la
+# miniatura al compartir (`LIENZO` en `lib/og-brand.tsx`).
+TOMATE = (184, 50, 28)
+BLANCO = (255, 255, 255)
 
 # Cuánto se baja la palabra desde ahí, en fracción del lado del ícono: el palo
 # de la «d» y el pin pesan arriba, y con el cuerpo justo en el medio la palabra
@@ -41,12 +53,12 @@ BAJA = 0.04
 
 
 def palabra() -> tuple[Image.Image, Image.Image]:
-    """La palabra recortada a su caja, y su máscara (lo que no es fondo)."""
-    im = Image.open(ORIGINAL).convert("RGB")
-    fondo = Image.new("RGB", im.size, TINTA)
-    dif = ImageChops.difference(im, fondo).convert("L").point(lambda v: 255 if v > 30 else 0)
-    caja = dif.getbbox()
-    return im.crop(caja), dif.crop(caja)
+    """La forma de la palabra (su transparencia, con los bordes suaves)
+    recortada a su caja, y su máscara dura (lo que no es fondo)."""
+    alfa = Image.open(ISOTIPO).convert("RGBA").getchannel("A")
+    dura = alfa.point(lambda v: 255 if v > 30 else 0)
+    caja = dura.getbbox()
+    return alfa.crop(caja), dura.crop(caja)
 
 
 def centro_del_cuerpo(mascara: Image.Image) -> float:
@@ -84,8 +96,9 @@ def icono(lado: int, ancho_palabra: float, recorte: Image.Image, cy: float) -> I
     `BAJA`."""
     w = round(lado * ancho_palabra)
     h = round(w * recorte.height / recorte.width)
-    lienzo = Image.new("RGB", (lado, lado), TINTA)
-    lienzo.paste(recorte.resize((w, h), Image.LANCZOS), ((lado - w) // 2, round(lado / 2 - h * cy + lado * BAJA)))
+    lienzo = Image.new("RGB", (lado, lado), TOMATE)
+    forma = recorte.resize((w, h), Image.LANCZOS)
+    lienzo.paste(Image.new("RGB", (w, h), BLANCO), ((lado - w) // 2, round(lado / 2 - h * cy + lado * BAJA)), forma)
     return lienzo
 
 
@@ -113,6 +126,12 @@ def main() -> None:
     chicos[0].save(
         PUBLIC / "favicon.ico", format="ICO", sizes=[(48, 48), (32, 32), (16, 16)], append_images=chicos[1:]
     )
+    # La miniatura al compartir: la palabra entera en blanco, del mismo tamaño
+    # y con la misma transparencia que `isotipo-tinta.png`.
+    entera = Image.open(ISOTIPO).convert("RGBA")
+    blanca = Image.new("RGBA", entera.size, BLANCO + (0,))
+    blanca.putalpha(entera.getchannel("A"))
+    blanca.save(OG / "isotipo-blanco.png", optimize=True)
     print(f"cuerpo al {cy:.0%} del alto; grande {lleno:.0%}, maskable {min(lleno, seguro):.0%}, favicon {chico:.0%}")
 
 

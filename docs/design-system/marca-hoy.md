@@ -149,13 +149,17 @@ regla 3.)
    (`isotipo-oi*`) quedan de archivo.
    **El ícono de la app instalada cambió el 2026-12-13** (Julieta: "quiero
    que la miniatura de la app se lea oído en el medio, el nuevo"): «oído»
-   escrito a mano en crema `#FCF5EA` sobre **azul tinta** `#14268A`, con un
-   **pin tomate** `#D84020` en lugar del punto de la «í». El original es
-   [`marca/isotipo-tinta-tomate.png`](./marca/isotipo-tinta-tomate.png) y
+   escrito a mano, con un pin en lugar del punto de la «í», **en blanco sobre
+   tomate** `#B8321C` (el tomate de los botones de la landing; Julieta, esa
+   tarde: "fondo tomate, el más oscuro, y la letra blanca"). Esa mañana fue
+   crema `#FCF5EA` sobre azul tinta `#14268A` con el pin tomate, que es como
+   está el original,
+   [`marca/isotipo-tinta-tomate.png`](./marca/isotipo-tinta-tomate.png).
    `python3 frontend/scripts/build-icono-app.py` (con Pillow) escribe
    `icon-192.png`, `icon-512.png`, `apple-icon.png`, `icon-maskable-512.png`
-   y `favicon.ico`, con la palabra recortada, centrada y agrandada; el
-   `background_color` del manifiesto pasó al azul tinta. **Sólo el ícono**:
+   y `favicon.ico`, con la palabra recortada, centrada y agrandada, y el
+   isotipo blanco de la miniatura al compartir; el `background_color` del
+   manifiesto va en el mismo tomate. **Sólo el ícono**:
    adentro de la app, la landing y los mails siguen con lo de arriba, y
    `build-icons.mjs` ya no se corre para esos cinco archivos (los pisaría con
    el isotipo anterior). Si la marca grande también cambia, se decide aparte.
@@ -234,9 +238,10 @@ Detalle: [`typography.md`](./typography.md).
 
 La comanda impresa con la cinta «¡Oído!», el mapa «va en camino» sobre
 Palermo dibujado y la rueda de fotos del inicio. La miniatura al compartir
-lleva desde el 2026-12-13 el isotipo escrito a mano (crema con el pin tomate)
-sobre azul tinta, con el tagline en crema y el «ya.» subrayado en tomate
-(`lib/og-brand.tsx`); del 2026-11-29 al 2026-12-13 fue el isotipo geométrico
+lleva desde el 2026-12-13 el isotipo escrito a mano en blanco sobre el
+mismo tomate del ícono de la app, con el tagline en blanco y el «ya.»
+subrayado (`lib/og-brand.tsx`; esa mañana, crema con el pin tomate sobre azul
+tinta); del 2026-11-29 al 2026-12-13 fue el isotipo geométrico
 sobre el cielo. La pantalla de bienvenida (el filete sobre el cielo al abrir)
 ya no existe desde el 2026-12-13.
 
