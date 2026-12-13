@@ -188,7 +188,7 @@ devuelve `BLOCKED`).
   `preview_urls` es otra cosa: maneja las direcciones por versión
   (`<versión>-oido-frontend…`), que Cloudflare desaconseja para probar PRs.
   Prendidas por Julieta el 2026-12-12.
-- **Qué anda y qué no:** la landing, la splash, los términos y cualquier
+- **Qué anda y qué no:** la landing, los términos y cualquier
   pantalla que no pida datos al servidor. **El login no anda** (la dirección
   no está en `CORS_ORIGINS`, ni en Turnstile, ni en Google OAuth). Para
   sumarlo hace falta aceptar las direcciones de vista previa en esos tres

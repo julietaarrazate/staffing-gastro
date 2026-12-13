@@ -22,10 +22,18 @@ vieja después del cambio de la landing a la paleta «tinta» (ADR-0036).
   (`OG_ISOTIPO`) y `assets/og/README.md` lo registran. El texto sigue en Inter
   porque satori necesita el archivo TTF.
 
-**Por qué así:** la bienvenida cubría también la comprobación de la sesión
-(«Verificando tu sesión…»), pero cada pantalla de la app ya muestra su propia
-carga cuando se entra sin pasar por ella (lo que pasaba desde la segunda
-visita de cada sesión), así que no hacía falta reemplazarla. El tomate como
+- **La portada con sesión guardada:** la bienvenida tapaba la comprobación de
+  la sesión al abrir "/". Sin ella, quien ya tiene cuenta veía la landing con
+  «Ingresar» hasta que contestaba el servidor (con Render dormido, varios
+  segundos; lo encontró la revisión). Ahora `LandingGate` muestra «Abriendo tu
+  cuenta…» mientras se verifica, si el navegador tiene la marca de sesión
+  (`haySesionGuardada()` en `lib/auth-context.tsx`). Prueba nueva en
+  `e2e/landing.spec.ts`. Docs con la bienvenida o `MOTION_BRAND` al día
+  (`MAPA_DEL_CODIGO`, `DESIGN_TOKENS`, `BUGS`, `DEPLOY`, `color-system`).
+
+**Por qué así:** fuera de "/", cada pantalla de la app ya muestra su propia
+carga cuando se entra sin pasar por la bienvenida (lo que pasaba desde la
+segunda visita de cada sesión), así que no hacía falta reemplazarla. El tomate como
 letra sobre el azul no se lee, por eso el «ya.» va crema con el subrayado
 tomate, como en el título de la landing.
 

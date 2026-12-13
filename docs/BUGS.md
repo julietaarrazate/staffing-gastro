@@ -88,8 +88,9 @@ app quedaba esperando para siempre y la pantalla splash nunca resolvía a login 
 - **Fix:** `frontend/lib/api.ts` agrega `timeoutMs` opcional vía `AbortController` (el chequeo de
   sesión al abrir la app lo pasa explícitamente) + `NetworkError` como clase distinta de
   `ApiError`: un timeout/fallo de red degrada a "deslogueado" en vez de tratarse como sesión
-  inválida o colgar la UI. `SplashScreen` además tiene un tope duro de 6s para nunca quedar
-  pegado en el logo.
+  inválida o colgar la UI. `SplashScreen` además tenía un tope duro de 6s para nunca quedar
+  pegado en el logo. (La splash se sacó el 2026-12-13; la espera de la sesión en "/" la cubre
+  ahora `LandingGate` con «Abriendo tu cuenta…».)
 
 **Cómo evitarlo:** cualquier `fetch` que pueda pegarle a un backend recién despertado (Render free
 tier) necesita un timeout explícito y un tipo de error distinguible ("no respondió" vs. "respondió

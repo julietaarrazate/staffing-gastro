@@ -136,7 +136,7 @@ Escala modular 1.25: `12 · 14 · 16 · 20 · 25 · 31 · 39 · 49`.
 
 `ART_DIRECTION` §13.3 especifica estos valores. Viven como CSS custom
 properties en `globals.css` **y**, duplicados como números, en
-`frontend/lib/motion.ts` (`MOTION_UI`/`MOTION_BRAND`/`MOTION_EASE`/
+`frontend/lib/motion.ts` (`MOTION_UI`/`MOTION_EASE`/
 `MOTION_PRESS_SCALE`) — Framer Motion no puede leer una CSS var dentro de su
 prop `transition`, así que hace falta la versión JS. Si cambia un valor,
 cambia en los dos lugares.
@@ -153,7 +153,8 @@ cambia en los dos lugares.
 
 **Migrados a los tokens (2026-08-11):** `EmptyState`, `GuidedTour`,
 `SwipeDeck` (dismiss) → `MOTION_UI`; `Reveal`, `SplashScreen` (logo/título/
-subtítulo) → `MOTION_BRAND`. **Sin migrar a propósito:** las springs de tap
+subtítulo) → `MOTION_BRAND`. (La splash se sacó el 2026-12-13 y con ella
+`MOTION_BRAND`, que nadie más usaba; `--motion-brand` queda en CSS.) **Sin migrar a propósito:** las springs de tap
 (`Button` y similares — sistema de animación distinto, sin token propio) y
 el `markerPop`/pulsos infinitos del mapa (efectos con rebote deliberado o en
 bucle, fuera de la regla "sin rebote" de la UI general).

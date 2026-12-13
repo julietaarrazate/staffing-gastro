@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { blockExternalHosts, setTheme, skipSplash } from "./mocks";
+import { blockExternalHosts, injectSession, setTheme, skipSplash } from "./mocks";
 
 /**
  * La landing (components/landing/, "cielo" desde el 2026-10-18). Lo que se
@@ -514,4 +514,26 @@ test("a 320 px, las tres caras de «Para trabajar» quedan dentro de su panel", 
     expect(c.x).toBeGreaterThanOrEqual(caja.x);
     expect(c.x + c.width).toBeLessThanOrEqual(caja.x + caja.width);
   }
+});
+
+test("con una sesión guardada, mientras se verifica no se ve la landing de visitante", async ({ page }) => {
+  // Hasta el 2026-12-13 la pantalla de bienvenida tapaba esta espera; sin
+  // ella, quien ya tiene cuenta veía «Ingresar» hasta que contestaba el
+  // servidor (con Render dormido, varios segundos).
+  await blockExternalHosts(page);
+  await injectSession(page);
+  let soltar!: () => void;
+  const contesta = new Promise<void>((r) => (soltar = r));
+  await page.route("**/api/v1/auth/me", async (route) => {
+    await contesta;
+    await route.fulfill({ status: 401, contentType: "application/json", body: "{}" });
+  });
+  await page.route("**/api/v1/auth/refresh", async (route) => {
+    await contesta;
+    await route.fulfill({ status: 401, contentType: "application/json", body: "{}" });
+  });
+  await page.goto("/");
+  await expect(page.getByText("Abriendo tu cuenta…")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Ingresar" })).toHaveCount(0);
+  soltar();
 });
