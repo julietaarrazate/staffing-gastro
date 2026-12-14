@@ -1,4 +1,4 @@
-# La landing en la compu: las secciones van al menú del costado (#PR)
+# La landing en la compu: las secciones van al menú del costado (#858)
 
 **Pedido:** Abril, 2026-12-14. Mirando la landing en la compu: «queda rara esa
 barra blanca, queda mejor como menú al costado, como en el celular».
