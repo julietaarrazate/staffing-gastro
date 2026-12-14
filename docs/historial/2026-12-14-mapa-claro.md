@@ -1,4 +1,4 @@
-# El mapa en la versión clara: gris claro, calles blancas, plazas verdes (#PR)
+# El mapa en la versión clara: gris claro, calles blancas, plazas verdes (#861)
 
 **Pedido:** Abril, 2026-12-14, con una captura de referencia: «el mapa en
 versión clara que sea este color, este estilo» (el mapa claro de siempre de un
