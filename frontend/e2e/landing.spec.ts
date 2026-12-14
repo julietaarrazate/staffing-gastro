@@ -127,7 +127,9 @@ test("el encabezado lleva a la sección de quien trabaja y ahí el botón fuerte
   await expect(header.getByRole("link", { name: "Necesito personal" })).toHaveAttribute("href", "/register?rol=comercio");
   const trabajar = header.getByRole("link", { name: "Quiero trabajar" });
   await expect(trabajar).toHaveAttribute("href", "/register?rol=trabajador");
-  await header.getByRole("link", { name: "Para trabajar" }).click();
+  // Las secciones van en el menú, igual que en el celular.
+  await header.getByRole("button", { name: "Abrir menú" }).click();
+  await page.getByRole("dialog", { name: "Menú" }).getByRole("link", { name: "Para trabajar" }).click();
   await expect(page).toHaveURL(/#trabajar$/);
   await expect(page.getByRole("heading", { level: 2, name: /Turnos cerca tuyo/ })).toBeInViewport();
   // El foco del teclado va a la sección, no se queda en el encabezado.
@@ -138,6 +140,39 @@ test("el encabezado lleva a la sección de quien trabaja y ahí el botón fuerte
     "href",
     "/register?rol=trabajador"
   );
+});
+
+test("en la compu el menú entra por el costado: las secciones adentro, la página atrás y el velo lo cierra", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await sinSesion(page);
+  await page.goto("/");
+  const header = page.locator("header");
+  // Arriba quedan el «oído», los tres enlaces y el botón del menú; las secciones no.
+  await expect(header.getByRole("link", { name: "Cómo funciona" })).toHaveCount(0);
+  const abrir = header.getByRole("button", { name: "Abrir menú" });
+  await abrir.click();
+  const menu = page.getByRole("dialog", { name: "Menú" });
+  await expect(menu.getByRole("link")).toHaveText([
+    "Cómo funciona",
+    "Para trabajar",
+    "Precios",
+    "Preguntas",
+    "Necesito personal",
+    "Quiero trabajar",
+    "Ya tengo cuenta: ingresar",
+  ]);
+  // Es un panel pegado al borde derecho, no la pantalla entera.
+  const panel = menu.locator("> div");
+  await expect.poll(async () => Math.round((await panel.boundingBox())!.x + (await panel.boundingBox())!.width)).toBe(1280);
+  expect((await panel.boundingBox())!.width).toBeLessThan(480);
+  // Con el menú abierto los enlaces de arriba se guardan: están adentro del panel.
+  await expect(header.getByRole("link", { name: "Ingresar" })).toBeHidden();
+  await expect(page.locator("#contenido")).toHaveAttribute("inert", "");
+  // Tocar el velo, fuera del panel, lo cierra.
+  await page.mouse.click(300, 500);
+  await expect(abrir).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("#contenido")).not.toHaveAttribute("inert", "");
+  await expect(header.getByRole("link", { name: "Ingresar" })).toBeVisible();
 });
 
 test("la comanda del inicio se escribe sola, se imprime y recibe el sello", async ({ page }) => {
