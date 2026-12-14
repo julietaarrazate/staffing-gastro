@@ -34,9 +34,10 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   landing ([ADR-0038](./adr/ADR-0038-acceso-pase.md),
   [historial](./historial/2026-12-14-acceso-pase.md)). **Segundo paso (2026-12-14):** todo
   el adentro de la app, de una vez ([ADR-0039](./adr/ADR-0039-adentro-pase.md),
-  [historial](./historial/2026-12-14-adentro-pase.md)). **Lo que sigue:** los mails
-  (bienvenida, recuperar contraseña, confirmar email) y un repaso pantalla por pantalla de
-  lo que la revisión dejó fuera (acciones repetidas en el panel, huecos en la compu, botones
+  [historial](./historial/2026-12-14-adentro-pase.md)). **Tercer paso (2026-12-14):** los
+  nueve mails, con el encabezado negro, el «oído» escrito a mano y el botón tomate
+  ([historial](./historial/2026-12-14-mails-pase.md)). **Lo que sigue:** un repaso pantalla
+  por pantalla de lo que la revisión dejó fuera (acciones repetidas en el panel, huecos en la compu, botones
   de texto de menos de 44 px).
   **Pedido de revisión para Abril (Julieta, 2026-12-13), después de la landing «Pase»:**
   1. ✅ **SEO y GEO** (hecho, [historial](./historial/2026-12-13-seo-geo-pase.md)): título y descripción de la home (`frontend/app/page.tsx`, `layout.tsx`)
@@ -135,9 +136,9 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   el ensayo general automático y las páginas de contenido de SEO (ver el
   tablero).
   4. Piezas de redes/campañas/videos con la marca vigente
-     (`design-system/marca-hoy.md`); la landing queda como está. Los mails ya
-     la llevan desde el 2026-11-28
-     ([historial](./historial/2026-11-28-mails-con-la-marca-vigente.md)); falta
+     (`design-system/marca-hoy.md`); la landing queda como está. Los mails
+     llevan la estética «Pase» desde el 2026-12-14
+     ([historial](./historial/2026-12-14-mails-pase.md)); falta
      mirarlos en una casilla real de Gmail y de Outlook. Sus textos ya tienen
      la voz de la app (2026-11-28, [voz](./design-system/voz.md)); queda por
      decidir, con captura a la vista, si la cinta «¡Oído!» va también al

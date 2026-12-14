@@ -27,6 +27,13 @@ Escribe en `public/`: `icon-192.png`, `icon-512.png`, `apple-icon.png`,
 80 %, que es lo que Android garantiza que no recorta) y `favicon.ico`
 (16, 32 y 48 px). Y en `assets/og/`, `isotipo-blanco.png`: la misma palabra
 en blanco, sin fondo, para la miniatura al compartir (`lib/og-brand.tsx`).
+
+Desde el 2026-12-14 escribe además las dos imágenes de los mails con la
+estética «Pase», en `public/mail/`: `isotipo-blanco.png` (la palabra en
+blanco, para el encabezado negro) e `isotipo-tinta.png` (en negro, para el
+pie), recortadas a su caja y al triple de lo que se muestran. `oido.png` y
+`pinche.png`, que escribe `build-icons.mjs`, quedan como estaban: los piden
+los mails que ya se mandaron.
 """
 import math
 from pathlib import Path
@@ -44,6 +51,11 @@ ISOTIPO = OG / "isotipo-tinta.png"
 # miniatura al compartir (`LIENZO` en `lib/og-brand.tsx`).
 TOMATE = (184, 50, 28)
 BLANCO = (255, 255, 255)
+# La tinta de los mails y de la app: `#0a0a0a`.
+TINTA = (10, 10, 10)
+# Alto, en px, al que se guardan las dos palabras de los mails: el triple de
+# lo más grande que se muestran (52 px en el encabezado).
+ALTO_MAIL = 156
 
 # Cuánto se baja la palabra desde ahí, en fracción del lado del ícono: el palo
 # de la «d» y el pin pesan arriba, y con el cuerpo justo en el medio la palabra
@@ -132,6 +144,12 @@ def main() -> None:
     blanca = Image.new("RGBA", entera.size, BLANCO + (0,))
     blanca.putalpha(entera.getchannel("A"))
     blanca.save(OG / "isotipo-blanco.png", optimize=True)
+    # Los mails: la palabra recortada, en blanco y en tinta.
+    forma = recorte.resize((round(ALTO_MAIL * recorte.width / recorte.height), ALTO_MAIL), Image.LANCZOS)
+    for nombre, color in (("isotipo-blanco.png", BLANCO), ("isotipo-tinta.png", TINTA)):
+        imagen = Image.new("RGBA", forma.size, color + (0,))
+        imagen.putalpha(forma)
+        imagen.save(PUBLIC / "mail" / nombre, optimize=True)
     print(f"cuerpo al {cy:.0%} del alto; grande {lleno:.0%}, maskable {min(lleno, seguro):.0%}, favicon {chico:.0%}")
 
 
