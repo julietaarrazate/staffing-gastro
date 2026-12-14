@@ -1,4 +1,4 @@
-# El «oído» de la app: tomate en la versión clara, blanco en la oscura (#PR)
+# El «oído» de la app: tomate en la versión clara, blanco en la oscura (#859)
 
 **Pedido:** Abril, 2026-12-14, después de pasar la app al «oído» escrito a
 mano (#857). Preguntó cómo quedaría en tomate en la versión clara; le mostré
