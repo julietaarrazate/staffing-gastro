@@ -98,13 +98,13 @@ for (const ancho of [1440, 1920]) {
   }
 }
 
-test("a 390 sigue como hoy: sin barra, el cielo con el «oído» y la hoja debajo, sin la tarjeta de Oído", async ({ page }) => {
+test("a 390 sigue como hoy: sin barra, la cabecera con el «oído» y la hoja debajo, sin la tarjeta de Oído", async ({ page }) => {
   await abrir(page, 390, "/login");
   await expect(page.locator("header")).toHaveCount(0);
   await expect(page.locator(".acceso-lateral")).toBeHidden();
-  const cielo = (await page.locator(".acceso > .app-cielo").boundingBox())!;
+  const cielo = (await page.locator(".acceso > .acceso-pase-arriba").boundingBox())!;
   const hoja = (await page.locator(".acceso > .acceso-hoja").boundingBox())!;
   expect(hoja.y).toBeGreaterThan(cielo.y + cielo.height - 40);
-  expect(await page.locator(".acceso > .app-cielo").evaluate((el) => getComputedStyle(el).display)).not.toBe("contents");
+  expect(await page.locator(".acceso > .acceso-pase-arriba").evaluate((el) => getComputedStyle(el).display)).not.toBe("contents");
   await sinScrollLateral(page);
 });
