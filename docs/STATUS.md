@@ -47,8 +47,10 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   turno de la semana pasada que todavía pide algo se ve hoy, la tabla de Métricas en el
   celular, «Chats» lista el chat apenas hay alguien elegido, las reseñas en la página pública
   del comercio, email e identidad por separado en la ficha de admin, y tres textos. **Queda
-  abierto:** un comercio que escribe `/map`, `/profile` sin sesión, el contador de «Mi plan»
-  y el «oído» de tres maneras.
+  abierto:** un comercio que escribe `/map`, `/profile` sin sesión y el contador de «Mi plan».
+  La barra y los encabezados de la app ya llevan el «oído» escrito a mano
+  ([historial](./historial/2026-12-14-oido-firma-en-la-app.md)); la silueta de los vacíos y
+  los avisos sigue siendo la geométrica.
   **Pedido de revisión para Abril (Julieta, 2026-12-13), después de la landing «Pase»:**
   1. ✅ **SEO y GEO** (hecho, [historial](./historial/2026-12-13-seo-geo-pase.md)): título y descripción de la home (`frontend/app/page.tsx`, `layout.tsx`)
      alineados con la landing nueva; datos estructurados (`frontend/lib/seo.ts`: logo tomate,

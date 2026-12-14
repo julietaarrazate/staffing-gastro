@@ -12,10 +12,12 @@
  *   (`public/logo-mark.svg`), es el de la app en el celular
  *   (`scripts/build-icons.mjs`). Los vectores los escribe
  *   `scripts/build-isotipo-oido.py`.
- * - `Logo` (default): la palabra «oído» en Shrikhand, la letra de la marca:
- *   plana en azul hondo (celeste en oscuro), como el encabezado de la landing.
- *   Sobre el cielo (`sobreCielo`, desde el 2026-11-28) va en crema con borde y
- *   relieve azul hondo (`.marca-crema`). Sin la palabra, el ícono chico.
+ * - `Logo` (default): el «oído» escrito a mano, con el pin en lugar del punto
+ *   de la «í»: el mismo de la landing, las pantallas de acceso, los mails y el
+ *   ícono de la app (desde el 2026-12-14; antes, la palabra en Shrikhand). Es
+ *   una silueta (`public/landing/isotipo-crema.webp`) teñida del color de la
+ *   letra: tinta sobre lo claro y blanco sobre lo negro (`sobreCielo` y las
+ *   barras negras). Sin la palabra, el ícono chico.
  */
 export function LogoGlyph({ size = 28, color = "#fff" }: { size?: number; color?: string }) {
   // Por debajo de 24 px la palabra entera no se lee: va la «o» sola con su cinta.
@@ -52,6 +54,9 @@ export function LogoMark({ size = 28 }: { size?: number }) {
   return <img src="/logo-mark-chico.svg" width={size} height={size} alt="Oído" />;
 }
 
+/** La silueta del «oído» escrito a mano (600 × 393). */
+const FIRMA = "url(/landing/isotipo-crema.webp) center / contain no-repeat";
+
 export default function Logo({
   size = 28,
   withWordmark = true,
@@ -59,19 +64,29 @@ export default function Logo({
 }: {
   size?: number;
   withWordmark?: boolean;
-  /** Sobre el cielo de una pantalla: la letra crema con borde azul hondo
-   *  (`.marca-crema`) en vez del azul hondo plano. */
+  /** Sobre el cielo de una pantalla (negro): la firma va en blanco
+   *  (`.marca-firma-cielo`) en vez de la tinta. */
   sobreCielo?: boolean;
 }) {
   if (!withWordmark) return <LogoMark size={size} />;
+  // La firma es más alta que ancha comparada con la palabra de antes: se
+  // dibuja a 1,45 veces `size` para que se lea, y los márgenes negativos dejan
+  // su caja en `size`, así la barra y el cielo no cambian de alto.
+  const alto = Math.round(size * 1.45);
+  const sobra = (alto - size) / 2;
   return (
     <span
       role="img"
       aria-label="Oído"
-      className={`inline-block font-oido leading-none ${sobreCielo ? "marca-crema" : "text-primary-text"}`}
-      style={{ fontSize: Math.round(size * 0.93), paddingTop: Math.round(size * 0.08) }}
-    >
-      oído
-    </span>
+      className={`marca-firma inline-block flex-none align-middle ${sobreCielo ? "marca-firma-cielo" : "text-primary-text"}`}
+      style={{
+        height: alto,
+        aspectRatio: "600 / 393",
+        marginBlock: -sobra,
+        backgroundColor: "currentColor",
+        mask: FIRMA,
+        WebkitMask: FIRMA,
+      }}
+    />
   );
 }
