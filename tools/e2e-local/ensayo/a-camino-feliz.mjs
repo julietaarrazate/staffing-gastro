@@ -18,7 +18,7 @@ export async function correr(ctx) {
 
   await ctx.paso("UI · El comercio se registra por /register con los términos aceptados", async () => {
     await p.goto("/register");
-    await p.getByRole("button", { name: "Soy comercio" }).click();
+    await p.getByRole("button", { name: "Necesito personal" }).click();
     await p.locator('input[name="name"]').fill("Dueño Ensayo A");
     await p.locator('input[name="bday"]').fill("1988-05-12");
     await p.locator('input[name="email"]').fill(emailCom);
