@@ -86,7 +86,7 @@ function AuthLinksConVuelta() {
   return <AuthLinks next={next} />;
 }
 
-/** Las pantallas de acceso con la dirección suave (`components/acceso/PantallaAcceso.tsx`). */
+/** Las pantallas de acceso (`components/acceso/pase/PantallaAccesoPase.tsx`). */
 function esPantallaDeAcceso(pathname: string) {
   return ["/login", "/register", "/recuperar", "/restablecer", "/verificar-email"].includes(pathname);
 }
@@ -123,10 +123,11 @@ export default function Navbar() {
   // En la compu (ADR-0033, 2026-12-08) lleva la barra con sólo el logo; en el
   // celular y la tablet no hay encabezado.
   if (pathname === "/bienvenida") return esCompu ? <BarraVisitante soloCompu soloLogo /> : null;
-  // El ingreso y sus pantallas hermanas llevan el «oído» en su propio cielo:
-  // sin sesión no hay encabezado en el celular ni en la tablet (con sesión, el
-  // de siempre); en la compu, la barra de quien no inició sesión.
-  if (!user && esPantallaDeAcceso(pathname)) return esCompu ? <BarraVisitante soloCompu /> : null;
+  // El ingreso y sus pantallas hermanas traen lo suyo (ADR-0038): el «oído»
+  // arriba de la pantalla en el celular y la tablet, y su propia barra negra
+  // en la compu (`components/acceso/pase/BarraAccesoPase.tsx`). Sin sesión
+  // acá no va ningún encabezado; con sesión, el de siempre.
+  if (!user && esPantallaDeAcceso(pathname)) return null;
   // La landing (visitante sin sesión) lleva su propio encabezado
   // (components/landing/LandingHeader.tsx). Con sesión, "/" redirige a la home del rol y este header sigue apareciendo.
   // Con una sesión guardada que todavía no se pudo confirmar tampoco va la de

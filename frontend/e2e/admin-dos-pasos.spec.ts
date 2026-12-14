@@ -51,8 +51,8 @@ async function mockRestOfApi(page: Page) {
 
 async function fillLogin(page: Page) {
   await page.goto("/login");
-  await page.getByPlaceholder("Email").fill(ADMIN.email);
-  await page.getByPlaceholder("Contraseña").fill("una-contraseña-larga");
+  await page.getByLabel("Email", { exact: true }).fill(ADMIN.email);
+  await page.getByLabel("Contraseña", { exact: true }).fill("una-contraseña-larga");
   await page.getByRole("button", { name: "Ingresar" }).click();
 }
 
@@ -152,7 +152,7 @@ test.describe("login de la admin con la verificación activa", () => {
     await page.getByLabel("Código de la app").fill("246810");
     await page.getByRole("button", { name: "Verificar" }).click();
     await expect(page.getByText("El ingreso venció. Volvé a poner tu contraseña.")).toBeVisible();
-    await expect(page.getByPlaceholder("Contraseña")).toHaveValue("");
+    await expect(page.getByLabel("Contraseña", { exact: true })).toHaveValue("");
   });
 });
 

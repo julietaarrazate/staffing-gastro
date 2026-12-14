@@ -8,7 +8,7 @@ import { destinoTrasIngreso } from "@/lib/perfil-faltante";
 import { ApiError } from "@/lib/api";
 import GoogleAuthButton from "@/components/GoogleAuthButton";
 import { Button, TextField } from "@/components/ui";
-import PantallaAcceso from "@/components/acceso/PantallaAcceso";
+import PantallaAcceso from "@/components/acceso/pase/PantallaAccesoPase";
 import AceptoTerminos from "@/components/acceso/AceptoTerminos";
 import TurnstileWidget, { TurnstileTemprano } from "@/components/TurnstileWidget";
 import { TURNSTILE_SITE_KEY } from "@/lib/turnstile";
@@ -22,8 +22,8 @@ import { EDAD_MINIMA, motivoFechaNacimiento, nacimientoMasReciente } from "@/lib
 type Role = "worker" | "employer";
 
 const ROLES: { value: Role; label: string }[] = [
-  { value: "worker", label: "Soy trabajador/a" },
-  { value: "employer", label: "Soy comercio" },
+  { value: "worker", label: "Quiero trabajar" },
+  { value: "employer", label: "Necesito personal" },
 ];
 
 /** `?rol=comercio|trabajador` en la URL preselecciona la pestaña — lo usan
@@ -123,8 +123,8 @@ function RegisterForm() {
 
   return (
     <PantallaAcceso titulo="Crear cuenta" columnas="7-5" bajada="Dejá tu perfil listo. Te avisamos el día del arranque.">
-      {/* El rol: dos teclas suaves; la elegida va en azul hondo (el ámbar es de
-          «Crear cuenta»). */}
+      {/* El rol: dos teclas con los nombres de los botones de la landing; la
+          elegida va llena (el tomate es de «Crear cuenta»). */}
       {preguntaElRol && (
         <p id="registro-rol" className="mb-3 text-base font-semibold text-ink">
           ¿Cómo vas a usar Oído?
@@ -154,7 +154,6 @@ function RegisterForm() {
               autoComplete="name"
               value={fullName}
               onChange={setFullName}
-              placeholder="Nombre completo"
               required
               maxLength={LIMITES.nombre}
             />
@@ -184,21 +183,24 @@ function RegisterForm() {
               label="Email"
               value={email}
               onChange={setEmail}
-              placeholder="Email"
+              placeholder="tu@email.com"
               required
             />
-            <TextField
-              type="password"
-              name="new-password"
-              autoComplete="new-password"
-              label="Contraseña"
-              value={password}
-              onChange={setPassword}
-              placeholder="Contraseña (mín. 8 caracteres)"
-              required
-              minLength={LIMITES.contrasenaMin}
-              maxLength={LIMITES.contrasenaMax}
-            />
+            <div>
+              <TextField
+                type="password"
+                name="new-password"
+                autoComplete="new-password"
+                label="Contraseña"
+                value={password}
+                onChange={setPassword}
+                required
+                minLength={LIMITES.contrasenaMin}
+                maxLength={LIMITES.contrasenaMax}
+              />
+              {/* El requisito, fijo debajo: en el texto de ejemplo se iba al escribir. */}
+              <p className="mt-1.5 text-xs text-ink-soft">Mínimo {LIMITES.contrasenaMin} caracteres.</p>
+            </div>
             <AceptoTerminos checked={acceptedTerms} onChange={setAcceptedTerms} />
             {error && (
               <p role="alert" className="text-sm text-danger-text">

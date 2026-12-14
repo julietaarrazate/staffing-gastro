@@ -158,6 +158,44 @@ test("la comanda del inicio se escribe sola, se imprime y recibe el sello", asyn
   await expect(figura.locator(".pase-sello")).toHaveCSS("opacity", "1", { timeout: 15_000 });
 });
 
+test("en el celular, «mozo» dura lo mismo que los demás puestos del título: no espera a la comanda", async ({ page }) => {
+  await sinSesion(page);
+  await page.goto("/");
+  const puesto = page.locator("h1 .pase-mezcla");
+  await expect(puesto).toHaveAttribute("data-texto", "mozo");
+  // Antes «mozo» quedaba quieto más que los demás y el título se leía como
+  // fijo (Abril, 2026-12-13). En el celular la comanda va más abajo: no hay
+  // nada que esperar.
+  await expect(puesto).toHaveAttribute("data-texto", "bartender", { timeout: 6500 });
+  const desde = Date.now();
+  await expect(puesto).toHaveAttribute("data-texto", "bachero", { timeout: 6500 });
+  expect(Date.now() - desde).toBeLessThan(4500);
+});
+
+test("en la compu, el título acompaña a la comanda de al lado: «mozo» cambia recién después del sello", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await sinSesion(page);
+  await page.goto("/");
+  // Qué pasa primero: ¿cae el sello o el título pasa al puesto siguiente?
+  const primero = await page.evaluate(
+    () =>
+      new Promise<string>((resolver) => {
+        const puesto = document.querySelector("h1 .pase-mezcla");
+        const sello = document.querySelector("#inicio .pase-sello");
+        const mirar = () => {
+          if (!puesto || !sello) return resolver("falta una pieza");
+          if (Number(getComputedStyle(sello).opacity) > 0) return resolver("sello");
+          if (puesto.getAttribute("data-texto") === "bartender") return resolver("título");
+          requestAnimationFrame(mirar);
+        };
+        mirar();
+      })
+  );
+  expect(primero).toBe("sello");
+  // Y después del sello sigue la vuelta.
+  await expect(page.locator("h1 .pase-mezcla")).toHaveAttribute("data-texto", "bartender", { timeout: 6500 });
+});
+
 test("en el celular la comanda va aparte, con su título, y se imprime al llegar a ella", async ({ page }) => {
   await sinSesion(page);
   await page.goto("/");

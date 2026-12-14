@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { api, isRateLimited, RATE_LIMITED_MESSAGE } from "@/lib/api";
 import { Button, TextField } from "@/components/ui";
-import PantallaAcceso from "@/components/acceso/PantallaAcceso";
+import PantallaAcceso from "@/components/acceso/pase/PantallaAccesoPase";
 import { useAuth } from "@/lib/auth-context";
 import { homeDelRol } from "@/lib/home-del-rol";
 
@@ -94,7 +94,7 @@ function VerificarEmailContent() {
                 type="email"
                 label="Email"
                 required
-                placeholder="Email"
+                placeholder="tu@email.com"
                 value={resendEmail}
                 onChange={setResendEmail}
               />

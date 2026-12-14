@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { api, isRateLimited, RATE_LIMITED_MESSAGE } from "@/lib/api";
 import { Button, TextField } from "@/components/ui";
-import PantallaAcceso from "@/components/acceso/PantallaAcceso";
+import PantallaAcceso from "@/components/acceso/pase/PantallaAccesoPase";
 
 // Mensaje anti-enumeración: siempre el mismo, exista o no el email (no
 // revela si hay o no una cuenta con ese mail). El backend responde 202
@@ -53,7 +53,7 @@ export default function RecuperarPage() {
             autoComplete="email"
             label="Email"
             required
-            placeholder="Email"
+            placeholder="tu@email.com"
             value={email}
             onChange={setEmail}
           />

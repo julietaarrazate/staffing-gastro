@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { NecesitoPersonal, QuieroTrabajar } from "./Botones";
 import Comandera from "./Comandera";
 import PuestoQueCambia from "./PuestoQueCambia";
@@ -25,6 +25,8 @@ const entra = (segundos: number) => ({ "--t": `${segundos}s` }) as React.CSSProp
  */
 export default function Inicio() {
   const [abierta, setAbierta] = useState(false);
+  const [sellada, setSellada] = useState(false);
+  const alSellar = useCallback(() => setSellada(true), []);
   const { ref, enVista } = useEnVista<HTMLElement>(0.2);
 
   useEffect(() => {
@@ -51,7 +53,7 @@ export default function Inicio() {
               Encontrá tu{" "}
               <br />
               <span className="sr-only">{PUESTOS.slice(0, 4).join(", ")} o {PUESTOS[4]}</span>
-              <PuestoQueCambia />
+              <PuestoQueCambia comandaALaVista={enVista} comandaSellada={sellada} />
             </h1>
             <div className="mt-auto flex w-full flex-col items-center gap-7 pt-9 sm:mt-0 sm:pt-7">
               <p className="pase-bajada pase-entra max-w-[17rem] text-xl leading-snug text-white/90 sm:max-w-xs" style={entra(0.7)}>
@@ -70,7 +72,7 @@ export default function Inicio() {
           {/* La comanda es la figura del inicio y la frase, su epígrafe. */}
           <figure ref={ref} className="pase-aparece mx-auto hidden w-full max-w-sm sm:block" style={entra(1)}>
             <figcaption className="mb-4 text-left text-xl font-extrabold tracking-tight text-white">Pedilo como lo dirías</figcaption>
-            <Comandera activa={abierta && enVista} />
+            <Comandera activa={abierta && enVista} alSellar={alSellar} />
           </figure>
         </div>
       </section>
