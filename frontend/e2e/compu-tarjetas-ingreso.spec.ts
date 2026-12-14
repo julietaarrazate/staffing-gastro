@@ -39,7 +39,7 @@ const ambarEnElContenido = (page: Page) =>
   page.evaluate(() =>
     [...document.querySelectorAll("main button, main a")].filter((e) => {
       const r = e.getBoundingClientRect();
-      return r.width > 0 && r.height > 0 && getComputedStyle(e).backgroundImage.includes("rgb(246, 169, 42)");
+      return r.width > 0 && r.height > 0 && getComputedStyle(e).backgroundImage.includes("rgb(184, 50, 28)");
     }).length
   );
 
@@ -56,7 +56,7 @@ const PANTALLAS: { nombre: string; ruta: string; sesion?: "worker" | "employer";
 
 for (const ancho of [1440, 1920]) {
   for (const p of PANTALLAS) {
-    test(`${p.nombre} a ${ancho}: tarjetas a la misma y, bordes de la grilla, a lo sumo un ámbar, sin scroll de costado`, async ({ page }) => {
+    test(`${p.nombre} a ${ancho}: tarjetas a la misma y, bordes de la grilla, a lo sumo un tomate, sin scroll de costado`, async ({ page }) => {
       await abrir(page, ancho, p.ruta, p.sesion);
       const logo = await box(page, "header a");
       const margen = Math.round(logo.x);

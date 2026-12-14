@@ -1133,7 +1133,7 @@ function MatchesContent() {
       <div className="estilo-suave pagina-compu pantalla-compu lienzo-compu mx-auto min-h-[calc(100dvh-var(--chrome-top))]">
         <div className="encabezado-compu">
           <div>
-            <h1 className="encabezado-compu-titulo">Mis turnos</h1>
+            <h1 className="encabezado-compu-titulo titulo-tiza">Mis turnos</h1>
             <p className="encabezado-compu-bajada flex flex-wrap items-center gap-x-3 gap-y-1">
               <span aria-live="polite">
                 {semanaOffset === 0 ? "Esta semana" : "Semana"} · <b>{rotuloSemana(semana)}</b>

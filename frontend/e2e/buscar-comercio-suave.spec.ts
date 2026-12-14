@@ -50,7 +50,7 @@ const contraste = (a: string, b: string) => {
 };
 
 for (const theme of ["light", "dark"] as const) {
-  test(`${theme}: título, filtros de vidrio y filas suaves sin relieve; ámbar sólo en las estrellas`, async ({ page }) => {
+  test(`${theme}: título, filtros de vidrio y filas suaves sin relieve; tomate sólo en las estrellas`, async ({ page }) => {
     await buscar(page, theme);
     await expect(page.locator("main .estilo-suave, .estilo-suave").first()).toBeVisible();
     const panel = page.locator("aside");
@@ -147,7 +147,7 @@ test("a 320 px los filtros entran enteros: el rubro se achica y la lupa queda a 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
 
-test("sin local: mismos textos, y «Completar ubicación» sin ámbar", async ({ page }) => {
+test("sin local: mismos textos, y «Completar ubicación» sin tomate", async ({ page }) => {
   await buscar(page, "light", null, 1280);
   await page.route("**/api/v1/companies/me/profile", (r) =>
     r.fulfill(json({ id: "c1", user_id: "u-e", name: "Bar", logo_url: null, address: null, city: null, latitude: null, longitude: null })),

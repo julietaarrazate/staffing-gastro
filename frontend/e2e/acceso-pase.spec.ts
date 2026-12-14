@@ -166,7 +166,7 @@ test.describe("en la compu", () => {
   });
 });
 
-test("con sesión, «Confirmá tu email» se ve adentro de la app y sigue celeste", async ({ page }) => {
+test("con sesión, «Confirmá tu email» se ve adentro de la app con el negro de arriba, no con la hoja del acceso", async ({ page }) => {
   await setTheme(page, "light");
   await skipSplash(page);
   await injectSession(page);

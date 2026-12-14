@@ -98,7 +98,7 @@ test("el cielo hondo dice cuántos turnos hay hoy; debajo, la hoja con las filas
   await expect(cubierto.locator("[data-sin-foto]")).toHaveText("C");
 });
 
-test("un solo ámbar: «Elegir a quién va» en el cielo; «Publicar turno» queda en el «+» de la barra y las filas van en azul hondo", async ({ page }) => {
+test("un solo tomate: «Elegir a quién va» arriba; «Publicar turno» queda en el «+» de la barra y las filas van en negro", async ({ page }) => {
   await panel(page, TURNOS);
   await page.goto("/shifts");
   const elegir = page.getByTestId("panel-elegir");
@@ -108,7 +108,7 @@ test("un solo ámbar: «Elegir a quién va» en el cielo; «Publicar turno» que
   const ambar = elegir.getByRole("link", { name: "Elegir a quién va" });
   await expect(ambar).toHaveClass(/boton-relieve/);
   await expect(ambar).toHaveAttribute("href", "/shifts/s1/candidates");
-  expect(await ambar.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain("rgb(246, 169, 42)");
+  expect(await ambar.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain("rgb(184, 50, 28)");
   // Con a quién elegir, publicar no va en el cielo: queda el «+» al lado de la
   // barra de abajo, que no es ámbar de relieve.
   await expect(page.getByTestId("panel-cielo").getByRole("link", { name: "Publicar turno" })).toHaveCount(0);
@@ -116,17 +116,17 @@ test("un solo ámbar: «Elegir a quién va» en el cielo; «Publicar turno» que
   await expect(publicar).toHaveAttribute("href", "/shifts/new");
   await expect(publicar).not.toHaveClass(/boton-relieve/);
   await expect(page.getByTestId("panel-cielo").getByRole("link", { name: "Evento" })).toHaveAttribute("href", "/shifts/new-event");
-  // La acción de cada fila sigue ahí, en azul hondo con letra blanca.
+  // La acción de cada fila sigue ahí, en negro liso con letra blanca (ADR-0039).
   const deLaFila = page.locator('[data-shift-id="s1"]').getByRole("link", { name: "Elegir a alguien (4)" });
   await expect(deLaFila).toHaveClass(/boton-hondo/);
   await expect(deLaFila).toHaveCSS("color", "rgb(255, 255, 255)");
-  expect(await deLaFila.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain("rgb(42, 115, 163)");
+  expect(await deLaFila.evaluate((el) => getComputedStyle(el).backgroundImage)).toBe("linear-gradient(rgb(10, 10, 10), rgb(10, 10, 10))");
   const pagar = page.locator('[data-shift-id="s3"]').getByRole("button", { name: "Marcar como pagado" });
   await expect(pagar).toHaveClass(/boton-hondo/);
   await expect(pagar).not.toHaveClass(/boton-relieve/);
 });
 
-test("nadie se postuló: el cielo lo dice, sin «Publicar turno» ni ámbar", async ({ page }) => {
+test("nadie se postuló: el cielo lo dice, sin «Publicar turno» ni tomate", async ({ page }) => {
   await panel(page, [shift("s1", "publicado", "cocinero", { pending_applicants_count: 0, ...HOY })]);
   await page.goto("/shifts");
   const cielo = page.getByTestId("panel-cielo");
@@ -173,18 +173,20 @@ test("un grupo sin turnos no se muestra: ni título ni cartel de vacío", async 
   await expect(page.getByText("Todavía no tenés turnos buscando personal")).toHaveCount(0);
 });
 
-test("de noche el cielo es el azul hondo de la noche y las filas se despegan de la hoja", async ({ page }) => {
+test("de noche arriba es el negro liso y las filas se despegan de la hoja", async ({ page }) => {
   await setTheme(page, "dark");
   await panel(page, TURNOS);
   await page.goto("/shifts");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   const cielo = page.getByTestId("panel-cielo");
-  expect(await cielo.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain("rgb(11, 26, 40)");
+  expect(await cielo.evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).backgroundImage])).toEqual(["rgb(10, 10, 10)", "none"]);
   const colores = await page.locator('[data-shift-id="s2"]').evaluate((el) => ({
     fila: getComputedStyle(el).backgroundColor,
     hoja: getComputedStyle(el.closest(".hoja") as HTMLElement).backgroundColor,
   }));
-  expect(colores.fila).toBe("rgb(29, 40, 51)");
+  // ADR-0039: la fila es la tarjeta de noche (#1f1f1f) sobre la hoja de noche (#161616).
+  expect(colores.fila).toBe("rgb(31, 31, 31)");
+  expect(colores.hoja).toBe("rgb(22, 22, 22)");
   expect(colores.fila).not.toBe(colores.hoja);
   await expect(ambares(page)).toHaveCount(1);
 });

@@ -17,6 +17,10 @@ const VARIANTS: Record<Variant, string> = {
   // vio plano al lado de «Publicar turno», que ya tenía relieve, y el plano
   // era el que desentonaba. El desactivado (sin borde ni relieve, con un
   // filete) lo resuelve `.boton-relieve:disabled`.
+  // Desde el 2026-12-14 (ADR-0039) el principal de la app es tomate, plano y
+  // con letra blanca: lo pone `.boton-relieve` en el bloque «El adentro de la
+  // app con la estética de "Pase"» de `globals.css`. Las clases de acá son
+  // las de `/historia`, que conserva el ámbar con relieve.
   primary:
     "boton-relieve bg-primary text-night hover:brightness-[1.04] disabled:bg-surface disabled:text-ink-mute disabled:opacity-100",
   // "dark" / énfasis neutro de marca (#111).

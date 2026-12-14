@@ -80,7 +80,7 @@ const ambarEnElContenido = (page: Page) =>
   page.evaluate(() =>
     [...document.querySelectorAll("main button, main a")].filter((e) => {
       const r = e.getBoundingClientRect();
-      return r.width > 0 && r.height > 0 && getComputedStyle(e).backgroundImage.includes("rgb(246, 169, 42)");
+      return r.width > 0 && r.height > 0 && getComputedStyle(e).backgroundImage.includes("rgb(184, 50, 28)");
     }).length
   );
 /** Los cuatro indicadores: misma y y misma altura. */
@@ -117,7 +117,7 @@ for (const ancho of [1440, 1920]) {
     await sinScrollLateral(page);
   });
 
-  test(`perfil a ${ancho}: sin cielo, protagonista y «Disponible ahora» a la misma y, cámara y lápices con nombre, un solo ámbar`, async ({ page }) => {
+  test(`perfil a ${ancho}: sin cielo, protagonista y «Disponible ahora» a la misma y, cámara y lápices con nombre, un solo tomate`, async ({ page }) => {
     await abrirPerfil(page, ancho, { ...PERFIL, photo_url: null });
     await expect(page.locator(".app-cielo")).toHaveCount(0);
     await expect(page.locator(".hoja")).toHaveCount(0);

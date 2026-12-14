@@ -60,13 +60,13 @@ async function ambarEnElContenido(page: Page) {
   return page.evaluate(() =>
     [...document.querySelectorAll("main button, main a")].filter((e) => {
       const r = e.getBoundingClientRect();
-      return r.width > 0 && r.height > 0 && getComputedStyle(e).backgroundImage.includes("rgb(246, 169, 42)");
+      return r.width > 0 && r.height > 0 && getComputedStyle(e).backgroundImage.includes("rgb(184, 50, 28)");
     }).length
   );
 }
 
 for (const ancho of [1440, 1920]) {
-  test(`a ${ancho}: encabezado sin cielo alineado al logo, lista y ficha parejas, un solo ámbar`, async ({ page }) => {
+  test(`a ${ancho}: encabezado sin cielo alineado al logo, lista y ficha parejas, un solo tomate`, async ({ page }) => {
     await abrir(page, ancho);
     await expect(page.getByRole("heading", { level: 1, name: "Se postularon 3" })).toBeVisible();
     await expect(page.getByTestId("candidatos-turno")).toHaveText("Mozo/a · Hoy, 21:00 – 02:00 · Palermo");
@@ -183,13 +183,16 @@ test("de noche (1440): las tarjetas son la tarjeta noche sobre el lienzo noche",
   const lienzo = await page.locator(".lienzo-compu").evaluate((el) => getComputedStyle(el).backgroundColor);
   const tarjeta = await page.locator(".tarjeta-compu-lista").evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(lienzo).not.toBe(tarjeta);
-  expect(tarjeta).toBe("rgb(21, 29, 38)");
+  // ADR-0039: de noche el lienzo es el negro y la tarjeta, el gris #1f1f1f.
+  expect(lienzo).toBe("rgb(10, 10, 10)");
+  expect(tarjeta).toBe("rgb(31, 31, 31)");
 });
 
-test("en el celular (390): sigue el cielo de hoy, con la persona destacada y las pestañas con raya", async ({ page }) => {
+test("en el celular (390): sigue el encabezado de arriba (negro liso), con la persona destacada y las pestañas con raya", async ({ page }) => {
   await abrir(page, 390);
   await expect(page.getByRole("heading", { level: 1, name: "Se postularon 3" })).toBeVisible();
-  expect(await page.locator(".cielo-compu").evaluate((el) => getComputedStyle(el).backgroundImage)).not.toBe("none");
+  // ADR-0039: arriba ya no hay degradé de cielo; es el negro liso.
+  expect(await page.locator(".cielo-compu").evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).backgroundImage])).toEqual(["rgb(10, 10, 10)", "none"]);
   await expect(page.getByTestId("candidatos-turno")).toHaveText("Mozo/a · Hoy, 21:00 – 02:00");
   await expect(page.locator("[data-destacado]")).toHaveCount(1);
   await expect(page.getByTestId("ficha-candidato")).toHaveCount(0);

@@ -9543,6 +9543,1166 @@ html:has([data-palette="pase"]) body {
   }
 }
 
+/* ── El adentro de la app con la estética de «Pase» (2026-12-14, ADR-0039) ──
+   Pedido de Abril: que la app, una vez adentro, lleve la misma dirección que
+   la landing «Pase» (ADR-0037) y las pantallas de acceso (ADR-0038). Es una
+   piel: no cambia la estructura, los textos ni lo que hace cada pantalla.
+
+   - Arriba, el negro de la landing en lugar del cielo celeste (sin nubes ni
+     estrellas); lo que va encima se lee en blanco, sobre «vidrio» al 12 %.
+   - Los títulos cortos de pantalla, en tiza (Covered By Your Grace, en
+     mayúsculas). Las frases largas (el saludo del panel) siguen en Archivo.
+   - El texto, en Archivo; la tinta, negra (era azul marino).
+   - La hoja es papel (`#f0eded`) y las tarjetas, blancas encima, con un
+     filete. Sin sombras de color.
+   - Una sola acción en tomate por pantalla (era el ámbar): relleno
+     `#b8321c` con letra blanca (5,98:1). La acción de fila sigue «honda»,
+     ahora negra.
+   - Todo sale de los tokens: este bloque los redefine después de los bloques
+     que los declaran, así que gana por orden. Va ANTES del bloque del acceso,
+     que ajusta los suyos adentro de `.acceso-pase`.
+
+   Contrastes medidos (revisión con Impeccable y Hallmark, 2026-12-14): blanco
+   sobre negro 19,8; `#575656` sobre papel 6,28 y sobre blanco 7,32; `#6b6a6a`
+   sobre blanco 5,39; de noche, grises entre 5,9 y 8,3. */
+:root,
+:root[data-theme="dark"] [data-theme="light"] {
+  --font-sans: var(--font-pase-texto), system-ui, sans-serif;
+  --font-display: var(--font-pase-texto), system-ui, sans-serif;
+  /* La letra de <html> sale de este token de Tailwind (apuntaba a Inter). */
+  --default-font-family: var(--font-pase-texto), system-ui, sans-serif;
+  /* El título del Inicio en tiza mide 54 px: el hueco de dos renglones (el
+     esqueleto de carga y el título) se calcula con esta medida. */
+  --text-titular: 3.375rem;
+  --background: #f0eded;
+  --foreground: #0a0a0a;
+  --color-ink: #0a0a0a;
+  --color-ink-soft: #575656;
+  --color-ink-mute: #6b6a6a;
+  --line: rgb(10 10 10 / 0.12);
+  --color-line: rgb(10 10 10 / 0.12);
+  --color-surface: #e2dfdf;
+  --color-paper: #e2dfdf;
+  --color-card: #ffffff;
+  --color-raised: #ffffff;
+  --color-primary: #b8321c;
+  --color-primary-strong: #9c2a17;
+  --color-primary-text: #0a0a0a;
+  --color-primary-tint: #e2dfdf;
+  --color-secondary: #dcd8d8;
+  --color-secondary-strong: #c9c5c5;
+  --color-secondary-tint: #ebe8e8;
+  --color-secondary-text: #0a0a0a;
+  --color-on-brand-label: #0a0a0a;
+  --color-on-brand-icon: #0a0a0a;
+  --color-accent: #c9c5c5;
+  --color-accent-tint: #ebe8e8;
+  --color-accent-text: #0a0a0a;
+  --color-manteca: #dcd8d8;
+  --color-manteca-tint: #ebe8e8;
+  --color-manteca-text: #0a0a0a;
+  --color-cielo: #dcd8d8;
+  --color-cielo-tint: #ebe8e8;
+  --color-cielo-text: #0a0a0a;
+  --color-info-tint: #ebe8e8;
+  --color-info-text: #0a0a0a;
+  --color-rating: #b8321c;
+  --color-night: #0a0a0a;
+  --color-structure: #0a0a0a;
+  --color-focus: #0a0a0a;
+  --color-toast: #0a0a0a;
+  --relieve: #0a0a0a;
+  --radius-relieve: 12px;
+  --radius-input: 12px;
+  --app-cielo-0: #0a0a0a;
+  --app-cielo-1: #0a0a0a;
+  --app-cielo-2: #0a0a0a;
+  --app-cielo-nube: 0;
+  --app-cielo-luz: transparent;
+  --app-cielo-tinta: #ffffff;
+  --cielo-hondo-0: #0a0a0a;
+  --cielo-difuso: none;
+  --cielo-difuso-ancho: none;
+  --cielo-difuso-brillo: transparent;
+  --wash: none;
+  --glow-image: none;
+  --suave-campo: #ffffff;
+  --suave-tecla: #ffffff;
+  --suave-sombra: 0 0 0 1px rgb(10 10 10 / 0.1);
+  --suave-sombra-alta: 0 10px 28px rgb(10 10 10 / 0.14), 0 0 0 1px rgb(10 10 10 / 0.08);
+  --suave-elegido: linear-gradient(#0a0a0a, #0a0a0a);
+  --suave-elegido-letra: #ffffff;
+  --suave-tilde: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+  --suave-casilla-borde: rgb(10 10 10 / 0.46);
+  --suave-ayuda: linear-gradient(#e2dfdf, #e2dfdf);
+  --suave-aro: #0a0a0a;
+  --radio-suave: 12px;
+  --dibujo-tinta: #0a0a0a;
+  --dibujo-cielo: #dcd8d8;
+  --dibujo-ambar: #d63b22;
+  --sombra-compu: 0 0 0 1px rgb(10 10 10 / 0.1);
+  --lienzo-compu: #f0eded;
+  --barra-fondo: #ffffff;
+  --barra-sombra: 0 10px 28px rgb(10 10 10 / 0.16), 0 0 0 1px rgb(10 10 10 / 0.08);
+  --barra-hondo: linear-gradient(#0a0a0a, #0a0a0a);
+  --barra-ambar: linear-gradient(#b8321c, #b8321c);
+  --barra-ambar-sombra: 0 8px 18px rgb(10 10 10 / 0.18);
+  --barra-activa: #0a0a0a;
+  --barra-activa-fondo: transparent;
+  --barra-velo: #f0eded;
+  --mapa-local: #d63b22;
+  --mapa-local-relieve: #9c2a17;
+  --mapa-local-tinta: #0a0a0a;
+  --mapa-etiqueta-borde: rgb(10 10 10 / 0.3);
+  --focus-ring: #0a0a0a;
+  /* Los dos del propio bloque: la hoja y lo apagado. */
+  --pase-hoja: #f0eded;
+  --pase-apagado: #dedada;
+  --pase-apagado-tinta: #575656;
+}
+:root[data-theme="dark"] {
+  --background: #0a0a0a;
+  --foreground: #ffffff;
+  --color-ink: #ffffff;
+  --color-ink-soft: #b8b8b8;
+  --color-ink-mute: #9b9b9b;
+  --line: rgb(255 255 255 / 0.14);
+  --color-line: rgb(255 255 255 / 0.14);
+  --color-surface: #232323;
+  --color-paper: #161616;
+  --color-card: #1f1f1f;
+  --color-raised: #2a2a2a;
+  --color-chrome: #0a0a0a;
+  --color-primary: #b8321c;
+  --color-primary-strong: #9c2a17;
+  --color-primary-text: #ffffff;
+  --color-primary-tint: rgb(255 255 255 / 0.1);
+  --color-secondary: rgb(255 255 255 / 0.12);
+  --color-secondary-strong: rgb(255 255 255 / 0.2);
+  --color-secondary-tint: rgb(255 255 255 / 0.1);
+  --color-secondary-text: #ffffff;
+  --color-on-brand: #ffffff;
+  --color-on-brand-label: #ffffff;
+  --color-on-brand-icon: #ffffff;
+  --color-accent: rgb(255 255 255 / 0.2);
+  --color-accent-tint: rgb(255 255 255 / 0.1);
+  --color-accent-text: #ffffff;
+  --color-manteca-tint: rgb(255 255 255 / 0.1);
+  --color-manteca-text: #ffffff;
+  --color-cielo: rgb(255 255 255 / 0.12);
+  --color-cielo-tint: rgb(255 255 255 / 0.1);
+  --color-cielo-text: #ffffff;
+  --color-info-tint: rgb(255 255 255 / 0.1);
+  --color-info-text: #ffffff;
+  --color-rating: #ff7a5c;
+  --color-focus: #2a2a2a;
+  --color-focus-ink: #ffffff;
+  --color-toast: #ffffff;
+  --color-toast-ink: #0a0a0a;
+  --relieve: #000000;
+  --app-cielo-0: #0a0a0a;
+  --app-cielo-1: #0a0a0a;
+  --app-cielo-2: #0a0a0a;
+  --app-cielo-nube: 0;
+  --app-cielo-luz: transparent;
+  --app-cielo-tinta: #ffffff;
+  --cielo-hondo-0: #0a0a0a;
+  --cielo-difuso: none;
+  --cielo-difuso-ancho: none;
+  --cielo-difuso-brillo: transparent;
+  --wash: none;
+  --glow-image: none;
+  --suave-campo: #232323;
+  --suave-tecla: #1f1f1f;
+  --suave-sombra: 0 0 0 1px rgb(255 255 255 / 0.14);
+  --suave-sombra-alta: 0 10px 28px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.12);
+  /* Lo elegido, de noche: blanco lleno con letra negra (el blanco al 16 %
+     casi no se despegaba de la tecla sin elegir). */
+  --suave-elegido: linear-gradient(#ffffff, #ffffff);
+  --suave-elegido-letra: #0a0a0a;
+  --suave-tilde: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230a0a0a' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+  --suave-casilla-borde: rgb(255 255 255 / 0.36);
+  --suave-ayuda: linear-gradient(#232323, #232323);
+  --suave-aro: #ffffff;
+  --dibujo-papel: #1f1f1f;
+  --dibujo-tinta: #ffffff;
+  --dibujo-cielo: #3a3a3a;
+  --dibujo-ambar: #ff7a5c;
+  --sombra-compu: 0 0 0 1px rgb(255 255 255 / 0.1);
+  --lienzo-compu: #0a0a0a;
+  --barra-fondo: #1c1c1c;
+  --barra-sombra: 0 10px 28px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.12);
+  --barra-ambar: linear-gradient(#b8321c, #b8321c);
+  --barra-ambar-sombra: 0 8px 18px rgb(0 0 0 / 0.5);
+  --barra-activa: #ffffff;
+  --barra-activa-fondo: transparent;
+  --barra-velo: #161616;
+  --mapa-fondo: #1c1c1c;
+  --mapa-calle: #2e2e2e;
+  --mapa-borde: #333333;
+  --mapa-avenida: #3d3d3d;
+  --mapa-borde-avenida: #4a4a4a;
+  --mapa-parque: #1e2a1e;
+  --mapa-agua: #17222c;
+  --mapa-rotulo: #b8b8b8;
+  --mapa-local: #d63b22;
+  --mapa-local-relieve: #9c2a17;
+  --mapa-local-tinta: #0a0a0a;
+  --mapa-credito-fondo: rgb(22 22 22 / 0.78);
+  --mapa-credito-tinta: #b8b8b8;
+  --focus-ring: #ffffff;
+  --pase-hoja: #161616;
+  --pase-apagado: #2c2c2c;
+  --pase-apagado-tinta: #9b9b9b;
+}
+/* En la compu la tinta tenía su propio negro azulado. */
+@media screen and (min-width: 1024px) {
+  :root:root:not([data-theme="dark"]) {
+    --color-ink: #0a0a0a;
+    --foreground: #0a0a0a;
+  }
+}
+
+/* ── Arriba: el negro, sin nubes ni estrellas ── */
+:root:root .app-cielo,
+:root:root .app-cielo.cielo-hondo,
+:root:root[data-theme="dark"] .app-cielo,
+:root:root[data-theme="dark"] .app-cielo.cielo-hondo {
+  /* Lo de arriba y su «vidrio» salen de estas variables: en la compu, las
+     pantallas que apoyan el encabezado en el lienzo (`.cielo-compu`) las
+     cambian más abajo. */
+  --cielo-fondo: #0a0a0a;
+  --cielo-letra: #ffffff;
+  --cielo-letra-suave: rgb(255 255 255 / 0.78);
+  --cielo-contra: #0a0a0a;
+  --vidrio-fondo: rgb(255 255 255 / 0.12);
+  --vidrio-filete: inset 0 0 0 1px rgb(255 255 255 / 0.2);
+  /* Sobre lo negro, el aro de foco es blanco (negro sobre negro no se veía). */
+  --focus-ring: #ffffff;
+  background: var(--cielo-fondo);
+  color: var(--cielo-letra);
+}
+/* En la compu, el encabezado de estas pantallas va sobre el lienzo, sin
+   fondo: la letra vuelve a la tinta y el «vidrio» pasa a ser una tecla. */
+@media screen and (min-width: 1024px) {
+  :root:root:root .app-cielo.cielo-compu {
+    --cielo-fondo: none;
+    --cielo-letra: var(--color-ink);
+    --cielo-letra-suave: var(--color-ink-soft);
+    --cielo-contra: var(--background);
+    --vidrio-fondo: var(--suave-tecla);
+    --vidrio-filete: var(--suave-sombra);
+    --focus-ring: var(--color-ink);
+  }
+}
+:root:root .app-cielo::before,
+:root:root .app-cielo::after,
+:root:root[data-theme="dark"] .app-cielo.cielo-limpio::before {
+  content: none;
+}
+:root:root .nube-cielo,
+:root:root .nube-cielo-lejos,
+:root:root .portada-nube {
+  display: none;
+}
+/* Adentro de la hoja el foco vuelve a la tinta. */
+:root:root .hoja {
+  --focus-ring: var(--color-ink);
+}
+/* El «oído»: blanco y plano, como en la landing. */
+:root:root .marca-crema {
+  background: none;
+  color: var(--cielo-letra, #ffffff);
+  -webkit-text-fill-color: var(--cielo-letra, #ffffff);
+  -webkit-text-stroke: 0;
+  filter: none;
+}
+/* El título de la pantalla: tiza. El tope por ancho lo deja en dos líneas
+   a 360 y a 320 px. */
+/* La hora gigante del Inicio no es un título de palabras: sigue en Archivo. */
+:root:root .app-cielo h1:where(:not(.numero-gigante)) {
+  font-family: var(--font-pase-tiza), "Comic Sans MS", cursive;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  font-size: min(3.375rem, 14.5vw);
+  line-height: 0.92;
+}
+/* La frase del panel no es un título corto: Archivo. */
+:root:root .panel-cielo h1 {
+  font-family: var(--font-pase-texto), system-ui, sans-serif;
+  font-weight: 800;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 1.375rem;
+  line-height: 1.2;
+}
+/* «Vidrio» sobre el negro: blanco al 12 %, letra blanca y un filete. */
+:root:root .app-cielo .chip-vidrio,
+:root:root .app-cielo .chip-vidrio.chip-disponible,
+:root:root .app-cielo .boton-vidrio:not(.sobre-foto),
+:root:root .app-cielo .campo-vidrio,
+:root:root[data-theme="dark"] .app-cielo .chip-vidrio,
+:root:root[data-theme="dark"] .app-cielo .boton-vidrio:not(.sobre-foto),
+:root:root[data-theme="dark"] .app-cielo .campo-vidrio {
+  background: var(--vidrio-fondo);
+  color: var(--cielo-letra);
+  box-shadow: var(--vidrio-filete);
+  backdrop-filter: none;
+}
+:root:root .app-cielo .campo-vidrio {
+  border-radius: 12px;
+}
+:root:root .app-cielo .campo-vidrio .text-ink-soft,
+:root:root .app-cielo .campo-vidrio .text-ink-mute {
+  color: var(--cielo-letra-suave);
+}
+:root:root .app-cielo .campo-vidrio .text-primary-text {
+  color: var(--cielo-letra);
+}
+/* El día de hoy y el elegido, en la tira del panel. */
+:root:root .dia-cielo-hoy,
+:root:root[data-theme="dark"] .dia-cielo-hoy,
+:root:root .semana-tira:not(:has(.dia-cielo-hoy)) .dia-cielo-aro,
+:root:root[data-theme="dark"] .semana-tira:not(:has(.dia-cielo-hoy)) .dia-cielo-aro {
+  background: #ffffff;
+  color: #0a0a0a;
+  box-shadow: none;
+}
+
+/* ── La hoja y lo que descansa en ella ── */
+:root:root .hoja:not(.acceso-hoja) {
+  background: var(--pase-hoja);
+  box-shadow: none;
+}
+/* En compu la hoja de tarjetas sigue sin fondo: las tarjetas van sobre el lienzo. */
+@media screen and (min-width: 1024px) {
+  :root:root:root .hoja.hoja-tarjetas:not(.acceso-hoja) {
+    background: none;
+    box-shadow: none;
+  }
+}
+:root:root[data-theme="dark"] .hoja:not(.acceso-hoja) {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1);
+}
+/* Debajo de la hoja, el mismo papel (era el blanco de la tarjeta). */
+:root:root:root[data-cromo="app"] main:has(.estilo-suave) {
+  background-color: var(--pase-hoja);
+}
+/* Portadas sin foto: las grandes, negras; las chicas (el ícono del rubro, la
+   inicial), en el gris del papel. */
+:root:root .portada-cielo,
+:root:root[data-theme="dark"] .portada-cielo {
+  background: #0a0a0a;
+  color: #ffffff;
+}
+:root:root span.portada-cielo {
+  background: #e2dfdf;
+  color: #0a0a0a;
+}
+:root:root[data-theme="dark"] span.portada-cielo {
+  background: #2c2c2c;
+  color: #ffffff;
+}
+:root:root .portada-tinta {
+  color: inherit;
+}
+:root:root .portada-vidrio {
+  background: rgb(255 255 255 / 0.14);
+  color: #ffffff;
+}
+:root:root .portada-velo {
+  background: linear-gradient(180deg, rgb(10 10 10 / 0.5), rgb(10 10 10 / 0) 38%);
+}
+:root:root .chip-foto,
+:root:root .boton-vidrio.sobre-foto,
+:root:root[data-theme="dark"] .boton-vidrio.sobre-foto {
+  color: #0a0a0a;
+}
+:root:root .chip-foto-urgente {
+  color: #9b1c1c;
+}
+/* Los campos, con borde (sobre el papel, el blanco solo daba 1,16:1). */
+:root:root .campo {
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px var(--suave-casilla-borde);
+}
+:root:root .caja-suave {
+  border-radius: 12px;
+}
+/* Lo «quieto» sobre una tarjeta blanca necesita forma: el papel. */
+:root:root:not([data-theme="dark"]) .boton-quieto,
+:root:root:not([data-theme="dark"]) .caja-resena {
+  background: #f0eded;
+}
+/* Enlaces: tinta con la raya tomate. */
+:root:root .hoja:not(.acceso-hoja) a.text-primary-text,
+:root:root .hoja:not(.acceso-hoja) button.text-primary-text,
+:root:root .hoja:not(.acceso-hoja) a.text-cielo-text,
+:root:root .tarjeta-compu:not(.tarjeta-protagonista) a.text-primary-text {
+  text-decoration: underline;
+  text-decoration-color: var(--color-pase-tomate);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+/* Los títulos «display» dejan la serif: Archivo, en negrita. */
+:root:root .font-display:not(:where(.estilo-relieve *)) {
+  font-family: var(--font-pase-texto), system-ui, sans-serif;
+  font-weight: 700;
+  font-synthesis-weight: auto;
+  font-feature-settings: normal;
+}
+/* Las estrellas vacías de «Calificar» (daban 1,78:1). */
+:root:root .caja-resena button > svg.text-ink\/25 {
+  color: color-mix(in srgb, var(--color-ink) 50%, transparent);
+}
+
+/* ── Botones ── */
+:root:root .boton:not(:where(.estilo-relieve *)) {
+  border-radius: 12px;
+}
+/* La acción principal: tomate, plana, letra blanca. */
+:root:root .boton-relieve:not(:where(.estilo-relieve *)),
+:root:root .boton-compu-ambar,
+:root:root .boton-compu-ambar:hover {
+  border-radius: 12px;
+  /* Como degradé de un solo color (`--barra-ambar`), igual que el «+» de la
+     barra: las pruebas reconocen «la acción principal» por ese relleno. */
+  background: var(--barra-ambar);
+  color: #ffffff;
+  box-shadow: none;
+  text-shadow: none;
+}
+:root:root .boton-relieve:not(:where(.estilo-relieve *)):disabled,
+:root:root .boton:not(:where(.estilo-relieve *)):disabled {
+  background: var(--pase-apagado);
+  color: var(--pase-apagado-tinta);
+}
+/* Lo elegido (teclas, chips, casillas, pasos): la letra y el tilde salen de
+   un token, porque de noche el relleno es blanco y la letra, negra. */
+:root:root:root .tecla[aria-pressed="true"],
+:root:root:root [aria-checked="true"] .casilla,
+:root:root:root .chip-elegido,
+:root:root:root .chat-sin-leer,
+:root:root:root .disponible-activo,
+:root:root:root .apariencia > button[aria-checked="true"],
+:root:root:root .buscar-vacio button,
+:root:root:root .tecla-rubro[aria-pressed="true"],
+:root:root:root .chip-mapa[aria-pressed="true"] .chip-suave,
+:root:root:root .paso-chapa[data-actual="true"],
+:root:root:root .admin-nav-item[aria-current="page"],
+:root:root:root .buscar-puesto.buscar-puesto-elegido,
+:root:root:root .asistente-compu .asistente-burbuja-usuario,
+:root:root:root .admin-suave .tarjeta-compu .boton.admin-btn-hondo {
+  color: var(--suave-elegido-letra, #ffffff);
+}
+:root:root:root .casilla-nativa:checked {
+  background-image: var(--suave-tilde), var(--suave-elegido);
+}
+/* Los chips del mapa van sobre el mapa mismo (el negro de arriba se
+   desvanece hacia abajo): llenos, para leerse sobre cualquier fondo. El
+   elegido, blanco con letra negra, de día y de noche. */
+:root:root .mapa-cielo .chip-vidrio,
+:root:root[data-theme="dark"] .mapa-cielo .chip-vidrio {
+  background: rgb(10 10 10 / 0.78);
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22);
+}
+:root:root:root .chip-mapa[aria-pressed="true"] .chip-vidrio,
+:root:root:root[data-theme="dark"] .chip-mapa[aria-pressed="true"] .chip-vidrio {
+  background: #ffffff;
+  color: #0a0a0a;
+  box-shadow: 0 6px 14px rgb(10 10 10 / 0.18);
+}
+/* La acción de fila: negra de día, blanca de noche. El relleno va escrito
+   acá (y no sólo en el token) porque un botón puede ser a la vez
+   `.boton-relieve` y `.boton-hondo`: esta regla, que va después, gana. */
+:root:root .boton-hondo,
+:root:root .boton-hondo:hover {
+  border-radius: 12px;
+  background: var(--suave-elegido);
+  color: #ffffff;
+  box-shadow: none;
+}
+/* En Buscar de la compu, el «Postularme» de la fila resaltada (o el de la
+   primera) es la acción principal: tomate con letra blanca (la letra oscura
+   de cuando era ámbar daba 3,1:1). */
+@media screen and (min-width: 1024px) {
+  :root:root .lista-buscar-compu .fila-buscar-celda[data-elegido] .boton-hondo:not(:disabled),
+  :root:root .lista-buscar-compu:not(:has([data-elegido])) .fila-buscar-celda:first-child .boton-hondo:not(:disabled) {
+    background: var(--barra-ambar);
+    color: #ffffff;
+    box-shadow: none;
+  }
+}
+:root:root[data-theme="dark"] .boton-hondo,
+:root:root[data-theme="dark"] .boton-hondo:hover {
+  background: #ffffff;
+  color: #0a0a0a;
+}
+:root:root .pedido-tarjeta {
+  border-radius: 12px;
+}
+:root:root .bg-night:not(:where(.estilo-relieve *)) {
+  background-color: #0a0a0a;
+}
+/* En el celular, 44 px de alto para el dedo (eran 40). */
+@media (max-width: 767.98px) {
+  :root:root .boton:not(:where(.estilo-relieve *)) {
+    min-height: 44px;
+  }
+  :root:root .caja-resena button.cursor-pointer {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* ── La barra de abajo ── */
+:root:root .barra-app-pestana[aria-current="page"] {
+  position: relative;
+}
+/* La pestaña donde estás: tinta y una raya tomate. */
+:root:root .barra-app-pestana[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -2px;
+  width: 18px;
+  height: 3px;
+  margin-left: -9px;
+  border-radius: 2px;
+  background: var(--color-pase-tomate);
+}
+:root:root .barra-app-mas {
+  color: #ffffff;
+}
+
+/* ── La compu ── */
+/* La cabecera de quien no inició sesión (las legales, el 404, la
+   bienvenida): negra en todos los anchos, con sus tokens dados vuelta para
+   que «Ingresar» y «Crear cuenta» se lean en blanco. */
+:root:root header.bg-chrome,
+:root:root[data-theme="dark"] header.bg-chrome {
+  --color-ink: #ffffff;
+  --color-ink-soft: rgb(255 255 255 / 0.8);
+  --color-primary-text: #ffffff;
+  --color-surface: rgb(255 255 255 / 0.12);
+  --color-secondary: rgb(255 255 255 / 0.14);
+  --color-on-brand: #ffffff;
+  --color-line: rgb(255 255 255 / 0.14);
+  --focus-ring: #ffffff;
+  background: #0a0a0a;
+  border-color: transparent;
+  box-shadow: none;
+  color: #ffffff;
+}
+:root:root[data-theme="dark"] header.bg-chrome {
+  box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.14);
+}
+:root:root header.bg-chrome .font-oido {
+  color: #ffffff;
+}
+@media (min-width: 768px) {
+  /* La barra de arriba, negra como la de la landing. */
+  :root:root .barra-compu {
+    background: #0a0a0a;
+    border-color: transparent;
+    box-shadow: none;
+    color: #ffffff;
+    --focus-ring: #ffffff;
+  }
+  :root:root[data-theme="dark"] .barra-compu {
+    box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.14);
+  }
+  :root:root .barra-compu a,
+  :root:root .barra-compu button {
+    color: rgb(255 255 255 / 0.8);
+  }
+  :root:root .barra-compu .font-oido {
+    color: #ffffff;
+  }
+  :root:root .barra-compu a[aria-current="page"] {
+    background: rgb(255 255 255 / 0.14);
+    color: #ffffff;
+  }
+  :root:root .barra-compu-mas {
+    background: var(--barra-ambar);
+    color: #ffffff;
+    box-shadow: none;
+  }
+}
+@media (min-width: 1024px) {
+  :root:root .tarjeta-compu {
+    border-radius: 16px;
+  }
+  :root:root .tarjeta-compu:not(.tarjeta-protagonista) {
+    background: var(--color-card);
+  }
+  :root:root .boton-compu {
+    border-radius: 12px;
+  }
+  :root:root .encabezado-compu-titulo:not(.titulo-pantalla) {
+    font-weight: 800;
+  }
+  /* La tarjeta protagonista: negra, con su título en tiza. Adentro, los
+     tokens se dan vuelta para que todo lo suyo se lea en blanco. */
+  :root:root .tarjeta-protagonista,
+  :root:root[data-theme="dark"] .tarjeta-protagonista {
+    --color-ink: #ffffff;
+    --color-ink-soft: #c9c9c9;
+    --color-ink-mute: #a8a8a8;
+    --color-card: rgb(255 255 255 / 0.12);
+    --color-raised: rgb(255 255 255 / 0.12);
+    --color-surface: rgb(255 255 255 / 0.12);
+    --color-line: rgb(255 255 255 / 0.22);
+    --color-primary-text: #ffffff;
+    --color-success-text: #6ee7a0;
+    --suave-campo: rgb(255 255 255 / 0.12);
+    --suave-tecla: rgb(255 255 255 / 0.12);
+    --suave-sombra: 0 0 0 1px rgb(255 255 255 / 0.22);
+    /* Una sola acción en tomate por pantalla: la de acá va en blanco. */
+    --suave-elegido: linear-gradient(#ffffff, #ffffff);
+    --suave-elegido-letra: #0a0a0a;
+    --suave-tilde: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230a0a0a' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+    --focus-ring: #ffffff;
+    background: #0a0a0a;
+    color: #ffffff;
+    box-shadow: none;
+  }
+  :root:root[data-theme="dark"] .tarjeta-protagonista {
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
+  }
+  :root:root .tarjeta-protagonista::after {
+    content: none;
+  }
+  :root:root .tarjeta-protagonista h1:where(:not(.numero-gigante)) {
+    font-family: var(--font-pase-tiza), "Comic Sans MS", cursive;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    font-size: 3.25rem;
+    line-height: 0.95;
+    color: #ffffff;
+  }
+  :root:root .tarjeta-protagonista .boton-hondo,
+  :root:root .tarjeta-protagonista .boton-hondo:hover {
+    color: #0a0a0a;
+  }
+  :root:root .tarjeta-protagonista .pastilla-compu-blanca,
+  :root:root .tarjeta-protagonista .pastilla-compu-hondo,
+  :root:root .tarjeta-protagonista .cuenta-compu,
+  :root:root .tarjeta-protagonista .chip-vidrio,
+  :root:root .tarjeta-protagonista .campo-vidrio,
+  :root:root .tarjeta-protagonista .boton-vidrio,
+  :root:root .tarjeta-protagonista span.portada-cielo {
+    background: rgb(255 255 255 / 0.14);
+    color: #ffffff;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22);
+  }
+  :root:root .tarjeta-protagonista .pasos-pastillas > li[aria-current="step"] .paso-numero {
+    background: #ffffff;
+    color: #0a0a0a;
+  }
+  /* Lo que era ámbar: gris del papel. */
+  :root:root .pastilla-compu-ambar,
+  :root:root .punto-compu-ambar {
+    background: var(--color-surface);
+    color: var(--color-ink);
+  }
+  /* El día elegido de «Esta semana»: aro de tinta. */
+  :root:root .dia-compu[data-marcado],
+  :root:root[data-theme="dark"] .dia-compu[data-marcado] {
+    box-shadow: inset 0 0 0 2px var(--color-ink);
+  }
+  :root:root .dia-compu[data-marcado] .dia-compu-numero {
+    color: inherit;
+  }
+}
+
+/* Los nombres (de una persona, de un comercio) no van en tiza: Archivo,
+   como el saludo del panel. `.titulo-tiza` es para el título de una pantalla
+   de la compu que no tiene encabezado negro («Mis turnos»). */
+:root:root .app-cielo h1.titulo-nombre,
+:root:root .tarjeta-protagonista h1.titulo-nombre {
+  font-family: var(--font-pase-texto), system-ui, sans-serif;
+  font-weight: 800;
+  text-transform: none;
+  letter-spacing: -0.02em;
+  font-size: var(--text-pantalla);
+  line-height: 1.1;
+}
+@media screen and (min-width: 1024px) {
+  :root:root h1.titulo-tiza {
+    font-family: var(--font-pase-tiza), "Comic Sans MS", cursive;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    font-size: 3.375rem;
+    line-height: 0.92;
+  }
+}
+/* Sobre lo negro (el encabezado del celular, la tarjeta protagonista), los
+   colores de estado de día no se leían (el rojo daba 3,3:1 y el verde iba
+   sobre su tinte claro): ahí valen los de noche. */
+:root:root:not([data-theme="dark"]) .app-cielo:not(.cielo-compu),
+:root:root:not([data-theme="dark"]) .tarjeta-protagonista {
+  --color-success-text: #4ade80;
+  --color-success-tint: rgb(74 222 128 / 0.14);
+  --color-danger-text: #f4746f;
+  --color-danger-tint: rgb(244 116 111 / 0.14);
+  --color-warning-text: #fbbf76;
+  --color-warning-tint: rgb(251 191 118 / 0.14);
+}
+@media not screen and (min-width: 1024px) {
+  :root:root:not([data-theme="dark"]) .app-cielo.cielo-compu {
+    --color-success-text: #4ade80;
+    --color-success-tint: rgb(74 222 128 / 0.14);
+    --color-danger-text: #f4746f;
+    --color-danger-tint: rgb(244 116 111 / 0.14);
+    --color-warning-text: #fbbf76;
+    --color-warning-tint: rgb(251 191 118 / 0.14);
+  }
+}
+/* Una hoja de papel adentro de un encabezado negro vuelve a los de día. */
+:root:root:not([data-theme="dark"]) .app-cielo .hoja {
+  --color-success-text: #15803d;
+  --color-success-tint: #f0fdf4;
+  --color-danger-text: #c22f2f;
+  --color-danger-tint: #fef2f2;
+  --color-warning-text: #92660a;
+  --color-warning-tint: #fffbeb;
+}
+/* Los botones quietos de la tarjeta negra: vidrio (el papel los dejaba
+   blancos con letra blanca). */
+:root:root:root .tarjeta-protagonista .boton-quieto,
+:root:root:root .tarjeta-protagonista .caja-resena {
+  background: rgb(255 255 255 / 0.12);
+}
+
+/* La encuesta para locales: su encabezado, negro también en el celular (en
+   la compu ya es la tarjeta protagonista). */
+:root:root .encuesta-cielo {
+  --foreground: #ffffff;
+  --color-ink: #ffffff;
+  --color-ink-soft: #c9c9c9;
+  --color-ink-mute: #a8a8a8;
+  --color-card: rgb(255 255 255 / 0.3);
+  --color-primary-text: #ffffff;
+  --color-primary-tint: rgb(255 255 255 / 0.18);
+  --focus-ring: #ffffff;
+  background: #0a0a0a;
+  color: #ffffff;
+}
+:root:root .encuesta-cielo .landing-marca {
+  color: #ffffff;
+}
+
+/* El velo detrás de la barra de abajo sigue a la hoja (era el blanco de la
+   tarjeta: quedaba una franja blanca sobre el papel). */
+:root:root:has(main .estilo-suave),
+:root:root:has(main .bajo-barra-hoja) {
+  --barra-velo: var(--pase-hoja);
+}
+/* El aviso sin leer se distingue del leído (los dos quedaban blancos). */
+:root:root .ventana-suave .aviso-fila[data-sin-leer="true"] {
+  background: var(--color-surface);
+}
+:root:root[data-theme="dark"] .ventana-suave .aviso-fila[data-sin-leer="true"] {
+  background: #2c2c2c;
+}
+
+/* ── Lo que tenía el azul o el ámbar escritos a mano ── */
+/* El conmutador Lista / Mapa: vidrio; la vista elegida, llena. Toma las
+   variables del encabezado y, fuera de él (el mapa), blanco sobre negro. */
+:root:root .conmutador,
+:root:root[data-theme="dark"] .conmutador {
+  background: var(--vidrio-fondo, rgb(255 255 255 / 0.14));
+  box-shadow: var(--vidrio-filete, inset 0 0 0 1px rgb(255 255 255 / 0.2));
+  backdrop-filter: none;
+}
+:root:root .conmutador a {
+  color: var(--cielo-letra, #ffffff);
+}
+:root:root .conmutador a[aria-current="page"] {
+  background: var(--cielo-letra, #ffffff);
+  color: var(--cielo-contra, #0a0a0a);
+}
+/* Al lado del conmutador el título tiene menos lugar: a 320 px «Buscar» se
+   partía en dos. */
+:root:root .app-cielo:has(.conmutador) h1 {
+  font-size: min(3.375rem, 13vw);
+}
+/* El velo detrás de una hoja o un diálogo. */
+:root:root .velo-suave {
+  background: rgb(10 10 10 / 0.5);
+}
+:root:root[data-theme="dark"] .velo-suave {
+  background: rgb(10 10 10 / 0.7);
+}
+/* Los íconos de «Urgentes» y «Mejores pagos». */
+:root:root .chip-icono-ambar {
+  color: var(--color-pase-boton);
+}
+:root:root[data-theme="dark"] .chip-icono-ambar {
+  color: #ff7a5c;
+}
+:root:root [aria-pressed="true"] > .chip-icono-ambar {
+  color: inherit;
+}
+/* Lo elegido y lo que flota, sin resplandor de color. */
+:root:root .tecla[aria-pressed="true"],
+:root:root .tecla-rubro[aria-pressed="true"],
+:root:root [aria-checked="true"] .casilla,
+:root:root .casilla-nativa:checked,
+:root:root .chip-elegido,
+:root:root .apariencia > button[aria-checked="true"],
+:root:root .admin-nav-item[aria-current="page"],
+:root:root .boton-hondo:hover,
+:root:root .buscar-vacio button {
+  box-shadow: none;
+}
+:root:root:not([data-theme="dark"]) .hoja-compu,
+:root:root:not([data-theme="dark"]) .hoja-celular,
+:root:root:not([data-theme="dark"]) .mapa-hoja,
+:root:root:not([data-theme="dark"]) .hoja-flotante {
+  box-shadow: 0 -10px 30px rgb(10 10 10 / 0.1);
+}
+:root:root:not([data-theme="dark"]) .mapa-panel {
+  box-shadow: 10px 0 30px rgb(10 10 10 / 0.1);
+}
+:root:root:not([data-theme="dark"]) .aviso-flotante {
+  box-shadow: 0 10px 28px rgb(10 10 10 / 0.24);
+}
+:root:root .oido-retrato {
+  box-shadow: 0 18px 34px rgb(10 10 10 / 0.28);
+}
+:root:root .oido-tilde {
+  box-shadow: 0 10px 22px rgb(10 10 10 / 0.3);
+}
+/* El mapa: los pines, en blanco con su filete; el elegido, lleno en la
+   tinta (de noche, blanco con letra negra: el velo no se leía sobre el
+   mapa); «estás acá», en tomate. */
+:root:root:not([data-theme="dark"]) .pin-turno,
+:root:root:not([data-theme="dark"]) .pin-trabajador,
+:root:root:not([data-theme="dark"]) .pin-nombre {
+  box-shadow:
+    0 10px 24px rgb(10 10 10 / 0.2),
+    0 0 0 1px rgb(10 10 10 / 0.16);
+}
+:root:root:not([data-theme="dark"]) .pin-nota {
+  box-shadow:
+    0 0 0 1px rgb(10 10 10 / 0.16),
+    0 2px 6px rgb(10 10 10 / 0.18);
+}
+:root:root .pin-turno[aria-pressed="true"],
+:root:root[data-theme="dark"] .pin-turno[aria-pressed="true"],
+:root:root .pin-trabajador[aria-pressed="true"] {
+  background: var(--color-ink);
+  color: var(--background);
+  box-shadow: 0 12px 24px rgb(10 10 10 / 0.3);
+}
+:root:root .pin-turno[aria-pressed="true"]::after,
+:root:root .pin-trabajador[aria-pressed="true"]::after {
+  background: var(--color-ink);
+}
+:root:root .pin-turno[aria-pressed="true"] .pin-paga-mas {
+  color: inherit;
+}
+:root:root .pin-onda {
+  background: color-mix(in srgb, var(--color-ink) 30%, transparent);
+}
+:root:root .pin-grupo {
+  box-shadow:
+    var(--suave-sombra-alta),
+    0 0 0 4px color-mix(in srgb, var(--color-ink) 18%, transparent);
+}
+:root:root .puck-punto {
+  background: var(--mapa-local);
+  box-shadow: 0 2px 6px rgb(10 10 10 / 0.3);
+}
+:root:root .mapa-turno[data-elegido],
+:root:root[data-theme="dark"] .mapa-turno[data-elegido] {
+  box-shadow:
+    var(--suave-sombra),
+    0 0 0 2px var(--color-ink);
+}
+:root:root .mapa-aviso {
+  color: #0a0a0a;
+}
+
+/* Las burbujas del chat: lo propio, lleno en la tinta; lo ajeno, en el gris
+   del papel (el blanco del campo no se veía sobre la tarjeta blanca). */
+:root:root .burbuja-mia {
+  --color-ink: #ffffff;
+  --color-ink-soft: rgb(255 255 255 / 0.8);
+  --color-ink-mute: rgb(255 255 255 / 0.74);
+  background: #0a0a0a;
+  color: #ffffff;
+}
+:root:root[data-theme="dark"] .burbuja-mia {
+  background: #3a3a3a;
+}
+:root:root .burbuja-ajena {
+  background: var(--color-surface);
+}
+/* El sello «¡Oído!» (la cinta al postularse y al elegir a alguien): la letra
+   fileteada con los colores de «Pase». El dibujo es el de `Filete.tsx`, que
+   no se toca (lo usa `/historia`): acá se cambian sus rellenos, que son
+   atributos del SVG. Cara blanca, borde negro y relieve tomate. */
+:root:root :is(.oido-sello, .cinta-oido) [fill="#14456a"] {
+  fill: #9c2a17;
+  stroke: #9c2a17;
+}
+:root:root :is(.oido-sello, .cinta-oido) [fill="#1c5478"] {
+  fill: #b8321c;
+  stroke: #b8321c;
+}
+:root:root :is(.oido-sello, .cinta-oido) [fill="#c98a1a"] {
+  fill: #0a0a0a;
+}
+:root:root :is(.oido-sello, .cinta-oido) [fill^="url"][stroke="#14456a"] {
+  stroke: #0a0a0a;
+}
+:root:root :is(.oido-sello, .cinta-oido) stop[stop-color="#fff9dc"] {
+  stop-color: #ffffff;
+}
+:root:root :is(.oido-sello, .cinta-oido) stop[stop-color="#f2dc9a"] {
+  stop-color: #f0eded;
+}
+
+/* `/historia` (la landing anterior, `.estilo-relieve`, guardada para grabar
+   reels) queda como estaba: redeclara en su raíz los valores que tenía de
+   cada token que este bloque cambió y que ella usa. Los de las piezas de la
+   app (cielo, barra, mapa, lo «suave») no hacen falta: no las tiene. */
+:root:root .estilo-relieve[data-theme="light"] {
+  --suave-elegido-letra: #ffffff;
+  --suave-tilde: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+  --font-sans: var(--font-inter);
+  --font-display: var(--font-young-serif), ui-serif, Georgia, serif;
+  font-family: var(--font-inter);
+  --background: #f8fbfc;
+  --foreground: #111111;
+  --color-ink: #111111;
+  --color-ink-soft: #4b5563;
+  --color-ink-mute: #686572;
+  --line: #deecf0;
+  --color-line: #deecf0;
+  --color-surface: #e5eef1;
+  --color-paper: #e5eef1;
+  --color-primary: #d97706;
+  --color-primary-strong: #b45309;
+  --color-primary-text: #1c5478;
+  --color-primary-tint: #deecf0;
+  --color-secondary: #c4e3ed;
+  --color-secondary-strong: #9ac9e7;
+  --color-secondary-tint: #deecf0;
+  --color-secondary-text: #1c5478;
+  --color-on-brand-label: #1c5478;
+  --color-on-brand-icon: #1c5478;
+  --color-accent: #9ac9e7;
+  --color-accent-tint: #deecf0;
+  --color-accent-text: #1c5478;
+  --color-manteca: #c4e3ed;
+  --color-manteca-tint: #deecf0;
+  --color-manteca-text: #1c5478;
+  --color-cielo: #cfe4ff;
+  --color-cielo-tint: #e8f1ff;
+  --color-cielo-text: #1c4b87;
+  --color-info-tint: #dbeafe;
+  --color-info-text: #1d4ed8;
+  --color-rating: #fbbf24;
+  --color-night: #141118;
+  --color-structure: #141118;
+  --color-focus: #141118;
+  --color-toast: #141118;
+  --relieve: #1c5478;
+  --radius-relieve: 0.625rem;
+  --radius-input: 0.375rem;
+  --wash: radial-gradient(130% 460px at 50% -140px, #9ac9e78c, #c4e3ed4d 45%, transparent 78%);
+  --glow-image: radial-gradient(90% 100% at 100% 0%, #c4e3edf2, transparent 70%), radial-gradient(70% 90% at 0% 100%, #9ac9e72e, transparent 70%);
+  --focus-ring: #1c5478;
+}
+
+/* ── Lo que marcó la revisión del diseño sobre la app compilada (2026-12-14) ── */
+/* G1 · Toda la app sigue en Inter. `--font-sans` ya apunta a Archivo, pero
+   Tailwind v4 compila `--default-font-family: var(--font-inter)` y de ahí sale la
+   letra de <html>: sólo lo que lleva la clase `font-sans` cambió. La maqueta
+   aprobada y el ADR-0039 dicen «la letra es Archivo en toda la app».
+   (`.estilo-relieve[data-theme="light"]` ya fija `font-family: var(--font-inter)`,
+   así que /historia no cambia.) */
+:root:root body {
+  font-family: var(--font-pase-texto), system-ui, sans-serif;
+}
+/* …y los rótulos del mapa chico («Bar Lavalle», el barrio), que nombraban a Inter. */
+:root:root .mapa-chico-rotulo,
+:root:root .mapa-chico-barrio {
+  font-family: var(--font-pase-texto), system-ui, sans-serif;
+}
+
+/* G3 · Candidatos en compu, de día: la inicial de quien no tiene foto es blanca
+   sobre un círculo gris claro (1,35:1): no se lee. El círculo de `Avatar`
+   (`bg-secondary`) queda claro adentro de la tarjeta negra. Lo dejo transparente
+   para que se vea el vidrio que ya trae `.sin-foto`. */
+:root:root .tarjeta-protagonista :has(> .sin-foto) {
+  background: transparent;
+}
+
+/* M1 · «Publicar turno» de la barra de arriba (compu, comercio): la letra queda
+   blanca al 80 % sobre el tomate, 4,35:1 a 15 px. Con blanco pleno da 5,98:1. */
+:root:root:root header.bg-chrome .barra-compu-mas,
+:root:root:root .barra-compu .barra-compu-mas {
+  color: #ffffff;
+}
+
+/* M2 · Mis turnos, celular de día: las flechas de la semana son un círculo gris
+   (#a1a1a1, el vidrio blanco al 62 % de antes) con la flecha blanca: 2,58:1 y
+   desentonan con el resto del vidrio. Mismo vidrio que el resto de arriba. */
+:root:root .app-cielo .flecha-vidrio,
+:root:root[data-theme="dark"] .app-cielo .flecha-vidrio {
+  background: var(--vidrio-fondo);
+  color: var(--cielo-letra);
+  box-shadow: var(--vidrio-filete);
+  backdrop-filter: none;
+}
+
+/* M3 · De noche queda un resplandor azul (rgba(28,84,120,.28)) en lo elegido:
+   la apariencia elegida de Ajustes y los chips elegidos. La regla que lo apaga
+   no alcanza a las variantes `[data-theme="dark"]`. */
+:root:root:root[data-theme="dark"] .apariencia > button[aria-checked="true"],
+:root:root:root[data-theme="dark"] .chip-elegido {
+  box-shadow: none;
+}
+
+/* M4 · Un botón «hondo» apagado de noche («Enviar calificación» sin estrellas, en
+   Mis turnos): letra negra sobre gris casi negro, 1,26:1. Apagado no tiene que
+   cumplir AA, pero tiene que leerse. */
+:root:root:root .boton-hondo:disabled,
+:root:root:root[data-theme="dark"] .boton-hondo:disabled {
+  background: var(--pase-apagado);
+  color: var(--pase-apagado-tinta);
+}
+/* …y un botón apagado adentro de la tarjeta negra («Llegué», Mis turnos en compu
+   de día): 2,04:1. */
+:root:root:root .tarjeta-protagonista .boton:disabled {
+  background: rgb(255 255 255 / 0.08);
+  color: rgb(255 255 255 / 0.6);
+}
+
+/* M5 · Letra negra sobre tomate (`bg-primary text-night`): 3,31:1. Se ve en el chip
+   «Promesa» de Privacidad y está en otros 18 lugares (el contador de la campana,
+   chips del panel, PaginaAviso…). Con letra blanca, 5,98:1.
+   No toca los botones (`.boton`, `.boton-relieve`, `.boton-hondo`), que ya tienen
+   su letra (blanca, negra de noche en el hondo, gris cuando están apagados). */
+:root:root .bg-primary.text-night:not(:where(.boton, .boton-relieve, .boton-hondo, :disabled, .estilo-relieve *, [data-landing] *, .apariencia > *)) {
+  color: #ffffff;
+}
+
+/* M6 · Cuatro rojos casi iguales conviven: el tomate del botón (#b8321c), el de la
+   raya de la barra (#d63b22), el rojo de peligro (#c22f2f) y el de «Urgente»
+   (#9b1c1c). Al lado de «Postularme» en tomate, la «✕» de «No, gracias» en rojo
+   de peligro se lee como otro acento. Dos pasos:
+   a) «Urgente» usa el tomate (de noche, el tomate claro): un rojo menos. */
+:root:root .chip-urgente {
+  color: #b8321c;
+}
+:root:root[data-theme="dark"] .chip-urgente,
+:root:root:not([data-theme="dark"]) .app-cielo:not(.cielo-compu) .chip-urgente {
+  color: #ff7a5c;
+}
+/* c) La raya de la pestaña activa, en el mismo tomate del botón (era #d63b22). */
+:root:root:not([data-theme="dark"]) .barra-app-pestana[aria-current="page"]::after {
+  background: #b8321c;
+}
+
+/* M7 · Términos y Privacidad en compu: 14 px en 704 px de ancho dan 91–101
+   caracteres por renglón (lo cómodo es 45–75). A 17 px quedan ~75; en el celular,
+   16 px (40 por renglón) en vez de 14. */
+:root:root #cuerpo-legal .text-body {
+  font-size: 1rem;
+  line-height: 1.65;
+}
+@media screen and (min-width: 1024px) {
+  :root:root #cuerpo-legal .text-body {
+    font-size: 1.0625rem;
+    line-height: 1.7;
+  }
+}
+
+/* M8 · «Se postularon 3» (Candidatos, celular): a 54 px el número queda solo en el
+   segundo renglón (a 390, 360 y 320). Con este tope entra en un renglón hasta con
+   dos cifras («Se postularon 12»). En compu ya entra. */
+@media not screen and (min-width: 1024px) {
+  :root:root:root .app-cielo:has([data-testid="candidatos-turno"]) h1 {
+    font-size: min(3.375rem, 11.9vw);
+  }
+}
+
+/* m1 · «Estás acá» en el mapa: el halo sigue ámbar (rgba(246,169,42,.45)). */
+:root:root .puck-halo {
+  background: rgb(214 59 34 / 0.3);
+}
+
+/* m2 · El escudo de «identidad verificada» seguía en verde azulado: tinta. */
+:root:root .text-trust-text {
+  color: var(--color-ink);
+}
+:root:root .bg-trust-tint {
+  background-color: var(--color-surface);
+}
+
+/* m3 · Sombras con tinte azul que quedaron: la pestaña elegida del segmentado
+   (Candidatos, compu) y la hoja del chat de noche. */
+@media screen and (min-width: 1024px) {
+  :root:root .segmentado-compu-boton[aria-pressed="true"] {
+    box-shadow: 0 0 0 1px var(--color-line), 0 1px 2px rgb(10 10 10 / 0.08);
+  }
+}
+:root:root[data-theme="dark"] .hoja-celular,
+:root:root[data-theme="dark"] .hoja-compu {
+  box-shadow: 0 -10px 30px rgb(0 0 0 / 0.4);
+}
+
+/* …y la hoja del acceso (Bienvenida, Ingresar): era rgba(15,58,91,.1). */
+:root:root .acceso-hoja {
+  box-shadow: 0 -10px 30px rgb(10 10 10 / 0.1);
+}
+
+/* m4 · El campo «Comentario (opcional)» de la calificación: el borde no llega a
+   3:1 contra la caja (1,16:1 de día, 1,05:1 de noche). Un filete visible. */
+:root:root .caja-resena textarea {
+  box-shadow: inset 0 0 0 1px rgb(10 10 10 / 0.45);
+}
+:root:root[data-theme="dark"] .caja-resena textarea,
+:root:root .tarjeta-protagonista .caja-resena textarea {
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.45);
+}
+
+/* m5 · El destacado «No vendemos tus datos» de Privacidad: el fondo es tomate al
+   10 % (un rosado que no está en la paleta). Gris del papel; el acento queda en el
+   chip. */
+:root:root #cuerpo-legal .bg-primary\/10 {
+  background: var(--color-surface);
+  box-shadow: none;
+}
+
+/* m6 · La selección de texto del navegador sin tema (azul por defecto). */
+:root:root ::selection {
+  background: #b8321c;
+  color: #ffffff;
+}
+
+/* m7 · «Ingresar» y «Crear cuenta» de la barra negra (legales sin sesión, 404):
+   36 px de alto; en el celular, 44 de toque. */
+@media not screen and (min-width: 768px) {
+  :root:root header.bg-chrome a[href$="/login"],
+  :root:root header.bg-chrome a[href$="/register"] {
+    min-height: 44px;
+  }
+}
+
 /* ── El acceso con la estética de «Pase» (2026-12-14, ADR-0038) ──
    `/login`, `/register`, `/recuperar`, `/restablecer` y `/verificar-email`
    sin sesión (`components/acceso/pase/PantallaAccesoPase.tsx`): arriba el
@@ -9570,6 +10730,8 @@ html:has([data-palette="pase"]) body {
   --suave-tecla: #ffffff;
   --suave-sombra: none;
   --suave-elegido: linear-gradient(#0a0a0a, #0a0a0a);
+  --suave-elegido-letra: #ffffff;
+  --suave-tilde: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
   --suave-casilla-borde: rgb(10 10 10 / 0.6);
   --acceso-borde: rgb(10 10 10 / 0.46);
   --acceso-aro: #0a0a0a;
@@ -9590,6 +10752,8 @@ html:has([data-palette="pase"]) body {
   --suave-campo: #232323;
   --suave-tecla: #232323;
   --suave-elegido: linear-gradient(rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.16));
+  --suave-elegido-letra: #ffffff;
+  --suave-tilde: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
   --suave-casilla-borde: rgb(255 255 255 / 0.6);
   --acceso-borde: rgb(255 255 255 / 0.36);
   --acceso-aro: #ffffff;

@@ -57,7 +57,7 @@ const hoja = (page: Page) => page.locator(".hoja");
 const ambares = (page: Page) =>
   page.locator("main a, main button").evaluateAll((els) =>
     els
-      .filter((el) => getComputedStyle(el).backgroundImage.includes("rgb(246, 169, 42)") && !(el as HTMLButtonElement).disabled)
+      .filter((el) => getComputedStyle(el).backgroundImage.includes("rgb(184, 50, 28)") && !(el as HTMLButtonElement).disabled)
       .map((el) => (el.textContent ?? "").trim())
   );
 
@@ -124,7 +124,7 @@ test("Favoritos vacío: el estado vacío de siempre, sobre la hoja", async ({ pa
   await expect(hoja(page).getByText("Tu gente de confianza va acá")).toBeVisible();
 });
 
-test("Soporte: la vuelta lleva a Ajustes, y con tickets el único ámbar es «Nuevo»", async ({ page }) => {
+test("Soporte: la vuelta lleva a Ajustes, y con tickets el único tomate es «Nuevo»", async ({ page }) => {
   await abrir(page, "/support");
   await expect(cielo(page).getByRole("heading", { level: 1 })).toHaveText("Soporte");
   await expect(cielo(page).getByRole("link", { name: "Volver a Ajustes" })).toHaveAttribute("href", "/profile/settings");
@@ -132,7 +132,7 @@ test("Soporte: la vuelta lleva a Ajustes, y con tickets el único ámbar es «Nu
   expect(await ambares(page)).toEqual(["Nuevo"]);
 });
 
-test("Soporte vacío: un solo ámbar, «Abrir un ticket», sin «Nuevo»", async ({ page }) => {
+test("Soporte vacío: un solo tomate, «Abrir un ticket», sin «Nuevo»", async ({ page }) => {
   await abrir(page, "/support", { tickets: [] });
   await expect(hoja(page).getByText("Todavía no abriste ningún ticket")).toBeVisible();
   await expect(page.getByRole("button", { name: "Nuevo" })).toHaveCount(0);

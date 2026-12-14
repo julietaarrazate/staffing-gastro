@@ -148,7 +148,7 @@ test("quitar una postulación abierta sigue diciendo «Cancelaste tu postulació
 const esAmbar = (loc: import("@playwright/test").Locator) =>
   loc.evaluate((el) => el.className.split(/\s+/).includes("bg-primary"));
 
-test("turno confirmado: el ámbar va en la acción que se puede usar ahora (tres tramos)", async ({ page, context }) => {
+test("turno confirmado: el tomate va en la acción que se puede usar ahora (tres tramos)", async ({ page, context }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation({ latitude: -34.58, longitude: -58.42 });
@@ -199,7 +199,7 @@ test("turno confirmado: el ámbar va en la acción que se puede usar ahora (tres
   expect(await esAmbar(boton("camino", "Voy en camino"))).toBe(false);
 });
 
-test("comparar: el círculo de selección usa el color de marca, no el ámbar", async ({ page }) => {
+test("comparar: el círculo de selección usa la tinta, no el tomate", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await abrir(page);
   await page.getByRole("button", { name: /^Guardados/ }).click();

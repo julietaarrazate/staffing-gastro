@@ -37,7 +37,7 @@ async function abrir(page: Page, ancho: number, turnos: unknown[] = TURNOS()) {
 const caja = async (page: Page, sel: string) => (await page.locator(sel).first().boundingBox())!;
 
 for (const ancho of [1440, 1920]) {
-  test(`a ${ancho}: sin cielo, hoy y «Próximos» a la misma y, la semana pareja, un solo ámbar y el aviso completo`, async ({ page }) => {
+  test(`a ${ancho}: sin cielo, hoy y «Próximos» a la misma y, la semana pareja, un solo tomate y el aviso completo`, async ({ page }) => {
     await abrir(page, ancho);
     // Sin cielo ni hoja; el encabezado alineado al logo.
     await expect(page.locator(".app-cielo")).toHaveCount(0);
@@ -91,7 +91,7 @@ for (const ancho of [1440, 1920]) {
       () =>
         [...document.querySelectorAll("main button, main a")].filter((e) => {
           const r = e.getBoundingClientRect();
-          return r.width > 0 && r.height > 0 && getComputedStyle(e).backgroundImage.includes("rgb(246, 169, 42)");
+          return r.width > 0 && r.height > 0 && getComputedStyle(e).backgroundImage.includes("rgb(184, 50, 28)");
         }).length,
     );
     expect(ambar).toBe(1);

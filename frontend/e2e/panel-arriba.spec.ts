@@ -65,8 +65,8 @@ test.describe("arriba del panel", () => {
     // El acento se mide por el color REAL, no por la clase. Con la dirección
     // suave (2026-11-20) el ámbar es un degradé: `#f6a92a` → `#e58e0f`.
     const fondo = (el: Element) => getComputedStyle(el).backgroundImage;
-    expect(await publicar.evaluate(fondo)).toContain("rgb(246, 169, 42)");
-    expect(await evento.evaluate(fondo)).not.toContain("rgb(246, 169, 42)");
+    expect(await publicar.evaluate(fondo)).toContain("rgb(184, 50, 28)");
+    expect(await evento.evaluate(fondo)).not.toContain("rgb(184, 50, 28)");
   });
 
   // Las pestañas de la píldora no repiten estos destinos. El «+» de «Publicar

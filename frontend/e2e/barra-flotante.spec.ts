@@ -42,7 +42,7 @@ async function abrir(page: Page, quien: "worker" | "employer", ruta: string, tem
 const barra = (page: Page) => page.getByRole("navigation", { name: "Secciones" });
 
 for (const tema of ["light", "dark"] as const) {
-  test(`celular (${tema}): la barra flota, separada de los bordes, y la activa lleva su óvalo`, async ({ page }) => {
+  test(`celular (${tema}): la barra flota, separada de los bordes, y la activa lleva su raya tomate`, async ({ page }) => {
     await abrir(page, "worker", "/buscar", tema);
     const caja = await barra(page).boundingBox();
     expect(caja).not.toBeNull();
@@ -52,15 +52,23 @@ for (const tema of ["light", "dark"] as const) {
 
     const activa = barra(page).getByRole("link", { name: "Buscar" });
     await expect(activa).toHaveAttribute("aria-current", "page");
-    const [ovalo, otra] = await Promise.all(
+    // Con «Pase» (ADR-0039) lo activo es una raya tomate debajo del nombre (el
+    // `::after` de la pestaña), ya no un óvalo detrás del ícono.
+    const [raya, otra] = await Promise.all(
       ["Buscar", "Turnos"].map((nombre) =>
         barra(page)
           .getByRole("link", { name: nombre })
-          .locator(".barra-app-icono")
-          .evaluate((el) => getComputedStyle(el).backgroundColor)
+          .evaluate((el) => {
+            const r = getComputedStyle(el, "::after");
+            const icono = getComputedStyle(el.querySelector(".barra-app-icono")!).backgroundColor;
+            return { raya: r.content === "none" ? "sin raya" : r.backgroundColor, icono };
+          })
       )
     );
-    expect(ovalo).not.toBe(otra);
+    expect(raya.raya).toBe(tema === "light" ? "rgb(184, 50, 28)" : "rgb(214, 59, 34)");
+    expect(otra.raya).toBe("sin raya");
+    expect(raya.icono).toBe("rgba(0, 0, 0, 0)");
+    expect(otra.icono).toBe("rgba(0, 0, 0, 0)");
   });
 }
 
@@ -292,7 +300,8 @@ test("velo: los toques pasan por el velo y por los costados de la píldora; la p
 
 test("velo: el comercio y el admin (sin hoja) usan el color del lienzo; el admin no es una pantalla suave", async ({ page }) => {
   await abrir(page, "employer", "/shifts");
-  expect((await velo(page)).color).toBe("rgb(255, 255, 255)");
+  // Con «Pase» (ADR-0039) la hoja es el papel: el velo del panel toma ese color (era el blanco de la tarjeta).
+  expect((await velo(page)).color).toBe("rgb(240, 237, 237)");
   const lienzo = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--background").trim());
   // Una pantalla sin `.estilo-suave` ni `.bajo-barra-hoja` toma `--background`.
   await page.evaluate(() => document.querySelectorAll(".estilo-suave,.bajo-barra-hoja").forEach((e) => e.classList.remove("estilo-suave", "bajo-barra-hoja")));
@@ -382,9 +391,10 @@ for (const ancho of [390, 320]) {
   }
 }
 
-// Desde el 2026-11-28 el «+» es ámbar (la captura de referencia de Julieta):
-// el degradé del botón principal, con el signo en azul marino.
-test("«+» al centro: ámbar, con aro del color de la píldora, el signo se lee y el velo no lo corta ni lo lava", async ({ page }) => {
+// Desde el 2026-11-28 el «+» lleva el color del botón principal (era ámbar con
+// el signo en azul marino); con «Pase» (2026-12-14, ADR-0039) es el tomate,
+// como degradé de un solo color, con el signo en blanco.
+test("«+» al centro: tomate, con aro del color de la píldora, el signo se lee y el velo no lo corta ni lo lava", async ({ page }) => {
   await abrir(page, "employer", "/shifts");
   const mas = barra(page).getByRole("link", { name: "Publicar turno" });
   const estilo = await mas.evaluate((el) => {
@@ -393,11 +403,11 @@ test("«+» al centro: ámbar, con aro del color de la píldora, el signo se lee
     return { fondo: c.backgroundImage, sombra: c.boxShadow, fondoPildora, signo: c.color };
   });
   expect(estilo.fondo).toContain("linear-gradient");
-  expect(estilo.fondo).toMatch(/246, 169, 42/);
+  expect(estilo.fondo).toMatch(/184, 50, 28/);
   expect(estilo.sombra).toContain(estilo.fondoPildora); // el aro
-  // El signo en azul marino (el blanco sobre ámbar no llega a 3).
-  expect(estilo.signo).toBe("rgb(15, 58, 91)");
-  // Píxeles reales: el fondo del «+» es ámbar (no se lavó con el velo) y la
+  // El signo en blanco (sobre el tomate #b8321c da 5,9).
+  expect(estilo.signo).toBe("rgb(255, 255, 255)");
+  // Píxeles reales: el fondo del «+» es tomate (no se lavó con el velo) y la
   // punta que sobresale por arriba de la píldora también.
   const c = (await mas.boundingBox())!;
   const [centro, punta] = await pixeles(page, [
@@ -405,8 +415,10 @@ test("«+» al centro: ámbar, con aro del color de la píldora, el signo se lee
     [Math.round(c.x + c.width / 2), Math.round(c.y + 3)],
   ]);
   for (const px of [centro, punta]) {
-    expect(px[0]).toBeGreaterThan(px[2] + 100); // mucho más rojo que azul: ámbar
-    expect(px[0]).toBeGreaterThan(200);
+    // El tomate rgb(184, 50, 28), con margen por el suavizado del borde.
+    expect(Math.abs(px[0] - 184)).toBeLessThanOrEqual(12);
+    expect(Math.abs(px[1] - 50)).toBeLessThanOrEqual(12);
+    expect(Math.abs(px[2] - 28)).toBeLessThanOrEqual(12);
   }
 });
 
