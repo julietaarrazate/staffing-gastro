@@ -11,7 +11,7 @@ import { deContrato } from "./contrato";
  * para quien trabaja) y no hay ámbar. Se mide renderizado, en claro y de noche.
  */
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
-const AMBAR = /rgb\(246, 169, 42\)|rgb\(229, 142, 15\)|rgb\(245, 158, 11\)|rgb\(217, 119, 6\)|rgb\(255, 171, 37\)|rgb\(251, 191, 36\)/;
+const AMBAR = /rgb\(184, 50, 28\)|rgb\(229, 142, 15\)|rgb\(245, 158, 11\)|rgb\(217, 119, 6\)|rgb\(255, 171, 37\)|rgb\(251, 191, 36\)/;
 const FOTO = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="#6fa8c8"/></svg>');
 
 const TRABAJADORA = {
@@ -185,7 +185,7 @@ const sinScrollHorizontal = (page: Page) =>
 const hoja = (page: Page) => page.locator(".hoja");
 
 for (const tema of ["light", "dark"] as const) {
-  test(`${tema}: ficha de quien trabaja, vista por un comercio: nombre y edad en el cielo, foto a caballo, reputación en grande, ámbar sólo en las estrellas`, async ({ page }) => {
+  test(`${tema}: ficha de quien trabaja, vista por un comercio: nombre y edad en el cielo, foto a caballo, reputación en grande, tomate sólo en las estrellas`, async ({ page }) => {
     await abrir(page, "/workers/wp-1", { tema });
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Vera Mozo, 29");
     await expect(page.locator(".app-cielo")).toContainText("Palermo, CABA");
@@ -246,7 +246,7 @@ for (const tema of ["light", "dark"] as const) {
   });
 }
 
-test("«Agregar a favoritos» es la acción del comercio: azul hondo; al tocarla pasa a «Favorito», quieta y con el corazón lleno", async ({ page }) => {
+test("«Agregar a favoritos» es la acción del comercio: negro; al tocarla pasa a «Favorito», quieta y con el corazón lleno", async ({ page }) => {
   await abrir(page, "/workers/wp-1");
   const agregar = page.getByRole("button", { name: "Agregar a favoritos" });
   await expect(agregar).toHaveAttribute("aria-pressed", "false");

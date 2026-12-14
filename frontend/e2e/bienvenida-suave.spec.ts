@@ -14,7 +14,7 @@ const ambares = (page: Page) =>
     (els) =>
       els.filter(
         (el) =>
-          /rgb\(246, 169, 42\)/.test(getComputedStyle(el).backgroundImage) ||
+          /rgb\(184, 50, 28\)/.test(getComputedStyle(el).backgroundImage) ||
           getComputedStyle(el).backgroundColor === "rgb(217, 119, 6)",
       ).length,
   );

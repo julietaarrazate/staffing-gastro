@@ -286,7 +286,7 @@ test("Panel a 1440: los números cierran y los asignados sin confirmar tienen su
 
 // ADR-0033: el único ámbar fuerte es «Publicar turno» del encabezado (la barra
 // no lo repite en el Panel), también el primer día.
-test("Panel a 1440, primer día: «Publicar turno» es el ámbar del encabezado y no hay otro", async ({ page }) => {
+test("Panel a 1440, primer día: «Publicar turno» es el tomate del encabezado y no hay otro", async ({ page }) => {
   await panel(page, []);
   await page.goto("/shifts");
   const boton = page.getByTestId("panel-compu").getByRole("link", { name: "Publicar turno" });

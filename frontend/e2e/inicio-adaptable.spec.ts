@@ -158,15 +158,20 @@ test("a 320 px con el texto al 200 % un puesto de una sola palabra larga se part
   }
 });
 
-test("la nube chica se oculta por debajo de 360 px y aparece desde 360", async ({ page }) => {
+// Hasta el 2026-12-14 la nube chica aparecía desde 360 px. Con la estética de
+// «Pase» (ADR-0039) arriba va el negro liso: ninguna nube se ve, a ningún ancho.
+test("arriba no se ve ninguna nube, ni por debajo de 360 px ni desde 360", async ({ page }) => {
   await inicio(page, [turno("s1", {})]);
+  const nubes = page.locator("img.nube-cielo");
   const lejana = page.locator("img.nube-cielo-lejos");
-  await page.setViewportSize({ width: 359, height: 800 });
-  await page.goto("/feed");
-  await expect(page.getByTestId("feed-hero-card")).toBeVisible();
-  await expect(lejana).toBeHidden();
-  await page.setViewportSize({ width: 360, height: 800 });
-  await expect(lejana).toBeVisible();
+  for (const ancho of [359, 360, 390]) {
+    await page.setViewportSize({ width: ancho, height: 800 });
+    await page.goto("/feed");
+    await expect(page.getByTestId("feed-hero-card")).toBeVisible();
+    await expect(nubes).toHaveCount(2);
+    await expect(lejana).toHaveCount(1);
+    for (const nube of await nubes.all()) await expect(nube).toBeHidden();
+  }
 });
 
 test("dentro de la hoja, la regla del esqueleto no pisa otros animate-pulse (el micrófono que escucha)", async ({ page }) => {

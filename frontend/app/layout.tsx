@@ -17,6 +17,7 @@ import ActualizadorVersion from "@/components/ActualizadorVersion";
 import MedicionVisitas from "@/components/MedicionVisitas";
 import { SITE_URL } from "@/lib/site";
 import { OG_COMUN } from "@/lib/og";
+import { LETRAS_PASE } from "@/components/landing/pase/letras";
 
 // Inter: texto e interfaz (spec del diseñador). Reemplaza a Geist como sans
 // por defecto de toda la app.
@@ -58,6 +59,11 @@ const dmMono = DM_Mono({
   weight: ["400", "500"],
 });
 
+// Las letras de «Pase» (Archivo, la tiza y la de la comanda) van en <html>
+// desde el 2026-12-14 (ADR-0039): el adentro de la app también las usa, no
+// sólo la landing y el acceso. Inter y Young Serif quedan para las landings
+// anteriores (`.estilo-relieve`), que conservan sus letras.
+
 const TAGLINE = "Personal gastronómico, ya.";
 const DESCRIPTION =
   "Personal gastronómico por turno en Buenos Aires. Oído conecta locales gastronómicos con mozos, bartenders, cocineros, bacheros y baristas: publicás un turno y elegís a quién sumar.";
@@ -96,9 +102,9 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  // Blanca como el encabezado; `lib/theme.tsx` la pasa a la noche azul en
-  // oscuro. Hasta el 2026-10-19 era el ámbar, y pintaba de naranja la barra
-  // del celular en toda la app.
+  // El negro de arriba de cada pantalla (ADR-0039, 2026-12-14), igual de día
+  // y de noche. Del 2026-10-19 a esa fecha fue blanca; antes, el ámbar, que
+  // pintaba de naranja la barra del celular en toda la app.
   themeColor: THEME_COLOR_LIGHT,
   width: "device-width",
   initialScale: 1,
@@ -126,7 +132,7 @@ export default function RootLayout({
   return (
     <html
       lang="es-AR"
-      className={`${inter.variable} ${youngSerif.variable} ${dmMono.variable} ${shrikhand.variable} h-full antialiased`}
+      className={`${inter.variable} ${youngSerif.variable} ${dmMono.variable} ${shrikhand.variable} ${LETRAS_PASE} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-background text-ink">
         {/* Anti-flash: fija data-theme antes del primer paint según la

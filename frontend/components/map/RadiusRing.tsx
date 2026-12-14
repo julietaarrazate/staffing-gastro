@@ -17,11 +17,11 @@ function anillo(center: [number, number], radiusKm: number): GeoJSON.Feature<Geo
 
 // Constantes de módulo: la animación re-renderiza el anillo en cada cuadro y,
 // con objetos nuevos, `Layer` volvía a comparar y reaplicar el estilo en cada uno.
-// Azul hondo (dirección suave, 2026-11-20): era ámbar, y el ámbar de la
-// pantalla es el de la acción. Sólo lo usa `/map`.
-const FILL_PAINT = { "fill-color": "#2a73a3", "fill-opacity": 0.06 };
+// Tomate, como el recorrido del plano de la landing (ADR-0039; era azul hondo
+// desde la dirección suave, 2026-11-20). Sólo lo usa `/map`.
+const FILL_PAINT = { "fill-color": "#d63b22", "fill-opacity": 0.06 };
 const LINE_PAINT = {
-  "line-color": "#2a73a3",
+  "line-color": "#d63b22",
   "line-opacity": 0.45,
   "line-width": 1.5,
   "line-dasharray": [2, 2],

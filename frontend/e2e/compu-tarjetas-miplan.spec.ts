@@ -36,12 +36,12 @@ const ambarEnElContenido = (page: Page) =>
   page.evaluate(() =>
     [...document.querySelectorAll("main button, main a")].filter((e) => {
       const r = e.getBoundingClientRect();
-      return r.width > 0 && r.height > 0 && getComputedStyle(e).backgroundImage.includes("rgb(246, 169, 42)");
+      return r.width > 0 && r.height > 0 && getComputedStyle(e).backgroundImage.includes("rgb(184, 50, 28)");
     }).length
   );
 
 for (const ancho of [1440, 1920]) {
-  test(`a ${ancho}: encabezado sin cielo alineado al logo, «Tu plan» y «Este mes» parejas, planes parejos, un solo ámbar`, async ({ page }) => {
+  test(`a ${ancho}: encabezado sin cielo alineado al logo, «Tu plan» y «Este mes» parejas, planes parejos, un solo tomate`, async ({ page }) => {
     await abrir(page, ancho, "suscripcion_comercio");
 
     // Encabezado: sin cielo ni nube, el título y la bajada a la x del logo de la barra.
@@ -94,13 +94,13 @@ for (const ancho of [1440, 1920]) {
     await sinScrollLateral(page);
   });
 
-  test(`a ${ancho}: con el plan vencido el único ámbar es «Pagar el mes» de «Tu plan»`, async ({ page }) => {
+  test(`a ${ancho}: con el plan vencido el único tomate es «Pagar el mes» de «Tu plan»`, async ({ page }) => {
     await abrir(page, ancho, "suscripcion_cobro_pendiente", { status: "vencida" });
     const tuPlan = page.getByTestId("plan-franja").locator(":scope > *").first();
     await expect(tuPlan.getByRole("button", { name: "Pagar el mes" })).toBeVisible();
     expect(await ambarEnElContenido(page)).toBe(1);
     const ambar = await tuPlan.getByRole("button", { name: "Pagar el mes" }).evaluate((e) => getComputedStyle(e).backgroundImage);
-    expect(ambar).toContain("rgb(246, 169, 42)");
+    expect(ambar).toContain("rgb(184, 50, 28)");
     await sinScrollLateral(page);
   });
 
@@ -124,10 +124,11 @@ for (const ancho of [1440, 1920]) {
   });
 }
 
-test("a 390 sigue el cielo de hoy, con la vuelta, y la franja es una sola tarjeta", async ({ page }) => {
+test("a 390 sigue el encabezado de arriba (negro liso), con la vuelta, y la franja es una sola tarjeta", async ({ page }) => {
   await abrir(page, 390, "suscripcion_comercio", {}, 844);
   const cielo = page.locator(".app-cielo");
-  expect(await cielo.evaluate((el) => getComputedStyle(el).backgroundImage)).not.toBe("none");
+  // ADR-0039: arriba ya no hay degradé de cielo; es el negro liso.
+  expect(await cielo.evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).backgroundImage])).toEqual(["rgb(10, 10, 10)", "none"]);
   await expect(cielo.getByRole("link", { name: "Volver al perfil" })).toBeVisible();
   await expect(page.getByTestId("plan-franja").locator(":scope > *")).toHaveCount(1);
   await expect(page.locator(".tarjeta-compu")).toHaveCount(0);

@@ -36,19 +36,18 @@ async function misTurnos(page: Page, turnos: unknown[] = TURNOS()) {
 }
 
 for (const theme of ["light", "dark"] as const) {
-  test(`${theme}: el título y la semana van sobre el cielo y se leen; hoy es una tarjeta con su cielo y los demás, filas`, async ({ page }) => {
+  test(`${theme}: el título y la semana van sobre el negro de arriba y se leen; hoy es una tarjeta con su encabezado y los demás, filas`, async ({ page }) => {
     await setTheme(page, theme);
     await misTurnos(page);
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     const titulo = page.getByRole("heading", { level: 1, name: "Mis turnos" });
     await expect(titulo).toHaveClass(/titulo-pantalla/);
     await expect(titulo).not.toHaveClass(/letra-cartel/);
-    // La tinta del cielo: azul hondo de día, clara de noche.
+    // ADR-0039: arriba es negro liso, de día y de noche, y la letra va en blanco.
     const cielo = page.locator(".estilo-suave > .app-cielo");
     await expect(cielo).toContainText("Mis turnos");
-    expect(await titulo.evaluate((el) => getComputedStyle(el).color)).toBe(
-      theme === "light" ? "rgb(15, 58, 91)" : "rgb(238, 243, 246)",
-    );
+    await expect(cielo).toHaveCSS("background-color", "rgb(10, 10, 10)");
+    expect(await titulo.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(255, 255, 255)");
 
     // La semana: siete días (botones), hoy marcado con el aro, y un punto en los días con turno.
     const semana = page.getByRole("list", { name: "Días de la semana" });
@@ -87,7 +86,7 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
-test("un solo ámbar en la pantalla: el de la tarjeta de hoy; en las filas las mismas acciones van quietas", async ({ page }) => {
+test("un solo tomate en la pantalla: el de la tarjeta de hoy; en las filas las mismas acciones van quietas", async ({ page }) => {
   await misTurnos(page);
   const deHoy = page.locator('[data-shift-id="hoy"]');
   await expect(deHoy).toBeVisible();
@@ -108,7 +107,7 @@ test("un solo ámbar en la pantalla: el de la tarjeta de hoy; en las filas las m
   await expect(page.locator('[data-shift-id="s1"]').getByRole("button", { name: "Voy en camino" })).not.toHaveClass(/boton-relieve/);
 });
 
-test("desde 30 min antes el ámbar pasa a «Llegué»", async ({ page }) => {
+test("desde 30 min antes el tomate pasa a «Llegué»", async ({ page }) => {
   await misTurnos(page, [
     turno({ id: "hoy", position: "bartender", status: "confirmado", start_at: isoEnDias(0, "18:50"), end_at: isoEnDias(1, "01:00") }),
   ]);
@@ -117,7 +116,7 @@ test("desde 30 min antes el ámbar pasa a «Llegué»", async ({ page }) => {
   await expect(ambar).toHaveText("Llegué");
 });
 
-test("sin turno hoy no hay tarjeta destacada ni ámbar", async ({ page }) => {
+test("sin turno hoy no hay tarjeta destacada ni tomate", async ({ page }) => {
   await misTurnos(page, [TURNOS()[1]]);
   await expect(page.locator('[data-shift-id="s1"]')).toHaveAttribute("data-turno", "fila");
   await expect(page.locator('[data-turno="destacado"]')).toHaveCount(0);
@@ -138,7 +137,7 @@ test("un turno viejo sin cerrar o con la salida ya marcada no se queda con la ta
   await expect(page.locator("button.boton-relieve:not(:disabled)")).toHaveText("Voy en camino");
 });
 
-test("con un turno en marcha, la tarjeta de hoy y el ámbar son suyos aunque haya otro por empezar", async ({ page }) => {
+test("con un turno en marcha, la tarjeta de hoy y el tomate son suyos aunque haya otro por empezar", async ({ page }) => {
   await misTurnos(page, [
     turno({ id: "luego", position: "mozo", status: "asignado", start_at: isoEnDias(0, "20:00"), end_at: isoEnDias(1, "01:00") }),
     turno({ id: "ahora", position: "bartender", status: "trabajando", start_at: isoEnDias(0, "17:00"), end_at: isoEnDias(0, "19:30") }),
@@ -191,7 +190,7 @@ for (const ancho of [320, 360]) {
   });
 }
 
-test("«Enviar calificación» va en azul hondo: con las estrellas puestas no suma un segundo ámbar", async ({ page }) => {
+test("«Enviar calificación» va en negro: con las estrellas puestas no suma un segundo tomate", async ({ page }) => {
   // 2026-11-20 (PR del panel del comercio): `ReviewBox` es la misma pieza en
   // las dos pantallas y su botón era ámbar apenas se elegía una estrella.
   await misTurnos(page);
@@ -203,7 +202,8 @@ test("«Enviar calificación» va en azul hondo: con las estrellas puestas no su
   await expect(enviar).toHaveClass(/boton-hondo/);
   await expect(enviar).not.toHaveClass(/boton-relieve/);
   await expect(enviar).toHaveCSS("color", "rgb(255, 255, 255)");
-  expect(await enviar.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain("rgb(42, 115, 163)");
+  // ADR-0039: el botón hondo es la tinta negra lisa, no el tomate.
+  expect(await enviar.evaluate((el) => getComputedStyle(el).backgroundImage)).toBe("linear-gradient(rgb(10, 10, 10), rgb(10, 10, 10))");
   await expect(page.locator("button.boton-relieve:not(:disabled)")).toHaveCount(1);
 });
 

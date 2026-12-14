@@ -155,7 +155,7 @@ export default function GuidedTour({ steps, storageKey }: GuidedTourProps) {
           left: rect.left - PADDING,
           width: rect.width + PADDING * 2,
           height: rect.height + PADDING * 2,
-          boxShadow: "0 0 0 3px var(--color-card), 0 0 0 9999px rgba(15,58,91,0.62)",
+          boxShadow: "0 0 0 3px var(--color-card), 0 0 0 9999px rgba(10,10,10,0.62)",
         }}
       />
       <AnimatePresence mode="wait">

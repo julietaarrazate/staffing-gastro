@@ -6,7 +6,7 @@ import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, sk
  * (maqueta `docs/design-system/propuestas/compu-tarjetas/publicar.html`). A
  * 1440 y 1920 px: el encabezado en una fila, el formulario (8 columnas) y
  * «Tu turno» (4) arrancando a la misma altura, el costado pegado, un solo
- * botón ámbar y sin correr de costado. En el celular el `h1` sigue siendo la
+ * botón tomate (ADR-0039) y sin correr de costado. En el celular el `h1` sigue siendo la
  * pregunta del paso.
  */
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
@@ -29,18 +29,18 @@ const box = async (page: Page, sel: string) => (await page.locator(sel).first().
 const sinScrollLateral = async (page: Page) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
-/** Los botones ámbar visibles: el relleno es el degradé ámbar de la barra (`--barra-ambar`, #f6a92a → #e58e0f). */
-async function ambarVisibles(page: Page) {
+/** Los botones tomate visibles: el relleno es el tomate liso de la barra (`--barra-ambar`, hoy #b8321c). */
+async function tomateVisibles(page: Page) {
   return page.evaluate(() =>
     [...document.querySelectorAll("button, a")].filter((e) => {
       const r = e.getBoundingClientRect();
-      return r.width > 0 && r.height > 0 && getComputedStyle(e).backgroundImage.includes("rgb(246, 169, 42)");
+      return r.width > 0 && r.height > 0 && getComputedStyle(e).backgroundImage.includes("rgb(184, 50, 28)");
     }).length
   );
 }
 
 for (const ancho of [1440, 1920]) {
-  test(`a ${ancho}: Publicar turno, encabezado en una fila, formulario y «Tu turno» parejos, un solo ámbar`, async ({ page }) => {
+  test(`a ${ancho}: Publicar turno, encabezado en una fila, formulario y «Tu turno» parejos, un solo tomate`, async ({ page }) => {
     await abrir(page, "/shifts/new", ancho);
     const h1 = page.getByRole("heading", { level: 1 });
     await expect(h1).toHaveText("Publicar turno");
@@ -92,15 +92,16 @@ for (const ancho of [1440, 1920]) {
     await expect(page.getByTestId("publicar-costado")).not.toContainText("Quién lo ve");
     await expect(page.getByLabel("Vista previa del turno")).toBeVisible();
 
-    // Un solo botón ámbar (el principal, «Continuar», deshabilitado hasta elegir el puesto).
-    expect(await ambarVisibles(page)).toBe(0);
+    // Un solo botón tomate (el principal, «Continuar», deshabilitado hasta elegir el puesto).
+    expect(await tomateVisibles(page)).toBe(0);
     await page.getByRole("button", { name: "Mozo/a" }).click();
     await expect(page.getByTestId("publicar-costado")).toContainText("Mozo/a");
     await page.locator("input[type=datetime-local]").nth(0).fill("2027-03-05T20:00");
     await page.locator("input[type=datetime-local]").nth(1).fill("2027-03-06T01:00");
     await expect(page.getByRole("button", { name: "Continuar" })).toBeEnabled();
-    expect(await ambarVisibles(page)).toBe(1);
-    await expect(page.getByRole("button", { name: "Continuar" })).toHaveCSS("color", "rgb(13, 19, 26)");
+    expect(await tomateVisibles(page)).toBe(1);
+    // Sobre el tomate la letra va en blanco (5,9:1).
+    await expect(page.getByRole("button", { name: "Continuar" })).toHaveCSS("color", "rgb(255, 255, 255)");
     await expect(page.getByTestId("publicar-costado")).toContainText("En el paso 3");
     await sinScrollLateral(page);
   });
@@ -123,7 +124,7 @@ for (const ancho of [1440, 1920]) {
     await sinScrollLateral(page);
   });
 
-  test(`a ${ancho}: Publicar evento, encabezado en una fila, tarjetas parejas y un solo ámbar`, async ({ page }) => {
+  test(`a ${ancho}: Publicar evento, encabezado en una fila, tarjetas parejas y un solo tomate`, async ({ page }) => {
     await abrir(page, "/shifts/new-event", ancho);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Publicar para un evento");
     const vuelta = await box(page, 'button[aria-label="Cerrar"]');
@@ -137,13 +138,13 @@ for (const ancho of [1440, 1920]) {
     expect(Math.abs(primera.x - logo.x)).toBeLessThanOrEqual(1);
     expect(Math.abs(primera.y - costado.y)).toBeLessThanOrEqual(1);
     expect(Math.abs(primera.width / costado.width - 2)).toBeLessThan(0.1);
-    expect(await ambarVisibles(page)).toBe(0);
+    expect(await tomateVisibles(page)).toBe(0);
     await page.getByPlaceholder("Ej: Boda Martínez").fill("Boda");
     await page.locator("input[type=datetime-local]").nth(0).fill("2027-03-05T20:00");
     await page.locator("input[type=datetime-local]").nth(1).fill("2027-03-06T01:00");
     await page.getByPlaceholder("15.000").first().fill("30000");
     await expect(page.getByRole("button", { name: "Publicar evento" })).toBeEnabled();
-    expect(await ambarVisibles(page)).toBe(1);
+    expect(await tomateVisibles(page)).toBe(1);
     await sinScrollLateral(page);
   });
 }

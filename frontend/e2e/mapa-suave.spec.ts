@@ -11,6 +11,11 @@ import { blockExternalHosts, injectSession, isoEnDias, mockEmptyNotifications, s
  * del cuadradito de color por rubro, y un solo ámbar: «Postularme» del turno
  * elegido. Las acciones y los gestos son los de siempre. Se mide renderizado,
  * en claro y de noche.
+ *
+ * Desde el 2026-12-14 (ADR-0039, la estética de «Pase») los colores son
+ * otros: el pin elegido va lleno en la tinta (negro de día, blanco de noche),
+ * el aro de la fila elegida también es de tinta, y el único acento es el
+ * tomate de «Postularme» y del punto de «estás acá».
  */
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 
@@ -48,13 +53,13 @@ async function mapa(page: Page, theme: "light" | "dark") {
   await expect(page.getByRole("button", { name: /^Turno de Bartender/ })).toBeVisible({ timeout: 20_000 });
 }
 
-const AMBAR = /rgb\(246, 169, 42\)/;
-/** Cuántos botones a la vista llevan el ámbar de la acción principal. */
-const ambares = (page: Page) =>
-  page.locator("button:visible").evaluateAll((els) => els.filter((el) => /rgb\(246, 169, 42\)/.test(getComputedStyle(el).backgroundImage)).length);
+const TOMATE = /rgb\(184, 50, 28\)/;
+/** Cuántos botones a la vista llevan el tomate de la acción principal. */
+const tomates = (page: Page) =>
+  page.locator("button:visible").evaluateAll((els) => els.filter((el) => /rgb\(184, 50, 28\)/.test(getComputedStyle(el).backgroundImage)).length);
 
 for (const theme of ["light", "dark"] as const) {
-  test(`${theme}, celular: el título va sobre el cielo, el pin elegido en azul hondo y la hoja con filas suaves y un solo ámbar`, async ({ page }) => {
+  test(`${theme}, celular: el título va arriba del mapa, el pin elegido lleno en tinta y la hoja con filas suaves y un solo tomate`, async ({ page }) => {
     await mapa(page, theme);
 
     // El título, en letra normal, sobre el cielo que se funde con el mapa. No tapa los gestos.
@@ -76,20 +81,22 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page.locator(".maplibregl-map").first()).toHaveCSS("background-image", /linear-gradient/);
     await expect(page.locator(".maplibregl-canvas").first()).toHaveCSS("mask-image", /linear-gradient/);
 
-    // El pago en el pin; el elegido (el más cercano), en azul hondo con letra blanca y más grande.
+    // El pago en el pin; el elegido (el más cercano), lleno en la tinta (negro
+    // de día, blanco de noche) con la letra del color del lienzo, y más grande.
     const elegido = page.getByRole("button", { name: /^Turno de Bartender, \$\s?54\.000/ });
     const otro = page.getByRole("button", { name: /^Turno de Mozo\/a, \$\s?45\.000, paga por encima de lo habitual/ });
     await expect(elegido).toHaveAttribute("aria-pressed", "true");
-    await expect(elegido).toHaveCSS("background-image", /rgb\(42, 115, 163\)/);
-    await expect(elegido).toHaveCSS("color", "rgb(255, 255, 255)");
+    await expect(elegido).toHaveCSS("background-image", "none");
+    await expect(elegido).toHaveCSS("background-color", theme === "light" ? "rgb(10, 10, 10)" : "rgb(255, 255, 255)");
+    await expect(elegido).toHaveCSS("color", theme === "light" ? "rgb(240, 237, 237)" : "rgb(10, 10, 10)");
     await expect(otro).toHaveAttribute("aria-pressed", "false");
     await expect(otro).toHaveCSS("background-image", "none");
-    await expect(otro).toHaveCSS("background-color", theme === "light" ? "rgb(255, 255, 255)" : "rgb(29, 40, 51)");
+    await expect(otro).toHaveCSS("background-color", theme === "light" ? "rgb(255, 255, 255)" : "rgb(31, 31, 31)");
     const [altoElegido, altoOtro] = await Promise.all([elegido, otro].map((p) => p.evaluate((el) => el.getBoundingClientRect().height)));
     expect(altoElegido).toBeGreaterThan(altoOtro);
-    // Los pines de los turnos no son ámbar; el punto de «estás acá» sí, desde
-    // el 2026-11-28 (el pin del mapa de la captura de referencia de Julieta).
-    await expect(page.locator(".puck-punto")).toHaveCSS("background-color", "rgb(217, 119, 6)");
+    // Los pines de los turnos no llevan el acento; el punto de «estás acá» sí
+    // (ámbar desde el 2026-11-28; tomate desde el 2026-12-14).
+    await expect(page.locator(".puck-punto")).toHaveCSS("background-color", "rgb(214, 59, 34)");
 
     // La hoja: filas suaves, con el cielo donde no hay foto (no el cuadradito de color por rubro).
     const filas = page.locator(".mapa-hoja .mapa-turno");
@@ -105,10 +112,10 @@ for (const theme of ["light", "dark"] as const) {
     ]);
     expect(tamPago).toBeGreaterThan(tamPuesto);
 
-    // Un solo ámbar: «Postularme» del turno elegido. El del otro va quieto.
-    await expect(bar.getByRole("button", { name: "Postularme" })).toHaveCSS("background-image", AMBAR);
+    // Un solo tomate: «Postularme» del turno elegido. El del otro va quieto.
+    await expect(bar.getByRole("button", { name: "Postularme" })).toHaveCSS("background-image", TOMATE);
     await expect(filas.filter({ hasText: "Café Thames" }).getByRole("button", { name: "Postularme" })).toHaveClass(/boton-quieto/);
-    expect(await ambares(page)).toBe(1);
+    expect(await tomates(page)).toBe(1);
     // Lo que se toca mide 44 px o más.
     for (const boton of await page.locator(".mapa-hoja button:visible").all()) {
       const caja = await boton.boundingBox();
@@ -118,15 +125,15 @@ for (const theme of ["light", "dark"] as const) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 
-  test(`${theme}, celular: tocar otro pin lo elige (azul hondo) y le pasa el ámbar a su fila; tocar la fila abre el detalle con el pago grande`, async ({ page }) => {
+  test(`${theme}, celular: tocar otro pin lo elige (lleno en tinta) y le pasa el tomate a su fila; tocar la fila abre el detalle con el pago grande`, async ({ page }) => {
     await mapa(page, theme);
     const pinCafe = page.getByRole("button", { name: /^Turno de Mozo\/a/ });
     await pinCafe.click();
     await expect(pinCafe).toHaveAttribute("aria-pressed", "true");
-    await expect(pinCafe).toHaveCSS("background-image", /rgb\(42, 115, 163\)/);
+    await expect(pinCafe).toHaveCSS("background-color", theme === "light" ? "rgb(10, 10, 10)" : "rgb(255, 255, 255)");
     // (La cámara vuela al elegido y el otro pin puede salir de cuadro: no se afirma sobre él.)
     const filas = page.locator(".mapa-hoja .mapa-turno");
-    await expect(filas.filter({ hasText: "Café Thames" }).getByRole("button", { name: "Postularme" })).toHaveCSS("background-image", AMBAR);
+    await expect(filas.filter({ hasText: "Café Thames" }).getByRole("button", { name: "Postularme" })).toHaveCSS("background-image", TOMATE);
     await expect(filas.filter({ hasText: "Bar Mirasol" }).getByRole("button", { name: "Postularme" })).toHaveClass(/boton-quieto/);
 
     // Tocar la fila abre el detalle (no postula).
@@ -136,14 +143,14 @@ for (const theme of ["light", "dark"] as const) {
     const pago = detalle.locator(".turno-pago");
     await expect(pago).toContainText("45.000");
     await expect(detalle.getByText("Pago ofrecido")).toBeVisible();
-    // Sin el módulo negro del pago ni su ícono ámbar: el único ámbar del detalle es «Postularme».
+    // Sin el módulo negro del pago ni su ícono de color: el único tomate del detalle es «Postularme».
     await expect(detalle.locator(".bg-night")).toHaveCount(0);
-    await expect(detalle.getByRole("button", { name: "Postularme" })).toHaveCSS("background-image", AMBAR);
+    await expect(detalle.getByRole("button", { name: "Postularme" })).toHaveCSS("background-image", TOMATE);
   });
 
   // ADR-0033 (2026-12-08): desde `lg` `/map` lleva a `/buscar` para quien
   // trabaja; el panel de filas suaves de `/map` es ahora el de la tablet (900 px).
-  test(`${theme}, tablet: el panel es la lista con filas suaves, la elegida con su aro azul y el único ámbar; la fila lleva al turno`, async ({ page }) => {
+  test(`${theme}, tablet: el panel es la lista con filas suaves, la elegida con su aro de tinta y el único tomate; la fila lleva al turno`, async ({ page }) => {
     await page.setViewportSize({ width: 900, height: 800 });
     await mapa(page, theme);
     await expect(page.getByRole("heading", { level: 1, name: "2 turnos cerca tuyo" })).toHaveClass(/titulo-pantalla/);
@@ -152,17 +159,17 @@ for (const theme of ["light", "dark"] as const) {
     const bar = filas.filter({ hasText: "Bar Mirasol" });
     const cafe = filas.filter({ hasText: "Café Thames" });
     await expect(bar).toHaveAttribute("data-elegido", "true");
-    await expect(bar).toHaveCSS("box-shadow", theme === "light" ? /rgb\(42, 115, 163\)/ : /rgb\(95, 163, 207\)/);
-    await expect(bar.getByRole("button", { name: "Postularme" })).toHaveCSS("background-image", AMBAR);
+    await expect(bar).toHaveCSS("box-shadow", theme === "light" ? /rgb\(10, 10, 10\) 0px 0px 0px 2px/ : /rgb\(255, 255, 255\) 0px 0px 0px 2px/);
+    await expect(bar.getByRole("button", { name: "Postularme" })).toHaveCSS("background-image", TOMATE);
     await expect(cafe.getByRole("button", { name: "Postularme" })).toHaveClass(/boton-quieto/);
-    expect(await ambares(page)).toBe(1);
+    expect(await tomates(page)).toBe(1);
     await expect(bar.getByTestId("map-row-link")).toHaveAttribute("href", "/turno/bar");
-    // Pasar el mouse por otra fila la elige: el aro, el ámbar y el pin en azul hondo se mudan.
+    // Pasar el mouse por otra fila la elige: el aro, el tomate y el pin lleno en tinta se mudan.
     await cafe.hover();
     await expect(cafe).toHaveAttribute("data-elegido", "true");
-    await expect(cafe.getByRole("button", { name: "Postularme" })).toHaveCSS("background-image", AMBAR);
+    await expect(cafe.getByRole("button", { name: "Postularme" })).toHaveCSS("background-image", TOMATE);
     await expect(page.getByRole("button", { name: /^Turno de Mozo\/a/ })).toHaveAttribute("aria-pressed", "true");
-    expect(await ambares(page)).toBe(1);
+    expect(await tomates(page)).toBe(1);
   });
 }
 
@@ -196,7 +203,7 @@ test("sin turnos, en el celular el aviso es una tarjeta baja que deja ver el map
     const caja = await vacio.getByRole("button", { name }).boundingBox();
     expect(caja?.height).toBeGreaterThanOrEqual(44);
   }
-  expect(await ambares(page)).toBe(1);
+  expect(await tomates(page)).toBe(1);
 });
 
 // Escritorio, renglón 10 (2026-11-24; ADR-0032, 2026-11-30): en la compu los

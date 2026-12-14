@@ -101,7 +101,7 @@ export default function OportunidadFila({
           title="No, gracias"
           onClick={onPass}
           disabled={applying || locked}
-          className={`${BOTON_REDONDO} !h-10 !w-10 text-danger-text`}
+          className={`${BOTON_REDONDO} !h-10 !w-10 text-ink-soft`}
         >
           <CloseIcon size={17} />
         </button>
@@ -292,7 +292,7 @@ export default function OportunidadFila({
               title="No, gracias"
               onClick={onPass}
               disabled={applying || locked}
-              className={`${BOTON_REDONDO} text-danger-text`}
+              className={`${BOTON_REDONDO} text-ink-soft`}
             >
               <CloseIcon size={18} />
             </button>
