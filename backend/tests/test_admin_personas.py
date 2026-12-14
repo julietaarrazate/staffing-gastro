@@ -109,6 +109,44 @@ async def test_worker_detail_has_profile_and_tickets(client, session_factory):
     assert body["tickets"][0]["status"] == "abierto"
 
 
+async def test_la_ficha_dice_el_estado_de_la_identidad_aparte_del_email(client, session_factory):
+    """«Verificado» en la cuenta es el email. La identidad (el documento) va
+    aparte: sin enviar, en revisión y verificada."""
+    from tests.test_verification import _doc_payload
+
+    p = await _people(client, session_factory)
+    worker_id = await _user_id(session_factory, "ana.mozo@staffya.com")
+    employer_id = await _user_id(session_factory, "bodegon@staffya.com")
+    admin_id = await _user_id(session_factory, "personas_admin@staffya.com")
+
+    async def ficha(user_id: str) -> dict:
+        return (await client.get(f"/api/v1/admin/users/{user_id}", headers=p["admin"])).json()
+
+    assert (await ficha(worker_id))["identity_status"] == "no_presentada"
+    assert (await ficha(employer_id))["identity_status"] == "no_presentada"
+    # Una admin no verifica identidad: la ficha no informa nada.
+    assert (await ficha(admin_id))["identity_status"] is None
+
+    enviado = await client.post(
+        "/api/v1/identity/me/document", headers=p["worker"], json=_doc_payload()
+    )
+    assert enviado.status_code == 200
+    assert (await ficha(worker_id))["identity_status"] == "pendiente"
+
+    [pendiente] = (await client.get("/api/v1/identity/claims/pending", headers=p["admin"])).json()
+    aprobado = await client.post(
+        f"/api/v1/identity/claims/{pendiente['claim_id']}/approve", headers=p["admin"]
+    )
+    assert aprobado.status_code == 200
+    body = await ficha(worker_id)
+    assert body["identity_status"] == "verificada"
+    # Marcar el email como confirmado no toca la identidad, ni al revés.
+    await client.post(f"/api/v1/admin/users/{employer_id}/verify", headers=p["admin"])
+    body = await ficha(employer_id)
+    assert body["user"]["is_verified"] is True
+    assert body["identity_status"] == "no_presentada"
+
+
 async def test_worker_detail_lists_shift_where_the_worker_was_absent(client, session_factory):
     """`no_show()` desasigna al trabajador; la ficha igual tiene que mostrar
     ese turno (si no, "No se presentó 1" convive con "Todavía no tiene

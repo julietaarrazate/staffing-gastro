@@ -64,6 +64,17 @@ for (const ancho of [1440, 1920]) {
     // (en CI a 1920 se medía a mitad de camino: 2,3 px de diferencia).
     const tarjeta = '[data-testid="publicar-formulario"] .tarjeta-compu';
     await expect.poll(async () => Math.abs((await box(page, tarjeta)).x - logo.x)).toBeLessThanOrEqual(1);
+    // Con «a 1 px del logo» la entrada todavía puede estar en su último tramo: la separación con el costado
+    // se medía en 19,1 px en vez de 20 (una de cada diez corridas). Se espera a que la tarjeta quede quieta.
+    let anterior = -1;
+    await expect
+      .poll(async () => {
+        const x = (await box(page, tarjeta)).x;
+        const quieta = x === anterior;
+        anterior = x;
+        return quieta;
+      })
+      .toBe(true);
     const primera = await box(page, tarjeta);
 
     // La tarjeta del formulario y «Tu turno» arrancan a la misma altura.

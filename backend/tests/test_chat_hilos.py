@@ -186,14 +186,22 @@ async def test_quien_recibe_un_turno_reasignado_arranca_con_el_hilo_vacio(
 ):
     e = await _turno_reasignado(client, camino, camino)
 
-    # La persona nueva: conversación vacía y nada en su lista.
+    # La persona nueva: conversación vacía. En su lista, el chat del turno
+    # abierto y sin mensajes (nada de lo que se habló con la anterior).
     assert await _cuerpos(client, e.nueva.headers, e.shift_id) == []
-    assert await _bandeja(client, e.nueva.headers) == []
+    [de_la_nueva] = await _bandeja(client, e.nueva.headers)
+    assert de_la_nueva["shift_id"] == e.shift_id
+    assert de_la_nueva["has_messages"] is False
+    assert de_la_nueva["last_message"] == ""
+    assert de_la_nueva["unread_count"] == 0
 
     # El comercio: en el chat de ese turno ve el hilo con la persona asignada
-    # ahora, que todavía no tiene mensajes (y por eso no figura en su lista).
+    # ahora, que todavía no tiene mensajes; en su lista figura con ella.
     assert await _cuerpos(client, e.comercio, e.shift_id) == []
-    assert await _bandeja(client, e.comercio) == []
+    [del_comercio] = await _bandeja(client, e.comercio)
+    assert del_comercio["has_messages"] is False
+    assert del_comercio["last_message"] == ""
+    assert del_comercio["unread_count"] == 0
 
     # La persona anterior ya no participa: ni lee ni escribe (no-disclosure).
     leer = await client.get(

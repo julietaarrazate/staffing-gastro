@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { api } from "@/lib/api";
+import CompanyReviews from "@/components/CompanyReviews";
 import { getErrorMessage } from "@/lib/errors";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import { reportCompanyHref } from "@/lib/support-reference";
@@ -167,6 +168,8 @@ export default function PublicCompanyProfilePage() {
               {profile.address && <DatoSuave largo nombre="Dirección" valor={profile.address} />}
             </FilasSuaves>
           )}
+
+          <CompanyReviews companyId={profile.id} className="mt-2" />
         </div>
 
         {hasCoords && (

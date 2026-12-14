@@ -129,6 +129,73 @@ async def test_inbox_lists_conversation_with_unread_count(client: AsyncClient):
 
 
 @pytest.mark.asyncio
+async def test_el_chat_de_un_turno_con_alguien_elegido_figura_antes_del_primer_mensaje(
+    client: AsyncClient,
+):
+    """«Cuando un turno tiene a alguien elegido se abre su chat»: figura en la
+    lista de los dos aunque nadie haya escrito. Uno que ya terminó, no."""
+    from datetime import datetime, timedelta, timezone
+
+    employer = await _employer_with_company(client, "chat_abierto_emp@staffya.com")
+    worker, worker_profile_id = await _worker_with_profile(
+        client, "chat_abierto_w@staffya.com", "Juana Trabajadora"
+    )
+    inicio = (datetime.now(timezone.utc) + timedelta(days=2)).replace(microsecond=0)
+
+    async def turno_asignado(start: datetime) -> str:
+        created = await client.post(
+            "/api/v1/shifts",
+            headers=employer,
+            json={
+                "position": "mozo",
+                "quantity": 1,
+                "start_at": start.isoformat(),
+                "end_at": (start + timedelta(hours=6)).isoformat(),
+                "pay_amount": "70000.00",
+                "city": "Palermo",
+            },
+        )
+        assert created.status_code == 201, created.text
+        shift_id = created.json()["id"]
+        await client.post(f"/api/v1/shifts/{shift_id}/publish", headers=employer)
+        asignado = await client.post(
+            f"/api/v1/shifts/{shift_id}/assign",
+            headers=employer,
+            json={"worker_profile_id": worker_profile_id},
+        )
+        assert asignado.status_code == 200, asignado.text
+        return shift_id
+
+    # Sin nadie elegido todavía, las dos listas vacías.
+    assert (await client.get("/api/v1/chats", headers=employer)).json() == []
+
+    que_viene = await turno_asignado(inicio)
+    # El de junio ya terminó: sin mensajes, no hay nada que listar.
+    await _assigned_shift(client, "chat_abierto_emp2@staffya.com", "chat_abierto_w2@staffya.com")
+
+    [del_comercio] = (await client.get("/api/v1/chats", headers=employer)).json()
+    assert del_comercio["shift_id"] == que_viene
+    assert del_comercio["other_party_name"] == "Juana Trabajadora"
+    assert del_comercio["has_messages"] is False
+    assert del_comercio["last_message"] == ""
+    assert del_comercio["unread_count"] == 0
+
+    [de_ella] = (await client.get("/api/v1/chats", headers=worker)).json()
+    assert de_ella["shift_id"] == que_viene
+    assert de_ella["other_party_name"] == "Bar Palermo"
+    assert de_ella["has_messages"] is False
+
+    # Con el primer mensaje pasa a ser una conversación como cualquiera.
+    await client.post(
+        f"/api/v1/chats/{que_viene}/messages", headers=worker, json={"body": "¿Por dónde entro?"}
+    )
+    [con_mensaje] = (await client.get("/api/v1/chats", headers=employer)).json()
+    assert con_mensaje["has_messages"] is True
+    assert con_mensaje["last_message"] == "¿Por dónde entro?"
+    assert con_mensaje["unread_count"] == 1
+
+
+@pytest.mark.asyncio
 async def test_inbox_with_multiple_conversations_both_sides(client: AsyncClient):
     """Cubre la query agregada del inbox (P1) con más de una conversación: un
     comercio con turno propio y, por separado, un trabajador viendo su propio

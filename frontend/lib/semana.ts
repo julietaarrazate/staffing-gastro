@@ -28,19 +28,45 @@ export function claveDiaArgentina(fecha: Date | string): string {
   return CLAVE.format(typeof fecha === "string" ? new Date(fecha) : fecha);
 }
 
+/** Lo que `claveDeVista` mira de un turno. */
+export interface TurnoParaLaVista {
+  start_at: string;
+  end_at?: string | null;
+  status?: string;
+  paid_at?: string | null;
+}
+
+/**
+ * Los estados de un turno con alguien elegido que todavía no se pagó: falta
+ * trabajarlo, cerrarlo o pagarlo.
+ */
+const SIN_CERRAR = new Set(["asignado", "confirmado", "en_camino", "check_in", "trabajando", "check_out", "finalizado"]);
+
 /**
  * El día en que se muestra un turno en la tira (Mis turnos y el Panel): el de
- * su inicio, salvo que esté en curso ahora (empezó y todavía no terminó), que
- * se muestra hoy. Sin esto, un turno de 21 a 3 que cruza la medianoche del
- * domingo quedaba en la semana anterior y desaparecía de la vista justo
- * mientras se trabaja (2026-11-21).
+ * su inicio, con dos salvedades que lo muestran hoy.
+ *
+ * - Está en curso ahora (empezó y todavía no terminó). Sin esto, un turno de
+ *   21 a 3 que cruza la medianoche del domingo quedaba en la semana anterior
+ *   y desaparecía de la vista justo mientras se trabaja (2026-11-21).
+ * - Es de una semana anterior, ya terminó y todavía pide algo (cerrarlo o
+ *   pagarlo), o se pagó hoy (queda a la vista para calificar). Sin esto, el
+ *   turno del domingo a la noche no estaba el lunes en la semana que se abre
+ *   y había que ir a «Semana anterior» para cerrarlo (2026-12-14). Los de
+ *   esta semana no se mueven: ya están a la vista en su día.
  */
-export function claveDeVista(turno: { start_at: string; end_at?: string | null }, ahora: Date = new Date()): string {
+export function claveDeVista(turno: TurnoParaLaVista, ahora: Date = new Date()): string {
   const t = ahora.getTime();
-  if (turno.end_at && new Date(turno.start_at).getTime() <= t && t < new Date(turno.end_at).getTime()) {
-    return claveDiaArgentina(ahora);
+  const inicio = claveDiaArgentina(turno.start_at);
+  if (!turno.end_at) return inicio;
+  const fin = new Date(turno.end_at).getTime();
+  const hoy = claveDiaArgentina(ahora);
+  if (new Date(turno.start_at).getTime() <= t && t < fin) return hoy;
+  if (t >= fin && turno.status && inicio < lunesDe(hoy)) {
+    if (SIN_CERRAR.has(turno.status)) return hoy;
+    if (turno.status === "pagado" && turno.paid_at && claveDiaArgentina(turno.paid_at) === hoy) return hoy;
   }
-  return claveDiaArgentina(turno.start_at);
+  return inicio;
 }
 
 const DIA_MS = 86_400_000;
@@ -52,6 +78,11 @@ const mediodia = (clave: string) => {
 };
 /** 0 = lunes … 6 = domingo. */
 const desdeLunes = (t: number) => (new Date(t).getUTCDay() + 6) % 7;
+/** El lunes de la semana de una clave, como clave. */
+function lunesDe(clave: string): string {
+  const m = mediodia(clave);
+  return new Date(m - desdeLunes(m) * DIA_MS).toISOString().slice(0, 10);
+}
 
 /**
  * Los siete días (lunes a domingo) de la semana de `ahora` en Argentina;

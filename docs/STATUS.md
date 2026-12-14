@@ -42,10 +42,13 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   **Revisión completa (2026-12-14, pedido de Abril):** ensayo de punta a punta contra el
   servidor de verdad, los tres roles; todos los recorridos terminan bien. Corregido: una admin
   con los Términos pendientes no podía aceptarlos, y los mapas chicos tenían una franja negra
-  ([historial](./historial/2026-12-14-revision-completa.md)). **Quedó abierto**, en esa misma
-  entrada: el turno de la semana pasada que todavía pide algo y no se ve en la semana de hoy,
-  la tabla de Métricas de admin en el celular, «Chats» del comercio vacío hasta el primer
-  mensaje y otros detalles.
+  ([historial](./historial/2026-12-14-revision-completa.md)). Seis de los pendientes que dejó
+  ya están corregidos ([historial](./historial/2026-12-14-pendientes-de-la-revision.md)): el
+  turno de la semana pasada que todavía pide algo se ve hoy, la tabla de Métricas en el
+  celular, «Chats» lista el chat apenas hay alguien elegido, las reseñas en la página pública
+  del comercio, email e identidad por separado en la ficha de admin, y tres textos. **Queda
+  abierto:** un comercio que escribe `/map`, `/profile` sin sesión, el contador de «Mi plan»
+  y el «oído» de tres maneras.
   **Pedido de revisión para Abril (Julieta, 2026-12-13), después de la landing «Pase»:**
   1. ✅ **SEO y GEO** (hecho, [historial](./historial/2026-12-13-seo-geo-pase.md)): título y descripción de la home (`frontend/app/page.tsx`, `layout.tsx`)
      alineados con la landing nueva; datos estructurados (`frontend/lib/seo.ts`: logo tomate,

@@ -150,4 +150,32 @@ describe("claveDeVista", () => {
   it("sin fin conocido, el día de su inicio", () => {
     expect(claveDeVista({ start_at: turno.start_at, end_at: null }, new Date("2026-11-23T01:00:00-03:00"))).toBe("2026-11-22");
   });
+
+  // El domingo 22 a la noche, visto desde la semana que sigue (lunes 23 a domingo 29).
+  const lunes = new Date("2026-11-23T10:00:00-03:00");
+  const miercoles = new Date("2026-11-25T10:00:00-03:00");
+  it("de la semana pasada, terminado y sin cerrar ni pagar: se muestra hoy", () => {
+    for (const status of ["confirmado", "check_in", "trabajando", "check_out", "finalizado"]) {
+      expect(claveDeVista({ ...turno, status }, lunes), status).toBe("2026-11-23");
+      expect(claveDeVista({ ...turno, status }, miercoles), status).toBe("2026-11-25");
+    }
+  });
+  it("de la semana pasada y pagado hoy: sigue hoy; pagado otro día, vuelve a su día", () => {
+    const pagado = { ...turno, status: "pagado", paid_at: "2026-11-23T09:30:00-03:00" };
+    expect(claveDeVista(pagado, lunes)).toBe("2026-11-23");
+    expect(claveDeVista(pagado, miercoles)).toBe("2026-11-22");
+    expect(claveDeVista({ ...turno, status: "pagado", paid_at: null }, lunes)).toBe("2026-11-22");
+  });
+  it("de la semana pasada y ya resuelto (cancelado, sin cubrir, sin nadie): su día", () => {
+    for (const status of ["cancelado", "no_cubierto", "publicado", "buscando_personal", "borrador"]) {
+      expect(claveDeVista({ ...turno, status }, lunes), status).toBe("2026-11-22");
+    }
+  });
+  it("de esta semana, terminado y sin pagar: se queda en su día", () => {
+    const martes = { start_at: "2026-11-24T12:00:00-03:00", end_at: "2026-11-24T16:00:00-03:00", status: "finalizado" };
+    expect(claveDeVista(martes, miercoles)).toBe("2026-11-24");
+  });
+  it("sin estado (un turno guardado o una postulación): el día de su inicio", () => {
+    expect(claveDeVista(turno, lunes)).toBe("2026-11-22");
+  });
 });

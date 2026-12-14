@@ -128,7 +128,7 @@ for (const ancho of [1440, 1920]) {
       expect(Math.abs(izq.y - der.y)).toBeLessThan(2);
       expect(der.width / izq.width).toBeGreaterThan(1.8);
       const menu = await box(page, ".admin-menu");
-      expect((await box(page, 'button:has-text("Verificar")')).y).toBeLessThan(menu.y);
+      expect((await box(page, 'button:has-text("Confirmar email")')).y).toBeLessThan(menu.y);
       await sinScrollLateral(page);
     });
 

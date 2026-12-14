@@ -27,7 +27,7 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: "worker", label: "Trabajadores" },
   { value: "employer", label: "Comercios" },
   { value: "admin", label: "Admins" },
-  { value: "unverified", label: "Sin verificar" },
+  { value: "unverified", label: "Email sin confirmar" },
   { value: "suspended", label: "Suspendidos" },
 ];
 
