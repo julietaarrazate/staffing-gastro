@@ -25,6 +25,10 @@ type Zona = "oscuro" | "claro" | "tomate" | "pie";
  * dice cuál es con `data-nav`). «Ingresar» está siempre: a la vista en la
  * compu y arriba de todo en el celular, y dentro del menú.
  *
+ * Las secciones van en el menú, igual en el celular y en la compu (2026-12-14:
+ * la pastilla blanca del medio se veía ajena al resto). En el celular el menú
+ * ocupa la pantalla; en la compu es un panel que entra por el costado derecho.
+ *
  * Sobre la franja tomate, que es la parte de quien trabaja, el botón fuerte
  * pasa a ser «Quiero trabajar», en blanco. En el celular, pasado el inicio,
  * el botón de la zona queda siempre a mano en lugar de «Ingresar».
@@ -87,14 +91,6 @@ export default function Encabezado() {
     };
   }, [abierto]);
 
-  // Si el menú del celular queda abierto y la pantalla pasa a ancho de compu (girar una tablet), se cierra solo.
-  useEffect(() => {
-    const mq = window.matchMedia("(min-width: 1024px)");
-    const cerrar = () => mq.matches && setAbierto(false);
-    mq.addEventListener("change", cerrar);
-    return () => mq.removeEventListener("change", cerrar);
-  }, []);
-
   // Baja hasta la sección, deja su nombre en la dirección y lleva ahí el foco del teclado.
   const ir = (href: string, ev: MouseEvent) => {
     const el = document.querySelector<HTMLElement>(href);
@@ -144,21 +140,8 @@ export default function Encabezado() {
             <Isotipo color={sobreClaro ? "#000" : "#fff"} />
           </Link>
 
-          <div className="hidden items-center rounded-lg bg-white shadow-xs lg:flex">
-            {SECCIONES.map((s) => (
-              <a
-                key={s.nombre}
-                href={s.href}
-                onClick={(ev) => ir(s.href, ev)}
-                aria-current={activa === s.nombre ? "true" : undefined}
-                className={cn(enlace, "px-4 xl:px-5", activa === s.nombre ? "bg-black text-white" : "text-black/75 hover:text-black")}
-              >
-                {s.nombre}
-              </a>
-            ))}
-          </div>
-
-          <div className="hidden items-center gap-1 lg:flex">
+          {/* En la compu, con el menú abierto, los tres enlaces se guardan: están adentro del panel. */}
+          <div className={cn("ml-auto hidden items-center gap-1", !abierto && "lg:flex")}>
             <Link href="/login" className={cn(enlace, "px-3", suelto)}>
               Ingresar
             </Link>
@@ -195,7 +178,8 @@ export default function Encabezado() {
             aria-controls="pase-menu"
             onClick={() => setAbierto((v) => !v)}
             className={cn(
-              "relative z-50 flex size-11 cursor-pointer items-center justify-center rounded-lg border border-[color-mix(in_srgb,currentColor_22%,transparent)] bg-[color-mix(in_srgb,currentColor_9%,transparent)] transition-colors duration-300 lg:hidden",
+              "relative z-50 flex size-11 cursor-pointer items-center justify-center rounded-lg border border-[color-mix(in_srgb,currentColor_22%,transparent)] bg-[color-mix(in_srgb,currentColor_9%,transparent)] transition-colors duration-300 lg:ml-2",
+              abierto && "ml-auto",
               suelto
             )}
           >
@@ -212,17 +196,26 @@ export default function Encabezado() {
         aria-modal="true"
         aria-label="Menú"
         className={cn(
-          "fixed inset-0 z-40 bg-pase-fondo transition-[opacity,visibility] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] lg:hidden",
+          "fixed inset-0 z-40 bg-pase-fondo transition-[opacity,visibility] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] lg:bg-black/60",
           abierto ? "visible opacity-100" : "invisible opacity-0"
         )}
       >
-        <div className="flex h-full flex-col justify-between overflow-y-auto px-6 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-[calc(6rem+env(safe-area-inset-top))]">
+        {/* En la compu el fondo es un velo sobre la página: tocarlo cierra el menú. Con teclado se cierra con Esc o con el botón. */}
+        <button type="button" tabIndex={-1} aria-hidden="true" onClick={() => setAbierto(false)} className="absolute inset-0 hidden cursor-default lg:block" />
+        <div
+          className={cn(
+            "relative flex h-full flex-col justify-between overflow-y-auto px-6 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-[calc(6rem+env(safe-area-inset-top))]",
+            "lg:ml-auto lg:w-[26rem] lg:bg-pase-fondo lg:px-8 lg:transition-[translate] lg:duration-500 lg:ease-[cubic-bezier(0.16,1,0.3,1)]",
+            abierto ? "lg:translate-x-0" : "lg:translate-x-full"
+          )}
+        >
           <div className="flex flex-col gap-1">
             {SECCIONES.map((s, i) => (
               <a
                 key={s.nombre}
                 href={s.href}
                 onClick={(ev) => ir(s.href, ev)}
+                aria-current={activa === s.nombre ? "true" : undefined}
                 style={{ transitionDelay: `${abierto ? 120 + i * 60 : 0}ms` }}
                 className={cn(
                   "flex items-center justify-between rounded-xl px-4 py-4 text-2xl font-semibold transition-[opacity,translate] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]",
