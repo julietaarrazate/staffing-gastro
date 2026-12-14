@@ -118,7 +118,7 @@ export default function CieloPanel({
       {/* En el celular no hay encabezado: «oído» y la campanita van acá, sobre
           el cielo. En la compu están en la barra de arriba. */}
       <div className="mb-3 flex items-center justify-between md:hidden">
-        <Logo size={44} sobreCielo />
+        <Logo size={44} />
         <NotificationBell variante="vidrio" />
       </div>
 

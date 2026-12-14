@@ -89,12 +89,14 @@ async function perfil(
 
 /** Cuántos elementos a la vista están pintados de ámbar (fondo o degradé). */
 // Las estrellas son ámbar a propósito desde el 2026-11-28
-// (docs/design-system/marca-hoy.md, regla 2): no cuentan.
+// (docs/design-system/marca-hoy.md, regla 2): no cuentan. Tampoco el «oído»
+// del encabezado, que en la versión clara va en tomate desde el 2026-12-14
+// (decisión de Abril): es la marca, no una acción.
 async function ambares(page: Page) {
   return page.evaluate((fuente) => {
     const ambar = new RegExp(fuente);
     return [...document.querySelectorAll<HTMLElement>("main *, .estilo-suave *")].filter((el) => {
-      if (el.closest('svg.lucide-star, [aria-label$="de 5 estrellas"]')) return false;
+      if (el.closest('.marca-firma, svg.lucide-star, [aria-label$="de 5 estrellas"]')) return false;
       const cs = getComputedStyle(el);
       const r = el.getBoundingClientRect();
       return r.width > 0 && r.height > 0 && (ambar.test(cs.backgroundColor) || ambar.test(cs.backgroundImage) || ambar.test(cs.color));
