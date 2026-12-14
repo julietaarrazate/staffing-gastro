@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { ICONO_V } from "@/lib/site";
 
 // Web App Manifest de la PWA. Next.js lo sirve en /manifest.webmanifest
 // y agrega automáticamente el <link rel="manifest"> en el <head>.
@@ -33,19 +34,19 @@ export default function manifest(): MetadataRoute.Manifest {
     lang: "es",
     icons: [
       {
-        src: "/icon-192.png",
+        src: `/icon-192.png${ICONO_V}`,
         sizes: "192x192",
         type: "image/png",
         purpose: "any",
       },
       {
-        src: "/icon-512.png",
+        src: `/icon-512.png${ICONO_V}`,
         sizes: "512x512",
         type: "image/png",
         purpose: "any",
       },
       {
-        src: "/icon-maskable-512.png",
+        src: `/icon-maskable-512.png${ICONO_V}`,
         sizes: "512x512",
         type: "image/png",
         purpose: "maskable",

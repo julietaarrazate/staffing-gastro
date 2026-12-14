@@ -91,6 +91,32 @@ test("la portada y el resto de la app mandan la barra del celular en negro desde
   expect(ingreso.match(/<meta name="theme-color" content="[^"]*"/g)).toEqual(['<meta name="theme-color" content="#0a0a0a"']);
 });
 
+test("los íconos de la pestaña y de la app instalada llevan la versión del dibujo, y esas direcciones responden", async ({ request }) => {
+  // El navegador guarda el ícono de la pestaña por dirección: con el archivo
+  // nuevo y la dirección de siempre seguía mostrando el celeste viejo. La
+  // versión en la dirección lo hace pedirlo otra vez.
+  const html = await (await request.get("/")).text();
+  const iconos = [...html.matchAll(/<link rel="(?:icon|apple-touch-icon)" href="([^"]+)"/g)].map((m) => m[1]);
+  expect(iconos).toEqual([
+    "/favicon.ico?v=2026-12-13",
+    "/icon-192.png?v=2026-12-13",
+    "/icon-512.png?v=2026-12-13",
+    "/apple-icon.png?v=2026-12-13",
+  ]);
+  const manifiesto = await (await request.get("/manifest.webmanifest")).json();
+  const deLaApp = (manifiesto.icons as { src: string }[]).map((i) => i.src);
+  expect(deLaApp).toEqual([
+    "/icon-192.png?v=2026-12-13",
+    "/icon-512.png?v=2026-12-13",
+    "/icon-maskable-512.png?v=2026-12-13",
+  ]);
+  for (const url of [...iconos, ...deLaApp]) {
+    const r = await request.get(url);
+    expect(r.status(), url).toBe(200);
+    expect(r.headers()["content-type"], url).toMatch(/^image\//);
+  }
+});
+
 test("Organization lleva el ícono de la app como logo y las cuatro redes de Oído", async ({ page }) => {
   await page.goto("/");
   const datos = await page
