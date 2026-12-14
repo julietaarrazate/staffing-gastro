@@ -16,8 +16,9 @@
  *   de la «í»: el mismo de la landing, las pantallas de acceso, los mails y el
  *   ícono de la app (desde el 2026-12-14; antes, la palabra en Shrikhand). Es
  *   una silueta (`public/landing/isotipo-crema.webp`) teñida del color de la
- *   letra: tinta sobre lo claro y blanco sobre lo negro (`sobreCielo` y las
- *   barras negras). Sin la palabra, el ícono chico.
+ *   marca (`.marca-firma` en `globals.css`): tomate en la versión clara y
+ *   blanco en la oscura, sobre la franja negra o sobre la barra blanca. Sin la
+ *   palabra, el ícono chico.
  */
 export function LogoGlyph({ size = 28, color = "#fff" }: { size?: number; color?: string }) {
   // Por debajo de 24 px la palabra entera no se lee: va la «o» sola con su cinta.
@@ -60,13 +61,9 @@ const FIRMA = "url(/landing/isotipo-crema.webp) center / contain no-repeat";
 export default function Logo({
   size = 28,
   withWordmark = true,
-  sobreCielo = false,
 }: {
   size?: number;
   withWordmark?: boolean;
-  /** Sobre el cielo de una pantalla (negro): la firma va en blanco
-   *  (`.marca-firma-cielo`) en vez de la tinta. */
-  sobreCielo?: boolean;
 }) {
   if (!withWordmark) return <LogoMark size={size} />;
   // La firma es más alta que ancha comparada con la palabra de antes: se
@@ -78,7 +75,7 @@ export default function Logo({
     <span
       role="img"
       aria-label="Oído"
-      className={`marca-firma inline-block flex-none align-middle ${sobreCielo ? "marca-firma-cielo" : "text-primary-text"}`}
+      className="marca-firma inline-block flex-none align-middle"
       style={{
         height: alto,
         aspectRatio: "600 / 393",

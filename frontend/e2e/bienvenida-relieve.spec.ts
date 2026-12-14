@@ -36,7 +36,10 @@ for (const theme of ["light", "dark"] as const) {
     // El «oído» escrito a mano sobre el cielo (2026-12-14, la silueta de la
     // landing); ni el fileteado ni la cafetera.
     const cielo = page.locator(".app-cielo").first();
-    await expect(cielo.getByRole("img", { name: "Oído" })).toBeVisible();
+    const oido = cielo.getByRole("img", { name: "Oído" });
+    await expect(oido).toBeVisible();
+    // Tomate en la versión clara, blanco en la oscura (la silueta toma el color de fondo).
+    await expect(oido).toHaveCSS("background-color", theme === "light" ? "rgb(184, 50, 28)" : "rgb(255, 255, 255)");
     await expect(cielo.locator("svg")).toHaveCount(0);
     const pasos = page.getByRole("list", { name: "Paso 1 de 2: Tu comercio" });
     await expect(pasos.locator('[aria-current="step"]')).toHaveText("Tu comercio");
