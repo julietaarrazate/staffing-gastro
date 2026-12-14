@@ -1,4 +1,4 @@
-# El ícono de la pestaña se renueva en todos los navegadores
+# El ícono de la pestaña se renueva en todos los navegadores (#862)
 
 **Pedido:** Abril, 2026-12-14. En su compu la pestaña seguía mostrando el
 ícono celeste de antes, aunque el sitio ya entregaba el tomate.
