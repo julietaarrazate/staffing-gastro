@@ -1,4 +1,4 @@
-# Las pantallas de acceso con la estética de la landing «Pase» (#PR)
+# Las pantallas de acceso con la estética de la landing «Pase» (#852)
 
 **Pedido:** Abril, 2026-12-13: «empecemos a alinear un poco la plataforma con
 la landing […] empezaríamos primero con registrate o ingresá, que es como un
