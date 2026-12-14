@@ -118,6 +118,7 @@ type Opciones = {
   comercio?: Record<string, unknown>;
   favorito?: boolean;
   resenas?: unknown[];
+  resenasComercio?: unknown[];
   fallaCarga?: boolean;
   lenta?: boolean;
 };
@@ -147,6 +148,7 @@ async function preparar(page: Page, o: Opciones = {}) {
     return r.fulfill(json({ is_favorite: favorito }));
   });
   await page.route("**/api/v1/reviews/workers/*", (r) => r.fulfill(json(o.resenas ?? RESENAS)));
+  await page.route("**/api/v1/reviews/companies/*", (r) => r.fulfill(json(o.resenasComercio ?? [])));
   const demora = () => (o.lenta ? new Promise((ok) => setTimeout(ok, 2500)) : Promise.resolve());
   await page.route("**/api/v1/workers/wp-*", async (r) => {
     await demora();
@@ -304,6 +306,27 @@ test("«Reportar un problema» no lo ve el comercio", async ({ page }) => {
 test("«Reportar un problema» lo ve quien trabaja, y lleva a Soporte con el comercio", async ({ page }) => {
   await abrir(page, "/companies/c-1", { rol: "worker" });
   await expect(page.getByRole("link", { name: "Reportar un problema" })).toHaveAttribute("href", /\/support\?categoria=comercio&comercio=c-1/);
+});
+
+test("la página del comercio muestra lo que dijeron quienes trabajaron ahí", async ({ page }) => {
+  await abrir(page, "/companies/c-1", {
+    rol: "worker",
+    resenasComercio: [
+      { id: "rc-1", shift_id: "s-1", reviewer_user_id: "u-9", reviewee_user_id: "u-c", rating: 4, comment: "Pagan en el día y dan de comer", created_at: "2026-11-02T15:00:00Z" },
+      { id: "rc-2", shift_id: "s-2", reviewer_user_id: "u-8", reviewee_user_id: "u-c", rating: 5, comment: null, created_at: "2026-10-20T15:00:00Z" },
+    ],
+  });
+  const resenas = page.getByRole("region", { name: "Reseñas" });
+  await expect(resenas.getByText("«Pagan en el día y dan de comer»")).toBeVisible();
+  await expect(resenas.getByRole("listitem")).toHaveCount(2);
+  const ancho = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(ancho).toBeLessThanOrEqual(0);
+});
+
+test("un comercio sin reseñas no muestra la sección", async ({ page }) => {
+  await abrir(page, "/companies/c-1", { rol: "worker" });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Bar Lavalle");
+  await expect(page.getByRole("heading", { name: "Reseñas" })).toHaveCount(0);
 });
 
 test("«Cómo llegar» abre las indicaciones del local", async ({ page }) => {

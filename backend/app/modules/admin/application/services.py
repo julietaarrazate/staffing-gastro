@@ -7,6 +7,7 @@ moderación de usuarios y el cálculo de métricas agregadas.
 
 import logging
 import secrets
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timezone
 from decimal import Decimal
 from uuid import UUID
@@ -152,7 +153,12 @@ class AdminService:
         # «Cerrar turno» de una cuenta suspendida (decisión 21), por puerto
         # del módulo de turnos. Sin él, la ficha no ofrece la acción.
         shift_closer: SuspendedAccountShiftCloser | None = None,
+        # El estado de la identidad de una persona, para su ficha. Una función
+        # sobre el módulo de verificación (como `identity_verified` en
+        # turnos); sin ella, la ficha no lo informa.
+        identity_status: Callable[[UUID, UserRole], Awaitable[str]] | None = None,
     ) -> None:
+        self._identity_status = identity_status
         self._suspension_effects = suspension_effects
         self._shift_closer = shift_closer
         self._connection_closer = connection_closer
@@ -303,7 +309,12 @@ class AdminService:
             ]
             if own:
                 close_plans = await self._shift_closer.admin_close_plans(own)
+        identity_status = None
+        if self._identity_status is not None and user.role != UserRole.ADMIN:
+            identity_status = await self._identity_status(user.id, user.role)
+
         return AdminUserDetail(
+            identity_status=identity_status,
             user=row,
             worker=worker_summary,
             company=company_summary,

@@ -149,8 +149,31 @@ test("desde la ficha se verifica a la persona", async ({ page }) => {
   const actions: string[] = [];
   await setup(page, [], actions);
   await page.goto("/admin/personas/u-ana");
-  await page.getByRole("button", { name: "Verificar" }).click();
+  await page.getByRole("button", { name: "Confirmar email" }).click();
   await expect.poll(() => actions).toEqual(["verify"]);
+});
+
+test("la ficha dice la identidad aparte del email y lleva a revisarla", async ({ page }) => {
+  await setup(page);
+  await page.route("**/api/v1/admin/users/u-ana", (route) =>
+    route.fulfill(json({ ...ANA_DETAIL, identity_status: "pendiente" }))
+  );
+  await page.goto("/admin/personas/u-ana");
+  await expect(page.getByText("Identidad en revisión")).toBeVisible();
+  // El botón del email dice que es del email.
+  await expect(page.getByRole("button", { name: "Confirmar email" })).toBeVisible();
+  await page.getByRole("button", { name: "Revisar identidad" }).click();
+  await expect(page).toHaveURL("/admin/verificacion");
+});
+
+test("con la identidad verificada, la ficha lo muestra", async ({ page }) => {
+  await setup(page);
+  await page.route("**/api/v1/admin/users/u-ana", (route) =>
+    route.fulfill(json({ ...ANA_DETAIL, identity_status: "verificada" }))
+  );
+  await page.goto("/admin/personas/u-ana");
+  await expect(page.getByText("Identidad verificada")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Revisar identidad" })).toHaveCount(0);
 });
 
 test("una ficha inexistente lo dice", async ({ page }) => {

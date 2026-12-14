@@ -31,3 +31,6 @@ class ConversationResponse(BaseModel):
     last_message: str
     last_message_at: datetime
     unread_count: int
+    # Falso: el chat está abierto (hay alguien elegido) y nadie escribió
+    # todavía. `last_message` va vacío.
+    has_messages: bool = True

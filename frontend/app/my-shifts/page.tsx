@@ -903,21 +903,26 @@ function MatchesContent() {
   // Un día elegido que ya no está en la semana que se ve (pasó la medianoche
   // del domingo con la pantalla abierta) se da por soltado.
   const dia = diaElegido && clavesSemana.has(diaElegido) ? diaElegido : null;
+  // El día de cada fila. Sólo en «Asignados» cuenta el estado (un turno mío de
+  // la semana pasada que falta cerrar o cobrar se muestra hoy): un guardado o
+  // una postulación a un turno que tomó otra persona se queda en su día.
+  const claveDe = (s: Shift) =>
+    tab === "asignados" ? claveDeVista(s, now) : claveDeVista({ start_at: s.start_at, end_at: s.end_at }, now);
   const enLaVista = (s: Shift) => {
-    const c = claveDeVista(s, now);
+    const c = claveDe(s);
     return dia ? c === dia : clavesSemana.has(c);
   };
-  const turnosDelDia = turnosPorDia(fuente.map((f) => claveDeVista(f.shift, now)));
+  const turnosDelDia = turnosPorDia(fuente.map((f) => claveDe(f.shift)));
   const primerDia = semana[0].clave;
   const ultimoDia = semana[6].clave;
-  const hayAntes = fuente.some((f) => claveDeVista(f.shift, now) < primerDia);
+  const hayAntes = fuente.some((f) => claveDe(f.shift) < primerDia);
   // «Más adelante»: lo de semanas que vienen, en filas de una línea.
   const futuros: FilaFutura[] = fuente
-    .filter((f) => claveDeVista(f.shift, now) > ultimoDia)
+    .filter((f) => claveDe(f.shift) > ultimoDia)
     .sort((a, b) => new Date(a.shift.start_at).getTime() - new Date(b.shift.start_at).getTime())
     .map((f) => ({
       id: f.shift.id,
-      clave: claveDeVista(f.shift, now),
+      clave: claveDe(f.shift),
       puesto: SKILL_LABELS[f.shift.position],
       estado: f.estado,
       tono: f.tono,

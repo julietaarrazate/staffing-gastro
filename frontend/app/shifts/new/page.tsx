@@ -1058,7 +1058,7 @@ function NewShiftWizard() {
                       setTips(v);
                     }} />
                   <Toggle
-                    label="Incluye comida (perso)"
+                    label="Incluye comida del personal"
                     checked={meal}
                     onChange={(v) => {
                       tocar("meal");

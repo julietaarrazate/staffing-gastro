@@ -163,6 +163,10 @@ class AdminUserDetailResponse(BaseModel):
     recent_shifts: list[AdminShiftRowResponse] = []
     tickets: list[AdminTicketRowResponse] = []
     subscription: AdminSubscriptionSummaryResponse | None = None
+    # La identidad (documento o constancia del negocio), aparte del email
+    # (`user.is_verified`): `verificada`, `pendiente`, `rechazada`,
+    # `expirada` o `no_presentada`. `null` en la ficha de una admin.
+    identity_status: str | None = None
 
 
 class ImpersonateResponse(BaseModel):

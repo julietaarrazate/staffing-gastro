@@ -51,6 +51,17 @@ async def worker_reviews(
 
 
 @router.get(
+    "/companies/{company_id}",
+    response_model=list[ReviewResponse],
+    summary="Reseñas públicas de un comercio (para mirarlo antes de postularse)",
+)
+async def company_reviews(
+    company_id: UUID, _current_user: CurrentUserDep, service: ServiceDep
+):
+    return await service.list_for_company(company_id)
+
+
+@router.get(
     "/shifts/{shift_id}",
     response_model=list[ReviewResponse],
     summary="Reseñas ya dejadas en un turno cerrado",

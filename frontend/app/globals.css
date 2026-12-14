@@ -7320,6 +7320,29 @@ body:has([data-landing]) main {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* Las tablas de esas tarjetas, no: partiendo «donde haga falta», en el
+   celular los encabezados quedaban de una sílaba por renglón («Pu / bli / ca
+   / dos») y las últimas columnas, cortadas. La tabla guarda sus palabras
+   enteras y se corre de costado dentro de la tarjeta (su caja ya es
+   `overflow-x-auto`), con la primera columna quieta para no perder de qué
+   semana es cada fila (2026-12-14). */
+.admin-suave .tarjeta-suave table {
+  overflow-wrap: normal;
+}
+.admin-suave .tarjeta-suave.overflow-x-auto th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--color-card);
+}
+/* Una sombra en el borde derecho mientras quedan columnas por ver: se va al
+   llegar al final (los degradés «local» la tapan). */
+.admin-suave .tarjeta-suave.overflow-x-auto {
+  background:
+    linear-gradient(to left, var(--color-card) 40%, transparent) right / 36px 100% no-repeat local,
+    radial-gradient(farthest-side at 100% 50%, rgb(0 0 0 / 0.2), transparent) right / 12px 100% no-repeat scroll,
+    var(--color-card);
+}
 
 /* Las tres pantallas con mapa en la compu (ADR-0032, 2026-11-30): la lista fija
    a la izquierda con el cielo arriba, y el mapa hasta el borde derecho y el pie,
