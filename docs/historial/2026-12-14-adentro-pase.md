@@ -1,4 +1,4 @@
-# El adentro de la app con la estética de la landing «Pase» (#NNN)
+# El adentro de la app con la estética de la landing «Pase» (#853)
 
 **Pedido:** Abril, 2026-12-14: «maqueteá las pantallas de adentro de la app»;
 aprobó la maqueta («me gusta, pasala por Impeccable y Hallmark») y, con las
