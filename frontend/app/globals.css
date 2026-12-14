@@ -9542,3 +9542,350 @@ html:has([data-palette="pase"]) body {
     transition: none;
   }
 }
+
+/* ── El acceso con la estética de «Pase» (2026-12-14, ADR-0038) ──
+   `/login`, `/register`, `/recuperar`, `/restablecer` y `/verificar-email`
+   sin sesión (`components/acceso/pase/PantallaAccesoPase.tsx`): arriba el
+   negro con la foto del riel y el título en tiza; debajo la hoja, que de día
+   es el papel de la landing y de noche es oscura. Es el primer paso para
+   acercar la app a la landing; el resto de la app y la bienvenida no cambian.
+
+   No se viste pieza por pieza: adentro de `.acceso-pase` cambian los mismos
+   tokens que usa la app, y los campos, las teclas, la casilla y los botones
+   compartidos los toman solos. El único acento es el tomate, y el único
+   relleno tomate de cada pantalla es su botón principal.
+   Contrastes de día (sobre el papel #f0eded): tinta #0a0a0a, 17; texto suave
+   #575656, 6,3; apagado #6b6a6a, 4,6; borde del campo, 3,2; blanco sobre el
+   botón #b8321c, 5,98. De noche (sobre #161616): blanco, 18; suave #b8b8b8,
+   9; apagado #9b9b9b, 6,4; borde del campo, 3,3. */
+:root .acceso-pase {
+  --color-card: #f0eded;
+  --color-ink: #0a0a0a;
+  --color-ink-soft: #575656;
+  --color-ink-mute: #6b6a6a;
+  --color-primary-text: #0a0a0a;
+  --color-line: rgb(10 10 10 / 0.14);
+  --color-surface: #e2dfdf;
+  --suave-campo: #ffffff;
+  --suave-tecla: #ffffff;
+  --suave-sombra: none;
+  --suave-elegido: linear-gradient(#0a0a0a, #0a0a0a);
+  --suave-casilla-borde: rgb(10 10 10 / 0.6);
+  --acceso-borde: rgb(10 10 10 / 0.46);
+  --acceso-aro: #0a0a0a;
+  --acceso-quieto: rgb(10 10 10 / 0.1);
+  --acceso-quieto-tinta: rgb(10 10 10 / 0.64);
+  --focus-ring: #0a0a0a;
+  font-family: var(--font-pase-texto), system-ui, sans-serif;
+  color: var(--color-ink);
+}
+:root[data-theme="dark"] .acceso-pase {
+  --color-card: #161616;
+  --color-ink: #ffffff;
+  --color-ink-soft: #b8b8b8;
+  --color-ink-mute: #9b9b9b;
+  --color-primary-text: #ffffff;
+  --color-line: rgb(255 255 255 / 0.14);
+  --color-surface: #262626;
+  --suave-campo: #232323;
+  --suave-tecla: #232323;
+  --suave-elegido: linear-gradient(rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.16));
+  --suave-casilla-borde: rgb(255 255 255 / 0.6);
+  --acceso-borde: rgb(255 255 255 / 0.36);
+  --acceso-aro: #ffffff;
+  --acceso-quieto: rgb(255 255 255 / 0.1);
+  --acceso-quieto-tinta: rgb(255 255 255 / 0.62);
+  --focus-ring: #ffffff;
+}
+/* Lo que rodea a la pantalla: negro (la tablet, y la zona segura de arriba en
+   el celular); en el celular, debajo de la hoja sigue el color de la hoja. */
+main:has(.acceso-pase) {
+  background: var(--color-pase-fondo);
+}
+@media (max-width: 767.98px) {
+  :root main:has(.acceso-pase) {
+    background:
+      linear-gradient(var(--color-pase-fondo), var(--color-pase-fondo)) top / 100% env(safe-area-inset-top) no-repeat,
+      #f0eded;
+  }
+  :root[data-theme="dark"] main:has(.acceso-pase) {
+    background:
+      linear-gradient(var(--color-pase-fondo), var(--color-pase-fondo)) top / 100% env(safe-area-inset-top) no-repeat,
+      #161616;
+  }
+}
+/* Arriba: el negro con la foto del riel, apagada hacia la izquierda para que
+   el título se lea (el riel no le cruza por detrás). */
+:root .acceso-pase-arriba {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--color-pase-fondo);
+  color: #ffffff;
+  --focus-ring: #ffffff;
+}
+:root .acceso-pase-foto {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, rgb(10 10 10 / 0.92) 0%, rgb(10 10 10 / 0.78) 70%, rgb(10 10 10 / 0.35) 100%),
+    linear-gradient(0deg, rgb(10 10 10 / 0.5), rgb(10 10 10 / 0) 60%),
+    url("/landing/pase/riel-1.webp") 86% 38% / 760px auto no-repeat;
+  pointer-events: none;
+}
+/* El título en tiza, como los de la landing. Se achica con la pantalla para
+   que «Crear cuenta» entre en un renglón a 360 px; los títulos largos
+   («Elegí una nueva contraseña») van un punto más chicos. */
+:root .acceso-pase-titulo {
+  margin-top: 1.5rem;
+  font-family: var(--font-pase-tiza), "Comic Sans MS", cursive;
+  font-size: min(3.375rem, 13.8vw);
+  font-weight: 400;
+  font-synthesis-weight: none;
+  line-height: 0.98;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+:root .acceso-pase-titulo[data-largo] {
+  font-size: min(2.75rem, 11.2vw);
+}
+:root .acceso-pase-raya {
+  position: relative;
+  display: inline-block;
+}
+:root .acceso-pase-raya > svg {
+  position: absolute;
+  bottom: -0.14em;
+  left: -3%;
+  width: 106%;
+  height: 0.16em;
+  overflow: visible;
+}
+:root .acceso-pase-bajada {
+  margin-top: 1rem;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  color: rgb(255 255 255 / 0.92);
+  text-wrap: pretty;
+}
+/* La hoja: esquinas más chicas que las de la app y sin la sombra celeste; de
+   noche, un filo arriba la despega del negro. */
+:root .acceso-pase .hoja {
+  border-radius: 24px 24px 0 0;
+  box-shadow: none;
+}
+:root[data-theme="dark"] .acceso-pase .hoja {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14);
+}
+@media (min-width: 768px) {
+  :root .acceso-pase .hoja {
+    border-radius: 24px;
+  }
+}
+/* Los campos: blancos, con un borde que se ve (3:1). El foco es el contorno
+   de siempre, uno solo, en la tinta. */
+:root .acceso-pase .campo,
+:root .acceso-pase .campo:focus,
+:root .acceso-pase .campo:focus-within {
+  min-height: 50px;
+  border-radius: 12px;
+  background: var(--suave-campo);
+  box-shadow: inset 0 0 0 1px var(--acceso-borde);
+}
+:root .acceso-pase .campo[aria-invalid="true"],
+:root .acceso-pase .campo:has([aria-invalid="true"]) {
+  box-shadow: inset 0 0 0 2px var(--color-danger);
+}
+:root .acceso-pase .campo:-webkit-autofill,
+:root .acceso-pase .campo:-webkit-autofill:hover,
+:root .acceso-pase .campo:-webkit-autofill:focus {
+  box-shadow:
+    inset 0 0 0 1px var(--acceso-borde),
+    inset 0 0 0 1000px var(--suave-campo);
+}
+/* Las teclas (el rol) y la casilla: lo elegido va lleno, en la tinta de día y
+   en un blanco apenas marcado, con su aro, de noche. */
+:root .acceso-pase .tecla {
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px var(--acceso-borde);
+}
+:root .acceso-pase .tecla[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--acceso-aro);
+}
+:root .acceso-pase .casilla-nativa {
+  border-radius: 6px;
+}
+:root .acceso-pase .casilla-nativa:checked {
+  box-shadow: inset 0 0 0 1.5px var(--acceso-aro);
+}
+/* Los enlaces del formulario: en la tinta, con la raya tomate. */
+:root .acceso-pase .acceso-hoja a.text-primary-text {
+  text-decoration: underline;
+  text-decoration-color: var(--color-pase-tomate);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+/* Los botones. El principal es el de la landing: tomate, con la flecha en su
+   cuadro a la izquierda. Desactivado, gris quieto y sin cuadro. */
+:root .acceso-pase .boton,
+:root .acceso-pase .caja-suave {
+  border-radius: 12px;
+}
+:root .acceso-pase .boton-quieto {
+  box-shadow: inset 0 0 0 1px var(--color-line);
+}
+:root .acceso-pase .boton-relieve,
+:root .acceso-pase .boton-relieve:active {
+  position: relative;
+  min-height: 52px;
+  border-radius: 12px;
+  background: var(--color-pase-boton);
+  color: #ffffff;
+  box-shadow: none;
+}
+:root .acceso-pase .boton-relieve:focus-visible {
+  outline-offset: 3px;
+}
+:root .acceso-pase .boton-relieve:disabled {
+  background: var(--acceso-quieto);
+  color: var(--acceso-quieto-tinta);
+}
+:root .acceso-pase .boton-relieve.w-full::before,
+:root .acceso-pase .boton-relieve.w-full::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 4px;
+  width: 44px;
+  height: 44px;
+  translate: 0 -50%;
+  pointer-events: none;
+}
+:root .acceso-pase .boton-relieve.w-full::before {
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.15);
+}
+:root .acceso-pase .boton-relieve.w-full:disabled::before {
+  background: transparent;
+}
+:root .acceso-pase .boton-relieve.w-full::after {
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E")
+    center / 20px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E")
+    center / 20px no-repeat;
+}
+/* La barra negra de la compu: la pantalla en la que estás, subrayada. */
+:root .barra-pase {
+  --focus-ring: #ffffff;
+}
+:root[data-theme="dark"] .barra-pase {
+  box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.1);
+}
+:root .barra-pase-aca {
+  padding-bottom: 4px;
+  border-bottom: 2px solid var(--color-pase-tomate);
+}
+/* En la compu (desde `lg`): la grilla de tarjetas del acceso (ADR-0033), con
+   el lienzo claro de la landing de día y negro de noche; la tarjeta del
+   formulario blanca, y al lado la de Oído, negra con la foto. */
+@media screen and (min-width: 1024px) {
+  :root:not([data-theme="dark"]) main:has(.acceso-pase) {
+    background: var(--color-pase-claro);
+  }
+  :root:not([data-theme="dark"]) .acceso-pase {
+    --color-card: #ffffff;
+    --color-surface: #ebe8e8;
+  }
+  :root .acceso-pase-titulo,
+  :root .acceso-pase-titulo[data-largo] {
+    font-family: inherit;
+    font-size: 2.5rem;
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.035em;
+    text-transform: none;
+    color: var(--color-ink);
+  }
+  :root .acceso-pase-titulo .acceso-pase-raya > svg {
+    display: none;
+  }
+  :root .acceso-pase-bajada {
+    margin-top: 8px;
+    font-size: 1rem;
+    color: var(--color-ink-soft);
+  }
+  :root .acceso-pase .acceso-hoja,
+  :root .acceso-pase .acceso-lateral {
+    margin-top: 24px;
+    border-radius: 16px;
+  }
+  :root .acceso-pase .acceso-hoja {
+    padding: 32px;
+    border-color: var(--color-line);
+    box-shadow: none;
+  }
+  :root .acceso-compu[data-columnas="6-6"] > .acceso-hoja {
+    grid-column: 1 / span 6;
+  }
+  :root .acceso-compu[data-columnas="6-6"] > .acceso-lateral {
+    grid-column: 7 / span 6;
+  }
+  :root .acceso-pase-lateral {
+    position: relative;
+    isolation: isolate;
+    min-height: 380px;
+    flex-direction: column;
+    justify-content: flex-end;
+    overflow: hidden;
+    padding: 32px;
+    background: var(--color-pase-fondo);
+    color: #ffffff;
+  }
+  :root[data-theme="dark"] .acceso-pase-lateral {
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
+  }
+  :root .acceso-pase-lateral > .acceso-pase-foto {
+    background:
+      linear-gradient(0deg, rgb(10 10 10 / 0.94) 0%, rgb(10 10 10 / 0.72) 38%, rgb(10 10 10 / 0.12) 75%),
+      url("/landing/pase/riel-1.webp") 88% 30% / auto 124% no-repeat;
+  }
+  :root .acceso-pase-frase {
+    max-width: 10em;
+    margin: 0;
+    font-family: var(--font-pase-tiza), "Comic Sans MS", cursive;
+    font-size: 2.375rem;
+    font-weight: 400;
+    font-synthesis-weight: none;
+    line-height: 0.98;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+  }
+  :root .acceso-pase-puntos {
+    display: grid;
+    max-width: 27em;
+    margin: 20px 0 0;
+    padding: 0;
+    gap: 10px;
+    list-style: none;
+    font-size: 0.9375rem;
+    line-height: 1.4;
+    color: rgb(255 255 255 / 0.92);
+  }
+  :root .acceso-pase-puntos > li {
+    display: flex;
+    gap: 12px;
+    text-wrap: balance;
+  }
+  :root .acceso-pase-puntos > li::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    margin-top: 0.45em;
+    flex: none;
+    border-radius: 50%;
+    background: var(--color-pase-tomate);
+  }
+}

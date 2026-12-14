@@ -20,6 +20,13 @@
 > Lo de esta ficha sigue valiendo para la app. La celeste de la landing
 > vuelve cambiando una palabra (`components/landing/paleta.ts`).
 
+> **2026-12-14:** las pantallas de acceso (ingresar, crear cuenta, recuperar
+> y restablecer la contraseña, confirmar el email) pasan a la estética de la
+> landing: negro arriba, tiza, hoja de papel y tomate como único acento
+> ([ADR-0038](../adr/ADR-0038-acceso-pase.md)). Es el primer paso para
+> acercar la app a la landing; de adentro para adelante sigue valiendo esta
+> ficha.
+
 > **2026-12-13, por la noche:** la landing que se ve en «/» pasa a «Pase»
 > (negra, con el título en tiza, la foto del riel de comandas y el tomate
 > como único acento): [ADR-0037](../adr/ADR-0037-landing-pase.md). La azul

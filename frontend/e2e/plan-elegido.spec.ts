@@ -94,13 +94,13 @@ test("alta con ?plan=basico: bienvenida y Mi plan con Básico resaltado", async 
   );
   const suscripciones = await mockMiPlan(page);
 
-  // 1. Alta con el plan en la dirección: ya viene marcado "Soy comercio".
+  // 1. Alta con el plan en la dirección: ya viene marcado "Necesito personal".
   await page.goto("/register?rol=comercio&plan=basico");
-  await expect(page.getByRole("button", { name: "Soy comercio" })).toHaveAttribute("aria-pressed", "true");
-  await page.getByPlaceholder("Nombre completo").fill("Dueña Nueva");
+  await expect(page.getByRole("button", { name: "Necesito personal" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByLabel("Nombre completo", { exact: true }).fill("Dueña Nueva");
   await page.getByLabel("Fecha de nacimiento").fill("1995-05-20");
-  await page.getByPlaceholder("Email").fill("nuevo.bodegon@staffya.com");
-  await page.getByPlaceholder("Contraseña (mín. 8 caracteres)").fill("unaClaveLarga1");
+  await page.getByLabel("Email", { exact: true }).fill("nuevo.bodegon@staffya.com");
+  await page.getByLabel("Contraseña", { exact: true }).fill("unaClaveLarga1");
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Crear cuenta" }).click();
 
@@ -203,10 +203,10 @@ test("si el servidor no registra el plan elegido en el alta, la bienvenida sigue
   await mockMiPlan(page);
   await page.route("**/api/v1/subscription/plan-elegido", (route) => route.fulfill(json({}, 500)));
   await page.goto("/register?rol=comercio&plan=pro");
-  await page.getByPlaceholder("Nombre completo").fill("Dueña Nueva");
+  await page.getByLabel("Nombre completo", { exact: true }).fill("Dueña Nueva");
   await page.getByLabel("Fecha de nacimiento").fill("1995-05-20");
-  await page.getByPlaceholder("Email").fill("nuevo.bodegon@staffya.com");
-  await page.getByPlaceholder("Contraseña (mín. 8 caracteres)").fill("unaClaveLarga1");
+  await page.getByLabel("Email", { exact: true }).fill("nuevo.bodegon@staffya.com");
+  await page.getByLabel("Contraseña", { exact: true }).fill("unaClaveLarga1");
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Crear cuenta" }).click();
   await page.waitForURL("**/bienvenida");

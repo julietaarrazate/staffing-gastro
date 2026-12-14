@@ -22,8 +22,8 @@ test("sin rol en la dirección, el registro pregunta y el formulario aparece al 
   // Todavía no abrió: la bajada no promete tiempos (antes «…en minutos»).
   await expect(page.getByText("Dejá tu perfil listo. Te avisamos el día del arranque.")).toBeVisible();
   await expect(page.getByText(/en minutos/)).toHaveCount(0);
-  const trabajador = page.getByRole("button", { name: "Soy trabajador/a" });
-  const comercio = page.getByRole("button", { name: "Soy comercio" });
+  const trabajador = page.getByRole("button", { name: "Quiero trabajar" });
+  const comercio = page.getByRole("button", { name: "Necesito personal" });
   // Nada elegido de antemano, y sin formulario que llenar a ciegas.
   await expect(trabajador).toHaveAttribute("aria-pressed", "false");
   await expect(comercio).toHaveAttribute("aria-pressed", "false");
@@ -44,8 +44,8 @@ test("sin rol en la dirección, el registro pregunta y el formulario aparece al 
 
   await page.getByLabel("Nombre completo").fill("Dueña de Bar");
   await page.getByLabel("Fecha de nacimiento").fill("1990-05-20");
-  await page.getByPlaceholder("Email").fill("bar@staffya.com");
-  await page.getByPlaceholder("Contraseña (mín. 8 caracteres)").fill("unaClaveLarga1");
+  await page.getByLabel("Email", { exact: true }).fill("bar@staffya.com");
+  await page.getByLabel("Contraseña", { exact: true }).fill("unaClaveLarga1");
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Crear cuenta" }).click();
   await expect.poll(() => enviado).not.toBeNull();
@@ -53,8 +53,8 @@ test("sin rol en la dirección, el registro pregunta y el formulario aparece al 
 });
 
 for (const [rol, tecla] of [
-  ["trabajador", "Soy trabajador/a"],
-  ["comercio", "Soy comercio"],
+  ["trabajador", "Quiero trabajar"],
+  ["comercio", "Necesito personal"],
 ] as const) {
   test(`con ?rol=${rol} el formulario sale directo, con ese rol elegido y sin pregunta`, async ({ page }) => {
     await blockExternalHosts(page);
