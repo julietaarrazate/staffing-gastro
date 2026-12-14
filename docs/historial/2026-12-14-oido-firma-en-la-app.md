@@ -1,4 +1,4 @@
-# El «oído» escrito a mano en la barra y los encabezados de la app (#PR)
+# El «oído» escrito a mano en la barra y los encabezados de la app (#857)
 
 **Pedido:** Abril, 2026-12-14. La revisión completa había anotado que el
 «oído» se veía de tres maneras; le mostré la barra de la app con el de antes y
