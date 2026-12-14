@@ -54,6 +54,10 @@ La landing (`/`) es «Pase» (`frontend/components/landing/pase/`):
 - **«Ingresar»** queda siempre: a la vista en la compu, arriba de todo en el
   celular y dentro del menú. «Crear cuenta» ya no es un link aparte: son los
   dos botones («Necesito personal» y «Quiero trabajar»).
+  *Nota del 2026-12-14:* arriba volvieron «Iniciar sesión» y «Crear cuenta»
+  (pedido de Abril: los dos botones repetidos arriba y en el inicio sobraban);
+  los dos botones siguen en el cuerpo de la página
+  ([historial](../historial/2026-12-14-landing-iniciar-sesion-y-crear-cuenta.md)).
 
 ## Cómo se vuelve a la azul
 

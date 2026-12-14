@@ -144,7 +144,7 @@ test("cerrar sesión revoca el refresh token en el backend", async ({ page }) =>
   await page.goto("/chats");
   await page.getByRole("button", { name: /^Salir/ }).click();
 
-  // Vuelve a la landing (2026-10-13), que tiene "Ingresar" en el encabezado.
+  // Vuelve a la landing (2026-10-13), que tiene «Iniciar sesión» en el encabezado.
   await expect(page).toHaveURL(/\/$/);
   await expect.poll(() => logoutCalled).toBe(true);
 });

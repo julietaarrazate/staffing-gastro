@@ -63,13 +63,13 @@ test("arriba de todo dice qué es y para quién, con los dos caminos al alta", a
   await expect(page.getByText(/Conseguí un reemplazo en minutos/)).toHaveCount(0);
   await expect(page.getByText(/Publicar tu primer turno es gratis/)).toHaveCount(0);
   // El Navbar de la app no se muestra en "/" sin sesión: la landing trae el
-  // suyo, con "Ingresar" a la vista arriba de todo.
+  // suyo, con «Iniciar sesión» a la vista arriba de todo.
   const header = page.locator("header");
   await expect(header).toHaveCount(1);
-  await expect(header.getByRole("link", { name: "Ingresar" })).toHaveAttribute("href", "/login");
+  await expect(header.getByRole("link", { name: "Iniciar sesión" })).toHaveAttribute("href", "/login");
 });
 
-test("el menú del celular: las secciones, los dos caminos al alta e ingresar; Esc lo cierra", async ({ page }) => {
+test("el menú del celular: las secciones, crear cuenta e iniciar sesión; Esc lo cierra", async ({ page }) => {
   await sinSesion(page);
   await page.goto("/");
   const abrir = page.getByRole("button", { name: "Abrir menú" });
@@ -81,13 +81,12 @@ test("el menú del celular: las secciones, los dos caminos al alta e ingresar; E
     "Para trabajar",
     "Precios",
     "Preguntas",
-    "Necesito personal",
-    "Quiero trabajar",
-    "Ya tengo cuenta: ingresar",
+    "Crear cuenta",
+    "Iniciar sesión",
   ]);
-  await expect(menu.getByRole("link", { name: "Necesito personal" })).toHaveAttribute("href", "/register?rol=comercio");
-  await expect(menu.getByRole("link", { name: "Quiero trabajar" })).toHaveAttribute("href", "/register?rol=trabajador");
-  await expect(menu.getByRole("link", { name: "Ya tengo cuenta: ingresar" })).toHaveAttribute("href", "/login");
+  // «Crear cuenta» abre el alta sin rol, que pregunta primero quién sos.
+  await expect(menu.getByRole("link", { name: "Crear cuenta" })).toHaveAttribute("href", "/register");
+  await expect(menu.getByRole("link", { name: "Iniciar sesión" })).toHaveAttribute("href", "/login");
   // Con el menú abierto, lo de atrás no se toca ni recibe el foco.
   await expect(page.locator("#contenido")).toHaveAttribute("inert", "");
   await page.keyboard.press("Escape");
@@ -98,11 +97,8 @@ test("el menú del celular: las secciones, los dos caminos al alta e ingresar; E
   await menu.getByRole("link", { name: "Precios" }).click();
   await expect(page).toHaveURL(/#precios$/);
   await expect(page.getByRole("heading", { level: 2, name: "Precios" })).toBeInViewport();
-  // Pasado el inicio, el botón fuerte queda a mano en el encabezado.
-  await expect(page.locator("header").getByRole("link", { name: "Necesito personal" })).toHaveAttribute(
-    "href",
-    "/register?rol=comercio"
-  );
+  // Pasado el inicio, «Crear cuenta» queda a mano en el encabezado.
+  await expect(page.locator("header").getByRole("link", { name: "Crear cuenta" })).toHaveAttribute("href", "/register");
 });
 
 test("ningún título termina en punto", async ({ page }) => {
@@ -117,16 +113,18 @@ test("ningún título termina en punto", async ({ page }) => {
   await expect(page.locator('[data-landing] a[href^="/workers/"], [data-landing] a[href^="/companies/"]')).toHaveCount(0);
 });
 
-test("el encabezado lleva a la sección de quien trabaja y ahí el botón fuerte es «Quiero trabajar»", async ({ page }) => {
+test("el encabezado: «Iniciar sesión» y «Crear cuenta», sin repetir los botones del inicio; sobre el tomate, «Crear cuenta» en blanco", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await sinSesion(page);
   await page.goto("/");
   const header = page.locator("header");
-  // En la compu los dos caminos y «Ingresar» están siempre a la vista.
-  await expect(header.getByRole("link", { name: "Ingresar" })).toBeVisible();
-  await expect(header.getByRole("link", { name: "Necesito personal" })).toHaveAttribute("href", "/register?rol=comercio");
-  const trabajar = header.getByRole("link", { name: "Quiero trabajar" });
-  await expect(trabajar).toHaveAttribute("href", "/register?rol=trabajador");
+  // En la compu «Iniciar sesión» y «Crear cuenta» están siempre a la vista;
+  // «Necesito personal» y «Quiero trabajar» quedan en el inicio, una sola vez.
+  await expect(header.getByRole("link", { name: "Iniciar sesión" })).toHaveAttribute("href", "/login");
+  const crear = header.getByRole("link", { name: "Crear cuenta" });
+  await expect(crear).toHaveAttribute("href", "/register");
+  await expect(crear).toHaveCSS("background-color", "rgb(184, 50, 28)");
+  await expect(header.getByRole("link", { name: /Necesito personal|Quiero trabajar/ })).toHaveCount(0);
   // Las secciones van en el menú, igual que en el celular.
   await header.getByRole("button", { name: "Abrir menú" }).click();
   await page.getByRole("dialog", { name: "Menú" }).getByRole("link", { name: "Para trabajar" }).click();
@@ -134,8 +132,8 @@ test("el encabezado lleva a la sección de quien trabaja y ahí el botón fuerte
   await expect(page.getByRole("heading", { level: 2, name: /Turnos cerca tuyo/ })).toBeInViewport();
   // El foco del teclado va a la sección, no se queda en el encabezado.
   await expect(page.locator("#trabajar")).toBeFocused();
-  // Sobre la franja tomate el botón lleno pasa a ser el de quien trabaja.
-  await expect(trabajar).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  // Sobre la franja tomate «Crear cuenta» pasa a blanco para no perderse.
+  await expect(crear).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await expect(page.locator("#trabajar").getByRole("link", { name: "Quiero trabajar" })).toHaveAttribute(
     "href",
     "/register?rol=trabajador"
@@ -147,7 +145,7 @@ test("en la compu el menú entra por el costado: las secciones adentro, la pági
   await sinSesion(page);
   await page.goto("/");
   const header = page.locator("header");
-  // Arriba quedan el «oído», los tres enlaces y el botón del menú; las secciones no.
+  // Arriba quedan el «oído», los dos enlaces y el botón del menú; las secciones no.
   await expect(header.getByRole("link", { name: "Cómo funciona" })).toHaveCount(0);
   const abrir = header.getByRole("button", { name: "Abrir menú" });
   await abrir.click();
@@ -157,22 +155,21 @@ test("en la compu el menú entra por el costado: las secciones adentro, la pági
     "Para trabajar",
     "Precios",
     "Preguntas",
-    "Necesito personal",
-    "Quiero trabajar",
-    "Ya tengo cuenta: ingresar",
+    "Crear cuenta",
+    "Iniciar sesión",
   ]);
   // Es un panel pegado al borde derecho, no la pantalla entera.
   const panel = menu.locator("> div");
   await expect.poll(async () => Math.round((await panel.boundingBox())!.x + (await panel.boundingBox())!.width)).toBe(1280);
   expect((await panel.boundingBox())!.width).toBeLessThan(480);
   // Con el menú abierto los enlaces de arriba se guardan: están adentro del panel.
-  await expect(header.getByRole("link", { name: "Ingresar" })).toBeHidden();
+  await expect(header.getByRole("link", { name: "Iniciar sesión" })).toBeHidden();
   await expect(page.locator("#contenido")).toHaveAttribute("inert", "");
   // Tocar el velo, fuera del panel, lo cierra.
   await page.mouse.click(300, 500);
   await expect(abrir).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator("#contenido")).not.toHaveAttribute("inert", "");
-  await expect(header.getByRole("link", { name: "Ingresar" })).toBeVisible();
+  await expect(header.getByRole("link", { name: "Iniciar sesión" })).toBeVisible();
 });
 
 test("la comanda del inicio se escribe sola, se imprime y recibe el sello", async ({ page }) => {
@@ -616,7 +613,7 @@ test.describe("instalar en Android", () => {
   });
 });
 
-test("abierta desde el ícono instalado y sin sesión, muestra la landing con Ingresar y los dos caminos al alta", async ({ page }) => {
+test("abierta desde el ícono instalado y sin sesión, muestra la landing con «Iniciar sesión» y los dos caminos al alta", async ({ page }) => {
   await sinSesion(page);
   await page.addInitScript(() => {
     const original = window.matchMedia.bind(window);
@@ -627,7 +624,7 @@ test("abierta desde el ícono instalado y sin sesión, muestra la landing con In
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Encontrá tu");
   await page.waitForTimeout(500);
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.locator("header").getByRole("link", { name: "Ingresar" })).toBeVisible();
+  await expect(page.locator("header").getByRole("link", { name: "Iniciar sesión" })).toBeVisible();
   // Crear la cuenta: los dos botones del inicio.
   await expect(page.locator("#hero-ctas").getByRole("link")).toHaveText(["Necesito personal", "Quiero trabajar"]);
 });
@@ -737,6 +734,6 @@ test("con una sesión guardada, mientras se verifica no se ve la landing de visi
   });
   await page.goto("/");
   await expect(page.getByText("Abriendo tu cuenta…")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Ingresar" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Iniciar sesión" })).toHaveCount(0);
   soltar();
 });

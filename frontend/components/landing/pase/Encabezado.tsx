@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { cn } from "@/lib/cn";
-import { ALTA_LOCAL, ALTA_TRABAJO } from "./datos";
 import { Cruz, Flecha, Menu } from "./iconos";
 import Isotipo from "./Isotipo";
 
@@ -17,21 +16,28 @@ const SECCIONES = [
   { nombre: "Preguntas", href: "#preguntas" },
 ];
 
+/** El alta sin rol: la pantalla pregunta primero si buscás personal o trabajo. */
+const ALTA = "/register";
+
 type Zona = "oscuro" | "claro" | "tomate" | "pie";
 
 /**
  * El encabezado de la landing «Pase»: fijo arriba, sin fondo al abrir y con
  * una franja del color de la sección que tiene debajo al bajar (cada sección
- * dice cuál es con `data-nav`). «Ingresar» está siempre: a la vista en la
- * compu y arriba de todo en el celular, y dentro del menú.
+ * dice cuál es con `data-nav`).
+ *
+ * Arriba van «Iniciar sesión» y «Crear cuenta», como en la mayoría de los
+ * sitios (2026-12-14): «Necesito personal» y «Quiero trabajar» ya están en el
+ * inicio y a lo largo de la página, y repetidos arriba sobraban. «Crear
+ * cuenta» abre el alta sin rol, que pregunta primero quién sos.
  *
  * Las secciones van en el menú, igual en el celular y en la compu (2026-12-14:
  * la pastilla blanca del medio se veía ajena al resto). En el celular el menú
  * ocupa la pantalla; en la compu es un panel que entra por el costado derecho.
  *
- * Sobre la franja tomate, que es la parte de quien trabaja, el botón fuerte
- * pasa a ser «Quiero trabajar», en blanco. En el celular, pasado el inicio,
- * el botón de la zona queda siempre a mano en lugar de «Ingresar».
+ * Sobre la franja tomate «Crear cuenta» va en blanco. En el celular hay lugar
+ * para uno solo: arriba de todo «Iniciar sesión» y, pasado el inicio, «Crear
+ * cuenta».
  */
 export default function Encabezado() {
   const [activa, setActiva] = useState<string | null>(null);
@@ -110,7 +116,7 @@ export default function Encabezado() {
   // Lo que va suelto sobre la página (isotipo, enlaces, botón del menú) y la franja toman el color de la zona de abajo.
   const z: Zona = abierto ? "oscuro" : zona;
   const sobreClaro = z === "claro";
-  const paraTrabajar = z === "tomate";
+  const sobreTomate = z === "tomate";
   const suelto = sobreClaro ? "text-black" : "text-white";
   const FRANJAS: Record<Zona, string> = {
     oscuro: "bg-pase-fondo/85",
@@ -140,33 +146,29 @@ export default function Encabezado() {
             <Isotipo color={sobreClaro ? "#000" : "#fff"} />
           </Link>
 
-          {/* En la compu, con el menú abierto, los tres enlaces se guardan: están adentro del panel. */}
+          {/* En la compu, con el menú abierto, los dos enlaces se guardan: están adentro del panel. */}
           <div className={cn("ml-auto hidden items-center gap-1", !abierto && "lg:flex")}>
             <Link href="/login" className={cn(enlace, "px-3", suelto)}>
-              Ingresar
+              Iniciar sesión
             </Link>
-            <Link href={ALTA_TRABAJO} data-cta="header-trabajo" className={cn(enlace, "px-4", paraTrabajar ? "bg-white text-black" : suelto)}>
-              Quiero trabajar
-            </Link>
-            <Link href={ALTA_LOCAL} data-cta="header" className={cn(enlace, "group gap-1 pl-4 pr-3 text-white", !paraTrabajar && "bg-pase-boton")}>
-              Necesito personal
-              <Flecha className="size-4 transition-transform duration-300 group-hover:translate-x-0.5" />
+            <Link href={ALTA} data-cta="header-crear-cuenta" className={cn(enlace, "px-4", sobreTomate ? "bg-white text-black" : "bg-pase-boton text-white")}>
+              Crear cuenta
             </Link>
           </div>
 
-          {/* En el celular: «Ingresar» arriba de todo y, pasado el inicio, el botón de la zona. */}
+          {/* En el celular: «Iniciar sesión» arriba de todo y, pasado el inicio, «Crear cuenta». */}
           {!abierto &&
             (arriba ? (
-              <Link href="/login" className={cn(enlace, "ml-auto px-3 lg:hidden", suelto)}>
-                Ingresar
+              <Link href="/login" className={cn(enlace, "ml-auto whitespace-nowrap px-3 lg:hidden", suelto)}>
+                Iniciar sesión
               </Link>
             ) : (
               <Link
-                href={paraTrabajar ? ALTA_TRABAJO : ALTA_LOCAL}
-                data-cta={paraTrabajar ? "header-trabajo" : "header"}
-                className={cn(enlace, "pase-aparece ml-auto whitespace-nowrap px-3 lg:hidden", paraTrabajar ? "bg-white text-black" : "bg-pase-boton text-white")}
+                href={ALTA}
+                data-cta="header-crear-cuenta"
+                className={cn(enlace, "pase-aparece ml-auto whitespace-nowrap px-3 lg:hidden", sobreTomate ? "bg-white text-black" : "bg-pase-boton text-white")}
               >
-                {paraTrabajar ? "Quiero trabajar" : "Necesito personal"}
+                Crear cuenta
               </Link>
             ))}
 
@@ -236,16 +238,12 @@ export default function Encabezado() {
               abierto ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0"
             )}
           >
-            <Link href={ALTA_LOCAL} data-cta="menu" className="flex h-14 items-center justify-center gap-2 rounded-xl bg-pase-boton text-lg font-semibold text-white transition-[scale] active:scale-[0.98]">
-              Necesito personal
+            <Link href={ALTA} data-cta="menu-crear-cuenta" className="flex h-14 items-center justify-center gap-2 rounded-xl bg-pase-boton text-lg font-semibold text-white transition-[scale] active:scale-[0.98]">
+              Crear cuenta
               <Flecha className="size-5" />
             </Link>
-            <Link href={ALTA_TRABAJO} data-cta="menu-trabajo" className="flex h-14 items-center justify-center gap-2 rounded-xl bg-white text-lg font-semibold text-black transition-[scale] active:scale-[0.98]">
-              Quiero trabajar
-              <Flecha className="size-5" />
-            </Link>
-            <Link href="/login" className="flex h-12 items-center justify-center text-base font-semibold text-white/85">
-              Ya tengo cuenta: ingresar
+            <Link href="/login" className="flex h-14 items-center justify-center rounded-xl bg-white text-lg font-semibold text-black transition-[scale] active:scale-[0.98]">
+              Iniciar sesión
             </Link>
           </div>
         </div>
