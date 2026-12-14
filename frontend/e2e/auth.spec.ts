@@ -28,8 +28,8 @@ test("un worker puede loguearse y sale de /login", async ({ page }) => {
 
   await page.goto("/login");
 
-  await page.getByPlaceholder("Email").fill("demo.mozo.palermo@staffya.com");
-  await page.getByPlaceholder("Contraseña").fill("staffyaDemo123");
+  await page.getByLabel("Email", { exact: true }).fill("demo.mozo.palermo@staffya.com");
+  await page.getByLabel("Contraseña", { exact: true }).fill("staffyaDemo123");
   await page.getByRole("button", { name: "Ingresar" }).click();
 
   await expect(page).not.toHaveURL(/\/login$/);
@@ -53,8 +53,8 @@ for (const theme of ["light", "dark"] as const) {
     );
 
     await page.goto("/login");
-    await page.getByPlaceholder("Email").fill("ana.mozo@mail.com");
-    await page.getByPlaceholder("Contraseña").fill("staffyaDemo123");
+    await page.getByLabel("Email", { exact: true }).fill("ana.mozo@mail.com");
+    await page.getByLabel("Contraseña", { exact: true }).fill("staffyaDemo123");
     await page.getByRole("button", { name: "Ingresar" }).click();
 
     await expect(

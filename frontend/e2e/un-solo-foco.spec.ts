@@ -37,11 +37,11 @@ for (const theme of ["light", "dark"] as const) {
     await blockExternalHosts(page);
 
     await page.goto("/login");
-    const email = page.getByPlaceholder("Email");
+    const email = page.getByLabel("Email", { exact: true });
     await email.click(); // tap
     await afirmarUnSoloFoco(email);
 
-    await page.getByPlaceholder("Contraseña").click();
+    await page.getByLabel("Contraseña", { exact: true }).click();
     await page.keyboard.press("Shift+Tab"); // teclado
     await afirmarUnSoloFoco(email);
 

@@ -1,9 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
 import PrecargaIngreso from "../PrecargaIngreso";
 import Apertura from "./Apertura";
-import { BARRA } from "./barra";
 import Camino from "./Camino";
 import Cierre from "./Cierre";
 import Encabezado from "./Encabezado";
@@ -14,8 +12,7 @@ import Pie from "./Pie";
 import Precios from "./Precios";
 import Preguntas from "./Preguntas";
 import Turnos from "./Turnos";
-
-/** El negro del inicio: el color de la barra del celular mientras se ve la landing. */
+import { useBarraDelCelular } from "./useBarraDelCelular";
 
 /**
  * La landing «Pase» (2026-12-13, ADR-0037): negra, con el título en tiza, la
@@ -34,24 +31,8 @@ import Turnos from "./Turnos";
  * bloque «Landing "Pase"» de `app/globals.css`.
  */
 export default function LandingPase() {
-  // La barra del celular toma el negro de la página. `lib/theme.tsx` la
-  // vuelve a pintar cuando resuelve el tema, así que se sostiene mientras la
-  // landing está a la vista y se devuelve al salir.
-  useEffect(() => {
-    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-    if (!meta) return;
-    const antes = meta.content;
-    const fijar = () => {
-      if (meta.content !== BARRA) meta.content = BARRA;
-    };
-    fijar();
-    const vigia = new MutationObserver(fijar);
-    vigia.observe(meta, { attributes: true, attributeFilter: ["content"] });
-    return () => {
-      vigia.disconnect();
-      meta.content = antes;
-    };
-  }, []);
+  // La barra del celular toma el negro de la página mientras se la ve.
+  useBarraDelCelular();
 
   return (
     // `data-theme="light"`: la landing no cambia con el tema de la app (las

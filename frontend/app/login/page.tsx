@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/auth-context";
 import { destinoTrasIngreso } from "@/lib/perfil-faltante";
 import { api, ApiError, isAccountSuspended } from "@/lib/api";
 import GoogleAuthButton from "@/components/GoogleAuthButton";
-import PantallaAcceso from "@/components/acceso/PantallaAcceso";
+import PantallaAcceso from "@/components/acceso/pase/PantallaAccesoPase";
 import { Button, TextField } from "@/components/ui";
 import TurnstileWidget, { TurnstileTemprano } from "@/components/TurnstileWidget";
 import TwoFactorLoginStep from "@/components/TwoFactorLoginStep";
@@ -168,7 +168,7 @@ function LoginForm() {
               label="Email"
               value={email}
               onChange={setEmail}
-              placeholder="Email"
+              placeholder="tu@email.com"
               required
             />
             <TextField
@@ -178,7 +178,6 @@ function LoginForm() {
               label="Contraseña"
               value={password}
               onChange={setPassword}
-              placeholder="Contraseña"
               required
             />
             <TurnstileWidget resetKey={turnstileReset} onTokenChange={setTurnstileToken} />

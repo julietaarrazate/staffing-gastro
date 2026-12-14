@@ -6,7 +6,7 @@ import Link from "next/link";
 import { api, ApiError } from "@/lib/api";
 import { loginHref } from "@/lib/safe-next";
 import { Button, TextField } from "@/components/ui";
-import PantallaAcceso from "@/components/acceso/PantallaAcceso";
+import PantallaAcceso from "@/components/acceso/pase/PantallaAccesoPase";
 
 function RestablecerForm() {
   const router = useRouter();

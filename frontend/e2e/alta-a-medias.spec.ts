@@ -43,8 +43,8 @@ async function base(page: Page, role: "worker" | "employer" | "admin", email?: s
 
 async function ingresar(page: Page, url: string) {
   await page.goto(url);
-  await page.getByPlaceholder("Email").fill("persona@staffya.com");
-  await page.getByPlaceholder("Contraseña").fill("unaClaveLarga1");
+  await page.getByLabel("Email", { exact: true }).fill("persona@staffya.com");
+  await page.getByLabel("Contraseña", { exact: true }).fill("unaClaveLarga1");
   await page.getByRole("button", { name: "Ingresar" }).click();
 }
 

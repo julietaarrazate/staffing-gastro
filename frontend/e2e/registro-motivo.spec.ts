@@ -10,22 +10,22 @@ test("el botón de crear cuenta explica qué falta", async ({ page }) => {
   const boton = page.getByRole("button", { name: "Crear cuenta" });
 
   await expect(motivo).toHaveText("Escribí tu nombre para seguir.");
-  await page.getByPlaceholder("Nombre completo").fill("   ");
+  await page.getByLabel("Nombre completo", { exact: true }).fill("   ");
   await expect(motivo).toHaveText("Escribí tu nombre para seguir.");
   await expect(boton).toBeDisabled();
 
-  await page.getByPlaceholder("Nombre completo").fill("Ana Pérez");
+  await page.getByLabel("Nombre completo", { exact: true }).fill("Ana Pérez");
   await expect(motivo).toHaveText("Escribí tu fecha de nacimiento para seguir.");
   // U101: un menor de 18 no puede crear la cuenta; el campo lo dice.
   await page.getByLabel("Fecha de nacimiento").fill("2012-03-01");
   await expect(motivo).toHaveText("Oído es sólo para mayores de 18 años.");
   await expect(page.getByRole("alert").filter({ hasText: "mayores de 18" })).toBeVisible();
   await page.getByLabel("Fecha de nacimiento").fill("1995-05-20");
-  await page.getByPlaceholder("Email").fill("ana@staffya.com");
-  await page.getByPlaceholder("Contraseña (mín. 8 caracteres)").fill("aaaaaaaa");
+  await page.getByLabel("Email", { exact: true }).fill("ana@staffya.com");
+  await page.getByLabel("Contraseña", { exact: true }).fill("aaaaaaaa");
   await expect(motivo).toContainText("un solo carácter repetido");
 
-  await page.getByPlaceholder("Contraseña (mín. 8 caracteres)").fill("unaClaveLarga1");
+  await page.getByLabel("Contraseña", { exact: true }).fill("unaClaveLarga1");
   await expect(motivo).toContainText("Aceptá los términos");
   await page.getByRole("checkbox").check();
   await expect(motivo).toHaveCount(0);
