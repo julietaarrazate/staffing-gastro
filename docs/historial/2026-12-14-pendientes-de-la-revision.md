@@ -1,4 +1,4 @@
-# Los seis pendientes que dejó la revisión completa (#PR)
+# Los seis pendientes que dejó la revisión completa (#856)
 
 **Pedido:** Abril, 2026-12-14, sobre la lista que dejó abierta la revisión
 completa ([entrada](./2026-12-14-revision-completa.md)): «esto que encontró
