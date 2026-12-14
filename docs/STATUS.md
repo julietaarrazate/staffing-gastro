@@ -55,7 +55,9 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   blanca de secciones: van en el menú, que entra por el costado
   ([historial](./historial/2026-12-14-landing-menu-al-costado.md)), y arriba lleva «Ingresar»
   y «Crear cuenta» en lugar de repetir los dos botones del inicio
-  ([historial](./historial/2026-12-14-landing-ingresar-y-crear-cuenta.md)).
+  ([historial](./historial/2026-12-14-landing-ingresar-y-crear-cuenta.md)). El mapa, en la
+  versión clara, pasa a gris claro con calles blancas y plazas verdes
+  ([historial](./historial/2026-12-14-mapa-claro.md)).
   **Pedido de revisión para Abril (Julieta, 2026-12-13), después de la landing «Pase»:**
   1. ✅ **SEO y GEO** (hecho, [historial](./historial/2026-12-13-seo-geo-pase.md)): título y descripción de la home (`frontend/app/page.tsx`, `layout.tsx`)
      alineados con la landing nueva; datos estructurados (`frontend/lib/seo.ts`: logo tomate,

@@ -212,10 +212,10 @@ const MapView = forwardRef<MapRef, MapViewProps>(function MapView(
   const mapRef = useRef<MapRef>(null);
   useImperativeHandle(forwardedRef, () => mapRef.current as MapRef, []);
 
-  // Mapa de noche: no es un filtro sobre el de día sino el mismo estilo con la
-  // pintura de cada capa recoloreada (`lib/map/style.ts`). Entrando de noche
-  // el mapa no se construye hasta tener el estilo de noche, así nunca se ve
-  // primero el claro; de día se sigue pasando la URL de siempre. Cambiar de
+  // El mapa de día y el de noche son el mismo estilo de CARTO con la pintura
+  // de cada capa recoloreada (`lib/map/style.ts`). El mapa no se construye
+  // hasta tener el estilo del tema, así nunca se ve primero otro color; si el
+  // estilo no se pudo bajar, se pasa la URL de siempre y que avise él. Cambiar de
   // tema con el mapa abierto repinta las capas en el lugar (`setPaintProperty`):
   // no recarga el estilo, así que no se mueve la cámara ni se caen las capas
   // que las pantallas montan encima.
@@ -227,7 +227,7 @@ const MapView = forwardRef<MapRef, MapViewProps>(function MapView(
   const [estilos, setEstilos] = useState<EstilosDelMapa | null>(() => estilosCargados());
   const [estiloFallo, setEstiloFallo] = useState(false);
   useEffect(() => {
-    if (tema !== "dark" || estilos) return;
+    if (!tema || estilos) return;
     let vivo = true;
     cargarEstilos().then(
       (e) => vivo && setEstilos(e),
@@ -271,7 +271,7 @@ const MapView = forwardRef<MapRef, MapViewProps>(function MapView(
   // El estilo con el que se construye cada `Map` queda fijo (cambiar `mapStyle`
   // después haría `setStyle` y tiraría las capas de las pantallas): se elige una
   // vez por intento, con el tema de ese momento.
-  const puedeMontar = tema !== null && (tema === "light" || estilos !== null || estiloFallo);
+  const puedeMontar = tema !== null && (estilos !== null || estiloFallo);
   const [construccion, setConstruccion] = useState<{
     intento: number;
     estilo: string | StyleSpecification;
@@ -280,7 +280,7 @@ const MapView = forwardRef<MapRef, MapViewProps>(function MapView(
     if (!puedeMontar || construccion?.intento === intento) return;
     setConstruccion({
       intento,
-      estilo: tema === "dark" && estilos ? estilos.noche : MAP_STYLE_URL,
+      estilo: estilos ? (tema === "dark" ? estilos.noche : estilos.dia) : MAP_STYLE_URL,
     });
   }, [puedeMontar, construccion, intento, tema, estilos]);
   const mapStyle = construccion?.intento === intento ? construccion.estilo : null;
@@ -293,7 +293,7 @@ const MapView = forwardRef<MapRef, MapViewProps>(function MapView(
     if (!raw) return;
     const e = estilosCargados();
     if (e) aplicarTemaAlMapa(raw, tema, e);
-    else if (tema === "dark") {
+    else {
       void cargarEstilos().then(
         (est) => temaRef.current && aplicarTemaAlMapa(raw, temaRef.current, est),
         () => {},
@@ -329,8 +329,8 @@ const MapView = forwardRef<MapRef, MapViewProps>(function MapView(
           jugarse el posicionamiento del mapa a pantalla completa. */}
       <div className="relative h-full w-full">
         {!mapStyle ? (
-          // Mientras llega el estilo de noche: el mismo lienzo (en la dirección
-          // suave, el cielo) y no un mapa claro.
+          // Mientras llega el estilo: el mismo lienzo (en la dirección suave,
+          // el cielo) y no un mapa de otro color.
           <div className="maplibregl-map" style={{ width: "100%", height: "100%" }} />
         ) : (
           <MapGl

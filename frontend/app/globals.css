@@ -782,19 +782,20 @@
   --shadow-relieve-md: 5px 5px 0 var(--relieve);
   --shadow-relieve-lg: 8px 8px 0 var(--relieve);
   /* El mapa chico (components/MiniMap.tsx): un dibujo del barrio con los
-     colores de siempre de un mapa (gris claro, avenidas amarillas, plazas
-     verdes), elegido por Julieta el 2026-11-19 sobre una versión celeste. El
+     colores de siempre de un mapa. Desde el 2026-12-14 (pedido de Abril,
+     sobre una captura de referencia) es la misma paleta clara del mapa
+     grande (`DIA` en lib/map/style.ts; si cambia uno, cambia el otro): suelo
+     gris muy claro, calles y avenidas blancas, plazas verdes y agua celeste.
+     Antes (Julieta, 2026-11-19) el suelo era crema y las avenidas amarillas. El
      local va en ámbar con relieve. Es papel claro también de noche,
-     como la comanda donde va: estos tokens no cambian con el tema. El
-     amarillo pálido de las avenidas es el de un mapa, no el ámbar de las
-     acciones: no cuenta para «un solo ámbar por pantalla». */
-  --mapa-fondo: #f2f0eb;
-  --mapa-parque: #cde8c1;
-  --mapa-agua: #a8d4f5;
-  --mapa-borde: #dcdcd7;
+     como la comanda donde va: estos tokens no cambian con el tema. */
+  --mapa-fondo: #f0f1f3;
+  --mapa-parque: #c6ebc9;
+  --mapa-agua: #90daee;
+  --mapa-borde: #dde0e6;
   --mapa-calle: #ffffff;
-  --mapa-avenida: #fde7a6;
-  --mapa-borde-avenida: #e9c56a;
+  --mapa-avenida: #ffffff;
+  --mapa-borde-avenida: #d3d7de;
   --mapa-rotulo: #5f6368;
   /* El local: ámbar con relieve (2026-11-28, el pin del mapa de la captura
      de referencia de Julieta; era azul hondo). Su etiqueta sigue en azul
