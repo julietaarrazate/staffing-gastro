@@ -5808,18 +5808,27 @@ body:has([data-landing]) main {
 /* El mapa es el cielo: arriba se funde con el cielo de la app. El cielo va
    DETRÁS del mapa y lo que se esfuma es el lienzo (una máscara): así los pines
    que quedan arriba no se lavan (un degradé encima los bajaba a 2:1). El
-   título va encima, en la tinta del cielo, y no recibe toques. */
+   título va encima, en la tinta del cielo, y no recibe toques.
+   Sólo en las pantallas de mapa entero (`.mapa-pantalla`: `/map`, `/buscar`,
+   `/search`). Hasta el 2026-12-14 la regla tomaba todos los mapas, también
+   los chicos metidos en una tarjeta (el pin de la dirección del comercio,
+   «va en camino» en el Panel): con el cielo celeste casi no se notaba y con
+   el negro de «Pase» les dejaba una franja negra sobre la mitad de arriba.
+   El `:where()` deja el peso de la regla como estaba. */
 :root .maplibregl-map {
+  background: var(--mapa-fondo);
+}
+:root :where(.mapa-pantalla) .maplibregl-map {
   --mapa-funde: 150px;
   background: linear-gradient(180deg, var(--app-cielo-0), var(--app-cielo-1) var(--mapa-funde));
 }
-:root .maplibregl-canvas {
+:root :where(.mapa-pantalla) .maplibregl-canvas {
   -webkit-mask-image: linear-gradient(180deg, transparent 8px, #000 var(--mapa-funde));
   mask-image: linear-gradient(180deg, transparent 8px, #000 var(--mapa-funde));
 }
 @media (min-width: 768px) {
   /* En la compu el título está en el panel: el cielo sólo asoma. */
-  :root .maplibregl-map {
+  :root :where(.mapa-pantalla) .maplibregl-map {
     --mapa-funde: 104px;
   }
 }

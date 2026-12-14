@@ -15,7 +15,7 @@ from app.core.turnstile import require_turnstile
 from app.modules.identity.api.dependencies import (
     get_current_session,
     get_current_user,
-    get_current_user_allow_pending_terms,
+    get_current_user_to_accept_terms,
     get_identity_service,
     get_two_factor_service,
     get_ws_ticket_session,
@@ -476,7 +476,7 @@ async def me(
     summary="Aceptar la versión vigente de los términos y la política de privacidad",
 )
 async def accept_terms(
-    current_user: Annotated[User, Depends(get_current_user_allow_pending_terms)],
+    current_user: Annotated[User, Depends(get_current_user_to_accept_terms)],
     service: ServiceDep,
 ) -> None:
     await service.accept_current_terms(current_user)

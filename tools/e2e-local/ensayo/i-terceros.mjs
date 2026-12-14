@@ -139,7 +139,7 @@ export async function correr(ctx) {
   await ctx.paso("UI · Registro con un mail que rebota: la cuenta se crea igual y la persona entra a la app (no ve un error 500)", async () => {
     const q = sm.page;
     await q.goto("/register");
-    await q.getByRole("button", { name: "Soy trabajador/a" }).click();
+    await q.getByRole("button", { name: "Quiero trabajar" }).click();
     await q.locator('input[name="name"]').fill("Rebote Ensayo");
     await q.locator('input[name="bday"]').fill("1990-01-01");
     await q.locator('input[name="email"]').fill(mailMalo);

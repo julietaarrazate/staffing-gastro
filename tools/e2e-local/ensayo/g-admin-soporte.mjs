@@ -184,7 +184,7 @@ export async function correr(ctx) {
     await a.page.getByText("Sus turnos", { exact: true }).waitFor({ timeout: 10000 });
     await a.shot("g-suspender-confirmar");
     await a.page.getByRole("button", { name: "Sí, suspender" }).click();
-    await esperar(async () => (await kit.api("GET", `/admin/users/${w2.userId}`, { token: admTok })).data?.status !== "active", "cuenta suspendida", 15000);
+    await esperar(async () => (await kit.api("GET", `/admin/users/${w2.userId}`, { token: admTok })).data?.user?.status !== "active", "cuenta suspendida", 15000);
   }, { critico: true });
   await ctx.paso("Suspendida: el comercio no puede elegirla (409 «no puede tomar turnos por ahora») y el turno sigue abierto", async () => {
     const r = await asignar(com, abierto.id, w2);
