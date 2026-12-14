@@ -15,7 +15,7 @@ import ImpersonationBanner from "@/components/ImpersonationBanner";
 import CapturaOrigen from "@/components/CapturaOrigen";
 import ActualizadorVersion from "@/components/ActualizadorVersion";
 import MedicionVisitas from "@/components/MedicionVisitas";
-import { SITE_URL } from "@/lib/site";
+import { ICONO_V, SITE_URL } from "@/lib/site";
 import { OG_COMUN } from "@/lib/og";
 import { LETRAS_PASE } from "@/components/landing/pase/letras";
 
@@ -80,11 +80,11 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: "/favicon.ico", sizes: "any" },
-      { url: "/icon-192.png", type: "image/png", sizes: "192x192" },
-      { url: "/icon-512.png", type: "image/png", sizes: "512x512" },
+      { url: `/favicon.ico${ICONO_V}`, sizes: "any" },
+      { url: `/icon-192.png${ICONO_V}`, type: "image/png", sizes: "192x192" },
+      { url: `/icon-512.png${ICONO_V}`, type: "image/png", sizes: "512x512" },
     ],
-    apple: [{ url: "/apple-icon.png", sizes: "180x180", type: "image/png" }],
+    apple: [{ url: `/apple-icon.png${ICONO_V}`, sizes: "180x180", type: "image/png" }],
   },
   openGraph: {
     title: `oído — ${TAGLINE}`,

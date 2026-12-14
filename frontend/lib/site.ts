@@ -14,3 +14,12 @@
  */
 export const SITE_HOST = "www.oido.com.ar";
 export const SITE_URL = `https://${SITE_HOST}`;
+
+/**
+ * Versión del dibujo de los íconos (pestaña, Apple y app instalada). Los
+ * navegadores guardan el ícono de la pestaña por dirección y pueden tardar
+ * semanas en volver a pedirlo: con el archivo cambiado y la dirección igual,
+ * seguía viéndose el celeste viejo (Abril, 2026-12-14). Va la fecha del
+ * dibujo vigente; **cuando cambie el ícono, cambiar esta fecha**.
+ */
+export const ICONO_V = "?v=2026-12-13";
