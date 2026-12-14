@@ -1,4 +1,4 @@
-# La landing: arriba «Iniciar sesión» y «Crear cuenta» (#PR)
+# La landing: arriba «Iniciar sesión» y «Crear cuenta» (#860)
 
 **Pedido:** Abril, 2026-12-14. Mirando la landing ya sin la pastilla blanca:
 «Necesito personal» y «Quiero trabajar» estaban dos veces en la misma
