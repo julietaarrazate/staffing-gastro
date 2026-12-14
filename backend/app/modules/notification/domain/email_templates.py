@@ -93,20 +93,22 @@ _LETRA = "Archivo,Arial,sans-serif"
 # quien abre el mail tiene que poder pedirla desde internet aunque el backend
 # que lo mandó sea uno de prueba.
 _MARCA_URL = "https://www.oido.com.ar/mail"
-# Proporción de la palabra «oído» plana (el `viewBox` de `oido-plano.svg`).
-_PALABRA_ANCHO_SOBRE_ALTO = 233.9 / 81
+# Proporción del isotipo escrito a mano, recortado a su caja
+# (`frontend/public/mail/isotipo-*.png`, 238 × 156).
+_ISOTIPO_ANCHO_SOBRE_ALTO = 238 / 156
 
 
-def _palabra_img(height: int = 26, *, blanca: bool = False) -> str:
-    """La palabra «oído» plana (Shrikhand convertida a trazos), la misma de la
-    barra de arriba de la app: blanca en el encabezado negro, en tinta en el
-    pie. Una fuente web no llega a casi ningún cliente de mail, y con la de
-    respaldo la marca salía en otra letra. El `alt` es lo que se lee si el
-    cliente bloquea las imágenes.
+def _isotipo_img(height: int = 32, *, blanco: bool = False) -> str:
+    """El isotipo de Oído: la palabra «oído» escrita a mano, con el pin en la
+    «í», la misma de la landing y de las pantallas de acceso. En blanco en el
+    encabezado negro y en tinta en el pie. Va como imagen porque una fuente
+    web no llega a casi ningún cliente de mail. El `alt` es lo que se lee si
+    el cliente bloquea las imágenes.
     Hasta el 2026-12-14 el encabezado llevaba el ícono de la app
-    (`pinche.png`, que sigue publicado para los mails ya enviados)."""
-    width = round(height * _PALABRA_ANCHO_SOBRE_ALTO)
-    archivo, color = ("oido-blanco.png", _SOBRE_NEGRO) if blanca else ("oido.png", _TINTA)
+    (`pinche.png`) y el pie, la palabra plana (`oido.png`): las dos siguen
+    publicadas para los mails ya enviados."""
+    width = round(height * _ISOTIPO_ANCHO_SOBRE_ALTO)
+    archivo, color = ("isotipo-blanco.png", _SOBRE_NEGRO) if blanco else ("isotipo-tinta.png", _TINTA)
     return (
         f'<img src="{_MARCA_URL}/{archivo}" width="{width}" height="{height}" alt="oído" '
         f'style="display:inline-block;width:{width}px;height:{height}px;'
@@ -153,7 +155,7 @@ def _shell(
           <tr>
             <td style="background-color:{_NEGRO};border-radius:16px 16px 0 0;padding:28px 32px 30px;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-                <td valign="middle">{_palabra_img(30, blanca=True)}</td>
+                <td valign="middle">{_isotipo_img(52, blanco=True)}</td>
                 <td valign="middle" align="right">
                   <span style="display:inline-block;padding:5px 11px;border-radius:999px;background-color:{_VIDRIO};color:{_SOBRE_NEGRO};font-family:{_LETRA};font-size:11px;font-weight:700;letter-spacing:0.06em;">{eyebrow}</span>
                 </td>
@@ -171,7 +173,7 @@ def _shell(
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;">
           <tr>
             <td style="padding:22px 8px 0;text-align:center;font-family:{_LETRA};font-size:12px;line-height:1.6;color:{_TINTA_APAGADA};">
-              {_palabra_img()}<br>
+              {_isotipo_img()}<br>
               Oído · Buenos Aires, Argentina<br>
               {footer_note}
             </td>

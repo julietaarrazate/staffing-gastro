@@ -83,11 +83,11 @@ def test_ningun_mail_usa_el_naranja_pre_rebrand(nombre: str):
 @todas
 def test_todo_mail_lleva_la_marca_y_el_link_pedido(nombre: str):
     """Lo que separa un mail de Oído de un `<p>` suelto: el botón tomate, el
-    pie con la marca (desde el 2026-11-28 es la palabra «oído» como imagen, en
-    la letra de la marca) y el link que el emisor pidió mandar."""
+    pie con la marca (una imagen: desde el 2026-12-14, el isotipo escrito a
+    mano) y el link que el emisor pidió mandar."""
     html = _PLANTILLAS[nombre]()
     assert _TOMATE in html, f"{nombre} no lleva el tomate de marca en ningún lado"
-    assert f'<img src="{_MARCA_URL}/oido.png"' in html, f"{nombre} no lleva el pie de marca (el wordmark)"
+    assert f'<img src="{_MARCA_URL}/isotipo-tinta.png"' in html, f"{nombre} no lleva el pie de marca (el isotipo)"
     assert _LINK in html, f"{nombre} perdió el link que le pasaron"
 
 
@@ -271,33 +271,36 @@ _MAIL_PUBLICO = _RAIZ / "frontend" / "public" / "mail"
 
 @todas
 def test_la_marca_va_como_imagen_y_no_como_svg(nombre: str):
-    """Gmail no muestra SVG: la palabra «oído» va como PNG del sitio público
-    (blanca en el encabezado negro, en tinta en el pie), con `alt` para
-    cuando el cliente bloquea las imágenes. Hasta el 2026-12-14 el encabezado
-    llevaba el ícono de la app (`pinche.png`)."""
+    """Gmail no muestra SVG: el isotipo (la palabra «oído» escrita a mano, la
+    de la landing) va como PNG del sitio público, en blanco en el encabezado
+    negro y en tinta en el pie, con `alt` para cuando el cliente bloquea las
+    imágenes. Hasta el 2026-12-14 el encabezado llevaba el ícono de la app
+    (`pinche.png`) y el pie, la palabra plana anterior (`oido.png`)."""
     html = _PLANTILLAS[nombre]()
     assert "<svg" not in html, f"{nombre} lleva un SVG en línea: Gmail no lo muestra"
-    arriba = re.search(r'<img src="([^"]+/oido-blanco\.png)"[^>]*>', html)
+    arriba = re.search(r'<img src="([^"]+/isotipo-blanco\.png)"[^>]*>', html)
     assert arriba, f"{nombre} no lleva la palabra «oído» en el encabezado"
     assert 'alt="oído"' in arriba.group(0)
-    pie = re.search(r'<img src="([^"]+/oido\.png)"[^>]*>', html)
+    pie = re.search(r'<img src="([^"]+/isotipo-tinta\.png)"[^>]*>', html)
     assert pie, f"{nombre} no lleva la palabra «oído» en el pie"
     assert 'alt="oído"' in pie.group(0)
     for src in (arriba.group(1), pie.group(1)):
         assert src.startswith(f"{_MARCA_URL}/"), src
     # La de arriba va antes del título y la del pie, después del cuerpo.
-    assert html.index("oido-blanco.png") < html.index("<h1") < html.index("/oido.png")
+    assert html.index("isotipo-blanco.png") < html.index("<h1") < html.index("isotipo-tinta.png")
+    # La palabra de antes no vuelve a los mails nuevos.
+    assert "/oido.png" not in html and "pinche.png" not in html
 
 
 def test_las_imagenes_que_pide_el_mail_existen_en_el_sitio():
     """Si alguien borra o renombra el PNG, el mail queda sin logo y nada más
-    avisa. Los escribe `frontend/scripts/build-icons.mjs`. `pinche.png` ya no
-    lo pide ningún mail nuevo, pero tiene que seguir publicado: lo piden los
-    que ya se mandaron."""
+    avisa. Los escribe `frontend/scripts/build-icono-app.py`. `pinche.png` y
+    `oido.png` ya no los pide ningún mail nuevo, pero tienen que seguir
+    publicados: los piden los que ya se mandaron."""
     html = _PLANTILLAS["bienvenida_trabajador"]()
     pedidas = set(re.findall(re.escape(_MARCA_URL) + r'/([^"]+)"', html))
-    assert pedidas == {"oido-blanco.png", "oido.png"}
-    for archivo in pedidas | {"pinche.png"}:
+    assert pedidas == {"isotipo-blanco.png", "isotipo-tinta.png"}
+    for archivo in pedidas | {"pinche.png", "oido.png"}:
         assert (_MAIL_PUBLICO / archivo).is_file(), f"falta frontend/public/mail/{archivo}"
 
 
