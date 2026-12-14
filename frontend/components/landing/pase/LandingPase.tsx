@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import PrecargaIngreso from "../PrecargaIngreso";
 import Apertura from "./Apertura";
+import { BARRA } from "./barra";
 import Camino from "./Camino";
 import Cierre from "./Cierre";
 import Encabezado from "./Encabezado";
@@ -15,7 +16,6 @@ import Preguntas from "./Preguntas";
 import Turnos from "./Turnos";
 
 /** El negro del inicio: el color de la barra del celular mientras se ve la landing. */
-const BARRA = "#0a0a0a";
 
 /**
  * La landing «Pase» (2026-12-13, ADR-0037): negra, con el título en tiza, la
