@@ -361,6 +361,9 @@ test("con la letra al 200 % el cielo y la tira se leen y no se salen", async ({ 
     });
   });
   await abrir(page);
+  // Las estrellas para calificar llegan un instante después que la lista y
+  // son lo más ancho de la fila: se mide con ellas a la vista.
+  await expect(page.getByRole("button", { name: "5 estrellas" }).first()).toBeVisible();
   expect(await sinScroll(page)).toBe(true);
   await expect(titulo(page)).toContainText("Hoy tenés 3 turnos");
   await expect(page.getByTestId("panel-elegir").getByRole("link", { name: "Elegir a quién va" })).toBeVisible();

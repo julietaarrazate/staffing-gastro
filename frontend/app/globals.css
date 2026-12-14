@@ -10051,11 +10051,14 @@ html:has([data-palette="pase"]) body {
   :root:root .boton:not(:where(.estilo-relieve *)) {
     min-height: 44px;
   }
+  /* Las estrellas: 44 px de ancho mientras entren; con la letra agrandada
+     en un celular angosto se achican en vez de salirse de la pantalla. */
   :root:root .caja-resena button.cursor-pointer {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 44px;
+    flex: 0 1 44px;
+    min-width: 0;
     min-height: 44px;
   }
 }

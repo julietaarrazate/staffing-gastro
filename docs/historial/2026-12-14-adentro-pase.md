@@ -58,6 +58,11 @@ Términos y Privacidad.
   letra blanca sobre el tomate, el aro de foco blanco sobre el negro, los
   44 px de los botones mínimos, los grises neutros y el título que se achica
   para entrar en dos renglones.
+- Las estrellas para calificar miden 44 px en el celular mientras entren;
+  con la letra al 200 % en un celular de 320 px se achican en vez de salirse
+  de la pantalla. Lo encontró la prueba de la letra agrandada del Panel en
+  CI: fallaba una de cada dos veces porque las estrellas llegan un instante
+  después que la lista; ahora la prueba las espera antes de medir.
 - Después, con el cambio ya en la app, se miró una foto de cada prueba de
   navegador (todas las pantallas, claro y oscuro, celular y compu) y se
   corrigió lo que la maqueta no mostraba: el encabezado de la compu sobre el
