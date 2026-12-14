@@ -79,14 +79,16 @@ test("la portada declara WebSite y Organization, y Oído no se presenta como age
   expect(sitio.description).toContain("no es una agencia de empleo ni el empleador");
 });
 
-test("la portada manda la barra del celular en negro desde el servidor, sin esperar al JavaScript", async ({ request }) => {
+test("la portada y el resto de la app mandan la barra del celular en negro desde el servidor, sin esperar al JavaScript", async ({ request }) => {
   // Antes salía blanca (la del resto de la app) y la landing la pintaba de
   // negro al cargar: en el celular se veía blanca sobre la página negra.
   const html = await (await request.get("/")).text();
   expect(html).toMatch(/<meta name="theme-color" content="#0a0a0a"/);
-  // El resto de la app sigue con su barra.
+  // Con «Pase» adentro (2026-12-14, ADR-0039) el resto de la app también
+  // arranca con el negro de arriba: una sola barra, la negra, y ya no la
+  // blanca ni la noche azul de antes.
   const ingreso = await (await request.get("/login")).text();
-  expect(ingreso).not.toMatch(/<meta name="theme-color" content="#0a0a0a"/);
+  expect(ingreso.match(/<meta name="theme-color" content="[^"]*"/g)).toEqual(['<meta name="theme-color" content="#0a0a0a"']);
 });
 
 test("Organization lleva el ícono de la app como logo y las cuatro redes de Oído", async ({ page }) => {

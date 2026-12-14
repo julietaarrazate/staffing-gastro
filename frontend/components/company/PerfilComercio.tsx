@@ -123,7 +123,7 @@ export default function PerfilComercio() {
                   <div aria-hidden className="h-[42px] w-60 animate-pulse rounded-full bg-[var(--color-line)] motion-reduce:animate-none" />
                 </>
               ) : (
-                <h1 className="encabezado-compu-titulo line-clamp-2 break-words">{nombre}</h1>
+                <h1 className="encabezado-compu-titulo titulo-nombre line-clamp-2 break-words">{nombre}</h1>
               )}
               {bajada && <p className="encabezado-compu-bajada break-words">{bajada}</p>}
             </div>
@@ -257,7 +257,7 @@ export default function PerfilComercio() {
                 />
               </>
             ) : (
-              <h1 className="titulo-pantalla line-clamp-2 break-words">{nombre}</h1>
+              <h1 className="titulo-pantalla titulo-nombre line-clamp-2 break-words">{nombre}</h1>
             )}
             {bajada && <p className="mt-1 break-words text-fila font-semibold">{bajada}</p>}
           </div>

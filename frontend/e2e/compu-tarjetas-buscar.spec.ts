@@ -54,18 +54,18 @@ const ambarEnElContenido = (page: Page) =>
   page.evaluate(() =>
     [...document.querySelectorAll("main button, main a")].filter((e) => {
       const r = e.getBoundingClientRect();
-      return r.width > 0 && r.height > 0 && getComputedStyle(e).backgroundImage.includes("rgb(246, 169, 42)");
+      return r.width > 0 && r.height > 0 && getComputedStyle(e).backgroundImage.includes("rgb(184, 50, 28)");
     }).length
   );
 /** El «Postularme» ámbar: de qué fila (por su `data-turno-id`). */
 const filaAmbar = (page: Page) =>
   page.evaluate(() => {
-    const b = [...document.querySelectorAll("main .fila-buscar-celda button")].find((e) => getComputedStyle(e).backgroundImage.includes("rgb(246, 169, 42)"));
+    const b = [...document.querySelectorAll("main .fila-buscar-celda button")].find((e) => getComputedStyle(e).backgroundImage.includes("rgb(184, 50, 28)"));
     return b?.closest("[data-turno-id]")?.getAttribute("data-turno-id") ?? null;
   });
 
 for (const ancho of [1440, 1920]) {
-  test(`Buscar a ${ancho}: sin cielo, lista y mapa parejos, un solo ámbar, sin scroll de la página`, async ({ page }) => {
+  test(`Buscar a ${ancho}: sin cielo, lista y mapa parejos, un solo tomate, sin scroll de la página`, async ({ page }) => {
     await abrir(page, ancho, ancho === 1440 ? 900 : 1080, DOCE);
     await expect(page.getByTestId("buscar-card")).toHaveCount(12);
 
@@ -114,7 +114,7 @@ for (const ancho of [1440, 1920]) {
     await sinScrollLateral(page);
   });
 
-  test(`Buscar a ${ancho}: un pin resalta su fila y el ámbar la sigue; el mouse sobre una fila resalta su pin`, async ({ page }) => {
+  test(`Buscar a ${ancho}: un pin resalta su fila y el tomate la sigue; el mouse sobre una fila resalta su pin`, async ({ page }) => {
     await abrir(page, ancho, ancho === 1440 ? 900 : 1080, TRES);
     await expect(page.getByTestId("buscar-card")).toHaveCount(3);
     const pines = page.getByRole("button", { name: /^Turno de / });

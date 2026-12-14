@@ -159,7 +159,7 @@ test("un 400 del panel con el perfil creado sigue siendo un error con Reintentar
   await expect(page.getByTestId("perfil-faltante")).toHaveCount(0);
 });
 
-test("Inicio sin perfil no muestra «No hay más turnos»; sin zona hay un solo botón ámbar", async ({ page }) => {
+test("Inicio sin perfil no muestra «No hay más turnos»; sin zona hay un solo botón tomate", async ({ page }) => {
   await injectSession(page);
   await base(page, "worker");
   await page.route("**/api/v1/workers/me/profile", (r) => r.fulfill(SIN_PERFIL_TRABAJADOR));

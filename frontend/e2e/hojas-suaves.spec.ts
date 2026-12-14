@@ -7,20 +7,27 @@ import { blockExternalHosts, enDias, injectSession, mockEmptyNotifications, setT
  * 2026-11-21, docs/historial/2026-11-21-hojas-compartidas-suaves.md): `Sheet`,
  * `Modal`, «¡Turno publicado!», los avisos de la campanita. Sin relieve (ni
  * `boton-relieve` con sombra dura, ni filete, ni letra serif), la hoja blanca
- * con esquinas grandes, los botones suaves y UN solo ámbar por ventana (en una
- * confirmación destructiva, el de confirmar va en rojo y no hay ámbar). Qué abre
- * cada cosa, el foco, `Escape` y los textos son los de siempre. Se mide
- * renderizado, en claro y de noche.
+ * con esquinas grandes, los botones suaves y UN solo color de acción por
+ * ventana (en una confirmación destructiva, el de confirmar va en rojo y no hay
+ * otro). Ese color era el ámbar; con «Pase» (2026-12-14, ADR-0039) es el
+ * tomate, lo elegido va en negro (de noche, blanco al 16 %) y los botones
+ * tienen 12 px de radio. Qué abre cada cosa, el foco, `Escape` y los textos son
+ * los de siempre. Se mide renderizado, en claro y de noche.
  */
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
-const AMBAR = /rgb\(246, 169, 42\)/;
+const TOMATE = /rgb\(184, 50, 28\)/;
+// Lo elegido (`--suave-elegido`): negro de día; de noche, blanco.
+const ELEGIDO = {
+  light: "linear-gradient(rgb(10, 10, 10), rgb(10, 10, 10))",
+  dark: "linear-gradient(rgb(255, 255, 255), rgb(255, 255, 255))",
+} as const;
 const RELIEVE_DURO = /\b[2-9]px [2-9]px 0px\b/;
 
-/** Cuántos botones a la vista llevan el ámbar de la acción principal. */
-const ambares = (page: Page) =>
+/** Cuántos botones a la vista llevan el tomate de la acción principal. */
+const tomates = (page: Page) =>
   page
     .locator("[role=dialog] button:visible, [role=dialog] a:visible")
-    .evaluateAll((els) => els.filter((el) => /rgb\(246, 169, 42\)/.test(getComputedStyle(el).backgroundImage)).length);
+    .evaluateAll((els) => els.filter((el) => /rgb\(184, 50, 28\)/.test(getComputedStyle(el).backgroundImage)).length);
 
 /** Los botones de la ventana que conservan la sombra dura del relieve. */
 const conRelieve = (page: Page) =>
@@ -85,9 +92,10 @@ for (const theme of ["light", "dark"] as const) {
         await expect(hoja).toHaveCSS("border-top-left-radius", "28px");
         await expect(hoja).toHaveCSS("border-bottom-left-radius", "0px");
         await expect(hoja.locator(".manija-suave")).toBeVisible();
-        // El título: la letra de la app (Inter), nunca la serif ni la brocha.
+        // El título: la letra de la app (Archivo), nunca la serif, la brocha ni la tiza.
         const letra = await hoja.getByRole("heading", { name: "Más acciones" }).evaluate((el) => getComputedStyle(el).fontFamily);
-        expect(letra).not.toMatch(/serif|young|shrikhand|brocha/i);
+        expect(letra).toMatch(/^Archivo/);
+        expect(letra).not.toMatch(/(?<!sans-)serif|young|shrikhand|brocha|covered/i);
         const cruz = hoja.getByRole("button", { name: "Cerrar" });
         const caja = (await cruz.boundingBox())!;
         // Redondeado: la hoja entra con un transform y la caja mide 43,99997 px.
@@ -106,7 +114,7 @@ for (const theme of ["light", "dark"] as const) {
         await sinDesborde(page);
       });
 
-      test("la confirmación destructiva: diálogo suave, «Volver» quieto, confirmar en rojo, ni relieve ni ámbar; el foco queda adentro y Escape cierra", async ({ page }) => {
+      test("la confirmación destructiva: diálogo suave, «Volver» quieto, confirmar en rojo, ni relieve ni tomate; el foco queda adentro y Escape cierra", async ({ page }) => {
         await panelDelComercio(page, theme);
         await page.getByRole("button", { name: "Más acciones" }).click();
         await page.getByRole("dialog", { name: "Más acciones" }).getByRole("button", { name: "Cancelar turno" }).click();
@@ -119,9 +127,10 @@ for (const theme of ["light", "dark"] as const) {
         const confirmar = dialogo.getByRole("button", { name: "Sí, cancelar turno" });
         await expect(volver).toHaveClass(/boton-secundario/);
         await expect(volver).toHaveCSS("box-shadow", "none");
-        await expect(volver).toHaveCSS("border-top-left-radius", "16px");
+        // El radio de los botones de «Pase» (era 16).
+        await expect(volver).toHaveCSS("border-top-left-radius", "12px");
         await expect(confirmar).toHaveCSS("background-color", "rgb(194, 47, 47)");
-        expect(await ambares(page)).toBe(0);
+        expect(await tomates(page)).toBe(0);
         expect(await conRelieve(page)).toBe(0);
         // Foco: Tab no sale del diálogo y el foco se ve.
         await page.keyboard.press("Tab");
@@ -139,17 +148,17 @@ for (const theme of ["light", "dark"] as const) {
   }
 
   test.describe(`${theme} · celular`, () => {
-    test("«¡Turno publicado!»: diálogo suave, el único ámbar es «Ver mi turno», el paso 1 en azul hondo y sin relieve", async ({ page }) => {
+    test("«¡Turno publicado!»: diálogo suave, el único tomate es «Ver mi turno», el paso 1 en negro y sin relieve", async ({ page }) => {
       await publicarUnTurno(page, theme);
       const dialogo = page.getByRole("dialog");
       await expect(dialogo.getByText("¡Turno publicado!")).toBeVisible();
       await expect(dialogo).toHaveClass(/dialogo-suave/);
       await expect(dialogo).toHaveCSS("border-top-left-radius", "28px");
-      await expect(dialogo.getByRole("button", { name: "Ver mi turno" })).toHaveCSS("background-image", AMBAR);
-      expect(await ambares(page)).toBe(1);
+      await expect(dialogo.getByRole("button", { name: "Ver mi turno" })).toHaveCSS("background-image", TOMATE);
+      expect(await tomates(page)).toBe(1);
       expect(await conRelieve(page)).toBe(0);
-      // Ni el círculo del paso 1 ni la etiqueta «ahora» son ámbar.
-      await expect(dialogo.locator(".paso-chapa[data-actual=true]")).toHaveCSS("background-image", /rgb\(42, 115, 163\)/);
+      // Ni el círculo del paso 1 ni la etiqueta «ahora» son tomate: el círculo va en el relleno de lo elegido.
+      await expect(dialogo.locator(".paso-chapa[data-actual=true]")).toHaveCSS("background-image", ELEGIDO[theme]);
       await expect(dialogo.locator(".chip-suave-chico")).toHaveCSS("border-top-left-radius", /^\d{3,}|\d+px$/);
       await expect(dialogo.locator("span.bg-primary")).toHaveCount(0);
       await sinDesborde(page);

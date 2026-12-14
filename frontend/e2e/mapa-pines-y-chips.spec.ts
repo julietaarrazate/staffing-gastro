@@ -126,7 +126,7 @@ for (const theme of ["light", "dark"] as const) {
     for (const n of ["Hoy", "Mañana", "Fin de semana", "Paga más"]) await expect(chip(page, n)).toHaveAttribute("aria-pressed", "false");
   });
 
-  test(`${theme}: el chip elegido es la tecla blanca, mide 44 de alto táctil y recibe toques aunque el cielo no`, async ({ page }) => {
+  test(`${theme}: el chip elegido es la tecla blanca con letra negra, mide 44 de alto táctil y recibe toques aunque el encabezado no`, async ({ page }) => {
     await abrir(page, theme);
     const cielo = page.locator(".mapa-cielo");
     await expect(cielo).toHaveCSS("pointer-events", "none");
@@ -136,17 +136,18 @@ for (const theme of ["light", "dark"] as const) {
       const caja = (await chip(page, n).boundingBox())!;
       expect(caja.height).toBeGreaterThanOrEqual(44);
     }
-    // El del vidrio, sin elegir; elegido: blanco con letra azul hondo (sin ámbar).
+    // Sin elegir va lleno en negro con letra blanca (está sobre el mapa mismo); elegido: blanco con letra negra (sin tomate).
     const cara = (n: string) => chip(page, n).locator(".chip-mapa-cara");
-    await expect(cara("Hoy")).toHaveCSS("background-color", theme === "light" ? "rgba(255, 255, 255, 0.62)" : "rgba(255, 255, 255, 0.1)");
+    await expect(cara("Hoy")).toHaveCSS("background-color", "rgba(10, 10, 10, 0.78)");
+    await expect(cara("Hoy")).toHaveCSS("color", "rgb(255, 255, 255)");
     await chip(page, "Hoy").click();
     await expect(cara("Hoy")).toHaveCSS("background-color", "rgb(255, 255, 255)");
-    await expect(cara("Hoy")).toHaveCSS("color", "rgb(15, 58, 91)");
-    // Un solo ámbar en toda la pantalla: «Postularme» del turno elegido.
-    const ambares = await page
+    await expect(cara("Hoy")).toHaveCSS("color", "rgb(10, 10, 10)");
+    // Un solo tomate en toda la pantalla: «Postularme» del turno elegido.
+    const tomates = await page
       .locator("button:visible")
-      .evaluateAll((els) => els.filter((el) => /rgb\(246, 169, 42\)/.test(getComputedStyle(el).backgroundImage)).length);
-    expect(ambares).toBe(1);
+      .evaluateAll((els) => els.filter((el) => /rgb\(184, 50, 28\)/.test(getComputedStyle(el).backgroundImage)).length);
+    expect(tomates).toBe(1);
   });
 
   test(`${theme}: teclado (Enter y Espacio activan el chip) y sin scroll lateral a 320 y 390`, async ({ page }) => {
@@ -211,12 +212,12 @@ for (const theme of ["light", "dark"] as const) {
     const bar = pastilla("Bar Mirasol");
     const cafe = pastilla("Café Thames");
     // Del color de la tecla: blanca de día, la oscura de noche; letra en tinta; una línea.
-    const fondoTecla = theme === "light" ? "rgb(255, 255, 255)" : "rgb(29, 40, 51)";
+    const fondoTecla = theme === "light" ? "rgb(255, 255, 255)" : "rgb(31, 31, 31)";
     for (const p of [bar, cafe]) {
       await expect(p).toHaveCSS("background-color", fondoTecla);
       await expect(p).toHaveCSS("white-space", "nowrap");
       await expect(p).toHaveCSS("text-overflow", "ellipsis");
-      await expect(p).toHaveCSS("box-shadow", theme === "light" ? /rgba\(15, 58, 91, 0\.2\)/ : /rgba\(0, 0, 0, 0\.5\)/);
+      await expect(p).toHaveCSS("box-shadow", theme === "light" ? /rgba\(10, 10, 10, 0\.2\)/ : /rgba\(0, 0, 0, 0\.5\)/);
       expect((await p.boundingBox())!.width).toBeLessThanOrEqual(140);
     }
     // El nombre accesible del pin no la repite (la pastilla es aria-hidden).

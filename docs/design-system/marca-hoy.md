@@ -20,6 +20,16 @@
 > Lo de esta ficha sigue valiendo para la app. La celeste de la landing
 > vuelve cambiando una palabra (`components/landing/paleta.ts`).
 
+> **2026-12-14, el adentro:** toda la app pasa a la estética de la landing
+> «Pase» ([ADR-0039](../adr/ADR-0039-adentro-pase.md)): negro arriba (sin
+> nubes ni estrellas), hoja de papel `#f0eded` con tarjetas blancas, letra
+> Archivo, títulos cortos de pantalla en tiza, tinta negra y **un solo
+> acento, el tomate** (`#b8321c` con letra blanca para la acción principal).
+> De noche: negro, hoja `#161616`, tarjetas `#1f1f1f`. **Las reglas de color
+> de más abajo (celeste, azul marino, ámbar, el «oído» crema) quedan como
+> archivo:** valen sólo para `/historia`. Los colores de estado (verde,
+> rojo, aviso) no cambiaron.
+
 > **2026-12-14:** las pantallas de acceso (ingresar, crear cuenta, recuperar
 > y restablecer la contraseña, confirmar el email) pasan a la estética de la
 > landing: negro arriba, tiza, hoja de papel y tomate como único acento

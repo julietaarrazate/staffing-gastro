@@ -10,7 +10,7 @@ import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, sk
  * cambia.
  */
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
-const AMBAR = /rgb\(246, 169, 42\)|rgb\(229, 142, 15\)|rgb\(245, 158, 11\)|rgb\(217, 119, 6\)|rgb\(255, 171, 37\)|rgb\(251, 191, 36\)/;
+const AMBAR = /rgb\(184, 50, 28\)|rgb\(229, 142, 15\)|rgb\(245, 158, 11\)|rgb\(217, 119, 6\)|rgb\(255, 171, 37\)|rgb\(251, 191, 36\)/;
 const claim = (status: string) => ({
   claim_type: "documento_verificado",
   status,
@@ -178,7 +178,7 @@ test("con una sola reseña no hay «Ver las reseñas»", async ({ page }) => {
   await expect(page.getByRole("button", { name: /Ver las/ })).toHaveCount(0);
 });
 
-test("sin verificar: el formulario va arriba, sin chip, y «Disponible ahora» queda quieta (un solo ámbar)", async ({ page }) => {
+test("sin verificar: el formulario va arriba, sin chip, y «Disponible ahora» queda quieta (un solo tomate)", async ({ page }) => {
   await perfil(page, { datos: { ...PERFIL, identidad_verificada: false }, claims: [] });
   await page.goto("/profile");
 

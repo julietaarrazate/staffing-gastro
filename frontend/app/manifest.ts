@@ -26,9 +26,10 @@ export default function manifest(): MetadataRoute.Manifest {
     //
     // Ojo: Android usa este color también para su barra de abajo mientras la
     // app está abierta (el 2026-10-19 era crema por eso, y se pasó a blanco).
-    // `theme_color` (la barra de arriba) sigue en blanco.
+    // `theme_color` (la barra de arriba) es el negro de arriba de cada
+    // pantalla desde el 2026-12-14 (ADR-0039); antes, blanco.
     background_color: "#b8321c",
-    theme_color: "#ffffff",
+    theme_color: "#0a0a0a",
     lang: "es",
     icons: [
       {

@@ -150,12 +150,13 @@ test("admin con el alta de dos pasos pendiente: se sabe al abrir la sesión y no
 });
 
 // Con la barra flotante (2026-11-20, docs/historial/2026-11-20-barra-flotante-y-encabezado.md):
-// una píldora sin vidrio; lo activo es un óvalo detrás del ícono (celeste hasta el
-// 2026-11-28, ámbar desde entonces), ya
-// sin la raya de 3 px de la dirección «con relieve». Los nombres de las
-// secciones se leen (4,5) y el óvalo se distingue del fondo, en claro y de noche.
+// una píldora sin vidrio. Con «Pase» (2026-12-14, ADR-0039) lo activo ya no es
+// un óvalo detrás del ícono: es la tinta y una raya tomate de 3 px debajo del
+// nombre (no la raya de arriba, de borde, de la dirección «con relieve»). Los
+// nombres de las secciones se leen (4,5) y la raya se distingue del fondo (3),
+// en claro y de noche.
 for (const theme of ["light", "dark"] as const) {
-  test(`${theme}: la activa lleva su óvalo, sin raya ni vidrio, y todo se lee`, async ({ page }) => {
+  test(`${theme}: la activa lleva su raya tomate, sin óvalo ni vidrio, y todo se lee`, async ({ page }) => {
     await setTheme(page, theme);
     await abrir(page, "worker");
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
@@ -189,12 +190,23 @@ for (const theme of ["light", "dark"] as const) {
             activa: a.getAttribute("aria-current") === "page",
             raya: st.borderTopWidth,
             letra: ratio(st.color, n.backgroundColor),
-            // El óvalo es el fondo del ícono; sólo la pestaña activa lo tiene.
+            // El óvalo era el fondo del ícono: ya no lo lleva ninguna pestaña.
             ovalo: ic.backgroundColor !== "rgba(0, 0, 0, 0)" && ic.backgroundColor !== "transparent",
-            ovaloRedondo: parseFloat(ic.borderTopLeftRadius) >= icono.getBoundingClientRect().height / 2,
-            // Contraste de la letra de la activa sobre su óvalo. De noche el
-            // óvalo es translúcido: se compone encima del fondo de la píldora.
-            letraSobreOvalo: ratio(st.color, componer(ic.backgroundColor, n.backgroundColor)),
+            // La raya es el `::after` de la pestaña; sólo la activa la tiene.
+            ...(() => {
+              const r = getComputedStyle(a, "::after");
+              const hay = r.content !== "none" && r.backgroundColor !== "rgba(0, 0, 0, 0)" && r.backgroundColor !== "transparent";
+              return {
+                rayaAbajo: hay,
+                rayaColor: r.backgroundColor,
+                rayaAlto: r.height,
+                rayaAncho: r.width,
+                // Contraste de la raya con el fondo de la píldora.
+                rayaSobreFondo: hay ? ratio(componer(r.backgroundColor, n.backgroundColor), n.backgroundColor) : 0,
+                // La raya asoma 2 px por debajo de la pestaña: tiene que entrar en la píldora.
+                rayaEntra: a.getBoundingClientRect().bottom + 2 <= nav.getBoundingClientRect().bottom,
+              };
+            })(),
             // Ningún otro elemento de la pestaña lleva fondo propio.
             otrosFondos: [...a.querySelectorAll("*")].filter((el) => {
               if (el === icono) return false;
@@ -211,13 +223,19 @@ for (const theme of ["light", "dark"] as const) {
     for (const p of m.pestanas) {
       expect(p.letra).toBeGreaterThanOrEqual(4.5);
       expect(p.otrosFondos).toBe(0);
-      // Ya no hay raya de 3 px arriba.
+      // Ya no hay raya de 3 px arriba (el borde de la dirección «con relieve»).
       expect(p.raya).toBe("0px");
-      // El óvalo (redondo) sólo lo lleva la activa.
-      expect(p.ovalo).toBe(p.activa);
+      // Ninguna lleva óvalo.
+      expect(p.ovalo).toBe(false);
+      // La raya tomate de abajo sólo la lleva la activa.
+      expect(p.rayaAbajo).toBe(p.activa);
       if (p.activa) {
-        expect(p.ovaloRedondo).toBe(true);
-        expect(p.letraSobreOvalo).toBeGreaterThanOrEqual(4.5);
+        // El mismo tomate del botón de día; de noche, el más claro (llega a 3:1 contra la píldora).
+        expect(p.rayaColor).toBe(theme === "light" ? "rgb(184, 50, 28)" : "rgb(214, 59, 34)");
+        expect(p.rayaAlto).toBe("3px");
+        expect(p.rayaAncho).toBe("18px");
+        expect(p.rayaSobreFondo).toBeGreaterThanOrEqual(3);
+        expect(p.rayaEntra).toBe(true);
       }
     }
     expect(m.pestanas.filter((p) => p.activa)).toHaveLength(1);

@@ -28,28 +28,27 @@ async function miPlan(page: Page, caso: "suscripcion_comercio" | "suscripcion_co
   await expect(page.getByRole("heading", { level: 2, name: "Planes disponibles" })).toBeVisible();
 }
 
-/** Los botones y links a la vista con el degradé ámbar del botón principal. */
+/** Los botones y links a la vista con el tomate del botón principal. */
 const ambares = (page: Page) =>
   page.locator("main a, main button").evaluateAll((els) =>
     els
-      .filter((el) => getComputedStyle(el).backgroundImage.includes("rgb(246, 169, 42)") && !(el as HTMLButtonElement).disabled)
+      .filter((el) => getComputedStyle(el).backgroundImage.includes("rgb(184, 50, 28)") && !(el as HTMLButtonElement).disabled)
       .map((el) => (el.textContent ?? "").trim())
   );
 
 for (const tema of ["light", "dark"] as const) {
-  test(`${tema}: el cielo con el título y la vuelta, y los planes como tarjetas suaves sobre la hoja`, async ({ page }) => {
+  test(`${tema}: arriba el título y la vuelta, y los planes como tarjetas con filete sobre la hoja`, async ({ page }) => {
     await miPlan(page, "suscripcion_comercio", {}, tema);
     const cielo = page.locator(".app-cielo");
     await expect(cielo.getByRole("heading", { level: 1 })).toHaveText("Mi plan");
     await expect(cielo.getByRole("link", { name: "Volver al perfil" })).toHaveAttribute("href", "/profile");
     await expect(cielo).toContainText("Gestioná la suscripción de tu comercio a Oído.");
-    // Tarjetas sin filete: el borde lo da la sombra difusa.
+    // ADR-0039: tarjetas planas; el borde es un filete de 1 px, sin sombra difusa.
     const tarjetas = page.locator(".hoja .tarjeta-suave");
     expect(await tarjetas.count()).toBeGreaterThanOrEqual(4);
+    const filete = tema === "dark" ? "rgba(255, 255, 255, 0.14) 0px 0px 0px 1px" : "rgba(10, 10, 10, 0.1) 0px 0px 0px 1px";
     for (const sombra of await tarjetas.evaluateAll((els) => els.map((el) => getComputedStyle(el).boxShadow))) {
-      expect(sombra).not.toBe("none");
-      // Sin el anillo de 1 px de la tarjeta de antes.
-      expect(sombra).not.toMatch(/0px 0px 0px 1px/);
+      expect(sombra).toBe(filete);
     }
     // Los precios y los nombres, los de siempre.
     for (const texto of ["Inicial", "Básico", "Pro", "$9.900", "$20.000", "$45.000"]) {
@@ -58,48 +57,48 @@ for (const tema of ["light", "dark"] as const) {
   });
 }
 
-test("en la beta, un solo ámbar: el plan siguiente al actual; los demás, quietos", async ({ page }) => {
+test("en la beta, un solo tomate: el plan siguiente al actual; los demás, quietos", async ({ page }) => {
   await miPlan(page, "suscripcion_comercio");
   expect(await ambares(page)).toEqual(["Mejorá tu plan"]);
   // El ámbar es el de Básico (el siguiente a Inicial), no el de Pro.
   const basico = page.locator(".tarjeta-suave", { has: page.getByRole("heading", { name: "Básico" }) });
   const pro = page.locator(".tarjeta-suave", { has: page.getByRole("heading", { name: "Pro" }) });
   const fondo = (el: Element) => getComputedStyle(el).backgroundImage;
-  expect(await basico.getByRole("button", { name: "Mejorá tu plan" }).evaluate(fondo)).toContain("rgb(246, 169, 42)");
-  expect(await pro.getByRole("button", { name: "Mejorá tu plan" }).evaluate(fondo)).not.toContain("rgb(246, 169, 42)");
+  expect(await basico.getByRole("button", { name: "Mejorá tu plan" }).evaluate(fondo)).toContain("rgb(184, 50, 28)");
+  expect(await pro.getByRole("button", { name: "Mejorá tu plan" }).evaluate(fondo)).not.toContain("rgb(184, 50, 28)");
   // Pro se sigue pudiendo elegir.
   await expect(pro.getByRole("button", { name: "Mejorá tu plan" })).toBeEnabled();
 });
 
-test("con el cobro prendido y falta pagar, el único ámbar es «Pagar el mes» de arriba", async ({ page }) => {
+test("con el cobro prendido y falta pagar, el único tomate es «Pagar el mes» de arriba", async ({ page }) => {
   await miPlan(page, "suscripcion_cobro_pendiente");
   expect(await ambares(page)).toEqual(["Pagar el mes"]);
   // Los planes superiores siguen ahí, sin acento.
   await expect(page.getByRole("button", { name: "Mejorá tu plan" })).toHaveCount(2);
 });
 
-test("al llegar al límite del plan, el ámbar es «Mejorá tu plan» del aviso y lleva a los planes", async ({ page }) => {
+test("al llegar al límite del plan, el tomate es «Mejorá tu plan» del aviso y lleva a los planes", async ({ page }) => {
   await miPlan(page, "suscripcion_comercio", { limite_exigido: true, max_turnos_mes: 5, turnos_usados_mes: 5 });
   await expect(page.getByText("Alcanzaste el límite de turnos de tu plan este mes.")).toBeVisible();
   expect(await ambares(page)).toEqual(["Mejorá tu plan"]);
   const aviso = page.locator(".tarjeta-suave", { hasText: "Alcanzaste el límite" }).getByRole("button", { name: "Mejorá tu plan" });
-  expect(await aviso.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain("rgb(246, 169, 42)");
+  expect(await aviso.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain("rgb(184, 50, 28)");
 });
 
-test("al límite y con falta pagar a la vez, el único ámbar es «Pagar el mes»", async ({ page }) => {
+test("al límite y con falta pagar a la vez, el único tomate es «Pagar el mes»", async ({ page }) => {
   await miPlan(page, "suscripcion_cobro_pendiente", { limite_exigido: true, max_turnos_mes: 5, turnos_usados_mes: 5 });
   await expect(page.getByText("Alcanzaste el límite de turnos de tu plan este mes.")).toBeVisible();
   expect(await ambares(page)).toEqual(["Pagar el mes"]);
 });
 
-test("con el aviso del plan elegido en la landing, el único ámbar es el del aviso, también al límite", async ({ page }) => {
+test("con el aviso del plan elegido en la landing, el único tomate es el del aviso, también al límite", async ({ page }) => {
   await miPlan(page, "suscripcion_comercio", { limite_exigido: true, max_turnos_mes: 5, turnos_usados_mes: 5 });
   await page.goto("/subscription?plan=basico");
   await expect(page.getByText(/Elegiste el plan/)).toBeVisible();
   await expect(page.getByText("Alcanzaste el límite de turnos de tu plan este mes.")).toBeVisible();
   expect(await ambares(page)).toHaveLength(1);
   const aviso = page.locator(".nota-ayuda").getByRole("button");
-  expect(await aviso.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain("rgb(246, 169, 42)");
+  expect(await aviso.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain("rgb(184, 50, 28)");
 });
 
 test("una pestaña que quedó abierta hasta pasar el vencimiento pide pagar al volver, sin recargar", async ({ page }) => {

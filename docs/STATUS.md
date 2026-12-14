@@ -28,13 +28,16 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
 
 - 🔵 **Identidad visual de la app, más parecida a la landing «Pase»** (2026-12-13): la lleva
   Abril desde su cuenta, con autorización de Julieta para todo el repo; su ok y su «sí» valen
-  como los de Julieta (`CLAUDE.md` → «Quién autoriza»). Hoy la landing es negra con tomate y
-  tiza, y la app sigue celeste con ámbar (`docs/design-system/marca-hoy.md`).
+  como los de Julieta (`CLAUDE.md` → «Quién autoriza»). La landing es negra con tomate y
+  tiza (`docs/design-system/marca-hoy.md`).
   **Primer paso (2026-12-14):** las cinco pantallas de acceso ya llevan la estética de la
   landing ([ADR-0038](./adr/ADR-0038-acceso-pase.md),
-  [historial](./historial/2026-12-14-acceso-pase.md)). **Lo que sigue:** maquetar dos o tres
-  pantallas de adentro de la app antes de tocarla (la bienvenida entra ahí) y pasarla por
-  etapas; los mails (bienvenida, recuperar contraseña, confirmar email), como etapa aparte.
+  [historial](./historial/2026-12-14-acceso-pase.md)). **Segundo paso (2026-12-14):** todo
+  el adentro de la app, de una vez ([ADR-0039](./adr/ADR-0039-adentro-pase.md),
+  [historial](./historial/2026-12-14-adentro-pase.md)). **Lo que sigue:** los mails
+  (bienvenida, recuperar contraseña, confirmar email) y un repaso pantalla por pantalla de
+  lo que la revisión dejó fuera (acciones repetidas en el panel, huecos en la compu, botones
+  de texto de menos de 44 px).
   **Pedido de revisión para Abril (Julieta, 2026-12-13), después de la landing «Pase»:**
   1. ✅ **SEO y GEO** (hecho, [historial](./historial/2026-12-13-seo-geo-pase.md)): título y descripción de la home (`frontend/app/page.tsx`, `layout.tsx`)
      alineados con la landing nueva; datos estructurados (`frontend/lib/seo.ts`: logo tomate,

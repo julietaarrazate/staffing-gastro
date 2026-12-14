@@ -60,7 +60,7 @@ const tamañoTitulo = (page: Page) =>
   });
 
 for (const ancho of [1440, 1920]) {
-  test(`R2 a ${ancho}: el título mide lo mismo en Panel, Favoritos, Mi plan, Mi comercio y Publicar`, async ({ page }) => {
+  test(`R2 a ${ancho}: los títulos en tiza miden lo mismo (Favoritos, Mi plan) y el nombre del comercio, su medida`, async ({ page }) => {
     const tamaños: Record<string, string> = {};
     // ADR-0033 (2026-12-01): el Panel ya va en tarjetas, con el título de la
     // compu (38 px, `.encabezado-compu`; lo mide `compu-tarjetas-panel.spec.ts`).
@@ -81,7 +81,25 @@ for (const ancho of [1440, 1920]) {
     // `compu-tarjetas-miplan.spec.ts`). ADR-0033 (2026-12-06): Mi comercio
     // también (38 px; lo mide `compu-tarjetas-comercio.spec.ts`). Favoritos
     // sigue en 32.
-    expect(tamaños, JSON.stringify(tamaños)).toEqual({ Favoritos: "38px", "Mi plan": "38px", "Mi comercio": "38px" });
+    // ADR-0039 (2026-12-14): con «Pase» los títulos cortos de pantalla van en
+    // tiza a 54 px, todos iguales; el nombre del comercio no es un título corto
+    // y sigue en Archivo a 38 px (`.titulo-nombre`).
+    expect(tamaños, JSON.stringify(tamaños)).toEqual({ Favoritos: "54px", "Mi plan": "54px", "Mi comercio": "38px" });
+    // La letra acompaña la medida: tiza en los títulos, Archivo en el nombre.
+    for (const [ruta, listo, tiza] of [
+      ["/favorites", "favoritos-vacio", true],
+      ["/subscription", "planes-grilla", true],
+      ["/profile", null, false],
+    ] as const) {
+      await abrir(page, ruta, ancho);
+      if (listo) await expect(page.getByTestId(listo)).toBeVisible();
+      else await expect(page.getByRole("heading", { level: 1, name: "Bar Lavalle" })).toBeVisible();
+      const letra = await page.locator("main h1").first().evaluate((h) => {
+        const c = getComputedStyle(h);
+        return { mayus: c.textTransform, peso: c.fontWeight };
+      });
+      expect(letra, ruta).toEqual(tiza ? { mayus: "uppercase", peso: "400" } : { mayus: "none", peso: "800" });
+    }
   });
 
   // ADR-0033 (2026-12-01): sin turnos por delante, la protagonista es el vacío
@@ -202,13 +220,13 @@ for (const ancho of [1440, 1920]) {
       const hueco = lado.x - (form.x + form.width);
       expect(hueco).toBeGreaterThan(0);
       expect(hueco).toBeLessThanOrEqual(40);
-      // El costado es una tarjeta: fondo propio y radio de 20 px.
+      // El costado es una tarjeta: fondo propio y radio de 16 px (ADR-0039).
       const estilo = await page.getByTestId("publicar-costado").evaluate((e) => {
         const c = getComputedStyle(e);
         return [c.backgroundColor, c.borderTopLeftRadius];
       });
       expect(estilo[0]).not.toBe("rgba(0, 0, 0, 0)");
-      expect(estilo[1]).toBe("20px");
+      expect(estilo[1]).toBe("16px");
       await sinScrollLateral(page);
     });
   }

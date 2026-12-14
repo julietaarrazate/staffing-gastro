@@ -181,7 +181,7 @@ function FichaCompu({
           testId="ficha-protagonista"
           avatar={<Avatar src={profile.photo_url} name={nombre} id={workerId} size="xl" cielo />}
           titulo={
-            <h1 className="protagonista-titulo m-0! break-words">{profile.age != null ? `${nombre}, ${profile.age}` : nombre}</h1>
+            <h1 className="protagonista-titulo titulo-nombre m-0! break-words">{profile.age != null ? `${nombre}, ${profile.age}` : nombre}</h1>
           }
           lugar={profile.city && <p className="mt-1 break-words text-fila font-medium text-ink">{profile.city}</p>}
           pastillas={

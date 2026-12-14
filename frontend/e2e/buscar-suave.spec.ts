@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { blockExternalHosts, injectSession, isoEnDias, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
 
 /**
@@ -43,6 +43,29 @@ const contraste = (a: string, b: string) => {
   const [p, q] = [lum(rgb(a)), lum(rgb(b))].sort((m, n) => n - m);
   return (p + 0.05) / (q + 0.05);
 };
+
+// Lo elegido (`--suave-elegido`, ADR-0039): negro con letra blanca de día;
+// de noche, blanco con letra negra.
+const ELEGIDO = {
+  light: "linear-gradient(rgb(10, 10, 10), rgb(10, 10, 10))",
+  dark: "linear-gradient(rgb(255, 255, 255), rgb(255, 255, 255))",
+} as const;
+const LETRA_ELEGIDO = { light: "rgb(255, 255, 255)", dark: "rgb(10, 10, 10)" } as const;
+/** El relleno de lo elegido tal como se ve: su color compuesto sobre el primer fondo opaco de atrás. */
+const rellenoVisto = (el: Locator) =>
+  el.evaluate((nodo) => {
+    const nums = (c: string) => (c.match(/[\d.]+/g) ?? []).map(Number);
+    const [r, g, b, a = 1] = nums(/rgba?\([^)]*\)/.exec(getComputedStyle(nodo).backgroundImage)![0]);
+    let atras = [255, 255, 255];
+    for (let p = nodo.parentElement; p; p = p.parentElement) {
+      const [r2, g2, b2, a2 = 1] = nums(getComputedStyle(p).backgroundColor);
+      if (a2 === 1) {
+        atras = [r2, g2, b2];
+        break;
+      }
+    }
+    return `rgb(${r * a + atras[0] * (1 - a)}, ${g * a + atras[1] * (1 - a)}, ${b * a + atras[2] * (1 - a)})`;
+  });
 
 for (const theme of ["light", "dark"] as const) {
   test(`${theme}: cielo con el título en letra normal, rubros de vidrio y cada turno es una fila suave con sus acciones`, async ({ page }) => {
@@ -102,7 +125,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect(lavalle.locator(".rubro-tile")).toHaveCount(0);
   });
 
-  test(`${theme}: los filtros son chips de 44 px y, prendidos, van en azul hondo y se leen`, async ({ page }) => {
+  test(`${theme}: los filtros son chips de 44 px y, prendidos, van en negro y se leen`, async ({ page }) => {
     await buscar(page, theme);
     const urgentes = page.getByRole("switch", { name: /Urgentes/ });
     expect((await urgentes.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -111,11 +134,11 @@ for (const theme of ["light", "dark"] as const) {
     await urgentes.click();
     await expect(urgentes).toHaveAttribute("aria-checked", "true");
     await expect(urgentes).toHaveClass(/chip-elegido/);
-    // El relleno es el degradé azul hondo: la letra blanca se mide contra su
-    // tono más claro.
-    await expect(urgentes).toHaveCSS("color", "rgb(255, 255, 255)");
-    expect(await urgentes.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain("rgb(42, 115, 163)");
-    expect(contraste("rgb(255, 255, 255)", "rgb(42, 115, 163)")).toBeGreaterThanOrEqual(4.5);
+    // El relleno es el de lo elegido (negro; de noche, blanco): la letra se
+    // mide contra el color que queda a la vista.
+    await expect(urgentes).toHaveCSS("color", LETRA_ELEGIDO[theme]);
+    await expect(urgentes).toHaveCSS("background-image", ELEGIDO[theme]);
+    expect(contraste(LETRA_ELEGIDO[theme], await rellenoVisto(urgentes))).toBeGreaterThanOrEqual(4.5);
     // Sólo el urgente queda, y el resumen lo dice.
     await expect(page.getByTestId("buscar-card")).toHaveCount(1);
     await expect(page.getByTestId("buscar-resumen")).toHaveText("1 turno urgente");
@@ -129,7 +152,7 @@ for (const theme of ["light", "dark"] as const) {
 
   });
 
-  test(`${theme}: la tecla de rubro elegida va en azul hondo, se suelta al tocarla de nuevo y el pedido lleva el rubro`, async ({ page }) => {
+  test(`${theme}: la tecla de rubro elegida va en negro, se suelta al tocarla de nuevo y el pedido lleva el rubro`, async ({ page }) => {
     const pedidos: string[] = [];
     page.on("request", (r) => {
       if (r.url().includes("/api/v1/shifts/feed")) pedidos.push(new URL(r.url()).search);
@@ -146,9 +169,9 @@ for (const theme of ["light", "dark"] as const) {
 
     await barra.click();
     await expect(barra).toHaveAttribute("aria-pressed", "true");
-    expect(await barra.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain("rgb(42, 115, 163)");
-    await expect(barra).toHaveCSS("color", "rgb(255, 255, 255)");
-    expect(contraste("rgb(255, 255, 255)", "rgb(42, 115, 163)")).toBeGreaterThanOrEqual(4.5);
+    await expect(barra).toHaveCSS("background-image", ELEGIDO[theme]);
+    await expect(barra).toHaveCSS("color", LETRA_ELEGIDO[theme]);
+    expect(contraste(LETRA_ELEGIDO[theme], await rellenoVisto(barra))).toBeGreaterThanOrEqual(4.5);
     await expect.poll(() => pedidos.at(-1)).toContain("position=bartender");
     expect(pedidos.at(-1)).not.toContain("positions=");
     // Elegir otra suelta la anterior (una a la vez).
