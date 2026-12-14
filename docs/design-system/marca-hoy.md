@@ -30,6 +30,16 @@
 > archivo:** valen sólo para `/historia`. Los colores de estado (verde,
 > rojo, aviso) no cambiaron.
 
+> **2026-12-14, los mails:** el mismo look
+> ([historial](../historial/2026-12-14-mails-pase.md)). Encabezado negro
+> con el isotipo escrito a mano en blanco y el título en blanco, fondo papel
+> `#f0eded`, tarjeta blanca, letra Archivo (con Arial de respaldo) y el
+> tomate sólo en el botón, con letra blanca. El isotipo va también en el
+> pie, en negro. Las dos imágenes son PNG del sitio
+> (`frontend/public/mail/isotipo-blanco.png` e `isotipo-tinta.png`, de
+> `scripts/build-icono-app.py`): Gmail no muestra SVG. El título no va en
+> tiza porque los programas de correo no cargan letras de la web.
+
 > **2026-12-14:** las pantallas de acceso (ingresar, crear cuenta, recuperar
 > y restablecer la contraseña, confirmar el email) pasan a la estética de la
 > landing: negro arriba, tiza, hoja de papel y tomate como único acento
@@ -185,7 +195,9 @@ regla 3.)
    adentro de la app, la landing y los mails siguen con lo de arriba, y
    `build-icons.mjs` ya no se corre para esos cinco archivos (los pisaría con
    el isotipo anterior). Si la marca grande también cambia, se decide aparte.
-   **En los mails** va el ícono grande arriba, a 56 px, y la palabra «oído»
+   **En los mails, hasta el 2026-12-14** (lo de hoy está arriba de todo; lo
+   que sigue vale para los ya enviados, cuyas imágenes siguen publicadas),
+   iba el ícono grande arriba, a 56 px, y la palabra «oído»
    plana en azul hondo en el pie, las dos como PNG del sitio
    (`frontend/public/mail/`; el archivo del ícono se sigue llamando
    `pinche.png` porque la plantilla del backend lo pide con ese nombre):
