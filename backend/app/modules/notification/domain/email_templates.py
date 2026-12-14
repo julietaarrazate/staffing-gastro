@@ -33,6 +33,14 @@ brillo ámbar (junto con el toque ámbar del encabezado se veía beige), el
 título en Inter gruesa como los títulos de la app, la palabra «oído» del pie
 en la letra de la marca y el ámbar sólo en el botón.
 
+Desde el 2026-12-14 (pedido de Abril, después de la landing, el acceso y el
+adentro de la app: ADR-0037, 0038 y 0039) llevan la estética «Pase»: el
+encabezado negro con la palabra «oído» en blanco, como la barra de arriba de
+la app; debajo la tarjeta blanca sobre el papel; la tinta negra; un solo
+acento, el tomate, en el botón (con letra blanca: 5,98:1); y la letra Archivo
+donde el programa de correo la cargue (Arial donde no). El título no va en
+tiza: una letra web no llega a casi ningún cliente de mail.
+
 Reglas de honestidad de contenido (no cosméticas):
 - El mail de verificación de identidad dice que la revisión la hace "nuestro
   equipo", NO que es instantánea ni que está respaldada por una fuente
@@ -55,34 +63,26 @@ from html import escape
 # semanas sin que nadie lo notara, porque un email no está en pantalla cuando
 # uno mira la app. Con las constantes acá arriba, el próximo cambio de marca
 # es un renglón y el test de `test_email_templates.py` avisa si se escapa uno.
-# Paleta celeste v6 (2026-10-09, `:root` de frontend/app/globals.css): lienzo
-# claro, tarjetas blancas, celeste de marca y ámbar sólo en el botón.
-# Hasta el 2026-10-12 los mails seguían en la paleta crema/manteca anterior y
-# hasta el 2026-10-13 con encabezado noche y el petróleo en la verificación.
-_AMBAR = "#d97706"  # --color-primary: botones (con tinta encima)
-_TEXTO_DESTACADO = "#1c5478"  # --color-primary-text (azul hondo): links, píldoras
-_TINTA = "#111111"  # --color-ink
-_TINTA_SUAVE = "#4b5563"  # --color-ink-soft
-_TINTA_APAGADA = "#686572"  # --color-ink-mute
-_LIENZO = "#f8fbfc"  # --background: el lienzo claro de la app
+# Paleta «Pase» (2026-12-14, el bloque del ADR-0039 en
+# frontend/app/globals.css): encabezado negro, papel de fondo, tarjeta blanca,
+# tinta negra y el tomate sólo en el botón. Hasta ese día los mails seguían en
+# la paleta celeste v6 con el botón ámbar.
+_TOMATE = "#b8321c"  # --color-primary: el botón (con letra blanca)
+_SOBRE_TOMATE = "#ffffff"
+_NEGRO = "#0a0a0a"  # el encabezado, como lo de arriba de la app
+_SOBRE_NEGRO = "#ffffff"
+_VIDRIO = "#2a2a2a"  # la píldora del encabezado (el blanco al 12 % sobre el negro)
+_TEXTO_DESTACADO = "#0a0a0a"  # links y rótulos: la tinta (los links van subrayados)
+_TINTA = "#0a0a0a"  # --color-ink
+_TINTA_SUAVE = "#4a4a4a"  # --color-ink-soft
+_TINTA_APAGADA = "#6b6b6b"  # --color-ink-mute
+_LIENZO = "#f0eded"  # --background: el papel
 _TARJETA = "#ffffff"  # --color-card
-_LINEA = "#deecf0"  # --color-line
-_CELESTE = "#c4e3ed"  # --color-secondary
-_CELESTE_TINTE = "#e5eef1"  # --color-surface
+_LINEA = "#dedbdb"  # --color-line (la tinta al 14 % sobre blanco, en color liso)
+_GRIS = "#dcd8d8"  # --color-secondary: chips y números de paso
+_PAPEL = "#f0eded"  # --color-surface: la caja destacada adentro de la tarjeta
 
-# El único fondo con efecto. Va siempre con `background-color` de respaldo:
-# varios clientes de mail (Outlook desktop, algunos webmails) ignoran
-# `background-image` y se quedan con el color liso.
-# Celeste arriba a la derecha, sobre blanco. Hasta el 2026-11-28 llevaba además
-# un toque ámbar abajo a la izquierda, y el lienzo un brillo ámbar arriba
-# (`--wash`): juntos se veían beige, y la marca no usa crema de fondo
-# (`docs/design-system/marca-hoy.md`, regla 5).
-_GLOW = "radial-gradient(90% 100% at 100% 0%, rgba(196,227,237,0.95), transparent 70%)"
-
-
-def _fondo_glow() -> str:
-    """Estilo inline del `bg-glow`, con el blanco de respaldo."""
-    return f"background-color:{_TARJETA};background-image:{_GLOW};"
+_LETRA = "Archivo,Arial,sans-serif"
 
 
 # Las imágenes de la marca van como PNG servidos por el sitio público
@@ -97,30 +97,20 @@ _MARCA_URL = "https://www.oido.com.ar/mail"
 _PALABRA_ANCHO_SOBRE_ALTO = 233.9 / 81
 
 
-def _logo_img(size: int = 56) -> str:
-    """El ícono de la app (la palabra «oído» geométrica sobre el cielo desde el
-    2026-11-29; el archivo se sigue llamando `pinche.png`), el mismo que se ve
-    en el celular (Julieta, 2026-11-28: «el ícono que va es la miniatura de la
-    app»; el chico con la «o» sola se probó y no).
-    Hasta el 2026-11-28 acá seguía el ícono anterior (las manos y la oreja
-    sobre ámbar), que la app dejó el 2026-11-18. El `alt` es lo que se lee si
-    el cliente bloquea las imágenes."""
-    return (
-        f'<img src="{_MARCA_URL}/pinche.png" width="{size}" height="{size}" alt="Oído" '
-        f'style="display:block;width:{size}px;height:{size}px;border-radius:13px;'
-        f'font-family:Inter,Arial,sans-serif;font-size:14px;font-weight:700;color:{_TEXTO_DESTACADO};">'
-    )
-
-
-def _palabra_img(height: int = 26) -> str:
-    """La palabra «oído» plana en azul hondo (Shrikhand convertida a trazos):
-    la misma del encabezado de la app. Una fuente web no llega a casi ningún
-    cliente de mail, y con la de respaldo la marca salía en otra letra."""
+def _palabra_img(height: int = 26, *, blanca: bool = False) -> str:
+    """La palabra «oído» plana (Shrikhand convertida a trazos), la misma de la
+    barra de arriba de la app: blanca en el encabezado negro, en tinta en el
+    pie. Una fuente web no llega a casi ningún cliente de mail, y con la de
+    respaldo la marca salía en otra letra. El `alt` es lo que se lee si el
+    cliente bloquea las imágenes.
+    Hasta el 2026-12-14 el encabezado llevaba el ícono de la app
+    (`pinche.png`, que sigue publicado para los mails ya enviados)."""
     width = round(height * _PALABRA_ANCHO_SOBRE_ALTO)
+    archivo, color = ("oido-blanco.png", _SOBRE_NEGRO) if blanca else ("oido.png", _TINTA)
     return (
-        f'<img src="{_MARCA_URL}/oido.png" width="{width}" height="{height}" alt="oído" '
+        f'<img src="{_MARCA_URL}/{archivo}" width="{width}" height="{height}" alt="oído" '
         f'style="display:inline-block;width:{width}px;height:{height}px;'
-        f'font-family:Georgia,serif;font-size:16px;font-weight:700;color:{_TEXTO_DESTACADO};">'
+        f'font-family:Georgia,serif;font-size:16px;font-weight:700;color:{color};">'
     )
 
 
@@ -133,8 +123,9 @@ def _shell(
     body_html: str,
     footer_note: str,
 ) -> str:
-    """Esqueleto compartido por todos los emails: lienzo claro liso, header
-    claro con `bg-glow` + card blanca + pie con la palabra «oído». Layout con tablas + estilos inline a propósito (no CSS
+    """Esqueleto compartido por todos los emails: el papel de fondo, el
+    encabezado negro con la palabra «oído» en blanco, la tarjeta blanca y el
+    pie con la palabra en tinta. Layout con tablas + estilos inline a propósito (no CSS
     externo/flexbox): es lo único que Outlook desktop y Gmail rinden igual
     de forma consistente en HTML de email."""
     return f"""<!doctype html>
@@ -144,7 +135,7 @@ def _shell(
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap');
   body,table,td,a{{-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;}}
   table,td{{mso-table-lspace:0pt;mso-table-rspace:0pt;}}
   img{{-ms-interpolation-mode:bicubic;border:0;line-height:100%;outline:none;text-decoration:none;}}
@@ -160,26 +151,26 @@ def _shell(
       <td align="center" style="padding:32px 16px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;">
           <tr>
-            <td style="{_fondo_glow()}border:1px solid {_LINEA};border-bottom:none;border-radius:24px 24px 0 0;padding:32px 32px 28px;">
-              <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-                <td style="padding-right:14px;">{_logo_img()}</td>
-                <td valign="middle">
-                  <span style="display:inline-block;padding:4px 10px;border-radius:999px;background-color:{_CELESTE};color:{_TEXTO_DESTACADO};font-family:Inter,Arial,sans-serif;font-size:11px;font-weight:700;letter-spacing:0.06em;">{eyebrow}</span>
+            <td style="background-color:{_NEGRO};border-radius:16px 16px 0 0;padding:28px 32px 30px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+                <td valign="middle">{_palabra_img(30, blanca=True)}</td>
+                <td valign="middle" align="right">
+                  <span style="display:inline-block;padding:5px 11px;border-radius:999px;background-color:{_VIDRIO};color:{_SOBRE_NEGRO};font-family:{_LETRA};font-size:11px;font-weight:700;letter-spacing:0.06em;">{eyebrow}</span>
                 </td>
               </tr></table>
-              <h1 style="margin:18px 0 6px;font-family:Inter,Arial,sans-serif;font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-0.02em;color:{_TINTA};">{title_html}</h1>
-              {f'<p style="margin:0;font-family:Inter,Arial,sans-serif;font-size:14px;line-height:1.55;color:{_TINTA_SUAVE};">{subtitle_html}</p>' if subtitle_html else ""}
+              <h1 style="margin:26px 0 0;font-family:{_LETRA};font-size:30px;line-height:1.12;font-weight:800;letter-spacing:-0.02em;color:{_SOBRE_NEGRO};">{title_html}</h1>
+              {f'<p style="margin:8px 0 0;font-family:{_LETRA};font-size:14px;line-height:1.55;color:#c9c9c9;">{subtitle_html}</p>' if subtitle_html else ""}
             </td>
           </tr>
           <tr>
-            <td style="background-color:{_TARJETA};border:1px solid {_LINEA};border-radius:0 0 24px 24px;padding:32px;">
+            <td style="background-color:{_TARJETA};border:1px solid {_LINEA};border-top:none;border-radius:0 0 16px 16px;padding:32px;">
               {body_html}
             </td>
           </tr>
         </table>
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;">
           <tr>
-            <td style="padding:22px 8px 0;text-align:center;font-family:Inter,Arial,sans-serif;font-size:12px;line-height:1.6;color:{_TINTA_APAGADA};">
+            <td style="padding:22px 8px 0;text-align:center;font-family:{_LETRA};font-size:12px;line-height:1.6;color:{_TINTA_APAGADA};">
               {_palabra_img()}<br>
               Oído · Buenos Aires, Argentina<br>
               {footer_note}
@@ -201,29 +192,28 @@ def _step_box(
     accent: str | None = None,
     optional: bool = False,
 ) -> str:
-    """`accent` distingue el paso que más importa: "destacado" lleva el
-    `bg-glow` de la tarjeta destacada de planes, "tinte" el celeste tinte de
-    las superficies de la app y el resto va blanco con borde. El número va
-    en celeste con azul hondo, como los chips de la app: el ámbar queda sólo
-    en el botón (un solo ámbar por pantalla)."""
+    """`accent` distingue el paso que más importa: "destacado" y "tinte" van
+    sobre el papel (el gris de las superficies de la app), sin borde; el
+    resto, blanco con su filete. El número va en un chip gris con tinta: el
+    tomate queda sólo en el botón (un solo acento por pantalla)."""
     fondo = {
-        "destacado": f"{_fondo_glow()}border:1px solid {_LINEA};",
-        "tinte": f"background-color:{_CELESTE_TINTE};border:1px solid {_CELESTE_TINTE};",
+        "destacado": f"background-color:{_PAPEL};border:1px solid {_PAPEL};",
+        "tinte": f"background-color:{_PAPEL};border:1px solid {_PAPEL};",
     }.get(accent or "", f"background-color:{_TARJETA};border:1px solid {_LINEA};")
     optional_span = (
         f' <span style="text-transform:none;font-weight:500;color:{_TINTA_APAGADA};">(opcional)</span>'
         if optional
         else ""
     )
-    return f"""<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="{fondo}border-radius:16px;margin-bottom:12px;">
+    return f"""<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="{fondo}border-radius:12px;margin-bottom:12px;">
   <tr><td style="padding:16px 18px;">
     <table role="presentation" cellpadding="0" cellspacing="0"><tr>
       <td valign="top" style="padding-right:12px;width:26px;">
-        <span style="display:inline-block;width:26px;height:26px;line-height:26px;text-align:center;background-color:{_CELESTE};color:{_TEXTO_DESTACADO};font-family:Inter,Arial,sans-serif;font-size:13px;font-weight:700;border-radius:8px;">{number}</span>
+        <span style="display:inline-block;width:26px;height:26px;line-height:26px;text-align:center;background-color:{_NEGRO};color:{_SOBRE_NEGRO};font-family:{_LETRA};font-size:13px;font-weight:700;border-radius:8px;">{number}</span>
       </td>
       <td>
-        <p style="margin:0 0 3px;font-family:Inter,Arial,sans-serif;font-size:13px;font-weight:700;letter-spacing:0.03em;color:{_TINTA};text-transform:uppercase;">{title}{optional_span}</p>
-        <p style="margin:0;font-family:Inter,Arial,sans-serif;font-size:14px;line-height:1.5;color:{_TINTA_SUAVE};">{description}</p>
+        <p style="margin:0 0 3px;font-family:{_LETRA};font-size:13px;font-weight:700;letter-spacing:0.03em;color:{_TINTA};text-transform:uppercase;">{title}{optional_span}</p>
+        <p style="margin:0;font-family:{_LETRA};font-size:14px;line-height:1.5;color:{_TINTA_SUAVE};">{description}</p>
       </td>
     </tr></table>
   </td></tr>
@@ -231,11 +221,12 @@ def _step_box(
 
 
 def _cta_button(label: str, link: str) -> str:
-    # Un solo botón en todos los mails: ámbar con tinta encima. El blanco da
-    # 3.19 y no pasa AA (misma regla que los botones de la app, COLOR_SYSTEM).
+    # Un solo botón en todos los mails: tomate con letra blanca (5,98:1), con
+    # las esquinas de 12 px de los botones de la app. Hasta el 2026-12-14 era
+    # una píldora ámbar con tinta encima.
     return f"""<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px auto 4px;">
-  <tr><td style="border-radius:999px;background-color:{_AMBAR};">
-    <a href="{link}" style="display:inline-block;padding:14px 34px;font-family:Inter,Arial,sans-serif;font-size:15px;font-weight:700;color:{_TINTA};text-decoration:none;border-radius:999px;">{label}</a>
+  <tr><td style="border-radius:12px;background-color:{_TOMATE};">
+    <a href="{link}" style="display:inline-block;padding:15px 34px;font-family:{_LETRA};font-size:15px;font-weight:700;color:{_SOBRE_TOMATE};text-decoration:none;border-radius:12px;">{label}</a>
   </td></tr>
 </table>"""
 
@@ -249,14 +240,14 @@ def render_welcome_worker_email_html(full_name: str, link: str) -> str:
     2026-09-26 le pedía exactamente lo que acababa de cargar. Estos son los
     pasos que el onboarding no cubre y que deciden si le llegan turnos."""
     body = f"""
-    <p style="margin:0 0 4px;font-family:Inter,Arial,sans-serif;font-size:15px;line-height:1.6;color:{_TINTA};">Hola {escape(full_name)},</p>
-    <p style="margin:0 0 20px;font-family:Inter,Arial,sans-serif;font-size:15px;line-height:1.6;color:{_TINTA};">Tu cuenta está activa. Tres cosas hacen que te lleguen turnos:</p>
+    <p style="margin:0 0 4px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Hola {escape(full_name)},</p>
+    <p style="margin:0 0 20px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Tu cuenta está activa. Tres cosas hacen que te lleguen turnos:</p>
     {_step_box(1, "Bajá Oído a tu celular", "Desde Chrome en Android: tocá los tres puntos ⋮ y elegí <strong>Instalar app</strong>. Desde Safari en iPhone: tocá Compartir y elegí <strong>Agregar a inicio</strong>. Abrila desde el ícono y tocá Activar cuando te lo pida: así te avisamos al instante cuando un comercio cerca tuyo necesita a alguien.", accent="destacado")}
     {_step_box(2, "Verificá tu identidad", "Subí tu DNI y una selfie desde tu perfil. Cuando un comercio mira a quién elegir, ve el sello de perfil verificado.", accent="tinte")}
     {_step_box(3, "Postulate a tu primer turno", "Elegí uno en Inicio y tocá Postularme. Si dejaste tu zona o tu oficio para después, cargalos en tu perfil para ver los turnos que te sirven.")}
     {_cta_button("Ver turnos cerca", link)}
-    <p style="margin:24px 0 0;font-family:Inter,Arial,sans-serif;font-size:14px;line-height:1.6;color:{_TINTA};">Cualquier duda, respondé este mail.</p>
-    <p style="margin:4px 0 0;font-family:Inter,Arial,sans-serif;font-size:14px;line-height:1.6;color:{_TINTA};">Nos vemos en el turno.<br><strong>Oído</strong></p>
+    <p style="margin:24px 0 0;font-family:{_LETRA};font-size:14px;line-height:1.6;color:{_TINTA};">Cualquier duda, respondé este mail.</p>
+    <p style="margin:4px 0 0;font-family:{_LETRA};font-size:14px;line-height:1.6;color:{_TINTA};">Nos vemos en el turno.<br><strong>Oído</strong></p>
     """
     return _shell(
         preheader="Bajá Oído a tu celular y empezá a recibir turnos cerca tuyo.",
@@ -273,14 +264,14 @@ def render_welcome_employer_email_html(full_name: str, link: str) -> str:
     nombre del local y la ubicación ya los cargó en `/bienvenida`, así que el
     mail habla de lo que sigue."""
     body = f"""
-    <p style="margin:0 0 4px;font-family:Inter,Arial,sans-serif;font-size:15px;line-height:1.6;color:{_TINTA};">Hola {escape(full_name)},</p>
-    <p style="margin:0 0 20px;font-family:Inter,Arial,sans-serif;font-size:15px;line-height:1.6;color:{_TINTA};">Gracias por sumar tu local. Tu cuenta ya está activa. Así cubrís tu primer turno:</p>
+    <p style="margin:0 0 4px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Hola {escape(full_name)},</p>
+    <p style="margin:0 0 20px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Gracias por sumar tu local. Tu cuenta ya está activa. Así cubrís tu primer turno:</p>
     {_step_box(1, "Publicá tu primer turno", 'Contale al asistente qué necesitás en una frase ("un mozo para el sábado a la noche, pago 45 mil") y te lo arma. Vos revisás y publicás.', accent="destacado")}
     {_step_box(2, "Bajá Oído a tu celular", "Desde Chrome en Android: tocá los tres puntos ⋮ y elegí <strong>Instalar app</strong>. Desde Safari en iPhone: tocá Compartir y elegí <strong>Agregar a inicio</strong>. Abrila desde el ícono y tocá Activar cuando te lo pida: te avisamos cuando alguien se postula, para que elijas antes de que se vaya a otro turno.", accent="tinte")}
     {_step_box(3, "Verificá tu comercio", "Subí tu constancia de AFIP desde tu perfil. Los trabajadores ven el sello de Comercio verificado y se postulan con más confianza.")}
     {_cta_button("Publicar un turno", link)}
-    <p style="margin:24px 0 0;font-family:Inter,Arial,sans-serif;font-size:14px;line-height:1.6;color:{_TINTA};">Cualquier duda, respondé este mail.</p>
-    <p style="margin:4px 0 0;font-family:Inter,Arial,sans-serif;font-size:14px;line-height:1.6;color:{_TINTA};">¡Bienvenido/a!<br><strong>El equipo de Oído</strong></p>
+    <p style="margin:24px 0 0;font-family:{_LETRA};font-size:14px;line-height:1.6;color:{_TINTA};">Cualquier duda, respondé este mail.</p>
+    <p style="margin:4px 0 0;font-family:{_LETRA};font-size:14px;line-height:1.6;color:{_TINTA};">¡Bienvenido/a!<br><strong>El equipo de Oído</strong></p>
     """
     return _shell(
         preheader="Tres pasos para cubrir tu primer turno.",
@@ -296,14 +287,14 @@ def render_confirm_email_html(full_name: str, link: str) -> str:
     """Confirmación de email al registrarse — reemplaza el `<p>` plano
     anterior de `identity/application/services.py`."""
     body = f"""
-    <p style="margin:0 0 4px;font-family:Inter,Arial,sans-serif;font-size:15px;line-height:1.6;color:{_TINTA};">Hola {full_name},</p>
-    <p style="margin:0 0 4px;font-family:Inter,Arial,sans-serif;font-size:15px;line-height:1.6;color:{_TINTA};">Gracias por registrarte en Oído. Confirmá tu dirección de email para activar tu cuenta — el enlace vence en 48 horas.</p>
+    <p style="margin:0 0 4px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Hola {full_name},</p>
+    <p style="margin:0 0 4px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Gracias por registrarte en Oído. Confirmá tu dirección de email para activar tu cuenta — el enlace vence en 48 horas.</p>
     {_cta_button("Confirmar mi email", link)}
-    <p style="margin:20px 0 0;font-family:Inter,Arial,sans-serif;font-size:12px;line-height:1.6;color:{_TINTA_APAGADA};text-align:center;">Si el botón no funciona, copiá y pegá este enlace en tu navegador:<br>
+    <p style="margin:20px 0 0;font-family:{_LETRA};font-size:12px;line-height:1.6;color:{_TINTA_APAGADA};text-align:center;">Si el botón no funciona, copiá y pegá este enlace en tu navegador:<br>
       <a href="{link}" style="color:{_TEXTO_DESTACADO};word-break:break-all;">{link}</a>
     </p>
     <hr style="border:none;border-top:1px solid {_LINEA};margin:24px 0;">
-    <p style="margin:0;font-family:Inter,Arial,sans-serif;font-size:13px;line-height:1.6;color:{_TINTA_APAGADA};">Si vos no creaste esta cuenta, podés ignorar este mensaje — no se va a activar nada sin confirmar.</p>
+    <p style="margin:0;font-family:{_LETRA};font-size:13px;line-height:1.6;color:{_TINTA_APAGADA};">Si vos no creaste esta cuenta, podés ignorar este mensaje — no se va a activar nada sin confirmar.</p>
     """
     return _shell(
         preheader="Un paso más para activar tu cuenta. El enlace vence en 48 horas.",
@@ -336,14 +327,14 @@ def render_password_reset_email_html(full_name: str, link: str, expires_in_hours
        botones (o un lector de pantalla) necesita igual.
     """
     body = f"""
-    <p style="margin:0 0 4px;font-family:Inter,Arial,sans-serif;font-size:15px;line-height:1.6;color:{_TINTA};">Hola {full_name},</p>
-    <p style="margin:0 0 4px;font-family:Inter,Arial,sans-serif;font-size:15px;line-height:1.6;color:{_TINTA};">Recibimos un pedido para restablecer la contraseña de tu cuenta de Oído. Elegí una nueva desde acá — el enlace vence en {expires_in_hours} hora{"s" if expires_in_hours != 1 else ""}.</p>
+    <p style="margin:0 0 4px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Hola {full_name},</p>
+    <p style="margin:0 0 4px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Recibimos un pedido para restablecer la contraseña de tu cuenta de Oído. Elegí una nueva desde acá — el enlace vence en {expires_in_hours} hora{"s" if expires_in_hours != 1 else ""}.</p>
     {_cta_button("Elegir una contraseña nueva", link)}
-    <p style="margin:20px 0 0;font-family:Inter,Arial,sans-serif;font-size:12px;line-height:1.6;color:{_TINTA_APAGADA};text-align:center;">Si el botón no funciona, copiá y pegá este enlace en tu navegador:<br>
+    <p style="margin:20px 0 0;font-family:{_LETRA};font-size:12px;line-height:1.6;color:{_TINTA_APAGADA};text-align:center;">Si el botón no funciona, copiá y pegá este enlace en tu navegador:<br>
       <a href="{link}" style="color:{_TEXTO_DESTACADO};word-break:break-all;">{link}</a>
     </p>
     <hr style="border:none;border-top:1px solid {_LINEA};margin:24px 0;">
-    <p style="margin:0;font-family:Inter,Arial,sans-serif;font-size:13px;line-height:1.6;color:{_TINTA_APAGADA};"><strong style="color:{_TINTA_SUAVE};">¿No pediste esto?</strong> Podés ignorar este mensaje. Tu contraseña actual sigue funcionando y no cambia nada hasta que alguien abra el enlace de arriba.</p>
+    <p style="margin:0;font-family:{_LETRA};font-size:13px;line-height:1.6;color:{_TINTA_APAGADA};"><strong style="color:{_TINTA_SUAVE};">¿No pediste esto?</strong> Podés ignorar este mensaje. Tu contraseña actual sigue funcionando y no cambia nada hasta que alguien abra el enlace de arriba.</p>
     """
     return _shell(
         preheader=f"Elegí una contraseña nueva. El enlace vence en {expires_in_hours} hora{'s' if expires_in_hours != 1 else ''}.",
@@ -365,16 +356,16 @@ def render_google_claimed_account_email_html(full_name: str, recover_link: str) 
     sesiones) y cómo volver a tener contraseña, para que quien creó la cuenta
     con contraseña no quede sin entender por qué ya no entra."""
     body = f"""
-    <p style="margin:0 0 4px;font-family:Inter,Arial,sans-serif;font-size:15px;line-height:1.6;color:{_TINTA};">Hola {escape(full_name)},</p>
-    <p style="margin:0 0 12px;font-family:Inter,Arial,sans-serif;font-size:15px;line-height:1.6;color:{_TINTA};">Se entró a Oído con la cuenta de Google de este mail, por primera vez.</p>
-    <p style="margin:0 0 12px;font-family:Inter,Arial,sans-serif;font-size:15px;line-height:1.6;color:{_TINTA};">Como el mail de esta cuenta nunca se había confirmado, la contraseña anterior dejó de servir y se cerraron las sesiones que estaban abiertas.</p>
-    <p style="margin:0 0 4px;font-family:Inter,Arial,sans-serif;font-size:15px;line-height:1.6;color:{_TINTA};">Desde ahora se entra con Google. Si preferís volver a tener contraseña, pedila desde «¿Olvidaste tu contraseña?» y te mandamos un link para elegir una nueva.</p>
+    <p style="margin:0 0 4px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Hola {escape(full_name)},</p>
+    <p style="margin:0 0 12px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Se entró a Oído con la cuenta de Google de este mail, por primera vez.</p>
+    <p style="margin:0 0 12px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Como el mail de esta cuenta nunca se había confirmado, la contraseña anterior dejó de servir y se cerraron las sesiones que estaban abiertas.</p>
+    <p style="margin:0 0 4px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Desde ahora se entra con Google. Si preferís volver a tener contraseña, pedila desde «¿Olvidaste tu contraseña?» y te mandamos un link para elegir una nueva.</p>
     {_cta_button("Recuperar mi contraseña", recover_link)}
-    <p style="margin:20px 0 0;font-family:Inter,Arial,sans-serif;font-size:12px;line-height:1.6;color:{_TINTA_APAGADA};text-align:center;">Si el botón no funciona, copiá y pegá este enlace en tu navegador:<br>
+    <p style="margin:20px 0 0;font-family:{_LETRA};font-size:12px;line-height:1.6;color:{_TINTA_APAGADA};text-align:center;">Si el botón no funciona, copiá y pegá este enlace en tu navegador:<br>
       <a href="{recover_link}" style="color:{_TEXTO_DESTACADO};word-break:break-all;">{recover_link}</a>
     </p>
     <hr style="border:none;border-top:1px solid {_LINEA};margin:24px 0;">
-    <p style="margin:0;font-family:Inter,Arial,sans-serif;font-size:13px;line-height:1.6;color:{_TINTA_APAGADA};"><strong style="color:{_TINTA_SUAVE};">¿No fuiste vos?</strong> Escribinos a <a href="mailto:hola@oido.com.ar" style="color:{_TEXTO_DESTACADO};">hola@oido.com.ar</a> y lo revisamos.</p>
+    <p style="margin:0;font-family:{_LETRA};font-size:13px;line-height:1.6;color:{_TINTA_APAGADA};"><strong style="color:{_TINTA_SUAVE};">¿No fuiste vos?</strong> Escribinos a <a href="mailto:hola@oido.com.ar" style="color:{_TEXTO_DESTACADO};">hola@oido.com.ar</a> y lo revisamos.</p>
     """
     return _shell(
         preheader="Se entró a tu cuenta con Google. La contraseña anterior dejó de servir.",
@@ -388,8 +379,9 @@ def render_google_claimed_account_email_html(full_name: str, recover_link: str) 
 
 def render_identity_verification_email_html(full_name: str, profile_link: str) -> str:
     """Invitación a verificar identidad (DNI + selfie). Lo que es confianza
-    (el sello, "¿Para qué te sirve?") se marca con celeste y azul hondo; hasta
-    el 2026-10-13 iba en petróleo, un verde que la app ya no usa.
+    (el sello, "¿Para qué te sirve?") se marca con el gris de los chips y la
+    tinta; hasta el 2026-12-14 iba en celeste y azul hondo, y hasta el
+    2026-10-13 en petróleo, un verde que la app ya no usa.
 
     IMPORTANTE: hoy la revisión es `admin_manual` (ver
     `verification/domain/value_objects.py`) — no instantánea, no respaldada
@@ -397,39 +389,39 @@ def render_identity_verification_email_html(full_name: str, profile_link: str) -
     "verificación instantánea", para no prometer una capacidad que Oído
     todavía no tiene (F5 en `docs/TRUST_SYSTEM.md`)."""
     body = f"""
-    <p style="margin:0 0 16px;font-family:Inter,Arial,sans-serif;font-size:15px;line-height:1.6;color:{_TINTA};">Hola {full_name},</p>
-    <p style="margin:0 0 20px;font-family:Inter,Arial,sans-serif;font-size:15px;line-height:1.6;color:{_TINTA};">Ya podés verificar tu identidad en Oído y sumar la <strong>insignia de perfil verificado</strong>.</p>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:{_TARJETA};border:1px solid {_LINEA};border-radius:16px;margin-bottom:22px;">
+    <p style="margin:0 0 16px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Hola {full_name},</p>
+    <p style="margin:0 0 20px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Ya podés verificar tu identidad en Oído y sumar la <strong>insignia de perfil verificado</strong>.</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:{_TARJETA};border:1px solid {_LINEA};border-radius:12px;margin-bottom:22px;">
       <tr><td style="padding:14px 16px;">
         <table role="presentation" cellpadding="0" cellspacing="0"><tr>
           <td valign="middle" style="padding-right:12px;">
-            <span style="display:inline-block;width:40px;height:40px;border-radius:999px;background-color:{_CELESTE_TINTE};text-align:center;line-height:40px;font-family:Inter,Arial,sans-serif;font-size:16px;font-weight:700;color:{_TINTA};">{full_name[:1].upper() if full_name else "?"}</span>
+            <span style="display:inline-block;width:40px;height:40px;border-radius:999px;background-color:{_PAPEL};text-align:center;line-height:40px;font-family:{_LETRA};font-size:16px;font-weight:700;color:{_TINTA};">{full_name[:1].upper() if full_name else "?"}</span>
           </td>
           <td valign="middle">
-            <p style="margin:0 0 3px;font-family:Inter,Arial,sans-serif;font-size:14px;font-weight:700;color:{_TINTA};">{full_name}</p>
-            <span style="display:inline-flex;align-items:center;padding:2px 8px 2px 6px;border-radius:999px;background-color:{_CELESTE};font-family:Inter,Arial,sans-serif;font-size:11px;font-weight:700;color:{_TEXTO_DESTACADO};">&#10003;&nbsp; Perfil verificado</span>
+            <p style="margin:0 0 3px;font-family:{_LETRA};font-size:14px;font-weight:700;color:{_TINTA};">{full_name}</p>
+            <span style="display:inline-flex;align-items:center;padding:2px 8px 2px 6px;border-radius:999px;background-color:{_GRIS};font-family:{_LETRA};font-size:11px;font-weight:700;color:{_TEXTO_DESTACADO};">&#10003;&nbsp; Perfil verificado</span>
           </td>
         </tr></table>
       </td></tr>
     </table>
-    <p style="margin:-14px 0 22px;font-family:Inter,Arial,sans-serif;font-size:11px;color:{_TINTA_APAGADA};font-style:italic;">Así se ve en tu perfil.</p>
-    <p style="margin:0 0 8px;font-family:Inter,Arial,sans-serif;font-size:13px;font-weight:700;letter-spacing:0.03em;color:{_TEXTO_DESTACADO};text-transform:uppercase;">¿Para qué te sirve?</p>
-    <p style="margin:0 0 20px;font-family:Inter,Arial,sans-serif;font-size:14px;line-height:1.6;color:{_TINTA_SUAVE};">Subí tu DNI y una selfie para que un comercio pueda confiar en que sos quien decís. Un perfil verificado se nota apenas entran a mirarlo:</p>
+    <p style="margin:-14px 0 22px;font-family:{_LETRA};font-size:11px;color:{_TINTA_APAGADA};font-style:italic;">Así se ve en tu perfil.</p>
+    <p style="margin:0 0 8px;font-family:{_LETRA};font-size:13px;font-weight:700;letter-spacing:0.03em;color:{_TEXTO_DESTACADO};text-transform:uppercase;">¿Para qué te sirve?</p>
+    <p style="margin:0 0 20px;font-family:{_LETRA};font-size:14px;line-height:1.6;color:{_TINTA_SUAVE};">Subí tu DNI y una selfie para que un comercio pueda confiar en que sos quien decís. Un perfil verificado se nota apenas entran a mirarlo:</p>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;">
-      <tr><td style="padding:3px 0;font-family:Inter,Arial,sans-serif;font-size:14px;line-height:1.5;color:{_TINTA};"><span style="color:{_TEXTO_DESTACADO};font-weight:700;">&#10003;</span>&nbsp; Los comercios te eligen con más confianza</td></tr>
-      <tr><td style="padding:3px 0;font-family:Inter,Arial,sans-serif;font-size:14px;line-height:1.5;color:{_TINTA};"><span style="color:{_TEXTO_DESTACADO};font-weight:700;">&#10003;</span>&nbsp; Más seguridad para vos y para ellos</td></tr>
-      <tr><td style="padding:3px 0;font-family:Inter,Arial,sans-serif;font-size:14px;line-height:1.5;color:{_TINTA};"><span style="color:{_TEXTO_DESTACADO};font-weight:700;">&#10003;</span>&nbsp; Te lleva un minuto: DNI + selfie</td></tr>
+      <tr><td style="padding:3px 0;font-family:{_LETRA};font-size:14px;line-height:1.5;color:{_TINTA};"><span style="color:{_TEXTO_DESTACADO};font-weight:700;">&#10003;</span>&nbsp; Los comercios te eligen con más confianza</td></tr>
+      <tr><td style="padding:3px 0;font-family:{_LETRA};font-size:14px;line-height:1.5;color:{_TINTA};"><span style="color:{_TEXTO_DESTACADO};font-weight:700;">&#10003;</span>&nbsp; Más seguridad para vos y para ellos</td></tr>
+      <tr><td style="padding:3px 0;font-family:{_LETRA};font-size:14px;line-height:1.5;color:{_TINTA};"><span style="color:{_TEXTO_DESTACADO};font-weight:700;">&#10003;</span>&nbsp; Te lleva un minuto: DNI + selfie</td></tr>
     </table>
     {_cta_button("Verificar mi identidad →", profile_link)}
-    <p style="margin:8px 0 22px;font-family:Inter,Arial,sans-serif;font-size:12px;color:{_TINTA_APAGADA};text-align:center;">En la plataforma: Perfil → Identidad → "Verificar identidad".</p>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:{_CELESTE_TINTE};border-radius:16px;margin-bottom:18px;">
+    <p style="margin:8px 0 22px;font-family:{_LETRA};font-size:12px;color:{_TINTA_APAGADA};text-align:center;">En la plataforma: Perfil → Identidad → "Verificar identidad".</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:{_PAPEL};border-radius:12px;margin-bottom:18px;">
       <tr><td style="padding:16px 20px;">
-        <p style="margin:0 0 4px;font-family:Inter,Arial,sans-serif;font-size:12px;font-weight:700;letter-spacing:0.04em;color:{_TINTA};text-transform:uppercase;">¿Es obligatoria?</p>
-        <p style="margin:0;font-family:Inter,Arial,sans-serif;font-size:14px;line-height:1.5;color:{_TINTA};">No — podés seguir usando Oído sin verificarte. Pero un perfil verificado genera más confianza y más consultas.</p>
+        <p style="margin:0 0 4px;font-family:{_LETRA};font-size:12px;font-weight:700;letter-spacing:0.04em;color:{_TINTA};text-transform:uppercase;">¿Es obligatoria?</p>
+        <p style="margin:0;font-family:{_LETRA};font-size:14px;line-height:1.5;color:{_TINTA};">No — podés seguir usando Oído sin verificarte. Pero un perfil verificado genera más confianza y más consultas.</p>
       </td></tr>
     </table>
     <hr style="border:none;border-top:1px solid {_LINEA};margin:0 0 14px;">
-    <p style="margin:0;font-family:Inter,Arial,sans-serif;font-size:12px;line-height:1.6;color:{_TINTA_APAGADA};">Tu documento lo revisa nuestro equipo — te avisamos por acá apenas quede lista. Usamos estas imágenes sólo para verificar tu identidad y las eliminamos una vez revisadas (Ley 25.326).</p>
+    <p style="margin:0;font-family:{_LETRA};font-size:12px;line-height:1.6;color:{_TINTA_APAGADA};">Tu documento lo revisa nuestro equipo — te avisamos por acá apenas quede lista. Usamos estas imágenes sólo para verificar tu identidad y las eliminamos una vez revisadas (Ley 25.326).</p>
     """
     return _shell(
         preheader="Sumá la insignia de Perfil Verificado — te lleva un minuto.",
@@ -474,17 +466,17 @@ def render_shift_accepted_email_html(
         pre = "Confirmá que vas."
         titulo = "¡Te eligieron!"
     body = f"""
-    <p style="margin:0 0 4px;font-family:Inter,Arial,sans-serif;font-size:15px;line-height:1.6;color:{_TINTA};">Hola {escape(full_name)},</p>
-    <p style="margin:0 0 20px;font-family:Inter,Arial,sans-serif;font-size:15px;line-height:1.6;color:{_TINTA};">{intro}</p>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="{_fondo_glow()}border:1px solid {_LINEA};border-radius:16px;margin-bottom:8px;">
+    <p style="margin:0 0 4px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Hola {escape(full_name)},</p>
+    <p style="margin:0 0 20px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">{intro}</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:{_PAPEL};border-radius:12px;margin-bottom:8px;">
       <tr><td style="padding:16px 18px;">
-        <p style="margin:0 0 2px;font-family:Inter,Arial,sans-serif;font-size:12px;font-weight:700;letter-spacing:0.04em;color:{_TINTA_SUAVE};text-transform:uppercase;">{escape(position_label)}</p>
-        <p style="margin:0 0 2px;font-family:Inter,Arial,sans-serif;font-size:19px;font-weight:800;letter-spacing:-0.01em;color:{_TINTA};">{escape(company_name)}</p>
-        <p style="margin:0;font-family:Inter,Arial,sans-serif;font-size:15px;line-height:1.5;color:{_TINTA};">{escape(when_label)}</p>
+        <p style="margin:0 0 2px;font-family:{_LETRA};font-size:12px;font-weight:700;letter-spacing:0.04em;color:{_TINTA_SUAVE};text-transform:uppercase;">{escape(position_label)}</p>
+        <p style="margin:0 0 2px;font-family:{_LETRA};font-size:19px;font-weight:800;letter-spacing:-0.01em;color:{_TINTA};">{escape(company_name)}</p>
+        <p style="margin:0;font-family:{_LETRA};font-size:15px;line-height:1.5;color:{_TINTA};">{escape(when_label)}</p>
       </td></tr>
     </table>
     {_cta_button(cta, link)}
-    <p style="margin:18px 0 0;font-family:Inter,Arial,sans-serif;font-size:13px;line-height:1.6;color:{_TINTA_APAGADA};">{nota}</p>
+    <p style="margin:18px 0 0;font-family:{_LETRA};font-size:13px;line-height:1.6;color:{_TINTA_APAGADA};">{nota}</p>
     """
     return _shell(
         preheader=escape(f"{position_label} en {company_name}, {when_label}. {pre}"),
@@ -513,19 +505,19 @@ def render_verification_decision_email_html(
     else:
         text = f"Revisamos tu {escape(what)} y no la pudimos aprobar. Podés mandarla de nuevo desde tu perfil."
         detail = (
-            f"""<p style="margin:0 0 4px;font-family:Inter,Arial,sans-serif;font-size:12px;font-weight:700;letter-spacing:0.04em;color:{_TINTA_SUAVE};text-transform:uppercase;">Motivo</p>
-    <p style="margin:0 0 8px;font-family:Inter,Arial,sans-serif;font-size:15px;line-height:1.6;color:{_TINTA};">{escape(reason)}</p>"""
+            f"""<p style="margin:0 0 4px;font-family:{_LETRA};font-size:12px;font-weight:700;letter-spacing:0.04em;color:{_TINTA_SUAVE};text-transform:uppercase;">Motivo</p>
+    <p style="margin:0 0 8px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">{escape(reason)}</p>"""
             if reason
             else ""
         )
         title = "Hay que revisar tu verificación"
         cta = "Mandarla de nuevo"
     body = f"""
-    <p style="margin:0 0 4px;font-family:Inter,Arial,sans-serif;font-size:15px;line-height:1.6;color:{_TINTA};">Hola {escape(full_name)},</p>
-    <p style="margin:0 0 18px;font-family:Inter,Arial,sans-serif;font-size:15px;line-height:1.6;color:{_TINTA};">{text}</p>
+    <p style="margin:0 0 4px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Hola {escape(full_name)},</p>
+    <p style="margin:0 0 18px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">{text}</p>
     {detail}
     {_cta_button(cta, link)}
-    <p style="margin:18px 0 0;font-family:Inter,Arial,sans-serif;font-size:12px;line-height:1.6;color:{_TINTA_APAGADA};">Las imágenes que mandaste ya se borraron: las usamos sólo para esta revisión (Ley 25.326).</p>
+    <p style="margin:18px 0 0;font-family:{_LETRA};font-size:12px;line-height:1.6;color:{_TINTA_APAGADA};">Las imágenes que mandaste ya se borraron: las usamos sólo para esta revisión (Ley 25.326).</p>
     """
     return _shell(
         preheader=title,
@@ -544,10 +536,10 @@ def render_subscription_email_html(
     plan por vencer, plan vencido, reembolso del arrepentimiento. Un solo
     molde: cambia el título, el texto y el botón."""
     body = f"""
-    <p style="margin:0 0 4px;font-family:Inter,Arial,sans-serif;font-size:15px;line-height:1.6;color:{_TINTA};">Hola {escape(full_name)},</p>
-    <p style="margin:0 0 18px;font-family:Inter,Arial,sans-serif;font-size:15px;line-height:1.6;color:{_TINTA};">{escape(text)}</p>
+    <p style="margin:0 0 4px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Hola {escape(full_name)},</p>
+    <p style="margin:0 0 18px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">{escape(text)}</p>
     {_cta_button(escape(cta_label), link)}
-    <p style="margin:18px 0 0;font-family:Inter,Arial,sans-serif;font-size:12px;line-height:1.6;color:{_TINTA_APAGADA};">El pago es mes a mes, sin débito automático: nunca te cobramos sin que vos pagues el link.</p>
+    <p style="margin:18px 0 0;font-family:{_LETRA};font-size:12px;line-height:1.6;color:{_TINTA_APAGADA};">El pago es mes a mes, sin débito automático: nunca te cobramos sin que vos pagues el link.</p>
     """
     return _shell(
         preheader=escape(title),

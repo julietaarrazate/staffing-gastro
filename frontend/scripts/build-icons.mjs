@@ -58,20 +58,28 @@ const entries = sizes.map((s, i) => {
 });
 await writeFile(new URL("favicon.ico", pub), Buffer.concat([header, ...entries, ...images]));
 
-// Las dos imágenes de los mails: la plantilla
+// Las imágenes de los mails: la plantilla
 // (`backend/app/modules/notification/domain/email_templates.py`) las pide a
 // `https://www.oido.com.ar/mail/…`. Van como PNG porque Gmail no muestra SVG,
-// ni en línea ni como `<img>`: hasta el 2026-11-28 el logo del mail era un
-// SVG en línea y además era el ícono anterior. Se muestran a 56 px (el ícono
-// de la app, el mismo de icon-192: Julieta, 2026-11-28, «el ícono que va es
-// la miniatura de la app»; el chico con la «o» sola no) y a 26 px de alto (la
-// palabra plana en azul hondo); salen al triple para pantallas densas.
+// ni en línea ni como `<img>`. Desde el 2026-12-14 (los mails con la estética
+// «Pase») son la palabra «oído» plana dos veces: en blanco para el encabezado
+// negro (`oido-blanco.png`, a 30 px de alto) y en la tinta para el pie
+// (`oido.png`, a 26 px; hasta ese día iba en azul hondo). Salen al triple
+// para pantallas densas. `mail/pinche.png` (el ícono de la app, que llevaba
+// el encabezado hasta ese día) ya no lo pide ningún mail nuevo: lo escribe
+// `scripts/build-icono-app.py`, para que los mails ya enviados muestren el
+// ícono de hoy.
 await mkdir(new URL("mail/", pub), { recursive: true });
-const palabra = await readFile(new URL("../../docs/design-system/marca/oido-plano.svg", import.meta.url));
-await writeFile(new URL("mail/pinche.png", pub), await png(mark, 168));
+const marca = new URL("../../docs/design-system/marca/", import.meta.url);
+const palabra = (await readFile(new URL("oido-plano.svg", marca), "utf8")).replaceAll("#0f3a5b", "#0a0a0a");
+const palabraBlanca = await readFile(new URL("oido-plano-blanco.svg", marca));
 await writeFile(
   new URL("mail/oido.png", pub),
-  await sharp(palabra, { density: 384 }).resize({ height: 78 }).png().toBuffer(),
+  await sharp(Buffer.from(palabra), { density: 384 }).resize({ height: 78 }).png().toBuffer(),
+);
+await writeFile(
+  new URL("mail/oido-blanco.png", pub),
+  await sharp(palabraBlanca, { density: 384 }).resize({ height: 90 }).png().toBuffer(),
 );
 
 // La palabra en color, sin fondo, para la imagen que acompaña un link al
@@ -82,5 +90,5 @@ await writeFile(
   await sharp(simbolo, { density: 384 }).resize({ width: 1200 }).png().toBuffer(),
 );
 console.log(
-  "íconos regenerados: icon-192/512, apple-icon, icon-maskable-512, badge-96, favicon.ico (16/32/48), mail/pinche.png, mail/oido.png, assets/og/isotipo-oido.png",
+  "íconos regenerados: icon-192/512, apple-icon, icon-maskable-512, badge-96, favicon.ico (16/32/48), mail/oido.png, mail/oido-blanco.png, assets/og/isotipo-oido.png",
 );
