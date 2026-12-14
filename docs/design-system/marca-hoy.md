@@ -30,6 +30,13 @@
 > archivo:** valen sólo para `/historia`. Los colores de estado (verde,
 > rojo, aviso) no cambiaron.
 
+> **2026-12-14, el «oído» de la app:** la barra de arriba y los encabezados
+> de la app llevan el «oído» escrito a mano, el mismo de la landing, el
+> acceso, los mails y el ícono (`components/Logo.tsx`; antes, la palabra en
+> Shrikhand). Tinta sobre lo claro, blanco sobre lo negro
+> ([historial](../historial/2026-12-14-oido-firma-en-la-app.md)). La
+> Shrikhand queda sólo en `/historia`.
+
 > **2026-12-14, los mails:** el mismo look
 > ([historial](../historial/2026-12-14-mails-pase.md)). Encabezado negro
 > con el isotipo escrito a mano en blanco y el título en blanco, fondo papel

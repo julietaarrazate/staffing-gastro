@@ -10137,8 +10137,13 @@ html:has([data-palette="pase"]) body {
 :root:root[data-theme="dark"] header.bg-chrome {
   box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.14);
 }
-:root:root header.bg-chrome .font-oido {
+:root:root header.bg-chrome .font-oido,
+:root:root header.bg-chrome .marca-firma {
   color: #ffffff;
+}
+/* El «oído» escrito a mano sobre el cielo: blanco, como en la landing. */
+:root:root .marca-firma-cielo {
+  color: var(--cielo-letra, #ffffff);
 }
 @media (min-width: 768px) {
   /* La barra de arriba, negra como la de la landing. */
@@ -10156,7 +10161,8 @@ html:has([data-palette="pase"]) body {
   :root:root .barra-compu button {
     color: rgb(255 255 255 / 0.8);
   }
-  :root:root .barra-compu .font-oido {
+  :root:root .barra-compu .font-oido,
+  :root:root .barra-compu .marca-firma {
     color: #ffffff;
   }
   :root:root .barra-compu a[aria-current="page"] {
