@@ -1,4 +1,4 @@
-# Una admin con los Términos pendientes no podía aceptarlos
+# Una admin con los Términos pendientes no podía aceptarlos (#855)
 
 **Pedido:** Abril, 2026-12-14: «intenté entrar como administradora y acepto
 los términos pero sale error y no me deja usarlo». Pidió además una revisión
