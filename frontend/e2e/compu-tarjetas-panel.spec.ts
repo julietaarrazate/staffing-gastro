@@ -50,7 +50,7 @@ const sinScrollLateral = async (page: Page) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
 for (const ancho of [1440, 1920]) {
-  test(`a ${ancho}: encabezado en una fila, filas de tarjetas parejas, letra noche azul y sin correr de costado`, async ({ page }) => {
+  test(`a ${ancho}: encabezado en una fila, filas de tarjetas parejas, letra en tinta y sin correr de costado`, async ({ page }) => {
     await panel(page, ancho);
     await expect(page.getByTestId("panel-protagonista")).toBeVisible();
 
@@ -108,9 +108,11 @@ for (const ancho of [1440, 1920]) {
     // Sin día elegido, la semana entera: los cinco turnos.
     await expect(page.getByTestId("shift-card")).toHaveCount(5);
 
-    // La letra de la compu, en claro, es la noche azul.
-    await expect(titulo).toHaveCSS("color", "rgb(13, 19, 26)");
-    await expect(page.locator(".protagonista-titulo")).toHaveCSS("color", "rgb(13, 19, 26)");
+    // La letra de la compu, en claro, es la tinta negra (ADR-0039); el título de
+    // la tarjeta protagonista, que es negra, va en blanco.
+    await expect(titulo).toHaveCSS("color", "rgb(10, 10, 10)");
+    await expect(page.getByTestId("panel-protagonista")).toHaveCSS("background-color", "rgb(10, 10, 10)");
+    await expect(page.locator(".protagonista-titulo")).toHaveCSS("color", "rgb(255, 255, 255)");
     // Sin cielo de franja ni hoja.
     await expect(page.getByTestId("panel-cielo")).toHaveCount(0);
     await expect(page.locator(".hoja")).toHaveCount(0);
@@ -118,9 +120,9 @@ for (const ancho of [1440, 1920]) {
   });
 }
 
-test("a 1440 de noche la letra no cambia (la tinta clara de siempre)", async ({ page }) => {
+test("a 1440 de noche la letra es la tinta blanca", async ({ page }) => {
   await panel(page, 1440, "dark");
-  await expect(page.getByTestId("panel-titulo")).toHaveCSS("color", "rgb(238, 243, 246)");
+  await expect(page.getByTestId("panel-titulo")).toHaveCSS("color", "rgb(255, 255, 255)");
 });
 
 test("a 1440 las filas compactas conservan las acciones: elegir, pagar, calificar, chat y «Más»", async ({ page }) => {
@@ -266,9 +268,13 @@ test("a 1024 la fila más cargada (pastilla, «Calificar», «Marcar como pagado
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 
-for (const [tema, ambar] of [["light", "rgb(180, 83, 9)"], ["dark", "rgb(246, 169, 42)"]] as const) {
-  test(`a 1440 (${tema}) el día marcado lleva el número en ámbar, como la tira del celular`, async ({ page }) => {
+// ADR-0039: el día marcado ya no lleva el número en ámbar: va en tinta, con un
+// aro de tinta de 2 px (el tomate queda para la acción principal).
+for (const [tema, tinta] of [["light", "rgb(10, 10, 10)"], ["dark", "rgb(255, 255, 255)"]] as const) {
+  test(`a 1440 (${tema}) el día marcado lleva el número en tinta y un aro de tinta`, async ({ page }) => {
     await panel(page, 1440, tema);
-    await expect(page.locator('[data-dia="2026-11-19"] .dia-compu-numero')).toHaveCSS("color", ambar);
+    const dia = page.locator('[data-dia="2026-11-19"]');
+    await expect(dia.locator(".dia-compu-numero")).toHaveCSS("color", tinta);
+    await expect(dia.locator(".dia-compu[data-marcado]")).toHaveCSS("box-shadow", `${tinta} 0px 0px 0px 2px inset`);
   });
 }

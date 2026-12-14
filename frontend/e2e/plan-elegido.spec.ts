@@ -2,11 +2,12 @@ import { test, expect, type Page } from "@playwright/test";
 import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash } from "./mocks";
 
 /**
- * El plan elegido en los precios de la landing llega a "Mi plan" (pedido de
- * Julieta, 2026-10-30, `lib/plan-elegido.ts`): "Empezar con Básico" → alta de
- * comercio con `?plan=basico` → onboarding de `/bienvenida` → `/subscription
- * ?plan=basico` con la tarjeta resaltada y el aviso arriba, en vez del panel.
- * Toda la API mockeada.
+ * Un plan elegido antes del alta llega a "Mi plan" (pedido de Julieta,
+ * 2026-10-30, `lib/plan-elegido.ts`): alta de comercio con `?plan=basico` →
+ * onboarding de `/bienvenida` → `/subscription?plan=basico` con la tarjeta
+ * resaltada y el aviso arriba, en vez del panel. Desde el 2026-12-12 la
+ * portada no muestra planes ni lleva `?plan=`; el recorrido queda para
+ * cuando se anuncien. Toda la API mockeada.
  */
 
 const PLANS = [
@@ -65,7 +66,7 @@ async function comercioConSesion(page: Page) {
   await page.route("**/api/v1/auth/me", (route) => route.fulfill(json(EMPLOYER)));
 }
 
-test("Empezar con Básico: alta, bienvenida y Mi plan con Básico resaltado", async ({ page }) => {
+test("alta con ?plan=basico: bienvenida y Mi plan con Básico resaltado", async ({ page }) => {
   await skipSplash(page);
   await blockExternalHosts(page);
   // Catch-all primero: Playwright resuelve las rutas al revés (gana la última).
@@ -93,28 +94,22 @@ test("Empezar con Básico: alta, bienvenida y Mi plan con Básico resaltado", as
   );
   const suscripciones = await mockMiPlan(page);
 
-  // 1. Landing: el botón del Básico lleva al alta de comercio con el plan.
-  await page.goto("/#precios");
-  const empezar = page.locator("#precios").getByRole("link", { name: "Empezar con Básico" });
-  await expect(empezar).toHaveAttribute("href", "/register?rol=comercio&plan=basico");
-  await empezar.click();
-
-  // 2. Alta: ya viene marcado "Soy comercio".
-  await expect(page).toHaveURL(/\/register\?rol=comercio&plan=basico$/);
-  await expect(page.getByRole("button", { name: "Soy comercio" })).toHaveAttribute("aria-pressed", "true");
-  await page.getByPlaceholder("Nombre completo").fill("Dueña Nueva");
+  // 1. Alta con el plan en la dirección: ya viene marcado "Necesito personal".
+  await page.goto("/register?rol=comercio&plan=basico");
+  await expect(page.getByRole("button", { name: "Necesito personal" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByLabel("Nombre completo", { exact: true }).fill("Dueña Nueva");
   await page.getByLabel("Fecha de nacimiento").fill("1995-05-20");
-  await page.getByPlaceholder("Email").fill("nuevo.bodegon@staffya.com");
-  await page.getByPlaceholder("Contraseña (mín. 8 caracteres)").fill("unaClaveLarga1");
+  await page.getByLabel("Email", { exact: true }).fill("nuevo.bodegon@staffya.com");
+  await page.getByLabel("Contraseña", { exact: true }).fill("unaClaveLarga1");
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Crear cuenta" }).click();
 
-  // 3. Bienvenida: la salida más corta ("Omitir por ahora") ya alcanza.
+  // 2. Bienvenida: la salida más corta ("Omitir por ahora") ya alcanza.
   await page.waitForURL("**/bienvenida");
   expect(alta).toMatchObject({ role: "employer" });
   await page.getByRole("button", { name: "Omitir por ahora" }).click();
 
-  // 4. Mi plan, no el panel: aviso arriba y la tarjeta del Básico con el foco.
+  // 3. Mi plan, no el panel: aviso arriba y la tarjeta del Básico con el foco.
   await page.waitForURL("**/subscription?plan=basico");
   const aviso = page.getByTestId("plan-elegido");
   await expect(aviso).toContainText("Elegiste el plan Básico");
@@ -130,7 +125,7 @@ test("Empezar con Básico: alta, bienvenida y Mi plan con Básico resaltado", as
     await expect(boton).not.toHaveClass(/bg-primary/);
   }
 
-  // 5. La acción del aviso es la de siempre (cobro apagado: cambio inmediato).
+  // 4. La acción del aviso es la de siempre (cobro apagado: cambio inmediato).
   await aviso.getByRole("button", { name: "Activar este plan" }).click();
   await expect(page.getByRole("dialog")).toContainText("¿Confirmás el cambio al plan Básico");
   await page.getByRole("button", { name: "Confirmar" }).click();
@@ -139,29 +134,6 @@ test("Empezar con Básico: alta, bienvenida y Mi plan con Básico resaltado", as
   expect(suscripciones).toEqual([{ plan_code: "basico" }]);
   // Al terminar el alta, el servidor se enteró del plan elegido (una vez).
   expect(planesRegistrados).toEqual([{ plan_code: "basico" }]);
-});
-
-test("la carta de precios: se elige otro plato y el botón lleva ese plan", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await skipSplash(page);
-  await blockExternalHosts(page);
-  await page.route("**/api/v1/**", (route) => route.fulfill(json({}, 404)));
-  await page.goto("/#precios");
-  const precios = page.locator("#precios");
-  // Desde el 2026-11-18 los planes son una carta: tres platos que se eligen
-  // y un solo botón, debajo de la pizarra, del ancho de la pizarra.
-  const boton = precios.getByRole("link", { name: /^Empezar con / });
-  await expect(boton).toHaveCount(1);
-  await precios.getByRole("button", { name: /^Pro/ }).click();
-  await expect(boton).toHaveAccessibleName("Empezar con Pro");
-  await expect(boton).toHaveAttribute("href", "/register?rol=comercio&plan=pro");
-  const anchos = await boton.evaluate((el) => ({
-    boton: Math.round(el.getBoundingClientRect().width),
-    columna: Math.round(el.parentElement!.getBoundingClientRect().width),
-  }));
-  expect(anchos.boton).toBe(anchos.columna);
-  // Sin ámbar: el botón no va en el color de la acción de la app.
-  expect(await boton.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe("rgb(217, 119, 6)");
 });
 
 test("con un plan que no existe, Mi plan queda como siempre", async ({ page }) => {
@@ -231,10 +203,10 @@ test("si el servidor no registra el plan elegido en el alta, la bienvenida sigue
   await mockMiPlan(page);
   await page.route("**/api/v1/subscription/plan-elegido", (route) => route.fulfill(json({}, 500)));
   await page.goto("/register?rol=comercio&plan=pro");
-  await page.getByPlaceholder("Nombre completo").fill("Dueña Nueva");
+  await page.getByLabel("Nombre completo", { exact: true }).fill("Dueña Nueva");
   await page.getByLabel("Fecha de nacimiento").fill("1995-05-20");
-  await page.getByPlaceholder("Email").fill("nuevo.bodegon@staffya.com");
-  await page.getByPlaceholder("Contraseña (mín. 8 caracteres)").fill("unaClaveLarga1");
+  await page.getByLabel("Email", { exact: true }).fill("nuevo.bodegon@staffya.com");
+  await page.getByLabel("Contraseña", { exact: true }).fill("unaClaveLarga1");
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Crear cuenta" }).click();
   await page.waitForURL("**/bienvenida");

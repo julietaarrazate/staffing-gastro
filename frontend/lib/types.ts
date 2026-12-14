@@ -104,9 +104,9 @@ export const STATUS_LABELS: Record<ShiftStatus, string> = {
   asignado: "Asignado",
   confirmado: "Confirmado",
   en_camino: "En camino",
-  check_in: "Check-in",
+  check_in: "Llegada marcada",
   trabajando: "Trabajando",
-  check_out: "Check-out",
+  check_out: "Salida marcada",
   finalizado: "Finalizado",
   pagado: "Pagado",
   cancelado: "Cancelado",
@@ -587,6 +587,9 @@ export interface Conversation {
   last_message: string;
   last_message_at: string;
   unread_count: number;
+  /** `false`: el chat está abierto (hay alguien elegido) y nadie escribió
+   *  todavía; `last_message` va vacío. */
+  has_messages?: boolean;
 }
 
 export interface Notification {
@@ -661,6 +664,10 @@ export interface AdminUserDetail {
   tickets: { id: string; subject: string; status: string; created_at: string | null }[];
   /** Sólo en la ficha de un comercio (medición de la beta, M6). */
   subscription?: AdminSubscriptionSummary | null;
+  /** La identidad (documento o constancia del negocio), aparte del email
+   *  (`user.is_verified`): `verificada`, `pendiente`, `rechazada`, `expirada`
+   *  o `no_presentada`. `null` en la ficha de una admin. */
+  identity_status?: string | null;
 }
 
 /** Bloque «Plan» de la ficha de un comercio. */

@@ -18,7 +18,7 @@ export default function Preguntas() {
       <div className="landing-sec-cosa w-full max-w-[640px] divide-y divide-line border-y border-line text-left">
         {PREGUNTAS.map((p) => (
           <details key={p.pregunta} id={p.pregunta === PREGUNTA_INSTALAR ? "instalar" : undefined} className="group scroll-mt-[var(--lht)]">
-            <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-4 text-[clamp(1.0625rem,1.6vw,1.1875rem)] font-semibold tracking-[-0.01em] text-ink [&::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-4 font-titulo text-[clamp(1.25rem,1.9vw,1.4375rem)] font-normal uppercase tracking-[0.02em] text-[var(--l-hondo)] [font-synthesis-weight:none] [&::-webkit-details-marker]:hidden">
               {p.pregunta}
               <span
                 aria-hidden
@@ -29,11 +29,15 @@ export default function Preguntas() {
                 </svg>
               </span>
             </summary>
-            <p className="max-w-[60ch] pb-5 text-body text-ink-soft lg:text-lg">{p.respuesta}</p>
-            {/* La de instalar suma los pasos de cada celular (y el botón en
-                Android). El texto de arriba es el que va en los datos
-                estructurados. */}
-            {p.pregunta === PREGUNTA_INSTALAR && <InstalarPasos />}
+            {/* La de instalar muestra sólo los pasos de cada celular (y el
+                botón en Android), sin el párrafo de arriba (Julieta,
+                2026-12-13: "no hace falta que escribas todo arriba"). Su
+                texto sigue en los datos estructurados de app/page.tsx. */}
+            {p.pregunta === PREGUNTA_INSTALAR ? (
+              <InstalarPasos />
+            ) : (
+              <p className="max-w-[60ch] pb-5 text-body text-ink-soft lg:text-lg">{p.respuesta}</p>
+            )}
           </details>
         ))}
       </div>

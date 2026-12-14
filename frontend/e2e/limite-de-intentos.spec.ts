@@ -27,11 +27,11 @@ test("alta bien hecha con el ingreso automático frenado: va a /login con el avi
   });
   await page.route("**/api/v1/auth/login", (route) => route.fulfill(RATE_LIMIT_429));
 
-  await page.goto("/register?next=%2Fturno%2Fabc");
-  await page.getByPlaceholder("Nombre completo").fill("Nueva Persona");
+  await page.goto("/register?rol=trabajador&next=%2Fturno%2Fabc");
+  await page.getByLabel("Nombre completo", { exact: true }).fill("Nueva Persona");
   await page.getByLabel("Fecha de nacimiento").fill("1995-05-20");
-  await page.getByPlaceholder("Email").fill("nueva@staffya.com");
-  await page.getByPlaceholder("Contraseña (mín. 8 caracteres)").fill("unaClaveLarga1");
+  await page.getByLabel("Email", { exact: true }).fill("nueva@staffya.com");
+  await page.getByLabel("Contraseña", { exact: true }).fill("unaClaveLarga1");
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Crear cuenta" }).click();
 
@@ -77,8 +77,8 @@ test("ingresar desde /login?aviso=cuenta-creada sigue al next, no a /bienvenida"
 
   await page.goto("/login?aviso=cuenta-creada&next=%2Falgo");
   await expect(page.getByText("Tu cuenta ya está creada: ingresá en un minuto.")).toBeVisible();
-  await page.getByPlaceholder("Email").fill("vieja@staffya.com");
-  await page.getByPlaceholder("Contraseña").fill("unaClaveLarga1");
+  await page.getByLabel("Email", { exact: true }).fill("vieja@staffya.com");
+  await page.getByLabel("Contraseña", { exact: true }).fill("unaClaveLarga1");
   await page.getByRole("button", { name: "Ingresar" }).click();
 
   await expect(page).toHaveURL(/\/algo$/);
@@ -91,16 +91,16 @@ test("si el alta misma falla con 429, sigue mostrando el error y no manda al ing
   await skipSplash(page);
   await page.route("**/api/v1/auth/register", (route) => route.fulfill(RATE_LIMIT_429));
 
-  await page.goto("/register");
-  await page.getByPlaceholder("Nombre completo").fill("Nueva Persona");
+  await page.goto("/register?rol=trabajador");
+  await page.getByLabel("Nombre completo", { exact: true }).fill("Nueva Persona");
   await page.getByLabel("Fecha de nacimiento").fill("1995-05-20");
-  await page.getByPlaceholder("Email").fill("nueva@staffya.com");
-  await page.getByPlaceholder("Contraseña (mín. 8 caracteres)").fill("unaClaveLarga1");
+  await page.getByLabel("Email", { exact: true }).fill("nueva@staffya.com");
+  await page.getByLabel("Contraseña", { exact: true }).fill("unaClaveLarga1");
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Crear cuenta" }).click();
 
   await expect(page.locator("p[role='alert']")).toContainText("Demasiados intentos");
-  await expect(page).toHaveURL(/\/register$/);
+  await expect(page).toHaveURL(/\/register\?rol=trabajador$/);
 });
 
 test("/recuperar con 429 dice «Demasiados intentos. Esperá un momento y volvé a probar.» y deja reintentar", async ({ page }) => {
@@ -110,7 +110,7 @@ test("/recuperar con 429 dice «Demasiados intentos. Esperá un momento y volvé
   await page.route("**/api/v1/auth/forgot-password", (route) => route.fulfill(RATE_LIMIT_429));
 
   await page.goto("/recuperar");
-  await page.getByPlaceholder("Email").fill("alguien@staffya.com");
+  await page.getByLabel("Email", { exact: true }).fill("alguien@staffya.com");
   await page.getByRole("button", { name: "Enviar enlace" }).click();
 
   await expect(page.locator("p[role='alert']")).toHaveText("Demasiados intentos. Esperá un momento y volvé a probar.");
@@ -127,7 +127,7 @@ test("/recuperar con otro error sigue sin revelar nada", async ({ page }) => {
   );
 
   await page.goto("/recuperar");
-  await page.getByPlaceholder("Email").fill("alguien@staffya.com");
+  await page.getByLabel("Email", { exact: true }).fill("alguien@staffya.com");
   await page.getByRole("button", { name: "Enviar enlace" }).click();
 
   await expect(page.getByText("Si el mail existe, te enviamos un enlace")).toBeVisible();
@@ -144,7 +144,7 @@ test("/verificar-email: 429 al confirmar y al reenviar dice «Demasiados intento
   await page.goto("/verificar-email?token=abc");
   await expect(page.locator("p[role='alert']")).toHaveText("Demasiados intentos. Esperá un momento y volvé a probar.");
 
-  await page.getByPlaceholder("Email").fill("alguien@staffya.com");
+  await page.getByLabel("Email", { exact: true }).fill("alguien@staffya.com");
   await page.getByRole("button", { name: "Reenviar enlace" }).click();
   await expect(page.locator("p[role='alert']")).toHaveText("Demasiados intentos. Esperá un momento y volvé a probar.");
   await expect(page.getByText(/Si el email existe/)).toHaveCount(0);

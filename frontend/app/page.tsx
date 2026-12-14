@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import LandingGate from "@/components/landing/LandingGate";
+import { BARRA_DEL_CELULAR } from "@/components/landing/vigente";
 import { PREGUNTAS } from "@/components/landing/preguntas";
 import { jsonLd, organizacionOido, sitioWebOido } from "@/lib/seo";
 import { OG_COMUN } from "@/lib/og";
@@ -17,7 +18,7 @@ import { INSTALAR_SCRIPT } from "@/lib/instalar-script";
 // no se le sume el « — Oído» de la plantilla del layout.
 const TITULO = "Oído: pedí un mozo, bartender o cocinero online";
 const DESCRIPCION =
-  "Oído es una plataforma argentina que conecta locales gastronómicos con mozos, bartenders, cocineros, bacheros y baristas. Publicás un turno y en minutos elegís a quién sumar.";
+  "Oído es una plataforma argentina que conecta locales gastronómicos con mozos, bartenders, cocineros, bacheros y baristas. Publicás un turno y elegís a quién sumar. Abrimos barrio por barrio en la Ciudad de Buenos Aires.";
 
 export const metadata: Metadata = {
   title: { absolute: TITULO },
@@ -33,7 +34,11 @@ export const metadata: Metadata = {
 // bloquea para el resto de la app porque sus campos usan 14px y iOS haría
 // zoom solo al enfocarlos; la landing no tiene campos. El resto del viewport
 // (viewport-fit, colores) se hereda del layout.
+//
+// La barra del celular va del color de la landing desde el HTML del servidor
+// (Julieta, 2026-12-13: salía blanca sobre la página negra).
 export const viewport: Viewport = {
+  themeColor: BARRA_DEL_CELULAR,
   maximumScale: 5,
   userScalable: true,
 };

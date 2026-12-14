@@ -38,6 +38,9 @@ test("llms.txt dice qué es Oído y que no es el empleador", async ({ request })
   expect(texto).toMatch(/^# Oído/);
   expect(texto).toContain("No es empleador");
   expect(texto).toContain("Ciudad de Buenos Aires");
+  // Lo mismo que cuenta la landing: todavía no arrancó, y se dice en positivo.
+  expect(texto).toContain("Muy pronto en toda la Ciudad de Buenos Aires");
+  expect(texto).not.toContain("Funciona en la Ciudad de Buenos Aires");
 });
 
 for (const [ruta, titulo] of [
@@ -74,4 +77,40 @@ test("la portada declara WebSite y Organization, y Oído no se presenta como age
   const sitio = datos.find((d: { "@type": string }) => d["@type"] === "WebSite");
   expect(sitio.url).toBe("https://www.oido.com.ar");
   expect(sitio.description).toContain("no es una agencia de empleo ni el empleador");
+});
+
+test("la portada y el resto de la app mandan la barra del celular en negro desde el servidor, sin esperar al JavaScript", async ({ request }) => {
+  // Antes salía blanca (la del resto de la app) y la landing la pintaba de
+  // negro al cargar: en el celular se veía blanca sobre la página negra.
+  const html = await (await request.get("/")).text();
+  expect(html).toMatch(/<meta name="theme-color" content="#0a0a0a"/);
+  // Con «Pase» adentro (2026-12-14, ADR-0039) el resto de la app también
+  // arranca con el negro de arriba: una sola barra, la negra, y ya no la
+  // blanca ni la noche azul de antes.
+  const ingreso = await (await request.get("/login")).text();
+  expect(ingreso.match(/<meta name="theme-color" content="[^"]*"/g)).toEqual(['<meta name="theme-color" content="#0a0a0a"']);
+});
+
+test("Organization lleva el ícono de la app como logo y las cuatro redes de Oído", async ({ page }) => {
+  await page.goto("/");
+  const datos = await page
+    .locator('script[type="application/ld+json"]')
+    .evaluateAll((els) => els.map((el) => JSON.parse(el.textContent ?? "null")).flat());
+  const oido = datos.find((d: { "@type": string }) => d["@type"] === "Organization");
+  // El ícono tomate (#846): el mismo archivo que instala la app.
+  expect(oido.logo).toBe("https://www.oido.com.ar/icon-512.png");
+  expect(oido.sameAs).toEqual([
+    "https://www.instagram.com/oidoapp/",
+    "https://www.tiktok.com/@oidoapp",
+    "https://x.com/oidoapp",
+    "https://www.linkedin.com/company/oidoapp/",
+  ]);
+});
+
+test("la descripción general del sitio dice lo mismo que la landing y no promete tiempos", async ({ page }) => {
+  // `/recuperar` no tiene descripción propia: muestra la general del sitio.
+  await page.goto("/recuperar");
+  const descripcion = page.locator('meta[name="description"]');
+  await expect(descripcion).toHaveAttribute("content", /^Personal gastronómico por turno en Buenos Aires\./);
+  await expect(descripcion).not.toHaveAttribute("content", /en minutos/);
 });

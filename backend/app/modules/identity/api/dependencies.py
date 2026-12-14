@@ -283,10 +283,28 @@ async def get_current_user_allow_pending_terms(
 
     La excepción es para quien reclama por lo suyo, no para quien atiende:
     a la admin el freno se le aplica igual, porque en las rutas compartidas
-    de soporte su rol abre los tickets de los demás."""
+    de soporte su rol abre los tickets de los demás. Aceptar los términos no
+    pasa por acá sino por `get_current_user_to_accept_terms`: con el freno
+    de la admin puesto, la admin no podía aceptar."""
     _require_two_factor(session)
     if session.user.role == UserRole.ADMIN:
         await _require_current_terms(session, service)
+    return session.user
+
+
+async def get_current_user_to_accept_terms(
+    session: Annotated[AuthenticatedSession, Depends(get_current_session)],
+) -> User:
+    """Sólo para `POST /auth/terms/accept`: la sesión, con la verificación en
+    dos pasos de la admin y sin el freno de los términos, para cualquier rol.
+
+    Aceptar es la única salida del freno. Hasta el 2026-12-14 este endpoint
+    usaba `get_current_user_allow_pending_terms`, que a la admin le aplica el
+    freno igual (para que no atienda tickets ajenos sin aceptar): una admin
+    con los términos pendientes recibía 403 al tocar «Acepto» y no podía
+    salir del cartel. No se usa en ningún otro endpoint: no abre nada más
+    que dejar constancia de la aceptación de quien está en la sesión."""
+    _require_two_factor(session)
     return session.user
 
 

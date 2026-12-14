@@ -12,11 +12,12 @@ export const OG_WIDE = { width: 1200, height: 630 };
 /** La versión cuadrada en JPEG (`app/og/oido.jpg/route.ts`). */
 export const OG_IMAGE_URL = "/og/oido.jpg";
 /**
- * Medidas del PNG del isotipo que va adentro de la miniatura
- * (`assets/og/isotipo-oido.png`, lo escribe `scripts/build-icons.mjs` desde
- * `docs/design-system/marca/isotipo-oido-simbolo.svg`).
+ * Medidas del PNG del isotipo que va adentro de la miniatura desde el
+ * 2026-12-13 (`assets/og/isotipo-blanco.png`: la palabra «oído» escrita a
+ * mano, en blanco y sin fondo; es `isotipo-tinta.png` con otro color, así
+ * que miden lo mismo; ver `assets/og/README.md`).
  */
-export const OG_ISOTIPO = { width: 1200, height: 613 };
+export const OG_ISOTIPO = { width: 1200, height: 795 };
 /**
  * Medidas del PNG del filete «cargado» (`assets/og/filete-oido.png`, lo
  * escribe `scripts/build-filete.mjs`). Fue la miniatura del 2026-11-18 al

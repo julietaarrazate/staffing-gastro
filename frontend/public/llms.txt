@@ -1,8 +1,8 @@
 # Oído
 
-> Oído es una plataforma argentina para cubrir turnos gastronómicos en el día: conecta comercios (bares, restaurantes, cafés) que necesitan personal con trabajadores que quieren tomar esos turnos. Funciona en la Ciudad de Buenos Aires.
+> Oído es una plataforma argentina para cubrir turnos gastronómicos en el día: conecta comercios (bares, restaurantes, cafés) que necesitan personal con trabajadores que quieren tomar esos turnos. Muy pronto en toda la Ciudad de Buenos Aires: ya se puede crear la cuenta y dejar el perfil listo, y Oído avisa el día del arranque.
 
-Oído es una plataforma de intermediación. No es empleador ni parte de la relación entre el comercio y el trabajador: cada turno lo acuerdan ellos. El comercio le paga directo a quien trabaja; Oído no cobra comisión sobre los turnos ni maneja ese dinero. Para quien trabaja es gratis. Los comercios tienen planes, publicados en la página de precios.
+Oído es una plataforma de intermediación. No es empleador ni parte de la relación entre el comercio y el trabajador: cada turno lo acuerdan ellos. El comercio le paga directo a quien trabaja; Oído no cobra comisión sobre los turnos ni maneja ese dinero. Para quien trabaja es gratis. Los planes para comercios se anuncian pronto.
 
 ## Cómo funciona
 
@@ -19,14 +19,14 @@ Oído es una plataforma de intermediación. No es empleador ni parte de la relac
 
 ## Dónde y cómo se usa
 
-- Zona: Ciudad Autónoma de Buenos Aires, Argentina.
+- Zona: Ciudad Autónoma de Buenos Aires, Argentina. Abre barrio por barrio, a medida que se suma gente para cubrir los turnos.
 - Es una aplicación web que se instala desde el navegador, sin tienda de aplicaciones: https://www.oido.com.ar/
 - Idioma: español (Argentina).
 
 ## Páginas
 
 - [Inicio, cómo funciona y preguntas frecuentes](https://www.oido.com.ar/)
-- [Planes y precios para comercios](https://www.oido.com.ar/#precios)
+- [Planes para comercios](https://www.oido.com.ar/#precios)
 - [Crear cuenta](https://www.oido.com.ar/register)
 - [Términos y Condiciones](https://www.oido.com.ar/terminos)
 - [Política de Privacidad](https://www.oido.com.ar/privacidad)
@@ -35,3 +35,6 @@ Oído es una plataforma de intermediación. No es empleador ni parte de la relac
 
 - hola@oido.com.ar
 - Instagram: https://www.instagram.com/oidoapp/
+- TikTok: https://www.tiktok.com/@oidoapp
+- X: https://x.com/oidoapp
+- LinkedIn: https://www.linkedin.com/company/oidoapp/

@@ -43,8 +43,8 @@ async function base(page: Page, role: "worker" | "employer" | "admin", email?: s
 
 async function ingresar(page: Page, url: string) {
   await page.goto(url);
-  await page.getByPlaceholder("Email").fill("persona@staffya.com");
-  await page.getByPlaceholder("Contraseña").fill("unaClaveLarga1");
+  await page.getByLabel("Email", { exact: true }).fill("persona@staffya.com");
+  await page.getByLabel("Contraseña", { exact: true }).fill("unaClaveLarga1");
   await page.getByRole("button", { name: "Ingresar" }).click();
 }
 
@@ -159,7 +159,7 @@ test("un 400 del panel con el perfil creado sigue siendo un error con Reintentar
   await expect(page.getByTestId("perfil-faltante")).toHaveCount(0);
 });
 
-test("Inicio sin perfil no muestra «No hay más turnos»; sin zona hay un solo botón ámbar", async ({ page }) => {
+test("Inicio sin perfil no muestra «No hay más turnos»; sin zona hay un solo botón tomate", async ({ page }) => {
   await injectSession(page);
   await base(page, "worker");
   await page.route("**/api/v1/workers/me/profile", (r) => r.fulfill(SIN_PERFIL_TRABAJADOR));

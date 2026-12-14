@@ -7,15 +7,23 @@ import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, sk
  * (ADR-0028, 2026-11-20, docs/historial/2026-11-20-editar-perfil-y-ajustes-direccion-suave.md):
  * el cielo corto con la vuelta al perfil en un botón de vidrio y el título en
  * letra normal; debajo, la hoja con el formulario o las filas. Las habilidades
- * y la apariencia elegidas van en azul hondo: el único ámbar es «Guardar
- * cambios». Qué se carga, qué se guarda y a dónde lleva cada cosa no cambia.
+ * y la apariencia elegidas iban en azul hondo y el único ámbar era «Guardar
+ * cambios». Con «Pase» (2026-12-14, ADR-0039) lo de arriba es negro, lo
+ * elegido va en negro (de noche, un blanco al 16 % sobre la hoja) y el único
+ * tomate es «Guardar cambios». Qué se carga, qué se guarda y a dónde lleva
+ * cada cosa no cambia.
  */
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
-const AMBAR = /rgb\(246, 169, 42\)/;
-const HONDO = /rgb\(42, 115, 163\)/;
-const ambares = (page: Page) =>
+const TOMATE = /rgb\(184, 50, 28\)/;
+// Lo elegido (`--suave-elegido`): negro con letra blanca de día; de noche, blanco con letra negra.
+const ELEGIDO = {
+  light: "linear-gradient(rgb(10, 10, 10), rgb(10, 10, 10))",
+  dark: "linear-gradient(rgb(255, 255, 255), rgb(255, 255, 255))",
+} as const;
+const LETRA_ELEGIDO = { light: "rgb(255, 255, 255)", dark: "rgb(10, 10, 10)" } as const;
+const tomates = (page: Page) =>
   page.locator("button:visible, a:visible").evaluateAll(
-    (els) => els.filter((el) => /rgb\(246, 169, 42\)/.test(getComputedStyle(el).backgroundImage) || getComputedStyle(el).backgroundColor === "rgb(217, 119, 6)").length,
+    (els) => els.filter((el) => /rgb\(184, 50, 28\)/.test(getComputedStyle(el).backgroundImage) || getComputedStyle(el).backgroundColor === "rgb(184, 50, 28)").length,
   );
 
 async function abrir(page: Page, theme: "light" | "dark", rol: "worker" | "employer", ruta: string) {
@@ -47,54 +55,54 @@ async function cieloYHoja(page: Page, titulo: string) {
 }
 
 for (const theme of ["light", "dark"] as const) {
-  test(`${theme}: Editar perfil va sobre el cielo y la hoja, las habilidades elegidas en azul hondo y un solo ámbar`, async ({ page }) => {
+  test(`${theme}: Editar perfil va sobre el negro de arriba y la hoja, las habilidades elegidas en negro y un solo tomate`, async ({ page }) => {
     await abrir(page, theme, "worker", "/profile/edit");
     await cieloYHoja(page, "Editar perfil");
     const habilidades = page.getByRole("group", { name: "Habilidades" });
     const elegida = habilidades.getByRole("button", { name: "Bartender" });
     const otra = habilidades.getByRole("button", { name: "Mozo/a" });
     await expect(elegida).toHaveAttribute("aria-pressed", "true");
-    await expect(elegida).toHaveCSS("background-image", HONDO);
-    await expect(elegida).toHaveCSS("color", "rgb(255, 255, 255)");
+    await expect(elegida).toHaveCSS("background-image", ELEGIDO[theme]);
+    await expect(elegida).toHaveCSS("color", LETRA_ELEGIDO[theme]);
     await expect(otra).toHaveAttribute("aria-pressed", "false");
     await expect(otra).toHaveCSS("background-image", "none");
     expect((await otra.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     // Tocar una la elige (y se puede sacar): la lógica es la de siempre.
     await otra.click();
     await expect(otra).toHaveAttribute("aria-pressed", "true");
-    await expect(otra).toHaveCSS("background-image", HONDO);
-    // Los campos, con relleno y sin filete; el único ámbar es «Guardar cambios».
+    await expect(otra).toHaveCSS("background-image", ELEGIDO[theme]);
+    // Los campos, con relleno y sin filete; el único tomate es «Guardar cambios».
     await expect(page.getByLabel("Sobre mí")).toHaveClass(/campo/);
     await expect(page.getByLabel("Provincia")).toHaveClass(/campo/);
-    await expect(page.getByRole("button", { name: "Guardar cambios" })).toHaveCSS("background-image", AMBAR);
-    expect(await ambares(page)).toBe(1);
+    await expect(page.getByRole("button", { name: "Guardar cambios" })).toHaveCSS("background-image", TOMATE);
+    expect(await tomates(page)).toBe(1);
   });
 
-  test(`${theme}: Ajustes va sobre el cielo y la hoja, con la apariencia elegida en azul hondo y la cuenta en filas suaves`, async ({ page }) => {
+  test(`${theme}: Ajustes va sobre el negro de arriba y la hoja, con la apariencia elegida en negro y la cuenta en filas suaves`, async ({ page }) => {
     await abrir(page, theme, "worker", "/profile/settings");
     await cieloYHoja(page, "Ajustes");
     const apariencia = page.getByRole("radiogroup", { name: "Apariencia" });
     const elegida = apariencia.getByRole("radio", { checked: true });
-    await expect(elegida).toHaveCSS("background-image", HONDO);
-    await expect(elegida).toHaveCSS("color", "rgb(255, 255, 255)");
+    await expect(elegida).toHaveCSS("background-image", ELEGIDO[theme]);
+    await expect(elegida).toHaveCSS("color", LETRA_ELEGIDO[theme]);
     await expect(page.locator(".perfil-filas").getByRole("link", { name: "Soporte" })).toHaveAttribute("href", "/support");
     await expect(page.locator(".perfil-filas").getByRole("button", { name: "Cerrar sesión" })).toBeVisible();
-    // Sin ámbar en esta pantalla: no hay una acción principal.
-    expect(await ambares(page)).toBe(0);
+    // Sin tomate en esta pantalla: no hay una acción principal.
+    expect(await tomates(page)).toBe(0);
   });
 }
 
 test("Datos del comercio usa la misma cáscara y el formulario sigue guardando con su botón", async ({ page }) => {
   await abrir(page, "light", "employer", "/profile/edit");
   await cieloYHoja(page, "Datos del comercio");
-  await expect(page.getByRole("button", { name: "Guardar cambios" })).toHaveCSS("background-image", AMBAR);
+  await expect(page.getByRole("button", { name: "Guardar cambios" })).toHaveCSS("background-image", TOMATE);
 });
 
 test("cambiar la apariencia desde Ajustes sigue cambiando el tema", async ({ page }) => {
   await abrir(page, "light", "worker", "/profile/settings");
   await page.getByRole("radio", { name: "Oscuro" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(page.getByRole("radio", { name: "Oscuro" })).toHaveCSS("background-image", HONDO);
+  await expect(page.getByRole("radio", { name: "Oscuro" })).toHaveCSS("background-image", ELEGIDO.dark);
 });
 
 // En la compu (1440 px) los formularios y los ajustes miden 640 px de lectura, a

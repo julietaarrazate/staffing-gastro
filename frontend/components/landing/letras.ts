@@ -1,5 +1,5 @@
-import { Anton } from "next/font/google";
-import { brocha, mano } from "@/lib/letras";
+import { Anton, Archivo, Covered_By_Your_Grace } from "next/font/google";
+import { brocha } from "@/lib/letras";
 
 /**
  * Las letras de la landing (ver docs/design-system/typography.md). Son
@@ -13,8 +13,13 @@ import { brocha, mano } from "@/lib/letras";
  *   (`lib/letras.ts`) y se deja en el contenedor por las piezas que la
  *   landing comparte con ella. Hasta el 2026-12-10 los títulos de sección
  *   iban en Abril Fatface (la «letra mixta» del 2026-11-18); ya no se carga.
- * - Mansalva: lo anotado a mano («sugerencia de la casa», la tiza de la
- *   pizarra). De una tipógrafa argentina.
+ * - Tiza (Covered By Your Grace, desde el 2026-12-13; antes Mansalva): la
+ *   pizarra de precios, en mayúsculas escritas a mano, como el menú de una
+ *   vidriera (Julieta eligió entre cuatro). No se precarga: la pizarra está
+ *   lejos del inicio. Mansalva sigue en la app (`lib/letras.ts`).
+ * - Texto corrido (Archivo, desde el 2026-12-13, paleta «tinta», ADR-0036):
+ *   de Omnibus-Type, una fundidora de Buenos Aires. Reemplaza a Inter en la
+ *   landing; la app sigue con Inter.
  */
 const cartel = Anton({
   variable: "--font-cartel",
@@ -23,5 +28,20 @@ const cartel = Anton({
   display: "swap",
 });
 
+const tiza = Covered_By_Your_Grace({
+  variable: "--font-tiza",
+  subsets: ["latin"],
+  weight: "400",
+  display: "swap",
+  preload: false,
+});
+
+const texto = Archivo({
+  variable: "--font-archivo",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+});
+
 /** Las variables de letra, para el contenedor `[data-landing]`. */
-export const LETRAS_LANDING = `${cartel.variable} ${brocha.variable} ${mano.variable}`;
+export const LETRAS_LANDING = `${cartel.variable} ${brocha.variable} ${tiza.variable} ${texto.variable}`;

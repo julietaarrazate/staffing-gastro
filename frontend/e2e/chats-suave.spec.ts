@@ -20,7 +20,7 @@ const MENSAJES = [
   { id: "m2", shift_id: "s1", sender_user_id: "user-1", body: "Sí, llego 19:45.", created_at: haceMin(20), read: true },
 ];
 const LARGO = "Te cuento cómo es el armado: se entra por la puerta de servicio de la calle lateral y se avisa en la barra, ahí te dan el delantal y te muestran dónde dejar las cosas. ".repeat(6).trim();
-const AMBAR = /rgb\(246, 169, 42\)|rgb\(229, 142, 15\)|rgb\(245, 158, 11\)|rgb\(217, 119, 6\)|rgb\(255, 171, 37\)/;
+const AMBAR = /rgb\(184, 50, 28\)|rgb\(229, 142, 15\)|rgb\(245, 158, 11\)|rgb\(217, 119, 6\)|rgb\(255, 171, 37\)/;
 
 async function chats(page: Page, lista: unknown[] = CHATS) {
   await injectSession(page);
@@ -64,7 +64,21 @@ test("la lista: cielo corto con «Chats», y cada chat con su turno colgando", a
   expect(chip!.x + chip!.width).toBeLessThanOrEqual(390);
 });
 
-test("la conversación en el celular: su cielo con la vuelta, burbujas sin borde y «Enviar» como único ámbar", async ({ page }) => {
+test("el chat de un turno con alguien elegido figura antes del primer mensaje", async ({ page }) => {
+  await chats(page, [
+    { shift_id: "s3", shift_title: "mozo", other_party_name: "Bodegón Don Pepe", other_party_photo: null, last_message: "", last_message_at: haceMin(90), unread_count: 0, has_messages: false },
+    ...CHATS,
+  ]);
+  await page.goto("/chats");
+  const pepe = page.getByRole("link", { name: /Bodegón Don Pepe/ });
+  await expect(pepe).toHaveAttribute("href", "/chats/s3");
+  await expect(pepe).toContainText("Escribile para coordinar el turno");
+  await expect(pepe.locator(".chip-suave")).toHaveText("Mozo/a");
+  // Sin mensajes no hay hora que mostrar.
+  await expect(pepe).not.toContainText(/\d{2}:\d{2}/);
+});
+
+test("la conversación en el celular: su cielo con la vuelta, burbujas sin borde y «Enviar» como único tomate", async ({ page }) => {
   await chats(page);
   await page.goto("/chats/s1");
   await expect(page.getByText("Sí, llego 19:45.")).toBeVisible();

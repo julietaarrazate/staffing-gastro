@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 export const metadata: Metadata = {
   title: "Crear cuenta",
   description:
-    "Creá tu cuenta en Oído: publicá turnos gastronómicos y cubrilos en minutos, o encontrá turnos cerca tuyo en la Ciudad de Buenos Aires.",
+    "Creá tu cuenta en Oído: publicá turnos gastronómicos o encontrá turnos cerca tuyo. Abrimos barrio por barrio en la Ciudad de Buenos Aires.",
   alternates: { canonical: "/register" },
 };
 

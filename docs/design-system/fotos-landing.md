@@ -10,7 +10,7 @@
 | Lugar | Archivos | Cuántas | Cómo se ven |
 |---|---|---|---|
 | Rueda del inicio (`HeroRueda.tsx`) | `mozo1-3`, `bar1-3`, `barista1-2`, `cocina1-3`, `cocinera` | 12 | Fichas verticales que giran en círculo alrededor del título. Ancho en pantalla: 104 px (celular), 140 px (tablet), 170 px (escritorio); alto ×1,3. La parte de abajo se funde con el cielo (máscara del 62 % al 92 % del alto) |
-| «Turnos cerca tuyo» (`ParaTrabajar.tsx`) | `bar3` (la misma de la rueda; hasta el 2026-11-18, `mozo1`) | 1 | Franja de arriba de una tarjeta: 360 × 128 px en celular, 360 × 160 px en escritorio. Arriba a la izquierda lleva el chip «A 300 m» |
+| «Turnos cerca tuyo» (`ParaTrabajar.tsx`, desde el 2026-12-13) | `barista1`, `bar3`, `cocinera` | 3 | Tres caras en abanico, verticales 3:4: 112 px de ancho en celular, 148 px en escritorio (`object-cover`, la cara en el centro). Hasta el 2026-12-13 era una sola tarjeta con `bar3` en franja |
 | Mapa de «va en camino» (`MapaCamino.tsx`) | `mapa-palermo.webp` | — | No es foto: queda como está |
 | Quienes se postulan en el mapa (`MapaCamino.tsx`, desde el 2026-11-18) | `barista1` (la que va, y la de la ficha), `bar3`, `cocinera` | 3 | Caras en un círculo de 40 px y, la que va, en la ficha de 46 px. Cada una dice dónde está la cara y cuánto acercarla (`cara` y `zoom` en `POSTULANTES`): al cambiar una foto, ajustar esos dos valores mirándola |
 
@@ -54,18 +54,13 @@ cajera, moza):
 Que haya mujeres y varones, edades distintas, y que se note Buenos Aires
 cuando se pueda (un bodegón, una barra de Palermo, una cafetería de barrio).
 
-## «Turnos cerca tuyo»: la franja de la tarjeta
+## «Turnos cerca tuyo»: las tres caras
 
-Usa `bar3.webp` (los bartenders en la barra; desde el 2026-11-18, antes
-`mozo1`) recortada al medio (`object-cover`): de una foto 4:5 queda una
-franja de 9:4 a la altura del pecho y la cara. Por eso la foto tiene que
-tener las caras **en el centro vertical**, no arriba. Si la foto propia de
-la barra no cumple eso, se agrega un archivo aparte (`barra-franja.webp`,
-1200 × 540 px, 9:4) y se cambia una línea en `ParaTrabajar.tsx`. El puesto de
-la tarjeta es «Bartender», para que coincida con la foto.
-
-El chip «A 300 m» tapa la esquina de arriba a la izquierda: que ahí no haya
-nada importante.
+Desde el 2026-12-13 son tres fotos verticales (3:4) en abanico, recortadas
+al medio con `object-cover`: la cara tiene que estar **en el centro**, no
+arriba. Para cambiar una, se reemplaza el nombre en `CARAS`
+(`ParaTrabajar.tsx`). Antes era una tarjeta con `bar3` en franja y el chip
+«A 300 m».
 
 ## Permisos
 

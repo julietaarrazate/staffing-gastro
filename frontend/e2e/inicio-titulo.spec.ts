@@ -69,7 +69,7 @@ const visible = (page: Page) =>
   );
 const ambares = (page: Page) => page.locator("a.boton-relieve:visible, button.boton-relieve:visible");
 
-test("A1: faltan más de 60 min -> «Hoy trabajás a las 20:00», con el puesto, el lugar y un solo botón ámbar", async ({ page }) => {
+test("A1: faltan más de 60 min -> «Hoy trabajás a las 20:00», con el puesto, el lugar y un solo botón tomate", async ({ page }) => {
   await inicio(page, { postulaciones: postulaciones({ start_at: ar(HOY, "20:00"), end_at: ar("2026-11-20", "02:00") }), feed: feedUno() });
   await page.goto("/feed");
   await expect(titulo(page)).toHaveAccessibleName("Hoy trabajás a las 20:00");
@@ -173,7 +173,7 @@ test("A2 de medianoche: son las 23:50 y empieza a las 00:20 -> «Empezás en 30 
   await expect(page.getByTestId("inicio-cielo")).toHaveClass(/cielo-hondo/);
 });
 
-test("con el turno de hoy a la vista, «Completar mi perfil» deja de ser ámbar y el vacío tampoco suma otro", async ({ page }) => {
+test("con el turno de hoy a la vista, «Completar mi perfil» deja de ser el tomate y el vacío tampoco suma otro", async ({ page }) => {
   await inicio(page, {
     postulaciones: postulaciones({ start_at: ar(HOY, "20:00"), end_at: ar("2026-11-20", "02:00") }),
     feed: [],
@@ -186,7 +186,7 @@ test("con el turno de hoy a la vista, «Completar mi perfil» deja de ser ámbar
   await expect(page.getByRole("link", { name: "Ver mi turno" })).toBeVisible();
 });
 
-test("sin turno de hoy, «Completar mi perfil» sigue siendo el ámbar", async ({ page }) => {
+test("sin turno de hoy, «Completar mi perfil» sigue siendo el tomate", async ({ page }) => {
   await inicio(page, { feed: feedUno(), perfil: { latitude: null, longitude: null, skills: [] } });
   await page.goto("/feed");
   await expect(page.getByTestId("perfil-faltante").getByRole("link", { name: "Completar mi perfil" })).toHaveClass(/boton-relieve/);
@@ -205,7 +205,9 @@ test("C: sin turno hoy y sin turnos -> «Todo tranquilo por ahora» en dos rengl
   await inicio(page, { feed: [] });
   await page.goto("/feed");
   await expect(titulo(page)).toHaveAccessibleName("Todo tranquilo por ahora");
-  expect(await titulo(page).evaluate((el) => (el as HTMLElement).innerText)).toBe("Todo tranquilo\npor ahora");
+  // A la vista va en tiza y en mayúsculas (ADR-0039); el nombre accesible de arriba, tal cual.
+  expect(await titulo(page).evaluate((el) => (el as HTMLElement).innerText)).toBe("TODO TRANQUILO\nPOR AHORA");
+  expect(await titulo(page).evaluate((el) => el.textContent)).toBe("Todo tranquilo por ahora");
   await expect(page.getByRole("heading", { level: 2, name: /Todavía no hay turnos cerca de tu zona|No hay más turnos cerca/ })).toBeVisible();
   // Tiene el alto de dos renglones del título de B.
   const alto = await titulo(page).evaluate((el) => el.getBoundingClientRect().height);
@@ -297,7 +299,7 @@ for (const estado of ["a1", "a2", "a3", "b", "c"] as const) {
   });
 }
 
-test("el ícono del vacío va en el azul de los links y no en el ámbar", async ({ page }) => {
+test("el ícono del vacío va en la tinta de los links y no en el tomate", async ({ page }) => {
   await inicio(page, { feed: [] });
   await page.goto("/feed");
   const trazo = page.locator(".empty-state-icono svg [stroke]").first();
@@ -306,6 +308,6 @@ test("el ícono del vacío va en el azul de los links y no en el ámbar", async 
     trazo: getComputedStyle(document.querySelector(".empty-state-icono svg [stroke]")!).stroke,
     link: getComputedStyle(document.documentElement).getPropertyValue("--color-primary-text").trim(),
   }));
-  expect(colores.link).toBe("#1c5478");
-  expect(colores.trazo).toBe("rgb(28, 84, 120)");
+  expect(colores.link).toBe("#0a0a0a");
+  expect(colores.trazo).toBe("rgb(10, 10, 10)");
 });

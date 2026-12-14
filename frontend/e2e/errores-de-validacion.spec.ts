@@ -22,17 +22,17 @@ test("registro con un mail sin dominio dice que tiene que ser un mail válido", 
   await page.route("**/api/v1/auth/register", (route) =>
     fulfillContrato(route, "registro_mail_invalido")
   );
-  await page.goto("/register");
+  await page.goto("/register?rol=trabajador");
 
   // Los campos llevan los mismos límites que el servidor.
-  await expect(page.getByPlaceholder("Nombre completo")).toHaveAttribute("maxlength", "255");
-  await expect(page.getByPlaceholder("Contraseña (mín. 8 caracteres)")).toHaveAttribute("maxlength", "128");
+  await expect(page.getByLabel("Nombre completo", { exact: true })).toHaveAttribute("maxlength", "255");
+  await expect(page.getByLabel("Contraseña", { exact: true })).toHaveAttribute("maxlength", "128");
 
-  await page.getByPlaceholder("Nombre completo").fill("Lucía Gómez");
+  await page.getByLabel("Nombre completo", { exact: true }).fill("Lucía Gómez");
 
   await page.getByLabel("Fecha de nacimiento").fill("1995-05-20");
-  await page.getByPlaceholder("Email").fill("lucia@bar");
-  await page.getByPlaceholder("Contraseña (mín. 8 caracteres)").fill("clave-larga-123");
+  await page.getByLabel("Email", { exact: true }).fill("lucia@bar");
+  await page.getByLabel("Contraseña", { exact: true }).fill("clave-larga-123");
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Crear cuenta" }).last().click();
 

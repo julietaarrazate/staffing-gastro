@@ -26,6 +26,56 @@ esa entrada está en ese archivo: buscala por la fecha o el número de PR.
 
 Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
 
+- 🔵 **Identidad visual de la app, más parecida a la landing «Pase»** (2026-12-13): la lleva
+  Abril desde su cuenta, con autorización de Julieta para todo el repo; su ok y su «sí» valen
+  como los de Julieta (`CLAUDE.md` → «Quién autoriza»). La landing es negra con tomate y
+  tiza (`docs/design-system/marca-hoy.md`).
+  **Primer paso (2026-12-14):** las cinco pantallas de acceso ya llevan la estética de la
+  landing ([ADR-0038](./adr/ADR-0038-acceso-pase.md),
+  [historial](./historial/2026-12-14-acceso-pase.md)). **Segundo paso (2026-12-14):** todo
+  el adentro de la app, de una vez ([ADR-0039](./adr/ADR-0039-adentro-pase.md),
+  [historial](./historial/2026-12-14-adentro-pase.md)). **Tercer paso (2026-12-14):** los
+  nueve mails, con el encabezado negro, el «oído» escrito a mano y el botón tomate
+  ([historial](./historial/2026-12-14-mails-pase.md)). **Lo que sigue:** un repaso pantalla
+  por pantalla de lo que la revisión dejó fuera (acciones repetidas en el panel, huecos en la compu, botones
+  de texto de menos de 44 px).
+  **Revisión completa (2026-12-14, pedido de Abril):** ensayo de punta a punta contra el
+  servidor de verdad, los tres roles; todos los recorridos terminan bien. Corregido: una admin
+  con los Términos pendientes no podía aceptarlos, y los mapas chicos tenían una franja negra
+  ([historial](./historial/2026-12-14-revision-completa.md)). Seis de los pendientes que dejó
+  ya están corregidos ([historial](./historial/2026-12-14-pendientes-de-la-revision.md)): el
+  turno de la semana pasada que todavía pide algo se ve hoy, la tabla de Métricas en el
+  celular, «Chats» lista el chat apenas hay alguien elegido, las reseñas en la página pública
+  del comercio, email e identidad por separado en la ficha de admin, y tres textos. **Queda
+  abierto:** un comercio que escribe `/map`, `/profile` sin sesión, el contador de «Mi plan»
+  y el «oído» de tres maneras.
+  **Pedido de revisión para Abril (Julieta, 2026-12-13), después de la landing «Pase»:**
+  1. ✅ **SEO y GEO** (hecho, [historial](./historial/2026-12-13-seo-geo-pase.md)): título y descripción de la home (`frontend/app/page.tsx`, `layout.tsx`)
+     alineados con la landing nueva; datos estructurados (`frontend/lib/seo.ts`: logo tomate,
+     preguntas frecuentes, redes); `frontend/public/llms.txt` al día; barra del celular
+     (`theme_color`) negra en la landing, hoy queda blanca sobre negro.
+  2. **Banners y portadas para redes** con el estilo «Pase» (Facebook 1640×624, LinkedIn
+     1584×396, X 1500×500, YouTube 2560×1440, historias y destacadas de Instagram 1080×1920),
+     junto a las fotos de perfil ya hechas en `catalogo-motionsites/miniaturas-app/redes/`.
+  3. ✅ **Aclarar la regla de diseño de `CLAUDE.md`** (hecho, mismo historial) («celeste y blanco, un solo ámbar»): vale
+     para la app; la landing va negra con tomate (ADR-0037).
+- ✅ **La landing es «Pase» desde el 2026-12-13 por la noche** (ADR-0037): negra, con el título
+  en tiza y la foto del riel de comandas; la azul «tinta» queda guardada y se vuelve a ella desde
+  `frontend/components/landing/vigente.ts` ([historial](./historial/2026-12-13-landing-pase.md)).
+  Lo que sigue, sobre la crítica del 2026-12-12 y sus tandas, habla de la landing azul: si se
+  retoma, primero hay que decidir sobre cuál de las dos.
+- 🔜 **Landing: la crítica de diseño del 2026-12-12, en dos tandas.** La tanda 1 (arreglos chicos:
+  la línea bajo el título, el aviso de Palermo, los rótulos «Así se ve en la app», la pizarra sin
+  palitos, 44 px, textos a 12, dos preguntas nuevas y `/register` que pregunta el rol) está en su
+  PR ([historial](./historial/2026-12-12-landing-critica-tanda-1.md)). **Falta la tanda 2**, en
+  otro PR y con plan aprobado por Julieta antes de editar: el inicio nuevo (un solo movimiento),
+  la sección de quien trabaja antes de los precios y el hueco celeste debajo del inicio en el
+  celular. No se fija contenido al scroll ni se prometen tiempos. El 2026-12-13 Julieta decidió
+  seguir con la landing de producción y traer partes sueltas: «Para trabajar» con tres caras y la
+  lista de turnos, sin el aviso de Palermo ni los rótulos
+  ([historial](./historial/2026-12-13-landing-para-trabajar.md)). El PR #835 (la tanda 2 entera)
+  queda en pausa como banco de pruebas.
+
 - ✅ **La compu en tarjetas ([ADR-0033](./adr/ADR-0033-la-compu-en-tarjetas.md), pedido de Julieta
   del 2026-12-01), terminada el 2026-12-08.** Desde 1024 px todas las pantallas de los tres roles
   son un lienzo con tarjetas, encabezado de una fila y una tarjeta protagonista con el cielo
@@ -98,9 +148,9 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   el ensayo general automático y las páginas de contenido de SEO (ver el
   tablero).
   4. Piezas de redes/campañas/videos con la marca vigente
-     (`design-system/marca-hoy.md`); la landing queda como está. Los mails ya
-     la llevan desde el 2026-11-28
-     ([historial](./historial/2026-11-28-mails-con-la-marca-vigente.md)); falta
+     (`design-system/marca-hoy.md`); la landing queda como está. Los mails
+     llevan la estética «Pase» desde el 2026-12-14
+     ([historial](./historial/2026-12-14-mails-pase.md)); falta
      mirarlos en una casilla real de Gmail y de Outlook. Sus textos ya tienen
      la voz de la app (2026-11-28, [voz](./design-system/voz.md)); queda por
      decidir, con captura a la vista, si la cinta «¡Oído!» va también al
@@ -553,11 +603,13 @@ El detalle de cada env var, y cuáles ya están cargadas, está en `CLAUDE.md`,
   app `#0F3A5B` y el ámbar en la acción principal, el «+», la pestaña activa, el
   día marcado, las estrellas y el pin del mapa. Lista completa en
   [`design-system/marca-hoy.md`](./design-system/marca-hoy.md), regla 2.
-- **El ícono de la app es la palabra «oído» geométrica sobre el cielo**
-  (Julieta, 2026-11-29): crema con borde azul hondo, la tilde y la cinta en
-  ámbar; la «o» sola en los tamaños chicos. Regla 4 de
-  [`design-system/marca-hoy.md`](./design-system/marca-hoy.md); lo escribe
-  `frontend/scripts/build-isotipo-oido.py`.
+- **El ícono de la app instalada es «oído» escrito a mano, en blanco sobre
+  tomate** `#B8321C` (Julieta, 2026-12-13), y la miniatura al compartir va
+  igual; lo escribe `frontend/scripts/build-icono-app.py`. Adentro de la app
+  sigue el isotipo geométrico sobre el cielo (Julieta, 2026-11-29: crema con
+  borde azul hondo, la tilde y la cinta en ámbar; la «o» sola en los tamaños
+  chicos), que escribe `frontend/scripts/build-isotipo-oido.py`. Regla 4 de
+  [`design-system/marca-hoy.md`](./design-system/marca-hoy.md).
 - **La app no se oscurece sola.** "Sistema" resuelve a claro; el oscuro es
   elección explícita.
 - **`quantity` = 1** por turno (ADR-0003). Multi-asignación, sólo con un ADR

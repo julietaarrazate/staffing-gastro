@@ -18,15 +18,18 @@ export default function manifest(): MetadataRoute.Manifest {
     // sistema (Julieta: "se ve eso que es feo antes de leerse oído"). Con el
     // mismo color el cuadrado desaparece: se ve el ícono sobre un fondo
     // entero. Si se cambia el fondo del ícono
-    // (`scripts/build-isotipo-oido.py`), cambiar esto también. Desde el
-    // 2026-11-29 es el celeste liso del cielo (`logo-maskable.svg`); antes, el
+    // (`scripts/build-icono-app.py`), cambiar esto también. Desde la tarde
+    // del 2026-12-13 es el tomate del ícono («oído» a mano en blanco); esa
+    // mañana fue el azul tinta del mismo isotipo en crema; del 2026-11-29 a
+    // esa fecha, el celeste liso del cielo (`logo-maskable.svg`); antes, el
     // azul hondo del pinche.
     //
     // Ojo: Android usa este color también para su barra de abajo mientras la
     // app está abierta (el 2026-10-19 era crema por eso, y se pasó a blanco).
-    // `theme_color` (la barra de arriba) sigue en blanco.
-    background_color: "#5ba8e0",
-    theme_color: "#ffffff",
+    // `theme_color` (la barra de arriba) es el negro de arriba de cada
+    // pantalla desde el 2026-12-14 (ADR-0039); antes, blanco.
+    background_color: "#b8321c",
+    theme_color: "#0a0a0a",
     lang: "es",
     icons: [
       {

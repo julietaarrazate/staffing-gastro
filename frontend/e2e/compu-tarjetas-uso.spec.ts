@@ -76,7 +76,7 @@ const ambarEnElContenido = (page: Page) =>
     [...document.querySelectorAll("button, a")].filter((e) => {
       if (e.closest("header")) return false;
       const r = e.getBoundingClientRect();
-      return r.width > 0 && r.height > 0 && getComputedStyle(e).backgroundImage.includes("rgb(246, 169, 42)");
+      return r.width > 0 && r.height > 0 && getComputedStyle(e).backgroundImage.includes("rgb(184, 50, 28)");
     }).length
   );
 /** Dos cajas en la misma fila: la misma y y la misma altura (±1). */
@@ -97,7 +97,7 @@ async function encabezadoYBordes(page: Page, ancho: number, titulo: string, dere
 }
 
 for (const ancho of [1024, 1440, 1920]) {
-  test(`a ${ancho}: Chats con una conversación abierta, la lista (4) y la conversación (8) parejas, y «Enviar» el único ámbar`, async ({ page }) => {
+  test(`a ${ancho}: Chats con una conversación abierta, la lista (4) y la conversación (8) parejas, y «Enviar» el único tomate`, async ({ page }) => {
     await abrir(page, ancho, "worker", "/chats/s1");
     await expect(page.getByText("Sí, llego 19:45.")).toBeVisible();
     const logo = await box(page, "header.barra-compu a");
@@ -131,7 +131,7 @@ for (const ancho of [1024, 1440, 1920]) {
     await sinScrollLateral(page);
   });
 
-  test(`a ${ancho}: Editar perfil (trabajador) con «Guardar cambios» en el encabezado, dos columnas (8 + 4) que terminan juntas y un solo ámbar`, async ({ page }) => {
+  test(`a ${ancho}: Editar perfil (trabajador) con «Guardar cambios» en el encabezado, dos columnas (8 + 4) que terminan juntas y un solo tomate`, async ({ page }) => {
     await abrir(page, ancho, "worker", "/profile/edit");
     await expect(page.getByRole("heading", { level: 2, name: "Habilidades" }).or(page.getByText("Habilidades", { exact: true }))).toBeVisible();
     const guardar = page.getByRole("button", { name: "Guardar cambios" });
@@ -196,7 +196,7 @@ for (const ancho of [1024, 1440, 1920]) {
     await sinScrollLateral(page);
   });
 
-  test(`a ${ancho}: Ajustes con «Apariencia» (5) y «Cuenta» (7) parejas, sin ámbar`, async ({ page }) => {
+  test(`a ${ancho}: Ajustes con «Apariencia» (5) y «Cuenta» (7) parejas, sin tomate`, async ({ page }) => {
     await abrir(page, ancho, "worker", "/profile/settings");
     const ap = (await page.locator(".ajustes-apariencia-compu").boundingBox())!;
     const cu = (await page.locator(".ajustes-cuenta-compu").boundingBox())!;
@@ -209,7 +209,7 @@ for (const ancho of [1024, 1440, 1920]) {
     await sinScrollLateral(page);
   });
 
-  test(`a ${ancho}: Asistente del comercio con la conversación (8) y «Qué podés pedirle» (4); «Completar» es el único ámbar`, async ({ page }) => {
+  test(`a ${ancho}: Asistente del comercio con la conversación (8) y «Qué podés pedirle» (4); «Completar» es el único tomate`, async ({ page }) => {
     await abrir(page, ancho, "employer", "/assistant");
     const conv = (await page.locator(".asistente-tarjeta-compu").boundingBox())!;
     const pedidos = (await page.locator(".asistente-pedidos-compu").boundingBox())!;
@@ -231,7 +231,7 @@ for (const ancho of [1024, 1440, 1920]) {
     // Un intercambio: la pregunta en azul hondo (no ámbar) y la respuesta con su acción.
     await page.getByRole("button", { name: "Completar" }).click();
     await expect(page.getByRole("button", { name: "Ver en el panel" })).toBeVisible();
-    expect(await page.locator(".asistente-burbuja-usuario").evaluate((e) => getComputedStyle(e).backgroundImage)).not.toContain("rgb(246, 169, 42)");
+    expect(await page.locator(".asistente-burbuja-usuario").evaluate((e) => getComputedStyle(e).backgroundImage)).not.toContain("rgb(184, 50, 28)");
     expect(await ambarEnElContenido(page)).toBe(0);
     await sinScrollLateral(page);
   });

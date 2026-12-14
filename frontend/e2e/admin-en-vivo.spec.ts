@@ -413,6 +413,37 @@ test("Métricas compara el período con el anterior y cambia a 30 días", async 
   await expect(page.getByText("Hoy, sin comparación por período.")).toBeVisible();
 });
 
+test("En el celular, la tabla de semanas guarda sus palabras enteras y se corre de costado", async ({ page }) => {
+  await mockAdmin(page);
+  await page.goto("/admin/metricas");
+  const tabla = page.getByTestId("serie-semanal").getByRole("table").first();
+  await expect(tabla.getByRole("row").nth(1)).toBeVisible();
+  // «Publicados» en un renglón (antes: «Pu / bli / ca / dos»).
+  const alto = await tabla.getByRole("columnheader", { name: "Publicados" }).evaluate((th) => {
+    const r = document.createRange();
+    r.selectNodeContents(th);
+    return r.getClientRects().length;
+  });
+  expect(alto).toBe(1);
+  // La tabla entera se alcanza corriéndola dentro de su tarjeta; la página no se corre.
+  const medidas = await tabla.evaluate((t) => {
+    const caja = t.parentElement!;
+    caja.scrollLeft = caja.scrollWidth;
+    const ultima = t.querySelector("thead th:last-child")!.getBoundingClientRect();
+    const primera = t.querySelector("tbody th")!.getBoundingClientRect();
+    const c = caja.getBoundingClientRect();
+    return {
+      seCorre: caja.scrollWidth > caja.clientWidth,
+      ultimaAdentro: ultima.right <= c.right + 1,
+      primeraQuieta: Math.abs(primera.left - c.left) < 2,
+      pagina: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    };
+  });
+  expect(medidas.ultimaAdentro).toBe(true);
+  if (medidas.seCorre) expect(medidas.primeraQuieta).toBe(true);
+  expect(medidas.pagina).toBeLessThanOrEqual(0);
+});
+
 test("Métricas muestra la serie semana por semana y la baja en CSV", async ({ page }) => {
   await mockAdmin(page);
   const pedidos: string[] = [];

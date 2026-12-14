@@ -67,7 +67,7 @@ test("cielo corto con el título y el turno; la destacada sin foto va en el ciel
   await expect(fila).toContainText("Disponible · Calificación 4,6 · 8 turnos · 92% puntual · 2 años exp.");
 });
 
-test("un solo ámbar: «Elegir a <nombre>» en la destacada; en las filas, «Elegir» quieto", async ({ page }) => {
+test("un solo tomate: «Elegir a <nombre>» en la destacada; en las filas, «Elegir» quieto", async ({ page }) => {
   await candidatos(page, [SOFIA, persona("2", "Lucas Medina"), persona("3", "Ana Paz")]);
   await page.goto("/shifts/shift-1/candidates");
   const principal = page.getByRole("button", { name: "Elegir a Sofía", exact: true });
@@ -340,7 +340,7 @@ test.describe("en la compu, la lista con la ficha al lado", () => {
     await page.route("**/api/v1/reviews/workers/**", (r) => r.fulfill(json([])));
   }
 
-  test("la ficha de la primera persona queda a la derecha de la lista, con un solo ámbar", async ({ page }) => {
+  test("la ficha de la primera persona queda a la derecha de la lista, con un solo tomate", async ({ page }) => {
     await conFichas(page);
     await page.goto("/shifts/shift-1/candidates");
     const ficha = page.getByTestId("ficha-candidato");

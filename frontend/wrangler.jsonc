@@ -19,5 +19,10 @@
   "services": [
     { "binding": "WORKER_SELF_REFERENCE", "service": "oido-frontend" }
   ],
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Las vistas previas por rama (`npx wrangler preview`, Workers Builds)
+  // piden este bloque desde wrangler 4.17x (2026-12-12); vacío toma lo de
+  // arriba. El service binding de arriba no se copia a la vista previa:
+  // sólo lo usa la revalidación de OpenNext, que Oído no usa.
+  "previews": {}
 }

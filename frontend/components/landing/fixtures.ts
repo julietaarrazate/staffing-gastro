@@ -17,6 +17,10 @@ import type { CandidateMatch, Shift, ShiftStatus } from "@/lib/types";
  */
 
 export const LOCAL = "Tu bar";
+/** El local de la oferta de «Para trabajar» (2026-12-12): ahí lee quien busca
+ *  trabajo, y «Tu bar» le hablaba al comercio. Es un nombre inventado; se
+ *  buscó y no hay un bar con ese nombre en Buenos Aires. */
+export const LOCAL_EJEMPLO = "Bar El Fileteado";
 export const BARRIO = "Palermo";
 /** Desde dónde viene Lucía en el mapa, y la distancia de la oferta de Para trabajar. */
 export const DISTANCIA_M = 600;

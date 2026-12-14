@@ -39,13 +39,14 @@ const ambarEnElContenido = (page: Page) =>
   page.evaluate(() =>
     [...document.querySelectorAll("main button, main a")].filter((e) => {
       const r = e.getBoundingClientRect();
-      return r.width > 0 && r.height > 0 && getComputedStyle(e).backgroundImage.includes("rgb(246, 169, 42)");
+      return r.width > 0 && r.height > 0 && getComputedStyle(e).backgroundImage.includes("rgb(184, 50, 28)");
     }).length
   );
 
 const PANTALLAS: { nombre: string; ruta: string; sesion?: "worker" | "employer"; hoja: string; lateral: string }[] = [
   { nombre: "login", ruta: "/login", hoja: ".acceso-hoja", lateral: ".acceso-lateral" },
   { nombre: "register", ruta: "/register", hoja: ".acceso-hoja", lateral: ".acceso-lateral" },
+  { nombre: "register con rol", ruta: "/register?rol=trabajador", hoja: ".acceso-hoja", lateral: ".acceso-lateral" },
   { nombre: "recuperar", ruta: "/recuperar", hoja: ".acceso-hoja", lateral: ".acceso-lateral" },
   { nombre: "restablecer", ruta: "/restablecer?token=abc", hoja: ".acceso-hoja", lateral: ".acceso-lateral" },
   { nombre: "verificar-email", ruta: "/verificar-email", hoja: ".acceso-hoja", lateral: ".acceso-lateral" },
@@ -55,7 +56,7 @@ const PANTALLAS: { nombre: string; ruta: string; sesion?: "worker" | "employer";
 
 for (const ancho of [1440, 1920]) {
   for (const p of PANTALLAS) {
-    test(`${p.nombre} a ${ancho}: tarjetas a la misma y, bordes de la grilla, a lo sumo un ámbar, sin scroll de costado`, async ({ page }) => {
+    test(`${p.nombre} a ${ancho}: tarjetas a la misma y, bordes de la grilla, a lo sumo un tomate, sin scroll de costado`, async ({ page }) => {
       await abrir(page, ancho, p.ruta, p.sesion);
       const logo = await box(page, "header a");
       const margen = Math.round(logo.x);
@@ -97,13 +98,13 @@ for (const ancho of [1440, 1920]) {
   }
 }
 
-test("a 390 sigue como hoy: sin barra, el cielo con el «oído» y la hoja debajo, sin la tarjeta de Oído", async ({ page }) => {
+test("a 390 sigue como hoy: sin barra, la cabecera con el «oído» y la hoja debajo, sin la tarjeta de Oído", async ({ page }) => {
   await abrir(page, 390, "/login");
   await expect(page.locator("header")).toHaveCount(0);
   await expect(page.locator(".acceso-lateral")).toBeHidden();
-  const cielo = (await page.locator(".acceso > .app-cielo").boundingBox())!;
+  const cielo = (await page.locator(".acceso > .acceso-pase-arriba").boundingBox())!;
   const hoja = (await page.locator(".acceso > .acceso-hoja").boundingBox())!;
   expect(hoja.y).toBeGreaterThan(cielo.y + cielo.height - 40);
-  expect(await page.locator(".acceso > .app-cielo").evaluate((el) => getComputedStyle(el).display)).not.toBe("contents");
+  expect(await page.locator(".acceso > .acceso-pase-arriba").evaluate((el) => getComputedStyle(el).display)).not.toBe("contents");
   await sinScrollLateral(page);
 });

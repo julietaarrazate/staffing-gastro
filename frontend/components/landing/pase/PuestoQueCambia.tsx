@@ -1,0 +1,117 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { PUESTOS } from "./datos";
+
+const SIGNOS = "abcdefghijklmnopqrstuvwxyz";
+/** Cuánto se queda cada puesto en el título. */
+const CADA_PUESTO = 2600;
+/** Cuándo el título ya está a la vista, contado desde que carga la página. */
+const TITULO_A_LA_VISTA = 1000;
+/** Con la comanda al lado: cuánto se deja ver el sello antes del primer cambio. */
+const TRAS_EL_SELLO = 1100;
+
+/** `texto` armándose letra por letra desde letras al azar. Con «reducir movimiento» no se mezcla. */
+function useMezcla(texto: string, duracion = 700) {
+  const [salida, setSalida] = useState(texto);
+
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setSalida(texto);
+      return;
+    }
+    let raf = 0;
+    const inicio = performance.now();
+    const paso = (ahora: number) => {
+      const t = Math.min((ahora - inicio) / duracion, 1);
+      const fijas = Math.floor(t * texto.length);
+      let s = texto.slice(0, fijas);
+      for (let i = fijas; i < texto.length; i++) {
+        s += SIGNOS[Math.floor(Math.random() * SIGNOS.length)];
+      }
+      setSalida(s);
+      if (t < 1) raf = requestAnimationFrame(paso);
+    };
+    raf = requestAnimationFrame(paso);
+    return () => cancelAnimationFrame(raf);
+  }, [texto, duracion]);
+
+  return salida;
+}
+
+/**
+ * El puesto del título («mozo», «bartender»…): da una vuelta entera y se
+ * queda en el primero. Con «reducir movimiento» no cambia.
+ *
+ * Cuándo arranca (Abril, 2026-12-13):
+ * - Si la comanda del inicio está a la vista al lado del título (compu),
+ *   «mozo» la acompaña: el primer cambio llega cuando ya cayó el sello.
+ * - Si no se ve (celular, donde la comanda va más abajo), no espera nada:
+ *   «mozo» dura lo mismo que los demás puestos.
+ *
+ * La palabra de verdad (invisible) guarda el ancho y las letras que se
+ * mezclan van encima: así el título y el subrayado se mueven una sola vez,
+ * cuando cambia la palabra, y no en cada cuadro. Las letras mezcladas se
+ * dibujan con CSS (`.pase-mezcla`), para que el texto de la página no tenga
+ * la palabra dos veces ni letras al azar. El lector de pantalla lee la
+ * lista entera una vez (`sr-only` en el título), no cada cambio.
+ */
+export default function PuestoQueCambia({
+  comandaALaVista,
+  comandaSellada,
+}: {
+  /** La comanda del inicio se ve junto al título. */
+  comandaALaVista: boolean;
+  /** Esa comanda ya recibió el sello. */
+  comandaSellada: boolean;
+}) {
+  const [i, setI] = useState(0);
+  const [aLaVista, setALaVista] = useState(false);
+  const relojes = useRef<{ arranco: boolean; primero?: ReturnType<typeof setTimeout>; vuelta?: ReturnType<typeof setInterval> }>({ arranco: false });
+
+  useEffect(() => {
+    const r = relojes.current;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const espera = setTimeout(() => setALaVista(true), TITULO_A_LA_VISTA);
+    return () => {
+      clearTimeout(espera);
+      clearTimeout(r.primero);
+      clearInterval(r.vuelta);
+      r.arranco = false;
+    };
+  }, []);
+
+  // Arranca una sola vez: si después la comanda entra en pantalla (al bajar
+  // en una tablet, por ejemplo), la vuelta sigue como venía.
+  useEffect(() => {
+    const r = relojes.current;
+    if (!aLaVista || r.arranco) return;
+    if (comandaALaVista && !comandaSellada) return;
+    r.arranco = true;
+    let n = 0;
+    const cambiar = () => {
+      n += 1;
+      setI(n % PUESTOS.length);
+      if (n >= PUESTOS.length) clearInterval(r.vuelta);
+    };
+    r.primero = setTimeout(
+      () => {
+        cambiar();
+        r.vuelta = setInterval(cambiar, CADA_PUESTO);
+      },
+      comandaALaVista ? TRAS_EL_SELLO : CADA_PUESTO
+    );
+  }, [aLaVista, comandaALaVista, comandaSellada]);
+
+  const mezclado = useMezcla(PUESTOS[i]);
+  return (
+    <span aria-hidden className="relative inline-block">
+      <span className="invisible">{PUESTOS[i]}</span>
+      <span data-texto={mezclado} className="pase-mezcla absolute left-0 top-0 whitespace-nowrap" />
+      {/* El subrayado: un trazo a mano, en tomate. */}
+      <svg viewBox="0 0 200 12" preserveAspectRatio="none" className="absolute -bottom-[0.14em] -left-[3%] h-[0.16em] w-[106%] overflow-visible">
+        <path d="M3 7 C 38 3, 74 9, 112 5 S 172 4, 197 7" fill="none" stroke="var(--color-pase-tomate)" strokeWidth="6" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      </svg>
+    </span>
+  );
+}

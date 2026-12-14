@@ -272,6 +272,49 @@ async def test_worker_public_reviews_visible_to_employer(client: AsyncClient):
     assert body[0]["comment"] == "Puntual y prolijo"
 
 
+async def test_company_public_reviews_visible_to_workers(client: AsyncClient):
+    """Quien trabaja ve en la página pública de un comercio lo que dijeron de
+    él (`/reviews/companies/{id}`): el espejo de las reseñas del trabajador.
+    Lo que el comercio dijo de la persona no se mezcla."""
+    shift_id, employer_headers, worker_headers, _ = await _shift_at_status(
+        client, "rev_emp12@staffya.com", "rev_w12@staffya.com", "pagado"
+    )
+    await client.post(
+        f"/api/v1/reviews/shifts/{shift_id}",
+        headers=worker_headers,
+        json={"rating": 4, "comment": "Pagan en el día y dan de comer"},
+    )
+    await client.post(
+        f"/api/v1/reviews/shifts/{shift_id}",
+        headers=employer_headers,
+        json={"rating": 5, "comment": "Puntual"},
+    )
+    company_id = (
+        await client.get("/api/v1/companies/me/profile", headers=employer_headers)
+    ).json()["id"]
+
+    # Otra persona cualquiera (con sesión) lo mira antes de postularse.
+    otra, _ = await _worker_with_profile(client, "rev_w12b@staffya.com", "Otra Persona")
+    public = await client.get(f"/api/v1/reviews/companies/{company_id}", headers=otra)
+    assert public.status_code == 200
+    body = public.json()
+    assert [(r["rating"], r["comment"]) for r in body] == [(4, "Pagan en el día y dan de comer")]
+
+    # Sin sesión no se ve.
+    assert (await client.get(f"/api/v1/reviews/companies/{company_id}")).status_code == 401
+
+
+async def test_company_public_reviews_empty_for_unknown_company(client: AsyncClient):
+    """Comercio inexistente → lista vacía (no-disclosure), no un 500."""
+    employer = await _employer_with_company(client, "rev_emp13@staffya.com")
+    resp = await client.get(
+        "/api/v1/reviews/companies/00000000-0000-0000-0000-000000000000",
+        headers=employer,
+    )
+    assert resp.status_code == 200
+    assert resp.json() == []
+
+
 async def test_worker_public_reviews_empty_for_unknown_profile(client: AsyncClient):
     """Perfil inexistente → lista vacía (no-disclosure), no un 500."""
     employer = await _employer_with_company(client, "rev_emp11@staffya.com")

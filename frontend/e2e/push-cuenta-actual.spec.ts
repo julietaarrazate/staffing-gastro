@@ -240,8 +240,8 @@ async function registrarServiceWorker(page: Page) {
 
 async function ingresar(page: Page, email: Email, destino = /\/feed$/) {
   await page.goto("/login");
-  await page.getByPlaceholder("Email").fill(email);
-  await page.getByPlaceholder("Contraseña").fill("una-clave-cualquiera");
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Contraseña", { exact: true }).fill("una-clave-cualquiera");
   await page.getByRole("button", { name: "Ingresar" }).click();
   await expect(page).toHaveURL(destino);
 }
@@ -340,8 +340,8 @@ test("la misma cuenta vuelve a entrar con su baja pendiente: se descarta y el di
   // saliera ahora, le borraría el registro que acaba de hacer.
   red.caida = false;
   await page.getByRole("link", { name: "Ingresar" }).first().click();
-  await page.getByPlaceholder("Email").fill("primera@example.com");
-  await page.getByPlaceholder("Contraseña").fill("una-clave-cualquiera");
+  await page.getByLabel("Email", { exact: true }).fill("primera@example.com");
+  await page.getByLabel("Contraseña", { exact: true }).fill("una-clave-cualquiera");
   await page.getByRole("button", { name: "Ingresar" }).click();
   await expect(page).toHaveURL(/\/feed$/);
 
@@ -404,8 +404,8 @@ test("quien sale y vuelve a entrar con la baja todavía en camino no se queda si
   // baja: el servidor borraría la fila recién creada y Ajustes diría
   // «Activadas» sin que llegue nada.
   await page.getByRole("link", { name: "Ingresar" }).first().click();
-  await page.getByPlaceholder("Email").fill("primera@example.com");
-  await page.getByPlaceholder("Contraseña").fill("una-clave-cualquiera");
+  await page.getByLabel("Email", { exact: true }).fill("primera@example.com");
+  await page.getByLabel("Contraseña", { exact: true }).fill("una-clave-cualquiera");
   await page.getByRole("button", { name: "Ingresar" }).click();
   await expect(page).toHaveURL(/\/feed$/);
   expect(

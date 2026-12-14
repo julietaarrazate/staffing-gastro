@@ -222,11 +222,11 @@ test("a 320 px, con un nombre largo, nada corre la página", async ({ page }) =>
   expect(lapiz!.width).toBeGreaterThanOrEqual(44);
 });
 
-test("un solo ámbar: en el perfil del comercio ninguna acción lleva el acento", async ({ page }) => {
+test("un solo tomate: en el perfil del comercio ninguna acción lleva el acento", async ({ page }) => {
   await perfil(page, { perfil: CON_HISTORIA, claims: [] });
   await expect(hoja(page).getByText("Verificación del comercio")).toBeVisible();
   const ambar = await page.locator("main a, main button").evaluateAll(
-    (els) => els.filter((el) => getComputedStyle(el).backgroundImage.includes("rgb(246, 169, 42)") && !(el as HTMLButtonElement).disabled).length
+    (els) => els.filter((el) => getComputedStyle(el).backgroundImage.includes("rgb(184, 50, 28)") && !(el as HTMLButtonElement).disabled).length
   );
   expect(ambar).toBeLessThanOrEqual(1);
 });

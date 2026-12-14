@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties 
 import { leerPedido } from "@/lib/pedido-natural";
 import { cn } from "@/lib/cn";
 import BancoDeNubes from "./Nubes";
-import { PEDIDO, RELOJ } from "./fixtures";
+import { PEDIDO } from "./fixtures";
 
 /**
  * "Pedilo como lo dirías" (2026-10-18): el pedido se escribe como se habla,
@@ -294,7 +294,7 @@ export default function Comanda() {
         <div key={vuelta} className="landing-comanda-cuelga">
           <div className="landing-comanda" aria-live="polite">
             <p className="landing-comanda-tope">
-              Comanda · Tu bar · {RELOJ.sinCubrir.hora}
+              Comanda · Tu bar
             </p>
             {/* Los rótulos quedan para lectores de pantalla; a la vista van
                 sólo los datos, con el puesto en grande. */}

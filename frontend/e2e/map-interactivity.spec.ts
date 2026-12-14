@@ -183,6 +183,12 @@ test("el mapa de /search sigue arrastrable tras visitar el mapa no interactivo d
   await expect(page.getByText("Juana Pérez va en camino")).toBeVisible({ timeout: 15_000 });
   await page.waitForSelector('[data-shift-id="shift-camino"] .maplibregl-map', { timeout: 10_000 });
   expect(await dragPanEnabled(page)).toBe(false); // ese mapa NUNCA debe ser arrastrable.
+  // El mapa chico de la tarjeta se ve entero: el cielo que se funde arriba es
+  // sólo de las pantallas de mapa (con el negro de «Pase» le dejaba una franja
+  // negra sobre la mitad de arriba, 2026-12-14).
+  const chico = page.locator('[data-shift-id="shift-camino"] .maplibregl-map');
+  await expect(chico).toHaveCSS("background-image", "none");
+  await expect(chico.locator(".maplibregl-canvas")).toHaveCSS("mask-image", "none");
 
   // 2) Navegación SPA a /search: si el pool de reuseMaps recicla ese Map sin
   // resincronizar sus handlers, el mapa de búsqueda queda sin arrastre.
@@ -190,6 +196,8 @@ test("el mapa de /search sigue arrastrable tras visitar el mapa no interactivo d
   await page.waitForURL("**/search**");
   await page.waitForSelector(".maplibregl-marker", { timeout: 10_000 });
   expect(await dragPanEnabled(page)).toBe(true);
+  // Y el de la pantalla de mapa sí se funde con el cielo.
+  await expect(page.locator(".mapa-pantalla .maplibregl-canvas").first()).toHaveCSS("mask-image", /linear-gradient/);
 });
 
 /**

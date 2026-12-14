@@ -72,8 +72,9 @@ test("el recomendado es una tarjeta: puesto, pago, local y cuándo, y «Para hoy
   await expect(titulo).toHaveText(/Hay turno\s*a la vuelta/);
   // También en `textContent` (lectores y buscadores): un espacio antes del corte.
   expect(await titulo.evaluate((el) => el.textContent)).toBe("Hay turno a la vuelta");
-  const medidas = await titulo.evaluate((el) => ({ size: getComputedStyle(el).fontSize, peso: getComputedStyle(el).fontWeight, alto: getComputedStyle(el).lineHeight }));
-  expect(medidas).toEqual({ size: "46px", peso: "800", alto: "46px" });
+  // En tiza, en mayúsculas (ADR-0039): 54 px, peso 400, interlineado 0,92.
+  const medidas = await titulo.evaluate((el) => ({ size: getComputedStyle(el).fontSize, peso: getComputedStyle(el).fontWeight, alto: getComputedStyle(el).lineHeight, caja: getComputedStyle(el).textTransform }));
+  expect(medidas).toEqual({ size: "54px", peso: "400", alto: "49.68px", caja: "uppercase" });
   const tarjeta = page.getByTestId("feed-hero-card");
   await expect(tarjeta.getByRole("heading", { name: "Mozo/a" })).toBeVisible();
   await expect(tarjeta).toContainText("Bar Lavalle · Palermo, CABA");
@@ -121,18 +122,32 @@ test("el chip «Disponible» dice su estado, avisa a los lectores de pantalla y 
   expect(caja!.height).toBeGreaterThanOrEqual(44);
 });
 
-test("el cielo del Inicio lleva nubes decorativas de día y sólo estrellas de noche", async ({ page }) => {
+// Hasta el 2026-12-14 el cielo llevaba nubes de día y estrellas de noche. Con
+// la estética de «Pase» (ADR-0039) lo de arriba es negro liso, de día y de noche.
+test("lo de arriba del Inicio es negro liso: las nubes decorativas no se ven, ni de día ni de noche", async ({ page }) => {
   await inicio(page, [turno("s1", {})]);
   await page.goto("/feed");
-  const nubes = page.locator(".app-cielo.cielo-limpio img.nube-cielo");
+  const arriba = page.locator(".app-cielo.cielo-limpio");
+  const nubes = arriba.locator("img.nube-cielo");
+  const liso = () =>
+    arriba.evaluate((el) => ({
+      fondo: getComputedStyle(el).backgroundColor,
+      imagen: getComputedStyle(el).backgroundImage,
+      antes: getComputedStyle(el, "::before").content,
+      despues: getComputedStyle(el, "::after").content,
+    }));
   await expect(nubes).toHaveCount(2);
   await expect(nubes.first()).toHaveAttribute("alt", "");
   await expect(nubes.first()).toHaveAttribute("aria-hidden", "true");
-  await expect(nubes.first()).toBeVisible();
+  for (const nube of await nubes.all()) await expect(nube).toBeHidden();
+  expect(await liso()).toEqual({ fondo: "rgb(10, 10, 10)", imagen: "none", antes: "none", despues: "none" });
   await setTheme(page, "dark");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(nubes.first()).toBeHidden();
+  // Tras recargar se espera a que la pantalla esté armada antes de medir.
+  await expect(nubes).toHaveCount(2);
+  for (const nube of await nubes.all()) await expect(nube).toBeHidden();
+  await expect.poll(liso).toEqual({ fondo: "rgb(10, 10, 10)", imagen: "none", antes: "none", despues: "none" });
 });
 
 test("el recomendado muestra la distancia como chip si se puede medir, con foto y sin foto, y nada si no", async ({ page }) => {
@@ -165,7 +180,7 @@ test("el recomendado muestra la distancia como chip si se puede medir, con foto 
   await expect(page.getByTestId("feed-hero-distancia")).toHaveCount(0);
 });
 
-test("sin foto la portada del recomendado y la miniatura de «Cerca tuyo» son el cielo; con foto, la foto", async ({ page }) => {
+test("sin foto la portada del recomendado es negra y la miniatura de «Cerca tuyo», gris; con foto, la foto", async ({ page }) => {
   await page.route("https://fotos.test/**", (r) =>
     r.fulfill({ status: 200, contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="2"><rect width="8" height="2" fill="#886"/></svg>' })
   );
@@ -176,22 +191,28 @@ test("sin foto la portada del recomendado y la miniatura de «Cerca tuyo» son e
   ]);
   await page.goto("/feed");
   const tarjeta = page.getByTestId("feed-hero-card");
-  // Sin foto: la franja de 104 px es la portada del cielo, con el ícono en su círculo y la nube.
+  // Sin foto: la franja de 104 px es la portada negra, con el ícono blanco en
+  // su círculo; la nube ya no se ve (ADR-0039).
   const portada = tarjeta.locator("[data-portada='portada']");
   await expect(portada).toHaveCount(1);
   await expect(portada.locator(".portada-vidrio svg")).toBeVisible();
-  await expect(portada.locator("img.portada-nube")).toHaveAttribute("src", /\/cielo\/nube-[abc]\.webp/);
+  await expect(portada.locator(".portada-vidrio")).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(portada.locator("img.portada-nube")).toBeHidden();
   expect((await portada.boundingBox())!.height).toBe(104);
-  expect(await portada.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain("rgb(91, 168, 224)");
+  const fondoPortada = (el: Element) => ({ color: getComputedStyle(el).backgroundColor, imagen: getComputedStyle(el).backgroundImage });
+  expect(await portada.evaluate(fondoPortada)).toEqual({ color: "rgb(10, 10, 10)", imagen: "none" });
   // «Cerca tuyo»: la sin foto lleva la miniatura; la con foto, su foto.
   const filas = page.getByTestId("feed-nearby-card");
   await expect(filas).toHaveCount(2);
   await expect(filas.locator("[data-portada='mini']")).toHaveCount(1);
+  // La miniatura sin foto va en el gris del papel, con el ícono en tinta.
+  expect(await filas.locator("[data-portada='mini']").evaluate((el) => ({ fondo: getComputedStyle(el).backgroundColor, letra: getComputedStyle(el).color }))).toEqual({ fondo: "rgb(226, 223, 223)", letra: "rgb(10, 10, 10)" });
   await expect(filas.locator("[data-portada='mini'] img")).toHaveCount(0);
   await expect(filas.locator("img[src*='fotos.test']")).toHaveCount(1);
-  // De noche, el degradé hondo (no el celeste).
+  // De noche, la portada sigue negra y la miniatura pasa al gris de la noche.
   await setTheme(page, "dark");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  expect(await page.getByTestId("feed-hero-card").locator("[data-portada='portada']").evaluate((el) => getComputedStyle(el).backgroundImage)).toContain("rgb(23, 74, 108)");
+  expect(await page.getByTestId("feed-hero-card").locator("[data-portada='portada']").evaluate(fondoPortada)).toEqual({ color: "rgb(10, 10, 10)", imagen: "none" });
+  expect(await page.getByTestId("feed-nearby-card").locator("[data-portada='mini']").evaluate((el) => ({ fondo: getComputedStyle(el).backgroundColor, letra: getComputedStyle(el).color }))).toEqual({ fondo: "rgb(44, 44, 44)", letra: "rgb(255, 255, 255)" });
 });

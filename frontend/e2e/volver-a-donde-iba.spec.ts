@@ -51,10 +51,10 @@ async function sinSesion(page: Page) {
 }
 
 async function completarAlta(page: Page) {
-  await page.getByPlaceholder("Nombre completo").fill("Trabajadora Nueva");
+  await page.getByLabel("Nombre completo", { exact: true }).fill("Trabajadora Nueva");
   await page.getByLabel("Fecha de nacimiento").fill("1995-05-20");
-  await page.getByPlaceholder("Email").fill("nueva@staffya.com");
-  await page.getByPlaceholder("Contraseña (mín. 8 caracteres)").fill("unaClaveLarga1");
+  await page.getByLabel("Email", { exact: true }).fill("nueva@staffya.com");
+  await page.getByLabel("Contraseña", { exact: true }).fill("unaClaveLarga1");
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Crear cuenta" }).click();
 }

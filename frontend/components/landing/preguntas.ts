@@ -4,8 +4,9 @@
  * los datos estructurados (`FAQPage` en app/page.tsx), así lo que lee Google
  * es lo mismo que lee la persona.
  *
- * "¿Cuánto cuesta?" salió el 2026-10-18: los precios están justo arriba, en
- * su sección. Sólo van respuestas que el producto ya cumple. Quedan afuera hasta tenerlas
+ * "¿Cuánto cuesta?" salió el 2026-10-18: lo responde la sección de precios,
+ * más arriba. Sólo van respuestas que el producto ya cumple (y, desde el
+ * 2026-12-12, las que dicen con franqueza lo que todavía no). Quedan afuera hasta tenerlas
  * validadas: quién es el empleador y si hace falta monotributo (asesoría
  * legal) y el medio de pago recomendado (auditoría de la landing,
  * 2026-10-12).
@@ -14,13 +15,22 @@
 export const PREGUNTA_INSTALAR = "¿Cómo la bajo al celular?";
 
 export const PREGUNTAS: { pregunta: string; respuesta: string }[] = [
+  // Las dos primeras dicen cómo arranca Oído (crítica de la landing, F3 y
+  // F19). Desde el 2026-12-13, en positivo y sin un barrio primero (Julieta:
+  // «nunca hay que poner que no»; «si solo pongo Palermo, gente de otros
+  // barrios no se anota»). Sin fecha: cuando haya una, va en la primera.
   {
-    pregunta: "¿En qué zonas funciona?",
-    respuesta: "Por ahora en la Ciudad de Buenos Aires.",
+    pregunta: "¿Ya funciona?",
+    respuesta: "Ya podés crear tu cuenta y dejar tu perfil listo. Te avisamos el día del arranque.",
+  },
+  {
+    pregunta: "¿En qué barrios va a estar?",
+    respuesta:
+      "En toda la Ciudad de Buenos Aires. Abrimos barrio por barrio, cuando se anota suficiente gente para cubrir los turnos: cuanto antes se sume tu barrio, antes abre.",
   },
   {
     pregunta: "¿Cómo le pago a quien trabaja?",
-    respuesta: "Le pagás vos directo, como acuerden. Oído no cobra comisión ni pasa la plata por el medio.",
+    respuesta: "Le pagás vos directo, como acuerden, sin comisión y sin intermediarios.",
   },
   {
     pregunta: "¿Qué pasa si no viene?",
@@ -33,11 +43,11 @@ export const PREGUNTAS: { pregunta: string; respuesta: string }[] = [
   },
   {
     pregunta: "Si trabajo, ¿me cobran algo?",
-    respuesta: "No. Para trabajar no se paga nada, y el local te paga directo.",
+    respuesta: "Para trabajar es gratis, y el local te paga directo.",
   },
   {
     pregunta: PREGUNTA_INSTALAR,
     respuesta:
-      "Desde esta misma página, gratis y sin pasar por ninguna tienda. En Android tocá Instalar; en iPhone, Compartir y después Agregar a inicio. Queda como cualquier app y te llegan los avisos al instante.",
+      "Desde esta misma página, gratis y sin pasar por ninguna tienda. En Android tocá Instalar; en iPhone, Compartir y después Agregar a inicio. Queda como cualquier app y te llegan los avisos.",
   },
 ];

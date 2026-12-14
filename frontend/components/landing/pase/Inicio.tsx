@@ -1,0 +1,99 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { NecesitoPersonal, QuieroTrabajar } from "./Botones";
+import Comandera from "./Comandera";
+import PuestoQueCambia from "./PuestoQueCambia";
+import { AVISO, PUESTOS } from "./datos";
+import { useEnVista } from "./useEnVista";
+
+/** Cuánto tarda la apertura en destapar la página: recién ahí empieza a escribirse el pedido. */
+const TRAS_LA_APERTURA = 2300;
+
+const entra = (segundos: number) => ({ "--t": `${segundos}s` }) as React.CSSProperties;
+
+/**
+ * El inicio: qué es, los dos caminos y la comanda imprimiéndose, que es el
+ * producto en uso.
+ *
+ * En la compu (de 1024 para arriba) todo lo que hay que leer va junto a la
+ * izquierda y la comanda a la derecha, y entra en una notebook baja; en
+ * tablet, uno bajo el otro. En el celular la primera pantalla es sólo el
+ * título, la línea y los dos botones, y la comanda va aparte, más abajo, con
+ * su propio título (`ComandaAparte`). El cambio es de CSS: el HTML del
+ * servidor es el mismo para todas las pantallas.
+ */
+export default function Inicio() {
+  const [abierta, setAbierta] = useState(false);
+  const [sellada, setSellada] = useState(false);
+  const alSellar = useCallback(() => setSellada(true), []);
+  const { ref, enVista } = useEnVista<HTMLElement>(0.2);
+
+  useEffect(() => {
+    const quieto = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const espera = setTimeout(() => setAbierta(true), quieto ? 0 : TRAS_LA_APERTURA);
+    return () => clearTimeout(espera);
+  }, []);
+
+  return (
+    <>
+      <section
+        id="inicio"
+        aria-labelledby="inicio-titulo"
+        data-nav="oscuro"
+        className="relative z-10 flex min-h-[100svh] w-full flex-col px-4 pb-10 pt-28 text-center sm:flex-row sm:items-center sm:px-6 sm:pb-12 sm:pt-24 lg:px-10"
+      >
+        {/* Velos sobre la foto: arriba para el título, abajo para la línea y los botones. */}
+        <div aria-hidden className="absolute inset-x-0 top-0 h-[45%] bg-linear-to-b from-black/70 to-transparent" />
+        <div aria-hidden className="absolute inset-x-0 bottom-0 h-[30%] bg-linear-to-t from-black/75 to-transparent" />
+
+        <div className="relative flex w-full flex-1 flex-col sm:mx-auto sm:grid sm:max-w-5xl sm:flex-none sm:items-center sm:gap-10 lg:grid-cols-[1.15fr_0.85fr]">
+          <div className="flex flex-1 flex-col items-center sm:flex-none">
+            <h1 id="inicio-titulo" className="pase-tiza pase-entra text-[17vw] tracking-tight text-white sm:text-7xl lg:text-8xl" style={entra(0.4)}>
+              Encontrá tu{" "}
+              <br />
+              <span className="sr-only">{PUESTOS.slice(0, 4).join(", ")} o {PUESTOS[4]}</span>
+              <PuestoQueCambia comandaALaVista={enVista} comandaSellada={sellada} />
+            </h1>
+            <div className="mt-auto flex w-full flex-col items-center gap-7 pt-9 sm:mt-0 sm:pt-7">
+              <p className="pase-bajada pase-entra max-w-[17rem] text-xl leading-snug text-white/90 sm:max-w-xs" style={entra(0.7)}>
+                Personal gastronómico por turno en Buenos Aires.
+              </p>
+              <div className="pase-entra flex w-full flex-col items-center gap-4" style={entra(0.9)}>
+                <div id="hero-ctas" className="flex w-full flex-col gap-2 max-sm:[&>a]:w-full sm:w-auto sm:flex-row">
+                  <NecesitoPersonal cta="hero" />
+                  <QuieroTrabajar cta="hero-trabajo" />
+                </div>
+                <p className="pase-aviso max-w-[18rem] text-sm leading-snug text-white/90 sm:max-w-xs">{AVISO}</p>
+              </div>
+            </div>
+          </div>
+
+          {/* La comanda es la figura del inicio y la frase, su epígrafe. */}
+          <figure ref={ref} className="pase-aparece mx-auto hidden w-full max-w-sm sm:block" style={entra(1)}>
+            <figcaption className="mb-4 text-left text-xl font-extrabold tracking-tight text-white">Pedilo como lo dirías</figcaption>
+            <Comandera activa={abierta && enVista} alSellar={alSellar} />
+          </figure>
+        </div>
+      </section>
+      <ComandaAparte />
+    </>
+  );
+}
+
+/** En el celular, la comanda en su propia pantalla: se imprime cuando llegás a ella. Tapa la foto de fondo. */
+function ComandaAparte() {
+  const { ref, enVista } = useEnVista<HTMLElement>(0.35);
+  return (
+    <section ref={ref} aria-labelledby="pedilo-titulo" data-nav="oscuro" className="relative z-10 w-full bg-pase-fondo px-4 pb-20 pt-16 sm:hidden">
+      <h2 id="pedilo-titulo" className="pase-titulo text-center text-white">
+        Pedilo como
+        <br />
+        lo dirías
+      </h2>
+      <div className="mt-9 flex justify-center">
+        <Comandera activa={enVista} />
+      </div>
+    </section>
+  );
+}

@@ -3,15 +3,16 @@ import { blockExternalHosts, skipSplash } from "./mocks";
 
 /**
  * El acceso en la compu (2026-11-24, `docs/planning/ESCRITORIO_PANTALLAS.md`,
- * renglón 18): desde `lg` va en dos columnas, el cielo con qué es Oído a la
- * izquierda y la hoja con el formulario a la derecha. En el celular, una sola
- * columna y sin el bloque de qué es Oído (el formulario va primero).
+ * renglón 18): desde `lg` va en dos tarjetas, la del formulario y la de qué
+ * es Oído. En el celular, una sola columna y sin el bloque de qué es Oído (el
+ * formulario va primero). Desde el ADR-0038 (2026-12-14) llevan la estética
+ * de la landing «Pase»: la disposición es la misma.
  */
-const QUE_ES = "Turnos de gastronomía en CABA, en el momento.";
+const QUE_ES = "Turnos de gastronomía en CABA";
 
 // ADR-0033 (2026-12-08): desde `lg` son dos tarjetas en la grilla (el formulario y la de Oído), una
 // al lado de la otra a la misma y; el título va sobre el lienzo.
-for (const ruta of ["/login", "/register"]) {
+for (const ruta of ["/login", "/register", "/register?rol=trabajador"]) {
   test(`${ruta} en la compu: dos tarjetas lado a lado, sin desborde`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await skipSplash(page);
@@ -38,7 +39,7 @@ test("/login en el celular: una columna y sin el bloque de qué es Oído", async
   await page.goto("/login");
   await expect(page.getByRole("button", { name: "Ingresar" })).toBeVisible();
   await expect(page.getByText(QUE_ES)).toBeHidden();
-  const c = (await page.locator(".acceso > .app-cielo").boundingBox())!;
+  const c = (await page.locator(".acceso > .acceso-pase-arriba").boundingBox())!;
   const h = (await page.locator(".acceso > .acceso-hoja").boundingBox())!;
   expect(h.y).toBeGreaterThan(c.y + c.height - 40);
 });

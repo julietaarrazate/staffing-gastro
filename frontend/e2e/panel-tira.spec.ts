@@ -128,7 +128,7 @@ test("«Evento» es un chip chico en la fila del estado, a la derecha de «March
   expect(e.height).toBeLessThan(40);
 });
 
-test("con acción pendiente: el turno a la izquierda y el ámbar a la derecha, en una fila; «Publicar turno» no está en el cielo", async ({ page }) => {
+test("con acción pendiente: el turno a la izquierda y el tomate a la derecha, en una fila; «Publicar turno» no está en el cielo", async ({ page }) => {
   await abrir(page);
   const elegir = page.getByTestId("panel-elegir");
   await expect(elegir).toContainText("Mozo/a, hoy a las 21:00");
@@ -142,12 +142,12 @@ test("con acción pendiente: el turno a la izquierda y el ámbar a la derecha, e
   expect((await elegir.boundingBox())!.height).toBeLessThan(90);
   // El único ámbar de la pantalla.
   await expect(ambares(page)).toHaveCount(1);
-  expect(await boton.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain("rgb(246, 169, 42)");
+  expect(await boton.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain("rgb(184, 50, 28)");
   await expect(page.getByTestId("panel-cielo").getByRole("link", { name: "Publicar turno" })).toHaveCount(0);
   await expect(page.locator(".barra-app").getByRole("link", { name: "Publicar turno" })).toBeVisible();
 });
 
-test("sin acción pendiente no hay «Publicar turno» en el cielo y no queda ningún ámbar (el «+» de la barra es azul)", async ({ page }) => {
+test("sin acción pendiente no hay «Publicar turno» en el cielo y no queda ningún tomate en la pantalla (el «+» va en la barra)", async ({ page }) => {
   await abrir(page, [turno("c1", "confirmado", "mozo", "2026-11-19", { worker_name: "Camila Rojas" })]);
   await expect(titulo(page)).toContainText("Hoy tenés 1 turno");
   await expect(page.getByTestId("panel-sin-cubrir")).toHaveCount(0);
@@ -344,11 +344,11 @@ for (const theme of ["light", "dark"] as const) {
   }
 }
 
-test("de noche el único ámbar sigue siendo «Elegir a quién va» y el cielo es el azul hondo", async ({ page }) => {
+test("de noche el único tomate sigue siendo «Elegir a quién va» y arriba es el negro liso", async ({ page }) => {
   await setTheme(page, "dark");
   await abrir(page);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  expect(await page.getByTestId("panel-cielo").evaluate((el) => getComputedStyle(el).backgroundImage)).toContain("rgb(11, 26, 40)");
+  expect(await page.getByTestId("panel-cielo").evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).backgroundImage])).toEqual(["rgb(10, 10, 10)", "none"]);
   await expect(ambares(page)).toHaveCount(1);
   await expect(ambares(page)).toHaveText("Elegir a quién va");
 });
@@ -361,6 +361,9 @@ test("con la letra al 200 % el cielo y la tira se leen y no se salen", async ({ 
     });
   });
   await abrir(page);
+  // Las estrellas para calificar llegan un instante después que la lista y
+  // son lo más ancho de la fila: se mide con ellas a la vista.
+  await expect(page.getByRole("button", { name: "5 estrellas" }).first()).toBeVisible();
   expect(await sinScroll(page)).toBe(true);
   await expect(titulo(page)).toContainText("Hoy tenés 3 turnos");
   await expect(page.getByTestId("panel-elegir").getByRole("link", { name: "Elegir a quién va" })).toBeVisible();
