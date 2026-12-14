@@ -26,7 +26,7 @@ type Zona = "oscuro" | "claro" | "tomate" | "pie";
  * una franja del color de la sección que tiene debajo al bajar (cada sección
  * dice cuál es con `data-nav`).
  *
- * Arriba van «Iniciar sesión» y «Crear cuenta», como en la mayoría de los
+ * Arriba van «Ingresar» y «Crear cuenta», como en la mayoría de los
  * sitios (2026-12-14): «Necesito personal» y «Quiero trabajar» ya están en el
  * inicio y a lo largo de la página, y repetidos arriba sobraban. «Crear
  * cuenta» abre el alta sin rol, que pregunta primero quién sos.
@@ -36,7 +36,7 @@ type Zona = "oscuro" | "claro" | "tomate" | "pie";
  * ocupa la pantalla; en la compu es un panel que entra por el costado derecho.
  *
  * Sobre la franja tomate «Crear cuenta» va en blanco. En el celular hay lugar
- * para uno solo: arriba de todo «Iniciar sesión» y, pasado el inicio, «Crear
+ * para uno solo: arriba de todo «Ingresar» y, pasado el inicio, «Crear
  * cuenta».
  */
 export default function Encabezado() {
@@ -149,18 +149,18 @@ export default function Encabezado() {
           {/* En la compu, con el menú abierto, los dos enlaces se guardan: están adentro del panel. */}
           <div className={cn("ml-auto hidden items-center gap-1", !abierto && "lg:flex")}>
             <Link href="/login" className={cn(enlace, "px-3", suelto)}>
-              Iniciar sesión
+              Ingresar
             </Link>
             <Link href={ALTA} data-cta="header-crear-cuenta" className={cn(enlace, "px-4", sobreTomate ? "bg-white text-black" : "bg-pase-boton text-white")}>
               Crear cuenta
             </Link>
           </div>
 
-          {/* En el celular: «Iniciar sesión» arriba de todo y, pasado el inicio, «Crear cuenta». */}
+          {/* En el celular: «Ingresar» arriba de todo y, pasado el inicio, «Crear cuenta». */}
           {!abierto &&
             (arriba ? (
               <Link href="/login" className={cn(enlace, "ml-auto whitespace-nowrap px-3 lg:hidden", suelto)}>
-                Iniciar sesión
+                Ingresar
               </Link>
             ) : (
               <Link
@@ -243,7 +243,7 @@ export default function Encabezado() {
               <Flecha className="size-5" />
             </Link>
             <Link href="/login" className="flex h-14 items-center justify-center rounded-xl bg-white text-lg font-semibold text-black transition-[scale] active:scale-[0.98]">
-              Iniciar sesión
+              Ingresar
             </Link>
           </div>
         </div>
