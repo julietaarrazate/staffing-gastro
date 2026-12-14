@@ -49,7 +49,8 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   del comercio, email e identidad por separado en la ficha de admin, y tres textos. **Queda
   abierto:** un comercio que escribe `/map`, `/profile` sin sesión y el contador de «Mi plan».
   La barra y los encabezados de la app ya llevan el «oído» escrito a mano
-  ([historial](./historial/2026-12-14-oido-firma-en-la-app.md)); la silueta de los vacíos y
+  ([historial](./historial/2026-12-14-oido-firma-en-la-app.md)), tomate en la versión clara y
+  blanco en la oscura ([historial](./historial/2026-12-14-oido-tomate-en-claro.md)); la silueta de los vacíos y
   los avisos sigue siendo la geométrica. En la compu, la landing ya no lleva la pastilla
   blanca de secciones: van en el menú, que entra por el costado
   ([historial](./historial/2026-12-14-landing-menu-al-costado.md)). El mapa, en la versión

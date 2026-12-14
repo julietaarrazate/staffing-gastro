@@ -10138,13 +10138,18 @@ html:has([data-palette="pase"]) body {
 :root:root[data-theme="dark"] header.bg-chrome {
   box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.14);
 }
-:root:root header.bg-chrome .font-oido,
-:root:root header.bg-chrome .marca-firma {
+:root:root header.bg-chrome .font-oido {
   color: #ffffff;
 }
-/* El «oído» escrito a mano sobre el cielo: blanco, como en la landing. */
-:root:root .marca-firma-cielo {
-  color: var(--cielo-letra, #ffffff);
+/* El «oído» escrito a mano de la app (`components/Logo.tsx`): tomate en la
+   versión clara y blanco en la oscura, esté sobre la franja negra o sobre la
+   barra blanca (2026-12-14, pedido de Abril). Sobre el negro el tomate da
+   3,3:1, por encima del 3:1 que se le pide a un dibujo. */
+:root:root .marca-firma {
+  color: #b8321c;
+}
+:root:root[data-theme="dark"] .marca-firma {
+  color: #ffffff;
 }
 @media (min-width: 768px) {
   /* La barra de arriba, negra como la de la landing. */
@@ -10162,8 +10167,7 @@ html:has([data-palette="pase"]) body {
   :root:root .barra-compu button {
     color: rgb(255 255 255 / 0.8);
   }
-  :root:root .barra-compu .font-oido,
-  :root:root .barra-compu .marca-firma {
+  :root:root .barra-compu .font-oido {
     color: #ffffff;
   }
   :root:root .barra-compu a[aria-current="page"] {
