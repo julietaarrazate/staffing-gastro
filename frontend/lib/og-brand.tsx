@@ -1,13 +1,16 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
-import { OG_ISOTIPO } from "./og";
+import { OG_LOGOTIPO } from "./og";
 
 /**
  * La imagen que acompaña un link de Oído al compartirlo (WhatsApp, Slack, X).
  * Generada desde el código y no un PNG entero commiteado: si cambia la marca,
- * se cambia acá (colores y textos de abajo) o el isotipo de
- * `assets/og/isotipo-blanco.png`.
+ * se cambia acá (colores y textos de abajo) o el logotipo de
+ * `assets/og/logotipo-blanco.png`.
+ *
+ * Desde el 2026-12-15 lleva el logotipo del diseñador (Juani Obregón), en
+ * blanco sobre el mismo tomate; hasta ese día, el isotipo escrito a mano.
  *
  * Desde la tarde del 2026-12-13 va igual que el ícono de la app (Julieta:
  * "la miniatura para compartir con el nuevo color"): el isotipo escrito a
@@ -31,7 +34,7 @@ const BLANCO = "#ffffff";
 const TAGLINE = "Personal gastronómico,";
 const TAGLINE_ACENTO = "ya.";
 /** Proporción del PNG del isotipo. */
-const ISOTIPO_ALTO = OG_ISOTIPO.height / OG_ISOTIPO.width;
+const ISOTIPO_ALTO = OG_LOGOTIPO.height / OG_LOGOTIPO.width;
 
 export { OG_ALT, OG_SQUARE, OG_WIDE } from "./og";
 
@@ -39,14 +42,14 @@ export async function renderBrandImage(size: { width: number; height: number }) 
   const root = process.cwd();
   const [inter, isotipo] = await Promise.all([
     readFile(join(root, "assets/og/Inter-SemiBold.ttf")),
-    readFile(join(root, "assets/og/isotipo-blanco.png")),
+    readFile(join(root, "assets/og/logotipo-blanco.png")),
   ]);
   const isotipoSrc = `data:image/png;base64,${isotipo.toString("base64")}`;
 
   // Todo escala con el lado corto: el mismo diseño entra en 1200×1200 y en
   // 1200×630 sin tocar nada más.
   const u = Math.min(size.width, size.height) / 100;
-  const isotipoAncho = Math.round(u * (size.width === size.height ? 70 : 80));
+  const isotipoAncho = Math.round(u * (size.width === size.height ? 66 : 96));
 
   return new ImageResponse(
     (

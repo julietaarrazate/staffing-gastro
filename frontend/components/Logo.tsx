@@ -16,7 +16,7 @@
  * - `Logo` (default): el logotipo del diseñador (Juani Obregón, 2026-12-15):
  *   la palabra «oido» geométrica con el pin del mapa como punto de la «i»; el
  *   mismo de la landing y del ícono de la app (del 2026-12-14 al 15 fue el
- *   «oído» escrito a mano, que queda en los mails y en `/historia`). Es una
+ *   «oído» escrito a mano, que queda en `/historia`). Es una
  *   silueta (`public/logo-oido.svg`, los mismos trazos que
  *   `landing/pase/Isotipo.tsx`) teñida del color de la marca (`.marca-firma`
  *   en `globals.css`): tomate en la versión clara y blanco en la oscura. Sin

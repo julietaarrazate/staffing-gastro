@@ -19,6 +19,13 @@ export const OG_IMAGE_URL = "/og/oido.jpg";
  */
 export const OG_ISOTIPO = { width: 1200, height: 795 };
 /**
+ * Medidas del PNG del logotipo que va adentro de la miniatura desde el
+ * 2026-12-15 (`assets/og/logotipo-blanco.png`: el logotipo del diseñador en
+ * blanco, recortado a su caja; lo escribe `scripts/build-icono-app.py`).
+ * `OG_ISOTIPO` queda para la palabra escrita a mano, de archivo.
+ */
+export const OG_LOGOTIPO = { width: 1200, height: 484 };
+/**
  * Medidas del PNG del filete «cargado» (`assets/og/filete-oido.png`, lo
  * escribe `scripts/build-filete.mjs`). Fue la miniatura del 2026-11-18 al
  * 2026-11-29; queda de archivo y lo sigue cuidando `build-filete.test.ts`.
