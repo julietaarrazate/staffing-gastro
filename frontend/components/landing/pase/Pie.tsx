@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { PAGINAS_FIJAS } from "@/lib/paginas-publicas";
 import { REDES } from "@/lib/redes";
 import CompartirLanding from "../CompartirLanding";
 import { IconoRed } from "./iconos";
@@ -13,8 +12,8 @@ import Isotipo from "./Isotipo";
  * centrado (Julieta, 2026-12-13: «así se ve más prolijo»): el
  * isotipo, la marca con el rubro y la ciudad (lo que un buscador usa para
  * ubicar la página), las cuatro redes con el ícono real de cada una y, al
- * final, las páginas públicas (`lib/paginas-publicas.ts`), compartir y lo
- * legal. Las redes son las de `lib/redes.ts`, las
+ * final, compartir y lo legal (las páginas públicas pasaron al menú de arriba
+ * el 2026-12-15, a prueba). Las redes son las de `lib/redes.ts`, las
  * mismas de los datos estructurados; abren en otra pestaña y `rel="me"` dice
  * que la cuenta es de este sitio. Cada ícono mide 44 px para el dedo y lleva
  * el nombre de la red para el lector de pantalla.
@@ -51,18 +50,8 @@ export default function Pie() {
           </li>
         ))}
       </ul>
-      {/* Las páginas públicas (2026-12-13): le dan a Google las secciones que
-          puede mostrar debajo del resultado. Arriba de lo legal, un poco más
-          claras que él. */}
-      <nav aria-label="Sobre Oído" className="mx-auto mt-6 grid max-w-xs grid-cols-2 justify-items-center gap-x-2 text-sm font-semibold text-black sm:flex sm:max-w-none sm:flex-wrap sm:justify-center">
-        {PAGINAS_FIJAS.map((p) => (
-          <Link key={p.ruta} href={p.ruta} className={legal}>
-            {p.nombre}
-          </Link>
-        ))}
-      </nav>
       {/* «Compartir» es un botón sin clases propias (lo comparte con la landing guardada): se viste desde acá. */}
-      <nav aria-label="Pie" className={`mt-2 flex flex-wrap justify-center text-xs text-black sm:gap-x-2 sm:text-sm [&>button]:cursor-pointer ${DEL_BOTON}`}>
+      <nav aria-label="Pie" className={`mt-4 flex flex-wrap justify-center text-xs text-black sm:gap-x-2 sm:text-sm [&>button]:cursor-pointer ${DEL_BOTON}`}>
         <CompartirLanding />
         <Link href="/terminos" className={legal}>
           Términos y condiciones

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { cn } from "@/lib/cn";
+import { PAGINAS_FIJAS } from "@/lib/paginas-publicas";
 import { Cruz, Flecha, Menu } from "./iconos";
 import { PEDIR_LADO } from "./DosLados";
 import Isotipo from "./Isotipo";
@@ -223,28 +224,48 @@ export default function Encabezado() {
             abierto ? "lg:translate-x-0" : "lg:translate-x-full"
           )}
         >
-          <div className="flex flex-col gap-1">
-            {SECCIONES.map((s, i) => (
-              <a
-                key={s.nombre}
-                href={s.href}
-                onClick={(ev) => ir(s.href, ev)}
-                aria-current={activa === s.nombre ? "true" : undefined}
-                style={{ transitionDelay: `${abierto ? 120 + i * 60 : 0}ms` }}
-                className={cn(
-                  "flex items-center justify-between rounded-xl px-4 py-4 text-2xl font-semibold transition-[opacity,translate] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]",
-                  abierto ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0",
-                  activa === s.nombre ? "bg-white/10 text-white" : "text-white/75"
-                )}
-              >
-                {s.nombre}
-                {activa === s.nombre && <Flecha className="size-5" />}
-              </a>
-            ))}
+          <div className="flex flex-col">
+            <nav aria-label="Secciones" className="flex flex-col gap-1">
+              {SECCIONES.map((s, i) => (
+                <a
+                  key={s.nombre}
+                  href={s.href}
+                  onClick={(ev) => ir(s.href, ev)}
+                  aria-current={activa === s.nombre ? "true" : undefined}
+                  style={{ transitionDelay: `${abierto ? 120 + i * 60 : 0}ms` }}
+                  className={cn(
+                    "flex items-center justify-between rounded-xl px-4 py-4 text-2xl font-semibold transition-[opacity,translate] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]",
+                    abierto ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0",
+                    activa === s.nombre ? "bg-white/10 text-white" : "text-white/75"
+                  )}
+                >
+                  {s.nombre}
+                  {activa === s.nombre && <Flecha className="size-5" />}
+                </a>
+              ))}
+            </nav>
+            {/* Las páginas públicas (2026-12-15: antes iban en el pie): son links de verdad aunque el menú esté cerrado, para que Google las siga encontrando. */}
+            <nav
+              aria-label="Sobre Oído"
+              style={{ transitionDelay: `${abierto ? 120 + SECCIONES.length * 60 : 0}ms` }}
+              className={cn(
+                "mt-6 border-t border-white/15 px-4 pt-5 transition-[opacity,translate] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]",
+                abierto ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0"
+              )}
+            >
+              <p className="pase-letra-comanda text-xs uppercase tracking-[0.2em] text-white/50">Más sobre Oído</p>
+              <div className="mt-1 grid grid-cols-2 gap-x-4">
+                {PAGINAS_FIJAS.map((p) => (
+                  <Link key={p.ruta} href={p.ruta} className="inline-flex min-h-11 items-center text-base font-medium text-white/75 underline-offset-4 hover:text-white hover:underline">
+                    {p.nombre}
+                  </Link>
+                ))}
+              </div>
+            </nav>
           </div>
 
           <div
-            style={{ transitionDelay: `${abierto ? 120 + SECCIONES.length * 60 : 0}ms` }}
+            style={{ transitionDelay: `${abierto ? 180 + SECCIONES.length * 60 : 0}ms` }}
             className={cn(
               "flex flex-col gap-2 pt-8 transition-[opacity,translate] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]",
               abierto ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0"

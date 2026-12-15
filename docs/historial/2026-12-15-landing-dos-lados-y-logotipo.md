@@ -91,3 +91,12 @@ Pedido: Abril, con la referencia de Juani a la vista: el «oído» gigante no se
 
 - `Pie.tsx`: el gigante va de borde a borde y cortado más abajo (asoman el pin, el palo de la «d» y el arco de las letras); arriba, el logotipo chico, la frase, «© 2026 Oído · Todos los derechos reservados.» y las redes, en letra más chica. En el celular las seis páginas van en dos columnas parejas y lo legal en un renglón más chico.
 - 40 pruebas de la landing en verde en la sesión; mirado a 390 y 1440 px.
+
+## Las páginas públicas pasan del pie al menú (mismo día)
+
+Pedido: Abril: en el pie se veían poco estéticas; probar a tenerlas en el menú desplegable, siempre que Google las siga encontrando (la idea de Julieta del 2026-12-13, con la que está de acuerdo; dice que las dos están al tanto).
+
+- `Encabezado.tsx`: debajo de las cuatro secciones, un grupo más chico «Más sobre Oído» (`nav` «Sobre Oído») con las seis páginas de `PAGINAS_FIJAS`. Son links de verdad y están en el HTML aunque el menú esté cerrado: es lo que lee un buscador. Las secciones quedan en su propio `nav` «Secciones».
+- `Pie.tsx`: sin esas seis; quedan «Compartir», «Términos y condiciones» y «Privacidad».
+- **Para mirar antes de producción (Julieta):** tres nombres se repiten en el menú con destinos distintos («Cómo funciona», «Para trabajar» y «Precios» son una sección de la portada arriba y una página abajo). Y el PR 865 toca estas mismas páginas.
+- Pruebas: `e2e/landing.spec.ts` y `e2e/paginas-publicas.spec.ts` ajustadas (73 en verde en la sesión; la de páginas públicas comprueba que los links estén con el menú cerrado). Mirado a 390 y 1440 px.

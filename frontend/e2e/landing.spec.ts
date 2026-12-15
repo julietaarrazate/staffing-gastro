@@ -76,14 +76,17 @@ test("el menú del celular: las secciones, crear cuenta e iniciar sesión; Esc l
   await expect(abrir).toHaveAttribute("aria-expanded", "false");
   await abrir.click();
   const menu = page.getByRole("dialog", { name: "Menú" });
-  await expect(menu.getByRole("link")).toHaveText([
+  await expect(menu.getByRole("navigation", { name: "Secciones" }).getByRole("link")).toHaveText(["Cómo funciona", "Para trabajar", "Precios", "Preguntas"]);
+  // Debajo, más chicas, las páginas públicas (antes iban en el pie).
+  await expect(menu.getByRole("navigation", { name: "Sobre Oído" }).getByRole("link")).toHaveText([
     "Cómo funciona",
+    "Para locales",
     "Para trabajar",
     "Precios",
-    "Preguntas",
-    "Crear cuenta",
-    "Ingresar",
+    "Puestos",
+    "Buenos Aires",
   ]);
+  await expect(menu.getByRole("link", { name: "Crear cuenta" })).toBeVisible();
   // «Crear cuenta» abre el alta sin rol, que pregunta primero quién sos.
   await expect(menu.getByRole("link", { name: "Crear cuenta" })).toHaveAttribute("href", "/register");
   await expect(menu.getByRole("link", { name: "Ingresar" })).toHaveAttribute("href", "/login");
@@ -94,7 +97,7 @@ test("el menú del celular: las secciones, crear cuenta e iniciar sesión; Esc l
   await expect(abrir).toBeFocused();
   // Una sección del menú baja hasta ella y deja su nombre en la dirección.
   await abrir.click();
-  await menu.getByRole("link", { name: "Precios" }).click();
+  await menu.getByRole("navigation", { name: "Secciones" }).getByRole("link", { name: "Precios" }).click();
   await expect(page).toHaveURL(/#precios$/);
   await expect(page.getByRole("heading", { level: 2, name: "Precios" })).toBeInViewport();
   // Pasado el inicio, «Crear cuenta» queda a mano en el encabezado.
@@ -127,7 +130,7 @@ test("el encabezado: «Ingresar» y «Crear cuenta», sin repetir los botones de
   await expect(header.getByRole("link", { name: /Necesito personal|Quiero trabajar/ })).toHaveCount(0);
   // Las secciones van en el menú, igual que en el celular.
   await header.getByRole("button", { name: "Abrir menú" }).click();
-  await page.getByRole("dialog", { name: "Menú" }).getByRole("link", { name: "Para trabajar" }).click();
+  await page.getByRole("dialog", { name: "Menú" }).getByRole("navigation", { name: "Secciones" }).getByRole("link", { name: "Para trabajar" }).click();
   await expect(page).toHaveURL(/#trabajar$/);
   await expect(page.getByRole("heading", { level: 2, name: /Turnos cerca tuyo/ })).toBeInViewport();
   // El foco del teclado va a la sección, no se queda en el encabezado.
@@ -150,14 +153,17 @@ test("en la compu el menú entra por el costado: las secciones adentro, la pági
   const abrir = header.getByRole("button", { name: "Abrir menú" });
   await abrir.click();
   const menu = page.getByRole("dialog", { name: "Menú" });
-  await expect(menu.getByRole("link")).toHaveText([
+  await expect(menu.getByRole("navigation", { name: "Secciones" }).getByRole("link")).toHaveText(["Cómo funciona", "Para trabajar", "Precios", "Preguntas"]);
+  // Debajo, más chicas, las páginas públicas (antes iban en el pie).
+  await expect(menu.getByRole("navigation", { name: "Sobre Oído" }).getByRole("link")).toHaveText([
     "Cómo funciona",
+    "Para locales",
     "Para trabajar",
     "Precios",
-    "Preguntas",
-    "Crear cuenta",
-    "Ingresar",
+    "Puestos",
+    "Buenos Aires",
   ]);
+  await expect(menu.getByRole("link", { name: "Crear cuenta" })).toBeVisible();
   // Es un panel pegado al borde derecho, no la pantalla entera.
   const panel = menu.locator("> div");
   await expect.poll(async () => Math.round((await panel.boundingBox())!.x + (await panel.boundingBox())!.width)).toBe(1280);
