@@ -108,3 +108,10 @@ Pedido: Abril: unificar los nombres que se repetían en el menú, sin que las p�
 - `Encabezado.tsx`: «Más sobre Oído» muestra sólo las páginas que no se llaman igual que una sección (Para locales, Puestos, Buenos Aires). Resuelve el punto «para mirar» de la entrada anterior.
 - Las otras tres se enlazan desde su sección con un link discreto (`LeerMas` en `Botones.tsx`): «Cómo funciona, paso a paso» en `Camino.tsx`, «Más sobre trabajar con Oído» en `Turnos.tsx` y «Ver más sobre precios» en `Precios.tsx`. Los textos los propuso la sesión; Julieta puede querer otros.
 - Las seis páginas siguen enlazadas desde la portada sin abrir nada; `e2e/paginas-publicas.spec.ts` lo comprueba. 86 pruebas en verde en la sesión (landing, páginas públicas y SEO); mirado a 390 px.
+
+## Al final tampoco hay dos logotipos (mismo día)
+
+Pedido: Abril: al llegar al pie, el logotipo de la barra tiene que irse como al inicio, para que queden sólo el blanco y el gigante, como en la referencia del diseñador.
+
+- `Pie.tsx` marca su logotipo blanco con `data-pase-logo` y `Encabezado.tsx` guarda el suyo mientras cualquiera de los marcados esté a la vista (el grande del inicio o el del pie).
+- Prueba ampliada en `e2e/landing.spec.ts` (40 en verde en la sesión); mirado a 390 px.

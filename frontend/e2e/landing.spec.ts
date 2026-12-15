@@ -611,10 +611,13 @@ test("landing «Pase»: negra, con el título en tiza, el isotipo arriba y en el
   await page.goto("/");
   await expect(page.locator("[data-landing]")).toHaveAttribute("data-palette", "pase");
   // Al entrar hay un solo logotipo: el grande del inicio. El de la barra aparece cuando ese ya no se ve.
-  await expect(page.locator("[data-pase-logo]").getByRole("img", { name: "Oído" })).toBeVisible();
+  await expect(page.locator("[data-pase-logo]").first().getByRole("img", { name: "Oído" })).toBeVisible();
   await expect(page.locator("header").getByRole("img", { name: "Oído" })).toBeHidden();
   await page.locator("#precios").scrollIntoViewIfNeeded();
   await expect(page.locator("header").getByRole("img", { name: "Oído" })).toBeVisible();
+  // Al final pasa lo mismo: con el logotipo blanco del pie a la vista, la barra guarda el suyo.
+  await page.locator("[data-landing] footer [data-pase-logo]").scrollIntoViewIfNeeded();
+  await expect(page.locator("header").getByRole("img", { name: "Oído" })).toBeHidden();
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(page.locator("header").getByRole("img", { name: "Oído" })).toBeHidden();
   await expect(page.locator("[data-landing] footer").getByRole("img", { name: "Oído" })).toHaveCount(1);

@@ -49,7 +49,7 @@ export default function Encabezado() {
   const [abierto, setAbierto] = useState(false);
   const [zona, setZona] = useState<Zona>("oscuro");
   const [arriba, setArriba] = useState(true);
-  // Mientras se ve el logotipo grande del inicio, el de la barra se guarda: dos juntos sobraban (2026-12-15).
+  // Mientras se ve otro logotipo de la página (el grande del inicio o el blanco del pie), el de la barra se guarda: dos juntos sobraban (2026-12-15).
   const [logoGrande, setLogoGrande] = useState(true);
   const botonMenu = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -68,8 +68,13 @@ export default function Encabezado() {
       });
       setZona(((debajo as HTMLElement | null)?.dataset.nav as Zona | undefined) ?? "oscuro");
       setArriba(window.scrollY < 24);
-      const grande = document.querySelector<HTMLElement>("[data-pase-logo]");
-      setLogoGrande(!!grande && grande.getBoundingClientRect().bottom > 64);
+      // A la vista: debajo de la barra y antes del borde de abajo de la pantalla.
+      setLogoGrande(
+        [...document.querySelectorAll<HTMLElement>("[data-pase-logo]")].some((el) => {
+          const r = el.getBoundingClientRect();
+          return r.bottom > 64 && r.top < window.innerHeight;
+        })
+      );
       setActiva(SECCIONES.find((s) => s.href === `#${enMedio}`)?.nombre ?? null);
     };
     const pedir = () => {

@@ -25,7 +25,10 @@ const DEL_BOTON =
 export default function Pie() {
   return (
     <footer data-nav="tomate" data-pase-detras className="relative z-10 overflow-hidden bg-pase-tomate px-4 pt-16 text-center text-black sm:px-6 sm:pt-20 lg:px-10">
-      <Isotipo color="#fff" className="mx-auto h-auto w-24" />
+      {/* Mientras este se ve, el encabezado guarda el suyo (`data-pase-logo`), igual que al inicio. */}
+      <div data-pase-logo className="mx-auto w-24">
+        <Isotipo color="#fff" className="h-auto w-full" />
+      </div>
       <p className="mt-6 text-sm sm:text-base">Personal gastronómico en Buenos Aires</p>
       <p className="mt-4 text-sm leading-snug sm:text-base">
         © 2026 Oído
