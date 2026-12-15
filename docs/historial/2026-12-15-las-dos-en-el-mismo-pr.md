@@ -1,4 +1,4 @@
-# Las dos en el mismo PR: cada sesión ve lo que subió la otra (#PR)
+# Las dos en el mismo PR: cada sesión ve lo que subió la otra (#868)
 
 **Pedido:** Julieta, para trabajar ella desde su cuenta y Abril desde la suya en el mismo borrador (la prueba de la landing, #866).
 
