@@ -28,9 +28,7 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- Julieta · páginas públicas (cómo funciona, locales, trabajar, precios, puestos) · #840
-- Julieta · pieza 3D «Falta uno» (borrador) · #768
-- Julieta · video «Viernes, salón lleno», versión bodegón (borrador viejo: ¿se cierra?) · #450
+- (Nada abierto.)
 
 ---
 

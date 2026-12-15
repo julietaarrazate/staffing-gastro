@@ -1023,9 +1023,11 @@ servidor con un solo `h1`).
     ([historial](../historial/2026-12-11-resultado-de-google-portada.md)).
     Después del deploy, Julieta pide de nuevo la indexación de la portada
     en Search Console.
-  - [ ] Páginas públicas: cómo funciona, puestos (una por puesto), para
+  - [x] Páginas públicas: cómo funciona, puestos (una por puesto), para
     comercios, para trabajar, precios y Buenos Aires; enlazadas desde el pie
-    y en el mapa del sitio. Textos con el ok de Julieta antes de publicar.
+    y en el mapa del sitio. Textos aprobados por Julieta el 2026-12-13
+    ([historial](../historial/2026-12-13-paginas-publicas.md)). Después del
+    deploy, Julieta manda de nuevo el mapa del sitio en Search Console.
   - [x] «Bachero» y nueve puestos más sumados a la app (de 10 a 20), con
     un aviso «Sumamos puestos nuevos» que sale solo con el deploy
     ([historial](../historial/2026-12-11-puestos-nuevos.md)). Las páginas

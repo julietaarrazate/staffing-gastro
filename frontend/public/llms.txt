@@ -26,7 +26,12 @@ Oído es una plataforma de intermediación. No es empleador ni parte de la relac
 ## Páginas
 
 - [Inicio, cómo funciona y preguntas frecuentes](https://www.oido.com.ar/)
-- [Planes para comercios](https://www.oido.com.ar/#precios)
+- [Qué es Oído y cómo funciona](https://www.oido.com.ar/como-funciona)
+- [Para locales gastronómicos](https://www.oido.com.ar/para-comercios)
+- [Para quienes trabajan en gastronomía](https://www.oido.com.ar/para-trabajar)
+- [Precios](https://www.oido.com.ar/precios)
+- [Puestos que se pueden pedir, con una página por puesto](https://www.oido.com.ar/puestos)
+- [Oído en la Ciudad de Buenos Aires](https://www.oido.com.ar/buenos-aires)
 - [Crear cuenta](https://www.oido.com.ar/register)
 - [Términos y Condiciones](https://www.oido.com.ar/terminos)
 - [Política de Privacidad](https://www.oido.com.ar/privacidad)
