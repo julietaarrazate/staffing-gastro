@@ -2,8 +2,8 @@
 
 import PrecargaIngreso from "../PrecargaIngreso";
 import Apertura from "./Apertura";
-import Camino from "./Camino";
 import Cierre from "./Cierre";
+import DosLados from "./DosLados";
 import Encabezado from "./Encabezado";
 import Fondo from "./Fondo";
 import Inicio from "./Inicio";
@@ -11,7 +11,6 @@ import { LETRAS_PASE } from "./letras";
 import Pie from "./Pie";
 import Precios from "./Precios";
 import Preguntas from "./Preguntas";
-import Turnos from "./Turnos";
 import { useBarraDelCelular } from "./useBarraDelCelular";
 
 /**
@@ -21,9 +20,10 @@ import { useBarraDelCelular } from "./useBarraDelCelular";
  * revisada») y reemplaza en «/» a la azul «tinta», que queda entera en
  * `../LandingCorta.tsx`; cuál se ve lo dice `../vigente.ts`.
  *
- * El recorrido: la apertura, el inicio con la comanda que se imprime, el
- * plano del barrio donde se elige entre quienes se postularon, los turnos
- * para quien trabaja, los precios, las preguntas, el cierre y el pie.
+ * El recorrido: la apertura, el inicio con la comanda que se imprime, los
+ * dos lados de Oído con su interruptor (el plano del barrio donde el local
+ * elige entre quienes se postularon y el plano donde quien trabaja elige su
+ * turno), los precios, las preguntas, el cierre y el pie.
  *
  * El contenido sale entero en el HTML del servidor y se ve sin JavaScript;
  * las animaciones arrancan en el navegador y se apagan con «reducir
@@ -52,8 +52,7 @@ export default function LandingPase() {
       <Encabezado />
       <div id="contenido" data-pase-detras>
         <Inicio />
-        <Camino />
-        <Turnos />
+        <DosLados />
         <Precios />
         <Preguntas />
       </div>

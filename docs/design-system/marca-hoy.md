@@ -14,6 +14,13 @@
 > `isotipo-oi*` son los íconos anteriores, de archivo), más el manual en
 > PDF para el diseñador (`oido-manual-de-marca.pdf`, todavía con el «oí»).
 
+> **2026-12-15:** el logotipo es el del diseñador (Juani Obregón): la palabra
+> «oido» geométrica con el pin del mapa como punto de la «i». Va en la
+> landing, el ícono de la app y, por `components/Logo.tsx`, en toda la app.
+> Originales en `docs/design-system/marca/logotipo-2026-12/`. El «oído»
+> escrito a mano del que hablan las notas de abajo queda en los mails, la
+> miniatura para compartir y `/historia`.
+
 > **2026-12-13:** la **landing** pasa a la paleta «tinta» (azul tinta,
 > blanco de mármol, tomate, azul lapicera, el isotipo escrito a mano y
 > Archivo para el texto): [ADR-0036](../adr/ADR-0036-landing-paleta-tinta.md).

@@ -1,29 +1,31 @@
 /**
  * Marca Oído (ver docs/design-system/marca-hoy.md):
  *
- * - `LogoGlyph`: la silueta de un color del isotipo (la palabra «oído»
- *   geométrica con su cinta, `public/logo-figure.svg`), sin fondo, teñida del
- *   color pedido con una máscara CSS. La usan EmptyState, OidoLoader y los
- *   avisos de página. De menos de 24 px va la «o» sola con su cinta
- *   (`public/logo-o.svg`). Desde el 2026-11-29; antes fue el pinche con la
- *   comanda y, hasta el 2026-11-17, la mano ahuecada sobre la oreja.
+ * - `LogoGlyph`: la silueta de un color del logotipo (`public/logo-oido.svg`),
+ *   sin fondo, teñida del color pedido con una máscara CSS. La usan
+ *   EmptyState, OidoLoader y los avisos de página. Desde el 2026-12-15 es el
+ *   logotipo del diseñador; antes, la palabra geométrica con su cinta
+ *   (`public/logo-figure.svg`). De menos de 24 px la palabra no se lee: sigue
+ *   la «o» sola con su cinta (`public/logo-o.svg`), hasta tener un símbolo
+ *   del logotipo nuevo.
  * - `LogoMark`: el ícono chico (la «o» con su cinta sobre el cielo,
  *   `public/logo-mark-chico.svg`). El ícono grande, con la palabra entera
  *   (`public/logo-mark.svg`), es el de la app en el celular
  *   (`scripts/build-icons.mjs`). Los vectores los escribe
  *   `scripts/build-isotipo-oido.py`.
- * - `Logo` (default): el «oído» escrito a mano, con el pin en lugar del punto
- *   de la «í»: el mismo de la landing, las pantallas de acceso, los mails y el
- *   ícono de la app (desde el 2026-12-14; antes, la palabra en Shrikhand). Es
- *   una silueta (`public/landing/isotipo-crema.webp`) teñida del color de la
- *   marca (`.marca-firma` en `globals.css`): tomate en la versión clara y
- *   blanco en la oscura, sobre la franja negra o sobre la barra blanca. Sin la
- *   palabra, el ícono chico.
+ * - `Logo` (default): el logotipo del diseñador (Juani Obregón, 2026-12-15):
+ *   la palabra «oido» geométrica con el pin del mapa como punto de la «i»; el
+ *   mismo de la landing y del ícono de la app (del 2026-12-14 al 15 fue el
+ *   «oído» escrito a mano, que queda en los mails y en `/historia`). Es una
+ *   silueta (`public/logo-oido.svg`, los mismos trazos que
+ *   `landing/pase/Isotipo.tsx`) teñida del color de la marca (`.marca-firma`
+ *   en `globals.css`): tomate en la versión clara y blanco en la oscura. Sin
+ *   la palabra, el ícono chico.
  */
 export function LogoGlyph({ size = 28, color = "#fff" }: { size?: number; color?: string }) {
   // Por debajo de 24 px la palabra entera no se lee: va la «o» sola con su cinta.
   const chica = size < 24;
-  const mascara = `url(${chica ? "/logo-o.svg" : "/logo-figure.svg"})`;
+  const mascara = `url(${chica ? "/logo-o.svg" : "/logo-oido.svg"})`;
   // La palabra es apaisada (`logo-figure.svg` va recortado a ella, casi el
   // doble de ancha que alta): su caja es más ancha que alta, para que no quede
   // chiquita adentro de un cuadrado.
@@ -55,8 +57,8 @@ export function LogoMark({ size = 28 }: { size?: number }) {
   return <img src="/logo-mark-chico.svg" width={size} height={size} alt="Oído" />;
 }
 
-/** La silueta del «oído» escrito a mano (600 × 393). */
-const FIRMA = "url(/landing/isotipo-crema.webp) center / contain no-repeat";
+/** La silueta del logotipo (720 × 290,25). */
+const FIRMA = "url(/logo-oido.svg) center / contain no-repeat";
 
 export default function Logo({
   size = 28,
@@ -66,20 +68,17 @@ export default function Logo({
   withWordmark?: boolean;
 }) {
   if (!withWordmark) return <LogoMark size={size} />;
-  // La firma es más alta que ancha comparada con la palabra de antes: se
-  // dibuja a 1,45 veces `size` para que se lea, y los márgenes negativos dejan
-  // su caja en `size`, así la barra y el cielo no cambian de alto.
-  const alto = Math.round(size * 1.45);
-  const sobra = (alto - size) / 2;
+  // Al alto pedido, sin agrandar: el logotipo es apaisado (2,48 a 1) y más
+  // alto ya no entra en la barra de la tablet junto a la navegación
+  // (`e2e/header-tablet.spec.ts`).
   return (
     <span
       role="img"
       aria-label="Oído"
       className="marca-firma inline-block flex-none align-middle"
       style={{
-        height: alto,
-        aspectRatio: "600 / 393",
-        marginBlock: -sobra,
+        height: size,
+        aspectRatio: "720 / 290.25",
         backgroundColor: "currentColor",
         mask: FIRMA,
         WebkitMask: FIRMA,
