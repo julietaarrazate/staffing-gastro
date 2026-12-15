@@ -36,5 +36,13 @@ abrimos barrio por barrio en la Ciudad de Buenos Aires.
 botón de cada página, datos estructurados, 404, enlaces, pie, sin scroll a
 390 px en los dos temas).
 
+**Actualización del 2026-12-15 (pedido: Julieta):** la rama se puso al día con
+`main`, que trajo la estética «Pase» del adentro (ADR-0039); las páginas la
+toman solas. En la compu, encabezado y hoja pasan a una columna centrada de
+52rem, y en la versión clara la hoja es una tarjeta blanca con filete (antes el
+papel era del mismo gris que el fondo y el texto quedaba en media pantalla).
+Regla en `globals.css`, bloque de `.publica-hoja`. Se sube por un PR nuevo
+desde la rama de la sesión, que reemplaza al #840.
+
 **Queda abierto:** Julieta manda de nuevo el mapa del sitio y pide la
 indexación de la portada en Search Console.

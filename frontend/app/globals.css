@@ -11108,4 +11108,21 @@ main:has(.acceso-pase) {
   :root .publica-hoja {
     margin-top: 0;
   }
+  /* En la compu, encabezado y hoja van en una columna centrada de lectura
+     (no pegados a la izquierda con media pantalla vacía), y en la versión
+     clara la hoja es una tarjeta blanca con filete, porque el papel de la
+     hoja es el mismo gris que el fondo y no se veía (2026-12-15). */
+  :root .publica-raiz .cielo-compu,
+  :root .publica-raiz .publica-hoja {
+    width: 100%;
+    max-width: 52rem;
+    margin-inline: auto;
+  }
+  :root .publica-raiz .publica-cuerpo {
+    max-width: none;
+  }
+  :root:not([data-theme="dark"]) .publica-raiz .publica-hoja {
+    background: var(--color-card);
+    box-shadow: 0 0 0 1px var(--color-line);
+  }
 }

@@ -32,7 +32,7 @@ export default function PaginaPublica({
   const otras = PAGINAS_FIJAS.filter((p) => p.ruta !== pagina.ruta);
 
   return (
-    <div className="estilo-suave pagina-compu pantalla-compu lienzo-compu mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))]">
+    <div className="publica-raiz estilo-suave pagina-compu pantalla-compu lienzo-compu mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))]">
       <script
         type="application/ld+json"
         // `jsonLd` escapa `<` para que un texto nunca pueda cerrar el <script>.
