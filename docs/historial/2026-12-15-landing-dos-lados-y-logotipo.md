@@ -76,3 +76,11 @@ Pedido: Abril, después de ver el logotipo nuevo sobre tomate en blanco y en neg
 - `scripts/build-icono-app.py` arma los cinco íconos (`icon-192`, `icon-512`, `icon-maskable-512`, `apple-icon`, `favicon.ico`) con el logotipo del diseñador en blanco sobre el mismo tomate `#b8321c`. La forma sale de `assets/og/logotipo-2026-12.png` (su `positivo.svg` pasado a PNG sin el recorte de abajo). La miniatura al compartir y los mails siguen con la palabra manuscrita: el script los vuelve a escribir idénticos.
 - `ICONO_V` pasa a `?v=2026-12-15` para que los navegadores pidan el ícono nuevo.
 - A 16 px (la pestaña) la palabra entera queda borrosa; avisado a Abril, sin resolver.
+
+## La pastilla en lugar del interruptor, y la cinta en los dos lados (mismo día)
+
+Pedido: Abril, comparando con el selector «Lista | Mapa» de otra app: probar una pastilla de dos mitades, y que la cinta de puestos pase también del lado del local para que los dos mapas se parezcan.
+
+- `DosLados.tsx`: el interruptor pasa a ser una pastilla con «Necesito personal» y «Quiero trabajar» adentro (`[data-pase-pastilla]`, dos botones con `aria-pressed`); la elegida va rellena, tomate sobre el papel y blanca sobre el tomate, y el relleno se desliza. En el celular las palabras ya no se parten en dos renglones.
+- La cinta pasa a ser una pieza (`Cinta` en `Plano.tsx`) que usan los dos lados: gris sobre el papel, oscura sobre el tomate.
+- Pruebas de `e2e/landing.spec.ts` ajustadas (40 en verde en la sesión); mirado a 390 y 1440 px en los dos lados.

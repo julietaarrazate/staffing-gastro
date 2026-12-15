@@ -4,9 +4,9 @@ import { useState } from "react";
 import { cn } from "@/lib/cn";
 import Reveal from "../Reveal";
 import { QuieroTrabajar } from "./Botones";
-import { PUESTOS, TURNOS, distancia } from "./datos";
+import { TURNOS, distancia } from "./datos";
 import { Tilde } from "./iconos";
-import { MarcaLocal, MarcaPersona, Plano, claseLado, en, enCuadras, pos, posRotulo, tramo, useCaminata, type P } from "./Plano";
+import { Cinta, MarcaLocal, MarcaPersona, Plano, claseLado, en, enCuadras, pos, posRotulo, tramo, useCaminata, type P } from "./Plano";
 
 const VOS = en(2, 4);
 // Por dónde vas a cada local (en el orden de TURNOS): salís de tu esquina y caminás por las calles.
@@ -48,20 +48,7 @@ export default function Turnos({ activo = true, oculto = false }: { activo?: boo
       inert={oculto}
       className={cn(claseLado(oculto), "bg-pase-tomate")}
     >
-      {/* La cinta de puestos que pasa de costado, de adorno, como en la sección original. */}
-      <div aria-hidden className="-mx-4 mb-8 overflow-hidden sm:-mx-6 sm:mb-10 lg:-mx-10">
-        <div className="pase-cinta pase-tiza flex w-max select-none text-6xl leading-none text-black/15 sm:text-8xl">
-          {[0, 1].map((k) => (
-            <span key={k} className="flex shrink-0">
-              {PUESTOS.map((x) => (
-                <span key={x} className="px-6">
-                  {x} /
-                </span>
-              ))}
-            </span>
-          ))}
-        </div>
-      </div>
+      <Cinta tono="tomate" />
 
       <div className="mx-auto max-w-7xl">
         <Reveal className="flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between">

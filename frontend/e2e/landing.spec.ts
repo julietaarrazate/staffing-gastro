@@ -272,21 +272,25 @@ test("el plano: se postulan cuatro, elegís a quien quieras y viene para tu bar"
   await expect(como.locator('.pase-plano [data-marca="persona"]')).toHaveCount(4);
 });
 
-test("los dos lados: el interruptor cambia entre «Necesito personal» y «Quiero trabajar», con otro fondo y otro plano", async ({ page }) => {
+test("los dos lados: la pastilla cambia entre «Necesito personal» y «Quiero trabajar», con otro fondo y otro plano", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await sinSesion(page);
   await page.goto("/");
   const lados = page.locator("[data-pase-lados]");
-  const interruptor = lados.getByRole("switch", { name: "Ver el lado de quien quiere trabajar" });
-  await interruptor.scrollIntoViewIfNeeded();
+  const pastilla = lados.locator("[data-pase-pastilla]");
+  const local = pastilla.getByRole("button", { name: "Necesito personal" });
+  const trabajo = pastilla.getByRole("button", { name: "Quiero trabajar" });
+  await pastilla.scrollIntoViewIfNeeded();
   // Arranca del lado del local, sobre el papel.
-  await expect(interruptor).toHaveAttribute("aria-checked", "false");
+  await expect(local).toHaveAttribute("aria-pressed", "true");
+  await expect(trabajo).toHaveAttribute("aria-pressed", "false");
   await expect(lados).toHaveCSS("background-color", "rgb(232, 229, 233)");
   await expect(page.locator("#como")).toBeVisible();
   await expect(page.locator("#trabajar")).toBeHidden();
   // Del otro lado: el tomate, el plano con los tres locales y vos, y los turnos.
-  await interruptor.click();
-  await expect(interruptor).toHaveAttribute("aria-checked", "true");
+  await trabajo.click();
+  await expect(trabajo).toHaveAttribute("aria-pressed", "true");
+  await expect(local).toHaveAttribute("aria-pressed", "false");
   await expect(lados).toHaveCSS("background-color", "rgb(214, 59, 34)");
   const trabajar = page.locator("#trabajar");
   await expect(trabajar).toBeVisible();
@@ -300,8 +304,8 @@ test("los dos lados: el interruptor cambia entre «Necesito personal» y «Quier
   await expect(trabajar.getByRole("button", { name: "Te eligieron en El Remanso" })).toHaveText("Te eligieron");
   await expect(trabajar.getByRole("img", { name: "Plano del barrio: te eligieron en El Remanso y vas caminando" })).toBeVisible();
   await expect(trabajar).not.toContainText(/\d min|\d{2}:\d{2}/);
-  // Los rótulos también cambian de lado.
-  await lados.getByRole("button", { name: "Necesito personal" }).click();
+  // Y de vuelta.
+  await local.click();
   await expect(page.locator("#como")).toBeVisible();
   await expect(trabajar).toBeHidden();
 });
@@ -317,10 +321,11 @@ test("los dos lados: el bloque mide lo que mide el lado que se ve, sin hueco ant
       return Math.round(precios.getBoundingClientRect().top - s.getBoundingClientRect().bottom);
     }, lado);
   await expect.poll(() => hueco("#como")).toBeLessThanOrEqual(1);
-  await page.getByRole("switch").click();
+  await page.locator("[data-pase-pastilla]").getByRole("button", { name: "Quiero trabajar" }).click();
   await expect.poll(() => hueco("#trabajar")).toBeLessThanOrEqual(1);
-  // La cinta de puestos volvió al lado tomate, de adorno.
+  // La cinta de puestos pasa arriba de los dos lados, de adorno.
   await expect(page.locator("#trabajar .pase-cinta")).toHaveCount(1);
+  await expect(page.locator("#como .pase-cinta")).toHaveCount(1);
 });
 
 test("/#trabajar abre el lado de quien trabaja", async ({ page }) => {
@@ -328,7 +333,7 @@ test("/#trabajar abre el lado de quien trabaja", async ({ page }) => {
   await page.goto("/#trabajar");
   await expect(page.locator("#trabajar")).toBeVisible();
   await expect(page.locator("#como")).toBeHidden();
-  await expect(page.locator("[data-pase-lados]").getByRole("switch")).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator("[data-pase-pastilla]").getByRole("button", { name: "Quiero trabajar" })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("las preguntas frecuentes también van como datos estructurados", async ({ page }) => {
@@ -778,7 +783,7 @@ test.describe("sin JavaScript", () => {
     // Los dos lados van uno debajo del otro, los dos a la vista y sin interruptor.
     await expect(page.locator("#como")).toBeVisible();
     await expect(page.locator("#trabajar")).toBeVisible();
-    await expect(page.getByRole("switch")).toHaveCount(0);
+    await expect(page.locator("[data-pase-pastilla]")).toBeHidden();
     // Las preguntas se abren igual (details/summary) y nada espera su entrada.
     await expect(page.locator("#preguntas summary")).toHaveCount(7);
     await page.getByText("¿Cómo le pago a quien trabaja?").click();

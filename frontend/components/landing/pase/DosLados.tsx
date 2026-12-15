@@ -13,7 +13,8 @@ const DE_ANCLA: Record<string, Lado> = { "#como": "local", "#trabajar": "trabajo
 /**
  * El corazón de la landing (prueba del 2026-12-15, a pedido del diseñador):
  * las dos cosas que hace Oído, juntas y con la misma jerarquía. Arriba, un
- * interruptor «Necesito personal ⟷ Quiero trabajar»; al cambiarlo cambian el
+ * pastilla de dos mitades, «Necesito personal | Quiero trabajar» (primero fue un
+ * interruptor; Abril prefirió la pastilla, con las palabras adentro); al cambiarlo cambian el
  * color de fondo (papel o tomate) y lo que se ve: el plano con las personas
  * que vienen a tu local (`Camino`) o el plano con los locales adonde podés ir
  * (`Turnos`).
@@ -59,9 +60,8 @@ export default function DosLados() {
     ro.observe(visto);
     return () => ro.disconnect();
   }, [listo, trabajo]);
-  const sobre = trabajo ? "text-white" : "text-pase-boton";
-  const apagado = trabajo ? "text-white/75" : "text-black/60";
-  const rotulo = "inline-flex min-h-11 cursor-pointer items-center px-1 text-base font-bold leading-tight transition-colors duration-300 sm:text-lg";
+  // La pastilla de dos mitades: la elegida va rellena (tomate sobre el papel, blanca sobre el tomate) y el relleno se desliza.
+  const mitad = "relative z-10 flex min-h-11 cursor-pointer items-center justify-center rounded-full px-3 text-center text-sm font-bold leading-tight transition-colors duration-300 sm:px-6 sm:text-base";
 
   return (
     <div
@@ -70,30 +70,26 @@ export default function DosLados() {
       className={cn("relative z-10 w-full transition-colors duration-500 motion-reduce:transition-none", trabajo ? "bg-pase-tomate" : "bg-pase-claro")}
     >
       <div className={cn("justify-center px-4 pt-16 sm:pt-20", listo ? "flex" : "hidden")}>
-        <div role="group" aria-label="¿Qué querés ver?" className="flex items-center gap-3 sm:gap-4">
-          <button type="button" aria-pressed={!trabajo} onClick={() => setLado("local")} className={cn(rotulo, "text-right", trabajo ? apagado : sobre)}>
+        <div
+          role="group"
+          aria-label="¿Qué querés ver?"
+          data-pase-pastilla
+          className={cn(
+            "relative grid w-full max-w-sm grid-cols-2 rounded-full p-1 transition-colors duration-300",
+            trabajo ? "bg-black/20 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.35)]" : "bg-black/[0.07] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.12)]"
+          )}
+        >
+          <span
+            aria-hidden
+            className={cn(
+              "absolute bottom-1 left-1 top-1 w-[calc(50%-0.25rem)] rounded-full transition-[translate,background-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
+              trabajo ? "translate-x-full bg-white" : "bg-pase-boton"
+            )}
+          />
+          <button type="button" aria-pressed={!trabajo} onClick={() => setLado("local")} className={cn(mitad, "text-white")}>
             Necesito personal
           </button>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={trabajo}
-            aria-label="Ver el lado de quien quiere trabajar"
-            onClick={() => setLado(trabajo ? "local" : "trabajo")}
-            className={cn(
-              "relative h-11 w-[4.75rem] shrink-0 cursor-pointer rounded-full transition-colors duration-300",
-              trabajo ? "bg-white/25 shadow-[inset_0_0_0_2px_#fff]" : "bg-pase-boton/15 shadow-[inset_0_0_0_2px_var(--color-pase-boton)]"
-            )}
-          >
-            <span
-              aria-hidden
-              className={cn(
-                "absolute left-1.5 top-1.5 size-8 rounded-full transition-[translate,background-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
-                trabajo ? "translate-x-8 bg-white" : "bg-pase-boton"
-              )}
-            />
-          </button>
-          <button type="button" aria-pressed={trabajo} onClick={() => setLado("trabajo")} className={cn(rotulo, trabajo ? sobre : apagado)}>
+          <button type="button" aria-pressed={trabajo} onClick={() => setLado("trabajo")} className={cn(mitad, trabajo ? "text-black" : "text-black/70")}>
             Quiero trabajar
           </button>
         </div>
