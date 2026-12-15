@@ -9,8 +9,12 @@ type OpenGraph = NonNullable<Metadata["openGraph"]>;
 export const OG_ALT = "oído — Personal gastronómico, ya.";
 export const OG_SQUARE = { width: 1200, height: 1200 };
 export const OG_WIDE = { width: 1200, height: 630 };
-/** La versión cuadrada en JPEG (`app/og/oido.jpg/route.ts`). */
-export const OG_IMAGE_URL = "/og/oido.jpg";
+/**
+ * La versión cuadrada en JPEG (`app/og/oido.jpg/route.ts`). Lleva la fecha del
+ * dibujo: WhatsApp y las redes guardan la miniatura por dirección, y sin
+ * cambiarla siguen mostrando la anterior. Cambiarla cuando cambie el dibujo.
+ */
+export const OG_IMAGE_URL = "/og/oido.jpg?v=2026-12-15";
 /**
  * Medidas del PNG del isotipo que va adentro de la miniatura desde el
  * 2026-12-13 (`assets/og/isotipo-blanco.png`: la palabra «oído» escrita a
