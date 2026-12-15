@@ -27,6 +27,7 @@ Julieta y Abril trabajan en este repo **desde cuentas distintas y a la vez**; en
 4. **Rama al día antes de subir y antes de mergear:** `git fetch origin main && git merge origin/main` (sin rebase ni force-push).
 5. **Después de cada merge**, mirá los otros PRs abiertos y decile a quien te habla cuáles quedaron atrás o en conflicto.
 6. **PRs cortos.** Un PR se mergea o se cierra en pocos días; un borrador con más de una semana sin tocar se actualiza o se cierra (preguntando a quien lo abrió).
+7. **Las dos en el mismo PR** (lo dice su línea en «Quién está en qué»): la sesión trabaja en la rama de ese PR, no en la que le da la nube (`git worktree add ../staffya-<tema> <rama-del-PR>`). `git pull --no-rebase origin <rama-del-PR>` al empezar y antes de cada subida; subidas chicas y seguidas; cada entrada de bitácora dice de quién es el pedido. Si el pull trae conflicto en algo que tocó la otra, frená y preguntá.
 
 ## Protocolo de sesión (obligatorio)
 
