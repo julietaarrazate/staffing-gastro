@@ -69,16 +69,15 @@ test("arriba de todo dice qué es y para quién, con los dos caminos al alta", a
   await expect(header.getByRole("link", { name: "Ingresar" })).toHaveAttribute("href", "/login");
 });
 
-test("el menú del celular: las secciones, crear cuenta e iniciar sesión; Esc lo cierra", async ({ page }) => {
+test("el menú del celular: las seis páginas públicas, crear cuenta e iniciar sesión; Esc lo cierra", async ({ page }) => {
   await sinSesion(page);
   await page.goto("/");
   const abrir = page.getByRole("button", { name: "Abrir menú" });
   await expect(abrir).toHaveAttribute("aria-expanded", "false");
   await abrir.click();
   const menu = page.getByRole("dialog", { name: "Menú" });
-  await expect(menu.getByRole("navigation", { name: "Secciones" }).getByRole("link")).toHaveText(["Cómo funciona", "Para trabajar", "Precios", "Preguntas"]);
-  // Debajo, más chicas, las páginas públicas que no se llaman igual que una sección.
-  await expect(menu.getByRole("navigation", { name: "Sobre Oído" }).getByRole("link")).toHaveText(["Para locales", "Puestos", "Buenos Aires"]);
+  // El menú lleva a las seis páginas públicas, no a las secciones de la portada.
+  await expect(menu.getByRole("navigation").getByRole("link")).toHaveText(["Cómo funciona", "Para locales", "Para trabajar", "Precios", "Puestos", "Buenos Aires"]);
   await expect(menu.getByRole("link", { name: "Crear cuenta" })).toBeVisible();
   // «Crear cuenta» abre el alta sin rol, que pregunta primero quién sos.
   await expect(menu.getByRole("link", { name: "Crear cuenta" })).toHaveAttribute("href", "/register");
@@ -88,11 +87,9 @@ test("el menú del celular: las secciones, crear cuenta e iniciar sesión; Esc l
   await page.keyboard.press("Escape");
   await expect(page.locator("#contenido")).not.toHaveAttribute("inert", "");
   await expect(abrir).toBeFocused();
-  // Una sección del menú baja hasta ella y deja su nombre en la dirección.
-  await abrir.click();
-  await menu.getByRole("navigation", { name: "Secciones" }).getByRole("link", { name: "Precios" }).click();
-  await expect(page).toHaveURL(/#precios$/);
-  await expect(page.getByRole("heading", { level: 2, name: "Precios" })).toBeInViewport();
+  // Un link del menú lleva a su página.
+  await expect(menu.getByRole("navigation").getByRole("link", { name: "Precios" })).toHaveAttribute("href", "/precios");
+  await page.locator("#precios").scrollIntoViewIfNeeded();
   // Pasado el inicio, «Crear cuenta» queda a mano en el encabezado.
   await expect(page.locator("header").getByRole("link", { name: "Crear cuenta" })).toHaveAttribute("href", "/register");
 });
@@ -121,13 +118,9 @@ test("el encabezado: «Ingresar» y «Crear cuenta», sin repetir los botones de
   await expect(crear).toHaveAttribute("href", "/register");
   await expect(crear).toHaveCSS("background-color", "rgb(184, 50, 28)");
   await expect(header.getByRole("link", { name: /Necesito personal|Quiero trabajar/ })).toHaveCount(0);
-  // Las secciones van en el menú, igual que en el celular.
-  await header.getByRole("button", { name: "Abrir menú" }).click();
-  await page.getByRole("dialog", { name: "Menú" }).getByRole("navigation", { name: "Secciones" }).getByRole("link", { name: "Para trabajar" }).click();
-  await expect(page).toHaveURL(/#trabajar$/);
-  await expect(page.getByRole("heading", { level: 2, name: /Turnos cerca tuyo/ })).toBeInViewport();
-  // El foco del teclado va a la sección, no se queda en el encabezado.
-  await expect(page.locator("#trabajar")).toBeFocused();
+  await page.getByRole("button", { name: "Quiero trabajar" }).click();
+  await page.locator("#trabajar").scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollTo(0, document.querySelector("#trabajar")!.getBoundingClientRect().top + window.scrollY));
   // Sobre la franja tomate «Crear cuenta» pasa a blanco para no perderse.
   await expect(crear).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await expect(page.locator("#trabajar").getByRole("link", { name: "Quiero trabajar" })).toHaveAttribute(
@@ -136,7 +129,7 @@ test("el encabezado: «Ingresar» y «Crear cuenta», sin repetir los botones de
   );
 });
 
-test("en la compu el menú entra por el costado: las secciones adentro, la página atrás y el velo lo cierra", async ({ page }) => {
+test("en la compu el menú entra por el costado: las páginas adentro, la página atrás y el velo lo cierra", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await sinSesion(page);
   await page.goto("/");
@@ -146,9 +139,8 @@ test("en la compu el menú entra por el costado: las secciones adentro, la pági
   const abrir = header.getByRole("button", { name: "Abrir menú" });
   await abrir.click();
   const menu = page.getByRole("dialog", { name: "Menú" });
-  await expect(menu.getByRole("navigation", { name: "Secciones" }).getByRole("link")).toHaveText(["Cómo funciona", "Para trabajar", "Precios", "Preguntas"]);
-  // Debajo, más chicas, las páginas públicas que no se llaman igual que una sección.
-  await expect(menu.getByRole("navigation", { name: "Sobre Oído" }).getByRole("link")).toHaveText(["Para locales", "Puestos", "Buenos Aires"]);
+  // El menú lleva a las seis páginas públicas, no a las secciones de la portada.
+  await expect(menu.getByRole("navigation").getByRole("link")).toHaveText(["Cómo funciona", "Para locales", "Para trabajar", "Precios", "Puestos", "Buenos Aires"]);
   await expect(menu.getByRole("link", { name: "Crear cuenta" })).toBeVisible();
   // Es un panel pegado al borde derecho, no la pantalla entera.
   const panel = menu.locator("> div");
@@ -403,9 +395,8 @@ test("los precios no muestran montos: dos tarjetas, una por público, cada una c
   await expect(precios).not.toContainText(/\$\s?\d/);
   await expect(precios).not.toContainText("por mes");
   await expect(precios.getByRole("button")).toHaveCount(0);
-  // Dos caminos al alta, uno por tarjeta, y debajo el link a la página de precios.
-  await expect(precios.locator("article").getByRole("link")).toHaveCount(2);
-  await expect(precios.getByRole("link", { name: "Ver más sobre precios" })).toHaveAttribute("href", "/precios");
+  // Dos caminos al alta, uno por tarjeta.
+  await expect(precios.getByRole("link")).toHaveCount(2);
   expect(pedidos).toEqual([]);
 });
 

@@ -115,3 +115,20 @@ Pedido: Abril: al llegar al pie, el logotipo de la barra tiene que irse como al 
 
 - `Pie.tsx` marca su logotipo blanco con `data-pase-logo` y `Encabezado.tsx` guarda el suyo mientras cualquiera de los marcados esté a la vista (el grande del inicio o el del pie).
 - Prueba ampliada en `e2e/landing.spec.ts` (40 en verde en la sesión); mirado a 390 px.
+
+## El menú lleva a las seis páginas públicas (mismo día)
+
+Pedido: Abril: la portada es corta y no hace falta un menú para recorrerla; mejor que el menú muestre las páginas explicativas, que además son las que encuentra Google.
+
+- `Encabezado.tsx`: el menú es una sola lista (`nav` «Sobre Oído») con las seis páginas de `PAGINAS_FIJAS`; se fueron los cuatro saltos a secciones, la solapa activa y el título «Más sobre Oído». Las secciones conservan sus `id` (`/#trabajar`, `/#precios`) para los links de afuera.
+- Se sacaron los tres links de sección (`LeerMas`, que ya no existe): con las seis en el menú quedaban repetidos.
+- Pruebas ajustadas en `e2e/landing.spec.ts` y `e2e/paginas-publicas.spec.ts` (los seis links están en el HTML con el menú cerrado).
+
+## El logotipo nuevo en toda la app (mismo día)
+
+Pedido: Abril: en las páginas públicas seguía el «oído» escrito a mano; cambiarlo en toda la app.
+
+- `components/Logo.tsx`: `Logo` y `LogoGlyph` (de 24 px para arriba) usan la silueta del logotipo del diseñador, `public/logo-oido.svg` (los mismos trazos que `landing/pase/Isotipo.tsx`). Cambia en las páginas públicas, el acceso, los avisos de página, los vacíos, el cargador y la barra de adentro; los colores no cambian (tomate en claro, blanco en oscuro).
+- **Sigue con lo anterior:** los mails y la miniatura para compartir (isotipo escrito a mano), `/historia`, y la «o» con cinta de menos de 24 px y del ícono chico (`LogoMark`), hasta que el diseñador mande un símbolo.
+- Mirado en claro y oscuro a 390 y 1440 px (página pública, ingreso, aviso de página no encontrada).
+

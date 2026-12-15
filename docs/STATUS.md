@@ -28,7 +28,6 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- Julieta y Abril · la landing «/» (los dos lados con interruptor, logotipo nuevo, pie en tomate), **a prueba, sin mergear** · [PR 866](https://github.com/julietaarrazate/staffing-gastro/pull/866), en borrador. **Trabajan las dos en esta rama:** `git pull --no-rebase` al empezar y antes de cada subida (`CLAUDE.md` → «Dos cuentas, un repo»)
 
 ---
 

@@ -1,25 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { PAGINAS_FIJAS } from "@/lib/paginas-publicas";
 import { Cruz, Flecha, Menu } from "./iconos";
-import { PEDIR_LADO } from "./DosLados";
 import Isotipo from "./Isotipo";
 
 const suave = (): ScrollBehavior => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
-
-/** Las secciones de la página. Los `id` son los de siempre (`/#trabajar`, `/#precios`), para no romper links de afuera. */
-const SECCIONES = [
-  { nombre: "Cómo funciona", href: "#como" },
-  { nombre: "Para trabajar", href: "#trabajar" },
-  { nombre: "Precios", href: "#precios" },
-  { nombre: "Preguntas", href: "#preguntas" },
-];
-
-/** Las páginas públicas que no se llaman igual que una sección: van en el menú, abajo y más chicas. Las otras tres se enlazan desde su sección. */
-const OTRAS_PAGINAS = PAGINAS_FIJAS.filter((p) => !SECCIONES.some((s) => s.nombre === p.nombre));
 
 /** El alta sin rol: la pantalla pregunta primero si buscás personal o trabajo. */
 const ALTA = "/register";
@@ -45,7 +33,6 @@ type Zona = "oscuro" | "claro" | "tomate" | "pie";
  * cuenta».
  */
 export default function Encabezado() {
-  const [activa, setActiva] = useState<string | null>(null);
   const [abierto, setAbierto] = useState(false);
   const [zona, setZona] = useState<Zona>("oscuro");
   const [arriba, setArriba] = useState(true);
@@ -60,11 +47,9 @@ export default function Encabezado() {
     const medir = () => {
       cuadro = 0;
       let debajo: HTMLElement | null = null;
-      let enMedio: string | null = null;
       document.querySelectorAll<HTMLElement>("[data-nav]").forEach((el) => {
         const r = el.getBoundingClientRect();
         if (r.top <= 40 && r.bottom > 40) debajo = el;
-        if (el.id && r.top <= window.innerHeight * 0.4 && r.bottom > window.innerHeight * 0.4) enMedio = el.id;
       });
       setZona(((debajo as HTMLElement | null)?.dataset.nav as Zona | undefined) ?? "oscuro");
       setArriba(window.scrollY < 24);
@@ -75,7 +60,6 @@ export default function Encabezado() {
           return r.bottom > 64 && r.top < window.innerHeight;
         })
       );
-      setActiva(SECCIONES.find((s) => s.href === `#${enMedio}`)?.nombre ?? null);
     };
     const pedir = () => {
       if (!cuadro) cuadro = requestAnimationFrame(medir);
@@ -110,26 +94,6 @@ export default function Encabezado() {
       window.removeEventListener("keydown", tecla);
     };
   }, [abierto]);
-
-  // Baja hasta la sección, deja su nombre en la dirección y lleva ahí el foco del teclado.
-  const ir = (href: string, ev: MouseEvent) => {
-    const el = document.querySelector<HTMLElement>(href);
-    if (!el) return;
-    ev.preventDefault();
-    setAbierto(false);
-    // «Cómo funciona» y «Para trabajar» son los dos lados de un mismo módulo: se le pide el que toca.
-    window.dispatchEvent(new CustomEvent(PEDIR_LADO, { detail: href }));
-    // Los dos lados comparten el interruptor, que va arriba de ellos: se baja hasta él para que quede a la vista.
-    const desde = el.closest<HTMLElement>("[data-pase-lados]") ?? el;
-    window.scrollTo({ top: desde.getBoundingClientRect().top + window.scrollY, behavior: suave() });
-    window.history.replaceState(null, "", href);
-    // Un instante después: si venía del menú del celular, lo de atrás recién deja de estar inerte al cerrarse.
-    setTimeout(() => {
-      if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
-      el.style.outline = "none";
-      el.focus({ preventScroll: true });
-    }, 60);
-  };
 
   // Lo que va suelto sobre la página (isotipo, enlaces, botón del menú) y la franja toman el color de la zona de abajo.
   const z: Zona = abierto ? "oscuro" : zona;
@@ -232,48 +196,25 @@ export default function Encabezado() {
             abierto ? "lg:translate-x-0" : "lg:translate-x-full"
           )}
         >
-          <div className="flex flex-col">
-            <nav aria-label="Secciones" className="flex flex-col gap-1">
-              {SECCIONES.map((s, i) => (
-                <a
-                  key={s.nombre}
-                  href={s.href}
-                  onClick={(ev) => ir(s.href, ev)}
-                  aria-current={activa === s.nombre ? "true" : undefined}
-                  style={{ transitionDelay: `${abierto ? 120 + i * 60 : 0}ms` }}
-                  className={cn(
-                    "flex items-center justify-between rounded-xl px-4 py-4 text-2xl font-semibold transition-[opacity,translate] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]",
-                    abierto ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0",
-                    activa === s.nombre ? "bg-white/10 text-white" : "text-white/75"
-                  )}
-                >
-                  {s.nombre}
-                  {activa === s.nombre && <Flecha className="size-5" />}
-                </a>
-              ))}
-            </nav>
-            {/* Las páginas públicas que no son una sección (2026-12-15: antes iban en el pie): links de verdad aunque el menú esté cerrado, para que Google las siga encontrando. */}
-            <nav
-              aria-label="Sobre Oído"
-              style={{ transitionDelay: `${abierto ? 120 + SECCIONES.length * 60 : 0}ms` }}
-              className={cn(
-                "mt-6 border-t border-white/15 px-4 pt-5 transition-[opacity,translate] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]",
-                abierto ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0"
-              )}
-            >
-              <p className="pase-letra-comanda text-xs uppercase tracking-[0.2em] text-white/50">Más sobre Oído</p>
-              <div className="mt-1 flex flex-wrap gap-x-6">
-                {OTRAS_PAGINAS.map((p) => (
-                  <Link key={p.ruta} href={p.ruta} className="inline-flex min-h-11 items-center text-base font-medium text-white/75 underline-offset-4 hover:text-white hover:underline">
-                    {p.nombre}
-                  </Link>
-                ))}
-              </div>
-            </nav>
-          </div>
+          {/* Las seis páginas públicas (2026-12-15: antes el menú saltaba entre secciones de la portada, que es corta). Son links de verdad aunque el menú esté cerrado, para que Google las siga encontrando. */}
+          <nav aria-label="Sobre Oído" className="flex flex-col gap-1">
+            {PAGINAS_FIJAS.map((p, i) => (
+              <Link
+                key={p.ruta}
+                href={p.ruta}
+                style={{ transitionDelay: `${abierto ? 120 + i * 60 : 0}ms` }}
+                className={cn(
+                  "flex items-center rounded-xl px-4 py-3.5 text-2xl font-semibold text-white/75 transition-[opacity,translate] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] hover:text-white",
+                  abierto ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0"
+                )}
+              >
+                {p.nombre}
+              </Link>
+            ))}
+          </nav>
 
           <div
-            style={{ transitionDelay: `${abierto ? 180 + SECCIONES.length * 60 : 0}ms` }}
+            style={{ transitionDelay: `${abierto ? 180 + PAGINAS_FIJAS.length * 60 : 0}ms` }}
             className={cn(
               "flex flex-col gap-2 pt-8 transition-[opacity,translate] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]",
               abierto ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0"

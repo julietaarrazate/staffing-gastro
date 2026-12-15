@@ -3,8 +3,7 @@
 import { useState } from "react";
 import { cn } from "@/lib/cn";
 import Reveal from "../Reveal";
-import { PARA_TRABAJAR } from "@/lib/paginas-publicas";
-import { LeerMas, QuieroTrabajar } from "./Botones";
+import { QuieroTrabajar } from "./Botones";
 import { TURNOS, distancia } from "./datos";
 import { Tilde } from "./iconos";
 import { Cinta, MarcaLocal, MarcaPersona, Plano, claseLado, en, enCuadras, pos, posRotulo, tramo, useCaminata, type P } from "./Plano";
@@ -165,11 +164,6 @@ export default function Turnos({ activo = true, oculto = false }: { activo?: boo
             <li className="flex min-h-11 items-center px-2 pb-1 pt-1 text-sm text-black/75">Te paga el local, directo y sin comisión.</li>
           </ul>
         </Reveal>
-        <p className="mt-4 px-2">
-          <LeerMas href={PARA_TRABAJAR.ruta} tono="oscuro">
-            Más sobre trabajar con Oído
-          </LeerMas>
-        </p>
       </div>
     </section>
   );
