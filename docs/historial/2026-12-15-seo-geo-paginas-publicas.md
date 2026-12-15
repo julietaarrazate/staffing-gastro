@@ -1,4 +1,4 @@
-# SEO y GEO de las páginas públicas: dos textos, `Service` por puesto y el diagnóstico de Search Console (#PR)
+# SEO y GEO de las páginas públicas: dos textos, `Service` por puesto y el diagnóstico de Search Console (#865)
 
 **Pedido:** Abril, a partir del mail de Julieta del 15-12 («Páginas públicas de Oído: lo
 último y dos correcciones»): dos correcciones de texto, revisar por qué Search Console
