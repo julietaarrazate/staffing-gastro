@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
+import { PREGUNTA_YA_FUNCIONA } from "@/components/landing/preguntas";
 import { OG_COMUN } from "@/lib/og";
+import { ORGANIZACION_ID } from "@/lib/seo";
+import { SITE_URL } from "@/lib/site";
 import type { WorkerSkill } from "@/lib/types";
 import { WORKER_SKILLS } from "@/lib/types";
 
@@ -45,6 +48,7 @@ export const COMO_FUNCIONA: PaginaPublica = {
   h1: "Qué es Oído y cómo funciona",
   bajada: "Una plataforma argentina que conecta locales gastronómicos con quienes trabajan en gastronomía.",
   preguntas: [
+    PREGUNTA_YA_FUNCIONA,
     {
       pregunta: "¿Qué es Oído?",
       respuesta:
@@ -74,6 +78,7 @@ export const PARA_COMERCIOS: PaginaPublica = {
   h1: "Cubrí un turno sin buscar por WhatsApp",
   bajada: "Publicás el turno y les llega a quienes trabajan en ese puesto cerca de tu local.",
   preguntas: [
+    PREGUNTA_YA_FUNCIONA,
     {
       pregunta: "¿Cuánto tarda en llegar alguien?",
       respuesta:
@@ -145,7 +150,7 @@ export const BUENOS_AIRES: PaginaPublica = {
       respuesta:
         "Abrimos barrio por barrio, cuando se anota suficiente gente para cubrir los turnos. El aviso les llega primero a quienes están más cerca del local.",
     },
-    { pregunta: "¿Funciona fuera de CABA?", respuesta: "Todavía no." },
+    { pregunta: "¿Funciona fuera de CABA?", respuesta: "Por ahora, en la Ciudad de Buenos Aires." },
   ],
   principal: { label: "Necesito personal", href: ALTA_LOCAL },
   secundario: { label: "Quiero trabajar", href: ALTA_TRABAJO },
@@ -281,6 +286,26 @@ export function migas(siteUrl: string, pasos: { nombre: string; ruta: string }[]
       name: p.nombre,
       item: `${siteUrl}${p.ruta === "/" ? "" : p.ruta}`,
     })),
+  };
+}
+
+/**
+ * `Service` de la página de un puesto: qué se puede pedir, quién lo ofrece y
+ * dónde (2026-12-15). Oído va como proveedor de la plataforma, atado por `@id`
+ * a la `Organization` de la portada; sin precios. No es `JobPosting`: eso es
+ * sólo para un turno real y abierto (`jobPostingDe`, en `/turno/[id]`).
+ */
+export function servicioDePuesto(p: PuestoPublico): Record<string, unknown> {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Service",
+    name: p.pagina.h1,
+    serviceType: p.nombre,
+    description: p.pagina.descripcion,
+    url: `${SITE_URL}${p.pagina.ruta}`,
+    provider: { "@type": "Organization", "@id": ORGANIZACION_ID, name: "Oído", url: SITE_URL },
+    areaServed: { "@type": "City", name: "Ciudad Autónoma de Buenos Aires" },
+    audience: { "@type": "BusinessAudience", name: "Locales gastronómicos" },
   };
 }
 

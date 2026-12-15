@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import PaginaPublica, { Puntos, Seccion } from "@/components/publicas/PaginaPublica";
-import { PUESTOS_LISTA, PUESTOS_PUBLICOS, metadataDe, puestoPorSlug } from "@/lib/paginas-publicas";
+import { PUESTOS_LISTA, PUESTOS_PUBLICOS, metadataDe, puestoPorSlug, servicioDePuesto } from "@/lib/paginas-publicas";
 
 // Una página por puesto, armadas al compilar. Un puesto que no está en la
 // lista da 404 (no se arma a pedido).
@@ -21,7 +21,11 @@ export default async function PuestoPage({ params }: Props) {
   const puesto = puestoPorSlug((await params).puesto);
   if (!puesto) notFound();
   return (
-    <PaginaPublica pagina={puesto.pagina} migasExtra={[{ nombre: PUESTOS_LISTA.nombre, ruta: PUESTOS_LISTA.ruta }]}>
+    <PaginaPublica
+      pagina={puesto.pagina}
+      migasExtra={[{ nombre: PUESTOS_LISTA.nombre, ruta: PUESTOS_LISTA.ruta }]}
+      datosExtra={[servicioDePuesto(puesto)]}
+    >
       <Seccion titulo="Cómo pedirlo">
         <Puntos
           numerada

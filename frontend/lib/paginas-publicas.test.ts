@@ -10,7 +10,13 @@ import {
   migas,
   preguntasFrecuentes,
   puestoPorSlug,
+  servicioDePuesto,
+  BUENOS_AIRES,
+  COMO_FUNCIONA,
+  PARA_COMERCIOS,
 } from "./paginas-publicas";
+import { PREGUNTAS } from "@/components/landing/preguntas";
+import { organizacionOido } from "./seo";
 
 const textoDe = (p: (typeof TODAS_LAS_PAGINAS)[number]) =>
   [p.titulo, p.descripcion, p.h1, p.bajada, p.principal.label, ...p.preguntas.flatMap((q) => [q.pregunta, q.respuesta])].join(" ");
@@ -55,6 +61,30 @@ describe("páginas públicas", () => {
 
   it("cada página fija salvo la lista de puestos tiene preguntas frecuentes", () => {
     for (const p of PAGINAS_FIJAS.filter((x) => x.ruta !== "/puestos")) expect(p.preguntas.length, p.ruta).toBeGreaterThan(0);
+  });
+
+  it("«¿Ya funciona?» abre Cómo funciona y Para locales, igual que en la portada", () => {
+    expect(PREGUNTAS[0].pregunta).toBe("¿Ya funciona?");
+    for (const p of [COMO_FUNCIONA, PARA_COMERCIOS]) expect(p.preguntas[0], p.ruta).toEqual(PREGUNTAS[0]);
+  });
+
+  it("fuera de CABA: se responde en positivo", () => {
+    const fuera = BUENOS_AIRES.preguntas.find((q) => q.pregunta === "¿Funciona fuera de CABA?");
+    expect(fuera?.respuesta).toBe("Por ahora, en la Ciudad de Buenos Aires.");
+  });
+
+  it("cada puesto tiene su Service: Oído como proveedor (la Organization de la portada), sin precio ni oferta de trabajo", () => {
+    for (const p of PUESTOS_PUBLICOS) {
+      const s = servicioDePuesto(p) as { provider: Record<string, unknown> } & Record<string, unknown>;
+      expect(s).toMatchObject({
+        "@type": "Service",
+        serviceType: p.nombre,
+        url: `https://www.oido.com.ar/puestos/${p.slug}`,
+        areaServed: { "@type": "City", name: "Ciudad Autónoma de Buenos Aires" },
+      });
+      expect(s.provider["@id"]).toBe(organizacionOido()["@id"]);
+      expect(JSON.stringify(s)).not.toMatch(/JobPosting|offers|price|EmploymentAgency|contrat|empleo/i);
+    }
   });
 
   it("metadataDe: título absoluto, canónica propia y vista previa con imagen", () => {

@@ -14,15 +14,20 @@
 
 export const PREGUNTA_INSTALAR = "¿Cómo la bajo al celular?";
 
+/** «¿Ya funciona?»: la primera de la portada y también de «Cómo funciona» y
+ *  «Para locales» (`lib/paginas-publicas.ts`). Escrita una sola vez: cuando
+ *  haya fecha de arranque, cambia en los tres lugares. */
+export const PREGUNTA_YA_FUNCIONA: { pregunta: string; respuesta: string } = {
+  pregunta: "¿Ya funciona?",
+  respuesta: "Ya podés crear tu cuenta y dejar tu perfil listo. Te avisamos el día del arranque.",
+};
+
 export const PREGUNTAS: { pregunta: string; respuesta: string }[] = [
   // Las dos primeras dicen cómo arranca Oído (crítica de la landing, F3 y
   // F19). Desde el 2026-12-13, en positivo y sin un barrio primero (Julieta:
   // «nunca hay que poner que no»; «si solo pongo Palermo, gente de otros
   // barrios no se anota»). Sin fecha: cuando haya una, va en la primera.
-  {
-    pregunta: "¿Ya funciona?",
-    respuesta: "Ya podés crear tu cuenta y dejar tu perfil listo. Te avisamos el día del arranque.",
-  },
+  PREGUNTA_YA_FUNCIONA,
   {
     pregunta: "¿En qué barrios va a estar?",
     respuesta:
