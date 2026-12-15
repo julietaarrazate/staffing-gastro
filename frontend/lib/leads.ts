@@ -61,15 +61,16 @@ export function mapsHref(lead: Pick<Lead, "latitude" | "longitude" | "name">): s
 }
 
 /** Código del 409 de «Traer comercios del barrio» cuando el barrio todavía
- *  no tiene copia de OpenStreetMap (ADR-0029): se baja sola en minutos. */
+ *  no tiene copia de comercios (ADR-0029). Desde el 2026-12-12 la copia no se
+ *  baja sola: el refresco semanal está apagado. */
 export const SNAPSHOT_PENDING_CODE = "snapshot_pending";
 
-/** De qué fecha son los datos del barrio, o qué pasa si todavía no hay copia
- *  (la copia de OSM se baja una vez por semana, ADR-0029). */
+/** De qué fecha son los datos del barrio, o que todavía no hay copia
+ *  (ADR-0029; el refresco semanal está apagado desde el 2026-12-12). */
 export function snapshotLabel(fetchedAt: string | null | undefined): string {
   return fetchedAt
     ? `Datos de OpenStreetMap del ${formatShiftDate(fetchedAt)}`
-    : "Todavía no tenemos la copia de OpenStreetMap de este barrio.";
+    : "Todavía no tenemos comercios de este barrio.";
 }
 
 /** Ficha del comercio en OpenStreetMap ("node/123" → su página). */
