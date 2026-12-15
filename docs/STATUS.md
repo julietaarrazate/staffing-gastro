@@ -28,7 +28,7 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- Abril · la landing «/» (los dos lados con interruptor, logotipo nuevo, pie en tomate), **a prueba, sin mergear** · PR en borrador de la rama `claude/affectionate-wright-liuyja`
+- Abril · la landing «/» (los dos lados con interruptor, logotipo nuevo, pie en tomate), **a prueba, sin mergear** · [PR 866](https://github.com/julietaarrazate/staffing-gastro/pull/866), en borrador
 
 ---
 

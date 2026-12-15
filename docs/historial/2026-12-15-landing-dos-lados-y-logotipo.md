@@ -1,4 +1,4 @@
-# La landing a prueba: los dos lados con interruptor, el logotipo nuevo y el pie en tomate (PR en borrador)
+# La landing a prueba: los dos lados con interruptor, el logotipo nuevo y el pie en tomate (#866, en borrador)
 
 **Pedido:** Abril, con las correcciones del diseñador (Juani Obregón) sobre la
 landing «Pase»: diferenciar bien los dos botones, juntar «qué hace» Oído para
