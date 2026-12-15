@@ -84,3 +84,10 @@ Pedido: Abril, comparando con el selector «Lista | Mapa» de otra app: probar u
 - `DosLados.tsx`: el interruptor pasa a ser una pastilla con «Necesito personal» y «Quiero trabajar» adentro (`[data-pase-pastilla]`, dos botones con `aria-pressed`); la elegida va rellena, tomate sobre el papel y blanca sobre el tomate, y el relleno se desliza. En el celular las palabras ya no se parten en dos renglones.
 - La cinta pasa a ser una pieza (`Cinta` en `Plano.tsx`) que usan los dos lados: gris sobre el papel, oscura sobre el tomate.
 - Pruebas de `e2e/landing.spec.ts` ajustadas (40 en verde en la sesión); mirado a 390 y 1440 px en los dos lados.
+
+## El pie como la referencia del diseñador (mismo día)
+
+Pedido: Abril, con la referencia de Juani a la vista: el «oído» gigante no se ve entero, es un detalle que asoma desde abajo, y tenía que ir más abajo.
+
+- `Pie.tsx`: el gigante va de borde a borde y cortado más abajo (asoman el pin, el palo de la «d» y el arco de las letras); arriba, el logotipo chico, la frase, «© 2026 Oído · Todos los derechos reservados.» y las redes, en letra más chica. En el celular las seis páginas van en dos columnas parejas y lo legal en un renglón más chico.
+- 40 pruebas de la landing en verde en la sesión; mirado a 390 y 1440 px.
