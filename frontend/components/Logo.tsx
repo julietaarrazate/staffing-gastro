@@ -68,20 +68,17 @@ export default function Logo({
   withWordmark?: boolean;
 }) {
   if (!withWordmark) return <LogoMark size={size} />;
-  // El pin y el palo de la «d» sobresalen de las letras: se dibuja a 1,15
-  // veces `size` para que la palabra se lea, y los márgenes negativos dejan su
-  // caja en `size`, así la barra no cambia de alto.
-  const alto = Math.round(size * 1.15);
-  const sobra = (alto - size) / 2;
+  // Al alto pedido, sin agrandar: el logotipo es apaisado (2,48 a 1) y más
+  // alto ya no entra en la barra de la tablet junto a la navegación
+  // (`e2e/header-tablet.spec.ts`).
   return (
     <span
       role="img"
       aria-label="Oído"
       className="marca-firma inline-block flex-none align-middle"
       style={{
-        height: alto,
+        height: size,
         aspectRatio: "720 / 290.25",
-        marginBlock: -sobra,
         backgroundColor: "currentColor",
         mask: FIRMA,
         WebkitMask: FIRMA,

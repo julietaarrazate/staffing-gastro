@@ -131,4 +131,4 @@ Pedido: Abril: en las páginas públicas seguía el «oído» escrito a mano; ca
 - `components/Logo.tsx`: `Logo` y `LogoGlyph` (de 24 px para arriba) usan la silueta del logotipo del diseñador, `public/logo-oido.svg` (los mismos trazos que `landing/pase/Isotipo.tsx`). Cambia en las páginas públicas, el acceso, los avisos de página, los vacíos, el cargador y la barra de adentro; los colores no cambian (tomate en claro, blanco en oscuro).
 - **Sigue con lo anterior:** los mails y la miniatura para compartir (isotipo escrito a mano), `/historia`, y la «o» con cinta de menos de 24 px y del ícono chico (`LogoMark`), hasta que el diseñador mande un símbolo.
 - Mirado en claro y oscuro a 390 y 1440 px (página pública, ingreso, aviso de página no encontrada).
-
+- La primera corrida completa en GitHub falló en `e2e/header-tablet.spec.ts`: dibujado a 1,15 veces el alto, el logotipo (más apaisado que el escrito a mano) hacía desbordar 5 px la barra del comercio a 768 px. Ahora va al alto pedido, sin agrandar.
