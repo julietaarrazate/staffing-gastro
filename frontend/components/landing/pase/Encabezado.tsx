@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { cn } from "@/lib/cn";
-import { ALTA_LOCAL, ALTA_TRABAJO } from "./datos";
 import { Cruz, Flecha, Menu } from "./iconos";
 import Isotipo from "./Isotipo";
 
@@ -17,17 +16,28 @@ const SECCIONES = [
   { nombre: "Preguntas", href: "#preguntas" },
 ];
 
+/** El alta sin rol: la pantalla pregunta primero si buscás personal o trabajo. */
+const ALTA = "/register";
+
 type Zona = "oscuro" | "claro" | "tomate" | "pie";
 
 /**
  * El encabezado de la landing «Pase»: fijo arriba, sin fondo al abrir y con
  * una franja del color de la sección que tiene debajo al bajar (cada sección
- * dice cuál es con `data-nav`). «Ingresar» está siempre: a la vista en la
- * compu y arriba de todo en el celular, y dentro del menú.
+ * dice cuál es con `data-nav`).
  *
- * Sobre la franja tomate, que es la parte de quien trabaja, el botón fuerte
- * pasa a ser «Quiero trabajar», en blanco. En el celular, pasado el inicio,
- * el botón de la zona queda siempre a mano en lugar de «Ingresar».
+ * Arriba van «Ingresar» y «Crear cuenta», como en la mayoría de los
+ * sitios (2026-12-14): «Necesito personal» y «Quiero trabajar» ya están en el
+ * inicio y a lo largo de la página, y repetidos arriba sobraban. «Crear
+ * cuenta» abre el alta sin rol, que pregunta primero quién sos.
+ *
+ * Las secciones van en el menú, igual en el celular y en la compu (2026-12-14:
+ * la pastilla blanca del medio se veía ajena al resto). En el celular el menú
+ * ocupa la pantalla; en la compu es un panel que entra por el costado derecho.
+ *
+ * Sobre la franja tomate «Crear cuenta» va en blanco. En el celular hay lugar
+ * para uno solo: arriba de todo «Ingresar» y, pasado el inicio, «Crear
+ * cuenta».
  */
 export default function Encabezado() {
   const [activa, setActiva] = useState<string | null>(null);
@@ -87,14 +97,6 @@ export default function Encabezado() {
     };
   }, [abierto]);
 
-  // Si el menú del celular queda abierto y la pantalla pasa a ancho de compu (girar una tablet), se cierra solo.
-  useEffect(() => {
-    const mq = window.matchMedia("(min-width: 1024px)");
-    const cerrar = () => mq.matches && setAbierto(false);
-    mq.addEventListener("change", cerrar);
-    return () => mq.removeEventListener("change", cerrar);
-  }, []);
-
   // Baja hasta la sección, deja su nombre en la dirección y lleva ahí el foco del teclado.
   const ir = (href: string, ev: MouseEvent) => {
     const el = document.querySelector<HTMLElement>(href);
@@ -114,7 +116,7 @@ export default function Encabezado() {
   // Lo que va suelto sobre la página (isotipo, enlaces, botón del menú) y la franja toman el color de la zona de abajo.
   const z: Zona = abierto ? "oscuro" : zona;
   const sobreClaro = z === "claro";
-  const paraTrabajar = z === "tomate";
+  const sobreTomate = z === "tomate";
   const suelto = sobreClaro ? "text-black" : "text-white";
   const FRANJAS: Record<Zona, string> = {
     oscuro: "bg-pase-fondo/85",
@@ -144,46 +146,29 @@ export default function Encabezado() {
             <Isotipo color={sobreClaro ? "#000" : "#fff"} />
           </Link>
 
-          <div className="hidden items-center rounded-lg bg-white shadow-xs lg:flex">
-            {SECCIONES.map((s) => (
-              <a
-                key={s.nombre}
-                href={s.href}
-                onClick={(ev) => ir(s.href, ev)}
-                aria-current={activa === s.nombre ? "true" : undefined}
-                className={cn(enlace, "px-4 xl:px-5", activa === s.nombre ? "bg-black text-white" : "text-black/75 hover:text-black")}
-              >
-                {s.nombre}
-              </a>
-            ))}
-          </div>
-
-          <div className="hidden items-center gap-1 lg:flex">
+          {/* En la compu, con el menú abierto, los dos enlaces se guardan: están adentro del panel. */}
+          <div className={cn("ml-auto hidden items-center gap-1", !abierto && "lg:flex")}>
             <Link href="/login" className={cn(enlace, "px-3", suelto)}>
               Ingresar
             </Link>
-            <Link href={ALTA_TRABAJO} data-cta="header-trabajo" className={cn(enlace, "px-4", paraTrabajar ? "bg-white text-black" : suelto)}>
-              Quiero trabajar
-            </Link>
-            <Link href={ALTA_LOCAL} data-cta="header" className={cn(enlace, "group gap-1 pl-4 pr-3 text-white", !paraTrabajar && "bg-pase-boton")}>
-              Necesito personal
-              <Flecha className="size-4 transition-transform duration-300 group-hover:translate-x-0.5" />
+            <Link href={ALTA} data-cta="header-crear-cuenta" className={cn(enlace, "px-4", sobreTomate ? "bg-white text-black" : "bg-pase-boton text-white")}>
+              Crear cuenta
             </Link>
           </div>
 
-          {/* En el celular: «Ingresar» arriba de todo y, pasado el inicio, el botón de la zona. */}
+          {/* En el celular: «Ingresar» arriba de todo y, pasado el inicio, «Crear cuenta». */}
           {!abierto &&
             (arriba ? (
-              <Link href="/login" className={cn(enlace, "ml-auto px-3 lg:hidden", suelto)}>
+              <Link href="/login" className={cn(enlace, "ml-auto whitespace-nowrap px-3 lg:hidden", suelto)}>
                 Ingresar
               </Link>
             ) : (
               <Link
-                href={paraTrabajar ? ALTA_TRABAJO : ALTA_LOCAL}
-                data-cta={paraTrabajar ? "header-trabajo" : "header"}
-                className={cn(enlace, "pase-aparece ml-auto whitespace-nowrap px-3 lg:hidden", paraTrabajar ? "bg-white text-black" : "bg-pase-boton text-white")}
+                href={ALTA}
+                data-cta="header-crear-cuenta"
+                className={cn(enlace, "pase-aparece ml-auto whitespace-nowrap px-3 lg:hidden", sobreTomate ? "bg-white text-black" : "bg-pase-boton text-white")}
               >
-                {paraTrabajar ? "Quiero trabajar" : "Necesito personal"}
+                Crear cuenta
               </Link>
             ))}
 
@@ -195,7 +180,8 @@ export default function Encabezado() {
             aria-controls="pase-menu"
             onClick={() => setAbierto((v) => !v)}
             className={cn(
-              "relative z-50 flex size-11 cursor-pointer items-center justify-center rounded-lg border border-[color-mix(in_srgb,currentColor_22%,transparent)] bg-[color-mix(in_srgb,currentColor_9%,transparent)] transition-colors duration-300 lg:hidden",
+              "relative z-50 flex size-11 cursor-pointer items-center justify-center rounded-lg border border-[color-mix(in_srgb,currentColor_22%,transparent)] bg-[color-mix(in_srgb,currentColor_9%,transparent)] transition-colors duration-300 lg:ml-2",
+              abierto && "ml-auto",
               suelto
             )}
           >
@@ -212,17 +198,26 @@ export default function Encabezado() {
         aria-modal="true"
         aria-label="Menú"
         className={cn(
-          "fixed inset-0 z-40 bg-pase-fondo transition-[opacity,visibility] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] lg:hidden",
+          "fixed inset-0 z-40 bg-pase-fondo transition-[opacity,visibility] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] lg:bg-black/60",
           abierto ? "visible opacity-100" : "invisible opacity-0"
         )}
       >
-        <div className="flex h-full flex-col justify-between overflow-y-auto px-6 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-[calc(6rem+env(safe-area-inset-top))]">
+        {/* En la compu el fondo es un velo sobre la página: tocarlo cierra el menú. Con teclado se cierra con Esc o con el botón. */}
+        <button type="button" tabIndex={-1} aria-hidden="true" onClick={() => setAbierto(false)} className="absolute inset-0 hidden cursor-default lg:block" />
+        <div
+          className={cn(
+            "relative flex h-full flex-col justify-between overflow-y-auto px-6 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-[calc(6rem+env(safe-area-inset-top))]",
+            "lg:ml-auto lg:w-[26rem] lg:bg-pase-fondo lg:px-8 lg:transition-[translate] lg:duration-500 lg:ease-[cubic-bezier(0.16,1,0.3,1)]",
+            abierto ? "lg:translate-x-0" : "lg:translate-x-full"
+          )}
+        >
           <div className="flex flex-col gap-1">
             {SECCIONES.map((s, i) => (
               <a
                 key={s.nombre}
                 href={s.href}
                 onClick={(ev) => ir(s.href, ev)}
+                aria-current={activa === s.nombre ? "true" : undefined}
                 style={{ transitionDelay: `${abierto ? 120 + i * 60 : 0}ms` }}
                 className={cn(
                   "flex items-center justify-between rounded-xl px-4 py-4 text-2xl font-semibold transition-[opacity,translate] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]",
@@ -243,16 +238,12 @@ export default function Encabezado() {
               abierto ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0"
             )}
           >
-            <Link href={ALTA_LOCAL} data-cta="menu" className="flex h-14 items-center justify-center gap-2 rounded-xl bg-pase-boton text-lg font-semibold text-white transition-[scale] active:scale-[0.98]">
-              Necesito personal
+            <Link href={ALTA} data-cta="menu-crear-cuenta" className="flex h-14 items-center justify-center gap-2 rounded-xl bg-pase-boton text-lg font-semibold text-white transition-[scale] active:scale-[0.98]">
+              Crear cuenta
               <Flecha className="size-5" />
             </Link>
-            <Link href={ALTA_TRABAJO} data-cta="menu-trabajo" className="flex h-14 items-center justify-center gap-2 rounded-xl bg-white text-lg font-semibold text-black transition-[scale] active:scale-[0.98]">
-              Quiero trabajar
-              <Flecha className="size-5" />
-            </Link>
-            <Link href="/login" className="flex h-12 items-center justify-center text-base font-semibold text-white/85">
-              Ya tengo cuenta: ingresar
+            <Link href="/login" className="flex h-14 items-center justify-center rounded-xl bg-white text-lg font-semibold text-black transition-[scale] active:scale-[0.98]">
+              Ingresar
             </Link>
           </div>
         </div>

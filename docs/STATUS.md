@@ -47,8 +47,19 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   turno de la semana pasada que todavía pide algo se ve hoy, la tabla de Métricas en el
   celular, «Chats» lista el chat apenas hay alguien elegido, las reseñas en la página pública
   del comercio, email e identidad por separado en la ficha de admin, y tres textos. **Queda
-  abierto:** un comercio que escribe `/map`, `/profile` sin sesión, el contador de «Mi plan»
-  y el «oído» de tres maneras.
+  abierto:** un comercio que escribe `/map`, `/profile` sin sesión y el contador de «Mi plan».
+  La barra y los encabezados de la app ya llevan el «oído» escrito a mano
+  ([historial](./historial/2026-12-14-oido-firma-en-la-app.md)), tomate en la versión clara y
+  blanco en la oscura ([historial](./historial/2026-12-14-oido-tomate-en-claro.md)); la silueta de los vacíos y
+  los avisos sigue siendo la geométrica. En la compu, la landing ya no lleva la pastilla
+  blanca de secciones: van en el menú, que entra por el costado
+  ([historial](./historial/2026-12-14-landing-menu-al-costado.md)), y arriba lleva «Ingresar»
+  y «Crear cuenta» en lugar de repetir los dos botones del inicio
+  ([historial](./historial/2026-12-14-landing-ingresar-y-crear-cuenta.md)). El mapa, en la
+  versión clara, pasa a gris claro con calles blancas y plazas verdes
+  ([historial](./historial/2026-12-14-mapa-claro.md)). Las direcciones de los íconos llevan la
+  versión del dibujo, para que la pestaña suelte el celeste viejo
+  ([historial](./historial/2026-12-14-icono-de-la-pestana.md)).
   **Pedido de revisión para Abril (Julieta, 2026-12-13), después de la landing «Pase»:**
   1. ✅ **SEO y GEO** (hecho, [historial](./historial/2026-12-13-seo-geo-pase.md)): título y descripción de la home (`frontend/app/page.tsx`, `layout.tsx`)
      alineados con la landing nueva; datos estructurados (`frontend/lib/seo.ts`: logo tomate,

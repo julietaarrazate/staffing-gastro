@@ -6,7 +6,8 @@ import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, sk
  * el cielo arriba con el «oído» plano (sin el fileteado, que Julieta vio
  * cargado, y sin la cafetera) y los pasos en un renglón, tachando lo hecho.
  * Desde el 2026-11-21 (dirección suave, e2e/acceso-suave.spec.ts) la pregunta
- * va en letra normal en el cielo y no en brocha adentro del paso.
+ * va en letra normal en el cielo y no en brocha adentro del paso. Desde el
+ * 2026-12-14 el «oído» es el escrito a mano, el mismo de la landing.
  */
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 
@@ -28,13 +29,17 @@ async function abrir(page: Page, theme: "light" | "dark", role: "employer" | "wo
 }
 
 for (const theme of ["light", "dark"] as const) {
-  test(`${theme}: el comercio ve el cielo con el «oído» plano, la pregunta y los pasos`, async ({ page }) => {
+  test(`${theme}: el comercio ve el cielo con el «oído», la pregunta y los pasos`, async ({ page }) => {
     await abrir(page, theme, "employer");
     const titulo = page.getByRole("heading", { level: 1, name: /Cómo se llama tu comercio/ });
     await expect(titulo).toHaveClass(/titulo-pantalla/);
-    // El «oído» plano sobre el cielo; ni el fileteado ni la cafetera.
+    // El «oído» escrito a mano sobre el cielo (2026-12-14, la silueta de la
+    // landing); ni el fileteado ni la cafetera.
     const cielo = page.locator(".app-cielo").first();
-    await expect(cielo).toContainText("oído");
+    const oido = cielo.getByRole("img", { name: "Oído" });
+    await expect(oido).toBeVisible();
+    // Tomate en la versión clara, blanco en la oscura (la silueta toma el color de fondo).
+    await expect(oido).toHaveCSS("background-color", theme === "light" ? "rgb(184, 50, 28)" : "rgb(255, 255, 255)");
     await expect(cielo.locator("svg")).toHaveCount(0);
     const pasos = page.getByRole("list", { name: "Paso 1 de 2: Tu comercio" });
     await expect(pasos.locator('[aria-current="step"]')).toHaveText("Tu comercio");

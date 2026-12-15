@@ -28,10 +28,17 @@ vi.mock("@vis.gl/react-maplibre", () => ({
 
 vi.mock("maplibre-gl/dist/maplibre-gl.css", () => ({}));
 
+// El mapa se construye recién con el estilo del tema en la mano (de día y de
+// noche, desde el 2026-12-14): acá el estilo de CARTO llega vacío.
+vi.stubGlobal(
+  "fetch",
+  vi.fn(async () => new Response(JSON.stringify({ version: 8, sources: {}, layers: [] }), { status: 200 }))
+);
+
 const { default: MapView } = await import("./MapView");
 
 describe("MapView: los hijos se montan después del load", () => {
-  it("no monta capas ni marcadores antes de que el mapa cargue", () => {
+  it("no monta capas ni marcadores antes de que el mapa cargue", async () => {
     fireLoad = null;
     render(
       <MapView center={[-34.6, -58.38]}>
@@ -41,7 +48,7 @@ describe("MapView: los hijos se montan después del load", () => {
 
     // El mapa está montado, pero sus hijos todavía no: si esto falla, un
     // `Source` volvería a colarse durante la carga del estilo.
-    expect(screen.getByTestId("map")).toBeInTheDocument();
+    expect(await screen.findByTestId("map")).toBeInTheDocument();
     expect(screen.queryByTestId("capa")).not.toBeInTheDocument();
   });
 
@@ -53,6 +60,7 @@ describe("MapView: los hijos se montan después del load", () => {
       </MapView>
     );
 
+    await findByTestId("map");
     expect(fireLoad).toBeTypeOf("function");
     fireLoad!();
 
