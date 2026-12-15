@@ -14,10 +14,11 @@ export const PEDIDO = "Necesito un mozo hoy de 21 a 2, pago 70.000";
 /** Los tres datos del pedido que se subrayan cuando ya se leyó. */
 export const PEDIDO_PARTES = ["mozo", "hoy de 21 a 2", "70.000"];
 
+/** `local` es el nombre corto que va en el plano; `metros`, lo que hay que caminar hasta ahí. */
 export const TURNOS = [
-  { puesto: "Bartender", donde: "Bar La Vasca · Hoy, de 21 a 2 h", pago: "$70.000" },
-  { puesto: "Mozo/a", donde: "Bodegón El Remanso · Viernes, de 20 a 1 h", pago: "$62.000" },
-  { puesto: "Bachero/a", donde: "Cantina Don Ernesto · Sábado, de 19 a 24 h", pago: "$65.000" },
+  { puesto: "Bartender", local: "La Vasca", donde: "Bar La Vasca · Hoy, de 21 a 2 h", pago: "$70.000", metros: 600 },
+  { puesto: "Mozo/a", local: "El Remanso", donde: "Bodegón El Remanso · Viernes, de 20 a 1 h", pago: "$62.000", metros: 400 },
+  { puesto: "Bachero/a", local: "Don Ernesto", donde: "Cantina Don Ernesto · Sábado, de 19 a 24 h", pago: "$65.000", metros: 600 },
 ];
 
 export const PERFILES = [

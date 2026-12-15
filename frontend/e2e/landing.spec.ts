@@ -256,7 +256,7 @@ test("el plano: se postulan cuatro, elegís a quien quieras y viene para tu bar"
   await expect(elegido).toHaveText("Elegido");
   await expect(postulados).toContainText(/En camino · a \d cuadras?/);
   await expect(como.getByRole("img", { name: "Plano del barrio: Diego confirmó y viene caminando a tu bar" })).toBeVisible();
-  // Al elegir aparece el paso que sigue.
+  // El camino al alta está siempre a la vista, con el mismo botón del inicio.
   await expect(como.getByRole("link", { name: "Necesito personal" })).toHaveAttribute("href", "/register?rol=comercio");
   // Sin reloj ni minutos: en la landing se leen como una promesa.
   await expect(como).not.toContainText(/\d min|\d{2}:\d{2}/);
@@ -267,7 +267,51 @@ test("el plano: se postulan cuatro, elegís a quien quieras y viene para tu bar"
   // Tocar de nuevo a quien está elegida la suelta.
   await postulados.getByRole("button", { name: "Elegiste a Camila P." }).click();
   await expect(como.getByRole("status")).toHaveText("Se postularon 4. Elegí a quien quieras.");
-  await expect(como.getByRole("link", { name: "Necesito personal" })).toHaveCount(0);
+  // En el plano, tu local es cuadrado y las personas, redondas: el mismo par de íconos de los dos lados.
+  await expect(como.locator('.pase-plano [data-marca="local"]')).toHaveCount(1);
+  await expect(como.locator('.pase-plano [data-marca="persona"]')).toHaveCount(4);
+});
+
+test("los dos lados: el interruptor cambia entre «Necesito personal» y «Quiero trabajar», con otro fondo y otro plano", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await sinSesion(page);
+  await page.goto("/");
+  const lados = page.locator("[data-pase-lados]");
+  const interruptor = lados.getByRole("switch", { name: "Ver el lado de quien quiere trabajar" });
+  await interruptor.scrollIntoViewIfNeeded();
+  // Arranca del lado del local, sobre el papel.
+  await expect(interruptor).toHaveAttribute("aria-checked", "false");
+  await expect(lados).toHaveCSS("background-color", "rgb(232, 229, 233)");
+  await expect(page.locator("#como")).toBeVisible();
+  await expect(page.locator("#trabajar")).toBeHidden();
+  // Del otro lado: el tomate, el plano con los tres locales y vos, y los turnos.
+  await interruptor.click();
+  await expect(interruptor).toHaveAttribute("aria-checked", "true");
+  await expect(lados).toHaveCSS("background-color", "rgb(214, 59, 34)");
+  const trabajar = page.locator("#trabajar");
+  await expect(trabajar).toBeVisible();
+  await expect(page.locator("#como")).toBeHidden();
+  await expect(trabajar.getByRole("heading", { level: 2 })).toHaveText("Turnos cerca tuyo,cuando quieras");
+  await expect(trabajar.locator('.pase-plano [data-marca="local"]')).toHaveCount(3);
+  await expect(trabajar.getByRole("link", { name: "Quiero trabajar" })).toHaveAttribute("href", "/register?rol=trabajador");
+  // Te postulás, el local te elige y vas caminando.
+  await trabajar.getByRole("button", { name: "Postularme al turno de Mozo/a en El Remanso" }).click();
+  await expect(trabajar.getByRole("status")).toHaveText("El Remanso te eligió: dijiste «¡Oído!» y vas para allá.");
+  await expect(trabajar.getByRole("button", { name: "Te eligieron en El Remanso" })).toHaveText("Te eligieron");
+  await expect(trabajar.getByRole("img", { name: "Plano del barrio: te eligieron en El Remanso y vas caminando" })).toBeVisible();
+  await expect(trabajar).not.toContainText(/\d min|\d{2}:\d{2}/);
+  // Los rótulos también cambian de lado.
+  await lados.getByRole("button", { name: "Necesito personal" }).click();
+  await expect(page.locator("#como")).toBeVisible();
+  await expect(trabajar).toBeHidden();
+});
+
+test("/#trabajar abre el lado de quien trabaja", async ({ page }) => {
+  await sinSesion(page);
+  await page.goto("/#trabajar");
+  await expect(page.locator("#trabajar")).toBeVisible();
+  await expect(page.locator("#como")).toBeHidden();
+  await expect(page.locator("[data-pase-lados]").getByRole("switch")).toHaveAttribute("aria-checked", "true");
 });
 
 test("las preguntas frecuentes también van como datos estructurados", async ({ page }) => {
@@ -444,7 +488,7 @@ for (const [ancho, alto] of [
     await expect(trabajar.locator("[data-turno]")).toHaveCount(3);
     await expect(trabajar.locator("[data-pago]")).toHaveText(["$70.000", "$62.000", "$65.000"]);
     await expect(trabajar).toContainText("Bar La Vasca · Hoy, de 21 a 2 h");
-    await expect(trabajar.locator(".pase-turnos li").first()).toHaveText("Ejemplo");
+    await expect(trabajar.locator(".pase-turnos li").first()).toContainText("Ejemplo");
     await expect(trabajar).toContainText("Te paga el local, directo y sin comisión.");
     await expect(trabajar).not.toContainText("Tu bar");
   });
@@ -692,7 +736,7 @@ test("a 320 px, los turnos de «Para trabajar» quedan dentro de su panel y el p
     const t = (await turnos.nth(i).boundingBox())!;
     expect(t.x).toBeGreaterThanOrEqual(caja.x);
     expect(t.x + t.width).toBeLessThanOrEqual(caja.x + caja.width);
-    const puesto = (await turnos.nth(i).locator("div").boundingBox())!;
+    const puesto = (await turnos.nth(i).locator("p span").first().boundingBox())!;
     const pago = (await turnos.nth(i).locator("[data-pago]").boundingBox())!;
     expect(pago.x).toBeGreaterThanOrEqual(puesto.x + puesto.width);
     expect(pago.x + pago.width).toBeLessThanOrEqual(t.x + t.width);
@@ -708,6 +752,10 @@ test.describe("sin JavaScript", () => {
     await expect(page.locator(".pase-apertura")).toBeHidden({ timeout: 8_000 });
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Encontrá tu");
     await expect(page.locator("#hero-ctas").getByRole("link")).toHaveCount(2);
+    // Los dos lados van uno debajo del otro, los dos a la vista y sin interruptor.
+    await expect(page.locator("#como")).toBeVisible();
+    await expect(page.locator("#trabajar")).toBeVisible();
+    await expect(page.getByRole("switch")).toHaveCount(0);
     // Las preguntas se abren igual (details/summary) y nada espera su entrada.
     await expect(page.locator("#preguntas summary")).toHaveCount(7);
     await page.getByText("¿Cómo le pago a quien trabaja?").click();

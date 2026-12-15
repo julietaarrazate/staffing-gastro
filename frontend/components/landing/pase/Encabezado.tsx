@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { cn } from "@/lib/cn";
 import { Cruz, Flecha, Menu } from "./iconos";
+import { PEDIR_LADO } from "./DosLados";
 import Isotipo from "./Isotipo";
 
 const suave = (): ScrollBehavior => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
@@ -103,7 +104,11 @@ export default function Encabezado() {
     if (!el) return;
     ev.preventDefault();
     setAbierto(false);
-    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY, behavior: suave() });
+    // «Cómo funciona» y «Para trabajar» son los dos lados de un mismo módulo: se le pide el que toca.
+    window.dispatchEvent(new CustomEvent(PEDIR_LADO, { detail: href }));
+    // Los dos lados comparten el interruptor, que va arriba de ellos: se baja hasta él para que quede a la vista.
+    const desde = el.closest<HTMLElement>("[data-pase-lados]") ?? el;
+    window.scrollTo({ top: desde.getBoundingClientRect().top + window.scrollY, behavior: suave() });
     window.history.replaceState(null, "", href);
     // Un instante después: si venía del menú del celular, lo de atrás recién deja de estar inerte al cerrarse.
     setTimeout(() => {
@@ -143,7 +148,7 @@ export default function Encabezado() {
               window.history.replaceState(null, "", window.location.pathname);
             }}
           >
-            <Isotipo color={sobreClaro ? "#000" : "#fff"} />
+            <Isotipo color={sobreClaro ? "#000" : "#fff"} className="h-7" />
           </Link>
 
           {/* En la compu, con el menú abierto, los dos enlaces se guardan: están adentro del panel. */}

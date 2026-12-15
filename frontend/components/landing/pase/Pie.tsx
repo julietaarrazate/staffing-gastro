@@ -6,7 +6,9 @@ import { IconoRed } from "./iconos";
 import Isotipo from "./Isotipo";
 
 /**
- * El pie, todo centrado (Julieta, 2026-12-13: «así se ve más prolijo»): el
+ * El pie, sobre el tomate y con el «oído» gigante en negro asomando desde
+ * abajo, con su pin (prueba del 2026-12-15, a pedido del diseñador). Todo
+ * centrado (Julieta, 2026-12-13: «así se ve más prolijo»): el
  * isotipo, la marca con el rubro y la ciudad (lo que un buscador usa para
  * ubicar la página), las cuatro redes con el ícono real de cada una y, al
  * final, las páginas públicas (`lib/paginas-publicas.ts`), compartir y lo
@@ -15,18 +17,17 @@ import Isotipo from "./Isotipo";
  * que la cuenta es de este sitio. Cada ícono mide 44 px para el dedo y lleva
  * el nombre de la red para el lector de pantalla.
  */
-const legal = "inline-flex min-h-11 items-center px-2 transition-colors hover:text-white";
+const legal = "inline-flex min-h-11 items-center px-2 underline-offset-4 hover:underline";
 const DEL_BOTON =
-  "[&>button]:inline-flex [&>button]:min-h-11 [&>button]:items-center [&>button]:px-2 [&>button]:transition-colors [&>button:hover]:text-white";
+  "[&>button]:inline-flex [&>button]:min-h-11 [&>button]:items-center [&>button]:px-2 [&>button]:underline-offset-4 [&>button:hover]:underline";
 
 export default function Pie() {
   return (
-    <footer data-nav="pie" data-pase-detras className="relative z-10 bg-black px-4 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-16 text-center text-white sm:px-6 lg:px-10">
-      <Isotipo color="#f0eded" className="mx-auto w-48 sm:w-64" />
-      <p className="mt-10 text-base leading-relaxed text-white/90 sm:text-lg">
-        © 2026 Oído
-        <br />
+    <footer data-nav="tomate" data-pase-detras className="relative z-10 overflow-hidden bg-pase-tomate px-4 pt-16 text-center text-black sm:px-6 sm:pt-20 lg:px-10">
+      <Isotipo color="#fff" className="mx-auto h-auto w-28 sm:w-32" />
+      <p className="mt-8 text-base leading-relaxed sm:text-lg">
         Personal gastronómico en Buenos Aires
+        <br />© 2026 Oído
       </p>
       {/* `role="list"` explícito: sin viñetas, Safari le saca a la lista su rol. */}
       {/* eslint-disable-next-line jsx-a11y/no-redundant-roles */}
@@ -39,7 +40,7 @@ export default function Pie() {
               rel="me noopener noreferrer"
               aria-label={`Oído en ${nombre}`}
               title={nombre}
-              className="inline-flex size-11 items-center justify-center rounded-lg text-white/75 transition-colors hover:text-white"
+              className="inline-flex size-11 items-center justify-center rounded-lg text-black transition-transform duration-300 hover:scale-110 motion-reduce:transition-none"
             >
               <IconoRed red={nombre} />
             </a>
@@ -49,7 +50,7 @@ export default function Pie() {
       {/* Las páginas públicas (2026-12-13): le dan a Google las secciones que
           puede mostrar debajo del resultado. Arriba de lo legal, un poco más
           claras que él. */}
-      <nav aria-label="Sobre Oído" className="mt-6 flex flex-wrap justify-center gap-x-2 text-sm font-semibold text-white/90">
+      <nav aria-label="Sobre Oído" className="mt-6 flex flex-wrap justify-center gap-x-2 text-sm font-semibold text-black">
         {PAGINAS_FIJAS.map((p) => (
           <Link key={p.ruta} href={p.ruta} className={legal}>
             {p.nombre}
@@ -57,7 +58,7 @@ export default function Pie() {
         ))}
       </nav>
       {/* «Compartir» es un botón sin clases propias (lo comparte con la landing guardada): se viste desde acá. */}
-      <nav aria-label="Pie" className={`mt-2 flex flex-wrap justify-center gap-x-2 text-sm text-white/75 [&>button]:cursor-pointer ${DEL_BOTON}`}>
+      <nav aria-label="Pie" className={`mt-2 flex flex-wrap justify-center gap-x-2 text-sm text-black [&>button]:cursor-pointer ${DEL_BOTON}`}>
         <CompartirLanding />
         <Link href="/terminos" className={legal}>
           Términos y condiciones
@@ -66,6 +67,12 @@ export default function Pie() {
           Privacidad
         </Link>
       </nav>
+      {/* El «oído» gigante: de adorno, más ancho que la pantalla y cortado por abajo; se ven el pin y la mitad de arriba de las letras. */}
+      <div aria-hidden className="pase-pie-gigante -mx-4 mt-12 overflow-hidden sm:-mx-6 sm:mt-16 lg:-mx-10">
+        <div className="relative left-1/2 aspect-[720/190] w-[112%] -translate-x-1/2 overflow-hidden">
+          <Isotipo decorativo color="#000" className="h-auto w-full" />
+        </div>
+      </div>
     </footer>
   );
 }
