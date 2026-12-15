@@ -594,7 +594,13 @@ test("landing «Pase»: negra, con el título en tiza, el isotipo arriba y en el
   await sinSesion(page);
   await page.goto("/");
   await expect(page.locator("[data-landing]")).toHaveAttribute("data-palette", "pase");
+  // Al entrar hay un solo logotipo: el grande del inicio. El de la barra aparece cuando ese ya no se ve.
+  await expect(page.locator("[data-pase-logo]").getByRole("img", { name: "Oído" })).toBeVisible();
+  await expect(page.locator("header").getByRole("img", { name: "Oído" })).toBeHidden();
+  await page.locator("#precios").scrollIntoViewIfNeeded();
   await expect(page.locator("header").getByRole("img", { name: "Oído" })).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.locator("header").getByRole("img", { name: "Oído" })).toBeHidden();
   await expect(page.locator("[data-landing] footer").getByRole("img", { name: "Oído" })).toHaveCount(1);
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(10, 10, 10)");
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#0a0a0a");

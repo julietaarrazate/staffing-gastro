@@ -52,3 +52,11 @@ trazos y no la necesita.
 queda, falta decidir si el logotipo nuevo reemplaza al escrito a mano en el
 resto (la app, los mails, los íconos, la miniatura al compartir) y pasar en
 limpio ADR-0037 y `docs/design-system/marca-hoy.md`.
+
+## Un solo logotipo al entrar (mismo día)
+
+Pedido: Abril, mirando la vista previa en el celular: arriba se veían dos logotipos juntos (el blanco de la barra y el grande en tomate) y tenía que quedar uno.
+
+- Queda el grande del inicio. El de la barra se guarda mientras ese se ve y aparece con un fundido cuando sale de pantalla (`Encabezado.tsx` mira `[data-pase-logo]`, que marca `Inicio.tsx`); con el menú abierto se muestra siempre.
+- El grande dejó de ser de adorno: mientras está solo, es el que le dice el nombre al lector de pantalla.
+- Prueba ajustada en `e2e/landing.spec.ts` (39 en verde en la sesión); mirado a 390 y 1440 px, arriba y bajado.

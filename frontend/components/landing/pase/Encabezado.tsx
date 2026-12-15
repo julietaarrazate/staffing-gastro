@@ -45,6 +45,8 @@ export default function Encabezado() {
   const [abierto, setAbierto] = useState(false);
   const [zona, setZona] = useState<Zona>("oscuro");
   const [arriba, setArriba] = useState(true);
+  // Mientras se ve el logotipo grande del inicio, el de la barra se guarda: dos juntos sobraban (2026-12-15).
+  const [logoGrande, setLogoGrande] = useState(true);
   const botonMenu = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
 
@@ -62,6 +64,8 @@ export default function Encabezado() {
       });
       setZona(((debajo as HTMLElement | null)?.dataset.nav as Zona | undefined) ?? "oscuro");
       setArriba(window.scrollY < 24);
+      const grande = document.querySelector<HTMLElement>("[data-pase-logo]");
+      setLogoGrande(!!grande && grande.getBoundingClientRect().bottom > 64);
       setActiva(SECCIONES.find((s) => s.href === `#${enMedio}`)?.nombre ?? null);
     };
     const pedir = () => {
@@ -131,6 +135,7 @@ export default function Encabezado() {
   };
   // Arriba de todo va sin fondo; al bajar, una franja para que no pise lo que pasa por detrás.
   const franja = abierto || arriba ? "bg-transparent" : cn(FRANJAS[z], "backdrop-blur-md");
+  const sinLogo = logoGrande && !abierto;
   const enlace = "inline-flex h-11 items-center rounded-lg text-sm font-semibold transition-colors duration-300";
 
   return (
@@ -140,7 +145,9 @@ export default function Encabezado() {
           <Link
             href="/"
             aria-label="Oído, inicio"
-            className="relative z-50 flex h-11 items-center"
+            aria-hidden={sinLogo || undefined}
+            tabIndex={sinLogo ? -1 : undefined}
+            className={cn("relative z-50 flex h-11 items-center transition-[opacity,visibility] duration-300", sinLogo && "invisible opacity-0")}
             onClick={(ev) => {
               ev.preventDefault();
               setAbierto(false);

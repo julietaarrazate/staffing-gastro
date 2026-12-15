@@ -50,9 +50,9 @@ export default function Inicio() {
 
         <div className="relative flex w-full flex-1 flex-col sm:mx-auto sm:grid sm:max-w-5xl sm:flex-none sm:items-center sm:gap-10 lg:grid-cols-[1.15fr_0.85fr]">
           <div className="flex flex-1 flex-col items-center sm:flex-none">
-            {/* La marca, en tomate, arriba del título (2026-12-15); el nombre ya lo dice el encabezado, así que acá es de adorno. */}
-            <div className="pase-entra mb-5 sm:mb-6" style={entra(0.25)}>
-              <Isotipo decorativo color="var(--color-pase-tomate)" className="h-12 sm:h-14 lg:h-16" />
+            {/* La marca, en tomate, arriba del título (2026-12-15). Mientras se ve, el encabezado guarda la suya (`data-pase-logo`). */}
+            <div data-pase-logo className="pase-entra mb-5 sm:mb-6" style={entra(0.25)}>
+              <Isotipo color="var(--color-pase-tomate)" className="h-12 sm:h-14 lg:h-16" />
             </div>
             <h1 id="inicio-titulo" className="pase-tiza pase-entra text-[14vw] tracking-tight text-white sm:text-6xl lg:text-7xl" style={entra(0.4)}>
               Encontrá tu{" "}
