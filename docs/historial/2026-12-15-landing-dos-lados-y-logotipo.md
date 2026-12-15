@@ -60,3 +60,11 @@ Pedido: Abril, mirando la vista previa en el celular: arriba se veían dos logot
 - Queda el grande del inicio. El de la barra se guarda mientras ese se ve y aparece con un fundido cuando sale de pantalla (`Encabezado.tsx` mira `[data-pase-logo]`, que marca `Inicio.tsx`); con el menú abierto se muestra siempre.
 - El grande dejó de ser de adorno: mientras está solo, es el que le dice el nombre al lector de pantalla.
 - Prueba ajustada en `e2e/landing.spec.ts` (39 en verde en la sesión); mirado a 390 y 1440 px, arriba y bajado.
+
+## Sin hueco antes de «Precios» y vuelve la cinta (mismo día)
+
+Pedido: Abril, mirando la vista previa en el celular: del lado del local quedaba un espacio vacío antes de «Precios», y preguntó por la cinta de puestos de la sección tomate original.
+
+- El hueco: los dos lados comparten lugar y el bloque tomaba el alto del más largo. Ahora `DosLados.tsx` le da al bloque el alto del lado que se ve (lo mide con `ResizeObserver`) y lo acomoda con una transición al cambiar. El sobrante se recorta con `overflow-clip`, no `hidden`: con `hidden` un ancla podía desplazar el bloque por dentro.
+- La cinta de puestos vuelve arriba del lado «Quiero trabajar» (`Turnos.tsx`, `.pase-cinta` en `globals.css`). Como es muy ancha, la columna del bloque va con `minmax(0,1fr)` para que no lo ensanche.
+- Prueba nueva en `e2e/landing.spec.ts` (sin hueco en ninguno de los dos lados); 40 en verde en la sesión. Mirado a 390 y 1440 px.

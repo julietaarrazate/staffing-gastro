@@ -306,6 +306,23 @@ test("los dos lados: el interruptor cambia entre «Necesito personal» y «Quier
   await expect(trabajar).toBeHidden();
 });
 
+test("los dos lados: el bloque mide lo que mide el lado que se ve, sin hueco antes de «Precios»", async ({ page }) => {
+  await sinSesion(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const hueco = (lado: string) =>
+    page.evaluate((id) => {
+      const s = document.querySelector<HTMLElement>(id)!;
+      const precios = document.querySelector<HTMLElement>("#precios")!;
+      return Math.round(precios.getBoundingClientRect().top - s.getBoundingClientRect().bottom);
+    }, lado);
+  await expect.poll(() => hueco("#como")).toBeLessThanOrEqual(1);
+  await page.getByRole("switch").click();
+  await expect.poll(() => hueco("#trabajar")).toBeLessThanOrEqual(1);
+  // La cinta de puestos volvió al lado tomate, de adorno.
+  await expect(page.locator("#trabajar .pase-cinta")).toHaveCount(1);
+});
+
 test("/#trabajar abre el lado de quien trabaja", async ({ page }) => {
   await sinSesion(page);
   await page.goto("/#trabajar");

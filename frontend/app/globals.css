@@ -9551,6 +9551,16 @@ html:has([data-palette="pase"]) body {
 .pase-contorno-negro:focus-visible {
   color: #fff;
 }
+/* La cinta de puestos que pasa de costado sobre el tomate. */
+@keyframes pase-cinta {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.pase-cinta {
+  animation: pase-cinta 38s linear infinite;
+}
+
 @keyframes pase-flecha-llama {
   0%,
   72%,
@@ -9601,6 +9611,7 @@ html:has([data-palette="pase"]) body {
   .pase-fondo-respira,
   .pase-cursor,
   .pase-late::after,
+  .pase-cinta,
   .pase-flecha-llama .pase-flecha {
     animation: none;
   }

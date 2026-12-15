@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import Camino from "./Camino";
 import Turnos from "./Turnos";
@@ -45,6 +45,20 @@ export default function DosLados() {
   }, [lado, listo]);
 
   const trabajo = lado === "trabajo";
+
+  // Los dos lados ocupan el mismo lugar, pero el bloque mide lo que mide el que se ve: si no, debajo del más corto queda un hueco.
+  const caja = useRef<HTMLDivElement>(null);
+  const [alto, setAlto] = useState<number | null>(null);
+  useEffect(() => {
+    if (!listo || !caja.current) return;
+    const visto = caja.current.querySelector<HTMLElement>(trabajo ? "#trabajar" : "#como");
+    if (!visto) return;
+    const medir = () => setAlto(visto.offsetHeight);
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(visto);
+    return () => ro.disconnect();
+  }, [listo, trabajo]);
   const sobre = trabajo ? "text-white" : "text-pase-boton";
   const apagado = trabajo ? "text-white/75" : "text-black/60";
   const rotulo = "inline-flex min-h-11 cursor-pointer items-center px-1 text-base font-bold leading-tight transition-colors duration-300 sm:text-lg";
@@ -84,7 +98,13 @@ export default function DosLados() {
           </button>
         </div>
       </div>
-      <div className={cn(listo && "grid [&>section]:col-start-1 [&>section]:row-start-1")}>
+      <div
+        ref={caja}
+        style={alto === null ? undefined : { height: alto }}
+        className={cn(
+          listo && "grid grid-cols-[minmax(0,1fr)] items-start overflow-clip transition-[height] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none [&>section]:col-start-1 [&>section]:row-start-1"
+        )}
+      >
         <Camino activo={!listo || !trabajo} oculto={listo && trabajo} />
         <Turnos activo={!listo || trabajo} oculto={listo && !trabajo} />
       </div>
