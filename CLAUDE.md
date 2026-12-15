@@ -17,10 +17,21 @@
 5. **Respuestas cortas**, sin repetir contexto ni entregables que nadie pidió.
 6. **Una conversación por etapa o por tanda.** Una sesión larga relee todo su contexto en cada paso. Al cerrar una tanda se deja el estado escrito ([tablero de la beta](./docs/planning/BETA_TABLERO.md), `docs/STATUS.md`, historial) y se le avisa a Julieta que conviene abrir una sesión nueva; la nueva arranca de esos archivos, no de la conversación anterior.
 
+## Dos cuentas, un repo (Julieta, 2026-12-15)
+
+Julieta y Abril trabajan en este repo **desde cuentas distintas y a la vez**; en GitHub las dos figuran como `julietaarrazate`, así que quién pidió cada cosa sale de la línea **«Pedido:»** de la bitácora. Ninguna sesión recuerda las anteriores: se entera leyendo `main`.
+
+1. **Ponerse al día antes que nada.** Al arrancar, el hook `SessionStart` (`.claude/hooks/ponerse-al-dia.sh`) imprime los últimos merges a `main` con quién los pidió, los PRs abiertos con cuántos merges están atrás, y «Quién está en qué». **Tu primer mensaje se lo cuenta en pocas líneas a quien te habla** (sobre todo lo que hizo la otra cuenta desde su última sesión) antes de tocar nada. Si el hook no corrió, hacelo a mano con el mismo script.
+2. **Si `main` decidió algo que contradice tu tarea o un PR abierto** (otra pantalla, otra regla de diseño, un archivo movido), frená y preguntá antes de seguir; no lo pises.
+3. **Anotá en qué estás.** Al abrir un PR, agregá una línea en `docs/STATUS.md` → «Quién está en qué» (quién, área, PR); borrala en el mismo PR que se mergea. Si vas a tocar el área de la otra, avisá primero.
+4. **Rama al día antes de subir y antes de mergear:** `git fetch origin main && git merge origin/main` (sin rebase ni force-push).
+5. **Después de cada merge**, mirá los otros PRs abiertos y decile a quien te habla cuáles quedaron atrás o en conflicto.
+6. **PRs cortos.** Un PR se mergea o se cierra en pocos días; un borrador con más de una semana sin tocar se actualiza o se cierra (preguntando a quien lo abrió).
+
 ## Protocolo de sesión (obligatorio)
 
 1. **Aislarse en worktree** desde el primer comando (también para leer): `git worktree add ../staffya-<tema> -b claude/<tema> origin/main`. En la nube la rama de la sesión ya está checkouteada, así que va `git checkout -q --detach && git worktree add ../staffya-<tema> <rama>` ([receta](./docs/reference/SESION_CLOUD.md)). Cada worktree necesita su `npm ci`. `git worktree list` debe mostrar más de una entrada antes del primer commit.
-2. **Leer el estado, no el código**: `docs/STATUS.md` (corto) y el mapa del código. `docs/TECH_DEBT.md` y `docs/BUGS.md` solo si el tema los toca.
+2. **Ponerse al día** (ver «Dos cuentas, un repo») y **leer el estado, no el código**: `docs/STATUS.md` (corto) y el mapa del código. `docs/TECH_DEBT.md` y `docs/BUGS.md` solo si el tema los toca.
 3. **Buscar los bugs vos.** Todo cambio de UI se mira **renderizado**, en `data-theme="light"` y `"dark"` (tsc/build/tests en verde no detectan contraste ni superficies). Toda medición de diseño declara su marco (elemento y viewport).
 4. **Dejar el estado escrito en el MISMO PR**: entrada nueva en `docs/historial/` (formato en su README), ítem de `docs/STATUS.md` si abre o cierra algo, y los `docs/` del área si el cambio los contradice (más la fila de `MAPA_DEL_CODIGO.md` si agregás una pantalla o pieza).
 5. **Cerrar con CI verde** mirando la corrida real en GitHub (`CI` y `Security`), no una local. Si tras el push no aparece corrida, mirá si el PR tiene conflicto.
