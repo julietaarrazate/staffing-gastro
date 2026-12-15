@@ -7,11 +7,12 @@
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   // Dirección de prueba oido-frontend.julietaarrazate.workers.dev (etapa 4).
-  // Sin direcciones por versión: el login no anda en ellas (no están en
-  // CORS_ORIGINS, Turnstile ni Google). Las vistas previas por PR son
-  // Previews (`wrangler preview`), no dependen de esto: DEPLOY.md.
+  // `preview_urls` prendido desde el 2026-12-15: sin él, la vista previa de
+  // cada PR se arma pero Cloudflare no le da dirección («No Preview URL was
+  // reported»). Se aplica al publicar producción. En esas direcciones el
+  // login no anda (no están en CORS_ORIGINS, Turnstile ni Google): DEPLOY.md.
   "workers_dev": true,
-  "preview_urls": false,
+  "preview_urls": true,
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS"
