@@ -28,7 +28,7 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- Abril · los mails y la miniatura para compartir con el logotipo nuevo · PR en borrador de la rama `claude/mails-logotipo-179737781128694`
+- Abril · los mails y la miniatura para compartir con el logotipo nuevo · [PR 869](https://github.com/julietaarrazate/staffing-gastro/pull/869)
 
 ---
 
