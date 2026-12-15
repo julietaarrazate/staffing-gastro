@@ -68,3 +68,11 @@ Pedido: Abril, mirando la vista previa en el celular: del lado del local quedaba
 - El hueco: los dos lados comparten lugar y el bloque tomaba el alto del más largo. Ahora `DosLados.tsx` le da al bloque el alto del lado que se ve (lo mide con `ResizeObserver`) y lo acomoda con una transición al cambiar. El sobrante se recorta con `overflow-clip`, no `hidden`: con `hidden` un ancla podía desplazar el bloque por dentro.
 - La cinta de puestos vuelve arriba del lado «Quiero trabajar» (`Turnos.tsx`, `.pase-cinta` en `globals.css`). Como es muy ancha, la columna del bloque va con `minmax(0,1fr)` para que no lo ensanche.
 - Prueba nueva en `e2e/landing.spec.ts` (sin hueco en ninguno de los dos lados); 40 en verde en la sesión. Mirado a 390 y 1440 px.
+
+## El ícono de la app con el logotipo nuevo (mismo día)
+
+Pedido: Abril, después de ver el logotipo nuevo sobre tomate en blanco y en negro: el ícono del celular, en blanco. A prueba, en la misma rama.
+
+- `scripts/build-icono-app.py` arma los cinco íconos (`icon-192`, `icon-512`, `icon-maskable-512`, `apple-icon`, `favicon.ico`) con el logotipo del diseñador en blanco sobre el mismo tomate `#b8321c`. La forma sale de `assets/og/logotipo-2026-12.png` (su `positivo.svg` pasado a PNG sin el recorte de abajo). La miniatura al compartir y los mails siguen con la palabra manuscrita: el script los vuelve a escribir idénticos.
+- `ICONO_V` pasa a `?v=2026-12-15` para que los navegadores pidan el ícono nuevo.
+- A 16 px (la pestaña) la palabra entera queda borrosa; avisado a Abril, sin resolver.

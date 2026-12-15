@@ -45,6 +45,14 @@ PUBLIC = RAIZ / "public"
 OG = RAIZ / "assets" / "og"
 # La palabra con el pin ya separada del fondo (1200 × 795, con transparencia).
 ISOTIPO = OG / "isotipo-tinta.png"
+# El logotipo del diseñador (Juani Obregón, 2026-12-15): «oido» en letra
+# geométrica con el pin sobre la «i». Es el dibujo de
+# `docs/design-system/marca/logotipo-2026-12/SVG/positivo.svg` pasado a PNG con
+# transparencia y sin el recorte de abajo que trae su caja. Desde el 2026-12-15
+# (pedido de Abril, a prueba) es el que va en los íconos de la app, en blanco
+# sobre el mismo tomate; la miniatura al compartir y los mails siguen con la
+# palabra manuscrita de `ISOTIPO`.
+LOGOTIPO = OG / "logotipo-2026-12.png"
 
 # El fondo: el tomate de los botones de la landing, `#b8321c`. Es también el
 # `background_color` del manifiesto (`app/manifest.ts`) y el fondo de la
@@ -64,10 +72,10 @@ ALTO_MAIL = 156
 BAJA = 0.04
 
 
-def palabra() -> tuple[Image.Image, Image.Image]:
+def palabra(fuente: Path = ISOTIPO) -> tuple[Image.Image, Image.Image]:
     """La forma de la palabra (su transparencia, con los bordes suaves)
     recortada a su caja, y su máscara dura (lo que no es fondo)."""
-    alfa = Image.open(ISOTIPO).convert("RGBA").getchannel("A")
+    alfa = Image.open(fuente).convert("RGBA").getchannel("A")
     dura = alfa.point(lambda v: 255 if v > 30 else 0)
     caja = dura.getbbox()
     return alfa.crop(caja), dura.crop(caja)
@@ -115,7 +123,7 @@ def icono(lado: int, ancho_palabra: float, recorte: Image.Image, cy: float) -> I
 
 
 def main() -> None:
-    recorte, mascara = palabra()
+    recorte, mascara = palabra(LOGOTIPO)
     cy = centro_del_cuerpo(mascara)
     alto = recorte.height / recorte.width
     # Llena el ícono como el anterior: la palabra al 84 % del ancho, salvo que
@@ -144,7 +152,8 @@ def main() -> None:
     blanca = Image.new("RGBA", entera.size, BLANCO + (0,))
     blanca.putalpha(entera.getchannel("A"))
     blanca.save(OG / "isotipo-blanco.png", optimize=True)
-    # Los mails: la palabra recortada, en blanco y en tinta.
+    # Los mails: la palabra manuscrita recortada, en blanco y en tinta.
+    recorte, _ = palabra()
     forma = recorte.resize((round(ALTO_MAIL * recorte.width / recorte.height), ALTO_MAIL), Image.LANCZOS)
     for nombre, color in (("isotipo-blanco.png", BLANCO), ("isotipo-tinta.png", TINTA)):
         imagen = Image.new("RGBA", forma.size, color + (0,))
