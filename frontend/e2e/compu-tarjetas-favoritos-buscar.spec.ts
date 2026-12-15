@@ -68,7 +68,7 @@ const ambarEnElContenido = (page: Page) =>
   page.evaluate(() =>
     [...document.querySelectorAll("main button, main a")].filter((e) => {
       const r = e.getBoundingClientRect();
-      return r.width > 0 && r.height > 0 && getComputedStyle(e).backgroundImage.includes("rgb(246, 169, 42)");
+      return r.width > 0 && r.height > 0 && getComputedStyle(e).backgroundImage.includes("rgb(184, 50, 28)");
     }).length
   );
 
@@ -163,10 +163,11 @@ for (const ancho of [1440, 1920]) {
   });
 }
 
-test("a 390 las dos siguen con el cielo de hoy", async ({ page }) => {
+test("a 390 las dos siguen con el encabezado de arriba (negro liso)", async ({ page }) => {
   await abrirFavoritos(page, 390, 844);
   const cielo = page.locator(".app-cielo");
-  expect(await cielo.evaluate((el) => getComputedStyle(el).backgroundImage)).not.toBe("none");
+  // ADR-0039: arriba ya no hay degradé de cielo; es el negro liso.
+  expect(await cielo.evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).backgroundImage])).toEqual(["rgb(10, 10, 10)", "none"]);
   await expect(cielo.getByRole("link", { name: "Volver al perfil" })).toBeVisible();
   await expect(page.getByTestId("favorito-tarjeta")).toHaveCount(0);
   await expect(page.locator(".cola-compu:visible")).toHaveCount(0);

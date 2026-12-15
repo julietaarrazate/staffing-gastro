@@ -381,7 +381,7 @@ function NewEventForm() {
 
         <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:gap-x-6 lg:gap-y-3">
           <Toggle label="Acepta propinas" checked={tips} onChange={setTips} />
-          <Toggle label="Incluye comida (perso)" checked={meal} onChange={setMeal} icon={<UtensilsIcon size={16} className="text-ink-soft" />} />
+          <Toggle label="Incluye comida del personal" checked={meal} onChange={setMeal} icon={<UtensilsIcon size={16} className="text-ink-soft" />} />
           <Toggle
             label="Urgente"
             checked={urgent}

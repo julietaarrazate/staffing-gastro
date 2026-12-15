@@ -105,7 +105,7 @@ export default function EnRouteMap({
             id={`${SOURCE_ID}-stroke`}
             type="line"
             paint={{
-              "line-color": "#d97706",
+              "line-color": "#d63b22",
               "line-width": 2,
               "line-opacity": 0.7,
               "line-dasharray": [2, 2],

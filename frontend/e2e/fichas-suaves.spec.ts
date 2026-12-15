@@ -11,7 +11,7 @@ import { deContrato } from "./contrato";
  * para quien trabaja) y no hay ámbar. Se mide renderizado, en claro y de noche.
  */
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
-const AMBAR = /rgb\(246, 169, 42\)|rgb\(229, 142, 15\)|rgb\(245, 158, 11\)|rgb\(217, 119, 6\)|rgb\(255, 171, 37\)|rgb\(251, 191, 36\)/;
+const AMBAR = /rgb\(184, 50, 28\)|rgb\(229, 142, 15\)|rgb\(245, 158, 11\)|rgb\(217, 119, 6\)|rgb\(255, 171, 37\)|rgb\(251, 191, 36\)/;
 const FOTO = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="#6fa8c8"/></svg>');
 
 const TRABAJADORA = {
@@ -118,6 +118,7 @@ type Opciones = {
   comercio?: Record<string, unknown>;
   favorito?: boolean;
   resenas?: unknown[];
+  resenasComercio?: unknown[];
   fallaCarga?: boolean;
   lenta?: boolean;
 };
@@ -147,6 +148,7 @@ async function preparar(page: Page, o: Opciones = {}) {
     return r.fulfill(json({ is_favorite: favorito }));
   });
   await page.route("**/api/v1/reviews/workers/*", (r) => r.fulfill(json(o.resenas ?? RESENAS)));
+  await page.route("**/api/v1/reviews/companies/*", (r) => r.fulfill(json(o.resenasComercio ?? [])));
   const demora = () => (o.lenta ? new Promise((ok) => setTimeout(ok, 2500)) : Promise.resolve());
   await page.route("**/api/v1/workers/wp-*", async (r) => {
     await demora();
@@ -185,7 +187,7 @@ const sinScrollHorizontal = (page: Page) =>
 const hoja = (page: Page) => page.locator(".hoja");
 
 for (const tema of ["light", "dark"] as const) {
-  test(`${tema}: ficha de quien trabaja, vista por un comercio: nombre y edad en el cielo, foto a caballo, reputación en grande, ámbar sólo en las estrellas`, async ({ page }) => {
+  test(`${tema}: ficha de quien trabaja, vista por un comercio: nombre y edad en el cielo, foto a caballo, reputación en grande, tomate sólo en las estrellas`, async ({ page }) => {
     await abrir(page, "/workers/wp-1", { tema });
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Vera Mozo, 29");
     await expect(page.locator(".app-cielo")).toContainText("Palermo, CABA");
@@ -246,7 +248,7 @@ for (const tema of ["light", "dark"] as const) {
   });
 }
 
-test("«Agregar a favoritos» es la acción del comercio: azul hondo; al tocarla pasa a «Favorito», quieta y con el corazón lleno", async ({ page }) => {
+test("«Agregar a favoritos» es la acción del comercio: negro; al tocarla pasa a «Favorito», quieta y con el corazón lleno", async ({ page }) => {
   await abrir(page, "/workers/wp-1");
   const agregar = page.getByRole("button", { name: "Agregar a favoritos" });
   await expect(agregar).toHaveAttribute("aria-pressed", "false");
@@ -304,6 +306,27 @@ test("«Reportar un problema» no lo ve el comercio", async ({ page }) => {
 test("«Reportar un problema» lo ve quien trabaja, y lleva a Soporte con el comercio", async ({ page }) => {
   await abrir(page, "/companies/c-1", { rol: "worker" });
   await expect(page.getByRole("link", { name: "Reportar un problema" })).toHaveAttribute("href", /\/support\?categoria=comercio&comercio=c-1/);
+});
+
+test("la página del comercio muestra lo que dijeron quienes trabajaron ahí", async ({ page }) => {
+  await abrir(page, "/companies/c-1", {
+    rol: "worker",
+    resenasComercio: [
+      { id: "rc-1", shift_id: "s-1", reviewer_user_id: "u-9", reviewee_user_id: "u-c", rating: 4, comment: "Pagan en el día y dan de comer", created_at: "2026-11-02T15:00:00Z" },
+      { id: "rc-2", shift_id: "s-2", reviewer_user_id: "u-8", reviewee_user_id: "u-c", rating: 5, comment: null, created_at: "2026-10-20T15:00:00Z" },
+    ],
+  });
+  const resenas = page.getByRole("region", { name: "Reseñas" });
+  await expect(resenas.getByText("«Pagan en el día y dan de comer»")).toBeVisible();
+  await expect(resenas.getByRole("listitem")).toHaveCount(2);
+  const ancho = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(ancho).toBeLessThanOrEqual(0);
+});
+
+test("un comercio sin reseñas no muestra la sección", async ({ page }) => {
+  await abrir(page, "/companies/c-1", { rol: "worker" });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Bar Lavalle");
+  await expect(page.getByRole("heading", { name: "Reseñas" })).toHaveCount(0);
 });
 
 test("«Cómo llegar» abre las indicaciones del local", async ({ page }) => {

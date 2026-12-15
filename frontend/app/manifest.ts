@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { ICONO_V } from "@/lib/site";
 
 // Web App Manifest de la PWA. Next.js lo sirve en /manifest.webmanifest
 // y agrega automáticamente el <link rel="manifest"> en el <head>.
@@ -26,25 +27,26 @@ export default function manifest(): MetadataRoute.Manifest {
     //
     // Ojo: Android usa este color también para su barra de abajo mientras la
     // app está abierta (el 2026-10-19 era crema por eso, y se pasó a blanco).
-    // `theme_color` (la barra de arriba) sigue en blanco.
+    // `theme_color` (la barra de arriba) es el negro de arriba de cada
+    // pantalla desde el 2026-12-14 (ADR-0039); antes, blanco.
     background_color: "#b8321c",
-    theme_color: "#ffffff",
+    theme_color: "#0a0a0a",
     lang: "es",
     icons: [
       {
-        src: "/icon-192.png",
+        src: `/icon-192.png${ICONO_V}`,
         sizes: "192x192",
         type: "image/png",
         purpose: "any",
       },
       {
-        src: "/icon-512.png",
+        src: `/icon-512.png${ICONO_V}`,
         sizes: "512x512",
         type: "image/png",
         purpose: "any",
       },
       {
-        src: "/icon-maskable-512.png",
+        src: `/icon-maskable-512.png${ICONO_V}`,
         sizes: "512x512",
         type: "image/png",
         purpose: "maskable",

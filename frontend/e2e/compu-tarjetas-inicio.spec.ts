@@ -63,13 +63,13 @@ const ambares = (page: Page) =>
     [...document.querySelectorAll("main button, main a")]
       .filter((e) => {
         const r = e.getBoundingClientRect();
-        return r.width > 0 && r.height > 0 && getComputedStyle(e).backgroundImage.includes("rgb(246, 169, 42)");
+        return r.width > 0 && r.height > 0 && getComputedStyle(e).backgroundImage.includes("rgb(184, 50, 28)");
       })
       .map((e) => (e.textContent ?? "").trim()),
   );
 
 for (const ancho of [1440, 1920]) {
-  test(`a ${ancho}: sin cielo, protagonista y «Urgentes» a la misma y, «Para vos» pareja, un solo ámbar`, async ({ page }) => {
+  test(`a ${ancho}: sin cielo, protagonista y «Urgentes» a la misma y, «Para vos» pareja, un solo tomate`, async ({ page }) => {
     await abrir(page, ancho, CON_URGENTES());
     await expect(page.locator(".app-cielo")).toHaveCount(0);
     await expect(page.locator(".hoja")).toHaveCount(0);
@@ -133,7 +133,7 @@ for (const ancho of [1440, 1920]) {
     expect(await sinScrollDePagina(page)).toBe(true);
   });
 
-  test(`a ${ancho}: con «Tu turno de hoy» va al lado de la protagonista y «Urgentes» pasa a su propia fila y «Ver mi turno» es el único ámbar`, async ({ page }) => {
+  test(`a ${ancho}: con «Tu turno de hoy» va al lado de la protagonista y «Urgentes» pasa a su propia fila y «Ver mi turno» es el único tomate`, async ({ page }) => {
     await abrir(page, ancho, CON_URGENTES(), HOY);
     const prot = await caja(page, '[data-testid="inicio-cielo"]');
     const proximo = await caja(page, '[data-testid="inicio-proximo"]');
@@ -157,7 +157,7 @@ for (const ancho of [1440, 1920]) {
     expect(await sinScrollDePagina(page)).toBe(true);
   });
 
-  test(`a ${ancho}: sin turnos, el vacío va en una tarjeta y sin ámbar de más`, async ({ page }) => {
+  test(`a ${ancho}: sin turnos, el vacío va en una tarjeta y sin tomate de más`, async ({ page }) => {
     await abrir(page, ancho, []);
     await expect(page.getByText("Todavía no hay turnos cerca de tu zona")).toBeVisible();
     await expect(page.getByTestId("feed-grid-card")).toHaveCount(0);
@@ -165,7 +165,7 @@ for (const ancho of [1440, 1920]) {
     expect(await sinScrollDePagina(page)).toBe(true);
   });
 
-  test(`a ${ancho}: perfil incompleto, el cartel es una tarjeta con su botón y «Postularme» no es ámbar`, async ({ page }) => {
+  test(`a ${ancho}: perfil incompleto, el cartel es una tarjeta con su botón y «Postularme» no es tomate`, async ({ page }) => {
     await abrir(page, ancho, CON_URGENTES(), [], { latitude: null, longitude: null, skills: [] });
     await expect(page.getByTestId("perfil-faltante")).toBeVisible();
     expect(await ambares(page)).toEqual(["Completar mi perfil"]);

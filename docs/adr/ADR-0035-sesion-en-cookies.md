@@ -148,6 +148,14 @@ dos enlaces y no tapa `/support` ni `/subscription`; al salir de ahí vuelve.
 **Actualización 2026-12-11 (PR 3):** el freno quedó prendido siempre y se
 quitó `FRENO_TERMINOS_ENABLED`. Si hiciera falta apagarlo, es un revert.
 
+**Actualización 2026-12-14:** aceptar los términos tiene su puerta propia
+(`get_current_user_to_accept_terms`: sesión y dos pasos, sin freno de
+términos para ningún rol). Compartía la de soporte y el plan, que a la admin
+le deja el freno puesto: una admin con los términos pendientes recibía 403
+en su propio «Acepto» y no salía del cartel
+([historial](../historial/2026-12-14-admin-acepta-terminos.md)). Una prueba
+exige que esa puerta la use sólo `POST /auth/terms/accept`.
+
 ## Cómo se publica
 
 El servidor (Render) y la app (Cloudflare) se publican por separado, y hay

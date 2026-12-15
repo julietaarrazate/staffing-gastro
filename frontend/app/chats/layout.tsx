@@ -147,6 +147,8 @@ export default function ChatsLayout({ children }: { children: React.ReactNode })
                 <ul>
                   {conversations.map((c) => {
                     const sinLeer = c.unread_count > 0;
+                    // El chat de un turno con alguien elegido donde nadie escribió todavía.
+                    const sinMensajes = c.has_messages === false;
                     const abierta = c.shift_id === activeShiftId;
                     return (
                       <li key={c.shift_id} className="chat-fila">
@@ -182,7 +184,7 @@ export default function ChatsLayout({ children }: { children: React.ReactNode })
                                   sinLeer ? "font-bold text-primary-text" : "font-medium text-ink-soft"
                                 }`}
                               >
-                                {formatMessageWhen(c.last_message_at)}
+                                {sinMensajes ? "" : formatMessageWhen(c.last_message_at)}
                               </span>
                             </div>
                             <div className="mt-px flex min-w-0 items-center justify-between gap-2.5">
@@ -191,7 +193,7 @@ export default function ChatsLayout({ children }: { children: React.ReactNode })
                                   sinLeer ? "font-semibold text-ink" : "text-ink-soft"
                                 }`}
                               >
-                                {c.last_message}
+                                {sinMensajes ? "Escribile para coordinar el turno" : c.last_message}
                               </p>
                               {sinLeer && (
                                 <span className="chat-sin-leer">{c.unread_count}</span>

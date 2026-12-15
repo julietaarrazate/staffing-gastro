@@ -21,3 +21,7 @@ class ConversationSummary:
     last_message: str
     last_message_at: datetime
     unread_count: int
+    # Falso en el chat de un turno con alguien elegido que todavía no tiene
+    # mensajes: `last_message` va vacío y `last_message_at` es desde cuándo
+    # está abierto (para ordenar la lista).
+    has_messages: bool = True

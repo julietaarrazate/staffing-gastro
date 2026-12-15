@@ -397,6 +397,29 @@ async def test_una_admin_que_si_acepto_atiende_tickets_ajenos(
 
 
 @pytest.mark.asyncio
+async def test_una_admin_sin_aceptar_puede_aceptar_y_despues_usa_el_panel(
+    client: AsyncClient, session_factory
+):
+    """Aceptar es la única salida del freno: si el freno también para el
+    «Acepto», la admin queda encerrada en el cartel (le pasó a Abril el
+    2026-12-14: «acepto los términos pero sale error y no me deja usarlo»).
+    A la admin se le frena todo lo demás, no esto."""
+    admin = await make_admin(client, session_factory, "admin_acepta@staffya.com")
+    await _versiones_viejas(session_factory)
+    assert _frenado_por_terminos(await client.get(f"{API}/admin/stats", headers=admin))
+
+    aceptar = await client.post(
+        f"{API}/auth/terms/accept", headers={**admin, "X-Oido-App": "1"}
+    )
+
+    assert not _frenado_por_terminos(aceptar), aceptar.text
+    assert aceptar.status_code == 204, aceptar.text
+    yo = await client.get(f"{API}/auth/me", headers=admin)
+    assert yo.json()["terms_acceptance_required"] is False
+    assert (await client.get(f"{API}/admin/stats", headers=admin)).status_code == 200
+
+
+@pytest.mark.asyncio
 async def test_lo_que_es_solo_de_la_admin_sigue_frenado_sin_aceptar(
     client: AsyncClient, session_factory
 ):
@@ -420,7 +443,6 @@ async def test_lo_que_es_solo_de_la_admin_sigue_frenado_sin_aceptar(
 # excepción nueva no entra sin editar esta lista, y quien la edita tiene que
 # escribir además su prueba arriba.
 EXCEPCIONES = {
-    ("POST", f"{API}/auth/terms/accept"),
     *{(metodo, f"{API}{ruta}") for metodo, ruta in EXCEPCIONES_DE_COMERCIO},
     ("POST", f"{API}/support/tickets"),
     ("GET", f"{API}/support/reference"),
@@ -433,9 +455,13 @@ EXCEPCIONES = {
 # Rutas que llegan a la sesión SIN pasar por un freno de términos de HTTP.
 # Los sockets lo aplican adentro (`get_current_ws_session`, probado en
 # `test_sesion_en_cookies.py`); `/auth/me` es por donde la persona se entera;
+# aceptar los términos es la salida del freno, para cualquier rol
+# (`get_current_user_to_accept_terms`: a la admin, que tiene el freno puesto
+# hasta en las excepciones, no la puede frenar su propio «Acepto»);
 # lo de dos pasos es el alta de la verificación de una admin.
 SOLO_SESION = {
     ("GET", f"{API}/auth/me"),
+    ("POST", f"{API}/auth/terms/accept"),
     ("GET", f"{API}/auth/2fa"),
     ("POST", f"{API}/auth/2fa/setup"),
     ("POST", f"{API}/auth/2fa/confirm"),
@@ -533,3 +559,15 @@ def test_ninguna_ruta_llega_a_la_sesion_sin_un_freno_de_terminos_fuera_de_la_lis
     }
 
     assert sin_freno == SOLO_SESION
+
+
+def test_la_puerta_para_aceptar_solo_la_usa_aceptar():
+    """`get_current_user_to_accept_terms` no frena por los términos a nadie,
+    ni a la admin: si otra ruta la usara, se saltearía el freno."""
+    con_la_puerta = {
+        (metodo, ruta)
+        for metodo, ruta, llamados in _todas_las_rutas()
+        if identity_dependencies.get_current_user_to_accept_terms in llamados
+    }
+
+    assert con_la_puerta == {("POST", f"{API}/auth/terms/accept")}

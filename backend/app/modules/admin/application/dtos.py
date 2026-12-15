@@ -249,6 +249,11 @@ class AdminUserDetail:
     recent_shifts: list[AdminShiftRow]
     tickets: list[AdminTicketRow]
     subscription: AdminSubscriptionSummary | None = None
+    # La identidad de la persona (el documento) o del negocio (la constancia):
+    # `verificada`, `pendiente` (espera revisión), `rechazada`, `expirada` o
+    # `no_presentada`. Es otra cosa que `user.is_verified`, que es el email.
+    # `None` en la ficha de una admin, que no verifica identidad.
+    identity_status: str | None = None
 
 
 @dataclass

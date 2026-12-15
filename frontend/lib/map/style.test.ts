@@ -1,6 +1,6 @@
 import type { StyleSpecification } from "maplibre-gl";
 import { describe, expect, it, vi } from "vitest";
-import { NOCHE, aplicarTemaAlMapa, cambiosEntreTemas, estiloDeNoche } from "./style";
+import { DIA, NOCHE, aplicarTemaAlMapa, cambiosEntreTemas, estiloDeDia, estiloDeNoche } from "./style";
 
 /** Las 95 capas de CARTO Voyager GL (2026-11-21), `id:tipo`. Si CARTO agrega una, el test de cobertura avisa. */
 const CAPAS_DE_CARTO = [
@@ -246,6 +246,55 @@ describe("estiloDeNoche", () => {
     expect(contraste(NOCHE.rotulo, NOCHE.calle)).toBeGreaterThanOrEqual(4.5);
     expect(contraste(NOCHE.rotuloParque, NOCHE.parque)).toBeGreaterThanOrEqual(4.5);
     expect(contraste(NOCHE.rotuloAgua, NOCHE.agua)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe("estiloDeDia", () => {
+  const base = capasFalsas();
+  const dia = estiloDeDia(base);
+  const paintDe = (e: StyleSpecification, id: string) =>
+    (e.layers.find((l) => l.id === id) as { paint: Record<string, unknown> }).paint;
+
+  it("no toca el diseño ni el estilo que recibe", () => {
+    const copia = JSON.parse(JSON.stringify(base));
+    estiloDeDia(base);
+    expect(base).toEqual(copia);
+    expect(dia.layers.map((l) => l.id)).toEqual(base.layers.map((l) => l.id));
+    expect(dia.sources).toEqual(base.sources);
+  });
+
+  it("suelo gris claro, calles y avenidas blancas, plazas verdes y agua celeste", () => {
+    expect(paintDe(dia, "background")["background-color"]).toBe(DIA.fondo);
+    expect(paintDe(dia, "road_minor_fill")["line-color"]).toBe("#ffffff");
+    expect(paintDe(dia, "road_pri_fill_noramp")["line-color"]).toBe("#ffffff");
+    expect(paintDe(dia, "road_mot_fill_noramp")["line-color"]).toBe(DIA.autopista);
+    expect(paintDe(dia, "park_nature_reserve")["fill-color"]).toBe(DIA.parque);
+    expect(paintDe(dia, "water")["fill-color"]).toBe(DIA.agua);
+    // El suelo es un gris casi neutro: ni crema ni celeste.
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(DIA.fondo.slice(i, i + 2), 16));
+    expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThanOrEqual(6);
+    expect(luz(DIA.fondo)).toBeGreaterThan(0.85);
+  });
+
+  it("las calles blancas se despegan del suelo por su borde", () => {
+    expect(contraste(DIA.calle, DIA.fondo)).toBeGreaterThan(1.1);
+    expect(contraste(DIA.calleBorde, DIA.calle)).toBeGreaterThan(1.25);
+  });
+
+  it("los rótulos se leen sobre su halo y sobre la capa donde van (4,5 o más)", () => {
+    for (const capa of dia.layers.filter((l) => l.type === "symbol")) {
+      const p = paintDe(dia, capa.id);
+      const c = contraste(p["text-color"] as string, p["text-halo-color"] as string);
+      expect(c, capa.id).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(contraste(DIA.rotulo, DIA.fondo)).toBeGreaterThanOrEqual(4.5);
+    expect(contraste(DIA.rotuloParque, DIA.parque)).toBeGreaterThanOrEqual(4.5);
+    expect(contraste(DIA.rotuloAgua, DIA.agua)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("entre el día y la noche cambian las mismas capas que se recolorean", () => {
+    const cambios = cambiosEntreTemas(dia, estiloDeNoche(base));
+    expect(new Set(cambios.map((c) => c.id)).size).toBe(base.layers.length);
   });
 });
 

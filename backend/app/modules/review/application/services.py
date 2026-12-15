@@ -108,6 +108,16 @@ class ReviewService:
         reviews = await self._reviews.list_received_by_user(worker.user_id)
         return reviews[:limit]
 
+    async def list_for_company(self, company_id: UUID, *, limit: int = 20) -> list[Review]:
+        """Reseñas públicas de un comercio (quien trabaja lo mira antes de
+        postularse, ver `/companies/{id}`): el espejo de `list_for_worker`.
+        Comercio inexistente → lista vacía (no-disclosure)."""
+        company = await self._companies.get_by_id(company_id)
+        if company is None:
+            return []
+        reviews = await self._reviews.list_received_by_user(company.user_id)
+        return reviews[:limit]
+
     # --- helpers ---
 
     async def _authorize(self, user_id: UUID, shift_id: UUID) -> tuple[UUID, UUID]:

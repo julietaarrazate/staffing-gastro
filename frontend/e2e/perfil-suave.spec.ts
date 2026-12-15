@@ -10,7 +10,7 @@ import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, sk
  * cambia.
  */
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
-const AMBAR = /rgb\(246, 169, 42\)|rgb\(229, 142, 15\)|rgb\(245, 158, 11\)|rgb\(217, 119, 6\)|rgb\(255, 171, 37\)|rgb\(251, 191, 36\)/;
+const AMBAR = /rgb\(184, 50, 28\)|rgb\(229, 142, 15\)|rgb\(245, 158, 11\)|rgb\(217, 119, 6\)|rgb\(255, 171, 37\)|rgb\(251, 191, 36\)/;
 const claim = (status: string) => ({
   claim_type: "documento_verificado",
   status,
@@ -89,12 +89,14 @@ async function perfil(
 
 /** Cuántos elementos a la vista están pintados de ámbar (fondo o degradé). */
 // Las estrellas son ámbar a propósito desde el 2026-11-28
-// (docs/design-system/marca-hoy.md, regla 2): no cuentan.
+// (docs/design-system/marca-hoy.md, regla 2): no cuentan. Tampoco el «oído»
+// del encabezado, que en la versión clara va en tomate desde el 2026-12-14
+// (decisión de Abril): es la marca, no una acción.
 async function ambares(page: Page) {
   return page.evaluate((fuente) => {
     const ambar = new RegExp(fuente);
     return [...document.querySelectorAll<HTMLElement>("main *, .estilo-suave *")].filter((el) => {
-      if (el.closest('svg.lucide-star, [aria-label$="de 5 estrellas"]')) return false;
+      if (el.closest('.marca-firma, svg.lucide-star, [aria-label$="de 5 estrellas"]')) return false;
       const cs = getComputedStyle(el);
       const r = el.getBoundingClientRect();
       return r.width > 0 && r.height > 0 && (ambar.test(cs.backgroundColor) || ambar.test(cs.backgroundImage) || ambar.test(cs.color));
@@ -178,7 +180,7 @@ test("con una sola reseña no hay «Ver las reseñas»", async ({ page }) => {
   await expect(page.getByRole("button", { name: /Ver las/ })).toHaveCount(0);
 });
 
-test("sin verificar: el formulario va arriba, sin chip, y «Disponible ahora» queda quieta (un solo ámbar)", async ({ page }) => {
+test("sin verificar: el formulario va arriba, sin chip, y «Disponible ahora» queda quieta (un solo tomate)", async ({ page }) => {
   await perfil(page, { datos: { ...PERFIL, identidad_verificada: false }, claims: [] });
   await page.goto("/profile");
 

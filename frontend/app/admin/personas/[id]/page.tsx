@@ -42,6 +42,15 @@ import {
   suspensionImpactLines,
 } from "@/components/admin/people";
 
+/** Cómo se dice el estado de la identidad (documento o constancia del negocio). */
+const IDENTIDAD: Record<string, { texto: string; tono: "trust" | "neutral" | "danger" }> = {
+  verificada: { texto: "Identidad verificada", tono: "trust" },
+  pendiente: { texto: "Identidad en revisión", tono: "neutral" },
+  rechazada: { texto: "Identidad rechazada", tono: "danger" },
+  expirada: { texto: "Identidad vencida", tono: "neutral" },
+  no_presentada: { texto: "Identidad sin enviar", tono: "neutral" },
+};
+
 function Fact({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div>
@@ -169,14 +178,22 @@ export default function AdminPersonPage() {
 
   const u = detail.user;
   const isMe = u.id === me?.id;
+  // La identidad (el documento, o la constancia del negocio) va aparte del
+  // email: son dos verificaciones distintas.
+  const identidad = detail.identity_status ? IDENTIDAD[detail.identity_status] : null;
 
   const quien = (
     <div className={`flex items-center gap-4 ${compu ? "flex-col items-start" : ""}`}>
       <Avatar src={u.photo_url} name={u.full_name} size={compu ? "grande" : "lg"} />
       <div className="flex min-w-0 flex-wrap gap-1.5">
         {u.is_verified && (
-          <Badge tone="trust" icon={<CheckCircleIcon size={14} />}>
-            <span className="sr-only">Verificado</span>
+          <Badge tone="neutral" icon={<CheckCircleIcon size={14} />}>
+            Email confirmado
+          </Badge>
+        )}
+        {identidad && (
+          <Badge tone={identidad.tono} icon={identidad.tono === "trust" ? <CheckCircleIcon size={14} /> : undefined}>
+            {identidad.texto}
           </Badge>
         )}
         <Badge tone="neutral">{ROLE_LABELS[u.role] ?? u.role}</Badge>
@@ -209,7 +226,12 @@ export default function AdminPersonPage() {
             loading={busy === "verify"}
             onClick={() => act("verify")}
           >
-            Verificar
+            Confirmar email
+          </Button>
+        )}
+        {detail.identity_status === "pendiente" && (
+          <Button size="sm" variant="surface" disabled={busy !== null} onClick={() => router.push("/admin/verificacion")}>
+            Revisar identidad
           </Button>
         )}
         {u.status === "active" ? (

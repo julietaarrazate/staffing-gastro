@@ -110,6 +110,11 @@ class SqlAlchemyChatMessageRepository(ChatMessageRepository):
                 WorkerProfileModel.user_id,
                 UserModel.full_name,
                 WorkerProfileModel.photo_url,
+                ShiftModel.status,
+                ShiftModel.end_at,
+                func.coalesce(
+                    ShiftModel.confirmed_at, ShiftModel.first_assigned_at, ShiftModel.created_at
+                ),
             )
             .join(CompanyProfileModel, CompanyProfileModel.id == ShiftModel.company_id)
             .join(
@@ -156,6 +161,9 @@ class SqlAlchemyChatMessageRepository(ChatMessageRepository):
                 worker_user_id=worker_user_id,
                 worker_full_name=worker_full_name,
                 worker_photo_url=worker_photo_url,
+                shift_status=getattr(shift_status, "value", shift_status),
+                shift_end_at=shift_end_at,
+                opened_at=opened_at,
             )
             for (
                 shift_id,
@@ -167,6 +175,9 @@ class SqlAlchemyChatMessageRepository(ChatMessageRepository):
                 worker_user_id,
                 worker_full_name,
                 worker_photo_url,
+                shift_status,
+                shift_end_at,
+                opened_at,
             ) in result.all()
         ]
 

@@ -130,7 +130,7 @@ test("se recorre con el teclado: cada tarjeta recibe el foco, con su anillo", as
 
 for (const tema of ["light", "dark"] as const) {
   for (const ancho of [320, 390]) {
-    test(`${tema} a ${ancho}: la página no scrollea de costado, el carril sí, y no hay ámbar en la sección`, async ({ page }) => {
+    test(`${tema} a ${ancho}: la página no scrollea de costado, el carril sí, y no hay tomate en la sección`, async ({ page }) => {
       await page.setViewportSize({ width: ancho, height: 844 });
       const ocho = Array.from({ length: 10 }, (_, i) =>
         turno(`t${i}`, 20 + i * 30, {
@@ -150,8 +150,10 @@ for (const tema of ["light", "dark"] as const) {
       for (const caja of await urgentes.getByTestId("feed-urgente-card").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width))) {
         expect(caja).toBeLessThanOrEqual(ancho);
       }
-      // Ámbar = la familia `primary` (y las estrellas): nada de la sección la usa.
-      const ambar = await urgentes.evaluate((el) => {
+      // Tomate = el acento de hoy (ADR-0039): `primary`, `primary-strong` y las
+      // estrellas. Nada de la sección lo usa, ni de color ni de fondo.
+      // (`primary-text` y `primary-tint` ya no son acento: son la tinta y el gris.)
+      const tomate = await urgentes.evaluate((el) => {
         const raiz = getComputedStyle(document.documentElement);
         const probe = document.createElement("i");
         document.body.appendChild(probe);
@@ -159,17 +161,18 @@ for (const tema of ["light", "dark"] as const) {
           probe.style.color = `var(${v})`;
           return getComputedStyle(probe).color;
         };
-        const prohibidos = new Set(["--color-primary", "--color-primary-strong", "--color-primary-text", "--color-primary-tint", "--color-rating"].map(resolver));
+        const prohibidos = new Set(["--color-primary", "--color-primary-strong", "--color-rating", "--mapa-local"].map(resolver));
         probe.remove();
         void raiz;
         const usados: string[] = [];
         for (const e of [el, ...el.querySelectorAll("*")]) {
           const cs = getComputedStyle(e);
           for (const c of [cs.color, cs.backgroundColor, cs.borderTopColor, cs.fill]) if (prohibidos.has(c)) usados.push(`${e.tagName}:${c}`);
+          for (const c of prohibidos) if (cs.backgroundImage.includes(c)) usados.push(`${e.tagName}:fondo ${c}`);
         }
         return { usados, boton: el.querySelectorAll(".boton-relieve").length };
       });
-      expect(ambar).toEqual({ usados: [], boton: 0 });
+      expect(tomate).toEqual({ usados: [], boton: 0 });
     });
   }
 }
@@ -224,16 +227,16 @@ const ambaresVisibles = (page: Page) =>
     () =>
       [...document.querySelectorAll("main button, main a")].filter((e) => {
         const r = e.getBoundingClientRect();
-        return r.width > 0 && r.height > 0 && getComputedStyle(e).backgroundImage.includes("rgb(246, 169, 42)");
+        return r.width > 0 && r.height > 0 && getComputedStyle(e).backgroundImage.includes("rgb(184, 50, 28)");
       }).length,
   );
 
 for (const [caso, post] of [["sin turno de hoy", []], ["con turno de hoy", [{ status: "aceptada", shift_id: "h1", shift: { id: "h1", position: "bartender", status: "confirmado", company_name: "Bar Mirasol", address: "Thames 1840", city: "Palermo", start_at: "2026-11-21T20:00:00-03:00", end_at: "2026-11-22T02:00:00-03:00" } }]]] as const) {
-  test(`en la compu (1440) ${caso}: un solo ámbar visible en toda la pantalla`, async ({ page }) => {
+  test(`en la compu (1440) ${caso}: un solo tomate visible en toda la pantalla`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await inicio(page, [turno("a", 30, { pay_amount: "30000" }), turno("b", 60), turno("c", 400), turno("d", 500)], "light", deContrato("postulaciones_mias", post as never));
     await expect(page.getByTestId("feed-grid-card")).toHaveCount(4);
-    // ADR-0033: el ámbar es el degradé de `.boton-compu-ambar` (ya no `.boton-relieve`).
+    // ADR-0033: el tomate es el fondo de `.boton-compu-ambar` (ya no `.boton-relieve`).
     expect(await ambaresVisibles(page)).toBe(1);
     // Sin turno de hoy es el «Postularme» de la primera tarjeta; con turno de hoy, «Ver mi turno» de la protagonista.
     if (post.length === 0) await expect(page.getByTestId("feed-grid-card").first().locator(".boton-compu-ambar")).toHaveCount(1);

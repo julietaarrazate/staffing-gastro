@@ -76,7 +76,7 @@ export default function PantallaAcceso({
             dentro del ancho: la auditoría de encuadre no deja nada fuera. */}
         <NubesCielo nubes={[{ forma: "a", ancho: 230, pos: { right: 0, top: -6 }, className: "lg:hidden" }]} />
         <Link href="/" aria-label="Inicio" className="inline-flex min-h-11 items-center rounded-lg lg:hidden">
-          <Logo size={32} sobreCielo />
+          <Logo size={32} />
         </Link>
         {pasos && !esCompu && (
           <PasosTachados active={pasos.active} labels={pasos.labels} tono="cielo" className="mt-3" />

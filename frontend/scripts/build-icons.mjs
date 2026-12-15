@@ -66,6 +66,9 @@ await writeFile(new URL("favicon.ico", pub), Buffer.concat([header, ...entries, 
 // de la app, el mismo de icon-192: Julieta, 2026-11-28, «el ícono que va es
 // la miniatura de la app»; el chico con la «o» sola no) y a 26 px de alto (la
 // palabra plana en azul hondo); salen al triple para pantallas densas.
+// Desde el 2026-12-14 los mails nuevos llevan el isotipo escrito a mano
+// (`mail/isotipo-blanco.png` e `isotipo-tinta.png`, que escribe
+// `build-icono-app.py`); estas dos quedan publicadas para los ya enviados.
 await mkdir(new URL("mail/", pub), { recursive: true });
 const palabra = await readFile(new URL("../../docs/design-system/marca/oido-plano.svg", import.meta.url));
 await writeFile(new URL("mail/pinche.png", pub), await png(mark, 168));

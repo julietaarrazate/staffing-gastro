@@ -28,7 +28,7 @@ const ENC_LISTA = { total: 2, items: [1, 2].map((k) => ({ id: `r${k}`, created_a
  * el menú es una tarjeta fija a la izquierda, los controles de cada pantalla van en
  * el encabezado, las grillas de cada pantalla (Hoy 4 + 8, en vivo y soporte en 3,
  * personas en 2, ficha 4 + 8, verificación 2x2, seguridad 5 + 7 y el alta 6 + 6),
- * un solo botón ámbar en el contenido y sin correr de costado. En el celular (390)
+ * un solo botón tomate en el contenido (ADR-0039) y sin correr de costado. En el celular (390)
  * el menú sigue siendo el de hoy.
  */
 type Opts = { vacio?: boolean; sinDosPasos?: boolean };
@@ -69,12 +69,12 @@ async function abrir(page: Page, ancho: number, ruta: string, espera: string, o:
   await page.getByText(espera).first().waitFor({ timeout: 15000 });
   await page.waitForTimeout(300);
 }
-/** Los botones ámbar visibles del contenido (la barra de arriba tiene el suyo). */
-const ambares = (page: Page) =>
+/** Los botones tomate visibles del contenido (la barra de arriba tiene el suyo). */
+const tomates = (page: Page) =>
   page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>("main button, main a")].filter((el) => {
       const r = el.getBoundingClientRect();
-      return r.width > 0 && r.height > 0 && /barra-ambar|rgb\(2[34]\d, 1[5-9]\d, \d+\)/.test(getComputedStyle(el).backgroundImage + getComputedStyle(el).backgroundColor);
+      return r.width > 0 && r.height > 0 && /rgb\(184, 50, 28\)/.test(getComputedStyle(el).backgroundImage + getComputedStyle(el).backgroundColor);
     }).length,
   );
 
@@ -128,7 +128,7 @@ for (const ancho of [1440, 1920]) {
       expect(Math.abs(izq.y - der.y)).toBeLessThan(2);
       expect(der.width / izq.width).toBeGreaterThan(1.8);
       const menu = await box(page, ".admin-menu");
-      expect((await box(page, 'button:has-text("Verificar")')).y).toBeLessThan(menu.y);
+      expect((await box(page, 'button:has-text("Confirmar email")')).y).toBeLessThan(menu.y);
       await sinScrollLateral(page);
     });
 
@@ -155,9 +155,9 @@ for (const ancho of [1440, 1920]) {
       expect(new Set(lefts).size).toBe(3);
     });
 
-    test("Leads: un solo ámbar (Traer comercios), pestañas arriba y comercios en 3", async ({ page }) => {
+    test("Leads: un solo tomate (Traer comercios), pestañas arriba y comercios en 3", async ({ page }) => {
       await abrir(page, ancho, "/admin/leads", "Bar 2");
-      expect(await ambares(page)).toBe(1);
+      expect(await tomates(page)).toBe(1);
       const menu = await box(page, ".admin-menu");
       expect((await box(page, 'button:has-text("Encuesta")')).y).toBeLessThan(menu.y);
       const lefts = await page.locator(".admin-lista-3 > li").evaluateAll((els) => els.slice(0, 3).map((e) => Math.round(e.getBoundingClientRect().left)));

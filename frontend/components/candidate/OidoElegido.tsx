@@ -132,7 +132,7 @@ export default function OidoElegido({
               />
               <span
                 aria-hidden
-                className="oido-tilde absolute left-1/2 top-[41%] flex aspect-square w-[17.5%] -translate-x-1/2 items-center justify-center rounded-full bg-white text-[#1c5478]"
+                className="oido-tilde absolute left-1/2 top-[41%] flex aspect-square w-[17.5%] -translate-x-1/2 items-center justify-center rounded-full bg-white text-[#0a0a0a]"
               >
                 <CheckIcon size={30} strokeWidth={2.6} className="h-1/2 w-1/2" />
               </span>

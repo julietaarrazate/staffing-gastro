@@ -123,7 +123,7 @@ export default function PerfilComercio() {
                   <div aria-hidden className="h-[42px] w-60 animate-pulse rounded-full bg-[var(--color-line)] motion-reduce:animate-none" />
                 </>
               ) : (
-                <h1 className="encabezado-compu-titulo line-clamp-2 break-words">{nombre}</h1>
+                <h1 className="encabezado-compu-titulo titulo-nombre line-clamp-2 break-words">{nombre}</h1>
               )}
               {bajada && <p className="encabezado-compu-bajada break-words">{bajada}</p>}
             </div>
@@ -241,7 +241,7 @@ export default function PerfilComercio() {
             cielo, como en el Panel (la captura de referencia de Julieta,
             2026-11-28). En la compu está en la barra de arriba. */}
         <div className="mb-3 md:hidden">
-          <Logo size={44} sobreCielo />
+          <Logo size={44} />
         </div>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
@@ -257,7 +257,7 @@ export default function PerfilComercio() {
                 />
               </>
             ) : (
-              <h1 className="titulo-pantalla line-clamp-2 break-words">{nombre}</h1>
+              <h1 className="titulo-pantalla titulo-nombre line-clamp-2 break-words">{nombre}</h1>
             )}
             {bajada && <p className="mt-1 break-words text-fila font-semibold">{bajada}</p>}
           </div>

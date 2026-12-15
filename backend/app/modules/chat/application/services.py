@@ -1,11 +1,12 @@
 """Casos de uso del módulo chat (conversación del comercio con la persona
 asignada a un turno: un hilo por turno y trabajador, ver `Thread`)."""
 
+from datetime import datetime, timezone
 from uuid import UUID
 
 from app.core.ws_manager import ws_manager
 from app.modules.chat.application.dtos import ConversationSummary
-from app.modules.chat.domain.entities import ChatMessage, Thread
+from app.modules.chat.domain.entities import ChatMessage, InboxCandidate, Thread
 from app.modules.chat.domain.exceptions import (
     ConversationNotFoundError,
     EmptyMessageError,
@@ -20,6 +21,25 @@ from app.modules.shift.domain.repositories import ShiftRepository
 from app.modules.worker.domain.repositories import WorkerProfileRepository
 
 _SNIPPET_MAX = 80
+
+# Los estados de un turno con alguien elegido y todavía por pasar: su chat se
+# lista aunque nadie haya escrito.
+_ESTADOS_CON_CHAT_ABIERTO = {"asignado", "confirmado", "en_camino", "check_in", "trabajando"}
+
+
+def _con_zona(momento: datetime) -> datetime:
+    """SQLite devuelve las fechas sin zona; Postgres, con. Todas en UTC."""
+    return momento if momento.tzinfo is not None else momento.replace(tzinfo=timezone.utc)
+
+
+def _abierto_sin_mensajes(candidate: InboxCandidate, now: datetime) -> bool:
+    """Un turno con alguien elegido que todavía no terminó."""
+    return (
+        candidate.shift_status in _ESTADOS_CON_CHAT_ABIERTO
+        and candidate.shift_end_at is not None
+        and candidate.opened_at is not None
+        and _con_zona(candidate.shift_end_at) > now
+    )
 
 
 def _serialize_message(message: ChatMessage) -> dict:
@@ -135,7 +155,11 @@ class ChatService:
 
     async def list_conversations(self, user_id: UUID) -> list[ConversationSummary]:
         """Inbox: una tarjeta por turno en el que participa el usuario y cuyo
-        hilo vigente (el del comercio con la persona asignada hoy) tiene mensajes.
+        hilo vigente (el del comercio con la persona asignada hoy) tiene
+        mensajes, más los turnos con alguien elegido que todavía no terminaron
+        aunque nadie haya escrito: la pantalla dice que el chat se abre al
+        elegir, y con la lista vacía no se veía por dónde entrar (2026-12-14).
+        Un turno ya terminado sin mensajes no se lista: no hay nada que leer.
 
         Arma el inbox en 3 consultas totales en vez de una por conversación
         (fix de P1, `docs/audits/PERFORMANCE_REPORT.md`): 1) turnos + ambas
@@ -150,10 +174,12 @@ class ChatService:
         last_messages = await self._messages.last_messages(threads)
         unread_counts = await self._messages.unread_counts(threads, user_id)
 
+        now = datetime.now(timezone.utc)
         summaries: list[ConversationSummary] = []
         for candidate in candidates:
             last = last_messages.get(candidate.thread)
-            if last is None or last.created_at is None:
+            con_mensajes = last is not None and last.created_at is not None
+            if not con_mensajes and not _abierto_sin_mensajes(candidate, now):
                 continue
 
             if user_id == candidate.company_user_id:
@@ -169,13 +195,14 @@ class ChatService:
                     shift_title=candidate.shift_title,
                     other_party_name=name,
                     other_party_photo=photo,
-                    last_message=last.body,
-                    last_message_at=last.created_at,
+                    last_message=last.body if con_mensajes else "",
+                    last_message_at=last.created_at if con_mensajes else candidate.opened_at,
                     unread_count=unread_counts.get(candidate.thread, 0),
+                    has_messages=con_mensajes,
                 )
             )
 
-        summaries.sort(key=lambda s: s.last_message_at, reverse=True)
+        summaries.sort(key=lambda s: _con_zona(s.last_message_at), reverse=True)
         return summaries
 
     # --- helpers ---

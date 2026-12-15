@@ -64,6 +64,11 @@ class InboxCandidate:
     worker_user_id: UUID
     worker_full_name: str
     worker_photo_url: str | None
+    # Para listar el chat de un turno que todavía no tiene mensajes: en qué
+    # estado está, cuándo termina y desde cuándo hay alguien elegido.
+    shift_status: str = ""
+    shift_end_at: datetime | None = None
+    opened_at: datetime | None = None
 
     @property
     def thread(self) -> Thread:

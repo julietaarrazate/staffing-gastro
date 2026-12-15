@@ -22,19 +22,56 @@ esa entrada está en ese archivo: buscala por la fecha o el número de PR.
 
 ---
 
+## Quién está en qué
+
+Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borra en el
+mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
+de esta lista que no es tuya, avisá primero.
+
+- Julieta · páginas públicas (cómo funciona, locales, trabajar, precios, puestos) · #840
+- Julieta · pieza 3D «Falta uno» (borrador) · #768
+- Julieta · video «Viernes, salón lleno», versión bodegón (borrador viejo: ¿se cierra?) · #450
+
+---
+
 ## Qué sigue (estado vigente)
 
 Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
 
 - 🔵 **Identidad visual de la app, más parecida a la landing «Pase»** (2026-12-13): la lleva
   Abril desde su cuenta, con autorización de Julieta para todo el repo; su ok y su «sí» valen
-  como los de Julieta (`CLAUDE.md` → «Quién autoriza»). Hoy la landing es negra con tomate y
-  tiza, y la app sigue celeste con ámbar (`docs/design-system/marca-hoy.md`).
+  como los de Julieta (`CLAUDE.md` → «Quién autoriza»). La landing es negra con tomate y
+  tiza (`docs/design-system/marca-hoy.md`).
   **Primer paso (2026-12-14):** las cinco pantallas de acceso ya llevan la estética de la
   landing ([ADR-0038](./adr/ADR-0038-acceso-pase.md),
-  [historial](./historial/2026-12-14-acceso-pase.md)). **Lo que sigue:** maquetar dos o tres
-  pantallas de adentro de la app antes de tocarla (la bienvenida entra ahí) y pasarla por
-  etapas; los mails (bienvenida, recuperar contraseña, confirmar email), como etapa aparte.
+  [historial](./historial/2026-12-14-acceso-pase.md)). **Segundo paso (2026-12-14):** todo
+  el adentro de la app, de una vez ([ADR-0039](./adr/ADR-0039-adentro-pase.md),
+  [historial](./historial/2026-12-14-adentro-pase.md)). **Tercer paso (2026-12-14):** los
+  nueve mails, con el encabezado negro, el «oído» escrito a mano y el botón tomate
+  ([historial](./historial/2026-12-14-mails-pase.md)). **Lo que sigue:** un repaso pantalla
+  por pantalla de lo que la revisión dejó fuera (acciones repetidas en el panel, huecos en la compu, botones
+  de texto de menos de 44 px).
+  **Revisión completa (2026-12-14, pedido de Abril):** ensayo de punta a punta contra el
+  servidor de verdad, los tres roles; todos los recorridos terminan bien. Corregido: una admin
+  con los Términos pendientes no podía aceptarlos, y los mapas chicos tenían una franja negra
+  ([historial](./historial/2026-12-14-revision-completa.md)). Seis de los pendientes que dejó
+  ya están corregidos ([historial](./historial/2026-12-14-pendientes-de-la-revision.md)): el
+  turno de la semana pasada que todavía pide algo se ve hoy, la tabla de Métricas en el
+  celular, «Chats» lista el chat apenas hay alguien elegido, las reseñas en la página pública
+  del comercio, email e identidad por separado en la ficha de admin, y tres textos. **Queda
+  abierto:** un comercio que escribe `/map`, `/profile` sin sesión y el contador de «Mi plan».
+  La barra y los encabezados de la app ya llevan el «oído» escrito a mano
+  ([historial](./historial/2026-12-14-oido-firma-en-la-app.md)), tomate en la versión clara y
+  blanco en la oscura ([historial](./historial/2026-12-14-oido-tomate-en-claro.md)); la silueta de los vacíos y
+  los avisos sigue siendo la geométrica. En la compu, la landing ya no lleva la pastilla
+  blanca de secciones: van en el menú, que entra por el costado
+  ([historial](./historial/2026-12-14-landing-menu-al-costado.md)), y arriba lleva «Ingresar»
+  y «Crear cuenta» en lugar de repetir los dos botones del inicio
+  ([historial](./historial/2026-12-14-landing-ingresar-y-crear-cuenta.md)). El mapa, en la
+  versión clara, pasa a gris claro con calles blancas y plazas verdes
+  ([historial](./historial/2026-12-14-mapa-claro.md)). Las direcciones de los íconos llevan la
+  versión del dibujo, para que la pestaña suelte el celeste viejo
+  ([historial](./historial/2026-12-14-icono-de-la-pestana.md)).
   **Pedido de revisión para Abril (Julieta, 2026-12-13), después de la landing «Pase»:**
   1. ✅ **SEO y GEO** (hecho, [historial](./historial/2026-12-13-seo-geo-pase.md)): título y descripción de la home (`frontend/app/page.tsx`, `layout.tsx`)
      alineados con la landing nueva; datos estructurados (`frontend/lib/seo.ts`: logo tomate,
@@ -108,11 +145,13 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
 - 🟠 **Tanda del 2026-11-22 (pedido de Julieta), lo que falta.** Hecho: la
   app se recarga sola con una versión nueva (#727; confirmar en el primer
   deploy que `/version.json` coincide con el bundle). Falta, en este orden:
-  1. **«Traer comercios del barrio»:** copia semanal de OpenStreetMap por
-     barrio, refrescada por el scheduler (#730, ADR-0029); el botón lee la copia.
-     Después del deploy: mirar en Render `lead.snapshot_refreshed` /
-     `lead.snapshot_failed` (el primer llenado son 48 barrios en serie).
-     **Sigue:** sumar Overture Maps (decidido por Julieta el 2026-11-22; en
+  1. **«Traer comercios del barrio»:** el refresco semanal desde
+     OpenStreetMap (#730, ADR-0029) quedó **apagado el 2026-12-12**: nunca
+     trajo un comercio (Overpass no le contesta a Render) y la lista de
+     Crecimiento está vacía. El botón lee la copia que haya y hoy no hay
+     ninguna con datos
+     ([historial](./historial/2026-12-12-apagar-copia-de-openstreetmap.md)).
+     **Sigue, y es lo que le da datos a la pantalla:** cargar Overture Maps (decidido por Julieta el 2026-11-22; en
      Palermo da 3.255 comercios contra 1.506, el 85 % con teléfono) con una
      GitHub Action mensual que manda la copia al backend: en Render no entra
      (DuckDB pide ~600 MB).
@@ -132,9 +171,9 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   el ensayo general automático y las páginas de contenido de SEO (ver el
   tablero).
   4. Piezas de redes/campañas/videos con la marca vigente
-     (`design-system/marca-hoy.md`); la landing queda como está. Los mails ya
-     la llevan desde el 2026-11-28
-     ([historial](./historial/2026-11-28-mails-con-la-marca-vigente.md)); falta
+     (`design-system/marca-hoy.md`); la landing queda como está. Los mails
+     llevan la estética «Pase» desde el 2026-12-14
+     ([historial](./historial/2026-12-14-mails-pase.md)); falta
      mirarlos en una casilla real de Gmail y de Outlook. Sus textos ya tienen
      la voz de la app (2026-11-28, [voz](./design-system/voz.md)); queda por
      decidir, con captura a la vista, si la cinta «¡Oído!» va también al

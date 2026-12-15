@@ -22,12 +22,15 @@ import pytest
 
 from app.modules.identity.application.services import PASSWORD_RESET_TOKEN_TTL
 from app.modules.notification.domain.email_templates import (
-    _AMBAR,
     _MARCA_URL,
+    _NEGRO,
+    _TOMATE,
     render_confirm_email_html,
     render_identity_verification_email_html,
     render_password_reset_email_html,
+    render_google_claimed_account_email_html,
     render_shift_accepted_email_html,
+    render_subscription_email_html,
     render_verification_decision_email_html,
     render_welcome_employer_email_html,
     render_welcome_worker_email_html,
@@ -59,6 +62,10 @@ _PLANTILLAS = {
     "verificacion_rechazada": lambda: render_verification_decision_email_html(
         "Ana", approved=False, what="identidad", reason="DNI borroso", link=_LINK
     ),
+    "entraron_con_google": lambda: render_google_claimed_account_email_html("Ana", _LINK),
+    "aviso_del_plan": lambda: render_subscription_email_html(
+        "Bar Pepe", title="Tu plan vence en 3 días", text="Renovalo para seguir publicando.", cta_label="Renovar", link=_LINK
+    ),
 }
 
 todas = pytest.mark.parametrize("nombre", sorted(_PLANTILLAS))
@@ -66,8 +73,8 @@ todas = pytest.mark.parametrize("nombre", sorted(_PLANTILLAS))
 
 @todas
 def test_ningun_mail_usa_el_naranja_pre_rebrand(nombre: str):
-    """El test que habría avisado en #315. La marca es ámbar `#d97706` desde
-    el rebrand; el naranja viejo sólo puede llegar acá por copiar y pegar."""
+    """El test que habría avisado en #315. El naranja viejo sólo puede llegar
+    acá por copiar y pegar de una plantilla anterior."""
     html = _PLANTILLAS[nombre]()
     for muerto in _COLORES_MUERTOS:
         assert muerto not in html, f"{nombre} todavía usa el color pre-rebrand {muerto}"
@@ -75,12 +82,12 @@ def test_ningun_mail_usa_el_naranja_pre_rebrand(nombre: str):
 
 @todas
 def test_todo_mail_lleva_la_marca_y_el_link_pedido(nombre: str):
-    """Lo que separa un mail de Oído de un `<p>` suelto: el botón ámbar, el
-    pie con la marca (desde el 2026-11-28 es la palabra «oído» como imagen, en
-    la letra de la marca) y el link que el emisor pidió mandar."""
+    """Lo que separa un mail de Oído de un `<p>` suelto: el botón tomate, el
+    pie con la marca (una imagen: desde el 2026-12-14, el isotipo escrito a
+    mano) y el link que el emisor pidió mandar."""
     html = _PLANTILLAS[nombre]()
-    assert _AMBAR in html, f"{nombre} no lleva el ámbar de marca en ningún lado"
-    assert f'<img src="{_MARCA_URL}/oido.png"' in html, f"{nombre} no lleva el pie de marca (el wordmark)"
+    assert _TOMATE in html, f"{nombre} no lleva el tomate de marca en ningún lado"
+    assert f'<img src="{_MARCA_URL}/isotipo-tinta.png"' in html, f"{nombre} no lleva el pie de marca (el isotipo)"
     assert _LINK in html, f"{nombre} perdió el link que le pasaron"
 
 
@@ -188,44 +195,60 @@ def test_la_bienvenida_explica_como_bajar_la_app(nombre: str):
     assert "Safari" in html and "Agregar a inicio" in html
 
 
-def test_el_boton_ambar_lleva_tinta_y_no_blanco():
-    """Blanco sobre el ámbar da 3.19: no pasa AA."""
-    html = render_welcome_worker_email_html("Ana", _LINK)
-    boton = re.search(r'<a href="' + re.escape(_LINK) + r'" style="([^"]*)"', html).group(1)
-    assert "color:#ffffff" not in boton
+def _luminancia(color: str) -> float:
+    canales = [int(color[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+    lineal = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in canales]
+    return 0.2126 * lineal[0] + 0.7152 * lineal[1] + 0.0722 * lineal[2]
 
 
-# La paleta anterior (crema, manteca, tinta cálida): desde el 2026-10-12 los
-# mails usan la celeste v6, la misma de la app.
+def _contraste(a: str, b: str) -> float:
+    clara, oscura = sorted((_luminancia(a), _luminancia(b)), reverse=True)
+    return (clara + 0.05) / (oscura + 0.05)
+
+
+@todas
+def test_el_boton_tomate_lleva_letra_blanca_y_se_lee(nombre: str):
+    """Blanco sobre el tomate `#b8321c` da 5,98: pasa AA. (El botón ámbar
+    anterior llevaba tinta porque el blanco sobre el ámbar daba 3,19.)"""
+    html = _PLANTILLAS[nombre]()
+    boton = re.search(r'<a href="' + re.escape(_LINK) + r'" style="(display:inline-block[^"]*)"', html).group(1)
+    letra = re.search(r"(?<![-\w])color:(#[0-9a-f]{6})", boton).group(1)
+    assert letra == "#ffffff"
+    assert _contraste(letra, _TOMATE) >= 4.5
+
+
+# Las paletas anteriores: la crema (manteca, tinta cálida), que los mails
+# dejaron el 2026-10-12, y la celeste v6 con el botón ámbar, que dejaron el
+# 2026-12-14 con la estética «Pase» (negro, papel y un solo tomate).
 _PALETA_VIEJA = ("#fff8f0", "#f1e7a0", "#fbf3c9", "#fbf2e6", "#1f1f1c", "#8a8378", "#ebe2d4", "#b45309")
+_PALETA_CELESTE = ("#d97706", "#1c5478", "#f8fbfc", "#deecf0", "#c4e3ed", "#e5eef1", "196,227,237")
 
 
 @pytest.mark.parametrize("nombre", sorted(_PLANTILLAS))
-def test_ningun_mail_usa_la_paleta_crema_anterior(nombre: str):
+def test_ningun_mail_usa_las_paletas_anteriores(nombre: str):
     html = _PLANTILLAS[nombre]().lower()
-    for color in _PALETA_VIEJA:
+    for color in _PALETA_VIEJA + _PALETA_CELESTE:
         assert color not in html, color
 
 
-# El petróleo de la verificación y los encabezados oscuros (noche, petróleo):
-# desde el 2026-10-13 los mails usan el encabezado claro con `bg-glow`, como
-# la tarjeta destacada de planes (Julieta: "veo un verde que ya no tiene que
-# ver con la app").
+# El petróleo de la verificación (Julieta, 2026-10-13: "veo un verde que ya
+# no tiene que ver con la app") sigue afuera. El encabezado, que desde ese día
+# era claro, vuelve a ser oscuro a propósito el 2026-12-14: el negro de lo de
+# arriba de la app, con el título y la palabra «oído» en blanco.
 _VERDES_PETROLEO = ("#1e4a47", "#bfe0da", "#e8f1f0")
-_FONDOS_OSCUROS = ("#141118", "#1e4a47", "#111111")
 
 
 @pytest.mark.parametrize("nombre", sorted(_PLANTILLAS))
-def test_ningun_mail_usa_petroleo_ni_encabezado_oscuro(nombre: str):
+def test_el_encabezado_es_el_negro_de_la_app_con_el_titulo_en_blanco(nombre: str):
     html = _PLANTILLAS[nombre]().lower()
     for verde in _VERDES_PETROLEO:
         assert verde not in html, f"{nombre} todavía usa el petróleo {verde}"
     # La celda del encabezado es la que tiene las esquinas de arriba redondas.
-    encabezado = re.search(r'<td style="([^"]*border-radius:24px 24px 0 0[^"]*)"', html).group(1)
-    for oscuro in _FONDOS_OSCUROS:
-        assert f"background-color:{oscuro}" not in encabezado, f"{nombre}: encabezado {oscuro}"
+    encabezado = re.search(r'<td style="([^"]*border-radius:16px 16px 0 0[^"]*)"', html).group(1)
+    assert f"background-color:{_NEGRO}" in encabezado, f"{nombre}: el encabezado no es negro"
     titulo = re.search(r"<h1 style=\"([^\"]*)\"", html).group(1)
-    assert "color:#ffffff" not in titulo
+    assert "color:#ffffff" in titulo
+    assert _contraste("#ffffff", _NEGRO) >= 7
 
 
 @pytest.mark.parametrize("nombre", sorted(_PLANTILLAS))
@@ -247,44 +270,56 @@ _MAIL_PUBLICO = _RAIZ / "frontend" / "public" / "mail"
 
 
 @todas
-def test_el_logo_es_el_icono_de_la_app_como_imagen_y_no_un_svg(nombre: str):
-    """Gmail no muestra SVG: el logo va como PNG del sitio público, con `alt`
-    para cuando el cliente bloquea las imágenes."""
+def test_la_marca_va_como_imagen_y_no_como_svg(nombre: str):
+    """Gmail no muestra SVG: el isotipo (la palabra «oído» escrita a mano, la
+    de la landing) va como PNG del sitio público, en blanco en el encabezado
+    negro y en tinta en el pie, con `alt` para cuando el cliente bloquea las
+    imágenes. Hasta el 2026-12-14 el encabezado llevaba el ícono de la app
+    (`pinche.png`) y el pie, la palabra plana anterior (`oido.png`)."""
     html = _PLANTILLAS[nombre]()
     assert "<svg" not in html, f"{nombre} lleva un SVG en línea: Gmail no lo muestra"
-    logo = re.search(r'<img src="([^"]+/pinche\.png)"[^>]*>', html)
-    assert logo, f"{nombre} no lleva el ícono de la app (pinche.png)"
-    assert 'alt="Oído"' in logo.group(0)
-    palabra = re.search(r'<img src="([^"]+/oido\.png)"[^>]*>', html)
-    assert palabra, f"{nombre} no lleva la palabra «oído» en el pie"
-    assert 'alt="oído"' in palabra.group(0)
-    for src in (logo.group(1), palabra.group(1)):
+    arriba = re.search(r'<img src="([^"]+/isotipo-blanco\.png)"[^>]*>', html)
+    assert arriba, f"{nombre} no lleva la palabra «oído» en el encabezado"
+    assert 'alt="oído"' in arriba.group(0)
+    pie = re.search(r'<img src="([^"]+/isotipo-tinta\.png)"[^>]*>', html)
+    assert pie, f"{nombre} no lleva la palabra «oído» en el pie"
+    assert 'alt="oído"' in pie.group(0)
+    for src in (arriba.group(1), pie.group(1)):
         assert src.startswith(f"{_MARCA_URL}/"), src
+    # La de arriba va antes del título y la del pie, después del cuerpo.
+    assert html.index("isotipo-blanco.png") < html.index("<h1") < html.index("isotipo-tinta.png")
+    # La palabra de antes no vuelve a los mails nuevos.
+    assert "/oido.png" not in html and "pinche.png" not in html
 
 
 def test_las_imagenes_que_pide_el_mail_existen_en_el_sitio():
     """Si alguien borra o renombra el PNG, el mail queda sin logo y nada más
-    avisa. Los escribe `frontend/scripts/build-icons.mjs`."""
+    avisa. Los escribe `frontend/scripts/build-icono-app.py`. `pinche.png` y
+    `oido.png` ya no los pide ningún mail nuevo, pero tienen que seguir
+    publicados: los piden los que ya se mandaron."""
     html = _PLANTILLAS["bienvenida_trabajador"]()
     pedidas = set(re.findall(re.escape(_MARCA_URL) + r'/([^"]+)"', html))
-    assert pedidas == {"pinche.png", "oido.png"}
-    for archivo in pedidas:
+    assert pedidas == {"isotipo-blanco.png", "isotipo-tinta.png"}
+    for archivo in pedidas | {"pinche.png", "oido.png"}:
         assert (_MAIL_PUBLICO / archivo).is_file(), f"falta frontend/public/mail/{archivo}"
 
 
 @todas
-def test_el_ambar_queda_solo_en_el_boton(nombre: str):
-    """Un solo ámbar por pantalla: la acción. Antes estaba además en el logo,
-    en el número de cada paso y en dos brillos de fondo."""
+def test_el_tomate_queda_solo_en_el_boton(nombre: str):
+    """Un solo acento por pantalla: la acción. (Con el ámbar pasaba lo mismo;
+    antes estuvo además en el logo, en el número de cada paso y en brillos
+    de fondo.)"""
     html = _PLANTILLAS[nombre]()
-    usos = [m.start() for m in re.finditer(re.escape(_AMBAR), html)]
-    botones = len(re.findall(r'<td style="border-radius:999px;background-color:' + re.escape(_AMBAR), html))
-    assert botones >= 1 and len(usos) == botones, f"{nombre}: {len(usos)} ámbar, {botones} botones"
-    assert "217,119,6" not in html, f"{nombre} todavía lleva un brillo ámbar de fondo"
+    usos = [m.start() for m in re.finditer(re.escape(_TOMATE), html)]
+    botones = len(re.findall(r'<td style="border-radius:12px;background-color:' + re.escape(_TOMATE), html))
+    assert botones >= 1 and len(usos) == botones, f"{nombre}: {len(usos)} tomate, {botones} botones"
+    assert "184,50,28" not in html, f"{nombre} lleva un brillo tomate de fondo"
 
 
 @todas
 def test_ningun_mail_usa_las_letras_que_la_app_dejo(nombre: str):
     html = _PLANTILLAS[nombre]()
-    for letra in ("Bricolage", "Fraunces"):
+    for letra in ("Bricolage", "Fraunces", "Inter"):
         assert letra not in html, f"{nombre} todavía pide {letra}"
+    # La letra de hoy es Archivo, con Arial donde el cliente no la carga.
+    assert "font-family:Archivo,Arial,sans-serif" in html

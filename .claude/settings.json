@@ -11,5 +11,19 @@
       "Read(./**/playwright-report/**)",
       "Read(./**/test-results/**)"
     ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/ponerse-al-dia.sh\"",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
   }
 }

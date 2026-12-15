@@ -48,12 +48,12 @@ const ambarEnElContenido = (page: Page) =>
   page.evaluate(() =>
     [...document.querySelectorAll("main button, main a")].filter((e) => {
       const r = e.getBoundingClientRect();
-      return r.width > 0 && r.height > 0 && getComputedStyle(e).backgroundImage.includes("rgb(246, 169, 42)");
+      return r.width > 0 && r.height > 0 && getComputedStyle(e).backgroundImage.includes("rgb(184, 50, 28)");
     }).length
   );
 
 for (const ancho of [1440, 1920]) {
-  test(`a ${ancho}: encabezado sin cielo alineado al logo, «Reputación» y accesos a la misma y, tres recuadros parejos, sin ámbar`, async ({ page }) => {
+  test(`a ${ancho}: encabezado sin cielo alineado al logo, «Reputación» y accesos a la misma y, tres recuadros parejos, sin tomate`, async ({ page }) => {
     await abrir(page, ancho);
 
     // Encabezado: sin cielo ni nube, el logo del comercio a la x del logo de la barra.
