@@ -89,14 +89,17 @@ for (const tema of ["light", "dark"] as const) {
   });
 }
 
-test("el menú de la portada enlaza a las páginas públicas, y los links están en la página aunque esté cerrado", async ({ page }) => {
+test("la portada enlaza a las seis páginas públicas: tres desde el menú y tres desde su sección", async ({ page }) => {
   await sinSesion(page);
   await page.goto("/");
-  // Cerrado, los links ya están en el HTML: es lo que lee un buscador.
-  for (const p of PAGINAS_FIJAS) await expect(page.locator(`#pase-menu a[href="${p.ruta}"]`)).toHaveCount(1);
+  // Los seis links están en el HTML sin abrir nada: es lo que lee un buscador.
+  for (const p of PAGINAS_FIJAS) await expect(page.locator(`[data-landing] a[href="${p.ruta}"]`)).toHaveCount(1);
+  // Las que se llaman igual que una sección se enlazan desde ella.
+  await expect(page.locator("#como").getByRole("link", { name: "Cómo funciona, paso a paso" })).toHaveAttribute("href", "/como-funciona");
+  await expect(page.locator("#trabajar a[data-pase-leer-mas]")).toHaveAttribute("href", "/para-trabajar");
+  await expect(page.locator("#precios").getByRole("link", { name: "Ver más sobre precios" })).toHaveAttribute("href", "/precios");
+  // Las otras tres, en el menú.
   await page.getByRole("button", { name: "Abrir menú" }).click();
   const fila = page.getByRole("navigation", { name: "Sobre Oído" });
-  for (const p of PAGINAS_FIJAS) {
-    await expect(fila.getByRole("link", { name: p.nombre, exact: true })).toHaveAttribute("href", p.ruta);
-  }
+  for (const nombre of ["Para locales", "Puestos", "Buenos Aires"]) await expect(fila.getByRole("link", { name: nombre, exact: true })).toBeVisible();
 });

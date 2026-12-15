@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { cn } from "@/lib/cn";
 import Reveal from "../Reveal";
-import { NecesitoPersonal } from "./Botones";
+import { COMO_FUNCIONA } from "@/lib/paginas-publicas";
+import { LeerMas, NecesitoPersonal } from "./Botones";
 import { PERFILES, distancia } from "./datos";
 import { Escudo, Tilde } from "./iconos";
 import { Cinta, MarcaLocal, MarcaPersona, Plano, claseLado, en, enCuadras, pos, posRotulo, tramo, useCaminata, type P } from "./Plano";
@@ -164,6 +165,11 @@ export default function Camino({ activo = true, oculto = false }: { activo?: boo
             </li>
           </ul>
         </Reveal>
+        <p className="mt-4 px-2">
+          <LeerMas href={COMO_FUNCIONA.ruta} tono="claro">
+            Cómo funciona, paso a paso
+          </LeerMas>
+        </p>
       </div>
     </section>
   );

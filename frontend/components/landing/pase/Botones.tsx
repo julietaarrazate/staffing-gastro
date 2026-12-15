@@ -68,3 +68,22 @@ export function QuieroTrabajar({ cta, tono = "claro", className }: { cta: string
     />
   );
 }
+
+/**
+ * El link discreto al final de una sección de la portada, hacia la página
+ * pública que amplía ese tema (2026-12-15: las páginas que se llaman igual que
+ * una sección dejaron de repetirse en el menú y se enlazan desde acá, que es
+ * también lo que sigue un buscador).
+ */
+export function LeerMas({ href, tono, children }: { href: string; tono: "claro" | "oscuro"; children: React.ReactNode }) {
+  return (
+    <Link
+      href={href}
+      data-pase-leer-mas
+      className={`inline-flex min-h-11 items-center gap-2 text-sm font-semibold underline decoration-1 underline-offset-4 sm:text-base ${tono === "oscuro" ? "text-white" : "text-black"}`}
+    >
+      {children}
+      <Flecha className="size-4" />
+    </Link>
+  );
+}

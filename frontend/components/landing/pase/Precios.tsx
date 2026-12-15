@@ -1,5 +1,6 @@
 import Reveal from "../Reveal";
-import { NecesitoPersonal, QuieroTrabajar } from "./Botones";
+import { PRECIOS } from "@/lib/paginas-publicas";
+import { LeerMas, NecesitoPersonal, QuieroTrabajar } from "./Botones";
 
 /**
  * PRECIOS. Dos tarjetas, una por cada público, con la misma forma: rótulo,
@@ -44,6 +45,11 @@ export default function Precios() {
             </article>
           </Reveal>
         </div>
+        <p className="mt-4 px-2 sm:px-3 lg:px-7">
+          <LeerMas href={PRECIOS.ruta} tono="claro">
+            Ver más sobre precios
+          </LeerMas>
+        </p>
       </div>
     </section>
   );

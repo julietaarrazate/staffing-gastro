@@ -100,3 +100,11 @@ Pedido: Abril: en el pie se veían poco estéticas; probar a tenerlas en el men�
 - `Pie.tsx`: sin esas seis; quedan «Compartir», «Términos y condiciones» y «Privacidad».
 - **Para mirar antes de producción (Julieta):** tres nombres se repiten en el menú con destinos distintos («Cómo funciona», «Para trabajar» y «Precios» son una sección de la portada arriba y una página abajo). Y el PR 865 toca estas mismas páginas.
 - Pruebas: `e2e/landing.spec.ts` y `e2e/paginas-publicas.spec.ts` ajustadas (73 en verde en la sesión; la de páginas públicas comprueba que los links estén con el menú cerrado). Mirado a 390 y 1440 px.
+
+## El menú sin nombres repetidos (mismo día)
+
+Pedido: Abril: unificar los nombres que se repetían en el menú, sin que las páginas pierdan su lugar en Google.
+
+- `Encabezado.tsx`: «Más sobre Oído» muestra sólo las páginas que no se llaman igual que una sección (Para locales, Puestos, Buenos Aires). Resuelve el punto «para mirar» de la entrada anterior.
+- Las otras tres se enlazan desde su sección con un link discreto (`LeerMas` en `Botones.tsx`): «Cómo funciona, paso a paso» en `Camino.tsx`, «Más sobre trabajar con Oído» en `Turnos.tsx` y «Ver más sobre precios» en `Precios.tsx`. Los textos los propuso la sesión; Julieta puede querer otros.
+- Las seis páginas siguen enlazadas desde la portada sin abrir nada; `e2e/paginas-publicas.spec.ts` lo comprueba. 86 pruebas en verde en la sesión (landing, páginas públicas y SEO); mirado a 390 px.

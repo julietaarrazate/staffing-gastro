@@ -18,6 +18,9 @@ const SECCIONES = [
   { nombre: "Preguntas", href: "#preguntas" },
 ];
 
+/** Las páginas públicas que no se llaman igual que una sección: van en el menú, abajo y más chicas. Las otras tres se enlazan desde su sección. */
+const OTRAS_PAGINAS = PAGINAS_FIJAS.filter((p) => !SECCIONES.some((s) => s.nombre === p.nombre));
+
 /** El alta sin rol: la pantalla pregunta primero si buscás personal o trabajo. */
 const ALTA = "/register";
 
@@ -244,7 +247,7 @@ export default function Encabezado() {
                 </a>
               ))}
             </nav>
-            {/* Las páginas públicas (2026-12-15: antes iban en el pie): son links de verdad aunque el menú esté cerrado, para que Google las siga encontrando. */}
+            {/* Las páginas públicas que no son una sección (2026-12-15: antes iban en el pie): links de verdad aunque el menú esté cerrado, para que Google las siga encontrando. */}
             <nav
               aria-label="Sobre Oído"
               style={{ transitionDelay: `${abierto ? 120 + SECCIONES.length * 60 : 0}ms` }}
@@ -254,8 +257,8 @@ export default function Encabezado() {
               )}
             >
               <p className="pase-letra-comanda text-xs uppercase tracking-[0.2em] text-white/50">Más sobre Oído</p>
-              <div className="mt-1 grid grid-cols-2 gap-x-4">
-                {PAGINAS_FIJAS.map((p) => (
+              <div className="mt-1 flex flex-wrap gap-x-6">
+                {OTRAS_PAGINAS.map((p) => (
                   <Link key={p.ruta} href={p.ruta} className="inline-flex min-h-11 items-center text-base font-medium text-white/75 underline-offset-4 hover:text-white hover:underline">
                     {p.nombre}
                   </Link>

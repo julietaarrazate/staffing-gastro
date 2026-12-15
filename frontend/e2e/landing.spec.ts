@@ -77,15 +77,8 @@ test("el menú del celular: las secciones, crear cuenta e iniciar sesión; Esc l
   await abrir.click();
   const menu = page.getByRole("dialog", { name: "Menú" });
   await expect(menu.getByRole("navigation", { name: "Secciones" }).getByRole("link")).toHaveText(["Cómo funciona", "Para trabajar", "Precios", "Preguntas"]);
-  // Debajo, más chicas, las páginas públicas (antes iban en el pie).
-  await expect(menu.getByRole("navigation", { name: "Sobre Oído" }).getByRole("link")).toHaveText([
-    "Cómo funciona",
-    "Para locales",
-    "Para trabajar",
-    "Precios",
-    "Puestos",
-    "Buenos Aires",
-  ]);
+  // Debajo, más chicas, las páginas públicas que no se llaman igual que una sección.
+  await expect(menu.getByRole("navigation", { name: "Sobre Oído" }).getByRole("link")).toHaveText(["Para locales", "Puestos", "Buenos Aires"]);
   await expect(menu.getByRole("link", { name: "Crear cuenta" })).toBeVisible();
   // «Crear cuenta» abre el alta sin rol, que pregunta primero quién sos.
   await expect(menu.getByRole("link", { name: "Crear cuenta" })).toHaveAttribute("href", "/register");
@@ -154,15 +147,8 @@ test("en la compu el menú entra por el costado: las secciones adentro, la pági
   await abrir.click();
   const menu = page.getByRole("dialog", { name: "Menú" });
   await expect(menu.getByRole("navigation", { name: "Secciones" }).getByRole("link")).toHaveText(["Cómo funciona", "Para trabajar", "Precios", "Preguntas"]);
-  // Debajo, más chicas, las páginas públicas (antes iban en el pie).
-  await expect(menu.getByRole("navigation", { name: "Sobre Oído" }).getByRole("link")).toHaveText([
-    "Cómo funciona",
-    "Para locales",
-    "Para trabajar",
-    "Precios",
-    "Puestos",
-    "Buenos Aires",
-  ]);
+  // Debajo, más chicas, las páginas públicas que no se llaman igual que una sección.
+  await expect(menu.getByRole("navigation", { name: "Sobre Oído" }).getByRole("link")).toHaveText(["Para locales", "Puestos", "Buenos Aires"]);
   await expect(menu.getByRole("link", { name: "Crear cuenta" })).toBeVisible();
   // Es un panel pegado al borde derecho, no la pantalla entera.
   const panel = menu.locator("> div");
@@ -417,7 +403,9 @@ test("los precios no muestran montos: dos tarjetas, una por público, cada una c
   await expect(precios).not.toContainText(/\$\s?\d/);
   await expect(precios).not.toContainText("por mes");
   await expect(precios.getByRole("button")).toHaveCount(0);
-  await expect(precios.getByRole("link")).toHaveCount(2);
+  // Dos caminos al alta, uno por tarjeta, y debajo el link a la página de precios.
+  await expect(precios.locator("article").getByRole("link")).toHaveCount(2);
+  await expect(precios.getByRole("link", { name: "Ver más sobre precios" })).toHaveAttribute("href", "/precios");
   expect(pedidos).toEqual([]);
 });
 
