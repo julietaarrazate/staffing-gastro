@@ -150,8 +150,8 @@ Etapas y resultados en
 - **Cómo se publica:** Workers Builds conectado a GitHub, rama `main`,
   directorio `frontend`, build `npm run cf:build`, deploy `npx wrangler
   deploy`. Cada merge a `main` la vuelve a publicar sola. Las direcciones
-  por versión siguen apagadas (`preview_urls: false` en `wrangler.jsonc`);
-  las vistas previas por PR van por otro lado, ver abajo.
+  de vista previa están prendidas desde el 2026-12-15 (`preview_urls: true`
+  en `wrangler.jsonc`), ver abajo.
 - **Variables de build** (todas públicas, de texto): `NEXT_PUBLIC_API_URL`,
   `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`,
   `NEXT_PUBLIC_GOOGLE_CLIENT_ID` y `NEXT_PUBLIC_SENTRY_DSN`. Van en
@@ -185,9 +185,14 @@ devuelve `BLOCKED`).
   de vista previa sea `npx wrangler preview`. Desde wrangler 4.17x,
   `wrangler.jsonc` necesita el bloque `"previews": {}` (agregado el
   2026-12-12; sin él el armado falla con «needs a `previews` block»).
-  `preview_urls` es otra cosa: maneja las direcciones por versión
-  (`<versión>-oido-frontend…`), que Cloudflare desaconseja para probar PRs.
   Prendidas por Julieta el 2026-12-12.
+- **`preview_urls: true` en `wrangler.jsonc` (2026-12-15):** hace falta para
+  que la vista previa tenga dirección. Con `false` el armado salía bien pero
+  Workers Builds comentaba «No Preview URL was reported» en cada PR (pasó del
+  12 al 15 de diciembre). El ajuste es del Worker, no de la rama: se aplica
+  cuando se publica producción, así que recién rige después del merge a
+  `main`. También prende las direcciones por versión
+  (`<versión>-oido-frontend…`), igual de públicas y sin login.
 - **Qué anda y qué no:** la landing, los términos y cualquier
   pantalla que no pida datos al servidor. **El login no anda** (la dirección
   no está en `CORS_ORIGINS`, ni en Turnstile, ni en Google OAuth). Para
