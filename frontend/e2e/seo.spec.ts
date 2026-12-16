@@ -98,17 +98,17 @@ test("los íconos de la pestaña y de la app instalada llevan la versión del di
   const html = await (await request.get("/")).text();
   const iconos = [...html.matchAll(/<link rel="(?:icon|apple-touch-icon)" href="([^"]+)"/g)].map((m) => m[1]);
   expect(iconos).toEqual([
-    "/favicon.ico?v=2026-12-13",
-    "/icon-192.png?v=2026-12-13",
-    "/icon-512.png?v=2026-12-13",
-    "/apple-icon.png?v=2026-12-13",
+    "/favicon.ico?v=2026-12-15",
+    "/icon-192.png?v=2026-12-15",
+    "/icon-512.png?v=2026-12-15",
+    "/apple-icon.png?v=2026-12-15",
   ]);
   const manifiesto = await (await request.get("/manifest.webmanifest")).json();
   const deLaApp = (manifiesto.icons as { src: string }[]).map((i) => i.src);
   expect(deLaApp).toEqual([
-    "/icon-192.png?v=2026-12-13",
-    "/icon-512.png?v=2026-12-13",
-    "/icon-maskable-512.png?v=2026-12-13",
+    "/icon-192.png?v=2026-12-15",
+    "/icon-512.png?v=2026-12-15",
+    "/icon-maskable-512.png?v=2026-12-15",
   ]);
   for (const url of [...iconos, ...deLaApp]) {
     const r = await request.get(url);

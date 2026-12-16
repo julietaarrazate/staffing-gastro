@@ -22,4 +22,4 @@ export const SITE_URL = `https://${SITE_HOST}`;
  * seguía viéndose el celeste viejo (Abril, 2026-12-14). Va la fecha del
  * dibujo vigente; **cuando cambie el ícono, cambiar esta fecha**.
  */
-export const ICONO_V = "?v=2026-12-13";
+export const ICONO_V = "?v=2026-12-15";

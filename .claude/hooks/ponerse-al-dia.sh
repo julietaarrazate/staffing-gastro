@@ -35,6 +35,14 @@ if [ -n "$rama" ] && [ "$rama" != "main" ]; then
     echo "### Esta rama ($rama) está $atras merges atrás de main"
     echo "Actualizala antes de trabajar: \`git merge origin/main\` (no rebase ni force-push)."
   fi
+  if timeout 20 git fetch -q origin "$rama" 2>/dev/null; then
+    nuevas=$(git rev-list --count HEAD..origin/"$rama" 2>/dev/null)
+    if [ "${nuevas:-0}" -gt 0 ]; then
+      echo
+      echo "### Esta rama ($rama) tiene $nuevas subidas en GitHub que no tenés"
+      echo "Puede ser la otra cuenta trabajando en el mismo PR: \`git pull --no-rebase origin $rama\` antes de tocar nada."
+    fi
+  fi
 fi
 
 echo
@@ -48,6 +56,11 @@ if command -v gh >/dev/null 2>&1 &&
     cmp=$(timeout 10 gh api "repos/$REPO/compare/main...$ref" --jq '"\(.behind_by)"' 2>/dev/null || echo "?")
     estado=$([ "$draft" = "true" ] && echo "borrador" || echo "listo para revisión")
     echo "- #$num ($estado, tocado el $upd, $cmp merges atrás de main) · $titulo"
+    ultima=$(timeout 10 gh api "repos/$REPO/commits/$ref" --jq '"\(.commit.committer.date)\t\(.commit.message | split("\n")[0])"' 2>/dev/null)
+    if [ -n "$ultima" ]; then
+      cuando=$(TZ=America/Argentina/Buenos_Aires date -d "${ultima%%$'\t'*}" '+%d/%m %H:%M' 2>/dev/null)
+      echo "  - Última subida ($ref): ${cuando:-?} · $(echo "${ultima#*$'\t'}" | cut -c1-90)"
+    fi
   done <<< "$prs"
 else
   echo "(No pude leer los PRs con gh: mirá https://github.com/$REPO/pulls)"

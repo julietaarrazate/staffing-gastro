@@ -89,11 +89,12 @@ for (const tema of ["light", "dark"] as const) {
   });
 }
 
-test("el pie de la portada enlaza a las páginas públicas", async ({ page }) => {
+test("la portada enlaza a las seis páginas públicas desde el menú", async ({ page }) => {
   await sinSesion(page);
   await page.goto("/");
-  const fila = page.getByRole("navigation", { name: "Sobre Oído" });
-  for (const p of PAGINAS_FIJAS) {
-    await expect(fila.getByRole("link", { name: p.nombre, exact: true })).toHaveAttribute("href", p.ruta);
-  }
+  // Los seis links están en el HTML sin abrir nada: es lo que lee un buscador.
+  for (const p of PAGINAS_FIJAS) await expect(page.locator(`[data-landing] a[href="${p.ruta}"]`)).toHaveCount(1);
+  await page.getByRole("button", { name: "Abrir menú" }).click();
+  const menu = page.getByRole("navigation", { name: "Sobre Oído" });
+  for (const p of PAGINAS_FIJAS) await expect(menu.getByRole("link", { name: p.nombre, exact: true })).toBeVisible();
 });

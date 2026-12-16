@@ -69,21 +69,16 @@ test("arriba de todo dice qué es y para quién, con los dos caminos al alta", a
   await expect(header.getByRole("link", { name: "Ingresar" })).toHaveAttribute("href", "/login");
 });
 
-test("el menú del celular: las secciones, crear cuenta e iniciar sesión; Esc lo cierra", async ({ page }) => {
+test("el menú del celular: las seis páginas públicas, crear cuenta e iniciar sesión; Esc lo cierra", async ({ page }) => {
   await sinSesion(page);
   await page.goto("/");
   const abrir = page.getByRole("button", { name: "Abrir menú" });
   await expect(abrir).toHaveAttribute("aria-expanded", "false");
   await abrir.click();
   const menu = page.getByRole("dialog", { name: "Menú" });
-  await expect(menu.getByRole("link")).toHaveText([
-    "Cómo funciona",
-    "Para trabajar",
-    "Precios",
-    "Preguntas",
-    "Crear cuenta",
-    "Ingresar",
-  ]);
+  // El menú lleva a las seis páginas públicas, no a las secciones de la portada.
+  await expect(menu.getByRole("navigation").getByRole("link")).toHaveText(["Cómo funciona", "Para locales", "Para trabajar", "Precios", "Puestos", "Buenos Aires"]);
+  await expect(menu.getByRole("link", { name: "Crear cuenta" })).toBeVisible();
   // «Crear cuenta» abre el alta sin rol, que pregunta primero quién sos.
   await expect(menu.getByRole("link", { name: "Crear cuenta" })).toHaveAttribute("href", "/register");
   await expect(menu.getByRole("link", { name: "Ingresar" })).toHaveAttribute("href", "/login");
@@ -92,11 +87,9 @@ test("el menú del celular: las secciones, crear cuenta e iniciar sesión; Esc l
   await page.keyboard.press("Escape");
   await expect(page.locator("#contenido")).not.toHaveAttribute("inert", "");
   await expect(abrir).toBeFocused();
-  // Una sección del menú baja hasta ella y deja su nombre en la dirección.
-  await abrir.click();
-  await menu.getByRole("link", { name: "Precios" }).click();
-  await expect(page).toHaveURL(/#precios$/);
-  await expect(page.getByRole("heading", { level: 2, name: "Precios" })).toBeInViewport();
+  // Un link del menú lleva a su página.
+  await expect(menu.getByRole("navigation").getByRole("link", { name: "Precios" })).toHaveAttribute("href", "/precios");
+  await page.locator("#precios").scrollIntoViewIfNeeded();
   // Pasado el inicio, «Crear cuenta» queda a mano en el encabezado.
   await expect(page.locator("header").getByRole("link", { name: "Crear cuenta" })).toHaveAttribute("href", "/register");
 });
@@ -125,13 +118,9 @@ test("el encabezado: «Ingresar» y «Crear cuenta», sin repetir los botones de
   await expect(crear).toHaveAttribute("href", "/register");
   await expect(crear).toHaveCSS("background-color", "rgb(184, 50, 28)");
   await expect(header.getByRole("link", { name: /Necesito personal|Quiero trabajar/ })).toHaveCount(0);
-  // Las secciones van en el menú, igual que en el celular.
-  await header.getByRole("button", { name: "Abrir menú" }).click();
-  await page.getByRole("dialog", { name: "Menú" }).getByRole("link", { name: "Para trabajar" }).click();
-  await expect(page).toHaveURL(/#trabajar$/);
-  await expect(page.getByRole("heading", { level: 2, name: /Turnos cerca tuyo/ })).toBeInViewport();
-  // El foco del teclado va a la sección, no se queda en el encabezado.
-  await expect(page.locator("#trabajar")).toBeFocused();
+  await page.getByRole("button", { name: "Quiero trabajar" }).click();
+  await page.locator("#trabajar").scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollTo(0, document.querySelector("#trabajar")!.getBoundingClientRect().top + window.scrollY));
   // Sobre la franja tomate «Crear cuenta» pasa a blanco para no perderse.
   await expect(crear).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await expect(page.locator("#trabajar").getByRole("link", { name: "Quiero trabajar" })).toHaveAttribute(
@@ -140,7 +129,7 @@ test("el encabezado: «Ingresar» y «Crear cuenta», sin repetir los botones de
   );
 });
 
-test("en la compu el menú entra por el costado: las secciones adentro, la página atrás y el velo lo cierra", async ({ page }) => {
+test("en la compu el menú entra por el costado: las páginas adentro, la página atrás y el velo lo cierra", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await sinSesion(page);
   await page.goto("/");
@@ -150,14 +139,9 @@ test("en la compu el menú entra por el costado: las secciones adentro, la pági
   const abrir = header.getByRole("button", { name: "Abrir menú" });
   await abrir.click();
   const menu = page.getByRole("dialog", { name: "Menú" });
-  await expect(menu.getByRole("link")).toHaveText([
-    "Cómo funciona",
-    "Para trabajar",
-    "Precios",
-    "Preguntas",
-    "Crear cuenta",
-    "Ingresar",
-  ]);
+  // El menú lleva a las seis páginas públicas, no a las secciones de la portada.
+  await expect(menu.getByRole("navigation").getByRole("link")).toHaveText(["Cómo funciona", "Para locales", "Para trabajar", "Precios", "Puestos", "Buenos Aires"]);
+  await expect(menu.getByRole("link", { name: "Crear cuenta" })).toBeVisible();
   // Es un panel pegado al borde derecho, no la pantalla entera.
   const panel = menu.locator("> div");
   await expect.poll(async () => Math.round((await panel.boundingBox())!.x + (await panel.boundingBox())!.width)).toBe(1280);
@@ -256,7 +240,7 @@ test("el plano: se postulan cuatro, elegís a quien quieras y viene para tu bar"
   await expect(elegido).toHaveText("Elegido");
   await expect(postulados).toContainText(/En camino · a \d cuadras?/);
   await expect(como.getByRole("img", { name: "Plano del barrio: Diego confirmó y viene caminando a tu bar" })).toBeVisible();
-  // Al elegir aparece el paso que sigue.
+  // El camino al alta está siempre a la vista, con el mismo botón del inicio.
   await expect(como.getByRole("link", { name: "Necesito personal" })).toHaveAttribute("href", "/register?rol=comercio");
   // Sin reloj ni minutos: en la landing se leen como una promesa.
   await expect(como).not.toContainText(/\d min|\d{2}:\d{2}/);
@@ -267,7 +251,73 @@ test("el plano: se postulan cuatro, elegís a quien quieras y viene para tu bar"
   // Tocar de nuevo a quien está elegida la suelta.
   await postulados.getByRole("button", { name: "Elegiste a Camila P." }).click();
   await expect(como.getByRole("status")).toHaveText("Se postularon 4. Elegí a quien quieras.");
-  await expect(como.getByRole("link", { name: "Necesito personal" })).toHaveCount(0);
+  // En el plano, tu local es cuadrado y las personas, redondas: el mismo par de íconos de los dos lados.
+  await expect(como.locator('.pase-plano [data-marca="local"]')).toHaveCount(1);
+  await expect(como.locator('.pase-plano [data-marca="persona"]')).toHaveCount(4);
+});
+
+test("los dos lados: la pastilla cambia entre «Necesito personal» y «Quiero trabajar», con otro fondo y otro plano", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await sinSesion(page);
+  await page.goto("/");
+  const lados = page.locator("[data-pase-lados]");
+  const pastilla = lados.locator("[data-pase-pastilla]");
+  const local = pastilla.getByRole("button", { name: "Necesito personal" });
+  const trabajo = pastilla.getByRole("button", { name: "Quiero trabajar" });
+  await pastilla.scrollIntoViewIfNeeded();
+  // Arranca del lado del local, sobre el papel.
+  await expect(local).toHaveAttribute("aria-pressed", "true");
+  await expect(trabajo).toHaveAttribute("aria-pressed", "false");
+  await expect(lados).toHaveCSS("background-color", "rgb(232, 229, 233)");
+  await expect(page.locator("#como")).toBeVisible();
+  await expect(page.locator("#trabajar")).toBeHidden();
+  // Del otro lado: el tomate, el plano con los tres locales y vos, y los turnos.
+  await trabajo.click();
+  await expect(trabajo).toHaveAttribute("aria-pressed", "true");
+  await expect(local).toHaveAttribute("aria-pressed", "false");
+  await expect(lados).toHaveCSS("background-color", "rgb(214, 59, 34)");
+  const trabajar = page.locator("#trabajar");
+  await expect(trabajar).toBeVisible();
+  await expect(page.locator("#como")).toBeHidden();
+  await expect(trabajar.getByRole("heading", { level: 2 })).toHaveText("Turnos cerca tuyo,cuando quieras");
+  await expect(trabajar.locator('.pase-plano [data-marca="local"]')).toHaveCount(3);
+  await expect(trabajar.getByRole("link", { name: "Quiero trabajar" })).toHaveAttribute("href", "/register?rol=trabajador");
+  // Te postulás, el local te elige y vas caminando.
+  await trabajar.getByRole("button", { name: "Postularme al turno de Mozo/a en El Remanso" }).click();
+  await expect(trabajar.getByRole("status")).toHaveText("El Remanso te eligió: dijiste «¡Oído!» y vas para allá.");
+  await expect(trabajar.getByRole("button", { name: "Te eligieron en El Remanso" })).toHaveText("Te eligieron");
+  await expect(trabajar.getByRole("img", { name: "Plano del barrio: te eligieron en El Remanso y vas caminando" })).toBeVisible();
+  await expect(trabajar).not.toContainText(/\d min|\d{2}:\d{2}/);
+  // Y de vuelta.
+  await local.click();
+  await expect(page.locator("#como")).toBeVisible();
+  await expect(trabajar).toBeHidden();
+});
+
+test("los dos lados: el bloque mide lo que mide el lado que se ve, sin hueco antes de «Precios»", async ({ page }) => {
+  await sinSesion(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const hueco = (lado: string) =>
+    page.evaluate((id) => {
+      const s = document.querySelector<HTMLElement>(id)!;
+      const precios = document.querySelector<HTMLElement>("#precios")!;
+      return Math.round(precios.getBoundingClientRect().top - s.getBoundingClientRect().bottom);
+    }, lado);
+  await expect.poll(() => hueco("#como")).toBeLessThanOrEqual(1);
+  await page.locator("[data-pase-pastilla]").getByRole("button", { name: "Quiero trabajar" }).click();
+  await expect.poll(() => hueco("#trabajar")).toBeLessThanOrEqual(1);
+  // La cinta de puestos pasa arriba de los dos lados, de adorno.
+  await expect(page.locator("#trabajar .pase-cinta")).toHaveCount(1);
+  await expect(page.locator("#como .pase-cinta")).toHaveCount(1);
+});
+
+test("/#trabajar abre el lado de quien trabaja", async ({ page }) => {
+  await sinSesion(page);
+  await page.goto("/#trabajar");
+  await expect(page.locator("#trabajar")).toBeVisible();
+  await expect(page.locator("#como")).toBeHidden();
+  await expect(page.locator("[data-pase-pastilla]").getByRole("button", { name: "Quiero trabajar" })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("las preguntas frecuentes también van como datos estructurados", async ({ page }) => {
@@ -345,6 +395,7 @@ test("los precios no muestran montos: dos tarjetas, una por público, cada una c
   await expect(precios).not.toContainText(/\$\s?\d/);
   await expect(precios).not.toContainText("por mes");
   await expect(precios.getByRole("button")).toHaveCount(0);
+  // Dos caminos al alta, uno por tarjeta.
   await expect(precios.getByRole("link")).toHaveCount(2);
   expect(pedidos).toEqual([]);
 });
@@ -444,7 +495,7 @@ for (const [ancho, alto] of [
     await expect(trabajar.locator("[data-turno]")).toHaveCount(3);
     await expect(trabajar.locator("[data-pago]")).toHaveText(["$70.000", "$62.000", "$65.000"]);
     await expect(trabajar).toContainText("Bar La Vasca · Hoy, de 21 a 2 h");
-    await expect(trabajar.locator(".pase-turnos li").first()).toHaveText("Ejemplo");
+    await expect(trabajar.locator(".pase-turnos li").first()).toContainText("Ejemplo");
     await expect(trabajar).toContainText("Te paga el local, directo y sin comisión.");
     await expect(trabajar).not.toContainText("Tu bar");
   });
@@ -550,7 +601,16 @@ test("landing «Pase»: negra, con el título en tiza, el isotipo arriba y en el
   await sinSesion(page);
   await page.goto("/");
   await expect(page.locator("[data-landing]")).toHaveAttribute("data-palette", "pase");
+  // Al entrar hay un solo logotipo: el grande del inicio. El de la barra aparece cuando ese ya no se ve.
+  await expect(page.locator("[data-pase-logo]").first().getByRole("img", { name: "Oído" })).toBeVisible();
+  await expect(page.locator("header").getByRole("img", { name: "Oído" })).toBeHidden();
+  await page.locator("#precios").scrollIntoViewIfNeeded();
   await expect(page.locator("header").getByRole("img", { name: "Oído" })).toBeVisible();
+  // Al final pasa lo mismo: con el logotipo blanco del pie a la vista, la barra guarda el suyo.
+  await page.locator("[data-landing] footer [data-pase-logo]").scrollIntoViewIfNeeded();
+  await expect(page.locator("header").getByRole("img", { name: "Oído" })).toBeHidden();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.locator("header").getByRole("img", { name: "Oído" })).toBeHidden();
   await expect(page.locator("[data-landing] footer").getByRole("img", { name: "Oído" })).toHaveCount(1);
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(10, 10, 10)");
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#0a0a0a");
@@ -692,7 +752,7 @@ test("a 320 px, los turnos de «Para trabajar» quedan dentro de su panel y el p
     const t = (await turnos.nth(i).boundingBox())!;
     expect(t.x).toBeGreaterThanOrEqual(caja.x);
     expect(t.x + t.width).toBeLessThanOrEqual(caja.x + caja.width);
-    const puesto = (await turnos.nth(i).locator("div").boundingBox())!;
+    const puesto = (await turnos.nth(i).locator("p span").first().boundingBox())!;
     const pago = (await turnos.nth(i).locator("[data-pago]").boundingBox())!;
     expect(pago.x).toBeGreaterThanOrEqual(puesto.x + puesto.width);
     expect(pago.x + pago.width).toBeLessThanOrEqual(t.x + t.width);
@@ -708,6 +768,10 @@ test.describe("sin JavaScript", () => {
     await expect(page.locator(".pase-apertura")).toBeHidden({ timeout: 8_000 });
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Encontrá tu");
     await expect(page.locator("#hero-ctas").getByRole("link")).toHaveCount(2);
+    // Los dos lados van uno debajo del otro, los dos a la vista y sin interruptor.
+    await expect(page.locator("#como")).toBeVisible();
+    await expect(page.locator("#trabajar")).toBeVisible();
+    await expect(page.locator("[data-pase-pastilla]")).toBeHidden();
     // Las preguntas se abren igual (details/summary) y nada espera su entrada.
     await expect(page.locator("#preguntas summary")).toHaveCount(7);
     await page.getByText("¿Cómo le pago a quien trabaja?").click();

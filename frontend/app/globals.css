@@ -9526,6 +9526,31 @@ html:has([data-palette="pase"]) body {
   animation: pase-late 2.4s ease-out infinite;
 }
 
+/* Los dos botones (2026-12-15). El de contorno se llena de izquierda a
+   derecha al pasar el cursor o al llegar con el teclado; la flecha del lleno
+   llama cada tanto. */
+.pase-contorno::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.pase-contorno-negro::before {
+  background: #000;
+}
+.pase-contorno:hover::before,
+.pase-contorno:focus-visible::before {
+  transform: scaleX(1);
+}
+.pase-contorno:focus-visible {
+  color: #000;
+}
+.pase-contorno-negro:focus-visible {
+  color: #fff;
+}
 /* La cinta de puestos que pasa de costado sobre el tomate. */
 @keyframes pase-cinta {
   to {
@@ -9534,6 +9559,26 @@ html:has([data-palette="pase"]) body {
 }
 .pase-cinta {
   animation: pase-cinta 38s linear infinite;
+}
+
+@keyframes pase-flecha-llama {
+  0%,
+  72%,
+  100% {
+    transform: translateX(0);
+  }
+  80% {
+    transform: translateX(4px);
+  }
+  88% {
+    transform: translateX(0);
+  }
+  94% {
+    transform: translateX(3px);
+  }
+}
+.pase-flecha-llama .pase-flecha {
+  animation: pase-flecha-llama 3.4s ease-in-out infinite;
 }
 
 /* Las preguntas se abren de a poco donde el navegador lo permite; donde no,
@@ -9566,8 +9611,12 @@ html:has([data-palette="pase"]) body {
   .pase-fondo-respira,
   .pase-cursor,
   .pase-late::after,
-  .pase-cinta {
+  .pase-cinta,
+  .pase-flecha-llama .pase-flecha {
     animation: none;
+  }
+  .pase-contorno::before {
+    transition: none;
   }
   .pase-papel-sale,
   .pase-sello,
