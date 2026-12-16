@@ -1,12 +1,11 @@
-# La landing a prueba: los dos lados con interruptor, el logotipo nuevo y el pie en tomate (#866, en borrador)
+# La landing a prueba: los dos lados con interruptor, el logotipo nuevo y el pie en tomate (#866)
 
 **Pedido:** Abril, con las correcciones del diseñador (Juani Obregón) sobre la
 landing «Pase»: diferenciar bien los dos botones, juntar «qué hace» Oído para
 el local y para quien trabaja en un solo módulo con un interruptor arriba,
 animar también el lado de quien trabaja, un ícono para el local y otro para la
 persona, el botón de alta en el lado de los locales, el logotipo nuevo y el
-cierre con el «oido» gigante y su pin. **Es una prueba: no va a producción
-hasta que Abril la vea y diga que sí.**
+cierre con el «oido» gigante y su pin. Empezó como prueba; Abril dio el sí y se mergeó el 2026-12-15.
 
 **Qué cambió:**
 
