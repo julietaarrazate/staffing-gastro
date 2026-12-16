@@ -3,6 +3,7 @@ import { REDES } from "@/lib/redes";
 import CompartirLanding from "../CompartirLanding";
 import { IconoRed } from "./iconos";
 import Isotipo from "./Isotipo";
+import PinVivo from "./PinVivo";
 
 /**
  * El pie, sobre el tomate y con el «oído» gigante en negro asomando desde
@@ -63,11 +64,12 @@ export default function Pie() {
           Privacidad
         </Link>
       </nav>
-      {/* El «oído» gigante: de adorno, de borde a borde y cortado bien abajo; asoman el pin, el palo de la «d» y el arco de las letras. */}
-      <div aria-hidden className="pase-pie-gigante -mx-4 mt-10 overflow-hidden sm:-mx-6 sm:mt-12 lg:-mx-10">
-        <div className="relative left-1/2 aspect-[720/135] w-[104%] -translate-x-1/2 overflow-hidden">
-          <Isotipo decorativo color="#000" className="h-auto w-full" />
-        </div>
+      {/* El «oído» gigante: de adorno, de borde a borde y cortado bien abajo; asoman el pin, el palo de la «d» y el arco de las letras.
+          El recorte (`clip-path`) corta abajo y a los lados, pero deja aire arriba para que el pin caiga y salte sin cortarse. */}
+      <div aria-hidden className="pase-pie-gigante pointer-events-none -mx-4 mt-10 overflow-x-clip sm:-mx-6 sm:mt-12 lg:-mx-10">
+        <PinVivo className="relative left-1/2 aspect-[720/133] min-h-0 w-[104%] -translate-x-1/2 [clip-path:inset(-60%_0_0_0)]">
+          <Isotipo decorativo ondas color="#000" className="h-auto w-full overflow-visible" />
+        </PinVivo>
       </div>
     </footer>
   );
