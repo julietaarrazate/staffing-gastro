@@ -204,7 +204,7 @@ export default function Encabezado() {
                 href={p.ruta}
                 style={{ transitionDelay: `${abierto ? 120 + i * 60 : 0}ms` }}
                 className={cn(
-                  "flex items-center rounded-xl px-4 py-3.5 text-2xl font-semibold text-white/75 transition-[opacity,translate] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] hover:text-white",
+                  "flex items-center rounded-xl px-4 py-3.5 text-2xl font-semibold text-white transition-[opacity,translate] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] hover:text-white",
                   abierto ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0"
                 )}
               >

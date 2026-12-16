@@ -27,7 +27,7 @@ export default function Precios() {
         <div className="mt-10 grid gap-2 sm:gap-3 md:grid-cols-2">
           <Reveal>
             <article data-precio="local" className={`${tarjeta} h-full bg-black text-white`}>
-              <h3 className="text-lg font-semibold text-white/85">Planes para el local, sin comisión por turno</h3>
+              <h3 className="text-lg font-semibold text-white">Planes para el local, sin comisión por turno</h3>
               <p className={cuanto}>Pronto</p>
               <div className="mt-8">
                 <NecesitoPersonal cta="precios" />

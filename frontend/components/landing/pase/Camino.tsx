@@ -132,7 +132,7 @@ export default function Camino({ activo = true, oculto = false }: { activo?: boo
                     <p className="text-base font-semibold leading-snug">
                       {p.nombre} · {p.puesto}
                     </p>
-                    <p className={cn("text-sm tabular-nums", si ? "text-white/80" : "text-black/70")}>
+                    <p className={cn("text-sm tabular-nums", si ? "text-white" : "text-black/70")}>
                       {si
                         ? llego
                           ? "Llegó a tu bar"
