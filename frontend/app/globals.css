@@ -9665,14 +9665,25 @@ html:has([data-palette="pase"]) body {
 .pase-contorno-negro::before {
   background: #000;
 }
-.pase-contorno:hover::before,
-.pase-contorno:focus-visible::before {
+/* El relleno y el color de la letra cambian siempre juntos. Con el dedo no
+   hay «pasar por encima»: el celular deja el :hover pegado después de tocar
+   y Tailwind no aplica ahí `hover:text-*`, así que el botón quedaba blanco
+   con la letra blanca. Por eso el :hover va sólo donde hay cursor. */
+@media (hover: hover) {
+  .pase-contorno:hover::before {
+    transform: scaleX(1);
+  }
+}
+.pase-contorno:focus-visible::before,
+.pase-contorno:active::before {
   transform: scaleX(1);
 }
-.pase-contorno:focus-visible {
+.pase-contorno:focus-visible,
+.pase-contorno:active {
   color: #000;
 }
-.pase-contorno-negro:focus-visible {
+.pase-contorno-negro:focus-visible,
+.pase-contorno-negro:active {
   color: #fff;
 }
 /* La cinta de puestos que pasa de costado sobre el tomate. */
