@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { opcionesDeContrato } from "./contrato";
 import { blockExternalHosts, mockEmptyNotifications, skipSplash } from "./mocks";
 
 /**
@@ -22,7 +23,11 @@ function json(body: unknown, status = 200) {
   return { status, contentType: "application/json", body: JSON.stringify(body) };
 }
 
+/** Pedidos a /auth/login: el alta ya trae la sesión, no tiene que salir ninguno. */
+let logins = 0;
+
 async function mockAlta(page: Page): Promise<Record<string, unknown>[]> {
+  logins = 0;
   await skipSplash(page);
   await blockExternalHosts(page);
   await page.route("**/api/v1/**", (route) => route.fulfill(json({}, 404)));
@@ -30,11 +35,17 @@ async function mockAlta(page: Page): Promise<Record<string, unknown>[]> {
   const altas: Record<string, unknown>[] = [];
   await page.route("**/api/v1/auth/register", (route) => {
     altas.push(route.request().postDataJSON());
-    return route.fulfill(json(WORKER, 201));
+    // El alta ABRE la sesión: la respuesta real de `/auth/register` (201).
+    return route.fulfill(
+      opcionesDeContrato("registro", {
+        user: { id: WORKER.id, email: WORKER.email, full_name: WORKER.full_name, role: "worker" },
+      })
+    );
   });
-  await page.route("**/api/v1/auth/login", (route) =>
-    route.fulfill(json({ access_token: "tok-nuevo", token_type: "bearer", user: WORKER }))
-  );
+  await page.route("**/api/v1/auth/login", (route) => {
+    logins += 1;
+    return route.fulfill(json({}, 500));
+  });
   await page.route("**/api/v1/auth/me", (route) => route.fulfill(json(WORKER)));
   return altas;
 }
@@ -76,4 +87,5 @@ test("con ?ref= gana el código propio; sin enlace con origen no viaja nada", as
   await completarAlta(page);
   await expect.poll(() => altas.length).toBe(2);
   expect(altas[1]).not.toHaveProperty("origen");
+  expect(logins).toBe(0);
 });

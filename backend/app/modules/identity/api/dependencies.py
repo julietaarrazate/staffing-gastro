@@ -7,6 +7,7 @@ token Bearer (ADR-0035).
 
 import logging
 from collections.abc import Callable
+from functools import partial
 from typing import Annotated
 from uuid import UUID
 
@@ -15,7 +16,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings as app_settings
-from app.core.database import get_session
+from app.core.database import get_session, release_connection
 from app.core.edge import client_ip
 from app.core.origin import (
     METODOS_DE_LECTURA,
@@ -23,6 +24,7 @@ from app.core.origin import (
     connection_origin_allowed,
     require_app_origin,
 )
+from app.core.security import GatedPasswordHasher
 from app.core.ws_manager import ws_manager
 from app.modules.identity.api.session_cookies import ACCESS_COOKIE_NAME
 from app.modules.identity.application.dtos import AuthenticatedSession
@@ -103,6 +105,9 @@ def get_identity_service(
         two_factor,
         _WsConnectionCloser(),
         used_ws_tickets,
+        # Antes de cada hash la sesión del pedido devuelve su conexión al
+        # pool: ningún bcrypt corre con una tomada (ADR-0040).
+        GatedPasswordHasher(before_hash=partial(release_connection, session)),
     )
 
 

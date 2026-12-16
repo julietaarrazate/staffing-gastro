@@ -12,6 +12,7 @@ import PantallaAcceso from "@/components/acceso/pase/PantallaAccesoPase";
 import AceptoTerminos from "@/components/acceso/AceptoTerminos";
 import TurnstileWidget, { TurnstileTemprano } from "@/components/TurnstileWidget";
 import { TURNSTILE_SITE_KEY } from "@/lib/turnstile";
+import { useEsperaServidorOcupado } from "@/lib/use-espera-servidor-ocupado";
 import { loginHref, bienvenidaHref, safeNext } from "@/lib/safe-next";
 import { guardarPlanElegido, planValido } from "@/lib/plan-elegido";
 import { LIMITES } from "@/lib/limites";
@@ -76,6 +77,8 @@ function RegisterForm() {
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileReset, setTurnstileReset] = useState(0);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  // 503 `server_busy`: el botón espera los segundos que pidió el servidor.
+  const { esperando: servidorOcupado, esperar } = useEsperaServidorOcupado();
 
   const errorNacimiento = birthDate ? (motivoFechaNacimiento(birthDate) ?? undefined) : undefined;
 
@@ -92,7 +95,7 @@ function RegisterForm() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (motivoBloqueo || !role) return;
+    if (motivoBloqueo || !role || servidorOcupado) return;
     setError(null);
     setSubmitting(true);
     try {
@@ -113,6 +116,7 @@ function RegisterForm() {
       // según `user.role`.
       router.replace(bienvenidaHref(next));
     } catch (err) {
+      esperar(err);
       setError(err instanceof ApiError ? err.message : "No se pudo crear la cuenta");
       // Cada token de Turnstile sirve una vez: tras un error, uno nuevo.
       setTurnstileReset((n) => n + 1);
@@ -213,7 +217,7 @@ function RegisterForm() {
                 {motivoBloqueo}
               </p>
             )}
-            <Button type="submit" fullWidth loading={submitting} disabled={Boolean(motivoBloqueo)}>
+            <Button type="submit" fullWidth loading={submitting} disabled={Boolean(motivoBloqueo) || servidorOcupado}>
               Crear cuenta
             </Button>
           </form>

@@ -20,14 +20,14 @@ from app.core.security import (
     ACCESS_TOKEN,
     REFRESH_TOKEN,
     WS_TICKET,
+    GatedPasswordHasher,
     create_access_token,
     create_refresh_token,
     create_ws_ticket,
     decode_token,
     hash_password,
-    hash_password_async,
-    verify_password_async,
 )
+from app.core.password_gate import HashWork
 from app.modules.identity.application.dtos import (
     AuthenticatedSession,
     GoogleLoginCommand,
@@ -37,7 +37,11 @@ from app.modules.identity.application.dtos import (
     RegisterCommand,
     TokenPair,
 )
-from app.modules.identity.application.ports import LiveConnectionCloser, UsedTicketRegistry
+from app.modules.identity.application.ports import (
+    LiveConnectionCloser,
+    PasswordHasher,
+    UsedTicketRegistry,
+)
 from app.modules.identity.application.two_factor import (
     TwoFactorChallengeIssued,
     TwoFactorLoginVerified,
@@ -77,6 +81,7 @@ from app.modules.identity.domain.repositories import (
 from app.modules.identity.domain.two_factor import AdminGate, admin_gate
 from app.modules.identity.domain.value_objects import (
     LEGAL_TERMS_VERSION,
+    NO_PASSWORD_HASH,
     TermsAcceptanceChannel,
     UserRole,
 )
@@ -91,7 +96,8 @@ from app.modules.notification.domain.email_templates import (
 
 logger = logging.getLogger(__name__)
 
-# Hash de una contraseña al azar, para `authenticate` con un email inexistente.
+# Hash de una contraseña al azar, para `authenticate` con un email inexistente
+# o con una cuenta sin contraseña propia (`NO_PASSWORD_HASH`).
 _DUMMY_PASSWORD_HASH = hash_password(secrets.token_urlsafe(16))
 
 # --- Acceso de invitado para la beta ("Explorar sin cuenta") --------------
@@ -212,6 +218,7 @@ class IdentityService:
         two_factor: TwoFactorService | None = None,
         live_connections: LiveConnectionCloser | None = None,
         ws_tickets: UsedTicketRegistry | None = None,
+        passwords: PasswordHasher | None = None,
     ) -> None:
         self._users = users
         self._sessions = sessions
@@ -230,12 +237,18 @@ class IdentityService:
         # Pases de WebSocket ya usados (ADR-0035). Sin él no se puede saber si
         # un pase es de primera mano: no se acepta ninguno (falla cerrado).
         self._ws_tickets = ws_tickets
+        # El hash de contraseñas, con tope y sin conexión de la base tomada
+        # (ADR-0040). Sin él (scripts), el tope del proceso sin más.
+        self._passwords: PasswordHasher = passwords or GatedPasswordHasher()
 
     async def _revoke_everything(self, user_id: UUID) -> None:
         """Revoca todas las sesiones de la cuenta y corta lo que tenga abierto
         en vivo (avisos y chat): un socket autoriza sólo al conectarse, y
         sin esto seguiría entregando hasta que venza su token."""
         await self._sessions.revoke_all_for_user(user_id)
+        await self._close_live_connections(user_id)
+
+    async def _close_live_connections(self, user_id: UUID) -> None:
         if self._live_connections is not None:
             await self._live_connections.close_for_user(user_id)
 
@@ -245,38 +258,65 @@ class IdentityService:
         Best-effort: si se cablearon `email_verification_tokens`, dispara el
         email de verificación (nunca bloquea el registro si el envío falla,
         mismo contrato que el resto de los emails transaccionales)."""
+        created = await self._create_account(command)
+        if self._verification_tokens is not None:
+            await self._send_verification_email(created)
+        return created
+
+    async def register_and_sign_in(self, command: RegisterCommand) -> TokenPair:
+        """El alta pública: crea la cuenta y abre su sesión, con un solo hash
+        de contraseña. Antes la app llamaba al alta y enseguida al ingreso,
+        que volvía a pasar la misma contraseña por bcrypt (ADR-0040).
+
+        La sesión sale de `_issue_tokens`, no del camino del ingreso con su
+        desafío de dos pasos: una cuenta recién creada por acá nunca es
+        admin, así que no hay segundo paso que saltear."""
+        if command.role is UserRole.ADMIN:
+            raise ValueError("El alta pública no crea cuentas admin")
+        created = await self._create_account(command)
+        if self._verification_tokens is not None:
+            await self._send_verification_email(created)
+        return await self._issue_tokens(created)
+
+    async def _create_account(self, command: RegisterCommand) -> User:
+        """La cuenta nueva con su constancia de términos. El turno de hash se
+        pide antes de leer la base y se devuelve antes de escribirla."""
         birth_date = self._alta_birth_date(command.accepted_terms, command.birth_date)
-        if await self._users.exists_by_email(command.email):
-            raise EmailAlreadyExistsError(command.email)
+        async with self._passwords.turn(HashWork.SIGNUP) as turn:
+            if await self._users.exists_by_email(command.email):
+                raise EmailAlreadyExistsError(command.email)
+            hashed_password = await turn.hash(command.password)
 
         user = User(
             email=command.email.lower(),
-            hashed_password=await hash_password_async(command.password),
+            hashed_password=hashed_password,
             full_name=command.full_name,
             role=command.role,
             birth_date=birth_date,
             signup_origin=self._alta_origin(command.accepted_terms, command.origen),
         )
+        # Otra alta con el mismo email pudo ganar mientras se calculaba el
+        # hash: `add` lo contesta como `EmailAlreadyExistsError`.
         created = await self._users.add(user)
         if command.accepted_terms:
             await self._record_terms_acceptance(created, TermsAcceptanceChannel.EMAIL)
             _remember_terms_accepted(created)
-        if self._verification_tokens is not None:
-            await self._send_verification_email(created)
         return created
 
     async def authenticate(self, command: LoginCommand) -> TokenPair | TwoFactorChallengeIssued:
         """Valida credenciales y devuelve un par de tokens, o un desafío si
         la cuenta es admin con la verificación en dos pasos activa."""
-        user = await self._users.get_by_email(command.email)
-        if user is None:
-            # Mismo trabajo de bcrypt que con un email existente: si no, la
-            # respuesta rápida delataba qué emails tienen cuenta (revisión de
-            # seguridad 2026-10-20).
-            await verify_password_async(command.password, _DUMMY_PASSWORD_HASH)
-            raise InvalidCredentialsError()
-        if not await verify_password_async(command.password, user.hashed_password):
-            raise InvalidCredentialsError()
+        async with self._passwords.turn(HashWork.LOGIN) as turn:
+            user = await self._users.get_by_email(command.email)
+            if user is None or user.hashed_password == NO_PASSWORD_HASH:
+                # Mismo trabajo de bcrypt que con una contraseña equivocada:
+                # si no, la respuesta rápida delataba qué emails tienen cuenta
+                # (revisión de seguridad 2026-10-20), o cuáles entran sólo con
+                # Google. La marca nunca se le pasa a bcrypt.
+                await turn.verify(command.password, _DUMMY_PASSWORD_HASH)
+                raise InvalidCredentialsError()
+            if not await turn.verify(command.password, user.hashed_password):
+                raise InvalidCredentialsError()
         if not user.is_active:
             raise InactiveUserError()
         return await self._issue_tokens_or_challenge(user)
@@ -306,7 +346,7 @@ class IdentityService:
             user = await self._users.add(
                 User(
                     email=email,
-                    hashed_password=await _google_local_password(),
+                    hashed_password=NO_PASSWORD_HASH,
                     full_name=name,
                     role=role,
                     is_verified=True,
@@ -328,8 +368,7 @@ class IdentityService:
           frontend debe preguntar "¿Buscás trabajo o buscás personal?" y
           reintentar con el rol elegido.
         - Email nuevo y `command.role` presente -> se registra la cuenta
-          (contraseña local imposible, ver `_google_local_password`) y se
-          emiten tokens.
+          (sin contraseña propia, `NO_PASSWORD_HASH`) y se emiten tokens.
         """
         identity = await self._google_verifier.verify(command.id_token)
         if not identity.email_verified:
@@ -350,7 +389,7 @@ class IdentityService:
         birth_date = self._alta_birth_date(command.accepted_terms, command.birth_date)
         user = User(
             email=email,
-            hashed_password=await _google_local_password(),
+            hashed_password=NO_PASSWORD_HASH,
             full_name=identity.full_name,
             role=command.role,
             birth_date=birth_date,
@@ -399,9 +438,12 @@ class IdentityService:
         confirmó y la recupera con "¿Olvidaste tu contraseña?". Desde 2026-11-17
         se avisa además por mail a la dirección de la cuenta (U039)."""
         user.verify()
-        user.hashed_password = await _google_local_password()
-        await self._users.update(user)
-        await self._revoke_everything(user.id)
+        user.hashed_password = NO_PASSWORD_HASH
+        # La contraseña vieja y las sesiones abiertas con ella se van juntas,
+        # en una transacción: si quedara una sin la otra, quien creó la
+        # cuenta seguiría adentro.
+        await self._users.change_credentials(user, now=datetime.now(timezone.utc))
+        await self._close_live_connections(user.id)
         logger.info("google.claimed_unverified_account", extra={"user_id": str(user.id)})
         await self._send_claimed_account_email(user)
 
@@ -553,6 +595,37 @@ class IdentityService:
         if owner is not None and not owner.is_active:
             raise InactiveUserError()
         raise RefreshTokenRevokedError()
+
+    async def close_replaced_session(
+        self, previous_refresh_token: str | None, tokens: TokenPair
+    ) -> None:
+        """Cierra la sesión que traía el navegador cuando un ingreso la
+        reemplaza por otra de la MISMA cuenta.
+
+        La cookie anterior se pisa con la nueva, así que esa sesión ya no la
+        puede usar nadie; sin cerrarla quedaba viva hasta vencer sola. Pasa
+        con la versión anterior de la app, que llama al alta (que ahora abre
+        sesión, ADR-0040) y enseguida al ingreso. Una cookie de otra cuenta,
+        vencida o que no se entiende se deja como está.
+
+        Si el cierre falla, el ingreso sigue: la contraseña era la correcta y
+        la sesión nueva ya existe; la anterior vence sola, como antes."""
+        if not previous_refresh_token:
+            return
+        try:
+            previous = self._decode_refresh(previous_refresh_token)
+            current = self._decode_refresh(tokens.refresh_token)
+        except InvalidTokenError:
+            return
+        if previous.get("sub") != str(tokens.user.id) or previous["jti"] == current["jti"]:
+            return
+        try:
+            await self._sessions.revoke(previous["jti"])
+        except Exception:
+            logger.exception(
+                "No se pudo cerrar la sesión que el ingreso reemplazó user_id=%s",
+                tokens.user.id,
+            )
 
     async def logout(self, refresh_token: str) -> None:
         """Revoca la sesión asociada al refresh token dado (cierre de sesión)."""
@@ -742,24 +815,31 @@ class IdentityService:
         Error genérico (`PasswordResetTokenInvalidError`) tanto si el token no
         existe, expiró o ya se usó — no-disclosure (la API la mapea siempre al
         mismo 400 "Enlace inválido o vencido")."""
-        reset_token = await self._reset_tokens.get_by_token_hash(_hash_token(token))
-        now = datetime.now(timezone.utc)
-        if reset_token is None or not reset_token.is_valid(now):
+        async with self._passwords.turn(HashWork.OTHER) as turn:
+            reset_token = await self._reset_tokens.get_by_token_hash(_hash_token(token))
+            if reset_token is None or not reset_token.is_valid(datetime.now(timezone.utc)):
+                raise PasswordResetTokenInvalidError()
+
+            user = await self._users.get_by_id(reset_token.user_id)
+            if user is None:
+                raise PasswordResetTokenInvalidError()
+
+            hashed_password = await turn.hash(new_password)
+
+        # El hash se calculó sin transacción abierta. Lo que sigue es una
+        # sola: el token se gasta sólo si nadie lo gastó mientras tanto, y
+        # con él cambian la contraseña y se revocan todas las sesiones de
+        # refresh activas (OWASP: una sesión robada no sobrevive al reset).
+        # Si el token ya no servía no se escribe nada.
+        user.hashed_password = hashed_password
+        changed = await self._users.change_credentials(
+            user,
+            now=datetime.now(timezone.utc),
+            consuming_reset_token=reset_token.id,
+        )
+        if not changed:
             raise PasswordResetTokenInvalidError()
-
-        user = await self._users.get_by_id(reset_token.user_id)
-        if user is None:
-            raise PasswordResetTokenInvalidError()
-
-        user.hashed_password = await hash_password_async(new_password)
-        await self._users.update(user)
-
-        await self._reset_tokens.mark_used(reset_token.id)
-        await self._reset_tokens.invalidate_all_unused_for_user(user.id)
-        # Al cambiar la contraseña se revocan todas las sesiones de refresh
-        # activas (OWASP): si alguien tenía una sesión robada, no sobrevive
-        # al reset. El usuario vuelve a loguearse con la contraseña nueva.
-        await self._revoke_everything(user.id)
+        await self._close_live_connections(user.id)
 
     async def _send_verification_email(self, user: User) -> None:
         """Genera un token nuevo y manda el email de verificación —
@@ -943,20 +1023,3 @@ def _hash_token(raw_token: str) -> str:
     verificación de email): nunca se persiste ni se busca por el valor en
     claro (sólo viaja en el link del email)."""
     return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
-
-
-async def _google_local_password() -> str:
-    """Contraseña local "imposible" para una cuenta creada vía Google.
-
-    `UserModel.hashed_password` es `NOT NULL` (columna compartida con el
-    login por contraseña, ver `infrastructure/models.py`): en vez de agregar
-    una migración para volverla nullable y ramificar `authenticate`/
-    `reset_password` en "con o sin contraseña", se guarda el hash bcrypt de
-    un secreto aleatorio de 32 bytes que nunca se persiste ni se revela.
-    Nadie puede loguearse con contraseña porque nadie conoce el secreto —
-    el efecto es el mismo que "sin contraseña", sin tocar el esquema.
-    El usuario puede pedir "¿Olvidaste tu contraseña?" más adelante y setear una
-    propia sin cambios adicionales (el flujo de reset ya no le importa el
-    hash anterior). Ver docs/reference/ACCESO_MODERNO.md.
-    """
-    return await hash_password_async(secrets.token_urlsafe(32))

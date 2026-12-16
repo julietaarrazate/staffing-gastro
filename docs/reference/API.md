@@ -19,6 +19,8 @@
 - **Errores:** las excepciones de dominio se mapean a HTTP en la capa `api/`
   (400/403/404/409 según el caso).
 - **Healthcheck:** `GET /health` (sin prefijo `/api/v1`) → `{"status":"ok"}`.
+  No toca la base. `GET /health/db` sí (`SELECT 1` con tiempo máximo): 200 o
+  503, para un monitor externo poco frecuente ([DEPLOY.md](./DEPLOY.md)).
 
 ## Endpoints por módulo
 
@@ -27,7 +29,7 @@ Rutas relativas al prefijo del módulo (todas bajo `/api/v1`).
 ### `identity` — `/auth`
 | Método | Ruta | Qué hace |
 |--------|------|----------|
-| POST | `/register` | Alta de usuario (worker/employer) |
+| POST | `/register` | Alta de usuario (worker/employer). Abre la sesión: mismas cookies y mismo cuerpo que `/login`, con 201 (ADR-0040). Sin lugar en el tope de hashes: 503 con `Retry-After` y `detail.code = "server_busy"` (también `/login` y `/reset-password`) |
 | POST | `/login` | Login: la sesión queda en dos cookies `HttpOnly` (ADR-0035); el cuerpo trae el usuario, ningún token |
 | POST | `/google` | Login/alta con Google (ID token de Google Identity Services) — ver [ACCESO_MODERNO.md](./ACCESO_MODERNO.md) |
 | POST | `/refresh` | Renueva las cookies con la de renovación (rota la sesión, ADR-0002); pide la marca de la app |

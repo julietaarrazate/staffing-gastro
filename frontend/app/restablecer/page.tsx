@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { api, ApiError } from "@/lib/api";
 import { loginHref } from "@/lib/safe-next";
+import { useEsperaServidorOcupado } from "@/lib/use-espera-servidor-ocupado";
 import { Button, TextField } from "@/components/ui";
 import PantallaAcceso from "@/components/acceso/pase/PantallaAccesoPase";
 
@@ -16,9 +17,12 @@ function RestablecerForm() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // 503 `server_busy`: el botón espera los segundos que pidió el servidor.
+  const { esperando: servidorOcupado, esperar } = useEsperaServidorOcupado();
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (servidorOcupado) return;
     setError(null);
 
     if (!token) {
@@ -35,6 +39,7 @@ function RestablecerForm() {
       await api.post("/auth/reset-password", { token, new_password: password });
       router.push(loginHref({ aviso: "clave-actualizada" }));
     } catch (err) {
+      esperar(err);
       setError(err instanceof ApiError ? err.message : "No se pudo restablecer la contraseña");
     } finally {
       setSubmitting(false);
@@ -75,8 +80,12 @@ function RestablecerForm() {
             value={confirmPassword}
             onChange={setConfirmPassword}
           />
-          {error && <p className="text-sm text-danger-text">{error}</p>}
-          <Button type="submit" fullWidth loading={submitting}>
+          {error && (
+            <p role="alert" className="text-sm text-danger-text">
+              {error}
+            </p>
+          )}
+          <Button type="submit" fullWidth loading={submitting} disabled={servidorOcupado}>
             Restablecer contraseña
           </Button>
         </form>

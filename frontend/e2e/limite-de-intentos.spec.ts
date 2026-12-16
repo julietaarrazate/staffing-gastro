@@ -17,6 +17,8 @@ test("alta bien hecha con el ingreso automático frenado: va a /login con el avi
   await mockEmptyNotifications(page);
   await skipSplash(page);
   let registered = 0;
+  // Servidor anterior: el alta devuelve el usuario plano, sin sesión, y la app
+  // cae al ingreso de antes (compatibilidad temporal).
   await page.route("**/api/v1/auth/register", (route) => {
     registered += 1;
     return route.fulfill({

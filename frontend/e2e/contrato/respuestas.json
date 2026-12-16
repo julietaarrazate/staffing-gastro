@@ -742,6 +742,21 @@
     },
     "status": 402
   },
+  "registro": {
+    "body": {
+      "two_factor_setup_required": false,
+      "user": {
+        "created_at": "2026-11-01T12:00:00+00:00",
+        "email": "contrato_emp@staffya.com",
+        "full_name": "Comercio Prueba",
+        "id": "user-employer-1",
+        "is_verified": false,
+        "role": "employer",
+        "status": "active"
+      }
+    },
+    "status": 201
+  },
   "registro_mail_invalido": {
     "body": {
       "detail": [
@@ -762,6 +777,15 @@
       "detail": "El email ya está registrado"
     },
     "status": 409
+  },
+  "servidor_ocupado": {
+    "body": {
+      "detail": {
+        "code": "server_busy",
+        "message": "Está entrando mucha gente. Probá de nuevo en unos segundos."
+      }
+    },
+    "status": 503
   },
   "suscribirse": {
     "body": {

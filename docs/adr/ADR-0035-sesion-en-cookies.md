@@ -229,3 +229,12 @@ va en tres PRs:
   la versión nueva (`ActualizadorVersion`).
 - **El texto de `/privacidad`** («una cookie propia») no se toca ahora: se
   corrige junto con PRI-07, en una sola subida de la versión legal.
+
+## Nota del 2026-12-16: el alta también abre la sesión
+
+Desde [ADR-0040](./ADR-0040-alta-con-sesion-y-tope-de-hashes.md),
+`POST /auth/register` deja las mismas dos cookies que `POST /auth/login`, con
+la misma función (`session_cookies.py`), y contesta el mismo cuerpo. No hay
+una segunda forma de abrir una sesión: es el mismo camino, llamado desde un
+lugar más. El freno de términos no cambia (el alta ya los exige aceptados) y
+el segundo paso tampoco (el alta pública no crea cuentas admin).

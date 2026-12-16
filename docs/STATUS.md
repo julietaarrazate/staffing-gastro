@@ -28,6 +28,9 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
+- **Abril** · capacidad del alta: backend `identity` (alta, ingreso, contraseña nueva),
+  `core/password_gate.py`, `/health/db` y las pantallas `/register`, `/login` y
+  `/restablecer` · PR #873
 
 ---
 
@@ -35,6 +38,22 @@ de esta lista que no es tuya, avisá primero.
 
 Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
 
+- 🔴 **Pendiente de seguridad (P1): renovación de sesión con candado por cuenta.** Una
+  autenticación o renovación iniciada antes del reclamo de una cuenta (o de una contraseña
+  nueva) puede crear una sesión después de la revocación. La tanda de capacidad del alta
+  ([ADR-0040](./adr/ADR-0040-alta-con-sesion-y-tope-de-hashes.md)) dejó el reclamo y la
+  contraseña nueva atómicos, pero **no cierra esto**. La tarea deberá cubrir ingreso,
+  renovación y revocación coordinadamente: no alcanza con bloquear únicamente el endpoint de
+  renovación. Incluye el caso del ingreso que reemplaza una sesión y cuya respuesta se pierde
+  (la renovación siguiente cierra todas las sesiones de la cuenta; detalle en el ADR-0040).
+  Tarea aparte, con plan aprobado antes de editar.
+- 🟠 **Dos altas simultáneas con Google del mismo email** (o la primera cuenta invitada pedida
+  dos veces a la vez) terminan en error interno para una de las dos; la otra entra. El alta por
+  mail ya contesta 409 (ADR-0040). Sin decidir si se arregla y cómo.
+- 🟠 **Capacidad del alta: lo que falta fuera del código** (ADR-0040): cargar en Render los
+  valores del tope para el plan Free, configurar el monitor de `/health/db` y repasar la regla
+  de Cloudflare. Paso a paso en
+  [`PENDIENTE_OPERATIVO.md`](./reference/PENDIENTE_OPERATIVO.md).
 - 🔵 **Identidad visual de la app, más parecida a la landing «Pase»** (2026-12-13): la lleva
   Abril desde su cuenta, con autorización de Julieta para todo el repo; su ok y su «sí» valen
   como los de Julieta (`CLAUDE.md` → «Quién autoriza»). La landing es negra con tomate y

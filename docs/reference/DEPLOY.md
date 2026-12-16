@@ -24,7 +24,9 @@ Config declarativa en `render.yaml` (raíz del repo).
      `SEED_DEMO_DATA=true` (comercios/trabajadores/turnos de prueba, para poder
      usar la app sin registrarse).
   3. `uvicorn app.main:app --host 0.0.0.0 --port 8000`.
-- **Healthcheck:** `GET /health` (`healthCheckPath: /health`).
+- **Healthcheck:** `GET /health` (`healthCheckPath: /health`). No toca la base
+  a propósito. Para saber si la base contesta está `GET /health/db` (abajo),
+  que **no** se usa como chequeo de Render.
 
 ### Variables de entorno (Render)
 
@@ -43,8 +45,32 @@ Config declarativa en `render.yaml` (raíz del repo).
 | `GEMINI_DAILY_LIMIT_PARSE_TEXT` · `_ASISTENTE` · `_TRABAJADOR` · `_SOPORTE` | Opcionales | Topes diarios de llamadas a Gemini de toda la app (día de Argentina), uno por función para que agotar uno no apague los otros. Defaults: `PARSE_TEXT` 500 ("Describí el turno" del comercio), `ASISTENTE` 200 (asistente del comercio), `TRABAJADOR` 250 (asistente del trabajador), `SOPORTE` 50 (sugerencia del admin); suman 1000. Al llegar, esa función responde "probá en un rato". `0` = sin tope. Si el plan de Google es el gratis (250/día), bajarlos para que sumen unos 200 |
 | `EMAIL_FROM` | Manual (`sync: false`) | Default del código: `onboarding@resend.dev` — dominio de prueba de Resend, sólo entrega a la casilla dueña de la cuenta |
 
+| `PASSWORD_HASH_CONCURRENCY` · `_QUEUE` · `_MAX_WAIT_SECONDS` · `_LOGIN_RESERVE` · `_RETRY_AFTER_SECONDS` | Opcionales | Tope de hashes de contraseña a la vez ([ADR-0040](../adr/ADR-0040-alta-con-sesion-y-tope-de-hashes.md)). Sin cargar valen los de medio núcleo (Starter): `1`, `7`, `6`, `2`, `5`. **En el plan Free** van `PASSWORD_HASH_QUEUE=2` y `PASSWORD_HASH_LOGIN_RESERVE=1` (los otros tres, igual). Son valores iniciales de laboratorio, no capacidad certificada. `_LOGIN_RESERVE` no va en `0` (deja al ingreso sin lugar asegurado). Si en Render un hash tarda más de unos 0,6 s, bajar `_QUEUE` |
+| `HEALTH_DB_TIMEOUT_SECONDS` | Opcional | Cuánto espera `/health/db` a la base antes de contestar 503. Default `5`. Con Neon dormida el primer pedido tarda más que uno normal: medirlo con la ruta publicada antes de bajarlo |
+
 > **Credenciales:** nunca en el repo ni en el chat; siempre env vars en
 > Render/Vercel. Si se filtran, revocar. Ver [SECURITY.md](./SECURITY.md).
+
+### `/health/db`: ¿contesta la base? (ADR-0040)
+
+`GET https://api.oido.com.ar/health/db` hace un `SELECT 1` con tiempo máximo
+y contesta `200 {"status":"ok","database":"ok"}` o
+`503 {"status":"unavailable","database":"unavailable"}`. El resultado se
+reusa 30 s.
+
+- **Es para un monitor externo, no para Render.** `healthCheckPath` sigue en
+  `/health`: Render lo consulta cada pocos segundos y, si mirara la base, un
+  hipo de Neon reiniciaría el servicio.
+- **Cada consulta despierta a Neon**, que en el plan gratis se suspende a los
+  5 minutos sin uso y tiene un cupo mensual de cómputo. El monitor va **cada
+  30 minutos como máximo** (estimado: unas 30 horas de cómputo al mes de las
+  100 del plan; cada 5 minutos no la dejaría dormir nunca). Si el cupo
+  aprieta, cada hora.
+- El monitor tiene que entrar por `api.oido.com.ar` (pasa por Cloudflare); la
+  dirección de Render contesta 403 a todo menos `/health`.
+- Un 503 aislado justo después de un rato sin uso puede ser Neon
+  despertando: configurar el monitor para avisar recién al segundo fallo
+  seguido.
 
 ## Frontend en Vercel (retirado el 2026-10-19)
 

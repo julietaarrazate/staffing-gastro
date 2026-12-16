@@ -4,7 +4,10 @@ import {
   ApiError,
   backgroundApi,
   bindSessionToken,
+  isServerBusy,
+  isRateLimited,
   isTransientFailure,
+  SERVER_BUSY_MESSAGE,
   NetworkError,
   parseErrorDetail,
   nuevaSesionEnCookie,
@@ -701,6 +704,61 @@ describe("errores del servidor y sin conexión (U113, U144)", () => {
     );
     const err = await fail(api.get("/x"));
     expect(err.message).toBe("Esperá 15 minutos y volvé a probar.");
+  });
+
+  describe("503 server_busy", () => {
+    const busy = (retryAfter?: string) =>
+      new Response(
+        JSON.stringify({ detail: { code: "server_busy", message: "Está entrando mucha gente. Probá de nuevo en unos segundos." } }),
+        {
+          status: 503,
+          headers: { "Content-Type": "application/json", ...(retryAfter === undefined ? {} : { "Retry-After": retryAfter }) },
+        }
+      );
+
+    it("trae el texto exacto, sin «Esperá N segundos» y los segundos de Retry-After", async () => {
+      fetchMock.mockResolvedValue(busy("5"));
+      const err = await fail(api.post("/auth/register", {}));
+      expect(err.message).toBe("Está entrando mucha gente. Probá de nuevo en unos segundos.");
+      expect(err.message).toBe(SERVER_BUSY_MESSAGE);
+      expect(err.message).not.toMatch(/esperá|demasiados/i);
+      expect(err.retryAfterSeconds).toBe(5);
+      expect(isServerBusy(err)).toBe(true);
+      expect(isRateLimited(err)).toBe(false);
+    });
+
+    it("lee otros segundos; sin Retry-After o con uno inválido espera 5", async () => {
+      fetchMock.mockResolvedValueOnce(busy("12"));
+      expect((await fail(api.get("/x"))).retryAfterSeconds).toBe(12);
+      for (const valor of [undefined, "", "abc", "0", "-3"]) {
+        fetchMock.mockResolvedValueOnce(busy(valor));
+        expect((await fail(api.get("/x"))).retryAfterSeconds).toBe(5);
+      }
+    });
+
+    it("acota la espera a 60 s: valores enormes no traban ni desbordan", async () => {
+      for (const [valor, esperado] of [["1e9", 60], ["86400", 60], ["3000000", 60], ["60", 60], ["61", 60], ["59", 59]] as const) {
+        fetchMock.mockResolvedValueOnce(busy(valor));
+        expect((await fail(api.get("/x"))).retryAfterSeconds).toBe(esperado);
+      }
+    });
+
+    it("el 503 sin código (Render arrancando) no cambia", async () => {
+      fetchMock.mockResolvedValue(
+        new Response("<html>", { status: 503, statusText: "Service Unavailable", headers: { "Retry-After": "5" } })
+      );
+      const err = await fail(api.get("/x"));
+      expect(err.message).toMatch(/servidor no está disponible/i);
+      expect(err.retryAfterSeconds).toBeUndefined();
+      expect(isServerBusy(err)).toBe(false);
+    });
+
+    it("un 503 con otro código tampoco es server_busy", async () => {
+      fetchMock.mockResolvedValue(jsonResponse(503, { detail: { code: "otra", message: "Mantenimiento." } }));
+      const err = await fail(api.get("/x"));
+      expect(err.message).toBe("Mantenimiento.");
+      expect(isServerBusy(err)).toBe(false);
+    });
   });
 });
 

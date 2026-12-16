@@ -3,8 +3,10 @@
 Cada módulo de dominio (identity, worker, shift, ...) registra su propio router.
 """
 
+import asyncio
 import logging
 import math
+import time
 from contextlib import asynccontextmanager
 from decimal import Decimal
 
@@ -13,14 +15,18 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.encoders import jsonable_encoder
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
 from starlette.middleware.gzip import GZipMiddleware
 
 from app.core.config import settings
+from app.core import database
 from app.core.database import start_idle_connection_closer
 from app.core.idempotency import IdempotencyReplay
 from app.core.edge import EdgeGuardMiddleware
 from app.core.middleware import SecurityHeadersMiddleware
 from app.core.observability import RequestIdMiddleware, setup_logging, setup_sentry
+from app.core.password_gate import SERVER_BUSY_CODE, SERVER_BUSY_MESSAGE, ServerBusyError
+from app.core.rate_limit import retry_after_headers
 from app.modules.admin.api.routes import router as admin_router
 from app.modules.admin.bootstrap import promote_configured_admins
 from app.modules.application.api.routes import router as application_router
@@ -151,6 +157,72 @@ app.add_middleware(EdgeGuardMiddleware)
 @app.api_route("/health", methods=["GET", "HEAD"], tags=["system"], summary="Healthcheck")
 async def health() -> dict[str, str]:
     return {"status": "ok", "service": settings.app_name}
+
+
+# --- `/health/db`: ¿contesta la base? ---------------------------------------
+#
+# `/health` no toca la base a propósito: Render lo consulta cada pocos
+# segundos, y una consulta ahí no dejaría dormir nunca a Neon (se agotaría el
+# cómputo del plan gratis) y reiniciaría el servicio por un hipo de la base.
+# El costo es que `/health` dice «ok» con la base caída. Esta ruta es para un
+# monitor externo y poco frecuente: **cada consulta despierta a Neon**, así
+# que la frecuencia la decide quien configura el monitor (docs/reference/
+# DEPLOY.md). Nunca como chequeo de Render.
+#
+# El resultado se reusa unos segundos: es pública, y así una tanda de pedidos
+# hace una sola consulta y toma una sola conexión. No impide que alguien la
+# pida seguido y mantenga despierta la base (un pedido cada pocos minutos
+# alcanza); eso ya se podía con cualquier ruta pública que lea la base.
+HEALTH_DB_REUSE_SECONDS = 30.0
+_health_db_last: tuple[float, bool] | None = None
+_health_db_lock = asyncio.Lock()
+
+
+async def _database_answers() -> bool:
+    try:
+        async with asyncio.timeout(settings.health_db_timeout_seconds):
+            async with database.engine.connect() as connection:
+                await connection.execute(text("SELECT 1"))
+    except Exception as exc:
+        logging.getLogger(__name__).warning(
+            "health.db_unavailable", extra={"error": type(exc).__name__}
+        )
+        return False
+    return True
+
+
+@app.api_route(
+    "/health/db",
+    methods=["GET", "HEAD"],
+    tags=["system"],
+    summary="Healthcheck de la base (para un monitor externo poco frecuente)",
+)
+async def health_db() -> JSONResponse:
+    global _health_db_last
+    async with _health_db_lock:
+        now = time.monotonic()
+        if _health_db_last is None or now - _health_db_last[0] >= HEALTH_DB_REUSE_SECONDS:
+            _health_db_last = (now, await _database_answers())
+        ok = _health_db_last[1]
+    if ok:
+        return JSONResponse({"status": "ok", "database": "ok"})
+    return JSONResponse(
+        {"status": "unavailable", "database": "unavailable"},
+        status_code=503,
+    )
+
+
+@app.exception_handler(ServerBusyError)
+async def handle_server_busy(_: Request, exc: ServerBusyError) -> JSONResponse:
+    """El tope de hashes de contraseña no tiene lugar (ADR-0040): 503 con
+    `Retry-After` y un código propio, para que la app no lo confunda con el
+    503 de un servidor que está arrancando ni con el 429 del límite de
+    intentos (que culpa a la persona)."""
+    return JSONResponse(
+        status_code=503,
+        content={"detail": {"code": SERVER_BUSY_CODE, "message": SERVER_BUSY_MESSAGE}},
+        headers=retry_after_headers(exc.retry_after),
+    )
 
 
 @app.exception_handler(IdempotencyReplay)
