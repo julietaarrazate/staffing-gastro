@@ -1,0 +1,11 @@
+# Landing: el texto de lectura sobre negro va en blanco pleno
+
+**Pedido:** Abril: una página que mide «slop» de IA le marcó dos cosas de la landing (la cinta de puestos que se mueve sola y texto gris sobre fondo oscuro). Se probaron las dos en una rama; Abril vio la prueba y decidió dejar sólo el texto en blanco y mergearlo.
+
+**Qué cambió:** lo que estaba en blanco al 75–90 % sobre negro pasa a blanco pleno: la bajada y el aviso del inicio, el aviso del cierre, el título de la tarjeta negra de precios, los datos de la fila elegida en las dos listas y los enlaces del menú.
+
+**Lo que se midió** (landing renderizada, 390, 1280 y 1920 px de ancho): sobre la foto del inicio, con el blanco pleno, el peor píxel detrás de la bajada da 8,5:1 en el celular y más de 11:1 en escritorio. La foto no se oscureció.
+
+**Lo que se probó y no quedó:** dejar quieta la cinta de puestos («mozo / bartender / bachero…»). No es un carrusel de logos de relleno: son los puestos reales, en la tiza de la marca, puesta a propósito en los dos lados; quieta parecía una palabra cortada. Sigue moviéndose, y con «reducir movimiento» ya quedaba quieta.
+
+**Para tener en cuenta:** ese medidor mira la página sin desplazarse, así que lo que aparece al llegar con el scroll no le cuenta; por eso informa «70 % del texto sobre fondo oscuro», cuando la landing es mayormente papel claro.

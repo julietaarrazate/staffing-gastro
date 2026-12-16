@@ -239,14 +239,18 @@ export const enCuadras = (n: number) => `a ${n} ${n === 1 ? "cuadra" : "cuadras"
  * el que no se eligió queda transparente y fuera del teclado y del lector de
  * pantalla (`oculto`); sin JavaScript van uno debajo del otro.
  */
-/** La tira de puestos, de adorno, arriba de cada lado: la misma en los dos, para que se parezcan. Quieta: no es un carrusel. */
+/** La cinta de puestos que pasa de costado, de adorno, arriba de cada lado: la misma en los dos, para que se parezcan. */
 export function Cinta({ tono }: { tono: "claro" | "tomate" }) {
   return (
     <div aria-hidden className="-mx-4 mb-8 overflow-hidden sm:-mx-6 sm:mb-10 lg:-mx-10">
       <div className={cn("pase-cinta pase-tiza flex w-max select-none text-6xl leading-none sm:text-8xl", tono === "tomate" ? "text-black/15" : "text-black/10")}>
-        {PUESTOS.map((x) => (
-          <span key={x} className="shrink-0 px-6">
-            {x} /
+        {[0, 1].map((k) => (
+          <span key={k} className="flex shrink-0">
+            {PUESTOS.map((x) => (
+              <span key={x} className="px-6">
+                {x} /
+              </span>
+            ))}
           </span>
         ))}
       </div>
