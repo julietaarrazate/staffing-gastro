@@ -76,6 +76,7 @@ Duplicar componentes o lógica · acoplar módulos por dentro · credenciales en
 | Migración a la dirección suave: qué pantalla está hecha y cuál falta | `docs/planning/DIRECCION_SUAVE_PANTALLAS.md` |
 | Versión de escritorio: qué pantalla está hecha y cuál falta | `docs/planning/ESCRITORIO_PANTALLAS.md` |
 | La marca hoy (paleta, tipografía, filete, isotipo) | `docs/design-system/marca-hoy.md` |
+| Imágenes de marca para redes y Google (foto de perfil, banners, destacados, logo de Workspace) | `docs/design-system/marca/redes-2026-12/` |
 | Ubicar pantalla o pieza de código | `docs/reference/MAPA_DEL_CODIGO.md` |
 | Funcionalidades vigentes y contexto de producto | `docs/reference/QUE_EXISTE_HOY.md` |
 | Env vars, dominio, deploy, trámites de Julieta | `docs/reference/PENDIENTE_OPERATIVO.md`, `docs/reference/DEPLOY.md` |
