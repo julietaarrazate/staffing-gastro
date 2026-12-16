@@ -65,9 +65,9 @@ export default function Pie() {
         </Link>
       </nav>
       {/* El «oído» gigante: de adorno, de borde a borde y cortado bien abajo; asoman el pin, el palo de la «d» y el arco de las letras.
-          La caja deja aire arriba (40 de los 720 del dibujo) para que el pin caiga sin cortarse; ese aire se monta sobre el margen. */}
-      <div aria-hidden className="pase-pie-gigante pointer-events-none -mx-4 mt-10 overflow-hidden sm:-mx-6 sm:mt-12 lg:-mx-10">
-        <PinVivo className="relative left-1/2 -mt-[5.78%] aspect-[720/175] w-[104%] -translate-x-1/2 overflow-hidden pt-[5.78%]">
+          El recorte (`clip-path`) corta abajo y a los lados, pero deja aire arriba para que el pin caiga y salte sin cortarse. */}
+      <div aria-hidden className="pase-pie-gigante pointer-events-none -mx-4 mt-10 overflow-x-clip sm:-mx-6 sm:mt-12 lg:-mx-10">
+        <PinVivo className="relative left-1/2 aspect-[720/133] min-h-0 w-[104%] -translate-x-1/2 [clip-path:inset(-60%_0_0_0)]">
           <Isotipo decorativo ondas color="#000" className="h-auto w-full overflow-visible" />
         </PinVivo>
       </div>
