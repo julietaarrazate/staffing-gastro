@@ -58,7 +58,34 @@ email repetido. No hay migraciones.
 
 **Cómo se comprobó:**
 
-MEDICION_PENDIENTE
+- **Medición de laboratorio antes y después**, en la misma máquina, con el
+  mismo límite de CPU (medio núcleo y 0,15 de núcleo) y los mismos scripts de
+  carga, sobre Postgres. Nada contra producción. Son números de laboratorio:
+  no son capacidad certificada de Render. El informe con las tablas no está
+  en el repositorio; lo tienen Abril y Julieta.
+- Lo que mostró, en corto: con muchas altas a la vez el backend sigue
+  respondiendo (el excedente recibe el 503 en vez de quedar esperando), una
+  sesión ya abierta sigue navegando durante la tanda, no quedan conexiones
+  de la base tomadas mientras se calcula un hash, y no apareció ningún
+  error interno. El alta sin el ingreso posterior usa la mitad de CPU.
+- Dos altas a la vez con el mismo email, 20 repeticiones sobre Postgres:
+  siempre 201 y 409, una sola cuenta.
+- Pedidos cortados por el cliente con el hash en curso: nunca más de un
+  hash a la vez, y el tope queda igual que antes de la tanda.
+- Lo que la medición mostró en contra, y queda dicho: un cliente que
+  reintenta sin esperar lo que dice `Retry-After` le gasta CPU al backend
+  también con los rechazos (la app espera; el límite del borde es la
+  protección para el que no); en el plan Free, con muchos ingresos y altas
+  mezclados, una parte de los ingresos recibe el 503; con las dos clases
+  mezcladas y la CPU saturada, algunos pedidos ya admitidos esperan los 6 s
+  y reciben el 503; y con la versión anterior de la app en el plan Free y
+  varias altas a la vez, a una parte de las cuentas recién creadas el
+  ingreso que esa versión hace enseguida le contesta el 503 (la cuenta
+  queda creada y entra al reintentar; con la app nueva no pasa, porque no
+  hace ese ingreso).
+- Pruebas: las dos suites nuevas del backend, mutaciones sobre cada
+  corrección (cada una hace fallar su prueba), contrato del frontend,
+  unitarias y E2E del área, capturas en claro y oscuro.
 
 **Por qué así:** está en el
 [ADR-0040](../adr/ADR-0040-alta-con-sesion-y-tope-de-hashes.md), con la tabla
