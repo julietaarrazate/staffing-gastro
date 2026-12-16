@@ -9526,6 +9526,88 @@ html:has([data-palette="pase"]) body {
   animation: pase-late 2.4s ease-out infinite;
 }
 
+/* El pin del «oido» gigante del pie (prueba del 2026-12-16): cae, rebota una
+   vez y de su punta salen dos ondas; después, una onda suave cada tanto. Lo
+   dispara `PinVivo` con `data-pin`. */
+.pase-pin,
+.pase-pin-onda {
+  transform-box: fill-box;
+}
+.pase-pin {
+  transform-origin: 50% 100%;
+}
+.pase-pin-onda {
+  transform-origin: 50% 50%;
+  opacity: 0;
+}
+[data-pin="espera"] .pase-pin {
+  opacity: 0;
+}
+[data-pin="visto"] .pase-pin {
+  animation: pase-pin-cae 0.95s both;
+}
+[data-pin="visto"] .pase-pin-onda-golpe-1 {
+  animation: pase-pin-onda 1.2s cubic-bezier(0.16, 1, 0.3, 1) 0.4s;
+}
+[data-pin="visto"] .pase-pin-onda-golpe-2 {
+  animation: pase-pin-onda 1.4s cubic-bezier(0.16, 1, 0.3, 1) 0.62s;
+}
+[data-pin="visto"] .pase-pin-onda-lenta {
+  animation: pase-pin-onda-lenta 5.6s ease-out 3.2s infinite;
+}
+@keyframes pase-pin-cae {
+  0% {
+    transform: translateY(-41%);
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.5);
+  }
+  25% {
+    opacity: 1;
+  }
+  42% {
+    transform: translateY(0) scale(1, 1);
+    opacity: 1;
+    animation-timing-function: ease-out;
+  }
+  52% {
+    transform: translateY(0) scale(1.14, 0.84);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  70% {
+    transform: translateY(-13%) scale(0.97, 1.04);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.6);
+  }
+  86% {
+    transform: translateY(0) scale(1.06, 0.94);
+    animation-timing-function: ease-out;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes pase-pin-onda {
+  from {
+    transform: scale(0.08);
+    opacity: 0.75;
+  }
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+@keyframes pase-pin-onda-lenta {
+  0% {
+    transform: scale(0.08);
+    opacity: 0.55;
+  }
+  34%,
+  100% {
+    transform: scale(0.85);
+    opacity: 0;
+  }
+}
+
 /* Los dos botones (2026-12-15). El de contorno se llena de izquierda a
    derecha al pasar el cursor o al llegar con el teclado; la flecha del lleno
    llama cada tanto. */
@@ -9611,9 +9693,14 @@ html:has([data-palette="pase"]) body {
   .pase-fondo-respira,
   .pase-cursor,
   .pase-late::after,
+  [data-pin] .pase-pin,
+  [data-pin] .pase-pin-onda,
   .pase-cinta,
   .pase-flecha-llama .pase-flecha {
     animation: none;
+  }
+  [data-pin] .pase-pin {
+    opacity: 1;
   }
   .pase-contorno::before {
     transition: none;
