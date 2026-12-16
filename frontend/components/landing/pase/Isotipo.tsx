@@ -38,8 +38,12 @@ export default function Isotipo({
       className={cn("block transition-colors duration-300", className)}
       style={{ color }}
     >
+      {ondas && (
+        // Zona de toque más grande que el pin, para el dedo.
+        <rect className="pase-pin-toque" x={PUNTA.x - 48} y={0} width={96} height={PUNTA.y + 14} fill="transparent" />
+      )}
       {ondas &&
-        ["golpe-1", "golpe-2", "lenta"].map((onda) => (
+        ["golpe-1", "golpe-2"].map((onda) => (
           <circle
             key={onda}
             cx={PUNTA.x}
