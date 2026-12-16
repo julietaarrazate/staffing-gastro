@@ -425,14 +425,15 @@ async def test_contrato_frontend(client: AsyncClient, session_factory):
     tope = HashGate(
         concurrency=1, queue=0, max_wait_seconds=1, login_reserve=0, retry_after_seconds=5
     )
-    tope_real, gate_module.password_gate = gate_module.password_gate, tope
+    tope_real = gate_module.password_gate
+    setattr(gate_module, "password_gate", tope)
     ocupado = tope.turn(HashWork.OTHER)
     try:
         cap.guardar("servidor_ocupado", await register_user(
             client, email="contrato_sin_lugar@staffya.com", full_name="Sin Lugar", role="worker"))
     finally:
         ocupado.close()
-        gate_module.password_gate = tope_real
+        setattr(gate_module, "password_gate", tope_real)
 
     # --- Suscripción ------------------------------------------------------
     cap.guardar("suscripcion_comercio", await client.get("/api/v1/subscription", headers=emp))

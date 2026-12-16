@@ -69,6 +69,7 @@ API = "/api/v1"
 CLAVE_NUEVA = "otra-clave-distinta"
 CLAVE_DEL_OTRO = "la-clave-del-otro"
 CLAVE_EQUIVOCADA = "no-es-la-clave"
+CLAVE_CORTA = "corta"
 Fabrica = async_sessionmaker[AsyncSession]
 
 
@@ -279,7 +280,7 @@ async def test_el_alta_publica_nunca_crea_una_cuenta_admin(
         {"accepted_terms": False},
         {"birth_date": None},
         {"birth_date": "2015-01-01"},
-        {"password": "corta"},
+        {"password": CLAVE_CORTA},
     ],
 )
 async def test_un_alta_rechazada_no_abre_sesion_ni_crea_cuenta(
