@@ -3,8 +3,13 @@ TTF/OTF/WOFF, no WOFF2, y el build no debería depender de la red.
 
 - `Inter-SemiBold.ttf` — Inter (peso 600), SIL Open Font License 1.1. Bajada
   de Google Fonts el 2026-09-23.
-- `isotipo-blanco.png` — lo que lleva la miniatura desde la tarde del
-  2026-12-13: la misma palabra «oído» escrita a mano, toda en blanco (el pin
+- `logotipo-blanco.png` — lo que lleva la miniatura desde el 2026-12-15: el
+  logotipo del diseñador en blanco, recortado a su caja, 1200 × 484 con fondo
+  transparente. No se edita a mano: lo escribe
+  `python3 scripts/build-icono-app.py` desde `logotipo-2026-12.png` (el
+  `positivo.svg` del diseñador pasado a PNG). Si cambia el alto, cambiarlo
+  también en `lib/og.ts` (`OG_LOGOTIPO`).
+- `isotipo-blanco.png` — de archivo (fue la miniatura del 2026-12-13 al 15): la misma palabra «oído» escrita a mano, toda en blanco (el pin
   también), 1200 × 795 con fondo transparente, para ir sobre el tomate. No se
   edita a mano: la escribe `python3 scripts/build-icono-app.py` desde la
   transparencia de `isotipo-tinta.png`.
