@@ -9568,6 +9568,8 @@ html:has([data-palette="pase"]) body {
 [data-pin="toque"] .pase-pin-onda-golpe-2 {
   animation: pase-pin-onda 1.4s cubic-bezier(0.16, 1, 0.3, 1) 0.62s;
 }
+/* En reposo el pin flota sobre la «i», como en el logotipo; al caer y al
+   saltar baja ese hueco (13,5 % de su alto) y rebota contra la letra. */
 @keyframes pase-pin-cae {
   0% {
     transform: translateY(-41%);
@@ -9578,28 +9580,29 @@ html:has([data-palette="pase"]) body {
     opacity: 1;
   }
   30% {
-    transform: translateY(0) scale(1, 1);
+    transform: translateY(13.5%) scale(1, 1);
     opacity: 1;
     animation-timing-function: ease-out;
   }
-  37% {
-    transform: translateY(0) scale(1.2, 0.76);
+  36% {
+    transform: translateY(13.5%) scale(1.2, 0.76);
     animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
   }
-  54% {
+  53% {
     transform: translateY(-27%) scale(0.95, 1.06);
     animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
   }
-  70% {
-    transform: translateY(0) scale(1.12, 0.86);
+  68% {
+    transform: translateY(13.5%) scale(1.12, 0.86);
     animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
   }
-  82% {
-    transform: translateY(-9%) scale(0.98, 1.02);
+  79% {
+    transform: translateY(-7%) scale(0.98, 1.02);
     animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
   }
-  92% {
-    transform: translateY(0) scale(1.05, 0.95);
+  88% {
+    transform: translateY(13.5%) scale(1.05, 0.95);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
   }
   100% {
     transform: none;
@@ -9609,31 +9612,30 @@ html:has([data-palette="pase"]) body {
 @keyframes pase-pin-salta {
   0% {
     transform: none;
+    animation-timing-function: ease-in;
   }
-  8% {
-    transform: scale(1.14, 0.84);
+  9% {
+    transform: translateY(13.5%) scale(1.14, 0.84);
     animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
   }
-  26% {
+  27% {
     transform: translateY(-27%) scale(0.95, 1.06);
     animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
   }
-  40% {
-    transform: translateY(0) scale(1, 1);
+  42% {
+    transform: translateY(13.5%) scale(1, 1);
   }
-  47% {
-    transform: translateY(0) scale(1.2, 0.76);
+  48% {
+    transform: translateY(13.5%) scale(1.2, 0.76);
     animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
   }
   64% {
-    transform: translateY(-16%) scale(0.96, 1.04);
+    transform: translateY(-14%) scale(0.96, 1.04);
     animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
   }
-  80% {
-    transform: translateY(0) scale(1.1, 0.9);
-  }
-  90% {
-    transform: translateY(-4%);
+  78% {
+    transform: translateY(13.5%) scale(1.1, 0.9);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
   }
   100% {
     transform: none;
@@ -9665,14 +9667,25 @@ html:has([data-palette="pase"]) body {
 .pase-contorno-negro::before {
   background: #000;
 }
-.pase-contorno:hover::before,
-.pase-contorno:focus-visible::before {
+/* El relleno y el color de la letra cambian siempre juntos. Con el dedo no
+   hay «pasar por encima»: el celular deja el :hover pegado después de tocar
+   y Tailwind no aplica ahí `hover:text-*`, así que el botón quedaba blanco
+   con la letra blanca. Por eso el :hover va sólo donde hay cursor. */
+@media (hover: hover) {
+  .pase-contorno:hover::before {
+    transform: scaleX(1);
+  }
+}
+.pase-contorno:focus-visible::before,
+.pase-contorno:active::before {
   transform: scaleX(1);
 }
-.pase-contorno:focus-visible {
+.pase-contorno:focus-visible,
+.pase-contorno:active {
   color: #000;
 }
-.pase-contorno-negro:focus-visible {
+.pase-contorno-negro:focus-visible,
+.pase-contorno-negro:active {
   color: #fff;
 }
 /* La cinta de puestos que pasa de costado sobre el tomate. */

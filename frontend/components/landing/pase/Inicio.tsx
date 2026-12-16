@@ -61,7 +61,7 @@ export default function Inicio() {
               <PuestoQueCambia comandaALaVista={enVista} comandaSellada={sellada} />
             </h1>
             <div className="mt-auto flex w-full flex-col items-center gap-7 pt-9 sm:mt-0 sm:pt-7">
-              <p className="pase-bajada pase-entra max-w-[17rem] text-xl leading-snug text-white/90 sm:max-w-xs" style={entra(0.7)}>
+              <p className="pase-bajada pase-entra max-w-[17rem] text-xl leading-snug text-white sm:max-w-xs" style={entra(0.7)}>
                 Personal gastronómico por turno en Buenos Aires.
               </p>
               <div className="pase-entra flex w-full flex-col items-center gap-4" style={entra(0.9)}>
@@ -69,7 +69,7 @@ export default function Inicio() {
                   <NecesitoPersonal cta="hero" />
                   <QuieroTrabajar cta="hero-trabajo" />
                 </div>
-                <p className="pase-aviso max-w-[18rem] text-sm leading-snug text-white/90 sm:max-w-xs">{AVISO}</p>
+                <p className="pase-aviso max-w-[18rem] text-sm leading-snug text-white sm:max-w-xs">{AVISO}</p>
               </div>
             </div>
           </div>

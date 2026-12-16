@@ -140,8 +140,8 @@ export default function Turnos({ activo = true, oculto = false }: { activo?: boo
                         {x.pago}
                       </span>
                     </p>
-                    <p className={cn("text-sm", si ? "text-white/80" : "text-black/70")}>{x.donde}</p>
-                    <p className={cn("text-sm tabular-nums", si ? "text-white/80" : "text-black/70")}>
+                    <p className={cn("text-sm", si ? "text-white" : "text-black/70")}>{x.donde}</p>
+                    <p className={cn("text-sm tabular-nums", si ? "text-white" : "text-black/70")}>
                       {si ? (llego ? "Llegaste" : `Vas en camino · ${enCuadras(cuadras)}`) : distancia(x.metros)}
                     </p>
                   </div>
