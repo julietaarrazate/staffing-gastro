@@ -9,3 +9,5 @@
 **Lo que se probó y no quedó:** dejar quieta la cinta de puestos («mozo / bartender / bachero…»). No es un carrusel de logos de relleno: son los puestos reales, en la tiza de la marca, puesta a propósito en los dos lados; quieta parecía una palabra cortada. Sigue moviéndose, y con «reducir movimiento» ya quedaba quieta.
 
 **Para tener en cuenta:** ese medidor mira la página sin desplazarse, así que lo que aparece al llegar con el scroll no le cuenta; por eso informa «70 % del texto sobre fondo oscuro», cuando la landing es mayormente papel claro.
+
+**De paso, para poder mergear:** el mismo día salió un aviso de seguridad crítico de `vite` (GHSA-p4f5-76q4-ffq7, el servidor de desarrollo; lo usa Vitest, no va a producción) y uno moderado de `semver`, que dejaban Security en rojo en cualquier PR. `npm audit fix` los subió en `package-lock.json` (vite 8.3.5 → 8.4.4, semver 7.8.6 y 6.3.2); `package.json` no cambió.
