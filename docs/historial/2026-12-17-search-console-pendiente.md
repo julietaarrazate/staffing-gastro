@@ -1,4 +1,4 @@
-# Search Console: queda anotado el pendiente de Julieta (#PR)
+# Search Console: queda anotado el pendiente de Julieta (#879)
 
 **Pedido:** Abril (2026-12-17), al cerrar el #865: dejar escrito para Julieta que falta volver
 a enviar el mapa del sitio y pedir la indexación de las páginas principales.
