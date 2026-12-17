@@ -182,3 +182,23 @@ async def test_resend_verification_after_window_sends_new_token(
 
     verify = await client.post("/api/v1/auth/verify-email", json={"token": new_token})
     assert verify.status_code == 204
+
+
+async def test_la_bienvenida_dice_que_verificar_es_obligatorio_si_la_regla_esta_activa(
+    client: AsyncClient,
+    fake_email_sender: FakeEmailSender,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """Con la verificación obligatoria, un comercio no puede elegir a quien no
+    está verificado: la bienvenida del trabajador no puede presentarla como un
+    sello que suma. El servicio le pasa el ajuste a la plantilla."""
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "verificacion_obligatoria", True)
+    await register_user(client, email="regla-obligatoria@staffya.com")
+    token = _extract_token(fake_email_sender.sent[0].html)
+    await client.post("/api/v1/auth/verify-email", json={"token": token})
+
+    bienvenida = fake_email_sender.sent[1].html
+    assert "sin la identidad verificada no te pueden elegir" in bienvenida
+    assert "ve el sello de perfil verificado" not in bienvenida

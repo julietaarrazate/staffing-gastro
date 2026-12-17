@@ -337,6 +337,28 @@ async def test_admin_can_send_identity_verification_reminder(
 
 
 @pytest.mark.asyncio
+async def test_el_recordatorio_sigue_la_regla_de_verificacion_obligatoria(
+    client, session_factory, fake_email_sender: FakeEmailSender, monkeypatch
+):
+    """Con la regla activa, el recordatorio no puede contestar «¿Es
+    obligatoria? No»: la ruta le pasa el ajuste a la plantilla."""
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "verificacion_obligatoria", True)
+    worker = await auth_headers(client, "worker", "w-remind-regla@test.com")
+    admin = await _make_admin(client, session_factory, "admin-remind-regla@test.com")
+    user_id = await _worker_user_id(client, worker)
+
+    resp = await client.post(
+        f"/api/v1/identity/claims/document/{user_id}/remind", headers=admin
+    )
+    assert resp.status_code == 202
+    html = fake_email_sender.sent[-1].html
+    assert "Sí, para que te elijan" in html
+    assert "podés seguir usando Oído sin verificarte" not in html
+
+
+@pytest.mark.asyncio
 async def test_reminder_rejects_already_verified_worker(
     client, session_factory, fake_email_sender: FakeEmailSender
 ):

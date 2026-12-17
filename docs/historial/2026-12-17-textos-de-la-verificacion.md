@@ -26,17 +26,32 @@ verificación de identidad y sobre los avisos de turnos nuevos coincida con lo q
   postularse» pasó a «Les avisamos a quienes trabajan en la zona. Las postulaciones te aparecen en el
   turno»: el comercio no lee que hay gente cerca cuando no se sabe. `frontend/components/ShiftPublishedNextSteps.tsx`.
 
+**Qué cambió (mails):** con `VERIFICACION_OBLIGATORIA` prendida (lo está en Render desde el
+2026-11-27, #755), la bienvenida del trabajador ya no presenta la verificación como un sello que
+suma: dice que sin ella un comercio no puede elegirte. El recordatorio de verificar contestaba
+«¿Es obligatoria? No»; ahora contesta según el ajuste. Las dos plantillas reciben
+`verificacion_obligatoria` (`backend/app/modules/notification/domain/email_templates.py`) y sus
+llamadores le pasan `settings.verificacion_obligatoria`
+(`identity/application/services.py`, `verification/api/routes.py`). Con el ajuste apagado, los
+textos son los de antes.
+
 **Pruebas:** `e2e/cerca-es-cerca.spec.ts` (avisos según el permiso y la suscripción, activar que
 falla, y con cartel arriba),
 `e2e/alta-a-medias.spec.ts` (cartel de verificar: aparece, y no aparece en revisión, verificado o
-sin la regla), `components/worker/IdentityVerificationCard.test.tsx` (textos con y sin la regla).
+sin la regla), `components/worker/IdentityVerificationCard.test.tsx` (textos con y sin la regla);
+`backend/tests/test_email_templates.py`, `test_email_verification.py` y `test_verification.py`
+(las dos plantillas con y sin la regla, y que el servicio y la ruta le pasan el ajuste).
 
 **Por qué así:** se cambia el texto según el dato que ya trae el perfil, sin endpoints nuevos.
 El cartel del Inicio no insiste si ya mandó los documentos. No se promete un plazo de revisión
 hasta que el equipo decida cuál puede cumplir.
 
 **Revisión adversaria:** otro agente encontró que con el permiso dado pero sin suscripción la
-pantalla prometía avisos, y que un fallo al activar quedaba sin atender; los dos se corrigieron.
+pantalla prometía avisos, y que un fallo al activar quedaba sin atender; los dos se corrigieron, y una segunda pasada sobre ese arreglo encontró un aviso de error al
+cerrar el diálogo del navegador sin elegir (corregido). Los mails los revisó un tercer agente:
+sin hallazgos de peso.
 
-**Queda abierto:** los mails (bienvenida del trabajador y recordatorio de verificación todavía la
-presentan como opcional) van en un segundo paso de este mismo PR. `/bienvenida` no se tocó.
+**Queda abierto:** `/bienvenida` no se tocó. `docs/TRUST_SYSTEM.md` («La decisión», punto 1)
+todavía dice que la verificación es opcional, de antes del 2026-11-27: va con el repaso de docs
+que se contradicen. El plazo de revisión del documento no se promete en ningún lado hasta que el
+equipo decida cuál puede cumplir.
