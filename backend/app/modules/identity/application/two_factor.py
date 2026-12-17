@@ -84,6 +84,9 @@ class TwoFactorLoginVerified:
     user_id: UUID
     used_recovery_code: bool
     recovery_codes_left: int
+    # La generación de sesiones que vio el primer paso del ingreso: la
+    # sesión se abre sólo si la cuenta sigue en ella (ADR-0041).
+    session_generation: int = 0
 
 
 class TwoFactorService:
@@ -199,6 +202,7 @@ class TwoFactorService:
                 user_id=user.id,
                 token_hash=hash_challenge_token(raw),
                 expires_at=now + CHALLENGE_TTL,
+                session_generation=user.session_generation,
             )
         )
         return TwoFactorChallengeIssued(
@@ -239,7 +243,10 @@ class TwoFactorService:
                 extra={"user_id": str(challenge.user_id), "quedan": left},
             )
         return TwoFactorLoginVerified(
-            user_id=challenge.user_id, used_recovery_code=used_recovery, recovery_codes_left=left
+            user_id=challenge.user_id,
+            used_recovery_code=used_recovery,
+            recovery_codes_left=left,
+            session_generation=challenge.session_generation,
         )
 
     # --- Plan B (soporte, con acceso a la base) ---------------------------------

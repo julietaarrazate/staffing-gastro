@@ -50,6 +50,7 @@ from app.modules.company.domain.repositories import CompanyProfileRepository
 from app.modules.identity.application.services import (
     GUEST_ACCOUNT_EMAILS,
     IMPERSONATED_BY_CLAIM,
+    SESSION_GENERATION_CLAIM,
     TEST_ACCOUNT_EMAILS,
     TEST_ACCOUNTS,
 )
@@ -916,7 +917,12 @@ class AdminService:
         # panel van sin la marca: existen para probar los flujos completos
         # (publicar, postularse, cancelar) y no son de ninguna persona
         # (decisión de Julieta, 2026-11-27).
-        claims = {"role": user.role.value}
+        # Con la generación de sesiones de la cuenta mirada (ADR-0041): si se
+        # cierran todas sus sesiones, este token deja de servir con ellas.
+        claims: dict[str, object] = {
+            "role": user.role.value,
+            SESSION_GENERATION_CLAIM: user.session_generation,
+        }
         if not self.is_test_account(user):
             claims[IMPERSONATED_BY_CLAIM] = str(admin_id)
         return user, create_access_token(str(user.id), extra_claims=claims)

@@ -43,6 +43,7 @@ def _challenge_to_entity(model: TwoFactorChallengeModel) -> TwoFactorChallenge:
         used_at=model.used_at,
         failed_attempts=model.failed_attempts,
         created_at=model.created_at,
+        session_generation=model.session_generation,
     )
 
 
@@ -181,6 +182,7 @@ class SqlAlchemyTwoFactorChallengeRepository(TwoFactorChallengeRepository):
             # Desde el reloj de quien llama (no `now()` de la base), así la
             # ventana del tope por cuenta se compara contra la misma hora.
             created_at=challenge.created_at or datetime.now(timezone.utc),
+            session_generation=challenge.session_generation,
         )
         self._session.add(model)
         await self._session.commit()

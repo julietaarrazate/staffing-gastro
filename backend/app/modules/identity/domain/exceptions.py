@@ -37,6 +37,12 @@ class InvalidTokenError(IdentityError):
     """El token provisto es inválido, expiró o no es del tipo esperado."""
 
 
+class SessionsClosedError(IdentityError):
+    """Se cerraron todas las sesiones de la cuenta mientras se abría una
+    nueva, y la credencial con la que se entró ya no es la vigente
+    (ADR-0041). La sesión no se abre."""
+
+
 class RefreshTokenRevokedError(IdentityError):
     """El refresh token ya estaba revocado (rotado, deslogueado o reusado).
 
