@@ -438,10 +438,10 @@ async def test_una_renovacion_que_cruza_una_contrasena_nueva_no_cierra_lo_que_se
 
     assert respuesta.status_code == 401
     assert "staffya_refresh=" not in respuesta.headers.get("set-cookie", "")
-    assert await _generacion(session_factory) == 1
     assert await _sesiones_vivas(session_factory) == 1
     assert (await _me(access_token_of(nueva))).status_code == 200
     assert (await refresh_with_cookie(nueva.cookies.get(COOKIE))).status_code == 200
+    assert await _generacion(session_factory) == 1
 
 
 async def test_el_token_de_una_generacion_cerrada_no_vuelve_a_cerrar_la_cuenta(
@@ -460,9 +460,9 @@ async def test_el_token_de_una_generacion_cerrada_no_vuelve_a_cerrar_la_cuenta(
 
     for _ in range(2):  # las veces que vuelva
         assert (await refresh_with_cookie(de_la_compu)).status_code == 401
-    assert await _generacion(session_factory) == 1
     assert (await _me(access_token_of(celular))).status_code == 200
     assert (await refresh_with_cookie(celular.cookies.get(COOKIE))).status_code == 200
+    assert await _generacion(session_factory) == 1
 
 
 async def test_tras_un_reclamo_la_sesion_anterior_no_le_cierra_la_cuenta_a_la_duena(
