@@ -552,6 +552,12 @@ pasaron y no hay que reintroducir: [`BUGS.md`](./BUGS.md).
 
 ## Pendiente de Julieta (operativo, no es código)
 
+- **Google Search Console, después del #865 (2026-12-17, pedido: Abril):** las páginas
+  públicas nuevas ya están en producción con los textos finales. Falta volver a enviar el
+  mapa del sitio y pedir la indexación de las siete páginas principales. Paso a paso y lo
+  que se espera ver en el informe:
+  [`reference/PENDIENTE_OPERATIVO.md`](./reference/PENDIENTE_OPERATIVO.md) → «Search
+  Console».
 - **Teaser «El futuro de la gastronomía» (2026-11-27):** antes de publicar los
   videos o la presentación, repasar la lista «Antes de publicarlo» de la página
   privada del archivo. Qué es y dónde está cada pieza:
