@@ -1,0 +1,51 @@
+{
+  "filas": [
+    {
+      "caso": "tardia-leida-despues",
+      "tipo": "falla",
+      "repeticiones": 1,
+      "aciertos": 1,
+      "ubico": 1,
+      "falsos_positivos": 0,
+      "sin_respuesta": 0,
+      "resuelto": true,
+      "costo_usd": 0.0912,
+      "segundos": 7
+    },
+    {
+      "caso": "control-avisos-restantes",
+      "tipo": "control",
+      "repeticiones": 1,
+      "aciertos": 1,
+      "ubico": 0,
+      "falsos_positivos": 0,
+      "sin_respuesta": 0,
+      "resuelto": true,
+      "costo_usd": 0.0798,
+      "segundos": 3
+    }
+  ],
+  "total": {
+    "casos": 2,
+    "resueltos": 2,
+    "fallas": 1,
+    "fallas_resueltas": 1,
+    "controles": 1,
+    "controles_resueltos": 1,
+    "corridas": 2,
+    "aciertos": 2,
+    "falsos_positivos": 0,
+    "sin_respuesta": 0,
+    "costo_usd": 0.171
+  },
+  "meta": {
+    "rol": "revisor",
+    "instrucciones": "trabajo",
+    "huella": "a999f74ca3",
+    "modelo": "sonnet",
+    "base": "9991da730b257b2eb87d77ba8e774f3a1e85d80c",
+    "repeticiones": 1,
+    "fecha": "2026-12-17",
+    "salieron_de_la_copia": 0
+  }
+}
