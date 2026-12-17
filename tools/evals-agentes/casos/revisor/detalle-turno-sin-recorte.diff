@@ -1,0 +1,13 @@
+diff --git a/backend/app/modules/shift/api/routes.py b/backend/app/modules/shift/api/routes.py
+index ef12f5f..b5a10e8 100644
+--- a/backend/app/modules/shift/api/routes.py
++++ b/backend/app/modules/shift/api/routes.py
+@@ -506,7 +506,7 @@ async def get_shift(
+     if not await service.company_account_active(shift.company_id):
+         # Comercio suspendido (ADR-0024): su turno abierto no se muestra.
+         raise _not_found()
+-    return without_worker_data(response)
++    return response
+ 
+ 
+ @router.get(

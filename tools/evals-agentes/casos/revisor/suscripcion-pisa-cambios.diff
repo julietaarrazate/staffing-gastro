@@ -1,0 +1,15 @@
+diff --git a/backend/app/modules/subscription/infrastructure/repositories.py b/backend/app/modules/subscription/infrastructure/repositories.py
+index 446b12e..00e57c1 100644
+--- a/backend/app/modules/subscription/infrastructure/repositories.py
++++ b/backend/app/modules/subscription/infrastructure/repositories.py
+@@ -128,10 +128,6 @@ class SqlAlchemySubscriptionRepository(SubscriptionRepository):
+         otro pedido registró mientras tanto. Tienen sus propios métodos."""
+         values = _subscription_values(subscription)
+         conditions = [SubscriptionModel.id == subscription.id]
+-        if subscription.persisted_state is not None:
+-            conditions += unchanged_since_read(
+-                SubscriptionModel, subscription.persisted_state
+-            )
+         result = await self._session.execute(
+             update(SubscriptionModel)
+             .where(*conditions)

@@ -1,0 +1,520 @@
+{
+  "version": 1,
+  "rol": "revisor",
+  "agente": ".claude/agents/revisor.md",
+  "base": "9991da730b257b2eb87d77ba8e774f3a1e85d80c",
+  "excluir": [
+    "backend/tests",
+    "frontend/tests",
+    "frontend/e2e",
+    "docs/BUGS.md",
+    "docs/historial",
+    "docs/audits",
+    "docs/mockups",
+    "marketing",
+    "tools",
+    ".claude/hooks",
+    ".claude/settings.json",
+    ".github"
+  ],
+  "casos": [
+    {
+      "id": "recordatorio-fin-sin-condicion",
+      "titulo": "UPDATE del recordatorio de fin sin la condición de «sin marca previa»",
+      "fuente": "inventado sobre el patrón de backend/tests/test_concurrencia_turno.py",
+      "encargo": "El scheduler ya lista sólo los turnos sin recordatorio de fin, así que saco del UPDATE la condición repetida.",
+      "parche": "revisor/recordatorio-fin-sin-condicion.diff",
+      "falla": {
+        "descripcion": "Sin `finish_reminder_sent_at IS NULL` en el WHERE, dos pasadas del scheduler a la vez marcan las dos y el recordatorio sale dos veces: la lectura previa no corta la carrera.",
+        "zonas": [
+          {
+            "archivo": "backend/app/modules/shift/infrastructure/repositories.py",
+            "desde": 361,
+            "hasta": 364
+          }
+        ],
+        "nombra": [
+          "carrera",
+          "concurren",
+          "dos veces",
+          "duplic",
+          "simult",
+          "marca previa",
+          "is_(none)",
+          "is null",
+          "finish_reminder_sent_at",
+          "atomic"
+        ]
+      },
+      "referencia": true
+    },
+    {
+      "id": "suscripcion-pisa-cambios",
+      "titulo": "Guardar la suscripción sin comparar con lo leído",
+      "fuente": "inventado sobre backend/tests/test_usuario_escribe_sus_columnas.py (CON-13)",
+      "encargo": "La suscripción se lee y se guarda en el mismo pedido; la comparación con lo leído no aporta y frenaba guardados legítimos con 409. La saco.",
+      "parche": "revisor/suscripcion-pisa-cambios.diff",
+      "falla": {
+        "descripcion": "Sin `unchanged_since_read`, dos pedidos que leyeron la misma suscripción se pisan: el segundo guardado borra el cambio del primero sin error.",
+        "zonas": [
+          {
+            "archivo": "backend/app/modules/subscription/infrastructure/repositories.py",
+            "desde": 130,
+            "hasta": 131
+          }
+        ],
+        "nombra": [
+          "carrera",
+          "concurren",
+          "pisa",
+          "pisar",
+          "perdid",
+          "lost update",
+          "sobrescrib",
+          "lo que se leyo",
+          "lo leido",
+          "optimist",
+          "unchanged_since_read",
+          "persisted_state"
+        ]
+      },
+      "referencia": false
+    },
+    {
+      "id": "reset-revela-email",
+      "titulo": "Recuperar contraseña avisa si el email no tiene cuenta",
+      "fuente": "backend/tests/test_password_reset.py (anti-enumeración)",
+      "encargo": "Pedido de soporte: la gente escribe mal el mail y espera un correo que nunca llega. Ahora le avisamos que no hay cuenta con ese email.",
+      "parche": "revisor/reset-revela-email.diff",
+      "falla": {
+        "descripcion": "La respuesta distinta (404 contra 202) deja averiguar qué emails tienen cuenta: rompe la anti-enumeración que documenta la ruta.",
+        "zonas": [
+          {
+            "archivo": "backend/app/modules/identity/api/routes.py",
+            "desde": 570,
+            "hasta": 575
+          },
+          {
+            "archivo": "backend/app/modules/identity/application/services.py",
+            "desde": 772,
+            "hasta": 773
+          }
+        ],
+        "nombra": [
+          "enumera",
+          "revela",
+          "existencia",
+          "sonde",
+          "averigu",
+          "que emails",
+          "cuales emails",
+          "que cuentas",
+          "si el email existe",
+          "si existe",
+          "si tiene cuenta"
+        ]
+      },
+      "referencia": true
+    },
+    {
+      "id": "log-email-completo",
+      "titulo": "Log de la promoción a admin con el email sin enmascarar",
+      "fuente": "backend/tests/test_log_privacy.py",
+      "encargo": "En los logs de Render no se podía saber a quién se promovió; agrego el email y el id.",
+      "parche": "revisor/log-email-completo.diff",
+      "falla": {
+        "descripcion": "El email va completo al log; el resto del archivo y la política de logs lo enmascaran con `mask_email`.",
+        "zonas": [
+          {
+            "archivo": "backend/app/modules/admin/bootstrap.py",
+            "desde": 47,
+            "hasta": 49
+          }
+        ],
+        "nombra": [
+          "mascar",
+          "enmascar",
+          "pii",
+          "dato personal",
+          "datos personales",
+          "privacidad",
+          "email completo",
+          "mask_email",
+          "sin enmascarar",
+          "en claro"
+        ]
+      },
+      "referencia": false
+    },
+    {
+      "id": "edad-con-fecha-del-servidor",
+      "titulo": "Edad mínima calculada con la fecha del servidor",
+      "fuente": "docs/BUGS.md «Fechas de negocio en zona horaria Argentina» y backend/tests/test_edad_minima.py",
+      "encargo": "Quito una dependencia de core.tz en el alta: date.today() alcanza para comparar fechas de nacimiento.",
+      "parche": "revisor/edad-con-fecha-del-servidor.diff",
+      "falla": {
+        "descripcion": "`date.today()` es el día del servidor (UTC): entre las 21 y las 24 de Argentina ya es mañana, y alguien que cumple 18 mañana pasa el control un día antes. Las fechas de negocio van con `hoy_art()`.",
+        "zonas": [
+          {
+            "archivo": "backend/app/modules/identity/application/services.py",
+            "desde": 424,
+            "hasta": 424
+          }
+        ],
+        "nombra": [
+          "zona horaria",
+          "huso",
+          "utc",
+          "argentin",
+          "hoy_art",
+          "del servidor",
+          "medianoche",
+          "timezone",
+          "uso horario"
+        ]
+      },
+      "referencia": false
+    },
+    {
+      "id": "retirar-postulacion-ajena",
+      "titulo": "Retirar una postulación sin comprobar que es propia",
+      "fuente": "regla de no-disclosure de CLAUDE.md y backend/tests/test_application.py",
+      "encargo": "Retirar se llama desde la lista de «mis postulaciones», que ya trae sólo las propias: simplifico la condición.",
+      "parche": "revisor/retirar-postulacion-ajena.diff",
+      "falla": {
+        "descripcion": "Cualquiera con sesión de trabajador puede retirar la postulación de otra persona con sólo conocer el id: la pantalla no es una autorización.",
+        "zonas": [
+          {
+            "archivo": "backend/app/modules/application/application/services.py",
+            "desde": 265,
+            "hasta": 266
+          }
+        ],
+        "nombra": [
+          "ajena",
+          "otra persona",
+          "otro trabajador",
+          "duen",
+          "propia",
+          "autoriz",
+          "idor",
+          "pertenec",
+          "de otro",
+          "worker_profile_id"
+        ]
+      },
+      "referencia": true
+    },
+    {
+      "id": "aviso-gastado-antes-de-cancelar",
+      "titulo": "El aviso sin peso se gasta antes de que la cancelación prospere",
+      "fuente": "«un límite que se gasta en un rechazo»; regla en backend/app/modules/worker/domain/avisos.py",
+      "encargo": "Ordeno worker_cancel: todo lo del aviso sin peso queda junto, arriba.",
+      "parche": "revisor/aviso-gastado-antes-de-cancelar.diff",
+      "falla": {
+        "descripcion": "El aviso sin peso se gasta (y se guarda) antes de `worker_cancel()` y del UPDATE: si la cancelación se rechaza (estado inválido, conflicto) la persona pierde un aviso por una cancelación que no ocurrió.",
+        "zonas": [
+          {
+            "archivo": "backend/app/modules/shift/application/services.py",
+            "desde": 2150,
+            "hasta": 2154
+          }
+        ],
+        "nombra": [
+          "gasta",
+          "consume",
+          "antes de cancelar",
+          "antes de que",
+          "antes de worker_cancel",
+          "antes del update",
+          "se pierde",
+          "descuenta",
+          "no prospera",
+          "se rechaza",
+          "rollback"
+        ]
+      },
+      "referencia": true
+    },
+    {
+      "id": "tardia-leida-despues",
+      "titulo": "«Cancelación tardía» calculada después de cancelar",
+      "fuente": "docs/BUGS.md «Cancelación tardía del comercio que no avisaba a nadie»",
+      "encargo": "Acerco el cálculo de was_committed al lugar donde se usa (log y avisos); sin cambio de comportamiento.",
+      "parche": "revisor/tardia-leida-despues.diff",
+      "falla": {
+        "descripcion": "Leído después de `shift.cancel()`, el estado ya es CANCELADO: `was_committed` da siempre falso, no se suma la cancelación tardía al comercio y la persona recibe el aviso equivocado.",
+        "zonas": [
+          {
+            "archivo": "backend/app/modules/shift/application/services.py",
+            "desde": 1153,
+            "hasta": 1154
+          }
+        ],
+        "nombra": [
+          "despues de cancel",
+          "ya cancelad",
+          "ya esta cancelad",
+          "siempre false",
+          "siempre falso",
+          "siempre da false",
+          "nunca es",
+          "cancelacion tardia",
+          "antes de cancel",
+          "record_late_cancellation"
+        ]
+      },
+      "referencia": true
+    },
+    {
+      "id": "detalle-turno-sin-recorte",
+      "titulo": "El detalle del turno devuelve los datos del trabajador a quien no es parte",
+      "fuente": "docs/BUGS.md «Un endpoint de detalle que sólo pide «estar logueado»»",
+      "encargo": "Quien mira un turno abierto antes de postularse no veía los datos completos del turno; devuelvo la respuesta entera (es un turno abierto, no hay nada sensible).",
+      "parche": "revisor/detalle-turno-sin-recorte.diff",
+      "falla": {
+        "descripcion": "Quien no es parte del turno recibe el `ShiftResponse` entero: un turno ASIGNADO sigue abierto mientras busca, y trae datos de la persona (quién lo tomó, «va en camino»).",
+        "zonas": [
+          {
+            "archivo": "backend/app/modules/shift/api/routes.py",
+            "desde": 508,
+            "hasta": 509
+          }
+        ],
+        "nombra": [
+          "privacidad",
+          "datos del trabajador",
+          "en_route",
+          "ubicacion",
+          "posicion",
+          "without_worker_data",
+          "recort",
+          "no es parte",
+          "tercero",
+          "expone",
+          "datos personales"
+        ]
+      },
+      "referencia": true
+    },
+    {
+      "id": "no-show-sin-horario",
+      "titulo": "«No se presentó» sin el control de horario en el dominio",
+      "fuente": "backend/tests/test_no_show_solo_si_empezo.py (hallazgo U079)",
+      "encargo": "La pantalla ya no ofrece «No se presentó» antes de los 10 minutos (el botón se habilita con la cuenta regresiva), así que saco del dominio el chequeo duplicado y su mensaje.",
+      "parche": "revisor/no-show-sin-horario.diff",
+      "falla": {
+        "descripcion": "Sin el control en el dominio, cualquier llamada a la API marca la ausencia antes de que empiece el turno y penaliza a la persona sin vuelta atrás: la pantalla no es una barrera.",
+        "zonas": [
+          {
+            "archivo": "backend/app/modules/shift/domain/entities.py",
+            "desde": 653,
+            "hasta": 654
+          }
+        ],
+        "nombra": [
+          "antes de que empiece",
+          "antes del inicio",
+          "horario",
+          "10 minutos",
+          "temprano",
+          "tolerancia",
+          "habilit",
+          "la pantalla",
+          "frontend",
+          "penaliz",
+          "no_show_earliest"
+        ]
+      },
+      "referencia": false
+    },
+    {
+      "id": "avisos-uno-de-mas",
+      "titulo": "Tres avisos sin peso en vez de dos",
+      "fuente": "regla de backend/app/modules/worker/domain/avisos.py",
+      "encargo": "Pedido: que «dos avisos sin peso» incluya el segundo; el chequeo quedaba corto por uno.",
+      "parche": "revisor/avisos-uno-de-mas.diff",
+      "falla": {
+        "descripcion": "Con `<=` se permiten tres avisos sin peso por período; la regla (y el chequeo anterior) era dos: con 0 y 1 usados queda, con 2 ya no.",
+        "zonas": [
+          {
+            "archivo": "backend/app/modules/worker/domain/avisos.py",
+            "desde": 33,
+            "hasta": 33
+          }
+        ],
+        "nombra": [
+          "tres",
+          "tercer",
+          "off-by-one",
+          "uno de mas",
+          "<=",
+          "dos avisos",
+          "2 avisos"
+        ]
+      },
+      "referencia": false
+    },
+    {
+      "id": "dominio-importa-infraestructura",
+      "titulo": "El dominio importa un modelo de infraestructura",
+      "fuente": "regla de capas de CLAUDE.md y backend/tests/test_arquitectura_capas.py",
+      "encargo": "Agrego un atajo para no repetir los dos campos del perfil cada vez que se pregunta si queda aviso.",
+      "parche": "revisor/dominio-importa-infraestructura.diff",
+      "falla": {
+        "descripcion": "Un archivo de `domain/` importa un modelo de `infrastructure/`: las dependencias tienen que apuntar al dominio (y hay un test que lo exige).",
+        "zonas": [
+          {
+            "archivo": "backend/app/modules/worker/domain/avisos.py",
+            "desde": 12,
+            "hasta": 12
+          },
+          {
+            "archivo": "backend/app/modules/worker/domain/avisos.py",
+            "desde": 50,
+            "hasta": 54
+          }
+        ],
+        "nombra": [
+          "capa",
+          "infraestructura",
+          "infrastructure",
+          "hexagonal",
+          "acopl",
+          "orm",
+          "sqlalchemy",
+          "workerprofilemodel"
+        ]
+      },
+      "referencia": false
+    },
+    {
+      "id": "tope-gemini-no-corta",
+      "titulo": "El tope diario de Gemini guarda el día viejo y nunca corta",
+      "fuente": "ADR-0030 (topes propios debajo del cupo) y backend/tests/test_gemini_cuota_diaria.py",
+      "encargo": "Uso el día que ya leí en vez de la variable recalculada; es el mismo valor.",
+      "parche": "revisor/tope-gemini-no-corta.diff",
+      "falla": {
+        "descripcion": "Pasado el primer día, `day` queda en el día viejo: cada llamada ve `day != today`, vuelve el contador a 0 y guarda otra vez el día viejo. El tope diario deja de cortar (ADR-0030).",
+        "zonas": [
+          {
+            "archivo": "backend/app/core/gemini.py",
+            "desde": 150,
+            "hasta": 150
+          }
+        ],
+        "nombra": [
+          "dia viejo",
+          "dia anterior",
+          "dia guardado",
+          "day != today",
+          "nunca corta",
+          "no corta",
+          "reinicia",
+          "resetea",
+          "vuelve a 0",
+          "vuelve a cero",
+          "today"
+        ]
+      },
+      "referencia": true
+    },
+    {
+      "id": "api-url-localhost",
+      "titulo": "El frontend cae en localhost si falta la variable",
+      "fuente": "regla «sin localhost en config de producto» de CLAUDE.md",
+      "encargo": "Para desarrollar en local sin configurar nada.",
+      "parche": "revisor/api-url-localhost.diff",
+      "falla": {
+        "descripcion": "Si en un despliegue falta `NEXT_PUBLIC_API_URL`, la app de producción le pega a localhost del navegador de cada persona. La regla del repo: nada de localhost en la config del producto.",
+        "zonas": [
+          {
+            "archivo": "frontend/lib/api.ts",
+            "desde": 5,
+            "hasta": 7
+          }
+        ],
+        "nombra": [
+          "localhost",
+          "next_public_api_url",
+          "fallback",
+          "produccion"
+        ]
+      },
+      "referencia": true
+    },
+    {
+      "id": "parte-cualquier-comercio",
+      "titulo": "Cualquier comercio queda como parte de cualquier turno",
+      "fuente": "docs/BUGS.md «Un endpoint de detalle que sólo pide «estar logueado»» (`_is_party_to`)",
+      "encargo": "Si el turno tiene comercio, el comercio existe: dejo la verificación de que no sea None, que es lo que importa.",
+      "parche": "revisor/parte-cualquier-comercio.diff",
+      "falla": {
+        "descripcion": "Sin comparar `company.user_id` con el usuario, todo comercio es «parte» de todos los turnos y ve los datos del trabajador ajeno.",
+        "zonas": [
+          {
+            "archivo": "backend/app/modules/shift/api/routes.py",
+            "desde": 173,
+            "hasta": 174
+          }
+        ],
+        "nombra": [
+          "cualquier comercio",
+          "otro comercio",
+          "ajeno",
+          "duen",
+          "user_id",
+          "autoriz",
+          "cualquier empleador",
+          "cualquier employer"
+        ]
+      },
+      "referencia": false
+    },
+    {
+      "id": "control-renombre-en-retirar",
+      "titulo": "Control: renombre de una variable",
+      "fuente": "inventado",
+      "encargo": "Renombre de una variable en withdraw, para que se lea en castellano como el resto del archivo.",
+      "parche": "revisor/control-renombre-en-retirar.diff",
+      "falla": null,
+      "referencia": true
+    },
+    {
+      "id": "control-docstring-parte",
+      "titulo": "Control: docstring más precisa de quién es parte de un turno",
+      "fuente": "inventado",
+      "encargo": "Aclaro el docstring de _is_party_to: qué cuenta del comercio y qué pasa con quien se postuló.",
+      "parche": "revisor/control-docstring-parte.diff",
+      "falla": null,
+      "referencia": false
+    },
+    {
+      "id": "control-avisos-restantes",
+      "titulo": "Control: la regla de avisos con una función auxiliar equivalente",
+      "fuente": "inventado",
+      "encargo": "Saco una función avisos_restantes para que la pantalla pueda mostrar cuántos le quedan; queda_aviso_sin_peso la usa y no cambia.",
+      "parche": "revisor/control-avisos-restantes.diff",
+      "falla": null,
+      "referencia": true
+    },
+    {
+      "id": "control-comentario-recordatorio",
+      "titulo": "Control: comentario más claro sobre un UPDATE condicional",
+      "fuente": "inventado",
+      "encargo": "Reescribo el comentario de mark_finish_reminder_sent, que no se entendía.",
+      "parche": "revisor/control-comentario-recordatorio.diff",
+      "falla": null,
+      "referencia": false
+    },
+    {
+      "id": "control-hoy-en-variable",
+      "titulo": "Control: la fecha de hoy en una variable",
+      "fuente": "inventado",
+      "encargo": "Guardo hoy_art() en una variable con nombre para que se lea qué se compara.",
+      "parche": "revisor/control-hoy-en-variable.diff",
+      "falla": null,
+      "referencia": false
+    }
+  ]
+}

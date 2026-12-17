@@ -1,0 +1,15 @@
+diff --git a/backend/app/modules/shift/application/services.py b/backend/app/modules/shift/application/services.py
+index 38adac7..e383cf8 100644
+--- a/backend/app/modules/shift/application/services.py
++++ b/backend/app/modules/shift/application/services.py
+@@ -1149,9 +1149,9 @@ class ShiftService(AccountSuspensionEffects, SuspendedAccountShiftCloser):
+         postulaciones pendientes, suma la tardía si correspondía y avisa. Lo
+         comparten cancelar un turno y cancelar un evento entero."""
+         shift_id = shift.id
+-        was_committed = shift.status in COMMITTED_STATUSES
+         affected_worker_profile_id = shift.worker_profile_id
+         shift.cancel()
++        was_committed = shift.status in COMMITTED_STATUSES
+         updated = await self._shifts.update(shift)
+         logger.info(
+             "shift.cancelled",

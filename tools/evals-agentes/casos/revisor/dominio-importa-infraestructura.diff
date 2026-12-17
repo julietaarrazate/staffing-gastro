@@ -1,0 +1,24 @@
+diff --git a/backend/app/modules/worker/domain/avisos.py b/backend/app/modules/worker/domain/avisos.py
+index 552ba9f..b90a0b2 100644
+--- a/backend/app/modules/worker/domain/avisos.py
++++ b/backend/app/modules/worker/domain/avisos.py
+@@ -9,6 +9,8 @@ cancelación. El período arranca con el primer aviso y se renueva solo.
+ 
+ from datetime import datetime, timedelta
+ 
++from app.modules.worker.infrastructure.models import WorkerProfileModel
++
+ AVISOS_SIN_PESO_POR_PERIODO = 2
+ PERIODO_DE_AVISOS = timedelta(days=30)
+ 
+@@ -43,3 +45,10 @@ def usar_aviso(
+     if periodo_vigente(desde, ahora):
+         return True, desde, usados + 1
+     return True, ahora, 1
++
++
++def queda_aviso_del_perfil(perfil: WorkerProfileModel, ahora: datetime) -> bool:
++    """Atajo para quien ya tiene la fila del perfil a mano."""
++    return queda_aviso_sin_peso(
++        perfil.notice_window_started_at, perfil.notice_cancellations_used, ahora
++    )

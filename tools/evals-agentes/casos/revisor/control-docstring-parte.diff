@@ -1,0 +1,16 @@
+diff --git a/backend/app/modules/shift/api/routes.py b/backend/app/modules/shift/api/routes.py
+index ef12f5f..559d9c1 100644
+--- a/backend/app/modules/shift/api/routes.py
++++ b/backend/app/modules/shift/api/routes.py
+@@ -165,8 +165,9 @@ async def _is_party_to(
+     companies: CompanyProfileRepository,
+     workers: WorkerProfileRepository,
+ ) -> bool:
+-    """¿Es `user` parte de este turno? El comercio que lo publicó, el
+-    trabajador asignado, o admin."""
++    """¿Es `user` parte de este turno? Lo es la cuenta del comercio que lo
++    publicó, la persona asignada ahora o la admin. Quien se postuló y no
++    quedó no es parte."""
+     if user.role == UserRole.ADMIN:
+         return True
+     if user.role == UserRole.EMPLOYER:
