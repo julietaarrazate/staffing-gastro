@@ -54,6 +54,23 @@ sólo los archivos del área, y la completa una vez antes del push. No uses
   otro archivo y lo encontró CI (una vuelta de 20 minutos). La completa se
   corre también después del último cambio, no sólo antes de la revisión.
 
+- **Pruebas que sólo existen en Postgres** (dos transacciones a la vez; hoy
+  `test_postulacion_estado_viejo.py` y
+  `test_generacion_de_sesiones_postgres.py`): CI corre con SQLite y las
+  saltea. En la sesión hay un Postgres 16 instalado (2026-12-17):
+
+  ```bash
+  pg_ctlcluster 16 main start
+  su postgres -c "psql -c \"create user oido_test password '<clave>'\" -c \"create database oido_test owner oido_test\""
+  TEST_POSTGRES_URL="postgresql+asyncpg://oido_test:<clave>@localhost:5432/oido_test" \
+    /tmp/claude-0/venv311/bin/python -m pytest -q tests/test_generacion_de_sesiones_postgres.py
+  ```
+
+  Cada test **borra todas las tablas** de esa base: una base por sesión o
+  por agente, nunca la del arnés de `tools/e2e-local`. Si se toca un
+  repositorio que revoca o guarda sesiones, o la agenda, se corren antes de
+  pedir el merge y se dice el resultado en el PR.
+
 ## 3. Frontend: install, build y Playwright
 
 - **Cada worktree necesita su `npm ci`** (unos 30 s). No symlinkees

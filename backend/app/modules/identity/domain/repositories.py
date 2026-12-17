@@ -78,12 +78,21 @@ class UserRepository(ABC):
         exactamente uno— y da por usados los demás tokens de recuperación de
         la cuenta.
 
+        Cerrar todo sube la generación de sesiones de la cuenta en la misma
+        transacción (ADR-0041); `user.session_generation` queda con la nueva.
+
         Devuelve `False`, sin haber escrito nada, si el token ya no servía
         (otro pedido lo gastó antes, o venció)."""
 
     @abstractmethod
     async def get_by_id(self, user_id: UUID) -> User | None:
         """Busca un usuario por su id."""
+
+    @abstractmethod
+    async def reload(self, user_id: UUID) -> User | None:
+        """El usuario como está AHORA en la base, aunque este mismo pedido ya
+        lo haya leído antes (`get_by_id` puede devolver esa lectura). Para
+        decidir después de que otro pedido pudo cambiarlo."""
 
     @abstractmethod
     async def list_all(
@@ -144,11 +153,24 @@ class UserRepository(ABC):
 
 
 class RefreshSessionRepository(ABC):
-    """Puerto de persistencia para las sesiones de refresh token (R1.2, ADR-0002)."""
+    """Puerto de persistencia para las sesiones de refresh token (R1.2, ADR-0002).
+
+    Guardar una sesión (`add`, `rotate`, `use_rotation_grace`) lleva la
+    generación de sesiones que vio quien validó la credencial (ADR-0041): se
+    guarda sólo si la cuenta sigue en esa generación, comprobado en la misma
+    transacción y con la fila de la cuenta tomada. Cerrar todas
+    (`revoke_all_for_user`, `UserRepository.change_credentials`) sube la
+    generación antes de revocar, así que entre un cierre y una sesión nueva
+    siempre gana el cierre: o la sesión se guardó antes y el cierre la
+    revoca, o no se guarda."""
 
     @abstractmethod
-    async def add(self, session: RefreshSession) -> RefreshSession:
-        """Persiste una nueva sesión de refresh y la devuelve."""
+    async def add(self, session: RefreshSession, *, generation: int) -> bool:
+        """Guarda una sesión de refresh nueva si la cuenta sigue en la
+        generación `generation`. Devuelve False, sin guardar nada, si
+        mientras tanto se cerraron todas sus sesiones. Si no guarda, hace
+        rollback de toda la sesión de la base: no llamarlo con escrituras
+        pendientes del mismo pedido."""
 
     @abstractmethod
     async def get_by_jti(self, jti: str) -> RefreshSession | None:
@@ -159,34 +181,56 @@ class RefreshSessionRepository(ABC):
         """Revoca la sesión identificada por `jti` (no-op si no existe o ya lo está)."""
 
     @abstractmethod
-    async def rotate(self, jti: str, now: datetime, successor: RefreshSession) -> bool:
+    async def supersede(self, jti: str, now: datetime, successor_jti: str) -> None:
+        """Un ingreso del mismo navegador reemplazó la sesión `jti` por
+        `successor_jti`: la revoca como una rotación (con su ventana de
+        gracia), sólo si sigue viva. No-op si no existe o ya estaba revocada."""
+
+    @abstractmethod
+    async def rotate(
+        self, jti: str, now: datetime, successor: RefreshSession, *, generation: int
+    ) -> bool:
         """Revoca por rotación la sesión `jti` sólo si sigue viva y guarda
         `successor` como su reemplazo, todo en una transacción (UPDATE
         condicional): de dos pedidos con el mismo token gana uno. Devuelve
         True si la rotó este pedido; False si otro ya la había rotado o
-        revocado (y entonces no guarda nada). Si no gana, hace rollback de
+        revocado, o si la cuenta ya no está en la generación `generation`
+        (y entonces no guarda nada). Si no gana, hace rollback de
         toda la sesión de la base: no llamarlo con escrituras pendientes del
         mismo pedido (hoy sólo lo llama `/auth/refresh`, que no escribe antes)."""
 
     @abstractmethod
     async def use_rotation_grace(
-        self, rotated: RefreshSession, now: datetime, successor: RefreshSession
+        self,
+        rotated: RefreshSession,
+        now: datetime,
+        successor: RefreshSession,
+        *,
+        generation: int,
     ) -> bool:
         """Usa la ventana de gracia de `rotated`, una sola vez y en una
         transacción: la marca usada sólo si sigue sin usar y dentro del plazo,
         revoca la sucesora que el cliente no recibió (`rotated.replaced_by`)
         sólo si seguía viva, y guarda `successor`. Devuelve False sin cambiar
         nada si alguna de las condiciones falla (ventana usada o vencida,
-        sucesora ya revocada): es reuso. Igual que `rotate`, si falla hace
-        rollback de toda la sesión de la base. Toma las filas en el mismo orden
-        que `revoke_all_for_user` (primero la sucesora viva, después la
-        rotada) para no bloquearse con ella."""
+        sucesora ya revocada, cuenta en otra generación): es reuso. Igual que
+        `rotate`, si falla hace rollback de toda la sesión de la base. Toma
+        las filas en el mismo orden que `revoke_all_for_user` (la cuenta,
+        la sucesora viva, la rotada) para no bloquearse con ella."""
 
     @abstractmethod
-    async def revoke_all_for_user(self, user_id: UUID) -> None:
+    async def revoke_all_for_user(
+        self, user_id: UUID, *, if_generation: int | None = None
+    ) -> int | None:
         """Revoca todas las sesiones activas de un usuario (reuso detectado =
         posible robo, contraseña nueva, suspensión). También les quita la
-        gracia a las recién rotadas: después de esto el token viejo es robo."""
+        gracia a las recién rotadas: después de esto el token viejo es robo.
+
+        Sube la generación de sesiones de la cuenta en la misma transacción
+        y devuelve la nueva. Con `if_generation`, cierra sólo si la cuenta
+        sigue en esa generación: si otro pedido ya la cerró devuelve `None`
+        sin tocar nada (lo que se abrió después del cierre no se vuelve a
+        cerrar). También `None` si la cuenta no existe."""
 
     @abstractmethod
     async def delete_expired_before(self, cutoff: datetime) -> int:
@@ -300,12 +344,21 @@ class TwoFactorRepository(ABC):
 
     @abstractmethod
     async def activate_pending_secret(
-        self, user_id: UUID, *, pending_secret_encrypted: str, step: int, now: datetime
+        self,
+        user_id: UUID,
+        *,
+        pending_secret_encrypted: str,
+        step: int,
+        now: datetime,
+        session_generation: int,
     ) -> bool:
         """Pasa el secreto pendiente a vigente (si sigue siendo
         `pending_secret_encrypted`: otro alta en paralelo no se pisa), anota
         `step` como último paso usado y, si era la primera vez, `enabled_at`.
-        Devuelve False si el pendiente ya no era ése."""
+        Devuelve False si el pendiente ya no era ése, o si la cuenta ya no
+        está en la generación de sesiones `session_generation` (ADR-0041):
+        quien confirma lo hace con una sesión, y si se cerraron todas, esa
+        sesión ya no alcanza. Se comprueba en la misma transacción."""
 
     @abstractmethod
     async def try_use_step(self, user_id: UUID, step: int) -> bool:

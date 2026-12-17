@@ -42,15 +42,6 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   test, en commits intermedios del #876; el código que llegó a `main` ya no las tiene. El #876 se
   mergeó con ese check en rojo por decisión de Abril (2026-12-17). Se resuelve en el panel de
   GitGuardian: cada incidente → «Ignore» → «False positive».
-- 🔴 **Pendiente de seguridad (P1): renovación de sesión con candado por cuenta.** Una
-  autenticación o renovación iniciada antes del reclamo de una cuenta (o de una contraseña
-  nueva) puede crear una sesión después de la revocación. La tanda de capacidad del alta
-  ([ADR-0040](./adr/ADR-0040-alta-con-sesion-y-tope-de-hashes.md)) dejó el reclamo y la
-  contraseña nueva atómicos, pero **no cierra esto**. La tarea deberá cubrir ingreso,
-  renovación y revocación coordinadamente: no alcanza con bloquear únicamente el endpoint de
-  renovación. Incluye el caso del ingreso que reemplaza una sesión y cuya respuesta se pierde
-  (la renovación siguiente cierra todas las sesiones de la cuenta; detalle en el ADR-0040).
-  Tarea aparte, con plan aprobado antes de editar.
 - 🟠 **Dos altas simultáneas con Google del mismo email** (o la primera cuenta invitada pedida
   dos veces a la vez) terminan en error interno para una de las dos; la otra entra. El alta por
   mail ya contesta 409 (ADR-0040). Sin decidir si se arregla y cómo.
@@ -277,7 +268,7 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   la asesoría). Los dos scripts del CV y los documentos se corrieron el
   2026-12-11 y la prueba de los 6 minutos salió bien ese día
   (`reference/PENDIENTE_OPERATIVO.md`, 5c): PRI-03 queda cerrado. La próxima migración libre es
-  la 0065. En paralelo, las
+  la 0069. En paralelo, las
   etapas 4 (marca) y 5 (lista de salida: escrita en el tablero, lo de
   código está hecho y falta lo de Julieta para el día que abre). Antes de encender el
   cobro: la regla de cambio de plan que decidió Julieta, con U140, U142 y

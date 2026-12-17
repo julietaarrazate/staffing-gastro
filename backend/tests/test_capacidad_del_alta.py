@@ -521,11 +521,11 @@ async def test_la_app_anterior_no_deja_una_sesion_sin_dueno(
     )
     assert (alta.status_code, ingreso.status_code) == (201, 200)
     assert await _sesiones_vivas(session_factory, "una-sola@staffya.com") == 1
-    # La sesión nueva sirve; la del alta ya no se renueva.
+    # La que queda viva es la del ingreso, y sirve. La del alta se cerró como
+    # una rotación (ADR-0041): qué pasa si vuelve está en
+    # `test_generacion_de_sesiones.py`.
+    assert client.cookies.get("staffya_refresh") != refresh_del_alta
     assert (await client.get(f"{API}/auth/me", headers=APP_MARK)).status_code == 200
-    otro = new_client(cookies={"staffya_refresh": refresh_del_alta})
-    async with otro:
-        assert (await otro.post(f"{API}/auth/refresh", headers=APP_MARK)).status_code == 401
     assert (await client.post(f"{API}/auth/logout", headers=APP_MARK)).status_code == 204
     assert await _sesiones_vivas(session_factory, "una-sola@staffya.com") == 0
 
@@ -552,10 +552,12 @@ async def test_si_no_se_puede_cerrar_la_sesion_anterior_el_ingreso_igual_entra(
     la limpieza de la anterior no le puede costar el ingreso a la persona."""
     await register_user(client, email="limpieza@staffya.com")
 
-    async def falla(self, jti: str) -> None:
+    async def falla(self, jti: str, now, successor_jti: str) -> None:
         raise ConnectionError("la base se cortó justo en la limpieza")
 
-    monkeypatch.setattr(identity_repositories.SqlAlchemyRefreshSessionRepository, "revoke", falla)
+    monkeypatch.setattr(
+        identity_repositories.SqlAlchemyRefreshSessionRepository, "supersede", falla
+    )
     response = await client.post(
         f"{API}/auth/login",
         json={"email": "limpieza@staffya.com", "password": DEFAULT_PASSWORD},
@@ -571,13 +573,13 @@ async def test_el_cierre_de_la_sesion_anterior_no_se_traga_la_cancelacion():
     se cancela como cualquier otro: lo tolerado son las fallas, no eso."""
     adentro = asyncio.Event()
 
-    async def cuelga(jti: str) -> None:
+    async def cuelga(jti: str, now, successor_jti: str) -> None:
         adentro.set()
         await asyncio.sleep(30)
 
     servicio = SimpleNamespace(
         _decode_refresh=lambda token: {"sub": "cuenta", "jti": token},
-        _sessions=SimpleNamespace(revoke=cuelga),
+        _sessions=SimpleNamespace(supersede=cuelga),
     )
     tokens = SimpleNamespace(refresh_token="nueva", user=SimpleNamespace(id="cuenta"))
     tarea = asyncio.create_task(

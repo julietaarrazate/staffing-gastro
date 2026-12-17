@@ -84,6 +84,7 @@ from app.modules.identity.domain.exceptions import (
     InvalidCredentialsError,
     InvalidGuestPinError,
     InvalidTokenError,
+    SessionsClosedError,
     PasswordResetTokenInvalidError,
     RefreshTokenRevokedError,
     TwoFactorChallengeInvalidError,
@@ -255,6 +256,16 @@ ACCOUNT_SUSPENDED_MESSAGE = (
 )
 
 
+def _sessions_closed() -> HTTPException:
+    """401 de un ingreso ya validado cuya sesión no se pudo abrir porque las
+    sesiones de la cuenta se cerraron justo en ese momento, más de una vez
+    (ADR-0041). No quedó ninguna sesión: alcanza con reintentar."""
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="No pudimos abrir tu sesión. Probá de nuevo.",
+    )
+
+
 def _account_suspended() -> HTTPException:
     """403 de una cuenta que no está activa (ADR-0024, punto 8), con el
     código que espera el frontend (`lib/api.ts`, `ACCOUNT_SUSPENDED_CODE`).
@@ -360,6 +371,8 @@ async def guest_login(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="La cuenta de invitado no está activa",
         ) from exc
+    except SessionsClosedError as exc:
+        raise _sessions_closed() from exc
     _set_session_cookies(response, tokens)
     return SessionResponse(**tokens.__dict__)
 
@@ -409,6 +422,8 @@ async def google_auth(
         ) from exc
     except InactiveUserError as exc:
         raise _account_suspended() from exc
+    except SessionsClosedError as exc:
+        raise _sessions_closed() from exc
 
     if isinstance(result, GoogleRoleRequired):
         return GoogleRoleRequiredResponse(email=result.email, full_name=result.full_name)
@@ -732,6 +747,15 @@ async def two_factor_confirm(
         TwoFactorCodeInvalidError,
     ) as exc:
         raise _two_factor_http_error(exc) from exc
+    except (InvalidTokenError, InactiveUserError) as exc:
+        # Las sesiones de la cuenta se cerraron mientras llegaba este pedido:
+        # la sesión que lo trajo ya no vale. Lo mismo que contesta
+        # `get_current_session` a una sesión que no vale.
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="No autorizado",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
     _set_session_cookies(response, tokens)
     return TwoFactorConfirmResponse(**tokens.__dict__, recovery_codes=codes)
 

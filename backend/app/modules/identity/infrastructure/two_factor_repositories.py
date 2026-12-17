@@ -15,6 +15,7 @@ from app.modules.identity.domain.repositories import (
     TwoFactorChallengeRepository,
     TwoFactorRepository,
 )
+from app.modules.identity.infrastructure.generation import generation_is_current
 from app.modules.identity.infrastructure.models import (
     TwoFactorChallengeModel,
     TwoFactorRecoveryCodeModel,
@@ -43,6 +44,7 @@ def _challenge_to_entity(model: TwoFactorChallengeModel) -> TwoFactorChallenge:
         used_at=model.used_at,
         failed_attempts=model.failed_attempts,
         created_at=model.created_at,
+        session_generation=model.session_generation,
     )
 
 
@@ -65,8 +67,17 @@ class SqlAlchemyTwoFactorRepository(TwoFactorRepository):
         await self._session.commit()
 
     async def activate_pending_secret(
-        self, user_id: UUID, *, pending_secret_encrypted: str, step: int, now: datetime
+        self,
+        user_id: UUID,
+        *,
+        pending_secret_encrypted: str,
+        step: int,
+        now: datetime,
+        session_generation: int,
     ) -> bool:
+        if not await generation_is_current(self._session, user_id, session_generation):
+            await self._session.rollback()
+            return False
         stmt = (
             update(UserTwoFactorModel)
             .where(
@@ -181,6 +192,7 @@ class SqlAlchemyTwoFactorChallengeRepository(TwoFactorChallengeRepository):
             # Desde el reloj de quien llama (no `now()` de la base), así la
             # ventana del tope por cuenta se compara contra la misma hora.
             created_at=challenge.created_at or datetime.now(timezone.utc),
+            session_generation=challenge.session_generation,
         )
         self._session.add(model)
         await self._session.commit()
