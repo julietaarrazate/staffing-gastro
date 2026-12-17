@@ -30,7 +30,6 @@ de esta lista que no es tuya, avisá primero.
 
 - Abril · evals de los agentes (`tools/evals-agentes/`, `.claude/agents/revisor.md`) · PR «Evals chicas para el revisor».
 
-
 ---
 
 ## Qué sigue (estado vigente)
