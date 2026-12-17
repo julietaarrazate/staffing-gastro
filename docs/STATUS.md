@@ -51,12 +51,14 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
 - 🟠 **Capacidad del alta: lo que falta fuera del código** (ADR-0040). Los valores del tope
   para el plan Free, el monitor de `/health/db` (en Sentry) y la regla de Cloudflare quedaron
   hechos el 2026-12-17 (Abril). Falta: **probar que el mail del monitor llega** con una caída
-  real, y el **trámite del 2026-12-31** (Render pasa a Starter: borrar las dos variables del
-  plan Free, poner en USD 0 el «spend limit» de compilaciones y cambiar `plan: free` en
-  `render.yaml`). Mientras Render siga en Free,
-  el backend usa casi todas las 750 horas gratis del workspace: si se pasan, queda suspendido
-  hasta el mes siguiente ([ADR-0030](./adr/ADR-0030-cupo-gratis-y-topes-de-gasto.md), notas de
-  Render). Detalle en [`PENDIENTE_OPERATIVO.md`](./reference/PENDIENTE_OPERATIVO.md).
+  real, y el **trámite del 2026-12-31**, acordado con Abril el 2026-12-17 y paso a paso en
+  [`PENDIENTE_OPERATIVO.md`](./reference/PENDIENTE_OPERATIVO.md) (punto 4): Render pasa a
+  Starter; en el mismo paso se borran las dos variables del plan Free (un solo reinicio); el
+  «spend limit» de compilaciones va en USD 0; un PR cambia `plan: free` en `render.yaml`; y
+  desde enero se mira el ancho de banda una vez por mes. El tope de `/health/db` (5 s) y el
+  monitor cada 30 minutos no cambian. Mientras Render siga en Free, el backend usa casi todas
+  las 750 horas gratis del workspace: si se pasan, queda suspendido hasta el mes siguiente
+  ([ADR-0030](./adr/ADR-0030-cupo-gratis-y-topes-de-gasto.md), notas de Render).
 - 🟢 **Evals de los agentes: casos más difíciles** ([ADR-0042](./adr/ADR-0042-evals-de-agentes.md),
   [guía](./reference/EVALS_AGENTES.md)). La referencia del revisor dio 10 de 10: con estos casos se ve si
   un cambio de `CLAUDE.md` o del agente lo empeora, no si lo mejora. Cada falla real que el revisor deje pasar
