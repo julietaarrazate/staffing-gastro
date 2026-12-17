@@ -164,8 +164,14 @@ class TwoFactorService:
         step = match_totp(self._decrypt(pending), code, now, last_used_step=None)
         if step is None:
             raise TwoFactorCodeInvalidError()
+        # Sólo si las sesiones de la cuenta no se cerraron desde que se
+        # validó la de este pedido (ADR-0041).
         if not await self._factors.activate_pending_secret(
-            user.id, pending_secret_encrypted=pending, step=step, now=now
+            user.id,
+            pending_secret_encrypted=pending,
+            step=step,
+            now=now,
+            session_generation=user.session_generation,
         ):
             raise TwoFactorEnrollmentNotStartedError()
         codes = await self._new_recovery_codes(user.id)

@@ -15,6 +15,7 @@ from app.modules.identity.domain.repositories import (
     TwoFactorChallengeRepository,
     TwoFactorRepository,
 )
+from app.modules.identity.infrastructure.generation import generation_is_current
 from app.modules.identity.infrastructure.models import (
     TwoFactorChallengeModel,
     TwoFactorRecoveryCodeModel,
@@ -66,8 +67,17 @@ class SqlAlchemyTwoFactorRepository(TwoFactorRepository):
         await self._session.commit()
 
     async def activate_pending_secret(
-        self, user_id: UUID, *, pending_secret_encrypted: str, step: int, now: datetime
+        self,
+        user_id: UUID,
+        *,
+        pending_secret_encrypted: str,
+        step: int,
+        now: datetime,
+        session_generation: int,
     ) -> bool:
+        if not await generation_is_current(self._session, user_id, session_generation):
+            await self._session.rollback()
+            return False
         stmt = (
             update(UserTwoFactorModel)
             .where(

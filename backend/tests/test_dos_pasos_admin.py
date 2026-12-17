@@ -182,10 +182,10 @@ async def test_al_activarla_se_cierran_las_sesiones_de_antes(client, session_fac
         f"{API}/auth/2fa/confirm", json={"code": current_totp(secret)}, headers=pending
     )
 
-    # El access token viejo: verificación activa pero sesión sin código.
+    # El access token viejo dejó de valer en el acto, no a los 15 minutos
+    # (ADR-0041): activar la verificación cierra todas las sesiones.
     response = await client.get(f"{API}/admin/stats", headers=_bearer(old["access_token"]))
-    assert response.status_code == 403
-    assert response.json()["detail"]["code"] == "two_factor_required"
+    assert response.status_code == 401
     # El refresh viejo quedó revocado.
     assert (await refresh_with_cookie(old_cookie)).status_code == 401
 
@@ -446,9 +446,10 @@ async def test_cambio_de_celular_con_sesion_sin_codigo_no(client, session_factor
         f"{API}/auth/2fa/confirm", json={"code": current_totp(secret)}, headers=pending
     )
     codes = confirm.json()["recovery_codes"]
+    # La sesión del otro dispositivo se cerró al activar (ADR-0041): ni con
+    # un código de recuperación válido cambia el celular.
     response = await client.post(f"{API}/auth/2fa/setup", json={"code": codes[0]}, headers=old)
-    assert response.status_code == 403
-    assert response.json()["detail"]["code"] == "two_factor_required"
+    assert response.status_code == 401
 
 
 # --- Plan B: script de soporte --------------------------------------------------
@@ -469,11 +470,15 @@ async def test_script_mira_por_defecto_y_apaga_con_apply(client, session_factory
         session_factory, "PlanB@oido.com.ar", apply=True, out=lines.append
     )
     assert removed is True
-    # La sesión verificada ya no abre el panel: tiene que activarla de nuevo.
+    # La sesión verificada se cerró con las demás (ADR-0041).
     response = await client.get(f"{API}/admin/stats", headers=admin["headers"])
+    assert response.status_code == 401
+    # Entra con la contraseña sola (sin desafío), y esa sesión sólo le deja
+    # activar la verificación de nuevo.
+    entered = await login(client, "planb@oido.com.ar")
+    assert "access_token" in entered
+    response = await client.get(f"{API}/admin/stats", headers=_bearer(entered["access_token"]))
     assert response.json()["detail"]["code"] == "two_factor_setup_required"
-    # Entra con la contraseña sola (sin desafío) y sus refresh se cerraron.
-    assert "access_token" in await login(client, "planb@oido.com.ar")
     async with session_factory() as session:
         assert (await session.execute(select(UserTwoFactorModel))).first() is None
         assert (await session.execute(select(TwoFactorRecoveryCodeModel))).first() is None

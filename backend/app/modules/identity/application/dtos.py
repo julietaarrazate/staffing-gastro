@@ -96,6 +96,9 @@ class AuthenticatedSession:
     # «Ver como»: id de la admin que está mirando esta cuenta. Con esto
     # puesto, la sesión es de sólo lectura (PRI-09).
     impersonated_by: UUID | None = None
+    # La generación de sesiones de esa admin cuando pidió el «Ver como»
+    # (ADR-0041): viaja al pase de los WebSocket de esta sesión.
+    impersonator_generation: int = 0
 
     @property
     def gate(self) -> AdminGate:

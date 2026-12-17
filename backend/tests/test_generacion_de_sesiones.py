@@ -28,8 +28,10 @@ from app.core.security import create_access_token, create_refresh_token, decode_
 from app.main import app
 from app.modules.identity.api.dependencies import get_google_verifier
 from app.modules.identity.application.services import IdentityService
+from app.modules.identity.application.two_factor import TwoFactorService
 from app.modules.identity.domain.entities import RefreshSession
 from app.modules.identity.domain.google_verifier import GoogleIdentity, GoogleTokenVerifier
+from app.modules.identity.infrastructure.generation import generation_lock
 from app.modules.identity.infrastructure.models import RefreshSessionModel, UserModel
 from app.modules.identity.infrastructure.repositories import (
     SqlAlchemyRefreshSessionRepository,
@@ -39,6 +41,7 @@ from app.modules.notification.infrastructure.fake_email_sender import FakeEmailS
 from tests.conftest import (
     APP_MARK,
     DEFAULT_PASSWORD,
+    TEST_GUEST_PIN,
     access_token_of,
     current_totp,
     enroll_admin,
@@ -413,6 +416,88 @@ async def test_activar_los_dos_pasos_deja_una_sesion_en_la_generacion_nueva(
     assert await _sesiones_vivas(session_factory, "admin-alta@staffya.com") == 1
 
 
+async def test_confirmar_los_dos_pasos_con_una_sesion_ya_cerrada_no_abre_otra(
+    client: AsyncClient, session_factory: Fabrica, correo, monkeypatch
+):
+    """La confirmación del alta de los dos pasos cierra las demás sesiones y
+    abre una verificada. Si las sesiones de la cuenta se cerraron mientras
+    llegaba (una contraseña nueva), el token que la trae ya no vale: no
+    activa nada ni abre una sesión."""
+    email = "admin-cruce@staffya.com"
+    await register_user(client, email=email, role="employer")
+    await promote_to_admin(session_factory, email)
+    antes = (await login(client, email))["access_token"]
+    setup = await client.post(f"{API}/auth/2fa/setup", json={}, headers=_bearer(antes))
+    codigo = current_totp(setup.json()["secret"])
+
+    async with _frenado_en(monkeypatch, TwoFactorService, "confirm_enrollment") as f:
+        async with new_client() as otro:
+            confirma = asyncio.create_task(
+                otro.post(f"{API}/auth/2fa/confirm", json={"code": codigo}, headers=_bearer(antes))
+            )
+            await f.esperar_que_llegue()
+            await _poner_clave_nueva(await _pedir_enlace(client, correo, email))
+            f.seguir.set()
+            respuesta = await confirma
+    assert respuesta.status_code == 401, respuesta.text
+    assert await _sesiones_vivas(session_factory, email) == 0
+    assert await _generacion(session_factory, email) == 1
+    # La verificación no quedó activada: con la contraseña nueva entra sin
+    # desafío, a una sesión que sólo le deja activarla.
+    entra = await _ingresar(email, CLAVE_NUEVA)
+    assert entra.status_code == 200 and "challenge_token" not in entra.json()
+
+
+async def test_un_ingreso_que_cruza_la_activacion_de_los_dos_pasos_recibe_el_desafio(
+    client: AsyncClient, session_factory: Fabrica, monkeypatch
+):
+    """Activar los dos pasos cierra todas las sesiones. Un ingreso con la
+    contraseña que venía en camino no se queda con una sesión sin código:
+    al reintentar en la generación nueva, recibe el desafío."""
+    email = "admin-en-camino@staffya.com"
+    await register_user(client, email=email, role="employer")
+    await promote_to_admin(session_factory, email)
+    pendiente = (await login(client, email))["access_token"]
+    setup = await client.post(f"{API}/auth/2fa/setup", json={}, headers=_bearer(pendiente))
+
+    async with _antes_de_guardar_la_sesion(monkeypatch) as freno:
+        ingreso = asyncio.create_task(_ingresar(email))
+        await freno.esperar_que_llegue()
+        confirma = await client.post(
+            f"{API}/auth/2fa/confirm",
+            json={"code": current_totp(setup.json()["secret"])},
+            headers=_bearer(pendiente),
+        )
+        assert confirma.status_code == 200, confirma.text
+        freno.seguir.set()
+        respuesta = await ingreso
+    assert respuesta.status_code == 200, respuesta.text
+    assert "challenge_token" in respuesta.json()
+    # La única sesión viva es la verificada de la confirmación.
+    assert await _sesiones_vivas(session_factory, email) == 1
+
+
+async def test_si_no_se_puede_abrir_la_sesion_google_e_invitado_contestan_401(
+    client: AsyncClient, session_factory: Fabrica, google_de, monkeypatch
+):
+    """Si las sesiones de la cuenta se cierran una y otra vez justo al abrir
+    una, el ingreso contesta «probá de nuevo», no un error del servidor."""
+    async with new_client() as otro:
+        await register_user(otro, email=EMAIL)
+    google_de(EMAIL)
+
+    async def nunca(self, *args, **kwargs):
+        return None
+
+    monkeypatch.setattr(IdentityService, "_issue_tokens", nunca)
+    assert (await _entrar_con_google()).status_code == 401
+    async with new_client() as otro:
+        invitado = await otro.post(
+            f"{API}/auth/guest", json={"pin": TEST_GUEST_PIN, "role": "worker"}
+        )
+    assert invitado.status_code == 401
+
+
 # --- La renovación -------------------------------------------------------------
 
 
@@ -638,6 +723,58 @@ async def test_ver_como_lleva_la_generacion_de_la_cuenta_mirada(
     assert (await _me(token)).status_code == 401
 
 
+async def test_ver_como_deja_de_servir_si_se_cierran_las_sesiones_de_la_admin(
+    client: AsyncClient, session_factory: Fabrica, correo
+):
+    """El «Ver como» vale mientras valga la sesión de la admin que lo pidió:
+    si se cierran todas las suyas (una contraseña nueva), también se cierra
+    lo que estaba mirando, y el pase de los avisos en vivo lo sabe."""
+    admin_email = "admin-mira@staffya.com"
+    admin = await make_admin(client, session_factory, admin_email)
+    async with new_client() as otro:
+        await register_user(otro, email=EMAIL)
+    cuenta = await _cuenta(session_factory)
+    async with new_client() as panel:
+        mirada = await panel.post(f"{API}/admin/users/{cuenta.id}/impersonate", headers=admin)
+    assert mirada.status_code == 200, mirada.text
+    token = mirada.json()["access_token"]
+    assert decode_token(token)["igen"] == 1  # activar los dos pasos ya la cerró una vez
+    assert (await _me(token)).status_code == 200
+    async with new_client() as otro:
+        pase = await otro.post(f"{API}/auth/ws-ticket", headers=_bearer(token))
+    assert pase.status_code == 200, pase.text
+    assert decode_token(pase.json()["ticket"])["igen"] == 1
+
+    await _poner_clave_nueva(await _pedir_enlace(client, correo, admin_email))
+    assert (await _me(token)).status_code == 401
+
+
+async def test_ver_como_de_antes_del_cambio_vale_como_de_la_generacion_cero(
+    client: AsyncClient, session_factory: Fabrica
+):
+    """Un token de «Ver como» emitido antes del ADR-0041 no trae la
+    generación de la admin: vale como de la 0, igual que los demás."""
+    async with new_client() as otro:
+        await register_user(otro, email=EMAIL)
+    await register_user(client, email="admin-vieja@staffya.com", role="employer")
+    await promote_to_admin(session_factory, "admin-vieja@staffya.com")
+    cuenta = await _cuenta(session_factory)
+    admin = await _cuenta(session_factory, "admin-vieja@staffya.com")
+    viejo = create_access_token(
+        str(cuenta.id), extra_claims={"role": "worker", "imp": str(admin.id)}
+    )
+    assert (await _me(viejo)).status_code == 200
+    # La admin pierde el rol: el «Ver como» que había pedido ya no vale.
+    async with session_factory() as base:
+        await base.execute(
+            UserModel.__table__.update()
+            .where(UserModel.id == admin.id)
+            .values(role="employer")
+        )
+        await base.commit()
+    assert (await _me(viejo)).status_code == 401
+
+
 # --- La respuesta del ingreso que no llegó -----------------------------------------
 
 
@@ -723,6 +860,24 @@ async def test_una_sesion_no_se_guarda_en_una_generacion_que_ya_se_cerro(
         assert await repo.rotate(al_dia.jti, ahora, sucesora, generation=0) is False
         assert not (await repo.get_by_jti(al_dia.jti)).is_revoked
         assert await repo.rotate(al_dia.jti, ahora, sucesora, generation=1) is True
+
+        # La ventana de gracia también: con la generación cerrada, no hay par
+        # nuevo para la copia del token rotado.
+        rotada = await repo.get_by_jti(al_dia.jti)
+        assert await repo.revoke_all_for_user(cuenta.id) == 2
+        otra = _sesion_nueva(cuenta.id)
+        assert await repo.use_rotation_grace(rotada, ahora, otra, generation=1) is False
+        assert await repo.get_by_jti(otra.jti) is None
+
+
+def test_el_candado_de_la_generacion_toma_la_fila_en_postgres():
+    """Sin el `FOR SHARE`, comprobar la generación no frena a un cierre que
+    llega al mismo tiempo, y en SQLite (CI) no se nota: esto lo mira en la
+    consulta que se manda a Postgres."""
+    from sqlalchemy.dialects import postgresql
+
+    sql = str(generation_lock(uuid4(), 3).compile(dialect=postgresql.dialect()))
+    assert sql.rstrip().endswith("FOR SHARE"), sql
 
 
 async def test_cerrar_una_generacion_que_ya_se_cerro_no_toca_nada(

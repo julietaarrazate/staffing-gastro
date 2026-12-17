@@ -34,6 +34,7 @@ from app.modules.identity.domain.value_objects import (
     UserRole,
     UserStatus,
 )
+from app.modules.identity.infrastructure.generation import generation_is_current
 from app.modules.identity.infrastructure.models import (
     EmailVerificationTokenModel,
     PasswordResetTokenModel,
@@ -95,7 +96,7 @@ async def _close_all_sessions(
     está en esa generación.
 
     El orden importa (ADR-0041): primero la fila de la cuenta. Quien está
-    guardando una sesión la tiene tomada (`_generation_is_current`), así que
+    guardando una sesión la tiene tomada (`generation_is_current`), así que
     este cierre espera a que confirme y la revoca; y quien llegue después de
     este cierre encuentra la generación cambiada y no guarda."""
     bump = update(UserModel).where(UserModel.id == user_id)
@@ -114,24 +115,6 @@ async def _close_all_sessions(
         select(UserModel.session_generation).where(UserModel.id == user_id)
     )
     return int(current.scalar_one())
-
-
-async def _generation_is_current(db: AsyncSession, user_id: UUID, generation: int) -> bool:
-    """Si la cuenta sigue en la generación de sesiones `generation`, con su
-    fila tomada hasta que la transacción termine (ADR-0041).
-
-    En Postgres es un `SELECT … FOR SHARE`: si un cierre en bloque ya subió
-    la generación y todavía no confirmó, espera y después no encuentra la
-    fila; si llega primero, el cierre espera a que esta transacción confirme
-    y entonces ve la sesión que guardó. Dos pedidos que guardan sesión no se
-    esperan entre sí. SQLite (los tests) ignora el `FOR SHARE`: ahí escribe
-    uno por vez."""
-    found = await db.execute(
-        select(UserModel.id)
-        .where(UserModel.id == user_id, UserModel.session_generation == generation)
-        .with_for_update(read=True)
-    )
-    return found.first() is not None
 
 
 def _to_entity(model: UserModel) -> User:
@@ -411,7 +394,7 @@ class SqlAlchemyRefreshSessionRepository(RefreshSessionRepository):
         self._session = session
 
     async def add(self, session: RefreshSession, *, generation: int) -> bool:
-        if not await _generation_is_current(self._session, session.user_id, generation):
+        if not await generation_is_current(self._session, session.user_id, generation):
             await self._session.rollback()
             return False
         self._session.add(_session_to_model(session))
@@ -454,7 +437,7 @@ class SqlAlchemyRefreshSessionRepository(RefreshSessionRepository):
     ) -> bool:
         # La cuenta primero, y con su fila tomada: si se cerraron todas sus
         # sesiones desde que se validó el token, no hay sucesora (ADR-0041).
-        if not await _generation_is_current(self._session, successor.user_id, generation):
+        if not await generation_is_current(self._session, successor.user_id, generation):
             await self._session.rollback()
             return False
         # Leer y después escribir dejaba ganar a los dos pedidos (CON-03): la
@@ -486,7 +469,7 @@ class SqlAlchemyRefreshSessionRepository(RefreshSessionRepository):
         # rotada, el mismo que usa `revoke_all_for_user` (la cuenta, las vivas
         # y después las rotadas). En el orden inverso las dos se bloqueaban
         # entre sí en Postgres (revisión de seguridad del 2026-11-19).
-        if not await _generation_is_current(self._session, successor.user_id, generation):
+        if not await generation_is_current(self._session, successor.user_id, generation):
             await self._session.rollback()
             return False
         #

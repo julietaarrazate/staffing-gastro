@@ -344,12 +344,21 @@ class TwoFactorRepository(ABC):
 
     @abstractmethod
     async def activate_pending_secret(
-        self, user_id: UUID, *, pending_secret_encrypted: str, step: int, now: datetime
+        self,
+        user_id: UUID,
+        *,
+        pending_secret_encrypted: str,
+        step: int,
+        now: datetime,
+        session_generation: int,
     ) -> bool:
         """Pasa el secreto pendiente a vigente (si sigue siendo
         `pending_secret_encrypted`: otro alta en paralelo no se pisa), anota
         `step` como último paso usado y, si era la primera vez, `enabled_at`.
-        Devuelve False si el pendiente ya no era ése."""
+        Devuelve False si el pendiente ya no era ése, o si la cuenta ya no
+        está en la generación de sesiones `session_generation` (ADR-0041):
+        quien confirma lo hace con una sesión, y si se cerraron todas, esa
+        sesión ya no alcanza. Se comprueba en la misma transacción."""
 
     @abstractmethod
     async def try_use_step(self, user_id: UUID, step: int) -> bool:
