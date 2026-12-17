@@ -45,7 +45,7 @@ Config declarativa en `render.yaml` (raíz del repo).
 | `GEMINI_DAILY_LIMIT_PARSE_TEXT` · `_ASISTENTE` · `_TRABAJADOR` · `_SOPORTE` | Opcionales | Topes diarios de llamadas a Gemini de toda la app (día de Argentina), uno por función para que agotar uno no apague los otros. Defaults: `PARSE_TEXT` 500 ("Describí el turno" del comercio), `ASISTENTE` 200 (asistente del comercio), `TRABAJADOR` 250 (asistente del trabajador), `SOPORTE` 50 (sugerencia del admin); suman 1000. Al llegar, esa función responde "probá en un rato". `0` = sin tope. Si el plan de Google es el gratis (250/día), bajarlos para que sumen unos 200 |
 | `EMAIL_FROM` | Manual (`sync: false`) | Default del código: `onboarding@resend.dev` — dominio de prueba de Resend, sólo entrega a la casilla dueña de la cuenta |
 
-| `PASSWORD_HASH_CONCURRENCY` · `_QUEUE` · `_MAX_WAIT_SECONDS` · `_LOGIN_RESERVE` · `_RETRY_AFTER_SECONDS` | Opcionales | Tope de hashes de contraseña a la vez ([ADR-0040](../adr/ADR-0040-alta-con-sesion-y-tope-de-hashes.md)). Sin cargar valen los de medio núcleo (Starter): `1`, `7`, `6`, `2`, `5`. **En el plan Free** van `PASSWORD_HASH_QUEUE=2` y `PASSWORD_HASH_LOGIN_RESERVE=1` (los otros tres, igual). Son valores iniciales de laboratorio, no capacidad certificada. `_LOGIN_RESERVE` no va en `0` (deja al ingreso sin lugar asegurado). Si en Render un hash tarda más de unos 0,6 s, bajar `_QUEUE` |
+| `PASSWORD_HASH_CONCURRENCY` · `_QUEUE` · `_MAX_WAIT_SECONDS` · `_LOGIN_RESERVE` · `_RETRY_AFTER_SECONDS` | Opcionales | Tope de hashes de contraseña a la vez ([ADR-0040](../adr/ADR-0040-alta-con-sesion-y-tope-de-hashes.md)). Sin cargar valen los de medio núcleo (Starter): `1`, `7`, `6`, `2`, `5`. **En el plan Free** van `PASSWORD_HASH_QUEUE=2` y `PASSWORD_HASH_LOGIN_RESERVE=1` (los otros tres, igual): **ya están cargadas en Render** (2026-12-17) y se borran al pasar a Starter (trámite del 2026-12-31 en [PENDIENTE_OPERATIVO.md](./PENDIENTE_OPERATIVO.md)). Son valores iniciales de laboratorio, no capacidad certificada. `_LOGIN_RESERVE` no va en `0` (deja al ingreso sin lugar asegurado). Si en Render un hash tarda más de unos 0,6 s, bajar `_QUEUE` |
 | `HEALTH_DB_TIMEOUT_SECONDS` | Opcional | Cuánto espera `/health/db` a la base antes de contestar 503. Default `5`. Con Neon dormida el primer pedido tarda más que uno normal: medirlo con la ruta publicada antes de bajarlo |
 
 > **Credenciales:** nunca en el repo ni en el chat; siempre env vars en
@@ -292,11 +292,13 @@ valores secretos van sólo en los paneles, nunca acá ni en el chat.
    Free da **una** regla, por IP, período de 10 s y bloqueo de 10 s, y en la
    expresión **sólo acepta la ruta**, no host ni método):
    `(http.request.uri.path in {"/api/v1/auth/login" "/api/v1/auth/register"
-   "/api/v1/auth/forgot-password" "/api/v1/auth/guest"})`, 5 pedidos cada
-   10 s → Block. Esas rutas sólo existen en la API, así que alcanza. El
-   backend sigue con sus propios límites por minuto, que ahora sí ven la IP
-   real. Para probarla hay que hacerlo desde una sola IP (el navegador de
-   casa): un cliente que sale por varias IPs no la dispara.
+   "/api/v1/auth/forgot-password" "/api/v1/auth/reset-password"
+   "/api/v1/auth/guest"})`, 5 pedidos cada 10 s → Block (la regla se llama
+   «Login y registro»; `reset-password` se sumó el 2026-12-17). Esas rutas
+   sólo existen en la API, así que alcanza. El backend sigue con sus propios
+   límites por minuto, que ahora sí ven la IP real. Para probarla hay que
+   hacerlo desde una sola IP (el navegador de casa): un cliente que sale por
+   varias IPs no la dispara.
 7. **HSTS del dominio** (SSL/TLS → Edge Certificates): HSTS con
    `max-age` de 6 meses e *Include subdomains*. *Preload* recién cuando todo
    lo anterior lleve semanas andando: es difícil de deshacer.

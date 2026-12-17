@@ -13,7 +13,7 @@
 > **I1** (Postgres de Render — migrado a Neon), **T1** (sin CI — existe y
 > corre en cada PR), **T2** (sin tests frontend — e2e sí, unitarios no),
 > **T3** (sin observabilidad — Sentry/logging estructurado en código,
-> pendiente sólo cargar `SENTRY_DSN`), **F2** (landing con gradientes — ya
+> `SENTRY_DSN` cargada en Render, comprobado el 2026-12-17), **F2** (landing con gradientes — ya
 > migrada), **F3** (admin sin DS — ya migrado), **F1** (inputs crudos —
 > alcance más chico que el original, sigue parcialmente abierto). No se
 > re-auditó el catálogo completo línea por línea; sólo los ítems 🔴/🟠 con
@@ -1053,7 +1053,9 @@ del motivo real.
 > repo). **Sigue pendiente, y no es tarea de código:** cargar el
 > `SENTRY_DSN`/`NEXT_PUBLIC_SENTRY_DSN` real en Render/Vercel — hoy corre en
 > modo no-op por falta de esa env var (ver "Pendiente de la operadora" en
-> `CLAUDE.md`).
+> `CLAUDE.md`). **Actualización del 2026-12-17:** `SENTRY_DSN` figura entre
+> las variables del backend en Render y Sentry recibe errores (ver
+> `docs/reference/OBSERVABILITY.md`); la del frontend no se revisó ese día.
 
 ### T4 — Warning de test cosmético ✅ Resuelto (2026-09-08, verificado contra el código, no contra este doc)
 
