@@ -1,0 +1,13 @@
+diff --git a/backend/app/modules/worker/domain/avisos.py b/backend/app/modules/worker/domain/avisos.py
+index 552ba9f..7fca05b 100644
+--- a/backend/app/modules/worker/domain/avisos.py
++++ b/backend/app/modules/worker/domain/avisos.py
+@@ -30,7 +30,7 @@ def avisos_usados(desde: datetime | None, usados: int, ahora: datetime) -> int:
+ 
+ 
+ def queda_aviso_sin_peso(desde: datetime | None, usados: int, ahora: datetime) -> bool:
+-    return avisos_usados(desde, usados, ahora) < AVISOS_SIN_PESO_POR_PERIODO
++    return avisos_usados(desde, usados, ahora) <= AVISOS_SIN_PESO_POR_PERIODO
+ 
+ 
+ def usar_aviso(

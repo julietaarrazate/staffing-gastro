@@ -1,0 +1,13 @@
+diff --git a/backend/app/modules/shift/api/routes.py b/backend/app/modules/shift/api/routes.py
+index ef12f5f..fb350f4 100644
+--- a/backend/app/modules/shift/api/routes.py
++++ b/backend/app/modules/shift/api/routes.py
+@@ -171,7 +171,7 @@ async def _is_party_to(
+         return True
+     if user.role == UserRole.EMPLOYER:
+         company = await companies.get_by_id(shift.company_id)
+-        return company is not None and company.user_id == user.id
++        return company is not None
+     if user.role == UserRole.WORKER and shift.worker_profile_id is not None:
+         profile = await workers.get_by_user_id(user.id)
+         return profile is not None and profile.id == shift.worker_profile_id

@@ -1,0 +1,13 @@
+diff --git a/backend/app/modules/identity/application/services.py b/backend/app/modules/identity/application/services.py
+index 113889c..b61c891 100644
+--- a/backend/app/modules/identity/application/services.py
++++ b/backend/app/modules/identity/application/services.py
+@@ -421,7 +421,7 @@ class IdentityService:
+         internas (seed, scripts) no aceptan nada y no la piden."""
+         if not accepted_terms:
+             return birth_date
+-        return validar_fecha_nacimiento(birth_date, hoy_art())
++        return validar_fecha_nacimiento(birth_date, date.today())
+ 
+     async def _claim_unverified_account(self, user: User) -> None:
+         """Google acaba de probar que quien entra es dueño del email; la cuenta

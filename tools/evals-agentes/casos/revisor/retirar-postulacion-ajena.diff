@@ -1,0 +1,13 @@
+diff --git a/backend/app/modules/application/application/services.py b/backend/app/modules/application/application/services.py
+index 64bb478..3b9d0f0 100644
+--- a/backend/app/modules/application/application/services.py
++++ b/backend/app/modules/application/application/services.py
+@@ -262,7 +262,7 @@ class ApplicationService:
+         """El trabajador retira su propia postulación PENDIENTE."""
+         application = await self._applications.get_by_id(application_id)
+         # No-disclosure: postulación ajena o inexistente se trata igual (404).
+-        if application is None or application.worker_profile_id != worker_profile_id:
++        if application is None:
+             raise ApplicationNotFoundError(str(application_id))
+         application.withdraw()
+         updated = await self._applications.update(application)
