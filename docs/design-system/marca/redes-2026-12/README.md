@@ -27,5 +27,14 @@ libres (SIL OFL); la foto es `frontend/public/landing/pase/riel-1.webp`.
 Playwright (arriba dice qué necesita). La foto de perfil y los logos de
 Workspace son el logotipo centrado sobre el color.
 
+**Foto de perfil (cambiada el 2026-12-17, la eligió Abril):** lienzo de
+1080 × 1080, fondo `#b8321c`, el logotipo en blanco (`fill="#ffffff"`)
+centrado y de **800 px de ancho**. Hasta el 2026-12-16 medía unos 600: en el
+círculo de 40 px de Gmail la letra se leía justo, y por eso se agrandó. Se
+dibuja con Playwright, igual que los banners: una página de 1080 × 1080 con
+ese fondo y el SVG a 800 px de ancho, centrado, y una captura. Mirada
+recortada en círculo a 40, 64 y 110 px: el logotipo entra entero (su punto
+más lejano queda al 75 % del radio).
+
 **Queda abierto:** un símbolo del logotipo para tamaños muy chicos (lo tiene
 que mandar el diseñador); los nombres de los destacados los propuso la sesión.
