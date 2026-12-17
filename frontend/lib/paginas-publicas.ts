@@ -275,7 +275,7 @@ type DatosPuesto = {
  * conocimientos generales del oficio; nada de sueldos, cantidades ni
  * requisitos legales que Oído no puede afirmar.
  */
-const MANIPULADOR = "Carnet de manipulador de alimentos, que muchos locales piden.";
+const MANIPULADOR = "Carnet de manipulador de alimentos: si lo tenés, indicalo en tu perfil.";
 const HORARIO_EN_LA_PUBLICACION = "El horario de cada turno figura en la publicación, antes de postularte.";
 
 const DATOS: Record<WorkerSkill, DatosPuesto> = {
@@ -285,7 +285,7 @@ const DATOS: Record<WorkerSkill, DatosPuesto> = {
     tareas: ["Recibir a la mesa y presentar la carta.", "Tomar pedidos y pasarlos a cocina y barra.", "Servir platos y bebidas, y retirar la vajilla.", "Presentar la cuenta y cobrar si el local lo pide."],
     piden: ["Experiencia en servicio de mesa y manejo de bandeja.", "Buena atención y memoria para los pedidos.", "Conocer la carta del local antes de empezar el servicio."],
     turno: "Los turnos suelen cubrir el servicio de almuerzo o el de cena, y los locales suman refuerzos los fines de semana y en fechas especiales.",
-    pregunta: { pregunta: "¿Puedo trabajar de mozo por turno sin estar fijo en un local?", respuesta: "Sí. En Oído te postulás a los turnos que te interesan y cada local elige según tu perfil, tu experiencia y tus reseñas." },
+    pregunta: { pregunta: "¿Puedo trabajar de mozo por turno sin estar fijo en un local?", respuesta: "Sí. En Oído te postulás a los turnos que te interesan y cada local elige según tu perfil y tu experiencia; con el tiempo, también por tus reseñas." },
   },
   runner: {
     slug: "runner", nombre: "Runner", etiqueta: "Runner", pedir: "un runner", trabajas: "de runner", buscar: "runners", grupo: "Salón",
@@ -365,7 +365,7 @@ const DATOS: Record<WorkerSkill, DatosPuesto> = {
     tareas: ["Preparar los platos de su partida durante el servicio.", "Hacer la mise en place antes de abrir.", "Respetar recetas, porciones y tiempos de salida.", "Mantener la higiene y el orden de su puesto."],
     piden: ["Experiencia en cocina de servicio.", "Manejo de las técnicas de la partida que se busca.", MANIPULADOR],
     turno: "Los turnos suelen cubrir el servicio de almuerzo o el de cena, e incluyen la preparación previa y el cierre de la partida.",
-    pregunta: { pregunta: "¿Qué conviene poner en el perfil para trabajar de cocinero por turno?", respuesta: "Los puestos en los que tenés experiencia, tu zona y lo que sabés hacer. Los locales ven tu perfil, tus reseñas y tu puntualidad antes de elegir." },
+    pregunta: { pregunta: "¿Qué conviene poner en el perfil para trabajar de cocinero por turno?", respuesta: "Los puestos en los que tenés experiencia, tu zona y lo que sabés hacer. Los locales ven tu perfil antes de elegir, y con el tiempo también tus reseñas y tu puntualidad." },
   },
   ayudante_cocina: {
     slug: "ayudante-de-cocina", nombre: "Ayudante de cocina", etiqueta: "Ayudante de cocina", pedir: "un ayudante de cocina", trabajas: "de ayudante de cocina", buscar: "ayudantes de cocina", grupo: "Cocina",
