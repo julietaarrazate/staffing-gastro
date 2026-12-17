@@ -113,12 +113,16 @@ function DocSlot({
 
 export default function IdentityVerificationCard({
   sinSello = false,
+  requerida = false,
   onStatusChange,
 }: {
   /** El sello «Identidad verificada» ya lo muestra la pantalla (el chip del
    * Perfil con la dirección suave): con la identidad aprobada queda sólo la
    * nota de qué ven los comercios y qué se guarda. */
   sinSello?: boolean;
+  /** Con la verificación obligatoria (`verificacion_requerida` del perfil),
+   * un comercio no puede elegir a quien no la tiene: la tarjeta lo dice. */
+  requerida?: boolean;
   /** Avisa el estado de la verificación cuando se conoce o cambia. */
   onStatusChange?: (status: string) => void;
 } = {}) {
@@ -232,7 +236,9 @@ export default function IdentityVerificationCard({
             </div>
           ) : status === "pendiente" ? (
             <p className="mt-1 text-sm text-ink-soft">
-              Estamos revisando tu documento. Te avisamos apenas esté listo.
+              Estamos revisando tu documento. Lo mira una persona del equipo.
+              {requerida && " Cuando esté aprobado, un comercio va a poder elegirte."} Te
+              avisamos por mail apenas esté listo.
             </p>
           ) : status === "rechazada" ? (
             <p className="mt-1 text-sm font-medium text-danger-text">
@@ -242,8 +248,9 @@ export default function IdentityVerificationCard({
             </p>
           ) : (
             <p className="mt-1 text-sm text-ink-soft">
-              Subí tu DNI y una selfie para que un comercio pueda confiar en que
-              sos quien decís. Lleva un minuto.
+              {requerida
+                ? "Es obligatoria: podés postularte igual, pero un comercio sólo puede elegirte cuando tu identidad está verificada. Subí tu DNI y una selfie; lleva un minuto."
+                : "Subí tu DNI y una selfie para que un comercio pueda confiar en que sos quien decís. Lleva un minuto."}
             </p>
           )}
         </div>

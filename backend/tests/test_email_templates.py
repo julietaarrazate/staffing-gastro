@@ -134,6 +134,29 @@ def test_la_verificacion_de_identidad_no_promete_una_revision_automatica():
         assert promesa.lower() not in html.lower(), f"el mail promete '{promesa}'"
 
 
+def test_el_recordatorio_de_verificar_no_dice_que_es_opcional_si_la_regla_esta_activa():
+    """Con la verificación obligatoria, «¿Es obligatoria? No» es falso: un
+    comercio no puede elegir a quien no está verificado."""
+    obligatoria = render_identity_verification_email_html("Ana", _LINK, verificacion_obligatoria=True)
+    assert "Sí, para que te elijan" in obligatoria
+    assert "podés seguir usando Oído sin verificarte" not in obligatoria
+    assert "Un comercio puede elegirte: sin verificar, no" in obligatoria
+
+    opcional = render_identity_verification_email_html("Ana", _LINK)
+    assert "podés seguir usando Oído sin verificarte" in opcional
+    assert "Sí, para que te elijan" not in opcional
+
+
+def test_la_bienvenida_del_trabajador_presenta_la_verificacion_segun_la_regla():
+    obligatoria = render_welcome_worker_email_html("Ana", _LINK, verificacion_obligatoria=True)
+    assert "sin la identidad verificada no te pueden elegir" in obligatoria
+    assert "ve el sello de perfil verificado" not in obligatoria
+
+    opcional = render_welcome_worker_email_html("Ana", _LINK)
+    assert "ve el sello de perfil verificado" in opcional
+    assert "no te pueden elegir" not in opcional
+
+
 def test_el_ttl_de_reset_sigue_siendo_de_horas_enteras():
     """La conversión del emisor (`total_seconds() // 3600`) asume horas
     enteras. Si el TTL pasara a 30 minutos, el mail diría "vence en 0 horas"

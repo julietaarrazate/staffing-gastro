@@ -19,7 +19,9 @@ const NEXT_STEPS: { title: string; detail: string; tag?: string }[] = [
   {
     title: "Recibís candidatos",
     tag: "ahora",
-    detail: "Los mejores trabajadores disponibles cerca tuyo ya pueden postularse.",
+    // No afirma que haya gente cerca: puede no haber nadie todavía (auditoría
+    // 2026-12-16, P5). Dice lo que Oído hace y dónde se ve el resultado.
+    detail: "Les avisamos a quienes trabajan en la zona. Las postulaciones te aparecen en el turno.",
   },
   {
     title: "Elegís al mejor",

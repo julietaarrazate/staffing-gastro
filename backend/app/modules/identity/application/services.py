@@ -1058,7 +1058,9 @@ class IdentityService:
         else:
             subject = "Ya estás en Oído: 3 cosas para que te lleguen turnos"
             html = render_welcome_worker_email_html(
-                user.full_name, f"{settings.frontend_url}/feed"
+                user.full_name,
+                f"{settings.frontend_url}/feed",
+                verificacion_obligatoria=settings.verificacion_obligatoria,
             )
         try:
             await self._email_sender.send(

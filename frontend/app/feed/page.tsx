@@ -9,6 +9,8 @@ import { useRequireAuth } from "@/lib/use-require-auth";
 import { useTapGuard } from "@/lib/use-tap-guard";
 import { useIdempotencyKeys } from "@/lib/idempotency";
 import { usePushPrompt } from "@/lib/push-prompt-context";
+import { getCurrentPushSubscription, isPushSupported, subscribeToPush } from "@/lib/push";
+import { useAuth } from "@/lib/auth-context";
 import { Shift, ShiftApplication, WorkerProfile } from "@/lib/types";
 import { getCached, setCached } from "@/lib/screen-cache";
 import { saveProfilePart } from "@/lib/worker-profile";
@@ -211,7 +213,67 @@ function WorkerFeedPanel() {
   const router = useRouter();
   const assistantSearch = useAssistantSearch();
   const { requestOptIn } = usePushPrompt();
+  const { impersonating } = useAuth();
   const toast = useToast();
+  // El Inicio vacío promete avisar cuando salga un turno: sólo lo dice si este
+  // dispositivo está suscripto de verdad (el permiso del navegador solo no
+  // alcanza: se puede haber apagado desde el perfil, o la suscripción pudo
+  // fallar). Si se puede activar, lo ofrece ahí mismo: es un toque de la
+  // persona, no un pedido al entrar. `null` = aún no se leyó el navegador.
+  const [avisos, setAvisos] = useState<"activos" | "por-activar" | "no-se-puede" | null>(null);
+  // Sólo la última lectura vale: una vieja que tarde no pisa a la nueva.
+  const lecturaAvisos = useRef(0);
+  const leerAvisos = useCallback(async () => {
+    const esta = ++lecturaAvisos.current;
+    let estado: "activos" | "por-activar" | "no-se-puede";
+    if (!isPushSupported() || Notification.permission === "denied") {
+      estado = "no-se-puede";
+    } else {
+      let suscripto = false;
+      try {
+        // Con tope: un navegador que no contesta no deja la pantalla sin decidir.
+        suscripto =
+          Notification.permission === "granted" &&
+          !!(await Promise.race([
+            getCurrentPushSubscription(),
+            new Promise<null>((resolver) => setTimeout(() => resolver(null), 5000)),
+          ]));
+      } catch {
+        // Sin poder leer la suscripción, se ofrece activar: no se promete nada.
+      }
+      estado = suscripto ? "activos" : "por-activar";
+    }
+    if (esta === lecturaAvisos.current) setAvisos(estado);
+  }, []);
+  useEffect(() => {
+    void leerAvisos();
+    // Si lo activó en otro lado o cambió el permiso en los ajustes y volvió.
+    const alVolver = () => {
+      if (document.visibilityState === "visible") void leerAvisos();
+    };
+    document.addEventListener("visibilitychange", alVolver);
+    return () => document.removeEventListener("visibilitychange", alVolver);
+  }, [leerAvisos]);
+  const [activandoAvisos, setActivandoAvisos] = useState(false);
+  async function activarAvisos() {
+    // En «Ver como» el dispositivo es de la admin, no de la persona.
+    if (!token || impersonating || activandoAvisos) return;
+    setActivandoAvisos(true);
+    let ok = false;
+    try {
+      ok = await subscribeToPush(token);
+    } catch {
+      ok = false;
+    } finally {
+      setActivandoAvisos(false);
+    }
+    if (ok) toast("Listo: te avisamos cuando salga un turno cerca", "success");
+    // Con el permiso dado y sin suscripción, falló algo nuestro. Si cerró o
+    // rechazó el diálogo del navegador, fue su decisión: no es un error.
+    else if (isPushSupported() && Notification.permission === "granted")
+      toast("No pudimos activar los avisos. Probá de nuevo en un rato.", "error");
+    void leerAvisos();
+  }
   // Stale-while-revalidate (lib/screen-cache.ts): si el trabajador ya estuvo
   // en el feed en esta sesión, la pantalla pinta al instante lo último que vio
   // y refresca por detrás, en vez de mostrar el esqueleto entero cada vez que
@@ -559,6 +621,7 @@ function WorkerFeedPanel() {
   // Sin zona en el perfil el servidor manda todo: ahí «cerca de tu zona» sería falso.
   const emptyNoneInZone = !assistantSearch && !emptyNearHere && arrivedEmpty && profileLat !== null && profileLng !== null;
   const goBuscar = () => router.push("/buscar");
+  const puedeActivarAvisos = avisos === "por-activar" && !!token && !impersonating;
   const emptyTitle = assistantSearch
     ? "No encontramos turnos con esa búsqueda"
     : emptyNearHere
@@ -571,17 +634,31 @@ function WorkerFeedPanel() {
     : emptyNearHere
       ? "Tocá «Volver a mi zona», arriba, o mirá todos los turnos en Buscar."
       : emptyNoneInZone
-        ? "Aparecen en tiempo real y te avisamos cuando salga uno. Mientras, podés mirar los de otras zonas en Buscar."
+        ? avisos === "activos"
+          ? "Aparecen en tiempo real y te avisamos cuando salga uno. Mientras, podés mirar los de otras zonas en Buscar."
+          : puedeActivarAvisos
+            ? "Aparecen en tiempo real. Activá los avisos y te escribimos cuando salga uno; mientras, mirá los de otras zonas en Buscar."
+            : "Aparecen en tiempo real: volvé en un rato o mirá los de otras zonas en Buscar."
         : "Ya viste todas las oportunidades del momento. Aparecen en tiempo real: volvé en un rato.";
   // Una sola acción primaria (ámbar) por vacío; la otra va como secundaria.
   const verTodosEnBuscar = { label: "Ver todos en Buscar", onClick: goBuscar };
   const actualizar = { label: "Actualizar", onClick: () => load() };
+  const activarAvisosAccion = {
+    label: activandoAvisos ? "Activando…" : "Activar avisos",
+    onClick: () => void activarAvisos(),
+  };
   const emptyStateAction = assistantSearch
     ? { label: "Ver todos los turnos", onClick: () => router.push("/feed") }
     : emptyNearHere || emptyNoneInZone
       ? verTodosEnBuscar
       : actualizar;
-  const emptySecondaryAction = assistantSearch || emptyNearHere ? undefined : emptyNoneInZone ? actualizar : verTodosEnBuscar;
+  const emptySecondaryAction = assistantSearch || emptyNearHere
+    ? undefined
+    : emptyNoneInZone
+      ? puedeActivarAvisos
+        ? activarAvisosAccion
+        : actualizar
+      : verTodosEnBuscar;
 
   // El cartel de «te falta completar…» es el único acento ámbar de la
   // pantalla: con él a la vista, el vacío no suma otro botón primario (el
@@ -613,14 +690,26 @@ function WorkerFeedPanel() {
           longitude: proximoShift?.longitude ?? null,
         }
       : null;
-  const hayCartel = sinPerfil || incompleto || turnoDeHoy;
+  // Con la verificación obligatoria, postularse es libre pero un comercio sólo
+  // puede elegir a quien tiene la identidad verificada. Si ya mandó los
+  // documentos no se le insiste: lo dice su perfil y Mis turnos.
+  const faltaVerificar =
+    !!profile &&
+    !incompleto &&
+    !!profile.verificacion_requerida &&
+    !profile.identidad_verificada &&
+    !profile.verificacion_en_revision;
+  const hayCartel = sinPerfil || incompleto || faltaVerificar || turnoDeHoy;
+  // Con un cartel arriba el vacío lleva un solo botón. Si el texto invita a
+  // activar los avisos, ese es el botón: Buscar sigue a mano en la barra.
+  const accionConCartel = emptyNoneInZone && puedeActivarAvisos ? activarAvisosAccion : emptyStateAction;
   const emptyState = sinPerfil ? null : (
     <EmptyState
       icon={<EmptyFeedIllustration color="var(--color-primary)" />}
       title={emptyTitle}
       subtitle={emptySubtitle}
       primaryAction={hayCartel ? undefined : emptyStateAction}
-      secondaryAction={hayCartel ? emptyStateAction : emptySecondaryAction}
+      secondaryAction={hayCartel ? accionConCartel : emptySecondaryAction}
     />
   );
 
@@ -650,6 +739,18 @@ function WorkerFeedPanel() {
             actionLabel="Completar mi perfil"
             href="/profile"
             secundario={turnoDeHoy}
+          />
+        </div>
+      )}
+      {!loading && !sinPerfil && faltaVerificar && (
+        <div className="mb-4">
+          <PerfilFaltanteCard
+            title="Verificá tu identidad para que te puedan elegir"
+            body="Podés postularte igual, pero un comercio sólo puede elegirte cuando tu identidad está verificada. Cargás tu DNI y una selfie en tu perfil."
+            actionLabel="Verificar mi identidad"
+            href="/profile"
+            secundario={turnoDeHoy}
+            testId="falta-verificar-inicio"
           />
         </div>
       )}
