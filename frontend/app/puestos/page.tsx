@@ -7,6 +7,12 @@ export const metadata = metadataDe(PUESTOS_LISTA);
 export default function PuestosPage() {
   return (
     <PaginaPublica pagina={PUESTOS_LISTA}>
+      <Seccion>
+        <p>
+          Oído reúne distintos perfiles del sector gastronómico para facilitar la búsqueda de personal según las
+          necesidades de cada establecimiento.
+        </p>
+      </Seccion>
       {GRUPOS.map((grupo) => (
         <Seccion key={grupo} titulo={grupo}>
           <ul className="flex flex-wrap gap-2">
