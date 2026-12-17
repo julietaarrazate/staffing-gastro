@@ -1,4 +1,4 @@
-# Avisos, mails y subidas: validaciones más estrictas (#PR)
+# Avisos, mails y subidas: validaciones más estrictas (#876)
 
 **Pedido:** Abril, a partir de la revisión general previa a la beta: dejar más
 firmes tres bordes del backend (la dirección de los avisos push, los datos de
