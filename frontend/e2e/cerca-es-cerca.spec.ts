@@ -340,6 +340,21 @@ test("Activar avisos que no se pueden activar: lo dice y deja el botón para rei
   await expect(page.getByRole("button", { name: "Activar avisos" })).toBeVisible();
 });
 
+test("Activar avisos y cerrar el diálogo del navegador sin elegir: no es un error", async ({ page }) => {
+  await permisoDeAvisos(page, "default");
+  await page.addInitScript(() => {
+    Notification.requestPermission = async () => "default";
+  });
+  await setup(page, []);
+
+  await page.goto("/feed");
+  await page.getByRole("button", { name: "Activar avisos" }).click();
+
+  // Vuelve a estar disponible para cuando quiera, sin aviso de error.
+  await expect(page.getByRole("button", { name: "Activar avisos" })).toBeEnabled();
+  await expect(page.getByText("No pudimos activar los avisos. Probá de nuevo en un rato.")).toHaveCount(0);
+});
+
 test("Inicio vacío con un cartel arriba y sin avisos activos: el único botón es activarlos", async ({ page }) => {
   await permisoDeAvisos(page, "default");
   await setup(page, []);

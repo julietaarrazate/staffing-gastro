@@ -221,18 +221,29 @@ function WorkerFeedPanel() {
   // fallar). Si se puede activar, lo ofrece ahí mismo: es un toque de la
   // persona, no un pedido al entrar. `null` = aún no se leyó el navegador.
   const [avisos, setAvisos] = useState<"activos" | "por-activar" | "no-se-puede" | null>(null);
+  // Sólo la última lectura vale: una vieja que tarde no pisa a la nueva.
+  const lecturaAvisos = useRef(0);
   const leerAvisos = useCallback(async () => {
+    const esta = ++lecturaAvisos.current;
+    let estado: "activos" | "por-activar" | "no-se-puede";
     if (!isPushSupported() || Notification.permission === "denied") {
-      setAvisos("no-se-puede");
-      return;
+      estado = "no-se-puede";
+    } else {
+      let suscripto = false;
+      try {
+        // Con tope: un navegador que no contesta no deja la pantalla sin decidir.
+        suscripto =
+          Notification.permission === "granted" &&
+          !!(await Promise.race([
+            getCurrentPushSubscription(),
+            new Promise<null>((resolver) => setTimeout(() => resolver(null), 5000)),
+          ]));
+      } catch {
+        // Sin poder leer la suscripción, se ofrece activar: no se promete nada.
+      }
+      estado = suscripto ? "activos" : "por-activar";
     }
-    let suscripto = false;
-    try {
-      suscripto = Notification.permission === "granted" && !!(await getCurrentPushSubscription());
-    } catch {
-      // Sin poder leer la suscripción, se ofrece activar: no se promete nada.
-    }
-    setAvisos(suscripto ? "activos" : "por-activar");
+    if (esta === lecturaAvisos.current) setAvisos(estado);
   }, []);
   useEffect(() => {
     void leerAvisos();
@@ -256,11 +267,12 @@ function WorkerFeedPanel() {
     } finally {
       setActivandoAvisos(false);
     }
-    await leerAvisos();
     if (ok) toast("Listo: te avisamos cuando salga un turno cerca", "success");
-    // Si dijo que no en el diálogo del navegador, el texto ya cambia solo.
-    else if (isPushSupported() && Notification.permission !== "denied")
+    // Con el permiso dado y sin suscripción, falló algo nuestro. Si cerró o
+    // rechazó el diálogo del navegador, fue su decisión: no es un error.
+    else if (isPushSupported() && Notification.permission === "granted")
       toast("No pudimos activar los avisos. Probá de nuevo en un rato.", "error");
+    void leerAvisos();
   }
   // Stale-while-revalidate (lib/screen-cache.ts): si el trabajador ya estuvo
   // en el feed en esta sesión, la pantalla pinta al instante lo último que vio
