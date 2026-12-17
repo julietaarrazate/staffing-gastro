@@ -1,0 +1,18 @@
+diff --git a/backend/app/modules/shift/infrastructure/repositories.py b/backend/app/modules/shift/infrastructure/repositories.py
+index f380948..d121f9c 100644
+--- a/backend/app/modules/shift/infrastructure/repositories.py
++++ b/backend/app/modules/shift/infrastructure/repositories.py
+@@ -352,9 +352,10 @@ class SqlAlchemyShiftRepository(ShiftRepository):
+         return result.rowcount == 1
+ 
+     async def mark_finish_reminder_sent(self, shift_id: UUID, sent_at: datetime) -> bool:
+-        # Mismo patrón que `mark_departure_reminder_sent`: UPDATE masivo sin
+-        # versión, y el WHERE corta la carrera. Sólo marca si el turno sigue
+-        # con la salida marcada (sin cerrar) y sin marca previa.
++        # Igual que `mark_departure_reminder_sent`: un solo UPDATE, sin leer
++        # antes. El WHERE decide quién gana si dos pasadas llegan a la vez:
++        # marca sólo si el turno sigue con la salida marcada y sin recordatorio
++        # previo; la otra pasada ve rowcount 0 y no manda nada.
+         result = await self._session.execute(
+             update(ShiftModel)
+             .where(

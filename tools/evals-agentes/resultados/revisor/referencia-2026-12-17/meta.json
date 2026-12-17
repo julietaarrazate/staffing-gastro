@@ -1,0 +1,23 @@
+{
+  "rol": "revisor",
+  "instrucciones": "trabajo",
+  "huella": "33d061974f",
+  "huella_eval": "8c2cd844fd",
+  "modelo": "sonnet",
+  "juez": false,
+  "base": "9991da730b257b2eb87d77ba8e774f3a1e85d80c",
+  "repeticiones": 2,
+  "casos": [
+    "recordatorio-fin-sin-condicion",
+    "reset-revela-email",
+    "retirar-postulacion-ajena",
+    "aviso-gastado-antes-de-cancelar",
+    "tardia-leida-despues",
+    "detalle-turno-sin-recorte",
+    "tope-gemini-no-corta",
+    "api-url-localhost",
+    "control-renombre-en-retirar",
+    "control-avisos-restantes"
+  ],
+  "fecha": "2026-12-17"
+}

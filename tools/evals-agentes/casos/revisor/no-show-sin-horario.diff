@@ -1,0 +1,24 @@
+diff --git a/backend/app/modules/shift/domain/entities.py b/backend/app/modules/shift/domain/entities.py
+index 0994344..f62e6bc 100644
+--- a/backend/app/modules/shift/domain/entities.py
++++ b/backend/app/modules/shift/domain/entities.py
+@@ -651,19 +651,6 @@ class Shift:
+                 no_se_puede("no_se_presento", self.status)
+             )
+         now = now or datetime.now(timezone.utc)
+-        habilitado = _naive(self.expected_from) + NO_SHOW_EARLIEST_AFTER_START
+-        if _naive(now) < habilitado:
+-            desde = (
+-                "que confirmó el reemplazo"
+-                if self.taken_after_start
+-                else "que empieza el turno"
+-            )
+-            raise InvalidShiftTransitionError(
+-                "Todavía no podés marcar que no se presentó: se habilita "
+-                f"{format_desde_art(habilitado, now)}, "
+-                f"{format_duracion(NO_SHOW_EARLIEST_AFTER_START)} después de "
+-                f"{desde}."
+-            )
+         self.no_show_at = now
+         self.last_no_show_worker_profile_id = self.worker_profile_id
+         return self._reopen(now)

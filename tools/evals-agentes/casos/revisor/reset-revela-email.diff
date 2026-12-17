@@ -1,0 +1,32 @@
+diff --git a/backend/app/modules/identity/api/routes.py b/backend/app/modules/identity/api/routes.py
+index 2b93313..d11f710 100644
+--- a/backend/app/modules/identity/api/routes.py
++++ b/backend/app/modules/identity/api/routes.py
+@@ -566,7 +566,13 @@ async def forgot_password(
+     """Siempre responde 202 con el mismo body, exista o no el usuario
+     (anti-enumeración): el caso de uso decide en silencio si corresponde
+     generar y mandar un token nuevo."""
+-    await service.request_password_reset(payload.email)
++    try:
++        await service.request_password_reset(payload.email)
++    except UserNotFoundError as exc:
++        raise HTTPException(
++            status_code=status.HTTP_404_NOT_FOUND,
++            detail="No hay ninguna cuenta con ese email",
++        ) from exc
+     return ForgotPasswordResponse()
+ 
+ 
+diff --git a/backend/app/modules/identity/application/services.py b/backend/app/modules/identity/application/services.py
+index 113889c..8bc18c6 100644
+--- a/backend/app/modules/identity/application/services.py
++++ b/backend/app/modules/identity/application/services.py
+@@ -770,7 +770,7 @@ class IdentityService:
+         (rate-limit silencioso de reenvío)."""
+         user = await self._users.get_by_email(email)
+         if user is None:
+-            return
++            raise UserNotFoundError()
+ 
+         now = datetime.now(timezone.utc)
+         latest = await self._reset_tokens.get_latest_unused_for_user(user.id)
