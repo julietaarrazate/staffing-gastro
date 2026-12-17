@@ -208,6 +208,18 @@ el reintento reemplaza otra vez la sesión anterior, que ya estaba cerrada.
   las sesiones de la cuenta se cierran dos veces seguidas en ese instante
   contesta 401 «probá de nuevo» (Google, invitada) o el error de credencial
   de siempre (contraseña, alta).
+- Límites angostos que quedan, anotados por la segunda revisión:
+  - si las sesiones de una admin se cierran en el instante entre activar los
+    dos pasos y cerrar las demás sesiones, la confirmación contesta 401 y los
+    códigos de recuperación de esa vez no se muestran; la verificación queda
+    activa, la admin entra con la app y puede generar códigos nuevos;
+  - un socket de «Ver como» que ya estaba abierto no se corta cuando se
+    cierran las sesiones de la admin (los sockets se cortan por la cuenta
+    mirada): sigue hasta vencer, 15 minutos como mucho. Los pedidos sí se
+    cortan en el acto;
+  - el «Ver como» de las cuentas de prueba del panel no lleva la marca de la
+    admin (decisión del 2026-11-27: no son de nadie), así que tampoco su
+    generación: vence a los 15 minutos, como antes.
 - Límite que queda del ADR-0002: la respuesta de un ingreso o de una
   renovación que tarda más de 30 s en llegar (ver el alcance del punto 5).
 

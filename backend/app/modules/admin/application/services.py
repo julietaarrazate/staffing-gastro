@@ -920,7 +920,9 @@ class AdminService:
         # (decisión de Julieta, 2026-11-27).
         # Con la generación de sesiones de la cuenta mirada (ADR-0041): si se
         # cierran todas sus sesiones, este token deja de servir con ellas. Y
-        # con la de la admin que mira: si se cierran las suyas, también.
+        # con la de la admin que mira: si se cierran las suyas, el token deja
+        # de servir en el próximo pedido (un socket ya abierto con él sigue
+        # hasta vencer, ver ADR-0041). Las cuentas de prueba no la llevan.
         claims: dict[str, object] = {
             "role": user.role.value,
             SESSION_GENERATION_CLAIM: user.session_generation,
