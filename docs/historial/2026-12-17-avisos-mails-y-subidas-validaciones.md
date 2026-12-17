@@ -42,4 +42,6 @@ tamaño lo siguen acotando el plan y el control del navegador.
 **Queda abierto:** los topes viven en la memoria de cada proceso, igual que los
 demás límites de `core/rate_limit.py`: con más de una instancia cada una
 cuenta por separado. Los textos de la verificación de identidad van en un PR
-aparte.
+aparte. GitGuardian marcó como clave dos direcciones de ejemplo de un test en commits
+intermedios del PR (ya corregidas en el último); se mergeó con ese check en rojo por decisión de
+Abril, y marcar los dos avisos como falso positivo queda para Julieta (ítem en `../STATUS.md`).

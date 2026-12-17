@@ -36,6 +36,12 @@ de esta lista que no es tuya, avisá primero.
 
 Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
 
+- 🟡 **Para Julieta: dos avisos de GitGuardian para marcar como falso positivo** (incidentes
+  43428416 y 43434015, «Generic High Entropy Secret» en
+  `backend/tests/test_push_direccion_y_envio.py`). Eran direcciones de ejemplo inventadas en un
+  test, en commits intermedios del #876; el código que llegó a `main` ya no las tiene. El #876 se
+  mergeó con ese check en rojo por decisión de Abril (2026-12-17). Se resuelve en el panel de
+  GitGuardian: cada incidente → «Ignore» → «False positive».
 - 🔴 **Pendiente de seguridad (P1): renovación de sesión con candado por cuenta.** Una
   autenticación o renovación iniciada antes del reclamo de una cuenta (o de una contraseña
   nueva) puede crear una sesión después de la revocación. La tanda de capacidad del alta
