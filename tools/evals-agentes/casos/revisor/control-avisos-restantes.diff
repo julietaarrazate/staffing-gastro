@@ -1,0 +1,19 @@
+diff --git a/backend/app/modules/worker/domain/avisos.py b/backend/app/modules/worker/domain/avisos.py
+index 552ba9f..f1c4f4b 100644
+--- a/backend/app/modules/worker/domain/avisos.py
++++ b/backend/app/modules/worker/domain/avisos.py
+@@ -29,8 +29,13 @@ def avisos_usados(desde: datetime | None, usados: int, ahora: datetime) -> int:
+     return usados if periodo_vigente(desde, ahora) else 0
+ 
+ 
++def avisos_restantes(desde: datetime | None, usados: int, ahora: datetime) -> int:
++    """Cuántos avisos sin peso le quedan en el período en curso."""
++    return max(0, AVISOS_SIN_PESO_POR_PERIODO - avisos_usados(desde, usados, ahora))
++
++
+ def queda_aviso_sin_peso(desde: datetime | None, usados: int, ahora: datetime) -> bool:
+-    return avisos_usados(desde, usados, ahora) < AVISOS_SIN_PESO_POR_PERIODO
++    return avisos_restantes(desde, usados, ahora) > 0
+ 
+ 
+ def usar_aviso(
