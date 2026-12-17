@@ -393,6 +393,16 @@ Nada de esto es código. Los tres puntos quedaron hechos el 2026-12-17
    ([ADR-0030](../adr/ADR-0030-cupo-gratis-y-topes-de-gasto.md)).
    **No se probó** la llegada del mail con una caída real. Si con la base
    dormida `/health/db` tarda más de 5 s, subir `HEALTH_DB_TIMEOUT_SECONDS`.
+   **Medido el 2026-12-17:** después de 7 minutos sin pedidos, contestó 200
+   en 1,1 s (despierta, 0,6 s): el tope de 5 s alcanza y se deja como está.
+   Un pedido dio 503 a los 5,4 s, pero fue durante un deploy del backend;
+   como el monitor avisa recién al segundo fallo seguido (30 minutos entre
+   chequeos), un deploy no dispara la alarma. **Si llega un mail de caída:**
+   entrar a la app; si anda, es falsa alarma y ahí sí poner
+   `HEALTH_DB_TIMEOUT_SECONDS=15` en Render (queda debajo de los 20 s del
+   monitor). El monitor se queda en 30 minutos: cada chequeo despierta a
+   Neon, y más seguido la tendría despierta más horas
+   ([ADR-0040](../adr/ADR-0040-alta-con-sesion-y-tope-de-hashes.md)).
 3. ✅ **Regla de Cloudflare** (hecho el 2026-12-17). La regla existente
    «Login y registro» (paso 6 del runbook de Cloudflare en
    [DEPLOY.md](./DEPLOY.md)) ahora incluye `/api/v1/auth/reset-password`; lo
@@ -401,15 +411,30 @@ Nada de esto es código. Los tres puntos quedaron hechos el 2026-12-17
    minuto por IP), que no cambió. El plan Free da una sola regla: no se puede
    sumar otra sólo para el alta. Se prueba desde una sola IP (el navegador de
    casa, datos del celular para IPv6).
-4. **Trámite del 2026-12-31: Render pasa a Starter** (lo hace Abril). En el
-   mismo momento: borrar `PASSWORD_HASH_QUEUE` y `PASSWORD_HASH_LOGIN_RESERVE`
-   del servicio del backend (los valores por defecto son los de Starter) y
-   poner en **USD 0** el «spend limit» de compilaciones. Hace falta además
-   un PR que cambie `plan: free` en `render.yaml`: el servicio lo maneja el
-   Blueprint y una sincronización puede devolverlo al plan gratis. Qué más
-   puede cobrar Render con tarjeta, en el
-   [ADR-0030](../adr/ADR-0030-cupo-gratis-y-topes-de-gasto.md) (notas de
-   Render).
+4. **Trámite del 2026-12-31: Render pasa a Starter** (lo hace Abril;
+   acordado con ella el 2026-12-17). En orden:
+   1. Cargar la tarjeta y poner enseguida en **USD 0** el «spend limit» de
+      compilaciones.
+   2. **En el mismo paso**, pasar `staffya-backend` a Starter y borrar
+      `PASSWORD_HASH_QUEUE` y `PASSWORD_HASH_LOGIN_RESERVE` (los valores por
+      defecto son los de Starter). Juntos provocan **un solo reinicio**.
+   3. Un PR chico que cambie `plan: free` en `render.yaml`: el servicio lo
+      maneja el Blueprint y una sincronización puede devolverlo al plan
+      gratis.
+   4. Comprobar que `https://api.oido.com.ar/health` y `/health/db` den 200.
+   5. Desde enero, **mirar el ancho de banda una vez por mes** en el panel de
+      Render: es el único extra sin tope (5 GB incluidos, USD 0,15 por GB de
+      más). Con una beta chica no debería acercarse.
+
+   **Lo que no cambia con Starter:** `HEALTH_DB_TIMEOUT_SECONDS` sigue en 5 y
+   el monitor de la base sigue cada 30 minutos, porque lo que se duerme es
+   Neon (plan gratis), no Render. Lo que sí mejora: el backend ya no se
+   duerme y se termina el riesgo de las 750 horas gratis del workspace. El
+   monitor de UptimeRobot sobre `staffya-backend.onrender.com/health`, que
+   hoy lo mantiene despierto, deja de hacer falta para eso, pero se deja
+   como aviso de caída (es gratis). Qué más puede cobrar Render con tarjeta,
+   en el [ADR-0030](../adr/ADR-0030-cupo-gratis-y-topes-de-gasto.md) (notas
+   de Render).
 
 **GitGuardian (2026-12-17):** quedaron 0 incidentes abiertos del repo. Todos
 eran valores de prueba y se marcaron como falsos positivos.
