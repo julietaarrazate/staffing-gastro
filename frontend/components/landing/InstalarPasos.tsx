@@ -5,8 +5,8 @@ import { IosShareIcon, MoreVerticalIcon } from "./iconos";
 import { useInstalar } from "@/lib/instalar";
 
 /**
- * Cómo instalar Oído en el celular, para la pregunta frecuente "¿Cómo la bajo
- * al celular?" (hasta el 2026-10-13 era una sección propia; Julieta la pasó a
+ * Cómo instalar Oído en el celular, para la pregunta frecuente "¿Cómo instalo Oído en mi
+ * celular?" (hasta el 2026-10-13 era una sección propia; Julieta la pasó a
  * las preguntas para no cortar la página).
  *
  * 2026-12-13 (Julieta: "un instructivo cortito para cada sistema operativo:

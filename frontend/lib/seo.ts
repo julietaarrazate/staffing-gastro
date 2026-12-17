@@ -79,12 +79,17 @@ const DESCRIPCION_OIDO =
   "Oído es una plataforma que conecta comercios gastronómicos con trabajadores para cubrir turnos en el día. " +
   "Es un nexo tecnológico: no es una agencia de empleo ni el empleador, cada turno lo acuerdan el comercio y la persona.";
 
+/** El nombre fijo de la `Organization` de Oído: con él, los datos de otras
+ *  páginas (el `Service` de cada puesto) apuntan a la de la portada. */
+export const ORGANIZACION_ID = `${SITE_URL}/#organizacion`;
+
 /** `Organization` de la portada: quién es Oído. Sólo datos ya públicos del
  *  sitio (logo, las cuentas oficiales en redes); sin teléfono ni dirección. */
 export function organizacionOido(): Record<string, unknown> {
   return {
     "@context": "https://schema.org",
     "@type": "Organization",
+    "@id": ORGANIZACION_ID,
     name: "Oído",
     url: SITE_URL,
     logo: `${SITE_URL}/icon-512.png`,
@@ -107,6 +112,6 @@ export function sitioWebOido(): Record<string, unknown> {
     url: SITE_URL,
     inLanguage: "es-AR",
     description: DESCRIPCION_OIDO,
-    publisher: { "@type": "Organization", name: "Oído", url: SITE_URL },
+    publisher: { "@type": "Organization", "@id": ORGANIZACION_ID, name: "Oído", url: SITE_URL },
   };
 }

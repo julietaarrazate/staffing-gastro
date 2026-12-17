@@ -20,15 +20,18 @@ import { PAGINAS_FIJAS, migas, preguntasFrecuentes, type PaginaPublica as Pagina
 export default function PaginaPublica({
   pagina,
   migasExtra = [],
+  datosExtra = [],
   children,
 }: {
   pagina: Pagina;
   /** Pasos intermedios de las migas (en un puesto, «Puestos»). */
   migasExtra?: { nombre: string; ruta: string }[];
+  /** Más datos estructurados de la página (en un puesto, su `Service`). */
+  datosExtra?: Record<string, unknown>[];
   children: ReactNode;
 }) {
   const faq = preguntasFrecuentes(pagina.preguntas);
-  const datos = [migas(SITE_URL, [...migasExtra, { nombre: pagina.nombre, ruta: pagina.ruta }]), ...(faq ? [faq] : [])];
+  const datos = [migas(SITE_URL, [...migasExtra, { nombre: pagina.nombre, ruta: pagina.ruta }]), ...(faq ? [faq] : []), ...datosExtra];
   const otras = PAGINAS_FIJAS.filter((p) => p.ruta !== pagina.ruta);
 
   return (

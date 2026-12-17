@@ -339,8 +339,8 @@ test("las preguntas frecuentes también van como datos estructurados", async ({ 
     "https://www.linkedin.com/company/oidoapp/",
   ]);
   // Se abre sin JavaScript (details/summary).
-  await page.getByText("¿Qué pasa si no viene?").click();
-  await expect(page.getByText(/elegís a otra persona de las que se postularon/)).toBeVisible();
+  await page.getByText("¿Qué sucede si un trabajador no se presenta?").click();
+  await expect(page.getByText(/seleccionar a otra persona entre quienes se hayan postulado/)).toBeVisible();
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /oido\.com\.ar\/?$/);
   // Debajo, cómo escribirle a Oído: WhatsApp o mail (Julieta, 2026-12-13);
   // las redes están en el pie.
@@ -505,11 +505,11 @@ test("las preguntas cuentan el arranque en positivo y por toda la Ciudad", async
   await sinSesion(page);
   await page.goto("/");
   const preguntas = page.locator("#preguntas");
-  await expect(preguntas.locator("summary").first()).toHaveText("¿Ya funciona?");
-  await preguntas.getByText("¿Ya funciona?").click();
-  await expect(preguntas.getByText("Ya podés crear tu cuenta y dejar tu perfil listo. Te avisamos el día del arranque.")).toBeVisible();
-  await preguntas.getByText("¿En qué barrios va a estar?").click();
-  await expect(preguntas.getByText(/En toda la Ciudad de Buenos Aires\. Abrimos barrio por barrio/)).toBeVisible();
+  await expect(preguntas.locator("summary").first()).toHaveText("¿Oído ya está disponible?");
+  await preguntas.getByText("¿Oído ya está disponible?").click();
+  await expect(preguntas.getByText("Podés registrarte y completar tu perfil. Te notificaremos cuando comience la operación.")).toBeVisible();
+  await preguntas.getByText("¿En qué barrios funciona Oído?").click();
+  await expect(preguntas.getByText(/La apertura se realiza progresivamente en la Ciudad de Buenos Aires/)).toBeVisible();
   // Julieta, 2026-12-13: sin «todavía no» y sin un barrio primero.
   await expect(preguntas.getByText(/Todavía no|Abrimos primero en Palermo/)).toHaveCount(0);
 });
@@ -774,8 +774,8 @@ test.describe("sin JavaScript", () => {
     await expect(page.locator("[data-pase-pastilla]")).toBeHidden();
     // Las preguntas se abren igual (details/summary) y nada espera su entrada.
     await expect(page.locator("#preguntas summary")).toHaveCount(7);
-    await page.getByText("¿Cómo le pago a quien trabaja?").click();
-    await expect(page.getByText("Le pagás vos directo, como acuerden, sin comisión y sin intermediarios.")).toBeVisible();
+    await page.getByText("¿Cómo se realiza el pago de los turnos?").click();
+    await expect(page.getByText(/El establecimiento paga directamente al trabajador/)).toBeVisible();
     await expect(page.locator('[data-reveal="pending"]')).toHaveCount(0);
   });
 });

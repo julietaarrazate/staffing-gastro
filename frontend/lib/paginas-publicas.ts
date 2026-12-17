@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
+import { PREGUNTA_YA_FUNCIONA } from "@/components/landing/preguntas";
 import { OG_COMUN } from "@/lib/og";
+import { ORGANIZACION_ID } from "@/lib/seo";
+import { SITE_URL } from "@/lib/site";
 import type { WorkerSkill } from "@/lib/types";
 import { WORKER_SKILLS } from "@/lib/types";
 
@@ -11,7 +14,9 @@ import { WORKER_SKILLS } from "@/lib/types";
  *
  * Reglas de los textos: dicen sólo lo que la app hace hoy
  * (`docs/reference/QUE_EXISTE_HOY.md`); Oído conecta y no es agencia ni
- * empleador (nunca «contratamos», «te mandamos personal» ni «empleo»); sin
+ * empleador (nunca «contratamos» ni «te mandamos personal»; el local sí
+ * «contrata», y se puede decir que Oído no es una agencia de empleo: Abril,
+ * 2026-12-17); sin
  * montos de planes. `paginas-publicas.test.ts` lo controla.
  */
 
@@ -39,27 +44,30 @@ export const ALTA_TRABAJO = "/register?rol=trabajador";
 export const COMO_FUNCIONA: PaginaPublica = {
   ruta: "/como-funciona",
   nombre: "Cómo funciona",
-  titulo: "Qué es Oído y cómo funciona",
+  titulo: "Qué es Oído y cómo funciona | Personal gastronómico",
   descripcion:
-    "Oído es una plataforma argentina que conecta locales gastronómicos con personal cerca. El local publica un turno, se postulan y elige. Sin comisión.",
-  h1: "Qué es Oído y cómo funciona",
-  bajada: "Una plataforma argentina que conecta locales gastronómicos con quienes trabajan en gastronomía.",
+    "Oído conecta locales gastronómicos con trabajadores de su zona. Publicá turnos, recibí postulaciones y elegí según perfil y experiencia. Sin comisión por turno.",
+  h1: "Cómo funciona Oído",
+  bajada:
+    "Una plataforma para conectar locales gastronómicos con profesionales del sector y facilitar la cobertura de turnos.",
   preguntas: [
+    PREGUNTA_YA_FUNCIONA,
     {
       pregunta: "¿Qué es Oído?",
       respuesta:
-        "Una plataforma argentina que conecta locales gastronómicos con personas que trabajan en gastronomía, para cubrir turnos.",
+        "Es una plataforma que conecta establecimientos gastronómicos con trabajadores para cubrir necesidades de personal por turno.",
     },
     {
-      pregunta: "¿Oído es una agencia?",
-      respuesta: "No. Oído conecta. El turno lo acuerdan el local y la persona, y el local le paga directo.",
-    },
-    {
-      pregunta: "¿Es confiable?",
+      pregunta: "¿Oído es una agencia de empleo?",
       respuesta:
-        "Cada persona tiene reseñas y puntualidad de sus turnos anteriores, y puede verificar su identidad. Los locales pueden verificar su comercio.",
+        "No. Oído facilita la conexión entre las partes. El establecimiento selecciona al trabajador, acuerda las condiciones y realiza el pago directamente.",
     },
-    { pregunta: "¿Dónde funciona?", respuesta: "En la Ciudad de Buenos Aires. Abrimos barrio por barrio." },
+    {
+      pregunta: "¿Cómo funciona el sistema de reputación?",
+      respuesta:
+        "Los perfiles pueden mostrar reseñas y registros de puntualidad de trabajos anteriores. También contemplan verificaciones de identidad para trabajadores y de comercio para establecimientos.",
+    },
+    { pregunta: "¿Dónde opera Oído?", respuesta: "En la Ciudad de Buenos Aires, con una apertura progresiva por barrios." },
   ],
   principal: { label: "Necesito personal", href: ALTA_LOCAL },
   secundario: { label: "Quiero trabajar", href: ALTA_TRABAJO },
@@ -68,67 +76,88 @@ export const COMO_FUNCIONA: PaginaPublica = {
 export const PARA_COMERCIOS: PaginaPublica = {
   ruta: "/para-comercios",
   nombre: "Para locales",
-  titulo: "Oído para locales: pedí mozos, bartenders y cocineros",
+  titulo: "Personal gastronómico para tu local | Oído",
   descripcion:
-    "Publicá un turno y les llega a mozos, bartenders, cocineros y más cerca de tu local. Elegís a quién sumar, sin comisión por turno.",
-  h1: "Cubrí un turno sin buscar por WhatsApp",
-  bajada: "Publicás el turno y les llega a quienes trabajan en ese puesto cerca de tu local.",
+    "Encontrá mozos, bartenders, cocineros y más para cubrir turnos. Publicá tu búsqueda, recibí postulaciones y elegí a quién incorporar. Sin comisión por turno.",
+  h1: "Encontrá personal gastronómico para cubrir tus turnos",
+  bajada: "Accedé a trabajadores de distintos perfiles gastronómicos y gestioná tus búsquedas desde una sola plataforma.",
   preguntas: [
+    PREGUNTA_YA_FUNCIONA,
     {
-      pregunta: "¿Cuánto tarda en llegar alguien?",
+      pregunta: "¿Cuánto tarda en llegar una postulación?",
       respuesta:
-        "Depende del puesto, la zona y el horario. El aviso les llega enseguida a quienes trabajan en ese puesto cerca de tu local.",
+        "Depende del puesto, la ubicación y el horario del turno. Una vez publicada, la búsqueda se notifica a los trabajadores compatibles que se encuentran en la zona.",
     },
     {
-      pregunta: "¿Cómo le pago a quien trabaja?",
-      respuesta: "Directo, como acuerden. Oído no cobra comisión por turno ni pasa la plata por el medio.",
+      pregunta: "¿Cómo se realiza el pago?",
+      respuesta:
+        "El establecimiento acuerda las condiciones y paga directamente al trabajador. Oído no cobra comisión por turno ni procesa ese pago.",
     },
     {
-      pregunta: "¿Qué pasa si no viene?",
-      respuesta: "Lo marcás como ausente y elegís a otra persona de las que se postularon.",
+      pregunta: "¿Qué sucede si el trabajador seleccionado no se presenta?",
+      respuesta:
+        "Podés registrar la ausencia y seleccionar a otra persona entre quienes se hayan postulado, sin necesidad de crear una nueva publicación.",
     },
-    { pregunta: "¿Qué puestos puedo pedir?", respuesta: "Veinte: de salón, barra, cocina, eventos y limpieza." },
+    {
+      pregunta: "¿Qué perfiles puedo contratar?",
+      respuesta: "Oído contempla 20 perfiles de salón, barra, cocina, eventos y limpieza.",
+    },
   ],
-  principal: { label: "Crear la cuenta de mi local", href: ALTA_LOCAL },
+  principal: { label: "Crear cuenta para mi local", href: ALTA_LOCAL },
 };
 
 export const PARA_TRABAJAR: PaginaPublica = {
   ruta: "/para-trabajar",
   nombre: "Para trabajar",
-  titulo: "Oído para trabajar: turnos en gastronomía cerca tuyo",
+  titulo: "Turnos de trabajo gastronómico cerca de tu zona | Oído",
   descripcion:
-    "Turnos de mozo, bartender, cocinero, bachero y más en locales de tu zona. Te postulás desde el celular y el local te paga directo. Gratis.",
-  h1: "Turnos de gastronomía cerca tuyo",
-  bajada: "Si trabajás en gastronomía, en Oído te llegan los turnos de los locales de tu zona.",
+    "Trabajo en gastronomía: mozos, bartenders, cocineros, bacheros y más. Creá tu perfil, postulate desde el celular y cobrá directo del establecimiento. Gratis.",
+  h1: "Encontrá oportunidades de trabajo en gastronomía",
+  bajada: "Conocé los turnos disponibles en establecimientos de tu zona y postulate según tu experiencia y disponibilidad.",
   preguntas: [
-    { pregunta: "¿Cuánto cuesta?", respuesta: "Nada. Para trabajar, Oído es gratis." },
     {
-      pregunta: "¿Cómo me anoto?",
-      respuesta: "Te creás la cuenta, armás tu perfil y tildás tus puestos y tu zona.",
+      pregunta: "¿Cuánto cuesta usar Oído?",
+      respuesta: "Nada. El registro y el uso de la plataforma para trabajadores son gratuitos.",
     },
-    { pregunta: "¿Quién me paga?", respuesta: "El local, directo, como acuerden." },
-    { pregunta: "¿Puedo sumar o sacar puestos?", respuesta: "Sí, cuando quieras, desde tu perfil." },
+    {
+      pregunta: "¿Cómo empiezo?",
+      respuesta: "Creá tu cuenta, completá tu perfil profesional e indicá los puestos y la zona en la que buscás trabajar.",
+    },
+    {
+      pregunta: "¿Quién realiza el pago?",
+      respuesta: "El establecimiento que te contrata. Las condiciones se acuerdan directamente entre ambas partes.",
+    },
+    {
+      pregunta: "¿Puedo modificar los puestos de mi perfil?",
+      respuesta: "Sí. Podés actualizar los puestos y la zona de trabajo desde tu perfil cuando lo necesites.",
+    },
   ],
-  principal: { label: "Quiero trabajar", href: ALTA_TRABAJO },
+  principal: { label: "Crear mi perfil profesional", href: ALTA_TRABAJO },
 };
 
 export const PRECIOS: PaginaPublica = {
   ruta: "/precios",
   nombre: "Precios",
-  titulo: "Precios de Oído para locales gastronómicos",
+  titulo: "Precios y planes de Oído para locales gastronómicos",
   descripcion:
-    "Oído no cobra comisión por turno y es gratis para quienes trabajan. Los planes para locales se anuncian pronto: creá la cuenta y te avisamos.",
-  h1: "Planes para tu local",
-  bajada: "Los planes para locales se anuncian pronto.",
+    "Cómo funcionan los precios de Oído: gratis para trabajadores y sin comisión por turno. Los planes para establecimientos se anuncian próximamente.",
+  h1: "Planes y precios de Oído",
+  bajada: "Un modelo pensado para conectar establecimientos gastronómicos con trabajadores, sin cobrar comisión por cada turno.",
   preguntas: [
-    { pregunta: "¿Oído cobra comisión por turno?", respuesta: "No." },
-    { pregunta: "¿Cuánto cuesta para trabajar?", respuesta: "Nada." },
     {
-      pregunta: "¿Cuándo se anuncian los planes?",
-      respuesta: "Pronto. Si creás la cuenta de tu local, te avisamos.",
+      pregunta: "¿Oído cobra comisión por cada turno?",
+      respuesta: "No. Oído no cobra comisión por contratación ni interviene en el pago entre las partes.",
+    },
+    {
+      pregunta: "¿Tiene costo para los trabajadores?",
+      respuesta: "No. El uso de la plataforma para trabajadores es gratuito.",
+    },
+    {
+      pregunta: "¿Cuándo estarán disponibles los planes para establecimientos?",
+      respuesta: "Los planes se comunicarán próximamente. Podés registrar tu establecimiento para recibir novedades.",
     },
   ],
-  principal: { label: "Crear la cuenta de mi local", href: ALTA_LOCAL },
+  principal: { label: "Registrar mi establecimiento", href: ALTA_LOCAL },
 };
 
 export const BUENOS_AIRES: PaginaPublica = {
@@ -136,16 +165,20 @@ export const BUENOS_AIRES: PaginaPublica = {
   nombre: "Buenos Aires",
   titulo: "Personal gastronómico en Buenos Aires (CABA) | Oído",
   descripcion:
-    "Mozos, bartenders, cocineros, bacheros y más para locales de la Ciudad de Buenos Aires. Publicá un turno en Oído y elegí entre quienes están cerca.",
-  h1: "Personal gastronómico en la Ciudad de Buenos Aires",
-  bajada: "Oído funciona en la Ciudad de Buenos Aires y abre barrio por barrio.",
+    "Mozos, bartenders, cocineros, bacheros y más para establecimientos de la Ciudad de Buenos Aires. Publicá turnos y recibí postulaciones de tu zona.",
+  h1: "Personal gastronómico en Buenos Aires",
+  bajada:
+    "Oído conecta establecimientos y trabajadores gastronómicos en la Ciudad de Buenos Aires, con una expansión progresiva por barrios.",
   preguntas: [
     {
-      pregunta: "¿En qué barrios funciona?",
+      pregunta: "¿En qué barrios está disponible Oído?",
       respuesta:
-        "Abrimos barrio por barrio, cuando se anota suficiente gente para cubrir los turnos. El aviso les llega primero a quienes están más cerca del local.",
+        "La apertura se realiza progresivamente por barrios, según la disponibilidad de trabajadores y establecimientos registrados. Podés crear tu cuenta para conocer las novedades de tu zona.",
     },
-    { pregunta: "¿Funciona fuera de CABA?", respuesta: "Todavía no." },
+    {
+      pregunta: "¿Oído funciona fuera de CABA?",
+      respuesta: "Por el momento, la operación está concentrada en la Ciudad de Buenos Aires.",
+    },
   ],
   principal: { label: "Necesito personal", href: ALTA_LOCAL },
   secundario: { label: "Quiero trabajar", href: ALTA_TRABAJO },
@@ -154,13 +187,13 @@ export const BUENOS_AIRES: PaginaPublica = {
 export const PUESTOS_LISTA: PaginaPublica = {
   ruta: "/puestos",
   nombre: "Puestos",
-  titulo: "Puestos de gastronomía que podés pedir en Oído",
+  titulo: "Perfiles y puestos gastronómicos disponibles en Oído",
   descripcion:
-    "Mozo, bartender, cocinero, bachero, barista, parrillero, pizzero y más: los 20 puestos gastronómicos que un local puede pedir en Oído.",
-  h1: "Puestos de gastronomía",
-  bajada: "Los veinte puestos que un local puede pedir en Oído.",
+    "Conocé los 20 perfiles gastronómicos disponibles en Oído: salón, barra, cocina, eventos y limpieza. Encontrá el personal que necesita tu establecimiento.",
+  h1: "Perfiles gastronómicos disponibles",
+  bajada: "Conocé los perfiles profesionales que podés buscar para cubrir las necesidades de tu establecimiento.",
   preguntas: [],
-  principal: { label: "Crear la cuenta de mi local", href: ALTA_LOCAL },
+  principal: { label: "Crear cuenta para mi local", href: ALTA_LOCAL },
   secundario: { label: "Quiero trabajar", href: ALTA_TRABAJO },
 };
 
@@ -176,7 +209,7 @@ export const PAGINAS_FIJAS: PaginaPublica[] = [
 
 // ── Puestos ──────────────────────────────────────────────────────────────
 
-export type Grupo = "Salón" | "Barra" | "Cocina" | "Otros";
+export type Grupo = "Salón" | "Barra" | "Cocina" | "Otros servicios";
 
 type DatosPuesto = {
   slug: string;
@@ -188,56 +221,68 @@ type DatosPuesto = {
   pedir: string;
   /** «trabajás de mozo», «trabajás en eventos». */
   trabajas: string;
+  /** Lo que busca el local, en plural donde suena natural: «mozos», «personal de eventos». */
+  buscar: string;
   queHace: string;
   grupo: Grupo;
 };
 
 const DATOS: Record<WorkerSkill, DatosPuesto> = {
-  mozo: { slug: "mozo", nombre: "Mozo", etiqueta: "Mozo/a", pedir: "un mozo", trabajas: "de mozo", grupo: "Salón", queHace: "Atiende las mesas: toma el pedido, lleva los platos y cobra." },
-  runner: { slug: "runner", nombre: "Runner", etiqueta: "Runner", pedir: "un runner", trabajas: "de runner", grupo: "Salón", queHace: "Lleva los platos de la cocina a la mesa y ayuda al salón en los picos." },
-  personal_salon: { slug: "personal-de-salon", nombre: "Personal de salón", etiqueta: "Personal de salón", pedir: "personal de salón", trabajas: "en el salón", grupo: "Salón", queHace: "Prepara y ordena el salón, repone y da una mano donde haga falta." },
-  encargado_salon: { slug: "encargado-de-salon", nombre: "Encargado de salón", etiqueta: "Encargado/a de salón", pedir: "un encargado de salón", trabajas: "de encargado de salón", grupo: "Salón", queHace: "Organiza el salón en el turno: reparte las mesas, resuelve y coordina con la cocina." },
-  recepcionista: { slug: "recepcionista", nombre: "Recepcionista", etiqueta: "Recepcionista", pedir: "un recepcionista", trabajas: "de recepcionista", grupo: "Salón", queHace: "Recibe a la gente, maneja las reservas y la espera." },
-  cajero: { slug: "cajero", nombre: "Cajero", etiqueta: "Cajero/a", pedir: "un cajero", trabajas: "de cajero", grupo: "Salón", queHace: "Cobra en caja, abre y cierra la caja del turno." },
-  bartender: { slug: "bartender", nombre: "Bartender", etiqueta: "Bartender", pedir: "un bartender", trabajas: "de bartender", grupo: "Barra", queHace: "Arma tragos y atiende la barra." },
-  ayudante_barra: { slug: "ayudante-de-barra", nombre: "Ayudante de barra", etiqueta: "Ayudante de barra", pedir: "un ayudante de barra", trabajas: "de ayudante de barra", grupo: "Barra", queHace: "Repone hielo, vasos y botellas, y deja la barra lista para que no se corte el servicio." },
-  barista: { slug: "barista", nombre: "Barista", etiqueta: "Barista", pedir: "un barista", trabajas: "de barista", grupo: "Barra", queHace: "Prepara el café y las bebidas de la cafetería." },
-  sommelier: { slug: "sommelier", nombre: "Sommelier", etiqueta: "Sommelier", pedir: "un sommelier", trabajas: "de sommelier", grupo: "Barra", queHace: "Recomienda y sirve los vinos, y cuida la carta y la bodega en el servicio." },
-  cocinero: { slug: "cocinero", nombre: "Cocinero", etiqueta: "Cocinero/a", pedir: "un cocinero", trabajas: "de cocinero", grupo: "Cocina", queHace: "Cocina en su partida y saca los platos del servicio." },
-  ayudante_cocina: { slug: "ayudante-de-cocina", nombre: "Ayudante de cocina", etiqueta: "Ayudante de cocina", pedir: "un ayudante de cocina", trabajas: "de ayudante de cocina", grupo: "Cocina", queHace: "Hace la mise en place y ayuda a la cocina en el servicio." },
-  parrillero: { slug: "parrillero", nombre: "Parrillero", etiqueta: "Parrillero/a", pedir: "un parrillero", trabajas: "de parrillero", grupo: "Cocina", queHace: "Maneja la parrilla: el fuego, los cortes y los puntos." },
-  pizzero: { slug: "pizzero", nombre: "Pizzero", etiqueta: "Pizzero/a", pedir: "un pizzero", trabajas: "de pizzero", grupo: "Cocina", queHace: "Arma y hornea las pizzas, y maneja el horno." },
-  pastelero: { slug: "pastelero", nombre: "Pastelero", etiqueta: "Pastelero/a", pedir: "un pastelero", trabajas: "de pastelero", grupo: "Cocina", queHace: "Hace postres, tortas y la pastelería del local." },
-  panadero: { slug: "panadero", nombre: "Panadero", etiqueta: "Panadero/a", pedir: "un panadero", trabajas: "de panadero", grupo: "Cocina", queHace: "Hace el pan y las facturas, muchas veces de madrugada." },
-  sushiman: { slug: "sushiman", nombre: "Sushiman", etiqueta: "Sushiman", pedir: "un sushiman", trabajas: "de sushiman", grupo: "Cocina", queHace: "Prepara sushi y piezas de cocina japonesa en la barra." },
-  bachero: { slug: "bachero", nombre: "Bachero", etiqueta: "Bachero/a", pedir: "un bachero", trabajas: "de bachero", grupo: "Cocina", queHace: "Lava la vajilla y las ollas, y mantiene la bacha al día en el servicio." },
-  personal_eventos: { slug: "personal-de-eventos", nombre: "Personal de eventos", etiqueta: "Personal de eventos", pedir: "personal para eventos", trabajas: "en eventos", grupo: "Otros", queHace: "Trabaja en casamientos, fiestas y eventos: servicio, armado y desarmado." },
-  maestranza: { slug: "maestranza-y-limpieza", nombre: "Maestranza y limpieza", etiqueta: "Maestranza y limpieza", pedir: "personal de maestranza y limpieza", trabajas: "en maestranza y limpieza", grupo: "Otros", queHace: "Limpia y ordena el local, antes de abrir o después del cierre." },
+  mozo: { slug: "mozo", nombre: "Mozo", etiqueta: "Mozo/a", pedir: "un mozo", trabajas: "de mozo", buscar: "mozos", grupo: "Salón", queHace: "Atiende a los clientes, toma pedidos, sirve platos y gestiona el servicio de mesa." },
+  runner: { slug: "runner", nombre: "Runner", etiqueta: "Runner", pedir: "un runner", trabajas: "de runner", buscar: "runners", grupo: "Salón", queHace: "Traslada platos entre cocina y salón y colabora con el equipo durante el servicio." },
+  personal_salon: { slug: "personal-de-salon", nombre: "Personal de salón", etiqueta: "Personal de salón", pedir: "personal de salón", trabajas: "en el salón", buscar: "personal de salón", grupo: "Salón", queHace: "Prepara y mantiene el salón, organiza las mesas y colabora con las tareas operativas." },
+  encargado_salon: { slug: "encargado-de-salon", nombre: "Encargado de salón", etiqueta: "Encargado/a de salón", pedir: "un encargado de salón", trabajas: "de encargado de salón", buscar: "encargados de salón", grupo: "Salón", queHace: "Coordina al equipo, distribuye las tareas y supervisa el funcionamiento del servicio." },
+  recepcionista: { slug: "recepcionista", nombre: "Recepcionista", etiqueta: "Recepcionista", pedir: "un recepcionista", trabajas: "de recepcionista", buscar: "recepcionistas", grupo: "Salón", queHace: "Recibe a los clientes, gestiona reservas y organiza la asignación de mesas." },
+  cajero: { slug: "cajero", nombre: "Cajero", etiqueta: "Cajero/a", pedir: "un cajero", trabajas: "de cajero", buscar: "cajeros", grupo: "Salón", queHace: "Gestiona los cobros y las operaciones de caja durante el turno." },
+  bartender: { slug: "bartender", nombre: "Bartender", etiqueta: "Bartender", pedir: "un bartender", trabajas: "de bartender", buscar: "bartenders", grupo: "Barra", queHace: "Prepara cócteles y bebidas, y gestiona el servicio de barra." },
+  ayudante_barra: { slug: "ayudante-de-barra", nombre: "Ayudante de barra", etiqueta: "Ayudante de barra", pedir: "un ayudante de barra", trabajas: "de ayudante de barra", buscar: "ayudantes de barra", grupo: "Barra", queHace: "Asiste en la preparación, reposición de insumos y organización de la barra." },
+  barista: { slug: "barista", nombre: "Barista", etiqueta: "Barista", pedir: "un barista", trabajas: "de barista", buscar: "baristas", grupo: "Barra", queHace: "Prepara café y otras bebidas siguiendo los estándares del establecimiento." },
+  sommelier: { slug: "sommelier", nombre: "Sommelier", etiqueta: "Sommelier", pedir: "un sommelier", trabajas: "de sommelier", buscar: "sommeliers", grupo: "Barra", queHace: "Asesora sobre vinos, realiza recomendaciones y participa en el servicio de bebidas." },
+  cocinero: { slug: "cocinero", nombre: "Cocinero", etiqueta: "Cocinero/a", pedir: "un cocinero", trabajas: "de cocinero", buscar: "cocineros", grupo: "Cocina", queHace: "Elabora preparaciones en su partida y participa en la ejecución del servicio." },
+  ayudante_cocina: { slug: "ayudante-de-cocina", nombre: "Ayudante de cocina", etiqueta: "Ayudante de cocina", pedir: "un ayudante de cocina", trabajas: "de ayudante de cocina", buscar: "ayudantes de cocina", grupo: "Cocina", queHace: "Colabora en la mise en place, preparación de ingredientes y tareas de cocina." },
+  parrillero: { slug: "parrillero", nombre: "Parrillero", etiqueta: "Parrillero/a", pedir: "un parrillero", trabajas: "de parrillero", buscar: "parrilleros", grupo: "Cocina", queHace: "Gestiona la parrilla, controla el fuego y prepara carnes según los puntos de cocción requeridos." },
+  pizzero: { slug: "pizzero", nombre: "Pizzero", etiqueta: "Pizzero/a", pedir: "un pizzero", trabajas: "de pizzero", buscar: "pizzeros", grupo: "Cocina", queHace: "Prepara y hornea pizzas, y gestiona las tareas propias del puesto." },
+  pastelero: { slug: "pastelero", nombre: "Pastelero", etiqueta: "Pastelero/a", pedir: "un pastelero", trabajas: "de pastelero", buscar: "pasteleros", grupo: "Cocina", queHace: "Elabora postres, tortas y productos de pastelería." },
+  panadero: { slug: "panadero", nombre: "Panadero", etiqueta: "Panadero/a", pedir: "un panadero", trabajas: "de panadero", buscar: "panaderos", grupo: "Cocina", queHace: "Prepara panificados y productos de panadería para el establecimiento." },
+  sushiman: { slug: "sushiman", nombre: "Sushiman", etiqueta: "Sushiman", pedir: "un sushiman", trabajas: "de sushiman", buscar: "sushiman", grupo: "Cocina", queHace: "Elabora sushi y otras preparaciones de cocina japonesa." },
+  bachero: { slug: "bachero", nombre: "Bachero", etiqueta: "Bachero/a", pedir: "un bachero", trabajas: "de bachero", buscar: "bacheros", grupo: "Cocina", queHace: "Gestiona el lavado de vajilla, utensilios y equipamiento de cocina, manteniendo el área de trabajo organizada." },
+  personal_eventos: { slug: "personal-de-eventos", nombre: "Personal de eventos", etiqueta: "Personal de eventos", pedir: "personal para eventos", trabajas: "en eventos", buscar: "personal de eventos", grupo: "Otros servicios", queHace: "Participa en tareas de servicio, montaje y desmontaje en eventos y celebraciones." },
+  maestranza: { slug: "maestranza-y-limpieza", nombre: "Maestranza y limpieza", etiqueta: "Maestranza y limpieza", pedir: "personal de maestranza y limpieza", trabajas: "en maestranza y limpieza", buscar: "personal de maestranza y limpieza", grupo: "Otros servicios", queHace: "Realiza tareas de limpieza, higiene y mantenimiento de los espacios del establecimiento." },
 };
 
 export type PuestoPublico = DatosPuesto & { skill: WorkerSkill; pagina: PaginaPublica };
 
 function paginaDePuesto(skill: WorkerSkill, d: DatosPuesto): PaginaPublica {
-  const base = `${d.nombre} para tu local, cuando lo necesitás`;
+  const Buscar = d.buscar.charAt(0).toUpperCase() + d.buscar.slice(1);
+  const base = `${Buscar} para tu local gastronómico`;
   const conMarca = `${base} | Oído`;
   return {
     ruta: `/puestos/${d.slug}`,
     nombre: d.nombre,
     // Google corta cerca de los 60 caracteres: la marca va sólo si entra.
     titulo: conMarca.length <= 60 ? conMarca : base,
-    descripcion: `¿Necesitás ${d.pedir} para hoy o para un evento? Publicá el turno en Oído y elegí entre quienes están cerca de tu local. Sin comisión.`,
-    h1: `${d.nombre} para tu local`,
+    descripcion: `¿Necesitás ${d.pedir} para un turno o evento? Publicá tu búsqueda en Oído y recibí postulaciones de tu zona. Sin comisión por turno.`,
+    h1: `Buscá ${d.buscar} para tu establecimiento`,
     bajada: d.queHace,
     preguntas: [
       {
-        pregunta: `¿Cómo pido ${d.pedir} para hoy?`,
-        respuesta: `Publicás el turno en Oído con el puesto, el horario y el pago. Les llega a quienes trabajan ${d.trabajas} cerca de tu local, se postulan y elegís a quién sumar.`,
+        pregunta: `¿Cómo puedo contratar ${d.pedir} para un turno?`,
+        respuesta:
+          "Publicá la búsqueda con la fecha, el horario y las condiciones. Recibirás postulaciones de trabajadores de tu zona para seleccionar al profesional que necesites.",
       },
-      { pregunta: "¿Cómo le pago?", respuesta: "Directo, como acuerden. Oído no cobra comisión por turno." },
+      {
+        pregunta: "¿Cómo se realiza el pago?",
+        respuesta: "El establecimiento acuerda las condiciones y paga directamente al trabajador. Oído no cobra comisión por turno.",
+      },
     ],
-    principal: { label: `Pedir ${d.pedir}`, href: ALTA_LOCAL },
-    secundario: { label: "Quiero trabajar", href: ALTA_TRABAJO },
+    principal: { label: `Buscar ${d.buscar}`, href: ALTA_LOCAL },
+    secundario: { label: "Crear mi perfil", href: ALTA_TRABAJO },
   };
+}
+
+/** «de mozo» → «como mozo»; «en eventos» queda igual. Para «Si trabajás …». */
+export function comoTrabajas(p: { trabajas: string }): string {
+  return p.trabajas.replace(/^de /, "como ");
 }
 
 /** Los 20 puestos, en el orden de la app (`WORKER_SKILLS`). */
@@ -247,7 +292,7 @@ export const PUESTOS_PUBLICOS: PuestoPublico[] = WORKER_SKILLS.map((skill) => ({
   pagina: paginaDePuesto(skill, DATOS[skill]),
 }));
 
-export const GRUPOS: Grupo[] = ["Salón", "Barra", "Cocina", "Otros"];
+export const GRUPOS: Grupo[] = ["Salón", "Barra", "Cocina", "Otros servicios"];
 
 export function puestoPorSlug(slug: string): PuestoPublico | undefined {
   return PUESTOS_PUBLICOS.find((p) => p.slug === slug);
@@ -281,6 +326,26 @@ export function migas(siteUrl: string, pasos: { nombre: string; ruta: string }[]
       name: p.nombre,
       item: `${siteUrl}${p.ruta === "/" ? "" : p.ruta}`,
     })),
+  };
+}
+
+/**
+ * `Service` de la página de un puesto: qué se puede pedir, quién lo ofrece y
+ * dónde (2026-12-15). Oído va como proveedor de la plataforma, atado por `@id`
+ * a la `Organization` de la portada; sin precios. No es `JobPosting`: eso es
+ * sólo para un turno real y abierto (`jobPostingDe`, en `/turno/[id]`).
+ */
+export function servicioDePuesto(p: PuestoPublico): Record<string, unknown> {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Service",
+    name: p.pagina.h1,
+    serviceType: p.nombre,
+    description: p.pagina.descripcion,
+    url: `${SITE_URL}${p.pagina.ruta}`,
+    provider: { "@type": "Organization", "@id": ORGANIZACION_ID, name: "Oído", url: SITE_URL },
+    areaServed: { "@type": "City", name: "Ciudad Autónoma de Buenos Aires" },
+    audience: { "@type": "BusinessAudience", name: "Locales gastronómicos" },
   };
 }
 

@@ -9,18 +9,26 @@ export default function PreciosPage() {
     <PaginaPublica pagina={PRECIOS}>
       <Seccion>
         <p>
-          Lo que ya está definido: Oído no cobra comisión por turno, y a quien trabaja le pagás directo, como
-          acuerden.
+          Oído propone un modelo de acceso gratuito para trabajadores y planes de suscripción para establecimientos
+          gastronómicos.
         </p>
-        <ul className="list-disc space-y-2 pl-5 marker:text-ink-soft">
-          <li>
-            <strong className="font-semibold text-ink">Para trabajar, Oído es gratis.</strong>
-          </li>
-          <li>
-            <strong className="font-semibold text-ink">Para locales:</strong> creá la cuenta de tu local y te
-            avisamos cuando abran los planes.
-          </li>
-        </ul>
+        <p>
+          La contratación y el pago de cada turno se realizan directamente entre el establecimiento y el trabajador,
+          sin comisiones de Oído.
+        </p>
+      </Seccion>
+      <Seccion titulo="Para trabajadores">
+        <p>
+          <strong className="font-semibold text-ink">Acceso gratuito.</strong> Crear un perfil, consultar
+          oportunidades y postularse a turnos no tiene costo.
+        </p>
+      </Seccion>
+      <Seccion titulo="Para establecimientos">
+        <p>
+          <strong className="font-semibold text-ink">Planes próximamente disponibles.</strong> Los planes comerciales
+          para establecimientos se anunciarán próximamente.
+        </p>
+        <p>Podés crear tu cuenta para recibir información sobre su lanzamiento.</p>
       </Seccion>
     </PaginaPublica>
   );
