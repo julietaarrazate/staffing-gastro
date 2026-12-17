@@ -271,7 +271,15 @@ test("el Mapa muestra sólo los turnos que quedan cerca de donde estoy", async (
   await expect(page.getByText("Bar Córdoba")).toHaveCount(0);
 });
 
+/** El permiso de avisos del navegador, fijo para la prueba. */
+async function permisoDeAvisos(page: Page, permiso: NotificationPermission) {
+  await page.addInitScript((valor) => {
+    Object.defineProperty(Notification, "permission", { configurable: true, get: () => valor });
+  }, permiso);
+}
+
 test("Inicio vacío porque no hay turnos en la zona: lo dice y manda a Buscar", async ({ page }) => {
+  await permisoDeAvisos(page, "granted");
   await setup(page, []);
 
   await page.goto("/feed");
@@ -283,6 +291,50 @@ test("Inicio vacío porque no hay turnos en la zona: lo dice y manda a Buscar", 
 
   await page.getByRole("button", { name: "Ver todos en Buscar" }).click();
   await expect(page).toHaveURL(/\/buscar$/);
+});
+
+test("Inicio vacío sin avisos activos: no promete avisar y ofrece activarlos", async ({ page }) => {
+  await permisoDeAvisos(page, "default");
+  await setup(page, []);
+
+  await page.goto("/feed");
+
+  await expect(page.getByText("Todavía no hay turnos cerca de tu zona")).toBeVisible();
+  await expect(page.getByText(/Activá los avisos y te escribimos cuando salga uno/)).toBeVisible();
+  await expect(page.getByText("Aparecen en tiempo real y te avisamos cuando salga uno.")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Activar avisos" })).toBeVisible();
+});
+
+test("Inicio vacío con un cartel arriba y sin avisos activos: el único botón es activarlos", async ({ page }) => {
+  await permisoDeAvisos(page, "default");
+  await setup(page, []);
+  // Falta verificar la identidad: el cartel se lleva el acento de la pantalla.
+  await page.route("**/api/v1/workers/me/profile", (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ ...PROFILE, verificacion_requerida: true, identidad_verificada: false, verificacion_en_revision: false }),
+    })
+  );
+
+  await page.goto("/feed");
+
+  await expect(page.getByTestId("falta-verificar-inicio")).toBeVisible();
+  await expect(page.getByText(/Activá los avisos y te escribimos cuando salga uno/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Activar avisos" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ver todos en Buscar" })).toHaveCount(0);
+});
+
+test("Inicio vacío con los avisos bloqueados: no promete avisar ni ofrece un botón que no anda", async ({ page }) => {
+  await permisoDeAvisos(page, "denied");
+  await setup(page, []);
+
+  await page.goto("/feed");
+
+  await expect(page.getByText("Todavía no hay turnos cerca de tu zona")).toBeVisible();
+  await expect(page.getByText(/te avisamos cuando salga uno|te escribimos cuando salga uno/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Activar avisos" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Actualizar" })).toBeVisible();
 });
 
 test("Inicio vacío porque ya vio todo: queda el texto de siempre y también ofrece Buscar", async ({ page }) => {

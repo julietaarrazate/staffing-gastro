@@ -244,3 +244,43 @@ test.describe("la bienvenida del comercio con el perfil ya creado", () => {
     });
   });
 });
+
+// Auditoría 2026-12-16 (P3): con la verificación obligatoria, el Inicio dice
+// que sin la identidad verificada un comercio no puede elegirte. Se va cuando
+// se verifica o mientras el equipo revisa lo que mandó.
+test("Inicio con la verificación obligatoria y sin verificar: un cartel lleva a verificar", async ({ page }) => {
+  await injectSession(page);
+  await base(page, "worker");
+  const perfil = (extra: Record<string, unknown>) =>
+    page.route("**/api/v1/workers/me/profile", (r) =>
+      r.fulfill(json(200, { ...PERFIL_TRABAJADOR, skills: ["mozo"], verificacion_requerida: true, ...extra })),
+    );
+
+  await perfil({ identidad_verificada: false, verificacion_en_revision: false });
+  await page.goto("/feed");
+  const cartel = page.getByTestId("falta-verificar-inicio");
+  await expect(cartel).toBeVisible();
+  await expect(cartel.getByRole("link", { name: "Verificar mi identidad" })).toHaveAttribute("href", "/profile");
+  await expect(page.getByTestId("perfil-faltante")).toHaveCount(0);
+
+  await perfil({ identidad_verificada: false, verificacion_en_revision: true });
+  await page.goto("/feed");
+  await expect(page.getByText(/No hay más turnos|Todavía no hay turnos/)).toBeVisible();
+  await expect(page.getByTestId("falta-verificar-inicio")).toHaveCount(0);
+
+  await perfil({ identidad_verificada: true, verificacion_en_revision: false });
+  await page.goto("/feed");
+  await expect(page.getByText(/No hay más turnos|Todavía no hay turnos/)).toBeVisible();
+  await expect(page.getByTestId("falta-verificar-inicio")).toHaveCount(0);
+});
+
+test("Inicio sin la verificación obligatoria: no hay cartel de verificar", async ({ page }) => {
+  await injectSession(page);
+  await base(page, "worker");
+  await page.route("**/api/v1/workers/me/profile", (r) =>
+    r.fulfill(json(200, { ...PERFIL_TRABAJADOR, skills: ["mozo"], verificacion_requerida: false, identidad_verificada: false })),
+  );
+  await page.goto("/feed");
+  await expect(page.getByText(/No hay más turnos|Todavía no hay turnos/)).toBeVisible();
+  await expect(page.getByTestId("falta-verificar-inicio")).toHaveCount(0);
+});
