@@ -16,9 +16,13 @@ import { INSTALAR_SCRIPT } from "@/lib/instalar-script";
 // dice qué es Oído y para quién, en una línea. «Conecta» y «elegís»: Oído es
 // el nexo, el comercio elige (no es agencia ni empleador). `absolute` para que
 // no se le sume el « — Oído» de la plantilla del layout.
-const TITULO = "Oído: pedí un mozo, bartender o cocinero online";
+//
+// 2026-12-17 (auditoría de SEO y GEO): el título nombra la búsqueda de los dos
+// públicos y dónde («CABA»); la descripción entra en los ~155 caracteres que
+// muestra Google (antes tenía 213 y se cortaba).
+const TITULO = "Oído: personal gastronómico y trabajo por turno en CABA";
 const DESCRIPCION =
-  "Oído es una plataforma argentina que conecta locales gastronómicos con mozos, bartenders, cocineros, bacheros y baristas. Publicás un turno y elegís a quién sumar. Abrimos barrio por barrio en la Ciudad de Buenos Aires.";
+  "Oído conecta locales gastronómicos de CABA con mozos, bartenders, cocineros y más para cubrir turnos. Gratis para quien trabaja y sin comisión por turno.";
 
 export const metadata: Metadata = {
   title: { absolute: TITULO },

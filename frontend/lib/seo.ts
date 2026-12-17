@@ -74,10 +74,14 @@ export function jsonLd(datos: unknown): string {
 
 /** Cómo se presenta Oído a buscadores y asistentes. Oído es un nexo
  *  tecnológico entre comercios y trabajadores: ni agencia de empleo ni
- *  empleador (mismo texto que `public/llms.txt`). */
+ *  empleador (el mismo que `llms.txt`, `lib/llms.ts`). */
 const DESCRIPCION_OIDO =
   "Oído es una plataforma que conecta comercios gastronómicos con trabajadores para cubrir turnos en el día. " +
   "Es un nexo tecnológico: no es una agencia de empleo ni el empleador, cada turno lo acuerdan el comercio y la persona.";
+
+/** «oído» también es el órgano: con estos nombres (el de las redes y el del
+ *  dominio) un buscador distingue la marca (2026-12-17). */
+export const NOMBRES_ALTERNATIVOS = ["Oído app", "oidoapp", "oido.com.ar"];
 
 /** El nombre fijo de la `Organization` de Oído: con él, los datos de otras
  *  páginas (el `Service` de cada puesto) apuntan a la de la portada. */
@@ -91,6 +95,7 @@ export function organizacionOido(): Record<string, unknown> {
     "@type": "Organization",
     "@id": ORGANIZACION_ID,
     name: "Oído",
+    alternateName: NOMBRES_ALTERNATIVOS,
     url: SITE_URL,
     logo: `${SITE_URL}/icon-512.png`,
     description: DESCRIPCION_OIDO,
@@ -109,6 +114,7 @@ export function sitioWebOido(): Record<string, unknown> {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: "Oído",
+    alternateName: NOMBRES_ALTERNATIVOS,
     url: SITE_URL,
     inLanguage: "es-AR",
     description: DESCRIPCION_OIDO,

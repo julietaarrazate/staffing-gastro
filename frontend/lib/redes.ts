@@ -2,7 +2,7 @@
  * Las cuentas oficiales de Oído, todas «oidoapp». Una sola lista para los
  * datos estructurados (`sameAs` en `lib/seo.ts`) y para los íconos del pie
  * de la portada (`components/landing/LandingFooter.tsx`). Si se suma una
- * red, va acá; `llms.txt` se actualiza a mano.
+ * red, va acá (también sale en `llms.txt`, que se arma solo: `lib/llms.ts`).
  */
 export type Red = { nombre: "Instagram" | "TikTok" | "X" | "LinkedIn"; url: string };
 

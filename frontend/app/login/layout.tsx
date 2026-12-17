@@ -8,6 +8,9 @@ export const metadata: Metadata = {
   description:
     "Ingresá a Oído para ver tus turnos, postulaciones y mensajes.",
   alternates: { canonical: "/login" },
+  // No responde ninguna búsqueda (auditoría de SEO, 2026-12-17): fuera del
+  // índice y del mapa del sitio; `follow` deja que se sigan sus enlaces.
+  robots: { index: false, follow: true },
 };
 
 export default function Layout({ children }: { children: ReactNode }) {

@@ -28,6 +28,8 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
+- SEO y GEO de las páginas públicas (puestos, llms.txt, mapa del sitio) · rama `claude/charming-shannon-h6z2pv` · PR en borrador
+
 - (Nada abierto.)
 
 ---
@@ -187,8 +189,10 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
      comercio con «Ver más» (el tope era 50; la API no da total), Candidatos
      sin foto con `SinFoto`, toast de error con tokens, `/admin/metricas` ya no
      desbordaba (quedó con test). `ShiftCard` no se tocó: solo la usa la landing.
-  3. Etapa 6 (SEO y GEO): base técnica hecha el 2026-11-26; falta el
-     contenido y lo de Julieta (tablero, «Etapa 6: SEO y GEO»).
+  3. Etapa 6 (SEO y GEO): base técnica hecha el 2026-11-26; contenido
+     propio por puesto, `llms.txt` generado y mapa del sitio limpio el
+     2026-12-17 ([historial](./historial/2026-12-17-seo-geo-contenido-puestos.md));
+     falta lo de Julieta (tablero, «Etapa 6: SEO y GEO»).
 - 🟢 **Tanda del 2026-11-26 y 27, en producción:** orden de postulantes (#745),
   reconfirmación (#746, prendida el 27), editar turno (#747), puntualidad real
   (#749), Términos con re-aceptación (#750), textos de disponibilidad y
