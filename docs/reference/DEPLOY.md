@@ -24,7 +24,9 @@ Config declarativa en `render.yaml` (raíz del repo).
      `SEED_DEMO_DATA=true` (comercios/trabajadores/turnos de prueba, para poder
      usar la app sin registrarse).
   3. `uvicorn app.main:app --host 0.0.0.0 --port 8000`.
-- **Healthcheck:** `GET /health` (`healthCheckPath: /health`).
+- **Healthcheck:** `GET /health` (`healthCheckPath: /health`). No toca la base
+  a propósito. Para saber si la base contesta está `GET /health/db` (abajo),
+  que **no** se usa como chequeo de Render.
 
 ### Variables de entorno (Render)
 
@@ -43,8 +45,32 @@ Config declarativa en `render.yaml` (raíz del repo).
 | `GEMINI_DAILY_LIMIT_PARSE_TEXT` · `_ASISTENTE` · `_TRABAJADOR` · `_SOPORTE` | Opcionales | Topes diarios de llamadas a Gemini de toda la app (día de Argentina), uno por función para que agotar uno no apague los otros. Defaults: `PARSE_TEXT` 500 ("Describí el turno" del comercio), `ASISTENTE` 200 (asistente del comercio), `TRABAJADOR` 250 (asistente del trabajador), `SOPORTE` 50 (sugerencia del admin); suman 1000. Al llegar, esa función responde "probá en un rato". `0` = sin tope. Si el plan de Google es el gratis (250/día), bajarlos para que sumen unos 200 |
 | `EMAIL_FROM` | Manual (`sync: false`) | Default del código: `onboarding@resend.dev` — dominio de prueba de Resend, sólo entrega a la casilla dueña de la cuenta |
 
+| `PASSWORD_HASH_CONCURRENCY` · `_QUEUE` · `_MAX_WAIT_SECONDS` · `_LOGIN_RESERVE` · `_RETRY_AFTER_SECONDS` | Opcionales | Tope de hashes de contraseña a la vez ([ADR-0040](../adr/ADR-0040-alta-con-sesion-y-tope-de-hashes.md)). Sin cargar valen los de medio núcleo (Starter): `1`, `7`, `6`, `2`, `5`. **En el plan Free** van `PASSWORD_HASH_QUEUE=2` y `PASSWORD_HASH_LOGIN_RESERVE=1` (los otros tres, igual): **ya están cargadas en Render** (2026-12-17) y se borran al pasar a Starter (trámite del 2026-12-31 en [PENDIENTE_OPERATIVO.md](./PENDIENTE_OPERATIVO.md)). Son valores iniciales de laboratorio, no capacidad certificada. `_LOGIN_RESERVE` no va en `0` (deja al ingreso sin lugar asegurado). Si en Render un hash tarda más de unos 0,6 s, bajar `_QUEUE` |
+| `HEALTH_DB_TIMEOUT_SECONDS` | Opcional | Cuánto espera `/health/db` a la base antes de contestar 503. Default `5`. Con Neon dormida el primer pedido tarda más que uno normal: medirlo con la ruta publicada antes de bajarlo |
+
 > **Credenciales:** nunca en el repo ni en el chat; siempre env vars en
 > Render/Vercel. Si se filtran, revocar. Ver [SECURITY.md](./SECURITY.md).
+
+### `/health/db`: ¿contesta la base? (ADR-0040)
+
+`GET https://api.oido.com.ar/health/db` hace un `SELECT 1` con tiempo máximo
+y contesta `200 {"status":"ok","database":"ok"}` o
+`503 {"status":"unavailable","database":"unavailable"}`. El resultado se
+reusa 30 s.
+
+- **Es para un monitor externo, no para Render.** `healthCheckPath` sigue en
+  `/health`: Render lo consulta cada pocos segundos y, si mirara la base, un
+  hipo de Neon reiniciaría el servicio.
+- **Cada consulta despierta a Neon**, que en el plan gratis se suspende a los
+  5 minutos sin uso y tiene un cupo mensual de cómputo. El monitor va **cada
+  30 minutos como máximo** (estimado: unas 30 horas de cómputo al mes de las
+  100 del plan; cada 5 minutos no la dejaría dormir nunca). Si el cupo
+  aprieta, cada hora.
+- El monitor tiene que entrar por `api.oido.com.ar` (pasa por Cloudflare); la
+  dirección de Render contesta 403 a todo menos `/health`.
+- Un 503 aislado justo después de un rato sin uso puede ser Neon
+  despertando: configurar el monitor para avisar recién al segundo fallo
+  seguido.
 
 ## Frontend en Vercel (retirado el 2026-10-19)
 
@@ -150,8 +176,8 @@ Etapas y resultados en
 - **Cómo se publica:** Workers Builds conectado a GitHub, rama `main`,
   directorio `frontend`, build `npm run cf:build`, deploy `npx wrangler
   deploy`. Cada merge a `main` la vuelve a publicar sola. Las direcciones
-  por versión siguen apagadas (`preview_urls: false` en `wrangler.jsonc`);
-  las vistas previas por PR van por otro lado, ver abajo.
+  de vista previa están prendidas desde el 2026-12-15 (`preview_urls: true`
+  en `wrangler.jsonc`), ver abajo.
 - **Variables de build** (todas públicas, de texto): `NEXT_PUBLIC_API_URL`,
   `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`,
   `NEXT_PUBLIC_GOOGLE_CLIENT_ID` y `NEXT_PUBLIC_SENTRY_DSN`. Van en
@@ -185,9 +211,14 @@ devuelve `BLOCKED`).
   de vista previa sea `npx wrangler preview`. Desde wrangler 4.17x,
   `wrangler.jsonc` necesita el bloque `"previews": {}` (agregado el
   2026-12-12; sin él el armado falla con «needs a `previews` block»).
-  `preview_urls` es otra cosa: maneja las direcciones por versión
-  (`<versión>-oido-frontend…`), que Cloudflare desaconseja para probar PRs.
   Prendidas por Julieta el 2026-12-12.
+- **`preview_urls: true` en `wrangler.jsonc` (2026-12-15):** hace falta para
+  que la vista previa tenga dirección. Con `false` el armado salía bien pero
+  Workers Builds comentaba «No Preview URL was reported» en cada PR (pasó del
+  12 al 15 de diciembre). El ajuste es del Worker, no de la rama: se aplica
+  cuando se publica producción, así que recién rige después del merge a
+  `main`. También prende las direcciones por versión
+  (`<versión>-oido-frontend…`), igual de públicas y sin login.
 - **Qué anda y qué no:** la landing, los términos y cualquier
   pantalla que no pida datos al servidor. **El login no anda** (la dirección
   no está en `CORS_ORIGINS`, ni en Turnstile, ni en Google OAuth). Para
@@ -261,11 +292,13 @@ valores secretos van sólo en los paneles, nunca acá ni en el chat.
    Free da **una** regla, por IP, período de 10 s y bloqueo de 10 s, y en la
    expresión **sólo acepta la ruta**, no host ni método):
    `(http.request.uri.path in {"/api/v1/auth/login" "/api/v1/auth/register"
-   "/api/v1/auth/forgot-password" "/api/v1/auth/guest"})`, 5 pedidos cada
-   10 s → Block. Esas rutas sólo existen en la API, así que alcanza. El
-   backend sigue con sus propios límites por minuto, que ahora sí ven la IP
-   real. Para probarla hay que hacerlo desde una sola IP (el navegador de
-   casa): un cliente que sale por varias IPs no la dispara.
+   "/api/v1/auth/forgot-password" "/api/v1/auth/reset-password"
+   "/api/v1/auth/guest"})`, 5 pedidos cada 10 s → Block (la regla se llama
+   «Login y registro»; `reset-password` se sumó el 2026-12-17). Esas rutas
+   sólo existen en la API, así que alcanza. El backend sigue con sus propios
+   límites por minuto, que ahora sí ven la IP real. Para probarla hay que
+   hacerlo desde una sola IP (el navegador de casa): un cliente que sale por
+   varias IPs no la dispara.
 7. **HSTS del dominio** (SSL/TLS → Edge Certificates): HSTS con
    `max-age` de 6 meses e *Include subdomains*. *Preload* recién cuando todo
    lo anterior lleve semanas andando: es difícil de deshacer.

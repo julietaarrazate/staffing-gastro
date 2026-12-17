@@ -36,6 +36,27 @@ de esta lista que no es tuya, avisá primero.
 
 Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
 
+- 🔴 **Pendiente de seguridad (P1): renovación de sesión con candado por cuenta.** Una
+  autenticación o renovación iniciada antes del reclamo de una cuenta (o de una contraseña
+  nueva) puede crear una sesión después de la revocación. La tanda de capacidad del alta
+  ([ADR-0040](./adr/ADR-0040-alta-con-sesion-y-tope-de-hashes.md)) dejó el reclamo y la
+  contraseña nueva atómicos, pero **no cierra esto**. La tarea deberá cubrir ingreso,
+  renovación y revocación coordinadamente: no alcanza con bloquear únicamente el endpoint de
+  renovación. Incluye el caso del ingreso que reemplaza una sesión y cuya respuesta se pierde
+  (la renovación siguiente cierra todas las sesiones de la cuenta; detalle en el ADR-0040).
+  Tarea aparte, con plan aprobado antes de editar.
+- 🟠 **Dos altas simultáneas con Google del mismo email** (o la primera cuenta invitada pedida
+  dos veces a la vez) terminan en error interno para una de las dos; la otra entra. El alta por
+  mail ya contesta 409 (ADR-0040). Sin decidir si se arregla y cómo.
+- 🟠 **Capacidad del alta: lo que falta fuera del código** (ADR-0040). Los valores del tope
+  para el plan Free, el monitor de `/health/db` (en Sentry) y la regla de Cloudflare quedaron
+  hechos el 2026-12-17 (Abril). Falta: **probar que el mail del monitor llega** con una caída
+  real, y el **trámite del 2026-12-31** (Render pasa a Starter: borrar las dos variables del
+  plan Free, poner en USD 0 el «spend limit» de compilaciones y cambiar `plan: free` en
+  `render.yaml`). Mientras Render siga en Free,
+  el backend usa casi todas las 750 horas gratis del workspace: si se pasan, queda suspendido
+  hasta el mes siguiente ([ADR-0030](./adr/ADR-0030-cupo-gratis-y-topes-de-gasto.md), notas de
+  Render). Detalle en [`PENDIENTE_OPERATIVO.md`](./reference/PENDIENTE_OPERATIVO.md).
 - 🔵 **Identidad visual de la app, más parecida a la landing «Pase»** (2026-12-13): la lleva
   Abril desde su cuenta, con autorización de Julieta para todo el repo; su ok y su «sí» valen
   como los de Julieta (`CLAUDE.md` → «Quién autoriza»). La landing es negra con tomate y
@@ -165,7 +186,7 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   legales con el diseño vigente (#751), tope de avisos sin peso (#752), base
   de SEO (#753), verificación obligatoria y textos (#755, prendida el 27).
   En curso: «Ver como» sólo lectura (#756). **Lo que sigue:** Render a
-  Starter (urgente, lo hace Julieta), el resto de su lista del día que abre,
+  Starter (lo hace Abril el 2026-12-31), el resto de su lista del día que abre,
   el ensayo general automático y las páginas de contenido de SEO (ver el
   tablero).
   4. Piezas de redes/campañas/videos con la marca vigente
@@ -208,8 +229,13 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
      reglas de Meta y respuesta pública en la sección Embudo del documento de
      crecimiento). Configurar por su API (`POST /v1/comment-automations`) las
      palabras TURNO (@turnosgastro) y CUBRIR (@oidoapp), con los links
-     etiquetados, para el **30/11**. Necesita `ZERNIO_API_KEY` en el entorno
-     (la carga Julieta; nunca por el chat). Sin tarjeta en Zernio (ADR-0030).
+     etiquetados. **Hecho el 2026-12-17 (Abril):** la cuenta de Zernio existe
+     (plan Free, sin tarjeta, ADR-0030) y la clave de API «oido-claude» está
+     cargada como secreto de red del entorno de Claude de Abril para el host
+     `zernio.com`: la inyecta el proxy, no hay variable `ZERNIO_API_KEY`. La
+     «Default Key» se borró. **Falta:** conectar @oidoapp y @turnosgastro y
+     crear las dos automatizaciones con los textos del documento privado de
+     crecimiento.
   5. Después de la beta: calculadora de personal, Favoritos más visibles y,
      si las entrevistas validan, el ADR de horarios del equipo.
 
@@ -526,16 +552,24 @@ pasaron y no hay que reintroducir: [`BUGS.md`](./BUGS.md).
   tiene la identidad verificada» (la verificación es opcional, decisión del
   2026-08-07) y «publicás el turno en 1 minuto» (confirmado por Julieta).
   Aprobar C1-10 (primer turno gratis) y C2-10 (precios) antes de usarlas.
-- **Zernio (antes del 30/11):** crear la cuenta gratis, conectar @oidoapp y
-  @turnosgastro, crear una clave de API y cargarla en el entorno de Claude
-  como `ZERNIO_API_KEY` (menú del entorno → Editar → Network secrets o
-  variable de entorno). **No cargar tarjeta** (ADR-0030).
-- **Revisar facturación (ADR-0030, «A verificar»):** que el proyecto de
-  Google de la clave de Gemini no tenga facturación activa (o tenga
-  presupuesto con alerta); plan de Vercel (Hobby) y Cloudinary sin tarjeta;
-  Sentry con pay-as-you-go en USD 0; GitHub con límite de gasto en USD 0;
-  Render con una sola instancia y alerta de facturación; condiciones de uso
-  comercial de los mapas de CARTO.
+- **Zernio:** ~~crear la cuenta gratis, crear una clave de API y cargarla en
+  el entorno de Claude~~ (hecho por Abril el 2026-12-17: la clave «oido-claude»
+  es un secreto de red del entorno de Claude de Abril para el host
+  `zernio.com`; la inyecta el proxy, no es una variable `ZERNIO_API_KEY`; la
+  «Default Key» se borró). **Falta:** conectar @oidoapp y @turnosgastro (son
+  las 2 cuentas gratis del plan) y crear las dos automatizaciones con los
+  textos del documento privado de crecimiento. **No cargar tarjeta ni saldo**
+  (ADR-0030).
+- **Revisar facturación (ADR-0030, «A verificar»):** ~~que el proyecto de
+  Google de la clave de Gemini no tenga facturación activa~~; ~~Cloudinary
+  sin tarjeta~~; ~~Sentry con pay-as-you-go en USD 0~~; ~~GitHub con límite
+  de gasto en USD 0~~; ~~Render con una sola instancia~~ (todo verificado por
+  Abril en cada panel el 2026-12-17; el detalle quedó en el inventario del
+  ADR). **Sigue pendiente:** el plan de **Cloudflare** (el ADR decía «Gratis»
+  y `DEPLOY.md` dice que el frontend corre en Workers Paid); el plan del
+  equipo de Vercel, que ya no sirve la web pero conserva el proyecto; Resend;
+  las condiciones de uso comercial de los mapas de CARTO; y, cuando Render
+  tenga tarjeta (2026-12-31), el «spend limit» de compilaciones en USD 0.
 
 - **Estrategia de crecimiento, fase 2 (plan de 90 días):** está en el mismo
   documento privado, una pestaña por entregable
@@ -548,7 +582,8 @@ pasaron y no hay que reintroducir: [`BUGS.md`](./BUGS.md).
   abogada amiga; y el backend pasa a **Render Starter** (USD 7 por mes)
   antes del piloto, con todo lo demás en $0. Falta de Julieta: hacer la
   consulta con el cuestionario de la pestaña Lanzamiento de beta (antes del
-  4/12) y contratar Render Starter antes del piloto (al hacerlo, cambiar
+  4/12) y contratar Render Starter antes del piloto (lo hace Abril el
+  2026-12-31; al hacerlo, cambiar
   también `plan: free` en `render.yaml` en un PR: el servicio lo maneja el
   Blueprint y una sincronización puede devolverlo al plan gratis, como el
   archivo advierte para CORS). Del lado del código, el

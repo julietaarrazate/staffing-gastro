@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { NecesitoPersonal, QuieroTrabajar } from "./Botones";
 import Comandera from "./Comandera";
+import Isotipo from "./Isotipo";
 import PuestoQueCambia from "./PuestoQueCambia";
 import { AVISO, PUESTOS } from "./datos";
 import { useEnVista } from "./useEnVista";
@@ -49,14 +50,18 @@ export default function Inicio() {
 
         <div className="relative flex w-full flex-1 flex-col sm:mx-auto sm:grid sm:max-w-5xl sm:flex-none sm:items-center sm:gap-10 lg:grid-cols-[1.15fr_0.85fr]">
           <div className="flex flex-1 flex-col items-center sm:flex-none">
-            <h1 id="inicio-titulo" className="pase-tiza pase-entra text-[17vw] tracking-tight text-white sm:text-7xl lg:text-8xl" style={entra(0.4)}>
+            {/* La marca, en tomate, arriba del título (2026-12-15). Mientras se ve, el encabezado guarda la suya (`data-pase-logo`). */}
+            <div data-pase-logo className="pase-entra mb-5 sm:mb-6" style={entra(0.25)}>
+              <Isotipo color="var(--color-pase-tomate)" className="h-12 sm:h-14 lg:h-16" />
+            </div>
+            <h1 id="inicio-titulo" className="pase-tiza pase-entra text-[14vw] tracking-tight text-white sm:text-6xl lg:text-7xl" style={entra(0.4)}>
               Encontrá tu{" "}
               <br />
               <span className="sr-only">{PUESTOS.slice(0, 4).join(", ")} o {PUESTOS[4]}</span>
               <PuestoQueCambia comandaALaVista={enVista} comandaSellada={sellada} />
             </h1>
             <div className="mt-auto flex w-full flex-col items-center gap-7 pt-9 sm:mt-0 sm:pt-7">
-              <p className="pase-bajada pase-entra max-w-[17rem] text-xl leading-snug text-white/90 sm:max-w-xs" style={entra(0.7)}>
+              <p className="pase-bajada pase-entra max-w-[17rem] text-xl leading-snug text-white sm:max-w-xs" style={entra(0.7)}>
                 Personal gastronómico por turno en Buenos Aires.
               </p>
               <div className="pase-entra flex w-full flex-col items-center gap-4" style={entra(0.9)}>
@@ -64,7 +69,7 @@ export default function Inicio() {
                   <NecesitoPersonal cta="hero" />
                   <QuieroTrabajar cta="hero-trabajo" />
                 </div>
-                <p className="pase-aviso max-w-[18rem] text-sm leading-snug text-white/90 sm:max-w-xs">{AVISO}</p>
+                <p className="pase-aviso max-w-[18rem] text-sm leading-snug text-white sm:max-w-xs">{AVISO}</p>
               </div>
             </div>
           </div>

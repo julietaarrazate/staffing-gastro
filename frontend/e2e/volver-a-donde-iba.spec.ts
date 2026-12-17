@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { opcionesDeContrato } from "./contrato";
 import { blockExternalHosts, mockEmptyNotifications, skipSplash } from "./mocks";
 
 /**
@@ -30,16 +31,32 @@ const json = (body: unknown, status = 200) => ({
   body: JSON.stringify(body),
 });
 
+/** Pedidos a /auth/login desde que se armó la pantalla (el alta ya trae la sesión). */
+let logins = 0;
+
 async function sinSesion(page: Page) {
+  logins = 0;
   await skipSplash(page);
   await blockExternalHosts(page);
   // Catch-all primero: Playwright resuelve las rutas al revés (gana la última).
   await page.route("**/api/v1/**", (route) => route.fulfill(json([])));
   await mockEmptyNotifications(page);
-  await page.route("**/api/v1/auth/register", (route) => route.fulfill(json(WORKER, 201)));
-  await page.route("**/api/v1/auth/login", (route) =>
-    route.fulfill(json({ access_token: "e2e-access-token", token_type: "bearer" }))
+  // El alta ABRE la sesión: la respuesta real de `/auth/register` (201).
+  await page.route("**/api/v1/auth/register", (route) =>
+    route.fulfill(
+      opcionesDeContrato("registro", {
+        user: { id: WORKER.id, email: WORKER.email, full_name: WORKER.full_name, role: "worker" },
+      })
+    )
   );
+  await page.route("**/api/v1/auth/login", (route) => {
+    logins += 1;
+    return route.fulfill(
+      opcionesDeContrato("login", {
+        user: { id: WORKER.id, email: WORKER.email, full_name: WORKER.full_name, role: "worker" },
+      })
+    );
+  });
   await page.route("**/api/v1/auth/me", (route) => route.fulfill(json(WORKER)));
   await page.route("**/api/v1/workers/me/profile", (route) =>
     route.request().method() === "POST"
@@ -70,6 +87,8 @@ test("registrarse desde un link de turno: alta, bienvenida y termina en el turno
   await page.getByRole("button", { name: "Dejar para después" }).click();
 
   await page.waitForURL(`**${TURNO}`);
+  // El alta ya trajo la sesión: no salió ningún pedido a /auth/login.
+  expect(logins).toBe(0);
 });
 
 test("ingresar desde un link de turno vuelve al turno, y los links del ingreso llevan la vuelta", async ({
@@ -114,6 +133,7 @@ test("un `next` externo se ignora en el alta, en el ingreso y en la bienvenida",
     await page.getByRole("button", { name: "Dejar para después" }).click();
     await page.waitForURL("**/feed");
     expect(new URL(page.url()).hostname).toBe("localhost");
+    expect(logins).toBe(0);
   }
 
   // Bienvenida con un `next` externo puesto a mano: va al feed igual.

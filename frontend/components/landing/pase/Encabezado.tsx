@@ -1,20 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
+import { PAGINAS_FIJAS } from "@/lib/paginas-publicas";
 import { Cruz, Flecha, Menu } from "./iconos";
 import Isotipo from "./Isotipo";
 
 const suave = (): ScrollBehavior => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
-
-/** Las secciones de la página. Los `id` son los de siempre (`/#trabajar`, `/#precios`), para no romper links de afuera. */
-const SECCIONES = [
-  { nombre: "Cómo funciona", href: "#como" },
-  { nombre: "Para trabajar", href: "#trabajar" },
-  { nombre: "Precios", href: "#precios" },
-  { nombre: "Preguntas", href: "#preguntas" },
-];
 
 /** El alta sin rol: la pantalla pregunta primero si buscás personal o trabajo. */
 const ALTA = "/register";
@@ -40,10 +33,11 @@ type Zona = "oscuro" | "claro" | "tomate" | "pie";
  * cuenta».
  */
 export default function Encabezado() {
-  const [activa, setActiva] = useState<string | null>(null);
   const [abierto, setAbierto] = useState(false);
   const [zona, setZona] = useState<Zona>("oscuro");
   const [arriba, setArriba] = useState(true);
+  // Mientras se ve otro logotipo de la página (el grande del inicio o el blanco del pie), el de la barra se guarda: dos juntos sobraban (2026-12-15).
+  const [logoGrande, setLogoGrande] = useState(true);
   const botonMenu = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
 
@@ -53,15 +47,19 @@ export default function Encabezado() {
     const medir = () => {
       cuadro = 0;
       let debajo: HTMLElement | null = null;
-      let enMedio: string | null = null;
       document.querySelectorAll<HTMLElement>("[data-nav]").forEach((el) => {
         const r = el.getBoundingClientRect();
         if (r.top <= 40 && r.bottom > 40) debajo = el;
-        if (el.id && r.top <= window.innerHeight * 0.4 && r.bottom > window.innerHeight * 0.4) enMedio = el.id;
       });
       setZona(((debajo as HTMLElement | null)?.dataset.nav as Zona | undefined) ?? "oscuro");
       setArriba(window.scrollY < 24);
-      setActiva(SECCIONES.find((s) => s.href === `#${enMedio}`)?.nombre ?? null);
+      // A la vista: debajo de la barra y antes del borde de abajo de la pantalla.
+      setLogoGrande(
+        [...document.querySelectorAll<HTMLElement>("[data-pase-logo]")].some((el) => {
+          const r = el.getBoundingClientRect();
+          return r.bottom > 64 && r.top < window.innerHeight;
+        })
+      );
     };
     const pedir = () => {
       if (!cuadro) cuadro = requestAnimationFrame(medir);
@@ -97,22 +95,6 @@ export default function Encabezado() {
     };
   }, [abierto]);
 
-  // Baja hasta la sección, deja su nombre en la dirección y lleva ahí el foco del teclado.
-  const ir = (href: string, ev: MouseEvent) => {
-    const el = document.querySelector<HTMLElement>(href);
-    if (!el) return;
-    ev.preventDefault();
-    setAbierto(false);
-    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY, behavior: suave() });
-    window.history.replaceState(null, "", href);
-    // Un instante después: si venía del menú del celular, lo de atrás recién deja de estar inerte al cerrarse.
-    setTimeout(() => {
-      if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
-      el.style.outline = "none";
-      el.focus({ preventScroll: true });
-    }, 60);
-  };
-
   // Lo que va suelto sobre la página (isotipo, enlaces, botón del menú) y la franja toman el color de la zona de abajo.
   const z: Zona = abierto ? "oscuro" : zona;
   const sobreClaro = z === "claro";
@@ -126,6 +108,7 @@ export default function Encabezado() {
   };
   // Arriba de todo va sin fondo; al bajar, una franja para que no pise lo que pasa por detrás.
   const franja = abierto || arriba ? "bg-transparent" : cn(FRANJAS[z], "backdrop-blur-md");
+  const sinLogo = logoGrande && !abierto;
   const enlace = "inline-flex h-11 items-center rounded-lg text-sm font-semibold transition-colors duration-300";
 
   return (
@@ -135,7 +118,9 @@ export default function Encabezado() {
           <Link
             href="/"
             aria-label="Oído, inicio"
-            className="relative z-50 flex h-11 items-center"
+            aria-hidden={sinLogo || undefined}
+            tabIndex={sinLogo ? -1 : undefined}
+            className={cn("relative z-50 flex h-11 items-center transition-[opacity,visibility] duration-300", sinLogo && "invisible opacity-0")}
             onClick={(ev) => {
               ev.preventDefault();
               setAbierto(false);
@@ -143,7 +128,7 @@ export default function Encabezado() {
               window.history.replaceState(null, "", window.location.pathname);
             }}
           >
-            <Isotipo color={sobreClaro ? "#000" : "#fff"} />
+            <Isotipo color={sobreClaro ? "#000" : "#fff"} className="h-7" />
           </Link>
 
           {/* En la compu, con el menú abierto, los dos enlaces se guardan: están adentro del panel. */}
@@ -211,28 +196,25 @@ export default function Encabezado() {
             abierto ? "lg:translate-x-0" : "lg:translate-x-full"
           )}
         >
-          <div className="flex flex-col gap-1">
-            {SECCIONES.map((s, i) => (
-              <a
-                key={s.nombre}
-                href={s.href}
-                onClick={(ev) => ir(s.href, ev)}
-                aria-current={activa === s.nombre ? "true" : undefined}
+          {/* Las seis páginas públicas (2026-12-15: antes el menú saltaba entre secciones de la portada, que es corta). Son links de verdad aunque el menú esté cerrado, para que Google las siga encontrando. */}
+          <nav aria-label="Sobre Oído" className="flex flex-col gap-1">
+            {PAGINAS_FIJAS.map((p, i) => (
+              <Link
+                key={p.ruta}
+                href={p.ruta}
                 style={{ transitionDelay: `${abierto ? 120 + i * 60 : 0}ms` }}
                 className={cn(
-                  "flex items-center justify-between rounded-xl px-4 py-4 text-2xl font-semibold transition-[opacity,translate] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]",
-                  abierto ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0",
-                  activa === s.nombre ? "bg-white/10 text-white" : "text-white/75"
+                  "flex items-center rounded-xl px-4 py-3.5 text-2xl font-semibold text-white transition-[opacity,translate] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] hover:text-white",
+                  abierto ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0"
                 )}
               >
-                {s.nombre}
-                {activa === s.nombre && <Flecha className="size-5" />}
-              </a>
+                {p.nombre}
+              </Link>
             ))}
-          </div>
+          </nav>
 
           <div
-            style={{ transitionDelay: `${abierto ? 120 + SECCIONES.length * 60 : 0}ms` }}
+            style={{ transitionDelay: `${abierto ? 180 + PAGINAS_FIJAS.length * 60 : 0}ms` }}
             className={cn(
               "flex flex-col gap-2 pt-8 transition-[opacity,translate] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]",
               abierto ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0"

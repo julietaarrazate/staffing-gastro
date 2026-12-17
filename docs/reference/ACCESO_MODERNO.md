@@ -77,19 +77,19 @@ round-trip HTTP por login — no se justifica al volumen de Staffya. Con
 ahí sí migrar a validación local de firma JWK cacheada — no antes (ADR
 pendiente si llega ese día).
 
-**Cuentas Google sin contraseña local: hash bcrypt de un secreto aleatorio,
-no una columna nullable.** `UserModel.hashed_password` es `NOT NULL` y la
-comparten `authenticate`/`reset_password`/`SqlAlchemyUserRepository.update`.
-Volverla nullable implicaba ramificar esos tres flujos ("¿tiene contraseña o
-no?") y una migración de esquema. En cambio,
-`IdentityService._google_local_password()` genera
-`hash_password(secrets.token_urlsafe(32))`: un hash bcrypt **válido**
-(pasa `verify_password` sin excepciones) de un secreto que nadie conoce ni se
-persiste en claro. Efecto observable idéntico a "sin contraseña" (nadie puede
-loguearse con `/auth/login` para esa cuenta — cubierto por test), cero
-cambios de esquema, y el usuario puede pedir "Olvidé mi contraseña" más
-adelante para setear una propia sin tocar nada más. Documentado inline en
-`_google_local_password()`.
+**Cuentas Google sin contraseña local: una marca fija, no una columna
+nullable** (desde el 2026-12-16,
+[ADR-0040](../adr/ADR-0040-alta-con-sesion-y-tope-de-hashes.md); antes era
+un hash de bcrypt de un secreto al azar). `UserModel.hashed_password` sigue
+siendo `NOT NULL`: las cuentas creadas con Google, la invitada y la reclamada
+guardan la constante `NO_PASSWORD_HASH` (`identity/domain/value_objects.py`),
+que no es un hash. Así el alta con Google no paga un cálculo de bcrypt que
+nadie iba a usar. La marca nunca se le pasa a bcrypt: `authenticate` la
+detecta y hace el mismo trabajo que con un email inexistente (el hash de
+relleno) antes de rechazar, así la respuesta no delata qué cuentas entran
+sólo con Google. «Olvidé mi contraseña» la reemplaza por un hash de verdad.
+Las cuentas de Google anteriores al cambio conservan su hash: no hay
+migración.
 
 **Selección de rol post-login, no un tercer valor en el registro.** El
 `RegisterRequest`/`GoogleAuthRequest.role` ya excluye `admin`

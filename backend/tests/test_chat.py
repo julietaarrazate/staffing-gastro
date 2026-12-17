@@ -329,7 +329,7 @@ def _setup_assigned_shift_sync(client: TestClient, emp_email: str, worker_email:
         },
     )
     assert worker_register.status_code == 201
-    worker_user_id = worker_register.json()["id"]
+    worker_user_id = worker_register.json()["user"]["id"]
     worker_login = client.post(
         "/api/v1/auth/login",
         json={"email": worker_email, "password": "supersecreta123"},

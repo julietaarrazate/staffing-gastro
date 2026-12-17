@@ -9526,6 +9526,168 @@ html:has([data-palette="pase"]) body {
   animation: pase-late 2.4s ease-out infinite;
 }
 
+/* El pin del «oido» gigante del pie (prueba del 2026-12-16): cae, rebota una
+   vez y de su punta salen dos ondas; después, una onda suave cada tanto. Lo
+   dispara `PinVivo` con `data-pin`. */
+.pase-pin,
+.pase-pin-onda {
+  transform-box: fill-box;
+}
+.pase-pin {
+  transform-origin: 50% 100%;
+}
+.pase-pin-onda {
+  transform-origin: 50% 50%;
+  opacity: 0;
+}
+[data-pin="espera"] .pase-pin {
+  opacity: 0;
+}
+/* El pin se puede volver a tocar: salta en el lugar y repite las ondas. */
+[data-pin] .pase-pin,
+[data-pin] .pase-pin-toque {
+  pointer-events: auto;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+[data-pin="visto"] .pase-pin {
+  animation: pase-pin-cae 1.35s both;
+}
+[data-pin="visto"] .pase-pin-onda-golpe-1 {
+  animation: pase-pin-onda 1.2s cubic-bezier(0.16, 1, 0.3, 1) 0.4s;
+}
+[data-pin="visto"] .pase-pin-onda-golpe-2 {
+  animation: pase-pin-onda 1.4s cubic-bezier(0.16, 1, 0.3, 1) 0.62s;
+}
+[data-pin="toque"] .pase-pin {
+  animation: pase-pin-salta 1.1s both;
+}
+[data-pin="toque"] .pase-pin-onda-golpe-1 {
+  animation: pase-pin-onda 1.2s cubic-bezier(0.16, 1, 0.3, 1) 0.4s;
+}
+[data-pin="toque"] .pase-pin-onda-golpe-2 {
+  animation: pase-pin-onda 1.4s cubic-bezier(0.16, 1, 0.3, 1) 0.62s;
+}
+/* En reposo el pin flota sobre la «i», como en el logotipo; al caer y al
+   saltar baja ese hueco (13,5 % de su alto) y rebota contra la letra. */
+@keyframes pase-pin-cae {
+  0% {
+    transform: translateY(-41%);
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.5);
+  }
+  18% {
+    opacity: 1;
+  }
+  30% {
+    transform: translateY(13.5%) scale(1, 1);
+    opacity: 1;
+    animation-timing-function: ease-out;
+  }
+  36% {
+    transform: translateY(13.5%) scale(1.2, 0.76);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  53% {
+    transform: translateY(-27%) scale(0.95, 1.06);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+  }
+  68% {
+    transform: translateY(13.5%) scale(1.12, 0.86);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  79% {
+    transform: translateY(-7%) scale(0.98, 1.02);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+  }
+  88% {
+    transform: translateY(13.5%) scale(1.05, 0.95);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes pase-pin-salta {
+  0% {
+    transform: none;
+    animation-timing-function: ease-in;
+  }
+  9% {
+    transform: translateY(13.5%) scale(1.14, 0.84);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  27% {
+    transform: translateY(-27%) scale(0.95, 1.06);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+  }
+  42% {
+    transform: translateY(13.5%) scale(1, 1);
+  }
+  48% {
+    transform: translateY(13.5%) scale(1.2, 0.76);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  64% {
+    transform: translateY(-14%) scale(0.96, 1.04);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+  }
+  78% {
+    transform: translateY(13.5%) scale(1.1, 0.9);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes pase-pin-onda {
+  from {
+    transform: scale(0.08);
+    opacity: 0.75;
+  }
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+/* Los dos botones (2026-12-15). El de contorno se llena de izquierda a
+   derecha al pasar el cursor o al llegar con el teclado; la flecha del lleno
+   llama cada tanto. */
+.pase-contorno::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.pase-contorno-negro::before {
+  background: #000;
+}
+/* El relleno y el color de la letra cambian siempre juntos. Con el dedo no
+   hay «pasar por encima»: el celular deja el :hover pegado después de tocar
+   y Tailwind no aplica ahí `hover:text-*`, así que el botón quedaba blanco
+   con la letra blanca. Por eso el :hover va sólo donde hay cursor. */
+@media (hover: hover) {
+  .pase-contorno:hover::before {
+    transform: scaleX(1);
+  }
+}
+.pase-contorno:focus-visible::before,
+.pase-contorno:active::before {
+  transform: scaleX(1);
+}
+.pase-contorno:focus-visible,
+.pase-contorno:active {
+  color: #000;
+}
+.pase-contorno-negro:focus-visible,
+.pase-contorno-negro:active {
+  color: #fff;
+}
 /* La cinta de puestos que pasa de costado sobre el tomate. */
 @keyframes pase-cinta {
   to {
@@ -9534,6 +9696,26 @@ html:has([data-palette="pase"]) body {
 }
 .pase-cinta {
   animation: pase-cinta 38s linear infinite;
+}
+
+@keyframes pase-flecha-llama {
+  0%,
+  72%,
+  100% {
+    transform: translateX(0);
+  }
+  80% {
+    transform: translateX(4px);
+  }
+  88% {
+    transform: translateX(0);
+  }
+  94% {
+    transform: translateX(3px);
+  }
+}
+.pase-flecha-llama .pase-flecha {
+  animation: pase-flecha-llama 3.4s ease-in-out infinite;
 }
 
 /* Las preguntas se abren de a poco donde el navegador lo permite; donde no,
@@ -9566,8 +9748,17 @@ html:has([data-palette="pase"]) body {
   .pase-fondo-respira,
   .pase-cursor,
   .pase-late::after,
-  .pase-cinta {
+  [data-pin] .pase-pin,
+  [data-pin] .pase-pin-onda,
+  .pase-cinta,
+  .pase-flecha-llama .pase-flecha {
     animation: none;
+  }
+  [data-pin] .pase-pin {
+    opacity: 1;
+  }
+  .pase-contorno::before {
+    transition: none;
   }
   .pase-papel-sale,
   .pase-sello,

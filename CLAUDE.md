@@ -27,6 +27,7 @@ Julieta y Abril trabajan en este repo **desde cuentas distintas y a la vez**; en
 4. **Rama al día antes de subir y antes de mergear:** `git fetch origin main && git merge origin/main` (sin rebase ni force-push).
 5. **Después de cada merge**, mirá los otros PRs abiertos y decile a quien te habla cuáles quedaron atrás o en conflicto.
 6. **PRs cortos.** Un PR se mergea o se cierra en pocos días; un borrador con más de una semana sin tocar se actualiza o se cierra (preguntando a quien lo abrió).
+7. **Las dos en el mismo PR** (lo dice su línea en «Quién está en qué»): la sesión trabaja en la rama de ese PR, no en la que le da la nube (`git worktree add ../staffya-<tema> <rama-del-PR>`). `git pull --no-rebase origin <rama-del-PR>` al empezar y antes de cada subida; subidas chicas y seguidas; cada entrada de bitácora dice de quién es el pedido. Si el pull trae conflicto en algo que tocó la otra, frená y preguntá.
 
 ## Protocolo de sesión (obligatorio)
 
@@ -75,6 +76,7 @@ Duplicar componentes o lógica · acoplar módulos por dentro · credenciales en
 | Migración a la dirección suave: qué pantalla está hecha y cuál falta | `docs/planning/DIRECCION_SUAVE_PANTALLAS.md` |
 | Versión de escritorio: qué pantalla está hecha y cuál falta | `docs/planning/ESCRITORIO_PANTALLAS.md` |
 | La marca hoy (paleta, tipografía, filete, isotipo) | `docs/design-system/marca-hoy.md` |
+| Imágenes de marca para redes y Google (foto de perfil, banners, destacados, logo de Workspace) | `docs/design-system/marca/redes-2026-12/` |
 | Ubicar pantalla o pieza de código | `docs/reference/MAPA_DEL_CODIGO.md` |
 | Funcionalidades vigentes y contexto de producto | `docs/reference/QUE_EXISTE_HOY.md` |
 | Env vars, dominio, deploy, trámites de Julieta | `docs/reference/PENDIENTE_OPERATIVO.md`, `docs/reference/DEPLOY.md` |

@@ -172,6 +172,30 @@ def sessions_like(session: AsyncSession) -> async_sessionmaker[AsyncSession]:
     return async_sessionmaker(bind=session.bind, class_=AsyncSession, expire_on_commit=False)
 
 
+async def release_connection(session: AsyncSession) -> None:
+    """Devuelve al pool la conexión que la sesión tenga tomada, cerrando su
+    transacción de lectura. La sesión sigue sirviendo: la próxima consulta
+    toma otra.
+
+    Una sesión toma su conexión en la primera consulta y la retiene hasta
+    confirmar. Lo que venga después de leer y tarde (un hash de contraseña)
+    la dejaba tomada y «idle in transaction» todo ese tiempo: con 11
+    conexiones en el pool, once pedidos así dejaban sin base a toda la app
+    (ADR-0040).
+
+    Sólo vale después de LEER. Con objetos del ORM sin confirmar avisa, en
+    vez de confirmarlos o descartarlos en silencio. **No puede ver** un
+    `execute(update(...))` ya enviado: ése lo confirmaría. Por eso se llama
+    antes de cualquier escritura del pedido, nunca después."""
+    if not session.in_transaction():
+        return
+    if session.new or session.dirty or session.deleted:
+        raise RuntimeError(
+            "release_connection con cambios sin confirmar: confirmá o descartá antes"
+        )
+    await session.commit()
+
+
 async def get_session() -> AsyncGenerator[AsyncSession, None]:
     """Dependencia que provee una sesión async por request y la cierra al final."""
     async with AsyncSessionLocal() as session:

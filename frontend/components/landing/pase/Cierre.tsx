@@ -27,7 +27,7 @@ export default function Cierre() {
         <QuieroTrabajar cta="cierre-trabajo" />
       </Reveal>
       <Reveal delay={300}>
-        <p className="pase-aviso mt-5 max-w-xs text-sm leading-snug text-white/90 sm:max-w-sm sm:text-base">{AVISO}</p>
+        <p className="pase-aviso mt-5 max-w-xs text-sm leading-snug text-white sm:max-w-sm sm:text-base">{AVISO}</p>
       </Reveal>
     </section>
   );

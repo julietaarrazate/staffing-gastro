@@ -5,7 +5,9 @@ from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from sqlalchemy import and_, case, delete, desc, func, or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.dml import Update
 
 from app.core.row_state import changed_since_read
 
@@ -17,6 +19,7 @@ from app.modules.identity.domain.entities import (
     TermsAcceptance,
     User,
 )
+from app.modules.identity.domain.exceptions import EmailAlreadyExistsError
 from app.modules.identity.domain.repositories import (
     EmailVerificationTokenRepository,
     PasswordResetTokenRepository,
@@ -49,6 +52,38 @@ def _user_values(user: User) -> dict:
         "full_name": user.full_name,
         "hashed_password": user.hashed_password,
     }
+
+
+def _is_email_taken(exc: IntegrityError) -> bool:
+    """Si la violación es la del email único de `users` (`ix_users_email` en
+    Postgres; SQLite nombra la columna). Cualquier otra no se traduce."""
+    detail = str(exc.orig).lower()
+    return "ix_users_email" in detail or "users.email" in detail
+
+
+def _revoke_all_statements(user_id: UUID, now: datetime) -> tuple[Update, Update]:
+    """Los dos `UPDATE` que revocan todas las sesiones de una cuenta, sin
+    confirmar: los corren `revoke_all_for_user` y `change_credentials`, que
+    los confirma junto con la credencial nueva."""
+    return (
+        update(RefreshSessionModel)
+        .where(
+            RefreshSessionModel.user_id == user_id,
+            RefreshSessionModel.revoked_at.is_(None),
+        )
+        .values(revoked_at=now)
+        .execution_options(synchronize_session=False),
+        # Las rotadas dentro del plazo pierden la gracia: tras una contraseña
+        # nueva, una suspensión o un robo, el token de hace unos segundos
+        # tampoco sirve. Las más viejas ya no la tienen; quedan como están.
+        update(RefreshSessionModel)
+        .where(
+            RefreshSessionModel.user_id == user_id,
+            RefreshSessionModel.rotated_at >= now - REFRESH_ROTATION_GRACE,
+        )
+        .values(rotated_at=None)
+        .execution_options(synchronize_session=False),
+    )
 
 
 def _to_entity(model: UserModel) -> User:
@@ -89,9 +124,70 @@ class SqlAlchemyUserRepository(UserRepository):
             signup_origin=user.signup_origin,
         )
         self._session.add(model)
-        await self._session.commit()
+        try:
+            await self._session.commit()
+        except IntegrityError as exc:
+            await self._session.rollback()
+            # Dos altas a la vez con el mismo email pasan las dos el chequeo
+            # previo y chocan acá, contra el índice único. Es el mismo caso
+            # que el email repetido de siempre, no un error del servidor.
+            if _is_email_taken(exc):
+                raise EmailAlreadyExistsError(user.email) from exc
+            raise
         await self._session.refresh(model)
         return _to_entity(model)
+
+    async def change_credentials(
+        self,
+        user: User,
+        *,
+        now: datetime,
+        consuming_reset_token: UUID | None = None,
+    ) -> bool:
+        try:
+            if consuming_reset_token is not None:
+                # Gasta el token sólo si nadie lo gastó antes. En Postgres, un
+                # segundo pedido con el mismo token espera acá a que el
+                # primero confirme y entonces ya no encuentra la fila.
+                spent = await self._session.execute(
+                    update(PasswordResetTokenModel)
+                    .where(
+                        PasswordResetTokenModel.id == consuming_reset_token,
+                        PasswordResetTokenModel.user_id == user.id,
+                        PasswordResetTokenModel.used_at.is_(None),
+                        PasswordResetTokenModel.expires_at > now,
+                    )
+                    .values(used_at=now)
+                    .execution_options(synchronize_session=False)
+                )
+                if spent.rowcount != 1:
+                    await self._session.rollback()
+                    return False
+                await self._session.execute(
+                    update(PasswordResetTokenModel)
+                    .where(
+                        PasswordResetTokenModel.user_id == user.id,
+                        PasswordResetTokenModel.used_at.is_(None),
+                    )
+                    .values(used_at=now)
+                    .execution_options(synchronize_session=False)
+                )
+            changes = changed_since_read(user.persisted_state, _user_values(user))
+            if changes:
+                await self._session.execute(
+                    update(UserModel)
+                    .where(UserModel.id == user.id)
+                    .values(**changes)
+                    .execution_options(synchronize_session=False)
+                )
+            for statement in _revoke_all_statements(user.id, now):
+                await self._session.execute(statement)
+            await self._session.commit()
+        except BaseException:
+            await self._session.rollback()
+            raise
+        user.persisted_state = _user_values(user)
+        return True
 
     async def get_by_id(self, user_id: UUID) -> User | None:
         model = await self._session.get(UserModel, user_id)
@@ -350,28 +446,8 @@ class SqlAlchemyRefreshSessionRepository(RefreshSessionRepository):
         return True
 
     async def revoke_all_for_user(self, user_id: UUID) -> None:
-        now = datetime.now(timezone.utc)
-        await self._session.execute(
-            update(RefreshSessionModel)
-            .where(
-                RefreshSessionModel.user_id == user_id,
-                RefreshSessionModel.revoked_at.is_(None),
-            )
-            .values(revoked_at=now)
-            .execution_options(synchronize_session=False)
-        )
-        # Las rotadas dentro del plazo pierden la gracia: tras una contraseña
-        # nueva, una suspensión o un robo, el token de hace unos segundos
-        # tampoco sirve. Las más viejas ya no la tienen; quedan como están.
-        await self._session.execute(
-            update(RefreshSessionModel)
-            .where(
-                RefreshSessionModel.user_id == user_id,
-                RefreshSessionModel.rotated_at >= now - REFRESH_ROTATION_GRACE,
-            )
-            .values(rotated_at=None)
-            .execution_options(synchronize_session=False)
-        )
+        for statement in _revoke_all_statements(user_id, datetime.now(timezone.utc)):
+            await self._session.execute(statement)
         await self._session.commit()
 
     async def delete_expired_before(self, cutoff: datetime) -> int:

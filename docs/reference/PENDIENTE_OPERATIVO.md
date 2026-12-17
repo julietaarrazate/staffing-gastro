@@ -370,6 +370,50 @@ pide activarla de nuevo.
 nuevo desde Seguridad → Cambiar de celular guarda el secreto con la nueva;
 después se puede sacar la vieja.
 
+### 🟢 Capacidad del alta (ADR-0040) — hecho el 2026-12-17; queda el trámite del 31/12
+
+Nada de esto es código. Los tres puntos quedaron hechos el 2026-12-17
+(Abril). Quedan abiertos la prueba del mail del monitor con una caída real
+(punto 2) y el trámite del 2026-12-31 (punto 4).
+
+1. ✅ **Valores del tope en Render mientras el plan sea Free** (cargados el
+   2026-12-17, antes del merge, con el ok de Abril). En el servicio
+   del backend, Environment: `PASSWORD_HASH_QUEUE=2` y
+   `PASSWORD_HASH_LOGIN_RESERVE=1`. Al pasar a Starter se borran las dos (los
+   valores por defecto son los de Starter). Tabla completa en
+   [DEPLOY.md](./DEPLOY.md).
+2. ✅ **Monitor de la base** (hecho el 2026-12-17). Monitor de uptime en
+   Sentry, proyecto `staffya-backend`, «Oído · base de datos (/health/db)»:
+   `GET https://api.oido.com.ar/health/db` cada 30 minutos, marca caída al
+   segundo fallo seguido, tiempo máximo 20 s; el primer chequeo dio 200.
+   Tiene conectada la alerta «Oído · aviso si la base no responde», que manda
+   mail al caer y al recuperarse. El mail llega **sólo a la cuenta dueña de
+   la organización de Sentry** (el plan gratis admite un usuario). Es el
+   único monitor de uptime que incluye el plan gratis
+   ([ADR-0030](../adr/ADR-0030-cupo-gratis-y-topes-de-gasto.md)).
+   **No se probó** la llegada del mail con una caída real. Si con la base
+   dormida `/health/db` tarda más de 5 s, subir `HEALTH_DB_TIMEOUT_SECONDS`.
+3. ✅ **Regla de Cloudflare** (hecho el 2026-12-17). La regla existente
+   «Login y registro» (paso 6 del runbook de Cloudflare en
+   [DEPLOY.md](./DEPLOY.md)) ahora incluye `/api/v1/auth/reset-password`; lo
+   demás quedó igual: por IP, 5 pedidos cada 10 s, bloqueo de 10 s. Cubre el
+   alta y el ingreso, y queda por encima del límite del backend (5 altas por
+   minuto por IP), que no cambió. El plan Free da una sola regla: no se puede
+   sumar otra sólo para el alta. Se prueba desde una sola IP (el navegador de
+   casa, datos del celular para IPv6).
+4. **Trámite del 2026-12-31: Render pasa a Starter** (lo hace Abril). En el
+   mismo momento: borrar `PASSWORD_HASH_QUEUE` y `PASSWORD_HASH_LOGIN_RESERVE`
+   del servicio del backend (los valores por defecto son los de Starter) y
+   poner en **USD 0** el «spend limit» de compilaciones. Hace falta además
+   un PR que cambie `plan: free` en `render.yaml`: el servicio lo maneja el
+   Blueprint y una sincronización puede devolverlo al plan gratis. Qué más
+   puede cobrar Render con tarjeta, en el
+   [ADR-0030](../adr/ADR-0030-cupo-gratis-y-topes-de-gasto.md) (notas de
+   Render).
+
+**GitGuardian (2026-12-17):** quedaron 0 incidentes abiertos del repo. Todos
+eran valores de prueba y se marcaron como falsos positivos.
+
 ## Convenciones de producto/diseño
 
 - Todo en **español**, incluido el texto de cara al usuario.

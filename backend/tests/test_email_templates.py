@@ -87,7 +87,7 @@ def test_todo_mail_lleva_la_marca_y_el_link_pedido(nombre: str):
     mano) y el link que el emisor pidió mandar."""
     html = _PLANTILLAS[nombre]()
     assert _TOMATE in html, f"{nombre} no lleva el tomate de marca en ningún lado"
-    assert f'<img src="{_MARCA_URL}/isotipo-tinta.png"' in html, f"{nombre} no lleva el pie de marca (el isotipo)"
+    assert f'<img src="{_MARCA_URL}/logotipo-tinta.png"' in html, f"{nombre} no lleva el pie de marca (el logotipo)"
     assert _LINK in html, f"{nombre} perdió el link que le pasaron"
 
 
@@ -278,18 +278,18 @@ def test_la_marca_va_como_imagen_y_no_como_svg(nombre: str):
     (`pinche.png`) y el pie, la palabra plana anterior (`oido.png`)."""
     html = _PLANTILLAS[nombre]()
     assert "<svg" not in html, f"{nombre} lleva un SVG en línea: Gmail no lo muestra"
-    arriba = re.search(r'<img src="([^"]+/isotipo-blanco\.png)"[^>]*>', html)
+    arriba = re.search(r'<img src="([^"]+/logotipo-blanco\.png)"[^>]*>', html)
     assert arriba, f"{nombre} no lleva la palabra «oído» en el encabezado"
     assert 'alt="oído"' in arriba.group(0)
-    pie = re.search(r'<img src="([^"]+/isotipo-tinta\.png)"[^>]*>', html)
+    pie = re.search(r'<img src="([^"]+/logotipo-tinta\.png)"[^>]*>', html)
     assert pie, f"{nombre} no lleva la palabra «oído» en el pie"
     assert 'alt="oído"' in pie.group(0)
     for src in (arriba.group(1), pie.group(1)):
         assert src.startswith(f"{_MARCA_URL}/"), src
     # La de arriba va antes del título y la del pie, después del cuerpo.
-    assert html.index("isotipo-blanco.png") < html.index("<h1") < html.index("isotipo-tinta.png")
+    assert html.index("logotipo-blanco.png") < html.index("<h1") < html.index("logotipo-tinta.png")
     # La palabra de antes no vuelve a los mails nuevos.
-    assert "/oido.png" not in html and "pinche.png" not in html
+    assert "/oido.png" not in html and "pinche.png" not in html and "isotipo-" not in html
 
 
 def test_las_imagenes_que_pide_el_mail_existen_en_el_sitio():
@@ -299,8 +299,8 @@ def test_las_imagenes_que_pide_el_mail_existen_en_el_sitio():
     publicados: los piden los que ya se mandaron."""
     html = _PLANTILLAS["bienvenida_trabajador"]()
     pedidas = set(re.findall(re.escape(_MARCA_URL) + r'/([^"]+)"', html))
-    assert pedidas == {"isotipo-blanco.png", "isotipo-tinta.png"}
-    for archivo in pedidas | {"pinche.png", "oido.png"}:
+    assert pedidas == {"logotipo-blanco.png", "logotipo-tinta.png"}
+    for archivo in pedidas | {"pinche.png", "oido.png", "isotipo-blanco.png", "isotipo-tinta.png"}:
         assert (_MAIL_PUBLICO / archivo).is_file(), f"falta frontend/public/mail/{archivo}"
 
 

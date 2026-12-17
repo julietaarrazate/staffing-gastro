@@ -61,6 +61,27 @@ class UserRepository(ABC):
         contraseña) y lo devuelve."""
 
     @abstractmethod
+    async def change_credentials(
+        self,
+        user: User,
+        *,
+        now: datetime,
+        consuming_reset_token: UUID | None = None,
+    ) -> bool:
+        """Cambia la credencial de una cuenta y cierra todo lo abierto con la
+        anterior, en UNA transacción: o queda todo o no queda nada.
+
+        Escribe las columnas que el caso de uso cambió en `user` (la
+        contraseña; al reclamar la cuenta, también «verificado») y revoca
+        todas sus sesiones. Con `consuming_reset_token`, antes gasta ese token
+        de recuperación —sólo si sigue sin usar y sin vencer, y exige que sea
+        exactamente uno— y da por usados los demás tokens de recuperación de
+        la cuenta.
+
+        Devuelve `False`, sin haber escrito nada, si el token ya no servía
+        (otro pedido lo gastó antes, o venció)."""
+
+    @abstractmethod
     async def get_by_id(self, user_id: UUID) -> User | None:
         """Busca un usuario por su id."""
 

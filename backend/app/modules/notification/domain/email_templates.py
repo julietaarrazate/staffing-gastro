@@ -93,22 +93,22 @@ _LETRA = "Archivo,Arial,sans-serif"
 # quien abre el mail tiene que poder pedirla desde internet aunque el backend
 # que lo mandó sea uno de prueba.
 _MARCA_URL = "https://www.oido.com.ar/mail"
-# Proporción del isotipo escrito a mano, recortado a su caja
-# (`frontend/public/mail/isotipo-*.png`, 238 × 156).
-_ISOTIPO_ANCHO_SOBRE_ALTO = 238 / 156
+# Proporción del logotipo, recortado a su caja
+# (`frontend/public/mail/logotipo-*.png`, 387 × 156).
+_ISOTIPO_ANCHO_SOBRE_ALTO = 387 / 156
 
 
 def _isotipo_img(height: int = 32, *, blanco: bool = False) -> str:
-    """El isotipo de Oído: la palabra «oído» escrita a mano, con el pin en la
-    «í», la misma de la landing y de las pantallas de acceso. En blanco en el
-    encabezado negro y en tinta en el pie. Va como imagen porque una fuente
-    web no llega a casi ningún cliente de mail. El `alt` es lo que se lee si
-    el cliente bloquea las imágenes.
-    Hasta el 2026-12-14 el encabezado llevaba el ícono de la app
-    (`pinche.png`) y el pie, la palabra plana (`oido.png`): las dos siguen
-    publicadas para los mails ya enviados."""
+    """El logotipo de Oído: la palabra «oido» geométrica con el pin del mapa
+    como punto de la «i», el mismo de la landing y de la app (desde el
+    2026-12-15). En blanco en el encabezado negro y en tinta en el pie. Va
+    como imagen porque una fuente web no llega a casi ningún cliente de mail.
+    El `alt` es lo que se lee si el cliente bloquea las imágenes.
+    Del 2026-12-14 al 15 fue la palabra escrita a mano (`isotipo-*.png`) y
+    antes, el ícono de la app (`pinche.png`) con la palabra plana
+    (`oido.png`): todas siguen publicadas para los mails ya enviados."""
     width = round(height * _ISOTIPO_ANCHO_SOBRE_ALTO)
-    archivo, color = ("isotipo-blanco.png", _SOBRE_NEGRO) if blanco else ("isotipo-tinta.png", _TINTA)
+    archivo, color = ("logotipo-blanco.png", _SOBRE_NEGRO) if blanco else ("logotipo-tinta.png", _TINTA)
     return (
         f'<img src="{_MARCA_URL}/{archivo}" width="{width}" height="{height}" alt="oído" '
         f'style="display:inline-block;width:{width}px;height:{height}px;'
@@ -155,7 +155,7 @@ def _shell(
           <tr>
             <td style="background-color:{_NEGRO};border-radius:16px 16px 0 0;padding:28px 32px 30px;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-                <td valign="middle">{_isotipo_img(52, blanco=True)}</td>
+                <td valign="middle">{_isotipo_img(40, blanco=True)}</td>
                 <td valign="middle" align="right">
                   <span style="display:inline-block;padding:5px 11px;border-radius:999px;background-color:{_VIDRIO};color:{_SOBRE_NEGRO};font-family:{_LETRA};font-size:11px;font-weight:700;letter-spacing:0.06em;">{eyebrow}</span>
                 </td>

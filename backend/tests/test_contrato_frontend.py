@@ -26,6 +26,8 @@ from pathlib import Path
 import pytest
 from httpx import AsyncClient
 
+from app.core import password_gate as gate_module
+from app.core.password_gate import HashGate, HashWork
 from app.core.tz import now_art
 from app.core.config import settings
 from app.main import app
@@ -230,11 +232,14 @@ def _payload(**o) -> dict:
     return p
 
 
-async def _registrar(client, cap, email, role, nombre, alias):
+async def _registrar(client, cap, email, role, nombre, alias, guardar_alta=None):
     reg = await register_user(client, email=email, full_name=nombre, role=role)
     assert reg.status_code == 201, reg.text
     tokens = await login(client, email)
     cap.norm.nombrar(tokens["user"]["id"], alias)
+    if guardar_alta:
+        # El alta abre la sesión: su cuerpo es el del ingreso (ADR-0040).
+        cap.guardar(guardar_alta, reg)
     return tokens, {"Authorization": f"Bearer {tokens['access_token']}"}
 
 
@@ -243,7 +248,8 @@ async def test_contrato_frontend(client: AsyncClient, session_factory):
 
     # --- Comercio, trabajador y sesión -----------------------------------
     tok_emp, emp = await _registrar(
-        client, cap, "contrato_emp@staffya.com", "employer", "Comercio Prueba", "user-employer"
+        client, cap, "contrato_emp@staffya.com", "employer", "Comercio Prueba", "user-employer",
+        guardar_alta="registro",
     )
     cap.guardar("login", await client.post(
         "/api/v1/auth/login",
@@ -415,6 +421,19 @@ async def test_contrato_frontend(client: AsyncClient, session_factory):
         client, email="lucia@bar", full_name="Lucia Gomez", role="worker"))
     cap.guardar("registro_mail_repetido", await register_user(
         client, email="contrato_w1@staffya.com", full_name="Trabajador Uno", role="worker"))
+    # Sin lugar en el tope de hashes de contraseña (ADR-0040): 503 con código.
+    tope = HashGate(
+        concurrency=1, queue=0, max_wait_seconds=1, login_reserve=0, retry_after_seconds=5
+    )
+    tope_real = gate_module.password_gate
+    setattr(gate_module, "password_gate", tope)
+    ocupado = tope.turn(HashWork.OTHER)
+    try:
+        cap.guardar("servidor_ocupado", await register_user(
+            client, email="contrato_sin_lugar@staffya.com", full_name="Sin Lugar", role="worker"))
+    finally:
+        ocupado.close()
+        setattr(gate_module, "password_gate", tope_real)
 
     # --- Suscripción ------------------------------------------------------
     cap.guardar("suscripcion_comercio", await client.get("/api/v1/subscription", headers=emp))

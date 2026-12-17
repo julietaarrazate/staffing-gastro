@@ -68,9 +68,12 @@ async def test_retencion_borra_solo_lo_vencido_y_leido(
             ))).scalars()
         )
         titles = set((await session.execute(select(NotificationModel.title))).scalars())
-    # El registro no crea sesión; quedan las vencidas hace menos de 7 días,
-    # las revocadas vigentes (detección de reuso) y las vigentes.
-    assert jtis == {"vencida-hace-2d", "revocada-vigente", "vigente"}
+    # Quedan las vencidas hace menos de 7 días, las revocadas vigentes
+    # (detección de reuso) y las vigentes: entre ellas, la que abrió el alta
+    # (ADR-0040), que no tiene un jti con nombre.
+    sembradas = {"vencida-hace-2d", "revocada-vigente", "vigente"}
+    assert sembradas <= jtis
+    assert len(jtis - sembradas) == 1
     assert titles == {"no-leida-vieja", "leida-reciente", "no-leida-reciente"}
 
 

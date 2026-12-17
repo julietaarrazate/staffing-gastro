@@ -1047,6 +1047,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return tokens;
   }
 
+  /** `true` si la respuesta del alta ya trae la sesión (`user` embebido, igual
+   * que `/auth/login`); el servidor anterior devolvía el usuario plano. */
+  function conSesion(r: SessionTokens | User): r is SessionTokens & { user: User } {
+    return typeof (r as SessionTokens).user === "object" && (r as SessionTokens).user !== null;
+  }
+
   async function register(
     email: string,
     password: string,
@@ -1056,22 +1062,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   ): Promise<RegisterOutcome> {
     // La pantalla de registro sólo llega acá con el checkbox de términos
     // marcado, y el backend guarda la constancia (versión, medio y fecha).
-    await api.post<User>("/auth/register", {
-      email,
-      password,
-      full_name,
-      role,
-      accepted_terms: true,
-      birth_date: birthDate,
-      // De qué enlace llegó (`lib/origen-alta.ts`); sin él, «directo».
-      origen: origenGuardado() ?? undefined,
-    });
+    // El alta ABRE la sesión (mismo cuerpo y mismas cookies que `/auth/login`),
+    // así que pasa por `signIn` como todo pedido que deja cookies: espera a
+    // la renovación o salida en vuelo y no deja que otra pise a la nueva.
+    const created = await signIn(() =>
+      api.post<SessionTokens | User>("/auth/register", {
+        email,
+        password,
+        full_name,
+        role,
+        accepted_terms: true,
+        birth_date: birthDate,
+        // De qué enlace llegó (`lib/origen-alta.ts`); sin él, «directo».
+        origen: origenGuardado() ?? undefined,
+      })
+    );
     borrarOrigen();
-    // Desde acá la cuenta ya existe: si el ingreso automático falla (el 429 de
-    // `/auth/login` por IP es lo más común: misma red que ya probó ingresos),
-    // el error no es del alta y no se le muestra como tal.
+    // Desde acá la cuenta ya existe: si abrir la sesión falla (con el servidor
+    // anterior, el 429 de `/auth/login` por IP es lo más común: misma red que
+    // ya probó ingresos), el error no es del alta y no se le muestra como tal.
     try {
-      await login(email, password);
+      if (conSesion(created)) {
+        await startSession(created);
+      } else {
+        // Servidor anterior: el alta devuelve el usuario plano, sin sesión.
+        await login(email, password);
+      }
     } catch {
       return { signedIn: false };
     }

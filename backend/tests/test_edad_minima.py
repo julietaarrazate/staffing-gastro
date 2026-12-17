@@ -82,6 +82,7 @@ async def test_registro_guarda_la_fecha_y_no_la_muestra(client: AsyncClient, ses
     response = await register_user(client, email="adulta@oido.com.ar", birth_date="1990-07-09")
     assert response.status_code == 201
     assert "birth_date" not in response.json()
+    assert "birth_date" not in response.json()["user"]
     async with session_factory() as session:
         model = (
             await session.execute(select(UserModel).where(UserModel.email == "adulta@oido.com.ar"))

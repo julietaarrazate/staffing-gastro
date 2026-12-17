@@ -84,10 +84,14 @@ producto que se construyeron encima) en
 >    Falta latencia de endpoints y tasa de error (fuera de alcance de esta
 >    ronda: requeriría un middleware de timing, no cubierto todavía).
 > 3. **Alertas propias** sobre el healthcheck y sobre errores capturados por
->    Sentry (hoy, sin `SENTRY_DSN` configurado en producción, no hay alerta
->    activa más allá del monitor externo de uptime que ya existe — ver nota
->    abajo). Nada de esto vive en código, es configuración de la
->    plataforma/servicio elegido.
+>    Sentry. `SENTRY_DSN` **está cargada en producción** (comprobado el
+>    2026-12-17: figura entre las variables de `staffya-backend` en Render;
+>    este punto decía que no). En el proyecto `staffya-backend` de Sentry hay
+>    dos alertas activas: la de errores de prioridad alta que trae Sentry por
+>    defecto (se disparó por última vez el 2026-12-14) y, desde el
+>    2026-12-17, «Oído · aviso si la base no responde», atada al monitor de
+>    `/health/db` (ver nota abajo). Nada de esto vive en código, es
+>    configuración de la plataforma/servicio elegido.
 > 4. **Trazas de WebSocket** (conexiones activas, reconexiones) — hoy el
 >    `ws_manager` no expone métricas.
 > 5. **Calidad del matching** (¿el ranking predice quién termina
@@ -117,6 +121,16 @@ Avisan sólo por mail a la cuenta personal de Julieta, una vez por caída; no
 hay SMS, push ni integraciones cargadas. Que «Oído API (dominio)» esté en
 verde no dice nada de la verificación pendiente del dominio en Render (ver
 el tablero de la beta): pasa por el proxy de Cloudflare.
+
+Desde el 2026-12-17 hay un cuarto monitor, en **Sentry** (proyecto
+`staffya-backend`, plan gratis, que incluye uno solo): «Oído · base de datos
+(/health/db)» pide `GET https://api.oido.com.ar/health/db` cada 30 minutos,
+con tiempo máximo de 20 s, y marca caída al segundo fallo seguido. Los tres
+de UptimeRobot miran `/health`, que no toca la base a propósito; éste es el
+que dice si la base contesta ([ADR-0040](../adr/ADR-0040-alta-con-sesion-y-tope-de-hashes.md)).
+Su alerta manda mail al caer y al recuperarse, sólo a la cuenta dueña de la
+organización de Sentry (el plan gratis admite un usuario). La llegada del
+mail con una caída real no se probó.
 
 ## Principio
 
