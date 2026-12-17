@@ -7,15 +7,32 @@ export default function ParaTrabajarPage() {
   return (
     <PaginaPublica pagina={PARA_TRABAJAR}>
       <Seccion>
+        <p>
+          Oído te permite acceder a oportunidades de trabajo eventual en gastronomía sin depender exclusivamente de
+          contactos o búsquedas informales.
+        </p>
+        <p>Creá tu perfil profesional y conectá con establecimientos que necesitan incorporar personal para sus turnos.</p>
+      </Seccion>
+      <Seccion titulo="Tu perfil, tus oportunidades">
         <Puntos
           items={[
-            ["Elegís tus puestos y tu zona.", "Te avisamos cuando se publica un turno para vos."],
-            ["Te postulás con un toque.", "El local ve tu perfil y elige. Si te elige, confirmás."],
-            ["Tu reputación cuenta.", "Las reseñas y tu puntualidad quedan en tu perfil."],
-            ["Cobrás directo.", "El local te paga como acuerden. Para trabajar no se paga nada."],
-            ["No hace falta bajarla de una tienda:", "se instala desde el navegador."],
+            ["Configurá tu perfil profesional.", "Seleccioná tus puestos de experiencia y tu zona de trabajo."],
+            ["Accedé a nuevas oportunidades.", "Recibí notificaciones de búsquedas compatibles con tu perfil y ubicación."],
+            ["Postulate directamente.", "Elegí los turnos que te interesen y enviá tu postulación desde el celular."],
+            [
+              "Construí tu reputación.",
+              "Las reseñas y los registros de puntualidad contribuyen a tu historial profesional.",
+            ],
+            ["Cobrá directamente.", "Acordás las condiciones y recibís el pago del establecimiento."],
           ]}
         />
+        <p>El registro y el uso de Oído para trabajadores son gratuitos.</p>
+      </Seccion>
+      <Seccion titulo="Instalación">
+        <p>
+          Oído funciona como aplicación web. Podés instalarla desde el navegador de tu celular, sin descargarla desde
+          una tienda de aplicaciones.
+        </p>
       </Seccion>
     </PaginaPublica>
   );

@@ -12,14 +12,14 @@
  * 2026-10-12).
  */
 
-export const PREGUNTA_INSTALAR = "¿Cómo la bajo al celular?";
+export const PREGUNTA_INSTALAR = "¿Cómo instalo Oído en mi celular?";
 
-/** «¿Ya funciona?»: la primera de la portada y también de «Cómo funciona» y
+/** «¿Oído ya está disponible?»: la primera de la portada y también de «Cómo funciona» y
  *  «Para locales» (`lib/paginas-publicas.ts`). Escrita una sola vez: cuando
  *  haya fecha de arranque, cambia en los tres lugares. */
 export const PREGUNTA_YA_FUNCIONA: { pregunta: string; respuesta: string } = {
-  pregunta: "¿Ya funciona?",
-  respuesta: "Ya podés crear tu cuenta y dejar tu perfil listo. Te avisamos el día del arranque.",
+  pregunta: "¿Oído ya está disponible?",
+  respuesta: "Podés registrarte y completar tu perfil. Te notificaremos cuando comience la operación.",
 };
 
 export const PREGUNTAS: { pregunta: string; respuesta: string }[] = [
@@ -29,30 +29,34 @@ export const PREGUNTAS: { pregunta: string; respuesta: string }[] = [
   // barrios no se anota»). Sin fecha: cuando haya una, va en la primera.
   PREGUNTA_YA_FUNCIONA,
   {
-    pregunta: "¿En qué barrios va a estar?",
+    pregunta: "¿En qué barrios funciona Oído?",
     respuesta:
-      "En toda la Ciudad de Buenos Aires. Abrimos barrio por barrio, cuando se anota suficiente gente para cubrir los turnos: cuanto antes se sume tu barrio, antes abre.",
+      "La apertura se realiza progresivamente en la Ciudad de Buenos Aires, según la incorporación de trabajadores y establecimientos en cada zona.",
   },
   {
-    pregunta: "¿Cómo le pago a quien trabaja?",
-    respuesta: "Le pagás vos directo, como acuerden, sin comisión y sin intermediarios.",
-  },
-  {
-    pregunta: "¿Qué pasa si no viene?",
-    respuesta: "Lo marcás como ausente y elegís a otra persona de las que se postularon, sin volver a publicar.",
-  },
-  {
-    pregunta: "¿Cómo verifican a las personas?",
+    pregunta: "¿Cómo se realiza el pago de los turnos?",
     respuesta:
-      "Verificamos la identidad de cada trabajador y los datos fiscales de cada comercio.",
+      "El establecimiento paga directamente al trabajador, según las condiciones acordadas entre ambas partes. Oído no cobra comisión por turno.",
   },
   {
-    pregunta: "Si trabajo, ¿me cobran algo?",
-    respuesta: "Para trabajar es gratis, y el local te paga directo.",
+    pregunta: "¿Qué sucede si un trabajador no se presenta?",
+    respuesta:
+      "El establecimiento puede registrar la ausencia y seleccionar a otra persona entre quienes se hayan postulado, sin necesidad de publicar nuevamente el turno.",
   },
   {
+    pregunta: "¿Cómo funcionan las verificaciones?",
+    respuesta:
+      "Los perfiles pueden incluir verificaciones de identidad para trabajadores y de información comercial para establecimientos. El estado de verificación se muestra en el perfil.",
+  },
+  {
+    pregunta: "¿Oído tiene costo para quienes trabajan?",
+    respuesta: "No. El registro y el uso de la plataforma para trabajadores son gratuitos.",
+  },
+  {
+    // En pantalla esta respuesta la reemplazan los pasos de `InstalarPasos`;
+    // este texto es el que leen los buscadores (`FAQPage`).
     pregunta: PREGUNTA_INSTALAR,
     respuesta:
-      "Desde esta misma página, gratis y sin pasar por ninguna tienda. En Android tocá Instalar; en iPhone, Compartir y después Agregar a inicio. Queda como cualquier app y te llegan los avisos.",
+      "Oído se puede instalar directamente desde el navegador, sin pasar por una tienda de aplicaciones. En Android, abrí Oído en el navegador y seleccioná «Instalar aplicación» o «Agregar a pantalla de inicio». En iPhone, abrí Oído en Safari, tocá «Compartir» y seleccioná «Agregar a pantalla de inicio». Una vez instalada, podés acceder desde el ícono de tu celular.",
   },
 ];

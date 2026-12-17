@@ -8,9 +8,14 @@ export default function BuenosAiresPage() {
   return (
     <PaginaPublica pagina={BUENOS_AIRES}>
       <Seccion>
+        <p>Oído está diseñado para conectar establecimientos gastronómicos con trabajadores de su entorno.</p>
         <p>
-          Los turnos les llegan a quienes trabajan cerca del local: un turno de un barrio les llega primero a quienes
-          están en ese barrio y alrededores.
+          La ubicación es parte del proceso de búsqueda: las publicaciones priorizan a las personas que trabajan en el
+          puesto solicitado y se encuentran cerca del establecimiento.
+        </p>
+        <p>
+          La disponibilidad del servicio se amplía progresivamente según la incorporación de trabajadores y
+          establecimientos en cada barrio.
         </p>
       </Seccion>
     </PaginaPublica>

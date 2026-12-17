@@ -46,3 +46,31 @@ merge; mirar en Cloudflare que «Block AI bots» esté apagado; DMARC sigue en `
 dirección de reportes (DNS); verificar el Perfil de Empresa de Google. Menor:
 `api.oido.com.ar/` responde 404 y Google la tiene anotada; es inofensivo, y se puede sumar
 una cabecera «no indexar» en el backend en otro PR.
+
+## Segunda parte (2026-12-17): los textos con tono profesional
+
+**Pedido:** Abril pasó una versión editorial de todos los textos públicos: las seis páginas, el
+molde de las 20 páginas de puesto con una bajada nueva para cada uno, y las preguntas de la
+portada. Tono más profesional («establecimiento», «profesional», «búsqueda»).
+
+**Qué cambió:** los textos de `frontend/lib/paginas-publicas.ts`, los cuerpos de
+`frontend/app/{como-funciona,para-comercios,para-trabajar,precios,buenos-aires,puestos}/page.tsx`
+y del molde `app/puestos/[puesto]/page.tsx`, y las preguntas de la portada
+(`components/landing/preguntas.ts`). «¿Ya funciona?» pasa a «¿Oído ya está disponible?», con la
+respuesta nueva, en la portada, Cómo funciona y Para locales. Cada puesto lleva `buscar` (el plural:
+«mozos», «personal de eventos», «sushiman») para el título, el `h1` y el botón; el grupo «Otros»
+pasa a «Otros servicios».
+
+**La regla de las palabras (Abril, 2026-12-17):** el local sí «contrata», y se puede aclarar que
+Oído no es una agencia de empleo; lo que nunca va es Oído contratando o mandando gente. La prueba
+de `paginas-publicas.test.ts` se ajustó a eso (antes rechazaba cualquier «contrat» o «empleo»).
+
+**Ajustes sobre la versión de Abril:** cinco descripciones para Google pasaban los 160
+caracteres y se acortaron; «zonas» pasa a «zona» (el perfil tiene una sola); «Te notificaremos
+cuando comience la operación en tu zona» pierde «en tu zona» (hoy se avisa el arranque, no barrio
+por barrio); «postuláte» → «postulate»; «aplicación web progresiva (PWA)» → «aplicación web». En
+la portada, la respuesta de cómo instalar sigue mostrando los pasos de `InstalarPasos`; el texto
+nuevo es el que leen los buscadores.
+
+**Queda abierto:** los títulos largos en la letra de tiza ocupan cinco o seis renglones en el
+celular (Para locales; el puesto de maestranza y limpieza).

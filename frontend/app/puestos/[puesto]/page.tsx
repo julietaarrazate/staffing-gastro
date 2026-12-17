@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import PaginaPublica, { Puntos, Seccion } from "@/components/publicas/PaginaPublica";
-import { PUESTOS_LISTA, PUESTOS_PUBLICOS, metadataDe, puestoPorSlug, servicioDePuesto } from "@/lib/paginas-publicas";
+import { PUESTOS_LISTA, PUESTOS_PUBLICOS, comoTrabajas, metadataDe, puestoPorSlug, servicioDePuesto } from "@/lib/paginas-publicas";
 
 // Una página por puesto, armadas al compilar. Un puesto que no está en la
 // lista da 404 (no se arma a pedido).
@@ -26,18 +26,21 @@ export default async function PuestoPage({ params }: Props) {
       migasExtra={[{ nombre: PUESTOS_LISTA.nombre, ruta: PUESTOS_LISTA.ruta }]}
       datosExtra={[servicioDePuesto(puesto)]}
     >
-      <Seccion titulo="Cómo pedirlo">
+      <Seccion titulo="Cómo contratar">
         <Puntos
           numerada
           items={[
-            ["Publicás el turno", "con el día, el horario y el pago."],
-            ["Se postulan", `quienes trabajan ${puesto.trabajas} cerca de tu local.`],
-            ["Elegís a quién sumar", "mirando el perfil, las reseñas y la puntualidad."],
+            ["Publicá el turno.", "Indicá la fecha, el horario y las condiciones de contratación."],
+            [
+              "Recibí postulaciones.",
+              "Los trabajadores que tienen experiencia en el puesto y se encuentran en la zona pueden postularse.",
+            ],
+            ["Seleccioná tu candidato.", "Revisá los perfiles y elegí a la persona adecuada para el servicio."],
           ]}
         />
       </Seccion>
-      <Seccion titulo={`Si trabajás ${puesto.trabajas}`}>
-        <p>Tildá {puesto.nombre.toLowerCase()} en tu perfil y te llegan los turnos cerca tuyo.</p>
+      <Seccion titulo={`Si trabajás ${comoTrabajas(puesto)}`}>
+        <p>Completá tu perfil profesional y seleccioná este puesto para acceder a oportunidades de trabajo en tu zona.</p>
       </Seccion>
     </PaginaPublica>
   );
