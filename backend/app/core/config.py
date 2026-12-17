@@ -63,6 +63,27 @@ class Settings(BaseSettings):
     # --- Seguridad ---
     # Rate limiting en memoria de endpoints sensibles (login/registro).
     rate_limit_enabled: bool = True
+    # Tope de hashes de contraseña a la vez (ADR-0040, `core/password_gate.py`).
+    # bcrypt es CPU puro y el backend corre en una fracción de núcleo: lo que
+    # no entra recibe 503 con `Retry-After` en vez de dejar sin responder a
+    # toda la app. Los valores por defecto son para medio núcleo (Render
+    # Starter); para 0,15 (Render Free): cola 2 y reserva 1. Son un punto de
+    # partida medido en laboratorio, no la capacidad de producción.
+    # Cuántos hashes calculan a la vez. Con menos de un núcleo, más de uno no
+    # suma altas por minuto: se reparten la misma CPU.
+    password_hash_concurrency: int = 1
+    # Cuántos pedidos esperan turno además de los que calculan.
+    password_hash_queue: int = 7
+    # Cuánto espera un pedido su turno antes de recibir el 503.
+    password_hash_max_wait_seconds: float = 6.0
+    # De los lugares (los que calculan más la cola), cuántos no puede ocupar
+    # el alta: quedan para el ingreso y la contraseña nueva.
+    password_hash_login_reserve: int = 2
+    # Lo que dice el `Retry-After` del 503.
+    password_hash_retry_after_seconds: int = 5
+    # `GET /health/db`: cuánto se espera a la base antes de darla por caída.
+    # Tiene que cubrir lo que tarda Neon en despertar.
+    health_db_timeout_seconds: float = 5.0
     # Backend detrás de Cloudflare (etapa 3 de la mudanza, 2026-10-14).
     # Secreto que Cloudflare agrega a cada pedido en el header `X-Oido-Edge`
     # (Transform Rule en api.oido.com.ar). Con valor, el backend rechaza lo

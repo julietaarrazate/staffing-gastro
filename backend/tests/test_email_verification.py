@@ -52,7 +52,7 @@ async def test_register_sends_verification_email(
 ):
     response = await register_user(client, email="nuevo@staffya.com")
     assert response.status_code == 201
-    assert response.json()["is_verified"] is False
+    assert response.json()["user"]["is_verified"] is False
 
     assert len(fake_email_sender.sent) == 1
     assert fake_email_sender.sent[0].to == "nuevo@staffya.com"

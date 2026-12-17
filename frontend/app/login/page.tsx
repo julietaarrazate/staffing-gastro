@@ -21,6 +21,7 @@ import {
   SESSION_END_MESSAGES,
 } from "@/lib/safe-next";
 import { TURNSTILE_SITE_KEY } from "@/lib/turnstile";
+import { useEsperaServidorOcupado } from "@/lib/use-espera-servidor-ocupado";
 
 function LoginForm() {
   const { login, loginAsGuest, pendingTwoFactor } = useAuth();
@@ -47,6 +48,8 @@ function LoginForm() {
   const notice = suspended ? SESSION_END_MESSAGES.suspendida : endedMessage;
   const noticeIsSuspension = suspended || motivo === "suspendida";
   const [submitting, setSubmitting] = useState(false);
+  // 503 `server_busy`: el botón espera los segundos que pidió el servidor.
+  const { esperando: servidorOcupado, esperar } = useEsperaServidorOcupado();
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileReset, setTurnstileReset] = useState(0);
   // Acceso de invitado para la beta: un PIN (que configura la operadora en el
@@ -90,10 +93,12 @@ function LoginForm() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (servidorOcupado) return;
     setSubmitting(true);
     try {
       await doLogin(email, password);
     } catch (err) {
+      esperar(err);
       if (isAccountSuspended(err)) setSuspended(true);
       else setError(err instanceof ApiError ? err.message : "No se pudo iniciar sesión");
       // Cada token de Turnstile sirve una vez: tras un error, uno nuevo.
@@ -181,12 +186,16 @@ function LoginForm() {
               required
             />
             <TurnstileWidget resetKey={turnstileReset} onTokenChange={setTurnstileToken} />
-            {error && <p className="text-sm text-danger-text">{error}</p>}
+            {error && (
+              <p role="alert" className="text-sm text-danger-text">
+                {error}
+              </p>
+            )}
             <Button
               type="submit"
               fullWidth
               loading={submitting}
-              disabled={Boolean(TURNSTILE_SITE_KEY) && !turnstileToken}
+              disabled={(Boolean(TURNSTILE_SITE_KEY) && !turnstileToken) || servidorOcupado}
             >
               Ingresar
             </Button>

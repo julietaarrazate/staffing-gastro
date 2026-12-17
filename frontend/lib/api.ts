@@ -13,10 +13,14 @@ export class ApiError extends Error {
    * para los errores que la pantalla tiene que distinguir, como los de la
    * verificación en dos pasos (ADR-0023). */
   code?: string;
-  constructor(status: number, message: string, code?: string) {
+  /** Segundos que pidió esperar el servidor (`Retry-After`) en un 503
+   * `server_busy`; en el resto de los errores no viene. */
+  retryAfterSeconds?: number;
+  constructor(status: number, message: string, code?: string, retryAfterSeconds?: number) {
     super(message);
     this.status = status;
     this.code = code;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 
@@ -218,6 +222,16 @@ export const NO_CONNECTION_MESSAGE =
   "No hay conexión con el servidor. Revisá tu internet e intentá de nuevo.";
 export const TIMEOUT_MESSAGE = "El servidor tardó demasiado en responder.";
 export const RATE_LIMITED_MESSAGE = "Demasiados intentos. Esperá un momento y volvé a probar.";
+/** El 503 con código `server_busy`: el servidor está saturado de altas o
+ * ingresos y rechaza lo que excede su capacidad. No es el 429 (el límite de
+ * intentos de la persona) ni el 503 de Render al arrancar (sin código). */
+export const SERVER_BUSY_CODE = "server_busy";
+export const SERVER_BUSY_MESSAGE = "Está entrando mucha gente. Probá de nuevo en unos segundos.";
+/** Espera por defecto si `Retry-After` falta o no es un número válido. */
+export const SERVER_BUSY_DEFAULT_WAIT_SECONDS = 5;
+/** Tope de la espera: un `Retry-After` enorme no deja el botón trabado ni
+ * desborda el temporizador del navegador. */
+export const SERVER_BUSY_MAX_WAIT_SECONDS = 60;
 
 const ENGLISH_HTTP_TEXT =
   /^(internal server error|bad gateway|service unavailable|gateway time-?out|server error|bad request|not found|unauthorized|forbidden)\.?$/i;
@@ -254,6 +268,21 @@ export function withRetryAfter(message: string, retryAfter: string | null): stri
   if (!Number.isFinite(secs) || secs <= 0) return message;
   if (/\d+\s*(segundo|minuto|hora)/i.test(message)) return message;
   return `${message.replace(/\s*[.]?\s*$/, "")}. Esperá ${waitText(secs)} y volvé a probar.`;
+}
+
+/** Segundos de `Retry-After` de un `server_busy` (5 si falta o es inválido; tope 60). */
+export function serverBusyWaitSeconds(retryAfter: string | null): number {
+  const secs = retryAfter == null || retryAfter.trim() === "" ? NaN : Number(retryAfter);
+  return Number.isFinite(secs) && secs > 0
+    ? Math.min(Math.ceil(secs), SERVER_BUSY_MAX_WAIT_SECONDS)
+    : SERVER_BUSY_DEFAULT_WAIT_SECONDS;
+}
+
+/** El servidor rechazó el pedido por saturación (503 `server_busy`). La
+ * pantalla muestra el mensaje y espera `err.retryAfterSeconds` antes de
+ * dejar reintentar; la app no reintenta sola. */
+export function isServerBusy(err: unknown): err is ApiError {
+  return err instanceof ApiError && err.status === 503 && err.code === SERVER_BUSY_CODE;
 }
 
 /** El backend frenó el pedido por el límite de intentos (HTTP 429, ver
@@ -559,6 +588,13 @@ async function pedir<T>(path: string, options: RequestOptions = {}): Promise<T> 
       message = statusFallbackMessage(res.status);
     }
     if (res.status === 429) message = withRetryAfter(message, res.headers?.get?.("Retry-After") ?? null);
+    // Saturación: el texto es uno solo (el del servidor puede cambiar) y no
+    // se le agrega «Esperá N segundos…»: la espera la muestra el botón.
+    let retryAfterSeconds: number | undefined;
+    if (res.status === 503 && code === SERVER_BUSY_CODE) {
+      message = SERVER_BUSY_MESSAGE;
+      retryAfterSeconds = serverBusyWaitSeconds(res.headers?.get?.("Retry-After") ?? null);
+    }
     if (res.status === 403 && isGateCode(code) && !skipTwoFactorGate) onTwoFactorGate?.(code);
     // Las dos que siguen valen sólo si la sesión sigue siendo la que hizo el
     // pedido: la respuesta tardía de una que ya cambió de manos no le muestra
@@ -575,7 +611,7 @@ async function pedir<T>(path: string, options: RequestOptions = {}): Promise<T> 
     ) {
       onAccountMismatch?.();
     }
-    throw new ApiError(res.status, message, code);
+    throw new ApiError(res.status, message, code, retryAfterSeconds);
   }
 
   if (res.status === 204) return undefined as T;

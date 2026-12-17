@@ -370,6 +370,30 @@ pide activarla de nuevo.
 nuevo desde Seguridad → Cambiar de celular guarda el secreto con la nueva;
 después se puede sacar la vieja.
 
+### 🟠 Capacidad del alta (ADR-0040) — después del deploy
+
+Nada de esto es código. Los puntos 2 y 3 van **después** de que el cambio
+esté en producción.
+
+1. ✅ **Valores del tope en Render mientras el plan sea Free** (cargados el
+   2026-12-17, antes del merge, con el ok de Abril). En el servicio
+   del backend, Environment: `PASSWORD_HASH_QUEUE=2` y
+   `PASSWORD_HASH_LOGIN_RESERVE=1`. Al pasar a Starter se borran las dos (los
+   valores por defecto son los de Starter). Tabla completa en
+   [DEPLOY.md](./DEPLOY.md).
+2. **Monitor de la base.** En el servicio de monitoreo que se use, un chequeo
+   `GET https://api.oido.com.ar/health/db` **cada 30 minutos como máximo**,
+   que avise al segundo fallo seguido. Antes de dejarlo fijo, probarlo una
+   vez con la base dormida (más de 5 minutos sin que nadie use la app) y
+   mirar cuánto tarda: si pasa de 5 s, subir `HEALTH_DB_TIMEOUT_SECONDS`.
+3. **Regla de Cloudflare.** La regla del paso 6 del runbook de Cloudflare
+   (5 pedidos cada 10 s por IP → bloqueo de 10 s) ya cubre el alta y el
+   ingreso, y queda por encima del límite del backend (5 altas por minuto por
+   IP), que no cambió. El plan Free da una sola regla: no se puede sumar otra
+   sólo para el alta. Conviene agregar a la misma expresión la ruta
+   `/api/v1/auth/reset-password`. Se prueba desde una sola IP (el navegador
+   de casa, datos del celular para IPv6).
+
 ## Convenciones de producto/diseño
 
 - Todo en **español**, incluido el texto de cara al usuario.

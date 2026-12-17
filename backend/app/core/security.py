@@ -4,7 +4,8 @@ Mantiene la criptografía aislada del dominio para que los casos de uso
 dependan de funciones puras y testeables.
 """
 
-import asyncio
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -12,6 +13,8 @@ import bcrypt
 import jwt
 
 from app.core.config import settings
+from app.core import password_gate as gate_module
+from app.core.password_gate import HashGate, HashTurn, HashWork
 
 # bcrypt sólo mira los primeros 72 bytes. passlib (hasta el 2026-10-21)
 # cortaba en silencio y bcrypt 5 en cambio da error, así que se corta acá:
@@ -49,16 +52,70 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 
 # bcrypt tarda ~250 ms a costo 12 y es CPU puro. El backend corre en un solo
 # proceso de uvicorn: llamado directo desde un handler async congela el event
-# loop y con él a todos los usuarios. Los casos de uso usan estas variantes,
-# que lo corren en un hilo (bcrypt suelta el GIL mientras calcula).
+# loop y con él a todos los usuarios. Por eso corre en un hilo (bcrypt suelta
+# el GIL mientras calcula), y siempre detrás del tope de hashes a la vez
+# (`core/password_gate.py`, ADR-0040): si no hay lugar, `ServerBusyError`.
+class _GatedTurn:
+    def __init__(
+        self, turn: HashTurn, before_hash: Callable[[], Awaitable[None]] | None
+    ) -> None:
+        self._turn = turn
+        self._before_hash = before_hash
+
+    async def hash(self, plain_password: str) -> str:
+        await self._rest()
+        return await self._turn.run(hash_password, plain_password)
+
+    async def verify(self, plain_password: str, hashed_password: str) -> bool:
+        await self._rest()
+        return await self._turn.run(verify_password, plain_password, hashed_password)
+
+    async def _rest(self) -> None:
+        if self._before_hash is not None:
+            await self._before_hash()
+
+
+class GatedPasswordHasher:
+    """El hash de contraseñas con tope: lo que usan los casos de uso de
+    identity (puerto `PasswordHasher`).
+
+    `async with hasher.turn(kind) as turn:` admite el pedido (o lanza
+    `ServerBusyError`, sin esperar nada) y adentro `turn.hash` / `turn.verify`
+    esperan su turno de CPU y calculan.
+
+    `before_hash` corre antes de cada hash, y antes de esperar el turno de
+    CPU: en un pedido de la API suelta la conexión de la base
+    (`core/database.py::release_connection`), así ni la espera ni el cálculo
+    retienen una. Sin él (scripts), sólo aplica el tope."""
+
+    def __init__(
+        self,
+        gate: HashGate | None = None,
+        *,
+        before_hash: Callable[[], Awaitable[None]] | None = None,
+    ) -> None:
+        self._gate = gate
+        self._before_hash = before_hash
+
+    @asynccontextmanager
+    async def turn(self, kind: HashWork) -> AsyncIterator[_GatedTurn]:
+        gate = self._gate or gate_module.password_gate
+        async with gate.turn(kind) as turn:
+            yield _GatedTurn(turn, self._before_hash)
+
+
 async def hash_password_async(plain_password: str) -> str:
-    """`hash_password` en un hilo, sin bloquear el event loop."""
-    return await asyncio.to_thread(hash_password, plain_password)
+    """`hash_password` en un hilo del tope, sin bloquear el event loop. Para
+    lo que no tiene una conexión de la base tomada; identity usa su
+    `PasswordHasher`."""
+    async with GatedPasswordHasher().turn(HashWork.OTHER) as turn:
+        return await turn.hash(plain_password)
 
 
 async def verify_password_async(plain_password: str, hashed_password: str) -> bool:
-    """`verify_password` en un hilo, sin bloquear el event loop."""
-    return await asyncio.to_thread(verify_password, plain_password, hashed_password)
+    """`verify_password` en un hilo del tope, sin bloquear el event loop."""
+    async with GatedPasswordHasher().turn(HashWork.OTHER) as turn:
+        return await turn.verify(plain_password, hashed_password)
 
 
 # --- JWT ---

@@ -36,7 +36,8 @@ async def test_health_responde_a_head(client: AsyncClient):
 async def test_register_success(client: AsyncClient):
     response = await register_user(client)
     assert response.status_code == 201
-    body = response.json()
+    # El alta devuelve la sesión con el usuario adentro (ADR-0040).
+    body = response.json()["user"]
     assert body["email"] == "mozo@staffya.com"
     assert body["role"] == "worker"
     assert body["is_verified"] is False
@@ -63,7 +64,7 @@ async def test_register_rejects_blank_name(client: AsyncClient):
 async def test_register_trims_name(client: AsyncClient):
     response = await register_user(client, full_name="  Juan Pérez  ")
     assert response.status_code == 201
-    assert response.json()["full_name"] == "Juan Pérez"
+    assert response.json()["user"]["full_name"] == "Juan Pérez"
 
 
 @pytest.mark.parametrize("clave", ["aaaaaaaa", "11111111", "        "])

@@ -2039,3 +2039,58 @@ describe("AuthProvider: la sesión en cookies", () => {
     });
   });
 });
+
+describe("AuthProvider: el alta abre la sesión", () => {
+  const alta = (auth: App) =>
+    auth().register("nueva@example.com", "una-clave-larga", "Nueva Persona", "worker", "1995-05-05");
+
+  it("con la sesión en la respuesta del alta, entra con ella y no llama a /auth/login", async () => {
+    const auth = await mountApp();
+    backend["POST /auth/register"] = [201, { user: TRABAJADORA }];
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await alta(auth);
+    });
+    expect(outcome).toEqual({ signedIn: true });
+    expect(auth().user?.id).toBe(TRABAJADORA.id);
+    expect(requestsSent()).toContain("POST /auth/register");
+    expect(requestsSent()).not.toContain("POST /auth/login");
+    // Con el usuario embebido tampoco hace falta pedir /auth/me.
+    expect(requestsSent()).not.toContain("GET /auth/me");
+  });
+
+  it("con un servidor anterior (usuario plano, sin sesión) hace el ingreso de siempre", async () => {
+    const auth = await mountApp();
+    backend["POST /auth/register"] = [201, TRABAJADORA];
+    backend["POST /auth/login"] = [200, { access_token: "t", user: TRABAJADORA }];
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await alta(auth);
+    });
+    expect(outcome).toEqual({ signedIn: true });
+    expect(auth().user?.id).toBe(TRABAJADORA.id);
+    expect(requestsSent()).toContain("POST /auth/login");
+  });
+
+  it("con un servidor anterior, si ese ingreso falla devuelve signedIn: false", async () => {
+    const auth = await mountApp();
+    backend["POST /auth/register"] = [201, TRABAJADORA];
+    backend["POST /auth/login"] = [429, { detail: "Demasiados intentos" }];
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await alta(auth);
+    });
+    expect(outcome).toEqual({ signedIn: false });
+    expect(auth().user).toBeNull();
+  });
+
+  it("los errores del alta (409) llegan a la pantalla y no abren sesión", async () => {
+    const auth = await mountApp();
+    backend["POST /auth/register"] = [409, { detail: "Ese email ya está registrado." }];
+    await act(async () => {
+      await expect(alta(auth)).rejects.toMatchObject({ status: 409 });
+    });
+    expect(requestsSent()).not.toContain("POST /auth/login");
+    expect(auth().user).toBeNull();
+  });
+});

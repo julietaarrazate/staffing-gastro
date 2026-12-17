@@ -8,6 +8,8 @@ from fastapi.responses import JSONResponse
 
 from app.core.edge import client_ip
 from app.core.origin import require_allowed_origin, require_app_request
+from app.core import password_gate as gate_module
+from app.core.password_gate import HashWork
 from app.core.log_privacy import email_log_key
 from app.core.rate_limit import RateLimiter, retry_after_headers
 from app.core.security import WS_TICKET_TTL_SECONDS
@@ -113,6 +115,19 @@ _login_rate_limit = RateLimiter(max_attempts=10, window_seconds=60, name="login"
 _login_per_email_rate_limit = RateLimiter(
     max_attempts=20, window_seconds=900, name="login_per_email"
 )
+def _require_hash_room(kind: HashWork):
+    """Va PRIMERA entre las dependencias del alta y del ingreso: si el tope
+    de hashes no tiene lugar (ADR-0040), el 503 sale antes de contar el
+    intento en el límite por IP y antes de gastar la comprobación de
+    Turnstile. Quien reintenta como le pide `Retry-After` no termina en un
+    429 ni en «no pudimos comprobar que no seas un robot»."""
+
+    def dependency() -> None:
+        gate_module.password_gate.ensure_room(kind)
+
+    return dependency
+
+
 _register_rate_limit = RateLimiter(
     max_attempts=5, window_seconds=60, name="register"
 )
@@ -191,16 +206,28 @@ def _birth_date_rejected(exc: Exception) -> HTTPException:
 
 @router.post(
     "/register",
-    response_model=UserResponse,
+    response_model=SessionResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Registrar un nuevo usuario",
-    dependencies=[Depends(_register_rate_limit), Depends(require_turnstile)],
+    summary="Registrar un nuevo usuario y abrir su sesión",
+    dependencies=[
+        Depends(_require_hash_room(HashWork.SIGNUP)),
+        Depends(_register_rate_limit),
+        Depends(require_turnstile),
+    ],
 )
-async def register(payload: RegisterRequest, service: ServiceDep) -> User:
+async def register(
+    payload: RegisterRequest, service: ServiceDep, response: Response
+) -> SessionResponse:
+    """Crea la cuenta y abre su sesión: deja las mismas cookies y contesta el
+    mismo cuerpo que `POST /auth/login` (ADR-0040). Hasta el 2026-12-16
+    devolvía sólo el usuario y la app llamaba enseguida al ingreso, que volvía
+    a pasar la contraseña por bcrypt. Una app anterior que todavía haga ese
+    ingreso sigue funcionando: ignora este cuerpo y el ingreso reemplaza las
+    cookies."""
     if not payload.accepted_terms:
         raise _terms_not_accepted()
     try:
-        return await service.register(
+        tokens = await service.register_and_sign_in(
             RegisterCommand(
                 email=payload.email,
                 password=payload.password,
@@ -218,6 +245,8 @@ async def register(payload: RegisterRequest, service: ServiceDep) -> User:
             status_code=status.HTTP_409_CONFLICT,
             detail="El email ya está registrado",
         ) from exc
+    _set_session_cookies(response, tokens)
+    return SessionResponse(**tokens.__dict__)
 
 
 ACCOUNT_SUSPENDED_CODE = "account_suspended"
@@ -240,7 +269,11 @@ def _account_suspended() -> HTTPException:
 @router.post(
     "/login",
     summary="Iniciar sesión",
-    dependencies=[Depends(_login_rate_limit), Depends(require_turnstile)],
+    dependencies=[
+        Depends(_require_hash_room(HashWork.LOGIN)),
+        Depends(_login_rate_limit),
+        Depends(require_turnstile),
+    ],
 )
 async def login(
     payload: LoginRequest, service: ServiceDep, request: Request, response: Response
@@ -271,6 +304,9 @@ async def login(
         raise _account_suspended() from exc
     if isinstance(tokens, TwoFactorChallengeIssued):
         return _challenge_response(tokens)
+    # La sesión nueva reemplaza a la que traía el navegador, si era de la
+    # misma cuenta: su cookie se pisa acá abajo y ya no sirve a nadie.
+    await service.close_replaced_session(request.cookies.get(REFRESH_COOKIE_NAME), tokens)
     _set_session_cookies(response, tokens)
     return SessionResponse(**tokens.__dict__)
 

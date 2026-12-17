@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import contrato from "../e2e/contrato/respuestas.json";
 import { deContrato, fulfillContrato, respuesta, statusDe } from "../e2e/contrato";
+import { SERVER_BUSY_CODE, SERVER_BUSY_MESSAGE } from "./api";
 import {
   STATUS_LABELS,
   type Applicant,
@@ -46,6 +47,19 @@ describe("los tipos del frontend calzan con lo que manda el backend", () => {
       "admin",
       "employer",
     ]);
+  });
+
+  it("sesión: el alta (/auth/register) trae el mismo User que login y responde 201", () => {
+    const alta: Ensanchar<User> = contrato.registro.body.user;
+    const login: Ensanchar<User> = contrato.login.body.user;
+    expect(alta.role).toBe(login.role);
+    expect(contrato.registro.status).toBe(201);
+  });
+
+  it("503 server_busy: el código y el texto son los de lib/api.ts", () => {
+    expect(contrato.servidor_ocupado.status).toBe(503);
+    expect(contrato.servidor_ocupado.body.detail.code).toBe(SERVER_BUSY_CODE);
+    expect(contrato.servidor_ocupado.body.detail.message).toBe(SERVER_BUSY_MESSAGE);
   });
 
   it("turno: cada estado que captura el contrato", () => {

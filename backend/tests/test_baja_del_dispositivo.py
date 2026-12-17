@@ -14,7 +14,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import settings
@@ -374,10 +374,16 @@ async def test_al_suspender_los_dispositivos_se_borran_despues_de_la_segunda_pas
 
 
 async def _user_without_session(client: AsyncClient, session_factory, email: str) -> UUID:
-    """El registro no abre sesión: la cuenta no tiene filas en `refresh_sessions`."""
+    """Una cuenta sin filas en `refresh_sessions`. El alta abre una sesión
+    (ADR-0040): se borra, para que cada caso arme las suyas."""
     await register_user(client, email=email)
     async with session_factory() as session:
-        return (await SqlAlchemyUserRepository(session).get_by_email(email)).id
+        user_id = (await SqlAlchemyUserRepository(session).get_by_email(email)).id
+        await session.execute(
+            delete(RefreshSessionModel).where(RefreshSessionModel.user_id == user_id)
+        )
+        await session.commit()
+        return user_id
 
 
 async def _add_session(

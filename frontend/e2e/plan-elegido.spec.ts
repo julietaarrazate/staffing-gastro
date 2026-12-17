@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { opcionesDeContrato } from "./contrato";
 import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash } from "./mocks";
 
 /**
@@ -15,6 +16,12 @@ const PLANS = [
   { code: "basico", name: "Básico", price_ars: 20000, max_turnos_mes: 15, features: ["Hasta 15 turnos publicados por mes", "Soporte prioritario"] },
   { code: "pro", name: "Pro", price_ars: 45000, max_turnos_mes: null, features: ["Turnos publicados ilimitados", "Soporte prioritario", "Destacado en el feed"] },
 ];
+
+/** El alta que ABRE la sesión: la respuesta real de `/auth/register` (201). */
+const altaConSesion = () =>
+  opcionesDeContrato("registro", {
+    user: { id: "user-9", email: "nuevo.bodegon@staffya.com", full_name: "Dueña Nueva", role: "employer" },
+  });
 
 const EMPLOYER = {
   id: "user-9",
@@ -81,11 +88,14 @@ test("alta con ?plan=basico: bienvenida y Mi plan con Básico resaltado", async 
   let alta: Record<string, unknown> | null = null;
   await page.route("**/api/v1/auth/register", (route) => {
     alta = route.request().postDataJSON();
-    return route.fulfill(json(EMPLOYER, 201));
+    return route.fulfill(altaConSesion());
   });
-  await page.route("**/api/v1/auth/login", (route) =>
-    route.fulfill(json({ access_token: "e2e-access-token", token_type: "bearer" }))
-  );
+  // El alta ya trae la sesión: no puede salir ningún pedido a /auth/login.
+  let logins = 0;
+  await page.route("**/api/v1/auth/login", (route) => {
+    logins += 1;
+    return route.fulfill(json({}, 500));
+  });
   await page.route("**/api/v1/auth/me", (route) => route.fulfill(json(EMPLOYER)));
   await page.route("**/api/v1/companies/me/profile", (route) =>
     route.request().method() === "POST"
@@ -107,6 +117,7 @@ test("alta con ?plan=basico: bienvenida y Mi plan con Básico resaltado", async 
   // 2. Bienvenida: la salida más corta ("Omitir por ahora") ya alcanza.
   await page.waitForURL("**/bienvenida");
   expect(alta).toMatchObject({ role: "employer" });
+  expect(logins).toBe(0);
   await page.getByRole("button", { name: "Omitir por ahora" }).click();
 
   // 3. Mi plan, no el panel: aviso arriba y la tarjeta del Básico con el foco.
@@ -190,10 +201,12 @@ test("si el servidor no registra el plan elegido en el alta, la bienvenida sigue
   await page.route("**/api/v1/**", (route) => route.fulfill(json({}, 404)));
   await mockEmptyNotifications(page);
   await page.route("**/api/v1/subscription/plans/public", (route) => route.fulfill(json({ plans: PLANS })));
-  await page.route("**/api/v1/auth/register", (route) => route.fulfill(json(EMPLOYER, 201)));
-  await page.route("**/api/v1/auth/login", (route) =>
-    route.fulfill(json({ access_token: "tok-nuevo", token_type: "bearer" }))
-  );
+  await page.route("**/api/v1/auth/register", (route) => route.fulfill(altaConSesion()));
+  let logins = 0;
+  await page.route("**/api/v1/auth/login", (route) => {
+    logins += 1;
+    return route.fulfill(json({}, 500));
+  });
   await page.route("**/api/v1/auth/me", (route) => route.fulfill(json(EMPLOYER)));
   await page.route("**/api/v1/companies/me/profile", (route) =>
     route.request().method() === "POST"
@@ -210,6 +223,7 @@ test("si el servidor no registra el plan elegido en el alta, la bienvenida sigue
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Crear cuenta" }).click();
   await page.waitForURL("**/bienvenida");
+  expect(logins).toBe(0);
   await page.getByRole("button", { name: "Omitir por ahora" }).click();
   await page.waitForURL("**/subscription?plan=pro");
   await expect(page.getByTestId("plan-elegido")).toContainText("Elegiste el plan Pro");
