@@ -28,8 +28,6 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- **Abril** · docs operativos al día (ADR-0030, `PENDIENTE_OPERATIVO.md`, `DEPLOY.md`, `OBSERVABILITY.md`, ítems de Zernio y de facturación de este archivo) y foto de perfil del kit de redes · #874
-
 
 ---
 
@@ -53,7 +51,8 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   para el plan Free, el monitor de `/health/db` (en Sentry) y la regla de Cloudflare quedaron
   hechos el 2026-12-17 (Abril). Falta: **probar que el mail del monitor llega** con una caída
   real, y el **trámite del 2026-12-31** (Render pasa a Starter: borrar las dos variables del
-  plan Free y poner en USD 0 el «spend limit» de compilaciones). Mientras Render siga en Free,
+  plan Free, poner en USD 0 el «spend limit» de compilaciones y cambiar `plan: free` en
+  `render.yaml`). Mientras Render siga en Free,
   el backend usa casi todas las 750 horas gratis del workspace: si se pasan, queda suspendido
   hasta el mes siguiente ([ADR-0030](./adr/ADR-0030-cupo-gratis-y-topes-de-gasto.md), notas de
   Render). Detalle en [`PENDIENTE_OPERATIVO.md`](./reference/PENDIENTE_OPERATIVO.md).
@@ -186,7 +185,7 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   legales con el diseño vigente (#751), tope de avisos sin peso (#752), base
   de SEO (#753), verificación obligatoria y textos (#755, prendida el 27).
   En curso: «Ver como» sólo lectura (#756). **Lo que sigue:** Render a
-  Starter (urgente, lo hace Julieta), el resto de su lista del día que abre,
+  Starter (lo hace Abril el 2026-12-31), el resto de su lista del día que abre,
   el ensayo general automático y las páginas de contenido de SEO (ver el
   tablero).
   4. Piezas de redes/campañas/videos con la marca vigente
@@ -582,7 +581,8 @@ pasaron y no hay que reintroducir: [`BUGS.md`](./BUGS.md).
   abogada amiga; y el backend pasa a **Render Starter** (USD 7 por mes)
   antes del piloto, con todo lo demás en $0. Falta de Julieta: hacer la
   consulta con el cuestionario de la pestaña Lanzamiento de beta (antes del
-  4/12) y contratar Render Starter antes del piloto (al hacerlo, cambiar
+  4/12) y contratar Render Starter antes del piloto (lo hace Abril el
+  2026-12-31; al hacerlo, cambiar
   también `plan: free` en `render.yaml` en un PR: el servicio lo maneja el
   Blueprint y una sincronización puede devolverlo al plan gratis, como el
   archivo advierte para CORS). Del lado del código, el

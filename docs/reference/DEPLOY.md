@@ -294,10 +294,11 @@ valores secretos van sólo en los paneles, nunca acá ni en el chat.
    `(http.request.uri.path in {"/api/v1/auth/login" "/api/v1/auth/register"
    "/api/v1/auth/forgot-password" "/api/v1/auth/reset-password"
    "/api/v1/auth/guest"})`, 5 pedidos cada 10 s → Block (la regla se llama
-   «Login y registro»; `reset-password` se sumó el 2026-12-17). Esas rutas sólo existen en la API, así que alcanza. El
-   backend sigue con sus propios límites por minuto, que ahora sí ven la IP
-   real. Para probarla hay que hacerlo desde una sola IP (el navegador de
-   casa): un cliente que sale por varias IPs no la dispara.
+   «Login y registro»; `reset-password` se sumó el 2026-12-17). Esas rutas
+   sólo existen en la API, así que alcanza. El backend sigue con sus propios
+   límites por minuto, que ahora sí ven la IP real. Para probarla hay que
+   hacerlo desde una sola IP (el navegador de casa): un cliente que sale por
+   varias IPs no la dispara.
 7. **HSTS del dominio** (SSL/TLS → Edge Certificates): HSTS con
    `max-age` de 6 meses e *Include subdomains*. *Preload* recién cuando todo
    lo anterior lleve semanas andando: es difícil de deshacer.

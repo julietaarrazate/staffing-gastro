@@ -404,8 +404,10 @@ Nada de esto es código. Los tres puntos quedaron hechos el 2026-12-17
 4. **Trámite del 2026-12-31: Render pasa a Starter** (lo hace Abril). En el
    mismo momento: borrar `PASSWORD_HASH_QUEUE` y `PASSWORD_HASH_LOGIN_RESERVE`
    del servicio del backend (los valores por defecto son los de Starter) y
-   poner en **USD 0** el «spend limit» de compilaciones. Qué más puede
-   cobrar Render con tarjeta, en el
+   poner en **USD 0** el «spend limit» de compilaciones. Hace falta además
+   un PR que cambie `plan: free` en `render.yaml`: el servicio lo maneja el
+   Blueprint y una sincronización puede devolverlo al plan gratis. Qué más
+   puede cobrar Render con tarjeta, en el
    [ADR-0030](../adr/ADR-0030-cupo-gratis-y-topes-de-gasto.md) (notas de
    Render).
 

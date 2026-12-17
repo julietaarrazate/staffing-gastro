@@ -38,10 +38,12 @@ con APIs cuya clave está atada a una cuenta con tarjeta.
 lo tiene que mirar Julieta en el panel del servicio (lista en `STATUS.md`).
 
 **Actualización del 2026-12-17 (pedido de Abril; no cambia la decisión):**
-las filas de Render, Vercel, Gemini, Cloudinary, Sentry, Cloudflare, GitHub
-Actions y Zernio se reescribieron con lo que Abril miró ese día en el panel
-de cada servicio («verificado el 2026-12-17»). Las demás filas quedan como
-estaban el 2026-11-22. Debajo de la tabla van las notas de Render.
+las filas de Render, Gemini, Cloudinary, Sentry, GitHub Actions y Zernio se
+reescribieron con lo que Abril miró ese día en el panel de cada servicio
+(«verificado el 2026-12-17»). Las de Vercel y Cloudflare se corrigieron
+porque contradecían a `DEPLOY.md`, **sin mirar su panel**: su plan queda «a
+verificar». Las demás filas quedan como estaban el 2026-11-22. Debajo de la
+tabla van las notas de Render.
 
 | Servicio | Para qué | Plan | Si se pasa del cupo | Tope o resguardo hoy | Falta |
 |---|---|---|---|---|---|
