@@ -271,11 +271,19 @@ test("el Mapa muestra sólo los turnos que quedan cerca de donde estoy", async (
   await expect(page.getByText("Bar Córdoba")).toHaveCount(0);
 });
 
-/** El permiso de avisos del navegador, fijo para la prueba. */
-async function permisoDeAvisos(page: Page, permiso: NotificationPermission) {
-  await page.addInitScript((valor) => {
-    Object.defineProperty(Notification, "permission", { configurable: true, get: () => valor });
-  }, permiso);
+/** El permiso de avisos del navegador, fijo para la prueba, y si este
+ * dispositivo ya tiene la suscripción (con permiso pero sin suscripción pasa
+ * si la persona los apagó desde su perfil). */
+async function permisoDeAvisos(page: Page, permiso: NotificationPermission, suscripto = permiso === "granted") {
+  await page.addInitScript(
+    ([valor, conSuscripcion]) => {
+      Object.defineProperty(Notification, "permission", { configurable: true, get: () => valor });
+      const sw = navigator.serviceWorker;
+      sw.getRegistration = async () =>
+        ({ pushManager: { getSubscription: async () => (conSuscripcion ? {} : null) } }) as never;
+    },
+    [permiso, suscripto] as const
+  );
 }
 
 test("Inicio vacío porque no hay turnos en la zona: lo dice y manda a Buscar", async ({ page }) => {
@@ -301,6 +309,33 @@ test("Inicio vacío sin avisos activos: no promete avisar y ofrece activarlos", 
 
   await expect(page.getByText("Todavía no hay turnos cerca de tu zona")).toBeVisible();
   await expect(page.getByText(/Activá los avisos y te escribimos cuando salga uno/)).toBeVisible();
+  await expect(page.getByText("Aparecen en tiempo real y te avisamos cuando salga uno.")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Activar avisos" })).toBeVisible();
+});
+
+test("Inicio vacío con permiso pero sin suscripción: no promete avisar y ofrece activarlos", async ({ page }) => {
+  await permisoDeAvisos(page, "granted", false);
+  await setup(page, []);
+
+  await page.goto("/feed");
+
+  await expect(page.getByText(/Activá los avisos y te escribimos cuando salga uno/)).toBeVisible();
+  await expect(page.getByText("Aparecen en tiempo real y te avisamos cuando salga uno.")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Activar avisos" })).toBeVisible();
+});
+
+test("Activar avisos que no se pueden activar: lo dice y deja el botón para reintentar", async ({ page }) => {
+  await permisoDeAvisos(page, "granted", false);
+  await setup(page, []);
+  // El servidor no tiene la clave de los avisos: la suscripción no se hace.
+  await page.route("**/api/v1/push/public-key", (r) =>
+    r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ vapid_public_key: null }) })
+  );
+
+  await page.goto("/feed");
+  await page.getByRole("button", { name: "Activar avisos" }).click();
+
+  await expect(page.getByText("No pudimos activar los avisos. Probá de nuevo en un rato.")).toBeVisible();
   await expect(page.getByText("Aparecen en tiempo real y te avisamos cuando salga uno.")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Activar avisos" })).toBeVisible();
 });

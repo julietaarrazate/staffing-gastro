@@ -9,7 +9,7 @@ import { useRequireAuth } from "@/lib/use-require-auth";
 import { useTapGuard } from "@/lib/use-tap-guard";
 import { useIdempotencyKeys } from "@/lib/idempotency";
 import { usePushPrompt } from "@/lib/push-prompt-context";
-import { isPushSupported, subscribeToPush } from "@/lib/push";
+import { getCurrentPushSubscription, isPushSupported, subscribeToPush } from "@/lib/push";
 import { useAuth } from "@/lib/auth-context";
 import { Shift, ShiftApplication, WorkerProfile } from "@/lib/types";
 import { getCached, setCached } from "@/lib/screen-cache";
@@ -215,26 +215,52 @@ function WorkerFeedPanel() {
   const { requestOptIn } = usePushPrompt();
   const { impersonating } = useAuth();
   const toast = useToast();
-  // El Inicio vacío promete avisar cuando salga un turno: sólo lo dice si los
-  // avisos están activos, y si todavía no se decidió ofrece activarlos ahí
-  // mismo (es un toque de la persona, no un pedido al entrar). `null` = aún
-  // no se leyó el navegador.
-  const [permisoAvisos, setPermisoAvisos] = useState<NotificationPermission | "sin-soporte" | null>(null);
-  useEffect(() => {
-    setPermisoAvisos(isPushSupported() ? Notification.permission : "sin-soporte");
+  // El Inicio vacío promete avisar cuando salga un turno: sólo lo dice si este
+  // dispositivo está suscripto de verdad (el permiso del navegador solo no
+  // alcanza: se puede haber apagado desde el perfil, o la suscripción pudo
+  // fallar). Si se puede activar, lo ofrece ahí mismo: es un toque de la
+  // persona, no un pedido al entrar. `null` = aún no se leyó el navegador.
+  const [avisos, setAvisos] = useState<"activos" | "por-activar" | "no-se-puede" | null>(null);
+  const leerAvisos = useCallback(async () => {
+    if (!isPushSupported() || Notification.permission === "denied") {
+      setAvisos("no-se-puede");
+      return;
+    }
+    let suscripto = false;
+    try {
+      suscripto = Notification.permission === "granted" && !!(await getCurrentPushSubscription());
+    } catch {
+      // Sin poder leer la suscripción, se ofrece activar: no se promete nada.
+    }
+    setAvisos(suscripto ? "activos" : "por-activar");
   }, []);
+  useEffect(() => {
+    void leerAvisos();
+    // Si lo activó en otro lado o cambió el permiso en los ajustes y volvió.
+    const alVolver = () => {
+      if (document.visibilityState === "visible") void leerAvisos();
+    };
+    document.addEventListener("visibilitychange", alVolver);
+    return () => document.removeEventListener("visibilitychange", alVolver);
+  }, [leerAvisos]);
   const [activandoAvisos, setActivandoAvisos] = useState(false);
   async function activarAvisos() {
     // En «Ver como» el dispositivo es de la admin, no de la persona.
     if (!token || impersonating || activandoAvisos) return;
     setActivandoAvisos(true);
+    let ok = false;
     try {
-      const ok = await subscribeToPush(token);
-      setPermisoAvisos(isPushSupported() ? Notification.permission : "sin-soporte");
-      if (ok) toast("Listo: te avisamos cuando salga un turno cerca", "success");
+      ok = await subscribeToPush(token);
+    } catch {
+      ok = false;
     } finally {
       setActivandoAvisos(false);
     }
+    await leerAvisos();
+    if (ok) toast("Listo: te avisamos cuando salga un turno cerca", "success");
+    // Si dijo que no en el diálogo del navegador, el texto ya cambia solo.
+    else if (isPushSupported() && Notification.permission !== "denied")
+      toast("No pudimos activar los avisos. Probá de nuevo en un rato.", "error");
   }
   // Stale-while-revalidate (lib/screen-cache.ts): si el trabajador ya estuvo
   // en el feed en esta sesión, la pantalla pinta al instante lo último que vio
@@ -583,7 +609,7 @@ function WorkerFeedPanel() {
   // Sin zona en el perfil el servidor manda todo: ahí «cerca de tu zona» sería falso.
   const emptyNoneInZone = !assistantSearch && !emptyNearHere && arrivedEmpty && profileLat !== null && profileLng !== null;
   const goBuscar = () => router.push("/buscar");
-  const puedeActivarAvisos = permisoAvisos === "default" && !impersonating;
+  const puedeActivarAvisos = avisos === "por-activar" && !!token && !impersonating;
   const emptyTitle = assistantSearch
     ? "No encontramos turnos con esa búsqueda"
     : emptyNearHere
@@ -596,7 +622,7 @@ function WorkerFeedPanel() {
     : emptyNearHere
       ? "Tocá «Volver a mi zona», arriba, o mirá todos los turnos en Buscar."
       : emptyNoneInZone
-        ? permisoAvisos === "granted"
+        ? avisos === "activos"
           ? "Aparecen en tiempo real y te avisamos cuando salga uno. Mientras, podés mirar los de otras zonas en Buscar."
           : puedeActivarAvisos
             ? "Aparecen en tiempo real. Activá los avisos y te escribimos cuando salga uno; mientras, mirá los de otras zonas en Buscar."
