@@ -58,6 +58,11 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   el backend usa casi todas las 750 horas gratis del workspace: si se pasan, queda suspendido
   hasta el mes siguiente ([ADR-0030](./adr/ADR-0030-cupo-gratis-y-topes-de-gasto.md), notas de
   Render). Detalle en [`PENDIENTE_OPERATIVO.md`](./reference/PENDIENTE_OPERATIVO.md).
+- 🟢 **Evals de los agentes: casos más difíciles** ([ADR-0042](./adr/ADR-0042-evals-de-agentes.md),
+  [guía](./reference/EVALS_AGENTES.md)). La referencia del revisor dio 10 de 10: con estos casos se ve si un
+  cambio de `CLAUDE.md` o del agente lo empeora, no si lo mejora. Cada falla real que el revisor deje pasar
+  (o cada falso positivo) se suma como caso, ya corregida. Antes de comparar dos versiones por un caso de
+  diferencia, subir a 3 repeticiones de los 20 casos (60 corridas, con el «sí» de Abril o de Julieta).
 - 🔵 **Identidad visual de la app, más parecida a la landing «Pase»** (2026-12-13): la lleva
   Abril desde su cuenta, con autorización de Julieta para todo el repo; su ok y su «sí» valen
   como los de Julieta (`CLAUDE.md` → «Quién autoriza»). La landing es negra con tomate y
