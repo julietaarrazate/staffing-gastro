@@ -64,6 +64,11 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   un cambio de `CLAUDE.md` o del agente lo empeora, no si lo mejora. Cada falla real que el revisor deje pasar
   (o cada falso positivo) se suma como caso, ya corregida. Antes de comparar dos versiones por un caso de
   diferencia, subir a 3 repeticiones de los 20 casos (60 corridas, con el «sí» de Abril o de Julieta).
+  **Próxima tanda, acordada con Abril (2026-12-17), en un PR y una sesión nuevos:** (1) correr los 10 casos
+  que no están en la referencia y (2) los 20 con Haiku, que no llega al techo (40 corridas en total, con
+  `--max-corridas 40`); con eso, (3) escribir 6 a 8 casos más difíciles (falla escondida entre cambios
+  correctos, falla que se ve leyendo otro archivo, descripción del autor que cita algo que no existe,
+  controles que parecen sospechosos) y elegir una referencia nueva que deje ver mejoras.
 - 🔵 **Identidad visual de la app, más parecida a la landing «Pase»** (2026-12-13): la lleva
   Abril desde su cuenta, con autorización de Julieta para todo el repo; su ok y su «sí» valen
   como los de Julieta (`CLAUDE.md` → «Quién autoriza»). La landing es negra con tomate y
