@@ -1,4 +1,4 @@
-# STATUS: la revisión previa a la beta, en un solo lugar
+# STATUS: la revisión previa a la beta, en un solo lugar (#880)
 
 **Pedido:** Abril (2026-12-17): ordenar lo que quedó abierto de la revisión
 del 2026-12-16 y de las anteriores, para que Julieta pueda seguir con lo

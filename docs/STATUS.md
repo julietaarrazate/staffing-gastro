@@ -30,7 +30,7 @@ de esta lista que no es tuya, avisá primero.
 
 - Abril · seguridad de las sesiones (ADR-0041) · #875
 - Abril · validaciones de avisos push, mails y subidas · #876
-- Abril · `docs/STATUS.md`, orden de la revisión previa a la beta · PR de este cambio
+- Abril · `docs/STATUS.md`, orden de la revisión previa a la beta · #880
 
 ---
 
