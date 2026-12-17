@@ -1,4 +1,4 @@
-# SEO y GEO: contenido propio por puesto, llms.txt generado y limpieza del mapa del sitio (#PR)
+# SEO y GEO: contenido propio por puesto, llms.txt generado y limpieza del mapa del sitio (#884)
 
 **Pedido:** auditoría de SEO y GEO de las páginas públicas y, aprobada la
 propuesta («sos el experto, lo que convierta»), implementarla sin inventar
