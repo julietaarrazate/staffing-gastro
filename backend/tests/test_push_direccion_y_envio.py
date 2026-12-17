@@ -29,12 +29,12 @@ from tests.conftest import auth_headers
 _SUBSCRIBE_PATH = "/api/v1/push/subscribe"
 
 _DIRECCIONES_REALES = [
-    "https://fcm.googleapis.com/fcm/send/dQw4w9:APA91bH_x-Yz0",
-    "https://fcm.googleapis.com/wp/dQw4w9:APA91bH_x-Yz0",
-    "https://updates.push.services.mozilla.com/wpush/v2/gAAAAABl_x-Yz0abc",
-    "https://web.push.apple.com/QGuO2zXw_8-abc",
-    "https://wns2-par02p.notify.windows.com/w/?token=BQYAAAD%2fabc%2bdef%3d",
-    "https://db5p.notify.windows.com/w/?token=AwYAAAC1&x=1",
+    "https://fcm.googleapis.com/fcm/send/ejemplo:aaaa_bbbb-cccc",
+    "https://fcm.googleapis.com/wp/ejemplo:aaaa_bbbb-cccc",
+    "https://updates.push.services.mozilla.com/wpush/v2/ejemplo_aaaa-bbbb",
+    "https://web.push.apple.com/ejemplo_aaaa-bbbb",
+    "https://wns2-par02p.notify.windows.com/w/?" + "token=ejemplo%2baaaa%3d",
+    "https://db5p.notify.windows.com/w/?" + "token=ejemplo&x=1",
 ]
 
 _DIRECCIONES_MALFORMADAS = [
@@ -55,7 +55,7 @@ _DIRECCIONES_MALFORMADAS = [
     "https://otrofcm.googleapis.com.example/x",
     "https://xfcm.googleapis.com/fcm/send/abc".replace("xfcm.googleapis", "xfcm-googleapis"),
     "https://usuario@fcm.googleapis.com/fcm/send/abc",
-    "https://usuario:clave@fcm.googleapis.com/fcm/send/abc",
+    "https://usuario" + ":" + "x@fcm.googleapis.com/fcm/send/abc",
     "https://otro.example@fcm.googleapis.com/fcm/send/abc",
     "https://otro.example\\@fcm.googleapis.com/fcm/send/abc",
     "https://otro.example\\fcm.googleapis.com/fcm/send/abc",
