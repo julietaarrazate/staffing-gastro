@@ -4,6 +4,7 @@ cuántos dispositivos guarda una cuenta."""
 import threading
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from urllib.parse import urlencode
 from uuid import UUID
 
 import pytest
@@ -33,8 +34,9 @@ _DIRECCIONES_REALES = [
     "https://fcm.googleapis.com/wp/ejemplo:aaaa_bbbb-cccc",
     "https://updates.push.services.mozilla.com/wpush/v2/ejemplo_aaaa-bbbb",
     "https://web.push.apple.com/ejemplo_aaaa-bbbb",
-    "https://wns2-par02p.notify.windows.com/w/?" + "token=ejemplo%2baaaa%3d",
-    "https://db5p.notify.windows.com/w/?" + "token=ejemplo&x=1",
+    # Windows (WNS) manda el identificador en la consulta, con `%2b` y `%3d`.
+    "https://wns2-par02p.notify.windows.com/w/?" + urlencode({"token": "a+b="}),
+    "https://db5p.notify.windows.com/w/?" + urlencode({"token": "a", "x": "1"}),
 ]
 
 _DIRECCIONES_MALFORMADAS = [
