@@ -31,7 +31,8 @@
     generación en la que se validó su credencial, y un token de una
     generación cerrada no vale (el de renovación contesta 401 sin volver a
     cerrar todo). Un token sin `gen` (anterior al 2026-12-17) vale como de
-    la 0.
+    la 0. El de «Ver como» lleva además la generación de la admin que mira
+    (`igen`) y deja de valer si se cierran las sesiones de ella.
   - Algoritmo **HS256**; claims: `sub`, `type` (`access`/`refresh`), `iat`,
     `exp`, `gen` (en los dos), `jti` sólo en el refresh, y `mfa: true` (en
     los dos) cuando la sesión pasó por la verificación en dos pasos

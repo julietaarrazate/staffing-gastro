@@ -73,7 +73,7 @@ De dónde sale «la generación que vio»:
 | Google, invitada | la cuenta leída después de validar el token de Google o el PIN |
 | Código de dos pasos | la que guardó el desafío al validar la contraseña (`two_factor_challenges.session_generation`) |
 | Renovación y ventana de gracia | la del token que se renueva |
-| Alta de los dos pasos | la que dejó su propio cierre |
+| Alta de los dos pasos | la que dejó su propio cierre, y sólo si el token del pedido es de la generación vigente |
 
 **Una generación sólo se alcanza validando la credencial de nuevo.** La
 renovación conserva la del token: nunca «sube» una sesión a la generación
@@ -95,6 +95,21 @@ validada sigue siendo la vigente:
 - el código de dos pasos no relee: el desafío deja de servir y hay que volver
   a poner la contraseña.
 
+Con la cuenta releída se decide todo de nuevo, también si corresponde el
+desafío de dos pasos (`_issue_tokens_or_challenge`): activar los dos pasos
+cierra todas las sesiones, y un ingreso con contraseña que venía en camino
+recibe el desafío en vez de una sesión sin código.
+
+### 3 bis. El alta de los dos pasos
+
+Activar los dos pasos (o cambiar de celular) cierra las demás sesiones y
+abre una verificada. Las tres cosas valen sólo si el token del pedido es de
+la generación vigente: la activación lo comprueba con la fila de la cuenta
+tomada en su transacción (`activate_pending_secret`), el cierre es «cerrar
+esa generación» y la sesión se abre en la que dejó ese cierre. Si las
+sesiones se cerraron mientras llegaba el pedido, contesta 401 y no activa
+nada.
+
 Así un cierre que no toca la credencial (el reuso de un token en otro
 dispositivo) no le cuesta el ingreso a quien puso bien su contraseña.
 
@@ -102,6 +117,11 @@ dispositivo) no le cuesta el ingreso a quien puso bien su contraseña.
 
 El de acceso, el de renovación, el pase de los WebSocket y el de «Ver como»
 llevan el claim `gen`.
+
+- **«Ver como»** lleva además la generación de la admin que lo pidió
+  (`igen`), y vale mientras ella siga activa, siga siendo admin y no se hayan
+  cerrado sus sesiones. Una consulta más por pedido, sólo en esos tokens. Uno
+  emitido antes del cambio vale como de la 0.
 
 - **Acceso** (cambia el punto 5 del ADR-0002): la cuenta ya se leía en cada
   pedido para mirar si está activa; ahora se compara también la generación.
@@ -136,7 +156,14 @@ ADR-0002, con sus mismas reglas: dentro de los 30 s y una sola vez, la
 cookie anterior recibe un par nuevo, la sesión que no le llegó queda
 revocada y los demás dispositivos no se tocan. Pasados los 30 s sigue siendo
 reuso. Es el mismo trato, y el mismo costo, que ya tenía la renovación cuya
-respuesta se pierde.
+respuesta se pierde: dentro de esos 30 s, una copia de la cookie anterior
+recibe un par nuevo una vez.
+
+Alcance real: la ventana cubre que la app renueve dentro de los 30 s. La
+cookie de acceso anterior sigue sirviendo hasta 15 minutos, así que una app
+que no reintenta el ingreso y sigue con la sesión anterior renueva después y
+eso sigue siendo reuso. Lo habitual, reintentar el ingreso, no cierra nada:
+el reintento reemplaza otra vez la sesión anterior, que ya estaba cerrada.
 
 ## Lo que se descartó
 
@@ -173,17 +200,26 @@ respuesta se pierde.
   ingreso con el código siguiente.
 - El alta de los dos pasos cierra todo y contesta una sesión nueva. Un
   pedido de la misma pestaña que salga con el token anterior justo antes de
-  recibir esa respuesta contesta 401 (antes ese token seguía sirviendo). La
-  app renueva con la cookie que ya recibió; es una cuenta, la admin.
+  recibir esa respuesta contesta 401 (antes ese token seguía sirviendo). Ante
+  un 401 la app renueva una vez con la cookie que tenga en ese momento
+  (`frontend/lib/api.ts`): si ya llegó la de la confirmación, sigue; si no,
+  la admin vuelve a ingresar. Es una cuenta.
+- Un ingreso, alta o entrada con Google que no logra abrir la sesión porque
+  las sesiones de la cuenta se cierran dos veces seguidas en ese instante
+  contesta 401 «probá de nuevo» (Google, invitada) o el error de credencial
+  de siempre (contraseña, alta).
 - Límite que queda del ADR-0002: la respuesta de un ingreso o de una
-  renovación que tarda más de 30 s en llegar.
+  renovación que tarda más de 30 s en llegar (ver el alcance del punto 5).
 
 ## Pruebas
 
 - `backend/tests/test_generacion_de_sesiones.py` (SQLite, corre en CI): cada
   forma de abrir una sesión, frenada después de validar la credencial y
   cruzada con un cierre completo; los tokens de antes del cambio; el token
-  de una generación cerrada; la respuesta perdida del ingreso.
+  de una generación cerrada; la respuesta perdida del ingreso; el alta de
+  los dos pasos cruzada con un cierre y con un ingreso; «Ver como» atado a
+  la admin; y una prueba que mira que el candado de la generación lleve el
+  `FOR SHARE` en la consulta de Postgres.
 - `backend/tests/test_generacion_de_sesiones_postgres.py`: dos transacciones
   solapadas de verdad, en los dos órdenes, para guardar, rotar y la ventana
   de gracia; una tanda sin frenos; y la aplicación entera sobre Postgres. Se
