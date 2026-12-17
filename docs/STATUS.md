@@ -28,7 +28,7 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- Abril · Search Console: pendiente de Julieta (`docs/reference/PENDIENTE_OPERATIVO.md`) · [#879](https://github.com/julietaarrazate/staffing-gastro/pull/879)
+- (Nada abierto.)
 
 ---
 
