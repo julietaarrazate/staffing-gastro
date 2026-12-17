@@ -1,9 +1,16 @@
 """`WebPushSender`: adaptador real de Web Push (RFC 8030) vía `pywebpush`.
 
 `pywebpush.webpush` es una llamada de red **síncrona** (usa `requests` por
-debajo); se corre en threadpool (`asyncio.to_thread`) para no bloquear el
-loop async del proceso — mismo motivo que cualquier adaptador infra que
-envuelve una librería síncrona en este proyecto.
+debajo); se corre en hilos para no bloquear el loop async del proceso. Los
+hilos son propios y pocos (`_PUSH_EXECUTOR`): un servicio push lento no le
+saca el hilo a otro trabajo del servidor (los hashes de contraseña usan el
+conjunto por defecto).
+
+Antes de cada envío se vuelve a mirar la dirección: la forma
+(`is_known_push_endpoint`) y, además, el host que va a usar `requests`
+(`_host_para_requests`). El pedido sale con una sesión que no sigue
+redirecciones: la respuesta de un servicio push nunca manda al servidor a
+otra dirección.
 
 Reintentos: se reintenta solo lo que puede pasar solo (timeout o error de
 conexión, y estados 429/500/502/503/504 del servicio push), hasta 3 intentos
@@ -26,18 +33,56 @@ import json
 import logging
 import random
 from collections.abc import Awaitable, Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from uuid import uuid4
+
+import requests
+from urllib3.exceptions import LocationParseError
+from urllib3.util import parse_url
 
 from app.core.config import Settings
 from app.modules.notification.domain.entities import PushSubscription
 from app.modules.notification.domain.push_policy import DEFAULT_PUSH_POLICY, PushPolicy
 from app.modules.notification.domain.push_sender import PushSender, PushSendResult
-from app.modules.notification.domain.value_objects import is_known_push_endpoint
+from app.modules.notification.domain.value_objects import (
+    is_known_push_endpoint,
+    is_push_service_host,
+)
 
 logger = logging.getLogger(__name__)
 
 _PUSH_TIMEOUT_SECONDS = 10
+
+# Hilos propios de los envíos (ver docstring). Los hilos sólo esperan la
+# respuesta del servicio push (no gastan CPU), así que son baratos: dieciséis
+# dejan pasar el aviso de un turno nuevo a muchas personas sin que uno lento
+# frene al resto, y siguen sin tocar el conjunto por defecto.
+_PUSH_EXECUTOR = ThreadPoolExecutor(max_workers=16, thread_name_prefix="push")
+
+
+class _SesionSinRedirecciones(requests.Session):
+    """Sesión de `requests` que nunca sigue una redirección, la pida quien la
+    pida: un 3xx vuelve como respuesta y `pywebpush` lo trata como fallo."""
+
+    def request(self, method, url, **kwargs):  # type: ignore[no-untyped-def]
+        kwargs["allow_redirects"] = False
+        return super().request(method, url, **kwargs)
+
+
+def _host_para_requests(endpoint: str) -> str | None:
+    """El host al que `requests` le va a hablar con esta dirección (la lee con
+    `urllib3`, no con `urllib.parse`). `None` si no la puede leer."""
+    try:
+        return parse_url(endpoint).host
+    except (LocationParseError, ValueError):
+        return None
+
+
+def _endpoint_enviable(endpoint: str) -> bool:
+    return is_known_push_endpoint(endpoint) and is_push_service_host(
+        _host_para_requests(endpoint)
+    )
 
 _MAX_INTENTOS = 3
 _BACKOFF_BASE_SECONDS = 1.0
@@ -97,9 +142,9 @@ class WebPushSender(PushSender):
         url: str = "/",
         policy: PushPolicy = DEFAULT_PUSH_POLICY,
     ) -> PushSendResult:
-        if not is_known_push_endpoint(subscription.endpoint):
-            # Suscripciones guardadas antes de validar el alta (revisión
-            # 2026-10-21): nunca se les hace POST (SSRF persistente). `GONE`
+        if not _endpoint_enviable(subscription.endpoint):
+            # Suscripciones guardadas con una validación anterior, más laxa:
+            # nunca se les hace POST. `GONE`
             # hace que el llamador la purgue, igual que un 404/410. No se
             # loguea el endpoint: puede ser una URL interna o con datos.
             logger.warning(
@@ -113,8 +158,8 @@ class WebPushSender(PushSender):
         intento = 1
         while True:
             try:
-                resultado = await asyncio.to_thread(
-                    self._send_sync, subscription, title, body, url, tag, policy
+                resultado = await asyncio.get_running_loop().run_in_executor(
+                    _PUSH_EXECUTOR, self._send_sync, subscription, title, body, url, tag, policy
                 )
             except Exception:
                 # Defensa en profundidad: aunque `_send_sync` ya atrapa sus
@@ -162,9 +207,9 @@ class WebPushSender(PushSender):
         tag: str,
         policy: PushPolicy,
     ) -> _IntentoPush:
-        import requests
         from pywebpush import WebPushException, webpush
 
+        sesion = _SesionSinRedirecciones()
         try:
             webpush(
                 subscription_info={
@@ -186,6 +231,7 @@ class WebPushSender(PushSender):
                 # ahorro de batería): la persona nunca se entera.
                 ttl=policy.ttl_seconds,
                 headers={"Urgency": policy.urgency.value},
+                requests_session=sesion,
             )
             return _IntentoPush(PushSendResult.SENT)
         except requests.exceptions.SSLError as exc:
@@ -225,3 +271,5 @@ class WebPushSender(PushSender):
                 exc,
             )
             return _IntentoPush(PushSendResult.FAILED)
+        finally:
+            sesion.close()

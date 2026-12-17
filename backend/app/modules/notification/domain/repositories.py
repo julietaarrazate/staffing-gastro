@@ -74,6 +74,12 @@ class PushSubscriptionRepository(ABC):
         `PushService.subscribe`)."""
 
     @abstractmethod
+    async def keep_most_recent(self, user_id: UUID, *, keep: int, protect_id: UUID) -> int:
+        """Deja a la cuenta con `keep` dispositivos como mucho: `protect_id`
+        (el que se acaba de registrar) y los más nuevos del resto. Elimina
+        los más viejos y devuelve cuántos eran."""
+
+    @abstractmethod
     async def remove_by_endpoint(self, endpoint: str, *, user_id: UUID) -> None:
         """Elimina la suscripción de ese endpoint SI es de `user_id` (no-op si
         no existe o es de otra persona)."""
