@@ -32,28 +32,51 @@ con APIs cuya clave está atada a una cuenta con tarjeta.
 5. **Generaciones que gastan créditos** (videos, voces, imágenes con IA) se
    piden de a una y con el «sí» de Julieta.
 
-## Inventario (al 2026-11-22)
+## Inventario (al 2026-11-22; actualizado el 2026-12-17)
 
 «Verificado» = mirado con las herramientas de la sesión. «A verificar» =
 lo tiene que mirar Julieta en el panel del servicio (lista en `STATUS.md`).
 
+**Actualización del 2026-12-17 (pedido de Abril; no cambia la decisión):**
+las filas de Render, Vercel, Gemini, Cloudinary, Sentry, Cloudflare, GitHub
+Actions y Zernio se reescribieron con lo que Abril miró ese día en el panel
+de cada servicio («verificado el 2026-12-17»). Las demás filas quedan como
+estaban el 2026-11-22. Debajo de la tabla van las notas de Render.
+
 | Servicio | Para qué | Plan | Si se pasa del cupo | Tope o resguardo hoy | Falta |
 |---|---|---|---|---|---|
 | Neon | Base de datos | Gratis (verificado: proyecto `staffya-us-east`, máximo 0,25 CU, 1 GB por rama) | Se suspende el cómputo hasta el mes siguiente; el plan gratis no cobra | Autoescala tope 0,25 CU | No cargar tarjeta ni subir de plan sin ADR |
-| Render | Backend y scheduler | Starter USD 7/mes (decidido) | Instancia de precio fijo | — | A verificar: una sola instancia, sin autoescalado, y alerta de facturación |
-| Vercel | Frontend | A verificar (equipo personal; se espera Hobby) | Hobby no cobra: pausa | — | A verificar plan y que no haya «Spend Management» en Pro |
-| Gemini (Google) | Describí el turno, asistentes, soporte | A verificar | **Si el proyecto de Google tiene facturación activa, cobra** | Topes diarios: 500, 200, 250 y 50 llamadas | A verificar que el proyecto de la clave **no tenga facturación**; si la tiene, presupuesto con alerta |
-| Cloudinary | DNI, selfies y CV | Gratis (a verificar) | El plan gratis corta las subidas | Los documentos se borran tras decidir (ADR-0021) | A verificar que no haya plan pago ni tarjeta |
+| Render | Backend y scheduler | **Hoy Free** (verificado el 2026-12-17: workspace en plan Hobby, sin tarjeta, USD 0 facturado; `staffya-backend` en Free, 1 instancia, sin escalado automático). Pasa a Starter, USD 7/mes (decidido), el 2026-12-31 | En Free no cobra: al agotar las 750 horas gratis del mes **suspende todos los servicios gratis del workspace** hasta el mes siguiente (nota 1). En Starter, instancia de precio fijo más los extras de la nota 2 | Sin tarjeta, no puede cobrar | El 2026-12-31, al cargar la tarjeta: «spend limit» de compilaciones en USD 0, una sola instancia, sin escalado automático (nota 2) |
+| Vercel | Nada desde el 2026-10-19: el frontend corre en Cloudflare ([DEPLOY.md](../reference/DEPLOY.md)) | Retirado. El proyecto `staffing-gastro` sigue existiendo, sin cambios desde ese día (verificado el 2026-12-17 con las herramientas de la sesión); el plan del equipo no se pudo ver (se espera Hobby) | Hobby no cobra: pausa | Sin uso | A verificar que el equipo esté en Hobby y sin tarjeta |
+| Gemini (Google) | Describí el turno, asistentes, soporte | Nivel gratuito (verificado el 2026-12-17: las dos claves que lista AI Studio están en el nivel gratuito, en proyectos sin facturación configurada) | Sin facturación, rechaza llamadas; **sólo podría cobrar si alguien activa la facturación en uno de esos proyectos** | Topes diarios: 500, 200, 250 y 50 llamadas | No activar la facturación en esos proyectos sin ADR |
+| Cloudinary | DNI, selfies y CV | Free (verificado el 2026-12-17: sin tarjeta ni datos de facturación; 0,8 % del cupo del mes usado) | El plan gratis corta las subidas | Los documentos se borran tras decidir (ADR-0021) | — |
 | Resend | Mails | Gratis (a verificar) | Rechaza envíos; no cobra | Envío best-effort | — |
-| Sentry | Errores | Gratis (a verificar) | Descarta eventos | Muestreo de trazas 0,1 | A verificar que el presupuesto pay-as-you-go esté en USD 0 |
-| Cloudflare | Turnstile, webhook de pagos (ADR-0018) | Gratis | Los Workers gratis devuelven error; no cobran | — | — |
+| Sentry | Errores y el monitor de `/health/db` | Developer, gratis (verificado el 2026-12-17: presupuesto pay-as-you-go en USD 0, sin medio de pago). Incluye 1 monitor de uptime, ya en uso | Descarta eventos | Muestreo de trazas 0,1; pay-as-you-go en USD 0 | **Cuidado:** la pantalla de cambio de plan trae precargado un tope extra de USD 300 por mes; no confirmarla sin bajarlo a 0 |
+| Cloudflare | Frontend (Worker `oido-frontend`, desde el 2026-10-19), DNS, límite de intentos, Turnstile, webhook de pagos (ADR-0018) | **A verificar:** esta fila decía «Gratis», pero [DEPLOY.md](../reference/DEPLOY.md) dice que el frontend corre en Workers Paid (USD 5/mes). No se miró el 2026-12-17 | Los Workers gratis devuelven error y no cobran; Workers Paid cobra el uso por encima de lo incluido | — | A verificar el plan del Worker y, si es pago, anotar acá el «sí» y el tope |
 | Google Sign-In | Ingreso con Google | Gratis | — | — | — |
 | CARTO (mapas) | Estilo y mosaicos del mapa | Gratis, sin clave (ADR-0001) | — | — | **A verificar las condiciones de uso comercial** de los basemaps |
 | OpenStreetMap (Overpass) | Comercios a captar | Gratis, uso razonable | Rechaza pedidos | Copia semanal, no en vivo (ADR-0029) | — |
-| GitHub Actions | CI y la copia mensual de Overture | Gratis | Con límite de gasto en USD 0, se frena | — | A verificar límite de gasto en USD 0 |
-| Zernio | Comentario → mensaje privado | Gratis: 2 cuentas, 10.000 mensajes y 2.000 respuestas automáticas por mes | **Sin tarjeta, desde el 1/12 se pausa** en 2.000 por mes; con tarjeta cobra USD 2 cada 1.000 | Sin tarjeta (decisión de este ADR) | Si se llega al tope, se decide con Julieta |
+| GitHub Actions | CI y la copia mensual de Overture | Free (verificado el 2026-12-17) | Se frena: presupuesto de Actions en USD 0 con el uso bloqueado al pasarlo (igual Packages, Git LFS, Codespaces y créditos de IA) | Presupuestos en USD 0 con bloqueo | — |
+| Zernio | Comentario → mensaje privado | Free, sin tarjeta (verificado el 2026-12-17; cuenta creada por Abril ese día). 2 cuentas conectadas gratis; de la 3.ª a la 10.ª, USD 6 por cuenta por mes, y exige tarjeta. El panel no muestra ningún límite mensual de mensajes ni de respuestas automáticas | Anuncios, teléfonos, SMS, X e iMessage se pagan por uso desde un saldo, que está vacío: sin saldo ni tarjeta no hay de dónde cobrar | Sin tarjeta y sin saldo (decisión de este ADR); sólo las 2 cuentas gratis | No cargar saldo ni tarjeta, ni conectar una 3.ª cuenta, sin el «sí» |
 | Mercado Pago | Cobro a comercios | Apagado | Comisión por cobro, solo cuando se cobra | Apagado hasta el 28/2 | — |
 | ElevenLabs y similares | Voces, video, imágenes | Créditos | Gasta créditos | Regla 5 | — |
+
+**Notas de Render (2026-12-17):**
+
+1. **Riesgo operativo mientras el plan sea Free.** Las 750 horas gratis del
+   mes son **por workspace**, no por servicio. El backend está despierto casi
+   todo el tiempo (lo sondean los monitores), así que las usa casi todas; en
+   el mismo workspace hay además otros cuatro servicios gratis de otros
+   proyectos (vistos con las herramientas de la sesión) que gastan del mismo
+   cupo cada vez que se despiertan. Si se pasan, Render **suspende todos los
+   servicios gratis** hasta el mes siguiente: la app queda caída. Se termina
+   al pasar el backend a Starter.
+2. **Extras posibles cuando haya tarjeta**, según la documentación de Render:
+   - *Minutos de compilación:* 500 incluidos. Tiene «spend limit»: va en
+     **USD 0**.
+   - *Ancho de banda:* 5 GB incluidos; USD 0,15 por GB de más, **sin tope**.
+     Hay que mirarlo en el panel.
+   - *Instancias:* dejar **una**, sin escalado automático.
 
 ## Consecuencias
 
