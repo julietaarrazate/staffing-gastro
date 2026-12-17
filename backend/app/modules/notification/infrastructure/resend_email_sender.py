@@ -22,6 +22,15 @@ logger = logging.getLogger(__name__)
 _RESEND_API_URL = "https://api.resend.com/emails"
 
 
+def limpiar_asunto(subject: str) -> str:
+    """Un asunto es una sola línea: los datos de una persona (nombre del
+    comercio, del puesto) pueden traer saltos de línea o caracteres de
+    control. Se reemplazan por un espacio y se colapsan los espacios. Es el
+    único punto donde se limpia: los textos de los asuntos no cambian."""
+    sin_control = "".join(" " if (c.isspace() or not c.isprintable()) else c for c in subject)
+    return " ".join(sin_control.split())
+
+
 class ResendEmailSender(EmailSender):
     """Adaptador real: envía el email vía la API de Resend."""
 
@@ -39,7 +48,7 @@ class ResendEmailSender(EmailSender):
                     json={
                         "from": self._settings.email_from,
                         "to": [to],
-                        "subject": subject,
+                        "subject": limpiar_asunto(subject),
                         "html": html,
                     },
                     headers={

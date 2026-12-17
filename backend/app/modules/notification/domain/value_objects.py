@@ -1,5 +1,6 @@
 """Objetos de valor del dominio de notificaciones."""
 
+import re
 from enum import Enum
 from urllib.parse import urlsplit
 
@@ -178,10 +179,41 @@ _PUSH_SERVICE_HOSTS = (
 )
 
 
-def is_known_push_endpoint(endpoint: str) -> bool:
-    """`https` y host de un servicio push conocido (o subdominio suyo)."""
-    parts = urlsplit(endpoint)
-    host = (parts.hostname or "").lower()
-    if parts.scheme != "https" or not host or parts.port not in (None, 443):
+# Cuántos dispositivos puede tener registrados una cuenta. Una persona usa
+# uno o dos navegadores; el tope evita que una sola cuenta multiplique los
+# envíos de cada aviso. Al registrar uno más se da de baja el más viejo.
+MAX_PUSH_DEVICES_PER_ACCOUNT = 10
+
+# La forma exacta de la dirección que entrega un navegador: `https`, un host
+# en minúsculas, sin puerto (los navegadores no lo mandan), y un camino con los caracteres que
+# usan los servicios reales (letras, números y `-._~%:/?=&+`). Todo lo demás
+# se rechaza —credenciales, barra invertida, espacios, caracteres de control,
+# fragmento—: así no queda ninguna parte de la dirección que dos lectores
+# puedan entender de manera distinta.
+_PUSH_ENDPOINT_FORM = re.compile(
+    r"https://(?P<host>[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)/[A-Za-z0-9\-._~%:/?=&+]*"
+)
+
+
+def is_push_service_host(host: str | None) -> bool:
+    """¿`host` es un servicio push conocido, o un subdominio suyo? Lo usan la
+    validación de la dirección y, antes de cada envío, el adaptador con el
+    host que va a usar la librería que envía."""
+    if not host or ".." in host:
         return False
+    host = host.lower()
     return any(host == h or host.endswith("." + h) for h in _PUSH_SERVICE_HOSTS)
+
+
+def is_known_push_endpoint(endpoint: str) -> bool:
+    """La dirección tiene la forma que entrega un navegador y su host es de un
+    servicio push conocido (o subdominio suyo)."""
+    match = _PUSH_ENDPOINT_FORM.fullmatch(endpoint)
+    if match is None or not is_push_service_host(match["host"]):
+        return False
+    # Segunda lectura, con la librería estándar: tiene que dar el mismo host.
+    try:
+        parts = urlsplit(endpoint)
+        return parts.hostname == match["host"] and parts.port is None
+    except ValueError:
+        return False

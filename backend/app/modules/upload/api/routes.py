@@ -5,12 +5,17 @@ negocio acá — es un endpoint chico que traduce una firma criptográfica
 (`app/core/cloudinary.py`) a HTTP, misma categoría que `idempotency.py`/
 `rate_limit.py` en `app/core/`, sólo que necesita ser alcanzable por HTTP
 (C.2(b), auditoría de producto 2026-08-10).
+
+Cada firma tiene un tope por cuenta (por hora y por día; fotos, CV y constancia
+cuentan por separado): una firma no cuesta nada, pero cada una habilita una
+subida a Cloudinary, que sí tiene cupo. El tope se cuenta después del control
+de rol (un 403 no gasta cupo) y antes de firmar.
 """
 
 from enum import StrEnum
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from app.core.cloudinary import (
     CloudinaryNotConfiguredError,
@@ -18,12 +23,32 @@ from app.core.cloudinary import (
     sign_cv_upload,
     sign_image_upload,
 )
-from app.modules.identity.api.dependencies import get_current_user, require_roles
+from app.core.rate_limit import RateLimiter
+from app.modules.identity.api.dependencies import (
+    get_current_user,
+    per_account_quota_key,
+    require_roles,
+)
 from app.modules.identity.domain.entities import User
 from app.modules.identity.domain.value_objects import UserRole
 from app.modules.upload.api.schemas import SignedUploadResponse
 
 router = APIRouter(prefix="/uploads", tags=["uploads"])
+
+# Por cuenta, no por IP (la cuenta invitada compartida cuenta por IP, ver
+# `per_account_quota_key`). Las tres clases de foto comparten un contador.
+_sign_image_hourly_limit = RateLimiter(max_attempts=20, window_seconds=3_600, name="sign-image")
+_sign_image_daily_limit = RateLimiter(
+    max_attempts=60, window_seconds=86_400, name="sign-image-daily"
+)
+_sign_cv_hourly_limit = RateLimiter(max_attempts=10, window_seconds=3_600, name="sign-cv")
+_sign_cv_daily_limit = RateLimiter(max_attempts=20, window_seconds=86_400, name="sign-cv-daily")
+_sign_business_document_hourly_limit = RateLimiter(
+    max_attempts=10, window_seconds=3_600, name="sign-business-document"
+)
+_sign_business_document_daily_limit = RateLimiter(
+    max_attempts=20, window_seconds=86_400, name="sign-business-document-daily"
+)
 
 WorkerDep = Annotated[User, Depends(require_roles(UserRole.WORKER))]
 EmployerDep = Annotated[User, Depends(require_roles(UserRole.EMPLOYER))]
@@ -50,9 +75,12 @@ _IMAGE_ROLES = {
     response_model=SignedUploadResponse,
     summary="Firma para subir un CV directo a Cloudinary (subida firmada, no preset unsigned)",
 )
-async def sign_cv(current_user: WorkerDep):
+async def sign_cv(current_user: WorkerDep, request: Request):
     """Privado (ADR-0021, actualización 2026-11-19), y con el nombre marcado
     para esta cuenta: el perfil sólo acepta un CV que subió la misma persona."""
+    clave = per_account_quota_key(current_user, request)
+    _sign_cv_hourly_limit.check(clave)
+    _sign_cv_daily_limit.check(clave)
     try:
         return sign_cv_upload(current_user.id)
     except CloudinaryNotConfiguredError as exc:
@@ -67,11 +95,14 @@ async def sign_cv(current_user: WorkerDep):
     response_model=SignedUploadResponse,
     summary="Firma para subir la constancia de AFIP del comercio (ADR-0013)",
 )
-async def sign_business_document(_current_user: EmployerDep):
+async def sign_business_document(current_user: EmployerDep, request: Request):
     """Acotado al rol `employer`: el que sube una constancia de negocio es el
     dueño del comercio. Un trabajador que llame acá recibe 403 — no porque la
     firma sea secreta, sino porque cada rol usa la subida de su propio flujo
     y mezclarlas sólo amplía la superficie sin ganar nada."""
+    clave = per_account_quota_key(current_user, request)
+    _sign_business_document_hourly_limit.check(clave)
+    _sign_business_document_daily_limit.check(clave)
     try:
         return sign_business_document_upload()
     except CloudinaryNotConfiguredError as exc:
@@ -88,11 +119,14 @@ async def sign_business_document(_current_user: EmployerDep):
     response_model=SignedUploadResponse,
     summary="Firma para subir una foto (perfil, portada o identidad) a Cloudinary",
 )
-async def sign_image(kind: ImageKind, current_user: UserDep):
+async def sign_image(kind: ImageKind, current_user: UserDep, request: Request):
     """Reemplaza al preset unsigned que viajaba en el código del navegador
     (auditoría de seguridad 2026-10-14)."""
     if current_user.role not in _IMAGE_ROLES[kind]:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No autorizado")
+    clave = per_account_quota_key(current_user, request)
+    _sign_image_hourly_limit.check(clave)
+    _sign_image_daily_limit.check(clave)
     try:
         return sign_image_upload(kind.value)
     except CloudinaryNotConfiguredError as exc:

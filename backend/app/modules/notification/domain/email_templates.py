@@ -228,7 +228,7 @@ def _cta_button(label: str, link: str) -> str:
     # una píldora ámbar con tinta encima.
     return f"""<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px auto 4px;">
   <tr><td style="border-radius:12px;background-color:{_TOMATE};">
-    <a href="{link}" style="display:inline-block;padding:15px 34px;font-family:{_LETRA};font-size:15px;font-weight:700;color:{_SOBRE_TOMATE};text-decoration:none;border-radius:12px;">{label}</a>
+    <a href="{escape(link)}" style="display:inline-block;padding:15px 34px;font-family:{_LETRA};font-size:15px;font-weight:700;color:{_SOBRE_TOMATE};text-decoration:none;border-radius:12px;">{label}</a>
   </td></tr>
 </table>"""
 
@@ -289,11 +289,11 @@ def render_confirm_email_html(full_name: str, link: str) -> str:
     """Confirmación de email al registrarse — reemplaza el `<p>` plano
     anterior de `identity/application/services.py`."""
     body = f"""
-    <p style="margin:0 0 4px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Hola {full_name},</p>
+    <p style="margin:0 0 4px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Hola {escape(full_name)},</p>
     <p style="margin:0 0 4px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Gracias por registrarte en Oído. Confirmá tu dirección de email para activar tu cuenta — el enlace vence en 48 horas.</p>
     {_cta_button("Confirmar mi email", link)}
     <p style="margin:20px 0 0;font-family:{_LETRA};font-size:12px;line-height:1.6;color:{_TINTA_APAGADA};text-align:center;">Si el botón no funciona, copiá y pegá este enlace en tu navegador:<br>
-      <a href="{link}" style="color:{_TEXTO_DESTACADO};word-break:break-all;">{link}</a>
+      <a href="{escape(link)}" style="color:{_TEXTO_DESTACADO};word-break:break-all;">{escape(link)}</a>
     </p>
     <hr style="border:none;border-top:1px solid {_LINEA};margin:24px 0;">
     <p style="margin:0;font-family:{_LETRA};font-size:13px;line-height:1.6;color:{_TINTA_APAGADA};">Si vos no creaste esta cuenta, podés ignorar este mensaje — no se va a activar nada sin confirmar.</p>
@@ -329,11 +329,11 @@ def render_password_reset_email_html(full_name: str, link: str, expires_in_hours
        botones (o un lector de pantalla) necesita igual.
     """
     body = f"""
-    <p style="margin:0 0 4px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Hola {full_name},</p>
+    <p style="margin:0 0 4px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Hola {escape(full_name)},</p>
     <p style="margin:0 0 4px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Recibimos un pedido para restablecer la contraseña de tu cuenta de Oído. Elegí una nueva desde acá — el enlace vence en {expires_in_hours} hora{"s" if expires_in_hours != 1 else ""}.</p>
     {_cta_button("Elegir una contraseña nueva", link)}
     <p style="margin:20px 0 0;font-family:{_LETRA};font-size:12px;line-height:1.6;color:{_TINTA_APAGADA};text-align:center;">Si el botón no funciona, copiá y pegá este enlace en tu navegador:<br>
-      <a href="{link}" style="color:{_TEXTO_DESTACADO};word-break:break-all;">{link}</a>
+      <a href="{escape(link)}" style="color:{_TEXTO_DESTACADO};word-break:break-all;">{escape(link)}</a>
     </p>
     <hr style="border:none;border-top:1px solid {_LINEA};margin:24px 0;">
     <p style="margin:0;font-family:{_LETRA};font-size:13px;line-height:1.6;color:{_TINTA_APAGADA};"><strong style="color:{_TINTA_SUAVE};">¿No pediste esto?</strong> Podés ignorar este mensaje. Tu contraseña actual sigue funcionando y no cambia nada hasta que alguien abra el enlace de arriba.</p>
@@ -364,7 +364,7 @@ def render_google_claimed_account_email_html(full_name: str, recover_link: str) 
     <p style="margin:0 0 4px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Desde ahora se entra con Google. Si preferís volver a tener contraseña, pedila desde «¿Olvidaste tu contraseña?» y te mandamos un link para elegir una nueva.</p>
     {_cta_button("Recuperar mi contraseña", recover_link)}
     <p style="margin:20px 0 0;font-family:{_LETRA};font-size:12px;line-height:1.6;color:{_TINTA_APAGADA};text-align:center;">Si el botón no funciona, copiá y pegá este enlace en tu navegador:<br>
-      <a href="{recover_link}" style="color:{_TEXTO_DESTACADO};word-break:break-all;">{recover_link}</a>
+      <a href="{escape(recover_link)}" style="color:{_TEXTO_DESTACADO};word-break:break-all;">{escape(recover_link)}</a>
     </p>
     <hr style="border:none;border-top:1px solid {_LINEA};margin:24px 0;">
     <p style="margin:0;font-family:{_LETRA};font-size:13px;line-height:1.6;color:{_TINTA_APAGADA};"><strong style="color:{_TINTA_SUAVE};">¿No fuiste vos?</strong> Escribinos a <a href="mailto:hola@oido.com.ar" style="color:{_TEXTO_DESTACADO};">hola@oido.com.ar</a> y lo revisamos.</p>
@@ -391,16 +391,16 @@ def render_identity_verification_email_html(full_name: str, profile_link: str) -
     "verificación instantánea", para no prometer una capacidad que Oído
     todavía no tiene (F5 en `docs/TRUST_SYSTEM.md`)."""
     body = f"""
-    <p style="margin:0 0 16px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Hola {full_name},</p>
+    <p style="margin:0 0 16px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Hola {escape(full_name)},</p>
     <p style="margin:0 0 20px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Ya podés verificar tu identidad en Oído y sumar la <strong>insignia de perfil verificado</strong>.</p>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:{_TARJETA};border:1px solid {_LINEA};border-radius:12px;margin-bottom:22px;">
       <tr><td style="padding:14px 16px;">
         <table role="presentation" cellpadding="0" cellspacing="0"><tr>
           <td valign="middle" style="padding-right:12px;">
-            <span style="display:inline-block;width:40px;height:40px;border-radius:999px;background-color:{_PAPEL};text-align:center;line-height:40px;font-family:{_LETRA};font-size:16px;font-weight:700;color:{_TINTA};">{full_name[:1].upper() if full_name else "?"}</span>
+            <span style="display:inline-block;width:40px;height:40px;border-radius:999px;background-color:{_PAPEL};text-align:center;line-height:40px;font-family:{_LETRA};font-size:16px;font-weight:700;color:{_TINTA};">{escape(full_name[:1].upper()) if full_name else "?"}</span>
           </td>
           <td valign="middle">
-            <p style="margin:0 0 3px;font-family:{_LETRA};font-size:14px;font-weight:700;color:{_TINTA};">{full_name}</p>
+            <p style="margin:0 0 3px;font-family:{_LETRA};font-size:14px;font-weight:700;color:{_TINTA};">{escape(full_name)}</p>
             <span style="display:inline-flex;align-items:center;padding:2px 8px 2px 6px;border-radius:999px;background-color:{_GRIS};font-family:{_LETRA};font-size:11px;font-weight:700;color:{_TEXTO_DESTACADO};">&#10003;&nbsp; Perfil verificado</span>
           </td>
         </tr></table>

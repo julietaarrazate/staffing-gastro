@@ -10,6 +10,7 @@ from app.modules.notification.domain.repositories import (
     NotificationRepository,
     PushSubscriptionRepository,
 )
+from app.modules.notification.domain.value_objects import MAX_PUSH_DEVICES_PER_ACCOUNT
 
 
 class NotificationService:
@@ -65,8 +66,11 @@ class PushService:
         mismo navegador. Con otras claves no se toca y la respuesta es la
         misma (no-disclosure): si no, alcanzaba con conocer el endpoint de
         otra persona para quedárselo y cortarle los avisos, lo mismo que
-        `unsubscribe` cerró para la baja."""
-        return await self._subscriptions.add(
+        `unsubscribe` cerró para la baja.
+
+        Una cuenta tiene `MAX_PUSH_DEVICES_PER_ACCOUNT` dispositivos como
+        mucho: al registrar uno más se da de baja el más viejo."""
+        subscription = await self._subscriptions.add(
             PushSubscription(
                 user_id=user_id,
                 endpoint=endpoint,
@@ -74,6 +78,11 @@ class PushService:
                 auth_key=auth_key,
             )
         )
+        if subscription.user_id == user_id:
+            await self._subscriptions.keep_most_recent(
+                user_id, keep=MAX_PUSH_DEVICES_PER_ACCOUNT, protect_id=subscription.id
+            )
+        return subscription
 
     async def unsubscribe(self, user_id: UUID, endpoint: str) -> None:
         """No-disclosure/idempotente: no distingue "no existía" de "era de

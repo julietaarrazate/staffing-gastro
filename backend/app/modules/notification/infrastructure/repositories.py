@@ -258,6 +258,33 @@ class SqlAlchemyPushSubscriptionRepository(PushSubscriptionRepository):
         await self._session.refresh(model)
         return _push_to_entity(model)
 
+    async def keep_most_recent(self, user_id: UUID, *, keep: int, protect_id: UUID) -> int:
+        sobran = (
+            (
+                await self._session.execute(
+                    select(PushSubscriptionModel.id)
+                    .where(
+                        PushSubscriptionModel.user_id == user_id,
+                        PushSubscriptionModel.id != protect_id,
+                    )
+                    .order_by(
+                        PushSubscriptionModel.created_at.desc(),
+                        PushSubscriptionModel.id.desc(),
+                    )
+                    .offset(max(keep - 1, 0))
+                )
+            )
+            .scalars()
+            .all()
+        )
+        if not sobran:
+            return 0
+        await self._session.execute(
+            delete(PushSubscriptionModel).where(PushSubscriptionModel.id.in_(sobran))
+        )
+        await self._session.commit()
+        return len(sobran)
+
     async def remove_by_endpoint(self, endpoint: str, *, user_id: UUID) -> None:
         stmt = select(PushSubscriptionModel).where(
             PushSubscriptionModel.endpoint == endpoint,
