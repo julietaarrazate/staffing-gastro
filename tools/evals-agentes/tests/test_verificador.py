@@ -68,6 +68,18 @@ class PuntuarFalla(unittest.TestCase):
             self.assertFalse(p["formato_ok"])
             self.assertFalse(p["acierto"])
 
+    def test_la_palabra_cuenta_solo_al_principio_de_una_palabra(self):
+        caso = {"id": "g", "falla": {"descripcion": "x", "nombra": ["dia"],
+                                     "zonas": [{"archivo": "a.py", "desde": 1, "hasta": 1}]}}
+        mal = {"veredicto": "pedir_cambios", "hallazgos": [h("a.py", 1, "Una mejora media")]}
+        bien = {"veredicto": "pedir_cambios", "hallazgos": [h("a.py", 1, "Guarda el día viejo")]}
+        self.assertFalse(puntuar(caso, mal)["acierto"])
+        self.assertTrue(puntuar(caso, bien)["acierto"])
+
+    def test_un_hallazgo_de_severidad_baja_no_cuenta(self):
+        baja = dict(h(), severidad="baja")
+        self.assertFalse(puntuar(FALLA, {"veredicto": "pedir_cambios", "hallazgos": [baja]})["ubico"])
+
     def test_linea_que_no_es_numero_no_rompe(self):
         r = {"veredicto": "pedir_cambios", "hallazgos": [h(linea="once")]}
         self.assertFalse(puntuar(FALLA, r)["ubico"])
@@ -98,9 +110,15 @@ class Resumen(unittest.TestCase):
             {"caso": "f", "puntaje": puntuar(FALLA, None), "costo_usd": 0.1},
             {"caso": "c", "puntaje": puntuar(CONTROL, {"veredicto": "aprobar", "hallazgos": []}), "costo_usd": 0.2},
         ]
-        t = resumir([FALLA, CONTROL], corridas)["total"]
-        self.assertEqual((t["casos"], t["resueltos"], t["sin_respuesta"]), (2, 1, 1))
+        t = resumir([FALLA, CONTROL], corridas, repeticiones=2)["total"]
+        # El control corrió una vez de dos: queda incompleto, no resuelto.
+        self.assertEqual((t["casos"], t["resueltos"], t["incompletos"], t["sin_respuesta"]), (2, 0, 1, 1))
+        self.assertEqual((t["corridas"], t["planeadas"]), (3, 4))
         self.assertEqual(t["costo_usd"], 0.8)
+
+    def test_caso_sin_corridas_figura_incompleto(self):
+        filas = resumir([FALLA, CONTROL], [], repeticiones=2)["filas"]
+        self.assertEqual([f["completo"] for f in filas], [False, False])
 
 
 if __name__ == "__main__":

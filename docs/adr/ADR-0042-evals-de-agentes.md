@@ -35,15 +35,19 @@ un texto fijo que se pudiera medir.
    - Cada corrida trabaja sobre una copia temporal del commit `base` con el
      parche aplicado, sin lo que nombra las fallas: pruebas, `docs/BUGS.md`,
      `docs/historial/`, auditorías y `tools/`.
+   - La carpeta tiene un nombre neutro: la ruta del directorio de trabajo
+     entra en las instrucciones del agente, y un nombre con el id del caso
+     delataba la falla.
    - El agente corre sin pantalla (`claude -p --agent revisor`), sólo con
-     Read, Grep y Glob, sin conectores, y se registra si lee fuera de su
-     copia.
+     Read, Grep y Glob, sin conectores. Fuera de su copia, Claude Code le
+     niega la lectura; cada intento igual queda registrado.
    - `CLAUDE.md` se le pasa explícitamente (`--append-system-prompt`): en el
      modo sin pantalla de la nube no se carga solo.
 5. **Verificación por código primero.**
-   - **Acierta** quien, entre sus tres primeros hallazgos, ubica la falla (en
-     el archivo correcto, con tres líneas de margen), la nombra y pide
-     cambios.
+   - **Acierta** quien, entre sus tres primeros hallazgos, tiene uno de
+     severidad alta o media que ubica la falla (en el archivo correcto, con
+     tres líneas de margen) y la nombra con alguna palabra de la lista (al
+     principio de una palabra), y además pide cambios.
    - En un control, pedir cambios es un **falso positivo**.
    - Un segundo modelo (Haiku, `--juez`, apagado por defecto) decide sólo los
      hallazgos bien ubicados que no usan ninguna palabra de la lista.
@@ -63,11 +67,11 @@ un texto fijo que se pudiera medir.
 - Antes y después de cambiar `CLAUDE.md` o un agente se puede medir «resolvía
   X de N, resuelve Y de N». Con pocas repeticiones, una diferencia de un caso
   puede ser azar: para decidir, se sube a 3 repeticiones de todos los casos.
-- La referencia del 2026-12-17 dio 10 de 10. Los casos son fáciles para el
-  revisor actual (efecto techo): la medición detecta si un cambio **empeora**
-  al revisor, pero todavía no sirve para ver si lo mejora. Hacen falta casos
-  más difíciles; los mejores son los errores reales que el revisor deje
-  pasar, que se suman al dataset.
+- La primera referencia (10 de 10) se descartó porque la carpeta delataba el
+  caso. Si la nueva también da todo bien, los casos son fáciles para el
+  revisor actual (efecto techo): la medición detectaría si un cambio
+  **empeora** al revisor, pero no si lo mejora. Hacen falta casos más
+  difíciles; los mejores son los errores reales que el revisor deje pasar.
 - El parche de un caso queda atado a su `base`. Si el código cambia mucho, el
   caso sigue siendo válido sobre ese commit (se trae con `git fetch` si falta).
   Rehacerlo sobre una base nueva cambia el caso: las corridas de antes y de

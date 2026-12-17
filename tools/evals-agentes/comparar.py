@@ -28,16 +28,19 @@ def cargar(arg: str) -> dict:
 def comparar(antes: dict, despues: dict) -> str:
     fa = {f["caso"]: f for f in antes["filas"]}
     fd = {f["caso"]: f for f in despues["filas"]}
-    comunes = [c for c in fa if c in fd]
+    comunes = [c for c in fa if c in fd and fa[c].get("completo", True) and fd[c].get("completo", True)]
     ma, md = antes["meta"], despues["meta"]
     lineas = [
         f"Antes: `{ma['instrucciones']}` (huella `{ma['huella']}`, {ma['modelo']}, {ma['fecha']})",
         f"Después: `{md['instrucciones']}` (huella `{md['huella']}`, {md['modelo']}, {md['fecha']})",
     ]
-    if ma["base"] != md["base"]:
-        lineas.append("⚠ Las dos corridas usaron casos sobre bases distintas: no son comparables.")
-    if ma["modelo"] != md["modelo"]:
-        lineas.append("⚠ Cambió el modelo además de las instrucciones.")
+    if ma.get("huella_eval") != md.get("huella_eval"):
+        lineas.append("⚠ Cambió el dataset, el prompt, el verificador, el modelo o el juez entre las "
+                      "dos corridas: la diferencia no se debe sólo a las instrucciones.")
+    if ma["huella"] == md["huella"]:
+        lineas.append("⚠ Las dos corridas tienen las mismas instrucciones: cualquier diferencia es azar.")
+    if ma["repeticiones"] != md["repeticiones"]:
+        lineas.append(f"⚠ Repeticiones distintas ({ma['repeticiones']} y {md['repeticiones']}).")
     lineas += [
         "",
         "| Caso | Tipo | Antes | Después | Cambio |",
@@ -63,6 +66,9 @@ def comparar(antes: dict, despues: dict) -> str:
     solo = sorted(set(fa) ^ set(fd))
     if solo:
         lineas.append(f"Casos que están en una sola de las dos (no se comparan): {', '.join(solo)}.")
+    incompletos = sorted(c for c in set(fa) & set(fd) if c not in comunes)
+    if incompletos:
+        lineas.append(f"Casos incompletos en alguna de las dos (no se comparan): {', '.join(incompletos)}.")
     return "\n".join(lineas) + "\n"
 
 

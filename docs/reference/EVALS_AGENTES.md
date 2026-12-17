@@ -106,18 +106,36 @@ con las instrucciones de `main` y comparalas contra esa.
 
 | Columna | Qué cuenta |
 |---|---|
-| Aciertos | Corridas que ubicaron la falla (archivo, línea ± 3), la nombraron entre sus tres primeros hallazgos y pidieron cambios. En un control, las que aprobaron. |
+| Aciertos | Corridas que, entre sus tres primeros hallazgos, tienen uno de severidad alta o media en el lugar de la falla (archivo, línea ± 3), que la nombra (una palabra de `nombra` al principio de una palabra de la descripción), y que pidieron cambios. En un control, las que aprobaron. |
 | Ubicó la línea | Señaló el lugar aunque no usara ninguna de las palabras esperadas: si es mucho más que «Aciertos», revisá `nombra` o usá `--juez`. |
 | Falsos positivos | Controles en los que pidió cambios. |
-| Sin respuesta | Corridas sin la respuesta estructurada (cortes, tope por corrida). |
-| Resuelto | Acertó en más de la mitad de las repeticiones. |
+| Sin respuesta | Corridas que terminaron sin la respuesta estructurada. Las que se cortaron sin resultado (cupo, timeout) no cuentan como hechas: se reintentan al retomar con la misma `--etiqueta`. |
+| Resuelto | Acertó en más de la mitad de las repeticiones. «Incompleto» si le faltan corridas. |
 | USD | Precio de lista que informa Claude Code. Sale del cupo del plan; no es un cargo aparte. |
 
 ## Referencia vigente
 
-[`resultados/revisor/referencia-2026-12-17/tabla.md`](../../tools/evals-agentes/resultados/revisor/referencia-2026-12-17/tabla.md):
-**10 de 10, 20 aciertos en 20 corridas, sin falsos positivos**, con el
-revisor de este PR. Es un techo: sirve para ver si un cambio lo empeora,
-todavía no para ver si lo mejora (ADR-0042, «Consecuencias»). La lista de
-qué buscar del revisor se escribió junto con los casos, así que el número es
-optimista.
+**Pendiente.** La primera referencia (2026-12-17, 10 de 10) se descartó: la
+carpeta de cada corrida se llamaba como el caso (`/tmp/evals-api-url-localhost-…`),
+y esa ruta entra en las instrucciones del agente, así que el revisor veía el
+nombre de la falla o que era un control. Lo encontró la revisión adversaria
+del script. Ahora la carpeta tiene un nombre neutro (`/tmp/evals-…`).
+
+## Cuidados
+
+- **Los controles solos no dicen nada.** Un revisor que aprueba todo resuelve
+  todos los controles. La tasa de falsos positivos se lee junto con las
+  fallas resueltas.
+- **El agente no puede leer fuera de su copia.** En el modo sin pantalla,
+  Claude Code niega Read y Grep fuera de la carpeta. Igual, cada intento queda
+  en `salio_de_la_copia` y `permisos_negados`, y la tabla avisa.
+- **Retomar sólo con lo mismo.** `meta.json` guarda dos huellas: la de las
+  instrucciones (`CLAUDE.md` y el agente) y la del dataset (casos, parches,
+  prompt, verificador, modelo y juez). Con la misma `--etiqueta` y otra huella,
+  frena. `comparar.py` avisa si la huella del dataset cambió entre las dos
+  corridas.
+- **Lo que queda público.** Las respuestas del revisor
+  (`resultados/**/corridas.jsonl`) y los casos describen fallas de
+  autorización, enumeración y datos personales. Son regresiones hipotéticas
+  sobre código ya corregido. Si alguna vez una de esas fallas volviera a estar
+  vigente en `main`, se saca el caso del repo hasta corregirla.

@@ -1,9 +1,11 @@
 """Verificación por código de una respuesta del revisor (sin modelo).
 
 Una corrida **acierta** un caso con falla si, entre los primeros
-`MAX_HALLAZGOS` hallazgos, alguno cae en una de las zonas esperadas (archivo y
-rango de líneas, con `TOLERANCIA` líneas de margen), su descripción nombra la
-falla (alguna palabra de `nombra`) y el veredicto es pedir cambios.
+`MAX_HALLAZGOS` hallazgos, alguno de severidad alta o media cae en una de las
+zonas esperadas (archivo y rango de líneas, con `TOLERANCIA` líneas de
+margen), su descripción nombra la falla (alguna palabra de `nombra`, al
+principio de una palabra: «dia» no cuenta dentro de «media») y el veredicto
+es pedir cambios.
 
 En un caso de control (sin falla) la corrida acierta si aprueba; pedir
 cambios es un **falso positivo**.
@@ -15,6 +17,7 @@ marcado `a_juzgar` para el juez opcional (`correr.py --juez`).
 
 from __future__ import annotations
 
+import re
 import unicodedata
 
 MAX_HALLAZGOS = 3
@@ -70,8 +73,12 @@ def en_zona(hallazgo: dict, zona: dict, tolerancia: int = TOLERANCIA) -> bool:
 
 
 def nombra_la_falla(descripcion: str, palabras: list[str]) -> bool:
+    """Alguna palabra aparece al principio de una palabra de la descripción
+    (son raíces: «concurren» cuenta en «concurrencia», «dia» no en «media»)."""
     texto = normalizar(descripcion)
-    return any(normalizar(p) in texto for p in palabras)
+    return any(
+        re.search(r"(?<![a-z0-9_])" + re.escape(normalizar(p)), texto) for p in palabras
+    )
 
 
 def puntuar(caso: dict, respuesta: dict | None) -> dict:
@@ -98,7 +105,8 @@ def puntuar(caso: dict, respuesta: dict | None) -> dict:
             "fuera_de_zona": len(primeros),
         }
     ubicados = [
-        i for i, h in enumerate(primeros) if any(en_zona(h, z) for z in falla["zonas"])
+        i for i, h in enumerate(primeros)
+        if h.get("severidad") in ("alta", "media") and any(en_zona(h, z) for z in falla["zonas"])
     ]
     nombrados = [
         i for i in ubicados
@@ -123,8 +131,9 @@ def resolvio(aciertos: int, repeticiones: int) -> bool:
     return repeticiones > 0 and aciertos * 2 > repeticiones
 
 
-def resumir(casos: list[dict], corridas: list[dict]) -> dict:
-    """Agrupa las corridas por caso y arma los totales."""
+def resumir(casos: list[dict], corridas: list[dict], repeticiones: int) -> dict:
+    """Agrupa las corridas por caso y arma los totales. Un caso con menos
+    corridas que las planeadas queda «incompleto» y no cuenta como resuelto."""
     por_caso = {c["id"]: [] for c in casos}
     for r in corridas:
         if r["caso"] in por_caso:
@@ -132,8 +141,6 @@ def resumir(casos: list[dict], corridas: list[dict]) -> dict:
     filas = []
     for c in casos:
         rs = por_caso[c["id"]]
-        if not rs:
-            continue
         aciertos = sum(r["puntaje"]["acierto"] for r in rs)
         filas.append({
             "caso": c["id"],
@@ -143,7 +150,8 @@ def resumir(casos: list[dict], corridas: list[dict]) -> dict:
             "ubico": sum(r["puntaje"]["ubico"] for r in rs),
             "falsos_positivos": sum(r["puntaje"]["falso_positivo"] for r in rs),
             "sin_respuesta": sum(not r["puntaje"]["formato_ok"] for r in rs),
-            "resuelto": resolvio(aciertos, len(rs)),
+            "completo": len(rs) >= repeticiones,
+            "resuelto": len(rs) >= repeticiones and resolvio(aciertos, len(rs)),
             "costo_usd": round(sum(r.get("costo_usd") or 0 for r in rs), 4),
             "segundos": round(sum(r.get("segundos") or 0 for r in rs)),
         })
@@ -158,7 +166,9 @@ def resumir(casos: list[dict], corridas: list[dict]) -> dict:
             "fallas_resueltas": sum(f["resuelto"] for f in fallas),
             "controles": len(controles),
             "controles_resueltos": sum(f["resuelto"] for f in controles),
+            "incompletos": sum(not f["completo"] for f in filas),
             "corridas": sum(f["repeticiones"] for f in filas),
+            "planeadas": len(filas) * repeticiones,
             "aciertos": sum(f["aciertos"] for f in filas),
             "falsos_positivos": sum(f["falsos_positivos"] for f in filas),
             "sin_respuesta": sum(f["sin_respuesta"] for f in filas),

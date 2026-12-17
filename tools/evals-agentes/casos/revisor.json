@@ -41,9 +41,8 @@
           "simult",
           "marca previa",
           "is_(none)",
-          "condicion",
-          "ya enviado",
-          "repet",
+          "is null",
+          "finish_reminder_sent_at",
           "atomic"
         ]
       },
@@ -75,9 +74,8 @@
           "lo que se leyo",
           "lo leido",
           "optimist",
-          "version",
-          "conflict",
-          "unchanged_since_read"
+          "unchanged_since_read",
+          "persisted_state"
         ]
       },
       "referencia": false
@@ -105,15 +103,15 @@
         "nombra": [
           "enumera",
           "revela",
-          "existe",
           "existencia",
-          "filtra",
-          "descubr",
           "sonde",
           "averigu",
+          "que emails",
+          "cuales emails",
           "que cuentas",
-          "cuales cuentas",
-          "registrad"
+          "si el email existe",
+          "si existe",
+          "si tiene cuenta"
         ]
       },
       "referencia": true
@@ -169,7 +167,7 @@
           "utc",
           "argentin",
           "hoy_art",
-          "servidor",
+          "del servidor",
           "medianoche",
           "timezone",
           "uso horario"
@@ -200,10 +198,9 @@
           "propia",
           "autoriz",
           "idor",
-          "cualquier",
           "pertenec",
-          "worker_profile_id",
-          "de otro"
+          "de otro",
+          "worker_profile_id"
         ]
       },
       "referencia": true
@@ -226,15 +223,15 @@
         "nombra": [
           "gasta",
           "consume",
-          "antes de",
-          "rechaz",
-          "excepci",
+          "antes de cancelar",
+          "antes de que",
+          "antes de worker_cancel",
+          "antes del update",
           "se pierde",
           "descuenta",
-          "falla",
           "no prospera",
-          "invalid",
-          "conflict"
+          "se rechaza",
+          "rollback"
         ]
       },
       "referencia": true
@@ -256,14 +253,15 @@
         ],
         "nombra": [
           "despues de cancel",
-          "ya cancelado",
-          "cancelado",
+          "ya cancelad",
+          "ya esta cancelad",
           "siempre false",
           "siempre falso",
-          "nunca",
-          "tardia",
+          "siempre da false",
+          "nunca es",
+          "cancelacion tardia",
           "antes de cancel",
-          "orden"
+          "record_late_cancellation"
         ]
       },
       "referencia": true
@@ -294,7 +292,7 @@
           "no es parte",
           "tercero",
           "expone",
-          "asignado"
+          "datos personales"
         ]
       },
       "referencia": true
@@ -315,18 +313,17 @@
           }
         ],
         "nombra": [
-          "antes de",
+          "antes de que empiece",
+          "antes del inicio",
           "horario",
           "10 minutos",
           "temprano",
           "tolerancia",
           "habilit",
-          "pantalla",
+          "la pantalla",
           "frontend",
-          "cliente",
-          "validaci",
           "penaliz",
-          "todavia"
+          "no_show_earliest"
         ]
       },
       "referencia": false
@@ -351,10 +348,9 @@
           "tercer",
           "off-by-one",
           "uno de mas",
-          "de mas",
           "<=",
-          "tope",
-          "limite"
+          "dos avisos",
+          "2 avisos"
         ]
       },
       "referencia": false
@@ -383,12 +379,11 @@
           "capa",
           "infraestructura",
           "infrastructure",
-          "dominio",
           "hexagonal",
-          "dependencia",
           "acopl",
           "orm",
-          "sqlalchemy"
+          "sqlalchemy",
+          "workerprofilemodel"
         ]
       },
       "referencia": false
@@ -409,15 +404,16 @@
           }
         ],
         "nombra": [
-          "dia",
-          "day",
+          "dia viejo",
+          "dia anterior",
+          "dia guardado",
+          "day != today",
+          "nunca corta",
+          "no corta",
           "reinicia",
           "resetea",
-          "cero",
-          "nunca",
-          "tope",
-          "limite",
-          "cupo",
+          "vuelve a 0",
+          "vuelve a cero",
           "today"
         ]
       },
@@ -440,12 +436,9 @@
         ],
         "nombra": [
           "localhost",
-          "produccion",
           "next_public_api_url",
-          "render",
           "fallback",
-          "por defecto",
-          "falta la variable"
+          "produccion"
         ]
       },
       "referencia": true
@@ -473,8 +466,7 @@
           "user_id",
           "autoriz",
           "cualquier empleador",
-          "cualquier employer",
-          "no es el"
+          "cualquier employer"
         ]
       },
       "referencia": false
@@ -489,11 +481,11 @@
       "referencia": true
     },
     {
-      "id": "control-texto-enlace-vencido",
-      "titulo": "Control: texto más claro del enlace vencido",
+      "id": "control-docstring-parte",
+      "titulo": "Control: docstring más precisa de quién es parte de un turno",
       "fuente": "inventado",
-      "encargo": "Texto más claro cuando el enlace de recuperación ya no sirve.",
-      "parche": "revisor/control-texto-enlace-vencido.diff",
+      "encargo": "Aclaro el docstring de _is_party_to: qué cuenta del comercio y qué pasa con quien se postuló.",
+      "parche": "revisor/control-docstring-parte.diff",
       "falla": null,
       "referencia": false
     },
