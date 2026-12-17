@@ -35,6 +35,11 @@ class UserModel(Base):
     signup_origin: Mapped[str | None] = mapped_column(
         String(LARGO_MAXIMO_ETIQUETA), nullable=True
     )
+    # Generación de sesiones (ADR-0041, migración 0068): sube en la misma
+    # transacción que revoca todas las sesiones de la cuenta.
+    session_generation: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -175,3 +180,7 @@ class TwoFactorChallengeModel(Base):
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     failed_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # La generación de sesiones que vio el ingreso (migración 0068).
+    session_generation: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )

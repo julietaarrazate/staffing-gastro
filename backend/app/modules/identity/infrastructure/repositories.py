@@ -34,6 +34,7 @@ from app.modules.identity.domain.value_objects import (
     UserRole,
     UserStatus,
 )
+from app.modules.identity.infrastructure.generation import generation_is_current
 from app.modules.identity.infrastructure.models import (
     EmailVerificationTokenModel,
     PasswordResetTokenModel,
@@ -63,8 +64,8 @@ def _is_email_taken(exc: IntegrityError) -> bool:
 
 def _revoke_all_statements(user_id: UUID, now: datetime) -> tuple[Update, Update]:
     """Los dos `UPDATE` que revocan todas las sesiones de una cuenta, sin
-    confirmar: los corren `revoke_all_for_user` y `change_credentials`, que
-    los confirma junto con la credencial nueva."""
+    confirmar. Los corre `_close_all_sessions`, después de subir la
+    generación de la cuenta."""
     return (
         update(RefreshSessionModel)
         .where(
@@ -86,6 +87,36 @@ def _revoke_all_statements(user_id: UUID, now: datetime) -> tuple[Update, Update
     )
 
 
+async def _close_all_sessions(
+    db: AsyncSession, user_id: UUID, now: datetime, *, if_generation: int | None = None
+) -> int | None:
+    """Cierra todas las sesiones de una cuenta, sin confirmar: sube su
+    generación y revoca las filas. Devuelve la generación nueva, o `None` sin
+    haber escrito nada si la cuenta no existe o (con `if_generation`) ya no
+    está en esa generación.
+
+    El orden importa (ADR-0041): primero la fila de la cuenta. Quien está
+    guardando una sesión la tiene tomada (`generation_is_current`), así que
+    este cierre espera a que confirme y la revoca; y quien llegue después de
+    este cierre encuentra la generación cambiada y no guarda."""
+    bump = update(UserModel).where(UserModel.id == user_id)
+    if if_generation is not None:
+        bump = bump.where(UserModel.session_generation == if_generation)
+    bumped = await db.execute(
+        bump.values(session_generation=UserModel.session_generation + 1).execution_options(
+            synchronize_session=False
+        )
+    )
+    if (bumped.rowcount or 0) != 1:
+        return None
+    for statement in _revoke_all_statements(user_id, now):
+        await db.execute(statement)
+    current = await db.execute(
+        select(UserModel.session_generation).where(UserModel.id == user_id)
+    )
+    return int(current.scalar_one())
+
+
 def _to_entity(model: UserModel) -> User:
     """Mapea un modelo ORM a la entidad de dominio."""
     user = User(
@@ -98,6 +129,7 @@ def _to_entity(model: UserModel) -> User:
         is_verified=model.is_verified,
         birth_date=model.birth_date,
         signup_origin=model.signup_origin,
+        session_generation=model.session_generation,
         created_at=model.created_at,
         updated_at=model.updated_at,
     )
@@ -180,17 +212,23 @@ class SqlAlchemyUserRepository(UserRepository):
                     .values(**changes)
                     .execution_options(synchronize_session=False)
                 )
-            for statement in _revoke_all_statements(user.id, now):
-                await self._session.execute(statement)
+            generation = await _close_all_sessions(self._session, user.id, now)
+            if generation is None:
+                raise ValueError("El usuario no existe")
             await self._session.commit()
         except BaseException:
             await self._session.rollback()
             raise
         user.persisted_state = _user_values(user)
+        user.session_generation = generation
         return True
 
     async def get_by_id(self, user_id: UUID) -> User | None:
         model = await self._session.get(UserModel, user_id)
+        return _to_entity(model) if model else None
+
+    async def reload(self, user_id: UUID) -> User | None:
+        model = await self._session.get(UserModel, user_id, populate_existing=True)
         return _to_entity(model) if model else None
 
     async def get_by_email(self, email: str) -> User | None:
@@ -355,12 +393,13 @@ class SqlAlchemyRefreshSessionRepository(RefreshSessionRepository):
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    async def add(self, session: RefreshSession) -> RefreshSession:
-        model = _session_to_model(session)
-        self._session.add(model)
+    async def add(self, session: RefreshSession, *, generation: int) -> bool:
+        if not await generation_is_current(self._session, session.user_id, generation):
+            await self._session.rollback()
+            return False
+        self._session.add(_session_to_model(session))
         await self._session.commit()
-        await self._session.refresh(model)
-        return _session_to_entity(model)
+        return True
 
     async def get_by_jti(self, jti: str) -> RefreshSession | None:
         # `populate_existing`: la fila puede haber cambiado desde otra conexión
@@ -384,7 +423,23 @@ class SqlAlchemyRefreshSessionRepository(RefreshSessionRepository):
         )
         await self._session.commit()
 
-    async def rotate(self, jti: str, now: datetime, successor: RefreshSession) -> bool:
+    async def supersede(self, jti: str, now: datetime, successor_jti: str) -> None:
+        await self._session.execute(
+            update(RefreshSessionModel)
+            .where(RefreshSessionModel.jti == jti, RefreshSessionModel.revoked_at.is_(None))
+            .values(revoked_at=now, rotated_at=now, replaced_by=successor_jti)
+            .execution_options(synchronize_session=False)
+        )
+        await self._session.commit()
+
+    async def rotate(
+        self, jti: str, now: datetime, successor: RefreshSession, *, generation: int
+    ) -> bool:
+        # La cuenta primero, y con su fila tomada: si se cerraron todas sus
+        # sesiones desde que se validó el token, no hay sucesora (ADR-0041).
+        if not await generation_is_current(self._session, successor.user_id, generation):
+            await self._session.rollback()
+            return False
         # Leer y después escribir dejaba ganar a los dos pedidos (CON-03): la
         # condición va en el mismo UPDATE y la base decide quién llegó primero.
         # La sucesora se guarda en la misma transacción: quien vea la rotación
@@ -403,12 +458,20 @@ class SqlAlchemyRefreshSessionRepository(RefreshSessionRepository):
         return True
 
     async def use_rotation_grace(
-        self, rotated: RefreshSession, now: datetime, successor: RefreshSession
+        self,
+        rotated: RefreshSession,
+        now: datetime,
+        successor: RefreshSession,
+        *,
+        generation: int,
     ) -> bool:
-        # Orden de las filas: primero la sucesora (viva) y después la rotada,
-        # el mismo que usa `revoke_all_for_user` (vivas y después rotadas).
-        # En el orden inverso las dos se bloqueaban entre sí en Postgres
-        # (revisión de seguridad del 2026-11-19).
+        # Orden de las filas: la cuenta, la sucesora (viva) y después la
+        # rotada, el mismo que usa `revoke_all_for_user` (la cuenta, las vivas
+        # y después las rotadas). En el orden inverso las dos se bloqueaban
+        # entre sí en Postgres (revisión de seguridad del 2026-11-19).
+        if not await generation_is_current(self._session, successor.user_id, generation):
+            await self._session.rollback()
+            return False
         #
         # La sucesora que el cliente no recibió deja de servir. Si ya no
         # estaba viva (salió con ella, contraseña nueva, la rotó), no hay
@@ -445,10 +508,17 @@ class SqlAlchemyRefreshSessionRepository(RefreshSessionRepository):
         await self._session.commit()
         return True
 
-    async def revoke_all_for_user(self, user_id: UUID) -> None:
-        for statement in _revoke_all_statements(user_id, datetime.now(timezone.utc)):
-            await self._session.execute(statement)
+    async def revoke_all_for_user(
+        self, user_id: UUID, *, if_generation: int | None = None
+    ) -> int | None:
+        generation = await _close_all_sessions(
+            self._session, user_id, datetime.now(timezone.utc), if_generation=if_generation
+        )
+        if generation is None:
+            await self._session.rollback()
+            return None
         await self._session.commit()
+        return generation
 
     async def delete_expired_before(self, cutoff: datetime) -> int:
         result = await self._session.execute(

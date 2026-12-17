@@ -334,8 +334,8 @@ async def test_rotar_es_atomico_de_dos_lecturas_gana_una(
 
         ahora = datetime.now(timezone.utc)
         sucesora_a, sucesora_b = _sucesora(leida_a.user_id), _sucesora(leida_b.user_id)
-        assert await repo_a.rotate(jti, ahora, sucesora_a) is True
-        assert await repo_b.rotate(jti, ahora, sucesora_b) is False
+        assert await repo_a.rotate(jti, ahora, sucesora_a, generation=0) is True
+        assert await repo_b.rotate(jti, ahora, sucesora_b, generation=0) is False
 
         # La que perdió vuelve a leer y ve la rotación de la otra.
         releida = await repo_b.get_by_jti(jti)
@@ -356,7 +356,7 @@ async def test_una_sesion_cerrada_no_se_rota(client: AsyncClient, session_factor
         repo = SqlAlchemyRefreshSessionRepository(base)
         cerrada = await repo.get_by_jti(jti)
         sucesora = _sucesora(cerrada.user_id)
-        assert await repo.rotate(jti, datetime.now(timezone.utc), sucesora) is False
+        assert await repo.rotate(jti, datetime.now(timezone.utc), sucesora, generation=0) is False
         assert (await repo.get_by_jti(jti)).rotated_at is None
         assert await repo.get_by_jti(sucesora.jti) is None
 
@@ -379,8 +379,8 @@ async def test_usar_la_ventana_es_atomico_de_dos_lecturas_gana_una(
         assert leida_a.rotated_within_grace(ahora) and leida_b.rotated_within_grace(ahora)
 
         sucesora_a, sucesora_b = _sucesora(leida_a.user_id), _sucesora(leida_b.user_id)
-        assert await repo_a.use_rotation_grace(leida_a, ahora, sucesora_a) is True
-        assert await repo_b.use_rotation_grace(leida_b, ahora, sucesora_b) is False
+        assert await repo_a.use_rotation_grace(leida_a, ahora, sucesora_a, generation=0) is True
+        assert await repo_b.use_rotation_grace(leida_b, ahora, sucesora_b, generation=0) is False
 
         releida = await repo_b.get_by_jti(jti)
         assert releida.rotated_at is None and releida.replaced_by == sucesora_a.jti
