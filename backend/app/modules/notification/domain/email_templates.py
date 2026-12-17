@@ -233,19 +233,31 @@ def _cta_button(label: str, link: str) -> str:
 </table>"""
 
 
-def render_welcome_worker_email_html(full_name: str, link: str) -> str:
+def render_welcome_worker_email_html(
+    full_name: str, link: str, *, verificacion_obligatoria: bool = False
+) -> str:
     """Bienvenida a un trabajador. Llega cuando la cuenta queda activa: al
     confirmar el email o, con Google, al crearla.
 
     Para ese momento el trabajador ya pasó por `/bienvenida` (el registro lo
     lleva directo ahí), así que el mail NO repite zona y oficio: hasta el
     2026-09-26 le pedía exactamente lo que acababa de cargar. Estos son los
-    pasos que el onboarding no cubre y que deciden si le llegan turnos."""
+    pasos que el onboarding no cubre y que deciden si le llegan turnos.
+
+    Con `verificacion_obligatoria` (el ajuste del mismo nombre), un comercio
+    no puede elegir a quien no está verificado: el paso 2 lo dice, en vez de
+    presentarlo como un sello que suma."""
+    paso_verificar = (
+        "Es lo que permite que un comercio te elija: podés postularte igual, pero sin la "
+        "identidad verificada no te pueden elegir. Subí tu DNI y una selfie desde tu perfil."
+        if verificacion_obligatoria
+        else "Subí tu DNI y una selfie desde tu perfil. Cuando un comercio mira a quién elegir, ve el sello de perfil verificado."
+    )
     body = f"""
     <p style="margin:0 0 4px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Hola {escape(full_name)},</p>
     <p style="margin:0 0 20px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Tu cuenta está activa. Tres cosas hacen que te lleguen turnos:</p>
     {_step_box(1, "Bajá Oído a tu celular", "Desde Chrome en Android: tocá los tres puntos ⋮ y elegí <strong>Instalar app</strong>. Desde Safari en iPhone: tocá Compartir y elegí <strong>Agregar a inicio</strong>. Abrila desde el ícono y tocá Activar cuando te lo pida: así te avisamos al instante cuando un comercio cerca tuyo necesita a alguien.", accent="destacado")}
-    {_step_box(2, "Verificá tu identidad", "Subí tu DNI y una selfie desde tu perfil. Cuando un comercio mira a quién elegir, ve el sello de perfil verificado.", accent="tinte")}
+    {_step_box(2, "Verificá tu identidad", paso_verificar, accent="tinte")}
     {_step_box(3, "Postulate a tu primer turno", "Elegí uno en Inicio y tocá Postularme. Si dejaste tu zona o tu oficio para después, cargalos en tu perfil para ver los turnos que te sirven.")}
     {_cta_button("Ver turnos cerca", link)}
     <p style="margin:24px 0 0;font-family:{_LETRA};font-size:14px;line-height:1.6;color:{_TINTA};">Cualquier duda, respondé este mail.</p>
@@ -379,7 +391,9 @@ def render_google_claimed_account_email_html(full_name: str, recover_link: str) 
     )
 
 
-def render_identity_verification_email_html(full_name: str, profile_link: str) -> str:
+def render_identity_verification_email_html(
+    full_name: str, profile_link: str, *, verificacion_obligatoria: bool = False
+) -> str:
     """Invitación a verificar identidad (DNI + selfie). Lo que es confianza
     (el sello, "¿Para qué te sirve?") se marca con el gris de los chips y la
     tinta; hasta el 2026-12-14 iba en celeste y azul hondo, y hasta el
@@ -389,7 +403,22 @@ def render_identity_verification_email_html(full_name: str, profile_link: str) -
     `verification/domain/value_objects.py`) — no instantánea, no respaldada
     por RENAPER. El copy dice "nuestro equipo revisa tu documento", nunca
     "verificación instantánea", para no prometer una capacidad que Oído
-    todavía no tiene (F5 en `docs/TRUST_SYSTEM.md`)."""
+    todavía no tiene (F5 en `docs/TRUST_SYSTEM.md`).
+
+    «¿Es obligatoria?» contesta según `verificacion_obligatoria` (el ajuste
+    del mismo nombre): con la regla, un comercio no puede elegir a quien no
+    está verificado, y decir «No» sería mentirle."""
+    es_obligatoria = (
+        "Sí, para que te elijan. Podés postularte igual, pero un comercio sólo puede elegirte "
+        "cuando tu identidad está verificada."
+        if verificacion_obligatoria
+        else "No — podés seguir usando Oído sin verificarte. Pero un perfil verificado genera más confianza y más consultas."
+    )
+    primera_ventaja = (
+        "Un comercio puede elegirte: sin verificar, no"
+        if verificacion_obligatoria
+        else "Los comercios te eligen con más confianza"
+    )
     body = f"""
     <p style="margin:0 0 16px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Hola {escape(full_name)},</p>
     <p style="margin:0 0 20px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Ya podés verificar tu identidad en Oído y sumar la <strong>insignia de perfil verificado</strong>.</p>
@@ -410,7 +439,7 @@ def render_identity_verification_email_html(full_name: str, profile_link: str) -
     <p style="margin:0 0 8px;font-family:{_LETRA};font-size:13px;font-weight:700;letter-spacing:0.03em;color:{_TEXTO_DESTACADO};text-transform:uppercase;">¿Para qué te sirve?</p>
     <p style="margin:0 0 20px;font-family:{_LETRA};font-size:14px;line-height:1.6;color:{_TINTA_SUAVE};">Subí tu DNI y una selfie para que un comercio pueda confiar en que sos quien decís. Un perfil verificado se nota apenas entran a mirarlo:</p>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;">
-      <tr><td style="padding:3px 0;font-family:{_LETRA};font-size:14px;line-height:1.5;color:{_TINTA};"><span style="color:{_TEXTO_DESTACADO};font-weight:700;">&#10003;</span>&nbsp; Los comercios te eligen con más confianza</td></tr>
+      <tr><td style="padding:3px 0;font-family:{_LETRA};font-size:14px;line-height:1.5;color:{_TINTA};"><span style="color:{_TEXTO_DESTACADO};font-weight:700;">&#10003;</span>&nbsp; {primera_ventaja}</td></tr>
       <tr><td style="padding:3px 0;font-family:{_LETRA};font-size:14px;line-height:1.5;color:{_TINTA};"><span style="color:{_TEXTO_DESTACADO};font-weight:700;">&#10003;</span>&nbsp; Más seguridad para vos y para ellos</td></tr>
       <tr><td style="padding:3px 0;font-family:{_LETRA};font-size:14px;line-height:1.5;color:{_TINTA};"><span style="color:{_TEXTO_DESTACADO};font-weight:700;">&#10003;</span>&nbsp; Te lleva un minuto: DNI + selfie</td></tr>
     </table>
@@ -419,7 +448,7 @@ def render_identity_verification_email_html(full_name: str, profile_link: str) -
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:{_PAPEL};border-radius:12px;margin-bottom:18px;">
       <tr><td style="padding:16px 20px;">
         <p style="margin:0 0 4px;font-family:{_LETRA};font-size:12px;font-weight:700;letter-spacing:0.04em;color:{_TINTA};text-transform:uppercase;">¿Es obligatoria?</p>
-        <p style="margin:0;font-family:{_LETRA};font-size:14px;line-height:1.5;color:{_TINTA};">No — podés seguir usando Oído sin verificarte. Pero un perfil verificado genera más confianza y más consultas.</p>
+        <p style="margin:0;font-family:{_LETRA};font-size:14px;line-height:1.5;color:{_TINTA};">{es_obligatoria}</p>
       </td></tr>
     </table>
     <hr style="border:none;border-top:1px solid {_LINEA};margin:0 0 14px;">
