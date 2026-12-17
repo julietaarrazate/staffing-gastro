@@ -67,11 +67,11 @@ un texto fijo que se pudiera medir.
 - Antes y después de cambiar `CLAUDE.md` o un agente se puede medir «resolvía
   X de N, resuelve Y de N». Con pocas repeticiones, una diferencia de un caso
   puede ser azar: para decidir, se sube a 3 repeticiones de todos los casos.
-- La primera referencia (10 de 10) se descartó porque la carpeta delataba el
-  caso. Si la nueva también da todo bien, los casos son fáciles para el
-  revisor actual (efecto techo): la medición detectaría si un cambio
-  **empeora** al revisor, pero no si lo mejora. Hacen falta casos más
-  difíciles; los mejores son los errores reales que el revisor deje pasar.
+- La primera referencia se descartó porque la carpeta delataba el caso. La
+  válida, también del 2026-12-17, dio 10 de 10. Los casos son fáciles para el
+  revisor actual (efecto techo): la medición detecta si un cambio **empeora**
+  al revisor, pero no si lo mejora. Hacen falta casos más difíciles; los
+  mejores son los errores reales que el revisor deje pasar.
 - El parche de un caso queda atado a su `base`. Si el código cambia mucho, el
   caso sigue siendo válido sobre ese commit (se trae con `git fetch` si falta).
   Rehacerlo sobre una base nueva cambia el caso: las corridas de antes y de

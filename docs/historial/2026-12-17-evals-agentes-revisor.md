@@ -46,8 +46,11 @@ adversario. Tarea aparte de la Tanda 1 de capacidad del alta.
     `comparar.py` avisa cuando no son comparables;
   - un control que dejaba un comentario desactualizado se cambió por otro
     limpio.
-- **La nueva referencia** queda para cuando Abril dé el ok, porque gasta 20
-  corridas más.
+- **Referencia válida** (Pedido: Abril, 2026-12-17; 10 casos × 2
+  repeticiones): **10 de 10 resueltos, 20 aciertos en 20, sin falsos
+  positivos**. Todas las carpetas tuvieron nombre neutro, y ninguna corrida
+  intentó leer fuera de su copia. Costo equivalente: USD 1,07, del cupo del
+  plan.
 
 **Por qué así:**
 
@@ -64,14 +67,13 @@ adversario. Tarea aparte de la Tanda 1 de capacidad del alta.
 
 **Queda abierto:**
 
-- **Posible efecto techo.** Si la referencia válida también acierta todo, la
-  medición detecta si un cambio empeora al revisor, pero no si lo mejora. Hacen falta casos
+- **Efecto techo.** La referencia válida también acierta todo: la medición
+  detecta si un cambio empeora al revisor, pero no si lo mejora. Hacen falta casos
   más difíciles, y los mejores son los errores reales que el revisor deje
   pasar. Quedó como ítem en `STATUS.md`.
 - **Número optimista.** La lista de qué buscar del revisor se escribió en la
   misma sesión que los casos.
 - **Sin correr todavía:**
-  - la referencia válida;
   - los 10 casos fuera de la referencia (20 corridas más);
   - una corrida con un revisor «flojo», que confirme que la medición
     distingue una versión peor.

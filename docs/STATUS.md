@@ -58,7 +58,7 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   hasta el mes siguiente ([ADR-0030](./adr/ADR-0030-cupo-gratis-y-topes-de-gasto.md), notas de
   Render). Detalle en [`PENDIENTE_OPERATIVO.md`](./reference/PENDIENTE_OPERATIVO.md).
 - 🟢 **Evals de los agentes: casos más difíciles** ([ADR-0042](./adr/ADR-0042-evals-de-agentes.md),
-  [guía](./reference/EVALS_AGENTES.md)). Si la referencia del revisor da todo bien, con estos casos se ve si
+  [guía](./reference/EVALS_AGENTES.md)). La referencia del revisor dio 10 de 10: con estos casos se ve si
   un cambio de `CLAUDE.md` o del agente lo empeora, no si lo mejora. Cada falla real que el revisor deje pasar
   (o cada falso positivo) se suma como caso, ya corregida. Antes de comparar dos versiones por un caso de
   diferencia, subir a 3 repeticiones de los 20 casos (60 corridas, con el «sí» de Abril o de Julieta).

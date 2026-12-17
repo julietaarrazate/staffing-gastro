@@ -115,7 +115,17 @@ con las instrucciones de `main` y comparalas contra esa.
 
 ## Referencia vigente
 
-**Pendiente.** La primera referencia (2026-12-17, 10 de 10) se descartó: la
+[`resultados/revisor/referencia-2026-12-17/tabla.md`](../../tools/evals-agentes/resultados/revisor/referencia-2026-12-17/tabla.md)
+(instrucciones con huella `33d061974f`, dataset `8c2cd844fd`, Sonnet):
+**10 de 10 resueltos, 20 aciertos en 20 corridas, sin falsos positivos ni
+intentos de leer fuera de la copia**, unos 3 a 10 segundos por corrida.
+
+Es un techo. Sirve para ver si un cambio de `CLAUDE.md` o del agente
+**empeora** al revisor, pero todavía no para ver si lo mejora (ADR-0042,
+«Consecuencias»). Además, la lista de qué buscar del revisor se escribió
+junto con los casos, así que el número es optimista.
+
+Antes hubo una referencia que se descartó (también 10 de 10): la
 carpeta de cada corrida se llamaba como el caso (`/tmp/evals-api-url-localhost-…`),
 y esa ruta entra en las instrucciones del agente, así que el revisor veía el
 nombre de la falla o que era un control. Lo encontró la revisión adversaria
