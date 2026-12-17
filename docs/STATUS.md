@@ -28,9 +28,6 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- **Abril** · capacidad del alta: backend `identity` (alta, ingreso, contraseña nueva),
-  `core/password_gate.py`, `/health/db` y las pantallas `/register`, `/login` y
-  `/restablecer` · PR #873
 
 ---
 

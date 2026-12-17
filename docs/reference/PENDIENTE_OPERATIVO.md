@@ -372,9 +372,11 @@ después se puede sacar la vieja.
 
 ### 🟠 Capacidad del alta (ADR-0040) — después del deploy
 
-Nada de esto es código. Va **después** de que el cambio esté en producción.
+Nada de esto es código. Los puntos 2 y 3 van **después** de que el cambio
+esté en producción.
 
-1. **Valores del tope en Render mientras el plan sea Free.** En el servicio
+1. ✅ **Valores del tope en Render mientras el plan sea Free** (cargados el
+   2026-12-17, antes del merge, con el ok de Abril). En el servicio
    del backend, Environment: `PASSWORD_HASH_QUEUE=2` y
    `PASSWORD_HASH_LOGIN_RESERVE=1`. Al pasar a Starter se borran las dos (los
    valores por defecto son los de Starter). Tabla completa en
