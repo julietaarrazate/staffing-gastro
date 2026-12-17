@@ -21,7 +21,7 @@ adversario. Tarea aparte de la Tanda 1 de capacidad del alta.
     Read, Grep y Glob, y repite cada caso varias veces. Topes: 20 corridas
     por defecto, tope por corrida y tope total; no corre con una clave de API
     paga.
-  - `verificador.py` puntúa por código (13 pruebas) y `comparar.py` compara
+  - `verificador.py` puntúa por código (16 pruebas) y `comparar.py` compara
     antes y después.
 - **Piloto y primera referencia, descartados.** El piloto (2 corridas) y
   la referencia (10 casos × 2 repeticiones) dieron todo bien: 20 aciertos en
