@@ -58,7 +58,7 @@ test("la lista de puestos lleva a la página de cada uno", async ({ page }) => {
   }
   await page.getByRole("link", { name: "Barista", exact: true }).click();
   await expect(page).toHaveURL(/\/puestos\/barista$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Barista para tu local");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Buscá baristas para tu establecimiento");
 });
 
 test("un puesto que no existe da la página de no encontrada", async ({ page }) => {

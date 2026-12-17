@@ -8,50 +8,58 @@ export default function ComoFuncionaPage() {
     <PaginaPublica pagina={COMO_FUNCIONA}>
       <Seccion>
         <p>
-          Oído es una plataforma argentina que conecta locales gastronómicos con personas que trabajan en
-          gastronomía. Funciona en la Ciudad de Buenos Aires.
+          Oído es una plataforma argentina de trabajo eventual gastronómico que conecta establecimientos con personas
+          capacitadas para cubrir turnos. Su funcionamiento permite publicar búsquedas, recibir postulaciones y
+          seleccionar personal desde un mismo lugar.
         </p>
+        <p>Actualmente, opera en la Ciudad de Buenos Aires.</p>
       </Seccion>
-      <Seccion titulo="Para el local, en cuatro pasos">
+      <Seccion titulo="Para los locales">
+        <p>Cubrir un turno, en cuatro pasos.</p>
         <Puntos
           numerada
           items={[
             [
-              "Publicás el turno.",
-              "Elegís el puesto, el día, el horario y el pago. También lo podés escribir como lo dirías («necesito un mozo el sábado a la noche») y Oído completa los datos.",
+              "Publicá una búsqueda.",
+              "Indicá el puesto, la fecha, el horario y la remuneración. También podés describir la necesidad en lenguaje natural y Oído completa los datos.",
             ],
             [
-              "Les llega a quienes están cerca.",
-              "Las personas que trabajan en ese puesto y están en la zona reciben el aviso y se postulan.",
+              "Recibí postulaciones.",
+              "La búsqueda se distribuye entre trabajadores de ese puesto que se encuentran en la zona.",
             ],
             [
-              "Elegís a quién sumar.",
-              "Ves el perfil, las reseñas y la puntualidad de cada persona. Elegís a una y esa persona confirma.",
+              "Seleccioná al profesional.",
+              "Consultá su perfil, antecedentes de puntualidad, reseñas y estado de verificación antes de elegir.",
             ],
             [
-              "Si alguien no viene,",
-              "lo marcás como ausente y elegís a otra de las que se postularon, sin publicar de nuevo.",
+              "Gestioná una alternativa.",
+              "Si la persona seleccionada no se presenta, podés marcar la ausencia y elegir a otra persona postulada, sin volver a publicar el turno.",
             ],
           ]}
         />
       </Seccion>
-      <Seccion titulo="Para quien trabaja">
+      <Seccion titulo="Para quienes trabajan en gastronomía">
         <p>
-          Te creás el perfil, tildás tus puestos y tu zona, y te llegan los turnos cerca tuyo. Te postulás a los que
-          te sirven y, si te eligen, confirmás. Para trabajar no se paga nada.
+          Creá tu perfil profesional, seleccioná los puestos en los que tenés experiencia e indicá tu zona de trabajo.
+          Recibí oportunidades acordes a tu perfil, postulate a los turnos que te interesen y confirmá cuando un
+          establecimiento te seleccione.
         </p>
+        <p>El registro y el uso de Oído para trabajadores son gratuitos.</p>
       </Seccion>
-      <Seccion titulo="Qué hace Oído y qué no">
+      <Seccion titulo="El funcionamiento de Oído">
         <Puntos
           items={[
-            ["Conecta y avisa.", "No es una agencia ni el empleador: cada turno lo acuerdan el local y la persona."],
             [
-              "El local le paga directo a quien trabaja.",
-              "Oído no cobra comisión por turno ni pasa la plata por el medio.",
+              "Una plataforma de conexión:",
+              "Oído facilita el contacto entre establecimientos y trabajadores. No funciona como agencia de empleo ni es el empleador.",
             ],
             [
-              "Quien trabaja puede verificar su identidad y el local, su comercio.",
-              "La verificación se ve en el perfil.",
+              "Acuerdo directo:",
+              "el establecimiento y el trabajador acuerdan las condiciones del turno y realizan el pago directamente.",
+            ],
+            [
+              "Información para decidir:",
+              "los perfiles pueden incluir reseñas, historial de puntualidad y verificaciones de identidad o comercio.",
             ],
           ]}
         />
