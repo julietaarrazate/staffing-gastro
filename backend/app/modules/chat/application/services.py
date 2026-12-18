@@ -1,13 +1,14 @@
 """Casos de uso del módulo chat (conversación del comercio con la persona
 asignada a un turno: un hilo por turno y trabajador, ver `Thread`)."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from app.core.ws_manager import ws_manager
 from app.modules.chat.application.dtos import ConversationSummary
 from app.modules.chat.domain.entities import ChatMessage, InboxCandidate, Thread
 from app.modules.chat.domain.exceptions import (
+    ConversationClosedError,
     ConversationNotFoundError,
     EmptyMessageError,
 )
@@ -25,6 +26,24 @@ _SNIPPET_MAX = 80
 # Los estados de un turno con alguien elegido y todavía por pasar: su chat se
 # lista aunque nadie haya escrito.
 _ESTADOS_CON_CHAT_ABIERTO = {"asignado", "confirmado", "en_camino", "check_in", "trabajando"}
+
+
+# Cuándo se deja de poder escribir (leer se puede siempre). Un turno
+# cancelado o sin cubrir ya no une a las dos partes; uno que se trabajó sigue
+# abierto un tiempo, porque ahí se arregla un «no cobré» o un dato que faltó.
+_ESTADOS_QUE_CIERRAN_EL_CHAT = {"cancelado", "no_cubierto"}
+CHAT_ABIERTO_TRAS_EL_TURNO = timedelta(days=30)
+
+
+def _ahora() -> datetime:
+    """El reloj del cierre, aparte para que las pruebas lo puedan mover."""
+    return datetime.now(timezone.utc)
+
+
+def chat_cerrado(shift_status: str, shift_end_at: datetime, now: datetime) -> bool:
+    if shift_status in _ESTADOS_QUE_CIERRAN_EL_CHAT:
+        return True
+    return now > _con_zona(shift_end_at) + CHAT_ABIERTO_TRAS_EL_TURNO
 
 
 def _con_zona(momento: datetime) -> datetime:
@@ -120,6 +139,13 @@ class ChatService:
             raise EmptyMessageError()
 
         thread, company_user_id = await self._authorize(user_id, shift_id)
+        shift = await self._shifts.get_by_id(shift_id)
+        if shift is not None and chat_cerrado(
+            getattr(shift.status, "value", shift.status),
+            shift.end_at,
+            _ahora(),
+        ):
+            raise ConversationClosedError(str(shift_id))
         # Cuenta suspendida de la otra parte (ADR-0024): no se le escribe. Se
         # responde igual que un chat ajeno, sin decir «suspendida»
         # (no-disclosure). Leer lo ya escrito sigue permitido.

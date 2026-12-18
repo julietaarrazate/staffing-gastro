@@ -15,3 +15,8 @@ class ConversationNotFoundError(ChatError):
 
 class EmptyMessageError(ChatError):
     """No se puede enviar un mensaje vacío."""
+
+
+class ConversationClosedError(ChatError):
+    """La conversación existe y se puede leer, pero ya no admite mensajes
+    (turno cancelado, sin cubrir, o terminado hace mucho)."""

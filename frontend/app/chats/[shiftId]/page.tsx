@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { getErrorMessage, isNotFound } from "@/lib/errors";
+import { reportShiftHref } from "@/lib/support-reference";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import { CHAT_ROLES } from "@/lib/chat-roles";
 import { useWebSocket } from "@/lib/useWebSocket";
@@ -57,6 +58,9 @@ export default function ConversationPage() {
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+  // El turno se canceló, quedó sin cubrir o terminó hace más de un mes: se
+  // puede leer, no escribir (el backend contesta `chat_cerrado` al enviar).
+  const [closed, setClosed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -164,6 +168,12 @@ export default function ConversationPage() {
     } catch (err) {
       // No borramos el draft: el usuario no debería tener que reescribir el
       // mensaje si el envío falló.
+      // Por el código y no por el 409: ese status también llega cuando un
+      // reintento alcanza al primer envío todavía en curso.
+      if (err instanceof ApiError && err.code === "chat_cerrado") {
+        setClosed(true);
+        return;
+      }
       setSendError(getErrorMessage(err, "No se pudo enviar el mensaje"));
     } finally {
       setSending(false);
@@ -205,6 +215,16 @@ export default function ConversationPage() {
               <p className="chats-cabeza-turno mt-0.5 truncate text-caption font-semibold">{conversation.title}</p>
             </div>
           </>
+        )}
+        {/* Discreto y sin acento, como en el detalle del turno: abre Soporte
+            con este turno ya atado. */}
+        {!unavailable && (
+          <Link
+            href={reportShiftHref(shiftId)}
+            className="ml-auto inline-flex h-11 shrink-0 items-center px-1 text-caption font-semibold underline underline-offset-2"
+          >
+            Reportar
+          </Link>
         )}
       </div>
 
@@ -267,7 +287,19 @@ export default function ConversationPage() {
 
         {/* Donde se escribe: el campo con relleno y «Enviar», la única acción
             (el único ámbar de la pantalla). */}
-        {!unavailable && (
+        {closed && (
+          <p role="status" className="px-4 pb-4 pt-3 text-center text-sm text-ink-soft md:px-5">
+            Esta conversación está cerrada.{" "}
+            <Link
+              href={reportShiftHref(shiftId)}
+              className="font-semibold text-ink underline underline-offset-2"
+            >
+              Escribinos por Soporte
+            </Link>{" "}
+            si necesitás algo de este turno.
+          </p>
+        )}
+        {!unavailable && !closed && (
           <form onSubmit={send} className="chats-envia-compu flex gap-2 px-4 pb-3 pt-2.5 md:px-5 md:pb-4">
             <input
               value={draft}

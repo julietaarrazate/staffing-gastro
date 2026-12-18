@@ -1955,9 +1955,13 @@ class ShiftService(AccountSuspensionEffects, SuspendedAccountShiftCloser):
             company = await self._companies.get_by_id(shift.company_id)
             company_name = (company.name if company is not None else None) or "Un comercio"
             position_label = shift.position.label
-            subject = f"Te eligieron: {position_label} en {company_name}. Falta que confirmes"
+            # El asunto no lleva el nombre del comercio: es texto libre de
+            # quien se registra, y en el asunto de un mail que sale del
+            # dominio de Oído se presta para hacerse pasar por Oído. El
+            # nombre va adentro, donde se lee como «quién te eligió».
+            subject = f"Te eligieron: {position_label}. Falta que confirmes"
             if confirmado:
-                subject = f"Turno confirmado: {position_label} en {company_name}"
+                subject = f"Turno confirmado: {position_label}"
             html = render_shift_accepted_email_html(
                 user.full_name,
                 position_label,
