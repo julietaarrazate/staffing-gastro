@@ -1,4 +1,4 @@
-# Mails: tope propio por día y por prioridad
+# Mails: tope propio por día y por prioridad (#887)
 
 **Pedido:** de quien retomó la revisión previa a la beta el 2026-12-18 (la sesión no dijo si
 Abril o Julieta; completar): seguir la revisión hasta que la beta aguante que se sume mucha
