@@ -56,6 +56,7 @@ from app.modules.identity.application.services import (
     TEST_ACCOUNTS,
 )
 from app.modules.identity.domain.entities import User
+from app.modules.identity.domain.exceptions import EmailAlreadyExistsError
 from app.modules.identity.domain.repositories import (
     RefreshSessionRepository,
     SignupOriginCount,
@@ -693,15 +694,21 @@ class AdminService:
         for role, (email, name) in TEST_ACCOUNTS.items():
             user = await self._users.get_by_email(email)
             if user is None:
-                user = await self._users.add(
-                    User(
-                        email=email,
-                        hashed_password=await _local_password(),
-                        full_name=name,
-                        role=role,
-                        is_verified=True,
+                try:
+                    user = await self._users.add(
+                        User(
+                            email=email,
+                            hashed_password=await _local_password(),
+                            full_name=name,
+                            role=role,
+                            is_verified=True,
+                        )
                     )
-                )
+                except EmailAlreadyExistsError:
+                    # Dos pedidos de «Ver como» a la vez: el otro la creó.
+                    user = await self._users.get_by_email(email)
+                    if user is None:
+                        raise
             accounts.append(
                 TestAccount(id=user.id, email=user.email, full_name=user.full_name, role=user.role)
             )

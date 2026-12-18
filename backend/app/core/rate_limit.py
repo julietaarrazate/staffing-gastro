@@ -111,7 +111,12 @@ class RateLimiter:
             return
         self._hits[key] = [*self._recent(key), time.monotonic()]
 
-    def reject(self, key: str) -> None:
+    def forget(self, key: str) -> None:
+        """Olvida los intentos de `key` (p. ej. los fallos de ingreso de una
+        cuenta que acaba de restablecer su contraseña)."""
+        self._hits.pop(key, None)
+
+    def reject(self, key: str, *, hint: str | None = None) -> None:
         """Tira el 429. PRODUCTION_HARDENING.md: un solo punto de log para
         los 429 de todos los limitadores (login/register/refresh/chat/etc.)
         — la `key` es IP, user_id o un hash, nunca un dato sensible en sí
@@ -120,7 +125,10 @@ class RateLimiter:
         wait = self.retry_after(key)
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=f"Demasiados intentos. Esperá {espera_legible(wait)} y volvé a probar.",
+            detail=(
+                f"Demasiados intentos. Esperá {espera_legible(wait)} y volvé a probar."
+                + (f" {hint}" if hint else "")
+            ),
             headers=retry_after_headers(wait),
         )
 

@@ -28,7 +28,7 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- Revisión previa a la beta, tanda 5: identidad (backend `verification`, `identity`, `admin`, `notification`; frontend `components/admin/IdentityReviewQueue`, `AdminInbox`) · #890 · pedido del 2026-12-18 (falta anotar si de Abril o de Julieta).
+- Revisión previa a la beta, tanda 6: ingreso y recuperación (backend `identity`, `core/rate_limit`, `notification`) · #891 · pedido del 2026-12-18 (falta anotar si de Abril o de Julieta).
 
 ---
 
@@ -46,8 +46,8 @@ sección y queda la bitácora.
 | 2 | Generación de sesiones por cuenta ([ADR-0041](./adr/ADR-0041-generacion-de-sesiones.md)): cierra el pendiente P1 de la renovación de sesión con candado por cuenta | ✅ En producción (#875, 2026-12-17) |
 | 3 | Validaciones: dirección de los avisos push, datos dentro de los mails, tope de subidas por cuenta | ✅ En producción (#876, 2026-12-17), mergeado con GitGuardian en rojo por decisión de Abril. Falta que Julieta marque los dos avisos como falso positivo (primer ítem de «Qué sigue») |
 | 4 | Textos de la verificación de identidad y de los avisos | ✅ En producción (#881, 2026-12-17). Queda: `docs/TRUST_SYSTEM.md` todavía dice que la verificación es opcional ([historial](./historial/2026-12-17-textos-de-la-verificacion.md)) |
-| 5 | Identidad: el nombre verificado queda fijo (lo cambia la admin, con motivo); cola de verificación con páginas, filtros y prioridad a quien tiene postulación o turno; mail diario a la admin con el tamaño de la cola | 🔄 En PR (#890) |
-| 6 | Ingreso y recuperación de contraseña más firmes; dos altas simultáneas con Google o invitado sin error interno | ⏳ Propuesta, prioridad alta |
+| 5 | Identidad: el nombre verificado queda fijo (lo cambia la admin, con motivo); cola de verificación con páginas, filtros y prioridad a quien tiene postulación o turno; mail diario a la admin con el tamaño de la cola | ✅ En producción (#890, 2026-12-18) |
+| 6 | Ingreso y recuperación de contraseña más firmes; dos altas simultáneas con Google o invitado sin error interno | 🔄 En PR (#891) |
 | 7 | Abuso entre usuarios: topes diarios por comercio para publicar y asignar, «Reportar» en el chat y otros límites de contenido | ⏳ Propuesta, prioridad alta |
 | 8a | Mails: tope propio por día y por prioridad, debajo del cupo gratis del proveedor, con aviso a la admin ([historial](./historial/2026-12-18-tope-diario-de-mails.md)) | ✅ En producción (#887, 2026-12-18) |
 | 8b | Carga: la lista de disponibles se recorta por zona en la base, el límite del alta cuenta por red (30 cada 10 minutos, IPv6 por bloque), búsqueda por email con índice, reconexión del chat escalonada ([historial](./historial/2026-12-18-carga-del-pico.md)) | ✅ En producción (#889, 2026-12-18) |
