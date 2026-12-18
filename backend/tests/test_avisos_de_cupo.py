@@ -179,6 +179,9 @@ async def test_gemini_avisa_por_la_funcion_mas_cerca_del_tope(monkeypatch):
     gemini._reserve_daily_call("soporte")  # la 8.ª de 10: cruza el 80 %
     gemini._reserve_daily_call("soporte")
     assert despertares == [1]
+    gemini._reserve_daily_call("soporte")  # la 10.ª: cruza el 95 %
+    assert despertares == [1, 1]
+    gemini._daily_usage["soporte"] = (gemini._daily_usage["soporte"][0], 9)
     lectura = await quota_watch.leer_gemini(gemini.now_art())
     assert lectura.porcentaje == 90 and "soporte" in lectura.detalle
 
@@ -219,10 +222,20 @@ async def test_neon_computo_solo_con_clave_y_en_horas(monkeypatch):
     monkeypatch.setattr(settings, "neon_api_key", "clave")
     monkeypatch.setattr(settings, "neon_project_id", "proyecto-1")
     pedidos = _cliente_falso(
-        monkeypatch, httpx.Response(200, json={"project": {"compute_time_seconds": 306000}})
+        monkeypatch,
+        httpx.Response(
+            200,
+            json={
+                "project": {
+                    "compute_time_seconds": 306000,
+                    "consumption_period_start": "2026-12-10T00:00:00Z",
+                }
+            },
+        ),
     )
     lectura = await quota_watch.leer_neon_computo(AHORA)
     assert lectura.porcentaje == 85  # 85 horas de 100
+    assert lectura.periodo == date(2026, 12, 10)  # el período que informa Neon
     assert pedidos[0].url.path == "/api/v2/projects/proyecto-1"
     assert pedidos[0].headers["authorization"] == "Bearer clave"
 
@@ -234,3 +247,31 @@ async def test_un_servicio_caido_no_tira_la_pasada(session_factory, monkeypatch)
     sender = FakeEmailSender()
     await _pasada(session_factory, sender, externos=(quota_watch.leer_neon_computo,))
     assert sender.sent == []
+
+
+async def test_si_la_base_falla_al_marcar_uno_el_otro_igual_sale(session_factory, monkeypatch):
+    real = quota_watch._marcar
+    fallas = {"quedan": 1}
+
+    async def marcar(sessions, nombre, periodo):
+        if ":b:" in nombre and fallas["quedan"]:
+            fallas["quedan"] -= 1
+            raise RuntimeError("base caída")
+        return await real(sessions, nombre, periodo)
+
+    monkeypatch.setattr(quota_watch, "_marcar", marcar)
+    sender = FakeEmailSender()
+    lectores = (_lector(90, "a"), _lector(90, "b"))
+    await _pasada(session_factory, sender, frecuentes=lectores)
+    await _pasada(session_factory, sender, frecuentes=lectores)
+    assert ["Servicio a" in m.subject for m in sender.sent] == [True, False]
+    assert "Servicio b" in sender.sent[1].subject
+
+
+async def test_sin_admins_la_marca_no_se_gasta(session_factory, monkeypatch):
+    monkeypatch.setattr(settings, "admin_emails", "")
+    sender = FakeEmailSender()
+    await _pasada(session_factory, sender, frecuentes=(_lector(90),))
+    monkeypatch.setattr(settings, "admin_emails", "admin-cupos@oido.test")
+    await _pasada(session_factory, sender, frecuentes=(_lector(90),))
+    assert len(sender.sent) == 1

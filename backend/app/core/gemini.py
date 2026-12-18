@@ -151,8 +151,11 @@ def _reserve_daily_call(budget: str) -> None:
     _daily_usage[budget] = (today, count + 1)
     # Al cruzar el umbral de aviso se despierta a quien mira los cupos
     # (`notification/infrastructure/quota_watch.py`), sin esperar su pasada.
-    umbral = limit * settings.quota_alert_percent / 100
-    if _on_threshold is not None and count < umbral <= count + 1:
+    cruza = any(
+        count < limit * percent / 100 <= count + 1
+        for percent in (settings.quota_alert_percent, settings.quota_alert_percent_critical)
+    )
+    if _on_threshold is not None and cruza:
         try:
             _on_threshold()
         except Exception:

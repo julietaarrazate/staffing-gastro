@@ -174,12 +174,20 @@ async def leer_neon_computo(ahora: datetime) -> Lectura | None:
         logger.warning("cupos.neon.sin_dato")
         return None
     horas = float(segundos) / 3600
+    # El período es el que informa Neon, que puede no ser el mes calendario.
+    periodo = ahora.date().replace(day=1)
+    inicio = project.get("consumption_period_start")
+    if isinstance(inicio, str):
+        try:
+            periodo = date.fromisoformat(inicio[:10])
+        except ValueError:
+            pass
     return Lectura(
         servicio="neon_computo",
         nombre="Neon, horas de cómputo de la base",
         porcentaje=100 * horas / tope_horas,
         detalle=f"{horas:.1f} de {tope_horas} horas de cómputo del mes",
-        periodo=ahora.date().replace(day=1),
+        periodo=periodo,
         al_tope="la base se suspende y la app deja de andar hasta el mes que viene; no cobra",
     )
 
@@ -271,26 +279,40 @@ async def run_quota_watch(
     ] + _externas
     _ultimas[:] = lecturas
 
+    admins = settings.admin_emails_list
+    if not admins:
+        # Sin a quién avisar no se gasta la marca: si después se configura
+        # `ADMIN_EMAILS`, el aviso del período todavía sale.
+        return _naive_utc(_next_external)
+
     aviso, critico = _niveles()
     por_avisar: list[Lectura] = []
     for lectura in lecturas:
         if lectura.porcentaje < aviso:
             continue
-        nuevo = await _marcar(fabrica, f"cupo:{lectura.servicio}:{aviso}", lectura.periodo)
-        if lectura.porcentaje >= critico and critico > aviso:
-            nuevo = (
-                await _marcar(fabrica, f"cupo:{lectura.servicio}:{critico}", lectura.periodo)
-                or nuevo
+        try:
+            nuevo = await _marcar(fabrica, f"cupo:{lectura.servicio}:{aviso}", lectura.periodo)
+            if lectura.porcentaje >= critico and critico > aviso:
+                nuevo = (
+                    await _marcar(fabrica, f"cupo:{lectura.servicio}:{critico}", lectura.periodo)
+                    or nuevo
+                )
+        except Exception:
+            # La base falló al marcar esta lectura: se reintenta en la pasada
+            # siguiente. No se corta acá, porque las que ya quedaron marcadas
+            # tienen que salir en el mail de esta pasada o no salen nunca.
+            logger.warning(
+                "cupos.marca_fallida", extra={"servicio": lectura.servicio}, exc_info=True
             )
+            continue
         if nuevo:
             por_avisar.append(lectura)
 
-    admins = settings.admin_emails_list
-    if por_avisar and admins:
+    if por_avisar:
         sender = email_sender or get_email_sender()
         peor = max(por_avisar, key=lambda lectura: lectura.porcentaje)
         subject = (
-            f"Oído: {peor.nombre.split(' (')[0].split(',')[0]} llegó al "
+            f"Oído: {peor.nombre.split(' (')[0]} llegó al "
             f"{peor.porcentaje:.0f} % de su cupo"
         )
         html = aviso_html(por_avisar)

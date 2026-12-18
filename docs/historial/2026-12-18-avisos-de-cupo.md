@@ -40,6 +40,8 @@ lectores de Gemini, Cloudinary y Neon con respuestas simuladas).
   la clave de Neon en Render y las alertas de Cloudflare, GitHub Actions y Sentry.
 - **Gemini cuenta en memoria:** tras un reinicio del backend la cuenta del día arranca de
   cero y el aviso puede llegar tarde o no llegar.
+- **Cloudinary** se cuenta por mes calendario; si su ciclo arranca otro día, un segundo cruce
+  dentro del mismo mes no avisa. Neon usa el período que informa su API.
 - **Render** no tiene aviso: en Free se mira a mano hasta el 2026-12-31.
 - El tope de 100 horas de cómputo de Neon es el del plan gratis según lo que se sabía ese
   día; confirmarlo en el panel y ajustar `NEON_COMPUTE_LIMIT_CU_HOURS` si es otro.
