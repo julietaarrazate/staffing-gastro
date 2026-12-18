@@ -79,6 +79,7 @@ Duplicar componentes o lógica · acoplar módulos por dentro · credenciales en
 | Imágenes de marca para redes y Google (foto de perfil, banners, destacados, logo de Workspace) | `docs/design-system/marca/redes-2026-12/` |
 | Ubicar pantalla o pieza de código | `docs/reference/MAPA_DEL_CODIGO.md` |
 | Funcionalidades vigentes y contexto de producto | `docs/reference/QUE_EXISTE_HOY.md` |
+| Algo se cayó: cómo darse cuenta, qué mirar, cómo volver atrás, qué apagar | `docs/reference/INCIDENTES.md` |
 | Env vars, dominio, deploy, trámites de Julieta | `docs/reference/PENDIENTE_OPERATIVO.md`, `docs/reference/DEPLOY.md` |
 | Índice completo de `docs/` y ADRs | `docs/reference/MAPA_DE_DOCS.md` |
 | Correr tests/Playwright/capturas en la nube | `docs/reference/SESION_CLOUD.md` |
