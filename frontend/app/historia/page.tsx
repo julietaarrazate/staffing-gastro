@@ -7,8 +7,8 @@ import LandingStory from "@/components/landing/story/LandingStory";
 // indexa ni está en el sitemap: el inicio es la landing corta.
 export const metadata: Metadata = {
   title: "La historia de un turno",
+  // Sin canónica: `noindex` y una canónica a otra página son señales opuestas.
   robots: { index: false, follow: false },
-  alternates: { canonical: "/" },
 };
 
 export default function Historia() {

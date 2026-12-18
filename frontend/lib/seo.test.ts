@@ -91,6 +91,11 @@ describe("datos estructurados de la portada", () => {
     }
     expect(sitioWebOido()).toMatchObject({ "@type": "WebSite", url: "https://www.oido.com.ar", inLanguage: "es-AR" });
     expect(organizacionOido()).toMatchObject({ "@type": "Organization", name: "Oído" });
+    // «oído» también es el órgano: los nombres de las redes y del dominio
+    // ayudan a distinguir la marca.
+    for (const datos of [sitioWebOido(), organizacionOido()]) {
+      expect(datos.alternateName).toEqual(["Oído app", "oidoapp", "oido.com.ar"]);
+    }
   });
 
   it("no inventa teléfono, dirección ni redes", () => {

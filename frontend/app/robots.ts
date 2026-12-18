@@ -8,7 +8,7 @@ const BASE_URL = SITE_URL;
 
 /**
  * Le dice a los buscadores qué indexar. Permitimos las páginas públicas (la
- * landing, registro/login, legales y —clave para el loop de difusión por
+ * landing, las páginas de contenido, legales y —clave para el loop de difusión por
  * WhatsApp— las páginas públicas de turno `/turno/[id]`) y bloqueamos todo lo
  * que vive detrás de sesión (feed, matches, chats, perfil, admin, suscripción,
  * mapa/búsqueda, fichas de comercio/trabajador) más el reseteo de contraseña,

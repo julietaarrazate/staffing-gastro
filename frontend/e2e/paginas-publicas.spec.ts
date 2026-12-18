@@ -58,7 +58,42 @@ test("la lista de puestos lleva a la página de cada uno", async ({ page }) => {
   }
   await page.getByRole("link", { name: "Barista", exact: true }).click();
   await expect(page).toHaveURL(/\/puestos\/barista$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Buscá baristas para tu establecimiento");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Barista por turno en CABA");
+});
+
+test("un puesto abre con la respuesta directa, tiene su contenido y enlaza a los de su grupo", async ({ page }) => {
+  await sinSesion(page);
+  const puesto = PUESTOS_PUBLICOS.find((p) => p.slug === "parrillero")!;
+  await page.goto(puesto.pagina.ruta);
+  await expect(page.locator("[data-resumen]")).toHaveText(puesto.pagina.resumen);
+  for (const tarea of puesto.tareas) await expect(page.getByText(tarea, { exact: true })).toBeVisible();
+  const otros = page.locator("[data-otros-puestos]");
+  await expect(otros.getByRole("link", { name: "Cocinero por turno" })).toHaveAttribute("href", "/puestos/cocinero");
+  await expect(otros.getByRole("link", { name: "Parrillero por turno" })).toHaveCount(0);
+  await expect(page.locator('a[href="/para-trabajar"]').first()).toBeVisible();
+});
+
+test("para trabajar y Buenos Aires enlazan a los 20 puestos", async ({ page }) => {
+  await sinSesion(page);
+  for (const ruta of ["/para-trabajar", "/buenos-aires"]) {
+    await page.goto(ruta);
+    for (const p of PUESTOS_PUBLICOS) {
+      await expect(page.locator(`[data-puestos-enlaces] a[href="${p.pagina.ruta}"]`), ruta).toHaveCount(1);
+    }
+  }
+});
+
+test("la lista de puestos va como ItemList", async ({ page }) => {
+  await sinSesion(page);
+  await page.goto("/puestos");
+  const datos = await page.evaluate(() =>
+    [...document.querySelectorAll('script[type="application/ld+json"]')].flatMap((s) => {
+      const d = JSON.parse(s.textContent ?? "null");
+      return Array.isArray(d) ? d : [d];
+    })
+  );
+  const lista = datos.find((d) => d["@type"] === "ItemList");
+  expect(lista.itemListElement).toHaveLength(PUESTOS_PUBLICOS.length);
 });
 
 test("un puesto que no existe da la página de no encontrada", async ({ page }) => {

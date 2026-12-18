@@ -8,11 +8,9 @@ export default function ComoFuncionaPage() {
     <PaginaPublica pagina={COMO_FUNCIONA}>
       <Seccion>
         <p>
-          Oído es una plataforma argentina de trabajo eventual gastronómico que conecta establecimientos con personas
-          capacitadas para cubrir turnos. Su funcionamiento permite publicar búsquedas, recibir postulaciones y
-          seleccionar personal desde un mismo lugar.
+          Desde un mismo lugar se publican búsquedas, se reciben postulaciones y se selecciona al personal. Hoy opera en
+          la Ciudad de Buenos Aires.
         </p>
-        <p>Actualmente, opera en la Ciudad de Buenos Aires.</p>
       </Seccion>
       <Seccion titulo="Para los locales">
         <p>Cubrir un turno, en cuatro pasos.</p>
