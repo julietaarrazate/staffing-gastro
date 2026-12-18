@@ -126,6 +126,16 @@ class UserRepository(ABC):
     async def get_by_email(self, email: str) -> User | None:
         """Busca un usuario por su email (case-insensitive)."""
 
+    async def full_names_by_ids(self, user_ids: list[UUID]) -> dict[UUID, str]:
+        """Los nombres de esas cuentas, por id. El adaptador real lo resuelve
+        en una consulta; este valor por defecto sirve a los dobles de prueba."""
+        names: dict[UUID, str] = {}
+        for user_id in user_ids:
+            user = await self.get_by_id(user_id)
+            if user is not None:
+                names[user_id] = user.full_name
+        return names
+
     @abstractmethod
     async def exists_by_email(self, email: str) -> bool:
         """Indica si ya existe un usuario con ese email."""

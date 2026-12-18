@@ -85,3 +85,15 @@ class EmailDailyUsageModel(Base):
     notified: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
     )
+
+
+class DailyNoticeModel(Base):
+    """Tabla `daily_notices`: qué aviso de una vez por día ya salió y qué día
+    (de Argentina). La fila se inserta ANTES de mandarlo: la clave primaria
+    hace que sólo un proceso lo mande, y el reinicio del backend no lo repite
+    (`verification/infrastructure/queue_digest.py`)."""
+
+    __tablename__ = "daily_notices"
+
+    name: Mapped[str] = mapped_column(String(60), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)

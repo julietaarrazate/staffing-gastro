@@ -6,10 +6,11 @@ códigos HTTP; el estado propio no expone evidencias (no-disclosure).
 """
 
 import logging
+from enum import Enum
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
 from app.core.cloudinary import CloudinaryNotConfiguredError
 from app.core.config import settings
@@ -38,6 +39,7 @@ from app.modules.verification.api.schemas import (
     EvidenceLinkResponse,
     IdentitySummaryResponse,
     PendingClaimResponse,
+    PendingSummaryResponse,
     PendingEvidenceResponse,
     ReminderSentResponse,
     RejectClaimInput,
@@ -49,6 +51,7 @@ from app.modules.verification.application.services import VerificationService
 from app.modules.verification.domain.exceptions import (
     ClaimAlreadyVerifiedError,
     ClaimChangedError,
+    ReviewedNameChangedError,
     ClaimNotFoundError,
     ClaimNotPendingError,
     EvidenceNotFoundError,
@@ -63,6 +66,7 @@ logger = logging.getLogger(__name__)
 # La persona volvió a mandar los documentos después de lo que el admin revisó
 # (o mientras decidía): no se decide nada y la cola se vuelve a cargar (ESC-01).
 CLAIM_RESUBMITTED_DETAIL = "La persona volvió a mandar los documentos. Revisalos de nuevo."
+NAME_CHANGED_DETAIL = "La persona cambió su nombre mientras revisabas. Revisalo de nuevo."
 # El envío perdió la carrera de guardado varias veces seguidas (otro envío o
 # una decisión entraron en el medio): no se guardó nada.
 SUBMIT_CONFLICT_DETAIL = "No pudimos guardar tu envío porque cambió mientras tanto. Probá de nuevo."
@@ -183,6 +187,38 @@ async def submit_my_business_document(
     return _to_summary_response(summary)
 
 
+class PendingKind(str, Enum):
+    PERSONAS = "personas"
+    COMERCIOS = "comercios"
+
+
+def _claim_types_of(kind: "PendingKind | None") -> list[ClaimType] | None:
+    """Qué tipos de claim deja pasar el filtro de la cola (`None`: todos)."""
+    if kind is PendingKind.COMERCIOS:
+        return [ClaimType.NEGOCIO_VERIFICADO]
+    if kind is PendingKind.PERSONAS:
+        return [t for t in ClaimType if t is not ClaimType.NEGOCIO_VERIFICADO]
+    return None
+
+
+@router.get(
+    "/claims/pending/summary",
+    response_model=PendingSummaryResponse,
+    summary="Tamaño de la cola de revisión (admin)",
+)
+async def pending_claims_summary(
+    _current_user: AdminDep,
+    service: ServiceDep,
+    kind: Annotated[PendingKind | None, Query()] = None,
+):
+    summary = await service.pending_summary(_claim_types_of(kind))
+    return PendingSummaryResponse(
+        total=summary.total,
+        waiting_application=summary.waiting_application,
+        oldest_submitted_at=summary.oldest_submitted_at,
+    )
+
+
 @router.get(
     "/claims/pending",
     response_model=list[PendingClaimResponse],
@@ -193,8 +229,19 @@ async def list_pending_claims(
     service: ServiceDep,
     users: UsersDep,
     companies: CompaniesDep,
+    response: Response,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    kind: Annotated[PendingKind | None, Query()] = None,
 ):
-    items = await service.list_pending()
+    """Por páginas: primero quien tiene una postulación esperando, después
+    por orden de llegada. `kind` deja sólo personas o sólo comercios. Cuántos
+    hay en total con ese filtro va en `X-Total-Count`."""
+    claim_types = _claim_types_of(kind)
+    items = await service.list_pending(limit=limit, offset=offset, claim_types=claim_types)
+    response.headers["X-Total-Count"] = str(
+        (await service.pending_summary(claim_types)).total
+    )
     # Nombre del comercio SÓLO para los claims de negocio, y en una sola
     # consulta para todos ellos (ADR-0013) — no una por fila, mismo criterio
     # que `list_by_ids`/`verified_business_user_ids` en el feed.
@@ -204,17 +251,19 @@ async def list_pending_claims(
         if item.claim_type == ClaimType.NEGOCIO_VERIFICADO
     ]
     company_names = await companies.names_by_user_ids(business_user_ids)
+    # Los nombres, en una sola consulta para toda la página.
+    full_names = await users.full_names_by_ids([item.user_id for item in items])
     responses: list[PendingClaimResponse] = []
     for item in items:
-        user = await users.get_by_id(item.user_id)
         responses.append(
             PendingClaimResponse(
                 claim_id=item.claim_id,
                 user_id=item.user_id,
                 claim_type=item.claim_type,
-                full_name=user.full_name if user else None,
+                full_name=full_names.get(item.user_id),
                 company_name=company_names.get(item.user_id),
                 submitted_at=item.submitted_at,
+                waiting_application=item.waiting_application,
                 evidences=[
                     PendingEvidenceResponse(
                         evidence_id=e.evidence_id,
@@ -261,6 +310,16 @@ _DECISION_SUBJECT = {
     ClaimType.DOCUMENTO_VERIFICADO: "identidad",
     ClaimType.NEGOCIO_VERIFICADO: "constancia de AFIP",
 }
+
+
+def _name_reader(users: UserRepository):
+    """El nombre de la cuenta, para dejarlo guardado con la aprobación."""
+
+    async def name_of(user_id: UUID) -> str | None:
+        user = await users.get_by_id(user_id)
+        return user.full_name if user else None
+
+    return name_of
 
 
 async def _notify_decision(
@@ -330,7 +389,11 @@ async def approve_claim(
 ):
     try:
         claim = await service.approve_claim(
-            claim_id, current_user.id, payload.submitted_at if payload else None
+            claim_id,
+            current_user.id,
+            payload.submitted_at if payload else None,
+            name_of=_name_reader(users),
+            reviewed_name=payload.full_name if payload else None,
         )
     except ClaimNotFoundError as exc:
         raise HTTPException(
@@ -340,6 +403,10 @@ async def approve_claim(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="El claim no está pendiente de revisión",
+        ) from exc
+    except ReviewedNameChangedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=NAME_CHANGED_DETAIL
         ) from exc
     except ClaimChangedError as exc:
         raise HTTPException(

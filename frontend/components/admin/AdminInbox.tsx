@@ -71,7 +71,11 @@ export function AdminInboxProvider({
   const load = useCallback(async () => {
     if (!token) return;
     const [identities, openTickets, newLeads, today] = await Promise.all([
-      count(api.get<unknown[]>("/identity/claims/pending", token)),
+      // El total de la cola, no el largo de una página (la cola se pagina).
+      api
+        .get<{ total: number }>("/identity/claims/pending/summary", token)
+        .then((s) => (typeof s.total === "number" ? s.total : null))
+        .catch(() => null),
       count(
         api.get<unknown[]>(`/support/tickets?status=abierto&limit=${INBOX_LIST_LIMIT}`, token)
       ),

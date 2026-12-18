@@ -159,8 +159,12 @@ class AdminService:
         # sobre el módulo de verificación (como `identity_verified` en
         # turnos); sin ella, la ficha no lo informa.
         identity_status: Callable[[UUID, UserRole], Awaitable[str]] | None = None,
+        # Deja asentado el nombre nuevo en la identidad ya verificada de la
+        # persona (módulo de verificación). Sin ella sólo cambia la cuenta.
+        verified_name_setter: Callable[[UUID, str], Awaitable[None]] | None = None,
     ) -> None:
         self._identity_status = identity_status
+        self._verified_name_setter = verified_name_setter
         self._suspension_effects = suspension_effects
         self._shift_closer = shift_closer
         self._connection_closer = connection_closer
@@ -773,6 +777,25 @@ class AdminService:
             committed_mrr_ars=committed_mrr,
             billing_enabled=self._billing.enabled,
         )
+
+    async def rename_user(
+        self, actor: User, user_id: UUID, full_name: str, reason: str
+    ) -> User:
+        """Corrige el nombre de una persona. Es la única vía cuando su
+        identidad ya está verificada: ella no puede cambiarlo sola
+        (`identity/api/routes.py::update_me`), porque el sello quedaría sobre
+        un nombre que nadie comparó con un documento. Queda registrado quién
+        lo hizo y por qué; el nombre no va al registro (dato personal)."""
+        user = await self._get(user_id)
+        user.full_name = full_name.strip()
+        updated = await self._users.update(user)
+        if self._verified_name_setter is not None:
+            await self._verified_name_setter(user_id, updated.full_name)
+        logger.info(
+            "admin.rename_user",
+            extra={"admin_id": str(actor.id), "user_id": str(user_id), "reason": reason},
+        )
+        return updated
 
     async def suspend_user(self, actor: User, user_id: UUID) -> User:
         """Suspende a un usuario. No permite que un admin se suspenda a sí mismo.

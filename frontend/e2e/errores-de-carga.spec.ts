@@ -142,6 +142,7 @@ test("Hoy del admin: un contador que no cargó no dice «Al día»; Reintentar l
   await page.route("**/api/v1/admin/stats", (r) => r.fulfill(json({ coverage_sample_size: 0, avg_time_to_fill_minutes: null, pct_filled_under_10_min: null })));
   await page.route("**/api/v1/admin/today", (r) => r.fulfill(json({ urgent_uncovered: 0, no_shows_today: 0 })));
   await page.route("**/api/v1/identity/claims/pending", (r) => r.fulfill(json([])));
+  await page.route("**/api/v1/identity/claims/pending/summary", (r) => r.fulfill(json({ total: 0, waiting_application: 0, oldest_submitted_at: null })));
   await page.route("**/api/v1/admin/leads/summary**", (r) => r.fulfill(json({ counts: { nuevo: 4 }, total: 4 })));
   const tickets = await fallaUnaVez(page, "**/api/v1/support/tickets?**", [{ id: "t1" }, { id: "t2" }]);
   await page.goto("/admin");

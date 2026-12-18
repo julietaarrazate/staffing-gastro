@@ -51,6 +51,8 @@ const PENDING = [
     full_name: "Ana Prueba",
     company_name: null,
     submitted_at: "2026-10-23T12:00:00Z",
+    // Ya se postuló a un turno: la cola la trae primero y lo dice.
+    waiting_application: true,
     evidences: [
       { evidence_id: "ev-dni", evidence_type: "dni_frente", available: true },
       { evidence_id: "ev-selfie", evidence_type: "selfie", available: true },
@@ -84,6 +86,11 @@ async function mockAdmin(page: Page, linkCalls: string[]) {
   await page.route("**/api/v1/auth/me", (route) => route.fulfill(json(ADMIN_SESSION)));
   await page.route("**/api/v1/identity/claims/pending", (route) =>
     route.fulfill(json(PENDING))
+  );
+  await page.route("**/api/v1/identity/claims/pending/summary", (route) =>
+    route.fulfill(
+      json({ total: PENDING.length, waiting_application: 1, oldest_submitted_at: "2026-10-23T12:00:00Z" })
+    )
   );
   await page.route("**/api/v1/identity/evidences/*/link", (route) => {
     const id = new URL(route.request().url()).pathname.split("/").at(-2) ?? "";
@@ -185,7 +192,9 @@ test("al decidir manda el envío que vio; si la persona reenvió, lo dice y reca
   await page.goto("/admin/verificacion");
   await page.getByRole("button", { name: "Aprobar" }).first().click();
   await expect(page.getByText(resubmitted)).toBeVisible({ timeout: 15_000 });
-  expect(bodies).toEqual([{ submitted_at: "2026-10-23T12:00:00Z" }]);
+  // Al aprobar a una persona va también el nombre que la cola mostró: si lo
+  // cambió mientras tanto, el servidor tampoco aprueba.
+  expect(bodies).toEqual([{ submitted_at: "2026-10-23T12:00:00Z", full_name: "Ana Prueba" }]);
 
   // «Reintentar» vuelve a pedir la cola. Se espera el pedido mismo: la
   // tarjeta vuelve a verse antes de que llegue la respuesta (sigue en el

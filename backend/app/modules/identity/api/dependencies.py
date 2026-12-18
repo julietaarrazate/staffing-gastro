@@ -430,3 +430,27 @@ def require_roles(
         return current_user
 
     return _checker
+
+
+async def name_lock_reason(
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> str | None:
+    """Por qué la persona no puede cambiar su nombre sola, o `None` si puede:
+    `"verificada"` con el documento aprobado, `"pendiente"` mientras la admin
+    lo revisa (si lo cambiara en ese rato, se aprobaría un nombre que nadie
+    comparó con el documento). El import va adentro: `verification` ya
+    depende de este módulo."""
+    from app.modules.verification.domain.value_objects import ClaimStatus, ClaimType
+    from app.modules.verification.infrastructure.repositories import (
+        SqlAlchemyClaimRepository,
+    )
+
+    claim = await SqlAlchemyClaimRepository(session).get_for_user(
+        current_user.id, ClaimType.DOCUMENTO_VERIFICADO
+    )
+    if claim is None:
+        return None
+    if claim.status in (ClaimStatus.VERIFICADA, ClaimStatus.PENDIENTE):
+        return claim.status.value
+    return None

@@ -1,0 +1,120 @@
+"""Aviso diario a la admin: cuántas identidades esperan revisión.
+
+La cola de identidad se revisa a mano y de eso depende que una persona pueda
+tomar un turno. Sin aviso, la admin se entera sólo si entra al panel (revisión
+previa a la beta, 2026-12-16). Una vez por día, a las 9 de Argentina, sale un
+mail con el tamaño de la cola, cuántas tienen una postulación esperando y
+desde cuándo espera la más vieja. Con la cola vacía no sale nada.
+
+Es un chequeo del planificador (`shift/application/scheduler.py`), con su
+mismo contrato: devuelve cuándo quiere volver a correr. Lo registra
+`app/main.py`.
+"""
+
+import logging
+from datetime import UTC, date, datetime, time, timedelta
+
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.core.database import AsyncSessionLocal
+from app.core.config import settings
+from app.core.tz import format_desde_art, now_art
+from app.modules.notification.api.dependencies import get_email_sender
+from app.modules.notification.domain.email_sender import EmailPriority, EmailSender
+from app.modules.notification.infrastructure.models import DailyNoticeModel
+from app.modules.verification.domain.repositories import PendingSummary
+from app.modules.verification.infrastructure.repositories import SqlAlchemyClaimRepository
+
+logger = logging.getLogger(__name__)
+
+NOTICE_NAME = "cola_de_identidad"
+DIGEST_HOUR_ART = 9
+
+# El día (de Argentina) en que este proceso ya resolvió el aviso: evita ir a la
+# base en cada pasada del planificador. La fila de `daily_notices` es la que
+# manda entre procesos y reinicios.
+_done_day: date | None = None
+
+
+def reset_done_day() -> None:
+    """Para las pruebas."""
+    global _done_day
+    _done_day = None
+
+
+def _naive_utc(value: datetime) -> datetime:
+    return value.astimezone(UTC).replace(tzinfo=None)
+
+
+def digest_html(summary: PendingSummary) -> str:
+    lineas = [f"<p>Hay <strong>{summary.total}</strong> identidades esperando revisión.</p>"]
+    if summary.waiting_application:
+        lineas.append(
+            f"<p><strong>{summary.waiting_application}</strong> ya se postularon a un "
+            "turno y no pueden ser elegidas hasta que se revise su identidad. "
+            "Aparecen primero en la cola.</p>"
+        )
+    if summary.oldest_submitted_at is not None:
+        lineas.append(
+            f"<p>La más vieja espera {format_desde_art(summary.oldest_submitted_at)}.</p>"
+        )
+    lineas.append(
+        f'<p><a href="{settings.frontend_url}/admin/verificacion">Abrir la cola de identidad</a></p>'
+    )
+    return "".join(lineas)
+
+
+async def run_identity_queue_digest(
+    *,
+    email_sender: EmailSender | None = None,
+    sessions: async_sessionmaker[AsyncSession] | None = None,
+    now: datetime | None = None,
+) -> datetime | None:
+    """Una pasada. Devuelve la próxima vez que hay que mirar (naive UTC): hoy
+    a las 9 si todavía no es la hora, o mañana a las 9."""
+    global _done_day
+    ahora = now or now_art()
+    hoy = ahora.date()
+    a_las_9 = datetime.combine(hoy, time(DIGEST_HOUR_ART), tzinfo=ahora.tzinfo)
+    manana = _naive_utc(a_las_9 + timedelta(days=1))
+    if ahora < a_las_9:
+        return _naive_utc(a_las_9)
+    if _done_day == hoy:
+        return manana
+    admins = settings.admin_emails_list
+    if not admins:
+        _done_day = hoy
+        return manana
+
+    async with (sessions or AsyncSessionLocal)() as session:
+        # El resumen va ANTES de marcar el día: si la consulta falla, el
+        # planificador reintenta en un rato y el aviso de hoy no se pierde.
+        summary = await SqlAlchemyClaimRepository(session).pending_summary()
+        try:
+            session.add(DailyNoticeModel(name=NOTICE_NAME, day=hoy))
+            await session.commit()
+        except IntegrityError:
+            # Ya lo resolvió otro proceso (o este mismo antes de reiniciarse).
+            await session.rollback()
+            _done_day = hoy
+            return manana
+    _done_day = hoy
+    if summary.total == 0:
+        return manana
+
+    sender = email_sender or get_email_sender()
+    subject = (
+        "Oído: 1 identidad espera revisión"
+        if summary.total == 1
+        else f"Oído: {summary.total} identidades esperan revisión"
+    )
+    html = digest_html(summary)
+    for admin in admins:
+        # `send` nunca lanza (contrato del puerto): un fallo queda en su log.
+        await sender.send(admin, subject, html, priority=EmailPriority.IMPORTANTE)
+    logger.info(
+        "identidad.cola.aviso_diario",
+        extra={"total": summary.total, "con_postulacion": summary.waiting_application},
+    )
+    return manana

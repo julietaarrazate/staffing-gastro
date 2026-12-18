@@ -72,7 +72,38 @@ export interface PendingClaim {
    * la app, para comparar contra la razón social de la constancia. */
   company_name: string | null;
   submitted_at: string | null;
+  /** La persona ya se postuló a un turno y no puede ser elegida hasta que se
+   * revise su identidad: la cola la trae primero. */
+  waiting_application?: boolean;
   evidences: PendingEvidence[];
+}
+
+/** La cola en números (`GET /identity/claims/pending/summary`). */
+export interface PendingSummary {
+  total: number;
+  waiting_application: number;
+  oldest_submitted_at: string | null;
+}
+
+/** Filtro de la cola: todo, sólo personas o sólo comercios. */
+export type PendingKind = "todas" | "personas" | "comercios";
+
+/** Cuántas trae la cola por página (el default del servidor). */
+export const PENDING_PAGE_SIZE = 50;
+
+/** La cola, por páginas. La primera página sin filtro va sin parámetros. */
+export function pendingClaimsPath(kind: PendingKind, offset: number): string {
+  const params = new URLSearchParams();
+  if (kind !== "todas") params.set("kind", kind);
+  if (offset > 0) params.set("offset", String(offset));
+  const query = params.toString();
+  return query ? `/identity/claims/pending?${query}` : "/identity/claims/pending";
+}
+
+export function pendingSummaryPath(kind: PendingKind): string {
+  return kind === "todas"
+    ? "/identity/claims/pending/summary"
+    : `/identity/claims/pending/summary?kind=${kind}`;
 }
 
 /** Estado del claim de documento del propio usuario (para la tarjeta de perfil). */

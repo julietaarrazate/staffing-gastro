@@ -29,6 +29,12 @@ class ClaimChangedError(VerificationError):
     admin cuando el envío que revisó no es el pendiente (ESC-01)."""
 
 
+class ReviewedNameChangedError(VerificationError):
+    """La persona cambió su nombre entre que la admin vio el claim y lo
+    aprobó: el nombre que se iba a dejar verificado no es el que se comparó
+    con el documento."""
+
+
 class ClaimNotFoundError(VerificationError):
     """No existe el claim buscado (para el sujeto / id dados)."""
 
