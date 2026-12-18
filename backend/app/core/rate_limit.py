@@ -7,6 +7,7 @@ deploy actual) alcanza; escalar horizontalmente requeriría un store compartido
 """
 
 import logging
+import ipaddress
 import math
 import time
 from collections import defaultdict
@@ -35,6 +36,23 @@ def espera_legible(seconds: int) -> str:
 
 def retry_after_headers(seconds: int) -> dict[str, str]:
     return {"Retry-After": str(max(1, int(seconds)))}
+
+
+def network_key(ip: str) -> str:
+    """La clave con la que se cuenta una IP. Una conexión IPv6 de hogar o de
+    celular tiene un bloque /64 entero para ella: contando por dirección
+    exacta, rotarla dentro del bloque salteaba el límite (12 altas de 12,
+    revisión previa a la beta, 2026-12-16). IPv6 se cuenta por su /64; IPv4,
+    por dirección. Lo que no sea una IP queda como llegó."""
+    try:
+        address = ipaddress.ip_address(ip)
+    except ValueError:
+        return ip
+    if isinstance(address, ipaddress.IPv6Address):
+        if address.ipv4_mapped is not None:
+            return str(address.ipv4_mapped)
+        return str(ipaddress.ip_network(f"{address}/64", strict=False))
+    return str(address)
 
 
 # Registro de todos los limitadores creados, para poder resetearlos en tests.
@@ -107,7 +125,7 @@ class RateLimiter:
         )
 
     async def __call__(self, request: Request) -> None:
-        self.check(client_ip(request))
+        self.check(network_key(client_ip(request)))
 
     def reset(self) -> None:
         self._hits.clear()

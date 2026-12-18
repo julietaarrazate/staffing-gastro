@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import IdentityReviewQueue from "./IdentityReviewQueue";
 
@@ -68,5 +68,82 @@ describe("IdentityReviewQueue (ADR-0021)", () => {
 
     expect(await screen.findByText("No se pudo abrir")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reintentar" })).toBeInTheDocument();
+  });
+});
+
+describe("IdentityReviewQueue: la cola aguanta un pico de altas", () => {
+  const claim = (i: number, extra: Record<string, unknown> = {}) => ({
+    ...CLAIM,
+    claim_id: `c-${i}`,
+    user_id: `u-${i}`,
+    full_name: `Persona ${i}`,
+    evidences: [],
+    ...extra,
+  });
+
+  function mockCola(pages: Record<string, unknown[]>, summary?: unknown) {
+    apiGet.mockImplementation((path: string) => {
+      if (path in pages) return Promise.resolve(pages[path]);
+      if (path.startsWith("/identity/claims/pending/summary") && summary)
+        return Promise.resolve(summary);
+      return Promise.reject(new Error(`inesperado: ${path}`));
+    });
+  }
+
+  it("marca a quien ya se postuló a un turno y dice cuántas esperan", async () => {
+    mockCola(
+      { "/identity/claims/pending": [claim(1, { waiting_application: true }), claim(2)] },
+      { total: 2, waiting_application: 1, oldest_submitted_at: null }
+    );
+    render(<IdentityReviewQueue />);
+
+    expect(await screen.findByText("Se postuló a un turno")).toBeInTheDocument();
+    expect(screen.getAllByText("Se postuló a un turno")).toHaveLength(1);
+    expect(await screen.findByTestId("cola-resumen")).toHaveTextContent(
+      "2 esperando · 1 con postulación"
+    );
+  });
+
+  it("con una página llena ofrece «Ver más» y pide la siguiente sin repetir", async () => {
+    const primera = Array.from({ length: 50 }, (_, i) => claim(i));
+    mockCola({
+      "/identity/claims/pending": primera,
+      // La cola se movió: el primero de la página nueva ya estaba en pantalla.
+      "/identity/claims/pending?offset=50": [claim(49), claim(50)],
+    });
+    render(<IdentityReviewQueue />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Ver más" }));
+
+    expect(await screen.findByText("Persona 50")).toBeInTheDocument();
+    expect(screen.getAllByText("Persona 49")).toHaveLength(1);
+    // La segunda página vino corta: no hay más.
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Ver más" })).not.toBeInTheDocument()
+    );
+  });
+
+  it("con pocas no muestra «Ver más»", async () => {
+    mockCola({ "/identity/claims/pending": [claim(1)] });
+    render(<IdentityReviewQueue />);
+
+    expect(await screen.findByText("Persona 1")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ver más" })).not.toBeInTheDocument();
+  });
+
+  it("el filtro pide sólo comercios", async () => {
+    mockCola({
+      "/identity/claims/pending": [claim(1)],
+      "/identity/claims/pending?kind=comercios": [],
+    });
+    render(<IdentityReviewQueue />);
+    await screen.findByText("Persona 1");
+
+    fireEvent.click(screen.getByRole("button", { name: "Comercios" }));
+
+    expect(await screen.findByText("No hay identidades por revisar")).toBeInTheDocument();
+    expect(apiGet).toHaveBeenCalledWith("/identity/claims/pending?kind=comercios", "tok");
+    // Con el filtro puesto y la cola vacía, el filtro sigue a la vista.
+    expect(screen.getByRole("button", { name: "Personas" })).toBeInTheDocument();
   });
 });

@@ -10,7 +10,7 @@ responder (`EvidenceFileCleaner`, ADR-0021 «Borrado al decidir»).
 """
 
 import logging
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
@@ -27,6 +27,7 @@ from app.modules.verification.domain.exceptions import (
     ClaimAlreadyExistsError,
     ClaimAlreadyVerifiedError,
     ClaimChangedError,
+    ReviewedNameChangedError,
     ClaimNotFoundError,
     ClaimNotPendingError,
     EvidenceNotFoundError,
@@ -36,6 +37,7 @@ from app.modules.verification.domain.repositories import (
     EvidenceFileDeletionRepository,
     EvidenceFileStorage,
     EvidenceLinkSigner,
+    PendingSummary,
 )
 from app.modules.verification.domain.services import (
     compute_assurance_level,
@@ -202,15 +204,36 @@ class VerificationService:
         claim_id: UUID,
         admin_id: UUID,
         reviewed_submission: datetime | None = None,
+        *,
+        name_of: Callable[[UUID], Awaitable[str | None]] | None = None,
+        reviewed_name: str | None = None,
     ) -> Claim:
         """Un admin aprueba un claim pendiente (purga la evidencia sensible y
         borra sus archivos después de responder). `reviewed_submission` es
         el `submitted_at` del envío que revisó: si la persona reenvió
-        después, `ClaimChangedError` y no se decide nada (ESC-01)."""
+        después, `ClaimChangedError` y no se decide nada (ESC-01).
+
+        `name_of` devuelve el nombre de la cuenta: en los claims de una
+        persona queda guardado con la aprobación (`Claim.verified_name`), que
+        es lo único que queda de con qué se comparó el documento."""
+        verified_name: str | None = None
+        if name_of is not None:
+            current = await self._claims.get_by_id(claim_id)
+            if current is not None and current.claim_type is not ClaimType.NEGOCIO_VERIFICADO:
+                verified_name = await name_of(current.user_id)
+                # `reviewed_name` es el nombre que la admin tenía en pantalla:
+                # si la persona lo cambió mientras tanto, no se aprueba.
+                if reviewed_name is not None and (verified_name or "").strip() != (
+                    reviewed_name.strip()
+                ):
+                    raise ReviewedNameChangedError()
         return await self._decide(
             claim_id,
             lambda claim: claim.approve(
-                admin_id, _now(), reviewed_submission=reviewed_submission
+                admin_id,
+                _now(),
+                reviewed_submission=reviewed_submission,
+                verified_name=verified_name,
             ),
         )
 
@@ -250,16 +273,34 @@ class VerificationService:
                 raise ClaimNotPendingError(str(current.claim_type)) from None
             raise
 
-    async def list_pending(self) -> list[PendingClaimItem]:
-        """Cola de revisión del admin. Dice qué evidencias hay, pero no dónde
-        están: para verlas, `evidence_link` (ADR-0021)."""
-        claims = await self._claims.list_pending()
+    async def pending_summary(
+        self, claim_types: list[ClaimType] | None = None
+    ) -> PendingSummary:
+        """La cola de revisión en números (para el contador del panel y el
+        aviso diario a la admin)."""
+        return await self._claims.pending_summary(claim_types)
+
+    async def list_pending(
+        self,
+        *,
+        limit: int | None = None,
+        offset: int = 0,
+        claim_types: list[ClaimType] | None = None,
+    ) -> list[PendingClaimItem]:
+        """Cola de revisión del admin, por páginas: primero quien tiene una
+        postulación esperando, después por orden de llegada. Dice qué
+        evidencias hay, pero no dónde están: para verlas, `evidence_link`
+        (ADR-0021)."""
+        claims = await self._claims.list_pending(
+            limit=limit, offset=offset, claim_types=claim_types
+        )
         return [
             PendingClaimItem(
                 claim_id=claim.id,
                 user_id=claim.user_id,
                 claim_type=claim.claim_type,
                 submitted_at=claim.submitted_at,
+                waiting_application=claim.waiting_application,
                 evidences=[
                     PendingEvidenceItem(
                         evidence_id=e.id,

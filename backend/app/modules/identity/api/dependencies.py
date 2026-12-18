@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings as app_settings
 from app.core.database import get_session, release_connection
 from app.core.edge import client_ip
+from app.core.rate_limit import network_key
 from app.core.origin import (
     METODOS_DE_LECTURA,
     carries_app_mark,
@@ -394,7 +395,7 @@ def per_account_quota_key(user: User, request: Request, account_key: str | None 
     clave es cuenta + IP real del cliente (`client_ip`, la de Cloudflare)."""
     key = account_key or str(user.id)
     if user.email in GUEST_ACCOUNT_EMAILS:
-        return f"{key}:{client_ip(request)}"
+        return f"{key}:{network_key(client_ip(request))}"
     return key
 
 
@@ -429,3 +430,27 @@ def require_roles(
         return current_user
 
     return _checker
+
+
+async def name_lock_reason(
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> str | None:
+    """Por qué la persona no puede cambiar su nombre sola, o `None` si puede:
+    `"verificada"` con el documento aprobado, `"pendiente"` mientras la admin
+    lo revisa (si lo cambiara en ese rato, se aprobaría un nombre que nadie
+    comparó con el documento). El import va adentro: `verification` ya
+    depende de este módulo."""
+    from app.modules.verification.domain.value_objects import ClaimStatus, ClaimType
+    from app.modules.verification.infrastructure.repositories import (
+        SqlAlchemyClaimRepository,
+    )
+
+    claim = await SqlAlchemyClaimRepository(session).get_for_user(
+        current_user.id, ClaimType.DOCUMENTO_VERIFICADO
+    )
+    if claim is None:
+        return None
+    if claim.status in (ClaimStatus.VERIFICADA, ClaimStatus.PENDIENTE):
+        return claim.status.value
+    return None

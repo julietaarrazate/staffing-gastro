@@ -21,6 +21,7 @@ from app.modules.identity.api.dependencies import (
     get_identity_service,
     get_two_factor_service,
     get_ws_ticket_session,
+    name_lock_reason,
     per_account_quota_key,
     two_factor_gate_error,
 )
@@ -129,8 +130,22 @@ def _require_hash_room(kind: HashWork):
     return dependency
 
 
+# 30 altas cada 10 minutos por red (antes 5 por minuto): desde un mismo wifi
+# (un local que anota a su equipo, una charla) la sexta persona del minuto
+# esperaba casi un minuto. Los robots los frena Turnstile, y la CPU, el tope
+# de hashes (ADR-0040); este límite queda para el abuso sostenido.
+VERIFIED_NAME_LOCKED_DETAIL = (
+    "Tu identidad ya está verificada con este nombre. "
+    "Si necesitás corregirlo, escribinos desde Ayuda."
+)
+
+NAME_UNDER_REVIEW_DETAIL = (
+    "Estamos revisando tu identidad con este nombre. "
+    "Vas a poder cambiarlo cuando termine la revisión."
+)
+
 _register_rate_limit = RateLimiter(
-    max_attempts=5, window_seconds=60, name="register"
+    max_attempts=30, window_seconds=600, name="register"
 )
 # Mismo criterio que login/register: frena abuso (spam de emails) por IP.
 # El rate-limit "de negocio" (no reenviar si ya hay un token vigente hace
@@ -564,7 +579,23 @@ async def update_me(
     payload: UpdateMeRequest,
     current_user: Annotated[User, Depends(get_current_user)],
     service: ServiceDep,
+    name_lock: Annotated[str | None, Depends(name_lock_reason)],
 ) -> User:
+    # Con la identidad verificada el nombre queda fijo: el sello dice «esta
+    # persona es quien dice ser» y el DNI con el que se comparó ya se borró
+    # (ADR-0021). Si pudiera cambiarlo, el sello pasaría a otro nombre
+    # (revisión previa a la beta, 2026-12-16). Lo corrige la admin, con motivo.
+    # Mientras la admin revisa el documento tampoco: aprobaría un nombre
+    # distinto del que vio.
+    if name_lock and payload.full_name.strip() != current_user.full_name:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                VERIFIED_NAME_LOCKED_DETAIL
+                if name_lock == "verificada"
+                else NAME_UNDER_REVIEW_DETAIL
+            ),
+        )
     return await service.update_full_name(current_user.id, payload.full_name)
 
 

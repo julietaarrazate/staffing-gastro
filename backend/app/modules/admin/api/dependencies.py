@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_session
 from app.core.ws_manager import ws_manager
-from app.modules.admin.api.identidad import estado_de_identidad_con
+from app.modules.admin.api.identidad import estado_de_identidad_con, nombre_verificado_con
 from app.modules.admin.application.ports import AccountDeviceRemover, LiveConnectionCloser
 from app.modules.admin.application.services import AdminService
 from app.modules.application.infrastructure.repositories import (
@@ -79,4 +79,5 @@ def get_admin_service(
         # Puerto `SuspendedAccountShiftCloser` (decisión 21): «Cerrar turno».
         shift_closer=shift_service,
         identity_status=estado_de_identidad_con(session),
+        verified_name_setter=nombre_verificado_con(session),
     )

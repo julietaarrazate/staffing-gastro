@@ -2,9 +2,9 @@
 `push_subscriptions`)."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, String, Text, func
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -68,3 +68,32 @@ class PushSubscriptionModel(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+class EmailDailyUsageModel(Base):
+    """Tabla `email_daily_usage`: cuántos mails salieron cada día (UTC, como
+    cuenta el proveedor). Una fila por día. Vive en la base y no en la memoria
+    del proceso porque el backend se reinicia varias veces por día y en cada
+    deploy: en memoria la cuenta volvería a cero (`email_quota.py`)."""
+
+    __tablename__ = "email_daily_usage"
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    sent: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    # Hasta qué aviso ya se le mandó a la admin ese día: 0 ninguno, 1 «se
+    # empezó a recortar», 2 «cupo agotado».
+    notified: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+
+
+class DailyNoticeModel(Base):
+    """Tabla `daily_notices`: qué aviso de una vez por día ya salió y qué día
+    (de Argentina). La fila se inserta ANTES de mandarlo: la clave primaria
+    hace que sólo un proceso lo mande, y el reinicio del backend no lo repite
+    (`verification/infrastructure/queue_digest.py`)."""
+
+    __tablename__ = "daily_notices"
+
+    name: Mapped[str] = mapped_column(String(60), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)

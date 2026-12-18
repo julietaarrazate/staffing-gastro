@@ -56,6 +56,7 @@ from app.modules.verification.api.routes import router as verification_router
 from app.modules.verification.infrastructure.file_cleanup_job import (
     run_evidence_file_cleanup,
 )
+from app.modules.verification.infrastructure.queue_digest import run_identity_queue_digest
 from app.modules.worker.api.routes import router as worker_router
 
 
@@ -91,7 +92,7 @@ async def lifespan(_: FastAPI):
     # no le contestan a Render y nunca trajo un comercio. No se suma acá
     # hasta que haya otra fuente (ver la nota del ADR-0029).
     scheduler_task = start_scheduler(
-        extra_checks=(run_evidence_file_cleanup,),
+        extra_checks=(run_evidence_file_cleanup, run_identity_queue_digest),
         # Paso de la pasada de retención (una vez por día): los dispositivos
         # push de las cuentas que se quedaron sin sesión por una revocación.
         retention_steps=(run_device_sweep,),
@@ -130,8 +131,9 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    # El navegador sólo deja leer Retry-After (429) si se expone.
-    expose_headers=["Retry-After"],
+    # El navegador sólo deja leer Retry-After (429) y el total de una lista
+    # paginada si se exponen.
+    expose_headers=["Retry-After", "X-Total-Count"],
 )
 
 # Headers de seguridad en cada respuesta; HSTS sólo en producción (HTTPS).

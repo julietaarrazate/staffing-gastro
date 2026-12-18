@@ -6,15 +6,16 @@ livianos del dominio de matching, sin depender de sus entidades.
 
 from datetime import datetime, timezone
 
-from sqlalchemy import String, cast, select
+from sqlalchemy import String, and_, cast, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dt import naive as _naive
+from app.core.geo import bounding_box
 from app.modules.identity.application.services import GUEST_ACCOUNT_EMAILS
 from app.modules.identity.domain.value_objects import UserRole, UserStatus
 from app.modules.identity.infrastructure.models import UserModel
 from app.modules.matching.domain.entities import CandidateProfile
-from app.modules.matching.domain.repositories import CandidateRepository
+from app.modules.matching.domain.repositories import CandidateRepository, NearArea
 from app.modules.worker.domain.entities import AVAILABLE_NOW_TTL
 from app.modules.worker.domain.value_objects import GamificationLevel, WorkerBadge, WorkerSkill
 from app.modules.worker.infrastructure.models import WorkerProfileModel
@@ -70,7 +71,7 @@ class SqlAlchemyCandidateRepository(CandidateRepository):
         self._session = session
 
     async def list_available(
-        self, skill: WorkerSkill | None = None
+        self, skill: WorkerSkill | None = None, near: NearArea | None = None
     ) -> list[CandidateProfile]:
         # P3 (docs/audits/PERFORMANCE_REPORT.md): antes se traían TODOS los
         # `worker_profiles` disponibles y se filtraba por `skill` en Python
@@ -106,6 +107,32 @@ class SqlAlchemyCandidateRepository(CandidateRepository):
         if skill is not None:
             needle = f'%"{skill.value}"%'
             stmt = stmt.where(cast(WorkerProfileModel.skills, String).like(needle))
+        if near is not None:
+            # Con miles de altas, traer a todos los del puesto y medir en
+            # Python frenaba al único proceso (0,6 s con 5.000; revisión
+            # previa a la beta, 2026-12-16). La caja es un filtro grueso que
+            # cualquier base resuelve; la distancia exacta se sigue midiendo
+            # afuera. Entra quien tiene el domicilio o la posición de
+            # «Disponible ahora» adentro (cuál vale se decide al leer la fila,
+            # `_resolve_position`) y quien no cargó domicilio, que cuenta por
+            # ciudad.
+            lat_min, lat_max, lng_min, lng_max = bounding_box(
+                near.latitude, near.longitude, near.radius_km
+            )
+            stmt = stmt.where(
+                or_(
+                    WorkerProfileModel.latitude.is_(None),
+                    WorkerProfileModel.longitude.is_(None),
+                    and_(
+                        WorkerProfileModel.latitude.between(lat_min, lat_max),
+                        WorkerProfileModel.longitude.between(lng_min, lng_max),
+                    ),
+                    and_(
+                        WorkerProfileModel.available_now_latitude.between(lat_min, lat_max),
+                        WorkerProfileModel.available_now_longitude.between(lng_min, lng_max),
+                    ),
+                )
+            )
         result = await self._session.execute(stmt)
         rows = result.all()
         return [_to_candidate(model, full_name) for model, full_name in rows]

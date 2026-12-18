@@ -9,7 +9,7 @@ credenciales reales (mismo patrón que `sentry_dsn`/`mercadopago_access_token`).
 import logging
 
 from app.core.log_privacy import mask_email
-from app.modules.notification.domain.email_sender import EmailSender
+from app.modules.notification.domain.email_sender import EmailPriority, EmailSender
 
 logger = logging.getLogger(__name__)
 
@@ -17,7 +17,14 @@ logger = logging.getLogger(__name__)
 class NullEmailSender(EmailSender):
     """No-op: registra el envío que hubiera ocurrido y listo."""
 
-    async def send(self, to: str, subject: str, html: str) -> None:
+    async def send(
+        self,
+        to: str,
+        subject: str,
+        html: str,
+        *,
+        priority: EmailPriority = EmailPriority.RESTO,
+    ) -> None:
         logger.info(
             "NullEmailSender: RESEND_API_KEY no configurada, no se envía email "
             "(to=%s, subject=%r)",

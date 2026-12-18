@@ -106,7 +106,7 @@ class _MailEspia:
 
     enviados: list[tuple[str, str]] = []
 
-    async def send(self, to: str, subject: str, html: str) -> None:
+    async def send(self, to: str, subject: str, html: str, **_kwargs) -> None:
         type(self).enviados.append((to, subject))
 
 

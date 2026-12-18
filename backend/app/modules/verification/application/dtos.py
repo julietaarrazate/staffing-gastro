@@ -63,6 +63,8 @@ class PendingClaimItem:
     claim_type: ClaimType
     submitted_at: datetime | None
     evidences: list[PendingEvidenceItem]
+    # Tiene una postulación esperando respuesta: va primero en la cola.
+    waiting_application: bool = False
 
 
 @dataclass

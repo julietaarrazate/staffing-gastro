@@ -237,6 +237,14 @@ class SqlAlchemyUserRepository(UserRepository):
         model = result.scalar_one_or_none()
         return _to_entity(model) if model else None
 
+    async def full_names_by_ids(self, user_ids: list[UUID]) -> dict[UUID, str]:
+        if not user_ids:
+            return {}
+        rows = await self._session.execute(
+            select(UserModel.id, UserModel.full_name).where(UserModel.id.in_(user_ids))
+        )
+        return {user_id: full_name for user_id, full_name in rows.all()}
+
     async def exists_by_email(self, email: str) -> bool:
         stmt = select(UserModel.id).where(func.lower(UserModel.email) == email.lower())
         result = await self._session.execute(stmt)

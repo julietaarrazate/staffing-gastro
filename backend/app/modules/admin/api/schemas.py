@@ -4,7 +4,7 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.modules.identity.domain.value_objects import UserRole, UserStatus
 
@@ -150,6 +150,21 @@ class PaymentCommitmentRequest(BaseModel):
 
     plan_code: str = Field(min_length=1, max_length=40)
     price_ars: int = Field(gt=0, le=100_000_000)
+
+
+class RenameUserRequest(BaseModel):
+    """`PUT /admin/users/{id}/name`: el nombre corregido y por qué."""
+
+    full_name: str = Field(min_length=1, max_length=255)
+    reason: str = Field(min_length=5, max_length=500)
+
+    @field_validator("full_name", "reason")
+    @classmethod
+    def _not_blank(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("No puede estar vacío")
+        return stripped
 
 
 class AdminUserDetailResponse(BaseModel):
