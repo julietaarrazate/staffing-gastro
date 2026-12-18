@@ -30,5 +30,10 @@ mergearon el #875, el #876 y el #881 (los textos de la verificación, la
 tanda 4): las cuatro tandas conocidas quedan en producción en la tabla, y
 «Quién está en qué» ya no los lista.
 
-**Queda abierto:** cargar las tandas que falten cuando Abril pase el
-documento privado.
+**La lista completa (2026-12-18):** no había un documento privado. La lista
+la mandó la sesión «Auditoría previa a beta» (2026-12-16): las tandas 1 a 4
+hechas y las 5 a 10 como propuesta sin aprobar. Se cargaron con el tema y la
+prioridad, sin detalles que sirvan para atacar la app, junto con las
+decisiones de producto pendientes y lo que se hace en paneles.
+
+**Queda abierto:** que Abril apruebe o cambie el orden de las tandas 5 a 10.

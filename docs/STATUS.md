@@ -34,9 +34,9 @@ de esta lista que no es tuya, avisá primero.
 
 ## Revisión previa a la beta (2026-12-16): por dónde va
 
-Pedido de Abril. Revisión general del backend antes de abrir la beta, en tandas, un PR por
-tanda. **Para retomarla se empieza por acá.** La lista completa de hallazgos no está en el
-repo, que es público: está en un documento privado (enlace pendiente, lo consigue Abril).
+Pedido de Abril. Revisión general antes de abrir la beta, en tandas, un PR por tanda. **Para
+retomarla se empieza por acá.** No hay un documento aparte: la lista salió de la sesión
+«Auditoría previa a beta» de Abril (2026-12-16), que la mandó el 2026-12-18.
 Cuando una tanda se mergea, su PR actualiza su fila; cuando no quedan tandas, se borra esta
 sección y queda la bitácora.
 
@@ -46,7 +46,29 @@ sección y queda la bitácora.
 | 2 | Generación de sesiones por cuenta ([ADR-0041](./adr/ADR-0041-generacion-de-sesiones.md)): cierra el pendiente P1 de la renovación de sesión con candado por cuenta | ✅ En producción (#875, 2026-12-17) |
 | 3 | Validaciones: dirección de los avisos push, datos dentro de los mails, tope de subidas por cuenta | ✅ En producción (#876, 2026-12-17), mergeado con GitGuardian en rojo por decisión de Abril. Falta que Julieta marque los dos avisos como falso positivo (primer ítem de «Qué sigue») |
 | 4 | Textos de la verificación de identidad y de los avisos | ✅ En producción (#881, 2026-12-17). Queda: `docs/TRUST_SYSTEM.md` todavía dice que la verificación es opcional ([historial](./historial/2026-12-17-textos-de-la-verificacion.md)) |
-| ? | Las que falten de la lista privada | Por cargar cuando esté el documento |
+| 5 | Identidad: el nombre verificado queda fijo (lo cambia la admin, con motivo); cola de verificación con páginas, filtros y prioridad a quien tiene postulación o turno; mail diario a la admin con el tamaño de la cola | ⏳ Propuesta, prioridad alta |
+| 6 | Ingreso y recuperación de contraseña más firmes; dos altas simultáneas con Google o invitado sin error interno | ⏳ Propuesta, prioridad alta |
+| 7 | Abuso entre usuarios: topes diarios por comercio para publicar y asignar, «Reportar» en el chat y otros límites de contenido | ⏳ Propuesta, prioridad alta |
+| 8 | Mails y carga: contador diario propio de mails, con aviso a la admin antes del cupo del proveedor; tope a la lista de disponibles al publicar | ⏳ Propuesta, prioridad media-alta |
+| 9 | Panel de admin y datos: registro consultable de las acciones de admin; el monitoreo de errores sin datos personales | ⏳ Propuesta, prioridad media |
+| 10 | Accesibilidad, rendimiento y orden: contraste y etiquetas, título de pestaña por pantalla, foco del menú del celular, precarga de la letra de tiza; docs que se contradicen (incluido `TRUST_SYSTEM.md`); pruebas con fecha vencida; acciones de GitHub fijadas por SHA; CORS; topes de Gemini debajo del cupo | ⏳ Propuesta, prioridad media |
+
+Las tandas 5 a 10 son la **propuesta del 2026-12-18**, todavía **sin aprobar** por Abril: un PR
+cada una, en este orden, con plan aprobado antes de editar. El detalle vive en la sesión
+«Auditoría previa a beta» (2026-12-16) de Abril; acá va solo el tema, porque el repo es público.
+
+**Necesitan una decisión de producto antes de entrar en una tanda:** el plazo de revisión de
+identidad que se pueda prometer; hasta cuándo vive el chat después del turno; qué ve quien se
+registra fuera de Buenos Aires (aviso o lista de espera); un recordatorio a quien dejó el alta a
+medias; las métricas del embudo (perfil completo, identidad enviada y verificada, primera
+postulación, primer turno); y el procedimiento escrito para la baja y la supresión de datos.
+
+**Pendientes de panel o de una persona:** marcar los dos falsos positivos de GitGuardian
+(primer ítem de «Qué sigue»); proteger `main` en GitHub; DMARC más estricto; vaciar
+`GUEST_ACCESS_PIN` el día que abre; Render a Starter (2026-12-31); mirar planes y cupos de
+Neon, Cloudinary y Resend; probar en celulares de verdad (instalar la app, avisos en iOS, GPS
+del check-in); decidir quién opera la cola de verificación, el soporte y las alertas; lo legal
+(AAIP).
 
 **Lo que la revisión deja abierto** (detalle en los ítems de «Qué sigue»):
 
