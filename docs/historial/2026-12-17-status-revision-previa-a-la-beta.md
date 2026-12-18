@@ -25,7 +25,10 @@ pendiente sin reconstruirlo desde los PRs.
 se veía leyendo cada PR. La lista completa de hallazgos no va en el repo,
 que es público: queda en un documento privado y la sección lo apunta.
 
+**Al día con `main` (2026-12-18):** mientras el PR estaba abierto se
+mergearon el #875, el #876 y el #881 (los textos de la verificación, la
+tanda 4): las cuatro tandas conocidas quedan en producción en la tabla, y
+«Quién está en qué» ya no los lista.
+
 **Queda abierto:** cargar las tandas que falten cuando Abril pase el
-documento privado. El texto que el #876 suma a STATUS dice que ya se
-mergeó con GitGuardian en rojo; hay que corregirlo en ese PR o al
-mergearlo.
+documento privado.

@@ -28,8 +28,6 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- Abril · seguridad de las sesiones (ADR-0041) · #875
-- Abril · validaciones de avisos push, mails y subidas · #876
 - Abril · `docs/STATUS.md`, orden de la revisión previa a la beta · #880
 
 ---
@@ -45,9 +43,9 @@ sección y queda la bitácora.
 | Tanda | Qué cubre | Estado |
 |---|---|---|
 | 1 | El alta aguanta una tanda de gente sin trabar el resto ([ADR-0040](./adr/ADR-0040-alta-con-sesion-y-tope-de-hashes.md)) | ✅ En producción (#873, 2026-12-17) |
-| 2 | Generación de sesiones por cuenta (ADR-0041): cierra el 🔴 «renovación de sesión con candado por cuenta» de abajo | 🟡 #875, listo para revisión; falta CI completo y el «sí» |
-| 3 | Validaciones: dirección de los avisos push, datos dentro de los mails, tope de subidas por cuenta | 🟡 #876, listo para revisión; GitGuardian en rojo por dos falsos positivos (direcciones de ejemplo de un test, ya fuera del último commit). Para mergearlo así hace falta el «sí» explícito de Abril o de Julieta; después, marcar los incidentes 43428416 y 43434015 como «False positive» en GitGuardian |
-| 4 | Textos de la verificación de identidad | ⏳ Sin empezar, PR aparte (lo anota el #876) |
+| 2 | Generación de sesiones por cuenta ([ADR-0041](./adr/ADR-0041-generacion-de-sesiones.md)): cierra el pendiente P1 de la renovación de sesión con candado por cuenta | ✅ En producción (#875, 2026-12-17) |
+| 3 | Validaciones: dirección de los avisos push, datos dentro de los mails, tope de subidas por cuenta | ✅ En producción (#876, 2026-12-17), mergeado con GitGuardian en rojo por decisión de Abril. Falta que Julieta marque los dos avisos como falso positivo (primer ítem de «Qué sigue») |
+| 4 | Textos de la verificación de identidad y de los avisos | ✅ En producción (#881, 2026-12-17). Queda: `docs/TRUST_SYSTEM.md` todavía dice que la verificación es opcional ([historial](./historial/2026-12-17-textos-de-la-verificacion.md)) |
 | ? | Las que falten de la lista privada | Por cargar cuando esté el documento |
 
 **Lo que la revisión deja abierto** (detalle en los ítems de «Qué sigue»):
