@@ -60,6 +60,11 @@ async function mockAdmin(page: Page, { tickets = 2 }: { tickets?: number } = {})
   await mockEmptyNotifications(page);
   await page.route("**/api/v1/auth/me", (route) => route.fulfill(json(ADMIN_SESSION)));
   await page.route("**/api/v1/admin/stats", (route) => route.fulfill(json(STATS)));
+  // El contador del menú y de «Hoy» sale del resumen de la cola, no del largo
+  // de una página.
+  await page.route("**/api/v1/identity/claims/pending/summary", (route) =>
+    route.fulfill(json({ total: 3, waiting_application: 1, oldest_submitted_at: null }))
+  );
   await page.route("**/api/v1/identity/claims/pending", (route) =>
     route.fulfill(
       json(

@@ -56,6 +56,11 @@ class IdentityClaimModel(Base):
     )
     rejection_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # El nombre de la cuenta en el momento en que se aprobó (0071). El DNI y
+    # la selfie se borran al decidir (ADR-0021): este es el único rastro de
+    # con qué nombre se comparó. Desde entonces la persona no lo puede cambiar
+    # sola (`identity/api/routes.py::update_me`).
+    verified_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

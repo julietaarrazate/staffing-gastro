@@ -6,11 +6,21 @@ sus evidencias.
 """
 
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
 from app.modules.verification.domain.entities import Claim, EvidenceFileDeletion
 from app.modules.verification.domain.value_objects import ClaimType, EvidenceFile
+
+
+@dataclass(frozen=True)
+class PendingSummary:
+    """La cola de revisión en números."""
+
+    total: int
+    waiting_application: int
+    oldest_submitted_at: datetime | None
 
 
 class ClaimRepository(ABC):
@@ -51,8 +61,24 @@ class ClaimRepository(ABC):
         """El claim dueño de esa evidencia, o None si no existe."""
 
     @abstractmethod
-    async def list_pending(self) -> list[Claim]:
-        """Cola de revisión: claims en estado PENDIENTE (con sus evidencias)."""
+    async def list_pending(
+        self,
+        *,
+        limit: int | None = None,
+        offset: int = 0,
+        claim_types: list[ClaimType] | None = None,
+    ) -> list[Claim]:
+        """Cola de revisión: claims en estado PENDIENTE (con sus evidencias).
+
+        Primero quienes tienen una postulación esperando respuesta
+        (`Claim.waiting_application`), y dentro de cada grupo el envío más
+        viejo. `claim_types` acota a esos tipos."""
+
+    @abstractmethod
+    async def pending_summary(
+        self, claim_types: list[ClaimType] | None = None
+    ) -> "PendingSummary":
+        """Tamaño de la cola, sin traerla. `claim_types` acota a esos tipos."""
 
     @abstractmethod
     async def verified_user_ids(

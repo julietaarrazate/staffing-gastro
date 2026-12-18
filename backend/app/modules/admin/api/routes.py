@@ -23,6 +23,7 @@ from app.modules.admin.api.schemas import (
     PaymentCommitmentRequest,
     PeriodMetricsResponse,
     PlatformStatsResponse,
+    RenameUserRequest,
     SuspensionPreviewResponse,
     SubscriptionStatsResponse,
     TestAccountResponse,
@@ -167,6 +168,23 @@ async def get_user_detail(user_id: UUID, _: AdminDep, service: ServiceDep):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Usuario no encontrado"
         ) from exc
+
+
+@router.put(
+    "/users/{user_id}/name",
+    response_model=AdminUserResponse,
+    summary="Corregir el nombre de una persona, con motivo",
+)
+async def rename_user(
+    user_id: UUID, payload: RenameUserRequest, admin: AdminDep, service: ServiceDep
+):
+    try:
+        user = await service.rename_user(admin, user_id, payload.full_name, payload.reason)
+    except TargetUserNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Usuario no encontrado"
+        ) from exc
+    return user
 
 
 @router.put(

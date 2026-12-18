@@ -90,6 +90,10 @@ class DecideClaimInput(BaseModel):
     documentos después, la decisión no se aplica: 409 (ESC-01)."""
 
     submitted_at: datetime | None = None
+    # El nombre de la persona que la cola mostró. Si lo cambió mientras la
+    # admin miraba el documento, aprobar no se aplica: 409 (el sello quedaría
+    # sobre un nombre que nadie comparó).
+    full_name: str | None = Field(default=None, max_length=255)
 
 
 class RejectClaimInput(DecideClaimInput):
@@ -147,4 +151,15 @@ class PendingClaimResponse(BaseModel):
     # — que el papel corresponda al comercio que lo mandó.
     company_name: str | None = None
     submitted_at: datetime | None = None
+    # Tiene una postulación esperando respuesta: sin el sello el comercio no
+    # la puede elegir, así que va primero en la cola.
+    waiting_application: bool = False
     evidences: list[PendingEvidenceResponse]
+
+
+class PendingSummaryResponse(BaseModel):
+    """La cola de revisión en números."""
+
+    total: int
+    waiting_application: int
+    oldest_submitted_at: datetime | None = None

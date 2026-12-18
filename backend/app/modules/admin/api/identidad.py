@@ -21,6 +21,17 @@ _CLAIM_DEL_ROL = {
 }
 
 
+def nombre_verificado_con(
+    session: AsyncSession,
+) -> Callable[[UUID, str], Awaitable[None]]:
+    """Asienta el nombre corregido por la admin en la identidad verificada."""
+
+    async def asentar(user_id: UUID, full_name: str) -> None:
+        await SqlAlchemyClaimRepository(session).set_verified_name(user_id, full_name)
+
+    return asentar
+
+
 def estado_de_identidad_con(
     session: AsyncSession,
 ) -> Callable[[UUID, UserRole], Awaitable[str]]:

@@ -153,6 +153,8 @@ class Claim:
     reviewed_by: UUID | None = None
     rejection_reason: str | None = None
     expires_at: datetime | None = None
+    # Nombre de la cuenta cuando se aprobó (sólo claims de una persona).
+    verified_name: str | None = None
     id: UUID = field(default_factory=uuid4)
     created_at: datetime | None = None
     updated_at: datetime | None = None
@@ -172,6 +174,10 @@ class Claim:
     persisted_state: dict[str, Any] | None = field(
         default=None, compare=False, repr=False
     )
+    # Sólo en la cola de revisión: la persona tiene una postulación esperando
+    # respuesta, y sin el sello el comercio no la puede elegir. Lo calcula el
+    # repositorio al listar; no se guarda.
+    waiting_application: bool = field(default=False, compare=False, repr=False)
 
     @property
     def is_verified(self) -> bool:
@@ -236,12 +242,15 @@ class Claim:
         confidence: ConfidenceLevel = ConfidenceLevel.MEDIA,
         *,
         reviewed_submission: datetime | None = None,
+        verified_name: str | None = None,
     ) -> None:
         """Un verificador aprueba el claim pendiente. Purga la evidencia
         sensible dejando la constancia (retención, ADR-0010 §4) y manda sus
-        archivos a borrar (ADR-0021)."""
+        archivos a borrar (ADR-0021). `verified_name` es el nombre de la
+        cuenta que el verificador comparó contra el documento."""
         self._ensure_decidable(reviewed_submission)
         self.status = ClaimStatus.VERIFICADA
+        self.verified_name = verified_name
         self.confidence = confidence
         self.decided_at = now
         self.reviewed_by = reviewed_by

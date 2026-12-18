@@ -8,11 +8,14 @@ manda a borrar a `identity_evidence_file_deletions` (ADR-0021).
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import func, select, update
+from sqlalchemy import case, exists, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.row_state import unchanged_since_read
+from app.modules.application.domain.value_objects import ApplicationStatus
+from app.modules.application.infrastructure.models import ShiftApplicationModel
+from app.modules.worker.infrastructure.models import WorkerProfileModel
 
 from app.modules.verification.domain.entities import (
     Claim,
@@ -26,6 +29,7 @@ from app.modules.verification.domain.exceptions import (
 from app.modules.verification.domain.repositories import (
     ClaimRepository,
     EvidenceFileDeletionRepository,
+    PendingSummary,
 )
 from app.modules.verification.domain.value_objects import (
     ClaimStatus,
@@ -84,6 +88,7 @@ def _to_entity(model: IdentityClaimModel) -> Claim:
         reviewed_by=model.reviewed_by,
         rejection_reason=model.rejection_reason,
         expires_at=model.expires_at,
+        verified_name=model.verified_name,
         created_at=model.created_at,
         updated_at=model.updated_at,
         persisted_state=_persisted_state(model.status, model.submitted_at),
@@ -100,6 +105,7 @@ def _claim_values(claim: Claim) -> dict:
         "reviewed_by": claim.reviewed_by,
         "rejection_reason": claim.rejection_reason,
         "expires_at": claim.expires_at,
+        "verified_name": claim.verified_name,
     }
 
 
@@ -150,6 +156,23 @@ def _deletion_to_entity(model: EvidenceFileDeletionModel) -> EvidenceFileDeletio
         next_attempt_at=model.next_attempt_at,
         attempts=model.attempts,
         last_error=model.last_error,
+    )
+
+
+def _waiting_application():
+    """¿La persona del claim tiene una postulación esperando respuesta? Sin el
+    sello el comercio no la puede elegir (verificación obligatoria): esos
+    pedidos son los que frenan un turno."""
+    return exists(
+        select(ShiftApplicationModel.id)
+        .join(
+            WorkerProfileModel,
+            WorkerProfileModel.id == ShiftApplicationModel.worker_profile_id,
+        )
+        .where(
+            WorkerProfileModel.user_id == IdentityClaimModel.user_id,
+            ShiftApplicationModel.status == ApplicationStatus.PENDIENTE.value,
+        )
     )
 
 
@@ -269,14 +292,60 @@ class SqlAlchemyClaimRepository(ClaimRepository):
         claim_id = (await self._session.execute(stmt)).scalar_one_or_none()
         return await self.get_by_id(claim_id) if claim_id else None
 
-    async def list_pending(self) -> list[Claim]:
+    async def list_pending(
+        self,
+        *,
+        limit: int | None = None,
+        offset: int = 0,
+        claim_types: list[ClaimType] | None = None,
+    ) -> list[Claim]:
+        waiting = _waiting_application()
         stmt = (
-            select(IdentityClaimModel)
+            select(IdentityClaimModel, waiting.label("waiting"))
             .where(IdentityClaimModel.status == ClaimStatus.PENDIENTE.value)
-            .order_by(IdentityClaimModel.submitted_at)
+            # Primero quien tiene una postulación esperando; después, por
+            # orden de llegada. El id desempata para que las páginas no se
+            # pisen cuando dos envíos tienen la misma fecha.
+            .order_by(
+                case((waiting, 0), else_=1),
+                IdentityClaimModel.submitted_at,
+                IdentityClaimModel.id,
+            )
         )
-        result = await self._session.execute(stmt)
-        return [_to_entity(m) for m in result.scalars().all()]
+        if claim_types is not None:
+            stmt = stmt.where(
+                IdentityClaimModel.claim_type.in_([t.value for t in claim_types])
+            )
+        if limit is not None:
+            stmt = stmt.limit(limit).offset(offset)
+        claims = []
+        for model, is_waiting in (await self._session.execute(stmt)).all():
+            claim = _to_entity(model)
+            claim.waiting_application = bool(is_waiting)
+            claims.append(claim)
+        return claims
+
+    async def pending_summary(
+        self, claim_types: list[ClaimType] | None = None
+    ) -> PendingSummary:
+        pending = IdentityClaimModel.status == ClaimStatus.PENDIENTE.value
+        if claim_types is not None:
+            pending = pending & IdentityClaimModel.claim_type.in_(
+                [t.value for t in claim_types]
+            )
+        total, oldest = (
+            await self._session.execute(
+                select(func.count(), func.min(IdentityClaimModel.submitted_at)).where(pending)
+            )
+        ).one()
+        waiting = await self._session.scalar(
+            select(func.count())
+            .select_from(IdentityClaimModel)
+            .where(pending, _waiting_application())
+        )
+        return PendingSummary(
+            total=total or 0, waiting_application=waiting or 0, oldest_submitted_at=oldest
+        )
 
     async def verified_user_ids(
         self, user_ids: list[UUID], claim_type: ClaimType
@@ -290,6 +359,20 @@ class SqlAlchemyClaimRepository(ClaimRepository):
         )
         result = await self._session.execute(stmt)
         return {row[0] for row in result.all()}
+
+    async def set_verified_name(self, user_id: UUID, full_name: str) -> None:
+        """La admin corrigió el nombre de una persona ya verificada: el nombre
+        asentado en sus claims de persona aprobados lo acompaña."""
+        await self._session.execute(
+            update(IdentityClaimModel)
+            .where(
+                IdentityClaimModel.user_id == user_id,
+                IdentityClaimModel.status == ClaimStatus.VERIFICADA.value,
+                IdentityClaimModel.claim_type != ClaimType.NEGOCIO_VERIFICADO.value,
+            )
+            .values(verified_name=full_name)
+        )
+        await self._session.commit()
 
 
 def queue_file_deletions(

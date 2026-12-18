@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
@@ -10,11 +10,25 @@ import {
   evidenceLinkPath,
   isDocumentEvidence,
   isLinkStale,
+  PENDING_PAGE_SIZE,
+  pendingClaimsPath,
+  pendingSummaryPath,
   type EvidenceLink,
   type PendingClaim,
   type PendingEvidence,
+  type PendingKind,
+  type PendingSummary,
 } from "@/lib/identity";
-import { Avatar, Button, EmptyState, ErrorBanner, Skeleton, TextField } from "@/components/ui";
+import {
+  Avatar,
+  Badge,
+  Button,
+  EmptyState,
+  ErrorBanner,
+  SegmentedControl,
+  Skeleton,
+  TextField,
+} from "@/components/ui";
 import { FileTextIcon, ShieldIcon } from "@/components/icons";
 import { safeHttpsUrl } from "@/lib/safe-url";
 import { useEsCompu } from "@/lib/use-es-compu";
@@ -168,19 +182,73 @@ export default function IdentityReviewQueue() {
   const compu = useEsCompu();
   const grilla = compu ? "admin-grilla admin-grilla-alta" : "mt-2 grid gap-3 md:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(360px,1fr))]";
 
+  // La cola llega por páginas (con un pico de altas pueden ser cientos): el
+  // servidor pone primero a quien ya se postuló a un turno.
+  const [kind, setKind] = useState<PendingKind>("todas");
+  const [summary, setSummary] = useState<PendingSummary | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState<string | null>(null);
+  // Cada carga lleva su número: si la admin cambió de filtro mientras tanto,
+  // la respuesta vieja se descarta en vez de quedar bajo la pestaña nueva.
+  const pedido = useRef(0);
+
   const load = useCallback(() => {
     if (!token) return;
+    const este = ++pedido.current;
+    const vigente = () => pedido.current === este;
     setError(null);
+    setMoreError(null);
+    setLoading(true);
     api
-      .get<PendingClaim[]>("/identity/claims/pending", token)
-      .then(setClaims)
-      .catch((err) => setError(getErrorMessage(err, "No se pudo cargar la cola")))
-      .finally(() => setLoading(false));
-  }, [token]);
+      .get<PendingClaim[]>(pendingClaimsPath(kind, 0), token)
+      .then((page) => {
+        if (!vigente()) return;
+        setClaims(page);
+        setHasMore(page.length >= PENDING_PAGE_SIZE);
+      })
+      .catch((err) => {
+        if (vigente()) setError(getErrorMessage(err, "No se pudo cargar la cola"));
+      })
+      .finally(() => {
+        if (vigente()) setLoading(false);
+      });
+    // El resumen es un dato de más: si falla, la cola se usa igual.
+    api
+      .get<PendingSummary>(pendingSummaryPath(kind), token)
+      .then((s) => {
+        if (vigente()) setSummary(s);
+      })
+      .catch(() => {
+        if (vigente()) setSummary(null);
+      });
+  }, [token, kind]);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  async function loadMore() {
+    if (!token) return;
+    const este = pedido.current;
+    setLoadingMore(true);
+    setMoreError(null);
+    try {
+      const page = await api.get<PendingClaim[]>(pendingClaimsPath(kind, claims.length), token);
+      if (pedido.current !== este) return; // cambió el filtro mientras tanto
+      // Mientras se revisa, la cola se mueve: se descartan los repetidos.
+      setClaims((prev) => {
+        const seen = new Set(prev.map((c) => c.claim_id));
+        return [...prev, ...page.filter((c) => !seen.has(c.claim_id))];
+      });
+      setHasMore(page.length >= PENDING_PAGE_SIZE);
+    } catch (err) {
+      // Va al lado del botón: lo ya cargado y revisado no se pierde.
+      if (pedido.current === este) setMoreError(getErrorMessage(err, "No se pudo cargar más"));
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   async function decide(claim: PendingClaim, action: "approve" | "reject") {
     if (!token) return;
@@ -191,15 +259,31 @@ export default function IdentityReviewQueue() {
       // volvió a mandar los documentos después, el servidor no decide nada y
       // responde 409; «Reintentar» recarga la cola con lo nuevo (ESC-01).
       const reviewed = { submitted_at: claim.submitted_at };
+      // Al aprobar a una persona va también el nombre que se vio: si lo
+      // cambió mientras tanto, el servidor no aprueba (409).
+      const approved =
+        isBusiness(claim) || !claim.full_name
+          ? reviewed
+          : { ...reviewed, full_name: claim.full_name };
       await api.post(
         `/identity/claims/${claimId}/${action}`,
-        action === "reject" ? { ...reviewed, reason: reason.trim() || null } : reviewed,
+        action === "reject" ? { ...reviewed, reason: reason.trim() || null } : approved,
         token
       );
       setRejecting(null);
       setReason("");
       // Optimista: sacamos el claim resuelto de la cola sin recargar todo.
       setClaims((prev) => prev.filter((c) => c.claim_id !== claimId));
+      setSummary((prev) =>
+        prev && {
+          ...prev,
+          total: Math.max(0, prev.total - 1),
+          waiting_application: Math.max(
+            0,
+            prev.waiting_application - (claim.waiting_application ? 1 : 0)
+          ),
+        }
+      );
     } catch (err) {
       setError(getErrorMessage(err, "No se pudo completar la revisión"));
     } finally {
@@ -207,12 +291,37 @@ export default function IdentityReviewQueue() {
     }
   }
 
+  const filtro = (
+    <div className="mb-3 flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+      <SegmentedControl<PendingKind>
+        variante={compu ? "segmentado" : "raya"}
+        value={kind}
+        onChange={setKind}
+        options={[
+          { value: "todas", label: "Todas" },
+          { value: "personas", label: "Personas" },
+          { value: "comercios", label: "Comercios" },
+        ]}
+      />
+      {summary && summary.total > 0 && (
+        <p className="text-sm text-ink-soft" data-testid="cola-resumen">
+          {summary.total === 1 ? "1 esperando" : `${summary.total} esperando`}
+          {summary.waiting_application > 0 &&
+            ` · ${summary.waiting_application} con postulación`}
+        </p>
+      )}
+    </div>
+  );
+
   if (loading) {
     return (
-      <div className={grilla}>
-        <ReviewCardSkeleton compu={compu} />
-        <ReviewCardSkeleton compu={compu} />
-      </div>
+      <>
+        {filtro}
+        <div className={grilla}>
+          <ReviewCardSkeleton compu={compu} />
+          <ReviewCardSkeleton compu={compu} />
+        </div>
+      </>
     );
   }
 
@@ -220,17 +329,22 @@ export default function IdentityReviewQueue() {
 
   if (claims.length === 0) {
     return (
-      <div className={compu ? "tarjeta-compu" : "mt-2"}>
-        <EmptyState
-          icon={<ShieldIcon size={24} />}
-          title="No hay identidades por revisar"
-          subtitle="Cuando un trabajador envíe su DNI o un comercio su constancia de AFIP, aparece acá."
-        />
-      </div>
+      <>
+        {kind !== "todas" && filtro}
+        <div className={compu ? "tarjeta-compu" : "mt-2"}>
+          <EmptyState
+            icon={<ShieldIcon size={24} />}
+            title="No hay identidades por revisar"
+            subtitle="Cuando un trabajador envíe su DNI o un comercio su constancia de AFIP, aparece acá."
+          />
+        </div>
+      </>
     );
   }
 
   return (
+    <>
+    {filtro}
     <div className={grilla}>
       {claims.map((claim) => (
         <div key={claim.claim_id} className={compu ? "tarjeta-compu admin-c6" : "tarjeta-suave min-w-0 p-5"}>
@@ -256,6 +370,11 @@ export default function IdentityReviewQueue() {
                   : "Documento + selfie"}
               </p>
             </div>
+            {claim.waiting_application && (
+              <span className="ml-auto shrink-0">
+                <Badge tone="primary" dense>Se postuló a un turno</Badge>
+              </span>
+            )}
           </div>
 
           <div className="mt-3 flex flex-wrap gap-2">
@@ -320,5 +439,18 @@ export default function IdentityReviewQueue() {
         </div>
       ))}
     </div>
+    {hasMore && (
+      <div className="mt-4 flex flex-col items-center gap-2">
+        {moreError && (
+          <p role="alert" className="text-sm text-danger-text">
+            {moreError}
+          </p>
+        )}
+        <Button variant="surface" loading={loadingMore} onClick={() => void loadMore()}>
+          Ver más
+        </Button>
+      </div>
+    )}
+    </>
   );
 }
