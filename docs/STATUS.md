@@ -28,7 +28,7 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- Abril · `docs/STATUS.md`, orden de la revisión previa a la beta · #880
+- (Nada abierto.)
 
 ---
 
@@ -245,7 +245,12 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   3. Etapa 6 (SEO y GEO): base técnica hecha el 2026-11-26; contenido
      propio por puesto, `llms.txt` generado y mapa del sitio limpio el
      2026-12-17 ([historial](./historial/2026-12-17-seo-geo-contenido-puestos.md));
-     falta lo de Julieta (tablero, «Etapa 6: SEO y GEO»).
+     falta lo de Julieta (tres pedidos para Claude in Chrome, en «Pendiente de
+     Julieta») y, en código: «Oído app» y «@oidoapp» como texto visible en el pie y
+     en la primera línea de `llms.txt` (la gente busca la marca como en las redes);
+     el h1 de la portada sin la palabra que rota leída dos veces; textos
+     alternativos en las fotos de la landing; después, imagen para compartir por
+     página, Core Web Vitals y `directApply` del `JobPosting`.
 - 🟢 **Tanda del 2026-11-26 y 27, en producción:** orden de postulantes (#745),
   reconfirmación (#746, prendida el 27), editar turno (#747), puntualidad real
   (#749), Términos con re-aceptación (#750), textos de disponibilidad y
@@ -605,12 +610,31 @@ pasaron y no hay que reintroducir: [`BUGS.md`](./BUGS.md).
 
 ## Pendiente de Julieta (operativo, no es código)
 
-- **Google Search Console, después del #865 (2026-12-17, pedido: Abril):** las páginas
-  públicas nuevas ya están en producción con los textos finales. Falta volver a enviar el
-  mapa del sitio y pedir la indexación de las siete páginas principales. Paso a paso y lo
-  que se espera ver en el informe:
-  [`reference/PENDIENTE_OPERATIVO.md`](./reference/PENDIENTE_OPERATIVO.md) → «Search
-  Console».
+- **SEO y GEO, después del #884 (2026-12-18, pedido: Julieta).** Lo del código está en
+  producción ([historial](./historial/2026-12-17-seo-geo-contenido-puestos.md)). Quedan tres
+  pedidos para hacer con Claude in Chrome, uno por vez (el texto va tal cual):
+  1. *Search Console* (reemplaza el pendiente del #865; Julieta cree que el mapa del sitio ya
+     se mandó el 2026-12-17, este pedido lo confirma): «Abrí Google Search Console con la
+     cuenta de Oído, propiedad `oido.com.ar`. En "Inspección de URLs", inspeccioná una por una
+     y tocá "Solicitar indexación" en: https://www.oido.com.ar/,
+     https://www.oido.com.ar/para-trabajar, https://www.oido.com.ar/puestos/mozo,
+     https://www.oido.com.ar/puestos/bartender, https://www.oido.com.ar/puestos/cocinero.
+     Después andá a "Sitemaps" y fijate que `https://www.oido.com.ar/sitemap.xml` figure con
+     estado "Correcto"; si no figura, envialo. Contame el resultado de cada una.»
+  2. *Bing Webmaster Tools* (ChatGPT y Copilot buscan con Bing; hoy Oído no está): «Abrí
+     https://www.bing.com/webmasters e ingresá con la cuenta de Google de Oído. Agregá el
+     sitio eligiendo "Importar desde Google Search Console", autorizá el acceso y
+     seleccioná `oido.com.ar`. Cuando termine, fijate en "Sitemaps" que esté
+     `https://www.oido.com.ar/sitemap.xml`; si no, agregalo. No cambies ninguna otra
+     configuración. Contame qué quedó.»
+  3. *Bios de las redes*: «Revisá las bios de Oído en Instagram (instagram.com/oidoapp),
+     TikTok (tiktok.com/@oidoapp), X (x.com/oidoapp) y LinkedIn
+     (linkedin.com/company/oidoapp). Para cada una, decime qué enlace tiene y qué dice la
+     descripción. No cambies nada: solo pasame la lista para revisar que todas enlacen a
+     https://www.oido.com.ar y digan lo mismo.»
+
+  Cuando estén hechos, se borra este ítem (y el paso de Search Console de
+  `reference/PENDIENTE_OPERATIVO.md` si ya no aplica).
 - **Teaser «El futuro de la gastronomía» (2026-11-27):** antes de publicar los
   videos o la presentación, repasar la lista «Antes de publicarlo» de la página
   privada del archivo. Qué es y dónde está cada pieza:
