@@ -28,8 +28,7 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- Revisión previa a la beta, tanda 5: identidad (backend `verification`, `identity`, `admin`, `notification`; frontend `components/admin/IdentityReviewQueue`, `AdminInbox`) · #890, apilado sobre el #889 · pedido del 2026-12-18 (falta anotar si de Abril o de Julieta).
-- Revisión previa a la beta, tanda 8b: carga (backend `matching`, `identity`, `core/rate_limit`; frontend `lib/useWebSocket`) · #889 · pedido del 2026-12-18 (falta anotar si de Abril o de Julieta).
+- Revisión previa a la beta, tanda 5: identidad (backend `verification`, `identity`, `admin`, `notification`; frontend `components/admin/IdentityReviewQueue`, `AdminInbox`) · #890 · pedido del 2026-12-18 (falta anotar si de Abril o de Julieta).
 
 ---
 
@@ -51,7 +50,7 @@ sección y queda la bitácora.
 | 6 | Ingreso y recuperación de contraseña más firmes; dos altas simultáneas con Google o invitado sin error interno | ⏳ Propuesta, prioridad alta |
 | 7 | Abuso entre usuarios: topes diarios por comercio para publicar y asignar, «Reportar» en el chat y otros límites de contenido | ⏳ Propuesta, prioridad alta |
 | 8a | Mails: tope propio por día y por prioridad, debajo del cupo gratis del proveedor, con aviso a la admin ([historial](./historial/2026-12-18-tope-diario-de-mails.md)) | ✅ En producción (#887, 2026-12-18) |
-| 8b | Carga: la lista de disponibles se recorta por zona en la base, el límite del alta cuenta por red (30 cada 10 minutos, IPv6 por bloque), búsqueda por email con índice, reconexión del chat escalonada ([historial](./historial/2026-12-18-carga-del-pico.md)) | 🔧 En PR (#889) |
+| 8b | Carga: la lista de disponibles se recorta por zona en la base, el límite del alta cuenta por red (30 cada 10 minutos, IPv6 por bloque), búsqueda por email con índice, reconexión del chat escalonada ([historial](./historial/2026-12-18-carga-del-pico.md)) | ✅ En producción (#889, 2026-12-18) |
 | 9 | Panel de admin y datos: registro consultable de las acciones de admin; el monitoreo de errores sin datos personales | ⏳ Propuesta, prioridad media |
 | 10 | Accesibilidad, rendimiento y orden: contraste y etiquetas, título de pestaña por pantalla, foco del menú del celular, precarga de la letra de tiza; docs que se contradicen (incluido `TRUST_SYSTEM.md`); pruebas con fecha vencida; acciones de GitHub fijadas por SHA; CORS; topes de Gemini debajo del cupo | ⏳ Propuesta, prioridad media |
 
