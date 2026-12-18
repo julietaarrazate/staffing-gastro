@@ -43,11 +43,14 @@ from app.modules.matching.api.routes import router as matching_router
 from app.modules.matching.api.routes import search_router as matching_search_router
 from app.modules.notification.api.routes import push_router
 from app.modules.notification.api.routes import router as notification_router
+from app.core.gemini import set_gemini_threshold_listener
 from app.modules.notification.infrastructure.device_sweep_job import run_device_sweep
+from app.modules.notification.infrastructure.quota_watch import run_quota_watch
 from app.modules.notification.infrastructure.push_tasks import shutdown_pending_pushes
 from app.modules.review.api.routes import router as review_router
 from app.modules.shift.api.routes import router as shift_router
 from app.modules.shift.application.scheduler import start_scheduler
+from app.modules.shift.application.scheduler_signal import notify_scheduler
 from app.modules.shift.domain.exceptions import ShiftConcurrentModificationError
 from app.modules.subscription.api.routes import router as subscription_router
 from app.modules.support.api.routes import router as support_router
@@ -91,8 +94,11 @@ async def lifespan(_: FastAPI):
     # está apagado desde el 2026-12-12: los servidores públicos de Overpass
     # no le contestan a Render y nunca trajo un comercio. No se suma acá
     # hasta que haya otra fuente (ver la nota del ADR-0029).
+    # Gemini despierta al planificador al cruzar el umbral de aviso de su tope
+    # diario, para que el aviso de cupo (ADR-0030) no espere la pasada.
+    set_gemini_threshold_listener(notify_scheduler)
     scheduler_task = start_scheduler(
-        extra_checks=(run_evidence_file_cleanup, run_identity_queue_digest),
+        extra_checks=(run_evidence_file_cleanup, run_identity_queue_digest, run_quota_watch),
         # Paso de la pasada de retención (una vez por día): los dispositivos
         # push de las cuentas que se quedaron sin sesión por una revocación.
         retention_steps=(run_device_sweep,),
