@@ -13,13 +13,18 @@ import {
   servicioDePuesto,
   BUENOS_AIRES,
   COMO_FUNCIONA,
+  CONTENIDO_ACTUALIZADO,
   PARA_COMERCIOS,
+  listaDePuestos,
+  puestosDelGrupo,
 } from "./paginas-publicas";
 import { PREGUNTAS } from "@/components/landing/preguntas";
 import { organizacionOido } from "./seo";
 
 const textoDe = (p: (typeof TODAS_LAS_PAGINAS)[number]) =>
-  [p.titulo, p.descripcion, p.h1, p.bajada, p.principal.label, ...p.preguntas.flatMap((q) => [q.pregunta, q.respuesta])].join(" ");
+  [p.titulo, p.descripcion, p.h1, p.bajada, p.resumen, p.principal.label, ...p.preguntas.flatMap((q) => [q.pregunta, q.respuesta])].join(" ");
+
+const contenidoDe = (p: (typeof PUESTOS_PUBLICOS)[number]) => [...p.tareas, ...p.piden, p.turno, p.pregunta.pregunta, p.pregunta.respuesta];
 
 describe("páginas públicas", () => {
   it("hay una página por cada puesto de la app, con dirección única", () => {
@@ -47,9 +52,12 @@ describe("páginas públicas", () => {
   // El local «contrata» y se puede aclarar que Oído no es una agencia de
   // empleo; lo que nunca va es Oído contratando o mandando gente (Abril,
   // 2026-12-17).
-  it("ningún texto presenta a Oído como agencia o empleador, ni muestra montos", () => {
+  it("ningún texto presenta a Oído como agencia o empleador, ni muestra montos ni cantidades", () => {
     for (const p of TODAS_LAS_PAGINAS) {
-      const t = textoDe(p).toLowerCase();
+      const puesto = PUESTOS_PUBLICOS.find((x) => x.pagina === p);
+      const t = [textoDe(p), ...(puesto ? contenidoDe(puesto) : [])].join(" ").toLowerCase();
+      // Sin cifras salvo los 20 puestos: ni sueldos, ni usuarios, ni minutos.
+      expect(t.replace(/\b20 (puestos|perfiles)/g, ""), p.ruta).not.toMatch(/\d/);
       expect(t, p.ruta).not.toMatch(/contratamos|te contratamos|oído contrata|te mandamos|enviamos personal|\$\s?\d/);
       expect(t.replace(/agencia de empleo/g, ""), p.ruta).not.toMatch(/empleo\b/);
     }
@@ -60,7 +68,50 @@ describe("páginas públicas", () => {
       expect([ALTA_LOCAL, ALTA_TRABAJO]).toContain(p.principal.href);
       if (p.secundario) expect([ALTA_LOCAL, ALTA_TRABAJO]).toContain(p.secundario.href);
     }
-    for (const p of PUESTOS_PUBLICOS) expect(p.pagina.principal.href).toBe(ALTA_LOCAL);
+    // Los puestos hablan primero con quien trabaja (la beta capta trabajadores
+    // primero) y ofrecen el alta del local como segunda salida.
+    for (const p of PUESTOS_PUBLICOS) {
+      expect(p.pagina.principal.href).toBe(ALTA_TRABAJO);
+      expect(p.pagina.secundario?.href).toBe(ALTA_LOCAL);
+    }
+  });
+
+  it("cada página abre con una respuesta directa que dice dónde (CABA) y cuánto cuesta", () => {
+    for (const p of TODAS_LAS_PAGINAS) {
+      expect(p.resumen, p.ruta).toMatch(/Ciudad (Autónoma )?de Buenos Aires/);
+      expect(p.resumen, p.ruta).toMatch(/gratis|comisión/);
+      expect(p.resumen.length, p.ruta).toBeLessThanOrEqual(300);
+    }
+  });
+
+  // Antes las 20 eran la misma plantilla con otro nombre (contenido pobre).
+  it("cada puesto tiene contenido propio, que no se repite en otro puesto", () => {
+    const vistos = new Map<string, string>();
+    for (const p of PUESTOS_PUBLICOS) {
+      expect(p.tareas.length, p.slug).toBeGreaterThanOrEqual(3);
+      expect(p.piden.length, p.slug).toBeGreaterThanOrEqual(3);
+      for (const t of [...p.tareas, p.turno, p.pregunta.pregunta]) {
+        expect(vistos.get(t), `${p.slug} repite «${t}» de ${vistos.get(t)}`).toBeUndefined();
+        vistos.set(t, p.slug);
+      }
+      expect(p.pagina.preguntas[0]).toEqual(p.pregunta);
+    }
+  });
+
+  it("los puestos enlazan a los otros de su grupo, y la lista de puestos va como ItemList", () => {
+    const mozo = puestoPorSlug("mozo")!;
+    const otros = puestosDelGrupo(mozo).map((p) => p.slug);
+    expect(otros).not.toContain("mozo");
+    expect(otros).toContain("runner");
+    expect(otros.every((s) => puestoPorSlug(s)?.grupo === "Salón")).toBe(true);
+    const lista = listaDePuestos() as { itemListElement: { position: number; url: string }[] };
+    expect(lista.itemListElement).toHaveLength(PUESTOS_PUBLICOS.length);
+    expect(lista.itemListElement[0]).toMatchObject({ position: 1, url: "https://www.oido.com.ar/puestos/mozo" });
+  });
+
+  it("la fecha del contenido es una fecha real y no del futuro", () => {
+    expect(CONTENIDO_ACTUALIZADO).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(new Date(CONTENIDO_ACTUALIZADO).getTime()).toBeLessThanOrEqual(Date.now());
   });
 
   it("cada página fija salvo la lista de puestos tiene preguntas frecuentes", () => {
@@ -93,15 +144,14 @@ describe("páginas públicas", () => {
 
   it("metadataDe: título absoluto, canónica propia y vista previa con imagen", () => {
     const m = metadataDe(PUESTOS_PUBLICOS[0].pagina);
-    expect(m.title).toEqual({ absolute: "Mozos para tu local gastronómico | Oído" });
+    expect(m.title).toEqual({ absolute: "Trabajo de mozo por turno en CABA | Oído" });
     expect(m.alternates?.canonical).toBe("/puestos/mozo");
     expect((m.openGraph as { images?: unknown[] }).images?.length).toBeGreaterThan(0);
   });
 
-  it("un título de puesto largo pierde la marca para no cortarse", () => {
-    expect(puestoPorSlug("maestranza-y-limpieza")?.pagina.titulo).toBe(
-      "Personal de maestranza y limpieza para tu local gastronómico",
-    );
+  it("el título de un puesto dice la búsqueda de quien trabaja y dónde", () => {
+    expect(puestoPorSlug("maestranza-y-limpieza")?.pagina.titulo).toBe("Trabajo en maestranza y limpieza por turno en CABA | Oído");
+    expect(puestoPorSlug("personal-de-eventos")?.pagina.h1).toBe("Personal de eventos por turno en CABA");
     expect(puestoPorSlug("no-existe")).toBeUndefined();
   });
 

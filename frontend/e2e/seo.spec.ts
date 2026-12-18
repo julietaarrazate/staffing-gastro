@@ -15,32 +15,59 @@ test("robots.txt deja afuera las pantallas de la app y apunta al mapa del sitio"
   expect(texto).toContain("Sitemap: https://www.oido.com.ar/sitemap.xml");
 });
 
-test("el mapa del sitio sale siempre con las páginas fijas y no inventa fechas de cambio para ellas", async ({ request }) => {
+test("el mapa del sitio sale siempre con las páginas fijas, sin ingreso ni registro, y con la fecha real del contenido", async ({ request }) => {
   // Los turnos abiertos los pide el servidor al backend; si no responde (acá,
   // sin API), sale igual con las fijas y nunca con un error.
   const respuesta = await request.get("/sitemap.xml");
   expect(respuesta.status()).toBe(200);
   const xml = await respuesta.text();
-  for (const ruta of ["/", "/register", "/login", "/terminos", "/privacidad"]) {
+  for (const ruta of ["/", "/terminos", "/privacidad", "/para-trabajar", "/puestos/mozo"]) {
     expect(xml).toContain(`<loc>https://www.oido.com.ar${ruta}</loc>`);
+  }
+  for (const ruta of ["/register", "/login", "/historia"]) {
+    expect(xml).not.toContain(`<loc>https://www.oido.com.ar${ruta}</loc>`);
   }
   const entradas = xml.match(/<url>[\s\S]*?<\/url>/g) ?? [];
   for (const entrada of entradas) {
-    // Sólo las páginas de turno llevan fecha (cuándo se publicó).
-    if (!entrada.includes("/turno/")) expect(entrada).not.toContain("<lastmod>");
+    // La portada y las legales, sin fecha; las de contenido, con la del último
+    // cambio de texto (nunca la hora del pedido).
+    if (/oido\.com\.ar(\/|\/terminos|\/privacidad)<\/loc>/.test(entrada)) expect(entrada).not.toContain("<lastmod>");
+    if (entrada.includes("/puestos")) expect(entrada).toMatch(/<lastmod>\d{4}-\d{2}-\d{2}/);
   }
 });
 
 test("llms.txt dice qué es Oído y que no es el empleador", async ({ request }) => {
   const respuesta = await request.get("/llms.txt");
   expect(respuesta.status()).toBe(200);
+  expect(respuesta.headers()["content-type"]).toContain("text/plain");
   const texto = await respuesta.text();
+  // Los puestos y la versión completa (se arma desde `lib/llms.ts`).
+  expect(texto).toContain("https://www.oido.com.ar/puestos/bartender");
+  expect(texto).toContain("https://www.oido.com.ar/llms-full.txt");
   expect(texto).toMatch(/^# Oído/);
   expect(texto).toContain("No es empleador");
   expect(texto).toContain("Ciudad de Buenos Aires");
   // Lo mismo que cuenta la landing: todavía no arrancó, y se dice en positivo.
   expect(texto).toContain("Muy pronto en toda la Ciudad de Buenos Aires");
   expect(texto).not.toContain("Funciona en la Ciudad de Buenos Aires");
+});
+
+test("llms-full.txt responde con el texto de las páginas públicas", async ({ request }) => {
+  const respuesta = await request.get("/llms-full.txt");
+  expect(respuesta.status()).toBe(200);
+  const texto = await respuesta.text();
+  expect(texto).toContain("## Bartender por turno en CABA");
+  expect(texto).toContain("### Tareas");
+});
+
+test("ingreso no se indexa; registro sí, y /historia sigue fuera", async ({ page }) => {
+  await page.goto("/login");
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, follow");
+  await page.goto("/register");
+  await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
+  await page.goto("/historia");
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
+  await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
 });
 
 for (const [ruta, titulo] of [

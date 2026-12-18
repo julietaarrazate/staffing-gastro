@@ -50,6 +50,11 @@ export default function PaginaPublica({
       </div>
       <div className="hoja hoja-grilla publica-hoja -mt-7 flex-1 px-4 pb-8 pt-6 md:flex-none md:px-8 md:pb-10 md:pt-8">
         <div className="publica-cuerpo min-w-0 md:max-w-[40rem]">
+          {/* La respuesta directa (qué es, para quién, dónde, cuánto cuesta):
+              lo primero que lee una persona, un buscador o un asistente. */}
+          <p data-resumen className="text-body font-medium leading-relaxed text-ink">
+            {pagina.resumen}
+          </p>
           {children}
 
           <div className="mt-8 grid gap-3" data-cta="publica-alta">
@@ -108,7 +113,7 @@ export default function PaginaPublica({
 /** Un bloque del cuerpo: subtítulo y contenido. */
 export function Seccion({ titulo, children }: { titulo?: string; children: ReactNode }) {
   return (
-    <section className="mt-8 first:mt-0">
+    <section className="mt-8">
       {titulo && <h2 className="text-lg font-bold text-ink">{titulo}</h2>}
       <div className="mt-2 space-y-3 text-body leading-relaxed text-ink-soft">{children}</div>
     </section>

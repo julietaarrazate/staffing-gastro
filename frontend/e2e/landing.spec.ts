@@ -406,11 +406,14 @@ test("el resultado de Google: título y descripción propios, y los precios fuer
   // por mes…»), con las palabras pegadas.
   await sinSesion(page);
   await page.goto("/");
-  await expect(page).toHaveTitle("Oído: pedí un mozo, bartender o cocinero online");
+  // 2026-12-17 (auditoría de SEO y GEO): la búsqueda de los dos públicos y
+  // dónde, y la descripción dentro de los ~155 caracteres que muestra Google.
+  await expect(page).toHaveTitle("Oído: personal gastronómico y trabajo por turno en CABA");
   const descripcion = page.locator('meta[name="description"]');
-  await expect(descripcion).toHaveAttribute("content", /^Oído es una plataforma argentina que conecta locales gastronómicos con mozos, bartenders, cocineros, bacheros y baristas\./);
+  await expect(descripcion).toHaveAttribute("content", /^Oído conecta locales gastronómicos de CABA con mozos, bartenders, cocineros y más para cubrir turnos\./);
+  expect(((await descripcion.getAttribute("content")) ?? "").length).toBeLessThanOrEqual(160);
   // La tarjeta para compartir dice lo mismo y no pierde la imagen.
-  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", "Oído: pedí un mozo, bartender o cocinero online");
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", "Oído: personal gastronómico y trabajo por turno en CABA");
   await expect(page.locator('meta[property="og:image"]').first()).toHaveAttribute("content", /\/og\/oido\.jpg/);
   // Google no usa la sección de precios para el recorte, pero la sigue viendo.
   await expect(page.locator("#precios")).toHaveAttribute("data-nosnippet", "");
