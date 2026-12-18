@@ -339,13 +339,15 @@ async def test_login_rate_limited_per_email_even_from_many_ips(
     assert statuses[20] == 429
 
 
-async def test_login_per_email_limit_never_blocks_the_right_password(
+async def test_login_per_email_limit_also_blocks_the_right_password(
     client: AsyncClient, monkeypatch
 ):
-    """Revisión 2026-10-21: el límite por email contaba todo intento antes
-    de autenticar, así cualquiera le bloqueaba el login a otra persona
-    mandando 20 intentos con su email. Ahora cuenta solo los fallidos y con
-    la contraseña correcta se entra igual."""
+    """Revisión previa a la beta (2026-12-16): el límite por email cuenta sólo
+    los intentos fallidos, pero con el tope pasado tampoco entra la contraseña
+    correcta. Antes entraba (revisión 2026-10-21, para que nadie le trabara el
+    ingreso a otro) y entonces el tope no frenaba a quien adivina: mal = 429,
+    bien = 200. La salida del dueño es «Olvidé mi contraseña»
+    (`tests/test_ingreso_mas_firme.py`)."""
     from app.modules.identity.api import routes as identity_routes
 
     monkeypatch.setattr(identity_routes._login_rate_limit, "max_attempts", 1000)
@@ -357,20 +359,24 @@ async def test_login_per_email_limit_never_blocks_the_right_password(
         right = {"email": "mozo@staffya.com", "password": DEFAULT_PASSWORD}
         fails = [
             (await client.post("/api/v1/auth/login", json=wrong)).status_code
-            for _ in range(20)
+            for _ in range(19)
         ]
+        # Por debajo del tope, la contraseña correcta entra como siempre.
+        owner_before = await client.post("/api/v1/auth/login", json=right)
+        last_fail = await client.post("/api/v1/auth/login", json=wrong)
         owner = await client.post("/api/v1/auth/login", json=right)
         attacker = await client.post("/api/v1/auth/login", json=wrong)
-        owner_again = await client.post("/api/v1/auth/login", json=right)
     finally:
         settings.rate_limit_enabled = False
         reset_all_rate_limiters()
-    assert fails == [401] * 20
-    assert owner.status_code == 200
-    assert "access_token" not in owner.json()
-    assert access_token_of(owner)
+    assert fails == [401] * 19
+    assert owner_before.status_code == 200
+    assert last_fail.status_code == 401
+    assert owner.status_code == 429
+    assert "Olvidé mi contraseña" in owner.json()["detail"]
+    assert owner.headers.get("Retry-After")
+    assert not owner.cookies
     assert attacker.status_code == 429
-    assert owner_again.status_code == 200
 
 
 async def test_refresh_rate_limited(client: AsyncClient):

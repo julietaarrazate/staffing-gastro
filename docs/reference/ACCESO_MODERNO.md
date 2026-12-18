@@ -25,8 +25,10 @@ IA — sin tener que releer todo el código de Google/push primero.
 
 `POST /auth/google` recibe un **ID token** de Google Identity Services (GIS)
 y:
-1. Lo verifica contra el endpoint `tokeninfo` de Google (audience = nuestro
-   `GOOGLE_CLIENT_ID`, `email_verified=true`).
+1. Lo verifica acá, con las claves públicas de Google en memoria (firma,
+   audience = nuestro `GOOGLE_CLIENT_ID`, emisor Google, vencimiento,
+   `email_verified=true`). Hasta el 2026-12-18 le preguntaba a `tokeninfo`
+   en cada ingreso; hoy ese endpoint es sólo el respaldo.
 2. Si el email ya tiene cuenta → sesión normal (mismos tokens JWT propios que
    `/auth/login`, mismo contrato de respuesta). **Si esa cuenta nunca
    confirmó el email** (se registró con contraseña y no tocó el link), Google
@@ -76,6 +78,14 @@ round-trip HTTP por login — no se justifica al volumen de Staffya. Con
 (cientos/seg) y el round-trip a Google se vuelve un cuello de botella real,
 ahí sí migrar a validación local de firma JWK cacheada — no antes (ADR
 pendiente si llega ese día).
+
+**Desde el 2026-12-18 la firma se valida acá** (`GoogleLocalVerifier`, en
+`identity/infrastructure/google_token_verifier.py`). No hizo falta
+`google-auth`: `pyjwt` y `cryptography` ya eran dependencias, y `PyJWKClient`
+trae y guarda las claves. El motivo no fue el volumen sino la revisión previa
+a la beta: Google documenta `tokeninfo` como de depuración y avisa que puede
+limitar o fallar, y en una tanda grande de altas el botón de Google dependía
+de eso. `tokeninfo` queda de respaldo sólo si las claves no se pueden traer.
 
 **Cuentas Google sin contraseña local: una marca fija, no una columna
 nullable** (desde el 2026-12-16,

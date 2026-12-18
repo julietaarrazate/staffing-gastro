@@ -60,6 +60,7 @@ from app.modules.identity.domain.exceptions import (
     EmailAlreadyExistsError,
     EmailVerificationTokenInvalidError,
     GoogleEmailNotVerifiedError,
+    GoogleTokenInvalidError,
     GuestAccessDisabledError,
     InactiveUserError,
     InvalidCredentialsError,
@@ -153,6 +154,15 @@ TEST_ACCOUNT_EMAILS: frozenset[str] = frozenset(
 )
 # Las que no son de nadie: no hay quien acepte los términos por ellas.
 SHARED_ACCOUNT_EMAILS: frozenset[str] = GUEST_ACCOUNT_EMAILS | TEST_ACCOUNT_EMAILS
+# El dominio de esas cuentas es de la casa (no existe en internet): nadie se
+# da de alta con él. Sin esto, quien registraba `prueba.comercio@oido.beta`
+# antes de que la admin la creara se quedaba con «la cuenta de prueba» y veía
+# lo que ella cargara al entrar con «Ver como» (revisión previa a la beta).
+RESERVED_EMAIL_DOMAIN = "oido.beta"
+
+
+def is_reserved_email(email: str) -> bool:
+    return email.strip().lower().rpartition("@")[2] == RESERVED_EMAIL_DOMAIN
 
 # Vigencia del token de recuperación de contraseña.
 PASSWORD_RESET_TOKEN_TTL = timedelta(hours=1)
@@ -334,6 +344,10 @@ class IdentityService:
         """La cuenta nueva con su constancia de términos. El turno de hash se
         pide antes de leer la base y se devuelve antes de escribirla."""
         birth_date = self._alta_birth_date(command.accepted_terms, command.birth_date)
+        # Un email del dominio reservado se contesta como «ya registrado»: no
+        # hace falta contarle a nadie que ese dominio es especial.
+        if is_reserved_email(command.email):
+            raise EmailAlreadyExistsError(command.email)
         async with self._passwords.turn(HashWork.SIGNUP) as turn:
             if await self._users.exists_by_email(command.email):
                 raise EmailAlreadyExistsError(command.email)
@@ -404,18 +418,35 @@ class IdentityService:
         email, name = GUEST_ACCOUNTS[role]
         user = await self._users.get_by_email(email)
         if user is None:
-            user = await self._users.add(
-                User(
-                    email=email,
-                    hashed_password=NO_PASSWORD_HASH,
-                    full_name=name,
-                    role=role,
-                    is_verified=True,
+            try:
+                user = await self._users.add(
+                    User(
+                        email=email,
+                        hashed_password=NO_PASSWORD_HASH,
+                        full_name=name,
+                        role=role,
+                        is_verified=True,
+                    )
                 )
-            )
+            except EmailAlreadyExistsError:
+                # Dos primeras entradas con el PIN a la vez: la otra la creó.
+                user = await self._users.get_by_email(email)
+                if user is None:
+                    raise
         if not user.is_active:
             raise InactiveUserError()
         return await self._open_session(user, still_valid=_still_active)
+
+    async def _enter_existing_with_google(
+        self, user: User
+    ) -> GoogleLoginResult | TwoFactorChallengeIssued:
+        """Ingreso con Google a una cuenta que ya existe. Único camino: lo
+        usan el ingreso normal y la carrera de dos altas a la vez."""
+        if not user.is_active:
+            raise InactiveUserError()
+        if not user.is_verified:
+            await self._claim_unverified_account(user)
+        return await self._issue_tokens_or_challenge(user, still_valid=_still_active)
 
     async def authenticate_google(
         self, command: GoogleLoginCommand
@@ -438,14 +469,12 @@ class IdentityService:
         email = identity.email.lower()
         user = await self._users.get_by_email(email)
         if user is not None:
-            if not user.is_active:
-                raise InactiveUserError()
-            if not user.is_verified:
-                await self._claim_unverified_account(user)
-            return await self._issue_tokens_or_challenge(user, still_valid=_still_active)
+            return await self._enter_existing_with_google(user)
 
         if command.role is None:
             return GoogleRoleRequired(email=email, full_name=identity.full_name)
+        if is_reserved_email(email):
+            raise GoogleTokenInvalidError()
 
         birth_date = self._alta_birth_date(command.accepted_terms, command.birth_date)
         user = User(
@@ -459,7 +488,21 @@ class IdentityService:
             # flujo de verificación propio para estas cuentas.
             is_verified=True,
         )
-        user = await self._users.add(user)
+        try:
+            user = await self._users.add(user)
+        except EmailAlreadyExistsError:
+            # Doble toque en «Continuar con Google» (o dos pestañas): la otra
+            # alta ganó y la cuenta ya existe. Se entra a esa en vez de
+            # contestar un error interno; la bienvenida y la constancia de
+            # términos las dejó la que la creó.
+            existing = await self._users.get_by_email(email)
+            if existing is None:
+                raise
+            # Mismo camino que cualquier cuenta que ya existía: si la que
+            # ganó fue un alta con contraseña sin confirmar, hay que
+            # reclamarla (anular esa contraseña y sus sesiones), no entrar
+            # a una cuenta que otra persona sigue controlando.
+            return await self._enter_existing_with_google(existing)
         if command.accepted_terms:
             await self._record_terms_acceptance(user, TermsAcceptanceChannel.GOOGLE)
             _remember_terms_accepted(user)
@@ -987,8 +1030,9 @@ class IdentityService:
                 user.id,
             )
 
-    async def reset_password(self, token: str, new_password: str) -> None:
+    async def reset_password(self, token: str, new_password: str) -> str:
         """Valida el token de recuperación y establece la nueva contraseña.
+        Devuelve el email de la cuenta.
 
         Error genérico (`PasswordResetTokenInvalidError`) tanto si el token no
         existe, expiró o ya se usó — no-disclosure (la API la mapea siempre al
@@ -1018,6 +1062,7 @@ class IdentityService:
         if not changed:
             raise PasswordResetTokenInvalidError()
         await self._close_live_connections(user.id)
+        return user.email
 
     async def _send_verification_email(self, user: User) -> None:
         """Genera un token nuevo y manda el email de verificación —

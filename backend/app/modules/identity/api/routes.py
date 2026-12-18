@@ -19,6 +19,7 @@ from app.modules.identity.api.dependencies import (
     get_current_user,
     get_current_user_to_accept_terms,
     get_identity_service,
+    get_identity_service_mailing_after_response,
     get_two_factor_service,
     get_ws_ticket_session,
     name_lock_reason,
@@ -106,13 +107,17 @@ router = APIRouter(prefix="/auth", tags=["identity"])
 logger = logging.getLogger(__name__)
 
 ServiceDep = Annotated[IdentityService, Depends(get_identity_service)]
+MailLaterServiceDep = Annotated[
+    IdentityService, Depends(get_identity_service_mailing_after_response)
+]
 TwoFactorDep = Annotated[TwoFactorService, Depends(get_two_factor_service)]
 
 # Límite por IP para frenar fuerza bruta / abuso de alta de cuentas.
 _login_rate_limit = RateLimiter(max_attempts=10, window_seconds=60, name="login")
 # Además del límite por IP, uno por cuenta: rotando IPs se podía probar
 # contraseñas sin límite contra un mismo email (revisión de seguridad
-# 2026-10-20). Cuenta solo los intentos fallidos (revisión 2026-10-21): ver
+# 2026-10-20). Cuenta solo los intentos fallidos, y con el tope pasado no
+# entra ni la contraseña correcta (revisión previa a la beta, 2026-12-16): ver
 # `login`. Generoso para no trabar a quien se equivoca de verdad.
 _login_per_email_rate_limit = RateLimiter(
     max_attempts=20, window_seconds=900, name="login_per_email"
@@ -173,6 +178,24 @@ _two_factor_verify_rate_limit = RateLimiter(
     max_attempts=10, window_seconds=60, name="two_factor_verify"
 )
 # Alta, cambio de celular y códigos nuevos (sesión admin ya abierta).
+# Códigos errados por CUENTA al cambiar de celular, confirmar o regenerar los
+# códigos de recuperación: el límite por IP de abajo se saltea rotando la
+# dirección, y con un token robado alcanzaba para probar códigos de 6 dígitos
+# (revisión previa a la beta, 2026-12-16). Mismo tope que el paso del ingreso.
+_two_factor_manage_per_account = RateLimiter(
+    max_attempts=10, window_seconds=900, name="2fa_manage_per_account"
+)
+
+
+def _two_factor_code_guard(user_id) -> str:
+    """Frena antes de mirar el código si la cuenta ya erró demasiados.
+    Devuelve la clave para anotar un fallo (`_two_factor_code_failed`)."""
+    key = str(user_id)
+    if _two_factor_manage_per_account.is_exceeded(key):
+        _two_factor_manage_per_account.reject(key)
+    return key
+
+
 _two_factor_manage_rate_limit = RateLimiter(
     max_attempts=10, window_seconds=60, name="two_factor_manage"
 )
@@ -307,19 +330,25 @@ async def login(
     """`SessionResponse` con la sesión, o `TwoFactorChallengeResponse` si la
     cuenta es admin con la verificación en dos pasos activa: la sesión sale
     de `POST /auth/2fa/verify` con el código (ADR-0023)."""
-    # Límite por email: cuenta solo los intentos FALLIDOS y se aplica después
-    # de verificar la contraseña, así un tercero no puede bloquearle el login
-    # al dueño (con la contraseña correcta nunca hay 429 por este límite).
-    # Clave hasheada: el limitador loguea la clave en cada 429.
+    # Límite por email: cuenta solo los intentos FALLIDOS, y con el tope
+    # pasado se rechaza ANTES de mirar la contraseña. Antes se miraba primero
+    # y la correcta entraba igual, para que un tercero no pudiera trabarle el
+    # ingreso al dueño; pero así el tope no frenaba a quien adivina: mal daba
+    # 429 y bien daba 200 (revisión previa a la beta, 2026-12-16). El dueño
+    # trabado sale con «Olvidé mi contraseña», que limpia la cuenta
+    # (`reset_password`), o esperando la ventana. Clave hasheada: el limitador
+    # loguea la clave en cada 429.
     email_key = email_log_key(payload.email)
+    if _login_per_email_rate_limit.is_exceeded(email_key):
+        _login_per_email_rate_limit.reject(
+            email_key, hint="O usá «Olvidé mi contraseña»."
+        )
     try:
         tokens = await service.authenticate(
             LoginCommand(email=payload.email, password=payload.password)
         )
     except InvalidCredentialsError as exc:
         logger.warning("login fallido (credenciales inválidas) ip=%s", _client_ip(request))
-        if _login_per_email_rate_limit.is_exceeded(email_key):
-            _login_per_email_rate_limit.reject(email_key)
         _login_per_email_rate_limit.record(email_key)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -607,11 +636,13 @@ async def update_me(
     dependencies=[Depends(_forgot_password_rate_limit)],
 )
 async def forgot_password(
-    payload: ForgotPasswordRequest, service: ServiceDep
+    payload: ForgotPasswordRequest, service: MailLaterServiceDep
 ) -> ForgotPasswordResponse:
     """Siempre responde 202 con el mismo body, exista o no el usuario
     (anti-enumeración): el caso de uso decide en silencio si corresponde
-    generar y mandar un token nuevo."""
+    generar y mandar un token nuevo. El mail sale después de responder, para
+    que la demora del envío (segundos) no delate que la cuenta existe; queda
+    la diferencia chica de guardar el token."""
     await service.request_password_reset(payload.email)
     return ForgotPasswordResponse()
 
@@ -623,12 +654,15 @@ async def forgot_password(
 )
 async def reset_password(payload: ResetPasswordRequest, service: ServiceDep) -> None:
     try:
-        await service.reset_password(payload.token, payload.new_password)
+        email = await service.reset_password(payload.token, payload.new_password)
     except PasswordResetTokenInvalidError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Enlace inválido o vencido",
         ) from exc
+    # Quien probó contraseñas contra esta cuenta no la deja trabada: el dueño
+    # acaba de demostrar que tiene el mail y puede entrar ya con la nueva.
+    _login_per_email_rate_limit.forget(email_log_key(email))
 
 
 @router.post(
@@ -654,7 +688,7 @@ async def verify_email(payload: VerifyEmailRequest, service: ServiceDep) -> None
     dependencies=[Depends(_resend_verification_rate_limit)],
 )
 async def resend_verification(
-    payload: ResendVerificationRequest, service: ServiceDep
+    payload: ResendVerificationRequest, service: MailLaterServiceDep
 ) -> ResendVerificationResponse:
     """Siempre responde 202 con el mismo body, exista o no el usuario y esté
     o no ya verificado (anti-enumeración, mismo criterio que
@@ -736,12 +770,16 @@ async def two_factor_setup(
     """Devuelve el secreto y el `otpauth://` del QR. Queda pendiente hasta
     `POST /auth/2fa/confirm`. Si ya está activa, pide una sesión verificada
     y un código actual (`code`)."""
+    code_key = _two_factor_code_guard(session.user.id)
     try:
         enrollment = await two_factor.start_enrollment(
             session.user,
             session_verified=session.two_factor_verified,
             current_code=payload.code,
         )
+    except TwoFactorCodeInvalidError as exc:
+        _two_factor_manage_per_account.record(code_key)
+        raise _two_factor_http_error(exc) from exc
     except (
         TwoFactorNotConfiguredError,
         TwoFactorNotAllowedError,
@@ -767,8 +805,12 @@ async def two_factor_confirm(
     """Activa la verificación, cierra las demás sesiones de la cuenta y
     devuelve una sesión verificada con los códigos de recuperación (se
     muestran esta única vez)."""
+    code_key = _two_factor_code_guard(session.user.id)
     try:
         tokens, codes = await service.confirm_two_factor_enrollment(session, payload.code)
+    except TwoFactorCodeInvalidError as exc:
+        _two_factor_manage_per_account.record(code_key)
+        raise _two_factor_http_error(exc) from exc
     except (
         TwoFactorNotConfiguredError,
         TwoFactorNotAllowedError,
@@ -853,8 +895,12 @@ async def two_factor_recovery_codes(
 ) -> RecoveryCodesResponse:
     """Pide sesión verificada (`get_current_user`, el candado normal) y un
     código actual, de la app o de recuperación."""
+    code_key = _two_factor_code_guard(current_user.id)
     try:
         codes = await two_factor.regenerate_recovery_codes(current_user, payload.code)
+    except TwoFactorCodeInvalidError as exc:
+        _two_factor_manage_per_account.record(code_key)
+        raise _two_factor_http_error(exc) from exc
     except (
         TwoFactorNotConfiguredError,
         TwoFactorNotAllowedError,

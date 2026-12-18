@@ -216,7 +216,7 @@ async def test_compromiso_no_admin_403(client, session_factory):
 # --- Métricas ----------------------------------------------------------
 
 
-async def test_metricas_plan_elegido_y_compromiso_sin_cuentas_de_prueba(client, session_factory):
+async def test_metricas_plan_elegido_y_compromiso_sin_cuentas_de_prueba(client, session_factory, alta_con_dominio_reservado):
     admin = await make_admin(client, session_factory, "admin_met1@test.com")
     real = await _employer(client, "emp_met_real@test.com")
     real2 = await _employer(client, "emp_met_real2@test.com")
@@ -374,7 +374,7 @@ async def _stats(client, admin, *, billing: bool) -> dict:
 
 
 async def test_toda_la_seccion_excluye_cuentas_de_prueba_con_cobro_apagado_y_prendido(
-    client, session_factory
+    client, session_factory, alta_con_dominio_reservado
 ):
     admin = await make_admin(client, session_factory, "admin_univ@test.com")
     real = await _employer(client, "emp_univ_real@test.com")
