@@ -221,6 +221,12 @@ def setup_sentry() -> None:
             environment=settings.environment,
             traces_sample_rate=settings.sentry_traces_sample_rate,
             send_default_pii=False,
+            # Sin esto viajaban datos personales en cada error: el SDK adjunta
+            # el cuerpo JSON del pedido (email, nombre, texto de un chat)
+            # aunque `send_default_pii` esté apagado, y las variables locales
+            # de cada función de la traza. `_scrub` tapa secretos, no datos.
+            max_request_body_size="never",
+            include_local_variables=False,
             before_send=scrub_sentry_event,
             # Las mediciones llevan URLs y parámetros: pasan por el mismo
             # filtro de secretos que los errores (p. ej. `?token=` del WS).

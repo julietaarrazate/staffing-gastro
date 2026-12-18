@@ -370,3 +370,18 @@ class WeeklyMetricsResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     weeks: list[WeekSummaryResponse]
+
+
+class AdminActionResponse(BaseModel):
+    """Una fila del registro de acciones de admin. Los nombres se resuelven al
+    leer: si la cuenta ya no existe, vienen en `null`."""
+
+    id: UUID
+    created_at: datetime
+    admin_user_id: UUID
+    admin_name: str | None
+    action: str
+    target_type: str
+    target_id: UUID
+    target_name: str | None
+    reason: str | None

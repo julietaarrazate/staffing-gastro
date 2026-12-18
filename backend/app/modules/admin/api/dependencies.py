@@ -1,5 +1,6 @@
 """Dependencias de FastAPI para el módulo de administración."""
 
+import logging
 from typing import Annotated
 from uuid import UUID
 
@@ -9,8 +10,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_session
 from app.core.ws_manager import ws_manager
 from app.modules.admin.api.identidad import estado_de_identidad_con, nombre_verificado_con
-from app.modules.admin.application.ports import AccountDeviceRemover, LiveConnectionCloser
+from app.modules.admin.application.ports import (
+    AccountDeviceRemover,
+    AdminActionLog,
+    LiveConnectionCloser,
+)
 from app.modules.admin.application.services import AdminService
+from app.modules.admin.infrastructure.action_log import SqlAlchemyAdminActionLog
 from app.modules.application.infrastructure.repositories import (
     SqlAlchemyShiftApplicationRepository,
 )
@@ -33,6 +39,8 @@ from app.modules.subscription.infrastructure.repositories import (
 )
 from app.modules.support.infrastructure.repositories import SqlAlchemySupportTicketRepository
 from app.modules.worker.infrastructure.repositories import SqlAlchemyWorkerProfileRepository
+
+logger = logging.getLogger(__name__)
 
 
 class _WsConnectionCloser(LiveConnectionCloser):
@@ -81,3 +89,41 @@ def get_admin_service(
         identity_status=estado_de_identidad_con(session),
         verified_name_setter=nombre_verificado_con(session),
     )
+
+
+def get_admin_action_log(
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> AdminActionLog:
+    return SqlAlchemyAdminActionLog(session)
+
+
+def get_user_names(
+    session: Annotated[AsyncSession, Depends(get_session)],
+):
+    """Para mostrar el registro con nombres: se resuelven al leer."""
+    return SqlAlchemyUserRepository(session).full_names_by_ids
+
+
+async def anotar_sin_frenar(
+    audit: AdminActionLog,
+    admin_user_id: UUID,
+    action: str,
+    target_type: str,
+    target_id: UUID,
+    reason: str | None = None,
+) -> None:
+    """Anota una acción que YA se hizo. Si el registro falla, no se le
+    responde «falló» a la admin (sería mentira: la reintentaría): queda el
+    aviso en el log, con quién y sobre qué. Promover a admin y «Ver como» no
+    usan esto: ahí no puede haber acción sin rastro."""
+    try:
+        await audit.record(admin_user_id, action, target_type, target_id, reason)
+    except Exception:
+        logger.exception(
+            "admin.registro_fallido",
+            extra={
+                "admin_id": str(admin_user_id),
+                "action": action,
+                "target_id": str(target_id),
+            },
+        )

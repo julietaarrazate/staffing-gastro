@@ -12,6 +12,9 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 
 from app.core.rate_limit import RateLimiter
+from app.modules.admin.api.dependencies import anotar_sin_frenar, get_admin_action_log
+from app.modules.admin.application import ports as registro
+from app.modules.admin.application.ports import AdminActionLog
 from app.modules.encuesta.api.dependencies import get_survey_service
 from app.modules.encuesta.api.schemas import (
     SurveyListResponse,
@@ -100,11 +103,19 @@ async def summary(_: AdminDep, service: ServiceDep):
     response_model=SurveyResponseOut,
     summary="Borrar el contacto de una respuesta (queda como estadística)",
 )
-async def clear_contact(survey_id: UUID, _: AdminDep, service: ServiceDep):
+async def clear_contact(
+    survey_id: UUID,
+    admin: AdminDep,
+    service: ServiceDep,
+    audit: Annotated[AdminActionLog, Depends(get_admin_action_log)],
+):
     try:
         response = await service.clear_contact(survey_id)
     except SurveyNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Respuesta no encontrada"
         ) from exc
+    await anotar_sin_frenar(
+        audit, admin.id, registro.ACTION_CLEAR_SURVEY_CONTACT, registro.TARGET_SURVEY, survey_id
+    )
     return _to_out(response)

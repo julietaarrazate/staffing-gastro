@@ -46,6 +46,8 @@ const NAV: NavItem[] = [
   { href: "/admin/herramientas", label: "Herramientas" },
   // Verificación en dos pasos de la cuenta (ADR-0023).
   { href: "/admin/seguridad", label: "Seguridad" },
+  // Qué hizo cada admin, sobre quién y cuándo.
+  { href: "/admin/registro", label: "Registro" },
 ];
 
 function isActive(pathname: string, href: string): boolean {

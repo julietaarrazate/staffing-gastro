@@ -5,14 +5,21 @@ reactivar, verificar, promover) reutiliza el repositorio de identidad.
 """
 
 import logging
+from collections.abc import Awaitable, Callable
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
 from app.core.log_privacy import mask_email
-from app.modules.admin.api.dependencies import get_admin_service
+from app.modules.admin.api.dependencies import (
+    anotar_sin_frenar,
+    get_admin_action_log,
+    get_admin_service,
+    get_user_names,
+)
 from app.modules.admin.api.schemas import (
+    AdminActionResponse,
     AdminShiftCloseRequest,
     AdminShiftClosureResponse,
     AdminSubscriptionSummaryResponse,
@@ -37,6 +44,8 @@ from app.modules.admin.application.exceptions import (
     TargetUserNotFoundError,
 )
 from app.modules.admin.application.periods import MAX_WEEKS, METRICS_PERIODS
+from app.modules.admin.application import ports as registro
+from app.modules.admin.application.ports import AdminActionLog
 from app.modules.admin.application.services import AdminService
 from app.modules.identity.api.dependencies import require_roles
 from app.modules.identity.domain.entities import User
@@ -49,6 +58,12 @@ logger = logging.getLogger(__name__)
 
 ServiceDep = Annotated[AdminService, Depends(get_admin_service)]
 AdminDep = Annotated[User, Depends(require_roles(UserRole.ADMIN))]
+# El registro de lo que hace cada admin: se anota después de que la acción
+# salió bien, con quién la hizo y sobre quién.
+AuditDep = Annotated[AdminActionLog, Depends(get_admin_action_log)]
+NamesDep = Annotated[
+    Callable[[list[UUID]], Awaitable[dict[UUID, str]]], Depends(get_user_names)
+]
 LimitDep = Annotated[int, Query(ge=1, le=100)]
 OffsetDep = Annotated[int, Query(ge=0)]
 
@@ -176,7 +191,11 @@ async def get_user_detail(user_id: UUID, _: AdminDep, service: ServiceDep):
     summary="Corregir el nombre de una persona, con motivo",
 )
 async def rename_user(
-    user_id: UUID, payload: RenameUserRequest, admin: AdminDep, service: ServiceDep
+    user_id: UUID,
+    payload: RenameUserRequest,
+    admin: AdminDep,
+    service: ServiceDep,
+    audit: AuditDep,
 ):
     try:
         user = await service.rename_user(admin, user_id, payload.full_name, payload.reason)
@@ -184,6 +203,9 @@ async def rename_user(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Usuario no encontrado"
         ) from exc
+    await anotar_sin_frenar(
+        audit, admin.id, registro.ACTION_RENAME, registro.TARGET_USER, user_id, payload.reason
+    )
     return user
 
 
@@ -193,10 +215,16 @@ async def rename_user(
     summary="Registrar el compromiso de pago («precio fundador») de un comercio",
 )
 async def set_payment_commitment(
-    user_id: UUID, payload: PaymentCommitmentRequest, _: AdminDep, service: ServiceDep
+    user_id: UUID,
+    payload: PaymentCommitmentRequest,
+    current: AdminDep,
+    service: ServiceDep,
+    audit: AuditDep,
 ):
     try:
-        return await service.set_payment_commitment(user_id, payload.plan_code, payload.price_ars)
+        result = await service.set_payment_commitment(
+            user_id, payload.plan_code, payload.price_ars
+        )
     except TargetCompanyNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Comercio no encontrado"
@@ -205,6 +233,10 @@ async def set_payment_commitment(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
         ) from exc
+    await anotar_sin_frenar(
+        audit, current.id, registro.ACTION_SET_COMMITMENT, registro.TARGET_USER, user_id
+    )
+    return result
 
 
 @router.delete(
@@ -212,13 +244,19 @@ async def set_payment_commitment(
     response_model=AdminSubscriptionSummaryResponse,
     summary="Borrar el compromiso de pago de un comercio",
 )
-async def clear_payment_commitment(user_id: UUID, _: AdminDep, service: ServiceDep):
+async def clear_payment_commitment(
+    user_id: UUID, current: AdminDep, service: ServiceDep, audit: AuditDep
+):
     try:
-        return await service.clear_payment_commitment(user_id)
+        result = await service.clear_payment_commitment(user_id)
     except TargetCompanyNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Comercio no encontrado"
         ) from exc
+    await anotar_sin_frenar(
+        audit, current.id, registro.ACTION_CLEAR_COMMITMENT, registro.TARGET_USER, user_id
+    )
+    return result
 
 
 @router.post(
@@ -226,7 +264,9 @@ async def clear_payment_commitment(user_id: UUID, _: AdminDep, service: ServiceD
     response_model=AdminUserResponse,
     summary="Suspender un usuario",
 )
-async def suspend_user(user_id: UUID, current: AdminDep, service: ServiceDep):
+async def suspend_user(
+    user_id: UUID, current: AdminDep, service: ServiceDep, audit: AuditDep
+):
     try:
         result = await service.suspend_user(current, user_id)
     except CannotModifySelfError as exc:
@@ -239,6 +279,9 @@ async def suspend_user(user_id: UUID, current: AdminDep, service: ServiceDep):
             status_code=status.HTTP_404_NOT_FOUND, detail="Usuario no encontrado"
         ) from exc
     logger.warning("admin suspend_user: admin=%s target=%s", current.id, user_id)
+    await anotar_sin_frenar(
+        audit, current.id, registro.ACTION_SUSPEND, registro.TARGET_USER, user_id
+    )
     return result
 
 
@@ -262,7 +305,11 @@ async def suspension_preview(user_id: UUID, current: AdminDep, service: ServiceD
     summary="Cerrar un turno empezado en nombre de una cuenta suspendida",
 )
 async def close_shift_for_suspended_account(
-    shift_id: UUID, body: AdminShiftCloseRequest, current: AdminDep, service: ServiceDep
+    shift_id: UUID,
+    body: AdminShiftCloseRequest,
+    current: AdminDep,
+    service: ServiceDep,
+    audit: AuditDep,
 ):
     """Decisión 21 (ADR-0024): marca la salida (trabajador suspendido) y/o
     cierra el turno (comercio suspendido). 404 si el turno no existe; 409 si
@@ -287,6 +334,9 @@ async def close_shift_for_suspended_account(
         result.finish,
         result.notifies,
     )
+    await anotar_sin_frenar(
+        audit, current.id, registro.ACTION_CLOSE_SHIFT, registro.TARGET_SHIFT, shift_id
+    )
     return result
 
 
@@ -295,7 +345,9 @@ async def close_shift_for_suspended_account(
     response_model=AdminUserResponse,
     summary="Reactivar un usuario",
 )
-async def activate_user(user_id: UUID, current: AdminDep, service: ServiceDep):
+async def activate_user(
+    user_id: UUID, current: AdminDep, service: ServiceDep, audit: AuditDep
+):
     try:
         result = await service.activate_user(user_id)
     except TargetUserNotFoundError as exc:
@@ -303,6 +355,9 @@ async def activate_user(user_id: UUID, current: AdminDep, service: ServiceDep):
             status_code=status.HTTP_404_NOT_FOUND, detail="Usuario no encontrado"
         ) from exc
     logger.warning("admin activate_user: admin=%s target=%s", current.id, user_id)
+    await anotar_sin_frenar(
+        audit, current.id, registro.ACTION_ACTIVATE, registro.TARGET_USER, user_id
+    )
     return result
 
 
@@ -311,7 +366,9 @@ async def activate_user(user_id: UUID, current: AdminDep, service: ServiceDep):
     response_model=AdminUserResponse,
     summary="Verificar un usuario",
 )
-async def verify_user(user_id: UUID, current: AdminDep, service: ServiceDep):
+async def verify_user(
+    user_id: UUID, current: AdminDep, service: ServiceDep, audit: AuditDep
+):
     try:
         result = await service.verify_user(user_id)
     except TargetUserNotFoundError as exc:
@@ -319,6 +376,9 @@ async def verify_user(user_id: UUID, current: AdminDep, service: ServiceDep):
             status_code=status.HTTP_404_NOT_FOUND, detail="Usuario no encontrado"
         ) from exc
     logger.info("admin verify_user: admin=%s target=%s", current.id, user_id)
+    await anotar_sin_frenar(
+        audit, current.id, registro.ACTION_VERIFY, registro.TARGET_USER, user_id
+    )
     return result
 
 
@@ -327,7 +387,9 @@ async def verify_user(user_id: UUID, current: AdminDep, service: ServiceDep):
     response_model=AdminUserResponse,
     summary="Promover un usuario a administrador",
 )
-async def promote_user(user_id: UUID, current: AdminDep, service: ServiceDep):
+async def promote_user(
+    user_id: UUID, current: AdminDep, service: ServiceDep, audit: AuditDep
+):
     try:
         result = await service.promote_to_admin(user_id)
     except TargetUserNotFoundError as exc:
@@ -336,6 +398,7 @@ async def promote_user(user_id: UUID, current: AdminDep, service: ServiceDep):
         ) from exc
     # Otorga rol ADMIN — el evento de mayor sensibilidad de todo este router.
     logger.warning("admin promote_user: admin=%s target=%s → ADMIN", current.id, user_id)
+    await audit.record(current.id, registro.ACTION_PROMOTE, registro.TARGET_USER, user_id)
     return result
 
 
@@ -344,7 +407,9 @@ async def promote_user(user_id: UUID, current: AdminDep, service: ServiceDep):
     response_model=ImpersonateResponse,
     summary='"Ver como": entrar a la cuenta de un usuario para testing/soporte (admin)',
 )
-async def impersonate_user(user_id: UUID, current: AdminDep, service: ServiceDep):
+async def impersonate_user(
+    user_id: UUID, current: AdminDep, service: ServiceDep, audit: AuditDep
+):
     try:
         user, access_token = await service.impersonate(user_id, current)
     except TargetUserNotFoundError as exc:
@@ -356,9 +421,9 @@ async def impersonate_user(user_id: UUID, current: AdminDep, service: ServiceDep
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="No se puede ver la app como otra cuenta de administrador",
         ) from exc
-    # Auditoría: quién vio la app como quién y cuándo (dato sensible — un
-    # admin accede a la cuenta de un usuario real). Ver ADR pendiente si esto
-    # necesita persistirse en tabla además del log.
+    # Quién vio la app como quién y cuándo (dato sensible: un admin accede a
+    # la cuenta de un usuario real). Queda en el registro de acciones.
+    await audit.record(current.id, registro.ACTION_IMPERSONATE, registro.TARGET_USER, user.id)
     logger.warning(
         "admin impersonate: admin=%s (%s) → target=%s (%s, rol=%s)",
         current.id,
@@ -372,3 +437,41 @@ async def impersonate_user(user_id: UUID, current: AdminDep, service: ServiceDep
         user=AdminUserResponse.model_validate(user),
         read_only=not service.is_test_account(user),
     )
+
+
+@router.get(
+    "/actions",
+    response_model=list[AdminActionResponse],
+    summary="Registro de acciones de admin (las más nuevas primero)",
+)
+async def list_admin_actions(
+    _: AdminDep,
+    audit: AuditDep,
+    names: NamesDep,
+    response: Response,
+    limit: LimitDep = 50,
+    offset: OffsetDep = 0,
+):
+    """Quién hizo qué, sobre quién y cuándo. El total viaja en
+    `X-Total-Count`. Los nombres se resuelven acá: el registro guarda sólo
+    los identificadores."""
+    actions, total = await audit.list(limit=limit, offset=offset)
+    ids = {a.admin_user_id for a in actions} | {
+        a.target_id for a in actions if a.target_type == registro.TARGET_USER
+    }
+    by_id = await names(list(ids))
+    response.headers["X-Total-Count"] = str(total)
+    return [
+        AdminActionResponse(
+            id=a.id,
+            created_at=a.created_at,
+            admin_user_id=a.admin_user_id,
+            admin_name=by_id.get(a.admin_user_id),
+            action=a.action,
+            target_type=a.target_type,
+            target_id=a.target_id,
+            target_name=by_id.get(a.target_id) if a.target_type == registro.TARGET_USER else None,
+            reason=a.reason,
+        )
+        for a in actions
+    ]
