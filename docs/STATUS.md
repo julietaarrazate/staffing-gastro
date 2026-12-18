@@ -29,7 +29,7 @@ mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a toca
 de esta lista que no es tuya, avisá primero.
 
 - Revisión previa a la beta, tanda 6: ingreso y recuperación (backend `identity`, `core/rate_limit`, `notification`) · #891 · pedido del 2026-12-18 (falta anotar si de Abril o de Julieta).
-- Revisión previa a la beta, tanda 10a: accesibilidad y entrada (frontend `app/*/layout.tsx`, `components/landing/pase/Encabezado`, `globals.css`, `app/admin/PanelAdmin`, `app/chats/MarcoChats`) · PRNUM · pedido del 2026-12-18 (falta anotar si de Abril o de Julieta).
+- Revisión previa a la beta, tanda 10a: accesibilidad y entrada (frontend `app/*/layout.tsx`, `components/landing/pase/Encabezado`, `globals.css`, `app/admin/PanelAdmin`, `app/chats/MarcoChats`) · #894 · pedido del 2026-12-18 (falta anotar si de Abril o de Julieta).
 
 ---
 
@@ -53,7 +53,7 @@ sección y queda la bitácora.
 | 8a | Mails: tope propio por día y por prioridad, debajo del cupo gratis del proveedor, con aviso a la admin ([historial](./historial/2026-12-18-tope-diario-de-mails.md)) | ✅ En producción (#887, 2026-12-18) |
 | 8b | Carga: la lista de disponibles se recorta por zona en la base, el límite del alta cuenta por red (30 cada 10 minutos, IPv6 por bloque), búsqueda por email con índice, reconexión del chat escalonada ([historial](./historial/2026-12-18-carga-del-pico.md)) | ✅ En producción (#889, 2026-12-18) |
 | 9 | Panel de admin y datos: registro consultable de las acciones de admin; el monitoreo de errores sin datos personales | ⏳ Propuesta, prioridad media |
-| 10a | Accesibilidad y entrada: título de pestaña por pantalla, foco del menú del celular, borde de los campos, etiqueta de «Años de experiencia», foto del acceso pedida desde el HTML ([historial](./historial/2026-12-18-accesibilidad-y-entrada.md)) | 🔄 En PR (PRNUM) |
+| 10a | Accesibilidad y entrada: título de pestaña por pantalla, foco del menú del celular, borde de los campos, etiqueta de «Años de experiencia», foto del acceso pedida desde el HTML ([historial](./historial/2026-12-18-accesibilidad-y-entrada.md)) | 🔄 En PR (#894) |
 | 10b | Orden: docs que se contradicen (incluido `TRUST_SYSTEM.md`); pruebas con fecha vencida; acciones de GitHub fijadas por SHA; CORS; topes de Gemini debajo del cupo | 🔄 En curso |
 
 Las tandas 5 a 10 son la propuesta del 2026-12-18. **Orden aprobado ese día:** primero lo que
