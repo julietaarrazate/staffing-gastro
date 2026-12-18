@@ -359,6 +359,18 @@ def _reloj_de_la_regla_de_horario(request, monkeypatch):
     )
 
 
+@pytest.fixture(autouse=True)
+def _reloj_del_cierre_del_chat(monkeypatch):
+    """El chat de un turno deja de admitir mensajes 30 días después de que
+    terminó. Muchas pruebas arman turnos con fechas fijas que el reloj ya dejó
+    atrás y no prueban eso: su reloj queda en el año 2000. Las del cierre
+    (`tests/test_abuso_entre_usuarios.py`) lo mueven ellas."""
+    monkeypatch.setattr(
+        "app.modules.chat.application.services._ahora",
+        lambda: datetime(2000, 1, 1, tzinfo=timezone.utc),
+    )
+
+
 @pytest.fixture
 def alta_con_dominio_reservado(monkeypatch):
     """Deja registrar por la API emails del dominio de las cuentas de prueba e

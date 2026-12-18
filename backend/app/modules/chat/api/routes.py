@@ -25,6 +25,7 @@ from app.modules.chat.api.schemas import (
 )
 from app.modules.chat.application.services import ChatService
 from app.modules.chat.domain.exceptions import (
+    ConversationClosedError,
     ConversationNotFoundError,
     EmptyMessageError,
 )
@@ -45,6 +46,17 @@ RecorderDep = Annotated[IdempotencyRecorder, Depends(idempotent)]
 # PRODUCTION_HARDENING.md: antes sin ningún límite — es un endpoint
 # autenticado (no anónimo como login/register), así que se limita por
 # usuario, no por IP (ver RateLimiter.check en app/core/rate_limit.py).
+# Lo lee el frontend para cambiar el campo de escribir por el aviso.
+# El código, no el 409: ese status también lo da un reintento con la misma
+# `Idempotency-Key` mientras el primer envío sigue en curso.
+CONVERSATION_CLOSED_DETAIL = {
+    "code": "chat_cerrado",
+    "message": (
+        "Esta conversación está cerrada. Si necesitás algo de este turno, "
+        "escribinos por Soporte."
+    ),
+}
+
 _send_message_rate_limit = RateLimiter(
     max_attempts=30, window_seconds=60, name="chat_send_message"
 )
@@ -112,6 +124,11 @@ async def send_message(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Conversación no encontrada",
+        ) from exc
+    except ConversationClosedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=CONVERSATION_CLOSED_DETAIL,
         ) from exc
     except EmptyMessageError as exc:
         raise HTTPException(
