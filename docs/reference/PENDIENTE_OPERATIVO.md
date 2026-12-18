@@ -439,28 +439,18 @@ Nada de esto es código. Los tres puntos quedaron hechos el 2026-12-17
 **GitGuardian (2026-12-17):** quedaron 0 incidentes abiertos del repo. Todos
 eran valores de prueba y se marcaron como falsos positivos.
 
-### 🟠 Search Console: mapa del sitio e indexación — pendiente de Julieta (2026-12-17)
+### ✅ Search Console y Bing Webmaster Tools — hecho (2026-12-18)
 
-Pedido: Abril, al cerrar el #865. Las páginas públicas (cómo funciona, para locales, para
-trabajar, precios, Buenos Aires, puestos y una por cada uno de los 20 puestos) están en
-producción desde el 2026-12-17 con los textos finales. Google tenía sólo 5 páginas porque
-leyó el mapa del sitio por última vez el 2026-12-12, antes de que existieran.
+Pedido: Abril, al cerrar el #865; lo terminó Julieta con Claude in Chrome después del #884
+([historial](../historial/2026-12-18-search-console-bing-y-bios.md)).
 
-1. **Volver a enviar el mapa del sitio.** Search Console → propiedad `oido.com.ar` →
-   Sitemaps → enviar `https://www.oido.com.ar/sitemap.xml`. Hoy lista 31 direcciones (más
-   los turnos abiertos del día), todas responden bien.
-2. **Pedir la indexación de las siete principales.** Inspección de URLs → pegar cada una →
-   «Solicitar indexación»:
-   - `https://www.oido.com.ar/`
-   - `https://www.oido.com.ar/como-funciona`
-   - `https://www.oido.com.ar/para-comercios`
-   - `https://www.oido.com.ar/para-trabajar`
-   - `https://www.oido.com.ar/precios`
-   - `https://www.oido.com.ar/puestos`
-   - `https://www.oido.com.ar/buenos-aires`
-
-   Las 20 de puesto no hace falta pedirlas una por una: Google las encuentra por el mapa del
-   sitio y por los enlaces de `/puestos`.
+1. **Search Console:** el mapa del sitio figura «Correcto» (enviado el 2026-12-17). Se pidió
+   la indexación de la home, `/para-trabajar`, `/puestos/mozo` y `/puestos/bartender`;
+   `/puestos/cocinero` ya estaba indexada. La cuota diaria de solicitudes es chica: no gastarla
+   en páginas que ya figuran indexadas.
+2. **Bing Webmaster Tools:** `oido.com.ar` importado desde Search Console, a nivel dominio
+   (cubre el `www`). Mapa del sitio enviado: «Success», 29 URLs. ChatGPT y Copilot buscan con
+   Bing.
 3. **Qué es normal en «Páginas no indexadas»** (revisado contra producción el 2026-12-15, ver
    [historial](../historial/2026-12-15-seo-geo-paginas-publicas.md)): «Página con redirección»
    (`oido.com.ar` sin `www`, `http`, barra final), «Página alternativa con etiqueta canónica
