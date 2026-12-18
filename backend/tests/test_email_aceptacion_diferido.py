@@ -63,7 +63,8 @@ async def test_con_run_after_response_el_envio_queda_para_despues():
     await fn(*args)
     assert len(sender.sent) == 1
     assert sender.sent[0].to == "w@staffya.com"
-    assert "Bar Palermo" in sender.sent[0].subject
+    assert "Bar Palermo" in sender.sent[0].html
+    assert "Bar Palermo" not in sender.sent[0].subject
 
 
 async def test_sin_run_after_response_envia_en_el_momento():
