@@ -11,11 +11,13 @@ Ahora el plan se consulta antes de publicar y se cuenta después de que el
 turno quedó guardado como publicado."""
 
 import uuid
+from datetime import timedelta
 
 import pytest
 from httpx import AsyncClient
 
 from app.core.config import settings
+from app.core.tz import now_art
 from app.modules.shift.domain.exceptions import ShiftConcurrentModificationError
 from app.modules.shift.infrastructure.repositories import SqlAlchemyShiftRepository
 from tests.test_subscription import _employer_with_company, _shift_payload
@@ -174,11 +176,13 @@ async def test_un_evento_suma_un_turno_por_cada_puesto_publicado(client: AsyncCl
 
 
 def _payload_del_asistente(**overrides) -> dict:
+    # Siempre a futuro (relativo al reloj), no una fecha fija que se vence.
+    dia = (now_art() + timedelta(days=90)).strftime("%Y-%m-%d")
     payload = {
         "position": "mozo",
         "quantity": 1,
-        "start_at": "2027-03-13T20:00:00-03:00",
-        "end_at": "2027-03-13T23:00:00-03:00",
+        "start_at": f"{dia}T20:00:00-03:00",
+        "end_at": f"{dia}T23:00:00-03:00",
         "pay_amount": "15000",
         "currency": "ARS",
         "tips": True,
