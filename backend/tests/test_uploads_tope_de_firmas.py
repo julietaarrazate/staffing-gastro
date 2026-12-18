@@ -28,18 +28,22 @@ def firmas_con_tope(monkeypatch):
 def test_los_topes_declarados_son_los_acordados():
     r = upload_routes
     assert (r._sign_image_hourly_limit.max_attempts, r._sign_image_hourly_limit.window_seconds) == (
-        20,
+        6,
         3600,
     )
     assert (r._sign_image_daily_limit.max_attempts, r._sign_image_daily_limit.window_seconds) == (
-        60,
+        15,
         86400,
     )
-    assert (r._sign_cv_hourly_limit.max_attempts, r._sign_cv_daily_limit.max_attempts) == (10, 20)
+    assert (
+        r._sign_identity_hourly_limit.max_attempts,
+        r._sign_identity_daily_limit.max_attempts,
+    ) == (9, 18)
+    assert (r._sign_cv_hourly_limit.max_attempts, r._sign_cv_daily_limit.max_attempts) == (3, 6)
     assert (
         r._sign_business_document_hourly_limit.max_attempts,
         r._sign_business_document_daily_limit.max_attempts,
-    ) == (10, 20)
+    ) == (3, 6)
 
 
 @pytest.mark.parametrize(
@@ -105,7 +109,20 @@ async def test_el_403_por_rol_no_consume_cupo(client: AsyncClient, firmas_con_to
     assert (await client.post(SIGN_IMAGE, headers=worker)).status_code == 200
 
 
-async def test_las_tres_clases_de_foto_comparten_un_contador(
+async def test_la_identidad_tiene_su_propio_contador(
+    client: AsyncClient, firmas_con_tope, monkeypatch
+):
+    monkeypatch.setattr(upload_routes._sign_image_hourly_limit, "max_attempts", 1)
+    monkeypatch.setattr(upload_routes._sign_identity_hourly_limit, "max_attempts", 1)
+    worker = await auth_headers(client, "worker", "w_tope_ident@staffya.com")
+    base = "/api/v1/uploads/sign-image?kind="
+    assert (await client.post(base + "identity", headers=worker)).status_code == 200
+    assert (await client.post(base + "identity", headers=worker)).status_code == 429
+    # Agotada la identidad, la foto de perfil de la misma cuenta sigue firmando.
+    assert (await client.post(base + "profile", headers=worker)).status_code == 200
+
+
+async def test_perfil_y_portada_comparten_un_contador(
     client: AsyncClient, firmas_con_tope, monkeypatch
 ):
     monkeypatch.setattr(upload_routes._sign_image_hourly_limit, "max_attempts", 2)

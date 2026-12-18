@@ -43,7 +43,7 @@ class ConnectionManager:
         """Registra la conexión sobre el hilo del turno con `worker_user_id`.
 
         Devuelve `False` (y no registra la conexión) si ya se alcanzó el
-        tope para este hilo — el caller debe cerrar el WebSocket. El tope es
+        tope para este hilo o para esta persona (`user_id`, en todos sus turnos) — el caller debe cerrar el WebSocket. El tope es
         por hilo, no por turno: las conexiones que quedaron abiertas sobre un
         hilo anterior (hasta que el próximo envío las corte) no le quitan
         lugar a quien tiene el turno ahora."""
@@ -51,6 +51,13 @@ class ConnectionManager:
             1 for thread in self._chat[shift_id].values() if thread == worker_user_id
         )
         if on_thread >= MAX_CONNECTIONS_PER_KEY:
+            return False
+        # Y también por persona: abriendo turnos distintos, una cuenta no
+        # pasa el tope de conexiones de chat en total.
+        if user_id is not None and (
+            sum(1 for owner in self._chat_users.values() if owner == user_id)
+            >= MAX_CONNECTIONS_PER_KEY
+        ):
             return False
         self._chat[shift_id][websocket] = worker_user_id
         if user_id is not None:
