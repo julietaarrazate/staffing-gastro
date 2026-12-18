@@ -21,7 +21,7 @@ from app.modules.notification.api.dependencies import (
     get_email_sender,
     get_notification_repository,
 )
-from app.modules.notification.domain.email_sender import EmailSender
+from app.modules.notification.domain.email_sender import EmailPriority, EmailSender
 from app.modules.notification.domain.email_templates import (
     render_identity_verification_email_html,
     render_verification_decision_email_html,
@@ -308,6 +308,7 @@ async def _notify_decision(
                 reason=claim.rejection_reason,
                 link=f"{settings.frontend_url}/profile",
             ),
+            priority=EmailPriority.IMPORTANTE,
         )
     except Exception:
         logger.exception("No se pudo avisar la decisión del claim %s", claim.id)

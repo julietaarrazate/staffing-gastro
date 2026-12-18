@@ -175,6 +175,20 @@ class Settings(BaseSettings):
     # contraseña, asignación de turno).
     resend_api_key: str = ""
     email_from: str = "Oído <onboarding@resend.dev>"
+    # Tope propio de mails por día, por prioridad (ADR-0030; `notification/
+    # infrastructure/email_quota.py`). El plan gratis de Resend da 100 por día
+    # (día UTC) y 3.000 por mes; pasado el cupo rechaza los envíos sin avisar a
+    # nadie. Cada número es "hasta cuántos mails del día puede salir uno de
+    # este nivel": lo de menos prioridad se corta antes y siempre quedan
+    # `urgente - importante` lugares para recuperar la contraseña. Los avisos a
+    # la admin (dos por día como mucho) salen por fuera de la cuenta: por eso
+    # el tope de lo urgente queda debajo de 100; el margen alcanza para dos
+    # direcciones en `ADMIN_EMAILS` (con más, bajar el tope de lo urgente dos
+    # lugares por cada una). En 0, ese nivel no tiene tope
+    # (para un plan pago: poner los tres en 0 o subirlos).
+    email_daily_limit_urgente: int = 95
+    email_daily_limit_importante: int = 75
+    email_daily_limit_resto: int = 50
 
     # URL pública del frontend, usada para armar links de emails
     # transaccionales (p. ej. `{frontend_url}/restablecer?token=...`). Desde el
