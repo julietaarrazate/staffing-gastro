@@ -36,13 +36,13 @@ Config declarativa en `render.yaml` (raíz del repo).
 | `JWT_SECRET_KEY` | `generateValue: true` | generado por Render, **no** en el repo |
 | `ENVIRONMENT` | `production` | |
 | `DEBUG` | `"false"` | |
-| `CORS_ORIGINS` | dominio Vercel de producción | sin `localhost` |
+| `CORS_ORIGINS` | `https://oido.com.ar,https://www.oido.com.ar` (el frontend en Cloudflare Workers; ver `render.yaml`) | sin `localhost` |
 | `SEED_DEMO_DATA` | `"false"` | **APAGADO** desde 2026-10-22 (estuvo prendido a propósito del 2026-09-22 a esa fecha; runbook más abajo): sembraba ~26 cuentas demo con contraseña pública en la base real. Las fotos de las 4 cuentas invitado/prueba **no** cuelgan de este flag — corren siempre, ver `scripts/startup_seed.py` |
 | `ADMIN_EMAILS` | (opcional) | promueve admins al bootstrap |
 | `RESEND_API_KEY` | Manual (`sync: false`) | **Sin esta clave no sale NINGÚN email.** Ver runbook "Prender el email transaccional" |
 | `GEMINI_API_KEY` | Manual (`sync: false`) | Sin ella, `POST /shifts/parse-text` y los asistentes responden 503. **Ojo también con el MODELO**, no sólo con la clave: ver nota abajo |
 | `GEMINI_MODEL` | Manual (`sync: false`), opcional | Vacío = default del código (`gemini-3.5-flash`). Se setea para migrar de modelo sin deploy — ver "Migrar de modelo" abajo |
-| `GEMINI_DAILY_LIMIT_PARSE_TEXT` · `_ASISTENTE` · `_TRABAJADOR` · `_SOPORTE` | Opcionales | Topes diarios de llamadas a Gemini de toda la app (día de Argentina), uno por función para que agotar uno no apague los otros. Defaults: `PARSE_TEXT` 500 ("Describí el turno" del comercio), `ASISTENTE` 200 (asistente del comercio), `TRABAJADOR` 250 (asistente del trabajador), `SOPORTE` 50 (sugerencia del admin); suman 1000. Al llegar, esa función responde "probá en un rato". `0` = sin tope. Si el plan de Google es el gratis (250/día), bajarlos para que sumen unos 200 |
+| `GEMINI_DAILY_LIMIT_PARSE_TEXT` · `_ASISTENTE` · `_TRABAJADOR` · `_SOPORTE` | Opcionales | Topes diarios de llamadas a Gemini de toda la app (día de Argentina), uno por función para que agotar uno no apague los otros. Defaults (desde el 2026-12-18): `PARSE_TEXT` 100 ("Describí el turno" del comercio), `ASISTENTE` 40 (asistente del comercio), `TRABAJADOR` 50 (asistente del trabajador), `SOPORTE` 10 (sugerencia del admin); suman 200, debajo de las 250/día del nivel gratuito. Al llegar, esa función responde "probá en un rato". `0` = sin tope. Si se pasa a un plan con más cupo, se suben desde el panel de Render |
 | `EMAIL_FROM` | Manual (`sync: false`) | Default del código: `onboarding@resend.dev` — dominio de prueba de Resend, sólo entrega a la casilla dueña de la cuenta |
 
 | `PASSWORD_HASH_CONCURRENCY` · `_QUEUE` · `_MAX_WAIT_SECONDS` · `_LOGIN_RESERVE` · `_RETRY_AFTER_SECONDS` | Opcionales | Tope de hashes de contraseña a la vez ([ADR-0040](../adr/ADR-0040-alta-con-sesion-y-tope-de-hashes.md)). Sin cargar valen los de medio núcleo (Starter): `1`, `7`, `6`, `2`, `5`. **En el plan Free** van `PASSWORD_HASH_QUEUE=2` y `PASSWORD_HASH_LOGIN_RESERVE=1` (los otros tres, igual): **ya están cargadas en Render** (2026-12-17) y se borran al pasar a Starter (trámite del 2026-12-31 en [PENDIENTE_OPERATIVO.md](./PENDIENTE_OPERATIVO.md)). Son valores iniciales de laboratorio, no capacidad certificada. `_LOGIN_RESERVE` no va en `0` (deja al ingreso sin lugar asegurado). Si en Render un hash tarda más de unos 0,6 s, bajar `_QUEUE` |
@@ -185,7 +185,10 @@ Etapas y resultados en
   Opcional: `NEXT_PUBLIC_CF_ANALYTICS_TOKEN` (la etiqueta del sitio en
   Cloudflare Web Analytics), sólo si la inyección automática no llega a las
   páginas; con las dos a la vez las visitas se cuentan doble.
-- **Para que el login ande ahí**, la dirección tiene que estar en:
+- **Para que el login ande ahí**, la dirección tiene que estar en (desde el
+  2026-12-18 **no** está en `CORS_ORIGINS`: producción es `oido.com.ar` y el
+  origen de prueba se sacó; si hay que probar el login ahí, sumarla a mano y
+  sacarla después):
   - `CORS_ORIGINS` (en `render.yaml`, valor fijo, y en el dashboard);
   - los hostnames del widget de Turnstile;
   - los orígenes autorizados de JavaScript del cliente OAuth de Google.

@@ -18,6 +18,7 @@ from httpx import AsyncClient
 
 from app.core.config import settings
 from app.core.dt import naive
+from app.core.tz import now_art
 from app.main import app
 from app.modules.company.infrastructure.repositories import SqlAlchemyCompanyProfileRepository
 from app.modules.identity.infrastructure.repositories import SqlAlchemyUserRepository
@@ -232,6 +233,11 @@ async def _employer(client: AsyncClient, email: str) -> dict:
     return headers
 
 
+def _dias_adelante(dias: int) -> datetime:
+    """Una fecha siempre futura (relativa al reloj), para no depender del día en que corre."""
+    return now_art() + timedelta(days=dias)
+
+
 async def _publish(client: AsyncClient, headers: dict):
     created = await client.post(
         "/api/v1/shifts",
@@ -239,8 +245,8 @@ async def _publish(client: AsyncClient, headers: dict):
         json={
             "position": "mozo",
             "quantity": 1,
-            "start_at": "2026-12-28T20:00:00",
-            "end_at": "2026-12-29T03:00:00",
+            "start_at": _dias_adelante(10).strftime("%Y-%m-%dT20:00:00"),
+            "end_at": _dias_adelante(11).strftime("%Y-%m-%dT03:00:00"),
             "pay_amount": "70000.00",
             "city": "Palermo",
         },
