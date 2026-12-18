@@ -28,7 +28,62 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- (Nada abierto.)
+- Abril · `docs/STATUS.md`, orden de la revisión previa a la beta · #880
+
+---
+
+## Revisión previa a la beta (2026-12-16): por dónde va
+
+Pedido de Abril. Revisión general antes de abrir la beta, en tandas, un PR por tanda. **Para
+retomarla se empieza por acá.** No hay un documento aparte: la lista salió de la sesión
+«Auditoría previa a beta» de Abril (2026-12-16), que la mandó el 2026-12-18.
+Cuando una tanda se mergea, su PR actualiza su fila; cuando no quedan tandas, se borra esta
+sección y queda la bitácora.
+
+| Tanda | Qué cubre | Estado |
+|---|---|---|
+| 1 | El alta aguanta una tanda de gente sin trabar el resto ([ADR-0040](./adr/ADR-0040-alta-con-sesion-y-tope-de-hashes.md)) | ✅ En producción (#873, 2026-12-17) |
+| 2 | Generación de sesiones por cuenta ([ADR-0041](./adr/ADR-0041-generacion-de-sesiones.md)): cierra el pendiente P1 de la renovación de sesión con candado por cuenta | ✅ En producción (#875, 2026-12-17) |
+| 3 | Validaciones: dirección de los avisos push, datos dentro de los mails, tope de subidas por cuenta | ✅ En producción (#876, 2026-12-17), mergeado con GitGuardian en rojo por decisión de Abril. Falta que Julieta marque los dos avisos como falso positivo (primer ítem de «Qué sigue») |
+| 4 | Textos de la verificación de identidad y de los avisos | ✅ En producción (#881, 2026-12-17). Queda: `docs/TRUST_SYSTEM.md` todavía dice que la verificación es opcional ([historial](./historial/2026-12-17-textos-de-la-verificacion.md)) |
+| 5 | Identidad: el nombre verificado queda fijo (lo cambia la admin, con motivo); cola de verificación con páginas, filtros y prioridad a quien tiene postulación o turno; mail diario a la admin con el tamaño de la cola | ⏳ Propuesta, prioridad alta |
+| 6 | Ingreso y recuperación de contraseña más firmes; dos altas simultáneas con Google o invitado sin error interno | ⏳ Propuesta, prioridad alta |
+| 7 | Abuso entre usuarios: topes diarios por comercio para publicar y asignar, «Reportar» en el chat y otros límites de contenido | ⏳ Propuesta, prioridad alta |
+| 8 | Mails y carga: contador diario propio de mails, con aviso a la admin antes del cupo del proveedor; tope a la lista de disponibles al publicar | ⏳ Propuesta, prioridad media-alta |
+| 9 | Panel de admin y datos: registro consultable de las acciones de admin; el monitoreo de errores sin datos personales | ⏳ Propuesta, prioridad media |
+| 10 | Accesibilidad, rendimiento y orden: contraste y etiquetas, título de pestaña por pantalla, foco del menú del celular, precarga de la letra de tiza; docs que se contradicen (incluido `TRUST_SYSTEM.md`); pruebas con fecha vencida; acciones de GitHub fijadas por SHA; CORS; topes de Gemini debajo del cupo | ⏳ Propuesta, prioridad media |
+
+Las tandas 5 a 10 son la **propuesta del 2026-12-18**, todavía **sin aprobar** por Abril: un PR
+cada una, en este orden, con plan aprobado antes de editar. El detalle vive en la sesión
+«Auditoría previa a beta» (2026-12-16) de Abril; acá va solo el tema, porque el repo es público.
+
+**Necesitan una decisión de producto antes de entrar en una tanda:** el plazo de revisión de
+identidad que se pueda prometer; hasta cuándo vive el chat después del turno; qué ve quien se
+registra fuera de Buenos Aires (aviso o lista de espera); un recordatorio a quien dejó el alta a
+medias; las métricas del embudo (perfil completo, identidad enviada y verificada, primera
+postulación, primer turno); y el procedimiento escrito para la baja y la supresión de datos.
+
+**Pendientes de panel o de una persona:** marcar los dos falsos positivos de GitGuardian
+(primer ítem de «Qué sigue»); proteger `main` en GitHub; DMARC más estricto; vaciar
+`GUEST_ACCESS_PIN` el día que abre; Render a Starter (2026-12-31); mirar planes y cupos de
+Neon, Cloudinary y Resend; probar en celulares de verdad (instalar la app, avisos en iOS, GPS
+del check-in); decidir quién opera la cola de verificación, el soporte y las alertas; lo legal
+(AAIP).
+
+**Lo que la revisión deja abierto** (detalle en los ítems de «Qué sigue»):
+
+- 🟠 Dos altas simultáneas con Google del mismo email: una termina en error interno. Sin
+  decidir si se arregla.
+- 🟠 Probar que el mail del monitor de `/health/db` llega con una caída real.
+- 🟠 Trámite del 2026-12-31: Render a Starter (`reference/PENDIENTE_OPERATIVO.md`, punto 4).
+- 🟢 Los topes de intentos y de subidas viven en la memoria de cada proceso
+  (`core/rate_limit.py`): con más de una instancia de Render cada una cuenta por separado.
+  Hoy hay una sola; revisar antes de escalar.
+
+**Otros pendientes de seguridad que siguen abiertos de revisiones anteriores:** tope global
+diario de Gemini y email verificado para usar la IA, y la CSP con `unsafe-inline` (ítem 11
+de «Qué sigue»); el cobro con Mercado Pago (CON-06, CON-07, CON-09) y PRI-07 y PRI-09, antes
+de prender el cobro (tablero de la beta).
 
 ---
 
@@ -274,7 +329,7 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   etapas 4 (marca) y 5 (lista de salida: escrita en el tablero, lo de
   código está hecho y falta lo de Julieta para el día que abre). Antes de encender el
   cobro: la regla de cambio de plan que decidió Julieta, con U140, U142 y
-  U143. Antes del 17/12: revisar la excepción de picomatch (#612).
+  U143.
   Qué está hecho,
   qué está en curso, qué falta y qué espera una decisión de Julieta, fila por
   fila, en [`planning/BETA_TABLERO.md`](./planning/BETA_TABLERO.md). Es lo
@@ -484,10 +539,9 @@ Revisado contra el código y los PRs el 2026-10-03.
    401 sin reintento, #419), Google sobre cuenta sin verificar y
    `ADMIN_EMAILS` sin verificación. La lista completa está en
    [`historial/2026-10-10-auditoria-privacidad.md`](./historial/2026-10-10-auditoria-privacidad.md).
-   Sigue: el **rate limit detrás del proxy de Render** (usa la IP del proxy,
-   así que es global; falta confirmar qué header de IP es confiable en
-   Render antes de tocarlo, ver el historial de autenticación); después, los
-   de dominio y los menores.
+   El rate limit con la IP real quedó resuelto con la etapa 3 de Cloudflare
+   (2026-10-15, `backend/app/core/edge.py`). Siguen los de dominio y los
+   menores de esa lista.
 9. 🟠 **Mudar el frontend de Vercel a Cloudflare Workers** antes de la
    beta comercial (Vercel Hobby no permite uso comercial; ADR-0017,
    propuesto). Etapa 1, prueba de compatibilidad: hecha (#428). Etapa 2,
