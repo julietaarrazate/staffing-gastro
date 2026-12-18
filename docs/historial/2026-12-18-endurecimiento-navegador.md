@@ -15,6 +15,8 @@ plan gratis.
   «enlace inválido, pedí uno nuevo».
 - **`/admin` lleva `noindex, nofollow`** desde el HTML del servidor; `robots.txt` ya lo excluía.
 - **La descripción del manifest** nombra a las dos partes (quien busca turnos y el comercio).
+- **El navegador sólo muestra imágenes propias y de Cloudinary** (CSP `img-src` en
+  `next.config.ts`; antes aceptaba cualquier sitio `https`).
 - **Guía nueva** [`reference/INCIDENTES.md`](../reference/INCIDENTES.md): cómo darse cuenta, qué
   mirar, cómo volver atrás, qué se apaga sin deploy, y por qué `render.yaml` sigue en
   `autoDeploy: true`.
@@ -28,11 +30,10 @@ verificación de identidad.
 
 **Queda abierto:**
 
-- **CSP `img-src https:` no se tocó.** No se pudo enumerar con certeza qué hosts de imagen hay en
-  producción: el código sólo muestra Cloudinary y archivos propios, pero el backend no obliga a
-  que `photo_url` sea de Cloudinary y la CSP misma dice que hubo fotos de demostración de otros
-  hosts. Falta mirar en la base qué hosts tienen las URLs guardadas; con eso se cierra. El mapa
-  (CARTO) no depende de `img-src`.
+- **Dos imágenes de demostración dejan de verse:** al cerrar `img-src` se consultó la base de
+  producción (2026-12-18): todas las fotos, logos y portadas son de Cloudinary salvo un logo y una
+  foto de perfil de datos de demostración, alojados en otros sitios. Limpiar esas dos filas queda
+  a decisión de quien lleva la cuenta.
 - **`autoDeployTrigger: checksPass` no se activó:** el CI no corre sobre `main` después del
   merge, así que Render no desplegaría nunca. El resguardo real es proteger `main` en GitHub
   (trámite de la dueña del repositorio).

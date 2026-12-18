@@ -50,10 +50,12 @@ Sólo las que existen hoy en el repo:
 - **Acceso invitado («Explorar sin cuenta»):** `GUEST_ACCESS_PIN` vacío lo apaga (`/auth/guest`
   responde 404).
 - **Asistente de IA:** `GEMINI_API_KEY` vacía deja el asistente sin servicio (503). Hay además un
-  tope diario propio por función (`GEMINI_DAILY_LIMIT_*`); no sé qué valor lo corta por completo:
-  mirar `backend/app/core/config.py`.
-- **Cobro con Mercado Pago:** `MERCADOPAGO_ACCESS_TOKEN` o `MERCADOPAGO_WEBHOOK_SECRET` vacías
-  apagan el cobro real (el plan se sigue seteando, no se intenta cobrar).
+  tope diario propio por función (`GEMINI_DAILY_LIMIT_*`). **Ojo: en 0 ese tope queda sin
+  límite, no apaga.** Para apagar una función sola, ponerle 1; para apagar todo, vaciar la clave.
+- **Cobro con Mercado Pago:** vaciar `MERCADOPAGO_ACCESS_TOKEN` o `MERCADOPAGO_WEBHOOK_SECRET`
+  apaga el cobro, **pero también deja de exigir el plan pago: todos los comercios pueden
+  publicar gratis** mientras estén vacías. No es un interruptor para usar a la ligera: sólo si
+  el cobro mismo es el problema, y sabiendo ese costo.
 - **Mails:** los topes `EMAIL_DAILY_LIMIT_URGENTE`, `_IMPORTANTE` y `_RESTO` (en 0 ese nivel no
   tiene tope: no ponerlos en 0 sin pensarlo).
 - **Límite de intentos de login/registro:** `RATE_LIMIT_ENABLED` existe, pero apagarlo **abre**
