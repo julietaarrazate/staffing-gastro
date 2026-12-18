@@ -29,6 +29,9 @@ class FakeSocket {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  // La espera de reconexión lleva azar (entre la mitad y el total). Con 1,
+  // es el total: los tiempos de estas pruebas son los topes.
+  vi.spyOn(Math, "random").mockReturnValue(1);
   pedirPase.mockReset();
   let n = 0;
   pedirPase.mockImplementation(async () => `pase-${++n}`);
@@ -38,9 +41,28 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("useWebSocket: backoff", () => {
+  it("la espera lleva azar: no todos vuelven en el mismo instante tras un corte", async () => {
+    // Con el azar en 0 la espera es la mitad del tope (500 ms y no 1 s).
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    renderHook(() => useWebSocket("/x", "tok", () => {}));
+    await act(async () => {});
+    const ws = FakeSocket.all[0];
+    act(() => ws.onopen?.());
+    act(() => ws.onclose?.());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(499);
+    });
+    expect(FakeSocket.all.length).toBe(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(FakeSocket.all.length).toBe(2);
+  });
+
   it("si el servidor abre y cierra enseguida, el backoff crece (no vuelve a ~1 s)", async () => {
     renderHook(() => useWebSocket("/x", "tok", () => {}));
     await act(async () => {});

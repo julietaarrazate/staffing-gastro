@@ -1,9 +1,36 @@
 """Puerto del repositorio de candidatos para el motor de matching."""
 
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 
 from app.modules.matching.domain.entities import CandidateProfile
 from app.modules.worker.domain.value_objects import WorkerSkill
+
+
+@dataclass(frozen=True)
+class NearArea:
+    """Zona alrededor de un punto, para que la base descarte a quien está
+    lejos antes de traerlo. Es un filtro grueso (una caja): quien la pide mide
+    después la distancia exacta. `radius_km` ya trae el margen que haga falta."""
+
+    latitude: float
+    longitude: float
+    radius_km: float
+
+    # Lo que el comercio ve es la distancia a un punto desplazado (ADR-0014):
+    # hasta ~0,6 km del real, redondeada a 0,1. Con este margen la caja nunca
+    # corta a alguien que esa distancia pública hubiera dejado adentro.
+    MARGIN_KM = 1.0
+
+    @classmethod
+    def around(
+        cls, latitude: float | None, longitude: float | None, radius_km: float | None
+    ) -> "NearArea | None":
+        """La zona, o `None` si falta el punto o el radio (sin contra qué
+        medir no se puede descartar a nadie en la base)."""
+        if latitude is None or longitude is None or radius_km is None:
+            return None
+        return cls(latitude, longitude, radius_km + cls.MARGIN_KM)
 
 
 class CandidateRepository(ABC):
@@ -11,9 +38,15 @@ class CandidateRepository(ABC):
 
     @abstractmethod
     async def list_available(
-        self, skill: WorkerSkill | None = None
+        self, skill: WorkerSkill | None = None, near: NearArea | None = None
     ) -> list[CandidateProfile]:
         """Lista trabajadores disponibles, opcionalmente filtrados por habilidad.
+
+        Con `near`, sólo quienes pueden estar dentro de esa zona: los que
+        tienen su ubicación (la del perfil o la de «Disponible ahora») dentro
+        de la caja y los que no tienen ubicación en el perfil (a esos se los
+        cuenta por ciudad, que decide quien llama). Nunca deja afuera a
+        alguien que la regla de «cerca» hubiera aceptado.
 
         Sólo cuentas con rol trabajador y activas: un perfil de trabajador
         colgado de un admin o de una cuenta suspendida no es candidato ni

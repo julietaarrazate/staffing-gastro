@@ -25,7 +25,7 @@ from app.modules.company.domain.repositories import CompanyProfileRepository
 from app.modules.favorite.domain.repositories import FavoriteRepository
 from app.modules.identity.domain.repositories import UserRepository
 from app.modules.matching.domain.entities import MatchResult, ShiftRequirement
-from app.modules.matching.domain.repositories import CandidateRepository
+from app.modules.matching.domain.repositories import CandidateRepository, NearArea
 from app.modules.matching.domain.scoring import DEFAULT_MAX_RADIUS_KM, rank_candidates
 from app.modules.matching.domain.value_objects import ESCALATION_RADIUS_KM
 from app.modules.notification.domain.email_sender import EmailPriority, EmailSender
@@ -520,8 +520,10 @@ class ShiftService(AccountSuspensionEffects, SuspendedAccountShiftCloser):
         # lea al llamar (los tests lo bajan para aislar a los favoritos).
         if limit is None:
             limit = self.NEARBY_NOTIFICATION_LIMIT
-        available = await self._candidates.list_available(shift.position)
         zone = await measuring_zone(shift, self._companies)
+        available = await self._candidates.list_available(
+            shift.position, near=NearArea.around(zone.latitude, zone.longitude, max_radius_km)
+        )
         if not zone.is_known:
             # Ni el turno ni el local dicen dónde es: no hay contra qué
             # medir y no se le avisa a nadie. Que quede a la vista.

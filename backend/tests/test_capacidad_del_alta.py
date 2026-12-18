@@ -395,14 +395,16 @@ async def test_el_ingreso_sin_lugar_tampoco_gasta_el_limite_por_ip(
     assert (await client.post(f"{API}/auth/login", json=credenciales)).status_code == 401
 
 
-async def test_el_limite_por_ip_del_alta_sigue_siendo_de_cinco_por_minuto(
+async def test_el_limite_por_red_del_alta_es_de_treinta_cada_diez_minutos(
     client: AsyncClient, con_limite_por_ip
 ):
+    # Antes 5 por minuto: la sexta persona de un mismo wifi esperaba casi un
+    # minuto (revisión previa a la beta, 2026-12-16).
     estados = [
         (await register_user(client, email=f"limite-{n}@staffya.com")).status_code
-        for n in range(6)
+        for n in range(31)
     ]
-    assert estados == [201] * 5 + [429]
+    assert estados == [201] * 30 + [429]
 
 
 async def test_los_503_por_falta_de_lugar_no_gastan_la_comprobacion_anti_robots(
