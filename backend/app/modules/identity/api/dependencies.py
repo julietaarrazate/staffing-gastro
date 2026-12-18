@@ -42,7 +42,7 @@ from app.modules.identity.domain.google_verifier import GoogleTokenVerifier
 from app.modules.identity.domain.two_factor import AdminGate
 from app.modules.identity.domain.value_objects import UserRole
 from app.modules.identity.infrastructure.fernet_secret_cipher import FernetSecretCipher
-from app.modules.identity.infrastructure.google_token_verifier import GoogleTokenInfoVerifier
+from app.modules.identity.infrastructure.google_token_verifier import GoogleLocalVerifier
 from app.modules.identity.infrastructure.repositories import (
     SqlAlchemyEmailVerificationTokenRepository,
     SqlAlchemyPasswordResetTokenRepository,
@@ -56,6 +56,9 @@ from app.modules.identity.infrastructure.two_factor_repositories import (
     SqlAlchemyTwoFactorRepository,
 )
 from app.modules.notification.api.dependencies import get_email_sender
+from app.modules.notification.infrastructure.background_email_sender import (
+    BackgroundEmailSender,
+)
 from app.modules.notification.domain.email_sender import EmailSender
 
 # Sin `auto_error`: cuando no hay `Authorization` todavía puede estar la
@@ -72,7 +75,7 @@ class _WsConnectionCloser(LiveConnectionCloser):
 
 
 def get_google_verifier() -> GoogleTokenVerifier:
-    return GoogleTokenInfoVerifier(app_settings)
+    return GoogleLocalVerifier(app_settings)
 
 
 def get_two_factor_service(
@@ -82,6 +85,20 @@ def get_two_factor_service(
         SqlAlchemyTwoFactorRepository(session),
         SqlAlchemyTwoFactorChallengeRepository(session),
         FernetSecretCipher(app_settings.two_factor_encryption_key),
+    )
+
+
+def get_identity_service_mailing_after_response(
+    session: Annotated[AsyncSession, Depends(get_session)],
+    email_sender: Annotated[EmailSender, Depends(get_email_sender)],
+    google_verifier: Annotated[GoogleTokenVerifier, Depends(get_google_verifier)],
+    two_factor: Annotated[TwoFactorService, Depends(get_two_factor_service)],
+) -> IdentityService:
+    """El mismo servicio, con los mails saliendo después de responder. Para
+    las rutas que contestan igual exista o no la cuenta: que tampoco tarden
+    distinto (`BackgroundEmailSender`)."""
+    return get_identity_service(
+        session, BackgroundEmailSender(email_sender), google_verifier, two_factor
     )
 
 
