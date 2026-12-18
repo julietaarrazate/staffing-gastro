@@ -1,4 +1,4 @@
-# Identidad: la cola aguanta un pico y el nombre verificado queda fijo
+# Identidad: la cola aguanta un pico y el nombre verificado queda fijo (#890)
 
 **Pedido:** de quien retomó la revisión previa a la beta el 2026-12-18 (la sesión no dijo si
 Abril o Julieta; completar): cerrar lo máximo posible antes de la beta, con todo en plan gratis.
