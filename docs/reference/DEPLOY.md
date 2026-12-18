@@ -187,8 +187,9 @@ Etapas y resultados en
   páginas; con las dos a la vez las visitas se cuentan doble.
 - **Para que el login ande ahí**, la dirección tiene que estar en (desde el
   2026-12-18 **no** está en `CORS_ORIGINS`: producción es `oido.com.ar` y el
-  origen de prueba se sacó; si hay que probar el login ahí, sumarla a mano y
-  sacarla después):
+  origen de prueba se sacó; si hay que probar el login ahí, sumarla en
+  `render.yaml`, que es el valor que manda, y sacarla después: lo que se cambia
+  sólo en el dashboard lo pisa la próxima sincronización):
   - `CORS_ORIGINS` (en `render.yaml`, valor fijo, y en el dashboard);
   - los hostnames del widget de Turnstile;
   - los orígenes autorizados de JavaScript del cliente OAuth de Google.

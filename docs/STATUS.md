@@ -29,6 +29,7 @@ mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a toca
 de esta lista que no es tuya, avisá primero.
 
 - Revisión previa a la beta, tanda 6: ingreso y recuperación (backend `identity`, `core/rate_limit`, `notification`) · #891 · pedido del 2026-12-18 (falta anotar si de Abril o de Julieta).
+- Revisión previa a la beta, tanda 10b: orden (pruebas con fecha fija, `.github/workflows`, `render.yaml`, topes de Gemini en `core/config`, docs) · PRNUM · pedido del 2026-12-18 (falta anotar si de Abril o de Julieta).
 
 ---
 
