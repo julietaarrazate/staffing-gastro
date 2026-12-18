@@ -28,7 +28,7 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- Revisión previa a la beta, tanda 9: registro de acciones de admin y Sentry (backend `admin`, `core/observability`; frontend `app/admin/registro`, `app/admin/layout`) · #893 · pedido del 2026-12-18 (falta anotar si de Abril o de Julieta).
+- Revisión previa a la beta, tandas 9 y 10: registro de acciones de admin y Sentry; accesibilidad y entrada; orden (backend `admin`, `core/observability`, `core/config`; frontend `app/admin`, `app/*/layout.tsx`, `components/landing/pase/Encabezado`, `globals.css`; `.github/workflows`, `render.yaml`, docs) · #893 (junta lo de #894 y #895) · pedido del 2026-12-18 (falta anotar si de Abril o de Julieta).
 
 ---
 
@@ -52,7 +52,8 @@ sección y queda la bitácora.
 | 8a | Mails: tope propio por día y por prioridad, debajo del cupo gratis del proveedor, con aviso a la admin ([historial](./historial/2026-12-18-tope-diario-de-mails.md)) | ✅ En producción (#887, 2026-12-18) |
 | 8b | Carga: la lista de disponibles se recorta por zona en la base, el límite del alta cuenta por red (30 cada 10 minutos, IPv6 por bloque), búsqueda por email con índice, reconexión del chat escalonada ([historial](./historial/2026-12-18-carga-del-pico.md)) | ✅ En producción (#889, 2026-12-18) |
 | 9 | Panel de admin y datos: registro consultable de las acciones de admin; el monitoreo de errores sin datos personales | 🔄 En PR (#893) |
-| 10 | Accesibilidad, rendimiento y orden: contraste y etiquetas, título de pestaña por pantalla, foco del menú del celular, precarga de la letra de tiza; docs que se contradicen (incluido `TRUST_SYSTEM.md`); pruebas con fecha vencida; acciones de GitHub fijadas por SHA; CORS; topes de Gemini debajo del cupo | ⏳ Propuesta, prioridad media |
+| 10a | Accesibilidad y entrada: título de pestaña por pantalla, foco del menú del celular, borde de los campos, etiqueta de «Años de experiencia», foto del acceso pedida desde el HTML ([historial](./historial/2026-12-18-accesibilidad-y-entrada.md)) | 🔄 En PR (#893) |
+| 10b | Orden: docs que se contradicen (incluido `TRUST_SYSTEM.md`); pruebas con fecha vencida; acciones de GitHub fijadas por SHA; CORS; topes de Gemini debajo del cupo | 🔄 En PR (#893) |
 
 Las tandas 5 a 10 son la propuesta del 2026-12-18. **Orden aprobado ese día:** primero lo que
 frena una tanda grande de altas (8a, 8b), después la 5 y el resto como están; un PR cada una, con

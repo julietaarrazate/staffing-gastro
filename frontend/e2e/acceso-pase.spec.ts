@@ -133,8 +133,9 @@ test("a 360 px «Crear cuenta» entra en un renglón, con la raya sólo bajo la 
 test("los campos tienen un borde que se ve y lo que se toca mide al menos 44 px", async ({ page }) => {
   await sinSesion(page, "light", "/login");
   const email = page.getByLabel("Email", { exact: true });
-  // El borde es una sombra de 1 px por dentro, en la tinta al 46 % (3,2 sobre el papel).
-  await expect(email).toHaveCSS("box-shadow", /rgba\(10, 10, 10, 0\.46\).* 1px inset/);
+  // El borde es una sombra de 1 px por dentro, en la tinta al 60 %: al 46 % daba
+  // 2,8 contra el papel que lo rodea, debajo del mínimo de 3 (tanda 10).
+  await expect(email).toHaveCSS("box-shadow", /rgba\(10, 10, 10, 0\.6\).* 1px inset/);
   for (const el of [email, page.getByRole("button", { name: "Ingresar" }), page.getByRole("link", { name: "¿Olvidaste tu contraseña?" })]) {
     expect((await el.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }

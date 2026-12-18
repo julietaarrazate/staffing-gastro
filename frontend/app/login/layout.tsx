@@ -14,5 +14,19 @@ export const metadata: Metadata = {
 };
 
 export default function Layout({ children }: { children: ReactNode }) {
-  return children;
+  return (
+    <>
+      {/* La foto de arriba es un fondo de CSS: sin esto el navegador la pide
+          recién después de cargar el JavaScript, y es lo más grande que se ve
+          al entrar desde el celular (en la compu no se dibuja). */}
+      <link
+        rel="preload"
+        as="image"
+        href="/landing/pase/riel-1.webp"
+        media="(max-width: 1023px)"
+        fetchPriority="high"
+      />
+      {children}
+    </>
+  );
 }

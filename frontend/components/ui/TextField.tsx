@@ -7,6 +7,7 @@ import { EyeIcon, EyeOffIcon } from "@/components/icons";
 /** Input de texto del Design System, con label y touch target alto. */
 export default function TextField({
   label,
+  ariaLabel,
   name,
   value,
   onChange,
@@ -25,6 +26,9 @@ export default function TextField({
   className,
 }: {
   label?: string;
+  /** Nombre para lectores de pantalla cuando el rótulo visible va aparte
+   *  (un encabezado que no es `<label>`). */
+  ariaLabel?: string;
   /** Nombre del campo: identifica el input para autofill/gestores de
    *  contraseña y para lectura de formularios nativos. */
   name?: string;
@@ -74,6 +78,7 @@ export default function TextField({
         <input
           type={inputType}
           name={name}
+          aria-label={ariaLabel}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
