@@ -82,6 +82,22 @@ export default function Encabezado() {
     document.body.style.overflow = "hidden";
     const foco = setTimeout(() => menu.current?.querySelector<HTMLElement>("a")?.focus(), 80);
     const tecla = (ev: KeyboardEvent) => {
+      if (ev.key === "Tab") {
+        // El foco da la vuelta entre el botón de cerrar y los enlaces del
+        // menú: no sale a lo que quedó detrás (el salto al contenido, el logo).
+        const paradas = [
+          botonMenu.current,
+          ...(menu.current?.querySelectorAll<HTMLElement>('a[href], button:not([tabindex="-1"])') ?? []),
+        ].filter((el): el is HTMLElement => !!el && el.offsetParent !== null);
+        if (paradas.length === 0) return;
+        const actual = paradas.indexOf(document.activeElement as HTMLElement);
+        const paso = ev.shiftKey ? -1 : 1;
+        const siguiente =
+          actual === -1 ? (ev.shiftKey ? paradas.length - 1 : 0) : (actual + paso + paradas.length) % paradas.length;
+        ev.preventDefault();
+        paradas[siguiente].focus();
+        return;
+      }
       if (ev.key !== "Escape") return;
       setAbierto(false);
       botonMenu.current?.focus();

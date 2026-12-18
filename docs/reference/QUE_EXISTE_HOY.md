@@ -12,8 +12,8 @@ wordmark "oído" en serif Fraunces; tagline "Personal gastronómico, ya.").
 
 - **Backend:** FastAPI · SQLAlchemy async · monolito modular DDD/hexagonal ·
   deploy en **Render** (auto desde `main`).
-- **Frontend:** Next.js · TypeScript · Tailwind · PWA · deploy en **Vercel**
-  (auto desde `main`).
+- **Frontend:** Next.js · TypeScript · Tailwind · PWA · deploy en **Cloudflare
+  Workers** (desde 2026-10-19; auto desde `main` con Workers Builds, ver `DEPLOY.md`).
 - **Base de datos: Neon** (Postgres serverless), **ya NO** el Postgres gestionado
   de Render (ese plan free vencía a los 90 días — ver `render.yaml`, donde
   `DATABASE_URL` está comentado explícitamente como "connection string de

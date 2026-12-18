@@ -46,11 +46,13 @@ services:
       # NIC.ar, DNS todavía sin propagar) — agregar un origen no rompe nada
       # mientras el dominio no resuelva; así ya queda listo apenas Julieta
       # cargue los registros DNS, sin depender de otro deploy después.
-      # El *.workers.dev es la publicación de prueba en Cloudflare (etapa 4,
-      # 2026-10-19). Este valor es fijo: si se cambia sólo en el dashboard, la
-      # próxima sincronización del Blueprint lo pisa.
+      # La publicación de prueba en *.workers.dev (etapa 4, 2026-10-19) ya no
+      # figura acá (2026-12-18): producción es oido.com.ar y un origen de más
+      # es un origen de más en la lista de confianza. Este valor es fijo: si se
+      # cambia sólo en el dashboard, la próxima sincronización del Blueprint lo
+      # pisa. Lo vigila tests/test_cors_produccion.py.
       - key: CORS_ORIGINS
-        value: https://oido.com.ar,https://www.oido.com.ar,https://oido-frontend.julietaarrazate.workers.dev
+        value: https://oido.com.ar,https://www.oido.com.ar
       # Siembra cuentas/comercios/turnos demo en el arranque (idempotente, y
       # desde 2026-09-22 repone los turnos demo que ya pasaron).
       # OJO: con la base real de Neon, esto siembra datos demo en producción.

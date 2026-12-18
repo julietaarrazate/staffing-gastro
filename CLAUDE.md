@@ -2,7 +2,7 @@
 
 Índice corto: dice **cómo** trabajar y **dónde** está cada cosa. Lo demás vive en `docs/`; abrí solo lo que la tarea toca.
 
-**Staffya** (marca "Oído"): marketplace de staffing gastronómico en tiempo real; misión, cubrir un turno en menos de 10 min. Roles `worker`, `employer`, `admin`. Todo el producto en **español (AR)**. Backend FastAPI + SQLAlchemy async (DDD/hexagonal, Render), frontend Next.js/TS/Tailwind/PWA (Vercel), base en Neon (connection string **directa**, sin `-pooler`).
+**Staffya** (marca "Oído"): marketplace de staffing gastronómico en tiempo real; misión, cubrir un turno en menos de 10 min. Roles `worker`, `employer`, `admin`. Todo el producto en **español (AR)**. Backend FastAPI + SQLAlchemy async (DDD/hexagonal, Render), frontend Next.js/TS/Tailwind/PWA (Cloudflare Workers desde 2026-10-19), base en Neon (connection string **directa**, sin `-pooler`).
 
 ## Quién autoriza (Julieta, 2026-12-13)
 

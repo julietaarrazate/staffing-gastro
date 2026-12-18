@@ -1,5 +1,11 @@
 # Color System — Oído v5.0
 
+> **Desactualizado en el acento (2026-12-18).** Desde el 2026-12-14 toda la app
+> lleva la estética de «Pase» y el acento es el **tomate** (`--color-primary`
+> `#b8321c`, letra blanca), no el ámbar de abajo ([ADR-0039](../adr/ADR-0039-adentro-pase.md)).
+> Los valores vigentes están en `frontend/app/globals.css` (bloque «El adentro
+> de la app con la estética de "Pase"»); acá abajo queda el mapa de antes.
+
 > Valores en código: `frontend/app/globals.css`. Contrastes WCAG medidos con
 > script reproducible: `docs/design/COLOR_SYSTEM.md` (§Verificación). Este doc
 > es el mapa semántico: qué token es cada cosa y cuándo usarlo.

@@ -1,5 +1,7 @@
 # La marca hoy (ficha corta)
 
+> **Archivo (2026-12-18):** el celeste, el ámbar y la letra Shrikhand de esta ficha son de antes del 2026-12-14; la app y la landing llevan hoy la estética «Pase» con un solo acento, el tomate (ADR-0037 y ADR-0039). Vale como historia, no como guía de colores.
+>
 > Estado al **2026-11-29** (el ícono nuevo: la palabra «oído» geométrica sobre el cielo; el reparto del ámbar y el «oído» crema en la app son del 2026-11-28; letra Shrikhand del 2026-11-17; la landing «con convicción» es del 2026-11-13). Una página para arrancar sin leer el historial.
 > Cómo habla la app (avisos, vacíos, mails) y dónde va la silueta del isotipo: [`voz.md`](./voz.md) (2026-11-28).
 > Brand system navegable para el diseñador (colores en los dos temas,

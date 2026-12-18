@@ -752,6 +752,16 @@ bidireccional (el activo cubre ambos lados del mercado).
 > (Claim/Evidence, puerto `IdentityVerifier`, niveles L0–L4 quedan igual):
 > ajusta **la prioridad y el protagonismo** de la verificación de identidad en
 > la beta. Registrada acá para retomarla cuando haga falta.
+>
+> **Ya no rige en el punto de la verificación (2026-12-18).** Desde el
+> 2026-11-27 la verificación de identidad es **obligatoria para que un comercio
+> pueda asignarte un turno** (`VERIFICACION_OBLIGATORIA`, #755; ver
+> [`reference/QUE_EXISTE_HOY.md`](./reference/QUE_EXISTE_HOY.md) y los
+> [Términos](../frontend/app/terminos/page.tsx)). Sigue sin bloquear el
+> registro, la postulación ni el chat. Lo que queda de esta decisión: la
+> reputación y el contacto verificado como señales, y la verificación
+> automática diferida. El texto de abajo es el registro de lo que se decidió
+> en agosto.
 
 ## El planteo
 
@@ -763,8 +773,9 @@ puede apoyarse primero en señales más livianas.
 
 ## La decisión
 
-1. **La verificación de identidad (DNI + selfie) queda OPCIONAL y sin
-   protagonismo.** Ya lo es en la F1: no bloquea registro, publicación,
+1. **[Reemplazado el 2026-11-27: hoy es obligatoria para que te asignen un
+   turno, ver arriba.] La verificación de identidad (DNI + selfie) queda
+   OPCIONAL y sin protagonismo.** Ya lo es en la F1: no bloquea registro, publicación,
    postulación ni chat. Es un **plus para destacar** ("Identidad verificada"),
    no un peaje. Se puede, además, **esconder/atenuar** la sección del perfil si
    se quiere bajar aún más su presencia (no implementado; decisión abierta).
