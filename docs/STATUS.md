@@ -28,7 +28,7 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- Revisión previa a la beta, avisos de cupo: mail a la admin antes de que un servicio llegue a su tope (backend `notification/infrastructure/quota_watch.py`, `core/gemini.py`, `core/config.py`; ADR-0030). Quien retomó la revisión el 2026-12-18 (falta anotar si Abril o Julieta), PR #PRNUM.
+- Revisión previa a la beta, avisos de cupo: mail a la admin antes de que un servicio llegue a su tope (backend `notification/infrastructure/quota_watch.py`, `core/gemini.py`, `core/config.py`; ADR-0030). Quien retomó la revisión el 2026-12-18 (falta anotar si Abril o Julieta), PR #896.
 
 ---
 
@@ -54,7 +54,7 @@ sección y queda la bitácora.
 | 9 | Panel de admin y datos: registro consultable de las acciones de admin; el monitoreo de errores sin datos personales | ✅ En producción (#893) |
 | 10a | Accesibilidad y entrada: título de pestaña por pantalla, foco del menú del celular, borde de los campos, etiqueta de «Años de experiencia», foto del acceso pedida desde el HTML ([historial](./historial/2026-12-18-accesibilidad-y-entrada.md)) | ✅ En producción (#893) |
 | 10b | Orden: docs que se contradicen (incluido `TRUST_SYSTEM.md`); pruebas con fecha vencida; acciones de GitHub fijadas por SHA; CORS; topes de Gemini debajo del cupo | ✅ En producción (#893) |
-| 11 | Avisos de cupo: mail a la admin al 80 % y al 95 % del cupo de Gemini, Cloudinary y Neon; pasos a mano para Cloudflare, GitHub y Sentry ([historial](./historial/2026-12-18-avisos-de-cupo.md)) | 🔄 En PR (#PRNUM) |
+| 11 | Avisos de cupo: mail a la admin al 80 % y al 95 % del cupo de Gemini, Cloudinary y Neon; pasos a mano para Cloudflare, GitHub y Sentry ([historial](./historial/2026-12-18-avisos-de-cupo.md)) | 🔄 En PR (#896) |
 
 Las tandas 5 a 10 son la propuesta del 2026-12-18. **Orden aprobado ese día:** primero lo que
 frena una tanda grande de altas (8a, 8b), después la 5 y el resto como están; un PR cada una, con
