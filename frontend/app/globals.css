@@ -9389,8 +9389,11 @@ html:has([data-palette="pase"]) body {
 .pase-letra-texto {
   font-family: var(--font-pase-texto), system-ui, sans-serif;
 }
-/* Las letras que se mezclan en el título: dibujadas, no escritas en la página. */
-.pase-mezcla::after {
+/* La palabra que rota en el título, dibujada y no escrita en la página: las
+   letras que se mezclan (`.pase-mezcla`) y la copia invisible que le da el
+   ancho (`.pase-mezcla-ancho`). Así el texto del h1 no la repite. */
+.pase-mezcla::after,
+.pase-mezcla-ancho::after {
   content: attr(data-texto);
 }
 
