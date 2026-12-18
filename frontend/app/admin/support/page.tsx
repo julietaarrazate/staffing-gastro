@@ -23,7 +23,7 @@ import { useEsCompu } from "@/lib/use-es-compu";
 type Filter = TicketStatus | "todos";
 
 export default function AdminSupportPage() {
-  // El control de acceso lo hace `app/admin/layout.tsx`.
+  // El control de acceso lo hace `app/admin/PanelAdmin.tsx`.
   const { token } = useAuth();
   const [tickets, setTickets] = useState<AdminSupportTicket[]>([]);
   const [loading, setLoading] = useState(true);

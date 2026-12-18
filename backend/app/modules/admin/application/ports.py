@@ -1,6 +1,8 @@
 """Puertos del módulo admin hacia otras capas."""
 
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
+from datetime import datetime
 from uuid import UUID
 
 
@@ -21,3 +23,53 @@ class AccountDeviceRemover(ABC):
     @abstractmethod
     async def remove_for_user(self, user_id: UUID) -> int:
         """Borra todos los dispositivos de esa cuenta. Devuelve cuántos eran."""
+
+
+@dataclass(frozen=True)
+class AdminAction:
+    """Una acción de admin ya registrada."""
+
+    id: UUID
+    admin_user_id: UUID
+    action: str
+    target_type: str
+    target_id: UUID
+    reason: str | None
+    created_at: datetime
+
+
+# Los nombres que se guardan en `admin_actions.action`. Si se agrega uno, va
+# también su texto en `frontend/app/admin/registro/page.tsx`.
+ACTION_SUSPEND = "suspender"
+ACTION_ACTIVATE = "reactivar"
+ACTION_VERIFY = "verificar_email"
+ACTION_PROMOTE = "promover_a_admin"
+ACTION_IMPERSONATE = "ver_como"
+ACTION_RENAME = "corregir_nombre"
+ACTION_CLOSE_SHIFT = "cerrar_turno"
+ACTION_SET_COMMITMENT = "registrar_compromiso"
+ACTION_CLEAR_COMMITMENT = "borrar_compromiso"
+TARGET_USER = "usuario"
+TARGET_SHIFT = "turno"
+ACTION_CLEAR_SURVEY_CONTACT = "borrar_contacto_encuesta"
+TARGET_SURVEY = "encuesta"
+
+
+class AdminActionLog(ABC):
+    """Puerto: el registro de lo que hace cada admin (quién, qué, sobre quién,
+    cuándo y, donde se pide, por qué)."""
+
+    @abstractmethod
+    async def record(
+        self,
+        admin_user_id: UUID,
+        action: str,
+        target_type: str,
+        target_id: UUID,
+        reason: str | None = None,
+    ) -> None:
+        """Guarda una acción que ya se hizo."""
+
+    @abstractmethod
+    async def list(self, *, limit: int, offset: int) -> tuple[list[AdminAction], int]:
+        """Las más nuevas primero, y cuántas hay en total."""

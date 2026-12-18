@@ -186,3 +186,17 @@ async def test_una_cuenta_normal_sigue_contando_por_cuenta_aunque_cambie_de_ip(
         "/api/v1/shifts/parse-text", json=body, headers=_desde("203.0.113.31", employer)
     )
     assert otra_ip.status_code == 429
+
+
+def test_topes_por_defecto_suman_menos_que_el_cupo_gratis():
+    """ADR-0030: el tope propio tiene que quedar debajo del cupo gratis de Google
+    (250 llamadas por día), no por encima. Se miran los valores por defecto de la
+    clase, no el `settings` de los tests (que los apaga)."""
+    from app.core.config import Settings
+
+    topes = [
+        Settings.model_fields[f"gemini_daily_limit_{f}"].default
+        for f in ("parse_text", "asistente", "trabajador", "soporte")
+    ]
+    assert all(t > 0 for t in topes)
+    assert sum(topes) <= 200

@@ -14,6 +14,7 @@ from app.core.gemini import (
     parse_shift_text,
 )
 from app.core.idempotency import IdempotencyRecorder, idempotent
+from app.core.config import settings
 from app.core.rate_limit import RateLimiter
 from app.modules.company.api.dependencies import get_company_repository
 from app.modules.company.domain.repositories import CompanyProfileRepository
@@ -114,6 +115,54 @@ PUBLIC_INDEX_LIMIT = 1000
 _public_index_rate_limit = RateLimiter(
     max_attempts=30, window_seconds=60, name="shift-public-index"
 )
+
+
+# Topes por comercio (revisión previa a la beta): cada publicación avisa a
+# decenas de personas y cada asignación le manda un mail y le abre el chat a
+# alguien que quizás no se postuló. Sin tope, una sola cuenta de comercio
+# molestaba a quien quisiera y se gastaba el cupo diario de mails. Son
+# amplios para un local real y están en memoria: un reinicio los pone en
+# cero, alcanza para frenar un abuso sostenido.
+#
+# Se cuenta lo que salió bien, no los intentos: un 409 («esa persona ya tomó
+# otro turno») o un 402 no le gastan el cupo al comercio. Por eso se mira el
+# tope antes (`_reject_if_over`) y se anota después (`_count`).
+_publish_hourly_limit = RateLimiter(max_attempts=40, window_seconds=3600, name="shift-publish-hour")
+_publish_daily_limit = RateLimiter(max_attempts=120, window_seconds=86_400, name="shift-publish-day")
+_assign_hourly_limit = RateLimiter(max_attempts=30, window_seconds=3600, name="shift-assign-hour")
+_assign_daily_limit = RateLimiter(max_attempts=100, window_seconds=86_400, name="shift-assign-day")
+# Por par comercio → persona: elegir a la misma persona una y otra vez (la
+# persona rechaza, el comercio la vuelve a asignar) es insistirle a alguien
+# que ya dijo que no.
+_assign_same_person_daily_limit = RateLimiter(
+    max_attempts=3, window_seconds=86_400, name="shift-assign-same-person-day"
+)
+
+
+def _reject_if_over(*pairs: tuple[RateLimiter, str]) -> None:
+    if not settings.rate_limit_enabled:
+        return
+    for limiter, key in pairs:
+        if limiter.is_exceeded(key):
+            limiter.reject(key)
+
+
+def _count(*pairs: tuple[RateLimiter, str], times: int = 1) -> None:
+    for limiter, key in pairs:
+        for _ in range(times):
+            limiter.record(key)
+
+
+def _publish_limits(company_id: UUID) -> list[tuple[RateLimiter, str]]:
+    return [(_publish_hourly_limit, str(company_id)), (_publish_daily_limit, str(company_id))]
+
+
+def _assign_limits(company_id: UUID, worker_profile_id: UUID) -> list[tuple[RateLimiter, str]]:
+    return [
+        (_assign_hourly_limit, str(company_id)),
+        (_assign_daily_limit, str(company_id)),
+        (_assign_same_person_daily_limit, f"{company_id}:{worker_profile_id}"),
+    ]
 
 
 def _to_data(payload: ShiftInput) -> ShiftData:
@@ -395,6 +444,9 @@ async def create_event(
     companies: CompaniesDep,
     recorder: RecorderDep,
 ):
+    # Un evento publica un turno por puesto: cuenta por puesto. Uno grande
+    # entra entero si el comercio todavía no llegó al tope.
+    _reject_if_over(*_publish_limits(company_id))
     try:
         result = await service.create_event(
             company_id,
@@ -424,6 +476,7 @@ async def create_event(
         raise HTTPException(
             status_code=status.HTTP_402_PAYMENT_REQUIRED, detail=str(exc)
         ) from exc
+    _count(*_publish_limits(company_id), times=len(result.shifts))
     shifts = await _with_company_info(result.shifts, companies)
     response = EventResponse(event_id=result.event_id, requested=result.requested, shifts=shifts)
     # Idempotencia (D3, auditoría de producto/UI 2026-08-09): un evento crea
@@ -610,6 +663,7 @@ async def update_shift(
 async def publish_shift(
     shift_id: UUID, company_id: CompanyIdDep, service: ServiceDep, recorder: RecorderDep
 ):
+    _reject_if_over(*_publish_limits(company_id))
     try:
         shift = await service.publish_shift(company_id, shift_id)
     except ShiftNotFoundError as exc:
@@ -620,6 +674,7 @@ async def publish_shift(
         raise HTTPException(
             status_code=status.HTTP_402_PAYMENT_REQUIRED, detail=str(exc)
         ) from exc
+    _count(*_publish_limits(company_id))
     response = ShiftResponse.model_validate(shift)
     await recorder.save(status.HTTP_200_OK, response.model_dump(mode="json"))
     return response
@@ -680,6 +735,7 @@ async def assign_worker(
     service: ServiceDep,
     recorder: RecorderDep,
 ):
+    _reject_if_over(*_assign_limits(company_id, payload.worker_profile_id))
     try:
         shift = await service.assign_worker(
             company_id, shift_id, payload.worker_profile_id
@@ -713,6 +769,7 @@ async def assign_worker(
         ) from exc
     except InvalidShiftTransitionError as exc:
         raise _bad_request(str(exc)) from exc
+    _count(*_assign_limits(company_id, payload.worker_profile_id))
     response = ShiftResponse.model_validate(shift)
     await recorder.save(status.HTTP_200_OK, response.model_dump(mode="json"))
     return response

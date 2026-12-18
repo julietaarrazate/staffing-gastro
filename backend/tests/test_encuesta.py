@@ -305,6 +305,11 @@ async def test_admin_clears_one_contact_and_keeps_the_rest(client, session_facto
     assert (row.contact_name, row.phone, row.email) == (None, None, None)
     assert row.business_name == "Lo de Ana" and row.team_model == "mixto"
     assert (await _row(session_factory, other.id)).phone == "11 5555-0000"
+    # Borrar un dato personal queda en el registro de acciones de admin.
+    registro = (await client.get("/api/v1/admin/actions", headers=admin)).json()
+    assert [(f["action"], f["target_id"]) for f in registro] == [
+        ("borrar_contacto_encuesta", str(mine.id))
+    ]
     # Idempotente: repetirlo da lo mismo.
     assert (await client.post(url, headers=admin)).status_code == 200
     # Ya no cuenta como «con contacto».

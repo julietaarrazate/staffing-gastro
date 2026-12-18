@@ -52,6 +52,7 @@ from app.modules.assistant.infrastructure import models as assistant_models  # n
 from app.modules.chat.infrastructure import models as chat_models  # noqa: F401
 from app.modules.company.infrastructure import models as company_models  # noqa: F401
 from app.modules.encuesta.infrastructure import models as encuesta_models  # noqa: F401
+from app.modules.admin.infrastructure import models as admin_models  # noqa: F401
 from app.modules.favorite.infrastructure import models as favorite_models  # noqa: F401
 from app.modules.identity.infrastructure import models as identity_models  # noqa: F401
 # lead: `leads` y la copia semanal de OSM (`lead_place_snapshots`, `lead_snapshot_barrios`).
@@ -354,6 +355,18 @@ def _reloj_de_la_regla_de_horario(request, monkeypatch):
         return
     monkeypatch.setattr(
         "app.modules.shift.domain.schedule.now_art",
+        lambda: datetime(2000, 1, 1, tzinfo=timezone.utc),
+    )
+
+
+@pytest.fixture(autouse=True)
+def _reloj_del_cierre_del_chat(monkeypatch):
+    """El chat de un turno deja de admitir mensajes 30 días después de que
+    terminó. Muchas pruebas arman turnos con fechas fijas que el reloj ya dejó
+    atrás y no prueban eso: su reloj queda en el año 2000. Las del cierre
+    (`tests/test_abuso_entre_usuarios.py`) lo mueven ellas."""
+    monkeypatch.setattr(
+        "app.modules.chat.application.services._ahora",
         lambda: datetime(2000, 1, 1, tzinfo=timezone.utc),
     )
 

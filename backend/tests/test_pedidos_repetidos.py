@@ -3,9 +3,12 @@ CON-12 y CON-14). Con datos móviles flojos una respuesta se pierde y la
 persona reintenta, o dos pantallas mandan lo mismo a la vez: ninguno de los
 dos casos puede terminar en un error técnico ni en un 500."""
 
+from datetime import timedelta
+
 import pytest
 from httpx import AsyncClient
 
+from app.core.tz import now_art
 from app.modules.application.infrastructure.repositories import (
     SqlAlchemyShiftApplicationRepository,
 )
@@ -26,10 +29,15 @@ POSICION = {"latitude": -34.58, "longitude": -58.43}
 async def _turno_asignado(client: AsyncClient, empleador: str, trabajador: str):
     employer = await _employer_with_company(client, empleador)
     worker, profile_id = await _worker_with_profile(client, trabajador)
+    # Siempre a futuro (relativo al reloj), no una fecha fija que se vence.
+    dia = now_art() + timedelta(days=90)
     created = await client.post(
         "/api/v1/shifts",
         headers=employer,
-        json=_shift_payload(start_at="2027-03-10T20:00:00", end_at="2027-03-11T03:00:00"),
+        json=_shift_payload(
+            start_at=dia.strftime("%Y-%m-%dT20:00:00"),
+            end_at=(dia + timedelta(days=1)).strftime("%Y-%m-%dT03:00:00"),
+        ),
     )
     shift_id = created.json()["id"]
     await client.post(f"/api/v1/shifts/{shift_id}/publish", headers=employer)

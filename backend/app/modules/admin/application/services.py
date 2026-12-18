@@ -800,7 +800,9 @@ class AdminService:
             await self._verified_name_setter(user_id, updated.full_name)
         logger.info(
             "admin.rename_user",
-            extra={"admin_id": str(actor.id), "user_id": str(user_id), "reason": reason},
+            # El motivo es texto libre (puede traer un dato personal): queda en
+            # el registro de acciones de admin, no en los logs.
+            extra={"admin_id": str(actor.id), "user_id": str(user_id)},
         )
         return updated
 

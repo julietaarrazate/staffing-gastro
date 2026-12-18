@@ -251,3 +251,80 @@ test("en la compu a 1024 × 700 el campo de escribir se ve sin desplazar la pág
   await expect(campo).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
 });
+
+// Revisión previa a la beta (tanda 7): desde el chat se llega a Soporte con
+// el turno ya atado, y un chat cerrado (turno cancelado, sin cubrir o de hace
+// más de un mes) se lee pero no admite mensajes.
+for (const tema of ["light", "dark"] as const) {
+  test(`«Reportar» lleva a Soporte con el turno, y un chat cerrado lo dice (${tema})`, async ({ page }) => {
+    await setTheme(page, tema);
+    await chats(page);
+    await page.route("**/api/v1/chats/s1/messages", (r) =>
+      r.request().method() === "POST"
+        ? r.fulfill({
+            status: 409,
+            contentType: "application/json",
+            body: JSON.stringify({ detail: { code: "chat_cerrado", message: "Esta conversación está cerrada. Si necesitás algo de este turno, escribinos por Soporte." } }),
+          })
+        : r.fulfill(json(MENSAJES))
+    );
+    await page.goto("/chats/s1");
+    await expect(page.getByText("Sí, llego 19:45.")).toBeVisible();
+
+    const reportar = page.getByRole("link", { name: "Reportar", exact: true });
+    await expect(reportar).toHaveAttribute("href", "/support?categoria=turno&turno=s1");
+    const toque = await reportar.boundingBox();
+    expect(toque!.height).toBeGreaterThanOrEqual(44);
+    expect(toque!.x + toque!.width).toBeLessThanOrEqual(390);
+    // Sin acento: el único tomate sigue siendo «Enviar».
+    expect(await reportar.evaluate((el) => getComputedStyle(el).color)).not.toMatch(AMBAR);
+    if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/chat-reportar_390_${tema}.png` });
+
+    const campo = page.getByPlaceholder("Escribí un mensaje...");
+    await campo.fill("¿Seguís ahí?");
+    await page.getByRole("button", { name: "Enviar" }).click();
+    const aviso = page.getByRole("status").filter({ hasText: "Esta conversación está cerrada." });
+    await expect(aviso).toBeVisible();
+    await expect(aviso.getByRole("link", { name: "Escribinos por Soporte" })).toHaveAttribute(
+      "href",
+      "/support?categoria=turno&turno=s1"
+    );
+    // Lo escrito antes se sigue leyendo; el campo ya no está.
+    await expect(page.getByText("Hola Camila, ¿venís?")).toBeVisible();
+    await expect(campo).toHaveCount(0);
+    const ancho = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(ancho).toBeLessThanOrEqual(0);
+    if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/chat-cerrado_390_${tema}.png` });
+  });
+}
+
+test("un 409 que no es de chat cerrado (un reintento en curso) no saca el campo", async ({ page }) => {
+  await chats(page);
+  await page.route("**/api/v1/chats/s1/messages", (r) =>
+    r.request().method() === "POST"
+      ? r.fulfill({
+          status: 409,
+          contentType: "application/json",
+          body: JSON.stringify({ detail: "Esta operación ya está en curso, reintentá en unos segundos" }),
+        })
+      : r.fulfill(json(MENSAJES))
+  );
+  await page.goto("/chats/s1");
+  const campo = page.getByPlaceholder("Escribí un mensaje...");
+  await campo.fill("Voy");
+  await page.getByRole("button", { name: "Enviar" }).click();
+  await expect(page.getByText("Esta operación ya está en curso")).toBeVisible();
+  await expect(campo).toHaveValue("Voy");
+  await expect(page.getByText("Esta conversación está cerrada.")).toHaveCount(0);
+});
+
+test("en la compu «Reportar» va sobre la hoja y sin acento", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await chats(page);
+  await page.goto("/chats/s1");
+  const reportar = page.getByRole("link", { name: "Reportar", exact: true });
+  await expect(reportar).toBeVisible();
+  expect(await reportar.evaluate((el) => getComputedStyle(el).color)).not.toMatch(AMBAR);
+  expect(await reportar.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+  if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/chat-reportar_1280_light.png` });
+});

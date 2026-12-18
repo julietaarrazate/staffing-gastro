@@ -5482,7 +5482,7 @@ body:has([data-landing]) main {
 
 /* ===== Chats con la dirección suave (2026-11-20) ===== */
 /* En el celular la conversación abierta trae su propio cielo y su hoja; en la
-   compu el cielo y la hoja son los de la pantalla (`app/chats/layout.tsx`) y
+   compu el cielo y la hoja son los de la pantalla (`app/chats/MarcoChats.tsx`) y
    la conversación va adentro, al lado de la lista. Por eso el cielo de la
    conversación se apaga desde `md`, y la hoja se reparte en dos clases: la de
    la conversación sólo en el celular y la del marco sólo en la compu. Los
@@ -9860,7 +9860,7 @@ html:has([data-palette="pase"]) body {
   --suave-elegido: linear-gradient(#0a0a0a, #0a0a0a);
   --suave-elegido-letra: #ffffff;
   --suave-tilde: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
-  --suave-casilla-borde: rgb(10 10 10 / 0.46);
+  --suave-casilla-borde: rgb(10 10 10 / 0.6);
   --suave-ayuda: linear-gradient(#e2dfdf, #e2dfdf);
   --suave-aro: #0a0a0a;
   --radio-suave: 12px;
@@ -10973,7 +10973,7 @@ html:has([data-palette="pase"]) body {
   --suave-elegido-letra: #ffffff;
   --suave-tilde: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
   --suave-casilla-borde: rgb(10 10 10 / 0.6);
-  --acceso-borde: rgb(10 10 10 / 0.46);
+  --acceso-borde: rgb(10 10 10 / 0.6);
   --acceso-aro: #0a0a0a;
   --acceso-quieto: rgb(10 10 10 / 0.1);
   --acceso-quieto-tinta: rgb(10 10 10 / 0.64);

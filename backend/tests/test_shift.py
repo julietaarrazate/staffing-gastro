@@ -1114,7 +1114,10 @@ async def test_assign_worker_sends_acceptance_email(
     sent = fake_email_sender.sent[-1]
     assert sent.to == "w_email@staffya.com"
     # Un verbo por acto (voz de la app, 2026-11-28): el local elige.
-    assert sent.subject == "Te eligieron: Mozo/a en Bar Palermo. Falta que confirmes"
+    assert sent.subject == "Te eligieron: Mozo/a. Falta que confirmes"
+    # El nombre del comercio es texto libre de quien se registra: va adentro
+    # del mail, no en el asunto.
+    assert "Bar Palermo" not in sent.subject
     # El puesto como lo lee una persona, no el identificador ("mozo").
     assert "Mozo/a" in sent.subject
     assert "Bar Palermo" in sent.html

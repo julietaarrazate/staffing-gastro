@@ -366,6 +366,7 @@ export default function WorkerProfileForm({
         Años de experiencia
       </FieldHeading>
       <TextField
+        ariaLabel="Años de experiencia"
         type="number"
         inputMode="numeric"
         min={LIMITES.aniosExperienciaMin}

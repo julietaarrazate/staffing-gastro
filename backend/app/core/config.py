@@ -264,12 +264,15 @@ class Settings(BaseSettings):
     # Son presupuestos separados para que agotar uno (p. ej. muchas cuentas de
     # trabajador autoregistradas) no apague "Describí el turno" de los
     # comercios, que es el flujo central (revisión 2026-10-21). Al llegar, esa
-    # función responde "probá en un rato" hasta el día siguiente. Suman 1000.
-    # 0 = sin tope.
-    gemini_daily_limit_parse_text: int = 500  # POST /shifts/parse-text
-    gemini_daily_limit_asistente: int = 200  # POST /assistant/query (comercio)
-    gemini_daily_limit_trabajador: int = 250  # POST /assistant/worker-query
-    gemini_daily_limit_soporte: int = 50  # sugerencia de respuesta del admin
+    # función responde "probá en un rato" hasta el día siguiente. Suman 200,
+    # debajo de las 250 llamadas por día del nivel gratuito (2026-12-18; antes
+    # sumaban 1000: el tope propio quedaba por encima del cupo real, ADR-0030).
+    # El contador vive en memoria y los reintentos no cuentan: el margen de 50
+    # los cubre. 0 = sin tope.
+    gemini_daily_limit_parse_text: int = 100  # POST /shifts/parse-text
+    gemini_daily_limit_asistente: int = 40  # POST /assistant/query (comercio)
+    gemini_daily_limit_trabajador: int = 50  # POST /assistant/worker-query
+    gemini_daily_limit_soporte: int = 10  # sugerencia de respuesta del admin
 
     # --- Administración ---
     # Emails que se promueven a rol admin al iniciar la app (separados por coma).
