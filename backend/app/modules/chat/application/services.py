@@ -139,13 +139,6 @@ class ChatService:
             raise EmptyMessageError()
 
         thread, company_user_id = await self._authorize(user_id, shift_id)
-        shift = await self._shifts.get_by_id(shift_id)
-        if shift is not None and chat_cerrado(
-            getattr(shift.status, "value", shift.status),
-            shift.end_at,
-            _ahora(),
-        ):
-            raise ConversationClosedError(str(shift_id))
         # Cuenta suspendida de la otra parte (ADR-0024): no se le escribe. Se
         # responde igual que un chat ajeno, sin decir «suspendida»
         # (no-disclosure). Leer lo ya escrito sigue permitido.
@@ -155,6 +148,16 @@ class ChatService:
         other = await self._users.get_by_id(other_user_id)
         if other is None or not other.is_active:
             raise ConversationNotFoundError(str(shift_id))
+        # Después de lo anterior a propósito: suspender a un comercio le
+        # cancela los turnos, y ahí la respuesta tiene que seguir siendo la de
+        # un chat inexistente, no «cerrada».
+        shift = await self._shifts.get_by_id(shift_id)
+        if shift is not None and chat_cerrado(
+            getattr(shift.status, "value", shift.status),
+            shift.end_at,
+            _ahora(),
+        ):
+            raise ConversationClosedError(str(shift_id))
         message = await self._messages.add(
             ChatMessage(
                 shift_id=shift_id,
