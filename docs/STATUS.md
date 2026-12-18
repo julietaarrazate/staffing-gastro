@@ -610,31 +610,6 @@ pasaron y no hay que reintroducir: [`BUGS.md`](./BUGS.md).
 
 ## Pendiente de Julieta (operativo, no es código)
 
-- **SEO y GEO, después del #884 (2026-12-18, pedido: Julieta).** Lo del código está en
-  producción ([historial](./historial/2026-12-17-seo-geo-contenido-puestos.md)). Quedan tres
-  pedidos para hacer con Claude in Chrome, uno por vez (el texto va tal cual):
-  1. *Search Console* (reemplaza el pendiente del #865; Julieta cree que el mapa del sitio ya
-     se mandó el 2026-12-17, este pedido lo confirma): «Abrí Google Search Console con la
-     cuenta de Oído, propiedad `oido.com.ar`. En "Inspección de URLs", inspeccioná una por una
-     y tocá "Solicitar indexación" en: https://www.oido.com.ar/,
-     https://www.oido.com.ar/para-trabajar, https://www.oido.com.ar/puestos/mozo,
-     https://www.oido.com.ar/puestos/bartender, https://www.oido.com.ar/puestos/cocinero.
-     Después andá a "Sitemaps" y fijate que `https://www.oido.com.ar/sitemap.xml` figure con
-     estado "Correcto"; si no figura, envialo. Contame el resultado de cada una.»
-  2. *Bing Webmaster Tools* (ChatGPT y Copilot buscan con Bing; hoy Oído no está): «Abrí
-     https://www.bing.com/webmasters e ingresá con la cuenta de Google de Oído. Agregá el
-     sitio eligiendo "Importar desde Google Search Console", autorizá el acceso y
-     seleccioná `oido.com.ar`. Cuando termine, fijate en "Sitemaps" que esté
-     `https://www.oido.com.ar/sitemap.xml`; si no, agregalo. No cambies ninguna otra
-     configuración. Contame qué quedó.»
-  3. *Bios de las redes*: «Revisá las bios de Oído en Instagram (instagram.com/oidoapp),
-     TikTok (tiktok.com/@oidoapp), X (x.com/oidoapp) y LinkedIn
-     (linkedin.com/company/oidoapp). Para cada una, decime qué enlace tiene y qué dice la
-     descripción. No cambies nada: solo pasame la lista para revisar que todas enlacen a
-     https://www.oido.com.ar y digan lo mismo.»
-
-  Cuando estén hechos, se borra este ítem (y el paso de Search Console de
-  `reference/PENDIENTE_OPERATIVO.md` si ya no aplica).
 - **Teaser «El futuro de la gastronomía» (2026-11-27):** antes de publicar los
   videos o la presentación, repasar la lista «Antes de publicarlo» de la página
   privada del archivo. Qué es y dónde está cada pieza:
