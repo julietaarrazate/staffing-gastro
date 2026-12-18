@@ -89,7 +89,7 @@ from app.modules.identity.domain.value_objects import (
     TermsAcceptanceChannel,
     UserRole,
 )
-from app.modules.notification.domain.email_sender import EmailSender
+from app.modules.notification.domain.email_sender import EmailPriority, EmailSender
 from app.modules.notification.domain.email_templates import (
     render_confirm_email_html,
     render_google_claimed_account_email_html,
@@ -521,6 +521,7 @@ class IdentityService:
                 to=user.email,
                 subject="Se entró a tu cuenta de Oído con Google",
                 html=html,
+                priority=EmailPriority.URGENTE,
             )
         except Exception:
             logger.exception(
@@ -976,6 +977,7 @@ class IdentityService:
                 to=user.email,
                 subject="Restablecé tu contraseña de Oído",
                 html=html,
+                priority=EmailPriority.URGENTE,
             )
         except Exception:
             # El envío es best-effort: nunca debe romper el flujo (el token ya
@@ -1037,6 +1039,7 @@ class IdentityService:
                 to=user.email,
                 subject="Confirmá tu email en Oído",
                 html=html,
+                priority=EmailPriority.IMPORTANTE,
             )
         except Exception:
             logger.exception(

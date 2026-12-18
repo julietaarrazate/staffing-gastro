@@ -8,7 +8,7 @@ negocio que lo dispara (mismo rol que `FakeBillingGateway` para `subscription`).
 
 from dataclasses import dataclass, field
 
-from app.modules.notification.domain.email_sender import EmailSender
+from app.modules.notification.domain.email_sender import EmailPriority, EmailSender
 
 
 @dataclass
@@ -16,6 +16,7 @@ class SentEmail:
     to: str
     subject: str
     html: str
+    priority: EmailPriority = EmailPriority.RESTO
 
 
 @dataclass
@@ -23,7 +24,14 @@ class FakeEmailSender(EmailSender):
     raise_on_send: bool = False
     sent: list[SentEmail] = field(default_factory=list)
 
-    async def send(self, to: str, subject: str, html: str) -> None:
+    async def send(
+        self,
+        to: str,
+        subject: str,
+        html: str,
+        *,
+        priority: EmailPriority = EmailPriority.RESTO,
+    ) -> None:
         if self.raise_on_send:
             raise RuntimeError("FakeEmailSender: fallo simulado del proveedor")
-        self.sent.append(SentEmail(to=to, subject=subject, html=html))
+        self.sent.append(SentEmail(to=to, subject=subject, html=html, priority=priority))

@@ -28,7 +28,7 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- (Nada abierto.)
+- Revisión previa a la beta, tanda 8a: tope diario de mails (backend, `notification`) · #887 · pedido del 2026-12-18 (falta anotar si de Abril o de Julieta).
 
 ---
 
@@ -49,12 +49,16 @@ sección y queda la bitácora.
 | 5 | Identidad: el nombre verificado queda fijo (lo cambia la admin, con motivo); cola de verificación con páginas, filtros y prioridad a quien tiene postulación o turno; mail diario a la admin con el tamaño de la cola | ⏳ Propuesta, prioridad alta |
 | 6 | Ingreso y recuperación de contraseña más firmes; dos altas simultáneas con Google o invitado sin error interno | ⏳ Propuesta, prioridad alta |
 | 7 | Abuso entre usuarios: topes diarios por comercio para publicar y asignar, «Reportar» en el chat y otros límites de contenido | ⏳ Propuesta, prioridad alta |
-| 8 | Mails y carga: contador diario propio de mails, con aviso a la admin antes del cupo del proveedor; tope a la lista de disponibles al publicar | ⏳ Propuesta, prioridad media-alta |
+| 8a | Mails: tope propio por día y por prioridad, debajo del cupo gratis del proveedor, con aviso a la admin ([historial](./historial/2026-12-18-tope-diario-de-mails.md)) | 🔧 En PR (#887; va primero: es lo que más frena una tanda grande de altas) |
+| 8b | Carga: tope a la lista de disponibles al publicar, límite del alta por red, búsqueda por email con índice, reconexión del chat escalonada | ⏳ Aprobada, sigue después de la 8a |
 | 9 | Panel de admin y datos: registro consultable de las acciones de admin; el monitoreo de errores sin datos personales | ⏳ Propuesta, prioridad media |
 | 10 | Accesibilidad, rendimiento y orden: contraste y etiquetas, título de pestaña por pantalla, foco del menú del celular, precarga de la letra de tiza; docs que se contradicen (incluido `TRUST_SYSTEM.md`); pruebas con fecha vencida; acciones de GitHub fijadas por SHA; CORS; topes de Gemini debajo del cupo | ⏳ Propuesta, prioridad media |
 
-Las tandas 5 a 10 son la **propuesta del 2026-12-18**, todavía **sin aprobar** por Abril: un PR
-cada una, en este orden, con plan aprobado antes de editar. El detalle vive en la sesión
+Las tandas 5 a 10 son la propuesta del 2026-12-18. **Orden aprobado ese día:** primero lo que
+frena una tanda grande de altas (8a, 8b), después la 5 y el resto como están; un PR cada una, con
+plan aprobado antes de editar. **Presupuesto (2026-12-18):** todo en plan gratis hasta ver la
+reacción a la beta; Render pasa a Starter el 2026-12-31 y cualquier otro plan pago se decide sobre
+la marcha. El detalle vive en la sesión
 «Auditoría previa a beta» (2026-12-16) de Abril; acá va solo el tema, porque el repo es público.
 
 **Necesitan una decisión de producto antes de entrar en una tanda:** el plazo de revisión de
