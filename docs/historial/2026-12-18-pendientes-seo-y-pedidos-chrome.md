@@ -1,4 +1,4 @@
-# Pendientes de SEO y GEO, y pedidos para Claude in Chrome (#PR)
+# Pendientes de SEO y GEO, y pedidos para Claude in Chrome (#885)
 
 **Pedido:** Julieta (2026-12-18): dejar anotado en el repo lo que se hizo con SEO y GEO, lo
 que quedó abierto y los pedidos para hacer con Claude in Chrome.
