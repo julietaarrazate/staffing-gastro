@@ -92,7 +92,7 @@ export default function AdminLeadsPage() {
 }
 
 function ComerciosACaptar() {
-  // El control de acceso lo hace `app/admin/layout.tsx`.
+  // El control de acceso lo hace `app/admin/PanelAdmin.tsx`.
   const { user, token } = useAuth();
   const toast = useToast();
 
