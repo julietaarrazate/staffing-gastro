@@ -5482,7 +5482,7 @@ body:has([data-landing]) main {
 
 /* ===== Chats con la dirección suave (2026-11-20) ===== */
 /* En el celular la conversación abierta trae su propio cielo y su hoja; en la
-   compu el cielo y la hoja son los de la pantalla (`app/chats/layout.tsx`) y
+   compu el cielo y la hoja son los de la pantalla (`app/chats/MarcoChats.tsx`) y
    la conversación va adentro, al lado de la lista. Por eso el cielo de la
    conversación se apaga desde `md`, y la hoja se reparte en dos clases: la de
    la conversación sólo en el celular y la del marco sólo en la compu. Los

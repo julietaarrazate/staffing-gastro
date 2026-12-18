@@ -92,7 +92,8 @@ export default function Encabezado() {
         if (paradas.length === 0) return;
         const actual = paradas.indexOf(document.activeElement as HTMLElement);
         const paso = ev.shiftKey ? -1 : 1;
-        const siguiente = actual === -1 ? 0 : (actual + paso + paradas.length) % paradas.length;
+        const siguiente =
+          actual === -1 ? (ev.shiftKey ? paradas.length - 1 : 0) : (actual + paso + paradas.length) % paradas.length;
         ev.preventDefault();
         paradas[siguiente].focus();
         return;

@@ -13,6 +13,7 @@ const TITULOS: Record<string, string> = {
   "/my-shifts": "Mis turnos — Oído",
   "/profile": "Perfil — Oído",
   "/shifts": "Panel — Oído",
+  "/shifts/new": "Publicar turno — Oído",
   "/chats": "Chats — Oído",
   "/admin": "Panel de admin — Oído",
   "/recuperar": "Recuperar contraseña — Oído",
