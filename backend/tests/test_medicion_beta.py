@@ -242,7 +242,7 @@ async def test_period_metrics_mantiene_constante_la_cantidad_de_consultas_con_me
 # --- M1: cuentas de prueba e invitadas ---------------------------------------
 
 
-async def test_cuentas_de_prueba_e_invitadas_no_cuentan(client, session_factory):
+async def test_cuentas_de_prueba_e_invitadas_no_cuentan(client, session_factory, alta_con_dominio_reservado):
     admin = await _make_admin(client, session_factory, "mb_excl_admin@test.com")
     real = await _employer(client, "mb_excl_real@test.com", "Bar Real")
     prueba = await _employer(client, TEST_EMPLOYER_EMAIL, "Prueba · Comercio")
@@ -285,7 +285,7 @@ async def test_cuentas_de_prueba_e_invitadas_no_cuentan(client, session_factory)
 # --- M5: comercios que vuelven a publicar (30 días) --------------------------
 
 
-async def test_comercios_que_vuelven_a_publicar_en_30_dias(client, session_factory):
+async def test_comercios_que_vuelven_a_publicar_en_30_dias(client, session_factory, alta_con_dominio_reservado):
     admin = await _make_admin(client, session_factory, "mb_vuelve_admin@test.com")
     t0 = datetime.now(UTC) - timedelta(days=60)
 

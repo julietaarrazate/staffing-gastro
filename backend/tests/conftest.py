@@ -368,3 +368,13 @@ def _reloj_del_cierre_del_chat(monkeypatch):
         "app.modules.chat.application.services._ahora",
         lambda: datetime(2000, 1, 1, tzinfo=timezone.utc),
     )
+
+
+@pytest.fixture
+def alta_con_dominio_reservado(monkeypatch):
+    """Deja registrar por la API emails del dominio de las cuentas de prueba e
+    invitadas (`oido.beta`), que el alta rechaza. Para las pruebas que
+    necesitan esas cuentas armadas y las crean como cualquier otra."""
+    from app.modules.identity.application import services as identity_services
+
+    monkeypatch.setattr(identity_services, "is_reserved_email", lambda email: False)
