@@ -196,7 +196,7 @@ export default function PerfilTrabajador() {
             {!verificada && (
               <section className="tarjeta-compu p-2!">
                 <div className="max-w-xl">
-                  <IdentityVerificationCard onStatusChange={setEstadoIdentidad} />
+                  <IdentityVerificationCard requerida={Boolean(profile?.verificacion_requerida)} onStatusChange={setEstadoIdentidad} />
                 </div>
               </section>
             )}
@@ -396,7 +396,7 @@ export default function PerfilTrabajador() {
                 queda sólo la nota, al final de la hoja. */}
             {!verificada && (
               <div className="caja-suave">
-                <IdentityVerificationCard onStatusChange={setEstadoIdentidad} />
+                <IdentityVerificationCard requerida={Boolean(profile?.verificacion_requerida)} onStatusChange={setEstadoIdentidad} />
               </div>
             )}
           </div>

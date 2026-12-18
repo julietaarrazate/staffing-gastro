@@ -218,7 +218,12 @@ Abril (2026-12-16), que pidió dejar escrito el porqué.
   que ya tenía sesión de esa cuenta, que se pierda la respuesta y no
   reintentar. Queda dentro de la tarea de renovación de sesión (abajo).
 
-## Pendiente de seguridad (abierto, no lo resuelve este cambio)
+## Pendiente de seguridad (cerrado el 2026-12-17 por el ADR-0041)
+
+> **Cerrado** por el [ADR-0041](./ADR-0041-generacion-de-sesiones.md): la
+> cuenta lleva una generación de sesiones que coordina ingreso, renovación y
+> cierre en bloque, y el ingreso que reemplaza una sesión la cierra como una
+> rotación. Lo de abajo queda como se escribió el 2026-12-16.
 
 **Una autenticación o renovación iniciada antes del reclamo (o de la
 contraseña nueva) puede crear una sesión después de la revocación.** La

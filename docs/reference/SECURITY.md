@@ -9,6 +9,9 @@
 - **Tokens** (`app/core/security.py`):
   - **Access token** — vida corta (**15 min** por defecto), viaja como
     `Authorization: Bearer <token>`, **stateless** (no hay tabla de sesión).
+    Lleva la generación de sesiones de la cuenta (`gen`,
+    [ADR-0041](../adr/ADR-0041-generacion-de-sesiones.md)): cuando se
+    cierran todas las sesiones de una cuenta deja de servir en el acto.
   - **Refresh token** — vida larga (**30 días**), renueva el access sin re-login
     (`POST /api/v1/auth/refresh`). **Revocable server-side** (tabla
     `refresh_sessions`, ADR-0002): cada refresh se identifica por un claim
@@ -21,9 +24,19 @@
     llegó y las demás sesiones no se tocan (ADR-0002, actualización
     2026-11-19). La rotación y el uso de la ventana son `UPDATE`
     condicionales: de dos pedidos con el mismo token gana uno.
+  - **Generación de sesiones** (ADR-0041): `users.session_generation` sube
+    en la misma transacción que cierra todas las sesiones de una cuenta
+    (contraseña nueva, reclamo con Google, suspensión, reuso, alta de los
+    dos pasos). Una sesión se guarda sólo si la cuenta sigue en la
+    generación en la que se validó su credencial, y un token de una
+    generación cerrada no vale (el de renovación contesta 401 sin volver a
+    cerrar todo). Un token sin `gen` (anterior al 2026-12-17) vale como de
+    la 0. El de «Ver como» lleva además la generación de la admin que mira
+    (`igen`) y deja de valer si se cierran las sesiones de ella.
   - Algoritmo **HS256**; claims: `sub`, `type` (`access`/`refresh`), `iat`,
-    `exp`, `jti` sólo en el refresh, y `mfa: true` (en los dos) cuando la
-    sesión pasó por la verificación en dos pasos (ADR-0023, abajo).
+    `exp`, `gen` (en los dos), `jti` sólo en el refresh, y `mfa: true` (en
+    los dos) cuando la sesión pasó por la verificación en dos pasos
+    (ADR-0023, abajo).
 - **Contraseñas:** hash **bcrypt** (librería `bcrypt` directa, 12 rondas; `passlib` se sacó el 2026-10-21 por estar sin mantenimiento). Nunca se guarda ni se loguea la
   contraseña en claro. En los casos de uso, bcrypt corre en un hilo
   (`hash_password_async` / `verify_password_async`, 2026-10-23) para no

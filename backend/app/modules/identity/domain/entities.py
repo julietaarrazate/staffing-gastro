@@ -37,6 +37,11 @@ class User:
     # ver `domain/origen_alta.py`. Lo fija el alta pública y no cambia. Nulo
     # en las cuentas anteriores a la migración 0057 y en las internas.
     signup_origin: str | None = None
+    # Generación de sesiones (ADR-0041): sube cada vez que se cierran todas
+    # las sesiones de la cuenta. Una sesión se guarda, y un token vale, sólo
+    # en la generación en la que se validó su credencial. La escribe el
+    # repositorio al cerrar; el caso de uso sólo la lee.
+    session_generation: int = 0
     created_at: datetime | None = None
     updated_at: datetime | None = None
     # Cómo estaba guardado cuando se leyó: lo arma el repositorio, que al
@@ -83,10 +88,11 @@ class RefreshSession:
     La sesión se revoca al rotar (usarse en `/auth/refresh`), al hacer logout,
     o en bloque si se detecta reuso de un token ya revocado (posible robo).
 
-    `rotated_at` dice cuándo se revocó POR ROTACIÓN (y no por cierre de
-    sesión, contraseña nueva, suspensión o robo) mientras la ventana de gracia
-    siga sin usar: usarla, o una revocación en bloque dentro del plazo, lo
-    borra. `replaced_by` es el `jti` de la sesión que la reemplazó.
+    `rotated_at` dice cuándo se revocó POR ROTACIÓN, o porque un ingreso del
+    mismo navegador la reemplazó (y no por cierre de sesión, contraseña
+    nueva, suspensión o robo), mientras la ventana de gracia siga sin usar:
+    usarla, o una revocación en bloque dentro del plazo, lo borra.
+    `replaced_by` es el `jti` de la sesión que la reemplazó.
     """
 
     user_id: UUID
@@ -252,6 +258,9 @@ class TwoFactorChallenge:
     used_at: datetime | None = None
     failed_attempts: int = 0
     created_at: datetime | None = None
+    # La generación de sesiones de la cuenta cuando se validó la contraseña
+    # (o Google). Si cambió antes del código, el desafío ya no abre sesión.
+    session_generation: int = 0
 
     def is_valid(self, now: datetime, max_failed_attempts: int) -> bool:
         return (

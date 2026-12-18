@@ -50,6 +50,8 @@ from app.modules.company.domain.repositories import CompanyProfileRepository
 from app.modules.identity.application.services import (
     GUEST_ACCOUNT_EMAILS,
     IMPERSONATED_BY_CLAIM,
+    IMPERSONATOR_GENERATION_CLAIM,
+    SESSION_GENERATION_CLAIM,
     TEST_ACCOUNT_EMAILS,
     TEST_ACCOUNTS,
 )
@@ -896,7 +898,7 @@ class AdminService:
         user.promote_to_admin()
         return await self._users.update(user)
 
-    async def impersonate(self, user_id: UUID, admin_id: UUID) -> tuple[User, str]:
+    async def impersonate(self, user_id: UUID, admin: User) -> tuple[User, str]:
         """"Ver como": emite un access token del usuario destino para que la
         administradora pueda probar la app tal cual la ve un comercio o un
         trabajador real, sin conocer su contraseña.
@@ -916,9 +918,18 @@ class AdminService:
         # panel van sin la marca: existen para probar los flujos completos
         # (publicar, postularse, cancelar) y no son de ninguna persona
         # (decisión de Julieta, 2026-11-27).
-        claims = {"role": user.role.value}
+        # Con la generación de sesiones de la cuenta mirada (ADR-0041): si se
+        # cierran todas sus sesiones, este token deja de servir con ellas. Y
+        # con la de la admin que mira: si se cierran las suyas, el token deja
+        # de servir en el próximo pedido (un socket ya abierto con él sigue
+        # hasta vencer, ver ADR-0041). Las cuentas de prueba no la llevan.
+        claims: dict[str, object] = {
+            "role": user.role.value,
+            SESSION_GENERATION_CLAIM: user.session_generation,
+        }
         if not self.is_test_account(user):
-            claims[IMPERSONATED_BY_CLAIM] = str(admin_id)
+            claims[IMPERSONATED_BY_CLAIM] = str(admin.id)
+            claims[IMPERSONATOR_GENERATION_CLAIM] = admin.session_generation
         return user, create_access_token(str(user.id), extra_claims=claims)
 
     @staticmethod

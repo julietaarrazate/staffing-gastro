@@ -1,6 +1,6 @@
 # ADR-0002 — Sesiones revocables: rotación de refresh tokens con tabla de `jti`
 
-**Estado:** aceptado · **Fecha:** 2026-07-02 · **Actualizado:** 2026-11-19 (ventana de gracia, abajo)
+**Estado:** aceptado · **Fecha:** 2026-07-02 · **Actualizado:** 2026-11-19 (ventana de gracia, abajo) · 2026-12-17 ([ADR-0041](./ADR-0041-generacion-de-sesiones.md): la generación de sesiones cambia el punto 5 y cierra el límite del candado por cuenta)
 
 ## Contexto
 
@@ -49,7 +49,11 @@ problema real era el refresh de 30 días.
    consulta a DB en cada request autenticado (costo/beneficio: revocar el
    access requeriría blacklist consultada en cada `get_current_user`, que
    hoy no se justifica). El endurecimiento se concentra en el refresh, que
-   es el activo de 30 días.
+   es el activo de 30 días. **Desde el 2026-12-17
+   ([ADR-0041](./ADR-0041-generacion-de-sesiones.md))** el access token
+   lleva la generación de sesiones de la cuenta y deja de servir en el acto
+   cuando se cierran todas (no al cerrar una sola); se compara contra la
+   cuenta que ya se leía en cada pedido, sin consulta nueva.
 6. **Capas (hexagonal):** puerto `RefreshSessionRepository` en
    `identity/domain/repositories.py`, entidad `RefreshSession` en
    `identity/domain/entities.py`, excepción de dominio
@@ -220,7 +224,10 @@ el punto 3 cerraba sesiones legítimas o dejaba pasar un reuso:
 - ⚠️ Límite conocido: si el celular queda suspendido más de 30 s con la
   respuesta en el aire (o el pedido cuelga hasta el tope de 90 s después de
   que el servidor rotó), el reintento sigue cerrando todo.
-- ⚠️ Límite conocido: un `revoke_all_for_user` (contraseña nueva,
+- ✅ **Cerrado el 2026-12-17 por el
+  [ADR-0041](./ADR-0041-generacion-de-sesiones.md)** (la cuenta lleva una
+  generación de sesiones; rotar, usar la ventana y cerrar todo toman la
+  fila de la cuenta). Decía: un `revoke_all_for_user` (contraseña nueva,
   suspensión, robo) que cae entre la lectura del token y el guardado del par
   nuevo no alcanza a la sesión nueva, por la ventana igual que por la
   rotación normal (el hueco ya estaba en la rotación antes de esta

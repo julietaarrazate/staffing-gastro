@@ -7,6 +7,7 @@ No conoce detalles de HTTP ni de SQLAlchemy.
 import hashlib
 import logging
 import secrets
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
 from typing import NoReturn
@@ -66,6 +67,9 @@ from app.modules.identity.domain.exceptions import (
     InvalidTokenError,
     PasswordResetTokenInvalidError,
     RefreshTokenRevokedError,
+    SessionsClosedError,
+    TwoFactorChallengeInvalidError,
+    TwoFactorEnrollmentNotStartedError,
     TwoFactorNotEnabledError,
     UserNotFoundError,
 )
@@ -188,6 +192,36 @@ IMPERSONATED_BY_CLAIM = "imp"
 # (PRI-04).
 SESSION_EXPIRES_CLAIM = "sexp"
 
+# La generación de sesiones de la cuenta cuando se validó la credencial que
+# dio origen al token (ADR-0041). Va en el access, en el refresh y en el pase
+# de los WebSocket. Un token de otra generación no vale: todas las sesiones
+# de la suya se cerraron en bloque (contraseña nueva, reclamo con Google,
+# suspensión, reuso de un token). La renovación conserva la del token que
+# renueva: una generación sólo se alcanza validando la credencial de nuevo.
+SESSION_GENERATION_CLAIM = "gen"
+# En un token de «Ver como»: la generación de sesiones de la admin que mira.
+# Si se cierran todas las sesiones de la admin, lo que estaba mirando se
+# cierra con ellas.
+IMPERSONATOR_GENERATION_CLAIM = "igen"
+
+
+def _generation_of(payload: dict, claim: str = SESSION_GENERATION_CLAIM) -> int:
+    """La generación de sesiones de un token ya validado. Los emitidos antes
+    del ADR-0041 no la traen y valen como de la 0, que es donde quedaron
+    todas las cuentas ese día: nadie perdió su sesión con el cambio."""
+    generation = payload.get(claim, 0)
+    if isinstance(generation, bool) or not isinstance(generation, int):
+        raise InvalidTokenError()
+    return generation
+
+
+def _still_active(_: User) -> bool:
+    """Para `_open_session`: la credencial no depende de lo guardado en la
+    cuenta (Google, el PIN de invitado, un código de dos pasos recién
+    aceptado), así que alcanza con que siga activa."""
+    return True
+
+
 # Quién ya aceptó la versión vigente de los términos, por (cuenta, versión).
 # Una aceptación no se deshace, así que alcanza con recordarla en el proceso:
 # el freno del servidor (`terms_pending`) consulta la base sólo por quien
@@ -241,12 +275,22 @@ class IdentityService:
         # (ADR-0040). Sin él (scripts), el tope del proceso sin más.
         self._passwords: PasswordHasher = passwords or GatedPasswordHasher()
 
-    async def _revoke_everything(self, user_id: UUID) -> None:
+    async def _revoke_everything(
+        self, user_id: UUID, *, if_generation: int | None = None
+    ) -> int | None:
         """Revoca todas las sesiones de la cuenta y corta lo que tenga abierto
         en vivo (avisos y chat): un socket autoriza sólo al conectarse, y
-        sin esto seguiría entregando hasta que venza su token."""
-        await self._sessions.revoke_all_for_user(user_id)
-        await self._close_live_connections(user_id)
+        sin esto seguiría entregando hasta que venza su token.
+
+        Devuelve la generación de sesiones nueva. Con `if_generation`, sólo
+        si la cuenta sigue en esa generación: si otro pedido ya la cerró no
+        hace nada y devuelve `None`."""
+        generation = await self._sessions.revoke_all_for_user(
+            user_id, if_generation=if_generation
+        )
+        if generation is not None:
+            await self._close_live_connections(user_id)
+        return generation
 
     async def _close_live_connections(self, user_id: UUID) -> None:
         if self._live_connections is not None:
@@ -268,7 +312,7 @@ class IdentityService:
         de contraseña. Antes la app llamaba al alta y enseguida al ingreso,
         que volvía a pasar la misma contraseña por bcrypt (ADR-0040).
 
-        La sesión sale de `_issue_tokens`, no del camino del ingreso con su
+        La sesión sale de `_open_session`, no del camino del ingreso con su
         desafío de dos pasos: una cuenta recién creada por acá nunca es
         admin, así que no hay segundo paso que saltear."""
         if command.role is UserRole.ADMIN:
@@ -276,7 +320,15 @@ class IdentityService:
         created = await self._create_account(command)
         if self._verification_tokens is not None:
             await self._send_verification_email(created)
-        return await self._issue_tokens(created)
+        password_hash = created.hashed_password
+        try:
+            return await self._open_session(
+                created, still_valid=lambda fresh: fresh.hashed_password == password_hash
+            )
+        except (SessionsClosedError, InactiveUserError) as exc:
+            # Entre crear la cuenta y abrir su sesión, la dueña del email la
+            # reclamó con Google: la cuenta existe y ya no es de este alta.
+            raise EmailAlreadyExistsError(command.email) from exc
 
     async def _create_account(self, command: RegisterCommand) -> User:
         """La cuenta nueva con su constancia de términos. El turno de hash se
@@ -319,7 +371,16 @@ class IdentityService:
                 raise InvalidCredentialsError()
         if not user.is_active:
             raise InactiveUserError()
-        return await self._issue_tokens_or_challenge(user)
+        # La contraseña se comprobó contra lo leído arriba, y el hash tarda:
+        # si mientras tanto se cerraron las sesiones de la cuenta, vale sólo
+        # si el hash guardado sigue siendo el mismo (ADR-0041).
+        verified_hash = user.hashed_password
+        try:
+            return await self._issue_tokens_or_challenge(
+                user, still_valid=lambda fresh: fresh.hashed_password == verified_hash
+            )
+        except SessionsClosedError as exc:
+            raise InvalidCredentialsError() from exc
 
     @staticmethod
     def guest_access_enabled() -> bool:
@@ -354,7 +415,7 @@ class IdentityService:
             )
         if not user.is_active:
             raise InactiveUserError()
-        return await self._issue_tokens(user)
+        return await self._open_session(user, still_valid=_still_active)
 
     async def authenticate_google(
         self, command: GoogleLoginCommand
@@ -381,7 +442,7 @@ class IdentityService:
                 raise InactiveUserError()
             if not user.is_verified:
                 await self._claim_unverified_account(user)
-            return await self._issue_tokens_or_challenge(user)
+            return await self._issue_tokens_or_challenge(user, still_valid=_still_active)
 
         if command.role is None:
             return GoogleRoleRequired(email=email, full_name=identity.full_name)
@@ -406,7 +467,7 @@ class IdentityService:
         # pasa al confirmarlo (`verify_email`); con Google la cuenta ya nace
         # confirmada, así que es acá. Antes estas cuentas no la recibían nunca.
         await self._send_welcome_email(user)
-        return await self._issue_tokens(user)
+        return await self._open_session(user, still_valid=_still_active)
 
     @staticmethod
     def _alta_origin(accepted_terms: bool, origen: OrigenAlta | None) -> str | None:
@@ -537,42 +598,72 @@ class IdentityService:
         """
         payload = self._decode_refresh(refresh_token)
         jti = payload["jti"]
+        generation = _generation_of(payload)
         two_factor_verified = payload.get(TWO_FACTOR_CLAIM) is True
 
         session = await self._sessions.get_by_jti(jti)
         if session is None:
             raise InvalidTokenError()
+        owner = await self._users.get_by_id(session.user_id)
+        if owner is None:
+            raise UserNotFoundError()
+        if owner.session_generation != generation:
+            self._reject_closed_generation(owner)
         if session.is_revoked:
-            return await self._refresh_within_grace(session, two_factor_verified)
+            return await self._refresh_within_grace(session, generation, two_factor_verified)
 
         user = await self._active_session_owner(session)
         successor = self._new_refresh_session(user)
-        if await self._sessions.rotate(jti, datetime.now(timezone.utc), successor):
-            return self._token_pair(user, successor, two_factor_verified=two_factor_verified)
+        if await self._sessions.rotate(
+            jti, datetime.now(timezone.utc), successor, generation=generation
+        ):
+            return self._token_pair(
+                user, successor, generation=generation, two_factor_verified=two_factor_verified
+            )
         # Otro pedido con el mismo token la rotó (o la revocó) entre la lectura
-        # y acá: es un reuso, con las mismas reglas.
+        # y acá, o se cerraron todas las sesiones de la cuenta: es un reuso,
+        # con las mismas reglas.
         session = await self._sessions.get_by_jti(jti)
         if session is None:
             raise InvalidTokenError()
-        return await self._refresh_within_grace(session, two_factor_verified)
+        return await self._refresh_within_grace(session, generation, two_factor_verified)
 
     async def _refresh_within_grace(
-        self, session: RefreshSession, two_factor_verified: bool
+        self, session: RefreshSession, generation: int, two_factor_verified: bool
     ) -> TokenPair:
         """Un refresh ya revocado: par nuevo por la ventana de gracia si
         corresponde (una vez, con la sucesora todavía viva), o robo."""
         now = datetime.now(timezone.utc)
         if not session.rotated_within_grace(now):
-            await self._reject_reused_refresh(session)
+            await self._reject_reused_refresh(session, generation)
         user = await self._active_session_owner(session)
         successor = self._new_refresh_session(user)
-        if not await self._sessions.use_rotation_grace(session, now, successor):
-            await self._reject_reused_refresh(session)
+        if not await self._sessions.use_rotation_grace(
+            session, now, successor, generation=generation
+        ):
+            await self._reject_reused_refresh(session, generation)
         logger.info(
             "refresh con un token recién rotado: par nuevo por la ventana de gracia user_id=%s",
             user.id,
         )
-        return self._token_pair(user, successor, two_factor_verified=two_factor_verified)
+        return self._token_pair(
+            user, successor, generation=generation, two_factor_verified=two_factor_verified
+        )
+
+    @staticmethod
+    def _reject_closed_generation(owner: User) -> NoReturn:
+        """Un refresh de una generación que ya se cerró en bloque (contraseña
+        nueva, reclamo, suspensión, robo): no vale, y nada más. Todo lo de
+        su generación ya está revocado; lo que se abrió después salió de
+        validar la credencial de nuevo y no es de quien trae este token, así
+        que no se cierra (ADR-0041). Antes cada token así volvía a cerrar
+        todas las sesiones de la cuenta, también las nuevas."""
+        # Quien vuelve con la sesión de una cuenta suspendida tiene que
+        # enterarse de eso, no de que la sesión venció (ADR-0024, punto 8).
+        logger.info("refresh de una generación de sesiones ya cerrada user_id=%s", owner.id)
+        if not owner.is_active:
+            raise InactiveUserError()
+        raise InvalidTokenError()
 
     async def _active_session_owner(self, session: RefreshSession) -> User:
         user = await self._users.get_by_id(session.user_id)
@@ -582,18 +673,24 @@ class IdentityService:
             raise InactiveUserError()
         return user
 
-    async def _reject_reused_refresh(self, session: RefreshSession) -> NoReturn:
+    async def _reject_reused_refresh(self, session: RefreshSession, generation: int) -> NoReturn:
         """Reuso de un refresh revocado fuera de la ventana de gracia: posible
         robo (ADR-0002). Corta todas las sesiones de la cuenta, y también lo
-        que tenga abierto en vivo, y rechaza."""
-        await self._revoke_everything(session.user_id)
+        que tenga abierto en vivo, y rechaza.
+
+        Corta la generación del token, no «lo que haya»: si otro pedido ya la
+        cerró mientras tanto (por eso falló la rotación o la ventana), no se
+        cierra de nuevo lo que se abrió después (ADR-0041)."""
+        closed = await self._revoke_everything(session.user_id, if_generation=generation)
         # Suspender revoca todas las sesiones (`AdminService.suspend_user`):
         # quien vuelve con la suya tiene que enterarse de que la cuenta está
         # suspendida, no de que la sesión venció (ADR-0024, punto 8). La
         # sesión ya era de esta persona: no se le revela nada nuevo.
-        owner = await self._users.get_by_id(session.user_id)
+        owner = await self._users.reload(session.user_id)
         if owner is not None and not owner.is_active:
             raise InactiveUserError()
+        if closed is None:
+            raise InvalidTokenError()
         raise RefreshTokenRevokedError()
 
     async def close_replaced_session(
@@ -608,6 +705,12 @@ class IdentityService:
         sesión, ADR-0040) y enseguida al ingreso. Una cookie de otra cuenta,
         vencida o que no se entiende se deja como está.
 
+        Se cierra como una rotación, con la sesión nueva como sucesora
+        (ADR-0041): si la respuesta de este ingreso no llega, el navegador
+        se queda con la cookie anterior, y su próxima renovación entra por
+        la ventana de gracia de 30 s (ADR-0002) en vez de tomarse por robo y
+        cerrar la cuenta en todos los dispositivos.
+
         Si el cierre falla, el ingreso sigue: la contraseña era la correcta y
         la sesión nueva ya existe; la anterior vence sola, como antes."""
         if not previous_refresh_token:
@@ -620,7 +723,9 @@ class IdentityService:
         if previous.get("sub") != str(tokens.user.id) or previous["jti"] == current["jti"]:
             return
         try:
-            await self._sessions.revoke(previous["jti"])
+            await self._sessions.supersede(
+                previous["jti"], datetime.now(timezone.utc), current["jti"]
+            )
         except Exception:
             logger.exception(
                 "No se pudo cerrar la sesión que el ingreso reemplazó user_id=%s",
@@ -656,11 +761,14 @@ class IdentityService:
         """Pase de un solo uso para abrir un WebSocket con esta sesión
         (ADR-0035). Lleva lo que el socket necesita saber de ella: si pasó
         por los dos pasos, si es un «Ver como» y cuándo vence."""
-        claims: dict[str, object] = {}
+        claims: dict[str, object] = {
+            SESSION_GENERATION_CLAIM: session.user.session_generation
+        }
         if session.two_factor_verified:
             claims[TWO_FACTOR_CLAIM] = True
         if session.impersonated_by is not None:
             claims[IMPERSONATED_BY_CLAIM] = str(session.impersonated_by)
+            claims[IMPERSONATOR_GENERATION_CLAIM] = session.impersonator_generation
         if session.token_expires_at is not None:
             claims[SESSION_EXPIRES_CLAIM] = session.token_expires_at
         return create_ws_ticket(str(session.user.id), jti=str(uuid4()), extra_claims=claims)
@@ -693,12 +801,24 @@ class IdentityService:
             raise UserNotFoundError()
         if not user.is_active:
             raise InactiveUserError()
+        # La cuenta ya se lee en cada pedido: comparar la generación no suma
+        # consultas. Al cerrarse todas las sesiones de una cuenta, sus
+        # tokens de acceso dejan de servir en el acto, no a los 15 minutos
+        # (ADR-0041; cambia el punto 5 del ADR-0002).
+        if user.session_generation != _generation_of(payload):
+            raise InvalidTokenError()
         impersonated_by = _admin_que_mira(payload)
+        impersonator_generation = 0
+        if impersonated_by is not None:
+            impersonator_generation = await self._impersonator_generation(
+                impersonated_by, payload
+            )
         if not TwoFactorService.applies_to(user) or self._two_factor is None:
             return AuthenticatedSession(
                 user=user,
                 token_expires_at=expires_at,
                 impersonated_by=impersonated_by,
+                impersonator_generation=impersonator_generation,
             )
         # Se mira en cada pedido de un admin (una consulta por clave
         # primaria; hay un admin): si soporte desactiva la verificación, sus
@@ -711,7 +831,24 @@ class IdentityService:
             # No se puede mirar a un admin, pero si la cuenta mirada pasara a
             # serlo con el token vigente, la marca tiene que seguir.
             impersonated_by=impersonated_by,
+            impersonator_generation=impersonator_generation,
         )
+
+    async def _impersonator_generation(self, admin_id: UUID, payload: dict) -> int:
+        """Un token de «Ver como» vale mientras valga la sesión de la admin
+        que lo pidió: sigue activa, sigue siendo admin y no se cerraron sus
+        sesiones desde entonces (ADR-0041). Una consulta más por pedido, sólo
+        en estos tokens."""
+        generation = _generation_of(payload, IMPERSONATOR_GENERATION_CLAIM)
+        admin = await self._users.get_by_id(admin_id)
+        if (
+            admin is None
+            or not admin.is_active
+            or admin.role != UserRole.ADMIN
+            or admin.session_generation != generation
+        ):
+            raise InvalidTokenError()
+        return generation
 
     async def complete_two_factor_login(
         self, challenge_token: str, code: str
@@ -726,7 +863,15 @@ class IdentityService:
             raise UserNotFoundError()
         if not user.is_active:
             raise InactiveUserError()
-        return await self._issue_tokens(user, two_factor_verified=True), verified
+        # El primer paso (contraseña o Google) se validó en la generación
+        # que guardó el desafío. Si desde entonces se cerraron las sesiones
+        # de la cuenta, ese primer paso ya no alcanza: hay que repetirlo.
+        tokens = await self._issue_tokens(
+            user, generation=verified.session_generation, two_factor_verified=True
+        )
+        if tokens is None:
+            raise TwoFactorChallengeInvalidError()
+        return tokens, verified
 
     async def confirm_two_factor_enrollment(
         self, session: AuthenticatedSession, code: str
@@ -739,12 +884,43 @@ class IdentityService:
         alguien pudiera tener con la contraseña robada)."""
         if self._two_factor is None:
             raise TwoFactorNotEnabledError()
-        codes = await self._two_factor.confirm_enrollment(
-            session.user, code, session_verified=session.two_factor_verified
+        # La generación de sesiones con la que se validó el token de este
+        # pedido. Todo lo que sigue vale sólo si la cuenta sigue en ella: la
+        # activación (lo comprueba el repositorio, en su transacción), el
+        # cierre de las demás sesiones y la sesión verificada (ADR-0041).
+        generation = session.user.session_generation
+        try:
+            codes = await self._two_factor.confirm_enrollment(
+                session.user, code, session_verified=session.two_factor_verified
+            )
+        except TwoFactorEnrollmentNotStartedError:
+            await self._reject_if_sessions_closed(session.user)
+            raise
+        closed = await self._revoke_everything(session.user.id, if_generation=generation)
+        tokens = (
+            None
+            if closed is None
+            else await self._issue_tokens(
+                session.user, generation=closed, two_factor_verified=True
+            )
         )
-        await self._revoke_everything(session.user.id)
-        tokens = await self._issue_tokens(session.user, two_factor_verified=True)
+        if tokens is None:
+            # Las sesiones de la cuenta se cerraron mientras tanto: el token
+            # de este pedido ya no vale y no abre una sesión nueva.
+            await self._reject_if_sessions_closed(session.user)
+            raise InvalidTokenError()
         return tokens, codes
+
+    async def _reject_if_sessions_closed(self, seen: User) -> None:
+        """Rechaza si la cuenta ya no está en la generación de sesiones con
+        la que se la leyó al empezar el pedido."""
+        fresh = await self._users.reload(seen.id)
+        if fresh is None:
+            raise InvalidTokenError()
+        if not fresh.is_active:
+            raise InactiveUserError()
+        if fresh.session_generation != seen.session_generation:
+            raise InvalidTokenError()
 
     async def update_full_name(self, user_id: UUID, full_name: str) -> User:
         """Cambia el nombre del usuario autenticado.
@@ -882,7 +1058,9 @@ class IdentityService:
         else:
             subject = "Ya estás en Oído: 3 cosas para que te lleguen turnos"
             html = render_welcome_worker_email_html(
-                user.full_name, f"{settings.frontend_url}/feed"
+                user.full_name,
+                f"{settings.frontend_url}/feed",
+                verificacion_obligatoria=settings.verificacion_obligatoria,
             )
         try:
             await self._email_sender.send(
@@ -941,12 +1119,32 @@ class IdentityService:
         await self._verification_tokens.mark_used(verification_token.id)
 
     async def _issue_tokens_or_challenge(
-        self, user: User
+        self, user: User, *, still_valid: Callable[[User], bool]
     ) -> TokenPair | TwoFactorChallengeIssued:
         """Login ya validado (contraseña o Google): un admin con la
         verificación activa recibe un desafío en vez de la sesión. Un admin
         sin activarla entra igual, con una sesión que sólo le deja activarla
-        (ver `resolve_session`): así nadie queda afuera al prenderla."""
+        (ver `resolve_session`): así nadie queda afuera al prenderla.
+
+        `still_valid`: ver `_open_session`. Si las sesiones de la cuenta se
+        cerraron mientras tanto, con la cuenta releída se decide todo de
+        nuevo, también si corresponde el desafío: activar la verificación
+        cierra las sesiones, y el ingreso que venía en camino no tiene que
+        saltearse el código. El desafío guarda la generación de sesiones de
+        la cuenta y se comprueba al canjearlo."""
+        result = await self._tokens_or_challenge(user)
+        if result is None:
+            fresh = await self._reread_after_close(user, still_valid)
+            result = await self._tokens_or_challenge(fresh)
+        if result is None:
+            raise SessionsClosedError()
+        return result
+
+    async def _tokens_or_challenge(
+        self, user: User
+    ) -> TokenPair | TwoFactorChallengeIssued | None:
+        """Un intento de `_issue_tokens_or_challenge` con la cuenta tal como
+        se la leyó. `None` si ya no está en esa generación de sesiones."""
         enabled = (
             self._two_factor is not None
             and TwoFactorService.applies_to(user)
@@ -954,7 +1152,9 @@ class IdentityService:
         )
         if enabled and self._two_factor is not None:
             return await self._two_factor.issue_challenge(user)
-        pair = await self._issue_tokens(user)
+        pair = await self._issue_tokens(user, generation=user.session_generation)
+        if pair is None:
+            return None
         # La regla de qué puede hacer una sesión admin vive en `admin_gate`: un
         # admin sin la verificación activada recibe una sesión que sólo sirve
         # para activarla, y el frontend lo sabe desde el login.
@@ -966,11 +1166,54 @@ class IdentityService:
             return replace(pair, two_factor_setup_required=True)
         return pair
 
-    async def _issue_tokens(self, user: User, *, two_factor_verified: bool = False) -> TokenPair:
-        """Emite un par de tokens y persiste la sesión del refresh (ADR-0002)."""
+    async def _open_session(
+        self, user: User, *, still_valid: Callable[[User], bool]
+    ) -> TokenPair:
+        """Abre una sesión para `user`, cuya credencial ya se validó contra
+        lo que se leyó de la base en ese momento (ADR-0041).
+
+        La sesión se guarda sólo si la cuenta sigue en la generación de
+        sesiones de esa lectura. Si mientras tanto se cerraron todas (una
+        contraseña nueva, un reclamo con Google, una suspensión, un reuso),
+        se relee la cuenta una vez y la sesión se abre en la generación
+        nueva sólo si sigue activa y `still_valid(cuenta releída)`: que la
+        credencial validada siga siendo la vigente. Si no,
+        `SessionsClosedError` (o `InactiveUserError`), y no queda sesión."""
+        tokens = await self._issue_tokens(user, generation=user.session_generation)
+        if tokens is None:
+            fresh = await self._reread_after_close(user, still_valid)
+            tokens = await self._issue_tokens(fresh, generation=fresh.session_generation)
+        if tokens is None:
+            # Otro cierre más, en el mismo instante: que la persona reintente.
+            raise SessionsClosedError()
+        return tokens
+
+    async def _reread_after_close(
+        self, user: User, still_valid: Callable[[User], bool]
+    ) -> User:
+        """La cuenta, releída después de que se cerraron sus sesiones, si la
+        credencial que se validó contra la lectura anterior sigue valiendo."""
+        fresh = await self._users.reload(user.id)
+        if fresh is None:
+            raise SessionsClosedError()
+        if not fresh.is_active:
+            raise InactiveUserError()
+        if not still_valid(fresh):
+            raise SessionsClosedError()
+        return fresh
+
+    async def _issue_tokens(
+        self, user: User, *, generation: int, two_factor_verified: bool = False
+    ) -> TokenPair | None:
+        """Emite un par de tokens y persiste la sesión del refresh (ADR-0002),
+        si la cuenta sigue en la generación de sesiones `generation`. `None`,
+        sin haber guardado nada, si ya no."""
         session = self._new_refresh_session(user)
-        await self._sessions.add(session)
-        return self._token_pair(user, session, two_factor_verified=two_factor_verified)
+        if not await self._sessions.add(session, generation=generation):
+            return None
+        return self._token_pair(
+            user, session, generation=generation, two_factor_verified=two_factor_verified
+        )
 
     @staticmethod
     def _new_refresh_session(user: User) -> RefreshSession:
@@ -984,12 +1227,16 @@ class IdentityService:
 
     @staticmethod
     def _token_pair(
-        user: User, session: RefreshSession, *, two_factor_verified: bool
+        user: User, session: RefreshSession, *, generation: int, two_factor_verified: bool
     ) -> TokenPair:
-        """El par de tokens de una sesión de refresh ya guardada."""
+        """El par de tokens de una sesión de refresh ya guardada, con la
+        generación de sesiones en la que se guardó."""
         jti = session.jti
-        claims: dict[str, object] = {"role": user.role.value}
-        refresh_claims: dict[str, object] = {}
+        claims: dict[str, object] = {
+            "role": user.role.value,
+            SESSION_GENERATION_CLAIM: generation,
+        }
+        refresh_claims: dict[str, object] = {SESSION_GENERATION_CLAIM: generation}
         if two_factor_verified:
             claims[TWO_FACTOR_CLAIM] = True
             refresh_claims[TWO_FACTOR_CLAIM] = True

@@ -13,6 +13,7 @@ export default function PerfilFaltanteCard({
   actionLabel,
   href,
   secundario = false,
+  testId = "perfil-faltante",
 }: {
   title: string;
   body?: string;
@@ -21,11 +22,14 @@ export default function PerfilFaltanteCard({
   /** El botón no es ámbar: otra pieza de la pantalla ya lleva el acento (el
    *  turno de hoy en el Inicio). */
   secundario?: boolean;
+  /** Para las pruebas: otro cartel del mismo tipo (falta verificar) no se
+   *  confunde con el de perfil incompleto. */
+  testId?: string;
 }) {
   return (
     <section
       aria-label={title}
-      data-testid="perfil-faltante"
+      data-testid={testId}
       className="tarjeta-suave mt-4 rounded-[var(--radius-card)] bg-card p-4 shadow-[var(--shadow-soft)] ring-1 ring-line [.estilo-suave_&]:mt-0 [.estilo-suave_&]:ring-0"
     >
       <h2 className="text-base font-bold text-ink">{title}</h2>

@@ -430,7 +430,9 @@ async def remind_identity_verification(
             status_code=409, detail="Este trabajador ya tiene la identidad verificada"
         )
     html = render_identity_verification_email_html(
-        user.full_name, f"{settings.frontend_url}/profile"
+        user.full_name,
+        f"{settings.frontend_url}/profile",
+        verificacion_obligatoria=settings.verificacion_obligatoria,
     )
     await email_sender.send(
         to=user.email,

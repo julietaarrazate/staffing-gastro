@@ -84,6 +84,9 @@ class TwoFactorLoginVerified:
     user_id: UUID
     used_recovery_code: bool
     recovery_codes_left: int
+    # La generación de sesiones que vio el primer paso del ingreso: la
+    # sesión se abre sólo si la cuenta sigue en ella (ADR-0041).
+    session_generation: int = 0
 
 
 class TwoFactorService:
@@ -161,8 +164,14 @@ class TwoFactorService:
         step = match_totp(self._decrypt(pending), code, now, last_used_step=None)
         if step is None:
             raise TwoFactorCodeInvalidError()
+        # Sólo si las sesiones de la cuenta no se cerraron desde que se
+        # validó la de este pedido (ADR-0041).
         if not await self._factors.activate_pending_secret(
-            user.id, pending_secret_encrypted=pending, step=step, now=now
+            user.id,
+            pending_secret_encrypted=pending,
+            step=step,
+            now=now,
+            session_generation=user.session_generation,
         ):
             raise TwoFactorEnrollmentNotStartedError()
         codes = await self._new_recovery_codes(user.id)
@@ -199,6 +208,7 @@ class TwoFactorService:
                 user_id=user.id,
                 token_hash=hash_challenge_token(raw),
                 expires_at=now + CHALLENGE_TTL,
+                session_generation=user.session_generation,
             )
         )
         return TwoFactorChallengeIssued(
@@ -239,7 +249,10 @@ class TwoFactorService:
                 extra={"user_id": str(challenge.user_id), "quedan": left},
             )
         return TwoFactorLoginVerified(
-            user_id=challenge.user_id, used_recovery_code=used_recovery, recovery_codes_left=left
+            user_id=challenge.user_id,
+            used_recovery_code=used_recovery,
+            recovery_codes_left=left,
+            session_generation=challenge.session_generation,
         )
 
     # --- Plan B (soporte, con acceso a la base) ---------------------------------
