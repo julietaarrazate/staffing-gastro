@@ -64,7 +64,11 @@ export function useWebSocket<T>(
     let openedAt: number | null = null;
 
     function retryLater() {
-      const delay = Math.min(1000 * 2 ** attempt, MAX_RETRY_DELAY_MS);
+      // Con azar (entre la mitad y el total de la espera): tras un deploy
+      // todos pierden la conexión a la vez y, sin esto, también volvían
+      // todos en el mismo instante.
+      const tope = Math.min(1000 * 2 ** attempt, MAX_RETRY_DELAY_MS);
+      const delay = tope * (0.5 + Math.random() * 0.5);
       attempt += 1;
       retryTimeout = setTimeout(() => void connect(), delay);
     }

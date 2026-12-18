@@ -129,8 +129,12 @@ def _require_hash_room(kind: HashWork):
     return dependency
 
 
+# 30 altas cada 10 minutos por red (antes 5 por minuto): desde un mismo wifi
+# (un local que anota a su equipo, una charla) la sexta persona del minuto
+# esperaba casi un minuto. Los robots los frena Turnstile, y la CPU, el tope
+# de hashes (ADR-0040); este límite queda para el abuso sostenido.
 _register_rate_limit = RateLimiter(
-    max_attempts=5, window_seconds=60, name="register"
+    max_attempts=30, window_seconds=600, name="register"
 )
 # Mismo criterio que login/register: frena abuso (spam de emails) por IP.
 # El rate-limit "de negocio" (no reenviar si ya hay un token vigente hace

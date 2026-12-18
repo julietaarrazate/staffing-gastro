@@ -326,7 +326,7 @@ async def test_top_candidates_score_does_not_leak_the_real_distance():
             return shifts[shift_id]
 
     class _Candidates:
-        async def list_available(self, position):
+        async def list_available(self, position, near=None):
             return [candidate]
 
     service = MatchingService(_Shifts(), _Candidates())

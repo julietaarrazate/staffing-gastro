@@ -21,7 +21,7 @@ from app.modules.matching.domain.orden_postulantes import (
     es_nuevo_verificado,
     ordenar_postulantes,
 )
-from app.modules.matching.domain.repositories import CandidateRepository
+from app.modules.matching.domain.repositories import CandidateRepository, NearArea
 from app.modules.matching.domain.scoring import rank_candidates
 from app.modules.matching.domain.value_objects import (
     DEFAULT_MAX_RADIUS_KM,
@@ -130,7 +130,10 @@ class MatchingService:
             longitude=zone.longitude,
             city=zone.city,
         )
-        candidates = await self._candidates.list_available(shift.position)
+        candidates = await self._candidates.list_available(
+            shift.position,
+            near=NearArea.around(zone.latitude, zone.longitude, max_radius_km),
+        )
         # Quien ya tuvo este turno y lo rechazó, canceló o faltó no vuelve como
         # «Recomendado»: está al final de los postulantes, con su marca, y
         # desde ahí se le puede volver a asignar (G4).
@@ -266,7 +269,9 @@ class MatchingService:
         # aplica DESPUÉS de ordenar, no como LIMIT/OFFSET de SQL: paginar antes
         # de ordenar por distancia devolvería una página con los trabajadores
         # equivocados. Ver decisión documentada en docs/reference/API.md#paginación.
-        candidates = await self._candidates.list_available(skill)
+        candidates = await self._candidates.list_available(
+            skill, near=NearArea.around(latitude, longitude, radius_km)
+        )
         results = []
         for candidate in candidates:
             # TECH_DEBT.md S4 / ADR-0014 §3: ni el pin ni la distancia que ve el

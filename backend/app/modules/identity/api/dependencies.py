@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings as app_settings
 from app.core.database import get_session, release_connection
 from app.core.edge import client_ip
+from app.core.rate_limit import network_key
 from app.core.origin import (
     METODOS_DE_LECTURA,
     carries_app_mark,
@@ -394,7 +395,7 @@ def per_account_quota_key(user: User, request: Request, account_key: str | None 
     clave es cuenta + IP real del cliente (`client_ip`, la de Cloudflare)."""
     key = account_key or str(user.id)
     if user.email in GUEST_ACCOUNT_EMAILS:
-        return f"{key}:{client_ip(request)}"
+        return f"{key}:{network_key(client_ip(request))}"
     return key
 
 

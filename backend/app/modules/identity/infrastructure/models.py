@@ -6,7 +6,7 @@ Tabla `users`, que materializa la entidad `Usuario` del spec.
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Integer, String, func
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Index, Integer, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -46,6 +46,12 @@ class UserModel(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
+
+
+# El alta, el ingreso, Google y recuperar la contraseña buscan por
+# `lower(email)` (`repositories.py`); el índice de la columna no sirve para
+# esa búsqueda y cada una recorría la tabla entera (0070).
+Index("ix_users_email_lower", func.lower(UserModel.email))
 
 
 class RefreshSessionModel(Base):
