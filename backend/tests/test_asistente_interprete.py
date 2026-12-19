@@ -534,6 +534,7 @@ async def test_asistente_crear_turno_trae_supuestos_y_faltantes(
     assert body["missing"] == ["a qué hora termina"]
     assert body["assumptions"] == [
         'Entendí 18:00 (dijiste "a las 6")',
+        "Si es a las 06:00 de la mañana, cambialo",
         "No dijiste el día: lo tomé para hoy",
         "Completé el pago con lo que solés pagar",
     ]
