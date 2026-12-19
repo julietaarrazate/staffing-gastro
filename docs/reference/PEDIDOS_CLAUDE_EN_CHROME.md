@@ -13,6 +13,21 @@ ningún plan pago, prueba gratis con tarjeta ni «upgrade» (regla del
 
 ## Primero: lo que protege de un corte o de un cargo
 
+**Hechos el 2026-12-19 (Julieta):**
+
+- ✅ **1.** `NEON_API_KEY` cargada en Render; deploy bien y `/health/db` responde ok.
+- ✅ **2.** Neon: plan Free, 100 horas de cómputo por mes por proyecto; iban 12,39
+  (12 %) y 34,84 MB de 1 GB. El período se reinicia el día 1. La consola no ofrece
+  aviso por mail en el plan gratis: avisa el backend.
+- ✅ **3.** Cloudflare: Workers Paid (USD 5 por mes, 10 millones de pedidos; USD 0,30
+  el millón extra). Avisos creados: presupuesto en USD 6 y uso por encima de 10
+  millones de pedidos, más el que Cloudflare crea solo.
+- ✅ **5.** Render: servicio en Free, cuenta Hobby, 437 de 750 horas gratis usadas;
+  los últimos cinco deploys bien; `ENVIRONMENT=production`; `CORS_ORIGINS` sólo con
+  `oido.com.ar` y `www.oido.com.ar`; `CLOUDINARY_CLOUD_NAME` y `ADMIN_EMAILS` con valor.
+- ✅ **10.** PostHog configurado (detalle en `PENDIENTE_OPERATIVO.md`); la clave y el
+  host están en las variables de build de `oido-frontend`.
+
 ### 1. Neon → Render: que el backend pueda avisar por las horas de cómputo
 
 > Entrá a console.neon.tech, cuenta dueña del proyecto `staffya-us-east`. En la
