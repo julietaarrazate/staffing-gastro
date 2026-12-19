@@ -452,6 +452,11 @@ async function cargar(): Promise<void> {
       // Clics, páginas (con el router de Next: cada cambio de dirección) y
       // mapas de calor.
       autocapture: true,
+      // Los clics se cuentan sin el texto ni los atributos del elemento: el
+      // nombre de otra persona está en el texto de una fila del chat y en el
+      // `aria-label` de un marcador del mapa (revisión del 2026-12-19).
+      mask_all_text: true,
+      mask_all_element_attributes: true,
       capture_pageview: "history_change",
       capture_pageleave: true,
       rageclick: true,

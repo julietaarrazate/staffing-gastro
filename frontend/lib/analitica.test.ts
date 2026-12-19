@@ -276,6 +276,8 @@ describe("a quién se mide, con qué se la identifica y los topes", () => {
       person_profiles: "identified_only",
       persistence: "localStorage",
       autocapture: true,
+      mask_all_text: true,
+      mask_all_element_attributes: true,
       capture_pageview: "history_change",
       capture_heatmaps: true,
       capture_exceptions: false,
