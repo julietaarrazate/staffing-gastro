@@ -5,6 +5,7 @@ from uuid import UUID
 from app.modules.favorite.domain.entities import EnrichedFavorite, Favorite
 from app.modules.favorite.domain.exceptions import WorkerNotFavoritableError
 from app.modules.favorite.domain.repositories import FavoriteRepository
+from app.modules.identity.domain.repositories import UserRepository
 from app.modules.worker.domain.repositories import WorkerProfileRepository
 
 
@@ -19,16 +20,24 @@ class FavoriteService:
     """
 
     def __init__(
-        self, favorites: FavoriteRepository, workers: WorkerProfileRepository
+        self,
+        favorites: FavoriteRepository,
+        workers: WorkerProfileRepository,
+        users: UserRepository,
     ) -> None:
         self._favorites = favorites
         self._workers = workers
+        self._users = users
 
     async def mark(self, company_id: UUID, worker_profile_id: UUID) -> Favorite:
         """Marca a un trabajador como favorito. Idempotente: si ya estaba
         marcado, devuelve el favorito existente en vez de duplicar."""
         worker = await self._workers.get_by_id(worker_profile_id)
         if worker is None:
+            raise WorkerNotFavoritableError(str(worker_profile_id))
+        # Una cuenta eliminada o suspendida es igual a un perfil que no existe.
+        owner = await self._users.get_by_id(worker.user_id)
+        if owner is None or not owner.is_active:
             raise WorkerNotFavoritableError(str(worker_profile_id))
 
         existing = await self._favorites.get_by_company_and_worker(

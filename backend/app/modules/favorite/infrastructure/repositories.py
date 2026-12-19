@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.favorite.domain.entities import EnrichedFavorite, Favorite
 from app.modules.favorite.domain.repositories import FavoriteRepository
 from app.modules.favorite.infrastructure.models import FavoriteModel
+from app.modules.identity.domain.value_objects import UserStatus
 from app.modules.identity.infrastructure.models import UserModel
 from app.modules.shift.domain.value_objects import ShiftStatus
 from app.modules.shift.infrastructure.models import ShiftModel
@@ -100,8 +101,11 @@ class SqlAlchemyFavoriteRepository(FavoriteRepository):
                 WorkerProfileModel,
                 WorkerProfileModel.id == FavoriteModel.worker_profile_id,
             )
-            .outerjoin(UserModel, UserModel.id == WorkerProfileModel.user_id)
-            .where(FavoriteModel.company_id == company_id)
+            .join(UserModel, UserModel.id == WorkerProfileModel.user_id)
+            .where(
+                FavoriteModel.company_id == company_id,
+                UserModel.status == UserStatus.ACTIVE.value,
+            )
             .order_by(FavoriteModel.created_at.desc())
             .limit(limit)
             .offset(offset)

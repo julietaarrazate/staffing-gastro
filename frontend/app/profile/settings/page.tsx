@@ -4,6 +4,7 @@ import { useRequireAuth } from "@/lib/use-require-auth";
 import { useAuth } from "@/lib/auth-context";
 import AppearanceControl from "@/components/AppearanceControl";
 import PushToggle from "@/components/PushToggle";
+import TusDatos from "@/components/profile/TusDatos";
 import { FilaSuave, FilasSuaves, SubpaginaSuave } from "@/components/profile/ProfileParts";
 import { Skeleton } from "@/components/ui";
 
@@ -33,7 +34,8 @@ export default function SettingsPage() {
   // La dirección suave (ADR-0028, 2026-11-20): el cielo corto con la vuelta y
   // el título; en la hoja, la apariencia y la cuenta como filas suaves, sin
   // íconos de colores. ADR-0033 (2026-12-08, maqueta `compu-tarjetas/ajustes.html`):
-  // desde `lg`, el lienzo con dos tarjetas, «Apariencia» (5 columnas) y «Cuenta» (7).
+  // desde `lg`, el lienzo con dos tarjetas, «Apariencia» (5 columnas) y «Cuenta» (7),
+  // y debajo «Tus datos» a todo el ancho.
   return (
     <SubpaginaSuave formulario tarjetas title="Ajustes">
       <div className="lg:grid lg:grid-cols-12 lg:gap-5">
@@ -59,6 +61,13 @@ export default function SettingsPage() {
               <FilaSuave onClick={logout}>Cerrar sesión</FilaSuave>
             </FilasSuaves>
           </div>
+        </section>
+
+        {/* «Tus datos» (2026-12-19): descargar una copia y eliminar la cuenta.
+            Una tercera tarjeta a todo el ancho, debajo de las dos de siempre. */}
+        <section className="ajustes-datos-compu tarjeta-compu mt-8 lg:col-span-12 lg:mt-0">
+          <h2 className="titulo-seccion tarjeta-compu-titulo">Tus datos</h2>
+          <TusDatos />
         </section>
       </div>
     </SubpaginaSuave>

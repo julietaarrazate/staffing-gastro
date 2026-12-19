@@ -1,5 +1,6 @@
 """Casos de uso del módulo review (calificación bidireccional al cerrar un turno)."""
 
+from collections.abc import Awaitable, Callable
 from uuid import UUID
 
 from app.modules.company.domain.repositories import CompanyProfileRepository
@@ -38,12 +39,20 @@ class ReviewService:
         workers: WorkerProfileRepository,
         companies: CompanyProfileRepository,
         notifications: NotificationRepository,
+        account_deleted: Callable[[UUID], Awaitable[bool]] | None = None,
     ) -> None:
         self._reviews = reviews
         self._shifts = shifts
         self._workers = workers
         self._companies = companies
         self._notifications = notifications
+        # Si la cuenta de un usuario se dio de baja. Su perfil público ya no
+        # existe, así que tampoco se listan las reseñas que recibió (las que
+        # dejó siguen en el perfil de la otra persona).
+        self._account_deleted = account_deleted
+
+    async def _gone(self, user_id: UUID) -> bool:
+        return self._account_deleted is not None and await self._account_deleted(user_id)
 
     async def submit_review(
         self,
@@ -103,7 +112,7 @@ class ReviewService:
         por el repo. Perfil inexistente → lista vacía (no-disclosure, mismo
         criterio que el resto del dominio)."""
         worker = await self._workers.get_by_id(worker_profile_id)
-        if worker is None:
+        if worker is None or await self._gone(worker.user_id):
             return []
         reviews = await self._reviews.list_received_by_user(worker.user_id)
         return reviews[:limit]
@@ -113,7 +122,7 @@ class ReviewService:
         postularse, ver `/companies/{id}`): el espejo de `list_for_worker`.
         Comercio inexistente → lista vacía (no-disclosure)."""
         company = await self._companies.get_by_id(company_id)
-        if company is None:
+        if company is None or await self._gone(company.user_id):
             return []
         reviews = await self._reviews.list_received_by_user(company.user_id)
         return reviews[:limit]

@@ -11,6 +11,7 @@ from uuid import UUID, uuid4
 
 from app.core.dt import naive as _naive
 from app.modules.identity.domain.value_objects import (
+    NO_PASSWORD_HASH,
     TermsAcceptanceChannel,
     UserRole,
     UserStatus,
@@ -69,6 +70,18 @@ class User:
     @property
     def is_active(self) -> bool:
         return self.status == UserStatus.ACTIVE
+
+    @property
+    def is_deleted(self) -> bool:
+        """La persona dio de baja la cuenta: la fila queda sin sus datos."""
+        return self.status == UserStatus.DELETED
+
+    @property
+    def has_password(self) -> bool:
+        """Si la cuenta tiene una contraseña propia. Las creadas con Google
+        desde el 2026-12-16 llevan la marca `NO_PASSWORD_HASH`; las de antes
+        guardan el hash de una clave al azar y no se distinguen."""
+        return self.hashed_password != NO_PASSWORD_HASH
 
     @property
     def email_confirmation_required(self) -> bool:

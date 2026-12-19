@@ -289,6 +289,14 @@ async def get_profile(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Perfil no encontrado",
         ) from exc
+    # La cuenta se dio de baja: su perfil ya no existe para nadie (la fila
+    # queda vacía sólo porque de ella cuelgan los turnos que hizo).
+    owner = await users.get_by_id(profile.user_id)
+    if owner is None or owner.is_deleted:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Perfil no encontrado",
+        )
     response = await _to_response(profile, users, verification)
     if current_user.id == profile.user_id:
         return response

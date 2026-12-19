@@ -730,13 +730,16 @@ class IdentityService:
         # Quien vuelve con la sesión de una cuenta suspendida tiene que
         # enterarse de eso, no de que la sesión venció (ADR-0024, punto 8).
         logger.info("refresh de una generación de sesiones ya cerrada user_id=%s", owner.id)
+        if owner.is_deleted:
+            # La cuenta se dio de baja: no está «suspendida», ya no existe.
+            raise UserNotFoundError()
         if not owner.is_active:
             raise InactiveUserError()
         raise InvalidTokenError()
 
     async def _active_session_owner(self, session: RefreshSession) -> User:
         user = await self._users.get_by_id(session.user_id)
-        if user is None:
+        if user is None or user.is_deleted:
             raise UserNotFoundError()
         if not user.is_active:
             raise InactiveUserError()
