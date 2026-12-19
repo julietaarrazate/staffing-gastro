@@ -98,6 +98,13 @@ def _niveles() -> tuple[int, int]:
 # --- Lectores -----------------------------------------------------------
 
 
+def _modelos_en_uso() -> str:
+    """«modelo X» o «modelo X, reserva Y, Z», para el detalle de la fila."""
+    principal, reserva = gemini.gemini_models_in_use()
+    texto = f"modelo {principal}"
+    return texto + (f", reserva {', '.join(reserva)}" if reserva else "")
+
+
 async def leer_gemini(ahora: datetime) -> Lectura | None:
     uso = gemini.gemini_daily_usage()
     if not uso:
@@ -109,7 +116,7 @@ async def leer_gemini(ahora: datetime) -> Lectura | None:
         servicio="gemini",
         nombre="Gemini (asistente y «describí el turno»)",
         porcentaje=100 * usadas / tope,
-        detalle=f"{usadas} de {tope} llamadas de hoy en «{funcion}»",
+        detalle=f"{usadas} de {tope} llamadas de hoy en «{funcion}» ({_modelos_en_uso()})",
         periodo=ahora.date(),
         al_tope="esa función deja de contestar hasta mañana; no cobra",
     )
@@ -238,7 +245,7 @@ async def leer_gemini_para_panel(ahora: datetime) -> Lectura | None:
         servicio="gemini",
         nombre="Gemini (asistente y «describí el turno»)",
         porcentaje=0.0,
-        detalle="sin llamadas hoy (la cuenta vuelve a cero si el backend se reinicia)",
+        detalle=f"sin llamadas hoy ({_modelos_en_uso()}; la cuenta vuelve a cero si el backend se reinicia)",
         periodo=ahora.date(),
         al_tope="esa función deja de contestar hasta mañana; no cobra",
     )

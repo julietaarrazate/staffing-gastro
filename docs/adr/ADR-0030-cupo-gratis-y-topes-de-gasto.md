@@ -37,6 +37,30 @@ con APIs cuya clave está atada a una cuenta con tarjeta.
 5. **Generaciones que gastan créditos** (videos, voces, imágenes con IA) se
    piden de a una y con el «sí» de Julieta.
 
+
+### Gemini: modelo y reserva (2026-12-19)
+
+- **Principal:** `gemini-3.5-flash-lite` (`GEMINI_MODEL`, default del código; en Render
+  la variable no existe, así que el cambio de default es lo que migra el modelo). Es el
+  único de la cuenta con cupo para uso real: 500 por día.
+- **Reserva:** `gemini-3.6-flash,gemini-3-flash` (`GEMINI_FALLBACK_MODELS`), 20 por día cada
+  uno. Salva un mal día; no sostiene el uso normal. Los ids están confirmados en AI Studio.
+- **Cuándo pasa a la reserva** (`_call_gemini`, `backend/app/core/gemini.py`): 429 por cupo
+  del **día** (el cuerpo de Google nombra la cuota `PerDay`) o 404 (modelo dado de baja,
+  se loguea error con el modelo). Un 429 sin esa pista (ráfaga por minuto; el principal
+  admite 15) se reintenta en el mismo modelo con la espera corta de siempre y **no pasa a
+  la reserva**: si no cede, se responde «probá en un rato» (un pico de un minuto se comería
+  los 20 pedidos diarios de la reserva). 5xx y timeouts se reintentan en el mismo modelo.
+- **Cuánto dura la marca de «agotado»** (en memoria): cupo diario, hasta la medianoche del
+  Pacífico (cuando Google reinicia el cupo, no la de Argentina); una ráfaga no deja
+  marca; 404, 1 hora. Un pedido que anda limpia la marca. Si todos los
+  modelos están marcados, se responde «probá en un rato» sin llamar a Google.
+- **Por persona:** 20 consultas por día por cuenta en cada asistente
+  (`ASSISTANT_DAILY_LIMIT_PER_ACCOUNT`), con el mensaje «Llegaste al máximo de consultas por
+  día. Probá más tarde.»; la cuenta invitada compartida cuenta por IP. Con 100 y 120
+  llamadas globales por día, hacen falta al menos 5 cuentas para agotar una función.
+- El tope propio cuenta pedidos de la app, no los de la reserva: la reserva tiene cupo propio.
+
 ## Inventario (al 2026-11-22; actualizado el 2026-12-17)
 
 «Verificado» = mirado con las herramientas de la sesión. «A verificar» =
@@ -55,7 +79,7 @@ tabla van las notas de Render.
 | Neon | Base de datos | Gratis (verificado: proyecto `staffya-us-east`, máximo 0,25 CU, 1 GB por rama) | Se suspende el cómputo hasta el mes siguiente; el plan gratis no cobra | Autoescala tope 0,25 CU | No cargar tarjeta ni subir de plan sin ADR |
 | Render | Backend y scheduler | **Hoy Free** (verificado el 2026-12-17: workspace en plan Hobby, sin tarjeta, USD 0 facturado; `staffya-backend` en Free, 1 instancia, sin escalado automático). Pasa a Starter, USD 7/mes (decidido), el 2026-12-31 | En Free no cobra: al agotar las 750 horas gratis del mes **suspende todos los servicios gratis del workspace** hasta el mes siguiente (nota 1). En Starter, instancia de precio fijo más los extras de la nota 2 | Sin tarjeta, no puede cobrar | El 2026-12-31, al cargar la tarjeta: «spend limit» de compilaciones en USD 0, una sola instancia, sin escalado automático (nota 2) |
 | Vercel | Nada desde el 2026-10-19: el frontend corre en Cloudflare ([DEPLOY.md](../reference/DEPLOY.md)) | Retirado. El proyecto `staffing-gastro` sigue existiendo, sin cambios desde ese día (verificado el 2026-12-17 con las herramientas de la sesión); el plan del equipo no se pudo ver (se espera Hobby) | Hobby no cobra: pausa | Sin uso | A verificar que el equipo esté en Hobby y sin tarjeta |
-| Gemini (Google) | Describí el turno, asistentes, soporte | Nivel gratuito (verificado el 2026-12-17: las dos claves que lista AI Studio están en el nivel gratuito, en proyectos sin facturación configurada) | Sin facturación, rechaza llamadas; **sólo podría cobrar si alguien activa la facturación en uno de esos proyectos** | Topes diarios: 100, 40, 50 y 10 llamadas (suman 200, debajo de las 250/día del nivel gratuito; bajados el 2026-12-18, antes sumaban 1000) | No activar la facturación en esos proyectos sin ADR |
+| Gemini (Google) | Describí el turno, asistentes, soporte | Nivel gratuito (verificado el 2026-12-17: las dos claves que lista AI Studio están en el nivel gratuito, en proyectos sin facturación configurada). Cupo por modelo, verificado el 2026-12-19 en AI Studio: `gemini-3.5-flash-lite` 15 pedidos/min, 250K tokens/min, 500/día; `gemini-3.6-flash` y `gemini-3-flash` 5/min, 250K, 20/día cada uno. `gemini-3.5-flash` (el default anterior) no figura en esa tabla | Sin facturación, rechaza llamadas; **sólo podría cobrar si alguien activa la facturación en uno de esos proyectos** | Topes diarios por función: `parse_text` 200, `asistente` 100, `trabajador` 120, `soporte` 30 (suman 450, debajo de las 500/día del modelo principal); 20 consultas por día por cuenta en cada asistente; reserva si el principal se agota (ver «Gemini: modelo y reserva») | No activar la facturación en esos proyectos sin ADR |
 | Anthropic (Claude) | Nada: alternativa a Gemini preparada y **apagada** ([ADR-0045](./ADR-0045-claude-como-alternativa-apagada.md)) | Sin cuenta ni clave cargada. No tiene nivel gratuito | Cobra por uso desde la primera llamada | Los topes diarios de Gemini también lo frenan (`gemini_daily_limit_*`) | No prender sin el «sí» de Julieta y sin tope de gasto mensual en la consola de Anthropic |
 | Cloudinary | DNI, selfies y CV | Free (verificado el 2026-12-17: sin tarjeta ni datos de facturación; 0,8 % del cupo del mes usado) | El plan gratis corta las subidas | Los documentos se borran tras decidir (ADR-0021) | — |
 | Resend | Mails | Gratis (verificado el 2026-12-18 con las herramientas de la sesión: 100 mails por día, día UTC, y 3.000 por mes; 1 dominio) | Rechaza envíos sin avisar; no cobra | **Tope propio por día y por prioridad** (`EMAIL_DAILY_LIMIT_*`: 50 para lo que no frena a nadie, 75 para lo que la persona espera, 95 para recuperar la contraseña), con la cuenta en la base y aviso por mail a la admin al empezar a recortar y al agotarse (`notification/infrastructure/email_quota.py`) | Con más de unas 75 altas por mail en un día, el mail de confirmación no sale hasta el día siguiente: ahí se decide el plan pago |
@@ -66,6 +90,7 @@ tabla van las notas de Render.
 | OpenStreetMap (Overpass) | Comercios a captar | Gratis, uso razonable | Rechaza pedidos | Copia semanal, no en vivo (ADR-0029) | — |
 | GitHub Actions | CI y la copia mensual de Overture | Free (verificado el 2026-12-17) | Se frena: presupuesto de Actions en USD 0 con el uso bloqueado al pasarlo (igual Packages, Git LFS, Codespaces y créditos de IA) | Presupuestos en USD 0 con bloqueo | — |
 | Zernio | Comentario → mensaje privado | Free, sin tarjeta (verificado el 2026-12-17; cuenta creada por Abril ese día). 2 cuentas conectadas gratis; de la 3.ª a la 10.ª, USD 6 por cuenta por mes, y exige tarjeta. El panel no muestra ningún límite mensual de mensajes ni de respuestas automáticas | Anuncios, teléfonos, SMS, X e iMessage se pagan por uso desde un saldo, que está vacío: sin saldo ni tarjeta no hay de dónde cobrar | Sin tarjeta y sin saldo (decisión de este ADR); sólo las 2 cuentas gratis | No cargar saldo ni tarjeta, ni conectar una 3.ª cuenta, sin el «sí» |
+| PostHog | Medición de uso y grabación de sesiones del frontend ([ADR-0044](./ADR-0044-posthog-medicion-y-grabacion.md)); **apagada hasta cargar `NEXT_PUBLIC_POSTHOG_KEY`** | Gratis, nube de la UE, sin tarjeta, confirmado en el panel el 2026-12-19 (cupo de eventos y de grabaciones por mes: **confirmar en la página de precios**); grabaciones retenidas 30 días | Cada producto se corta solo en su tope gratis (en el plan gratis los límites de gasto no se editan); sin tarjeta no hay de dónde cobrar | Sólo mide en los dominios de producción (las vistas previas no gastan cupo); topes propios en `frontend/lib/analitica.ts`: 1000 eventos por sesión de navegador (`TOPE_EVENTOS`) y la fracción de sesiones grabadas (`NEXT_PUBLIC_POSTHOG_RECORDING_SAMPLE`, por defecto 1); sin feature flags, encuestas ni captura de errores | Hecho el 2026-12-19: proyecto configurado sin tarjeta y clave cargada en Cloudflare ([PENDIENTE_OPERATIVO.md](../reference/PENDIENTE_OPERATIVO.md), «PostHog: medición de uso y grabación»). Queda bajar la fracción de grabación cuando entre más gente |
 | Mercado Pago | Cobro a comercios | Apagado | Comisión por cobro, solo cuando se cobra | Apagado hasta el 28/2 | — |
 | ElevenLabs y similares | Voces, video, imágenes | Créditos | Gasta créditos | Regla 5 | — |
 
@@ -107,7 +132,7 @@ tabla van las notas de Render.
   | Cloudinary | El backend | Porcentaje de créditos del mes, de su API de uso |
   | Neon, espacio | El backend | Tamaño de la base contra `NEON_STORAGE_LIMIT_MB` (1024) |
   | Neon, cómputo | El backend, **sólo con `NEON_API_KEY` cargada en Render** | Horas de cómputo del mes contra `NEON_COMPUTE_LIMIT_CU_HOURS` (100) |
-  | Cloudflare, GitHub Actions, Sentry | El panel de cada uno, a mano | [Pasos](../reference/PENDIENTE_OPERATIVO.md#avisos-de-cupo-lo-que-se-configura-a-mano) |
+  | Cloudflare, GitHub Actions, Sentry, PostHog | El panel de cada uno, a mano | [Pasos](../reference/PENDIENTE_OPERATIVO.md#avisos-de-cupo-lo-que-se-configura-a-mano) |
   | Render | Nadie: en Free se mira a mano hasta el 2026-12-31; Starter es de precio fijo | — |
 
   El mail diario de la cola de identidad suma una línea con el último uso
@@ -115,7 +140,8 @@ tabla van las notas de Render.
 - **Pantalla «Servicios» (2026-12-19).** `/admin/servicios` muestra el uso de
   cada servicio con un semáforo que corta donde cortan los mails (amarillo
   desde el 80 %, rojo desde el 95 %); los que el backend no puede leer
-  (Cloudflare, Render, Sentry, GitHub Actions) figuran como «Se mira a mano»,
+  (Cloudflare, Render, Sentry, GitHub Actions, PostHog) figuran como «Se mira a
+  mano»,
   con su plan y el link a su panel. El plan de cada uno está escrito en
   `backend/app/modules/admin/domain/servicios.py` (`CATALOGO`): **si cambia
   una fila de la tabla de arriba, se cambia ahí en el mismo PR.**

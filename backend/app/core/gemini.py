@@ -13,8 +13,8 @@ que `-latest` puede pasar a apuntar a una release preview/experimental —
 un hot-swap sin deploy propio que un endpoint que depende de
 `responseSchema` estructurado no puede permitirse (aviso previo de sólo 2
 semanas por mail, que nadie del equipo monitorea). El default es
-`gemini-3.5-flash` (GA estable vigente a 2026-08), pero el modelo es
-`GEMINI_MODEL`, una variable de entorno: cuando Google da de baja uno
+`gemini-3.5-flash-lite` (confirmado en AI Studio el 2026-12-19: nivel gratuito
+15 pedidos/min y 500/día), pero el modelo es `GEMINI_MODEL`, una variable de entorno: cuando Google da de baja uno
 —como pasó con `gemini-2.5-flash`, ver docs/STATUS.md 2026-08-11— el
 operador cambia la variable en Render y listo, sin esperar un deploy con
 cambio de código. Sigue sin ser automático a propósito (nada de
@@ -28,14 +28,17 @@ import logging
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 import httpx
 
 from app.core.config import settings
 from app.core.gemini_horarios import (
+    DIAS_DICHOS,
     FECHAS_DICHAS,
     PistasDeHorario,
+    dia_de_referencia,
     fecha_en_rango,
     nota_de_urgente,
     pistas_desde,
@@ -46,14 +49,16 @@ from app.modules.worker.domain.value_objects import WorkerSkill
 
 logger = logging.getLogger(__name__)
 
-def _gemini_url() -> str:
+def _gemini_url(model: str | None = None) -> str:
     """Se arma en cada llamada, no una vez al importar: `settings.gemini_model`
     se lee del entorno y una constante de módulo la congelaría al import,
-    justo lo que hacía imposible cambiar de modelo sin tocar el código."""
+    justo lo que hacía imposible cambiar de modelo sin tocar el código.
+    `model` es el de la cadena que toca probar (por defecto, el principal)."""
     return (
         "https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{settings.gemini_model}:generateContent"
+        f"{model or settings.gemini_model}:generateContent"
     )
+
 
 _POSITIONS = [skill.value for skill in WorkerSkill]
 
@@ -127,7 +132,23 @@ aritméticamente de lo que dice (sobre todo el horario de fin)."""
 # `gemini_horarios.resolver_horario` corrige y arma los supuestos en código.
 _REGLAS_DE_HORARIO = """
 
-AHORA son las {hora} del {dia_semana} {fecha} (hora de Argentina). Reglas de horario:
+AHORA son las {hora} del {dia_semana} {fecha} (hora de Argentina).
+CALENDARIO de los próximos días (usalo tal cual, NO calcules vos el día de la semana):
+{calendario}
+- Un día de la semana ("el jueves", "este viernes") es la PRIMERA fecha del calendario con ese \
+nombre. "mañana" y "pasado mañana" son las que el calendario marca así. Un número suelto de día \
+("el 31") es el próximo día con ese número. Vale para toda fecha que devuelvas, también las \
+pistas de fecha (`applicants_date_hint`, `repeat_new_date`): "el bartender de mañana" -> la \
+fecha de mañana del calendario.
+- FIN DEL TURNO: si el texto da inicio y fin ("de 21 a 5", "20 a 00"), completá los dos; si el \
+fin es menor o igual que el inicio, cae al día SIGUIENTE ("de 21 a 5" del 31 termina el 1 a las \
+05:00; "20 a 00" termina a las 00:00 del día siguiente). Si da inicio y duración ("a las 7 de \
+la tarde, 6 horas"), `end_at` = inicio + duración (19:00 + 6 h = 01:00 del día siguiente). \
+Nunca dejes `end_at` en null si el texto da el fin o la duración.
+- PAGO: "80 lucas", "70 mil", "55.000", "$50,000" son `pay_amount` 80000, 70000, 55000, 50000. \
+Un monto dicho al final de la frase es el pago aunque no diga "pago" ni "pesos". "cada uno" = \
+por persona. No lo dejes en null si el texto trae un monto.
+Reglas de horario:
 - HORA AMBIGUA: una hora de 1 a 11 dicha sin "mañana", "tarde", "noche", "am", "pm" ni "hs" \
 ("a las 6", "tipo 8", "arranca 7") es la PRÓXIMA vez razonable para gastronomía. Si esa hora de \
 la mañana ya pasó hoy, o cae antes de las 7 de la mañana, es la de la tarde/noche: "a las 6" \
@@ -146,7 +167,12 @@ que decidir vos; false si el texto la dejaba clara.
   · `fecha_dicha`: "ninguna" si el texto no nombra el día; "hoy" si dice hoy/esta noche/ahora; \
 "otra" si nombra mañana, un día de la semana o una fecha.
   · `fin_calculado`: true si el fin NO se dijo y lo calculaste con inicio + duración.
-  · `duracion_horas`: la duración en horas si el texto la dice ("son 6 horas" -> 6). Null si no."""
+  · `duracion_horas`: la duración en horas si el texto la dice ("son 6 horas" -> 6). Null si no.
+  · `dia_dicho`: el día del turno TAL COMO LO NOMBRA el texto, sin calcular nada: "hoy" (hoy, \
+esta noche), "mañana", "pasado_mañana", o el día de la semana ("el jueves", "este viernes" -> \
+"jueves", "viernes"); "fecha" si da un número de día o una fecha ("el 31", "24/12") o si dice \
+"que viene", "próximo" o "de la semana que viene" ("el sábado que viene": resolvelo vos con el \
+calendario y declará "fecha"); "ninguno" si no nombra el día."""
 
 _PISTAS_DE_HORARIO_SCHEMA = {
     "hora_inicio_dicha": {"type": "INTEGER", "nullable": True},
@@ -154,7 +180,24 @@ _PISTAS_DE_HORARIO_SCHEMA = {
     "fecha_dicha": {"type": "STRING", "enum": FECHAS_DICHAS, "nullable": True},
     "fin_calculado": {"type": "BOOLEAN", "nullable": True},
     "duracion_horas": {"type": "NUMBER", "nullable": True},
+    "dia_dicho": {"type": "STRING", "enum": DIAS_DICHOS, "nullable": True},
 }
+
+
+# Días que se le dan ya resueltos al modelo. Dos semanas cubren "el jueves",
+# "el sábado que viene" y "el 31" de fin de mes sin alargar de más el pedido.
+_DIAS_DE_CALENDARIO = 14
+
+
+def _calendario(hoy: date) -> str:
+    """Los próximos días con su nombre, para que el modelo no tenga que
+    deducir el día de la semana (un modelo chico se equivoca por un día)."""
+    etiquetas = {0: " (hoy)", 1: " (mañana)", 2: " (pasado mañana)"}
+    lineas = []
+    for i in range(_DIAS_DE_CALENDARIO):
+        dia = hoy + timedelta(days=i)
+        lineas.append(f"  {_DIAS[dia.weekday()]} {dia.isoformat()}{etiquetas.get(i, '')}")
+    return "\n".join(lineas)
 
 
 def _reglas_de_horario() -> str:
@@ -163,6 +206,7 @@ def _reglas_de_horario() -> str:
         hora=f"{ahora:%H:%M}",
         dia_semana=_DIAS[ahora.weekday()],
         fecha=ahora.date().isoformat(),
+        calendario=_calendario(ahora.date()),
     )
 
 
@@ -343,6 +387,86 @@ def reset_gemini_daily_usage() -> None:
     _daily_usage.clear()
 
 
+# --- Cadena de modelos (2026-12-19) ---------------------------------------
+# El cupo gratis de Google es POR MODELO. `GEMINI_MODEL` es el principal y
+# `GEMINI_FALLBACK_MODELS` (coma-separada, opcional) la reserva: si Google
+# contesta 429 (cupo agotado) o 404 (modelo dado de baja) se pasa al siguiente
+# SIN gastar los reintentos, y el modelo queda "agotado" en memoria un rato
+# para no volver a pegarle a un cupo que ya sabemos vacío. Sin reserva
+# configurada nada de esto cambia: se reintenta el principal como siempre.
+#
+# Cuánto dura la marca:
+# - 429 de cupo DIARIO (el cuerpo del error de Google nombra la cuota
+#   `...PerDay...`): hasta la medianoche del Pacífico, que es cuando Google
+#   reinicia el cupo diario (no la de Argentina).
+# - 429 sin esa pista (ráfaga por minuto —el principal admite 15—, o un cuerpo
+#   que no se entiende): NO se pasa a la reserva ni se marca nada. La reserva
+#   sólo tiene 20 por día y un pico de un minuto se la comería. Se reintenta
+#   el mismo modelo con la espera corta de siempre y, si no cede, se responde
+#   «probá en un rato».
+# - 404: una hora (probablemente dado de baja; se revisa de nuevo en un rato
+#   por si fue un error de Google, y mientras tanto se loguea el error).
+_NOT_FOUND_COOLDOWN = timedelta(hours=1)
+_PACIFICO = ZoneInfo("America/Los_Angeles")
+_CUPO_DIARIO = re.compile(r"PerDay", re.IGNORECASE)
+
+# modelo -> (agotado hasta, 429 seguidos). En memoria del proceso, igual que
+# el contador diario.
+_model_exhausted: dict[str, tuple[datetime, int]] = {}
+
+
+def _utc_now() -> datetime:
+    """Aparte para poder fijar la hora en los tests."""
+    return datetime.now(UTC)
+
+
+def _next_pacific_midnight(now: datetime) -> datetime:
+    local = now.astimezone(_PACIFICO)
+    tomorrow = (local + timedelta(days=1)).date()
+    return datetime.combine(tomorrow, time(0, 0), tzinfo=_PACIFICO).astimezone(UTC)
+
+
+def _model_chain() -> list[str]:
+    """Principal primero, después la reserva, sin repetidos ni vacíos."""
+    chain: list[str] = []
+    for name in [settings.gemini_model, *settings.gemini_fallback_models.split(",")]:
+        name = name.strip()
+        if name and name not in chain:
+            chain.append(name)
+    return chain
+
+
+def _is_exhausted(model: str) -> bool:
+    entry = _model_exhausted.get(model)
+    return entry is not None and entry[0] > _utc_now()
+
+
+def _mark_exhausted(model: str, response_text: str) -> None:
+    until = _next_pacific_midnight(_utc_now())
+    _model_exhausted[model] = (until, 0)
+    logger.warning("Gemini (%s): cupo agotado, se deja de usar hasta %s", model, until.isoformat())
+
+
+def _mark_unavailable(model: str) -> None:
+    _model_exhausted[model] = (_utc_now() + _NOT_FOUND_COOLDOWN, 0)
+
+
+def reset_gemini_model_state() -> None:
+    """Uso en tests."""
+    _model_exhausted.clear()
+
+
+def gemini_models_in_use() -> tuple[str, list[str]]:
+    """(principal, reserva) para mostrar en la pantalla «Servicios»."""
+    chain = _model_chain()
+    return (chain[0] if chain else settings.gemini_model), chain[1:]
+
+
+class _ModelSkipped(Exception):
+    """Interno: este modelo no sirve ahora (cupo agotado o inexistente) y hay
+    otro en la cadena para probar."""
+
+
 async def _call_gemini(payload: dict, *, budget: str) -> dict:
     """POST común a `generateContent`, compartido por las llamadas de este
     archivo. Reintenta 5xx/429/timeouts/errores de red (`GeminiUnavailableError`
@@ -351,6 +475,10 @@ async def _call_gemini(payload: dict, *, budget: str) -> dict:
     real (ej. `PERMISSION_DENIED`) que antes se perdía. `budget` es el
     presupuesto diario de la función que llama (`DAILY_BUDGETS`).
 
+    Con modelos de reserva (`GEMINI_FALLBACK_MODELS`), un 429 de cupo diario
+    o un 404 del modelo actual pasa al siguiente sin gastar reintentos (ver «Cadena de
+    modelos» más arriba). Sin reserva, el comportamiento es el de siempre.
+
     Una respuesta sin contenido (bloqueada por los filtros de Google, vacía)
     es `GeminiBlockedError`; una cortada por el tope de salida se reintenta
     una vez y después es `GeminiTruncatedError`. Ninguna de las dos es un JSON
@@ -358,6 +486,29 @@ async def _call_gemini(payload: dict, *, budget: str) -> dict:
     _reserve_daily_call(budget)
     if settings.ai_provider == "claude":
         return await _call_claude(payload)
+    chain = _model_chain()
+    disponibles = [m for m in chain if not _is_exhausted(m)]
+    if not disponibles:
+        if len(chain) > 1:
+            logger.warning("Gemini: todos los modelos de la cadena están sin cupo %s", chain)
+            raise GeminiUnavailableError("cupo agotado en todos los modelos")
+        # Sin reserva no hay a quién pasarle: se intenta igual, como siempre.
+        disponibles = chain
+    for posicion, model in enumerate(disponibles):
+        try:
+            data = await _call_model(
+                payload, model, hay_siguiente=posicion < len(disponibles) - 1, hay_cadena=len(chain) > 1
+            )
+        except _ModelSkipped:
+            continue
+        _model_exhausted.pop(model, None)
+        return data
+    raise GeminiUnavailableError("cupo agotado en todos los modelos")  # pragma: no cover
+
+
+async def _call_model(
+    payload: dict, model: str, *, hay_siguiente: bool, hay_cadena: bool
+) -> dict:
     last_problem = ""
     attempt = 0
     cortadas = 0
@@ -367,7 +518,7 @@ async def _call_gemini(payload: dict, *, budget: str) -> dict:
         try:
             async with httpx.AsyncClient(timeout=_GEMINI_TIMEOUT_SECONDS) as client:
                 response = await client.post(
-                    _gemini_url(),
+                    _gemini_url(model),
                     # La clave va en el header y NUNCA en la URL: httpx arma el
                     # mensaje de `HTTPStatusError` con la URL completa, y así
                     # terminó la clave entera en Sentry (STAFFYA-BACKEND-7,
@@ -379,6 +530,13 @@ async def _call_gemini(payload: dict, *, budget: str) -> dict:
             last_problem = type(exc).__name__
             attempt += 1
             continue
+        if response.status_code == 429 and hay_cadena and _CUPO_DIARIO.search(response.text):
+            # Cupo del día agotado: reintentar no sirve, hasta medianoche (Pacífico).
+            _mark_exhausted(model, response.text)
+            if hay_siguiente:
+                raise _ModelSkipped
+            last_problem = "HTTP 429"
+            break
         if _is_transient(response.status_code):
             last_problem = f"HTTP {response.status_code}"
             attempt += 1
@@ -388,10 +546,13 @@ async def _call_gemini(payload: dict, *, budget: str) -> dict:
             # y el 404 por endpoint mal armado se ven idénticos desde afuera.
             logger.error(
                 "Gemini (%s) respondió %s: %s",
-                settings.gemini_model,
+                model,
                 response.status_code,
                 response.text,
             )
+            if response.status_code == 404 and hay_siguiente:
+                _mark_unavailable(model)
+                raise _ModelSkipped
         response.raise_for_status()
         try:
             return _leer_respuesta(response.json())
@@ -402,16 +563,20 @@ async def _call_gemini(payload: dict, *, budget: str) -> dict:
             if cortadas > 1:
                 logger.warning(
                     "Gemini (%s): respuesta cortada por MAX_TOKENS dos veces (tope %s)",
-                    settings.gemini_model,
+                    model,
                     _MAX_OUTPUT_TOKENS,
                 )
                 raise
         except GeminiBlockedError as exc:
-            logger.warning("Gemini (%s): %s", settings.gemini_model, exc)
+            logger.warning("Gemini (%s): %s", model, exc)
             raise
+    # Un 429 de ráfaga (límite por minuto) que no cedió con los reintentos NO
+    # pasa a la reserva: la reserva tiene 20 pedidos por día y un pico de un
+    # minuto se la comería (revisión 2026-12-19). Se responde «probá en un
+    # rato» y el principal queda libre para el pedido siguiente.
     logger.warning(
         "Gemini (%s) no disponible tras %s intentos: %s",
-        settings.gemini_model,
+        model,
         _GEMINI_MAX_RETRIES + 1,
         last_problem,
     )
@@ -497,6 +662,10 @@ class TicketSuggestion:
 # Tope de cada texto de un precedente: la memoria suma contexto, no puede
 # multiplicar el tamaño (y el costo) del pedido.
 _PRECEDENTE_MAX_CHARS = 600
+# La conversación del ticket puede juntar muchos mensajes de hasta 2000
+# caracteres: se manda sólo el final (lo más reciente), para no gastar tokens
+# de más en un ticket larguísimo.
+_TRANSCRIPT_MAX_CHARS = 6000
 
 
 # Un mail, o una tira larga de dígitos (teléfono, CUIT, CBU, DNI): datos de
@@ -552,6 +721,7 @@ async def suggest_ticket_reply(
     if not ia_configurada():
         raise GeminiNotConfiguredError()
 
+    transcript = transcript[-_TRANSCRIPT_MAX_CHARS:]
     payload = {
         "systemInstruction": {"parts": [{"text": _SUPPORT_SYSTEM_INSTRUCTION}]},
         "contents": [
@@ -831,7 +1001,9 @@ dentro del rol su `hora_inicio_dicha` y su `hora_inferida`, con las mismas regla
 represente la pregunta; "todos" si no se puede inferir algo más específico).
 - `buscar_candidatos`: `search_position` (de la lista de arriba, o "desconocido").
 - `ver_postulantes`: `applicants_position` (de la lista de arriba, o "desconocido") y \
-`applicants_date_hint` (fecha ISO YYYY-MM-DD si se puede inferir del texto, null si no).
+`applicants_date_hint` (fecha ISO YYYY-MM-DD si se puede inferir del texto, null si no) y \
+`applicants_dia` (el día tal como lo nombra el texto, con los mismos valores que `dia_dicho`: \
+"el bartender de mañana" -> "mañana"; "el mozo del sábado" -> "sábado").
 - `consultar_verificacion`: `verification_name`, el nombre (o parte del nombre) de la persona \
 mencionada, tal cual aparece en el texto (ej. "Juan Pérez", "Camila"). Si no se menciona ningún \
 nombre, el intent es `desconocido`, no `consultar_verificacion`.
@@ -840,7 +1012,9 @@ no de vos). Sólo: `repeat_position` (el puesto del turno a repetir, de la lista
 "desconocido" si no lo dice), `repeat_date_hint` (fecha ISO YYYY-MM-DD del turno ORIGINAL si se \
 puede inferir: "el sábado pasado" es el sábado anterior a hoy; null si dice "el último", "la \
 última vez", "el de siempre" o no precisa cuál), `repeat_new_date` (fecha ISO YYYY-MM-DD para la \
-que lo quiere AHORA: "para mañana", "este viernes"; null si no la dice) y `repeat_new_time` (hora \
+que lo quiere AHORA: "para mañana", "este viernes"; null si no la dice), `repeat_new_dia` (ese mismo día NUEVO tal como lo nombra el texto, con los \
+valores de `dia_dicho`: "para mañana" -> "mañana", "este viernes" -> "viernes"; "ninguno" si no \
+lo dice) y `repeat_new_time` (hora \
 de inicio nueva en 24 h "HH:MM" sólo si pide OTRA hora; null si no).
 - En `crear_turno`/`crear_evento`, `del_historial`: lista de los campos que completaste con el \
 contexto de turnos anteriores porque el texto no los decía ("puesto", "horario", "pago"). Vacía si \
@@ -897,6 +1071,7 @@ _ASSISTANT_RESPONSE_SCHEMA = {
         "repeat_position": {"type": "STRING", "enum": [*_POSITIONS, "desconocido"], "nullable": True},
         "repeat_date_hint": {"type": "STRING", "nullable": True},
         "repeat_new_date": {"type": "STRING", "nullable": True},
+        "repeat_new_dia": {"type": "STRING", "enum": DIAS_DICHOS, "nullable": True},
         "repeat_new_time": {"type": "STRING", "nullable": True},
         "query_filter": {"type": "STRING", "enum": _ASSISTANT_QUERY_FILTERS, "nullable": True},
         "search_position": {"type": "STRING", "enum": [*_POSITIONS, "desconocido"], "nullable": True},
@@ -906,6 +1081,7 @@ _ASSISTANT_RESPONSE_SCHEMA = {
             "nullable": True,
         },
         "applicants_date_hint": {"type": "STRING", "nullable": True},
+        "applicants_dia": {"type": "STRING", "enum": DIAS_DICHOS, "nullable": True},
         "verification_name": {"type": "STRING", "nullable": True},
     },
     "required": ["intent"],
@@ -1051,6 +1227,7 @@ async def interpret_assistant_query(
                     hora_dicha=de_la_hora.hora_dicha,
                     hora_ambigua=de_la_hora.hora_ambigua,
                     fecha_dicha=pistas.fecha_dicha,
+                    dia_dicho=pistas.dia_dicho,
                 ),
                 ahora,
             )
@@ -1141,13 +1318,16 @@ async def interpret_assistant_query(
         query_filter=query_filter,
         search_position=search_position,
         applicants_position=applicants_position,
-        applicants_date_hint=_fecha_iso(data.get("applicants_date_hint")),
+        applicants_date_hint=_fecha_nombrada(
+            data.get("applicants_dia"), ahora.date()
+        ) or _fecha_iso(data.get("applicants_date_hint")),
         verification_name=verification_name,
         missing=missing,
         assumptions=assumptions,
         repeat_position=repeat_position,
         repeat_date_hint=_fecha_iso(data.get("repeat_date_hint")),
-        repeat_new_date=_fecha_iso_acotada(data.get("repeat_new_date"), ahora.date()),
+        repeat_new_date=_fecha_nombrada(data.get("repeat_new_dia"), ahora.date())
+        or _fecha_iso_acotada(data.get("repeat_new_date"), ahora.date()),
         repeat_new_time=_hora_del_dia(data.get("repeat_new_time")),
     )
 
@@ -1185,6 +1365,13 @@ _WORKER_DATE_REFS = [
     "domingo",
     "fecha",
 ]
+
+
+def _fecha_nombrada(ref: object, hoy: date) -> str | None:
+    """La fecha ISO del día que el texto nombró ("mañana", "viernes"),
+    calculada acá; nada si no nombró uno o dio una fecha suelta."""
+    dia = dia_de_referencia(ref, hoy)
+    return dia.isoformat() if dia is not None else None
 
 
 def _fecha_de_referencia(ref: object, fecha: object, hoy: date) -> date | None:

@@ -106,7 +106,9 @@ export default function CvUpload({
     value.fileName ?? (value.file ? "CV subido" : (value.url.split("/").pop() ?? "CV subido"));
 
   return (
-    <div>
+    // `ph-no-capture`: el CV (nombre del archivo, link) no se graba ni se mide
+    // (ADR-0044, `lib/analitica.ts`).
+    <div className="ph-no-capture">
       {/* No es un `<label>`: abajo hay un dropzone/archivo adjunto o un
           campo de texto alternativo, no un único control fijo asociable —
           jsx-a11y/label-has-associated-control, TECH_DEBT.md F4. */}

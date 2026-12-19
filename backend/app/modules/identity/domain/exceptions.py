@@ -81,6 +81,31 @@ class GoogleEmailNotVerifiedError(IdentityError):
     en falso): no alcanza como prueba de identidad."""
 
 
+# --- Baja de cuenta y exportación de datos (2026-12-19) --------------------
+
+
+class SharedAccountError(IdentityError):
+    """La cuenta es compartida (invitada o de prueba): no es de nadie, así
+    que nadie la exporta ni la da de baja."""
+
+
+class AccountDeletionBlockedError(IdentityError):
+    """La cuenta no se puede dar de baja todavía. `message` le dice a la
+    persona qué resolver primero."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.message = message
+
+
+class DeletionConfirmationError(IdentityError):
+    """La contraseña (o la palabra de confirmación) no es la correcta."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.message = message
+
+
 # --- Edad mínima en el alta (U101) -----------------------------------------
 
 

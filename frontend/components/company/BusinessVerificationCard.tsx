@@ -7,6 +7,7 @@ import { uploadBusinessDocument, type PrivateFileRef } from "@/lib/cloudinary";
 import { getErrorMessage } from "@/lib/errors";
 import { checkUploadFile } from "@/lib/upload-validation";
 import { businessClaim, plazoDeRevision, type IdentitySummary } from "@/lib/identity";
+import { medir } from "@/lib/analitica";
 import Button from "@/components/ui/Button";
 import Spinner from "@/components/ui/Spinner";
 import { CheckCircleIcon, FileTextIcon, ShieldIcon, UploadIcon } from "@/components/icons";
@@ -109,6 +110,7 @@ export default function BusinessVerificationCard({
         token
       );
       setSummary(updated);
+      medir("identidad_enviada", { rol: "employer" });
       setFileRef(null);
       setFileName(null);
     } catch (err) {
@@ -154,7 +156,9 @@ export default function BusinessVerificationCard({
   const showForm = status === "no_presentada" || status === "rechazada";
 
   return envolver(
-    <div className={enTarjeta ? undefined : "p-4"}>
+    // `ph-no-capture`: la verificación del comercio (constancia, estado)
+    // no se graba ni se mide (ADR-0044, `lib/analitica.ts`).
+    <div className={enTarjeta ? "ph-no-capture" : "ph-no-capture p-4"}>
       <div className={`flex items-start ${enTarjeta ? "gap-4" : "gap-3"}`}>
         {/* Mismo truco que la tarjeta del trabajador: `bg-card` (no
             `bg-cielo-tint`) porque el contenedor entero ya es celeste, así

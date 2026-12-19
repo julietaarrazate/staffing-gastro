@@ -298,3 +298,20 @@ class TwoFactorConfirmResponse(SessionResponse):
 
 class RecoveryCodesResponse(BaseModel):
     recovery_codes: list[str]
+
+
+class DeleteAccountRequest(BaseModel):
+    """Confirmación de la baja de la cuenta: la contraseña actual o, en una
+    cuenta sin contraseña (alta con Google), la palabra `ELIMINAR`."""
+
+    password: str | None = Field(default=None, max_length=128)
+    confirmacion: str | None = Field(default=None, max_length=40)
+
+
+class DeleteAccountCheckResponse(BaseModel):
+    """Lo que la pantalla necesita antes de pedir la confirmación."""
+
+    # "contrasena" o "palabra".
+    confirmacion: str
+    # Si hoy no se puede eliminar: qué resolver primero (el mismo texto del 409).
+    impedimento: str | None = None

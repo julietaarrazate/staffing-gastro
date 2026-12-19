@@ -36,6 +36,7 @@ import {
   recordarUltimaCuenta,
 } from "@/lib/cambio-de-cuenta";
 import { borrarOrigen, origenGuardado } from "@/lib/origen-alta";
+import { medir } from "@/lib/analitica";
 import {
   isTwoFactorChallenge,
   TWO_FACTOR_CODES,
@@ -1082,6 +1083,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
     );
     borrarOrigen();
+    medir("alta_completada", { rol: role, via: "formulario" });
     // Desde acá la cuenta ya existe: si abrir la sesión falla (con el servidor
     // anterior, el 429 de `/auth/login` por IP es lo más común: misma red que
     // ya probó ingresos), el error no es del alta y no se le muestra como tal.
@@ -1121,7 +1123,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
     );
     // Con el rol se creó la cuenta (un 2xx): el origen ya quedó guardado.
-    if (role !== undefined) borrarOrigen();
+    if (role !== undefined) {
+      borrarOrigen();
+      medir("alta_completada", { rol: role, via: "google" });
+    }
 
     if ("requires_role" in data && data.requires_role) {
       return { requiresRole: true, email: data.email, fullName: data.full_name };

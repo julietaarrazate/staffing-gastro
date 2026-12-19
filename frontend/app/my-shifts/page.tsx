@@ -22,6 +22,7 @@ import { avisoPostulacion, textoPostularse, useConfirmarPuedoIr } from "@/compon
 import { SKILL_LABELS, STATUS_LABELS, Shift, ShiftApplication, WorkerProfile } from "@/lib/types";
 import { formatPayCompact } from "@/lib/pay";
 import { getCurrentPosition } from "@/lib/geolocation";
+import { medir } from "@/lib/analitica";
 import {
   getStoredLocation,
   originFor,
@@ -373,7 +374,10 @@ function MatchesContent() {
       }
       await api.post(`/shifts/${id}/${path}`, body, token, undefined, idemKey);
       clearIdempotencyKey(key);
-      if (path === "confirm") setJustConfirmedId(id);
+      if (path === "confirm") {
+        medir("turno_confirmado");
+        setJustConfirmedId(id);
+      }
       if (path === "reconfirm") {
         toast("Tu disponibilidad quedó actualizada. El comercio ya puede ver tu respuesta.", "success");
       }

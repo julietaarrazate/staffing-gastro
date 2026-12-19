@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { uploadIdentityImage, type PrivateFileRef } from "@/lib/cloudinary";
 import { getErrorMessage } from "@/lib/errors";
 import { checkUploadFile } from "@/lib/upload-validation";
+import { medir } from "@/lib/analitica";
 import {
   documentClaim,
   plazoDeRevision,
@@ -81,7 +82,7 @@ function DocSlot({
       >
         {value ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={value.preview} alt={label} className="h-full w-full object-cover" />
+          <img src={value.preview} alt={label} className="ph-no-capture h-full w-full object-cover" />
         ) : (
           <span className="flex flex-col items-center gap-1 text-xs font-semibold">
             <CameraIcon size={22} />
@@ -170,6 +171,7 @@ export default function IdentityVerificationCard({
         token
       );
       setSummary(updated);
+      medir("identidad_enviada", { rol: "worker" });
       setDniFront(null);
       setSelfie(null);
     } catch (err) {
@@ -213,7 +215,9 @@ export default function IdentityVerificationCard({
   }
 
   return (
-    <div className="p-4">
+    // `ph-no-capture`: la tarjeta entera (fotos del DNI, selfie, estado) no
+    // se graba ni se mide (ADR-0044, `lib/analitica.ts`).
+    <div className="ph-no-capture p-4">
       {/* Encabezado con el estado actual */}
       <div className="flex items-start gap-3">
         {/* Círculo `bg-card` (blanco/carbón según tema), no `bg-cielo-tint`:
