@@ -50,6 +50,11 @@ class User:
     # Recordatorios de «te falta confirmar» ya enviados: 0, 1 (el de los 3
     # días) o 2 (el de los 7). Lo escribe el repositorio.
     confirmation_reminders: int = 0
+    # Veces que la pasada diaria intentó mandar la confirmación habiendo cupo
+    # y el proveedor no la aceptó. Al llegar a
+    # `MAX_CONFIRMATION_FAILED_ATTEMPTS` (application/email_confirmation.py)
+    # la pasada deja de insistir. Lo escribe el repositorio.
+    confirmation_failed_attempts: int = 0
     created_at: datetime | None = None
     updated_at: datetime | None = None
     # Cómo estaba guardado cuando se leyó: lo arma el repositorio, que al

@@ -133,6 +133,7 @@ def _to_entity(model: UserModel) -> User:
         session_generation=model.session_generation,
         confirmation_sent_at=model.confirmation_sent_at,
         confirmation_reminders=model.confirmation_reminders,
+        confirmation_failed_attempts=model.confirmation_failed_attempts,
         created_at=model.created_at,
         updated_at=model.updated_at,
     )
@@ -341,6 +342,19 @@ class SqlAlchemyUserRepository(UserRepository):
         await self._session.commit()
         user.confirmation_reminders = max(user.confirmation_reminders, number)
 
+    async def mark_confirmation_attempt_failed(self, user: User, when: datetime) -> None:
+        await self._session.execute(
+            update(UserModel)
+            .where(UserModel.id == user.id)
+            .values(
+                confirmation_failed_attempts=UserModel.confirmation_failed_attempts + 1,
+                confirmation_last_attempt_at=when,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        await self._session.commit()
+        user.confirmation_failed_attempts += 1
+
     def _unconfirmed(self):
         """Cuentas a las que tiene sentido insistirles: de persona (no
         admin), activas y con el email sin confirmar."""
@@ -350,11 +364,23 @@ class SqlAlchemyUserRepository(UserRepository):
             UserModel.role.in_((UserRole.WORKER.value, UserRole.EMPLOYER.value)),
         )
 
-    async def list_unconfirmed_never_mailed(self, *, limit: int) -> list[User]:
+    async def list_unconfirmed_never_mailed(
+        self, *, limit: int, max_failed_attempts: int
+    ) -> list[User]:
         stmt = (
             self._unconfirmed()
-            .where(UserModel.confirmation_sent_at.is_(None))
-            .order_by(UserModel.created_at, UserModel.id)
+            .where(
+                UserModel.confirmation_sent_at.is_(None),
+                UserModel.confirmation_failed_attempts < max_failed_attempts,
+            )
+            # Nunca intentadas primero; después, la de intento más viejo: una
+            # dirección que el proveedor rechaza pasa al final de la fila y
+            # no les saca el lugar a las demás.
+            .order_by(
+                UserModel.confirmation_last_attempt_at.asc().nulls_first(),
+                UserModel.created_at,
+                UserModel.id,
+            )
             .limit(limit)
         )
         result = await self._session.execute(stmt.execution_options(populate_existing=True))

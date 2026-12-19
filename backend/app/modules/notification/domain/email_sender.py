@@ -62,3 +62,11 @@ class EmailSender(ABC):
         (`BackgroundEmailSender`). Quien necesita saber si a alguien se le
         pudo mandar algo (la confirmación del email) mira este valor; el
         resto lo ignora."""
+
+    async def has_room(self, priority: EmailPriority) -> bool:
+        """Si hoy queda lugar en el cupo para un mail de esta prioridad, sin
+        gastarlo. Sirve para distinguir, después de un `send` que devolvió
+        `False`, «no había lugar» (se intenta mañana) de «el proveedor no lo
+        aceptó» (esa dirección puede estar mal). Por defecto no hay cupo que
+        mirar: siempre hay lugar."""
+        return True

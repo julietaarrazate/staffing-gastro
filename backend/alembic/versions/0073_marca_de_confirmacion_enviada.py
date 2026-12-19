@@ -6,6 +6,10 @@ queda trabado porque el cupo de mails estaba agotado o el proveedor falló.
 
 - `users.confirmation_sent_at`: primera vez que el proveedor aceptó ese mail.
 - `users.confirmation_reminders`: recordatorios enviados (0, 1 o 2).
+- `users.confirmation_failed_attempts` y `users.confirmation_last_attempt_at`:
+  cuántas veces la pasada diaria intentó mandarlo habiendo cupo y el proveedor
+  no lo aceptó, y cuándo fue la última. Con eso la pasada pone al final de la
+  fila a la dirección que falla y deja de insistir al tercer fallo.
 
 Las cuentas que ya existen quedan con la marca NULA a propósito: de ellas no
 se sabe si el mail llegó a salir (antes no se anotaba), así que no se las
@@ -39,8 +43,20 @@ def upgrade() -> None:
             "confirmation_reminders", sa.Integer(), nullable=False, server_default="0"
         ),
     )
+    op.add_column(
+        "users",
+        sa.Column(
+            "confirmation_failed_attempts", sa.Integer(), nullable=False, server_default="0"
+        ),
+    )
+    op.add_column(
+        "users",
+        sa.Column("confirmation_last_attempt_at", sa.DateTime(timezone=True), nullable=True),
+    )
 
 
 def downgrade() -> None:
+    op.drop_column("users", "confirmation_last_attempt_at")
+    op.drop_column("users", "confirmation_failed_attempts")
     op.drop_column("users", "confirmation_reminders")
     op.drop_column("users", "confirmation_sent_at")

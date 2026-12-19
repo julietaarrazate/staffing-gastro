@@ -95,6 +95,18 @@ class EmailDailyQuota:
             await session.commit()
         return Reserva(allowed=allowed, sent=sent, notice=notice)
 
+    async def has_room(self, priority: EmailPriority) -> bool:
+        """Si queda lugar hoy para esta prioridad, sin reservarlo. Es una
+        foto: entre mirar y mandar otro pedido puede ocupar el último lugar."""
+        limit = self.limit_for(priority)
+        if not self.enabled or limit <= 0:
+            return True
+        async with self._sessions() as session:
+            sent = await session.scalar(
+                select(EmailDailyUsageModel.sent).where(EmailDailyUsageModel.day == _hoy_utc())
+            )
+        return (sent or 0) < limit
+
     async def _take(self, session: AsyncSession, today: date, limit: int) -> bool:
         for _ in range(2):
             stmt = update(EmailDailyUsageModel).where(EmailDailyUsageModel.day == today)

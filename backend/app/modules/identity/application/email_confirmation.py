@@ -43,6 +43,12 @@ EMAIL_VERIFICATION_TOKEN_TTL = timedelta(hours=48)
 FIRST_REMINDER_AFTER = timedelta(days=3)
 SECOND_REMINDER_AFTER = timedelta(days=7)
 
+# Cuántas veces la pasada diaria le intenta mandar la confirmación a una
+# dirección que el proveedor no acepta (habiendo cupo). Después no insiste:
+# cada intento gasta un lugar del cupo del día. La cuenta sigue operando (no
+# tiene marca de enviado) y la persona puede pedir «Reenviar mail» a mano.
+MAX_CONFIRMATION_FAILED_ATTEMPTS = 3
+
 _REMINDER_SUBJECTS = {
     1: "Te falta confirmar tu email en Oído",
     2: "Último recordatorio: confirmá tu email en Oído",
@@ -102,6 +108,13 @@ class ConfirmationMailer:
             logger.exception("No se pudo enviar el email de verificación a %s", user.id)
             return False
 
+    async def _has_room(self, priority: EmailPriority) -> bool:
+        try:
+            return bool(await self._email_sender.has_room(priority))
+        except Exception:
+            logger.exception("No se pudo mirar el cupo de mails")
+            return True
+
     async def send_confirmation(self, user: User) -> bool:
         """Genera un enlace nuevo y manda el mail de confirmación (alta,
         reenvío o reintento). Si el proveedor lo aceptó, deja anotado cuándo
@@ -141,7 +154,15 @@ class ConfirmationMailer:
 
         1. Confirmaciones que nunca salieron (alta sin cupo, envío fallido,
            cuentas anteriores a la marca): hasta tres cuartos de `limit`.
-        2. Recordatorios con lo que queda: primero el de los 7 días, después
+           Primero las que nunca se intentaron y después las de intento más
+           viejo. Si una no sale y no queda cupo para ese nivel, se corta
+           (mañana se sigue, sin contarle un fallo a nadie); si había cupo,
+           el proveedor no la aceptó: se le anota el fallo, pasa al final de
+           la fila y al tercero (`MAX_CONFIRMATION_FAILED_ATTEMPTS`) no se
+           insiste más.
+        2. Recordatorios con lo que queda, descontando sólo las
+           confirmaciones que salieron de verdad (un intento fallido no le
+           saca el lugar a un recordatorio): primero el de los 7 días, después
            el de los 3. A quien se le pasó el de los 3 (el cupo no dio) le
            llega sólo el de los 7: nunca dos recordatorios seguidos.
 
@@ -151,11 +172,19 @@ class ConfirmationMailer:
             return FollowUpResult()
         confirmations = 0
         retry_room = max(1, limit - limit // 4)
-        pending = await self._users.list_unconfirmed_never_mailed(limit=retry_room)
+        pending = await self._users.list_unconfirmed_never_mailed(
+            limit=retry_room, max_failed_attempts=MAX_CONFIRMATION_FAILED_ATTEMPTS
+        )
         for user in pending:
             if await self.send_confirmation(user):
                 confirmations += 1
-        room = limit - len(pending)
+                continue
+            if not await self._has_room(EmailPriority.IMPORTANTE):
+                # Sin cupo para uno no hay cupo para los demás, y no es culpa
+                # de la dirección: no se anota como fallo.
+                break
+            await self._users.mark_confirmation_attempt_failed(user, now)
+        room = limit - confirmations
 
         sent_by_number = {2: 0, 1: 0}
         windows = (

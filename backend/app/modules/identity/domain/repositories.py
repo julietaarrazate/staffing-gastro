@@ -120,10 +120,20 @@ class UserRepository(ABC):
         2 = el de los 7). Nunca baja la cuenta. Deja `user` al día."""
 
     @abstractmethod
-    async def list_unconfirmed_never_mailed(self, *, limit: int) -> list[User]:
+    async def mark_confirmation_attempt_failed(self, user: User, when: datetime) -> None:
+        """Anota que la pasada diaria intentó mandarle la confirmación a esta
+        cuenta, había cupo y el proveedor no la aceptó: suma un fallo y deja
+        la fecha del intento. Deja `user` al día."""
+
+    @abstractmethod
+    async def list_unconfirmed_never_mailed(
+        self, *, limit: int, max_failed_attempts: int
+    ) -> list[User]:
         """Cuentas activas de trabajador o comercio con el email sin
-        confirmar y a las que el mail de confirmación nunca les salió (o no
-        se sabe). Las más viejas primero."""
+        confirmar, a las que el mail de confirmación nunca les salió (o no
+        se sabe) y con menos de `max_failed_attempts` intentos fallidos.
+        Primero las que nunca se intentaron, después las de intento más
+        viejo; a igualdad, las cuentas más viejas."""
 
     @abstractmethod
     async def list_unconfirmed_due_reminder(

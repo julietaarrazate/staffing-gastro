@@ -92,6 +92,14 @@ class ResendEmailSender(EmailSender):
                 logger.exception("ResendEmailSender: no se pudo avisar a la admin del cupo")
         return delivered
 
+    async def has_room(self, priority: EmailPriority) -> bool:
+        try:
+            return await self._quota.has_room(priority)
+        except Exception:
+            # Sin cuenta no se sabe: mismo criterio que `_reserve`.
+            logger.exception("ResendEmailSender: falló la cuenta diaria de mails")
+            return True
+
     async def _reserve(self, priority: EmailPriority) -> Reserva | None:
         """Pide lugar en la cuenta del día. `None` si la cuenta falló: sin
         cuenta no se corta el mail (el proveedor gratis rechaza al pasarse, no

@@ -25,6 +25,10 @@ class FakeEmailSender(EmailSender):
     # Prioridades que el «cupo» no deja salir: `send` devuelve `False` y el
     # mail no queda en `sent` (lo que hace el adaptador real sin lugar).
     blocked: set[EmailPriority] = field(default_factory=set)
+    # Direcciones que el «proveedor» rechaza siempre aunque haya cupo
+    # (`send` devuelve `False`); cada intento queda en `rejected_attempts`.
+    rejected: set[str] = field(default_factory=set)
+    rejected_attempts: list[str] = field(default_factory=list)
     sent: list[SentEmail] = field(default_factory=list)
 
     async def send(
@@ -39,5 +43,11 @@ class FakeEmailSender(EmailSender):
             raise RuntimeError("FakeEmailSender: fallo simulado del proveedor")
         if priority in self.blocked:
             return False
+        if to in self.rejected:
+            self.rejected_attempts.append(to)
+            return False
         self.sent.append(SentEmail(to=to, subject=subject, html=html, priority=priority))
         return True
+
+    async def has_room(self, priority: EmailPriority) -> bool:
+        return priority not in self.blocked

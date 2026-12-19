@@ -430,6 +430,90 @@ async def test_la_pasada_tiene_un_maximo_por_corrida(
     assert {m.to for m in mails.sent} == {f"sin{i}@maximo.example.org" for i in range(6)}
 
 
+async def test_quince_direcciones_que_fallan_no_le_sacan_el_lugar_a_la_siguiente(
+    client: AsyncClient, mails: FakeEmailSender, session_factory
+):
+    # Máximo por pasada 20: 15 lugares para confirmaciones pendientes.
+    malas = [f"mala{i}@atasco.example.org" for i in range(15)]
+    mails.rejected = set(malas)
+    for email in malas:
+        await auth_headers(client, "worker", email)
+    mails.blocked = {EmailPriority.IMPORTANTE}  # a la 16 no le salió por cupo
+    await auth_headers(client, "worker", "buena@atasco.example.org")
+    mails.blocked = set()
+    # Las 15 que fallan son las cuentas más viejas: van primero en la fila.
+    async with session_factory() as session:
+        await session.execute(
+            update(UserModel)
+            .where(UserModel.email.in_(malas))
+            .values(created_at=datetime(2026, 1, 1))
+        )
+        await session.commit()
+    mails.rejected_attempts.clear()
+
+    await _pasada(session_factory, mails, 0)
+    assert sorted(mails.rejected_attempts) == sorted(malas)
+    assert mails.sent == []
+    # Al día siguiente la que nunca se intentó va antes que las que fallaron.
+    await _pasada(session_factory, mails, 1)
+    assert [m.to for m in mails.sent] == ["buena@atasco.example.org"]
+
+
+async def test_tras_tres_fallos_no_se_reintenta_y_la_cuenta_sigue_operando(
+    client: AsyncClient, mails: FakeEmailSender, session_factory
+):
+    mails.rejected = {"bar@rebota.example.org"}
+    comercio = await _comercio(client, "bar@rebota.example.org")
+    mails.rejected_attempts.clear()
+    for dia in range(6):
+        await _pasada(session_factory, mails, dia)
+    assert len(mails.rejected_attempts) == 3
+    usuario = await _usuario(session_factory, "bar@rebota.example.org")
+    assert usuario.confirmation_failed_attempts == 3
+    assert usuario.confirmation_last_attempt_at is not None
+    assert usuario.confirmation_sent_at is None
+    # Nunca le salió: no queda frenada.
+    await _turno_publicado(client, comercio)
+
+
+async def test_un_dia_sin_cupo_no_cuenta_como_fallo(
+    client: AsyncClient, mails: FakeEmailSender, session_factory
+):
+    mails.blocked = {EmailPriority.IMPORTANTE}
+    await auth_headers(client, "worker", "ana@sincupo.example.org")
+    for dia in range(5):
+        await _pasada(session_factory, mails, dia)
+    usuario = await _usuario(session_factory, "ana@sincupo.example.org")
+    assert usuario.confirmation_failed_attempts == 0
+    assert usuario.confirmation_last_attempt_at is None
+    mails.blocked = set()
+    await _pasada(session_factory, mails, 5)
+    assert [m.to for m in mails.sent if m.subject == CONFIRMACION] == [
+        "ana@sincupo.example.org"
+    ]
+
+
+async def test_un_intento_fallido_no_le_saca_el_lugar_a_un_recordatorio(
+    client: AsyncClient, mails: FakeEmailSender, session_factory, monkeypatch
+):
+    monkeypatch.setattr(settings, "email_confirmation_followups_per_run", 4)
+    for i in range(3):
+        await auth_headers(client, "worker", f"espera{i}@lugar.example.org")
+    assert len(mails.sent) == 3  # su confirmación salió en el alta
+    malas = {f"mala{i}@lugar.example.org" for i in range(3)}
+    mails.rejected = malas
+    for email in malas:
+        await auth_headers(client, "worker", email)
+    mails.sent.clear()
+    mails.rejected_attempts.clear()
+
+    await _pasada(session_factory, mails, 3)
+    # Tres intentos de confirmación que no salieron: los cuatro lugares
+    # siguen libres para los recordatorios.
+    assert len(mails.rejected_attempts) == 3
+    assert [m.subject for m in mails.sent] == [RECORDATORIO_1] * 3
+
+
 async def test_antes_de_las_9_la_pasada_no_manda_nada(
     client: AsyncClient, mails: FakeEmailSender, session_factory
 ):
@@ -497,3 +581,16 @@ async def test_el_recordatorio_nunca_pasa_por_encima_del_resto(session_factory, 
     )
     await _mandar(sender, 4, EmailPriority.RECORDATORIO)
     assert len(resend.a_personas()) == 2
+
+
+async def test_el_tope_real_dice_si_queda_lugar_sin_gastarlo(session_factory, resend):  # noqa: F811
+    """Con eso la pasada distingue «no había cupo» de «el proveedor no lo
+    aceptó»: sólo lo segundo le cuenta un fallo a la dirección."""
+    sender = _sender(session_factory)  # importante: 4 por día
+    assert await sender.has_room(EmailPriority.IMPORTANTE)
+    assert len(resend.recibidos) == 0  # mirar no manda ni reserva
+    await _mandar(sender, 3, EmailPriority.IMPORTANTE)
+    assert await sender.has_room(EmailPriority.IMPORTANTE)
+    await _mandar(sender, 1, EmailPriority.IMPORTANTE)
+    assert not await sender.has_room(EmailPriority.IMPORTANTE)
+    assert await sender.has_room(EmailPriority.URGENTE)

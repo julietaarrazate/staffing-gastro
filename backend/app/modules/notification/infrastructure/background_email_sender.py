@@ -35,6 +35,9 @@ class BackgroundEmailSender(EmailSender):
         # Todavía no salió: quien llama no puede darlo por enviado.
         return False
 
+    async def has_room(self, priority: EmailPriority) -> bool:
+        return await self._inner.has_room(priority)
+
     async def _deliver(
         self, to: str, subject: str, html: str, priority: EmailPriority
     ) -> None:

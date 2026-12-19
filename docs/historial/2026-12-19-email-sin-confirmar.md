@@ -98,5 +98,48 @@ app.
   alto al desplazamiento.
 - El panel de admin no muestra todavía si a una cuenta le salió la
   confirmación ni cuántos recordatorios recibió.
-- Una dirección que el proveedor rechace siempre ocupa un lugar de la pasada
-  todos los días; con el volumen de la beta no molesta.
+
+## Ajustes de la revisión (mismo día)
+
+**Pedido:** del revisor del cambio, por encargo de quien coordina la sesión.
+
+- **La pasada diaria ya no se atasca.** Antes traía siempre las 15 cuentas más
+  viejas sin marca: si el proveedor rechazaba esas direcciones, al día
+  siguiente salían las mismas 15 y las más nuevas nunca recibían el reintento.
+  Ahora la migración `0073` (todavía no había salido a producción: se editó, no
+  se agregó otra) suma `users.confirmation_failed_attempts` y
+  `users.confirmation_last_attempt_at`. `list_unconfirmed_never_mailed` ordena
+  por último intento (primero las nunca intentadas, después la de intento más
+  viejo) y deja afuera a las que ya tienen 3 fallos
+  (`MAX_CONFIRMATION_FAILED_ATTEMPTS`, en
+  `identity/application/email_confirmation.py`).
+- **Un día sin cupo no es un fallo de la dirección.** `EmailSender.send`
+  devuelve `False` tanto si no había lugar como si el proveedor no aceptó el
+  mail. Para distinguirlos el puerto tiene `has_room(prioridad)`, que mira el
+  cupo sin gastarlo (`EmailDailyQuota.has_room`). Si una confirmación no sale y
+  no queda lugar, la pasada corta las confirmaciones y no le anota nada a
+  nadie; si había lugar, le anota el fallo a esa cuenta.
+- **Los recordatorios no pagan los intentos fallidos.** El lugar que queda
+  para recordatorios descuenta sólo las confirmaciones que salieron. Una
+  pasada puede hacer entonces más intentos que el máximo
+  (`EMAIL_CONFIRMATION_FOLLOWUPS_PER_RUN`), pero nunca más envíos efectivos.
+- Pruebas nuevas en `backend/tests/test_email_sin_confirmar.py`: 15
+  direcciones que siempre fallan no le sacan el lugar a la 16; tras 3 fallos
+  no se reintenta y la cuenta sigue operando; un día sin cupo no cuenta como
+  fallo; un intento fallido no le saca el lugar a un recordatorio; el tope
+  real dice si queda lugar sin gastarlo.
+
+**Riesgos aceptados:**
+
+- **Recordatorio repetido si el proceso muere entre enviar y anotar**
+  (`send_reminder` → `mark_confirmation_reminder`): la próxima pasada lo manda
+  otra vez. Se deja así: un mail repetido es preferible a un recordatorio
+  perdido (anotar antes de enviar lo perdería si el envío falla).
+- **«Reenviar mail» no deja marca, por diseño:** responde antes de mandar para
+  no revelar si el email tiene cuenta, así que no sabe si salió. La pasada del
+  día siguiente lo recupera: le manda la confirmación otra vez y ahí queda
+  anotada.
+- **Tres fallos seguidos con cupo y se deja de insistir**, también si la culpa
+  fue del proveedor caído tres mañanas seguidas y no de la dirección. Esa
+  cuenta no queda frenada (nunca le salió el mail) y puede pedir «Reenviar
+  mail»; no hay todavía una pantalla de admin que las liste.
