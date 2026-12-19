@@ -449,8 +449,9 @@ export default function PrivacidadPage() {
               un turno, postularse, confirmar) usamos PostHog, con servidores
               en la Unión Europea. Es una medición anónima: no usa cookies ni
               guarda nada en tu navegador, no graba tu pantalla ni tus clics,
-              y no te identifica (no le mandamos tu nombre, tu mail ni el
-              identificador de tu cuenta; sólo si sos trabajador o comercio).
+              y no te identifica: no le mandamos tu nombre, tu mail ni el
+              identificador de tu cuenta. Sí le mandamos tu tipo de cuenta
+              (trabajador o comercio) y el tipo de dispositivo y navegador.
               De cada pantalla manda el nombre, sin los datos que lleve la
               dirección. Si tu navegador pide que no lo sigan («Do Not
               Track»), no se manda nada.

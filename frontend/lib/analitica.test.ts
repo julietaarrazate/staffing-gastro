@@ -86,7 +86,6 @@ describe("soloLoPermitido (el filtro antes de mandar)", () => {
       $pathname: "/shifts/[id]/candidates",
       $current_url: "https://oido.com.ar/shifts/[id]/candidates",
       $host: "oido.com.ar",
-      $referring_domain: "mail.google.com",
       $browser: "Chrome",
       distinct_id: "anon-1",
     });

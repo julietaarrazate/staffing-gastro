@@ -97,9 +97,18 @@ const CF_ANALYTICS_CONNECT = " https://cloudflareinsights.com";
 // PostHog: medición de uso anónima (ADR-0044, `lib/analitica.ts`). Va
 // empaquetado con la app, así que no suma ningún `script-src`: sólo el envío
 // de eventos a su servidor (por defecto, el de la UE), y sólo si hay clave.
-const POSTHOG_CONNECT = process.env.NEXT_PUBLIC_POSTHOG_KEY
-  ? ` ${new URL(process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://eu.i.posthog.com").origin}`
-  : "";
+function origenDePosthog(): string {
+  if (!process.env.NEXT_PUBLIC_POSTHOG_KEY) return "";
+  const host = process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://eu.i.posthog.com";
+  try {
+    return ` ${new URL(host).origin}`;
+  } catch {
+    throw new Error(
+      `NEXT_PUBLIC_POSTHOG_HOST tiene que ser una dirección completa (https://…), y es «${host}»`
+    );
+  }
+}
+const POSTHOG_CONNECT = origenDePosthog();
 
 const CSP = [
   "default-src 'self'",

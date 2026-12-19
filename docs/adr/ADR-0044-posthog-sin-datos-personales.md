@@ -54,8 +54,8 @@ variables como `[id]` (`/shifts/[id]/candidates`).
 - **Lo que PostHog agrega por su cuenta.** La dirección completa, el título
   de la pestaña, el `referrer`, el tamaño de pantalla y la zona horaria se
   sacan antes de enviar (`soloLoPermitido`, enganchado en `before_send`).
-  Quedan sólo el tipo de dispositivo, el navegador, el sistema, el dominio
-  desde el que llegó y los identificadores anónimos de la carga de página.
+  Quedan sólo el tipo de dispositivo, el navegador, el sistema y los
+  identificadores anónimos de la carga de página.
 - **Clics, pantalla, errores.** Sin captura automática, sin grabación de
   sesión, sin mapas de calor, sin encuestas, sin captura de errores (eso es
   de Sentry), sin métricas de rendimiento.

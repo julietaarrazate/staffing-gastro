@@ -84,7 +84,6 @@ const TECNICAS: readonly string[] = [
   "$browser",
   "$os",
   "$host",
-  "$referring_domain",
   "$process_person_profile",
 ];
 
@@ -275,22 +274,24 @@ async function cargar(): Promise<void> {
   }
 }
 
-function mandar(evento: string, props: Record<string, string>): void {
-  if (!analiticaActiva() || apagada || typeof window === "undefined") return;
-  if (audiencia !== "medible") return;
-  if (pidioNoSeguir()) return;
-  if (esDeAdmin(props.ruta)) return;
-  if (enviados >= TOPE_EVENTOS) return;
+/** `true` si el evento salió o quedó en la cola para salir. */
+function mandar(evento: string, props: Record<string, string>): boolean {
+  if (!analiticaActiva() || apagada || typeof window === "undefined") return false;
+  if (audiencia !== "medible") return false;
+  if (pidioNoSeguir()) return false;
+  if (esDeAdmin(props.ruta)) return false;
+  if (enviados >= TOPE_EVENTOS) return false;
   enviados += 1;
   if (cliente) {
     cliente.capture(evento, props);
-    return;
+    return true;
   }
   pendientes.push({ evento, props });
   if (!cargando) {
     cargando = true;
     cuandoEsteOciosa(() => void cargar());
   }
+  return true;
 }
 
 /**
@@ -304,11 +305,11 @@ export function medir<E extends Evento>(
   try {
     const limpias = propiedadesPermitidas(evento, props as Record<string, unknown> | undefined);
     if (!limpias || (evento as string) === "$pageview") return;
-    if (UNA_VEZ.has(evento)) {
-      if (yaMedidos.has(evento)) return;
-      yaMedidos.add(evento);
-    }
-    mandar(evento, { ...limpias, ruta: sanearRuta(window.location.pathname) });
+    if (UNA_VEZ.has(evento) && yaMedidos.has(evento)) return;
+    const salio = mandar(evento, { ...limpias, ruta: sanearRuta(window.location.pathname) });
+    // Se marca recién cuando salió: si todavía no se sabía a quién se mide,
+    // el próximo intento vale.
+    if (salio && UNA_VEZ.has(evento)) yaMedidos.add(evento);
   } catch {
     // Sin medición, sin ruido.
   }

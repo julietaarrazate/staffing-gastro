@@ -17,7 +17,7 @@ import { GUEST_EMPLOYER_EMAIL, GUEST_WORKER_EMAIL } from "@/lib/worker-profile";
  * se sabe quién es: no se manda nada.
  */
 export default function Analitica() {
-  const { user, loading, impersonating } = useAuth();
+  const { user, loading, reconnecting, impersonating } = useAuth();
   const pathname = usePathname();
   const rol = user?.role;
   const invitada = user?.email === GUEST_WORKER_EMAIL || user?.email === GUEST_EMPLOYER_EMAIL;
@@ -25,10 +25,13 @@ export default function Analitica() {
 
   useEffect(() => {
     if (!analiticaActiva()) return;
-    fijarAudiencia(loading ? "desconocida" : excluida ? "excluida" : "medible");
-    if (loading || excluida || !pathname) return;
+    // `reconnecting`: el servidor no contestó y todavía no se sabe si hay
+    // sesión (una admin con el backend dormido se vería como «sin sesión»).
+    const sinSaber = loading || reconnecting;
+    fijarAudiencia(sinSaber ? "desconocida" : excluida ? "excluida" : "medible");
+    if (sinSaber || excluida || !pathname) return;
     medirPagina(pathname, rol === "worker" || rol === "employer" ? rol : "sin_sesion");
-  }, [loading, excluida, pathname, rol]);
+  }, [loading, reconnecting, excluida, pathname, rol]);
 
   return null;
 }
