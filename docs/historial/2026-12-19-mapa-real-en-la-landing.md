@@ -25,6 +25,12 @@ fichas cortas en una fila (cuatro personas o tres turnos; toda la ficha se toca)
 alta debajo de la lista. En la compu no cambia. La prueba de 320 px pide ahora que el pago vaya
 debajo del puesto, dentro de su ficha.
 
+**Cuarta vuelta (más liviano):** con foto en cada pin, cada local y cada fila quedaba cargado.
+Ahora el local es un pin de mapa y nada más (`MarcaLocal`), quienes esperan son pines chicos
+con su cara, quien camina es la única foto destacada (más chica que antes) y al llegar aparece
+el sello «¡Oído!» sobre el local (`SelloOido`, `.pase-oido` en `globals.css`). La lista de
+turnos vuelve a no tener fotos; la de personas conserva la suya.
+
 **Por qué así:** la imagen es la de la landing anterior (`public/landing/mapa-palermo.webp`,
 © OpenStreetMap · © CARTO, con el crédito a la vista) pasada a grises; no suma librería ni
 pedido a ningún servicio. El mapa crece y se corre en vez de escalarse, para que marcas y

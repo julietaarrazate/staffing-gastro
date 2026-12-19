@@ -6,7 +6,7 @@ import Reveal from "../Reveal";
 import { QuieroTrabajar } from "./Botones";
 import { TURNOS, distancia } from "./datos";
 import { Tilde } from "./iconos";
-import { Cinta, Foto, MarcaLocal, MarcaPersona, Plano, PuntoVivo, acercar, claseLado, enCuadras, pos, posRotulo, px, tramo, useCaminata, type P } from "./Plano";
+import { Cinta, MarcaLocal, MarcaPersona, Plano, PuntoVivo, SelloOido, acercar, claseLado, enCuadras, pos, posRotulo, px, tramo, useCaminata, type P } from "./Plano";
 
 const VOS = px(721, 506);
 // Por dónde vas a cada local (en el orden de TURNOS): salís de tu esquina y caminás por las calles de verdad, una cuadra por tramo.
@@ -80,10 +80,10 @@ export default function Turnos({ activo = true, oculto = false }: { activo?: boo
             {/* Los locales con un turno publicado, cada uno con su nombre. */}
             {TURNOS.map((x, i) => (
               <span key={x.local} aria-hidden>
-                <MarcaLocal en={destino(i)} foto={x} fuerte={elegida === i} crece={elegida === i && llego} late={vista === i} />
+                <MarcaLocal en={destino(i)} fuerte={elegida === i} crece={elegida === i && llego} late={vista === i} />
                 <span
                   className={cn(
-                    "absolute z-10 -translate-x-1/2 translate-y-8 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold shadow-xs sm:translate-y-11",
+                    "absolute z-10 -translate-x-1/2 translate-y-1.5 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold shadow-xs sm:translate-y-2",
                     elegida === i ? "bg-black text-white" : "bg-white text-black"
                   )}
                   style={posRotulo(destino(i))}
@@ -92,6 +92,8 @@ export default function Turnos({ activo = true, oculto = false }: { activo?: boo
                 </span>
               </span>
             ))}
+
+            {llego && elegida !== null && <SelloOido en={destino(elegida)} />}
 
             {/* Vos: en tu esquina hasta que te eligen; después, caminando. */}
             {elegida !== null && viaja && !llego ? (
@@ -136,7 +138,6 @@ export default function Turnos({ activo = true, oculto = false }: { activo?: boo
                   onPointerLeave={() => setMirada(null)}
                   className={cn("relative flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2 rounded-xl px-4 py-3 transition-colors duration-300 max-lg:flex-col max-lg:flex-nowrap max-lg:gap-1 max-lg:px-1 max-lg:py-2 max-lg:text-center", si ? "bg-black text-white" : "bg-white text-black")}
                 >
-                  <Foto de={x} className="size-10 shrink-0 rounded-lg lg:size-14" />
                   <div className="min-w-0 flex-1 basis-40 max-lg:w-full max-lg:basis-auto">
                     <p className="flex items-baseline justify-between gap-3 text-base font-semibold leading-snug max-lg:flex-col max-lg:items-center max-lg:gap-0 max-lg:text-sm">
                       <span>{x.puesto}</span>

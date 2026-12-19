@@ -4,9 +4,9 @@ import { useState } from "react";
 import { cn } from "@/lib/cn";
 import Reveal from "../Reveal";
 import { NecesitoPersonal } from "./Botones";
-import { PERFILES, TU_BAR, distancia } from "./datos";
+import { PERFILES, distancia } from "./datos";
 import { Escudo, Tilde } from "./iconos";
-import { Cinta, Foto, MarcaLocal, MarcaPersona, Plano, PuntoVivo, acercar, claseLado, enCuadras, pos, posRotulo, px, tramo, useCaminata, type P } from "./Plano";
+import { Cinta, Foto, MarcaLocal, MarcaPersona, Plano, PuntoVivo, SelloOido, acercar, claseLado, enCuadras, pos, posRotulo, px, tramo, useCaminata, type P } from "./Plano";
 
 const BAR = px(521, 509);
 // Por dónde viene cada quien (en el orden de PERFILES): sale de su esquina y camina por las calles de verdad hasta el bar, una cuadra por tramo.
@@ -84,16 +84,18 @@ export default function Camino({ activo = true, oculto = false }: { activo?: boo
             {/* Quienes se postularon y siguen libres: cada quien en su esquina. */}
             {PERFILES.map((p, i) => (i === elegida ? null : <MarcaPersona key={p.nombre} en={RUTAS[i][0]} foto={p} tono={vista === i ? "mirada" : "libre"} />))}
             {vista !== null && (
-              <span aria-hidden className="absolute z-10 -translate-x-1/2 translate-y-8 whitespace-nowrap rounded-md bg-white px-2 py-1 text-xs font-semibold text-black shadow-xs" style={posRotulo(RUTAS[vista][0])}>
+              <span aria-hidden className="absolute z-10 -translate-x-1/2 translate-y-7 whitespace-nowrap rounded-md bg-white px-2 py-1 text-xs font-semibold text-black shadow-xs" style={posRotulo(RUTAS[vista][0])}>
                 {nombre(vista)} · {distancia(PERFILES[vista].metros)}
               </span>
             )}
 
             {/* Tu bar, en la esquina. */}
-            <MarcaLocal en={BAR} foto={TU_BAR} crece={llego && elegida !== null} />
-            <span aria-hidden className="pase-letra-comanda absolute z-10 -translate-x-1/2 translate-y-8 whitespace-nowrap rounded-md bg-black px-2.5 py-1 text-xs uppercase tracking-[0.2em] text-white sm:translate-y-11" style={pos(BAR)}>
+            <MarcaLocal en={BAR} crece={llego && elegida !== null} />
+            <span aria-hidden className="pase-letra-comanda absolute z-10 -translate-x-1/2 translate-y-1.5 whitespace-nowrap rounded-md bg-black px-2.5 py-1 text-xs uppercase tracking-[0.2em] text-white sm:translate-y-2" style={pos(BAR)}>
               Tu bar
             </span>
+
+            {llego && elegida !== null && <SelloOido en={BAR} />}
 
             {/* Quien viene, caminando. */}
             {elegida !== null && viaja && !llego && (
@@ -103,7 +105,7 @@ export default function Camino({ activo = true, oculto = false }: { activo?: boo
                   aria-hidden
                   className={cn(
                     "absolute z-20 -translate-x-1/2 whitespace-nowrap rounded-md bg-white px-2.5 py-1 text-xs font-semibold tabular-nums text-black shadow-md sm:text-sm",
-                    viaja.p.y < 70 ? "translate-y-9 sm:translate-y-10" : "-translate-y-[3.9rem] sm:-translate-y-[4.4rem]"
+                    viaja.p.y < 70 ? "translate-y-7 sm:translate-y-8" : "-translate-y-[3.3rem] sm:-translate-y-[3.6rem]"
                   )}
                   style={posRotulo(viaja.p)}
                 >

@@ -9510,6 +9510,25 @@ html:has([data-palette="pase"]) body {
 }
 
 /* El aro que late alrededor de quien se mira en la lista y de quien viene. */
+/* El sello «¡Oído!» del plano, cuando la persona llega: entra de golpe, como un sello. */
+@keyframes pase-oido {
+  from {
+    opacity: 0;
+    scale: 2.2;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+.pase-oido {
+  animation: pase-oido 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pase-oido {
+    animation: none;
+  }
+}
 @keyframes pase-late {
   from {
     transform: scale(1);

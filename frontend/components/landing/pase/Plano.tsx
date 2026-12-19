@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from "rea
 import Image from "next/image";
 import { cn } from "@/lib/cn";
 import { PUESTOS } from "./datos";
-import { Local, Persona } from "./iconos";
+import { Persona } from "./iconos";
 
 /**
  * El plano del barrio que comparten los dos lados de la landing: el de quien
@@ -135,44 +135,35 @@ export function Foto({ de, className }: { de: Retrato; className?: string }) {
 }
 
 /**
- * Un local en el plano: siempre cuadrado, en los dos lados de la landing. Con
- * `foto` es la foto del local con el ícono en la esquina; sin foto, el ícono
- * solo. `fuerte` es el propio o el elegido.
+ * Un local en el plano: un pin como el de cualquier mapa, con la punta en la
+ * esquina del local. `fuerte` es el propio o el elegido (negro); los demás,
+ * blancos con el borde negro.
  */
-export function MarcaLocal({ en: donde, foto, fuerte = true, crece = false, late = false }: { en: P; foto?: Retrato; fuerte?: boolean; crece?: boolean; late?: boolean }) {
-  if (foto) {
-    return (
-      <span
-        aria-hidden
-        data-marca="local"
-        className={cn(
-          "absolute -translate-x-1/2 -translate-y-1/2 rounded-xl bg-white shadow-md transition-[scale,box-shadow] duration-500",
-          fuerte ? "z-10 size-12 ring-[3px] ring-black sm:size-16" : "size-10 ring-[3px] ring-white sm:size-14",
-          crece && "scale-110",
-          late && "pase-late"
-        )}
-        style={pos(donde)}
-      >
-        <Foto de={foto} className="size-full rounded-[inherit]" />
-        <span className="absolute -bottom-1.5 -right-1.5 flex size-5 items-center justify-center rounded-md bg-black text-white ring-2 ring-white sm:size-6">
-          <Local className="size-3 sm:size-3.5" />
-        </span>
-      </span>
-    );
-  }
+export function MarcaLocal({ en: donde, fuerte = true, crece = false, late = false }: { en: P; fuerte?: boolean; crece?: boolean; late?: boolean }) {
   return (
-    <span
-      aria-hidden
-      data-marca="local"
-      className={cn(
-        "absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-lg ring-white transition-[scale,background-color,color] duration-500",
-        fuerte ? "size-9 bg-black text-white ring-4 sm:size-11" : "size-7 bg-white text-black shadow-xs ring-2 ring-black/80 sm:size-8",
-        crece && "scale-110",
-        late && "pase-late"
-      )}
-      style={pos(donde)}
-    >
-      <Local className={fuerte ? "size-4 sm:size-5" : "size-3.5 sm:size-4"} />
+    <span aria-hidden data-marca="local" className={cn("absolute size-0", fuerte && "z-10")} style={pos(donde)}>
+      <svg
+        viewBox="0 0 28 36"
+        className={cn(
+          "absolute left-0 top-0 origin-bottom -translate-x-1/2 -translate-y-full drop-shadow-md transition-[scale] duration-500",
+          fuerte ? "h-10 w-8 sm:h-12 sm:w-[2.3rem]" : "h-8 w-6 sm:h-9 sm:w-7",
+          (crece || late) && "scale-125"
+        )}
+      >
+        <path d="M14 35S26 22.5 26 13.5C26 6.6 20.6 1 14 1S2 6.6 2 13.5C2 22.5 14 35 14 35Z" fill={fuerte ? "#000" : "#fff"} stroke={fuerte ? "#fff" : "#000"} strokeWidth="2" strokeLinejoin="round" />
+        <circle cx="14" cy="13.5" r="4.5" fill={fuerte ? "#fff" : "#000"} />
+      </svg>
+    </span>
+  );
+}
+
+/** El sello «¡Oído!» que aparece sobre el local cuando la persona llega. */
+export function SelloOido({ en: donde }: { en: P }) {
+  return (
+    <span aria-hidden className="absolute z-30 size-0" style={pos(donde)}>
+      <span className="pase-oido absolute left-0 top-0 block -translate-x-1/2 -translate-y-[5.4rem] -rotate-6 whitespace-nowrap rounded-sm bg-pase-boton px-3 py-1 text-lg font-extrabold italic leading-tight text-white shadow-lg sm:-translate-y-[6.2rem] sm:text-xl">
+        ¡Oído!
+      </span>
     </span>
   );
 }
@@ -190,7 +181,7 @@ export function MarcaPersona({ en: donde, foto, tono = "libre" }: { en: P; foto?
         data-marca="persona"
         className={cn(
           "absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-white text-black shadow-md transition-[width,height,box-shadow] duration-300",
-          tono === "mirada" ? "pase-late z-10 size-12 ring-[3px] ring-black sm:size-14" : "size-9 ring-[3px] ring-white sm:size-12"
+          tono === "mirada" ? "pase-late z-10 size-10 ring-[3px] ring-black sm:size-12" : "size-6 ring-2 ring-white sm:size-8"
         )}
         style={pos(donde)}
       >
@@ -224,7 +215,7 @@ export function PuntoVivo({ en: donde, rumbo: grados, foto }: { en: P; rumbo: nu
   return (
     <span aria-hidden data-marca="persona" className="absolute z-20 size-0" style={pos(donde)}>
       <span
-        className={cn("absolute block rounded-full opacity-70", foto ? "-left-14 -top-14 size-28" : "-left-9 -top-9 size-[4.5rem]")}
+        className={cn("absolute block rounded-full opacity-70", foto ? "-left-10 -top-10 size-20" : "-left-9 -top-9 size-[4.5rem]")}
         style={{
           rotate: `${grados}deg`,
           background: "conic-gradient(from -32deg, var(--color-pase-tomate) 0 64deg, transparent 64deg)",
@@ -233,7 +224,7 @@ export function PuntoVivo({ en: donde, rumbo: grados, foto }: { en: P; rumbo: nu
         }}
       />
       {foto ? (
-        <span className="pase-late absolute -left-6 -top-6 block size-12 rounded-full bg-white text-pase-boton shadow-lg ring-[3px] ring-pase-boton sm:-left-7 sm:-top-7 sm:size-14">
+        <span className="pase-late absolute -left-[1.125rem] -top-[1.125rem] block size-9 rounded-full bg-white text-pase-boton shadow-lg ring-[3px] ring-pase-boton sm:-left-5 sm:-top-5 sm:size-10">
           <Foto de={foto} className="size-full rounded-full" />
         </span>
       ) : (
