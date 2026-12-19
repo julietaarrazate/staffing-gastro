@@ -29,6 +29,10 @@ from tests.conftest import auth_headers
 
 pytestmark = pytest.mark.asyncio
 
+# Apagado o vencido: ni estado ni posición (la posición sólo viaja a su dueña
+# mientras sigue vigente, ADR-0043).
+APAGADO = {"active": False, "until": None, "latitude": None, "longitude": None}
+
 
 async def _worker_with_profile(
     client: AsyncClient, email: str, *, latitude: float, longitude: float, **overrides
@@ -66,7 +70,7 @@ async def test_available_now_starts_off(client: AsyncClient):
     )
     response = await client.get("/api/v1/workers/me/available-now", headers=headers)
     assert response.status_code == 200
-    assert response.json() == {"active": False, "until": None}
+    assert response.json() == APAGADO
 
 
 async def test_worker_can_turn_available_now_on_and_off(client: AsyncClient):
@@ -82,12 +86,14 @@ async def test_worker_can_turn_available_now_on_and_off(client: AsyncClient):
     body = on.json()
     assert body["active"] is True
     assert body["until"] is not None
+    # A su dueña le vuelve el punto que compartió: su Inicio mide desde ahí.
+    assert (body["latitude"], body["longitude"]) == (-34.6, -58.45)
 
     off = await client.delete("/api/v1/workers/me/available-now", headers=headers)
     assert off.status_code == 204
 
     status_after = await client.get("/api/v1/workers/me/available-now", headers=headers)
-    assert status_after.json() == {"active": False, "until": None}
+    assert status_after.json() == APAGADO
 
 
 async def test_available_now_requires_a_worker_profile(client: AsyncClient):
@@ -234,7 +240,7 @@ async def test_available_now_cleanup_expires_it_and_reports_next_deadline(
     expired_status = await client.get(
         "/api/v1/workers/me/available-now", headers=expired_headers
     )
-    assert expired_status.json() == {"active": False, "until": None}
+    assert expired_status.json() == APAGADO
 
     # El vigente no se tocó, y su vencimiento es la próxima deadline.
     still_active_status = await client.get(

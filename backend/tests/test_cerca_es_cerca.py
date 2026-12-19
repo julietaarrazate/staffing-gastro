@@ -29,6 +29,7 @@ from app.modules.shift.application import scheduler
 from app.modules.shift.application.services import ESCALATION_DELAY
 from app.modules.shift.domain.value_objects import ShiftStatus
 from app.modules.shift.infrastructure.models import ShiftModel
+from app.modules.worker.infrastructure.models import WorkerProfileModel
 from tests.conftest import auth_headers
 
 pytestmark = pytest.mark.asyncio
@@ -638,42 +639,194 @@ async def test_turno_sin_zona_de_un_comercio_sin_ubicacion_no_se_puede_ubicar(
     assert [s["id"] for s in await _feed(client, worker, scope="all")] == [shift_id]
 
 
-# --- «Disponible ahora» no cambia desde dónde se arma el feed ---------------
+# --- «Disponible ahora» mueve también el feed (ADR-0043) ---------------------
 
 
-async def test_disponible_ahora_mueve_el_aviso_pero_no_el_feed(client: AsyncClient):
-    """Comportamiento elegido (y anotado en «Queda abierto»): con «Disponible
-    ahora» prendido, el AVISO mide desde esa posición (ADR-0014: es para que
-    los comercios te encuentren ahí) y el FEED sigue midiendo desde la zona
-    del perfil. Usar esa posición para armar el feed es una decisión de
-    producto y de privacidad que no se toma acá."""
+async def _prender_disponible_ahora(
+    client: AsyncClient, headers: dict, at: tuple[float, float]
+) -> dict:
+    on = await client.post(
+        "/api/v1/workers/me/available-now",
+        headers=headers,
+        json={"latitude": at[0], "longitude": at[1]},
+    )
+    assert on.status_code == 200, on.text
+    return on.json()
+
+
+async def _vencer_disponible_ahora(
+    session_factory: async_sessionmaker[AsyncSession], client: AsyncClient, headers: dict
+) -> None:
+    """Empuja el vencimiento al pasado en la base, sin esperar las 4 horas y
+    SIN correr la limpieza: la posición vencida sigue guardada, que es el
+    caso que importa (nadie puede leerla aunque todavía esté)."""
+    me = await client.get("/api/v1/workers/me/profile", headers=headers)
+    async with session_factory() as session:
+        model = await session.get(WorkerProfileModel, UUID(me.json()["id"]))
+        assert model.available_now_latitude is not None
+        model.available_now_until = datetime.now(timezone.utc) - timedelta(minutes=1)
+        await session.commit()
+
+
+async def _dos_ciudades(client: AsyncClient, prefix: str) -> tuple[str, str]:
+    """Un turno en Bahía Blanca y otro en Tucumán (a ~1.350 km)."""
+    bahia = await _employer(
+        client, f"{prefix}_bahia@staffya.com", city="Bahía Blanca", at=BAHIA_BLANCA
+    )
+    tucuman = await _employer(
+        client, f"{prefix}_tucuman@staffya.com", city="San Miguel de Tucumán", at=TUCUMAN
+    )
+    en_bahia = await _publish(client, bahia, at=BAHIA_BLANCA, city="Bahía Blanca")
+    en_tucuman = await _publish(client, tucuman, at=TUCUMAN, city="San Miguel de Tucumán")
+    return en_bahia, en_tucuman
+
+
+async def test_con_disponible_ahora_el_feed_mide_desde_donde_esta_la_persona(
+    client: AsyncClient,
+):
+    """Vive en Tucumán, hoy está en Bahía Blanca y prendió «Disponible
+    ahora»: el Inicio le muestra los turnos de Bahía, el mismo lugar desde el
+    que le llega el aviso. Antes el aviso miraba un lugar y el Inicio otro."""
     worker = await _worker(
         client, "disp_feed@staffya.com", at=TUCUMAN, city="San Miguel de Tucumán"
     )
-    on = await client.post(
-        "/api/v1/workers/me/available-now",
-        headers=worker,
-        json={"latitude": BAHIA_BLANCA[0], "longitude": BAHIA_BLANCA[1]},
-    )
-    assert on.status_code == 200, on.text
+    await _prender_disponible_ahora(client, worker, BAHIA_BLANCA)
+    en_bahia, en_tucuman = await _dos_ciudades(client, "disp_feed")
 
+    assert await _avisos(client, worker) == ["new_shift_nearby"]
+    assert [s["id"] for s in await _feed(client, worker)] == [en_bahia]
+    # Buscar sigue mostrando todo, con lo de donde está primero.
+    assert [s["id"] for s in await _feed(client, worker, scope="all")] == [
+        en_bahia,
+        en_tucuman,
+    ]
+
+
+async def test_al_apagar_disponible_ahora_el_feed_vuelve_a_la_zona_del_perfil(
+    client: AsyncClient,
+):
+    worker = await _worker(
+        client, "disp_apaga@staffya.com", at=TUCUMAN, city="San Miguel de Tucumán"
+    )
+    await _prender_disponible_ahora(client, worker, BAHIA_BLANCA)
+    en_bahia, en_tucuman = await _dos_ciudades(client, "disp_apaga")
+    assert [s["id"] for s in await _feed(client, worker)] == [en_bahia]
+
+    off = await client.delete("/api/v1/workers/me/available-now", headers=worker)
+    assert off.status_code == 204
+
+    assert [s["id"] for s in await _feed(client, worker)] == [en_tucuman]
+
+
+async def test_al_vencer_disponible_ahora_la_posicion_no_se_usa_en_ningun_lado(
+    client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]
+):
+    """El vencimiento es del dominio (`WorkerProfile.is_available_now`), no de
+    la limpieza del scheduler: con la posición vencida todavía guardada, ni el
+    feed, ni el aviso, ni los recomendados, ni el estado la usan."""
+    worker = await _worker(
+        client, "disp_vence@staffya.com", at=TUCUMAN, city="San Miguel de Tucumán"
+    )
+    await _prender_disponible_ahora(client, worker, BAHIA_BLANCA)
+    await _vencer_disponible_ahora(session_factory, client, worker)
+
+    # Los turnos se publican DESPUÉS de vencer: el aviso ya no mide desde Bahía.
     bahia = await _employer(
-        client, "disp_feed_bahia@staffya.com", city="Bahía Blanca", at=BAHIA_BLANCA
+        client, "disp_vence_bahia@staffya.com", city="Bahía Blanca", at=BAHIA_BLANCA
     )
     tucuman = await _employer(
-        client, "disp_feed_tucuman@staffya.com", city="San Miguel de Tucumán", at=TUCUMAN
+        client, "disp_vence_tucuman@staffya.com", city="San Miguel de Tucumán", at=TUCUMAN
     )
     en_bahia = await _publish(client, bahia, at=BAHIA_BLANCA, city="Bahía Blanca")
-    en_tucuman = await _publish(
-        client, tucuman, at=TUCUMAN, city="San Miguel de Tucumán"
-    )
+    en_tucuman = await _publish(client, tucuman, at=TUCUMAN, city="San Miguel de Tucumán")
 
-    # El aviso sale por el turno que queda cerca de donde está ahora...
-    assert await _avisos(client, worker) == ["new_shift_nearby"]
-    # ...y el Inicio le muestra los de la zona de su perfil.
+    # Feed: de vuelta en la zona del perfil.
     assert [s["id"] for s in await _feed(client, worker)] == [en_tucuman]
-    # El turno del aviso se abre igual: el aviso lleva a /turno/<id>, y Buscar
-    # lo trae.
-    assert en_bahia in [s["id"] for s in await _feed(client, worker, scope="all")]
-    detalle = await client.get(f"/api/v1/shifts/{en_bahia}", headers=worker)
-    assert detalle.status_code == 200
+    # Aviso: uno solo, el del turno de Tucumán.
+    avisos = (await client.get("/api/v1/notifications", headers=worker)).json()
+    assert [n["type"] for n in avisos] == ["new_shift_nearby"]
+    # Recomendados: el comercio de Bahía ya no la ve; el de Tucumán sí.
+    me = (await client.get("/api/v1/workers/me/profile", headers=worker)).json()["id"]
+    de_bahia = await client.get(f"/api/v1/shifts/{en_bahia}/candidates", headers=bahia)
+    de_tucuman = await client.get(f"/api/v1/shifts/{en_tucuman}/candidates", headers=tucuman)
+    assert [c["profile_id"] for c in de_bahia.json()] == []
+    assert [c["profile_id"] for c in de_tucuman.json()] == [me]
+    # Estado: apagado y sin posición, aunque la fila todavía la tenga.
+    status = await client.get("/api/v1/workers/me/available-now", headers=worker)
+    assert status.json() == {
+        "active": False,
+        "until": None,
+        "latitude": None,
+        "longitude": None,
+    }
+
+
+async def test_un_punto_de_busqueda_le_gana_a_disponible_ahora(client: AsyncClient):
+    """La búsqueda del asistente ("turnos en Tucumán") manda su propio punto:
+    «Disponible ahora» no la pisa."""
+    worker = await _worker(
+        client, "disp_busca@staffya.com", at=PALERMO, city="Buenos Aires"
+    )
+    await _prender_disponible_ahora(client, worker, BAHIA_BLANCA)
+    _, en_tucuman = await _dos_ciudades(client, "disp_busca")
+
+    feed = await _feed(client, worker, latitude=TUCUMAN[0], longitude=TUCUMAN[1])
+    assert [s["id"] for s in feed] == [en_tucuman]
+
+
+def _numeros(valor: object) -> list[float]:
+    """Todos los números con decimales de una respuesta, a cualquier nivel."""
+    if isinstance(valor, bool):
+        return []
+    if isinstance(valor, float):
+        return [valor]
+    if isinstance(valor, dict):
+        return [n for v in valor.values() for n in _numeros(v)]
+    if isinstance(valor, list):
+        return [n for v in valor for n in _numeros(v)]
+    return []
+
+
+async def test_el_comercio_no_recibe_la_posicion_de_disponible_ahora(client: AsyncClient):
+    """Que el feed use la posición no cambia lo que ve el comercio: distancia
+    y pin desplazado, nunca el punto. La posición exacta sólo le vuelve a su
+    dueña, por su propio estado."""
+    # Un punto con decimales propios, para que no se confunda con el del local.
+    aca = (BAHIA_BLANCA[0] + 0.012345, BAHIA_BLANCA[1] + 0.006789)
+    worker = await _worker(
+        client, "disp_priv@staffya.com", at=TUCUMAN, city="San Miguel de Tucumán"
+    )
+    estado = await _prender_disponible_ahora(client, worker, aca)
+    assert (estado["latitude"], estado["longitude"]) == aca
+
+    employer = await _employer(
+        client, "disp_priv_bar@staffya.com", city="Bahía Blanca", at=BAHIA_BLANCA
+    )
+    shift_id = await _publish(client, employer, at=BAHIA_BLANCA, city="Bahía Blanca")
+    me = (await client.get("/api/v1/workers/me/profile", headers=worker)).json()["id"]
+
+    candidatos = await client.get(f"/api/v1/shifts/{shift_id}/candidates", headers=employer)
+    mapa = await client.get(
+        "/api/v1/matching/search",
+        headers=employer,
+        params={"latitude": BAHIA_BLANCA[0], "longitude": BAHIA_BLANCA[1]},
+    )
+    ficha = await client.get(f"/api/v1/workers/{me}", headers=employer)
+    assert candidatos.status_code == mapa.status_code == ficha.status_code == 200
+    # La encuentra (está cerca AHORA) en los dos lados...
+    assert [c["profile_id"] for c in candidatos.json()] == [me]
+    assert [w["profile_id"] for w in mapa.json()] == [me]
+
+    # ...y en ninguna respuesta viaja el punto, ni nada a menos de 150 m de él.
+    for respuesta in (candidatos.json(), mapa.json(), ficha.json()):
+        numeros = _numeros(respuesta)
+        assert aca[0] not in numeros and aca[1] not in numeros
+        assert "available_now_latitude" not in str(respuesta)
+    candidato = candidatos.json()[0]
+    assert "latitude" not in candidato and "longitude" not in candidato
+    pin = mapa.json()[0]
+    assert haversine_km(aca[0], aca[1], pin["latitude"], pin["longitude"]) >= 0.15
+
+    # El estado es sólo de la persona: un comercio no puede leer el de nadie.
+    ajeno = await client.get("/api/v1/workers/me/available-now", headers=employer)
+    assert ajeno.status_code in (403, 404)

@@ -150,25 +150,31 @@ async def get_feed_origin(
 ) -> FeedOrigin | None:
     """Desde dónde se mide «cerca» en `GET /shifts/feed`.
 
-    Por defecto, la zona del perfil del trabajador (coordenadas y ciudad): la
-    zona FIJA, lo que el servidor ya tiene. Quien no es trabajador o no tiene
-    perfil no tiene origen (`None`) y ve todo, como siempre.
+    Por orden:
 
-    `latitude`/`longitude` en la query son un punto de búsqueda que reemplaza
-    a la zona del perfil: lo manda la búsqueda del asistente ("turnos en
-    Palermo") con el centro de la zona que la persona escribió. NO es para
-    la posición del dispositivo ("Estoy acá", el GPS del mapa): ésa no sale
-    del teléfono para armar el feed, y mandarla sería un uso nuevo de la
-    ubicación que `/privacidad` hoy no contempla. Tampoco entra acá
-    "Disponible ahora", que es para que el comercio mida desde ahí: con eso
-    prendido lejos de la zona del perfil, el aviso (que sí mide desde esa
-    posición) y este feed miran lugares distintos. Unificarlos es una
-    decisión de producto y de privacidad pendiente; lo que hay hoy lo fija
-    `test_disponible_ahora_mueve_el_aviso_pero_no_el_feed`."""
+    1. `latitude`/`longitude` en la query: un punto de búsqueda. Lo manda la
+       búsqueda del asistente ("turnos en Palermo") con el centro de la zona
+       que la persona escribió. NO es para la posición del dispositivo
+       ("Estoy acá", el GPS del mapa): ésa no sale del teléfono para armar el
+       feed.
+    2. "Disponible ahora" prendido y vigente (ADR-0043): la posición que la
+       persona compartió al prenderlo. Es el mismo punto desde el que ya miden
+       el aviso «Turno cerca tuyo» y los recomendados (ADR-0014), así que el
+       aviso y el Inicio miran el mismo lugar. Al apagarlo o al vencer
+       (`WorkerProfile.available_now_position` devuelve `None`) se vuelve solo
+       al punto 3. La ciudad sigue siendo la del perfil, igual que en el
+       aviso: sólo decide por los turnos que no tienen coordenadas.
+    3. La zona del perfil del trabajador (coordenadas y ciudad).
+
+    Quien no es trabajador o no tiene perfil no tiene origen (`None`) y ve
+    todo, como siempre."""
     if latitude is not None and longitude is not None:
         return FeedOrigin(latitude=latitude, longitude=longitude)
     if profile is None:
         return None
+    live = profile.available_now_position
+    if live is not None:
+        return FeedOrigin(latitude=live[0], longitude=live[1], city=profile.city)
     return FeedOrigin(
         latitude=profile.latitude, longitude=profile.longitude, city=profile.city
     )

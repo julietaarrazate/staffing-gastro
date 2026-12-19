@@ -1,6 +1,6 @@
 import { getCurrentPosition } from "@/lib/geolocation";
 import { haversineKm } from "@/lib/map/geo";
-import type { Shift, WorkerProfile } from "@/lib/types";
+import type { AvailableNowStatus, Shift, WorkerProfile } from "@/lib/types";
 
 /**
  * "Estoy acá ahora": desde dónde se miden las distancias del feed.
@@ -58,19 +58,37 @@ export function clearStoredLocation(): void {
 }
 
 /**
- * Punto desde el que se miden las distancias: el "estoy acá" si el trabajador
- * lo pidió, y si no la zona de su perfil. `null` si no hay ninguno (perfil sin
- * coordenadas y sin ubicación tomada) — ahí no se puede ordenar por cercanía.
+ * Punto desde el que se miden las distancias. Por orden:
+ *
+ * 1. "Estoy acá", si el trabajador lo pidió en esta pestaña (no sale del
+ *    dispositivo).
+ * 2. "Disponible ahora", mientras está prendido y vigente (ADR-0043): la
+ *    posición que la persona compartió, la misma desde la que el servidor
+ *    arma su feed.
+ * 3. La zona de su perfil.
+ *
+ * `null` si no hay ninguno (perfil sin coordenadas y sin ubicación tomada):
+ * ahí no se puede ordenar por cercanía.
  */
 export function originFor(
   current: CurrentLocation | null,
-  profile: Pick<WorkerProfile, "latitude" | "longitude"> | null
+  profile: Pick<WorkerProfile, "latitude" | "longitude"> | null,
+  availableNow: [number, number] | null = null
 ): [number, number] | null {
   if (current) return [current.latitude, current.longitude];
+  if (availableNow) return availableNow;
   if (profile?.latitude != null && profile?.longitude != null) {
     return [profile.latitude, profile.longitude];
   }
   return null;
+}
+
+/** La posición de "Disponible ahora" si está vigente y el servidor la mandó. */
+export function availableNowOrigin(
+  status: Pick<AvailableNowStatus, "active" | "latitude" | "longitude"> | null
+): [number, number] | null {
+  if (!status?.active || status.latitude == null || status.longitude == null) return null;
+  return [status.latitude, status.longitude];
 }
 
 /**
@@ -113,7 +131,8 @@ export const NEARBY_RADIUS_KM = 40;
  * Deja sólo los turnos que están cerca del origen. «Cerca tuyo» no puede
  * mostrar un turno de otra provincia.
  *
- * El servidor ya devuelve el feed acotado a la zona del perfil. Este corte es
+ * El servidor ya devuelve el feed acotado a la zona del perfil (o a la
+ * posición de "Disponible ahora" mientras está vigente). Este corte es
  * el del lado de la pantalla, que es la única que sabe desde dónde se está
  * midiendo: si el trabajador tocó "Estoy acá" (Inicio) o está en el Mapa, el
  * origen es ese punto (que no sale del dispositivo) y no la zona del perfil.

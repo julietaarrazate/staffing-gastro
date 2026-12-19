@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Shift } from "@/lib/types";
-import { NEARBY_RADIUS_KM, nearbyOnly, sortByDistance } from "./current-location";
+import { availableNowOrigin, NEARBY_RADIUS_KM, nearbyOnly, originFor, sortByDistance } from "./current-location";
 
 const ORIGIN: [number, number] = [-34.5875, -58.4257]; // Palermo
 
@@ -86,5 +86,39 @@ describe("nearbyOnly", () => {
     const a = shift("a", true, ...northOf(8));
 
     expect(nearbyOnly([b, a], ORIGIN).map((s) => s.id)).toEqual(["b", "a"]);
+  });
+});
+
+describe("originFor (ADR-0043)", () => {
+  const PERFIL = { latitude: -34.5875, longitude: -58.4257 }; // Palermo
+  const CHACARITA: [number, number] = [-34.5885, -58.4545];
+  const ACA = { latitude: -34.6, longitude: -58.38, takenAt: 0 };
+
+  it("sin nada más, mide desde la zona del perfil", () => {
+    expect(originFor(null, PERFIL)).toEqual([PERFIL.latitude, PERFIL.longitude]);
+  });
+
+  it("con «Disponible ahora» vigente mide desde esa posición, no desde el perfil", () => {
+    expect(originFor(null, PERFIL, CHACARITA)).toEqual(CHACARITA);
+  });
+
+  it("«Estoy acá» manda sobre las otras dos", () => {
+    expect(originFor(ACA, PERFIL, CHACARITA)).toEqual([ACA.latitude, ACA.longitude]);
+  });
+
+  it("sin ninguna de las tres no hay origen", () => {
+    expect(originFor(null, { latitude: null, longitude: null })).toBeNull();
+  });
+});
+
+describe("availableNowOrigin", () => {
+  it("da la posición sólo mientras está prendido", () => {
+    expect(availableNowOrigin({ active: true, latitude: -34.6, longitude: -58.45 })).toEqual([-34.6, -58.45]);
+    expect(availableNowOrigin({ active: false, latitude: -34.6, longitude: -58.45 })).toBeNull();
+  });
+
+  it("sin posición (respuesta de un servidor anterior) no inventa un origen", () => {
+    expect(availableNowOrigin({ active: true })).toBeNull();
+    expect(availableNowOrigin(null)).toBeNull();
   });
 });

@@ -3,7 +3,8 @@
 /**
  * Control de "Disponible ahora" (ADR-0014): el trabajador comparte dónde
  * está buscando en este momento, para que la distancia que ve el comercio
- * (mapa y postulaciones) no dependa de su domicilio.
+ * (mapa y postulaciones) no dependa de su domicilio, y para que su Inicio y
+ * su Mapa le muestren los turnos de ese lugar (ADR-0043).
  *
  * Mismo criterio explícito y reversible que `EnRouteToggle` ("va en
  * camino"): el texto dice qué se comparte y hasta cuándo, nunca "compartir
@@ -16,6 +17,18 @@ import { MapPinIcon } from "@/components/icons";
 import { Button, ErrorBanner } from "@/components/ui";
 import { formatShiftTime } from "@/lib/datetime";
 import { useAvailableNow } from "@/lib/use-available-now";
+
+/** Qué se comparte, para qué y hasta cuándo (ADR-0014 y ADR-0043): la misma
+ * posición sirve para que la persona vea los turnos de donde está y para que
+ * los comercios de la zona la vean cerca. */
+const TEXTO_APAGADO =
+  "Compartís tu posición UNA vez (no un seguimiento): ves los turnos cerca de donde estás y los comercios de la zona te ven a la distancia real, no a la de tu domicilio. Se apaga solo a las 4 horas, o cuando quieras.";
+
+function textoPrendido(until: string | null): string {
+  return `Hasta las ${
+    until ? formatShiftTime(until) : ""
+  }, o hasta que lo apagués, ves los turnos cerca de donde estás y los comercios de la zona te ven a la distancia real. Es una sola posición, no un seguimiento.`;
+}
 
 export default function AvailableNowToggle({
   token,
@@ -42,10 +55,8 @@ export default function AvailableNowToggle({
         </div>
         <p className="text-caption text-ink-soft">
           {active
-            ? `El comercio ve la distancia real hasta las ${
-                until ? formatShiftTime(until) : ""
-              }, o hasta que lo apagués. Es una sola posición, no un seguimiento.`
-            : "Compartís tu posición UNA vez (no un seguimiento) para que la distancia que ve el comercio sea la real, no la de tu domicilio. Se apaga solo en unas horas, o cuando quieras."}
+            ? textoPrendido(until)
+            : TEXTO_APAGADO}
         </p>
 
         {error && (
@@ -95,10 +106,8 @@ export default function AvailableNowToggle({
           </p>
           <p className="mt-0.5 text-xs text-ink-soft">
             {active
-              ? `El comercio ve la distancia real hasta las ${
-                  until ? formatShiftTime(until) : ""
-                }, o hasta que lo apagués. Es una sola posición, no un seguimiento.`
-              : "Compartís tu posición UNA vez (no un seguimiento) para que la distancia que ve el comercio sea la real, no la de tu domicilio. Se apaga solo en unas horas, o cuando quieras."}
+              ? textoPrendido(until)
+              : TEXTO_APAGADO}
           </p>
         </div>
       </div>
