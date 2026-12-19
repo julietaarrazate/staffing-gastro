@@ -4,12 +4,14 @@ nunca pega a la red real) + integración del endpoint HTTP.
 """
 
 import json
+from datetime import timedelta
 
 import pytest
 from httpx import AsyncClient
 
 from app.core.config import settings
 from app.core.gemini import GeminiNotConfiguredError, GeminiRequestError, parse_shift_text
+from app.core.tz import now_art
 from tests.conftest import auth_headers
 
 
@@ -61,10 +63,13 @@ class _FakeAsyncClient:
 
 
 def _gemini_json(**overrides) -> str:
+    # Mañana, relativo al día en que corre la prueba: una fecha del modelo
+    # fuera de [ayer, hoy + 366 días] se descarta (revisión 2026-12-19).
+    manana = now_art().date() + timedelta(days=1)
     data = {
         "position": "mozo",
-        "start_at": "2026-08-15T20:00:00-03:00",
-        "end_at": "2026-08-16T02:00:00-03:00",
+        "start_at": f"{manana.isoformat()}T20:00:00-03:00",
+        "end_at": f"{(manana + timedelta(days=1)).isoformat()}T02:00:00-03:00",
         "pay_amount": 45000,
         "urgent": False,
         "meal": False,

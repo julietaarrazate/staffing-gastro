@@ -8,11 +8,15 @@ import { useRequireAuth } from "@/lib/use-require-auth";
 import { getErrorMessage } from "@/lib/errors";
 import { useIdempotencyKeys } from "@/lib/idempotency";
 import { EventResult, SKILL_LABELS, WORKER_SKILLS, WorkerSkill } from "@/lib/types";
-import { argentinaISOToLocalInput, formatShiftDayLong, formatShiftTime, localInputToArgentinaISO } from "@/lib/datetime";
+import { argentinaDateOf, argentinaISOToLocalInput, formatShiftDayLong, formatShiftTime, localInputToArgentinaISO } from "@/lib/datetime";
 import { AI_EVENT_DRAFT_STORAGE_KEY, AssistantEventDraft } from "@/lib/use-ai-assistant";
 import LocationPicker, { LocationSelection } from "@/components/LocationPicker";
 import { useCompanyPlace } from "@/lib/company-place";
 import ShiftDayHint from "@/components/ShiftDayHint";
+import PreChequeoAsistente, {
+  ConfirmarPublicacion,
+  type RenglonChequeo,
+} from "@/components/PreChequeoAsistente";
 import { resolverHorario } from "@/lib/turno-horario";
 import { Button, PesosInput, TextField, Toggle, useToast } from "@/components/ui";
 import { pesosDesdeApi } from "@/lib/pesos";
@@ -27,11 +31,29 @@ interface RoleRow {
   position: WorkerSkill;
   count: string;
   payAmount: string;
+  /** Horario propio del puesto («los bartenders desde las 18»). Apagado, usa
+   *  el del evento. */
+  propio: boolean;
+  startAt: string;
+  endAt: string;
 }
 
-function newRole(overrides?: Partial<Pick<RoleRow, "position" | "count" | "payAmount">>): RoleRow {
-  return { key: crypto.randomUUID(), position: "mozo", count: "1", payAmount: "", ...overrides };
+function newRole(overrides?: Partial<Omit<RoleRow, "key">>): RoleRow {
+  return {
+    key: crypto.randomUUID(),
+    position: "mozo",
+    count: "1",
+    payAmount: "",
+    propio: false,
+    startAt: "",
+    endAt: "",
+    ...overrides,
+  };
 }
+
+const mismoInstante = (a: string | null | undefined, b: string | null | undefined) =>
+  !!a && !!b && new Date(a).getTime() === new Date(b).getTime();
+const mayuscula = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice(1);
 
 /**
  * Publicar para un evento (catering, boda, etc. que necesita varios roles a
@@ -78,6 +100,14 @@ function NewEventForm() {
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<EventResult | null>(null);
   const { keyFor, clear: clearIdempotencyKey } = useIdempotencyKeys();
+  // Chequeo previo y doble confirmación (2026-12-19): si el evento lo cargó
+  // el asistente, primero se ve el resumen con lo que supuso; «Editar» abre
+  // el formulario y «Volver al chequeo» regresa. No se publica sin «Está
+  // todo bien» y sin la confirmación final.
+  const [chequeo, setChequeo] = useState<{ supuestos: string[] } | null>(null);
+  const [vista, setVista] = useState<"chequeo" | "formulario">("formulario");
+  const [confirmado, setConfirmado] = useState(false);
+  const [confirmando, setConfirmando] = useState(false);
 
   // Handoff del asistente (AIAssistantBar): ya clasificó el pedido
   // como "crear_evento" y parseó los roles con IA en otra pantalla — lo
@@ -94,22 +124,41 @@ function NewEventForm() {
       const draft = JSON.parse(raw) as AssistantEventDraft;
       if (draft.event_positions.length > 0) {
         setRoles(
-          draft.event_positions.map((role) =>
-            newRole({
+          draft.event_positions.map((role) => {
+            // El horario y el pago del rol cuando vienen; si no, los del evento.
+            const propio =
+              !!role.start_at &&
+              !!role.end_at &&
+              !(mismoInstante(role.start_at, draft.start_at) && mismoInstante(role.end_at, draft.end_at));
+            return newRole({
               position: role.position as WorkerSkill,
               count: String(role.quantity),
-              payAmount: pesosDesdeApi(draft.pay_amount),
-            })
-          )
+              payAmount: pesosDesdeApi(role.pay_amount ?? draft.pay_amount),
+              propio,
+              startAt: propio && role.start_at ? argentinaISOToLocalInput(role.start_at) : "",
+              endAt: propio && role.end_at ? argentinaISOToLocalInput(role.end_at) : "",
+            });
+          })
         );
       }
+      // Lo que supuso: lo del evento y, con el puesto adelante, lo propio de un rol.
+      const supuestos = [...(draft.assumptions ?? [])];
+      for (const role of draft.event_positions) {
+        for (const nota of role.assumptions ?? []) {
+          if ((draft.assumptions ?? []).includes(nota)) continue;
+          const conPuesto = `${SKILL_LABELS[role.position as WorkerSkill] ?? role.position}: ${nota}`;
+          if (!supuestos.includes(conPuesto)) supuestos.push(conPuesto);
+        }
+      }
+      setChequeo({ supuestos });
+      setVista("chequeo");
       if (draft.start_at) setStartAt(argentinaISOToLocalInput(draft.start_at));
       if (draft.end_at) setEndAt(argentinaISOToLocalInput(draft.end_at));
       if (draft.dress_code) setDressCode(draft.dress_code);
       setUrgent(draft.urgent);
       setTips(draft.tips);
       setMeal(draft.meal);
-      toast("Completamos lo que pudimos — revisá cada rol antes de publicar");
+      toast("Cargamos tu pedido — revisalo antes de publicar");
     } catch {
       // Draft corrupto/inesperado: no rompe el formulario, se completa a mano.
     }
@@ -140,11 +189,19 @@ function NewEventForm() {
   // evento es un turno, así que el inicio no puede haber pasado y la jornada
   // dura de 1 a 16 horas; «de 21:00 a 02:00» termina al día siguiente.
   const horario = resolverHorario(startAt, endAt);
+  const horarioDe = (r: RoleRow) => (r.propio ? resolverHorario(r.startAt, r.endAt) : null);
+  const horariosPropiosBien = roles.every((r) => horarioDe(r)?.valido ?? true);
   const canSubmit =
     name.trim() !== "" &&
     horario.valido &&
     hasPlace &&
+    horariosPropiosBien &&
     roles.every((r) => Number(r.count) >= 1 && Number(r.payAmount) > 0);
+
+  // Cualquier dato que cambie después de «Está todo bien» pide confirmarlo de nuevo.
+  useEffect(() => {
+    setConfirmado(false);
+  }, [name, startAt, endAt, roles, dressCode, urgent, tips, meal, pickedPlace, changingPlace]);
 
   // Por qué «Publicar evento» está gris, en una línea sobre el botón (G14).
   const motivoBloqueo =
@@ -162,7 +219,9 @@ function NewEventForm() {
                 ? "Cada puesto necesita al menos una persona para publicar."
                 : !roles.every((r) => Number(r.payAmount) > 0)
                   ? "Escribí cuánto se paga en cada puesto para publicar."
-                  : null;
+                  : !horariosPropiosBien
+                    ? "Corregí el horario propio de un puesto para publicar."
+                    : null;
 
   async function submit() {
     if (!token || !canSubmit) return;
@@ -185,11 +244,20 @@ function NewEventForm() {
           urgent,
           tips,
           meal,
-          roles: roles.map((r) => ({
-            position: r.position,
-            count: Number(r.count),
-            pay_amount: r.payAmount,
-          })),
+          roles: roles.map((r) => {
+            const propio = horarioDe(r);
+            return {
+              position: r.position,
+              count: Number(r.count),
+              pay_amount: r.payAmount,
+              ...(propio
+                ? {
+                    start_at: localInputToArgentinaISO(r.startAt),
+                    end_at: localInputToArgentinaISO(propio.fin),
+                  }
+                : {}),
+            };
+          }),
         },
         token,
         undefined,
@@ -201,8 +269,142 @@ function NewEventForm() {
       toast(err instanceof ApiError ? err.message : getErrorMessage(err, "No se pudo publicar el evento"), "error");
     } finally {
       setSubmitting(false);
+      setConfirmando(false);
     }
   }
+
+  // --- Chequeo previo (sólo si el evento lo cargó el asistente) ---
+  const enChequeo = chequeo !== null && vista === "chequeo";
+  function editar(id: string) {
+    setVista("formulario");
+    // El formulario se muestra en el próximo dibujo: recién ahí se puede ir al campo.
+    setTimeout(() => {
+      const destino = document.getElementById(id);
+      destino?.scrollIntoView({ block: "center" });
+      destino?.querySelector<HTMLElement>("input, select")?.focus({ preventScroll: true });
+    }, 60);
+  }
+  function volverAlChequeo() {
+    setVista("chequeo");
+    window.scrollTo(0, 0);
+  }
+  const inicioIso = horario.valido ? localInputToArgentinaISO(startAt) : null;
+  const finIso = horario.valido ? localInputToArgentinaISO(horario.fin) : null;
+  const tramo = (desde: string, hasta: string) =>
+    `${formatShiftTime(localInputToArgentinaISO(desde))} → ${formatShiftTime(localInputToArgentinaISO(hasta))}`;
+  const extras = [
+    tips ? "Con propinas" : "Sin propinas",
+    meal ? "Comida del personal" : null,
+    urgent ? "Urgente" : null,
+    dressCode.trim() ? `Dress code: ${dressCode.trim()}` : null,
+  ].filter((e): e is string => e !== null);
+  const faltan = [
+    name.trim() === "" ? "El nombre del evento" : null,
+    horario.valido
+      ? null
+      : startAt === ""
+        ? "Cuándo empieza"
+        : endAt === ""
+          ? "Cuándo termina"
+          : "Un horario válido",
+    hasPlace ? null : "La zona",
+    ...roles.flatMap((r) => [
+      Number(r.count) >= 1 ? null : `La cantidad de ${SKILL_LABELS[r.position]}`,
+      Number(r.payAmount) > 0 ? null : `El pago de ${SKILL_LABELS[r.position]}`,
+      (horarioDe(r)?.valido ?? true) ? null : `Un horario válido para ${SKILL_LABELS[r.position]}`,
+    ]),
+  ].filter((f): f is string => f !== null);
+  const renglonesChequeo: RenglonChequeo[] = [
+    { clave: "nombre", etiqueta: "Nombre", valor: name.trim() || null, onEditar: () => editar("evento-nombre") },
+    {
+      clave: "dia",
+      etiqueta: "Día",
+      valor: inicioIso ? mayuscula(formatShiftDayLong(inicioIso)) : null,
+      detalle: !horario.valido ? (horario.errorInicio ?? horario.errorFin ?? null) : null,
+      onEditar: () => editar("evento-horario"),
+    },
+    {
+      clave: "desde",
+      etiqueta: "Desde",
+      valor: inicioIso ? formatShiftTime(inicioIso) : null,
+      onEditar: () => editar("evento-horario"),
+    },
+    {
+      clave: "hasta",
+      etiqueta: "Hasta",
+      valor: finIso
+        ? `${formatShiftTime(finIso)}${inicioIso && argentinaDateOf(finIso) !== argentinaDateOf(inicioIso) ? " del día siguiente" : ""}`
+        : null,
+      onEditar: () => editar("evento-horario"),
+    },
+    ...roles.map((r): RenglonChequeo => {
+      const propio = horarioDe(r);
+      return {
+        clave: r.key,
+        etiqueta: "Puesto",
+        valor: `${Number(r.count) || 0} × ${SKILL_LABELS[r.position]}`,
+        detalle: [
+          propio
+            ? propio.valido
+              ? `Horario propio: ${tramo(r.startAt, propio.fin)}`
+              : "Horario propio: falta corregirlo"
+            : "Horario del evento",
+          Number(r.payAmount) > 0 ? `${formatArs(Number(r.payAmount))} c/u` : "Falta el pago",
+        ].join(" · "),
+        onEditar: () => editar(`rol-${r.key}`),
+      };
+    }),
+    { clave: "extras", etiqueta: "Extras", valor: extras.join(" · "), onEditar: () => editar("evento-extras") },
+    {
+      clave: "donde",
+      etiqueta: "Dónde",
+      valor: hasPlace ? (usingCompanyPlace && companyPlace ? companyPlace.label : city) : null,
+      onEditar: () => editar("evento-zona"),
+    },
+  ];
+  const resumenEnUnaLinea = [
+    name.trim(),
+    plural(totalRequested, "persona", "personas"),
+    inicioIso && finIso
+      ? `${formatShiftDayLong(inicioIso)}, ${formatShiftTime(inicioIso)} → ${formatShiftTime(finIso)}`
+      : null,
+    totalPagar > 0 ? `${formatArs(totalPagar)} en pagos` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const puedePublicar = canSubmit && (chequeo === null || confirmado);
+  const motivoPie = chequeo === null
+    ? motivoBloqueo
+    : faltan.length > 0
+      ? "Completá lo que falta para publicar."
+      : !confirmado
+        ? "Marcá «Está todo bien» para publicar."
+        : null;
+  // El botón del pie: con chequeo previo, en el formulario vuelve al chequeo
+  // y en el chequeo pide la confirmación final.
+  const botonPie = (compu: boolean) =>
+    chequeo !== null && !enChequeo ? (
+      <Button
+        fullWidth={!compu}
+        size="lg"
+        className={compu ? "boton-compu boton-compu-ambar min-w-[220px]" : undefined}
+        onClick={volverAlChequeo}
+      >
+        Volver al chequeo
+      </Button>
+    ) : (
+      <Button
+        fullWidth={!compu}
+        size="lg"
+        className={compu ? "boton-compu boton-compu-ambar min-w-[220px]" : undefined}
+        disabled={!puedePublicar}
+        loading={submitting && !confirmando}
+        onClick={chequeo !== null ? () => setConfirmando(true) : submit}
+      >
+        Publicar evento
+      </Button>
+    );
+  const motivoVisible = chequeo !== null && !enChequeo ? null : !puedePublicar ? motivoPie : null;
 
   if (result) {
     const missing = result.requested - result.shifts.length;
@@ -262,12 +464,33 @@ function NewEventForm() {
       <div data-testid="publicar-formulario" className="flex flex-1 flex-col md:max-w-[640px] lg:col-span-8 lg:max-w-none">
       {/* Desde `lg` la caja da el aire de la sombra de las tarjetas (como en «Publicar turno»). */}
       <div className="flex-1 space-y-5 pb-4 lg:-ml-6 lg:-mr-5 lg:-mt-5 lg:pl-6 lg:pr-5 lg:pb-10 lg:pt-5">
+      {enChequeo && chequeo && (
+        <div className="tarjeta-compu">
+          <PreChequeoAsistente
+            renglones={renglonesChequeo}
+            supuestos={chequeo.supuestos}
+            faltan={faltan}
+            confirmado={confirmado}
+            onConfirmar={setConfirmado}
+          />
+          {esCompu && (
+            <div className="pie-compu">
+              <p className="pie-compu-texto">
+                {motivoVisible && <span data-testid="motivo-publicar">{motivoVisible}</span>}
+              </p>
+              {botonPie(true)}
+            </div>
+          )}
+        </div>
+      )}
+      <div className={enChequeo ? "hidden" : "space-y-5"}>
       <div className="tarjeta-compu space-y-5">
         {esCompu && (
           <div className="tarjeta-compu-cabeza">
             <h2 className="tarjeta-compu-titulo">Datos del evento</h2>
           </div>
         )}
+        <div id="evento-nombre">
         <TextField
           label="Nombre del evento"
           value={name}
@@ -275,13 +498,14 @@ function NewEventForm() {
           placeholder="Ej: Boda Martínez"
           maxLength={LIMITES.nombreEvento}
         />
+        </div>
 
         {/* Mismo eco que en /shifts/new (ShiftDayHint): el input nativo
             devuelve el día en números y en el locale del dispositivo — a
             veces dd/mm, a veces mm/dd —, y nadie piensa "el 19", piensa
             "el sábado a la noche". Ver el comentario completo en el
             componente. */}
-        <div className="flex flex-col gap-4 lg:flex-row lg:gap-3">
+        <div id="evento-horario" className="flex flex-col gap-4 lg:flex-row lg:gap-3">
           <label className="flex flex-1 flex-col gap-1.5">
             <span className="text-sm font-semibold text-ink">Inicio</span>
             <input
@@ -319,7 +543,7 @@ function NewEventForm() {
           </label>
         </div>
 
-        <div>
+        <div id="evento-zona">
           {!placeLoaded ? (
             // Reserva el lugar de la tarjeta del local para que lo de abajo no
             // salte cuando llega el perfil.
@@ -379,7 +603,7 @@ function NewEventForm() {
           maxLength={LIMITES.codigoVestimenta}
         />
 
-        <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:gap-x-6 lg:gap-y-3">
+        <div id="evento-extras" className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:gap-x-6 lg:gap-y-3">
           <Toggle label="Acepta propinas" checked={tips} onChange={setTips} />
           <Toggle label="Incluye comida del personal" checked={meal} onChange={setMeal} icon={<UtensilsIcon size={16} className="text-ink-soft" />} />
           <Toggle
@@ -402,7 +626,7 @@ function NewEventForm() {
           </div>
           <div className="mt-2 space-y-3 lg:mt-0">
             {roles.map((role) => (
-              <div key={role.key} className="tarjeta-suave p-3">
+              <div key={role.key} id={`rol-${role.key}`} className="tarjeta-suave p-3">
                 <div className="flex items-center gap-2">
                   <select
                     value={role.position}
@@ -455,6 +679,21 @@ function NewEventForm() {
                     />
                   </label>
                 </div>
+                {role.propio ? (
+                  <HorarioPropio
+                    role={role}
+                    onChange={(patch) => updateRole(role.key, patch)}
+                    onQuitar={() => updateRole(role.key, { propio: false, startAt: "", endAt: "" })}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => updateRole(role.key, { propio: true, startAt, endAt })}
+                    className="mt-1 flex min-h-11 items-center text-sm font-semibold text-primary-text underline"
+                  >
+                    Otro horario para este puesto
+                  </button>
+                )}
               </div>
             ))}
           </div>
@@ -476,32 +715,23 @@ function NewEventForm() {
         {esCompu && (
           <div className="pie-compu">
             <p className="pie-compu-texto">
-              {!canSubmit && motivoBloqueo && <span data-testid="motivo-publicar">{motivoBloqueo}</span>}
+              {motivoVisible && <span data-testid="motivo-publicar">{motivoVisible}</span>}
             </p>
-            <Button
-              size="lg"
-              className="boton-compu boton-compu-ambar min-w-[220px]"
-              disabled={!canSubmit}
-              loading={submitting}
-              onClick={submit}
-            >
-              Publicar evento
-            </Button>
+            {botonPie(true)}
           </div>
         )}
+      </div>
       </div>
       </div>
 
       {!esCompu && (
         <>
-          {!canSubmit && motivoBloqueo && (
+          {motivoVisible && (
             <p className="mb-2 text-center text-sm text-ink-soft" data-testid="motivo-publicar">
-              {motivoBloqueo}
+              {motivoVisible}
             </p>
           )}
-          <Button fullWidth size="lg" disabled={!canSubmit} loading={submitting} onClick={submit}>
-            Publicar evento
-          </Button>
+          {botonPie(false)}
         </>
       )}
       </div>
@@ -543,6 +773,7 @@ function NewEventForm() {
                 </dt>
                 <dd data-falta={Number(r.payAmount) > 0 ? undefined : ""}>
                   {Number(r.payAmount) > 0 ? `${formatArs(Number(r.payAmount))} c/u` : "Sin pago"}
+                  {r.propio && horarioDe(r)?.valido && ` · ${tramo(r.startAt, horarioDe(r)!.fin)}`}
                 </dd>
               </div>
             ))}
@@ -565,6 +796,76 @@ function NewEventForm() {
       </aside>
       </div>
       </div>
+
+      <ConfirmarPublicacion
+        open={confirmando}
+        titulo="¿Publicamos este evento?"
+        resumen={resumenEnUnaLinea}
+        publicando={submitting}
+        onPublicar={submit}
+        onClose={() => {
+          if (!submitting) setConfirmando(false);
+        }}
+      />
+    </div>
+  );
+}
+
+/** Horario propio de un puesto del evento: mismas reglas que el del evento
+ * (inicio no pasado, 1 a 16 horas, «de 21 a 02» termina al día siguiente). */
+function HorarioPropio({
+  role,
+  onChange,
+  onQuitar,
+}: {
+  role: RoleRow;
+  onChange: (patch: Partial<RoleRow>) => void;
+  onQuitar: () => void;
+}) {
+  const horario = resolverHorario(role.startAt, role.endAt);
+  return (
+    <div className="mt-3" data-testid="horario-propio">
+      <div className="flex flex-col gap-3 lg:flex-row">
+        <label className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="text-xs font-semibold text-ink-soft">Inicio de este puesto</span>
+          <input
+            type="datetime-local"
+            value={role.startAt}
+            onChange={(e) => onChange({ startAt: e.target.value })}
+            aria-invalid={horario.errorInicio ? true : undefined}
+            className="campo min-h-[44px] min-w-0 rounded-[var(--radius-input)] px-3 text-body text-ink"
+          />
+          {horario.errorInicio && (
+            <span role="alert" className="text-sm font-semibold text-danger-text">
+              {horario.errorInicio}
+            </span>
+          )}
+        </label>
+        <label className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="text-xs font-semibold text-ink-soft">Fin de este puesto</span>
+          <input
+            type="datetime-local"
+            value={role.endAt}
+            onChange={(e) => onChange({ endAt: e.target.value })}
+            aria-invalid={horario.errorFin ? true : undefined}
+            className="campo min-h-[44px] min-w-0 rounded-[var(--radius-input)] px-3 text-body text-ink"
+          />
+          {horario.errorFin ? (
+            <span role="alert" className="text-sm font-semibold text-danger-text">
+              {horario.errorFin}
+            </span>
+          ) : (
+            <ShiftDayHint value={horario.fin} alDiaSiguiente={horario.alDiaSiguiente} />
+          )}
+        </label>
+      </div>
+      <button
+        type="button"
+        onClick={onQuitar}
+        className="mt-1 flex min-h-11 items-center text-sm font-semibold text-primary-text underline"
+      >
+        Usar el horario del evento
+      </button>
     </div>
   );
 }

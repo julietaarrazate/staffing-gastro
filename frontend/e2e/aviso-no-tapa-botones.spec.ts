@@ -168,7 +168,10 @@ for (const vp of VIEWPORTS) {
       await expect(publicar).toBeVisible();
       expect(publicados).toBe(0);
 
-      // Un toque en «Publicar turno» publica.
+      // Lo cargó la IA: primero «Está todo bien» (chequeo previo, 2026-12-19).
+      await page.getByRole("switch", { name: "Está todo bien" }).click();
+
+      // «Publicar turno» y la confirmación final publican.
       const alta = page.waitForRequest(
         (req) =>
           req.method() === "POST" &&
@@ -184,6 +187,8 @@ for (const vp of VIEWPORTS) {
         { timeout: 5000 },
       );
       await publicar.click();
+      expect(publicados).toBe(0);
+      await page.getByRole("button", { name: "Sí, publicar" }).click();
       await alta;
       await publish;
       expect(publicados).toBe(1);

@@ -4,9 +4,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
+import { formatShiftDayLong } from "@/lib/datetime";
 import { getErrorMessage } from "@/lib/errors";
 import { PROVINCES, type Locality } from "@/lib/locations";
 import { SKILL_LABELS, WorkerAssistantQueryResponse } from "@/lib/types";
+import { useAssistantQuota } from "@/lib/use-assistant-quota";
 import { useVoiceDictation } from "@/lib/use-voice-dictation";
 import type { AssistantHistoryEntry, InlineResult } from "@/lib/use-ai-assistant";
 
@@ -42,6 +44,8 @@ function buildFeedSearchUrl(result: WorkerAssistantQueryResponse): string {
   }
   if (result.radius_km != null) params.set("radiusKm", String(result.radius_km));
   if (result.date_filter === "hoy") params.set("today", "1");
+  // Un día puntual ("estoy libre el sábado"): la fecha ya viene resuelta del servidor.
+  if (result.date_filter === "fecha" && result.date) params.set("date", result.date);
   return `/feed?${params.toString()}`;
 }
 
@@ -59,6 +63,9 @@ function describeSearch(result: WorkerAssistantQueryResponse): string {
   if (result.zone_name) parts.push(`en ${result.zone_name}`);
   if (result.radius_km != null) parts.push(`a menos de ${result.radius_km} km`);
   if (result.date_filter === "hoy") parts.push("para hoy");
+  if (result.date_filter === "fecha" && result.date) {
+    parts.push(`para el ${formatShiftDayLong(`${result.date}T12:00:00-03:00`)}`);
+  }
   return `Buscando ${parts.join(" ")}.`;
 }
 
@@ -81,6 +88,7 @@ export function useWorkerAIAssistant() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [history, setHistory] = useState<AssistantHistoryEntry[]>([]);
+  const { remainingToday, actualizar: actualizarCupo } = useAssistantQuota(token, "/assistant/worker-quota");
   const { listening, supported: speechSupported, toggle: toggleDictation } = useVoiceDictation(
     (transcript) => setText((prev) => (prev ? `${prev} ${transcript}` : transcript).slice(0, 500))
   );
@@ -92,7 +100,7 @@ export function useWorkerAIAssistant() {
 
   async function handleSubmit() {
     const question = text.trim();
-    if (!token || !question) return;
+    if (!token || !question || remainingToday === 0) return;
     setError(null);
     setLoading(true);
     try {
@@ -101,6 +109,7 @@ export function useWorkerAIAssistant() {
         { text: question },
         token
       );
+      actualizarCupo(result.remaining_today);
       if (result.intent === "buscar_turnos") {
         showInline(question, {
           message: describeSearch(result),
@@ -125,6 +134,7 @@ export function useWorkerAIAssistant() {
     loading,
     error,
     history,
+    remainingToday,
     listening,
     speechSupported,
     toggleDictation,

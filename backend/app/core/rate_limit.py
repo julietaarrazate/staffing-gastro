@@ -105,6 +105,11 @@ class RateLimiter:
             return False
         return len(self._recent(key)) >= self.max_attempts
 
+    def remaining(self, key: str) -> int:
+        """Consulta sin sumar: cuántos intentos le quedan a `key` en la
+        ventana (para mostrar «te quedan N consultas hoy»)."""
+        return max(0, self.max_attempts - len(self._recent(key)))
+
     def record(self, key: str) -> None:
         """Suma un intento contra `key` sin chequear el límite."""
         if not settings.rate_limit_enabled:
