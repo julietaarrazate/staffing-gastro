@@ -28,6 +28,14 @@ from app.modules.chat.domain.exceptions import (
     ConversationClosedError,
     ConversationNotFoundError,
     EmptyMessageError,
+    MessageNotAllowedError,
+)
+from app.modules.chat.domain.content_policy import (
+    MAX_MESSAGE_LENGTH,
+    MOTIVO_CONTACTO,
+    MOTIVO_CONTENIDO,
+    MOTIVO_LARGO,
+    MOTIVO_LINK,
 )
 from app.modules.identity.api.dependencies import (
     get_current_session,
@@ -55,6 +63,18 @@ CONVERSATION_CLOSED_DETAIL = {
         "Esta conversación está cerrada. Si necesitás algo de este turno, "
         "escribinos por Soporte."
     ),
+}
+
+# Qué se le dice a la persona cuando su mensaje no sale (422, con el motivo
+# estable en `code`). Tono simple: no se explica cómo se detecta.
+MENSAJES_BLOQUEO = {
+    MOTIVO_LINK: "En este chat no se pueden mandar links.",
+    MOTIVO_CONTACTO: (
+        "Los teléfonos y otros contactos se pueden compartir recién cuando "
+        "el turno esté confirmado."
+    ),
+    MOTIVO_CONTENIDO: "Ese mensaje no se puede enviar. Este chat es sólo para coordinar el turno.",
+    MOTIVO_LARGO: f"El mensaje es muy largo: el máximo es de {MAX_MESSAGE_LENGTH} caracteres.",
 }
 
 _send_message_rate_limit = RateLimiter(
@@ -129,6 +149,14 @@ async def send_message(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=CONVERSATION_CLOSED_DETAIL,
+        ) from exc
+    except MessageNotAllowedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={
+                "code": f"chat_{exc.motivo}",
+                "message": MENSAJES_BLOQUEO.get(exc.motivo, MENSAJES_BLOQUEO[MOTIVO_CONTENIDO]),
+            },
         ) from exc
     except EmptyMessageError as exc:
         raise HTTPException(

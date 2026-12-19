@@ -16,6 +16,7 @@ from app.core.gemini import (
     GeminiRequestError,
     GeminiUnavailableError,
     interpret_assistant_query,
+    texto_sin_contenido,
     interpret_worker_shift_query,
 )
 from app.core.rate_limit import RateLimiter
@@ -36,6 +37,16 @@ from app.modules.verification.api.dependencies import get_verification_service
 from app.modules.verification.application.services import VerificationService
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
+
+# Texto FIJO cuando el pedido no es de Oído (o pide algo que el asistente no
+# hace): no lo redacta el modelo, así no hay forma de hacerlo decir otra cosa.
+FUERA_DE_TEMA_COMERCIO = (
+    "Sólo puedo ayudarte con cosas de Oído: publicar turnos, buscar personal, "
+    "ver tus postulantes y cómo usar la app."
+)
+FUERA_DE_TEMA_TRABAJADOR = (
+    "Sólo puedo ayudarte con cosas de Oído: buscar turnos, tu perfil y cómo usar la app."
+)
 
 ServiceDep = Annotated[AssistantService, Depends(get_assistant_service)]
 # Sólo el comercio (dueño de sus turnos/postulantes) usa el asistente; ya
@@ -95,6 +106,12 @@ async def query(
     # pedido, horario típico, pago típico) en vez de dejarlos siempre en
     # null. `None` si no hay suficiente historial — Gemini ignora el bloque
     # de contexto cuando no se lo mandamos.
+    # Vacío o sólo símbolos: se contesta sin gastar una llamada a Gemini.
+    if texto_sin_contenido(payload.text):
+        return AssistantQueryResponse(
+            intent="desconocido",
+            message="No entendí bien qué necesitás. ¿Podés reformularlo?",
+        )
     company_context = await service.build_context_summary(company_id)
     try:
         result = await interpret_assistant_query(payload.text, company_context)
@@ -135,6 +152,11 @@ async def worker_query(
 ) -> WorkerQueryResponse:
     _worker_query_rate_limit.check(per_account_quota_key(current_user, request))
     _worker_query_daily_limit.check(per_account_quota_key(current_user, request))
+    if texto_sin_contenido(payload.text):
+        return WorkerQueryResponse(
+            intent="desconocido",
+            message="No entendí bien qué turno buscás. ¿Podés reformularlo?",
+        )
     try:
         result = await interpret_worker_shift_query(payload.text)
     except GeminiNotConfiguredError as exc:
@@ -157,6 +179,8 @@ async def worker_query(
     # arriba): `AssistantQueryLogEntry` está atado a `company_id` (no
     # nullable) — sumarle una señal del trabajador es una migración de
     # esquema aparte, no algo para colar en esta PR.
+    if result.intent == "fuera_de_tema":
+        return WorkerQueryResponse(intent="fuera_de_tema", message=FUERA_DE_TEMA_TRABAJADOR)
     if result.intent != "buscar_turnos":
         return WorkerQueryResponse(
             intent="desconocido",
@@ -178,6 +202,9 @@ async def _resolve(
     service: AssistantService,
     verification: VerificationService,
 ) -> AssistantQueryResponse:
+    if result.intent == "fuera_de_tema":
+        return AssistantQueryResponse(intent="fuera_de_tema", message=FUERA_DE_TEMA_COMERCIO)
+
     if result.intent == "crear_turno":
         return AssistantQueryResponse(
             intent=result.intent,

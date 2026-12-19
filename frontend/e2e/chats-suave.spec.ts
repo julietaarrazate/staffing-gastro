@@ -328,3 +328,36 @@ test("en la compu «Reportar» va sobre la hoja y sin acento", async ({ page }) 
   expect(await reportar.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
   if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/chat-reportar_1280_light.png` });
 });
+
+// Chat acotado al turno: aviso fijo arriba, y un mensaje que el servidor no deja
+// salir (422) muestra el motivo junto al campo SIN borrar lo escrito.
+for (const tema of ["light", "dark"] as const) {
+  test(`el aviso fijo se ve y un mensaje bloqueado se explica sin borrar el texto (${tema})`, async ({ page }) => {
+    await setTheme(page, tema);
+    await chats(page);
+    await page.route("**/api/v1/chats/s1/messages", (r) =>
+      r.request().method() === "POST"
+        ? r.fulfill({
+            status: 422,
+            contentType: "application/json",
+            body: JSON.stringify({ detail: { code: "chat_link", message: "En este chat no se pueden mandar links." } }),
+          })
+        : r.fulfill(json(MENSAJES))
+    );
+    await page.goto("/chats/s1");
+    await expect(page.getByText("Sí, llego 19:45.")).toBeVisible();
+    const aviso = page.getByTestId("chat-aviso");
+    await expect(aviso).toHaveText(
+      "Este chat es para coordinar el turno. No compartas datos personales ni pidas nada por fuera de Oído."
+    );
+    if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/chat-aviso_390_${tema}.png` });
+
+    const campo = page.getByPlaceholder("Escribí un mensaje...");
+    await campo.fill("mirá bit.ly/x");
+    await page.getByRole("button", { name: "Enviar" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "En este chat no se pueden mandar links." })).toBeVisible();
+    await expect(campo).toHaveValue("mirá bit.ly/x");
+    await expect(page.getByRole("button", { name: "Reintentar" })).toHaveCount(0);
+    if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/chat-bloqueado_390_${tema}.png` });
+  });
+}
