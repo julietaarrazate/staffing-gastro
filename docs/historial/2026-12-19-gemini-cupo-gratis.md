@@ -36,3 +36,13 @@ respuesta de Google es más simple y no se desfasa.
 reiniciar el backend; con una sola instancia alcanza). No se corrió `eval_asistente.py` con el
 modelo nuevo: gasta cupo y necesita el permiso de la admin; conviene medir que Flash Lite
 interprete igual de bien que el modelo anterior.
+
+## Medición y ajuste (misma tarde; pedido: Julieta)
+
+Tres corridas de «Medir el asistente» (40 casos, `gemini-3.5-flash-lite`), cada una con su «sí»:
+
+1. 36 enteros (121 de 128 campos). Falla grave: «el jueves» salió miércoles.
+2. Con calendario de 14 días y reglas de fin y pago en las instrucciones: 35 (117). El día siguió mal; más instrucciones no alcanzan.
+3. Con el día calculado en el servidor (`dia_dicho` → `gemini_horarios.dia_de_referencia`): 37 (124). El día sale bien.
+
+Las fallas que quedan varían entre corridas y dejan campos sin tomar (fin, pago, fecha de «ver postulantes»), que el asistente vuelve a preguntar. La revisión volvió conservadora la corrección: no pisa una fecha futura con el mismo nombre de día, ni la madrugada siguiente, ni cuando el modelo se contradice, y deja una nota («Entendí el jueves 24/12»). Esos arreglos quedaron cubiertos por pruebas propias y no se midieron con una cuarta corrida.
