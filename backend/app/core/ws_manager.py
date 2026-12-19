@@ -16,6 +16,9 @@ from fastapi import WebSocket, status
 # podía abrir conexiones sin límite. 8 alcanza para varias pestañas/
 # dispositivos del mismo turno o usuario sin habilitar un flood real.
 MAX_CONNECTIONS_PER_KEY = 8
+# En total por persona, sumando todos sus turnos de chat (un comercio con
+# varias pestañas abiertas).
+MAX_CHAT_CONNECTIONS_PER_USER = 12
 
 
 class ConnectionManager:
@@ -56,7 +59,7 @@ class ConnectionManager:
         # pasa el tope de conexiones de chat en total.
         if user_id is not None and (
             sum(1 for owner in self._chat_users.values() if owner == user_id)
-            >= MAX_CONNECTIONS_PER_KEY
+            >= MAX_CHAT_CONNECTIONS_PER_USER
         ):
             return False
         self._chat[shift_id][websocket] = worker_user_id

@@ -19,7 +19,7 @@ from app.modules.identity.domain.entities import (
     User,
     UserTwoFactor,
 )
-from app.modules.identity.domain.value_objects import UserRole, UserStatus
+from app.modules.identity.domain.value_objects import AdminDemotion, UserRole, UserStatus
 
 
 @dataclass
@@ -59,6 +59,21 @@ class UserRepository(ABC):
     async def update(self, user: User) -> User:
         """Actualiza un usuario existente (rol, estado, verificación,
         contraseña) y lo devuelve."""
+
+    @abstractmethod
+    async def rehash_password(self, user_id: UUID, old_hash: str, new_hash: str) -> bool:
+        """Cambia el hash de la contraseña por otro de la MISMA contraseña (otro
+        costo), sólo si el guardado sigue siendo `old_hash`: un cambio de
+        contraseña hecho mientras tanto no se pisa. No toca las sesiones.
+        Devuelve si lo escribió."""
+
+    @abstractmethod
+    async def demote_admin(self, user_id: UUID, role: UserRole) -> AdminDemotion:
+        """Le quita el rol de administrador a `user_id` y lo deja como `role`,
+        sólo si queda otra administradora activa. La comprobación y el cambio
+        van en una misma transacción, con las filas de las administradoras
+        bloqueadas: dos admins que se degradan entre sí a la vez no pueden
+        dejar el sistema sin ninguna."""
 
     @abstractmethod
     async def change_credentials(

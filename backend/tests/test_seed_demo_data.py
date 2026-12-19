@@ -146,3 +146,73 @@ def test_demo_shift_starts_at_a_plausible_hour():
     start = seed_demo_data._next_demo_start(WorkerSkill.BARTENDER, 0, now)
     assert (start - timedelta(hours=3)).hour == 21
     assert start - now >= timedelta(hours=2)
+
+
+async def test_el_arranque_quita_las_fotos_de_demostracion_de_las_cuentas_del_seed(
+    session_factory, monkeypatch
+):
+    """Las imágenes de pravatar.cc y loremflickr.com que se sembraron hasta
+    2026-12-18 quedan en null en las cuentas del seed (invitado, prueba y
+    demo), sin tocar otras cuentas ni otros hosts; la segunda pasada no hace
+    nada más."""
+    from sqlalchemy import update
+
+    from app.modules.company.infrastructure.models import CompanyProfileModel
+    from app.modules.worker.infrastructure.models import WorkerProfileModel
+
+    monkeypatch.setattr(seed_demo_data, "AsyncSessionLocal", session_factory)
+    await seed_demo_data.main()
+
+    async with session_factory() as session:
+        ids = {
+            row.email: row.id
+            for row in (await session.execute(select(UserModel.id, UserModel.email))).all()
+        }
+        w_demo = ids[seed_demo_data.WORKERS[0]["email"]]
+        c_demo = ids[seed_demo_data.COMPANIES[0]["email"]]
+        c_guest = ids[seed_demo_data.COMPANIES[1]["email"]]
+        await session.execute(
+            update(WorkerProfileModel)
+            .where(WorkerProfileModel.user_id == w_demo)
+            .values(photo_url="https://i.pravatar.cc/300?img=12")
+        )
+        await session.execute(
+            update(CompanyProfileModel)
+            .where(CompanyProfileModel.user_id == c_demo)
+            .values(
+                logo_url="https://loremflickr.com/600/400/bar?lock=1",
+                cover_photo_url="https://loremflickr.com/600/400/bar?lock=2",
+            )
+        )
+        # Un host que NO es de demostración, en una cuenta del seed: se queda.
+        await session.execute(
+            update(CompanyProfileModel)
+            .where(CompanyProfileModel.user_id == c_guest)
+            .values(logo_url="https://res.cloudinary.com/x/image/upload/v1/oido/perfiles/a.jpg")
+        )
+        await session.commit()
+
+    await seed_demo_data.seed_shared_account_photos()
+    await seed_demo_data.main()
+
+    async with session_factory() as session:
+        w = (
+            await session.execute(
+                select(WorkerProfileModel.photo_url).where(WorkerProfileModel.user_id == w_demo)
+            )
+        ).scalar_one()
+        c = (
+            await session.execute(
+                select(CompanyProfileModel.logo_url, CompanyProfileModel.cover_photo_url).where(
+                    CompanyProfileModel.user_id == c_demo
+                )
+            )
+        ).one()
+        g = (
+            await session.execute(
+                select(CompanyProfileModel.logo_url).where(CompanyProfileModel.user_id == c_guest)
+            )
+        ).scalar_one()
+    assert w is None
+    assert tuple(c) == (None, None)
+    assert g and "cloudinary" in g

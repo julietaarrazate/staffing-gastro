@@ -70,11 +70,6 @@ class User:
     def promote_to_admin(self) -> None:
         self.role = UserRole.ADMIN
 
-    def demote_from_admin(self, role: UserRole) -> None:
-        """Le quita el rol de administrador y la deja con `role` (trabajador o
-        comercio). No se guarda el rol anterior: lo elige quien la degrada."""
-        self.role = role
-
 
 # Ventana de gracia de un refresh token recién rotado (ADR-0002, actualización
 # 2026-11-19). Si vuelve a llegar dentro de este plazo no es robo: es la

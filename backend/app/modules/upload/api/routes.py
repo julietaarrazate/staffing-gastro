@@ -39,9 +39,9 @@ router = APIRouter(prefix="/uploads", tags=["uploads"])
 # `per_account_quota_key`). Perfil, logo y portada comparten un contador; la
 # identidad (DNI y selfie) tiene el suyo. Un CV o una foto no se cambian seguido
 # (endurecimiento previo a la beta, 2026-12-18).
-_sign_image_hourly_limit = RateLimiter(max_attempts=6, window_seconds=3_600, name="sign-image")
+_sign_image_hourly_limit = RateLimiter(max_attempts=3, window_seconds=3_600, name="sign-image")
 _sign_image_daily_limit = RateLimiter(
-    max_attempts=15, window_seconds=86_400, name="sign-image-daily"
+    max_attempts=8, window_seconds=86_400, name="sign-image-daily"
 )
 _sign_identity_hourly_limit = RateLimiter(
     max_attempts=9, window_seconds=3_600, name="sign-identity"
@@ -49,13 +49,13 @@ _sign_identity_hourly_limit = RateLimiter(
 _sign_identity_daily_limit = RateLimiter(
     max_attempts=18, window_seconds=86_400, name="sign-identity-daily"
 )
-_sign_cv_hourly_limit = RateLimiter(max_attempts=3, window_seconds=3_600, name="sign-cv")
-_sign_cv_daily_limit = RateLimiter(max_attempts=6, window_seconds=86_400, name="sign-cv-daily")
+_sign_cv_hourly_limit = RateLimiter(max_attempts=2, window_seconds=3_600, name="sign-cv")
+_sign_cv_daily_limit = RateLimiter(max_attempts=4, window_seconds=86_400, name="sign-cv-daily")
 _sign_business_document_hourly_limit = RateLimiter(
-    max_attempts=3, window_seconds=3_600, name="sign-business-document"
+    max_attempts=2, window_seconds=3_600, name="sign-business-document"
 )
 _sign_business_document_daily_limit = RateLimiter(
-    max_attempts=6, window_seconds=86_400, name="sign-business-document-daily"
+    max_attempts=4, window_seconds=86_400, name="sign-business-document-daily"
 )
 
 WorkerDep = Annotated[User, Depends(require_roles(UserRole.WORKER))]

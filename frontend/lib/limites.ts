@@ -36,5 +36,5 @@ export const RANGOS_NUMERICOS: Record<string, { min?: number; max?: number }> = 
   count: { min: LIMITES.cantidadRolMin, max: LIMITES.cantidadRolMax },
   years_experience: { min: LIMITES.aniosExperienciaMin, max: LIMITES.aniosExperienciaMax },
   rating: { min: 1, max: 5 },
-  pay_amount: { min: 0 },
+  pay_amount: { min: 1 },
 };

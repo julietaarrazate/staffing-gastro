@@ -5,7 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.core.url import ImagenCloudinaryUrl
+from app.core.url import HttpsUrl
 from app.modules.company.domain.value_objects import CompanyCategory
 
 
@@ -13,11 +13,11 @@ class CompanyProfileInput(BaseModel):
     """Payload de alta/edición del perfil del comercio (sólo campos editables)."""
 
     name: str = Field(min_length=1, max_length=255)
-    logo_url: ImagenCloudinaryUrl | None = None
+    logo_url: HttpsUrl | None = None
     # Actualización parcial: `cover_photo_url`, `category`, `description`,
     # `capacity` y `opening_hours` son «sólo si vienen»: omitirlos NO los borra
     # (ver `CompanyProfileData`); mandarlos en null sí los vacía.
-    cover_photo_url: ImagenCloudinaryUrl | None = None
+    cover_photo_url: HttpsUrl | None = None
     category: CompanyCategory | None = None
     description: str | None = Field(default=None, max_length=1000)
     address: str | None = Field(default=None, max_length=255)

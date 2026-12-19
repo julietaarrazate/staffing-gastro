@@ -7,7 +7,7 @@ from uuid import UUID
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
-from app.core.url import HttpsUrl, ImagenCloudinaryUrl
+from app.core.url import HttpsUrl
 from app.modules.worker.domain.value_objects import (
     CvFile,
     GamificationLevel,
@@ -60,7 +60,7 @@ class CvLinkResponse(BaseModel):
 class WorkerProfileInput(BaseModel):
     """Payload de alta/edición del perfil (sólo campos editables)."""
 
-    photo_url: ImagenCloudinaryUrl | None = None
+    photo_url: HttpsUrl | None = None
     birth_date: date | None = None
     city: str | None = Field(default=None, max_length=120)
     bio: str | None = Field(default=None, max_length=1000)

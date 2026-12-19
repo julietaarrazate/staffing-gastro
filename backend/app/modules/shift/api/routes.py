@@ -115,10 +115,6 @@ PUBLIC_INDEX_LIMIT = 1000
 _public_index_rate_limit = RateLimiter(
     max_attempts=30, window_seconds=60, name="shift-public-index"
 )
-# La ficha pública de un turno (link de WhatsApp): sin cuenta, por red.
-_public_shift_rate_limit = RateLimiter(max_attempts=60, window_seconds=60, name="shift-public")
-
-
 # Topes por comercio (revisión previa a la beta): cada publicación avisa a
 # decenas de personas y cada asignación le manda un mail y le abre el chat a
 # alguien que quizás no se postuló. Sin tope, una sola cuenta de comercio
@@ -568,7 +564,9 @@ async def get_shift(
     "/{shift_id}/public",
     response_model=ShiftPublicResponse,
     summary="Ver un turno abierto sin autenticación (para compartir por WhatsApp/redes)",
-    dependencies=[Depends(_public_shift_rate_limit)],
+    # Sin límite por red a propósito: la página /turno/[id] lo pide desde el
+    # servidor de Next (una sola IP para todas las visitas) y un link
+    # compartido en un grupo se cortaría para todos.
     responses={
         404: {"description": "El turno no existe o nunca fue público"},
         410: {"description": "Fue público y ya no está abierto a postulaciones"},

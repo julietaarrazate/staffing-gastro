@@ -66,7 +66,7 @@ from app.modules.identity.domain.repositories import (
     SignupOriginCount,
     UserRepository,
 )
-from app.modules.identity.domain.value_objects import UserRole, UserStatus
+from app.modules.identity.domain.value_objects import AdminDemotion, UserRole, UserStatus
 from app.modules.shift.domain.value_objects import (
     ADMIN_CHECK_OUT_STATUSES,
     ShiftStatus,
@@ -948,15 +948,15 @@ class AdminService:
             raise TargetNotAdminError()
         if user.email.strip().lower() in settings.admin_emails_list:
             raise ConfiguredAdminError()
-        otras = [
-            a
-            for a in await self._users.list_all(role=UserRole.ADMIN)
-            if a.id != user_id and a.status == UserStatus.ACTIVE
-        ]
-        if not otras:
+        # La comprobación de que queda otra admin activa y el cambio de rol
+        # van juntos en el repositorio (con las filas bloqueadas): dos admins
+        # que se degradan entre sí a la vez no dejan el sistema sin ninguna.
+        result = await self._users.demote_admin(user_id, role)
+        if result == AdminDemotion.NOT_ADMIN:
+            raise TargetNotAdminError()
+        if result == AdminDemotion.LAST_ADMIN:
             raise LastAdminError()
-        user.demote_from_admin(role)
-        updated = await self._users.update(user)
+        updated = await self._get(user_id)
         await self._sessions.revoke_all_for_user(user_id)
         return updated
 

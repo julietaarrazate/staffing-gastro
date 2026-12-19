@@ -5,7 +5,11 @@ pasa por HTTP/WS real: alcanza con ejercitar la lógica del gestor."""
 import asyncio
 from uuid import uuid4
 
-from app.core.ws_manager import MAX_CONNECTIONS_PER_KEY, ConnectionManager
+from app.core.ws_manager import (
+    MAX_CHAT_CONNECTIONS_PER_USER,
+    MAX_CONNECTIONS_PER_KEY,
+    ConnectionManager,
+)
 
 
 class FakeWebSocket:
@@ -133,9 +137,9 @@ def test_connect_chat_cuenta_por_persona_entre_turnos():
     persona = uuid4()
     aceptadas = [
         manager.connect_chat(uuid4(), uuid4(), object(), user_id=persona)
-        for _ in range(MAX_CONNECTIONS_PER_KEY + 2)
+        for _ in range(MAX_CHAT_CONNECTIONS_PER_USER + 2)
     ]
-    assert aceptadas.count(True) == MAX_CONNECTIONS_PER_KEY
+    assert aceptadas.count(True) == MAX_CHAT_CONNECTIONS_PER_USER == 12
     # Otra persona no se ve afectada.
     assert manager.connect_chat(uuid4(), uuid4(), object(), user_id=uuid4()) is True
 

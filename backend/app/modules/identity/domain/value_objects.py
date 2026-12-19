@@ -53,3 +53,11 @@ class TermsAcceptanceChannel(str, Enum):
     EMAIL = "email"
     GOOGLE = "google"
     APP = "app"
+
+
+class AdminDemotion(str, Enum):
+    """Cómo terminó un pedido de quitar el rol de administrador."""
+
+    DONE = "done"
+    NOT_ADMIN = "not_admin"
+    LAST_ADMIN = "last_admin"

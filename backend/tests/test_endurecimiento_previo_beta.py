@@ -1,8 +1,6 @@
 """Endurecimiento previo a la beta (2026-12-18): topes de pedidos públicos y
 otras reglas chicas. Cada prueba fija un valor acordado."""
 
-from uuid import uuid4
-
 import pytest
 from httpx import AsyncClient
 
@@ -21,7 +19,6 @@ def con_topes(monkeypatch):
 @pytest.mark.parametrize(
     ("metodo", "url", "cuerpo", "tope"),
     [
-        ("get", f"/api/v1/shifts/{uuid4()}/public", None, 60),
         ("post", "/api/v1/auth/verify-email", {"token": "x" * 20}, 20),
         (
             "post",
@@ -85,7 +82,10 @@ def test_base_remota_fuera_de_produccion_deja_un_critical(caplog, url, entorno, 
 
     from app.core.config import Settings
 
-    extra = {"jwt_secret_key": "una-clave-propia-de-mas-de-32-caracteres-xx"}
+    extra = {
+        "jwt_secret_key": "una-clave-propia-de-mas-de-32-caracteres-xx",
+        "cloudinary_cloud_name": "staffya",
+    }
     with caplog.at_level(logging.CRITICAL, logger="app.core.config"):
         Settings(database_url=url, environment=entorno, **extra)
     assert any(r.levelno == logging.CRITICAL for r in caplog.records) is avisa
@@ -199,3 +199,208 @@ async def test_quitar_admin_no_a_una_misma_ni_a_las_de_admin_emails(
     assert fijo.status_code == 409
     assert "ADMIN_EMAILS" in fijo.json()["detail"]
     monkeypatch.setattr(settings, "admin_emails", "")
+
+
+# --- Imágenes: la regla fuerte sólo al cambiar el valor ---------------------
+
+_VIEJA = "https://i.pravatar.cc/300?img=5"
+_PROPIA = "https://res.cloudinary.com/staffya-test/image/upload/v1/oido/perfiles/yo.jpg"
+_PORTADA = "https://res.cloudinary.com/staffya-test/image/upload/v1/oido/portadas/local.jpg"
+_FETCH = "https://res.cloudinary.com/staffya-test/image/fetch/https://evil.com/x.png"
+
+
+async def test_perfil_de_trabajador_con_foto_vieja_guarda_lo_demas_y_solo_cambia_a_la_nuestra(
+    client: AsyncClient, monkeypatch
+):
+    from tests.conftest import auth_headers
+
+    headers = await auth_headers(client, "worker", "w_foto_vieja@staffya.com")
+    base = {"skills": ["mozo"], "bio": "Hola"}
+    url = "/api/v1/workers/me/profile"
+    # La foto vieja se guardó cuando la regla no estaba.
+    assert (await client.post(url, headers=headers, json={**base, "photo_url": _VIEJA})).status_code == 201
+    monkeypatch.setattr(settings, "cloudinary_cloud_name", "staffya-test")
+
+    # Reenviarla igual (el formulario lo hace en cada guardado) no da error.
+    ok = await client.put(url, headers=headers, json={**base, "bio": "Nueva", "photo_url": _VIEJA})
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["photo_url"] == _VIEJA
+    # Cambiarla a otro sitio, o a un fetch de Cloudinary, no pasa.
+    for mala in ("https://otro.com/f.jpg", _FETCH):
+        r = await client.put(url, headers=headers, json={**base, "photo_url": mala})
+        assert r.status_code == 422, mala
+        assert "subida desde la app" in r.json()["detail"]
+    # A una de nuestra cuenta, sí; y sacarla también.
+    assert (await client.put(url, headers=headers, json={**base, "photo_url": _PROPIA})).json()["photo_url"] == _PROPIA
+    assert (await client.put(url, headers=headers, json={**base, "photo_url": None})).json()["photo_url"] is None
+
+
+async def test_alta_de_perfil_con_foto_ajena_se_rechaza(client: AsyncClient, monkeypatch):
+    from tests.conftest import auth_headers
+
+    monkeypatch.setattr(settings, "cloudinary_cloud_name", "staffya-test")
+    headers = await auth_headers(client, "worker", "w_foto_alta@staffya.com")
+    r = await client.post(
+        "/api/v1/workers/me/profile",
+        headers=headers,
+        json={"skills": ["mozo"], "photo_url": _VIEJA},
+    )
+    assert r.status_code == 422
+
+
+async def test_perfil_de_comercio_con_imagenes_viejas_guarda_lo_demas(
+    client: AsyncClient, monkeypatch
+):
+    from tests.conftest import auth_headers
+
+    headers = await auth_headers(client, "employer", "e_img_vieja@staffya.com")
+    url = "/api/v1/companies/me/profile"
+    base = {"name": "Café Gorriti", "city": "Palermo"}
+    creado = await client.post(
+        url, headers=headers, json={**base, "logo_url": _VIEJA, "cover_photo_url": _VIEJA}
+    )
+    assert creado.status_code == 201
+    monkeypatch.setattr(settings, "cloudinary_cloud_name", "staffya-test")
+
+    ok = await client.put(
+        url,
+        headers=headers,
+        json={**base, "city": "Recoleta", "logo_url": _VIEJA, "cover_photo_url": _VIEJA},
+    )
+    assert ok.status_code == 200, ok.text
+    for campo in ("logo_url", "cover_photo_url"):
+        r = await client.put(url, headers=headers, json={**base, campo: "https://otro.com/f.jpg"})
+        assert r.status_code == 422, campo
+    # Si no manda la portada, no se toca ni se valida.
+    sin_portada = await client.put(url, headers=headers, json={**base, "logo_url": _VIEJA})
+    assert sin_portada.status_code == 200
+    nuevo = await client.put(
+        url, headers=headers, json={**base, "logo_url": _PROPIA, "cover_photo_url": _PORTADA}
+    )
+    assert nuevo.status_code == 200
+    assert (nuevo.json()["logo_url"], nuevo.json()["cover_photo_url"]) == (_PROPIA, _PORTADA)
+    sacado = await client.put(
+        url, headers=headers, json={**base, "logo_url": None, "cover_photo_url": None}
+    )
+    assert (sacado.json()["logo_url"], sacado.json()["cover_photo_url"]) == (None, None)
+
+
+def test_produccion_sin_nube_de_cloudinary_deja_un_critical(caplog):
+    import logging
+
+    from app.core.config import Settings
+
+    extra = {"jwt_secret_key": "una-clave-propia-de-mas-de-32-caracteres-xx"}
+    with caplog.at_level(logging.CRITICAL, logger="app.core.config"):
+        Settings(environment="production", cloudinary_cloud_name="", **extra)
+    assert any("CLOUDINARY_CLOUD_NAME" in r.getMessage() for r in caplog.records)
+    caplog.clear()
+    with caplog.at_level(logging.CRITICAL, logger="app.core.config"):
+        Settings(environment="production", cloudinary_cloud_name="staffya", **extra)
+    assert not caplog.records
+
+
+async def test_quitar_admin_no_deja_el_sistema_sin_admins_ni_con_degradaciones_cruzadas(
+    client: AsyncClient, session_factory
+):
+    """La segunda de dos degradaciones cruzadas (A→B y después B→A, que es lo
+    que pasa si llegan a la vez) ve que no queda otra admin y no se aplica."""
+    from app.modules.identity.domain.value_objects import AdminDemotion, UserRole, UserStatus
+    from app.modules.identity.infrastructure.repositories import SqlAlchemyUserRepository
+    from tests.conftest import make_admin
+
+    admin = await make_admin(client, session_factory, "qc_admin1@test.com")
+    await make_admin(client, session_factory, "qc_admin2@test.com")
+    a = await _id_de(client, admin, "qc_admin1@test.com")
+    b = await _id_de(client, admin, "qc_admin2@test.com")
+    from uuid import UUID
+
+    async with session_factory() as session:
+        repo = SqlAlchemyUserRepository(session)
+        assert await repo.demote_admin(UUID(b), UserRole.WORKER) == AdminDemotion.DONE
+        # Ya no es admin.
+        assert await repo.demote_admin(UUID(b), UserRole.WORKER) == AdminDemotion.NOT_ADMIN
+        # La única que queda no se puede degradar.
+        assert await repo.demote_admin(UUID(a), UserRole.EMPLOYER) == AdminDemotion.LAST_ADMIN
+        assert (await repo.get_by_id(UUID(a))).role == UserRole.ADMIN
+        assert (await repo.get_by_id(UUID(b))).role == UserRole.WORKER
+
+
+async def test_quitar_admin_no_cuenta_a_las_admins_suspendidas(client: AsyncClient, session_factory):
+    from uuid import UUID
+
+    from app.modules.identity.domain.value_objects import AdminDemotion, UserRole, UserStatus
+    from app.modules.identity.infrastructure.repositories import SqlAlchemyUserRepository
+    from tests.conftest import make_admin
+
+    admin = await make_admin(client, session_factory, "qd_admin1@test.com")
+    await make_admin(client, session_factory, "qd_admin2@test.com")
+    a = await _id_de(client, admin, "qd_admin1@test.com")
+    b = await _id_de(client, admin, "qd_admin2@test.com")
+    async with session_factory() as session:
+        repo = SqlAlchemyUserRepository(session)
+        suspended = await repo.get_by_id(UUID(a))
+        suspended.suspend()
+        await repo.update(suspended)
+        assert await repo.demote_admin(UUID(b), UserRole.WORKER) == AdminDemotion.LAST_ADMIN
+
+
+async def test_ingresar_con_un_hash_de_costo_12_lo_pasa_a_costo_10(
+    client: AsyncClient, session_factory
+):
+    import bcrypt
+    from sqlalchemy import update
+
+    from app.core.security import verify_password
+    from app.modules.identity.infrastructure.models import UserModel
+    from sqlalchemy import select
+    from tests.conftest import DEFAULT_PASSWORD, login, register_user
+
+    await register_user(client, email="rehash@test.com")
+    viejo = bcrypt.hashpw(DEFAULT_PASSWORD.encode(), bcrypt.gensalt(rounds=12)).decode()
+    async with session_factory() as session:
+        await session.execute(
+            update(UserModel).where(UserModel.email == "rehash@test.com").values(hashed_password=viejo)
+        )
+        await session.commit()
+
+    async def guardado():
+        async with session_factory() as session:
+            return (
+                await session.execute(
+                    select(UserModel.hashed_password).where(UserModel.email == "rehash@test.com")
+                )
+            ).scalar_one()
+
+    # Una contraseña equivocada no lo toca.
+    malo = await client.post(
+        "/api/v1/auth/login", json={"email": "rehash@test.com", "password": "Equivocada-123"}
+    )
+    assert malo.status_code == 401
+    assert await guardado() == viejo
+
+    ok = await login(client, "rehash@test.com")
+    assert ok["access_token"]
+    nuevo = await guardado()
+    assert nuevo.startswith("$2b$10$") and nuevo != viejo
+    assert verify_password(DEFAULT_PASSWORD, nuevo)
+    # Y sigue pudiendo ingresar con el hash nuevo (que ya no se vuelve a cambiar).
+    otra_vez = await login(client, "rehash@test.com")
+    assert otra_vez["access_token"]
+    assert await guardado() == nuevo
+
+
+async def test_el_rehash_no_pisa_un_cambio_de_contrasena_hecho_mientras_tanto(
+    client: AsyncClient, session_factory
+):
+    from uuid import UUID
+
+    from app.modules.identity.infrastructure.repositories import SqlAlchemyUserRepository
+    from tests.conftest import register_user
+
+    resp = await register_user(client, email="rehash2@test.com")
+    async with session_factory() as session:
+        repo = SqlAlchemyUserRepository(session)
+        user = await repo.get_by_email("rehash2@test.com")
+        assert await repo.rehash_password(user.id, "no-era-este", "$2b$10$x") is False
+        assert (await repo.get_by_email("rehash2@test.com")).hashed_password == user.hashed_password

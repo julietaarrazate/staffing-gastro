@@ -342,6 +342,13 @@ def _avisar_base_remota_fuera_de_produccion(cfg: "Settings") -> None:
     etc.). No corta el arranque —los entornos de preview, CI (`postgres`,
     `db`) y quien prueba a mano contra una base de desarrollo en Neon son
     legítimos— pero queda en el log como `CRITICAL` para que se vea."""
+    if cfg.is_production and not cfg.cloudinary_cloud_name:
+        # Sin nombre de nube la regla de fotos de Cloudinary queda apagada
+        # (sólo se pide `https`) y nadie se entera: queda a la vista.
+        logger.critical(
+            "CLOUDINARY_CLOUD_NAME vacío en producción: se aceptan fotos, logos y "
+            "portadas de cualquier sitio https."
+        )
     if cfg.is_production or cfg.database_url.startswith("sqlite"):
         return
     host = _host_de_la_base(cfg.database_url)

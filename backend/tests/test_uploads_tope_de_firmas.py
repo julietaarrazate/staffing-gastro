@@ -28,22 +28,22 @@ def firmas_con_tope(monkeypatch):
 def test_los_topes_declarados_son_los_acordados():
     r = upload_routes
     assert (r._sign_image_hourly_limit.max_attempts, r._sign_image_hourly_limit.window_seconds) == (
-        6,
+        3,
         3600,
     )
     assert (r._sign_image_daily_limit.max_attempts, r._sign_image_daily_limit.window_seconds) == (
-        15,
+        8,
         86400,
     )
     assert (
         r._sign_identity_hourly_limit.max_attempts,
         r._sign_identity_daily_limit.max_attempts,
     ) == (9, 18)
-    assert (r._sign_cv_hourly_limit.max_attempts, r._sign_cv_daily_limit.max_attempts) == (3, 6)
+    assert (r._sign_cv_hourly_limit.max_attempts, r._sign_cv_daily_limit.max_attempts) == (2, 4)
     assert (
         r._sign_business_document_hourly_limit.max_attempts,
         r._sign_business_document_daily_limit.max_attempts,
-    ) == (3, 6)
+    ) == (2, 4)
 
 
 @pytest.mark.parametrize(
