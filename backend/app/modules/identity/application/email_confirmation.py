@@ -25,7 +25,11 @@ from app.modules.identity.domain.repositories import (
     UserRepository,
 )
 from app.modules.identity.domain.value_objects import UserRole
-from app.modules.notification.domain.email_sender import EmailPriority, EmailSender
+from app.modules.notification.domain.email_sender import (
+    EmailPriority,
+    EmailSender,
+    SendOutcome,
+)
 from app.modules.notification.domain.email_templates import (
     render_confirm_email_html,
     render_confirm_reminder_email_html,
@@ -96,40 +100,37 @@ class ConfirmationMailer:
         )
         return f"{settings.frontend_url}/verificar-email?token={raw_token}"
 
-    async def _send(self, user: User, subject: str, html: str, priority: EmailPriority) -> bool:
-        """Best-effort: un fallo del envío nunca rompe el flujo que lo pidió."""
+    async def _send(
+        self, user: User, subject: str, html: str, priority: EmailPriority
+    ) -> SendOutcome:
+        """Best-effort: un fallo del envío nunca rompe el flujo que lo pidió.
+        Una excepción del adaptador es `UNAVAILABLE`: no habla de la dirección."""
         try:
-            return bool(
-                await self._email_sender.send(
-                    to=user.email, subject=subject, html=html, priority=priority
-                )
+            return await self._email_sender.send_with_outcome(
+                to=user.email, subject=subject, html=html, priority=priority
             )
         except Exception:
             logger.exception("No se pudo enviar el email de verificación a %s", user.id)
-            return False
-
-    async def _has_room(self, priority: EmailPriority) -> bool:
-        try:
-            return bool(await self._email_sender.has_room(priority))
-        except Exception:
-            logger.exception("No se pudo mirar el cupo de mails")
-            return True
+            return SendOutcome.UNAVAILABLE
 
     async def send_confirmation(self, user: User) -> bool:
         """Genera un enlace nuevo y manda el mail de confirmación (alta,
         reenvío o reintento). Si el proveedor lo aceptó, deja anotado cuándo
         (sólo la primera vez) y devuelve `True`."""
+        return await self._attempt_confirmation(user) is SendOutcome.SENT
+
+    async def _attempt_confirmation(self, user: User) -> SendOutcome:
         now = datetime.now(timezone.utc)
         link = await self._new_link(user, now)
-        sent = await self._send(
+        outcome = await self._send(
             user,
             "Confirmá tu email en Oído",
             render_confirm_email_html(user.full_name, link),
             EmailPriority.IMPORTANTE,
         )
-        if sent:
+        if outcome is SendOutcome.SENT:
             await self._users.mark_confirmation_sent(user, now)
-        return sent
+        return outcome
 
     async def send_reminder(self, user: User, number: int) -> bool:
         """Recordatorio `number` (1 o 2) con un enlace nuevo. Va con la
@@ -138,12 +139,13 @@ class ConfirmationMailer:
         now = datetime.now(timezone.utc)
         link = await self._new_link(user, now)
         action = "publicar turnos" if user.role == UserRole.EMPLOYER else "postularte a turnos"
-        sent = await self._send(
+        outcome = await self._send(
             user,
             _REMINDER_SUBJECTS[number],
             render_confirm_reminder_email_html(user.full_name, link, action),
             EmailPriority.RECORDATORIO,
         )
+        sent = outcome is SendOutcome.SENT
         if sent:
             await self._users.mark_confirmation_reminder(user, number)
         return sent
@@ -155,14 +157,18 @@ class ConfirmationMailer:
         1. Confirmaciones que nunca salieron (alta sin cupo, envío fallido,
            cuentas anteriores a la marca): hasta tres cuartos de `limit`.
            Primero las que nunca se intentaron y después las de intento más
-           viejo. Si una no sale y no queda cupo para ese nivel, se corta
-           (mañana se sigue, sin contarle un fallo a nadie); si había cupo,
-           el proveedor no la aceptó: se le anota el fallo, pasa al final de
+           viejo. Si una no sale porque no hay cupo o porque el proveedor no
+           respondió (excepción, timeout, 5xx, 429), se cortan las
+           confirmaciones del día (mañana se sigue, sin contarle un fallo a
+           nadie); si el proveedor respondió y rechazó esa dirección
+           (`SendOutcome.REJECTED`), se le anota el fallo, pasa al final de
            la fila y al tercero (`MAX_CONFIRMATION_FAILED_ATTEMPTS`) no se
            insiste más.
-        2. Recordatorios con lo que queda, descontando sólo las
-           confirmaciones que salieron de verdad (un intento fallido no le
-           saca el lugar a un recordatorio): primero el de los 7 días, después
+        2. Recordatorios con lo que queda, descontando todas las
+           confirmaciones que llegaron al proveedor, hayan salido o no: así
+           `limit` es el tope de intentos de la pasada (confirmaciones más
+           recordatorios). Un corte por cupo o por proveedor caído no
+           descuenta nada, porque no hubo intento. Primero el de los 7 días, después
            el de los 3. A quien se le pasó el de los 3 (el cupo no dio) le
            llega sólo el de los 7: nunca dos recordatorios seguidos.
 
@@ -171,20 +177,26 @@ class ConfirmationMailer:
         if limit <= 0:
             return FollowUpResult()
         confirmations = 0
+        attempts = 0  # confirmaciones que llegaron al proveedor (salieron o las rechazó)
         retry_room = max(1, limit - limit // 4)
         pending = await self._users.list_unconfirmed_never_mailed(
             limit=retry_room, max_failed_attempts=MAX_CONFIRMATION_FAILED_ATTEMPTS
         )
         for user in pending:
-            if await self.send_confirmation(user):
+            outcome = await self._attempt_confirmation(user)
+            if outcome is SendOutcome.SENT:
                 confirmations += 1
+                attempts += 1
                 continue
-            if not await self._has_room(EmailPriority.IMPORTANTE):
-                # Sin cupo para uno no hay cupo para los demás, y no es culpa
-                # de la dirección: no se anota como fallo.
+            if outcome is SendOutcome.UNAVAILABLE:
+                # Sin cupo, o el proveedor no respondió (timeout, 5xx, red):
+                # no es culpa de la dirección, no se anota como fallo, y se
+                # cortan las confirmaciones del día para no esperar al
+                # proveedor una vez por cuenta. Mañana se sigue.
                 break
+            attempts += 1
             await self._users.mark_confirmation_attempt_failed(user, now)
-        room = limit - confirmations
+        room = limit - attempts
 
         sent_by_number = {2: 0, 1: 0}
         windows = (

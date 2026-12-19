@@ -8,7 +8,11 @@ negocio que lo dispara (mismo rol que `FakeBillingGateway` para `subscription`).
 
 from dataclasses import dataclass, field
 
-from app.modules.notification.domain.email_sender import EmailPriority, EmailSender
+from app.modules.notification.domain.email_sender import (
+    EmailPriority,
+    EmailSender,
+    SendOutcome,
+)
 
 
 @dataclass
@@ -29,6 +33,9 @@ class FakeEmailSender(EmailSender):
     # (`send` devuelve `False`); cada intento queda en `rejected_attempts`.
     rejected: set[str] = field(default_factory=set)
     rejected_attempts: list[str] = field(default_factory=list)
+    # Proveedor caído (timeout, 5xx): no salió y no es culpa de la dirección.
+    provider_down: bool = False
+    down_attempts: list[str] = field(default_factory=list)
     sent: list[SentEmail] = field(default_factory=list)
 
     async def send(
@@ -39,15 +46,29 @@ class FakeEmailSender(EmailSender):
         *,
         priority: EmailPriority = EmailPriority.RESTO,
     ) -> bool:
+        outcome = await self.send_with_outcome(to, subject, html, priority=priority)
+        return outcome is SendOutcome.SENT
+
+    async def send_with_outcome(
+        self,
+        to: str,
+        subject: str,
+        html: str,
+        *,
+        priority: EmailPriority = EmailPriority.RESTO,
+    ) -> SendOutcome:
         if self.raise_on_send:
             raise RuntimeError("FakeEmailSender: fallo simulado del proveedor")
         if priority in self.blocked:
-            return False
+            return SendOutcome.UNAVAILABLE
+        if self.provider_down:
+            self.down_attempts.append(to)
+            return SendOutcome.UNAVAILABLE
         if to in self.rejected:
             self.rejected_attempts.append(to)
-            return False
+            return SendOutcome.REJECTED
         self.sent.append(SentEmail(to=to, subject=subject, html=html, priority=priority))
-        return True
+        return SendOutcome.SENT
 
     async def has_room(self, priority: EmailPriority) -> bool:
         return priority not in self.blocked

@@ -40,6 +40,24 @@ class EmailPriority(str, Enum):
     RECORDATORIO = "recordatorio"
 
 
+class SendOutcome(str, Enum):
+    """Por qué un envío salió o no (lo mira quien decide si «esta dirección
+    está mal» o «hoy no se pudo»).
+
+    - `SENT`: el proveedor aceptó el mail.
+    - `REJECTED`: el proveedor respondió y rechazó este mail por algo propio
+      de la dirección o del contenido (4xx de validación). Es la única razón
+      que cuenta como fallo de la dirección.
+    - `UNAVAILABLE`: no se pudo saber o no es culpa de la dirección: sin
+      cupo, sin proveedor configurado, excepción de red, timeout, 5xx, 429,
+      credenciales, o envío diferido. Se intenta otro día.
+    """
+
+    SENT = "sent"
+    REJECTED = "rejected"
+    UNAVAILABLE = "unavailable"
+
+
 class EmailSender(ABC):
     """Puerto de envío de email. Cero import de infraestructura ni de proveedor."""
 
@@ -70,3 +88,18 @@ class EmailSender(ABC):
         aceptó» (esa dirección puede estar mal). Por defecto no hay cupo que
         mirar: siempre hay lugar."""
         return True
+
+    async def send_with_outcome(
+        self,
+        to: str,
+        subject: str,
+        html: str,
+        *,
+        priority: EmailPriority = EmailPriority.RESTO,
+    ) -> SendOutcome:
+        """Igual que `send` pero dice por qué no salió. Mismo contrato: no
+        lanza en condiciones normales de fallo. Por defecto, sin más datos,
+        un `False` es `UNAVAILABLE` (no se le cuenta un fallo a nadie); los
+        adaptadores que ven la respuesta del proveedor lo afinan."""
+        sent = await self.send(to, subject, html, priority=priority)
+        return SendOutcome.SENT if sent else SendOutcome.UNAVAILABLE

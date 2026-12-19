@@ -14,6 +14,7 @@ un problema nuestro (decisión de producto, 2026-12-19).
 import re
 from datetime import datetime, timedelta
 
+import httpx
 import pytest
 from httpx import AsyncClient
 from sqlalchemy import func, select, update
@@ -29,7 +30,7 @@ from app.modules.identity.domain.google_verifier import GoogleIdentity
 from app.modules.identity.infrastructure import confirmation_followup_job as job
 from app.modules.identity.infrastructure.models import UserModel
 from app.modules.notification.api.dependencies import get_email_sender
-from app.modules.notification.domain.email_sender import EmailPriority
+from app.modules.notification.domain.email_sender import EmailPriority, SendOutcome
 from app.modules.notification.infrastructure.fake_email_sender import FakeEmailSender
 from app.modules.notification.infrastructure.models import EmailDailyUsageModel
 from tests.conftest import access_token_of, auth_headers
@@ -493,9 +494,11 @@ async def test_un_dia_sin_cupo_no_cuenta_como_fallo(
     ]
 
 
-async def test_un_intento_fallido_no_le_saca_el_lugar_a_un_recordatorio(
+async def test_los_intentos_rechazados_descuentan_lugar_de_los_recordatorios(
     client: AsyncClient, mails: FakeEmailSender, session_factory, monkeypatch
 ):
+    """`limit` es el tope de intentos por pasada: confirmaciones (salgan o no)
+    más recordatorios."""
     monkeypatch.setattr(settings, "email_confirmation_followups_per_run", 4)
     for i in range(3):
         await auth_headers(client, "worker", f"espera{i}@lugar.example.org")
@@ -508,10 +511,49 @@ async def test_un_intento_fallido_no_le_saca_el_lugar_a_un_recordatorio(
     mails.rejected_attempts.clear()
 
     await _pasada(session_factory, mails, 3)
-    # Tres intentos de confirmación que no salieron: los cuatro lugares
-    # siguen libres para los recordatorios.
+    # Tres intentos rechazados gastaron tres de los cuatro lugares.
     assert len(mails.rejected_attempts) == 3
-    assert [m.subject for m in mails.sent] == [RECORDATORIO_1] * 3
+    assert [m.subject for m in mails.sent] == [RECORDATORIO_1]
+    assert len(mails.rejected_attempts) + len(mails.sent) <= 4
+
+
+async def test_tres_dias_de_proveedor_caido_no_dan_de_baja_a_nadie(
+    client: AsyncClient, mails: FakeEmailSender, session_factory
+):
+    for i in range(3):
+        await auth_headers(client, "worker", f"ana{i}@caido.example.org")
+    # El alta no salió (proveedor caído).
+    async with session_factory() as session:
+        await session.execute(update(UserModel).values(confirmation_sent_at=None))
+        await session.commit()
+    mails.sent.clear()
+    mails.provider_down = True
+    for dia in range(3):
+        await _pasada(session_factory, mails, dia)
+    # Un solo intento por día: la pasada corta, no espera 3 veces.
+    assert len(mails.down_attempts) == 3
+    for i in range(3):
+        usuario = await _usuario(session_factory, f"ana{i}@caido.example.org")
+        assert usuario.confirmation_failed_attempts == 0
+        assert usuario.confirmation_last_attempt_at is None
+    # Vuelve el proveedor: las tres reciben la confirmación.
+    mails.provider_down = False
+    await _pasada(session_factory, mails, 3)
+    assert len([m for m in mails.sent if m.subject == CONFIRMACION]) == 3
+
+
+async def test_una_excepcion_del_proveedor_tampoco_cuenta_como_fallo(
+    client: AsyncClient, mails: FakeEmailSender, session_factory
+):
+    await auth_headers(client, "worker", "ana@excepcion.example.org")
+    async with session_factory() as session:
+        await session.execute(update(UserModel).values(confirmation_sent_at=None))
+        await session.commit()
+    mails.raise_on_send = True
+    for dia in range(4):
+        await _pasada(session_factory, mails, dia)
+    usuario = await _usuario(session_factory, "ana@excepcion.example.org")
+    assert usuario.confirmation_failed_attempts == 0
 
 
 async def test_antes_de_las_9_la_pasada_no_manda_nada(
@@ -594,3 +636,42 @@ async def test_el_tope_real_dice_si_queda_lugar_sin_gastarlo(session_factory, re
     await _mandar(sender, 1, EmailPriority.IMPORTANTE)
     assert not await sender.has_room(EmailPriority.IMPORTANTE)
     assert await sender.has_room(EmailPriority.URGENTE)
+
+
+# --- Qué cuenta como «el proveedor rechazó esta dirección» --------------------
+
+@pytest.mark.parametrize(
+    ("respuesta", "esperado"),
+    [
+        (lambda: httpx.Response(200, json={"id": "x"}), SendOutcome.SENT),
+        (lambda: httpx.Response(422, json={"name": "validation_error"}), SendOutcome.REJECTED),
+        (lambda: httpx.Response(400, json={"name": "invalid_to_address"}), SendOutcome.REJECTED),
+        (lambda: httpx.Response(500, json={}), SendOutcome.UNAVAILABLE),
+        (lambda: httpx.Response(503, json={}), SendOutcome.UNAVAILABLE),
+        (lambda: httpx.Response(429, json={"name": "rate_limit_exceeded"}), SendOutcome.UNAVAILABLE),
+        (lambda: httpx.Response(429, json={"name": "daily_quota_exceeded"}), SendOutcome.UNAVAILABLE),
+        (lambda: httpx.Response(401, json={"name": "restricted_api_key"}), SendOutcome.UNAVAILABLE),
+    ],
+)
+async def test_el_adaptador_real_distingue_rechazo_de_direccion_y_proveedor_caido(
+    session_factory, resend, respuesta, esperado  # noqa: F811
+):
+    sender = _sender(session_factory)
+    resend.respuesta = respuesta()
+    outcome = await sender.send_with_outcome(
+        "a@x.example.org", "C", "<p>c</p>", priority=EmailPriority.IMPORTANTE
+    )
+    assert outcome is esperado
+
+
+async def test_el_adaptador_real_trata_red_y_timeout_como_proveedor_caido(
+    session_factory, resend  # noqa: F811
+):
+    sender = _sender(session_factory)
+    for error in (httpx.ConnectError("sin red"), httpx.ReadTimeout("timeout")):
+        resend.error = error
+        outcome = await sender.send_with_outcome(
+            "a@x.example.org", "C", "<p>c</p>", priority=EmailPriority.IMPORTANTE
+        )
+        assert outcome is SendOutcome.UNAVAILABLE
+        assert not await sender.send("a@x.example.org", "C", "<p>c</p>")
