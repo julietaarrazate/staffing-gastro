@@ -250,6 +250,11 @@ export interface ParsedShiftDraft {
    *  18:00 (dijiste "a las 6")", "Calculé el fin: 01:00 del día siguiente (6
    *  horas)"). Frases fijas armadas por el backend, para el chequeo previo. */
   assumptions?: string[];
+  /** Sólo cuando lo manda el asistente general (`/assistant`): una línea de
+   *  contexto para el chequeo previo («Armé un borrador igual a tu turno
+   *  de…», en `repetir_turno`) y de qué turno propio salió. */
+  aviso?: string | null;
+  repeated_from_shift_id?: string | null;
 }
 
 /** Un rol dentro de un evento (`crear_evento`) — mismo par que una fila del
@@ -284,6 +289,8 @@ export interface AssistantQueryResponse {
     | "desconocido"
     | "fuera_de_tema";
   message: string | null;
+  /** Cuántas consultas le quedan hoy a la cuenta, ya descontada esta. */
+  remaining_today?: number | null;
   /** `crear_turno`, `crear_evento` y `repetir_turno`: qué falta definir y qué
    *  dedujo el asistente, para el chequeo previo (ver `ParsedShiftDraft`). */
   missing?: string[] | null;
@@ -326,6 +333,8 @@ export interface AssistantQueryResponse {
 export interface WorkerAssistantQueryResponse {
   intent: "buscar_turnos" | "desconocido" | "fuera_de_tema";
   message: string | null;
+  /** Cuántas consultas le quedan hoy a la cuenta, ya descontada esta. */
+  remaining_today?: number | null;
   positions: WorkerSkill[] | null;
   zone_name: string | null;
   radius_km: number | null;
@@ -333,6 +342,12 @@ export interface WorkerAssistantQueryResponse {
   date_filter: "hoy" | "fecha" | "todos" | null;
   /** Día pedido (YYYY-MM-DD), calculado por el backend. Con "hoy" también viene. */
   date?: string | null;
+}
+
+/** `GET /assistant/quota` y `/assistant/worker-quota`: sólo leen. */
+export interface AssistantQuota {
+  remaining_today: number;
+  daily_limit: number;
 }
 
 /** Resultado de `POST /shifts/events`: `requested` vs. `shifts.length` —

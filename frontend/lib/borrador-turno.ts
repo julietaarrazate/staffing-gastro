@@ -58,6 +58,14 @@ export interface BorradorTurno {
   pendingCreate: Record<string, unknown> | null;
   /** Desde cuándo existe el intento de publicar (turno creado o pedido pendiente). */
   intentoDesde?: number | null;
+  /** El borrador lo cargó el asistente: lo que supuso y su aviso, para que
+   *  una recarga no saltee el chequeo previo ni la doble confirmación. */
+  asistente?: ChequeoAsistente | null;
+}
+
+export interface ChequeoAsistente {
+  supuestos: string[];
+  aviso: string | null;
 }
 
 const esTexto = (v: unknown): v is string => typeof v === "string";
@@ -137,6 +145,15 @@ export function leerBorradorTurno(
     pendingCreate:
       !vencido && b.pendingCreate && typeof b.pendingCreate === "object" ? b.pendingCreate : null,
     intentoDesde: vencido ? null : desde,
+    asistente:
+      b.asistente && typeof b.asistente === "object"
+        ? {
+            supuestos: Array.isArray(b.asistente.supuestos)
+              ? b.asistente.supuestos.filter(esTexto)
+              : [],
+            aviso: esTexto(b.asistente.aviso) ? b.asistente.aviso : null,
+          }
+        : null,
   };
 }
 

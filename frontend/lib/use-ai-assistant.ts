@@ -6,17 +6,20 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { AI_EVENT_DRAFT_STORAGE_KEY, AI_SHIFT_DRAFT_STORAGE_KEY } from "@/lib/cambio-de-cuenta";
 import { getErrorMessage } from "@/lib/errors";
-import { AssistantQueryResponse, ParsedShiftDraft } from "@/lib/types";
+import { AssistantEventRole, AssistantQueryResponse, ParsedShiftDraft } from "@/lib/types";
 import { useVoiceDictation } from "@/lib/use-voice-dictation";
 
 /** Claves de sessionStorage para pasarle el draft ya parseado al wizard
  * correspondiente (ver los efectos de handoff en esas páginas). */
 export { AI_SHIFT_DRAFT_STORAGE_KEY, AI_EVENT_DRAFT_STORAGE_KEY };
 
-/** Draft de evento (`crear_evento`): comparte un único `pay_amount`/horario
- * para todos los roles — cada uno se puede ajustar a mano en el wizard. */
+/** Draft de evento (`crear_evento`): el horario y el pago compartidos, y en
+ * cada rol los suyos cuando el pedido dijo otros (2026-12-19). Cada uno se
+ * puede ajustar a mano en el formulario. */
 export interface AssistantEventDraft {
-  event_positions: { position: string; quantity: number }[];
+  event_positions: AssistantEventRole[];
+  missing?: string[];
+  assumptions?: string[];
   start_at: string | null;
   end_at: string | null;
   pay_amount: string | null;
@@ -83,6 +86,9 @@ export function useAIAssistant() {
 
   function handleResult(question: string, result: AssistantQueryResponse) {
     switch (result.intent) {
+      // `repetir_turno` es un borrador como el de `crear_turno`, con los datos
+      // del turno original: mismo camino, y cae en el chequeo previo.
+      case "repetir_turno":
       case "crear_turno": {
         const draft: ParsedShiftDraft = {
           position: result.position,
@@ -93,6 +99,10 @@ export function useAIAssistant() {
           meal: result.meal ?? false,
           tips: result.tips ?? true,
           dress_code: result.dress_code,
+          missing: result.missing ?? [],
+          assumptions: result.assumptions ?? [],
+          aviso: result.intent === "repetir_turno" ? result.message : null,
+          repeated_from_shift_id: result.repeated_from_shift_id ?? null,
         };
         sessionStorage.setItem(AI_SHIFT_DRAFT_STORAGE_KEY, JSON.stringify(draft));
         goTo("/shifts/new?ai=1");
@@ -108,6 +118,8 @@ export function useAIAssistant() {
           meal: result.meal ?? false,
           tips: result.tips ?? true,
           dress_code: result.dress_code,
+          missing: result.missing ?? [],
+          assumptions: result.assumptions ?? [],
         };
         sessionStorage.setItem(AI_EVENT_DRAFT_STORAGE_KEY, JSON.stringify(draft));
         goTo("/shifts/new-event?ai=1");
