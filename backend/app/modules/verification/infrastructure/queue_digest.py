@@ -23,6 +23,7 @@ from app.core.tz import format_desde_art, now_art
 from app.modules.notification.api.dependencies import get_email_sender
 from app.modules.notification.domain.email_sender import EmailPriority, EmailSender
 from app.modules.notification.infrastructure.models import DailyNoticeModel
+from app.modules.notification.infrastructure.quota_watch import resumen_de_cupos_html
 from app.modules.verification.domain.repositories import PendingSummary
 from app.modules.verification.infrastructure.repositories import SqlAlchemyClaimRepository
 
@@ -62,6 +63,8 @@ def digest_html(summary: PendingSummary) -> str:
     lineas.append(
         f'<p><a href="{settings.frontend_url}/admin/verificacion">Abrir la cola de identidad</a></p>'
     )
+    # El último uso leído de los cupos de los servicios externos (ADR-0030).
+    lineas.append(resumen_de_cupos_html())
     return "".join(lineas)
 
 
