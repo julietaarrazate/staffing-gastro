@@ -389,6 +389,11 @@ export interface WorkerMapResult {
 export interface AvailableNowStatus {
   active: boolean;
   until: string | null;
+  /** La posición que la persona compartió al prenderlo, sólo mientras sigue
+   * vigente (ADR-0043): su Inicio y su Mapa miden desde ahí. Es de ella para
+   * ella; ninguna respuesta que vea un comercio la trae. */
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 export interface FavoriteWorker {

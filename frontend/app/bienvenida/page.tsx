@@ -168,7 +168,7 @@ const CLAVE_COMERCIO = `${PREFIJO_BORRADOR}bienvenida-comercio`;
 const TEXTOS_TRABAJADOR: Record<(typeof PASOS_TRABAJADOR)[number], [string, string]> = {
   zona: [
     "¿Dónde querés trabajar?",
-    "Te mostramos primero los turnos más cerca tuyo. Podés cambiarlo cuando quieras desde tu perfil.",
+    "Te mostramos primero los turnos más cerca tuyo. Podés cambiarlo cuando quieras desde tu perfil. Y si un día estás en otro barrio, prendé «Disponible ahora»: ves los turnos de donde estás y los comercios de la zona te ven cerca.",
   ],
   oficio: [
     "¿Qué sabés hacer?",

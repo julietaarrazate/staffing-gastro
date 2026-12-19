@@ -4,7 +4,7 @@
  * "Disponible ahora" (ADR-0014): el trabajador prende su posición real por
  * una ventana corta (`AVAILABLE_NOW_TTL`, 4h en el backend), para que el
  * comercio mida la distancia desde dónde está buscando AHORA y no desde su
- * domicilio.
+ * domicilio. Desde el ADR-0043 su Inicio y su Mapa también miden desde ahí.
  *
  * Distinto de `useEnRouteSharing` ("va en camino") en lo esencial:
  * - **Una sola captura, no seguimiento.** `start()` pide la posición UNA
@@ -21,9 +21,10 @@
  * hasta cuándo sigue prendido y pueda apagarlo.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import type { AvailableNowStatus } from "@/lib/types";
+import { availableNowOrigin } from "@/lib/current-location";
 import { getCurrentPosition } from "@/lib/geolocation";
 
 export interface AvailableNow {
@@ -35,6 +36,9 @@ export interface AvailableNow {
   active: boolean;
   /** ISO de cuándo vence, para mostrar "hasta las 22:30". */
   until: string | null;
+  /** La posición compartida, mientras sigue vigente (ADR-0043): desde ahí
+   * miden el Inicio y el Mapa. `null` apagado o vencido. */
+  origin: [number, number] | null;
   /** `true` mientras se resuelve la carga inicial o una acción. */
   loading: boolean;
   error: string | null;
@@ -54,7 +58,8 @@ export function useAvailableNow(token: string | null): AvailableNow {
     const mine = ++latestRead.current;
     try {
       const result = await api.get<AvailableNowStatus>("/workers/me/available-now", token);
-      if (mine === latestRead.current) setStatus(result);
+      // Una respuesta sin cuerpo no es un estado: se deja lo que ya se veía.
+      if (mine === latestRead.current && result) setStatus(result);
     } catch {
       // Sin perfil todavía, o backend caído: se deja lo que ya se veía (o
       // apagado, al montar) — no bloquea el resto de la pantalla por esto.
@@ -142,5 +147,15 @@ export function useAvailableNow(token: string | null): AvailableNow {
     }
   }, [token]);
 
-  return { active: status.active, until: status.until, loading, error, start, stop };
+  // Dos números, no el objeto: quien lo use como dependencia no se redibuja
+  // en cada lectura del estado.
+  const point = availableNowOrigin(status);
+  const lat = point?.[0] ?? null;
+  const lng = point?.[1] ?? null;
+  const origin = useMemo<[number, number] | null>(
+    () => (lat !== null && lng !== null ? [lat, lng] : null),
+    [lat, lng]
+  );
+
+  return { active: status.active, until: status.until, origin, loading, error, start, stop };
 }

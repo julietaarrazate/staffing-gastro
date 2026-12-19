@@ -407,3 +407,76 @@ test("Inicio vacío porque ya vio todo: queda el texto de siempre y también ofr
   await page.getByRole("button", { name: "Ver todos en Buscar" }).click();
   await expect(page).toHaveURL(/\/buscar$/);
 });
+
+// --- «Disponible ahora» mueve también el Inicio (ADR-0043) -------------------
+
+/** El estado de «Disponible ahora» que devuelve el servidor a su dueña. */
+async function disponibleAhora(page: Page, en: [number, number] | null) {
+  await page.route("**/api/v1/workers/me/available-now", (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(
+        en
+          ? {
+              active: true,
+              until: new Date(Date.now() + 3 * 3600_000).toISOString(),
+              latitude: en[0],
+              longitude: en[1],
+            }
+          : { active: false, until: null, latitude: null, longitude: null }
+      ),
+    })
+  );
+}
+
+test("con «Disponible ahora» prendido, el Inicio mide desde donde está la persona y lo dice", async ({ page }) => {
+  // Vive en Palermo, hoy está en Córdoba: el servidor ya le manda lo de allá.
+  const feedRequests = await setup(page, [shift("s-cordoba", "Córdoba", CORDOBA)]);
+  await disponibleAhora(page, CORDOBA);
+
+  await page.goto("/feed");
+
+  // El corte de la pantalla no lo saca: mide desde la misma posición que el servidor.
+  await expect(page.getByTestId("feed-hero-card")).toContainText("Córdoba");
+  await expect(page.getByText("donde estás ahora", { exact: true })).toBeVisible();
+  const estado = page.getByTestId("ubicacion-disponible-ahora");
+  await expect(estado).toContainText(/Disponible ahora hasta las \d{2}:\d{2}/);
+  await expect(estado).toHaveAttribute("href", "/profile");
+  await expect(page.getByTestId("inicio-disponible-ahora")).toContainText("Los comercios de la zona también te ven cerca");
+  // Un solo interruptor: con esto prendido no se ofrece además «Estoy acá».
+  await expect(page.getByRole("button", { name: "Estoy acá" })).toHaveCount(0);
+
+  // La posición no viaja en el pedido del feed: el servidor usa la que ya tiene.
+  expect(feedRequests.length).toBeGreaterThan(0);
+  for (const url of feedRequests) {
+    expect(url.searchParams.has("latitude")).toBe(false);
+    expect(url.searchParams.has("longitude")).toBe(false);
+  }
+});
+
+test("con «Disponible ahora» apagado, el Inicio mide desde la zona y explica para qué sirve prenderlo", async ({ page }) => {
+  await setup(page, [shift("s-cordoba", "Córdoba", CORDOBA, true), shift("s-palermo", "Palermo", PALERMO)]);
+  await disponibleAhora(page, null);
+
+  await page.goto("/feed");
+
+  await expect(page.getByTestId("feed-hero-card")).toContainText("Palermo");
+  await expect(page.getByText("Bar Córdoba")).toHaveCount(0);
+  const ayuda = page.getByTestId("inicio-disponible-ahora");
+  await expect(ayuda).toContainText("ves los turnos de donde estás; los comercios de la zona te ven cerca");
+  await expect(ayuda.getByRole("link", { name: "Disponible ahora" })).toHaveAttribute("href", "/profile");
+  await expect(page.getByTestId("ubicacion-disponible-ahora")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Estoy acá" })).toBeVisible();
+});
+
+test("con «Disponible ahora» prendido y nada cerca, el vacío dice desde dónde se midió", async ({ page }) => {
+  await setup(page, []);
+  await disponibleAhora(page, CORDOBA);
+
+  await page.goto("/feed");
+
+  await expect(page.getByText("No hay turnos cerca de donde estás ahora")).toBeVisible();
+  await expect(page.getByText(/Con «Disponible ahora» prendido medimos desde donde estás/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ver todos en Buscar" })).toBeVisible();
+});
