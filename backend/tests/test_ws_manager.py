@@ -5,7 +5,11 @@ pasa por HTTP/WS real: alcanza con ejercitar la lógica del gestor."""
 import asyncio
 from uuid import uuid4
 
-from app.core.ws_manager import MAX_CONNECTIONS_PER_KEY, ConnectionManager
+from app.core.ws_manager import (
+    MAX_CHAT_CONNECTIONS_PER_USER,
+    MAX_CONNECTIONS_PER_KEY,
+    ConnectionManager,
+)
 
 
 class FakeWebSocket:
@@ -126,3 +130,50 @@ async def test_broadcast_chat_drops_a_broken_connection():
 
     assert healthy.sent == [{"type": "message"}, {"type": "read"}]
     assert broken.sent == []
+
+
+def test_connect_chat_cuenta_por_persona_entre_turnos():
+    manager = ConnectionManager()
+    persona = uuid4()
+    aceptadas = [
+        manager.connect_chat(uuid4(), uuid4(), object(), user_id=persona)
+        for _ in range(MAX_CHAT_CONNECTIONS_PER_USER + 2)
+    ]
+    assert aceptadas.count(True) == MAX_CHAT_CONNECTIONS_PER_USER == 12
+    # Otra persona no se ve afectada.
+    assert manager.connect_chat(uuid4(), uuid4(), object(), user_id=uuid4()) is True
+
+
+def test_receive_text_until_un_frame_binario_no_rompe():
+    from app.core.ws_vigencia import receive_text_until
+
+    class Socket:
+        def __init__(self, mensajes):
+            self.mensajes = list(mensajes)
+
+        async def receive(self):
+            return self.mensajes.pop(0)
+
+    async def correr():
+        binario = Socket([{"type": "websocket.receive", "bytes": b"\x00\x01"}])
+        assert await receive_text_until(binario, None) is None
+        assert await receive_text_until(binario_con_texto(), None) == "ping"
+
+    def binario_con_texto():
+        return Socket([{"type": "websocket.receive", "text": "ping"}])
+
+    asyncio.run(correr())
+
+
+def test_receive_text_until_propaga_la_desconexion():
+    import pytest
+    from fastapi import WebSocketDisconnect
+
+    from app.core.ws_vigencia import receive_text_until
+
+    class Socket:
+        async def receive(self):
+            return {"type": "websocket.disconnect", "code": 1001}
+
+    with pytest.raises(WebSocketDisconnect):
+        asyncio.run(receive_text_until(Socket(), None))

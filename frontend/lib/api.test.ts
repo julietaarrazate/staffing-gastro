@@ -551,7 +551,7 @@ describe("errores con código (verificación en dos pasos, ADR-0023)", () => {
           { type: "greater_than_equal", loc: ["body", "years_experience"], msg: "x", ctx: { ge: 0 } },
         ])
       ).toBe("Años de experiencia: entre 0 y 80");
-      expect(msg([{ type: "greater_than_equal", loc: ["body", "pay_amount"], msg: "x", ctx: { ge: 0 } }])).toBe("Pago: mínimo 0");
+      expect(msg([{ type: "greater_than_equal", loc: ["body", "pay_amount"], msg: "x", ctx: { ge: 1 } }])).toBe("Pago: mínimo 1");
       expect(msg([{ type: "less_than_equal", loc: ["body", "latitude"], msg: "x", ctx: { le: 90 } }])).toBe("Máximo 90");
     });
 

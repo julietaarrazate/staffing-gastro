@@ -25,6 +25,7 @@ from app.modules.admin.api.schemas import (
     AdminSubscriptionSummaryResponse,
     AdminUserDetailResponse,
     AdminUserResponse,
+    DemoteAdminRequest,
     ImpersonateResponse,
     LiveShiftsResponse,
     PaymentCommitmentRequest,
@@ -40,7 +41,10 @@ from app.modules.admin.api.schemas import (
 from app.modules.admin.application.exceptions import (
     CannotImpersonateAdminError,
     CannotModifySelfError,
+    ConfiguredAdminError,
+    LastAdminError,
     TargetCompanyNotFoundError,
+    TargetNotAdminError,
     TargetUserNotFoundError,
 )
 from app.modules.admin.application.periods import MAX_WEEKS, METRICS_PERIODS
@@ -399,6 +403,54 @@ async def promote_user(
     # Otorga rol ADMIN — el evento de mayor sensibilidad de todo este router.
     logger.warning("admin promote_user: admin=%s target=%s → ADMIN", current.id, user_id)
     await audit.record(current.id, registro.ACTION_PROMOTE, registro.TARGET_USER, user_id)
+    return result
+
+
+@router.post(
+    "/users/{user_id}/demote",
+    response_model=AdminUserResponse,
+    summary="Quitar el rol de administrador (vuelve a trabajador o comercio), con motivo",
+)
+async def demote_admin(
+    user_id: UUID,
+    payload: DemoteAdminRequest,
+    current: AdminDep,
+    service: ServiceDep,
+    audit: AuditDep,
+):
+    try:
+        result = await service.demote_from_admin(current, user_id, UserRole(payload.role))
+    except CannotModifySelfError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No podés quitarte el rol de administradora a vos misma",
+        ) from exc
+    except TargetUserNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Usuario no encontrado"
+        ) from exc
+    except TargetNotAdminError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="Esa cuenta no es administradora"
+        ) from exc
+    except ConfiguredAdminError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "Esa cuenta figura en ADMIN_EMAILS: el servidor la volvería a "
+                "promover al reiniciar. Sacala de esa lista y después quitale el rol."
+            ),
+        ) from exc
+    except LastAdminError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Tiene que quedar al menos otra administradora activa",
+        ) from exc
+    logger.warning("admin demote_user: admin=%s target=%s → %s", current.id, user_id, payload.role)
+    # Estricto, como promover: si no queda en el registro, el pedido falla.
+    await audit.record(
+        current.id, registro.ACTION_DEMOTE, registro.TARGET_USER, user_id, payload.reason
+    )
     return result
 
 

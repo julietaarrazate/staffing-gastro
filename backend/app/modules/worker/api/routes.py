@@ -6,6 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.core.cloudinary import CloudinaryNotConfiguredError
+from app.core.url import MENSAJE_IMAGEN_NO_ACEPTADA
 from app.core.config import settings
 from app.modules.verification.domain.value_objects import ClaimStatus, ClaimType
 from app.modules.identity.api.dependencies import get_current_user, require_roles
@@ -35,8 +36,13 @@ from app.modules.worker.domain.exceptions import (
     CvFileNotAcceptedError,
     CvFileReleasedError,
     CvNotFoundError,
+    PhotoNotAcceptedError,
     WorkerProfileAlreadyExistsError,
     WorkerProfileNotFoundError,
+)
+
+_PHOTO_NOT_ACCEPTED = HTTPException(
+    status_code=422, detail=MENSAJE_IMAGEN_NO_ACEPTADA
 )
 
 router = APIRouter(prefix="/workers", tags=["workers"])
@@ -111,6 +117,8 @@ async def create_my_profile(
         raise _CV_NOT_ACCEPTED from exc
     except CvFileReleasedError as exc:
         raise _CV_RELEASED from exc
+    except PhotoNotAcceptedError as exc:
+        raise _PHOTO_NOT_ACCEPTED from exc
     return await _to_response(profile, users, verification)
 
 
@@ -154,6 +162,8 @@ async def update_my_profile(
         raise _CV_NOT_ACCEPTED from exc
     except CvFileReleasedError as exc:
         raise _CV_RELEASED from exc
+    except PhotoNotAcceptedError as exc:
+        raise _PHOTO_NOT_ACCEPTED from exc
     return await _to_response(profile, users, verification)
 
 
