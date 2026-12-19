@@ -374,3 +374,15 @@ async def test_mirando_una_cuenta_ajena_no_se_ven_sus_sesiones(
         cierre = await client.post(f"{API}/auth/sessions/revoke-others", headers=mirando)
         assert cierre.status_code == 403
         assert (await de_ella.get(f"{API}/auth/me", headers=ella)).status_code == 200
+
+
+async def test_un_token_de_acceso_suelto_no_cierra_nada(client: AsyncClient):
+    """Sin la cookie de sesión del navegador el pedido se rechaza y las
+    sesiones siguen como estaban: un token filtrado no echa a la dueña."""
+    await register_user(client, email="suelto@staffya.com", role="worker")
+    telefono = await _entrar(client, "suelto@staffya.com", CHROME_ANDROID)
+    async with new_client() as ajeno:
+        cierre = await ajeno.post(f"{API}/auth/sessions/revoke-others", headers=telefono)
+        assert cierre.status_code == 401
+    assert (await client.get(f"{API}/auth/me", headers=telefono)).status_code == 200
+    assert len(await _sesiones(client, telefono)) == 1

@@ -934,7 +934,12 @@ class IdentityService:
         current_jti = self._own_refresh_jti(user, refresh_token)
         active = await self._sessions.list_active_for_user(user.id, datetime.now(timezone.utc))
         current = next((item for item in active if item.jti == current_jti), None)
-        others = len(active) - (1 if current is not None else 0)
+        if current is None:
+            # Sin la cookie de sesión de este navegador no se cierra nada: un
+            # token de acceso suelto (filtrado en un log, por ejemplo) no
+            # alcanza para echar a la dueña y quedarse con una sesión nueva.
+            raise InvalidTokenError()
+        others = len(active) - 1
 
         closed = await self._revoke_everything(user.id, if_generation=generation)
         tokens = None
