@@ -8,7 +8,7 @@ import { useRequireAuth } from "@/lib/use-require-auth";
 import { getErrorMessage } from "@/lib/errors";
 import { useIdempotencyKeys } from "@/lib/idempotency";
 import { EventResult, SKILL_LABELS, WORKER_SKILLS, WorkerSkill } from "@/lib/types";
-import { argentinaISOToLocalInput, formatShiftDayLong, formatShiftTime, localInputToArgentinaISO } from "@/lib/datetime";
+import { argentinaDateOf, argentinaISOToLocalInput, formatShiftDayLong, formatShiftTime, localInputToArgentinaISO } from "@/lib/datetime";
 import { AI_EVENT_DRAFT_STORAGE_KEY, AssistantEventDraft } from "@/lib/use-ai-assistant";
 import LocationPicker, { LocationSelection } from "@/components/LocationPicker";
 import { useCompanyPlace } from "@/lib/company-place";
@@ -333,7 +333,7 @@ function NewEventForm() {
       clave: "hasta",
       etiqueta: "Hasta",
       valor: finIso
-        ? `${formatShiftTime(finIso)}${horario.alDiaSiguiente ? " del día siguiente" : ""}`
+        ? `${formatShiftTime(finIso)}${inicioIso && argentinaDateOf(finIso) !== argentinaDateOf(inicioIso) ? " del día siguiente" : ""}`
         : null,
       onEditar: () => editar("evento-horario"),
     },

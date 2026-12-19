@@ -28,6 +28,7 @@ import {
 } from "@/lib/types";
 
 import {
+  argentinaDateOf,
   argentinaISOToLocalInput,
   formatDuration,
   formatShiftDayLong,
@@ -908,7 +909,7 @@ function NewShiftWizard() {
       clave: "hasta",
       etiqueta: "Hasta",
       valor: finIso
-        ? `${formatShiftTime(finIso)}${horario.alDiaSiguiente ? " del día siguiente" : ""}`
+        ? `${formatShiftTime(finIso)}${inicioIso && argentinaDateOf(finIso) !== argentinaDateOf(inicioIso) ? " del día siguiente" : ""}`
         : null,
       detalle: durationMinutes != null ? `Jornada de ${formatDuration(durationMinutes)}` : null,
       onEditar: () => editarDesdeChequeo(STEP_CUANDO),

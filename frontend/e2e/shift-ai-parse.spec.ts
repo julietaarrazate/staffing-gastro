@@ -127,11 +127,18 @@ test("describir el turno con texto precarga el wizard, sin publicar nada solo", 
   // La misma carrera que con "Completar": el click resuelve antes de que
   // salga el POST, y leer `publishedBody` en el acto a veces daba null (pasó
   // en CI el 2026-10-09 y una vez en local). Se espera el request.
+  // Lo cargó la IA: chequeo previo y doble confirmación (2026-12-19). Sin
+  // «Está todo bien» no se publica, y «Publicar turno» pide confirmar.
+  await expect(page.getByTestId("pre-chequeo")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Publicar turno" })).toBeDisabled();
+  await page.getByRole("switch", { name: "Está todo bien" }).click();
+  await page.getByRole("button", { name: "Publicar turno" }).click();
+  expect(publishedBody).toBeNull();
   await Promise.all([
     page.waitForRequest(
       (req) => req.method() === "POST" && new URL(req.url()).pathname.endsWith("/api/v1/shifts")
     ),
-    page.getByRole("button", { name: "Publicar turno" }).click(),
+    page.getByRole("button", { name: "Sí, publicar" }).click(),
   ]);
 
   // El turno publicado lleva el horario y el pago que vinieron del texto,

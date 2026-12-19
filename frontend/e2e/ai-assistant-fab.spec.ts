@@ -125,13 +125,13 @@ test("crear_turno: con datos completos, salta directo a revisar y publicar", asy
   await expect(page.getByRole("button", { name: "Publicar turno" })).toBeVisible();
 });
 
-test("crear_turno: con datos parciales, frena justo en lo primero que falta", async ({
+test("crear_turno: con datos parciales, cae en el chequeo previo, que dice qué falta", async ({
   page,
 }) => {
-  // El mismo criterio, del otro lado: si la IA no pudo inferir el pago (acá
-  // no vino en el texto), el wizard tiene que frenar en el paso "Pago" —
-  // ni en el paso 1 (puesto/horario ya están) ni saltarse directo a
-  // publicar con un monto vacío.
+  // Desde el 2026-12-19 lo que carga el asistente cae siempre en el chequeo
+  // previo (antes frenaba en el primer paso sin resolver): si la IA no pudo
+  // inferir el pago, el chequeo lo lista en «Falta completar» y no deja
+  // publicar hasta completarlo (ver `asistente-pre-chequeo.spec.ts`).
   await injectSession(page);
   await blockExternalHosts(page);
   await mockEmptyNotifications(page);
@@ -162,6 +162,9 @@ test("crear_turno: con datos parciales, frena justo en lo primero que falta", as
   await openAssistantAndAsk(page, "necesito un mozo el sábado a la noche");
 
   await expect(page).toHaveURL(/\/shifts\/new/);
+  await expect(page.getByTestId("pre-chequeo-faltan")).toContainText("El pago");
+  await expect(page.getByRole("button", { name: "Publicar turno" })).toBeDisabled();
+  await page.getByRole("button", { name: "Editar pago" }).click();
   await expect(page.getByRole("heading", { name: "¿Cuánto pagás?" })).toBeVisible();
 });
 
@@ -197,6 +200,9 @@ test("crear_evento: llega al wizard de evento con los roles ya precargados", asy
   await openAssistantAndAsk(page, "necesito crear un evento: 1 bachero, 1 bartender, 2 mozos");
 
   await expect(page).toHaveURL(/\/shifts\/new-event/);
+  // Cae en el chequeo previo (2026-12-19); «Editar» abre el formulario con los roles.
+  await expect(page.getByTestId("pre-chequeo")).toContainText("2 × Mozo/a");
+  await page.getByRole("button", { name: "Editar puesto" }).first().click();
   await expect(page.getByRole("button", { name: "Sacar este rol" })).toHaveCount(3);
 });
 
