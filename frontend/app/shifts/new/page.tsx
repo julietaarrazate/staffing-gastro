@@ -169,7 +169,9 @@ function NewShiftWizard() {
   const [startAt, setStartAt] = useState("");
   const [endAt, setEndAt] = useState("");
   const [payAmount, setPayAmount] = useState("");
-  const [tips, setTips] = useState(true);
+  // Sin tildar: las propinas se marcan si el comercio las ofrece, como el
+  // backend y el asistente (recorrida previa a la beta, 2026-12-19).
+  const [tips, setTips] = useState(false);
   const [meal, setMeal] = useState(false);
   const [urgent, setUrgent] = useState(false);
   const [dressCode, setDressCode] = useState("");

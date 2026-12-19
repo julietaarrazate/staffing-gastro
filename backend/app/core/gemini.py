@@ -119,7 +119,7 @@ en español informal de Argentina. Hoy es {today} (hora de Argentina). Reglas:
 - `urgent`: true si el texto sugiere que es para cubrir ya/hoy/urgente. "para hoy"
   cuenta como urgente.
 - `meal`: true si menciona que incluye comida/vianda.
-- `tips`: true salvo que el texto diga explícitamente que NO hay propinas.
+- `tips`: true sólo si el texto menciona que hay propinas; si no las nombra, false.
 - `dress_code`: si se menciona un código de vestimenta, transcribilo corto
   ("camisa negra", "todo de negro", "uniforme del local"). Si no, null.
 No inventes datos que el texto no sugiere, pero SÍ deducí lo que se sigue \
@@ -800,7 +800,7 @@ async def parse_shift_text(text: str) -> ParsedShiftDraft:
         pay_amount=_monto(data.get("pay_amount")),
         urgent=urgent,
         meal=bool(data.get("meal", False)),
-        tips=bool(data.get("tips", True)),
+        tips=bool(data.get("tips", False)),
         dress_code=_texto_acotado(data.get("dress_code"), maximo=60),
         # Ojo: se calcula sobre `position` YA normalizado (un puesto que
         # Gemini no supo inferir llega como "desconocido", que no está en
@@ -986,8 +986,8 @@ Reglas de extracción según el intent (dejá en null/"desconocido" lo que no pu
 confianza, no inventes datos que el texto no sugiere):
 - `crear_turno`: `position` (de esta lista: {positions}; si no podés inferirlo, "desconocido"), \
 `start_at`/`end_at` (ISO-8601 con offset -03:00, resolviendo días relativos contra hoy), \
-`pay_amount` (sólo el número), `urgent`, `meal`, `tips` (true salvo que diga explícitamente que no \
-hay), `dress_code`.
+`pay_amount` (sólo el número), `urgent`, `meal`, `tips` (true sólo si menciona \
+que hay propinas; si no las nombra, false), `dress_code`.
 - `crear_evento`: `event_positions` (lista de {{position, quantity}}, una entrada por puesto \
 mencionado, `position` de la misma lista de arriba), y los mismos `start_at`/`end_at`/`pay_amount`/\
 `urgent`/`meal`/`tips`/`dress_code` de arriba, compartidos por todos los roles del evento. Cuando \
@@ -1111,7 +1111,7 @@ class AssistantQueryResult:
     pay_amount: float | None = None
     urgent: bool = False
     meal: bool = False
-    tips: bool = True
+    tips: bool = False
     dress_code: str | None = None
     # `crear_evento`
     event_positions: list[AssistantEventRole] = field(default_factory=list)
@@ -1312,7 +1312,7 @@ async def interpret_assistant_query(
         pay_amount=pay_amount,
         urgent=urgent,
         meal=bool(data.get("meal", False)),
-        tips=bool(data.get("tips", True)),
+        tips=bool(data.get("tips", False)),
         dress_code=_texto_acotado(data.get("dress_code"), maximo=60),
         event_positions=event_positions,
         query_filter=query_filter,

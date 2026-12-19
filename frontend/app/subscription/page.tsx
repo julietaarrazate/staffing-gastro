@@ -155,7 +155,7 @@ function SubscriptionContent() {
         window.location.href = res.checkout_url;
         return;
       }
-      toast("Plan actualizado");
+      toast(billing ? "Plan actualizado" : `Listo: estás en el plan ${pendingPlan.name}. Durante la beta no se cobra.`);
       setPendingPlan(null);
       await load();
     } catch (err) {
@@ -425,10 +425,18 @@ function SubscriptionContent() {
                 </p>
               </>
             ) : (
-              <p className="text-sm text-ink-soft">
-                ¿Confirmás el cambio al plan <strong>{pendingPlan.name}</strong> por{" "}
-                <strong>{formatArs(pendingPlan.price_ars)}/mes</strong>?
-              </p>
+              // Sin cobro (beta) el cambio no cuesta nada, y se dice: antes decía
+              // «por $20.000/mes» y el comercio creía que le iban a cobrar
+              // (recorrida previa a la beta, 2026-12-19). Igual que /precios:
+              // sin comisión y sin cobro hasta que se anuncien los planes.
+              <>
+                <p className="text-sm text-ink-soft">
+                  ¿Pasás al plan <strong>{pendingPlan.name}</strong>? Durante la beta no se cobra nada.
+                </p>
+                <p className="text-sm text-ink-soft">
+                  Antes de que empiece el cobro te avisamos, y ahí elegís si seguís.
+                </p>
+              </>
             )}
             <div className="flex flex-col gap-2">
               <Button fullWidth loading={subscribing} disabled={subscribing} onClick={confirmSubscribe}>

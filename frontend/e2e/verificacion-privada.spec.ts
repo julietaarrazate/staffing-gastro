@@ -162,6 +162,11 @@ test("la cola del admin muestra cada evidencia con su link que vence", async ({ 
   const dni = page.getByRole("img", { name: "DNI (frente)" });
   await expect(dni).toBeVisible({ timeout: 15_000 });
   await expect(dni).toHaveAttribute("src", signedUrl("ev-dni"));
+  // Que la imagen CARGUE, no sólo que esté el <img>: el servidor de los E2E
+  // es `next start` con la CSP de producción, que la bloqueaba (2026-12-19).
+  await expect
+    .poll(() => dni.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0))
+    .toBe(true);
   // La constancia (PDF) se abre como documento, con su propio link.
   await expect(page.getByRole("link", { name: /Abrir documento/ })).toHaveAttribute(
     "href",

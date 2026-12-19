@@ -978,7 +978,7 @@ def _shift_fields(text: str, today: date, *, position: str | None) -> dict:
         "pay_amount": _find_pay(t),
         "urgent": bool(re.search(r"\b(urgente|urgencia|ya|ahora|hoy|cuanto antes|lo antes posible)\b", t)),
         "meal": bool(re.search(r"\b(comida|vianda|cena|almuerzo)\b", t)) and not re.search(r"\bsin (comida|vianda)\b", t),
-        "tips": not re.search(r"\b(sin|no hay|no incluye|no tiene) propinas?\b", t),
+        "tips": bool(re.search(r"\bpropinas?\b", t)) and not re.search(r"\b(sin|no hay|no incluye|no tiene) propinas?\b", t),
         "dress_code": dress.group(1).strip()[:60] if dress else None,
     }
 

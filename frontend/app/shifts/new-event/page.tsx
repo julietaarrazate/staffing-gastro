@@ -95,7 +95,7 @@ function NewEventForm() {
   const [changingPlace, setChangingPlace] = useState(false);
   const [dressCode, setDressCode] = useState("");
   const [urgent, setUrgent] = useState(false);
-  const [tips, setTips] = useState(true);
+  const [tips, setTips] = useState(false);
   const [meal, setMeal] = useState(false);
   const [roles, setRoles] = useState<RoleRow[]>([newRole()]);
   const [submitting, setSubmitting] = useState(false);

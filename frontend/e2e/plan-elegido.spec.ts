@@ -138,7 +138,7 @@ test("alta con ?plan=basico: bienvenida y Mi plan con Básico resaltado", async 
 
   // 4. La acción del aviso es la de siempre (cobro apagado: cambio inmediato).
   await aviso.getByRole("button", { name: "Activar este plan" }).click();
-  await expect(page.getByRole("dialog")).toContainText("¿Confirmás el cambio al plan Básico");
+  await expect(page.getByRole("dialog")).toContainText("¿Pasás al plan Básico? Durante la beta no se cobra nada.");
   await page.getByRole("button", { name: "Confirmar" }).click();
   await expect(aviso).toContainText("Ya es tu plan.");
   await expect(aviso.getByRole("button")).toHaveCount(0);

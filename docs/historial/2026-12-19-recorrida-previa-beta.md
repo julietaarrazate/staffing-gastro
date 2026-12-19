@@ -1,0 +1,14 @@
+# Recorrida previa a la beta y sus arreglos «antes de la beta» (#915)
+
+**Pedido:** Julieta (2026-12-19): el punto 6, revisión completa de funcionalidad y experiencia antes de abrir la beta; después, los arreglos «antes de la beta», dejando `/privacidad` y los términos para el final («puede sufrir modificaciones»), y lo demás a criterio de la sesión.
+
+**Qué cambió:**
+- La admin vuelve a ver el DNI y la selfie en `/admin/verificacion`. El link firmado que vence (`private_download_url`, `backend/app/core/cloudinary.py`) sale de `api.cloudinary.com`, y el `img-src` de la CSP (`frontend/next.config.ts`) sólo dejaba `res.cloudinary.com` desde el endurecimiento del 2026-12-18: la admin veía recuadros rotos. `e2e/verificacion-privada.spec.ts` ahora exige que la imagen cargue, no sólo que exista el `<img>` (falla sin el arreglo: el servidor de los E2E es `next start`, con la CSP de producción).
+- El mapa de Buscar encuadra al abrir a la persona y los tres turnos más cercanos (hasta 15 km) en vez de abrir fijo en zoom 14 (`components/worker/ShiftMap.tsx`, `lib/map/encuadre.ts`, `fitPoints` con margen por lado). Re-encuadra si llega la ubicación o la primera tanda de turnos; nunca después de que la persona movió el mapa.
+- «Mi plan» con el cobro apagado: el diálogo dice «Durante la beta no se cobra nada» en vez de «por $20.000/mes», y el aviso lo repite (`app/subscription/page.tsx`). Cambiar de plan sigue siendo posible: con el cobro apagado el plan no limita nada y la elección sirve de señal de qué plan querría cada comercio.
+- «Acepta propinas» arranca sin tildar al publicar, como el backend; el asistente sólo las marca si el comercio las nombra (`app/shifts/new/page.tsx`, prompt y valores por defecto en `backend/app/core/gemini.py`, simulado en `tools/e2e-local/fakes.py`).
+- Arnés: `_gemini_url` simulado acepta el modelo (se rompió con #909).
+
+**Por qué así:** la lista completa (44 hallazgos confirmados por un segundo agente, con capturas) vive en el tablero privado https://claude.ai/artifact/DVobNaFpgxhcuKaj52fi81, porque el repo es público; acá y en `planning/BETA_TABLERO.md` → «Etapa 7» quedan los títulos. De «Mi plan» se descartó esconder los planes mientras no haya cobro: es un rediseño de una pantalla con varios E2E, y el problema real era que el texto prometía un cobro. Las propinas por defecto se alinean con el backend (`tips: false`): publicar «+ propinas» sin que el comercio lo diga promete algo que puede no cumplirse.
+
+**Queda abierto:** la tanda «primera semana» y lo de «más adelante» (`BETA_TABLERO.md` → «Etapa 7»); `/privacidad` con versión de términos nueva, al final; probar en un teléfono real el mapa, el micrófono, un aviso push y el alta con Google. La medición del asistente («Medir el asistente») no se volvió a correr por el cambio de propinas: el único caso que mira `tips` espera `false`.
