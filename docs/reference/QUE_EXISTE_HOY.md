@@ -309,6 +309,8 @@ listados más abajo.
   se ve en la app, y nunca claves, links ni las fotos del documento. Tres por
   día. Eliminar pide la contraseña (o escribir `ELIMINAR` si la cuenta entra
   con Google y no tiene una) y no se puede con un turno sin terminar, ni con
+  un turno trabajado sin marcar como pagado o con un «no cobré» sin resolver
+  (sólo el comercio: a quien trabaja le deben, no debe), ni con
   la cuenta suspendida, ni siendo admin, ni con una cuenta compartida de
   prueba. Se borra lo que es sólo de la persona (datos del perfil, fotos, CV,
   imágenes del documento, postulaciones que no llegaron a un turno, guardados,

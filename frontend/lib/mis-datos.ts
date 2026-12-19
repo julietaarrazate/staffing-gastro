@@ -66,5 +66,6 @@ export function descargarJson(datos: unknown, nombre: string): void {
   a.href = url;
   a.download = nombre;
   a.click();
-  URL.revokeObjectURL(url);
+  // Se suelta un instante después: soltarla en el mismo tick puede cortar la descarga.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

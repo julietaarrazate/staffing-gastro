@@ -72,12 +72,23 @@ Lo técnico:
 - No se usó `admin_actions`: la baja la hace la persona, no una admin. Queda
   un log `account.deleted` con el id y nada más.
 
+**Lo que encontró la revisión:** (1) la baja servía para esquivar un pago: un
+comercio con turnos finalizados sin marcar como pagados, o con un aviso de «no
+cobré» sin resolver, podía eliminarse y dejar la deuda. Ahora eso lo frena
+(regla en `shift/domain/baja.py`, consulta en `shift/infrastructure/account_data.py`,
+mismo 409 y mismo aviso previo que los otros impedimentos); a quien trabaja no
+le cambia nada, porque a él le deben. (2) Se podía marcar como favorita una
+cuenta eliminada o suspendida, y seguía en la lista: ahora da el mismo 404 que
+un perfil inexistente y no aparece. (3) El diálogo de baja avisa a quien entró
+con Google y no tiene contraseña que la cree con «Olvidé mi contraseña». (4) La
+descarga del JSON suelta la URL temporal un segundo después del clic, no en el
+mismo instante.
+
 **Queda abierto:**
 
 - El texto legal de `/privacidad` y `/terminos` sobre esta función lo suma
   quien coordina (no se tocó acá, ni `LEGAL_TERMS_VERSION`).
-- A decidir por Julieta: si un comercio con un turno terminado y todavía sin
-  marcar como pagado puede eliminarse (hoy puede); si los tickets de soporte
+- A decidir por Julieta: si los tickets de soporte
   se conservan (hoy quedan, a nombre de «Cuenta eliminada») o se borran; y
   cuánto tiempo se guardan los pagos del plan y las aceptaciones de términos
   de una cuenta eliminada.

@@ -90,6 +90,10 @@ test("eliminar la cuenta: explica, pide la contraseña y vuelve a la portada con
   await expect(d.getByText(/tu foto y tu CV/)).toBeVisible();
   await expect(d.getByText(/a nombre de «Cuenta eliminada»/)).toBeVisible();
   await expect(d.getByText("No se puede deshacer.")).toBeVisible();
+  await expect(d.getByRole("link", { name: "«Olvidé mi contraseña»" })).toHaveAttribute(
+    "href",
+    "/recuperar",
+  );
 
   const confirmar = d.getByRole("button", { name: "Eliminar mi cuenta" });
   await expect(confirmar).toBeDisabled();

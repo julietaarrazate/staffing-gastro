@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { FilaSuave, FilasSuaves } from "@/components/profile/ProfileParts";
 import { Button, Modal, Spinner, TextField, useToast } from "@/components/ui";
@@ -169,6 +170,15 @@ export default function TusDatos() {
                   autoComplete="current-password"
                   error={error ?? undefined}
                 />
+              )}
+              {!conPalabra && (
+                <p className="mt-2 text-xs text-ink-soft">
+                  ¿Entrás con Google y no tenés contraseña? Creala con{" "}
+                  <Link href="/recuperar" className="font-semibold text-ink underline">
+                    «Olvidé mi contraseña»
+                  </Link>{" "}
+                  y volvé.
+                </p>
               )}
             </div>
             <div className="mt-5 flex justify-end gap-2">
