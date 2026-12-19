@@ -36,6 +36,9 @@ class AssistantQueryResponse(BaseModel):
 
     intent: str
     message: str | None = None
+    # Cuántas consultas le quedan hoy a esta cuenta (tope diario por cuenta),
+    # ya descontada esta. Para el «te quedan N consultas hoy» de la pantalla.
+    remaining_today: int | None = None
 
     # `crear_turno`, `crear_evento` y `repetir_turno` (2026-12-19), para el
     # chequeo previo: `missing` es lo que falta definir, en palabras;
@@ -92,6 +95,8 @@ class WorkerQueryResponse(BaseModel):
 
     intent: str
     message: str | None = None
+    # Cuántas consultas le quedan hoy a esta cuenta, ya descontada esta.
+    remaining_today: int | None = None
     positions: list[WorkerSkill] | None = None
     zone_name: str | None = None
     radius_km: float | None = None
@@ -99,3 +104,11 @@ class WorkerQueryResponse(BaseModel):
     date_filter: str | None = None
     # Día pedido ("estoy libre el sábado"), calculado en el servidor.
     date: Date | None = None
+
+
+class AssistantQuotaResponse(BaseModel):
+    """Cuánto le queda hoy a la cuenta en su asistente. Sólo lee: preguntar
+    no gasta una consulta."""
+
+    remaining_today: int
+    daily_limit: int

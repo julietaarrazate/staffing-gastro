@@ -36,6 +36,7 @@ from app.core.config import settings
 from app.core.gemini_horarios import (
     FECHAS_DICHAS,
     PistasDeHorario,
+    fecha_en_rango,
     nota_de_urgente,
     pistas_desde,
     resolver_horario,
@@ -706,6 +707,15 @@ def _fecha_iso(valor: object) -> str | None:
     return None
 
 
+def _fecha_iso_acotada(valor: object, hoy: date) -> str | None:
+    """Una fecha del modelo que se va a usar para armar un horario: fuera de
+    [ayer, hoy + 366 días] se descarta."""
+    iso = _fecha_iso(valor)
+    if iso is None or not fecha_en_rango(date.fromisoformat(iso), hoy):
+        return None
+    return iso
+
+
 def _monto(valor: object) -> int | float | None:
     if isinstance(valor, bool) or not isinstance(valor, (int, float)):
         return None
@@ -785,7 +795,9 @@ mencionado, `position` de la misma lista de arriba), y los mismos `start_at`/`en
 el texto da el horario o el pago UNA sola vez ("4 mozos y 2 bartenders de 20 a 2, 40 lucas cada \
 uno"), van en los campos compartidos y cada rol deja los suyos en null. Sólo si un rol tiene un \
 pago u horario DISTINTO del resto ("los bartenders a 50 lucas") lo ponés dentro de ese rol \
-(`pay_amount`/`start_at`/`end_at` del rol). "cada uno" = pago por persona.
+(`pay_amount`/`start_at`/`end_at` del rol). Si un rol lleva `start_at` propio, declarás también \
+dentro del rol su `hora_inicio_dicha` y su `hora_inferida`, con las mismas reglas de horario. \
+"cada uno" = pago por persona.
 - `consultar_turnos`: `query_filter`, uno de "hoy"/"urgentes"/"sin_cubrir"/"todos" (el que mejor \
 represente la pregunta; "todos" si no se puede inferir algo más específico).
 - `buscar_candidatos`: `search_position` (de la lista de arriba, o "desconocido").
@@ -840,6 +852,9 @@ _ASSISTANT_RESPONSE_SCHEMA = {
                     "pay_amount": {"type": "NUMBER", "nullable": True},
                     "start_at": {"type": "STRING", "nullable": True},
                     "end_at": {"type": "STRING", "nullable": True},
+                    # Cómo se dijo la hora de inicio PROPIA del rol.
+                    "hora_inicio_dicha": {"type": "INTEGER", "nullable": True},
+                    "hora_inferida": {"type": "BOOLEAN", "nullable": True},
                 },
                 "required": ["position", "quantity"],
             },
@@ -995,12 +1010,19 @@ async def interpret_assistant_query(
         role_start = _texto_o_nada(role.get("start_at"))
         role_end = _texto_o_nada(role.get("end_at"))
         if role_start or role_end:
-            # Horario propio del rol: sin las pistas del compartido (son de
-            # otro horario), sólo la red de seguridad.
+            # Horario propio del rol. La pista de la hora es la del inicio
+            # que se usa: la del rol si trae inicio propio, la compartida si
+            # sólo cambia el fin. Sin pista, `resolver_horario` no mueve la
+            # hora. El día dicho vale para todo el evento.
+            de_la_hora = pistas_desde(role) if role_start else pistas
             propio = resolver_horario(
                 role_start or _texto_o_nada(data.get("start_at")),
                 role_end or _texto_o_nada(data.get("end_at")),
-                PistasDeHorario(fecha_dicha=pistas.fecha_dicha),
+                PistasDeHorario(
+                    hora_dicha=de_la_hora.hora_dicha,
+                    hora_ambigua=de_la_hora.hora_ambigua,
+                    fecha_dicha=pistas.fecha_dicha,
+                ),
                 ahora,
             )
             role_notes = [*propio.assumptions, *nota_de_urgente(urgent, propio.start_at, ahora)]
@@ -1096,7 +1118,7 @@ async def interpret_assistant_query(
         assumptions=assumptions,
         repeat_position=repeat_position,
         repeat_date_hint=_fecha_iso(data.get("repeat_date_hint")),
-        repeat_new_date=_fecha_iso(data.get("repeat_new_date")),
+        repeat_new_date=_fecha_iso_acotada(data.get("repeat_new_date"), ahora.date()),
         repeat_new_time=_hora_del_dia(data.get("repeat_new_time")),
     )
 

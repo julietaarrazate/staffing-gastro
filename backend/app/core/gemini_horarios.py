@@ -13,7 +13,7 @@ duración. Ninguna frase que ve el usuario la redacta el modelo.
 """
 
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
 from app.core.dt import parse_iso_datetime
 from app.core.tz import _DIAS, ARG_TZ
@@ -23,6 +23,16 @@ FECHAS_DICHAS = ["ninguna", "hoy", "otra"]
 # Antes de esta hora, una hora ambigua ("a las 6") casi nunca es de la mañana
 # en gastronomía: se toma la de la tarde/noche.
 _PRIMERA_HORA_DE_LA_MANANA = 7
+
+# Toda fecha que venga del modelo se acota a [ayer, hoy + 366 días] (igual que
+# la del trabajador, `_fecha_de_referencia`): fuera de eso el campo se
+# descarta y la persona lo completa. Sin este tope, "9999-12-31" desbordaba
+# las cuentas de fechas y la ruta contestaba 500.
+DIAS_HACIA_ADELANTE = 366
+
+
+def fecha_en_rango(dia: date, hoy: date) -> bool:
+    return hoy - timedelta(days=1) <= dia <= hoy + timedelta(days=DIAS_HACIA_ADELANTE)
 
 
 @dataclass(frozen=True)
@@ -74,8 +84,19 @@ def pistas_desde(data: dict) -> PistasDeHorario:
 
 
 def _en_art(valor: str | None) -> datetime | None:
-    parsed = parse_iso_datetime(valor)
-    return parsed.astimezone(ARG_TZ) if parsed is not None else None
+    try:
+        parsed = parse_iso_datetime(valor)
+        return parsed.astimezone(ARG_TZ) if parsed is not None else None
+    except (OverflowError, ValueError):
+        # Una fecha en el borde del calendario no se puede pasar de zona.
+        return None
+
+
+def _en_art_acotado(valor: str | None, hoy: date) -> datetime | None:
+    parsed = _en_art(valor)
+    if parsed is None or not fecha_en_rango(parsed.date(), hoy):
+        return None
+    return parsed
 
 
 def dia_en_palabras(dia: date, hoy: date) -> str:
@@ -101,56 +122,88 @@ def resolver_horario(
 ) -> HorarioResuelto:
     """Corrige el horario que devolvió el modelo y anota lo que se dedujo.
 
-    - Inicio en el pasado sin día fijado en el texto: +12 h si eso lo deja en
-      el futuro el mismo día y la hora no era explícita ("a las 6" dicho a las
-      10:00 = 18:00); si no, la próxima vez que se dé esa hora (mañana).
-    - Si el texto dijo "hoy", el día no se mueve: sólo vale el +12 h.
-    - Si el texto fijó otro día y ya pasó, no se toca: se avisa.
+    La hora sólo se cambia cuando el modelo declaró que era ambigua
+    (`hora_ambigua is True`); una hora explícita, o una de la que el modelo no
+    dijo nada, no se toca.
+
+    - Hora ambigua ("a las 6"): se resuelve acá, con la hora de reloj y
+      `ahora`, sin depender del día ni de la lectura (mañana/tarde) que eligió
+      el modelo. Lecturas posibles: la de la tarde/noche siempre; la de la
+      mañana sólo desde las 7. Sin día dicho, es la próxima que todavía no
+      pasó, hoy o mañana. Si el texto dijo "hoy", la próxima de hoy (y si
+      ninguna queda, se avisa). Si nombró otro día, ese día no se mueve y la
+      lectura del modelo se respeta, salvo que caiga antes de las 7.
+    - Hora explícita ya pasada, sin día dicho: la próxima vez que se dé esa
+      hora (mañana). Con día dicho no se mueve: se avisa.
+    - Sin pista sobre la hora y ya pasada: queda como vino, con un aviso.
     - El fin se recalcula desde la duración cuando el modelo dice que lo
       dedujo; y si queda antes del inicio, cruza la medianoche (+1 día).
+    - Fechas fuera de [ayer, hoy + 366 días] se descartan.
     """
-    start = _en_art(start_raw)
-    end = _en_art(end_raw)
+    ahora = ahora.astimezone(ARG_TZ)
+    hoy = ahora.date()
+    start = _en_art_acotado(start_raw, hoy)
+    end = _en_art_acotado(end_raw, hoy)
     if start is None:
         return HorarioResuelto(start_at=None, end_at=end.isoformat() if end else None)
 
-    ahora = ahora.astimezone(ARG_TZ)
-    hoy = ahora.date()
     notas: list[str] = []
     original = start
-    cambio_de_dia = False
+    nota_de_dia: str | None = None
     aviso_pasado: str | None = None
 
-    if start <= ahora:
-        ambigua = pistas.hora_ambigua is not False
-        doce_despues = start + timedelta(hours=12)
+    if pistas.hora_ambigua is True:
+        # Si el modelo no dijo si se nombró el día: un día futuro que no es
+        # hoy se respeta; hoy o un día pasado se trata como "no lo dijo".
+        fecha = pistas.fecha_dicha or ("otra" if start.date() > hoy else "ninguna")
+        reloj = start.hour % 12
+        if fecha == "otra":
+            horas = [start.hour if start.hour >= _PRIMERA_HORA_DE_LA_MANANA else start.hour + 12]
+            dias = [start.date()]
+        else:
+            horas = [h for h in (reloj, reloj + 12) if h >= _PRIMERA_HORA_DE_LA_MANANA]
+            dias = [hoy] if fecha == "hoy" else [hoy, hoy + timedelta(days=1)]
+        opciones = [
+            datetime.combine(dia, time(hora, start.minute), tzinfo=ARG_TZ)
+            for dia in dias
+            for hora in horas
+        ]
+        futuras = [opcion for opcion in opciones if opcion > ahora]
+        start = futuras[0] if futuras else opciones[-1]
+        if pistas.hora_dicha is not None and start.hour % 12 == pistas.hora_dicha % 12:
+            notas.append(f'Entendí {start:%H:%M} (dijiste "a las {pistas.hora_dicha}")')
+        else:
+            notas.append(f"Entendí que arranca a las {start:%H:%M}")
+        if fecha == "ninguna":
+            nota_de_dia = f"No dijiste el día: lo tomé para {dia_en_palabras(start.date(), hoy)}"
+        if not futuras:
+            aviso_pasado = (
+                "Esa fecha ya pasó: revisá el día."
+                if fecha == "otra"
+                else "Ese horario ya pasó hoy: revisá el día o la hora."
+            )
+    elif start <= ahora:
         if pistas.fecha_dicha == "otra":
             aviso_pasado = "Esa fecha ya pasó: revisá el día."
-        elif ambigua and start.date() == hoy and start.hour < 12 and doce_despues > ahora:
-            start = doce_despues
         elif pistas.fecha_dicha == "hoy":
             aviso_pasado = "Ese horario ya pasó hoy: revisá el día o la hora."
-        else:
-            base = doce_despues if ambigua and start.hour < _PRIMERA_HORA_DE_LA_MANANA else start
-            start = datetime.combine(hoy, base.timetz().replace(tzinfo=None), tzinfo=ARG_TZ)
+        elif pistas.hora_ambigua is False:
+            start = datetime.combine(hoy, start.timetz().replace(tzinfo=None), tzinfo=ARG_TZ)
             if start <= ahora:
                 start += timedelta(days=1)
-            cambio_de_dia = True
+            nota_de_dia = (
+                f"Ese horario ya había pasado: lo puse para {dia_en_palabras(start.date(), hoy)}"
+            )
+        else:
+            aviso_pasado = "Ese horario ya pasó: revisá el día o la hora."
+    elif pistas.fecha_dicha == "ninguna":
+        nota_de_dia = f"No dijiste el día: lo tomé para {dia_en_palabras(start.date(), hoy)}"
 
     if end is not None:
         end += start - original
 
-    # Qué hora se entendió.
-    if pistas.hora_ambigua and pistas.hora_dicha is not None and start.hour % 12 == pistas.hora_dicha % 12:
-        notas.append(f'Entendí {start:%H:%M} (dijiste "a las {pistas.hora_dicha}")')
-    elif pistas.hora_ambigua or (start != original and not cambio_de_dia):
-        notas.append(f"Entendí que arranca a las {start:%H:%M}")
-
-    # Qué día se entendió, cuando el texto no lo dijo o hubo que moverlo.
-    if cambio_de_dia:
-        notas.append(f"Ese horario ya había pasado: lo puse para {dia_en_palabras(start.date(), hoy)}")
-    elif pistas.fecha_dicha == "ninguna":
-        notas.append(f"No dijiste el día: lo tomé para {dia_en_palabras(start.date(), hoy)}")
+    if nota_de_dia:
+        notas.append(nota_de_dia)
     if aviso_pasado:
         notas.append(aviso_pasado)
 

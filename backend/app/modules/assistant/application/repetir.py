@@ -11,10 +11,13 @@ from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from uuid import UUID
 
-from app.core.gemini_horarios import dia_en_palabras, horas_en_palabras
+from app.core.gemini_horarios import dia_en_palabras, fecha_en_rango, horas_en_palabras
 from app.core.tz import _DIAS, ARG_TZ, to_art
 from app.modules.shift.domain.entities import Shift
 from app.modules.shift.domain.value_objects import ShiftStatus
+
+
+_NO_SE_REPITEN = frozenset({ShiftStatus.BORRADOR, ShiftStatus.CANCELADO})
 
 
 @dataclass(frozen=True)
@@ -35,8 +38,9 @@ def elegir_turno_a_repetir(
     shifts: list[Shift], position: str | None, date_hint: str | None
 ) -> tuple[Shift, list[str]] | None:
     """El turno que mejor coincide con la referencia, y lo que hubo que
-    suponer para elegirlo. Los borradores no cuentan: no se publicaron."""
-    candidatos = [s for s in shifts if s.status != ShiftStatus.BORRADOR]
+    suponer para elegirlo. Los borradores no cuentan (no se publicaron) ni
+    los cancelados (el comercio los dio de baja)."""
+    candidatos = [s for s in shifts if s.status not in _NO_SE_REPITEN]
     if position:
         candidatos = [s for s in candidatos if s.position.value == position]
     if not candidatos:
@@ -82,6 +86,11 @@ def armar_borrador(
         *notas_de_eleccion,
     ]
 
+    # La fecha nueva viene del modelo: fuera de rango no se usa (una fecha en
+    # el borde del calendario desbordaba la suma de la duración).
+    if new_date and not fecha_en_rango(date.fromisoformat(new_date), hoy):
+        new_date = None
+        notas.append("No pude usar la fecha que pediste")
     if new_date:
         inicio = datetime.combine(date.fromisoformat(new_date), hora, tzinfo=ARG_TZ)
         if inicio <= ahora:

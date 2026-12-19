@@ -213,10 +213,143 @@ def test_a_las_6_dicho_a_las_10_es_18_de_hoy():
     assert 'Entendí 18:00 (dijiste "a las 6")' in r.assumptions
 
 
-def test_sin_pistas_del_modelo_igual_corrige_doce_horas():
+def test_sin_pista_de_la_hora_no_se_mueve_doce_horas():
+    """Revisión 2026-12-19: una hora EXPLÍCITA no se corre a la tarde porque
+    el modelo no mandó la pista. Queda como vino, con un aviso."""
     r = _resolver("2026-12-19T06:00:00-03:00", "2026-12-19T12:00:00-03:00")
+    assert r.start_at == "2026-12-19T06:00:00-03:00"
+    assert r.end_at == "2026-12-19T12:00:00-03:00"
+    assert r.assumptions == ["Ese horario ya pasó: revisá el día o la hora."]
+    # Igual con `hora_inferida` en false y el día dicho.
+    r = _resolver("2026-12-19T06:00:00-03:00", hora_ambigua=False, fecha_dicha="hoy")
+    assert r.start_at == "2026-12-19T06:00:00-03:00"
+
+
+def _a(dia: int, hora: int, minuto: int = 0) -> datetime:
+    return datetime(2026, 12, dia, hora, minuto, tzinfo=ARG_TZ)
+
+
+# (ahora, hora dicha, esperado). Sin día dicho, hora ambigua.
+TABLA_HORA_AMBIGUA = [
+    (_a(19, 10), 6, _a(19, 18)),  # "a las 6" a las 10:00 -> hoy 18:00
+    (_a(19, 15), 6, _a(19, 18)),  # a las 15:00 -> hoy 18:00
+    (_a(19, 18), 6, _a(20, 18)),  # justo a las 18:00 ya pasó -> mañana 18:00
+    (_a(19, 22), 6, _a(20, 18)),  # a las 22:00 -> mañana 18:00 (nunca 06:00)
+    (_a(19, 2), 6, _a(19, 18)),  # de madrugada -> hoy 18:00
+    (_a(19, 8), 9, _a(19, 9)),  # "a las 9" a las 08:00 -> hoy 09:00
+    (_a(19, 10), 9, _a(19, 21)),  # a las 10:00 -> hoy 21:00
+    (_a(19, 22), 9, _a(20, 9)),  # a las 22:00 -> mañana 09:00
+    (_a(19, 10), 12, _a(19, 12)),  # "a las 12" -> mediodía, nunca medianoche
+    (_a(19, 13), 12, _a(20, 12)),
+    (_a(19, 10), 1, _a(19, 13)),  # "a la 1" -> 13:00
+]
+
+
+@pytest.mark.parametrize("ahora,dicha,esperado", TABLA_HORA_AMBIGUA)
+def test_hora_ambigua_sin_dia_no_depende_de_lo_que_eligio_el_modelo(ahora, dicha, esperado):
+    """La misma respuesta venga lo que venga del modelo: mañana o tarde, hoy,
+    mañana o dentro de cinco días."""
+    resultados = set()
+    for dia in (19, 20, 24):
+        for hora in (dicha % 12, dicha % 12 + 12):
+            for fecha in ("ninguna", None):
+                if fecha is None and dia != 19:
+                    continue  # sin pista del día, un día futuro se respeta (prueba aparte)
+                r = resolver_horario(
+                    _a(dia, hora).isoformat(),
+                    None,
+                    PistasDeHorario(hora_dicha=dicha, hora_ambigua=True, fecha_dicha=fecha),
+                    ahora,
+                )
+                resultados.add(r.start_at)
+                # Siempre queda dicho, para que la persona lo confirme.
+                assert f'Entendí {esperado:%H:%M} (dijiste "a las {dicha}")' in r.assumptions
+                if fecha == "ninguna":
+                    assert any(n.startswith("No dijiste el día: lo tomé para") for n in r.assumptions)
+    assert resultados == {esperado.isoformat()}
+
+
+def test_hora_ambigua_sin_pista_del_dia_respeta_un_dia_futuro():
+    """Si el modelo no dijo si se nombró el día y eligió uno futuro, ese día
+    no se pisa (podría ser "el martes a las 6")."""
+    r = resolver_horario(
+        "2026-12-22T06:00:00-03:00", None, PistasDeHorario(hora_dicha=6, hora_ambigua=True), AHORA
+    )
+    assert r.start_at == "2026-12-22T18:00:00-03:00"
+
+
+def test_hora_ambigua_conserva_los_minutos_y_mueve_el_fin():
+    r = resolver_horario(
+        "2026-12-20T06:30:00-03:00",
+        "2026-12-20T10:30:00-03:00",
+        PistasDeHorario(hora_dicha=6, hora_ambigua=True, fecha_dicha="ninguna"),
+        _a(19, 15),
+    )
+    assert (r.start_at, r.end_at) == ("2026-12-19T18:30:00-03:00", "2026-12-19T22:30:00-03:00")
+    assert "No dijiste el día: lo tomé para hoy" in r.assumptions
+
+
+def test_hora_ambigua_con_otro_dia_dicho_no_cambia_el_dia():
+    """"El martes a las 6": el día es el que se dijo; antes de las 7 es la tarde."""
+    pistas = PistasDeHorario(hora_dicha=6, hora_ambigua=True, fecha_dicha="otra")
+    r = resolver_horario("2026-12-22T06:00:00-03:00", None, pistas, AHORA)
+    assert r.start_at == "2026-12-22T18:00:00-03:00"
+    assert r.assumptions == ['Entendí 18:00 (dijiste "a las 6")']
+    # Desde las 7, la lectura del modelo se respeta.
+    pistas = PistasDeHorario(hora_dicha=9, hora_ambigua=True, fecha_dicha="otra")
+    assert resolver_horario("2026-12-22T09:00:00-03:00", None, pistas, AHORA).start_at == (
+        "2026-12-22T09:00:00-03:00"
+    )
+
+
+def test_hora_ambigua_con_hoy_dicho_y_ya_pasada_se_avisa():
+    r = resolver_horario(
+        "2026-12-19T06:00:00-03:00",
+        None,
+        PistasDeHorario(hora_dicha=6, hora_ambigua=True, fecha_dicha="hoy"),
+        _a(19, 22),
+    )
     assert r.start_at == "2026-12-19T18:00:00-03:00"
-    assert r.end_at == "2026-12-20T00:00:00-03:00"  # el fin acompaña: misma duración
+    assert "Ese horario ya pasó hoy: revisá el día o la hora." in r.assumptions
+
+
+@pytest.mark.parametrize(
+    "start",
+    [
+        "9999-12-31T23:00:00-03:00",
+        "0001-01-01T00:00:00+03:00",
+        "2030-01-01T20:00:00-03:00",  # más de 366 días
+        "2026-12-17T20:00:00-03:00",  # antes de ayer
+    ],
+)
+def test_fecha_fuera_de_rango_se_descarta_sin_romper(start):
+    r = _resolver(start, start, hora_dicha=6, hora_ambigua=True, fin_calculado=True, duracion_horas=6)
+    assert (r.start_at, r.end_at, r.assumptions) == (None, None, [])
+
+
+def test_fin_fuera_de_rango_se_descarta_y_el_inicio_queda():
+    r = _resolver("2026-12-19T20:00:00-03:00", "9999-12-31T23:00:00-03:00", fecha_dicha="hoy")
+    assert (r.start_at, r.end_at) == ("2026-12-19T20:00:00-03:00", None)
+
+
+async def test_fecha_extrema_del_modelo_no_es_500_y_pasa_a_faltantes(
+    client: AsyncClient, configured_gemini, reloj
+):
+    employer = await _employer_with_company(client, "interp_extrema_e@staffya.com")
+    _FakeAsyncClient.next_gemini_text = _assistant_json(
+        intent="crear_turno",
+        position="mozo",
+        start_at="9999-12-31T23:00:00-03:00",
+        end_at="9999-12-31T23:59:00-03:00",
+        pay_amount=50000,
+    )
+    r = await client.post(
+        "/api/v1/assistant/query", headers=employer, json={"text": "un mozo en el año 9999"}
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert (body["start_at"], body["end_at"]) == (None, None)
+    assert "horario de inicio" in " ".join(body["missing"]).lower() or len(body["missing"]) >= 2
 
 
 def test_hora_clara_de_la_manana_ya_pasada_va_a_manana_no_a_la_tarde():
@@ -247,9 +380,9 @@ def test_dijo_hoy_y_ya_paso_no_se_muda_de_dia_se_avisa():
 
 
 def test_fecha_explicita_en_el_pasado_no_se_toca_y_se_avisa():
-    r = _resolver("2026-12-12T20:00:00-03:00", "2026-12-13T02:00:00-03:00", fecha_dicha="otra")
-    assert r.start_at == "2026-12-12T20:00:00-03:00"
-    assert r.end_at == "2026-12-13T02:00:00-03:00"
+    r = _resolver("2026-12-18T20:00:00-03:00", "2026-12-19T02:00:00-03:00", fecha_dicha="otra")
+    assert r.start_at == "2026-12-18T20:00:00-03:00"
+    assert r.end_at == "2026-12-19T02:00:00-03:00"
     assert "Esa fecha ya pasó: revisá el día." in r.assumptions
 
 
@@ -774,3 +907,128 @@ async def test_trabajador_date_filter_hoy_sin_referencia_sigue_andando(configure
     )
     result = await interpret_worker_shift_query("turnos de mozo para hoy")
     assert (result.date_filter, result.date) == ("hoy", "2026-12-19")
+
+
+# --- 7. Ajustes de la revisión (2026-12-19) --------------------------------
+
+
+async def test_evento_rol_con_hora_propia_sin_pista_no_se_mueve(configured_gemini, reloj):
+    """Los bartenders "a las 6 de la mañana" de un día dicho: sin pista del
+    rol, la hora no se corre a las 18."""
+    _FakeAsyncClient.next_gemini_text = _assistant_json(
+        intent="crear_evento",
+        start_at="2026-12-20T20:00:00-03:00",
+        end_at="2026-12-21T02:00:00-03:00",
+        fecha_dicha="otra",
+        event_positions=[
+            {"position": "mozo", "quantity": 2},
+            {"position": "bartender", "quantity": 1, "start_at": "2026-12-19T06:00:00-03:00"},
+            {
+                "position": "bachero",
+                "quantity": 1,
+                "start_at": "2026-12-20T06:00:00-03:00",
+                "hora_inicio_dicha": 6,
+                "hora_inferida": True,
+            },
+        ],
+    )
+    result = await interpret_assistant_query("evento")
+    _mozos, bartender, bachero = result.event_positions
+    assert bartender.start_at == "2026-12-19T06:00:00-03:00"
+    assert "Esa fecha ya pasó: revisá el día." in bartender.assumptions
+    # Con la pista del rol, sí: "a las 6" sin más es la tarde.
+    assert bachero.start_at == "2026-12-20T18:00:00-03:00"
+    assert 'Entendí 18:00 (dijiste "a las 6")' in bachero.assumptions
+
+
+async def test_repetir_con_fecha_nueva_extrema_no_es_500(
+    client: AsyncClient, configured_gemini, reloj
+):
+    employer = await _employer_with_company(client, "interp_rep_ext_e@staffya.com")
+    await _turno(client, employer)
+    body = await _repetir(client, employer, repeat_new_date="9999-12-31")
+    assert body["intent"] == "repetir_turno"
+    # Se descartó la fecha: cae en el próximo mismo día de la semana.
+    assert body["start_at"].startswith("2026-12-19T")
+    assert any("No dijiste el día" in nota for nota in body["assumptions"])
+
+
+def test_armar_borrador_descarta_una_fecha_nueva_fuera_de_rango():
+    from datetime import timezone
+    from decimal import Decimal
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    from app.modules.assistant.application.repetir import armar_borrador
+
+    turno = SimpleNamespace(
+        id=uuid4(),
+        position=SimpleNamespace(value="mozo", label="Mozo"),
+        start_at=datetime(2026, 12, 12, 23, 0, tzinfo=timezone.utc),
+        end_at=datetime(2026, 12, 13, 5, 0, tzinfo=timezone.utc),
+        pay_amount=Decimal("70000"),
+        tips=True,
+        meal=True,
+        dress_code=None,
+    )
+    for fecha in ("9999-12-31", "0001-01-01", "2030-01-01"):
+        borrador = armar_borrador(turno, [], fecha, None, AHORA)
+        assert borrador.start_at.isoformat() == "2026-12-19T20:00:00-03:00"
+        assert "No pude usar la fecha que pediste" in borrador.assumptions
+
+
+async def test_repetir_no_elige_un_turno_cancelado_ni_un_borrador(
+    client: AsyncClient, configured_gemini, reloj
+):
+    employer = await _employer_with_company(client, "interp_rep_canc_e@staffya.com")
+    cancelado = await _turno(client, employer)
+    r = await client.post(f"/api/v1/shifts/{cancelado}/cancel", headers=employer, json={})
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "cancelado"
+    await _turno(client, employer, publicar=False)
+    body = await _repetir(client, employer, repeat_position="mozo")
+    assert (body["intent"], body["message"]) == ("desconocido", SIN_TURNO_PARA_REPETIR)
+    # Con uno publicado además, se elige ese y no el cancelado (más nuevo).
+    bueno = await _turno(client, employer, start_at="2026-12-05T23:00:00Z", end_at="2026-12-06T05:00:00Z")
+    body = await _repetir(client, employer, repeat_position="mozo")
+    assert body["repeated_from_shift_id"] == bueno
+
+
+async def test_las_consultas_que_quedan_hoy_se_informan_sin_gastar(
+    client: AsyncClient, configured_gemini, reloj, monkeypatch
+):
+    from app.modules.assistant.api import routes
+
+    monkeypatch.setattr(settings, "rate_limit_enabled", True)
+    tope = routes._assistant_query_daily_limit.max_attempts
+    employer = await _employer_with_company(client, "interp_cupo_e@staffya.com")
+    worker = await auth_headers(client, "worker", "interp_cupo_w@staffya.com")
+
+    # Preguntar no gasta: dos veces da lo mismo.
+    for _ in range(2):
+        r = await client.get("/api/v1/assistant/quota", headers=employer)
+        assert r.status_code == 200, r.text
+        assert r.json() == {"remaining_today": tope, "daily_limit": tope}
+
+    _FakeAsyncClient.next_gemini_text = _assistant_json(intent="buscar_candidatos", search_position="mozo")
+    r = await client.post("/api/v1/assistant/query", headers=employer, json={"text": "buscame mozos"})
+    assert r.json()["remaining_today"] == tope - 1
+    r = await client.post("/api/v1/assistant/query", headers=employer, json={"text": "buscame mozos"})
+    assert r.json()["remaining_today"] == tope - 2
+    # Un texto vacío no llama a Gemini ni gasta, pero informa.
+    r = await client.post("/api/v1/assistant/query", headers=employer, json={"text": "???"})
+    assert r.json()["remaining_today"] == tope - 2
+    assert (await client.get("/api/v1/assistant/quota", headers=employer)).json()["remaining_today"] == tope - 2
+
+    # El trabajador tiene su propia cuenta.
+    tope_w = routes._worker_query_daily_limit.max_attempts
+    assert (await client.get("/api/v1/assistant/worker-quota", headers=worker)).json() == {
+        "remaining_today": tope_w,
+        "daily_limit": tope_w,
+    }
+    _FakeAsyncClient.next_gemini_text = _worker_query_json(intent="buscar_turnos", positions=["mozo"])
+    r = await client.post("/api/v1/assistant/worker-query", headers=worker, json={"text": "turnos de mozo"})
+    assert r.json()["remaining_today"] == tope_w - 1
+    # Cada rol sólo ve la suya.
+    assert (await client.get("/api/v1/assistant/quota", headers=worker)).status_code == 403
+    assert (await client.get("/api/v1/assistant/worker-quota", headers=employer)).status_code == 403
