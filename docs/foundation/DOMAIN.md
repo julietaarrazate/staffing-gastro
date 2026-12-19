@@ -32,7 +32,7 @@ campos, estados o transiciones. Se documenta la realidad y se marca cada caso.
 ## Identity (usuario y rol)
 
 - **Propósito:** autenticación y autorización. Un `User` tiene email, password
-  hasheada, `full_name`, `status` (activo/suspendido), `is_verified` y un
+  hasheada, `full_name`, `status` (activo/suspendido/eliminado), `is_verified` y un
   **rol**: `worker` | `employer` | `admin` (`UserRole`).
 - **Responsabilidades:** login/registro, emisión de **JWT + refresh token**,
   resolución del usuario autenticado.
@@ -46,6 +46,16 @@ campos, estados o transiciones. Se documenta la realidad y se marca cada caso.
     sin el motivo; con la contraseña mal, lo de siempre. Suspender tiene
     efectos sobre turnos ajenos ([ADR-0024](../adr/ADR-0024-efectos-de-una-suspension.md),
     ver Shift).
+  - Una cuenta **eliminada** (`UserStatus.DELETED`, baja pedida por la propia
+    persona desde Ajustes, 2026-12-19) no entra ni renueva la sesión y para la
+    administración no existe (404). La fila queda, sin datos de la persona:
+    email `baja-<id>@eliminada.invalid`, nombre «Cuenta eliminada», sin
+    contraseña. El email original queda libre para un alta nueva. Lo que era
+    sólo suyo se borra; los turnos que ya pasaron, las reseñas y los mensajes
+    siguen existiendo para la otra parte a nombre de «Cuenta eliminada», y su
+    perfil público responde 404. No se elimina una cuenta admin, una
+    suspendida, una compartida de prueba, ni una con turnos sin terminar
+    (`shift/domain/baja.py`).
 
 ## Worker — `WorkerProfile`
 

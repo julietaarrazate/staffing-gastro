@@ -301,6 +301,20 @@ listados más abajo.
   sacarlo, el archivo viejo se borra por la misma cola. Los subidos antes se
   protegen o se borran con `backend/scripts/privatize_worker_cvs.py`.
 - **Encuesta para locales** (`/encuesta`, ADR-0025): pública y sin cuenta, mide cómo usan personal eventual los locales y junta interesados en la beta. Módulo propio (no un lead), sin IP guardada, rol, nombre del local y barrio obligatorios, contacto opcional con consentimiento, guardado mientras dure la beta y el lanzamiento, que la admin borra por respuesta («Borrar contacto») o de todas con `backend/scripts/clear_survey_contacts.py` (el nombre del local queda); el resumen cuenta sólo dueños y encargados; los resultados están en `/admin/leads` → «Encuesta».
+- **Descargar mis datos y eliminar mi cuenta** (2026-12-19, ley 25.326), en
+  Ajustes → «Tus datos», para quien trabaja y para el comercio. La descarga es
+  un archivo JSON con lo que la cuenta cargó o generó (cuenta, perfil, turnos,
+  postulaciones, reseñas, los mensajes que mandó, soporte, estado de la
+  verificación, avisos, plan); de otras personas trae sólo el nombre que ya
+  se ve en la app, y nunca claves, links ni las fotos del documento. Tres por
+  día. Eliminar pide la contraseña (o escribir `ELIMINAR` si la cuenta entra
+  con Google y no tiene una) y no se puede con un turno sin terminar, ni con
+  la cuenta suspendida, ni siendo admin, ni con una cuenta compartida de
+  prueba. Se borra lo que es sólo de la persona (datos del perfil, fotos, CV,
+  imágenes del documento, postulaciones que no llegaron a un turno, guardados,
+  favoritos, avisos, dispositivos, sesiones); los turnos que ya pasaron, las
+  reseñas, los mensajes de chat y los tickets de soporte quedan a nombre de
+  «Cuenta eliminada». El email queda libre y llega un mail de confirmación.
 - **Panel de admin** con métricas del dashboard, estadísticas de suscripción/
   MRR y **cuentas de prueba** (trabajador/comercio) creables desde ahí.
   «Métricas» compara los últimos 7 o 30 días con el período anterior, muestra
