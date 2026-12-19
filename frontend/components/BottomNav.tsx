@@ -15,6 +15,7 @@ import {
   PlusIcon,
   SearchIcon,
   ShieldIcon,
+  UserIcon,
   UsersIcon,
 } from "@/components/icons";
 
@@ -24,6 +25,8 @@ type Tab = {
   Icon: typeof HomeIcon;
   /** Otras pantallas que viven bajo esta pestaña. */
   tambien?: string[];
+  /** Rutas que NO cuentan para esta pestaña aunque cuelguen de su `href`. */
+  excepto?: string[];
 };
 
 // Cinco pestañas (Julieta, 2026-11-20): Buscar y el Mapa son una sola, con un
@@ -44,11 +47,14 @@ const EMPLOYER_TABS: Tab[] = [
   { href: "/profile", label: "Perfil", Icon: UsersIcon },
 ];
 
+// El admin trabaja con tareas, no con el mapa ni la búsqueda de turnos
+// (Julieta, 2026-12-19): Panel, Personas, Soporte y Perfil. «Panel» queda
+// activa en el resto de las secciones del panel.
 const ADMIN_TABS: Tab[] = [
-  { href: "/admin", label: "Panel", Icon: ShieldIcon },
-  { href: "/map", label: "Mapa", Icon: MapPinIcon },
-  { href: "/search", label: "Buscar", Icon: SearchIcon },
-  { href: "/profile", label: "Perfil", Icon: UsersIcon },
+  { href: "/admin", label: "Panel", Icon: ShieldIcon, excepto: ["/admin/personas", "/admin/support"] },
+  { href: "/admin/personas", label: "Personas", Icon: UsersIcon },
+  { href: "/admin/support", label: "Soporte", Icon: MessageIcon },
+  { href: "/profile", label: "Perfil", Icon: UserIcon },
 ];
 
 const TABS_BY_ROLE: Record<string, Tab[]> = {
@@ -93,8 +99,9 @@ export default function BottomNav() {
           navegación» sin forma de distinguirlas (auditoría de navegación,
           fase H). */}
       <nav aria-label="Secciones" className="barra-app-pildora">
-        {tabs.map(({ href, label, Icon, tambien = [] }, i) => {
-          const active = [href, ...tambien].some((ruta) => pathname === ruta || pathname.startsWith(`${ruta}/`));
+        {tabs.map(({ href, label, Icon, tambien = [], excepto = [] }, i) => {
+          const enRuta = (ruta: string) => pathname === ruta || pathname.startsWith(`${ruta}/`);
+          const active = [href, ...tambien].some(enRuta) && !excepto.some(enRuta);
           // Coincidencia exacta: en una pantalla de adentro (publicar,
           // candidatos) la pestaña está activa pero no hay campanita.
           const avisos = href === inicio && pathname !== href ? unreadCount : 0;
