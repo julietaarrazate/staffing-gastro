@@ -18,6 +18,7 @@ import { Badge, ErrorBanner, SegmentedControl } from "@/components/ui";
 import { WalletIcon } from "@/components/icons";
 import { periodDelta } from "@/components/admin/live";
 import AltasPorOrigen from "@/components/admin/AltasPorOrigen";
+import EmbudoAltas from "@/components/admin/EmbudoAltas";
 import SerieSemanal from "@/components/admin/SerieSemanal";
 import { formatArs, plural } from "@/lib/format";
 import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
@@ -186,6 +187,7 @@ function PeriodSection({ token }: { token: string | null }) {
         {tarjetas}
         <p className="admin-nota-compu">{nota}</p>
         {data?.signups_by_origin && <AltasPorOrigen filas={data.signups_by_origin} />}
+        <EmbudoAltas token={token} period={period} />
       </div>
     );
   }
@@ -208,6 +210,7 @@ function PeriodSection({ token }: { token: string | null }) {
       </div>
       <p className="mt-1.5 px-1 text-xs text-ink-soft">{nota}</p>
       {data?.signups_by_origin && <AltasPorOrigen filas={data.signups_by_origin} />}
+      <EmbudoAltas token={token} period={period} />
     </div>
   );
 }

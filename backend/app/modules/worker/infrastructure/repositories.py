@@ -1,11 +1,13 @@
 """Adaptador SQLAlchemy del WorkerProfileRepository."""
 
+from collections.abc import Sequence
 from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.chunks import chunks
 from app.modules.identity.infrastructure.models import UserModel
 from app.modules.worker.domain.avisos import usar_aviso
 from app.modules.worker.domain.entities import WorkerProfile
@@ -251,6 +253,19 @@ class SqlAlchemyWorkerProfileRepository(WorkerProfileRepository):
             workers_with_1plus_events=row.workers_1plus or 0,
             workers_with_2plus_events=row.workers_2plus or 0,
         )
+
+    async def user_ids_with_complete_profile(self, user_ids: Sequence[UUID]) -> set[UUID]:
+        found: set[UUID] = set()
+        for chunk in chunks(user_ids):
+            rows = await self._session.execute(
+                select(WorkerProfileModel.user_id, WorkerProfileModel.skills).where(
+                    WorkerProfileModel.user_id.in_(chunk),
+                    WorkerProfileModel.latitude.is_not(None),
+                    WorkerProfileModel.longitude.is_not(None),
+                )
+            )
+            found |= {user_id for user_id, skills in rows.all() if skills}
+        return found
 
     @staticmethod
     def _recompute_badges_and_level(model: WorkerProfileModel) -> None:

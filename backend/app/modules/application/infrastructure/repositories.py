@@ -6,13 +6,15 @@ el perfil y el usuario de cada postulante con un único JOIN (fix de P2 en
 `matching/infrastructure/repositories.py` para lecturas agregadas.
 """
 
+from collections.abc import Sequence
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import Select, case, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.chunks import chunks
 from app.modules.application.domain.entities import (
     ApplicantMatch,
     EnrichedApplicant,
@@ -308,6 +310,86 @@ class SqlAlchemyShiftApplicationRepository(ShiftApplicationRepository):
         )
         result = await self._session.execute(stmt)
         return {shift_id: count for shift_id, count in result.all()}
+
+    async def count_created_between(
+        self, *, start: datetime, end: datetime, exclude_worker_emails: frozenset[str] = frozenset()
+    ) -> int:
+        stmt = select(func.count()).where(
+            ShiftApplicationModel.created_at >= start,
+            ShiftApplicationModel.created_at < end,
+            ShiftApplicationModel.se_postulo.is_(True),
+        )
+        if exclude_worker_emails:
+            excluded = (
+                select(WorkerProfileModel.id)
+                .join(UserModel, UserModel.id == WorkerProfileModel.user_id)
+                .where(UserModel.email.in_(exclude_worker_emails))
+            )
+            stmt = stmt.where(ShiftApplicationModel.worker_profile_id.not_in(excluded))
+        return (await self._session.execute(stmt)).scalar_one()
+
+    def _worker_user_ids(self, *conditions) -> Select:
+        """Las cuentas dueñas de las postulaciones que cumplen `conditions`."""
+        return (
+            select(WorkerProfileModel.user_id)
+            .join(
+                ShiftApplicationModel,
+                ShiftApplicationModel.worker_profile_id == WorkerProfileModel.id,
+            )
+            .where(*conditions)
+            .distinct()
+        )
+
+    async def applicant_user_ids(self, user_ids: Sequence[UUID]) -> set[UUID]:
+        found: set[UUID] = set()
+        for chunk in chunks(user_ids):
+            stmt = self._worker_user_ids(
+                WorkerProfileModel.user_id.in_(chunk),
+                ShiftApplicationModel.se_postulo.is_(True),
+            )
+            found |= {row[0] for row in (await self._session.execute(stmt)).all()}
+        return found
+
+    async def user_ids_unassigned_after_confirming(self, user_ids: Sequence[UUID]) -> set[UUID]:
+        found: set[UUID] = set()
+        for chunk in chunks(user_ids):
+            stmt = self._worker_user_ids(
+                WorkerProfileModel.user_id.in_(chunk),
+                ShiftApplicationModel.status == ApplicationStatus.DESASIGNADA.value,
+                ShiftApplicationModel.motivo.in_(
+                    [
+                        MotivoDesasignacion.CANCELACION.value,
+                        MotivoDesasignacion.AUSENCIA.value,
+                    ]
+                ),
+            )
+            found |= {row[0] for row in (await self._session.execute(stmt)).all()}
+        return found
+
+    async def applicant_user_ids_since(self, since: datetime) -> set[UUID]:
+        stmt = self._worker_user_ids(
+            ShiftApplicationModel.created_at >= since,
+            ShiftApplicationModel.se_postulo.is_(True),
+        )
+        return {row[0] for row in (await self._session.execute(stmt)).all()}
+
+    async def last_application_at(self, user_ids: Sequence[UUID]) -> dict[UUID, datetime]:
+        last: dict[UUID, datetime] = {}
+        for chunk in chunks(user_ids):
+            stmt = (
+                select(WorkerProfileModel.user_id, func.max(ShiftApplicationModel.created_at))
+                .join(
+                    ShiftApplicationModel,
+                    ShiftApplicationModel.worker_profile_id == WorkerProfileModel.id,
+                )
+                .where(
+                    WorkerProfileModel.user_id.in_(chunk),
+                    ShiftApplicationModel.se_postulo.is_(True),
+                )
+                .group_by(WorkerProfileModel.user_id)
+            )
+            last.update({uid: at for uid, at in (await self._session.execute(stmt)).all()})
+        return last
 
     async def count_created_by_period(
         self, *, previous_start: datetime, current_start: datetime, end: datetime

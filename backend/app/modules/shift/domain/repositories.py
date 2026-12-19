@@ -120,6 +120,17 @@ class ShiftLiveCounts:
 
 
 @dataclass
+class ShiftDayActivity:
+    """Lo que pasó con los turnos en un día argentino: cuántos se publicaron
+    ese día y cuántos se cubrieron (la persona confirmó, `first_confirmed_at`)
+    ese día, sea de cuando sea el turno. Es actividad del día, no la cohorte
+    de lo publicado de `ShiftPeriodStats`."""
+
+    published: int
+    covered: int
+
+
+@dataclass
 class ShiftTodayCounts:
     """Lo que la portada "Hoy" del panel de admin pide mirar ya: turnos
     urgentes todavía sin nadie asignado, y ausencias (no-show) marcadas en
@@ -439,6 +450,58 @@ class ShiftRepository(ABC):
         `[day_start, day_end)`) y no-shows con
         `no_show_at` en `[day_start, day_end)` — el día de negocio lo arma
         quien llama con `hoy_art()`. Una sola consulta con SUM/CASE."""
+
+    @abstractmethod
+    async def count_day_activity(
+        self,
+        *,
+        day_start: datetime,
+        day_end: datetime,
+        exclude_company_emails: frozenset[str] = frozenset(),
+    ) -> ShiftDayActivity:
+        """Turnos publicados (`published_at`) y cubiertos (`first_confirmed_at`)
+        en `[day_start, day_end)`, sin los de comercios de
+        `exclude_company_emails` ni los que vencieron con la cuenta suspendida
+        (mismo criterio que `count_window_stats`). Una consulta."""
+
+    @abstractmethod
+    async def company_user_ids_who_published(self, user_ids: Sequence[UUID]) -> set[UUID]:
+        """De esas cuentas de comercio, las que alguna vez publicaron un turno
+        (con las mismas exclusiones que «publicado» en `count_window_stats`)."""
+
+    @abstractmethod
+    async def company_user_ids_with_covered_shift(self, user_ids: Sequence[UUID]) -> set[UUID]:
+        """De esas cuentas de comercio, las que alguna vez tuvieron un turno
+        cubierto: publicado y con la primera confirmación (misma definición
+        que «cubierto» en `count_window_stats`)."""
+
+    @abstractmethod
+    async def worker_user_ids_with_confirmed_shift(self, user_ids: Sequence[UUID]) -> set[UUID]:
+        """De esas cuentas de trabajador, las que hoy tienen un turno asignado
+        y confirmado por ellas. Quien confirmó y después dejó el turno ya no
+        figura acá: eso lo dice la postulación desasignada."""
+
+    @abstractmethod
+    async def company_user_ids_published_since(self, since: datetime) -> set[UUID]:
+        """Las cuentas de comercio que publicaron un turno desde `since`."""
+
+    @abstractmethod
+    async def worker_user_ids_active_since(self, since: datetime) -> set[UUID]:
+        """Las cuentas de trabajador con un turno asignado que, según la
+        base, tuvo movimiento desde `since`: lo confirmaron o se lo asignaron
+        (`confirmed_at`, `first_assigned_at`), o empieza (empezó) desde
+        entonces."""
+
+    @abstractmethod
+    async def last_published_at(self, user_ids: Sequence[UUID]) -> dict[UUID, datetime]:
+        """Cuándo publicó su último turno cada comercio; sin entrada, quien
+        nunca publicó."""
+
+    @abstractmethod
+    async def last_assigned_at(self, user_ids: Sequence[UUID]) -> dict[UUID, datetime]:
+        """El último movimiento de un turno asignado a cada trabajador (la
+        misma marca que `worker_user_ids_active_since`); sin entrada, quien
+        nunca tuvo un turno asignado."""
 
     @abstractmethod
     async def count_window_stats(

@@ -156,7 +156,8 @@ test("Hoy del admin: un contador que no cargó no dice «Al día»; Reintentar l
   await expect(page.getByRole("link", { name: /Identidades por verificar/ })).not.toContainText("No pudimos cargar");
 
   tickets.arreglar();
-  await page.getByRole("button", { name: "Reintentar" }).click();
+  // «Hoy en números» tiene su propio Reintentar: acá va el del aviso de los contadores.
+  await aviso(page).getByRole("button", { name: "Reintentar" }).click();
   await expect(tarjeta).toContainText("2");
   await expect(tarjeta).toContainText("Responder");
   await expect(aviso(page)).toHaveCount(0);
