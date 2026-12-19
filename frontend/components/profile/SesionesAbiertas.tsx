@@ -30,16 +30,21 @@ export default function SesionesAbiertas() {
   // `null` mientras carga.
   const [sesiones, setSesiones] = useState<SesionAbierta[] | null>(null);
   const [fallo, setFallo] = useState<string | null>(null);
+  // El servidor no muestra las sesiones de una cuenta compartida (invitada o
+  // de prueba): reintentar no cambia nada, así que va el aviso sin botón.
+  const [sinAcceso, setSinAcceso] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
   const [cerrando, setCerrando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const cargar = useCallback(async () => {
     setFallo(null);
+    setSinAcceso(false);
     try {
       setSesiones(sesionesDe(await api.getFresco<unknown>("/auth/sessions", token)));
     } catch (err) {
       setSesiones(null);
+      setSinAcceso(err instanceof ApiError && err.status === 403);
       setFallo(mensajeDe(err, "No pudimos traer tus sesiones. Probá de nuevo."));
     }
   }, [token]);
@@ -81,13 +86,17 @@ export default function SesionesAbiertas() {
       </p>
       <div className="mt-3">
         {fallo ? (
-          <div className="sesiones-bajada" role="alert">
+          <div className="sesiones-bajada" role={sinAcceso ? "note" : "alert"}>
             <p className="text-sm text-ink-soft">{fallo}</p>
-            <div className="mt-3 pb-3">
-              <Button variant="surface" size="sm" onClick={() => void cargar()}>
-                Reintentar
-              </Button>
-            </div>
+            {sinAcceso ? (
+              <div className="pb-3" />
+            ) : (
+              <div className="mt-3 pb-3">
+                <Button variant="surface" size="sm" onClick={() => void cargar()}>
+                  Reintentar
+                </Button>
+              </div>
+            )}
           </div>
         ) : !sesiones ? (
           <div className="sesiones-bajada pb-3" role="status" aria-label="Cargando tus sesiones">
