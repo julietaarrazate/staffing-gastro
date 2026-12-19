@@ -82,3 +82,69 @@ simulado). Tipos nuevos, opcionales, en `frontend/lib/types.ts`; ninguna pantall
   (`_TEMPERATURE`).
 - Confirmar `thinkingConfig` para el modelo configurado y, si corresponde, acotar el
   razonamiento y volver a bajar el tope de salida.
+
+## Ajustes de la revisión y la pantalla (misma fecha)
+
+**Pedido:** el mismo de arriba (falta anotar si Abril o Julieta): que el asistente cargue todos
+los pasos solo y deje un chequeo previo, con doble confirmación. Más lo que marcó quien revisó el
+backend.
+
+**Ajustes de la revisión (backend):**
+
+- **La hora sólo se corrige si el modelo dijo que era ambigua.** Antes, sin la pista
+  (`hora_inferida` omitida), una hora explícita ya pasada se corría 12 horas: «a las 6 de la
+  mañana» dicho a las 10 salía 18:00. Ahora sin pista la hora no se toca; si quedó en el pasado,
+  queda como vino con «Ese horario ya pasó: revisá el día o la hora». Los roles de un evento con
+  horario propio declaran su propia pista (`hora_inicio_dicha`, `hora_inferida` dentro del rol).
+- **Hora ambigua sin día dicho: la decide el código, no el día que eligió el modelo.** Con la
+  hora de reloj y la hora actual: lecturas posibles, la de la tarde/noche siempre y la de la
+  mañana sólo desde las 7; se toma la próxima que todavía no pasó, hoy o mañana. «A las 6» a las
+  10:00 y a las 15:00 es hoy 18:00; a las 22:00, mañana 18:00; «a las 9» a las 10:00, hoy 21:00.
+  Siempre queda en `assumptions` («Entendí 18:00 (dijiste "a las 6")», «No dijiste el día: lo
+  tomé para hoy»). Si el pedido dijo «hoy», la próxima de hoy (y si no queda, se avisa); si
+  nombró otro día, ese día no se mueve y sólo una lectura antes de las 7 pasa a la tarde.
+- **Fechas del modelo acotadas a [ayer, hoy + 366 días]** (`fecha_en_rango`): fuera de eso el
+  campo se descarta y pasa a `missing`. Antes `9999-12-31` daba 500 en `resolver_horario` y en
+  `repetir_turno`.
+- **`repetir_turno` no elige un turno cancelado** (los borradores ya quedaban afuera).
+- **`remaining_today`** en `/assistant/query` y `/assistant/worker-query`, y `GET
+  /assistant/quota` y `/assistant/worker-quota`: leen el limitador diario por cuenta
+  (`RateLimiter.remaining`) sin sumar. Los topes no cambiaron.
+- **`POST /shifts/events` acepta horario propio por rol** (`start_at`/`end_at`, los dos o
+  ninguno) y valida todos los horarios antes de crear el primer puesto.
+
+**La pantalla:**
+
+- **Chequeo previo** (`components/PreChequeoAsistente.tsx`): cada dato con «Editar», «Lo que
+  supuse» y «Falta completar». En «Publicar turno» es el último paso; el asistente general cae
+  siempre ahí, aunque falte algo (antes frenaba en el primer paso sin resolver). «Editar» lleva
+  al paso y el botón pasa a «Volver al chequeo». En «Publicar para un evento» se ve primero el
+  chequeo y «Editar» abre el formulario.
+- **Doble confirmación:** «Está todo bien» (apagado mientras falte algo; se desmarca si cambia
+  un dato) habilita «Publicar», y publicar abre un diálogo con el resumen en una línea y «Sí,
+  publicar». En el turno, el chequeo va en el borrador de la pestaña: una recarga no lo saltea.
+- **Eventos:** cada rol toma su horario y su pago cuando vienen; si no, los del evento.
+- **`repetir_turno`** abre el mismo borrador con el aviso de qué turno se copió.
+- **Trabajador:** el día pedido viaja como `/feed?date=AAAA-MM-DD` y el Inicio filtra por esa
+  fecha.
+- **«Te quedan N consultas hoy»** bajo el campo de los dos asistentes; en cero se apaga.
+
+**Por qué así:**
+
+- Lo que falta se calcula en la pantalla con lo cargado en el momento, no con la lista que mandó
+  el servidor: se va apagando al completar y no puede quedar desactualizada.
+- Sin pista del día (`fecha_dicha` omitida) y con un día futuro elegido por el modelo, ese día
+  se respeta: podría ser «el martes a las 6», y mudarlo a hoy sería peor que confiar en el
+  modelo. Con `fecha_dicha: "ninguna"` el día siempre lo decide el código.
+- El filtro por fecha del trabajador va en el teléfono, sobre lo que el Inicio ya cargó (lo
+  cercano a su zona): `GET /shifts/feed` no filtra por día y no se tocó.
+- «Cómo llegar» no se agregó: la ficha del turno ya lo tiene, con `rel="noopener noreferrer"`,
+  donde hoy se muestra la dirección (`ShiftDetail`).
+
+**Queda abierto:**
+
+- Un pedido con puestos pero sin zona («turnos de mozo el sábado») llega al Inicio sin filtrar
+  por puesto: `useAssistantSearch` pide puesto y zona juntos. Es de antes; el día sí se filtra.
+- El evento cargado por el asistente no sobrevive a una recarga (el formulario de evento no
+  guarda borrador): se pierde el evento entero, no sólo el chequeo.
+- Lo de arriba sigue: correr `scripts/eval_asistente.py` con la clave real, `thinkingConfig`.
