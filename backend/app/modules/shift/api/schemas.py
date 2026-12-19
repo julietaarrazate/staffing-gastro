@@ -3,6 +3,7 @@
 from datetime import datetime, timezone
 from decimal import Decimal
 from enum import Enum
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -44,8 +45,8 @@ class ShiftInput(BaseModel):
     )
     start_at: datetime
     end_at: datetime
-    pay_amount: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
-    currency: str = Field(default="ARS", min_length=3, max_length=3)
+    pay_amount: Decimal = Field(ge=1, max_digits=12, decimal_places=2)
+    currency: Literal["ARS"] = "ARS"
     tips: bool = False
     meal: bool = False
     dress_code: str | None = Field(default=None, max_length=255)
@@ -292,7 +293,7 @@ class EventRoleInput(BaseModel):
 
     position: WorkerSkill
     count: int = Field(ge=1, le=50)
-    pay_amount: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
+    pay_amount: Decimal = Field(ge=1, max_digits=12, decimal_places=2)
 
 
 class EventInput(BaseModel):
@@ -304,7 +305,7 @@ class EventInput(BaseModel):
     start_at: datetime
     end_at: datetime
     roles: list[EventRoleInput] = Field(min_length=1, max_length=20)
-    currency: str = Field(default="ARS", min_length=3, max_length=3)
+    currency: Literal["ARS"] = "ARS"
     tips: bool = False
     meal: bool = False
     dress_code: str | None = Field(default=None, max_length=255)

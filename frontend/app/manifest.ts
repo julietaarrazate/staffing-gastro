@@ -8,7 +8,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Oído",
     short_name: "Oído",
     description:
-      "Publicás un turno y en minutos tenés candidatos rankeados por cercanía y reputación.",
+      "Quien busca turnos en gastronomía encuentra uno cerca, y el comercio que publica un turno recibe en minutos candidatos por cercanía y reputación.",
     start_url: "/",
     display: "standalone",
     // `background_color` es el fondo de la pantalla de arranque que arma

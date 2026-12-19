@@ -17,7 +17,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -65,6 +65,7 @@ from app.modules.worker.application.dtos import WorkerProfileData
 from app.modules.worker.application.services import WorkerProfileService
 from app.modules.worker.domain.exceptions import WorkerProfileAlreadyExistsError
 from app.modules.worker.domain.value_objects import WorkerSkill
+from app.modules.worker.infrastructure.models import WorkerProfileModel
 from app.modules.worker.infrastructure.repositories import (
     SqlAlchemyWorkerProfileRepository,
 )
@@ -83,9 +84,11 @@ _CATEGORY_KEYWORD = {
 }
 
 
-def _company_photo(category: CompanyCategory, lock: int) -> str:
-    keyword = _CATEGORY_KEYWORD.get(category, "restaurant")
-    return f"https://loremflickr.com/600/400/{keyword}?lock={lock + 10}"
+def _company_photo(category: CompanyCategory, lock: int) -> None:
+    """Sin foto: las imágenes de demostración (LoremFlickr, pravatar) ya no se
+    siembran, la app muestra el avatar con iniciales y el navegador ya no
+    carga imágenes de otros sitios (2026-12-18)."""
+    return None
 
 # Comercios ficticios repartidos por distintos barrios de CABA. Direcciones y
 # coordenadas son aproximadas a cada barrio (no son negocios reales: son datos
@@ -238,7 +241,7 @@ COMPANIES = [
 ]
 
 # Trabajadores ficticios repartidos cerca de los comercios anteriores, con
-# distintos roles. `img` selecciona la foto en i.pravatar.cc.
+# distintos roles. `img` ya no se usa (las fotos de demostración se quitaron).
 WORKERS = [
     {
         "email": "demo.mozo.palermo@staffya.com",
@@ -500,7 +503,7 @@ async def _seed_workers(session) -> None:
             await worker_service.create_profile(
                 user.id,
                 WorkerProfileData(
-                    photo_url=f"https://i.pravatar.cc/300?img={entry['img']}",
+                    photo_url=None,
                     skills=entry["skills"],
                     city=entry["city"],
                     latitude=entry["latitude"],
@@ -650,18 +653,6 @@ async def _seed_shifts(session) -> None:
         print(f"  [ok] turno {position.value} en {meta['city']}")
 
 
-# Foto real para las cuentas compartidas invitado/prueba (Julieta, 2026-08-16:
-# "vamos a poner fotos de prueba a las cuentas de invitado tanto comercio como
-# trabajador así podemos ver como queda con fotos de locales" — son las
-# cuentas que usa la gente cuando hace "build in public" con el PIN público, y
-# las que ella misma usa desde /admin vía "Ver como"). Mismo servicio
-# (LoremFlickr/pravatar) que ya usan COMPANIES/WORKERS arriba, con un `lock`
-# fijo propio para no repetir la foto de ningún comercio/trabajador de la
-# lista.
-_GUEST_COMPANY_PHOTO = "https://loremflickr.com/600/400/bar,restaurant?lock=9001"
-_GUEST_WORKER_PHOTO = "https://i.pravatar.cc/300?img=68"
-
-
 # Las 4 cuentas compartidas: 2 invitado (PIN público) + 2 de prueba
 # (impersonación admin). En el caso real de cada arranque las 4 ya existen con
 # foto puesta — R-perf (docs/audits/PERFORMANCE_REPORT.md, mismo motivo que
@@ -719,62 +710,42 @@ async def _seed_shared_account_photos(session: AsyncSession) -> None:
         if role == UserRole.WORKER and email in id_by_email
     ]
 
-    # 1 consulta batch por familia de perfil (mismo método que ya usa
-    # `AdminService.list_users` para lo mismo) — sólo trae los que YA tienen
-    # perfil; el resto (onboarding sin terminar) no aparece en el dict y se
-    # omite, no se fuerza a crear uno.
-    companies = SqlAlchemyCompanyProfileRepository(session)
-    workers = SqlAlchemyWorkerProfileRepository(session)
-    company_photos = await companies.photo_urls_by_user_ids(employer_ids)
-    worker_photos = await workers.photo_urls_by_user_ids(worker_ids)
+    await _quitar_fotos_de_demostracion(
+        session, [email for _, email, _, _ in _SHARED_ACCOUNTS]
+        + [str(e["email"]) for e in (*COMPANIES, *WORKERS)]
+    )
 
-    company_service = CompanyProfileService(companies)
-    worker_service = WorkerProfileService(workers, SqlAlchemyShiftRepository(session))
 
-    for user_id, logo_url in company_photos.items():
-        if logo_url:
-            continue
-        profile = await company_service.get_my_profile(user_id)
-        await company_service.update_profile(
-            user_id,
-            CompanyProfileData(
-                name=profile.name,
-                logo_url=_GUEST_COMPANY_PHOTO,
-                category=profile.category,
-                description=profile.description,
-                address=profile.address,
-                city=profile.city,
-                latitude=profile.latitude,
-                longitude=profile.longitude,
-                capacity=profile.capacity,
-                opening_hours=profile.opening_hours,
-            ),
+# Hosts de las imágenes de demostración que se sembraron hasta 2026-12-18.
+_HOSTS_DE_DEMOSTRACION = ("pravatar.cc", "loremflickr.com")
+
+
+def _es_de_demostracion(columna):
+    return or_(*(columna.like(f"%://%{host}/%") for host in _HOSTS_DE_DEMOSTRACION))
+
+
+async def _quitar_fotos_de_demostracion(session: AsyncSession, emails: list[str]) -> None:
+    """Deja en `NULL` la foto, el logo y la portada de pravatar.cc o
+    loremflickr.com de las cuentas que maneja este seed (invitado, prueba y
+    demo). Acotado a esos dos hosts, a esas cuentas y a esos tres campos;
+    idempotente (la segunda corrida no encuentra nada). Dos UPDATE por
+    arranque, sin lecturas."""
+    ids = select(UserModel.id).where(UserModel.email.in_(emails))
+    await session.execute(
+        update(WorkerProfileModel)
+        .where(WorkerProfileModel.user_id.in_(ids))
+        .where(_es_de_demostracion(WorkerProfileModel.photo_url))
+        .values(photo_url=None)
+    )
+    for campo in ("logo_url", "cover_photo_url"):
+        columna = getattr(CompanyProfileModel, campo)
+        await session.execute(
+            update(CompanyProfileModel)
+            .where(CompanyProfileModel.user_id.in_(ids))
+            .where(_es_de_demostracion(columna))
+            .values({campo: None})
         )
-        print(f"  [ok] foto de comercio agregada a {user_id}")
-
-    for user_id, photo_url in worker_photos.items():
-        if photo_url:
-            continue
-        profile = await worker_service.get_my_profile(user_id)
-        await worker_service.update_profile(
-            user_id,
-            WorkerProfileData(
-                photo_url=_GUEST_WORKER_PHOTO,
-                birth_date=profile.birth_date,
-                city=profile.city,
-                bio=profile.bio,
-                latitude=profile.latitude,
-                longitude=profile.longitude,
-                skills=profile.skills,
-                years_experience=profile.years_experience,
-                languages=profile.languages,
-                certifications=profile.certifications,
-                cv_url=profile.cv_url,
-                cv_filename=profile.cv_filename,
-                is_available=profile.is_available,
-            ),
-        )
-        print(f"  [ok] foto de trabajador agregada a {user_id}")
+    await session.commit()
 
 
 async def seed_shared_account_photos() -> None:
