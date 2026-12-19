@@ -16,16 +16,17 @@ export const PEDIDO_PARTES = ["mozo", "hoy de 21 a 2", "70.000"];
 
 /** `local` es el nombre corto que va en el plano; `metros`, lo que hay que caminar hasta ahí. */
 export const TURNOS = [
-  { puesto: "Bartender", local: "La Vasca", donde: "Bar La Vasca · Hoy, de 21 a 2 h", pago: "$70.000", metros: 600 },
-  { puesto: "Mozo/a", local: "El Remanso", donde: "Bodegón El Remanso · Viernes, de 20 a 1 h", pago: "$62.000", metros: 400 },
-  { puesto: "Bachero/a", local: "Don Ernesto", donde: "Cantina Don Ernesto · Sábado, de 19 a 24 h", pago: "$65.000", metros: 600 },
+  { puesto: "Bartender", local: "La Vasca", donde: "Bar La Vasca · Hoy, de 21 a 2 h", pago: "$70.000", metros: 400 },
+  { puesto: "Mozo/a", local: "El Remanso", donde: "Bodegón El Remanso · Viernes, de 20 a 1 h", pago: "$62.000", metros: 300 },
+  { puesto: "Bachero/a", local: "Don Ernesto", donde: "Cantina Don Ernesto · Sábado, de 19 a 24 h", pago: "$65.000", metros: 500 },
 ];
 
+/** `foto` es un archivo de `public/landing/`, con dónde está la cara y cuánto acercarla. */
 export const PERFILES = [
-  { nombre: "Lucía M.", puesto: "Moza", metros: 600, nota: "4,9", turnos: 23 },
-  { nombre: "Diego R.", puesto: "Mozo", metros: 900, nota: "4,7", turnos: 12 },
-  { nombre: "Camila P.", puesto: "Moza", metros: 400, nota: null, turnos: 0 },
-  { nombre: "Julián S.", puesto: "Mozo", metros: 800, nota: "4,8", turnos: 9 },
+  { nombre: "Lucía M.", puesto: "Moza", ella: true, metros: 400, nota: "4,9", turnos: 23, foto: "pase/retrato-lucia" },
+  { nombre: "Diego R.", puesto: "Mozo", ella: false, metros: 500, nota: "4,7", turnos: 12, foto: "pase/retrato-diego" },
+  { nombre: "Abril A.", puesto: "Bartender", ella: true, metros: 300, nota: null, turnos: 0, foto: "pase/retrato-abril" },
+  { nombre: "Julián S.", puesto: "Mozo", ella: false, metros: 500, nota: "4,8", turnos: 9, foto: "pase/retrato-julian" },
 ];
 
 /** En cuadras, que es como se mide en Buenos Aires (una cuadra, unos 100 m). */
