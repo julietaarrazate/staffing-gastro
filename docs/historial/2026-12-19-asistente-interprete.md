@@ -148,3 +148,13 @@ backend.
 - El evento cargado por el asistente no sobrevive a una recarga (el formulario de evento no
   guarda borrador): se pierde el evento entero, no sólo el chequeo.
 - Lo de arriba sigue: correr `scripts/eval_asistente.py` con la clave real, `thinkingConfig`.
+
+## Ajuste de la revisión: la otra lectura de una hora ambigua
+
+Decisión de producto: con una hora ambigua («mañana a las 6», «el sábado a las 5») se mantiene la
+tarde como lectura por defecto (los turnos gastronómicos son mayormente de tarde/noche), pero el
+asistente ahora ofrece la otra lectura a la vista: además de «Entendí 18:00 (dijiste "a las 6")»
+agrega «Si es a las 06:00 de la mañana, cambialo» (o «Si es a las 21:00, cambialo» si la lectura
+elegida fue la de la mañana). Vale con y sin día dicho. Una hora dicha con claridad («6 de la
+mañana», «06:00», «18 hs») no se toca y no lleva esa nota. Pruebas en
+`backend/tests/test_asistente_interprete.py`.

@@ -294,12 +294,46 @@ def test_hora_ambigua_con_otro_dia_dicho_no_cambia_el_dia():
     pistas = PistasDeHorario(hora_dicha=6, hora_ambigua=True, fecha_dicha="otra")
     r = resolver_horario("2026-12-22T06:00:00-03:00", None, pistas, AHORA)
     assert r.start_at == "2026-12-22T18:00:00-03:00"
-    assert r.assumptions == ['Entendí 18:00 (dijiste "a las 6")']
+    assert r.assumptions == [
+        'Entendí 18:00 (dijiste "a las 6")',
+        "Si es a las 06:00 de la mañana, cambialo",
+    ]
     # Desde las 7, la lectura del modelo se respeta.
     pistas = PistasDeHorario(hora_dicha=9, hora_ambigua=True, fecha_dicha="otra")
     assert resolver_horario("2026-12-22T09:00:00-03:00", None, pistas, AHORA).start_at == (
         "2026-12-22T09:00:00-03:00"
     )
+
+
+def test_hora_ambigua_ofrece_la_otra_lectura_con_y_sin_dia_dicho():
+    """Revisión 2026-12-19: la tarde es la lectura por defecto, pero la nota
+    ofrece la otra ("¿era de la mañana?") con y sin día dicho."""
+    # Con día dicho ("mañana a las 6"): queda 18:00 y se ofrece 06:00.
+    pistas = PistasDeHorario(hora_dicha=6, hora_ambigua=True, fecha_dicha="otra")
+    r = resolver_horario("2026-12-20T06:00:00-03:00", None, pistas, AHORA)
+    assert r.start_at == "2026-12-20T18:00:00-03:00"
+    assert 'Entendí 18:00 (dijiste "a las 6")' in r.assumptions
+    assert "Si es a las 06:00 de la mañana, cambialo" in r.assumptions
+    # Sin día dicho, con minutos.
+    pistas = PistasDeHorario(hora_dicha=6, hora_ambigua=True, fecha_dicha="ninguna")
+    r = resolver_horario("2026-12-20T06:30:00-03:00", None, pistas, _a(19, 15))
+    assert "Si es a las 06:30 de la mañana, cambialo" in r.assumptions
+    # Si la lectura elegida es la de la mañana, se ofrece la de la noche.
+    pistas = PistasDeHorario(hora_dicha=9, hora_ambigua=True, fecha_dicha="otra")
+    r = resolver_horario("2026-12-22T09:00:00-03:00", None, pistas, AHORA)
+    assert "Si es a las 21:00, cambialo" in r.assumptions
+
+
+@pytest.mark.parametrize("dicha", ["06:00", "18:00"])
+def test_hora_dicha_con_claridad_no_ofrece_otra_lectura(dicha):
+    """"6 de la mañana", "06:00", "18 hs": el modelo marca hora_inferida=false
+    y no se agrega ninguna nota de lectura alternativa."""
+    r = _resolver(
+        f"2026-12-22T{dicha}:00-03:00", hora_dicha=int(dicha[:2]), hora_ambigua=False, fecha_dicha="otra"
+    )
+    assert r.start_at == f"2026-12-22T{dicha}:00-03:00"
+    assert not any("cambialo" in n for n in r.assumptions)
+    assert r.assumptions == []
 
 
 def test_hora_ambigua_con_hoy_dicho_y_ya_pasada_se_avisa():

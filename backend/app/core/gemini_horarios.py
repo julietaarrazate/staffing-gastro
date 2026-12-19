@@ -174,6 +174,13 @@ def resolver_horario(
             notas.append(f'Entendí {start:%H:%M} (dijiste "a las {pistas.hora_dicha}")')
         else:
             notas.append(f"Entendí que arranca a las {start:%H:%M}")
+        # La tarde es la lectura por defecto (los turnos son de tarde/noche),
+        # pero la otra se ofrece a la vista para que se corrija sin adivinar.
+        otra_hora = (start.hour + 12) % 24
+        if otra_hora < 12:
+            notas.append(f"Si es a las {otra_hora:02d}:{start.minute:02d} de la mañana, cambialo")
+        else:
+            notas.append(f"Si es a las {otra_hora:02d}:{start.minute:02d}, cambialo")
         if fecha == "ninguna":
             nota_de_dia = f"No dijiste el día: lo tomé para {dia_en_palabras(start.date(), hoy)}"
         if not futuras:
