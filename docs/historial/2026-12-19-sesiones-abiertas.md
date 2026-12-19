@@ -13,7 +13,7 @@ desde un dispositivo que la cuenta no conocía, le llega un mail con el
 dispositivo, la hora de Argentina y qué hacer si no fue ella.
 
 - Backend: `refresh_sessions` suma `user_agent` y `started_at` (migración
-  `0075_dispositivo_de_cada_sesion.py`). Todo ingreso anota el navegador
+  `0076_dispositivo_de_cada_sesion.py`). Todo ingreso anota el navegador
   (`IdentityService.note_sign_in`, llamado desde `identity/api/routes.py`) y
   la renovación se lo pasa a la fila nueva junto con la fecha de entrada
   (`_new_refresh_session(after=...)`).
@@ -57,11 +57,22 @@ dispositivo, la hora de Argentina y qué hacer si no fue ella.
 
 **Queda abierto:**
 
-- La migración se numeró `0075` sobre `0074`. Hay otro PR abierto que
-  también usa `0075`: el que entre segundo tiene que renumerar (y cambiar su
-  `down_revision`).
+- La migración quedó `0076` sobre `0075` (la precarga de vencimientos del
+  #910, que entró antes).
 - La primera vez que la admin entre después del deploy le va a llegar el
   mail aunque sea su dispositivo de siempre: las sesiones anteriores no
   tienen el navegador anotado hasta que se renuevan.
 - No se puede cerrar una sola sesión de la lista, sólo todas las demás.
 - El aviso no existe para cuentas que no son admin.
+
+## Revisión y arreglos (misma tarde; pedido: Julieta)
+
+- «Cerrar las demás» exigía sólo el token de acceso: con uno filtrado
+  alcanzaba para cerrar todas las sesiones y quedarse con una nueva. Ahora
+  hace falta además la cookie de sesión de este navegador; sin ella, 401 y
+  no se cierra nada.
+- Las cuentas compartidas (invitada, de prueba) ven el aviso sin el botón
+  «Reintentar», que nunca iba a funcionar.
+- Queda anotado: el aviso de dispositivo nuevo compara navegador y sistema,
+  así que se puede esquivar copiando el `User-Agent` de una sesión previa;
+  es un aviso, no un control de acceso.

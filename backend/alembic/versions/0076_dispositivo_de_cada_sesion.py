@@ -6,8 +6,8 @@ abiertas» en Ajustes y para el aviso de ingreso de admin desde un
 dispositivo nuevo. Las dos aceptan vacío: las sesiones de antes no lo
 tienen, y se completa cuando se renuevan.
 
-Revision ID: 0075
-Revises: 0074 (vencimientos de servicios)
+Revision ID: 0076
+Revises: 0075 (vencimientos conocidos)
 """
 
 from collections.abc import Sequence
@@ -16,8 +16,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = "0075"
-down_revision: str | None = "0074"
+revision: str = "0076"
+down_revision: str | None = "0075"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
