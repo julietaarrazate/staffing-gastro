@@ -198,3 +198,18 @@ async def test_defaults_confirmados_en_ai_studio():
 
 async def test_url_usa_el_modelo_pedido():
     assert gemini_mod._gemini_url("x").endswith("/models/x:generateContent")
+
+
+def test_el_calendario_le_da_al_modelo_los_dias_ya_resueltos():
+    """El modelo no deduce el día de la semana: lo lee de la lista."""
+    from datetime import date
+
+    from app.core import gemini
+
+    lineas = gemini._calendario(date(2026, 12, 19)).splitlines()
+    assert len(lineas) == 14
+    assert lineas[0].strip() == "sábado 2026-12-19 (hoy)"
+    assert lineas[1].strip() == "domingo 2026-12-20 (mañana)"
+    assert lineas[5].strip() == "jueves 2026-12-24"
+    assert lineas[12].strip() == "jueves 2026-12-31"
+    assert "CALENDARIO" in gemini._reglas_de_horario()

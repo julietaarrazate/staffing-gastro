@@ -130,7 +130,23 @@ aritméticamente de lo que dice (sobre todo el horario de fin)."""
 # `gemini_horarios.resolver_horario` corrige y arma los supuestos en código.
 _REGLAS_DE_HORARIO = """
 
-AHORA son las {hora} del {dia_semana} {fecha} (hora de Argentina). Reglas de horario:
+AHORA son las {hora} del {dia_semana} {fecha} (hora de Argentina).
+CALENDARIO de los próximos días (usalo tal cual, NO calcules vos el día de la semana):
+{calendario}
+- Un día de la semana ("el jueves", "este viernes") es la PRIMERA fecha del calendario con ese \
+nombre. "mañana" y "pasado mañana" son las que el calendario marca así. Un número suelto de día \
+("el 31") es el próximo día con ese número. Vale para toda fecha que devuelvas, también las \
+pistas de fecha (`applicants_date_hint`, `repeat_new_date`): "el bartender de mañana" -> la \
+fecha de mañana del calendario.
+- FIN DEL TURNO: si el texto da inicio y fin ("de 21 a 5", "20 a 00"), completá los dos; si el \
+fin es menor o igual que el inicio, cae al día SIGUIENTE ("de 21 a 5" del 31 termina el 1 a las \
+05:00; "20 a 00" termina a las 00:00 del día siguiente). Si da inicio y duración ("a las 7 de \
+la tarde, 6 horas"), `end_at` = inicio + duración (19:00 + 6 h = 01:00 del día siguiente). \
+Nunca dejes `end_at` en null si el texto da el fin o la duración.
+- PAGO: "80 lucas", "70 mil", "55.000", "$50,000" son `pay_amount` 80000, 70000, 55000, 50000. \
+Un monto dicho al final de la frase es el pago aunque no diga "pago" ni "pesos". "cada uno" = \
+por persona. No lo dejes en null si el texto trae un monto.
+Reglas de horario:
 - HORA AMBIGUA: una hora de 1 a 11 dicha sin "mañana", "tarde", "noche", "am", "pm" ni "hs" \
 ("a las 6", "tipo 8", "arranca 7") es la PRÓXIMA vez razonable para gastronomía. Si esa hora de \
 la mañana ya pasó hoy, o cae antes de las 7 de la mañana, es la de la tarde/noche: "a las 6" \
@@ -160,12 +176,29 @@ _PISTAS_DE_HORARIO_SCHEMA = {
 }
 
 
+# Días que se le dan ya resueltos al modelo. Dos semanas cubren "el jueves",
+# "el sábado que viene" y "el 31" de fin de mes sin alargar de más el pedido.
+_DIAS_DE_CALENDARIO = 14
+
+
+def _calendario(hoy: date) -> str:
+    """Los próximos días con su nombre, para que el modelo no tenga que
+    deducir el día de la semana (un modelo chico se equivoca por un día)."""
+    etiquetas = {0: " (hoy)", 1: " (mañana)", 2: " (pasado mañana)"}
+    lineas = []
+    for i in range(_DIAS_DE_CALENDARIO):
+        dia = hoy + timedelta(days=i)
+        lineas.append(f"  {_DIAS[dia.weekday()]} {dia.isoformat()}{etiquetas.get(i, '')}")
+    return "\n".join(lineas)
+
+
 def _reglas_de_horario() -> str:
     ahora = now_art()
     return _REGLAS_DE_HORARIO.format(
         hora=f"{ahora:%H:%M}",
         dia_semana=_DIAS[ahora.weekday()],
         fecha=ahora.date().isoformat(),
+        calendario=_calendario(ahora.date()),
     )
 
 
