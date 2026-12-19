@@ -44,7 +44,8 @@ Antes de tocar algo, leé lo relevante. No dupliques info: referenciá.
   `cuit_verificado` y por qué no se guarda el número) · 0014 "Disponible
   ahora" (el trabajador prende su posición real por 4h para que el comercio
   mida la distancia desde ahí y no desde su domicilio; el pin en el mapa
-  siempre va desplazado — `fuzz_point`, TECH_DEBT.md S4) ·
+  siempre va desplazado — `fuzz_point`, TECH_DEBT.md S4; lo extiende el 0043:
+  el feed de quien trabaja también mide desde ahí) ·
   0015 turno "no cubierto" (estado nuevo para un turno asignado que nadie
   confirma, o publicado que nadie toma, cuyo horario ya pasó — sin impacto
   de reputación, ventana de gracia según `urgent`) · 0016 bloqueo optimista

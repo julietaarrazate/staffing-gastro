@@ -1,6 +1,6 @@
 # ADR-0014 — La distancia que ve el comercio: dónde está el trabajador, no dónde vive
 
-**Estado:** aceptado e implementado · **Fecha:** 2026-09-16
+**Estado:** aceptado e implementado · **Fecha:** 2026-09-16 · **Extendido por** [ADR-0043](./ADR-0043-feed-desde-disponible-ahora.md) (2026-12-19: el feed de quien trabaja también mide desde «Disponible ahora»)
 
 > Este ADR se escribió **antes** de tocar una línea de código, a pedido de
 > Julieta. Decide un modelo de privacidad, y eso no se decide mientras se
