@@ -27,10 +27,10 @@ from app.core.config import settings
 logger = logging.getLogger(__name__)
 
 # Más holgado que el de Gemini (20 s): estos modelos razonan antes de
-# contestar. Un solo reintento del SDK: con alguien mirando la pantalla,
-# esperar más de un minuto no sirve.
+# contestar. Sin reintentos del SDK: cada llamada es paga y el tope diario
+# cuenta pedidos, no intentos; un reintento duplicaría el gasto por reserva.
 _TIMEOUT_SECONDS = 30.0
-_MAX_RETRIES = 1
+_MAX_RETRIES = 0
 
 # El razonamiento cuenta dentro de este tope, por eso es más alto que el de
 # Gemini (4096) aunque la respuesta sea un JSON corto.

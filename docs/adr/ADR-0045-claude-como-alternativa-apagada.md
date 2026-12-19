@@ -59,6 +59,11 @@ horarios en castellano rioplatense lo dice el juego de casos, no esta ficha.
 - **No se probó contra la API real.** Los tests reemplazan el cliente. La
   traducción del esquema (tipos, anulables, objetos cerrados) puede necesitar
   un ajuste la primera vez que se use.
+- **El esquema del asistente del comercio puede ser demasiado grande** para
+  la salida estructurada de Anthropic (unos 29 campos opcionales y anulables;
+  la revisión recuerda límites más bajos, sin haberlos podido confirmar). Si
+  la primera corrida del juego de casos da un error 400 en ese uso, hay que
+  achicar o partir ese esquema antes de prender.
 - **No hay cambio automático** de Gemini a Claude cuando Gemini falla: sería
   gastar plata sin que nadie lo decida.
 - La pantalla «Servicios» no suma una fila para Anthropic mientras esté

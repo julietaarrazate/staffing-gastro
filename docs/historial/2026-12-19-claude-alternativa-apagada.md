@@ -29,6 +29,13 @@ Gemini no se toca a Claude aunque haya clave; pedido traducido; esquema;
 declinada, cortada, caída y error de configuración; el tope diario frena).
 No se llamó a la API real ni se corrió el juego de casos.
 
+**Lo que encontró la revisión:** nada que frene el merge. Se sacó el
+reintento automático del SDK (cada reintento era una llamada paga más por
+reserva del tope), se sumaron `x-api-key` y `anthropic_api_key` a las claves
+que se tapan antes de mandar algo a Sentry, y quedó anotado en el ADR que el
+esquema del asistente del comercio puede exceder los límites de la salida
+estructurada de Anthropic.
+
 **Pendiente de Julieta, sólo si algún día se prende:** el «sí», tope de gasto
 en la consola de Anthropic, las dos variables en Render y la corrida del
 juego de casos (pasos en `docs/reference/PENDIENTE_OPERATIVO.md`).
