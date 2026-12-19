@@ -28,6 +28,7 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
+- Landing «Pase», plano de los dos lados como mapa real con cámara (`frontend/components/landing/pase/Plano.tsx`, `Camino.tsx`, `Turnos.tsx`): **prueba para mirar, no se mergea sin decisión**. Sesión del 2026-12-19 (falta anotar si Abril o Julieta), PR en borrador de la rama `claude/gracious-keller-q0j700`.
 - Revisión previa a la beta, endurecimiento final (backend `core/url.py`, `upload`, `chat`, `assistant`, `identity`, `admin`; frontend `lib/image-resize.ts`, `/restablecer`, `/verificar-email`, `next.config.ts`). Quien retomó la revisión el 2026-12-18 (falta anotar si Abril o Julieta), PR #899.
 
 ---

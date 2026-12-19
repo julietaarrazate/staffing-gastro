@@ -6,14 +6,14 @@ import Reveal from "../Reveal";
 import { QuieroTrabajar } from "./Botones";
 import { TURNOS, distancia } from "./datos";
 import { Tilde } from "./iconos";
-import { Cinta, MarcaLocal, MarcaPersona, Plano, claseLado, en, enCuadras, pos, posRotulo, tramo, useCaminata, type P } from "./Plano";
+import { Cinta, MarcaLocal, MarcaPersona, Plano, PuntoVivo, acercar, claseLado, enCuadras, pos, posRotulo, px, tramo, useCaminata, type P } from "./Plano";
 
-const VOS = en(2, 4);
-// Por dónde vas a cada local (en el orden de TURNOS): salís de tu esquina y caminás por las calles.
+const VOS = px(721, 506);
+// Por dónde vas a cada local (en el orden de TURNOS): salís de tu esquina y caminás por las calles de verdad, una cuadra por tramo.
 const RUTAS: P[][] = [
-  [VOS, en(6, 4), en(6, 2)],
-  [VOS, en(2, 1), en(1, 1)],
-  [VOS, en(2, 0), en(4, 0)],
+  [VOS, px(824, 426), px(931, 342), px(835, 262), px(937, 180)],
+  [VOS, px(829, 594), px(932, 510), px(1053, 605)],
+  [VOS, px(622, 429), px(522, 351), px(427, 426), px(336, 345), px(242, 265)],
 ];
 const METROS = TURNOS.map((x) => x.metros);
 const destino = (i: number) => RUTAS[i][RUTAS[i].length - 1];
@@ -70,6 +70,9 @@ export default function Turnos({ activo = true, oculto = false }: { activo?: boo
                 ? "Plano del barrio con vos, la plaza y los locales que publicaron un turno"
                 : `Plano del barrio: te eligieron en ${local(elegida)} y vas caminando`
             }
+            cartel={elegida === null ? `${TURNOS.length} turnos cerca` : llego ? `Llegaste a ${local(elegida)}` : "Vas en camino"}
+            foco={viaja?.p}
+            acerca={acercar(t)}
             vista={vista !== null ? RUTAS[vista] : null}
             ruta={elegida !== null ? RUTAS[elegida] : null}
             hecho={viaja?.hecho}
@@ -93,7 +96,7 @@ export default function Turnos({ activo = true, oculto = false }: { activo?: boo
             {/* Vos: en tu esquina hasta que te eligen; después, caminando. */}
             {elegida !== null && viaja && !llego ? (
               <>
-                <MarcaPersona en={viaja.p} tono="camina" />
+                <PuntoVivo en={viaja.p} rumbo={viaja.rumbo} />
                 <span
                   aria-hidden
                   className="absolute z-20 -translate-x-1/2 -translate-y-[2.9rem] whitespace-nowrap rounded-md bg-white px-2.5 py-1 text-xs font-semibold tabular-nums text-black shadow-md sm:-translate-y-[3.4rem] sm:text-sm"

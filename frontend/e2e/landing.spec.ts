@@ -711,7 +711,7 @@ test.describe("con reducir movimiento", () => {
     const como = page.locator("#como");
     await como.locator(".pase-plano").scrollIntoViewIfNeeded();
     await expect(como.getByRole("status")).toHaveText("Lucía dijo «¡Oído!» y viene para tu bar.");
-    await expect(como.locator(".pase-postulados")).toContainText("En camino · a 3 cuadras");
+    await expect(como.locator(".pase-postulados")).toContainText("En camino · a 2 cuadras");
     // Sin reloj ni minutos: en la landing se leen como una promesa.
     await expect(como).not.toContainText(/\d min|\d{2}:\d{2}/);
     // La palabra del título no cambia.

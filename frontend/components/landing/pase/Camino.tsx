@@ -6,15 +6,15 @@ import Reveal from "../Reveal";
 import { NecesitoPersonal } from "./Botones";
 import { PERFILES, distancia } from "./datos";
 import { Escudo, Tilde } from "./iconos";
-import { Cinta, MarcaLocal, MarcaPersona, Plano, claseLado, en, enCuadras, pos, posRotulo, tramo, useCaminata, type P } from "./Plano";
+import { Cinta, MarcaLocal, MarcaPersona, Plano, PuntoVivo, acercar, claseLado, enCuadras, pos, posRotulo, px, tramo, useCaminata, type P } from "./Plano";
 
-const BAR = en(1, 4);
-// Por dónde viene cada quien (en el orden de PERFILES): sale de su esquina y camina por las calles hasta el bar.
+const BAR = px(521, 509);
+// Por dónde viene cada quien (en el orden de PERFILES): sale de su esquina y camina por las calles de verdad hasta el bar, una cuadra por tramo.
 const RUTAS: P[][] = [
-  [en(5, 2), en(5, 4), BAR], // Lucía bordea la plaza
-  [en(6, 0), en(6, 4), BAR],
-  [en(2, 1), en(1, 1), BAR],
-  [en(7, 2), en(7, 4), BAR],
+  [px(931, 342), px(824, 426), px(721, 506), px(622, 429), BAR],
+  [px(835, 98), px(733, 179), px(626, 266), px(522, 351), px(622, 429), BAR],
+  [px(425, 273), px(522, 351), px(427, 426), BAR],
+  [px(1053, 605), px(932, 510), px(829, 594), px(720, 682), px(615, 590), BAR],
 ];
 const METROS = PERFILES.map((p) => p.metros);
 const nombre = (i: number) => PERFILES[i].nombre.split(" ")[0];
@@ -74,6 +74,9 @@ export default function Camino({ activo = true, oculto = false }: { activo?: boo
                 ? "Plano del barrio con tu bar, la plaza y las personas que se postularon"
                 : `Plano del barrio: ${nombre(elegida)} confirmó y viene caminando a tu bar`
             }
+            cartel={elegida === null ? `${PERFILES.length} personas cerca` : llego ? `${nombre(elegida)} llegó` : `${nombre(elegida)} viene en camino`}
+            foco={viaja?.p}
+            acerca={acercar(t)}
             vista={vista !== null ? RUTAS[vista] : null}
             ruta={elegida !== null ? RUTAS[elegida] : null}
             hecho={viaja?.hecho}
@@ -95,7 +98,7 @@ export default function Camino({ activo = true, oculto = false }: { activo?: boo
             {/* Quien viene, caminando. */}
             {elegida !== null && viaja && !llego && (
               <>
-                <MarcaPersona en={viaja.p} tono="camina" />
+                <PuntoVivo en={viaja.p} rumbo={viaja.rumbo} />
                 <span
                   aria-hidden
                   className={cn(

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import Image from "next/image";
 import { cn } from "@/lib/cn";
 import { PUESTOS } from "./datos";
 import { Local, Persona } from "./iconos";
@@ -8,18 +9,18 @@ import { Local, Persona } from "./iconos";
 /**
  * El plano del barrio que comparten los dos lados de la landing: el de quien
  * busca personal (`Camino`) y el de quien busca turno (`Turnos`). Acá viven
- * la grilla de calles, el dibujo de las manzanas y la plaza, las dos marcas
- * (el local, cuadrada; la persona, redonda) y la caminata.
+ * el mapa real del barrio con su cámara, las esquinas, las dos marcas (el
+ * local, cuadrada; la persona, redonda), el punto de quien camina y la caminata.
  */
 
-// El plano mide 400 × 300. Las calles van en una grilla: columna c, fila r.
-const XS = [28, 77, 126, 175, 224, 273, 322, 371];
-const YS = [30, 78, 126, 174, 222, 270];
+// El plano mide 400 × 300 y por debajo lleva la imagen real de Palermo Soho
+// (`public/landing/mapa-palermo.webp`, 1120 × 840). Las esquinas se dan en
+// píxeles de esa imagen, medidas sobre sus calles, y `px` las pasa al plano.
 export type P = { x: number; y: number };
-export const en = (c: number, r: number): P => ({ x: XS[c], y: YS[r] });
-// La plaza ocupa dos manzanas: de la columna 3 a la 5, entre las filas 2 y 3.
-const PLAZA = { x: XS[3] + 5, y: YS[2] + 5, w: XS[5] - XS[3] - 10, h: YS[3] - YS[2] - 10 };
+export const px = (x: number, y: number): P => ({ x: x / 2.8, y: y / 2.8 });
 
+/** Hacia dónde mira quien va de `a` a `b`, en grados desde el norte. */
+const rumbo = (a: P, b: P) => (Math.atan2(b.x - a.x, a.y - b.y) * 180) / Math.PI;
 const largo = (ruta: P[]) => ruta.slice(1).reduce((s, p, i) => s + Math.hypot(p.x - ruta[i].x, p.y - ruta[i].y), 0);
 
 /** Dónde está quien recorrió la fracción `t` de la ruta, y los puntos que ya caminó. */
@@ -32,92 +33,86 @@ export function tramo(ruta: P[], t: number) {
       const f = d ? falta / d : 0;
       const p = { x: ruta[i - 1].x + (ruta[i].x - ruta[i - 1].x) * f, y: ruta[i - 1].y + (ruta[i].y - ruta[i - 1].y) * f };
       hecho.push(p);
-      return { p, hecho };
+      return { p, hecho, rumbo: rumbo(ruta[i - 1], ruta[i]) };
     }
     falta -= d;
     hecho.push(ruta[i]);
   }
-  return { p: ruta[ruta.length - 1], hecho };
+  return { p: ruta[ruta.length - 1], hecho, rumbo: rumbo(ruta[ruta.length - 2], ruta[ruta.length - 1]) };
 }
 const puntos = (ps: P[]) => ps.map((p) => `${p.x},${p.y}`).join(" ");
 export const pos = (p: P) => ({ left: `${p.x / 4}%`, top: `${p.y / 3}%` });
 /** Para un rótulo: la misma posición, sin que se salga por los costados. */
 export const posRotulo = (p: P) => pos({ x: Math.min(Math.max(p.x, 62), 338), y: p.y });
 
-/** Una manzana porteña: con las esquinas cortadas (ochavas). */
-function Manzana({ x, y, w, h, fill }: { x: number; y: number; w: number; h: number; fill: string }) {
-  const o = 4;
-  return <polygon fill={fill} points={`${x + o},${y} ${x + w - o},${y} ${x + w},${y + o} ${x + w},${y + h - o} ${x + w - o},${y + h} ${x + o},${y + h} ${x},${y + h - o} ${x},${y + o}`} />;
-}
-
-const BORDES_X = [-21, ...XS, 420];
-const BORDES_Y = [-18, ...YS, 318];
-const ARBOLES = [
-  [12, 9], [30, 7], [50, 10], [68, 7], [84, 10], [9, 26], [86, 28], [14, 31], [33, 33], [56, 31], [74, 33], [42, 6],
-];
-const MANZANA = "var(--color-pase-manzana)";
-const CALLE = "var(--color-pase-papel)";
+const suave = (x: number) => {
+  const v = Math.min(Math.max(x, 0), 1);
+  return v * v * (3 - 2 * v);
+};
+/** Cuánto se acerca la cámara según la fracción `t` del camino: entra al salir, afloja al llegar. */
+export const acercar = (t: number) => suave(t / 0.14) * (1 - suave((t - 0.86) / 0.14));
+const ZOOM = 0.55;
 
 /**
- * El barrio dibujado, con los caminos encima: `vista` es el de quien se está
- * mirando en la lista (punteado y gris); `ruta`, el de quien camina (lo que
- * falta, punteado; lo que ya caminó, `hecho`, en tomate). Las marcas y los
- * rótulos van como hijos, puestos con `pos`.
+ * El barrio de verdad (la imagen de Palermo Soho, en grises para que el único
+ * color sea el tomate), mirado como en la app: la cámara se acerca y sigue a
+ * quien camina (`foco`, `acerca` de 0 a 1), la ruta va entera en tomate con su
+ * borde blanco y lo ya caminado (`hecho`) se apaga en gris; `vista` es el
+ * camino de quien se mira en la lista (punteado). Las marcas y los rótulos
+ * van como hijos, puestos con `pos`, y se mueven con el mapa. `cartel` es la
+ * pastilla de arriba, que no se mueve.
  */
 export function Plano({
   refPlano,
   etiqueta,
+  cartel,
   vista,
   ruta,
   hecho,
+  foco,
+  acerca = 0,
   children,
 }: {
   refPlano: RefObject<HTMLDivElement | null>;
   etiqueta: string;
+  cartel: string;
   vista?: P[] | null;
   ruta?: P[] | null;
   hecho?: P[] | null;
+  foco?: P | null;
+  acerca?: number;
   children: ReactNode;
 }) {
+  const z = 1 + ZOOM * (foco ? acerca : 0);
+  const corre = (centro: number) => Math.min(0, Math.max((1 - z) * 100, 50 - centro * z));
   return (
-    <div ref={refPlano} className="pase-plano relative aspect-[4/3] min-w-0 overflow-hidden rounded-2xl" role="img" aria-label={etiqueta}>
-      <svg className="absolute inset-0 size-full" viewBox="0 0 400 300" aria-hidden>
-        <rect width="400" height="300" fill={CALLE} />
-        {BORDES_X.slice(0, -1).map((x, c) =>
-          BORDES_Y.slice(0, -1).map((y, r) => {
-            // Las dos manzanas de la plaza se dibujan aparte, juntas.
-            if ((c === 4 || c === 5) && r === 3) return null;
-            return <Manzana key={`${c}-${r}`} x={x + 5} y={y + 5} w={BORDES_X[c + 1] - x - 10} h={BORDES_Y[r + 1] - y - 10} fill={MANZANA} />;
-          })
-        )}
-        {/* La plaza: senderos en cruz, la fuente al medio y los árboles alrededor. */}
-        <g transform={`translate(${PLAZA.x} ${PLAZA.y})`}>
-          <Manzana x={0} y={0} w={PLAZA.w} h={PLAZA.h} fill="#c9d3bd" />
-          <path d={`M3 3 L${PLAZA.w - 3} ${PLAZA.h - 3} M${PLAZA.w - 3} 3 L3 ${PLAZA.h - 3}`} stroke={CALLE} strokeWidth="3.5" strokeLinecap="round" />
-          <circle cx={PLAZA.w / 2} cy={PLAZA.h / 2} r="6.5" fill={CALLE} />
-          <circle cx={PLAZA.w / 2} cy={PLAZA.h / 2} r="3" fill="#aebfcf" />
-          {ARBOLES.map(([x, y]) => (
-            <circle key={`${x}-${y}`} cx={(x / 96) * PLAZA.w} cy={(y / 40) * PLAZA.h} r="3.4" fill="#93a585" />
-          ))}
-        </g>
-
-        {vista && <polyline points={puntos(vista)} fill="none" stroke="#000" strokeOpacity="0.45" strokeWidth="2.2" strokeDasharray="1 6" strokeLinecap="round" strokeLinejoin="round" />}
-        {ruta && (
-          <>
-            <polyline points={puntos(ruta)} fill="none" stroke="#000" strokeWidth="2.2" strokeDasharray="1 6" strokeLinecap="round" strokeLinejoin="round" />
-            {hecho && <polyline points={puntos(hecho)} fill="none" stroke="var(--color-pase-tomate)" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />}
-          </>
-        )}
-      </svg>
-
-      <span
-        aria-hidden
-        className="absolute -translate-x-1/2 text-xs font-semibold text-black/70"
-        style={{ left: `${(PLAZA.x + PLAZA.w / 2) / 4}%`, top: `${(PLAZA.y + PLAZA.h + 6) / 3}%` }}
+    <div ref={refPlano} className="pase-plano relative aspect-[4/3] min-w-0 overflow-hidden rounded-2xl bg-pase-manzana" role="img" aria-label={etiqueta}>
+      {/* El mapa crece y se corre (no se escala), así las marcas y los rótulos conservan su tamaño. */}
+      <div
+        className={cn("absolute", z === 1 && "transition-[width,height,left,top] duration-700 ease-out motion-reduce:transition-none")}
+        style={{ width: `${z * 100}%`, height: `${z * 100}%`, left: `${foco ? corre(foco.x / 4) : 0}%`, top: `${foco ? corre(foco.y / 3) : 0}%` }}
       >
-        la plaza
+        <Image src="/landing/pase/mapa-palermo.webp" alt="" fill sizes="(min-width: 1024px) 1100px, 150vw" className="object-cover" />
+        <svg className="absolute inset-0 size-full [&_polyline]:[vector-effect:non-scaling-stroke]" viewBox="0 0 400 300" aria-hidden>
+          {vista && <polyline points={puntos(vista)} fill="none" stroke="#000" strokeOpacity="0.55" strokeWidth="3" strokeDasharray="1 8" strokeLinecap="round" strokeLinejoin="round" />}
+          {ruta && (
+            <>
+              <polyline points={puntos(ruta)} fill="none" stroke="#fff" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" />
+              <polyline points={puntos(ruta)} fill="none" stroke="var(--color-pase-tomate)" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" />
+              {hecho && <polyline points={puntos(hecho)} fill="none" stroke="#a9a3ac" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" />}
+            </>
+          )}
+        </svg>
+        {children}
+      </div>
+
+      <span aria-hidden className="absolute left-2.5 top-2.5 z-30 inline-flex items-center gap-2 rounded-full bg-black/90 py-1.5 pl-2.5 pr-3 text-xs font-semibold tabular-nums text-white shadow-md sm:left-3 sm:top-3 sm:text-sm">
+        <span className="pase-late relative block size-2 rounded-full bg-pase-tomate text-pase-tomate" />
+        {cartel}
       </span>
-      {children}
+      <small aria-hidden className="absolute bottom-1 right-2 z-30 text-xs text-black/60">
+        © OpenStreetMap · © CARTO
+      </small>
     </div>
   );
 }
@@ -147,9 +142,9 @@ export function MarcaLocal({ en: donde, fuerte = true, crece = false, late = fal
 /**
  * Una persona en el plano: siempre redonda y con el ícono de la persona.
  * `tono`: «libre» (blanca, quieta en su esquina), «mirada» (la que se mira en
- * la lista), «camina» (en tomate, latiendo) o «fija» (negra: vos, antes de salir).
+ * la lista) o «fija» (negra: vos, antes de salir).
  */
-export function MarcaPersona({ en: donde, tono = "libre" }: { en: P; tono?: "libre" | "mirada" | "camina" | "fija" }) {
+export function MarcaPersona({ en: donde, tono = "libre" }: { en: P; tono?: "libre" | "mirada" | "fija" }) {
   return (
     <span
       aria-hidden
@@ -159,11 +154,31 @@ export function MarcaPersona({ en: donde, tono = "libre" }: { en: P; tono?: "lib
         tono === "libre" && "size-6 bg-white text-black shadow-xs ring-2 ring-black/80 sm:size-7",
         tono === "mirada" && "pase-late size-8 bg-white text-black ring-[3px] ring-black sm:size-9",
         tono === "fija" && "size-9 bg-black text-white ring-4 sm:size-10",
-        tono === "camina" && "pase-late z-20 size-9 bg-pase-boton text-white shadow-md ring-4 sm:size-10"
       )}
       style={pos(donde)}
     >
       <Persona className={tono === "libre" ? "size-3.5 sm:size-4" : "size-4 sm:size-5"} />
+    </span>
+  );
+}
+
+/**
+ * Quien camina, como el punto de posición de un mapa de celular: el punto en
+ * tomate con su borde blanco, el aro que late y el haz que dice hacia dónde va.
+ */
+export function PuntoVivo({ en: donde, rumbo: grados }: { en: P; rumbo: number }) {
+  return (
+    <span aria-hidden data-marca="persona" className="absolute z-20 size-0" style={pos(donde)}>
+      <span
+        className="absolute -left-9 -top-9 block size-[4.5rem] rounded-full opacity-70"
+        style={{
+          rotate: `${grados}deg`,
+          background: "conic-gradient(from -32deg, var(--color-pase-tomate) 0 64deg, transparent 64deg)",
+          maskImage: "radial-gradient(circle, #000 0, transparent 68%)",
+          WebkitMaskImage: "radial-gradient(circle, #000 0, transparent 68%)",
+        }}
+      />
+      <span className="pase-late absolute -left-2.5 -top-2.5 block size-5 rounded-full bg-pase-boton text-pase-boton shadow-md ring-[3px] ring-white" />
     </span>
   );
 }
