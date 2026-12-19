@@ -75,5 +75,16 @@ for (const [quien, cuenta] of Object.entries(CUENTAS)) {
     });
     await expect(page.getByTestId("dictado-error")).toContainText("No tenemos permiso para usar el micrófono");
     await expect(page.getByRole("button", { name: "Dictar por voz" })).toBeVisible();
+
+    // Si después el envío falla, se ve el motivo del envío, no el aviso viejo
+    // del micrófono (revisión del 2026-12-19).
+    await page.route("**/api/v1/assistant/**", (r) =>
+      r.request().method() === "POST"
+        ? r.fulfill(json({ detail: "El asistente no está disponible ahora." }, 503))
+        : r.fallback()
+    );
+    await page.getByRole("button", { name: "Completar" }).click();
+    await expect(page.getByTestId("dictado-error")).toHaveCount(0);
+    await expect(page.getByText("El asistente no está disponible ahora.")).toBeVisible();
   });
 }

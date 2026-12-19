@@ -258,12 +258,14 @@ function AssistantChatShell({
                 </span>
               )}
             </p>
-          ) : errorDeDictado ? (
-            <p role="status" data-testid="dictado-error" className="text-xs text-danger-text">
-              {mensajeDeErrorDeDictado(errorDeDictado)}
-            </p>
+          ) : error ? (
+            <p className="text-xs text-danger-text">{error}</p>
           ) : (
-            error && <p className="text-xs text-danger-text">{error}</p>
+            errorDeDictado && (
+              <p role="status" data-testid="dictado-error" className="text-xs text-danger-text">
+                {mensajeDeErrorDeDictado(errorDeDictado)}
+              </p>
+            )
           )}
           <Button
             type="button"

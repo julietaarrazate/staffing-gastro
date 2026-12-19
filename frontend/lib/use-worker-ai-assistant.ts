@@ -93,6 +93,7 @@ export function useWorkerAIAssistant() {
     listening,
     supported: speechSupported,
     toggle: toggleDictation,
+    detener: detenerDictado,
     interim: dictadoEnVivo,
     error: errorDeDictado,
   } = useVoiceDictation(
@@ -107,6 +108,7 @@ export function useWorkerAIAssistant() {
   async function handleSubmit() {
     const question = text.trim();
     if (!token || !question || remainingToday === 0) return;
+    detenerDictado();
     setError(null);
     setLoading(true);
     try {

@@ -136,5 +136,22 @@ export function useVoiceDictation(onTranscript: (transcript: string) => void) {
     setListening(true);
   }
 
-  return { listening, supported, toggle, interim, error };
+  /** Corta el dictado sin entregar nada más y borra el texto en vivo y el
+   * error. Se usa al enviar: lo que llegue después no se suma a un pedido ya
+   * mandado, y un aviso viejo del micrófono no tapa el resultado del envío. */
+  function detener() {
+    const r = recognitionRef.current;
+    if (r) {
+      r.onresult = null;
+      r.onerror = null;
+      r.onend = null;
+      r.stop();
+      recognitionRef.current = null;
+    }
+    setInterim("");
+    setError(null);
+    setListening(false);
+  }
+
+  return { listening, supported, toggle, detener, interim, error };
 }

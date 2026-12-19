@@ -23,3 +23,13 @@ iPhone (Safari) no existe y el botón no se muestra.
 - `e2e/asistente-dictado.spec.ts` (nueva): comercio y trabajador, texto en vivo,
   texto final en el campo y error de permiso. Con `e2e/shift-ai-parse.spec.ts`: 7 pasan.
 - Tipos en verde; tests unitarios de `lib/` y del asistente: 1149 pasan.
+
+## Revisión y arreglos
+
+La revisión (otro agente) marcó dos cosas, ya arregladas:
+
+- Un aviso viejo del micrófono tapaba el error del envío. Ahora el error del
+  envío tiene prioridad, y al enviar se borra el aviso del micrófono.
+- Enviar con el micrófono abierto dejaba el dictado andando y sumaba texto a un
+  pedido ya mandado. `useVoiceDictation` suma `detener()`, que los dos asistentes
+  llaman al enviar.
