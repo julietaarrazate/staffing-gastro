@@ -21,7 +21,7 @@ export default function AvisoMail({ email }: { email: string }) {
       className="mb-4 rounded-2xl bg-[var(--suave-campo)] px-4 py-3 text-sm text-ink-soft"
     >
       <p>
-        Estamos mandando un mail para confirmar <strong className="break-words text-ink">{email}</strong>. Si no te
+        Estamos mandando un mail para confirmar <strong className="ph-no-capture break-words text-ink">{email}</strong>. Si no te
         llega en unos minutos, revisá la carpeta de spam y que la dirección esté bien escrita.
       </p>
       {pedido ? (

@@ -467,6 +467,59 @@ IA esté apagado, para que ChatGPT, Perplexity y Claude puedan leer el sitio; DM
 responde 404 y Google la tiene anotada, es inofensivo; verificar el Perfil de Empresa de
 Google para que Oído aparezca en Maps.
 
+### 🟠 PostHog: medición de uso y grabación (ADR-0044) — pendiente de Julieta
+
+Pedido: Julieta (2026-12-19). El panel de PostHog y las variables de Cloudflare ya están (pasos 1 a 7); **se prende al mergear el PR #907**, con el build de producción
+([ADR-0044](../adr/ADR-0044-posthog-medicion-y-grabacion.md)). Los pasos 2 a 6 se hicieron
+con el pedido 10 de [`PEDIDOS_CLAUDE_EN_CHROME.md`](./PEDIDOS_CLAUDE_EN_CHROME.md). En
+este orden:
+
+1. ✅ **Cuenta creada en la nube de la UE** (`eu.posthog.com`; la región no se puede cambiar
+   después).
+2. ✅ **Sin tarjeta, plan gratis** (2026-12-19). En ese plan los límites de gasto no se
+   editan: cada producto se corta solo en su tope gratis. Falta anotar en la fila de PostHog
+   del [ADR-0030](../adr/ADR-0030-cupo-gratis-y-topes-de-gasto.md) el cupo de eventos y de
+   grabaciones que muestra el panel.
+3. ✅ **Grabación de sesiones prendida** (2026-12-19): inputs enmascarados, 100 % de las
+   sesiones, duración mínima de 2 s, consola y red activadas, cabeceras y cuerpos apagados.
+   Retención de 30 días (la del plan gratis).
+4. ✅ **Captura automática y mapas de calor prendidos** (2026-12-19).
+5. ✅ **«Discard client IP data» activado.**
+6. ✅ **Dominio autorizado:** sólo `https://oido.com.ar` (PostHog no acepta comodines, así que
+   las vistas previas de `*.workers.dev` no se cargaron; tampoco hace falta: el código no
+   mide fuera de producción). Encuestas y captura de errores apagadas; sin feature flags,
+   experimentos ni data warehouse.
+7. ✅ **`NEXT_PUBLIC_POSTHOG_KEY` y `NEXT_PUBLIC_POSTHOG_HOST` cargadas** en Cloudflare →
+   Worker `oido-frontend` → Settings → Build → *Build variables* (2026-12-19). **Son
+   variables de compilación:** recién valen cuando corre el próximo build de producción, o
+   sea, al mergear el PR #907. La clave no va en el repositorio.
+8. **Comprobar:** entrar a `oido.com.ar` con una cuenta de prueba (no la admin: a la admin no
+   se la mide), pasar por dos o tres pantallas tocando cosas, y mirar en PostHog → Activity
+   que lleguen `$pageview` y `$autocapture` con `rol`, y en Session replay la grabación, con
+   los campos tapados y el chat y la verificación en blanco. La persona figura con el id
+   interno de su cuenta, sin mail ni nombre.
+9. **Aviso de cupo:** en Billing, prender el aviso por mail de uso si el panel lo ofrece
+   (regla del ADR-0030: todo servicio avisa antes del tope).
+
+**Para grabar menos sesiones** (cuando entre más gente): cargar
+`NEXT_PUBLIC_POSTHOG_RECORDING_SAMPLE` con un número de 0 a 1 (por ejemplo `0.25`, una de
+cada cuatro) y volver a publicar.
+
+**Sólo mide en producción.** Las vistas previas de cada PR se compilan con la misma clave,
+pero el código mira el dominio: fuera de `oido.com.ar` y `www.oido.com.ar` no carga ni manda
+nada. Si alguna vez hiciera falta medir en otro dominio, se suma en
+`NEXT_PUBLIC_POSTHOG_HOSTS` (lista separada por comas, sin puerto) y, en el panel de PostHog,
+en los dominios autorizados.
+
+**Antes de abrir la beta a gente fuera del grupo de prueba:** `/privacidad` tiene que
+describir esto y subir la versión de los términos, y la inscripción en la AAIP tiene que
+declararlo (condición del ADR-0044). Hoy el texto legal no lo describe.
+
+**Para apagarlo:** borrar `NEXT_PUBLIC_POSTHOG_KEY` (paso 7) y volver a publicar.
+
+Los nombres de los menús pueden haber cambiado; lo que importa es lo que queda prendido y
+apagado.
+
 ## Convenciones de producto/diseño
 
 - Todo en **español**, incluido el texto de cara al usuario.

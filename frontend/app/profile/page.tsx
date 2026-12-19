@@ -64,7 +64,7 @@ export default function ProfilePage() {
           <Avatar name={user.full_name} size="lg" cielo />
           <div className="min-w-0">
             <EditableName className="text-lg font-bold text-ink" />
-            <p className="break-all text-sm text-ink-soft">{user.email}</p>
+            <p className="ph-no-capture break-all text-sm text-ink-soft">{user.email}</p>
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
               <span className="chip-suave">Administrador</span>
             </div>

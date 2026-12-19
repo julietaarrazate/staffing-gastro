@@ -74,6 +74,7 @@ import { useTapGuard } from "@/lib/use-tap-guard";
 import { LIMITES } from "@/lib/limites";
 import { LETRAS_APP } from "@/lib/letras";
 import { formatArs } from "@/lib/format";
+import { medir } from "@/lib/analitica";
 
 // Sin paso "Personas": un turno = una persona (ADR-0003), así que esa
 // pantalla mostraba siempre un 1 fijo y costaba un toque más en cada
@@ -850,6 +851,7 @@ function NewShiftWizard() {
       // Reemplaza el toast + redirect inmediato por la pantalla "esto es lo
       // que sigue" (Fix 2): el `router.push` queda a cargo de esa pantalla.
       yaPublicado.current = true;
+      medir("turno_publicado", { origen: "turno" });
       setPublishedShiftId(current.id);
     } catch (err) {
       // El borrador que se retomó tras una recarga ya no existe en el servidor

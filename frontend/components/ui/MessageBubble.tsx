@@ -14,6 +14,9 @@ import type { ReactNode } from "react";
  * En la dirección suave (dentro de `.estilo-suave`, ADR-0028) las clases
  * `burbuja-*` la vuelven suave desde `globals.css`: lo propio en celeste, lo
  * ajeno con el relleno del campo y sin borde. Fuera de ella no cambia.
+ *
+ * `ph-no-capture`: lo que se escribe en un chat o en un ticket no se graba ni
+ * se mide (ADR-0044, `lib/analitica.ts`).
  */
 export default function MessageBubble({
   mine,
@@ -32,7 +35,7 @@ export default function MessageBubble({
   return (
     <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
       <div
-        className={`burbuja max-w-[80%] rounded-2xl px-4 py-2.5 text-body text-ink ${
+        className={`burbuja ph-no-capture max-w-[80%] rounded-2xl px-4 py-2.5 text-body text-ink ${
           mine
             ? "burbuja-mia rounded-br-md bg-primary-tint"
             : "burbuja-ajena rounded-bl-md bg-card ring-1 ring-line"

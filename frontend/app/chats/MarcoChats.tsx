@@ -188,8 +188,9 @@ export default function ChatsLayout({ children }: { children: React.ReactNode })
                               </span>
                             </div>
                             <div className="mt-px flex min-w-0 items-center justify-between gap-2.5">
+                              {/* `ph-no-capture`: el último mensaje no se graba ni se mide (ADR-0044). */}
                               <p
-                                className={`truncate text-sm ${
+                                className={`ph-no-capture truncate text-sm ${
                                   sinLeer ? "font-semibold text-ink" : "text-ink-soft"
                                 }`}
                               >

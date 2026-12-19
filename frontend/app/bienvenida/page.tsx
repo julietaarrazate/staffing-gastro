@@ -78,6 +78,7 @@ import { Button, TextField } from "@/components/ui";
 import { CheckIcon, MapPinIcon } from "@/components/icons";
 import { LIMITES } from "@/lib/limites";
 import { tomarAvisoMail } from "@/lib/aviso-mail";
+import { medir } from "@/lib/analitica";
 import AvisoMail from "@/components/acceso/AvisoMail";
 
 // maplibre pesa ~286 KB comprimidos: se carga recién cuando se muestra el
@@ -304,6 +305,7 @@ function WorkerOnboarding({ next }: { next: string | null }) {
     if (!location || skills.length === 0) return;
     setSaving(true);
     if (await save(true)) {
+      medir("perfil_completo", { rol: "worker" });
       borrarSesion(CLAVE_TRABAJADOR);
       router.replace(next ?? "/feed");
     }
@@ -540,6 +542,7 @@ function EmployerOnboarding({ next }: { next: string | null }) {
     if (latitude === null || longitude === null) return;
     setSaving(true);
     if (await save(true)) {
+      medir("perfil_completo", { rol: "employer" });
       borrarSesion(CLAVE_COMERCIO);
       router.replace(destinoTrasBienvenida(next ?? "/shifts", token));
     }
