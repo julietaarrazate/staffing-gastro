@@ -46,3 +46,10 @@ agente y mirar el rendimiento en un celular lento (la cámara mueve el mapa en c
 - La persona de ejemplo «Camila P.» ahora es «Abril P.» (`pase/datos.ts` y la prueba de la landing).
 - Retratos con IA: se intentó generarlos y el servicio de imágenes rechazó la credencial de la cuenta (no se cobró nada). Quedan las fotos del banco del repo hasta que se habilite o lleguen fotos propias.
 - Pruebas: typecheck y build en verde; subconjunto de Playwright de la landing, 56 de 56.
+
+## Sexta vuelta: retratos inventados con IA
+
+- Las cuatro personas del ejemplo (Lucía, Diego, Abril, Julián) llevan retratos generados con IA por quien pidió la prueba (ChatGPT); no son personas reales. Archivos: `frontend/public/landing/pase/retrato-*.webp` (256 px, recortados a la cara).
+- Misma curaduría de color para las cuatro: misma temperatura de piel (menos cálida que el original), misma luz y saturación al 78 %.
+- Los puestos siguen siendo moza y mozo: el ejemplo de la comandera pide un mozo.
+- Pruebas: typecheck y build en verde; subconjunto de Playwright de la landing, 60 de 60.
