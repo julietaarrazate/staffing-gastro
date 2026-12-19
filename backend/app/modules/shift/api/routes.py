@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 
 from app.core.dt import parse_iso_datetime
 from app.core.gemini import (
+    GeminiBlockedError,
     GeminiNotConfiguredError,
     GeminiRequestError,
     GeminiUnavailableError,
@@ -313,6 +314,13 @@ async def parse_text(
     _parse_shift_text_daily_limit.check(per_account_quota_key(current_user, request))
     try:
         draft = await parse_shift_text(payload.text)
+    except GeminiBlockedError as exc:
+        # Google no devolvió contenido (filtros, respuesta vacía): no es una
+        # caída, es un pedido que no se pudo leer. Mensaje fijo, sin 5xx.
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="No pude interpretar ese pedido. Probá decirlo de otra forma.",
+        ) from exc
     except GeminiNotConfiguredError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -339,6 +347,7 @@ async def parse_text(
         tips=draft.tips,
         dress_code=draft.dress_code,
         missing=draft.missing,
+        assumptions=draft.assumptions,
     )
 
 

@@ -1,5 +1,6 @@
 """Schemas Pydantic del asistente general de IA del panel del comercio."""
 
+from datetime import date as Date
 from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
@@ -19,6 +20,14 @@ class AssistantQueryRequest(BaseModel):
 class EventRoleDraft(BaseModel):
     position: WorkerSkill
     quantity: int
+    # Desde 2026-12-19, cada rol trae su horario y su pago ya resueltos (los
+    # del evento si el texto los dio una sola vez), qué le falta y qué se
+    # dedujo. Opcionales: quien lea sólo `position`/`quantity` sigue andando.
+    start_at: datetime | None = None
+    end_at: datetime | None = None
+    pay_amount: Decimal | None = None
+    missing: list[str] = []
+    assumptions: list[str] = []
 
 
 class AssistantQueryResponse(BaseModel):
@@ -28,7 +37,16 @@ class AssistantQueryResponse(BaseModel):
     intent: str
     message: str | None = None
 
-    # `crear_turno`
+    # `crear_turno`, `crear_evento` y `repetir_turno` (2026-12-19), para el
+    # chequeo previo: `missing` es lo que falta definir, en palabras;
+    # `assumptions`, lo que el asistente DEDUJO y el pedido no decía tal cual
+    # ("Entendí 18:00 (dijiste "a las 6")"). Las dos se arman en código, con
+    # textos fijos y datos validados: no las redacta el modelo.
+    missing: list[str] | None = None
+    assumptions: list[str] | None = None
+
+    # `crear_turno` y `repetir_turno` (un borrador con los datos del turno
+    # original; nunca se publica solo)
     position: WorkerSkill | None = None
     start_at: datetime | None = None
     end_at: datetime | None = None
@@ -53,6 +71,9 @@ class AssistantQueryResponse(BaseModel):
     # `ver_postulantes`
     matched_shift_id: UUID | None = None
 
+    # `repetir_turno`: de qué turno propio salió el borrador.
+    repeated_from_shift_id: UUID | None = None
+
     # `consultar_verificacion`
     verification_full_name: str | None = None
     verification_verified: bool | None = None
@@ -74,4 +95,7 @@ class WorkerQueryResponse(BaseModel):
     positions: list[WorkerSkill] | None = None
     zone_name: str | None = None
     radius_km: float | None = None
+    # "hoy", "fecha" (un día puntual: viene en `date`) o "todos".
     date_filter: str | None = None
+    # Día pedido ("estoy libre el sábado"), calculado en el servidor.
+    date: Date | None = None

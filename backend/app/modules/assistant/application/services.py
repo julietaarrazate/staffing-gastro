@@ -16,9 +16,14 @@ from datetime import date, datetime, timezone
 from statistics import median
 from uuid import UUID
 
-from app.core.tz import ARG_TZ, hoy_art
+from app.core.tz import ARG_TZ, hoy_art, now_art
 from app.modules.application.domain.entities import ApplicantMatch
 from app.modules.application.domain.repositories import ShiftApplicationRepository
+from app.modules.assistant.application.repetir import (
+    RepeatDraft,
+    armar_borrador,
+    elegir_turno_a_repetir,
+)
 from app.modules.assistant.domain.entities import AssistantQueryLogEntry
 from app.modules.assistant.domain.repositories import AssistantQueryLogRepository
 from app.modules.shift.domain.entities import Shift
@@ -98,6 +103,24 @@ class AssistantService:
                 candidates = date_matches
         candidates.sort(key=lambda s: s.created_at or s.start_at, reverse=True)
         return candidates[0]
+
+    async def draft_repeat_shift(
+        self,
+        company_id: UUID,
+        position: str | None,
+        date_hint: str | None,
+        new_date: str | None,
+        new_time: str | None,
+    ) -> RepeatDraft | None:
+        """Borrador para repetir un turno de ESTE comercio (sólo los suyos:
+        `list_by_company`). `None` si ninguno coincide. No guarda ni publica
+        nada: la persona confirma en el formulario."""
+        shifts = await self._shifts.list_by_company(company_id, limit=_LOOKUP_LIMIT)
+        elegido = elegir_turno_a_repetir(shifts, position, date_hint)
+        if elegido is None:
+            return None
+        shift, notas = elegido
+        return armar_borrador(shift, notas, new_date, new_time, now_art())
 
     async def find_applicant_by_name(
         self, company_id: UUID, name_query: str

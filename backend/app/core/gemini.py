@@ -28,11 +28,19 @@ import logging
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 
 import httpx
 
 from app.core.config import settings
-from app.core.tz import now_art
+from app.core.gemini_horarios import (
+    FECHAS_DICHAS,
+    PistasDeHorario,
+    nota_de_urgente,
+    pistas_desde,
+    resolver_horario,
+)
+from app.core.tz import _DIAS, now_art
 from app.modules.worker.domain.value_objects import WorkerSkill
 
 logger = logging.getLogger(__name__)
@@ -53,7 +61,31 @@ _POSITIONS = [skill.value for skill in WorkerSkill]
 # ticket) — nunca deberían necesitar más. Sin esto, el rate limit de cada
 # endpoint acota la CANTIDAD de llamadas pero no lo que Google factura por
 # CADA una (auditoría 2026-08-15, F4).
-_MAX_OUTPUT_TOKENS = 1024
+#
+# 2026-12-19: de 1024 a 4096. En los modelos que razonan antes de contestar,
+# ese razonamiento interno consume de este mismo tope y la respuesta llegaba
+# cortada (`finishReason: MAX_TOKENS`) aunque el JSON fuera chico. Lo prolijo
+# sería acotar el razonamiento con `generationConfig.thinkingConfig`, pero el
+# campo y sus valores cambian según el modelo y desde la sesión que hizo este
+# cambio no se pudo abrir la documentación de Google para confirmarlos contra
+# `settings.gemini_model`: no se inventa un campo que puede dar 400 en
+# producción. Queda pendiente (ver docs/historial/2026-12-19-asistente-
+# interprete.md). El tope sigue acotando el gasto por llamada.
+_MAX_OUTPUT_TOKENS = 4096
+
+# Mismo pedido, misma interpretación: sin esto el modelo podía leer "a las 6"
+# de dos formas en dos intentos seguidos. Una sola constante para las cuatro
+# funciones; se mide con `scripts/eval_asistente.py`.
+_TEMPERATURE = 0.1
+
+
+def _generation_config(response_schema: dict) -> dict:
+    return {
+        "responseMimeType": "application/json",
+        "responseSchema": response_schema,
+        "maxOutputTokens": _MAX_OUTPUT_TOKENS,
+        "temperature": _TEMPERATURE,
+    }
 
 _SYSTEM_INSTRUCTION = """Extraés datos de un turno gastronómico eventual a partir de una descripción \
 en español informal de Argentina. Hoy es {today} (hora de Argentina). Reglas:
@@ -87,6 +119,52 @@ en español informal de Argentina. Hoy es {today} (hora de Argentina). Reglas:
 No inventes datos que el texto no sugiere, pero SÍ deducí lo que se sigue \
 aritméticamente de lo que dice (sobre todo el horario de fin)."""
 
+# Reglas de horario que comparten "Describí el turno" y el asistente del
+# comercio (2026-12-19). Van con la HORA actual, no sólo la fecha: sin ella el
+# modelo no puede saber si "a las 6" ya pasó. Lo que el modelo deduzca lo
+# declara en campos de forma fija (`_PISTAS_DE_HORARIO_SCHEMA`), y con eso
+# `gemini_horarios.resolver_horario` corrige y arma los supuestos en código.
+_REGLAS_DE_HORARIO = """
+
+AHORA son las {hora} del {dia_semana} {fecha} (hora de Argentina). Reglas de horario:
+- HORA AMBIGUA: una hora de 1 a 11 dicha sin "mañana", "tarde", "noche", "am", "pm" ni "hs" \
+("a las 6", "tipo 8", "arranca 7") es la PRÓXIMA vez razonable para gastronomía. Si esa hora de \
+la mañana ya pasó hoy, o cae antes de las 7 de la mañana, es la de la tarde/noche: "a las 6" \
+dicho a las 10:00 = 18:00 de hoy. Excepción: si el texto dice "mañana a las 8" sin más y el \
+puesto es de desayuno o cafetería (barista, panadero, pastelero), es 08:00.
+- NUNCA un turno en el pasado: si el horario resuelto ya pasó hoy y el texto no fija el día, es \
+mañana.
+- Si el texto no nombra el día pero sí la hora, el día es hoy (o mañana si esa hora ya pasó).
+- "a la noche" sin hora = 20:00; "al mediodía" = 12:00; "a la tarde" sin hora = 16:00; \
+"tipo 8" = 8 con la regla de la hora ambigua.
+- Además del horario, declarás CÓMO llegaste a él:
+  · `hora_inicio_dicha`: el número de la hora de inicio tal como se dijo, de 1 a 12 ("a las 6" \
+-> 6, "7 de la tarde" -> 7). Null si se dijo en 24 h ("18hs", "20:30") o no se dijo.
+  · `hora_inferida`: true si la hora de inicio se dijo SIN mañana/tarde/noche/am/pm/hs y tuviste \
+que decidir vos; false si el texto la dejaba clara.
+  · `fecha_dicha`: "ninguna" si el texto no nombra el día; "hoy" si dice hoy/esta noche/ahora; \
+"otra" si nombra mañana, un día de la semana o una fecha.
+  · `fin_calculado`: true si el fin NO se dijo y lo calculaste con inicio + duración.
+  · `duracion_horas`: la duración en horas si el texto la dice ("son 6 horas" -> 6). Null si no."""
+
+_PISTAS_DE_HORARIO_SCHEMA = {
+    "hora_inicio_dicha": {"type": "INTEGER", "nullable": True},
+    "hora_inferida": {"type": "BOOLEAN", "nullable": True},
+    "fecha_dicha": {"type": "STRING", "enum": FECHAS_DICHAS, "nullable": True},
+    "fin_calculado": {"type": "BOOLEAN", "nullable": True},
+    "duracion_horas": {"type": "NUMBER", "nullable": True},
+}
+
+
+def _reglas_de_horario() -> str:
+    ahora = now_art()
+    return _REGLAS_DE_HORARIO.format(
+        hora=f"{ahora:%H:%M}",
+        dia_semana=_DIAS[ahora.weekday()],
+        fecha=ahora.date().isoformat(),
+    )
+
+
 _RESPONSE_SCHEMA = {
     "type": "OBJECT",
     "properties": {
@@ -98,6 +176,7 @@ _RESPONSE_SCHEMA = {
         "meal": {"type": "BOOLEAN"},
         "tips": {"type": "BOOLEAN"},
         "dress_code": {"type": "STRING", "nullable": True},
+        **_PISTAS_DE_HORARIO_SCHEMA,
     },
     "required": ["position", "urgent", "meal", "tips"],
 }
@@ -123,6 +202,55 @@ class GeminiUnavailableError(GeminiRequestError):
     """Google no respondió (5xx, 429, timeout, red) incluso tras reintentar.
     No es culpa del texto del usuario ni de nuestra configuración: la API
     muestra "probá de nuevo en un rato" y esto NO va a Sentry como error."""
+
+
+class GeminiBlockedError(GeminiRequestError):
+    """Google contestó, pero sin contenido: pedido o respuesta bloqueados por
+    sus filtros, o respuesta vacía. No es una caída ni un error nuestro: la
+    ruta contesta con un texto fijo ("probá decirlo de otra forma")."""
+
+
+class GeminiTruncatedError(GeminiRequestError):
+    """La respuesta llegó cortada por el tope de salida (`MAX_TOKENS`) incluso
+    tras reintentar una vez."""
+
+
+# Motivos de corte que significan "Google no quiso contestar esto". Los demás
+# (`STOP`, o uno nuevo que no conozcamos) siguen el camino normal.
+_FINISH_BLOQUEADO = {"SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII"}
+
+
+def _leer_respuesta(body: object) -> dict:
+    """Saca el JSON de la respuesta de `generateContent`, distinguiendo
+    bloqueada/vacía (`GeminiBlockedError`) y cortada (`GeminiTruncatedError`)
+    de un JSON roto (`ValueError`)."""
+    if not isinstance(body, dict):
+        raise GeminiBlockedError("respuesta sin forma")
+    feedback = body.get("promptFeedback")
+    if isinstance(feedback, dict) and feedback.get("blockReason"):
+        raise GeminiBlockedError(f"pedido bloqueado: {feedback.get('blockReason')}")
+    candidates = body.get("candidates")
+    if not isinstance(candidates, list) or not candidates or not isinstance(candidates[0], dict):
+        raise GeminiBlockedError("sin candidatos")
+    candidate = candidates[0]
+    finish = candidate.get("finishReason")
+    if finish in _FINISH_BLOQUEADO:
+        raise GeminiBlockedError(f"respuesta bloqueada: {finish}")
+    if finish == "MAX_TOKENS":
+        raise GeminiTruncatedError("respuesta cortada por el tope de salida")
+    content = candidate.get("content")
+    parts = content.get("parts") if isinstance(content, dict) else None
+    texto = "".join(
+        part["text"]
+        for part in (parts if isinstance(parts, list) else [])
+        if isinstance(part, dict) and isinstance(part.get("text"), str) and not part.get("thought")
+    )
+    if not texto.strip():
+        raise GeminiBlockedError("respuesta vacía")
+    data = json.loads(texto)
+    if not isinstance(data, dict):
+        raise ValueError("la respuesta no es un objeto JSON")
+    return data
 
 
 def _is_transient(status_code: int) -> bool:
@@ -193,12 +321,19 @@ async def _call_gemini(payload: dict, *, budget: str) -> dict:
     si se agotan); los 4xx (clave, modelo dado de baja, permisos) son de
     configuración y se loguean como error con el cuerpo de Google — el motivo
     real (ej. `PERMISSION_DENIED`) que antes se perdía. `budget` es el
-    presupuesto diario de la función que llama (`DAILY_BUDGETS`)."""
+    presupuesto diario de la función que llama (`DAILY_BUDGETS`).
+
+    Una respuesta sin contenido (bloqueada por los filtros de Google, vacía)
+    es `GeminiBlockedError`; una cortada por el tope de salida se reintenta
+    una vez y después es `GeminiTruncatedError`. Ninguna de las dos es un JSON
+    roto ni una caída del servicio."""
     _reserve_daily_call(budget)
     last_problem = ""
-    for attempt in range(_GEMINI_MAX_RETRIES + 1):
-        if attempt:
-            await asyncio.sleep(_GEMINI_RETRY_DELAY_SECONDS * attempt)
+    attempt = 0
+    cortadas = 0
+    while attempt <= _GEMINI_MAX_RETRIES:
+        if attempt or cortadas:
+            await asyncio.sleep(_GEMINI_RETRY_DELAY_SECONDS * max(attempt, 1))
         try:
             async with httpx.AsyncClient(timeout=_GEMINI_TIMEOUT_SECONDS) as client:
                 response = await client.post(
@@ -212,9 +347,11 @@ async def _call_gemini(payload: dict, *, budget: str) -> dict:
                 )
         except (httpx.TimeoutException, httpx.TransportError) as exc:
             last_problem = type(exc).__name__
+            attempt += 1
             continue
         if _is_transient(response.status_code):
             last_problem = f"HTTP {response.status_code}"
+            attempt += 1
             continue
         if response.status_code >= 400:
             # El modelo va en el log: el 404 de Google por modelo dado de baja
@@ -226,9 +363,22 @@ async def _call_gemini(payload: dict, *, budget: str) -> dict:
                 response.text,
             )
         response.raise_for_status()
-        body = response.json()
-        raw = body["candidates"][0]["content"]["parts"][0]["text"]
-        return json.loads(raw)
+        try:
+            return _leer_respuesta(response.json())
+        except GeminiTruncatedError:
+            # Un solo reintento (no cuenta en el cupo diario, igual que los de
+            # arriba): si se vuelve a cortar, es el tope y no mala suerte.
+            cortadas += 1
+            if cortadas > 1:
+                logger.warning(
+                    "Gemini (%s): respuesta cortada por MAX_TOKENS dos veces (tope %s)",
+                    settings.gemini_model,
+                    _MAX_OUTPUT_TOKENS,
+                )
+                raise
+        except GeminiBlockedError as exc:
+            logger.warning("Gemini (%s): %s", settings.gemini_model, exc)
+            raise
     logger.warning(
         "Gemini (%s) no disponible tras %s intentos: %s",
         settings.gemini_model,
@@ -261,6 +411,10 @@ class ParsedShiftDraft:
     # pedírsela al modelo sería pagar tokens para que invente una lista que
     # ya sabemos.
     missing: list[str] = field(default_factory=list)
+    # Qué se DEDUJO y el texto no decía tal cual ("Entendí 18:00…", "Calculé
+    # el fin…"): frases cortas armadas en código (`gemini_horarios.py`) para
+    # el chequeo previo, nunca redactadas por el modelo.
+    assumptions: list[str] = field(default_factory=list)
 
 
 # Campos que el wizard de publicar turno exige sí o sí, en el orden en que los
@@ -380,15 +534,12 @@ async def suggest_ticket_reply(
                 ]
             }
         ],
-        "generationConfig": {
-            "responseMimeType": "application/json",
-            "responseSchema": _SUPPORT_RESPONSE_SCHEMA,
-            "maxOutputTokens": _MAX_OUTPUT_TOKENS,
-        },
+        "generationConfig": _generation_config(_SUPPORT_RESPONSE_SCHEMA),
     }
     try:
         data = await _call_gemini(payload, budget="soporte")
-    except GeminiUnavailableError:
+    except GeminiRequestError:
+        # Los propios (no disponible, bloqueada, cortada) ya dicen qué pasó.
         raise
     except Exception as exc:
         logger.exception("suggest_ticket_reply: falló la llamada a Gemini")
@@ -412,20 +563,18 @@ async def parse_shift_text(text: str) -> ParsedShiftDraft:
                         today=now_art().date().isoformat(),
                         positions=", ".join(_POSITIONS),
                     )
+                    + _reglas_de_horario()
                     + _REGLAS_DE_DATO_PARSER
                 }
             ]
         },
         "contents": [{"parts": [{"text": _pedido_como_dato(text)}]}],
-        "generationConfig": {
-            "responseMimeType": "application/json",
-            "responseSchema": _RESPONSE_SCHEMA,
-            "maxOutputTokens": _MAX_OUTPUT_TOKENS,
-        },
+        "generationConfig": _generation_config(_RESPONSE_SCHEMA),
     }
     try:
         data = await _call_gemini(payload, budget="parse_text")
-    except GeminiUnavailableError:
+    except GeminiRequestError:
+        # Los propios (no disponible, bloqueada, cortada) ya dicen qué pasó.
         raise
     except Exception as exc:
         logger.exception("parse_shift_text: falló la llamada a Gemini")
@@ -435,12 +584,21 @@ async def parse_shift_text(text: str) -> ParsedShiftDraft:
     if position not in _POSITIONS:
         position = None
 
+    ahora = now_art()
+    urgent = bool(data.get("urgent", False))
+    horario = resolver_horario(
+        _texto_o_nada(data.get("start_at")),
+        _texto_o_nada(data.get("end_at")),
+        pistas_desde(data),
+        ahora,
+    )
+
     return ParsedShiftDraft(
         position=position,
-        start_at=data.get("start_at"),
-        end_at=data.get("end_at"),
+        start_at=horario.start_at,
+        end_at=horario.end_at,
         pay_amount=_monto(data.get("pay_amount")),
-        urgent=bool(data.get("urgent", False)),
+        urgent=urgent,
         meal=bool(data.get("meal", False)),
         tips=bool(data.get("tips", True)),
         dress_code=_texto_acotado(data.get("dress_code"), maximo=60),
@@ -448,7 +606,15 @@ async def parse_shift_text(text: str) -> ParsedShiftDraft:
         # Gemini no supo inferir llega como "desconocido", que no está en
         # `_POSITIONS` y acá arriba quedó en `None`) — si se calculara sobre
         # el dict crudo, "desconocido" contaría como puesto definido.
-        missing=_missing_draft_fields({**data, "position": position}),
+        missing=_missing_draft_fields(
+            {
+                "position": position,
+                "start_at": horario.start_at,
+                "end_at": horario.end_at,
+                "pay_amount": _monto(data.get("pay_amount")),
+            }
+        ),
+        assumptions=[*horario.assumptions, *nota_de_urgente(urgent, horario.start_at, ahora)],
     )
 
 
@@ -465,9 +631,19 @@ _ASSISTANT_INTENTS = [
     "buscar_candidatos",
     "ver_postulantes",
     "consultar_verificacion",
+    "repetir_turno",
     "desconocido",
     "fuera_de_tema",
 ]
+
+# Campos que el asistente puede completar con "lo habitual" del comercio
+# cuando el pedido no los dice: el modelo declara cuáles usó y el chequeo
+# previo lo muestra.
+_CAMPOS_DEL_HISTORIAL = {
+    "puesto": "Completé el puesto con el que más publicás",
+    "horario": "Completé el horario con el que solés publicar",
+    "pago": "Completé el pago con lo que solés pagar",
+}
 
 _SOLO_SIMBOLOS = re.compile(r"^[\W_]*$")
 
@@ -509,8 +685,23 @@ def _texto_acotado(valor: object, *, maximo: int, solo_nombre: bool = False) -> 
     return limpio
 
 
+def _texto_o_nada(valor: object) -> str | None:
+    return valor if isinstance(valor, str) and valor.strip() else None
+
+
+def _hora_del_dia(valor: object) -> str | None:
+    """"HH:MM" en 24 h, o nada."""
+    if isinstance(valor, str) and re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", valor):
+        return valor
+    return None
+
+
 def _fecha_iso(valor: object) -> str | None:
     if isinstance(valor, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", valor):
+        try:
+            date.fromisoformat(valor)
+        except ValueError:
+            return None
         return valor
     return None
 
@@ -554,6 +745,10 @@ En `fuera_de_tema` dejá todos los demás campos vacíos."""
 
 _ASSISTANT_QUERY_FILTERS = ["hoy", "urgentes", "sin_cubrir", "todos"]
 
+# Tope de personas por rol de un evento: una cantidad disparatada del modelo
+# ("400 mozos") no llega al formulario.
+_MAX_PERSONAS_POR_ROL = 50
+
 _ASSISTANT_SYSTEM_INSTRUCTION = """Sos el asistente del panel de un comercio en Oído (marketplace \
 de staffing gastronómico eventual, Argentina). Interpretás lo que el comercio escribe o dicta y \
 decidís qué quiere hacer. Hoy es {today} (hora de Argentina). Intents posibles:
@@ -572,6 +767,9 @@ al turno de mozo del sábado?").
 su nombre) tiene la identidad verificada (ej: "¿Juan Pérez está verificado?", "¿le verificaron el \
 DNI a Camila?"). Sólo cuando se menciona un nombre de persona — una pregunta general sobre \
 verificación sin nombre es `desconocido`.
+- `repetir_turno`: publicar DE NUEVO un turno que ya publicó antes (ej: "repetí el turno del \
+sábado pasado", "lo mismo que la última vez", "otra vez el mozo del viernes, pero para mañana"). \
+Sólo cuando pide repetir/copiar uno anterior; si describe el turno con sus datos, es `crear_turno`.
 - `desconocido`: es algo de Oído pero no se puede inferir ninguno de los anteriores con confianza.
 - `fuera_de_tema`: no tiene que ver con Oído, o pide algo que no corresponde (ver ALCANCE).
 
@@ -583,7 +781,11 @@ confianza, no inventes datos que el texto no sugiere):
 hay), `dress_code`.
 - `crear_evento`: `event_positions` (lista de {{position, quantity}}, una entrada por puesto \
 mencionado, `position` de la misma lista de arriba), y los mismos `start_at`/`end_at`/`pay_amount`/\
-`urgent`/`meal`/`tips`/`dress_code` de arriba, compartidos por todos los roles del evento.
+`urgent`/`meal`/`tips`/`dress_code` de arriba, compartidos por todos los roles del evento. Cuando \
+el texto da el horario o el pago UNA sola vez ("4 mozos y 2 bartenders de 20 a 2, 40 lucas cada \
+uno"), van en los campos compartidos y cada rol deja los suyos en null. Sólo si un rol tiene un \
+pago u horario DISTINTO del resto ("los bartenders a 50 lucas") lo ponés dentro de ese rol \
+(`pay_amount`/`start_at`/`end_at` del rol). "cada uno" = pago por persona.
 - `consultar_turnos`: `query_filter`, uno de "hoy"/"urgentes"/"sin_cubrir"/"todos" (el que mejor \
 represente la pregunta; "todos" si no se puede inferir algo más específico).
 - `buscar_candidatos`: `search_position` (de la lista de arriba, o "desconocido").
@@ -591,7 +793,17 @@ represente la pregunta; "todos" si no se puede inferir algo más específico).
 `applicants_date_hint` (fecha ISO YYYY-MM-DD si se puede inferir del texto, null si no).
 - `consultar_verificacion`: `verification_name`, el nombre (o parte del nombre) de la persona \
 mencionada, tal cual aparece en el texto (ej. "Juan Pérez", "Camila"). Si no se menciona ningún \
-nombre, el intent es `desconocido`, no `consultar_verificacion`.""" + _REGLAS_DE_ALCANCE
+nombre, el intent es `desconocido`, no `consultar_verificacion`.
+- `repetir_turno`: NO completes los campos de `crear_turno` (los datos salen del turno original, \
+no de vos). Sólo: `repeat_position` (el puesto del turno a repetir, de la lista de arriba, o \
+"desconocido" si no lo dice), `repeat_date_hint` (fecha ISO YYYY-MM-DD del turno ORIGINAL si se \
+puede inferir: "el sábado pasado" es el sábado anterior a hoy; null si dice "el último", "la \
+última vez", "el de siempre" o no precisa cuál), `repeat_new_date` (fecha ISO YYYY-MM-DD para la \
+que lo quiere AHORA: "para mañana", "este viernes"; null si no la dice) y `repeat_new_time` (hora \
+de inicio nueva en 24 h "HH:MM" sólo si pide OTRA hora; null si no).
+- En `crear_turno`/`crear_evento`, `del_historial`: lista de los campos que completaste con el \
+contexto de turnos anteriores porque el texto no los decía ("puesto", "horario", "pago"). Vacía si \
+no usaste el contexto."""
 
 # P2 (auditoría de producto, elegido por Julieta entre las opciones
 # propuestas): "la IA tiene que aprender cosas de cada persona, está muy
@@ -624,10 +836,24 @@ _ASSISTANT_RESPONSE_SCHEMA = {
                 "properties": {
                     "position": {"type": "STRING", "enum": [*_POSITIONS, "desconocido"]},
                     "quantity": {"type": "INTEGER"},
+                    # Sólo si ese rol tiene pago u horario distinto del resto.
+                    "pay_amount": {"type": "NUMBER", "nullable": True},
+                    "start_at": {"type": "STRING", "nullable": True},
+                    "end_at": {"type": "STRING", "nullable": True},
                 },
                 "required": ["position", "quantity"],
             },
         },
+        **_PISTAS_DE_HORARIO_SCHEMA,
+        "del_historial": {
+            "type": "ARRAY",
+            "nullable": True,
+            "items": {"type": "STRING", "enum": list(_CAMPOS_DEL_HISTORIAL)},
+        },
+        "repeat_position": {"type": "STRING", "enum": [*_POSITIONS, "desconocido"], "nullable": True},
+        "repeat_date_hint": {"type": "STRING", "nullable": True},
+        "repeat_new_date": {"type": "STRING", "nullable": True},
+        "repeat_new_time": {"type": "STRING", "nullable": True},
         "query_filter": {"type": "STRING", "enum": _ASSISTANT_QUERY_FILTERS, "nullable": True},
         "search_position": {"type": "STRING", "enum": [*_POSITIONS, "desconocido"], "nullable": True},
         "applicants_position": {
@@ -646,6 +872,13 @@ _ASSISTANT_RESPONSE_SCHEMA = {
 class AssistantEventRole:
     position: str
     quantity: int
+    # Horario y pago de ESTE rol: los suyos si el texto los distinguió, o los
+    # compartidos del evento. `missing`/`assumptions`, igual que en un turno.
+    start_at: str | None = None
+    end_at: str | None = None
+    pay_amount: float | None = None
+    missing: list[str] = field(default_factory=list)
+    assumptions: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -671,6 +904,15 @@ class AssistantQueryResult:
     applicants_date_hint: str | None = None
     # `consultar_verificacion`
     verification_name: str | None = None
+    # `crear_turno`/`crear_evento`: qué falta y qué se dedujo (ver
+    # `ParsedShiftDraft`).
+    missing: list[str] = field(default_factory=list)
+    assumptions: list[str] = field(default_factory=list)
+    # `repetir_turno`: sólo la referencia; el turno se busca en código.
+    repeat_position: str | None = None
+    repeat_date_hint: str | None = None
+    repeat_new_date: str | None = None
+    repeat_new_time: str | None = None
 
 
 async def interpret_assistant_query(
@@ -685,6 +927,8 @@ async def interpret_assistant_query(
                 today=now_art().date().isoformat(),
                 positions=", ".join(_POSITIONS),
             )
+            + _reglas_de_horario()
+            + _REGLAS_DE_ALCANCE
         }
     ]
     if company_context:
@@ -693,15 +937,12 @@ async def interpret_assistant_query(
     payload = {
         "systemInstruction": {"parts": system_parts},
         "contents": [{"parts": [{"text": _pedido_como_dato(text)}]}],
-        "generationConfig": {
-            "responseMimeType": "application/json",
-            "responseSchema": _ASSISTANT_RESPONSE_SCHEMA,
-            "maxOutputTokens": _MAX_OUTPUT_TOKENS,
-        },
+        "generationConfig": _generation_config(_ASSISTANT_RESPONSE_SCHEMA),
     }
     try:
         data = await _call_gemini(payload, budget="asistente")
-    except GeminiUnavailableError:
+    except GeminiRequestError:
+        # Los propios (no disponible, bloqueada, cortada) ya dicen qué pasó.
         raise
     except Exception as exc:
         logger.exception("interpret_assistant_query: falló la llamada a Gemini")
@@ -718,15 +959,73 @@ async def interpret_assistant_query(
     if position not in _POSITIONS:
         position = None
 
+    # Horario compartido (el del turno, o el de todos los roles del evento),
+    # ya corregido y con sus supuestos.
+    ahora = now_art()
+    pistas = pistas_desde(data)
+    urgent = bool(data.get("urgent", False))
+    pay_amount = _monto(data.get("pay_amount"))
+    horario = resolver_horario(
+        _texto_o_nada(data.get("start_at")), _texto_o_nada(data.get("end_at")), pistas, ahora
+    )
+    del_historial = [
+        texto
+        for campo, texto in _CAMPOS_DEL_HISTORIAL.items()
+        if campo in (data.get("del_historial") or [])
+    ]
+    assumptions = [
+        *horario.assumptions,
+        *nota_de_urgente(urgent, horario.start_at, ahora),
+        *del_historial,
+    ]
+
     event_positions: list[AssistantEventRole] = []
     for role in data.get("event_positions") or []:
         if not isinstance(role, dict):
             continue
         role_position = role.get("position")
         quantity = role.get("quantity")
-        if role_position not in _POSITIONS or not isinstance(quantity, int) or quantity < 1:
+        if (
+            role_position not in _POSITIONS
+            or isinstance(quantity, bool)
+            or not isinstance(quantity, int)
+            or not 1 <= quantity <= _MAX_PERSONAS_POR_ROL
+        ):
             continue
-        event_positions.append(AssistantEventRole(position=role_position, quantity=quantity))
+        role_start = _texto_o_nada(role.get("start_at"))
+        role_end = _texto_o_nada(role.get("end_at"))
+        if role_start or role_end:
+            # Horario propio del rol: sin las pistas del compartido (son de
+            # otro horario), sólo la red de seguridad.
+            propio = resolver_horario(
+                role_start or _texto_o_nada(data.get("start_at")),
+                role_end or _texto_o_nada(data.get("end_at")),
+                PistasDeHorario(fecha_dicha=pistas.fecha_dicha),
+                ahora,
+            )
+            role_notes = [*propio.assumptions, *nota_de_urgente(urgent, propio.start_at, ahora)]
+        else:
+            propio = horario
+            role_notes = list(assumptions)
+        role_pay = _monto(role.get("pay_amount")) or pay_amount
+        event_positions.append(
+            AssistantEventRole(
+                position=role_position,
+                quantity=quantity,
+                start_at=propio.start_at,
+                end_at=propio.end_at,
+                pay_amount=role_pay,
+                missing=_missing_draft_fields(
+                    {
+                        "position": role_position,
+                        "start_at": propio.start_at,
+                        "end_at": propio.end_at,
+                        "pay_amount": role_pay,
+                    }
+                ),
+                assumptions=role_notes,
+            )
+        )
     # Sin roles válidos, no hay evento que armar — degrada a "desconocido" en
     # vez de mandar al comercio a un wizard de evento vacío.
     if intent == "crear_evento" and not event_positions:
@@ -753,13 +1052,37 @@ async def interpret_assistant_query(
     if intent == "consultar_verificacion" and verification_name is None:
         intent = "desconocido"
 
+    repeat_position = data.get("repeat_position")
+    if repeat_position not in _POSITIONS:
+        repeat_position = None
+
+    if intent == "crear_turno":
+        missing = _missing_draft_fields(
+            {
+                "position": position,
+                "start_at": horario.start_at,
+                "end_at": horario.end_at,
+                "pay_amount": pay_amount,
+            }
+        )
+    elif intent == "crear_evento":
+        # Lo que falta en TODOS los roles es del evento; el detalle, por rol.
+        missing = [
+            label
+            for _key, label in _REQUIRED_DRAFT_FIELDS
+            if all(label in role.missing for role in event_positions)
+        ]
+    else:
+        missing = []
+        assumptions = []
+
     return AssistantQueryResult(
         intent=intent,
         position=position,
-        start_at=data.get("start_at"),
-        end_at=data.get("end_at"),
-        pay_amount=_monto(data.get("pay_amount")),
-        urgent=bool(data.get("urgent", False)),
+        start_at=horario.start_at,
+        end_at=horario.end_at,
+        pay_amount=pay_amount,
+        urgent=urgent,
         meal=bool(data.get("meal", False)),
         tips=bool(data.get("tips", True)),
         dress_code=_texto_acotado(data.get("dress_code"), maximo=60),
@@ -769,6 +1092,12 @@ async def interpret_assistant_query(
         applicants_position=applicants_position,
         applicants_date_hint=_fecha_iso(data.get("applicants_date_hint")),
         verification_name=verification_name,
+        missing=missing,
+        assumptions=assumptions,
+        repeat_position=repeat_position,
+        repeat_date_hint=_fecha_iso(data.get("repeat_date_hint")),
+        repeat_new_date=_fecha_iso(data.get("repeat_new_date")),
+        repeat_new_time=_hora_del_dia(data.get("repeat_new_time")),
     )
 
 
@@ -787,24 +1116,67 @@ async def interpret_assistant_query(
 # tiene la tabla de barrios y el cálculo de distancia para el propio feed).
 _WORKER_QUERY_INTENTS = ["buscar_turnos", "desconocido", "fuera_de_tema"]
 
-_WORKER_QUERY_DATE_FILTERS = ["hoy", "todos"]
+_WORKER_QUERY_DATE_FILTERS = ["hoy", "fecha", "todos"]
+
+# Qué día pidió el trabajador, como referencia de forma fija: la fecha la
+# calcula el servidor (`_fecha_de_referencia`), no el modelo.
+_WORKER_DATE_REFS = [
+    "ninguna",
+    "hoy",
+    "mañana",
+    "pasado_mañana",
+    "lunes",
+    "martes",
+    "miércoles",
+    "jueves",
+    "viernes",
+    "sábado",
+    "domingo",
+    "fecha",
+]
+
+
+def _fecha_de_referencia(ref: object, fecha: object, hoy: date) -> date | None:
+    """"sábado" -> el próximo sábado (hoy incluido); "fecha" -> la ISO que dio
+    el modelo, si no pasó. Nada si no se pidió un día."""
+    if ref == "hoy":
+        return hoy
+    if ref == "mañana":
+        return hoy + timedelta(days=1)
+    if ref == "pasado_mañana":
+        return hoy + timedelta(days=2)
+    if ref in _DIAS:
+        return hoy + timedelta(days=(_DIAS.index(ref) - hoy.weekday()) % 7)
+    if ref == "fecha":
+        iso = _fecha_iso(fecha)
+        if iso is not None and hoy <= date.fromisoformat(iso) <= hoy + timedelta(days=366):
+            return date.fromisoformat(iso)
+    return None
 
 _WORKER_QUERY_SYSTEM_INSTRUCTION = """Sos el asistente de un trabajador en Oído (marketplace de \
 staffing gastronómico eventual, Argentina). El trabajador te describe qué turno busca, en texto \
-libre o dictado. Hoy es {today} (hora de Argentina). Extraé:
+libre o dictado. Hoy es {weekday} {today} (hora de Argentina). La gente se expresa incompleto: \
+"estoy libre el sábado, qué hay" o "ando por Chacarita, qué hay cerca" SON búsquedas. Extraé:
 
 - `intent`: `buscar_turnos` si el texto describe una búsqueda de turnos (puesto, zona, radio y/o \
-fecha). `desconocido` si es algo de Oído pero no se puede inferir ninguna búsqueda con confianza. \
+fecha), aunque no nombre un puesto. `desconocido` si es algo de Oído pero no se puede inferir ninguna búsqueda con confianza. \
 `fuera_de_tema` si no tiene que ver con Oído o pide algo que no corresponde (ver ALCANCE).
 - `positions`: lista de puestos mencionados, cada uno de esta lista: {positions}. Si menciona más \
 de uno (ej. "mozo, barista y cajero"), incluí todos. Si no menciona ningún puesto, dejá la lista \
 vacía (no inventes uno).
 - `zone_name`: el nombre del barrio/zona/ciudad mencionado tal cual aparece en el texto (ej. \
-"Palermo", "Belgrano"). Null si no se menciona ninguna zona.
+"Palermo", "Belgrano"). También cuando dice dónde ESTÁ o por dónde anda ("estoy en Chacarita", \
+"hoy ando por Chacarita", "cerca de Villa Crespo"): esa es la zona de la búsqueda, sólo el nombre \
+("Chacarita"). Null si no se menciona ninguna zona ("cerca" o "cerca de casa" solos no son una \
+zona).
 - `radius_km`: el radio en kilómetros si se menciona ("a menos de 2 kilómetros" -> 2). Null si no \
 se menciona.
 - `date_filter`: "hoy" si el texto pide turnos para hoy/ahora/ya, "todos" si no se menciona ninguna \
-restricción de fecha o pide "cualquier día"."""  + _REGLAS_DE_ALCANCE
+restricción de fecha o pide "cualquier día".
+- `date_ref`: qué día pide o dice estar libre. "hoy", "mañana", "pasado_mañana", el día de la \
+semana que nombra ("estoy libre el sábado" -> "sábado"), "fecha" si da una fecha puntual ("el 24") \
+o "ninguna" si no nombra un día. Con "fecha", poné esa fecha en `date` (ISO YYYY-MM-DD, la próxima \
+que corresponda); si no, `date` va null."""  + _REGLAS_DE_ALCANCE
 
 _WORKER_QUERY_RESPONSE_SCHEMA = {
     "type": "OBJECT",
@@ -813,7 +1185,9 @@ _WORKER_QUERY_RESPONSE_SCHEMA = {
         "positions": {"type": "ARRAY", "items": {"type": "STRING", "enum": _POSITIONS}},
         "zone_name": {"type": "STRING", "nullable": True},
         "radius_km": {"type": "NUMBER", "nullable": True},
-        "date_filter": {"type": "STRING", "enum": _WORKER_QUERY_DATE_FILTERS},
+        "date_filter": {"type": "STRING", "enum": ["hoy", "todos"]},
+        "date_ref": {"type": "STRING", "enum": _WORKER_DATE_REFS, "nullable": True},
+        "date": {"type": "STRING", "nullable": True},
     },
     "required": ["intent", "positions", "date_filter"],
 }
@@ -825,7 +1199,11 @@ class WorkerQueryResult:
     positions: list[str] = field(default_factory=list)
     zone_name: str | None = None
     radius_km: float | None = None
+    # "hoy", "fecha" (con `date`) o "todos".
     date_filter: str = "todos"
+    # Día pedido, ISO YYYY-MM-DD, calculado en el servidor. Con "hoy" también
+    # viene (la fecha de hoy en Argentina).
+    date: str | None = None
 
 
 async def interpret_worker_shift_query(text: str) -> WorkerQueryResult:
@@ -838,21 +1216,19 @@ async def interpret_worker_shift_query(text: str) -> WorkerQueryResult:
                 {
                     "text": _WORKER_QUERY_SYSTEM_INSTRUCTION.format(
                         today=now_art().date().isoformat(),
+                        weekday=_DIAS[now_art().weekday()],
                         positions=", ".join(_POSITIONS),
                     )
                 }
             ]
         },
         "contents": [{"parts": [{"text": _pedido_como_dato(text)}]}],
-        "generationConfig": {
-            "responseMimeType": "application/json",
-            "responseSchema": _WORKER_QUERY_RESPONSE_SCHEMA,
-            "maxOutputTokens": _MAX_OUTPUT_TOKENS,
-        },
+        "generationConfig": _generation_config(_WORKER_QUERY_RESPONSE_SCHEMA),
     }
     try:
         data = await _call_gemini(payload, budget="trabajador")
-    except GeminiUnavailableError:
+    except GeminiRequestError:
+        # Los propios (no disponible, bloqueada, cortada) ya dicen qué pasó.
         raise
     except Exception as exc:
         logger.exception("interpret_worker_shift_query: falló la llamada a Gemini")
@@ -872,14 +1248,25 @@ async def interpret_worker_shift_query(text: str) -> WorkerQueryResult:
     if not isinstance(radius_km, (int, float)) or radius_km <= 0:
         radius_km = None
 
-    date_filter = data.get("date_filter")
-    if date_filter not in _WORKER_QUERY_DATE_FILTERS:
+    # El día sale de `date_ref` (calculado acá); `date_filter` del modelo
+    # queda como respaldo para "hoy" si no mandó la referencia.
+    hoy = now_art().date()
+    dia = _fecha_de_referencia(data.get("date_ref"), data.get("date"), hoy)
+    if dia is None and data.get("date_filter") == "hoy":
+        dia = hoy
+    if dia is None:
         date_filter = "todos"
+    elif dia == hoy:
+        date_filter = "hoy"
+    else:
+        date_filter = "fecha"
 
-    # Sin puesto y sin zona no hay nada que buscar — degrada a "desconocido"
-    # en vez de mandar al feed un filtro vacío que en la práctica es "todos
-    # los turnos", que ya es lo que el feed muestra sin pasar por acá.
-    if intent == "buscar_turnos" and not positions and zone_name is None:
+    # Sin puesto, sin zona y sin día no hay nada que buscar — degrada a
+    # "desconocido" en vez de mandar al feed un filtro vacío que en la
+    # práctica es "todos los turnos", que ya es lo que el feed muestra sin
+    # pasar por acá. Un día solo ("estoy libre el sábado, qué hay") sí es una
+    # búsqueda (2026-12-19).
+    if intent == "buscar_turnos" and not positions and zone_name is None and dia is None:
         intent = "desconocido"
 
     return WorkerQueryResult(
@@ -888,4 +1275,5 @@ async def interpret_worker_shift_query(text: str) -> WorkerQueryResult:
         zone_name=zone_name,
         radius_km=radius_km,
         date_filter=date_filter,
+        date=dia.isoformat() if dia else None,
     )

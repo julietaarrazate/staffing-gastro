@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from app.core.dt import parse_iso_datetime
 from app.core.gemini import (
     AssistantQueryResult,
+    GeminiBlockedError,
     GeminiNotConfiguredError,
     GeminiRequestError,
     GeminiUnavailableError,
@@ -46,6 +47,15 @@ FUERA_DE_TEMA_COMERCIO = (
 )
 FUERA_DE_TEMA_TRABAJADOR = (
     "Sólo puedo ayudarte con cosas de Oído: buscar turnos, tu perfil y cómo usar la app."
+)
+
+# Texto FIJO cuando Google no devolvió contenido (pedido o respuesta
+# bloqueados por sus filtros, respuesta vacía): no es una caída del servicio
+# ni un error nuestro, así que no sale como 5xx.
+NO_PUDE_INTERPRETAR = "No pude interpretar ese pedido. Probá decirlo de otra forma."
+SIN_TURNO_PARA_REPETIR = (
+    "No encontré un turno tuyo así para repetir. Contame el puesto, el día, el horario "
+    "y el pago, y lo armo de cero."
 )
 
 ServiceDep = Annotated[AssistantService, Depends(get_assistant_service)]
@@ -115,6 +125,8 @@ async def query(
     company_context = await service.build_context_summary(company_id)
     try:
         result = await interpret_assistant_query(payload.text, company_context)
+    except GeminiBlockedError:
+        return AssistantQueryResponse(intent="desconocido", message=NO_PUDE_INTERPRETAR)
     except GeminiNotConfiguredError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -165,6 +177,8 @@ async def worker_query(
     _worker_query_daily_limit.check(per_account_quota_key(current_user, request))
     try:
         result = await interpret_worker_shift_query(payload.text)
+    except GeminiBlockedError:
+        return WorkerQueryResponse(intent="desconocido", message=NO_PUDE_INTERPRETAR)
     except GeminiNotConfiguredError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -199,6 +213,7 @@ async def worker_query(
         zone_name=result.zone_name,
         radius_km=result.radius_km,
         date_filter=result.date_filter,
+        date=result.date,
     )
 
 
@@ -222,13 +237,51 @@ async def _resolve(
             meal=result.meal,
             tips=result.tips,
             dress_code=result.dress_code,
+            missing=result.missing,
+            assumptions=result.assumptions,
+        )
+
+    if result.intent == "repetir_turno":
+        draft = await service.draft_repeat_shift(
+            company_id,
+            result.repeat_position,
+            result.repeat_date_hint,
+            result.repeat_new_date,
+            result.repeat_new_time,
+        )
+        if draft is None:
+            return AssistantQueryResponse(intent="desconocido", message=SIN_TURNO_PARA_REPETIR)
+        # Es un BORRADOR: vuelve para que la persona lo confirme, igual que
+        # `crear_turno`. Acá no se crea ni se publica nada.
+        return AssistantQueryResponse(
+            intent=result.intent,
+            message=draft.message,
+            position=draft.position,
+            start_at=draft.start_at,
+            end_at=draft.end_at,
+            pay_amount=draft.pay_amount,
+            urgent=False,
+            meal=draft.meal,
+            tips=draft.tips,
+            dress_code=draft.dress_code,
+            missing=[],
+            assumptions=draft.assumptions,
+            repeated_from_shift_id=draft.source_shift_id,
         )
 
     if result.intent == "crear_evento":
         return AssistantQueryResponse(
             intent=result.intent,
             event_positions=[
-                EventRoleDraft(position=role.position, quantity=role.quantity)
+                EventRoleDraft(
+                    position=role.position,
+                    quantity=role.quantity,
+                    start_at=parse_iso_datetime(role.start_at),
+                    end_at=parse_iso_datetime(role.end_at),
+                    pay_amount=role.pay_amount,
+                    missing=role.missing,
+                    assumptions=role.assumptions,
+                )
                 for role in result.event_positions
             ],
             start_at=parse_iso_datetime(result.start_at),
@@ -238,6 +291,8 @@ async def _resolve(
             meal=result.meal,
             tips=result.tips,
             dress_code=result.dress_code,
+            missing=result.missing,
+            assumptions=result.assumptions,
         )
 
     if result.intent == "consultar_turnos":

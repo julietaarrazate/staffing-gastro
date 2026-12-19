@@ -447,3 +447,7 @@ class ParsedShiftDraftResponse(BaseModel):
     # pueda PREGUNTARLO en vez de dejar al comercio adivinar por qué el
     # wizard frenó donde frenó. Lista vacía = el texto alcanzó para todo.
     missing: list[str] = []
+    # Qué DEDUJO la interpretación y el texto no decía tal cual ("Entendí
+    # 18:00 (dijiste "a las 6")", "Calculé el fin: 01:00 del día siguiente (6
+    # horas)"), para el chequeo previo. Frases armadas en código.
+    assumptions: list[str] = []
