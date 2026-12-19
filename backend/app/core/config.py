@@ -281,6 +281,22 @@ class Settings(BaseSettings):
     gemini_daily_limit_trabajador: int = 50  # POST /assistant/worker-query
     gemini_daily_limit_soporte: int = 10  # sugerencia de respuesta del admin
 
+    # --- Avisos de cupo (ADR-0030) ---
+    # `notification/infrastructure/quota_watch.py` le avisa por mail a la
+    # admin cuando un servicio externo pasa estos porcentajes de su cupo, una
+    # vez por servicio y por período, para decidir con tiempo si se sube de
+    # plan. Los mails tienen su aviso aparte (`email_daily_limit_*`).
+    quota_alert_percent: int = 80
+    quota_alert_percent_critical: int = 95
+    # Neon: tope de espacio de la base (plan gratis: 1 GB por rama) y de
+    # horas de cómputo del mes (plan gratis: 100). 0 = no se mira. Las horas
+    # salen de la API de Neon y necesitan una clave: sin `neon_api_key` y
+    # `neon_project_id` sólo se mira el espacio.
+    neon_storage_limit_mb: int = 1024
+    neon_compute_limit_cu_hours: int = 100
+    neon_api_key: str = ""
+    neon_project_id: str = ""
+
     # --- Administración ---
     # Emails que se promueven a rol admin al iniciar la app (separados por coma).
     # Permite dar de alta al primer administrador sin endpoint de auto-registro.
