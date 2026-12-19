@@ -41,8 +41,10 @@ Config declarativa en `render.yaml` (raíz del repo).
 | `ADMIN_EMAILS` | (opcional) | promueve admins al bootstrap |
 | `RESEND_API_KEY` | Manual (`sync: false`) | **Sin esta clave no sale NINGÚN email.** Ver runbook "Prender el email transaccional" |
 | `GEMINI_API_KEY` | Manual (`sync: false`) | Sin ella, `POST /shifts/parse-text` y los asistentes responden 503. **Ojo también con el MODELO**, no sólo con la clave: ver nota abajo |
-| `GEMINI_MODEL` | Manual (`sync: false`), opcional | Vacío = default del código (`gemini-3.5-flash`). Se setea para migrar de modelo sin deploy — ver "Migrar de modelo" abajo |
-| `GEMINI_DAILY_LIMIT_PARSE_TEXT` · `_ASISTENTE` · `_TRABAJADOR` · `_SOPORTE` | Opcionales | Topes diarios de llamadas a Gemini de toda la app (día de Argentina), uno por función para que agotar uno no apague los otros. Defaults (desde el 2026-12-18): `PARSE_TEXT` 100 ("Describí el turno" del comercio), `ASISTENTE` 40 (asistente del comercio), `TRABAJADOR` 50 (asistente del trabajador), `SOPORTE` 10 (sugerencia del admin); suman 200, debajo de las 250/día del nivel gratuito. Al llegar, esa función responde "probá en un rato". `0` = sin tope. Si se pasa a un plan con más cupo, se suben desde el panel de Render |
+| `GEMINI_MODEL` | Manual (`sync: false`), opcional | Vacío = default del código (`gemini-3.5-flash-lite`). Se setea para migrar de modelo sin deploy — ver "Migrar de modelo" abajo |
+| `GEMINI_FALLBACK_MODELS` | Manual (`sync: false`), opcional | Modelos de reserva separados por coma. Vacío = default del código (`gemini-3.6-flash,gemini-3-flash`). Se usan si el principal da 429 por cupo del día o 404 |
+| `ASSISTANT_DAILY_LIMIT_PER_ACCOUNT` | Opcional | Consultas por día por cuenta en cada asistente. Default 20 |
+| `GEMINI_DAILY_LIMIT_PARSE_TEXT` · `_ASISTENTE` · `_TRABAJADOR` · `_SOPORTE` | Opcionales | Topes diarios de llamadas a Gemini de toda la app (día de Argentina), uno por función para que agotar uno no apague los otros. Defaults (desde el 2026-12-19): `PARSE_TEXT` 200 ("Describí el turno" del comercio), `ASISTENTE` 100 (asistente del comercio), `TRABAJADOR` 120 (asistente del trabajador), `SOPORTE` 30 (sugerencia del admin); suman 450, debajo de las 500/día del modelo principal. Al llegar, esa función responde "probá en un rato". `0` = sin tope. Si se pasa a un plan con más cupo, se suben desde el panel de Render |
 | `EMAIL_FROM` | Manual (`sync: false`) | Default del código: `onboarding@resend.dev` — dominio de prueba de Resend, sólo entrega a la casilla dueña de la cuenta |
 
 | `PASSWORD_HASH_CONCURRENCY` · `_QUEUE` · `_MAX_WAIT_SECONDS` · `_LOGIN_RESERVE` · `_RETRY_AFTER_SECONDS` | Opcionales | Tope de hashes de contraseña a la vez ([ADR-0040](../adr/ADR-0040-alta-con-sesion-y-tope-de-hashes.md)). Sin cargar valen los de medio núcleo (Starter): `1`, `7`, `6`, `2`, `5`. **En el plan Free** van `PASSWORD_HASH_QUEUE=2` y `PASSWORD_HASH_LOGIN_RESERVE=1` (los otros tres, igual): **ya están cargadas en Render** (2026-12-17) y se borran al pasar a Starter (trámite del 2026-12-31 en [PENDIENTE_OPERATIVO.md](./PENDIENTE_OPERATIVO.md)). Son valores iniciales de laboratorio, no capacidad certificada. `_LOGIN_RESERVE` no va en `0` (deja al ingreso sin lugar asegurado). Si en Render un hash tarda más de unos 0,6 s, bajar `_QUEUE` |
@@ -356,11 +358,11 @@ conviene leerlos con cuidado antes de tocar nada:
 Para el segundo caso, la causa real está en los logs de Render:
 `_call_gemini` (en `app/core/gemini.py`) loguea **el modelo con el que
 llamó** y el cuerpo del error que devuelve Google, que dice si es cuota
-agotada (free: 250 requests/día), clave inválida o **modelo dado de baja**.
+agotada (free: 500 requests/día el principal, 20 cada reserva), clave inválida o **modelo dado de baja**.
 La línea se ve así:
 
 ```
-ERROR ... Gemini (gemini-3.5-flash) respondió 404: {"error":{...}}
+ERROR ... Gemini (gemini-3.5-flash-lite) respondió 404: {"error":{...}}
 ```
 
 ### Migrar de modelo (`GEMINI_MODEL`)
@@ -377,7 +379,7 @@ modelo poner.
    `curl "https://generativelanguage.googleapis.com/v1beta/models?key=$GEMINI_API_KEY"`
    — mirar que el elegido tenga `generateContent` en `supportedGenerationMethods`.
 2. Render → Environment → `GEMINI_MODEL` = el nombre exacto (ej.
-   `gemini-3.5-flash`). Guardar dispara el redeploy.
+   `gemini-3.5-flash-lite`). Guardar dispara el redeploy.
 3. Verificar en `/publicar` con un texto de prueba; si sigue fallando, el
    log ahora dice con qué modelo se llamó, así que se distingue "puse mal el
    nombre" de "la cuota está agotada".
