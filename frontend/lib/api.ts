@@ -436,6 +436,22 @@ export function sesionFrenadaPorTerminos(): boolean {
   return frenadaPorTerminos;
 }
 
+/** El servidor frenó publicar o postularse porque falta confirmar el email
+ * (403 `email_not_confirmed`). Lo escucha `components/EmailSinConfirmar.tsx`,
+ * que muestra el aviso con «Reenviar mail»; las pantallas no muestran además
+ * su error de siempre (`isEmailNotConfirmed`). */
+export const EMAIL_NOT_CONFIRMED_CODE = "email_not_confirmed";
+let onEmailNotConfirmed: (() => void) | null = null;
+
+export function setEmailNotConfirmedHandler(handler: (() => void) | null) {
+  onEmailNotConfirmed = handler;
+}
+
+/** ¿El servidor rechazó porque falta confirmar el email? */
+export function isEmailNotConfirmed(err: unknown): boolean {
+  return err instanceof ApiError && err.status === 403 && err.code === EMAIL_NOT_CONFIRMED_CODE;
+}
+
 /** Cómo renovar ante un 401 (lo registra `AuthProvider`). Devuelve `true` si
  * la sesión quedó renovada (el servidor emitió las cookies nuevas), o `false`
  * si ya no existe (renovación vencida o revocada). Si el servidor no
@@ -602,6 +618,9 @@ async function pedir<T>(path: string, options: RequestOptions = {}): Promise<T> 
     if (res.status === 403 && code === TERMS_REQUIRED_CODE && requested === sessionToken) {
       frenadaPorTerminos = true;
       onTermsRequired?.();
+    }
+    if (res.status === 403 && code === EMAIL_NOT_CONFIRMED_CODE && requested === sessionToken) {
+      onEmailNotConfirmed?.();
     }
     if (
       res.status === 409 &&

@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, isEmailNotConfirmed } from "@/lib/api";
 import { enviarPostulacion, appliedShiftIds } from "@/lib/applications";
 import { getErrorMessage } from "@/lib/errors";
 import { useRequireAuth } from "@/lib/use-require-auth";
@@ -529,6 +529,8 @@ function WorkerFeedPanel() {
         toast("Ya te habías postulado a este turno");
         return true;
       }
+      // Falta confirmar el email: el aviso con «Reenviar mail» ya se abrió.
+      if (isEmailNotConfirmed(err)) return false;
       toast(getErrorMessage(err, "No se pudo enviar tu postulación"), "error");
       return false;
     }

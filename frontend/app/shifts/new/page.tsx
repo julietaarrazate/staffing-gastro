@@ -3,7 +3,7 @@
 import { Suspense, memo, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { api, ApiError, isTransientFailure } from "@/lib/api";
+import { api, ApiError, isEmailNotConfirmed, isTransientFailure } from "@/lib/api";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import { usePushPrompt } from "@/lib/push-prompt-context";
 import { useIdempotencyKeys } from "@/lib/idempotency";
@@ -783,6 +783,9 @@ function NewShiftWizard() {
       // vez que se mejore el plan (ver /shifts).
       if (isPlanLimitError(err)) {
         setPlanLimitMessage(getErrorMessage(err));
+      } else if (isEmailNotConfirmed(err)) {
+        // Falta confirmar el email: el aviso con «Reenviar mail» ya se abrió
+        // (`components/EmailSinConfirmar.tsx`). Lo cargado no se pierde.
       } else {
         toast(getErrorMessage(err, "No se pudo publicar"), "error");
       }

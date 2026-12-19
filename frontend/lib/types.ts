@@ -120,6 +120,11 @@ export interface User {
   role: UserRole;
   status: string;
   is_verified: boolean;
+  /** El email está sin confirmar y el mail de confirmación ya le salió:
+   * hasta que confirme no puede publicar ni postularse (el servidor responde
+   * 403 `email_not_confirmed`). En falso con `is_verified` en falso, el mail
+   * todavía no le pudo salir y no se la frena. */
+  email_confirmation_required?: boolean;
   /** Sólo en `/auth/me`: admin sin la verificación en dos pasos activada
    * (ADR-0023). Con eso la sesión sólo puede ir al alta. */
   two_factor_setup_required?: boolean;

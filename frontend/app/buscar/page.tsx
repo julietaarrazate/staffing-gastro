@@ -4,7 +4,7 @@ import ListaMapa from "@/components/worker/ListaMapa";
 import dynamic from "next/dynamic";
 import { useEsCompu } from "@/lib/use-es-compu";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, isEmailNotConfirmed } from "@/lib/api";
 import { enviarPostulacion, appliedShiftIds } from "@/lib/applications";
 import { getErrorMessage } from "@/lib/errors";
 import { useLiveRefresh } from "@/lib/live-refresh";
@@ -289,7 +289,8 @@ export default function BuscarPage() {
         ocultos.current.add(shift.id);
         setShifts((prev) => prev.filter((s) => s.id !== shift.id));
         toast("Ya te habías postulado a este turno");
-      } else {
+      } else if (!isEmailNotConfirmed(err)) {
+        // (Si falta confirmar el email, el aviso con «Reenviar mail» ya se abrió.)
         toast(getErrorMessage(err, "No se pudo enviar tu postulación"), "error");
       }
     } finally {

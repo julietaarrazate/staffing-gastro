@@ -127,6 +127,10 @@ interface AuthState {
    *  editable desde el perfil — ni el registro por email ni el acceso con
    *  Google dejaban forma de corregirlo, Julieta 2026-07-30). */
   updateFullName: (fullName: string) => Promise<void>;
+  /** Vuelve a leer la cuenta de la sesión (`GET /auth/me`): para enterarse
+   *  de algo que cambió fuera de esta pestaña, como el email confirmado
+   *  desde el enlace del mail. Si falla, queda lo que había. */
+  refreshUser: () => Promise<void>;
   /** Login de una admin a mitad de camino: la contraseña (o Google) ya
    * pasó y falta el código de la app (ADR-0023). Vive en memoria. */
   pendingTwoFactor: { challengeToken: string } | null;
@@ -1167,6 +1171,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(updated);
   }
 
+  async function refreshUser() {
+    if (!token || !user || impersonating) return;
+    const epoch = sessionEpoch.current;
+    try {
+      const me = await api.get<User>("/auth/me", token);
+      // Si la sesión cambió de manos mientras tanto, esta respuesta es de otra.
+      if (sessionEpoch.current !== epoch || me.id !== user.id) return;
+      setUser(me);
+    } catch {
+      /* sin conexión o sesión vencida: lo resuelve el flujo de siempre */
+    }
+  }
+
   async function logout() {
     // Si se cierra sesión mientras se está impersonando, no hay que revocar
     // la cookie de la ADMIN real (la impersonación nunca tuvo una propia, ver
@@ -1250,6 +1267,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         sessionEnded,
         reconnecting,
         updateFullName,
+        refreshUser,
         impersonating: impersonating
           ? { adminUser: impersonating.adminUser, readOnly: impersonating.readOnly }
           : null,
