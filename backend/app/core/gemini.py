@@ -332,16 +332,12 @@ def reset_gemini_daily_usage() -> None:
 #   `...PerDay...`): hasta la medianoche del Pacífico, que es cuando Google
 #   reinicia el cupo diario (no la de Argentina).
 # - 429 sin esa pista (ráfaga por minuto —el principal admite 15—, o un cuerpo
-#   que no se entiende): NO se pasa a la reserva de entrada (la reserva sólo
-#   tiene 20 por día y se gastaría en un pico de un minuto): se reintenta el
-#   mismo modelo con la espera corta de siempre. Si los reintentos también dan
-#   429, recién ahí se pasa al siguiente y el modelo queda marcado 1 minuto,
-#   el doble en cada vez seguida (2, 4, 8, 10 como máximo). Un pedido que anda
-#   pone el contador en cero.
+#   que no se entiende): NO se pasa a la reserva ni se marca nada. La reserva
+#   sólo tiene 20 por día y un pico de un minuto se la comería. Se reintenta
+#   el mismo modelo con la espera corta de siempre y, si no cede, se responde
+#   «probá en un rato».
 # - 404: una hora (probablemente dado de baja; se revisa de nuevo en un rato
 #   por si fue un error de Google, y mientras tanto se loguea el error).
-_BURST_COOLDOWN = timedelta(minutes=1)
-_BURST_COOLDOWN_MAX = timedelta(minutes=10)
 _NOT_FOUND_COOLDOWN = timedelta(hours=1)
 _PACIFICO = ZoneInfo("America/Los_Angeles")
 _CUPO_DIARIO = re.compile(r"PerDay", re.IGNORECASE)
@@ -378,14 +374,8 @@ def _is_exhausted(model: str) -> bool:
 
 
 def _mark_exhausted(model: str, response_text: str) -> None:
-    now = _utc_now()
-    _, strikes = _model_exhausted.get(model, (now, 0))
-    if _CUPO_DIARIO.search(response_text):
-        until, strikes = _next_pacific_midnight(now), 0
-    else:
-        until = now + min(_BURST_COOLDOWN * 2**strikes, _BURST_COOLDOWN_MAX)
-        strikes += 1
-    _model_exhausted[model] = (until, strikes)
+    until = _next_pacific_midnight(_utc_now())
+    _model_exhausted[model] = (until, 0)
     logger.warning("Gemini (%s): cupo agotado, se deja de usar hasta %s", model, until.isoformat())
 
 
@@ -417,8 +407,8 @@ async def _call_gemini(payload: dict, *, budget: str) -> dict:
     real (ej. `PERMISSION_DENIED`) que antes se perdía. `budget` es el
     presupuesto diario de la función que llama (`DAILY_BUDGETS`).
 
-    Con modelos de reserva (`GEMINI_FALLBACK_MODELS`), un 429 o un 404 del
-    modelo actual pasa al siguiente sin gastar reintentos (ver «Cadena de
+    Con modelos de reserva (`GEMINI_FALLBACK_MODELS`), un 429 de cupo diario
+    o un 404 del modelo actual pasa al siguiente sin gastar reintentos (ver «Cadena de
     modelos» más arriba). Sin reserva, el comportamiento es el de siempre.
 
     Una respuesta sin contenido (bloqueada por los filtros de Google, vacía)
@@ -510,11 +500,10 @@ async def _call_model(
         except GeminiBlockedError as exc:
             logger.warning("Gemini (%s): %s", model, exc)
             raise
-    if last_problem == "HTTP 429" and hay_cadena and not _is_exhausted(model):
-        # Ráfaga que no cedió con los reintentos: marca corta y al siguiente.
-        _mark_exhausted(model, "")
-        if hay_siguiente:
-            raise _ModelSkipped
+    # Un 429 de ráfaga (límite por minuto) que no cedió con los reintentos NO
+    # pasa a la reserva: la reserva tiene 20 pedidos por día y un pico de un
+    # minuto se la comería (revisión 2026-12-19). Se responde «probá en un
+    # rato» y el principal queda libre para el pedido siguiente.
     logger.warning(
         "Gemini (%s) no disponible tras %s intentos: %s",
         model,

@@ -17,7 +17,7 @@ figuraba. En Render `GEMINI_MODEL` no existe, así que producción corría el de
   6.000 caracteres.
 - `backend/app/core/rate_limit.py`: `RateLimiter(exceeded_message=...)` para un 429 con texto fijo.
 - `backend/app/modules/assistant/api/routes.py`: 20 consultas por día por cuenta en cada
-  asistente, configurable, con «Llegaste al máximo de consultas de hoy. Mañana podés seguir.»
+  asistente, configurable, con «Llegaste al máximo de consultas por día. Probá más tarde.»
 - `quota_watch.py` (pantalla «Servicios» y avisos): la fila de Gemini dice el modelo principal y la reserva.
 - Docs: `render.yaml`, ADR-0030, `PENDIENTE_OPERATIVO.md`, `INCIDENTES.md`, `DEPLOY.md`, `MAPA_DEL_CODIGO.md`.
 - Tests: `backend/tests/test_gemini_cadena_modelos.py` (nuevo) y `test_gemini_cuota_diaria.py`.
@@ -26,8 +26,8 @@ figuraba. En Render `GEMINI_MODEL` no existe, así que producción corría el de
 sostiene el uso normal: sirve para un mal día. Para distinguir cupo diario de ráfaga se mira el
 cuerpo del 429 de Google (la cuota nombrada `PerDay`): diario pasa a la reserva y se marca hasta
 la medianoche del Pacífico (cuando Google reinicia); ráfaga (el principal admite 15/min) se
-reintenta en el mismo modelo y sólo si no cede pasa a la reserva con una marca de 1 minuto que
-se duplica hasta 10. Así un pico de un minuto no gasta los 20 de la reserva ni deja al principal
+reintenta en el mismo modelo y, si no cede, se responde «probá en un rato» sin tocar la reserva
+ni dejar marca (arreglo de la revisión: la primera versión pasaba a la reserva con una marca corta). Así un pico de un minuto no gasta los 20 de la reserva ni deja al principal
 apagado todo el día. Los ids de reserva vienen confirmados por la admin; si Google cambia uno, el
 404 lo saltea y queda en el log. Se descartó un contador de cupo por modelo: la marca por
 respuesta de Google es más simple y no se desfasa.

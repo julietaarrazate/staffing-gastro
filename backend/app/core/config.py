@@ -278,8 +278,8 @@ class Settings(BaseSettings):
     # Render no hay `GEMINI_MODEL`: el default de acá es lo que corre.
     gemini_model: str = "gemini-3.5-flash-lite"
     # Reserva, coma-separada (`GEMINI_FALLBACK_MODELS`): modelos a probar, en
-    # orden, cuando el principal contesta 429 (cupo del día agotado, o ráfaga
-    # que no cede con los reintentos) o 404 (dado de baja). Cada modelo tiene
+    # orden, cuando el principal contesta 429 de cupo del día agotado o 404 (dado
+    # de baja). Una ráfaga por minuto no pasa a la reserva. Cada modelo tiene
     # su propio cupo gratis; la reserva es chica (20/día cada una): salva un
     # mal día, no sostiene el uso normal. Vacío = sin reserva.
     gemini_fallback_models: str = "gemini-3.6-flash,gemini-3-flash"
@@ -294,8 +294,9 @@ class Settings(BaseSettings):
     # función responde "probá en un rato" hasta el día siguiente. Suman 450,
     # debajo de las 500 llamadas por día del nivel gratuito del modelo principal
     # (2026-12-19; antes sumaban 1000: el tope propio quedaba por encima del cupo
-    # real, ADR-0030). El contador vive en memoria y los reintentos no cuentan:
-    # el margen de 50 los cubre. 0 = sin tope.
+    # real, ADR-0030). El contador vive en memoria y cuenta pedidos de la app, no
+    # llamadas a Google: un pedido con reintentos puede costar hasta 3 llamadas
+    # al principal. El margen de 50 es para eso, no una garantía. 0 = sin tope.
     gemini_daily_limit_parse_text: int = 200  # POST /shifts/parse-text
     gemini_daily_limit_asistente: int = 100  # POST /assistant/query (comercio)
     gemini_daily_limit_trabajador: int = 120  # POST /assistant/worker-query

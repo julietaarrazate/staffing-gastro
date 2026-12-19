@@ -253,5 +253,5 @@ async def test_al_llegar_al_tope_diario_el_mensaje_es_claro_en_ambos_asistentes(
         segunda = await client.post(url, json={"text": "turno de mozo"}, headers=headers)
         assert segunda.status_code == 429
         assert segunda.json()["detail"] == (
-            "Llegaste al máximo de consultas de hoy. Mañana podés seguir."
+            "Llegaste al máximo de consultas por día. Probá más tarde."
         )

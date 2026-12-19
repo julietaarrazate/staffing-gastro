@@ -135,31 +135,17 @@ async def test_429_de_rafaga_se_reintenta_en_el_mismo_modelo(cadena):
     assert not gemini_mod._model_exhausted
 
 
-async def test_rafaga_que_no_cede_pasa_a_la_reserva_con_marca_corta_que_crece(cadena, monkeypatch):
-    ahora = datetime(2026, 12, 19, 12, 0, tzinfo=UTC)
-    _hora(monkeypatch, ahora)
+async def test_rafaga_que_no_cede_no_gasta_la_reserva_ni_deja_marca(cadena):
     cadena.respuestas["principal"] = [(429, POR_MINUTO)]
-    await _llamar()
-    assert cadena.llamadas == ["principal"] * 3 + ["reserva"]
+    with pytest.raises(gemini_mod.GeminiUnavailableError):
+        await _llamar()
+    assert cadena.llamadas == ["principal"] * 3
+    assert not gemini_mod._model_exhausted
 
-    _hora(monkeypatch, ahora + timedelta(seconds=59))
-    await _llamar()
-    assert cadena.llamadas.count("principal") == 3
-
-    # Al minuto vence: se prueba el principal, sigue en 429 y la marca pasa a 2 min.
-    _hora(monkeypatch, ahora + timedelta(minutes=1))
-    await _llamar()
-    assert cadena.llamadas.count("principal") == 6
-    _hora(monkeypatch, ahora + timedelta(minutes=2, seconds=59))
-    await _llamar()
-    assert cadena.llamadas.count("principal") == 6
-
-    # Cuando vuelve a andar, se limpia la marca.
+    # El pedido siguiente vuelve a probar el principal.
     cadena.respuestas["principal"] = [(200, "")]
-    _hora(monkeypatch, ahora + timedelta(minutes=3))
     await _llamar()
     assert cadena.llamadas[-1] == "principal"
-    assert "principal" not in gemini_mod._model_exhausted
 
 
 async def test_404_de_modelo_pasa_al_siguiente_y_loguea_error(cadena, caplog):

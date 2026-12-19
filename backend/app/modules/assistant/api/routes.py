@@ -88,7 +88,7 @@ _worker_query_rate_limit = RateLimiter(
 # el cupo de todos (2026-12-19). La cuenta invitada compartida cuenta por IP
 # (`per_account_quota_key`). El tope global de toda la app está en
 # `app/core/gemini.py`. Se lee al importar: cambiarlo es una variable de entorno.
-_TOPE_DIARIO_MENSAJE = "Llegaste al máximo de consultas de hoy. Mañana podés seguir."
+_TOPE_DIARIO_MENSAJE = "Llegaste al máximo de consultas por día. Probá más tarde."
 _assistant_query_daily_limit = RateLimiter(
     max_attempts=settings.assistant_daily_limit_per_account,
     window_seconds=86_400,

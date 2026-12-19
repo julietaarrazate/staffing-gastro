@@ -48,15 +48,16 @@ con APIs cuya clave está atada a una cuenta con tarjeta.
 - **Cuándo pasa a la reserva** (`_call_gemini`, `backend/app/core/gemini.py`): 429 por cupo
   del **día** (el cuerpo de Google nombra la cuota `PerDay`) o 404 (modelo dado de baja,
   se loguea error con el modelo). Un 429 sin esa pista (ráfaga por minuto; el principal
-  admite 15) se reintenta primero en el mismo modelo con la espera corta de siempre; sólo si
-  no cede se pasa al siguiente. 5xx y timeouts se reintentan en el mismo modelo.
+  admite 15) se reintenta en el mismo modelo con la espera corta de siempre y **no pasa a
+  la reserva**: si no cede, se responde «probá en un rato» (un pico de un minuto se comería
+  los 20 pedidos diarios de la reserva). 5xx y timeouts se reintentan en el mismo modelo.
 - **Cuánto dura la marca de «agotado»** (en memoria): cupo diario, hasta la medianoche del
-  Pacífico (cuando Google reinicia el cupo, no la de Argentina); ráfaga, 1 minuto y el doble
-  si se repite (hasta 10); 404, 1 hora. Un pedido que anda limpia la marca. Si todos los
+  Pacífico (cuando Google reinicia el cupo, no la de Argentina); una ráfaga no deja
+  marca; 404, 1 hora. Un pedido que anda limpia la marca. Si todos los
   modelos están marcados, se responde «probá en un rato» sin llamar a Google.
 - **Por persona:** 20 consultas por día por cuenta en cada asistente
-  (`ASSISTANT_DAILY_LIMIT_PER_ACCOUNT`), con el mensaje «Llegaste al máximo de consultas de
-  hoy. Mañana podés seguir.»; la cuenta invitada compartida cuenta por IP. Con 100 y 120
+  (`ASSISTANT_DAILY_LIMIT_PER_ACCOUNT`), con el mensaje «Llegaste al máximo de consultas por
+  día. Probá más tarde.»; la cuenta invitada compartida cuenta por IP. Con 100 y 120
   llamadas globales por día, hacen falta al menos 5 cuentas para agotar una función.
 - El tope propio cuenta pedidos de la app, no los de la reserva: la reserva tiene cupo propio.
 
