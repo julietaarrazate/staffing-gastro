@@ -1,4 +1,4 @@
-# Recorrida previa a la beta y sus arreglos «antes de la beta» (#PR_RECORRIDA)
+# Recorrida previa a la beta y sus arreglos «antes de la beta» (#915)
 
 **Pedido:** Julieta (2026-12-19): el punto 6, revisión completa de funcionalidad y experiencia antes de abrir la beta; después, los arreglos «antes de la beta», dejando `/privacidad` y los términos para el final («puede sufrir modificaciones»), y lo demás a criterio de la sesión.
 

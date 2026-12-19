@@ -1175,10 +1175,10 @@ archivo y línea) está en el tablero privado: https://claude.ai/artifact/DVobNa
 flujo central (registro, publicar, postularse, confirmar, chat, «va en camino», baja).
 
 **Antes de la beta**
-- ✅ La admin no veía el DNI ni la selfie en Verificación: la CSP bloqueaba `api.cloudinary.com` (#PR_RECORRIDA).
-- ✅ Mapa de Buscar: abría en zoom fijo y, con pocos turnos, vacío; ahora encuadra a la persona y los tres más cercanos (#PR_RECORRIDA).
-- ✅ «Mi plan» con el cobro apagado decía «por $20.000/mes»; ahora dice que en la beta no se cobra (#PR_RECORRIDA).
-- ✅ «Acepta propinas» venía tildado y el asistente lo marcaba solo; ahora sólo si el comercio las nombra (#PR_RECORRIDA).
+- ✅ La admin no veía el DNI ni la selfie en Verificación: la CSP bloqueaba `api.cloudinary.com` (#915).
+- ✅ Mapa de Buscar: abría en zoom fijo y, con pocos turnos, vacío; ahora encuadra a la persona y los tres más cercanos (#915).
+- ✅ «Mi plan» con el cobro apagado decía «por $20.000/mes»; ahora dice que en la beta no se cobra (#915).
+- ✅ «Acepta propinas» venía tildado y el asistente lo marcaba solo; ahora sólo si el comercio las nombra (#915).
 - ⏸️ `/privacidad` (PostHog con grabación, baja y exportación) con versión de términos nueva: va último, por decisión de Julieta.
 
 **Primera semana** (⚪ todos)
@@ -1190,4 +1190,4 @@ flujo central (registro, publicar, postularse, confirmar, chat, «va en camino»
 
 **Más adelante:** página propia sin conexión (el service worker sólo hace push), detalles del admin y de la landing, chat en oscuro, tarjeta «Nuevo en Oído» vacía, íconos que parecen filtros, estados vacíos sin salida, «Notificaciones push» como jerga.
 
-**Arnés `tools/e2e-local`:** el simulado de Gemini no aceptaba el modelo desde #909 (arreglado en #PR_RECORRIDA); los tokens del Google simulado no pasan desde #891 y el smoke da por fallida la captación, que está apagada a propósito (⚪).
+**Arnés `tools/e2e-local`:** el simulado de Gemini no aceptaba el modelo desde #909 (arreglado en #915); los tokens del Google simulado no pasan desde #891 y el smoke da por fallida la captación, que está apagada a propósito (⚪).
