@@ -47,6 +47,7 @@ const ACCIONES: Record<string, { verbo: string; a: boolean }> = {
   cargar_vencimiento: { verbo: "cargó un vencimiento en «Servicios»", a: false },
   editar_vencimiento: { verbo: "corrigió un vencimiento en «Servicios»", a: false },
   borrar_vencimiento: { verbo: "borró un vencimiento de «Servicios»", a: false },
+  cerrar_otras_sesiones: { verbo: "cerró las demás sesiones de", a: false },
 };
 
 function Fila({ accion }: { accion: AdminAction }) {
