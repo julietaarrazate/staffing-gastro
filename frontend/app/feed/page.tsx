@@ -809,24 +809,25 @@ function WorkerFeedPanel() {
         onChange={setHere}
         disponibleHasta={disponible.active ? disponible.until : null}
       />
-      {/* Qué hace «Disponible ahora», dicho donde se nota (ADR-0043). Sin
-          perfil no hay qué prender. */}
-      {profile && !disponible.loading && (
-        <p data-testid="inicio-disponible-ahora" className="mt-1 max-w-prose text-xs opacity-80">
-          {disponible.active ? (
-            "Los comercios de la zona también te ven cerca. Se apaga solo, o antes desde tu perfil."
-          ) : (
-            <>
-              ¿Estás en otro barrio? Prendé{" "}
-              <Link href="/profile" className="font-semibold underline underline-offset-2">
-                Disponible ahora
-              </Link>{" "}
-              y ves los turnos de donde estás; los comercios de la zona te ven cerca.
-            </>
-          )}
-        </p>
-      )}
     </>
+  );
+  // Qué hace «Disponible ahora», dicho en el Inicio (ADR-0043). Va al pie de
+  // la hoja y no en el cielo: el cielo no cambia de alto cuando llega el
+  // estado. Sin perfil no hay qué prender.
+  const notaDisponible = profile && !disponible.loading && !loading && !error && (
+    <p data-testid="inicio-disponible-ahora" className="mt-5 max-w-prose text-xs text-ink-soft">
+      {disponible.active ? (
+        "Con «Disponible ahora» prendido ves los turnos de donde estás y los comercios de la zona te ven cerca. Se apaga solo, o antes desde tu perfil."
+      ) : (
+        <>
+          ¿Estás en otro barrio? Prendé{" "}
+          <Link href="/profile" className="font-semibold text-ink underline underline-offset-2">
+            Disponible ahora
+          </Link>{" "}
+          y ves los turnos de donde estás; los comercios de la zona te ven cerca.
+        </>
+      )}
+    </p>
   );
   const cierre = (
     <>
@@ -927,6 +928,7 @@ function WorkerFeedPanel() {
             </div>
           </>
         )}
+        {notaDisponible}
         {cierre}
       </div>
     );
@@ -1056,6 +1058,7 @@ function WorkerFeedPanel() {
               )}
             </div>
           )}
+          {notaDisponible}
         </>
       )}
 

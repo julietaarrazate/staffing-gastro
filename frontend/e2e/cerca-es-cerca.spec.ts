@@ -443,7 +443,7 @@ test("con «Disponible ahora» prendido, el Inicio mide desde donde está la per
   const estado = page.getByTestId("ubicacion-disponible-ahora");
   await expect(estado).toContainText(/Disponible ahora hasta las \d{2}:\d{2}/);
   await expect(estado).toHaveAttribute("href", "/profile");
-  await expect(page.getByTestId("inicio-disponible-ahora")).toContainText("Los comercios de la zona también te ven cerca");
+  await expect(page.getByTestId("inicio-disponible-ahora")).toContainText("los comercios de la zona te ven cerca. Se apaga solo");
   // Un solo interruptor: con esto prendido no se ofrece además «Estoy acá».
   await expect(page.getByRole("button", { name: "Estoy acá" })).toHaveCount(0);
 

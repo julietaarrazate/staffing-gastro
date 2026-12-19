@@ -75,10 +75,11 @@ mapa del comercio y en el feed.
 
 - **Quien trabaja:** el interruptor del perfil dice las dos cosas que hace
   (ves los turnos de donde estás; los comercios de la zona te ven a la
-  distancia real). El Inicio lo explica en una línea con el enlace al perfil
-  y, prendido, dice «Turnos cerca de donde estás ahora · Disponible ahora
-  hasta las HH:MM» y recuerda que los comercios de la zona la ven cerca. La
-  bienvenida lo menciona en el paso de la zona.
+  distancia real). El Inicio lo explica en una línea al pie de la hoja, con
+  el enlace al perfil; prendido, el renglón de la zona dice «Turnos cerca de
+  donde estás ahora · Disponible ahora hasta las HH:MM» y la línea del pie
+  recuerda que los comercios de la zona la ven cerca. La bienvenida lo
+  menciona en el paso de la zona.
 - **El comercio:** en Buscar, «"Disponible ahora" son personas que están
   cerca en este momento. Al resto lo medimos desde su zona». En Recomendados,
   de dónde sale la distancia de cada persona.
