@@ -153,6 +153,16 @@ listados más abajo.
   dentro, intentos de desviarlos) recibe un texto fijo del servidor y no tiene
   efectos; el pedido viaja como dato y los campos de texto libre que devuelve
   el modelo se acotan. Vacío o sólo símbolos no gasta una llamada.
+- **El asistente interpreta pedidos incompletos** (backend, 2026-12-19; la
+  pantalla del chequeo previo todavía no): «a las 6» dicho a la mañana es
+  18:00, el fin sale de la duración, un turno nunca queda en el pasado
+  (`core/gemini_horarios.py`, en código). `parse-text` y `/assistant/query`
+  devuelven `assumptions` (qué se dedujo, en frases fijas) y `missing`; en un
+  evento, cada rol trae su horario, pago y faltantes. Intent `repetir_turno`:
+  borrador con los datos de un turno propio y la fecha nueva, sin publicar. El
+  trabajador puede buscar por día («estoy libre el sábado» → `date`) y por la
+  zona donde dice estar. Para medirlo con pedidos reales:
+  `backend/scripts/eval_asistente.py` (a mano, gasta cupo).
 - **El chat de un turno es sólo para coordinar ese turno** (2026-12-18/19):
   mensajes de hasta 500 caracteres, sin links, sin teléfonos ni contactos
   hasta que el turno esté confirmado, y sin cierto contenido (insultos graves,

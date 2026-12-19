@@ -105,6 +105,13 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   test, en commits intermedios del #876; el código que llegó a `main` ya no las tiene. El #876 se
   mergeó con ese check en rojo por decisión de Abril (2026-12-17). Se resuelve en el panel de
   GitGuardian: cada incidente → «Ignore» → «False positive».
+- 🟠 **Asistente intérprete: falta la pantalla y medirlo** (backend hecho el 2026-12-19,
+  [historial](./historial/2026-12-19-asistente-interprete.md)). Falta el chequeo previo con doble
+  confirmación en el frontend (mostrar `assumptions` y `missing`, horario y pago por rol en
+  eventos, abrir el borrador de `repetir_turno`, filtrar el feed por `date`); correr
+  `backend/scripts/eval_asistente.py` con la clave real (gasta cupo de Gemini) y, con ese
+  resultado, decidir si la temperatura queda en 0,1; y confirmar en la documentación de Google
+  cómo acotar el razonamiento del modelo (`thinkingConfig`) para volver a bajar el tope de salida.
 - 🟠 **Dos altas simultáneas con Google del mismo email** (o la primera cuenta invitada pedida
   dos veces a la vez) terminan en error interno para una de las dos; la otra entra. El alta por
   mail ya contesta 409 (ADR-0040). Sin decidir si se arregla y cómo.
