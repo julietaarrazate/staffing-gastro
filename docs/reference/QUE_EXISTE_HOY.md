@@ -275,6 +275,20 @@ listados más abajo.
   (`#17130f`), no sólo las tarjetas.
 
 
+- **Email sin confirmar** (2026-12-19): no se borra ni se desactiva ninguna
+  cuenta por no confirmar. Sin confirmar se entra, se completa el perfil y se
+  mira; **no se publica** (turno ni evento) **ni se postula**: el servidor
+  responde 403 `email_not_confirmed` y la app muestra el aviso con «Reenviar
+  mail». Adentro de la app hay una banda arriba mientras falte confirmar. La
+  regla sólo frena a quien el mail de confirmación **le salió alguna vez**
+  (`users.confirmation_sent_at`): si no salió por el cupo de mails o porque el
+  envío falló, la cuenta opera igual y la pasada diaria (9:00) se lo manda
+  cuando hay cupo. Las cuentas anteriores al cambio quedaron sin marca: no se
+  frenaron de golpe y reciben la confirmación de a pocas por día. Recordatorios
+  por mail a los 3 y a los 7 días de esa confirmación, uno de cada uno, con la
+  prioridad más baja del tope (`EMAIL_DAILY_LIMIT_RECORDATORIO`, 30) y un
+  máximo de 20 mails por pasada. Las cuentas de Google nacen confirmadas.
+
 ## Deuda conocida viva (no reabrir sin necesidad)
 
 Catálogo completo y priorizado en [docs/TECH_DEBT.md](../TECH_DEBT.md);
