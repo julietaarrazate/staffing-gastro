@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { MapPinIcon } from "@/components/icons";
+import { formatShiftTime } from "@/lib/datetime";
 import { plural } from "@/lib/format";
 import {
   captureCurrentLocation,
@@ -22,10 +24,16 @@ export default function LocationBar({
   profileCity,
   onChange,
   cantidad,
+  disponibleHasta = null,
 }: {
   current: CurrentLocation | null;
   profileCity: string | null;
   onChange: (location: CurrentLocation | null) => void;
+  /** «Disponible ahora» prendido y vigente (ADR-0043): los turnos se miden
+   *  desde la posición que la persona compartió. Se dice eso, y hasta qué
+   *  hora, en vez de la zona del perfil; lo que se toca lleva al perfil, que
+   *  es donde se apaga. «Estoy acá», si se usó, sigue mandando. */
+  disponibleHasta?: string | null;
   /** La compu de Buscar (ADR-0033): la línea del encabezado empieza con cuántos
    *  turnos hay («3 turnos cerca de Palermo · Estoy acá»); `null` mientras no se
    *  sabe (carga o error). Sin esto, la línea de siempre del Inicio. */
@@ -36,6 +44,8 @@ export default function LocationBar({
   const conCuenta = typeof cantidad === "number";
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const disponible = !current && disponibleHasta !== null;
+  const hasta = disponibleHasta ? formatShiftTime(disponibleHasta) : "";
 
   async function useHere() {
     setError(null);
@@ -76,7 +86,7 @@ export default function LocationBar({
               </b>{" "}
             </>
           )}
-          {current ? (
+          {current || disponible ? (
             <>
               {conCuenta ? "cerca de " : "Turnos cerca de "}
               <span className={compu ? "" : "font-semibold"}>donde estás ahora</span>
@@ -103,6 +113,14 @@ export default function LocationBar({
           >
             Volver a mi zona
           </button>
+        ) : disponible ? (
+          <Link
+            href="/profile"
+            data-testid="ubicacion-disponible-ahora"
+            className={`shrink-0 font-semibold underline underline-offset-2 ${compu ? "ubicacion-compu-accion" : ""}`}
+          >
+            Disponible ahora{hasta ? ` hasta las ${hasta}` : ""}
+          </Link>
         ) : (
           <button
             type="button"

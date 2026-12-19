@@ -219,7 +219,12 @@ listados más abajo.
 - **"Disponible ahora"** (ADR-0014): el trabajador prende su posición real
   —una sola captura, no un seguimiento— para que el comercio (mapa y
   matching de un turno) mida la distancia desde ahí y no desde su domicilio.
-  Dura 4h (`AVAILABLE_NOW_TTL`) o hasta apagarlo. El pin que ve el comercio
+  Desde el 2026-12-19 (ADR-0043) su Inicio y su Mapa también miden desde ahí:
+  ve los turnos de donde está, no los de su domicilio. Dura 4h
+  (`AVAILABLE_NOW_TTL`) o hasta apagarlo, y al vencer la posición deja de
+  usarse en todos lados (aviso, recomendados, mapa del comercio y feed). El
+  Inicio lo explica en una línea y, prendido, dice hasta qué hora; el
+  comercio lee en Buscar y en Recomendados qué quiere decir. El pin que ve el comercio
   **nunca** es la coordenada exacta, esté o no "Disponible ahora" prendido:
   `app/core/geo.py::fuzz_point` la lleva al centro de una celda de 0,2 km y
   la desplaza con una clave del servidor, a entre 150 y ~640 m del punto
@@ -248,14 +253,13 @@ listados más abajo.
   «Turno cerca tuyo» sale sólo a quien está a 25 km o menos del turno (40 km
   en la escalada a urgente), y lo mismo los recomendados que ve el comercio.
   El Inicio y el Mapa del trabajador muestran sólo los turnos a 40 km o
-  menos de la **zona de su perfil**; Buscar muestra todo. Sin coordenadas en
-  alguna de las dos puntas se compara la ciudad, y un turno publicado sin
-  zona se mide desde el local del comercio. La zona del perfil es lo único
-  que usa el servidor para armar el feed: "Estoy acá" y el GPS del mapa
-  siguen sin salir del dispositivo (la pantalla corta desde ese punto), y
-  "Disponible ahora" sigue siendo sólo para que el comercio mida desde ahí
-  —por eso, con eso prendido lejos de la zona del perfil, el aviso y el
-  Inicio pueden no coincidir—. Detalle en `docs/reference/LOCATION.md`.
+  menos de la **zona de su perfil**, o de donde está si tiene "Disponible
+  ahora" prendido y vigente (ADR-0043, 2026-12-19); Buscar muestra todo. Sin
+  coordenadas en alguna de las dos puntas se compara la ciudad, y un turno
+  publicado sin zona se mide desde el local del comercio. "Estoy acá" y el
+  GPS del mapa siguen sin salir del dispositivo (la pantalla corta desde ese
+  punto). Con "Disponible ahora" el aviso y el Inicio miran el mismo lugar;
+  apagado o vencido, los dos vuelven a la zona del perfil. Detalle en `docs/reference/LOCATION.md`.
 - **Mapa con el pago en el pin** (#319) y **pago de referencia** (#332,
   ADR-0012): el marcador lleva el monto, el rubro es un punto de color, y el
   turno que **paga por encima de lo típico** para su puesto y ciudad se

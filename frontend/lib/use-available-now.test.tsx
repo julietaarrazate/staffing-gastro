@@ -85,4 +85,29 @@ describe("useAvailableNow", () => {
     expect(get).not.toHaveBeenCalled();
     expect(result.current.active).toBe(false);
   });
+
+  it("mientras está vigente da la posición compartida, y al vencer la suelta (ADR-0043)", async () => {
+    get.mockResolvedValue({ active: true, until: hasta(3600_000), latitude: -34.6, longitude: -58.45 });
+    const { result } = renderHook(() => useAvailableNow("tok"));
+    await act(async () => {});
+    expect(result.current.origin).toEqual([-34.6, -58.45]);
+    const primera = result.current.origin;
+
+    // Releer el mismo estado no cambia la referencia: no redibuja las tarjetas.
+    await act(async () => setVisibility("visible"));
+    expect(result.current.origin).toBe(primera);
+
+    get.mockResolvedValue({ active: false, until: null, latitude: null, longitude: null });
+    await act(() => vi.advanceTimersByTimeAsync(3600_000 + 500));
+    expect(result.current.active).toBe(false);
+    expect(result.current.origin).toBeNull();
+  });
+
+  it("una respuesta sin cuerpo no rompe: queda apagado", async () => {
+    get.mockResolvedValue(null);
+    const { result } = renderHook(() => useAvailableNow("tok"));
+    await act(async () => {});
+    expect(result.current.active).toBe(false);
+    expect(result.current.origin).toBeNull();
+  });
 });

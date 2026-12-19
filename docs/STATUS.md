@@ -28,7 +28,7 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- (Nada abierto.)
+- Ubicación del momento: con «Disponible ahora», Inicio, Mapa y Buscar miden desde donde está la persona (backend `shift/api/dependencies.py`, `worker`; frontend `app/feed`, `app/map`, `app/buscar`, `LocationBar`; `/privacidad`; ADR-0043). Quien retomó la revisión el 2026-12-18 (falta anotar si Abril o Julieta), PR #902.
 
 ---
 
@@ -57,6 +57,7 @@ sección y queda la bitácora.
 | 11 | Avisos de cupo: mail a la admin al 80 % y al 95 % del cupo de Gemini, Cloudinary y Neon; pasos a mano para Cloudflare, GitHub y Sentry ([historial](./historial/2026-12-18-avisos-de-cupo.md)) | ✅ En producción (#896) |
 | 12 | Endurecimiento final: imágenes de perfil sólo de la subida propia, topes de subida más bajos, límites del chat en vivo y del asistente por cuenta, quitar el rol de admin, turnos sin pago de $0, fotos de identidad achicadas en el navegador, token fuera de la barra de direcciones, `/admin` fuera de los buscadores, guía de incidentes ([backend](./historial/2026-12-18-endurecimiento-backend.md), [navegador](./historial/2026-12-18-endurecimiento-navegador.md)) | ✅ En producción (#899) |
 | 13 | Chat del turno y asistente acotados: mensajes de hasta 500 caracteres, sin links, sin teléfonos hasta que el turno está confirmado, sin pedidos de códigos ni de plata por afuera; el asistente sólo responde sobre Oído y nunca sobre lo interno ([historial](./historial/2026-12-18-chat-y-asistente-acotados.md)). Pendiente: pausa del chat por reportes (necesita guardar a quién se reporta) | ✅ En producción (#900) |
+| 14 | Ubicación del momento: con «Disponible ahora» prendido, Inicio, Mapa y Buscar miden desde donde está la persona y no desde el domicilio; textos en el onboarding y del lado del comercio; `/privacidad` actualizada ([historial](./historial/2026-12-19-ubicacion-del-momento.md)) | 🔄 En PR (#902) |
 
 Las tandas 5 a 10 son la propuesta del 2026-12-18. **Orden aprobado ese día:** primero lo que
 frena una tanda grande de altas (8a, 8b), después la 5 y el resto como están; un PR cada una, con

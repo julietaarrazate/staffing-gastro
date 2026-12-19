@@ -15,10 +15,10 @@ import { useRequireAuth } from "@/lib/use-require-auth";
 import { useIdempotencyKeys } from "@/lib/idempotency";
 import { usePushPrompt } from "@/lib/push-prompt-context";
 import { getCurrentPosition } from "@/lib/geolocation";
-import { getStoredLocation, nearbyOnly, originFor, sortByDistance } from "@/lib/current-location";
+import { availableNowOrigin, getStoredLocation, nearbyOnly, originFor, sortByDistance } from "@/lib/current-location";
 import { haversineKm } from "@/lib/map/geo";
 import { estimateTravelTimes } from "@/lib/map/travel-time";
-import { SKILL_LABELS, Shift, ShiftApplication, WorkerProfile } from "@/lib/types";
+import { AvailableNowStatus, SKILL_LABELS, Shift, ShiftApplication, WorkerProfile } from "@/lib/types";
 import { Button, CARGA_FALLIDA_TEXTO, CARGA_FALLIDA_TITULO, EmptyState, ErrorBanner, ErrorState, Sheet, Skeleton, useToast } from "@/components/ui";
 import { BikeIcon, CalendarIcon, CarIcon, FootprintsIcon, MapPinIcon, UsersIcon } from "@/components/icons";
 import { formatShiftRange, formatShiftTime } from "@/lib/datetime";
@@ -267,14 +267,16 @@ function MapaCelularYTablet() {
   useEffect(() => {
     if (!token) return;
     let cancelled = false;
-    api
-      .get<WorkerProfile>("/workers/me/profile", token)
-      .catch(() => null)
-      .then((profile) => {
-        if (cancelled) return;
-        setFallbackOrigin(originFor(getStoredLocation(), profile));
-        setProfileChecked(true);
-      });
+    // Con «Disponible ahora» vigente (ADR-0043) el respaldo es esa posición,
+    // la misma desde la que el servidor armó el feed, antes que la zona.
+    Promise.all([
+      api.get<WorkerProfile>("/workers/me/profile", token).catch(() => null),
+      api.get<AvailableNowStatus>("/workers/me/available-now", token).catch(() => null),
+    ]).then(([profile, disponible]) => {
+      if (cancelled) return;
+      setFallbackOrigin(originFor(getStoredLocation(), profile, availableNowOrigin(disponible)));
+      setProfileChecked(true);
+    });
     return () => {
       cancelled = true;
     };
