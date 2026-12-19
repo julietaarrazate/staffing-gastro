@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { api, ApiError } from "@/lib/api";
@@ -12,7 +12,14 @@ import PantallaAcceso from "@/components/acceso/pase/PantallaAccesoPase";
 function RestablecerForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const token = searchParams.get("token");
+  // El token se guarda en estado y se saca de la barra de direcciones: así no
+  // queda en el historial ni en una captura. Recargar muestra «pedí uno nuevo».
+  const [token] = useState(() => searchParams.get("token"));
+  useEffect(() => {
+    if (new URL(window.location.href).searchParams.has("token")) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, []);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);

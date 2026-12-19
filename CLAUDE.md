@@ -79,11 +79,13 @@ Duplicar componentes o lógica · acoplar módulos por dentro · credenciales en
 | Imágenes de marca para redes y Google (foto de perfil, banners, destacados, logo de Workspace) | `docs/design-system/marca/redes-2026-12/` |
 | Ubicar pantalla o pieza de código | `docs/reference/MAPA_DEL_CODIGO.md` |
 | Funcionalidades vigentes y contexto de producto | `docs/reference/QUE_EXISTE_HOY.md` |
+| Algo se cayó: cómo darse cuenta, qué mirar, cómo volver atrás, qué apagar | `docs/reference/INCIDENTES.md` |
 | Env vars, dominio, deploy, trámites de Julieta | `docs/reference/PENDIENTE_OPERATIVO.md`, `docs/reference/DEPLOY.md` |
 | Índice completo de `docs/` y ADRs | `docs/reference/MAPA_DE_DOCS.md` |
 | Correr tests/Playwright/capturas en la nube | `docs/reference/SESION_CLOUD.md` |
 | Medir si un cambio de `CLAUDE.md` o de un agente mejora o empeora su trabajo (evals) | `docs/reference/EVALS_AGENTES.md` |
 | La presentación 3D «El futuro de la gastronomía» y sus videos: qué es, dónde está guardada cada pieza, cómo se rehace | `docs/reference/TEASER_FUTURO_GASTRONOMIA.md` |
+| Pedidos listos para copiar y hacer con Claude en Chrome (paneles de Neon, Render, Cloudflare, GitHub, Sentry, Cloudinary y pruebas de la app en producción) | `docs/reference/PEDIDOS_CLAUDE_EN_CHROME.md` |
 | Bugs ya resueltos / deuda vigente | `docs/BUGS.md` · `docs/TECH_DEBT.md` |
 | Bitácora de cambios (solo escribir) | `docs/historial/` |
 
