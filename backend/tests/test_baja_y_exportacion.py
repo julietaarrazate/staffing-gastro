@@ -54,6 +54,7 @@ from app.modules.review.infrastructure.models import ReviewModel
 from app.modules.saved_shift.infrastructure.models import SavedShiftModel
 from app.modules.shift.domain.baja import (
     COMPANY_HAS_ACTIVE_SHIFTS,
+    COMPANY_HAS_UNPAID_SHIFTS,
     WORKER_HAS_ACTIVE_SHIFTS,
 )
 from app.modules.shift.infrastructure.models import ShiftModel
@@ -434,6 +435,58 @@ async def test_el_comercio_se_elimina_con_borradores_y_cancelados_y_se_borran(
 
     # Nadie pasó por esos turnos: no son historia de nadie más.
     assert await _count(session_factory, ShiftModel) == 0
+
+
+async def test_el_comercio_no_se_elimina_con_un_turno_trabajado_sin_pagar(
+    client: AsyncClient, session_factory
+):
+    h = await _historia(client, session_factory)
+
+    assert (await client.get(DELETE, headers=h["employer"])).json()[
+        "impedimento"
+    ] == COMPANY_HAS_UNPAID_SHIFTS
+    resp = await _delete(client, h["employer"], password=DEFAULT_PASSWORD)
+    assert resp.status_code == 409
+    assert resp.json() == {"detail": COMPANY_HAS_UNPAID_SHIFTS}
+    assert (await client.get(f"{API}/auth/me", headers=h["employer"])).status_code == 200
+
+    paid = await client.post(f"{API}/shifts/{h['shift_id']}/mark-paid", headers=h["employer"])
+    assert paid.status_code == 200, paid.text
+
+    assert (await client.get(DELETE, headers=h["employer"])).json()["impedimento"] is None
+    assert (await _delete(client, h["employer"], password=DEFAULT_PASSWORD)).status_code == 204
+
+
+async def test_el_comercio_no_se_elimina_con_un_aviso_de_no_cobre_sin_resolver(
+    client: AsyncClient, session_factory
+):
+    h = await _historia(client, session_factory)
+    async with session_factory() as session:
+        await session.execute(
+            update(ShiftModel)
+            .where(ShiftModel.id == UUID(h["shift_id"]))
+            .values(
+                status="pagado",
+                paid_at=None,
+                worker_reported_unpaid_at=datetime.now(timezone.utc),
+            )
+        )
+        await session.commit()
+
+    resp = await _delete(client, h["employer"], password=DEFAULT_PASSWORD)
+
+    assert resp.status_code == 409
+    assert resp.json() == {"detail": COMPANY_HAS_UNPAID_SHIFTS}
+
+
+async def test_quien_trabaja_se_elimina_aunque_no_le_hayan_pagado(
+    client: AsyncClient, session_factory
+):
+    """A quien trabajó le deben, no debe: la deuda no lo frena."""
+    h = await _historia(client, session_factory)
+
+    assert (await client.get(DELETE, headers=h["worker"])).json()["impedimento"] is None
+    assert (await _delete(client, h["worker"], password=DEFAULT_PASSWORD)).status_code == 204
 
 
 async def test_una_admin_no_se_elimina(client: AsyncClient, session_factory):

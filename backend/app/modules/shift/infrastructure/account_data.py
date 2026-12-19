@@ -16,7 +16,7 @@ En la baja:
 
 from typing import Any
 
-from sqlalchemy import delete, exists, func, select, update
+from sqlalchemy import delete, exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.application.infrastructure.models import ShiftApplicationModel
@@ -32,6 +32,7 @@ from app.modules.identity.domain.entities import User
 from app.modules.identity.infrastructure.models import UserModel
 from app.modules.review.infrastructure.models import ReviewModel
 from app.modules.shift.domain.baja import BLOCKING_STATUSES, motivo_que_frena_la_baja
+from app.modules.shift.domain.value_objects import ShiftStatus
 from app.modules.shift.infrastructure.models import ShiftModel
 from app.modules.worker.infrastructure.models import WorkerProfileModel
 
@@ -151,6 +152,15 @@ class ShiftAccountData(AccountDataSection, AccountDataEraser, AccountDeletionBlo
             como_comercio=await self._count(
                 ShiftModel.company_id == _company_id_of(user),
                 ShiftModel.status.in_(_BLOCKING),
+            ),
+            como_comercio_sin_pagar=await self._count(
+                ShiftModel.company_id == _company_id_of(user),
+                ShiftModel.worker_profile_id.is_not(None),
+                ShiftModel.paid_at.is_(None),
+                or_(
+                    ShiftModel.status == ShiftStatus.FINALIZADO.value,
+                    ShiftModel.worker_reported_unpaid_at.is_not(None),
+                ),
             ),
         )
 
