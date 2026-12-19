@@ -38,7 +38,18 @@ WS_TICKET_TTL_SECONDS = 30
 # --- Contraseñas ---
 def hash_password(plain_password: str) -> str:
     """Devuelve el hash bcrypt de una contraseña en texto plano."""
-    return bcrypt.hashpw(_bcrypt_input(plain_password), bcrypt.gensalt()).decode("ascii")
+    salt = bcrypt.gensalt(rounds=settings.bcrypt_rounds)
+    return bcrypt.hashpw(_bcrypt_input(plain_password), salt).decode("ascii")
+
+
+def password_needs_rehash(hashed_password: str) -> bool:
+    """Si el hash guardado tiene un costo distinto del actual (`bcrypt_rounds`):
+    las cuentas de antes del cambio a 10 tienen costo 12."""
+    partes = hashed_password.split("$")
+    try:
+        return len(partes) == 4 and int(partes[2]) != settings.bcrypt_rounds
+    except ValueError:
+        return False
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
@@ -50,8 +61,8 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
         return False
 
 
-# bcrypt tarda ~250 ms a costo 12 y es CPU puro. El backend corre en un solo
-# proceso de uvicorn: llamado directo desde un handler async congela el event
+# bcrypt tarda ~250 ms a costo 12 (~60 ms a costo 10, el de hoy) y es CPU puro.
+# El backend corre en un solo proceso de uvicorn: llamado directo desde un handler async congela el event
 # loop y con él a todos los usuarios. Por eso corre en un hilo (bcrypt suelta
 # el GIL mientras calcula), y siempre detrás del tope de hashes a la vez
 # (`core/password_gate.py`, ADR-0040): si no hay lugar, `ServerBusyError`.

@@ -20,3 +20,15 @@ class CannotImpersonateAdminError(AdminError):
 
 class TargetCompanyNotFoundError(AdminError):
     """El usuario destino no existe o no es un comercio con perfil."""
+
+
+class TargetNotAdminError(AdminError):
+    """La cuenta no es administradora: no hay rol que quitar."""
+
+
+class ConfiguredAdminError(AdminError):
+    """La cuenta está en `ADMIN_EMAILS`: se volvería a promover al reiniciar."""
+
+
+class LastAdminError(AdminError):
+    """No quedaría ninguna cuenta administradora activa."""

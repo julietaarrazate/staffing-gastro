@@ -2,11 +2,13 @@
 
 from uuid import UUID
 
+from app.core.url import imagen_cambiada_es_aceptable
 from app.modules.company.application.dtos import UNSET, CompanyProfileData
 from app.modules.company.domain.entities import CompanyProfile
 from app.modules.company.domain.exceptions import (
     CompanyProfileAlreadyExistsError,
     CompanyProfileNotFoundError,
+    ImageNotAcceptedError,
 )
 from app.modules.company.domain.repositories import CompanyProfileRepository
 
@@ -25,6 +27,7 @@ class CompanyProfileService:
             raise CompanyProfileAlreadyExistsError(str(user_id))
 
         profile = CompanyProfile(user_id=user_id, name=data.name)
+        _check_images(profile, data)
         _apply(profile, data)
         return await self._profiles.add(profile)
 
@@ -34,6 +37,7 @@ class CompanyProfileService:
         profile = await self._profiles.get_by_user_id(user_id)
         if profile is None:
             raise CompanyProfileNotFoundError(str(user_id))
+        _check_images(profile, data)
         _apply(profile, data)
         return await self._profiles.update(profile)
 
@@ -48,6 +52,17 @@ class CompanyProfileService:
         if profile is None:
             raise CompanyProfileNotFoundError(str(profile_id))
         return profile
+
+
+def _check_images(profile: CompanyProfile, data: CompanyProfileData) -> None:
+    """Logo y portada sólo se validan si cambian: un comercio con una imagen
+    vieja de otro sitio sigue guardando lo demás."""
+    nuevas = [(data.logo_url, profile.logo_url)]
+    if data.cover_photo_url is not UNSET:
+        nuevas.append((data.cover_photo_url, profile.cover_photo_url))
+    for nueva, actual in nuevas:
+        if not imagen_cambiada_es_aceptable(nueva, actual):
+            raise ImageNotAcceptedError()
 
 
 def _apply(profile: CompanyProfile, data: CompanyProfileData) -> None:

@@ -13,7 +13,9 @@ type Status = "verifying" | "success" | "error" | "no-token";
 
 function VerificarEmailContent() {
   const searchParams = useSearchParams();
-  const token = searchParams.get("token");
+  // El token se guarda en estado y se saca de la barra de direcciones: así no
+  // queda en el historial ni en una captura. Recargar muestra «enlace inválido».
+  const [token] = useState(() => searchParams.get("token"));
   // Con sesión abierta, "Ingresar" no tiene sentido: va al inicio del rol (U042).
   const { user, refreshUser } = useAuth();
   const destino = user ? homeDelRol(user.role) : "/login";
@@ -23,6 +25,12 @@ function VerificarEmailContent() {
   const [resendSent, setResendSent] = useState(false);
   const [limited, setLimited] = useState(false);
   const requested = useRef(false);
+
+  useEffect(() => {
+    if (new URL(window.location.href).searchParams.has("token")) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, []);
 
   useEffect(() => {
     if (!token || requested.current) return;

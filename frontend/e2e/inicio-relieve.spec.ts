@@ -151,11 +151,11 @@ test("lo de arriba del Inicio es negro liso: las nubes decorativas no se ven, ni
 });
 
 test("el recomendado muestra la distancia como chip si se puede medir, con foto y sin foto, y nada si no", async ({ page }) => {
-  await page.route("https://fotos.test/**", (r) =>
+  await page.route("https://res.cloudinary.com/**", (r) =>
     r.fulfill({ status: 200, contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="2"><rect width="8" height="2" fill="#886"/></svg>' })
   );
   // Con foto: el chip va sobre la foto, junto a «Urgente».
-  await inicio(page, [turno("s1", { urgent: true, company_cover_url: "https://fotos.test/bar.svg", latitude: -34.5966, longitude: -58.4257 })]);
+  await inicio(page, [turno("s1", { urgent: true, company_cover_url: "https://res.cloudinary.com/demo/image/upload/oido/portadas/bar.svg", latitude: -34.5966, longitude: -58.4257 })]);
   await page.goto("/feed");
   const tarjeta = page.getByTestId("feed-hero-card");
   const chip = tarjeta.getByTestId("feed-hero-distancia");
@@ -181,12 +181,12 @@ test("el recomendado muestra la distancia como chip si se puede medir, con foto 
 });
 
 test("sin foto la portada del recomendado es negra y la miniatura de «Cerca tuyo», gris; con foto, la foto", async ({ page }) => {
-  await page.route("https://fotos.test/**", (r) =>
+  await page.route("https://res.cloudinary.com/**", (r) =>
     r.fulfill({ status: 200, contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="2"><rect width="8" height="2" fill="#886"/></svg>' })
   );
   await inicio(page, [
     turno("s1", { latitude: -34.5876 }),
-    turno("s2", { position: "barista", latitude: -34.59, company_cover_url: "https://fotos.test/bar.svg" }),
+    turno("s2", { position: "barista", latitude: -34.59, company_cover_url: "https://res.cloudinary.com/demo/image/upload/oido/portadas/bar.svg" }),
     turno("s3", { position: "cocinero", latitude: -34.592 }),
   ]);
   await page.goto("/feed");
@@ -208,7 +208,7 @@ test("sin foto la portada del recomendado es negra y la miniatura de «Cerca tuy
   // La miniatura sin foto va en el gris del papel, con el ícono en tinta.
   expect(await filas.locator("[data-portada='mini']").evaluate((el) => ({ fondo: getComputedStyle(el).backgroundColor, letra: getComputedStyle(el).color }))).toEqual({ fondo: "rgb(226, 223, 223)", letra: "rgb(10, 10, 10)" });
   await expect(filas.locator("[data-portada='mini'] img")).toHaveCount(0);
-  await expect(filas.locator("img[src*='fotos.test']")).toHaveCount(1);
+  await expect(filas.locator("img[src*='res.cloudinary.com']")).toHaveCount(1);
   // De noche, la portada sigue negra y la miniatura pasa al gris de la noche.
   await setTheme(page, "dark");
   await page.reload();

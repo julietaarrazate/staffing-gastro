@@ -30,6 +30,7 @@ from app.modules.identity.domain.repositories import (
     UserRepository,
 )
 from app.modules.identity.domain.value_objects import (
+    AdminDemotion,
     TermsAcceptanceChannel,
     UserRole,
     UserStatus,
@@ -251,6 +252,45 @@ class SqlAlchemyUserRepository(UserRepository):
         stmt = select(UserModel.id).where(func.lower(UserModel.email) == email.lower())
         result = await self._session.execute(stmt)
         return result.first() is not None
+
+    async def rehash_password(self, user_id: UUID, old_hash: str, new_hash: str) -> bool:
+        result = await self._session.execute(
+            update(UserModel)
+            .where(UserModel.id == user_id, UserModel.hashed_password == old_hash)
+            .values(hashed_password=new_hash)
+            .execution_options(synchronize_session=False)
+        )
+        await self._session.commit()
+        return bool(result.rowcount)
+
+    async def demote_admin(self, user_id: UUID, role: UserRole) -> AdminDemotion:
+        # Las filas de todas las admins, en un orden fijo y bloqueadas: la
+        # segunda de dos degradaciones simultáneas espera a la primera, vuelve
+        # a leer y ve que ya no queda otra. (SQLite, el de las pruebas, ignora
+        # el bloqueo.)
+        admins = (
+            (
+                await self._session.execute(
+                    select(UserModel)
+                    .where(UserModel.role == UserRole.ADMIN.value)
+                    .order_by(UserModel.id)
+                    .with_for_update()
+                    .execution_options(populate_existing=True)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        target = next((a for a in admins if a.id == user_id), None)
+        if target is None:
+            await self._session.rollback()
+            return AdminDemotion.NOT_ADMIN
+        if not any(a.id != user_id and a.status == UserStatus.ACTIVE.value for a in admins):
+            await self._session.rollback()
+            return AdminDemotion.LAST_ADMIN
+        target.role = role.value
+        await self._session.commit()
+        return AdminDemotion.DONE
 
     async def update(self, user: User) -> User:
         """Escribe sólo las columnas que el caso de uso cambió desde que leyó
