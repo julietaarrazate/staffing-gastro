@@ -62,7 +62,17 @@ _registry: list["RateLimiter"] = []
 class RateLimiter:
     """Ventana fija por IP. Usar como dependencia de FastAPI (`Depends`)."""
 
-    def __init__(self, *, max_attempts: int, window_seconds: int, name: str) -> None:
+    def __init__(
+        self,
+        *,
+        max_attempts: int,
+        window_seconds: int,
+        name: str,
+        exceeded_message: str | None = None,
+    ) -> None:
+        # `exceeded_message`: texto fijo del 429 en vez del genérico «Esperá X»
+        # (para topes diarios, donde «esperá 14 horas» confunde).
+        self.exceeded_message = exceeded_message
         self.max_attempts = max_attempts
         self.window_seconds = window_seconds
         self.name = name
@@ -130,7 +140,8 @@ class RateLimiter:
         wait = self.retry_after(key)
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=(
+            detail=self.exceeded_message
+            or (
                 f"Demasiados intentos. Esperá {espera_legible(wait)} y volvé a probar."
                 + (f" {hint}" if hint else "")
             ),

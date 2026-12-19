@@ -50,7 +50,9 @@ Sólo las que existen hoy en el repo:
 - **Acceso invitado («Explorar sin cuenta»):** `GUEST_ACCESS_PIN` vacío lo apaga (`/auth/guest`
   responde 404).
 - **Asistente de IA:** `GEMINI_API_KEY` vacía deja el asistente sin servicio (503). Hay además un
-  tope diario propio por función (`GEMINI_DAILY_LIMIT_*`). **Ojo: en 0 ese tope queda sin
+  tope diario propio por función (`GEMINI_DAILY_LIMIT_*`) y 20 consultas por día por cuenta en cada asistente
+  (`ASSISTANT_DAILY_LIMIT_PER_ACCOUNT`). Si el modelo principal agota su cupo (429) o lo dan de baja
+  (404), pasa solo a la reserva (`GEMINI_FALLBACK_MODELS`); el log de Render dice con qué modelo. **Ojo: en 0 ese tope queda sin
   límite, no apaga.** Para apagar una función sola, ponerle 1; para apagar todo, vaciar la clave.
 - **Cobro con Mercado Pago:** vaciar `MERCADOPAGO_ACCESS_TOKEN` o `MERCADOPAGO_WEBHOOK_SECRET`
   apaga el cobro, **pero también deja de exigir el plan pago: todos los comercios pueden

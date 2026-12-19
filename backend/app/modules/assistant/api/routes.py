@@ -20,6 +20,7 @@ from app.core.gemini import (
     texto_sin_contenido,
     interpret_worker_shift_query,
 )
+from app.core.config import settings
 from app.core.rate_limit import RateLimiter
 from app.modules.assistant.api.dependencies import get_assistant_service
 from app.modules.assistant.api.schemas import (
@@ -82,15 +83,23 @@ _worker_query_rate_limit = RateLimiter(
 
 # Tope por día y por cuenta (revisión de seguridad 2026-10-20): los de arriba
 # frenan un loop, pero dejaban 2.000 consultas por día a una sola cuenta. Son
-# 10 por cuenta y por día, bien debajo del tope global de Gemini (40 y 50): una
-# cuenta no puede gastar el cupo de todos (2026-12-18). La
-# cuenta invitada compartida cuenta por IP (`per_account_quota_key`). El
-# tope global de toda la app está en `app/core/gemini.py`.
+# 20 por cuenta y por día en cada asistente (`ASSISTANT_DAILY_LIMIT_PER_ACCOUNT`),
+# bien debajo del tope global de Gemini (100 y 120): una cuenta no puede gastar
+# el cupo de todos (2026-12-19). La cuenta invitada compartida cuenta por IP
+# (`per_account_quota_key`). El tope global de toda la app está en
+# `app/core/gemini.py`. Se lee al importar: cambiarlo es una variable de entorno.
+_TOPE_DIARIO_MENSAJE = "Llegaste al máximo de consultas por día. Probá más tarde."
 _assistant_query_daily_limit = RateLimiter(
-    max_attempts=10, window_seconds=86_400, name="assistant_query_daily"
+    max_attempts=settings.assistant_daily_limit_per_account,
+    window_seconds=86_400,
+    name="assistant_query_daily",
+    exceeded_message=_TOPE_DIARIO_MENSAJE,
 )
 _worker_query_daily_limit = RateLimiter(
-    max_attempts=10, window_seconds=86_400, name="worker_assistant_query_daily"
+    max_attempts=settings.assistant_daily_limit_per_account,
+    window_seconds=86_400,
+    name="worker_assistant_query_daily",
+    exceeded_message=_TOPE_DIARIO_MENSAJE,
 )
 
 

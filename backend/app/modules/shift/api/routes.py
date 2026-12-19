@@ -103,7 +103,7 @@ ConfirmedEmailDep = Annotated[User, Depends(require_confirmed_email)]
 
 # Por usuario, no por IP (mismo criterio que `_send_message_rate_limit` en
 # chat/api/routes.py): protege contra un doble click/loop del frontend, no
-# es la cuota real de Gemini (250/día, la aplica Google del lado del
+# es la cuota real de Gemini (500/día, la aplica Google del lado del
 # proveedor y se devuelve como GeminiRequestError si se agota).
 _parse_shift_text_rate_limit = RateLimiter(
     max_attempts=15, window_seconds=600, name="parse-shift-text"

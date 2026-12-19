@@ -37,6 +37,30 @@ con APIs cuya clave está atada a una cuenta con tarjeta.
 5. **Generaciones que gastan créditos** (videos, voces, imágenes con IA) se
    piden de a una y con el «sí» de Julieta.
 
+
+### Gemini: modelo y reserva (2026-12-19)
+
+- **Principal:** `gemini-3.5-flash-lite` (`GEMINI_MODEL`, default del código; en Render
+  la variable no existe, así que el cambio de default es lo que migra el modelo). Es el
+  único de la cuenta con cupo para uso real: 500 por día.
+- **Reserva:** `gemini-3.6-flash,gemini-3-flash` (`GEMINI_FALLBACK_MODELS`), 20 por día cada
+  uno. Salva un mal día; no sostiene el uso normal. Los ids están confirmados en AI Studio.
+- **Cuándo pasa a la reserva** (`_call_gemini`, `backend/app/core/gemini.py`): 429 por cupo
+  del **día** (el cuerpo de Google nombra la cuota `PerDay`) o 404 (modelo dado de baja,
+  se loguea error con el modelo). Un 429 sin esa pista (ráfaga por minuto; el principal
+  admite 15) se reintenta en el mismo modelo con la espera corta de siempre y **no pasa a
+  la reserva**: si no cede, se responde «probá en un rato» (un pico de un minuto se comería
+  los 20 pedidos diarios de la reserva). 5xx y timeouts se reintentan en el mismo modelo.
+- **Cuánto dura la marca de «agotado»** (en memoria): cupo diario, hasta la medianoche del
+  Pacífico (cuando Google reinicia el cupo, no la de Argentina); una ráfaga no deja
+  marca; 404, 1 hora. Un pedido que anda limpia la marca. Si todos los
+  modelos están marcados, se responde «probá en un rato» sin llamar a Google.
+- **Por persona:** 20 consultas por día por cuenta en cada asistente
+  (`ASSISTANT_DAILY_LIMIT_PER_ACCOUNT`), con el mensaje «Llegaste al máximo de consultas por
+  día. Probá más tarde.»; la cuenta invitada compartida cuenta por IP. Con 100 y 120
+  llamadas globales por día, hacen falta al menos 5 cuentas para agotar una función.
+- El tope propio cuenta pedidos de la app, no los de la reserva: la reserva tiene cupo propio.
+
 ## Inventario (al 2026-11-22; actualizado el 2026-12-17)
 
 «Verificado» = mirado con las herramientas de la sesión. «A verificar» =
@@ -55,7 +79,7 @@ tabla van las notas de Render.
 | Neon | Base de datos | Gratis (verificado: proyecto `staffya-us-east`, máximo 0,25 CU, 1 GB por rama) | Se suspende el cómputo hasta el mes siguiente; el plan gratis no cobra | Autoescala tope 0,25 CU | No cargar tarjeta ni subir de plan sin ADR |
 | Render | Backend y scheduler | **Hoy Free** (verificado el 2026-12-17: workspace en plan Hobby, sin tarjeta, USD 0 facturado; `staffya-backend` en Free, 1 instancia, sin escalado automático). Pasa a Starter, USD 7/mes (decidido), el 2026-12-31 | En Free no cobra: al agotar las 750 horas gratis del mes **suspende todos los servicios gratis del workspace** hasta el mes siguiente (nota 1). En Starter, instancia de precio fijo más los extras de la nota 2 | Sin tarjeta, no puede cobrar | El 2026-12-31, al cargar la tarjeta: «spend limit» de compilaciones en USD 0, una sola instancia, sin escalado automático (nota 2) |
 | Vercel | Nada desde el 2026-10-19: el frontend corre en Cloudflare ([DEPLOY.md](../reference/DEPLOY.md)) | Retirado. El proyecto `staffing-gastro` sigue existiendo, sin cambios desde ese día (verificado el 2026-12-17 con las herramientas de la sesión); el plan del equipo no se pudo ver (se espera Hobby) | Hobby no cobra: pausa | Sin uso | A verificar que el equipo esté en Hobby y sin tarjeta |
-| Gemini (Google) | Describí el turno, asistentes, soporte | Nivel gratuito (verificado el 2026-12-17: las dos claves que lista AI Studio están en el nivel gratuito, en proyectos sin facturación configurada) | Sin facturación, rechaza llamadas; **sólo podría cobrar si alguien activa la facturación en uno de esos proyectos** | Topes diarios: 100, 40, 50 y 10 llamadas (suman 200, debajo de las 250/día del nivel gratuito; bajados el 2026-12-18, antes sumaban 1000) | No activar la facturación en esos proyectos sin ADR |
+| Gemini (Google) | Describí el turno, asistentes, soporte | Nivel gratuito (verificado el 2026-12-17: las dos claves que lista AI Studio están en el nivel gratuito, en proyectos sin facturación configurada). Cupo por modelo, verificado el 2026-12-19 en AI Studio: `gemini-3.5-flash-lite` 15 pedidos/min, 250K tokens/min, 500/día; `gemini-3.6-flash` y `gemini-3-flash` 5/min, 250K, 20/día cada uno. `gemini-3.5-flash` (el default anterior) no figura en esa tabla | Sin facturación, rechaza llamadas; **sólo podría cobrar si alguien activa la facturación en uno de esos proyectos** | Topes diarios por función: `parse_text` 200, `asistente` 100, `trabajador` 120, `soporte` 30 (suman 450, debajo de las 500/día del modelo principal); 20 consultas por día por cuenta en cada asistente; reserva si el principal se agota (ver «Gemini: modelo y reserva») | No activar la facturación en esos proyectos sin ADR |
 | Cloudinary | DNI, selfies y CV | Free (verificado el 2026-12-17: sin tarjeta ni datos de facturación; 0,8 % del cupo del mes usado) | El plan gratis corta las subidas | Los documentos se borran tras decidir (ADR-0021) | — |
 | Resend | Mails | Gratis (verificado el 2026-12-18 con las herramientas de la sesión: 100 mails por día, día UTC, y 3.000 por mes; 1 dominio) | Rechaza envíos sin avisar; no cobra | **Tope propio por día y por prioridad** (`EMAIL_DAILY_LIMIT_*`: 50 para lo que no frena a nadie, 75 para lo que la persona espera, 95 para recuperar la contraseña), con la cuenta en la base y aviso por mail a la admin al empezar a recortar y al agotarse (`notification/infrastructure/email_quota.py`) | Con más de unas 75 altas por mail en un día, el mail de confirmación no sale hasta el día siguiente: ahí se decide el plan pago |
 | Sentry | Errores y el monitor de `/health/db` | Developer, gratis (verificado el 2026-12-17: presupuesto pay-as-you-go en USD 0, sin medio de pago). Incluye 1 monitor de uptime, ya en uso | Descarta eventos | Muestreo de trazas 0,1; pay-as-you-go en USD 0 | **Cuidado:** la pantalla de cambio de plan trae precargado un tope extra de USD 300 por mes; no confirmarla sin bajarlo a 0 |

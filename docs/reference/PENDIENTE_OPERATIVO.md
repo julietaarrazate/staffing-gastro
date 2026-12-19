@@ -180,8 +180,10 @@ toda vista previa y el sitemap apuntaban ahí.
    45000" y se precargan puesto/horario/pago (nunca publica nada solo, el
    comercio revisa y confirma cada paso). Se saca de
    [aistudio.google.com](https://aistudio.google.com) → "Get API key"
-   (cuenta de Google, plan free — alcanza de sobra: 250 requests/día con
-   `gemini-3.5-flash`, la versión GA estable fijada en `core/gemini.py`
+   (cuenta de Google, plan free — alcanza para la beta: 500 requests/día con
+   `gemini-3.5-flash-lite` y reserva de 20/día en `gemini-3.6-flash` y
+   `gemini-3-flash`, verificado el 2026-12-19; ver ADR-0030; el default
+   está fijado en `core/config.py`
    — `gemini-2.5-flash` dejó de estar disponible para cuentas nuevas, ver
    `docs/historial/ARCHIVO-…` 2026-08-11; **no** se usa el alias `-latest` a
    propósito, Google documenta que puede hot-swapear a un preview/

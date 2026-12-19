@@ -20,6 +20,39 @@ from app.core.tz import _DIAS, ARG_TZ
 
 FECHAS_DICHAS = ["ninguna", "hoy", "otra"]
 
+# Qué día nombró el texto, como referencia de forma fija. La fecha la calcula
+# el servidor (`dia_de_referencia`), no el modelo: un modelo chico se corre un
+# día al deducir "el jueves" (juego de casos del 2026-12-19).
+DIAS_DICHOS = [
+    "ninguno",
+    "hoy",
+    "mañana",
+    "pasado_mañana",
+    "lunes",
+    "martes",
+    "miércoles",
+    "jueves",
+    "viernes",
+    "sábado",
+    "domingo",
+    "fecha",
+]
+
+
+def dia_de_referencia(ref: object, hoy: date) -> date | None:
+    """"jueves" -> el próximo jueves (hoy incluido); "mañana" -> mañana. Nada
+    si el texto no nombró el día o dio una fecha suelta ("el 31"), que queda
+    como la puso el modelo."""
+    if ref == "hoy":
+        return hoy
+    if ref == "mañana":
+        return hoy + timedelta(days=1)
+    if ref == "pasado_mañana":
+        return hoy + timedelta(days=2)
+    if ref in _DIAS:
+        return hoy + timedelta(days=(_DIAS.index(ref) - hoy.weekday()) % 7)
+    return None
+
 # Antes de esta hora, una hora ambigua ("a las 6") casi nunca es de la mañana
 # en gastronomía: se toma la de la tarde/noche.
 _PRIMERA_HORA_DE_LA_MANANA = 7
@@ -50,6 +83,8 @@ class PistasDeHorario:
     # El fin no se dijo: sale de inicio + duración.
     fin_calculado: bool = False
     duracion_horas: float | None = None
+    # El día tal como se nombró ("jueves", "mañana"); ver `DIAS_DICHOS`.
+    dia_dicho: str | None = None
 
 
 @dataclass(frozen=True)
@@ -80,6 +115,7 @@ def pistas_desde(data: dict) -> PistasDeHorario:
         fecha_dicha=fecha,
         fin_calculado=data.get("fin_calculado") is True,
         duracion_horas=duracion,
+        dia_dicho=dia if (dia := data.get("dia_dicho")) in DIAS_DICHOS else None,
     )
 
 
@@ -112,6 +148,39 @@ def horas_en_palabras(horas: float) -> str:
     if horas == int(horas):
         return f"{int(horas)} hora" + ("" if int(horas) == 1 else "s")
     return f"{horas:.1f}".replace(".", ",") + " horas"
+
+
+def _corregir_dia(
+    start: datetime, pistas: PistasDeHorario, ahora: datetime
+) -> tuple[timedelta, str] | None:
+    """Cuánto hay que correr el inicio para que caiga en el día que el texto
+    nombró, y la nota que lo cuenta. Nada si no hay que tocarlo.
+
+    Es deliberadamente conservador: sólo corrige con un día de la semana,
+    "mañana" o "pasado mañana" (nunca "hoy" ni una fecha suelta), sólo si el
+    modelo también declaró que el texto nombraba un día, y deja lo que puso
+    el modelo cuando ya era razonable: una fecha futura con ese mismo nombre
+    de día, o la madrugada siguiente a la noche del día nombrado ("el
+    viernes a la 1" = la 01:00 del sábado)."""
+    ref = pistas.dia_dicho
+    if ref in (None, "ninguno", "hoy", "fecha") or pistas.fecha_dicha in ("ninguna", "hoy"):
+        return None
+    hoy = ahora.date()
+    dia = dia_de_referencia(ref, hoy)
+    if dia is None or dia == start.date():
+        return None
+    es_dia_de_semana = ref in _DIAS
+    if es_dia_de_semana and start > ahora and start.date().weekday() == dia.weekday():
+        return None
+    if start.hour < _PRIMERA_HORA_DE_LA_MANANA and start.date() == dia + timedelta(days=1):
+        return None
+    if es_dia_de_semana and dia == hoy:
+        # Hoy ya tiene ese nombre: si la hora pasó, es el de la semana que viene.
+        if datetime.combine(dia, start.timetz().replace(tzinfo=None), tzinfo=ARG_TZ) <= ahora:
+            dia += timedelta(days=7)
+            if dia == start.date():
+                return None
+    return dia - start.date(), f"Entendí {dia_en_palabras(dia, hoy)}"
 
 
 def resolver_horario(
@@ -147,7 +216,18 @@ def resolver_horario(
     if start is None:
         return HorarioResuelto(start_at=None, end_at=end.isoformat() if end else None)
 
-    notas: list[str] = []
+    # El día que el texto nombró lo calcula el servidor: si el modelo puso
+    # otro, se corrige el día y se conserva la hora (el fin se mueve igual).
+    nota_de_correccion = _corregir_dia(start, pistas, ahora)
+    if nota_de_correccion is not None:
+        corrimiento, nota_del_dia_corregido = nota_de_correccion
+        start += corrimiento
+        if end is not None:
+            end += corrimiento
+    else:
+        nota_del_dia_corregido = None
+
+    notas: list[str] = [nota_del_dia_corregido] if nota_del_dia_corregido else []
     original = start
     nota_de_dia: str | None = None
     aviso_pasado: str | None = None

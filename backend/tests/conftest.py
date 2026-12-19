@@ -33,6 +33,9 @@ settings.rate_limit_enabled = False
 # (test_gemini_cuota_diaria.py).
 for _budget in DAILY_BUDGETS:
     setattr(settings, f"gemini_daily_limit_{_budget}", 0)
+# Sin modelos de reserva por defecto en tests: la cadena se prueba aparte
+# (test_gemini_cadena_modelos.py).
+settings.gemini_fallback_models = ""
 
 # PIN del acceso invitado sólo para tests (en producción es la env var
 # `GUEST_ACCESS_PIN`; sin ella el acceso invitado está apagado).

@@ -1112,3 +1112,98 @@ async def test_evento_con_horario_propio_de_un_rol_se_publica_con_ese_horario(cl
     r = await client.post("/api/v1/shifts/events", headers=employer, json=evento)
     assert r.status_code in (400, 422), r.text
     assert await _cuantos_turnos(client, employer) == antes
+
+
+# --- El día lo calcula el servidor (2026-12-19) ------------------------------
+
+
+def test_el_dia_nombrado_corrige_el_que_puso_el_modelo():
+    """«El jueves de 20 a 00»: el modelo se corrió un día; se corrige el día y
+    se conservan las horas, con el fin al día siguiente."""
+    from datetime import datetime
+
+    from app.core.gemini_horarios import PistasDeHorario, resolver_horario
+    from app.core.tz import ARG_TZ
+
+    ahora = datetime(2026, 12, 19, 15, 0, tzinfo=ARG_TZ)  # sábado
+    r = resolver_horario(
+        "2026-12-23T20:00:00-03:00",
+        "2026-12-24T00:00:00-03:00",
+        PistasDeHorario(hora_ambigua=False, fecha_dicha="otra", dia_dicho="jueves"),
+        ahora,
+    )
+    assert r.start_at == "2026-12-24T20:00:00-03:00"
+    assert r.end_at == "2026-12-25T00:00:00-03:00"
+
+
+def test_sin_dia_nombrado_o_con_fecha_suelta_no_se_toca_el_dia():
+    from datetime import datetime
+
+    from app.core.gemini_horarios import PistasDeHorario, dia_de_referencia, resolver_horario
+    from app.core.tz import ARG_TZ
+
+    ahora = datetime(2026, 12, 19, 15, 0, tzinfo=ARG_TZ)
+    for dia in (None, "ninguno", "fecha", "cualquiera"):
+        r = resolver_horario(
+            "2026-12-31T21:00:00-03:00",
+            "2027-01-01T05:00:00-03:00",
+            PistasDeHorario(hora_ambigua=False, fecha_dicha="otra", dia_dicho=dia),
+            ahora,
+        )
+        assert r.start_at == "2026-12-31T21:00:00-03:00"
+        assert r.end_at == "2027-01-01T05:00:00-03:00"
+    assert dia_de_referencia("mañana", ahora.date()).isoformat() == "2026-12-20"
+    assert dia_de_referencia("sábado", ahora.date()).isoformat() == "2026-12-19"
+    assert dia_de_referencia("viernes", ahora.date()).isoformat() == "2026-12-25"
+
+
+def _resuelto(start, end, ahora, **pistas):
+    from app.core.gemini_horarios import PistasDeHorario, resolver_horario
+
+    return resolver_horario(start, end, PistasDeHorario(**pistas), ahora)
+
+
+def test_la_correccion_del_dia_no_pisa_lo_que_el_modelo_puso_bien():
+    from datetime import datetime
+
+    from app.core.tz import ARG_TZ
+
+    sabado = datetime(2026, 12, 19, 15, 0, tzinfo=ARG_TZ)
+    jueves_noche = datetime(2026, 12, 24, 23, 30, tzinfo=ARG_TZ)
+    claro = {"hora_ambigua": False, "fecha_dicha": "otra"}
+
+    # Jueves a las 23:30, «el jueves a las 20»: es el de la semana que viene.
+    r = _resuelto("2026-12-31T20:00:00-03:00", None, jueves_noche, dia_dicho="jueves", **claro)
+    assert r.start_at == "2026-12-31T20:00:00-03:00"
+    # Si el modelo puso hoy, queda como antes del cambio: con el aviso.
+    r = _resuelto("2026-12-24T20:00:00-03:00", None, jueves_noche, dia_dicho="jueves", **claro)
+    assert r.start_at == "2026-12-24T20:00:00-03:00"
+    assert any("ya pasó" in nota for nota in r.assumptions)
+    # «El viernes a la 1 de la mañana» = la madrugada que sigue al viernes.
+    r = _resuelto("2026-12-26T01:00:00-03:00", None, sabado, dia_dicho="viernes", **claro)
+    assert r.start_at == "2026-12-26T01:00:00-03:00"
+    # El modelo se contradice: no se toca el día.
+    r = _resuelto("2026-12-26T21:00:00-03:00", None, sabado, dia_dicho="hoy", **claro)
+    assert r.start_at == "2026-12-26T21:00:00-03:00"
+    r = _resuelto(
+        "2026-12-20T21:00:00-03:00", None, sabado,
+        dia_dicho="jueves", hora_ambigua=False, fecha_dicha="ninguna",
+    )
+    assert r.start_at == "2026-12-20T21:00:00-03:00"
+    # «El 31» declarado como fecha queda como vino.
+    r = _resuelto("2026-12-31T21:00:00-03:00", None, sabado, dia_dicho="fecha", **claro)
+    assert r.start_at == "2026-12-31T21:00:00-03:00"
+
+
+def test_cuando_se_corrige_el_dia_queda_una_nota():
+    from datetime import datetime
+
+    from app.core.tz import ARG_TZ
+
+    sabado = datetime(2026, 12, 19, 15, 0, tzinfo=ARG_TZ)
+    r = _resuelto(
+        "2026-12-23T20:00:00-03:00", "2026-12-24T00:00:00-03:00", sabado,
+        dia_dicho="jueves", hora_ambigua=False, fecha_dicha="otra",
+    )
+    assert r.start_at == "2026-12-24T20:00:00-03:00"
+    assert "Entendí el jueves 24/12" in r.assumptions
