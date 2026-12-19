@@ -160,6 +160,7 @@ for (const tema of ["light", "dark"] as const) {
     // El error de siempre no aparece además del aviso.
     await expect(page.getByText("No se pudo enviar tu postulación")).toHaveCount(0);
     if (process.env.CAPTURAS_MAIL) {
+      await page.waitForTimeout(700); // que termine de entrar el diálogo
       await page.screenshot({ path: `${process.env.CAPTURAS_MAIL}/aviso-${tema}.png` });
     }
 

@@ -112,12 +112,12 @@ function Banda({ user }: { user: User }) {
           {user.email_confirmation_required ? (
             <>
               <strong>Confirmá tu email para {accionFrenada(user)}.</strong> Te mandamos un mail a{" "}
-              <span className="break-all">{user.email}</span>.
+              <span className="break-words">{user.email}</span>.
             </>
           ) : (
             <>
               <strong>Falta confirmar tu email.</strong> Pedí el mail para{" "}
-              <span className="break-all">{user.email}</span> y tocá el enlace.
+              <span className="break-words">{user.email}</span> y tocá el enlace.
             </>
           )}
         </p>
@@ -146,7 +146,7 @@ function AvisoFrenado({ user, onClose }: { user: User; onClose: () => void }) {
     <div data-testid="aviso-email-sin-confirmar">
       <p className="text-sm text-ink-soft">
         Para {accionFrenada(user)} primero tenés que confirmar tu email. Te mandamos un mail a{" "}
-        <strong className="break-all text-ink">{user.email}</strong> con el enlace.
+        <strong className="break-words text-ink">{user.email}</strong> con el enlace.
       </p>
       {pedido && (
         <p data-testid="aviso-email-pedido" className="mt-3 text-sm font-medium text-ink">
