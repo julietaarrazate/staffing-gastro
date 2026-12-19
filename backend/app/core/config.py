@@ -6,6 +6,7 @@ Esta es la única fuente de verdad para la configuración del backend.
 
 import logging
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -305,6 +306,27 @@ class Settings(BaseSettings):
     # cuenta no puede gastar el cupo de todos. La cuenta invitada compartida
     # cuenta por IP. Mínimo 1.
     assistant_daily_limit_per_account: int = 20
+
+    # --- Claude como alternativa a Gemini: preparado y APAGADO (ADR-0045) ---
+    # `ai_provider` elige quién contesta los cuatro usos de IA. Queda en
+    # "gemini"; "claude" manda los mismos pedidos a la API de Anthropic
+    # (`app/core/claude_alt.py`), con los mismos topes diarios de arriba. Es
+    # un servicio PAGO: no se prende sin el «sí» de Julieta y sin tope de gasto
+    # en la consola de Anthropic (ADR-0030).
+    ai_provider: Literal["gemini", "claude"] = "gemini"
+
+    @field_validator("ai_provider", mode="before")
+    @classmethod
+    def _proveedor_de_ia(cls, valor: object) -> str:
+        """Sólo "claude" bien escrito prende Claude. Vacío, con mayúsculas o
+        mal escrito no tira abajo el arranque: queda Gemini, que es gratis."""
+        return "claude" if str(valor or "").strip().lower() == "claude" else "gemini"
+
+    anthropic_api_key: str = ""
+    anthropic_model: str = "claude-opus-5-5"
+    # Cuánto razona antes de contestar: "low" alcanza para sacar campos de un
+    # texto y es lo más rápido y barato. Vacío = el valor por defecto del modelo.
+    anthropic_effort: str = "low"
 
     # --- Avisos de cupo (ADR-0030) ---
     # `notification/infrastructure/quota_watch.py` le avisa por mail a la
