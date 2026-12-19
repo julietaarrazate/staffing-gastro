@@ -1,0 +1,76 @@
+# Medir el asistente: corre el juego de casos de
+# `backend/scripts/eval_asistente.py` contra Gemini REAL, con la clave guardada
+# como secreto del repositorio (`GEMINI_API_KEY`). Sirve para comparar modelos
+# o prompts antes de llevarlos a producción (ADR-0030, 2026-12-19).
+#
+# SÓLO A MANO (`workflow_dispatch`): nunca corre en un PR ni en una subida,
+# porque cada caso gasta un pedido del cupo gratis del día, el mismo que usa
+# la app. Lo lanza una persona (o una sesión con su «sí») eligiendo la rama.
+#
+# El registro es público mientras el repo lo sea: muestra las frases de prueba
+# y qué campos acertó el modelo. No hay datos de personas; GitHub tapa la clave.
+name: Medir el asistente
+
+on:
+  workflow_dispatch:
+    inputs:
+      modelo:
+        description: "Modelo de Gemini a medir (vacío = el default del código de la rama)"
+        required: false
+        default: ""
+      max:
+        description: "Casos por corrida (tope 40)"
+        required: false
+        default: "40"
+      desde:
+        description: "Saltear los primeros N casos"
+        required: false
+        default: "0"
+      tipo:
+        description: "Sólo un tipo: turno, comercio o trabajador (vacío = todos)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: medir-asistente
+  cancel-in-progress: false
+
+jobs:
+  medir:
+    name: Juego de casos del asistente
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+      - name: Correr los casos
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          # Sin reserva: se mide el modelo pedido, no el que lo reemplaza
+          # cuando se queda sin cupo.
+          GEMINI_FALLBACK_MODELS: ""
+          MODELO: ${{ inputs.modelo }}
+          MAX: ${{ inputs.max }}
+          DESDE: ${{ inputs.desde }}
+          TIPO: ${{ inputs.tipo }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "Falta el secreto GEMINI_API_KEY del repositorio." >&2
+            exit 1
+          fi
+          if [ -n "$MODELO" ]; then export GEMINI_MODEL="$MODELO"; fi
+          args=(--max "$MAX" --desde "$DESDE")
+          if [ -n "$TIPO" ]; then args+=(--tipo "$TIPO"); fi
+          python -m scripts.eval_asistente "${args[@]}"
