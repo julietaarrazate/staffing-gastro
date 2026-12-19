@@ -170,8 +170,9 @@ que decidir vos; false si el texto la dejaba clara.
   · `duracion_horas`: la duración en horas si el texto la dice ("son 6 horas" -> 6). Null si no.
   · `dia_dicho`: el día del turno TAL COMO LO NOMBRA el texto, sin calcular nada: "hoy" (hoy, \
 esta noche), "mañana", "pasado_mañana", o el día de la semana ("el jueves", "este viernes" -> \
-"jueves", "viernes"); "fecha" si da un número de día o una fecha ("el 31", "24/12"); "ninguno" \
-si no nombra el día."""
+"jueves", "viernes"); "fecha" si da un número de día o una fecha ("el 31", "24/12") o si dice \
+"que viene", "próximo" o "de la semana que viene" ("el sábado que viene": resolvelo vos con el \
+calendario y declará "fecha"); "ninguno" si no nombra el día."""
 
 _PISTAS_DE_HORARIO_SCHEMA = {
     "hora_inicio_dicha": {"type": "INTEGER", "nullable": True},
@@ -1197,6 +1198,7 @@ async def interpret_assistant_query(
                     hora_dicha=de_la_hora.hora_dicha,
                     hora_ambigua=de_la_hora.hora_ambigua,
                     fecha_dicha=pistas.fecha_dicha,
+                    dia_dicho=pistas.dia_dicho,
                 ),
                 ahora,
             )
