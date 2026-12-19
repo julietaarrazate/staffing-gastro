@@ -72,3 +72,10 @@ exigía otro conjunto sólo para ese paso y arriesgaba pasar el 100 %. Quien
 confirmó un turno y después lo dejó por otro motivo (el comercio lo
 desasignó) no figura. La actividad de un trabajador asignado usa la primera
 asignación del turno, no la última.
+
+## Vencimiento conocido precargado (mismo PR)
+
+Pedido: Julieta («lo que sea más simple para quien administre»). La migración `0075` carga en
+`service_expirations` el paso de Render a Starter (31/12/2026) si la admin no lo cargó ya, para
+que el mail de 30 y de 7 días antes salga sin tipear nada. El dominio y los cobros se siguen
+cargando desde `/admin/servicios`, porque sus fechas no están en el repo.
