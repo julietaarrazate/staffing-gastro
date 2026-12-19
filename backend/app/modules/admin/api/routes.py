@@ -11,11 +11,14 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
+from app.core.config import settings
 from app.core.log_privacy import mask_email
+from app.core.tz import hoy_art
 from app.modules.admin.api.dependencies import (
     anotar_sin_frenar,
     get_admin_action_log,
     get_admin_service,
+    get_servicios_service,
     get_user_names,
 )
 from app.modules.admin.api.schemas import (
@@ -32,10 +35,13 @@ from app.modules.admin.api.schemas import (
     PeriodMetricsResponse,
     PlatformStatsResponse,
     RenameUserRequest,
+    ServiciosResponse,
     SuspensionPreviewResponse,
     SubscriptionStatsResponse,
     TestAccountResponse,
     TodayCountsResponse,
+    VencimientoRequest,
+    VencimientoResponse,
     WeeklyMetricsResponse,
 )
 from app.modules.admin.application.exceptions import (
@@ -51,6 +57,13 @@ from app.modules.admin.application.periods import MAX_WEEKS, METRICS_PERIODS
 from app.modules.admin.application import ports as registro
 from app.modules.admin.application.ports import AdminActionLog
 from app.modules.admin.application.services import AdminService
+from app.modules.admin.application.servicios import (
+    DemasiadosVencimientosError,
+    ResumenServicios,
+    ServiciosService,
+    VencimientoNoEncontradoError,
+    VencimientoVista,
+)
 from app.modules.identity.api.dependencies import require_roles
 from app.modules.identity.domain.entities import User
 from app.modules.identity.domain.value_objects import UserRole, UserStatus
@@ -527,3 +540,155 @@ async def list_admin_actions(
         )
         for a in actions
     ]
+
+
+# --- Servicios: uso, cupo y vencimientos (ADR-0030) -------------------------
+
+ServiciosDep = Annotated[ServiciosService, Depends(get_servicios_service)]
+
+_VENCIMIENTO_404 = HTTPException(
+    status_code=status.HTTP_404_NOT_FOUND, detail="Vencimiento no encontrado"
+)
+
+
+def _vencimiento(vista: VencimientoVista) -> VencimientoResponse:
+    v = vista.vencimiento
+    return VencimientoResponse(
+        id=v.id,
+        servicio=v.servicio,
+        concepto=v.concepto,
+        vence=v.vence,
+        nota=v.nota,
+        dias=vista.dias,
+        semaforo=vista.semaforo,
+    )
+
+
+def _servicios(resumen: ResumenServicios) -> ServiciosResponse:
+    return ServiciosResponse(
+        aviso_porcentaje=settings.quota_alert_percent,
+        critico_porcentaje=max(
+            settings.quota_alert_percent_critical, settings.quota_alert_percent
+        ),
+        servicios=[
+            {
+                "clave": s.servicio.clave,
+                "nombre": s.servicio.nombre,
+                "para_que": s.servicio.para_que,
+                "plan": s.servicio.plan,
+                "panel_url": s.servicio.panel_url,
+                "medido": s.servicio.medido,
+                "que_mirar": s.servicio.que_mirar,
+                "semaforo": s.semaforo,
+                "mediciones": [
+                    {
+                        "nombre": m.nombre,
+                        "porcentaje": round(m.porcentaje, 1),
+                        "detalle": m.detalle,
+                        "al_tope": m.al_tope,
+                        "semaforo": m.semaforo,
+                    }
+                    for m in s.mediciones
+                ],
+            }
+            for s in resumen.servicios
+        ],
+        vencimientos=[_vencimiento(v) for v in resumen.vencimientos],
+    )
+
+
+@router.get(
+    "/servicios",
+    response_model=ServiciosResponse,
+    summary="Uso y cupo de cada servicio externo, y lo que vence",
+)
+async def get_servicios(_: AdminDep, service: ServiciosDep):
+    return _servicios(await service.resumen(hoy_art()))
+
+
+@router.post(
+    "/servicios/vencimientos",
+    response_model=VencimientoResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Cargar un vencimiento",
+)
+async def add_vencimiento(
+    payload: VencimientoRequest, admin: AdminDep, service: ServiciosDep, audit: AuditDep
+):
+    try:
+        vista = await service.cargar(
+            servicio=payload.servicio,
+            concepto=payload.concepto,
+            vence=payload.vence,
+            nota=payload.nota,
+            hoy=hoy_art(),
+        )
+    except DemasiadosVencimientosError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Ya hay muchos vencimientos cargados. Borrá los que ya pasaron.",
+        ) from exc
+    await anotar_sin_frenar(
+        audit,
+        admin.id,
+        registro.ACTION_ADD_EXPIRATION,
+        registro.TARGET_EXPIRATION,
+        vista.vencimiento.id,
+        f"{payload.servicio}: {payload.concepto}",
+    )
+    return _vencimiento(vista)
+
+
+@router.put(
+    "/servicios/vencimientos/{vencimiento_id}",
+    response_model=VencimientoResponse,
+    summary="Corregir un vencimiento",
+)
+async def edit_vencimiento(
+    vencimiento_id: UUID,
+    payload: VencimientoRequest,
+    admin: AdminDep,
+    service: ServiciosDep,
+    audit: AuditDep,
+):
+    try:
+        vista = await service.editar(
+            vencimiento_id,
+            servicio=payload.servicio,
+            concepto=payload.concepto,
+            vence=payload.vence,
+            nota=payload.nota,
+            hoy=hoy_art(),
+        )
+    except VencimientoNoEncontradoError as exc:
+        raise _VENCIMIENTO_404 from exc
+    await anotar_sin_frenar(
+        audit,
+        admin.id,
+        registro.ACTION_EDIT_EXPIRATION,
+        registro.TARGET_EXPIRATION,
+        vencimiento_id,
+        f"{payload.servicio}: {payload.concepto}",
+    )
+    return _vencimiento(vista)
+
+
+@router.delete(
+    "/servicios/vencimientos/{vencimiento_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Borrar un vencimiento",
+)
+async def delete_vencimiento(
+    vencimiento_id: UUID, admin: AdminDep, service: ServiciosDep, audit: AuditDep
+):
+    try:
+        await service.borrar(vencimiento_id)
+    except VencimientoNoEncontradoError as exc:
+        raise _VENCIMIENTO_404 from exc
+    await anotar_sin_frenar(
+        audit,
+        admin.id,
+        registro.ACTION_DELETE_EXPIRATION,
+        registro.TARGET_EXPIRATION,
+        vencimiento_id,
+    )

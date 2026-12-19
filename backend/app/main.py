@@ -48,6 +48,7 @@ from app.modules.notification.infrastructure.device_sweep_job import run_device_
 from app.modules.identity.infrastructure.confirmation_followup_job import (
     run_confirmation_follow_ups,
 )
+from app.modules.admin.infrastructure.expiration_notice import run_expiration_notices
 from app.modules.notification.infrastructure.quota_watch import run_quota_watch
 from app.modules.notification.infrastructure.push_tasks import shutdown_pending_pushes
 from app.modules.review.api.routes import router as review_router
@@ -105,6 +106,9 @@ async def lifespan(_: FastAPI):
             run_evidence_file_cleanup,
             run_identity_queue_digest,
             run_quota_watch,
+            # Mail 30 y 7 días antes de cada vencimiento cargado en
+            # `/admin/servicios` (una vez por día).
+            run_expiration_notices,
             # Seguimiento de la confirmación del email: reintento de la que
             # no salió y recordatorios a los 3 y 7 días (una vez por día).
             run_confirmation_follow_ups,

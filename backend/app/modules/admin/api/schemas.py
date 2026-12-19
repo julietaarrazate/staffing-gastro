@@ -1,6 +1,6 @@
 """Esquemas HTTP (Pydantic) del módulo de administración."""
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID
@@ -401,3 +401,64 @@ class AdminActionResponse(BaseModel):
     target_id: UUID
     target_name: str | None
     reason: str | None
+
+
+class MedicionResponse(BaseModel):
+    nombre: str
+    porcentaje: float
+    detalle: str
+    al_tope: str
+    semaforo: str
+
+
+class ServicioResponse(BaseModel):
+    """Un servicio externo en `/admin/servicios`. `semaforo`: `verde`,
+    `amarillo`, `rojo`, `sin_dato` (se mide pero ahora no hay lectura) o
+    `a_mano` (se mira en su panel)."""
+
+    clave: str
+    nombre: str
+    para_que: str
+    plan: str
+    panel_url: str
+    medido: bool
+    que_mirar: str
+    semaforo: str
+    mediciones: list[MedicionResponse]
+
+
+class VencimientoResponse(BaseModel):
+    id: UUID
+    servicio: str
+    concepto: str
+    vence: date
+    nota: str | None
+    dias: int
+    semaforo: str
+
+
+class ServiciosResponse(BaseModel):
+    aviso_porcentaje: int
+    critico_porcentaje: int
+    servicios: list[ServicioResponse]
+    vencimientos: list[VencimientoResponse]
+
+
+class VencimientoRequest(BaseModel):
+    servicio: str = Field(min_length=1, max_length=60)
+    concepto: str = Field(min_length=1, max_length=120)
+    vence: date
+    nota: str | None = Field(default=None, max_length=300)
+
+    @field_validator("servicio", "concepto", "nota", mode="before")
+    @classmethod
+    def _sin_espacios(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("vence")
+    @classmethod
+    def _fecha_razonable(cls, value: date) -> date:
+        # Un año mal tipeado (2206) dejaría la fila en verde para siempre.
+        if not 2020 <= value.year <= 2100:
+            raise ValueError("Revisá el año de la fecha")
+        return value

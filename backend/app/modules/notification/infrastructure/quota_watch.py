@@ -32,7 +32,7 @@ from datetime import UTC, date, datetime, timedelta
 from html import escape
 
 import httpx
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -42,7 +42,10 @@ from app.core.database import AsyncSessionLocal
 from app.core.tz import now_art
 from app.modules.notification.api.dependencies import get_email_sender
 from app.modules.notification.domain.email_sender import EmailPriority, EmailSender
-from app.modules.notification.infrastructure.models import DailyNoticeModel
+from app.modules.notification.infrastructure.models import (
+    DailyNoticeModel,
+    EmailDailyUsageModel,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -74,8 +77,9 @@ _ya_avisado: set[tuple[str, date]] = set()
 
 def reset_quota_watch() -> None:
     """Para las pruebas."""
-    global _next_external
+    global _next_external, _panel_externas
     _next_external = None
+    _panel_externas = None
     _externas.clear()
     _ultimas.clear()
     _ya_avisado.clear()
@@ -190,6 +194,90 @@ async def leer_neon_computo(ahora: datetime) -> Lectura | None:
         periodo=periodo,
         al_tope="la base se suspende y la app deja de andar hasta el mes que viene; no cobra",
     )
+
+
+def leer_mails(sessions: async_sessionmaker[AsyncSession]) -> Lector:
+    """Los mails de hoy contra el tope propio más alto (el de lo urgente).
+    Sólo para el panel: el aviso de los mails lo da `email_quota.py`."""
+
+    async def leer(ahora: datetime) -> Lectura | None:
+        tope = settings.email_daily_limit_urgente
+        if tope <= 0:
+            return None
+        hoy_utc = ahora.astimezone(UTC).date()
+        async with sessions() as session:
+            enviados = await session.scalar(
+                select(EmailDailyUsageModel.sent).where(EmailDailyUsageModel.day == hoy_utc)
+            )
+        return Lectura(
+            servicio="resend",
+            nombre="Mails de hoy",
+            porcentaje=100 * int(enviados or 0) / tope,
+            detalle=f"{int(enviados or 0)} de {tope} mails de hoy (tope propio)",
+            periodo=hoy_utc,
+            al_tope="dejan de salir los mails hasta mañana, primero los menos urgentes; no cobra",
+        )
+
+    return leer
+
+
+# --- Panel ---------------------------------------------------------------
+
+
+async def leer_gemini_para_panel(ahora: datetime) -> Lectura | None:
+    """Como `leer_gemini`, pero sin llamadas hoy muestra 0 en vez de nada."""
+    lectura = await leer_gemini(ahora)
+    if lectura is not None:
+        return lectura
+    if not any(
+        getattr(settings, f"gemini_daily_limit_{funcion}", 0) > 0
+        for funcion in gemini.DAILY_BUDGETS
+    ):
+        return None
+    return Lectura(
+        servicio="gemini",
+        nombre="Gemini (asistente y «describí el turno»)",
+        porcentaje=0.0,
+        detalle="sin llamadas hoy (la cuenta vuelve a cero si el backend se reinicia)",
+        periodo=ahora.date(),
+        al_tope="esa función deja de contestar hasta mañana; no cobra",
+    )
+
+
+PANEL_EVERY = timedelta(minutes=10)
+_panel_externas: tuple[datetime, list[Lectura]] | None = None
+
+
+async def lecturas_para_panel(
+    *,
+    sessions: async_sessionmaker[AsyncSession] | None = None,
+    now: datetime | None = None,
+    externos: Sequence[Lector] | None = None,
+) -> list[Lectura]:
+    """El uso de ahora de cada servicio, para `/admin/servicios`. No avisa ni
+    marca nada. Lo que sale a la red (Cloudinary, Neon) se guarda 10 minutos:
+    recargar la pantalla no gasta pedidos de sus APIs. Gemini y los mails se
+    leen cada vez."""
+    global _panel_externas
+    ahora = now or now_art()
+    fabrica = sessions or AsyncSessionLocal
+    if externos is None:
+        externos = (leer_cloudinary, leer_neon_espacio(fabrica), leer_neon_computo)
+    if _panel_externas is None or ahora >= _panel_externas[0] + PANEL_EVERY:
+        _panel_externas = (
+            ahora,
+            [
+                lectura
+                for lector in externos
+                if (lectura := await _leer(lector, ahora)) is not None
+            ],
+        )
+    frecuentes = [
+        lectura
+        for lector in (leer_gemini_para_panel, leer_mails(fabrica))
+        if (lectura := await _leer(lector, ahora)) is not None
+    ]
+    return frecuentes + _panel_externas[1]
 
 
 # --- Aviso ---------------------------------------------------------------

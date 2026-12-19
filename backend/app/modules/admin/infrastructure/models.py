@@ -1,9 +1,9 @@
 """Modelos de base del módulo de administración."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import DateTime, Index, String, Text, func
+from sqlalchemy import Date, DateTime, Index, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -27,6 +27,25 @@ class AdminActionModel(Base):
     target_type: Mapped[str] = mapped_column(String(20), nullable=False)
     target_id: Mapped[uuid.UUID] = mapped_column(GUID(), nullable=False)
     reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class ServiceExpirationModel(Base):
+    """Tabla `service_expirations`: lo que vence de cada servicio externo (un
+    dominio, una renovación, el fin de una prueba), cargado a mano por la
+    admin. El mail de 30 y de 7 días antes lo manda
+    `infrastructure/expiration_notice.py`."""
+
+    __tablename__ = "service_expirations"
+    __table_args__ = (Index("ix_service_expirations_expires_on", "expires_on"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID(), primary_key=True, default=uuid.uuid4)
+    service: Mapped[str] = mapped_column(String(60), nullable=False)
+    concept: Mapped[str] = mapped_column(String(120), nullable=False)
+    expires_on: Mapped[date] = mapped_column(Date, nullable=False)
+    note: Mapped[str | None] = mapped_column(String(300), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

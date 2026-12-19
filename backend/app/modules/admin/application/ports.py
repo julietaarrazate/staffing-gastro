@@ -54,6 +54,10 @@ TARGET_USER = "usuario"
 TARGET_SHIFT = "turno"
 ACTION_CLEAR_SURVEY_CONTACT = "borrar_contacto_encuesta"
 TARGET_SURVEY = "encuesta"
+ACTION_ADD_EXPIRATION = "cargar_vencimiento"
+ACTION_EDIT_EXPIRATION = "editar_vencimiento"
+ACTION_DELETE_EXPIRATION = "borrar_vencimiento"
+TARGET_EXPIRATION = "vencimiento"
 
 
 class AdminActionLog(ABC):
