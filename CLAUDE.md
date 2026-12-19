@@ -85,6 +85,7 @@ Duplicar componentes o lógica · acoplar módulos por dentro · credenciales en
 | Correr tests/Playwright/capturas en la nube | `docs/reference/SESION_CLOUD.md` |
 | Medir si un cambio de `CLAUDE.md` o de un agente mejora o empeora su trabajo (evals) | `docs/reference/EVALS_AGENTES.md` |
 | La presentación 3D «El futuro de la gastronomía» y sus videos: qué es, dónde está guardada cada pieza, cómo se rehace | `docs/reference/TEASER_FUTURO_GASTRONOMIA.md` |
+| Pedidos listos para copiar y hacer con Claude en Chrome (paneles de Neon, Render, Cloudflare, GitHub, Sentry, Cloudinary y pruebas de la app en producción) | `docs/reference/PEDIDOS_CLAUDE_EN_CHROME.md` |
 | Bugs ya resueltos / deuda vigente | `docs/BUGS.md` · `docs/TECH_DEBT.md` |
 | Bitácora de cambios (solo escribir) | `docs/historial/` |
 
