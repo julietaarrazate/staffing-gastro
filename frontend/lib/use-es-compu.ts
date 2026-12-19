@@ -24,3 +24,25 @@ export function useEsCompu(): boolean {
     () => false
   );
 }
+
+/** Por debajo del `md:` de Tailwind (768 px): el celular. */
+const CELULAR = "(max-width: 767.98px)";
+
+function suscribirCelular(avisar: () => void) {
+  const mq = typeof window.matchMedia === "function" ? window.matchMedia(CELULAR) : null;
+  mq?.addEventListener("change", avisar);
+  return () => mq?.removeEventListener("change", avisar);
+}
+
+/**
+ * `true` en el celular (menos de 768 px). Lo mismo que `useEsCompu`, para las
+ * pantallas que muestran OTRA cosa en el celular (no la misma más angosta).
+ * Sin `matchMedia` (jsdom) es `false`; en el servidor, también.
+ */
+export function useEsCelular(): boolean {
+  return useSyncExternalStore(
+    suscribirCelular,
+    () => typeof window.matchMedia === "function" && window.matchMedia(CELULAR).matches,
+    () => false
+  );
+}

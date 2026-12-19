@@ -104,8 +104,14 @@ for (const vp of VIEWPORTS) {
       await expect(page).toHaveURL(/\/map$/);
       await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible({ timeout: 20_000 });
       await expect(conmutador(page)).toHaveCount(0);
-      const nav = vp.ancho < 768 ? barra(page) : arriba(page);
-      await expect(nav.getByRole("link", { name: "Mapa", exact: true })).toHaveAttribute("aria-current", "page");
+      if (vp.ancho < 768) {
+        // En el teléfono la barra del admin es Panel · Personas · Soporte · Perfil
+        // (2026-12-19): el mapa se abre igual, pero no tiene pestaña propia.
+        await expect(barra(page).getByRole("link", { name: "Panel", exact: true })).toBeVisible();
+        await expect(barra(page).getByRole("link", { name: "Mapa", exact: true })).toHaveCount(0);
+      } else {
+        await expect(arriba(page).getByRole("link", { name: "Mapa", exact: true })).toHaveAttribute("aria-current", "page");
+      }
     });
   });
 }

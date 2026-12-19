@@ -137,7 +137,34 @@ test("Mapa: con el feed caído la tarjeta dice «No pudimos cargar»; al reinten
   await expect(page.getByText("No pudimos cargar")).toHaveCount(0);
 });
 
-test("Hoy del admin: un contador que no cargó no dice «Al día»; Reintentar lo vuelve a pedir", async ({ page }) => {
+test("Hoy del admin (celular): un contador que no cargó no dice «Al día»; Reintentar lo vuelve a pedir", async ({ page }) => {
+  await base(page, ADMIN);
+  await page.route("**/api/v1/admin/stats", (r) => r.fulfill(json({ coverage_sample_size: 0, avg_time_to_fill_minutes: null, pct_filled_under_10_min: null })));
+  await page.route("**/api/v1/admin/today", (r) => r.fulfill(json({ urgent_uncovered: 0, no_shows_today: 0 })));
+  await page.route("**/api/v1/identity/claims/pending", (r) => r.fulfill(json([])));
+  await page.route("**/api/v1/identity/claims/pending/summary", (r) => r.fulfill(json({ total: 0, waiting_application: 0, oldest_submitted_at: null })));
+  await page.route("**/api/v1/admin/leads/summary**", (r) => r.fulfill(json({ counts: { nuevo: 4 }, total: 4 })));
+  const tickets = await fallaUnaVez(page, "**/api/v1/support/tickets?**", [{ id: "t1" }, { id: "t2" }]);
+  await page.goto("/admin");
+
+  const tarjeta = page.getByRole("link", { name: /Tickets de soporte abiertos/ });
+  await expect(tarjeta).toContainText("No pudimos cargar");
+  await expect(aviso(page)).toBeVisible();
+  // La línea de ceros sólo cuenta lo que cargó en 0: nunca el soporte, que no se sabe.
+  const ceros = page.getByTestId("hoy-ceros");
+  await expect(ceros).toContainText("identidades al día");
+  await expect(ceros).not.toContainText("soporte al día");
+  await expect(ceros).not.toContainText("Todo al día");
+
+  tickets.arreglar();
+  await aviso(page).getByRole("button", { name: "Reintentar" }).click();
+  await expect(tarjeta).toContainText("2");
+  await expect(tarjeta).toContainText("Responder");
+  await expect(aviso(page)).toHaveCount(0);
+});
+
+test("Hoy del admin (compu): un contador que no cargó no dice «Al día»; Reintentar lo vuelve a pedir", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
   await base(page, ADMIN);
   await page.route("**/api/v1/admin/stats", (r) => r.fulfill(json({ coverage_sample_size: 0, avg_time_to_fill_minutes: null, pct_filled_under_10_min: null })));
   await page.route("**/api/v1/admin/today", (r) => r.fulfill(json({ urgent_uncovered: 0, no_shows_today: 0 })));

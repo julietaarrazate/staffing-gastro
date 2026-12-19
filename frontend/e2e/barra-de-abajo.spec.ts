@@ -143,7 +143,7 @@ test("admin con el alta de dos pasos pendiente: se sabe al abrir la sesión y no
 
   // Sin barra de abajo ni campanita, y ni un pedido de avisos desde la primera
   // carga (no hace falta esperar al primer 403 del panel).
-  await expect(page.getByText("Administración")).toBeVisible();
+  await expect(page.getByText("Administración").first()).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Secciones", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Avisos" })).toHaveCount(0);
   expect(pedidos).toEqual([]);

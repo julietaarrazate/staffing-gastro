@@ -103,11 +103,33 @@ describe("BottomNav: cinco pestañas para quien trabaja", () => {
     expect(screen.getByRole("link", { name: "Turnos" })).not.toHaveAttribute("aria-current");
   });
 
-  it("el admin conserva su pestaña «Mapa»", () => {
+  it("el admin tiene Panel, Personas, Soporte y Perfil (sin Mapa ni Buscar)", () => {
     auth = sesion("admin");
-    ruta = "/map";
+    ruta = "/admin";
     render(<BottomNav />);
-    expect(screen.getByRole("link", { name: "Mapa" })).toHaveAttribute("aria-current", "page");
+    const nombres = within(screen.getByRole("navigation", { name: "Secciones" }))
+      .getAllByRole("link")
+      .map((a) => a.textContent);
+    expect(nombres).toEqual(["Panel", "Personas", "Soporte", "Perfil"]);
+  });
+
+  it.each([
+    ["/admin", "Panel"],
+    ["/admin/metricas", "Panel"],
+    ["/admin/en-vivo", "Panel"],
+    ["/admin/personas", "Personas"],
+    ["/admin/personas/u1", "Personas"],
+    ["/admin/support", "Soporte"],
+    ["/profile", "Perfil"],
+  ])("en %s el admin tiene activa «%s» y sólo esa", (r, activa) => {
+    auth = sesion("admin");
+    ruta = r;
+    render(<BottomNav />);
+    const marcadas = screen
+      .getAllByRole("link")
+      .filter((a) => a.getAttribute("aria-current") === "page")
+      .map((a) => a.textContent);
+    expect(marcadas).toEqual([activa]);
   });
 });
 

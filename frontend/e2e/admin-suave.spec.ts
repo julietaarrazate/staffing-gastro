@@ -66,7 +66,9 @@ for (const theme of ["light", "dark"] as const) {
       await expect(raiz.locator(".app-cielo.cielo-limpio h1.titulo-pantalla")).toHaveCount(1);
       await expect(raiz.locator(".hoja")).toHaveCount(1);
       await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-      await expect(page.getByRole("navigation", { name: "Secciones del panel" })).toBeVisible();
+      // Celular: sin menú de píldoras; la portada trae la grilla y adentro hay «‹ Panel».
+      await expect(page.getByRole("navigation", { name: "Secciones del panel" })).toBeHidden();
+      if (ruta !== "/admin") await expect(page.getByRole("link", { name: /Volver (al panel|a Personas)/ })).toBeVisible();
       // Nada del relieve de antes, y un solo ámbar como mucho.
       await expect(page.locator(".tarjeta-relieve")).toHaveCount(0);
       expect(await page.locator(".boton-relieve").count()).toBeLessThanOrEqual(1);
