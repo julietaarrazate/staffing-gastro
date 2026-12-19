@@ -28,8 +28,7 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- Revisión previa a la beta, avisos de cupo: mail a la admin antes de que un servicio llegue a su tope (backend `notification/infrastructure/quota_watch.py`, `core/gemini.py`, `core/config.py`; ADR-0030). Quien retomó la revisión el 2026-12-18 (falta anotar si Abril o Julieta), PR #896.
-- Revisión previa a la beta, chat y asistente acotados (backend `chat/domain/content_policy.py`, `core/gemini.py`, `assistant/api/routes.py`; frontend `app/chats/[shiftId]`). Quien retomó la revisión el 2026-12-18 (falta anotar si Abril o Julieta), PR #900.
+- (Nada abierto.)
 
 ---
 
@@ -55,8 +54,9 @@ sección y queda la bitácora.
 | 9 | Panel de admin y datos: registro consultable de las acciones de admin; el monitoreo de errores sin datos personales | ✅ En producción (#893) |
 | 10a | Accesibilidad y entrada: título de pestaña por pantalla, foco del menú del celular, borde de los campos, etiqueta de «Años de experiencia», foto del acceso pedida desde el HTML ([historial](./historial/2026-12-18-accesibilidad-y-entrada.md)) | ✅ En producción (#893) |
 | 10b | Orden: docs que se contradicen (incluido `TRUST_SYSTEM.md`); pruebas con fecha vencida; acciones de GitHub fijadas por SHA; CORS; topes de Gemini debajo del cupo | ✅ En producción (#893) |
-| 11 | Avisos de cupo: mail a la admin al 80 % y al 95 % del cupo de Gemini, Cloudinary y Neon; pasos a mano para Cloudflare, GitHub y Sentry ([historial](./historial/2026-12-18-avisos-de-cupo.md)) | 🔄 En PR (#896) |
-| 13 | Chat del turno y asistente acotados: mensajes de hasta 500 caracteres, sin links, sin teléfonos hasta que el turno está confirmado, sin pedidos de códigos ni de plata por afuera; el asistente sólo responde sobre Oído y nunca sobre lo interno ([historial](./historial/2026-12-18-chat-y-asistente-acotados.md)). Pendiente: pausa del chat por reportes (necesita guardar a quién se reporta) | 🔄 En PR (#900) |
+| 11 | Avisos de cupo: mail a la admin al 80 % y al 95 % del cupo de Gemini, Cloudinary y Neon; pasos a mano para Cloudflare, GitHub y Sentry ([historial](./historial/2026-12-18-avisos-de-cupo.md)) | ✅ En producción (#896) |
+| 12 | Endurecimiento final: imágenes de perfil sólo de la subida propia, topes de subida más bajos, límites del chat en vivo y del asistente por cuenta, quitar el rol de admin, turnos sin pago de $0, fotos de identidad achicadas en el navegador, token fuera de la barra de direcciones, `/admin` fuera de los buscadores, guía de incidentes ([backend](./historial/2026-12-18-endurecimiento-backend.md), [navegador](./historial/2026-12-18-endurecimiento-navegador.md)) | ✅ En producción (#899) |
+| 13 | Chat del turno y asistente acotados: mensajes de hasta 500 caracteres, sin links, sin teléfonos hasta que el turno está confirmado, sin pedidos de códigos ni de plata por afuera; el asistente sólo responde sobre Oído y nunca sobre lo interno ([historial](./historial/2026-12-18-chat-y-asistente-acotados.md)). Pendiente: pausa del chat por reportes (necesita guardar a quién se reporta) | ✅ En producción (#900) |
 
 Las tandas 5 a 10 son la propuesta del 2026-12-18. **Orden aprobado ese día:** primero lo que
 frena una tanda grande de altas (8a, 8b), después la 5 y el resto como están; un PR cada una, con
@@ -253,12 +253,12 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   3. Etapa 6 (SEO y GEO): base técnica hecha el 2026-11-26; contenido
      propio por puesto, `llms.txt` generado y mapa del sitio limpio el
      2026-12-17 ([historial](./historial/2026-12-17-seo-geo-contenido-puestos.md));
-     falta lo de Julieta (tres pedidos para Claude in Chrome, en «Pendiente de
-     Julieta») y, en código: «Oído app» y «@oidoapp» como texto visible en el pie y
-     en la primera línea de `llms.txt` (la gente busca la marca como en las redes);
-     el h1 de la portada sin la palabra que rota leída dos veces; textos
-     alternativos en las fotos de la landing; después, imagen para compartir por
-     página, Core Web Vitals y `directApply` del `JobPosting`.
+     Search Console, Bing y bios hechos el 2026-12-18; «Oído app» en el título de la portada y en `llms.txt`, h1 de
+     la portada y `directApply` revisados el mismo día
+     ([historial](./historial/2026-12-18-seo-oidoapp-h1-y-velocidad.md)). Queda:
+     la velocidad de la portada (Lighthouse en celular: 49 de 100, LCP 5 s,
+     bloqueo 1,5 s; el JavaScript de la animación del inicio pesa) y una imagen
+     para compartir por página.
 - 🟢 **Tanda del 2026-11-26 y 27, en producción:** orden de postulantes (#745),
   reconfirmación (#746, prendida el 27), editar turno (#747), puntualidad real
   (#749), Términos con re-aceptación (#750), textos de disponibilidad y
@@ -618,6 +618,7 @@ pasaron y no hay que reintroducir: [`BUGS.md`](./BUGS.md).
 
 ## Pendiente de Julieta (operativo, no es código)
 
+- **Pedidos listos para Claude en Chrome** (alertas de cupo en los paneles, clave de Neon en Render, proteger `main`, pruebas de la app real): [`docs/reference/PEDIDOS_CLAUDE_EN_CHROME.md`](./reference/PEDIDOS_CLAUDE_EN_CHROME.md).
 - **Teaser «El futuro de la gastronomía» (2026-11-27):** antes de publicar los
   videos o la presentación, repasar la lista «Antes de publicarlo» de la página
   privada del archivo. Qué es y dónde está cada pieza:

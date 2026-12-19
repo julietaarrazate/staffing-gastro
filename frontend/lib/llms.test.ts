@@ -12,6 +12,9 @@ describe("llms.txt", () => {
     expect(texto).toContain("No es empleador");
     expect(texto).toContain("gratis para quien trabaja");
     expect(texto).toContain("Muy pronto en toda la Ciudad de Buenos Aires");
+    // Las redes son @oidoapp: la presentación dice los otros nombres con que la buscan.
+    expect(texto.split("\n")[2]).toContain("también «Oído app», @oidoapp en redes");
+    expect(textoLlmsCompleto().split("\n")[2]).toContain("@oidoapp");
   });
 
   it("lista todas las páginas públicas, los 20 puestos y las redes, siempre con www", () => {

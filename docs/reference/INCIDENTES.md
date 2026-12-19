@@ -1,0 +1,82 @@
+# Qué hacer si algo se cae
+
+Guía corta para quien lleva el proyecto sin ser técnica/o, con una sesión de Claude al lado. Es
+pública: no lleva teléfonos, mails personales ni estrategia. Lo que no está confirmado en el repo
+dice «no sé» y se mira en la consola del servicio.
+
+## 1. Cómo darse cuenta
+
+- **Mail del monitor de `/health/db`** (monitor de uptime de Sentry, ver `PENDIENTE_OPERATIVO.md` y
+  [`DEPLOY.md`](./DEPLOY.md) → «`/health/db`»): la base no contesta. Un solo aviso justo después de
+  un rato sin uso puede ser Neon despertando; si se repite, es real.
+- **Mails de aviso de cupo** a las cuentas de `ADMIN_EMAILS`: el backend avisa cuando empieza a
+  recortar mails por el tope diario y cuando se agota (ver la bitácora `2026-12-18-tope-diario-de-mails`).
+  Los avisos de cupo de Render, Neon, Cloudflare y otros servicios llegan al mail con que se abrió
+  cada cuenta; no sé cuáles están activados: revisarlo en cada consola.
+- Una persona que escribe diciendo que no puede entrar o que la web no abre.
+
+## 2. Qué mirar primero (en este orden)
+
+1. **Render** (backend, servicio `staffya-backend`): estado del último deploy (¿falló?, ¿está
+   «Live»?) y **Logs**.
+2. **Neon** (base de datos): si el cómputo está suspendido o se pasó del cupo mensual de cómputo.
+   En el plan gratis se suspende solo y despierta con el primer pedido.
+3. **Cloudflare**: estado del Worker `oido-frontend` (el frontend) y de la zona (DNS, reglas).
+4. **Sentry**: errores nuevos desde la hora en que empezó.
+
+Pedirle a Claude que lea los logs de Render y el estado de Neon ahorra tiempo.
+
+## 3. Cómo volver atrás
+
+De menos a más drástico:
+
+1. **Render:** en el servicio, pestaña de deploys, «Rollback» al deploy anterior que andaba (el
+   nombre exacto del botón se confirma en la consola). Ojo: una migración de base ya aplicada
+   **no** se deshace con esto.
+2. **Cloudflare:** volver el Worker `oido-frontend` a la versión anterior (en el Worker, el
+   historial de versiones/deployments; el nombre exacto del menú se confirma en la consola).
+3. **GitHub:** revertir el PR que lo causó (botón «Revert» del PR mergeado; abre un PR nuevo, que
+   pasa por el mismo CI y necesita el «sí» de quien lleva la revisión).
+4. **Neon, último recurso:** restore a un punto anterior. Pasos en [`DEPLOY.md`](./DEPLOY.md) →
+   «DB en Neon: backups y restore»; es lo que ese documento nombra como plan de rollback de una
+   migración fallida («Riesgos / pendientes», cerca del final). Antes, la copia diaria:
+   [`RESPALDO_DIARIO.md`](./RESPALDO_DIARIO.md). Restaurar pierde lo escrito después de ese punto.
+
+## 4. Qué se puede apagar sin deploy
+
+Son variables de entorno del backend en Render (se cambian en la consola; el servicio reinicia).
+Sólo las que existen hoy en el repo:
+
+- **Acceso invitado («Explorar sin cuenta»):** `GUEST_ACCESS_PIN` vacío lo apaga (`/auth/guest`
+  responde 404).
+- **Asistente de IA:** `GEMINI_API_KEY` vacía deja el asistente sin servicio (503). Hay además un
+  tope diario propio por función (`GEMINI_DAILY_LIMIT_*`). **Ojo: en 0 ese tope queda sin
+  límite, no apaga.** Para apagar una función sola, ponerle 1; para apagar todo, vaciar la clave.
+- **Cobro con Mercado Pago:** vaciar `MERCADOPAGO_ACCESS_TOKEN` o `MERCADOPAGO_WEBHOOK_SECRET`
+  apaga el cobro, **pero también deja de exigir el plan pago: todos los comercios pueden
+  publicar gratis** mientras estén vacías. No es un interruptor para usar a la ligera: sólo si
+  el cobro mismo es el problema, y sabiendo ese costo.
+- **Mails:** los topes `EMAIL_DAILY_LIMIT_URGENTE`, `_IMPORTANTE` y `_RESTO` (en 0 ese nivel no
+  tiene tope: no ponerlos en 0 sin pensarlo).
+- **Límite de intentos de login/registro:** `RATE_LIMIT_ENABLED` existe, pero apagarlo **abre**
+  la puerta; no es una medida de emergencia.
+
+Del lado del frontend no hay interruptores equivalentes que yo haya encontrado: no sé de un flag
+para apagar pantallas sin deploy.
+
+## 5. Por qué Render despliega solo y qué lo resguarda
+
+`render.yaml` tiene `autoDeploy: true`: cada merge a `main` despliega. Sería mejor que desplegara
+sólo con las pruebas en verde (`autoDeployTrigger: checksPass`), pero **no se cambió a propósito**:
+en este repo el CI corre sobre los PR y sobre las ramas `claude/**`, **no** sobre `main` después
+del merge (`.github/workflows/ci.yml`, `on:`), así que Render nunca vería un check de ese commit y
+**no desplegaría nunca**. El resguardo real es la regla del repo (PR con CI verde y «sí» antes de
+mergear) más **proteger `main` en GitHub** (exigir PR y CI verde para mergear): es un trámite de
+la dueña de la cuenta, en Settings del repositorio. Si algún día el CI corre sobre `main`, se
+puede pasar a `checksPass`.
+
+## 6. Después: qué anotar
+
+Una entrada en `docs/historial/` (formato en su README): qué pasó y desde cuándo, qué se miró,
+qué se hizo para volver atrás, cuánto duró y qué queda abierto. Sin datos de personas. Si el
+incidente enseñó algo que se va a repetir, un ítem en `docs/STATUS.md` o `docs/TECH_DEBT.md`.

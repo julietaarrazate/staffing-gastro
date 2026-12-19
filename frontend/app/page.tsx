@@ -20,7 +20,9 @@ import { INSTALAR_SCRIPT } from "@/lib/instalar-script";
 // 2026-12-17 (auditoría de SEO y GEO): el título nombra la búsqueda de los dos
 // públicos y dónde («CABA»); la descripción entra en los ~155 caracteres que
 // muestra Google (antes tenía 213 y se cortaba).
-const TITULO = "Oído: personal gastronómico y trabajo por turno en CABA";
+// 2026-12-18: «Oído app», como las redes (@oidoapp). «Oído» solo es el órgano
+// para Google; así la búsqueda de la marca («oido app») lleva al sitio.
+const TITULO = "Oído app: personal gastronómico y trabajo por turno en CABA";
 const DESCRIPCION =
   "Oído conecta locales gastronómicos de CABA con mozos, bartenders, cocineros y más para cubrir turnos. Gratis para quien trabaja y sin comisión por turno.";
 

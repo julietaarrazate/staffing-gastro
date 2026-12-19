@@ -6,6 +6,7 @@ from decimal import Decimal
 from uuid import UUID
 
 from app.core.tz import now_art
+from app.core.url import imagen_cambiada_es_aceptable
 from app.modules.shift.domain.repositories import ShiftRepository
 from app.modules.shift.domain.value_objects import ShiftStatus
 from app.modules.worker.application.dtos import WorkerProfileData
@@ -14,6 +15,7 @@ from app.modules.worker.domain.exceptions import (
     CvFileNotAcceptedError,
     CvFileReleasedError,
     CvNotFoundError,
+    PhotoNotAcceptedError,
     WorkerProfileAlreadyExistsError,
     WorkerProfileNotFoundError,
 )
@@ -83,6 +85,7 @@ class WorkerProfileService:
             raise WorkerProfileAlreadyExistsError(str(user_id))
 
         profile = WorkerProfile(user_id=user_id)
+        _check_photo(profile, data)
         _apply(profile, data)
         await self._set_cv(profile, data)
         return await self._profiles.add(profile)
@@ -95,6 +98,7 @@ class WorkerProfileService:
         profile = await self._profiles.get_by_user_id(user_id)
         if profile is None:
             raise WorkerProfileNotFoundError(str(user_id))
+        _check_photo(profile, data)
         _apply(profile, data)
         released = await self._set_cv(profile, data)
         if released is not None and self._cv_deletions is not None:
@@ -231,6 +235,13 @@ class WorkerProfileService:
             this_month_earned=totals.in_window,
             shifts_completed=totals.count,
         )
+
+
+def _check_photo(profile: WorkerProfile, data: WorkerProfileData) -> None:
+    """La foto sólo se valida si cambia: un perfil con una foto vieja de otro
+    sitio sigue guardando lo demás (el formulario la reenvía en cada guardado)."""
+    if not imagen_cambiada_es_aceptable(data.photo_url, profile.photo_url):
+        raise PhotoNotAcceptedError()
 
 
 def _apply(profile: WorkerProfile, data: WorkerProfileData) -> None:

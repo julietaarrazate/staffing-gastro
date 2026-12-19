@@ -4,10 +4,13 @@ Carga las variables de entorno (o el archivo .env) usando pydantic-settings.
 Esta es la única fuente de verdad para la configuración del backend.
 """
 
+import logging
 from functools import lru_cache
 
-from pydantic import field_validator, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+logger = logging.getLogger(__name__)
 
 # Secreto JWT por defecto: sólo válido en desarrollo. En producción DEBE
 # reemplazarse por env var (en Render se genera automáticamente). El arranque
@@ -58,6 +61,10 @@ class Settings(BaseSettings):
     jwt_secret_key: str = _DEFAULT_JWT_SECRET
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 15
+    # Costo de bcrypt para contraseñas nuevas. 10 (~60 ms) alcanza y alivia la
+    # CPU del alta; los hashes viejos de costo 12 siguen verificando (el costo
+    # va dentro del hash). No se acepta menos de 10.
+    bcrypt_rounds: int = Field(default=10, ge=10, le=15)
     refresh_token_expire_days: int = 30
 
     # --- Seguridad ---
@@ -216,7 +223,7 @@ class Settings(BaseSettings):
     # Contacto requerido por el estándar VAPID (claim "sub"): se manda como
     # `mailto:` a los servicios push (Chrome/Firefox) para que puedan
     # contactar al operador si una suscripción abusa del canal.
-    vapid_contact_email: str = "soporte@staffya.com"
+    vapid_contact_email: str = "hola@oido.com.ar"
 
     # --- Cloudinary (subida firmada) — C.2(b), auditoría de producto 2026-08-10 ---
     # Cloudinary bloquea por default la entrega de recursos raw/PDF subidos con
@@ -332,7 +339,45 @@ class Settings(BaseSettings):
                 "JWT_SECRET_KEY no configurado: en producción debe definirse "
                 "una clave secreta propia (env var), no el valor por defecto."
             )
+        _avisar_base_remota_fuera_de_produccion(self)
         return self
+
+
+def _host_de_la_base(database_url: str) -> str:
+    from urllib.parse import urlsplit
+
+    try:
+        return (urlsplit(database_url).hostname or "").lower()
+    except ValueError:
+        return ""
+
+
+def _avisar_base_remota_fuera_de_produccion(cfg: "Settings") -> None:
+    """Una base remota (Neon) con `ENVIRONMENT` distinto de `production` deja
+    sin efecto los controles de producción (cookies seguras, docs cerrados,
+    etc.). No corta el arranque —los entornos de preview, CI (`postgres`,
+    `db`) y quien prueba a mano contra una base de desarrollo en Neon son
+    legítimos— pero queda en el log como `CRITICAL` para que se vea."""
+    if cfg.is_production and not cfg.cloudinary_cloud_name:
+        # Sin nombre de nube la regla de fotos de Cloudinary queda apagada
+        # (sólo se pide `https`) y nadie se entera: queda a la vista.
+        logger.critical(
+            "CLOUDINARY_CLOUD_NAME vacío en producción: se aceptan fotos, logos y "
+            "portadas de cualquier sitio https."
+        )
+    if cfg.is_production or cfg.database_url.startswith("sqlite"):
+        return
+    host = _host_de_la_base(cfg.database_url)
+    # Sin punto = nombre de servicio de docker/CI (`db`, `postgres`).
+    if not host or host in {"localhost", "127.0.0.1", "::1"} or "." not in host:
+        return
+    logger.critical(
+        "DATABASE_URL apunta a un host remoto (%s) pero ENVIRONMENT=%r no es "
+        "'production': los controles de producción están apagados. Si es el "
+        "servidor real, definí ENVIRONMENT=production.",
+        host,
+        cfg.environment,
+    )
 
 
 @lru_cache

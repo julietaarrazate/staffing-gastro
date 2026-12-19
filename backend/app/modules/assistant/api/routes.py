@@ -61,23 +61,25 @@ EmployerUserDep = Annotated[User, Depends(require_roles(UserRole.EMPLOYER))]
 # cuota real de Gemini). La cuenta invitada compartida cuenta por IP
 # (`per_account_quota_key`, revisión 2026-10-21).
 _assistant_query_rate_limit = RateLimiter(
-    max_attempts=15, window_seconds=600, name="assistant_query"
+    max_attempts=5, window_seconds=600, name="assistant_query"
 )
 
 # Por trabajador (mismo criterio que `_assistant_query_rate_limit` arriba).
 _worker_query_rate_limit = RateLimiter(
-    max_attempts=15, window_seconds=600, name="worker_assistant_query"
+    max_attempts=5, window_seconds=600, name="worker_assistant_query"
 )
 
 # Tope por día y por cuenta (revisión de seguridad 2026-10-20): los de arriba
-# frenan un loop, pero dejaban 2.000 consultas por día a una sola cuenta. La
+# frenan un loop, pero dejaban 2.000 consultas por día a una sola cuenta. Son
+# 10 por cuenta y por día, bien debajo del tope global de Gemini (40 y 50): una
+# cuenta no puede gastar el cupo de todos (2026-12-18). La
 # cuenta invitada compartida cuenta por IP (`per_account_quota_key`). El
 # tope global de toda la app está en `app/core/gemini.py`.
 _assistant_query_daily_limit = RateLimiter(
-    max_attempts=60, window_seconds=86_400, name="assistant_query_daily"
+    max_attempts=10, window_seconds=86_400, name="assistant_query_daily"
 )
 _worker_query_daily_limit = RateLimiter(
-    max_attempts=60, window_seconds=86_400, name="worker_assistant_query_daily"
+    max_attempts=10, window_seconds=86_400, name="worker_assistant_query_daily"
 )
 
 

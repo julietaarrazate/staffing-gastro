@@ -37,6 +37,7 @@ const ACCIONES: Record<string, { verbo: string; a: boolean }> = {
   reactivar: { verbo: "reactivó", a: true },
   verificar_email: { verbo: "dio por confirmado el email de", a: false },
   promover_a_admin: { verbo: "hizo admin", a: true },
+  quitar_admin: { verbo: "le quitó el rol de admin", a: true },
   ver_como: { verbo: "entró a ver la app como", a: false },
   corregir_nombre: { verbo: "corrigió el nombre de", a: false },
   cerrar_turno: { verbo: "cerró un turno", a: false },

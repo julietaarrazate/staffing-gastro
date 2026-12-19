@@ -5,6 +5,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
+from app.core.url import MENSAJE_IMAGEN_NO_ACEPTADA
 from app.modules.company.api.dependencies import (
     get_company_service,
     get_user_repository,
@@ -19,11 +20,16 @@ from app.modules.company.domain.entities import CompanyProfile
 from app.modules.company.domain.exceptions import (
     CompanyProfileAlreadyExistsError,
     CompanyProfileNotFoundError,
+    ImageNotAcceptedError,
 )
 from app.modules.identity.api.dependencies import get_current_user, require_roles
 from app.modules.identity.domain.entities import User
 from app.modules.identity.domain.repositories import UserRepository
 from app.modules.identity.domain.value_objects import UserRole
+
+_IMAGE_NOT_ACCEPTED = HTTPException(
+    status_code=422, detail=MENSAJE_IMAGEN_NO_ACEPTADA
+)
 
 router = APIRouter(prefix="/companies", tags=["companies"])
 
@@ -69,6 +75,8 @@ async def create_my_profile(
 ):
     try:
         profile = await service.create_profile(current_user.id, _to_data(payload))
+    except ImageNotAcceptedError as exc:
+        raise _IMAGE_NOT_ACCEPTED from exc
     except CompanyProfileAlreadyExistsError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -103,6 +111,8 @@ async def update_my_profile(
 ):
     try:
         profile = await service.update_profile(current_user.id, _to_data(payload))
+    except ImageNotAcceptedError as exc:
+        raise _IMAGE_NOT_ACCEPTED from exc
     except CompanyProfileNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

@@ -28,3 +28,7 @@ class CvFileReleasedError(WorkerError):
     """El CV que se quiere poner ya se mandó a borrar: la persona lo cambió o
     lo sacó desde otro lado y este pedido viene de un formulario abierto
     desde antes."""
+
+
+class PhotoNotAcceptedError(WorkerError):
+    """La foto nueva no es un archivo que subió la app a nuestra cuenta."""
