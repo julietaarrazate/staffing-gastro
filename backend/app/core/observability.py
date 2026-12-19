@@ -148,6 +148,8 @@ _SENSITIVE_KEYS = frozenset(
         "access_token",
         "refresh_token",
         "api_key",
+        "x-api-key",
+        "anthropic_api_key",
         "key",
         "secret",
         "authorization",
