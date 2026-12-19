@@ -1,6 +1,7 @@
 """Puerto del repositorio de perfiles de trabajador."""
 
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
@@ -139,6 +140,13 @@ class WorkerProfileRepository(ABC):
         """Cuenta agregados de compromiso de trabajadores (`no_show_rate`,
         `worker_repeat_rate`, panel de admin) — agregado en SQL, no una
         lista de filas."""
+
+    @abstractmethod
+    async def user_ids_with_complete_profile(self, user_ids: Sequence[UUID]) -> set[UUID]:
+        """De esas cuentas, las que tienen el perfil «completo»: zona
+        (latitud y longitud) y al menos un oficio cargados. Es la misma
+        regla con la que la app muestra «Te falta completar…» al
+        trabajador. Una consulta."""
 
 
 class CvFileStorage(ABC):

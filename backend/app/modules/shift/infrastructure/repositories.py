@@ -11,6 +11,7 @@ from sqlalchemy import case, extract, func, or_, select, true, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
 
+from app.core.chunks import chunks
 from app.modules.company.infrastructure.models import CompanyProfileModel
 from app.modules.identity.domain.value_objects import UserStatus
 from app.modules.identity.infrastructure.models import UserModel
@@ -18,6 +19,7 @@ from app.modules.shift.domain.entities import REOFFER_MIN_REMAINING, Shift
 from app.modules.shift.domain.exceptions import ShiftConcurrentModificationError
 from app.modules.shift.domain.pay_benchmark import hourly_rate
 from app.modules.shift.domain.repositories import (
+    ShiftDayActivity,
     ShiftPeriodStats,
     ShiftPublicationStats,
     ShiftRepository,
@@ -35,6 +37,7 @@ from app.modules.shift.domain.value_objects import (
 )
 from app.modules.shift.infrastructure.models import ShiftModel
 from app.modules.worker.domain.value_objects import WorkerSkill
+from app.modules.worker.infrastructure.models import WorkerProfileModel
 
 # Campos editables que se copian de la entidad al modelo.
 _EDITABLE_FIELDS = (
@@ -893,6 +896,130 @@ class SqlAlchemyShiftRepository(ShiftRepository):
             urgent_uncovered=row.urgent_uncovered or 0,
             no_shows_today=row.no_shows_today or 0,
         )
+
+    async def count_day_activity(
+        self,
+        *,
+        day_start: datetime,
+        day_end: datetime,
+        exclude_company_emails: frozenset[str] = frozenset(),
+    ) -> ShiftDayActivity:
+        published = (
+            ShiftModel.published_at.is_not(None)
+            & (ShiftModel.published_at >= day_start)
+            & (ShiftModel.published_at < day_end)
+        )
+        covered = (
+            ShiftModel.first_confirmed_at.is_not(None)
+            & (ShiftModel.first_confirmed_at >= day_start)
+            & (ShiftModel.first_confirmed_at < day_end)
+        )
+        stmt = select(
+            func.sum(case((published, 1), else_=0)),
+            func.sum(case((covered, 1), else_=0)),
+        ).where(
+            published | covered,
+            _counts_for_coverage(),
+            _not_from_companies_of(exclude_company_emails),
+        )
+        n_published, n_covered = (await self._session.execute(stmt)).one()
+        return ShiftDayActivity(published=n_published or 0, covered=n_covered or 0)
+
+    async def _company_user_ids(self, user_ids: Sequence[UUID], *conditions) -> set[UUID]:
+        found: set[UUID] = set()
+        for chunk in chunks(user_ids):
+            stmt = (
+                select(CompanyProfileModel.user_id)
+                .join(ShiftModel, ShiftModel.company_id == CompanyProfileModel.id)
+                .where(CompanyProfileModel.user_id.in_(chunk), *conditions)
+                .distinct()
+            )
+            found |= {row[0] for row in (await self._session.execute(stmt)).all()}
+        return found
+
+    async def company_user_ids_who_published(self, user_ids: Sequence[UUID]) -> set[UUID]:
+        return await self._company_user_ids(
+            user_ids, ShiftModel.published_at.is_not(None), _counts_for_coverage()
+        )
+
+    async def company_user_ids_with_covered_shift(self, user_ids: Sequence[UUID]) -> set[UUID]:
+        return await self._company_user_ids(
+            user_ids,
+            ShiftModel.published_at.is_not(None),
+            ShiftModel.first_confirmed_at.is_not(None),
+            _counts_for_coverage(),
+        )
+
+    async def worker_user_ids_with_confirmed_shift(self, user_ids: Sequence[UUID]) -> set[UUID]:
+        found: set[UUID] = set()
+        for chunk in chunks(user_ids):
+            stmt = (
+                select(WorkerProfileModel.user_id)
+                .join(ShiftModel, ShiftModel.worker_profile_id == WorkerProfileModel.id)
+                .where(
+                    WorkerProfileModel.user_id.in_(chunk),
+                    ShiftModel.confirmed_at.is_not(None),
+                )
+                .distinct()
+            )
+            found |= {row[0] for row in (await self._session.execute(stmt)).all()}
+        return found
+
+    async def company_user_ids_published_since(self, since: datetime) -> set[UUID]:
+        stmt = (
+            select(CompanyProfileModel.user_id)
+            .join(ShiftModel, ShiftModel.company_id == CompanyProfileModel.id)
+            .where(ShiftModel.published_at >= since)
+            .distinct()
+        )
+        return {row[0] for row in (await self._session.execute(stmt)).all()}
+
+    async def worker_user_ids_active_since(self, since: datetime) -> set[UUID]:
+        stmt = (
+            select(WorkerProfileModel.user_id)
+            .join(ShiftModel, ShiftModel.worker_profile_id == WorkerProfileModel.id)
+            .where(
+                or_(
+                    ShiftModel.confirmed_at >= since,
+                    ShiftModel.first_assigned_at >= since,
+                    ShiftModel.start_at >= since,
+                )
+            )
+            .distinct()
+        )
+        return {row[0] for row in (await self._session.execute(stmt)).all()}
+
+    async def last_published_at(self, user_ids: Sequence[UUID]) -> dict[UUID, datetime]:
+        last: dict[UUID, datetime] = {}
+        for chunk in chunks(user_ids):
+            stmt = (
+                select(CompanyProfileModel.user_id, func.max(ShiftModel.published_at))
+                .join(ShiftModel, ShiftModel.company_id == CompanyProfileModel.id)
+                .where(
+                    CompanyProfileModel.user_id.in_(chunk),
+                    ShiftModel.published_at.is_not(None),
+                )
+                .group_by(CompanyProfileModel.user_id)
+            )
+            last.update({uid: at for uid, at in (await self._session.execute(stmt)).all()})
+        return last
+
+    async def last_assigned_at(self, user_ids: Sequence[UUID]) -> dict[UUID, datetime]:
+        last: dict[UUID, datetime] = {}
+        # La marca más reciente de cada turno asignado: cuando lo confirmó, si
+        # no cuando se lo asignaron, y si no cuando empieza.
+        moment = func.coalesce(
+            ShiftModel.confirmed_at, ShiftModel.first_assigned_at, ShiftModel.start_at
+        )
+        for chunk in chunks(user_ids):
+            stmt = (
+                select(WorkerProfileModel.user_id, func.max(moment))
+                .join(ShiftModel, ShiftModel.worker_profile_id == WorkerProfileModel.id)
+                .where(WorkerProfileModel.user_id.in_(chunk))
+                .group_by(WorkerProfileModel.user_id)
+            )
+            last.update({uid: at for uid, at in (await self._session.execute(stmt)).all()})
+        return last
 
     async def count_window_stats(
         self,

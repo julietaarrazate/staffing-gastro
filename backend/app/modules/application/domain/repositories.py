@@ -1,6 +1,7 @@
 """Puerto del repositorio de postulaciones."""
 
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
@@ -94,6 +95,35 @@ class ShiftApplicationRepository(ABC):
         """Postulaciones en pie por turno (ni retiradas ni desasignadas), para
         una lista de turnos en UNA consulta (GROUP BY). Los turnos sin
         postulaciones no aparecen."""
+
+    @abstractmethod
+    async def count_created_between(
+        self, *, start: datetime, end: datetime, exclude_worker_emails: frozenset[str] = frozenset()
+    ) -> int:
+        """Postulaciones hechas (no las filas de quien fue asignado sin
+        postularse) creadas en `[start, end)`, sin las de las cuentas de
+        `exclude_worker_emails` (prueba e invitadas)."""
+
+    @abstractmethod
+    async def applicant_user_ids(self, user_ids: Sequence[UUID]) -> set[UUID]:
+        """De esas cuentas de trabajador, las que alguna vez se postularon a
+        un turno. Una consulta."""
+
+    @abstractmethod
+    async def user_ids_unassigned_after_confirming(self, user_ids: Sequence[UUID]) -> set[UUID]:
+        """De esas cuentas, las que tuvieron un turno confirmado y lo dejaron
+        (cancelaron o no se presentaron): la postulación quedó desasignada con
+        ese motivo. Complementa lo que dice el turno, que al reabrirse borra
+        a quien lo tenía."""
+
+    @abstractmethod
+    async def applicant_user_ids_since(self, since: datetime) -> set[UUID]:
+        """Las cuentas que se postularon desde `since`."""
+
+    @abstractmethod
+    async def last_application_at(self, user_ids: Sequence[UUID]) -> dict[UUID, datetime]:
+        """Cuándo fue la última postulación de cada cuenta; sin entrada, quien
+        nunca se postuló."""
 
     @abstractmethod
     async def count_created_by_period(

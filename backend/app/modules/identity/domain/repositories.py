@@ -5,7 +5,7 @@ concretas (adaptadores) viven en la capa de infraestructura.
 """
 
 from abc import ABC, abstractmethod
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from uuid import UUID
@@ -46,6 +46,15 @@ class SignupOriginCount:
     origin: str | None
     role: UserRole
     count: int
+
+
+@dataclass(frozen=True)
+class SignupCohortMember:
+    """Una cuenta dada de alta en un período, para el embudo del panel de
+    admin: su id y si ya confirmó el email."""
+
+    user_id: UUID
+    email_confirmed: bool
 
 
 class UserRepository(ABC):
@@ -155,8 +164,17 @@ class UserRepository(ABC):
         status: UserStatus | None = None,
         verified: bool | None = None,
         also_user_ids: Sequence[UUID] = (),
+        roles: Sequence[UserRole] | None = None,
+        created_before: datetime | None = None,
+        exclude_user_ids: Collection[UUID] = (),
+        exclude_emails: frozenset[str] = frozenset(),
     ) -> list[User]:
         """Lista usuarios (más recientes primero).
+
+        Para «Inactivos» del panel: `roles` acota a esos roles,
+        `created_before` a las cuentas creadas antes de ese instante,
+        `exclude_user_ids` saca esas cuentas (las que sí tuvieron actividad)
+        y `exclude_emails` las de prueba e invitadas.
 
         `also_user_ids`: con `search`, suma a los que coinciden por nombre o
         email estos usuarios (los que el caso de uso encontró por otro dato,
@@ -202,6 +220,24 @@ class UserRepository(ABC):
         agrupadas por origen y rol (`User.signup_origin`; `None` = cuenta
         anterior a que se guardara). Las cuentas admin no cuentan, y
         `exclude_emails` saca las de prueba e invitadas."""
+
+    @abstractmethod
+    async def list_signup_cohort(
+        self,
+        *,
+        role: UserRole,
+        start: datetime,
+        end: datetime,
+        exclude_emails: frozenset[str] = frozenset(),
+    ) -> list[SignupCohortMember]:
+        """Las cuentas de ese rol dadas de alta en `[start, end)` (sin las de
+        `exclude_emails`), con si confirmaron el email. Una consulta; es la
+        base del embudo de «Métricas»."""
+
+    @abstractmethod
+    async def count_unconfirmed(self, *, exclude_emails: frozenset[str] = frozenset()) -> int:
+        """Cuentas de trabajador o comercio, activas, con el email sin
+        confirmar (las que insiste la pasada diaria de recordatorios)."""
 
     @abstractmethod
     async def count_stats(self, *, exclude_emails: frozenset[str] = frozenset()) -> UserCounts:

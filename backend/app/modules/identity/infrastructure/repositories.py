@@ -1,6 +1,6 @@
 """Adaptador de persistencia: implementación SQLAlchemy de los repos de identity."""
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
@@ -24,6 +24,7 @@ from app.modules.identity.domain.repositories import (
     EmailVerificationTokenRepository,
     PasswordResetTokenRepository,
     RefreshSessionRepository,
+    SignupCohortMember,
     SignupOriginCount,
     TermsAcceptanceRepository,
     UserCounts,
@@ -410,8 +411,12 @@ class SqlAlchemyUserRepository(UserRepository):
         status: UserStatus | None = None,
         verified: bool | None = None,
         also_user_ids: Sequence[UUID] = (),
+        roles: Sequence[UserRole] | None = None,
+        created_before: datetime | None = None,
+        exclude_user_ids: Collection[UUID] = (),
+        exclude_emails: frozenset[str] = frozenset(),
     ) -> list[User]:
-        stmt = select(UserModel).order_by(desc(UserModel.created_at)).offset(offset)
+        stmt = select(UserModel).order_by(desc(UserModel.created_at), UserModel.id).offset(offset)
         if search:
             # `%` y `_` del texto se escapan: son comodines de LIKE.
             escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
@@ -429,6 +434,14 @@ class SqlAlchemyUserRepository(UserRepository):
             stmt = stmt.where(UserModel.status == status.value)
         if verified is not None:
             stmt = stmt.where(UserModel.is_verified.is_(verified))
+        if roles is not None:
+            stmt = stmt.where(UserModel.role.in_([r.value for r in roles]))
+        if created_before is not None:
+            stmt = stmt.where(UserModel.created_at < created_before)
+        if exclude_user_ids:
+            stmt = stmt.where(UserModel.id.notin_(list(exclude_user_ids)))
+        if exclude_emails:
+            stmt = stmt.where(UserModel.email.notin_(exclude_emails))
         if limit is not None:
             stmt = stmt.limit(limit)
         result = await self._session.execute(stmt)
@@ -457,6 +470,31 @@ class SqlAlchemyUserRepository(UserRepository):
             SignupOriginCount(origin=origin, role=UserRole(role), count=count)
             for origin, role, count in rows
         ]
+
+    async def list_signup_cohort(
+        self,
+        *,
+        role: UserRole,
+        start: datetime,
+        end: datetime,
+        exclude_emails: frozenset[str] = frozenset(),
+    ) -> list[SignupCohortMember]:
+        stmt = select(UserModel.id, UserModel.is_verified).where(
+            UserModel.created_at >= start,
+            UserModel.created_at < end,
+            UserModel.role == role.value,
+        )
+        if exclude_emails:
+            stmt = stmt.where(UserModel.email.notin_(exclude_emails))
+        rows = (await self._session.execute(stmt)).all()
+        return [SignupCohortMember(user_id=uid, email_confirmed=bool(ok)) for uid, ok in rows]
+
+    async def count_unconfirmed(self, *, exclude_emails: frozenset[str] = frozenset()) -> int:
+        unconfirmed = self._unconfirmed()
+        if exclude_emails:
+            unconfirmed = unconfirmed.where(UserModel.email.notin_(exclude_emails))
+        stmt = select(func.count()).select_from(unconfirmed.subquery())
+        return (await self._session.execute(stmt)).scalar_one()
 
     async def count_stats(self, *, exclude_emails: frozenset[str] = frozenset()) -> UserCounts:
         # Una sola query con SUM/CASE en vez de traer toda la tabla y contar

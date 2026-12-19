@@ -5,6 +5,7 @@ Mapea el agregado `Claim` (con sus `Evidence`) a/desde las tablas
 manda a borrar a `identity_evidence_file_deletions` (ADR-0021).
 """
 
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -12,6 +13,7 @@ from sqlalchemy import case, exists, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.chunks import chunks
 from app.core.row_state import unchanged_since_read
 from app.modules.application.domain.value_objects import ApplicationStatus
 from app.modules.application.infrastructure.models import ShiftApplicationModel
@@ -372,6 +374,21 @@ class SqlAlchemyClaimRepository(ClaimRepository):
         )
         result = await self._session.execute(stmt)
         return {row[0] for row in result.all()}
+
+    async def submitted_user_ids(
+        self, user_ids: Sequence[UUID], claim_type: ClaimType
+    ) -> set[UUID]:
+        found: set[UUID] = set()
+        for chunk in chunks(user_ids):
+            result = await self._session.execute(
+                select(IdentityClaimModel.user_id).where(
+                    IdentityClaimModel.user_id.in_(chunk),
+                    IdentityClaimModel.claim_type == claim_type.value,
+                    IdentityClaimModel.submitted_at.is_not(None),
+                )
+            )
+            found |= {row[0] for row in result.all()}
+        return found
 
     async def set_verified_name(self, user_id: UUID, full_name: str) -> None:
         """La admin corrigió el nombre de una persona ya verificada: el nombre

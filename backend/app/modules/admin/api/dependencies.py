@@ -43,6 +43,7 @@ from app.modules.subscription.infrastructure.repositories import (
     SqlAlchemySubscriptionRepository,
 )
 from app.modules.support.infrastructure.repositories import SqlAlchemySupportTicketRepository
+from app.modules.verification.infrastructure.repositories import SqlAlchemyClaimRepository
 from app.modules.worker.infrastructure.repositories import SqlAlchemyWorkerProfileRepository
 
 logger = logging.getLogger(__name__)
@@ -93,6 +94,7 @@ def get_admin_service(
         shift_closer=shift_service,
         identity_status=estado_de_identidad_con(session),
         verified_name_setter=nombre_verificado_con(session),
+        claims=SqlAlchemyClaimRepository(session),
     )
 
 
