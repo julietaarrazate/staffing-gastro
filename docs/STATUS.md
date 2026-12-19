@@ -28,7 +28,7 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- Revisión previa a la beta, avisos de cupo: mail a la admin antes de que un servicio llegue a su tope (backend `notification/infrastructure/quota_watch.py`, `core/gemini.py`, `core/config.py`; ADR-0030). Quien retomó la revisión el 2026-12-18 (falta anotar si Abril o Julieta), PR #896.
+- Revisión previa a la beta, endurecimiento final (backend `core/url.py`, `upload`, `chat`, `assistant`, `identity`, `admin`; frontend `lib/image-resize.ts`, `/restablecer`, `/verificar-email`, `next.config.ts`). Quien retomó la revisión el 2026-12-18 (falta anotar si Abril o Julieta), PR #PRNUM.
 
 ---
 
@@ -54,7 +54,8 @@ sección y queda la bitácora.
 | 9 | Panel de admin y datos: registro consultable de las acciones de admin; el monitoreo de errores sin datos personales | ✅ En producción (#893) |
 | 10a | Accesibilidad y entrada: título de pestaña por pantalla, foco del menú del celular, borde de los campos, etiqueta de «Años de experiencia», foto del acceso pedida desde el HTML ([historial](./historial/2026-12-18-accesibilidad-y-entrada.md)) | ✅ En producción (#893) |
 | 10b | Orden: docs que se contradicen (incluido `TRUST_SYSTEM.md`); pruebas con fecha vencida; acciones de GitHub fijadas por SHA; CORS; topes de Gemini debajo del cupo | ✅ En producción (#893) |
-| 11 | Avisos de cupo: mail a la admin al 80 % y al 95 % del cupo de Gemini, Cloudinary y Neon; pasos a mano para Cloudflare, GitHub y Sentry ([historial](./historial/2026-12-18-avisos-de-cupo.md)) | 🔄 En PR (#896) |
+| 11 | Avisos de cupo: mail a la admin al 80 % y al 95 % del cupo de Gemini, Cloudinary y Neon; pasos a mano para Cloudflare, GitHub y Sentry ([historial](./historial/2026-12-18-avisos-de-cupo.md)) | ✅ En producción (#896) |
+| 12 | Endurecimiento final: imágenes de perfil sólo de la subida propia, topes de subida más bajos, límites del chat en vivo y del asistente por cuenta, quitar el rol de admin, turnos sin pago de $0, fotos de identidad achicadas en el navegador, token fuera de la barra de direcciones, `/admin` fuera de los buscadores, guía de incidentes ([backend](./historial/2026-12-18-endurecimiento-backend.md), [navegador](./historial/2026-12-18-endurecimiento-navegador.md)) | 🔄 En PR (#PRNUM) |
 
 Las tandas 5 a 10 son la propuesta del 2026-12-18. **Orden aprobado ese día:** primero lo que
 frena una tanda grande de altas (8a, 8b), después la 5 y el resto como están; un PR cada una, con
@@ -616,6 +617,7 @@ pasaron y no hay que reintroducir: [`BUGS.md`](./BUGS.md).
 
 ## Pendiente de Julieta (operativo, no es código)
 
+- **Pedidos listos para Claude en Chrome** (alertas de cupo en los paneles, clave de Neon en Render, proteger `main`, pruebas de la app real): [`docs/reference/PEDIDOS_CLAUDE_EN_CHROME.md`](./reference/PEDIDOS_CLAUDE_EN_CHROME.md).
 - **Teaser «El futuro de la gastronomía» (2026-11-27):** antes de publicar los
   videos o la presentación, repasar la lista «Antes de publicarlo» de la página
   privada del archivo. Qué es y dónde está cada pieza:
