@@ -44,6 +44,9 @@ const ACCIONES: Record<string, { verbo: string; a: boolean }> = {
   registrar_compromiso: { verbo: "registró el compromiso de pago de", a: false },
   borrar_compromiso: { verbo: "borró el compromiso de pago de", a: false },
   borrar_contacto_encuesta: { verbo: "borró el contacto de una respuesta de la encuesta", a: false },
+  cargar_vencimiento: { verbo: "cargó un vencimiento en «Servicios»", a: false },
+  editar_vencimiento: { verbo: "corrigió un vencimiento en «Servicios»", a: false },
+  borrar_vencimiento: { verbo: "borró un vencimiento de «Servicios»", a: false },
 };
 
 function Fila({ accion }: { accion: AdminAction }) {

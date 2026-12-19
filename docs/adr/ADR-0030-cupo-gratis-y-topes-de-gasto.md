@@ -5,8 +5,11 @@
 
 ## Contexto
 
-Oído corre sobre servicios con plan gratis (Neon, Vercel, Cloudinary, Resend,
-Sentry, Gemini, Cloudflare, GitHub, Zernio). El riesgo que quiere evitar
+Oído corre sobre servicios con plan gratis (Neon, Cloudinary, Resend, Sentry,
+Gemini, GitHub, Zernio) y dos pagos de precio conocido: Cloudflare (Workers
+Paid, desde diciembre de 2026) y Render (Starter desde el 2026-12-31). Hasta
+el 2026-12-19 este párrafo contaba a Cloudflare entre los gratis; la tabla ya
+lo tenía como pago. El riesgo que quiere evitar
 Julieta es conocido: un producto anda bien en pruebas, llegan usuarios reales,
 algún servicio pasa su límite y aparece un cargo que nadie esperaba. Pasa
 sobre todo con servicios que **cobran el excedente** en vez de **cortar**, y
@@ -15,8 +18,10 @@ con APIs cuya clave está atada a una cuenta con tarjeta.
 ## Decisión
 
 1. **Plan gratis por defecto.** Ningún servicio pasa a pago sin el «sí»
-   explícito de Julieta, anotado en la tabla de abajo. Única excepción vigente:
-   Render Starter (USD 7 fijos por mes, decidido el 2026-11-18).
+   explícito de Julieta, anotado en la tabla de abajo. Excepciones vigentes:
+   Render Starter (USD 7 fijos por mes, decidido el 2026-11-18) y Cloudflare
+   Workers Paid (unos USD 5 por mes; **cobra el excedente**, así que su alerta
+   de uso y de facturación es la que más importa).
 2. **Mejor que corte a que cobre.** Si un servicio puede funcionar sin tarjeta,
    no se le carga tarjeta. Si la exige, se configura un tope de gasto o una
    alerta de facturación en el valor más bajo que permita.
@@ -105,4 +110,16 @@ tabla van las notas de Render.
   | Render | Nadie: en Free se mira a mano hasta el 2026-12-31; Starter es de precio fijo | — |
 
   El mail diario de la cola de identidad suma una línea con el último uso
-  leído. Sigue pendiente, no urgente, una vista en `/admin/metricas`.
+  leído.
+- **Pantalla «Servicios» (2026-12-19).** `/admin/servicios` muestra el uso de
+  cada servicio con un semáforo que corta donde cortan los mails (amarillo
+  desde el 80 %, rojo desde el 95 %); los que el backend no puede leer
+  (Cloudflare, Render, Sentry, GitHub Actions) figuran como «Se mira a mano»,
+  con su plan y el link a su panel. El plan de cada uno está escrito en
+  `backend/app/modules/admin/domain/servicios.py` (`CATALOGO`): **si cambia
+  una fila de la tabla de arriba, se cambia ahí en el mismo PR.**
+- **Vencimientos (2026-12-19).** Lo que vence (el dominio, una renovación
+  anual, el fin de una prueba gratis) no lo informa ningún proveedor de una
+  forma que se pueda leer: la admin lo carga a mano en la misma pantalla y el
+  backend manda un mail 30 y 7 días antes
+  (`backend/app/modules/admin/infrastructure/expiration_notice.py`).

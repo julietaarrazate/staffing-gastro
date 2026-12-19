@@ -44,6 +44,8 @@ const NAV: NavItem[] = [
   { href: "/admin/leads", label: "Crecimiento" },
   { href: "/admin/metricas", label: "Métricas" },
   { href: "/admin/herramientas", label: "Herramientas" },
+  // Uso y cupo de cada servicio externo, y lo que vence (ADR-0030).
+  { href: "/admin/servicios", label: "Servicios" },
   // Verificación en dos pasos de la cuenta (ADR-0023).
   { href: "/admin/seguridad", label: "Seguridad" },
   // Qué hizo cada admin, sobre quién y cuándo.

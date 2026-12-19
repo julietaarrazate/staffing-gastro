@@ -7,6 +7,7 @@ from uuid import UUID
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.database import get_session
 from app.core.ws_manager import ws_manager
 from app.modules.admin.api.identidad import estado_de_identidad_con, nombre_verificado_con
@@ -16,6 +17,9 @@ from app.modules.admin.application.ports import (
     LiveConnectionCloser,
 )
 from app.modules.admin.application.services import AdminService
+from app.modules.admin.application.servicios import ServiceUsageReader, ServiciosService
+from app.modules.admin.domain.servicios import Medicion
+from app.modules.admin.infrastructure.expirations import SqlAlchemyExpirationRepository
 from app.modules.admin.infrastructure.action_log import SqlAlchemyAdminActionLog
 from app.modules.application.infrastructure.repositories import (
     SqlAlchemyShiftApplicationRepository,
@@ -26,6 +30,7 @@ from app.modules.identity.infrastructure.repositories import (
     SqlAlchemyUserRepository,
 )
 from app.modules.notification.application.services import PushService
+from app.modules.notification.infrastructure.quota_watch import lecturas_para_panel
 from app.modules.notification.infrastructure.repositories import (
     SqlAlchemyPushSubscriptionRepository,
 )
@@ -127,3 +132,36 @@ async def anotar_sin_frenar(
                 "target_id": str(target_id),
             },
         )
+
+
+class _QuotaUsageReader(ServiceUsageReader):
+    """Adaptador del puerto sobre los lectores de cupo (ADR-0030)."""
+
+    async def read(self) -> list[Medicion]:
+        return [
+            Medicion(
+                # `neon_espacio` y `neon_computo` son dos cupos de Neon.
+                servicio=lectura.servicio.split("_")[0],
+                nombre=lectura.nombre,
+                porcentaje=lectura.porcentaje,
+                detalle=lectura.detalle,
+                al_tope=lectura.al_tope,
+            )
+            for lectura in await lecturas_para_panel()
+        ]
+
+
+def get_service_usage_reader() -> ServiceUsageReader:
+    return _QuotaUsageReader()
+
+
+def get_servicios_service(
+    session: Annotated[AsyncSession, Depends(get_session)],
+    usage: Annotated[ServiceUsageReader, Depends(get_service_usage_reader)],
+) -> ServiciosService:
+    return ServiciosService(
+        usage,
+        SqlAlchemyExpirationRepository(session),
+        aviso=settings.quota_alert_percent,
+        critico=settings.quota_alert_percent_critical,
+    )
