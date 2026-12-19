@@ -1112,3 +1112,46 @@ async def test_evento_con_horario_propio_de_un_rol_se_publica_con_ese_horario(cl
     r = await client.post("/api/v1/shifts/events", headers=employer, json=evento)
     assert r.status_code in (400, 422), r.text
     assert await _cuantos_turnos(client, employer) == antes
+
+
+# --- El día lo calcula el servidor (2026-12-19) ------------------------------
+
+
+def test_el_dia_nombrado_corrige_el_que_puso_el_modelo():
+    """«El jueves de 20 a 00»: el modelo se corrió un día; se corrige el día y
+    se conservan las horas, con el fin al día siguiente."""
+    from datetime import datetime
+
+    from app.core.gemini_horarios import PistasDeHorario, resolver_horario
+    from app.core.tz import ARG_TZ
+
+    ahora = datetime(2026, 12, 19, 15, 0, tzinfo=ARG_TZ)  # sábado
+    r = resolver_horario(
+        "2026-12-23T20:00:00-03:00",
+        "2026-12-24T00:00:00-03:00",
+        PistasDeHorario(hora_ambigua=False, fecha_dicha="otra", dia_dicho="jueves"),
+        ahora,
+    )
+    assert r.start_at == "2026-12-24T20:00:00-03:00"
+    assert r.end_at == "2026-12-25T00:00:00-03:00"
+
+
+def test_sin_dia_nombrado_o_con_fecha_suelta_no_se_toca_el_dia():
+    from datetime import datetime
+
+    from app.core.gemini_horarios import PistasDeHorario, dia_de_referencia, resolver_horario
+    from app.core.tz import ARG_TZ
+
+    ahora = datetime(2026, 12, 19, 15, 0, tzinfo=ARG_TZ)
+    for dia in (None, "ninguno", "fecha", "cualquiera"):
+        r = resolver_horario(
+            "2026-12-31T21:00:00-03:00",
+            "2027-01-01T05:00:00-03:00",
+            PistasDeHorario(hora_ambigua=False, fecha_dicha="otra", dia_dicho=dia),
+            ahora,
+        )
+        assert r.start_at == "2026-12-31T21:00:00-03:00"
+        assert r.end_at == "2027-01-01T05:00:00-03:00"
+    assert dia_de_referencia("mañana", ahora.date()).isoformat() == "2026-12-20"
+    assert dia_de_referencia("sábado", ahora.date()).isoformat() == "2026-12-19"
+    assert dia_de_referencia("viernes", ahora.date()).isoformat() == "2026-12-25"

@@ -20,6 +20,39 @@ from app.core.tz import _DIAS, ARG_TZ
 
 FECHAS_DICHAS = ["ninguna", "hoy", "otra"]
 
+# Qué día nombró el texto, como referencia de forma fija. La fecha la calcula
+# el servidor (`dia_de_referencia`), no el modelo: un modelo chico se corre un
+# día al deducir "el jueves" (juego de casos del 2026-12-19).
+DIAS_DICHOS = [
+    "ninguno",
+    "hoy",
+    "mañana",
+    "pasado_mañana",
+    "lunes",
+    "martes",
+    "miércoles",
+    "jueves",
+    "viernes",
+    "sábado",
+    "domingo",
+    "fecha",
+]
+
+
+def dia_de_referencia(ref: object, hoy: date) -> date | None:
+    """"jueves" -> el próximo jueves (hoy incluido); "mañana" -> mañana. Nada
+    si el texto no nombró el día o dio una fecha suelta ("el 31"), que queda
+    como la puso el modelo."""
+    if ref == "hoy":
+        return hoy
+    if ref == "mañana":
+        return hoy + timedelta(days=1)
+    if ref == "pasado_mañana":
+        return hoy + timedelta(days=2)
+    if ref in _DIAS:
+        return hoy + timedelta(days=(_DIAS.index(ref) - hoy.weekday()) % 7)
+    return None
+
 # Antes de esta hora, una hora ambigua ("a las 6") casi nunca es de la mañana
 # en gastronomía: se toma la de la tarde/noche.
 _PRIMERA_HORA_DE_LA_MANANA = 7
@@ -50,6 +83,8 @@ class PistasDeHorario:
     # El fin no se dijo: sale de inicio + duración.
     fin_calculado: bool = False
     duracion_horas: float | None = None
+    # El día tal como se nombró ("jueves", "mañana"); ver `DIAS_DICHOS`.
+    dia_dicho: str | None = None
 
 
 @dataclass(frozen=True)
@@ -80,6 +115,7 @@ def pistas_desde(data: dict) -> PistasDeHorario:
         fecha_dicha=fecha,
         fin_calculado=data.get("fin_calculado") is True,
         duracion_horas=duracion,
+        dia_dicho=dia if (dia := data.get("dia_dicho")) in DIAS_DICHOS else None,
     )
 
 
@@ -146,6 +182,15 @@ def resolver_horario(
     end = _en_art_acotado(end_raw, hoy)
     if start is None:
         return HorarioResuelto(start_at=None, end_at=end.isoformat() if end else None)
+
+    # El día que el texto nombró lo calcula el servidor: si el modelo puso
+    # otro, se corrige el día y se conserva la hora (el fin se mueve igual).
+    dia = dia_de_referencia(pistas.dia_dicho, hoy)
+    if dia is not None and dia != start.date():
+        corrimiento = dia - start.date()
+        start += corrimiento
+        if end is not None:
+            end += corrimiento
 
     notas: list[str] = []
     original = start

@@ -35,8 +35,10 @@ import httpx
 
 from app.core.config import settings
 from app.core.gemini_horarios import (
+    DIAS_DICHOS,
     FECHAS_DICHAS,
     PistasDeHorario,
+    dia_de_referencia,
     fecha_en_rango,
     nota_de_urgente,
     pistas_desde,
@@ -165,7 +167,11 @@ que decidir vos; false si el texto la dejaba clara.
   · `fecha_dicha`: "ninguna" si el texto no nombra el día; "hoy" si dice hoy/esta noche/ahora; \
 "otra" si nombra mañana, un día de la semana o una fecha.
   · `fin_calculado`: true si el fin NO se dijo y lo calculaste con inicio + duración.
-  · `duracion_horas`: la duración en horas si el texto la dice ("son 6 horas" -> 6). Null si no."""
+  · `duracion_horas`: la duración en horas si el texto la dice ("son 6 horas" -> 6). Null si no.
+  · `dia_dicho`: el día del turno TAL COMO LO NOMBRA el texto, sin calcular nada: "hoy" (hoy, \
+esta noche), "mañana", "pasado_mañana", o el día de la semana ("el jueves", "este viernes" -> \
+"jueves", "viernes"); "fecha" si da un número de día o una fecha ("el 31", "24/12"); "ninguno" \
+si no nombra el día."""
 
 _PISTAS_DE_HORARIO_SCHEMA = {
     "hora_inicio_dicha": {"type": "INTEGER", "nullable": True},
@@ -173,6 +179,7 @@ _PISTAS_DE_HORARIO_SCHEMA = {
     "fecha_dicha": {"type": "STRING", "enum": FECHAS_DICHAS, "nullable": True},
     "fin_calculado": {"type": "BOOLEAN", "nullable": True},
     "duracion_horas": {"type": "NUMBER", "nullable": True},
+    "dia_dicho": {"type": "STRING", "enum": DIAS_DICHOS, "nullable": True},
 }
 
 
@@ -964,7 +971,9 @@ dentro del rol su `hora_inicio_dicha` y su `hora_inferida`, con las mismas regla
 represente la pregunta; "todos" si no se puede inferir algo más específico).
 - `buscar_candidatos`: `search_position` (de la lista de arriba, o "desconocido").
 - `ver_postulantes`: `applicants_position` (de la lista de arriba, o "desconocido") y \
-`applicants_date_hint` (fecha ISO YYYY-MM-DD si se puede inferir del texto, null si no).
+`applicants_date_hint` (fecha ISO YYYY-MM-DD si se puede inferir del texto, null si no) y \
+`applicants_dia` (el día tal como lo nombra el texto, con los mismos valores que `dia_dicho`: \
+"el bartender de mañana" -> "mañana"; "el mozo del sábado" -> "sábado").
 - `consultar_verificacion`: `verification_name`, el nombre (o parte del nombre) de la persona \
 mencionada, tal cual aparece en el texto (ej. "Juan Pérez", "Camila"). Si no se menciona ningún \
 nombre, el intent es `desconocido`, no `consultar_verificacion`.
@@ -973,7 +982,9 @@ no de vos). Sólo: `repeat_position` (el puesto del turno a repetir, de la lista
 "desconocido" si no lo dice), `repeat_date_hint` (fecha ISO YYYY-MM-DD del turno ORIGINAL si se \
 puede inferir: "el sábado pasado" es el sábado anterior a hoy; null si dice "el último", "la \
 última vez", "el de siempre" o no precisa cuál), `repeat_new_date` (fecha ISO YYYY-MM-DD para la \
-que lo quiere AHORA: "para mañana", "este viernes"; null si no la dice) y `repeat_new_time` (hora \
+que lo quiere AHORA: "para mañana", "este viernes"; null si no la dice), `repeat_new_dia` (ese mismo día NUEVO tal como lo nombra el texto, con los \
+valores de `dia_dicho`: "para mañana" -> "mañana", "este viernes" -> "viernes"; "ninguno" si no \
+lo dice) y `repeat_new_time` (hora \
 de inicio nueva en 24 h "HH:MM" sólo si pide OTRA hora; null si no).
 - En `crear_turno`/`crear_evento`, `del_historial`: lista de los campos que completaste con el \
 contexto de turnos anteriores porque el texto no los decía ("puesto", "horario", "pago"). Vacía si \
@@ -1030,6 +1041,7 @@ _ASSISTANT_RESPONSE_SCHEMA = {
         "repeat_position": {"type": "STRING", "enum": [*_POSITIONS, "desconocido"], "nullable": True},
         "repeat_date_hint": {"type": "STRING", "nullable": True},
         "repeat_new_date": {"type": "STRING", "nullable": True},
+        "repeat_new_dia": {"type": "STRING", "enum": DIAS_DICHOS, "nullable": True},
         "repeat_new_time": {"type": "STRING", "nullable": True},
         "query_filter": {"type": "STRING", "enum": _ASSISTANT_QUERY_FILTERS, "nullable": True},
         "search_position": {"type": "STRING", "enum": [*_POSITIONS, "desconocido"], "nullable": True},
@@ -1039,6 +1051,7 @@ _ASSISTANT_RESPONSE_SCHEMA = {
             "nullable": True,
         },
         "applicants_date_hint": {"type": "STRING", "nullable": True},
+        "applicants_dia": {"type": "STRING", "enum": DIAS_DICHOS, "nullable": True},
         "verification_name": {"type": "STRING", "nullable": True},
     },
     "required": ["intent"],
@@ -1274,13 +1287,16 @@ async def interpret_assistant_query(
         query_filter=query_filter,
         search_position=search_position,
         applicants_position=applicants_position,
-        applicants_date_hint=_fecha_iso(data.get("applicants_date_hint")),
+        applicants_date_hint=_fecha_nombrada(
+            data.get("applicants_dia"), ahora.date()
+        ) or _fecha_iso(data.get("applicants_date_hint")),
         verification_name=verification_name,
         missing=missing,
         assumptions=assumptions,
         repeat_position=repeat_position,
         repeat_date_hint=_fecha_iso(data.get("repeat_date_hint")),
-        repeat_new_date=_fecha_iso_acotada(data.get("repeat_new_date"), ahora.date()),
+        repeat_new_date=_fecha_nombrada(data.get("repeat_new_dia"), ahora.date())
+        or _fecha_iso_acotada(data.get("repeat_new_date"), ahora.date()),
         repeat_new_time=_hora_del_dia(data.get("repeat_new_time")),
     )
 
@@ -1318,6 +1334,13 @@ _WORKER_DATE_REFS = [
     "domingo",
     "fecha",
 ]
+
+
+def _fecha_nombrada(ref: object, hoy: date) -> str | None:
+    """La fecha ISO del día que el texto nombró ("mañana", "viernes"),
+    calculada acá; nada si no nombró uno o dio una fecha suelta."""
+    dia = dia_de_referencia(ref, hoy)
+    return dia.isoformat() if dia is not None else None
 
 
 def _fecha_de_referencia(ref: object, fecha: object, hoy: date) -> date | None:
