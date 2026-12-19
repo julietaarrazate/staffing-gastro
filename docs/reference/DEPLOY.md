@@ -186,8 +186,11 @@ Etapas y resultados en
   Cloudflare Web Analytics), sólo si la inyección automática no llega a las
   páginas; con las dos a la vez las visitas se cuentan doble.
   Opcional: `NEXT_PUBLIC_POSTHOG_KEY` (la clave pública del proyecto de
-  PostHog) prende la medición de uso anónima (ADR-0044); sin ella no se
-  carga nada. `NEXT_PUBLIC_POSTHOG_HOST` sólo si no es la nube de la UE.
+  PostHog) prende la medición de uso y la grabación de sesiones (ADR-0044);
+  sin ella no se carga nada. `NEXT_PUBLIC_POSTHOG_HOST` sólo si no es la
+  nube de la UE. `NEXT_PUBLIC_POSTHOG_RECORDING_SAMPLE` (de 0 a 1, por
+  defecto 1) es la fracción de sesiones que se graba. Las tres son de
+  compilación: cambiar una pide volver a publicar.
 - **Para que el login ande ahí**, la dirección tiene que estar en (desde el
   2026-12-18 **no** está en `CORS_ORIGINS`: producción es `oido.com.ar` y el
   origen de prueba se sacó; si hay que probar el login ahí, sumarla en

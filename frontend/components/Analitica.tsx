@@ -3,35 +3,43 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
-import { analiticaActiva, fijarAudiencia, medirPagina } from "@/lib/analitica";
+import { analiticaActiva, esDeAdmin, fijarAudiencia } from "@/lib/analitica";
 import { GUEST_EMPLOYER_EMAIL, GUEST_WORKER_EMAIL } from "@/lib/worker-profile";
 
 /**
- * Medición de uso anónima (PostHog, ADR-0044): le dice a `lib/analitica.ts` a
- * quién se puede medir y registra cada pantalla vista. No dibuja nada, y sin
- * `NEXT_PUBLIC_POSTHOG_KEY` no hace nada.
+ * Medición de uso (PostHog, ADR-0044): le dice a `lib/analitica.ts` a quién se
+ * está midiendo. No dibuja nada, y sin `NEXT_PUBLIC_POSTHOG_KEY` no hace nada.
  *
- * No se mide a la admin, ni «Ver como» (la admin mirando la app como otra
- * persona), ni las cuentas invitadas de la beta, ni nada bajo `/admin` (eso
- * último lo corta `lib/analitica.ts`). Mientras la sesión se está leyendo no
- * se sabe quién es: no se manda nada.
+ * - No se mide ni se graba a la admin, ni «Ver como» (la admin mirando la app
+ *   como otra persona), ni nada bajo `/admin`: ahí se ven documentos y mails
+ *   de otras personas.
+ * - A quien tiene sesión se la identifica con el id interno de su cuenta y su
+ *   rol. Nada más sale de acá: ni nombre, ni mail, ni teléfono.
+ * - Las cuentas invitadas de la beta son compartidas: se miden sin identificar.
+ * - Mientras la sesión se está leyendo no se sabe quién es: no se carga nada.
  */
 export default function Analitica() {
   const { user, loading, reconnecting, impersonating } = useAuth();
   const pathname = usePathname();
+  const id = user?.id ?? null;
   const rol = user?.role;
   const invitada = user?.email === GUEST_WORKER_EMAIL || user?.email === GUEST_EMPLOYER_EMAIL;
-  const excluida = rol === "admin" || impersonating !== null || invitada;
+  const enAdmin = pathname ? esDeAdmin(pathname) : false;
+  const excluida = rol === "admin" || impersonating !== null || enAdmin;
 
   useEffect(() => {
     if (!analiticaActiva()) return;
     // `reconnecting`: el servidor no contestó y todavía no se sabe si hay
     // sesión (una admin con el backend dormido se vería como «sin sesión»).
-    const sinSaber = loading || reconnecting;
-    fijarAudiencia(sinSaber ? "desconocida" : excluida ? "excluida" : "medible");
-    if (sinSaber || excluida || !pathname) return;
-    medirPagina(pathname, rol === "worker" || rol === "employer" ? rol : "sin_sesion");
-  }, [loading, reconnecting, excluida, pathname, rol]);
+    if (excluida) {
+      fijarAudiencia("excluida");
+    } else if (loading || reconnecting) {
+      fijarAudiencia("desconocida");
+    } else {
+      const identificable = id !== null && !invitada && (rol === "worker" || rol === "employer");
+      fijarAudiencia("medible", identificable ? { id: String(id), rol } : null);
+    }
+  }, [loading, reconnecting, excluida, invitada, id, rol]);
 
   return null;
 }

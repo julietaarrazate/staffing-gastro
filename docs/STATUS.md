@@ -28,7 +28,7 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- (Nada abierto.)
+- Julieta · medición de uso con PostHog (frontend) · PR #907
 
 ---
 
@@ -61,9 +61,9 @@ sección y queda la bitácora.
 | 15 | Asistente intérprete: resuelve horas ambiguas con el reloj, calcula el fin por duración, deja un pre-chequeo con doble confirmación en turno, evento y turno repetido, horario y pago por puesto en eventos, «estoy libre el sábado» para el trabajador y el cupo a la vista ([historial](./historial/2026-12-19-asistente-interprete.md)) | ✅ En producción (#903) |
 | 16 | Email sin confirmar (se puede entrar y mirar, no publicar ni postularse; recordatorios a los 3 y 7 días), nombre del titular fuera de la ficha pública del comercio y plazo de 48 horas hábiles de revisión de identidad a la vista ([historial](./historial/2026-12-19-email-sin-confirmar.md)) | ✅ En producción (#904) |
 | 17 | Pantalla «Servicios» del panel de admin: uso y cupo de cada servicio con semáforo, los que se miran a mano con su plan, vencimientos cargados a mano y mail 30 y 7 días antes; ADR-0030 corregido (Cloudflare es pago) ([historial](./historial/2026-12-19-pantalla-servicios.md)) | ✅ En producción (#906) |
-| 18 | PostHog para medir el uso, sin datos personales ([ADR-0044](./adr/ADR-0044-posthog-sin-datos-personales.md)): sólo en el navegador, apagado hasta cargar `NEXT_PUBLIC_POSTHOG_KEY`, sin cookies, sin grabación, sin identificar a nadie, lista cerrada de eventos del embudo; `/privacidad` y versión de términos nuevas ([historial](./historial/2026-12-19-posthog.md)) | ✅ En producción (#907), **apagado**: falta que Julieta cree la cuenta y cargue la clave ([pasos](./reference/PENDIENTE_OPERATIVO.md)) |
+| 18 | PostHog con medición completa ([ADR-0044](./adr/ADR-0044-posthog-medicion-y-grabacion.md)): grabación de sesiones con los campos tapados, clics, mapas de calor y el embudo; identifica sólo con el id interno y el rol; la admin, `/admin`, «Ver como», el chat, la verificación de identidad y de comercio y el CV quedan afuera; `localStorage` sin cookies, servidores en la UE, empaquetado con la app (ningún `script-src` nuevo), topes propios; apagado sin `NEXT_PUBLIC_POSTHOG_KEY`. **El texto de `/privacidad` no cambia en este PR** ([historial](./historial/2026-12-19-posthog.md)) | 🟡 PR #907 abierto. Al mergear queda **apagado** hasta que Julieta configure el proyecto y cargue la clave ([pasos](./reference/PENDIENTE_OPERATIVO.md)). **Antes de abrir la beta a gente fuera del grupo de prueba:** `/privacidad` + versión de términos y la declaración en la AAIP (condición del ADR-0044) |
 
-**Lo que sigue después de la fila 18, en orden (aprobado el 2026-12-19):** (3) baja de cuenta y exportación de datos desde el perfil; (4) resto del dashboard en un solo PR: embudo en «Métricas», clientes y comercios inactivos en «Personas», resumen en «Hoy» y la marca de email confirmado; (5) dejar Claude preparado y apagado como alternativa a Gemini (Gemini sigue siendo el proveedor; el juego de 40 casos de `backend/scripts/eval_asistente.py` no se corre sin el «sí»); (6) revisión completa de funcionalidad y experiencia, renderizada, con lista priorizada. **Forma de trabajo acordada:** pocos PRs, la suite de pantalla completa se corre en la sesión antes de marcar un PR listo, pocos agentes a la vez. **Sin plan todavía:** pausar el chat cuando hay un reporte y la accesibilidad grande. **A recordar en cada cierre de tanda:** la inscripción de la base en la AAIP, antes de la beta.
+**Lo que sigue después de la fila 18, en orden (aprobado el 2026-12-19):** (3) baja de cuenta y exportación de datos desde el perfil; (4) resto del dashboard en un solo PR: embudo en «Métricas», clientes y comercios inactivos en «Personas», resumen en «Hoy» y la marca de email confirmado; (5) dejar Claude preparado y apagado como alternativa a Gemini (Gemini sigue siendo el proveedor; el juego de 40 casos de `backend/scripts/eval_asistente.py` no se corre sin el «sí»); (6) revisión completa de funcionalidad y experiencia, renderizada, con lista priorizada. **Forma de trabajo acordada:** pocos PRs, la suite de pantalla completa se corre en la sesión antes de marcar un PR listo, pocos agentes a la vez. **Sin plan todavía:** pausar el chat cuando hay un reporte y la accesibilidad grande. **A recordar en cada cierre de tanda:** la inscripción de la base en la AAIP, antes de la beta; y, antes de abrirla a gente fuera del grupo de prueba con consentimiento, el texto de `/privacidad` con la grabación de sesiones de PostHog y la versión nueva de los términos (condición del [ADR-0044](./adr/ADR-0044-posthog-medicion-y-grabacion.md)): va al final, después de la revisión general.
 
 Las tandas 5 a 10 son la propuesta del 2026-12-18. **Orden aprobado ese día:** primero lo que
 frena una tanda grande de altas (8a, 8b), después la 5 y el resto como están; un PR cada una, con
@@ -83,7 +83,8 @@ postulación, primer turno); y el procedimiento escrito para la baja y la supres
 `GUEST_ACCESS_PIN` el día que abre; Render a Starter (2026-12-31); mirar planes y cupos de
 Neon, Cloudinary y Resend; probar en celulares de verdad (instalar la app, avisos en iOS, GPS
 del check-in); decidir quién opera la cola de verificación, el soporte y las alertas; lo legal
-(AAIP).
+(AAIP, que ahora tiene que declarar también la grabación de sesiones y a PostHog como
+proveedor en la UE, y el texto de `/privacidad` que la describa: condición del ADR-0044).
 
 **Lo que la revisión deja abierto** (detalle en los ítems de «Qué sigue»):
 
@@ -706,7 +707,13 @@ pasaron y no hay que reintroducir: [`BUGS.md`](./BUGS.md).
   `--apply` (privatiza los pendientes y **borra** los DNI/constancias de
   claims ya decididos). Comando completo en
   [`PENDIENTE_OPERATIVO.md`](./reference/PENDIENTE_OPERATIVO.md), ítem 5b.
-- **Inscribir la base en el Registro Nacional de Bases de Datos** (AAIP).
+- **Inscribir la base en el Registro Nacional de Bases de Datos** (AAIP), declarando
+  también la grabación de sesiones y a PostHog como proveedor en la UE (ADR-0044).
+- **Antes de abrir la beta a gente fuera del grupo de prueba con consentimiento:**
+  `/privacidad` tiene que describir la medición y la grabación de PostHog, y subir
+  `LEGAL_TERMS_VERSION` y `frontend/lib/legal.ts` (condición del
+  [ADR-0044](./adr/ADR-0044-posthog-medicion-y-grabacion.md)). Va al final, después de
+  la revisión general. Si no se llega, se apaga borrando `NEXT_PUBLIC_POSTHOG_KEY`.
 - **Confirmar** en Render `ENVIRONMENT=production` (controla la cookie del
   refresh token, TECH_DEBT S1) y `GEMINI_API_KEY` (sin ella, "Describí el
   turno" y el asistente responden 503 con un mensaje claro).

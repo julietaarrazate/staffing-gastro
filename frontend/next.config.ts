@@ -94,21 +94,28 @@ const TURNSTILE = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
 const CF_ANALYTICS_SCRIPT = " https://static.cloudflareinsights.com";
 const CF_ANALYTICS_CONNECT = " https://cloudflareinsights.com";
 
-// PostHog: medición de uso anónima (ADR-0044, `lib/analitica.ts`). Va
-// empaquetado con la app, así que no suma ningún `script-src`: sólo el envío
-// de eventos a su servidor (por defecto, el de la UE), y sólo si hay clave.
-function origenDePosthog(): string {
+// PostHog: medición de uso y grabación de la sesión (ADR-0044,
+// `lib/analitica.ts`). PostHog y su grabador van empaquetados con la app, así
+// que no suman ningún `script-src`: sólo `connect-src`, y sólo si hay clave.
+// Son dos orígenes: adonde se mandan los eventos y la grabación, y de donde
+// se lee (un pedido al arrancar) la configuración del proyecto, que en la
+// nube de PostHog vive en `<región>-assets`. El grabador comprime en un
+// worker armado desde un `blob:`, que `worker-src` y `script-src` ya permiten.
+function origenesDePosthog(): string {
   if (!process.env.NEXT_PUBLIC_POSTHOG_KEY) return "";
   const host = process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://eu.i.posthog.com";
+  let origen: string;
   try {
-    return ` ${new URL(host).origin}`;
+    origen = new URL(host).origin;
   } catch {
     throw new Error(
       `NEXT_PUBLIC_POSTHOG_HOST tiene que ser una dirección completa (https://…), y es «${host}»`
     );
   }
+  const nube = /^https:\/\/(eu|us)\.i\.posthog\.com$/.exec(origen);
+  return nube ? ` ${origen} https://${nube[1]}-assets.i.posthog.com` : ` ${origen}`;
 }
-const POSTHOG_CONNECT = origenDePosthog();
+const POSTHOG_CONNECT = origenesDePosthog();
 
 const CSP = [
   "default-src 'self'",

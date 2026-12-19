@@ -387,7 +387,7 @@ export default function ConversationPage() {
                   ? "chat-contador"
                   : undefined
               }
-              className="campo h-12 min-w-0 flex-1 px-4 text-body text-ink"
+              className="campo ph-no-capture h-12 min-w-0 flex-1 px-4 text-body text-ink"
             />
             <button
               type="submit"

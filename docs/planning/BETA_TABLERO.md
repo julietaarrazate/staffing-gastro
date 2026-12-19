@@ -814,6 +814,18 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
   «Inscripción de bases de datos privadas» con ese código; hay que declarar
   los países a los que se exportan datos (la base y el servidor están fuera
   del país). Falta hacer los dos trámites y la consulta legal.
+- [ ] **Antes de abrir a gente de afuera** (fuera del grupo de prueba que dio
+  su consentimiento): `/privacidad` describe la medición de uso y la
+  grabación de sesiones de PostHog (qué se graba, qué no, id interno,
+  proveedor en la UE, `localStorage`), sube la versión de los términos
+  (`LEGAL_TERMS_VERSION` y `frontend/lib/legal.ts`), y la inscripción en la
+  AAIP de arriba declara ese tratamiento y el proveedor. Decisión de Julieta
+  (2026-12-19): el texto va al final, después de la revisión general.
+  Condición del [ADR-0044](../adr/ADR-0044-posthog-medicion-y-grabacion.md);
+  si no se llega, se apaga borrando `NEXT_PUBLIC_POSTHOG_KEY`.
+- [ ] PostHog configurado y prendido para el grupo de prueba: pasos en
+  [`PENDIENTE_OPERATIVO.md`](../reference/PENDIENTE_OPERATIVO.md) y pedido
+  listo en [`PEDIDOS_CLAUDE_EN_CHROME.md`](../reference/PEDIDOS_CLAUDE_EN_CHROME.md).
 - [ ] Las pruebas de persona de arriba («Pruebas que tiene que hacer una
   persona»).
 - [x] Reconfirmación antes del turno: `RECONFIRMACION_ENABLED=true` en Render

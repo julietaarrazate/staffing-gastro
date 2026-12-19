@@ -467,35 +467,52 @@ IA esté apagado, para que ChatGPT, Perplexity y Claude puedan leer el sitio; DM
 responde 404 y Google la tiene anotada, es inofensivo; verificar el Perfil de Empresa de
 Google para que Oído aparezca en Maps.
 
-### 🟠 PostHog: medición de uso anónima (ADR-0044) — pendiente de Julieta
+### 🟠 PostHog: medición de uso y grabación (ADR-0044) — pendiente de Julieta
 
-Pedido: Julieta (2026-12-19). El código ya está y **queda apagado hasta el paso 6**
-([ADR-0044](../adr/ADR-0044-posthog-sin-datos-personales.md)). En este orden:
+Pedido: Julieta (2026-12-19). El código ya está y **queda apagado hasta el paso 7**
+([ADR-0044](../adr/ADR-0044-posthog-medicion-y-grabacion.md)). Los pasos 2 a 6 se pueden hacer
+de una con el pedido 10 de [`PEDIDOS_CLAUDE_EN_CHROME.md`](./PEDIDOS_CLAUDE_EN_CHROME.md). En
+este orden:
 
-1. **Crear la cuenta en la nube de la UE** (`eu.posthog.com`, «EU Cloud» al registrarse; no
-   se puede cambiar de región después). Plan gratis, **sin cargar tarjeta**.
-2. **Límite de gasto en USD 0.** Organization → Billing: sin medio de pago, y si el panel
-   ofrece límites por producto («billing limits»), todos en USD 0. Anotar en la fila de
-   PostHog del [ADR-0030](../adr/ADR-0030-cupo-gratis-y-topes-de-gasto.md) el plan y el cupo
-   que muestra el panel.
-3. **Apagar la grabación de sesiones** en el proyecto (Settings → Session replay → «Record
-   user sessions» apagado).
-4. **Apagar la captura automática** (Settings → Product analytics → «Autocapture» apagado; si
-   aparecen, también «Heatmaps», «Web vitals» y «Exception autocapture»). El código ya no
-   manda nada de eso; esto es el segundo candado.
-5. **Activar «Discard client IP data»** (Settings → Project → IP data capture). **Antes del
-   paso 6:** `/privacidad` dice que la IP no se guarda.
-6. **Cargar `NEXT_PUBLIC_POSTHOG_KEY`** (la «Project API key», empieza con `phc_`; es pública,
+1. ✅ **Cuenta creada en la nube de la UE** (`eu.posthog.com`; la región no se puede cambiar
+   después).
+2. **Sin tarjeta.** Organization → Billing: no cargar medio de pago ni aceptar pruebas de
+   planes pagos; si el panel ofrece límites por producto («billing limits»), todos en USD 0.
+   Anotar en la fila de PostHog del
+   [ADR-0030](../adr/ADR-0030-cupo-gratis-y-topes-de-gasto.md) el cupo gratis de eventos y de
+   grabaciones que muestra el panel.
+3. **Prender la grabación de sesiones** (Settings → Session replay → «Record user sessions»),
+   con **todos los inputs enmascarados**, consola grabada, red sin cuerpos ni cabeceras y
+   duración mínima de 2 segundos. El código ya tapa los campos y no manda cuerpos ni
+   cabeceras; esto es el segundo candado.
+4. **Prender captura automática y mapas de calor** (Settings → Product analytics →
+   «Autocapture» y «Heatmaps»).
+5. **Activar «Discard client IP data»** (Settings → Project → IP data capture).
+6. **Dominios autorizados:** sólo `https://oido.com.ar` (Settings → Project → «Authorized
+   URLs» o el nombre que tenga). No activar encuestas, feature flags, error tracking ni data
+   warehouse.
+7. **Cargar `NEXT_PUBLIC_POSTHOG_KEY`** (la «Project API key», empieza con `phc_`; es pública,
    no es un secreto) en Cloudflare → Worker `oido-frontend` → Settings → Build → *Build
-   variables*, y volver a publicar. `NEXT_PUBLIC_POSTHOG_HOST` no hace falta: por defecto es
-   la nube de la UE.
-7. **Comprobar:** abrir `oido.com.ar` sin sesión, pasar por dos pantallas y mirar en PostHog →
-   Activity que lleguen `$pageview` con `ruta` y `rol`, sin mail ni nombre, y que la persona
-   figure como anónima.
-8. **Aviso de cupo:** en Billing, prender el aviso por mail de uso si el panel lo ofrece
+   variables*, y volver a publicar. **Es variable de compilación:** cargarla sin volver a
+   publicar no cambia nada. `NEXT_PUBLIC_POSTHOG_HOST` no hace falta: por defecto es la nube
+   de la UE.
+8. **Comprobar:** entrar a `oido.com.ar` con una cuenta de prueba (no la admin: a la admin no
+   se la mide), pasar por dos o tres pantallas tocando cosas, y mirar en PostHog → Activity
+   que lleguen `$pageview` y `$autocapture` con `rol`, y en Session replay la grabación, con
+   los campos tapados y el chat y la verificación en blanco. La persona figura con el id
+   interno de su cuenta, sin mail ni nombre.
+9. **Aviso de cupo:** en Billing, prender el aviso por mail de uso si el panel lo ofrece
    (regla del ADR-0030: todo servicio avisa antes del tope).
 
-**Para apagarlo:** borrar la variable del paso 6 y volver a publicar.
+**Para grabar menos sesiones** (cuando entre más gente): cargar
+`NEXT_PUBLIC_POSTHOG_RECORDING_SAMPLE` con un número de 0 a 1 (por ejemplo `0.25`, una de
+cada cuatro) y volver a publicar.
+
+**Antes de abrir la beta a gente fuera del grupo de prueba:** `/privacidad` tiene que
+describir esto y subir la versión de los términos, y la inscripción en la AAIP tiene que
+declararlo (condición del ADR-0044). Hoy el texto legal no lo describe.
+
+**Para apagarlo:** borrar la variable del paso 7 y volver a publicar.
 
 Los nombres de los menús pueden haber cambiado; lo que importa es lo que queda prendido y
 apagado.

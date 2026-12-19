@@ -156,7 +156,9 @@ export default function BusinessVerificationCard({
   const showForm = status === "no_presentada" || status === "rechazada";
 
   return envolver(
-    <div className={enTarjeta ? undefined : "p-4"}>
+    // `ph-no-capture`: la verificación del comercio (constancia, estado)
+    // no se graba ni se mide (ADR-0044, `lib/analitica.ts`).
+    <div className={enTarjeta ? "ph-no-capture" : "ph-no-capture p-4"}>
       <div className={`flex items-start ${enTarjeta ? "gap-4" : "gap-3"}`}>
         {/* Mismo truco que la tarjeta del trabajador: `bg-card` (no
             `bg-cielo-tint`) porque el contenedor entero ya es celeste, así
