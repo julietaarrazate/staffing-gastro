@@ -245,11 +245,11 @@ test("el plano: se postulan cuatro, elegís a quien quieras y viene para tu bar"
   // Sin reloj ni minutos: en la landing se leen como una promesa.
   await expect(como).not.toContainText(/\d min|\d{2}:\d{2}/);
   // Otra persona: «Elegida», en femenino.
-  await postulados.getByRole("button", { name: "Elegir a Camila P." }).click();
-  await expect(postulados.getByRole("button", { name: "Elegiste a Camila P." })).toHaveText("Elegida");
+  await postulados.getByRole("button", { name: "Elegir a Abril P." }).click();
+  await expect(postulados.getByRole("button", { name: "Elegiste a Abril P." })).toHaveText("Elegida");
   await expect(postulados.getByRole("button", { name: "Elegir a Diego R." })).toHaveText("Elegir");
   // Tocar de nuevo a quien está elegida la suelta.
-  await postulados.getByRole("button", { name: "Elegiste a Camila P." }).click();
+  await postulados.getByRole("button", { name: "Elegiste a Abril P." }).click();
   await expect(como.getByRole("status")).toHaveText("Se postularon 4. Elegí a quien quieras.");
   // En el plano, tu local es cuadrado y las personas, redondas: el mismo par de íconos de los dos lados.
   await expect(como.locator('.pase-plano [data-marca="local"]')).toHaveCount(1);

@@ -25,7 +25,7 @@ export const TURNOS = [
 export const PERFILES = [
   { nombre: "Lucía M.", puesto: "Moza", metros: 400, nota: "4,9", turnos: 23, foto: "barista1", cara: "30% 12%", zoom: 1.45 },
   { nombre: "Diego R.", puesto: "Mozo", metros: 500, nota: "4,7", turnos: 12, foto: "bar3", cara: "84% 34%", zoom: 2.6 },
-  { nombre: "Camila P.", puesto: "Moza", metros: 300, nota: null, turnos: 0, foto: "cocinera", cara: "34% 24%", zoom: 2.1 },
+  { nombre: "Abril P.", puesto: "Moza", metros: 300, nota: null, turnos: 0, foto: "cocinera", cara: "34% 24%", zoom: 2.1 },
   { nombre: "Julián S.", puesto: "Mozo", metros: 500, nota: "4,8", turnos: 9, foto: "mozo3", cara: "50% 22%", zoom: 1.5 },
 ];
 

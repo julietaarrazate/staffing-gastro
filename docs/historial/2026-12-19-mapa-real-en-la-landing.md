@@ -40,3 +40,9 @@ atlas o tableros, no un recorrido por calles.
 
 **Queda abierto:** es una prueba. Las fotos son las de `public/landing/` que ya había: sólo tres muestran una cara y ninguna es la fachada de un local, así que para que quede bien hacen falta retratos y fotos de locales de verdad (con permiso de uso). Falta la decisión de quien la pidió, la revisión de otro
 agente y mirar el rendimiento en un celular lento (la cámara mueve el mapa en cada cuadro).
+
+## Quinta vuelta: «Camila» pasa a llamarse «Abril»
+
+- La persona de ejemplo «Camila P.» ahora es «Abril P.» (`pase/datos.ts` y la prueba de la landing).
+- Retratos con IA: se intentó generarlos y el servicio de imágenes rechazó la credencial de la cuenta (no se cobró nada). Quedan las fotos del banco del repo hasta que se habilite o lleguen fotos propias.
+- Pruebas: typecheck y build en verde; subconjunto de Playwright de la landing, 56 de 56.
