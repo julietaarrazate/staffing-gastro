@@ -26,6 +26,7 @@ import asyncio
 import json
 import logging
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import httpx
@@ -148,6 +149,37 @@ def _reserve_daily_call(budget: str) -> None:
         logger.warning("Gemini: tope diario de '%s' alcanzado (%s llamadas)", budget, limit)
         raise GeminiUnavailableError("tope diario")
     _daily_usage[budget] = (today, count + 1)
+    # Al cruzar el umbral de aviso se despierta a quien mira los cupos
+    # (`notification/infrastructure/quota_watch.py`), sin esperar su pasada.
+    cruza = any(
+        count < limit * percent / 100 <= count + 1
+        for percent in (settings.quota_alert_percent, settings.quota_alert_percent_critical)
+    )
+    if _on_threshold is not None and cruza:
+        try:
+            _on_threshold()
+        except Exception:
+            logger.exception("Gemini: falló el aviso de umbral")
+
+
+_on_threshold: Callable[[], None] | None = None
+
+
+def set_gemini_threshold_listener(listener: Callable[[], None] | None) -> None:
+    """Lo registra `app/main.py`: `core` no importa módulos de negocio."""
+    global _on_threshold
+    _on_threshold = listener
+
+
+def gemini_daily_usage() -> dict[str, tuple[int, int]]:
+    """Llamadas de hoy y tope de cada función con tope (función -> (usadas, tope))."""
+    uso: dict[str, tuple[int, int]] = {}
+    today = now_art().date().toordinal()
+    for budget, (day, count) in _daily_usage.items():
+        limit = getattr(settings, f"gemini_daily_limit_{budget}", 0)
+        if day == today and limit > 0:
+            uso[budget] = (count, limit)
+    return uso
 
 
 def reset_gemini_daily_usage() -> None:

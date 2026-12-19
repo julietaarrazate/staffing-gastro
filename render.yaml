@@ -129,6 +129,14 @@ services:
       # Google, que dice si es cuota agotada o modelo dado de baja.
       - key: GEMINI_API_KEY
         sync: false
+      # Aviso de cupo de Neon (ADR-0030): con estas dos, el backend lee de la
+      # API de Neon las horas de cómputo del mes y le avisa a la admin al 80 %
+      # y al 95 %. La clave se crea en Neon (Account → API keys) y se carga a
+      # mano acá; sin ella sólo se mira el espacio de la base.
+      - key: NEON_API_KEY
+        sync: false
+      - key: NEON_PROJECT_ID
+        value: spring-voice-94360534
       # Vacío = el default del código (`gemini-3.5-flash`, ver
       # `app/core/config.py`). Se setea a mano sólo para migrar de modelo
       # cuando Google da de baja el vigente o lo saca del plan gratis: antes
