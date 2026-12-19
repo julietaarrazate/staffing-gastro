@@ -245,11 +245,11 @@ test("el plano: se postulan cuatro, elegís a quien quieras y viene para tu bar"
   // Sin reloj ni minutos: en la landing se leen como una promesa.
   await expect(como).not.toContainText(/\d min|\d{2}:\d{2}/);
   // Otra persona: «Elegida», en femenino.
-  await postulados.getByRole("button", { name: "Elegir a Camila P." }).click();
-  await expect(postulados.getByRole("button", { name: "Elegiste a Camila P." })).toHaveText("Elegida");
+  await postulados.getByRole("button", { name: "Elegir a Abril A." }).click();
+  await expect(postulados.getByRole("button", { name: "Elegiste a Abril A." })).toHaveText("Elegida");
   await expect(postulados.getByRole("button", { name: "Elegir a Diego R." })).toHaveText("Elegir");
   // Tocar de nuevo a quien está elegida la suelta.
-  await postulados.getByRole("button", { name: "Elegiste a Camila P." }).click();
+  await postulados.getByRole("button", { name: "Elegiste a Abril A." }).click();
   await expect(como.getByRole("status")).toHaveText("Se postularon 4. Elegí a quien quieras.");
   // En el plano, tu local es cuadrado y las personas, redondas: el mismo par de íconos de los dos lados.
   await expect(como.locator('.pase-plano [data-marca="local"]')).toHaveCount(1);
@@ -711,7 +711,7 @@ test.describe("con reducir movimiento", () => {
     const como = page.locator("#como");
     await como.locator(".pase-plano").scrollIntoViewIfNeeded();
     await expect(como.getByRole("status")).toHaveText("Lucía dijo «¡Oído!» y viene para tu bar.");
-    await expect(como.locator(".pase-postulados")).toContainText("En camino · a 3 cuadras");
+    await expect(como.locator(".pase-postulados")).toContainText("En camino · a 2 cuadras");
     // Sin reloj ni minutos: en la landing se leen como una promesa.
     await expect(como).not.toContainText(/\d min|\d{2}:\d{2}/);
     // La palabra del título no cambia.
@@ -759,7 +759,9 @@ test("a 320 px, los turnos de «Para trabajar» quedan dentro de su panel y el p
     expect(t.x + t.width).toBeLessThanOrEqual(caja.x + caja.width);
     const puesto = (await turnos.nth(i).locator("p span").first().boundingBox())!;
     const pago = (await turnos.nth(i).locator("[data-pago]").boundingBox())!;
-    expect(pago.x).toBeGreaterThanOrEqual(puesto.x + puesto.width);
+    // En el celular cada turno es una ficha angosta: el pago va debajo del puesto, sin pisarlo ni salirse.
+    expect(pago.y).toBeGreaterThanOrEqual(puesto.y + puesto.height - 1);
+    expect(pago.x).toBeGreaterThanOrEqual(t.x);
     expect(pago.x + pago.width).toBeLessThanOrEqual(t.x + t.width);
   }
 });
