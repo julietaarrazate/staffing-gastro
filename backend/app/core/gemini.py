@@ -298,6 +298,33 @@ def _leer_respuesta(body: object) -> dict:
     return data
 
 
+def ia_configurada() -> bool:
+    """Si el proveedor elegido (`settings.ai_provider`) tiene su clave."""
+    if settings.ai_provider == "claude":
+        return bool(settings.anthropic_api_key)
+    return bool(settings.gemini_api_key)
+
+
+async def _call_claude(payload: dict) -> dict:
+    """El mismo pedido, por el proveedor alternativo (ADR-0045, apagado salvo
+    `AI_PROVIDER=claude`). Traduce sus errores a los de este archivo para que
+    las rutas no sepan cuál de los dos contestó. El import va acá adentro: con
+    Gemini (lo normal) el SDK de Anthropic ni se carga."""
+    from app.core import claude_alt
+
+    try:
+        return await claude_alt.call_claude(payload)
+    except claude_alt.ClaudeUnavailableError as exc:
+        logger.warning("Claude (%s) no disponible: %s", settings.anthropic_model, exc)
+        raise GeminiUnavailableError(str(exc)) from exc
+    except claude_alt.ClaudeDeclinedError as exc:
+        logger.warning("Claude (%s): %s", settings.anthropic_model, exc)
+        raise GeminiBlockedError(str(exc)) from exc
+    except claude_alt.ClaudeTruncatedError as exc:
+        logger.warning("Claude (%s): %s", settings.anthropic_model, exc)
+        raise GeminiTruncatedError(str(exc)) from exc
+
+
 def _is_transient(status_code: int) -> bool:
     return status_code == 429 or status_code >= 500
 
@@ -457,6 +484,8 @@ async def _call_gemini(payload: dict, *, budget: str) -> dict:
     una vez y después es `GeminiTruncatedError`. Ninguna de las dos es un JSON
     roto ni una caída del servicio."""
     _reserve_daily_call(budget)
+    if settings.ai_provider == "claude":
+        return await _call_claude(payload)
     chain = _model_chain()
     disponibles = [m for m in chain if not _is_exhausted(m)]
     if not disponibles:
@@ -689,7 +718,7 @@ async def suggest_ticket_reply(
     """`precedents`: (asunto, consulta, respuesta del equipo) de tickets ya
     cerrados de la misma categoría. Es la memoria del soporte: cada ticket
     que el equipo resuelve mejora las sugerencias siguientes."""
-    if not settings.gemini_api_key:
+    if not ia_configurada():
         raise GeminiNotConfiguredError()
 
     transcript = transcript[-_TRANSCRIPT_MAX_CHARS:]
@@ -723,7 +752,7 @@ async def suggest_ticket_reply(
 
 
 async def parse_shift_text(text: str) -> ParsedShiftDraft:
-    if not settings.gemini_api_key:
+    if not ia_configurada():
         raise GeminiNotConfiguredError()
 
     payload = {
@@ -1109,7 +1138,7 @@ class AssistantQueryResult:
 async def interpret_assistant_query(
     text: str, company_context: str | None = None
 ) -> AssistantQueryResult:
-    if not settings.gemini_api_key:
+    if not ia_configurada():
         raise GeminiNotConfiguredError()
 
     system_parts = [
@@ -1416,7 +1445,7 @@ class WorkerQueryResult:
 
 
 async def interpret_worker_shift_query(text: str) -> WorkerQueryResult:
-    if not settings.gemini_api_key:
+    if not ia_configurada():
         raise GeminiNotConfiguredError()
 
     payload = {

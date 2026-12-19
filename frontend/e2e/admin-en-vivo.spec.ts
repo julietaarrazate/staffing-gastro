@@ -289,11 +289,9 @@ test("Turnos en vivo lista lo que falta cubrir y filtra urgentes y escalados", a
   await page.goto("/admin/en-vivo");
 
   await expect(page.getByRole("heading", { name: "Turnos en vivo" })).toBeVisible();
-  const nav = page.getByRole("navigation", { name: "Secciones del panel" });
-  await expect(nav.getByRole("link", { name: "Turnos en vivo 2" })).toHaveAttribute(
-    "aria-current",
-    "page"
-  );
+  // Celular: sin píldoras; una vuelta clara al panel (donde están todas las secciones).
+  await expect(page.getByRole("navigation", { name: "Secciones del panel" })).toBeHidden();
+  await expect(page.getByRole("link", { name: "Volver al panel" })).toBeVisible();
 
   const list = page.getByRole("list", { name: "Turnos sin cubrir" });
   await expect(list.getByRole("listitem")).toHaveCount(3);

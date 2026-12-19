@@ -66,6 +66,7 @@ import {
   Monitor,
   Trash2,
   Upload,
+  User,
   Users,
   Utensils,
   Wallet,
@@ -111,6 +112,7 @@ export const TrashIcon = make(Trash2);
 export const ClockIcon = make(Clock);
 export const CalendarIcon = make(Calendar);
 export const CalendarPlusIcon = make(CalendarPlus);
+export const UserIcon = make(User);
 export const UsersIcon = make(Users);
 export const UtensilsIcon = make(Utensils);
 export const WalletIcon = make(Wallet);

@@ -5,6 +5,8 @@
 // cola de verificación y usuarios mezclados; ahora cada sección responde una
 // sola pregunta (la regla de producto del 2026-09-28) y el menú muestra
 // cuántos pendientes hay. El control de acceso vive acá, una sola vez.
+// En el celular (menos de 768 px) no hay menú de píldoras (Julieta, 2026-12-19):
+// la portada trae la grilla de secciones y las pantallas de adentro un «‹ Panel».
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -13,54 +15,14 @@ import { useRequireAuth } from "@/lib/use-require-auth";
 import { useAuth } from "@/lib/auth-context";
 import { EmptyState, OidoLoader } from "@/components/ui";
 import { ShieldIcon } from "@/components/icons";
-import { AdminInboxProvider, formatCount, useAdminInbox } from "@/components/admin/AdminInbox";
-import type { AdminInbox } from "@/components/admin/AdminInbox";
+import { AdminInboxProvider, useAdminInbox } from "@/components/admin/AdminInbox";
+import { NAV, isActive } from "@/components/admin/secciones";
 import { PantallaAdmin } from "@/components/admin/PantallaAdmin";
-
-type NavItem = {
-  href: string;
-  label: string;
-  badge?: (inbox: AdminInbox) => string | null;
-};
-
-const NAV: NavItem[] = [
-  { href: "/admin", label: "Hoy" },
-  {
-    href: "/admin/en-vivo",
-    label: "Turnos en vivo",
-    badge: (i) => (i.urgentUncovered ? formatCount(i.urgentUncovered, Infinity) : null),
-  },
-  { href: "/admin/personas", label: "Personas" },
-  {
-    href: "/admin/verificacion",
-    label: "Verificación",
-    badge: (i) => (i.identities ? formatCount(i.identities, Infinity) : null),
-  },
-  {
-    href: "/admin/support",
-    label: "Soporte",
-    badge: (i) => (i.openTickets ? formatCount(i.openTickets) : null),
-  },
-  { href: "/admin/leads", label: "Crecimiento" },
-  { href: "/admin/metricas", label: "Métricas" },
-  { href: "/admin/herramientas", label: "Herramientas" },
-  // Uso y cupo de cada servicio externo, y lo que vence (ADR-0030).
-  { href: "/admin/servicios", label: "Servicios" },
-  // Verificación en dos pasos de la cuenta (ADR-0023).
-  { href: "/admin/seguridad", label: "Seguridad" },
-  // Qué hizo cada admin, sobre quién y cuándo.
-  { href: "/admin/registro", label: "Registro" },
-];
-
-function isActive(pathname: string, href: string): boolean {
-  if (href === "/admin") return pathname === "/admin";
-  return pathname === href || pathname.startsWith(`${href}/`);
-}
 
 function AdminNav({ pathname }: { pathname: string }) {
   const { inbox } = useAdminInbox();
   return (
-    <nav aria-label="Secciones del panel" className="admin-menu md:w-52 md:shrink-0 lg:w-60 print:hidden">
+    <nav aria-label="Secciones del panel" className="admin-menu hidden md:block md:w-52 md:shrink-0 lg:w-60 print:hidden">
       <ul className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 md:sticky md:top-24 md:mx-0 md:flex-col md:overflow-visible md:px-0">
         {NAV.map((item) => {
           const active = isActive(pathname, item.href);

@@ -26,6 +26,9 @@ python-multipart==0.0.34
 # --- Notificaciones push (Web Push / VAPID, ver docs/reference/ACCESO_MODERNO.md) ---
 pywebpush==2.5.0
 
+# --- Claude como alternativa a Gemini, apagado (ADR-0045) ---
+anthropic==2.23.0
+
 # --- Tests ---
 # pytest: pineado a 9.0.3+ (fix de PYSEC-2026-1845, ver DUE_DILIGENCE_REPORT.md C4).
 pytest==9.2.0
