@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from uuid import UUID
 
+from app.core.config import settings
 from app.core.dt import naive as _naive
 from app.core.security import create_access_token, hash_password_async
 from app.core.tz import now_art, to_art
@@ -41,7 +42,10 @@ from app.modules.admin.application.dtos import (
 from app.modules.admin.application.exceptions import (
     CannotImpersonateAdminError,
     CannotModifySelfError,
+    ConfiguredAdminError,
+    LastAdminError,
     TargetCompanyNotFoundError,
+    TargetNotAdminError,
     TargetUserNotFoundError,
 )
 from app.modules.admin.application.periods import day_bounds, period_bounds, week_bounds
@@ -62,7 +66,7 @@ from app.modules.identity.domain.repositories import (
     SignupOriginCount,
     UserRepository,
 )
-from app.modules.identity.domain.value_objects import UserRole, UserStatus
+from app.modules.identity.domain.value_objects import AdminDemotion, UserRole, UserStatus
 from app.modules.shift.domain.value_objects import (
     ADMIN_CHECK_OUT_STATUSES,
     ShiftStatus,
@@ -929,6 +933,32 @@ class AdminService:
         user = await self._get(user_id)
         user.promote_to_admin()
         return await self._users.update(user)
+
+    async def demote_from_admin(self, actor: User, user_id: UUID, role: UserRole) -> User:
+        """Quita el rol de administrador y deja la cuenta como `role`.
+
+        No se puede quitarse el rol a una misma, ni a una cuenta de
+        `ADMIN_EMAILS` (el arranque la volvería a promover), ni dejar el
+        sistema sin otra administradora activa. Revoca sus sesiones: la que
+        tenía abierta ya no sirve y vuelve a entrar con su rol nuevo."""
+        if actor.id == user_id:
+            raise CannotModifySelfError()
+        user = await self._get(user_id)
+        if user.role != UserRole.ADMIN:
+            raise TargetNotAdminError()
+        if user.email.strip().lower() in settings.admin_emails_list:
+            raise ConfiguredAdminError()
+        # La comprobación de que queda otra admin activa y el cambio de rol
+        # van juntos en el repositorio (con las filas bloqueadas): dos admins
+        # que se degradan entre sí a la vez no dejan el sistema sin ninguna.
+        result = await self._users.demote_admin(user_id, role)
+        if result == AdminDemotion.NOT_ADMIN:
+            raise TargetNotAdminError()
+        if result == AdminDemotion.LAST_ADMIN:
+            raise LastAdminError()
+        updated = await self._get(user_id)
+        await self._sessions.revoke_all_for_user(user_id)
+        return updated
 
     async def impersonate(self, user_id: UUID, admin: User) -> tuple[User, str]:
         """"Ver como": emite un access token del usuario destino para que la

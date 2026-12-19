@@ -815,7 +815,7 @@ que lo quiere AHORA: "para mañana", "este viernes"; null si no la dice) y `repe
 de inicio nueva en 24 h "HH:MM" sólo si pide OTRA hora; null si no).
 - En `crear_turno`/`crear_evento`, `del_historial`: lista de los campos que completaste con el \
 contexto de turnos anteriores porque el texto no los decía ("puesto", "horario", "pago"). Vacía si \
-no usaste el contexto."""
+no usaste el contexto.""" + _REGLAS_DE_ALCANCE
 
 # P2 (auditoría de producto, elegido por Julieta entre las opciones
 # propuestas): "la IA tiene que aprender cosas de cada persona, está muy
@@ -943,7 +943,6 @@ async def interpret_assistant_query(
                 positions=", ".join(_POSITIONS),
             )
             + _reglas_de_horario()
-            + _REGLAS_DE_ALCANCE
         }
     ]
     if company_context:

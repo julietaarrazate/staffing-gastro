@@ -158,6 +158,14 @@ _register_rate_limit = RateLimiter(
 _forgot_password_rate_limit = RateLimiter(
     max_attempts=5, window_seconds=60, name="forgot_password"
 )
+# Pedidos con token del mail: por red, con el límite amplio de un hogar o una
+# oficina detrás de la misma IP.
+_verify_email_rate_limit = RateLimiter(
+    max_attempts=20, window_seconds=600, name="verify_email"
+)
+_reset_password_rate_limit = RateLimiter(
+    max_attempts=10, window_seconds=600, name="reset_password"
+)
 _google_auth_rate_limit = RateLimiter(
     max_attempts=10, window_seconds=60, name="google_auth"
 )
@@ -651,6 +659,7 @@ async def forgot_password(
     "/reset-password",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Restablecer contraseña con el token del email",
+    dependencies=[Depends(_reset_password_rate_limit)],
 )
 async def reset_password(payload: ResetPasswordRequest, service: ServiceDep) -> None:
     try:
@@ -669,6 +678,7 @@ async def reset_password(payload: ResetPasswordRequest, service: ServiceDep) -> 
     "/verify-email",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Confirmar el email con el token enviado por correo",
+    dependencies=[Depends(_verify_email_rate_limit)],
 )
 async def verify_email(payload: VerifyEmailRequest, service: ServiceDep) -> None:
     try:

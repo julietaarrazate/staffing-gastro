@@ -67,13 +67,13 @@ test("chat: el mensaje demasiado largo se explica en castellano y el campo ya tr
   await page.goto("/chats/shift-1");
 
   const campo = page.getByPlaceholder("Escribí un mensaje...");
-  await expect(campo).toHaveAttribute("maxlength", "2000");
+  await expect(campo).toHaveAttribute("maxlength", "500");
   await campo.fill("Hola");
   await page.getByRole("button", { name: "Enviar" }).click();
 
-  await expect(page.getByText("Mensaje: máximo 2000 caracteres")).toBeVisible();
+  await expect(page.getByText("Mensaje: máximo 500 caracteres")).toBeVisible();
   await expect(page.getByText("Error inesperado")).toHaveCount(0);
-  await expect(page.getByText(/at most 2000/)).toHaveCount(0);
+  await expect(page.getByText(/at most 500/)).toHaveCount(0);
 });
 
 test("«Llegué» que el servidor rechaza avisa con un aviso flotante, no con un banner arriba", async ({

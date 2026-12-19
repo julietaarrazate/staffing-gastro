@@ -29,8 +29,8 @@ class Base(DeclarativeBase):
     """Clase base declarativa para todos los modelos ORM."""
 
 
-# Tuning de pool para una base remota (Neon, vía el endpoint `-pooler` en
-# `DATABASE_URL`) — medido en docs/audits/PERFORMANCE_REPORT.md y en el PR de
+# Tuning de pool para una base remota (Neon, conexión directa —sin `-pooler`—
+# en `DATABASE_URL`) — medido en docs/audits/PERFORMANCE_REPORT.md y en el PR de
 # performance:
 #
 # - HOTFIX (post-#95): `pool_pre_ping` vuelve a estar prendido. El PR #95 lo

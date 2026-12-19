@@ -186,13 +186,13 @@
       "detail": [
         {
           "ctx": {
-            "max_length": 2000
+            "max_length": 500
           },
           "loc": [
             "body",
             "body"
           ],
-          "msg": "String should have at most 2000 characters",
+          "msg": "String should have at most 500 characters",
           "type": "string_too_long"
         }
       ]

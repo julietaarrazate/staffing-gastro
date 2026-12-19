@@ -28,7 +28,7 @@ def test_contrasena_larga_guardada_con_passlib_sigue_verificando():
 
 def test_hash_nuevo_es_bcrypt_y_verifica():
     hashed = hash_password("Otra-clave-segura")
-    assert hashed.startswith("$2b$12$")
+    assert hashed.startswith("$2b$10$")
     assert verify_password("Otra-clave-segura", hashed)
     assert not verify_password("otra-clave-segura", hashed)
 

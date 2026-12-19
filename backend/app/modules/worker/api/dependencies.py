@@ -7,6 +7,7 @@ from fastapi import BackgroundTasks, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_session, sessions_like
+from app.modules.application.domain.value_objects import ApplicationStatus
 from app.modules.application.infrastructure.repositories import (
     SqlAlchemyShiftApplicationRepository,
 )
@@ -113,9 +114,14 @@ class EmployerWorkerRelation:
         # Sólo las postulaciones que hizo la persona. La fila que el sistema
         # escribe cuando alguien asignado SIN postularse deja el turno
         # (`se_postulo` en falso, G4) no cuenta: si no, el comercio volvía a
-        # poder fabricarse el vínculo asignando directo.
+        # poder fabricarse el vínculo asignando directo. Tampoco la que la
+        # persona retiró: dejó de elegir a este comercio.
         applied = await self._shifts.list_by_ids(
-            [a.shift_id for a in applications if a.se_postulo]
+            [
+                a.shift_id
+                for a in applications
+                if a.se_postulo and a.status != ApplicationStatus.RETIRADA
+            ]
         )
         return any(shift.company_id == company.id for shift in applied)
 
