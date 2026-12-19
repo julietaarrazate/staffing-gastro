@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { FilaSuave, FilasSuaves } from "@/components/profile/ProfileParts";
 import { Button, Modal, Skeleton, useToast } from "@/components/ui";
-import { api } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import {
   avisoDeCierre,
