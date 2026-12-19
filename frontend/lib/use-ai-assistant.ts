@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth-context";
 import { AI_EVENT_DRAFT_STORAGE_KEY, AI_SHIFT_DRAFT_STORAGE_KEY } from "@/lib/cambio-de-cuenta";
 import { getErrorMessage } from "@/lib/errors";
 import { AssistantEventRole, AssistantQueryResponse, ParsedShiftDraft } from "@/lib/types";
+import { useAssistantQuota } from "@/lib/use-assistant-quota";
 import { useVoiceDictation } from "@/lib/use-voice-dictation";
 
 /** Claves de sessionStorage para pasarle el draft ya parseado al wizard
@@ -63,6 +64,7 @@ export function useAIAssistant() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [history, setHistory] = useState<AssistantHistoryEntry[]>([]);
+  const { remainingToday, actualizar: actualizarCupo } = useAssistantQuota(token, "/assistant/quota");
   const { listening, supported: speechSupported, toggle: toggleDictation } = useVoiceDictation(
     (transcript) => setText((prev) => (prev ? `${prev} ${transcript}` : transcript).slice(0, 500))
   );
@@ -165,7 +167,7 @@ export function useAIAssistant() {
 
   async function handleSubmit() {
     const question = text.trim();
-    if (!token || !question) return;
+    if (!token || !question || remainingToday === 0) return;
     setError(null);
     setLoading(true);
     try {
@@ -174,6 +176,7 @@ export function useAIAssistant() {
         { text: question },
         token
       );
+      actualizarCupo(result.remaining_today);
       handleResult(question, result);
     } catch (err) {
       setError(getErrorMessage(err, "No pudimos interpretar el texto. Probá describirlo distinto."));
@@ -188,6 +191,7 @@ export function useAIAssistant() {
     loading,
     error,
     history,
+    remainingToday,
     listening,
     speechSupported,
     toggleDictation,

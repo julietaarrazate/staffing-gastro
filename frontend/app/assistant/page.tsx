@@ -92,6 +92,8 @@ interface AssistantChat {
   speechSupported: boolean;
   toggleDictation: () => void;
   handleSubmit: () => void;
+  /** Consultas que le quedan hoy a la cuenta; `null` si todavía no se sabe. */
+  remainingToday: number | null;
 }
 
 function AssistantChatShell({
@@ -118,7 +120,9 @@ function AssistantChatShell({
     speechSupported,
     toggleDictation,
     handleSubmit,
+    remainingToday,
   } = chat;
+  const sinCupo = remainingToday === 0;
   const historyEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -212,8 +216,10 @@ function AssistantChatShell({
             onChange={(e) => setText(e.target.value)}
             rows={2}
             maxLength={500}
+            disabled={sinCupo}
+            aria-describedby={remainingToday !== null ? "asistente-cupo" : undefined}
             placeholder={placeholder}
-            className={`asistente-campo-compu w-full resize-none rounded-2xl bg-surface px-3.5 py-2.5 text-sm text-ink outline-none ring-1 ring-line ${
+            className={`asistente-campo-compu w-full resize-none rounded-2xl bg-surface px-3.5 py-2.5 text-sm text-ink outline-none ring-1 ring-line disabled:opacity-60 ${
               speechSupported ? "pr-10" : ""
             }`}
           />
@@ -223,6 +229,7 @@ function AssistantChatShell({
               onClick={toggleDictation}
               aria-label={listening ? "Detener dictado" : "Dictar por voz"}
               aria-pressed={listening}
+              disabled={sinCupo}
               className={`absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full transition ${
                 listening
                   ? "animate-pulse bg-danger text-white"
@@ -243,13 +250,27 @@ function AssistantChatShell({
             type="button"
             size="sm"
             className="boton-compu boton-compu-ambar ml-auto"
-            disabled={!text.trim()}
+            disabled={!text.trim() || sinCupo}
             loading={loading}
             onClick={handleSubmit}
           >
             Completar
           </Button>
         </div>
+        {remainingToday !== null && (
+          <p
+            id="asistente-cupo"
+            data-testid="asistente-cupo"
+            role={sinCupo ? "status" : undefined}
+            className={`mt-1.5 text-xs ${sinCupo ? "font-semibold text-warning-text" : "text-ink-soft"}`}
+          >
+            {sinCupo
+              ? "Ya usaste las consultas de hoy. El asistente vuelve mañana."
+              : remainingToday === 1
+                ? "Te queda 1 consulta hoy."
+                : `Te quedan ${remainingToday} consultas hoy.`}
+          </p>
+        )}
       </div>
       </div>
 
