@@ -49,7 +49,7 @@ agente y mirar el rendimiento en un celular lento (la cámara mueve el mapa en c
 
 ## Sexta vuelta: retratos inventados con IA
 
-- Las cuatro personas del ejemplo (Lucía, Diego —con la foto del bachero—, Abril, Julián —con la del barista—) llevan retratos generados con IA por quien pidió la prueba (ChatGPT); no son personas reales. Archivos: `frontend/public/landing/pase/retrato-*.webp` (256 px, recortados a la cara).
+- Las cuatro personas del ejemplo (Lucía, Diego —el barista—, Abril, Julián —con la foto del bachero—) llevan retratos generados con IA por quien pidió la prueba (ChatGPT); no son personas reales. Archivos: `frontend/public/landing/pase/retrato-*.webp` (256 px, recortados a la cara).
 - Misma curaduría de color para las cuatro: misma temperatura de piel (menos cálida que el original), misma luz y saturación al 78 %.
 - Los puestos siguen siendo moza y mozo: el ejemplo de la comandera pide un mozo.
 - Pruebas: typecheck y build en verde; subconjunto de Playwright de la landing, 60 de 60.
