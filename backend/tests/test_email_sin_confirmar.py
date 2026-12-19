@@ -306,6 +306,44 @@ async def test_una_cuenta_de_google_ya_nace_confirmada(
 # --- La pasada diaria ------------------------------------------------------------
 
 
+async def test_un_recordatorio_rechazado_no_les_corta_el_recordatorio_a_los_demas(
+    client: AsyncClient, mails: FakeEmailSender, session_factory
+):
+    """Una dirección que el proveedor rechaza no puede quedar primera en la
+    fila cortando la pasada todos los días: se anota como hecha y se sigue."""
+    for nombre in ("ana", "bea", "caro"):
+        await _persona(client, f"{nombre}@rechazo.example.org")
+    mails.sent.clear()
+    mails.rejected = {"ana@rechazo.example.org", "bea@rechazo.example.org"}
+
+    await _pasada(session_factory, mails, 3)
+    assert [m.to for m in mails.sent] == ["caro@rechazo.example.org"]
+    assert sorted(mails.rejected_attempts) == [
+        "ana@rechazo.example.org",
+        "bea@rechazo.example.org",
+    ]
+
+    # Los días que siguen no se reintenta el mismo recordatorio.
+    job.reset_done_day()
+    for dia in (4, 5, 6):
+        await _pasada(session_factory, mails, dia)
+    assert len(mails.rejected_attempts) == 2 and len(mails.sent) == 1
+
+
+async def test_muchos_rechazos_y_ningun_envio_dejan_un_error_en_el_registro(
+    client: AsyncClient, mails: FakeEmailSender, session_factory, caplog
+):
+    correos = [f"p{i}@sospecha.example.org" for i in range(3)]
+    for correo in correos:
+        await _persona(client, correo)
+    mails.sent.clear()
+    mails.rejected = set(correos)
+
+    with caplog.at_level("ERROR"):
+        await _pasada(session_factory, mails, 3)
+    assert any("ningún envío" in r.getMessage() for r in caplog.records)
+
+
 async def test_recordatorio_a_los_3_y_a_los_7_dias_uno_solo_de_cada_uno(
     client: AsyncClient, mails: FakeEmailSender, session_factory
 ):

@@ -52,6 +52,9 @@ SECOND_REMINDER_AFTER = timedelta(days=7)
 # cada intento gasta un lugar del cupo del día. La cuenta sigue operando (no
 # tiene marca de enviado) y la persona puede pedir «Reenviar mail» a mano.
 MAX_CONFIRMATION_FAILED_ATTEMPTS = 3
+# Rechazos del proveedor en una pasada sin ningún envío que hacen sospechar de la
+# configuración (remitente, cuerpo) y no de las direcciones: queda un error en el registro.
+SUSPICIOUS_REJECTIONS = 3
 
 _REMINDER_SUBJECTS = {
     1: "Te falta confirmar tu email en Oído",
@@ -133,9 +136,17 @@ class ConfirmationMailer:
         return outcome
 
     async def send_reminder(self, user: User, number: int) -> bool:
+        """Recordatorio `number` (1 o 2) con un enlace nuevo. Devuelve si
+        salió; el detalle está en `send_reminder_with_outcome`."""
+        return await self.send_reminder_with_outcome(user, number) is SendOutcome.SENT
+
+    async def send_reminder_with_outcome(self, user: User, number: int) -> SendOutcome:
         """Recordatorio `number` (1 o 2) con un enlace nuevo. Va con la
-        prioridad más baja: si el cupo del día está justo, no sale, no queda
-        anotado y se intenta en la próxima pasada."""
+        prioridad más baja: si el cupo del día está justo o el proveedor no
+        responde, no sale, no queda anotado y se intenta en la próxima pasada.
+        Si el proveedor rechazó la dirección, queda anotado como hecho: a esa
+        dirección no le va a llegar, y sin la marca quedaría primera en la
+        fila cortándole el recordatorio a todos los demás."""
         now = datetime.now(timezone.utc)
         link = await self._new_link(user, now)
         action = "publicar turnos" if user.role == UserRole.EMPLOYER else "postularte a turnos"
@@ -145,10 +156,9 @@ class ConfirmationMailer:
             render_confirm_reminder_email_html(user.full_name, link, action),
             EmailPriority.RECORDATORIO,
         )
-        sent = outcome is SendOutcome.SENT
-        if sent:
+        if outcome is not SendOutcome.UNAVAILABLE:
             await self._users.mark_confirmation_reminder(user, number)
-        return sent
+        return outcome
 
     async def run_follow_ups(self, *, now: datetime, limit: int) -> FollowUpResult:
         """Una pasada del seguimiento, con `limit` intentos de envío como
@@ -172,11 +182,18 @@ class ConfirmationMailer:
            el de los 3. A quien se le pasó el de los 3 (el cupo no dio) le
            llega sólo el de los 7: nunca dos recordatorios seguidos.
 
-        Un recordatorio que no sale corta los recordatorios de la pasada: sin
-        lugar para uno no hay lugar para los demás."""
+        Un recordatorio que no sale por cupo o por proveedor caído corta los
+        recordatorios de la pasada: sin lugar para uno no hay lugar para los
+        demás. Uno que el proveedor rechazó por la dirección no corta nada:
+        se sigue con el siguiente.
+
+        Si la pasada tuvo varios rechazos y ningún envío, queda un error en
+        el registro: lo más probable es un problema de configuración (el
+        remitente, el cuerpo) y no de las direcciones."""
         if limit <= 0:
             return FollowUpResult()
         confirmations = 0
+        rejected = 0
         attempts = 0  # confirmaciones que llegaron al proveedor (salieron o las rechazó)
         retry_room = max(1, limit - limit // 4)
         pending = await self._users.list_unconfirmed_never_mailed(
@@ -195,6 +212,7 @@ class ConfirmationMailer:
                 # proveedor una vez por cuenta. Mañana se sigue.
                 break
             attempts += 1
+            rejected += 1
             await self._users.mark_confirmation_attempt_failed(user, now)
         room = limit - attempts
 
@@ -212,10 +230,21 @@ class ConfirmationMailer:
             )
             for user in due:
                 room -= 1
-                if not await self.send_reminder(user, number):
+                outcome = await self.send_reminder_with_outcome(user, number)
+                if outcome is SendOutcome.UNAVAILABLE:
                     cut = True
                     break
+                if outcome is SendOutcome.REJECTED:
+                    rejected += 1
+                    continue
                 sent_by_number[number] += 1
+        sent_total = confirmations + sent_by_number[1] + sent_by_number[2]
+        if rejected >= SUSPICIOUS_REJECTIONS and sent_total == 0:
+            logger.error(
+                "Seguimiento de confirmación: %s rechazos del proveedor y ningún envío; "
+                "revisar el remitente y la configuración de mails",
+                rejected,
+            )
         return FollowUpResult(
             confirmations=confirmations,
             first_reminders=sent_by_number[1],

@@ -262,3 +262,18 @@ contrato cambió sólo ese campo (tres apariciones).
    confirmar tu email» agrega un scroll de su altura en las pantallas que usan
    `min-h-[calc(100dvh-var(--chrome-top))]`; pendiente para la revisión de
    experiencia.
+
+## Ajuste de la tercera revisión (recordatorios rechazados)
+
+- Un recordatorio que el proveedor rechaza por la dirección queda anotado como hecho y la pasada
+  sigue con el siguiente. Antes cortaba la pasada, y esa dirección, si quedaba primera en la fila,
+  le cortaba el recordatorio a todos los demás cada mañana. Sólo corta un «sin cupo» o un proveedor
+  que no responde.
+- Si una pasada tiene tres rechazos o más y ningún envío, queda un error en el registro: lo más
+  probable es un problema de configuración (remitente, cuerpo) y no de las direcciones.
+- Riesgo que queda: un rechazo por configuración sostenido tres días seguidos da de baja del
+  reintento a las cuentas intentadas (hasta 15 por día). El error del registro es el aviso.
+- Un 429 por ritmo del proveedor corta las confirmaciones de ese día sin contarle fallo a nadie;
+  sólo demora el avance.
+- Pruebas: `test_un_recordatorio_rechazado_no_les_corta_el_recordatorio_a_los_demas` y
+  `test_muchos_rechazos_y_ningun_envio_dejan_un_error_en_el_registro`.
