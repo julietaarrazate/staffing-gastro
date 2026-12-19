@@ -61,12 +61,12 @@ export default function Camino({ activo = true, oculto = false }: { activo?: boo
             Alguien libre,
             <br />a pocas cuadras
           </h2>
-          <div>
+          <div className="max-lg:hidden">
             <NecesitoPersonal cta="como" />
           </div>
         </Reveal>
 
-        <Reveal delay={200} className="mt-10 grid gap-2 sm:mt-12 sm:gap-3 lg:grid-cols-[1.25fr_1fr]">
+        <Reveal delay={200} className="mt-3 grid gap-2 sm:mt-12 sm:gap-3 lg:grid-cols-[1.25fr_1fr]">
           <Plano
             refPlano={plano}
             etiqueta={
@@ -115,8 +115,8 @@ export default function Camino({ activo = true, oculto = false }: { activo?: boo
 
           {/* `role="list"` explícito: sin viñetas, Safari le saca a la lista su rol. */}
           {/* eslint-disable-next-line jsx-a11y/no-redundant-roles */}
-          <ul role="list" className="pase-postulados flex min-w-0 flex-col gap-2 rounded-2xl bg-white p-2">
-            <li className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-2 pb-0.5 pt-1.5">
+          <ul role="list" className="pase-postulados grid min-w-0 grid-cols-4 gap-1.5 rounded-2xl bg-white p-2 lg:flex lg:flex-col lg:gap-2">
+            <li className="col-span-full flex flex-wrap items-baseline gap-x-3 gap-y-1 px-2 pb-0.5 pt-1.5">
               <span className="pase-letra-comanda text-xs uppercase tracking-[0.2em] text-black/75">Ejemplo</span>
               <p role="status" className="text-sm font-semibold text-black">
                 {estado}
@@ -129,10 +129,15 @@ export default function Camino({ activo = true, oculto = false }: { activo?: boo
                   key={p.nombre}
                   onPointerEnter={() => setMirada(i)}
                   onPointerLeave={() => setMirada(null)}
-                  className={cn("flex flex-1 items-center gap-3 rounded-xl px-4 py-3 transition-colors duration-300", si ? "bg-black text-white" : "bg-pase-ficha text-black")}
+                  className={cn("relative flex min-w-0 flex-1 items-center gap-3 rounded-xl px-4 py-3 transition-colors duration-300 max-lg:flex-col max-lg:gap-1 max-lg:px-1 max-lg:py-2.5 max-lg:text-center", si ? "bg-black text-white" : "bg-pase-ficha text-black")}
                 >
                   <Foto de={p} className={cn("size-11 shrink-0 rounded-full ring-2", si ? "ring-pase-tomate" : "ring-white")} />
-                  <div className="min-w-0 flex-1">
+                  {/* En el celular, la ficha corta: nombre y cuadras; el resto se lee al elegir. */}
+                  <div className="min-w-0 max-lg:w-full lg:hidden">
+                    <p className="truncate text-sm font-semibold leading-snug">{nombre(i)}</p>
+                    <p className={cn("text-xs tabular-nums", si ? "text-white" : "text-black/70")}>{si ? (llego ? "Llegó" : cuanto) : distancia(p.metros)}</p>
+                  </div>
+                  <div className="min-w-0 flex-1 max-lg:hidden">
                     <p className="text-base font-semibold leading-snug">
                       {p.nombre} · {p.puesto}
                     </p>
@@ -150,7 +155,7 @@ export default function Camino({ activo = true, oculto = false }: { activo?: boo
                     aria-label={si ? `Elegiste a ${p.nombre}` : `Elegir a ${p.nombre}`}
                     onClick={() => elegir(i)}
                     className={cn(
-                      "inline-flex h-11 min-w-[5.75rem] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-colors duration-300",
+                      "inline-flex h-11 min-w-[5.75rem] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-colors duration-300 max-lg:absolute max-lg:inset-0 max-lg:size-full max-lg:min-w-0 max-lg:rounded-xl max-lg:opacity-0",
                       si ? "bg-pase-boton text-white" : "bg-white text-black"
                     )}
                   >
@@ -160,7 +165,7 @@ export default function Camino({ activo = true, oculto = false }: { activo?: boo
                 </li>
               );
             })}
-            <li className="flex min-h-11 items-center px-2 pb-1 pt-1">
+            <li className="col-span-full flex min-h-11 items-center px-2 pb-1 pt-1">
               <span className="inline-flex items-center gap-2 text-sm text-black/75">
                 <Escudo className="size-4 shrink-0" />
                 Identidad verificada en cada perfil
@@ -168,6 +173,9 @@ export default function Camino({ activo = true, oculto = false }: { activo?: boo
             </li>
           </ul>
         </Reveal>
+        <div className="mt-5 lg:hidden">
+          <NecesitoPersonal cta="como" />
+        </div>
       </div>
     </section>
   );

@@ -317,7 +317,7 @@ export const enCuadras = (n: number) => `a ${n} ${n === 1 ? "cuadra" : "cuadras"
 /** La cinta de puestos que pasa de costado, de adorno, arriba de cada lado: la misma en los dos, para que se parezcan. */
 export function Cinta({ tono }: { tono: "claro" | "tomate" }) {
   return (
-    <div aria-hidden className="-mx-4 mb-8 overflow-hidden sm:-mx-6 sm:mb-10 lg:-mx-10">
+    <div aria-hidden className="-mx-4 mb-8 overflow-hidden max-sm:hidden sm:-mx-6 sm:mb-10 lg:-mx-10">
       <div className={cn("pase-cinta pase-tiza flex w-max select-none text-6xl leading-none sm:text-8xl", tono === "tomate" ? "text-black/15" : "text-black/10")}>
         {[0, 1].map((k) => (
           <span key={k} className="flex shrink-0">
@@ -335,7 +335,7 @@ export function Cinta({ tono }: { tono: "claro" | "tomate" }) {
 
 export const claseLado = (oculto: boolean) =>
   cn(
-    "relative z-10 w-full px-4 pb-20 pt-10 duration-500 motion-reduce:transition-none sm:px-6 sm:pb-28 sm:pt-12 lg:px-10",
+    "relative z-10 w-full px-4 pb-14 pt-4 duration-500 motion-reduce:transition-none sm:px-6 sm:pb-28 sm:pt-12 lg:px-10",
     // Al irse, la visibilidad espera a que termine de apagarse; al volver, cambia en el acto (si no, el foco del teclado no puede entrar).
     oculto ? "invisible opacity-0 transition-[opacity,visibility]" : "transition-opacity"
   );

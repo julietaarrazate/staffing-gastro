@@ -19,6 +19,12 @@ locales con la foto del lugar (cuadrada, con el ícono del local en la esquina),
 listas llevan la misma foto en cada fila (`Foto`, `Retrato` y la variante con foto de
 `MarcaPersona`, `MarcaLocal` y `PuntoVivo` en `Plano.tsx`; qué foto va con quién, en `datos.ts`).
 
+**Tercera vuelta (celular):** el bloque medía más que la pantalla y el mapa quedaba cortado.
+Hasta `lg` ahora entra entero: sin la cinta de puestos, con menos aire, las opciones como
+fichas cortas en una fila (cuatro personas o tres turnos; toda la ficha se toca) y el botón de
+alta debajo de la lista. En la compu no cambia. La prueba de 320 px pide ahora que el pago vaya
+debajo del puesto, dentro de su ficha.
+
 **Por qué así:** la imagen es la de la landing anterior (`public/landing/mapa-palermo.webp`,
 © OpenStreetMap · © CARTO, con el crédito a la vista) pasada a grises; no suma librería ni
 pedido a ningún servicio. El mapa crece y se corre en vez de escalarse, para que marcas y

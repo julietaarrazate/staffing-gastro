@@ -57,12 +57,12 @@ export default function Turnos({ activo = true, oculto = false }: { activo?: boo
             <br />
             cuando quieras
           </h2>
-          <div>
+          <div className="max-lg:hidden">
             <QuieroTrabajar cta="trabajar" />
           </div>
         </Reveal>
 
-        <Reveal delay={200} className="mt-10 grid gap-2 sm:mt-12 sm:gap-3 lg:grid-cols-[1.25fr_1fr]">
+        <Reveal delay={200} className="mt-3 grid gap-2 sm:mt-12 sm:gap-3 lg:grid-cols-[1.25fr_1fr]">
           <Plano
             refPlano={plano}
             etiqueta={
@@ -119,10 +119,10 @@ export default function Turnos({ activo = true, oculto = false }: { activo?: boo
 
           {/* `role="list"` explícito: sin viñetas, Safari le saca a la lista su rol. */}
           {/* eslint-disable-next-line jsx-a11y/no-redundant-roles */}
-          <ul role="list" className="pase-turnos flex min-w-0 flex-col gap-2 rounded-2xl bg-pase-papel p-2">
-            <li className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-2 pb-0.5 pt-1.5">
-              <span className="pase-letra-comanda text-xs uppercase tracking-[0.2em] text-black/75">Ejemplo</span>
-              <p role="status" className="text-sm font-semibold text-black">
+          <ul role="list" className="pase-turnos grid min-w-0 grid-cols-3 gap-1.5 rounded-2xl bg-pase-papel p-2 lg:flex lg:flex-col lg:gap-2">
+            <li className="col-span-full flex flex-wrap items-baseline gap-x-3 gap-y-1 px-2 pb-0.5 pt-1.5 max-lg:block">
+              <span className="pase-letra-comanda text-xs uppercase tracking-[0.2em] text-black/75 max-lg:mr-2">Ejemplo</span>
+              <p role="status" className="text-sm font-semibold text-black max-lg:inline">
                 {estado}
               </p>
             </li>
@@ -134,20 +134,23 @@ export default function Turnos({ activo = true, oculto = false }: { activo?: boo
                   data-turno
                   onPointerEnter={() => setMirada(i)}
                   onPointerLeave={() => setMirada(null)}
-                  className={cn("flex flex-1 flex-wrap items-center gap-x-3 gap-y-2 rounded-xl px-4 py-3 transition-colors duration-300", si ? "bg-black text-white" : "bg-white text-black")}
+                  className={cn("relative flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2 rounded-xl px-4 py-3 transition-colors duration-300 max-lg:flex-col max-lg:flex-nowrap max-lg:gap-1 max-lg:px-1 max-lg:py-2 max-lg:text-center", si ? "bg-black text-white" : "bg-white text-black")}
                 >
-                  <Foto de={x} className="size-14 shrink-0 rounded-lg" />
-                  <div className="min-w-0 flex-1 basis-40">
-                    <p className="flex items-baseline justify-between gap-3 text-base font-semibold leading-snug">
+                  <Foto de={x} className="size-10 shrink-0 rounded-lg lg:size-14" />
+                  <div className="min-w-0 flex-1 basis-40 max-lg:w-full max-lg:basis-auto">
+                    <p className="flex items-baseline justify-between gap-3 text-base font-semibold leading-snug max-lg:flex-col max-lg:items-center max-lg:gap-0 max-lg:text-sm">
                       <span>{x.puesto}</span>
                       <span data-pago className="pase-letra-comanda font-bold tabular-nums">
                         {x.pago}
                       </span>
                     </p>
-                    <p className={cn("text-sm", si ? "text-white" : "text-black/70")}>{x.donde}</p>
-                    <p className={cn("text-sm tabular-nums", si ? "text-white" : "text-black/70")}>
+                    <p className={cn("text-sm max-lg:hidden", si ? "text-white" : "text-black/70")}>{x.donde}</p>
+                    <p className={cn("text-sm tabular-nums max-lg:hidden", si ? "text-white" : "text-black/70")}>
                       {si ? (llego ? "Llegaste" : `Vas en camino · ${enCuadras(cuadras)}`) : distancia(x.metros)}
                     </p>
+                    {/* En el celular, la ficha corta: el local y las cuadras. */}
+                    <p className={cn("truncate text-xs lg:hidden", si ? "text-white" : "text-black/70")}>{x.local}</p>
+                    <p className={cn("text-xs tabular-nums lg:hidden", si ? "text-white" : "text-black/70")}>{si ? (llego ? "Llegaste" : enCuadras(cuadras)) : distancia(x.metros)}</p>
                   </div>
                   <button
                     type="button"
@@ -155,7 +158,7 @@ export default function Turnos({ activo = true, oculto = false }: { activo?: boo
                     aria-label={si ? `Te eligieron en ${x.local}` : `Postularme al turno de ${x.puesto} en ${x.local}`}
                     onClick={() => elegir(i)}
                     className={cn(
-                      "inline-flex h-11 min-w-[7.25rem] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-colors duration-300 max-sm:w-full",
+                      "inline-flex h-11 min-w-[7.25rem] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-colors duration-300 max-lg:absolute max-lg:inset-0 max-lg:size-full max-lg:min-w-0 max-lg:rounded-xl max-lg:opacity-0",
                       si ? "bg-pase-boton text-white" : "bg-pase-ficha text-black"
                     )}
                   >
@@ -165,9 +168,12 @@ export default function Turnos({ activo = true, oculto = false }: { activo?: boo
                 </li>
               );
             })}
-            <li className="flex min-h-11 items-center px-2 pb-1 pt-1 text-sm text-black/75">Te paga el local, directo y sin comisión.</li>
+            <li className="col-span-full flex min-h-11 items-center px-2 pb-1 pt-1 text-sm text-black/75">Te paga el local, directo y sin comisión.</li>
           </ul>
         </Reveal>
+        <div className="mt-5 lg:hidden">
+          <QuieroTrabajar cta="trabajar" />
+        </div>
       </div>
     </section>
   );

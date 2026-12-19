@@ -759,7 +759,9 @@ test("a 320 px, los turnos de «Para trabajar» quedan dentro de su panel y el p
     expect(t.x + t.width).toBeLessThanOrEqual(caja.x + caja.width);
     const puesto = (await turnos.nth(i).locator("p span").first().boundingBox())!;
     const pago = (await turnos.nth(i).locator("[data-pago]").boundingBox())!;
-    expect(pago.x).toBeGreaterThanOrEqual(puesto.x + puesto.width);
+    // En el celular cada turno es una ficha angosta: el pago va debajo del puesto, sin pisarlo ni salirse.
+    expect(pago.y).toBeGreaterThanOrEqual(puesto.y + puesto.height - 1);
+    expect(pago.x).toBeGreaterThanOrEqual(t.x);
     expect(pago.x + pago.width).toBeLessThanOrEqual(t.x + t.width);
   }
 });
