@@ -329,6 +329,24 @@ class RefreshSessionRepository(ABC):
         cerrar). También `None` si la cuenta no existe."""
 
     @abstractmethod
+    async def list_active_for_user(self, user_id: UUID, now: datetime) -> list[RefreshSession]:
+        """Las sesiones de la cuenta que siguen sirviendo (sin revocar ni
+        vencer), de la más usada hace poco a la más vieja. Una por
+        dispositivo: al renovarse, la fila anterior queda revocada."""
+
+    @abstractmethod
+    async def set_user_agent(self, jti: str, user_agent: str) -> None:
+        """Anota desde qué navegador se abrió la sesión `jti`."""
+
+    @abstractmethod
+    async def user_agents_since(
+        self, user_id: UUID, since: datetime, *, exclude_jti: str
+    ) -> list[str]:
+        """Los `User-Agent` distintos de las sesiones de la cuenta creadas
+        desde `since`, vivas o ya cerradas, sin contar la sesión
+        `exclude_jti`: desde qué dispositivos se entró hace poco."""
+
+    @abstractmethod
     async def delete_expired_before(self, cutoff: datetime) -> int:
         """Borra las sesiones cuyo `expires_at` es anterior a `cutoff` y
         devuelve cuántas borró (retención: un refresh vencido ya no sirve,

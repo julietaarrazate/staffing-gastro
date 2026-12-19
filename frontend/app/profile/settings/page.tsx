@@ -4,9 +4,11 @@ import { useRequireAuth } from "@/lib/use-require-auth";
 import { useAuth } from "@/lib/auth-context";
 import AppearanceControl from "@/components/AppearanceControl";
 import PushToggle from "@/components/PushToggle";
+import SesionesAbiertas from "@/components/profile/SesionesAbiertas";
 import TusDatos from "@/components/profile/TusDatos";
 import { FilaSuave, FilasSuaves, SubpaginaSuave } from "@/components/profile/ProfileParts";
 import { Skeleton } from "@/components/ui";
+import { GUEST_EMPLOYER_EMAIL, GUEST_WORKER_EMAIL } from "@/lib/worker-profile";
 
 /**
  * Ajustes de la app, juntos y fuera del perfil (sobrecarga visual,
@@ -14,7 +16,7 @@ import { Skeleton } from "@/components/ui";
  */
 export default function SettingsPage() {
   const { user, loading } = useRequireAuth();
-  const { logout } = useAuth();
+  const { logout, impersonating } = useAuth();
 
   // Nada de esto se pinta en el servidor: `AppearanceControl` y `PushToggle`
   // leen el tema y el permiso del navegador, y pintarlos antes de tener la
@@ -62,6 +64,17 @@ export default function SettingsPage() {
             </FilasSuaves>
           </div>
         </section>
+
+        {/* «Sesiones abiertas» (2026-12-19): en qué dispositivos está abierta
+            la cuenta y «Cerrar las demás». No se muestra donde el servidor
+            la niega: las cuentas invitadas (una para todos los que entran
+            con el PIN) y mirando una cuenta ajena con «Ver como». */}
+        {!impersonating && user.email !== GUEST_WORKER_EMAIL && user.email !== GUEST_EMPLOYER_EMAIL && (
+          <section className="ajustes-sesiones-compu tarjeta-compu mt-8 lg:col-span-12 lg:mt-0">
+            <h2 className="titulo-seccion tarjeta-compu-titulo">Sesiones abiertas</h2>
+            <SesionesAbiertas />
+          </section>
+        )}
 
         {/* «Tus datos» (2026-12-19): descargar una copia y eliminar la cuenta.
             Una tercera tarjeta a todo el ancho, debajo de las dos de siempre. */}
