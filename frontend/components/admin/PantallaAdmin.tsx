@@ -10,6 +10,7 @@
 // el nombre de la sección.
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { createContext, useContext, useLayoutEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -79,6 +80,8 @@ export function PantallaAdmin({
   const [bajadaEl, setBajadaEl] = useState<HTMLElement | null>(null);
   const ctx = useMemo(() => ({ setTitulo, colaEl, bajadaEl }), [colaEl, bajadaEl]);
   const t = titulo ?? { title: tituloPorDefecto };
+  // Una pantalla de adentro (no la portada): en el celular lleva «‹ Panel».
+  const enSeccion = usePathname() !== "/admin";
   // Sin menú (el alta de la verificación en dos pasos) el contenido ocupa todo.
   const conMenu = Boolean(menu);
   return (
@@ -88,30 +91,56 @@ export function PantallaAdmin({
           tablet siguen con el cielo y la hoja. */}
       <div className="estilo-suave admin-suave mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] w-full max-w-[72rem] flex-col md:min-h-[calc(100dvh-var(--chrome-top))] md:px-4 md:pt-4 pagina-compu pantalla-compu lienzo-compu lg:min-h-[calc(100dvh-var(--chrome-top))]">
         <div
-          className={`app-cielo cielo-limpio cielo-franja cielo-compu admin-cabeza-compu ${t.volver ? "admin-cabeza-vuelta" : "cielo-compu-solo"} px-4 pb-12 pt-4 md:pt-5 print:hidden`}
+          className={`app-cielo cielo-limpio cielo-franja cielo-compu admin-cabeza-compu ${t.volver ? "admin-cabeza-vuelta" : "cielo-compu-solo"} px-4 pb-11 pt-3 md:pb-12 md:pt-5 print:hidden`}
         >
+          {/* Celular (Julieta, 2026-12-19): una sola línea. «‹ Panel» (o «‹ Personas»
+              en una ficha) y el título; en la portada, «Administración · Hoy».
+              Sin saludo ni bajada: lo útil empieza arriba. */}
+          <div className="flex min-h-11 items-center gap-2 md:hidden">
+            {t.volver || (enSeccion && conMenu) ? (
+              <Link
+                href={t.volver?.href ?? "/admin"}
+                aria-label={t.volver?.label ?? "Volver al panel"}
+                className="flex min-h-11 shrink-0 items-center gap-0.5 text-sm font-semibold"
+              >
+                <ChevronLeftIcon size={16} /> {t.volver ? t.volver.label.replace(/^Volver a /, "") : "Panel"}
+              </Link>
+            ) : (
+              <p className="flex shrink-0 items-center gap-1.5 text-sm font-semibold">
+                <ShieldIcon size={15} /> Administración
+              </p>
+            )}
+            <span aria-hidden className="opacity-60">·</span>
+            {/* Un solo `<h1>` en el DOM (el de la tablet y la compu): éste es el
+                título del celular, como encabezado de nivel 1 sin repetir la etiqueta. */}
+            <p role="heading" aria-level={1} className="min-w-0 break-words text-lg font-extrabold leading-tight">
+              {t.title}
+            </p>
+          </div>
           {t.volver ? (
-            <Link href={t.volver.href} aria-label={t.volver.label} className="boton-vidrio vuelta-compu h-11 w-11">
+            <Link href={t.volver.href} aria-label={t.volver.label} className="boton-vidrio vuelta-compu admin-no-celular h-11 w-11">
               <ChevronLeftIcon size={18} />
             </Link>
           ) : (
-            <p className="flex items-center gap-1.5 text-sm font-semibold lg:hidden!">
+            <p className="admin-no-celular flex items-center gap-1.5 text-sm font-semibold lg:hidden!">
               <ShieldIcon size={15} /> Administración
             </p>
           )}
-          <h1 className="titulo-pantalla encabezado-compu-titulo mt-3 break-words lg:mt-0">{t.title}</h1>
+          <h1 className="titulo-pantalla encabezado-compu-titulo admin-no-celular mt-3 break-words lg:mt-0">{t.title}</h1>
+          {/* La ficha de una persona lleva su mail en la bajada: es dato, no
+              explicación, y se ve también en el celular. */}
           {t.subtitle && (
-            <p className="encabezado-compu-bajada mt-1 break-words text-sm font-medium">
+            <p className={`encabezado-compu-bajada ${t.volver ? "" : "admin-no-celular"} mt-1 break-words text-sm font-medium`}>
               {t.subtitle}
               <span ref={setBajadaEl} aria-live="polite" className="hidden lg:inline" />
             </p>
           )}
           <div ref={setColaEl} className="cola-compu hidden lg:flex" />
         </div>
-        <div className="hoja hoja-grilla hoja-tarjetas admin-hoja -mt-7 flex-1 md:flex-none px-4 pb-10 pt-6 md:px-6 print:mt-0 print:shadow-none">
+        <div className="hoja hoja-grilla hoja-tarjetas admin-hoja -mt-7 flex-1 md:flex-none px-4 pb-10 pt-4 md:px-6 md:pt-6 print:mt-0 print:shadow-none">
           <div className={`md:flex md:gap-8 ${conMenu ? "lg:grid lg:grid-cols-[232px_minmax(0,1fr)] lg:items-start lg:gap-5" : "lg:block"}`}>
             {menu}
-            <div className="mt-5 min-w-0 flex-1 md:mt-0 lg:pl-0 2xl:pl-0">{children}</div>
+            <div className="min-w-0 flex-1 lg:pl-0 2xl:pl-0">{children}</div>
           </div>
         </div>
       </div>

@@ -11346,3 +11346,12 @@ main:has(.acceso-pase) {
     box-shadow: 0 0 0 1px var(--color-line);
   }
 }
+
+/* El panel de admin en el celular (Julieta, 2026-12-19): el encabezado es una
+   sola línea (`PantallaAdmin`), así que el título grande, la bajada y la vuelta
+   redonda de la tablet y la compu no se dibujan por debajo de 768 px. */
+@media (max-width: 767.98px) {
+  :root .admin-cabeza-compu .admin-no-celular {
+    display: none !important;
+  }
+}

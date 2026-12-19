@@ -263,7 +263,8 @@ test("el ítem Soporte del perfil lleva al admin al inbox, no a sus propios tick
   );
 
   await page.goto("/profile/settings");
-  await page.getByText("Soporte").click();
+  // La barra de abajo del admin también tiene «Soporte»: se toca el ítem del perfil.
+  await page.getByTestId("columna-principal").getByRole("link", { name: "Soporte" }).click();
   await expect(page).toHaveURL("/admin/support");
 });
 
