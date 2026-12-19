@@ -46,7 +46,7 @@
       "email_confirmation_required": false,
       "full_name": "Comercio Prueba",
       "id": "user-employer-1",
-      "is_verified": false,
+      "is_verified": true,
       "role": "employer",
       "status": "active",
       "terms_acceptance_required": false,
@@ -61,7 +61,7 @@
       "email_confirmation_required": false,
       "full_name": "Trabajador Uno",
       "id": "user-worker-1",
-      "is_verified": false,
+      "is_verified": true,
       "role": "worker",
       "status": "active",
       "terms_acceptance_required": false,
@@ -78,7 +78,7 @@
         "email_confirmation_required": false,
         "full_name": "Trabajador Uno",
         "id": "user-worker-1",
-        "is_verified": false,
+        "is_verified": true,
         "role": "worker",
         "status": "active"
       }
