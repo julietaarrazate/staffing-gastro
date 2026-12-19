@@ -6,7 +6,7 @@ import Reveal from "../Reveal";
 import { QuieroTrabajar } from "./Botones";
 import { TURNOS, distancia } from "./datos";
 import { Tilde } from "./iconos";
-import { Cinta, MarcaLocal, MarcaPersona, Plano, PuntoVivo, acercar, claseLado, enCuadras, pos, posRotulo, px, tramo, useCaminata, type P } from "./Plano";
+import { Cinta, Foto, MarcaLocal, MarcaPersona, Plano, PuntoVivo, acercar, claseLado, enCuadras, pos, posRotulo, px, tramo, useCaminata, type P } from "./Plano";
 
 const VOS = px(721, 506);
 // Por dónde vas a cada local (en el orden de TURNOS): salís de tu esquina y caminás por las calles de verdad, una cuadra por tramo.
@@ -80,10 +80,10 @@ export default function Turnos({ activo = true, oculto = false }: { activo?: boo
             {/* Los locales con un turno publicado, cada uno con su nombre. */}
             {TURNOS.map((x, i) => (
               <span key={x.local} aria-hidden>
-                <MarcaLocal en={destino(i)} fuerte={elegida === i} crece={elegida === i && llego} late={vista === i} />
+                <MarcaLocal en={destino(i)} foto={x} fuerte={elegida === i} crece={elegida === i && llego} late={vista === i} />
                 <span
                   className={cn(
-                    "absolute -translate-x-1/2 translate-y-5 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold shadow-xs sm:translate-y-6",
+                    "absolute z-10 -translate-x-1/2 translate-y-8 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold shadow-xs sm:translate-y-11",
                     elegida === i ? "bg-black text-white" : "bg-white text-black"
                   )}
                   style={posRotulo(destino(i))}
@@ -136,6 +136,7 @@ export default function Turnos({ activo = true, oculto = false }: { activo?: boo
                   onPointerLeave={() => setMirada(null)}
                   className={cn("flex flex-1 flex-wrap items-center gap-x-3 gap-y-2 rounded-xl px-4 py-3 transition-colors duration-300", si ? "bg-black text-white" : "bg-white text-black")}
                 >
+                  <Foto de={x} className="size-14 shrink-0 rounded-lg" />
                   <div className="min-w-0 flex-1 basis-40">
                     <p className="flex items-baseline justify-between gap-3 text-base font-semibold leading-snug">
                       <span>{x.puesto}</span>

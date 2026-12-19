@@ -117,11 +117,49 @@ export function Plano({
   );
 }
 
+/** Una foto de `public/landing/`: qué archivo, dónde está lo que importa (la cara) y cuánto acercarlo. */
+export type Retrato = { foto: string; cara?: string; zoom?: number };
+export function Foto({ de, className }: { de: Retrato; className?: string }) {
+  return (
+    <span className={cn("relative block overflow-hidden", className)}>
+      <Image
+        src={`/landing/${de.foto}.webp`}
+        alt=""
+        fill
+        sizes="120px"
+        className="object-cover"
+        style={{ objectPosition: de.cara, transformOrigin: de.cara, transform: de.zoom ? `scale(${de.zoom})` : undefined }}
+      />
+    </span>
+  );
+}
+
 /**
- * Un local en el plano: siempre cuadrado y con el ícono del local, en los dos
- * lados de la landing. `fuerte` es el propio o el elegido (negro lleno).
+ * Un local en el plano: siempre cuadrado, en los dos lados de la landing. Con
+ * `foto` es la foto del local con el ícono en la esquina; sin foto, el ícono
+ * solo. `fuerte` es el propio o el elegido.
  */
-export function MarcaLocal({ en: donde, fuerte = true, crece = false, late = false }: { en: P; fuerte?: boolean; crece?: boolean; late?: boolean }) {
+export function MarcaLocal({ en: donde, foto, fuerte = true, crece = false, late = false }: { en: P; foto?: Retrato; fuerte?: boolean; crece?: boolean; late?: boolean }) {
+  if (foto) {
+    return (
+      <span
+        aria-hidden
+        data-marca="local"
+        className={cn(
+          "absolute -translate-x-1/2 -translate-y-1/2 rounded-xl bg-white shadow-md transition-[scale,box-shadow] duration-500",
+          fuerte ? "z-10 size-12 ring-[3px] ring-black sm:size-16" : "size-10 ring-[3px] ring-white sm:size-14",
+          crece && "scale-110",
+          late && "pase-late"
+        )}
+        style={pos(donde)}
+      >
+        <Foto de={foto} className="size-full rounded-[inherit]" />
+        <span className="absolute -bottom-1.5 -right-1.5 flex size-5 items-center justify-center rounded-md bg-black text-white ring-2 ring-white sm:size-6">
+          <Local className="size-3 sm:size-3.5" />
+        </span>
+      </span>
+    );
+  }
   return (
     <span
       aria-hidden
@@ -140,11 +178,26 @@ export function MarcaLocal({ en: donde, fuerte = true, crece = false, late = fal
 }
 
 /**
- * Una persona en el plano: siempre redonda y con el ícono de la persona.
- * `tono`: «libre» (blanca, quieta en su esquina), «mirada» (la que se mira en
- * la lista) o «fija» (negra: vos, antes de salir).
+ * Una persona en el plano: siempre redonda. Con `foto` es su cara; sin foto,
+ * el ícono de la persona. `tono`: «libre» (quieta en su esquina), «mirada»
+ * (la que se mira en la lista) o «fija» (negra: vos, antes de salir).
  */
-export function MarcaPersona({ en: donde, tono = "libre" }: { en: P; tono?: "libre" | "mirada" | "fija" }) {
+export function MarcaPersona({ en: donde, foto, tono = "libre" }: { en: P; foto?: Retrato; tono?: "libre" | "mirada" | "fija" }) {
+  if (foto) {
+    return (
+      <span
+        aria-hidden
+        data-marca="persona"
+        className={cn(
+          "absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-white text-black shadow-md transition-[width,height,box-shadow] duration-300",
+          tono === "mirada" ? "pase-late z-10 size-12 ring-[3px] ring-black sm:size-14" : "size-9 ring-[3px] ring-white sm:size-12"
+        )}
+        style={pos(donde)}
+      >
+        <Foto de={foto} className="size-full rounded-full" />
+      </span>
+    );
+  }
   return (
     <span
       aria-hidden
@@ -153,7 +206,7 @@ export function MarcaPersona({ en: donde, tono = "libre" }: { en: P; tono?: "lib
         "absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full ring-white transition-[scale,background-color] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]",
         tono === "libre" && "size-6 bg-white text-black shadow-xs ring-2 ring-black/80 sm:size-7",
         tono === "mirada" && "pase-late size-8 bg-white text-black ring-[3px] ring-black sm:size-9",
-        tono === "fija" && "size-9 bg-black text-white ring-4 sm:size-10",
+        tono === "fija" && "size-9 bg-black text-white ring-4 sm:size-10"
       )}
       style={pos(donde)}
     >
@@ -163,14 +216,15 @@ export function MarcaPersona({ en: donde, tono = "libre" }: { en: P; tono?: "lib
 }
 
 /**
- * Quien camina, como el punto de posición de un mapa de celular: el punto en
- * tomate con su borde blanco, el aro que late y el haz que dice hacia dónde va.
+ * Quien camina, como la posición en un mapa de celular: el aro que late y el
+ * haz que dice hacia dónde va. Con `foto`, su cara con el borde tomate; sin
+ * foto (vos), el punto tomate con borde blanco.
  */
-export function PuntoVivo({ en: donde, rumbo: grados }: { en: P; rumbo: number }) {
+export function PuntoVivo({ en: donde, rumbo: grados, foto }: { en: P; rumbo: number; foto?: Retrato }) {
   return (
     <span aria-hidden data-marca="persona" className="absolute z-20 size-0" style={pos(donde)}>
       <span
-        className="absolute -left-9 -top-9 block size-[4.5rem] rounded-full opacity-70"
+        className={cn("absolute block rounded-full opacity-70", foto ? "-left-14 -top-14 size-28" : "-left-9 -top-9 size-[4.5rem]")}
         style={{
           rotate: `${grados}deg`,
           background: "conic-gradient(from -32deg, var(--color-pase-tomate) 0 64deg, transparent 64deg)",
@@ -178,7 +232,13 @@ export function PuntoVivo({ en: donde, rumbo: grados }: { en: P; rumbo: number }
           WebkitMaskImage: "radial-gradient(circle, #000 0, transparent 68%)",
         }}
       />
-      <span className="pase-late absolute -left-2.5 -top-2.5 block size-5 rounded-full bg-pase-boton text-pase-boton shadow-md ring-[3px] ring-white" />
+      {foto ? (
+        <span className="pase-late absolute -left-6 -top-6 block size-12 rounded-full bg-white text-pase-boton shadow-lg ring-[3px] ring-pase-boton sm:-left-7 sm:-top-7 sm:size-14">
+          <Foto de={foto} className="size-full rounded-full" />
+        </span>
+      ) : (
+        <span className="pase-late absolute -left-2.5 -top-2.5 block size-5 rounded-full bg-pase-boton text-pase-boton shadow-md ring-[3px] ring-white" />
+      )}
     </span>
   );
 }

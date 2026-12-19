@@ -14,18 +14,21 @@ export const PEDIDO = "Necesito un mozo hoy de 21 a 2, pago 70.000";
 /** Los tres datos del pedido que se subrayan cuando ya se leyó. */
 export const PEDIDO_PARTES = ["mozo", "hoy de 21 a 2", "70.000"];
 
-/** `local` es el nombre corto que va en el plano; `metros`, lo que hay que caminar hasta ahí. */
+/** La foto de «tu bar» en el plano de quien busca personal. */
+export const TU_BAR = { foto: "bar2" };
+
+/** `foto` es un archivo de `public/landing/` (en las personas, con dónde está la cara y cuánto acercarla). `local` es el nombre corto que va en el plano; `metros`, lo que hay que caminar hasta ahí. */
 export const TURNOS = [
-  { puesto: "Bartender", local: "La Vasca", donde: "Bar La Vasca · Hoy, de 21 a 2 h", pago: "$70.000", metros: 400 },
-  { puesto: "Mozo/a", local: "El Remanso", donde: "Bodegón El Remanso · Viernes, de 20 a 1 h", pago: "$62.000", metros: 300 },
-  { puesto: "Bachero/a", local: "Don Ernesto", donde: "Cantina Don Ernesto · Sábado, de 19 a 24 h", pago: "$65.000", metros: 500 },
+  { puesto: "Bartender", local: "La Vasca", donde: "Bar La Vasca · Hoy, de 21 a 2 h", pago: "$70.000", metros: 400, foto: "bar3" },
+  { puesto: "Mozo/a", local: "El Remanso", donde: "Bodegón El Remanso · Viernes, de 20 a 1 h", pago: "$62.000", metros: 300, foto: "cocina1" },
+  { puesto: "Bachero/a", local: "Don Ernesto", donde: "Cantina Don Ernesto · Sábado, de 19 a 24 h", pago: "$65.000", metros: 500, foto: "cocina3" },
 ];
 
 export const PERFILES = [
-  { nombre: "Lucía M.", puesto: "Moza", metros: 400, nota: "4,9", turnos: 23 },
-  { nombre: "Diego R.", puesto: "Mozo", metros: 500, nota: "4,7", turnos: 12 },
-  { nombre: "Camila P.", puesto: "Moza", metros: 300, nota: null, turnos: 0 },
-  { nombre: "Julián S.", puesto: "Mozo", metros: 500, nota: "4,8", turnos: 9 },
+  { nombre: "Lucía M.", puesto: "Moza", metros: 400, nota: "4,9", turnos: 23, foto: "barista1", cara: "30% 12%", zoom: 1.45 },
+  { nombre: "Diego R.", puesto: "Mozo", metros: 500, nota: "4,7", turnos: 12, foto: "bar3", cara: "84% 34%", zoom: 2.6 },
+  { nombre: "Camila P.", puesto: "Moza", metros: 300, nota: null, turnos: 0, foto: "cocinera", cara: "34% 24%", zoom: 2.1 },
+  { nombre: "Julián S.", puesto: "Mozo", metros: 500, nota: "4,8", turnos: 9, foto: "mozo3", cara: "50% 22%", zoom: 1.5 },
 ];
 
 /** En cuadras, que es como se mide en Buenos Aires (una cuadra, unos 100 m). */

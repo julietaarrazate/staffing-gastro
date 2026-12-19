@@ -13,6 +13,12 @@ cámara vuelve a abrir. `frontend/components/landing/pase/Plano.tsx` (`Plano` co
 (rutas sobre esquinas medidas en la imagen), `datos.ts` (las cuadras de ejemplo bajan a 3–5
 para que coincidan con lo que se camina en el mapa), `public/landing/pase/mapa-palermo.webp`.
 
+**Segunda vuelta (mismo día, mismo pedido):** los pines dejan de ser íconos. Quienes se
+postulan van con su foto (redonda; quien camina, con borde tomate y el haz de dirección), los
+locales con la foto del lugar (cuadrada, con el ícono del local en la esquina), y las dos
+listas llevan la misma foto en cada fila (`Foto`, `Retrato` y la variante con foto de
+`MarcaPersona`, `MarcaLocal` y `PuntoVivo` en `Plano.tsx`; qué foto va con quién, en `datos.ts`).
+
 **Por qué así:** la imagen es la de la landing anterior (`public/landing/mapa-palermo.webp`,
 © OpenStreetMap · © CARTO, con el crédito a la vista) pasada a grises; no suma librería ni
 pedido a ningún servicio. El mapa crece y se corre en vez de escalarse, para que marcas y
@@ -20,5 +26,5 @@ rótulos no cambien de tamaño. Sin minutos ni reloj en la pastilla: la landing 
 tiempos. No se usó ninguna plantilla del catálogo de motion sites: las que tienen mapa son
 atlas o tableros, no un recorrido por calles.
 
-**Queda abierto:** es una prueba. Falta la decisión de quien la pidió, la revisión de otro
+**Queda abierto:** es una prueba. Las fotos son las de `public/landing/` que ya había: sólo tres muestran una cara y ninguna es la fachada de un local, así que para que quede bien hacen falta retratos y fotos de locales de verdad (con permiso de uso). Falta la decisión de quien la pidió, la revisión de otro
 agente y mirar el rendimiento en un celular lento (la cámara mueve el mapa en cada cuadro).
