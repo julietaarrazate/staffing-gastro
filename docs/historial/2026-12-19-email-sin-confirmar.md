@@ -166,13 +166,9 @@ Abril o Julieta; completar).
   favoritos y reseñas no llevan el nombre del titular (sólo el del comercio, o
   el de quien trabaja). La lista de chats le muestra a quien trabaja el nombre
   del comercio. `/companies/me/profile` es del propio comercio.
-- **Queda para decidir:** el aviso «Nuevo mensaje de …» de un mensaje de chat
-  (`chat/application/services.py::_notify_recipient`) lleva el nombre de la
-  cuenta que escribe; cuando escribe el comercio, es el del titular. Lo recibe
-  sólo la persona asignada a ese turno (el chat no existe para nadie más),
-  pero el chat sigue abierto hasta 30 días después del turno, así que ahí
-  queda fuera de «turno vigente». No se tocó: cambiarlo por el nombre del comercio
-  es una decisión de texto.
+- **Resuelto en «Cuatro ajustes de la segunda revisión»** (más abajo): el aviso
+  «Nuevo mensaje de …» de un mensaje del comercio ahora lleva el nombre del
+  comercio.
 - **Frontend.** `app/companies/[id]/page.tsx` ya mostraba el renglón «A cargo
   de …» sólo si venía el dato; se dejó anotado por qué puede no venir.
 - **Pruebas.** `backend/tests/test_titular_del_comercio.py` (sin sesión 401;
@@ -224,3 +220,45 @@ un segundo botón «Enviar»). Arreglo: en
 antes de capturar `/auth/me` (`_confirmar_email`), como una cuenta de todos
 los días. La banda sigue probada en `e2e/email-sin-confirmar.spec.ts`. En el
 contrato cambió sólo ese campo (tres apariciones).
+
+## Cuatro ajustes de la segunda revisión (mismo día)
+
+**Pedido:** del revisor del cambio, por encargo de quien coordina la sesión.
+
+1. **`limit` vuelve a ser el tope de intentos por pasada.** Antes el lugar de
+   los recordatorios descontaba sólo las confirmaciones que salieron, y una
+   pasada podía hacer hasta 35 intentos con `limit=20`. Ahora descuenta todas
+   las confirmaciones que llegaron al proveedor (salieron o las rechazó). Las
+   que no hicieron intento (sin cupo, proveedor caído) no descuentan. Reemplaza
+   lo dicho arriba en «Los recordatorios no pagan los intentos fallidos». La
+   prueba vieja se reescribió
+   (`test_los_intentos_rechazados_descuentan_lugar_de_los_recordatorios`).
+2. **Proveedor caído no es un fallo de la dirección.** Tres mañanas con el
+   proveedor caído dejaban a todas las cuentas fuera del reintento. El puerto
+   `EmailSender` suma `SendOutcome` (`SENT`, `REJECTED`, `UNAVAILABLE`) y
+   `send_with_outcome`, con una implementación por defecto sobre `send` (un
+   `False` es `UNAVAILABLE`); `send` sigue devolviendo `bool`, así que los
+   otros lugares que lo llaman no cambiaron. `ResendEmailSender` clasifica:
+   400 y 422 son `REJECTED` (la única razón que cuenta como fallo); excepción
+   de red, timeout, 5xx, 429 (cupo o ritmo) y 401/403 son `UNAVAILABLE`.
+   `BackgroundEmailSender` devuelve `UNAVAILABLE` (el envío queda para
+   después). `FakeEmailSender` suma `provider_down`. La pasada corta las
+   confirmaciones del día ante el primer `UNAVAILABLE` (un solo intento, no 15
+   esperas de 10 s en serie) y ya no consulta `has_room`, que queda en el
+   puerto pero sin uso acá. `email_quota.py` no cambió. Pruebas: tres días de
+   proveedor caído no dan de baja a nadie; una excepción tampoco; un rechazo
+   de dirección sí cuenta; el adaptador real clasificado por código HTTP.
+3. **El aviso de chat del comercio lleva el nombre del comercio.**
+   `chat/application/services.py::_notify_recipient`: cuando escribe el
+   comercio, el título es «Nuevo mensaje de <nombre del comercio>» (antes, el
+   del titular, que el chat deja visible hasta 30 días después del turno
+   aunque el titular sólo se muestra con turno vigente). Cuando escribe la
+   persona no cambia. Se revisó también el WebSocket del chat (no trae
+   nombres) y la lista y los mensajes (le muestran a la persona el nombre del
+   comercio): no mandaban al titular. Prueba en `backend/tests/test_chat.py`.
+4. **Limitaciones conocidas.** El titular se ve por **estado del turno**
+   (ASIGNADO a CHECK_OUT) y no por fecha: un turno que quedó en un estado
+   vigente después de pasada su fecha sigue mostrándolo. La banda «Falta
+   confirmar tu email» agrega un scroll de su altura en las pantallas que usan
+   `min-h-[calc(100dvh-var(--chrome-top))]`; pendiente para la revisión de
+   experiencia.

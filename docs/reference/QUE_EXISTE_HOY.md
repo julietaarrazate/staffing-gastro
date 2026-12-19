@@ -304,9 +304,12 @@ listados más abajo.
   prioridad más baja del tope (`EMAIL_DAILY_LIMIT_RECORDATORIO`, 30) y un
   máximo de 20 mails por pasada. Las cuentas de Google nacen confirmadas.
   La pasada reintenta primero las confirmaciones que nunca se intentaron; una
-  dirección que el proveedor no acepta (habiendo cupo) pasa al final de la
+  dirección que el proveedor rechaza (4xx de validación) pasa al final de la
   fila y al tercer fallo no se insiste más (esa cuenta sigue operando y puede
-  pedir «Reenviar mail»). Un día sin cupo no cuenta como fallo.
+  pedir «Reenviar mail»). Un día sin cupo, o con el proveedor caído (red,
+  timeout, 5xx, 429), no cuenta como fallo y corta las confirmaciones de ese
+  día. Los 20 de la pasada son intentos: cuentan las confirmaciones que
+  llegaron al proveedor (hayan salido o no) y los recordatorios.
 - **El nombre del titular no está en la ficha pública del comercio**
   (2026-12-19): `GET /companies/{id}` muestra sólo el nombre del comercio. El
   nombre de la persona titular de la cuenta (`owner_full_name`, «A cargo de
@@ -314,7 +317,9 @@ listados más abajo.
   **asignado o confirmado en un turno vigente** de ese comercio (desde que lo
   eligen hasta que el turno se cierra; con el turno finalizado, pagado,
   cancelado o rechazado deja de verlo). Al resto le llega nulo y la ficha no
-  muestra el renglón. Regla en `backend/app/modules/company/api/routes.py`
+  muestra el renglón. «Vigente» es por estado del turno, no por fecha.
+  El aviso de chat «Nuevo mensaje de …» de un mensaje del comercio lleva el
+  nombre del comercio, nunca el del titular. Regla en `backend/app/modules/company/api/routes.py`
   (`_sees_owner`) y `company/api/dependencies.py` (`AssignedWorkerRelation`).
 - **Plazo de revisión de identidad: 48 horas hábiles** (2026-12-19). Al enviar
   DNI y selfie (y el comercio su constancia) la pantalla dice «La revisión
