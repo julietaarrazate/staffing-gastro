@@ -1,6 +1,7 @@
 """Puerto del repositorio de perfiles de comercio."""
 
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from uuid import UUID
 
 from app.modules.company.domain.entities import CompanyProfile
@@ -84,6 +85,11 @@ class CompanyProfileRepository(ABC):
         Disparado por `ShiftService.mark_paid` — `on_time` lo decide el
         servicio comparando `paid_at` contra `end_at` con la tolerancia de
         `PAYMENT_TOLERANCE`."""
+
+    @abstractmethod
+    async def user_ids_with_profile(self, user_ids: Sequence[UUID]) -> set[UUID]:
+        """De esas cuentas, las que ya crearon el perfil de su comercio.
+        Una consulta."""
 
     @abstractmethod
     async def count_total(self, *, exclude_user_emails: frozenset[str] = frozenset()) -> int:

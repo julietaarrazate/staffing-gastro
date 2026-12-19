@@ -6,6 +6,7 @@ sus evidencias.
 """
 
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
@@ -94,6 +95,14 @@ class ClaimRepository(ABC):
         """De los `user_ids` dados, cuáles tienen un claim VERIFICADA de ese
         tipo. Consulta batch para que los consumidores (perfil público, cola
         de candidatos) no hagan N+1."""
+
+    @abstractmethod
+    async def submitted_user_ids(
+        self, user_ids: Sequence[UUID], claim_type: ClaimType
+    ) -> set[UUID]:
+        """De los `user_ids` dados, cuáles alguna vez enviaron ese claim a
+        revisión (tiene `submitted_at`), esté hoy pendiente, verificado,
+        rechazado o vencido. Una consulta; es un paso del embudo de admin."""
 
 
 class EvidenceLinkSigner(ABC):

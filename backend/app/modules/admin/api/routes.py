@@ -32,6 +32,7 @@ from app.modules.admin.api.schemas import (
     ImpersonateResponse,
     LiveShiftsResponse,
     PaymentCommitmentRequest,
+    FunnelResponse,
     PeriodMetricsResponse,
     PlatformStatsResponse,
     RenameUserRequest,
@@ -40,6 +41,7 @@ from app.modules.admin.api.schemas import (
     SubscriptionStatsResponse,
     TestAccountResponse,
     TodayCountsResponse,
+    TodayNumbersResponse,
     VencimientoRequest,
     VencimientoResponse,
     WeeklyMetricsResponse,
@@ -56,7 +58,7 @@ from app.modules.admin.application.exceptions import (
 from app.modules.admin.application.periods import MAX_WEEKS, METRICS_PERIODS
 from app.modules.admin.application import ports as registro
 from app.modules.admin.application.ports import AdminActionLog
-from app.modules.admin.application.services import AdminService
+from app.modules.admin.application.services import INACTIVE_DAYS_OPTIONS, AdminService
 from app.modules.admin.application.servicios import (
     DemasiadosVencimientosError,
     ResumenServicios,
@@ -100,6 +102,15 @@ async def today(_: AdminDep, service: ServiceDep):
 
 
 @router.get(
+    "/today-numbers",
+    response_model=TodayNumbersResponse,
+    summary='Portada "Hoy": altas, turnos, postulaciones del día y emails sin confirmar',
+)
+async def today_numbers(_: AdminDep, service: ServiceDep):
+    return await service.get_today_numbers()
+
+
+@router.get(
     "/live-shifts",
     response_model=LiveShiftsResponse,
     summary="Turnos en vivo: publicados y sin nadie confirmado, lo más urgente primero",
@@ -132,6 +143,24 @@ async def period_metrics(
             detail="El período tiene que ser de 7 o 30 días",
         )
     return await service.get_period_metrics(period)
+
+
+@router.get(
+    "/funnel",
+    response_model=FunnelResponse,
+    summary="Embudo de las altas de los últimos 7 o 30 días, por rol",
+)
+async def funnel(
+    _: AdminDep,
+    service: ServiceDep,
+    period: Annotated[int, Query(description="Días: 7 o 30")] = 7,
+):
+    if period not in METRICS_PERIODS:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="El período tiene que ser de 7 o 30 días",
+        )
+    return await service.get_funnel(period)
 
 
 @router.get(
@@ -176,8 +205,19 @@ async def list_users(
     q: Annotated[str | None, Query(max_length=100, description="Nombre o email")] = None,
     role: UserRole | None = None,
     user_status: Annotated[UserStatus | None, Query(alias="status")] = None,
-    verified: bool | None = None,
+    verified: Annotated[
+        bool | None, Query(description="Email confirmado (no la identidad)")
+    ] = None,
+    inactive_days: Annotated[
+        int | None,
+        Query(description="Inactivos: sin actividad en 14 o 30 días (y de más antigüedad)"),
+    ] = None,
 ):
+    if inactive_days is not None and inactive_days not in INACTIVE_DAYS_OPTIONS:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="La inactividad tiene que ser de 14 o 30 días",
+        )
     return await service.list_users(
         limit=limit,
         offset=offset,
@@ -185,6 +225,7 @@ async def list_users(
         role=role,
         status=user_status,
         verified=verified,
+        inactive_days=inactive_days,
     )
 
 

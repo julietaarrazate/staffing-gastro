@@ -28,6 +28,7 @@ import { formatCount, inboxIncompleto, useAdminInbox } from "@/components/admin/
 import { CARGA_FALLIDA_TEXTO, ErrorBanner } from "@/components/ui";
 import { useEsCompu } from "@/lib/use-es-compu";
 import { RecAdmin, RecAdminSkeleton, TarjetaAdmin } from "@/components/admin/CompuAdmin";
+import HoyEnNumeros from "@/components/admin/HoyEnNumeros";
 
 function PendingCard({
   href,
@@ -182,6 +183,7 @@ export default function AdminTodayPage() {
             {loaded ? pendientes : (<><RecAdminSkeleton /><RecAdminSkeleton /><RecAdminSkeleton /></>)}
           </div>
         </TarjetaAdmin>
+        <HoyEnNumeros token={token} />
         <TarjetaAdmin protagonista className="admin-c12 admin-promesa-compu">
           <div className="admin-promesa-grilla">
             <div>
@@ -303,6 +305,8 @@ export default function AdminTodayPage() {
           )}
         </div>
       </div>
+
+      <HoyEnNumeros token={token} />
 
       <div className="mt-8">
         <SectionLabel>La promesa: turno cubierto en menos de 10 minutos</SectionLabel>

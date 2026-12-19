@@ -8,7 +8,7 @@ moderación de usuarios y el cálculo de métricas agregadas.
 import logging
 import secrets
 from collections.abc import Awaitable, Callable
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import UUID
 
@@ -27,6 +27,8 @@ from app.modules.admin.application.dtos import (
     AdminUserDetail,
     AdminUserRow,
     AdminWorkerSummary,
+    FunnelMetrics,
+    FunnelStep,
     LiveShiftRow,
     LiveShiftsBoard,
     PeriodMetrics,
@@ -36,6 +38,7 @@ from app.modules.admin.application.dtos import (
     SubscriptionStats,
     TestAccount,
     TodayCounts,
+    TodayNumbers,
     WeeklyMetrics,
     WeekSummary,
 )
@@ -83,6 +86,8 @@ from app.modules.subscription.domain.plans import DEFAULT_PLAN_CODE, get_plan, l
 from app.modules.subscription.domain.repositories import SubscriptionRepository
 from app.modules.subscription.domain.value_objects import SubscriptionStatus
 from app.modules.support.domain.repositories import SupportTicketRepository
+from app.modules.verification.domain.repositories import ClaimRepository
+from app.modules.verification.domain.value_objects import ClaimType
 from app.modules.worker.domain.repositories import WorkerProfileRepository
 
 
@@ -129,6 +134,37 @@ def _signups_by_origin(rows: list[SignupOriginCount]) -> list[SignupsByOrigin]:
     return sorted(result, key=lambda s: (s.origin is None, -s.total, s.origin or ""))
 
 
+# Cuánto hace sin actividad una cuenta para entrar a «Inactivos» (días que
+# ofrece el filtro de «Personas», pedido de Julieta 2026-12-19).
+INACTIVE_DAYS_OPTIONS: tuple[int, ...] = (14, 30)
+# Candidatos que se leen por vuelta al armar «Inactivos» (ver `_list_inactive`).
+_INACTIVE_PAGE = 200
+
+# Los pasos del embudo de «Métricas», en orden (las claves las traduce la
+# pantalla, `frontend/lib/embudo.ts`).
+# La verificación de identidad no es un paso: postularse y publicar son libres
+# (`verificacion_obligatoria` en `core/config.py`), así que va aparte, como una
+# rama contada sobre quienes llegaron a «perfil completo/creado».
+WORKER_FUNNEL_KEYS = (
+    "signups",
+    "email_confirmed",
+    "profile_complete",
+    "first_application",
+    "first_shift_confirmed",
+)
+WORKER_VERIFICATION_KEYS = ("identity_submitted", "identity_verified")
+EMPLOYER_FUNNEL_KEYS = (
+    "signups",
+    "email_confirmed",
+    "profile_created",
+    "first_shift_published",
+    "first_shift_covered",
+)
+EMPLOYER_VERIFICATION_KEYS = ("verification_submitted", "verified")
+# En ambos roles, el paso (por posición) sobre el que se cuenta la verificación.
+_PROFILE_STEP = 2
+
+
 def _rate_pct(numerator: int, denominator: int) -> float | None:
     """`%` de dos conteos, o `None` sin muestra — nunca un `%` sobre cero
     casos (mismo criterio que `pct_filled_under_10_min`, ya existente)."""
@@ -167,7 +203,11 @@ class AdminService:
         # Deja asentado el nombre nuevo en la identidad ya verificada de la
         # persona (módulo de verificación). Sin ella sólo cambia la cuenta.
         verified_name_setter: Callable[[UUID, str], Awaitable[None]] | None = None,
+        # Los envíos de identidad, para el embudo de «Métricas». Sin él, el
+        # embudo no se puede armar.
+        claims: ClaimRepository | None = None,
     ) -> None:
+        self._claims = claims
         self._identity_status = identity_status
         self._verified_name_setter = verified_name_setter
         self._suspension_effects = suspension_effects
@@ -196,10 +236,26 @@ class AdminService:
         role: UserRole | None = None,
         status: UserStatus | None = None,
         verified: bool | None = None,
+        inactive_days: int | None = None,
+        now: datetime | None = None,
     ) -> list[AdminUserRow]:
         """Lista usuarios paginados (más recientes primero), con los filtros
         del buscador de "Personas" y la foto de perfil (trabajador) o logo
-        (comercio) resuelta en 2 consultas batch en vez de una por fila."""
+        (comercio) resuelta en 2 consultas batch en vez de una por fila.
+
+        `inactive_days` (14 o 30) es el filtro «Inactivos»: ver
+        `_list_inactive`. Se combina con el resto de los filtros."""
+        if inactive_days is not None:
+            return await self._list_inactive(
+                inactive_days,
+                limit=limit,
+                offset=offset,
+                search=search,
+                role=role,
+                status=status,
+                verified=verified,
+                now=now,
+            )
         term = search.strip() if search else None
         # También por nombre del local: el dueño suele figurar con su nombre.
         by_company = await self._companies.user_ids_by_name_search(term) if term else []
@@ -213,6 +269,87 @@ class AdminService:
             also_user_ids=by_company,
         )
         return await self._rows(users)
+
+    async def _list_inactive(
+        self,
+        days: int,
+        *,
+        limit: int,
+        offset: int,
+        search: str | None,
+        role: UserRole | None,
+        status: UserStatus | None,
+        verified: bool | None,
+        now: datetime | None,
+    ) -> list[AdminUserRow]:
+        """Cuentas activas de trabajador o comercio, de más de `days` días de
+        antigüedad, sin actividad en los últimos `days` días.
+
+        Actividad = lo único que la base guarda, sin seguimiento nuevo:
+        - trabajador: se postuló (`shift_applications.created_at`) o tiene un
+          turno asignado con movimiento (`confirmed_at`, `first_assigned_at`
+          o `start_at`) en el lapso;
+        - comercio: publicó un turno (`shifts.published_at`) en el lapso.
+        Quien nunca hizo nada también entra. Las cuentas de prueba e
+        invitadas y las admin quedan afuera."""
+        roles = [r for r in (UserRole.WORKER, UserRole.EMPLOYER) if role in (None, r)]
+        if not roles or status not in (None, UserStatus.ACTIVE):
+            return []
+        since = (now or now_art()).astimezone(UTC) - timedelta(days=days)
+        active: set[UUID] = set()
+        if UserRole.WORKER in roles:
+            active |= await self._applications.applicant_user_ids_since(since)
+            active |= await self._shifts.worker_user_ids_active_since(since)
+        if UserRole.EMPLOYER in roles:
+            active |= await self._shifts.company_user_ids_published_since(since)
+
+        term = search.strip() if search else None
+        by_company = await self._companies.user_ids_by_name_search(term) if term else []
+        # La actividad vive en otros módulos (postulaciones, turnos) y la base
+        # de identidad no los consulta: en vez de un `NOT IN` con todos los
+        # ids activos (que pasaría los 32767 parámetros de asyncpg), se pagina
+        # a los candidatos y se descartan en memoria los que tuvieron actividad.
+        users: list[User] = []
+        skipped = 0
+        page_offset = 0
+        while len(users) < limit:
+            page = await self._users.list_all(
+                limit=_INACTIVE_PAGE,
+                offset=page_offset,
+                search=term,
+                role=role,
+                status=UserStatus.ACTIVE,
+                verified=verified,
+                also_user_ids=by_company,
+                roles=roles,
+                created_before=since,
+                exclude_emails=GUEST_ACCOUNT_EMAILS | TEST_ACCOUNT_EMAILS,
+            )
+            for candidate in page:
+                if candidate.id in active:
+                    continue
+                if skipped < offset:
+                    skipped += 1
+                elif len(users) < limit:
+                    users.append(candidate)
+            if len(page) < _INACTIVE_PAGE:
+                break
+            page_offset += _INACTIVE_PAGE
+        rows = await self._rows(users)
+
+        worker_ids = [u.id for u in users if u.role == UserRole.WORKER]
+        employer_ids = [u.id for u in users if u.role == UserRole.EMPLOYER]
+        applied = await self._applications.last_application_at(worker_ids) if worker_ids else {}
+        assigned = await self._shifts.last_assigned_at(worker_ids) if worker_ids else {}
+        published = await self._shifts.last_published_at(employer_ids) if employer_ids else {}
+        for row in rows:
+            moments = [
+                m
+                for m in (applied.get(row.id), assigned.get(row.id), published.get(row.id))
+                if m is not None
+            ]
+            row.last_activity_at = max(moments, key=_naive) if moments else None
+        return rows
 
     async def _rows(self, users: list[User]) -> list[AdminUserRow]:
         worker_ids = [u.id for u in users if u.role == UserRole.WORKER]
@@ -589,6 +726,135 @@ class AdminService:
         return TodayCounts(
             urgent_uncovered=counts.urgent_uncovered,
             no_shows_today=counts.no_shows_today,
+        )
+
+    async def get_today_numbers(self, *, now: datetime | None = None) -> TodayNumbers:
+        """«Hoy en números» de la portada: altas, turnos publicados y
+        cubiertos (la persona confirmó), postulaciones del día argentino en
+        curso, y el total vigente de cuentas con el email sin confirmar. Sin
+        cuentas de prueba ni invitadas. Cinco consultas fijas."""
+        day_start, day_end = day_bounds(now or now_art())
+        excluded = GUEST_ACCOUNT_EMAILS | TEST_ACCOUNT_EMAILS
+        signup_rows = await self._users.count_signups_by_origin(
+            start=day_start, end=day_end, exclude_emails=excluded
+        )
+        activity = await self._shifts.count_day_activity(
+            day_start=day_start, day_end=day_end, exclude_company_emails=excluded
+        )
+        return TodayNumbers(
+            signups_workers=sum(r.count for r in signup_rows if r.role == UserRole.WORKER),
+            signups_companies=sum(r.count for r in signup_rows if r.role == UserRole.EMPLOYER),
+            shifts_published=activity.published,
+            shifts_covered=activity.covered,
+            applications=await self._applications.count_created_between(
+                start=day_start, end=day_end, exclude_worker_emails=excluded
+            ),
+            unconfirmed_accounts=await self._users.count_unconfirmed(exclude_emails=excluded),
+        )
+
+    async def get_funnel(self, days: int, *, now: datetime | None = None) -> FunnelMetrics:
+        """Embudo de «Métricas»: de las cuentas dadas de alta en los últimos
+        `days` días argentinos (hoy incluido), cuántas llegaron a cada paso.
+        Cada paso cuenta sólo a quien pasó también todos los anteriores, así
+        que nunca crece y los `%` sobre el paso anterior no pasan de 100.
+        La verificación de identidad no es un paso (no es requisito para
+        postularse ni publicar): se cuenta aparte, sobre quienes llegaron a
+        «perfil completo/creado», con `%` sobre ese paso y sobre las altas.
+        Sin cuentas de prueba, invitadas ni admins. Una consulta de la
+        cohorte por rol y una por paso, no una por persona."""
+        if self._claims is None:
+            raise RuntimeError("El embudo necesita el repositorio de verificaciones")
+        claims = self._claims
+        bounds = period_bounds(days, now or now_art())
+        excluded = GUEST_ACCOUNT_EMAILS | TEST_ACCOUNT_EMAILS
+
+        async def run(
+            role: UserRole,
+            keys: tuple[str, ...],
+            narrowers: list[Callable[[list[UUID]], Awaitable[set[UUID]]]],
+            verification_keys: tuple[str, ...],
+            claim_type: ClaimType,
+        ) -> tuple[list[FunnelStep], list[FunnelStep]]:
+            cohort = await self._users.list_signup_cohort(
+                role=role, start=bounds.current_start, end=bounds.end, exclude_emails=excluded
+            )
+            confirmed = {m.user_id for m in cohort if m.email_confirmed}
+
+            async def email_confirmed(ids: list[UUID]) -> set[UUID]:
+                return confirmed.intersection(ids)
+
+            alive = {m.user_id for m in cohort}
+            counts = [len(alive)]
+            at_profile: set[UUID] = set()
+            for narrow in [email_confirmed, *narrowers]:
+                alive = await narrow(list(alive)) if alive else set()
+                counts.append(len(alive))
+                if len(counts) - 1 == _PROFILE_STEP:
+                    at_profile = alive
+            steps = [
+                FunnelStep(
+                    key=key,
+                    count=count,
+                    pct_of_previous=_rate_pct(count, counts[i - 1]) if i else None,
+                    pct_of_signups=_rate_pct(count, counts[0]),
+                )
+                for i, (key, count) in enumerate(zip(keys, counts, strict=True))
+            ]
+            # Rama de verificación: enviada, y de las enviadas, verificada.
+            ids = list(at_profile)
+            submitted = await claims.submitted_user_ids(ids, claim_type) if ids else set()
+            verified = (
+                (await claims.verified_user_ids(list(submitted), claim_type)) if submitted else set()
+            )
+            base = counts[_PROFILE_STEP]
+            verification = [
+                FunnelStep(
+                    key=key,
+                    count=len(found),
+                    pct_of_previous=_rate_pct(len(found), base),
+                    pct_of_signups=_rate_pct(len(found), counts[0]),
+                )
+                for key, found in zip(verification_keys, (submitted, verified), strict=True)
+            ]
+            return steps, verification
+
+        async def first_shift_confirmed(ids: list[UUID]) -> set[UUID]:
+            # Quien tiene hoy un turno confirmado, o lo tuvo y lo dejó (la
+            # postulación quedó desasignada por cancelación o ausencia).
+            held = await self._shifts.worker_user_ids_with_confirmed_shift(ids)
+            left = await self._applications.user_ids_unassigned_after_confirming(ids)
+            return held | left
+
+        workers, workers_verification = await run(
+            UserRole.WORKER,
+            WORKER_FUNNEL_KEYS,
+            [
+                self._workers.user_ids_with_complete_profile,
+                self._applications.applicant_user_ids,
+                first_shift_confirmed,
+            ],
+            WORKER_VERIFICATION_KEYS,
+            ClaimType.DOCUMENTO_VERIFICADO,
+        )
+        employers, employers_verification = await run(
+            UserRole.EMPLOYER,
+            EMPLOYER_FUNNEL_KEYS,
+            [
+                self._companies.user_ids_with_profile,
+                self._shifts.company_user_ids_who_published,
+                self._shifts.company_user_ids_with_covered_shift,
+            ],
+            EMPLOYER_VERIFICATION_KEYS,
+            ClaimType.NEGOCIO_VERIFICADO,
+        )
+        return FunnelMetrics(
+            days=days,
+            start=bounds.current_start,
+            end=bounds.end,
+            workers=workers,
+            employers=employers,
+            workers_verification=workers_verification,
+            employers_verification=employers_verification,
         )
 
     async def get_period_metrics(

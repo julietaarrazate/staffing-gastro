@@ -21,6 +21,8 @@ class AdminUserResponse(BaseModel):
     is_verified: bool
     created_at: datetime | None = None
     photo_url: str | None = None
+    # Sólo con el filtro «Inactivos» (`inactive_days`): la última actividad.
+    last_activity_at: datetime | None = None
 
 
 class SuspensionPreviewResponse(BaseModel):
@@ -314,6 +316,42 @@ class TodayCountsResponse(BaseModel):
 
     urgent_uncovered: int
     no_shows_today: int
+
+
+class TodayNumbersResponse(BaseModel):
+    """Ver `AdminService.get_today_numbers`."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    signups_workers: int
+    signups_companies: int
+    shifts_published: int
+    shifts_covered: int
+    applications: int
+    unconfirmed_accounts: int
+
+
+class FunnelStepResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    key: str
+    count: int
+    pct_of_previous: float | None = None
+    pct_of_signups: float | None = None
+
+
+class FunnelResponse(BaseModel):
+    """Ver `AdminService.get_funnel`."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    days: int
+    start: datetime
+    end: datetime
+    workers: list[FunnelStepResponse]
+    employers: list[FunnelStepResponse]
+    workers_verification: list[FunnelStepResponse]
+    employers_verification: list[FunnelStepResponse]
 
 
 class PeriodSummaryResponse(BaseModel):

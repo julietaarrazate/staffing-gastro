@@ -1,10 +1,12 @@
 """Adaptador SQLAlchemy del CompanyProfileRepository."""
 
+from collections.abc import Sequence
 from uuid import UUID
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.chunks import chunks
 from app.modules.company.domain.entities import CompanyProfile
 from app.modules.company.domain.repositories import (
     CompanyProfileRepository,
@@ -164,6 +166,15 @@ class SqlAlchemyCompanyProfileRepository(CompanyProfileRepository):
         ) / new_payments
         model.payments_recorded = new_payments
         await self._session.commit()
+
+    async def user_ids_with_profile(self, user_ids: Sequence[UUID]) -> set[UUID]:
+        found: set[UUID] = set()
+        for chunk in chunks(user_ids):
+            rows = await self._session.execute(
+                select(CompanyProfileModel.user_id).where(CompanyProfileModel.user_id.in_(chunk))
+            )
+            found |= {row[0] for row in rows.all()}
+        return found
 
     async def count_total(self, *, exclude_user_emails: frozenset[str] = frozenset()) -> int:
         stmt = select(func.count()).select_from(CompanyProfileModel)
