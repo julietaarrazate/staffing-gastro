@@ -11,10 +11,12 @@ import { buildShiftClusterIndex, isCluster, type ShiftClusterFeature } from "@/l
 import {
   createBottomPaddingApplier,
   easeToPoint,
+  fitPoints,
   flyToPoint,
   type BottomPaddingApplier,
 } from "@/lib/map/camera";
 import { haversineKm } from "@/lib/map/geo";
+import { turnosParaEncuadrar } from "@/lib/map/encuadre";
 import { anchoEstimadoPin, colocarPastillas, proyectarEnEncuadre, type PinParaPastilla } from "@/lib/map/pastillas";
 import { Shift } from "@/lib/types";
 
@@ -92,6 +94,9 @@ export default function ShiftMap({
   }, []);
 
   const handleMoveEnd = useCallback((event: ViewStateChangeEvent) => {
+    // Sólo los movimientos de la persona traen `originalEvent`; los vuelos
+    // programáticos no. Desde el primero, la apertura no vuelve a encuadrar.
+    if (event.originalEvent) personaMovioRef.current = true;
     const map = event.target as unknown as MapRef;
     setViewport(medir(map, event.viewState.zoom));
   }, []);
@@ -128,16 +133,42 @@ export default function ShiftMap({
     []
   );
 
-  // Apertura: cuando se detecta la ubicación real (el `center` pasa de CABA
-  // al usuario), volamos con una curva suave. Sólo la primera vez.
+  // Apertura: encuadra a la persona y a los turnos más cercanos (hasta tres,
+  // dentro de 15 km; `lib/map/encuadre.ts`). Antes abría fijo en zoom 14
+  // (±1,3 km): con pocos turnos el mapa abría vacío y la persona creía que no
+  // había trabajo (recorrida previa a la beta, 2026-12-19). Encuadra UNA vez,
+  // cuando ya están la ubicación y la primera tanda de turnos: filtrar o
+  // deslizar tarjetas después no mueve la cámara, ni tampoco si la persona ya
+  // movió el mapa. Sin turnos cerca queda el vuelo a la persona de siempre.
+  // `maxZoom: 14`: nunca acerca más que antes (las pastillas con el nombre
+  // del local aparecen desde `ZOOM_NOMBRES`).
+  const encuadradoRef = useRef(false);
+  const vueloAPersonaRef = useRef<string | null>(null);
+  const personaMovioRef = useRef(false);
   useEffect(() => {
-    if (hasCenteredOnUserRef.current || !mapRef.current) return;
+    const map = mapRef.current;
+    if (!ready || !map || encuadradoRef.current || personaMovioRef.current) return;
     const [initLat, initLng] = initialCenterRef.current;
-    if (center[0] === initLat && center[1] === initLng) return;
+    const enUbicacionReal = sinOrigen || center[0] !== initLat || center[1] !== initLng;
+    if (!enUbicacionReal) return;
     hasCenteredOnUserRef.current = true;
-    const options = { zoom: 14, duration: 1400, bottomPadding: paddingRef.current };
-    flyToPoint(mapRef.current, center, options);
-  }, [center, ready]);
+    const cercanos = turnosParaEncuadrar(shifts, center);
+    if (cercanos.length === 0) {
+      const clave = `${center[0]},${center[1]}`;
+      if (vueloAPersonaRef.current === clave) return;
+      vueloAPersonaRef.current = clave;
+      const options = { zoom: 14, duration: 1400, bottomPadding: paddingRef.current };
+      flyToPoint(map, center, options);
+      return;
+    }
+    encuadradoRef.current = true;
+    const puntos: [number, number][] = sinOrigen ? cercanos : [center, ...cercanos];
+    // Arriba, 150 px: en el teléfono el título y los filtros flotan sobre el
+    // mapa y tapaban el punto de la persona. Abajo, la hoja va como padding
+    // del mapa (`createBottomPaddingApplier`); se comprobó en el teléfono que
+    // el encuadre queda arriba de las tarjetas.
+    fitPoints(map, puntos, { padding: { top: 150, left: 48, right: 48, bottom: 48 }, maxZoom: 14, duration: 900 });
+  }, [center, ready, shifts, sinOrigen]);
 
   const active = shifts.find((s) => s.id === activeId);
   const activeLat = active?.latitude;

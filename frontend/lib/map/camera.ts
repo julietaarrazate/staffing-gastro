@@ -148,7 +148,15 @@ export function createBottomPaddingApplier(map: MapRef): BottomPaddingApplier {
 export function fitPoints(
   map: MapRef | null | undefined,
   points: [number, number][],
-  { padding = 32, maxZoom = 16, duration = 500 }: { padding?: number; maxZoom?: number; duration?: number } = {}
+  {
+    padding = 32,
+    maxZoom = 16,
+    duration = 500,
+  }: {
+    padding?: number | { top: number; bottom: number; left: number; right: number };
+    maxZoom?: number;
+    duration?: number;
+  } = {}
 ): void {
   if (!map || points.length === 0) return;
   map.fitBounds(boundsOf(points), {

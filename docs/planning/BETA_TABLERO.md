@@ -1165,3 +1165,29 @@ porque el servidor y la app se publican por separado.
 - Para decidir: `CORS_ORIGINS` todavía lista
   `oido-frontend.julietaarrazate.workers.dev`, y desde ahí ya no se puede
   ingresar (las cookies sólo valen dentro de `oido.com.ar`).
+
+## Etapa 7: recorrida previa a la beta (2026-12-19)
+
+Pedido: Julieta. Trabajador, comercio y admin, en 390 y 1280, claro y oscuro; voz y push
+revisados por código y provocando cada caso. Cada hallazgo lo encontró un agente y lo
+confirmó otro: 47 hallazgos, 3 refutados, 44 quedan. El detalle (capturas, pasos,
+archivo y línea) está en el tablero privado: https://claude.ai/artifact/DVobNaFpgxhcuKaj52fi81. Ninguno rompía el
+flujo central (registro, publicar, postularse, confirmar, chat, «va en camino», baja).
+
+**Antes de la beta**
+- ✅ La admin no veía el DNI ni la selfie en Verificación: la CSP bloqueaba `api.cloudinary.com` (#PR_RECORRIDA).
+- ✅ Mapa de Buscar: abría en zoom fijo y, con pocos turnos, vacío; ahora encuadra a la persona y los tres más cercanos (#PR_RECORRIDA).
+- ✅ «Mi plan» con el cobro apagado decía «por $20.000/mes»; ahora dice que en la beta no se cobra (#PR_RECORRIDA).
+- ✅ «Acepta propinas» venía tildado y el asistente lo marcaba solo; ahora sólo si el comercio las nombra (#PR_RECORRIDA).
+- ⏸️ `/privacidad` (PostHog con grabación, baja y exportación) con versión de términos nueva: va último, por decisión de Julieta.
+
+**Primera semana** (⚪ todos)
+- Admin: «Turnos en vivo» sin acción; «Cargar vencimiento» con el servicio tipeado; «Traer comercios del barrio» siempre falla (carga apagada) sin decir qué hacer; «Revisar identidad» lleva a la cola entera; «Ver como» desde Herramientas entra a una cuenta vacía.
+- Acceso: sin conexión, login, registro y restablecer dicen «no se pudo» como con una clave mala.
+- Comercio: el dueño ve «ya no está disponible» en su propio turno cubierto; más de un tomate en panel y candidatos, y el del turno urgente no; `/buscar` abierta al comercio con 403; textos en inglés y jerga al publicar; «Marchando» sin explicar; panel y Ajustes estirados en la compu; pines que tapan el filtro de distancia.
+- Los dos roles: `/assistant` fuera de la estética «Pase» y con poco contraste en oscuro; dictado sin aviso cuando el navegador no lo soporta y sin «cómo habilitarlo» con el permiso denegado.
+- Trabajador: «Disponible» con dos nombres; «Voy en camino» a un scroll y «Llegué» apagado sin razón; avatar de la bienvenida con «T» fija.
+
+**Más adelante:** página propia sin conexión (el service worker sólo hace push), detalles del admin y de la landing, chat en oscuro, tarjeta «Nuevo en Oído» vacía, íconos que parecen filtros, estados vacíos sin salida, «Notificaciones push» como jerga.
+
+**Arnés `tools/e2e-local`:** el simulado de Gemini no aceptaba el modelo desde #909 (arreglado en #PR_RECORRIDA); los tokens del Google simulado no pasan desde #891 y el smoke da por fallida la captación, que está apagada a propósito (⚪).

@@ -70,6 +70,10 @@ const API_WS_ORIGIN = API_ORIGIN.replace(/^http/, "ws");
 //   revisión previa a la beta). Antes aceptaba cualquier `https:` por las
 //   fotos demo de loremflickr/pravatar; el backend ya sólo guarda fotos de la
 //   cuenta propia de Cloudinary, y una imagen de otro sitio no se muestra.
+//   `api.cloudinary.com` también: el DNI y la selfie que revisa la admin se
+//   ven con un link firmado que vence (`private_download_url`) y sale de ese
+//   host. Sin él la cola de Verificación mostraba recuadros rotos (recorrida
+//   previa a la beta, 2026-12-19).
 // - accounts.google.com: botón "Continuar con Google" (Google Identity
 //   Services, ver docs/reference/ACCESO_MODERNO.md) — el script se carga desde ahí
 //   (script-src), el botón se renderiza en un iframe propio (frame-src) y el
@@ -127,7 +131,7 @@ const CSP = [
   `script-src 'self' 'unsafe-inline' blob:${VERCEL_LIVE}${TURNSTILE}${CF_ANALYTICS_SCRIPT} https://accounts.google.com`,
   "style-src 'self' 'unsafe-inline'",
   `connect-src 'self' ${API_ORIGIN} ${API_WS_ORIGIN} https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com https://nominatim.openstreetmap.org https://api.cloudinary.com${VERCEL_LIVE} https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io${CF_ANALYTICS_CONNECT}${POSTHOG_CONNECT} https://accounts.google.com`,
-  "img-src 'self' data: blob: https://res.cloudinary.com",
+  "img-src 'self' data: blob: https://res.cloudinary.com https://api.cloudinary.com",
   "font-src 'self' data:",
   "worker-src 'self' blob:",
 ].join("; ");

@@ -244,7 +244,7 @@ def patch_product_urls() -> None:
 
     resend._RESEND_API_URL = f"{FAKES}/resend/emails"
     google._TOKENINFO_URL = f"{FAKES}/google/tokeninfo"
-    gemini._gemini_url = lambda: f"{FAKES}/gemini/v1beta/models/{settings.gemini_model}:generateContent"
+    gemini._gemini_url = lambda model=None: f"{FAKES}/gemini/v1beta/models/{model or settings.gemini_model}:generateContent"
     # `cloudinary.API_BASE` NO se cambia: con esa base se arma también el link
     # de descarga privada que abre el NAVEGADOR del admin, y la CSP del
     # frontend sólo deja cargar imágenes `https:`. El link queda como en

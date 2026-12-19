@@ -312,7 +312,7 @@ async def parse_text(
             pay_amount=None,
             urgent=False,
             meal=False,
-            tips=True,
+            tips=False,
             dress_code=None,
             missing=["qué turno necesitás"],
         )
