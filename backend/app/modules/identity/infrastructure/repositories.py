@@ -1,6 +1,6 @@
 """Adaptador de persistencia: implementación SQLAlchemy de los repos de identity."""
 
-from collections.abc import Collection, Sequence
+from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
@@ -413,7 +413,6 @@ class SqlAlchemyUserRepository(UserRepository):
         also_user_ids: Sequence[UUID] = (),
         roles: Sequence[UserRole] | None = None,
         created_before: datetime | None = None,
-        exclude_user_ids: Collection[UUID] = (),
         exclude_emails: frozenset[str] = frozenset(),
     ) -> list[User]:
         stmt = select(UserModel).order_by(desc(UserModel.created_at), UserModel.id).offset(offset)
@@ -438,8 +437,6 @@ class SqlAlchemyUserRepository(UserRepository):
             stmt = stmt.where(UserModel.role.in_([r.value for r in roles]))
         if created_before is not None:
             stmt = stmt.where(UserModel.created_at < created_before)
-        if exclude_user_ids:
-            stmt = stmt.where(UserModel.id.notin_(list(exclude_user_ids)))
         if exclude_emails:
             stmt = stmt.where(UserModel.email.notin_(exclude_emails))
         if limit is not None:

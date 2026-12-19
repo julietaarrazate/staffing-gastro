@@ -5,7 +5,7 @@ concretas (adaptadores) viven en la capa de infraestructura.
 """
 
 from abc import ABC, abstractmethod
-from collections.abc import Collection, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from uuid import UUID
@@ -166,15 +166,15 @@ class UserRepository(ABC):
         also_user_ids: Sequence[UUID] = (),
         roles: Sequence[UserRole] | None = None,
         created_before: datetime | None = None,
-        exclude_user_ids: Collection[UUID] = (),
         exclude_emails: frozenset[str] = frozenset(),
     ) -> list[User]:
         """Lista usuarios (más recientes primero).
 
         Para «Inactivos» del panel: `roles` acota a esos roles,
-        `created_before` a las cuentas creadas antes de ese instante,
-        `exclude_user_ids` saca esas cuentas (las que sí tuvieron actividad)
-        y `exclude_emails` las de prueba e invitadas.
+        `created_before` a las cuentas creadas antes de ese instante y
+        `exclude_emails` saca las de prueba e invitadas. (Quién tuvo
+        actividad vive en otros módulos: lo filtra el caso de uso paginando,
+        no con un `NOT IN` gigante.)
 
         `also_user_ids`: con `search`, suma a los que coinciden por nombre o
         email estos usuarios (los que el caso de uso encontró por otro dato,

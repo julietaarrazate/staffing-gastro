@@ -350,6 +350,8 @@ class FunnelResponse(BaseModel):
     end: datetime
     workers: list[FunnelStepResponse]
     employers: list[FunnelStepResponse]
+    workers_verification: list[FunnelStepResponse]
+    employers_verification: list[FunnelStepResponse]
 
 
 class PeriodSummaryResponse(BaseModel):

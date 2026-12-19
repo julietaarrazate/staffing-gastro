@@ -877,6 +877,10 @@ export interface Funnel {
   end: string;
   workers: FunnelStep[];
   employers: FunnelStep[];
+  /** La verificación de identidad, aparte: no es un paso del embudo. Los `%`
+   * son sobre «perfil completo/creado» y sobre las altas. */
+  workers_verification: FunnelStep[];
+  employers_verification: FunnelStep[];
 }
 
 /** Contadores extra de "Hoy" (`GET /admin/today`). */

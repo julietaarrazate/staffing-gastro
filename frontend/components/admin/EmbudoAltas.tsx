@@ -10,7 +10,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
-import { anchoBarra, etiquetaPaso, resumenPaso, textoPct } from "@/lib/embudo";
+import {
+  anchoBarra,
+  etiquetaPaso,
+  resumenPaso,
+  textoBase,
+  textoPct,
+  TITULO_VERIFICACION,
+} from "@/lib/embudo";
 import type { RolEmbudo } from "@/lib/embudo";
 import type { Funnel, FunnelStep } from "@/lib/types";
 import { ErrorBanner, Skeleton } from "@/components/ui";
@@ -25,15 +32,53 @@ const TITULOS: Record<RolEmbudo, string> = {
   employers: "Comercios",
 };
 
-function ListaPasos({ rol, pasos }: { rol: RolEmbudo; pasos: FunnelStep[] }) {
+function ListaPasos({
+  rol,
+  pasos,
+  verificacion,
+}: {
+  rol: RolEmbudo;
+  pasos: FunnelStep[];
+  verificacion: FunnelStep[];
+}) {
   const altas = pasos[0]?.count ?? 0;
   if (altas === 0) {
     return <p className="text-sm text-ink-soft">Ninguna alta en el período.</p>;
   }
   return (
-    <ol className="space-y-4" data-testid={`embudo-${rol}`}>
+    <>
+      <Filas rol={rol} pasos={pasos} altas={altas} testid={`embudo-${rol}`} />
+      <div className="mt-5 border-t border-line pt-4">
+        <p className="mb-3 text-xs font-bold text-ink-soft">{TITULO_VERIFICACION[rol]}</p>
+        <Filas
+          rol={rol}
+          pasos={verificacion}
+          altas={altas}
+          testid={`embudo-verificacion-${rol}`}
+          rama="verificacion"
+        />
+      </div>
+    </>
+  );
+}
+
+function Filas({
+  rol,
+  pasos,
+  altas,
+  testid,
+  rama = "embudo",
+}: {
+  rol: RolEmbudo;
+  pasos: FunnelStep[];
+  altas: number;
+  testid: string;
+  rama?: "embudo" | "verificacion";
+}) {
+  return (
+    <ol className="space-y-4" data-testid={testid}>
       {pasos.map((paso, i) => (
-        <li key={paso.key} aria-label={resumenPaso(rol, paso, i)}>
+        <li key={paso.key} aria-label={resumenPaso(rol, paso, i, rama)}>
           <div className="flex items-baseline justify-between gap-3">
             <span className="min-w-0 break-words text-sm font-medium text-ink">
               {etiquetaPaso(rol, paso.key)}
@@ -46,10 +91,10 @@ function ListaPasos({ rol, pasos }: { rol: RolEmbudo; pasos: FunnelStep[] }) {
               style={{ width: `${anchoBarra(paso.count, altas)}%` }}
             />
           </div>
-          {i > 0 && (
+          {(i > 0 || rama === "verificacion") && (
             <p className="mt-1 text-xs text-ink-soft" aria-hidden>
-              {textoPct(paso.pct_of_previous)} del paso anterior · {textoPct(paso.pct_of_signups)} de las
-              altas
+              {textoPct(paso.pct_of_previous)} {rama === "verificacion" ? textoBase(rol) : "del paso anterior"} ·{" "}
+              {textoPct(paso.pct_of_signups)} de las altas
             </p>
           )}
         </li>
@@ -61,7 +106,7 @@ function ListaPasos({ rol, pasos }: { rol: RolEmbudo; pasos: FunnelStep[] }) {
 function ListaEsqueleto() {
   return (
     <div className="space-y-4" aria-hidden>
-      {Array.from({ length: 7 }, (_, i) => (
+      {Array.from({ length: 5 }, (_, i) => (
         <div key={i}>
           <Skeleton className="h-4 w-2/3" />
           <Skeleton className="mt-2 h-2 w-full" />
@@ -84,7 +129,13 @@ export default function EmbudoAltas({ token, period }: { token: string | null; p
       .get<Funnel>(`/admin/funnel?period=${period}`, token)
       .then((d) => {
         // Una respuesta que no es un embudo (un servidor viejo) no se dibuja.
-        if (Array.isArray(d?.workers) && Array.isArray(d?.employers)) setData(d);
+        if (
+          Array.isArray(d?.workers) &&
+          Array.isArray(d?.employers) &&
+          Array.isArray(d?.workers_verification) &&
+          Array.isArray(d?.employers_verification)
+        )
+          setData(d);
         else setError(FALLA);
       })
       .catch((err) => setError(getErrorMessage(err, FALLA)));
@@ -95,10 +146,14 @@ export default function EmbudoAltas({ token, period }: { token: string | null; p
   }, [load]);
 
   const nota =
-    "De las cuentas dadas de alta en el período, las que llegaron a cada paso. Cada paso cuenta sólo a quien pasó también los anteriores. Los porcentajes son sobre el paso anterior y sobre las altas.";
+    "De las cuentas dadas de alta en el período, las que llegaron a cada paso. Cada paso cuenta sólo a quien pasó también los anteriores. Los porcentajes son sobre el paso anterior y sobre las altas. La verificación va aparte, sobre quienes completaron el perfil.";
 
   const cuerpo = (rol: RolEmbudo) =>
-    error ? null : data ? <ListaPasos rol={rol} pasos={data[rol]} /> : <ListaEsqueleto />;
+    error ? null : data ? (
+      <ListaPasos rol={rol} pasos={data[rol]} verificacion={data[`${rol}_verification` as const]} />
+    ) : (
+      <ListaEsqueleto />
+    );
 
   if (compu) {
     return (

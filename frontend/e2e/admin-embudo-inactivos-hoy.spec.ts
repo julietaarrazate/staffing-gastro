@@ -40,34 +40,25 @@ const paso = (key: string, count: number, prev: number | null, altas: number) =>
 });
 const serie = (keys: string[], counts: number[]) =>
   keys.map((k, i) => paso(k, counts[i], i === 0 ? null : counts[i - 1], counts[0]));
-const W_KEYS = [
-  "signups",
-  "email_confirmed",
-  "profile_complete",
-  "identity_submitted",
-  "identity_verified",
-  "first_application",
-  "first_shift_confirmed",
-];
-const E_KEYS = [
-  "signups",
-  "email_confirmed",
-  "profile_created",
-  "verification_submitted",
-  "verified",
-  "first_shift_published",
-  "first_shift_covered",
-];
-const funnel = (days: number, w: number[], e: number[]) => ({
+const W_KEYS = ["signups", "email_confirmed", "profile_complete", "first_application", "first_shift_confirmed"];
+const E_KEYS = ["signups", "email_confirmed", "profile_created", "first_shift_published", "first_shift_covered"];
+const W_VERIF = ["identity_submitted", "identity_verified"];
+const E_VERIF = ["verification_submitted", "verified"];
+// La verificación se cuenta sobre «perfil completo/creado» (el tercer paso).
+const rama = (keys: string[], counts: number[], perfil: number, altas: number) =>
+  keys.map((k, i) => paso(k, counts[i], perfil, altas));
+const funnel = (days: number, w: number[], e: number[], wv: number[], ev: number[]) => ({
   days,
   start: "2026-12-13T03:00:00Z",
   end: "2026-12-20T03:00:00Z",
   workers: serie(W_KEYS, w),
   employers: serie(E_KEYS, e),
+  workers_verification: rama(W_VERIF, wv, w[2], w[0]),
+  employers_verification: rama(E_VERIF, ev, e[2], e[0]),
 });
-export const FUNNEL_7 = funnel(7, [9, 7, 7, 5, 4, 3, 2], [8, 7, 6, 5, 4, 2, 1]);
-export const FUNNEL_30 = funnel(30, [40, 30, 28, 20, 15, 12, 7], [20, 18, 15, 10, 8, 5, 3]);
-export const FUNNEL_VACIO = funnel(7, [0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0]);
+export const FUNNEL_7 = funnel(7, [9, 7, 7, 3, 2], [8, 7, 6, 2, 1], [5, 4], [5, 4]);
+export const FUNNEL_30 = funnel(30, [40, 30, 28, 12, 7], [20, 18, 15, 5, 3], [20, 15], [10, 8]);
+export const FUNNEL_VACIO = funnel(7, [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0], [0, 0]);
 
 const user = (id: string, name: string, role: string, verified: boolean, extra = {}) => ({
   id,
@@ -82,6 +73,7 @@ const user = (id: string, name: string, role: string, verified: boolean, extra =
 });
 const ANA = user("u-ana", "Ana Mozo", "worker", false);
 const PEPE = user("u-pepe", "Pepe Bodegón", "employer", true);
+const ROOT = user("u-root", "Rita Admin", "admin", false);
 
 const STATS = {
   total_users: 12,
@@ -184,7 +176,7 @@ async function setup(page: Page, o: Opts = {}) {
     const days = url.searchParams.get("inactive_days");
     const role = url.searchParams.get("role");
     const verified = url.searchParams.get("verified");
-    let people = [ANA, PEPE];
+    let people = [ANA, PEPE, ROOT];
     if (days) {
       people = [
         user("w-nunca", "Nora Nunca", "worker", false, { last_activity_at: null }),
@@ -264,7 +256,18 @@ for (const [nombre, ancho] of [
       await expect(trabajadores.getByText("67 % del paso anterior · 22 % de las altas")).toBeVisible();
       await expect(comercios.getByText("Primer turno cubierto")).toBeVisible();
       await expect(comercios.getByText("50 % del paso anterior · 13 % de las altas")).toBeVisible();
-      await expect(comercios.getByText("Comercio verificado")).toBeVisible();
+      // La verificación va aparte, debajo, con su título y sobre el perfil.
+      const verifTrab = page.getByTestId("embudo-verificacion-workers");
+      const verifCom = page.getByTestId("embudo-verificacion-employers");
+      await expect(page.getByText("Verificación (no es requisito para postularse)")).toBeVisible();
+      await expect(page.getByText("Verificación (no es requisito para publicar)")).toBeVisible();
+      await expect(verifTrab.getByText("Identidad verificada")).toBeVisible();
+      await expect(verifTrab.getByText("71 % de quienes completaron el perfil · 56 % de las altas")).toBeVisible();
+      await expect(verifCom.getByText("Comercio verificado")).toBeVisible();
+      await expect(verifCom.getByText("67 % de quienes crearon el perfil · 50 % de las altas")).toBeVisible();
+      // No son pasos del embudo.
+      await expect(trabajadores.getByText("Identidad verificada")).toHaveCount(0);
+      await expect(comercios.getByText("Comercio verificado")).toHaveCount(0);
       await sinScrollLateral(page);
 
       await page.getByRole("button", { name: "Últimos 30 días" }).click();
@@ -333,6 +336,10 @@ for (const [nombre, ancho] of [
       await expect(filaAna.getByText("Email sin confirmar")).toBeVisible();
       const filaPepe = page.getByRole("link", { name: /Pepe Bodegón/ });
       await expect(filaPepe.getByText("Email confirmado")).toBeVisible();
+      // Las cuentas admin no llevan la marca.
+      const filaAdmin = page.getByRole("link", { name: /Rita Admin/ });
+      await expect(filaAdmin).toBeVisible();
+      await expect(filaAdmin.getByText(/Email (sin )?confirmado/)).toHaveCount(0);
 
       await filaAna.click();
       await expect(page.getByText("Email sin confirmar").first()).toBeVisible();

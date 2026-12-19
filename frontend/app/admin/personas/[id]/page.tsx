@@ -183,16 +183,19 @@ export default function AdminPersonPage() {
   // email: son dos verificaciones distintas.
   const identidad = detail.identity_status ? IDENTIDAD[detail.identity_status] : null;
 
+  const marcaEmail = emailBadge(u.role, u.is_verified);
   const quien = (
     <div className={`flex items-center gap-4 ${compu ? "flex-col items-start" : ""}`}>
       <Avatar src={u.photo_url} name={u.full_name} size={compu ? "grande" : "lg"} />
       <div className="flex min-w-0 flex-wrap gap-1.5">
-        <Badge
-          tone={emailBadge(u.is_verified).tono}
-          icon={u.is_verified ? <CheckCircleIcon size={14} /> : undefined}
-        >
-          {emailBadge(u.is_verified).texto}
-        </Badge>
+        {marcaEmail && (
+          <Badge
+            tone={marcaEmail.tono}
+            icon={u.is_verified ? <CheckCircleIcon size={14} /> : undefined}
+          >
+            {marcaEmail.texto}
+          </Badge>
+        )}
         {identidad && (
           <Badge tone={identidad.tono} icon={identidad.tono === "trust" ? <CheckCircleIcon size={14} /> : undefined}>
             {identidad.texto}

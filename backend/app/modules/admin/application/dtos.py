@@ -342,6 +342,9 @@ class FunnelMetrics:
     end: datetime
     workers: list[FunnelStep]
     employers: list[FunnelStep]
+    # La verificación de identidad, aparte: no es un paso del embudo.
+    workers_verification: list[FunnelStep]
+    employers_verification: list[FunnelStep]
 
 
 @dataclass

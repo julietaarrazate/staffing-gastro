@@ -16,8 +16,13 @@ export const STATUS_LABELS: Record<string, string> = {
 };
 
 /** El email de la cuenta, aparte de la identidad (que tiene su insignia
- * celeste): «Email confirmado» o «Email sin confirmar». */
-export function emailBadge(isVerified: boolean): { texto: string; tono: "neutral" | "warning" } {
+ * celeste): «Email confirmado» o «Email sin confirmar». Sólo para trabajador
+ * y comercio: las cuentas admin no llevan la marca (`null`). */
+export function emailBadge(
+  role: string,
+  isVerified: boolean
+): { texto: string; tono: "neutral" | "warning" } | null {
+  if (role !== "worker" && role !== "employer") return null;
   return isVerified
     ? { texto: "Email confirmado", tono: "neutral" }
     : { texto: "Email sin confirmar", tono: "warning" };

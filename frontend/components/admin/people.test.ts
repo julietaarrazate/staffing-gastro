@@ -93,8 +93,13 @@ describe("«Cerrar turno» (decisión 21)", () => {
 
 describe("emailBadge", () => {
   it("confirmado en neutro, sin confirmar en advertencia (nunca el celeste de la identidad)", () => {
-    expect(emailBadge(true)).toEqual({ texto: "Email confirmado", tono: "neutral" });
-    expect(emailBadge(false)).toEqual({ texto: "Email sin confirmar", tono: "warning" });
+    expect(emailBadge("worker", true)).toEqual({ texto: "Email confirmado", tono: "neutral" });
+    expect(emailBadge("employer", false)).toEqual({ texto: "Email sin confirmar", tono: "warning" });
+  });
+
+  it("las cuentas admin no llevan la marca", () => {
+    expect(emailBadge("admin", false)).toBeNull();
+    expect(emailBadge("admin", true)).toBeNull();
   });
 });
 

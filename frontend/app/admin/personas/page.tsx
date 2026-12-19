@@ -166,8 +166,8 @@ export default function AdminPeoplePage() {
         options={INACTIVE_DAYS.map((d) => ({ value: String(d), label: `${d} días` }))}
       />
       <p className="mt-2 text-xs text-ink-soft">
-        Cuentas de más de {inactive} días que no se postularon ni tuvieron un turno asignado en ese lapso
-        (trabajadores), o que no publicaron un turno (comercios).
+        Cuentas de más de {inactive} días. Trabajador: sin postularse ni turnos asignados (pasados o por
+        venir) en ese lapso. Comercio: sin publicar turnos en ese lapso.
       </p>
     </div>
   );
@@ -182,7 +182,9 @@ export default function AdminPeoplePage() {
       }
     />
   );
-  const filas = users.map((u) => (
+  const filas = users.map((u) => {
+    const marcaEmail = emailBadge(u.role, u.is_verified);
+    return (
     <li key={u.id}>
       <Link
         href={`/admin/personas/${u.id}`}
@@ -195,9 +197,11 @@ export default function AdminPeoplePage() {
           </p>
           <p className="break-all text-xs text-ink-soft">{u.email}</p>
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-            <Badge tone={emailBadge(u.is_verified).tono} dense>
-              {emailBadge(u.is_verified).texto}
-            </Badge>
+            {marcaEmail && (
+              <Badge tone={marcaEmail.tono} dense>
+                {marcaEmail.texto}
+              </Badge>
+            )}
             {inactive !== null && (
               <span className="text-xs font-medium text-ink-soft" data-testid="actividad-fila">
                 {textoActividad(u)}
@@ -211,7 +215,8 @@ export default function AdminPeoplePage() {
         </div>
       </Link>
     </li>
-  ));
+    );
+  });
   const verMas = !loading && hasMore && (
     <div className={`${compu ? "mt-4" : "mt-4"} flex justify-center`}>
       <Button variant="surface" size="sm" loading={loadingMore} onClick={loadMore}>

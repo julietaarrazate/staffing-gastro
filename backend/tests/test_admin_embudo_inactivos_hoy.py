@@ -160,8 +160,6 @@ async def test_embudo_sin_altas_no_inventa_porcentajes(client, session_factory):
         "signups",
         "email_confirmed",
         "profile_complete",
-        "identity_submitted",
-        "identity_verified",
         "first_application",
         "first_shift_confirmed",
     ]
@@ -169,12 +167,24 @@ async def test_embudo_sin_altas_no_inventa_porcentajes(client, session_factory):
         "signups",
         "email_confirmed",
         "profile_created",
-        "verification_submitted",
-        "verified",
         "first_shift_published",
         "first_shift_covered",
     ]
-    for step in body["workers"] + body["employers"]:
+    # La verificación va aparte: no es un paso del embudo.
+    assert [s["key"] for s in body["workers_verification"]] == [
+        "identity_submitted",
+        "identity_verified",
+    ]
+    assert [s["key"] for s in body["employers_verification"]] == [
+        "verification_submitted",
+        "verified",
+    ]
+    for step in (
+        body["workers"]
+        + body["employers"]
+        + body["workers_verification"]
+        + body["employers_verification"]
+    ):
         assert step["count"] == 0
         assert step["pct_of_previous"] is None and step["pct_of_signups"] is None
 
@@ -185,9 +195,9 @@ async def test_embudo_de_trabajadores_cuenta_cada_paso(client, session_factory):
     bar = await _employer(client, "emb_wx_bar@test.com", "Bar Exacto")
     turno = await _published_shift(client, bar)
 
-    # a: alta. b: + email. c: + perfil. d: + identidad enviada. e: + verificada.
-    # f: + postulación. g: + turno confirmado. h: confirmó y canceló.
-    # i: se postuló sin confirmar el email.
+    # a: alta. b: + email. c: + perfil y postulación, sin documento. d: + identidad
+    # enviada. e: + verificada. f: + postulación. g: + turno confirmado.
+    # h: confirmó y canceló. i: se postuló sin confirmar el email.
     nombres = "abcdefghi"
     for n in nombres:
         await _worker(client, session_factory, f"wx_{n}@test.com")
@@ -201,7 +211,7 @@ async def test_embudo_de_trabajadores_cuenta_cada_paso(client, session_factory):
             "documento_verificado",
             "pendiente" if n == "d" else "verificada",
         )
-    for n in "fghi":
+    for n in "cfghi":
         headers = await _login(client, f"wx_{n}@test.com")
         await _apply(client, headers, turno)
     perfil_g = await _profile_id(session_factory, WorkerProfileModel, "wx_g@test.com")
@@ -228,17 +238,41 @@ async def test_embudo_de_trabajadores_cuenta_cada_paso(client, session_factory):
         "signups": 9,
         "email_confirmed": 7,  # b..h
         "profile_complete": 7,  # todos con zona y oficio: nadie se cae acá
-        "identity_submitted": 5,  # d..h
-        "identity_verified": 4,  # e..h
-        "first_application": 3,  # f, g, h (i no pasó el email)
+        "first_application": 4,  # c (sin documento), f, g, h (i no pasó el email)
         "first_shift_confirmed": 2,  # g (hoy) y h (la dejó)
     }
+    verificacion = _by_key(body["workers_verification"])
+    assert {k: v["count"] for k, v in verificacion.items()} == {
+        "identity_submitted": 5,  # d..h, sobre los 7 con perfil completo
+        "identity_verified": 4,  # e..h
+    }
+    assert verificacion["identity_submitted"]["pct_of_previous"] == pytest.approx(5 / 7 * 100)
+    assert verificacion["identity_verified"]["pct_of_previous"] == pytest.approx(4 / 7 * 100)
+    assert verificacion["identity_verified"]["pct_of_signups"] == pytest.approx(4 / 9 * 100)
     ultimo = steps["first_shift_confirmed"]
-    assert ultimo["pct_of_previous"] == pytest.approx(2 / 3 * 100)
+    assert ultimo["pct_of_previous"] == pytest.approx(2 / 4 * 100)
     assert ultimo["pct_of_signups"] == pytest.approx(2 / 9 * 100)
     assert steps["signups"]["pct_of_previous"] is None
     assert steps["signups"]["pct_of_signups"] == pytest.approx(100.0)
     assert steps["email_confirmed"]["pct_of_previous"] == pytest.approx(7 / 9 * 100)
+
+
+async def test_embudo_postularse_no_exige_documento(client, session_factory):
+    """Postularse es libre: un trabajador con perfil completo que se postula
+    sin enviar documento cuenta en «primera postulación» y no en verificación."""
+    admin = await _admin(client, session_factory, "emb_sd_admin@test.com")
+    bar = await _employer(client, "emb_sd_bar@test.com", "Bar Sin Documento")
+    turno = await _published_shift(client, bar)
+    headers = await _worker(client, session_factory, "sd_w@test.com")
+    await _user_set(session_factory, "sd_w@test.com", is_verified=True)
+    await _apply(client, headers, turno)
+
+    body = (await client.get("/api/v1/admin/funnel?period=7", headers=admin)).json()
+    steps = _by_key(body["workers"])
+    assert steps["profile_complete"]["count"] == 1
+    assert steps["first_application"]["count"] == 1
+    assert steps["first_application"]["pct_of_previous"] == pytest.approx(100.0)
+    assert [s["count"] for s in body["workers_verification"]] == [0, 0]
 
 
 async def _login(client, email: str) -> dict:
@@ -355,11 +389,16 @@ async def test_embudo_de_comercios_cuenta_cada_paso(client, session_factory):
         "signups": 8,
         "email_confirmed": 7,  # b..h
         "profile_created": 6,  # c..h (b no creó el perfil)
-        "verification_submitted": 5,  # d..h
-        "verified": 4,  # e..h
         "first_shift_published": 2,  # f, g (h venció con la cuenta suspendida)
         "first_shift_covered": 1,  # g
     }
+    verificacion = _by_key(body["employers_verification"])
+    assert {k: v["count"] for k, v in verificacion.items()} == {
+        "verification_submitted": 5,  # d..h, sobre los 6 con perfil
+        "verified": 4,  # e..h
+    }
+    assert verificacion["verified"]["pct_of_previous"] == pytest.approx(4 / 6 * 100)
+    assert verificacion["verified"]["pct_of_signups"] == pytest.approx(50.0)
     assert steps["first_shift_covered"]["pct_of_previous"] == pytest.approx(50.0)
     assert steps["first_shift_covered"]["pct_of_signups"] == pytest.approx(12.5)
     # Los trabajadores no se mezclan con los comercios.
@@ -519,6 +558,22 @@ async def test_inactivos_pagina(client, session_factory):
     segunda = [u["email"] for u in await _inactive(client, admin, 14, "&limit=2&offset=2")]
     tercera = [u["email"] for u in await _inactive(client, admin, 14, "&limit=2&offset=4")]
     assert primera + segunda + tercera == todos
+
+
+async def test_inactivos_lee_candidatos_por_vueltas_chicas(client, session_factory, monkeypatch):
+    """Sin `NOT IN` gigante: los candidatos se leen de a pocos y se descartan
+    los activos en memoria. Con vueltas de 2 el resultado y la paginación son
+    los mismos que con vueltas grandes."""
+    from app.modules.admin.application import services
+
+    admin = await _admin(client, session_factory, "ina5_admin@test.com")
+    await _armar_inactivos(client, session_factory)
+    grande = [u["email"] for u in await _inactive(client, admin, 14)]
+    monkeypatch.setattr(services, "_INACTIVE_PAGE", 2)
+    assert [u["email"] for u in await _inactive(client, admin, 14)] == grande
+    for offset in range(len(grande) + 1):
+        pagina = await _inactive(client, admin, 14, f"&limit=2&offset={offset}")
+        assert [u["email"] for u in pagina] == grande[offset : offset + 2]
 
 
 @pytest.mark.parametrize("dias", ["7", "0", "abc"])

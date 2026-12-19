@@ -11,8 +11,6 @@ const PASOS: Record<RolEmbudo, Record<string, string>> = {
     signups: "Altas",
     email_confirmed: "Email confirmado",
     profile_complete: "Perfil completo (zona y oficio)",
-    identity_submitted: "Identidad enviada",
-    identity_verified: "Identidad verificada",
     first_application: "Primera postulación",
     first_shift_confirmed: "Primer turno confirmado",
   },
@@ -20,15 +18,31 @@ const PASOS: Record<RolEmbudo, Record<string, string>> = {
     signups: "Altas",
     email_confirmed: "Email confirmado",
     profile_created: "Perfil de comercio creado",
-    verification_submitted: "Verificación enviada",
-    verified: "Comercio verificado",
     first_shift_published: "Primer turno publicado",
     first_shift_covered: "Primer turno cubierto",
   },
 };
 
+/** Las filas de verificación, aparte del embudo. */
+const VERIFICACION: Record<RolEmbudo, Record<string, string>> = {
+  workers: {
+    identity_submitted: "Identidad enviada",
+    identity_verified: "Identidad verificada",
+  },
+  employers: {
+    verification_submitted: "Verificación enviada",
+    verified: "Comercio verificado",
+  },
+};
+
+/** Título chico de la rama de verificación de cada rol. */
+export const TITULO_VERIFICACION: Record<RolEmbudo, string> = {
+  workers: "Verificación (no es requisito para postularse)",
+  employers: "Verificación (no es requisito para publicar)",
+};
+
 export function etiquetaPaso(rol: RolEmbudo, key: string): string {
-  return PASOS[rol][key] ?? key;
+  return PASOS[rol][key] ?? VERIFICACION[rol][key] ?? key;
 }
 
 /** Ancho de la barra de un paso, de 0 a 100, proporcional a las altas (el
@@ -43,9 +57,20 @@ export function textoPct(p: number | null): string {
   return p === null ? "—" : `${Math.round(p)} %`;
 }
 
-/** Lo que se lee de corrido para quien usa un lector de pantalla. */
-export function resumenPaso(rol: RolEmbudo, paso: FunnelStep, indice: number): string {
+/** Lo que se lee de corrido para quien usa un lector de pantalla. En la rama
+ * de verificación, el «paso» de referencia es el perfil completo o creado. */
+export function resumenPaso(
+  rol: RolEmbudo,
+  paso: FunnelStep,
+  indice: number,
+  rama: "embudo" | "verificacion" = "embudo"
+): string {
   const base = `${etiquetaPaso(rol, paso.key)}: ${paso.count}`;
-  if (indice === 0) return base;
-  return `${base}, ${textoPct(paso.pct_of_previous)} del paso anterior y ${textoPct(paso.pct_of_signups)} de las altas`;
+  if (rama === "embudo" && indice === 0) return base;
+  return `${base}, ${textoPct(paso.pct_of_previous)} ${rama === "verificacion" ? textoBase(rol) : "del paso anterior"} y ${textoPct(paso.pct_of_signups)} de las altas`;
+}
+
+/** «de quienes completaron el perfil» / «de quienes crearon el perfil». */
+export function textoBase(rol: RolEmbudo): string {
+  return rol === "workers" ? "de quienes completaron el perfil" : "de quienes crearon el perfil";
 }

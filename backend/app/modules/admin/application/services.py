@@ -137,27 +137,32 @@ def _signups_by_origin(rows: list[SignupOriginCount]) -> list[SignupsByOrigin]:
 # Cuánto hace sin actividad una cuenta para entrar a «Inactivos» (días que
 # ofrece el filtro de «Personas», pedido de Julieta 2026-12-19).
 INACTIVE_DAYS_OPTIONS: tuple[int, ...] = (14, 30)
+# Candidatos que se leen por vuelta al armar «Inactivos» (ver `_list_inactive`).
+_INACTIVE_PAGE = 200
 
 # Los pasos del embudo de «Métricas», en orden (las claves las traduce la
 # pantalla, `frontend/lib/embudo.ts`).
+# La verificación de identidad no es un paso: postularse y publicar son libres
+# (`verificacion_obligatoria` en `core/config.py`), así que va aparte, como una
+# rama contada sobre quienes llegaron a «perfil completo/creado».
 WORKER_FUNNEL_KEYS = (
     "signups",
     "email_confirmed",
     "profile_complete",
-    "identity_submitted",
-    "identity_verified",
     "first_application",
     "first_shift_confirmed",
 )
+WORKER_VERIFICATION_KEYS = ("identity_submitted", "identity_verified")
 EMPLOYER_FUNNEL_KEYS = (
     "signups",
     "email_confirmed",
     "profile_created",
-    "verification_submitted",
-    "verified",
     "first_shift_published",
     "first_shift_covered",
 )
+EMPLOYER_VERIFICATION_KEYS = ("verification_submitted", "verified")
+# En ambos roles, el paso (por posición) sobre el que se cuenta la verificación.
+_PROFILE_STEP = 2
 
 
 def _rate_pct(numerator: int, denominator: int) -> float | None:
@@ -300,19 +305,36 @@ class AdminService:
 
         term = search.strip() if search else None
         by_company = await self._companies.user_ids_by_name_search(term) if term else []
-        users = await self._users.list_all(
-            limit=limit,
-            offset=offset,
-            search=term,
-            role=role,
-            status=UserStatus.ACTIVE,
-            verified=verified,
-            also_user_ids=by_company,
-            roles=roles,
-            created_before=since,
-            exclude_user_ids=active,
-            exclude_emails=GUEST_ACCOUNT_EMAILS | TEST_ACCOUNT_EMAILS,
-        )
+        # La actividad vive en otros módulos (postulaciones, turnos) y la base
+        # de identidad no los consulta: en vez de un `NOT IN` con todos los
+        # ids activos (que pasaría los 32767 parámetros de asyncpg), se pagina
+        # a los candidatos y se descartan en memoria los que tuvieron actividad.
+        users: list[User] = []
+        skipped = 0
+        page_offset = 0
+        while len(users) < limit:
+            page = await self._users.list_all(
+                limit=_INACTIVE_PAGE,
+                offset=page_offset,
+                search=term,
+                role=role,
+                status=UserStatus.ACTIVE,
+                verified=verified,
+                also_user_ids=by_company,
+                roles=roles,
+                created_before=since,
+                exclude_emails=GUEST_ACCOUNT_EMAILS | TEST_ACCOUNT_EMAILS,
+            )
+            for candidate in page:
+                if candidate.id in active:
+                    continue
+                if skipped < offset:
+                    skipped += 1
+                elif len(users) < limit:
+                    users.append(candidate)
+            if len(page) < _INACTIVE_PAGE:
+                break
+            page_offset += _INACTIVE_PAGE
         rows = await self._rows(users)
 
         worker_ids = [u.id for u in users if u.role == UserRole.WORKER]
@@ -735,6 +757,9 @@ class AdminService:
         `days` días argentinos (hoy incluido), cuántas llegaron a cada paso.
         Cada paso cuenta sólo a quien pasó también todos los anteriores, así
         que nunca crece y los `%` sobre el paso anterior no pasan de 100.
+        La verificación de identidad no es un paso (no es requisito para
+        postularse ni publicar): se cuenta aparte, sobre quienes llegaron a
+        «perfil completo/creado», con `%` sobre ese paso y sobre las altas.
         Sin cuentas de prueba, invitadas ni admins. Una consulta de la
         cohorte por rol y una por paso, no una por persona."""
         if self._claims is None:
@@ -747,7 +772,9 @@ class AdminService:
             role: UserRole,
             keys: tuple[str, ...],
             narrowers: list[Callable[[list[UUID]], Awaitable[set[UUID]]]],
-        ) -> list[FunnelStep]:
+            verification_keys: tuple[str, ...],
+            claim_type: ClaimType,
+        ) -> tuple[list[FunnelStep], list[FunnelStep]]:
             cohort = await self._users.list_signup_cohort(
                 role=role, start=bounds.current_start, end=bounds.end, exclude_emails=excluded
             )
@@ -758,10 +785,13 @@ class AdminService:
 
             alive = {m.user_id for m in cohort}
             counts = [len(alive)]
+            at_profile: set[UUID] = set()
             for narrow in [email_confirmed, *narrowers]:
                 alive = await narrow(list(alive)) if alive else set()
                 counts.append(len(alive))
-            return [
+                if len(counts) - 1 == _PROFILE_STEP:
+                    at_profile = alive
+            steps = [
                 FunnelStep(
                     key=key,
                     count=count,
@@ -770,6 +800,23 @@ class AdminService:
                 )
                 for i, (key, count) in enumerate(zip(keys, counts, strict=True))
             ]
+            # Rama de verificación: enviada, y de las enviadas, verificada.
+            ids = list(at_profile)
+            submitted = await claims.submitted_user_ids(ids, claim_type) if ids else set()
+            verified = (
+                (await claims.verified_user_ids(list(submitted), claim_type)) if submitted else set()
+            )
+            base = counts[_PROFILE_STEP]
+            verification = [
+                FunnelStep(
+                    key=key,
+                    count=len(found),
+                    pct_of_previous=_rate_pct(len(found), base),
+                    pct_of_signups=_rate_pct(len(found), counts[0]),
+                )
+                for key, found in zip(verification_keys, (submitted, verified), strict=True)
+            ]
+            return steps, verification
 
         async def first_shift_confirmed(ids: list[UUID]) -> set[UUID]:
             # Quien tiene hoy un turno confirmado, o lo tuvo y lo dejó (la
@@ -778,27 +825,27 @@ class AdminService:
             left = await self._applications.user_ids_unassigned_after_confirming(ids)
             return held | left
 
-        workers = await run(
+        workers, workers_verification = await run(
             UserRole.WORKER,
             WORKER_FUNNEL_KEYS,
             [
                 self._workers.user_ids_with_complete_profile,
-                lambda ids: claims.submitted_user_ids(ids, ClaimType.DOCUMENTO_VERIFICADO),
-                lambda ids: claims.verified_user_ids(ids, ClaimType.DOCUMENTO_VERIFICADO),
                 self._applications.applicant_user_ids,
                 first_shift_confirmed,
             ],
+            WORKER_VERIFICATION_KEYS,
+            ClaimType.DOCUMENTO_VERIFICADO,
         )
-        employers = await run(
+        employers, employers_verification = await run(
             UserRole.EMPLOYER,
             EMPLOYER_FUNNEL_KEYS,
             [
                 self._companies.user_ids_with_profile,
-                lambda ids: claims.submitted_user_ids(ids, ClaimType.NEGOCIO_VERIFICADO),
-                lambda ids: claims.verified_user_ids(ids, ClaimType.NEGOCIO_VERIFICADO),
                 self._shifts.company_user_ids_who_published,
                 self._shifts.company_user_ids_with_covered_shift,
             ],
+            EMPLOYER_VERIFICATION_KEYS,
+            ClaimType.NEGOCIO_VERIFICADO,
         )
         return FunnelMetrics(
             days=days,
@@ -806,6 +853,8 @@ class AdminService:
             end=bounds.end,
             workers=workers,
             employers=employers,
+            workers_verification=workers_verification,
+            employers_verification=employers_verification,
         )
 
     async def get_period_metrics(
