@@ -198,6 +198,10 @@ test("el comercio ve 'Disponible ahora' en /search sólo cuando está vigente", 
   const liveRow = panel.getByText("Vigente").locator("..").locator("..");
   await expect(liveRow.getByText("Disponible ahora")).toBeVisible();
   await expect(liveRow.getByText(/hace \d+ min/)).toBeVisible();
+  // Y la lista dice qué quiere decir esa marca (ADR-0043).
+  await expect(panel.getByTestId("buscar-disponible-ahora")).toHaveText(
+    "«Disponible ahora» son personas que están cerca en este momento. Al resto lo medimos desde su zona."
+  );
 
   const profileRow = panel.getByText("Zona del perfil").locator("..").locator("..");
   await expect(profileRow.getByText("Disponible ahora")).toHaveCount(0);

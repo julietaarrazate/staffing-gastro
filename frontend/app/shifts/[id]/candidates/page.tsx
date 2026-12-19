@@ -516,6 +516,11 @@ function ShiftCandidatesContent() {
               />
             ) : (
               <>
+                {/* Desde dónde sale la distancia de cada persona (ADR-0014). */}
+                <p data-testid="recomendados-distancia" className="mb-3 text-xs text-ink-soft">
+                  La distancia es hasta donde está cada persona en este momento si prendió
+                  «Disponible ahora»; si no, hasta su zona.
+                </p>
                 {/* El primero del matching, en la tarjeta grande; los demás,
                     en filas. */}
                 {!compu && (

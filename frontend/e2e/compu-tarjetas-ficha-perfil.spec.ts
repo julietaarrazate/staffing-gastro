@@ -35,7 +35,7 @@ const RESENAS_PERFIL = [
   { id: "r2", shift_id: "s2", reviewer_user_id: "c1", reviewee_user_id: "user-1", rating: 5, comment: "Llegó antes de hora.", created_at: "2026-11-14T23:00:00Z" },
 ];
 const TEXTO_DISPONIBLE =
-  "Compartís tu posición UNA vez (no un seguimiento) para que la distancia que ve el comercio sea la real, no la de tu domicilio. Se apaga solo en unas horas, o cuando quieras.";
+  "Compartís tu posición UNA vez (no un seguimiento): ves los turnos cerca de donde estás y los comercios de la zona te ven a la distancia real, no a la de tu domicilio. Se apaga solo a las 4 horas, o cuando quieras.";
 
 async function abrirFicha(page: Page, ancho: number, rol: "employer" | "worker" = "employer", tema: "light" | "dark" = "light") {
   await page.setViewportSize({ width: ancho, height: 900 });
