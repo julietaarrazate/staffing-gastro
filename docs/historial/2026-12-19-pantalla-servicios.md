@@ -1,4 +1,4 @@
-# Pantalla «Servicios» del panel de admin: uso, cupo y vencimientos (#NNN)
+# Pantalla «Servicios» del panel de admin: uso, cupo y vencimientos (#906)
 
 **Pedido:** Julieta (2026-12-19). Primer punto de lo que falta para la beta:
 ver en el panel cuánto lleva usado cada servicio, con semáforo, cargar a mano
@@ -58,7 +58,17 @@ tabla, y el ADR suma la pantalla y los vencimientos.
 - Los servicios «a mano» no tienen semáforo: mostrar verde sin haber medido
   sería mentir.
 
+**Lo que encontró la revisión (otro agente) y se arregló antes del merge:**
+si el mail de vencimientos no le salía a nadie (proveedor caído o cupo de
+mails agotado), el aviso quedaba marcado como dado y no se reintentaba: ahora
+la marca se saca y se reintenta en una hora. Y una lectura de uso que fallaba
+quedaba guardada 10 minutos como «Sin dato»: ahora se vuelve a probar al
+minuto.
+
 **Queda abierto:**
+
+- Un vencimiento cargado después de las 9 recibe su mail al día siguiente
+  (el chequeo corre una vez por día). En la pantalla se ve en el momento.
 
 - Cuando Render pase a Starter (2026-12-31), el PR que cambia `render.yaml`
   cambia también su fila del catálogo.

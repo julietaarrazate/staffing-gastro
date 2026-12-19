@@ -5,7 +5,8 @@ renovación, el fin de una prueba gratis): ningún proveedor los informa de una
 forma que se pueda leer, y enterarse el día que se corta es tarde. Una vez por
 día, a las 9 de Argentina, se mira la lista y sale UN mail con lo que entró en
 la ventana de 30 días o en la de 7. Cada vencimiento avisa una sola vez por
-ventana: la marca vive en `daily_notices` (nombre `vence:<id>:<días>`, con la
+ventana (si el mail no le sale a nadie, la marca se saca y se reintenta en
+una hora): la marca vive en `daily_notices` (nombre `vence:<id>:<días>`, con la
 fecha de vencimiento como día), así que cambiarle la fecha lo vuelve a avisar
 y un reinicio no lo repite.
 
@@ -17,6 +18,7 @@ import logging
 from datetime import UTC, date, datetime, time, timedelta
 from html import escape
 
+from sqlalchemy import delete
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -37,6 +39,7 @@ from app.modules.notification.infrastructure.models import DailyNoticeModel
 logger = logging.getLogger(__name__)
 
 NOTICE_HOUR_ART = 9
+RETRY_EVERY = timedelta(hours=1)
 
 # El día (de Argentina) en que este proceso ya miró: evita ir a la base en
 # cada pasada del planificador.
@@ -131,8 +134,8 @@ async def run_expiration_notices(
                 continue
             if nuevo:
                 por_avisar.append(vencimiento)
-    _done_day = hoy
     if not por_avisar:
+        _done_day = hoy
         return manana
 
     sender = email_sender or get_email_sender()
@@ -148,8 +151,24 @@ async def run_expiration_notices(
         if any(dias_que_faltan(v.vence, hoy) <= AVISO_CERCANO for v in por_avisar)
         else EmailPriority.IMPORTANTE
     )
-    for admin in admins:
-        # `send` nunca lanza (contrato del puerto): un fallo queda en su log.
-        await sender.send(admin, subject, html, priority=priority)
+    # `send` nunca lanza (contrato del puerto): devuelve si el mail salió.
+    salio = [await sender.send(admin, subject, html, priority=priority) for admin in admins]
+    if not any(salio):
+        # No le llegó a nadie (proveedor caído o cupo de mails agotado): se
+        # sacan las marcas de esta pasada y se reintenta en un rato. Un
+        # vencimiento que no avisó no puede quedar como avisado.
+        async with (sessions or AsyncSessionLocal)() as session:
+            for vencimiento in por_avisar:
+                umbral = aviso_que_toca(vencimiento.vence, hoy)
+                await session.execute(
+                    delete(DailyNoticeModel).where(
+                        DailyNoticeModel.name == f"vence:{vencimiento.id.hex}:{umbral}",
+                        DailyNoticeModel.day == vencimiento.vence,
+                    )
+                )
+            await session.commit()
+        logger.warning("servicios.vencimientos.mail_no_salio", extra={"cuantos": len(por_avisar)})
+        return _naive_utc(ahora + RETRY_EVERY)
+    _done_day = hoy
     logger.info("servicios.vencimientos.aviso", extra={"cuantos": len(por_avisar)})
     return manana

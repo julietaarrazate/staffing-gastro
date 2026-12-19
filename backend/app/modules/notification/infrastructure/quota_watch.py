@@ -245,6 +245,7 @@ async def leer_gemini_para_panel(ahora: datetime) -> Lectura | None:
 
 
 PANEL_EVERY = timedelta(minutes=10)
+PANEL_RETRY = timedelta(minutes=1)
 _panel_externas: tuple[datetime, list[Lectura]] | None = None
 
 
@@ -263,15 +264,12 @@ async def lecturas_para_panel(
     fabrica = sessions or AsyncSessionLocal
     if externos is None:
         externos = (leer_cloudinary, leer_neon_espacio(fabrica), leer_neon_computo)
-    if _panel_externas is None or ahora >= _panel_externas[0] + PANEL_EVERY:
-        _panel_externas = (
-            ahora,
-            [
-                lectura
-                for lector in externos
-                if (lectura := await _leer(lector, ahora)) is not None
-            ],
-        )
+    if _panel_externas is None or ahora >= _panel_externas[0]:
+        leidas = [await _leer(lector, ahora) for lector in externos]
+        # Si alguna no se pudo leer, se vuelve a probar pronto: una falla de
+        # un momento no deja la tarjeta «Sin dato» por 10 minutos.
+        espera = PANEL_RETRY if None in leidas else PANEL_EVERY
+        _panel_externas = (ahora + espera, [lectura for lectura in leidas if lectura])
     frecuentes = [
         lectura
         for lector in (leer_gemini_para_panel, leer_mails(fabrica))

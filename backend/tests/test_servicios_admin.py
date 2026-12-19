@@ -388,3 +388,43 @@ async def test_el_mismo_proceso_no_vuelve_a_la_base_en_el_dia(session_factory):
     assert proxima == datetime(2026, 12, 20, 12, 0)
     async with session_factory() as session:
         assert len((await session.scalars(select(ServiceExpirationModel))).all()) == 1
+
+
+async def test_si_el_mail_no_sale_no_queda_como_avisado(session_factory):
+    sender = FakeEmailSender(provider_down=True)
+    await _cargar(session_factory, "Dominio", HOY + timedelta(days=30))
+    proxima = await run_expiration_notices(
+        email_sender=sender, sessions=session_factory, now=A_LAS_10
+    )
+    assert sender.sent == []
+    assert proxima == datetime(2026, 12, 19, 14, 0)  # reintenta en una hora
+    # El mismo proceso, una hora después y con el proveedor de vuelta.
+    sender.provider_down = False
+    await run_expiration_notices(
+        email_sender=sender, sessions=session_factory, now=A_LAS_10 + timedelta(hours=1)
+    )
+    assert [m.subject for m in sender.sent] == ["Oído: Dominio vence en 30 días"]
+    await _pasada(session_factory, sender, A_LAS_10 + timedelta(hours=2))
+    assert len(sender.sent) == 1
+
+
+async def test_una_lectura_que_falla_se_reintenta_al_minuto(session_factory):
+    veces = 0
+
+    async def a_veces(ahora):
+        nonlocal veces
+        veces += 1
+        if veces == 1:
+            raise RuntimeError("no contesta")
+        return quota_watch.Lectura("cloudinary", "Cloudinary", 10.0, "x", ahora.date(), "se corta")
+
+    async def leer(minutos):
+        lecturas = await quota_watch.lecturas_para_panel(
+            sessions=session_factory, now=A_LAS_10 + timedelta(minutes=minutos), externos=(a_veces,)
+        )
+        return "cloudinary" in {lectura.servicio for lectura in lecturas}
+
+    assert await leer(0) is False
+    assert await leer(0.5) is False  # todavía no reintenta
+    assert await leer(1) is True
+    assert veces == 2
