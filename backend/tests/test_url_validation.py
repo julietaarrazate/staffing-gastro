@@ -160,3 +160,14 @@ def test_sin_nube_configurada_rige_solo_https(monkeypatch):
 
     monkeypatch.setattr(settings, "cloudinary_cloud_name", "")
     assert WorkerProfileInput(photo_url="https://ejemplo.com/f.jpg").photo_url
+
+
+def test_sin_nube_en_produccion_se_rechaza(monkeypatch):
+    """Falla cerrado: sin `CLOUDINARY_CLOUD_NAME` en producción no hay subida
+    posible, así que ninguna imagen nueva es «de nuestra cuenta»."""
+    from app.core.config import settings
+    from app.core.url import es_imagen_de_nuestra_cuenta
+
+    monkeypatch.setattr(settings, "cloudinary_cloud_name", "")
+    monkeypatch.setattr(settings, "environment", "production")
+    assert not es_imagen_de_nuestra_cuenta("https://example.com/foto.jpg")

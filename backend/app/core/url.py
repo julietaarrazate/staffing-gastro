@@ -54,7 +54,9 @@ def es_imagen_de_nuestra_cuenta(value: str) -> bool:
         return False
     cloud = settings.cloudinary_cloud_name
     if not cloud:
-        return True
+        # Sin nube configurada no hay subida posible: en producción se
+        # rechaza (falla cerrado); en tests y desarrollo alcanza con https.
+        return not settings.is_production
     if limpio != value:  # espacios o saltos de línea en las puntas
         return False
     patron = (

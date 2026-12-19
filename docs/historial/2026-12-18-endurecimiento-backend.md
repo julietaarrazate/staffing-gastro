@@ -68,3 +68,12 @@ demás sesiones.
   los dos lados.
 - Un comercio que sube logo y portada y reintenta cada una en la primera hora usa 4 firmas de
   foto, y el tope es 3 por hora.
+
+## Segunda revisión (otro agente)
+
+Aprobó con ajustes; aplicados: sin `CLOUDINARY_CLOUD_NAME` en producción la
+regla de imágenes rechaza (antes dejaba pasar cualquier `https`), y un rechazo
+de conexión de chat ya no deja una entrada vacía en memoria. Queda aceptado y
+sin cubrir: quitarle el rol a una admin mientras otra suspende a la única
+admin activa restante puede dejar cero admins activas (se recupera con
+`ADMIN_EMAILS`).

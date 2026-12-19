@@ -51,7 +51,9 @@ class ConnectionManager:
         hilo anterior (hasta que el próximo envío las corte) no le quitan
         lugar a quien tiene el turno ahora."""
         on_thread = sum(
-            1 for thread in self._chat[shift_id].values() if thread == worker_user_id
+            1
+            for thread in self._chat.get(shift_id, {}).values()
+            if thread == worker_user_id
         )
         if on_thread >= MAX_CONNECTIONS_PER_KEY:
             return False
