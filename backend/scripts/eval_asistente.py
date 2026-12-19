@@ -5,7 +5,7 @@ Corre los casos de `scripts/eval_asistente_casos.json` contra **Gemini REAL**
 acertó. Sirve para comparar antes y después de tocar un prompt, la
 temperatura o el modelo.
 
-**Gasta cupo.** Cada caso es una llamada de las 250 por día del nivel gratis
+**Gasta cupo.** Cada caso es una llamada de las 500 por día del nivel gratis
 (ADR-0030), las mismas que usa la app. Por eso:
 
 - NO corre en pytest ni en CI (no es un test: lo corre una persona, a mano).

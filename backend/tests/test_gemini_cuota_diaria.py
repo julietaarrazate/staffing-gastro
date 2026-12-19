@@ -190,7 +190,7 @@ async def test_una_cuenta_normal_sigue_contando_por_cuenta_aunque_cambie_de_ip(
 
 def test_topes_por_defecto_suman_menos_que_el_cupo_gratis():
     """ADR-0030: el tope propio tiene que quedar debajo del cupo gratis de Google
-    (250 llamadas por día), no por encima. Se miran los valores por defecto de la
+    (500 llamadas por día), no por encima. Se miran los valores por defecto de la
     clase, no el `settings` de los tests (que los apaga)."""
     from app.core.config import Settings
 
@@ -199,4 +199,59 @@ def test_topes_por_defecto_suman_menos_que_el_cupo_gratis():
         for f in ("parse_text", "asistente", "trabajador", "soporte")
     ]
     assert all(t > 0 for t in topes)
-    assert sum(topes) <= 200
+    assert sum(topes) <= 450
+
+
+# --- Tope diario por persona en los asistentes (2026-12-19) ---------------
+
+
+def test_tope_diario_por_cuenta_es_20_en_ambos_asistentes():
+    from app.core.config import Settings
+
+    assert Settings.model_fields["assistant_daily_limit_per_account"].default == 20
+    for limite in (
+        assistant_routes._assistant_query_daily_limit,
+        assistant_routes._worker_query_daily_limit,
+    ):
+        assert limite.max_attempts == settings.assistant_daily_limit_per_account == 20
+        assert limite.window_seconds == 86_400
+
+
+def test_topes_por_funcion_de_la_app():
+    from app.core.config import Settings
+
+    esperados = {"parse_text": 200, "trabajador": 120, "asistente": 100, "soporte": 30}
+    for funcion, tope in esperados.items():
+        assert Settings.model_fields[f"gemini_daily_limit_{funcion}"].default == tope
+    assert sum(esperados.values()) == 450
+
+
+async def test_al_llegar_al_tope_diario_el_mensaje_es_claro_en_ambos_asistentes(
+    client: AsyncClient, configured_gemini, cuota_limpia, limites_prendidos, monkeypatch
+):
+    monkeypatch.setattr(assistant_routes._assistant_query_daily_limit, "max_attempts", 1)
+    monkeypatch.setattr(assistant_routes._worker_query_daily_limit, "max_attempts", 1)
+    from tests.test_assistant import _assistant_json, _employer_with_company, _worker_query_json
+
+    for rol, url, ip, texto in (
+        ("worker", "/api/v1/assistant/worker-query", "203.0.113.40", _worker_query_json(intent="desconocido")),
+        ("employer", "/api/v1/assistant/query", "203.0.113.41", _assistant_json(intent="desconocido")),
+    ):
+        _FakeAsyncClient.next_gemini_text = texto
+        if rol == "worker":
+            headers = _desde(ip, await _guest_headers(client, rol, ip))
+        else:
+            # Alta sin límite de IP ni edge (el helper no manda esos headers).
+            monkeypatch.setattr(settings, "rate_limit_enabled", False)
+            monkeypatch.setattr(settings, "edge_shared_secret", "")
+            headers = await _employer_with_company(client, "tope_diario_emp@staffya.com")
+            headers = _desde(ip, headers)
+            monkeypatch.setattr(settings, "rate_limit_enabled", True)
+            monkeypatch.setattr(settings, "edge_shared_secret", VALOR_EDGE)
+        primera = await client.post(url, json={"text": "turno de mozo"}, headers=headers)
+        assert primera.status_code == 200
+        segunda = await client.post(url, json={"text": "turno de mozo"}, headers=headers)
+        assert segunda.status_code == 429
+        assert segunda.json()["detail"] == (
+            "Llegaste al máximo de consultas por día. Probá más tarde."
+        )
