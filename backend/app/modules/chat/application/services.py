@@ -1,16 +1,19 @@
 """Casos de uso del módulo chat (conversación del comercio con la persona
 asignada a un turno: un hilo por turno y trabajador, ver `Thread`)."""
 
+import logging
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from app.core.ws_manager import ws_manager
 from app.modules.chat.application.dtos import ConversationSummary
+from app.modules.chat.domain.content_policy import verificar_mensaje
 from app.modules.chat.domain.entities import ChatMessage, InboxCandidate, Thread
 from app.modules.chat.domain.exceptions import (
     ConversationClosedError,
     ConversationNotFoundError,
     EmptyMessageError,
+    MessageNotAllowedError,
 )
 from app.modules.chat.domain.repositories import ChatMessageRepository
 from app.modules.company.domain.repositories import CompanyProfileRepository
@@ -21,7 +24,14 @@ from app.modules.notification.domain.value_objects import NotificationType
 from app.modules.shift.domain.repositories import ShiftRepository
 from app.modules.worker.domain.repositories import WorkerProfileRepository
 
+logger = logging.getLogger(__name__)
+
 _SNIPPET_MAX = 80
+
+# Mientras el turno está en «asignado» el comercio eligió a la persona pero ella
+# todavía no confirmó: ahí no se pasan teléfonos ni contactos. Desde «confirmado»
+# las dos partes están comprometidas y sí («llamame cuando llegues»).
+_ESTADO_SIN_CONTACTO = "asignado"
 
 # Los estados de un turno con alguien elegido y todavía por pasar: su chat se
 # lista aunque nadie haya escrito.
@@ -158,6 +168,16 @@ class ChatService:
             _ahora(),
         ):
             raise ConversationClosedError(str(shift_id))
+        estado = getattr(shift.status, "value", shift.status) if shift is not None else None
+        try:
+            verificar_mensaje(body, contacto_permitido=estado != _ESTADO_SIN_CONTACTO)
+        except MessageNotAllowedError as exc:
+            # Sin el texto ni el autor: esto va a Sentry y es de dos personas.
+            logger.info(
+                "chat.mensaje_bloqueado",
+                extra={"motivo": exc.motivo, "shift_id": str(shift_id)},
+            )
+            raise
         message = await self._messages.add(
             ChatMessage(
                 shift_id=shift_id,

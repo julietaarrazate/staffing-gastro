@@ -16,6 +16,7 @@ from app.core.gemini import (
     GeminiRequestError,
     GeminiUnavailableError,
     interpret_assistant_query,
+    texto_sin_contenido,
     interpret_worker_shift_query,
 )
 from app.core.rate_limit import RateLimiter
@@ -36,6 +37,16 @@ from app.modules.verification.api.dependencies import get_verification_service
 from app.modules.verification.application.services import VerificationService
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
+
+# Texto FIJO cuando el pedido no es de Oído (o pide algo que el asistente no
+# hace): no lo redacta el modelo, así no hay forma de hacerlo decir otra cosa.
+FUERA_DE_TEMA_COMERCIO = (
+    "Sólo puedo ayudarte con cosas de Oído: publicar turnos, buscar personal, "
+    "ver tus postulantes y cómo usar la app."
+)
+FUERA_DE_TEMA_TRABAJADOR = (
+    "Sólo puedo ayudarte con cosas de Oído: buscar turnos, tu perfil y cómo usar la app."
+)
 
 ServiceDep = Annotated[AssistantService, Depends(get_assistant_service)]
 # Sólo el comercio (dueño de sus turnos/postulantes) usa el asistente; ya
@@ -85,6 +96,12 @@ async def query(
     verification: VerificationDep,
     request: Request,
 ) -> AssistantQueryResponse:
+    # Vacío o sólo símbolos: se contesta sin gastar cupo ni llamar a Gemini.
+    if texto_sin_contenido(payload.text):
+        return AssistantQueryResponse(
+            intent="desconocido",
+            message="No entendí bien qué necesitás. ¿Podés reformularlo?",
+        )
     _assistant_query_rate_limit.check(
         per_account_quota_key(current_user, request, account_key=str(company_id))
     )
@@ -121,7 +138,13 @@ async def query(
     # intent FINAL (post-degrade, ej. `ver_postulantes` sin turno encontrado
     # ya llega acá como `desconocido`), que es la señal honesta de qué tan
     # seguido el asistente resuelve algo útil, no sólo qué clasificó Gemini.
-    await service.log_query(company_id, payload.text, response.intent)
+    # Lo ajeno a Oído no se guarda con su texto: sólo qué fue y cuánto medía.
+    logged_text = (
+        f"[fuera de tema, {len(payload.text)} caracteres]"
+        if response.intent == "fuera_de_tema"
+        else payload.text
+    )
+    await service.log_query(company_id, logged_text, response.intent)
     return response
 
 
@@ -135,6 +158,11 @@ async def worker_query(
     current_user: WorkerUserDep,
     request: Request,
 ) -> WorkerQueryResponse:
+    if texto_sin_contenido(payload.text):
+        return WorkerQueryResponse(
+            intent="desconocido",
+            message="No entendí bien qué turno buscás. ¿Podés reformularlo?",
+        )
     _worker_query_rate_limit.check(per_account_quota_key(current_user, request))
     _worker_query_daily_limit.check(per_account_quota_key(current_user, request))
     try:
@@ -159,6 +187,8 @@ async def worker_query(
     # arriba): `AssistantQueryLogEntry` está atado a `company_id` (no
     # nullable) — sumarle una señal del trabajador es una migración de
     # esquema aparte, no algo para colar en esta PR.
+    if result.intent == "fuera_de_tema":
+        return WorkerQueryResponse(intent="fuera_de_tema", message=FUERA_DE_TEMA_TRABAJADOR)
     if result.intent != "buscar_turnos":
         return WorkerQueryResponse(
             intent="desconocido",
@@ -180,6 +210,9 @@ async def _resolve(
     service: AssistantService,
     verification: VerificationService,
 ) -> AssistantQueryResponse:
+    if result.intent == "fuera_de_tema":
+        return AssistantQueryResponse(intent="fuera_de_tema", message=FUERA_DE_TEMA_COMERCIO)
+
     if result.intent == "crear_turno":
         return AssistantQueryResponse(
             intent=result.intent,

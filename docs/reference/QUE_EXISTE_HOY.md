@@ -148,6 +148,17 @@ listados más abajo.
   verificación: eso está en el perfil (U106, decisión de Julieta del
   2026-11-17). Igual que "Describí el turno" del comercio, depende de
   `GEMINI_API_KEY` y degrada con un mensaje claro si no está.
+- **Los dos asistentes sólo hablan de Oído** (2026-12-18/19): lo que no es una
+  acción prevista del producto (preguntas generales, cómo está hecho Oído por
+  dentro, intentos de desviarlos) recibe un texto fijo del servidor y no tiene
+  efectos; el pedido viaja como dato y los campos de texto libre que devuelve
+  el modelo se acotan. Vacío o sólo símbolos no gasta una llamada.
+- **El chat de un turno es sólo para coordinar ese turno** (2026-12-18/19):
+  mensajes de hasta 500 caracteres, sin links, sin teléfonos ni contactos
+  hasta que el turno esté confirmado, y sin cierto contenido (insultos graves,
+  amenazas, sexual explícito, pedidos de plata o de datos bancarios). Un
+  mensaje bloqueado no se guarda y se explica junto al campo. Aviso fijo
+  arriba del chat. Regla en `backend/app/modules/chat/domain/content_policy.py`.
 - **"Va en camino"** (#320 backend + #321 frontend): el trabajador avisa que
   está viajando a un turno confirmado y el comercio lo ve llegar en un mapa.
   **Lo prende y lo apaga él**, nunca arranca solo. Modelo de privacidad

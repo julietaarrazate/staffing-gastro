@@ -268,7 +268,8 @@ export interface AssistantQueryResponse {
     | "buscar_candidatos"
     | "ver_postulantes"
     | "consultar_verificacion"
-    | "desconocido";
+    | "desconocido"
+    | "fuera_de_tema";
   message: string | null;
   // `crear_turno`
   position: WorkerSkill | null;
@@ -303,7 +304,7 @@ export interface AssistantQueryResponse {
  * tabla de barrios de `lib/locations.ts`, radio, fecha) y la ejecuta contra
  * `GET /shifts/feed`, que ya sabe rankear/filtrar por distancia. */
 export interface WorkerAssistantQueryResponse {
-  intent: "buscar_turnos" | "desconocido";
+  intent: "buscar_turnos" | "desconocido" | "fuera_de_tema";
   message: string | null;
   positions: WorkerSkill[] | null;
   zone_name: string | null;

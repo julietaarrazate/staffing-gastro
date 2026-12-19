@@ -11,7 +11,7 @@ export const LIMITES = {
   contrasenaMin: 8,
   contrasenaMax: 128,
   /** chat: `SendMessageRequest.body`. */
-  mensajeChat: 2000,
+  mensajeChat: 500,
   /** assistant: `text` del pedido en lenguaje natural. */
   pedidoAsistente: 500,
   /** shift: `ShiftInput.dress_code` y `EventInput.dress_code`. */
