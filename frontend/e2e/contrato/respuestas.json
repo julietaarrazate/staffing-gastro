@@ -143,6 +143,32 @@
     ],
     "status": 200
   },
+  "baja_chequeo": {
+    "body": {
+      "confirmacion": "contrasena",
+      "impedimento": null
+    },
+    "status": 200
+  },
+  "baja_chequeo_con_turno": {
+    "body": {
+      "confirmacion": "contrasena",
+      "impedimento": "Tenés un turno asignado o en curso. Cancelalo o esperá a que termine, y después vas a poder eliminar tu cuenta."
+    },
+    "status": 200
+  },
+  "baja_clave_incorrecta": {
+    "body": {
+      "detail": "La contraseña no es correcta."
+    },
+    "status": 400
+  },
+  "baja_con_turno_asignado": {
+    "body": {
+      "detail": "Tenés un turno asignado o en curso. Cancelalo o esperá a que termine, y después vas a poder eliminar tu cuenta."
+    },
+    "status": 409
+  },
   "candidatos_recomendados": {
     "body": [
       {

@@ -54,19 +54,24 @@ export function FilasSuaves({
   return <Tag className={`perfil-filas${enTarjeta ? " perfil-filas-compu" : ""}`}>{children}</Tag>;
 }
 
-const FILA_SUAVE_CLASS =
-  "flex min-h-[54px] w-full items-center justify-between gap-3 py-2.5 pl-4 pr-3.5 text-left text-fila font-semibold text-ink";
+const FILA_SUAVE_BASE =
+  "flex min-h-[54px] w-full items-center justify-between gap-3 py-2.5 pl-4 pr-3.5 text-left text-fila font-semibold";
+const FILA_SUAVE_CLASS = `${FILA_SUAVE_BASE} text-ink`;
 
 /** Una fila tocable, sin ícono de color: el texto y la flecha. Con `href` es
- * un link; con `onClick`, un botón. */
+ * un link; con `onClick`, un botón. `peligro`: la letra en el rojo de texto,
+ * para una acción que no se deshace («Eliminar mi cuenta»); sigue siendo una
+ * fila, no un botón relleno. */
 export function FilaSuave({
   children,
   href,
   onClick,
+  peligro = false,
 }: {
   children: React.ReactNode;
   href?: string;
   onClick?: () => void;
+  peligro?: boolean;
 }) {
   const content = (
     <>
@@ -82,7 +87,11 @@ export function FilaSuave({
     );
   }
   return (
-    <button type="button" onClick={onClick} className={FILA_SUAVE_CLASS}>
+    <button
+      type="button"
+      onClick={onClick}
+      className={peligro ? `${FILA_SUAVE_BASE} text-danger-text` : FILA_SUAVE_CLASS}
+    >
       {content}
     </button>
   );

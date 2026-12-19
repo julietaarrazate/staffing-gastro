@@ -364,6 +364,14 @@ async def test_contrato_frontend(client: AsyncClient, session_factory):
         json={"worker_profile_id": perfil_w.json()["id"]}))
     cap.guardar("turno_asignado_comercio", await client.get(f"/api/v1/shifts/{shift_id}", headers=emp))
     cap.guardar("turnos_asignados_trabajador", await client.get("/api/v1/shifts/mine", headers=wk))
+    # «Eliminar mi cuenta» (2026-12-19): la pregunta previa, sin nada que lo
+    # impida y con un turno asignado; la contraseña mal, y el rechazo.
+    cap.guardar("baja_chequeo", await client.get("/api/v1/auth/me/delete", headers=wk3_sin_perfil))
+    cap.guardar("baja_chequeo_con_turno", await client.get("/api/v1/auth/me/delete", headers=wk))
+    cap.guardar("baja_clave_incorrecta", await client.post(
+        "/api/v1/auth/me/delete", headers=wk3_sin_perfil, json={"password": "no-es-la-clave-1"}))
+    cap.guardar("baja_con_turno_asignado", await client.post(
+        "/api/v1/auth/me/delete", headers=wk, json={"password": "supersecreta123"}))
     cap.guardar("turno_asignar_ya_asignado", await client.post(
         f"/api/v1/shifts/{shift_id}/assign", headers=emp,
         json={"worker_profile_id": perfil_w2.json()["id"]}))

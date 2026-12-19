@@ -27,6 +27,22 @@ ningún plan pago, prueba gratis con tarjeta ni «upgrade» (regla del
   `oido.com.ar` y `www.oido.com.ar`; `CLOUDINARY_CLOUD_NAME` y `ADMIN_EMAILS` con valor.
 - ✅ **10.** PostHog configurado (detalle en `PENDIENTE_OPERATIVO.md`); la clave y el
   host están en las variables de build de `oido-frontend`.
+- ✅ **GitHub.** Regla «Proteger main» activa: cambios sólo por pull request, sin
+  force-push ni borrado de la rama, sin excepciones. Los cinco presupuestos (Actions,
+  créditos de IA, Packages, Git LFS, Codespaces) en USD 0 con bloqueo, avisos por mail
+  activados y la cuenta sin medio de pago. El repositorio figura como público; si pasa
+  a privado, la regla deja de aplicarse en el plan gratis.
+- ✅ **Sentry.** Plan Developer, sin medio de pago ni presupuesto de pago por uso;
+  avisos de cupo por mail al 80 % y al 100 %. Alertas de `staffya-backend`: issues de
+  prioridad alta y «la base no responde» (el único monitor de uptime del plan). No
+  tocar «Manage plan»: el formulario viene prellenado con un plan pago.
+- ✅ **Cloudinary.** «Fetched URL» restringido; los dos presets (`staffya-profile`,
+  `ml_default`) son firmados; 0,20 de 25 créditos en los últimos 30 días.
+- ⚠️ **Google AI Studio.** Ningún proyecto tiene facturación activada. La tabla del
+  nivel gratuito no lista `gemini-3.5-flash`, el modelo por defecto del código: los
+  que figuran son «3.5 Flash Lite» (500 pedidos por día), «3.6 Flash» (20) y
+  «3 Flash» (20). Falta confirmar qué modelo responde en producción (`GEMINI_MODEL`
+  en Render) y ajustar los topes propios; ver `docs/STATUS.md`.
 
 ### 1. Neon → Render: que el backend pueda avisar por las horas de cómputo
 

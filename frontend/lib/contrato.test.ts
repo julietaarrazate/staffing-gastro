@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import contrato from "../e2e/contrato/respuestas.json";
 import { deContrato, fulfillContrato, respuesta, statusDe } from "../e2e/contrato";
 import { SERVER_BUSY_CODE, SERVER_BUSY_MESSAGE } from "./api";
+import type { ChequeoDeBaja } from "./mis-datos";
 import {
   STATUS_LABELS,
   type Applicant,
@@ -102,6 +103,13 @@ describe("los tipos del frontend calzan con lo que manda el backend", () => {
   it("candidatos recomendados", () => {
     const candidatos: Ensanchar<CandidateMatch>[] = contrato.candidatos_recomendados.body;
     expect(candidatos.length).toBe(2);
+  });
+
+  it("eliminar la cuenta: la pregunta previa", () => {
+    const libre: Ensanchar<ChequeoDeBaja> = contrato.baja_chequeo.body;
+    const conTurno: Ensanchar<ChequeoDeBaja> = contrato.baja_chequeo_con_turno.body;
+    expect(libre.impedimento).toBeNull();
+    expect(conTurno.impedimento).toMatch(/turno asignado/);
   });
 
   it("perfiles", () => {

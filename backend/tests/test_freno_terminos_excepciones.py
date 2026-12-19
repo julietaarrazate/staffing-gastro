@@ -450,6 +450,11 @@ EXCEPCIONES = {
     ("GET", f"{API}/support/tickets/{{ticket_id}}"),
     ("POST", f"{API}/support/tickets/{{ticket_id}}/messages"),
     ("POST", f"{API}/support/tickets/{{ticket_id}}/close"),
+    # Llevarse lo suyo e irse (2026-12-19): probadas en
+    # `test_baja_y_exportacion.py::test_eliminar_se_puede_sin_aceptar_los_terminos_nuevos`.
+    ("GET", f"{API}/auth/me/export"),
+    ("GET", f"{API}/auth/me/delete"),
+    ("POST", f"{API}/auth/me/delete"),
 }
 
 # Rutas que llegan a la sesión SIN pasar por un freno de términos de HTTP.

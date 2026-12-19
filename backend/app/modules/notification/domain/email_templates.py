@@ -417,6 +417,29 @@ def render_google_claimed_account_email_html(full_name: str, recover_link: str) 
     )
 
 
+def render_account_deleted_email_html() -> str:
+    """Confirmación de la baja de la cuenta (`AccountDeletionService`).
+
+    Va a la dirección que la cuenta tenía, que ya no está guardada en ningún
+    lado. A propósito no lleva nombre ni ningún otro dato: la cuenta ya no
+    los tiene. Sólo dice qué pasó y a dónde escribir si no fue esa persona."""
+    body = f"""
+    <p style="margin:0 0 12px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Tu cuenta de Oído fue eliminada, como pediste.</p>
+    <p style="margin:0 0 12px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Borramos tu perfil y tus datos. Los turnos, las reseñas y los mensajes que compartiste con otras personas siguen existiendo para ellas, sin tu nombre.</p>
+    <p style="margin:0 0 4px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Si más adelante querés volver, podés crear una cuenta nueva con este mismo mail.</p>
+    <hr style="border:none;border-top:1px solid {_LINEA};margin:24px 0;">
+    <p style="margin:0;font-family:{_LETRA};font-size:13px;line-height:1.6;color:{_TINTA_APAGADA};"><strong style="color:{_TINTA_SUAVE};">¿No fuiste vos?</strong> Escribinos a <a href="mailto:hola@oido.com.ar" style="color:{_TEXTO_DESTACADO};">hola@oido.com.ar</a> y lo revisamos.</p>
+    """
+    return _shell(
+        preheader="Tu cuenta de Oído fue eliminada.",
+        eyebrow="TU CUENTA",
+        title_html="Tu cuenta fue eliminada",
+        subtitle_html="",
+        body_html=body,
+        footer_note="Recibís este mail porque se eliminó la cuenta de Oído de este mail.",
+    )
+
+
 def render_identity_verification_email_html(
     full_name: str, profile_link: str, *, verificacion_obligatoria: bool = False
 ) -> str:
