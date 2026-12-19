@@ -42,6 +42,19 @@ class User:
     # en la generación en la que se validó su credencial. La escribe el
     # repositorio al cerrar; el caso de uso sólo la lee.
     session_generation: int = 0
+    # Cuándo el proveedor aceptó por primera vez el mail para confirmar el
+    # email de esta cuenta (UTC). Nulo = nunca salió, o no se sabe (cuentas
+    # anteriores a la migración 0073, alta sin lugar en el cupo de mails,
+    # proveedor caído). Lo escribe el repositorio (`mark_confirmation_sent`).
+    confirmation_sent_at: datetime | None = None
+    # Recordatorios de «te falta confirmar» ya enviados: 0, 1 (el de los 3
+    # días) o 2 (el de los 7). Lo escribe el repositorio.
+    confirmation_reminders: int = 0
+    # Veces que la pasada diaria intentó mandar la confirmación habiendo cupo
+    # y el proveedor no la aceptó. Al llegar a
+    # `MAX_CONFIRMATION_FAILED_ATTEMPTS` (application/email_confirmation.py)
+    # la pasada deja de insistir. Lo escribe el repositorio.
+    confirmation_failed_attempts: int = 0
     created_at: datetime | None = None
     updated_at: datetime | None = None
     # Cómo estaba guardado cuando se leyó: lo arma el repositorio, que al
@@ -56,6 +69,15 @@ class User:
     @property
     def is_active(self) -> bool:
         return self.status == UserStatus.ACTIVE
+
+    @property
+    def email_confirmation_required(self) -> bool:
+        """Si a esta cuenta se le frena publicar y postularse hasta que
+        confirme su email. Sólo cuando el mail de confirmación le salió
+        alguna vez: a quien nunca se le pudo mandar (cupo agotado, proveedor
+        caído, cuenta anterior a la marca) no se la frena por un problema
+        nuestro. Entrar, completar el perfil y mirar no se frenan nunca."""
+        return not self.is_verified and self.confirmation_sent_at is not None
 
     def verify(self) -> None:
         """Marca el usuario como verificado (estado de verificación del spec)."""

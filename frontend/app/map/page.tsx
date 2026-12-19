@@ -9,7 +9,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLiveRefresh } from "@/lib/live-refresh";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, isEmailNotConfirmed } from "@/lib/api";
 import { enviarPostulacion, appliedShiftIds } from "@/lib/applications";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import { useIdempotencyKeys } from "@/lib/idempotency";
@@ -418,7 +418,8 @@ function MapaCelularYTablet() {
       if (err instanceof ApiError && err.status === 409) {
         clearIdempotencyKey(shift.id);
         toast("Ya te habías postulado");
-      } else {
+      } else if (!isEmailNotConfirmed(err)) {
+        // (Si falta confirmar el email, el aviso con «Reenviar mail» ya se abrió.)
         toast("No se pudo enviar la postulación", "error");
       }
     } finally {

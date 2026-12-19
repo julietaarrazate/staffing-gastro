@@ -292,6 +292,32 @@ async def get_current_user(
     return session.user
 
 
+# Publicar y postularse piden el email confirmado (decisión de producto,
+# 2026-12-19). El `code` es el que mira el frontend (`lib/api.ts`) para
+# mostrar el aviso con «Reenviar mail» en vez de un error cualquiera.
+EMAIL_NOT_CONFIRMED_CODE = "email_not_confirmed"
+EMAIL_NOT_CONFIRMED_MESSAGE = (
+    "Confirmá tu email para seguir. Te mandamos un mail con el enlace; "
+    "si no lo encontrás, pedilo de nuevo."
+)
+
+
+async def require_confirmed_email(
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> User:
+    """Para las acciones que comprometen a otra persona: publicar un turno o
+    un evento y postularse. Entrar, completar el perfil y mirar no pasan por
+    acá. No frena a quien nunca se le pudo mandar el mail de confirmación
+    (`User.email_confirmation_required`): nadie queda trabado por un cupo
+    agotado o un proveedor caído."""
+    if current_user.email_confirmation_required:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": EMAIL_NOT_CONFIRMED_CODE, "message": EMAIL_NOT_CONFIRMED_MESSAGE},
+        )
+    return current_user
+
+
 async def get_current_user_allow_pending_terms(
     session: Annotated[AuthenticatedSession, Depends(get_current_session)],
     service: Annotated[IdentityService, Depends(get_identity_service)],

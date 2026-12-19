@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, isEmailNotConfirmed } from "@/lib/api";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import { getErrorMessage } from "@/lib/errors";
 import { useIdempotencyKeys } from "@/lib/idempotency";
@@ -266,6 +266,8 @@ function NewEventForm() {
       clearIdempotencyKey("create-event");
       setResult(created);
     } catch (err) {
+      // Falta confirmar el email: el aviso con «Reenviar mail» ya se abrió.
+      if (isEmailNotConfirmed(err)) return;
       toast(err instanceof ApiError ? err.message : getErrorMessage(err, "No se pudo publicar el evento"), "error");
     } finally {
       setSubmitting(false);

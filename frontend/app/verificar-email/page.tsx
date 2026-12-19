@@ -17,7 +17,7 @@ function VerificarEmailContent() {
   // queda en el historial ni en una captura. Recargar muestra «enlace inválido».
   const [token] = useState(() => searchParams.get("token"));
   // Con sesión abierta, "Ingresar" no tiene sentido: va al inicio del rol (U042).
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const destino = user ? homeDelRol(user.role) : "/login";
   const [status, setStatus] = useState<Status>(token ? "verifying" : "no-token");
   const [resendEmail, setResendEmail] = useState("");
@@ -37,11 +37,18 @@ function VerificarEmailContent() {
     requested.current = true;
     api
       .post("/auth/verify-email", { token })
-      .then(() => setStatus("success"))
+      .then(() => {
+        setStatus("success");
+        // Con la sesión abierta en este navegador, la cuenta se relee: deja
+        // de verse la banda de «confirmá tu email» sin recargar.
+        void refreshUser();
+      })
       .catch((err) => {
         if (isRateLimited(err)) setLimited(true);
         setStatus("error");
       });
+    // `refreshUser` cambia de identidad en cada render: no va en la lista.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
   async function handleResend(e: React.FormEvent) {

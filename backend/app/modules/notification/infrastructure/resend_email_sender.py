@@ -20,7 +20,11 @@ import httpx
 from app.core.config import Settings
 from app.core.database import AsyncSessionLocal
 from app.core.log_privacy import mask_email
-from app.modules.notification.domain.email_sender import EmailPriority, EmailSender
+from app.modules.notification.domain.email_sender import (
+    EmailPriority,
+    EmailSender,
+    SendOutcome,
+)
 from app.modules.notification.infrastructure.email_quota import (
     NOTICE_AGOTADO,
     NOTICE_RECORTE,
@@ -68,15 +72,29 @@ class ResendEmailSender(EmailSender):
         html: str,
         *,
         priority: EmailPriority = EmailPriority.RESTO,
-    ) -> None:
+    ) -> bool:
+        outcome = await self.send_with_outcome(to, subject, html, priority=priority)
+        return outcome is SendOutcome.SENT
+
+    async def send_with_outcome(
+        self,
+        to: str,
+        subject: str,
+        html: str,
+        *,
+        priority: EmailPriority = EmailPriority.RESTO,
+    ) -> SendOutcome:
         # Degradación elegante: un fallo del proveedor (red, credenciales,
         # rate limit) o de la cuenta diaria se loguea y no se propaga — el
         # envío de email jamás debe romper el flujo de negocio que lo dispara.
         reserva = await self._reserve(priority)
+        outcome = SendOutcome.UNAVAILABLE
         if reserva is None or reserva.allowed:
             try:
-                await self._post(to, subject, html)
-            except Exception:
+                delivered = await self._post(to, subject, html)
+                outcome = SendOutcome.SENT if delivered else SendOutcome.UNAVAILABLE
+            except Exception as exc:
+                outcome = _outcome_of_failure(exc)
                 logger.exception(
                     "ResendEmailSender: no se pudo enviar el email (to=%s, subject=%r)",
                     mask_email(to),
@@ -89,6 +107,15 @@ class ResendEmailSender(EmailSender):
                 await self._notify_admins(reserva.notice, reserva.sent)
             except Exception:
                 logger.exception("ResendEmailSender: no se pudo avisar a la admin del cupo")
+        return outcome
+
+    async def has_room(self, priority: EmailPriority) -> bool:
+        try:
+            return await self._quota.has_room(priority)
+        except Exception:
+            # Sin cuenta no se sabe: mismo criterio que `_reserve`.
+            logger.exception("ResendEmailSender: falló la cuenta diaria de mails")
+            return True
 
     async def _reserve(self, priority: EmailPriority) -> Reserva | None:
         """Pide lugar en la cuenta del día. `None` si la cuenta falló: sin
@@ -111,7 +138,9 @@ class ResendEmailSender(EmailSender):
                 )
         return reserva
 
-    async def _post(self, to: str, subject: str, html: str) -> None:
+    async def _post(self, to: str, subject: str, html: str) -> bool:
+        """`True` si el proveedor aceptó el mail; `False` si lo rechazó por
+        cupo. Cualquier otro rechazo lanza."""
         async with httpx.AsyncClient(timeout=10.0) as client:
             response = await client.post(
                 _RESEND_API_URL,
@@ -134,8 +163,9 @@ class ResendEmailSender(EmailSender):
                 mask_email(to),
             )
             await self._quota.mark_exhausted()
-            return
+            return False
         response.raise_for_status()
+        return True
 
     async def _notify_admins(self, notice: int, sent: int) -> None:
         """Le avisa a la admin que el cupo del día se está por acabar o se
@@ -171,6 +201,21 @@ class ResendEmailSender(EmailSender):
                 await self._post(admin, subject, html)
             except Exception:
                 logger.exception("ResendEmailSender: no se pudo avisar a la admin del cupo")
+
+
+# 4xx con los que Resend dice «este mail, tal como es, no sirve» (dirección o
+# contenido inválidos). Cualquier otro fallo (401/403 de credenciales, 429,
+# 5xx, red, timeout) no habla de la dirección.
+_ADDRESS_REJECTION_STATUSES = frozenset({400, 422})
+
+
+def _outcome_of_failure(exc: Exception) -> SendOutcome:
+    if (
+        isinstance(exc, httpx.HTTPStatusError)
+        and exc.response.status_code in _ADDRESS_REJECTION_STATUSES
+    ):
+        return SendOutcome.REJECTED
+    return SendOutcome.UNAVAILABLE
 
 
 def _quota_error(response: httpx.Response) -> bool:

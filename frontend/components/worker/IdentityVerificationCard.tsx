@@ -8,6 +8,7 @@ import { getErrorMessage } from "@/lib/errors";
 import { checkUploadFile } from "@/lib/upload-validation";
 import {
   documentClaim,
+  plazoDeRevision,
   type IdentitySummary,
 } from "@/lib/identity";
 import Button from "@/components/ui/Button";
@@ -236,7 +237,7 @@ export default function IdentityVerificationCard({
             </div>
           ) : status === "pendiente" ? (
             <p className="mt-1 text-sm text-ink-soft">
-              Estamos revisando tu documento. Lo mira una persona del equipo.
+              Estamos revisando tu documento. Lo mira una persona del equipo. {plazoDeRevision(summary)}
               {requerida && " Cuando esté aprobado, un comercio va a poder elegirte."} Te
               avisamos por mail apenas esté listo.
             </p>
@@ -277,6 +278,9 @@ export default function IdentityVerificationCard({
             Usamos estas imágenes sólo para verificar tu identidad. Quedan
             privadas: las ve una persona de nuestro equipo mientras revisa, y
             las eliminamos una vez revisadas (Ley 25.326).
+          </p>
+          <p className="mt-2 text-label leading-relaxed text-ink-soft" data-testid="plazo-revision">
+            {plazoDeRevision(summary)}
           </p>
           {submitError && <p role="alert" className="mt-2 text-sm text-danger-text">{submitError}</p>}
           <Button

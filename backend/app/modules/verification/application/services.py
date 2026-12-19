@@ -14,6 +14,8 @@ from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
+from app.core.tz import now_art
+
 from app.modules.verification.application.dtos import (
     ClaimSummary,
     EvidenceLink,
@@ -31,6 +33,11 @@ from app.modules.verification.domain.exceptions import (
     ClaimNotFoundError,
     ClaimNotPendingError,
     EvidenceNotFoundError,
+)
+from app.modules.verification.domain.review_deadline import (
+    is_review_overdue,
+    review_due_at,
+    review_overdue_cutoff,
 )
 from app.modules.verification.domain.repositories import (
     ClaimRepository,
@@ -274,11 +281,14 @@ class VerificationService:
             raise
 
     async def pending_summary(
-        self, claim_types: list[ClaimType] | None = None
+        self, claim_types: list[ClaimType] | None = None, now: datetime | None = None
     ) -> PendingSummary:
-        """La cola de revisión en números (para el contador del panel y el
-        aviso diario a la admin)."""
-        return await self._claims.pending_summary(claim_types)
+        """La cola de revisión en números (para el contador del panel),
+        incluidas las que ya pasaron el plazo de revisión."""
+        return await self._claims.pending_summary(
+            claim_types,
+            overdue_before=review_overdue_cutoff(now or now_art()).astimezone(timezone.utc),
+        )
 
     async def list_pending(
         self,
@@ -286,6 +296,7 @@ class VerificationService:
         limit: int | None = None,
         offset: int = 0,
         claim_types: list[ClaimType] | None = None,
+        now: datetime | None = None,
     ) -> list[PendingClaimItem]:
         """Cola de revisión del admin, por páginas: primero quien tiene una
         postulación esperando, después por orden de llegada. Dice qué
@@ -294,6 +305,7 @@ class VerificationService:
         claims = await self._claims.list_pending(
             limit=limit, offset=offset, claim_types=claim_types
         )
+        now = now or now_art()
         return [
             PendingClaimItem(
                 claim_id=claim.id,
@@ -301,6 +313,10 @@ class VerificationService:
                 claim_type=claim.claim_type,
                 submitted_at=claim.submitted_at,
                 waiting_application=claim.waiting_application,
+                review_due_at=(
+                    review_due_at(claim.submitted_at) if claim.submitted_at else None
+                ),
+                overdue=is_review_overdue(claim.submitted_at, now),
                 evidences=[
                     PendingEvidenceItem(
                         evidence_id=e.id,

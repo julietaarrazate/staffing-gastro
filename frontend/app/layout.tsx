@@ -12,6 +12,7 @@ import Navbar from "@/components/Navbar";
 import BottomNav from "@/components/BottomNav";
 import { AvisosProvider } from "@/lib/avisos";
 import ImpersonationBanner from "@/components/ImpersonationBanner";
+import EmailSinConfirmar from "@/components/EmailSinConfirmar";
 import CapturaOrigen from "@/components/CapturaOrigen";
 import ActualizadorVersion from "@/components/ActualizadorVersion";
 import MedicionVisitas from "@/components/MedicionVisitas";
@@ -147,6 +148,7 @@ export default function RootLayout({
                 <CapturaOrigen />
                 <ActualizadorVersion />
                 <ImpersonationBanner />
+                <EmailSinConfirmar />
                 <TerminosNuevos />
                 <Navbar />
                 {/* Sin botones flotantes globales (Julieta, 2026-08-16: "no

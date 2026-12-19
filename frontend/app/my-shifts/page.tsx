@@ -6,7 +6,8 @@ import { useNow } from "@/lib/use-now";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useLiveRefresh } from "@/lib/live-refresh";
 import Link from "next/link";
-import { api, ApiError } from "@/lib/api";
+import { plazoDeRevision } from "@/lib/identity";
+import { api, ApiError, isEmailNotConfirmed } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import { useIdempotencyKeys } from "@/lib/idempotency";
@@ -488,6 +489,8 @@ function MatchesContent() {
         setSavedShifts((prev) => prev.filter((s) => s.id !== shift.id));
         return;
       }
+      // Falta confirmar el email: el aviso con «Reenviar mail» ya se abrió.
+      if (isEmailNotConfirmed(err)) return;
       toast(getErrorMessage(err, "No se pudo enviar tu postulación"), "error");
       // Si el turno ya se cubrió o se canceló, la lista de guardados se relee
       // para que deje de ofrecerlo (VIE-03).
@@ -1116,7 +1119,7 @@ function MatchesContent() {
               <p className="text-sm font-bold text-ink">Estamos revisando tu identidad</p>
               <p className="mt-1 text-caption text-ink-soft">
                 Ya recibimos tu DNI y tu selfie. Cuando una persona del equipo los apruebe, el comercio va a poder
-                elegirte.
+                elegirte. {plazoDeRevision()}
               </p>
             </>
           ) : (
@@ -1449,7 +1452,7 @@ function MatchesContent() {
                     <p className="text-sm font-bold text-ink">Estamos revisando tu identidad</p>
                     <p className="mt-1 text-caption text-ink-soft">
                       Ya recibimos tu DNI y tu selfie. Cuando una persona del equipo
-                      los apruebe, el comercio va a poder elegirte.
+                      los apruebe, el comercio va a poder elegirte. {plazoDeRevision()}
                     </p>
                   </>
                 ) : (

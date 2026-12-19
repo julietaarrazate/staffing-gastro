@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { api, isRateLimited, RATE_LIMITED_MESSAGE } from "@/lib/api";
+import { RATE_LIMITED_MESSAGE } from "@/lib/api";
+import { useReenviarMail } from "@/lib/use-reenviar-mail";
 
 /**
  * Aviso de la bienvenida tras el alta con email y contraseña. El alta no sabe
@@ -12,25 +12,7 @@ import { api, isRateLimited, RATE_LIMITED_MESSAGE } from "@/lib/api";
  * `/verificar-email`, que no revela si la cuenta existe).
  */
 export default function AvisoMail({ email }: { email: string }) {
-  const [enviando, setEnviando] = useState(false);
-  const [pedido, setPedido] = useState(false);
-  const [limitado, setLimitado] = useState(false);
-
-  async function reenviar() {
-    setEnviando(true);
-    setLimitado(false);
-    try {
-      await api.post("/auth/resend-verification", { email });
-      setPedido(true);
-    } catch (err) {
-      // Anti-enumeración: sólo el límite de intentos se distingue; el resto se
-      // trata como un pedido hecho, igual que en `/verificar-email`.
-      if (isRateLimited(err)) setLimitado(true);
-      else setPedido(true);
-    } finally {
-      setEnviando(false);
-    }
-  }
+  const { enviando, pedido, limitado, reenviar } = useReenviarMail(email);
 
   return (
     <div

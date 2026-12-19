@@ -25,12 +25,14 @@ from pathlib import Path
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import update
 
 from app.core import password_gate as gate_module
 from app.core.password_gate import HashGate, HashWork
 from app.core.tz import now_art
 from app.core.config import settings
 from app.main import app
+from app.modules.identity.infrastructure.models import UserModel
 from app.modules.subscription.api.dependencies import get_billing_gateway
 from app.modules.subscription.infrastructure.fake_billing_gateway import FakeBillingGateway
 from tests.conftest import access_token_of, APP_MARK, current_totp, login, new_client, promote_to_admin, register_user
@@ -243,6 +245,20 @@ async def _registrar(client, cap, email, role, nombre, alias, guardar_alta=None)
     return tokens, {"Authorization": f"Bearer {tokens['access_token']}"}
 
 
+async def _confirmar_email(session_factory, email: str) -> None:
+    """La cuenta ya confirmó su email, como la de cualquier persona que usa
+    la app todos los días. Sin esto `auth_me_*` saldría con `is_verified` en
+    falso y todas las pantallas que arman su sesión con el contrato
+    mostrarían la banda «Falta confirmar tu email» (2026-12-19), que no es
+    lo que esas pruebas miran. La banda tiene su propia prueba
+    (`e2e/email-sin-confirmar.spec.ts`)."""
+    async with session_factory() as session:
+        await session.execute(
+            update(UserModel).where(UserModel.email == email).values(is_verified=True)
+        )
+        await session.commit()
+
+
 async def test_contrato_frontend(client: AsyncClient, session_factory):
     cap = Captura()
 
@@ -255,6 +271,7 @@ async def test_contrato_frontend(client: AsyncClient, session_factory):
         "/api/v1/auth/login",
         json={"email": "contrato_emp@staffya.com", "password": "supersecreta123"},
     ))
+    await _confirmar_email(session_factory, "contrato_emp@staffya.com")
     cap.guardar("auth_me_employer", await client.get("/api/v1/auth/me", headers=emp))
     # «Explorar sin cuenta»: el ingreso sólo lo muestra con el acceso prendido.
     cap.guardar("acceso_invitado", await client.get("/api/v1/auth/guest"))
@@ -262,6 +279,7 @@ async def test_contrato_frontend(client: AsyncClient, session_factory):
     tok_w, wk = await _registrar(
         client, cap, "contrato_w1@staffya.com", "worker", "Trabajador Uno", "user-worker"
     )
+    await _confirmar_email(session_factory, "contrato_w1@staffya.com")
     cap.guardar("auth_me_worker", await client.get("/api/v1/auth/me", headers=wk))
     _, wk2 = await _registrar(
         client, cap, "contrato_w2@staffya.com", "worker", "Trabajador Dos", "user-worker"

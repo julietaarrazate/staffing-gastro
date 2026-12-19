@@ -22,6 +22,7 @@ from app.modules.company.api.dependencies import get_company_repository
 from app.modules.company.domain.repositories import CompanyProfileRepository
 from app.modules.identity.api.dependencies import (
     get_current_user,
+    require_confirmed_email,
     per_account_quota_key,
     require_roles,
 )
@@ -96,6 +97,9 @@ OffsetDep = Annotated[int, Query(ge=0)]
 # `worker_profile_id`, para que un 403 de rol falle antes de reservar la key.
 RecorderDep = Annotated[IdempotencyRecorder, Depends(idempotent)]
 EmployerDep = Annotated[User, Depends(require_roles(UserRole.EMPLOYER))]
+# Publicar pide el email confirmado (403 `email_not_confirmed`). Va después
+# de `CompanyIdDep` en la firma: primero se sabe que es un comercio.
+ConfirmedEmailDep = Annotated[User, Depends(require_confirmed_email)]
 
 # Por usuario, no por IP (mismo criterio que `_send_message_rate_limit` en
 # chat/api/routes.py): protege contra un doble click/loop del frontend, no
@@ -268,7 +272,11 @@ def _no_longer_available() -> HTTPException:
     summary="Publicar un turno (crea en estado BORRADOR)",
 )
 async def create_shift(
-    payload: ShiftInput, company_id: CompanyIdDep, service: ServiceDep, recorder: RecorderDep
+    payload: ShiftInput,
+    company_id: CompanyIdDep,
+    _confirmed: ConfirmedEmailDep,
+    service: ServiceDep,
+    recorder: RecorderDep,
 ):
     try:
         shift = await service.create_shift(company_id, _to_data(payload))
@@ -462,6 +470,7 @@ async def my_assigned_shifts(
 async def create_event(
     payload: EventInput,
     company_id: CompanyIdDep,
+    _confirmed: ConfirmedEmailDep,
     service: ServiceDep,
     companies: CompaniesDep,
     recorder: RecorderDep,
@@ -692,7 +701,11 @@ async def update_shift(
     summary="Publicar un turno en borrador",
 )
 async def publish_shift(
-    shift_id: UUID, company_id: CompanyIdDep, service: ServiceDep, recorder: RecorderDep
+    shift_id: UUID,
+    company_id: CompanyIdDep,
+    _confirmed: ConfirmedEmailDep,
+    service: ServiceDep,
+    recorder: RecorderDep,
 ):
     _reject_if_over(*_publish_limits(company_id))
     try:

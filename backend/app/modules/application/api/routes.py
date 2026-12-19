@@ -26,7 +26,11 @@ from app.modules.application.domain.exceptions import (
     PuedoIrYaRequeridoError,
     ShiftNotApplicableError,
 )
-from app.modules.identity.api.dependencies import get_current_user, per_account_quota_key
+from app.modules.identity.api.dependencies import (
+    get_current_user,
+    per_account_quota_key,
+    require_confirmed_email,
+)
 from app.modules.identity.domain.entities import User
 from app.modules.matching.api.dependencies import get_matching_service
 from app.modules.matching.application.services import MatchingService
@@ -77,6 +81,8 @@ async def apply_to_shift(
     request: Request,
     current_user: Annotated[User, Depends(get_current_user)],
     worker_profile_id: WorkerProfileIdDep,
+    # Postularse pide el email confirmado (403 `email_not_confirmed`).
+    _confirmed: Annotated[User, Depends(require_confirmed_email)],
     service: ServiceDep,
     recorder: RecorderDep,
     payload: ApplyRequest | None = None,

@@ -29,11 +29,33 @@ class EmailPriority(str, Enum):
     - `RESTO`: suma pero no frena a nadie (bienvenida, recordatorios, avisos
       del plan). Es el valor por defecto: un mail nuevo que no declara su
       nivel nunca le saca el lugar a uno urgente.
+    - `RECORDATORIO`: lo último de la fila. Insistencias que pueden esperar
+      a mañana sin que nadie pierda nada (recordar que falta confirmar el
+      email). Con el cupo del día justo no salen.
     """
 
     URGENTE = "urgente"
     IMPORTANTE = "importante"
     RESTO = "resto"
+    RECORDATORIO = "recordatorio"
+
+
+class SendOutcome(str, Enum):
+    """Por qué un envío salió o no (lo mira quien decide si «esta dirección
+    está mal» o «hoy no se pudo»).
+
+    - `SENT`: el proveedor aceptó el mail.
+    - `REJECTED`: el proveedor respondió y rechazó este mail por algo propio
+      de la dirección o del contenido (4xx de validación). Es la única razón
+      que cuenta como fallo de la dirección.
+    - `UNAVAILABLE`: no se pudo saber o no es culpa de la dirección: sin
+      cupo, sin proveedor configurado, excepción de red, timeout, 5xx, 429,
+      credenciales, o envío diferido. Se intenta otro día.
+    """
+
+    SENT = "sent"
+    REJECTED = "rejected"
+    UNAVAILABLE = "unavailable"
 
 
 class EmailSender(ABC):
@@ -47,7 +69,37 @@ class EmailSender(ABC):
         html: str,
         *,
         priority: EmailPriority = EmailPriority.RESTO,
-    ) -> None:
+    ) -> bool:
         """Envía un email HTML. No debe lanzar en condiciones normales de
         fallo del proveedor (ver contrato de degradación elegante arriba).
-        `priority` decide si sale cuando el cupo del día está por agotarse."""
+        `priority` decide si sale cuando el cupo del día está por agotarse.
+
+        Devuelve `True` sólo si el proveedor aceptó el mail. `False` es «no
+        salió, o no se sabe»: sin lugar en el cupo, el proveedor falló, no
+        hay proveedor configurado, o el envío quedó para después de responder
+        (`BackgroundEmailSender`). Quien necesita saber si a alguien se le
+        pudo mandar algo (la confirmación del email) mira este valor; el
+        resto lo ignora."""
+
+    async def has_room(self, priority: EmailPriority) -> bool:
+        """Si hoy queda lugar en el cupo para un mail de esta prioridad, sin
+        gastarlo. Sirve para distinguir, después de un `send` que devolvió
+        `False`, «no había lugar» (se intenta mañana) de «el proveedor no lo
+        aceptó» (esa dirección puede estar mal). Por defecto no hay cupo que
+        mirar: siempre hay lugar."""
+        return True
+
+    async def send_with_outcome(
+        self,
+        to: str,
+        subject: str,
+        html: str,
+        *,
+        priority: EmailPriority = EmailPriority.RESTO,
+    ) -> SendOutcome:
+        """Igual que `send` pero dice por qué no salió. Mismo contrato: no
+        lanza en condiciones normales de fallo. Por defecto, sin más datos,
+        un `False` es `UNAVAILABLE` (no se le cuenta un fallo a nadie); los
+        adaptadores que ven la respuesta del proveedor lo afinan."""
+        sent = await self.send(to, subject, html, priority=priority)
+        return SendOutcome.SENT if sent else SendOutcome.UNAVAILABLE

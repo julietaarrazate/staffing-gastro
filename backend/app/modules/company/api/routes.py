@@ -7,6 +7,8 @@ from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.core.url import MENSAJE_IMAGEN_NO_ACEPTADA
 from app.modules.company.api.dependencies import (
+    AssignedWorkerRelation,
+    get_assigned_worker_relation,
     get_company_service,
     get_user_repository,
 )
@@ -36,6 +38,7 @@ router = APIRouter(prefix="/companies", tags=["companies"])
 ServiceDep = Annotated[CompanyProfileService, Depends(get_company_service)]
 UsersDep = Annotated[UserRepository, Depends(get_user_repository)]
 EmployerDep = Annotated[User, Depends(require_roles(UserRole.EMPLOYER))]
+AssignedDep = Annotated[AssignedWorkerRelation, Depends(get_assigned_worker_relation)]
 
 
 _CAMPOS_PARCIALES = (
@@ -57,11 +60,26 @@ def _to_data(payload: CompanyProfileInput) -> CompanyProfileData:
     return CompanyProfileData(**fields)
 
 
-async def _to_response(profile: CompanyProfile, users: UserRepository) -> CompanyProfileResponse:
-    user = await users.get_by_id(profile.user_id)
+async def _to_response(
+    profile: CompanyProfile, users: UserRepository, *, with_owner: bool = True
+) -> CompanyProfileResponse:
+    """`with_owner` en falso: el nombre del titular de la cuenta no viaja
+    (no se busca siquiera). Ver `_sees_owner`."""
     response = CompanyProfileResponse.model_validate(profile)
-    response.owner_full_name = user.full_name if user else None
+    if with_owner:
+        user = await users.get_by_id(profile.user_id)
+        response.owner_full_name = user.full_name if user else None
     return response
+
+
+async def _sees_owner(user: User, profile: CompanyProfile, assigned: AssignedWorkerRelation) -> bool:
+    """¿Puede ver el nombre del titular? El propio comercio, la admin y quien
+    trabaja y está asignado o confirmado en un turno vigente de ese comercio
+    (regla del 2026-12-19). Para el resto la ficha pública muestra sólo el
+    nombre del comercio: el del titular es el de una persona."""
+    if user.id == profile.user_id or user.role == UserRole.ADMIN:
+        return True
+    return user.role == UserRole.WORKER and await assigned.exists(user.id, profile.id)
 
 
 @router.post(
@@ -130,7 +148,8 @@ async def get_profile(
     profile_id: UUID,
     service: ServiceDep,
     users: UsersDep,
-    _current_user: Annotated[User, Depends(get_current_user)],
+    assigned: AssignedDep,
+    current_user: Annotated[User, Depends(get_current_user)],
 ):
     try:
         profile = await service.get_profile(profile_id)
@@ -139,4 +158,6 @@ async def get_profile(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Perfil no encontrado",
         ) from exc
-    return await _to_response(profile, users)
+    return await _to_response(
+        profile, users, with_owner=await _sees_owner(current_user, profile, assigned)
+    )

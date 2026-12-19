@@ -13,6 +13,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 from app.core.cloudinary import FOLDERS
+from app.modules.verification.domain.review_deadline import REVIEW_BUSINESS_HOURS
 from app.modules.verification.domain.value_objects import (
     AssuranceLevel,
     ClaimStatus,
@@ -115,6 +116,9 @@ class IdentitySummaryResponse(BaseModel):
     assurance_level: AssuranceLevel
     identidad_verificada: bool
     claims: list[ClaimSummaryResponse]
+    # Cuánto puede tardar la revisión, en horas hábiles (lunes a viernes). La
+    # pantalla arma con esto el texto «hasta 48 horas hábiles».
+    review_business_hours: int = REVIEW_BUSINESS_HOURS
 
 
 class ReminderSentResponse(BaseModel):
@@ -154,6 +158,10 @@ class PendingClaimResponse(BaseModel):
     # Tiene una postulación esperando respuesta: sin el sello el comercio no
     # la puede elegir, así que va primero en la cola.
     waiting_application: bool = False
+    # Plazo de revisión (48 horas hábiles, `domain/review_deadline.py`):
+    # cuándo vence y si ya venció.
+    review_due_at: datetime | None = None
+    overdue: bool = False
     evidences: list[PendingEvidenceResponse]
 
 
@@ -163,3 +171,5 @@ class PendingSummaryResponse(BaseModel):
     total: int
     waiting_application: int
     oldest_submitted_at: datetime | None = None
+    # Cuántas pasaron el plazo de revisión.
+    overdue: int = 0

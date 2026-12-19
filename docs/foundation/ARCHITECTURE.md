@@ -69,7 +69,8 @@ rate limiting, WS manager, zona horaria, tipos). El punto de entrada es
    - La **capa `api/`** enriquece respuestas inyectando el repo de otro módulo
      (ej. las rutas de `shift` suman nombre/logo del comercio vía
      `CompanyProfileRepository`; se resuelve `full_name`/`owner_full_name` vía
-     `UserRepository`).
+     `UserRepository`; `owner_full_name` sólo para quien puede verlo, ver
+     `company/api/routes.py::_sees_owner`).
 3. **Candado automático:** las reglas 1 y 2 las verifica
    `backend/tests/test_arquitectura_capas.py` en cada `pytest`. Detalle y
    fugas preexistentes en [PRINCIPLES.md](./PRINCIPLES.md) §6.

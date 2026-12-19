@@ -320,6 +320,32 @@ def render_confirm_email_html(full_name: str, link: str) -> str:
     )
 
 
+def render_confirm_reminder_email_html(full_name: str, link: str, role_action: str) -> str:
+    """Recordatorio de que falta confirmar el email (a los 3 y a los 7 días
+    de la confirmación inicial). Trae un enlace nuevo: el del primer mail
+    vence a las 48 horas. `role_action` es lo que la persona todavía no puede
+    hacer («publicar turnos», «postularte a turnos»). No habla de dar de baja
+    la cuenta: nada la borra por no confirmar."""
+    body = f"""
+    <p style="margin:0 0 4px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Hola {escape(full_name)},</p>
+    <p style="margin:0 0 4px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Tu cuenta de Oído está creada, pero todavía falta confirmar tu email. Hasta entonces podés entrar y completar tu perfil, pero no {escape(role_action)}. El enlace vence en 48 horas.</p>
+    {_cta_button("Confirmar mi email", link)}
+    <p style="margin:20px 0 0;font-family:{_LETRA};font-size:12px;line-height:1.6;color:{_TINTA_APAGADA};text-align:center;">Si el botón no funciona, copiá y pegá este enlace en tu navegador:<br>
+      <a href="{escape(link)}" style="color:{_TEXTO_DESTACADO};word-break:break-all;">{escape(link)}</a>
+    </p>
+    <hr style="border:none;border-top:1px solid {_LINEA};margin:24px 0;">
+    <p style="margin:0;font-family:{_LETRA};font-size:13px;line-height:1.6;color:{_TINTA_APAGADA};">Si vos no creaste esta cuenta, podés ignorar este mensaje.</p>
+    """
+    return _shell(
+        preheader="Te falta un paso: confirmar tu email. El enlace vence en 48 horas.",
+        eyebrow="TE FALTA UN PASO",
+        title_html="Confirmá tu email",
+        subtitle_html="",
+        body_html=body,
+        footer_note="",
+    )
+
+
 def render_password_reset_email_html(full_name: str, link: str, expires_in_hours: int) -> str:
     """Recuperación de contraseña — el único mail que le pide a alguien hacer
     clic para cambiar una credencial.

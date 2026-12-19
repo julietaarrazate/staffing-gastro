@@ -21,6 +21,7 @@ from app.core.ws_manager import ConnectionManager, ws_manager
 from app.main import app
 from app.modules.identity.api.dependencies import get_google_verifier
 from app.modules.identity.domain.google_verifier import GoogleIdentity
+from app.modules.notification.domain.email_sender import EmailPriority
 from app.modules.notification.api.dependencies import get_email_sender
 from app.modules.notification.infrastructure.fake_email_sender import FakeEmailSender
 from tests.conftest import (
@@ -130,7 +131,10 @@ _TOKEN_RE = re.compile(r"token=([A-Za-z0-9_\-]+)")
 def test_cambiar_la_contrasena_corta_los_sockets_abiertos():
     from fastapi.testclient import TestClient
 
-    fake_email = FakeEmailSender()
+    # El mail de confirmación del alta no llega a salir (sin lugar en el
+    # cupo): esas cuentas publican y se postulan igual. El de recuperar la
+    # contraseña, que es lo que mira esta prueba, sí sale.
+    fake_email = FakeEmailSender(blocked={EmailPriority.IMPORTANTE})
     _setup_in_memory_db()
     app.dependency_overrides[get_email_sender] = lambda: fake_email
     try:

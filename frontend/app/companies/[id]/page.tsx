@@ -153,6 +153,9 @@ export default function PublicCompanyProfilePage() {
             }
           />
 
+          {/* El nombre del titular sólo viene para quien está asignado o
+              confirmado en un turno vigente de este comercio (y para el
+              propio comercio y la admin). Si no viene, no hay renglón. */}
           {profile.owner_full_name && (
             <p className="text-sm text-ink-soft">A cargo de {profile.owner_full_name}</p>
           )}

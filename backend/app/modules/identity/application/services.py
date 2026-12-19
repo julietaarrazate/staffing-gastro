@@ -30,6 +30,7 @@ from app.core.security import (
     password_needs_rehash,
 )
 from app.core.password_gate import HashWork
+from app.modules.identity.application.email_confirmation import ConfirmationMailer
 from app.modules.identity.application.dtos import (
     AuthenticatedSession,
     GoogleLoginCommand,
@@ -51,7 +52,6 @@ from app.modules.identity.application.two_factor import (
 )
 from app.modules.identity.domain.edad import validar_fecha_nacimiento
 from app.modules.identity.domain.entities import (
-    EmailVerificationToken,
     PasswordResetToken,
     RefreshSession,
     TermsAcceptance,
@@ -93,7 +93,6 @@ from app.modules.identity.domain.value_objects import (
 )
 from app.modules.notification.domain.email_sender import EmailPriority, EmailSender
 from app.modules.notification.domain.email_templates import (
-    render_confirm_email_html,
     render_google_claimed_account_email_html,
     render_password_reset_email_html,
     render_welcome_employer_email_html,
@@ -171,11 +170,11 @@ PASSWORD_RESET_TOKEN_TTL = timedelta(hours=1)
 # menos de esta ventana, no se genera/manda otro (ver `request_password_reset`).
 PASSWORD_RESET_RESEND_WINDOW = timedelta(minutes=5)
 
-# Vigencia del token de verificación de email — más larga que la de reset de
-# contraseña (48hs, no 1h): a diferencia de un reset, nadie lo pide con
-# urgencia, y no queremos que alguien que se registró y no revisó el mail
-# enseguida tenga que reenviarse el link.
-EMAIL_VERIFICATION_TOKEN_TTL = timedelta(hours=48)
+# La vigencia del token de verificación de email (`EMAIL_VERIFICATION_TOKEN_TTL`,
+# en `email_confirmation.py`) es más larga que la de reset de contraseña
+# (48hs, no 1h): a diferencia de un reset, nadie lo pide con urgencia, y no
+# queremos que alguien que se registró y no revisó el mail enseguida tenga
+# que reenviarse el link.
 EMAIL_VERIFICATION_RESEND_WINDOW = timedelta(minutes=5)
 
 # Claim de los tokens emitidos por un login que pasó por la verificación en
@@ -271,6 +270,11 @@ class IdentityService:
         self._email_sender = email_sender
         self._google_verifier = google_verifier
         self._verification_tokens = email_verification_tokens
+        self._confirmation = (
+            ConfirmationMailer(users, email_verification_tokens, email_sender)
+            if email_verification_tokens is not None
+            else None
+        )
         self._terms_acceptances = terms_acceptances
         # Verificación en dos pasos de las cuentas admin (ADR-0023). Sin ella
         # (scripts que sólo registran usuarios) no se emiten desafíos, y un
@@ -1088,29 +1092,9 @@ class IdentityService:
     async def _send_verification_email(self, user: User) -> None:
         """Genera un token nuevo y manda el email de verificación —
         best-effort, nunca rompe el flujo que la llama (registro o reenvío),
-        mismo contrato que `request_password_reset`."""
-        raw_token = secrets.token_urlsafe(32)
-        now = datetime.now(timezone.utc)
-        await self._verification_tokens.add(
-            EmailVerificationToken(
-                user_id=user.id,
-                token_hash=_hash_token(raw_token),
-                expires_at=now + EMAIL_VERIFICATION_TOKEN_TTL,
-            )
-        )
-        link = f"{settings.frontend_url}/verificar-email?token={raw_token}"
-        html = render_confirm_email_html(user.full_name, link)
-        try:
-            await self._email_sender.send(
-                to=user.email,
-                subject="Confirmá tu email en Oído",
-                html=html,
-                priority=EmailPriority.IMPORTANTE,
-            )
-        except Exception:
-            logger.exception(
-                "No se pudo enviar el email de verificación a %s", user.id
-            )
+        mismo contrato que `request_password_reset`. Si el mail salió, queda
+        anotado en la cuenta (`ConfirmationMailer.send_confirmation`)."""
+        await self._confirmation.send_confirmation(user)
 
     async def _send_welcome_email(self, user: User) -> None:
         """Bienvenida con próximos pasos — se manda una sola vez, cuando la

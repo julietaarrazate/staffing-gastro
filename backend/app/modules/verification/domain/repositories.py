@@ -21,6 +21,8 @@ class PendingSummary:
     total: int
     waiting_application: int
     oldest_submitted_at: datetime | None
+    # Cuántas pasaron el plazo de revisión (`domain/review_deadline.py`).
+    overdue: int = 0
 
 
 class ClaimRepository(ABC):
@@ -76,9 +78,14 @@ class ClaimRepository(ABC):
 
     @abstractmethod
     async def pending_summary(
-        self, claim_types: list[ClaimType] | None = None
+        self,
+        claim_types: list[ClaimType] | None = None,
+        *,
+        overdue_before: datetime | None = None,
     ) -> "PendingSummary":
-        """Tamaño de la cola, sin traerla. `claim_types` acota a esos tipos."""
+        """Tamaño de la cola, sin traerla. `claim_types` acota a esos tipos.
+        Con `overdue_before`, cuenta además como vencidas las enviadas hasta
+        ese instante."""
 
     @abstractmethod
     async def verified_user_ids(

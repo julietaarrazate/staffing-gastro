@@ -353,7 +353,9 @@ export default function PerfilComercio() {
             <Accesos />
 
             {/* Quién está a cargo: el nombre de la cuenta (se edita acá) y su
-                mail. Lo ve quien trabaja como «A cargo de …». En la compu, en
+                mail. Como «A cargo de …» lo ve sólo quien trabaja y está asignado
+                o confirmado en un turno vigente del comercio: la ficha pública
+                muestra sólo el nombre del comercio (2026-12-19). En la compu, en
                 una tarjeta suave (`.perfil-a-cargo`). */}
             <div className="perfil-a-cargo px-1">
               <p className="text-caption font-semibold text-ink-soft">A cargo</p>

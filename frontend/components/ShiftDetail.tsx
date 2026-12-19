@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, isEmailNotConfirmed } from "@/lib/api";
 import { enviarPostulacion, appliedShiftIds, unassignedShiftIds } from "@/lib/applications";
 import { useAuth } from "@/lib/auth-context";
 import { useEsCompu } from "@/lib/use-es-compu";
@@ -284,6 +284,8 @@ export default function ShiftDetail({ publicShift }: { publicShift: ShiftPublic 
         return;
       }
       setApply("can_apply");
+      // Falta confirmar el email: el aviso con «Reenviar mail» ya se abrió.
+      if (isEmailNotConfirmed(err)) return;
       toast(getErrorMessage(err, "No se pudo enviar tu postulación"), "error");
       // Con la pantalla vieja el error suele ser «ya no está»: se relee para
       // que la pantalla diga lo que pasó en lugar de seguir ofreciendo el botón.
