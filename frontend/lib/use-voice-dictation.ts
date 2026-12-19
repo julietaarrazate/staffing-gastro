@@ -19,6 +19,16 @@ interface SpeechRecognitionErrorLike {
 /** Por qué no se pudo dictar, para decírselo a la persona en vez de que el
  *  micrófono se apague sin explicación. */
 export type VoiceError = "permiso" | "sin_voz" | "otro";
+
+/** Lo que se le dice a la persona cuando el dictado no anduvo. Lo comparten
+ *  «Publicar turno» y los dos asistentes. */
+export function mensajeDeErrorDeDictado(error: VoiceError, alternativa = "escribilo"): string {
+  if (error === "permiso") {
+    return `No tenemos permiso para usar el micrófono. Activalo en el navegador o ${alternativa}.`;
+  }
+  if (error === "sin_voz") return `No te escuchamos. Probá de nuevo más cerca del micrófono, o ${alternativa}.`;
+  return `No pudimos tomar el dictado. Probá de nuevo o ${alternativa}.`;
+}
 interface SpeechRecognitionLike {
   lang: string;
   interimResults: boolean;

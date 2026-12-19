@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import { useAIAssistant } from "@/lib/use-ai-assistant";
 import { useWorkerAIAssistant } from "@/lib/use-worker-ai-assistant";
+import { mensajeDeErrorDeDictado, type VoiceError } from "@/lib/use-voice-dictation";
 import { Button, OidoLoader, Skeleton } from "@/components/ui";
 import { LogoGlyph } from "@/components/Logo";
 import { ChevronLeftIcon, MicIcon, MicOffIcon } from "@/components/icons";
@@ -91,6 +92,10 @@ interface AssistantChat {
   listening: boolean;
   speechSupported: boolean;
   toggleDictation: () => void;
+  /** Lo que se va entendiendo mientras la persona habla, sin confirmar. */
+  dictadoEnVivo: string;
+  /** Por qué no anduvo el dictado (permiso negado, no se escuchó nada). */
+  errorDeDictado: VoiceError | null;
   handleSubmit: () => void;
   /** Consultas que le quedan hoy a la cuenta; `null` si todavía no se sabe. */
   remainingToday: number | null;
@@ -119,6 +124,8 @@ function AssistantChatShell({
     listening,
     speechSupported,
     toggleDictation,
+    dictadoEnVivo,
+    errorDeDictado,
     handleSubmit,
     remainingToday,
   } = chat;
@@ -242,7 +249,19 @@ function AssistantChatShell({
         </div>
         <div className="mt-2 flex items-center justify-between gap-2">
           {listening ? (
-            <p className="text-xs font-semibold text-primary-text">Escuchando…</p>
+            <p role="status" className="min-w-0 text-xs font-semibold text-primary-text">
+              Escuchando…
+              {dictadoEnVivo && (
+                <span data-testid="dictado-en-vivo" className="font-normal text-ink-soft">
+                  {" "}
+                  «{dictadoEnVivo}»
+                </span>
+              )}
+            </p>
+          ) : errorDeDictado ? (
+            <p role="status" data-testid="dictado-error" className="text-xs text-danger-text">
+              {mensajeDeErrorDeDictado(errorDeDictado)}
+            </p>
           ) : (
             error && <p className="text-xs text-danger-text">{error}</p>
           )}

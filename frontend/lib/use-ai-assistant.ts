@@ -65,7 +65,13 @@ export function useAIAssistant() {
   const [error, setError] = useState<string | null>(null);
   const [history, setHistory] = useState<AssistantHistoryEntry[]>([]);
   const { remainingToday, actualizar: actualizarCupo } = useAssistantQuota(token, "/assistant/quota");
-  const { listening, supported: speechSupported, toggle: toggleDictation } = useVoiceDictation(
+  const {
+    listening,
+    supported: speechSupported,
+    toggle: toggleDictation,
+    interim: dictadoEnVivo,
+    error: errorDeDictado,
+  } = useVoiceDictation(
     (transcript) => setText((prev) => (prev ? `${prev} ${transcript}` : transcript).slice(0, 500))
   );
 
@@ -195,6 +201,8 @@ export function useAIAssistant() {
     listening,
     speechSupported,
     toggleDictation,
+    dictadoEnVivo,
+    errorDeDictado,
     handleSubmit,
   };
 }
