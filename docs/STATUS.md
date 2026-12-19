@@ -251,12 +251,12 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   3. Etapa 6 (SEO y GEO): base técnica hecha el 2026-11-26; contenido
      propio por puesto, `llms.txt` generado y mapa del sitio limpio el
      2026-12-17 ([historial](./historial/2026-12-17-seo-geo-contenido-puestos.md));
-     falta lo de Julieta (tres pedidos para Claude in Chrome, en «Pendiente de
-     Julieta») y, en código: «Oído app» y «@oidoapp» como texto visible en el pie y
-     en la primera línea de `llms.txt` (la gente busca la marca como en las redes);
-     el h1 de la portada sin la palabra que rota leída dos veces; textos
-     alternativos en las fotos de la landing; después, imagen para compartir por
-     página, Core Web Vitals y `directApply` del `JobPosting`.
+     Search Console, Bing y bios hechos el 2026-12-18; «Oído app» en el título de la portada y en `llms.txt`, h1 de
+     la portada y `directApply` revisados el mismo día
+     ([historial](./historial/2026-12-18-seo-oidoapp-h1-y-velocidad.md)). Queda:
+     la velocidad de la portada (Lighthouse en celular: 49 de 100, LCP 5 s,
+     bloqueo 1,5 s; el JavaScript de la animación del inicio pesa) y una imagen
+     para compartir por página.
 - 🟢 **Tanda del 2026-11-26 y 27, en producción:** orden de postulantes (#745),
   reconfirmación (#746, prendida el 27), editar turno (#747), puntualidad real
   (#749), Términos con re-aceptación (#750), textos de disponibilidad y

@@ -23,7 +23,7 @@ function preguntasGenerales(): Pregunta[] {
 
 const PRESENTACION = `# Oído
 
-> Oído (oido.com.ar) es una plataforma web argentina que conecta locales gastronómicos de la Ciudad de Buenos Aires (CABA) con trabajadores (mozos, bartenders, cocineros, bacheros, baristas y más) para cubrir turnos. Es gratis para quien trabaja y no le cobra comisión por turno al local. Muy pronto en toda la Ciudad de Buenos Aires: ya se puede crear la cuenta y dejar el perfil listo, y Oído avisa el día del arranque.
+> Oído (oido.com.ar; también «Oído app», @oidoapp en redes) es una plataforma web argentina que conecta locales gastronómicos de la Ciudad de Buenos Aires (CABA) con trabajadores (mozos, bartenders, cocineros, bacheros, baristas y más) para cubrir turnos. Es gratis para quien trabaja y no le cobra comisión por turno al local. Muy pronto en toda la Ciudad de Buenos Aires: ya se puede crear la cuenta y dejar el perfil listo, y Oído avisa el día del arranque.
 
 Oído es una plataforma de intermediación. No es empleador ni parte de la relación entre el local y el trabajador: cada turno lo acuerdan ellos. El local le paga directo a quien trabaja; Oído no cobra comisión sobre los turnos ni maneja ese dinero. Para quien trabaja es gratis. Los planes para locales se anuncian pronto.`;
 

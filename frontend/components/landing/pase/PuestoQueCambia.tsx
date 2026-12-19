@@ -49,11 +49,11 @@ function useMezcla(texto: string, duracion = 700) {
  * - Si no se ve (celular, donde la comanda va más abajo), no espera nada:
  *   «mozo» dura lo mismo que los demás puestos.
  *
- * La palabra de verdad (invisible) guarda el ancho y las letras que se
- * mezclan van encima: así el título y el subrayado se mueven una sola vez,
+ * Una copia invisible de la palabra, dibujada también por CSS (`.pase-mezcla-ancho`), guarda el
+ * ancho y las letras que se mezclan van encima: así el título y el subrayado se mueven una sola vez,
  * cuando cambia la palabra, y no en cada cuadro. Las letras mezcladas se
- * dibujan con CSS (`.pase-mezcla`), para que el texto de la página no tenga
- * la palabra dos veces ni letras al azar. El lector de pantalla lee la
+ * dibujan con CSS (`.pase-mezcla`), para que el texto de la página (lo que
+ * lee Google) no tenga la palabra dos veces ni letras al azar. El lector de pantalla lee la
  * lista entera una vez (`sr-only` en el título), no cada cambio.
  */
 export default function PuestoQueCambia({
@@ -106,7 +106,9 @@ export default function PuestoQueCambia({
   const mezclado = useMezcla(PUESTOS[i]);
   return (
     <span aria-hidden className="relative inline-block">
-      <span className="invisible">{PUESTOS[i]}</span>
+      {/* El ancho lo da la palabra dibujada por CSS (`data-texto`), no un texto
+          real: si no, el título que lee Google repetía la palabra («…o cocinera mozo»). */}
+      <span data-texto={PUESTOS[i]} className="pase-mezcla-ancho invisible whitespace-nowrap" />
       <span data-texto={mezclado} className="pase-mezcla absolute left-0 top-0 whitespace-nowrap" />
       {/* El subrayado: un trazo a mano, en tomate. */}
       <svg viewBox="0 0 200 12" preserveAspectRatio="none" className="absolute -bottom-[0.14em] -left-[3%] h-[0.16em] w-[106%] overflow-visible">

@@ -60,6 +60,9 @@ export function jobPostingDe(shift: ShiftPublic, url: string): Record<string, un
           },
         }
       : {}),
+    // Postularse se hace en Oído con una sola alta de cuenta: Google sólo
+    // descarta `directApply` si hay que dar los datos o iniciar sesión más de
+    // una vez (pautas de JobPosting, revisadas el 2026-12-18).
     directApply: true,
     url,
   };
