@@ -248,6 +248,14 @@ for (const tema of ["light", "dark"] as const) {
   });
 }
 
+test("ficha del comercio sin turno vigente con él: el nombre del titular no viene y no hay renglón «A cargo de»", async ({ page }) => {
+  await abrir(page, "/companies/c-1", { rol: "worker", comercio: { ...COMERCIO, owner_full_name: null } });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Bar Lavalle");
+  await expect(hoja(page)).toContainText("Bar de barrio con música en vivo los jueves.");
+  await expect(page.locator("main")).not.toContainText("A cargo");
+  await expect(page.locator("main")).not.toContainText("Julieta Demo");
+});
+
 test("«Agregar a favoritos» es la acción del comercio: negro; al tocarla pasa a «Favorito», quieta y con el corazón lleno", async ({ page }) => {
   await abrir(page, "/workers/wp-1");
   const agregar = page.getByRole("button", { name: "Agregar a favoritos" });

@@ -937,6 +937,9 @@ export interface SubscriptionPlan {
 export interface CompanyProfile {
   id: string;
   user_id: string;
+  // Nombre del titular de la cuenta. La API lo manda sólo al propio comercio,
+  // a la admin y a quien trabaja con un turno vigente asignado o confirmado
+  // de este comercio; para el resto viene nulo.
   owner_full_name?: string | null;
   name: string;
   logo_url: string | null;
