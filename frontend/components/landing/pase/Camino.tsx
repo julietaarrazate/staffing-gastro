@@ -162,7 +162,7 @@ export default function Camino({ activo = true, oculto = false }: { activo?: boo
                     )}
                   >
                     {si && <Tilde className="size-4" />}
-                    {si ? (p.puesto.endsWith("a") ? "Elegida" : "Elegido") : "Elegir"}
+                    {si ? (p.ella ? "Elegida" : "Elegido") : "Elegir"}
                   </button>
                 </li>
               );

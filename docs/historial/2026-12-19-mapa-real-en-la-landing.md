@@ -53,3 +53,4 @@ agente y mirar el rendimiento en un celular lento (la cámara mueve el mapa en c
 - Misma curaduría de color para las cuatro: misma temperatura de piel (menos cálida que el original), misma luz y saturación al 78 %.
 - Los puestos siguen siendo moza y mozo: el ejemplo de la comandera pide un mozo.
 - Pruebas: typecheck y build en verde; subconjunto de Playwright de la landing, 60 de 60.
+- Después: «Abril P.» pasa a «Abril A.» y figura como Bartender, con la foto de la bartender. El «Elegida/Elegido» ya no sale de la última letra del puesto sino de un dato propio (`ella`) en `pase/datos.ts`. Subconjunto de Playwright de la landing, 60 de 60.

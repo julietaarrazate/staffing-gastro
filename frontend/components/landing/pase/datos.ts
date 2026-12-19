@@ -23,10 +23,10 @@ export const TURNOS = [
 
 /** `foto` es un archivo de `public/landing/`, con dónde está la cara y cuánto acercarla. */
 export const PERFILES = [
-  { nombre: "Lucía M.", puesto: "Moza", metros: 400, nota: "4,9", turnos: 23, foto: "pase/retrato-lucia" },
-  { nombre: "Diego R.", puesto: "Mozo", metros: 500, nota: "4,7", turnos: 12, foto: "pase/retrato-diego" },
-  { nombre: "Abril P.", puesto: "Moza", metros: 300, nota: null, turnos: 0, foto: "pase/retrato-abril" },
-  { nombre: "Julián S.", puesto: "Mozo", metros: 500, nota: "4,8", turnos: 9, foto: "pase/retrato-julian" },
+  { nombre: "Lucía M.", puesto: "Moza", ella: true, metros: 400, nota: "4,9", turnos: 23, foto: "pase/retrato-lucia" },
+  { nombre: "Diego R.", puesto: "Mozo", ella: false, metros: 500, nota: "4,7", turnos: 12, foto: "pase/retrato-diego" },
+  { nombre: "Abril A.", puesto: "Bartender", ella: true, metros: 300, nota: null, turnos: 0, foto: "pase/retrato-abril" },
+  { nombre: "Julián S.", puesto: "Mozo", ella: false, metros: 500, nota: "4,8", turnos: 9, foto: "pase/retrato-julian" },
 ];
 
 /** En cuadras, que es como se mide en Buenos Aires (una cuadra, unos 100 m). */
