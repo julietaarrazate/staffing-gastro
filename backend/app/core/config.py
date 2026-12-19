@@ -260,7 +260,8 @@ class Settings(BaseSettings):
     # la IA interpreta intención, el motor de turnos/matching decide
     # resultados). Vacío = `POST /shifts/parse-text` responde 503 (mismo patrón
     # "flag por ausencia" que `google_client_id`). Plan free de Google alcanza
-    # de sobra para esta beta (gemini-3.5-flash: 250 requests/día).
+    # de sobra para esta beta (cupo real verificado el 2026-12-19: Flash Lite 15/min
+    # y 500 pedidos/día; ver ADR-0030).
     gemini_api_key: str = ""
 
     # Modelo de Gemini, CONFIGURABLE a propósito. Antes estaba fijo dentro de
@@ -271,7 +272,17 @@ class Settings(BaseSettings):
     # es gratis, debería andar" — puso la clave nueva en el dashboard y no
     # cambió nada, porque el modelo no se podía tocar desde ahí.
     # Sigue sin usar el alias `-latest`: ver el docstring de `gemini.py`.
-    gemini_model: str = "gemini-3.5-flash"
+    # Ids y límites confirmados en AI Studio el 2026-12-19 (nivel gratuito del
+    # proyecto): `gemini-3.5-flash-lite` 15 pedidos/min, 250K tokens/min, 500/día;
+    # `gemini-3.6-flash` y `gemini-3-flash` 5/min, 250K, 20/día cada uno. En
+    # Render no hay `GEMINI_MODEL`: el default de acá es lo que corre.
+    gemini_model: str = "gemini-3.5-flash-lite"
+    # Reserva, coma-separada (`GEMINI_FALLBACK_MODELS`): modelos a probar, en
+    # orden, cuando el principal contesta 429 (cupo del día agotado, o ráfaga
+    # que no cede con los reintentos) o 404 (dado de baja). Cada modelo tiene
+    # su propio cupo gratis; la reserva es chica (20/día cada una): salva un
+    # mal día, no sostiene el uso normal. Vacío = sin reserva.
+    gemini_fallback_models: str = "gemini-3.6-flash,gemini-3-flash"
 
     # Topes diarios de llamadas a Gemini de TODA la app (todas las personas
     # juntas), por día de Argentina y POR FUNCIÓN. Los límites por usuario
@@ -280,15 +291,19 @@ class Settings(BaseSettings):
     # Son presupuestos separados para que agotar uno (p. ej. muchas cuentas de
     # trabajador autoregistradas) no apague "Describí el turno" de los
     # comercios, que es el flujo central (revisión 2026-10-21). Al llegar, esa
-    # función responde "probá en un rato" hasta el día siguiente. Suman 200,
-    # debajo de las 250 llamadas por día del nivel gratuito (2026-12-18; antes
-    # sumaban 1000: el tope propio quedaba por encima del cupo real, ADR-0030).
-    # El contador vive en memoria y los reintentos no cuentan: el margen de 50
-    # los cubre. 0 = sin tope.
-    gemini_daily_limit_parse_text: int = 100  # POST /shifts/parse-text
-    gemini_daily_limit_asistente: int = 40  # POST /assistant/query (comercio)
-    gemini_daily_limit_trabajador: int = 50  # POST /assistant/worker-query
-    gemini_daily_limit_soporte: int = 10  # sugerencia de respuesta del admin
+    # función responde "probá en un rato" hasta el día siguiente. Suman 450,
+    # debajo de las 500 llamadas por día del nivel gratuito del modelo principal
+    # (2026-12-19; antes sumaban 1000: el tope propio quedaba por encima del cupo
+    # real, ADR-0030). El contador vive en memoria y los reintentos no cuentan:
+    # el margen de 50 los cubre. 0 = sin tope.
+    gemini_daily_limit_parse_text: int = 200  # POST /shifts/parse-text
+    gemini_daily_limit_asistente: int = 100  # POST /assistant/query (comercio)
+    gemini_daily_limit_trabajador: int = 120  # POST /assistant/worker-query
+    gemini_daily_limit_soporte: int = 30  # sugerencia de respuesta del admin
+    # Tope por CUENTA y por día en cada asistente (comercio y trabajador): una
+    # cuenta no puede gastar el cupo de todos. La cuenta invitada compartida
+    # cuenta por IP. Mínimo 1.
+    assistant_daily_limit_per_account: int = 20
 
     # --- Avisos de cupo (ADR-0030) ---
     # `notification/infrastructure/quota_watch.py` le avisa por mail a la

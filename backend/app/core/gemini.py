@@ -13,8 +13,8 @@ que `-latest` puede pasar a apuntar a una release preview/experimental —
 un hot-swap sin deploy propio que un endpoint que depende de
 `responseSchema` estructurado no puede permitirse (aviso previo de sólo 2
 semanas por mail, que nadie del equipo monitorea). El default es
-`gemini-3.5-flash` (GA estable vigente a 2026-08), pero el modelo es
-`GEMINI_MODEL`, una variable de entorno: cuando Google da de baja uno
+`gemini-3.5-flash-lite` (confirmado en AI Studio el 2026-12-19: nivel gratuito
+15 pedidos/min y 500/día), pero el modelo es `GEMINI_MODEL`, una variable de entorno: cuando Google da de baja uno
 —como pasó con `gemini-2.5-flash`, ver docs/STATUS.md 2026-08-11— el
 operador cambia la variable en Render y listo, sin esperar un deploy con
 cambio de código. Sigue sin ser automático a propósito (nada de
@@ -28,7 +28,8 @@ import logging
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 import httpx
 
@@ -46,14 +47,16 @@ from app.modules.worker.domain.value_objects import WorkerSkill
 
 logger = logging.getLogger(__name__)
 
-def _gemini_url() -> str:
+def _gemini_url(model: str | None = None) -> str:
     """Se arma en cada llamada, no una vez al importar: `settings.gemini_model`
     se lee del entorno y una constante de módulo la congelaría al import,
-    justo lo que hacía imposible cambiar de modelo sin tocar el código."""
+    justo lo que hacía imposible cambiar de modelo sin tocar el código.
+    `model` es el de la cadena que toca probar (por defecto, el principal)."""
     return (
         "https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{settings.gemini_model}:generateContent"
+        f"{model or settings.gemini_model}:generateContent"
     )
+
 
 _POSITIONS = [skill.value for skill in WorkerSkill]
 
@@ -316,6 +319,96 @@ def reset_gemini_daily_usage() -> None:
     _daily_usage.clear()
 
 
+# --- Cadena de modelos (2026-12-19) ---------------------------------------
+# El cupo gratis de Google es POR MODELO. `GEMINI_MODEL` es el principal y
+# `GEMINI_FALLBACK_MODELS` (coma-separada, opcional) la reserva: si Google
+# contesta 429 (cupo agotado) o 404 (modelo dado de baja) se pasa al siguiente
+# SIN gastar los reintentos, y el modelo queda "agotado" en memoria un rato
+# para no volver a pegarle a un cupo que ya sabemos vacío. Sin reserva
+# configurada nada de esto cambia: se reintenta el principal como siempre.
+#
+# Cuánto dura la marca:
+# - 429 de cupo DIARIO (el cuerpo del error de Google nombra la cuota
+#   `...PerDay...`): hasta la medianoche del Pacífico, que es cuando Google
+#   reinicia el cupo diario (no la de Argentina).
+# - 429 sin esa pista (ráfaga por minuto —el principal admite 15—, o un cuerpo
+#   que no se entiende): NO se pasa a la reserva de entrada (la reserva sólo
+#   tiene 20 por día y se gastaría en un pico de un minuto): se reintenta el
+#   mismo modelo con la espera corta de siempre. Si los reintentos también dan
+#   429, recién ahí se pasa al siguiente y el modelo queda marcado 1 minuto,
+#   el doble en cada vez seguida (2, 4, 8, 10 como máximo). Un pedido que anda
+#   pone el contador en cero.
+# - 404: una hora (probablemente dado de baja; se revisa de nuevo en un rato
+#   por si fue un error de Google, y mientras tanto se loguea el error).
+_BURST_COOLDOWN = timedelta(minutes=1)
+_BURST_COOLDOWN_MAX = timedelta(minutes=10)
+_NOT_FOUND_COOLDOWN = timedelta(hours=1)
+_PACIFICO = ZoneInfo("America/Los_Angeles")
+_CUPO_DIARIO = re.compile(r"PerDay", re.IGNORECASE)
+
+# modelo -> (agotado hasta, 429 seguidos). En memoria del proceso, igual que
+# el contador diario.
+_model_exhausted: dict[str, tuple[datetime, int]] = {}
+
+
+def _utc_now() -> datetime:
+    """Aparte para poder fijar la hora en los tests."""
+    return datetime.now(UTC)
+
+
+def _next_pacific_midnight(now: datetime) -> datetime:
+    local = now.astimezone(_PACIFICO)
+    tomorrow = (local + timedelta(days=1)).date()
+    return datetime.combine(tomorrow, time(0, 0), tzinfo=_PACIFICO).astimezone(UTC)
+
+
+def _model_chain() -> list[str]:
+    """Principal primero, después la reserva, sin repetidos ni vacíos."""
+    chain: list[str] = []
+    for name in [settings.gemini_model, *settings.gemini_fallback_models.split(",")]:
+        name = name.strip()
+        if name and name not in chain:
+            chain.append(name)
+    return chain
+
+
+def _is_exhausted(model: str) -> bool:
+    entry = _model_exhausted.get(model)
+    return entry is not None and entry[0] > _utc_now()
+
+
+def _mark_exhausted(model: str, response_text: str) -> None:
+    now = _utc_now()
+    _, strikes = _model_exhausted.get(model, (now, 0))
+    if _CUPO_DIARIO.search(response_text):
+        until, strikes = _next_pacific_midnight(now), 0
+    else:
+        until = now + min(_BURST_COOLDOWN * 2**strikes, _BURST_COOLDOWN_MAX)
+        strikes += 1
+    _model_exhausted[model] = (until, strikes)
+    logger.warning("Gemini (%s): cupo agotado, se deja de usar hasta %s", model, until.isoformat())
+
+
+def _mark_unavailable(model: str) -> None:
+    _model_exhausted[model] = (_utc_now() + _NOT_FOUND_COOLDOWN, 0)
+
+
+def reset_gemini_model_state() -> None:
+    """Uso en tests."""
+    _model_exhausted.clear()
+
+
+def gemini_models_in_use() -> tuple[str, list[str]]:
+    """(principal, reserva) para mostrar en la pantalla «Servicios»."""
+    chain = _model_chain()
+    return (chain[0] if chain else settings.gemini_model), chain[1:]
+
+
+class _ModelSkipped(Exception):
+    """Interno: este modelo no sirve ahora (cupo agotado o inexistente) y hay
+    otro en la cadena para probar."""
+
+
 async def _call_gemini(payload: dict, *, budget: str) -> dict:
     """POST común a `generateContent`, compartido por las llamadas de este
     archivo. Reintenta 5xx/429/timeouts/errores de red (`GeminiUnavailableError`
@@ -324,11 +417,38 @@ async def _call_gemini(payload: dict, *, budget: str) -> dict:
     real (ej. `PERMISSION_DENIED`) que antes se perdía. `budget` es el
     presupuesto diario de la función que llama (`DAILY_BUDGETS`).
 
+    Con modelos de reserva (`GEMINI_FALLBACK_MODELS`), un 429 o un 404 del
+    modelo actual pasa al siguiente sin gastar reintentos (ver «Cadena de
+    modelos» más arriba). Sin reserva, el comportamiento es el de siempre.
+
     Una respuesta sin contenido (bloqueada por los filtros de Google, vacía)
     es `GeminiBlockedError`; una cortada por el tope de salida se reintenta
     una vez y después es `GeminiTruncatedError`. Ninguna de las dos es un JSON
     roto ni una caída del servicio."""
     _reserve_daily_call(budget)
+    chain = _model_chain()
+    disponibles = [m for m in chain if not _is_exhausted(m)]
+    if not disponibles:
+        if len(chain) > 1:
+            logger.warning("Gemini: todos los modelos de la cadena están sin cupo %s", chain)
+            raise GeminiUnavailableError("cupo agotado en todos los modelos")
+        # Sin reserva no hay a quién pasarle: se intenta igual, como siempre.
+        disponibles = chain
+    for posicion, model in enumerate(disponibles):
+        try:
+            data = await _call_model(
+                payload, model, hay_siguiente=posicion < len(disponibles) - 1, hay_cadena=len(chain) > 1
+            )
+        except _ModelSkipped:
+            continue
+        _model_exhausted.pop(model, None)
+        return data
+    raise GeminiUnavailableError("cupo agotado en todos los modelos")  # pragma: no cover
+
+
+async def _call_model(
+    payload: dict, model: str, *, hay_siguiente: bool, hay_cadena: bool
+) -> dict:
     last_problem = ""
     attempt = 0
     cortadas = 0
@@ -338,7 +458,7 @@ async def _call_gemini(payload: dict, *, budget: str) -> dict:
         try:
             async with httpx.AsyncClient(timeout=_GEMINI_TIMEOUT_SECONDS) as client:
                 response = await client.post(
-                    _gemini_url(),
+                    _gemini_url(model),
                     # La clave va en el header y NUNCA en la URL: httpx arma el
                     # mensaje de `HTTPStatusError` con la URL completa, y así
                     # terminó la clave entera en Sentry (STAFFYA-BACKEND-7,
@@ -350,6 +470,13 @@ async def _call_gemini(payload: dict, *, budget: str) -> dict:
             last_problem = type(exc).__name__
             attempt += 1
             continue
+        if response.status_code == 429 and hay_cadena and _CUPO_DIARIO.search(response.text):
+            # Cupo del día agotado: reintentar no sirve, hasta medianoche (Pacífico).
+            _mark_exhausted(model, response.text)
+            if hay_siguiente:
+                raise _ModelSkipped
+            last_problem = "HTTP 429"
+            break
         if _is_transient(response.status_code):
             last_problem = f"HTTP {response.status_code}"
             attempt += 1
@@ -359,10 +486,13 @@ async def _call_gemini(payload: dict, *, budget: str) -> dict:
             # y el 404 por endpoint mal armado se ven idénticos desde afuera.
             logger.error(
                 "Gemini (%s) respondió %s: %s",
-                settings.gemini_model,
+                model,
                 response.status_code,
                 response.text,
             )
+            if response.status_code == 404 and hay_siguiente:
+                _mark_unavailable(model)
+                raise _ModelSkipped
         response.raise_for_status()
         try:
             return _leer_respuesta(response.json())
@@ -373,16 +503,21 @@ async def _call_gemini(payload: dict, *, budget: str) -> dict:
             if cortadas > 1:
                 logger.warning(
                     "Gemini (%s): respuesta cortada por MAX_TOKENS dos veces (tope %s)",
-                    settings.gemini_model,
+                    model,
                     _MAX_OUTPUT_TOKENS,
                 )
                 raise
         except GeminiBlockedError as exc:
-            logger.warning("Gemini (%s): %s", settings.gemini_model, exc)
+            logger.warning("Gemini (%s): %s", model, exc)
             raise
+    if last_problem == "HTTP 429" and hay_cadena and not _is_exhausted(model):
+        # Ráfaga que no cedió con los reintentos: marca corta y al siguiente.
+        _mark_exhausted(model, "")
+        if hay_siguiente:
+            raise _ModelSkipped
     logger.warning(
         "Gemini (%s) no disponible tras %s intentos: %s",
-        settings.gemini_model,
+        model,
         _GEMINI_MAX_RETRIES + 1,
         last_problem,
     )
@@ -468,6 +603,10 @@ class TicketSuggestion:
 # Tope de cada texto de un precedente: la memoria suma contexto, no puede
 # multiplicar el tamaño (y el costo) del pedido.
 _PRECEDENTE_MAX_CHARS = 600
+# La conversación del ticket puede juntar muchos mensajes de hasta 2000
+# caracteres: se manda sólo el final (lo más reciente), para no gastar tokens
+# de más en un ticket larguísimo.
+_TRANSCRIPT_MAX_CHARS = 6000
 
 
 # Un mail, o una tira larga de dígitos (teléfono, CUIT, CBU, DNI): datos de
@@ -523,6 +662,7 @@ async def suggest_ticket_reply(
     if not settings.gemini_api_key:
         raise GeminiNotConfiguredError()
 
+    transcript = transcript[-_TRANSCRIPT_MAX_CHARS:]
     payload = {
         "systemInstruction": {"parts": [{"text": _SUPPORT_SYSTEM_INSTRUCTION}]},
         "contents": [
