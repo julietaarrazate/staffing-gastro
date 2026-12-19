@@ -197,7 +197,10 @@ toda vista previa y el sitemap apuntaban ahí.
    y `AI_PROVIDER=claude` (opcional `ANTHROPIC_MODEL`, por defecto
    `claude-opus-5-5`; `claude-haiku-5-5` es la opción barata); (3) correr
    `backend/scripts/eval_asistente.py` y comparar. Para volver:
-   `AI_PROVIDER=gemini`.
+   `AI_PROVIDER=gemini` (cualquier valor que no sea `claude` deja Gemini).
+   Antes de prenderlo falta además que la pantalla «Servicios» y el aviso de
+   cupo digan que el proveedor es Claude y que cobra: hoy siguen rotulando
+   «Gemini» y «Gratis» aunque el conteo de pedidos sí es correcto.
 
 > ✅ **`GUEST_ACCESS_PIN`** (Render, cargada por Julieta el 2026-10-10): el PIN
 > del acceso invitado ("Explorar sin cuenta"). Hasta esa fecha era una

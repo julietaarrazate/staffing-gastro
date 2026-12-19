@@ -314,6 +314,14 @@ class Settings(BaseSettings):
     # un servicio PAGO: no se prende sin el «sí» de Julieta y sin tope de gasto
     # en la consola de Anthropic (ADR-0030).
     ai_provider: Literal["gemini", "claude"] = "gemini"
+
+    @field_validator("ai_provider", mode="before")
+    @classmethod
+    def _proveedor_de_ia(cls, valor: object) -> str:
+        """Sólo "claude" bien escrito prende Claude. Vacío, con mayúsculas o
+        mal escrito no tira abajo el arranque: queda Gemini, que es gratis."""
+        return "claude" if str(valor or "").strip().lower() == "claude" else "gemini"
+
     anthropic_api_key: str = ""
     anthropic_model: str = "claude-opus-5-5"
     # Cuánto razona antes de contestar: "low" alcanza para sacar campos de un

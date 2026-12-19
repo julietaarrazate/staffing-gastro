@@ -257,3 +257,10 @@ async def test_el_tope_diario_tambien_frena_a_claude(con_claude, monkeypatch):
     with pytest.raises(GeminiUnavailableError):
         await parse_shift_text("necesito un bachero mañana a las 20")
     assert len(_ClienteFalso.pedidos) == 1
+
+
+def test_un_proveedor_mal_escrito_no_tira_abajo_el_arranque():
+    from app.core.config import Settings
+
+    for valor, esperado in [("", "gemini"), ("Claude ", "claude"), ("cluade", "gemini"), ("GEMINI", "gemini")]:
+        assert Settings(ai_provider=valor).ai_provider == esperado
