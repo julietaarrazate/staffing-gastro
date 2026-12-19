@@ -44,6 +44,7 @@ import DiscoverDeck from "@/components/worker/DiscoverDeck";
 import dynamic from "next/dynamic";
 import type { TourStep } from "@/components/GuidedTour";
 import { useTourPendiente } from "@/lib/use-tour-pendiente";
+import { fechaReal } from "@/lib/fecha-real";
 import { ChevronRightIcon, CloseIcon, SparklesIcon } from "@/components/icons";
 import { EmptyFeedIllustration } from "@/components/illustrations";
 
@@ -104,8 +105,7 @@ interface AssistantSearch {
  * zona del perfil) y este filtro se aplica en el cliente sobre lo cargado. */
 function useAssistantDate(): string | null {
   const searchParams = useSearchParams();
-  const date = searchParams.get("date");
-  return date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null;
+  return fechaReal(searchParams.get("date"));
 }
 
 function useAssistantSearch(): AssistantSearch | null {

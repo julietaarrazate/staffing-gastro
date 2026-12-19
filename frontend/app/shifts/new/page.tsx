@@ -750,6 +750,7 @@ function NewShiftWizard() {
     // El horario se pudo volver inválido después de pasar por «Cuándo» (pasó
     // el tiempo, o se tocó desde otro lado): se vuelve a ese paso.
     if (!horario.valido) {
+      setConfirmando(false);
       go(STEP_CUANDO);
       return;
     }
