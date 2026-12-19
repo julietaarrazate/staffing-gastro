@@ -103,8 +103,12 @@ def test_base_remota_fuera_de_produccion_deja_un_critical(caplog, url, entorno, 
 def test_el_tope_diario_del_asistente_por_cuenta_esta_debajo_del_global():
     from app.modules.assistant.api import routes as asistente
 
-    assert asistente._assistant_query_daily_limit.max_attempts == 10
-    assert asistente._worker_query_daily_limit.max_attempts == 10
+    # 20 por día y por cuenta desde el 2026-12-19 (antes 10): el cupo gratis
+    # del modelo principal pasó a 500 por día y los topes globales subieron.
+    por_cuenta = type(settings).model_fields["assistant_daily_limit_per_account"].default
+    assert por_cuenta == 20
+    assert asistente._assistant_query_daily_limit.max_attempts == por_cuenta
+    assert asistente._worker_query_daily_limit.max_attempts == por_cuenta
     # Los valores de fábrica (la suite pone los topes en 0 para no gastar cupo).
     campos = type(settings).model_fields
     assert asistente._assistant_query_daily_limit.max_attempts < campos["gemini_daily_limit_asistente"].default
