@@ -153,6 +153,36 @@ listados más abajo.
   dentro, intentos de desviarlos) recibe un texto fijo del servidor y no tiene
   efectos; el pedido viaja como dato y los campos de texto libre que devuelve
   el modelo se acotan. Vacío o sólo símbolos no gasta una llamada.
+- **El asistente interpreta pedidos incompletos** (2026-12-19): «a las 6» dicho a la mañana es
+  18:00, el fin sale de la duración, un turno nunca queda en el pasado
+  (`core/gemini_horarios.py`, en código). La hora sólo se corrige si el modelo
+  declaró que era ambigua; ahí se resuelve con la hora de reloj y la hora
+  actual (la próxima lectura que no pasó; antes de las 7, siempre la de la
+  tarde), sin depender del día que eligió el modelo. Fechas fuera de [ayer,
+  hoy + 366 días] se descartan. `parse-text` y `/assistant/query` devuelven
+  `assumptions` (qué se dedujo, en frases fijas) y `missing`; en un evento,
+  cada rol trae su horario, pago y faltantes. Intent `repetir_turno`: borrador
+  con los datos de un turno propio (nunca uno cancelado ni un borrador) y la
+  fecha nueva, sin publicar. El trabajador puede buscar por día («estoy libre
+  el sábado» → `date`; el Inicio filtra por esa fecha en el teléfono, sobre lo
+  ya cargado) y por la zona donde dice estar. Para medirlo con pedidos reales:
+  `backend/scripts/eval_asistente.py` (a mano, gasta cupo).
+- **Chequeo previo y doble confirmación** (2026-12-19): lo que carga el
+  asistente (turno, turno repetido o evento) cae en «Revisá lo que cargó el
+  asistente»: cada dato con su «Editar», «Lo que supuse» y «Falta completar».
+  No se publica sin «Está todo bien» (que no se puede marcar mientras falte
+  algo, y se desmarca si cambia un dato) y sin la confirmación final con el
+  resumen en una línea. En «Publicar turno» también vale para «Describilo y lo
+  completamos», y sobrevive a una recarga. Un turno o evento cargado a mano se
+  publica como siempre.
+- **Evento con horario propio por puesto** (2026-12-19): cada puesto puede
+  llevar su inicio y fin («Otro horario para este puesto»); sin eso usa el
+  del evento. `POST /shifts/events` valida todos los horarios antes de crear
+  el primer puesto.
+- **«Te quedan N consultas hoy»** (2026-12-19): los dos asistentes muestran
+  cuántas consultas le quedan a la cuenta (tope diario por cuenta, sin
+  cambios: 60); en cero el campo se apaga hasta el día siguiente.
+  `GET /assistant/quota` y `/assistant/worker-quota` lo leen sin gastar.
 - **El chat de un turno es sólo para coordinar ese turno** (2026-12-18/19):
   mensajes de hasta 500 caracteres, sin links, sin teléfonos ni contactos
   hasta que el turno esté confirmado, y sin cierto contenido (insultos graves,

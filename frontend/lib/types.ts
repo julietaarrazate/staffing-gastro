@@ -246,6 +246,15 @@ export interface ParsedShiftDraft {
   /** Qué campos obligatorios no alcanzó a definir el texto, ya en palabras
    *  ("a qué hora termina"). Lo calcula el backend en código, no la IA. */
   missing?: string[];
+  /** Qué DEDUJO la interpretación y el texto no decía tal cual ("Entendí
+   *  18:00 (dijiste "a las 6")", "Calculé el fin: 01:00 del día siguiente (6
+   *  horas)"). Frases fijas armadas por el backend, para el chequeo previo. */
+  assumptions?: string[];
+  /** Sólo cuando lo manda el asistente general (`/assistant`): una línea de
+   *  contexto para el chequeo previo («Armé un borrador igual a tu turno
+   *  de…», en `repetir_turno`) y de qué turno propio salió. */
+  aviso?: string | null;
+  repeated_from_shift_id?: string | null;
 }
 
 /** Un rol dentro de un evento (`crear_evento`) — mismo par que una fila del
@@ -254,6 +263,14 @@ export interface ParsedShiftDraft {
 export interface AssistantEventRole {
   position: WorkerSkill;
   quantity: number;
+  /** Desde 2026-12-19 cada rol trae su horario y su pago ya resueltos (los
+   *  del evento si el pedido los dio una sola vez, o los propios si dijo
+   *  otros), qué le falta y qué se dedujo. */
+  start_at?: string | null;
+  end_at?: string | null;
+  pay_amount?: string | null;
+  missing?: string[];
+  assumptions?: string[];
 }
 
 /** Respuesta de `POST /assistant/query` (asistente general del panel del
@@ -268,10 +285,18 @@ export interface AssistantQueryResponse {
     | "buscar_candidatos"
     | "ver_postulantes"
     | "consultar_verificacion"
+    | "repetir_turno"
     | "desconocido"
     | "fuera_de_tema";
   message: string | null;
-  // `crear_turno`
+  /** Cuántas consultas le quedan hoy a la cuenta, ya descontada esta. */
+  remaining_today?: number | null;
+  /** `crear_turno`, `crear_evento` y `repetir_turno`: qué falta definir y qué
+   *  dedujo el asistente, para el chequeo previo (ver `ParsedShiftDraft`). */
+  missing?: string[] | null;
+  assumptions?: string[] | null;
+  // `crear_turno` y `repetir_turno` (borrador con los datos del turno
+  // original y la fecha nueva; nunca se publica solo)
   position: WorkerSkill | null;
   start_at: string | null;
   end_at: string | null;
@@ -291,6 +316,8 @@ export interface AssistantQueryResponse {
   search_position: WorkerSkill | null;
   // `ver_postulantes`
   matched_shift_id: string | null;
+  // `repetir_turno`: de qué turno propio salió el borrador
+  repeated_from_shift_id?: string | null;
   // `consultar_verificacion`
   verification_full_name: string | null;
   verification_verified: boolean | null;
@@ -306,10 +333,21 @@ export interface AssistantQueryResponse {
 export interface WorkerAssistantQueryResponse {
   intent: "buscar_turnos" | "desconocido" | "fuera_de_tema";
   message: string | null;
+  /** Cuántas consultas le quedan hoy a la cuenta, ya descontada esta. */
+  remaining_today?: number | null;
   positions: WorkerSkill[] | null;
   zone_name: string | null;
   radius_km: number | null;
-  date_filter: "hoy" | "todos" | null;
+  /** "fecha": un día puntual ("estoy libre el sábado"), que viene en `date`. */
+  date_filter: "hoy" | "fecha" | "todos" | null;
+  /** Día pedido (YYYY-MM-DD), calculado por el backend. Con "hoy" también viene. */
+  date?: string | null;
+}
+
+/** `GET /assistant/quota` y `/assistant/worker-quota`: sólo leen. */
+export interface AssistantQuota {
+  remaining_today: number;
+  daily_limit: number;
 }
 
 /** Resultado de `POST /shifts/events`: `requested` vs. `shifts.length` —

@@ -140,6 +140,11 @@ export function isTodayInArgentina(iso: string, now: Date = new Date()): boolean
   return fmt.format(new Date(iso)) === fmt.format(now);
 }
 
+/** El día de calendario en Argentina de un instante, como `YYYY-MM-DD`. */
+export function argentinaDateOf(iso: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: AR_TIMEZONE }).format(new Date(iso));
+}
+
 /**
  * "hace 2 min" / "hace 1 h 10" / "recién". Antes vivía duplicada como
  * `agoLabel` sólo en `EnRouteMap.tsx` ("va en camino"); ahora la usa también
