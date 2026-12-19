@@ -189,6 +189,15 @@ class Settings(BaseSettings):
     email_daily_limit_urgente: int = 95
     email_daily_limit_importante: int = 75
     email_daily_limit_resto: int = 50
+    # Lo último de la fila: los recordatorios de «te falta confirmar el
+    # email» (a los 3 y a los 7 días). Salen sólo mientras el día va holgado.
+    # Nunca pasa por encima de `resto`; con `resto` en 0 tampoco tiene tope.
+    email_daily_limit_recordatorio: int = 30
+    # Cuántos mails de seguimiento de la confirmación (reintentos de la
+    # confirmación inicial más recordatorios) salen como mucho en la pasada
+    # diaria (`identity/infrastructure/confirmation_followup_job.py`), para
+    # no gastar el cupo del día de un saque.
+    email_confirmation_followups_per_run: int = 20
 
     # URL pública del frontend, usada para armar links de emails
     # transaccionales (p. ej. `{frontend_url}/restablecer?token=...`). Desde el

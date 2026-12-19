@@ -13,6 +13,7 @@
     "body": {
       "created_at": "2026-11-01T12:00:00+00:00",
       "email": "contrato_adm@staffya.com",
+      "email_confirmation_required": false,
       "full_name": "Admin Prueba",
       "id": "user-admin-1",
       "is_verified": false,
@@ -27,6 +28,7 @@
     "body": {
       "created_at": "2026-11-01T12:00:00+00:00",
       "email": "contrato_adm@staffya.com",
+      "email_confirmation_required": false,
       "full_name": "Admin Prueba",
       "id": "user-admin-1",
       "is_verified": false,
@@ -41,6 +43,7 @@
     "body": {
       "created_at": "2026-11-01T12:00:00+00:00",
       "email": "contrato_emp@staffya.com",
+      "email_confirmation_required": false,
       "full_name": "Comercio Prueba",
       "id": "user-employer-1",
       "is_verified": false,
@@ -55,6 +58,7 @@
     "body": {
       "created_at": "2026-11-01T12:00:00+00:00",
       "email": "contrato_w1@staffya.com",
+      "email_confirmation_required": false,
       "full_name": "Trabajador Uno",
       "id": "user-worker-1",
       "is_verified": false,
@@ -71,6 +75,7 @@
       "user": {
         "created_at": "2026-11-01T12:00:00+00:00",
         "email": "contrato_w1@staffya.com",
+        "email_confirmation_required": false,
         "full_name": "Trabajador Uno",
         "id": "user-worker-1",
         "is_verified": false,
@@ -121,18 +126,18 @@
         "created_at": "2026-11-01T12:00:00+00:00",
         "id": "notification-3",
         "link": "/turno/shift-1",
-        "message": "Bar Palermo está buscando Mozo/a. Entrá y postulate antes de que lo tomen.",
+        "message": "Bar Palermo paga $70.000 por 7 horas. Si te sirve, postulate.",
         "read": false,
-        "title": "Turno de Mozo/a cerca tuyo",
+        "title": "Mozo/a el martes 22/12 a las 17:00, cerca tuyo",
         "type": "new_shift_nearby"
       },
       {
         "created_at": "2026-11-01T12:00:00+00:00",
         "id": "notification-4",
         "link": null,
-        "message": "Te asignaron el turno \"Mozo/a\". Confirmá tu asistencia.",
+        "message": "Bar Palermo te eligió para el martes 22/12 a las 17:00. Falta que digas «¡oído!»: confirmá que vas.",
         "read": false,
-        "title": "Te asignaron un turno",
+        "title": "Te eligieron para Mozo/a",
         "type": "shift_assigned"
       }
     ],
@@ -385,6 +390,7 @@
       "user": {
         "created_at": "2026-11-01T12:00:00+00:00",
         "email": "contrato_emp@staffya.com",
+        "email_confirmation_required": false,
         "full_name": "Comercio Prueba",
         "id": "user-employer-1",
         "is_verified": false,
@@ -748,6 +754,7 @@
       "user": {
         "created_at": "2026-11-01T12:00:00+00:00",
         "email": "contrato_emp@staffya.com",
+        "email_confirmation_required": false,
         "full_name": "Comercio Prueba",
         "id": "user-employer-1",
         "is_verified": false,

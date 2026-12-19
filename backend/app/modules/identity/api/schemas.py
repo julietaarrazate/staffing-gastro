@@ -215,6 +215,11 @@ class UserResponse(BaseModel):
     role: UserRole
     status: UserStatus
     is_verified: bool
+    # El email está sin confirmar Y el mail de confirmación le salió alguna
+    # vez: hasta que confirme no puede publicar ni postularse (el servidor
+    # responde 403 `email_not_confirmed`). Con `is_verified` en falso y esto
+    # en falso, el mail todavía no le pudo salir y no se la frena.
+    email_confirmation_required: bool = False
     created_at: datetime | None = None
 
 

@@ -24,10 +24,11 @@ class NullEmailSender(EmailSender):
         html: str,
         *,
         priority: EmailPriority = EmailPriority.RESTO,
-    ) -> None:
+    ) -> bool:
         logger.info(
             "NullEmailSender: RESEND_API_KEY no configurada, no se envía email "
             "(to=%s, subject=%r)",
             mask_email(to),
             subject,
         )
+        return False

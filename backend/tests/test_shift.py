@@ -17,7 +17,7 @@ from app.modules.shift.application.services import NOT_COVERED_GRACE_NORMAL, Shi
 from app.modules.verification.domain.entities import Claim
 from app.modules.verification.domain.value_objects import ClaimStatus, ClaimType
 from app.modules.verification.infrastructure.repositories import SqlAlchemyClaimRepository
-from tests.conftest import auth_headers, login, register_user
+from tests.conftest import auth_headers, confirm_email, login, register_user
 from tests.conftest import count_queries as _count_queries
 
 pytestmark = pytest.mark.asyncio
@@ -1087,11 +1087,13 @@ async def test_public_shift_not_covered_is_no_longer_available(
 
 
 async def test_assign_worker_sends_acceptance_email(
-    client: AsyncClient, fake_email_sender: FakeEmailSender
+    client: AsyncClient, fake_email_sender: FakeEmailSender, session_factory
 ):
     """Al aceptar (asignar) un trabajador, se le manda un email best-effort
     avisándole (además de la notificación in-app existente)."""
     employer_headers = await _employer_with_company(client, "emp_email@staffya.com")
+    # El mail de confirmación le salió: para publicar tiene que confirmar.
+    await confirm_email(session_factory, "emp_email@staffya.com")
     created = await client.post(
         "/api/v1/shifts", headers=employer_headers, json=_shift_payload()
     )

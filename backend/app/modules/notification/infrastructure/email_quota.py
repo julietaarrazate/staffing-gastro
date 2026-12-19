@@ -57,7 +57,17 @@ class EmailDailyQuota:
         self._sessions = session_factory
 
     def limit_for(self, priority: EmailPriority) -> int:
-        return int(getattr(self._settings, f"email_daily_limit_{priority.value}"))
+        limit = int(getattr(self._settings, f"email_daily_limit_{priority.value}"))
+        if priority is EmailPriority.RECORDATORIO:
+            # Lo último de la fila nunca pasa por encima de «resto», aunque
+            # su tope propio esté apagado (0) o mal puesto. Y con «resto»
+            # sin tope (plan pago) tampoco lo tiene: los tres topes de
+            # siempre en 0 siguen queriendo decir «sin cuenta».
+            resto = self.limit_for(EmailPriority.RESTO)
+            if resto <= 0 or limit <= 0:
+                return resto
+            return min(limit, resto)
+        return limit
 
     @property
     def enabled(self) -> bool:

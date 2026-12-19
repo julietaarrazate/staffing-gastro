@@ -30,8 +30,10 @@ class BackgroundEmailSender(EmailSender):
         html: str,
         *,
         priority: EmailPriority = EmailPriority.RESTO,
-    ) -> None:
+    ) -> bool:
         spawn_push_task(self._deliver(to, subject, html, priority))
+        # Todavía no salió: quien llama no puede darlo por enviado.
+        return False
 
     async def _deliver(
         self, to: str, subject: str, html: str, priority: EmailPriority

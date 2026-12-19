@@ -299,6 +299,22 @@ def current_totp(secret: str, steps_ahead: int = 0) -> str:
     return totp_code(secret, time_step(datetime.now(timezone.utc)) + steps_ahead)
 
 
+async def confirm_email(session_factory, email: str) -> None:
+    """Deja el email de la cuenta confirmado, como si hubiera tocado el
+    enlace del mail. Para las pruebas que usan un proveedor de mails de
+    mentira y después publican o se postulan: con el mail de confirmación
+    enviado, esas acciones piden el email confirmado."""
+    from sqlalchemy import update
+
+    from app.modules.identity.infrastructure.models import UserModel
+
+    async with session_factory() as session:
+        await session.execute(
+            update(UserModel).where(UserModel.email == email).values(is_verified=True)
+        )
+        await session.commit()
+
+
 async def promote_to_admin(session_factory, email: str) -> None:
     from app.modules.identity.infrastructure.repositories import SqlAlchemyUserRepository
 

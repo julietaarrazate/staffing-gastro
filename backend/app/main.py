@@ -45,6 +45,9 @@ from app.modules.notification.api.routes import push_router
 from app.modules.notification.api.routes import router as notification_router
 from app.core.gemini import set_gemini_threshold_listener
 from app.modules.notification.infrastructure.device_sweep_job import run_device_sweep
+from app.modules.identity.infrastructure.confirmation_followup_job import (
+    run_confirmation_follow_ups,
+)
 from app.modules.notification.infrastructure.quota_watch import run_quota_watch
 from app.modules.notification.infrastructure.push_tasks import shutdown_pending_pushes
 from app.modules.review.api.routes import router as review_router
@@ -98,7 +101,14 @@ async def lifespan(_: FastAPI):
     # diario, para que el aviso de cupo (ADR-0030) no espere la pasada.
     set_gemini_threshold_listener(notify_scheduler)
     scheduler_task = start_scheduler(
-        extra_checks=(run_evidence_file_cleanup, run_identity_queue_digest, run_quota_watch),
+        extra_checks=(
+            run_evidence_file_cleanup,
+            run_identity_queue_digest,
+            run_quota_watch,
+            # Seguimiento de la confirmación del email: reintento de la que
+            # no salió y recordatorios a los 3 y 7 días (una vez por día).
+            run_confirmation_follow_ups,
+        ),
         # Paso de la pasada de retención (una vez por día): los dispositivos
         # push de las cuentas que se quedaron sin sesión por una revocación.
         retention_steps=(run_device_sweep,),

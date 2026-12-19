@@ -22,6 +22,9 @@ class SentEmail:
 @dataclass
 class FakeEmailSender(EmailSender):
     raise_on_send: bool = False
+    # Prioridades que el «cupo» no deja salir: `send` devuelve `False` y el
+    # mail no queda en `sent` (lo que hace el adaptador real sin lugar).
+    blocked: set[EmailPriority] = field(default_factory=set)
     sent: list[SentEmail] = field(default_factory=list)
 
     async def send(
@@ -31,7 +34,10 @@ class FakeEmailSender(EmailSender):
         html: str,
         *,
         priority: EmailPriority = EmailPriority.RESTO,
-    ) -> None:
+    ) -> bool:
         if self.raise_on_send:
             raise RuntimeError("FakeEmailSender: fallo simulado del proveedor")
+        if priority in self.blocked:
+            return False
         self.sent.append(SentEmail(to=to, subject=subject, html=html, priority=priority))
+        return True

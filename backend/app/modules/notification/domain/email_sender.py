@@ -29,11 +29,15 @@ class EmailPriority(str, Enum):
     - `RESTO`: suma pero no frena a nadie (bienvenida, recordatorios, avisos
       del plan). Es el valor por defecto: un mail nuevo que no declara su
       nivel nunca le saca el lugar a uno urgente.
+    - `RECORDATORIO`: lo último de la fila. Insistencias que pueden esperar
+      a mañana sin que nadie pierda nada (recordar que falta confirmar el
+      email). Con el cupo del día justo no salen.
     """
 
     URGENTE = "urgente"
     IMPORTANTE = "importante"
     RESTO = "resto"
+    RECORDATORIO = "recordatorio"
 
 
 class EmailSender(ABC):
@@ -47,7 +51,14 @@ class EmailSender(ABC):
         html: str,
         *,
         priority: EmailPriority = EmailPriority.RESTO,
-    ) -> None:
+    ) -> bool:
         """Envía un email HTML. No debe lanzar en condiciones normales de
         fallo del proveedor (ver contrato de degradación elegante arriba).
-        `priority` decide si sale cuando el cupo del día está por agotarse."""
+        `priority` decide si sale cuando el cupo del día está por agotarse.
+
+        Devuelve `True` sólo si el proveedor aceptó el mail. `False` es «no
+        salió, o no se sabe»: sin lugar en el cupo, el proveedor falló, no
+        hay proveedor configurado, o el envío quedó para después de responder
+        (`BackgroundEmailSender`). Quien necesita saber si a alguien se le
+        pudo mandar algo (la confirmación del email) mira este valor; el
+        resto lo ignora."""

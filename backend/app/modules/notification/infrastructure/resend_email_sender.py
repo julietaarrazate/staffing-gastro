@@ -68,14 +68,15 @@ class ResendEmailSender(EmailSender):
         html: str,
         *,
         priority: EmailPriority = EmailPriority.RESTO,
-    ) -> None:
+    ) -> bool:
         # Degradación elegante: un fallo del proveedor (red, credenciales,
         # rate limit) o de la cuenta diaria se loguea y no se propaga — el
         # envío de email jamás debe romper el flujo de negocio que lo dispara.
         reserva = await self._reserve(priority)
+        delivered = False
         if reserva is None or reserva.allowed:
             try:
-                await self._post(to, subject, html)
+                delivered = await self._post(to, subject, html)
             except Exception:
                 logger.exception(
                     "ResendEmailSender: no se pudo enviar el email (to=%s, subject=%r)",
@@ -89,6 +90,7 @@ class ResendEmailSender(EmailSender):
                 await self._notify_admins(reserva.notice, reserva.sent)
             except Exception:
                 logger.exception("ResendEmailSender: no se pudo avisar a la admin del cupo")
+        return delivered
 
     async def _reserve(self, priority: EmailPriority) -> Reserva | None:
         """Pide lugar en la cuenta del día. `None` si la cuenta falló: sin
@@ -111,7 +113,9 @@ class ResendEmailSender(EmailSender):
                 )
         return reserva
 
-    async def _post(self, to: str, subject: str, html: str) -> None:
+    async def _post(self, to: str, subject: str, html: str) -> bool:
+        """`True` si el proveedor aceptó el mail; `False` si lo rechazó por
+        cupo. Cualquier otro rechazo lanza."""
         async with httpx.AsyncClient(timeout=10.0) as client:
             response = await client.post(
                 _RESEND_API_URL,
@@ -134,8 +138,9 @@ class ResendEmailSender(EmailSender):
                 mask_email(to),
             )
             await self._quota.mark_exhausted()
-            return
+            return False
         response.raise_for_status()
+        return True
 
     async def _notify_admins(self, notice: int, sent: int) -> None:
         """Le avisa a la admin que el cupo del día se está por acabar o se

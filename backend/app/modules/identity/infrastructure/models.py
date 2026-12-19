@@ -40,6 +40,15 @@ class UserModel(Base):
     session_generation: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
     )
+    # Primera vez que salió el mail de confirmación (migración 0073). Nula =
+    # nunca salió o no se sabe: esa cuenta no queda frenada por no confirmar.
+    confirmation_sent_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # Recordatorios de confirmación enviados: 0, 1 (3 días) o 2 (7 días).
+    confirmation_reminders: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

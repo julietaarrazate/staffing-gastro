@@ -95,6 +95,31 @@ class UserRepository(ABC):
         decidir después de que otro pedido pudo cambiarlo."""
 
     @abstractmethod
+    async def mark_confirmation_sent(self, user: User, when: datetime) -> None:
+        """Anota que el mail de confirmación de esta cuenta salió, si todavía
+        no estaba anotado (queda la primera vez). Deja `user` al día."""
+
+    @abstractmethod
+    async def mark_confirmation_reminder(self, user: User, number: int) -> None:
+        """Anota que ya salió el recordatorio `number` (1 = el de los 3 días,
+        2 = el de los 7). Nunca baja la cuenta. Deja `user` al día."""
+
+    @abstractmethod
+    async def list_unconfirmed_never_mailed(self, *, limit: int) -> list[User]:
+        """Cuentas activas de trabajador o comercio con el email sin
+        confirmar y a las que el mail de confirmación nunca les salió (o no
+        se sabe). Las más viejas primero."""
+
+    @abstractmethod
+    async def list_unconfirmed_due_reminder(
+        self, *, number: int, sent_before: datetime, sent_since: datetime | None, limit: int
+    ) -> list[User]:
+        """Cuentas activas de trabajador o comercio con el email sin
+        confirmar, con menos de `number` recordatorios, cuya confirmación
+        salió hasta `sent_before` (y, si viene `sent_since`, después de esa
+        fecha). Las más viejas primero."""
+
+    @abstractmethod
     async def list_all(
         self,
         *,
