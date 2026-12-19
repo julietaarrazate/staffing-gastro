@@ -489,3 +489,30 @@ Google para que Oído aparezca en Maps.
   negra llena de blancos y grises se apaga. Receta y contrastes medidos:
   `docs/design/COLOR_SYSTEM.md` §3.2.
 
+
+## Avisos de cupo: lo que se configura a mano
+
+Regla (ADR-0030, 2026-12-18): todo servicio avisa antes de llegar a su tope. El
+backend ya avisa por mail a `ADMIN_EMAILS` por los mails, Gemini, Cloudinary y
+el espacio de Neon. Esto otro se hace una vez, en el panel de cada servicio:
+
+1. **Neon, horas de cómputo.** En Neon: Account settings → API keys → crear
+   una clave. En Render: servicio `staffya-backend` → Environment → cargar
+   `NEON_API_KEY` con esa clave. Sin ella el backend no puede leer las horas
+   del mes y sólo avisa por el espacio. Es lo más importante de esta lista: si
+   las horas se agotan, la base se suspende hasta el mes siguiente.
+2. **Cloudflare (el único que cobra el excedente).** En el panel: Notifications
+   → Add → «Usage Based Billing», con un monto bajo (por ejemplo USD 1 por
+   encima del plan) y el mail de la admin. Si el panel ofrece un aviso de uso
+   de Workers por cantidad de pedidos, sumarlo también.
+3. **GitHub Actions.** Settings de la cuenta → Billing and licensing → Budgets
+   and alerts: el presupuesto de Actions ya está en USD 0 con bloqueo; tildar
+   los avisos por mail al 75 % y al 90 % de los minutos incluidos.
+4. **Sentry.** Settings → Subscription → Notifications: confirmar que el aviso
+   por mail de cupo de errores esté prendido. El presupuesto pay-as-you-go
+   sigue en USD 0.
+5. **Render.** Hasta el 2026-12-31 (plan Free): mirar una vez por semana en
+   Billing las horas gratis usadas del mes. Con Starter el precio es fijo.
+
+Los nombres de los menús pueden haber cambiado; lo que importa es que cada
+panel quede con un aviso por mail antes del tope.

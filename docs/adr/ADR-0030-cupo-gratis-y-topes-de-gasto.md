@@ -54,7 +54,7 @@ tabla van las notas de Render.
 | Cloudinary | DNI, selfies y CV | Free (verificado el 2026-12-17: sin tarjeta ni datos de facturación; 0,8 % del cupo del mes usado) | El plan gratis corta las subidas | Los documentos se borran tras decidir (ADR-0021) | — |
 | Resend | Mails | Gratis (verificado el 2026-12-18 con las herramientas de la sesión: 100 mails por día, día UTC, y 3.000 por mes; 1 dominio) | Rechaza envíos sin avisar; no cobra | **Tope propio por día y por prioridad** (`EMAIL_DAILY_LIMIT_*`: 50 para lo que no frena a nadie, 75 para lo que la persona espera, 95 para recuperar la contraseña), con la cuenta en la base y aviso por mail a la admin al empezar a recortar y al agotarse (`notification/infrastructure/email_quota.py`) | Con más de unas 75 altas por mail en un día, el mail de confirmación no sale hasta el día siguiente: ahí se decide el plan pago |
 | Sentry | Errores y el monitor de `/health/db` | Developer, gratis (verificado el 2026-12-17: presupuesto pay-as-you-go en USD 0, sin medio de pago). Incluye 1 monitor de uptime, ya en uso | Descarta eventos | Muestreo de trazas 0,1; pay-as-you-go en USD 0 | **Cuidado:** la pantalla de cambio de plan trae precargado un tope extra de USD 300 por mes; no confirmarla sin bajarlo a 0 |
-| Cloudflare | Frontend (Worker `oido-frontend`, desde el 2026-10-19), DNS, límite de intentos, Turnstile, webhook de pagos (ADR-0018) | **A verificar:** esta fila decía «Gratis», pero [DEPLOY.md](../reference/DEPLOY.md) dice que el frontend corre en Workers Paid (USD 5/mes). No se miró el 2026-12-17 | Los Workers gratis devuelven error y no cobran; Workers Paid cobra el uso por encima de lo incluido | — | A verificar el plan del Worker y, si es pago, anotar acá el «sí» y el tope |
+| Cloudflare | Frontend (Worker `oido-frontend`, desde el 2026-10-19), DNS, límite de intentos, Turnstile, webhook de pagos (ADR-0018) | **Workers Paid, unos USD 5/mes** (confirmado por quien lleva la cuenta el 2026-12-18; el plan no se pudo mirar desde la sesión) | **Es el único servicio que cobra el excedente:** pasado lo incluido en el plan, factura el uso de más | — | Alerta de uso y de facturación en el panel de Cloudflare ([pasos](../reference/PENDIENTE_OPERATIVO.md#avisos-de-cupo-lo-que-se-configura-a-mano)) |
 | Google Sign-In | Ingreso con Google | Gratis | — | — | — |
 | CARTO (mapas) | Estilo y mosaicos del mapa | Gratis, sin clave (ADR-0001) | — | — | **A verificar las condiciones de uso comercial** de los basemaps |
 | OpenStreetMap (Overpass) | Comercios a captar | Gratis, uso razonable | Rechaza pedidos | Copia semanal, no en vivo (ADR-0029) | — |
@@ -86,6 +86,23 @@ tabla van las notas de Render.
   ejemplo, las respuestas automáticas de Zernio si un video se vuelve viral).
   Es el costo aceptado: preferimos que se frene a recibir un cargo. Cuando
   pase, se decide con Julieta si conviene pagar ese mes.
-- Pendiente de código (no urgente): una vista en `/admin/metricas` con el
-  consumo de cada tope propio (hoy, el de Gemini) para ver de antemano si
-  algo se acerca al límite.
+- **Aviso antes del tope (2026-12-18).** Todo servicio tiene que avisar
+  cuando se acerca a su cupo, para decidir con tiempo si se sube de plan y no
+  enterarse cuando ya se cortó. El backend le manda un mail a la admin
+  (`ADMIN_EMAILS`) al pasar el 80 % y otro al pasar el 95 %
+  (`QUOTA_ALERT_PERCENT`, `QUOTA_ALERT_PERCENT_CRITICAL`), una vez por
+  servicio y por período
+  (`backend/app/modules/notification/infrastructure/quota_watch.py`):
+
+  | Servicio | Quién avisa | Qué mira |
+  |---|---|---|
+  | Resend | El backend (`email_quota.py`) | Mails del día contra el tope propio |
+  | Gemini | El backend | Llamadas del día de cada función contra su tope propio. La cuenta vive en memoria: tras un reinicio puede avisar tarde |
+  | Cloudinary | El backend | Porcentaje de créditos del mes, de su API de uso |
+  | Neon, espacio | El backend | Tamaño de la base contra `NEON_STORAGE_LIMIT_MB` (1024) |
+  | Neon, cómputo | El backend, **sólo con `NEON_API_KEY` cargada en Render** | Horas de cómputo del mes contra `NEON_COMPUTE_LIMIT_CU_HOURS` (100) |
+  | Cloudflare, GitHub Actions, Sentry | El panel de cada uno, a mano | [Pasos](../reference/PENDIENTE_OPERATIVO.md#avisos-de-cupo-lo-que-se-configura-a-mano) |
+  | Render | Nadie: en Free se mira a mano hasta el 2026-12-31; Starter es de precio fijo | — |
+
+  El mail diario de la cola de identidad suma una línea con el último uso
+  leído. Sigue pendiente, no urgente, una vista en `/admin/metricas`.
