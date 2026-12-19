@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  antesDeEnviar,
   fraccionGrabada,
   propiedadesPermitidas,
   sanearDireccion,
@@ -97,7 +96,13 @@ describe("propiedadesPermitidas (los eventos del embudo)", () => {
 });
 
 describe("antesDeEnviar (el filtro de todo lo que sale)", () => {
-  beforeEach(() => {
+  // jsdom corre en `localhost`, que no es producción: se suma para probar.
+  // El módulo de arriba se importó sin la variable, así que se vuelve a pedir.
+  let antesDeEnviar: typeof import("./analitica").antesDeEnviar;
+  beforeEach(async () => {
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_HOSTS", "localhost");
+    ({ antesDeEnviar } = await import("./analitica"));
     window.sessionStorage.clear();
     window.history.replaceState(null, "", "/feed");
   });
@@ -188,6 +193,15 @@ describe("antesDeEnviar (el filtro de todo lo que sale)", () => {
     expect(antesDeEnviar({ event: "postulacion_enviada", properties: {} })).toBeNull();
   });
 
+  it("fuera de los dominios permitidos no sale nada", async () => {
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_HOSTS", "");
+    const a = await import("./analitica");
+    expect(a.antesDeEnviar({ event: "$pageview", properties: {} })).toBeNull();
+    expect(a.antesDeEnviar({ event: "$snapshot", properties: {} })).toBeNull();
+    vi.unstubAllEnvs();
+  });
+
   it("de un pedido de red deja la dirección saneada", () => {
     expect(
       sanearPedidoDeRed({ name: `https://api.oido.com.ar/api/v1/users/${ID}?email=ana@mail.com` })
@@ -226,8 +240,9 @@ describe("a quién se mide, con qué se la identifica y los topes", () => {
     vi.unstubAllGlobals();
   });
 
-  async function modulo(clave = "phc_prueba", fraccion?: string) {
+  async function modulo(clave = "phc_prueba", fraccion?: string, hosts = "localhost") {
     vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", clave);
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_HOSTS", hosts);
     if (fraccion !== undefined) vi.stubEnv("NEXT_PUBLIC_POSTHOG_RECORDING_SAMPLE", fraccion);
     return import("./analitica");
   }
@@ -304,6 +319,30 @@ describe("a quién se mide, con qué se la identifica y los topes", () => {
     expect(posthog.register).toHaveBeenLastCalledWith({ rol: "sin_sesion" });
     a.fijarAudiencia("medible", { id: "otra-cuenta", rol: "employer" });
     expect(posthog.identify).toHaveBeenLastCalledWith("otra-cuenta", { rol: "employer" });
+  });
+
+  it("con clave pero fuera de producción (una vista previa) no carga ni manda nada", async () => {
+    // `localhost` hace de `oido-frontend-pr-123.algo.workers.dev`: no está en la lista.
+    const a = await modulo("phc_prueba", undefined, "");
+    expect(a.hostPermitido()).toBe(false);
+    expect(a.analiticaActiva()).toBe(false);
+    a.fijarAudiencia("medible", { id: ID, rol: "worker" });
+    a.medir("postulacion_enviada");
+    await cargarPaquete();
+    expect(posthog.init).not.toHaveBeenCalled();
+    expect(grabadorCargado).not.toHaveBeenCalled();
+    expect(posthog.capture).not.toHaveBeenCalled();
+  });
+
+  it("los dominios permitidos son los de producción más los de la variable", async () => {
+    const a = await modulo();
+    expect(a.hostsPermitidos(undefined)).toEqual(["oido.com.ar", "www.oido.com.ar"]);
+    expect(a.hostsPermitidos(" Localhost , 127.0.0.1,")).toEqual([
+      "oido.com.ar",
+      "www.oido.com.ar",
+      "localhost",
+      "127.0.0.1",
+    ]);
   });
 
   it("a la admin no se le carga nada", async () => {

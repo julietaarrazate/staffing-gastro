@@ -1,6 +1,7 @@
 # ADR-0044 — PostHog: medición de uso y grabación de sesiones
 
-**Estado:** aceptado e implementado; **apagado hasta que se cargue la clave**
+**Estado:** aceptado e implementado; la clave ya está en Cloudflare, así que
+**se prende con el build de producción del merge**, sólo en `oido.com.ar`
 · **Fecha:** 2026-12-19 · **Pedido:** Julieta · Se apoya en el
 [ADR-0030](./ADR-0030-cupo-gratis-y-topes-de-gasto.md) (cupo gratis y topes).
 
@@ -103,6 +104,19 @@ listados y fichas, direcciones de los turnos, montos, y el nombre propio en
 la pantalla (con ids internos). Es lo que hace útil a la grabación y es la
 razón de la condición de arriba.
 
+### Sólo en producción
+
+La clave es una variable de compilación, y las vistas previas de cada PR
+(subdominios `*.workers.dev`) se compilan con la misma. Para que una vista
+previa no mande nada, `lib/analitica.ts` mira el dominio de la página: se mide
+y se graba **sólo en `oido.com.ar` y `www.oido.com.ar`**
+(`HOSTS_DE_PRODUCCION`). En cualquier otro dominio no se carga el paquete ni
+sale ningún pedido, aunque haya clave. `NEXT_PUBLIC_POSTHOG_HOSTS` (opcional,
+lista separada por comas, sin puerto) suma dominios; la usan las pruebas E2E
+para permitir `localhost`. En producción no se carga. Es además el segundo
+candado del dominio autorizado en el panel de PostHog (`https://oido.com.ar`,
+que no acepta comodines).
+
 ### `localStorage`, sin cookies
 
 `persistence: "localStorage"`. PostHog guarda ahí el identificador del
@@ -134,11 +148,17 @@ también ese pedido) sino `advanced_disable_feature_flags`.
 
 ### Gasto: plan gratis, sin tarjeta, topes propios
 
-- **Sin tarjeta** cargada en PostHog y, si el panel los ofrece, límites de
-  gasto por producto en USD 0: sin medio de pago no hay de dónde cobrar.
+- **Plan gratis, sin tarjeta** (confirmado en el panel el 2026-12-19). En ese
+  plan los límites de gasto no se editan: cada producto se corta solo al
+  llegar a su tope gratis, así que no hay de dónde cobrar.
 - **El cupo gratis** de eventos y de grabaciones por mes: **confirmar en la
   página de precios** de PostHog y anotarlo en la fila del ADR-0030 (desde la
   sesión que escribió esto no se pudo consultar).
+- **Cómo quedó el proyecto en el panel** (2026-12-19): región UE; replay
+  activado con inputs enmascarados, 100 % de las sesiones, duración mínima de
+  2 s, red sin cuerpos ni cabeceras; autocapture y heatmaps activados; IP
+  descartada; dominio autorizado `https://oido.com.ar`; retención de las
+  grabaciones de 30 días; encuestas y captura de errores apagadas.
 - **Topes propios** (regla del ADR-0030):
   - `TOPE_EVENTOS` = 1000 eventos por sesión de navegador (la pestaña, aunque
     recargue). Pasado el tope no sale ningún evento más.
@@ -155,6 +175,9 @@ también ese pedido) sino `advanced_disable_feature_flags`.
 
 - **Flag por ausencia.** Sin `NEXT_PUBLIC_POSTHOG_KEY` en la compilación no se
   carga el paquete ni sale ningún pedido. Es variable de build: se inlinea.
+  Y fuera de los dominios de producción tampoco, aunque haya clave.
+- **La clave no va en el repositorio** (aunque sea pública): vive sólo en las
+  *Build variables* de Cloudflare.
 - **Prender:** cargar la variable en las *Build variables* de Cloudflare y
   volver a publicar.
 - **Apagar:** borrar la variable y volver a publicar.
@@ -201,10 +224,13 @@ un web worker armado desde un `blob:`; `worker-src 'self' blob:` y `blob:` en
 
 - `frontend/lib/analitica.test.ts`: saneo de rutas y direcciones, el filtro de
   salida (eventos, clics, mapa de calor, grabación, admin), identificación
-  sólo con id y rol, `reset` al cerrar sesión, exclusión de la admin, topes y
-  fracción de grabación.
+  sólo con id y rol, `reset` al cerrar sesión, exclusión de la admin, topes,
+  fracción de grabación y que fuera de los dominios permitidos no se carga
+  ni se manda nada.
 - `frontend/e2e/analitica.spec.ts`: sin clave no sale nada ni se carga el
-  código (corre siempre). Con un build con clave, a mano: se mide y se graba
+  código (corre siempre). Con un build con clave y
+  `NEXT_PUBLIC_POSTHOG_HOSTS=localhost`, a mano: desde `127.0.0.1` (que hace
+  de vista previa) no sale nada; se mide y se graba
   una sesión con el chat tapado, el `identify` lleva sólo id y rol, ningún
   envío contiene el mail ni el nombre de la cuenta, una dirección con token
   sale saneada, a la admin no se le carga nada, no hay errores de CSP ni

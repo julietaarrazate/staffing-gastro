@@ -7,6 +7,9 @@
  * Reglas que este archivo hace cumplir:
  *
  * - Sin `NEXT_PUBLIC_POSTHOG_KEY` no se carga nada, ni el paquete.
+ * - Sólo en producción (`oido.com.ar` y `www.oido.com.ar`): las vistas previas
+ *   de cada PR se compilan con la misma clave, y en cualquier otro dominio no
+ *   se carga ni se manda nada (`hostPermitido`).
  * - PostHog y su grabador van empaquetados con la app, en un pedazo aparte
  *   que se baja con la página ociosa: no se carga código desde los servidores
  *   de PostHog.
@@ -31,6 +34,29 @@ const CLAVE = process.env.NEXT_PUBLIC_POSTHOG_KEY ?? "";
 /** Servidores de PostHog en la Unión Europea, salvo que se indique otro. */
 export const HOST_POR_DEFECTO = "https://eu.i.posthog.com";
 const HOST = process.env.NEXT_PUBLIC_POSTHOG_HOST || HOST_POR_DEFECTO;
+
+/** Los dominios de producción: los únicos donde se mide y se graba. */
+export const HOSTS_DE_PRODUCCION: readonly string[] = ["oido.com.ar", "www.oido.com.ar"];
+
+/**
+ * Los dominios donde se mide: los de producción más los de
+ * `NEXT_PUBLIC_POSTHOG_HOSTS` (lista separada por comas, sin puerto; la usan
+ * las pruebas para permitir `localhost`). En cualquier otro —las vistas
+ * previas de `*.workers.dev`, que se compilan con la misma clave— nada.
+ */
+export function hostsPermitidos(extra: string | undefined): string[] {
+  const sumados = (extra ?? "")
+    .split(",")
+    .map((h) => h.trim().toLowerCase())
+    .filter(Boolean);
+  return [...HOSTS_DE_PRODUCCION, ...sumados];
+}
+const HOSTS = hostsPermitidos(process.env.NEXT_PUBLIC_POSTHOG_HOSTS);
+
+/** ¿Esta página está en un dominio donde se mide? */
+export function hostPermitido(): boolean {
+  return typeof window !== "undefined" && HOSTS.includes(window.location.hostname.toLowerCase());
+}
 
 /**
  * Máximo de eventos por sesión de navegador (la pestaña, aunque recargue): un
@@ -197,9 +223,9 @@ let esperandoMinimo = false;
 let pendientes: Pendiente[] = [];
 const yaMedidos = new Set<string>();
 
-/** ¿Hay clave? Sin clave la medición no existe. */
+/** ¿Hay clave y el dominio es de los permitidos? Si no, la medición no existe. */
 export function analiticaActiva(): boolean {
-  return CLAVE !== "";
+  return CLAVE !== "" && hostPermitido();
 }
 
 /** El navegador pidió que no lo sigan («Do Not Track»). */
@@ -294,7 +320,7 @@ function rutaActual(): string {
  */
 export function antesDeEnviar<T extends Captura>(captura: T | null): T | null {
   if (!captura) return null;
-  if (audiencia === "excluida") return null;
+  if (audiencia === "excluida" || !hostPermitido()) return null;
   const props = captura.properties ?? {};
   const url = typeof props.$current_url === "string" ? props.$current_url : rutaActual();
   if (esDeAdmin(url) || esDeAdmin(rutaActual())) return null;

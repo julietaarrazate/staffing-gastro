@@ -12,8 +12,12 @@ import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash }
  * Las demás corren sólo si el build se hizo con la clave y Playwright recibe
  * la misma variable:
  *
- *   NEXT_PUBLIC_POSTHOG_KEY=phc_prueba npm run build
+ *   NEXT_PUBLIC_POSTHOG_KEY=phc_prueba NEXT_PUBLIC_POSTHOG_HOSTS=localhost npm run build
  *   NEXT_PUBLIC_POSTHOG_KEY=phc_prueba npx playwright test e2e/analitica.spec.ts
+ *
+ * `NEXT_PUBLIC_POSTHOG_HOSTS=localhost` hace falta porque la medición sólo
+ * corre en los dominios de producción: `localhost` se suma para probar, y
+ * `127.0.0.1` queda afuera a propósito (hace de vista previa de un PR).
  *
  * No van en la corrida de siempre porque con la clave puesta TODOS los specs
  * intentarían mandar eventos. Ningún pedido llega a PostHog: se interceptan.
@@ -385,6 +389,29 @@ test.describe("con clave", () => {
 
     expect(pedidos).toEqual([]);
     expect(await page.evaluate(() => "__PosthogExtensions__" in window)).toBe(false);
+  });
+
+  test("en un dominio que no es de producción (una vista previa) no sale nada ni se carga el código", async ({
+    page,
+  }) => {
+    const pedidos: string[] = [];
+    page.on("request", (r) => {
+      if (esPosthog(new URL(r.url()))) pedidos.push(r.url());
+    });
+    await interceptarPosthog(page);
+    await sinSesion(page);
+
+    // El mismo build con clave, visto desde un dominio que no está en la lista.
+    await page.goto("http://127.0.0.1:3100/login?next=/feed");
+    await expect(page.getByRole("button", { name: "Ingresar" })).toBeVisible();
+    await page.mouse.move(60, 300);
+    await page.waitForTimeout(7000);
+
+    expect(pedidos).toEqual([]);
+    expect(await page.evaluate(() => "__PosthogExtensions__" in window)).toBe(false);
+    expect(
+      await page.evaluate(() => Object.keys(localStorage).filter((k) => /^ph_|posthog/i.test(k)))
+    ).toEqual([]);
   });
 
   test("PostHog y su grabador viajan en pedazos aparte, que la página no pide al cargar", async ({

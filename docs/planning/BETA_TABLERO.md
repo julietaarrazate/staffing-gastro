@@ -823,9 +823,10 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
   (2026-12-19): el texto va al final, después de la revisión general.
   Condición del [ADR-0044](../adr/ADR-0044-posthog-medicion-y-grabacion.md);
   si no se llega, se apaga borrando `NEXT_PUBLIC_POSTHOG_KEY`.
-- [ ] PostHog configurado y prendido para el grupo de prueba: pasos en
-  [`PENDIENTE_OPERATIVO.md`](../reference/PENDIENTE_OPERATIVO.md) y pedido
-  listo en [`PEDIDOS_CLAUDE_EN_CHROME.md`](../reference/PEDIDOS_CLAUDE_EN_CHROME.md).
+- [ ] PostHog prendido para el grupo de prueba: el proyecto quedó configurado
+  y la clave cargada en Cloudflare el 2026-12-19
+  ([`PENDIENTE_OPERATIVO.md`](../reference/PENDIENTE_OPERATIVO.md)); falta
+  mergear el PR #907 y comprobar que llegan los eventos y la grabación.
 - [ ] Las pruebas de persona de arriba («Pruebas que tiene que hacer una
   persona»).
 - [x] Reconfirmación antes del turno: `RECONFIRMACION_ENABLED=true` en Render

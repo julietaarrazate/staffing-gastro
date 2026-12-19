@@ -189,7 +189,10 @@ Etapas y resultados en
   PostHog) prende la medición de uso y la grabación de sesiones (ADR-0044);
   sin ella no se carga nada. `NEXT_PUBLIC_POSTHOG_HOST` sólo si no es la
   nube de la UE. `NEXT_PUBLIC_POSTHOG_RECORDING_SAMPLE` (de 0 a 1, por
-  defecto 1) es la fracción de sesiones que se graba. Las tres son de
+  defecto 1) es la fracción de sesiones que se graba. Sólo mide en
+  `oido.com.ar` y `www.oido.com.ar`: las vistas previas de cada PR llevan la
+  misma clave y no mandan nada; `NEXT_PUBLIC_POSTHOG_HOSTS` (lista separada
+  por comas) suma dominios y en producción no se carga. Todas son de
   compilación: cambiar una pide volver a publicar.
 - **Para que el login ande ahí**, la dirección tiene que estar en (desde el
   2026-12-18 **no** está en `CORS_ORIGINS`: producción es `oido.com.ar` y el
