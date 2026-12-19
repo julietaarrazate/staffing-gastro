@@ -188,6 +188,14 @@ toda vista previa y el sitemap apuntaban ahí.
    experimental sin deploy propio). Sin esta var, `POST /shifts/parse-text`
    responde 503 (flag por ausencia) y el botón "Completar" muestra un
    error claro en vez de fallar en silencio.
+   **Alternativa preparada y apagada (ADR-0045):** si Gemini deja de servir,
+   los mismos cuatro usos pueden pasar a Claude. Es pago, así que sólo con
+   el «sí» de Julieta: (1) crear la cuenta en la consola de Anthropic y
+   ponerle un tope de gasto mensual; (2) cargar en Render `ANTHROPIC_API_KEY`
+   y `AI_PROVIDER=claude` (opcional `ANTHROPIC_MODEL`, por defecto
+   `claude-opus-5-5`; `claude-haiku-5-5` es la opción barata); (3) correr
+   `backend/scripts/eval_asistente.py` y comparar. Para volver:
+   `AI_PROVIDER=gemini`.
 
 > ✅ **`GUEST_ACCESS_PIN`** (Render, cargada por Julieta el 2026-10-10): el PIN
 > del acceso invitado ("Explorar sin cuenta"). Hasta esa fecha era una

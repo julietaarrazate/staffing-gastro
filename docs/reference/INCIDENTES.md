@@ -52,6 +52,8 @@ Sólo las que existen hoy en el repo:
 - **Asistente de IA:** `GEMINI_API_KEY` vacía deja el asistente sin servicio (503). Hay además un
   tope diario propio por función (`GEMINI_DAILY_LIMIT_*`). **Ojo: en 0 ese tope queda sin
   límite, no apaga.** Para apagar una función sola, ponerle 1; para apagar todo, vaciar la clave.
+  Si Gemini deja de servir, hay una alternativa preparada y apagada (Claude, ADR-0045): es paga
+  y se prende con `AI_PROVIDER=claude` y `ANTHROPIC_API_KEY`, sólo con el «sí» de Julieta.
 - **Cobro con Mercado Pago:** vaciar `MERCADOPAGO_ACCESS_TOKEN` o `MERCADOPAGO_WEBHOOK_SECRET`
   apaga el cobro, **pero también deja de exigir el plan pago: todos los comercios pueden
   publicar gratis** mientras estén vacías. No es un interruptor para usar a la ligera: sólo si

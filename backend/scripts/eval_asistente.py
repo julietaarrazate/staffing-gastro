@@ -236,11 +236,14 @@ def main(argv: list[str] | None = None) -> int:
         for caso in casos:
             print(f"{caso['tipo']:<11}{caso['id']}: {caso['texto']}")
         return 0
-    if not settings.gemini_api_key:
-        print("Falta GEMINI_API_KEY en el entorno: esto llama a Gemini real.")
+    con_claude = settings.ai_provider == "claude"
+    if not gemini.ia_configurada():
+        clave = "ANTHROPIC_API_KEY" if con_claude else "GEMINI_API_KEY"
+        print(f"Falta {clave} en el entorno: esto llama al proveedor real.")
         return 2
     pausa = max(args.pausa, MIN_PAUSA_SEGUNDOS)
-    print(f"{len(casos)} llamadas a Gemini real ({settings.gemini_model}), una cada {pausa:g} s.\n")
+    quien = f"Claude real ({settings.anthropic_model})" if con_claude else f"Gemini real ({settings.gemini_model})"
+    print(f"{len(casos)} llamadas a {quien}, una cada {pausa:g} s.\n")
     return asyncio.run(correr(casos, ahora, pausa))
 
 
