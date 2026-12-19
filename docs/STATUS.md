@@ -28,7 +28,6 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- Landing «Pase», plano de los dos lados como mapa real con cámara (`frontend/components/landing/pase/Plano.tsx`, `Camino.tsx`, `Turnos.tsx`): **prueba para mirar, no se mergea sin decisión**. Sesión del 2026-12-19 (falta anotar si Abril o Julieta), PR #901 (borrador).
 - Ubicación del momento: con «Disponible ahora», Inicio, Mapa y Buscar miden desde donde está la persona (backend `shift/api/dependencies.py`, `worker`; frontend `app/feed`, `app/map`, `app/buscar`, `LocationBar`; `/privacidad`; ADR-0043). Quien retomó la revisión el 2026-12-18 (falta anotar si Abril o Julieta), PR #902.
 
 ---

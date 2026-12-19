@@ -1,4 +1,4 @@
-# Landing: el plano de los dos lados pasa a ser un mapa real con cámara (prueba, sin mergear)
+# Landing: el plano de los dos lados pasa a ser un mapa real con cámara
 
 **Pedido:** de quien abrió la sesión del 2026-12-19 (falta anotar si Abril o Julieta): el plano
 de «Necesito personal ⟷ Quiero trabajar» se veía genérico; quería algo como el mapa de un
@@ -54,3 +54,10 @@ agente y mirar el rendimiento en un celular lento (la cámara mueve el mapa en c
 - Los puestos siguen siendo moza y mozo: el ejemplo de la comandera pide un mozo.
 - Pruebas: typecheck y build en verde; subconjunto de Playwright de la landing, 60 de 60.
 - Después: «Abril P.» pasa a «Abril A.» y figura como Bartender, con la foto de la bartender. El «Elegida/Elegido» ya no sale de la última letra del puesto sino de un dato propio (`ella`) en `pase/datos.ts`. Subconjunto de Playwright de la landing, 60 de 60.
+
+## Pasa a producción
+
+- Quien pidió la prueba dio el «sí» en la sesión del 2026-12-19 («mergealo… sí pasa a producción»; lo que haya que pulir va después). Sigue sin anotarse si fue Abril o Julieta.
+- Revisión de otro agente antes del merge, dos arreglos: en celular y tablet el botón de cada tarjeta se ocultaba con opacidad y se llevaba el aro de foco (ahora queda transparente y el aro se ve); el sello «¡Oído!» se cortaba contra el borde de arriba al llegar a La Vasca (cerca del borde va debajo del rótulo). También el comentario con la ruta vieja de la imagen.
+- Queda para pulir: las cuadras de la ficha corta pueden partirse en dos renglones a 320 px; `posRotulo` conserva la cota del plano anterior; el mapa es una imagen de 1120 px y se ve algo blanda con la cámara cerca.
+- Pruebas en la sesión: typecheck, lint (0 errores) y build en verde; Vitest 1474/1474; Playwright de la landing 113/113. Mirado en captura: escritorio claro y oscuro, celular 390 y 320.

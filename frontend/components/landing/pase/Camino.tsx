@@ -157,7 +157,7 @@ export default function Camino({ activo = true, oculto = false }: { activo?: boo
                     aria-label={si ? `Elegiste a ${p.nombre}` : `Elegir a ${p.nombre}`}
                     onClick={() => elegir(i)}
                     className={cn(
-                      "inline-flex h-11 min-w-[5.75rem] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-colors duration-300 max-lg:absolute max-lg:inset-0 max-lg:size-full max-lg:min-w-0 max-lg:rounded-xl max-lg:opacity-0",
+                      "inline-flex h-11 min-w-[5.75rem] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-colors duration-300 max-lg:absolute max-lg:inset-0 max-lg:size-full max-lg:min-w-0 max-lg:rounded-xl max-lg:border-transparent! max-lg:bg-transparent! max-lg:text-transparent!",
                       si ? "bg-pase-boton text-white" : "bg-white text-black"
                     )}
                   >

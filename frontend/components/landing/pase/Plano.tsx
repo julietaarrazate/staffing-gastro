@@ -14,7 +14,7 @@ import { Persona } from "./iconos";
  */
 
 // El plano mide 400 × 300 y por debajo lleva la imagen real de Palermo Soho
-// (`public/landing/mapa-palermo.webp`, 1120 × 840). Las esquinas se dan en
+// (`public/landing/pase/mapa-palermo.webp`, 1120 × 840). Las esquinas se dan en
 // píxeles de esa imagen, medidas sobre sus calles, y `px` las pasa al plano.
 export type P = { x: number; y: number };
 export const px = (x: number, y: number): P => ({ x: x / 2.8, y: y / 2.8 });
@@ -161,7 +161,15 @@ export function MarcaLocal({ en: donde, fuerte = true, crece = false, late = fal
 export function SelloOido({ en: donde }: { en: P }) {
   return (
     <span aria-hidden className="absolute z-30 size-0" style={pos(donde)}>
-      <span className="pase-oido absolute left-0 top-0 block -translate-x-1/2 -translate-y-[5.4rem] -rotate-6 whitespace-nowrap rounded-sm bg-pase-boton px-3 py-1 text-lg font-extrabold italic leading-tight text-white shadow-lg sm:-translate-y-[6.2rem] sm:text-xl">
+      <span
+        className={cn(
+          "pase-oido absolute left-0 top-0 block -rotate-6 whitespace-nowrap rounded-sm bg-pase-boton px-3 py-1 text-lg font-extrabold italic leading-tight text-white shadow-lg sm:text-xl",
+          // Cerca del borde de arriba no entra encima del pin: va debajo de su rótulo.
+          donde.y < 110
+            ? "-translate-x-1/2 translate-y-[2.1rem] sm:translate-y-[2.4rem]"
+            : "-translate-x-1/2 -translate-y-[5.4rem] sm:-translate-y-[6.2rem]",
+        )}
+      >
         ¡Oído!
       </span>
     </span>

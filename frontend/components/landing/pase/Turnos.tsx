@@ -159,7 +159,7 @@ export default function Turnos({ activo = true, oculto = false }: { activo?: boo
                     aria-label={si ? `Te eligieron en ${x.local}` : `Postularme al turno de ${x.puesto} en ${x.local}`}
                     onClick={() => elegir(i)}
                     className={cn(
-                      "inline-flex h-11 min-w-[7.25rem] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-colors duration-300 max-lg:absolute max-lg:inset-0 max-lg:size-full max-lg:min-w-0 max-lg:rounded-xl max-lg:opacity-0",
+                      "inline-flex h-11 min-w-[7.25rem] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-colors duration-300 max-lg:absolute max-lg:inset-0 max-lg:size-full max-lg:min-w-0 max-lg:rounded-xl max-lg:border-transparent! max-lg:bg-transparent! max-lg:text-transparent!",
                       si ? "bg-pase-boton text-white" : "bg-pase-ficha text-black"
                     )}
                   >
