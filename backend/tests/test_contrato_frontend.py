@@ -416,7 +416,7 @@ async def test_contrato_frontend(client: AsyncClient, session_factory):
 
     # --- Chat y registro (422 de Pydantic con ctx) ---------------------------
     cap.guardar("chat_mensaje_largo", await client.post(
-        f"/api/v1/chats/{shift_id}/messages", headers=wk, json={"body": "x" * 2001}))
+        f"/api/v1/chats/{shift_id}/messages", headers=wk, json={"body": "x" * 501}))
     cap.guardar("registro_mail_invalido", await register_user(
         client, email="lucia@bar", full_name="Lucia Gomez", role="worker"))
     cap.guardar("registro_mail_repetido", await register_user(

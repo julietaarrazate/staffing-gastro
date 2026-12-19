@@ -13,7 +13,11 @@ import { ChatMessage, SKILL_LABELS, Shift } from "@/lib/types";
 import { CheckCheckIcon, CheckIcon, ChevronLeftIcon } from "@/components/icons";
 import { formatShiftTime } from "@/lib/datetime";
 import { Avatar, ErrorBanner, MessageBubble, Skeleton } from "@/components/ui";
-import { shiftLabel, useConversation, useConversationsControl } from "../ConversationsContext";
+import {
+  shiftLabel,
+  useConversation,
+  useConversationsControl,
+} from "../ConversationsContext";
 import { LIMITES } from "@/lib/limites";
 import { useIdempotencyKeys } from "@/lib/idempotency";
 
@@ -29,7 +33,10 @@ function ChatBubblesSkeleton() {
   return (
     <div className="space-y-2" aria-hidden>
       {widths.map((w, i) => (
-        <div key={i} className={`flex ${i % 2 === 0 ? "justify-start" : "justify-end"}`}>
+        <div
+          key={i}
+          className={`flex ${i % 2 === 0 ? "justify-start" : "justify-end"}`}
+        >
           <Skeleton className={`h-9 ${w} max-w-[75%] rounded-2xl`} />
         </div>
       ))}
@@ -42,15 +49,22 @@ export default function ConversationPage() {
   const params = useParams<{ shiftId: string }>();
   const shiftId = params.shiftId;
   const listed = useConversation(shiftId);
-  const { reload: reloadConversations, ready: conversationsReady } = useConversationsControl();
+  const { reload: reloadConversations, ready: conversationsReady } =
+    useConversationsControl();
   // U016: una conversación nueva (todavía sin mensajes) no figura en la lista
   // del layout, y el encabezado quedaba vacío. Si la lista ya cargó y no la
   // trae, se pide el turno para mostrar con quién es y de qué turno.
-  const [fromShift, setFromShift] = useState<{ name: string; title: string; photo: string | null } | null>(
-    null
-  );
+  const [fromShift, setFromShift] = useState<{
+    name: string;
+    title: string;
+    photo: string | null;
+  } | null>(null);
   const conversation = listed
-    ? { name: listed.other_party_name, title: shiftLabel(listed.shift_title), photo: listed.other_party_photo }
+    ? {
+        name: listed.other_party_name,
+        title: shiftLabel(listed.shift_title),
+        photo: listed.other_party_photo,
+      }
     : fromShift;
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -58,6 +72,9 @@ export default function ConversationPage() {
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+  // El servidor no dejó salir el mensaje por lo que dice (links, contactos,
+  // contenido, largo): no se reintenta igual, se corrige el texto.
+  const [blocked, setBlocked] = useState(false);
   // El turno se canceló, quedó sin cubrir o terminó hace más de un mes: se
   // puede leer, no escribir (el backend contesta `chat_cerrado` al enviar).
   const [closed, setClosed] = useState(false);
@@ -73,7 +90,10 @@ export default function ConversationPage() {
   const load = useCallback(async () => {
     if (!token) return;
     try {
-      const data = await api.get<ChatMessage[]>(`/chats/${shiftId}/messages`, token);
+      const data = await api.get<ChatMessage[]>(
+        `/chats/${shiftId}/messages`,
+        token,
+      );
       setMessages(data);
       setError(null);
       setNotFound(false);
@@ -104,8 +124,8 @@ export default function ConversationPage() {
         setFromShift({
           name:
             role === "employer"
-              ? shift.worker_name ?? "Trabajador asignado"
-              : shift.company_name ?? "Comercio",
+              ? (shift.worker_name ?? "Trabajador asignado")
+              : (shift.company_name ?? "Comercio"),
           title: shift.title ?? SKILL_LABELS[shift.position],
           photo: role === "employer" ? null : shift.company_logo_url,
         });
@@ -127,12 +147,18 @@ export default function ConversationPage() {
         // mandamos nosotros) ahora está leído. No hace falta pedirle nada
         // al backend, ya sabemos qué mensajes cambian.
         setMessages((prev) =>
-          prev.map((m) => (m.sender_user_id !== event.reader_user_id ? { ...m, read: true } : m))
+          prev.map((m) =>
+            m.sender_user_id !== event.reader_user_id
+              ? { ...m, read: true }
+              : m,
+          ),
         );
         return;
       }
       const message: ChatMessage = event;
-      setMessages((prev) => (prev.some((m) => m.id === message.id) ? prev : [...prev, message]));
+      setMessages((prev) =>
+        prev.some((m) => m.id === message.id) ? prev : [...prev, message],
+      );
     },
     useCallback(() => {
       if (!hasOpenedOnce.current) {
@@ -141,7 +167,7 @@ export default function ConversationPage() {
       }
       // Reconexión: volvemos a cargar por HTTP para no perder mensajes del gap.
       load();
-    }, [load])
+    }, [load]),
   );
 
   useEffect(() => {
@@ -153,6 +179,7 @@ export default function ConversationPage() {
     if (!body || !token || sending) return;
     setSending(true);
     setSendError(null);
+    setBlocked(false);
     // Sin mensajes todavía, el hilo no figura en la lista del layout: con el
     // primero pasa a figurar y hay que volver a pedirla (U016).
     const firstMessage = !listed || messages.length === 0;
@@ -160,7 +187,13 @@ export default function ConversationPage() {
     // el mensaje); si el texto cambió es otro pedido y lleva key nueva.
     const attempt = `${shiftId}:${body}`;
     try {
-      await api.post(`/chats/${shiftId}/messages`, { body }, token, undefined, keyFor(attempt));
+      await api.post(
+        `/chats/${shiftId}/messages`,
+        { body },
+        token,
+        undefined,
+        keyFor(attempt),
+      );
       clear(attempt);
       setDraft("");
       if (firstMessage) reloadConversations();
@@ -174,6 +207,12 @@ export default function ConversationPage() {
         setClosed(true);
         return;
       }
+      setBlocked(
+        err instanceof ApiError &&
+          err.status === 422 &&
+          !!err.code &&
+          err.code.startsWith("chat_"),
+      );
       setSendError(getErrorMessage(err, "No se pudo enviar el mensaje"));
     } finally {
       setSending(false);
@@ -207,12 +246,19 @@ export default function ConversationPage() {
         </Link>
         {conversation && (
           <>
-            <Avatar src={conversation.photo} name={conversation.name} size="md" cielo />
+            <Avatar
+              src={conversation.photo}
+              name={conversation.name}
+              size="md"
+              cielo
+            />
             <div className="min-w-0">
               <p className="chats-cabeza-nombre truncate text-h3 font-extrabold leading-tight">
                 {conversation.name}
               </p>
-              <p className="chats-cabeza-turno mt-0.5 truncate text-caption font-semibold">{conversation.title}</p>
+              <p className="chats-cabeza-turno mt-0.5 truncate text-caption font-semibold">
+                {conversation.title}
+              </p>
             </div>
           </>
         )}
@@ -230,6 +276,14 @@ export default function ConversationPage() {
 
       {/* La hoja sube sobre el cielo (en la compu ya es la del layout). */}
       <div className="hoja-celular -mt-7 flex min-h-0 flex-1 flex-col md:mt-0">
+        {/* Qué es este chat: una línea fija, sin acento. */}
+        <p
+          data-testid="chat-aviso"
+          className="shrink-0 border-b border-line px-4 py-2 text-caption text-ink-soft md:px-5"
+        >
+          Este chat es para coordinar el turno. No compartas datos personales ni
+          pidas nada por fuera de Oído.
+        </p>
         <div className="chats-hilo flex-1 space-y-2 overflow-y-auto px-4 pb-2 pt-5 md:px-5">
           {loading && <ChatBubblesSkeleton />}
           {!loading && error && <ErrorBanner message={error} onRetry={load} />}
@@ -273,22 +327,30 @@ export default function ConversationPage() {
         )}
 
         {sendError && (
-          <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 px-4 text-xs font-medium text-danger-text md:px-5">
+          <p
+            role="alert"
+            className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 px-4 text-xs font-medium text-danger-text md:px-5"
+          >
             {sendError}
-            <button
-              type="button"
-              onClick={sendMessage}
-              className="font-semibold underline decoration-danger/40 underline-offset-2 hover:opacity-80"
-            >
-              Reintentar
-            </button>
+            {!blocked && (
+              <button
+                type="button"
+                onClick={sendMessage}
+                className="font-semibold underline decoration-danger/40 underline-offset-2 hover:opacity-80"
+              >
+                Reintentar
+              </button>
+            )}
           </p>
         )}
 
         {/* Donde se escribe: el campo con relleno y «Enviar», la única acción
             (el único ámbar de la pantalla). */}
         {closed && (
-          <p role="status" className="px-4 pb-4 pt-3 text-center text-sm text-ink-soft md:px-5">
+          <p
+            role="status"
+            className="px-4 pb-4 pt-3 text-center text-sm text-ink-soft md:px-5"
+          >
             Esta conversación está cerrada.{" "}
             <Link
               href={reportShiftHref(shiftId)}
@@ -299,14 +361,32 @@ export default function ConversationPage() {
             si necesitás algo de este turno.
           </p>
         )}
+        {!unavailable &&
+          !closed &&
+          draft.length >= LIMITES.mensajeChat - 100 && (
+            <p
+              id="chat-contador"
+              className="px-4 pt-2 text-right text-caption text-ink-soft md:px-5"
+            >
+              {draft.length}/{LIMITES.mensajeChat}
+            </p>
+          )}
         {!unavailable && !closed && (
-          <form onSubmit={send} className="chats-envia-compu flex gap-2 px-4 pb-3 pt-2.5 md:px-5 md:pb-4">
+          <form
+            onSubmit={send}
+            className="chats-envia-compu flex gap-2 px-4 pb-3 pt-2.5 md:px-5 md:pb-4"
+          >
             <input
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               placeholder="Escribí un mensaje..."
               aria-label="Mensaje"
               maxLength={LIMITES.mensajeChat}
+              aria-describedby={
+                draft.length >= LIMITES.mensajeChat - 100
+                  ? "chat-contador"
+                  : undefined
+              }
               className="campo h-12 min-w-0 flex-1 px-4 text-body text-ink"
             />
             <button

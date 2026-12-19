@@ -18,7 +18,7 @@ class MessageResponse(BaseModel):
 
 
 class SendMessageRequest(BaseModel):
-    body: str = Field(min_length=1, max_length=2000)
+    body: str = Field(min_length=1, max_length=500)
 
 
 class ConversationResponse(BaseModel):
