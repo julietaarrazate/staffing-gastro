@@ -74,6 +74,11 @@ CATALOGO: tuple[Servicio, ...] = (
         "https://github.com/settings/billing", False,
         "Los minutos del mes; el tope de gasto está en USD 0.",
     ),
+    Servicio(
+        "posthog", "PostHog", "La medición de uso y la grabación de sesiones (ADR-0044)",
+        "Gratis", "https://eu.posthog.com", False,
+        "Los eventos y las grabaciones del mes contra el cupo; sin tarjeta cargada.",
+    ),
 )
 
 

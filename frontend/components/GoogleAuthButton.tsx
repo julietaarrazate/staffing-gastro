@@ -18,6 +18,7 @@ import { Button, TextField } from "@/components/ui";
 import AceptoTerminos from "@/components/acceso/AceptoTerminos";
 import { SESSION_END_MESSAGES } from "@/lib/safe-next";
 import { EDAD_MINIMA, motivoFechaNacimiento, nacimientoMasReciente } from "@/lib/edad";
+import { medir } from "@/lib/analitica";
 
 /**
  * El botón de Google (widget de Google Identity Services, fuera de nuestro
@@ -104,6 +105,8 @@ export default function GoogleAuthButton({
     try {
       const result = await loginWithGoogle(idToken);
       if (result.requiresRole) {
+        // El mail de Google no tiene cuenta: empieza un alta (ADR-0044).
+        medir("alta_iniciada", { via: "google" });
         const {
           rolElegido: rol,
           terminosAceptados: aceptados,

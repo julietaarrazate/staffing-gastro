@@ -222,7 +222,7 @@ export default function PerfilComercio() {
                   {iniciales(user?.full_name ?? "")}
                 </span>
                 <EditableName lapizAparte className="text-fila font-bold text-ink" />
-                <p className="col-start-2 row-start-2 truncate text-sm text-ink-soft">{user?.email}</p>
+                <p className="ph-no-capture col-start-2 row-start-2 truncate text-sm text-ink-soft">{user?.email}</p>
               </div>
             </section>
           </div>
@@ -360,7 +360,7 @@ export default function PerfilComercio() {
             <div className="perfil-a-cargo px-1">
               <p className="text-caption font-semibold text-ink-soft">A cargo</p>
               <EditableName className="text-fila font-semibold text-ink" />
-              <p className="truncate text-sm text-ink-soft">{user?.email}</p>
+              <p className="ph-no-capture truncate text-sm text-ink-soft">{user?.email}</p>
             </div>
           </div>
         </div>

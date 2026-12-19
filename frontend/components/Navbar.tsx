@@ -303,12 +303,13 @@ function BarraConSesion() {
         )}
         {/* Sólo «Salir», sin el nombre: con el nombre completo del comercio
             la barra no entraba en una tablet. El nombre sigue en el nombre
-            accesible y en el tooltip. */}
+            accesible y en el tooltip. `ph-no-capture`: por ese nombre, que está
+            en todas las pantallas, el botón no se graba ni se mide (ADR-0044). */}
         <button
           onClick={logout}
           aria-label={`Salir (${user.full_name})`}
           title={`Salir (${user.full_name})`}
-          className="hidden h-10 flex-none items-center whitespace-nowrap rounded-full px-2.5 text-sm font-semibold text-ink-soft hover:bg-surface hover:text-ink md:inline-flex lg:px-3 lg:text-fila"
+          className="ph-no-capture hidden h-10 flex-none items-center whitespace-nowrap rounded-full px-2.5 text-sm font-semibold text-ink-soft hover:bg-surface hover:text-ink md:inline-flex lg:px-3 lg:text-fila"
         >
           Salir
         </button>

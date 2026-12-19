@@ -56,6 +56,7 @@ import { noShowConfirmCopy } from "@/lib/turno-reofrecido";
 import dynamic from "next/dynamic";
 import type { TourStep } from "@/components/GuidedTour";
 import { useTourPendiente } from "@/lib/use-tour-pendiente";
+import { medir } from "@/lib/analitica";
 import { CalendarPlusIcon, HeartIcon, PlusIcon } from "@/components/icons";
 import Link from "next/link";
 import { Button, CardSkeletons, DibujoAlmanaque, ErrorBanner, Modal, Skeleton, useToast } from "@/components/ui";
@@ -350,6 +351,7 @@ function MyShiftsPanel() {
         // del lado del servidor.
         await api.post(`/shifts/${id}/${ACTION_PATH[action]}`, undefined, token, undefined, keyFor(key));
         clearIdempotencyKey(key);
+        if (action === "publish") medir("turno_publicado", { origen: "borrador" });
         await load();
         if (action === "publish") setJustPublishedId(id);
       } catch (err) {

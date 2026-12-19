@@ -25,6 +25,7 @@ import { LIMITES } from "@/lib/limites";
 import { LETRAS_APP } from "@/lib/letras";
 import { useEsCompu } from "@/lib/use-es-compu";
 import { formatArs, plural } from "@/lib/format";
+import { medir } from "@/lib/analitica";
 
 interface RoleRow {
   key: string;
@@ -264,6 +265,7 @@ function NewEventForm() {
         keyFor("create-event")
       );
       clearIdempotencyKey("create-event");
+      medir("turno_publicado", { origen: "evento" });
       setResult(created);
     } catch (err) {
       // Falta confirmar el email: el aviso con «Reenviar mail» ya se abrió.

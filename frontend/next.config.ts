@@ -94,6 +94,29 @@ const TURNSTILE = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
 const CF_ANALYTICS_SCRIPT = " https://static.cloudflareinsights.com";
 const CF_ANALYTICS_CONNECT = " https://cloudflareinsights.com";
 
+// PostHog: medición de uso y grabación de la sesión (ADR-0044,
+// `lib/analitica.ts`). PostHog y su grabador van empaquetados con la app, así
+// que no suman ningún `script-src`: sólo `connect-src`, y sólo si hay clave.
+// Son dos orígenes: adonde se mandan los eventos y la grabación, y de donde
+// se lee (un pedido al arrancar) la configuración del proyecto, que en la
+// nube de PostHog vive en `<región>-assets`. El grabador comprime en un
+// worker armado desde un `blob:`, que `worker-src` y `script-src` ya permiten.
+function origenesDePosthog(): string {
+  if (!process.env.NEXT_PUBLIC_POSTHOG_KEY) return "";
+  const host = process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://eu.i.posthog.com";
+  let origen: string;
+  try {
+    origen = new URL(host).origin;
+  } catch {
+    throw new Error(
+      `NEXT_PUBLIC_POSTHOG_HOST tiene que ser una dirección completa (https://…), y es «${host}»`
+    );
+  }
+  const nube = /^https:\/\/(eu|us)\.i\.posthog\.com$/.exec(origen);
+  return nube ? ` ${origen} https://${nube[1]}-assets.i.posthog.com` : ` ${origen}`;
+}
+const POSTHOG_CONNECT = origenesDePosthog();
+
 const CSP = [
   "default-src 'self'",
   "base-uri 'self'",
@@ -103,7 +126,7 @@ const CSP = [
   `frame-src https://accounts.google.com${TURNSTILE}`,
   `script-src 'self' 'unsafe-inline' blob:${VERCEL_LIVE}${TURNSTILE}${CF_ANALYTICS_SCRIPT} https://accounts.google.com`,
   "style-src 'self' 'unsafe-inline'",
-  `connect-src 'self' ${API_ORIGIN} ${API_WS_ORIGIN} https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com https://nominatim.openstreetmap.org https://api.cloudinary.com${VERCEL_LIVE} https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io${CF_ANALYTICS_CONNECT} https://accounts.google.com`,
+  `connect-src 'self' ${API_ORIGIN} ${API_WS_ORIGIN} https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com https://nominatim.openstreetmap.org https://api.cloudinary.com${VERCEL_LIVE} https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io${CF_ANALYTICS_CONNECT}${POSTHOG_CONNECT} https://accounts.google.com`,
   "img-src 'self' data: blob: https://res.cloudinary.com",
   "font-src 'self' data:",
   "worker-src 'self' blob:",

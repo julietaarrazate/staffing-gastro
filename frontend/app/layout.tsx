@@ -16,6 +16,7 @@ import EmailSinConfirmar from "@/components/EmailSinConfirmar";
 import CapturaOrigen from "@/components/CapturaOrigen";
 import ActualizadorVersion from "@/components/ActualizadorVersion";
 import MedicionVisitas from "@/components/MedicionVisitas";
+import Analitica from "@/components/Analitica";
 import { ICONO_V, SITE_URL } from "@/lib/site";
 import { OG_COMUN } from "@/lib/og";
 import { LETRAS_PASE } from "@/components/landing/pase/letras";
@@ -146,6 +147,7 @@ export default function RootLayout({
               <PushPromptProvider>
                 <AvisosProvider>
                 <CapturaOrigen />
+                <Analitica />
                 <ActualizadorVersion />
                 <ImpersonationBanner />
                 <EmailSinConfirmar />

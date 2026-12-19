@@ -9,6 +9,7 @@ import { ApiError } from "@/lib/api";
 import GoogleAuthButton from "@/components/GoogleAuthButton";
 import { Button, TextField } from "@/components/ui";
 import PantallaAcceso from "@/components/acceso/pase/PantallaAccesoPase";
+import { medir } from "@/lib/analitica";
 import AceptoTerminos from "@/components/acceso/AceptoTerminos";
 import TurnstileWidget, { TurnstileTemprano } from "@/components/TurnstileWidget";
 import { TURNSTILE_SITE_KEY } from "@/lib/turnstile";
@@ -151,7 +152,12 @@ function RegisterForm() {
 
       {role && (
         <>
-          <form onSubmit={handleSubmit} className="acceso-form-dos mt-5 flex flex-col gap-4">
+          <form
+            onSubmit={handleSubmit}
+            // Medición anónima (ADR-0044): la primera vez que toca el formulario.
+            onFocusCapture={() => medir("alta_iniciada", { via: "formulario" })}
+            className="acceso-form-dos mt-5 flex flex-col gap-4"
+          >
             <TextField
               label="Nombre completo"
               name="name"
