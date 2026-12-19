@@ -37,7 +37,7 @@ import {
 } from "@/lib/datetime";
 import { useEsCompu } from "@/lib/use-es-compu";
 import { diasParaDuplicar, resolverHorario } from "@/lib/turno-horario";
-import { useVoiceDictation } from "@/lib/use-voice-dictation";
+import { mensajeDeErrorDeDictado, useVoiceDictation } from "@/lib/use-voice-dictation";
 import { AI_SHIFT_DRAFT_STORAGE_KEY } from "@/lib/use-ai-assistant";
 import LocationPicker, { LocationSelection } from "@/components/LocationPicker";
 import { useCompanyPlace } from "@/lib/company-place";
@@ -1064,11 +1064,10 @@ function NewShiftWizard() {
                       </p>
                     ) : errorDeDictado ? (
                       <p role="status" data-testid="dictado-error" className="text-xs text-danger-text">
-                        {errorDeDictado === "permiso"
-                          ? "No tenemos permiso para usar el micrófono. Activalo en el navegador o escribí el pedido."
-                          : errorDeDictado === "sin_voz"
-                            ? "No te escuchamos. Probá de nuevo más cerca del micrófono, o escribilo."
-                            : "No pudimos tomar el dictado. Probá de nuevo o escribilo."}
+                        {mensajeDeErrorDeDictado(
+                          errorDeDictado,
+                          errorDeDictado === "permiso" ? "escribí el pedido" : "escribilo"
+                        )}
                       </p>
                     ) : revisarDictado && describeText.trim() && !parsingText && !parseError ? (
                       <p role="status" data-testid="dictado-revisar" className="text-xs font-medium text-warning-text">
