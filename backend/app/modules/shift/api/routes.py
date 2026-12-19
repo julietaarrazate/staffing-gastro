@@ -479,7 +479,13 @@ async def create_event(
                 start_at=payload.start_at,
                 end_at=payload.end_at,
                 roles=[
-                    EventRoleData(position=r.position, count=r.count, pay_amount=r.pay_amount)
+                    EventRoleData(
+                        position=r.position,
+                        count=r.count,
+                        pay_amount=r.pay_amount,
+                        start_at=r.start_at,
+                        end_at=r.end_at,
+                    )
                     for r in payload.roles
                 ],
                 currency=payload.currency,

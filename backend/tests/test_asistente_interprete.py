@@ -1032,3 +1032,48 @@ async def test_las_consultas_que_quedan_hoy_se_informan_sin_gastar(
     # Cada rol sólo ve la suya.
     assert (await client.get("/api/v1/assistant/quota", headers=worker)).status_code == 403
     assert (await client.get("/api/v1/assistant/worker-quota", headers=employer)).status_code == 403
+
+
+async def test_evento_con_horario_propio_de_un_rol_se_publica_con_ese_horario(client: AsyncClient):
+    """`POST /shifts/events`: el rol con horario propio lo usa; el resto, el
+    del evento. Uno inválido no deja el evento a medias."""
+    from datetime import timedelta, timezone
+
+    employer = await _employer_with_company(client, "interp_evento_rol_e@staffya.com")
+    base = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(days=3)
+    evento = {
+        "name": "Casamiento",
+        "start_at": base.isoformat(),
+        "end_at": (base + timedelta(hours=6)).isoformat(),
+        "city": "Palermo",
+        "latitude": -34.5875,
+        "longitude": -58.43,
+        "roles": [
+            {"position": "mozo", "count": 2, "pay_amount": "40000.00"},
+            {
+                "position": "bartender",
+                "count": 1,
+                "pay_amount": "50000.00",
+                "start_at": (base - timedelta(hours=2)).isoformat(),
+                "end_at": (base + timedelta(hours=4)).isoformat(),
+            },
+        ],
+    }
+    r = await client.post("/api/v1/shifts/events", headers=employer, json=evento)
+    assert r.status_code == 201, r.text
+    turnos = {s["position"]: s for s in r.json()["shifts"]}
+    inicio = lambda s: datetime.fromisoformat(s["start_at"].replace("Z", "+00:00"))  # noqa: E731
+    desfase = inicio(turnos["mozo"]).replace(tzinfo=None) - inicio(turnos["bartender"]).replace(tzinfo=None)
+    assert desfase == timedelta(hours=2)
+    assert turnos["bartender"]["pay_amount"] == "50000.00"
+
+    # Sólo inicio, sin fin: se rechaza.
+    evento["roles"][1].pop("end_at")
+    r = await client.post("/api/v1/shifts/events", headers=employer, json=evento)
+    assert r.status_code == 422
+    # Horario propio inválido (20 horas): no se publica ningún puesto.
+    antes = await _cuantos_turnos(client, employer)
+    evento["roles"][1]["end_at"] = (base + timedelta(hours=18)).isoformat()
+    r = await client.post("/api/v1/shifts/events", headers=employer, json=evento)
+    assert r.status_code in (400, 422), r.text
+    assert await _cuantos_turnos(client, employer) == antes

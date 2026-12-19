@@ -293,6 +293,20 @@ class EventRoleInput(BaseModel):
     position: WorkerSkill
     count: int = Field(ge=1, le=50)
     pay_amount: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
+    # Horario propio del rol, opcional: van los dos o ninguno. Sin ellos el
+    # rol usa el del evento. Pasa por las mismas reglas que cualquier turno
+    # (inicio no pasado, 1 a 16 horas) al crear cada puesto.
+    start_at: datetime | None = None
+    end_at: datetime | None = None
+
+    @model_validator(mode="after")
+    def _horario_entero(self) -> "EventRoleInput":
+        if (self.start_at is None) != (self.end_at is None):
+            raise PydanticCustomError(
+                "horario_del_rol_incompleto",
+                "El horario propio de un puesto necesita inicio y fin.",
+            )
+        return self
 
 
 class EventInput(BaseModel):

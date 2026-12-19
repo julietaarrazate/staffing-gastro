@@ -303,6 +303,11 @@ class ShiftService(AccountSuspensionEffects, SuspendedAccountShiftCloser):
         mitad de camino, la publicación queda PARCIAL: se devuelven los que sí
         se pudieron publicar y `requested` para que el caller sepa cuántos
         faltaron."""
+        # Todos los horarios se validan ANTES de crear nada: con horario
+        # propio por rol (2026-12-19), uno inválido a mitad de camino dejaría
+        # el evento publicado a medias por un error de carga.
+        for role in data.roles:
+            validar_horario_nuevo(role.start_at or data.start_at, role.end_at or data.end_at)
         event_id = uuid4()
         requested = sum(role.count for role in data.roles)
         created: list[Shift] = []
@@ -314,8 +319,8 @@ class ShiftService(AccountSuspensionEffects, SuspendedAccountShiftCloser):
                         ShiftData(
                             position=role.position,
                             quantity=1,
-                            start_at=data.start_at,
-                            end_at=data.end_at,
+                            start_at=role.start_at or data.start_at,
+                            end_at=role.end_at or data.end_at,
                             pay_amount=role.pay_amount,
                             currency=data.currency,
                             tips=data.tips,
