@@ -45,6 +45,27 @@ LEGAL_TERMS_VERSION = "2026-12-19-1"
 NO_PASSWORD_HASH = "!sin-clave"
 
 
+# --- Baja de cuenta (2026-12-19, ley 25.326: derecho de supresión) ---------
+# La fila de una cuenta eliminada no se borra: de ella cuelgan los turnos, las
+# reseñas y los mensajes que siguen siendo de la otra persona. Queda con el
+# estado `DELETED`, sin ningún dato de quien era, con este nombre y con una
+# dirección que no existe (`.invalid` es un dominio reservado: nunca recibe
+# correo). El email original queda libre para un alta nueva.
+DELETED_ACCOUNT_NAME = "Cuenta eliminada"
+DELETED_EMAIL_DOMAIN = "eliminada.invalid"
+# Lo que escribe quien no tiene contraseña (alta con Google) para confirmar.
+DELETE_CONFIRMATION_WORD = "ELIMINAR"
+
+
+def deleted_account_email(user_id: object) -> str:
+    """La dirección que queda en la fila de una cuenta eliminada."""
+    return f"baja-{user_id}@{DELETED_EMAIL_DOMAIN}"
+
+
+def is_deleted_account_email(email: str) -> bool:
+    return email.lower().endswith("@" + DELETED_EMAIL_DOMAIN)
+
+
 class TermsAcceptanceChannel(str, Enum):
     """Desde dónde se aceptaron los términos: al crear la cuenta (con email o
     con Google) o, con la cuenta ya creada, al aceptar una versión nueva desde
