@@ -95,34 +95,84 @@ async function mockAdmin(page: Page, { tickets = 2 }: { tickets?: number } = {})
   );
 }
 
-test("Hoy muestra los pendientes con contador y lleva a cada sección", async ({ page }) => {
+test("Hoy (celular): cabecera de una línea, pendientes con número y todas las secciones a la vista", async ({ page }) => {
   await mockAdmin(page);
+  await page.route("**/api/v1/admin/today", (r) => r.fulfill(json({ urgent_uncovered: 2, no_shows_today: 0 })));
   await page.goto("/admin");
 
-  await expect(page.getByRole("heading", { name: "Hola, Julieta" })).toBeVisible();
-  const nav = page.getByRole("navigation", { name: "Secciones del panel" });
-  await expect(nav.getByRole("link", { name: "Hoy" })).toHaveAttribute("aria-current", "page");
-  // Contadores del menú: 3 identidades y 2 tickets.
-  await expect(nav.getByRole("link", { name: "Verificación 3" })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Soporte 2" })).toBeVisible();
+  // Una sola línea corta: sin el saludo grande.
+  await expect(page.getByRole("heading", { name: "Hoy", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Hola, Julieta" })).toHaveCount(0);
+  const cielo = (await page.locator(".app-cielo.cielo-franja").boundingBox())!;
+  expect(cielo.height).toBeLessThan(110);
+  // Sin carrusel de píldoras.
+  await expect(page.getByRole("navigation", { name: "Secciones del panel" })).toBeHidden();
 
-  await expect(page.getByText("Identidades por verificar")).toBeVisible();
-  await expect(page.getByText("14")).toBeVisible();
+  // Pendientes: sólo lo que espera una acción, con el número y un toque que lleva a resolverlo.
+  await expect(page.getByRole("link", { name: /Urgentes sin cubrir/ })).toContainText("2");
+  await expect(page.getByRole("link", { name: /Identidades por verificar/ })).toContainText("3");
+  await expect(page.getByRole("link", { name: /Tickets de soporte abiertos/ })).toContainText("2");
+  await expect(page.getByRole("link", { name: /Comercios sin contactar/ })).toContainText("14");
+  // Lo que está en cero, en una línea (no una tarjeta).
+  await expect(page.getByRole("link", { name: /Ausencias de hoy/ })).toHaveCount(0);
+  await expect(page.getByTestId("hoy-ceros")).toHaveText("Sin ausencias.");
+
+  // Todas las secciones a la vista, sin arrastrar: dentro de los 390 px de ancho y de los 844 de alto.
+  const grilla = page.getByRole("region", { name: "Secciones del panel" });
+  const etiquetas = ["Turnos en vivo", "Personas", "Verificación", "Soporte", "Crecimiento", "Métricas", "Herramientas", "Servicios", "Seguridad", "Registro"];
+  for (const e of etiquetas) {
+    const link = grilla.getByRole("link", { name: new RegExp(`^${e}`) });
+    await expect(link).toBeVisible();
+    await link.scrollIntoViewIfNeeded();
+    const box = (await link.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+  }
+  // Los contadores van junto a la sección.
+  await expect(grilla.getByRole("link", { name: "Verificación 3" })).toBeVisible();
+  await expect(grilla.getByRole("link", { name: "Soporte 2" })).toBeVisible();
+  await expect(grilla.getByRole("link", { name: "Turnos en vivo 2" })).toBeVisible();
+  // Dos columnas.
+  const [a, b] = [await grilla.getByRole("link").nth(0).boundingBox(), await grilla.getByRole("link").nth(1).boundingBox()];
+  expect(Math.abs(a!.y - b!.y)).toBeLessThan(2);
+
   await expect(page.getByText("8 min")).toBeVisible();
   await expect(page.getByText("80%")).toBeVisible();
 
   await page.getByRole("link", { name: /Identidades por verificar/ }).click();
   await expect(page).toHaveURL("/admin/verificacion");
   await expect(page.getByRole("heading", { name: "Verificación" })).toBeVisible();
+  // Adentro: la vuelta clara al panel.
+  await page.getByRole("link", { name: "Volver al panel" }).click();
+  await expect(page).toHaveURL("/admin");
 });
 
-test("sin pendientes, Hoy dice que está al día", async ({ page }) => {
-  await mockAdmin(page, { tickets: 0 });
+test("Hoy (compu) sigue con saludo, menú y tarjetas", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await mockAdmin(page);
   await page.goto("/admin");
-  await expect(page.getByRole("link", { name: /Tickets de soporte abiertos/ })).toContainText("Al día");
-  await expect(
-    page.getByRole("navigation", { name: "Secciones del panel" }).getByRole("link", { name: "Soporte" })
-  ).toHaveText("Soporte");
+
+  await expect(page.getByRole("heading", { name: "Hola, Julieta" })).toBeVisible();
+  const nav = page.getByRole("navigation", { name: "Secciones del panel" });
+  await expect(nav.getByRole("link", { name: "Hoy" })).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("link", { name: "Verificación 3" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Soporte 2" })).toBeVisible();
+  await expect(page.getByText("Identidades por verificar")).toBeVisible();
+  await expect(page.getByText("8 min")).toBeVisible();
+});
+
+test("sin pendientes, Hoy lo dice en una línea", async ({ page }) => {
+  await mockAdmin(page, { tickets: 0 });
+  await page.route("**/api/v1/identity/claims/pending/summary", (r) =>
+    r.fulfill(json({ total: 0, waiting_application: 0, oldest_submitted_at: null }))
+  );
+  await page.route("**/api/v1/admin/leads/summary**", (r) => r.fulfill(json({ counts: { nuevo: 0 }, total: 0 })));
+  await page.route("**/api/v1/admin/today", (r) => r.fulfill(json({ urgent_uncovered: 0, no_shows_today: 0 })));
+  await page.goto("/admin");
+  await expect(page.getByTestId("hoy-ceros")).toContainText("Todo al día. Sin urgentes, sin ausencias, identidades al día, soporte al día, sin comercios por contactar.");
+  await expect(page.getByRole("link", { name: /Tickets de soporte abiertos/ })).toHaveCount(0);
+  // Las secciones siguen a la vista, sin contadores.
+  await expect(page.getByRole("region", { name: "Secciones del panel" }).getByRole("link", { name: "Soporte", exact: true })).toBeVisible();
 });
 
 test("un trabajador no ve el panel", async ({ page }) => {

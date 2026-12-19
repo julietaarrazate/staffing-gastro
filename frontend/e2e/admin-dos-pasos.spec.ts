@@ -242,7 +242,8 @@ test("una admin sin la verificación va al alta, la activa y guarda los códigos
   await expect(done).toBeDisabled();
   await page.getByLabel("Los guardé en un lugar seguro.").check();
   // Ya verificada: aparece el menú y el resto del panel.
-  await expect(page.getByRole("navigation", { name: "Secciones del panel" })).toBeVisible();
+  // Celular: el menú es la vuelta al panel de la cáscara (la grilla está en la portada).
+  await expect(page.getByRole("link", { name: "Volver al panel" })).toBeVisible();
   await done.click();
   await expect(page).toHaveURL(/\/admin$/);
 });
