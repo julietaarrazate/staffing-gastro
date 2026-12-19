@@ -20,6 +20,7 @@ import httpx
 from app.core.config import Settings
 from app.core.database import AsyncSessionLocal
 from app.core.log_privacy import mask_email
+from app.modules.identity.domain.value_objects import is_deleted_account_email
 from app.modules.notification.domain.email_sender import (
     EmailPriority,
     EmailSender,
@@ -84,6 +85,11 @@ class ResendEmailSender(EmailSender):
         *,
         priority: EmailPriority = EmailPriority.RESTO,
     ) -> SendOutcome:
+        # Una cuenta eliminada queda con una dirección que no existe
+        # (`identity/domain/value_objects.py`): si algún aviso viejo todavía
+        # la busca, no se gasta cupo ni se suma un rebote.
+        if is_deleted_account_email(to):
+            return SendOutcome.UNAVAILABLE
         # Degradación elegante: un fallo del proveedor (red, credenciales,
         # rate limit) o de la cuenta diaria se loguea y no se propaga — el
         # envío de email jamás debe romper el flujo de negocio que lo dispara.

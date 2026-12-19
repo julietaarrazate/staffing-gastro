@@ -8512,10 +8512,13 @@ body:has([data-landing]) main {
     gap: 8px;
     font-size: var(--text-body);
   }
-  :root .ajustes-cuenta-compu {
+  :root .ajustes-cuenta-compu,
+  :root .ajustes-datos-compu {
     padding: 22px 8px 8px;
   }
-  :root .ajustes-cuenta-compu .tarjeta-compu-titulo {
+  :root .ajustes-cuenta-compu .tarjeta-compu-titulo,
+  :root .ajustes-datos-compu .tarjeta-compu-titulo,
+  :root .ajustes-datos-compu .tus-datos-bajada {
     padding-inline: 16px;
   }
 

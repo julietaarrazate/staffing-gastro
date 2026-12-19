@@ -4,7 +4,9 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import update
 
+from app.modules.identity.infrastructure.models import UserModel
 from tests.conftest import auth_headers
 
 pytestmark = pytest.mark.asyncio
@@ -242,3 +244,26 @@ async def test_favorite_without_the_position_is_not_notified(client: AsyncClient
 
     notifs = (await client.get("/api/v1/notifications", headers=headers)).json()
     assert notifs == []
+
+
+@pytest.mark.parametrize("estado", ["deleted", "suspended"])
+async def test_cuenta_no_activa_no_se_marca_ni_aparece_en_favoritos(
+    client: AsyncClient, session_factory, estado: str
+):
+    employer = await _employer_with_company(client, f"fav_emp_{estado}@staffya.com")
+    _worker, worker_id = await _worker_with_profile(client, f"fav_w_{estado}@staffya.com")
+    assert (await client.put(f"/api/v1/favorites/{worker_id}", headers=employer)).status_code == 200
+    other_emp = await _employer_with_company(client, f"fav_emp2_{estado}@staffya.com")
+
+    async with session_factory() as session:
+        await session.execute(
+            update(UserModel)
+            .where(UserModel.email == f"fav_w_{estado}@staffya.com")
+            .values(status=estado)
+        )
+        await session.commit()
+
+    listed = await client.get("/api/v1/favorites", headers=employer)
+    assert listed.json() == []
+    nuevo = await client.put(f"/api/v1/favorites/{worker_id}", headers=other_emp)
+    assert nuevo.status_code == 404

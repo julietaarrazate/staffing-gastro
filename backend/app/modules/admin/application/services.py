@@ -1063,7 +1063,7 @@ class AdminService:
         (`identity/api/routes.py::update_me`), porque el sello quedaría sobre
         un nombre que nadie comparó con un documento. Queda registrado quién
         lo hizo y por qué; el nombre no va al registro (dato personal)."""
-        user = await self._get(user_id)
+        user = await self._get_existing(user_id)
         user.full_name = full_name.strip()
         updated = await self._users.update(user)
         if self._verified_name_setter is not None:
@@ -1099,7 +1099,7 @@ class AdminService:
         turnos colgados."""
         if actor.id == user_id:
             raise CannotModifySelfError()
-        user = await self._get(user_id)
+        user = await self._get_existing(user_id)
         if self._suspension_effects is not None:
             await self._suspension_effects.apply_account_suspension(user.id)
         user.suspend()
@@ -1184,19 +1184,19 @@ class AdminService:
         """Reactiva a un usuario suspendido. No toca turnos (ADR-0024, punto
         9): lo que estaba oculto vuelve a verse solo si sigue vigente, y lo
         cancelado o reabierto no se deshace."""
-        user = await self._get(user_id)
+        user = await self._get_existing(user_id)
         user.activate()
         return await self._users.update(user)
 
     async def verify_user(self, user_id: UUID) -> User:
         """Marca a un usuario como verificado."""
-        user = await self._get(user_id)
+        user = await self._get_existing(user_id)
         user.verify()
         return await self._users.update(user)
 
     async def promote_to_admin(self, user_id: UUID) -> User:
         """Promueve a un usuario al rol de administrador."""
-        user = await self._get(user_id)
+        user = await self._get_existing(user_id)
         user.promote_to_admin()
         return await self._users.update(user)
 
@@ -1238,7 +1238,7 @@ class AdminService:
         escalada/confusión de sesiones). El llamador (capa API) registra el
         evento en el log de auditoría — este método no lo hace porque no
         conoce quién es la administradora que lo pidió."""
-        user = await self._get(user_id)
+        user = await self._get_existing(user_id)
         if user.role == UserRole.ADMIN:
             raise CannotImpersonateAdminError()
         # La marca hace que la sesión sea de sólo lectura (PRI-09) y deja en
@@ -1267,5 +1267,15 @@ class AdminService:
     async def _get(self, user_id: UUID) -> User:
         user = await self._users.get_by_id(user_id)
         if user is None:
+            raise TargetUserNotFoundError()
+        return user
+
+    async def _get_existing(self, user_id: UUID) -> User:
+        """Como `_get`, para las acciones que CAMBIAN la cuenta o entran a
+        ella: una cuenta que su dueña eliminó ya no es de nadie. No se
+        reactiva, no se le cambia el nombre ni se la mira con «Ver como»
+        (reactivarla dejaría una cuenta viva sin dueña ni forma de entrar)."""
+        user = await self._get(user_id)
+        if user.is_deleted:
             raise TargetUserNotFoundError()
         return user

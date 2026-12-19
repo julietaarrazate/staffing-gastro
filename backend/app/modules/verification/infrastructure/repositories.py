@@ -14,6 +14,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.chunks import chunks
+from app.core.cloudinary import delivery_url_cloud, parse_cloudinary_url
+from app.core.config import settings
 from app.core.row_state import unchanged_since_read
 from app.modules.application.domain.value_objects import ApplicationStatus
 from app.modules.application.infrastructure.models import ShiftApplicationModel
@@ -418,6 +420,32 @@ def queue_file_deletions(
     deletions = [EvidenceFileDeletion.request(file, now) for file in files]
     SqlAlchemyEvidenceFileDeletionRepository(session).add_pending(deletions)
     return [deletion.id for deletion in deletions]
+
+
+def queue_image_url_deletions(session: AsyncSession, urls: list[str | None]) -> list[UUID]:
+    """Manda a la cola de borrado las imágenes de un perfil que se da de baja
+    (foto, logo, foto del local), a partir de su URL. Sólo las que están en
+    el Cloudinary de Oído: una URL de otro lado (un avatar de Google, una
+    imagen de ejemplo) no es nuestra para borrar. Sin commit, como
+    `queue_file_deletions`."""
+    files: list[EvidenceFile] = []
+    for url in urls:
+        if not url or not settings.cloudinary_cloud_name:
+            continue
+        if delivery_url_cloud(url) != settings.cloudinary_cloud_name:
+            continue
+        parsed = parse_cloudinary_url(url)
+        if parsed is None:
+            continue
+        files.append(
+            EvidenceFile(
+                public_id=parsed.public_id,
+                resource_type=parsed.resource_type,
+                format=parsed.format,
+                delivery_type=parsed.type,
+            )
+        )
+    return queue_file_deletions(session, files) if files else []
 
 
 class SqlAlchemyEvidenceFileDeletionRepository(EvidenceFileDeletionRepository):
