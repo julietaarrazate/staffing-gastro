@@ -24,9 +24,10 @@ import {
   StatCard,
   StatCardSkeleton,
 } from "@/components/admin/AdminStats";
-import { formatCount, inboxIncompleto, useAdminInbox } from "@/components/admin/AdminInbox";
+import { INBOX_LIST_LIMIT, formatCount, inboxIncompleto, useAdminInbox } from "@/components/admin/AdminInbox";
 import { CARGA_FALLIDA_TEXTO, ErrorBanner } from "@/components/ui";
-import { useEsCompu } from "@/lib/use-es-compu";
+import { useEsCelular, useEsCompu } from "@/lib/use-es-compu";
+import { NAV } from "@/components/admin/secciones";
 import { RecAdmin, RecAdminSkeleton, TarjetaAdmin } from "@/components/admin/CompuAdmin";
 import HoyEnNumeros from "@/components/admin/HoyEnNumeros";
 
@@ -81,6 +82,94 @@ function PendingCard({
   );
 }
 
+type Pendiente = {
+  href: string;
+  label: string;
+  /** `null` = no se pudo saber: nunca se cuenta como «en cero». */
+  count: string | null;
+  n: number | null;
+  action: string;
+  /** Lo que dice la línea de ceros cuando no hay nada que hacer. */
+  cero: string;
+};
+
+/**
+ * Celular (Julieta, 2026-12-19): lo que espera una acción, con el número y un
+ * toque para resolverlo; lo que está en cero se resume en UNA línea (sólo con
+ * los que cargaron: uno que falló sigue como fila, «No pudimos cargar»); y
+ * todas las secciones a la vista en dos columnas, sin arrastrar.
+ */
+function HoyCelular({ pendientes, loaded }: { pendientes: Pendiente[]; loaded: boolean }) {
+  const { inbox } = useAdminInbox();
+  const filas = pendientes.filter((p) => p.n === null || p.n > 0);
+  const ceros = pendientes.filter((p) => p.n === 0).map((p) => p.cero);
+  const linea = ceros.length ? `${ceros.join(", ")}.`.replace(/^./, (c) => c.toUpperCase()) : null;
+  return (
+    <div>
+      <section aria-label="Pendientes" className="mt-1">
+        {loaded ? (
+          <>
+            {filas.length > 0 && (
+              <ul className="grid gap-1.5">
+                {filas.map((p) => (
+                  <li key={p.href}>
+                    <Link href={p.href} className="tarjeta-suave admin-tarjeta-link flex min-h-12 items-center gap-3 px-4 py-1.5">
+                      <span className={`w-9 shrink-0 text-xl font-extrabold ${p.n === null ? "text-ink-mute" : "text-ink"}`}>
+                        {p.count ?? "—"}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block break-words text-sm font-semibold text-ink">{p.label}</span>
+                        <span className="block text-xs font-semibold text-ink-soft">
+                          {p.n === null ? "No pudimos cargar" : `${p.action} →`}
+                        </span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {linea && (
+              <p className={`px-1 text-sm font-medium text-ink-soft ${filas.length ? "mt-3" : ""}`} data-testid="hoy-ceros">
+                {filas.length === 0 && ceros.length === pendientes.length ? "Todo al día. " : ""}
+                {linea}
+              </p>
+            )}
+          </>
+        ) : (
+          <div className="grid gap-2" aria-hidden>
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+          </div>
+        )}
+      </section>
+
+      <section aria-label="Secciones del panel" className="mt-5">
+        <SectionLabel>Secciones</SectionLabel>
+        <ul className="mt-2 grid grid-cols-2 gap-1.5">
+          {NAV.filter((item) => item.href !== "/admin").map((item) => {
+            const badge = item.badge?.(inbox) ?? null;
+            return (
+              <li key={item.href}>
+                <Link
+                  href={item.href}
+                  className="tarjeta-suave admin-tarjeta-link flex min-h-11 items-center justify-between gap-2 px-3.5 py-1.5 text-sm font-semibold text-ink"
+                >
+                  <span className="min-w-0 break-words">{item.label}</span>
+                  {badge && (
+                    <span className="shrink-0 rounded-full bg-danger-tint px-1.5 text-xs font-bold text-danger-text">
+                      {badge}
+                    </span>
+                  )}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
 export default function AdminTodayPage() {
   const { token, user } = useAuth();
   const { inbox, loaded, reload } = useAdminInbox();
@@ -104,10 +193,11 @@ export default function AdminTodayPage() {
   // ADR-0033: desde `lg`, tarjetas en la grilla de 12 (maqueta
   // `compu-tarjetas/admin-inicio.html`). Mismos números, enlaces y textos.
   const compu = useEsCompu();
+  const celular = useEsCelular();
 
   const encabezado = (
     <AdminHeading
-      title={firstName ? `Hola, ${firstName}` : "Hoy"}
+      title={firstName && !celular ? `Hola, ${firstName}` : "Hoy"}
       subtitle="Lo que espera una acción tuya, y cómo viene la promesa de los 10 minutos."
     />
   );
@@ -229,6 +319,69 @@ export default function AdminTodayPage() {
     );
   }
 
+  const promesa = (
+    <div className="mt-8">
+      <SectionLabel>La promesa: turno cubierto en menos de 10 minutos</SectionLabel>
+      {stats ? (
+        <>
+          <div className="mt-2 grid grid-cols-2 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]">
+            <StatCard
+              label="Tiempo promedio de cobertura"
+              value={
+                stats.avg_time_to_fill_minutes === null
+                  ? "—"
+                  : `${stats.avg_time_to_fill_minutes.toFixed(0)} min`
+              }
+            />
+            <StatCard
+              label="Cubiertos en menos de 10 min"
+              value={
+                stats.pct_filled_under_10_min === null
+                  ? "—"
+                  : `${stats.pct_filled_under_10_min.toFixed(0)}%`
+              }
+            />
+          </div>
+          <p className="mt-1.5 px-1 text-xs text-ink-soft">
+            Sobre {stats.coverage_sample_size} turno
+            {stats.coverage_sample_size === 1 ? "" : "s"} cubierto
+            {stats.coverage_sample_size === 1 ? "" : "s"} hasta ahora.{" "}
+            <Link href="/admin/metricas" className="underline">
+              Ver todas las métricas
+            </Link>
+          </p>
+        </>
+      ) : statsFailed ? (
+        <ErrorBanner message={`No pudimos cargar los números. ${CARGA_FALLIDA_TEXTO}`} onRetry={loadStats} />
+      ) : (
+        <div className="mt-2 grid grid-cols-2 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]" aria-hidden>
+          <StatCardSkeleton />
+          <StatCardSkeleton />
+        </div>
+      )}
+    </div>
+  );
+
+  if (celular) {
+    const num = (n: number | null, tope?: number) => (n === null ? null : tope === undefined ? String(n) : formatCount(n, tope));
+    const pendientes: Pendiente[] = [
+      { href: "/admin/en-vivo?filtro=urgentes", label: "Urgentes sin cubrir", n: inbox.urgentUncovered, count: num(inbox.urgentUncovered), action: "Ver en vivo", cero: "sin urgentes" },
+      { href: "/admin/en-vivo?filtro=ausencias", label: "Ausencias de hoy", n: inbox.noShowsToday, count: num(inbox.noShowsToday), action: "Ver ausencias", cero: "sin ausencias" },
+      { href: "/admin/verificacion", label: "Identidades por verificar", n: inbox.identities, count: num(inbox.identities, Infinity), action: "Revisar", cero: "identidades al día" },
+      { href: "/admin/support", label: "Tickets de soporte abiertos", n: inbox.openTickets, count: num(inbox.openTickets, INBOX_LIST_LIMIT), action: "Responder", cero: "soporte al día" },
+      { href: "/admin/leads", label: "Comercios sin contactar", n: inbox.newLeads, count: num(inbox.newLeads, Infinity), action: "Contactar", cero: "sin comercios por contactar" },
+    ];
+    return (
+      <div>
+        {encabezado}
+        {avisoInbox}
+        <HoyCelular pendientes={pendientes} loaded={loaded} />
+        <HoyEnNumeros token={token} />
+        {promesa}
+      </div>
+    );
+  }
+
   return (
     <div>
       {encabezado}
@@ -308,46 +461,7 @@ export default function AdminTodayPage() {
 
       <HoyEnNumeros token={token} />
 
-      <div className="mt-8">
-        <SectionLabel>La promesa: turno cubierto en menos de 10 minutos</SectionLabel>
-        {stats ? (
-          <>
-            <div className="mt-2 grid grid-cols-2 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]">
-              <StatCard
-                label="Tiempo promedio de cobertura"
-                value={
-                  stats.avg_time_to_fill_minutes === null
-                    ? "—"
-                    : `${stats.avg_time_to_fill_minutes.toFixed(0)} min`
-                }
-              />
-              <StatCard
-                label="Cubiertos en menos de 10 min"
-                value={
-                  stats.pct_filled_under_10_min === null
-                    ? "—"
-                    : `${stats.pct_filled_under_10_min.toFixed(0)}%`
-                }
-              />
-            </div>
-            <p className="mt-1.5 px-1 text-xs text-ink-soft">
-              Sobre {stats.coverage_sample_size} turno
-              {stats.coverage_sample_size === 1 ? "" : "s"} cubierto
-              {stats.coverage_sample_size === 1 ? "" : "s"} hasta ahora.{" "}
-              <Link href="/admin/metricas" className="underline">
-                Ver todas las métricas
-              </Link>
-            </p>
-          </>
-        ) : statsFailed ? (
-          <ErrorBanner message={`No pudimos cargar los números. ${CARGA_FALLIDA_TEXTO}`} onRetry={loadStats} />
-        ) : (
-          <div className="mt-2 grid grid-cols-2 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]" aria-hidden>
-            <StatCardSkeleton />
-            <StatCardSkeleton />
-          </div>
-        )}
-      </div>
+      {promesa}
     </div>
   );
 }
