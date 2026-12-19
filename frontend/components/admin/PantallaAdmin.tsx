@@ -97,7 +97,7 @@ export function PantallaAdmin({
               en una ficha) y el título; en la portada, «Administración · Hoy».
               Sin saludo ni bajada: lo útil empieza arriba. */}
           <div className="flex min-h-11 items-center gap-2 md:hidden">
-            {t.volver || enSeccion ? (
+            {t.volver || (enSeccion && conMenu) ? (
               <Link
                 href={t.volver?.href ?? "/admin"}
                 aria-label={t.volver?.label ?? "Volver al panel"}
@@ -111,7 +111,11 @@ export function PantallaAdmin({
               </p>
             )}
             <span aria-hidden className="opacity-60">·</span>
-            <h1 className="min-w-0 truncate text-lg font-extrabold leading-tight">{t.title}</h1>
+            {/* Un solo `<h1>` en el DOM (el de la tablet y la compu): éste es el
+                título del celular, como encabezado de nivel 1 sin repetir la etiqueta. */}
+            <p role="heading" aria-level={1} className="min-w-0 break-words text-lg font-extrabold leading-tight">
+              {t.title}
+            </p>
           </div>
           {t.volver ? (
             <Link href={t.volver.href} aria-label={t.volver.label} className="boton-vidrio vuelta-compu admin-no-celular h-11 w-11">
@@ -123,8 +127,10 @@ export function PantallaAdmin({
             </p>
           )}
           <h1 className="titulo-pantalla encabezado-compu-titulo admin-no-celular mt-3 break-words lg:mt-0">{t.title}</h1>
+          {/* La ficha de una persona lleva su mail en la bajada: es dato, no
+              explicación, y se ve también en el celular. */}
           {t.subtitle && (
-            <p className="encabezado-compu-bajada admin-no-celular mt-1 break-words text-sm font-medium">
+            <p className={`encabezado-compu-bajada ${t.volver ? "" : "admin-no-celular"} mt-1 break-words text-sm font-medium`}>
               {t.subtitle}
               <span ref={setBajadaEl} aria-live="polite" className="hidden lg:inline" />
             </p>
