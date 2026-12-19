@@ -299,6 +299,30 @@ listados más abajo.
   por mail a los 3 y a los 7 días de esa confirmación, uno de cada uno, con la
   prioridad más baja del tope (`EMAIL_DAILY_LIMIT_RECORDATORIO`, 30) y un
   máximo de 20 mails por pasada. Las cuentas de Google nacen confirmadas.
+  La pasada reintenta primero las confirmaciones que nunca se intentaron; una
+  dirección que el proveedor no acepta (habiendo cupo) pasa al final de la
+  fila y al tercer fallo no se insiste más (esa cuenta sigue operando y puede
+  pedir «Reenviar mail»). Un día sin cupo no cuenta como fallo.
+- **El nombre del titular no está en la ficha pública del comercio**
+  (2026-12-19): `GET /companies/{id}` muestra sólo el nombre del comercio. El
+  nombre de la persona titular de la cuenta (`owner_full_name`, «A cargo de
+  …») viaja sólo al propio comercio, a la admin y a quien trabaja y está
+  **asignado o confirmado en un turno vigente** de ese comercio (desde que lo
+  eligen hasta que el turno se cierra; con el turno finalizado, pagado,
+  cancelado o rechazado deja de verlo). Al resto le llega nulo y la ficha no
+  muestra el renglón. Regla en `backend/app/modules/company/api/routes.py`
+  (`_sees_owner`) y `company/api/dependencies.py` (`AssignedWorkerRelation`).
+- **Plazo de revisión de identidad: 48 horas hábiles** (2026-12-19). Al enviar
+  DNI y selfie (y el comercio su constancia) la pantalla dice «La revisión
+  tarda hasta 48 horas hábiles (de lunes a viernes)», y lo repite mientras
+  está en revisión. No se promete nada más: ni aprobación automática ni
+  compensación. Horas hábiles = las de lunes a viernes en hora de Argentina;
+  **los feriados cuentan como hábiles** (simplificación). Única definición:
+  `backend/app/modules/verification/domain/review_deadline.py`; la API la
+  manda en `review_business_hours` (`/identity/me`). En la cola de la admin
+  cada verificación trae `review_due_at` y `overdue`, la pantalla la marca
+  «Vencida», el resumen dice cuántas son y el mail diario de las 9 también.
+  El orden de la cola no cambió (primero quien ya se postuló).
 
 ## Deuda conocida viva (no reabrir sin necesidad)
 
