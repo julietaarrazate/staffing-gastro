@@ -178,9 +178,12 @@ async def get_my_earnings(current_user: WorkerDep, service: ServiceDep):
 
 
 def _available_now_response(profile: WorkerProfile) -> AvailableNowResponse:
+    position = profile.available_now_position
     return AvailableNowResponse(
         active=profile.is_available_now,
         until=profile.available_now_until if profile.is_available_now else None,
+        latitude=position[0] if position else None,
+        longitude=position[1] if position else None,
     )
 
 

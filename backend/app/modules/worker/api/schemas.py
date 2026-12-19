@@ -136,15 +136,21 @@ class AvailableNowInput(BaseModel):
 
 
 class AvailableNowResponse(BaseModel):
-    """Estado de "Disponible ahora" del trabajador autenticado. Deliberadamente
-    SIN latitude/longitude: a diferencia de `WorkerProfileResponse` (que
-    también sirve para el perfil PÚBLICO, `GET /workers/{id}`), esta respuesta
-    sólo la ve el propio trabajador — pero mantenerla sin coordenadas evita
-    que un cambio futuro que reutilice este schema en otro lado filtre la
-    posición exacta por descuido."""
+    """Estado de "Disponible ahora" del trabajador autenticado.
+
+    `latitude`/`longitude` son la posición que la propia persona compartió al
+    prenderlo, y sólo viajan mientras sigue vigente (ADR-0043): su Inicio y su
+    Mapa miden las distancias desde ahí, el mismo punto que usa el servidor
+    para armar su feed. Es un dato de ella para ella: este schema se usa
+    únicamente en `/workers/me/available-now` (rol trabajador, su propio
+    perfil). NO reutilizarlo en ninguna respuesta que vea un comercio u otra
+    persona: ahí la posición va siempre desplazada (`fuzz_point`) o como
+    distancia."""
 
     active: bool
     until: datetime | None = None
+    latitude: float | None = None
+    longitude: float | None = None
 
 
 class WorkerEarningsResponse(BaseModel):

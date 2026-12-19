@@ -2989,8 +2989,9 @@ class ShiftService(AccountSuspensionEffects, SuspendedAccountShiftCloser):
     ) -> list[Shift]:
         """Turnos abiertos para el trabajador.
 
-        `origin` es desde dónde se mide «cerca» (la zona de su perfil, o el
-        punto de una búsqueda). `nearby_only` es el feed del Inicio y del
+        `origin` es desde dónde se mide «cerca» (la posición de "Disponible
+        ahora" mientras está vigente, si no la zona de su perfil, o el punto
+        de una búsqueda; lo resuelve `get_feed_origin`). `nearby_only` es el feed del Inicio y del
         Mapa: sólo lo que queda dentro de `FEED_RADIUS_KM`. Sin él es Buscar,
         la pantalla para mirar otras zonas: se muestra todo, ordenado por
         distancia cuando hay desde dónde medir.

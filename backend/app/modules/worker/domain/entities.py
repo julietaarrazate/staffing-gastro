@@ -133,6 +133,18 @@ class WorkerProfile:
             return False
         return _naive(datetime.now(timezone.utc)) < _naive(self.available_now_until)
 
+    @property
+    def available_now_position(self) -> tuple[float, float] | None:
+        """La posición de "Disponible ahora" MIENTRAS sigue vigente; `None` si
+        está apagado, si venció o si no hay punto guardado. Es la única puerta
+        para leer esa posición fuera de este módulo: quien la use (el feed del
+        propio trabajador, ADR-0043) no puede olvidarse del vencimiento."""
+        if not self.is_available_now:
+            return None
+        if self.available_now_latitude is None or self.available_now_longitude is None:
+            return None
+        return (self.available_now_latitude, self.available_now_longitude)
+
     def go_available_now(self, latitude: float, longitude: float) -> None:
         """Prende "Disponible ahora": captura ESTA posición, vigente por
         `AVAILABLE_NOW_TTL` o hasta apagarlo. No acumula historial — cada
