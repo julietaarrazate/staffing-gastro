@@ -254,7 +254,13 @@ cambió»).
 
 ## Lo que queda afuera
 
-- El costo de bcrypt (sigue en 12).
+- El costo de bcrypt (seguía en 12). **Actualización 2026-12-18:** pasó a 10,
+  configurable con `BCRYPT_ROUNDS` (mínimo 10), en la tanda final de la
+  revisión previa a la beta: con una sola CPU el hash es lo que limita las
+  altas por hora, y 10 es el mínimo que se recomienda hoy. Los hashes de costo
+  12 ya guardados siguen verificando. Las cifras de capacidad de este ADR se
+  midieron con costo 12: con 10 cada hash tarda cerca de la cuarta parte, sin
+  medición nueva.
 - La renovación de sesión y el candado por cuenta (P1, arriba).
 - El límite de 5 altas por minuto por IP: no cambia.
 - Dos altas simultáneas **con Google** del mismo email, o la primera cuenta

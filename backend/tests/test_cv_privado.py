@@ -611,3 +611,19 @@ async def test_el_script_no_pisa_un_cv_que_cambio_mientras_corria(
     assert report.rows_migrated == 0
     assert any("cambió mientras corría" in p for p in report.problems)
 
+
+
+async def test_una_postulacion_retirada_no_da_acceso_al_cv(client, cloudinary_on):
+    worker, profile_id, _cv_ = await _worker_with_cv(client, "cvp_retirada@test.com")
+    employer = await _employer_with_company(client, "cvp_retirada_emp@test.com")
+    shift_id = await _published_shift_near_start(client, employer)
+    applied = await client.post(f"/api/v1/applications/shifts/{shift_id}", headers=worker)
+    assert applied.status_code in (200, 201)
+    assert (await _link(client, profile_id, employer)).status_code == 200
+
+    retirada = await client.post(
+        f"/api/v1/applications/{applied.json()['id']}/withdraw", headers=worker
+    )
+    assert retirada.status_code == 200, retirada.text
+    # Quien se retiró dejó de elegir a este comercio: ya no ve el CV.
+    assert (await _link(client, profile_id, employer)).status_code == 404

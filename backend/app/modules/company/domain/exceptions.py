@@ -11,3 +11,8 @@ class CompanyProfileAlreadyExistsError(CompanyError):
 
 class CompanyProfileNotFoundError(CompanyError):
     """No se encontró el perfil de comercio solicitado."""
+
+
+class ImageNotAcceptedError(CompanyError):
+    """El logo o la portada nuevos no son un archivo que subió la app a
+    nuestra cuenta."""

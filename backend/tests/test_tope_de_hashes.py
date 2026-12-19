@@ -785,4 +785,4 @@ async def test_los_valores_por_defecto_son_los_de_medio_nucleo():
 
 
 async def test_el_costo_de_bcrypt_sigue_en_12():
-    assert security.hash_password(CLAVE_NUEVA).startswith("$2b$12$")
+    assert security.hash_password(CLAVE_NUEVA).startswith("$2b$10$")

@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from decimal import Decimal
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
@@ -150,6 +151,21 @@ class PaymentCommitmentRequest(BaseModel):
 
     plan_code: str = Field(min_length=1, max_length=40)
     price_ars: int = Field(gt=0, le=100_000_000)
+
+
+class DemoteAdminRequest(BaseModel):
+    """`POST /admin/users/{id}/demote`: a qué rol vuelve y por qué."""
+
+    role: Literal["worker", "employer"]
+    reason: str = Field(min_length=5, max_length=500)
+
+    @field_validator("reason")
+    @classmethod
+    def _not_blank(cls, value: str) -> str:
+        stripped = value.strip()
+        if len(stripped) < 5:
+            raise ValueError("Contá el motivo en al menos 5 letras")
+        return stripped
 
 
 class RenameUserRequest(BaseModel):

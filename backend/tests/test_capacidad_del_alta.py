@@ -849,7 +849,7 @@ async def test_ingresar_con_contrasena_a_una_cuenta_sin_contrasena_cuesta_lo_mis
     assert len({r.content for r in con_clave}) == 1
     assert len(bcrypt_contado.verificaciones) == len(con_clave)
     assert all(hashed != NO_PASSWORD_HASH for _, hashed in bcrypt_contado.verificaciones)
-    assert all(hashed.startswith("$2b$12$") for _, hashed in bcrypt_contado.verificaciones)
+    assert all(hashed.startswith("$2b$10$") for _, hashed in bcrypt_contado.verificaciones)
 
 
 async def test_la_marca_no_es_un_hash_de_bcrypt_ni_una_contrasena_valida():
@@ -878,7 +878,7 @@ async def test_una_cuenta_sin_contrasena_puede_ponerse_una_con_el_mail_de_recupe
     )
     assert response.status_code == 204
     usuario = await _usuario(session_factory, "pone-clave@gmail.com")
-    assert usuario.hashed_password.startswith("$2b$12$")
+    assert usuario.hashed_password.startswith("$2b$10$")
     ingreso = await client.post(
         f"{API}/auth/login",
         json={"email": "pone-clave@gmail.com", "password": CLAVE_NUEVA},
@@ -923,7 +923,7 @@ async def test_el_reclamo_deja_la_cuenta_sin_contrasena_verificada_y_sin_sesione
     await register_user(client, email="victima@gmail.com", password=CLAVE_DEL_OTRO)
     refresh_del_otro = client.cookies.get("staffya_refresh")
     usuario = await _usuario(session_factory, "victima@gmail.com")
-    assert usuario.hashed_password.startswith("$2b$12$")
+    assert usuario.hashed_password.startswith("$2b$10$")
     pasadas = bcrypt_contado.pasadas
 
     con_google("victima@gmail.com")
@@ -1070,7 +1070,7 @@ async def test_un_token_de_otra_cuenta_no_cambia_la_contrasena(
     assert (await _token_de(session_factory)).used_at is None
     assert (
         await _usuario(session_factory, "otra-cuenta@staffya.com")
-    ).hashed_password.startswith("$2b$12$")
+    ).hashed_password.startswith("$2b$10$")
 
 
 async def test_si_la_contrasena_nueva_falla_a_mitad_de_camino_no_cambia_nada(
