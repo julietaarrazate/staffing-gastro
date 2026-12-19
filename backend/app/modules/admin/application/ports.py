@@ -50,6 +50,8 @@ ACTION_RENAME = "corregir_nombre"
 ACTION_CLOSE_SHIFT = "cerrar_turno"
 ACTION_SET_COMMITMENT = "registrar_compromiso"
 ACTION_CLEAR_COMMITMENT = "borrar_compromiso"
+# La admin cerró sus demás sesiones desde Ajustes (`POST /auth/sessions/revoke-others`).
+ACTION_CLOSE_OTHER_SESSIONS = "cerrar_otras_sesiones"
 TARGET_USER = "usuario"
 TARGET_SHIFT = "turno"
 ACTION_CLEAR_SURVEY_CONTACT = "borrar_contacto_encuesta"

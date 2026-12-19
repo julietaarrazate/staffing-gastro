@@ -16,7 +16,7 @@ from uuid import UUID, uuid4
 import jwt
 
 from app.core.config import settings
-from app.core.tz import hoy_art
+from app.core.tz import hoy_art, now_art
 from app.core.security import (
     ACCESS_TOKEN,
     REFRESH_TOKEN,
@@ -75,6 +75,12 @@ from app.modules.identity.domain.exceptions import (
     TwoFactorNotEnabledError,
     UserNotFoundError,
 )
+from app.modules.identity.domain.device import (
+    OpenSession,
+    clean_user_agent,
+    device_label,
+    is_known_device,
+)
 from app.modules.identity.domain.google_verifier import GoogleTokenVerifier
 from app.modules.identity.domain.origen_alta import OrigenAlta, origen_de_alta_publica
 from app.modules.identity.domain.repositories import (
@@ -94,6 +100,7 @@ from app.modules.identity.domain.value_objects import (
 from app.modules.notification.domain.email_sender import EmailPriority, EmailSender
 from app.modules.notification.domain.email_templates import (
     render_google_claimed_account_email_html,
+    render_new_admin_device_email_html,
     render_password_reset_email_html,
     render_welcome_employer_email_html,
     render_welcome_worker_email_html,
@@ -647,7 +654,7 @@ class IdentityService:
             _remember_terms_accepted(session.user)
         return False
 
-    async def refresh(self, refresh_token: str) -> TokenPair:
+    async def refresh(self, refresh_token: str, user_agent: str | None = None) -> TokenPair:
         """Emite un nuevo par de tokens a partir de un refresh token válido.
 
         Rotación (ADR-0002): el refresh usado queda revocado, con su sucesora
@@ -664,7 +671,12 @@ class IdentityService:
         cookie (CON-02) o el reintento de quien no recibió la respuesta
         (SES-01). Recibe un par nuevo una sola vez, y la sucesora que no le
         llegó se revoca; las demás sesiones no se tocan.
+
+        La sesión nueva sigue siendo «la de ese dispositivo» (2026-12-19):
+        hereda cuándo se entró, y el navegador es el de este pedido
+        (`user_agent`) o, si no vino, el que ya tenía.
         """
+        user_agent = clean_user_agent(user_agent)
         payload = self._decode_refresh(refresh_token)
         jti = payload["jti"]
         generation = _generation_of(payload)
@@ -679,10 +691,12 @@ class IdentityService:
         if owner.session_generation != generation:
             self._reject_closed_generation(owner)
         if session.is_revoked:
-            return await self._refresh_within_grace(session, generation, two_factor_verified)
+            return await self._refresh_within_grace(
+                session, generation, two_factor_verified, user_agent
+            )
 
         user = await self._active_session_owner(session)
-        successor = self._new_refresh_session(user)
+        successor = self._new_refresh_session(user, after=session, user_agent=user_agent)
         if await self._sessions.rotate(
             jti, datetime.now(timezone.utc), successor, generation=generation
         ):
@@ -695,10 +709,16 @@ class IdentityService:
         session = await self._sessions.get_by_jti(jti)
         if session is None:
             raise InvalidTokenError()
-        return await self._refresh_within_grace(session, generation, two_factor_verified)
+        return await self._refresh_within_grace(
+            session, generation, two_factor_verified, user_agent
+        )
 
     async def _refresh_within_grace(
-        self, session: RefreshSession, generation: int, two_factor_verified: bool
+        self,
+        session: RefreshSession,
+        generation: int,
+        two_factor_verified: bool,
+        user_agent: str | None = None,
     ) -> TokenPair:
         """Un refresh ya revocado: par nuevo por la ventana de gracia si
         corresponde (una vez, con la sucesora todavía viva), o robo."""
@@ -706,7 +726,7 @@ class IdentityService:
         if not session.rotated_within_grace(now):
             await self._reject_reused_refresh(session, generation)
         user = await self._active_session_owner(session)
-        successor = self._new_refresh_session(user)
+        successor = self._new_refresh_session(user, after=session, user_agent=user_agent)
         if not await self._sessions.use_rotation_grace(
             session, now, successor, generation=generation
         ):
@@ -811,6 +831,135 @@ class IdentityService:
         if session is None:
             raise InvalidTokenError()
         await self._sessions.revoke(jti)
+
+    # --- Sesiones abiertas (2026-12-19) -----------------------------------
+
+    async def note_sign_in(
+        self, tokens: TokenPair, user_agent: str | None, *, admin_login: bool = False
+    ) -> None:
+        """Anota desde qué navegador se abrió la sesión de `tokens`, para
+        «Sesiones abiertas».
+
+        Con `admin_login` (el ingreso de admin ya pasó los dos pasos), si la
+        cuenta es admin y el dispositivo no se le conocía, le avisa por mail.
+        «Conocido»: mismo navegador y sistema (`device_label`) que alguna
+        otra sesión de la cuenta, viva o cerrada, de los últimos
+        `refresh_token_expire_days` días. No mira IP ni versión.
+
+        Nunca frena el ingreso: la sesión ya está abierta y la credencial
+        era la correcta. Si algo de esto falla, queda en el log."""
+        try:
+            jti = self._decode_refresh(tokens.refresh_token)["jti"]
+            user = tokens.user
+            cleaned = clean_user_agent(user_agent)
+            is_new = False
+            if admin_login and user.role == UserRole.ADMIN:
+                since = datetime.now(timezone.utc) - timedelta(
+                    days=settings.refresh_token_expire_days
+                )
+                seen = await self._sessions.user_agents_since(user.id, since, exclude_jti=jti)
+                is_new = not is_known_device(cleaned, seen)
+            if cleaned is not None:
+                await self._sessions.set_user_agent(jti, cleaned)
+            if is_new:
+                await self._send_new_admin_device_email(user, device_label(cleaned))
+        except Exception:
+            logger.exception(
+                "No se pudo anotar el dispositivo del ingreso user_id=%s", tokens.user.id
+            )
+
+    async def _send_new_admin_device_email(self, user: User, device: str) -> None:
+        """Best-effort, como el resto de los mails: si no sale, el ingreso
+        sigue. El mail no va a los logs, sólo el id."""
+        html = render_new_admin_device_email_html(
+            user.full_name,
+            device,
+            now_art().strftime("%d/%m/%Y a las %H:%M"),
+            f"{settings.frontend_url}/profile/settings",
+        )
+        try:
+            await self._email_sender.send(
+                to=user.email,
+                subject="Ingreso a tu cuenta de Oído desde un dispositivo nuevo",
+                html=html,
+                priority=EmailPriority.URGENTE,
+            )
+        except Exception:
+            logger.exception(
+                "No se pudo enviar el aviso de dispositivo nuevo a %s", user.id
+            )
+
+    def _own_refresh_jti(self, user: User, refresh_token: str | None) -> str | None:
+        """El `jti` de la cookie de renovación, si es de esta cuenta."""
+        if not refresh_token:
+            return None
+        try:
+            payload = self._decode_refresh(refresh_token)
+        except InvalidTokenError:
+            return None
+        return payload["jti"] if payload.get("sub") == str(user.id) else None
+
+    async def list_sessions(self, user: User, refresh_token: str | None) -> list[OpenSession]:
+        """Las sesiones abiertas de la cuenta, una por dispositivo. La de
+        este navegador (la de `refresh_token`, su cookie) va primero y
+        marcada; si la cookie no vino o no es de la cuenta, ninguna."""
+        current_jti = self._own_refresh_jti(user, refresh_token)
+        active = await self._sessions.list_active_for_user(user.id, datetime.now(timezone.utc))
+        listed = [
+            OpenSession(
+                id=session.id,
+                device=device_label(session.user_agent),
+                started_at=session.started_at or session.created_at,
+                last_used_at=session.created_at,
+                current=session.jti == current_jti,
+            )
+            for session in active
+        ]
+        return sorted(listed, key=lambda item: not item.current)
+
+    async def close_other_sessions(
+        self, session: AuthenticatedSession, refresh_token: str | None, user_agent: str | None
+    ) -> tuple[TokenPair, int]:
+        """Cierra todas las sesiones de la cuenta y le abre una nueva a
+        este navegador. Devuelve esa sesión y cuántas otras se cerraron.
+
+        Se cierra la generación entera, igual que al activar la verificación
+        en dos pasos (ADR-0041), y no sólo las filas de las demás: así sus
+        tokens de acceso dejan de servir en el acto y no a los 15 minutos, y
+        se cortan sus conexiones en vivo. La sesión nueva conserva lo que
+        esta ya había probado (el código de los dos pasos) y cuándo se entró
+        en este dispositivo."""
+        user = session.user
+        generation = user.session_generation
+        current_jti = self._own_refresh_jti(user, refresh_token)
+        active = await self._sessions.list_active_for_user(user.id, datetime.now(timezone.utc))
+        current = next((item for item in active if item.jti == current_jti), None)
+        if current is None:
+            # Sin la cookie de sesión de este navegador no se cierra nada: un
+            # token de acceso suelto (filtrado en un log, por ejemplo) no
+            # alcanza para echar a la dueña y quedarse con una sesión nueva.
+            raise InvalidTokenError()
+        others = len(active) - 1
+
+        closed = await self._revoke_everything(user.id, if_generation=generation)
+        tokens = None
+        if closed is not None:
+            successor = self._new_refresh_session(
+                user, after=current, user_agent=clean_user_agent(user_agent)
+            )
+            if await self._sessions.add(successor, generation=closed):
+                tokens = self._token_pair(
+                    user,
+                    successor,
+                    generation=closed,
+                    two_factor_verified=session.two_factor_verified,
+                )
+        if tokens is None:
+            # Las sesiones de la cuenta se cerraron mientras tanto: el token
+            # de este pedido ya no vale y no abre una sesión nueva.
+            await self._reject_if_sessions_closed(user)
+            raise InvalidTokenError()
+        return tokens, others
 
     async def get_current_user(self, access_token: str) -> User:
         """Resuelve el usuario a partir de un access token (para dependencias)."""
@@ -1272,13 +1421,23 @@ class IdentityService:
         )
 
     @staticmethod
-    def _new_refresh_session(user: User) -> RefreshSession:
-        """Sesión de refresh nueva, todavía sin guardar."""
+    def _new_refresh_session(
+        user: User, *, after: RefreshSession | None = None, user_agent: str | None = None
+    ) -> RefreshSession:
+        """Sesión de refresh nueva, todavía sin guardar. Con `after`, es la
+        continuación de esa en el mismo dispositivo: hereda cuándo se entró
+        y, si no viene uno nuevo, el navegador."""
+        now = datetime.now(timezone.utc)
+        started_at = now
+        if after is not None:
+            started_at = after.started_at or after.created_at or now
+            user_agent = user_agent or after.user_agent
         return RefreshSession(
             user_id=user.id,
             jti=str(uuid4()),
-            expires_at=datetime.now(timezone.utc)
-            + timedelta(days=settings.refresh_token_expire_days),
+            expires_at=now + timedelta(days=settings.refresh_token_expire_days),
+            user_agent=user_agent,
+            started_at=started_at,
         )
 
     @staticmethod

@@ -40,6 +40,7 @@ from app.modules.lead.api.routes import router as lead_router
 from app.modules.saved_shift.api.routes import router as saved_shift_router
 from app.modules.identity.api.account_routes import router as identity_account_router
 from app.modules.identity.api.routes import router as identity_router
+from app.modules.identity.api.session_routes import router as identity_session_router
 from app.modules.matching.api.routes import router as matching_router
 from app.modules.matching.api.routes import search_router as matching_search_router
 from app.modules.notification.api.routes import push_router
@@ -309,6 +310,7 @@ async def handle_shift_conflict(_: Request, exc: ShiftConcurrentModificationErro
 # --- Routers de los módulos ---
 app.include_router(identity_router, prefix="/api/v1")
 app.include_router(identity_account_router, prefix="/api/v1")
+app.include_router(identity_session_router, prefix="/api/v1")
 app.include_router(worker_router, prefix="/api/v1")
 app.include_router(verification_router, prefix="/api/v1")
 app.include_router(company_router, prefix="/api/v1")

@@ -417,6 +417,33 @@ def render_google_claimed_account_email_html(full_name: str, recover_link: str) 
     )
 
 
+def render_new_admin_device_email_html(
+    full_name: str, device: str, when: str, sessions_link: str
+) -> str:
+    """Aviso a la cuenta admin de que se entró desde un dispositivo que no
+    se le conocía (`IdentityService.note_sign_in`, 2026-12-19).
+
+    Lleva el navegador y el sistema («Chrome en Android») y la hora de
+    Argentina; no lleva IP ni ubicación. Dice qué hacer si no fue ella."""
+    body = f"""
+    <p style="margin:0 0 4px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Hola {escape(full_name)},</p>
+    <p style="margin:0 0 12px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Se entró a tu cuenta de administración de Oído desde un dispositivo nuevo, con la contraseña y el código de la verificación en dos pasos.</p>
+    <p style="margin:0 0 12px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};"><strong>Dispositivo:</strong> {escape(device)}<br><strong>Cuándo:</strong> {escape(when)} (hora de Argentina)</p>
+    <p style="margin:0 0 4px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Si fuiste vos, no hay que hacer nada.</p>
+    {_cta_button("Ver las sesiones abiertas", sessions_link)}
+    <hr style="border:none;border-top:1px solid {_LINEA};margin:24px 0;">
+    <p style="margin:0;font-family:{_LETRA};font-size:13px;line-height:1.6;color:{_TINTA_APAGADA};"><strong style="color:{_TINTA_SUAVE};">¿No fuiste vos?</strong> Entrá a Ajustes → Sesiones abiertas y cerrá las demás, y cambiá tu contraseña.</p>
+    """
+    return _shell(
+        preheader="Se entró a tu cuenta de administración desde un dispositivo nuevo.",
+        eyebrow="SEGURIDAD DE TU CUENTA",
+        title_html="Ingreso desde un dispositivo nuevo",
+        subtitle_html="",
+        body_html=body,
+        footer_note="Recibís este mail porque se entró a tu cuenta de administración desde un dispositivo nuevo.",
+    )
+
+
 def render_account_deleted_email_html() -> str:
     """Confirmación de la baja de la cuenta (`AccountDeletionService`).
 

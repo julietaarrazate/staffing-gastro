@@ -229,6 +229,16 @@ def _set_session_cookies(response: Response, tokens: TokenPair) -> None:
     )
 
 
+async def _note_sign_in(
+    service: IdentityService, request: Request, tokens: TokenPair, *, admin_login: bool = False
+) -> None:
+    """Todo ingreso anota desde qué navegador se abrió la sesión, para
+    «Sesiones abiertas» (`IdentityService.note_sign_in`; nunca lanza)."""
+    await service.note_sign_in(
+        tokens, request.headers.get("user-agent"), admin_login=admin_login
+    )
+
+
 def _terms_not_accepted() -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -263,7 +273,7 @@ def _birth_date_rejected(exc: Exception) -> HTTPException:
     ],
 )
 async def register(
-    payload: RegisterRequest, service: ServiceDep, response: Response
+    payload: RegisterRequest, service: ServiceDep, request: Request, response: Response
 ) -> SessionResponse:
     """Crea la cuenta y abre su sesión: deja las mismas cookies y contesta el
     mismo cuerpo que `POST /auth/login` (ADR-0040). Hasta el 2026-12-16
@@ -292,6 +302,7 @@ async def register(
             status_code=status.HTTP_409_CONFLICT,
             detail="El email ya está registrado",
         ) from exc
+    await _note_sign_in(service, request, tokens)
     _set_session_cookies(response, tokens)
     return SessionResponse(**tokens.__dict__)
 
@@ -370,6 +381,7 @@ async def login(
     # La sesión nueva reemplaza a la que traía el navegador, si era de la
     # misma cuenta: su cookie se pisa acá abajo y ya no sirve a nadie.
     await service.close_replaced_session(request.cookies.get(REFRESH_COOKIE_NAME), tokens)
+    await _note_sign_in(service, request, tokens)
     _set_session_cookies(response, tokens)
     return SessionResponse(**tokens.__dict__)
 
@@ -425,6 +437,7 @@ async def guest_login(
         ) from exc
     except SessionsClosedError as exc:
         raise _sessions_closed() from exc
+    await _note_sign_in(service, request, tokens)
     _set_session_cookies(response, tokens)
     return SessionResponse(**tokens.__dict__)
 
@@ -435,7 +448,7 @@ async def guest_login(
     dependencies=[Depends(_google_auth_rate_limit)],
 )
 async def google_auth(
-    payload: GoogleAuthRequest, service: ServiceDep, response: Response
+    payload: GoogleAuthRequest, service: ServiceDep, request: Request, response: Response
 ) -> SessionResponse | GoogleRoleRequiredResponse | TwoFactorChallengeResponse:
     """Ver docs/reference/ACCESO_MODERNO.md. Devuelve `SessionResponse` (mismo contrato
     que `/auth/login`) si el email ya tiene cuenta o si se indicó `role` para
@@ -481,6 +494,7 @@ async def google_auth(
         return GoogleRoleRequiredResponse(email=result.email, full_name=result.full_name)
     if isinstance(result, TwoFactorChallengeIssued):
         return _challenge_response(result)
+    await _note_sign_in(service, request, result)
     _set_session_cookies(response, result)
     return SessionResponse(**result.__dict__)
 
@@ -499,7 +513,7 @@ async def refresh(service: ServiceDep, request: Request, response: Response) -> 
             detail="Refresh token inválido",
         )
     try:
-        tokens = await service.refresh(refresh_token)
+        tokens = await service.refresh(refresh_token, request.headers.get("user-agent"))
     except RefreshTokenRevokedError as exc:
         # jti reusado tras revocación = señal de robo (ver IdentityService.refresh,
         # que ya revoca todas las sesiones del usuario). Vale la pena distinguirlo
@@ -810,6 +824,7 @@ async def two_factor_confirm(
     payload: TwoFactorCodeRequest,
     session: AdminPendingDep,
     service: ServiceDep,
+    request: Request,
     response: Response,
 ) -> TwoFactorConfirmResponse:
     """Activa la verificación, cierra las demás sesiones de la cuenta y
@@ -839,6 +854,8 @@ async def two_factor_confirm(
             detail="No autorizado",
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
+    # Es el mismo navegador que ya tenía la sesión: se anota, sin aviso.
+    await _note_sign_in(service, request, tokens)
     _set_session_cookies(response, tokens)
     return TwoFactorConfirmResponse(**tokens.__dict__, recovery_codes=codes)
 
@@ -850,7 +867,10 @@ async def two_factor_confirm(
     dependencies=[Depends(_two_factor_verify_rate_limit)],
 )
 async def two_factor_verify(
-    payload: TwoFactorVerifyRequest, service: ServiceDep, request: Request, response: Response
+    payload: TwoFactorVerifyRequest,
+    service: MailLaterServiceDep,
+    request: Request,
+    response: Response,
 ) -> TwoFactorVerifyResponse:
     try:
         tokens, verified = await service.complete_two_factor_login(
@@ -884,6 +904,9 @@ async def two_factor_verify(
         raise _two_factor_http_error(exc) from exc
     except InactiveUserError as exc:
         raise _account_suspended() from exc
+    # El ingreso de admin ya pasó los dos pasos: si el dispositivo es nuevo
+    # para la cuenta, se le avisa por mail, después de responder.
+    await _note_sign_in(service, request, tokens, admin_login=True)
     _set_session_cookies(response, tokens)
     return TwoFactorVerifyResponse(
         **tokens.__dict__,

@@ -317,6 +317,23 @@ listados más abajo.
   favoritos, avisos, dispositivos, sesiones); los turnos que ya pasaron, las
   reseñas, los mensajes de chat y los tickets de soporte quedan a nombre de
   «Cuenta eliminada». El email queda libre y llega un mail de confirmación.
+- **Sesiones abiertas** (2026-12-19), en Ajustes, para cualquier cuenta
+  propia (no las invitadas ni mirando con «Ver como»): la lista de
+  dispositivos donde la cuenta está abierta («Chrome en Android»), cuál es
+  este, cuándo se abrió cada una y cuándo se usó por última vez, y «Cerrar
+  las demás sesiones», con confirmación. Cerrar las demás corta todo en el
+  acto (los otros dispositivos no esperan a que venza nada) y este sigue
+  adentro; una admin conserva el paso del código. De cada sesión se guarda
+  el navegador y el sistema, no la IP ni la ubicación. Las sesiones abiertas
+  antes de este cambio figuran como «Dispositivo sin identificar» hasta que
+  se renuevan solas (a lo sumo 15 minutos de uso).
+- **Aviso de ingreso de admin desde un dispositivo nuevo** (2026-12-19):
+  cuando una cuenta admin completa los dos pasos desde un navegador y
+  sistema que no figuran en ninguna sesión suya de los últimos 30 días, le
+  llega un mail con el dispositivo, la hora de Argentina y qué hacer si no
+  fue ella. «Nuevo» mira navegador y sistema, no la versión ni la IP: otro
+  equipo con el mismo navegador y sistema no avisa. Si el mail no sale, el
+  ingreso sigue igual.
 - **Panel de admin** con métricas del dashboard, estadísticas de suscripción/
   MRR y **cuentas de prueba** (trabajador/comercio) creables desde ahí.
   «Métricas» compara los últimos 7 o 30 días con el período anterior, muestra
