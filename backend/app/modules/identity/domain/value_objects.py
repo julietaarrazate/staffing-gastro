@@ -30,7 +30,7 @@ class UserStatus(str, Enum):
 # registro diría que la persona aceptó una versión que no fue la que leyó.
 # Formato año-mes, igual que la "Última actualización" que muestran las
 # páginas (`frontend/lib/legal.ts`).
-LEGAL_TERMS_VERSION = "2026-12-10-1"
+LEGAL_TERMS_VERSION = "2026-12-19-1"
 
 # Lo que guarda `users.hashed_password` en una cuenta sin contraseña propia:
 # las creadas con Google, las invitadas y las reclamadas con Google (ADR-0040).
