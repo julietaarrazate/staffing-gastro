@@ -94,6 +94,12 @@ async def query(
     verification: VerificationDep,
     request: Request,
 ) -> AssistantQueryResponse:
+    # Vacío o sólo símbolos: se contesta sin gastar cupo ni llamar a Gemini.
+    if texto_sin_contenido(payload.text):
+        return AssistantQueryResponse(
+            intent="desconocido",
+            message="No entendí bien qué necesitás. ¿Podés reformularlo?",
+        )
     _assistant_query_rate_limit.check(
         per_account_quota_key(current_user, request, account_key=str(company_id))
     )
@@ -106,12 +112,6 @@ async def query(
     # pedido, horario típico, pago típico) en vez de dejarlos siempre en
     # null. `None` si no hay suficiente historial — Gemini ignora el bloque
     # de contexto cuando no se lo mandamos.
-    # Vacío o sólo símbolos: se contesta sin gastar una llamada a Gemini.
-    if texto_sin_contenido(payload.text):
-        return AssistantQueryResponse(
-            intent="desconocido",
-            message="No entendí bien qué necesitás. ¿Podés reformularlo?",
-        )
     company_context = await service.build_context_summary(company_id)
     try:
         result = await interpret_assistant_query(payload.text, company_context)
@@ -136,7 +136,13 @@ async def query(
     # intent FINAL (post-degrade, ej. `ver_postulantes` sin turno encontrado
     # ya llega acá como `desconocido`), que es la señal honesta de qué tan
     # seguido el asistente resuelve algo útil, no sólo qué clasificó Gemini.
-    await service.log_query(company_id, payload.text, response.intent)
+    # Lo ajeno a Oído no se guarda con su texto: sólo qué fue y cuánto medía.
+    logged_text = (
+        f"[fuera de tema, {len(payload.text)} caracteres]"
+        if response.intent == "fuera_de_tema"
+        else payload.text
+    )
+    await service.log_query(company_id, logged_text, response.intent)
     return response
 
 
@@ -150,13 +156,13 @@ async def worker_query(
     current_user: WorkerUserDep,
     request: Request,
 ) -> WorkerQueryResponse:
-    _worker_query_rate_limit.check(per_account_quota_key(current_user, request))
-    _worker_query_daily_limit.check(per_account_quota_key(current_user, request))
     if texto_sin_contenido(payload.text):
         return WorkerQueryResponse(
             intent="desconocido",
             message="No entendí bien qué turno buscás. ¿Podés reformularlo?",
         )
+    _worker_query_rate_limit.check(per_account_quota_key(current_user, request))
+    _worker_query_daily_limit.check(per_account_quota_key(current_user, request))
     try:
         result = await interpret_worker_shift_query(payload.text)
     except GeminiNotConfiguredError as exc:

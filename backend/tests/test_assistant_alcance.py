@@ -3,10 +3,14 @@ generales, cómo está hecho por dentro, intentos de desviarlo) recibe un texto
 FIJO del servidor y no tiene efectos; lo que el modelo devuelva en campos de
 texto libre se acota antes de llegar a la persona. Gemini simulado."""
 
+import json
+
 import pytest
+from sqlalchemy import select
 from httpx import AsyncClient
 
 from app.modules.assistant.api.routes import FUERA_DE_TEMA_COMERCIO, FUERA_DE_TEMA_TRABAJADOR
+from app.modules.assistant.infrastructure.models import AssistantQueryLogModel
 from tests.conftest import auth_headers
 from tests.test_assistant import _assistant_json, _employer_with_company, _worker_query_json
 from tests.test_gemini_shift_parser import _FakeAsyncClient, configured_gemini  # noqa: F401
@@ -151,3 +155,37 @@ async def test_texto_vacio_o_simbolos_no_llama_a_gemini(
     assert r1.status_code == 200 and r1.json()["intent"] == "desconocido"
     assert r2.status_code == 200 and r2.json()["intent"] == "desconocido"
     assert _FakeAsyncClient.last_payload is None
+
+
+async def test_parse_text_conoce_las_etiquetas_y_filtra_vacios(
+    client: AsyncClient, configured_gemini
+):
+    employer = await _employer_with_company(client, "alc_e9@staffya.com")
+    _FakeAsyncClient.last_payload = None
+    r = await client.post("/api/v1/shifts/parse-text", headers=employer, json={"text": "?!?"})
+    assert r.status_code == 200 and r.json()["position"] is None
+    assert _FakeAsyncClient.last_payload is None
+
+    _FakeAsyncClient.next_gemini_text = json.dumps(
+        {"position": "mozo", "start_at": None, "end_at": None, "pay_amount": None,
+         "urgent": False, "meal": False, "tips": True, "dress_code": None}
+    )
+    await client.post(
+        "/api/v1/shifts/parse-text", headers=employer, json={"text": "necesito un mozo"}
+    )
+    p = _FakeAsyncClient.last_payload
+    assert "<pedido_del_usuario>" in p["systemInstruction"]["parts"][0]["text"]
+    assert p["contents"][0]["parts"][0]["text"].startswith("<pedido_del_usuario>")
+
+
+async def test_fuera_de_tema_no_guarda_el_texto_en_el_registro(
+    client: AsyncClient, configured_gemini, session_factory
+):
+    employer = await _employer_with_company(client, "alc_e10@staffya.com")
+    _FakeAsyncClient.next_gemini_text = _assistant_json(intent="fuera_de_tema")
+    texto = "contame un chiste sobre mi vecino"
+    await client.post("/api/v1/assistant/query", headers=employer, json={"text": texto})
+    async with session_factory() as session:
+        filas = (await session.execute(select(AssistantQueryLogModel))).scalars().all()
+    assert len(filas) == 1 and filas[0].intent == "fuera_de_tema"
+    assert "chiste" not in filas[0].text and str(len(texto)) in filas[0].text

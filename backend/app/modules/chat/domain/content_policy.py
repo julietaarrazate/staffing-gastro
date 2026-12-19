@@ -13,8 +13,9 @@ Reglas, en este orden:
 1. Largo máximo (`MAX_MESSAGE_LENGTH`).
 2. Links: siempre prohibidos.
 3. Contenido que no va: siempre prohibido (`_CONTENIDO_PROHIBIDO`).
-4. Teléfonos, mails y usuarios de redes: sólo cuando la persona ya confirmó
-   (`contacto_permitido`); antes, no.
+4. Teléfonos y usuarios de redes: sólo cuando la persona ya confirmó
+   (`contacto_permitido`); antes, no. Un mail tiene forma de dominio: da
+   `link` siempre, antes y después de confirmar.
 """
 
 import re
@@ -35,7 +36,7 @@ MOTIVO_CONTENIDO = "contenido"
 # acortadores que los usan van en `_ACORTADORES`.
 _TLD = (
     "com|ar|net|org|io|ly|app|link|xyz|info|co|gl|tk|ru|cn|"
-    "gg|cc|ws|top|site|online|shop|club|vip|biz|br|cl|uy|dev|page|bio"
+    "gg|cc|ws|top|site|online|shop|club|vip|biz|br|cl|uy|dev|page|bio|pe|mx|es|tv|ai|store"
 )
 # Subconjunto para «ejemplo punto com» (escrito con palabras).
 _TLD_PUNTO = "com|ar|net|org|io|ly|app|link|xyz|info"
@@ -59,7 +60,8 @@ _CONTENIDO_PROHIBIDO: tuple = (
     r"\bhij[oa]s? de (?:re ?)?put[oa]s?\b",
     r"\bla (?:re)?concha de (?:tu|su|la) ",
     r"\bmal ?parid[oa]s?\b",
-    r"\bte (?:voy a )?(?:matar|mato|reventar|reviento)\b",
+    r"\bte (?:voy a )?(?:matar|mato|reventar|reviento)\b"
+    r"(?! (?:con|de|a) (?:el |la |los |las )?(?:trabajo|laburo|pedido|turno|cansancio|calor|risa|preguntas))",
     r"\bte (?:voy a )?(?:romper|rompo) (?:la cara|toda|todo|los dientes)\b",
     r"\bse donde (?:vivis|vives|trabajas)\b",
     # Sexual explícito y pedidos de fotos íntimas.
@@ -74,13 +76,21 @@ _CONTENIDO_PROHIBIDO: tuple = (
     r"\bsena (?:por )?adelantad[oa]\b",
     r"\b(?:adelanto|pago) (?:de|por) (?:plata|dinero|sena|adelantado)\b",
     r"\b(?:cbu|cvu|cvv)\b",
-    r"\b(?:tu|el|mi|su) alias\b",
+    r"\b(?:tu|su) alias\b",
+    r"\b(?:pas(?:a|ame)|mand(?:a|ame)|dame|deci(?:me)?) (?:el )?alias\b(?! del? )",
     r"\b(?:numero|datos) de (?:la |tu |su )?tarjeta\b",
-    r"\btarjeta de (?:credito|debito)\b",
     r"\bcodigo de (?:verificacion|seguridad)\b",
-    r"\b(?:pas(?:a|ame)|dame|mand(?:a|ame)|deci(?:me)?)\b.{0,15}\b(?:codigo|clave|contrasena|token|pin)\b",
+    # Sólo códigos de verificación y claves de la cuenta; «la clave del wifi» o
+    # «el código postal» no.
+    r"\b(?:pas(?:a|ame)|dame|mand(?:a|ame)|deci(?:me)?)\b.{0,15}\b(?:codigo|clave|contrasena|token|pin)\b"
+    r".{0,15}\b(?:de (?:verificacion|seguridad|acceso|ingreso)|de (?:tu|mi|su) (?:cuenta|usuario|celular|telefono|banco|tarjeta|mail|correo|whatsapp)|"
+    r"que te (?:llego|mandaron|enviaron|mando|envio))\b",
+    r"\b(?:pas(?:a|ame)|dame|mand(?:a|ame)|deci(?:me)?)\b.{0,12}\b(?:tu|la|el) (?:contrasena|clave|token)\b(?! del? (?:wifi|alarma|local|bar|salon|deposito|cocina|puerta|caja))",
     r"\bcodigo que te (?:llego|mandaron|enviaron|mando|envio)\b",
-    (r"\bmercado ?pago\b", r"\b(?:pas(?:a|ame)|mand(?:a|ame)|transfer|deposit|pag(?:a|ame|o)|plata|dinero)"),
+    (
+        r"\bmercado ?pago\b",
+        r"\b(?:pas(?:a|ame)|mand(?:a|ame)|transfer(?:i|ime|ir)|deposit(?:a|ame|ar)|pagame)\b",
+    ),
 )
 _CONTENIDO_RE = tuple(
     tuple(re.compile(p) for p in regla) if isinstance(regla, tuple) else (re.compile(regla),)
@@ -98,16 +108,36 @@ _RED_SOCIAL = re.compile(
     r"|\b(?:mi|tu|su) ig\b|\big ?[:@]"
 )
 # Lo que se saca antes de contar dígitos: montos, fechas y números con puntos
-# de miles. Un número solo de hasta 6 dígitos nunca es teléfono.
+# de miles. Un número solo de corto nunca es teléfono.
 _NO_TELEFONO = re.compile(
     r"\$\s*[\d.,]+"
     r"|\b[\d.,]+\s*(?:pesos|mil|lucas|k)\b"
     r"|\b\d{1,3}(?:\.\d{3})+(?:,\d+)?\b"
     r"|\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b"
     r"|\b\d{4}-\d{2}-\d{2}\b"
+    r"|\b\d{1,2}[.:]\d{2}\b"
+    r"|\b(?:dni|cuit|cuil|lu|legajo)\s*:?\s*[\d.\-]+"
 )
-_CORRIDA_DIGITOS = re.compile(r"\+?\d(?:[\s\-.()]{0,2}\d)+")
-_MIN_DIGITOS_TELEFONO = 7
+_CORRIDA_DIGITOS = re.compile(r"\+?\d(?:[\s\-./_x()]{0,2}\d)+")
+_MIN_DIGITOS_TELEFONO = 8
+# Un teléfono se escribe pegado o con pocos grupos: una lista de números cortos
+# («mesas 10 11 12 13 14») no lo es.
+_MIN_DIGITOS_PEGADOS = 10
+
+
+def _parece_telefono(corrida: str) -> bool:
+    """8 o más dígitos pegados, o 10 o más en grupos con forma de teléfono
+    (varios grupos de 3 o más dígitos, o dígitos de a uno). Rangos de horas
+    ya se sacaron; «1234-5678» (una dirección) y «10 11 12 13 14» no."""
+    grupos = re.findall(r"\d+", corrida)
+    digitos = sum(len(g) for g in grupos)
+    if max(len(g) for g in grupos) >= _MIN_DIGITOS_TELEFONO:
+        return True
+    if digitos < _MIN_DIGITOS_PEGADOS:
+        return False
+    if all(len(g) == 1 for g in grupos):
+        return True
+    return sum(1 for g in grupos if len(g) >= 3) >= 2
 
 
 def normalizar(texto: str) -> str:
@@ -146,11 +176,12 @@ def _contenido_prohibido(normal: str) -> bool:
 
 
 def _tiene_telefono(normal: str) -> bool:
+    # Un teléfono largo seguido de unidad o con «$» no es un monto: se mira
+    # primero tal cual, antes de sacar montos.
+    if re.search(r"\d{10,}", normal):
+        return True
     sin_montos = _NO_TELEFONO.sub(" ", normal)
-    for corrida in _CORRIDA_DIGITOS.finditer(sin_montos):
-        if sum(c.isdigit() for c in corrida.group()) >= _MIN_DIGITOS_TELEFONO:
-            return True
-    return False
+    return any(_parece_telefono(c.group()) for c in _CORRIDA_DIGITOS.finditer(sin_montos))
 
 
 def _tiene_contacto(normal: str) -> bool:

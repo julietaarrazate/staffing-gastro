@@ -48,6 +48,22 @@ NORMALES = [
     "Son 35 mil por la noche",
     "Quedan 120.000 de propina entre todos",
     "Gracias, ¡nos vemos!",
+    "Tenés Mercado Pago?",
+    "Cobro por Mercado Pago",
+    "Aceptan mercado pago",
+    "Pagan por Mercado Pago o efectivo?",
+    "18.00-23.30",
+    "Horario 19.30-02.30 hs",
+    "Turno 18.00-23.30, $45.000",
+    "Mesas 10 11 12 13 14",
+    "Av. Libertador 1234-5678",
+    "Dame la clave del wifi",
+    "pasame el pin de la alarma",
+    "decime el código postal",
+    "Aceptan tarjeta de crédito?",
+    "Cuál es el alias del bar",
+    "te voy a matar con el trabajo",
+    "DNI 30123456",
 ]
 
 
@@ -76,6 +92,8 @@ LINKS = [
     "mirá esto: sitio.xyz",
     "ejemp\u200blo.com",
     "ＥＪＥＭＰＬＯ.ＣＯＭ",
+    "sitio.pe",
+    "sitio.ai/x",
 ]
 
 
@@ -99,6 +117,11 @@ CONTACTOS = [
     "ig: juana",
     "pasame tu whatsapp",
     "mi telegram",
+    "1155551234 pesos",
+    "$1155551234",
+    "11/5555/1234",
+    "11_5555_1234",
+    "11x5555x1234",
 ]
 
 
@@ -138,6 +161,9 @@ PROHIBIDOS = [
     "pasame tu alias",
     "dame el número de tu tarjeta",
     "mercado pago, pasame la plata",
+    "transferime a mercado pago",
+    "pasame la clave de tu cuenta",
+    "decime el código de verificación",
 ]
 
 

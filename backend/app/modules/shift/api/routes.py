@@ -12,6 +12,7 @@ from app.core.gemini import (
     GeminiRequestError,
     GeminiUnavailableError,
     parse_shift_text,
+    texto_sin_contenido,
 )
 from app.core.idempotency import IdempotencyRecorder, idempotent
 from app.core.config import settings
@@ -294,6 +295,20 @@ async def parse_text(
     # Sólo PRECARGA el wizard — el comercio revisa y confirma cada paso a
     # mano en /shifts/new antes de publicar nada (la IA interpreta
     # intención, el motor de turnos/matching decide resultados).
+    # Vacío o sólo símbolos: sin gastar cupo ni llamar a Gemini; el wizard
+    # arranca vacío y pregunta lo que falta.
+    if texto_sin_contenido(payload.text):
+        return ParsedShiftDraftResponse(
+            position=None,
+            start_at=None,
+            end_at=None,
+            pay_amount=None,
+            urgent=False,
+            meal=False,
+            tips=True,
+            dress_code=None,
+            missing=["qué turno necesitás"],
+        )
     _parse_shift_text_rate_limit.check(per_account_quota_key(current_user, request))
     _parse_shift_text_daily_limit.check(per_account_quota_key(current_user, request))
     try:
