@@ -92,6 +92,10 @@ class RefreshSessionModel(Base):
     rotated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # El `jti` de la sesión que la reemplazó al rotarla (o al usar la ventana).
     replaced_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    # «Sesiones abiertas» (migración 0075): el navegador de la sesión y
+    # cuándo se entró en ese dispositivo. Vacías en las filas de antes.
+    user_agent: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class PasswordResetTokenModel(Base):

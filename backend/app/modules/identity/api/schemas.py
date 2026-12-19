@@ -315,3 +315,29 @@ class DeleteAccountCheckResponse(BaseModel):
     confirmacion: str
     # Si hoy no se puede eliminar: qué resolver primero (el mismo texto del 409).
     impedimento: str | None = None
+
+
+class OpenSessionResponse(BaseModel):
+    """Una sesión abierta de la cuenta (`GET /auth/sessions`). El `id` sólo
+    sirve para distinguirlas en la lista: no es el del token."""
+
+    id: UUID
+    # «Chrome en Android»: navegador y sistema, sacados del `User-Agent`.
+    device: str
+    # Cuándo se entró en ese dispositivo, y la última vez que renovó la sesión.
+    started_at: datetime | None = None
+    last_used_at: datetime | None = None
+    # La de este navegador.
+    current: bool = False
+
+
+class OpenSessionsResponse(BaseModel):
+    sessions: list[OpenSessionResponse]
+
+
+class OtherSessionsClosedResponse(BaseModel):
+    """Respuesta de `POST /auth/sessions/revoke-others`: cuántas se cerraron
+    y la lista como quedó (sólo la de este navegador)."""
+
+    closed: int
+    sessions: list[OpenSessionResponse]

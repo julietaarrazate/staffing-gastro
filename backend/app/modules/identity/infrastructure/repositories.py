@@ -505,6 +505,8 @@ def _session_to_entity(model: RefreshSessionModel) -> RefreshSession:
         created_at=model.created_at,
         rotated_at=model.rotated_at,
         replaced_by=model.replaced_by,
+        user_agent=model.user_agent,
+        started_at=model.started_at,
     )
 
 
@@ -516,6 +518,8 @@ def _session_to_model(session: RefreshSession) -> RefreshSessionModel:
         jti=session.jti,
         expires_at=session.expires_at,
         revoked_at=session.revoked_at,
+        user_agent=session.user_agent,
+        started_at=session.started_at,
     )
 
 
@@ -651,6 +655,45 @@ class SqlAlchemyRefreshSessionRepository(RefreshSessionRepository):
             return None
         await self._session.commit()
         return generation
+
+    async def list_active_for_user(self, user_id: UUID, now: datetime) -> list[RefreshSession]:
+        stmt = (
+            select(RefreshSessionModel)
+            .where(
+                RefreshSessionModel.user_id == user_id,
+                RefreshSessionModel.revoked_at.is_(None),
+                RefreshSessionModel.expires_at > now,
+            )
+            .order_by(RefreshSessionModel.created_at.desc())
+            .execution_options(populate_existing=True)
+        )
+        result = await self._session.execute(stmt)
+        return [_session_to_entity(model) for model in result.scalars()]
+
+    async def set_user_agent(self, jti: str, user_agent: str) -> None:
+        await self._session.execute(
+            update(RefreshSessionModel)
+            .where(RefreshSessionModel.jti == jti)
+            .values(user_agent=user_agent)
+            .execution_options(synchronize_session=False)
+        )
+        await self._session.commit()
+
+    async def user_agents_since(
+        self, user_id: UUID, since: datetime, *, exclude_jti: str
+    ) -> list[str]:
+        stmt = (
+            select(RefreshSessionModel.user_agent)
+            .where(
+                RefreshSessionModel.user_id == user_id,
+                RefreshSessionModel.jti != exclude_jti,
+                RefreshSessionModel.user_agent.is_not(None),
+                RefreshSessionModel.created_at >= since,
+            )
+            .distinct()
+        )
+        result = await self._session.execute(stmt)
+        return [user_agent for (user_agent,) in result]
 
     async def delete_expired_before(self, cutoff: datetime) -> int:
         result = await self._session.execute(

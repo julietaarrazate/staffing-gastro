@@ -138,6 +138,12 @@ class RefreshSession:
     created_at: datetime | None = None
     rotated_at: datetime | None = None
     replaced_by: str | None = None
+    # Para «Sesiones abiertas» (2026-12-19, migración 0075). El `User-Agent`
+    # del navegador que la abrió o la renovó, y cuándo se entró en ese
+    # dispositivo: la rotación crea una fila nueva cada vez, y la sucesora
+    # hereda las dos cosas. `created_at` de la fila viva es el último uso.
+    user_agent: str | None = None
+    started_at: datetime | None = None
 
     @property
     def is_revoked(self) -> bool:
