@@ -7,6 +7,7 @@ import { uploadBusinessDocument, type PrivateFileRef } from "@/lib/cloudinary";
 import { getErrorMessage } from "@/lib/errors";
 import { checkUploadFile } from "@/lib/upload-validation";
 import { businessClaim, plazoDeRevision, type IdentitySummary } from "@/lib/identity";
+import { medir } from "@/lib/analitica";
 import Button from "@/components/ui/Button";
 import Spinner from "@/components/ui/Spinner";
 import { CheckCircleIcon, FileTextIcon, ShieldIcon, UploadIcon } from "@/components/icons";
@@ -109,6 +110,7 @@ export default function BusinessVerificationCard({
         token
       );
       setSummary(updated);
+      medir("identidad_enviada", { rol: "employer" });
       setFileRef(null);
       setFileName(null);
     } catch (err) {

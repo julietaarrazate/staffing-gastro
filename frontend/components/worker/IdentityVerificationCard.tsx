@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { uploadIdentityImage, type PrivateFileRef } from "@/lib/cloudinary";
 import { getErrorMessage } from "@/lib/errors";
 import { checkUploadFile } from "@/lib/upload-validation";
+import { medir } from "@/lib/analitica";
 import {
   documentClaim,
   plazoDeRevision,
@@ -170,6 +171,7 @@ export default function IdentityVerificationCard({
         token
       );
       setSummary(updated);
+      medir("identidad_enviada", { rol: "worker" });
       setDniFront(null);
       setSelfie(null);
     } catch (err) {

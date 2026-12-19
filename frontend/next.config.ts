@@ -94,6 +94,13 @@ const TURNSTILE = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
 const CF_ANALYTICS_SCRIPT = " https://static.cloudflareinsights.com";
 const CF_ANALYTICS_CONNECT = " https://cloudflareinsights.com";
 
+// PostHog: medición de uso anónima (ADR-0044, `lib/analitica.ts`). Va
+// empaquetado con la app, así que no suma ningún `script-src`: sólo el envío
+// de eventos a su servidor (por defecto, el de la UE), y sólo si hay clave.
+const POSTHOG_CONNECT = process.env.NEXT_PUBLIC_POSTHOG_KEY
+  ? ` ${new URL(process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://eu.i.posthog.com").origin}`
+  : "";
+
 const CSP = [
   "default-src 'self'",
   "base-uri 'self'",
@@ -103,7 +110,7 @@ const CSP = [
   `frame-src https://accounts.google.com${TURNSTILE}`,
   `script-src 'self' 'unsafe-inline' blob:${VERCEL_LIVE}${TURNSTILE}${CF_ANALYTICS_SCRIPT} https://accounts.google.com`,
   "style-src 'self' 'unsafe-inline'",
-  `connect-src 'self' ${API_ORIGIN} ${API_WS_ORIGIN} https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com https://nominatim.openstreetmap.org https://api.cloudinary.com${VERCEL_LIVE} https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io${CF_ANALYTICS_CONNECT} https://accounts.google.com`,
+  `connect-src 'self' ${API_ORIGIN} ${API_WS_ORIGIN} https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com https://nominatim.openstreetmap.org https://api.cloudinary.com${VERCEL_LIVE} https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io${CF_ANALYTICS_CONNECT}${POSTHOG_CONNECT} https://accounts.google.com`,
   "img-src 'self' data: blob: https://res.cloudinary.com",
   "font-src 'self' data:",
   "worker-src 'self' blob:",

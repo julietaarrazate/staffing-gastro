@@ -1,5 +1,6 @@
 import { api, ApiError } from "@/lib/api";
 import type { ApplicationStatus, Shift, ShiftApplication } from "@/lib/types";
+import { medir } from "@/lib/analitica";
 
 /**
  * Estados en los que el trabajador ya está en la lista del comercio y no
@@ -81,6 +82,7 @@ export async function enviarPostulacion(opts: {
         undefined,
         key
       );
+      medir("postulacion_enviada");
       // Lo que el servidor GUARDÓ, no lo que la pantalla creyó mandar.
       return { ofrecido: Boolean(respuesta?.se_ofrecio_para_ya) };
     } catch (err) {

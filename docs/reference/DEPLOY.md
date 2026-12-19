@@ -185,6 +185,9 @@ Etapas y resultados en
   Opcional: `NEXT_PUBLIC_CF_ANALYTICS_TOKEN` (la etiqueta del sitio en
   Cloudflare Web Analytics), sólo si la inyección automática no llega a las
   páginas; con las dos a la vez las visitas se cuentan doble.
+  Opcional: `NEXT_PUBLIC_POSTHOG_KEY` (la clave pública del proyecto de
+  PostHog) prende la medición de uso anónima (ADR-0044); sin ella no se
+  carga nada. `NEXT_PUBLIC_POSTHOG_HOST` sólo si no es la nube de la UE.
 - **Para que el login ande ahí**, la dirección tiene que estar en (desde el
   2026-12-18 **no** está en `CORS_ORIGINS`: producción es `oido.com.ar` y el
   origen de prueba se sacó; si hay que probar el login ahí, sumarla en

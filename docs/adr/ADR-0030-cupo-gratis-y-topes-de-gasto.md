@@ -65,6 +65,7 @@ tabla van las notas de Render.
 | OpenStreetMap (Overpass) | Comercios a captar | Gratis, uso razonable | Rechaza pedidos | Copia semanal, no en vivo (ADR-0029) | — |
 | GitHub Actions | CI y la copia mensual de Overture | Free (verificado el 2026-12-17) | Se frena: presupuesto de Actions en USD 0 con el uso bloqueado al pasarlo (igual Packages, Git LFS, Codespaces y créditos de IA) | Presupuestos en USD 0 con bloqueo | — |
 | Zernio | Comentario → mensaje privado | Free, sin tarjeta (verificado el 2026-12-17; cuenta creada por Abril ese día). 2 cuentas conectadas gratis; de la 3.ª a la 10.ª, USD 6 por cuenta por mes, y exige tarjeta. El panel no muestra ningún límite mensual de mensajes ni de respuestas automáticas | Anuncios, teléfonos, SMS, X e iMessage se pagan por uso desde un saldo, que está vacío: sin saldo ni tarjeta no hay de dónde cobrar | Sin tarjeta y sin saldo (decisión de este ADR); sólo las 2 cuentas gratis | No cargar saldo ni tarjeta, ni conectar una 3.ª cuenta, sin el «sí» |
+| PostHog | Medición de uso anónima del frontend ([ADR-0044](./ADR-0044-posthog-sin-datos-personales.md)); **apagada hasta cargar `NEXT_PUBLIC_POSTHOG_KEY`** | Gratis, nube de la UE, sin tarjeta (cuenta todavía sin crear: plan y cupo **a verificar** en el panel al crearla) | Descarta eventos; sin tarjeta no hay de dónde cobrar | Límite de gasto del proyecto en USD 0; tope propio de 200 eventos por carga de página (`TOPE_EVENTOS` en `frontend/lib/analitica.ts`); sin grabación de sesión ni feature flags | Crear la cuenta sin tarjeta y dejar el límite en USD 0 (pasos en [PENDIENTE_OPERATIVO.md](../reference/PENDIENTE_OPERATIVO.md), «PostHog: medición de uso anónima») |
 | Mercado Pago | Cobro a comercios | Apagado | Comisión por cobro, solo cuando se cobra | Apagado hasta el 28/2 | — |
 | ElevenLabs y similares | Voces, video, imágenes | Créditos | Gasta créditos | Regla 5 | — |
 
@@ -106,7 +107,7 @@ tabla van las notas de Render.
   | Cloudinary | El backend | Porcentaje de créditos del mes, de su API de uso |
   | Neon, espacio | El backend | Tamaño de la base contra `NEON_STORAGE_LIMIT_MB` (1024) |
   | Neon, cómputo | El backend, **sólo con `NEON_API_KEY` cargada en Render** | Horas de cómputo del mes contra `NEON_COMPUTE_LIMIT_CU_HOURS` (100) |
-  | Cloudflare, GitHub Actions, Sentry | El panel de cada uno, a mano | [Pasos](../reference/PENDIENTE_OPERATIVO.md#avisos-de-cupo-lo-que-se-configura-a-mano) |
+  | Cloudflare, GitHub Actions, Sentry, PostHog | El panel de cada uno, a mano | [Pasos](../reference/PENDIENTE_OPERATIVO.md#avisos-de-cupo-lo-que-se-configura-a-mano) |
   | Render | Nadie: en Free se mira a mano hasta el 2026-12-31; Starter es de precio fijo | — |
 
   El mail diario de la cola de identidad suma una línea con el último uso
@@ -114,7 +115,8 @@ tabla van las notas de Render.
 - **Pantalla «Servicios» (2026-12-19).** `/admin/servicios` muestra el uso de
   cada servicio con un semáforo que corta donde cortan los mails (amarillo
   desde el 80 %, rojo desde el 95 %); los que el backend no puede leer
-  (Cloudflare, Render, Sentry, GitHub Actions) figuran como «Se mira a mano»,
+  (Cloudflare, Render, Sentry, GitHub Actions, PostHog) figuran como «Se mira a
+  mano»,
   con su plan y el link a su panel. El plan de cada uno está escrito en
   `backend/app/modules/admin/domain/servicios.py` (`CATALOGO`): **si cambia
   una fila de la tabla de arriba, se cambia ahí en el mismo PR.**
