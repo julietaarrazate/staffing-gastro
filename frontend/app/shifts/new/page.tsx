@@ -16,6 +16,7 @@ import {
   mezclarConIA,
   type BorradorTurno,
   type CampoTurno,
+  type ChequeoAsistente,
 } from "@/lib/borrador-turno";
 import { getErrorMessage, isPlanLimitError } from "@/lib/errors";
 import {
@@ -27,6 +28,7 @@ import {
 } from "@/lib/types";
 
 import {
+  argentinaDateOf,
   argentinaISOToLocalInput,
   formatDuration,
   formatShiftDayLong,
@@ -43,6 +45,10 @@ import PlanLimitModal from "@/components/subscription/PlanLimitModal";
 import ShiftPublishedNextSteps from "@/components/ShiftPublishedNextSteps";
 import ShiftDayHint from "@/components/ShiftDayHint";
 import PedidoTarjeta from "@/components/PedidoTarjeta";
+import PreChequeoAsistente, {
+  ConfirmarPublicacion,
+  type RenglonChequeo,
+} from "@/components/PreChequeoAsistente";
 import {
   Button,
   OidoLoader,
@@ -183,6 +189,15 @@ function NewShiftWizard() {
   const [parsingText, setParsingText] = useState(false);
   const [parseError, setParseError] = useState<string | null>(null);
   const [missingFields, setMissingFields] = useState<string[]>([]);
+  // Chequeo previo y doble confirmación (2026-12-19): si los datos los cargó
+  // el asistente, el último paso muestra qué cargó y qué supuso, y no se
+  // publica sin «Está todo bien» y sin la confirmación final. `chequeo` va
+  // en el borrador: una recarga no lo saltea.
+  const [chequeo, setChequeo] = useState<ChequeoAsistente | null>(null);
+  const [confirmado, setConfirmado] = useState(false);
+  const [confirmando, setConfirmando] = useState(false);
+  // «Editar» desde el chequeo: el paso corregido vuelve directo al chequeo.
+  const [volverAlChequeo, setVolverAlChequeo] = useState(false);
   // Dictado por voz (pedido de Julieta: "es donde más se aprovecha" un
   // asistente de IA — más rápido hablar el turno que tipearlo).
   // Lo dictado cae en el mismo renglón que lo escrito: la persona lo ve, lo
@@ -324,6 +339,7 @@ function NewShiftWizard() {
       tocados: Array.from(tocados.current),
       servidor: draft.current,
       pendingCreate: pendingCreate.current,
+      asistente: chequeo,
     };
   }
   useEffect(() => {
@@ -331,12 +347,22 @@ function NewShiftWizard() {
     guardarBorradorTurno(instantanea());
     // `instantanea` lee estos mismos valores.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hidratado, publishedShiftId, owner, position, startAt, endAt, payAmount, tips, meal, urgent, dressCode, city, latitude, longitude, describeText]);
+  }, [hidratado, publishedShiftId, owner, position, startAt, endAt, payAmount, tips, meal, urgent, dressCode, city, latitude, longitude, describeText, chequeo]);
+
+  // Cualquier dato que cambie después de «Está todo bien» pide confirmarlo de nuevo.
+  useEffect(() => {
+    setConfirmado(false);
+  }, [position, startAt, endAt, payAmount, tips, meal, urgent, dressCode, city, latitude, longitude]);
 
   // La IA completa SÓLO lo que la persona no tocó, y sólo salta de paso si
   // sigue donde estaba al pedir: una respuesta lenta no pisa lo cargado a mano
   // ni la arrastra a otra pantalla (G15, U057/U135).
-  function applyParsedDraft(parsed: ParsedShiftDraft, pasoAlPedir: number, reemplazar = false) {
+  function applyParsedDraft(
+    parsed: ParsedShiftDraft,
+    pasoAlPedir: number,
+    reemplazar = false,
+    alChequeo = false
+  ) {
     const actual = ultimo.current;
     const v = mezclarConIA(
       actual.valores,
@@ -360,6 +386,17 @@ function NewShiftWizard() {
     setMeal(v.meal);
     setUrgent(v.urgent);
     setDressCode(v.dressCode);
+    setChequeo({ supuestos: parsed.assumptions ?? [], aviso: parsed.aviso ?? null });
+    setConfirmado(false);
+
+    // Desde el asistente general (`/assistant`) se cae siempre en el chequeo
+    // previo, aunque falte algo: ahí se ve qué falta y cada dato tiene su
+    // «Editar».
+    if (alChequeo) {
+      go(STEPS.length - 1, reemplazar);
+      toast("Cargamos tu pedido — revisalo antes de publicar");
+      return;
+    }
 
     // Salta directo al primer paso que todavía no está resuelto, en vez de
     // dejar el wizard en el paso 1 con todo ya completo (reporte real de
@@ -435,7 +472,7 @@ function NewShiftWizard() {
       router.replace(BASE_URL, { scroll: false });
       if (!raw) return;
       try {
-        applyParsedDraft(JSON.parse(raw) as ParsedShiftDraft, 0, true);
+        applyParsedDraft(JSON.parse(raw) as ParsedShiftDraft, 0, true, true);
       } catch {
         // Draft corrupto/inesperado: no rompe el wizard, el comercio completa a mano.
       }
@@ -462,14 +499,20 @@ function NewShiftWizard() {
     setLatitude(b.latitude);
     setLongitude(b.longitude);
     setDescribeText(b.describeText);
+    setChequeo(b.asistente ?? null);
     tocados.current = new Set(b.tocados);
     draft.current = b.servidor;
     pendingCreate.current = b.pendingCreate;
-    const paso = pasoAlcanzable(pasoUrl, [
-      b.position !== null,
-      resolverHorario(b.startAt, b.endAt).valido,
-      Number(b.payAmount) > 0,
-    ]);
+    // Con chequeo previo el último paso se alcanza aunque falte algo: es
+    // donde se ve qué falta.
+    const paso =
+      b.asistente && pasoUrl === STEPS.length - 1
+        ? pasoUrl
+        : pasoAlcanzable(pasoUrl, [
+            b.position !== null,
+            resolverHorario(b.startAt, b.endAt).valido,
+            Number(b.payAmount) > 0,
+          ]);
     setStep(paso);
     if (paso !== pasoUrl) router.replace(urlDePaso(BASE_URL, paso), { scroll: false });
     // Una sola vez: el resto de las dependencias se lee en ese momento.
@@ -486,11 +529,10 @@ function NewShiftWizard() {
       router.replace("/shifts");
       return;
     }
-    const paso = pasoAlcanzable(pasoUrl, [
-      position !== null,
-      horario.valido,
-      Number(payAmount) > 0,
-    ]);
+    const paso =
+      chequeo && pasoUrl === STEPS.length - 1
+        ? pasoUrl
+        : pasoAlcanzable(pasoUrl, [position !== null, horario.valido, Number(payAmount) > 0]);
     setDir(paso > step ? 1 : -1);
     setStep(paso);
     if (paso !== pasoUrl) router.replace(urlDePaso(BASE_URL, paso), { scroll: false });
@@ -504,6 +546,7 @@ function NewShiftWizard() {
   const tapGuard = useTapGuard();
 
   function go(next: number, reemplazar = false) {
+    if (next === STEPS.length - 1) setVolverAlChequeo(false);
     setDir(next > step ? 1 : -1);
     setStep(next);
     const url = urlDePaso(BASE_URL, next);
@@ -594,6 +637,35 @@ function NewShiftWizard() {
           ? "Escribí cuánto pagás para seguir."
           : null;
   const ultimoPaso = step === STEPS.length - 1;
+  // Chequeo previo: lo que falta se calcula con lo que hay cargado AHORA (no
+  // con la lista que mandó el servidor), así se va apagando al completar.
+  const faltan = [
+    position === null ? "El puesto" : null,
+    horario.valido
+      ? null
+      : startAt === ""
+        ? "Cuándo empieza"
+        : endAt === ""
+          ? "Cuándo termina"
+          : "Un horario válido",
+    Number(payAmount) > 0 ? null : "El pago",
+    hasPlace ? null : "La zona",
+  ].filter((f): f is string => f !== null);
+  const conChequeo = chequeo !== null;
+  const puedePublicar = hasPlace && (!conChequeo || (confirmado && faltan.length === 0));
+  const motivoPublicar = !conChequeo
+    ? null
+    : faltan.length > 0
+      ? "Completá lo que falta para publicar."
+      : !confirmado
+        ? "Marcá «Está todo bien» para publicar."
+        : null;
+  function editarDesdeChequeo(paso: number) {
+    void tapGuard.run(() => {
+      setVolverAlChequeo(true);
+      go(paso);
+    });
+  }
   // El pie del formulario. En el celular va debajo de la hoja; en la compu,
   // adentro de la última tarjeta, con «Paso N de 4» y el motivo a la izquierda.
   const pie = (
@@ -607,6 +679,12 @@ function NewShiftWizard() {
               <span data-testid="motivo-continuar">{motivoBloqueo}</span>
             </>
           )}
+          {ultimoPaso && motivoPublicar && (
+            <>
+              {" · "}
+              <span data-testid="motivo-publicar">{motivoPublicar}</span>
+            </>
+          )}
         </p>
       ) : (
         !ultimoPaso &&
@@ -616,6 +694,11 @@ function NewShiftWizard() {
           </p>
         )
       )}
+      {!esCompu && ultimoPaso && motivoPublicar && (
+        <p className="mb-2 text-center text-sm text-ink-soft" data-testid="motivo-publicar">
+          {motivoPublicar}
+        </p>
+      )}
       {!ultimoPaso ? (
         <Button
           fullWidth={!esCompu}
@@ -624,19 +707,20 @@ function NewShiftWizard() {
           disabled={!canNext || tapGuard.locked}
           onClick={() => {
             foco.current = esCompu;
-            goGuarded(step + 1);
+            goGuarded(volverAlChequeo ? STEPS.length - 1 : step + 1);
           }}
         >
-          Continuar
+          {volverAlChequeo ? "Volver al chequeo" : "Continuar"}
         </Button>
       ) : (
         <Button
           fullWidth={!esCompu}
           size="lg"
           className={esCompu ? "boton-compu boton-compu-ambar min-w-[220px]" : undefined}
-          loading={submitting}
-          disabled={!hasPlace || tapGuard.locked}
-          onClick={publish}
+          loading={submitting && !confirmando}
+          disabled={!puedePublicar || tapGuard.locked}
+          // Con chequeo previo, «Publicar» pide la confirmación final.
+          onClick={conChequeo ? () => setConfirmando(true) : publish}
         >
           Publicar turno
         </Button>
@@ -666,6 +750,7 @@ function NewShiftWizard() {
     // El horario se pudo volver inválido después de pasar por «Cuándo» (pasó
     // el tiempo, o se tocó desde otro lado): se vuelve a ese paso.
     if (!horario.valido) {
+      setConfirmando(false);
       go(STEP_CUANDO);
       return;
     }
@@ -791,8 +876,72 @@ function NewShiftWizard() {
       }
     } finally {
       setSubmitting(false);
+      setConfirmando(false);
     }
   }
+
+  const inicioIso = horario.valido ? localInputToArgentinaISO(startAt) : null;
+  const finIso = horario.valido ? localInputToArgentinaISO(horario.fin) : null;
+  const extras = [
+    tips ? "Con propinas" : "Sin propinas",
+    meal ? "Comida del personal" : null,
+    urgent ? "Urgente" : null,
+    dressCode.trim() ? `Dress code: ${dressCode.trim()}` : null,
+  ].filter((e): e is string => e !== null);
+  const mayuscula = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice(1);
+  const renglonesChequeo: RenglonChequeo[] = [
+    {
+      clave: "puesto",
+      etiqueta: "Puesto",
+      valor: position ? SKILL_LABELS[position] : null,
+      onEditar: () => editarDesdeChequeo(0),
+    },
+    {
+      clave: "dia",
+      etiqueta: "Día",
+      valor: inicioIso ? mayuscula(formatShiftDayLong(inicioIso)) : null,
+      detalle: !horario.valido ? (horario.errorInicio ?? horario.errorFin ?? null) : null,
+      onEditar: () => editarDesdeChequeo(STEP_CUANDO),
+    },
+    {
+      clave: "desde",
+      etiqueta: "Desde",
+      valor: inicioIso ? formatShiftTime(inicioIso) : null,
+      onEditar: () => editarDesdeChequeo(STEP_CUANDO),
+    },
+    {
+      clave: "hasta",
+      etiqueta: "Hasta",
+      valor: finIso
+        ? `${formatShiftTime(finIso)}${inicioIso && argentinaDateOf(finIso) !== argentinaDateOf(inicioIso) ? " del día siguiente" : ""}`
+        : null,
+      detalle: durationMinutes != null ? `Jornada de ${formatDuration(durationMinutes)}` : null,
+      onEditar: () => editarDesdeChequeo(STEP_CUANDO),
+    },
+    {
+      clave: "pago",
+      etiqueta: "Pago",
+      valor: payAmountNum > 0 ? formatArs(payAmountNum) : null,
+      onEditar: () => editarDesdeChequeo(2),
+    },
+    {
+      clave: "extras",
+      etiqueta: "Extras",
+      valor: extras.join(" · "),
+      onEditar: () => editarDesdeChequeo(2),
+    },
+    { clave: "donde", etiqueta: "Dónde", valor: lugarPedido },
+  ];
+  const resumenEnUnaLinea = [
+    position ? SKILL_LABELS[position] : null,
+    inicioIso && finIso
+      ? `${formatShiftDayLong(inicioIso)}, ${formatShiftTime(inicioIso)} → ${formatShiftTime(finIso)}`
+      : null,
+    payAmountNum > 0 ? formatArs(payAmountNum) : null,
+    lugarPedido,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <div className={`${LETRAS_APP} estilo-suave pagina-compu lienzo-compu mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col px-4 pt-4 md:min-h-0 lg:min-h-[calc(100dvh-var(--chrome-top))]`}>
@@ -1142,8 +1291,19 @@ function NewShiftWizard() {
                 {/* El pedido como lo van a ver, con el pago grande. Siempre
                     cuándo es, también en el celular (donde la vista previa
                     lateral no se ve): G14, U060. */}
+                {chequeo && (
+                  <PreChequeoAsistente
+                    className="mt-6"
+                    aviso={chequeo.aviso}
+                    renglones={renglonesChequeo}
+                    supuestos={chequeo.supuestos}
+                    faltan={faltan}
+                    confirmado={confirmado}
+                    onConfirmar={setConfirmado}
+                  />
+                )}
                 <PedidoTarjeta
-                  className="mt-6 lg:hidden"
+                  className={chequeo ? "hidden" : "mt-6 lg:hidden"}
                   apunte="Así lo van a ver"
                   position={position}
                   startIso={horario.valido ? localInputToArgentinaISO(startAt) : null}
@@ -1246,6 +1406,17 @@ function NewShiftWizard() {
           // El borrador ya existe: lo puede publicar desde el panel cuando
           // mejore el plan (o si el límite se liberó al empezar un mes nuevo).
           router.push("/shifts");
+        }}
+      />
+
+      <ConfirmarPublicacion
+        open={confirmando}
+        titulo="¿Publicamos este turno?"
+        resumen={resumenEnUnaLinea}
+        publicando={submitting}
+        onPublicar={publish}
+        onClose={() => {
+          if (!submitting) setConfirmando(false);
         }}
       />
 

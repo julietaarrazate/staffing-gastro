@@ -42,6 +42,10 @@ class EventRoleData:
     position: WorkerSkill
     count: int
     pay_amount: Decimal
+    # Horario propio del rol (2026-12-19: «los bartenders desde las 18»). Sin
+    # él, el del evento.
+    start_at: datetime | None = None
+    end_at: datetime | None = None
 
 
 @dataclass

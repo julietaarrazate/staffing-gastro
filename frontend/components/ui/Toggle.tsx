@@ -14,22 +14,25 @@ export default function Toggle({
   checked,
   onChange,
   icon,
+  disabled = false,
 }: {
   label: string;
   checked: boolean;
   onChange: (v: boolean) => void;
   icon?: ReactNode;
+  disabled?: boolean;
 }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
+      disabled={disabled}
       onClick={() => onChange(!checked)}
       // `tecla` y `casilla`: los ganchos de la dirección suave (ADR-0028). Adentro
       // de `.estilo-suave` la fila es una tecla y el estado una casilla redonda
       // con el tilde; afuera, el interruptor de siempre.
-      className="tecla flex items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3 text-left ring-1 ring-line outline-none"
+      className="tecla flex items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3 text-left ring-1 ring-line outline-none disabled:opacity-55"
     >
       <span className="inline-flex items-center gap-2 text-sm font-semibold text-ink/80">
         {icon} {label}

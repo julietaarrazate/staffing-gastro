@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from app.core.dt import parse_iso_datetime
 from app.core.gemini import (
     AssistantQueryResult,
+    GeminiBlockedError,
     GeminiNotConfiguredError,
     GeminiRequestError,
     GeminiUnavailableError,
@@ -23,6 +24,7 @@ from app.core.rate_limit import RateLimiter
 from app.modules.assistant.api.dependencies import get_assistant_service
 from app.modules.assistant.api.schemas import (
     AssistantQueryRequest,
+    AssistantQuotaResponse,
     AssistantQueryResponse,
     EventRoleDraft,
     WorkerQueryRequest,
@@ -46,6 +48,15 @@ FUERA_DE_TEMA_COMERCIO = (
 )
 FUERA_DE_TEMA_TRABAJADOR = (
     "Sólo puedo ayudarte con cosas de Oído: buscar turnos, tu perfil y cómo usar la app."
+)
+
+# Texto FIJO cuando Google no devolvió contenido (pedido o respuesta
+# bloqueados por sus filtros, respuesta vacía): no es una caída del servicio
+# ni un error nuestro, así que no sale como 5xx.
+NO_PUDE_INTERPRETAR = "No pude interpretar ese pedido. Probá decirlo de otra forma."
+SIN_TURNO_PARA_REPETIR = (
+    "No encontré un turno tuyo así para repetir. Contame el puesto, el día, el horario "
+    "y el pago, y lo armo de cero."
 )
 
 ServiceDep = Annotated[AssistantService, Depends(get_assistant_service)]
@@ -96,18 +107,18 @@ async def query(
     verification: VerificationDep,
     request: Request,
 ) -> AssistantQueryResponse:
+    quota_key = per_account_quota_key(current_user, request, account_key=str(company_id))
     # Vacío o sólo símbolos: se contesta sin gastar cupo ni llamar a Gemini.
     if texto_sin_contenido(payload.text):
         return AssistantQueryResponse(
             intent="desconocido",
             message="No entendí bien qué necesitás. ¿Podés reformularlo?",
+            remaining_today=_assistant_query_daily_limit.remaining(quota_key),
         )
-    _assistant_query_rate_limit.check(
-        per_account_quota_key(current_user, request, account_key=str(company_id))
-    )
-    _assistant_query_daily_limit.check(
-        per_account_quota_key(current_user, request, account_key=str(company_id))
-    )
+    _assistant_query_rate_limit.check(quota_key)
+    _assistant_query_daily_limit.check(quota_key)
+    # Ya descontada esta consulta. Sólo lee el limitador.
+    remaining_today = _assistant_query_daily_limit.remaining(quota_key)
     # P2 (Julieta: "la IA tiene que aprender cosas de cada persona, está muy
     # genérica"): contexto de turnos anteriores de ESTE comercio, para que
     # el asistente complete campos que el texto no menciona (puesto más
@@ -117,6 +128,10 @@ async def query(
     company_context = await service.build_context_summary(company_id)
     try:
         result = await interpret_assistant_query(payload.text, company_context)
+    except GeminiBlockedError:
+        return AssistantQueryResponse(
+            intent="desconocido", message=NO_PUDE_INTERPRETAR, remaining_today=remaining_today
+        )
     except GeminiNotConfiguredError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -134,6 +149,7 @@ async def query(
         ) from exc
 
     response = await _resolve(result, company_id, service, verification)
+    response.remaining_today = remaining_today
     # Señal de uso (P2, Julieta: "que vaya aprendiendo") — se loguea el
     # intent FINAL (post-degrade, ej. `ver_postulantes` sin turno encontrado
     # ya llega acá como `desconocido`), que es la señal honesta de qué tan
@@ -158,15 +174,22 @@ async def worker_query(
     current_user: WorkerUserDep,
     request: Request,
 ) -> WorkerQueryResponse:
+    quota_key = per_account_quota_key(current_user, request)
     if texto_sin_contenido(payload.text):
         return WorkerQueryResponse(
             intent="desconocido",
             message="No entendí bien qué turno buscás. ¿Podés reformularlo?",
+            remaining_today=_worker_query_daily_limit.remaining(quota_key),
         )
-    _worker_query_rate_limit.check(per_account_quota_key(current_user, request))
-    _worker_query_daily_limit.check(per_account_quota_key(current_user, request))
+    _worker_query_rate_limit.check(quota_key)
+    _worker_query_daily_limit.check(quota_key)
+    remaining_today = _worker_query_daily_limit.remaining(quota_key)
     try:
         result = await interpret_worker_shift_query(payload.text)
+    except GeminiBlockedError:
+        return WorkerQueryResponse(
+            intent="desconocido", message=NO_PUDE_INTERPRETAR, remaining_today=remaining_today
+        )
     except GeminiNotConfiguredError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -188,19 +211,56 @@ async def worker_query(
     # nullable) — sumarle una señal del trabajador es una migración de
     # esquema aparte, no algo para colar en esta PR.
     if result.intent == "fuera_de_tema":
-        return WorkerQueryResponse(intent="fuera_de_tema", message=FUERA_DE_TEMA_TRABAJADOR)
+        return WorkerQueryResponse(
+            intent="fuera_de_tema",
+            message=FUERA_DE_TEMA_TRABAJADOR,
+            remaining_today=remaining_today,
+        )
     if result.intent != "buscar_turnos":
         return WorkerQueryResponse(
             intent="desconocido",
             message="No entendí bien qué turno buscás. ¿Podés reformularlo?",
+            remaining_today=remaining_today,
         )
 
     return WorkerQueryResponse(
         intent=result.intent,
+        remaining_today=remaining_today,
         positions=result.positions,
         zone_name=result.zone_name,
         radius_km=result.radius_km,
         date_filter=result.date_filter,
+        date=result.date,
+    )
+
+
+@router.get(
+    "/quota",
+    response_model=AssistantQuotaResponse,
+    summary="Cuántas consultas al asistente le quedan hoy a la cuenta (no gasta ninguna)",
+)
+async def quota(
+    current_user: EmployerUserDep,
+    company_id: CompanyIdDep,
+    request: Request,
+) -> AssistantQuotaResponse:
+    key = per_account_quota_key(current_user, request, account_key=str(company_id))
+    return AssistantQuotaResponse(
+        remaining_today=_assistant_query_daily_limit.remaining(key),
+        daily_limit=_assistant_query_daily_limit.max_attempts,
+    )
+
+
+@router.get(
+    "/worker-quota",
+    response_model=AssistantQuotaResponse,
+    summary="Cuántas consultas al asistente le quedan hoy al trabajador (no gasta ninguna)",
+)
+async def worker_quota(current_user: WorkerUserDep, request: Request) -> AssistantQuotaResponse:
+    key = per_account_quota_key(current_user, request)
+    return AssistantQuotaResponse(
+        remaining_today=_worker_query_daily_limit.remaining(key),
+        daily_limit=_worker_query_daily_limit.max_attempts,
     )
 
 
@@ -224,13 +284,51 @@ async def _resolve(
             meal=result.meal,
             tips=result.tips,
             dress_code=result.dress_code,
+            missing=result.missing,
+            assumptions=result.assumptions,
+        )
+
+    if result.intent == "repetir_turno":
+        draft = await service.draft_repeat_shift(
+            company_id,
+            result.repeat_position,
+            result.repeat_date_hint,
+            result.repeat_new_date,
+            result.repeat_new_time,
+        )
+        if draft is None:
+            return AssistantQueryResponse(intent="desconocido", message=SIN_TURNO_PARA_REPETIR)
+        # Es un BORRADOR: vuelve para que la persona lo confirme, igual que
+        # `crear_turno`. Acá no se crea ni se publica nada.
+        return AssistantQueryResponse(
+            intent=result.intent,
+            message=draft.message,
+            position=draft.position,
+            start_at=draft.start_at,
+            end_at=draft.end_at,
+            pay_amount=draft.pay_amount,
+            urgent=False,
+            meal=draft.meal,
+            tips=draft.tips,
+            dress_code=draft.dress_code,
+            missing=[],
+            assumptions=draft.assumptions,
+            repeated_from_shift_id=draft.source_shift_id,
         )
 
     if result.intent == "crear_evento":
         return AssistantQueryResponse(
             intent=result.intent,
             event_positions=[
-                EventRoleDraft(position=role.position, quantity=role.quantity)
+                EventRoleDraft(
+                    position=role.position,
+                    quantity=role.quantity,
+                    start_at=parse_iso_datetime(role.start_at),
+                    end_at=parse_iso_datetime(role.end_at),
+                    pay_amount=role.pay_amount,
+                    missing=role.missing,
+                    assumptions=role.assumptions,
+                )
                 for role in result.event_positions
             ],
             start_at=parse_iso_datetime(result.start_at),
@@ -240,6 +338,8 @@ async def _resolve(
             meal=result.meal,
             tips=result.tips,
             dress_code=result.dress_code,
+            missing=result.missing,
+            assumptions=result.assumptions,
         )
 
     if result.intent == "consultar_turnos":

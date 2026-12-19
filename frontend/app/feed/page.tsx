@@ -17,7 +17,7 @@ import { saveProfilePart } from "@/lib/worker-profile";
 import { esPerfilInexistente } from "@/lib/perfil-faltante";
 import { bienvenidaHref } from "@/lib/safe-next";
 import PerfilFaltanteCard from "@/components/PerfilFaltanteCard";
-import { isTodayInArgentina } from "@/lib/datetime";
+import { argentinaDateOf, formatShiftDayLong, isTodayInArgentina } from "@/lib/datetime";
 import { decidirInicio, relojNecesario } from "@/lib/inicio-estado";
 import { useAhora } from "@/lib/use-ahora";
 import { useLiveRefresh } from "@/lib/live-refresh";
@@ -46,6 +46,7 @@ import DiscoverDeck from "@/components/worker/DiscoverDeck";
 import dynamic from "next/dynamic";
 import type { TourStep } from "@/components/GuidedTour";
 import { useTourPendiente } from "@/lib/use-tour-pendiente";
+import { fechaReal } from "@/lib/fecha-real";
 import { ChevronRightIcon, CloseIcon, SparklesIcon } from "@/components/icons";
 import { EmptyFeedIllustration } from "@/components/illustrations";
 
@@ -98,6 +99,15 @@ interface AssistantSearch {
   zoneName: string;
   radiusKm: number | null;
   todayOnly: boolean;
+}
+
+/** Día puntual que pidió la búsqueda del asistente («estoy libre el sábado»),
+ * como `YYYY-MM-DD`. Va aparte de `AssistantSearch` porque puede venir solo,
+ * sin puesto ni zona: en ese caso el feed es el de siempre (lo cercano a la
+ * zona del perfil) y este filtro se aplica en el cliente sobre lo cargado. */
+function useAssistantDate(): string | null {
+  const searchParams = useSearchParams();
+  return fechaReal(searchParams.get("date"));
 }
 
 function useAssistantSearch(): AssistantSearch | null {
@@ -214,6 +224,7 @@ function WorkerFeedPanel() {
   const { token, user } = useRequireAuth();
   const router = useRouter();
   const assistantSearch = useAssistantSearch();
+  const assistantDate = useAssistantDate();
   const { requestOptIn } = usePushPrompt();
   const { impersonating } = useAuth();
   const toast = useToast();
@@ -626,8 +637,12 @@ function WorkerFeedPanel() {
     if (assistantSearch?.todayOnly) {
       sortedShifts = sortedShifts.filter((s) => isTodayInArgentina(s.start_at));
     }
+    if (assistantDate) {
+      sortedShifts = sortedShifts.filter((s) => argentinaDateOf(s.start_at) === assistantDate);
+    }
     return sortedShifts;
-  }, [shifts, origin, assistantSearch]);
+  }, [shifts, origin, assistantSearch, assistantDate]);
+  const diaPedido = assistantDate ? formatShiftDayLong(`${assistantDate}T12:00:00-03:00`) : null;
   const heroShift = visibleShifts[0];
   const restShifts = useMemo(() => visibleShifts.slice(1), [visibleShifts]);
   const isDesktop = useIsDesktop();
@@ -646,6 +661,8 @@ function WorkerFeedPanel() {
   const puedeActivarAvisos = avisos === "por-activar" && !!token && !impersonating;
   const emptyTitle = assistantSearch
     ? "No encontramos turnos con esa búsqueda"
+    : diaPedido
+      ? `No hay turnos cerca para el ${diaPedido}`
     : emptyNearHere || emptyNearLive
       ? "No hay turnos cerca de donde estás ahora"
       : emptyNoneInZone
@@ -653,6 +670,8 @@ function WorkerFeedPanel() {
         : "No hay más turnos cerca";
   const emptySubtitle = assistantSearch
     ? "Probá un radio más amplio o menos puestos a la vez."
+    : diaPedido
+      ? "Probá con otro día o mirá todos los turnos."
     : emptyNearHere
       ? "Tocá «Volver a mi zona», arriba, o mirá todos los turnos en Buscar."
       : emptyNearLive
@@ -671,12 +690,12 @@ function WorkerFeedPanel() {
     label: activandoAvisos ? "Activando…" : "Activar avisos",
     onClick: () => void activarAvisos(),
   };
-  const emptyStateAction = assistantSearch
+  const emptyStateAction = assistantSearch || diaPedido
     ? { label: "Ver todos los turnos", onClick: () => router.push("/feed") }
     : emptyNearHere || emptyNearLive || emptyNoneInZone
       ? verTodosEnBuscar
       : actualizar;
-  const emptySecondaryAction = assistantSearch || emptyNearHere
+  const emptySecondaryAction = assistantSearch || diaPedido || emptyNearHere
     ? undefined
     : emptyNearLive
       ? actualizar
@@ -782,13 +801,22 @@ function WorkerFeedPanel() {
       )}
     </>
   );
-  const avisoAsistente = assistantSearch && (
+  const avisoAsistente = (assistantSearch || diaPedido) && (
     // Reemplaza a LocationBar mientras hay una búsqueda del asistente
     // activa: el origen ya no es "acá ahora"/perfil, es la zona pedida
     // — mostrar los dos juntos confundiría cuál manda.
     <div className={`${compu ? "tarjeta-compu mb-5 flex items-center justify-between gap-2 !py-3" : "tecla mb-3 flex items-center justify-between gap-2 px-4 py-3"}`}>
       <p className="text-sm text-ink/70">
-        Turnos que buscaste en <span className="font-semibold text-ink">{assistantSearch.zoneName}</span>
+        {assistantSearch ? (
+          <>
+            Turnos que buscaste en <span className="font-semibold text-ink">{assistantSearch.zoneName}</span>
+            {diaPedido && <> para el <span className="font-semibold text-ink">{diaPedido}</span></>}
+          </>
+        ) : (
+          <>
+            Turnos para el <span data-testid="feed-dia-pedido" className="font-semibold text-ink">{diaPedido}</span>
+          </>
+        )}
       </p>
       <button
         type="button"

@@ -1,0 +1,161 @@
+"use client";
+
+import { Button, Modal, Toggle } from "@/components/ui";
+
+/** Un dato del chequeo previo: qué es, qué cargó el asistente y adónde se
+ *  corrige. `valor` en `null` = falta completarlo. */
+export interface RenglonChequeo {
+  clave: string;
+  etiqueta: string;
+  valor: string | null;
+  /** Segunda línea, más chica (el horario y el pago de un rol, por ejemplo). */
+  detalle?: string | null;
+  onEditar?: () => void;
+}
+
+/**
+ * Chequeo previo de lo que cargó el asistente (pedido de la dueña,
+ * 2026-12-19: «que complete todo solo y deje un chequeo para confirmar»).
+ * Muestra cada dato con su «Editar», lo que el asistente SUPUSO
+ * (`assumptions`, frases fijas del servidor) y lo que falta completar. La
+ * primera confirmación es «Está todo bien»: mientras falte algo no se puede
+ * marcar. La segunda es `ConfirmarPublicacion`, al tocar «Publicar».
+ *
+ * Lo usan «Publicar turno» (turno y turno repetido) y «Publicar para un
+ * evento».
+ */
+export default function PreChequeoAsistente({
+  aviso,
+  renglones,
+  supuestos,
+  faltan,
+  confirmado,
+  onConfirmar,
+  className = "",
+}: {
+  /** Una línea de contexto («Armé un borrador igual a tu turno de…»). */
+  aviso?: string | null;
+  renglones: RenglonChequeo[];
+  supuestos: string[];
+  faltan: string[];
+  confirmado: boolean;
+  onConfirmar: (valor: boolean) => void;
+  className?: string;
+}) {
+  return (
+    <section
+      data-testid="pre-chequeo"
+      aria-labelledby="pre-chequeo-titulo"
+      className={`tarjeta-suave p-4 ${className}`}
+    >
+      <h2 id="pre-chequeo-titulo" className="text-body font-bold text-ink">
+        Revisá lo que cargó el asistente
+      </h2>
+      {aviso && (
+        <p data-testid="pre-chequeo-aviso" className="mt-1 text-sm text-ink-soft">
+          {aviso}
+        </p>
+      )}
+
+      <dl className="mt-2 divide-y divide-line">
+        {renglones.map((r) => (
+          <div key={r.clave} className="flex items-center gap-3 py-1">
+            <dt className="w-[4.5rem] shrink-0 text-xs font-semibold text-ink-soft">{r.etiqueta}</dt>
+            <dd className="min-w-0 flex-1 break-words text-sm font-semibold text-ink">
+              {r.valor ?? <span className="text-warning-text">Falta completar</span>}
+              {r.detalle && (
+                <span className="block text-xs font-medium text-ink-soft">{r.detalle}</span>
+              )}
+            </dd>
+            {r.onEditar && (
+              <button
+                type="button"
+                onClick={r.onEditar}
+                aria-label={`Editar ${r.etiqueta.toLowerCase()}`}
+                className="flex min-h-11 shrink-0 items-center px-1 text-sm font-semibold text-primary-text underline"
+              >
+                Editar
+              </button>
+            )}
+          </div>
+        ))}
+      </dl>
+
+      {supuestos.length > 0 && (
+        <div data-testid="pre-chequeo-supuestos" className="mt-3 rounded-[var(--radius-input)] bg-surface px-3 py-2.5">
+          <h3 className="text-xs font-bold uppercase tracking-wide text-ink-soft">Lo que supuse</h3>
+          <ul className="mt-1 list-disc space-y-0.5 pl-4 text-sm text-ink">
+            {supuestos.map((s) => (
+              <li key={s} className="break-words">
+                {s}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {faltan.length > 0 && (
+        <div
+          role="status"
+          data-testid="pre-chequeo-faltan"
+          className="mt-3 rounded-[var(--radius-input)] bg-warning-tint px-3 py-2.5 text-warning-text"
+        >
+          <h3 className="text-xs font-bold uppercase tracking-wide">Falta completar</h3>
+          <ul className="mt-1 list-disc space-y-0.5 pl-4 text-sm font-medium">
+            {faltan.map((f) => (
+              <li key={f}>{f}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="mt-3 flex flex-col">
+        <Toggle
+          label="Está todo bien"
+          checked={confirmado && faltan.length === 0}
+          disabled={faltan.length > 0}
+          onChange={onConfirmar}
+        />
+        <p className="mt-1.5 text-xs text-ink-soft">
+          {faltan.length > 0
+            ? "Completá lo que falta para poder confirmar."
+            : "Revisá cada dato y marcalo para poder publicar."}
+        </p>
+      </div>
+    </section>
+  );
+}
+
+/** Segunda confirmación: el resumen en una línea y «Publicar». */
+export function ConfirmarPublicacion({
+  open,
+  titulo,
+  resumen,
+  publicando,
+  onPublicar,
+  onClose,
+}: {
+  open: boolean;
+  titulo: string;
+  resumen: string;
+  publicando: boolean;
+  onPublicar: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <Modal open={open} onClose={onClose} title={titulo}>
+      <p data-testid="confirmar-resumen" className="break-words text-sm font-semibold text-ink">
+        {resumen}
+      </p>
+      <p className="mt-1.5 text-sm text-ink-soft">Se publica tal cual lo ves acá.</p>
+      <div className="mt-5 flex flex-col gap-2">
+        <Button fullWidth size="lg" loading={publicando} onClick={onPublicar}>
+          Sí, publicar
+        </Button>
+        <Button fullWidth variant="surface" disabled={publicando} onClick={onClose}>
+          Volver a revisar
+        </Button>
+      </div>
+    </Modal>
+  );
+}
