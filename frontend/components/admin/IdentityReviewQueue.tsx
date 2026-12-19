@@ -282,6 +282,7 @@ export default function IdentityReviewQueue() {
             0,
             prev.waiting_application - (claim.waiting_application ? 1 : 0)
           ),
+          overdue: Math.max(0, (prev.overdue ?? 0) - (claim.overdue ? 1 : 0)),
         }
       );
     } catch (err) {
@@ -308,6 +309,8 @@ export default function IdentityReviewQueue() {
           {summary.total === 1 ? "1 esperando" : `${summary.total} esperando`}
           {summary.waiting_application > 0 &&
             ` · ${summary.waiting_application} con postulación`}
+          {(summary.overdue ?? 0) > 0 &&
+            ` · ${summary.overdue === 1 ? "1 vencida" : `${summary.overdue} vencidas`}`}
         </p>
       )}
     </div>
@@ -370,9 +373,12 @@ export default function IdentityReviewQueue() {
                   : "Documento + selfie"}
               </p>
             </div>
-            {claim.waiting_application && (
-              <span className="ml-auto shrink-0">
-                <Badge tone="primary" dense>Se postuló a un turno</Badge>
+            {(claim.waiting_application || claim.overdue) && (
+              <span className="ml-auto flex shrink-0 flex-col items-end gap-1">
+                {claim.waiting_application && <Badge tone="primary" dense>Se postuló a un turno</Badge>}
+                {/* Pasó las 48 horas hábiles que se le dicen a la persona al
+                    enviar (`review_deadline.py` en el backend). */}
+                {claim.overdue && <Badge tone="danger" dense>Vencida</Badge>}
               </span>
             )}
           </div>

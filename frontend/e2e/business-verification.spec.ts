@@ -82,6 +82,8 @@ test("el comercio sin verificar tiene por dónde mandar su constancia", async ({
   // El aviso de retención no es decorativo: es lo que hace aceptable pedir un
   // documento fiscal (Ley 25.326, ADR-0013 §3).
   await expect(page.getByText(/la eliminamos una vez revisada/)).toBeVisible();
+  // El plazo se dice antes de enviar (2026-12-19).
+  await expect(page.getByTestId("plazo-revision")).toHaveText("La revisión tarda hasta 48 horas hábiles (de lunes a viernes).");
 });
 
 test("mientras está en revisión no se le vuelve a pedir la constancia", async ({
@@ -94,6 +96,7 @@ test("mientras está en revisión no se le vuelve a pedir la constancia", async 
   await expect(page.getByText(/Estamos revisando tu constancia/)).toBeVisible({
     timeout: 15_000,
   });
+  await expect(page.getByText(/La revisión tarda hasta 48 horas hábiles/)).toBeVisible();
   // Si el formulario siguiera visible, el comercio la mandaría dos veces.
   await expect(page.getByRole("button", { name: /Subir constancia/ })).toHaveCount(0);
 });

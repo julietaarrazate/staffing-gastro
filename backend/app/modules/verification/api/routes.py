@@ -216,6 +216,7 @@ async def pending_claims_summary(
         total=summary.total,
         waiting_application=summary.waiting_application,
         oldest_submitted_at=summary.oldest_submitted_at,
+        overdue=summary.overdue,
     )
 
 
@@ -264,6 +265,8 @@ async def list_pending_claims(
                 company_name=company_names.get(item.user_id),
                 submitted_at=item.submitted_at,
                 waiting_application=item.waiting_application,
+                review_due_at=item.review_due_at,
+                overdue=item.overdue,
                 evidences=[
                     PendingEvidenceResponse(
                         evidence_id=e.evidence_id,

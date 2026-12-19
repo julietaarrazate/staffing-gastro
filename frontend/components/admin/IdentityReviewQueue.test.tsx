@@ -104,6 +104,18 @@ describe("IdentityReviewQueue: la cola aguanta un pico de altas", () => {
     );
   });
 
+  it("marca la que pasó el plazo de revisión y dice cuántas son", async () => {
+    mockCola(
+      { "/identity/claims/pending": [claim(1, { overdue: true }), claim(2, { overdue: false }), claim(3)] },
+      { total: 3, waiting_application: 0, oldest_submitted_at: null, overdue: 1 }
+    );
+    render(<IdentityReviewQueue />);
+
+    expect(await screen.findByText("Vencida")).toBeInTheDocument();
+    expect(screen.getAllByText("Vencida")).toHaveLength(1);
+    expect(await screen.findByTestId("cola-resumen")).toHaveTextContent("3 esperando · 1 vencida");
+  });
+
   it("con una página llena ofrece «Ver más» y pide la siguiente sin repetir", async () => {
     const primera = Array.from({ length: 50 }, (_, i) => claim(i));
     mockCola({

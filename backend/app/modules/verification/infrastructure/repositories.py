@@ -326,7 +326,10 @@ class SqlAlchemyClaimRepository(ClaimRepository):
         return claims
 
     async def pending_summary(
-        self, claim_types: list[ClaimType] | None = None
+        self,
+        claim_types: list[ClaimType] | None = None,
+        *,
+        overdue_before: datetime | None = None,
     ) -> PendingSummary:
         pending = IdentityClaimModel.status == ClaimStatus.PENDIENTE.value
         if claim_types is not None:
@@ -343,8 +346,18 @@ class SqlAlchemyClaimRepository(ClaimRepository):
             .select_from(IdentityClaimModel)
             .where(pending, _waiting_application())
         )
+        overdue = 0
+        if overdue_before is not None:
+            overdue = await self._session.scalar(
+                select(func.count())
+                .select_from(IdentityClaimModel)
+                .where(pending, IdentityClaimModel.submitted_at <= overdue_before)
+            )
         return PendingSummary(
-            total=total or 0, waiting_application=waiting or 0, oldest_submitted_at=oldest
+            total=total or 0,
+            waiting_application=waiting or 0,
+            oldest_submitted_at=oldest,
+            overdue=overdue or 0,
         )
 
     async def verified_user_ids(

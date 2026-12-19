@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { uploadBusinessDocument, type PrivateFileRef } from "@/lib/cloudinary";
 import { getErrorMessage } from "@/lib/errors";
 import { checkUploadFile } from "@/lib/upload-validation";
-import { businessClaim, type IdentitySummary } from "@/lib/identity";
+import { businessClaim, plazoDeRevision, type IdentitySummary } from "@/lib/identity";
 import Button from "@/components/ui/Button";
 import Spinner from "@/components/ui/Spinner";
 import { CheckCircleIcon, FileTextIcon, ShieldIcon, UploadIcon } from "@/components/icons";
@@ -194,7 +194,7 @@ export default function BusinessVerificationCard({
             </div>
           ) : status === "pendiente" ? (
             <p className="mt-1 text-sm text-ink-soft">
-              Estamos revisando tu constancia. Te avisamos apenas esté lista.
+              Estamos revisando tu constancia. Te avisamos apenas esté lista. {plazoDeRevision(summary)}
             </p>
           ) : status === "rechazada" ? (
             <p className="mt-1 text-sm font-medium text-danger-text">
@@ -258,6 +258,9 @@ export default function BusinessVerificationCard({
             La bajás gratis del sitio de AFIP con tu CUIT. Queda privada: la
             revisa una persona de nuestro equipo y la eliminamos una vez
             revisada (Ley 25.326).
+          </p>
+          <p className="mt-2 text-label leading-relaxed text-ink-mute" data-testid="plazo-revision">
+            {plazoDeRevision(summary)}
           </p>
           {error && <p role="alert" className="mt-2 text-sm text-danger-text">{error}</p>}
           <Button

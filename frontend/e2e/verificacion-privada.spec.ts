@@ -53,6 +53,9 @@ const PENDING = [
     submitted_at: "2026-10-23T12:00:00Z",
     // Ya se postuló a un turno: la cola la trae primero y lo dice.
     waiting_application: true,
+    // Y pasó las 48 horas hábiles de revisión: la cola la marca.
+    review_due_at: "2026-10-27T12:00:00Z",
+    overdue: true,
     evidences: [
       { evidence_id: "ev-dni", evidence_type: "dni_frente", available: true },
       { evidence_id: "ev-selfie", evidence_type: "selfie", available: true },
@@ -89,7 +92,7 @@ async function mockAdmin(page: Page, linkCalls: string[]) {
   );
   await page.route("**/api/v1/identity/claims/pending/summary", (route) =>
     route.fulfill(
-      json({ total: PENDING.length, waiting_application: 1, oldest_submitted_at: "2026-10-23T12:00:00Z" })
+      json({ total: PENDING.length, waiting_application: 1, oldest_submitted_at: "2026-10-23T12:00:00Z", overdue: 1 })
     )
   );
   await page.route("**/api/v1/identity/evidences/*/link", (route) => {
@@ -250,3 +253,11 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+test("la cola marca la verificación que pasó las 48 horas hábiles y dice cuántas son", async ({ page }) => {
+  await mockAdmin(page, []);
+  await page.goto("/admin/verificacion");
+  await expect(page.getByText("Ana Prueba")).toBeVisible();
+  await expect(page.getByText("Vencida", { exact: true })).toHaveCount(1);
+  await expect(page.getByTestId("cola-resumen")).toContainText("1 vencida");
+});

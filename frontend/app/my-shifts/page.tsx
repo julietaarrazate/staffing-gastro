@@ -6,6 +6,7 @@ import { useNow } from "@/lib/use-now";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useLiveRefresh } from "@/lib/live-refresh";
 import Link from "next/link";
+import { plazoDeRevision } from "@/lib/identity";
 import { api, ApiError, isEmailNotConfirmed } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { useRequireAuth } from "@/lib/use-require-auth";
@@ -1118,7 +1119,7 @@ function MatchesContent() {
               <p className="text-sm font-bold text-ink">Estamos revisando tu identidad</p>
               <p className="mt-1 text-caption text-ink-soft">
                 Ya recibimos tu DNI y tu selfie. Cuando una persona del equipo los apruebe, el comercio va a poder
-                elegirte.
+                elegirte. {plazoDeRevision()}
               </p>
             </>
           ) : (
@@ -1451,7 +1452,7 @@ function MatchesContent() {
                     <p className="text-sm font-bold text-ink">Estamos revisando tu identidad</p>
                     <p className="mt-1 text-caption text-ink-soft">
                       Ya recibimos tu DNI y tu selfie. Cuando una persona del equipo
-                      los apruebe, el comercio va a poder elegirte.
+                      los apruebe, el comercio va a poder elegirte. {plazoDeRevision()}
                     </p>
                   </>
                 ) : (

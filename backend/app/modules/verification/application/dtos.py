@@ -65,6 +65,10 @@ class PendingClaimItem:
     evidences: list[PendingEvidenceItem]
     # Tiene una postulación esperando respuesta: va primero en la cola.
     waiting_application: bool = False
+    # Plazo de revisión (`domain/review_deadline.py`): cuándo vence y si ya
+    # venció.
+    review_due_at: datetime | None = None
+    overdue: bool = False
 
 
 @dataclass

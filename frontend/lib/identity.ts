@@ -29,6 +29,20 @@ export interface IdentitySummary {
   assurance_level: AssuranceLevel;
   identidad_verificada: boolean;
   claims: ClaimSummary[];
+  /** Cuánto puede tardar la revisión, en horas hábiles (lunes a viernes). Lo
+   * define el backend (`verification/domain/review_deadline.py`). */
+  review_business_hours?: number;
+}
+
+/** Respaldo para las pantallas que no tienen el estado de identidad a mano.
+ * El valor que manda es el del backend (`REVIEW_BUSINESS_HOURS`). */
+const HORAS_HABILES_DE_REVISION = 48;
+
+/** «La revisión tarda hasta 48 horas hábiles (de lunes a viernes).» Es lo
+ * único que se promete: ni aprobación automática ni nada si se pasa. */
+export function plazoDeRevision(summary?: IdentitySummary | null): string {
+  const horas = summary?.review_business_hours ?? HORAS_HABILES_DE_REVISION;
+  return `La revisión tarda hasta ${horas} horas hábiles (de lunes a viernes).`;
 }
 
 /**
@@ -75,6 +89,9 @@ export interface PendingClaim {
   /** La persona ya se postuló a un turno y no puede ser elegida hasta que se
    * revise su identidad: la cola la trae primero. */
   waiting_application?: boolean;
+  /** Cuándo vence el plazo de revisión (48 horas hábiles) y si ya venció. */
+  review_due_at?: string | null;
+  overdue?: boolean;
   evidences: PendingEvidence[];
 }
 
@@ -83,6 +100,8 @@ export interface PendingSummary {
   total: number;
   waiting_application: number;
   oldest_submitted_at: string | null;
+  /** Cuántas pasaron el plazo de revisión. */
+  overdue?: number;
 }
 
 /** Filtro de la cola: todo, sólo personas o sólo comercios. */

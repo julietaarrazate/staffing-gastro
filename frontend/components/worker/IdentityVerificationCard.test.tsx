@@ -50,4 +50,26 @@ describe("IdentityVerificationCard", () => {
     expect(screen.getByText(/Cuando esté aprobado, un comercio va a poder elegirte/)).toBeInTheDocument();
     expect(screen.getByText(/avisamos por mail/)).toBeInTheDocument();
   });
+
+  // Decisión del 2026-12-19: el plazo se dice al enviar y mientras se revisa.
+  it("antes de enviar dice que la revisión tarda hasta 48 horas hábiles", async () => {
+    get.mockResolvedValue({ ...resumen(null), review_business_hours: 48 });
+    render(<IdentityVerificationCard requerida />);
+    expect(await screen.findByTestId("plazo-revision")).toHaveTextContent(
+      "La revisión tarda hasta 48 horas hábiles (de lunes a viernes)."
+    );
+  });
+
+  it("en revisión muestra el mismo plazo, con el número que manda la API", async () => {
+    get.mockResolvedValue({ ...resumen("pendiente"), review_business_hours: 72 });
+    render(<IdentityVerificationCard />);
+    expect(await screen.findByText(/La revisión tarda hasta 72 horas hábiles \(de lunes a viernes\)\./)).toBeInTheDocument();
+    expect(screen.queryByTestId("plazo-revision")).not.toBeInTheDocument();
+  });
+
+  it("si la API no manda el plazo, dice 48", async () => {
+    get.mockResolvedValue(resumen("pendiente"));
+    render(<IdentityVerificationCard />);
+    expect(await screen.findByText(/hasta 48 horas hábiles/)).toBeInTheDocument();
+  });
 });

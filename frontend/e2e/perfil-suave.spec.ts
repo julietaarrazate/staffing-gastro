@@ -190,6 +190,8 @@ test("sin verificar: el formulario va arriba, sin chip, y «Disponible ahora» q
   // La acción de la pantalla es «Enviar a revisión» (apagada hasta subir las
   // dos fotos); «Estoy disponible ahora» no compite con ella.
   await expect(page.getByRole("button", { name: "Enviar a revisión" })).toBeDisabled();
+  // El plazo se dice antes de enviar (2026-12-19).
+  await expect(page.getByTestId("plazo-revision")).toHaveText("La revisión tarda hasta 48 horas hábiles (de lunes a viernes).");
   const disponible = page.getByRole("button", { name: "Estoy disponible ahora" });
   await expect(disponible).toBeVisible();
   expect(await disponible.evaluate((el) => getComputedStyle(el).backgroundImage)).toBe("none");
@@ -200,6 +202,7 @@ test("en revisión: se dice, y «Disponible ahora» vuelve a ser la acción", as
   await perfil(page, { datos: { ...PERFIL, identidad_verificada: false }, claims: [claim("pendiente")] });
   await page.goto("/profile");
   await expect(page.getByText("Estamos revisando tu documento.")).toBeVisible();
+  await expect(page.getByText(/La revisión tarda hasta 48 horas hábiles/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Enviar a revisión" })).toHaveCount(0);
   await expect
     .poll(() => page.getByRole("button", { name: "Estoy disponible ahora" }).evaluate((el) => getComputedStyle(el).backgroundImage))

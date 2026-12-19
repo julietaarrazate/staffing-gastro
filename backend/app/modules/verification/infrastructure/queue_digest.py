@@ -3,8 +3,9 @@
 La cola de identidad se revisa a mano y de eso depende que una persona pueda
 tomar un turno. Sin aviso, la admin se entera sólo si entra al panel (revisión
 previa a la beta, 2026-12-16). Una vez por día, a las 9 de Argentina, sale un
-mail con el tamaño de la cola, cuántas tienen una postulación esperando y
-desde cuándo espera la más vieja. Con la cola vacía no sale nada.
+mail con el tamaño de la cola, cuántas tienen una postulación esperando,
+cuántas pasaron el plazo de revisión (48 horas hábiles,
+`domain/review_deadline.py`) y desde cuándo espera la más vieja. Con la cola vacía no sale nada.
 
 Es un chequeo del planificador (`shift/application/scheduler.py`), con su
 mismo contrato: devuelve cuándo quiere volver a correr. Lo registra
@@ -25,6 +26,10 @@ from app.modules.notification.domain.email_sender import EmailPriority, EmailSen
 from app.modules.notification.infrastructure.models import DailyNoticeModel
 from app.modules.notification.infrastructure.quota_watch import resumen_de_cupos_html
 from app.modules.verification.domain.repositories import PendingSummary
+from app.modules.verification.domain.review_deadline import (
+    REVIEW_BUSINESS_HOURS,
+    review_overdue_cutoff,
+)
 from app.modules.verification.infrastructure.repositories import SqlAlchemyClaimRepository
 
 logger = logging.getLogger(__name__)
@@ -55,6 +60,16 @@ def digest_html(summary: PendingSummary) -> str:
             f"<p><strong>{summary.waiting_application}</strong> ya se postularon a un "
             "turno y no pueden ser elegidas hasta que se revise su identidad. "
             "Aparecen primero en la cola.</p>"
+        )
+    if summary.overdue:
+        cuantas = (
+            "<strong>1</strong> ya pasó"
+            if summary.overdue == 1
+            else f"<strong>{summary.overdue}</strong> ya pasaron"
+        )
+        lineas.append(
+            f"<p>{cuantas} las {REVIEW_BUSINESS_HOURS} horas hábiles de revisión que "
+            "se le dicen a la persona al enviar. En la cola figuran como «Vencida».</p>"
         )
     if summary.oldest_submitted_at is not None:
         lineas.append(
@@ -93,7 +108,9 @@ async def run_identity_queue_digest(
     async with (sessions or AsyncSessionLocal)() as session:
         # El resumen va ANTES de marcar el día: si la consulta falla, el
         # planificador reintenta en un rato y el aviso de hoy no se pierde.
-        summary = await SqlAlchemyClaimRepository(session).pending_summary()
+        summary = await SqlAlchemyClaimRepository(session).pending_summary(
+            overdue_before=review_overdue_cutoff(ahora).astimezone(UTC)
+        )
         try:
             session.add(DailyNoticeModel(name=NOTICE_NAME, day=hoy))
             await session.commit()
@@ -118,6 +135,10 @@ async def run_identity_queue_digest(
         await sender.send(admin, subject, html, priority=EmailPriority.IMPORTANTE)
     logger.info(
         "identidad.cola.aviso_diario",
-        extra={"total": summary.total, "con_postulacion": summary.waiting_application},
+        extra={
+            "total": summary.total,
+            "con_postulacion": summary.waiting_application,
+            "vencidas": summary.overdue,
+        },
     )
     return manana
