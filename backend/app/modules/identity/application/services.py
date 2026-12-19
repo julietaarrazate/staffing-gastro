@@ -27,6 +27,7 @@ from app.core.security import (
     create_ws_ticket,
     decode_token,
     hash_password,
+    password_needs_rehash,
 )
 from app.core.password_gate import HashWork
 from app.modules.identity.application.dtos import (
@@ -383,6 +384,16 @@ class IdentityService:
                 raise InvalidCredentialsError()
             if not await turn.verify(command.password, user.hashed_password):
                 raise InvalidCredentialsError()
+            # Una cuenta de antes del cambio de costo (12 → 10): con la
+            # contraseña recién comprobada se calcula el hash nuevo, dentro
+            # del mismo turno del tope de hashes y sin conexión tomada.
+            rehashed = (
+                await turn.hash(command.password)
+                if password_needs_rehash(user.hashed_password)
+                else None
+            )
+        if rehashed is not None:
+            await self._rehash_after_login(user, rehashed)
         if not user.is_active:
             raise InactiveUserError()
         # La contraseña se comprobó contra lo leído arriba, y el hash tarda:
@@ -395,6 +406,16 @@ class IdentityService:
             )
         except SessionsClosedError as exc:
             raise InvalidCredentialsError() from exc
+
+    async def _rehash_after_login(self, user: User, new_hash: str) -> None:
+        """Guarda el hash de costo actual si el guardado no cambió mientras
+        tanto (un cambio de contraseña no se pisa). Un fallo no corta el ingreso:
+        queda para el próximo."""
+        try:
+            if await self._users.rehash_password(user.id, user.hashed_password, new_hash):
+                user.hashed_password = new_hash
+        except Exception:
+            logger.exception("No se pudo actualizar el costo del hash user_id=%s", user.id)
 
     @staticmethod
     def guest_access_enabled() -> bool:

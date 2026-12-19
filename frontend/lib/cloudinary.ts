@@ -1,4 +1,5 @@
 import { api } from "@/lib/api";
+import { shrinkImage } from "@/lib/image-resize";
 import { cloudinaryErrorMessage, type UploadKind } from "@/lib/upload-validation";
 
 /**
@@ -74,7 +75,8 @@ export interface PrivateFileRef {
 
 /** Sube el DNI o la selfie, privados (ADR-0021). */
 export async function uploadIdentityImage(file: File, token: string): Promise<PrivateFileRef> {
-  return toPrivateRef(await uploadSigned(file, token, "/uploads/sign-image?kind=identity"));
+  // Se achica en el navegador (lado mayor 1600 px, JPEG): ver lib/image-resize.ts.
+  return toPrivateRef(await uploadSigned(await shrinkImage(file), token, "/uploads/sign-image?kind=identity"));
 }
 
 /**

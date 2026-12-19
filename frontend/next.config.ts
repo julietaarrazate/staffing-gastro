@@ -66,8 +66,10 @@ const API_WS_ORIGIN = API_ORIGIN.replace(/^http/, "ws");
 //   CARTO (ver ADR-0001) y Nominatim/OSM (geocoder gratis del alta de local
 //   desde el mapa, ver ADR-0006 — sin esto el `fetch` del buscador de
 //   direcciones queda bloqueado por CSP aunque la respuesta sea correcta).
-// - img-src https:: las fotos demo (loremflickr/pravatar) redirigen a CDNs
-//   variables; al pasar a Cloudinary propio (R2.5) se puede endurecer.
+// - img-src: sólo imágenes propias y las subidas a Cloudinary (2026-12-18,
+//   revisión previa a la beta). Antes aceptaba cualquier `https:` por las
+//   fotos demo de loremflickr/pravatar; el backend ya sólo guarda fotos de la
+//   cuenta propia de Cloudinary, y una imagen de otro sitio no se muestra.
 // - accounts.google.com: botón "Continuar con Google" (Google Identity
 //   Services, ver docs/reference/ACCESO_MODERNO.md) — el script se carga desde ahí
 //   (script-src), el botón se renderiza en un iframe propio (frame-src) y el
@@ -102,7 +104,7 @@ const CSP = [
   `script-src 'self' 'unsafe-inline' blob:${VERCEL_LIVE}${TURNSTILE}${CF_ANALYTICS_SCRIPT} https://accounts.google.com`,
   "style-src 'self' 'unsafe-inline'",
   `connect-src 'self' ${API_ORIGIN} ${API_WS_ORIGIN} https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com https://nominatim.openstreetmap.org https://api.cloudinary.com${VERCEL_LIVE} https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io${CF_ANALYTICS_CONNECT} https://accounts.google.com`,
-  "img-src 'self' data: blob: https:",
+  "img-src 'self' data: blob: https://res.cloudinary.com",
   "font-src 'self' data:",
   "worker-src 'self' blob:",
 ].join("; ");

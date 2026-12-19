@@ -16,6 +16,9 @@ from fastapi import WebSocket, status
 # podía abrir conexiones sin límite. 8 alcanza para varias pestañas/
 # dispositivos del mismo turno o usuario sin habilitar un flood real.
 MAX_CONNECTIONS_PER_KEY = 8
+# En total por persona, sumando todos sus turnos de chat (un comercio con
+# varias pestañas abiertas).
+MAX_CHAT_CONNECTIONS_PER_USER = 12
 
 
 class ConnectionManager:
@@ -43,14 +46,23 @@ class ConnectionManager:
         """Registra la conexión sobre el hilo del turno con `worker_user_id`.
 
         Devuelve `False` (y no registra la conexión) si ya se alcanzó el
-        tope para este hilo — el caller debe cerrar el WebSocket. El tope es
+        tope para este hilo o para esta persona (`user_id`, en todos sus turnos) — el caller debe cerrar el WebSocket. El tope es
         por hilo, no por turno: las conexiones que quedaron abiertas sobre un
         hilo anterior (hasta que el próximo envío las corte) no le quitan
         lugar a quien tiene el turno ahora."""
         on_thread = sum(
-            1 for thread in self._chat[shift_id].values() if thread == worker_user_id
+            1
+            for thread in self._chat.get(shift_id, {}).values()
+            if thread == worker_user_id
         )
         if on_thread >= MAX_CONNECTIONS_PER_KEY:
+            return False
+        # Y también por persona: abriendo turnos distintos, una cuenta no
+        # pasa el tope de conexiones de chat en total.
+        if user_id is not None and (
+            sum(1 for owner in self._chat_users.values() if owner == user_id)
+            >= MAX_CHAT_CONNECTIONS_PER_USER
+        ):
             return False
         self._chat[shift_id][websocket] = worker_user_id
         if user_id is not None:
