@@ -526,3 +526,68 @@ async def test_send_message_twice_same_key_creates_one_message(client: AsyncClie
     )
     assert third.status_code == 201
     assert third.json()["id"] != first.json()["id"]
+
+
+@pytest.mark.asyncio
+async def test_el_aviso_de_chat_del_comercio_lleva_el_nombre_del_comercio_no_el_del_titular(
+    client: AsyncClient,
+):
+    titular = "Julieta Titular"
+    emp = await auth_headers(client, "employer", "chat_tit_emp@staffya.com", titular)
+    await client.post(
+        "/api/v1/companies/me/profile",
+        headers=emp,
+        json={"name": "Bar Lavalle", "city": "Palermo"},
+    )
+    created = await client.post(
+        "/api/v1/shifts",
+        headers=emp,
+        json={
+            "position": "mozo",
+            "quantity": 1,
+            "start_at": "2026-06-28T20:00:00",
+            "end_at": "2026-06-29T03:00:00",
+            "pay_amount": "70000.00",
+            "city": "Palermo",
+        },
+    )
+    shift_id = created.json()["id"]
+    await client.post(f"/api/v1/shifts/{shift_id}/publish", headers=emp)
+    worker, worker_profile_id = await _worker_with_profile(
+        client, "chat_tit_w@staffya.com", "Juana Trabajadora"
+    )
+    await client.post(
+        f"/api/v1/shifts/{shift_id}/assign",
+        headers=emp,
+        json={"worker_profile_id": worker_profile_id},
+    )
+
+    sent = await client.post(
+        f"/api/v1/chats/{shift_id}/messages", headers=emp, json={"body": "Hola, traé el uniforme"}
+    )
+    assert sent.status_code == 201
+    avisos = [
+        n
+        for n in (await client.get("/api/v1/notifications", headers=worker)).json()
+        if n["type"] == "chat_message"
+    ]
+    assert [a["title"] for a in avisos] == ["Nuevo mensaje de Bar Lavalle"]
+    assert titular not in avisos[0]["title"] + avisos[0]["message"]
+
+    # Lo que lee la persona (mensajes y bandeja) tampoco trae al titular.
+    mensajes = await client.get(f"/api/v1/chats/{shift_id}/messages", headers=worker)
+    bandeja = await client.get("/api/v1/chats", headers=worker)
+    assert mensajes.status_code == bandeja.status_code == 200
+    assert titular not in mensajes.text and titular not in bandeja.text
+    assert bandeja.json()[0]["other_party_name"] == "Bar Lavalle"
+
+    # Cuando escribe la persona, el aviso al comercio sigue llevando su nombre.
+    await client.post(
+        f"/api/v1/chats/{shift_id}/messages", headers=worker, json={"body": "Dale"}
+    )
+    del_comercio = [
+        n["title"]
+        for n in (await client.get("/api/v1/notifications", headers=emp)).json()
+        if n["type"] == "chat_message"
+    ]
+    assert del_comercio == ["Nuevo mensaje de Juana Trabajadora"]

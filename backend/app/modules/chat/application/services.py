@@ -190,7 +190,9 @@ class ChatService:
         recipient_id = (
             thread.worker_user_id if user_id == company_user_id else company_user_id
         )
-        await self._notify_recipient(recipient_id, user_id, body, shift_id)
+        await self._notify_recipient(
+            recipient_id, user_id, body, shift_id, sender_is_company=user_id == company_user_id
+        )
         await ws_manager.broadcast_chat(
             shift_id, thread.worker_user_id, _serialize_message(message)
         )
@@ -276,10 +278,25 @@ class ChatService:
         return Thread(shift_id=shift_id, worker_user_id=worker.user_id), company.user_id
 
     async def _notify_recipient(
-        self, recipient_id: UUID, sender_id: UUID, body: str, shift_id: UUID
+        self,
+        recipient_id: UUID,
+        sender_id: UUID,
+        body: str,
+        shift_id: UUID,
+        *,
+        sender_is_company: bool,
     ) -> None:
-        sender = await self._users.get_by_id(sender_id)
-        sender_name = sender.full_name if sender is not None else "Alguien"
+        sender_name = None
+        if sender_is_company:
+            # El aviso lleva el nombre del comercio, no el del titular: el chat
+            # sigue abierto 30 días después del turno y el titular sólo se
+            # muestra a la persona con el turno vigente.
+            shift = await self._shifts.get_by_id(shift_id)
+            company = await self._companies.get_by_id(shift.company_id) if shift else None
+            sender_name = company.name if company is not None else None
+        if sender_name is None:
+            sender = await self._users.get_by_id(sender_id)
+            sender_name = sender.full_name if sender is not None else "Alguien"
         snippet = body if len(body) <= _SNIPPET_MAX else body[: _SNIPPET_MAX - 3] + "..."
         await self._notifications.add(
             Notification(
