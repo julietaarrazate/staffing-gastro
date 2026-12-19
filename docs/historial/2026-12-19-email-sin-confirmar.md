@@ -211,3 +211,16 @@ Abril o Julieta; completar).
   `IdentityVerificationCard.test.tsx`, `IdentityReviewQueue.test.tsx` y casos
   en `e2e/perfil-suave.spec.ts`, `e2e/business-verification.spec.ts` y
   `e2e/verificacion-privada.spec.ts`.
+
+## La banda rompía pruebas E2E que no la miraban (mismo día)
+
+La primera corrida E2E completa de esta rama dio 9 fallos en pantallas de
+escritorio, chat y soporte: sus sesiones salen del contrato
+(`frontend/e2e/contrato/respuestas.json`), donde `auth_me_worker` y
+`auth_me_employer` tenían `is_verified` en falso, así que aparecía la banda
+«Falta confirmar tu email» (más alto de página, y «Reenviar mail» contaba como
+un segundo botón «Enviar»). Arreglo: en
+`backend/tests/test_contrato_frontend.py` esas dos cuentas confirman su email
+antes de capturar `/auth/me` (`_confirmar_email`), como una cuenta de todos
+los días. La banda sigue probada en `e2e/email-sin-confirmar.spec.ts`. En el
+contrato cambió sólo ese campo (tres apariciones).
