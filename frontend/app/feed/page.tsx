@@ -31,6 +31,8 @@ import {
   type CurrentLocation,
 } from "@/lib/current-location";
 import LocationBar from "@/components/worker/LocationBar";
+import { useAvailableNow } from "@/lib/use-available-now";
+import Link from "next/link";
 import { CardSkeletons, EmptyState, ErrorState, Skeleton, useToast } from "@/components/ui";
 import CieloInicio from "@/components/worker/CieloInicio";
 import { avisoPostulacion, useConfirmarPuedoIr } from "@/components/worker/ConfirmarPuedoIr";
@@ -318,6 +320,10 @@ function WorkerFeedPanel() {
   // dura la pestaña y NO pisa el perfil (ver lib/current-location.ts).
   const [here, setHere] = useState<CurrentLocation | null>(null);
   useEffect(() => setHere(getStoredLocation()), []);
+  // «Disponible ahora» (ADR-0043): mientras está prendido y vigente, el
+  // servidor arma el feed desde la posición que la persona compartió, y acá
+  // se mide desde el mismo punto. Se prende y se apaga en el perfil.
+  const disponible = useAvailableNow(token);
   // Los chips "Urgentes" y "Mejores pagos" vivían acá y se mudaron a /buscar
   // (2026-09-28, diagnóstico de sobrecarga): arriba del primer turno había
   // tres maneras de filtrar o de decir dónde estás. El Inicio responde una
@@ -430,6 +436,18 @@ function WorkerFeedPanel() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // «Disponible ahora» cambió con la pantalla abierta (venció, o se prendió o
+  // apagó desde otro lado): el servidor ya mide desde otro punto, así que se
+  // vuelve a pedir el feed. La primera lectura no cuenta: esa carga ya salió.
+  const disponibleKey = disponible.loading ? null : (disponible.origin?.join(",") ?? "");
+  const lastDisponibleKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (disponibleKey === null) return;
+    const previous = lastDisponibleKey.current;
+    lastDisponibleKey.current = disponibleKey;
+    if (previous !== null && previous !== disponibleKey) void load({ silent: true });
+  }, [disponibleKey, load]);
 
   // Al día con los avisos (VIE-03): un turno que se cubrió o se canceló sale
   // del feed sin recargar. En pausa con una postulación en curso, el mazo
@@ -592,8 +610,8 @@ function WorkerFeedPanel() {
     () =>
       assistantSearch
         ? assistantSearch.origin
-        : originFor(here, { latitude: profileLat, longitude: profileLng }),
-    [assistantSearch, here, profileLat, profileLng],
+        : originFor(here, { latitude: profileLat, longitude: profileLng }, disponible.origin),
+    [assistantSearch, here, profileLat, profileLng, disponible.origin],
   );
   const distanceFromOrigin = useCallback((s: Shift) => distanceOf(s, origin), [origin]);
   const visibleShifts = useMemo(() => {
@@ -620,13 +638,15 @@ function WorkerFeedPanel() {
   // sólo trae lo de la zona del perfil, así que no puede afirmar que no hay
   // turnos en ningún lado.
   const emptyNearHere = !assistantSearch && here !== null;
+  // Lo mismo con «Disponible ahora»: se mide desde donde la persona dijo que está.
+  const emptyNearLive = !assistantSearch && !emptyNearHere && disponible.origin !== null;
   // Sin zona en el perfil el servidor manda todo: ahí «cerca de tu zona» sería falso.
-  const emptyNoneInZone = !assistantSearch && !emptyNearHere && arrivedEmpty && profileLat !== null && profileLng !== null;
+  const emptyNoneInZone = !assistantSearch && !emptyNearHere && !emptyNearLive && arrivedEmpty && profileLat !== null && profileLng !== null;
   const goBuscar = () => router.push("/buscar");
   const puedeActivarAvisos = avisos === "por-activar" && !!token && !impersonating;
   const emptyTitle = assistantSearch
     ? "No encontramos turnos con esa búsqueda"
-    : emptyNearHere
+    : emptyNearHere || emptyNearLive
       ? "No hay turnos cerca de donde estás ahora"
       : emptyNoneInZone
         ? "Todavía no hay turnos cerca de tu zona"
@@ -635,6 +655,8 @@ function WorkerFeedPanel() {
     ? "Probá un radio más amplio o menos puestos a la vez."
     : emptyNearHere
       ? "Tocá «Volver a mi zona», arriba, o mirá todos los turnos en Buscar."
+      : emptyNearLive
+        ? "Con «Disponible ahora» prendido medimos desde donde estás. Aparecen en tiempo real; mientras, mirá todos los turnos en Buscar."
       : emptyNoneInZone
         ? avisos === "activos"
           ? "Aparecen en tiempo real y te avisamos cuando salga uno. Mientras, podés mirar los de otras zonas en Buscar."
@@ -651,11 +673,13 @@ function WorkerFeedPanel() {
   };
   const emptyStateAction = assistantSearch
     ? { label: "Ver todos los turnos", onClick: () => router.push("/feed") }
-    : emptyNearHere || emptyNoneInZone
+    : emptyNearHere || emptyNearLive || emptyNoneInZone
       ? verTodosEnBuscar
       : actualizar;
   const emptySecondaryAction = assistantSearch || emptyNearHere
     ? undefined
+    : emptyNearLive
+      ? actualizar
     : emptyNoneInZone
       ? puedeActivarAvisos
         ? activarAvisosAccion
@@ -780,7 +804,32 @@ function WorkerFeedPanel() {
     // Mientras hay una búsqueda del asistente, manda la zona pedida (cartel de abajo).
     <p className="mt-1 text-sm">Encontrá tu próximo turno.</p>
   ) : (
-    <LocationBar current={here} profileCity={profile?.city ?? null} onChange={setHere} />
+    <>
+      <LocationBar
+        current={here}
+        profileCity={profile?.city ?? null}
+        onChange={setHere}
+        disponibleHasta={disponible.active ? disponible.until : null}
+      />
+    </>
+  );
+  // Qué hace «Disponible ahora», dicho en el Inicio (ADR-0043). Va al pie de
+  // la hoja y no en el cielo: el cielo no cambia de alto cuando llega el
+  // estado. Sin perfil no hay qué prender.
+  const notaDisponible = profile && !disponible.loading && !loading && !error && (
+    <p data-testid="inicio-disponible-ahora" className="mt-5 max-w-prose text-xs text-ink-soft">
+      {disponible.active ? (
+        "Con «Disponible ahora» prendido ves los turnos de donde estás y los comercios de la zona te ven cerca. Se apaga solo, o antes desde tu perfil."
+      ) : (
+        <>
+          ¿Estás en otro barrio? Prendé{" "}
+          <Link href="/profile" className="font-semibold text-ink underline underline-offset-2">
+            Disponible ahora
+          </Link>{" "}
+          y ves los turnos de donde estás; los comercios de la zona te ven cerca.
+        </>
+      )}
+    </p>
   );
   const cierre = (
     <>
@@ -881,6 +930,7 @@ function WorkerFeedPanel() {
             </div>
           </>
         )}
+        {notaDisponible}
         {cierre}
       </div>
     );
@@ -1010,6 +1060,7 @@ function WorkerFeedPanel() {
               )}
             </div>
           )}
+          {notaDisponible}
         </>
       )}
 

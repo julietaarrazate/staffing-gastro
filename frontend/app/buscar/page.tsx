@@ -30,6 +30,7 @@ import { sortByBestPay } from "@/lib/pay";
 import { FlameIcon, StarIcon } from "@/components/icons";
 import OportunidadFila from "@/components/worker/OportunidadFila";
 import LocationBar from "@/components/worker/LocationBar";
+import { useAvailableNow } from "@/lib/use-available-now";
 import FiltrosMapaChips, { SinResultadosPorFiltro } from "@/components/worker/FiltrosMapa";
 import { avisoPostulacion, useConfirmarPuedoIr } from "@/components/worker/ConfirmarPuedoIr";
 import { SKILL_ACCENT } from "@/lib/skill-style";
@@ -298,8 +299,10 @@ export default function BuscarPage() {
     }
   }
 
-  const originLat = here?.latitude ?? profile?.latitude ?? null;
-  const originLng = here?.longitude ?? profile?.longitude ?? null;
+  // «Disponible ahora» vigente (ADR-0043): mismo orden que `originFor`.
+  const disponible = useAvailableNow(token);
+  const originLat = here?.latitude ?? disponible.origin?.[0] ?? profile?.latitude ?? null;
+  const originLng = here?.longitude ?? disponible.origin?.[1] ?? profile?.longitude ?? null;
   const origin = useMemo<[number, number] | null>(
     () => (originLat != null && originLng != null ? [originLat, originLng] : null),
     [originLat, originLng]
@@ -475,6 +478,7 @@ export default function BuscarPage() {
               current={here}
               profileCity={profile?.city ?? null}
               onChange={setHere}
+              disponibleHasta={disponible.active ? disponible.until : null}
               cantidad={loading || error ? null : sortedShifts.length}
             />
           </div>

@@ -386,6 +386,12 @@ function SearchPageContent() {
         // redonda, nombre, nota y distancia, «Disponible ahora» en verde y los
         // rubros como chips. Toda la fila lleva a su ficha.
         <div className="grid gap-3 py-1 sm:grid-cols-2 md:grid-cols-1">
+          {/* Qué quiere decir la marca verde de la lista (ADR-0014). */}
+          {!loading && (
+            <p data-testid="buscar-disponible-ahora" className="px-1 text-xs text-ink-soft sm:col-span-2 md:col-span-1">
+              «Disponible ahora» son personas que están cerca en este momento. Al resto lo medimos desde su zona.
+            </p>
+          )}
           {loading ? (
             <>
               <WorkerRowSkeleton />
