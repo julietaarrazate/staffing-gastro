@@ -39,6 +39,7 @@ import {
   STATUS_LABELS,
   TICKET_STATUS_LABELS,
   adminCloseHint,
+  emailBadge,
   suspensionImpactLines,
 } from "@/components/admin/people";
 
@@ -186,11 +187,12 @@ export default function AdminPersonPage() {
     <div className={`flex items-center gap-4 ${compu ? "flex-col items-start" : ""}`}>
       <Avatar src={u.photo_url} name={u.full_name} size={compu ? "grande" : "lg"} />
       <div className="flex min-w-0 flex-wrap gap-1.5">
-        {u.is_verified && (
-          <Badge tone="neutral" icon={<CheckCircleIcon size={14} />}>
-            Email confirmado
-          </Badge>
-        )}
+        <Badge
+          tone={emailBadge(u.is_verified).tono}
+          icon={u.is_verified ? <CheckCircleIcon size={14} /> : undefined}
+        >
+          {emailBadge(u.is_verified).texto}
+        </Badge>
         {identidad && (
           <Badge tone={identidad.tono} icon={identidad.tono === "trust" ? <CheckCircleIcon size={14} /> : undefined}>
             {identidad.texto}

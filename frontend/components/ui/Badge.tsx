@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-type Tone = "primary" | "secondary" | "danger" | "neutral" | "trust";
+type Tone = "primary" | "secondary" | "danger" | "neutral" | "trust" | "warning";
 
 const TONES: Record<Tone, string> = {
   // Tokens de tinte (rediseño 2026-09), no `bg-orange-50`/`bg-green-50`/
@@ -13,6 +13,9 @@ const TONES: Record<Tone, string> = {
   secondary: "bg-success-tint text-success-text",
   danger: "bg-danger-tint text-danger-text",
   neutral: "bg-surface text-ink/70",
+  // Una advertencia que no es un error ni una acción: algo que falta (el email
+  // sin confirmar de una cuenta en el panel de admin).
+  warning: "bg-warning-tint text-warning-text",
   // Identidad/confianza verificada — nunca estado ni reputación (ADR-0010
   // §5, ADR-0011). No reusar para nada que no sea una verificación de
   // identidad real. Color: CELESTE (cielo), no petróleo — es el rol de

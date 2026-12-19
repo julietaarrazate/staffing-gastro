@@ -661,6 +661,9 @@ export interface AdminUser {
   is_verified: boolean;
   created_at: string | null;
   photo_url: string | null;
+  /** Sólo con el filtro «Inactivos»: la última actividad (postularse o tener un
+   *  turno asignado; publicar un turno). `null`/faltante ahí = nunca hizo nada. */
+  last_activity_at?: string | null;
 }
 
 // Ficha de una persona en el panel de admin (`GET /admin/users/{id}`).
@@ -846,6 +849,34 @@ export interface LiveShiftsBoard {
   shown_live?: number;
   limit?: number;
   shifts: LiveShift[];
+}
+
+/** «Hoy en números» de la portada (`GET /admin/today-numbers`): lo del día
+ *  argentino en curso y, de las cuentas sin confirmar, el total vigente. */
+export interface AdminTodayNumbers {
+  signups_workers: number;
+  signups_companies: number;
+  shifts_published: number;
+  shifts_covered: number;
+  applications: number;
+  unconfirmed_accounts: number;
+}
+
+/** Un paso del embudo de «Métricas» (`GET /admin/funnel`). */
+export interface FunnelStep {
+  key: string;
+  count: number;
+  /** `null` sin muestra (el paso anterior en cero) y en el primer paso. */
+  pct_of_previous: number | null;
+  pct_of_signups: number | null;
+}
+
+export interface Funnel {
+  days: number;
+  start: string;
+  end: string;
+  workers: FunnelStep[];
+  employers: FunnelStep[];
 }
 
 /** Contadores extra de "Hoy" (`GET /admin/today`). */

@@ -1,6 +1,7 @@
 // Etiquetas de "Personas" en el panel de admin (lista y ficha).
 
-import type { AdminCloseAction, AdminShiftClosure, SuspensionPreview } from "@/lib/types";
+import { formatShiftDate } from "@/lib/datetime";
+import type { AdminCloseAction, AdminShiftClosure, AdminUser, SuspensionPreview } from "@/lib/types";
 
 export const ROLE_LABELS: Record<string, string> = {
   worker: "Trabajador",
@@ -13,6 +14,25 @@ export const STATUS_LABELS: Record<string, string> = {
   suspended: "Suspendido",
   deleted: "Eliminado",
 };
+
+/** El email de la cuenta, aparte de la identidad (que tiene su insignia
+ * celeste): «Email confirmado» o «Email sin confirmar». */
+export function emailBadge(isVerified: boolean): { texto: string; tono: "neutral" | "warning" } {
+  return isVerified
+    ? { texto: "Email confirmado", tono: "neutral" }
+    : { texto: "Email sin confirmar", tono: "warning" };
+}
+
+/** Los lapsos del filtro «Inactivos» de «Personas» (días). */
+export const INACTIVE_DAYS = [14, 30] as const;
+export type InactiveDays = (typeof INACTIVE_DAYS)[number];
+
+/** Lo que dice la fila de una cuenta inactiva: desde cuándo no hace nada, o
+ * que nunca lo hizo (el comercio, publicar; el trabajador, postularse). */
+export function textoActividad(u: Pick<AdminUser, "role" | "last_activity_at">): string {
+  if (u.last_activity_at) return `Sin actividad desde ${formatShiftDate(u.last_activity_at)}`;
+  return u.role === "employer" ? "Nunca publicó" : "Nunca se postuló";
+}
 
 export const TICKET_STATUS_LABELS: Record<string, string> = {
   abierto: "Abierto",

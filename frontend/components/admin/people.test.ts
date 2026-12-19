@@ -3,7 +3,9 @@ import {
   adminCloseHint,
   adminCloseLines,
   adminCloseResult,
+  emailBadge,
   suspensionImpactLines,
+  textoActividad,
 } from "./people";
 
 describe("suspensionImpactLines", () => {
@@ -86,5 +88,26 @@ describe("«Cerrar turno» (decisión 21)", () => {
     expect(adminCloseResult({ ...base, ...LAS_DOS, status: "finalizado" }, "21:40")).toBe(
       "Marcamos la salida a las 21:40 y cerramos el turno."
     );
+  });
+});
+
+describe("emailBadge", () => {
+  it("confirmado en neutro, sin confirmar en advertencia (nunca el celeste de la identidad)", () => {
+    expect(emailBadge(true)).toEqual({ texto: "Email confirmado", tono: "neutral" });
+    expect(emailBadge(false)).toEqual({ texto: "Email sin confirmar", tono: "warning" });
+  });
+});
+
+describe("textoActividad", () => {
+  it("con fecha, desde cuándo no hace nada", () => {
+    expect(textoActividad({ role: "worker", last_activity_at: "2026-11-03T15:00:00Z" })).toBe(
+      "Sin actividad desde 3/11/2026"
+    );
+  });
+
+  it("sin fecha, que nunca lo hizo, según el rol", () => {
+    expect(textoActividad({ role: "worker", last_activity_at: null })).toBe("Nunca se postuló");
+    expect(textoActividad({ role: "worker" })).toBe("Nunca se postuló");
+    expect(textoActividad({ role: "employer", last_activity_at: null })).toBe("Nunca publicó");
   });
 });

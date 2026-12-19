@@ -1,9 +1,11 @@
 "use client";
 
 // "Personas": responde "¿quién es esta persona?". Buscador por nombre o
-// email y filtros por rol, estado y verificación (paso 2 del panel por
-// secciones, 2026-10-20). Cada fila abre la ficha (`/admin/personas/[id]`),
-// donde viven las acciones de moderación.
+// email y filtros por rol, estado y email confirmado (paso 2 del panel por
+// secciones, 2026-10-20). «Inactivos» (14 o 30 días, 2026-12-19) se combina con
+// el resto: cuentas de más de esa antigüedad sin postularse ni tener un turno
+// asignado (trabajadores) o sin publicar un turno (comercios). Cada fila abre
+// la ficha (`/admin/personas/[id]`), donde viven las acciones de moderación.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -11,10 +13,17 @@ import { api } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
 import type { AdminUser } from "@/lib/types";
-import { Avatar, Badge, Button, CardSkeletons, EmptyState, ErrorBanner } from "@/components/ui";
-import { CheckCircleIcon, SearchIcon, UsersIcon } from "@/components/icons";
+import { Avatar, Badge, Button, CardSkeletons, EmptyState, ErrorBanner, SegmentedControl } from "@/components/ui";
+import { SearchIcon, UsersIcon } from "@/components/icons";
 import { AdminHeading } from "@/components/admin/AdminStats";
-import { ROLE_LABELS, STATUS_LABELS } from "@/components/admin/people";
+import {
+  INACTIVE_DAYS,
+  ROLE_LABELS,
+  STATUS_LABELS,
+  emailBadge,
+  textoActividad,
+} from "@/components/admin/people";
+import type { InactiveDays } from "@/components/admin/people";
 import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
 import { useEsCompu } from "@/lib/use-es-compu";
 
@@ -31,12 +40,13 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: "suspended", label: "Suspendidos" },
 ];
 
-function buildQuery(search: string, filter: Filter, offset: number): string {
+function buildQuery(search: string, filter: Filter, inactive: InactiveDays | null, offset: number): string {
   const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(offset) });
   if (search.trim()) params.set("q", search.trim());
   if (filter === "worker" || filter === "employer" || filter === "admin") params.set("role", filter);
   if (filter === "suspended") params.set("status", "suspended");
   if (filter === "unverified") params.set("verified", "false");
+  if (inactive !== null) params.set("inactive_days", String(inactive));
   return `/admin/users?${params}`;
 }
 
@@ -45,6 +55,8 @@ export default function AdminPeoplePage() {
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
   const [filter, setFilter] = useState<Filter>("todos");
+  // «Inactivos»: apagado, o el lapso en días. Se combina con el filtro de arriba.
+  const [inactive, setInactive] = useState<InactiveDays | null>(null);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -64,7 +76,7 @@ export default function AdminPeoplePage() {
     setLoading(true);
     setError(null);
     api
-      .get<AdminUser[]>(buildQuery(debounced, filter, 0), token)
+      .get<AdminUser[]>(buildQuery(debounced, filter, inactive, 0), token)
       .then((data) => {
         if (id !== requestId.current) return;
         setUsers(data);
@@ -76,7 +88,7 @@ export default function AdminPeoplePage() {
       .finally(() => {
         if (id === requestId.current) setLoading(false);
       });
-  }, [token, debounced, filter]);
+  }, [token, debounced, filter, inactive]);
 
   useEffect(() => {
     load();
@@ -86,7 +98,7 @@ export default function AdminPeoplePage() {
     if (!token) return;
     setLoadingMore(true);
     try {
-      const data = await api.get<AdminUser[]>(buildQuery(debounced, filter, users.length), token);
+      const data = await api.get<AdminUser[]>(buildQuery(debounced, filter, inactive, users.length), token);
       setUsers((current) => [...current, ...data]);
       setHasMore(data.length === PAGE_SIZE);
     } catch (err) {
@@ -133,13 +145,41 @@ export default function AdminPeoplePage() {
           {f.label}
         </button>
       ))}
+      <button
+        type="button"
+        onClick={() => setInactive((actual) => (actual === null ? 14 : null))}
+        aria-pressed={inactive !== null}
+        className={`chip-suave chip-filtro${inactive !== null ? " chip-elegido" : ""}`}
+      >
+        Inactivos
+      </button>
+    </div>
+  );
+  // Con «Inactivos» prendido, el lapso: 14 o 30 días.
+  const lapso = inactive !== null && (
+    <div className={compu ? "mt-3" : "mt-3"} data-testid="inactivos-lapso">
+      <SegmentedControl<string>
+        className="sm:w-72"
+        variante={compu ? "segmentado" : "raya"}
+        value={String(inactive)}
+        onChange={(v) => setInactive(Number(v) as InactiveDays)}
+        options={INACTIVE_DAYS.map((d) => ({ value: String(d), label: `${d} días` }))}
+      />
+      <p className="mt-2 text-xs text-ink-soft">
+        Cuentas de más de {inactive} días que no se postularon ni tuvieron un turno asignado en ese lapso
+        (trabajadores), o que no publicaron un turno (comercios).
+      </p>
     </div>
   );
   const vacio = (
     <EmptyState
       icon={<UsersIcon size={28} />}
-      title="No hay nadie con ese criterio"
-      subtitle="Probá con otro nombre, otro email u otro filtro."
+      title={inactive !== null ? "No hay cuentas inactivas con ese criterio" : "No hay nadie con ese criterio"}
+      subtitle={
+        inactive !== null
+          ? `Nadie lleva más de ${inactive} días sin actividad con estos filtros.`
+          : "Probá con otro nombre, otro email u otro filtro."
+      }
     />
   );
   const filas = users.map((u) => (
@@ -150,11 +190,20 @@ export default function AdminPeoplePage() {
       >
         <Avatar src={u.photo_url} name={u.full_name} size="md" />
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-1.5 font-semibold text-ink">
+          <p className="font-semibold text-ink">
             <span className="min-w-0 break-words">{u.full_name}</span>
-            {u.is_verified && <CheckCircleIcon size={15} className="shrink-0 text-success-text" />}
           </p>
           <p className="break-all text-xs text-ink-soft">{u.email}</p>
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <Badge tone={emailBadge(u.is_verified).tono} dense>
+              {emailBadge(u.is_verified).texto}
+            </Badge>
+            {inactive !== null && (
+              <span className="text-xs font-medium text-ink-soft" data-testid="actividad-fila">
+                {textoActividad(u)}
+              </span>
+            )}
+          </p>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1 md:flex-row md:items-center md:gap-2">
           <Badge tone="neutral">{ROLE_LABELS[u.role] ?? u.role}</Badge>
@@ -178,6 +227,7 @@ export default function AdminPeoplePage() {
         <TarjetaAdmin className="admin-c12">
           {buscador}
           {chips}
+          {lapso}
         </TarjetaAdmin>
         {error && (
           <div className="admin-c12">
@@ -207,6 +257,8 @@ export default function AdminPeoplePage() {
       {buscador}
 
       {chips}
+
+      {lapso}
 
       {error && (
         <div className="mt-4">
