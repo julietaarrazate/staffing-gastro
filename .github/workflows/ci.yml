@@ -114,7 +114,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
-    # pytest tarda ~20 minutos (medido en #928): margen para la máquina de 2 procesadores.
+    # pytest corre en paralelo (-n auto, ~9 minutos en 2 procesadores; 20 en serie en #928): sobra margen.
     timeout-minutes: 40
     defaults:
       run:

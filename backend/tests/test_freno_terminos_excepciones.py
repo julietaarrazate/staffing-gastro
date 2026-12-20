@@ -11,7 +11,7 @@ actualice `EXCEPCIONES` y lea por qué.
 """
 
 import re
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import pytest
 from httpx import AsyncClient
