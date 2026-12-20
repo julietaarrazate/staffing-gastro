@@ -1,4 +1,4 @@
-# Panel de admin: captación a mano, encuesta compartible y atajos (#PR_TANDA2)
+# Panel de admin: captación a mano, encuesta compartible y atajos (#917)
 
 **Pedido:** Julieta, 2026-12-20 («arreglá todo» tras la recorrida previa a la beta). Criterio para el admin: «lo más simple para quien administre».
 
