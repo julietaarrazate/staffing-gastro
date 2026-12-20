@@ -124,7 +124,7 @@ export default function PushToggle() {
       <div>
         <div className={FILA + " pb-1.5"}>
           <span className="flex-1 text-fila font-semibold text-ink">
-            Notificaciones push
+            Avisos en el teléfono
           </span>
           <span className="chip-suave !py-0.5 !text-xs text-ink-soft">
             {bloqueado ? "Bloqueadas" : "Sin instalar"}
@@ -160,7 +160,7 @@ export default function PushToggle() {
       className={FILA + " disabled:opacity-70"}
     >
       <span className="flex-1 text-fila font-semibold text-ink">
-        Notificaciones push
+        Avisos en el teléfono
       </span>
       {checking || loading ? (
         <Spinner size={16} className="text-ink-mute" />

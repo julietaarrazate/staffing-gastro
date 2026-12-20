@@ -17,7 +17,7 @@ import PreChequeoAsistente, {
   ConfirmarPublicacion,
   type RenglonChequeo,
 } from "@/components/PreChequeoAsistente";
-import { resolverHorario } from "@/lib/turno-horario";
+import { finConDiaResuelto, resolverHorario, terminaAlDiaSiguiente } from "@/lib/turno-horario";
 import { Button, PesosInput, TextField, Toggle, useToast } from "@/components/ui";
 import { pesosDesdeApi } from "@/lib/pesos";
 import { ChevronLeftIcon, FlameIcon, MapPinIcon, PlusIcon, TrashIcon, UtensilsIcon } from "@/components/icons";
@@ -515,7 +515,10 @@ function NewEventForm() {
             <input
               type="datetime-local"
               value={startAt}
-              onChange={(e) => setStartAt(e.target.value)}
+              onChange={(e) => {
+                setStartAt(e.target.value);
+                setEndAt((fin) => finConDiaResuelto(e.target.value, fin));
+              }}
               aria-invalid={horario.errorInicio ? true : undefined}
               aria-describedby={horario.errorInicio ? "error-inicio" : undefined}
               className="campo min-h-[48px] rounded-[var(--radius-input)] px-4 text-body text-ink"
@@ -532,7 +535,7 @@ function NewEventForm() {
             <input
               type="datetime-local"
               value={endAt}
-              onChange={(e) => setEndAt(e.target.value)}
+              onChange={(e) => setEndAt((fin) => finConDiaResuelto(startAt, e.target.value, fin))}
               aria-invalid={horario.errorFin ? true : undefined}
               aria-describedby={horario.errorFin ? "error-fin" : undefined}
               className="campo min-h-[48px] rounded-[var(--radius-input)] px-4 text-body text-ink"
@@ -542,7 +545,7 @@ function NewEventForm() {
                 {horario.errorFin}
               </p>
             ) : (
-              <ShiftDayHint value={horario.fin} alDiaSiguiente={horario.alDiaSiguiente} />
+              <ShiftDayHint value={horario.fin} alDiaSiguiente={horario.alDiaSiguiente || terminaAlDiaSiguiente(startAt, horario.fin)} />
             )}
           </label>
         </div>
@@ -835,7 +838,7 @@ function HorarioPropio({
           <input
             type="datetime-local"
             value={role.startAt}
-            onChange={(e) => onChange({ startAt: e.target.value })}
+            onChange={(e) => onChange({ startAt: e.target.value, endAt: finConDiaResuelto(e.target.value, role.endAt) })}
             aria-invalid={horario.errorInicio ? true : undefined}
             className="campo min-h-[44px] min-w-0 rounded-[var(--radius-input)] px-3 text-body text-ink"
           />
@@ -850,7 +853,7 @@ function HorarioPropio({
           <input
             type="datetime-local"
             value={role.endAt}
-            onChange={(e) => onChange({ endAt: e.target.value })}
+            onChange={(e) => onChange({ endAt: finConDiaResuelto(role.startAt, e.target.value, role.endAt) })}
             aria-invalid={horario.errorFin ? true : undefined}
             className="campo min-h-[44px] min-w-0 rounded-[var(--radius-input)] px-3 text-body text-ink"
           />
@@ -859,7 +862,7 @@ function HorarioPropio({
               {horario.errorFin}
             </span>
           ) : (
-            <ShiftDayHint value={horario.fin} alDiaSiguiente={horario.alDiaSiguiente} />
+            <ShiftDayHint value={horario.fin} alDiaSiguiente={horario.alDiaSiguiente || terminaAlDiaSiguiente(role.startAt, horario.fin)} />
           )}
         </label>
       </div>

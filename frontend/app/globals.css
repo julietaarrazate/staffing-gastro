@@ -10249,6 +10249,15 @@ html:has([data-palette="pase"]) body {
 :root:root:root .admin-suave .tarjeta-compu .boton.admin-btn-hondo {
   color: var(--suave-elegido-letra, #ffffff);
 }
+/* Antes de `lg` el globo de quien pregunta es tomate (`bg-primary`): la letra
+   va blanca en los dos temas (en oscuro `--suave-elegido-letra` es negra y daba
+   ~3:1 sobre el tomate; el blanco da ~6:1). Desde `lg` el globo usa
+   `--suave-elegido` y su letra. Recorrida 2026-12-20, COM-07. */
+@media (max-width: 1023px) {
+  :root:root:root .asistente-compu .asistente-burbuja-usuario {
+    color: #ffffff;
+  }
+}
 :root:root:root .casilla-nativa:checked {
   background-image: var(--suave-tilde), var(--suave-elegido);
 }
@@ -10361,15 +10370,12 @@ html:has([data-palette="pase"]) body {
 :root:root header.bg-chrome .font-oido {
   color: #ffffff;
 }
-/* El «oído» escrito a mano de la app (`components/Logo.tsx`): tomate en la
-   versión clara y blanco en la oscura, esté sobre la franja negra o sobre la
-   barra blanca (2026-12-14, pedido de Abril). Sobre el negro el tomate da
-   3,3:1, por encima del 3:1 que se le pide a un dibujo. */
+/* El logotipo de la app (`components/Logo.tsx`): tomate en los dos temas, esté
+   sobre la franja negra o sobre la barra blanca (2026-12-14, pedido de Abril;
+   en oscuro también, 2026-12-20, pedido de Julieta: «más color»). Sobre el
+   negro el tomate da 3,3:1, por encima del 3:1 que se le pide a un dibujo. */
 :root:root .marca-firma {
   color: #b8321c;
-}
-:root:root[data-theme="dark"] .marca-firma {
-  color: #ffffff;
 }
 @media (min-width: 768px) {
   /* La barra de arriba, negra como la de la landing. */

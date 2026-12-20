@@ -71,3 +71,66 @@ test("si sigue sin llegar, recarga una sola vez (sin loop)", async ({ page }) =>
   await page.waitForTimeout(3_000);
   expect(cargas.n).toBe(2);
 });
+
+/**
+ * Pedido de Julieta, 2026-12-20: tras un deploy, la app abierta de antes mezcla
+ * código viejo y nuevo y rompe con errores que no dicen «chunk» (`m.f is not a
+ * function`). Con CUALQUIER error, si la versión servida es otra, la app
+ * recarga sola (una vez).
+ */
+test("un error de dibujo con versión nueva servida recarga la app (y sin versión nueva no)", async ({ page }) => {
+  await injectSession(page);
+  await skipSplash(page);
+  await blockExternalHosts(page);
+  await mockEmptyNotifications(page);
+  await page.route("**/api/v1/auth/me", (r) => r.fulfill(json(WORKER)));
+  await page.route("**/api/v1/chats", (r) => r.fulfill(json(CHATS)));
+
+  let cargas = 0;
+  page.on("request", (req) => {
+    if (req.isNavigationRequest() && req.frame() === page.mainFrame()) cargas += 1;
+  });
+  let versionServida = "";
+  await page.route("**/version.json*", async (route) => {
+    if (!versionServida) {
+      const real = await route.fetch();
+      versionServida = ((await real.json()) as { version: string }).version;
+    }
+    // La primera carga la ve igual; tras armar el error, otra distinta; tras recargar, la del bundle.
+    return route.fulfill(json({ version: versionDeLaRespuesta() }));
+  });
+  let fase: "igual" | "nueva" = "igual";
+  const versionDeLaRespuesta = () => (fase === "nueva" && cargas < 2 ? `${versionServida}-otra` : versionServida);
+  // Rotos sólo en la carga vieja; tras la recarga, la app nueva los lee bien.
+  await page.route("**/api/v1/chats/s1/messages", (r) =>
+    r.fulfill(json(cargas < 2 ? { roto: true } : MENSAJES)),
+  );
+
+  await page.goto("/chats");
+  await expect(page.getByRole("link", { name: /Bar Mirasol/ })).toBeVisible();
+  fase = "nueva";
+  await page.getByRole("link", { name: /Bar Mirasol/ }).click();
+  await expect.poll(() => cargas, { timeout: 15_000 }).toBe(2);
+  await expect(page.getByText("Sí, llego 19:45.")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Algo salió mal")).toHaveCount(0);
+});
+
+test("un error de dibujo sin versión nueva no recarga: muestra «Algo salió mal»", async ({ page }) => {
+  await injectSession(page);
+  await skipSplash(page);
+  await blockExternalHosts(page);
+  await mockEmptyNotifications(page);
+  await page.route("**/api/v1/auth/me", (r) => r.fulfill(json(WORKER)));
+  await page.route("**/api/v1/chats", (r) => r.fulfill(json(CHATS)));
+  await page.route("**/api/v1/chats/s1/messages", (r) => r.fulfill(json({ roto: true })));
+  let cargas = 0;
+  page.on("request", (req) => {
+    if (req.isNavigationRequest() && req.frame() === page.mainFrame()) cargas += 1;
+  });
+
+  await page.goto("/chats");
+  await page.getByRole("link", { name: /Bar Mirasol/ }).click();
+  await expect(page.getByText("Algo salió mal")).toBeVisible({ timeout: 15_000 });
+  await page.waitForTimeout(1_500);
+  expect(cargas).toBe(1);
+});

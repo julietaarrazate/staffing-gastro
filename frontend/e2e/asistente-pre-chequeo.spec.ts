@@ -92,7 +92,7 @@ async function pedir(page: Page, body: Record<string, unknown>) {
   await page.route("**/api/v1/assistant/query", (route) => route.fulfill(json(body)));
   await page.goto("/assistant");
   await page.getByPlaceholder("Ej: necesito un mozo el sábado a la noche, se paga 45000").fill("pedido");
-  await page.getByRole("button", { name: "Completar" }).click();
+  await page.getByRole("button", { name: "Enviar" }).click();
 }
 
 const chequeo = (page: Page) => page.getByTestId("pre-chequeo");
@@ -446,7 +446,7 @@ test("trabajador: «estoy libre el sábado» lleva al Inicio filtrado por ese d�
   await page
     .getByPlaceholder("Ej: buscame un turno de mozo en Palermo a menos de 2 km para hoy")
     .fill("estoy libre el sábado, qué hay");
-  await page.getByRole("button", { name: "Completar" }).click();
+  await page.getByRole("button", { name: "Enviar" }).click();
   await expect(page.getByText(/Buscando Turnos para el /)).toBeVisible();
   await expect(page.getByTestId("asistente-cupo")).toHaveText("Te quedan 2 consultas hoy.");
 
@@ -476,11 +476,11 @@ test("comercio: el contador se ve, baja con cada consulta y en cero apaga el cam
   await expect(cupo).toHaveText("Te queda 1 consulta hoy.");
   const campo = page.getByPlaceholder("Ej: necesito un mozo el sábado a la noche, se paga 45000");
   await campo.fill("hola");
-  await page.getByRole("button", { name: "Completar" }).click();
+  await page.getByRole("button", { name: "Enviar" }).click();
 
   await expect(cupo).toHaveText("Ya usaste las consultas de hoy. El asistente vuelve mañana.");
   await expect(campo).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Completar" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Enviar" })).toBeDisabled();
   expect(consultas).toBe(1);
 });
 

@@ -42,7 +42,7 @@ async function abrirAjustes(page: Page, cuenta: typeof WORKER | typeof EMPLOYER 
   await expect(page.getByRole("heading", { level: 2, name: "Tus datos" })).toBeVisible();
 }
 
-const dialogo = (page: Page) => page.getByRole("dialog", { name: "Eliminar mi cuenta" });
+const dialogo = (page: Page) => page.getByRole("dialog", { name: "¿Seguro que querés eliminar tu cuenta?" });
 
 test("«Descargar mis datos» baja un archivo con lo que contesta el servidor", async ({ page }) => {
   await abrirAjustes(page);
@@ -97,6 +97,11 @@ test("eliminar la cuenta: explica, pide la contraseña y vuelve a la portada con
 
   const confirmar = d.getByRole("button", { name: "Eliminar mi cuenta" });
   await expect(confirmar).toBeDisabled();
+  // «Cancelar» (no «Volver») cierra la ventana sin borrar nada.
+  await expect(d.getByRole("button", { name: "Volver" })).toHaveCount(0);
+  await d.getByRole("button", { name: "Cancelar" }).click();
+  await expect(d).toHaveCount(0);
+  await page.getByRole("button", { name: "Eliminar mi cuenta" }).click();
   const clave = d.getByRole("textbox", { name: "Para confirmar, escribí tu contraseña" });
   await clave.fill("otra-cosa");
   await confirmar.click();

@@ -19,7 +19,7 @@
  *   «oído» escrito a mano, que queda en `/historia`). Es una
  *   silueta (`public/logo-oido.svg`, los mismos trazos que
  *   `landing/pase/Isotipo.tsx`) teñida del color de la marca (`.marca-firma`
- *   en `globals.css`): tomate en la versión clara y blanco en la oscura. Sin
+ *   en `globals.css`): tomate en los dos temas (en oscuro, sobre el negro, da 3,3:1). Sin
  *   la palabra, el ícono chico.
  */
 export function LogoGlyph({ size = 28, color = "#fff" }: { size?: number; color?: string }) {
