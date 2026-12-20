@@ -1,4 +1,4 @@
-# Tanda 5 de la recorrida: sin conexión, pulido del admin y del acceso
+# Tanda 5 de la recorrida: sin conexión, pulido del admin y del acceso (#921)
 
 **Pedido:** Julieta (2026-12-20), tanda 5 de la recorrida previa a la beta: TRAB-08 + COM-10 + ADM-13 (sin conexión), ADM-11, ADM-13 (acceso) y la deuda del arnés `tools/e2e-local`.
 
