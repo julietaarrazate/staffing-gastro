@@ -48,6 +48,14 @@ export interface FuentesDelCentro {
 
 /** Centro de la vista amplia: el medio de CABA. Nunca se muestra como un punto. */
 export const CENTRO_CABA: Coordenadas = [-34.6037, -58.3816];
+/**
+ * Cuánto se espera la respuesta del GPS antes de seguir la cadena sin él. El
+ * navegador puede no contestar nunca (el cartel de permiso sin responder): sin
+ * este tope la vista quedaba `esperando` para siempre. Si el GPS llega
+ * después, la referencia cambia y el mapa vuelve a encuadrar.
+ */
+export const ESPERA_GPS_MS = 8000;
+
 /** Zoom de la vista amplia: entra la ciudad entera. */
 export const ZOOM_AMPLIO = 11;
 /** Zoom alrededor de una referencia real, cuando no hay nada para encuadrar. */

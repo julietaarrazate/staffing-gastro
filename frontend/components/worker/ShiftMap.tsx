@@ -148,11 +148,19 @@ export default function ShiftMap({
   // pastillas con el nombre del local aparecen desde `ZOOM_NOMBRES`).
   const encuadradoRef = useRef(false);
   const vueloRef = useRef<string | null>(null);
+  const claveVistaRef = useRef<string | null>(null);
   const personaMovioRef = useRef(false);
   const [lat, lng] = center;
   const { estado, zoom } = vista;
   useEffect(() => {
     const map = mapRef.current;
+    // Una referencia nueva (llegó el GPS tarde, tocó «Estoy acá») vuelve a
+    // encuadrar, salvo que la persona ya haya movido el mapa.
+    const claveVista = `${estado},${lat},${lng}`;
+    if (claveVistaRef.current !== claveVista) {
+      claveVistaRef.current = claveVista;
+      encuadradoRef.current = false;
+    }
     if (!ready || !map || encuadradoRef.current || personaMovioRef.current) return;
     if (estado === "esperando") return;
     const puntos = puntosDelEncuadre(vista, shifts);

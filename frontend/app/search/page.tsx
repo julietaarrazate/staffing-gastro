@@ -7,7 +7,7 @@ import { api } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import { useCompanyPlace } from "@/lib/company-place";
-import { centroDelMapa, type Fuente } from "@/lib/map/centro-del-mapa";
+import { centroDelMapa, ESPERA_GPS_MS, type Fuente } from "@/lib/map/centro-del-mapa";
 import Link from "next/link";
 import { SKILL_LABELS, WORKER_SKILLS, WorkerMapResult, WorkerSkill, type Shift } from "@/lib/types";
 import { Button, EmptyState, ErrorBanner, Skeleton } from "@/components/ui";
@@ -213,10 +213,20 @@ function SearchPageContent() {
       setGps(null);
       return;
     }
+    // Si el navegador no contesta a tiempo se sigue sin ubicación; si contesta
+    // después, igual manda.
+    const espera = setTimeout(() => setGps((g) => (g === undefined ? null : g)), ESPERA_GPS_MS);
     navigator.geolocation.getCurrentPosition(
-      (pos) => setGps([pos.coords.latitude, pos.coords.longitude]),
-      () => setGps(null)
+      (pos) => {
+        clearTimeout(espera);
+        setGps([pos.coords.latitude, pos.coords.longitude]);
+      },
+      () => {
+        clearTimeout(espera);
+        setGps((g) => (g === undefined ? null : g));
+      }
     );
+    return () => clearTimeout(espera);
   }, [pideUbicacion, token]);
 
   function paramsDeBusqueda(offset: number) {

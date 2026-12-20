@@ -39,7 +39,11 @@ comercio sin local); faltaba un criterio único, con arreglo de raíz.
   - admin: ubicación actual → CABA de lejos.
   Cada fuente es coordenadas, `null` (no hay) o `undefined` (todavía no se
   sabe); mientras falta una que podría ganar, la vista es `esperando` y el mapa
-  no encuadra (así la referencia real sí lo mueve al llegar).
+  no encuadra (así la referencia real sí lo mueve al llegar). El GPS tiene un
+  tope de espera (`ESPERA_GPS_MS`, 8 s): un cartel de permiso sin contestar ya
+  no deja la pantalla esperando para siempre, y si el GPS llega tarde igual
+  manda. Cuando cambia la referencia (GPS tardío, «Estoy acá»), el mapa vuelve
+  a encuadrar, salvo que la persona ya lo haya movido.
   `worker/ShiftMap` y `WorkerSearchMap` reciben `vista` en vez de
   `center`/`sinOrigen`/`showOrigin`/`zoom`; `app/map/page.tsx`,
   `app/buscar/page.tsx` y `app/search/page.tsx` arman sus fuentes y llaman a la

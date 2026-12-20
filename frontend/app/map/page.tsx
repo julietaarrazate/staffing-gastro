@@ -16,7 +16,7 @@ import { useIdempotencyKeys } from "@/lib/idempotency";
 import { usePushPrompt } from "@/lib/push-prompt-context";
 import { getCurrentPosition } from "@/lib/geolocation";
 import { availableNowOrigin, getStoredLocation, nearbyOnly, sortByDistance } from "@/lib/current-location";
-import { centroDelMapa, fuenteDe, origenDeLaVista, type Fuente, type RolDelMapa } from "@/lib/map/centro-del-mapa";
+import { centroDelMapa, ESPERA_GPS_MS, fuenteDe, origenDeLaVista, type Fuente, type RolDelMapa } from "@/lib/map/centro-del-mapa";
 import { haversineKm } from "@/lib/map/geo";
 import { estimateTravelTimes } from "@/lib/map/travel-time";
 import { AvailableNowStatus, SKILL_LABELS, Shift, ShiftApplication, WorkerProfile } from "@/lib/types";
@@ -259,14 +259,20 @@ function MapaCelularYTablet() {
     if (reorder) setActiveIndex(0);
   }, []);
 
-  // El GPS: la primera fuente. Si no llega, «Estoy acá» de esta pestaña.
+  // El GPS: la primera fuente. Si no llega (o no contesta a tiempo), «Estoy
+  // acá» de esta pestaña. Un GPS que llega tarde igual manda.
   useEffect(() => {
+    const sinGps = (previo: Fuente): Fuente => {
+      if (previo !== undefined) return previo;
+      const aca = getStoredLocation();
+      return aca ? [aca.latitude, aca.longitude] : null;
+    };
+    const espera = setTimeout(() => setGps(sinGps), ESPERA_GPS_MS);
     getCurrentPosition()
       .then((p) => setGps([p.latitude, p.longitude]))
-      .catch(() => {
-        const aca = getStoredLocation();
-        setGps(aca ? [aca.latitude, aca.longitude] : null);
-      });
+      .catch(() => setGps(sinGps))
+      .finally(() => clearTimeout(espera));
+    return () => clearTimeout(espera);
   }, []);
 
   // «Disponible ahora» y el perfil: sólo para saber desde dónde medir si el
