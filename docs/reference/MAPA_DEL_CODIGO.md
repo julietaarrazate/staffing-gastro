@@ -171,8 +171,9 @@ el no-show es automático (ADR-0008). **No hace falta QR.**
 | Gemini (modelo principal, reserva y marca de cupo agotado) | `backend/app/core/gemini.py` |
 | Claude como alternativa a Gemini, apagado (`AI_PROVIDER`, ADR-0045) | `backend/app/core/claude_alt.py`; lo deriva `_call_gemini` en `backend/app/core/gemini.py` |
 | Horarios que interpreta la IA: red de seguridad en código y supuestos (`assumptions`) | `backend/app/core/gemini_horarios.py` |
+| Lo que el pedido dice (día, hora, duración, monto), leído en código y por encima del modelo | `backend/app/core/gemini_texto.py` (`leer_lo_dicho`, `aplicar_lo_dicho`) |
 | Repetir un turno desde el asistente (elegir el turno y armar el borrador) | `backend/app/modules/assistant/application/repetir.py` |
-| Chequeo previo y doble confirmación de lo que cargó el asistente (turno, turno repetido, evento) | `frontend/components/PreChequeoAsistente.tsx` (`PreChequeoAsistente`, `ConfirmarPublicacion`); lo usan `app/shifts/new/page.tsx` y `app/shifts/new-event/page.tsx` |
+| Chequeo previo y doble confirmación de lo que cargó el asistente (turno, turno repetido, evento) | `frontend/components/PreChequeoAsistente.tsx` (`PreChequeoAsistente`, `ConfirmarPublicacion`, `faltanDe`); lo usan `app/shifts/new/page.tsx` y `app/shifts/new-event/page.tsx` |
 | «Te quedan N consultas hoy» del asistente | `frontend/lib/use-assistant-quota.ts`; `GET /assistant/quota`, `/assistant/worker-quota` (`backend/app/modules/assistant/api/routes.py`, `RateLimiter.remaining`) |
 | Medir el asistente con pedidos reales (a mano, gasta cupo de Gemini) | `backend/scripts/eval_asistente.py`, `backend/scripts/eval_asistente_casos.json` |
 | PIN del acceso invitado | env var `GUEST_ACCESS_PIN` (`settings.guest_access_pin`, `backend/app/core/config.py`); vacía = apagado |
