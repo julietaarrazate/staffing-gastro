@@ -89,14 +89,36 @@ export function resolverHorario(inicio: string, fin: string, ahora: Date = new D
 
 /**
  * El valor que tiene que guardar el campo «Fin»: si la hora de fin cae antes
- * del inicio el mismo día («de 21:00 a 02:00»), el campo pasa a la fecha del
- * día siguiente, para que lo que se ve sea lo que se publica. Si no hace
- * falta, devuelve el fin tal cual. Se usa al cambiar el inicio o el fin.
+ * del inicio («de 21:00 a 02:00»), el campo pasa a la fecha del día siguiente,
+ * para que lo que se ve sea lo que se publica. Se usa al cambiar el inicio o
+ * el fin.
+ *
+ * Es una normalización, no un empujón: cuando el fin está en la fecha del
+ * inicio o en la siguiente, se recalcula desde cero con su hora (mismo día si
+ * es después del inicio; si no, el siguiente). Así un valor intermedio al
+ * tipear la hora en la compu («2» de «23», que da 02:00 y pasa al día
+ * siguiente) no deja el fin corrido: con el «3» vuelve al mismo día. Y si se
+ * cambia el inicio, el fin vuelve al día que le corresponde. Un fin en otra
+ * fecha (lo eligió a propósito) o igual al inicio queda como está, y lo
+ * marca `resolverHorario`.
  */
 export function finConDiaResuelto(inicio: string, fin: string): string {
-  if (!inicio || !fin) return fin;
-  const r = resolverHorario(inicio, fin);
-  return r.alDiaSiguiente ? r.fin : fin;
+  if (!inicio || !fin || inicio.length < 16 || fin.length < 16) return fin;
+  const diaInicio = inicio.slice(0, 10);
+  const diaFin = fin.slice(0, 10);
+  const diaSiguiente = diaDespues(diaInicio);
+  if (!diaSiguiente || (diaFin !== diaInicio && diaFin !== diaSiguiente)) return fin;
+  const horaInicio = inicio.slice(11, 16);
+  const horaFin = fin.slice(11);
+  return `${horaFin.slice(0, 5) < horaInicio ? diaSiguiente : diaInicio}T${horaFin}`;
+}
+
+/** «2026-12-31» → «2027-01-01»; `null` si la fecha no es válida. */
+function diaDespues(dia: string): string | null {
+  const d = new Date(`${dia}T12:00:00Z`);
+  if (Number.isNaN(d.getTime())) return null;
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
 }
 
 /**

@@ -77,8 +77,18 @@ describe("finConDiaResuelto", () => {
   it("si el fin ya es posterior, o de otra fecha, o falta algo, no toca nada", () => {
     expect(finConDiaResuelto("2026-12-19T21:00", "2026-12-19T23:00")).toBe("2026-12-19T23:00");
     expect(finConDiaResuelto("2026-12-19T21:00", "2026-12-20T02:00")).toBe("2026-12-20T02:00");
+    expect(finConDiaResuelto("2026-12-19T21:00", "2026-12-25T02:00")).toBe("2026-12-25T02:00");
+    expect(finConDiaResuelto("2026-12-19T21:00", "2026-12-19T21:00")).toBe("2026-12-19T21:00");
     expect(finConDiaResuelto("", "2026-12-19T02:00")).toBe("2026-12-19T02:00");
     expect(finConDiaResuelto("2026-12-19T21:00", "")).toBe("");
+  });
+  it("tipear la hora en la compu («2» y después «3» de 23) no deja el fin corrido", () => {
+    const tras2 = finConDiaResuelto("2026-12-19T21:00", "2026-12-19T02:00");
+    expect(tras2).toBe("2026-12-20T02:00");
+    expect(finConDiaResuelto("2026-12-19T21:00", `${tras2.slice(0, 11)}23:00`)).toBe("2026-12-19T23:00");
+  });
+  it("si el inicio pasa a la madrugada, el fin corrido vuelve al mismo día", () => {
+    expect(finConDiaResuelto("2026-12-19T01:00", "2026-12-20T02:00")).toBe("2026-12-19T02:00");
   });
   it("al cambiar el inicio, el fin que quedó antes pasa al día siguiente", () => {
     expect(finConDiaResuelto("2026-12-19T22:00", "2026-12-19T20:00")).toBe("2026-12-20T20:00");
