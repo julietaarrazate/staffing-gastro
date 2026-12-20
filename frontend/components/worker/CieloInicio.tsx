@@ -241,11 +241,11 @@ export default function CieloInicio({
             type="button"
             onClick={onToggleAvailable}
             className={`pastilla-compu pastilla-compu-blanca inicio-protagonista-disponible cursor-pointer ${available ? "" : "inicio-protagonista-no-disponible"}`}
-            aria-label={`${available ? "Disponible" : "No disponible"}: cambiar disponibilidad`}
+            aria-label={`${available ? "Recibo turnos" : "No recibo turnos"}: cambiar disponibilidad`}
             aria-pressed={available}
           >
             <span aria-hidden className={`pastilla-compu-punto ${available ? "text-success" : "text-ink-soft"}`} />
-            {available ? "Disponible" : "No disponible"}
+            {available ? "Recibo turnos" : "No recibo turnos"}
           </button>
         </div>
         {titulo}
@@ -316,11 +316,11 @@ export default function CieloInicio({
             type="button"
             onClick={onToggleAvailable}
             className="chip-vidrio chip-disponible min-h-11 shrink-0 px-3.5 text-sm"
-            aria-label={`${available ? "Disponible" : "No disponible"}: cambiar disponibilidad`}
+            aria-label={`${available ? "Recibo turnos" : "No recibo turnos"}: cambiar disponibilidad`}
             aria-pressed={available}
           >
             <span aria-hidden className={`h-2 w-2 rounded-full ${available ? "bg-success" : "bg-ink-soft"}`} />
-            {available ? "Disponible" : "No disponible"}
+            {available ? "Recibo turnos" : "No recibo turnos"}
           </button>
           <span className="md:hidden">
             <NotificationBell variante="vidrio" />

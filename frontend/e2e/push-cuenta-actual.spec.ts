@@ -263,7 +263,7 @@ test("el push pasa a la cuenta que entra y se da de baja al cerrar sesión", asy
 
   // Abrir la app con la sesión guardada lo vuelve a registrar (idempotente).
   await page.goto("/profile/settings");
-  await expect(page.getByRole("button", { name: /Notificaciones push.*Activadas/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Avisos en el teléfono.*Activadas/ })).toBeVisible();
   await expect.poll(() => pushCalls).toEqual([altaDeLaPrimera, altaDeLaPrimera]);
 
   // Cierra sesión: el dispositivo se da de baja en el servidor, sin el token
@@ -454,7 +454,7 @@ test("en «Ver como» el dispositivo sigue siendo de la admin y Ajustes no deja 
 
   // El interruptor muestra el estado del navegador de la admin, deshabilitado
   // y con la explicación.
-  const interruptor = page.getByRole("button", { name: /Notificaciones push.*Activadas/ });
+  const interruptor = page.getByRole("button", { name: /Avisos en el teléfono.*Activadas/ });
   await expect(interruptor).toBeDisabled();
   await expect(interruptor).toHaveAccessibleDescription(
     "Mientras ves la app como otra persona no se pueden cambiar las notificaciones de este dispositivo."

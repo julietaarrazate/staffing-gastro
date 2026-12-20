@@ -79,7 +79,7 @@ for (const ancho of [1440, 1920]) {
     await expect(protagonista).toContainText(
       "El comercio ve dónde estás mientras viajás, hasta que marcás tu llegada. Podés cortarlo cuando quieras: deja de verte en el momento.",
     );
-    await expect(protagonista.getByText("Se habilita 30 min antes del turno.")).toBeVisible();
+    await expect(protagonista.getByText("«Llegué» se habilita 30 min antes del turno.")).toBeVisible();
     // Cancelar a la izquierda del pie, Reportar a la derecha.
     const cancelar = await protagonista.getByRole("button", { name: /Cancelar mi asignación/ }).boundingBox();
     const reportar = await protagonista.getByRole("link", { name: "Reportar un problema" }).boundingBox();

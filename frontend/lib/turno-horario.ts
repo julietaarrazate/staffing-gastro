@@ -88,6 +88,60 @@ export function resolverHorario(inicio: string, fin: string, ahora: Date = new D
 }
 
 /**
+ * El valor que tiene que guardar el campo «Fin»: si la hora de fin cae antes
+ * del inicio («de 21:00 a 02:00»), el campo pasa a la fecha del día siguiente,
+ * para que lo que se ve sea lo que se publica. Se usa al cambiar el inicio o
+ * el fin.
+ *
+ * Es una normalización, no un empujón: cuando el fin está en la fecha del
+ * inicio o en la siguiente, se recalcula desde cero con su hora (mismo día si
+ * es después del inicio; si no, el siguiente). Así un valor intermedio al
+ * tipear la hora en la compu («2» de «23», que da 02:00 y pasa al día
+ * siguiente) no deja el fin corrido: con el «3» vuelve al mismo día. Y si se
+ * cambia el inicio, el fin vuelve al día que le corresponde (`finAnterior`
+ * se pasa sólo al editar el fin: ahí un fin del día siguiente posterior al
+ * inicio se respeta, salvo que venga de una hora que cruzaba la medianoche).
+ * Un fin en otra
+ * fecha (lo eligió a propósito) o igual al inicio queda como está, y lo
+ * marca `resolverHorario`.
+ */
+export function finConDiaResuelto(inicio: string, fin: string, finAnterior?: string): string {
+  if (!inicio || !fin || inicio.length < 16 || fin.length < 16) return fin;
+  const diaInicio = inicio.slice(0, 10);
+  const diaFin = fin.slice(0, 10);
+  const diaSiguiente = diaDespues(diaInicio);
+  if (!diaSiguiente || (diaFin !== diaInicio && diaFin !== diaSiguiente)) return fin;
+  const horaInicio = inicio.slice(11, 16);
+  const horaFin = fin.slice(11);
+  const cruzaLaMedianoche = horaFin.slice(0, 5) < horaInicio;
+  if (cruzaLaMedianoche) return `${diaSiguiente}T${horaFin}`;
+  if (diaFin === diaInicio || finAnterior === undefined) return `${diaInicio}T${horaFin}`;
+  // Se editó el fin y quedó en el día siguiente con una hora posterior al
+  // inicio: vuelve al mismo día sólo si lo que cambió fue la hora de un fin
+  // que cruzaba la medianoche (el «2» y después el «3» de «23»). Si eligió a
+  // propósito otra fecha (un turno de 24 h), se respeta y lo marca el error.
+  const veniaCruzando =
+    finAnterior.length >= 16 && finAnterior.slice(0, 10) === diaFin && finAnterior.slice(11, 16) < horaInicio;
+  return veniaCruzando ? `${diaInicio}T${horaFin}` : fin;
+}
+
+/** ¿El fin cae en la fecha siguiente a la del inicio? Para decirlo con
+ * todas las letras («Termina el domingo 20 de diciembre a las 03:00») también cuando el campo
+ * ya quedó en el día siguiente (`finConDiaResuelto`). */
+export function terminaAlDiaSiguiente(inicio: string, fin: string): boolean {
+  if (!inicio || !fin || inicio.length < 10 || fin.length < 10) return false;
+  return fin.slice(0, 10) === diaDespues(inicio.slice(0, 10));
+}
+
+/** «2026-12-31» → «2027-01-01»; `null` si la fecha no es válida. */
+function diaDespues(dia: string): string | null {
+  const d = new Date(`${dia}T12:00:00Z`);
+  if (Number.isNaN(d.getTime())) return null;
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
  * Duplicar: el mismo horario una semana después, y si el turno original es
  * viejo, la próxima semana que todavía no pasó (si no, el duplicado nacería
  * con un inicio que el servidor rechaza). Devuelve cuántos días mover.

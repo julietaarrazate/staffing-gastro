@@ -7,6 +7,8 @@
 // una recarga por versión; ésta, una cada tanto (el error se puede repetir
 // sin que cambie la versión).
 
+import { VERSION_LOCAL, pedirVersionRemota } from "./version-app";
+
 export const CLAVE_RECARGA_POR_ERROR = "oido:recarga-por-error";
 
 /** Una recarga sola cada tanto: si tras recargar el código sigue sin llegar
@@ -19,6 +21,8 @@ const MENSAJES_DE_CARGA = [
   /failed to fetch dynamically imported module/i, // Chrome
   /importing a module script failed/i, // Safari
   /error loading dynamically imported module/i, // Firefox
+  // Turbopack: la app abierta de antes de un deploy mezcla código viejo y nuevo.
+  /module factory is not available/i,
 ];
 
 /** ¿El error es que no llegó el código de la pantalla? */
@@ -41,4 +45,18 @@ export function puedeRecargarPorError(ahora: number = Date.now()): boolean {
   } catch {
     return false;
   }
+}
+
+/** ¿Hay una versión de la app más nueva que la que está corriendo? Ambas
+ * tienen que existir y ser distintas. */
+export function hayVersionDistinta(local: string, remota: string | null): boolean {
+  return Boolean(local) && Boolean(remota) && local !== remota;
+}
+
+/** Para CUALQUIER error: una app abierta de antes de un deploy rompe con
+ * mensajes que no se parecen a una carga fallida (`m.f is not a function`).
+ * Pide la versión servida y, si no es la del bundle, avisa con `true` (la
+ * pantalla de error usa eso para que «Probar de nuevo» recargue completo). */
+export async function hayVersionNuevaServida(): Promise<boolean> {
+  return hayVersionDistinta(VERSION_LOCAL, await pedirVersionRemota());
 }

@@ -2,7 +2,6 @@ import { CalendarIcon } from "@/components/icons";
 import {
   formatShiftDayLong,
   formatShiftTime,
-  formatShiftWeekday,
   localInputToArgentinaISO,
 } from "@/lib/datetime";
 
@@ -56,7 +55,7 @@ export default function ShiftDayHint({
     return (
       <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary-text">
         <CalendarIcon size={13} className="shrink-0" />
-        Termina el {formatShiftWeekday(iso)} a las {formatShiftTime(iso)}
+        Termina el {dia.replace(",", "")} a las {formatShiftTime(iso)}
       </span>
     );
   }
