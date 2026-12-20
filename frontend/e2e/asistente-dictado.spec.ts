@@ -90,7 +90,7 @@ for (const [quien, cuenta] of Object.entries(CUENTAS)) {
 }
 
 for (const [quien, cuenta] of Object.entries(CUENTAS)) {
-  test(`${quien}: sin dictado en el navegador el micrófono queda apagado y dice qué hacer`, async ({ page }) => {
+  test(`${quien}: sin dictado en el navegador no hay micrófono y dice qué hacer`, async ({ page }) => {
     await page.addInitScript(() => {
       delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition;
       delete (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition;
@@ -104,7 +104,8 @@ for (const [quien, cuenta] of Object.entries(CUENTAS)) {
     await page.goto("/assistant");
 
     await expect(page.getByTestId("dictado-sin-soporte")).toHaveText(/no permite dictar; escribilo o probá con Chrome/);
-    await expect(page.getByRole("button", { name: "Dictar por voz (no disponible)" })).toBeDisabled();
+    // Sin dictado no hay botón roto: sólo la explicación.
+    await expect(page.getByRole("button", { name: /Dictar por voz/ })).toHaveCount(0);
     // La cabecera «Pase» y el botón «Enviar»; con 500 consultas no hay contador.
     await expect(page.getByRole("heading", { name: "Asistente" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Enviar" })).toBeVisible();

@@ -67,7 +67,7 @@ export function useAIAssistant() {
   const { remainingToday, actualizar: actualizarCupo } = useAssistantQuota(token, "/assistant/quota");
   const {
     listening,
-    supported: speechSupported,
+    capacidad: capacidadDictado,
     toggle: toggleDictation,
     detener: detenerDictado,
     interim: dictadoEnVivo,
@@ -201,7 +201,7 @@ export function useAIAssistant() {
     history,
     remainingToday,
     listening,
-    speechSupported,
+    capacidadDictado,
     toggleDictation,
     dictadoEnVivo,
     errorDeDictado,

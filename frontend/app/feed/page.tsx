@@ -10,7 +10,8 @@ import { TarjetaInvitacion, useMisInvitaciones } from "@/components/worker/Invit
 import { useTapGuard } from "@/lib/use-tap-guard";
 import { useIdempotencyKeys } from "@/lib/idempotency";
 import { usePushPrompt } from "@/lib/push-prompt-context";
-import { getCurrentPushSubscription, isPushSupported, subscribeToPush } from "@/lib/push";
+import { leerCapacidad } from "@/lib/capacidades";
+import { getCurrentPushSubscription, subscribeToPush } from "@/lib/push";
 import { useAuth } from "@/lib/auth-context";
 import { Shift, ShiftApplication, WorkerProfile } from "@/lib/types";
 import { getCached, setCached } from "@/lib/screen-cache";
@@ -241,14 +242,15 @@ function WorkerFeedPanel() {
   const leerAvisos = useCallback(async () => {
     const esta = ++lecturaAvisos.current;
     let estado: "activos" | "por-activar" | "no-se-puede";
-    if (!isPushSupported() || Notification.permission === "denied") {
+    const capacidad = leerCapacidad("avisos");
+    if (capacidad !== "pendiente" && capacidad !== "disponible") {
       estado = "no-se-puede";
     } else {
       let suscripto = false;
       try {
         // Con tope: un navegador que no contesta no deja la pantalla sin decidir.
         suscripto =
-          Notification.permission === "granted" &&
+          capacidad === "disponible" &&
           !!(await Promise.race([
             getCurrentPushSubscription(),
             new Promise<null>((resolver) => setTimeout(() => resolver(null), 5000)),
@@ -266,8 +268,15 @@ function WorkerFeedPanel() {
     const alVolver = () => {
       if (document.visibilityState === "visible") void leerAvisos();
     };
+    // Sin conexión los avisos se leen como «no se puede»: al volver la red se
+    // relee, así el vacío no queda diciendo «volvé en un rato».
+    const alConectar = () => void leerAvisos();
     document.addEventListener("visibilitychange", alVolver);
-    return () => document.removeEventListener("visibilitychange", alVolver);
+    window.addEventListener("online", alConectar);
+    return () => {
+      document.removeEventListener("visibilitychange", alVolver);
+      window.removeEventListener("online", alConectar);
+    };
   }, [leerAvisos]);
   const [activandoAvisos, setActivandoAvisos] = useState(false);
   async function activarAvisos() {
@@ -285,7 +294,7 @@ function WorkerFeedPanel() {
     if (ok) toast("Listo: te avisamos cuando salga un turno cerca", "success");
     // Con el permiso dado y sin suscripción, falló algo nuestro. Si cerró o
     // rechazó el diálogo del navegador, fue su decisión: no es un error.
-    else if (isPushSupported() && Notification.permission === "granted")
+    else if (leerCapacidad("avisos") === "disponible")
       toast("No pudimos activar los avisos. Probá de nuevo en un rato.", "error");
     void leerAvisos();
   }
