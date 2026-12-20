@@ -1,4 +1,4 @@
-# Un solo criterio para dónde abre un mapa (tanda 5, «mapa»)
+# Un solo criterio para dónde abre un mapa (tanda 5, «mapa») (#931)
 
 **Pedido:** Julieta (2026-12-20), tanda 5 de la recorrida previa a la beta. Cada
 pantalla con mapa decidía por su cuenta dónde centrarlo y aparecían puntos
