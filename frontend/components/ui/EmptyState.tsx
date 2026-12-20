@@ -6,6 +6,35 @@ import Button from "./Button";
 import { LogoGlyph } from "@/components/Logo";
 import { MOTION_UI } from "@/lib/motion";
 
+/** Una acción del estado vacío. `liso: true` la pinta como secundaria (blanca con
+ *  filete) aunque vaya primero: para pantallas que ya tienen su acción en
+ *  tomate (regla «una sola acción en tomate por pantalla»). */
+export type AccionVacio = { label: string; onClick: () => void; liso?: boolean };
+
+type Base = {
+  icon?: ReactNode;
+  /** Qué pasa: por qué no hay nada («Todavía no hay turno a tu nombre»). */
+  title: string;
+  /** Clases de más para el contenedor (p. ej. el ancho en la compu). */
+  className?: string;
+  /** Sin ícono, alineado a la izquierda y con letra chica: para el vacío de
+   *  una sección dentro de una tarjeta (reseñas, una lista del admin). */
+  compacto?: boolean;
+};
+
+/**
+ * Las tres formas válidas (recorrida previa a la beta, 2026-12-20): un vacío
+ * siempre dice qué hacer. O trae una acción (botón), o trae `queHacer`, el
+ * texto con el siguiente paso o con cuándo se va a llenar. Un vacío que sólo
+ * dice «no hay nada» no compila.
+ */
+export type EmptyStateProps = Base &
+  (
+    | { primaryAction: AccionVacio; secondaryAction?: AccionVacio; subtitle?: string; queHacer?: never }
+    | { primaryAction?: undefined; secondaryAction: AccionVacio; subtitle?: string; queHacer?: never }
+    | { primaryAction?: undefined; secondaryAction?: undefined; subtitle?: never; queHacer: string }
+  );
+
 /**
  * Estado vacío con ilustración (ícono grande), título, subtítulo y hasta dos
  * acciones. Nunca dejar una pantalla en blanco. Sin `icon`, cae al glifo de
@@ -14,29 +43,48 @@ import { MOTION_UI } from "@/lib/motion";
  * del dibujo de «Nada en esta semana» (`DibujoAlmanaque`) a los costados;
  * nunca gradiente decorativo (Ley de marca, docs/planning/PULIDO_ROADMAP.md
  * batch C1 #1).
+ *
+ * La acción principal va en tomate salvo `liso: true`: si la pantalla ya
+ * tiene su tomate, el vacío no suma otro.
  */
-export default function EmptyState({
-  icon,
-  title,
-  subtitle,
-  primaryAction,
-  secondaryAction,
-  className = "",
-}: {
-  icon?: ReactNode;
-  title: string;
-  subtitle?: string;
-  primaryAction?: { label: string; onClick: () => void };
-  secondaryAction?: { label: string; onClick: () => void };
-  /** Clases de más para el contenedor (p. ej. el ancho en la compu). */
-  className?: string;
-}) {
+export default function EmptyState(props: EmptyStateProps) {
+  const { icon, title, primaryAction, secondaryAction, className = "", compacto = false } = props;
+  const texto = props.queHacer ?? props.subtitle;
   const reducedMotion = useReducedMotion();
+  const acciones = (primaryAction || secondaryAction) && (
+    <div className={compacto ? "mt-3 flex flex-wrap gap-2" : "mt-6 flex w-full flex-col gap-2.5"}>
+      {primaryAction && (
+        <Button
+          fullWidth={!compacto}
+          size={compacto ? "sm" : "md"}
+          variant={primaryAction.liso ? "surface" : "primary"}
+          onClick={primaryAction.onClick}
+        >
+          {primaryAction.label}
+        </Button>
+      )}
+      {secondaryAction && (
+        <Button fullWidth={!compacto} size={compacto ? "sm" : "md"} variant="surface" onClick={secondaryAction.onClick}>
+          {secondaryAction.label}
+        </Button>
+      )}
+    </div>
+  );
+  if (compacto) {
+    return (
+      <div data-estado-vacio="" className={`text-sm ${className}`}>
+        <p className="font-semibold text-ink">{title}</p>
+        {texto && <p className="mt-0.5 leading-relaxed text-ink-soft">{texto}</p>}
+        {acciones}
+      </div>
+    );
+  }
   return (
     <motion.div
       initial={reducedMotion ? false : { opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={reducedMotion ? { duration: 0 } : MOTION_UI}
+      data-estado-vacio=""
       className={`mx-auto mt-10 flex max-w-xs flex-col items-center px-6 text-center ${className}`}
     >
       <div className="relative">
@@ -58,21 +106,8 @@ export default function EmptyState({
         </svg>
       </div>
       <h2 className="mt-5 text-lg font-bold text-ink">{title}</h2>
-      {subtitle && <p className="mt-1.5 text-sm leading-relaxed text-ink-mute">{subtitle}</p>}
-      {(primaryAction || secondaryAction) && (
-        <div className="mt-6 flex w-full flex-col gap-2.5">
-          {primaryAction && (
-            <Button fullWidth onClick={primaryAction.onClick}>
-              {primaryAction.label}
-            </Button>
-          )}
-          {secondaryAction && (
-            <Button fullWidth variant="surface" onClick={secondaryAction.onClick}>
-              {secondaryAction.label}
-            </Button>
-          )}
-        </div>
-      )}
+      {texto && <p className="mt-1.5 text-sm leading-relaxed text-ink-mute">{texto}</p>}
+      {acciones}
     </motion.div>
   );
 }

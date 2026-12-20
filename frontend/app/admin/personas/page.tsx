@@ -184,7 +184,7 @@ export default function AdminPeoplePage() {
     <EmptyState
       icon={<UsersIcon size={28} />}
       title={inactive !== null ? "No hay cuentas inactivas con ese criterio" : "No hay nadie con ese criterio"}
-      subtitle={
+      queHacer={
         inactive !== null
           ? `Nadie lleva más de ${inactive} días sin actividad con estos filtros.`
           : "Probá con otro nombre, otro email u otro filtro."

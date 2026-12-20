@@ -168,7 +168,7 @@ export default function AdminPersonPage() {
           <EmptyState
             icon={<UsersIcon size={28} />}
             title="No encontramos a esta persona"
-            subtitle="Puede que el enlace esté mal o que la cuenta ya no exista."
+            queHacer="Puede que el enlace esté mal o que la cuenta ya no exista. Volvé a Personas y buscala por nombre o email."
           />
         </div>
       </div>
@@ -503,6 +503,9 @@ export default function AdminPersonPage() {
       </li>
     );
   });
+  const sinTurnosQueHacer = detail.company
+    ? "Aparecen acá cuando publique su primer turno."
+    : "Aparecen acá cuando un local elija a esta persona para un turno.";
   const turnos = (
     <ul className={compu ? "filas-compu" : "perfil-filas !mt-2"}>{filasTurnos}</ul>
   );
@@ -567,7 +570,7 @@ export default function AdminPersonPage() {
           {(detail.worker || detail.company) && (
             <TarjetaAdmin titulo="Turnos recientes">
               {detail.recent_shifts.length === 0 ? (
-                <p className="text-sm text-ink-soft">Todavía no tiene turnos.</p>
+                <EmptyState compacto title="Todavía no tiene turnos." queHacer={sinTurnosQueHacer} />
               ) : (
                 turnos
               )}
@@ -614,7 +617,7 @@ export default function AdminPersonPage() {
         <div className="mt-8">
           <SectionLabel>Turnos recientes</SectionLabel>
           {detail.recent_shifts.length === 0 ? (
-            <p className="mt-2 px-1 text-sm text-ink-soft">Todavía no tiene turnos.</p>
+            <EmptyState compacto className="mt-2 px-1" title="Todavía no tiene turnos." queHacer={sinTurnosQueHacer} />
           ) : (
             turnos
           )}

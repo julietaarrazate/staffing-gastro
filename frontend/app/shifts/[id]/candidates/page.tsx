@@ -465,7 +465,7 @@ function ShiftCandidatesContent() {
               // Sin `icon`: la silueta del isotipo, como en los otros vacíos de turnos.
               <EmptyState
                 title="Todavía nadie se postuló"
-                subtitle="Cuando un trabajador se postule a tu turno, aparece acá. Mientras tanto, mirá los recomendados."
+                queHacer="Cuando un trabajador se postule a tu turno, aparece acá. Mientras tanto, mirá los recomendados."
                 className={claseVacio}
               />
             ) : (
@@ -540,7 +540,7 @@ function ShiftCandidatesContent() {
               // Sin `icon`: la silueta del isotipo, como en los otros vacíos de turnos.
               <EmptyState
                 title="Sin recomendados por ahora"
-                subtitle="Seguimos buscando gente disponible para este turno."
+                queHacer="Seguimos buscando gente disponible para este turno."
                 className={claseVacio}
               />
             ) : (

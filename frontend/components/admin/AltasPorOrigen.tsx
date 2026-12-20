@@ -8,6 +8,7 @@ import { SectionLabel } from "@/components/admin/AdminStats";
 import type { SignupsByOrigin } from "@/lib/types";
 import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
 import { useEsCompu } from "@/lib/use-es-compu";
+import EmptyState from "@/components/ui/EmptyState";
 
 export const SIN_DATO = "Sin dato";
 
@@ -31,7 +32,7 @@ export default function AltasPorOrigen({ filas }: { filas: SignupsByOrigin[] }) 
   const cuerpo = (
     <>
         {filas.length === 0 ? (
-          <p className="p-5 text-sm text-ink-soft">Ninguna cuenta nueva en el período.</p>
+          <EmptyState compacto className="p-5" title="Ninguna cuenta nueva en el período." queHacer="Probá con un período más largo, arriba." />
         ) : (
           <table className="w-full text-sm">
             <caption className="sr-only">Cuentas nuevas del período por origen y por rol</caption>

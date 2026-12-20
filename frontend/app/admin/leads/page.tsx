@@ -201,7 +201,7 @@ function ComerciosACaptar() {
     <EmptyState
       icon={<BuildingIcon size={28} />}
       title={filter === "todos" ? "Todavía no cargaste comercios" : "Ninguno en este estado"}
-      subtitle={
+      queHacer={
         filter === "todos"
           ? "Tocá «Agregar comercio a mano» y cargá el primero: nombre, barrio y un teléfono o Instagram alcanzan. Después le vas marcando el estado y las notas."
           : "Probá con otro estado o con \"Todos\"."
@@ -499,7 +499,12 @@ function FormularioLead({
         className="campo mt-3 w-full resize-y px-3 py-2 text-sm text-ink"
       />
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button type="submit" size="sm" disabled={vacio || guardando}>
+        <Button
+          type="submit"
+          size="sm"
+          disabled={vacio || guardando}
+          motivoApagado={vacio ? "Escribí el nombre del comercio para guardar." : null}
+        >
           {guardando ? "Guardando…" : "Guardar comercio"}
         </Button>
         <Button type="button" size="sm" variant="surface" onClick={onCancelar}>

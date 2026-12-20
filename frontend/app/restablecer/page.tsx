@@ -97,7 +97,13 @@ function RestablecerForm() {
               {error}
             </p>
           )}
-          <Button type="submit" fullWidth loading={submitting} disabled={servidorOcupado}>
+          <Button
+            type="submit"
+            fullWidth
+            loading={submitting}
+            disabled={servidorOcupado}
+            motivoApagado={servidorOcupado ? "Hay mucha gente entrando a la vez. Se habilita solo en unos segundos." : null}
+          >
             Restablecer contraseña
           </Button>
         </form>

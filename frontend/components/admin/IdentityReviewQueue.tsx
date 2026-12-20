@@ -355,7 +355,7 @@ export default function IdentityReviewQueue() {
           <EmptyState
             icon={<ShieldIcon size={24} />}
             title="No hay identidades por revisar"
-            subtitle="Cuando un trabajador envíe su DNI o un comercio su constancia de AFIP, aparece acá."
+            queHacer="Cuando un trabajador envíe su DNI o un comercio su constancia de AFIP, aparece acá."
           />
         </div>
       </>

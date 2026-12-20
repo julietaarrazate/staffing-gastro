@@ -19,7 +19,7 @@ import {
   serieACsv,
 } from "@/lib/metricas-semanales";
 import type { WeekSummary, WeeklyMetrics } from "@/lib/types";
-import { Badge, Button, ErrorBanner, SegmentedControl, Skeleton } from "@/components/ui";
+import { Badge, Button, EmptyState, ErrorBanner, SegmentedControl, Skeleton } from "@/components/ui";
 import { DownloadIcon } from "@/components/icons";
 import { SectionLabel } from "@/components/admin/AdminStats";
 import { etiquetaOrigen } from "@/components/admin/AltasPorOrigen";
@@ -101,7 +101,7 @@ function TablaOrigenes({ semanas, compu = false }: { semanas: WeekSummary[]; com
   if (origenes.length === 0) {
     return (
       <div className={compu ? "tabla-compu" : "tarjeta-suave mt-2 p-5"}>
-        <p className="text-sm text-ink-soft">Ninguna cuenta nueva en estas semanas.</p>
+        <EmptyState compacto title="Ninguna cuenta nueva en estas semanas." queHacer="Cada alta nueva se suma a la semana en que se registró." />
       </div>
     );
   }

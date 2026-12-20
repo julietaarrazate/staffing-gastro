@@ -316,6 +316,7 @@ export default function SupportTicketPage() {
             value={reply}
             onChange={(e) => setReply(e.target.value)}
             placeholder="Escribí tu respuesta..."
+            aria-label="Tu respuesta"
             maxLength={2000}
             rows={3}
             className="campo w-full px-4 py-3 text-body text-ink outline-none"
@@ -326,6 +327,7 @@ export default function SupportTicketPage() {
               className="boton-compu boton-compu-ambar"
               loading={sending}
               disabled={!reply.trim()}
+              aria-describedby={!reply.trim() ? "respuesta-motivo" : undefined}
             >
               Enviar
             </Button>
@@ -346,6 +348,9 @@ export default function SupportTicketPage() {
               </Button>
             )}
           </div>
+          <span id="respuesta-motivo" className="sr-only">
+            Escribí tu respuesta para enviar.
+          </span>
         </form>
       ) : (
         <p className="mt-5 text-center text-sm text-ink-soft">

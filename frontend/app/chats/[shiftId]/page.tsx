@@ -392,10 +392,14 @@ export default function ConversationPage() {
             <button
               type="submit"
               disabled={sending || !draft.trim()}
+              aria-describedby={!sending && !draft.trim() ? "chat-motivo" : undefined}
               className="boton-relieve boton-compu boton-compu-ambar flex h-12 shrink-0 items-center justify-center bg-primary px-5 text-sm font-bold text-night hover:bg-primary-strong disabled:bg-surface disabled:text-ink-mute"
             >
               Enviar
             </button>
+            <span id="chat-motivo" className="sr-only">
+              Escribí un mensaje para enviar.
+            </span>
           </form>
         )}
       </div>

@@ -201,7 +201,20 @@ export default function EditarTurnoPage() {
           <p className="text-caption text-ink-soft">
             El puesto y el lugar no se cambian acá: para eso, cancelá este turno y publicá uno nuevo.
           </p>
-          <Button type="submit" size="lg" fullWidth loading={guardando} disabled={!cambio || Boolean(errorHorario || errorPago)}>
+          <Button
+            type="submit"
+            size="lg"
+            fullWidth
+            loading={guardando}
+            disabled={!cambio || Boolean(errorHorario || errorPago)}
+            motivoApagado={
+              errorHorario || errorPago
+                ? "Corregí lo marcado arriba para guardar."
+                : !cambio
+                  ? "Cambiá algún dato para guardar."
+                  : null
+            }
+          >
             Guardar cambios
           </Button>
         </form>

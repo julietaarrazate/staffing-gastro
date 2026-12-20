@@ -9,6 +9,7 @@ import StarRating from "@/components/StarRating";
 import { Skeleton } from "@/components/ui";
 import { formatReviewDate, formatShiftDate } from "@/lib/datetime";
 import { Estrellas } from "@/components/profile/ProfileParts";
+import EmptyState from "@/components/ui/EmptyState";
 
 /**
  * Reseñas públicas de un trabajador, para que el comercio lo vetee antes de
@@ -89,11 +90,7 @@ export default function WorkerReviews({
   }
 
   if (reviews.length === 0) {
-    return suave ? (
-      <p className="text-sm text-ink-soft">Todavía no tiene reseñas.</p>
-    ) : (
-      <p className="text-sm text-ink-mute">Todavía no tiene reseñas.</p>
-    );
+    return <EmptyState compacto title="Todavía no tiene reseñas." queHacer="Aparecen cuando un local califica a esta persona después de un turno terminado." />;
   }
 
   if (suave) {
