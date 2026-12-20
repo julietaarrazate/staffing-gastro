@@ -9,7 +9,15 @@ import { SENTRY_DATA_COLLECTION } from "@/lib/sentry";
 
 export { captureException, captureRouterTransitionStart, flush };
 
+let iniciado = false;
+
+/** Arranca Sentry una sola vez. La llaman el arranque diferido
+ * (instrumentation-client.ts) y la pantalla de error, por si el error pasa
+ * antes de que el arranque diferido haya corrido: sin esto, ese reporte se
+ * perdía en silencio (y la recarga lo volvía definitivo). */
 export function startSentry(dsn: string) {
+  if (iniciado) return;
+  iniciado = true;
   init({
     dsn,
     environment: process.env.NODE_ENV,

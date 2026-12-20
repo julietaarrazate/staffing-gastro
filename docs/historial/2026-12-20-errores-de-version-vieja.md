@@ -49,3 +49,9 @@ local el `m.f is not a function` de producción.
 **Queda abierto:** si con `release` aparecen errores de la versión actual (como el de las 22:55),
 son un bug a investigar con su versión. Subir los source maps a Sentry daría el archivo y la
 línea (pide un token de Sentry en el build). La «skew protection» de OpenNext, si Julieta quiere.
+
+## Después de la revisión
+
+- `/version.json` se pide con un tope de 3 s (`TOPE_VERSION_MS`): con señal floja el pedido podía quedar colgado y la pantalla de error no recargaba ni reportaba. Vencido el tope se toma como «no se sabe»: un error de carga recarga igual y se reporta.
+- Si el error pasa antes de que arranque Sentry (arranca diferido, hasta unos 4 s después de cargar), la pantalla de error lo arranca antes de reportar; `startSentry` sólo inicia una vez.
+- Tests nuevos: pedido colgado, error de carga con versión vieja y error de carga sin saber la versión.

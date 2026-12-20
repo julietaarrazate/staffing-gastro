@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const sentry = vi.hoisted(() => ({ captureException: vi.fn(), flush: vi.fn(async () => true) }));
+const sentry = vi.hoisted(() => ({ captureException: vi.fn(), flush: vi.fn(async () => true), startSentry: vi.fn() }));
 vi.mock("@/lib/sentry-client", () => sentry);
 
 const version = vi.hoisted(() => ({ remota: null as string | null }));
@@ -86,4 +86,20 @@ describe("useRecargaPorError", () => {
     await correr(ERROR_DE_DIBUJO);
     expect(sentry.captureException).not.toHaveBeenCalled();
   });
+
+  it("error de carga con versión vieja: recarga y NO lo manda a Sentry", async () => {
+    version.remota = "v2";
+    const { result } = await correr(ERROR_DE_CARGA);
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(sentry.captureException).not.toHaveBeenCalled();
+    expect(result.current).toBe(true);
+  });
+
+  it("error de carga sin saber la versión (red colgada o sin conexión): igual recarga y lo reporta", async () => {
+    version.remota = null;
+    await correr(ERROR_DE_CARGA);
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(sentry.captureException).toHaveBeenCalledWith(ERROR_DE_CARGA);
+  });
 });
+

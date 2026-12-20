@@ -12,9 +12,11 @@ import { VERSION_LOCAL, pedirVersionRemota } from "@/lib/version-app";
 /** Manda el error a Sentry (sólo si hay DSN) y espera a que salga, así una
  * recarga que viene justo después no lo corta. */
 async function reportar(error: unknown): Promise<void> {
-  if (!process.env.NEXT_PUBLIC_SENTRY_DSN) return;
+  const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
+  if (!dsn) return;
   try {
-    const { captureException, flush } = await import("@/lib/sentry-client");
+    const { captureException, flush, startSentry } = await import("@/lib/sentry-client");
+    startSentry(dsn); // no hace nada si ya arrancó
     captureException(error);
     await flush(2000);
   } catch {

@@ -53,3 +53,22 @@ describe("pedirVersionRemota", () => {
     expect(await pedirVersionRemota()).toBeNull();
   });
 });
+
+describe("pedirVersionRemota con la red colgada", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("devuelve null al vencer el tope en vez de quedar esperando", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        (_url: string, init?: RequestInit) =>
+          new Promise((_ok, falla) => {
+            init?.signal?.addEventListener("abort", () => falla(new DOMException("abort", "AbortError")));
+          }),
+      ),
+    );
+    await expect(pedirVersionRemota(20)).resolves.toBeNull();
+  });
+});
