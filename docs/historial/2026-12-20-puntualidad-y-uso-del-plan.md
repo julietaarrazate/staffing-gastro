@@ -1,4 +1,4 @@
-# Puntualidad sin llegada marcada y uso del plan al completar (#PR por abrir)
+# Puntualidad sin llegada marcada y uso del plan al completar (#919)
 
 **Pedido:** Julieta. (1) Que un turno sin llegada marcada no baje la puntualidad, que el % se vea recién con 3 turnos que cuentan y que el comercio pueda responder «¿Llegó a horario?» al calificar. (2) Que el plan se gaste cuando el turno se asignó y se completó, no al publicar; hoy no se cobra, pero tiene que quedar bien registrado.
 
