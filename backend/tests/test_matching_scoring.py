@@ -45,6 +45,7 @@ def _candidate(**overrides) -> CandidateProfile:
         years_experience=2,
         rating=4.0,
         punctuality_rate=0.9,
+        punctuality_samples=10,
         events_completed=10,
         cancellations=0,
         no_shows=0,
@@ -210,14 +211,29 @@ def test_new_worker_with_no_reviews_gets_worst_reputation_score_not_neutral():
 
 
 def test_punctuality_score_passes_through_rate_in_range():
-    assert _punctuality_score(0.0) == 0.0
-    assert _punctuality_score(0.75) == 0.75
-    assert _punctuality_score(1.0) == 1.0
+    assert _punctuality_score(0.0, 3) == 0.0
+    assert _punctuality_score(0.75, 4) == 0.75
+    assert _punctuality_score(1.0, 10) == 1.0
 
 
 def test_punctuality_score_clamps_out_of_range_values():
-    assert _punctuality_score(-0.2) == 0.0
-    assert _punctuality_score(1.5) == 1.0
+    assert _punctuality_score(-0.2, 3) == 0.0
+    assert _punctuality_score(1.5, 3) == 1.0
+
+
+def test_con_menos_de_3_turnos_que_cuentan_la_puntualidad_es_neutra():
+    """ADR-0047: con 1 o 2 turnos que cuentan no hay dato; nadie queda
+    penalizado por pocos datos (una llegada tarde sola no es un 0 %)."""
+    assert _punctuality_score(0.0, 0) == 1.0
+    assert _punctuality_score(0.0, 1) == 1.0
+    assert _punctuality_score(0.5, 2) == 1.0
+    una_tarde = _candidate(full_name="una_tarde", punctuality_rate=0.0, punctuality_samples=1)
+    sin_dato = _candidate(full_name="sin_dato", punctuality_rate=1.0, punctuality_samples=0)
+    requirement = _requirement()
+    assert (
+        score_candidate(una_tarde, requirement).punctuality_score
+        == score_candidate(sin_dato, requirement).punctuality_score
+    )
 
 
 # --- Desempeño (completados vs. cancelaciones) --------------------------------

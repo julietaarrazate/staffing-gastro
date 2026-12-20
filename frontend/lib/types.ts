@@ -203,6 +203,7 @@ export interface Shift {
    *  a horario?» al cerrar sin llegada marcada, y si todavía le toca. */
   arrival_on_time_at_close?: boolean | null;
   asks_arrival_at_close?: boolean | null;
+  arrival_late_minutes?: number | null;
   /** El comercio lo puede corregir: mientras nadie esté asignado. */
   is_editable?: boolean;
   /** Reconfirmación antes del turno (ADR-0031, P3; sólo para las partes).

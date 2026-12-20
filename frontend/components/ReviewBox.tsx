@@ -11,18 +11,22 @@ import { Button } from "@/components/ui";
 /** `onMiNota`: la fila compacta del Panel en la compu (ADR-0033) muestra si ya
  *  calificaste («Tu calificación» y las estrellas) o falta («Calificar»).
  *
- *  `preguntarLlegada` (ADR-0047): el turno se cerró sin llegada marcada; el
- *  comercio puede responder «¿Llegó a horario?» junto con la reseña. Es
- *  opcional: sin respuesta, el turno no cuenta para la puntualidad. */
+ *  `preguntarLlegada` (ADR-0047): el turno se completó sin llegada marcada, o
+ *  la persona la marcó tarde (`minutosTarde`); el comercio puede responder
+ *  «¿Llegó a horario?» junto con la reseña y su respuesta reemplaza al dato
+ *  de la llegada. Es opcional: sin respuesta, un turno sin llegada no cuenta
+ *  para la puntualidad y uno marcado tarde queda tarde. */
 export default function ReviewBox({
   shiftId,
   onMiNota,
   preguntarLlegada = false,
+  minutosTarde = null,
   onLlegadaRespondida,
 }: {
   shiftId: string;
   onMiNota?: (nota: number | null) => void;
   preguntarLlegada?: boolean;
+  minutosTarde?: number | null;
   onLlegadaRespondida?: (shift: Shift) => void;
 }) {
   const { token, user } = useAuth();
@@ -158,7 +162,11 @@ export default function ReviewBox({
       />
       {preguntarLlegada && !llegadaEnviada && (
         <fieldset className="mt-3" data-testid="pregunta-llegada">
-          <legend className="text-xs font-semibold text-ink-soft">¿Llegó a horario?</legend>
+          <legend className="text-xs font-semibold text-ink-soft">
+            {minutosTarde != null
+              ? `Marcó la llegada ${minutosTarde} min tarde. ¿Llegó a horario?`
+              : "¿Llegó a horario?"}
+          </legend>
           <div className="mt-1.5 flex flex-wrap gap-2">
             {([
               [true, "Sí"],
@@ -177,7 +185,9 @@ export default function ReviewBox({
             ))}
           </div>
           <p className="mt-1.5 text-xs text-ink-soft">
-            Nadie marcó la llegada. Si no respondés, este turno no cuenta para su puntualidad.
+            {minutosTarde != null
+              ? "Si no respondés, queda como llegada tarde."
+              : "Nadie marcó la llegada. Si no respondés, este turno no cuenta para su puntualidad."}
           </p>
         </fieldset>
       )}

@@ -104,10 +104,15 @@ class WorkerProfileRepository(ABC):
         """
 
     @abstractmethod
-    async def record_punctuality(self, profile_id: UUID, *, punctual: bool) -> None:
-        """Suma a la puntualidad un turno ya cerrado sin llegada marcada, cuando
-        el comercio responde después «¿Llegó a horario?» (ADR-0047). No toca
-        `events_completed`: el turno ya se contó al cerrarse."""
+    async def record_punctuality(
+        self, profile_id: UUID, *, punctual: bool, previous: bool | None = None
+    ) -> None:
+        """Lo que respondió el comercio a «¿Llegó a horario?» al calificar
+        (ADR-0047) entra en la puntualidad. `previous` es lo que el turno ya
+        sumaba al cerrarse: `None` si no contaba (se suma una muestra nueva) o
+        `False` si contaba como tarde (se corrige esa misma muestra, sin
+        duplicarla). No toca `events_completed`: el turno ya se contó.
+        Atómico: suma en la base, sin leer y reescribir."""
 
     @abstractmethod
     async def use_notice_allowance(self, profile_id: UUID, ahora: datetime) -> bool:

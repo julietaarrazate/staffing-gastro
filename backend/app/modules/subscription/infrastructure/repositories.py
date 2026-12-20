@@ -152,7 +152,9 @@ class SqlAlchemySubscriptionRepository(SubscriptionRepository):
         )
         return _to_entity(model)
 
-    async def register_completed_shift(self, company_id: UUID, now: datetime) -> None:
+    async def register_completed_shift(
+        self, company_id: UUID, now: datetime, cantidad: int = 1
+    ) -> None:
         # Dos UPDATE en la misma transacción. El primero abre la ventana nueva
         # sólo si venció (el WHERE lo hace una sola vez aunque dos lleguen
         # juntas); el segundo suma en la base, así que ninguna suma se pierde.
@@ -168,7 +170,7 @@ class SqlAlchemySubscriptionRepository(SubscriptionRepository):
         await self._session.execute(
             update(SubscriptionModel)
             .where(SubscriptionModel.company_id == company_id)
-            .values(turnos_usados_mes=SubscriptionModel.turnos_usados_mes + 1)
+            .values(turnos_usados_mes=SubscriptionModel.turnos_usados_mes + cantidad)
             .execution_options(synchronize_session=False)
         )
         await self._session.commit()

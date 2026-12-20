@@ -739,6 +739,7 @@ function MyShiftsPanel() {
                 shiftId={shift.id}
                 onMiNota={onMiNota}
                 preguntarLlegada={shift.asks_arrival_at_close === true}
+                minutosTarde={shift.arrival_late_minutes ?? null}
                 onLlegadaRespondida={llegadaRespondida}
               />
             ) : null
@@ -985,6 +986,7 @@ function MyShiftsPanel() {
                             <ReviewBox
                               shiftId={shift.id}
                               preguntarLlegada={shift.asks_arrival_at_close === true}
+                minutosTarde={shift.arrival_late_minutes ?? null}
                               onLlegadaRespondida={llegadaRespondida}
                             />
                           </div>

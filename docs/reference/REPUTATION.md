@@ -25,12 +25,15 @@ bidireccional: comercio y trabajador se califican mutuamente.
 - `punctuality_rate` — tasa de puntualidad. **Desde el 2026-12-20
   ([ADR-0047](../adr/ADR-0047-puntualidad-sin-llegada-marcada.md))** es la
   cuenta exacta `punctuality_on_time / punctuality_samples` sobre los turnos
-  que **cuentan**: los cerrados con la llegada marcada (por la persona o por
-  el comercio) o con «¿Llegó a horario?» respondido por el comercio al
-  calificar. **Un turno sin llegada marcada no cuenta**, ni a favor ni en
-  contra. Las pantallas muestran el porcentaje con **3 o más** turnos que
-  cuentan (`punctuality_samples`, expuesto por la API); antes, «Puntualidad:
-  sin datos todavía». La migración 0078 lo recalculó una vez desde los turnos.
+  que **cuentan**: los completados (finalizados o pagados) con la llegada
+  marcada (por la persona o por el comercio) o con «¿Llegó a horario?»
+  respondido por el comercio al calificar. Se le pregunta cuando no hubo
+  llegada marcada o cuando la persona la marcó tarde, y su respuesta
+  reemplaza al dato de la llegada. **Un turno sin llegada marcada no
+  cuenta**, ni a favor ni en contra. Las pantallas muestran el porcentaje con
+  **3 o más** turnos que cuentan (`punctuality_samples`, expuesto por la API);
+  antes, «Puntualidad: sin datos todavía», y el orden de candidatos usa un
+  valor neutro (1). La migración 0078 lo recalculó una vez desde los turnos.
   Antes era un promedio móvil que se pisaba y un turno sin llegada contaba
   como tarde. Se suma al
   finalizar cada turno (`ShiftService.finish`,

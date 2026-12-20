@@ -18,13 +18,19 @@ from app.core.config import settings
 from app.modules.shift.infrastructure.models import ShiftModel
 from app.modules.shift.infrastructure.repositories import SqlAlchemyShiftRepository
 from app.modules.subscription.infrastructure.models import SubscriptionModel
+from app.modules.subscription.infrastructure.repositories import (
+    SqlAlchemySubscriptionRepository,
+)
 from tests._turno_completado import (
+    ciclo_real,
     comercio,
+    comercio_en_palermo,
     completar,
     llevar_a_salida,
     payload,
     publicar,
     trabajador,
+    trabajador_en_palermo,
 )
 
 pytestmark = pytest.mark.asyncio
@@ -66,7 +72,8 @@ async def test_se_cuenta_una_sola_vez(client: AsyncClient, session_factory):
     # la vez) no la toma.
     async with session_factory() as session:
         repo = SqlAlchemyShiftRepository(session)
-        assert await repo.mark_plan_usage_counted(UUID(shift_id), datetime.now(timezone.utc)) is False
+        turno = await session.get(ShiftModel, UUID(shift_id))
+        assert await repo.mark_plan_usage_counted(turno.company_id, datetime.now(timezone.utc)) == 0
     assert await _usados(client, employer) == 1
 
 
@@ -118,3 +125,42 @@ async def test_con_el_tope_exigido_publicar_mira_los_completados(
     assert blocked.status_code == 402
     assert await _usados(client, employer) == 5
 
+
+
+async def test_por_la_api_finalizado_y_pagado_cuentan_una_vez(client: AsyncClient):
+    """Punta a punta, sin tocar la base: el turno suma al cerrarse y marcar
+    el pago (PAGADO también es completado) no lo vuelve a sumar."""
+    employer = await comercio_en_palermo(client, "upc_emp6@staffya.com")
+    worker, profile_id = await trabajador_en_palermo(client, "upc_w6@staffya.com")
+    await ciclo_real(client, employer, worker, profile_id)
+    assert await _usados(client, employer) == 1
+    await ciclo_real(client, employer, worker, profile_id, pagar=True)
+    assert await _usados(client, employer) == 2
+
+
+async def test_si_la_suma_falla_no_queda_marcado_y_el_proximo_cierre_lo_levanta(
+    client: AsyncClient, session_factory, monkeypatch: pytest.MonkeyPatch
+):
+    """Marca y suma van en el mismo commit: si la suma falla, el turno no
+    queda marcado como contado; el siguiente cierre del comercio lo cuenta."""
+    employer = await comercio(client, "upc_emp7@staffya.com")
+    _, profile_id = await trabajador(client, "upc_w7@staffya.com")
+    primero = await publicar(client, employer)
+    await llevar_a_salida(session_factory, primero, profile_id)
+
+    original = SqlAlchemySubscriptionRepository.register_completed_shift
+
+    async def falla(self, company_id, now, cantidad=1):
+        raise RuntimeError("se cortó la base")
+
+    monkeypatch.setattr(SqlAlchemySubscriptionRepository, "register_completed_shift", falla)
+    with pytest.raises(RuntimeError):
+        await client.post(f"/api/v1/shifts/{primero}/finish", headers=employer)
+    async with session_factory() as session:
+        turno = await session.get(ShiftModel, UUID(primero))
+        assert turno.status == "finalizado"
+        assert turno.plan_usage_counted_at is None
+
+    monkeypatch.setattr(SqlAlchemySubscriptionRepository, "register_completed_shift", original)
+    await completar(client, session_factory, employer, profile_id)
+    assert await _usados(client, employer) == 2

@@ -142,9 +142,11 @@ listados más abajo.
   `terms_acceptances`. Si cambia el texto de cualquiera de las dos páginas, se
   sube `LEGAL_TERMS_VERSION` (backend) y `frontend/lib/legal.ts` en el mismo PR.
 - **Puntualidad (ADR-0047, 2026-12-20):** un turno sin llegada marcada no
-  cuenta; al calificarlo el comercio puede responder «¿Llegó a horario? Sí /
-  No» (opcional) y eso cuenta. El porcentaje se muestra con 3 o más turnos
-  que cuentan; antes, «Puntualidad: sin datos todavía».
+  cuenta. Al calificar un turno sin llegada marcada o con la llegada marcada
+  tarde («Marcó la llegada N min tarde»), el comercio puede responder «¿Llegó
+  a horario? Sí / No» (opcional) y su respuesta reemplaza al dato de la
+  llegada. El porcentaje se muestra con 3 o más turnos que cuentan; antes,
+  «Puntualidad: sin datos todavía», y para ordenar candidatos vale neutro.
 - Reputación real derivada del ciclo del turno (puntualidad, `events_completed`,
   insignias/niveles con otorgamiento automático), visible en perfil/búsqueda/
   postulantes — entra de verdad al ranking de matching (verificado

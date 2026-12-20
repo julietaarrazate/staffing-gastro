@@ -128,14 +128,14 @@
         "link": "/turno/shift-1",
         "message": "Bar Palermo paga $70.000 por 7 horas. Si te sirve, postulate.",
         "read": false,
-        "title": "Mozo/a el martes 22/12 a las 17:00, cerca tuyo",
+        "title": "Mozo/a el miércoles 23/12 a las 17:00, cerca tuyo",
         "type": "new_shift_nearby"
       },
       {
         "created_at": "2026-11-01T12:00:00+00:00",
         "id": "notification-4",
         "link": null,
-        "message": "Bar Palermo te eligió para el martes 22/12 a las 17:00. Falta que digas «¡oído!»: confirmá que vas.",
+        "message": "Bar Palermo te eligió para el miércoles 23/12 a las 17:00. Falta que digas «¡oído!»: confirmá que vas.",
         "read": false,
         "title": "Te eligieron para Mozo/a",
         "type": "shift_assigned"
@@ -351,6 +351,7 @@
       {
         "address": "Thames 1234",
         "apply_commits": false,
+        "arrival_late_minutes": null,
         "arrival_marked_by_company_at": null,
         "arrival_on_time": null,
         "arrival_on_time_at_close": null,
@@ -613,6 +614,7 @@
         "shift": {
           "address": "Thames 1234",
           "apply_commits": false,
+          "arrival_late_minutes": null,
           "arrival_marked_by_company_at": null,
           "arrival_on_time": null,
           "arrival_on_time_at_close": null,
@@ -875,6 +877,7 @@
     "body": {
       "address": "Thames 1234",
       "apply_commits": false,
+      "arrival_late_minutes": null,
       "arrival_marked_by_company_at": null,
       "arrival_on_time": null,
       "arrival_on_time_at_close": null,
@@ -941,6 +944,7 @@
     "body": {
       "address": "Thames 1234",
       "apply_commits": false,
+      "arrival_late_minutes": null,
       "arrival_marked_by_company_at": null,
       "arrival_on_time": null,
       "arrival_on_time_at_close": null,
@@ -1025,6 +1029,7 @@
     "body": {
       "address": "Thames 1234",
       "apply_commits": false,
+      "arrival_late_minutes": null,
       "arrival_marked_by_company_at": null,
       "arrival_on_time": null,
       "arrival_on_time_at_close": null,
@@ -1121,6 +1126,7 @@
     "body": {
       "address": "Thames 1234",
       "apply_commits": false,
+      "arrival_late_minutes": null,
       "arrival_marked_by_company_at": null,
       "arrival_on_time": null,
       "arrival_on_time_at_close": null,
@@ -1193,6 +1199,7 @@
     "body": {
       "address": "Thames 1234",
       "apply_commits": false,
+      "arrival_late_minutes": null,
       "arrival_marked_by_company_at": null,
       "arrival_on_time": null,
       "arrival_on_time_at_close": null,
@@ -1259,6 +1266,7 @@
     "body": {
       "address": "Thames 1234",
       "apply_commits": false,
+      "arrival_late_minutes": null,
       "arrival_marked_by_company_at": null,
       "arrival_on_time": null,
       "arrival_on_time_at_close": null,
@@ -1331,6 +1339,7 @@
     "body": {
       "address": "Thames 1234",
       "apply_commits": false,
+      "arrival_late_minutes": null,
       "arrival_marked_by_company_at": null,
       "arrival_on_time": null,
       "arrival_on_time_at_close": null,
@@ -1397,6 +1406,7 @@
     "body": {
       "address": "Thames 1234",
       "apply_commits": false,
+      "arrival_late_minutes": null,
       "arrival_marked_by_company_at": null,
       "arrival_on_time": null,
       "arrival_on_time_at_close": null,
@@ -1469,6 +1479,7 @@
     "body": {
       "address": "Thames 1234",
       "apply_commits": false,
+      "arrival_late_minutes": null,
       "arrival_marked_by_company_at": null,
       "arrival_on_time": null,
       "arrival_on_time_at_close": null,
@@ -1541,6 +1552,7 @@
     "body": {
       "address": "Thames 1234",
       "apply_commits": false,
+      "arrival_late_minutes": null,
       "arrival_marked_by_company_at": null,
       "arrival_on_time": null,
       "arrival_on_time_at_close": null,
@@ -1607,6 +1619,7 @@
     "body": {
       "address": "Thames 1234",
       "apply_commits": false,
+      "arrival_late_minutes": null,
       "arrival_marked_by_company_at": null,
       "arrival_on_time": null,
       "arrival_on_time_at_close": null,
@@ -1673,6 +1686,7 @@
     "body": {
       "address": "Thames 1234",
       "apply_commits": false,
+      "arrival_late_minutes": null,
       "arrival_marked_by_company_at": null,
       "arrival_on_time": null,
       "arrival_on_time_at_close": null,
@@ -1762,6 +1776,7 @@
       {
         "address": "Thames 1234",
         "apply_commits": false,
+        "arrival_late_minutes": null,
         "arrival_marked_by_company_at": null,
         "arrival_on_time": null,
         "arrival_on_time_at_close": null,
@@ -1830,6 +1845,7 @@
       {
         "address": "Thames 1234",
         "apply_commits": false,
+        "arrival_late_minutes": null,
         "arrival_marked_by_company_at": null,
         "arrival_on_time": null,
         "arrival_on_time_at_close": null,
@@ -1898,6 +1914,7 @@
       {
         "address": "Thames 1234",
         "apply_commits": false,
+        "arrival_late_minutes": null,
         "arrival_marked_by_company_at": null,
         "arrival_on_time": null,
         "arrival_on_time_at_close": null,

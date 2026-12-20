@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import case, func, select
+from sqlalchemy import Float, case, cast, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.chunks import chunks
@@ -161,39 +161,70 @@ class SqlAlchemyWorkerProfileRepository(WorkerProfileRepository):
     async def record_completed_shift(
         self, profile_id: UUID, *, punctual: bool | None
     ) -> None:
-        model = await self._session.get(WorkerProfileModel, profile_id)
-        if model is None:
-            return
-        model.events_completed = model.events_completed + 1
         # `punctual=None`: el turno no cuenta para la puntualidad (sin llegada
         # marcada, o lo tomó ya empezado, U080). Suma como completado y la
         # puntualidad queda como estaba (ADR-0047).
-        if punctual is not None:
-            self._add_punctuality_sample(model, punctual)
-        elif not model.punctuality_samples:
-            # Ningún turno cuenta todavía: para ordenar candidatos vale como
-            # «sin llegadas tarde registradas» (1), no como 0. Las pantallas no
-            # muestran el porcentaje hasta tener 3 turnos que cuenten.
-            model.punctuality_rate = 1.0
-        self._recompute_badges_and_level(model)
-        await self._session.commit()
+        muestra = 0 if punctual is None else 1
+        a_horario = 1 if punctual else 0
+        await self._sumar(
+            profile_id,
+            completados=1,
+            muestras=muestra,
+            a_horario=a_horario,
+        )
 
-    async def record_punctuality(self, profile_id: UUID, *, punctual: bool) -> None:
-        model = await self._session.get(WorkerProfileModel, profile_id)
-        if model is None:
+    async def record_punctuality(
+        self, profile_id: UUID, *, punctual: bool, previous: bool | None = None
+    ) -> None:
+        # Corregir no duplica: si el turno ya contaba (`previous` no es None)
+        # se cambia su «a horario» sin sumar otra muestra.
+        await self._sumar(
+            profile_id,
+            muestras=1 if previous is None else 0,
+            a_horario=(1 if punctual else 0) - (1 if previous else 0),
+        )
+
+    async def _sumar(
+        self,
+        profile_id: UUID,
+        *,
+        completados: int = 0,
+        muestras: int = 0,
+        a_horario: int = 0,
+    ) -> None:
+        """Suma en la base (`x = x + n`), sin leer y reescribir: dos cierres o
+        respuestas a la vez de la misma persona cuentan los dos. La tasa es la
+        cuenta exacta de turnos a horario sobre los que cuentan (ADR-0047), no
+        un promedio que se pisa; sin ninguno que cuente queda como estaba."""
+        m = WorkerProfileModel
+        nuevas_muestras = m.punctuality_samples + muestras
+        nuevos_a_horario = m.punctuality_on_time + a_horario
+        result = await self._session.execute(
+            update(m)
+            .where(m.id == profile_id)
+            .values(
+                events_completed=m.events_completed + completados,
+                punctuality_samples=nuevas_muestras,
+                punctuality_on_time=nuevos_a_horario,
+                punctuality_rate=case(
+                    (
+                        nuevas_muestras > 0,
+                        cast(nuevos_a_horario, Float) / nuevas_muestras,
+                    ),
+                    else_=m.punctuality_rate,
+                ),
+            )
+            .execution_options(synchronize_session=False)
+        )
+        if result.rowcount != 1:
+            await self._session.commit()
             return
-        self._add_punctuality_sample(model, punctual)
-        self._recompute_badges_and_level(model)
+        # Insignias y nivel salen de las métricas ya sumadas.
+        model = await self._session.get(WorkerProfileModel, profile_id)
+        if model is not None:
+            await self._session.refresh(model)
+            self._recompute_badges_and_level(model)
         await self._session.commit()
-
-    @staticmethod
-    def _add_punctuality_sample(model: WorkerProfileModel, punctual: bool) -> None:
-        """Suma un turno que cuenta para la puntualidad (ADR-0047). La tasa es
-        la cuenta exacta de turnos a horario sobre los que cuentan, no un
-        promedio que se pisa: así se puede recalcular desde los turnos."""
-        model.punctuality_samples = (model.punctuality_samples or 0) + 1
-        model.punctuality_on_time = (model.punctuality_on_time or 0) + (1 if punctual else 0)
-        model.punctuality_rate = model.punctuality_on_time / model.punctuality_samples
 
     async def record_cancellation(self, profile_id: UUID) -> None:
         model = await self._session.get(WorkerProfileModel, profile_id)

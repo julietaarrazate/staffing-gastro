@@ -146,7 +146,7 @@ async def test_dos_cierres_a_la_vez_cuentan_los_dos(
     original = SqlAlchemySubscriptionRepository.register_completed_shift
     otro_cierre = True
 
-    async def register_completed_shift(self, company_id, now):
+    async def register_completed_shift(self, company_id, now, cantidad=1):
         nonlocal otro_cierre
         if otro_cierre:
             otro_cierre = False
@@ -154,7 +154,7 @@ async def test_dos_cierres_a_la_vez_cuentan_los_dos(
             # cierra el otro turno del mismo comercio.
             res = await client.post(f"/api/v1/shifts/{turnos[1]}/finish", headers=headers)
             assert res.status_code == 200, res.text
-        return await original(self, company_id, now)
+        return await original(self, company_id, now, cantidad)
 
     monkeypatch.setattr(
         SqlAlchemySubscriptionRepository, "register_completed_shift", register_completed_shift

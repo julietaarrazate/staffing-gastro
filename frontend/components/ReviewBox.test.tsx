@@ -48,6 +48,19 @@ describe("ReviewBox: «¿Llegó a horario?» al cerrar sin llegada marcada (ADR-
     expect(respondida).toHaveBeenCalledWith(expect.objectContaining({ asks_arrival_at_close: false }));
   });
 
+  it("con la llegada marcada tarde dice cuántos minutos y que sin respuesta queda tarde", async () => {
+    render(<ReviewBox shiftId="shift-1" preguntarLlegada minutosTarde={20} />);
+    expect(
+      await screen.findByText("Marcó la llegada 20 min tarde. ¿Llegó a horario?")
+    ).toBeInTheDocument();
+    expect(screen.getByText("Si no respondés, queda como llegada tarde.")).toBeInTheDocument();
+    await calificar();
+    await userEvent.click(screen.getByRole("button", { name: "Sí" }));
+    await userEvent.click(screen.getByRole("button", { name: "Enviar calificación" }));
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+    expect(post.mock.calls[0][1]).toEqual({ on_time: true });
+  });
+
   it("es opcional: sin responder, sólo se manda la reseña", async () => {
     render(<ReviewBox shiftId="shift-1" preguntarLlegada />);
     await calificar();

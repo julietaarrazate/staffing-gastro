@@ -55,6 +55,12 @@ TERMINAL_STATUSES: frozenset[ShiftStatus] = frozenset(
     }
 )
 
+# Turno completado: se trabajó y se cerró (finalizado, y después pagado).
+# Cuenta para la puntualidad y para el uso del plan (ADR-0047, ADR-0048).
+COMPLETED_STATUSES: frozenset[ShiftStatus] = frozenset(
+    {ShiftStatus.FINALIZADO, ShiftStatus.PAGADO}
+)
+
 # Estados desde los que el comercio ya no puede cancelar: los terminales y,
 # desde U081 (ADR-0007, actualización 2026-11-18), el turno con la salida
 # marcada. Ese turno ya se trabajó: se finaliza y se paga.

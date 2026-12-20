@@ -102,3 +102,73 @@ async def completar(
     finished = await client.post(f"/api/v1/shifts/{shift_id}/finish", headers=employer)
     assert finished.status_code == 200, finished.text
     return shift_id
+
+
+PALERMO = {"latitude": -34.58, "longitude": -58.43}
+
+
+async def ciclo_real(
+    client: AsyncClient,
+    employer: dict,
+    worker: dict,
+    worker_profile_id: str,
+    *,
+    empezo_hace: timedelta = timedelta(0),
+    pagar: bool = False,
+) -> str:
+    """Un turno de punta a punta por la API, sin tocar la base: publicar,
+    postular, asignar, confirmar, salir, marcar la llegada (ahora, así que
+    queda `empezo_hace` tarde respecto del inicio), empezar, marcar la salida,
+    cerrar y, si `pagar`, marcar el pago. El comercio tiene que estar en
+    Palermo (`PALERMO`) para que la llegada se pueda marcar."""
+    inicio = ahora() - empezo_hace
+    created = await client.post(
+        "/api/v1/shifts",
+        headers=employer,
+        json=payload(
+            start_at=inicio.isoformat(),
+            end_at=(inicio + timedelta(hours=5)).isoformat(),
+            **PALERMO,
+        ),
+    )
+    assert created.status_code == 201, created.text
+    shift_id = created.json()["id"]
+    pasos = [
+        (employer, f"/api/v1/shifts/{shift_id}/publish", None),
+        (worker, f"/api/v1/applications/shifts/{shift_id}", None),
+        (employer, f"/api/v1/shifts/{shift_id}/assign", {"worker_profile_id": worker_profile_id}),
+        (worker, f"/api/v1/shifts/{shift_id}/confirm", None),
+        (worker, f"/api/v1/shifts/{shift_id}/depart", None),
+        (worker, f"/api/v1/shifts/{shift_id}/check-in", PALERMO),
+        (worker, f"/api/v1/shifts/{shift_id}/start-working", None),
+        (worker, f"/api/v1/shifts/{shift_id}/check-out", PALERMO),
+        (employer, f"/api/v1/shifts/{shift_id}/finish", None),
+    ]
+    if pagar:
+        pasos.append((employer, f"/api/v1/shifts/{shift_id}/mark-paid", None))
+    for headers, url, body in pasos:
+        kwargs = {"json": body} if body is not None else {}
+        response = await client.post(url, headers=headers, **kwargs)
+        assert response.status_code in (200, 201), f"{url}: {response.text}"
+    return shift_id
+
+
+async def comercio_en_palermo(client: AsyncClient, email: str) -> dict:
+    headers = await auth_headers(client, "employer", email)
+    await client.post(
+        "/api/v1/companies/me/profile",
+        headers=headers,
+        json={"name": "Bar Palermo", "city": "Palermo", **PALERMO},
+    )
+    return headers
+
+
+async def trabajador_en_palermo(client: AsyncClient, email: str) -> tuple[dict, str]:
+    headers = await auth_headers(client, "worker", email)
+    profile = await client.post(
+        "/api/v1/workers/me/profile",
+        headers=headers,
+        json={"skills": ["mozo"], "is_available": True, **PALERMO},
+    )
+    assert profile.status_code in (200, 201), profile.text
+    return headers, profile.json()["id"]

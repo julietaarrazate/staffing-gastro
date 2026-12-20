@@ -162,7 +162,29 @@ for (const [tema, ancho] of CASOS) {
   });
 }
 
-test("con la llegada marcada, la reseña no pregunta", async ({ page }) => {
+for (const [tema, ancho] of CASOS) {
+  test(`${tema} ${ancho}: con la llegada marcada tarde, la reseña dice cuántos minutos y pregunta igual`, async ({ page }) => {
+    await base(page, tema, ancho);
+    const pedidos = await panelConTurnoCerrado(
+      page,
+      turnoCerrado({ check_in_at: isoEnDias(0, "08:20"), arrival_late_minutes: 20 })
+    );
+    if (ancho >= 1024) {
+      await page.getByRole("button", { name: /Calificar/ }).first().click();
+    }
+    const pregunta = page.getByTestId("pregunta-llegada");
+    await expect(pregunta).toContainText("Marcó la llegada 20 min tarde. ¿Llegó a horario?");
+    await expect(pregunta).toContainText("Si no respondés, queda como llegada tarde.");
+    await page.getByRole("button", { name: "5 estrellas" }).click();
+    await pregunta.getByRole("button", { name: "Sí" }).click();
+    await captura(page, "resena-llegada-tarde", tema, ancho, ancho < 1024);
+    await page.getByRole("button", { name: "Enviar calificación" }).click();
+    await expect(page.getByText("Tu calificación").first()).toBeVisible();
+    expect(pedidos[0]).toEqual({ url: "/api/v1/shifts/c1/arrival-at-close", body: { on_time: true } });
+  });
+}
+
+test("con la llegada marcada a horario, la reseña no pregunta", async ({ page }) => {
   await base(page, "light", 390);
   await panelConTurnoCerrado(page, turnoCerrado({ asks_arrival_at_close: false, check_in_at: isoEnDias(0, "07:55") }));
   await expect(page.getByText("Calificar este turno").first()).toBeVisible();

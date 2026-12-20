@@ -32,8 +32,9 @@ class PlanLimitExceededError(PublishingNotAllowedError):
     def __init__(self, max_turnos_mes: int) -> None:
         self.max_turnos_mes = max_turnos_mes
         super().__init__(
-            f"Alcanzaste el límite de turnos completados de tu plan ({max_turnos_mes}/mes). "
-            "Mejorá tu plan para publicar más."
+            f"En este período de tu plan ya se completaron {max_turnos_mes} turnos, "
+            "el tope del plan. Para seguir publicando, mejorá tu plan o esperá "
+            "al período que viene."
         )
 
 

@@ -30,6 +30,7 @@ from app.modules.shift.domain.repositories import (
     WorkerEarningsTotals,
 )
 from app.modules.shift.domain.value_objects import (
+    COMPLETED_STATUSES,
     OPEN_STATUSES,
     TERMINAL_STATUSES,
     UNCOVERED_ELIGIBLE_STATUSES,
@@ -359,22 +360,22 @@ class SqlAlchemyShiftRepository(ShiftRepository):
         await self._session.commit()
         return result.rowcount == 1
 
-    async def mark_plan_usage_counted(self, shift_id: UUID, counted_at: datetime) -> bool:
+    async def mark_plan_usage_counted(self, company_id: UUID, counted_at: datetime) -> int:
         # Mismo patrón que `mark_departure_reminder_sent`: UPDATE masivo sin
-        # versión, y el WHERE hace que se marque una sola vez (ADR-0048).
+        # versión, y el WHERE hace que se marque una sola vez (ADR-0048). No
+        # confirma: la suma del plan que viene después confirma las dos juntas.
         result = await self._session.execute(
             update(ShiftModel)
             .where(
-                ShiftModel.id == shift_id,
-                ShiftModel.status == ShiftStatus.FINALIZADO.value,
+                ShiftModel.company_id == company_id,
+                ShiftModel.status.in_([s.value for s in COMPLETED_STATUSES]),
                 ShiftModel.worker_profile_id.is_not(None),
                 ShiftModel.plan_usage_counted_at.is_(None),
             )
             .values(plan_usage_counted_at=counted_at)
             .execution_options(synchronize_session=False)
         )
-        await self._session.commit()
-        return result.rowcount == 1
+        return result.rowcount or 0
 
     async def mark_finish_reminder_sent(self, shift_id: UUID, sent_at: datetime) -> bool:
         # Mismo patrón que `mark_departure_reminder_sent`: UPDATE masivo sin

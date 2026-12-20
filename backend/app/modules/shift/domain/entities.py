@@ -40,8 +40,10 @@ from app.modules.shift.domain.mensajes import (
     cierre_admin_por_estado,
     no_se_puede,
 )
+from app.modules.shift.domain.punctuality import minutes_late, punctuality_of
 from app.modules.shift.domain.schedule import mismo_instante
 from app.modules.shift.domain.value_objects import (
+    COMPLETED_STATUSES,
     ADMIN_CHECK_OUT_STATUSES,
     EDITABLE_STATUSES,
     NOT_CANCELLABLE_STATUSES,
@@ -867,30 +869,67 @@ class Shift:
         self._clear_en_route()
 
     @property
-    def asks_arrival_at_close(self) -> bool:
-        """¿Al comercio le toca responder «¿Llegó a horario?» con la reseña?
-        Sólo en un turno cerrado con alguien que lo trabajó, sin llegada
-        marcada (ni por la persona ni por el comercio) y sin respuesta todavía.
-        Al reemplazo de un turno reofrecido no se le mide la puntualidad
-        (U080): no se pregunta (ADR-0047)."""
-        return (
-            self.status == ShiftStatus.FINALIZADO
-            and self.worker_profile_id is not None
-            and self.check_in_at is None
-            and self.arrival_on_time is None
-            and self.arrival_on_time_at_close is None
-            and not self.taken_after_start
+    def marked_punctuality(self) -> bool | None:
+        """Lo que dice la llegada marcada, sin la respuesta del comercio al
+        cerrar: a horario, tarde o `None` (no se marcó, o no se le mide la
+        puntualidad, U080)."""
+        return punctuality_of(
+            self.check_in_at, self.start_at, self.taken_after_start, self.arrival_on_time
         )
 
-    def answer_arrival_at_close(self, on_time: bool) -> None:
-        """El comercio responde «¿Llegó a horario?» al cerrar un turno sin
-        llegada marcada (ADR-0047). Cuenta como una llegada marcada, a horario
-        o tarde. Una sola vez: después ya no se pregunta."""
+    @property
+    def counted_punctuality(self) -> bool | None:
+        """Lo que este turno le suma a la puntualidad, con la respuesta del
+        comercio si la hay (ADR-0047)."""
+        return punctuality_of(
+            self.check_in_at,
+            self.start_at,
+            self.taken_after_start,
+            self.arrival_on_time,
+            self.arrival_on_time_at_close,
+        )
+
+    @property
+    def arrival_late_minutes(self) -> int | None:
+        """Minutos tarde de la llegada que marcó la persona (no el comercio:
+        su «Ya llegó» dice a horario o tarde, no cuándo). `None` si no quedó
+        tarde."""
+        if self.arrival_on_time is not None:
+            return None
+        return minutes_late(self.check_in_at, self.start_at)
+
+    @property
+    def asks_arrival_at_close(self) -> bool:
+        """¿Al comercio le toca responder «¿Llegó a horario?» con la reseña?
+        En un turno completado (finalizado o pagado) con alguien que lo
+        trabajó, sin respuesta todavía, cuando no hubo llegada marcada o
+        cuando la persona la marcó tarde (ADR-0047). Si la marcó a horario no
+        se pregunta; si la marcó el comercio con «Ya llegó», ya dio su
+        palabra. Al reemplazo de un turno reofrecido no se le mide la
+        puntualidad (U080): no se pregunta."""
+        if (
+            self.status not in COMPLETED_STATUSES
+            or self.worker_profile_id is None
+            or self.arrival_on_time_at_close is not None
+            or self.arrival_on_time is not None
+            or self.taken_after_start
+        ):
+            return False
+        return self.marked_punctuality is not True
+
+    def answer_arrival_at_close(self, on_time: bool) -> bool | None:
+        """El comercio responde «¿Llegó a horario?» (ADR-0047). Su respuesta
+        reemplaza al dato de la llegada para la puntualidad. Una sola vez:
+        después ya no se pregunta. Devuelve lo que el turno sumaba antes
+        (`None` si no contaba, `False` si contaba como tarde), para corregir
+        la muestra sin duplicarla."""
         if not self.asks_arrival_at_close:
             raise InvalidShiftTransitionError(
                 "Este turno no tiene una llegada para responder."
             )
+        previous = self.marked_punctuality
         self.arrival_on_time_at_close = on_time
+        return previous
 
     def _prorated_from(self, arrival: datetime) -> Decimal:
         """La parte de `pay_amount` que corresponde al horario que resta
@@ -1046,7 +1085,7 @@ class Shift:
         """Desde cuándo la persona puede avisar que no cobró. `None` si el turno
         no terminó. No mira si ya avisó o si ya confirmó: eso lo dicen sus
         propias marcas."""
-        if self.status not in (ShiftStatus.FINALIZADO, ShiftStatus.PAGADO):
+        if self.status not in COMPLETED_STATUSES:
             return None
         return puede_avisar_desde(self.end_at, self.paid_at)
 

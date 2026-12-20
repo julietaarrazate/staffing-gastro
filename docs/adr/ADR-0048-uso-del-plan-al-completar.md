@@ -18,16 +18,20 @@ cobro prendidos), pero el dato tiene que quedar bien para el día que se cobre.
 ## Decisión
 
 1. **Un turno cuenta como uso del plan cuando se asignó y se completó**: se
-   cerró (`finalizado`) con alguien que lo trabajó. Lo suma
-   `ShiftService._register_plan_usage`, llamado desde `_save_finished`, que es
-   el cierre común del comercio, del cierre automático a las 72 h y de «Cerrar
-   turno» de la admin. Publicar, cancelar, quedar sin cubrir o una ausencia no
-   suman.
-2. **Una sola vez por turno:** `shifts.plan_usage_counted_at` se toma con un
-   UPDATE condicional (`mark_plan_usage_counted`, sin subir la versión del
-   turno, como las otras marcas de sistema) **antes** de sumar; si ya estaba,
-   no se suma. La suma va en la base (`turnos_usados_mes + 1`): dos cierres a
-   la vez cuentan los dos.
+   cerró con alguien que lo trabajó (`finalizado`, y después `pagado`: pagado
+   también es completado). Lo suma `ShiftService._register_plan_usage`,
+   llamado desde `_save_finished`, que es el cierre común del comercio, del
+   cierre automático a las 72 h y de «Cerrar turno» de la admin. Publicar,
+   cancelar, quedar sin cubrir o una ausencia no suman.
+2. **Una sola vez por turno, sin perder sumas:** `shifts.plan_usage_counted_at`
+   se toma con un UPDATE condicional (`mark_plan_usage_counted`, sin subir la
+   versión del turno, como las otras marcas de sistema) sobre los turnos
+   completados del comercio que todavía no la tienen, y devuelve cuántos
+   marcó. **La marca no se confirma sola:** la confirma la suma
+   (`turnos_usados_mes + n`, en la base) en el mismo commit. Si algo falla en
+   el medio no queda un turno marcado sin sumar, y el próximo cierre del
+   comercio levanta lo que quedó sin contar. Dos cierres a la vez cuentan los
+   dos y un cierre repetido no suma.
 3. **Qué mes:** la ventana de uso es la del plan (`period_start`/`period_end`,
    30 días, ADR-0005/0022), no el mes calendario. El turno cuenta en la
    ventana vigente **en el momento en que se completó**; si ya venció, se abre
@@ -37,8 +41,9 @@ cobro prendidos), pero el dato tiene que quedar bien para el día que se cobre.
 4. **El tope al publicar usa la misma cuenta:** con el tope exigido, no se
    puede publicar si en la ventana ya se completaron tantos turnos como el
    tope del plan (`Subscription.ensure_can_publish`). Turnos publicados y
-   todavía sin completar no frenan.
-5. **Recálculo una vez (migración 0078):** los turnos ya cerrados con alguien
+   todavía sin completar no frenan. El mensaje del 402 habla de turnos
+   completados en el período, no de publicados.
+5. **Recálculo una vez (migración 0078):** los turnos ya completados (finalizados o pagados) con alguien
    quedan marcados como contados (con la hora aproximada de cierre) y
    `turnos_usados_mes` pasa a ser cuántos de ésos cayeron en la ventana vigente.
 6. **Pantallas:** «Mi plan» dice «N de M turnos completados este mes» o «N
@@ -58,6 +63,14 @@ cobro prendidos), pero el dato tiene que quedar bien para el día que se cobre.
   cambiarla es otra decisión.
 
 ## Consecuencias
+
+- **El tope ya no corta al publicar.** Publicar no gasta, así que un comercio
+  con el plan de 5 puede tener 20 turnos publicados a la vez: el tope sólo
+  frena la publicación siguiente cuando ya se *completaron* 5 en el período.
+  Un evento de muchos puestos se publica entero. Mientras no se cobre no
+  importa; **el día que se cobre de verdad hará falta otro tope además de
+  éste**, por ejemplo de turnos abiertos a la vez (publicados, asignados o en
+  curso sin cerrar) según el plan. Esa decisión queda para el ADR del cobro.
 
 - Con el tope exigido, un comercio puede tener publicados más turnos que su
   tope; si se completan todos, el que pasa el tope igual se cuenta (no se frena

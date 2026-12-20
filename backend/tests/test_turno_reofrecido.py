@@ -572,7 +572,8 @@ async def test_ausencia_reofrece_avisa_y_el_reemplazo_cobra_lo_que_resta(client:
     assert Decimal(str(earnings.json()["total_earned"])) == fijo
     perfil = (await client.get("/api/v1/workers/me/profile", headers=b)).json()
     assert perfil["events_completed"] == 1
-    assert perfil["punctuality_rate"] == pytest.approx(1.0)
+    # El reemplazo no suma a la puntualidad (ADR-0047): ninguna muestra.
+    assert perfil["punctuality_samples"] == 0
 
 
 @asyncio

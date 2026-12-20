@@ -42,10 +42,12 @@ class SubscriptionRepository(ABC):
         """Busca la suscripción de un comercio."""
 
     @abstractmethod
-    async def register_completed_shift(self, company_id: UUID, now: datetime) -> None:
-        """Suma un turno completado (cerrado con alguien que lo trabajó,
-        ADR-0048) al contador del período, de una y en la base
-        (`turnos_usados_mes + 1`), sin leer antes: cierres a la vez suman
+    async def register_completed_shift(
+        self, company_id: UUID, now: datetime, cantidad: int = 1
+    ) -> None:
+        """Suma `cantidad` turnos completados (cerrados con alguien que los
+        trabajó, ADR-0048) al contador del período, de una y en la base
+        (`turnos_usados_mes + cantidad`), sin leer antes: cierres a la vez suman
         todos (CON-08). Si la ventana de uso ya venció, primero
         abre una nueva con el contador en cero, con la misma regla que
         `Subscription.roll_period_if_expired`."""

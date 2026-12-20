@@ -93,7 +93,7 @@ async def test_inicial_plan_publishes_until_five_completed_and_blocks_sixth(
 
     sixth = await _publish_new_shift(client, headers, "Ini5")
     assert sixth.status_code == 402
-    assert "límite" in sixth.json()["detail"].lower()
+    assert "tope" in sixth.json()["detail"].lower()
     assert "5" in sixth.json()["detail"]
 
     subscription = await client.get("/api/v1/subscription", headers=headers)

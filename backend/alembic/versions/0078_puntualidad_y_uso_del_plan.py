@@ -10,16 +10,18 @@ Columnas nuevas:
   turnos cuentan para la puntualidad y cuántos de ésos fueron a horario.
 
 Recálculo, una vez y desde los turnos reales (`recalcular`, idempotente: se
-puede volver a correr y da lo mismo):
+puede volver a correr y da lo mismo). Una sola lectura de los turnos, las
+escrituras de perfiles y suscripciones van en tanda (executemany) y la marca
+de los turnos es un solo UPDATE:
 
-1. Puntualidad: por cada persona, los turnos cerrados (`finalizado`) que
-   trabajó y que cuentan con la regla nueva (llegada marcada por ella o por el
+1. Puntualidad: por cada persona, los turnos completados (`finalizado` o
+   `pagado`) que trabajó y que cuentan con la regla nueva (llegada marcada por ella o por el
    comercio, o respondida al cerrar; no los del reemplazo que tomó un turno ya
    empezado). `punctuality_rate` = a horario / que cuentan. Sin ninguno que
    cuente queda en 1 si tiene turnos hechos (como antes, «sin llegadas tarde
    registradas», para ordenar candidatos) y en 0 si no; las pantallas no
    muestran el porcentaje hasta 3 turnos que cuenten.
-2. Uso del plan: cada turno ya cerrado con alguien queda marcado como contado
+2. Uso del plan: cada turno ya completado (`finalizado` o `pagado`) con alguien queda marcado como contado
    (con la hora aproximada de cierre: el cierre automático, la salida o el fin)
    y `turnos_usados_mes` pasa a ser cuántos de ésos cayeron en la ventana de
    uso vigente de cada suscripción. Hoy no se cobra: el número es informativo.
@@ -65,24 +67,35 @@ def _cuenta(fila) -> bool | None:
     confirmed = _utc(fila.confirmed_at)
     if fila.reoffered_at is not None and confirmed is not None and confirmed > start:
         return None
+    # La respuesta del comercio al cerrar manda sobre la llegada marcada.
+    if fila.arrival_on_time_at_close is not None:
+        return bool(fila.arrival_on_time_at_close)
     if fila.arrival_on_time is not None:
         return bool(fila.arrival_on_time)
     check_in = _utc(fila.check_in_at)
     if check_in is not None:
         return check_in - start <= TOLERANCIA
-    if fila.arrival_on_time_at_close is not None:
-        return bool(fila.arrival_on_time_at_close)
     return None
+
+
+COMPLETADOS = "status IN ('finalizado', 'pagado') AND worker_profile_id IS NOT NULL"
 
 
 def recalcular(bind) -> None:
     """Recalcula puntualidad y uso del plan desde los turnos. Idempotente."""
+    # 2a. Marca de uso: un solo UPDATE, con la hora aproximada del cierre.
+    bind.execute(
+        sa.text(
+            "UPDATE shifts SET plan_usage_counted_at = "
+            "COALESCE(auto_finished_at, check_out_at, end_at) "
+            f"WHERE {COMPLETADOS} AND plan_usage_counted_at IS NULL"
+        )
+    )
     filas = bind.execute(
         sa.text(
-            "SELECT id, company_id, worker_profile_id, start_at, end_at, confirmed_at, "
-            "reoffered_at, check_in_at, check_out_at, auto_finished_at, arrival_on_time, "
-            "arrival_on_time_at_close, plan_usage_counted_at "
-            "FROM shifts WHERE status = 'finalizado' AND worker_profile_id IS NOT NULL"
+            "SELECT company_id, worker_profile_id, start_at, confirmed_at, reoffered_at, "
+            "check_in_at, arrival_on_time, arrival_on_time_at_close, plan_usage_counted_at "
+            f"FROM shifts WHERE {COMPLETADOS}"
         )
     ).all()
 
@@ -96,41 +109,39 @@ def recalcular(bind) -> None:
         muestras[0] += 1
         muestras[1] += 1 if valor else 0
     perfiles = bind.execute(sa.text("SELECT id, events_completed FROM worker_profiles")).all()
+    cambios = []
     for perfil in perfiles:
         muestras, a_horario = por_persona.get(perfil.id, (0, 0))
         if muestras:
             tasa = a_horario / muestras
         else:
             tasa = 1.0 if (perfil.events_completed or 0) > 0 else 0.0
+        cambios.append({"m": muestras, "a": a_horario, "t": tasa, "id": perfil.id})
+    if cambios:
         bind.execute(
             sa.text(
                 "UPDATE worker_profiles SET punctuality_samples = :m, "
                 "punctuality_on_time = :a, punctuality_rate = :t WHERE id = :id"
             ),
-            {"m": muestras, "a": a_horario, "t": tasa, "id": perfil.id},
+            cambios,
         )
 
-    # 2. Uso del plan.
+    # 2b. Uso del plan: cuántos cierres caen en la ventana vigente.
     cierres: dict[object, list[datetime]] = {}
     for fila in filas:
-        cierre = _utc(fila.plan_usage_counted_at) or _utc(
-            fila.auto_finished_at or fila.check_out_at or fila.end_at
-        )
-        cierres.setdefault(fila.company_id, []).append(cierre)
-        if fila.plan_usage_counted_at is None:
-            bind.execute(
-                sa.text("UPDATE shifts SET plan_usage_counted_at = :c WHERE id = :id"),
-                {"c": cierre.replace(tzinfo=timezone.utc), "id": fila.id},
-            )
+        cierres.setdefault(fila.company_id, []).append(_utc(fila.plan_usage_counted_at))
     suscripciones = bind.execute(
         sa.text("SELECT id, company_id, period_start, period_end FROM subscriptions")
     ).all()
+    usos = []
     for sub in suscripciones:
         desde, hasta = _utc(sub.period_start), _utc(sub.period_end)
         usados = sum(1 for c in cierres.get(sub.company_id, []) if desde <= c < hasta)
+        usos.append({"u": usados, "id": sub.id})
+    if usos:
         bind.execute(
             sa.text("UPDATE subscriptions SET turnos_usados_mes = :u WHERE id = :id"),
-            {"u": usados, "id": sub.id},
+            usos,
         )
 
 
