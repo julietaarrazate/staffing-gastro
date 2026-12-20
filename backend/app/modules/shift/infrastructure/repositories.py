@@ -117,6 +117,8 @@ def _to_entity(model: ShiftModel) -> Shift:
         checkin_reminder_step=model.checkin_reminder_step or 0,
         arrival_marked_by_company_at=model.arrival_marked_by_company_at,
         arrival_on_time=model.arrival_on_time,
+        arrival_on_time_at_close=model.arrival_on_time_at_close,
+        plan_usage_counted_at=model.plan_usage_counted_at,
         departure_reminder_sent_at=model.departure_reminder_sent_at,
         finish_reminder_sent_at=model.finish_reminder_sent_at,
         reconfirm_24h_sent_at=model.reconfirm_24h_sent_at,
@@ -171,6 +173,9 @@ def _apply_fields(model: ShiftModel, shift: Shift) -> None:
     model.checkin_reminder_step = shift.checkin_reminder_step
     model.arrival_marked_by_company_at = shift.arrival_marked_by_company_at
     model.arrival_on_time = shift.arrival_on_time
+    model.arrival_on_time_at_close = shift.arrival_on_time_at_close
+    # `plan_usage_counted_at` es marca de sistema (`mark_plan_usage_counted`):
+    # la entidad no la escribe, así que no se pisa acá.
     # La marca del recordatorio de salida la escribe el scheduler sin subir la
     # versión (`mark_departure_reminder_sent`, U103), así que una entidad leída
     # antes llega con None: no la pisamos mientras siga asignada la misma
@@ -349,6 +354,23 @@ class SqlAlchemyShiftRepository(ShiftRepository):
                 ShiftModel.en_route_announced_at.is_(None),
             )
             .values(departure_reminder_sent_at=sent_at)
+            .execution_options(synchronize_session=False)
+        )
+        await self._session.commit()
+        return result.rowcount == 1
+
+    async def mark_plan_usage_counted(self, shift_id: UUID, counted_at: datetime) -> bool:
+        # Mismo patrón que `mark_departure_reminder_sent`: UPDATE masivo sin
+        # versión, y el WHERE hace que se marque una sola vez (ADR-0048).
+        result = await self._session.execute(
+            update(ShiftModel)
+            .where(
+                ShiftModel.id == shift_id,
+                ShiftModel.status == ShiftStatus.FINALIZADO.value,
+                ShiftModel.worker_profile_id.is_not(None),
+                ShiftModel.plan_usage_counted_at.is_(None),
+            )
+            .values(plan_usage_counted_at=counted_at)
             .execution_options(synchronize_session=False)
         )
         await self._session.commit()

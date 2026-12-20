@@ -152,7 +152,7 @@ class SqlAlchemySubscriptionRepository(SubscriptionRepository):
         )
         return _to_entity(model)
 
-    async def register_publication(self, company_id: UUID, now: datetime) -> None:
+    async def register_completed_shift(self, company_id: UUID, now: datetime) -> None:
         # Dos UPDATE en la misma transacción. El primero abre la ventana nueva
         # sólo si venció (el WHERE lo hace una sola vez aunque dos lleguen
         # juntas); el segundo suma en la base, así que ninguna suma se pierde.

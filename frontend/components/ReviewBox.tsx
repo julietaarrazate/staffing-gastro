@@ -4,18 +4,26 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
-import { Review } from "@/lib/types";
+import { Review, Shift } from "@/lib/types";
 import StarRating from "@/components/StarRating";
 import { Button } from "@/components/ui";
 
 /** `onMiNota`: la fila compacta del Panel en la compu (ADR-0033) muestra si ya
- *  calificaste («Tu calificación» y las estrellas) o falta («Calificar»). */
+ *  calificaste («Tu calificación» y las estrellas) o falta («Calificar»).
+ *
+ *  `preguntarLlegada` (ADR-0047): el turno se cerró sin llegada marcada; el
+ *  comercio puede responder «¿Llegó a horario?» junto con la reseña. Es
+ *  opcional: sin respuesta, el turno no cuenta para la puntualidad. */
 export default function ReviewBox({
   shiftId,
   onMiNota,
+  preguntarLlegada = false,
+  onLlegadaRespondida,
 }: {
   shiftId: string;
   onMiNota?: (nota: number | null) => void;
+  preguntarLlegada?: boolean;
+  onLlegadaRespondida?: (shift: Shift) => void;
 }) {
   const { token, user } = useAuth();
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -25,6 +33,10 @@ export default function ReviewBox({
   const [comment, setComment] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // «¿Llegó a horario?»: `null` = sin responder (no cuenta). Una vez enviada
+  // la respuesta no se manda de nuevo si la reseña falla y se reintenta.
+  const [llegoAHorario, setLlegoAHorario] = useState<boolean | null>(null);
+  const [llegadaEnviada, setLlegadaEnviada] = useState(false);
   // Idempotencia (product/IDEMPOTENCIA_SPEC.md): una key por intento de
   // calificar. Se reusa mientras el pedido (rating+comment) sea el mismo
   // que el último intento (reintento manual tras un error de red); si el
@@ -106,6 +118,15 @@ export default function ReviewBox({
     setSubmitting(true);
     setError(null);
     try {
+      if (preguntarLlegada && llegoAHorario !== null && !llegadaEnviada) {
+        const updated = await api.post<Shift>(
+          `/shifts/${shiftId}/arrival-at-close`,
+          { on_time: llegoAHorario },
+          token
+        );
+        setLlegadaEnviada(true);
+        onLlegadaRespondida?.(updated);
+      }
       const created = await api.post<Review>(
         `/reviews/shifts/${shiftId}`,
         { rating, comment: comment || null },
@@ -135,6 +156,31 @@ export default function ReviewBox({
         rows={2}
         className="mt-2 w-full rounded-lg border border-line px-2.5 py-1.5 text-sm"
       />
+      {preguntarLlegada && !llegadaEnviada && (
+        <fieldset className="mt-3" data-testid="pregunta-llegada">
+          <legend className="text-xs font-semibold text-ink-soft">¿Llegó a horario?</legend>
+          <div className="mt-1.5 flex flex-wrap gap-2">
+            {([
+              [true, "Sí"],
+              [false, "No"],
+            ] as const).map(([valor, rotulo]) => (
+              <button
+                key={rotulo}
+                type="button"
+                aria-pressed={llegoAHorario === valor}
+                // Tocar la elegida la desmarca: la respuesta es opcional.
+                onClick={() => setLlegoAHorario(llegoAHorario === valor ? null : valor)}
+                className={`chip-suave chip-filtro${llegoAHorario === valor ? " chip-elegido" : ""}`}
+              >
+                {rotulo}
+              </button>
+            ))}
+          </div>
+          <p className="mt-1.5 text-xs text-ink-soft">
+            Nadie marcó la llegada. Si no respondés, este turno no cuenta para su puntualidad.
+          </p>
+        </fieldset>
+      )}
       <p className="mt-2 text-xs text-ink-soft">
         Una vez enviada, la calificación no se puede cambiar ni borrar.
       </p>

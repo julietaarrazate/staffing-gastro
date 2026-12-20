@@ -179,6 +179,14 @@ class ShiftRepository(ABC):
         campos de reconfirmación del turno."""
 
     @abstractmethod
+    async def mark_plan_usage_counted(self, shift_id: UUID, counted_at: datetime) -> bool:
+        """Marca que este turno ya se sumó al uso del plan del comercio
+        (ADR-0048), sin subir la `version`. Sólo marca un turno cerrado
+        (FINALIZADO) con alguien asignado y sin marca previa; devuelve si
+        marcó. Así el turno se cuenta una sola vez aunque el cierre se
+        reintente o lleguen dos a la vez."""
+
+    @abstractmethod
     async def mark_finish_reminder_sent(self, shift_id: UUID, sent_at: datetime) -> bool:
         """Registra que se le recordó al comercio cerrar el turno (decisión
         24), sin subir la `version` (ADR-0016), igual que

@@ -18,12 +18,20 @@ describe("CandidateStatChips: sin reseñas no es cero", () => {
 
   it("con turnos pero sin reseñas: no aparece 0,0 ni «Nuevo en Oído»", () => {
     const { container } = render(
-      <CandidateStatChips signals={{ ...base, events_completed: 2, punctuality_rate: 1 }} />
+      <CandidateStatChips signals={{ ...base, events_completed: 3, punctuality_rate: 1, punctuality_samples: 3 }} />
     );
     expect(container.textContent).not.toContain("0,0");
     expect(screen.queryByText("Nuevo en Oído")).toBeNull();
-    expect(screen.getByText("2 turnos")).toBeInTheDocument();
+    expect(screen.getByText("3 turnos")).toBeInTheDocument();
     expect(screen.getByText("100% puntual")).toBeInTheDocument();
+  });
+
+  it("con menos de 3 turnos que cuentan: «Puntualidad: sin datos todavía», no un % (ADR-0047)", () => {
+    const { container } = render(
+      <CandidateStatChips signals={{ ...base, events_completed: 5, punctuality_rate: 0, punctuality_samples: 2 }} />
+    );
+    expect(screen.getByText("Puntualidad: sin datos todavía")).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/\d+% puntual/);
   });
 
   it("con historial: nota con coma, turnos y puntualidad", () => {
@@ -45,8 +53,10 @@ describe("datosCandidato: los datos en pocas palabras (tarjeta y filas de Candid
   });
 
   it("con turnos pero sin reseñas: ni nota ni «Nuevo en Oído»", () => {
-    const claves = datosCandidato({ ...base, events_completed: 1, punctuality_rate: 1 }).map((d) => d.clave);
-    expect(claves).toEqual(["turnos", "puntual"]);
+    const datos = datosCandidato({ ...base, events_completed: 1, punctuality_rate: 1, punctuality_samples: 1 });
+    expect(datos.map((d) => d.clave)).toEqual(["turnos", "puntual"]);
+    // Un solo turno que cuenta: todavía no hay porcentaje.
+    expect(datos[1].texto).toBe("Puntualidad: sin datos todavía");
   });
 
   it("con todo: en orden de peso, con el número y su rótulo para mostrarlo grande", () => {

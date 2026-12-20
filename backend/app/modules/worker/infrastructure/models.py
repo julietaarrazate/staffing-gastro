@@ -63,6 +63,15 @@ class WorkerProfileModel(Base):
     rating: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     events_completed: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     punctuality_rate: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    # ADR-0047: cuántos turnos cuentan para la puntualidad (con llegada
+    # marcada o respondida al cerrar) y cuántos de ésos fueron a horario.
+    # `punctuality_rate` = a horario / que cuentan (0 si ninguno cuenta).
+    punctuality_samples: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    punctuality_on_time: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
     cancellations: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     notice_window_started_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True

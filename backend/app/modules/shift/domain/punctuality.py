@@ -44,6 +44,7 @@ def punctuality_of(
     start_at: datetime,
     taken_after_start: bool,
     arrival_on_time: bool | None = None,
+    arrival_on_time_at_close: bool | None = None,
 ) -> bool | None:
     """Qué le suma este turno a la puntualidad de quien lo trabajó: `True`
     (puntual), `False` (tarde) o `None` (no la mueve).
@@ -54,6 +55,10 @@ def punctuality_of(
     ni en contra**. Si no llega, la ausencia sí cuenta. En un turno común se
     mide contra `start_at` aunque la persona haya confirmado tarde.
 
+    Sin llegada marcada (ni por la persona ni por el comercio) tampoco la
+    mueve, salvo que el comercio haya respondido al cerrar si llegó a horario
+    (`arrival_on_time_at_close`, ADR-0047).
+
     Es el único lugar que lo decide. Si más adelante se quiere medir «llegó
     hasta X minutos después de confirmar», se cambia acá.
     """
@@ -63,7 +68,12 @@ def punctuality_of(
     # horario o tarde. La hora en que lo tocó no es la hora en que llegó.
     if arrival_on_time is not None:
         return arrival_on_time
-    return arrived_on_time(check_in_at, start_at)
+    if check_in_at is not None:
+        return arrived_on_time(check_in_at, start_at)
+    # Sin llegada marcada el turno no cuenta, ni a favor ni en contra, salvo
+    # que el comercio haya respondido «¿Llegó a horario?» al cerrarlo
+    # (ADR-0047). Antes contaba como tarde: un olvido de marcar daba 0 %.
+    return arrival_on_time_at_close
 
 
 def recordatorio_pendiente(

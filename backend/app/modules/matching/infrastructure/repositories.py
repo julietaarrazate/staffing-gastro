@@ -52,6 +52,7 @@ def _to_candidate(model: WorkerProfileModel, full_name: str) -> CandidateProfile
         years_experience=model.years_experience,
         rating=model.rating,
         punctuality_rate=model.punctuality_rate,
+        punctuality_samples=model.punctuality_samples or 0,
         events_completed=model.events_completed,
         cancellations=model.cancellations,
         no_shows=model.no_shows,

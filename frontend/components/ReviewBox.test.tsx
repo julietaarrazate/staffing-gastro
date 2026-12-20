@@ -1,0 +1,64 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+const get = vi.fn();
+const post = vi.fn();
+vi.mock("@/lib/api", () => ({
+  ApiError: class ApiError extends Error {},
+  api: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a) },
+}));
+vi.mock("@/lib/auth-context", () => ({
+  useAuth: () => ({ token: "tok", user: { id: "user-employer-1" } }),
+}));
+
+import ReviewBox from "./ReviewBox";
+
+const resena = { id: "r1", reviewer_user_id: "user-employer-1", rating: 5, comment: null };
+
+beforeEach(() => {
+  get.mockReset();
+  post.mockReset();
+  get.mockResolvedValue([]);
+  post.mockImplementation(async (path: string) =>
+    path.endsWith("/arrival-at-close")
+      ? { id: "shift-1", arrival_on_time_at_close: false, asks_arrival_at_close: false }
+      : resena
+  );
+});
+
+async function calificar() {
+  await userEvent.click(await screen.findByRole("button", { name: /5 estrellas/i }));
+}
+
+describe("ReviewBox: «¿Llegó a horario?» al cerrar sin llegada marcada (ADR-0047)", () => {
+  it("sin llegada marcada pregunta, y la respuesta va antes que la reseña", async () => {
+    const respondida = vi.fn();
+    render(<ReviewBox shiftId="shift-1" preguntarLlegada onLlegadaRespondida={respondida} />);
+    expect(await screen.findByText("¿Llegó a horario?")).toBeInTheDocument();
+    await calificar();
+    await userEvent.click(screen.getByRole("button", { name: "No" }));
+    expect(screen.getByRole("button", { name: "No" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Enviar calificación" }));
+
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+    expect(post.mock.calls[0][0]).toBe("/shifts/shift-1/arrival-at-close");
+    expect(post.mock.calls[0][1]).toEqual({ on_time: false });
+    expect(post.mock.calls[1][0]).toBe("/reviews/shifts/shift-1");
+    expect(respondida).toHaveBeenCalledWith(expect.objectContaining({ asks_arrival_at_close: false }));
+  });
+
+  it("es opcional: sin responder, sólo se manda la reseña", async () => {
+    render(<ReviewBox shiftId="shift-1" preguntarLlegada />);
+    await calificar();
+    await userEvent.click(screen.getByRole("button", { name: "Enviar calificación" }));
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    expect(post.mock.calls[0][0]).toBe("/reviews/shifts/shift-1");
+  });
+
+  it("con la llegada marcada no pregunta", async () => {
+    render(<ReviewBox shiftId="shift-1" />);
+    expect(await screen.findByText("Calificar este turno")).toBeInTheDocument();
+    expect(screen.queryByText("¿Llegó a horario?")).toBeNull();
+  });
+});

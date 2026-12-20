@@ -26,13 +26,13 @@ class PublishingNotAllowedError(SubscriptionError):
 
 
 class PlanLimitExceededError(PublishingNotAllowedError):
-    """El comercio ya alcanzó el tope de turnos publicables de su plan en el
+    """El comercio ya alcanzó el tope de turnos de su plan (completados, ADR-0048) en el
     período actual — la palanca de valor del abono (ver ADR-0005)."""
 
     def __init__(self, max_turnos_mes: int) -> None:
         self.max_turnos_mes = max_turnos_mes
         super().__init__(
-            f"Alcanzaste el límite de turnos de tu plan ({max_turnos_mes}/mes). "
+            f"Alcanzaste el límite de turnos completados de tu plan ({max_turnos_mes}/mes). "
             "Mejorá tu plan para publicar más."
         )
 

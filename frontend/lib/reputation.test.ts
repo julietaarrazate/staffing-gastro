@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   formatPunctuality,
-  formatRateOrNone,
+  formatPunctualityOrNone,
   formatRating,
   formatRatingOrNone,
   hasPaymentRate,
+  hasPunctuality,
   hasRate,
   hasRating,
+  punctualityDetail,
 } from "./reputation";
 
 // "Sin reseñas no es cero" (U020): la API manda 0 para quien todavía no tiene
@@ -37,17 +39,35 @@ describe("formatRating", () => {
   });
 });
 
-describe("puntualidad", () => {
-  it("sin turnos terminados no hay porcentaje", () => {
-    expect(hasRate(0)).toBe(false);
-    expect(hasRate(undefined)).toBe(false);
-    expect(formatRateOrNone(0, 0)).toBe("Sin datos");
+describe("puntualidad (ADR-0047)", () => {
+  const p = (punctuality_samples: number | undefined, events_completed: number, punctuality_rate = 0) => ({
+    punctuality_samples,
+    events_completed,
+    punctuality_rate,
   });
-  it("con turnos terminados se muestra, incluso si es 0 % de verdad", () => {
-    expect(hasRate(3)).toBe(true);
-    expect(formatRateOrNone(0.92, 3)).toBe("92%");
-    expect(formatRateOrNone(0, 2)).toBe("0%");
+  it("con menos de 3 turnos que cuentan no hay porcentaje: «sin datos todavía»", () => {
+    expect(hasPunctuality(p(0, 0))).toBe(false);
+    expect(hasPunctuality(p(2, 10, 1))).toBe(false);
+    expect(formatPunctualityOrNone(p(2, 10, 1))).toBe("Sin datos todavía");
+    expect(punctualityDetail(p(2, 10, 1))).toBe("puntualidad: sin datos todavía");
+  });
+  it("sin turnos hechos no se dice nada de la puntualidad", () => {
+    expect(punctualityDetail(p(0, 0))).toBeNull();
+  });
+  it("con 3 o más turnos que cuentan se muestra, incluso si es 0 % de verdad", () => {
+    expect(hasPunctuality(p(3, 3, 0.92))).toBe(true);
+    expect(formatPunctualityOrNone(p(3, 5, 0.92))).toBe("92%");
+    expect(formatPunctualityOrNone(p(4, 4, 0))).toBe("0%");
+    expect(punctualityDetail(p(3, 3, 1))).toBe("puntualidad 100%");
     expect(formatPunctuality(0.925)).toBe("93%");
+  });
+  it("si el campo no viene (app vieja o caché) cae a los turnos hechos", () => {
+    expect(hasPunctuality(p(undefined, 2, 1))).toBe(false);
+    expect(hasPunctuality(p(undefined, 3, 1))).toBe(true);
+  });
+  it("hasRate sigue sirviendo para el pago a tiempo", () => {
+    expect(hasRate(0)).toBe(false);
+    expect(hasRate(3)).toBe(true);
   });
 });
 

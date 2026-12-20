@@ -54,6 +54,7 @@ class ApplicantResponse(BaseModel):
     created_at: datetime | None = None
     events_completed: int = 0
     punctuality_rate: float = 0.0
+    punctuality_samples: int = 0
     years_experience: int = 0
     badges: list[WorkerBadge] = []
     level: GamificationLevel = GamificationLevel.BRONCE

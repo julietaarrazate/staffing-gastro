@@ -58,6 +58,7 @@ def _to_entity(model: WorkerProfileModel) -> WorkerProfile:
         rating=model.rating,
         events_completed=model.events_completed,
         punctuality_rate=model.punctuality_rate,
+        punctuality_samples=model.punctuality_samples or 0,
         cancellations=model.cancellations,
         notice_window_started_at=model.notice_window_started_at,
         notice_cancellations_used=model.notice_cancellations_used,
@@ -163,26 +164,36 @@ class SqlAlchemyWorkerProfileRepository(WorkerProfileRepository):
         model = await self._session.get(WorkerProfileModel, profile_id)
         if model is None:
             return
-        # Promedio móvil simple: el nuevo rate pondera todos los eventos
-        # completados hasta ahora (incluido el actual). `events_completed`
-        # todavía no fue incrementado en este punto, así que representa la
-        # cantidad de eventos previos.
-        previous_events = model.events_completed
-        new_events = previous_events + 1
-        # `punctual=None`: el turno se completó pero no tiene hora pactada
-        # contra la cual medir la llegada (lo tomó ya empezado, U080). Suma
-        # como completado y deja la puntualidad como estaba.
+        model.events_completed = model.events_completed + 1
+        # `punctual=None`: el turno no cuenta para la puntualidad (sin llegada
+        # marcada, o lo tomó ya empezado, U080). Suma como completado y la
+        # puntualidad queda como estaba (ADR-0047).
         if punctual is not None:
-            model.punctuality_rate = (
-                model.punctuality_rate * previous_events + (1.0 if punctual else 0.0)
-            ) / new_events
-        elif previous_events == 0:
-            # Primer turno de la persona: sin esto quedaría en 0 % con un
-            # turno hecho, que sí es en contra. No registró llegadas tarde.
+            self._add_punctuality_sample(model, punctual)
+        elif not model.punctuality_samples:
+            # Ningún turno cuenta todavía: para ordenar candidatos vale como
+            # «sin llegadas tarde registradas» (1), no como 0. Las pantallas no
+            # muestran el porcentaje hasta tener 3 turnos que cuenten.
             model.punctuality_rate = 1.0
-        model.events_completed = new_events
         self._recompute_badges_and_level(model)
         await self._session.commit()
+
+    async def record_punctuality(self, profile_id: UUID, *, punctual: bool) -> None:
+        model = await self._session.get(WorkerProfileModel, profile_id)
+        if model is None:
+            return
+        self._add_punctuality_sample(model, punctual)
+        self._recompute_badges_and_level(model)
+        await self._session.commit()
+
+    @staticmethod
+    def _add_punctuality_sample(model: WorkerProfileModel, punctual: bool) -> None:
+        """Suma un turno que cuenta para la puntualidad (ADR-0047). La tasa es
+        la cuenta exacta de turnos a horario sobre los que cuentan, no un
+        promedio que se pisa: así se puede recalcular desde los turnos."""
+        model.punctuality_samples = (model.punctuality_samples or 0) + 1
+        model.punctuality_on_time = (model.punctuality_on_time or 0) + (1 if punctual else 0)
+        model.punctuality_rate = model.punctuality_on_time / model.punctuality_samples
 
     async def record_cancellation(self, profile_id: UUID) -> None:
         model = await self._session.get(WorkerProfileModel, profile_id)

@@ -135,7 +135,7 @@ export default function SubscriptionStatusCard({
     ? usoSinTopeText(turnos_usados_mes)
     : unlimited
       ? "Turnos ilimitados este mes"
-      : `${turnos_usados_mes} de ${plural(max_turnos_mes, "turno usado", "turnos usados")}`;
+      : `${turnos_usados_mes} de ${plural(max_turnos_mes, "turno completado", "turnos completados")} este mes`;
 
   const textoPagado = paidUntil
     ? inGrace
@@ -147,7 +147,7 @@ export default function SubscriptionStatusCard({
 
   if (enTarjetas) {
     // El uso: el número grande y, al lado en el texto, lo que cuenta («3
-    // turnos publicados este mes»). Sin número («Turnos ilimitados este mes»),
+    // turnos completados este mes»). Sin número («Turnos ilimitados este mes»),
     // la frase sola.
     const uso = /^(\d+) (.*)$/.exec(textoUso);
     const claseEstado = {

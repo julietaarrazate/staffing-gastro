@@ -584,6 +584,9 @@ async def test_la_puntualidad_que_ya_tenia_no_se_mueve(client: AsyncClient, sess
         model = await session.get(WorkerProfileModel, UUID(b_id))
         model.events_completed = 4
         model.punctuality_rate = 0.75
+        # ADR-0047: la tasa es la cuenta de turnos que cuentan (3 de 4).
+        model.punctuality_samples = 4
+        model.punctuality_on_time = 3
         await session.commit()
     shift_id, comercio, _a, _a_id = await _turno_confirmado_y_empezado(client, "punt")
     await client.post(f"/api/v1/shifts/{shift_id}/no-show", headers=comercio)
@@ -646,6 +649,9 @@ async def test_turno_comun_confirmado_tarde_se_mide_desde_el_inicio(
         model = await session.get(WorkerProfileModel, UUID(c_id))
         model.events_completed = 4
         model.punctuality_rate = 0.75
+        # ADR-0047: la tasa es la cuenta de turnos que cuentan (3 de 4).
+        model.punctuality_samples = 4
+        model.punctuality_on_time = 3
         await session.commit()
     await client.post(f"/api/v1/shifts/{shift_id}/check-in", headers=c, json=PALERMO)
     await client.post(f"/api/v1/shifts/{shift_id}/check-out", headers=c, json=PALERMO)

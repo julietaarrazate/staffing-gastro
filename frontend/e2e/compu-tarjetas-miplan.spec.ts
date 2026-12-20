@@ -65,7 +65,7 @@ for (const ancho of [1440, 1920]) {
     await expect(fila.first()).toContainText("Tu plan");
     await expect(fila.first()).toContainText("Activo");
     await expect(fila.last()).toContainText("Este mes");
-    await expect(fila.last()).toContainText("turnos publicados este mes");
+    await expect(fila.last()).toContainText("turnos completados este mes");
 
     // Fila 2: tres planes, la misma y y la misma altura, los botones al pie a la misma y.
     const planes = page.getByTestId("planes-grilla").locator(":scope > *");

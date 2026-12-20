@@ -5,7 +5,7 @@ Antes `SqlAlchemySubscriptionRepository.update` reescribía plan, estado,
 período, `paid_until`, `renews`, aviso y contador desde la copia leída: la
 pasada de vencimiento dejaba «vencida» a un comercio que pagó mientras
 corría, una baja se comía un mes pago (o el pago la baja) y dos
-publicaciones a la vez contaban una sola. Ahora el UPDATE es condicional y
+publicaciones a la vez contaban una sola (desde el ADR-0048, dos cierres). Ahora el UPDATE es condicional y
 cada caso de uso relee y vuelve a aplicar su regla si perdió. Las carreras
 se simulan con dos sesiones de base, cada una con su lectura.
 """
@@ -30,7 +30,8 @@ from app.modules.subscription.infrastructure.repositories import (
     SqlAlchemySubscriptionPaymentRepository,
     SqlAlchemySubscriptionRepository,
 )
-from tests.test_attendance import _employer_with_company, _shift_payload
+from tests._turno_completado import comercio, llevar_a_salida, publicar, trabajador
+from tests.test_attendance import _employer_with_company
 from tests.test_subscription_cobro import (  # noqa: F401 (fixture)
     _checkout,
     _employer,
@@ -129,31 +130,36 @@ async def test_dar_de_baja_mientras_entra_un_pago_no_pierde_ninguno_de_los_dos(
     assert await _paid_until(client, headers) > paid_until
 
 
-async def test_dos_publicaciones_a_la_vez_cuentan_las_dos(client: AsyncClient, monkeypatch):
-    headers = await _employer_with_company(client, "con08_pub@staffya.com")
+async def test_dos_cierres_a_la_vez_cuentan_los_dos(
+    client: AsyncClient, session_factory, monkeypatch
+):
+    """Desde el ADR-0048 el uso del plan suma turnos completados: dos cierres
+    del mismo comercio a la vez cuentan los dos."""
+    headers = await comercio(client, "con08_pub@staffya.com")
+    _, worker_id = await trabajador(client, "con08_pub_w@staffya.com")
     turnos = []
     for _ in range(2):
-        created = await client.post("/api/v1/shifts", headers=headers, json=_shift_payload())
-        assert created.status_code == 201, created.text
-        turnos.append(created.json()["id"])
+        shift_id = await publicar(client, headers)
+        await llevar_a_salida(session_factory, shift_id, worker_id)
+        turnos.append(shift_id)
 
-    original = SqlAlchemySubscriptionRepository.register_publication
-    otra_publicacion = True
+    original = SqlAlchemySubscriptionRepository.register_completed_shift
+    otro_cierre = True
 
-    async def register_publication(self, company_id, now):
-        nonlocal otra_publicacion
-        if otra_publicacion:
-            otra_publicacion = False
-            # La primera publicación ya leyó la suscripción; antes de que
-            # sume, se publica el otro turno del mismo comercio.
-            res = await client.post(f"/api/v1/shifts/{turnos[1]}/publish", headers=headers)
+    async def register_completed_shift(self, company_id, now):
+        nonlocal otro_cierre
+        if otro_cierre:
+            otro_cierre = False
+            # El primer cierre ya leyó la suscripción; antes de que sume, se
+            # cierra el otro turno del mismo comercio.
+            res = await client.post(f"/api/v1/shifts/{turnos[1]}/finish", headers=headers)
             assert res.status_code == 200, res.text
         return await original(self, company_id, now)
 
     monkeypatch.setattr(
-        SqlAlchemySubscriptionRepository, "register_publication", register_publication
+        SqlAlchemySubscriptionRepository, "register_completed_shift", register_completed_shift
     )
-    res = await client.post(f"/api/v1/shifts/{turnos[0]}/publish", headers=headers)
+    res = await client.post(f"/api/v1/shifts/{turnos[0]}/finish", headers=headers)
     assert res.status_code == 200, res.text
 
     assert (await _sub(client, headers))["turnos_usados_mes"] == 2
@@ -167,7 +173,7 @@ async def _company_with_subscription(client: AsyncClient, factory, email: str):
     return UUID(company_id)
 
 
-async def test_cinco_publicaciones_simultaneas_en_sesiones_reales_suman_cinco(tmp_path):
+async def test_cinco_cierres_simultaneos_en_sesiones_reales_suman_cinco(tmp_path):
     """Cinco sesiones con su propia conexión (SQLite en archivo) suman a la
     vez: con leer, sumar y guardar se perdía alguna; en la base no."""
     engine = create_async_engine(
@@ -180,20 +186,20 @@ async def test_cinco_publicaciones_simultaneas_en_sesiones_reales_suman_cinco(tm
     async with factory() as s:
         await SqlAlchemySubscriptionRepository(s).get_or_create(company_id)
 
-    async def publicar():
+    async def cerrar():
         async with factory() as s:
-            await SqlAlchemySubscriptionRepository(s).register_publication(
+            await SqlAlchemySubscriptionRepository(s).register_completed_shift(
                 company_id, datetime.now(UTC)
             )
 
-    await asyncio.gather(*(publicar() for _ in range(5)))
+    await asyncio.gather(*(cerrar() for _ in range(5)))
     async with factory() as s:
         sub = await SqlAlchemySubscriptionRepository(s).get_by_company_id(company_id)
     await engine.dispose()
     assert sub.turnos_usados_mes == 5
 
 
-async def test_la_publicacion_que_encuentra_la_ventana_vencida_abre_una_nueva(
+async def test_el_cierre_que_encuentra_la_ventana_vencida_abre_una_nueva(
     client: AsyncClient, session_factory
 ):
     company_id = await _company_with_subscription(client, session_factory, "con08_ventana@staffya.com")
@@ -212,8 +218,8 @@ async def test_la_publicacion_que_encuentra_la_ventana_vencida_abre_una_nueva(
 
     async with session_factory() as s:
         repo = SqlAlchemySubscriptionRepository(s)
-        await repo.register_publication(company_id, ahora)
-        await repo.register_publication(company_id, ahora)
+        await repo.register_completed_shift(company_id, ahora)
+        await repo.register_completed_shift(company_id, ahora)
         sub = await repo.get_by_company_id(company_id)
     assert sub.turnos_usados_mes == 2
     assert sub.period_end.replace(tzinfo=None) > ahora.replace(tzinfo=None)
@@ -231,11 +237,11 @@ async def test_una_lectura_vieja_no_se_guarda_y_change_subscription_relee(
         repo_a, repo_b = SqlAlchemySubscriptionRepository(a), SqlAlchemySubscriptionRepository(b)
         vieja = await repo_b.get_by_company_id(company_id)
         leida = await repo_a.get_by_company_id(company_id)
-        leida.register_publication()
+        leida.register_completed_shift()
         await repo_a.update(leida)
 
         # Guardar la copia vieja no pisa lo nuevo.
-        vieja.register_publication()
+        vieja.register_completed_shift()
         with pytest.raises(SubscriptionChangedError):
             await repo_b.update(vieja)
 
@@ -247,14 +253,14 @@ async def test_una_lectura_vieja_no_se_guarda_y_change_subscription_relee(
             return lecturas.pop() if lecturas else await repo_b.get_by_company_id(company_id)
 
         guardada = await change_subscription(
-            repo_b, load, lambda sub: sub.register_publication()
+            repo_b, load, lambda sub: sub.register_completed_shift()
         )
     assert guardada.turnos_usados_mes == 3
 
 
 async def _sumar_uno(repo: SqlAlchemySubscriptionRepository, company_id):
     sub = await repo.get_by_company_id(company_id)
-    sub.register_publication()
+    sub.register_completed_shift()
     return sub
 
 

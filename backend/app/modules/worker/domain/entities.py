@@ -69,6 +69,9 @@ class WorkerProfile:
     rating: float = 0.0
     events_completed: int = 0
     punctuality_rate: float = 0.0
+    # Cuántos turnos cuentan para la puntualidad (ADR-0047). El porcentaje se
+    # muestra recién con 3 o más; antes, «sin datos todavía».
+    punctuality_samples: int = 0
     cancellations: int = 0
     # Avisos con tiempo que no pesaron en el período en curso, y cuándo
     # empezó ese período (`worker/domain/avisos.py`).

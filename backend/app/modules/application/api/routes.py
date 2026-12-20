@@ -266,6 +266,7 @@ async def shift_applicants(
             created_at=applicant.created_at,
             events_completed=applicant.events_completed,
             punctuality_rate=applicant.punctuality_rate,
+            punctuality_samples=applicant.punctuality_samples,
             years_experience=applicant.years_experience,
             badges=list(applicant.badges),
             level=applicant.level,

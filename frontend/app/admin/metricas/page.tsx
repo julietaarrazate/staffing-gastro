@@ -396,7 +396,7 @@ export default function AdminMetricsPage() {
                 ))}
               </div>
             </div>
-            <StatCard span="admin-c3" label="Cerca del límite" value={sub.companies_at_plan_limit} />
+            <StatCard span="admin-c3" label="Al tope de turnos completados este mes" value={sub.companies_at_plan_limit} />
             <div data-testid="eligieron-plan" className="tarjeta-compu indicador-compu admin-c6">
               <p className="indicador-compu-numero">
                 {Object.values(sub.companies_with_chosen_plan ?? {}).reduce((a, b) => a + b, 0)}
@@ -569,7 +569,7 @@ export default function AdminMetricsPage() {
               <p className="mt-1 text-xs text-ink-soft">Hoy, sin comparación por período.</p>
             </div>
             <StatCard label="Comercios" value={subscriptionStats.total_companies} />
-            <StatCard label="Cerca del límite" value={subscriptionStats.companies_at_plan_limit} />
+            <StatCard label="Al tope de turnos completados este mes" value={subscriptionStats.companies_at_plan_limit} />
           </div>
           <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(360px,1fr))]">
             <div data-testid="eligieron-plan">

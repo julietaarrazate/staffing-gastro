@@ -16,6 +16,7 @@ from app.modules.subscription.infrastructure.fake_billing_gateway import (
     FakeBillingGateway,
 )
 from app.modules.subscription.infrastructure.models import SubscriptionModel
+from tests._turno_completado import completar, trabajador
 from tests._turno_empezado import empezar_turno
 from tests.conftest import (
     TEST_GUEST_PIN,
@@ -607,15 +608,18 @@ async def test_subscription_stats_reports_billing_enabled_when_gateway_is_active
 
 
 async def test_subscription_stats_detects_companies_at_plan_limit(client, session_factory):
-    """Plan inicial: tope 5 turnos/mes (`plans.py`). Publicar 5 alcanza el
-    tope aunque `subscriptions_enforced` esté OFF (el uso se registra
-    igual, ver `ShiftService._register_publication`)."""
+    """Plan inicial: tope 5 turnos/mes (`plans.py`). Completar 5 alcanza el
+    tope aunque `subscriptions_enforced` esté OFF (el uso se registra igual,
+    ver `ShiftService._register_plan_usage`, ADR-0048). Publicar no cuenta."""
     admin = await _make_admin(client, session_factory, "admin_sub3@test.com")
     at_limit_employer = await _employer_with_company(client, "emp_sub_limit@test.com")
     under_limit_employer = await _employer_with_company(client, "emp_sub_under@test.com")
+    _, worker_id = await trabajador(client, "w_sub_limit@test.com")
 
-    await _publish_n_shifts(client, at_limit_employer, 5)
-    await _publish_n_shifts(client, under_limit_employer, 1)
+    for _ in range(5):
+        await completar(client, session_factory, at_limit_employer, worker_id)
+    await completar(client, session_factory, under_limit_employer, worker_id)
+    await _publish_n_shifts(client, under_limit_employer, 5)
 
     stats = await client.get("/api/v1/admin/subscription-stats", headers=admin)
     body = stats.json()
@@ -625,14 +629,16 @@ async def test_subscription_stats_detects_companies_at_plan_limit(client, sessio
 async def test_subscription_stats_excludes_companies_with_expired_period(
     client, session_factory
 ):
-    """F3 (auditoría 2026-08-15): `turnos_usados_mes` se resetea recién en la
-    próxima publicación (`roll_period_if_expired`) — un comercio con el
+    """F3 (auditoría 2026-08-15): `turnos_usados_mes` se resetea recién en el
+    próximo turno que se cuenta (`roll_period_if_expired`) — un comercio con el
     período ya vencido no debe seguir contando como "cerca del límite" aunque
     su contador todavía no se haya reseteado."""
     admin = await _make_admin(client, session_factory, "admin_sub4@test.com")
     expired_employer = await _employer_with_company(client, "emp_sub_expired@test.com")
+    _, worker_id = await trabajador(client, "w_sub_expired@test.com")
 
-    await _publish_n_shifts(client, expired_employer, 5)
+    for _ in range(5):
+        await completar(client, session_factory, expired_employer, worker_id)
 
     async with session_factory() as session:
         stmt = select(SubscriptionModel)

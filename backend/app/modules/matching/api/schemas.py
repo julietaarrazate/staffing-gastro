@@ -20,6 +20,7 @@ class CandidateMatchResponse(BaseModel):
     distance_km: float | None
     events_completed: int
     punctuality_rate: float
+    punctuality_samples: int = 0
     years_experience: int
     badges: list[WorkerBadge] = []
     level: GamificationLevel = GamificationLevel.BRONCE

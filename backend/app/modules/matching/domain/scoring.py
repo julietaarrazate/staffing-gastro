@@ -176,6 +176,7 @@ def rank_candidates(
                 distance_km=breakdown.distance_km,
                 events_completed=candidate.events_completed,
                 punctuality_rate=candidate.punctuality_rate,
+                punctuality_samples=candidate.punctuality_samples,
                 years_experience=candidate.years_experience,
                 badges=candidate.badges,
                 level=candidate.level,
