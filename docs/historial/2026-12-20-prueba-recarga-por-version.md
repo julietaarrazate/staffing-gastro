@@ -1,4 +1,4 @@
-# La prueba «recarga por versión» deja de ser intermitente y la app no pierde chequeos
+# La prueba «recarga por versión» deja de ser intermitente y la app no pierde chequeos (#927)
 
 **Pedido:** Julieta, 2026-12-20. Motivo: una prueba intermitente puede poner en rojo la CI de cualquier PR.
 
