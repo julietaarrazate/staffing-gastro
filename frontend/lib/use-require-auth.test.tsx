@@ -92,6 +92,13 @@ describe("useRequireAuth: guarda por rol (U098)", () => {
     expect(result.current.allowed).toBe(true);
   });
 
+  it("con `desvio` manda al rol no permitido a esa ruta y no a su home", () => {
+    auth = { ...CON_SESION, user: { id: "u", role: "employer" } };
+    const { result } = renderHook(() => useRequireAuth({ roles: ["worker"], desvio: { employer: "/search" } }));
+    expect(replace).toHaveBeenCalledWith("/search");
+    expect(result.current.token).toBeNull();
+  });
+
   it("con un rol no permitido manda a la home de su rol y no entrega el token", () => {
     auth = { ...CON_SESION, user: { id: "u", role: "worker" } };
     const { result } = renderHook(() => useRequireAuth({ roles: ["employer"] }));

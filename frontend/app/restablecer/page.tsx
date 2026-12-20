@@ -3,7 +3,8 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
+import { getErrorMessage } from "@/lib/errors";
 import { loginHref } from "@/lib/safe-next";
 import { useEsperaServidorOcupado } from "@/lib/use-espera-servidor-ocupado";
 import { Button, TextField } from "@/components/ui";
@@ -47,7 +48,7 @@ function RestablecerForm() {
       router.push(loginHref({ aviso: "clave-actualizada" }));
     } catch (err) {
       esperar(err);
-      setError(err instanceof ApiError ? err.message : "No se pudo restablecer la contraseña");
+      setError(getErrorMessage(err, "No se pudo restablecer la contraseña"));
     } finally {
       setSubmitting(false);
     }

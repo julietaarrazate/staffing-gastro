@@ -48,7 +48,7 @@ export default function PedidoTarjeta({
     quantity > 1 ? `${quantity} personas` : null,
     tips ? "+ propinas" : null,
     meal ? "Comida" : null,
-    dressCode ? `Dress code: ${dressCode}` : null,
+    dressCode ? `Vestimenta: ${dressCode}` : null,
   ].filter((x): x is string => Boolean(x));
 
   return (

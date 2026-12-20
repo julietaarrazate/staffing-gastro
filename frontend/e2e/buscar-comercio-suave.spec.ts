@@ -262,3 +262,10 @@ test("en la compu la lista de personas va en una tarjeta a la izquierda y el map
   expect(Math.abs(a.x - b.x)).toBeLessThan(2);
   expect(b.y).toBeGreaterThan(a.y + a.height - 1);
 });
+
+test("el comercio que entra a /buscar (turnos del trabajador) va a su búsqueda de personas", async ({ page }) => {
+  await buscar(page, "light");
+  await page.goto("/buscar");
+  await expect(page).toHaveURL(/\/search$/);
+  await expect(page.getByText("Postularme")).toHaveCount(0);
+});
