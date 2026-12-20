@@ -45,10 +45,16 @@ export default function ActualizadorVersion() {
   useEffect(() => {
     if (!VERSION_LOCAL) return;
     let chequeando = false;
+    /** Hubo un pedido mientras había otro en curso: no se descarta, se repite
+     * al terminar (con `recargarYa` si alguno de los descartados lo pedía). */
+    let repetir: { recargarYa: boolean } | null = null;
     let ocultaDesde: number | null = null;
 
     async function chequear(recargarYa: boolean) {
-      if (chequeando) return;
+      if (chequeando) {
+        repetir = { recargarYa: recargarYa || (repetir?.recargarYa ?? false) };
+        return;
+      }
       chequeando = true;
       try {
         const remota = await pedirVersionRemota();
@@ -59,6 +65,9 @@ export default function ActualizadorVersion() {
         else pendiente.current = remota;
       } finally {
         chequeando = false;
+        const otra = repetir;
+        repetir = null;
+        if (otra) void chequear(otra.recargarYa);
       }
     }
 
