@@ -84,7 +84,7 @@ function SupportContent() {
         setTickets(data);
         setError(null);
       })
-      .catch((err) => setError(getErrorMessage(err, "No se pudieron cargar tus tickets")))
+      .catch((err) => setError(getErrorMessage(err, "No se pudieron cargar tus consultas")))
       .finally(() => setLoading(false));
   }, [token]);
 
@@ -167,7 +167,7 @@ function SupportContent() {
       resetForm();
       router.push(`/support/${ticket.id}`);
     } catch (err) {
-      toast(getErrorMessage(err, "No se pudo abrir el ticket"), "error");
+      toast(getErrorMessage(err, "No se pudo mandar la consulta"), "error");
     } finally {
       setSubmitting(false);
     }
@@ -217,9 +217,9 @@ function SupportContent() {
         <div className="tarjeta-compu">
           <EmptyState
             icon={<MessageIcon size={28} />}
-            title="Todavía no abriste ningún ticket"
+            title="Todavía no hiciste ninguna consulta"
             subtitle="Si tenés un problema con la app, contanos acá y te respondemos."
-            primaryAction={{ label: "Abrir un ticket", onClick: () => setShowNew(true) }}
+            primaryAction={{ label: "Hacer una consulta", onClick: () => setShowNew(true) }}
           />
         </div>
       )}
@@ -247,7 +247,7 @@ function SupportContent() {
         </div>
       )}
 
-      <Modal open={showNew} onClose={() => setShowNew(false)} title="Nuevo ticket de soporte">
+      <Modal open={showNew} onClose={() => setShowNew(false)} title="Nueva consulta a soporte">
         <form onSubmit={submitTicket} className="mt-4 flex flex-col gap-4">
           <label className="flex flex-col gap-1.5">
             <span className="text-sm font-semibold text-ink/70">Categoría</span>

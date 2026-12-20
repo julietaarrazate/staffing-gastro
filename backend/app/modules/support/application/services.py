@@ -173,10 +173,10 @@ class SupportService:
         return ticket
 
     async def _notify_reply(self, ticket: SupportTicket, *, reopened: bool = False) -> None:
-        message = f'Hay una respuesta nueva en tu ticket "{ticket.subject}".'
+        message = f'Hay una respuesta nueva en tu consulta "{ticket.subject}".'
         if reopened:
             message = (
-                f'Reabrimos tu ticket "{ticket.subject}" y hay una respuesta nueva. '
+                f'Reabrimos tu consulta "{ticket.subject}" y hay una respuesta nueva. '
                 "Podés contestar."
             )
         await self._notifications.add(

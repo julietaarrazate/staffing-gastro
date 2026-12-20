@@ -586,7 +586,7 @@
           "features": [
             "Turnos completados ilimitados",
             "Soporte prioritario",
-            "Destacado en el feed"
+            "Destacado en la lista de turnos"
           ],
           "max_turnos_mes": null,
           "name": "Pro",

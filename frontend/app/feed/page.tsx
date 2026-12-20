@@ -448,7 +448,7 @@ function WorkerFeedPanel() {
       }
     } catch (err) {
       if (!silent && mine === latestLoad.current) {
-        setError(err instanceof ApiError ? err.message : "No se pudo cargar el feed");
+        setError(err instanceof ApiError ? err.message : "No se pudieron cargar los turnos");
       }
     } finally {
       if (mine === latestLoad.current) setLoading(false);

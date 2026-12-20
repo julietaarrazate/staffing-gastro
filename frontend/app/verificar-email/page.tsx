@@ -91,7 +91,7 @@ function VerificarEmailContent() {
       )}
 
       {status === "no-token" && (
-        <p className="text-sm text-danger-text">El enlace es inválido o le falta el token.</p>
+        <p className="text-sm text-danger-text">El enlace no sirve: está incompleto o mal copiado.</p>
       )}
 
       {status === "error" && (

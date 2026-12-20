@@ -132,11 +132,11 @@ test("Soporte: la vuelta lleva a Ajustes, y con tickets el único tomate es «Nu
   expect(await ambares(page)).toEqual(["Nuevo"]);
 });
 
-test("Soporte vacío: un solo tomate, «Abrir un ticket», sin «Nuevo»", async ({ page }) => {
+test("Soporte vacío: un solo tomate, «Hacer una consulta», sin «Nuevo»", async ({ page }) => {
   await abrir(page, "/support", { tickets: [] });
-  await expect(hoja(page).getByText("Todavía no abriste ningún ticket")).toBeVisible();
+  await expect(hoja(page).getByText("Todavía no hiciste ninguna consulta")).toBeVisible();
   await expect(page.getByRole("button", { name: "Nuevo" })).toHaveCount(0);
-  expect(await ambares(page)).toEqual(["Abrir un ticket"]);
+  expect(await ambares(page)).toEqual(["Hacer una consulta"]);
 });
 
 for (const tema of ["light", "dark"] as const) {
@@ -158,7 +158,7 @@ for (const tema of ["light", "dark"] as const) {
 
 test("el admin entra al mismo ticket y su vuelta lleva a la lista de Administración", async ({ page }) => {
   await abrir(page, "/support/t1", { rol: "admin" });
-  await expect(cielo(page).getByRole("link", { name: "Volver a los tickets" })).toHaveAttribute("href", "/admin/support");
+  await expect(cielo(page).getByRole("link", { name: "Volver a las consultas" })).toHaveAttribute("href", "/admin/support");
 });
 
 // Escritorio, renglón 8. ADR-0032 (2026-11-30): la grilla con el cielo de borde

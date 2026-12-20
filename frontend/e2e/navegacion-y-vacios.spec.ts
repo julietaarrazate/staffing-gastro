@@ -86,7 +86,7 @@ test.describe("estados vacíos que no se contradicen", () => {
 
     await page.goto("/support");
 
-    await expect(page.getByRole("button", { name: "Abrir un ticket" })).toBeVisible({
+    await expect(page.getByRole("button", { name: "Hacer una consulta" })).toBeVisible({
       timeout: 15_000,
     });
     // El "+ Nuevo" del encabezado sobra mientras el estado vacío ya ofrece la

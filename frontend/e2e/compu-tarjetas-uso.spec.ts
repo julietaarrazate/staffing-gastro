@@ -262,27 +262,27 @@ for (const ancho of [1024, 1440, 1920]) {
     await sinScrollLateral(page);
   });
 
-  test(`a ${ancho}: Soporte sin tickets conserva su único «Abrir un ticket» (no suma «Nuevo»)`, async ({ page }) => {
+  test(`a ${ancho}: Soporte sin tickets conserva su único «Hacer una consulta» (no suma «Nuevo»)`, async ({ page }) => {
     await abrir(page, ancho, "worker", "/support", { tickets: [] });
-    await expect(page.getByText("Todavía no abriste ningún ticket")).toBeVisible();
+    await expect(page.getByText("Todavía no hiciste ninguna consulta")).toBeVisible();
     await expect(page.getByRole("button", { name: "Nuevo" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Abrir un ticket" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Hacer una consulta" })).toBeVisible();
     expect(await ambarEnElContenido(page)).toBe(1);
     await sinScrollLateral(page);
   });
 
-  test(`a ${ancho}: un ticket con la conversación (8) y «Datos del ticket» (4) parejas, «Cerrar ticket» en la tarjeta de datos`, async ({ page }) => {
+  test(`a ${ancho}: un ticket con la conversación (8) y «Datos de la consulta» (4) parejas, «Cerrar consulta» en la tarjeta de datos`, async ({ page }) => {
     await abrir(page, ancho, "worker", "/support/t1");
     await expect(page.getByText("Probá con una foto.")).toBeVisible();
     const conv = (await page.locator(".soporte-conversacion-compu").boundingBox())!;
-    const datos = page.getByRole("complementary", { name: "Datos del ticket" });
+    const datos = page.getByRole("complementary", { name: "Datos de la consulta" });
     const d = (await datos.boundingBox())!;
     parejas(conv, d);
     await encabezadoYBordes(page, ancho, "No puedo subir mi CV", d);
     expect(Math.abs((conv.width + 20) / (d.width + 20) - 2)).toBeLessThan(0.05);
-    await expect(datos.getByRole("heading", { name: "Datos del ticket" })).toBeVisible();
-    // «Cerrar ticket» pasó a la tarjeta de datos, al pie, y no está junto a «Enviar».
-    const cerrar = page.getByRole("button", { name: "Cerrar ticket" });
+    await expect(datos.getByRole("heading", { name: "Datos de la consulta" })).toBeVisible();
+    // «Cerrar consulta» pasó a la tarjeta de datos, al pie, y no está junto a «Enviar».
+    const cerrar = page.getByRole("button", { name: "Cerrar consulta" });
     await expect(cerrar).toHaveCount(1);
     const c = (await cerrar.boundingBox())!;
     expect(c.x).toBeGreaterThanOrEqual(d.x);
@@ -290,9 +290,9 @@ for (const ancho of [1024, 1440, 1920]) {
     expect(Math.abs(c.y + c.height - (d.y + d.height - 22))).toBeLessThanOrEqual(2);
     // Misma confirmación que hoy.
     await cerrar.click();
-    await expect(page.getByRole("heading", { name: "¿Cerrar este ticket?" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "¿Cerrar esta consulta?" })).toBeVisible();
     await page.getByRole("button", { name: "Volver" }).click();
-    await expect(page.getByRole("heading", { name: "¿Cerrar este ticket?" })).toBeHidden();
+    await expect(page.getByRole("heading", { name: "¿Cerrar esta consulta?" })).toBeHidden();
     // «Enviar» apagado; con texto, el único ámbar.
     expect(await ambarEnElContenido(page)).toBe(0);
     await page.getByPlaceholder("Escribí tu respuesta...").fill("Gracias");
@@ -300,11 +300,11 @@ for (const ancho of [1024, 1440, 1920]) {
     await sinScrollLateral(page);
   });
 
-  test(`a ${ancho}: un ticket cerrado no tiene «Cerrar ticket»`, async ({ page }) => {
+  test(`a ${ancho}: un ticket cerrado no tiene «Cerrar consulta»`, async ({ page }) => {
     await abrir(page, ancho, "worker", "/support/t1", { cerrado: true });
-    await expect(page.getByText("Este ticket está cerrado. Si necesitás algo más, abrí uno nuevo.")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Cerrar ticket" })).toHaveCount(0);
-    await expect(page.getByRole("complementary", { name: "Datos del ticket" })).toBeVisible();
+    await expect(page.getByText("Esta consulta está cerrada. Si necesitás algo más, hacé una nueva.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Cerrar consulta" })).toHaveCount(0);
+    await expect(page.getByRole("complementary", { name: "Datos de la consulta" })).toBeVisible();
     await sinScrollLateral(page);
   });
 }
@@ -326,16 +326,16 @@ test.describe("a 390 sigue como hoy", () => {
     await sinScrollLateral(page);
   });
 
-  test("Soporte: «Nuevo» arriba de la lista y «Cerrar ticket» junto a «Enviar»", async ({ page }) => {
+  test("Soporte: «Nuevo» arriba de la lista y «Cerrar consulta» junto a «Enviar»", async ({ page }) => {
     await abrir(page, 390, "worker", "/support", {}, 844);
     await expect(page.getByRole("button", { name: "Nuevo" })).toBeVisible();
     await expect(page.locator(".cola-compu")).toBeHidden();
     await page.goto("/support/t1");
     await expect(page.getByText("Probá con una foto.")).toBeVisible();
-    const cerrar = page.getByRole("button", { name: "Cerrar ticket" });
+    const cerrar = page.getByRole("button", { name: "Cerrar consulta" });
     const enviar = page.getByRole("button", { name: "Enviar" });
     expect(Math.abs((await cerrar.boundingBox())!.y - (await enviar.boundingBox())!.y)).toBeLessThanOrEqual(2);
-    await expect(page.getByRole("heading", { name: "Datos del ticket" })).toBeHidden();
+    await expect(page.getByRole("heading", { name: "Datos de la consulta" })).toBeHidden();
     await sinScrollLateral(page);
   });
 

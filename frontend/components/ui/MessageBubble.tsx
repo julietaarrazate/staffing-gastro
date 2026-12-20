@@ -25,7 +25,7 @@ export default function MessageBubble({
   children,
 }: {
   mine: boolean;
-  /** Rótulo arriba del texto ("Vos", "Soporte"). En el chat no hace falta:
+  /** Rótulo arriba del texto ("Vos", "Equipo de Oído"). En el chat no hace falta:
    *  son dos personas y el encabezado ya dice quién es la otra. */
   author?: string;
   /** Hora, confirmación de lectura: va abajo a la derecha, en chico. */
