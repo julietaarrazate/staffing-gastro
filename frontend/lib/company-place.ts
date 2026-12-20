@@ -46,9 +46,13 @@ export function useCompanyPlace(token: string | null): {
   loaded: boolean;
   /** true si el pedido falló: «no sé dónde está el local», distinto de «no tiene». */
   error: boolean;
+  /** La dirección escrita del local cuando no tiene coordenadas («no la pudimos
+   *  ubicar»), para no decirle que no la cargó. `null` si no hay dirección. */
+  direccionSinUbicar: string | null;
   retry: () => void;
 } {
   const [place, setPlace] = useState<CompanyPlace | null>(null);
+  const [direccionSinUbicar, setDireccionSinUbicar] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -61,7 +65,10 @@ export function useCompanyPlace(token: string | null): {
     api
       .get<CompanyProfile>("/companies/me/profile", token)
       .then((company) => {
-        if (!cancelled) setPlace(companyPlaceFromProfile(company));
+        if (cancelled) return;
+        const lugar = companyPlaceFromProfile(company);
+        setPlace(lugar);
+        setDireccionSinUbicar(lugar ? null : company.address?.trim() || null);
       })
       .catch(() => {
         if (!cancelled) setError(true);
@@ -74,5 +81,5 @@ export function useCompanyPlace(token: string | null): {
     };
   }, [token, attempt]);
 
-  return { place, loaded, error, retry: () => setAttempt((n) => n + 1) };
+  return { place, loaded, error, direccionSinUbicar, retry: () => setAttempt((n) => n + 1) };
 }

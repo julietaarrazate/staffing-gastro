@@ -44,7 +44,7 @@ from app.core.gemini_horarios import (
     pistas_desde,
     resolver_horario,
 )
-from app.core.gemini_texto import aplicar_lo_dicho
+from app.core.gemini_texto import aplicar_lo_dicho, leer_lo_dicho
 from app.core.tz import _DIAS, now_art
 from app.modules.worker.domain.value_objects import WorkerSkill
 
@@ -1208,6 +1208,7 @@ async def interpret_assistant_query(
         *del_historial,
     ]
 
+    pago_dicho = leer_lo_dicho(text).habla_de_plata or "pago" in (data.get("del_historial") or [])
     event_positions: list[AssistantEventRole] = []
     for role in data.get("event_positions") or []:
         if not isinstance(role, dict):
@@ -1244,7 +1245,10 @@ async def interpret_assistant_query(
         else:
             propio = horario
             role_notes = list(assumptions)
-        role_pay = _monto(role.get("pay_amount")) or pay_amount
+        # El pago compartido pasa a cada rol sólo si el texto habla de plata o
+        # sale del historial: si no, no se multiplica entre roles algo que el
+        # pedido no dijo (el del evento queda, para confirmarlo en el chequeo).
+        role_pay = _monto(role.get("pay_amount")) or (pay_amount if pago_dicho else None)
         event_positions.append(
             AssistantEventRole(
                 position=role_position,

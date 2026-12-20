@@ -161,6 +161,16 @@ test("el local sin dirección lo dice y pide la zona; con dirección la usa", as
   await expect(page.getByTestId("pre-chequeo-faltan").getByRole("listitem")).toContainText(["La zona"]);
 });
 
+test("el local con dirección pero sin ubicar lo dice así, no como dirección faltante", async ({ page }) => {
+  await comercio(page, { ...SIN_DIRECCION, address: "Gorriti 5000", city: "Palermo" });
+  await pedir(page, A_MEDIAS);
+  await expect(chequeo(page)).toBeVisible();
+  const aviso = page.getByTestId("local-sin-direccion");
+  await expect(aviso).toContainText("No pudimos ubicar la dirección de tu local (Gorriti 5000)");
+  await expect(aviso).not.toContainText("no tiene la dirección cargada");
+  await expect(aviso.getByRole("link", { name: "revisala en tu perfil" })).toHaveAttribute("href", "/profile/edit");
+});
+
 for (const tema of ["light", "dark"] as const) {
   test(`capturas del chequeo completo y del local sin dirección (${tema})`, async ({ page }) => {
     test.skip(!CAPTURAS, "sólo cuando se piden capturas (ASIS_CAPTURAS)");

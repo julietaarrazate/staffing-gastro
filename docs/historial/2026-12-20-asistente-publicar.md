@@ -4,12 +4,13 @@
 
 **Qué cambió:**
 
-- *El pedido se lee también en código.* `backend/app/core/gemini_texto.py` (nuevo) lee del texto el día («hoy», «mañana», un día de la semana), la hora («8 de la noche», «a las 22», «de 20 a 2», «hasta las 2»), la duración («son 6 horas») y el monto («$70,000», «45.000», «45 mil», «70 lucas»). `aplicar_lo_dicho` pone eso por encima de la respuesta del modelo en «Describí el turno» y en el asistente (turno y evento). El fin lo calcula `resolver_horario` desde el inicio ya resuelto. Si el texto no habla de plata y el modelo no dijo que el pago sale del historial, el pago queda vacío.
+- *El pedido se lee también en código.* `backend/app/core/gemini_texto.py` (nuevo) lee del texto el día («hoy», «mañana», un día de la semana), la hora («8 de la noche», «8 y media», «9 menos cuarto», «a las 22», «de 20 a 2», «hasta las 2»; «12 de la noche» y «1 de la madrugada» son la madrugada siguiente), la duración («son 6 horas») y el monto («$70,000», «45.000», «45 mil», «70 lucas», «pago 8000», «ofrezco 4500», «a 6000»). `aplicar_lo_dicho` lo aplica en «Describí el turno» y en el asistente (turno y evento). El fin lo calcula `resolver_horario` desde el inicio ya resuelto.
+- *Criterio (revisión del coordinador):* el código completa lo que el modelo dejó vacío y corrige sólo cuando lo leído es inequívoco. Ante la duda no lee nada: «8 y pico», «turno mañana» (¿de mañana o a la mañana?), un número sin «$», sin separador de miles ni palabra de plata (CUIT, legajo, teléfono), montos de más de $10.000.000. Nunca borra un dato del modelo por no encontrarlo en el texto: lo confirma el chequeo. «esta/a la/por la/en la mañana» aclaran la hora, no son el día «mañana». En un evento, el pago compartido pasa a cada rol sólo si el texto habla de plata o sale del historial.
 - *El fin desde la duración ya no depende del modelo.* `gemini_horarios.resolver_horario` calcula el fin con la duración también cuando el modelo no puso fin y no declaró `fin_calculado`. Así venía el caso real.
 - *Chequeo previo.* El Día y el Desde se muestran apenas hay inicio, aunque falte el fin (antes se ocultaban si el horario no cerraba). El recuadro «Falta completar» sale de los mismos renglones (`faltanDe`, nuevo campo `falta` de `RenglonChequeo`), en «Publicar turno» y en «Publicar para un evento».
 - *«Editar».* «Volver al chequeo» anda aunque el paso quede a medias: todo lo cargado se conserva y el chequeo dice qué falta. La flecha de volver de un paso abierto desde «Editar» vuelve al chequeo, no al paso anterior; antes, de «Cuándo» llevaba al primer paso («vuelve al inicio»).
-- *Local sin dirección.* El paso «¿Dónde es?» dice «Tu local no tiene la dirección cargada: elegí la zona o cargala en tu perfil», con enlace a `/profile/edit`. Con dirección (y coordenadas) se usa la del local, como ya pasaba.
-- Pruebas: `backend/tests/test_asistente_lo_dicho.py` (caso exacto y variantes), `frontend/components/PreChequeoAsistente.test.tsx`, `frontend/e2e/asistente-editar-conserva.spec.ts`. En `test_asistente_interprete.py` se ajustaron dos casos: ahora el día que no se dijo se anota, y un evento sin monto en el texto ya no se queda con el pago que inventó el modelo.
+- *Local sin dirección.* El paso «¿Dónde es?» dice «Tu local no tiene la dirección cargada: elegí la zona o cargala en tu perfil», con enlace a `/profile/edit`. Si tiene la dirección escrita pero sin coordenadas: «No pudimos ubicar la dirección de tu local (…): elegí la zona o revisala en tu perfil» (`useCompanyPlace` devuelve `direccionSinUbicar`). Con dirección y coordenadas se usa la del local, como ya pasaba.
+- Pruebas: `backend/tests/test_asistente_lo_dicho.py` (caso exacto y variantes), `frontend/components/PreChequeoAsistente.test.tsx`, `frontend/e2e/asistente-editar-conserva.spec.ts`. En `test_asistente_interprete.py` se ajustaron dos casos: ahora el día que no se dijo se anota, y el texto de un evento con pago compartido nombra el monto (si no, el pago ya no se copia a los roles).
 
 **Por qué así:**
 
@@ -18,5 +19,4 @@
 
 **Queda abierto:**
 
-- Un local con dirección escrita pero sin coordenadas sigue pidiendo la zona: `useCompanyPlace` necesita las coordenadas para avisar a gente cerca. El aviso nuevo lo cubre, pero no usa la dirección escrita.
-- `tests/test_freno_terminos_excepciones.py` arma sus parámetros con un uuid al azar, así que `pytest -n auto` no lo puede repartir entre procesos («Different tests were collected»). Ya estaba así; corre bien solo.
+- Un local con dirección escrita pero sin coordenadas sigue pidiendo la zona: `useCompanyPlace` necesita las coordenadas para avisar a gente cerca. El aviso lo dice, pero no ubica la dirección escrita.

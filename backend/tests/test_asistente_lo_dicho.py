@@ -173,13 +173,108 @@ def test_la_hora_clara_del_texto_manda_sobre_la_del_modelo():
     assert (start, end) == ("2026-12-20T20:00:00-03:00", "2026-12-21T02:00:00-03:00")
 
 
-def test_sin_monto_en_el_texto_el_pago_del_modelo_se_descarta_salvo_historial():
-    _s, _e, pay, _n = _resuelto("mozo hoy a las 22 por 5 horas", pay_amount=45000)
-    assert pay is None
-    _s, _e, pay, _n = _resuelto(
-        "mozo hoy a las 22 por 5 horas", pay_amount=45000, del_historial=["pago"]
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "mozo pagan 8000 hoy a las 20",
+        "mozo hoy a las 22 por 5 horas",
+        "mozo hoy a las 22, ofrezco cuatro mil quinientos",
+    ],
+)
+def test_nunca_borra_el_pago_del_modelo(texto):
+    """Si el texto no trae un monto que se lea sin dudas, queda el del modelo."""
+    _s, _e, pay, _n = _resuelto(texto, pay_amount=8000)
+    assert pay == 8000
+
+
+@pytest.mark.parametrize(
+    ("texto", "monto"),
+    [
+        ("mozo pagan 8000 hoy a las 20", 8000),
+        ("ofrezco 4500", 4500),
+        ("abono 6000 por el turno", 6000),
+        ("sueldo 50000", 50000),
+        ("un mozo a 6000", 6000),
+        # Sin «$», separador ni palabra de plata no es plata (CUIT, legajo, teléfono).
+        ("cuit 20123456789", None),
+        ("legajo 45678", None),
+        ("llamame al 1145678901", None),
+        # Tope razonable.
+        ("pago $50.000.000", None),
+    ],
+)
+def test_palabras_de_plata(texto, monto):
+    assert leer_lo_dicho(texto).monto == monto
+
+
+@pytest.mark.parametrize(
+    ("texto", "modelo", "inicio"),
+    [
+        (
+            "mozo hoy a las 8 y media de la noche",
+            "2026-12-20T20:30:00-03:00",
+            "2026-12-20T20:30:00-03:00",
+        ),
+        ("mozo hoy a las 8 y media de la noche", None, "2026-12-20T20:30:00-03:00"),
+        ("mozo hoy a las 8 y cuarto de la noche", None, "2026-12-20T20:15:00-03:00"),
+        ("mozo hoy a las 9 menos cuarto de la noche", None, "2026-12-20T20:45:00-03:00"),
+        ("mozo hoy a las 20:30", None, "2026-12-20T20:30:00-03:00"),
+        ("mozo hoy a las 8 y 10 de la noche", None, "2026-12-20T20:10:00-03:00"),
+        ("mozo hoy a las 8.30 de la noche", None, "2026-12-20T20:30:00-03:00"),
+        # Un sufijo que no se entiende: no se pisa lo del modelo.
+        ("mozo hoy a las 8 y pico", "2026-12-20T20:10:00-03:00", "2026-12-20T20:10:00-03:00"),
+    ],
+)
+def test_minutos(texto, modelo, inicio):
+    start, _e, _p, _n = _resuelto(texto, start_at=modelo)
+    assert start == inicio
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "barista esta mañana a las 9",
+        "barista turno mañana a las 9",
+        "mozo a la mañana a las 9",
+        "mozo por la mañana a las 9",
+        "mozo en la mañana a las 9",
+    ],
+)
+def test_la_manana_como_parte_del_dia_no_es_el_dia_manana(texto):
+    assert leer_lo_dicho(texto).dia in (None, "fecha")
+
+
+def test_turno_manana_dudoso_deja_el_dia_del_modelo():
+    start, _e, _p, _n = _resuelto(
+        "barista turno mañana a las 9 de la mañana", start_at="2026-12-21T09:00:00-03:00"
     )
-    assert pay == 45000
+    assert start == "2026-12-21T09:00:00-03:00"
+
+
+def test_manana_a_la_manana():
+    start, _e, _p, _n = _resuelto("mozo mañana a la mañana a las 10")
+    assert start == "2026-12-21T10:00:00-03:00"
+
+
+@pytest.mark.parametrize(
+    ("texto", "inicio", "fin"),
+    [
+        (
+            "mozo hoy a las 12 de la noche por 6 horas",
+            "2026-12-21T00:00:00-03:00",
+            "2026-12-21T06:00:00-03:00",
+        ),
+        (
+            "mozo hoy a la 1 de la madrugada por 5 horas",
+            "2026-12-21T01:00:00-03:00",
+            "2026-12-21T06:00:00-03:00",
+        ),
+    ],
+)
+def test_la_madrugada_es_del_dia_siguiente(texto, inicio, fin):
+    start, end, _p, notas = _resuelto(texto)
+    assert (start, end) == (inicio, fin)
+    assert not any("ya pasó" in n for n in notas)
 
 
 def test_sin_horario_en_el_texto_no_se_inventa():
@@ -202,6 +297,7 @@ def test_dos_montos_distintos_no_se_elige_ninguno():
     ("texto", "monto"),
     [
         ("pago $70,000", 70000),
+        ("pago 70.000", 70000),
         ("pago $45.000", 45000),
         ("45 mil", 45000),
         ("70 lucas", 70000),
@@ -214,3 +310,39 @@ def test_dos_montos_distintos_no_se_elige_ninguno():
 )
 def test_montos(texto, monto):
     assert leer_lo_dicho(texto).monto == monto
+
+
+@pytest.mark.asyncio
+async def test_evento_no_reparte_entre_roles_un_pago_que_el_texto_no_dijo(configured_gemini, reloj):
+    _FakeAsyncClient.next_gemini_text = _assistant_json(
+        intent="crear_evento",
+        event_positions=[
+            {"position": "mozo", "quantity": 2},
+            {"position": "bartender", "quantity": 1},
+        ],
+        start_at="2026-12-26T20:00:00-03:00",
+        end_at="2026-12-27T02:00:00-03:00",
+        pay_amount=40000,
+    )
+    result = await interpret_assistant_query("el sábado 2 mozos y un bartender de 20 a 2")
+    # El del evento queda (lo confirma el chequeo); a los roles no se copia.
+    assert result.pay_amount == 40000
+    assert [rol.pay_amount for rol in result.event_positions] == [None, None]
+
+
+@pytest.mark.asyncio
+async def test_evento_con_pago_dicho_lo_reparte(configured_gemini, reloj):
+    _FakeAsyncClient.next_gemini_text = _assistant_json(
+        intent="crear_evento",
+        event_positions=[
+            {"position": "mozo", "quantity": 2},
+            {"position": "bartender", "quantity": 1},
+        ],
+        start_at="2026-12-26T20:00:00-03:00",
+        end_at="2026-12-27T02:00:00-03:00",
+        pay_amount=40000,
+    )
+    result = await interpret_assistant_query(
+        "el sábado 2 mozos y un bartender de 20 a 2, 40 lucas cada uno"
+    )
+    assert [rol.pay_amount for rol in result.event_positions] == [40000, 40000]

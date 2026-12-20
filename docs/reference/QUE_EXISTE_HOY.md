@@ -177,13 +177,16 @@ listados más abajo.
   `backend/scripts/eval_asistente.py` (a mano, gasta cupo).
 - **Lo que el pedido dice con todas las letras queda cargado** (2026-12-20):
   el día («hoy», «mañana», un día de la semana), la hora («8 de la noche»,
-  «a las 22», «de 20 a 2», «hasta las 2»), la duración («son 6 horas») y el
-  monto («$70,000», «45.000», «45 mil», «70 lucas») se leen en código
-  (`core/gemini_texto.py`) y mandan sobre lo que devolvió el modelo; el fin
-  sale del inicio más la duración, cruzando la medianoche. Si el texto no
-  habla de plata y el modelo no dijo que el pago sale del historial, el pago
-  queda vacío. Lo que no reconoce («el 24», «el sábado que viene») queda como
-  lo puso el modelo.
+  «8 y media», «a las 22», «de 20 a 2», «hasta las 2», «12 de la noche» = la
+  madrugada siguiente), la duración («son 6 horas») y el monto («$70,000»,
+  «45.000», «45 mil», «70 lucas», «pago 8000», «a 6000») se leen en código
+  (`core/gemini_texto.py`); el fin sale del inicio más la duración, cruzando
+  la medianoche. Criterio: el código completa lo que el modelo dejó vacío y
+  corrige sólo cuando lo leído es inequívoco; ante la duda («8 y pico»,
+  «turno mañana», «el 24») queda lo del modelo, y nunca borra un dato del
+  modelo por no encontrarlo en el texto (lo confirma el chequeo). En un
+  evento, el pago compartido pasa a cada rol sólo si el texto habla de plata
+  o sale del historial.
 - **Chequeo previo y doble confirmación** (2026-12-19): lo que carga el
   asistente (turno, turno repetido o evento) cae en «Revisá lo que cargó el
   asistente»: cada dato con su «Editar», «Lo que supuse» y «Falta completar».
@@ -195,7 +198,8 @@ listados más abajo.
   horario no cierre, y el recuadro «Falta completar» sale de los mismos
   renglones (`faltanDe`). «Editar» vuelve al chequeo con todo lo cargado, por
   «Volver al chequeo» (aunque el paso quede a medias) o por la flecha. Si el
-  local no tiene dirección, el paso «¿Dónde es?» lo dice y lleva al perfil.
+  local no tiene dirección, o la tiene escrita pero sin ubicar en el mapa, el
+  paso «¿Dónde es?» lo dice así y lleva al perfil.
 - **Evento con horario propio por puesto** (2026-12-19): cada puesto puede
   llevar su inicio y fin («Otro horario para este puesto»); sin eso usa el
   del evento. `POST /shifts/events` valida todos los horarios antes de crear

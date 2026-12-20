@@ -8,10 +8,10 @@ duración y el monto se pueden leer de forma determinista: acá se leen, y lo
 que el texto dice explícitamente manda sobre lo que devolvió el modelo.
 
 Es deliberadamente conservador. Sólo lee formas claras («hoy», «mañana», un
-día de la semana, «a las 8 de la noche», «a las 22», «de 20 a 2», «hasta las
-2», «son 6 horas», «$70,000», «45.000», «45 mil», «70 lucas»). Lo que no
-reconoce lo deja como vino del modelo; y nunca inventa: si el texto no trae
-un monto, no hay monto del texto.
+día de la semana, «a las 8 de la noche», «a las 8 y media», «a las 22», «de
+20 a 2», «hasta las 2», «son 6 horas», «$70,000», «45.000», «45 mil», «70
+lucas», «pago 8000»). Lo que no reconoce, o reconoce con dudas, lo deja como
+vino del modelo; nunca borra un dato del modelo.
 
 Funciones puras con la hora actual como argumento (`now_art()` la pone quien
 llama), sin frameworks.
@@ -52,8 +52,21 @@ _MARCA = (
     r"(?:\s*(de la manana|a la manana|de la tarde|a la tarde|de la noche|a la noche|"
     r"de la madrugada|am|pm|a\.\s?m\.?|p\.\s?m\.?))?"
 )
-# Una hora: «8», «20:30», «8.30», «20hs», «8 hs» (los minutos y el «hs» son opcionales).
-_HORA = _NUMERO + r"(?:[:.](\d{2}))?(?:\s*(hs|h)\b\.?)?" + _MARCA
+# Los minutos: «20:30», «8.30», «8 y media», «8 y cuarto», «8 y 10», «8 menos cuarto».
+# «y 10» a «y 59» sólo si no sigue una palabra: «de 20 a 2 y 2 bartenders» no son minutos.
+_MINUTOS = (
+    r"(?:[:.](\d{2})|\s+y\s+(media|cuarto|[1-5]\d(?!\s+(?!de\b|hs?\b)[a-z]))\b"
+    r"|\s+menos\s+(cuarto|[1-5]\d?(?!\s+(?!de\b|hs?\b)[a-z]))\b)?"
+)
+# Una hora: «8», «20:30», «8 y media», «20hs», «8 hs» (minutos y «hs» opcionales).
+# Son seis grupos: número, minutos con dos puntos, «y …», «menos …», «hs» y marca.
+_HORA = _NUMERO + _MINUTOS + r"(?:\s*(hs|h)\b\.?)?" + _MARCA
+_GRUPOS_DE_HORA = 6
+# Lo que sigue a una hora y no se entendió («8 y pico», «8 y algo»): ante la
+# duda esa hora no se lee.
+_SUFIJO_DUDOSO = re.compile(
+    r"\s+(?:y|menos)\s+(?!(?:son|por|pago|paga|\$|\d+\s+(?!de\b|hs?\b)[a-z]|\d{3,}))\w"
+)
 
 _DIAS_NORMALIZADOS = ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"]
 _DIAS_CON_TILDE = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
@@ -79,12 +92,16 @@ class HoraDicha:
     ambigua: bool
     # La hora tal como se dijo (1 a 12), para la nota «dijiste "a las 8"».
     dicha: int
+    # «12 de la noche», «1 de la madrugada», «00:30»: la madrugada siguiente
+    # al día nombrado («hoy a las 12 de la noche» es mañana a las 00:00).
+    madrugada: bool = False
 
 
 @dataclass(frozen=True)
 class LoDicho:
     # "hoy", "mañana", "pasado_mañana", un día de la semana o None. "fecha"
-    # si nombra una fecha que acá no se lee («el 24», «el sábado que viene»).
+    # si nombra una fecha que acá no se lee («el 24», «el sábado que viene»)
+    # o el día es dudoso («turno mañana»): queda el del modelo.
     dia: str | None = None
     inicio: HoraDicha | None = None
     fin: HoraDicha | None = None
@@ -94,9 +111,24 @@ class LoDicho:
     habla_de_plata: bool = False
 
 
-def _hora(numero: str, minutos: str | None, hs: str | None, marca: str | None) -> HoraDicha | None:
+def _hora(
+    numero: str,
+    con_dos_puntos: str | None,
+    y_minutos: str | None,
+    menos: str | None,
+    hs: str | None,
+    marca: str | None,
+) -> HoraDicha | None:
     h = _numero(numero)
-    m = int(minutos) if minutos else 0
+    if con_dos_puntos:
+        m = int(con_dos_puntos)
+    elif y_minutos:
+        m = {"media": 30, "cuarto": 15}.get(y_minutos) or int(y_minutos)
+    elif menos:
+        m = 60 - ({"cuarto": 15}.get(menos) or int(menos))
+        h -= 1
+    else:
+        m = 0
     if not 0 <= h <= 24 or not 0 <= m <= 59:
         return None
     dicha = h if 1 <= h <= 12 else (h - 12 if 13 <= h <= 23 else 12)
@@ -110,15 +142,20 @@ def _hora(numero: str, minutos: str | None, hs: str | None, marca: str | None) -
                 h = 0
         elif h == 12 and ("manana" in marca or "madrugada" in marca or marca.startswith("a")):
             h = 0
-        return HoraDicha(hora=h, minuto=m, ambigua=False, dicha=dicha)
-    # Sin marca: en 24 h (13 a 23, 0, con minutos o con «hs») es clara.
-    ambigua = 1 <= h <= 12 and not hs and not minutos
-    return HoraDicha(hora=h, minuto=m, ambigua=ambigua, dicha=dicha)
+        madrugada = h < 7 and ("madrugada" in marca or "noche" in marca)
+        return HoraDicha(hora=h, minuto=m, ambigua=False, dicha=dicha, madrugada=madrugada)
+    # Sin marca: en 24 h (13 a 23, 0, con dos puntos o con «hs») es clara.
+    ambigua = 1 <= h <= 12 and not hs and not con_dos_puntos
+    return HoraDicha(hora=h, minuto=m, ambigua=ambigua, dicha=dicha, madrugada=h == 0)
 
 
-def _hora_de(match: re.Match, desde: int) -> HoraDicha | None:
-    numero, minutos, hs, marca = (match.group(desde + i) for i in range(4))
-    return _hora(numero, minutos, hs, marca)
+def _hora_de(match: re.Match, desde: int, t: str) -> HoraDicha | None:
+    """La hora de los seis grupos desde `desde`; nada si lo que sigue no se
+    entiende («a las 8 y pico»)."""
+    sin_minutos = not any(match.group(desde + i) for i in (1, 2, 3))
+    if sin_minutos and _SUFIJO_DUDOSO.match(t, match.end(desde)):
+        return None
+    return _hora(*(match.group(desde + i) for i in range(_GRUPOS_DE_HORA)))
 
 
 def _leer_dia(t: str) -> str | None:
@@ -127,8 +164,9 @@ def _leer_dia(t: str) -> str | None:
         encontrados.add("hoy")
     if re.search(r"\bpasado manana\b", t):
         encontrados.add("pasado_mañana")
-    # «mañana» como día, no «de la mañana» / «a la mañana» / «pasado mañana».
-    if re.search(r"(?<!la )(?<!pasado )\bmanana\b", t):
+    # «mañana» como día, no la parte del día («de/a/por/en la mañana», «esta
+    # mañana», «turno mañana») ni «pasado mañana».
+    if re.search(r"(?<!la )(?<!esta )(?<!turno )(?<!turno de )(?<!pasado )\bmanana\b", t):
         encontrados.add("mañana")
     for normal, con_tilde in zip(_DIAS_NORMALIZADOS, _DIAS_CON_TILDE, strict=True):
         if re.search(rf"\b{normal}\b", t):
@@ -136,6 +174,10 @@ def _leer_dia(t: str) -> str | None:
                 return "fecha"
             encontrados.add(con_tilde)
     if re.search(r"\b\d{1,2}/\d{1,2}\b|\bel \d{1,2}\b(?!\s*(?:hs|h)\b)", t):
+        return "fecha"
+    # «turno mañana» puede ser el turno de la mañana o el de mañana: ante la
+    # duda, el día queda como lo puso el modelo.
+    if not encontrados and re.search(r"\bturno (?:de )?manana\b", t):
         return "fecha"
     return encontrados.pop() if len(encontrados) == 1 else None
 
@@ -146,7 +188,7 @@ def _leer_horario(t: str) -> tuple[HoraDicha | None, HoraDicha | None]:
         r"\b(?:de|desde)\s+(?:las?\s+)?" + _HORA + r"\s+(?:a|hasta)\s+(?:las?\s+)?" + _HORA, t
     )
     if rango and not re.match(r"\s*horas?\b", t[rango.end() :]):
-        return _hora_de(rango, 1), _hora_de(rango, 5)
+        return _hora_de(rango, 1, t), _hora_de(rango, 1 + _GRUPOS_DE_HORA, t)
     inicio = None
     m = re.search(
         r"\b(?:a partir de las?|desde las?|a las?|arranca(?:ndo|mos)?(?: a las?)?|"
@@ -154,11 +196,11 @@ def _leer_horario(t: str) -> tuple[HoraDicha | None, HoraDicha | None]:
         t,
     )
     if m and not re.match(r"\s*horas?\b", t[m.end() :]):
-        inicio = _hora_de(m, 1)
+        inicio = _hora_de(m, 1, t)
     fin = None
     m = re.search(r"\b(?:hasta las?|termina(?: a las?)?|salida a las?)\s+" + _HORA, t)
     if m:
-        fin = _hora_de(m, 1)
+        fin = _hora_de(m, 1, t)
     return inicio, fin
 
 
@@ -178,6 +220,14 @@ def _leer_duracion(t: str) -> float | None:
     return None
 
 
+# Palabras de plata antes de un número: «pago 8000», «ofrezco 4500», «a 6000».
+_CONTEXTO_DE_PLATA = re.compile(
+    r"\b(?:pago|pagan|pagamos|paga|pagas|se paga|cobra|cobras|cobran|ofrezco|ofrecemos|"
+    r"ofrece|abono|abonamos|abona|sueldo|sueldo de|a|son|por)\s*(?:de\s*)?$"
+)
+_MONTO_MAXIMO = 10_000_000
+
+
 def _leer_monto(t: str) -> tuple[int | None, bool]:
     montos: set[int] = set()
     # Las horas y fechas no son plata: se sacan antes de buscar montos.
@@ -195,14 +245,13 @@ def _leer_monto(t: str) -> tuple[int | None, bool]:
             valor *= 1000
         elif not signo:
             antes = sin_horas[: m.start()]
-            con_contexto = re.search(
-                r"\b(?:pago|pagamos|paga|pagas|se paga|cobra|son|por)\s*(?:de\s*)?$", antes
-            )
-            # Un número suelto es monto si tiene separador de miles, 5 cifras
-            # o más, o viene después de «pago» y es de 4 cifras o más.
-            if not (separador or valor >= 10_000 or (con_contexto and valor >= 1000)):
+            con_contexto = _CONTEXTO_DE_PLATA.search(antes)
+            # Sin «$», «mil» ni «lucas», un número es monto sólo con separador
+            # de miles o después de una palabra de plata («pago 8000», «a
+            # 6000»), y de 4 cifras o más. Un CUIT, un legajo o un teléfono no.
+            if not ((separador or con_contexto) and valor >= 1000):
                 continue
-        if valor == int(valor) and 0 < valor <= 100_000_000:
+        if valor == int(valor) and 0 < valor <= _MONTO_MAXIMO:
             montos.add(int(valor))
     habla = bool(montos) or bool(re.search(r"\$|\bpesos\b|\blucas?\b|\bmil\b", t))
     return (montos.pop() if len(montos) == 1 else None), habla
@@ -213,10 +262,11 @@ def leer_lo_dicho(texto: str) -> LoDicho:
     inicio, fin = _leer_horario(t)
     # «esta noche a las 8», «a la noche a las 9»: la noche aclara la hora.
     noche = re.search(r"\b(?:esta noche|a la noche|de noche|por la noche)\b", t)
-    if inicio and inicio.ambigua and noche:
-        inicio = HoraDicha(
-            hora=inicio.hora % 12 + 12, minuto=inicio.minuto, ambigua=False, dicha=inicio.dicha
-        )
+    # «por la mañana a las 10»: la mañana aclara la hora (no el día).
+    manana = re.search(r"\b(?:esta|a la|por la|en la) manana\b", t)
+    if inicio and inicio.ambigua and bool(noche) != bool(manana):
+        hora = inicio.hora % 12 + (12 if noche else 0)
+        inicio = HoraDicha(hora=hora, minuto=inicio.minuto, ambigua=False, dicha=inicio.dicha)
     monto, habla = _leer_monto(t)
     return LoDicho(
         dia=_leer_dia(t),
@@ -293,9 +343,12 @@ def aplicar_lo_dicho(data: dict, texto: str, ahora: datetime) -> dict:
       `resolver_horario`).
     - Fin: una hora de fin dicha manda; si no, la duración («son 6 horas»)
       lo calcula `resolver_horario` desde el inicio ya resuelto.
-    - Pago: un único monto en el texto manda. Si el texto no habla de plata
-      y el modelo no declaró que el pago sale del historial, el pago del
-      modelo se descarta (no se inventa).
+    - Pago: un único monto leído sin dudas manda; si no, queda el del modelo.
+
+    Criterio: el código completa lo que el modelo dejó vacío y corrige sólo
+    cuando lo leído es inequívoco. Ante la duda no lee nada, y nunca borra un
+    dato del modelo por no encontrarlo en el texto: lo confirma la persona en
+    el chequeo previo.
     """
     dicho = leer_lo_dicho(texto)
     datos = dict(data)
@@ -312,6 +365,13 @@ def aplicar_lo_dicho(data: dict, texto: str, ahora: datetime) -> dict:
     inicio_modelo = _iso(datos.get("start_at"), hoy)
     inicio = inicio_modelo
     dia = _dia_del_inicio(dicho, inicio_modelo, hoy)
+    if dia is not None and dicho.inicio is not None and dicho.inicio.madrugada:
+        # «hoy a las 12 de la noche», «a la 1 de la madrugada»: la madrugada
+        # siguiente al día nombrado (si no la puso ya el modelo).
+        if dia == (dia_de_referencia(dicho.dia, hoy) if dicho.dia != "fecha" else None) or (
+            dicho.dia is None and dia == hoy
+        ):
+            dia += timedelta(days=1)
     if dicho.inicio is not None and dia is not None:
         hora = dicho.inicio.hora
         if (
@@ -350,8 +410,6 @@ def aplicar_lo_dicho(data: dict, texto: str, ahora: datetime) -> dict:
 
     if dicho.monto is not None:
         datos["pay_amount"] = dicho.monto
-    elif not dicho.habla_de_plata and "pago" not in (datos.get("del_historial") or []):
-        datos["pay_amount"] = None
     return datos
 
 

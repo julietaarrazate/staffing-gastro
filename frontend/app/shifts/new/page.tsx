@@ -185,8 +185,12 @@ function NewShiftWizard() {
   // Dirección del local, para no pedirle la zona en cada turno (auditoría de
   // interfaz 2026-10-11, U04/B03). `changingPlace` muestra el selector para
   // publicar en otra zona.
-  const { place: companyPlace, loaded: companyPlaceLoaded, error: companyPlaceError } =
-    useCompanyPlace(token);
+  const {
+    place: companyPlace,
+    loaded: companyPlaceLoaded,
+    error: companyPlaceError,
+    direccionSinUbicar,
+  } = useCompanyPlace(token);
   const [changingPlace, setChangingPlace] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [planLimitMessage, setPlanLimitMessage] = useState<string | null>(null);
@@ -1299,11 +1303,24 @@ function NewShiftWizard() {
                         dónde se carga, para no pedirla en cada turno. */}
                     {companyPlaceLoaded && !companyPlaceError && !companyPlace && (
                       <p data-testid="local-sin-direccion" className="mt-5 text-sm text-ink-soft lg:mt-0">
-                        Tu local no tiene la dirección cargada: elegí la zona o{" "}
-                        <Link href="/profile/edit" className="font-semibold text-primary-text underline">
-                          cargala en tu perfil
-                        </Link>
-                        .
+                        {direccionSinUbicar ? (
+                          <>
+                            No pudimos ubicar la dirección de tu local ({direccionSinUbicar}): elegí la
+                            zona o{" "}
+                            <Link href="/profile/edit" className="font-semibold text-primary-text underline">
+                              revisala en tu perfil
+                            </Link>
+                            .
+                          </>
+                        ) : (
+                          <>
+                            Tu local no tiene la dirección cargada: elegí la zona o{" "}
+                            <Link href="/profile/edit" className="font-semibold text-primary-text underline">
+                              cargala en tu perfil
+                            </Link>
+                            .
+                          </>
+                        )}
                       </p>
                     )}
                     <div className="mt-5 lg:mt-0">
