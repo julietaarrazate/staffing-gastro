@@ -15,7 +15,8 @@ import { useRequireAuth } from "@/lib/use-require-auth";
 import { useIdempotencyKeys } from "@/lib/idempotency";
 import { usePushPrompt } from "@/lib/push-prompt-context";
 import { getCurrentPosition } from "@/lib/geolocation";
-import { availableNowOrigin, getStoredLocation, nearbyOnly, originFor, sortByDistance } from "@/lib/current-location";
+import { availableNowOrigin, getStoredLocation, nearbyOnly, sortByDistance } from "@/lib/current-location";
+import { centroDelMapa, ESPERA_GPS_MS, fuenteDe, origenDeLaVista, type Fuente, type RolDelMapa } from "@/lib/map/centro-del-mapa";
 import { haversineKm } from "@/lib/map/geo";
 import { estimateTravelTimes } from "@/lib/map/travel-time";
 import { AvailableNowStatus, SKILL_LABELS, Shift, ShiftApplication, WorkerProfile } from "@/lib/types";
@@ -35,9 +36,6 @@ const ShiftMap = dynamic(() => import("@/components/worker/ShiftMap"), {
   ssr: false,
   loading: () => <div className="absolute inset-0 animate-pulse bg-surface" />,
 });
-
-// Último recurso: sin GPS, sin ubicación guardada y sin zona en el perfil.
-const DEFAULT_CENTER: [number, number] = [-34.6037, -58.3816]; // Obelisco
 
 /** Enter/Espacio activan igual que un click — necesario para que las
  * tarjetas de turno (arriba) sean usables con teclado: son un `<div>`, no un
@@ -109,7 +107,8 @@ function ShiftRow({
   onApply,
 }: {
   shift: Shift;
-  center: [number, number];
+  /** Desde dónde se mide; `null` en la vista amplia (sin distancia). */
+  center: [number, number] | null;
   active: boolean;
   applying: boolean;
   justApplied: boolean;
@@ -120,7 +119,7 @@ function ShiftRow({
   onApply: () => void;
 }) {
   const distance =
-    shift.latitude != null && shift.longitude != null ? haversineKm(center, [shift.latitude, shift.longitude]) : null;
+    center && shift.latitude != null && shift.longitude != null ? haversineKm(center, [shift.latitude, shift.longitude]) : null;
 
   return (
     <div
@@ -172,20 +171,24 @@ function MapaCelularYTablet() {
   const router = useRouter();
   const { requestOptIn } = usePushPrompt();
   const toast = useToast();
-  const [center, setCenter] = useState<[number, number]>(DEFAULT_CENTER);
-  // `true` mientras no sabemos si la ubicación real llegó o falló — antes el
-  // catch de abajo fallaba en silencio y el mapa mostraba el centro de
-  // Buenos Aires (Obelisco) sin avisar, indistinguible de "estás ahí" para
-  // quien no reconoce la zona (auditoría UX 2026-08-16, reporte de Julieta:
-  // el mapa mostraba Recoleta/Retiro sin ser su ubicación real).
-  const [gpsFailed, setGpsFailed] = useState(false);
-  // Sin GPS se mide desde la misma fuente que Inicio y Buscar (`originFor`):
-  // la ubicación guardada o, si no hay, la zona del perfil. El Obelisco queda
-  // sólo si no hay ninguna (U107).
-  const [fallbackOrigin, setFallbackOrigin] = useState<[number, number] | null>(null);
-  const [profileChecked, setProfileChecked] = useState(false);
-  const locationUnavailable = gpsFailed && profileChecked && !fallbackOrigin;
-  const usingZone = gpsFailed && fallbackOrigin !== null;
+  // Dónde abre el mapa y desde dónde se mide: el criterio único de todas las
+  // pantallas con mapa (`centroDelMapa`, `lib/map/centro-del-mapa.ts`). Quien
+  // trabaja: el GPS (o «Estoy acá») → «Disponible ahora» → la zona del perfil
+  // → CABA de lejos, sin punto. El admin: el GPS → CABA de lejos. Antes, sin
+  // GPS ni zona, el mapa quedaba en el Obelisco con el punto azul, como si la
+  // persona estuviera ahí (auditoría UX 2026-08-16, recorrida 2026-12-20).
+  // Cada fuente: `undefined` mientras no se sabe, `null` si no hay.
+  const [gps, setGps] = useState<Fuente>(undefined);
+  const [disponibleFuente, setDisponibleFuente] = useState<Fuente>(undefined);
+  const [perfilFuente, setPerfilFuente] = useState<Fuente>(undefined);
+  const rol: RolDelMapa = user?.role === "admin" ? "admin" : "worker";
+  const vista = useMemo(
+    () => centroDelMapa(rol, { ubicacion: gps, disponible: disponibleFuente, perfil: perfilFuente }),
+    [rol, gps, disponibleFuente, perfilFuente]
+  );
+  const origen = origenDeLaVista(vista);
+  const locationUnavailable = vista.estado === "amplia";
+  const usingZone = vista.desde === "perfil";
   // `shiftsAll` es lo que llegó; `shifts`, lo que pasa los chips. Los chips
   // filtran sólo en el cliente (no se mandan al backend ni se recuerdan entre
   // visitas): los pines, las tarjetas y el título cuentan `shifts`.
@@ -233,9 +236,10 @@ function MapaCelularYTablet() {
   // llegó, para saber si lo que falta es porque quedó lejos.
   const fetchedRef = useRef<Shift[]>([]);
   const [farFromHere, setFarFromHere] = useState(false);
-  const [hasOrigin, setHasOrigin] = useState(false);
   const [userInteracted, setUserInteracted] = useState(false);
-  const followActive = userInteracted || !hasOrigin;
+  // La cámara sigue a la tarjeta sólo cuando la persona toca o desliza: al
+  // abrir manda el encuadre de `vista` (también en la vista amplia).
+  const followActive = userInteracted;
   const startFollowing = useCallback(() => {
     userInteractedRef.current = true;
     setUserInteracted(true);
@@ -243,48 +247,69 @@ function MapaCelularYTablet() {
 
   const applyOrigin = useCallback((origin: [number, number]) => {
     originRef.current = origin;
-    setCenter(origin);
-    setHasOrigin(true);
     // Lo que queda lejos de acá se va siempre. El orden, en cambio, sólo
     // se toca si todavía no estaba eligiendo tarjetas: no le reordenamos
     // la lista abajo.
     const reorder = !userInteractedRef.current;
+    // Se corta desde lo que llegó entero (`fetchedRef`), no desde la lista que
+    // ya se ve: si antes se midió desde la zona y el GPS llega tarde, la lista
+    // vista ya perdió los turnos cerca del GPS y no se recuperarían.
     setShifts((prev) => {
-      const near = nearbyOnly(prev, origin);
-      return reorder ? sortByDistance(near, origin) : near;
+      const near = nearbyOnly(
+        fetchedRef.current.filter((s) => !postulados.current.has(s.id)),
+        origin
+      );
+      if (reorder) return sortByDistance(near, origin);
+      // Ya estaba eligiendo: lo que seguía en la lista mantiene su lugar y lo
+      // que entra va al final.
+      const ids = new Set(near.map((s) => s.id));
+      const quedan = prev.filter((s) => ids.has(s.id));
+      const vistos = new Set(quedan.map((s) => s.id));
+      return [...quedan, ...near.filter((s) => !vistos.has(s.id))];
     });
     setFarFromHere(nearbyOnly(fetchedRef.current, origin).length < fetchedRef.current.length);
     if (reorder) setActiveIndex(0);
   }, []);
 
+  // El GPS: la primera fuente. Si no llega (o no contesta a tiempo), «Estoy
+  // acá» de esta pestaña. Un GPS que llega tarde igual manda.
   useEffect(() => {
+    const sinGps = (previo: Fuente): Fuente => {
+      if (previo !== undefined) return previo;
+      const aca = getStoredLocation();
+      return aca ? [aca.latitude, aca.longitude] : null;
+    };
+    const espera = setTimeout(() => setGps(sinGps), ESPERA_GPS_MS);
     getCurrentPosition()
-      .then((p) => applyOrigin([p.latitude, p.longitude]))
-      .catch(() => setGpsFailed(true));
-  }, [applyOrigin]);
+      .then((p) => setGps([p.latitude, p.longitude]))
+      .catch(() => setGps(sinGps))
+      .finally(() => clearTimeout(espera));
+    return () => clearTimeout(espera);
+  }, []);
 
-  // Perfil: sólo para saber desde dónde medir si el GPS no llega.
+  // «Disponible ahora» y el perfil: sólo para saber desde dónde medir si el
+  // GPS no llega. El admin no tiene perfil de trabajador (su cadena no los usa).
   useEffect(() => {
     if (!token) return;
     let cancelled = false;
-    // Con «Disponible ahora» vigente (ADR-0043) el respaldo es esa posición,
-    // la misma desde la que el servidor armó el feed, antes que la zona.
     Promise.all([
       api.get<WorkerProfile>("/workers/me/profile", token).catch(() => null),
       api.get<AvailableNowStatus>("/workers/me/available-now", token).catch(() => null),
     ]).then(([profile, disponible]) => {
       if (cancelled) return;
-      setFallbackOrigin(originFor(getStoredLocation(), profile, availableNowOrigin(disponible)));
-      setProfileChecked(true);
+      setDisponibleFuente(availableNowOrigin(disponible));
+      setPerfilFuente(fuenteDe(profile));
     });
     return () => {
       cancelled = true;
     };
   }, [token]);
 
+  // Con una referencia real se corta lo lejano y se ordena por cercanía.
+  const [origenLat, origenLng] = origen ?? [null, null];
   useEffect(() => {
-    if (gpsFailed && fallbackOrigin && !originRef.current) applyOrigin(fallbackOrigin);
-  }, [gpsFailed, fallbackOrigin, applyOrigin]);
+    if (origenLat != null && origenLng != null) applyOrigin([origenLat, origenLng]);
+  }, [origenLat, origenLng, applyOrigin]);
 
   // `silent` (avisos y vuelta a la pestaña): sin esqueleto, y si falla se deja
   // lo que ya se ve.
@@ -526,7 +551,7 @@ function MapaCelularYTablet() {
                   <motion.div key={shift.id} layout={!reducedMotion} exit={CARD_EXIT}>
                     <ShiftRow
                       shift={shift}
-                      center={center}
+                      center={origen}
                       active={shift.id === activeId}
                       applying={applyingId === shift.id}
                       justApplied={justAppliedId === shift.id}
@@ -547,7 +572,7 @@ function MapaCelularYTablet() {
       <div ref={containerRef} className="relative h-full flex-1 overflow-hidden">
       <ShiftMap
         shifts={shifts}
-        center={center}
+        vista={vista}
         activeId={activeId}
         onSelect={selectById}
         followActive={followActive}
@@ -637,8 +662,8 @@ function MapaCelularYTablet() {
           <AnimatePresence initial={false} mode="popLayout">
           {shifts.map((shift) => {
             const distance =
-              shift.latitude != null && shift.longitude != null
-                ? haversineKm(center, [shift.latitude, shift.longitude])
+              origen && shift.latitude != null && shift.longitude != null
+                ? haversineKm(origen, [shift.latitude, shift.longitude])
                 : null;
             // La tarjeta que el mapa sigue (la del pin en azul hondo) es la
             // única con «Postularme» en ámbar: un solo ámbar por pantalla.
@@ -714,8 +739,8 @@ function MapaCelularYTablet() {
           {(() => {
             const shift = previewShift;
             const distance =
-              shift.latitude != null && shift.longitude != null
-                ? haversineKm(center, [shift.latitude, shift.longitude])
+              origen && shift.latitude != null && shift.longitude != null
+                ? haversineKm(origen, [shift.latitude, shift.longitude])
                 : null;
             const pago = payView(shift);
             return (

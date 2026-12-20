@@ -2,45 +2,45 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { MapRef } from "@vis.gl/react-maplibre";
+import type { MapRef, ViewStateChangeEvent } from "@vis.gl/react-maplibre";
 import MapView from "@/components/map/MapView";
 import UserPuck from "@/components/map/UserPuck";
 import WorkerMarker from "@/components/map/WorkerMarker";
-import { flyToPoint } from "@/lib/map/camera";
+import { fitPoints, flyToPoint } from "@/lib/map/camera";
+import { puntosDelEncuadre, type VistaDelMapa } from "@/lib/map/centro-del-mapa";
 import { WorkerMapResult } from "@/lib/types";
+
+/** Ancho (px) desde el que no hay cielo encima ni hoja abajo (`md`). */
+const ANCHO_SIN_HOJA = 768;
 
 /**
  * Mapa del comercio en `/search`, reimplementado sobre el módulo
- * `components/map/` (MapLibre vectorial) manteniendo la misma interfaz de
- * props que la versión Leaflet anterior.
+ * `components/map/` (MapLibre vectorial).
  *
  * Antes tocar un pin sólo abría una tarjeta flotante con nombre/rating y un
  * link "Ver perfil →" adentro — dos toques para llegar a lo que el comercio
  * en realidad busca (evaluar al candidato). Ahora el pin lleva directo al
  * perfil completo del trabajador, un solo toque (Julieta, 2026-07-31).
+ *
+ * Dónde abre lo decide `vista` (`centroDelMapa`, el criterio único de las
+ * pantallas con mapa): el local, la ubicación de quien busca o CABA de lejos
+ * sin punto. Con personas cerca, encuadra la referencia y las más cercanas,
+ * como el mapa de turnos.
  */
 export default function WorkerSearchMap({
-  center,
+  vista,
   workers,
-  showOrigin = true,
-  zoom = 13,
   className = "h-[60vh] w-full rounded-2xl ring-1 ring-line",
 }: {
-  center: [number, number];
-  /** Acercamiento: 13 alrededor de un origen real; 11 para la vista amplia de CABA sin origen. */
-  zoom?: number;
-  /** Punto de origen («vos estás acá»); se oculta si todavía no hay origen real. */
-  showOrigin?: boolean;
+  vista: VistaDelMapa;
   workers: WorkerMapResult[];
   className?: string;
 }) {
   const router = useRouter();
   const mapRef = useRef<MapRef | null>(null);
-  const initialCenterRef = useRef(center);
-  const hasCenteredOnUserRef = useRef(false);
   // Ver el comentario largo en `ShiftMap`: mutar una ref no re-dispara
-  // efectos, así que sin este estado el vuelo a la ubicación real se pierde
-  // cuando la geolocalización resuelve ANTES de que el mapa cargue.
+  // efectos, así que sin este estado el vuelo a la referencia se pierde
+  // cuando llega ANTES de que el mapa cargue.
   const [ready, setReady] = useState(false);
 
   const handleLoad = useCallback((map: MapRef) => {
@@ -48,33 +48,11 @@ export default function WorkerSearchMap({
     setReady(true);
   }, []);
 
-  // Mismo comportamiento que `ShiftMap` en `/map`: cuando la geolocalización
-  // resuelve DESPUÉS de que el mapa cargó, `center` pasa del default (CABA) a
-  // la posición real y hay que volar hasta ahí — `MapView` no es una vista
-  // controlada. Sin esto, `/search` se quedaba para siempre en el centro por
-  // defecto aunque el puck del usuario ya estuviera en otro lado (Julieta,
-  // reporte repetido: "sigue sin apuntar a la geolocalización en la que
-  // estoy"). El caso inverso —geolocalización antes del load— lo cubre
-  // `syncCamera` dentro de `MapView`.
-  useEffect(() => {
-    if (hasCenteredOnUserRef.current || !mapRef.current) return;
-    const [initLat, initLng] = initialCenterRef.current;
-    if (center[0] === initLat && center[1] === initLng) return;
-    hasCenteredOnUserRef.current = true;
-    flyToPoint(mapRef.current, center, { zoom, duration: 1400 });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [center, ready]);
-
-  // El zoom cambia sin que cambie el centro (el comercio sin local negó la
-  // ubicación: de esperar a la vista amplia de CABA). `MapView` no es
-  // controlada, así que se mueve a mano.
-  const zoomInicial = useRef(zoom);
-  useEffect(() => {
-    if (!ready || !mapRef.current || zoom === zoomInicial.current) return;
-    zoomInicial.current = zoom;
-    flyToPoint(mapRef.current, center, { zoom, duration: 600 });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [zoom, ready]);
+  // Desde que la persona mueve el mapa, la apertura no vuelve a encuadrar.
+  const personaMovioRef = useRef(false);
+  const handleMoveEnd = useCallback((event: ViewStateChangeEvent) => {
+    if (event.originalEvent) personaMovioRef.current = true;
+  }, []);
 
   const located = useMemo(
     () =>
@@ -85,18 +63,56 @@ export default function WorkerSearchMap({
     [workers]
   );
 
+  // Apertura (la misma regla que `ShiftMap`): mientras se espera la referencia
+  // no se mueve; con personas cerca encuadra la referencia y las más cercanas
+  // UNA vez; sin nadie cerca, vuela a `vista.centro` con `vista.zoom` (el local
+  // de cerca o CABA de lejos). `MapView` no es controlada: se mueve a mano.
+  const encuadradoRef = useRef(false);
+  const vueloRef = useRef<string | null>(null);
+  const claveVistaRef = useRef<string | null>(null);
+  const [lat, lng] = vista.centro;
+  const { estado, zoom } = vista;
+  useEffect(() => {
+    const map = mapRef.current;
+    // Una referencia nueva (llegó el GPS tarde, tocó «Estoy acá») vuelve a
+    // encuadrar, salvo que la persona ya haya movido el mapa.
+    const claveVista = `${estado},${lat},${lng}`;
+    if (claveVistaRef.current !== claveVista) {
+      claveVistaRef.current = claveVista;
+      encuadradoRef.current = false;
+    }
+    if (!ready || !map || encuadradoRef.current || personaMovioRef.current) return;
+    if (estado === "esperando") return;
+    const puntos = puntosDelEncuadre(vista, located);
+    if (puntos.length === 0) {
+      const clave = `${lat},${lng},${zoom}`;
+      if (vueloRef.current === clave) return;
+      vueloRef.current = clave;
+      flyToPoint(map, [lat, lng], { zoom, duration: 1400 });
+      return;
+    }
+    encuadradoRef.current = true;
+    // En el celular el título y los filtros flotan arriba y la hoja asoma abajo.
+    const celular = map.getContainer().clientWidth < ANCHO_SIN_HOJA;
+    const padding = celular ? { top: 220, bottom: 170, left: 48, right: 48 } : 56;
+    fitPoints(map, puntos, { padding, maxZoom: 14, duration: 900 });
+    // `vista` entra por sus partes (la identidad cambia en cada render del padre).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lat, lng, estado, zoom, ready, located]);
+
   return (
     // Wrapper externo: conserva exactamente el `className` del caller (tamaño/
     // posición/bordes), igual que antes cuando se aplicaba directo al mapa.
     <div className={className}>
       <div className="relative h-full w-full overflow-hidden rounded-[inherit]">
         <MapView
-          center={center}
-          zoom={zoom}
+          center={vista.centro}
+          zoom={vista.zoom}
           onLoad={handleLoad}
+          onMoveEnd={handleMoveEnd}
           className="absolute inset-0 h-full w-full"
         >
-          {showOrigin && <UserPuck center={center} />}
+          {vista.conPunto && <UserPuck center={vista.centro} />}
           {located.map((worker, index) => (
             <WorkerMarker
               key={worker.profile_id}

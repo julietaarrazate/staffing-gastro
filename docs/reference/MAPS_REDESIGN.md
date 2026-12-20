@@ -320,7 +320,7 @@ tres pantallas; el paso 5 sólo cuando `grep leaflet` dé vacío.
 | **Límites de uso del estilo CARTO gratuito** | corte del basemap | mismo riesgo que hoy con los raster; plan B documentado: MapTiler free tier (key) o self-host de tiles OSM (ADR) |
 | **`@vis.gl/react-maplibre` + React 19/Next 16** | fricción de integración | spike en F1 (paso 1) antes de comprometer las pantallas; plan B: usar `maplibre-gl` directo en `MapView` (el módulo lo encapsula igual) |
 | **Regresión de UX en `/map`** | pantalla principal del worker | migración por pantalla con preview de Vercel + QA Playwright antes de merge |
-| **Permisos de ubicación denegados** | sin geo | ya resuelto (fallback Obelisco); se agrega estado visual "activá tu ubicación" con CTA |
+| **Permisos de ubicación denegados** | sin geo | desde el 2026-12-20 lo decide `centroDelMapa` (`lib/map/centro-del-mapa.ts`): la zona del perfil o el local y, sin ninguno, CABA de lejos **sin punto azul** (el Obelisco ya no se muestra como «tu ubicación»); estado visual "activá tu ubicación" con CTA |
 | **Sensación "beta" de tiempos estimados** | confianza | etiquetar "aprox." hasta routing real (F4) |
 
 ## 10. Roadmap por fases

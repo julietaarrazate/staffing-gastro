@@ -31,6 +31,17 @@
 <script>
   document.getElementById("reintentar").addEventListener("click", function () { location.reload(); });
   window.addEventListener("online", function () { location.reload(); });
+  // Si la red volvió mientras esta página cargaba, el evento «online» ya pasó
+  // y nadie recarga. Con red, se prueba si la app responde y recién ahí se
+  // recarga (si el servidor sigue caído no entra en un bucle de recargas).
+  function probar() {
+    if (!navigator.onLine) return;
+    fetch(location.href, { cache: "no-store" })
+      .then(function (r) { if (r.ok) location.reload(); })
+      .catch(function () {});
+  }
+  probar();
+  setInterval(probar, 5000);
 </script>
 </body>
 </html>
