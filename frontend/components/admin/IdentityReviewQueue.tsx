@@ -423,7 +423,11 @@ export default function IdentityReviewQueue() {
                 label="Motivo del rechazo (opcional)"
                 value={reason}
                 onChange={setReason}
-                placeholder="Ej: DNI ilegible"
+                placeholder={
+                  isBusiness(claim)
+                    ? "Ej: la constancia no es de este comercio"
+                    : "Ej: DNI ilegible"
+                }
               />
               <div className="mt-2 flex gap-2">
                 <Button

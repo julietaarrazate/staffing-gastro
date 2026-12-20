@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 import { destinoTrasIngreso } from "@/lib/perfil-faltante";
-import { api, isAccountSuspended } from "@/lib/api";
+import { ApiError, api, isAccountSuspended } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import GoogleAuthButton from "@/components/GoogleAuthButton";
 import PantallaAcceso from "@/components/acceso/pase/PantallaAccesoPase";
@@ -101,7 +101,11 @@ function LoginForm() {
     } catch (err) {
       esperar(err);
       if (isAccountSuspended(err)) setSuspended(true);
-      else setError(getErrorMessage(err, "No se pudo iniciar sesión"));
+      // Un 5xx sin código propio es un problema nuestro: no se muestra el
+      // `detail` crudo del servidor.
+      else if (err instanceof ApiError && err.status >= 500 && !err.code) {
+        setError("No pudimos ingresarte por un problema nuestro. Probá de nuevo en unos minutos.");
+      } else setError(getErrorMessage(err, "No se pudo iniciar sesión"));
       // Cada token de Turnstile sirve una vez: tras un error, uno nuevo.
       setTurnstileReset((n) => n + 1);
     } finally {
