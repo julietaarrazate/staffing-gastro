@@ -49,6 +49,7 @@ export default function ActualizadorVersion() {
      * al terminar (con `recargarYa` si alguno de los descartados lo pedía). */
     let repetir: { recargarYa: boolean } | null = null;
     let ocultaDesde: number | null = null;
+    let vivo = true;
 
     async function chequear(recargarYa: boolean) {
       if (chequeando) {
@@ -58,6 +59,7 @@ export default function ActualizadorVersion() {
       chequeando = true;
       try {
         const remota = await pedirVersionRemota();
+        if (!vivo) return;
         if (!remota || !debeRecargar({ local: VERSION_LOCAL, remota, yaRecargadoPor: leerRecargadoPor() })) {
           return;
         }
@@ -67,7 +69,7 @@ export default function ActualizadorVersion() {
         chequeando = false;
         const otra = repetir;
         repetir = null;
-        if (otra) void chequear(otra.recargarYa);
+        if (otra && vivo) void chequear(otra.recargarYa);
       }
     }
 
@@ -89,6 +91,7 @@ export default function ActualizadorVersion() {
     document.addEventListener("visibilitychange", alCambiarVisibilidad);
     const t = setInterval(() => void chequear(false), CADA_MS);
     return () => {
+      vivo = false;
       document.removeEventListener("visibilitychange", alCambiarVisibilidad);
       clearInterval(t);
     };
