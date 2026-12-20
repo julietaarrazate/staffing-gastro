@@ -16,9 +16,12 @@ import {
   type BottomPaddingApplier,
 } from "@/lib/map/camera";
 import { haversineKm } from "@/lib/map/geo";
-import { turnosParaEncuadrar } from "@/lib/map/encuadre";
+import { puntosDelEncuadre, type VistaDelMapa } from "@/lib/map/centro-del-mapa";
 import { anchoEstimadoPin, colocarPastillas, proyectarEnEncuadre, type PinParaPastilla } from "@/lib/map/pastillas";
 import { Shift } from "@/lib/types";
+
+/** Ancho (px) desde el que el título no flota sobre el mapa (`md`). */
+const ANCHO_SIN_CIELO = 768;
 
 /** Desde este zoom el nombre del local se ve al lado de cada pin. */
 const ZOOM_NOMBRES = 15;
@@ -51,15 +54,16 @@ function boundsToBbox(map: MapRef): [number, number, number, number] {
  */
 export default function ShiftMap({
   shifts,
-  center,
+  vista,
   activeId,
   onSelect,
   followActive,
   bottomPadding = 0,
-  sinOrigen = false,
 }: {
   shifts: Shift[];
-  center: [number, number];
+  /** Dónde abre y si hay punto propio: `centroDelMapa` (`lib/map/centro-del-mapa.ts`),
+   * el criterio único de todas las pantallas con mapa. */
+  vista: VistaDelMapa;
   activeId: string | null;
   onSelect: (id: string) => void;
   /** Si la cámara acompaña a la tarjeta activa. Al abrir es `false`: el mapa
@@ -69,14 +73,12 @@ export default function ShiftMap({
   /** Alto en px que la hoja de tarjetas tapa abajo (mobile). La cámara lo deja
    * libre para que el encuadre y los vuelos caigan arriba de la hoja. */
   bottomPadding?: number;
-  /** `true` si `center` no es dónde está la persona (sólo un lugar para abrir el
-   * mapa): no se dibuja el punto azul ni el anillo de cercanía. */
-  sinOrigen?: boolean;
 }) {
   const mapRef = useRef<MapRef | null>(null);
   const [viewport, setViewport] = useState<Viewport | null>(null);
-  const initialCenterRef = useRef(center);
-  const hasCenteredOnUserRef = useRef(false);
+  const center = vista.centro;
+  // Sin referencia real (vista amplia o esperando) no hay punto azul ni anillo.
+  const sinOrigen = !vista.conPunto;
   // ESTADO, no sólo la ref: los dos efectos de cámara de abajo necesitan
   // volver a correr cuando el mapa termina de cargar. Con sólo `mapRef` no
   // pueden — mutar una ref no dispara ningún re-render, así que un efecto que
@@ -133,42 +135,47 @@ export default function ShiftMap({
     []
   );
 
-  // Apertura: encuadra a la persona y a los turnos más cercanos (hasta tres,
-  // dentro de 15 km; `lib/map/encuadre.ts`). Antes abría fijo en zoom 14
+  // Apertura: encuadra la referencia y los resultados más cercanos (hasta
+  // tres, dentro de 15 km; `puntosDelEncuadre`). Antes abría fijo en zoom 14
   // (±1,3 km): con pocos turnos el mapa abría vacío y la persona creía que no
   // había trabajo (recorrida previa a la beta, 2026-12-19). Encuadra UNA vez,
-  // cuando ya están la ubicación y la primera tanda de turnos: filtrar o
+  // cuando ya están la referencia y la primera tanda de turnos: filtrar o
   // deslizar tarjetas después no mueve la cámara, ni tampoco si la persona ya
-  // movió el mapa. Sin turnos cerca queda el vuelo a la persona de siempre.
-  // `maxZoom: 14`: nunca acerca más que antes (las pastillas con el nombre
-  // del local aparecen desde `ZOOM_NOMBRES`).
+  // movió el mapa. Sin turnos cerca, vuela a `vista.centro` con `vista.zoom`
+  // (la referencia de cerca o CABA de lejos). Mientras la vista está
+  // `esperando` no se mueve: si encuadrara, la referencia real ya no movería
+  // la cámara al llegar. `maxZoom: 14`: nunca acerca más que antes (las
+  // pastillas con el nombre del local aparecen desde `ZOOM_NOMBRES`).
   const encuadradoRef = useRef(false);
-  const vueloAPersonaRef = useRef<string | null>(null);
+  const vueloRef = useRef<string | null>(null);
   const personaMovioRef = useRef(false);
+  const [lat, lng] = center;
+  const { estado, zoom } = vista;
   useEffect(() => {
     const map = mapRef.current;
     if (!ready || !map || encuadradoRef.current || personaMovioRef.current) return;
-    const [initLat, initLng] = initialCenterRef.current;
-    const enUbicacionReal = sinOrigen || center[0] !== initLat || center[1] !== initLng;
-    if (!enUbicacionReal) return;
-    hasCenteredOnUserRef.current = true;
-    const cercanos = turnosParaEncuadrar(shifts, center);
-    if (cercanos.length === 0) {
-      const clave = `${center[0]},${center[1]}`;
-      if (vueloAPersonaRef.current === clave) return;
-      vueloAPersonaRef.current = clave;
-      const options = { zoom: 14, duration: 1400, bottomPadding: paddingRef.current };
-      flyToPoint(map, center, options);
+    if (estado === "esperando") return;
+    const puntos = puntosDelEncuadre(vista, shifts);
+    if (puntos.length === 0) {
+      const clave = `${lat},${lng},${zoom}`;
+      if (vueloRef.current === clave) return;
+      vueloRef.current = clave;
+      flyToPoint(map, [lat, lng], { zoom, duration: 1400, bottomPadding: paddingRef.current });
       return;
     }
     encuadradoRef.current = true;
-    const puntos: [number, number][] = sinOrigen ? cercanos : [center, ...cercanos];
-    // Arriba, 150 px: en el teléfono el título y los filtros flotan sobre el
-    // mapa y tapaban el punto de la persona. Abajo, la hoja va como padding
-    // del mapa (`createBottomPaddingApplier`); se comprobó en el teléfono que
-    // el encuadre queda arriba de las tarjetas.
-    fitPoints(map, puntos, { padding: { top: 150, left: 48, right: 48, bottom: 48 }, maxZoom: 14, duration: 900 });
-  }, [center, ready, shifts, sinOrigen]);
+    // En el teléfono el título, los chips y el aviso flotan sobre el mapa
+    // (hasta ~250 px con el título en tres renglones y «No pudimos ubicarte»,
+    // más los ~40 px del globo del pin, que se dibuja arriba de su punto)
+    // y tapaban el punto y los pines de arriba. Desde `md` el título va en el
+    // panel de al lado y no hay nada encima. Abajo, la hoja va como padding
+    // del mapa (`createBottomPaddingApplier`); el encuadre queda arriba de las
+    // tarjetas.
+    const arriba = map.getContainer().clientWidth < ANCHO_SIN_CIELO ? 290 : 56;
+    fitPoints(map, puntos, { padding: { top: arriba, left: 48, right: 48, bottom: 48 }, maxZoom: 14, duration: 900 });
+    // `vista` entra por sus partes (la identidad cambia en cada render del padre).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lat, lng, estado, zoom, ready, shifts]);
 
   const active = shifts.find((s) => s.id === activeId);
   const activeLat = active?.latitude;
@@ -245,7 +252,7 @@ export default function ShiftMap({
   return (
     <MapView
       center={center}
-      zoom={14}
+      zoom={vista.zoom}
       onLoad={handleLoad}
       onMoveEnd={handleMoveEnd}
       className="absolute inset-0 h-full w-full"

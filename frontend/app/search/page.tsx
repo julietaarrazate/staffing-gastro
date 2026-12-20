@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import { useCompanyPlace } from "@/lib/company-place";
+import { centroDelMapa, type Fuente } from "@/lib/map/centro-del-mapa";
 import Link from "next/link";
 import { SKILL_LABELS, WORKER_SKILLS, WorkerMapResult, WorkerSkill, type Shift } from "@/lib/types";
 import { Button, EmptyState, ErrorBanner, Skeleton } from "@/components/ui";
@@ -34,9 +35,6 @@ const WorkerSearchMap = dynamic(() => import("@/components/WorkerSearchMap"), {
   ssr: false,
   loading: () => <div className="absolute inset-0 animate-pulse bg-surface" />,
 });
-
-// Centro por defecto: Obelisco (CABA), por si el navegador no comparte ubicación.
-const DEFAULT_CENTER: [number, number] = [-34.6037, -58.3816];
 
 function isWorkerSkill(value: string | null): value is WorkerSkill {
   return value !== null && (WORKER_SKILLS as string[]).includes(value);
@@ -96,36 +94,42 @@ function SearchPageContent() {
   const { user, token } = useRequireAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [geoCenter, setGeoCenter] = useState<[number, number]>(DEFAULT_CENTER);
-  // Comercio: la búsqueda parte de su local (U073). Sin local cargado busca
-  // desde donde está (la ubicación del navegador, como quien trabaja) y la
-  // pantalla lo dice con todas las letras (Julieta, 2026-12-20: antes se veía
-  // Retiro, ni ella ni el local). Si niega el permiso o no hay ubicación, no
-  // se inventa un punto: vista amplia de CABA y «Completar ubicación del local».
+  // Desde dónde se busca y dónde abre el mapa: el criterio único de las
+  // pantallas con mapa (`centroDelMapa`, `lib/map/centro-del-mapa.ts`).
+  // Comercio: su local (U073) → donde está ahora, con permiso, y la pantalla
+  // lo dice con todas las letras (Julieta, 2026-12-20: antes se veía Retiro, ni
+  // ella ni el local) → CABA de lejos, sin punto, sin buscar y con «Completar
+  // ubicación del local». Admin: donde está → CABA de lejos, sin punto, buscando
+  // en la ciudad (antes, el Obelisco con el punto azul como si estuviera ahí).
   const isEmployer = user?.role === "employer";
   const { place: companyPlace, loaded: placeLoaded, error: placeError, retry: retryPlace } = useCompanyPlace(isEmployer ? token : null);
-  // Lo que respondió el navegador al pedirle la ubicación al comercio sin local.
-  const [geoComercio, setGeoComercio] = useState<"pidiendo" | "ok" | "no">("pidiendo");
-  const origin: "esperando" | "local" | "sin-local" | "error" | "cerca" | "aqui" = !user
+  // Lo que respondió el navegador: `undefined` mientras no se sabe, `null` si no hay.
+  const [gps, setGps] = useState<Fuente>(undefined);
+  const localLat = companyPlace?.latitude ?? null;
+  const localLng = companyPlace?.longitude ?? null;
+  const vista = useMemo(() => {
+    const local: Fuente = !placeLoaded ? undefined : localLat != null && localLng != null ? [localLat, localLng] : null;
+    return centroDelMapa(isEmployer ? "employer" : "admin", { local, ubicacion: gps });
+  }, [isEmployer, placeLoaded, localLat, localLng, gps]);
+  const origin: "esperando" | "local" | "sin-local" | "error" | "cerca" | "aqui" | "amplia" = !user
     ? "esperando"
-    : !isEmployer
-      ? "cerca"
-      : !placeLoaded
+    : isEmployer && placeLoaded && placeError
+      ? "error"
+      : vista.estado === "esperando"
         ? "esperando"
-        : placeError
-          ? "error"
-          : companyPlace
+        : vista.desde === "local"
           ? "local"
-          : geoComercio === "ok"
-          ? "aqui"
-          : geoComercio === "pidiendo"
-          ? "esperando"
-          : "sin-local";
+          : vista.desde === "ubicacion"
+            ? isEmployer
+              ? "aqui"
+              : "cerca"
+            : isEmployer
+              ? "sin-local"
+              : "amplia";
   const comercioSinLocal = isEmployer && placeLoaded && !placeError && !companyPlace;
-  const originLat = origin === "local" && companyPlace ? companyPlace.latitude : geoCenter[0];
-  const originLng = origin === "local" && companyPlace ? companyPlace.longitude : geoCenter[1];
-  // Memoizado: el efecto de búsqueda depende de la identidad del centro.
-  const center = useMemo<[number, number]>(() => [originLat, originLng], [originLat, originLng]);
+  // Quien no es comercio (el admin) y el comercio sin local le piden la ubicación al navegador.
+  const pideUbicacion = !!user && (!isEmployer || comercioSinLocal);
+  const center = vista.centro;
   // Precargable por URL (?skill=mozo): el asistente de IA (buscar_candidatos)
   // te trae directo con el filtro ya puesto.
   const [skill, setSkill] = useState<WorkerSkill | "">(() => {
@@ -194,36 +198,26 @@ function SearchPageContent() {
   // de que la primera búsqueda resuelva.
   const [loading, setLoading] = useState(true);
   // D4 (auditoría de producto/UI 2026-08-09): al montar se busca con
-  // DEFAULT_CENTER de inmediato, y otra vez cuando `getCurrentPosition`
-  // resuelve con la ubicación real — sin esto, si la respuesta del centro
-  // por defecto llega DESPUÉS que la de la ubicación real (variación de
-  // latencia normal), pisaba los resultados correctos con los del Obelisco.
+  // un centro y otra vez con otro (por ejemplo, si cambia la referencia) —
+  // sin esto, si la respuesta del primero llega DESPUÉS que la del segundo
+  // (variación de latencia normal), pisaba los resultados correctos.
   // Contador de secuencia: sólo la búsqueda más reciente puede escribir
   // estado; una respuesta vieja que llega tarde se descarta en silencio.
   const searchSeq = useRef(0);
 
   useEffect(() => {
-    // El trabajador (y el admin) miden desde donde están; el comercio, desde
-    // su local, y sólo sin local le pide la ubicación al navegador.
-    const pide = origin === "cerca" || comercioSinLocal;
-    if (!token || !pide) return;
+    // El admin mide desde donde está; el comercio, desde su local, y sólo sin
+    // local le pide la ubicación al navegador.
+    if (!token || !pideUbicacion) return;
     if (!navigator.geolocation) {
-      if (comercioSinLocal) setGeoComercio("no");
+      setGps(null);
       return;
     }
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setGeoCenter([pos.coords.latitude, pos.coords.longitude]);
-        if (comercioSinLocal) setGeoComercio("ok");
-      },
-      () => {
-        // Quien trabaja se queda con el centro por defecto; el comercio sin
-        // local, con la vista amplia y el aviso de completar el local.
-        if (comercioSinLocal) setGeoComercio("no");
-      }
+      (pos) => setGps([pos.coords.latitude, pos.coords.longitude]),
+      () => setGps(null)
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [origin === "cerca", comercioSinLocal, token]);
+  }, [pideUbicacion, token]);
 
   function paramsDeBusqueda(offset: number) {
     const params = new URLSearchParams({
@@ -378,7 +372,7 @@ function SearchPageContent() {
   const placeFailed = origin === "error";
   // El título de la pantalla: cuántas personas hay y respecto de qué (el comercio
   // mide desde su local; el admin, desde donde está).
-  const cerca = origin === "cerca" || origin === "aqui" ? "cerca tuyo" : "cerca de tu local";
+  const cerca = origin === "cerca" || origin === "aqui" ? "cerca tuyo" : origin === "amplia" ? "en Buenos Aires" : "cerca de tu local";
   const titulo = placeFailed
     ? "No pudimos ubicar tu local"
     : sinLocal
@@ -406,6 +400,11 @@ function SearchPageContent() {
         <Link href="/profile/edit" className="underline">
           Cargá la dirección del local para buscar desde ahí
         </Link>
+      </p>
+    ) : origin === "amplia" ? (
+      <p data-testid="search-origin" className="buscar-origen flex items-center gap-1.5 text-xs font-semibold lg:text-body lg:font-medium">
+        <MapPinIcon size={13} className="shrink-0" />
+        No pudimos ubicarte: se busca en toda la ciudad
       </p>
     ) : sinLocal ? (
       // En mobile la hoja arranca replegada y el botón del estado vacío queda
@@ -467,7 +466,9 @@ function SearchPageContent() {
             workers.map((worker) => (
               <PersonaCerca
                 key={worker.profile_id}
-                worker={worker}
+                // En la vista amplia la API mide desde el centro de la ciudad:
+                // esa distancia no es «de vos» y no se muestra.
+                worker={origin === "amplia" ? { ...worker, distance_km: null } : worker}
                 invitar={
                   invitando && token
                     ? {
@@ -526,7 +527,7 @@ function SearchPageContent() {
 
       {/* Mapa + overlays mobile */}
       <div ref={mapaRef} className="buscar-mapa tarjeta-compu tarjeta-compu-mapa relative h-full flex-1 overflow-hidden lg:col-span-8 lg:h-auto lg:min-h-0">
-        <WorkerSearchMap center={center} workers={workers} showOrigin={origin === "local" || origin === "cerca" || origin === "aqui"} zoom={sinLocal ? 11 : 13} className="absolute inset-0 h-full w-full" />
+        <WorkerSearchMap vista={vista} workers={workers} className="absolute inset-0 h-full w-full" />
 
         {/* El mapa es el cielo (ADR-0028, como `/map`): arriba se funde con el
             cielo de la app (lo hace el CSS sobre el lienzo) y encima van el

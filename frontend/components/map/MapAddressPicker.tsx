@@ -22,10 +22,12 @@ import { searchAddress, type GeocodeResult } from "@/lib/geocoder";
 import { TextField } from "@/components/ui";
 import { SearchIcon, MapPinIcon, AlertTriangleIcon, XCircleIcon } from "@/components/icons";
 import { cn } from "@/lib/cn";
+import { CENTRO_CABA, ZOOM_AMPLIO } from "@/lib/map/centro-del-mapa";
 
 const DEBOUNCE_MS = 400;
-/** Obelisco (CABA): centro por defecto hasta que haya una búsqueda o un pin previo. */
-const DEFAULT_CENTER: [number, number] = [-34.6037, -58.3816];
+/** Sin pin todavía: CABA de lejos y sin marcador (la vista amplia de
+ *  `centroDelMapa`), hasta que haya una búsqueda o un pin previo. */
+const DEFAULT_CENTER = CENTRO_CABA;
 
 export interface MapAddressSelection {
   address: string;
@@ -268,7 +270,7 @@ export default function MapAddressPicker({
       <div className="mapa-selector relative h-64 w-full overflow-hidden rounded-[var(--radius-card)] ring-1 ring-line">
         <MapView
           center={pin ? [pin.lat, pin.lng] : DEFAULT_CENTER}
-          zoom={hasInitialPin ? 16 : 12}
+          zoom={hasInitialPin ? 16 : ZOOM_AMPLIO}
           onLoad={handleLoad}
           className="absolute inset-0 h-full w-full"
           // Mapa embebido en un formulario largo con scroll (reporte real de

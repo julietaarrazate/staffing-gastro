@@ -25,6 +25,7 @@ import {
   getStoredLocation,
   sortByDistance,
 } from "@/lib/current-location";
+import { centroDelMapa, fuenteDe, origenDeLaVista, type Fuente, type VistaDelMapa } from "@/lib/map/centro-del-mapa";
 import { filtrarTurnos, hayFiltros, SIN_FILTROS, type FiltrosMapa } from "@/lib/map/filtros-mapa";
 import { sortByBestPay } from "@/lib/pay";
 import { FlameIcon, StarIcon } from "@/components/icons";
@@ -60,9 +61,6 @@ const ShiftMap = dynamic(() => import("@/components/worker/ShiftMap"), {
   loading: () => <div className="absolute inset-0 animate-pulse bg-surface" />,
 });
 
-// Último recurso para abrir el mapa: sin ubicación ni turnos con coordenadas.
-const DEFAULT_CENTER: [number, number] = [-34.6037, -58.3816]; // Obelisco
-
 
 /** El turno resaltado en la compu (por un pin, el mouse o el teclado) y si la
  *  cámara lo acompaña. Vive fuera de React: resaltar una fila no vuelve a
@@ -93,17 +91,15 @@ function crearResaltado() {
 type StoreResaltado = ReturnType<typeof crearResaltado>;
 
 /** El mapa de turnos al lado de la lista (`lg`). Memoizado: sólo se redibuja si
- *  cambian los turnos o el centro, o el turno resaltado (que lee del store). */
+ *  cambian los turnos o la vista, o el turno resaltado (que lee del store). */
 const MapaLateral = memo(function MapaLateral({
   shifts,
-  center,
-  sinOrigen,
+  vista,
   store,
   onSelect,
 }: {
   shifts: Shift[];
-  center: [number, number];
-  sinOrigen: boolean;
+  vista: VistaDelMapa;
   store: StoreResaltado;
   onSelect: (id: string) => void;
 }) {
@@ -114,7 +110,7 @@ const MapaLateral = memo(function MapaLateral({
       data-testid="buscar-mapa"
       className="buscar-mapa-lateral absolute inset-0 overflow-hidden"
     >
-      <ShiftMap shifts={shifts} center={center} activeId={id} onSelect={onSelect} followActive={seguir} sinOrigen={sinOrigen} />
+      <ShiftMap shifts={shifts} vista={vista} activeId={id} onSelect={onSelect} followActive={seguir} />
     </aside>
   );
 });
@@ -190,7 +186,14 @@ export default function BuscarPage() {
   // «Estoy acá» (la ubicación de esta pestaña, que no sale del dispositivo): desde
   // dónde se miden y se ordenan los turnos; sin ella, la zona del perfil.
   const [here, setHere] = useState<CurrentLocation | null>(null);
-  useEffect(() => setHere(getStoredLocation()), []);
+  // Hasta leerla (al montar) no se sabe si hay: la cadena del mapa espera.
+  const [hereLeido, setHereLeido] = useState(false);
+  useEffect(() => {
+    setHere(getStoredLocation());
+    setHereLeido(true);
+  }, []);
+  // La zona del perfil, como fuente de la cadena: `undefined` hasta la primera carga.
+  const [perfilFuente, setPerfilFuente] = useState<Fuente>(undefined);
   // En la compu, el mapa al lado: el turno resaltado (por el pin o por pasar el
   // mouse sobre su fila) y si la cámara lo acompaña (sólo cuando se toca un pin).
   const esCompu = useEsCompu();
@@ -248,8 +251,11 @@ export default function BuscarPage() {
         const appliedIds = appliedShiftIds(applied);
         setShifts(feed.filter((s) => !appliedIds.has(s.id) && !ocultos.current.has(s.id)));
         setProfile(prof);
+        setPerfilFuente(fuenteDe(prof));
         setError(null);
       } catch (err) {
+        // Sin perfil, la cadena del mapa no espera para siempre.
+        setPerfilFuente((p) => (p === undefined ? null : p));
         if (!silent && mine === latestLoad.current) {
           setError(err instanceof ApiError ? err.message : "No se pudieron cargar los turnos");
         }
@@ -302,14 +308,21 @@ export default function BuscarPage() {
     }
   }
 
-  // «Disponible ahora» vigente (ADR-0043): mismo orden que `originFor`.
+  // Desde dónde se mide y dónde abre el mapa de la compu: el criterio único de
+  // las pantallas con mapa (`centroDelMapa`). «Estoy acá» → «Disponible ahora»
+  // vigente (ADR-0043) → la zona del perfil → CABA de lejos, sin punto ni
+  // distancias (antes el mapa abría en el primer turno de la lista).
   const disponible = useAvailableNow(token);
-  const originLat = here?.latitude ?? disponible.origin?.[0] ?? profile?.latitude ?? null;
-  const originLng = here?.longitude ?? disponible.origin?.[1] ?? profile?.longitude ?? null;
-  const origin = useMemo<[number, number] | null>(
-    () => (originLat != null && originLng != null ? [originLat, originLng] : null),
-    [originLat, originLng]
+  const vista = useMemo(
+    () =>
+      centroDelMapa("worker", {
+        ubicacion: hereLeido ? (here ? [here.latitude, here.longitude] : null) : undefined,
+        disponible: disponible.loading ? undefined : disponible.origin,
+        perfil: perfilFuente,
+      }),
+    [hereLeido, here, disponible.loading, disponible.origin, perfilFuente]
   );
+  const origin = origenDeLaVista(vista);
   const sortedShifts = useMemo(() => {
     const byDistance = sortByDistance(shifts, origin);
     const sorted = sort === "pay" ? sortByBestPay(byDistance) : byDistance;
@@ -326,13 +339,6 @@ export default function BuscarPage() {
   useEffect(() => {
     resaltado.poner(null, false);
   }, [resaltado, sortedShifts, esCompu]);
-
-  // El mapa abre donde está la persona; sin ubicación, en el primer turno con
-  // coordenadas (y sin el punto azul, que no sería ella).
-  const primeroConCoords = sortedShifts.find((s) => s.latitude != null && s.longitude != null);
-  const centroLat = origin?.[0] ?? primeroConCoords?.latitude ?? DEFAULT_CENTER[0];
-  const centroLng = origin?.[1] ?? primeroConCoords?.longitude ?? DEFAULT_CENTER[1];
-  const centro = useMemo<[number, number]>(() => [centroLat, centroLng], [centroLat, centroLng]);
 
   const elegirEnMapa = useMemo(
     () => (id: string) => {
@@ -503,7 +509,7 @@ export default function BuscarPage() {
           {dialogo}
         </div>
         <div className="buscar-mapa tarjeta-compu tarjeta-compu-mapa relative col-span-7 min-[1440px]:col-span-8 min-h-0 overflow-hidden">
-          <MapaLateral shifts={sortedShifts} center={centro} sinOrigen={origin === null} store={resaltado} onSelect={elegirEnMapa} />
+          <MapaLateral shifts={sortedShifts} vista={vista} store={resaltado} onSelect={elegirEnMapa} />
         </div>
       </div>
     );
