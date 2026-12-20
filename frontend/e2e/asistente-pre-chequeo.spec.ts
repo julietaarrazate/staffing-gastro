@@ -240,7 +240,7 @@ test("repetir_turno: abre el mismo borrador, con el aviso de qué turno se repit
   await expect(page.getByTestId("pre-chequeo-aviso")).toContainText("Armé un borrador igual a tu turno de Mozo/a");
   await expect(page.getByTestId("pre-chequeo-supuestos")).toContainText("Copié tu turno de Mozo/a del sábado 12/12");
   await expect(chequeo(page)).toContainText("$70.000");
-  await expect(chequeo(page)).toContainText("Dress code: Camisa negra");
+  await expect(chequeo(page)).toContainText("Vestimenta: Camisa negra");
   await expect(page.getByRole("button", { name: "Publicar turno" })).toBeDisabled();
 });
 
@@ -289,9 +289,9 @@ test("evento: cada rol con su horario y su pago, chequeo previo y doble confirma
   await expect(page).toHaveURL(/\/shifts\/new-event/);
   await expect(chequeo(page)).toBeVisible();
   await expect(chequeo(page)).toContainText("4 × Mozo/a");
-  await expect(chequeo(page)).toContainText("Horario del evento · $40.000 c/u");
+  await expect(chequeo(page)).toContainText("Horario del evento · $40.000 por persona");
   await expect(chequeo(page)).toContainText("2 × Bartender");
-  await expect(chequeo(page)).toContainText("Horario propio: 18:00 → 02:00 · $50.000 c/u");
+  await expect(chequeo(page)).toContainText("Horario propio: 18:00 → 02:00 · $50.000 por persona");
   await expect(page.getByTestId("pre-chequeo-supuestos")).toContainText('Bartender: Entendí 18:00 (dijiste "a las 6")');
   // El asistente no pone nombre al evento: falta, y no se puede confirmar.
   await expect(page.getByTestId("pre-chequeo-faltan")).toContainText("El nombre del evento");

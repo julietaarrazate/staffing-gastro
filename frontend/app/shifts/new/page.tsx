@@ -890,7 +890,7 @@ function NewShiftWizard() {
     tips ? "Con propinas" : "Sin propinas",
     meal ? "Comida del personal" : null,
     urgent ? "Urgente" : null,
-    dressCode.trim() ? `Dress code: ${dressCode.trim()}` : null,
+    dressCode.trim() ? `Vestimenta: ${dressCode.trim()}` : null,
   ].filter((e): e is string => e !== null);
   const mayuscula = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice(1);
   const renglonesChequeo: RenglonChequeo[] = [
@@ -1238,7 +1238,7 @@ function NewShiftWizard() {
                 </div>
                 <div className="mt-5">
                   <TextField
-                    label="Dress code (opcional)"
+                    label="Vestimenta (opcional)"
                     value={dressCode}
                     onChange={(v) => {
                       tocar("dressCode");

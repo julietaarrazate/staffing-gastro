@@ -110,16 +110,16 @@ test("el cielo cuenta los turnos de hoy en una línea, con cuántos están sin c
   await expect(page.getByTestId("panel-sin-cubrir")).toHaveText("1 sin cubrir");
   // Sin los tres contadores de antes.
   await expect(page.getByTestId("panel-estados")).toHaveCount(0);
-  await expect(page.getByTestId("panel-cielo").getByText("Marchando")).toBeVisible();
+  await expect(page.getByTestId("panel-cielo").getByText("Buscando personal")).toBeVisible();
   // El saludo y el número son una sola línea (el chip de «sin cubrir» queda a su lado).
   const caja = await page.getByTestId("panel-titulo").locator("span").first().boundingBox();
   expect(caja!.height).toBeLessThan(34);
 });
 
-test("«Evento» es un chip chico en la fila del estado, a la derecha de «Marchando»", async ({ page }) => {
+test("«Evento» es un chip chico en la fila del estado, a la derecha de «Buscando personal»", async ({ page }) => {
   await abrir(page);
   const cielo = page.getByTestId("panel-cielo");
-  const marchando = await cielo.getByText("Marchando").boundingBox();
+  const marchando = await cielo.getByText("Buscando personal").boundingBox();
   const evento = cielo.getByRole("link", { name: "Evento" });
   await expect(evento).toHaveAttribute("href", "/shifts/new-event");
   const e = (await evento.boundingBox())!;

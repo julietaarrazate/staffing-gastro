@@ -161,8 +161,11 @@ function resumen(cantidad: number, opts: { urgentes: boolean; porPago: boolean; 
     : `${cuantos}, primero los urgentes y después los más cercanos`;
 }
 
+// Búsqueda de turnos = pantalla del trabajador: el comercio va a la suya (personas).
+const DESVIO_COMERCIO = { employer: "/search" } as const;
+
 export default function BuscarPage() {
-  const { token } = useRequireAuth();
+  const { token } = useRequireAuth({ roles: ["worker"], desvio: DESVIO_COMERCIO });
   const { requestOptIn } = usePushPrompt();
   const toast = useToast();
   const [skill, setSkill] = useState<WorkerSkill | "">("");

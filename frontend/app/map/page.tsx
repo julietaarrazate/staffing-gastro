@@ -434,7 +434,7 @@ function MapaCelularYTablet() {
   // Vacío: si había turnos y todos quedan lejos de donde está la persona, no
   // se afirma que no hay nada: el mapa sólo trae los de la zona del perfil, y
   // los de otras zonas se ven en Buscar.
-  const goToSearch = { label: "Ver todos en Buscar", onClick: () => router.push("/buscar") };
+  const goToSearch = { label: "Ver todos en Buscar", onClick: () => router.push(user?.role === "admin" ? "/search" : "/buscar") };
   const allFarFromHere = !error && farFromHere;
   const emptyTitle = error
     ? CARGA_FALLIDA_TITULO
@@ -765,7 +765,7 @@ function MapaCelularYTablet() {
                     {shift.quantity} {shift.quantity === 1 ? "persona" : "personas"}
                   </p>
                   {shift.dress_code && (
-                    <p className="text-sm text-ink-soft">Dress code: {shift.dress_code}</p>
+                    <p className="text-sm text-ink-soft">Vestimenta: {shift.dress_code}</p>
                   )}
                   {shift.description && (
                     <p className="text-sm text-ink-soft">{shift.description}</p>

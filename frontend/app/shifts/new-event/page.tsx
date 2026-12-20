@@ -300,7 +300,7 @@ function NewEventForm() {
     tips ? "Con propinas" : "Sin propinas",
     meal ? "Comida del personal" : null,
     urgent ? "Urgente" : null,
-    dressCode.trim() ? `Dress code: ${dressCode.trim()}` : null,
+    dressCode.trim() ? `Vestimenta: ${dressCode.trim()}` : null,
   ].filter((e): e is string => e !== null);
   const faltan = [
     name.trim() === "" ? "El nombre del evento" : null,
@@ -353,7 +353,7 @@ function NewEventForm() {
               ? `Horario propio: ${tramo(r.startAt, propio.fin)}`
               : "Horario propio: falta corregirlo"
             : "Horario del evento",
-          Number(r.payAmount) > 0 ? `${formatArs(Number(r.payAmount))} c/u` : "Falta el pago",
+          Number(r.payAmount) > 0 ? `${formatArs(Number(r.payAmount))} por persona` : "Falta el pago",
         ].join(" · "),
         onEditar: () => editar(`rol-${r.key}`),
       };
@@ -600,7 +600,7 @@ function NewEventForm() {
         </div>
 
         <TextField
-          label="Dress code (opcional)"
+          label="Vestimenta (opcional)"
           value={dressCode}
           onChange={setDressCode}
           placeholder="Ej: camisa negra"
@@ -674,7 +674,7 @@ function NewEventForm() {
                     />
                   </label>
                   <label className="flex min-w-0 flex-1 flex-col gap-1">
-                    <span className="text-xs font-semibold text-ink-soft">Pago c/u</span>
+                    <span className="text-xs font-semibold text-ink-soft">Pago por persona</span>
                     <PesosInput
                       placeholder="15.000"
                       value={role.payAmount}
@@ -776,7 +776,7 @@ function NewEventForm() {
                   {Number(r.count) || 0} × {SKILL_LABELS[r.position]}
                 </dt>
                 <dd data-falta={Number(r.payAmount) > 0 ? undefined : ""}>
-                  {Number(r.payAmount) > 0 ? `${formatArs(Number(r.payAmount))} c/u` : "Sin pago"}
+                  {Number(r.payAmount) > 0 ? `${formatArs(Number(r.payAmount))} por persona` : "Sin pago"}
                   {r.propio && horarioDe(r)?.valido && ` · ${tramo(r.startAt, horarioDe(r)!.fin)}`}
                 </dd>
               </div>
@@ -793,7 +793,7 @@ function NewEventForm() {
               {tips && <span className="chip-suave">+ propinas</span>}
               {meal && <span className="chip-suave">Comida</span>}
               {urgent && <span className="chip-suave">Urgente</span>}
-              {dressCode.trim() !== "" && <span className="chip-suave">Dress code: {dressCode.trim()}</span>}
+              {dressCode.trim() !== "" && <span className="chip-suave">Vestimenta: {dressCode.trim()}</span>}
             </div>
           )}
         </div>

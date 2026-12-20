@@ -5,7 +5,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 import { destinoTrasIngreso } from "@/lib/perfil-faltante";
-import { api, ApiError, isAccountSuspended } from "@/lib/api";
+import { api, isAccountSuspended } from "@/lib/api";
+import { getErrorMessage } from "@/lib/errors";
 import GoogleAuthButton from "@/components/GoogleAuthButton";
 import PantallaAcceso from "@/components/acceso/pase/PantallaAccesoPase";
 import { Button, TextField } from "@/components/ui";
@@ -100,7 +101,7 @@ function LoginForm() {
     } catch (err) {
       esperar(err);
       if (isAccountSuspended(err)) setSuspended(true);
-      else setError(err instanceof ApiError ? err.message : "No se pudo iniciar sesión");
+      else setError(getErrorMessage(err, "No se pudo iniciar sesión"));
       // Cada token de Turnstile sirve una vez: tras un error, uno nuevo.
       setTurnstileReset((n) => n + 1);
     } finally {
@@ -125,9 +126,7 @@ function LoginForm() {
       // consistente con que su exploración ya es de por sí compartida.
       router.replace(bienvenidaHref(next));
     } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : "No se pudo entrar como invitado"
-      );
+      setError(getErrorMessage(err, "No se pudo entrar como invitado"));
     } finally {
       setGuestLoading(null);
     }

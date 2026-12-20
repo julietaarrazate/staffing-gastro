@@ -17,6 +17,7 @@ import {
   isCancellable,
   withFreshState,
 } from "@/lib/cancelar-turno";
+import { nextStepFor } from "@/lib/shift-next-step";
 import {
   FAMILY_ORDER,
   diaParaFamilia,
@@ -614,6 +615,16 @@ function MyShiftsPanel() {
   // Lo que responde el cielo: sólo cuando la lista está cargada y es de fiar.
   const cargado = !loading && !error && !sinPerfil;
   const resumen = useMemo(() => (cargado ? resumenPanel(shifts) : null), [cargado, shifts]);
+  // Lo más urgente: un turno terminado que falta cerrar o cobrar. Lleva el tomate
+  // de la pantalla; «Elegir a quién va» (de otro turno, más adelante) pasa a negro.
+  // Se busca sólo entre los turnos que se dibujan (semana y día a la vista): si el
+  // urgente quedó fuera, «Elegir» conserva el tomate.
+  const urgenteId = cargado
+    ? (vistos.find((s) => {
+        const a = nextStepFor(s).action;
+        return a === "finish" || a === "markPaid";
+      })?.id ?? null)
+    : null;
   const titulo = useMemo(() => (cargado ? tituloDelDia(shifts, dia, now) : null), [cargado, shifts, dia, now]);
   // La compu (ADR-0032): la tarjeta «Esta semana» del cielo y «Para atender»
   // de la hoja salen de los mismos turnos que ya se cargan, sin pedidos nuevos.
@@ -726,6 +737,7 @@ function MyShiftsPanel() {
         resumen={resumen}
         titulo={titulo}
         conAcciones={!loading && !sinPerfil}
+        elegirNeutro={urgenteId !== null}
         vacio={cargado && shifts.length === 0}
         tira={
           cargado && shifts.length > 0 ? (
@@ -941,6 +953,7 @@ function MyShiftsPanel() {
                       <TurnoPanel key={shift.id} shift={shift}>
                         <ShiftActions
                           shift={shift}
+                          destacada={shift.id === urgenteId}
                           busy={busy}
                           locked={tapGuard.locked}
                           onRun={run}
