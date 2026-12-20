@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { ID_TURNO as ID_TURNO_SERVIDOR, PUERTO_TURNO } from "./turno-api-simulada";
 import { ID_TURNO, prepararGuardian, type Rol } from "./guardian-mocks";
 
 /**
@@ -26,8 +27,10 @@ type Pantalla = {
   porqueTomates?: string;
   /** Reglas que hoy no cumple y por qué. Cada una es deuda con TODO, no un permiso. */
   excepciones?: Partial<Record<"tomate" | "contraste" | "desborde" | "errores", string>>;
-  /** Texto que tiene que estar a la vista antes de medir (la pantalla ya cargó). */
-  espera?: string | RegExp;
+  /** Texto propio de la pantalla YA cargada (no del esqueleto): se espera antes de medir. Obligatorio. */
+  espera: string | RegExp;
+  /** La página se arma en el servidor: sólo se mide con la API simulada (`TURNO_API_PORT`, ver `turno-api-simulada.ts`). */
+  necesitaApiTurno?: boolean;
   /** Deja la pantalla en el estado que se mide (p. ej. escribir en el campo para habilitar «Enviar»). */
   antes?: (page: Page) => Promise<void>;
 };
@@ -39,66 +42,72 @@ const escribir = (texto: string) => async (page: Page) => {
 
 export const PANTALLAS: Pantalla[] = [
   // --- Público y acceso ---
-  { ruta: "/", rol: "publico", tomates: { min: 1, max: 99 }, porqueTomates: "La landing «Pase» (ADR-0037) tiene su propia jerarquía de llamadas." },
-  { ruta: "/login", rol: "publico", tomates: 1 },
-  { ruta: "/register", rol: "publico", porqueTomates: "«Crear cuenta» arranca deshabilitado hasta completar el formulario." },
-  { ruta: "/recuperar", rol: "publico", tomates: 1 },
-  { ruta: "/restablecer?token=abc", rol: "publico", tomates: 1 },
-  { ruta: "/terminos", rol: "publico" },
-  { ruta: "/privacidad", rol: "publico" },
-  { ruta: "/como-funciona", rol: "publico" },
-  { ruta: "/para-comercios", rol: "publico", },
-  { ruta: "/para-trabajar", rol: "publico", },
-  { ruta: "/precios", rol: "publico", },
-  { ruta: "/puestos", rol: "publico" },
-  { ruta: "/buenos-aires", rol: "publico", },
+  { ruta: "/", rol: "publico", tomates: { min: 1, max: 99 }, porqueTomates: "La landing «Pase» (ADR-0037) tiene su propia jerarquía de llamadas.", espera: /encontrá tu mozo/i },
+  { ruta: "/login", rol: "publico", tomates: 1, espera: "Entrá para ver tus turnos" },
+  { ruta: "/register", rol: "publico", porqueTomates: "«Crear cuenta» arranca deshabilitado hasta completar el formulario.", espera: "Dejá tu perfil listo" },
+  { ruta: "/recuperar", rol: "publico", tomates: 1, espera: "Te mandamos un enlace" },
+  { ruta: "/restablecer?token=abc", rol: "publico", tomates: 1, espera: "Escribila dos veces" },
+  { ruta: "/terminos", rol: "publico", espera: "Términos y condiciones" },
+  { ruta: "/privacidad", rol: "publico", espera: "Política de privacidad" },
+  { ruta: "/como-funciona", rol: "publico", espera: "Cómo funciona Oído" },
+  { ruta: "/para-comercios", rol: "publico", espera: /personal gastronómico para cubrir/i },
+  { ruta: "/para-trabajar", rol: "publico", espera: "Trabajo en gastronomía por turno" },
+  { ruta: "/precios", rol: "publico", espera: "Cuánto cuesta Oído" },
+  { ruta: "/puestos", rol: "publico", espera: "Puestos gastronómicos" },
+  { ruta: "/buenos-aires", rol: "publico", espera: /personal gastronómico en buenos aires/i },
   // --- Trabajador ---
-  { ruta: "/feed", rol: "trabajador", porqueTomates: "En el celular la tarjeta lleva «Ver el turno» (no tomate); en la compu, «Postularme»." },
-  { ruta: "/buscar", rol: "trabajador", tomates: 1 },
-  { ruta: "/my-shifts", rol: "trabajador", porqueTomates: "«Llegué» es gris hasta la hora del turno." },
-  { ruta: `/turno/${ID_TURNO}`, rol: "trabajador", tomates: 1 },
-  { ruta: "/chats", rol: "trabajador", tomates: 0, porqueTomates: "Lista de chats: sin acción principal." },
-  { ruta: "/chats/s1", rol: "trabajador", tomates: 1, antes: escribir("Llego 19:45"), porqueTomates: "«Enviar» es el único tomate; la burbuja propia en oscuro es tomate (pedido de Julieta) pero no es una acción." },
-  { ruta: "/profile", rol: "trabajador" },
-  { ruta: "/profile/edit", rol: "trabajador", tomates: 1 },
-  { ruta: "/profile/settings", rol: "trabajador" },
-  { ruta: "/workers/wp-1", rol: "comercio" },
-  { ruta: "/support", rol: "trabajador", tomates: 1 },
-  { ruta: "/support/t1", rol: "trabajador" },
+  { ruta: "/feed", rol: "trabajador", porqueTomates: "En el celular la tarjeta lleva «Ver el turno» (no tomate); en la compu, «Postularme».", espera: "Hay turno a la vuelta" },
+  { ruta: "/buscar", rol: "trabajador", tomates: 1, espera: /2 turnos/ },
+  { ruta: "/my-shifts", rol: "trabajador", porqueTomates: "«Llegué» es gris hasta la hora del turno.", espera: "Esta semana" },
+  { ruta: `/turno/${ID_TURNO_SERVIDOR}`, rol: "trabajador", tomates: 1, espera: "Postularme", necesitaApiTurno: true },
+  { ruta: "/chats", rol: "trabajador", tomates: 0, porqueTomates: "Lista de chats: sin acción principal.", espera: "Un chat por cada turno" },
+  { ruta: "/chats/s1", rol: "trabajador", tomates: 1, antes: escribir("Llego 19:45"), porqueTomates: "«Enviar» es el único tomate; la burbuja propia en oscuro es tomate (pedido de Julieta) pero no es una acción.", espera: "Este chat es para coordinar el turno" },
+  { ruta: "/profile", rol: "trabajador", espera: "Mozo/a y Bartender" },
+  { ruta: "/profile/edit", rol: "trabajador", tomates: 1, espera: "Tu zona define qué turnos ves" },
+  { ruta: "/profile/settings", rol: "trabajador", espera: "Apariencia" },
+  { ruta: "/workers/wp-1", rol: "comercio", espera: "Invitar a un turno" },
+  { ruta: "/support", rol: "trabajador", tomates: 1, espera: "¿Algún problema con la app?" },
+  { ruta: "/support/t1", rol: "trabajador", espera: "Probá con una foto" },
   // --- Comercio ---
-  { ruta: "/shifts", rol: "comercio", tomates: 1 },
-  { ruta: "/shifts/new", rol: "comercio" },
-  { ruta: "/shifts/new-event", rol: "comercio" },
-  { ruta: `/shifts/${ID_TURNO}/candidates`, rol: "comercio", tomates: 1 },
-  { ruta: `/shifts/${ID_TURNO}/edit`, rol: "comercio" },
-  { ruta: "/subscription", rol: "comercio", tomates: 1 },
-  { ruta: "/profile", rol: "comercio" },
-  { ruta: "/companies/c-1", rol: "trabajador" },
-  { ruta: "/chats", rol: "comercio", tomates: 0 },
-  { ruta: "/favorites", rol: "comercio", tomates: 0 },
+  { ruta: "/shifts", rol: "comercio", tomates: 1, espera: /Mozo\/a/ },
+  { ruta: "/shifts/new", rol: "comercio", espera: "Elegí el puesto a cubrir" },
+  { ruta: "/shifts/new-event", rol: "comercio", espera: "Varios roles, un solo formulario" },
+  { ruta: `/shifts/${ID_TURNO}/candidates`, rol: "comercio", tomates: 1, espera: "Se postularon" },
+  { ruta: `/shifts/${ID_TURNO}/edit`, rol: "comercio", espera: "Editar" },
+  { ruta: "/subscription", rol: "comercio", tomates: 1, espera: "Mejorá tu plan" },
+  { ruta: "/profile", rol: "comercio", espera: "Tu reputación arranca" },
+  { ruta: "/companies/c-1", rol: "trabajador", espera: "Bar Lavalle" },
+  { ruta: "/chats", rol: "comercio", tomates: 0, espera: "Un chat por cada turno" },
+  { ruta: "/favorites", rol: "comercio", tomates: 0, espera: "La gente que ya te dio confianza" },
   // --- Administración ---
-  { ruta: "/admin", rol: "admin" },
-  { ruta: "/admin/en-vivo", rol: "admin" },
-  { ruta: "/admin/personas", rol: "admin" },
-  { ruta: "/admin/personas/u0", rol: "admin" },
-  { ruta: "/admin/verificacion", rol: "admin" },
-  { ruta: "/admin/support", rol: "admin" },
-  { ruta: "/admin/leads", rol: "admin", tomates: 1 },
-  { ruta: "/admin/metricas", rol: "admin" },
-  { ruta: "/admin/registro", rol: "admin" },
-  { ruta: "/admin/servicios", rol: "admin", tomates: 1 },
-  { ruta: "/admin/herramientas", rol: "admin" },
-  { ruta: "/admin/seguridad", rol: "admin" },
+  { ruta: "/admin", rol: "admin", espera: "Administración" },
+  { ruta: "/admin/en-vivo", rol: "admin", espera: "Todos (2)" },
+  { ruta: "/admin/personas", rol: "admin", espera: "Email sin confirm" },
+  { ruta: "/admin/personas/u0", rol: "admin", espera: "ana@mail.com" },
+  { ruta: "/admin/verificacion", rol: "admin", espera: "Ana Prueba" },
+  { ruta: "/admin/support", rol: "admin", espera: "No puedo subir mi CV" },
+  { ruta: "/admin/leads", rol: "admin", tomates: 1, espera: "Comercios a captar" },
+  { ruta: "/admin/metricas", rol: "admin", espera: "Período:" },
+  { ruta: "/admin/registro", rol: "admin", espera: "Todavía no hay acciones" },
+  { ruta: "/admin/servicios", rol: "admin", tomates: 1, espera: "Neon" },
+  { ruta: "/admin/herramientas", rol: "admin", espera: "Mis cuentas de prueba" },
+  { ruta: "/admin/seguridad", rol: "admin", espera: "recuperación" },
 ];
 
-const TOMATE = "rgb(184, 50, 28)";
 const VIEWPORTS = [
   { ancho: 390, alto: 844 },
   { ancho: 1280, alto: 800 },
 ] as const;
 
 async function medir(page: Page) {
-  return page.evaluate((tomate) => {
+  return page.evaluate(() => {
+    // El tomate se lee del token `--color-primary` de la propia pantalla (no va fijo): una sonda
+    // con `background-color: var(--color-primary)` devuelve el valor ya resuelto a rgb().
+    const sonda = document.createElement("i");
+    sonda.style.cssText = "background-color:var(--color-primary);position:absolute;width:0;height:0";
+    document.body.appendChild(sonda);
+    const tomate = getComputedStyle(sonda).backgroundColor;
+    sonda.remove();
     const visible = (e: Element) => {
       const r = e.getBoundingClientRect();
       const cs = getComputedStyle(e);
@@ -112,7 +121,7 @@ async function medir(page: Page) {
       .filter((e) => {
         if (e.matches(".barra-app-mas, .barra-compu-mas") || !visible(e) || (e as HTMLButtonElement).disabled || e.getAttribute("aria-disabled") === "true") return false;
         const cs = getComputedStyle(e);
-        return cs.backgroundColor.includes(tomate) || cs.backgroundImage.includes(tomate);
+        return cs.backgroundColor === tomate || cs.backgroundImage.includes(tomate);
       })
       .map(desc);
 
@@ -120,6 +129,8 @@ async function medir(page: Page) {
     const scrollea = (e: Element | null) => {
       for (let n = e; n && n !== document.body; n = n.parentElement) {
         const ox = getComputedStyle(n).overflowX;
+        // Limitación: `hidden`/`clip` también se tratan como «a propósito», así que un elemento recortado
+        // por un `overflow-x: hidden` no se detecta (sí se detecta si hace scrollear la página).
         if (ox === "auto" || ox === "scroll" || ox === "hidden" || ox === "clip") return true;
       }
       return false;
@@ -133,23 +144,24 @@ async function medir(page: Page) {
       .slice(0, 5)
       .map(desc);
     const scrollW = document.scrollingElement ? document.scrollingElement.scrollWidth : 0;
-    return { tomates, desbordan, scrollW, vw };
-  }, TOMATE);
+    return { tomates, desbordan, scrollW, vw, tomate };
+  });
 }
 
 for (const p of PANTALLAS) {
   for (const tema of ["light", "dark"] as const) {
     for (const vp of VIEWPORTS) {
       test(`${p.rol} ${p.ruta} · ${tema} · ${vp.ancho}px`, async ({ page }) => {
+        test.skip(!!p.necesitaApiTurno && !PUERTO_TURNO, "necesita un build apuntando a una API simulada (TURNO_API_PORT)");
         const errores: string[] = [];
         page.on("pageerror", (e) => errores.push(e.message));
         await page.setViewportSize({ width: vp.ancho, height: vp.alto });
         await prepararGuardian(page, p.rol, tema);
         await page.goto(p.ruta);
         await expect(page.locator("html")).toHaveAttribute("data-theme", tema);
-        if (p.espera) await expect(page.getByText(p.espera).first()).toBeVisible();
-        else await page.waitForLoadState("networkidle");
-        await page.waitForTimeout(600);
+        // La pantalla real, ya cargada: su propio texto (no el esqueleto) y las animaciones finitas terminadas.
+        await expect(page.getByText(p.espera).locator("visible=true").first()).toBeVisible();
+        await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined))));
         if (p.antes) await p.antes(page);
 
         const fallas: string[] = [];
@@ -160,7 +172,7 @@ for (const p of PANTALLAS) {
         const rango = typeof p.tomates === "object" ? p.tomates : p.tomates === undefined ? { min: 0, max: 1 } : { min: p.tomates, max: p.tomates };
         if (process.env.GUARDIAN_CUENTA) console.log(`CUENTA ${p.rol} ${p.ruta} ${tema} ${vp.ancho} ${m.tomates.length} ${m.tomates.join("|")}`);
         if (!ex.tomate && (m.tomates.length < rango.min || m.tomates.length > rango.max)) {
-          fallas.push(`tomates: hay ${m.tomates.length} (se esperaban ${rango.min === rango.max ? rango.min : `${rango.min} a ${rango.max}`}): ${m.tomates.join(" | ")}`);
+          fallas.push(`tomates (${m.tomate}): hay ${m.tomates.length} (se esperaban ${rango.min === rango.max ? rango.min : `${rango.min} a ${rango.max}`}): ${m.tomates.join(" | ")}`);
         }
         // 2. Contraste
         if (!ex.contraste) {
@@ -177,10 +189,11 @@ for (const p of PANTALLAS) {
           if (m.scrollW > m.vw) fallas.push(`desborde: la página scrollea a lo ancho (${m.scrollW} > ${m.vw})`);
           if (m.desbordan.length) fallas.push(`desborde: se salen del ancho: ${m.desbordan.join(" | ")}`);
         }
-        // 4. Errores de la app (los de JavaScript y la pantalla «Algo salió mal» de la app,
-        // que atrapa el error y por eso no llega como `pageerror`)
+        // 4. Errores de la app: JavaScript, el «Algo salió mal» atrapado por `app/error.tsx` (no llega
+        // como `pageerror`) y el 404 («No encontramos esa página»: la ruta no cargó la pantalla real).
         if (await page.getByRole("heading", { name: "Algo salió mal" }).first().isVisible()) errores.push("se mostró la pantalla «Algo salió mal» (error de render atrapado)");
-        if (!ex.errores && errores.length) fallas.push(`errores de JavaScript: ${errores.slice(0, 3).join(" | ")}`);
+        if (await page.getByText("No encontramos esa página").first().isVisible()) errores.push("se mostró «No encontramos esa página» (404): la ruta no cargó la pantalla real");
+        if (!ex.errores && errores.length) fallas.push(`errores de la app: ${errores.slice(0, 3).join(" | ")}`);
 
         expect(fallas, fallas.join("\n")).toEqual([]);
       });

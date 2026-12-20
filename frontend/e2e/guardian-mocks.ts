@@ -166,7 +166,7 @@ function contestar(rol: Rol, route: Route) {
   if (ruta === "/shifts/mine") return ok(MIS_TURNOS_TRABAJADOR());
   if (ruta === "/shifts/me") return ok(PANEL_COMERCIO());
   if (ruta === "/shifts/invitations/mine") return ok([]);
-  if (ruta === `/shifts/${ID_TURNO}` || /^\/shifts\/[a-z0-9]+$/.test(ruta) && !["/shifts/events"].includes(ruta)) {
+  if (ruta === `/shifts/${ID_TURNO}` || /^\/shifts\/[a-z0-9-]+$/.test(ruta) && !["/shifts/events"].includes(ruta)) {
     return ok(turno({ id: ruta.split("/").pop(), company_id: "c-1", status: rol === "comercio" ? "publicado" : "publicado" }));
   }
   if (/^\/shifts\/[^/]+\/public$/.test(ruta)) return ok(deContrato("turno_publico"));

@@ -7,8 +7,9 @@ para que ningún PR vuelva a meter los errores que encontró la recorrida previa
 
 ## Qué mira (4 chequeos por visita)
 
-1. **Una sola acción en tomate.** Cuenta los botones y enlaces visibles y habilitados con fondo
-   `rgb(184, 50, 28)`. Por defecto, como mucho 1; `tomates: 1` exige que haya una. El «+» de la
+1. **Una sola acción en tomate.** Cuenta los botones y enlaces visibles y habilitados con el fondo
+   del token `--color-primary` de la propia pantalla (se lee en tiempo de ejecución con una sonda,
+   no va fijo: si el tomate cambia de valor, el guardián lo sigue). Por defecto, como mucho 1; `tomates: 1` exige que haya una. El «+» de la
    barra (`.barra-app-mas`, `.barra-compu-mas`) es chrome persistente y no cuenta (los specs de
    cada área ya lo dejaban afuera). La burbuja propia del chat en oscuro es tomate pero no es una
    acción: no la cuenta.
@@ -16,19 +17,24 @@ para que ningún PR vuelva a meter los errores que encontró la recorrida previa
    (decoración pura, p. ej. la cinta de puestos de la landing, que es casi invisible a propósito).
 3. **Desborde.** La página no scrollea a lo ancho y ningún elemento visible se sale del ancho,
    salvo dentro de un contenedor con scroll horizontal a propósito (carruseles, filtros).
-4. **Errores de la app.** Ningún `pageerror` ni la pantalla «Algo salió mal» (el error de render
-   atrapado por `app/error.tsx`, que no llega como `pageerror`).
+4. **Errores de la app.** Ningún `pageerror`, ni la pantalla «Algo salió mal» (el error de render
+   atrapado por `app/error.tsx`, que no llega como `pageerror`), ni el 404 «No encontramos esa
+   página» (la ruta no cargó la pantalla real).
+
+Antes de medir, cada fila espera su `espera` (texto propio de la pantalla ya cargada, no del
+esqueleto) y a que terminen las animaciones finitas; no hay esperas por tiempo. Una fila con
+`tomates: 1` falla si no encuentra ningún tomate, así que prueba que la acción de verdad apareció.
 
 ## Cómo se usa
 
 ```
 cd frontend
 npm run build
-npx playwright test e2e/guardian-diseno.spec.ts          # ~2 min, 8 workers
+npx playwright test e2e/guardian-diseno.spec.ts          # 188 casos; ~1 min 50 s con 2 workers (lo que hay en CI), ~1 min 40 s con 8
 GUARDIAN_CUENTA=1 npx playwright test e2e/guardian-diseno.spec.ts   # además imprime cuántos tomates hay en cada pantalla
 ```
 
-Corre con el resto de la suite E2E (`npm run test:e2e`), así que lo ve CI.
+Corre con el resto de la suite E2E (`npm run test:e2e`), así que lo ve CI, siempre con la matriz completa (a 2 workers tarda menos de 2 minutos, no hizo falta reducirla).
 
 ## Pantalla nueva = una línea
 
@@ -52,8 +58,12 @@ Toda pantalla nueva **tiene que entrar** a la tabla `PANTALLAS` del spec:
 
 ## Límites conocidos
 
-- `/turno/[id]` se arma en el servidor y `page.route` no lo alcanza: el guardián lo mide con los
-  datos que llegan por el navegador; el detalle con la API simulada sigue en
-  `turno-en-compu.spec.ts` (ver `turno-api-simulada.ts`).
+- `/turno/[id]` se arma en el servidor y `page.route` no lo alcanza. Su fila usa la API simulada de
+  `turno-api-simulada.ts`: sólo se mide con un build apuntando a ella
+  (`NEXT_PUBLIC_API_URL=http://localhost:4111/api/v1 npm run build` y `TURNO_API_PORT=4111`); sin eso
+  se saltea (como `turno-en-compu.spec.ts`), y CI hoy no la corre. Corré esa combinación antes de
+  tocar el detalle del turno.
+- El desborde trata `overflow-x: hidden|clip|auto|scroll` como «a propósito»: un elemento recortado
+  por un `overflow-x: hidden` no se detecta (sí se detecta si hace scrollear la página).
 - Mide pantallas con datos «normales». Los textos larguísimos y los estados vacíos o de error
   siguen en sus specs de área (`overflow-audit.spec.ts`, `errores-de-carga.spec.ts`, etc.).
