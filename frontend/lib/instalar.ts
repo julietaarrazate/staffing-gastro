@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { detectarPlataforma, estaInstalada, type Plataforma } from "@/lib/capacidades";
 
 /**
  * Instalar Oído en la pantalla de inicio del celular (la web app, sin pasar
@@ -27,22 +28,7 @@ declare global {
   }
 }
 
-export type Plataforma = "iphone" | "android" | "compu";
-
-export function detectarPlataforma(ua: string, tactil: boolean): Plataforma {
-  // iPadOS se presenta como Mac; lo delata la pantalla táctil.
-  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && tactil)) return "iphone";
-  if (/Android/.test(ua)) return "android";
-  return "compu";
-}
-
-export function estaInstalada(): boolean {
-  if (typeof window === "undefined") return false;
-  return (
-    window.matchMedia?.("(display-mode: standalone)").matches === true ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true
-  );
-}
+export { detectarPlataforma, estaInstalada, type Plataforma };
 
 export interface EstadoInstalar {
   /** `null` hasta montar (el HTML del servidor no sabe en qué aparato está). */

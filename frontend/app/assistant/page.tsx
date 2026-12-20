@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import { useAIAssistant } from "@/lib/use-ai-assistant";
 import { useWorkerAIAssistant } from "@/lib/use-worker-ai-assistant";
-import { MENSAJE_SIN_DICTADO, mensajeDeErrorDeDictado, type VoiceError } from "@/lib/use-voice-dictation";
+import ComoHabilitarlo from "@/components/ComoHabilitarlo";
+import { sePuedeUsar, type CapacidadLeida } from "@/lib/capacidades";
+import { mensajeDeErrorDeDictado, type VoiceError } from "@/lib/use-voice-dictation";
 import { Button, OidoLoader, Skeleton } from "@/components/ui";
 import { LogoGlyph } from "@/components/Logo";
 import { ChevronLeftIcon, MicIcon, MicOffIcon } from "@/components/icons";
@@ -90,7 +92,8 @@ interface AssistantChat {
   error: string | null;
   history: { id: string; question: string; result: { message: string; actionLabel?: string; onAction?: () => void } }[];
   listening: boolean;
-  speechSupported: boolean;
+  /** Si el micrófono anda en este aparato, o por qué no (lib/capacidades.ts). */
+  capacidadDictado: CapacidadLeida;
   toggleDictation: () => void;
   /** Lo que se va entendiendo mientras la persona habla, sin confirmar. */
   dictadoEnVivo: string;
@@ -126,7 +129,7 @@ function AssistantChatShell({
     error,
     history,
     listening,
-    speechSupported,
+    capacidadDictado,
     toggleDictation,
     dictadoEnVivo,
     errorDeDictado,
@@ -235,21 +238,22 @@ function AssistantChatShell({
             placeholder={placeholder}
             className="asistente-campo-compu w-full resize-none rounded-2xl bg-surface px-3.5 py-2.5 text-sm text-ink outline-none ring-1 ring-line disabled:opacity-60 pr-10"
           />
-          <button
-            type="button"
-            onClick={toggleDictation}
-            aria-label={speechSupported ? (listening ? "Detener dictado" : "Dictar por voz") : "Dictar por voz (no disponible)"}
-            aria-pressed={listening}
-            disabled={sinCupo || !speechSupported}
-            title={speechSupported ? undefined : MENSAJE_SIN_DICTADO}
-            className={`absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full transition disabled:opacity-50 ${
-              listening
-                ? "animate-pulse bg-danger text-white"
-                : "bg-card text-ink-mute ring-1 ring-line"
-            }`}
-          >
-            {listening ? <MicOffIcon size={14} /> : <MicIcon size={14} />}
-          </button>
+          {capacidadDictado.puedeIntentar && (
+            <button
+              type="button"
+              onClick={toggleDictation}
+              aria-label={listening ? "Detener dictado" : "Dictar por voz"}
+              aria-pressed={listening}
+              disabled={sinCupo}
+              className={`absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full transition disabled:opacity-50 ${
+                listening
+                  ? "animate-pulse bg-danger text-white"
+                  : "bg-card text-ink-mute ring-1 ring-line"
+              }`}
+            >
+              {listening ? <MicOffIcon size={14} /> : <MicIcon size={14} />}
+            </button>
+          )}
         </div>
         <div className="mt-2 flex items-center justify-between gap-2">
           {listening ? (
@@ -264,17 +268,17 @@ function AssistantChatShell({
             </p>
           ) : error ? (
             <p className="text-xs text-danger-text">{error}</p>
-          ) : errorDeDictado ? (
+          ) : !sePuedeUsar(capacidadDictado.estado) ? (
+            <ComoHabilitarlo
+              capacidad="microfono"
+              lectura={capacidadDictado}
+              className="min-w-0 text-xs text-ink-soft"
+            />
+          ) : errorDeDictado && errorDeDictado !== "permiso" ? (
             <p role="status" data-testid="dictado-error" className="text-xs text-danger-text">
               {mensajeDeErrorDeDictado(errorDeDictado)}
             </p>
-          ) : (
-            !speechSupported && (
-              <p data-testid="dictado-sin-soporte" className="min-w-0 text-xs text-ink-soft">
-                {MENSAJE_SIN_DICTADO}
-              </p>
-            )
-          )}
+          ) : null}
           <Button
             type="button"
             size="sm"

@@ -187,6 +187,7 @@ listados más abajo.
   llevar su inicio y fin («Otro horario para este puesto»); sin eso usa el
   del evento. `POST /shifts/events` valida todos los horarios antes de crear
   el primer puesto.
+- **Micrófono y avisos explican por qué no andan** (2026-12-20): en los dos asistentes, en «Publicar turno» y en Ajustes, si el dictado o los avisos no pueden funcionar en ese aparato (navegador sin dictado, permiso bloqueado, sin internet, iPhone sin la app en la pantalla de inicio o con iOS anterior a 16.4) no hay un botón apagado: hay un texto corto con el paso concreto (`frontend/lib/capacidades.ts` + `components/ComoHabilitarlo.tsx`). Los avisos en iPhone sólo llegan con Oído agregado a la pantalla de inicio (Compartir → Agregar a inicio).
 - **«Te quedan N consultas hoy»** (2026-12-19): los dos asistentes muestran
   cuántas consultas le quedan a la cuenta (tope diario por cuenta, sin
   cambios: 60); en cero el campo se apaga hasta el día siguiente.

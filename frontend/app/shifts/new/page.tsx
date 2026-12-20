@@ -37,7 +37,9 @@ import {
 } from "@/lib/datetime";
 import { useEsCompu } from "@/lib/use-es-compu";
 import { diasParaDuplicar, finConDiaResuelto, resolverHorario, terminaAlDiaSiguiente } from "@/lib/turno-horario";
-import { MENSAJE_SIN_DICTADO, mensajeDeErrorDeDictado, useVoiceDictation } from "@/lib/use-voice-dictation";
+import ComoHabilitarlo from "@/components/ComoHabilitarlo";
+import { sePuedeUsar } from "@/lib/capacidades";
+import { mensajeDeErrorDeDictado, useVoiceDictation } from "@/lib/use-voice-dictation";
 import { AI_SHIFT_DRAFT_STORAGE_KEY } from "@/lib/use-ai-assistant";
 import LocationPicker, { LocationSelection } from "@/components/LocationPicker";
 import { useCompanyPlace } from "@/lib/company-place";
@@ -210,7 +212,7 @@ function NewShiftWizard() {
   const [revisarDictado, setRevisarDictado] = useState(false);
   const {
     listening,
-    supported: speechSupported,
+    capacidad: capacidadDictado,
     toggle: toggleDictation,
     interim: dictadoEnVivo,
     error: errorDeDictado,
@@ -1037,26 +1039,29 @@ function NewShiftWizard() {
                         "pr-10"
                       }`}
                     />
-                    <button
-                      type="button"
-                      onClick={toggleDictation}
-                      aria-label={speechSupported ? (listening ? "Detener dictado" : "Dictar por voz") : "Dictar por voz (no disponible)"}
-                      aria-pressed={listening}
-                      disabled={!speechSupported}
-                      title={speechSupported ? undefined : MENSAJE_SIN_DICTADO}
-                      className={`absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full transition disabled:opacity-50 ${
-                        listening
-                          ? "animate-pulse bg-danger text-white"
-                          : "bg-card text-ink-soft ring-1 ring-line"
-                      }`}
-                    >
-                      {listening ? <MicOffIcon size={14} /> : <MicIcon size={14} />}
-                    </button>
+                    {capacidadDictado.puedeIntentar && (
+                      <button
+                        type="button"
+                        onClick={toggleDictation}
+                        aria-label={listening ? "Detener dictado" : "Dictar por voz"}
+                        aria-pressed={listening}
+                        className={`absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full transition ${
+                          listening
+                            ? "animate-pulse bg-danger text-white"
+                            : "bg-card text-ink-soft ring-1 ring-line"
+                        }`}
+                      >
+                        {listening ? <MicOffIcon size={14} /> : <MicIcon size={14} />}
+                      </button>
+                    )}
                   </div>
-                  {!speechSupported && (
-                    <p data-testid="dictado-sin-soporte" className="mt-1.5 text-xs text-ink-soft">
-                      {MENSAJE_SIN_DICTADO}
-                    </p>
+                  {!sePuedeUsar(capacidadDictado.estado) && (
+                    <ComoHabilitarlo
+                      capacidad="microfono"
+                      lectura={capacidadDictado}
+                      alternativa="escribí el pedido"
+                      className="mt-1.5 text-xs text-ink-soft"
+                    />
                   )}
                   <div className="mt-2 flex items-center justify-between gap-2">
                     {listening ? (
@@ -1069,12 +1074,9 @@ function NewShiftWizard() {
                           </span>
                         )}
                       </p>
-                    ) : errorDeDictado ? (
+                    ) : errorDeDictado && errorDeDictado !== "permiso" ? (
                       <p role="status" data-testid="dictado-error" className="text-xs text-danger-text">
-                        {mensajeDeErrorDeDictado(
-                          errorDeDictado,
-                          errorDeDictado === "permiso" ? "escribí el pedido" : "escribilo"
-                        )}
+                        {mensajeDeErrorDeDictado(errorDeDictado)}
                       </p>
                     ) : revisarDictado && describeText.trim() && !parsingText && !parseError ? (
                       <p role="status" data-testid="dictado-revisar" className="text-xs font-medium text-warning-text">
