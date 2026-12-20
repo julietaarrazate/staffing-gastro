@@ -1,4 +1,4 @@
-# Tanda 3 de la recorrida: asistente y trabajador (#PR_TANDA3)
+# Tanda 3 de la recorrida: asistente y trabajador (#918)
 
 **Pedido:** Julieta («arreglá todo»), tras la recorrida previa a la beta: COM-07, COM-08, TRAB-01, 02, 04, 05, 06 y 13.
 
