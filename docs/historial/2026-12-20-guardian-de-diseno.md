@@ -1,4 +1,4 @@
-# El guardián de diseño: un spec que recorre todas las pantallas
+# El guardián de diseño: un spec que recorre todas las pantallas (#926)
 
 **Pedido:** Julieta (2026-12-20), tanda 5 de la recorrida previa a la beta: un guardián automático
 que falle si un PR rompe una regla de diseño.
