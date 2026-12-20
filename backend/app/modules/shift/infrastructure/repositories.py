@@ -8,6 +8,7 @@ from statistics import median
 from uuid import UUID
 
 from sqlalchemy import case, extract, func, or_, select, true, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
 
@@ -17,8 +18,14 @@ from app.modules.identity.domain.value_objects import UserStatus
 from app.modules.identity.infrastructure.models import UserModel
 from app.modules.shift.domain.entities import REOFFER_MIN_REMAINING, Shift
 from app.modules.shift.domain.exceptions import ShiftConcurrentModificationError
+from app.modules.shift.domain.invitacion import (
+    EstadoInvitacion,
+    InvitacionATurno,
+    InvitacionDuplicadaError,
+)
 from app.modules.shift.domain.pay_benchmark import hourly_rate
 from app.modules.shift.domain.repositories import (
+    InvitacionRepository,
     ShiftDayActivity,
     ShiftPeriodStats,
     ShiftPublicationStats,
@@ -35,7 +42,7 @@ from app.modules.shift.domain.value_objects import (
     UNCOVERED_ELIGIBLE_STATUSES,
     ShiftStatus,
 )
-from app.modules.shift.infrastructure.models import ShiftModel
+from app.modules.shift.infrastructure.models import ShiftInvitationModel, ShiftModel
 from app.modules.worker.domain.value_objects import WorkerSkill
 from app.modules.worker.infrastructure.models import WorkerProfileModel
 
@@ -1190,3 +1197,144 @@ class SqlAlchemyShiftRepository(ShiftRepository):
             )
             for worker_id, en_el_puesto, en_el_comercio in result.all()
         }
+
+
+def _invitacion_to_entity(model: ShiftInvitationModel) -> InvitacionATurno:
+    return InvitacionATurno(
+        id=model.id,
+        shift_id=model.shift_id,
+        worker_profile_id=model.worker_profile_id,
+        company_id=model.company_id,
+        status=EstadoInvitacion(model.status),
+        created_at=model.created_at,
+        expires_at=model.expires_at,
+        responded_at=model.responded_at,
+        ronda_cerrada_at=model.ronda_cerrada_at,
+    )
+
+
+class SqlAlchemyInvitacionRepository(InvitacionRepository):
+    """Adaptador de las invitaciones a turnos (ADR-0046)."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def add(self, invitacion: InvitacionATurno) -> InvitacionATurno:
+        model = ShiftInvitationModel(
+            id=invitacion.id,
+            shift_id=invitacion.shift_id,
+            worker_profile_id=invitacion.worker_profile_id,
+            company_id=invitacion.company_id,
+            status=invitacion.status.value,
+            expires_at=invitacion.expires_at,
+        )
+        self._session.add(model)
+        try:
+            await self._session.commit()
+        except IntegrityError as exc:
+            await self._session.rollback()
+            raise InvitacionDuplicadaError(str(invitacion.shift_id)) from exc
+        await self._session.refresh(model)
+        return _invitacion_to_entity(model)
+
+    async def update(self, invitacion: InvitacionATurno) -> InvitacionATurno:
+        model = await self._session.get(
+            ShiftInvitationModel, invitacion.id, populate_existing=True
+        )
+        if model is None:
+            raise ValueError("La invitación no existe")
+        model.status = invitacion.status.value
+        model.responded_at = invitacion.responded_at
+        model.ronda_cerrada_at = invitacion.ronda_cerrada_at
+        await self._session.commit()
+        await self._session.refresh(model)
+        return _invitacion_to_entity(model)
+
+    async def get_by_id(self, invitacion_id: UUID) -> InvitacionATurno | None:
+        model = await self._session.get(
+            ShiftInvitationModel, invitacion_id, populate_existing=True
+        )
+        return _invitacion_to_entity(model) if model is not None else None
+
+    async def get_by_shift_and_worker(
+        self, shift_id: UUID, worker_profile_id: UUID
+    ) -> InvitacionATurno | None:
+        result = await self._session.execute(
+            select(ShiftInvitationModel)
+            .where(
+                ShiftInvitationModel.shift_id == shift_id,
+                ShiftInvitationModel.worker_profile_id == worker_profile_id,
+            )
+            .execution_options(populate_existing=True)
+        )
+        model = result.scalar_one_or_none()
+        return _invitacion_to_entity(model) if model is not None else None
+
+    async def list_by_shift(self, shift_id: UUID) -> list[InvitacionATurno]:
+        result = await self._session.execute(
+            select(ShiftInvitationModel)
+            .where(ShiftInvitationModel.shift_id == shift_id)
+            .order_by(ShiftInvitationModel.created_at)
+            .execution_options(populate_existing=True)
+        )
+        return [_invitacion_to_entity(m) for m in result.scalars().all()]
+
+    async def list_by_shift_ids(
+        self, shift_ids: Sequence[UUID]
+    ) -> dict[UUID, list[InvitacionATurno]]:
+        grouped: dict[UUID, list[InvitacionATurno]] = {}
+        for chunk in chunks(list(shift_ids)):
+            result = await self._session.execute(
+                select(ShiftInvitationModel).where(ShiftInvitationModel.shift_id.in_(chunk))
+            )
+            for model in result.scalars().all():
+                grouped.setdefault(model.shift_id, []).append(_invitacion_to_entity(model))
+        return grouped
+
+    async def list_by_worker(
+        self, worker_profile_id: UUID, *, since: datetime, limit: int = 50
+    ) -> list[InvitacionATurno]:
+        result = await self._session.execute(
+            select(ShiftInvitationModel)
+            .where(
+                ShiftInvitationModel.worker_profile_id == worker_profile_id,
+                ShiftInvitationModel.created_at >= since,
+            )
+            .order_by(ShiftInvitationModel.created_at.desc())
+            .limit(limit)
+        )
+        return [_invitacion_to_entity(m) for m in result.scalars().all()]
+
+    async def count_received_since(self, worker_profile_id: UUID, since: datetime) -> int:
+        result = await self._session.execute(
+            select(func.count())
+            .select_from(ShiftInvitationModel)
+            .where(
+                ShiftInvitationModel.worker_profile_id == worker_profile_id,
+                ShiftInvitationModel.created_at >= since,
+            )
+        )
+        return int(result.scalar_one())
+
+    async def shift_ids_con_ronda_abierta(self) -> list[UUID]:
+        result = await self._session.execute(
+            select(ShiftInvitationModel.shift_id)
+            .where(
+                ShiftInvitationModel.ronda_cerrada_at.is_(None),
+                ShiftInvitationModel.status == EstadoInvitacion.PENDIENTE.value,
+            )
+            .distinct()
+        )
+        return list(result.scalars().all())
+
+    async def cerrar_ronda(self, shift_id: UUID, cuando: datetime) -> None:
+        await self._session.execute(
+            update(ShiftInvitationModel)
+            .where(
+                ShiftInvitationModel.shift_id == shift_id,
+                ShiftInvitationModel.ronda_cerrada_at.is_(None),
+            )
+            .values(ronda_cerrada_at=cuando)
+            .execution_options(synchronize_session=False)
+        )
+        await self._session.commit()
