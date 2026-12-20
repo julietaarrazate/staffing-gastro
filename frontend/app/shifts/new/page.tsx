@@ -1039,7 +1039,7 @@ function NewShiftWizard() {
                         "pr-10"
                       }`}
                     />
-                    {capacidadDictado.puedeIntentar && (
+                    {(capacidadDictado.puedeIntentar || listening) && (
                       <button
                         type="button"
                         onClick={toggleDictation}

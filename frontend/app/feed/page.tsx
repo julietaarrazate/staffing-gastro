@@ -268,8 +268,15 @@ function WorkerFeedPanel() {
     const alVolver = () => {
       if (document.visibilityState === "visible") void leerAvisos();
     };
+    // Sin conexión los avisos se leen como «no se puede»: al volver la red se
+    // relee, así el vacío no queda diciendo «volvé en un rato».
+    const alConectar = () => void leerAvisos();
     document.addEventListener("visibilitychange", alVolver);
-    return () => document.removeEventListener("visibilitychange", alVolver);
+    window.addEventListener("online", alConectar);
+    return () => {
+      document.removeEventListener("visibilitychange", alVolver);
+      window.removeEventListener("online", alConectar);
+    };
   }, [leerAvisos]);
   const [activandoAvisos, setActivandoAvisos] = useState(false);
   async function activarAvisos() {

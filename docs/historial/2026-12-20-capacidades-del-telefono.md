@@ -11,3 +11,8 @@
 **Por qué así:** la regla «nunca un botón que no va a andar sin decir por qué» estaba repartida en cinco lugares con criterios distintos (la detección de Web Speech, la de push, la de iPhone e instalada, y tres textos). Centralizarla evita que la próxima pantalla con micrófono o avisos la repita mal. Se eligió que el micrófono sin conexión no ofrezca el botón porque el dictado del navegador manda el audio a un servicio: sin internet no anda.
 
 **Queda abierto:** sólo se confirma en un teléfono de verdad: el permiso del micrófono en Safari de iPhone (no informa su estado: se aprende al fallar), el dictado en Chrome de Android con la app instalada, y que los avisos lleguen en un iPhone con iOS 16.4 o más y la app en la pantalla de inicio.
+
+## Después de la revisión
+
+- El Inicio relee el estado de los avisos al volver la conexión (antes sólo al volver a la pestaña): sin red quedaba diciendo «volvé en un rato» aunque ya estuviera suscripta.
+- Si se corta la conexión mientras se dicta, el botón del micrófono sigue a la vista para poder cortar el dictado a mano.
