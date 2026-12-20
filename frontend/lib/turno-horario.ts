@@ -126,7 +126,7 @@ export function finConDiaResuelto(inicio: string, fin: string, finAnterior?: str
 }
 
 /** ¿El fin cae en la fecha siguiente a la del inicio? Para decirlo con
- * todas las letras («Termina el domingo a las 03:00») también cuando el campo
+ * todas las letras («Termina el domingo 20 de diciembre a las 03:00») también cuando el campo
  * ya quedó en el día siguiente (`finConDiaResuelto`). */
 export function terminaAlDiaSiguiente(inicio: string, fin: string): boolean {
   if (!inicio || !fin || inicio.length < 10 || fin.length < 10) return false;
