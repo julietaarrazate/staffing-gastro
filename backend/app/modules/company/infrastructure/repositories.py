@@ -13,6 +13,7 @@ from app.modules.company.domain.repositories import (
 )
 from app.modules.company.domain.value_objects import CompanyCategory
 from app.modules.company.infrastructure.models import CompanyProfileModel
+from app.modules.identity.infrastructure.cuentas_de_prueba import fuera_de_los_numeros
 from app.modules.identity.infrastructure.models import UserModel
 
 
@@ -178,8 +179,7 @@ class SqlAlchemyCompanyProfileRepository(CompanyProfileRepository):
 
     async def count_total(self, *, exclude_user_emails: frozenset[str] = frozenset()) -> int:
         stmt = select(func.count()).select_from(CompanyProfileModel)
-        if exclude_user_emails:
-            excluded = select(UserModel.id).where(UserModel.email.in_(exclude_user_emails))
-            stmt = stmt.where(CompanyProfileModel.user_id.not_in(excluded))
+        excluded = select(UserModel.id).where(fuera_de_los_numeros(exclude_user_emails))
+        stmt = stmt.where(CompanyProfileModel.user_id.not_in(excluded))
         result = await self._session.execute(stmt)
         return result.scalar_one() or 0

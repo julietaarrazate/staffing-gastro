@@ -257,6 +257,49 @@ class Claim:
         self.rejection_reason = None
         self._purge_evidence_data(now)
 
+    def approve_for_test_account(
+        self, reviewed_by: UUID, now: datetime, *, verified_name: str | None = None
+    ) -> None:
+        """La admin marca verificada la identidad de una cuenta DE PRUEBA sin
+        documentos (ADR-0049), para probar los flujos que la piden. Desde
+        cualquier estado salvo ya verificada; lo que hubiera presentado se
+        purga y se manda a borrar como en una decisión. Que la cuenta sea de
+        prueba lo exige el caso de uso: el claim no conoce la cuenta."""
+        if self.status == ClaimStatus.VERIFICADA:
+            raise ClaimAlreadyVerifiedError(str(self.user_id))
+        self.status = ClaimStatus.VERIFICADA
+        self.method = VerificationMethod.CUENTA_DE_PRUEBA
+        self.confidence = ConfidenceLevel.BAJA
+        self.verified_name = verified_name
+        self.decided_at = now
+        self.reviewed_by = reviewed_by
+        self.rejection_reason = None
+        self._purge_evidence_data(now)
+
+    @property
+    def is_test_account_approval(self) -> bool:
+        """Verificada sin documentos por ser cuenta de prueba (ADR-0049)."""
+        return self.is_verified and self.method == VerificationMethod.CUENTA_DE_PRUEBA
+
+    def revoke_test_account_approval(self) -> bool:
+        """Deshace `approve_for_test_account` cuando la cuenta deja de ser de
+        prueba (ADR-0049): una cuenta real no puede quedar verificada sin
+        documentos. Vuelve a «no presentada», sin nombre verificado; para
+        verificarse tendrá que presentar el documento como cualquiera.
+        Devuelve si había algo que revocar."""
+        if not self.is_test_account_approval:
+            return False
+        self.status = ClaimStatus.NO_PRESENTADA
+        self.method = None
+        self.confidence = None
+        self.verified_name = None
+        self.decided_at = None
+        self.reviewed_by = None
+        self.rejection_reason = None
+        self.submitted_at = None
+        self.expires_at = None
+        return True
+
     def reject(
         self,
         reviewed_by: UUID,

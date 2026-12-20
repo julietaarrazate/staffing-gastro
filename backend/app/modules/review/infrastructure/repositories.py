@@ -2,10 +2,11 @@
 
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.identity.infrastructure.cuentas_de_prueba import ids_de_cuentas_de_prueba
 from app.modules.review.domain.entities import Review
 from app.modules.review.domain.exceptions import DuplicateReviewError
 from app.modules.review.domain.repositories import ReviewRepository
@@ -30,6 +31,16 @@ def _to_entity(model: ReviewModel) -> Review:
         rating=model.rating,
         comment=model.comment,
         created_at=model.created_at,
+    )
+
+
+def _cuenta_para_quien_la_recibe():
+    """Una reseña cuenta para quien la recibe salvo que la deje una cuenta
+    de prueba a una real (ADR-0049): no entra en su promedio ni en sus
+    reseñas públicas. Entre cuentas de prueba, y entre reales, cuenta."""
+    return or_(
+        ReviewModel.reviewer_user_id.not_in(ids_de_cuentas_de_prueba()),
+        ReviewModel.reviewee_user_id.in_(ids_de_cuentas_de_prueba()),
     )
 
 
@@ -80,7 +91,7 @@ class SqlAlchemyReviewRepository(ReviewRepository):
     async def list_received_by_user(self, user_id: UUID) -> list[Review]:
         stmt = (
             select(ReviewModel)
-            .where(ReviewModel.reviewee_user_id == user_id)
+            .where(ReviewModel.reviewee_user_id == user_id, _cuenta_para_quien_la_recibe())
             .order_by(ReviewModel.created_at.desc())
         )
         result = await self._session.execute(stmt)
@@ -88,8 +99,14 @@ class SqlAlchemyReviewRepository(ReviewRepository):
 
     async def average_rating(self, user_id: UUID) -> float:
         stmt = select(func.avg(ReviewModel.rating)).where(
-            ReviewModel.reviewee_user_id == user_id
+            ReviewModel.reviewee_user_id == user_id, _cuenta_para_quien_la_recibe()
         )
         result = await self._session.execute(stmt)
         average = result.scalar_one()
         return float(average) if average is not None else 0.0
+
+    async def reviewee_ids_by_reviewer(self, reviewer_user_id: UUID) -> set[UUID]:
+        stmt = select(ReviewModel.reviewee_user_id).where(
+            ReviewModel.reviewer_user_id == reviewer_user_id
+        )
+        return {row[0] for row in (await self._session.execute(stmt)).all()}

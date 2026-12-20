@@ -36,6 +36,7 @@ from app.modules.identity.domain.value_objects import (
     UserRole,
     UserStatus,
 )
+from app.modules.identity.infrastructure.cuentas_de_prueba import fuera_de_los_numeros
 from app.modules.identity.infrastructure.generation import generation_is_current
 from app.modules.identity.infrastructure.models import (
     EmailVerificationTokenModel,
@@ -54,6 +55,7 @@ def _user_values(user: User) -> dict:
         "is_verified": user.is_verified,
         "full_name": user.full_name,
         "hashed_password": user.hashed_password,
+        "is_test_account": user.is_test_account,
     }
 
 
@@ -135,6 +137,7 @@ def _to_entity(model: UserModel) -> User:
         confirmation_sent_at=model.confirmation_sent_at,
         confirmation_reminders=model.confirmation_reminders,
         confirmation_failed_attempts=model.confirmation_failed_attempts,
+        is_test_account=model.is_test_account,
         created_at=model.created_at,
         updated_at=model.updated_at,
     )
@@ -159,6 +162,7 @@ class SqlAlchemyUserRepository(UserRepository):
             is_verified=user.is_verified,
             birth_date=user.birth_date,
             signup_origin=user.signup_origin,
+            is_test_account=user.is_test_account,
         )
         self._session.add(model)
         try:
@@ -414,6 +418,7 @@ class SqlAlchemyUserRepository(UserRepository):
         roles: Sequence[UserRole] | None = None,
         created_before: datetime | None = None,
         exclude_emails: frozenset[str] = frozenset(),
+        test_account: bool | None = None,
     ) -> list[User]:
         stmt = select(UserModel).order_by(desc(UserModel.created_at), UserModel.id).offset(offset)
         if search:
@@ -437,8 +442,10 @@ class SqlAlchemyUserRepository(UserRepository):
             stmt = stmt.where(UserModel.role.in_([r.value for r in roles]))
         if created_before is not None:
             stmt = stmt.where(UserModel.created_at < created_before)
+        if test_account is not None:
+            stmt = stmt.where(UserModel.is_test_account.is_(test_account))
         if exclude_emails:
-            stmt = stmt.where(UserModel.email.notin_(exclude_emails))
+            stmt = stmt.where(~fuera_de_los_numeros(exclude_emails))
         if limit is not None:
             stmt = stmt.limit(limit)
         result = await self._session.execute(stmt)
@@ -461,7 +468,7 @@ class SqlAlchemyUserRepository(UserRepository):
             .group_by(UserModel.signup_origin, UserModel.role)
         )
         if exclude_emails:
-            stmt = stmt.where(UserModel.email.notin_(exclude_emails))
+            stmt = stmt.where(~fuera_de_los_numeros(exclude_emails))
         rows = (await self._session.execute(stmt)).all()
         return [
             SignupOriginCount(origin=origin, role=UserRole(role), count=count)
@@ -482,14 +489,14 @@ class SqlAlchemyUserRepository(UserRepository):
             UserModel.role == role.value,
         )
         if exclude_emails:
-            stmt = stmt.where(UserModel.email.notin_(exclude_emails))
+            stmt = stmt.where(~fuera_de_los_numeros(exclude_emails))
         rows = (await self._session.execute(stmt)).all()
         return [SignupCohortMember(user_id=uid, email_confirmed=bool(ok)) for uid, ok in rows]
 
     async def count_unconfirmed(self, *, exclude_emails: frozenset[str] = frozenset()) -> int:
         unconfirmed = self._unconfirmed()
         if exclude_emails:
-            unconfirmed = unconfirmed.where(UserModel.email.notin_(exclude_emails))
+            unconfirmed = unconfirmed.where(~fuera_de_los_numeros(exclude_emails))
         stmt = select(func.count()).select_from(unconfirmed.subquery())
         return (await self._session.execute(stmt)).scalar_one()
 
@@ -516,7 +523,7 @@ class SqlAlchemyUserRepository(UserRepository):
             func.sum(case((UserModel.is_verified.is_(True), 1), else_=0)).label("verified"),
         )
         if exclude_emails:
-            stmt = stmt.where(UserModel.email.notin_(exclude_emails))
+            stmt = stmt.where(~fuera_de_los_numeros(exclude_emails))
         row = (await self._session.execute(stmt)).one()
         return UserCounts(
             total=row.total or 0,

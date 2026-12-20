@@ -23,6 +23,10 @@ from app.modules.application.domain.value_objects import (
 )
 from app.modules.company.domain.repositories import CompanyProfileRepository
 from app.modules.favorite.domain.repositories import FavoriteRepository
+from app.modules.identity.domain.cuentas_de_prueba import (
+    cuenta_en_la_reputacion,
+    se_cruzan,
+)
 from app.modules.identity.domain.repositories import UserRepository
 from app.modules.matching.domain.entities import MatchResult, ShiftRequirement
 from app.modules.matching.domain.repositories import CandidateRepository, NearArea
@@ -533,8 +537,12 @@ class ShiftService(InvitacionesMixin, AccountSuspensionEffects, SuspendedAccount
         if limit is None:
             limit = self.NEARBY_NOTIFICATION_LIMIT
         zone = await measuring_zone(shift, self._companies)
+        # Arenero (ADR-0049): del turno de un comercio de prueba sólo se
+        # avisa a trabajadores de prueba, y del de uno real sólo a reales.
         available = await self._candidates.list_available(
-            shift.position, near=NearArea.around(zone.latitude, zone.longitude, max_radius_km)
+            shift.position,
+            near=NearArea.around(zone.latitude, zone.longitude, max_radius_km),
+            arenero=await self.company_is_test_account(shift.company_id),
         )
         if not zone.is_known:
             # Ni el turno ni el local dicen dónde es: no hay contra qué
@@ -1110,6 +1118,9 @@ class ShiftService(InvitacionesMixin, AccountSuspensionEffects, SuspendedAccount
         abre una nueva, igual que antes al publicar."""
         if shift.worker_profile_id is None or shift.status not in COMPLETED_STATUSES:
             return
+        # Un turno de prueba no gasta el plan de nadie (ADR-0049).
+        if await self._involves_test_account(shift):
+            return
         now = datetime.now(timezone.utc)
         # Primero que la suscripción exista (puede confirmar su alta).
         await self._publication_subscription(shift.company_id, now)
@@ -1195,7 +1206,11 @@ class ShiftService(InvitacionesMixin, AccountSuspensionEffects, SuspendedAccount
             },
         )
         applicant_profile_ids = await self._reject_pending_applicants(shift_id)
-        if was_committed and affected_worker_profile_id is not None:
+        if (
+            was_committed
+            and affected_worker_profile_id is not None
+            and await self._counts_for_company(updated, affected_worker_profile_id)
+        ):
             await self._companies.record_late_cancellation(company_id)
         await self._notify_shift_cancelled(
             updated,
@@ -1331,7 +1346,8 @@ class ShiftService(InvitacionesMixin, AccountSuspensionEffects, SuspendedAccount
             motivo=MotivoDesasignacion.AUSENCIA,
         )
         if absent_worker_profile_id is not None:
-            await self._workers.record_no_show(absent_worker_profile_id)
+            if await self._counts_for_worker(updated, absent_worker_profile_id):
+                await self._workers.record_no_show(absent_worker_profile_id)
             nombre = updated.title or updated.position.label
             if _trigger == "automatic":
                 # Nadie lo marcó: el sistema no vio su llegada. Se le cuenta
@@ -1711,6 +1727,13 @@ class ShiftService(InvitacionesMixin, AccountSuspensionEffects, SuspendedAccount
         # Un perfil inexistente antes terminaba en error de FK (500).
         profile = await self._workers.get_by_id(worker_profile_id)
         if profile is None:
+            raise AssigneeNotFoundError()
+        # Arenero (ADR-0049): para un comercio real una persona de prueba no
+        # existe (y al revés). Mismo 404 que un perfil que no está.
+        if not se_cruzan(
+            await self.company_is_test_account(company_id),
+            await self._worker_is_test_account(worker_profile_id),
+        ):
             raise AssigneeNotFoundError()
         # Primero el turno: si no admite la asignación, el error es el de
         # siempre y no depende de quién sea la persona (si no, el 409 de
@@ -2203,7 +2226,7 @@ class ShiftService(InvitacionesMixin, AccountSuspensionEffects, SuspendedAccount
                 "shift.worker_cancelled_with_notice",
                 extra={"shift_id": str(updated.id), "company_id": str(updated.company_id)},
             )
-        else:
+        elif await self._counts_for_worker(updated, worker_profile_id):
             await self._workers.record_cancellation(worker_profile_id)
         await self._announce_reopen(
             updated,
@@ -2240,6 +2263,48 @@ class ShiftService(InvitacionesMixin, AccountSuspensionEffects, SuspendedAccount
             return False
         user = await self._users.get_by_id(company.user_id)
         return user is not None and user.is_active
+
+    # --- Cuentas de prueba (ADR-0049) ---------------------------------------
+
+    async def company_is_test_account(self, company_id: UUID) -> bool:
+        """¿La cuenta dueña de este comercio es de prueba? Un comercio que no
+        se encuentra cuenta como real."""
+        company = await self._companies.get_by_id(company_id)
+        if company is None:
+            return False
+        user = await self._users.get_by_id(company.user_id)
+        return user is not None and user.is_test_account
+
+    async def _worker_is_test_account(self, worker_profile_id: UUID | None) -> bool:
+        if worker_profile_id is None:
+            return False
+        profile = await self._workers.get_by_id(worker_profile_id)
+        if profile is None:
+            return False
+        user = await self._users.get_by_id(profile.user_id)
+        return user is not None and user.is_test_account
+
+    async def _counts_for_worker(self, shift: Shift, worker_profile_id: UUID) -> bool:
+        """¿Lo que pasó en este turno toca la reputación de quien lo tuvo?
+        Una cuenta real no carga con lo de un comercio de prueba."""
+        return cuenta_en_la_reputacion(
+            await self._worker_is_test_account(worker_profile_id),
+            await self.company_is_test_account(shift.company_id),
+        )
+
+    async def _counts_for_company(self, shift: Shift, worker_profile_id: UUID | None) -> bool:
+        """El espejo de `_counts_for_worker` para el comercio."""
+        return cuenta_en_la_reputacion(
+            await self.company_is_test_account(shift.company_id),
+            await self._worker_is_test_account(worker_profile_id),
+        )
+
+    async def _involves_test_account(self, shift: Shift) -> bool:
+        """¿El turno es de prueba (lo publicó o lo trabajó una cuenta de
+        prueba)? No suma al uso del plan."""
+        return await self.company_is_test_account(
+            shift.company_id
+        ) or await self._worker_is_test_account(shift.worker_profile_id)
 
     async def _worker_account_active(self, worker_profile_id: UUID | None) -> bool:
         """¿La cuenta de este trabajador está activa? El equivalente de
@@ -2779,9 +2844,10 @@ class ShiftService(InvitacionesMixin, AccountSuspensionEffects, SuspendedAccount
         suspendida (ADR-0024, actualización del 2026-11-18, punto 4)."""
         updated = await self._shifts.update(shift)
         if updated.worker_profile_id is not None:
-            await self._workers.record_completed_shift(
-                updated.worker_profile_id, punctual=self._was_punctual(updated)
-            )
+            if await self._counts_for_worker(updated, updated.worker_profile_id):
+                await self._workers.record_completed_shift(
+                    updated.worker_profile_id, punctual=self._was_punctual(updated)
+                )
             await self._register_plan_usage(updated)
             # U018: al cerrar el turno el trabajador ya puede calificar al
             # comercio. `/my-shifts` no toma el id del turno por la URL: abre
@@ -2830,7 +2896,9 @@ class ShiftService(InvitacionesMixin, AccountSuspensionEffects, SuspendedAccount
         shift = await self._get_owned(company_id, shift_id)
         previous = shift.answer_arrival_at_close(on_time)
         updated = await self._shifts.update(shift)
-        if updated.worker_profile_id is not None:
+        if updated.worker_profile_id is not None and await self._counts_for_worker(
+            updated, updated.worker_profile_id
+        ):
             await self._workers.record_punctuality(
                 updated.worker_profile_id, punctual=on_time, previous=previous
             )
@@ -2859,9 +2927,10 @@ class ShiftService(InvitacionesMixin, AccountSuspensionEffects, SuspendedAccount
         shift = await self._get_owned(company_id, shift_id)
         shift.mark_paid()
         updated = await self._shifts.update(shift)
-        await self._companies.record_payment(
-            company_id, on_time=self._was_paid_on_time(updated)
-        )
+        if await self._counts_for_company(updated, updated.worker_profile_id):
+            await self._companies.record_payment(
+                company_id, on_time=self._was_paid_on_time(updated)
+            )
         if updated.worker_profile_id is not None:
             await self._notify_worker(
                 updated.worker_profile_id,
@@ -3051,8 +3120,13 @@ class ShiftService(InvitacionesMixin, AccountSuspensionEffects, SuspendedAccount
         offset: int = 0,
         origin: FeedOrigin | None = None,
         nearby_only: bool = False,
+        arenero: bool | None = None,
     ) -> list[Shift]:
         """Turnos abiertos para el trabajador.
+
+        `arenero` (ADR-0049): con una cuenta de prueba, sólo los turnos de
+        comercios de prueba; con una real, sólo los de reales; `None` (la
+        admin), todos.
 
         `origin` es desde dónde se mide «cerca» (la posición de "Disponible
         ahora" mientras está vigente, si no la zona de su perfil, o el punto
@@ -3071,6 +3145,7 @@ class ShiftService(InvitacionesMixin, AccountSuspensionEffects, SuspendedAccount
             "position": position,
             "positions": positions,
             "urgent": urgent,
+            "arenero": arenero,
         }
         point = origin.point if origin is not None else None
 

@@ -5,12 +5,13 @@ from uuid import UUID
 
 from decimal import Decimal
 
-from sqlalchemy import and_, func, or_, select, true, update
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dt import naive as _naive
 from app.core.row_state import unchanged_since_read
 from app.modules.company.infrastructure.models import CompanyProfileModel
+from app.modules.identity.infrastructure.cuentas_de_prueba import fuera_de_los_numeros
 from app.modules.identity.infrastructure.models import UserModel
 from app.modules.subscription.domain.entities import (
     PERIOD_LENGTH,
@@ -37,12 +38,11 @@ from app.modules.subscription.infrastructure.models import (
 def _not_from_companies_of(emails: frozenset[str]):
     """Condición «el comercio de la suscripción NO es una de estas cuentas»
     (de prueba o invitadas, fuera de las métricas de la beta)."""
-    if not emails:
-        return true()
     excluded = (
         select(CompanyProfileModel.id)
         .join(UserModel, UserModel.id == CompanyProfileModel.user_id)
-        .where(UserModel.email.in_(emails))
+        # Las marcadas de prueba siempre (ADR-0049), y además estas.
+        .where(fuera_de_los_numeros(emails))
     )
     return SubscriptionModel.company_id.not_in(excluded)
 

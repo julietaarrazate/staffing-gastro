@@ -1,8 +1,8 @@
 "use client";
 
 // "Personas": responde "¿quién es esta persona?". Buscador por nombre o
-// email y filtros por rol, estado y email confirmado (paso 2 del panel por
-// secciones, 2026-10-20). «Inactivos» (14 o 30 días, 2026-12-19) se combina con
+// email y filtros por rol, estado, email confirmado y cuentas de prueba (paso
+// 2 del panel por secciones, 2026-10-20; «De prueba», ADR-0049). «Inactivos» (14 o 30 días, 2026-12-19) se combina con
 // el resto: cuentas de más de esa antigüedad sin postularse ni tener un turno
 // asignado (trabajadores) o sin publicar un turno (comercios). Cada fila abre
 // la ficha (`/admin/personas/[id]`), donde viven las acciones de moderación.
@@ -29,7 +29,7 @@ import { useEsCompu } from "@/lib/use-es-compu";
 
 const PAGE_SIZE = 50;
 
-type Filter = "todos" | "worker" | "employer" | "admin" | "suspended" | "unverified";
+type Filter = "todos" | "worker" | "employer" | "admin" | "suspended" | "unverified" | "prueba";
 
 const FILTERS: { value: Filter; label: string }[] = [
   { value: "todos", label: "Todos" },
@@ -38,6 +38,8 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: "admin", label: "Admins" },
   { value: "unverified", label: "Email sin confirmar" },
   { value: "suspended", label: "Suspendidos" },
+  // Cuentas de prueba (ADR-0049): las marca la admin desde la ficha.
+  { value: "prueba", label: "De prueba" },
 ];
 
 function buildQuery(search: string, filter: Filter, inactive: InactiveDays | null, offset: number): string {
@@ -46,6 +48,7 @@ function buildQuery(search: string, filter: Filter, inactive: InactiveDays | nul
   if (filter === "worker" || filter === "employer" || filter === "admin") params.set("role", filter);
   if (filter === "suspended") params.set("status", "suspended");
   if (filter === "unverified") params.set("verified", "false");
+  if (filter === "prueba") params.set("test_account", "true");
   if (inactive !== null) params.set("inactive_days", String(inactive));
   return `/admin/users?${params}`;
 }
@@ -206,6 +209,11 @@ export default function AdminPeoplePage() {
             {marcaEmail && (
               <Badge tone={marcaEmail.tono} dense>
                 {marcaEmail.texto}
+              </Badge>
+            )}
+            {u.is_test_account && (
+              <Badge tone="neutral" dense>
+                De prueba
               </Badge>
             )}
             {inactive !== null && (

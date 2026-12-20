@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.core.config import settings
 from app.modules.identity.api.dependencies import require_roles
+from app.modules.identity.domain.cuentas_de_prueba import arenero_de
 from app.modules.identity.domain.entities import User
 from app.modules.identity.domain.value_objects import UserRole
 from app.modules.matching.api.dependencies import get_matching_service
@@ -44,12 +45,17 @@ OffsetDep = Annotated[int, Query(ge=0)]
 async def get_top_candidates(
     shift_id: UUID,
     company_id: CompanyIdDep,
+    current_user: EmployerDep,
     service: ServiceDep,
     verification: VerificationDep,
     limit: Annotated[int, Query(ge=1, le=50)] = 10,
 ):
     try:
-        results = await service.get_top_candidates(shift_id, company_id, limit=limit)
+        # Arenero (ADR-0049): un comercio de prueba sólo ve trabajadores de
+        # prueba recomendados, y uno real sólo reales.
+        results = await service.get_top_candidates(
+            shift_id, company_id, limit=limit, arenero=current_user.is_test_account
+        )
     except ShiftNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Turno no encontrado"
@@ -77,7 +83,7 @@ async def get_top_candidates(
 )
 async def search_workers(
     service: ServiceDep,
-    _current_user: EmployerOrAdminDep,
+    current_user: EmployerOrAdminDep,
     verification: VerificationDep,
     skill: WorkerSkill | None = None,
     latitude: float | None = Query(default=None, ge=-90, le=90),
@@ -93,6 +99,10 @@ async def search_workers(
         radius_km=radius_km,
         limit=limit,
         offset=offset,
+        # Arenero (ADR-0049): la admin ve a todos.
+        arenero=arenero_de(
+            current_user.is_test_account, ve_todo=current_user.role == UserRole.ADMIN
+        ),
     )
     # Para «Invitar» (ADR-0046): quién verificó su identidad, en una sola
     # consulta, compuesto acá como en `/candidates`.

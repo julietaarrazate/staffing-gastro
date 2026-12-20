@@ -52,6 +52,11 @@ ACTION_SET_COMMITMENT = "registrar_compromiso"
 ACTION_CLEAR_COMMITMENT = "borrar_compromiso"
 # La admin cerró sus demás sesiones desde Ajustes (`POST /auth/sessions/revoke-others`).
 ACTION_CLOSE_OTHER_SESSIONS = "cerrar_otras_sesiones"
+# Cuentas de prueba (ADR-0049).
+ACTION_MARK_TEST_ACCOUNT = "marcar_cuenta_de_prueba"
+ACTION_UNMARK_TEST_ACCOUNT = "desmarcar_cuenta_de_prueba"
+ACTION_VERIFY_TEST_IDENTITY = "verificar_identidad_de_prueba"
+ACTION_REVOKE_TEST_IDENTITY = "revocar_identidad_de_prueba"
 TARGET_USER = "usuario"
 TARGET_SHIFT = "turno"
 ACTION_CLEAR_SURVEY_CONTACT = "borrar_contacto_encuesta"

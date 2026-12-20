@@ -25,8 +25,15 @@ class ReviewRepository(ABC):
 
     @abstractmethod
     async def list_received_by_user(self, user_id: UUID) -> list[Review]:
-        """Lista las reseñas recibidas por un usuario, de más reciente a más vieja."""
+        """Lista las reseñas recibidas por un usuario, de más reciente a más vieja.
+        Sin las que una cuenta de prueba le dejó a una real (ADR-0049)."""
 
     @abstractmethod
     async def average_rating(self, user_id: UUID) -> float:
-        """Promedio de las calificaciones recibidas por un usuario (0.0 si no tiene)."""
+        """Promedio de las calificaciones recibidas por un usuario (0.0 si no
+        tiene). Sin las que una cuenta de prueba le dejó a una real (ADR-0049)."""
+
+    @abstractmethod
+    async def reviewee_ids_by_reviewer(self, reviewer_user_id: UUID) -> set[UUID]:
+        """A quiénes calificó un usuario (ADR-0049: si la cuenta cambia de
+        marca de prueba, sus promedios se recalculan)."""

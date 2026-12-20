@@ -25,6 +25,8 @@ class AdminUserRow:
     is_verified: bool
     created_at: datetime | None
     photo_url: str | None
+    # Cuenta de prueba (ADR-0049): la marca la admin desde la ficha.
+    is_test_account: bool = False
     # Sólo en el filtro «Inactivos»: la última vez que hizo algo (postularse o
     # tener un turno asignado el trabajador; publicar un turno el comercio).
     # `None` ahí = nunca hizo nada; fuera del filtro no se calcula.
