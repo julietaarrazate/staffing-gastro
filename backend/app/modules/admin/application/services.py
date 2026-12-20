@@ -1222,8 +1222,9 @@ class AdminService:
         cambia, recalcula los promedios de reseñas que dependían de ella.
 
         Al desmarcarla, una identidad dada por verificada sin documentos
-        («cuenta de prueba») se revoca en la misma operación: una cuenta real
-        nunca queda verificada sin DNI. Devuelve la cuenta y si se revocó esa
+        («cuenta de prueba») se revoca en la misma llamada, antes de guardar la
+        marca (si eso falla, queda de prueba y sin esa identidad: seguro): una
+        cuenta real nunca queda verificada sin DNI. Devuelve la cuenta y si se revocó esa
         identidad (la ruta lo deja en la auditoría)."""
         user = await self._get_existing(user_id)
         if user.role not in (UserRole.WORKER, UserRole.EMPLOYER):

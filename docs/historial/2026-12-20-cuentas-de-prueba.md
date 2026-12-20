@@ -42,7 +42,7 @@ activo si después cambia la marca (lo resuelve la admin a mano). «Ver como» s
 lectura para las cuentas marcadas.
 
 **Después de la revisión** (pedido: Julieta, vía la revisión de la tanda): al sacarle la marca a
-una cuenta, la identidad verificada «de prueba» se revoca en la misma operación (vuelve a no
+una cuenta, la identidad verificada «de prueba» se revoca en la misma llamada, antes de sacar la marca (vuelve a no
 presentada, asentado como `revocar_identidad_de_prueba`); el cierre de un turno real ya no
 levanta para el plan los completados de prueba sin contar (`mark_plan_usage_counted`); la página
 pública de un turno de un comercio de prueba responde 404, como uno que no existe.

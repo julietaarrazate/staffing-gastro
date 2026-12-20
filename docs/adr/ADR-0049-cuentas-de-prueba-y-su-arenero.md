@@ -59,10 +59,13 @@ real habría visto turnos de un comercio de prueba (y podría postularse). Lo
    `cuenta_de_prueba`, confianza baja, asentado como
    `verificar_identidad_de_prueba`). En una cuenta real responde 409: nunca.
    Así se prueban «Elegir» y «Voy» de punta a punta. **Al sacarle la marca**
-   a esa cuenta, esa identidad se revoca en la misma operación (vuelve a «no
-   presentada», sin nombre verificado; asentado como
+   a esa cuenta, esa identidad se revoca en la misma llamada, antes de sacar la marca (vuelve a
+   «no presentada», sin nombre verificado; asentado como
    `revocar_identidad_de_prueba`): una cuenta real nunca queda verificada sin
-   DNI, y para verificarse presenta el documento como cualquiera.
+   DNI, y para verificarse presenta el documento como cualquiera. No es una sola
+   transacción: si falla guardar la marca, la cuenta queda de prueba y sin esa
+   identidad (estado seguro; al reintentar se completa), y puede faltar el
+   asiento de la revocación.
 
 ## Por qué así
 
