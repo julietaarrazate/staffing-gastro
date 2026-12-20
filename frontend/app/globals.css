@@ -10715,17 +10715,22 @@ html:has([data-palette="pase"]) body {
   color: #ffffff;
 }
 :root:root[data-theme="dark"] .burbuja-mia {
-  background: #3a3a3a;
+  /* De noche lo propio va en tomate y lo ajeno en blanco (pedido de Julieta,
+     2026-12-20): se distinguen de un vistazo sobre el fondo oscuro. */
+  --color-ink-soft: rgb(255 255 255 / 0.92);
+  --color-ink-mute: rgb(255 255 255 / 0.92);
+  background: var(--color-primary);
 }
 :root:root .burbuja-ajena {
   background: var(--color-surface);
 }
-/* De noche el gris del papel (#232323) casi no se separa del fondo (#1f1f1f):
-   la burbuja recibida sube al gris de lo elevado (--color-raised) y lleva un borde fino (recorrida
-   2026-12-20, COM-17). La propia queda en #3a3a3a: distinta por tono y por lado. */
 :root:root[data-theme="dark"] .burbuja-ajena {
-  background: var(--color-raised);
-  box-shadow: inset 0 0 0 1px var(--color-line);
+  --color-ink: #0a0a0a;
+  --color-ink-soft: rgb(10 10 10 / 0.75);
+  --color-ink-mute: rgb(10 10 10 / 0.62);
+  background: #ffffff;
+  color: #0a0a0a;
+  box-shadow: none;
 }
 /* El chip del turno en la lista de chats: en claro el relleno del campo es
    blanco, igual que la fila, y el chip quedaba sin fondo (COM-17). */

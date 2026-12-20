@@ -159,6 +159,20 @@ test("en la compu la lista y la conversación van lado a lado, sobre la misma ho
   expect(alto).toBeLessThanOrEqual(0);
 });
 
+test("de noche lo propio va en tomate y lo ajeno en blanco", async ({ page }) => {
+  await setTheme(page, "dark");
+  await chats(page);
+  await page.goto("/chats/s1");
+  await expect(page.getByText("Sí, llego 19:45.")).toBeVisible();
+  const estilo = (el: Element) => {
+    const s = getComputedStyle(el);
+    return { fondo: s.backgroundColor, texto: s.color };
+  };
+  expect(await page.locator(".burbuja-mia").evaluate(estilo)).toEqual({ fondo: "rgb(184, 50, 28)", texto: "rgb(255, 255, 255)" });
+  expect(await page.locator(".burbuja-ajena").evaluate(estilo)).toEqual({ fondo: "rgb(255, 255, 255)", texto: "rgb(10, 10, 10)" });
+  await page.screenshot({ path: test.info().outputPath("chat-oscuro-390.png") });
+});
+
 for (const tema of ["light", "dark"] as const) {
   test(`se lee en ${tema}: la hora de la burbuja propia`, async ({ page }) => {
     await setTheme(page, tema);
