@@ -129,7 +129,8 @@ jobs:
       - name: Instalar dependencias
         run: pip install -r requirements.txt
       - name: Tests
-        run: pytest -q
+        # En paralelo, un proceso por núcleo (ADR-0050): 17 → 8,5 min en la sesión con 2.
+        run: pytest -q -n auto
 
   # Un solo job para el frontend (2026-12-20): antes la E2E era otro job que
   # repetía `npm ci` y `npm run build` (unos 3 minutos por corrida).

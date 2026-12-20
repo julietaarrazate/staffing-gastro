@@ -11,7 +11,7 @@ actualice `EXCEPCIONES` y lea por qué.
 """
 
 import re
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from httpx import AsyncClient
@@ -64,7 +64,9 @@ def _pedido(client: AsyncClient, metodo: str, ruta: str, headers: dict):
 
 # (rol, método, ruta). El id de ticket inexistente da 404: lo que importa es que
 # el freno no lo paró (el camino feliz con un ticket de verdad está más abajo).
-_FALSO = uuid4()
+# Fijo, no al azar: va en los parámetros de las pruebas y con pytest-xdist
+# cada proceso tiene que juntar exactamente la misma lista.
+_FALSO = UUID("00000000-0000-4000-8000-00000000f41f")
 EXCEPCIONES_DE_COMERCIO = [
     ("GET", "/subscription"),
     ("GET", "/subscription/plans"),
