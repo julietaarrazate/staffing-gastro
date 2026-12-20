@@ -236,8 +236,12 @@ class ShiftRepository(ABC):
         limit: int = 50,
         offset: int = 0,
         nearest_to: tuple[float, float] | None = None,
+        arenero: bool | None = None,
     ) -> list[Shift]:
         """Lista los turnos abiertos del feed público, con filtros opcionales (paginado).
+
+        `arenero` (ADR-0049): `True` sólo turnos de comercios de prueba,
+        `False` sólo de reales, `None` todos.
 
         Sólo turnos de comercios con la cuenta activa: los de un comercio
         suspendido no se ofrecen (ADR-0024). Va en la misma consulta, para
@@ -265,6 +269,7 @@ class ShiftRepository(ABC):
         positions: list[WorkerSkill] | None = None,
         urgent: bool | None = None,
         box: tuple[float, float, float, float] | None = None,
+        arenero: bool | None = None,
     ) -> list[Shift]:
         """Los turnos abiertos SIN paginar, para quien después decide en
         Python qué queda cerca, ordena y recién ahí corta la página
@@ -275,7 +280,7 @@ class ShiftRepository(ABC):
         (ver `app.core.geo.bounding_box`): devuelve los turnos que caen
         adentro MÁS los que no tienen coordenadas, que no se pueden ubicar y
         se resuelven por ciudad. Sin `box`, todos los abiertos.
-        Sin comercios suspendidos, como `list_open`.
+        Sin comercios suspendidos y con `arenero`, como `list_open`.
         """
 
     @abstractmethod

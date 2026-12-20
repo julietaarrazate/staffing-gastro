@@ -74,6 +74,10 @@ class VerificationMethod(str, Enum):
     ADMIN_MANUAL = "admin_manual"
     KYC_PROVIDER = "kyc_provider"
     RENAPER = "renaper"
+    # Sin documentos, sólo en una cuenta de prueba (ADR-0049): la admin la
+    # marca verificada para probar «Elegir» y «Voy» de punta a punta. Nunca
+    # en una cuenta real (lo exige el caso de uso).
+    CUENTA_DE_PRUEBA = "cuenta_de_prueba"
 
 
 class ConfidenceLevel(str, Enum):

@@ -1,4 +1,5 @@
-"""El estado de la identidad de una persona, para su ficha de admin.
+"""El estado de la identidad de una persona, para su ficha de admin, y la
+reputación que se recalcula cuando una cuenta cambia de marca de prueba.
 
 `AdminService` lo recibe como una función (`identity_status`): este es el
 adaptador que la arma sobre el repositorio de verificación.
@@ -9,9 +10,17 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.company.infrastructure.repositories import SqlAlchemyCompanyProfileRepository
 from app.modules.identity.domain.value_objects import UserRole
+from app.modules.notification.infrastructure.repositories import (
+    SqlAlchemyNotificationRepository,
+)
+from app.modules.review.application.services import ReviewService
+from app.modules.review.infrastructure.repositories import SqlAlchemyReviewRepository
+from app.modules.shift.infrastructure.repositories import SqlAlchemyShiftRepository
 from app.modules.verification.domain.value_objects import ClaimStatus, ClaimType
 from app.modules.verification.infrastructure.repositories import SqlAlchemyClaimRepository
+from app.modules.worker.infrastructure.repositories import SqlAlchemyWorkerProfileRepository
 
 # Qué claim es «la identidad» de cada rol: el documento de la persona o la
 # constancia del negocio.
@@ -44,3 +53,20 @@ def estado_de_identidad_con(
         return ClaimStatus.NO_PRESENTADA.value
 
     return estado
+
+
+def reputacion_con(session: AsyncSession) -> Callable[[UUID], Awaitable[None]]:
+    """Recalcula los promedios de reseñas que dependían de una cuenta que
+    cambió de marca de prueba (ADR-0049), por el caso de uso de reseñas."""
+
+    async def recalcular(user_id: UUID) -> None:
+        service = ReviewService(
+            reviews=SqlAlchemyReviewRepository(session),
+            shifts=SqlAlchemyShiftRepository(session),
+            workers=SqlAlchemyWorkerProfileRepository(session),
+            companies=SqlAlchemyCompanyProfileRepository(session),
+            notifications=SqlAlchemyNotificationRepository(session),
+        )
+        await service.refresh_after_test_flag(user_id)
+
+    return recalcular

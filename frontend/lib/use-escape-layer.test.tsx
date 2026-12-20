@@ -10,7 +10,6 @@ import { useEscapeLayer } from "./use-escape-layer";
 
 vi.mock("@/lib/auth-context", () => ({ useAuth: () => ({ token: "t" }) }));
 vi.mock("@/lib/push", () => ({
-  isPushSupported: () => true,
   subscribeToPush: vi.fn(),
 }));
 
@@ -132,6 +131,10 @@ describe("useEscapeLayer", () => {
         </>
       );
     }
+    // Un navegador que puede mandar avisos y todavía no decidió.
+    vi.stubGlobal("Notification", { permission: "default" });
+    vi.stubGlobal("PushManager", class {});
+    Object.defineProperty(navigator, "serviceWorker", { value: {}, configurable: true });
     render(
       <PushPromptProvider>
         <Publicar />
@@ -152,5 +155,7 @@ describe("useEscapeLayer", () => {
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByText("Activá las notificaciones")).not.toBeInTheDocument());
     expect(localStorage.getItem("staffya_push_prompt_shown")).toBe("1");
+    vi.unstubAllGlobals();
+    delete (navigator as unknown as Record<string, unknown>).serviceWorker;
   });
 });

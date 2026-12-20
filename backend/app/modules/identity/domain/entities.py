@@ -56,6 +56,10 @@ class User:
     # `MAX_CONFIRMATION_FAILED_ATTEMPTS` (application/email_confirmation.py)
     # la pasada deja de insistir. Lo escribe el repositorio.
     confirmation_failed_attempts: int = 0
+    # Cuenta de prueba (ADR-0049): la pone o la saca sólo la admin. Una
+    # cuenta de prueba vive en el «arenero»: sólo se cruza con otras de
+    # prueba y queda fuera de los números (`domain/cuentas_de_prueba.py`).
+    is_test_account: bool = False
     created_at: datetime | None = None
     updated_at: datetime | None = None
     # Cómo estaba guardado cuando se leyó: lo arma el repositorio, que al
@@ -104,6 +108,10 @@ class User:
 
     def promote_to_admin(self) -> None:
         self.role = UserRole.ADMIN
+
+    def set_test_account(self, value: bool) -> None:
+        """La admin la marca (o desmarca) como cuenta de prueba (ADR-0049)."""
+        self.is_test_account = value
 
 
 # Ventana de gracia de un refresh token recién rotado (ADR-0002, actualización

@@ -1,0 +1,203 @@
+import { test, expect, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { ID_TURNO as ID_TURNO_SERVIDOR, PUERTO_TURNO } from "./turno-api-simulada";
+import { ID_TURNO, prepararGuardian, type Rol } from "./guardian-mocks";
+
+/**
+ * EL GUARDIÁN DE DISEÑO (Julieta, 2026-12-20; docs/reference/GUARDIAN_DISENO.md).
+ *
+ * Recorre TODAS las pantallas de la tabla `PANTALLAS`, en tema claro y oscuro, a
+ * 390 y a 1280 px, y falla si se rompe una regla de diseño:
+ *   1. Una sola acción en tomate, visible y habilitada.
+ *   2. Contraste (axe-core, regla `color-contrast`).
+ *   3. Nada se sale del ancho (salvo carruseles con scroll horizontal a propósito).
+ *   4. Ningún error de JavaScript de la app (`pageerror`).
+ *
+ * Pantalla nueva = una línea en `PANTALLAS`. Sin excepciones silenciosas: cada
+ * excepción lleva su porqué y, si es deuda, un TODO.
+ */
+
+type Pantalla = {
+  ruta: string;
+  rol: Rol;
+  /** Acciones en tomate habilitadas y visibles. Por defecto, como mucho 1 (la regla es «una sola
+   * acción en tomate por pantalla»). `1` exige que haya una; `0`, que no haya ninguna. */
+  tomates?: number | { min: number; max: number };
+  /** Por qué esta pantalla no lleva exactamente un tomate (decisión o deuda). */
+  porqueTomates?: string;
+  /** Reglas que hoy no cumple y por qué. Cada una es deuda con TODO, no un permiso. */
+  excepciones?: Partial<Record<"tomate" | "contraste" | "desborde" | "errores", string>>;
+  /** Texto propio de la pantalla YA cargada (no del esqueleto): se espera antes de medir. Obligatorio. */
+  espera: string | RegExp;
+  /** La página se arma en el servidor: sólo se mide con la API simulada (`TURNO_API_PORT`, ver `turno-api-simulada.ts`). */
+  necesitaApiTurno?: boolean;
+  /** Deja la pantalla en el estado que se mide (p. ej. escribir en el campo para habilitar «Enviar»). */
+  antes?: (page: Page) => Promise<void>;
+};
+
+/** Escribe en el primer campo de texto a la vista, para que la acción que depende de él quede habilitada. */
+const escribir = (texto: string) => async (page: Page) => {
+  await page.locator("textarea:visible, input:visible").first().fill(texto);
+};
+
+export const PANTALLAS: Pantalla[] = [
+  // --- Público y acceso ---
+  { ruta: "/", rol: "publico", tomates: { min: 1, max: 99 }, porqueTomates: "La landing «Pase» (ADR-0037) tiene su propia jerarquía de llamadas.", espera: /encontrá tu mozo/i },
+  { ruta: "/login", rol: "publico", tomates: 1, espera: "Entrá para ver tus turnos" },
+  { ruta: "/register", rol: "publico", porqueTomates: "«Crear cuenta» arranca deshabilitado hasta completar el formulario.", espera: "Dejá tu perfil listo" },
+  { ruta: "/recuperar", rol: "publico", tomates: 1, espera: "Te mandamos un enlace" },
+  { ruta: "/restablecer?token=abc", rol: "publico", tomates: 1, espera: "Escribila dos veces" },
+  { ruta: "/terminos", rol: "publico", espera: "Términos y condiciones" },
+  { ruta: "/privacidad", rol: "publico", espera: "Política de privacidad" },
+  { ruta: "/como-funciona", rol: "publico", espera: "Cómo funciona Oído" },
+  { ruta: "/para-comercios", rol: "publico", espera: /personal gastronómico para cubrir/i },
+  { ruta: "/para-trabajar", rol: "publico", espera: "Trabajo en gastronomía por turno" },
+  { ruta: "/precios", rol: "publico", espera: "Cuánto cuesta Oído" },
+  { ruta: "/puestos", rol: "publico", espera: "Puestos gastronómicos" },
+  { ruta: "/buenos-aires", rol: "publico", espera: /personal gastronómico en buenos aires/i },
+  // --- Trabajador ---
+  { ruta: "/feed", rol: "trabajador", porqueTomates: "En el celular la tarjeta lleva «Ver el turno» (no tomate); en la compu, «Postularme».", espera: "Hay turno a la vuelta" },
+  { ruta: "/buscar", rol: "trabajador", tomates: 1, espera: /2 turnos/ },
+  { ruta: "/my-shifts", rol: "trabajador", porqueTomates: "«Llegué» es gris hasta la hora del turno.", espera: "Bar Lavalle" },
+  { ruta: `/turno/${ID_TURNO_SERVIDOR}`, rol: "trabajador", tomates: 1, espera: "Postularme", necesitaApiTurno: true },
+  { ruta: "/chats", rol: "trabajador", tomates: 0, porqueTomates: "Lista de chats: sin acción principal.", espera: "Un chat por cada turno" },
+  { ruta: "/chats/s1", rol: "trabajador", tomates: 1, antes: escribir("Llego 19:45"), porqueTomates: "«Enviar» es el único tomate; la burbuja propia en oscuro es tomate (pedido de Julieta) pero no es una acción.", espera: "Sí, llego 19:45." },
+  { ruta: "/profile", rol: "trabajador", espera: "Mozo/a y Bartender" },
+  { ruta: "/profile/edit", rol: "trabajador", tomates: 1, espera: "Tu zona define qué turnos ves" },
+  { ruta: "/profile/settings", rol: "trabajador", espera: "Apariencia" },
+  { ruta: "/workers/wp-1", rol: "comercio", espera: "Invitar a un turno" },
+  { ruta: "/support", rol: "trabajador", tomates: 1, espera: "No puedo subir mi CV" },
+  { ruta: "/support/t1", rol: "trabajador", espera: "Probá con una foto" },
+  // --- Comercio ---
+  { ruta: "/shifts", rol: "comercio", tomates: 1, espera: /Mozo\/a/ },
+  { ruta: "/shifts/new", rol: "comercio", espera: "Elegí el puesto a cubrir" },
+  { ruta: "/shifts/new-event", rol: "comercio", espera: "Varios roles, un solo formulario" },
+  { ruta: `/shifts/${ID_TURNO}/candidates`, rol: "comercio", tomates: 1, espera: "Se postularon" },
+  { ruta: `/shifts/${ID_TURNO}/edit`, rol: "comercio", espera: /Mozo\/a · corregí/ },
+  { ruta: "/subscription", rol: "comercio", tomates: 1, espera: "Mejorá tu plan" },
+  { ruta: "/profile", rol: "comercio", espera: "Tu reputación arranca" },
+  { ruta: "/companies/c-1", rol: "trabajador", espera: "Bar Lavalle" },
+  { ruta: "/chats", rol: "comercio", tomates: 0, espera: "Un chat por cada turno" },
+  { ruta: "/favorites", rol: "comercio", tomates: 0, espera: "Juana Pérez" },
+  // --- Administración ---
+  { ruta: "/admin", rol: "admin", espera: "Ver ausencias →" },
+  { ruta: "/admin/en-vivo", rol: "admin", espera: "Todos (2)" },
+  { ruta: "/admin/personas", rol: "admin", espera: "Ana Mozo" },
+  { ruta: "/admin/personas/u0", rol: "admin", espera: "ana@mail.com" },
+  { ruta: "/admin/verificacion", rol: "admin", espera: "Ana Prueba" },
+  { ruta: "/admin/support", rol: "admin", espera: "No puedo subir mi CV" },
+  { ruta: "/admin/leads", rol: "admin", tomates: 1, espera: "Bar 1" },
+  { ruta: "/admin/metricas", rol: "admin", espera: "Período:" },
+  { ruta: "/admin/registro", rol: "admin", espera: "Todavía no hay acciones" },
+  { ruta: "/admin/servicios", rol: "admin", tomates: 1, espera: "Neon" },
+  { ruta: "/admin/herramientas", rol: "admin", espera: "Mis cuentas de prueba" },
+  { ruta: "/admin/seguridad", rol: "admin", espera: "recuperación" },
+];
+
+const VIEWPORTS = [
+  { ancho: 390, alto: 844 },
+  { ancho: 1280, alto: 800 },
+] as const;
+
+async function medir(page: Page) {
+  return page.evaluate(() => {
+    // El tomate se lee del token `--color-primary` (no va fijo): una sonda puesta en `body`
+    // con `background-color: var(--color-primary)` devuelve el valor ya resuelto a rgb(). Vale lo
+    // que resuelve el token en `body`; si una pantalla lo redefine más adentro, no lo ve.
+    const sonda = document.createElement("i");
+    sonda.style.cssText = "background-color:var(--color-primary);position:absolute;width:0;height:0";
+    document.body.appendChild(sonda);
+    const tomate = getComputedStyle(sonda).backgroundColor;
+    sonda.remove();
+    const visible = (e: Element) => {
+      const r = e.getBoundingClientRect();
+      const cs = getComputedStyle(e);
+      return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none" && !e.closest("[aria-hidden='true'], [inert]");
+    };
+    const desc = (e: Element) => `${e.tagName.toLowerCase()}${e.className && typeof e.className === "string" ? "." + e.className.trim().split(/\s+/).slice(0, 2).join(".") : ""} «${(e.textContent ?? "").trim().slice(0, 30)}»`;
+
+    // El «+» de la barra de abajo/arriba es chrome persistente (los specs de cada área ya lo
+    // dejan afuera al contar sólo `main`): no cuenta como la acción de la pantalla.
+    const tomates = [...document.querySelectorAll("button, a, [role='button']")]
+      .filter((e) => {
+        if (e.matches(".barra-app-mas, .barra-compu-mas") || !visible(e) || (e as HTMLButtonElement).disabled || e.getAttribute("aria-disabled") === "true") return false;
+        const cs = getComputedStyle(e);
+        return cs.backgroundColor === tomate || cs.backgroundImage.includes(tomate);
+      })
+      .map(desc);
+
+    const vw = window.innerWidth;
+    const scrollea = (e: Element | null) => {
+      for (let n = e; n && n !== document.body; n = n.parentElement) {
+        const ox = getComputedStyle(n).overflowX;
+        // Limitación: `hidden`/`clip` también se tratan como «a propósito», así que un elemento recortado
+        // por un `overflow-x: hidden` no se detecta (sí se detecta si hace scrollear la página).
+        if (ox === "auto" || ox === "scroll" || ox === "hidden" || ox === "clip") return true;
+      }
+      return false;
+    };
+    const desbordan = [...document.body.querySelectorAll("*")]
+      .filter((e) => {
+        if (!visible(e) || getComputedStyle(e).position === "fixed") return false;
+        const r = e.getBoundingClientRect();
+        return (r.right > vw + 1 || r.left < -1) && !scrollea(e);
+      })
+      .slice(0, 5)
+      .map(desc);
+    const scrollW = document.scrollingElement ? document.scrollingElement.scrollWidth : 0;
+    return { tomates, desbordan, scrollW, vw, tomate };
+  });
+}
+
+for (const p of PANTALLAS) {
+  for (const tema of ["light", "dark"] as const) {
+    for (const vp of VIEWPORTS) {
+      test(`${p.rol} ${p.ruta} · ${tema} · ${vp.ancho}px`, async ({ page }) => {
+        test.skip(!!p.necesitaApiTurno && !PUERTO_TURNO, "necesita un build apuntando a una API simulada (TURNO_API_PORT)");
+        const errores: string[] = [];
+        page.on("pageerror", (e) => errores.push(e.message));
+        await page.setViewportSize({ width: vp.ancho, height: vp.alto });
+        await prepararGuardian(page, p.rol, tema);
+        await page.goto(p.ruta);
+        await expect(page.locator("html")).toHaveAttribute("data-theme", tema);
+        // La pantalla real, ya cargada: su propio texto (no el esqueleto) y las animaciones finitas terminadas.
+        await expect(page.getByText(p.espera).locator("visible=true").first()).toBeVisible();
+        await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined))));
+        if (p.antes) await p.antes(page);
+
+        const fallas: string[] = [];
+        const ex = p.excepciones ?? {};
+        const m = await medir(page);
+
+        // 1. Tomate
+        const rango = typeof p.tomates === "object" ? p.tomates : p.tomates === undefined ? { min: 0, max: 1 } : { min: p.tomates, max: p.tomates };
+        if (process.env.GUARDIAN_CUENTA) console.log(`CUENTA ${p.rol} ${p.ruta} ${tema} ${vp.ancho} ${m.tomates.length} ${m.tomates.join("|")}`);
+        if (!ex.tomate && (m.tomates.length < rango.min || m.tomates.length > rango.max)) {
+          fallas.push(`tomates (${m.tomate}): hay ${m.tomates.length} (se esperaban ${rango.min === rango.max ? rango.min : `${rango.min} a ${rango.max}`}): ${m.tomates.join(" | ")}`);
+        }
+        // 2. Contraste
+        if (!ex.contraste) {
+          const axe = await new AxeBuilder({ page })
+            .withRules(["color-contrast"])
+            // La decoración oculta al lector de pantalla (p. ej. la cinta de puestos de la landing, a propósito casi invisible) no exige contraste (WCAG 1.4.3, «pure decoration»).
+            .exclude("[aria-hidden='true']")
+            .analyze();
+          const malos = axe.violations.flatMap((v) => v.nodes.map((n) => `${n.target.join(" ")} (${(n.any[0]?.data as { contrastRatio?: number } | undefined)?.contrastRatio ?? "?"})`));
+          if (malos.length) fallas.push(`contraste: ${malos.length} elementos: ${malos.slice(0, 5).join(" | ")}`);
+        }
+        // 3. Desborde
+        if (!ex.desborde) {
+          if (m.scrollW > m.vw) fallas.push(`desborde: la página scrollea a lo ancho (${m.scrollW} > ${m.vw})`);
+          if (m.desbordan.length) fallas.push(`desborde: se salen del ancho: ${m.desbordan.join(" | ")}`);
+        }
+        // 4. Errores de la app: JavaScript, el «Algo salió mal» atrapado por `app/error.tsx` (no llega
+        // como `pageerror`) y el 404 («No encontramos esa página»: la ruta no cargó la pantalla real).
+        if (await page.getByRole("heading", { name: "Algo salió mal" }).first().isVisible()) errores.push("se mostró la pantalla «Algo salió mal» (error de render atrapado)");
+        if (await page.getByText("No encontramos esa página").first().isVisible()) errores.push("se mostró «No encontramos esa página» (404): la ruta no cargó la pantalla real");
+        if (!ex.errores && errores.length) fallas.push(`errores de la app: ${errores.slice(0, 3).join(" | ")}`);
+
+        expect(fallas, fallas.join("\n")).toEqual([]);
+      });
+    }
+  }
+}

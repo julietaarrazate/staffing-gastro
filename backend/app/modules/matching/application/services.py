@@ -106,6 +106,7 @@ class MatchingService:
         limit: int = 10,
         weights: MatchWeights | None = None,
         max_radius_km: float = DEFAULT_MAX_RADIUS_KM,
+        arenero: bool | None = None,
     ) -> list[MatchResult]:
         """Calcula el top de candidatos recomendados para un turno propio.
 
@@ -133,6 +134,7 @@ class MatchingService:
         candidates = await self._candidates.list_available(
             shift.position,
             near=NearArea.around(zone.latitude, zone.longitude, max_radius_km),
+            arenero=arenero,
         )
         # Quien ya tuvo este turno y lo rechazó, canceló o faltó no vuelve como
         # «Recomendado»: está al final de los postulantes, con su marca, y
@@ -263,6 +265,7 @@ class MatchingService:
         radius_km: float | None = None,
         limit: int = 50,
         offset: int = 0,
+        arenero: bool | None = None,
     ) -> list[WorkerMapResult]:
         """Busca trabajadores disponibles para mostrar en el mapa, por rol y distancia."""
         # `list_available` ya filtra is_available+skill en SQL (P3/P4 de
@@ -272,7 +275,7 @@ class MatchingService:
         # de ordenar por distancia devolvería una página con los trabajadores
         # equivocados. Ver decisión documentada en docs/reference/API.md#paginación.
         candidates = await self._candidates.list_available(
-            skill, near=NearArea.around(latitude, longitude, radius_km)
+            skill, near=NearArea.around(latitude, longitude, radius_km), arenero=arenero
         )
         results = []
         for candidate in candidates:

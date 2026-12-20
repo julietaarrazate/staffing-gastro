@@ -1,0 +1,70 @@
+# El guardián de diseño
+
+**Qué es.** Un spec E2E (`frontend/e2e/guardian-diseno.spec.ts`) que abre **cada pantalla de la
+app** en tema claro y oscuro, a 390 y a 1280 px, y falla si se rompe una regla de diseño. Existe
+para que ningún PR vuelva a meter los errores que encontró la recorrida previa a la beta
+(Julieta, 2026-12-20).
+
+## Qué mira (4 chequeos por visita)
+
+1. **Una sola acción en tomate.** Cuenta los botones y enlaces visibles y habilitados con el fondo
+   del token `--color-primary` (se lee en tiempo de ejecución con una sonda puesta en `body`, no
+   va fijo: si el tomate cambia de valor, el guardián lo sigue; si una pantalla redefine el token
+   más adentro, no lo ve). Por defecto, como mucho 1; `tomates: 1` exige que haya una. El «+» de la
+   barra (`.barra-app-mas`, `.barra-compu-mas`) es chrome persistente y no cuenta (los specs de
+   cada área ya lo dejaban afuera). La burbuja propia del chat en oscuro es tomate pero no es una
+   acción: no la cuenta.
+2. **Contraste.** `@axe-core/playwright`, regla `color-contrast`. Se excluye lo `aria-hidden`
+   (decoración pura, p. ej. la cinta de puestos de la landing, que es casi invisible a propósito).
+3. **Desborde.** La página no scrollea a lo ancho y ningún elemento visible se sale del ancho,
+   salvo dentro de un contenedor con scroll horizontal a propósito (carruseles, filtros).
+4. **Errores de la app.** Ningún `pageerror`, ni la pantalla «Algo salió mal» (el error de render
+   atrapado por `app/error.tsx`, que no llega como `pageerror`), ni el 404 «No encontramos esa
+   página» (la ruta no cargó la pantalla real).
+
+Antes de medir, cada fila espera su `espera` (texto propio de la pantalla ya cargada, no del
+esqueleto) y a que terminen las animaciones finitas; no hay esperas por tiempo. En las pantallas que cargan datos, la `espera` es un texto que viene de los mocks (un nombre, un mensaje, un ticket), para que no pase con la API vacía o en error. Una fila con
+`tomates: 1` falla si no encuentra ningún tomate, así que prueba que la acción de verdad apareció.
+
+## Cómo se usa
+
+```
+cd frontend
+npm run build
+npx playwright test e2e/guardian-diseno.spec.ts          # 188 casos; medido en una sesión cloud: ~1 min 50 s con 2 workers
+GUARDIAN_CUENTA=1 npx playwright test e2e/guardian-diseno.spec.ts   # además imprime cuántos tomates hay en cada pantalla
+```
+
+Corre con el resto de la suite E2E (`npm run test:e2e`), así que lo ve CI, siempre con la matriz completa (medido en una sesión con 2 workers tarda menos de 2 minutos; el tiempo en CI real no está medido).
+
+## Pantalla nueva = una línea
+
+Toda pantalla nueva **tiene que entrar** a la tabla `PANTALLAS` del spec:
+
+```ts
+{ ruta: "/mi-pantalla", rol: "comercio", tomates: 1 },
+```
+
+- `rol`: `publico`, `trabajador`, `comercio` o `admin` (decide con qué cuenta se abre).
+- `tomates`: omitido = «como mucho uno»; `1` = «exactamente uno»; `0` = «ninguno»;
+  `{ min, max }` para un rango. Si no es 0/1, escribí `porqueTomates` con la decisión que lo permite.
+- `antes(page)`: deja la pantalla en el estado que se mide (p. ej. escribir en el chat para
+  habilitar «Enviar»).
+- `excepciones`: `{ tomate | contraste | desborde | errores: "por qué" }` saltea ese chequeo
+  para esa pantalla. **Es deuda, no permiso:** llevá un `TODO` y listalo en el PR. No se baja el
+  umbral ni se excluye en silencio.
+- Los datos viven en `frontend/e2e/guardian-mocks.ts`: parte de las respuestas reales del backend
+  (`e2e/contrato`) y suma lo que el contrato no trae. Si la pantalla pide un endpoint nuevo,
+  agregalo ahí (un `if` por ruta); lo desconocido contesta `[]`.
+
+## Límites conocidos
+
+- `/turno/[id]` se arma en el servidor y `page.route` no lo alcanza. Su fila usa la API simulada de
+  `turno-api-simulada.ts`: sólo se mide con un build apuntando a ella
+  (`NEXT_PUBLIC_API_URL=http://localhost:4111/api/v1 npm run build` y `TURNO_API_PORT=4111`); sin eso
+  se saltea (como `turno-en-compu.spec.ts`), y CI hoy no la corre. Corré esa combinación antes de
+  tocar el detalle del turno.
+- El desborde trata `overflow-x: hidden|clip|auto|scroll` como «a propósito»: un elemento recortado
+  por un `overflow-x: hidden` no se detecta (sí se detecta si hace scrollear la página).
+- Mide pantallas con datos «normales». Los textos larguísimos y los estados vacíos o de error
+  siguen en sus specs de área (`overflow-audit.spec.ts`, `errores-de-carga.spec.ts`, etc.).

@@ -15,6 +15,7 @@ from app.modules.application.domain.exceptions import (
 from app.modules.application.domain.repositories import ShiftApplicationRepository
 from app.modules.application.domain.value_objects import ApplicationStatus
 from app.modules.company.domain.repositories import CompanyProfileRepository
+from app.modules.identity.domain.cuentas_de_prueba import se_cruzan
 from app.modules.identity.domain.repositories import UserRepository
 from app.modules.notification.domain.entities import Notification
 from app.modules.notification.domain.repositories import NotificationRepository
@@ -83,6 +84,14 @@ class ApplicationService:
         if not await self._account_active(company.user_id if company else None):
             # Comercio suspendido (ADR-0024): su turno está oculto y no acepta
             # postulaciones. Mismo error que un turno que no está abierto.
+            raise ShiftNotApplicableError(str(shift_id))
+        if not se_cruzan(
+            await self._is_test_account(company.user_id if company else None),
+            await self._worker_is_test_account(worker_profile_id),
+        ):
+            # Arenero (ADR-0049): un trabajador de prueba no se postula a un
+            # turno real ni uno real a uno de prueba. Para quien no está en
+            # ese arenero el turno no existe: el mismo 404.
             raise ShiftNotApplicableError(str(shift_id))
 
         # Carril urgente (ADR-0034): postularse a un turno que empieza pronto
@@ -170,6 +179,16 @@ class ApplicationService:
         latest.withdraw()
         await self._applications.update(latest)
         raise ShiftNotApplicableError(str(shift_id))
+
+    async def _is_test_account(self, user_id: UUID | None) -> bool:
+        if user_id is None:
+            return False
+        user = await self._users.get_by_id(user_id)
+        return user is not None and user.is_test_account
+
+    async def _worker_is_test_account(self, worker_profile_id: UUID) -> bool:
+        profile = await self._workers.get_by_id(worker_profile_id)
+        return profile is not None and await self._is_test_account(profile.user_id)
 
     async def _account_active(self, user_id: UUID | None) -> bool:
         if user_id is None:

@@ -1,4 +1,4 @@
-# Errores de Sentry del sábado: versión de cada error y sin ruido de versión vieja (PR por abrir) (#923)
+# Errores de Sentry del sábado: versión de cada error y sin ruido de versión vieja (#923)
 
 **Pedido:** Julieta (2026-12-20): que los errores de Sentry del sábado se resuelvan de raíz.
 Tanda 5 de la recorrida. Los errores: `TypeError: (0 , p.f) is not a function` en `/my-shifts`,
