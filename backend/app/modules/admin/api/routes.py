@@ -461,7 +461,7 @@ async def set_test_account(
     audit: AuditDep,
 ):
     try:
-        user = await service.set_test_account(user_id, payload.is_test_account)
+        user, revoked = await service.set_test_account(user_id, payload.is_test_account)
     except TargetUserNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Usuario no encontrado"
@@ -480,6 +480,10 @@ async def set_test_account(
         registro.TARGET_USER,
         user_id,
     )
+    if revoked:
+        await audit.record(
+            current.id, registro.ACTION_REVOKE_TEST_IDENTITY, registro.TARGET_USER, user_id
+        )
     logger.warning(
         "admin set_test_account: admin=%s target=%s → %s",
         current.id,

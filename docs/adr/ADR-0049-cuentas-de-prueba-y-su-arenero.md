@@ -32,14 +32,17 @@ real habría visto turnos de un comercio de prueba (y podría postularse). Lo
    «Recomendados» e invitar/asignar sólo encuentran al propio arenero. Cruzar
    el arenero da **404** (no-disclosure): el detalle de un turno, postularse,
    asignar e invitar. La admin ve todo. El mapa del sitio no lista turnos de
-   prueba; la página pública de un turno de prueba se sigue abriendo con el
-   enlace (no se indexa y nadie real puede postularse).
+   prueba, y su página pública (`GET /shifts/{id}/public`, `/turno/[id]`)
+   responde 404, como un turno que no existe.
 3. **Fuera de los números.** Las métricas y tableros del panel (Hoy, turnos
    en vivo, Métricas, embudo, Inactivos, suscripciones) sacan siempre las
    cuentas marcadas, además de las de la lista de emails
    (`identity/infrastructure/cuentas_de_prueba.py`: `fuera_de_los_numeros`).
    La referencia de pago de los turnos tampoco las usa. Un turno en el que
-   participa una cuenta de prueba **no suma al uso del plan**.
+   participa una cuenta de prueba **no suma al uso del plan**: ni al cerrarse
+   ni después, cuando el cierre de un turno real marca de una vez los
+   completados sin contar del comercio (ADR-0048; el UPDATE deja afuera los
+   de comercio o trabajador de prueba).
 4. **La reputación de una cuenta real no carga con lo de una de prueba**
    (`cuenta_en_la_reputacion`): una reseña que deja una cuenta de prueba a
    una real no entra en su promedio ni en sus reseñas públicas (se filtra al
@@ -55,7 +58,11 @@ real habría visto turnos de un comercio de prueba (y podría postularse). Lo
    (`POST /admin/users/{id}/verify-test-identity`, método de verificación
    `cuenta_de_prueba`, confianza baja, asentado como
    `verificar_identidad_de_prueba`). En una cuenta real responde 409: nunca.
-   Así se prueban «Elegir» y «Voy» de punta a punta.
+   Así se prueban «Elegir» y «Voy» de punta a punta. **Al sacarle la marca**
+   a esa cuenta, esa identidad se revoca en la misma operación (vuelve a «no
+   presentada», sin nombre verificado; asentado como
+   `revocar_identidad_de_prueba`): una cuenta real nunca queda verificada sin
+   DNI, y para verificarse presenta el documento como cualquiera.
 
 ## Por qué así
 
@@ -80,3 +87,9 @@ real habría visto turnos de un comercio de prueba (y podría postularse). Lo
   Las reseñas sí se corrigen solas.
 - «Ver como» sigue siendo de sólo lectura para las cuentas marcadas (lo es
   para toda cuenta que no sea de las dos del panel).
+- **La marca es mutable**, y no rehace lo que ya pasó: un turno ya asignado
+  entre una cuenta real y una de prueba (porque una se marcó o desmarcó
+  después de asignar) sigue activo al cambiar la marca. La app no lo cancela
+  sola; si hace falta, la admin lo resuelve a mano desde el turno. Los
+  turnos de prueba ya cerrados que no sumaron al plan tampoco suman después
+  si la cuenta se desmarca.

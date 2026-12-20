@@ -357,7 +357,7 @@ export default function AdminPersonPage() {
             ? "No va a poder entrar a la app hasta que la reactives."
             : confirm === "test"
               ? u.is_test_account
-                ? "Vuelve a cruzarse con las cuentas reales, y lo que haga cuenta en las métricas, el plan y la reputación."
+                ? "Vuelve a cruzarse con las cuentas reales, y lo que haga cuenta en las métricas, el plan y la reputación. Si tiene la identidad verificada sin documentos, se le saca: para verificarse va a tener que presentar el DNI."
                 : "Va a ver y cruzarse sólo con cuentas de prueba. Lo que haga no cuenta en las métricas, el plan ni la reputación de las cuentas reales, y la app no la mide."
               : "Va a ver y manejar todo el panel de administración, como vos."}
         </p>

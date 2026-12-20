@@ -37,5 +37,12 @@ cuenta real lo de prueba no existe. Se descartó un ambiente aparte para probar.
 
 **Queda abierto:** marcar en producción las cuentas de prueba existentes (`docs/STATUS.md`). Lo
 que turnos de prueba ya sumaron a contadores de una cuenta real (puntualidad, completados,
-cancelaciones) no se recalcula. La página pública de un turno de prueba se abre con el enlace
-(no se indexa). «Ver como» sigue de sólo lectura para las cuentas marcadas.
+cancelaciones) no se recalcula. Un turno ya asignado entre una cuenta real y una de prueba sigue
+activo si después cambia la marca (lo resuelve la admin a mano). «Ver como» sigue de sólo
+lectura para las cuentas marcadas.
+
+**Después de la revisión** (pedido: Julieta, vía la revisión de la tanda): al sacarle la marca a
+una cuenta, la identidad verificada «de prueba» se revoca en la misma operación (vuelve a no
+presentada, asentado como `revocar_identidad_de_prueba`); el cierre de un turno real ya no
+levanta para el plan los completados de prueba sin contar (`mark_plan_usage_counted`); la página
+pública de un turno de un comercio de prueba responde 404, como uno que no existe.

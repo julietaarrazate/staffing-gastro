@@ -369,7 +369,9 @@ listados más abajo.
   reseña de una cuenta de prueba no cuenta para una real), y la app no mide
   ni graba en PostHog una sesión de cuenta de prueba. En un trabajador de
   prueba la admin puede «Marcar identidad verificada» sin documentos, para
-  probar «Elegir» y «Voy»; en una cuenta real no se puede. Las dos cuentas de
+  probar «Elegir» y «Voy»; en una cuenta real no se puede, y si se le saca
+  la marca a la cuenta esa identidad se revoca. La página pública de un
+  turno de prueba no existe para afuera. Las dos cuentas de
   «Ver como» nacen marcadas.
 - **Panel de admin** con métricas del dashboard, estadísticas de suscripción/
   MRR y **cuentas de prueba** (trabajador/comercio) creables desde ahí.

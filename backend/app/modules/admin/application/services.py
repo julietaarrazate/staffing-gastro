@@ -1216,20 +1216,31 @@ class AdminService:
         user.verify()
         return await self._users.update(user)
 
-    async def set_test_account(self, user_id: UUID, value: bool) -> User:
+    async def set_test_account(self, user_id: UUID, value: bool) -> tuple[User, bool]:
         """Marca o desmarca una cuenta como de prueba (ADR-0049). Sólo
         trabajadores y comercios: la admin no vive en ningún arenero. Si
-        cambia, recalcula los promedios de reseñas que dependían de ella."""
+        cambia, recalcula los promedios de reseñas que dependían de ella.
+
+        Al desmarcarla, una identidad dada por verificada sin documentos
+        («cuenta de prueba») se revoca en la misma operación: una cuenta real
+        nunca queda verificada sin DNI. Devuelve la cuenta y si se revocó esa
+        identidad (la ruta lo deja en la auditoría)."""
         user = await self._get_existing(user_id)
         if user.role not in (UserRole.WORKER, UserRole.EMPLOYER):
             raise TestAccountRoleError()
         if user.is_test_account == value:
-            return user
+            return user, False
+        revoked = False
+        if not value and self._claims is not None:
+            claim = await self._claims.get_for_user(user_id, ClaimType.DOCUMENTO_VERIFICADO)
+            if claim is not None and claim.revoke_test_account_approval():
+                await self._claims.update(claim)
+                revoked = True
         user.set_test_account(value)
         updated = await self._users.update(user)
         if self._reputation_refresher is not None:
             await self._reputation_refresher(user_id)
-        return updated
+        return updated, revoked
 
     async def verify_test_identity(self, admin: User, user_id: UUID) -> None:
         """«Identidad verificada (cuenta de prueba)»: la admin deja verificada,

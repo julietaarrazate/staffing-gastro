@@ -433,3 +433,96 @@ async def test_identidad_de_prueba_solo_en_una_cuenta_de_prueba(
     otra = await client.post(f"{API}/admin/users/{prueba}/verify-test-identity", headers=admin)
     assert otra.status_code == 409
     assert real_id
+
+
+async def test_al_desmarcarla_se_revoca_la_identidad_de_prueba(
+    client: AsyncClient, session_factory, monkeypatch: pytest.MonkeyPatch
+):
+    """Marcar de prueba → verificar sin documentos → desmarcar no deja una
+    cuenta real verificada sin DNI: la identidad vuelve a «no presentada» en
+    la misma operación, queda en el registro, y verificarla como real exige
+    presentar el documento."""
+    monkeypatch.setattr(settings, "verificacion_obligatoria", True)
+    admin = await make_admin(client, session_factory, "cp_admin8@staffya.com")
+    bar = await comercio_en_palermo(client, "cp_bar_rev@staffya.com")
+    worker, profile_id = await trabajador_en_palermo(client, "cp_w_rev@staffya.com")
+    persona = await _user_id(session_factory, "cp_w_rev@staffya.com")
+
+    marcar = await client.put(
+        f"{API}/admin/users/{persona}/test-account",
+        headers=admin,
+        json={"is_test_account": True},
+    )
+    assert marcar.status_code == 200, marcar.text
+    resp = await client.post(f"{API}/admin/users/{persona}/verify-test-identity", headers=admin)
+    assert resp.status_code == 204, resp.text
+
+    desmarcar = await client.put(
+        f"{API}/admin/users/{persona}/test-account",
+        headers=admin,
+        json={"is_test_account": False},
+    )
+    assert desmarcar.status_code == 200, desmarcar.text
+    async with session_factory() as session:
+        claim = (
+            await session.execute(
+                select(IdentityClaimModel).where(IdentityClaimModel.user_id == persona)
+            )
+        ).scalar_one()
+        acciones = (
+            await session.execute(
+                select(AdminActionModel.action).where(AdminActionModel.target_id == persona)
+            )
+        ).scalars().all()
+    assert claim.status == ClaimStatus.NO_PRESENTADA.value
+    assert claim.method is None and claim.verified_name is None
+    assert "revocar_identidad_de_prueba" in acciones
+    ficha = await client.get(f"{API}/admin/users/{persona}", headers=admin)
+    assert ficha.json()["identity_status"] != "verificada"
+
+    # Como cuenta real: ni la vía de prueba ni aprobar sin un envío pendiente.
+    otra = await client.post(f"{API}/admin/users/{persona}/verify-test-identity", headers=admin)
+    assert otra.status_code == 409
+    aprobar = await client.post(f"{API}/identity/claims/{claim.id}/approve", headers=admin)
+    assert aprobar.status_code == 409
+    # Y el comercio real no la puede elegir sin identidad verificada.
+    turno = await publicar(client, bar, **PALERMO)
+    assert (
+        await client.post(f"{API}/applications/shifts/{turno}", headers=worker)
+    ).status_code == 201
+    elegir = await client.post(
+        f"{API}/shifts/{turno}/assign", headers=bar, json={"worker_profile_id": profile_id}
+    )
+    assert elegir.status_code == 409
+
+
+async def test_un_cierre_real_no_levanta_un_turno_de_prueba_sin_contar(
+    client: AsyncClient, session_factory
+):
+    """El cierre de un turno real marca en masa los completados sin contar del
+    comercio (ADR-0048); uno con un trabajador de prueba no entra."""
+    bar = await comercio_en_palermo(client, "cp_bar_masa@staffya.com")
+    _, prueba_id = await trabajador_en_palermo(client, "cp_w_masa_prueba@staffya.com")
+    _, real_id = await trabajador_en_palermo(client, "cp_w_masa_real@staffya.com")
+    await _marcar(session_factory, "cp_w_masa_prueba@staffya.com")
+
+    await completar(client, session_factory, bar, prueba_id)
+    assert (await client.get(f"{API}/subscription", headers=bar)).json()[
+        "turnos_usados_mes"
+    ] == 0
+    await completar(client, session_factory, bar, real_id)
+    assert (await client.get(f"{API}/subscription", headers=bar)).json()[
+        "turnos_usados_mes"
+    ] == 1
+
+
+async def test_la_pagina_publica_de_un_turno_de_prueba_no_existe(
+    client: AsyncClient, session_factory
+):
+    real_bar = await comercio_en_palermo(client, "cp_bar_pub_real@staffya.com")
+    prueba_bar = await comercio_en_palermo(client, "cp_bar_pub_prueba@staffya.com")
+    await _marcar(session_factory, "cp_bar_pub_prueba@staffya.com")
+    turno_real = await publicar(client, real_bar, **PALERMO)
+    turno_prueba = await publicar(client, prueba_bar, **PALERMO)
+    assert (await client.get(f"{API}/shifts/{turno_real}/public")).status_code == 200
+    assert (await client.get(f"{API}/shifts/{turno_prueba}/public")).status_code == 404

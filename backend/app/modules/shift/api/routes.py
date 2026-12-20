@@ -859,7 +859,8 @@ async def get_shift_public(
       cancelado, no cubierto o con la hora pasada), o si el comercio tiene la
       cuenta suspendida (ADR-0024). Sólo el mensaje: ningún
       dato del turno, del comercio ni de las personas.
-    - **404** si nunca fue público (un borrador) o el id no existe, para no
+    - **404** si nunca fue público (un borrador), es de un comercio de prueba
+      (ADR-0049) o el id no existe, para no
       revelar nada de un turno que nadie tenía por qué conocer.
 
     El 200 expone únicamente campos seguros (ver `ShiftPublicResponse`): nada
@@ -870,6 +871,10 @@ async def get_shift_public(
     except ShiftNotFoundError as exc:
         raise _not_found() from exc
     if not shift.was_published:
+        raise _not_found()
+    # Un turno de un comercio de prueba no existe para afuera (ADR-0049),
+    # igual que en el índice público: ni 200 ni 410, para no revelarlo.
+    if await service.company_is_test_account(shift.company_id):
         raise _not_found()
     if not shift.is_open_for_applications(datetime.now(timezone.utc)):
         raise _no_longer_available()

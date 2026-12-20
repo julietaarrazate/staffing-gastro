@@ -271,6 +271,20 @@ def _not_from_companies_of(emails: frozenset[str] = frozenset()):
     return ShiftModel.company_id.not_in(excluded)
 
 
+def _not_worked_by_test_account():
+    """Condición «el trabajador del turno no es una cuenta de prueba»
+    (ADR-0049). Un turno sin trabajador la cumple."""
+    of_test = (
+        select(WorkerProfileModel.id)
+        .join(UserModel, UserModel.id == WorkerProfileModel.user_id)
+        .where(fuera_de_los_numeros())
+    )
+    return or_(
+        ShiftModel.worker_profile_id.is_(None),
+        ShiftModel.worker_profile_id.not_in(of_test),
+    )
+
+
 def _from_sandbox(arenero: bool | None):
     """Condición «el comercio del turno está en este arenero» (ADR-0049): un
     trabajador de prueba sólo ve turnos de comercios de prueba, y uno real
@@ -397,6 +411,11 @@ class SqlAlchemyShiftRepository(ShiftRepository):
                 ShiftModel.status.in_([s.value for s in COMPLETED_STATUSES]),
                 ShiftModel.worker_profile_id.is_not(None),
                 ShiftModel.plan_usage_counted_at.is_(None),
+                # Un turno con una cuenta de prueba (comercio o trabajador) no
+                # gasta el plan (ADR-0049): sin esto, el cierre siguiente de
+                # un turno real lo levantaba y lo sumaba.
+                _not_from_companies_of(),
+                _not_worked_by_test_account(),
             )
             .values(plan_usage_counted_at=counted_at)
             .execution_options(synchronize_session=False)

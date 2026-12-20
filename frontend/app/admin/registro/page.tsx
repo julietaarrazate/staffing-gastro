@@ -52,6 +52,7 @@ const ACCIONES: Record<string, { verbo: string; a: boolean }> = {
   marcar_cuenta_de_prueba: { verbo: "marcó como cuenta de prueba a", a: false },
   desmarcar_cuenta_de_prueba: { verbo: "le sacó la marca de prueba a", a: false },
   verificar_identidad_de_prueba: { verbo: "dio por verificada sin documentos (cuenta de prueba) la identidad de", a: false },
+  revocar_identidad_de_prueba: { verbo: "revocó, al sacarle la marca de prueba, la identidad verificada sin documentos de", a: false },
 };
 
 function Fila({ accion }: { accion: AdminAction }) {
