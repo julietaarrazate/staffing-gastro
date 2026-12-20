@@ -350,7 +350,13 @@ function CodesStep({
         />
         <span>Los guardé en un lugar seguro.</span>
       </label>
-      <Button className="mt-4" fullWidth disabled={!saved} onClick={onDone}>
+      <Button
+        className="mt-4"
+        fullWidth
+        disabled={!saved}
+        motivoApagado={saved ? null : "Marcá «Los guardé en un lugar seguro» para seguir."}
+        onClick={onDone}
+      >
         {doneLabel}
       </Button>
     </>

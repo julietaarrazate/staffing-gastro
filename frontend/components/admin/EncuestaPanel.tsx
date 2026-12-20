@@ -306,7 +306,7 @@ function EncuestaResultados() {
             <EmptyState
               icon={<BuildingIcon size={28} />}
               title="Todavía nadie dejó su contacto"
-              subtitle="Cuando alguien lo deje en la encuesta, aparece acá."
+              queHacer="Cuando alguien lo deje en la encuesta, aparece acá."
             />
           ) : (
             <ul className="filas-compu">{filasContacto}</ul>
@@ -366,7 +366,7 @@ function EncuestaResultados() {
             <EmptyState
               icon={<BuildingIcon size={28} />}
               title="Todavía nadie dejó su contacto"
-              subtitle="Cuando alguien lo deje en la encuesta, aparece acá."
+              queHacer="Cuando alguien lo deje en la encuesta, aparece acá."
             />
           </div>
         ) : (

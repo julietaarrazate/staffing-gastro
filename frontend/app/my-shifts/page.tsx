@@ -631,6 +631,8 @@ function MatchesContent() {
         leftIcon={<MapPinIcon size={16} />}
         loading={busy === `${shift.id}:check-in`}
         disabled={busy !== null || tapGuard.locked || fase !== "llegada"}
+        // El porqué del «Llegué» apagado es `seHabilita`, debajo de la fila.
+        aria-describedby={fase !== "llegada" ? `llegue-motivo-${shift.id}` : undefined}
       >
         Llegué
       </Button>
@@ -692,7 +694,9 @@ function MatchesContent() {
       </Button>
     );
     const seHabilita = shift.status === "confirmado" && fase !== "llegada" && (
-      <p className="mt-2 text-xs text-ink-soft">«Llegué» se habilita 30 min antes del turno.</p>
+      <p id={`llegue-motivo-${shift.id}`} className="mt-2 text-xs text-ink-soft">
+        «Llegué» se habilita 30 min antes del turno.
+      </p>
     );
     // "Va en camino": debajo de "Llegué" y sólo con el turno confirmado. El
     // backend además exige estar dentro de las 2h previas al inicio, así que en
@@ -1319,6 +1323,7 @@ function MatchesContent() {
                     icon={<BookmarkIcon size={28} />}
                     title="No tenés turnos guardados"
                     subtitle="Tocá el marcador en una tarjeta de Inicio para guardarla y decidir con calma después."
+                    primaryAction={{ label: "Buscar turnos", onClick: () => router.push("/buscar") }}
                   />
                 </div>
               ) : (
@@ -1551,6 +1556,7 @@ function MatchesContent() {
               icon={<BookmarkIcon size={28} />}
               title="No tenés turnos guardados"
               subtitle="Tocá el marcador en una tarjeta de Inicio para guardarla y decidir con calma después."
+              primaryAction={{ label: "Buscar turnos", onClick: () => router.push("/buscar") }}
             />
           ) : (
             <>

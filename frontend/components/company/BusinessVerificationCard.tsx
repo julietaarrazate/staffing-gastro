@@ -270,6 +270,7 @@ export default function BusinessVerificationCard({
           <Button
             onClick={handleSubmit}
             disabled={!fileRef || uploading || submitting}
+            motivoApagado={uploading ? "Estamos subiendo la constancia…" : !fileRef ? "Subí la constancia de AFIP para enviar." : null}
             loading={submitting}
             className={enTarjeta ? "mt-3" : "mt-3 w-full"}
           >

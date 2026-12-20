@@ -159,7 +159,7 @@ export function ListaDeInvitaciones({
       <div className="mt-5">
         <EmptyState
           title="No tenés invitaciones"
-          subtitle="Cuando un local te invite a un turno, aparece acá y te llega un aviso."
+          queHacer="Cuando un local te invite a un turno, aparece acá y te llega un aviso."
         />
       </div>
     );

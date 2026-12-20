@@ -222,7 +222,7 @@ export default function AdminServiciosPage() {
     <EmptyState
       icon={<CalendarIcon size={22} />}
       title="Todavía no hay vencimientos"
-      subtitle="Cargá el dominio, una renovación anual o el fin de una prueba gratis. Llega un mail 30 y 7 días antes."
+      queHacer="Cargá el dominio, una renovación anual o el fin de una prueba gratis. Llega un mail 30 y 7 días antes."
     />
   ) : (
     <>

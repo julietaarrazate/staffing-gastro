@@ -15,7 +15,7 @@ export default function ChatsIndexPage() {
       <EmptyState
         icon={<MessageIcon size={28} />}
         title="Elegí una conversación"
-        subtitle="Seleccioná un chat de la lista para ver los mensajes."
+        queHacer="Seleccioná un chat de la lista para ver los mensajes."
       />
     </div>
   );

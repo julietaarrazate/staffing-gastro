@@ -218,12 +218,19 @@ function RegisterForm() {
               </p>
             )}
             <TurnstileWidget resetKey={turnstileReset} onTokenChange={setTurnstileToken} />
-            {motivoBloqueo && (
-              <p className="text-center text-sm text-ink-soft" data-testid="motivo-crear-cuenta">
-                {motivoBloqueo}
-              </p>
-            )}
-            <Button type="submit" fullWidth loading={submitting} disabled={Boolean(motivoBloqueo) || servidorOcupado}>
+            <Button
+              type="submit"
+              fullWidth
+              loading={submitting}
+              disabled={Boolean(motivoBloqueo) || servidorOcupado}
+              motivoApagado={
+                motivoBloqueo ? (
+                  <span data-testid="motivo-crear-cuenta">{motivoBloqueo}</span>
+                ) : servidorOcupado ? (
+                  "Hay mucha gente entrando a la vez. Se habilita solo en unos segundos."
+                ) : null
+              }
+            >
               Crear cuenta
             </Button>
           </form>

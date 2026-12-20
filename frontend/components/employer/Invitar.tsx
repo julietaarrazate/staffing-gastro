@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { medir } from "@/lib/analitica";
 import { getErrorMessage } from "@/lib/errors";
@@ -8,7 +9,7 @@ import { formatShiftStartPhrase } from "@/lib/datetime";
 import { cuentaEsperando, type InvitacionDelTurno } from "@/lib/invitaciones";
 import { familyOf } from "@/lib/panel-comercio";
 import { SKILL_LABELS, type Shift, type WorkerProfile } from "@/lib/types";
-import { Sheet, useToast } from "@/components/ui";
+import { EmptyState, Sheet, useToast } from "@/components/ui";
 import { CheckIcon } from "@/components/icons";
 
 type Respuesta = InvitacionDelTurno & { shift_waiting_count: number | null };
@@ -105,6 +106,8 @@ export function InvitarATurno({
   const [turnos, setTurnos] = useState<Shift[] | null>(null);
   const [invitadaEn, setInvitadaEn] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+  const idMotivo = useId();
   const motivo = motivoParaNoInvitar(profile);
 
   useEffect(() => {
@@ -142,11 +145,11 @@ export function InvitarATurno({
 
   return (
     <div className={compu ? "flex flex-col items-start gap-1" : "flex flex-col gap-1"}>
-      <button type="button" data-testid="invitar-a-turno" disabled={motivo !== null} onClick={() => setAbierta(true)} className={clase}>
+      <button type="button" data-testid="invitar-a-turno" disabled={motivo !== null} aria-describedby={motivo ? idMotivo : undefined} onClick={() => setAbierta(true)} className={clase}>
         Invitar a un turno
       </button>
       {motivo && (
-        <p data-testid="invitar-motivo" className="text-caption font-semibold text-ink-soft">
+        <p id={idMotivo} data-testid="invitar-motivo" className="text-caption font-semibold text-ink-soft">
           {motivo}
         </p>
       )}
@@ -158,7 +161,12 @@ export function InvitarATurno({
         ) : turnos === null ? (
           <p className="text-sm text-ink-soft">Cargando tus turnos…</p>
         ) : turnos.length === 0 ? (
-          <p className="text-sm text-ink-soft">No tenés turnos buscando personal. Publicá uno y después invitá.</p>
+          <EmptyState
+            compacto
+            title="No tenés turnos buscando personal."
+            subtitle="Publicá uno y después invitá."
+            primaryAction={{ label: "Publicar un turno", onClick: () => router.push("/shifts/new"), liso: true }}
+          />
         ) : (
           <>
             <p className="mb-3 text-sm text-ink-soft">

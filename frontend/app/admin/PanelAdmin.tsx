@@ -71,7 +71,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         <EmptyState
           icon={<ShieldIcon size={26} />}
           title="Acceso restringido"
-          subtitle="Esta sección es sólo para administradores."
+          queHacer="Esta sección es sólo para administradores. Si tendrías que verla, entrá con tu cuenta de admin."
         />
       </div>
     );
