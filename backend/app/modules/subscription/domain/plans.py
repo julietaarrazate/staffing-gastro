@@ -53,7 +53,7 @@ PLANS: dict[str, Plan] = {
         features=(
             "Turnos completados ilimitados",
             "Soporte prioritario",
-            "Destacado en el feed",
+            "Destacado en la lista de turnos",
         ),
     ),
 }

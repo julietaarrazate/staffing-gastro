@@ -64,7 +64,7 @@ function RestablecerForm() {
     <PantallaAcceso titulo="Elegí una nueva contraseña" bajada="Escribila dos veces para confirmar.">
       {!token ? (
         <p className="text-sm text-danger-text">
-          El enlace es inválido o le falta el token. Pedí uno nuevo desde{" "}
+          El enlace no sirve: está incompleto o mal copiado. Pedí uno nuevo desde{" "}
           <Link href="/recuperar" className="font-semibold text-primary-text">
             recuperar contraseña
           </Link>

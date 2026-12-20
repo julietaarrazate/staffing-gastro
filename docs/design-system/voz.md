@@ -35,6 +35,54 @@ mucho una palabra de cocina por pantalla o por aviso.
 Cada palabra tiene su momento: *cantar* (publicar), *marchando* (buscando),
 *¡oído!* (confirmado), *sale* (cubierto). Una por pantalla.
 
+## Glosario: palabras que no van
+
+Vigente desde el **2026-12-20** (pedido de Julieta). Todo el producto va en
+español rioplatense, entendible para un mozo o el dueño de un bar sin que
+nadie se lo explique. La lista vive en `frontend/lib/glosario.ts` y la hace
+cumplir `frontend/lib/glosario.test.ts`: recorre los textos visibles de
+`frontend/app/`, `components/` y `lib/` (texto JSX y literales que parecen
+frases; deja afuera clases, rutas, claves, imports, comparaciones, tipos y
+comentarios) y falla con archivo, línea y reemplazo.
+
+| No | Sí |
+|---|---|
+| check-in / check-out | marcar la llegada / la salida |
+| dress code | vestimenta |
+| c/u | por persona, cada uno |
+| push | avisos en el teléfono |
+| feed | Inicio, la lista de turnos |
+| match, matchear | elegir, coincidir |
+| onboarding | primeros pasos, bienvenida |
+| dashboard | panel |
+| rating, review, feedback | calificación, reseña, opinión |
+| staff | personal, equipo |
+| ticket (de soporte) | consulta (en un bar, «ticket» es la comanda o la factura) |
+| token | no se nombra: «el enlace está incompleto» |
+| scroll | la ruedita del mouse, deslizar |
+| tips | propinas, consejos |
+| no-show | ausencia, no se presentó |
+| password, login, sign up, settings | contraseña, entrar, crear cuenta, ajustes |
+| badge, skills, upload/download | sello, lo que sabés hacer, subir/bajar |
+| shift, worker, employer | turno, quien trabaja, el local |
+
+**Se quedan** (las usa cualquiera en Argentina o son nombres de oficio):
+mail, link, chat, CV, spam (es el nombre de la carpeta), web, app,
+bartender, barista, sommelier, runner. Las marcas (Google, WhatsApp, Mercado
+Pago, Instagram, LinkedIn) no se revisan.
+
+**Fuera de la prueba:** `/terminos` y `/privacidad` (todavía dicen
+«check-in y check-out»: se corrigen al final, con la versión de los legales),
+y los textos que manda el backend (avisos, mails, errores), que no recorre.
+
+**Límite asumido:** las palabras sueltas en minúscula y sin acento en un
+literal (`"feed"`, `"email"`) no se miran: no se distinguen de una clave, un
+estado o un nombre de campo. El texto entre etiquetas JSX sí se mira siempre.
+
+Para sumar una palabra: una entrada en `GLOSARIO`. Para permitirla en un
+lugar puntual: una línea en `EXCEPCIONES_POR_ARCHIVO` de la prueba, con el
+motivo.
+
 ## La firma en los vacíos
 
 - **La silueta del isotipo** (la palabra «oído» geométrica, por defecto en

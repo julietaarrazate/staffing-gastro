@@ -28,7 +28,7 @@ const RESPALDO: SubscriptionPlan[] = [
     name: "Pro",
     price_ars: 45000,
     max_turnos_mes: null,
-    features: ["Turnos completados ilimitados", "Soporte prioritario", "Destacado en el feed"],
+    features: ["Turnos completados ilimitados", "Soporte prioritario", "Destacado en la lista de turnos"],
   },
 ];
 

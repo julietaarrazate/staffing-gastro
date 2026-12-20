@@ -85,14 +85,14 @@ test("el trabajador abre un ticket de soporte y lo ve en su lista", async ({ pag
   );
 
   await page.goto("/support");
-  await expect(page.getByText("Todavía no abriste ningún ticket")).toBeVisible();
+  await expect(page.getByText("Todavía no hiciste ninguna consulta")).toBeVisible();
 
   // Con la lista vacía el único CTA es el del estado vacío: el "+ Nuevo" del
   // encabezado aparece recién cuando hay tickets (auditoría fase I — eran dos
   // botones ámbar para la misma acción en la misma pantalla). Mismo flujo,
   // mismas aserciones; sólo cambia por cuál de los dos se entra.
-  await page.getByRole("button", { name: "Abrir un ticket" }).click();
-  await expect(page.getByRole("dialog", { name: "Nuevo ticket de soporte" })).toBeVisible();
+  await page.getByRole("button", { name: "Hacer una consulta" }).click();
+  await expect(page.getByRole("dialog", { name: "Nueva consulta a soporte" })).toBeVisible();
 
   await page.getByLabel("Categoría").selectOption("cv_documentos");
   await page.getByLabel("Asunto").fill("No puedo subir mi CV");
@@ -305,10 +305,10 @@ test("el admin reabre un ticket cerrado con el botón «Reabrir»", async ({ pag
 
   await page.goto(`/support/${TICKET.id}`);
   await expect(page.getByText("Cerrado", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Cerrar ticket" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Cerrar consulta" })).toHaveCount(0);
   await page.getByRole("button", { name: "Reabrir" }).click();
   await expect(page.getByText("Abierto", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Cerrar ticket" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cerrar consulta" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Reabrir" })).toHaveCount(0);
 });
 
@@ -344,7 +344,7 @@ test("la persona ve su ticket cerrado sin forma de reabrirlo, y reabierto puede 
   );
 
   await page.goto(`/support/${TICKET.id}`);
-  await expect(page.getByText("Este ticket está cerrado. Si necesitás algo más")).toBeVisible();
+  await expect(page.getByText("Esta consulta está cerrada. Si necesitás algo más")).toBeVisible();
   await expect(page.getByRole("button", { name: "Reabrir" })).toHaveCount(0);
   await expect(page.getByPlaceholder("Escribí tu respuesta...")).toHaveCount(0);
 
@@ -356,7 +356,7 @@ test("la persona ve su ticket cerrado sin forma de reabrirlo, y reabierto puede 
 });
 
 /**
- * U092: «Cerrar ticket» pide confirmación (diálogo del Design System) antes
+ * U092: «Cerrar consulta» pide confirmación (diálogo del Design System) antes
  * de cerrar; «Volver» no cierra nada.
  */
 test("cerrar un ticket pide confirmación y sólo cierra con «Sí, cerrar»", async ({ page }) => {
@@ -381,15 +381,15 @@ test("cerrar un ticket pide confirmación y sólo cierra con «Sí, cerrar»", a
   });
 
   await page.goto(`/support/${TICKET.id}`);
-  await page.getByRole("button", { name: "Cerrar ticket" }).click();
-  const dialog = page.getByRole("dialog", { name: "¿Cerrar este ticket?" });
+  await page.getByRole("button", { name: "Cerrar consulta" }).click();
+  const dialog = page.getByRole("dialog", { name: "¿Cerrar esta consulta?" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Volver" }).click();
   await expect(dialog).toHaveCount(0);
   expect(closeCalls).toBe(0);
 
-  await page.getByRole("button", { name: "Cerrar ticket" }).click();
-  await page.getByRole("dialog", { name: "¿Cerrar este ticket?" }).getByRole("button", { name: "Sí, cerrar" }).click();
+  await page.getByRole("button", { name: "Cerrar consulta" }).click();
+  await page.getByRole("dialog", { name: "¿Cerrar esta consulta?" }).getByRole("button", { name: "Sí, cerrar" }).click();
   await expect(page.getByText("Cerrado", { exact: true })).toBeVisible();
   expect(closeCalls).toBe(1);
 });
@@ -517,7 +517,7 @@ test("el trabajador reporta un comercio desde su perfil y el ticket lleva la ref
   await page.getByRole("link", { name: "Reportar un problema" }).click();
 
   await expect(page).toHaveURL(new RegExp(`/support\\?categoria=comercio&comercio=${COMPANY_ID}`));
-  const dialog = page.getByRole("dialog", { name: "Nuevo ticket de soporte" });
+  const dialog = page.getByRole("dialog", { name: "Nueva consulta a soporte" });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByLabel("Categoría")).toHaveValue("comercio");
   await expect(dialog.getByTestId("ticket-reference")).toContainText("Bar Palermo");
@@ -567,7 +567,7 @@ test("un turno que no se puede atar no frena el ticket: se manda sin referencia"
   );
 
   await page.goto(`/support?categoria=turno&turno=${SHIFT_ID}`);
-  const dialog = page.getByRole("dialog", { name: "Nuevo ticket de soporte" });
+  const dialog = page.getByRole("dialog", { name: "Nueva consulta a soporte" });
   await expect(dialog.getByLabel("Categoría")).toHaveValue("turno");
   await expect(dialog.getByTestId("ticket-reference")).toContainText("No pudimos asociar");
 
@@ -661,7 +661,7 @@ test("«Enviar» espera a que se confirme el turno antes de mandar el ticket", a
   );
 
   await page.goto(`/support?categoria=turno&turno=${SHIFT_ID}`);
-  const dialog = page.getByRole("dialog", { name: "Nuevo ticket de soporte" });
+  const dialog = page.getByRole("dialog", { name: "Nueva consulta a soporte" });
   await dialog.getByLabel("Asunto").fill("Turno raro");
   await dialog.getByLabel("Contanos qué pasa").fill("Pasó algo.");
   await expect(dialog.getByRole("button", { name: "Enviar" })).toBeDisabled();

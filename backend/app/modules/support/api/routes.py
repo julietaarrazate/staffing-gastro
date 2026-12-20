@@ -70,7 +70,7 @@ _ai_suggestion_rate_limit = RateLimiter(
 )
 
 _TICKET_NOT_FOUND = HTTPException(
-    status_code=status.HTTP_404_NOT_FOUND, detail="Ticket no encontrado"
+    status_code=status.HTTP_404_NOT_FOUND, detail="Consulta no encontrada"
 )
 # U110: mismo texto para el turno/comercio inexistente y para el ajeno.
 _REFERENCE_NOT_FOUND = HTTPException(
@@ -106,7 +106,7 @@ def _references_response(refs, *, is_admin: bool) -> ReferencesResponse:
     "/tickets",
     response_model=TicketResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Abrir un ticket de soporte",
+    summary="Hacer una consulta a soporte",
 )
 async def create_ticket(
     payload: CreateTicketRequest,
@@ -140,7 +140,7 @@ async def create_ticket(
 @router.get(
     "/reference",
     response_model=ReferencesResponse,
-    summary="Qué turno o comercio se va a atar a un ticket nuevo (para confirmarlo)",
+    summary="Qué turno o comercio se va a atar a una consulta nueva (para confirmarlo)",
 )
 async def get_reference(
     current_user: CurrentUserDep,
@@ -162,7 +162,7 @@ async def get_reference(
 @router.get(
     "/tickets/mine",
     response_model=list[TicketResponse],
-    summary="Mis tickets de soporte",
+    summary="Mis consultas a soporte",
 )
 async def list_my_tickets(
     current_user: CurrentUserDep, service: ServiceDep, limit: LimitDep = 50, offset: OffsetDep = 0
@@ -173,7 +173,7 @@ async def list_my_tickets(
 @router.get(
     "/tickets",
     response_model=list[AdminTicketResponse],
-    summary="Todos los tickets de soporte (admin)",
+    summary="Todas las consultas a soporte (admin)",
 )
 async def list_all_tickets(
     _admin: AdminDep,
@@ -188,7 +188,7 @@ async def list_all_tickets(
 @router.get(
     "/tickets/{ticket_id}",
     response_model=TicketDetailResponse,
-    summary="Detalle de un ticket (dueño o admin)",
+    summary="Detalle de una consulta (dueño o admin)",
 )
 async def get_ticket(ticket_id: UUID, current_user: CurrentUserDep, service: ServiceDep):
     try:
@@ -229,7 +229,7 @@ async def get_ticket(ticket_id: UUID, current_user: CurrentUserDep, service: Ser
 @router.post(
     "/tickets/{ticket_id}/ai-suggestion",
     response_model=TicketSuggestionResponse,
-    summary="Resumen + respuesta sugerida por IA para un ticket (admin)",
+    summary="Resumen + respuesta sugerida por IA para una consulta (admin)",
 )
 async def get_ticket_ai_suggestion(ticket_id: UUID, admin: AdminDep, service: ServiceDep):
     # Sugerencia interna para el admin — nunca le contesta directo al
@@ -275,7 +275,7 @@ async def get_ticket_ai_suggestion(ticket_id: UUID, admin: AdminDep, service: Se
     "/tickets/{ticket_id}/messages",
     response_model=MessageResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Responder en un ticket (dueño, si está abierto, o admin)",
+    summary="Responder en una consulta (dueño, si está abierta, o admin)",
 )
 async def send_message(
     ticket_id: UUID,
@@ -295,7 +295,7 @@ async def send_message(
     except TicketClosedError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Este ticket ya está cerrado",
+            detail="Esta consulta ya está cerrada",
         ) from exc
     except EmptyMessageError as exc:
         raise HTTPException(
@@ -310,7 +310,7 @@ async def send_message(
 @router.post(
     "/tickets/{ticket_id}/close",
     response_model=TicketResponse,
-    summary="Cerrar un ticket (dueño o admin)",
+    summary="Cerrar una consulta (dueño o admin)",
 )
 async def close_ticket(ticket_id: UUID, current_user: CurrentUserDep, service: ServiceDep):
     is_admin = current_user.role == UserRole.ADMIN
@@ -321,14 +321,14 @@ async def close_ticket(ticket_id: UUID, current_user: CurrentUserDep, service: S
     except TicketClosedError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Este ticket ya está cerrado",
+            detail="Esta consulta ya está cerrada",
         ) from exc
 
 
 @router.post(
     "/tickets/{ticket_id}/reopen",
     response_model=TicketResponse,
-    summary="Reabrir un ticket cerrado (admin)",
+    summary="Reabrir una consulta cerrada (admin)",
 )
 async def reopen_ticket(ticket_id: UUID, _admin: AdminDep, service: ServiceDep):
     # La persona no reabre sola (decisión 12): sólo el admin, con este botón
@@ -340,5 +340,5 @@ async def reopen_ticket(ticket_id: UUID, _admin: AdminDep, service: ServiceDep):
     except TicketNotClosedError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Este ticket ya está abierto",
+            detail="Esta consulta ya está abierta",
         ) from exc

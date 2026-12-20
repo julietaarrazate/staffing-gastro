@@ -133,14 +133,14 @@ export const PANTALLAS: Pantalla[] = [
   { ruta: "/my-shifts", rol: "trabajador", vacio: true, nombre: "· Postulaciones", tomates: 1, espera: "Todavía no hay turno a tu nombre", antes: pestana(/^Postulaciones/, "No tenés postulaciones activas") },
   { ruta: "/my-shifts", rol: "trabajador", vacio: true, nombre: "· Guardados", tomates: 1, espera: "Todavía no hay turno a tu nombre", antes: pestana(/^Guardados/, "No tenés turnos guardados") },
   { ruta: "/chats", rol: "trabajador", vacio: true, tomates: 0, espera: "Acá se arreglan los detalles" },
-  { ruta: "/support", rol: "trabajador", vacio: true, tomates: 1, espera: "Todavía no abriste ningún ticket" },
+  { ruta: "/support", rol: "trabajador", vacio: true, tomates: 1, espera: "Todavía no hiciste ninguna consulta" },
   { ruta: "/shifts", rol: "comercio", vacio: true, tomates: 1, espera: /Todavía no publicaste turnos|¿Te falta alguien hoy\?/ },
   { ruta: `/shifts/${ID_TURNO}/candidates`, rol: "comercio", vacio: true, espera: "Todavía nadie se postuló" },
   { ruta: "/favorites", rol: "comercio", vacio: true, tomates: 0, espera: "Tu gente de confianza va acá" },
   { ruta: "/admin/en-vivo", rol: "admin", vacio: true, espera: "Nada esperando" },
   { ruta: "/admin/personas", rol: "admin", vacio: true, espera: "No hay nadie con ese criterio" },
   { ruta: "/admin/verificacion", rol: "admin", vacio: true, espera: "No hay identidades por revisar" },
-  { ruta: "/admin/support", rol: "admin", vacio: true, espera: "No hay tickets acá" },
+  { ruta: "/admin/support", rol: "admin", vacio: true, espera: "No hay consultas acá" },
   { ruta: "/admin/leads", rol: "admin", vacio: true, espera: "Todavía no cargaste comercios" },
 ];
 

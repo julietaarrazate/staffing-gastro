@@ -14,6 +14,8 @@ import { formatShiftDate, formatShiftTime } from "@/lib/datetime";
 import { Badge, Button, CardSkeletons, ErrorBanner, MessageBubble, Modal, useToast } from "@/components/ui";
 import { SparklesIcon } from "@/components/icons";
 
+// Sólo lo ve el admin («quién abrió la consulta»). A la persona, las respuestas
+// del admin le llegan firmadas «Equipo de Oído» (decisión 2026-12-20).
 const ROLE_LABELS: Record<string, string> = {
   worker: "Trabajador",
   employer: "Comercio",
@@ -49,7 +51,7 @@ export default function SupportTicketPage() {
         setTicket(data);
         setError(null);
       })
-      .catch((err) => setError(getErrorMessage(err, "No se pudo cargar el ticket")))
+      .catch((err) => setError(getErrorMessage(err, "No se pudo cargar la consulta")))
       .finally(() => setLoading(false));
   }, [token, params.id]);
 
@@ -105,10 +107,10 @@ export default function SupportTicketPage() {
     setConfirmClose(false);
     try {
       await api.post(`/support/tickets/${params.id}/close`, undefined, token);
-      toast("Ticket cerrado");
+      toast("Consulta cerrada");
       load();
     } catch (err) {
-      toast(getErrorMessage(err, "No se pudo cerrar el ticket"), "error");
+      toast(getErrorMessage(err, "No se pudo cerrar la consulta"), "error");
     } finally {
       setClosing(false);
     }
@@ -119,10 +121,10 @@ export default function SupportTicketPage() {
     setReopening(true);
     try {
       await api.post(`/support/tickets/${params.id}/reopen`, undefined, token);
-      toast("Ticket reabierto");
+      toast("Consulta reabierta");
       load();
     } catch (err) {
-      toast(getErrorMessage(err, "No se pudo reabrir el ticket"), "error");
+      toast(getErrorMessage(err, "No se pudo reabrir la consulta"), "error");
     } finally {
       setReopening(false);
     }
@@ -131,7 +133,7 @@ export default function SupportTicketPage() {
   const isAdmin = user?.role === "admin";
   // La vuelta del cielo: a la lista de quien mira (la del admin es otra).
   const volver = isAdmin
-    ? { href: "/admin/support", label: "Volver a los tickets" }
+    ? { href: "/admin/support", label: "Volver a las consultas" }
     : { href: "/support", label: "Volver a Soporte" };
 
   if (loading) {
@@ -145,7 +147,7 @@ export default function SupportTicketPage() {
   if (error || !ticket) {
     return (
       <SubpaginaSuave title="Soporte" volver={volver} lectura tarjetas>
-        <ErrorBanner message={error ?? "Ticket no encontrado"} onRetry={load} />
+        <ErrorBanner message={error ?? "Consulta no encontrada"} onRetry={load} />
       </SubpaginaSuave>
     );
   }
@@ -156,7 +158,7 @@ export default function SupportTicketPage() {
     <>
       {/* ADR-0033: el título de la tarjeta, sólo desde `lg` (en el celular y la
           tablet los datos son una franja sin título). */}
-      <h2 className="tarjeta-compu-titulo hidden lg:mb-3.5 lg:block">Datos del ticket</h2>
+      <h2 className="tarjeta-compu-titulo hidden lg:mb-3.5 lg:block">Datos de la consulta</h2>
       <div className="flex justify-end lg:justify-start">
         <Badge
           tone={isClosed ? "neutral" : "secondary"}
@@ -233,7 +235,7 @@ export default function SupportTicketPage() {
         </div>
       )}
 
-      {/* ADR-0033: desde `lg`, «Cerrar ticket» va al pie de «Datos del ticket»
+      {/* ADR-0033: desde `lg`, «Cerrar consulta» va al pie de «Datos de la consulta»
           (en el celular y la tablet sigue junto a «Enviar»). */}
       {compu && !isClosed && (
         <div className="mt-auto pt-5">
@@ -244,7 +246,7 @@ export default function SupportTicketPage() {
             onClick={() => setConfirmClose(true)}
             loading={closing}
           >
-            Cerrar ticket
+            Cerrar consulta
           </Button>
         </div>
       )}
@@ -256,13 +258,13 @@ export default function SupportTicketPage() {
     // sobre el cielo, con la vuelta a la lista; la conversación va en la hoja.
     // ADR-0033 (2026-12-08, maqueta `compu-tarjetas/soporte-ticket.html`): desde
     // `lg`, la conversación (8 columnas) y «Datos del ticket» (4) en dos tarjetas.
-    <SubpaginaSuave title={ticket.subject} bajada={TICKET_CATEGORY_LABELS[ticket.category]} volver={volver} lectura tarjetas datos={datos} datosLabel="Datos del ticket">
+    <SubpaginaSuave title={ticket.subject} bajada={TICKET_CATEGORY_LABELS[ticket.category]} volver={volver} lectura tarjetas datos={datos} datosLabel="Datos de la consulta">
       <div className="tarjeta-compu soporte-conversacion-compu">
       <div className="mt-5 space-y-3 md:mt-4 lg:mt-0">
         {ticket.messages.map((m) => {
           const isMine = m.sender_user_id === user?.id;
           return (
-            <MessageBubble key={m.id} mine={isMine} author={isMine ? "Vos" : isAdmin ? "Usuario" : "Soporte"}>
+            <MessageBubble key={m.id} mine={isMine} author={isMine ? "Vos" : isAdmin ? "Usuario" : "Equipo de Oído"}>
               {m.body}
             </MessageBubble>
           );
@@ -309,7 +311,7 @@ export default function SupportTicketPage() {
           )}
           {isAdmin && isClosed && (
             <p className="text-sm text-ink-soft">
-              Este ticket está cerrado. Si le escribís, se reabre y la persona puede contestar.
+              Esta consulta está cerrada. Si le escribís, se reabre y la persona puede contestar.
             </p>
           )}
           <textarea
@@ -333,7 +335,7 @@ export default function SupportTicketPage() {
             </Button>
             {!isClosed && !compu && (
               <Button type="button" variant="surface" onClick={() => setConfirmClose(true)} loading={closing}>
-                Cerrar ticket
+                Cerrar consulta
               </Button>
             )}
             {isClosed && isAdmin && (
@@ -354,15 +356,15 @@ export default function SupportTicketPage() {
         </form>
       ) : (
         <p className="mt-5 text-center text-sm text-ink-soft">
-          Este ticket está cerrado. Si necesitás algo más, abrí uno nuevo.
+          Esta consulta está cerrada. Si necesitás algo más, hacé una nueva.
         </p>
       )}
       </div>
-      <Modal open={confirmClose} onClose={() => setConfirmClose(false)} title="¿Cerrar este ticket?">
+      <Modal open={confirmClose} onClose={() => setConfirmClose(false)} title="¿Cerrar esta consulta?">
         <p className="text-sm text-ink-soft">
           {isAdmin
-            ? "La persona ya no va a poder contestar. Podés reabrirlo cuando quieras."
-            : "Ya no vas a poder escribir en este ticket. Si necesitás algo más, vas a tener que abrir uno nuevo."}
+            ? "La persona ya no va a poder contestar. Podés reabrirla cuando quieras."
+            : "Ya no vas a poder escribir en esta consulta. Si necesitás algo más, vas a tener que hacer una nueva."}
         </p>
         <div className="mt-4 flex justify-end gap-2">
           <Button variant="surface" size="sm" onClick={() => setConfirmClose(false)}>
