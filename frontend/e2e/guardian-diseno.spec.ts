@@ -53,6 +53,9 @@ const escribir = (texto: string) => async (page: Page) => {
 const pestana = (nombre: RegExp, texto: string) => async (page: Page) => {
   await page.getByRole("tab", { name: nombre }).or(page.getByRole("button", { name: nombre })).locator("visible=true").first().click();
   await expect(page.getByText(texto).locator("visible=true").first()).toBeVisible();
+  // El vacío de la pestaña entra con un fundido: se mide cuando terminó (si no, el contraste
+  // sale bajo por la opacidad a medio camino, no por el color).
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined))));
 };
 
 export const PANTALLAS: Pantalla[] = [
