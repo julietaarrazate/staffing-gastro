@@ -5,7 +5,7 @@ app** en tema claro y oscuro, a 390 y a 1280 px, y falla si se rompe una regla d
 para que ningún PR vuelva a meter los errores que encontró la recorrida previa a la beta
 (Julieta, 2026-12-20).
 
-## Qué mira (4 chequeos por visita)
+## Qué mira (6 chequeos por visita)
 
 1. **Una sola acción en tomate.** Cuenta los botones y enlaces visibles y habilitados con el fondo
    del token `--color-primary` (se lee en tiempo de ejecución con una sonda puesta en `body`, no
@@ -21,6 +21,17 @@ para que ningún PR vuelva a meter los errores que encontró la recorrida previa
 4. **Errores de la app.** Ningún `pageerror`, ni la pantalla «Algo salió mal» (el error de render
    atrapado por `app/error.tsx`, que no llega como `pageerror`), ni el 404 «No encontramos esa
    página» (la ruta no cargó la pantalla real).
+
+5. **Ningún botón principal apagado sin su motivo** (recorrida previa a la beta, 2026-12-20). Todo
+   `button.boton-relieve` visible y apagado (no cuenta si está mandando: `aria-busy`) necesita un
+   `aria-describedby` que apunte a un texto que se ve. Se hace con `motivoApagado` de `ui/Button`
+   (pone el motivo debajo y lo ata solo) o, si la pantalla ya muestra el motivo en otro lugar (el pie
+   de «Publicar turno», arriba en el celular y a la izquierda en la compu), con `aria-describedby`.
+   Única excepción: un motivo `.sr-only` junto a un campo vacío del mismo `form` (o del bloque
+   `[data-campo-y-enviar]`) cuyo placeholder se ve: el «Enviar» del chat, de soporte y del asistente.
+6. **Ningún estado vacío mudo.** Todo `[data-estado-vacio]` (lo pone `ui/EmptyState`) trae un botón
+   o, además del título, el «qué hacer». El tipo de `EmptyState` ya lo exige al compilar; esto cubre
+   un `queHacer` vacío.
 
 Antes de medir, cada fila espera su `espera` (texto propio de la pantalla ya cargada, no del
 esqueleto) y a que terminen las animaciones finitas; no hay esperas por tiempo. En las pantallas que cargan datos, la `espera` es un texto que viene de los mocks (un nombre, un mensaje, un ticket), para que no pase con la API vacía o en error. Una fila con
@@ -50,6 +61,9 @@ Toda pantalla nueva **tiene que entrar** a la tabla `PANTALLAS` del spec:
   `{ min, max }` para un rango. Si no es 0/1, escribí `porqueTomates` con la decisión que lo permite.
 - `antes(page)`: deja la pantalla en el estado que se mide (p. ej. escribir en el chat para
   habilitar «Enviar»).
+- `vacio: true`: la misma pantalla con las listas vacías (`VACIABLES` en `guardian-mocks.ts`): mide
+  el estado vacío (su tomate, su contraste y que diga qué hacer). `nombre` distingue dos filas de la
+  misma ruta (p. ej. otra pestaña de Mis turnos, que se abre con `antes`).
 - `excepciones`: `{ tomate | contraste | desborde | errores: "por qué" }` saltea ese chequeo
   para esa pantalla. **Es deuda, no permiso:** llevá un `TODO` y listalo en el PR. No se baja el
   umbral ni se excluye en silencio.
@@ -66,5 +80,9 @@ Toda pantalla nueva **tiene que entrar** a la tabla `PANTALLAS` del spec:
   tocar el detalle del turno.
 - El desborde trata `overflow-x: hidden|clip|auto|scroll` como «a propósito»: un elemento recortado
   por un `overflow-x: hidden` no se detecta (sí se detecta si hace scrollear la página).
-- Mide pantallas con datos «normales». Los textos larguísimos y los estados vacíos o de error
-  siguen en sus specs de área (`overflow-audit.spec.ts`, `errores-de-carga.spec.ts`, etc.).
+- Mide pantallas con datos «normales» y, en las filas `vacio: true`, con las listas vacías. Los
+  textos larguísimos y los estados de error siguen en sus specs de área (`overflow-audit.spec.ts`,
+  `errores-de-carga.spec.ts`, etc.).
+- La regla 5 sólo ve los botones apagados **del estado que mide** cada fila. Por eso hay filas que
+  dejan la pantalla en el estado apagado (el formulario de `/register`, `/bienvenida`, el chat sin
+  escribir). Un botón que se apaga sólo en un estado que ninguna fila alcanza no lo ve: sumá la fila.
