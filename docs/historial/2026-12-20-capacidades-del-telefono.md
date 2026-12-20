@@ -1,4 +1,4 @@
-# Micrófono y avisos en teléfonos reales: un solo módulo de capacidades
+# Micrófono y avisos en teléfonos reales: un solo módulo de capacidades (#924)
 
 **Pedido:** Julieta (2026-12-20): resolver de raíz lo que más va a fallar en teléfonos reales durante la beta, el micrófono (dictado de los asistentes y de «Publicar turno») y los avisos, sobre todo en iPhone sin la app instalada.
 
