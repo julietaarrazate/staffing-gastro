@@ -312,6 +312,29 @@ class SqlAlchemyShiftApplicationRepository(ShiftApplicationRepository):
         result = await self._session.execute(stmt)
         return {shift_id: count for shift_id, count in result.all()}
 
+    async def pending_applicant_user_ids_by_shift_ids(
+        self, shift_ids: list[UUID]
+    ) -> dict[UUID, list[UUID]]:
+        if not shift_ids:
+            return {}
+        stmt = (
+            select(ShiftApplicationModel.shift_id, UserModel.id)
+            .join(
+                WorkerProfileModel,
+                WorkerProfileModel.id == ShiftApplicationModel.worker_profile_id,
+            )
+            .join(UserModel, UserModel.id == WorkerProfileModel.user_id)
+            .where(
+                ShiftApplicationModel.shift_id.in_(shift_ids),
+                ShiftApplicationModel.status == ApplicationStatus.PENDIENTE.value,
+                UserModel.status == UserStatus.ACTIVE.value,
+            )
+        )
+        grouped: dict[UUID, list[UUID]] = {}
+        for shift_id, user_id in (await self._session.execute(stmt)).all():
+            grouped.setdefault(shift_id, []).append(user_id)
+        return grouped
+
     async def count_created_between(
         self, *, start: datetime, end: datetime, exclude_worker_emails: frozenset[str] = frozenset()
     ) -> int:

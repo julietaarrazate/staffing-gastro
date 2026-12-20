@@ -4,6 +4,7 @@ import { CalendarPlusIcon, PlusIcon } from "@/components/icons";
 import Logo from "@/components/Logo";
 import NotificationBell from "@/components/NotificationBell";
 import { formatShiftStartPhrase } from "@/lib/datetime";
+import { elegibles, hrefInvitar, lineaDeInvitaciones } from "@/lib/invitaciones";
 import type { ResumenPanel, TituloDelDia } from "@/lib/panel-comercio";
 import { SKILL_LABELS, type Shift } from "@/lib/types";
 
@@ -69,7 +70,12 @@ export default function CieloPanel({
   const hondo = resumen?.enMarcha ?? false;
   const elegir = resumen?.elegir ?? null;
   const nadie = resumen?.nadie ?? null;
-  const postulados = elegir?.pending_applicants_count ?? 0;
+  const sinVerificar = resumen?.sinVerificar ?? null;
+  const invitar = resumen?.invitar ?? false;
+  const postulados = elegir ? elegibles(elegir) : 0;
+  const sinVerificarN = sinVerificar?.pending_applicants_count ?? 0;
+  // Un solo tomate por pantalla: si algo más urgente lo lleva, va neutro.
+  const claseInvitar = elegirNeutro ? "boton-hondo" : "bg-primary text-night";
 
   const chipEvento = conAcciones ? (
     // El área de toque llega a 44 px aunque el chip sea chico.
@@ -182,7 +188,7 @@ export default function CieloPanel({
             )}
           </div>
 
-          {(elegir || nadie) && (
+          {(elegir || nadie || sinVerificar) && (
             <div className="mt-3 min-w-0 md:mt-0 lg:col-span-4">
               {elegir && (
                 <div className="panel-vidrio flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="panel-elegir">
@@ -202,10 +208,56 @@ export default function CieloPanel({
                   </Link>
                 </div>
               )}
+              {sinVerificar && (
+                <div className="panel-vidrio" data-testid="panel-sin-verificar">
+                  <p className="break-words text-caption font-semibold leading-snug">{cualTurno(sinVerificar)}</p>
+                  <p className="text-body font-extrabold leading-snug tracking-tight">
+                    {sinVerificarN === 1 ? "Se postuló 1, sin verificar" : `Se postularon ${sinVerificarN}, sin verificar`}
+                  </p>
+                  <p className="mt-1 text-caption font-semibold leading-snug">
+                    Les falta verificar la identidad para que puedas elegirlos. Mientras, invitá a gente verificada cerca.
+                  </p>
+                  {lineaDeInvitaciones(sinVerificar) && (
+                    <p className="mt-1 text-caption font-semibold leading-snug" data-testid="panel-invitaciones">
+                      {lineaDeInvitaciones(sinVerificar)}
+                    </p>
+                  )}
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <Link
+                      href={`/shifts/${sinVerificar.id}/candidates`}
+                      className="boton-relieve boton-hondo flex min-h-[44px] items-center justify-center px-4 text-sm font-bold"
+                    >
+                      Ver postulantes
+                    </Link>
+                    <Link
+                      href={hrefInvitar(sinVerificar)}
+                      className="chip-vidrio flex min-h-[44px] items-center justify-center px-4 text-sm font-bold"
+                    >
+                      Invitar gente cerca
+                    </Link>
+                  </div>
+                </div>
+              )}
               {nadie && (
                 <div className="panel-vidrio" data-testid="panel-nadie">
                   <p className="break-words text-caption font-semibold leading-snug">{cualTurno(nadie)}</p>
-                  <p className="text-body font-extrabold leading-snug tracking-tight">Todavía nadie cantó «oído»</p>
+                  <p className="text-body font-extrabold leading-snug tracking-tight">
+                    {invitar ? "Nadie se postuló todavía: invitá a gente cerca" : "Todavía nadie cantó «oído»"}
+                  </p>
+                  {lineaDeInvitaciones(nadie) && (
+                    <p className="mt-1 text-caption font-semibold leading-snug" data-testid="panel-invitaciones">
+                      {lineaDeInvitaciones(nadie)}
+                    </p>
+                  )}
+                  {invitar && (
+                    <Link
+                      href={hrefInvitar(nadie)}
+                      data-testid="panel-invitar"
+                      className={`boton-relieve mt-2 flex min-h-[44px] max-w-full items-center justify-center px-4 text-center text-sm font-bold ${claseInvitar}`}
+                    >
+                      Invitar gente cerca
+                    </Link>
+                  )}
                 </div>
               )}
             </div>

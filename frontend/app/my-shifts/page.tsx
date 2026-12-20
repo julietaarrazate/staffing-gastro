@@ -12,6 +12,7 @@ import { getErrorMessage } from "@/lib/errors";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import { useIdempotencyKeys } from "@/lib/idempotency";
 import { useTapGuard } from "@/lib/use-tap-guard";
+import { ListaDeInvitaciones, useMisInvitaciones } from "@/components/worker/Invitaciones";
 import { formatShiftStartPhrase, isTodayInArgentina } from "@/lib/datetime";
 import { claveDeVista, diaEnPalabras, rotuloSemana, semanaArgentina, semanasHasta, turnosPorDia } from "@/lib/semana";
 import { useEsCompu } from "@/lib/use-es-compu";
@@ -58,7 +59,7 @@ import {
 
 const CompareShiftsModal = dynamic(() => import("@/components/worker/CompareShiftsModal"), { ssr: false });
 
-type Tab = "asignados" | "postulaciones" | "guardados";
+type Tab = "asignados" | "postulaciones" | "guardados" | "invitaciones";
 
 // Tres columnas es lo que entra legible en el modal comparador sin achicar
 // el texto de más — un cuarto turno pisaría la utilidad de comparar rápido.
@@ -135,7 +136,12 @@ function MatchesContent() {
   const toast = useToast();
   // La compu (ADR-0033, desde `lg`): otra composición con la misma lógica.
   const compu = useEsCompu();
-  const [tab, setTab] = useState<Tab>("asignados");
+  const searchParamsTab = useSearchParams().get("tab");
+  // «?tab=invitaciones» (el aviso de una invitación, ADR-0046) abre esa pestaña.
+  const [tab, setTab] = useState<Tab>(searchParamsTab === "invitaciones" ? "invitaciones" : "asignados");
+  const misInvitaciones = useMisInvitaciones(token);
+  const invitacionesVigentes = (misInvitaciones.invitaciones ?? []).filter((i) => i.status === "vigente").length;
+  const hayInvitaciones = (misInvitaciones.invitaciones ?? []).length > 0;
   // La tira de días del cielo: qué semana se ve (0 = la de hoy, en pasos de
   // semanas) y, si se tocó uno, el día (clave "YYYY-MM-DD" de Argentina).
   const [semanaOffset, setSemanaOffset] = useState(0);
@@ -908,7 +914,9 @@ function MatchesContent() {
             const s = appShifts[a.shift_id];
             return s ? [{ shift: s, estado: etiquetaPostulacion(a), tono: CLASE_TONO.azul }] : [];
           })
-        : savedShifts.map((s) => ({ shift: s, estado: "Guardado", tono: CLASE_TONO.azul }));
+        : tab === "guardados"
+          ? savedShifts.map((s) => ({ shift: s, estado: "Guardado", tono: CLASE_TONO.azul }))
+          : [];
   const semana = semanaArgentina(now, semanaOffset);
   const clavesSemana = new Set(semana.map((d) => d.clave));
   // Un día elegido que ya no está en la semana que se ve (pasó la medianoche
@@ -993,6 +1001,11 @@ function MatchesContent() {
       }).length,
     },
     { value: "guardados", label: "Guardados", count: savedShifts.length },
+    // La cuarta pestaña sólo aparece si hubo invitaciones (o si se llegó por el
+    // aviso): sin ellas, las tres de siempre entran enteras a 320 px.
+    ...(hayInvitaciones || tab === "invitaciones"
+      ? [{ value: "invitaciones" as const, label: "Invitaciones", count: invitacionesVigentes }]
+      : []),
   ];
   const cambiarPestana = (next: Tab) => {
     setTab(next);
@@ -1280,6 +1293,18 @@ function MatchesContent() {
             </>
           )}
 
+          {enVista && tab === "invitaciones" && token && (
+            <ListaDeInvitaciones
+              token={token}
+              invitaciones={misInvitaciones.invitaciones}
+              error={misInvitaciones.error}
+              onCambio={() => {
+                misInvitaciones.cargar();
+                load({ silent: true });
+              }}
+            />
+          )}
+
           {enVista && tab === "guardados" && (
             <>
               {savedError ? (
@@ -1496,6 +1521,20 @@ function MatchesContent() {
             <MasAdelante filas={futuros} onElegir={irADia} />
             </>
           )}
+        </div>
+      )}
+
+      {!loading && !error && tab === "invitaciones" && token && (
+        <div className="pb-16">
+          <ListaDeInvitaciones
+            token={token}
+            invitaciones={misInvitaciones.invitaciones}
+            error={misInvitaciones.error}
+            onCambio={() => {
+              misInvitaciones.cargar();
+              load({ silent: true });
+            }}
+          />
         </div>
       )}
 

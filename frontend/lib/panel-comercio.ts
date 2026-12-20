@@ -1,6 +1,7 @@
 import { claveDeVista, claveDiaArgentina, diaEnPalabras, type DiaSemana } from "@/lib/semana";
 import type { Shift, ShiftStatus } from "@/lib/types";
 import { esCubierto } from "@/lib/evento-cobertura";
+import { elegibles, pideInvitar, soloSinVerificar } from "@/lib/invitaciones";
 
 // Familias de estado del panel (bug de la operadora, docs/planning/PULIDO_ROADMAP.md
 // batch "panel-por-estados": "activos 2 pero abajo la lista completa con
@@ -48,9 +49,14 @@ export function familyOf(status: ShiftStatus): Family {
  * - `enMarcha`: hay algún turno en curso (buscando o en marcha, de cualquier
  *   día). Es lo que vuelve hondo al cielo; sin eso, es el cielo de día.
  * - `elegir`: el turno que espera que el comercio elija (tiene postulaciones
- *   pendientes), el que empieza antes. Es el ámbar de la pantalla.
+ *   que se pueden elegir), el que empieza antes. Es el tomate de la pantalla.
+ * - `sinVerificar`: sin ninguno para elegir, el turno que tiene postulantes
+ *   pero a ninguno se lo puede elegir todavía (les falta verificar la
+ *   identidad). Su botón es neutro: no hay nada que hacer con ellos ya.
  * - `nadie`: hay turnos buscando y ninguno tiene postulaciones; el que
  *   empieza antes.
+ * - `invitar`: el turno de `nadie` (o de `sinVerificar`) ya esperó su plazo
+ *   por urgencia: se ofrece invitar a gente cerca (ADR-0046).
  *
  * El número del cielo ya no sale de acá: cuenta los turnos de un día y
  * depende de la tira (`tituloDelDia`).
@@ -60,7 +66,9 @@ export interface ResumenPanel {
   /** Algún turno está buscando: el punto de «Marchando» late. */
   marchando: boolean;
   elegir: Shift | null;
+  sinVerificar: Shift | null;
   nadie: Shift | null;
+  invitar: boolean;
 }
 
 const porInicio = (a: Shift, b: Shift) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime();
@@ -70,15 +78,20 @@ const enCurso = (s: Shift) => {
   return family === "buscando" || family === "en_marcha";
 };
 
-export function resumenPanel(shifts: Shift[]): ResumenPanel {
+export function resumenPanel(shifts: Shift[], ahora: Date = new Date()): ResumenPanel {
   const activos = shifts.filter(enCurso);
   const buscandoTodos = activos.filter((s) => familyOf(s.status) === "buscando").sort(porInicio);
-  const elegir = buscandoTodos.find((s) => (s.pending_applicants_count ?? 0) > 0) ?? null;
+  const elegir = buscandoTodos.find((s) => elegibles(s) > 0) ?? null;
+  const sinVerificar = elegir ? null : (buscandoTodos.find(soloSinVerificar) ?? null);
+  const nadie = elegir || sinVerificar ? null : (buscandoTodos[0] ?? null);
+  const delAviso = sinVerificar ?? nadie;
   return {
     enMarcha: activos.length > 0,
     marchando: buscandoTodos.length > 0,
     elegir,
-    nadie: elegir ? null : (buscandoTodos[0] ?? null),
+    sinVerificar,
+    nadie,
+    invitar: delAviso ? pideInvitar(delAviso, ahora) || sinVerificar !== null : false,
   };
 }
 
@@ -243,10 +256,11 @@ export function estaSemana(shifts: Shift[], dias: DiaSemana[], ahora: Date = new
   };
 }
 
-/** Los turnos que esperan que el comercio elija a alguien (con postulantes), el que empieza antes primero. */
+/** Los turnos que esperan que el comercio elija a alguien (con postulantes
+ *  que se pueden elegir), el que empieza antes primero. */
 export function paraAtender(shifts: Shift[]): Shift[] {
   return shifts
-    .filter((s) => familyOf(s.status) === "buscando" && (s.pending_applicants_count ?? 0) > 0)
+    .filter((s) => familyOf(s.status) === "buscando" && elegibles(s) > 0)
     .sort(porInicio);
 }
 
@@ -278,7 +292,7 @@ export function enMarchaAhora(shifts: Shift[], ahora: Date = new Date()): Shift[
 export function postulantesEsperando(shifts: Shift[]): number {
   return shifts
     .filter((s) => familyOf(s.status) === "buscando")
-    .reduce((total, s) => total + (s.pending_applicants_count ?? 0), 0);
+    .reduce((total, s) => total + elegibles(s), 0);
 }
 
 /** Por qué un turno es el protagonista del Panel (cambia los chips y la acción). */
@@ -295,7 +309,7 @@ export function protagonista(shifts: Shift[], ahora: Date = new Date()): { shift
   const buscando = shifts
     .filter((s) => familyOf(s.status) === "buscando" && new Date(s.end_at).getTime() > t)
     .sort(porInicio);
-  const elegirHoy = buscando.find((s) => claveDiaArgentina(s.start_at) === hoy && (s.pending_applicants_count ?? 0) > 0);
+  const elegirHoy = buscando.find((s) => claveDiaArgentina(s.start_at) === hoy && elegibles(s) > 0);
   if (elegirHoy) return { shift: elegirHoy, motivo: "elegir-hoy" };
   if (buscando[0]) return { shift: buscando[0], motivo: "sin-cubrir" };
   const marcha = enMarchaAhora(shifts, ahora)[0];

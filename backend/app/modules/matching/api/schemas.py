@@ -48,3 +48,7 @@ class WorkerMapResponse(BaseModel):
     # perfil" a partir de esto, nunca de la hora en que llegó la respuesta.
     is_live: bool = False
     position_updated_at: datetime | None = None
+    # «Invitar a mi turno» (ADR-0046): con la verificación obligatoria
+    # prendida no se puede invitar a quien no verificó su identidad.
+    identidad_verificada: bool = False
+    falta_verificar: bool = False

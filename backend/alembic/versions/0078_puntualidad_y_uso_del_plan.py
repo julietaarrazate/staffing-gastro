@@ -27,8 +27,8 @@ de los turnos es un solo UPDATE:
    uso vigente de cada suscripción. Hoy no se cobra: el número es informativo.
 
 Revision ID: 0078
-Revises: 0076 (dispositivo de cada sesión). Si entra después de la 0077
-(invitar a un turno), cambiar `down_revision` a "0077".
+Revises: 0076 (dispositivo de cada sesión). La 0079 (invitar a un turno)
+baja de ésta.
 """
 
 from collections.abc import Sequence

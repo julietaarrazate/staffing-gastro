@@ -185,6 +185,18 @@ class ShiftResponse(BaseModel):
     # en `/shifts/me` (el comercio dueño) y es `None` en el feed, el turno
     # público y `/shifts/mine`; `without_worker_data` también lo borra.
     pending_applicants_count: int | None = None
+    # De esas, cuántas se pueden elegir ya (con la verificación obligatoria,
+    # sólo las de quien verificó su identidad). Igual que la de arriba: sólo
+    # en `/shifts/me`.
+    eligible_applicants_count: int | None = None
+    # Invitaciones a este turno (ADR-0046), sólo en `/shifts/me`: cuántas
+    # esperan respuesta, cuántas dijeron que no y cuántas vencieron.
+    invitations_waiting_count: int | None = None
+    invitations_declined_count: int | None = None
+    invitations_expired_count: int | None = None
+    # ¿Lo cubrió alguien que aceptó una invitación? Para medir si invitar
+    # sirve (ADR-0046). Sólo en `/shifts/me`.
+    covered_by_invitation: bool | None = None
     # ADR-0011: claim `negocio_verificado` del dueño del comercio
     # (`CompanyProfile.user_id`) — no hay flujo de envío/revisión de
     # evidencias de negocio todavía, así que hoy siempre da `False`; el
@@ -221,6 +233,11 @@ WORKER_DATA_FIELDS = (
     "worker_profile_id",
     "worker_name",
     "pending_applicants_count",
+    "eligible_applicants_count",
+    "invitations_waiting_count",
+    "invitations_declined_count",
+    "invitations_expired_count",
+    "covered_by_invitation",
     "en_route_latitude",
     "en_route_longitude",
     "en_route_at",
@@ -434,6 +451,51 @@ class CompanyCheckInRequest(BaseModel):
     """«Ya llegó»: el comercio marca la llegada de quien no la marcó."""
 
     on_time: bool
+
+
+class InviteWorkerRequest(BaseModel):
+    """Invitar a UNA persona a un turno (ADR-0046): el comercio elige a mano."""
+
+    worker_profile_id: UUID
+
+
+class InvitationStatus(str, Enum):
+    """Cómo está una invitación ahora (`EstadoVisible` del dominio)."""
+
+    VIGENTE = "vigente"
+    ACEPTADA = "aceptada"
+    RECHAZADA = "rechazada"
+    VENCIDA = "vencida"
+    CUBIERTO = "cubierto"
+    CANCELADO = "cancelado"
+
+
+class ShiftInvitationResponse(BaseModel):
+    """Una invitación vista por el comercio que la mandó."""
+
+    id: UUID
+    shift_id: UUID
+    worker_profile_id: UUID
+    worker_name: str | None = None
+    status: InvitationStatus
+    created_at: datetime | None = None
+    expires_at: datetime
+    responded_at: datetime | None = None
+    # Sólo al invitar: cuántas esperan respuesta en el turno con ésta (para
+    # la medición y para decir «quedan N lugares»).
+    shift_waiting_count: int | None = None
+
+
+class MyInvitationResponse(BaseModel):
+    """Una invitación vista por quien la recibió, con el turno (sin datos de
+    otras personas)."""
+
+    id: UUID
+    status: InvitationStatus
+    created_at: datetime | None = None
+    expires_at: datetime
+    responded_at: datetime | None = None
+    shift: "ShiftResponse"
 
 
 class ArrivalAtCloseRequest(BaseModel):

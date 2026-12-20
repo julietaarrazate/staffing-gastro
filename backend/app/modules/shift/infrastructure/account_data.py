@@ -7,6 +7,7 @@ En la baja:
   saca lo que es de ella: por dónde venía en camino y desde dónde marcó la
   llegada y la salida. Las horas quedan (son la asistencia que vio el
   comercio).
+- **Invitaciones (ADR-0046):** las que recibió o mandó se borran.
 - **Comercio:** los turnos por los que no pasó nadie (borradores, o
   cancelados y no cubiertos sin postulaciones ni mensajes) se borran. Los
   demás siguen siendo historia de quien se postuló o trabajó: se les saca la
@@ -33,7 +34,7 @@ from app.modules.identity.infrastructure.models import UserModel
 from app.modules.review.infrastructure.models import ReviewModel
 from app.modules.shift.domain.baja import BLOCKING_STATUSES, motivo_que_frena_la_baja
 from app.modules.shift.domain.value_objects import ShiftStatus
-from app.modules.shift.infrastructure.models import ShiftModel
+from app.modules.shift.infrastructure.models import ShiftInvitationModel, ShiftModel
 from app.modules.worker.infrastructure.models import WorkerProfileModel
 
 _BLOCKING = [status.value for status in BLOCKING_STATUSES]
@@ -133,6 +134,53 @@ class ShiftAccountData(AccountDataSection, AccountDataEraser, AccountDeletionBlo
                 }
                 for shift, company_name in worked
             ]
+        received = (
+            await self._session.execute(
+                select(ShiftInvitationModel, CompanyProfileModel.name, ShiftModel.position)
+                .join(CompanyProfileModel, CompanyProfileModel.id == ShiftInvitationModel.company_id)
+                .join(ShiftModel, ShiftModel.id == ShiftInvitationModel.shift_id)
+                .where(ShiftInvitationModel.worker_profile_id == _worker_id_of(user))
+                .order_by(ShiftInvitationModel.created_at)
+            )
+        ).all()
+        if received:
+            document["invitaciones_recibidas"] = [
+                {
+                    "turno": str(invitacion.shift_id),
+                    "comercio": company_name,
+                    "puesto": position,
+                    "estado": invitacion.status,
+                    "recibida_el": iso(invitacion.created_at),
+                    "vencia_el": iso(invitacion.expires_at),
+                    "respondida_el": iso(invitacion.responded_at),
+                }
+                for invitacion, company_name, position in received
+            ]
+        sent = (
+            await self._session.execute(
+                select(ShiftInvitationModel, UserModel.full_name)
+                .join(
+                    WorkerProfileModel,
+                    WorkerProfileModel.id == ShiftInvitationModel.worker_profile_id,
+                )
+                .join(UserModel, UserModel.id == WorkerProfileModel.user_id)
+                .where(ShiftInvitationModel.company_id == _company_id_of(user))
+                .order_by(ShiftInvitationModel.created_at)
+            )
+        ).all()
+        if sent:
+            document["invitaciones_enviadas"] = [
+                {
+                    "turno": str(invitacion.shift_id),
+                    # El nombre de la persona invitada: lo que el comercio ya ve.
+                    "persona": worker_name,
+                    "estado": invitacion.status,
+                    "enviada_el": iso(invitacion.created_at),
+                    "vencia_el": iso(invitacion.expires_at),
+                    "respondida_el": iso(invitacion.responded_at),
+                }
+                for invitacion, worker_name in sent
+            ]
         return document
 
     # --- Qué frena la baja ------------------------------------------------
@@ -167,6 +215,18 @@ class ShiftAccountData(AccountDataSection, AccountDataEraser, AccountDeletionBlo
     # --- Baja ---------------------------------------------------------------
 
     async def erase(self, user: User) -> None:
+        # Invitaciones (ADR-0046): las recibidas y las mandadas se borran
+        # enteras. No son historia de nadie más: lo que quedó es el turno.
+        await self._session.execute(
+            delete(ShiftInvitationModel)
+            .where(
+                or_(
+                    ShiftInvitationModel.worker_profile_id == _worker_id_of(user),
+                    ShiftInvitationModel.company_id == _company_id_of(user),
+                )
+            )
+            .execution_options(synchronize_session=False)
+        )
         await self._session.execute(
             update(ShiftModel)
             .where(ShiftModel.worker_profile_id == _worker_id_of(user))

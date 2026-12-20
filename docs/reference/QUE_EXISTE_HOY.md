@@ -257,6 +257,20 @@ listados más abajo.
   siempre; una pantalla vieja recibe un aviso y vuelve a preguntar. La
   pregunta aclara que, si después no puede ir, cuenta como una cancelación. Con la
   regla apagada, todo igual.
+- **Invitar a un turno** (2026-12-20, [ADR-0046](../adr/ADR-0046-invitar-a-un-turno.md)):
+  el comercio invita persona por persona desde la ficha («Invitar a un
+  turno»), desde Buscar con `?turno=` y desde «Recomendados» (al lado de
+  «Elegir»). Quien trabaja ve «Te invitaron» en el Inicio y la pestaña
+  «Invitaciones» de «Mis turnos», y dice «Voy» (queda confirmada en el
+  momento) o «No puedo». Topes: una por persona por turno, 10 vigentes por
+  turno, 150 por comercio por día y 5 recibidas por persona por día; sólo a
+  quien tiene «Recibo turnos» y, con la verificación obligatoria, la
+  identidad verificada. Vence según lo urgente del turno (15 min, 1 h o 4 h,
+  nunca después del inicio). El Panel cuenta las invitaciones («2 esperando
+  · 1 dijo que no»), dice si los postulantes no se pueden elegir porque les
+  falta verificar (`eligible_applicants_count`), empuja a invitar cuando
+  nadie se postuló y avisa una vez si nadie aceptó. No abre el CV ni
+  descuenta del plan. Eventos con varios puestos: fase 2.
 - **«Cerca» es un límite, no una preferencia** (2026-11-13): el aviso
   «Turno cerca tuyo» sale sólo a quien está a 25 km o menos del turno (40 km
   en la escalada a urgente), y lo mismo los recomendados que ve el comercio.

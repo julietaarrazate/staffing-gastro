@@ -6,6 +6,7 @@ import { api, ApiError, isEmailNotConfirmed } from "@/lib/api";
 import { enviarPostulacion, appliedShiftIds } from "@/lib/applications";
 import { getErrorMessage } from "@/lib/errors";
 import { useRequireAuth } from "@/lib/use-require-auth";
+import { TarjetaInvitacion, useMisInvitaciones } from "@/components/worker/Invitaciones";
 import { useTapGuard } from "@/lib/use-tap-guard";
 import { useIdempotencyKeys } from "@/lib/idempotency";
 import { usePushPrompt } from "@/lib/push-prompt-context";
@@ -222,6 +223,7 @@ function FeedGuard() {
 
 function WorkerFeedPanel() {
   const { token, user } = useRequireAuth();
+  const misInvitaciones = useMisInvitaciones(token);
   const router = useRouter();
   const assistantSearch = useAssistantSearch();
   const assistantDate = useAssistantDate();
@@ -745,6 +747,34 @@ function WorkerFeedPanel() {
     !profile.identidad_verificada &&
     !profile.verificacion_en_revision;
   const hayCartel = sinPerfil || incompleto || faltaVerificar || turnoDeHoy;
+  // «Te invitaron» (ADR-0046): las invitaciones que siguen en pie, arriba de
+  // todo. «Voy» lleva el tomate si no hay otro cartel con el suyo; con una
+  // invitación a la vista, las tarjetas de turnos no llevan acento.
+  const invitacionesVigentes = (misInvitaciones.invitaciones ?? []).filter((i) => i.status === "vigente");
+  const hayInvitacion = invitacionesVigentes.length > 0;
+  const teInvitaron =
+    hayInvitacion && token ? (
+      <section data-testid="te-invitaron" aria-label="Te invitaron" className="mb-5 space-y-3">
+        <h2 className="text-h3 font-bold text-ink">Te invitaron</h2>
+        {invitacionesVigentes.slice(0, 3).map((inv, i) => (
+          <TarjetaInvitacion
+            key={inv.id}
+            invitacion={inv}
+            token={token}
+            tomate={i === 0 && !hayCartel}
+            onCambio={() => {
+              misInvitaciones.cargar();
+              load({ silent: true });
+            }}
+          />
+        ))}
+        {invitacionesVigentes.length > 3 && (
+          <Link href="/my-shifts?tab=invitaciones" className="inline-flex min-h-[44px] items-center text-sm font-semibold underline">
+            Ver todas las invitaciones
+          </Link>
+        )}
+      </section>
+    ) : null;
   // Con un cartel arriba el vacío lleva un solo botón. Si el texto invita a
   // activar los avisos, ese es el botón: Buscar sigue a mano en la barra.
   const accionConCartel = emptyNoneInZone && puedeActivarAvisos ? activarAvisosAccion : emptyStateAction;
@@ -892,6 +922,7 @@ function WorkerFeedPanel() {
       <div className="estilo-suave pagina-compu pantalla-compu lienzo-compu mx-auto min-h-[calc(100dvh-var(--chrome-top))]">
         {carteles}
         {avisoAsistente}
+        {teInvitaron}
         <div className="grilla-compu inicio-fila-compu" data-cargado={!loading && estado.tipo !== "cargando" ? "" : undefined}>
           <CieloInicio
             compu
@@ -951,7 +982,7 @@ function WorkerFeedPanel() {
                     shareable
                     // Un solo relleno ámbar por pantalla: sólo la primera tarjeta, y ninguna si
                     // la protagonista ya trae el suyo («Ver mi turno», «Completar mi perfil»).
-                    acento={i === 0 && !hayCartel}
+                    acento={i === 0 && !hayCartel && !hayInvitacion}
                   />
                 </div>
               ))}
@@ -989,6 +1020,8 @@ function WorkerFeedPanel() {
       {carteles}
 
       {avisoAsistente}
+
+      {teInvitaron}
 
       {loading ? (
         <>
@@ -1079,7 +1112,7 @@ function WorkerFeedPanel() {
                         compacta
                         // Un solo ámbar por pantalla: sólo la primera tarjeta, y ninguna
                         // si el cielo ya trae el suyo («Ver mi turno», «Completar mi perfil»).
-                        acento={i === 0 && !hayCartel}
+                        acento={i === 0 && !hayCartel && !hayInvitacion}
                       />
                     </div>
                   ))}

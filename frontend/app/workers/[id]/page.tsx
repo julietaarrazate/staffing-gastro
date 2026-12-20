@@ -14,6 +14,7 @@ import TarjetaPersona, { IndicadoresPersona, indicadoresDe } from "@/components/
 import { FavoriteToggle } from "@/components/profile/FichaTrabajadorContenido";
 import { hasRating } from "@/lib/reputation";
 import { CheckIcon, ChevronLeftIcon } from "@/components/icons";
+import { InvitarATurno } from "@/components/employer/Invitar";
 
 /** El esqueleto de la hoja: la reputación, unas líneas y las filas de datos. */
 function EsqueletoHoja() {
@@ -143,6 +144,12 @@ export default function PublicWorkerProfilePage() {
           hoja (mismo criterio que el perfil propio); en el celular van debajo,
           en el mismo orden. Lo que más ayuda al comercio a vetear antes de
           asignar. Lo que se cuenta es de `FichaTrabajadorContenido`. */}
+      {/* «Invitar a mi turno» (ADR-0046): la acción de la ficha para el comercio. */}
+      {user?.role === "employer" && token && (
+        <div className="mb-5">
+          <InvitarATurno workerProfileId={params.id} token={token} profile={profile} />
+        </div>
+      )}
       <FichaTrabajadorContenido
         profile={profile}
         workerId={params.id}
@@ -193,7 +200,15 @@ function FichaCompu({
             )
           }
           // Sólo el comercio (el propio trabajador no ve ni sabe quién lo favoriteó: bookmark privado y unidireccional).
-          acciones={esComercio && token && <FavoriteToggle workerProfileId={workerId} token={token} variante="compu" />}
+          acciones={
+            esComercio &&
+            token && (
+              <div className="flex flex-wrap items-start gap-2.5">
+                <InvitarATurno workerProfileId={workerId} token={token} profile={profile} compu />
+                <FavoriteToggle workerProfileId={workerId} token={token} variante="compu" />
+              </div>
+            )
+          }
         >
           <IndicadoresPersona indicadores={indicadoresDe(profile)} conNuevo={sinHistoria} />
         </TarjetaPersona>

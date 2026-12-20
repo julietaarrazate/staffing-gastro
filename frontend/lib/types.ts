@@ -195,6 +195,8 @@ export interface Shift {
   prorated_pay_amount?: string | null;
   /** Cuándo confirmó quien tiene el turno ahora (sólo para las partes). */
   confirmed_at?: string | null;
+  /** Cuándo se publicó: el empujón del panel mide desde acá (ADR-0046). */
+  published_at?: string | null;
   /** Puntualidad real (sólo para las partes): la llegada la marcó el comercio
    *  («Ya llegó») y qué dijo, a horario (`true`) o tarde (`false`). */
   arrival_marked_by_company_at?: string | null;
@@ -229,6 +231,15 @@ export interface Shift {
    *  `/shifts/me` (el comercio dueño); el feed, el turno público y las rutas
    *  del trabajador no la mandan. Sin dato (`null`/ausente) no se muestra. */
   pending_applicants_count?: number | null;
+  /** De esas, cuántas se pueden elegir ya (con la verificación obligatoria,
+   *  sólo las de quien verificó su identidad). Sólo en `/shifts/me`. */
+  eligible_applicants_count?: number | null;
+  /** Invitaciones a este turno (ADR-0046), sólo en `/shifts/me`. */
+  invitations_waiting_count?: number | null;
+  invitations_declined_count?: number | null;
+  invitations_expired_count?: number | null;
+  /** Lo cubrió alguien que aceptó una invitación. */
+  covered_by_invitation?: boolean | null;
   /** Pago de referencia (ADR-0012): dónde cae el pago por hora de este turno
    *  respecto de lo típico para ese puesto en esa ciudad. `null` cuando no
    *  hay con qué comparar (muestra insuficiente, sin ciudad) — ahí no se
@@ -434,6 +445,10 @@ export interface WorkerMapResult {
   // perfil".
   is_live: boolean;
   position_updated_at: string | null;
+  /** «Invitar a mi turno» (ADR-0046): con la verificación obligatoria no se
+   *  invita a quien no verificó. Opcionales: mocks viejos no los traen. */
+  identidad_verificada?: boolean;
+  falta_verificar?: boolean;
 }
 
 /** Estado de "Disponible ahora" (ADR-0014) del trabajador autenticado. */
@@ -543,6 +558,8 @@ export type NotificationType =
   | "applied_shift_changed"
   | "new_positions"
   | "shift_not_covered"
+  | "shift_invitation"
+  | "shift_invitations_unanswered"
   | "checkin_reminder"
   | "worker_not_checked_in"
   | "arrival_marked_by_company"

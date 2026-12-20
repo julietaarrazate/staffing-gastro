@@ -493,6 +493,7 @@ async def test_the_loop_runs_the_finish_check(monkeypatch):
         "run_attendance_check",
         "run_escalation_check",
         "run_coverage_check",
+        "run_invitation_round_check",
         "run_available_now_cleanup",
         "run_subscription_expiry_check",
         "run_retention_cleanup",

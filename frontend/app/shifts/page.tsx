@@ -42,6 +42,7 @@ import MasAdelante, { type FilaFutura } from "@/components/MasAdelante";
 import { CLASE_TONO, TONO_ESTADO } from "@/components/worker/TurnoSuave";
 import TurnoPanel from "@/components/employer/TurnoPanel";
 import CieloPanel from "@/components/employer/CieloPanel";
+import { medirCubiertos } from "@/lib/invitaciones";
 import PanelCompu from "@/components/employer/PanelCompu";
 import { useEsCompu } from "@/lib/use-es-compu";
 import TarjetaSemana from "@/components/employer/TarjetaSemana";
@@ -644,6 +645,11 @@ function MyShiftsPanel() {
   const proximo = cargado ? proximoTurno(shifts, now) : null;
   const ultimo = cargado && !proximo ? ultimoTurno(shifts, now) : null;
   const porAtender = cargado ? paraAtender(shifts) : [];
+  // Medición (ADR-0046): si el turno recién cubierto llegó por invitación o
+  // por postulación. Una vez por turno, sin datos de la persona.
+  useEffect(() => {
+    if (cargado) medirCubiertos(shifts);
+  }, [cargado, shifts]);
 
   // Los eventos con su cobertura y «Cancelar» (U084): arriba de la lista en el
   // celular y en la tarjeta «Esta semana» en la compu (`compu`).

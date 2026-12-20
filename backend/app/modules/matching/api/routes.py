@@ -78,6 +78,7 @@ async def get_top_candidates(
 async def search_workers(
     service: ServiceDep,
     _current_user: EmployerOrAdminDep,
+    verification: VerificationDep,
     skill: WorkerSkill | None = None,
     latitude: float | None = Query(default=None, ge=-90, le=90),
     longitude: float | None = Query(default=None, ge=-180, le=180),
@@ -85,7 +86,7 @@ async def search_workers(
     limit: LimitDep = 50,
     offset: OffsetDep = 0,
 ):
-    return await service.search_workers(
+    results = await service.search_workers(
         skill=skill,
         latitude=latitude,
         longitude=longitude,
@@ -93,3 +94,15 @@ async def search_workers(
         limit=limit,
         offset=offset,
     )
+    # Para «Invitar» (ADR-0046): quién verificó su identidad, en una sola
+    # consulta, compuesto acá como en `/candidates`.
+    verified = await verification.verified_user_ids([r.user_id for r in results])
+    responses: list[WorkerMapResponse] = []
+    for r in results:
+        response = WorkerMapResponse.model_validate(r)
+        response.identidad_verificada = r.user_id in verified
+        response.falta_verificar = (
+            settings.verificacion_obligatoria and not response.identidad_verificada
+        )
+        responses.append(response)
+    return responses

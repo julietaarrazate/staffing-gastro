@@ -8,6 +8,7 @@ from decimal import Decimal
 from uuid import UUID
 
 from app.modules.shift.domain.entities import Shift
+from app.modules.shift.domain.invitacion import InvitacionATurno
 from app.modules.shift.domain.value_objects import ShiftStatus
 from app.modules.worker.domain.value_objects import WorkerSkill
 
@@ -562,3 +563,59 @@ class PaymentReportOpener(ABC):
         self, *, worker_user_id: UUID, shift_id: UUID, subject: str, body: str
     ) -> UUID:
         """Crea el ticket de pagos atado al turno y devuelve su id."""
+
+
+class InvitacionRepository(ABC):
+    """Puerto de las invitaciones a turnos (ADR-0046)."""
+
+    @abstractmethod
+    async def add(self, invitacion: InvitacionATurno) -> InvitacionATurno:
+        """Guarda una invitación nueva. Si esa persona ya estaba invitada a
+        ese turno, `InvitacionDuplicadaError` (UNIQUE en la base)."""
+
+    @abstractmethod
+    async def update(self, invitacion: InvitacionATurno) -> InvitacionATurno: ...
+
+    @abstractmethod
+    async def get_by_id(self, invitacion_id: UUID) -> InvitacionATurno | None: ...
+
+    @abstractmethod
+    async def get_by_shift_and_worker(
+        self, shift_id: UUID, worker_profile_id: UUID
+    ) -> InvitacionATurno | None: ...
+
+    @abstractmethod
+    async def list_by_shift(self, shift_id: UUID) -> list[InvitacionATurno]: ...
+
+    @abstractmethod
+    async def list_by_shift_ids(
+        self, shift_ids: Sequence[UUID]
+    ) -> dict[UUID, list[InvitacionATurno]]:
+        """Las invitaciones de varios turnos en UNA consulta (panel)."""
+
+    @abstractmethod
+    async def list_by_worker(
+        self, worker_profile_id: UUID, *, since: datetime, limit: int = 50
+    ) -> list[InvitacionATurno]:
+        """Las invitaciones de una persona creadas desde `since`, las más
+        nuevas primero."""
+
+    @abstractmethod
+    async def count_received_since(self, worker_profile_id: UUID, since: datetime) -> int:
+        """Cuántas invitaciones recibió la persona desde `since`."""
+
+    @abstractmethod
+    async def shift_ids_con_ronda_abierta(self) -> list[UUID]:
+        """Turnos con invitaciones pendientes cuya ronda todavía no se
+        cerró: los que el scheduler mira para avisar «nadie contestó»."""
+
+    @abstractmethod
+    async def bloquear_turno(self, shift_id: UUID) -> None:
+        """Toma el lock de la fila del turno hasta el próximo commit, para
+        que dos invitaciones simultáneas no pasen juntas el tope."""
+
+    @abstractmethod
+    async def cerrar_ronda(self, shift_id: UUID, cuando: datetime) -> bool:
+        """Marca cerrada la ronda abierta de todas las invitaciones del
+        turno (el aviso al comercio sale una sola vez por ronda). Devuelve
+        si cerró algo: sólo quien la cerró avisa."""

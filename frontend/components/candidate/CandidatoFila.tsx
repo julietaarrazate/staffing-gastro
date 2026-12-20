@@ -38,6 +38,7 @@ export default function CandidatoFila({
   bloqueado = false,
   faltaVerificar = false,
   puedeIrYa = false,
+  invitar,
 }: {
   perfilId: string;
   nombre: string;
@@ -63,6 +64,8 @@ export default function CandidatoFila({
   faltaVerificar?: boolean;
   /** Se ofreció para ya (carril urgente): lleva la marca y «Aceptar». */
   puedeIrYa?: boolean;
+  /** «Invitar» (ADR-0046), al lado de «Elegir» en «Recomendados». */
+  invitar?: React.ReactNode;
 }) {
   const datos = datosCandidato(signals);
   const enTarjeta = onSeleccionar !== undefined;
@@ -170,6 +173,7 @@ export default function CandidatoFila({
           </span>
         </span>
       </Link>
+      {invitar && !faltaVerificar && <span className="shrink-0">{invitar}</span>}
       {onElegir && !faltaVerificar && enTarjeta ? (
         <button
           type="button"

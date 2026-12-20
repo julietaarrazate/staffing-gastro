@@ -23,9 +23,12 @@ export default function WorkerSearchMap({
   center,
   workers,
   showOrigin = true,
+  zoom = 13,
   className = "h-[60vh] w-full rounded-2xl ring-1 ring-line",
 }: {
   center: [number, number];
+  /** Acercamiento: 13 alrededor de un origen real; 11 para la vista amplia de CABA sin origen. */
+  zoom?: number;
   /** Punto de origen («vos estás acá»); se oculta si todavía no hay origen real. */
   showOrigin?: boolean;
   workers: WorkerMapResult[];
@@ -58,8 +61,20 @@ export default function WorkerSearchMap({
     const [initLat, initLng] = initialCenterRef.current;
     if (center[0] === initLat && center[1] === initLng) return;
     hasCenteredOnUserRef.current = true;
-    flyToPoint(mapRef.current, center, { zoom: 13, duration: 1400 });
+    flyToPoint(mapRef.current, center, { zoom, duration: 1400 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [center, ready]);
+
+  // El zoom cambia sin que cambie el centro (el comercio sin local negó la
+  // ubicación: de esperar a la vista amplia de CABA). `MapView` no es
+  // controlada, así que se mueve a mano.
+  const zoomInicial = useRef(zoom);
+  useEffect(() => {
+    if (!ready || !mapRef.current || zoom === zoomInicial.current) return;
+    zoomInicial.current = zoom;
+    flyToPoint(mapRef.current, center, { zoom, duration: 600 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [zoom, ready]);
 
   const located = useMemo(
     () =>
@@ -77,7 +92,7 @@ export default function WorkerSearchMap({
       <div className="relative h-full w-full overflow-hidden rounded-[inherit]">
         <MapView
           center={center}
-          zoom={13}
+          zoom={zoom}
           onLoad={handleLoad}
           className="absolute inset-0 h-full w-full"
         >

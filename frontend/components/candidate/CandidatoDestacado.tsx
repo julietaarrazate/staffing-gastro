@@ -41,6 +41,7 @@ export default function CandidatoDestacado({
   faltaVerificar = false,
   puedeIrYa = false,
   eligiendo = false,
+  invitar,
   bloqueado = false,
 }: {
   perfilId: string;
@@ -57,6 +58,8 @@ export default function CandidatoDestacado({
   /** Se ofreció para ya (carril urgente): lleva la marca y «Aceptar a …». */
   puedeIrYa?: boolean;
   eligiendo?: boolean;
+  /** «Invitar» (ADR-0046), debajo de «Elegir» en «Recomendados». */
+  invitar?: React.ReactNode;
   bloqueado?: boolean;
 }) {
   const [fotoRota, setFotoRota] = useState(false);
@@ -66,7 +69,7 @@ export default function CandidatoDestacado({
   const conSello = Boolean(signals.nuevo_verificado) && datos.some((d) => d.clave === "nuevo");
   const perfil = `/workers/${perfilId}`;
   const conFoto = Boolean(foto) && !fotoRota;
-  const boton = faltaVerificar ? (
+  const elegirBoton = faltaVerificar ? (
     <p data-testid="falta-verificar-candidato" className="rounded-2xl bg-surface-2 px-4 py-3 text-center text-small text-ink-soft">
       Todavía no verificó su identidad. Cuando lo haga vas a poder elegir a esta persona.
     </p>
@@ -83,6 +86,15 @@ export default function CandidatoDestacado({
       {textoElegir(puedeIrYa, firstNameOf(nombre) ?? nombre)}
     </Button>
   );
+  const boton =
+    invitar && !faltaVerificar ? (
+      <div className="flex flex-col gap-2">
+        {elegirBoton}
+        <div className="flex justify-center">{invitar}</div>
+      </div>
+    ) : (
+      elegirBoton
+    );
 
   if (conFoto) {
     return (

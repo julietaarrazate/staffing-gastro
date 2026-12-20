@@ -14,6 +14,7 @@ from sqlalchemy import (
     Integer,
     Numeric,
     String,
+    UniqueConstraint,
     false,
     func,
 )
@@ -233,4 +234,58 @@ Index(
     ShiftModel.no_show_at,
     postgresql_where=ShiftModel.no_show_at.is_not(None),
     sqlite_where=ShiftModel.no_show_at.is_not(None),
+)
+
+
+class ShiftInvitationModel(Base):
+    """Invitación de un comercio a una persona para un turno (ADR-0046).
+
+    Sólo guarda lo que hizo la persona y hasta cuándo vale; «cubierto»,
+    «cancelado» y «vencido» se calculan al leer con el estado del turno."""
+
+    __tablename__ = "shift_invitations"
+    __table_args__ = (
+        # Una invitación por persona y por turno, garantizado en la base.
+        UniqueConstraint("shift_id", "worker_profile_id", name="uq_shift_invitations_shift_worker"),
+        CheckConstraint(
+            "status IN ('pendiente', 'aceptada', 'rechazada')",
+            name="ck_shift_invitations_status",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID(), primary_key=True, default=uuid.uuid4)
+    shift_id: Mapped[uuid.UUID] = mapped_column(
+        GUID(), ForeignKey("shifts.id", ondelete="CASCADE"), nullable=False
+    )
+    worker_profile_id: Mapped[uuid.UUID] = mapped_column(
+        GUID(), ForeignKey("worker_profiles.id", ondelete="CASCADE"), nullable=False
+    )
+    company_id: Mapped[uuid.UUID] = mapped_column(
+        GUID(), ForeignKey("company_profiles.id", ondelete="CASCADE"), nullable=False
+    )
+    status: Mapped[str] = mapped_column(String(12), nullable=False, default="pendiente")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    responded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    ronda_cerrada_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+# Las invitaciones de una persona («Te invitaron», más nuevas primero) y las
+# del comercio por día (tope anti-abuso, borrado de cuenta).
+Index(
+    "ix_shift_invitations_worker_created",
+    ShiftInvitationModel.worker_profile_id,
+    ShiftInvitationModel.created_at,
+)
+Index("ix_shift_invitations_company_id", ShiftInvitationModel.company_id)
+# El scheduler busca las rondas abiertas con algo pendiente: pocas filas.
+Index(
+    "ix_shift_invitations_ronda_abierta",
+    ShiftInvitationModel.shift_id,
+    postgresql_where=ShiftInvitationModel.ronda_cerrada_at.is_(None),
+    sqlite_where=ShiftInvitationModel.ronda_cerrada_at.is_(None),
 )

@@ -51,6 +51,10 @@ class NotificationType(str, Enum):
     # agotó sin llegar a CONFIRMADO. Distinto de SHIFT_NO_SHOW/CANCELLED_LATE
     # a propósito: ninguno de esos dos es la causa, no hay culpa que avisar.
     SHIFT_NOT_COVERED = "shift_not_covered"
+    # ADR-0046: un comercio invita a la persona a un turno; y al comercio,
+    # una sola vez por ronda, que ninguna de sus invitaciones se aceptó.
+    SHIFT_INVITATION = "shift_invitation"
+    SHIFT_INVITATIONS_UNANSWERED = "shift_invitations_unanswered"
     # El aviso que cierra el circuito del marketplace: al publicarse un turno
     # se le avisa a los trabajadores mejor rankeados cerca. Sin esto el turno
     # sólo se cubría si alguien casualmente abría la app y scrolleaba el feed
@@ -129,6 +133,8 @@ _DEEP_LINKS: dict[NotificationType, str] = {
     # está el turno confirmado y lo que sigue postulado.
     NotificationType.APPLICATIONS_WITHDRAWN: "/my-shifts",
     NotificationType.APPLIED_SHIFT_CHANGED: "/my-shifts",
+    # Cada aviso trae su link a la invitación; éste es el respaldo.
+    NotificationType.SHIFT_INVITATION: "/my-shifts?tab=invitaciones",
     # Comercio
     NotificationType.NEW_APPLICANT: "/shifts",
     NotificationType.SHIFT_CONFIRMED: "/shifts",
@@ -146,6 +152,7 @@ _DEEP_LINKS: dict[NotificationType, str] = {
     # confirmar, no se lo penaliza ni se le avisa nada — no es una noticia
     # accionable para él, el momento ya pasó.
     NotificationType.SHIFT_NOT_COVERED: "/shifts",
+    NotificationType.SHIFT_INVITATIONS_UNANSWERED: "/shifts",
     # Ambos roles
     NotificationType.CHAT_MESSAGE: "/chats",
     NotificationType.REVIEW_RECEIVED: "/profile",

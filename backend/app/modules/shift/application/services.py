@@ -34,6 +34,7 @@ from app.modules.notification.domain.entities import Notification
 from app.modules.notification.domain.repositories import NotificationRepository
 from app.modules.notification.domain.value_objects import NotificationType
 from app.modules.shift.application.dtos import EventData, EventResult, ShiftData
+from app.modules.shift.application.invitaciones import InvitacionesMixin
 from app.modules.shift.application.scheduler_signal import notify_scheduler
 from app.modules.shift.application.zones import locals_of_unplaced, measuring_zone
 from app.modules.shift.domain.entities import (
@@ -74,7 +75,11 @@ from app.modules.shift.domain.schedule import (
     validar_horario_nuevo,
     validar_inicio_al_publicar,
 )
-from app.modules.shift.domain.repositories import PaymentReportOpener, ShiftRepository
+from app.modules.shift.domain.repositories import (
+    InvitacionRepository,
+    PaymentReportOpener,
+    ShiftRepository,
+)
 from app.modules.shift.domain.suspension import (
     AccountSuspensionEffects,
     AdminCloseResult,
@@ -193,7 +198,7 @@ def _hora(moment: datetime) -> str:
     return f"{to_art(moment):%H:%M}"
 
 
-class ShiftService(AccountSuspensionEffects, SuspendedAccountShiftCloser):
+class ShiftService(InvitacionesMixin, AccountSuspensionEffects, SuspendedAccountShiftCloser):
     """Servicio de aplicación para gestionar turnos.
 
     También implementa los puertos `AccountSuspensionEffects` (ADR-0024): la
@@ -243,8 +248,12 @@ class ShiftService(AccountSuspensionEffects, SuspendedAccountShiftCloser):
         # hacia `support`). Sin él (scheduler, tests de servicio) el aviso al
         # comercio sale igual y simplemente no se abre el ticket.
         payment_reports: PaymentReportOpener | None = None,
+        # Invitaciones a un turno (ADR-0046). Sin el repositorio (scheduler
+        # viejo, tests de servicio) no se puede invitar.
+        invitaciones: InvitacionRepository | None = None,
     ) -> None:
         self._payment_reports = payment_reports
+        self._invitaciones = invitaciones
         self._shifts = shifts
         self._workers = workers
         self._companies = companies
@@ -3005,6 +3014,24 @@ class ShiftService(AccountSuspensionEffects, SuspendedAccountShiftCloser):
         """Cuántas postulaciones PENDIENTES tiene cada turno (una sola consulta
         agrupada para toda la página). Sólo para el panel del comercio dueño."""
         return await self._applications.count_pending_by_shift_ids([s.id for s in shifts])
+
+    async def eligible_applicant_counts(
+        self, shifts: list[Shift], pending: dict[UUID, int]
+    ) -> dict[UUID, int]:
+        """De las postulaciones PENDIENTES, cuántas se pueden elegir YA. Con
+        la verificación obligatoria prendida, sólo las de quien verificó su
+        identidad (una sola consulta para toda la página); si no, todas."""
+        if not (self._verificacion_obligatoria and self._identity_verified is not None):
+            return dict(pending)
+        by_shift = await self._applications.pending_applicant_user_ids_by_shift_ids(
+            [s.id for s in shifts if pending.get(s.id)]
+        )
+        all_users = list({u for users in by_shift.values() for u in users})
+        verified = await self._identity_verified(all_users) if all_users else set()
+        return {
+            shift_id: sum(1 for u in users if u in verified)
+            for shift_id, users in by_shift.items()
+        }
 
     async def list_worker_shifts(
         self, worker_profile_id: UUID, *, limit: int = 50, offset: int = 0
