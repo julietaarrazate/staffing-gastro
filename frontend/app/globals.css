@@ -10723,6 +10723,9 @@ html:has([data-palette="pase"]) body {
 }
 :root:root .burbuja-ajena {
   background: var(--color-surface);
+  /* El rótulo («Soporte») es tinta suave: el gris «mute» sobre el gris del
+     papel de la burbuja daba 4,07:1 (guardián de diseño, 2026-12-20). */
+  --color-ink-mute: var(--color-ink-soft);
 }
 :root:root[data-theme="dark"] .burbuja-ajena {
   --color-ink: #0a0a0a;
