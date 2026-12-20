@@ -37,7 +37,7 @@ import {
 } from "@/lib/datetime";
 import { useEsCompu } from "@/lib/use-es-compu";
 import { diasParaDuplicar, resolverHorario } from "@/lib/turno-horario";
-import { mensajeDeErrorDeDictado, useVoiceDictation } from "@/lib/use-voice-dictation";
+import { MENSAJE_SIN_DICTADO, mensajeDeErrorDeDictado, useVoiceDictation } from "@/lib/use-voice-dictation";
 import { AI_SHIFT_DRAFT_STORAGE_KEY } from "@/lib/use-ai-assistant";
 import LocationPicker, { LocationSelection } from "@/components/LocationPicker";
 import { useCompanyPlace } from "@/lib/company-place";
@@ -1034,25 +1034,30 @@ function NewShiftWizard() {
                       maxLength={LIMITES.pedidoAsistente}
                       placeholder="Ej: necesito un mozo el sábado a la noche, se paga 45000"
                       className={`campo w-full resize-none rounded-[var(--radius-input)] px-3.5 py-2.5 text-sm text-ink outline-none ${
-                        speechSupported ? "pr-10" : ""
+                        "pr-10"
                       }`}
                     />
-                    {speechSupported && (
-                      <button
-                        type="button"
-                        onClick={toggleDictation}
-                        aria-label={listening ? "Detener dictado" : "Dictar por voz"}
-                        aria-pressed={listening}
-                        className={`absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full transition ${
-                          listening
-                            ? "animate-pulse bg-danger text-white"
-                            : "bg-card text-ink-soft ring-1 ring-line"
-                        }`}
-                      >
-                        {listening ? <MicOffIcon size={14} /> : <MicIcon size={14} />}
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={toggleDictation}
+                      aria-label={speechSupported ? (listening ? "Detener dictado" : "Dictar por voz") : "Dictar por voz (no disponible)"}
+                      aria-pressed={listening}
+                      disabled={!speechSupported}
+                      title={speechSupported ? undefined : MENSAJE_SIN_DICTADO}
+                      className={`absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full transition disabled:opacity-50 ${
+                        listening
+                          ? "animate-pulse bg-danger text-white"
+                          : "bg-card text-ink-soft ring-1 ring-line"
+                      }`}
+                    >
+                      {listening ? <MicOffIcon size={14} /> : <MicIcon size={14} />}
+                    </button>
                   </div>
+                  {!speechSupported && (
+                    <p data-testid="dictado-sin-soporte" className="mt-1.5 text-xs text-ink-soft">
+                      {MENSAJE_SIN_DICTADO}
+                    </p>
+                  )}
                   <div className="mt-2 flex items-center justify-between gap-2">
                     {listening ? (
                       <p role="status" className="min-w-0 text-xs font-semibold text-primary-text">

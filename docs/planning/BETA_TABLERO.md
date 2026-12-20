@@ -1185,8 +1185,8 @@ flujo central (registro, publicar, postularse, confirmar, chat, «va en camino»
 - Admin: «Turnos en vivo» sin acción; «Cargar vencimiento» con el servicio tipeado; «Traer comercios del barrio» siempre falla (carga apagada) sin decir qué hacer; «Revisar identidad» lleva a la cola entera; «Ver como» desde Herramientas entra a una cuenta vacía.
 - Acceso: sin conexión, login, registro y restablecer dicen «no se pudo» como con una clave mala.
 - Comercio: el dueño ve «ya no está disponible» en su propio turno cubierto; más de un tomate en panel y candidatos, y el del turno urgente no; `/buscar` abierta al comercio con 403; textos en inglés y jerga al publicar; «Marchando» sin explicar; panel y Ajustes estirados en la compu; pines que tapan el filtro de distancia.
-- Los dos roles: `/assistant` fuera de la estética «Pase» y con poco contraste en oscuro; dictado sin aviso cuando el navegador no lo soporta y sin «cómo habilitarlo» con el permiso denegado.
-- Trabajador: «Disponible» con dos nombres; «Voy en camino» a un scroll y «Llegué» apagado sin razón; avatar de la bienvenida con «T» fija.
+- ✅ (#PR_TANDA3) ~~Los dos roles: `/assistant` fuera de la estética «Pase» y con poco contraste en oscuro; dictado sin aviso cuando el navegador no lo soporta y sin «cómo habilitarlo» con el permiso denegado~~: cabecera negra, «Enviar», contador sólo con 20 consultas o menos, letra blanca sobre el tomate; micrófono apagado con aviso sin soporte y permiso con el paso a paso.
+- ✅ (#PR_TANDA3) ~~Trabajador: «Disponible» con dos nombres; «Voy en camino» a un scroll y «Llegué» apagado sin razón; avatar de la bienvenida con «T» fija~~: el chip del Inicio dice «Recibo turnos» (la ubicación sigue siendo «Estoy disponible ahora»); «Voy en camino» arriba entre 2 h y 30 min antes y «Llegué» dice cuándo se habilita; el avatar usa la inicial del nombre. «Notificaciones push» pasó a «Avisos en el teléfono».
 
 **Más adelante:** página propia sin conexión (el service worker sólo hace push), detalles del admin y de la landing, chat en oscuro, tarjeta «Nuevo en Oído» vacía, íconos que parecen filtros, estados vacíos sin salida, «Notificaciones push» como jerga.
 

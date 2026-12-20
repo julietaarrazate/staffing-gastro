@@ -24,11 +24,15 @@ export type VoiceError = "permiso" | "sin_voz" | "otro";
  *  «Publicar turno» y los dos asistentes. */
 export function mensajeDeErrorDeDictado(error: VoiceError, alternativa = "escribilo"): string {
   if (error === "permiso") {
-    return `No tenemos permiso para usar el micrófono. Activalo en el navegador o ${alternativa}.`;
+    return `No tenemos permiso para usar el micrófono. Para habilitarlo, tocá el candado de la barra del navegador (o entrá a los ajustes del navegador), buscá Micrófono y poné Permitir; o ${alternativa}.`;
   }
   if (error === "sin_voz") return `No te escuchamos. Probá de nuevo más cerca del micrófono, o ${alternativa}.`;
   return `No pudimos tomar el dictado. Probá de nuevo o ${alternativa}.`;
 }
+/** Lo que se le dice a quien tiene un navegador sin dictado (Firefox, un iPhone
+ *  fuera de Safari…): el micrófono no desaparece en silencio. */
+export const MENSAJE_SIN_DICTADO = "Tu navegador no permite dictar; escribilo o probá con Chrome.";
+
 interface SpeechRecognitionLike {
   lang: string;
   interimResults: boolean;

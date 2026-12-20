@@ -10249,6 +10249,15 @@ html:has([data-palette="pase"]) body {
 :root:root:root .admin-suave .tarjeta-compu .boton.admin-btn-hondo {
   color: var(--suave-elegido-letra, #ffffff);
 }
+/* Antes de `lg` el globo de quien pregunta es tomate (`bg-primary`): la letra
+   va blanca en los dos temas (en oscuro `--suave-elegido-letra` es negra y daba
+   ~3:1 sobre el tomate; el blanco da ~6:1). Desde `lg` el globo usa
+   `--suave-elegido` y su letra. Recorrida 2026-12-20, COM-07. */
+@media (max-width: 1023px) {
+  :root:root:root .asistente-compu .asistente-burbuja-usuario {
+    color: #ffffff;
+  }
+}
 :root:root:root .casilla-nativa:checked {
   background-image: var(--suave-tilde), var(--suave-elegido);
 }

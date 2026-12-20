@@ -115,9 +115,9 @@ test("el chip «Disponible» dice su estado, avisa a los lectores de pantalla y 
   await page.goto("/feed");
   const chip = page.getByRole("button", { name: /: cambiar disponibilidad$/ });
   await expect(chip).toHaveAttribute("aria-pressed", "true");
-  await expect(chip).toHaveText("Disponible");
+  await expect(chip).toHaveText("Recibo turnos");
   // El nombre accesible empieza con el texto visible.
-  await expect(chip).toHaveAccessibleName("Disponible: cambiar disponibilidad");
+  await expect(chip).toHaveAccessibleName("Recibo turnos: cambiar disponibilidad");
   const caja = await chip.boundingBox();
   expect(caja!.height).toBeGreaterThanOrEqual(44);
 });

@@ -93,7 +93,7 @@ for (const ancho of [1440, 1920]) {
     await expect(protagonista).toContainText("Turnos cerca de");
     await expect(protagonista.getByRole("button", { name: "Estoy acá" })).toBeVisible();
     await expect(protagonista.getByTestId("inicio-buscador")).toContainText("¿Qué necesitás?");
-    await expect(protagonista.getByRole("button", { name: /Disponible: cambiar disponibilidad/ })).toBeVisible();
+    await expect(protagonista.getByRole("button", { name: /Recibo turnos: cambiar disponibilidad/ })).toBeVisible();
 
     // «Urgentes»: tres filas con la cuenta y cada una lleva a su turno.
     const filas = page.getByRole("region", { name: "Urgentes" }).getByTestId("feed-urgente-card");

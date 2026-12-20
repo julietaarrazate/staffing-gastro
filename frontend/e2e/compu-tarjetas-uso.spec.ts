@@ -209,7 +209,7 @@ for (const ancho of [1024, 1440, 1920]) {
     await sinScrollLateral(page);
   });
 
-  test(`a ${ancho}: Asistente del comercio con la conversación (8) y «Qué podés pedirle» (4); «Completar» es el único tomate`, async ({ page }) => {
+  test(`a ${ancho}: Asistente del comercio con la conversación (8) y «Qué podés pedirle» (4); «Enviar» es el único tomate`, async ({ page }) => {
     await abrir(page, ancho, "employer", "/assistant");
     const conv = (await page.locator(".asistente-tarjeta-compu").boundingBox())!;
     const pedidos = (await page.locator(".asistente-pedidos-compu").boundingBox())!;
@@ -229,7 +229,7 @@ for (const ancho of [1024, 1440, 1920]) {
     await page.locator("textarea").fill("Necesito un mozo");
     expect(await ambarEnElContenido(page)).toBe(1);
     // Un intercambio: la pregunta en azul hondo (no ámbar) y la respuesta con su acción.
-    await page.getByRole("button", { name: "Completar" }).click();
+    await page.getByRole("button", { name: "Enviar" }).click();
     await expect(page.getByRole("button", { name: "Ver en el panel" })).toBeVisible();
     expect(await page.locator(".asistente-burbuja-usuario").evaluate((e) => getComputedStyle(e).backgroundImage)).not.toContain("rgb(184, 50, 28)");
     expect(await ambarEnElContenido(page)).toBe(0);
@@ -341,7 +341,7 @@ test.describe("a 390 sigue como hoy", () => {
 
   test("Asistente: sin «Qué podés pedirle»", async ({ page }) => {
     await abrir(page, 390, "employer", "/assistant", {}, 844);
-    await expect(page.getByRole("button", { name: "Completar" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Enviar" })).toBeVisible();
     await expect(page.getByText("Qué podés pedirle")).toBeHidden();
     await sinScrollLateral(page);
   });

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import { useAIAssistant } from "@/lib/use-ai-assistant";
 import { useWorkerAIAssistant } from "@/lib/use-worker-ai-assistant";
-import { mensajeDeErrorDeDictado, type VoiceError } from "@/lib/use-voice-dictation";
+import { MENSAJE_SIN_DICTADO, mensajeDeErrorDeDictado, type VoiceError } from "@/lib/use-voice-dictation";
 import { Button, OidoLoader, Skeleton } from "@/components/ui";
 import { LogoGlyph } from "@/components/Logo";
 import { ChevronLeftIcon, MicIcon, MicOffIcon } from "@/components/icons";
@@ -101,6 +101,10 @@ interface AssistantChat {
   remainingToday: number | null;
 }
 
+/** El contador de consultas sólo aparece cuando queda poco: con cientos por
+ *  día, «Te quedan 500» no le sirve a nadie y asusta (recorrida 2026-12-20, COM-07). */
+const AVISO_CUPO_DESDE = 20;
+
 function AssistantChatShell({
   emptyStateMessage,
   pedidos,
@@ -155,16 +159,19 @@ function AssistantChatShell({
     // escribir al pie) y «Qué podés pedirle» (4).
     <div className="asistente-compu pantalla-compu-alta lienzo-compu mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col px-4 pb-4 pt-4 md:min-h-[calc(100dvh-var(--chrome-top))] md:max-w-none md:px-[var(--app-borde)]">
       <div className="flex w-full flex-1 flex-col md:max-w-[40rem] lg:contents">
-      <div className="cielo-compu cielo-compu-vuelta flex items-center gap-3">
+      {/* Cabecera «Pase» como las demás pantallas del adentro (ADR-0039): en el
+          celular la franja negra con el título en tiza; desde `lg` es el
+          encabezado de una fila sobre el lienzo (`.cielo-compu`). */}
+      <div className="app-cielo cielo-limpio cielo-compu cielo-compu-vuelta -mx-4 -mt-4 flex items-center gap-3 px-4 pb-5 pt-4 md:mx-0 md:mt-0 md:rounded-b-2xl lg:rounded-none">
         <button
           type="button"
           onClick={() => router.back()}
           aria-label="Cerrar"
-          className="vuelta-compu boton-compu boton-compu-sec flex h-9 w-9 items-center justify-center rounded-full bg-surface text-ink-soft ring-1 ring-line"
+          className="vuelta-compu boton-compu boton-compu-sec boton-vidrio h-10 w-10 shrink-0"
         >
           <ChevronLeftIcon size={18} />
         </button>
-        <h1 className="encabezado-compu-titulo font-display text-lg font-semibold text-ink">Asistente</h1>
+        <h1 className="titulo-pantalla encabezado-compu-titulo">Asistente</h1>
       </div>
 
       <div className="asistente-tarjeta-compu tarjeta-compu flex flex-1 flex-col">
@@ -187,7 +194,7 @@ function AssistantChatShell({
         ) : (
           history.map((entry) => (
             <div key={entry.id} className="space-y-1.5">
-              <p className="asistente-burbuja-usuario ml-auto w-fit max-w-[85%] rounded-2xl rounded-tr-md bg-primary px-3.5 py-2 text-sm text-night">
+              <p className="asistente-burbuja-usuario ml-auto w-fit max-w-[85%] rounded-2xl rounded-tr-md bg-primary px-3.5 py-2 text-sm text-white">
                 {entry.question}
               </p>
               <div className="asistente-burbuja-respuesta mr-auto w-fit max-w-[85%] rounded-2xl rounded-tl-md bg-surface px-3.5 py-2.5">
@@ -224,28 +231,27 @@ function AssistantChatShell({
             rows={2}
             maxLength={500}
             disabled={sinCupo}
-            aria-describedby={remainingToday !== null ? "asistente-cupo" : undefined}
+            aria-describedby={remainingToday !== null && remainingToday <= AVISO_CUPO_DESDE ? "asistente-cupo" : undefined}
             placeholder={placeholder}
             className={`asistente-campo-compu w-full resize-none rounded-2xl bg-surface px-3.5 py-2.5 text-sm text-ink outline-none ring-1 ring-line disabled:opacity-60 ${
-              speechSupported ? "pr-10" : ""
+              "pr-10"
             }`}
           />
-          {speechSupported && (
-            <button
-              type="button"
-              onClick={toggleDictation}
-              aria-label={listening ? "Detener dictado" : "Dictar por voz"}
-              aria-pressed={listening}
-              disabled={sinCupo}
-              className={`absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full transition ${
-                listening
-                  ? "animate-pulse bg-danger text-white"
-                  : "bg-card text-ink-mute ring-1 ring-line"
-              }`}
-            >
-              {listening ? <MicOffIcon size={14} /> : <MicIcon size={14} />}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={toggleDictation}
+            aria-label={speechSupported ? (listening ? "Detener dictado" : "Dictar por voz") : "Dictar por voz (no disponible)"}
+            aria-pressed={listening}
+            disabled={sinCupo || !speechSupported}
+            title={speechSupported ? undefined : MENSAJE_SIN_DICTADO}
+            className={`absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full transition disabled:opacity-50 ${
+              listening
+                ? "animate-pulse bg-danger text-white"
+                : "bg-card text-ink-mute ring-1 ring-line"
+            }`}
+          >
+            {listening ? <MicOffIcon size={14} /> : <MicIcon size={14} />}
+          </button>
         </div>
         <div className="mt-2 flex items-center justify-between gap-2">
           {listening ? (
@@ -260,10 +266,14 @@ function AssistantChatShell({
             </p>
           ) : error ? (
             <p className="text-xs text-danger-text">{error}</p>
+          ) : errorDeDictado ? (
+            <p role="status" data-testid="dictado-error" className="text-xs text-danger-text">
+              {mensajeDeErrorDeDictado(errorDeDictado)}
+            </p>
           ) : (
-            errorDeDictado && (
-              <p role="status" data-testid="dictado-error" className="text-xs text-danger-text">
-                {mensajeDeErrorDeDictado(errorDeDictado)}
+            !speechSupported && (
+              <p data-testid="dictado-sin-soporte" className="min-w-0 text-xs text-ink-soft">
+                {MENSAJE_SIN_DICTADO}
               </p>
             )
           )}
@@ -275,10 +285,10 @@ function AssistantChatShell({
             loading={loading}
             onClick={handleSubmit}
           >
-            Completar
+            Enviar
           </Button>
         </div>
-        {remainingToday !== null && (
+        {remainingToday !== null && remainingToday <= AVISO_CUPO_DESDE && (
           <p
             id="asistente-cupo"
             data-testid="asistente-cupo"
