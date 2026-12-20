@@ -130,12 +130,13 @@ for (const ancho of [1440, 1920]) {
     expect(Math.abs((prota.width + 20) / (disponible.width + 20) - 2)).toBeLessThan(0.1);
     await indicadoresParejos(page);
 
-    // La cámara de la foto, el lápiz del nombre y el de editar el perfil.
+    // La cámara de la foto, el lápiz del nombre y «Editar perfil» (con texto, sin segundo lápiz).
     await expect(page.getByRole("button", { name: "Subir foto de perfil" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Editar nombre" })).toBeVisible();
     const editar = page.getByRole("link", { name: "Editar perfil" });
     await expect(editar).toHaveAttribute("href", "/profile/edit");
-    expect((await editar.boundingBox())!.width).toBe(46);
+    await expect(editar).toHaveText("Editar perfil");
+    await expect(editar.locator("svg")).toHaveCount(0);
 
     // El aviso de privacidad de «Disponible ahora», entero.
     await expect(page.getByTestId("disponible-ahora")).toContainText(TEXTO_DISPONIBLE);

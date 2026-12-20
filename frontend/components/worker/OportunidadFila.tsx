@@ -12,7 +12,7 @@ import { shiftHeroPhoto } from "@/lib/company-photo";
 import { formatDistance } from "@/lib/format";
 import { shareShift } from "@/lib/shift-share";
 import { Button, PortadaCielo } from "@/components/ui";
-import { ClockIcon, CloseIcon, RouteIcon, ShareIcon, ShieldIcon } from "@/components/icons";
+import { ClockIcon, CloseIcon, NavigationIcon, ShareIcon, ShieldIcon } from "@/components/icons";
 import SaveShiftButton from "@/components/worker/SaveShiftButton";
 
 /** Un botón redondo y quieto de la fila (44 px): relleno del campo, sin borde. */
@@ -83,7 +83,7 @@ export default function OportunidadFila({
             }
             className={`${BOTON_REDONDO} !h-10 !w-10 text-primary-text`}
           >
-            <RouteIcon size={17} />
+            <NavigationIcon size={17} />
           </button>
         )}
         <button
@@ -273,7 +273,7 @@ export default function OportunidadFila({
               }
               className={`${BOTON_REDONDO} text-primary-text`}
             >
-              <RouteIcon size={18} />
+              <NavigationIcon size={18} />
             </button>
           )}
           <button

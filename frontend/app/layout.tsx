@@ -15,6 +15,7 @@ import ImpersonationBanner from "@/components/ImpersonationBanner";
 import EmailSinConfirmar from "@/components/EmailSinConfirmar";
 import CapturaOrigen from "@/components/CapturaOrigen";
 import ActualizadorVersion from "@/components/ActualizadorVersion";
+import RegistroServiceWorker from "@/components/RegistroServiceWorker";
 import MedicionVisitas from "@/components/MedicionVisitas";
 import Analitica from "@/components/Analitica";
 import { ICONO_V, SITE_URL } from "@/lib/site";
@@ -149,6 +150,7 @@ export default function RootLayout({
                 <CapturaOrigen />
                 <Analitica />
                 <ActualizadorVersion />
+                <RegistroServiceWorker />
                 <ImpersonationBanner />
                 <EmailSinConfirmar />
                 <TerminosNuevos />
