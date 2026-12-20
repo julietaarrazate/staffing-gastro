@@ -19,7 +19,19 @@ self.addEventListener("install", (event) => {
       try {
         const cache = await self.caches.open(CACHE);
         // `reload`: saltea la caché HTTP para no guardar una copia vieja.
-        await cache.add(new Request(PAGINA_OFFLINE, { cache: "reload" }));
+        const respuesta = await fetch(PAGINA_OFFLINE, { cache: "reload" });
+        if (!respuesta.ok) throw new Error("sin página offline");
+        // Copia limpia: si el hosting redirige `/offline.html` → `/offline`
+        // (Cloudflare Assets lo hace), la respuesta queda marcada
+        // `redirected` y el navegador la rechaza al servirla a una
+        // navegación. Rearmarla borra esa marca.
+        await cache.put(
+          PAGINA_OFFLINE,
+          new Response(await respuesta.blob(), {
+            status: 200,
+            headers: { "Content-Type": "text/html; charset=utf-8" },
+          })
+        );
       } catch {
         // Sin Cache API o sin red al instalar: el push sigue andando; sólo
         // falta la página sin conexión hasta la próxima instalación.
