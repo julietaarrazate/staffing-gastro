@@ -7,7 +7,7 @@ import { SKILL_LABELS, Shift } from "@/lib/types";
 import { SKILL_ACCENT, heroInk } from "@/lib/skill-style";
 import { formatMoney, payPerHour, payView } from "@/lib/pay";
 import { Avatar, Badge, PortadaCielo } from "@/components/ui";
-import { CheckIcon, ClockIcon, CloseIcon, FlameIcon, MapPinIcon, RouteIcon, ShareIcon, ShieldIcon } from "@/components/icons";
+import { CheckIcon, ClockIcon, CloseIcon, FlameIcon, MapPinIcon, NavigationIcon, ShareIcon, ShieldIcon } from "@/components/icons";
 import { shareShift } from "@/lib/shift-share";
 import { formatDuration, formatShiftWhenLive, shiftDurationMinutes } from "@/lib/datetime";
 import { cldThumb } from "@/lib/cloudinary";
@@ -206,7 +206,7 @@ export default function OpportunityCard({
                 onClick={comoLlegar}
                 className="oportunidad-compu-tecla"
               >
-                <RouteIcon size={16} />
+                <NavigationIcon size={16} />
               </button>
             )}
             {shareable && (
@@ -533,7 +533,7 @@ export default function OpportunityCard({
                   }}
                   className="flex w-full items-center justify-center gap-2 rounded-full border border-line bg-card py-2.5 text-sm font-semibold text-ink/80 active:scale-[0.98]"
                 >
-                  <RouteIcon size={16} /> Cómo llegar
+                  <NavigationIcon size={16} /> Cómo llegar
                 </button>
               )}
               {shareable && (
@@ -577,7 +577,7 @@ export default function OpportunityCard({
                   onClick={comoLlegar}
                   className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-card text-ink/80"
                 >
-                  <RouteIcon size={18} />
+                  <NavigationIcon size={18} />
                 </button>
               )}
               {compacta && shareable && (

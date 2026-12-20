@@ -345,6 +345,7 @@ function WorkerOnboarding({ next }: { next: string | null }) {
           )}
 
           <div className="mt-auto flex flex-col gap-2 pt-8">
+            {!location && <p data-testid="falta-para-seguir" className="text-center text-small text-ink-soft">Elegí tu barrio para seguir.</p>}
             <Button fullWidth disabled={!location} onClick={() => irA("oficio")}>
               Continuar
             </Button>
@@ -376,6 +377,7 @@ function WorkerOnboarding({ next }: { next: string | null }) {
           </div>
 
           <div className="mt-auto flex flex-col gap-2 pt-8">
+            {skills.length === 0 && <p data-testid="falta-para-seguir" className="text-center text-small text-ink-soft">Elegí al menos un puesto para seguir.</p>}
             <Button fullWidth disabled={skills.length === 0} onClick={() => irA("detalles")}>
               Continuar
             </Button>
@@ -601,6 +603,7 @@ function EmployerOnboarding({ next }: { next: string | null }) {
           {error && <p className="mt-4 text-sm text-danger-text">{error}</p>}
 
           <div className="mt-auto flex flex-col gap-2 pt-8">
+            {!name.trim() && <p data-testid="falta-para-seguir" className="text-center text-small text-ink-soft">Escribí el nombre de tu comercio para seguir.</p>}
             <Button fullWidth disabled={!name.trim()} onClick={() => irA("ubicacion")}>
               Continuar
             </Button>
@@ -654,6 +657,7 @@ function EmployerOnboarding({ next }: { next: string | null }) {
           {error && <p className="mt-4 text-sm text-danger-text">{error}</p>}
 
           <div className="mt-auto flex flex-col gap-2 pt-8">
+            {latitude === null || longitude === null && <p data-testid="falta-para-seguir" className="text-center text-small text-ink-soft">Elegí la dirección en el mapa para terminar.</p>}
             <Button
               fullWidth
               disabled={latitude === null || longitude === null}

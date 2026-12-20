@@ -1,6 +1,6 @@
 "use client";
 
-import type { WorkerProfile } from "@/lib/types";
+import { SKILL_LABELS, type WorkerProfile } from "@/lib/types";
 import { Skeleton } from "@/components/ui";
 import { formatPunctuality, formatRating, hasPunctuality, hasRating, NEW_LABEL } from "@/lib/reputation";
 
@@ -84,14 +84,24 @@ export function indicadoresDe(p: WorkerProfile, orden: "candidatos" | "ficha" = 
   return lista.filter((i): i is Indicador => i !== null);
 }
 
+/** Los puestos que dice hacer, para la caja de quien es nuevo (hasta tres). */
+export function puestosDe(p: WorkerProfile): string | null {
+  const nombres = (p.skills ?? []).map((k) => SKILL_LABELS[k]).filter(Boolean);
+  if (nombres.length === 0) return null;
+  return nombres.length > 3 ? `${nombres.slice(0, 3).join(", ")} y más` : nombres.join(", ");
+}
+
 /** La fila de cajas blancas con borde de la tarjeta protagonista. */
 export function IndicadoresPersona({
   indicadores,
   conNuevo = false,
+  nuevoDetalle,
 }: {
   indicadores: Indicador[];
   /** «Nuevo en Oído» como primera caja (sin turnos ni nota). */
   conNuevo?: boolean;
+  /** Lo que sí se sabe de quien es nuevo (puestos); sin esto, «Todavía sin turnos en Oído». */
+  nuevoDetalle?: string | null;
 }) {
   const columnas = indicadores.length + (conNuevo ? 1 : 0);
   return (
@@ -103,6 +113,7 @@ export function IndicadoresPersona({
       {conNuevo && (
         <li className="indicador-ficha-compu">
           <p className="indicador-ficha-compu-etiqueta m-0! text-fila font-semibold text-ink">{NEW_LABEL}</p>
+          <p className="indicador-ficha-compu-etiqueta">{nuevoDetalle || "Todavía sin turnos en Oído"}</p>
         </li>
       )}
       {indicadores.map((i) => (

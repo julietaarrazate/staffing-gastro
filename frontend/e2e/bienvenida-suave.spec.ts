@@ -60,6 +60,7 @@ for (const rol of ["employer", "worker"] as const) {
       await expect(paso2.locator("li").first().locator("svg.tacha")).toHaveCount(1);
     } else {
       // «Continuar» está desactivado hasta elegir la zona: ningún ámbar todavía.
+      await expect(page.getByTestId("falta-para-seguir")).toHaveText("Elegí tu barrio para seguir.");
       expect(await ambares(page)).toBe(0);
     }
   });

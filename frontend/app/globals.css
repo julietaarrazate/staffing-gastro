@@ -10720,6 +10720,20 @@ html:has([data-palette="pase"]) body {
 :root:root .burbuja-ajena {
   background: var(--color-surface);
 }
+/* De noche el gris del papel (#232323) casi no se separa del fondo (#1f1f1f):
+   la burbuja recibida sube un escalón y lleva un borde fino (recorrida
+   2026-12-20, COM-17). La propia queda en #3a3a3a: distinta por tono y por lado. */
+:root:root[data-theme="dark"] .burbuja-ajena {
+  background: #2c2c2c;
+  box-shadow: inset 0 0 0 1px var(--color-line);
+}
+/* El chip del turno en la lista de chats: en claro el relleno del campo es
+   blanco, igual que la fila, y el chip quedaba sin fondo (COM-17). */
+:root:root .chat-fila .chip-suave,
+:root:root .chat-fila a[aria-current="page"] .chip-suave,
+:root:root .chat-fila a:hover .chip-suave {
+  background: var(--color-surface);
+}
 /* El sello «¡Oído!» (la cinta al postularse y al elegir a alguien): la letra
    fileteada con los colores de «Pase». El dibujo es el de `Filete.tsx`, que
    no se toca (lo usa `/historia`): acá se cambian sus rellenos, que son
