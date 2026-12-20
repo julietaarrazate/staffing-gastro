@@ -71,9 +71,10 @@ export function limiteExigido(sub: { limite_exigido?: boolean }): boolean {
   return sub.limite_exigido !== false;
 }
 
-/** «9 turnos publicados este mes»: el uso solo, sin «de N» que parezca excedido. */
+/** «9 turnos completados este mes»: el uso solo, sin «de N» que parezca
+ *  excedido. Cuenta turnos completados con alguien, no publicados (ADR-0048). */
 export function usoSinTopeText(usados: number): string {
-  return `${usados} ${usados === 1 ? "turno publicado" : "turnos publicados"} este mes`;
+  return `${usados} ${usados === 1 ? "turno completado" : "turnos completados"} este mes`;
 }
 
 /** Umbral de «casi al límite»: cuando quedan pocos turnos se avisa antes de que falle publicar. */

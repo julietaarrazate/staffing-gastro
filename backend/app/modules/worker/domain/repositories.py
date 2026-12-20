@@ -93,15 +93,26 @@ class WorkerProfileRepository(ABC):
     ) -> None:
         """Registra un turno finalizado con éxito para el trabajador.
 
-        Incrementa `events_completed` en 1 y recalcula `punctuality_rate` como
-        promedio móvil simple sobre los eventos completados (incluye el que se
-        está registrando ahora). También recalcula `badges`/`level` (ADR-0004).
+        Incrementa `events_completed` en 1 y, si el turno cuenta para la
+        puntualidad, suma una muestra (`punctuality_samples`) y recalcula
+        `punctuality_rate` = turnos a horario / turnos que cuentan
+        (ADR-0047). También recalcula `badges`/`level` (ADR-0004).
 
-        `punctual=None`: el turno no tiene hora pactada contra la cual medir
-        la llegada (lo tomó ya empezado, U080). Suma como completado y la
-        puntualidad queda como estaba; si es el primer turno de la persona,
-        arranca en 1 (sin llegadas tarde registradas), no en 0.
+        `punctual=None`: el turno no cuenta para la puntualidad (sin llegada
+        marcada, o lo tomó ya empezado, U080): suma como completado y la
+        puntualidad queda como estaba.
         """
+
+    @abstractmethod
+    async def record_punctuality(
+        self, profile_id: UUID, *, punctual: bool, previous: bool | None = None
+    ) -> None:
+        """Lo que respondió el comercio a «¿Llegó a horario?» al calificar
+        (ADR-0047) entra en la puntualidad. `previous` es lo que el turno ya
+        sumaba al cerrarse: `None` si no contaba (se suma una muestra nueva) o
+        `False` si contaba como tarde (se corrige esa misma muestra, sin
+        duplicarla). No toca `events_completed`: el turno ya se contó.
+        Atómico: suma en la base, sin leer y reescribir."""
 
     @abstractmethod
     async def use_notice_allowance(self, profile_id: UUID, ahora: datetime) -> bool:

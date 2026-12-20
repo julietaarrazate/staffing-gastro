@@ -22,28 +22,41 @@ bidireccional: comercio y trabajador se califican mutuamente.
 
 ### Trabajador
 - `rating` — promedio de reseñas recibidas (impacta el matching).
-- `punctuality_rate` — tasa de puntualidad. **(R2.4)** se recalcula al
+- `punctuality_rate` — tasa de puntualidad. **Desde el 2026-12-20
+  ([ADR-0047](../adr/ADR-0047-puntualidad-sin-llegada-marcada.md))** es la
+  cuenta exacta `punctuality_on_time / punctuality_samples` sobre los turnos
+  que **cuentan**: los completados (finalizados o pagados) con la llegada
+  marcada (por la persona o por el comercio) o con «¿Llegó a horario?»
+  respondido por el comercio al calificar. Se le pregunta cuando no hubo
+  llegada marcada o cuando la persona la marcó tarde, y su respuesta
+  reemplaza al dato de la llegada. **Un turno sin llegada marcada no
+  cuenta**, ni a favor ni en contra. Las pantallas muestran el porcentaje con
+  **3 o más** turnos que cuentan (`punctuality_samples`, expuesto por la API);
+  antes, «Puntualidad: sin datos todavía», y el orden de candidatos usa un
+  valor neutro (1). La migración 0078 lo recalculó una vez desde los turnos.
+  Antes era un promedio móvil que se pisaba y un turno sin llegada contaba
+  como tarde. Se suma al
   finalizar cada turno (`ShiftService.finish`,
-  `backend/app/modules/shift/application/services.py`) como promedio móvil
-  simple sobre los turnos completados: puntual = check-in **hasta 5
+  `backend/app/modules/shift/application/services.py`): puntual = check-in **hasta 5
   minutos después** del horario pactado (`start_at`; puntualidad real, ADR-0008
   act. 2026-11-26: antes eran 15). El margen es para el trámite de marcar, no
   para llegar tarde: llegar antes (la app deja marcar hasta 30 min antes)
   siempre cuenta como puntual. Si la llegada la marcó el comercio («Ya
   llegó», `POST /shifts/{id}/company-check-in`), vale lo que dijo: a horario o
   tarde (`Shift.arrival_on_time`). La regla es la
-  función pura `arrived_on_time` en
+  función pura `punctuality_of` en
   `backend/app/modules/shift/domain/punctuality.py`. **Quien tomó un turno ya
   empezado** (el reemplazo de un turno reofrecido, U080: `Shift.taken_after_start`)
   no tiene una hora pactada contra la cual medirlo: el
   turno le suma en `events_completed` y **su puntualidad no se mueve, ni a
-  favor ni en contra** (`punctuality_of`, mismo archivo; si es su primer
-  turno arranca en 1, sin llegadas tarde registradas). Si no llega, la
+  favor ni en contra** (`punctuality_of`, mismo archivo; sin ningún turno que
+  cuente, la tasa vale 1 para ordenar candidatos, sin llegadas tarde
+  registradas). Si no llega, la
   ausencia sí cuenta. En un turno común que se confirmó después del inicio
-  la puntualidad se mide contra `start_at`, como siempre. `finish()` sólo es alcanzable
-  habiendo pasado por check-in y check-out (ver
-  `Shift._transition` en `shift/domain/entities.py`), así que siempre hay un
-  check-in real para evaluar.
+  la puntualidad se mide contra `start_at`, como siempre. Hoy `finish()` sólo
+  es alcanzable habiendo pasado por check-in y check-out (ver
+  `Shift._transition` en `shift/domain/entities.py`); un turno cerrado sin
+  llegada sale de datos viejos, y para ése vale la regla del ADR-0047.
 - `events_completed` — trabajos completados. **(R2.4)** se incrementa en el
   mismo punto (`ShiftService.finish`), un evento por turno finalizado con
   éxito.

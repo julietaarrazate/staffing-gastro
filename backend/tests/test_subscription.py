@@ -1,7 +1,7 @@
 """Tests del módulo subscription (Fase 1 ADR-0005: mensualidad al comercio).
 
-Cubre: gating de capacidad por plan al publicar un turno (inicial tope 5,
-básico más, pro ilimitado), `subscribe` con el feature-flag de cobro apagado
+Cubre: gating de capacidad por plan al publicar un turno (inicial tope 5
+turnos completados, ADR-0048; básico más, pro ilimitado), `subscribe` con el feature-flag de cobro apagado
 y encendido (`FakeBillingGateway`), config de planes y auth (401/404/403).
 """
 
@@ -16,6 +16,7 @@ from app.modules.subscription.api.dependencies import get_billing_gateway
 from app.modules.subscription.infrastructure.fake_billing_gateway import (
     FakeBillingGateway,
 )
+from tests._turno_completado import completar, trabajador
 from tests.conftest import auth_headers
 
 pytestmark = pytest.mark.asyncio
@@ -69,17 +70,30 @@ async def _publish_new_shift(client: AsyncClient, headers: dict, city: str):
 # --- Gating de capacidad por plan --------------------------------------
 
 
-async def test_inicial_plan_publishes_up_to_five_and_blocks_sixth(client: AsyncClient):
+async def _complete_shifts(client: AsyncClient, session_factory, headers: dict, n: int, tag: str):
+    """Completa `n` turnos del comercio (ADR-0048: el uso del plan cuenta
+    turnos completados con alguien, no publicados)."""
+    _, worker_id = await trabajador(client, f"sub_w_{tag}@staffya.com")
+    for _ in range(n):
+        await completar(client, session_factory, headers, worker_id)
+
+
+async def test_inicial_plan_publishes_until_five_completed_and_blocks_sixth(
+    client: AsyncClient, session_factory
+):
     headers = await _employer_with_company(client, "sub_inicial@staffya.com")
 
+    # Publicar no gasta el plan: con cinco publicados se sigue publicando.
     for i in range(5):
         response = await _publish_new_shift(client, headers, f"Ini{i}")
         assert response.status_code == 200
         assert response.json()["status"] == "publicado"
 
+    await _complete_shifts(client, session_factory, headers, 5, "ini")
+
     sixth = await _publish_new_shift(client, headers, "Ini5")
     assert sixth.status_code == 402
-    assert "límite" in sixth.json()["detail"].lower()
+    assert "tope" in sixth.json()["detail"].lower()
     assert "5" in sixth.json()["detail"]
 
     subscription = await client.get("/api/v1/subscription", headers=headers)
@@ -90,12 +104,11 @@ async def test_inicial_plan_publishes_up_to_five_and_blocks_sixth(client: AsyncC
     assert body["max_turnos_mes"] == 5
 
 
-async def test_upgrading_to_basico_allows_more_publications(client: AsyncClient):
+async def test_upgrading_to_basico_allows_more_publications(
+    client: AsyncClient, session_factory
+):
     headers = await _employer_with_company(client, "sub_upgrade@staffya.com")
-
-    for i in range(5):
-        response = await _publish_new_shift(client, headers, f"Up{i}")
-        assert response.status_code == 200
+    await _complete_shifts(client, session_factory, headers, 5, "up")
 
     blocked = await _publish_new_shift(client, headers, "Up5")
     assert blocked.status_code == 402
@@ -116,26 +129,26 @@ async def test_upgrading_to_basico_allows_more_publications(client: AsyncClient)
     body = subscription.json()
     assert body["plan_code"] == "basico"
     assert body["max_turnos_mes"] == 15
-    # El cambio de plan resetea el contador: sólo 1 turno en el período nuevo.
-    assert body["turnos_usados_mes"] == 1
+    # El cambio de plan resetea el contador, y publicar no suma.
+    assert body["turnos_usados_mes"] == 0
 
 
-async def test_pro_plan_is_never_blocked(client: AsyncClient):
+async def test_pro_plan_is_never_blocked(client: AsyncClient, session_factory):
     headers = await _employer_with_company(client, "sub_pro@staffya.com")
     subscribed = await client.post(
         "/api/v1/subscription/subscribe", headers=headers, json={"plan_code": "pro"}
     )
     assert subscribed.status_code == 200
 
-    for i in range(5):
-        response = await _publish_new_shift(client, headers, f"Pro{i}")
-        assert response.status_code == 200
-        assert response.json()["status"] == "publicado"
+    await _complete_shifts(client, session_factory, headers, 6, "pro")
+    response = await _publish_new_shift(client, headers, "Pro6")
+    assert response.status_code == 200
+    assert response.json()["status"] == "publicado"
 
     subscription = await client.get("/api/v1/subscription", headers=headers)
     body = subscription.json()
     assert body["max_turnos_mes"] is None
-    assert body["turnos_usados_mes"] == 5
+    assert body["turnos_usados_mes"] == 6
 
 
 # --- Suscripción / plan --------------------------------------------------

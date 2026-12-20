@@ -140,6 +140,12 @@ class ShiftResponse(BaseModel):
     # llegada la marcó el comercio y qué dijo (a horario o tarde).
     arrival_marked_by_company_at: datetime | None = None
     arrival_on_time: bool | None = None
+    # ADR-0047. De las partes: lo que respondió el comercio al calificar
+    # («¿Llegó a horario?»), si todavía le toca responderlo (no hubo llegada
+    # marcada o la persona la marcó tarde) y cuántos minutos tarde la marcó.
+    arrival_on_time_at_close: bool | None = None
+    asks_arrival_at_close: bool | None = None
+    arrival_late_minutes: int | None = None
     # Reconfirmación antes del turno (ADR-0031, P3). De las partes: a la
     # persona, si tiene una pregunta sin contestar; al comercio, cuándo
     # reconfirmó o cuándo se le avisó que no contestó.
@@ -237,6 +243,9 @@ WORKER_DATA_FIELDS = (
     "confirmed_at",
     "arrival_marked_by_company_at",
     "arrival_on_time",
+    "arrival_on_time_at_close",
+    "asks_arrival_at_close",
+    "arrival_late_minutes",
     "reconfirmation_pending",
     "reconfirmed_at",
     "no_reconfirm_alert_sent_at",
@@ -423,6 +432,12 @@ class ShiftPublicIndexItem(BaseModel):
 
 class CompanyCheckInRequest(BaseModel):
     """«Ya llegó»: el comercio marca la llegada de quien no la marcó."""
+
+    on_time: bool
+
+
+class ArrivalAtCloseRequest(BaseModel):
+    """«¿Llegó a horario?» al cerrar un turno sin llegada marcada (ADR-0047)."""
 
     on_time: bool
 

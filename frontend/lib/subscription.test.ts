@@ -48,9 +48,9 @@ describe("tope de turnos (G11)", () => {
   });
 
   it("el uso sin tope no parece excedido", () => {
-    expect(usoSinTopeText(9)).toBe("9 turnos publicados este mes");
-    expect(usoSinTopeText(1)).toBe("1 turno publicado este mes");
-    expect(usoSinTopeText(0)).toBe("0 turnos publicados este mes");
+    expect(usoSinTopeText(9)).toBe("9 turnos completados este mes");
+    expect(usoSinTopeText(1)).toBe("1 turno completado este mes");
+    expect(usoSinTopeText(0)).toBe("0 turnos completados este mes");
     expect(BETA_SIN_TOPE_TEXT).toBe("Durante la beta no hay tope de turnos.");
   });
 });

@@ -8,11 +8,11 @@ import { CV_OPEN_ERROR, openCv } from "@/lib/cv";
 import {
   BADGE_ICONS,
   BADGE_LABELS,
-  formatPunctuality,
   hasRate,
   hasRating,
   levelLabel,
   NEW_LABEL,
+  punctualityDetail,
 } from "@/lib/reputation";
 import { DatoSuave, FilasSuaves, ReputacionGrande } from "@/components/profile/ProfileParts";
 import WorkerReviews from "@/components/WorkerReviews";
@@ -326,7 +326,7 @@ export default function FichaTrabajadorContenido({
           cantidad={profile.events_completed}
           singular="turno hecho"
           varios="turnos hechos"
-          detalle={hasRate(profile.events_completed) ? `puntualidad ${formatPunctuality(profile.punctuality_rate)}` : null}
+          detalle={punctualityDetail(profile)}
           conHistoria={conHistoria}
           mostrarCantidad={profile.events_completed > 0}
           vacio={<p className="text-fila font-semibold text-ink-soft">{NEW_LABEL}</p>}

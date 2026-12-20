@@ -3,7 +3,7 @@
 `SubscriptionRepository` también se consume desde `shift` (cruce de módulo)
 para el gating al publicar un turno — sólo este puerto de dominio se importa
 desde ahí, nunca la capa de aplicación de `subscription` (ver
-`ShiftService._ensure_publication_allowed` y `_register_publication`).
+`ShiftService._ensure_publication_allowed` y `_register_plan_usage`).
 """
 
 from abc import ABC, abstractmethod
@@ -42,10 +42,13 @@ class SubscriptionRepository(ABC):
         """Busca la suscripción de un comercio."""
 
     @abstractmethod
-    async def register_publication(self, company_id: UUID, now: datetime) -> None:
-        """Suma un turno publicado al contador del período, de una y en la
-        base (`turnos_usados_mes + 1`), sin leer antes: publicaciones a la
-        vez suman todas (CON-08). Si la ventana de uso ya venció, primero
+    async def register_completed_shift(
+        self, company_id: UUID, now: datetime, cantidad: int = 1
+    ) -> None:
+        """Suma `cantidad` turnos completados (cerrados con alguien que los
+        trabajó, ADR-0048) al contador del período, de una y en la base
+        (`turnos_usados_mes + cantidad`), sin leer antes: cierres a la vez suman
+        todos (CON-08). Si la ventana de uso ya venció, primero
         abre una nueva con el contador en cero, con la misma regla que
         `Subscription.roll_period_if_expired`."""
 
@@ -105,7 +108,8 @@ class SubscriptionRepository(ABC):
         now: datetime,
         exclude_company_emails: frozenset[str] = frozenset(),
     ) -> int:
-        """Cuenta comercios cuyo `turnos_usados_mes` ya alcanzó el tope de su
+        """Cuenta comercios cuyo `turnos_usados_mes` (turnos completados,
+        ADR-0048) ya alcanzó el tope de su
         plan, sólo con la ventana de uso vigente (auditoría 2026-08-15, F3)."""
 
 
@@ -154,7 +158,7 @@ async def change_subscription(
     «Dar de baja» sobre un plan que ya venció levanta `NothingToCancelError`).
     Después de `SUBSCRIPTION_SAVE_ATTEMPTS` choques seguidos, el error sube.
     Lo usan los casos de uso de `subscription`; el contador de publicaciones
-    no lo necesita (`register_publication` suma en la base)."""
+    no lo necesita (`register_completed_shift` suma en la base)."""
     for attempt in range(SUBSCRIPTION_SAVE_ATTEMPTS):
         subscription = await load()
         change(subscription)

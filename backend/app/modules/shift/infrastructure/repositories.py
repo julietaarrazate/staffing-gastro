@@ -30,6 +30,7 @@ from app.modules.shift.domain.repositories import (
     WorkerEarningsTotals,
 )
 from app.modules.shift.domain.value_objects import (
+    COMPLETED_STATUSES,
     OPEN_STATUSES,
     TERMINAL_STATUSES,
     UNCOVERED_ELIGIBLE_STATUSES,
@@ -117,6 +118,8 @@ def _to_entity(model: ShiftModel) -> Shift:
         checkin_reminder_step=model.checkin_reminder_step or 0,
         arrival_marked_by_company_at=model.arrival_marked_by_company_at,
         arrival_on_time=model.arrival_on_time,
+        arrival_on_time_at_close=model.arrival_on_time_at_close,
+        plan_usage_counted_at=model.plan_usage_counted_at,
         departure_reminder_sent_at=model.departure_reminder_sent_at,
         finish_reminder_sent_at=model.finish_reminder_sent_at,
         reconfirm_24h_sent_at=model.reconfirm_24h_sent_at,
@@ -171,6 +174,9 @@ def _apply_fields(model: ShiftModel, shift: Shift) -> None:
     model.checkin_reminder_step = shift.checkin_reminder_step
     model.arrival_marked_by_company_at = shift.arrival_marked_by_company_at
     model.arrival_on_time = shift.arrival_on_time
+    model.arrival_on_time_at_close = shift.arrival_on_time_at_close
+    # `plan_usage_counted_at` es marca de sistema (`mark_plan_usage_counted`):
+    # la entidad no la escribe, así que no se pisa acá.
     # La marca del recordatorio de salida la escribe el scheduler sin subir la
     # versión (`mark_departure_reminder_sent`, U103), así que una entidad leída
     # antes llega con None: no la pisamos mientras siga asignada la misma
@@ -353,6 +359,23 @@ class SqlAlchemyShiftRepository(ShiftRepository):
         )
         await self._session.commit()
         return result.rowcount == 1
+
+    async def mark_plan_usage_counted(self, company_id: UUID, counted_at: datetime) -> int:
+        # Mismo patrón que `mark_departure_reminder_sent`: UPDATE masivo sin
+        # versión, y el WHERE hace que se marque una sola vez (ADR-0048). No
+        # confirma: la suma del plan que viene después confirma las dos juntas.
+        result = await self._session.execute(
+            update(ShiftModel)
+            .where(
+                ShiftModel.company_id == company_id,
+                ShiftModel.status.in_([s.value for s in COMPLETED_STATUSES]),
+                ShiftModel.worker_profile_id.is_not(None),
+                ShiftModel.plan_usage_counted_at.is_(None),
+            )
+            .values(plan_usage_counted_at=counted_at)
+            .execution_options(synchronize_session=False)
+        )
+        return result.rowcount or 0
 
     async def mark_finish_reminder_sent(self, shift_id: UUID, sent_at: datetime) -> bool:
         # Mismo patrón que `mark_departure_reminder_sent`: UPDATE masivo sin

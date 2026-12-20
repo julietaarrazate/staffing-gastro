@@ -2,7 +2,7 @@
 
 import type { WorkerProfile } from "@/lib/types";
 import { Skeleton } from "@/components/ui";
-import { formatPunctuality, formatRating, hasRate, hasRating, NEW_LABEL } from "@/lib/reputation";
+import { formatPunctuality, formatRating, hasPunctuality, hasRating, NEW_LABEL } from "@/lib/reputation";
 
 /**
  * La tarjeta protagonista de una persona que trabaja, en la compu (ADR-0033):
@@ -69,9 +69,12 @@ export function indicadoresDe(p: WorkerProfile, orden: "candidatos" | "ficha" = 
     p.events_completed > 0
       ? { valor: String(p.events_completed), etiqueta: p.events_completed === 1 ? "turno hecho" : "turnos hechos" }
       : null;
-  const puntualidad: Indicador | null = hasRate(p.events_completed)
+  // Con 3 turnos que cuenten, el %; antes, «sin datos todavía» (ADR-0047).
+  const puntualidad: Indicador | null = hasPunctuality(p)
     ? { valor: formatPunctuality(p.punctuality_rate), etiqueta: "puntualidad" }
-    : null;
+    : p.events_completed > 0
+      ? { valor: "Sin datos", etiqueta: "de puntualidad todavía" }
+      : null;
   const nota: Indicador | null = hasRating(p.rating) ? { valor: formatRating(p.rating), etiqueta: "calificación" } : null;
   const anios: Indicador | null =
     p.years_experience > 0

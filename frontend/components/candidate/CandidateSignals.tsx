@@ -8,7 +8,18 @@ import {
   StarIcon,
   type IconProps,
 } from "@/components/icons";
-import { BADGE_ICONS, badgeLabel, formatPunctuality, formatRating, hasRate, hasRating, levelLabel, NEW_LABEL, NEW_VERIFIED_LABEL } from "@/lib/reputation";
+import {
+  BADGE_ICONS,
+  badgeLabel,
+  formatPunctuality,
+  formatRating,
+  hasPunctuality,
+  hasRating,
+  levelLabel,
+  NEW_LABEL,
+  NEW_VERIFIED_LABEL,
+  PUNCTUALITY_NO_DATA,
+} from "@/lib/reputation";
 import { formatDistance, plural } from "@/lib/format";
 
 /**
@@ -20,6 +31,8 @@ export interface CandidateSignals {
   rating: number;
   events_completed: number;
   punctuality_rate: number;
+  /** Turnos que cuentan para la puntualidad (ADR-0047): el % va con 3 o más. */
+  punctuality_samples?: number;
   years_experience: number;
   distance_km?: number | null;
   // F1 (auditoría de producto 2026-08-10): insignias/nivel (ADR-0004) ya
@@ -46,7 +59,7 @@ export function topReasons(s: CandidateSignals, max = 3): Reason[] {
   if (s.distance_km != null && s.distance_km <= 3) {
     reasons.push({ Icon: MapPinIcon, label: `A ${formatDistance(s.distance_km)} del local` });
   }
-  if (s.events_completed >= 3 && s.punctuality_rate >= 0.9) {
+  if (hasPunctuality(s) && s.punctuality_rate >= 0.9) {
     reasons.push({ Icon: ClockIcon, label: `Muy puntual (${formatPunctuality(s.punctuality_rate)})` });
   }
   if (s.events_completed >= 10) {
@@ -100,9 +113,12 @@ export function datosCandidato(s: CandidateSignals): DatoCandidato[] {
     const distancia = formatDistance(s.distance_km);
     datos.push({ clave: "distancia", texto: `A ${distancia}`, numero: distancia, rotulo: "de tu local" });
   }
-  if (hasRate(s.events_completed)) {
+  if (hasPunctuality(s)) {
     const puntual = formatPunctuality(s.punctuality_rate);
     datos.push({ clave: "puntual", texto: `${puntual} puntual`, numero: puntual, rotulo: "puntual" });
+  } else if (conHistorial) {
+    // Con turnos hechos pero menos de 3 que cuenten: se dice, no se muestra un %.
+    datos.push({ clave: "puntual", texto: PUNCTUALITY_NO_DATA, numero: "Sin datos", rotulo: "de puntualidad todavía" });
   }
   if (s.years_experience > 0) {
     const anios = s.years_experience === 1 ? "año" : "años";
@@ -155,8 +171,10 @@ export function CandidateStatChips({
         <StatChip onDark={onDark}>{formatDistance(signals.distance_km)}</StatChip>
       )}
       {hasHistory && <StatChip onDark={onDark}>{plural(signals.events_completed, "turno", "turnos")}</StatChip>}
-      {hasRate(signals.events_completed) && (
+      {hasPunctuality(signals) ? (
         <StatChip onDark={onDark}>{formatPunctuality(signals.punctuality_rate)} puntual</StatChip>
+      ) : (
+        hasHistory && <StatChip onDark={onDark}>{PUNCTUALITY_NO_DATA}</StatChip>
       )}
       {signals.years_experience > 0 && (
         <StatChip onDark={onDark}>

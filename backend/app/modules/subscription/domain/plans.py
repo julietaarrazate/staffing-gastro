@@ -36,14 +36,14 @@ PLANS: dict[str, Plan] = {
         name="Inicial",
         price_ars=Decimal("9900"),
         max_turnos_mes=5,
-        features=("Hasta 5 turnos publicados por mes", "Soporte por email"),
+        features=("Hasta 5 turnos completados por mes", "Soporte por email"),
     ),
     "basico": Plan(
         code="basico",
         name="Básico",
         price_ars=Decimal("20000"),
         max_turnos_mes=15,
-        features=("Hasta 15 turnos publicados por mes", "Soporte prioritario"),
+        features=("Hasta 15 turnos completados por mes", "Soporte prioritario"),
     ),
     "pro": Plan(
         code="pro",
@@ -51,7 +51,7 @@ PLANS: dict[str, Plan] = {
         price_ars=Decimal("45000"),
         max_turnos_mes=None,
         features=(
-            "Turnos publicados ilimitados",
+            "Turnos completados ilimitados",
             "Soporte prioritario",
             "Destacado en el feed",
         ),

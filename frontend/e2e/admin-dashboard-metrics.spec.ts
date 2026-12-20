@@ -92,7 +92,7 @@ test("el panel de admin muestra admins/verificados y las 6 métricas de producto
 
   await expect(page.getByText("Métricas de producto")).toBeVisible();
   await expect(page.getByText("Turnos asignados")).toBeVisible();
-  await expect(page.getByText("Turnos completados")).toBeVisible();
+  await expect(page.getByText("Turnos completados", { exact: true })).toBeVisible();
   await expect(page.getByText("Postulaciones aceptadas")).toBeVisible();
   await expect(page.getByText("Ausencias", { exact: true })).toBeVisible();
   await expect(page.getByText("Trabajadores que repiten")).toBeVisible();

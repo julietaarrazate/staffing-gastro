@@ -64,7 +64,7 @@ from app.modules.shift.domain.exceptions import (
 from app.modules.shift.domain.cupo_de_avisos import PARTE_PARA_NUEVOS, repartir_cupo
 from app.modules.shift.domain.nearby import FeedOrigin, closest_first, is_nearby, urgent_first
 from app.modules.shift.domain.mensajes import no_se_puede
-from app.modules.shift.domain.punctuality import PASO_AVISO_AL_COMERCIO, punctuality_of
+from app.modules.shift.domain.punctuality import PASO_AVISO_AL_COMERCIO
 from app.modules.shift.domain.reconfirmacion import (
     PasoReconfirmacion,
     cancelacion_sin_peso,
@@ -84,6 +84,7 @@ from app.modules.shift.domain.suspension import (
     shifts_taken_not_started,
 )
 from app.modules.shift.domain.value_objects import (
+    COMPLETED_STATUSES,
     COMMITTED_STATUSES,
     OPEN_STATUSES,
     AdminClosePlan,
@@ -92,10 +93,7 @@ from app.modules.shift.domain.value_objects import (
 )
 from app.core.config import settings
 from app.modules.subscription.domain.entities import Subscription
-from app.modules.subscription.domain.exceptions import (
-    PublishingNotAllowedError,
-    SubscriptionNotActiveError,
-)
+from app.modules.subscription.domain.exceptions import PublishingNotAllowedError
 from app.modules.subscription.domain.plans import get_plan
 from app.modules.subscription.domain.repositories import SubscriptionRepository
 from app.modules.subscription.domain.value_objects import SubscriptionStatus
@@ -343,12 +341,15 @@ class ShiftService(AccountSuspensionEffects, SuspendedAccountShiftCloser):
                         company_id, shift.id, notify_nearby=False
                     )
                     created.append(published)
-        except PublishingNotAllowedError as exc:
-            # Sin plan pago vigente (ADR-0022) no se publicó nada: que llegue
-            # el 402 con el mensaje, no un evento vacío.
-            if isinstance(exc, SubscriptionNotActiveError) and not created:
+        except PublishingNotAllowedError:
+            # Si no se publicó nada (sin plan pago vigente, ADR-0022, o con el
+            # tope ya alcanzado), que llegue el 402 con el mensaje, no un
+            # evento vacío. Con el tope por turnos completados (ADR-0048)
+            # publicar no gasta, así que el tope no se alcanza a mitad del
+            # evento: o frena desde el primer puesto o no frena. Si algo se
+            # publicó, se devuelve eso.
+            if not created:
                 raise
-            # Si no, publicación parcial: se devuelve lo que sí entró en el plan.
         await self._notify_event_workers(created)
         return EventResult(event_id=event_id, requested=requested, shifts=created)
 
@@ -458,15 +459,12 @@ class ShiftService(AccountSuspensionEffects, SuspendedAccountShiftCloser):
         shift = await self._get_owned(company_id, shift_id)
         if shift.status == ShiftStatus.BORRADOR:
             validar_inicio_al_publicar(shift.start_at)
-        # El plan se consulta antes y se cuenta después: el uso sube recién
-        # cuando el turno quedó guardado como publicado. Antes se sumaba
-        # primero, y como cada repositorio guarda por su cuenta, un intento
-        # que fallaba acá abajo (el turno ya estaba publicado, o lo cambió
-        # otro pedido a la vez) dejaba igual un turno gastado en el plan.
+        # El plan sólo se consulta: publicar no gasta un turno del plan. El
+        # uso se suma cuando el turno se cierra con alguien que lo trabajó
+        # (`_register_plan_usage`, ADR-0048).
         await self._ensure_publication_allowed(company_id)
         shift.publish()
         published = await self._shifts.update(shift)
-        await self._register_publication(company_id)
         # Reputación del comercio (`events_published`, docs/reference/REPUTATION.md):
         # antes quedaba en 0 para siempre, sin cálculo automático.
         await self._companies.record_published_shift(company_id)
@@ -1041,8 +1039,8 @@ class ShiftService(AccountSuspensionEffects, SuspendedAccountShiftCloser):
     async def _publication_subscription(self, company_id: UUID, now: datetime) -> Subscription:
         """La suscripción del comercio con la ventana de uso al día. No guarda
         nada: si la ventana venció, la nueva queda en la entidad, y en la base
-        la abre recién la publicación que se cuenta
-        (`SubscriptionRepository.register_publication`)."""
+        la abre recién el turno completado que se cuenta
+        (`SubscriptionRepository.register_completed_shift`, ADR-0048)."""
         # ADR-0022: con el cobro real exigido (`billing_enforced` = tope
         # prendido + credenciales de Mercado Pago) un comercio nuevo arranca
         # `pendiente`. Con el cobro apagado arranca `activa` (la beta).
@@ -1064,7 +1062,9 @@ class ShiftService(AccountSuspensionEffects, SuspendedAccountShiftCloser):
         cero import de la capa de aplicación ajena, mismo patrón cross-módulo
         que `CompanyProfileRepository`/`WorkerProfileRepository`).
 
-        Si el plan tiene tope de turnos y ya se agotó en el período actual,
+        Si el plan tiene tope de turnos y en el período actual ya se
+        completaron tantos turnos como el tope (`turnos_usados_mes`, que desde
+        el ADR-0048 cuenta turnos completados con alguien, no publicados),
         levanta `PlanLimitExceededError` (la API la mapea a 402) sin tocar el
         turno ni el contador. No bloquea turnos ya en curso: sólo se llama
         acá, en la transición a `publicado`.
@@ -1075,8 +1075,8 @@ class ShiftService(AccountSuspensionEffects, SuspendedAccountShiftCloser):
         cuando la operadora decide monetizar (ADR-0005: "beta cerrada = primeros
         comercios en un escalón pago").
 
-        Sólo consulta: el uso lo suma `_register_publication`, después de que
-        la publicación ocurrió."""
+        Sólo consulta: el uso lo suma `_register_plan_usage`, al cerrarse el
+        turno con alguien que lo trabajó."""
         now = datetime.now(timezone.utc)
         subscription = await self._publication_subscription(company_id, now)
         plan = get_plan(subscription.plan_code)
@@ -1087,18 +1087,35 @@ class ShiftService(AccountSuspensionEffects, SuspendedAccountShiftCloser):
         if settings.subscriptions_enforced:
             subscription.ensure_can_publish(plan)
 
-    async def _register_publication(self, company_id: UUID) -> None:
-        """Suma al uso del plan un turno que YA quedó publicado. Se llama una
-        sola vez por publicación, después de guardar el turno: un intento que
-        no publicó nada no llega hasta acá y no cambia el contador. El uso se
-        registra también con el tope apagado, para tener el dato cuando se
-        encienda."""
-        # La suma va en la base (`turnos_usados_mes + 1`), sin leer y
-        # reescribir: dos publicaciones a la vez del mismo comercio cuentan
-        # las dos (CON-08). La lectura sólo asegura que la suscripción exista.
+    async def _register_plan_usage(self, shift: Shift) -> None:
+        """Suma al uso del plan un turno que se completó: se cerró
+        (finalizado, y después pagado) con alguien que lo trabajó (ADR-0048, reemplaza el
+        «se cuenta al publicar» del ADR-0005). Una sola vez por turno: la
+        marca `plan_usage_counted_at` se toma con un UPDATE condicional antes
+        de sumar, así un cierre repetido o dos a la vez no lo cuentan dos
+        veces. Se registra también con el tope y el cobro apagados, para
+        tener el dato el día que se cobre.
+
+        Cuenta en la ventana de uso vigente en el momento del cierre (los 30
+        días del plan, `Subscription.period_start/period_end`): si ya venció,
+        abre una nueva, igual que antes al publicar."""
+        if shift.worker_profile_id is None or shift.status not in COMPLETED_STATUSES:
+            return
         now = datetime.now(timezone.utc)
-        await self._publication_subscription(company_id, now)
-        await self._subscriptions.register_publication(company_id, now)
+        # Primero que la suscripción exista (puede confirmar su alta).
+        await self._publication_subscription(shift.company_id, now)
+        # La marca no se confirma sola: la confirma la suma, en el mismo
+        # commit, así que si algo falla en el medio no queda un turno marcado
+        # sin sumar. Se marcan todos los completados del comercio sin marca
+        # (normalmente, éste): si un cierre anterior falló antes de sumar, el
+        # siguiente lo levanta. La suma va en la base (`turnos_usados_mes +
+        # n`), sin leer y reescribir: dos cierres a la vez del mismo comercio
+        # cuentan los dos (CON-08).
+        marcados = await self._shifts.mark_plan_usage_counted(shift.company_id, now)
+        if marcados:
+            await self._subscriptions.register_completed_shift(
+                shift.company_id, now, marcados
+            )
 
     async def cancel_shift(self, company_id: UUID, shift_id: UUID) -> Shift:
         """El comercio cancela el turno (terminal, cualquier estado no
@@ -2741,9 +2758,10 @@ class ShiftService(AccountSuspensionEffects, SuspendedAccountShiftCloser):
         la llegada; vive en un solo lugar para que cambiarla toque los dos
         caminos a la vez.
 
-        R2.4: `events_completed` (+1) y `punctuality_rate` (promedio móvil
-        simple sobre si el check-in fue hasta 5 min después del horario
-        pactado). Mismo patrón que las notificaciones: el efecto vive dentro
+        R2.4: `events_completed` (+1) y, si el turno cuenta para la
+        puntualidad (llegada marcada, ADR-0047), una muestra más de
+        `punctuality_rate`. Además suma el turno al uso del plan del comercio
+        (ADR-0048). Mismo patrón que las notificaciones: el efecto vive dentro
         del caso de uso que cierra el ciclo, no en un job aparte.
 
         También lo usa «Cerrar turno» de la admin (decisión 21). A un
@@ -2755,6 +2773,7 @@ class ShiftService(AccountSuspensionEffects, SuspendedAccountShiftCloser):
             await self._workers.record_completed_shift(
                 updated.worker_profile_id, punctual=self._was_punctual(updated)
             )
+            await self._register_plan_usage(updated)
             # U018: al cerrar el turno el trabajador ya puede calificar al
             # comercio. `/my-shifts` no toma el id del turno por la URL: abre
             # la lista, donde el turno cerrado trae su caja de calificación.
@@ -2783,16 +2802,30 @@ class ShiftService(AccountSuspensionEffects, SuspendedAccountShiftCloser):
     def _was_punctual(shift: Shift) -> bool | None:
         """Puntual = marcó hasta 5 min después de `start_at` (antes, siempre), o
         el comercio dijo que llegó a horario.
-        `None` = este turno no mueve la puntualidad (lo tomó ya empezado, U080).
+        `None` = este turno no mueve la puntualidad (lo tomó ya empezado,
+        U080, o nadie marcó la llegada y el comercio no respondió, ADR-0047).
 
         La regla vive en `shift/domain/punctuality.py`.
         """
-        return punctuality_of(
-            shift.check_in_at,
-            shift.start_at,
-            shift.taken_after_start,
-            shift.arrival_on_time,
-        )
+        return shift.counted_punctuality
+
+    async def answer_arrival_at_close(
+        self, company_id: UUID, shift_id: UUID, *, on_time: bool
+    ) -> Shift:
+        """«¿Llegó a horario?»: el comercio lo responde con la reseña de un
+        turno completado sin llegada marcada o con la llegada marcada tarde
+        (ADR-0047). Su respuesta reemplaza al dato de la llegada para la
+        puntualidad: si el turno ya contaba como tarde se corrige esa muestra;
+        si no contaba, se suma una. Una sola vez: si ya respondió, o el turno
+        no la pide, `InvalidShiftTransitionError`."""
+        shift = await self._get_owned(company_id, shift_id)
+        previous = shift.answer_arrival_at_close(on_time)
+        updated = await self._shifts.update(shift)
+        if updated.worker_profile_id is not None:
+            await self._workers.record_punctuality(
+                updated.worker_profile_id, punctual=on_time, previous=previous
+            )
+        return updated
 
     @staticmethod
     def _was_paid_on_time(shift: Shift) -> bool:

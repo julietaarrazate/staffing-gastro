@@ -188,7 +188,8 @@ describe("PerfilTrabajador: la reputación en grande", () => {
     render(<PerfilTrabajador />);
     expect(await screen.findByText("turno hecho")).toBeInTheDocument();
     expect(screen.queryByRole("img", { name: /estrellas/ })).not.toBeInTheDocument();
-    expect(screen.getByText("puntualidad 100%")).toBeInTheDocument();
+    // Un turno no alcanza para un porcentaje (ADR-0047): se dice.
+    expect(screen.getByText("puntualidad: sin datos todavía")).toBeInTheDocument();
   });
 
   it("los puestos y la zona van debajo del nombre, y las ganancias en su fila", async () => {

@@ -55,6 +55,8 @@ class CandidateProfile:
     # Turnos terminados en Oído en el puesto del turno que se está cubriendo
     # (ADR-0031). Lo completa el servicio; el repositorio no lo sabe.
     turnos_en_el_puesto: int = 0
+    # ADR-0047: cuántos turnos cuentan para la puntualidad.
+    punctuality_samples: int = 0
 
 
 @dataclass(frozen=True)
@@ -90,6 +92,8 @@ class MatchResult:
     years_experience: int
     badges: tuple[WorkerBadge, ...] = ()
     level: GamificationLevel = GamificationLevel.BRONCE
+    # ADR-0047: cuántos turnos cuentan para la puntualidad.
+    punctuality_samples: int = 0
 
 
 @dataclass(frozen=True)

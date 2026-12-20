@@ -110,6 +110,9 @@ class WorkerProfileResponse(BaseModel):
     rating: float
     events_completed: int
     punctuality_rate: float
+    # Cuántos turnos cuentan para la puntualidad (ADR-0047): el porcentaje se
+    # muestra recién con 3 o más.
+    punctuality_samples: int = 0
     cancellations: int
     no_shows: int
     badges: list[WorkerBadge]

@@ -155,12 +155,44 @@ export function hasPaymentRate(
   return typeof paymentsRecorded === "number" ? paymentsRecorded > 0 : hasRate(eventsPublished);
 }
 
+/** Turnos que tienen que contar para mostrar el porcentaje de puntualidad (ADR-0047). */
+export const MIN_PUNCTUALITY_SAMPLES = 3;
+/** Lo que se dice antes de tener esos turnos («sin datos», no «0 %»). */
+export const PUNCTUALITY_NO_DATA = "Puntualidad: sin datos todavía";
+
+/** El detalle al lado de los turnos hechos («32 turnos hechos · puntualidad
+ *  97%»): el % con 3 turnos que cuenten; antes, «puntualidad: sin datos
+ *  todavía»; sin turnos hechos, nada. */
+export function punctualityDetail(p: {
+  punctuality_rate: number;
+  punctuality_samples?: number | null;
+  events_completed?: number | null;
+}): string | null {
+  if (hasPunctuality(p)) return `puntualidad ${formatPunctuality(p.punctuality_rate)}`;
+  return (p.events_completed ?? 0) > 0 ? "puntualidad: sin datos todavía" : null;
+}
+
+/**
+ * ¿Hay porcentaje de puntualidad que mostrar? Sólo con 3 o más turnos que
+ * cuentan (`punctuality_samples`: con la llegada marcada o respondida por el
+ * comercio al cerrar; ADR-0047). Si el campo no viene (app vieja o caché), cae
+ * a los turnos hechos. Única fuente de esta regla.
+ */
+export function hasPunctuality(p: { punctuality_samples?: number | null; events_completed?: number | null }): boolean {
+  const muestras = typeof p.punctuality_samples === "number" ? p.punctuality_samples : (p.events_completed ?? 0);
+  return muestras >= MIN_PUNCTUALITY_SAMPLES;
+}
+
 /** "0.92" -> "92%" */
 export function formatPunctuality(rate: number): string {
   return `${Math.round(rate * 100)}%`;
 }
 
-/** Porcentaje para tablas de datos (admin): "92%" o "Sin datos". */
-export function formatRateOrNone(rate: number, completed: number | null | undefined): string {
-  return hasRate(completed) ? formatPunctuality(rate) : "Sin datos";
+/** Puntualidad para tablas de datos (admin): "92%" o "Sin datos todavía" (ADR-0047). */
+export function formatPunctualityOrNone(p: {
+  punctuality_rate: number;
+  punctuality_samples?: number | null;
+  events_completed?: number | null;
+}): string {
+  return hasPunctuality(p) ? formatPunctuality(p.punctuality_rate) : "Sin datos todavía";
 }

@@ -22,7 +22,7 @@ from app.modules.matching.domain.orden_postulantes import (
     ordenar_postulantes,
 )
 from app.modules.matching.domain.repositories import CandidateRepository, NearArea
-from app.modules.matching.domain.scoring import rank_candidates
+from app.modules.matching.domain.scoring import puntualidad_para_ordenar, rank_candidates
 from app.modules.matching.domain.value_objects import (
     DEFAULT_MAX_RADIUS_KM,
     DEFAULT_WEIGHTS,
@@ -228,7 +228,9 @@ class MatchingService:
                 turnos_en_el_puesto=hechos.en_el_puesto if hechos else 0,
                 turnos_hechos=p.events_completed,
                 cancelaciones=p.cancellations,
-                puntualidad=p.punctuality_rate,
+                puntualidad=puntualidad_para_ordenar(
+                    p.punctuality_rate, p.punctuality_samples
+                ),
                 calificacion=p.rating,
                 identidad_verificada=p.user_id in verificados,
                 postulado_en=p.created_at,

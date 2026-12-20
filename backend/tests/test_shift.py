@@ -1385,9 +1385,10 @@ async def test_create_event_con_zona_los_turnos_la_llevan_y_avisa_al_cercano(
     assert await avisos(lejana) == []
 
 
-async def test_create_event_partial_when_plan_runs_out(client: AsyncClient):
-    """Si el plan se queda sin cupo a mitad de la publicación masiva, se
-    devuelve lo que sí se pudo publicar (no todo o nada)."""
+async def test_create_event_is_not_cut_by_the_plan_cap(client: AsyncClient):
+    """Publicar no gasta el plan (ADR-0048): con el tope exigido, un evento
+    de más puestos que el tope se publica entero mientras no haya turnos
+    completados que lo alcancen."""
     previous = settings.subscriptions_enforced
     settings.subscriptions_enforced = True
     try:
@@ -1409,7 +1410,7 @@ async def test_create_event_partial_when_plan_runs_out(client: AsyncClient):
         assert response.status_code == 201
         body = response.json()
         assert body["requested"] == 7
-        assert len(body["shifts"]) == 5
+        assert len(body["shifts"]) == 7
         assert all(s["status"] == "publicado" for s in body["shifts"])
     finally:
         settings.subscriptions_enforced = previous

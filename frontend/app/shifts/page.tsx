@@ -407,6 +407,18 @@ function MyShiftsPanel() {
   // Si la relectura falla (sin red, backend dormido), se muestra el texto del
   // estado que el panel conoce y decide el servidor, como antes: no se
   // inventa un aviso de «puede sumarte…».
+  // «¿Llegó a horario?» respondido con la reseña (ADR-0047): la tarjeta deja
+  // de preguntarlo sin recargar la lista.
+  function llegadaRespondida(fresh: Shift) {
+    setShifts((prev) =>
+      prev.map((s) =>
+        s.id === fresh.id
+          ? { ...s, arrival_on_time_at_close: fresh.arrival_on_time_at_close, asks_arrival_at_close: fresh.asks_arrival_at_close }
+          : s
+      )
+    );
+  }
+
   async function askCancel(id: string) {
     setConfirmCancelId(id);
     if (!token) return;
@@ -723,7 +735,13 @@ function MyShiftsPanel() {
           }
           calificar={(shift, onMiNota) =>
             shift.status === "finalizado" || shift.status === "pagado" ? (
-              <ReviewBox shiftId={shift.id} onMiNota={onMiNota} />
+              <ReviewBox
+                shiftId={shift.id}
+                onMiNota={onMiNota}
+                preguntarLlegada={shift.asks_arrival_at_close === true}
+                minutosTarde={shift.arrival_late_minutes ?? null}
+                onLlegadaRespondida={llegadaRespondida}
+              />
             ) : null
           }
         />
@@ -965,7 +983,12 @@ function MyShiftsPanel() {
                         {(shift.status === "finalizado" || shift.status === "pagado") && (
                           <div className="mt-3 flex flex-col gap-2">
                             <CobroEnElTurno shift={shift} />
-                            <ReviewBox shiftId={shift.id} />
+                            <ReviewBox
+                              shiftId={shift.id}
+                              preguntarLlegada={shift.asks_arrival_at_close === true}
+                minutosTarde={shift.arrival_late_minutes ?? null}
+                              onLlegadaRespondida={llegadaRespondida}
+                            />
                           </div>
                         )}
                       </TurnoPanel>

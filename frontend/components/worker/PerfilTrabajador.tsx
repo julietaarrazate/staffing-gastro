@@ -10,8 +10,8 @@ import { SKILL_LABELS, WorkerEarnings, WorkerProfile } from "@/lib/types";
 import {
   BADGE_ICONS,
   BADGE_LABELS,
-  formatPunctuality,
   levelLabel,
+  punctualityDetail,
 } from "@/lib/reputation";
 import { useEsCompu } from "@/lib/use-es-compu";
 import { ErrorBanner, NubesCielo, SinFoto, Skeleton } from "@/components/ui";
@@ -376,7 +376,7 @@ export default function PerfilTrabajador() {
                 cantidad={profile.events_completed}
                 singular="turno hecho"
                 varios="turnos hechos"
-                detalle={`puntualidad ${formatPunctuality(profile.punctuality_rate)}`}
+                detalle={punctualityDetail(profile)}
                 conHistoria={hasHistory}
                 vacio={
                   <p className="text-fila font-semibold text-ink-soft">
