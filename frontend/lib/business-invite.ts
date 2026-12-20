@@ -38,3 +38,21 @@ export function shareBusinessInvite(): void {
   const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
   window.open(waUrl, "_blank", "noopener,noreferrer");
 }
+
+/** Link público de la encuesta para locales (`/encuesta`), con `ref=whatsapp`
+ * para saber de dónde llegó cada respuesta. */
+export const ENCUESTA_URL = `${SITE_URL}/encuesta?ref=whatsapp`;
+
+/** Mensaje corto para invitar a un dueño o encargado a contestar la encuesta. */
+export function buildEncuestaText(): string {
+  return (
+    "Hola! Soy de Oído, una app para cubrir turnos en gastronomía. " +
+    "¿Me ayudás con una encuesta de 2 minutos sobre cómo armás el equipo en tu local? " +
+    `Es acá: ${ENCUESTA_URL}`
+  );
+}
+
+/** Link de WhatsApp con el mensaje de la encuesta ya escrito. */
+export function encuestaWhatsAppHref(): string {
+  return `https://wa.me/?text=${encodeURIComponent(buildEncuestaText())}`;
+}

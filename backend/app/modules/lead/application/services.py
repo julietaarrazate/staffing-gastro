@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 from datetime import datetime
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from app.modules.lead.domain.entities import ImportResult, Lead, PlaceSnapshot
 from app.modules.lead.domain.exceptions import (
@@ -18,7 +18,7 @@ from app.modules.lead.domain.repositories import (
     PlaceSource,
 )
 from app.modules.lead.domain.snapshots import next_refresh
-from app.modules.lead.domain.value_objects import BARRIOS_CABA, LeadStatus
+from app.modules.lead.domain.value_objects import BARRIOS_CABA, LeadKind, LeadStatus
 
 
 class LeadService:
@@ -72,6 +72,41 @@ class LeadService:
             updated=updated,
             fetched_at=snapshot.fetched_at,
         )
+
+    async def add_manual(
+        self,
+        *,
+        name: str,
+        kind: LeadKind = LeadKind.RESTAURANTE,
+        barrio: str = "",
+        address: str | None = None,
+        phone: str | None = None,
+        email: str | None = None,
+        website: str | None = None,
+        instagram: str | None = None,
+        notes: str = "",
+    ) -> Lead:
+        """Suma a la lista un comercio que la admin cargó a mano.
+
+        No viene de OpenStreetMap: lleva una referencia propia `manual/<id>`
+        (única, para no chocar con las de OSM) y sin coordenadas (0, 0).
+        """
+        lead = Lead(
+            osm_ref=f"manual/{uuid4().hex[:16]}",
+            name=name,
+            kind=kind,
+            barrio=barrio,
+            latitude=0.0,
+            longitude=0.0,
+            address=address,
+            phone=phone,
+            email=email,
+            website=website,
+            instagram=instagram,
+            notes=notes,
+        )
+        await self._leads.save_many([lead])
+        return lead
 
     async def snapshot_dates(self) -> dict[str, datetime]:
         """De cuándo es la copia de OSM de cada barrio que tiene una."""

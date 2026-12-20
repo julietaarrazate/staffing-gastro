@@ -59,7 +59,7 @@ export default function ComerciosImprimir({
       data-testid="comercios-imprimir"
       className="hidden text-[10.5pt] leading-snug text-ink print:block"
     >
-      <h1 className="text-[16pt] font-bold text-ink">Comercios a captar · {barrio}</h1>
+      <h1 className="text-[16pt] font-bold text-ink">Comercios a captar{barrio ? ` · ${barrio}` : ""}</h1>
       <p className="mt-1 text-[10pt] text-ink-soft">
         {filtro} · {plural(leads.length, "comercio", "comercios")} · impreso el {hoy}
       </p>

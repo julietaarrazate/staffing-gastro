@@ -118,7 +118,12 @@ test("cargar un vencimiento manda los datos y vuelve a leer la lista", async ({ 
   await expect(page.getByText("Todavía no hay vencimientos")).toBeVisible();
   await page.getByRole("button", { name: "Cargar vencimiento" }).click();
   const dialogo = page.getByRole("dialog", { name: "Cargar vencimiento" });
-  await dialogo.getByLabel("Servicio").fill("NIC Argentina");
+  // Se elige de la lista del catálogo; «Otro» deja escribir uno que no esté.
+  await expect(dialogo.getByLabel("Servicio").locator("option")).toHaveText([
+    "Elegí un servicio", "Neon", "Resend", "Gemini", "Cloudinary", "Cloudflare", "Render", "Otro",
+  ]);
+  await dialogo.getByLabel("Servicio").selectOption("Otro");
+  await dialogo.getByLabel("¿Cuál?").fill("NIC Argentina");
   await dialogo.getByLabel("Qué vence").fill("Dominio oido.com.ar");
   await dialogo.getByLabel("Fecha de vencimiento").fill("2027-07-07");
   if (process.env.CAPTURAS) {
@@ -128,6 +133,25 @@ test("cargar un vencimiento manda los datos y vuelve a leer la lista", async ({ 
   await dialogo.getByRole("button", { name: "Guardar" }).click();
   await expect(dialogo).toHaveCount(0);
   expect(enviado).toEqual({ servicio: "NIC Argentina", concepto: "Dominio oido.com.ar", vence: "2027-07-07", nota: null });
+});
+
+test("cargar un vencimiento de un servicio de la lista no pide escribirlo", async ({ page }) => {
+  await panel(page, []);
+  let enviado: unknown = null;
+  await page.route("**/api/v1/admin/servicios/vencimientos", async (r) => {
+    enviado = r.request().postDataJSON();
+    await r.fulfill(json(vencimiento("v9", "Plan Neon", 200, "verde"), 201));
+  });
+  await page.goto("/admin/servicios");
+  await page.getByRole("button", { name: "Cargar vencimiento" }).click();
+  const dialogo = page.getByRole("dialog", { name: "Cargar vencimiento" });
+  await dialogo.getByLabel("Servicio").selectOption("Neon");
+  await expect(dialogo.getByLabel("¿Cuál?")).toHaveCount(0);
+  await dialogo.getByLabel("Qué vence").fill("Plan Neon");
+  await dialogo.getByLabel("Fecha de vencimiento").fill("2027-07-07");
+  await dialogo.getByRole("button", { name: "Guardar" }).click();
+  await expect(dialogo).toHaveCount(0);
+  expect(enviado).toEqual({ servicio: "Neon", concepto: "Plan Neon", vence: "2027-07-07", nota: null });
 });
 
 test("editar trae los datos cargados y borrar pide confirmar", async ({ page }) => {
@@ -140,6 +164,9 @@ test("editar trae los datos cargados y borrar pide confirmar", async ({ page }) 
   await page.goto("/admin/servicios");
   await page.getByRole("button", { name: "Editar Dominio oido.com.ar" }).click();
   const dialogo = page.getByRole("dialog", { name: "Editar vencimiento" });
+  // «NIC Argentina» no está en el catálogo: entra como «Otro», con el nombre escrito.
+  await expect(dialogo.getByLabel("Servicio")).toHaveValue("__otro");
+  await expect(dialogo.getByLabel("¿Cuál?")).toHaveValue("NIC Argentina");
   await expect(dialogo.getByLabel("Qué vence")).toHaveValue("Dominio oido.com.ar");
   await expect(dialogo.getByLabel("Fecha de vencimiento")).toHaveValue("2027-01-18");
   await expect(dialogo.getByLabel("Nota (opcional)")).toHaveValue("Se renueva con la clave fiscal");
@@ -158,10 +185,11 @@ test("si guardar falla, el error queda en el diálogo y no se pierde lo escrito"
   await page.goto("/admin/servicios");
   await page.getByRole("button", { name: "Cargar vencimiento" }).click();
   const dialogo = page.getByRole("dialog", { name: "Cargar vencimiento" });
-  await dialogo.getByLabel("Servicio").fill("NIC");
+  await dialogo.getByLabel("Servicio").selectOption("Otro");
+  await dialogo.getByLabel("¿Cuál?").fill("NIC");
   await dialogo.getByLabel("Qué vence").fill("Dominio");
   await dialogo.getByLabel("Fecha de vencimiento").fill("2027-07-07");
   await dialogo.getByRole("button", { name: "Guardar" }).click();
   await expect(dialogo.getByText("Ya hay muchos vencimientos cargados")).toBeVisible();
-  await expect(dialogo.getByLabel("Servicio")).toHaveValue("NIC");
+  await expect(dialogo.getByLabel("¿Cuál?")).toHaveValue("NIC");
 });

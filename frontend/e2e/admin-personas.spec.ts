@@ -163,7 +163,7 @@ test("la ficha dice la identidad aparte del email y lleva a revisarla", async ({
   // El botón del email dice que es del email.
   await expect(page.getByRole("button", { name: "Confirmar email" })).toBeVisible();
   await page.getByRole("button", { name: "Revisar identidad" }).click();
-  await expect(page).toHaveURL("/admin/verificacion");
+  await expect(page).toHaveURL("/admin/verificacion?persona=u-ana");
 });
 
 test("con la identidad verificada, la ficha lo muestra", async ({ page }) => {

@@ -5,6 +5,7 @@ import {
   mapsHref,
   osmHref,
   priorityLabel,
+  splitInstagramOWeb,
   snapshotLabel,
   websiteHref,
 } from "./leads";
@@ -84,5 +85,23 @@ describe("snapshotLabel", () => {
     expect(snapshotLabel(undefined)).toBe(
       "Todavía no tenemos comercios de este barrio."
     );
+  });
+});
+
+describe("splitInstagramOWeb", () => {
+  it("separa Instagram de la web", () => {
+    expect(splitInstagramOWeb("@lodemarta")).toEqual({ instagram: "@lodemarta", website: "" });
+    expect(splitInstagramOWeb("lodemarta")).toEqual({ instagram: "lodemarta", website: "" });
+    expect(splitInstagramOWeb("https://instagram.com/lodemarta")).toEqual({ instagram: "https://instagram.com/lodemarta", website: "" });
+    expect(splitInstagramOWeb("lodemarta.com.ar")).toEqual({ instagram: "", website: "lodemarta.com.ar" });
+    expect(splitInstagramOWeb("  ")).toEqual({ instagram: "", website: "" });
+  });
+});
+
+describe("mapsHref de un comercio cargado a mano", () => {
+  it("busca por nombre y zona cuando no hay coordenadas", () => {
+    const url = mapsHref({ name: "Lo de Marta", latitude: 0, longitude: 0, barrio: "Palermo", address: null });
+    expect(decodeURIComponent(url)).toContain("Lo de Marta Palermo Buenos Aires");
+    expect(url).not.toContain("0%2C0");
   });
 });

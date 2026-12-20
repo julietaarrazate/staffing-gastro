@@ -101,6 +101,10 @@ test("el panel de admin muestra las cuentas de prueba con acceso directo", async
   await expect(page.getByText("Mis cuentas de prueba")).toBeVisible();
   await expect(page.getByRole("button", { name: "Ver como trabajador" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Ver como comercio" })).toBeVisible();
+  // Explica que son de muestra y lleva a elegir una persona real (ADM-10).
+  await expect(page.getByText("Son cuentas de muestra, vacías")).toBeVisible();
+  if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/herramientas.png`, fullPage: true });
+  await expect(page.getByRole("link", { name: "Personas", exact: true }).last()).toHaveAttribute("href", "/admin/personas");
 });
 
 test("\"Ver como trabajador\" (cuenta de prueba) impersona y saca del panel de admin", async ({

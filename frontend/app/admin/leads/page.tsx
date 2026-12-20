@@ -1,29 +1,29 @@
 "use client";
 
 // Comercios a captar para la beta (pedido de Julieta, 2026-10-20; ADR-0019).
-// La lista sale de OpenStreetMap por barrio, no de scrapear Google Maps; cada
-// comercio lleva su estado y notas de seguimiento. Sólo admin. Desde el
-// ADR-0029 se importa de una copia semanal por barrio que baja el backend.
+// Cada comercio lleva su estado y notas de seguimiento. Sólo admin. Desde el
+// 2026-12-20 la lista se arma a mano («Agregar comercio a mano»): el botón
+// «Traer comercios del barrio» (copia de OpenStreetMap, ADR-0029) se sacó
+// porque el refresco estaba apagado y siempre daba 409. El endpoint queda.
 
 import { useCallback, useEffect, useState } from "react";
-import { ApiError, api } from "@/lib/api";
+import { api } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
 import { AdminHeading } from "@/components/admin/AdminStats";
 import EncuestaPanel from "@/components/admin/EncuestaPanel";
 import ComerciosImprimir from "@/components/admin/ComerciosImprimir";
-import type { Lead, LeadImportResult, LeadStatus, LeadSummary } from "@/lib/types";
+import type { Lead, LeadKind, LeadStatus, LeadSummary } from "@/lib/types";
 import {
   LEAD_KIND_LABELS,
   LEAD_STATUSES,
   LEAD_STATUS_LABELS,
-  SNAPSHOT_PENDING_CODE,
   instagramHref,
   leadsToCsv,
   mapsHref,
   osmHref,
   priorityLabel,
-  snapshotLabel,
+  splitInstagramOWeb,
   websiteHref,
 } from "@/lib/leads";
 import {
@@ -33,15 +33,15 @@ import {
   EmptyState,
   ErrorBanner,
   SegmentedControl,
+  TextField,
   useToast,
 } from "@/components/ui";
 import {
   BuildingIcon,
   DownloadIcon,
-  MapPinIcon,
+  PlusIcon,
   PrinterIcon,
 } from "@/components/icons";
-import { plural } from "@/lib/format";
 import { downloadCsv } from "@/lib/csv";
 import { AdminCola } from "@/components/admin/PantallaAdmin";
 import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
@@ -80,7 +80,7 @@ export default function AdminLeadsPage() {
           title={seccion === "comercios" ? "Comercios a captar" : "Encuesta para locales"}
           subtitle={
             seccion === "comercios"
-              ? "Bares, restaurantes y cafés del barrio, para salir a sumarlos a la beta."
+              ? "Bares, restaurantes y cafés que querés sumar a la beta: cargalos y seguí cada contacto."
               : "Cómo usan personal eventual los locales y quiénes quieren la beta."
           }
         />
@@ -96,13 +96,11 @@ function ComerciosACaptar() {
   const { user, token } = useAuth();
   const toast = useToast();
 
-  const [barrios, setBarrios] = useState<string[]>([]);
-  const [barrio, setBarrio] = useState("Palermo");
   const [filter, setFilter] = useState<Filter>("todos");
   const [leads, setLeads] = useState<Lead[]>([]);
   const [summary, setSummary] = useState<LeadSummary | null>(null);
   const [listLoading, setListLoading] = useState(true);
-  const [importing, setImporting] = useState(false);
+  const [agregando, setAgregando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const isAdmin = user?.role === "admin";
@@ -110,11 +108,11 @@ function ComerciosACaptar() {
   const load = useCallback(() => {
     if (!token || !isAdmin) return;
     setListLoading(true);
-    const query = new URLSearchParams({ barrio });
+    const query = new URLSearchParams();
     if (filter !== "todos") query.set("status", filter);
     Promise.all([
       api.get<Lead[]>(`/admin/leads?${query}`, token),
-      api.get<LeadSummary>(`/admin/leads/summary?barrio=${encodeURIComponent(barrio)}`, token),
+      api.get<LeadSummary>("/admin/leads/summary", token),
     ])
       .then(([list, counts]) => {
         setLeads(list);
@@ -123,39 +121,24 @@ function ComerciosACaptar() {
       })
       .catch((err) => setError(getErrorMessage(err, "No se pudo cargar la lista")))
       .finally(() => setListLoading(false));
-  }, [token, isAdmin, barrio, filter]);
-
-  useEffect(() => {
-    if (!token || !isAdmin) return;
-    api
-      .get<string[]>("/admin/leads/barrios", token)
-      .then(setBarrios)
-      .catch(() => setBarrios(["Palermo"]));
-  }, [token, isAdmin]);
+  }, [token, isAdmin, filter]);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  const importBarrio = async () => {
-    if (!token) return;
-    setImporting(true);
+  const crearLead = async (body: NuevoLead): Promise<boolean> => {
+    if (!token) return false;
     try {
-      // Lee la copia del barrio que haya en la base (ADR-0029): no consulta nada afuera.
-      const result = await api.post<LeadImportResult>("/admin/leads/import", { barrio }, token);
-      toast(
-        result.found === 0
-          ? `No hay comercios cargados para ${result.barrio}`
-          : `${plural(result.found, "comercio", "comercios")}: ${plural(result.created, "nuevo", "nuevos")}, ${plural(result.updated, "actualizado", "actualizados")}`,
-        result.found === 0 ? "info" : "success"
-      );
+      const { instagram, website } = splitInstagramOWeb(body.instagram);
+      await api.post<Lead>("/admin/leads", { ...body, instagram, website }, token);
+      toast(`Sumaste «${body.name}» a la lista`, "success");
+      setAgregando(false);
       load();
+      return true;
     } catch (err) {
-      // Sin copia no es un error: se avisa que todavía no hay comercios.
-      const pending = err instanceof ApiError && err.code === SNAPSHOT_PENDING_CODE;
-      toast(getErrorMessage(err, "No se pudo importar el barrio"), pending ? "info" : "error");
-    } finally {
-      setImporting(false);
+      toast(getErrorMessage(err, "No se pudo agregar el comercio"), "error");
+      return false;
     }
   };
 
@@ -170,7 +153,7 @@ function ComerciosACaptar() {
       );
       if (body.status) {
         api
-          .get<LeadSummary>(`/admin/leads/summary?barrio=${encodeURIComponent(barrio)}`, token)
+          .get<LeadSummary>("/admin/leads/summary", token)
           .then(setSummary)
           .catch(() => undefined);
       }
@@ -180,29 +163,16 @@ function ComerciosACaptar() {
   };
 
   const exportCsv = () =>
-    downloadCsv(leadsToCsv(leads), `comercios-${barrio.toLowerCase().replace(/\s+/g, "-")}.csv`);
+    downloadCsv(leadsToCsv(leads), "comercios-a-captar.csv");
 
   const compu = useEsCompu();
-  const barrioSelect = (
-    <select
-      aria-label="Barrio"
-      value={barrio}
-      onChange={(e) => setBarrio(e.target.value)}
-      className={SELECT_CLASS}
-    >
-      {(barrios.length > 0 ? barrios : ["Palermo"]).map((b) => (
-        <option key={b} value={b}>
-          {b}
-        </option>
-      ))}
-    </select>
-  );
   const botones = (
     <>
-      <Button size="sm" onClick={importBarrio} disabled={importing}>
-        <MapPinIcon size={16} />
-        {importing ? "Buscando comercios…" : "Traer comercios del barrio"}
-      </Button>
+      {!agregando && (
+        <Button size="sm" onClick={() => setAgregando(true)}>
+          <PlusIcon size={16} /> Agregar comercio a mano
+        </Button>
+      )}
       <Button size="sm" variant="surface" onClick={exportCsv} disabled={leads.length === 0}>
         <DownloadIcon size={16} /> CSV
       </Button>
@@ -210,11 +180,6 @@ function ComerciosACaptar() {
         <PrinterIcon size={16} /> Imprimir
       </Button>
     </>
-  );
-  const estadoCopia = summary && (
-    <p className={compu ? "admin-leads-copia" : "mt-2 text-sm text-ink-soft"} role="status">
-      {snapshotLabel(summary.snapshots?.[barrio])}
-    </p>
   );
   const chips = summary && summary.total > 0 && (
     <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Filtrar por estado">
@@ -229,20 +194,23 @@ function ComerciosACaptar() {
       ))}
     </div>
   );
+  const formulario = agregando && (
+    <FormularioLead onGuardar={crearLead} onCancelar={() => setAgregando(false)} />
+  );
   const vacio = (
     <EmptyState
       icon={<BuildingIcon size={28} />}
-      title={filter === "todos" ? `Todavía no hay comercios de ${barrio}` : "Ninguno en este estado"}
+      title={filter === "todos" ? "Todavía no cargaste comercios" : "Ninguno en este estado"}
       subtitle={
         filter === "todos"
-          ? "Todavía no hay comercios cargados. La carga está en pausa."
+          ? "Tocá «Agregar comercio a mano» y cargá el primero: nombre, barrio y un teléfono o Instagram alcanzan. Después le vas marcando el estado y las notas."
           : "Probá con otro estado o con \"Todos\"."
       }
     />
   );
   const credito = (
     <>
-      Datos de comercios ©{" "}
+      Los comercios que vienen de OpenStreetMap: datos ©{" "}
       <a
         href="https://www.openstreetmap.org/copyright"
         target="_blank"
@@ -257,26 +225,24 @@ function ComerciosACaptar() {
   const imprimir = (
     <ComerciosImprimir
       leads={leads}
-      barrio={barrio}
+      barrio=""
       filtro={filter === "todos" ? "Todos" : LEAD_STATUS_LABELS[filter]}
     />
   );
 
   if (compu) {
-    // Una tarjeta de herramientas (el barrio, el único ámbar, CSV, Imprimir y la
-    // fecha de la copia) con los filtros por estado debajo, y los comercios en la
+    // Una tarjeta de herramientas (Agregar a mano, el único tomate, CSV e Imprimir) con los filtros por estado debajo, y los comercios en la
     // grilla de 3.
     return (
       <>
         <div className="admin-grilla admin-grilla-alta print:hidden">
           <TarjetaAdmin className="admin-c12">
             <div className="admin-leads-barra">
-              {barrioSelect}
               {botones}
-              {estadoCopia}
             </div>
             {chips}
           </TarjetaAdmin>
+          {formulario && <div className="admin-c12">{formulario}</div>}
           {error && (
             <div className="admin-c12">
               <ErrorBanner message={error} onRetry={load} />
@@ -308,10 +274,9 @@ function ComerciosACaptar() {
           de `ComerciosImprimir`, la misma que está en pantalla. */}
       <div className="print:hidden">
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          {barrioSelect}
           {botones}
         </div>
-        {estadoCopia}
+        {formulario && <div className="mt-4">{formulario}</div>}
 
         {chips}
 
@@ -387,6 +352,7 @@ function LeadCard({
           <p className="truncate font-semibold text-ink">{lead.name}</p>
           <p className="mt-0.5 text-sm text-ink-soft">
             {LEAD_KIND_LABELS[lead.kind]}
+            {lead.barrio ? ` · ${lead.barrio}` : ""}
             {lead.address ? ` · ${lead.address}` : ""}
           </p>
         </div>
@@ -419,9 +385,11 @@ function LeadCard({
         <a href={mapsHref(lead)} target="_blank" rel="noopener noreferrer" className="font-medium text-ink-soft underline">
           Ver en Maps
         </a>
-        <a href={osmHref(lead.osm_ref)} target="_blank" rel="noopener noreferrer" className="font-medium text-ink-soft underline">
-          OSM
-        </a>
+        {!lead.osm_ref.startsWith("manual/") && (
+          <a href={osmHref(lead.osm_ref)} target="_blank" rel="noopener noreferrer" className="font-medium text-ink-soft underline">
+            OSM
+          </a>
+        )}
       </div>
 
       <div className="mt-3 flex items-center gap-2">
@@ -451,5 +419,93 @@ function LeadCard({
         className="campo mt-2 w-full resize-y px-3 py-2 text-sm text-ink"
       />
     </li>
+  );
+}
+
+type NuevoLead = {
+  name: string;
+  kind: LeadKind;
+  barrio: string;
+  phone: string;
+  email: string;
+  instagram: string;
+  website: string;
+  notes: string;
+};
+
+/** Alta a mano de un comercio: sólo el nombre es obligatorio. */
+function FormularioLead({
+  onGuardar,
+  onCancelar,
+}: {
+  onGuardar: (body: NuevoLead) => Promise<boolean>;
+  onCancelar: () => void;
+}) {
+  const [v, setV] = useState<NuevoLead>({
+    name: "",
+    kind: "restaurante",
+    barrio: "",
+    phone: "",
+    email: "",
+    instagram: "",
+    website: "",
+    notes: "",
+  });
+  const [guardando, setGuardando] = useState(false);
+  const set = (k: keyof NuevoLead) => (value: string) => setV((c) => ({ ...c, [k]: value }));
+  const vacio = v.name.trim() === "";
+
+  return (
+    <form
+      aria-label="Agregar comercio a mano"
+      className="tarjeta-suave min-w-0 p-4"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (vacio) return;
+        setGuardando(true);
+        await onGuardar(v);
+        setGuardando(false);
+      }}
+    >
+      <p className="font-semibold text-ink">Agregar comercio a mano</p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <TextField label="Nombre del local" name="name" value={v.name} onChange={set("name")} required maxLength={200} />
+        <label className="block text-sm font-medium text-ink">
+          Rubro
+          <select
+            value={v.kind}
+            onChange={(e) => set("kind")(e.target.value)}
+            className={`${SELECT_CLASS} mt-1 w-full`}
+          >
+            {(Object.keys(LEAD_KIND_LABELS) as LeadKind[]).map((k) => (
+              <option key={k} value={k}>
+                {LEAD_KIND_LABELS[k]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <TextField label="Barrio (opcional)" name="barrio" value={v.barrio} onChange={set("barrio")} maxLength={60} />
+        <TextField label="Teléfono (opcional)" name="phone" type="tel" inputMode="tel" value={v.phone} onChange={set("phone")} maxLength={60} />
+        <TextField label="Email (opcional)" name="email" type="email" inputMode="email" value={v.email} onChange={set("email")} maxLength={200} />
+        <TextField label="Instagram o web (opcional)" name="instagram" value={v.instagram} onChange={set("instagram")} maxLength={300} />
+      </div>
+      <textarea
+        aria-label="Notas"
+        value={v.notes}
+        maxLength={2000}
+        rows={2}
+        placeholder="Notas: cómo lo conociste, con quién hablar…"
+        onChange={(e) => set("notes")(e.target.value)}
+        className="campo mt-3 w-full resize-y px-3 py-2 text-sm text-ink"
+      />
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button type="submit" size="sm" disabled={vacio || guardando}>
+          {guardando ? "Guardando…" : "Guardar comercio"}
+        </Button>
+        <Button type="button" size="sm" variant="surface" onClick={onCancelar}>
+          Cancelar
+        </Button>
+      </div>
+    </form>
   );
 }
