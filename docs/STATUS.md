@@ -248,6 +248,12 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
      abono, precios nuevos, cobrar a 35 días en Mercado Pago). Julieta lo valida con fundadores y
      con su contador; hasta su «sí» no se toca el código de planes. Lo fiscal (inscribirse antes
      del 28/2) está en la misma pestaña.
+     **2026-12-20:** Julieta fijó los precios de los tres planes para el día que se empiece a
+     cobrar; los números van en esa misma pestaña, no acá. Hasta entonces la app sigue mostrando
+     los de hoy. Al cambiarlos: un solo lugar del servidor
+     (`backend/app/modules/subscription/domain/plans.py`) del que lea la landing (hoy repetidos en
+     `components/landing/planes.ts` y `components/landing/story/Carta.tsx`, y el «Desde $…» en
+     `ActoNoche.tsx` y `BandaOido.tsx`), y un ADR corto.
   5. ~~Ícono nuevo, «el pinche real»~~: superado el 2026-11-29, cuando Julieta eligió otro ícono
      (la palabra «oído» geométrica sobre el cielo; [historial](./historial/2026-11-29-isotipo-oido-geometrico.md)).
      La propuesta queda de archivo en
