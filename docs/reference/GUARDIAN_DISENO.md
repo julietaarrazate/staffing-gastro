@@ -29,9 +29,11 @@ para que ningún PR vuelva a meter los errores que encontró la recorrida previa
    de «Publicar turno», arriba en el celular y a la izquierda en la compu), con `aria-describedby`.
    Única excepción: un motivo `.sr-only` junto a un campo vacío del mismo `form` (o del bloque
    `[data-campo-y-enviar]`) cuyo placeholder se ve: el «Enviar» del chat, de soporte y del asistente.
+   **Sólo mira `button.boton-relieve`:** un botón principal hecho a mano sin esa clase, o un enlace
+   con aspecto de botón, no entra en la regla.
 6. **Ningún estado vacío mudo.** Todo `[data-estado-vacio]` (lo pone `ui/EmptyState`) trae un botón
    o, además del título, el «qué hacer». El tipo de `EmptyState` ya lo exige al compilar; esto cubre
-   un `queHacer` vacío.
+   un `queHacer` vacío. **Sólo mira `[data-estado-vacio]`:** un vacío escrito a mano, sin `EmptyState`, no lo ve.
 
 Antes de medir, cada fila espera su `espera` (texto propio de la pantalla ya cargada, no del
 esqueleto) y a que terminen las animaciones finitas; no hay esperas por tiempo. En las pantallas que cargan datos, la `espera` es un texto que viene de los mocks (un nombre, un mensaje, un ticket), para que no pase con la API vacía o en error. Una fila con

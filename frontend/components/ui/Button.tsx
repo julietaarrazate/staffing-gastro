@@ -110,6 +110,9 @@ export default function Button({
   const conMotivo = motivoApagado !== undefined;
   const mostrarMotivo = conMotivo && disabled && !loading && motivoApagado !== null && motivoApagado !== "";
   const describe = [mostrarMotivo ? idMotivo : null, describedBy].filter(Boolean).join(" ") || undefined;
+  // Con motivo, las clases de ubicación de `className` pasan al envoltorio (ver abajo).
+  const { ubicacion, resto } = conMotivo ? separarUbicacion(className) : { ubicacion: "", resto: className };
+  const anchoTotal = fullWidth || ubicacion.split(" ").includes("w-full");
   const boton = (
     <motion.button
       type={type}
@@ -131,8 +134,8 @@ export default function Button({
         "boton inline-flex items-center justify-center rounded-[var(--radius-relieve)] font-semibold transition-[filter,background-color] outline-none disabled:opacity-50 disabled:pointer-events-none",
         VARIANTS[variant],
         SIZES[size],
-        fullWidth && "w-full",
-        className
+        (fullWidth || (conMotivo && anchoTotal)) && "w-full",
+        resto
       )}
     >
       {loading ? (
@@ -156,8 +159,12 @@ export default function Button({
   if (!conMotivo) return boton;
   // Con motivo, el botón va siempre dentro del mismo envoltorio (aunque esté
   // habilitado): así no se vuelve a montar ni pierde el foco al habilitarse.
+  // Las clases de ubicación que llegan en `className` (márgenes, ancho,
+  // `flex-1`, `self-*`) son del envoltorio, que es lo que ocupa el lugar; si
+  // ocupa todo el ancho es `flex` (no `inline-flex`, que deja el hueco de la
+  // línea de base) y el botón lo llena.
   return (
-    <span className={cn("inline-flex flex-col gap-1.5", fullWidth && "flex w-full")}>
+    <span className={cn(anchoTotal ? "flex w-full" : "inline-flex", "flex-col gap-1.5", ubicacion)}>
       {boton}
       {mostrarMotivo && (
         <span id={idMotivo} data-motivo-apagado="" className="text-center text-sm text-ink-soft">
@@ -166,4 +173,14 @@ export default function Button({
       )}
     </span>
   );
+}
+
+/** Las clases de ubicación (van al envoltorio del motivo) separadas del resto. */
+const UBICACION = /^(?:-?m[trblxy]?-\S+|w-full|flex-1|flex-none|shrink-0|grow|self-\S+|justify-self-\S+|ml-auto|mr-auto|mx-auto|col-span-\S+|order-\S+)$/;
+function separarUbicacion(className?: string) {
+  const clases = (className ?? "").split(/\s+/).filter(Boolean);
+  return {
+    ubicacion: clases.filter((c) => UBICACION.test(c)).join(" "),
+    resto: clases.filter((c) => !UBICACION.test(c)).join(" ") || undefined,
+  };
 }

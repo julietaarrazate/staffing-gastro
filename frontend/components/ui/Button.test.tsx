@@ -57,4 +57,23 @@ describe("Button · motivo del botón apagado", () => {
     );
     expect(screen.getByRole("button")).toHaveAccessibleDescription("Completá lo que falta para publicar.");
   });
+
+  it("con motivo, márgenes y ancho de `className` van al envoltorio (que es flex, no inline)", () => {
+    render(
+      <Button disabled className="mt-3 w-full boton-compu" motivoApagado="Subí la selfie para enviar.">
+        Enviar a revisión
+      </Button>
+    );
+    const boton = screen.getByRole("button", { name: "Enviar a revisión" });
+    const envoltorio = boton.parentElement!;
+    expect(envoltorio).toHaveClass("flex", "w-full", "mt-3");
+    expect(envoltorio).not.toHaveClass("inline-flex");
+    expect(boton).toHaveClass("w-full", "boton-compu");
+    expect(boton).not.toHaveClass("mt-3");
+  });
+
+  it("sin motivo, `className` queda entero en el botón", () => {
+    render(<Button className="mt-3 w-full">Enviar</Button>);
+    expect(screen.getByRole("button")).toHaveClass("mt-3", "w-full");
+  });
 });
