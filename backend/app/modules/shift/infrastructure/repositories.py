@@ -1327,8 +1327,14 @@ class SqlAlchemyInvitacionRepository(InvitacionRepository):
         )
         return list(result.scalars().all())
 
-    async def cerrar_ronda(self, shift_id: UUID, cuando: datetime) -> None:
+    async def bloquear_turno(self, shift_id: UUID) -> None:
+        # En SQLite no emite nada (la base escribe de a uno).
         await self._session.execute(
+            select(ShiftModel.id).where(ShiftModel.id == shift_id).with_for_update()
+        )
+
+    async def cerrar_ronda(self, shift_id: UUID, cuando: datetime) -> bool:
+        result = await self._session.execute(
             update(ShiftInvitationModel)
             .where(
                 ShiftInvitationModel.shift_id == shift_id,
@@ -1338,3 +1344,4 @@ class SqlAlchemyInvitacionRepository(InvitacionRepository):
             .execution_options(synchronize_session=False)
         )
         await self._session.commit()
+        return (result.rowcount or 0) > 0

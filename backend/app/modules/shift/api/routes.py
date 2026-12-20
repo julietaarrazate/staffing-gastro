@@ -662,10 +662,10 @@ async def invite_worker(
             f"Ya hay {MAX_INVITACIONES_VIGENTES_POR_TURNO} invitaciones esperando respuesta "
             "para este turno. Cuando alguien diga que no o venza una, podés invitar a otra persona."
         ) from exc
-    except (AssigneeUnavailableError, PersonaNoInvitableError) as exc:
+    except (AssigneeUnavailableError, PersonaNoInvitableError, AssigneeBusyError) as exc:
+        # Mismo texto para todos los casos: invitar no debe dejar sondear la
+        # agenda ni los ajustes de alguien que nunca se postuló.
         raise _conflict("Esta persona no puede recibir invitaciones ahora. Elegí a otra.") from exc
-    except AssigneeBusyError as exc:
-        raise _conflict("Esta persona ya tomó otro turno en ese horario. Elegí a otra.") from exc
     except AssigneeNotVerifiedError as exc:
         raise _conflict(
             "Esta persona todavía no verificó su identidad. "

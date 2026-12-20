@@ -108,6 +108,11 @@ class InvitacionesMixin:
         if not esta_vigente_para_el_turno(shift, ahora):
             raise TurnoNoInvitableError(str(shift_id))
         profile = await self._persona_que_puede_tomar(worker_profile_id)
+        # Locks hasta el commit de `repo.add`, en el mismo orden que aceptar
+        # (agenda de la persona, después el turno): los topes de 10 por turno
+        # y 5 por día quedan exactos aunque dos invitaciones lleguen juntas.
+        await self._workers.lock_agenda(worker_profile_id)
+        await repo.bloquear_turno(shift_id)
         if await repo.get_by_shift_and_worker(shift_id, worker_profile_id) is not None:
             raise InvitacionDuplicadaError(str(shift_id))
         # «Recibo turnos» apagado, o ya recibió las del día (día argentino).
@@ -223,7 +228,9 @@ class InvitacionesMixin:
             await repo.cerrar_ronda(shift_id, ahora)
             return None
         if ronda_sin_respuesta(invitaciones, ahora):
-            await repo.cerrar_ronda(shift_id, ahora)
+            if not await repo.cerrar_ronda(shift_id, ahora):
+                # Otro (el scheduler o un «No puedo» simultáneo) ya la cerró y avisó.
+                return None
             await self._notify_company(
                 shift.company_id,
                 NotificationType.SHIFT_INVITATIONS_UNANSWERED,

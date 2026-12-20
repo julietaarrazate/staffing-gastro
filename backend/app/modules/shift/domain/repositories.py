@@ -599,6 +599,12 @@ class InvitacionRepository(ABC):
         cerró: los que el scheduler mira para avisar «nadie contestó»."""
 
     @abstractmethod
-    async def cerrar_ronda(self, shift_id: UUID, cuando: datetime) -> None:
+    async def bloquear_turno(self, shift_id: UUID) -> None:
+        """Toma el lock de la fila del turno hasta el próximo commit, para
+        que dos invitaciones simultáneas no pasen juntas el tope."""
+
+    @abstractmethod
+    async def cerrar_ronda(self, shift_id: UUID, cuando: datetime) -> bool:
         """Marca cerrada la ronda abierta de todas las invitaciones del
-        turno (el aviso al comercio sale una sola vez por ronda)."""
+        turno (el aviso al comercio sale una sola vez por ronda). Devuelve
+        si cerró algo: sólo quien la cerró avisa."""

@@ -280,6 +280,27 @@ async def test_cada_persona_recibe_como_mucho_cinco_invitaciones_por_dia(client:
     assert resp.json()["detail"] == "Esta persona no puede recibir invitaciones ahora. Elegí a otra."
 
 
+async def test_invitar_no_revela_que_la_persona_tiene_otro_turno_a_esa_hora(
+    client: AsyncClient,
+):
+    """Invitar no sirve para sondear la agenda de alguien que nunca se postuló."""
+    persona, perfil = await _persona(client, "inv6b_w@staffya.com")
+    uno = await _comercio(client, "inv6b_bar1@staffya.com")
+    primero = await _turno(client, uno, en=timedelta(days=3))
+    invitacion = (await _invitar(client, uno, primero, perfil)).json()
+    aceptada = await client.post(
+        f"{API}/shifts/invitations/{invitacion['id']}/accept", headers=persona
+    )
+    assert aceptada.status_code == 200, aceptada.text
+    otro = await _comercio(client, "inv6b_bar2@staffya.com")
+    a_la_misma_hora = await _turno(client, otro, en=timedelta(days=3))
+
+    resp = await _invitar(client, otro, a_la_misma_hora, perfil)
+
+    assert resp.status_code == 409
+    assert resp.json()["detail"] == "Esta persona no puede recibir invitaciones ahora. Elegí a otra."
+
+
 async def test_no_se_invita_a_un_turno_que_ya_no_busca(client: AsyncClient):
     comercio = await _comercio(client, "inv7_bar@staffya.com")
     _h, perfil = await _persona(client, "inv7_w@staffya.com")

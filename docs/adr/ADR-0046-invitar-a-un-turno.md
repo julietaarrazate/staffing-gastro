@@ -43,9 +43,10 @@ No hay «Invitar a todos»: el comercio elige a quién.
   verificación obligatoria, a quien **verificó su identidad**.
 
 Si la persona no se puede invitar por «Recibo turnos» apagado, cuenta
-inactiva o el tope diario, la respuesta es **un 409 genérico** («Esta
-persona no puede recibir invitaciones ahora. Elegí a otra.») que no dice
-cuál de las tres: no se revela nada de la otra persona. La ficha sí muestra
+inactiva, el tope diario o porque ya tiene otro turno a esa hora, la
+respuesta es **un 409 genérico** («Esta persona no puede recibir
+invitaciones ahora. Elegí a otra.») que no dice cuál: no se revela nada de
+la otra persona, y su agenda no se puede sondear invitando a distintas horas. La ficha sí muestra
 «No está recibiendo turnos ahora» porque ese dato ya es público en ella.
 
 ### 4. Vence según la urgencia
@@ -114,6 +115,10 @@ PostHog: `invitacion_enviada` (cuántas esperando), `invitacion_aceptada` y
   (`shift_invitations_unanswered`).
 - La exportación de datos suma «invitaciones recibidas» y «invitaciones
   enviadas»; el borrado de cuenta las elimina.
-- El tope de 10 vigentes no se toma con lock: dos invitaciones simultáneas
-  del mismo comercio al mismo turno podrían dejar 11. Se aceptó: el costo
-  es una invitación de más y el tope diario sigue frenando el abuso.
+- Los topes son exactos: invitar toma el lock de la agenda de la persona y
+  el de la fila del turno (en ese orden, el mismo que aceptar) hasta guardar
+  la invitación, así dos invitaciones simultáneas no pasan juntas ni el tope
+  de 10 por turno ni el de 5 por día.
+- El aviso «Nadie aceptó tu invitación» lo manda sólo quien cerró la ronda
+  (el UPDATE devuelve si cambió algo), aunque el scheduler y un «No puedo»
+  lleguen a la vez.
