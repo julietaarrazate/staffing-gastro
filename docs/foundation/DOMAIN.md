@@ -56,6 +56,13 @@ campos, estados o transiciones. Se documenta la realidad y se marca cada caso.
     perfil público responde 404. No se elimina una cuenta admin, una
     suspendida, una compartida de prueba, ni una con turnos sin terminar
     (`shift/domain/baja.py`).
+  - Una cuenta **de prueba** (`is_test_account`, sólo la admin la pone o la
+    saca; trabajador o comercio) vive en un **arenero**: sólo se cruza con
+    otras de prueba (feed, búsquedas, avisos, postulación, invitación,
+    asignación; cruzarlo es 404) y queda fuera de los números del panel, del
+    uso del plan y de la reputación de las cuentas reales. La admin no está en
+    ningún arenero. Regla en `identity/domain/cuentas_de_prueba.py`
+    ([ADR-0049](../adr/ADR-0049-cuentas-de-prueba-y-su-arenero.md)).
 
 ## Worker — `WorkerProfile`
 

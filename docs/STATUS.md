@@ -28,7 +28,7 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- (nadie por ahora)
+- Julieta (Claude) · tanda 5, cuentas de prueba (ADR-0049) · PR por abrir
 
 
 ---
@@ -121,6 +121,19 @@ de prender el cobro (tablero de la beta).
 
 Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
 
+- 🔴 **Antes de abrir la beta: marcar en producción las cuentas de prueba** (ADR-0049, lo hace
+  la admin desde «Personas» → ficha → «Cuenta de prueba»; no se hizo desde el código). Ya
+  quedan marcadas solas, por la migración 0080, las dos de «Ver como» (`prueba.trabajador` y
+  `prueba.comercio`). Las que **parecen** de prueba y hay que revisar una por una antes de
+  marcar: las cuentas de trabajador y de comercio con las que Julieta y Abril probaron la app
+  (entre ellas la de trabajador de Abril, cuyo 0 % de puntualidad salió de turnos de prueba), y
+  los comercios inventados para publicar turnos de prueba (buscarlos en «Personas» por nombre y
+  en los turnos recientes de esas fichas). Las invitadas (`invitado.*`) no se marcan: son la
+  puerta «Explorar sin cuenta» y ya están fuera de las métricas. Ojo: lo que esos turnos ya
+  sumaron a la puntualidad, turnos completados o cancelaciones de una cuenta **real** no se
+  recalcula (las reseñas sí); si alguna cuenta real quedó con números de prueba, avisar para
+  corregirla a mano. Después de marcar, probar «Elegir» y «Voy» con «Marcar identidad
+  verificada» en el trabajador de prueba.
 - 🟡 **Para Julieta: dos avisos de GitGuardian para marcar como falso positivo** (incidentes
   43428416 y 43434015, «Generic High Entropy Secret» en
   `backend/tests/test_push_direccion_y_envio.py`). Eran direcciones de ejemplo inventadas en un

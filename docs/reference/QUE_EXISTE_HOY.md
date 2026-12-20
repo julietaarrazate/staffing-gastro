@@ -356,6 +356,21 @@ listados más abajo.
   fue ella. «Nuevo» mira navegador y sistema, no la versión ni la IP: otro
   equipo con el mismo navegador y sistema no avisa. Si el mail no sale, el
   ingreso sigue igual.
+- **Cuentas de prueba y su arenero** (2026-12-20, ADR-0049). La admin marca
+  o desmarca una cuenta de trabajador o de comercio como «de prueba» desde su
+  ficha en «Personas» (con confirmación; queda en el registro), y «Personas»
+  tiene el filtro «De prueba». Lo de prueba sólo se cruza con lo de prueba:
+  un trabajador de prueba ve y se postula sólo a turnos de comercios de
+  prueba (y uno real sólo a reales), los avisos de turno nuevo salen sólo al
+  mismo arenero, y Buscar, «Recomendados», invitar y asignar sólo encuentran
+  al propio arenero; cruzarlo da «no encontrado». La admin ve todo. Lo de
+  prueba queda fuera de las métricas y tableros del panel, del uso del plan,
+  de la referencia de pago y de la reputación de las cuentas reales (una
+  reseña de una cuenta de prueba no cuenta para una real), y la app no mide
+  ni graba en PostHog una sesión de cuenta de prueba. En un trabajador de
+  prueba la admin puede «Marcar identidad verificada» sin documentos, para
+  probar «Elegir» y «Voy»; en una cuenta real no se puede. Las dos cuentas de
+  «Ver como» nacen marcadas.
 - **Panel de admin** con métricas del dashboard, estadísticas de suscripción/
   MRR y **cuentas de prueba** (trabajador/comercio) creables desde ahí.
   «Métricas» compara los últimos 7 o 30 días con el período anterior, muestra
