@@ -75,7 +75,9 @@ export default function AdminPersonPage() {
   const [busy, setBusy] = useState<string | null>(null);
   // Suspender y hacer admin piden confirmación: con la ficha a mano, un toque
   // de más le corta el acceso a alguien o le da el panel entero.
-  const [confirm, setConfirm] = useState<"suspend" | "promote" | null>(null);
+  // Marcar o desmarcar la cuenta de prueba (ADR-0049) también: cambia lo que
+  // ve la persona y lo que cuenta en los números.
+  const [confirm, setConfirm] = useState<"suspend" | "promote" | "test" | null>(null);
   // Qué les pasa a sus turnos si se suspende (ADR-0024): se pide al abrir el
   // diálogo, para que la admin lo vea antes de confirmar.
   const [preview, setPreview] = useState<SuspensionPreview | null>(null);
@@ -113,6 +115,19 @@ export default function AdminPersonPage() {
       load();
     } catch (err) {
       setError(getErrorMessage(err, "No se pudo completar la acción"));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function setTestAccount(value: boolean) {
+    if (!token || !detail) return;
+    setBusy("test");
+    try {
+      await api.put(`/admin/users/${detail.user.id}/test-account`, { is_test_account: value }, token);
+      load();
+    } catch (err) {
+      setError(getErrorMessage(err, "No se pudo cambiar la marca de prueba"));
     } finally {
       setBusy(null);
     }
@@ -202,6 +217,7 @@ export default function AdminPersonPage() {
           </Badge>
         )}
         <Badge tone="neutral">{ROLE_LABELS[u.role] ?? u.role}</Badge>
+        {u.is_test_account && <Badge tone="neutral">Cuenta de prueba</Badge>}
         <Badge tone={u.status === "active" ? "secondary" : "danger"}>
           {STATUS_LABELS[u.status] ?? u.status}
         </Badge>
@@ -275,16 +291,75 @@ export default function AdminPersonPage() {
     </>
   );
 
+
+  // Cuenta de prueba (ADR-0049): la marca sólo la pone o la saca la admin, y
+  // sólo en una cuenta de prueba se puede dar por verificada la identidad
+  // sin documentos (para probar «Elegir» y «Voy» de punta a punta).
+  const puedeSerDePrueba = u.role === "worker" || u.role === "employer";
+  const verificarDePrueba =
+    u.is_test_account &&
+    u.role === "worker" &&
+    detail.identity_status !== null &&
+    detail.identity_status !== "verificada";
+  const cuentaDePrueba = puedeSerDePrueba && (
+    <div data-testid="cuenta-de-prueba">
+      <p className="text-sm text-ink-soft">
+        {u.is_test_account
+          ? "Sólo se cruza con otras cuentas de prueba y queda fuera de las métricas, del uso del plan y de la reputación de las cuentas reales."
+          : "Marcala si la usan para probar la app: así no se cruza con cuentas reales ni ensucia los números."}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          variant="surface"
+          disabled={busy !== null || isMe}
+          loading={busy === "test"}
+          onClick={() => setConfirm("test")}
+        >
+          {u.is_test_account ? "Sacar la marca de prueba" : "Marcar como cuenta de prueba"}
+        </Button>
+        {verificarDePrueba && (
+          <Button
+            size="sm"
+            variant="surface"
+            disabled={busy !== null}
+            loading={busy === "verify-test-identity"}
+            onClick={() => act("verify-test-identity")}
+          >
+            Marcar identidad verificada
+          </Button>
+        )}
+      </div>
+      {verificarDePrueba && (
+        <p className="mt-2 text-xs text-ink-soft">
+          Sin documentos: sólo para probar «Elegir» y «Voy». En una cuenta real no se puede.
+        </p>
+      )}
+    </div>
+  );
+
   const dialogoConfirmar = (
       <Modal
         open={confirm !== null}
         onClose={() => setConfirm(null)}
-        title={confirm === "suspend" ? `¿Suspender a ${u.full_name}?` : `¿Hacer admin a ${u.full_name}?`}
+        title={
+          confirm === "suspend"
+            ? `¿Suspender a ${u.full_name}?`
+            : confirm === "test"
+              ? u.is_test_account
+                ? `¿Sacarle la marca de prueba a ${u.full_name}?`
+                : `¿Marcar a ${u.full_name} como cuenta de prueba?`
+              : `¿Hacer admin a ${u.full_name}?`
+        }
       >
         <p className="text-sm text-ink-soft">
           {confirm === "suspend"
             ? "No va a poder entrar a la app hasta que la reactives."
-            : "Va a ver y manejar todo el panel de administración, como vos."}
+            : confirm === "test"
+              ? u.is_test_account
+                ? "Vuelve a cruzarse con las cuentas reales, y lo que haga cuenta en las métricas, el plan y la reputación. Si tiene la identidad verificada sin documentos, se le saca: para verificarse va a tener que presentar el DNI."
+                : "Va a ver y cruzarse sólo con cuentas de prueba. Lo que haga no cuenta en las métricas, el plan ni la reputación de las cuentas reales, y la app no la mide."
+              : "Va a ver y manejar todo el panel de administración, como vos."}
         </p>
         {confirm === "suspend" && (
           <div className="caja-suave mt-3 p-3.5" aria-live="polite">
@@ -319,10 +394,17 @@ export default function AdminPersonPage() {
             onClick={() => {
               const action = confirm;
               setConfirm(null);
-              if (action) void act(action);
+              if (action === "test") void setTestAccount(!u.is_test_account);
+              else if (action) void act(action);
             }}
           >
-            {confirm === "suspend" ? "Sí, suspender" : "Sí, hacer admin"}
+            {confirm === "suspend"
+              ? "Sí, suspender"
+              : confirm === "test"
+                ? u.is_test_account
+                  ? "Sí, sacar la marca"
+                  : "Sí, es de prueba"
+                : "Sí, hacer admin"}
           </Button>
         </div>
       </Modal>
@@ -469,6 +551,7 @@ export default function AdminPersonPage() {
           <TarjetaAdmin protagonista className="tarjeta-compu-quien">
             {quien}
           </TarjetaAdmin>
+          {cuentaDePrueba && <TarjetaAdmin titulo="Cuenta de prueba">{cuentaDePrueba}</TarjetaAdmin>}
           <TarjetaAdmin titulo="Soporte">
             {detail.tickets.length === 0 ? (
               <p className="text-sm text-ink-soft">No abrió tickets.</p>
@@ -539,6 +622,15 @@ export default function AdminPersonPage() {
       )}
 
       {dialogoCerrar}
+
+      {cuentaDePrueba && (
+        <div className="mt-8">
+          <SectionLabel>Cuenta de prueba</SectionLabel>
+          {/* Sobre el papel, como las acciones de arriba: dentro de una
+              tarjeta blanca los botones claros no se distinguen. */}
+          <div className="mt-2 px-1">{cuentaDePrueba}</div>
+        </div>
+      )}
 
       <div className="mt-8">
         <SectionLabel>Soporte</SectionLabel>

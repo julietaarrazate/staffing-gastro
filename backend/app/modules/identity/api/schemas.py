@@ -220,6 +220,9 @@ class UserResponse(BaseModel):
     # responde 403 `email_not_confirmed`). Con `is_verified` en falso y esto
     # en falso, el mail todavía no le pudo salir y no se la frena.
     email_confirmation_required: bool = False
+    # Cuenta de prueba (ADR-0049): la app no manda eventos ni grabaciones a
+    # PostHog de una cuenta de prueba.
+    is_test_account: bool = False
     created_at: datetime | None = None
 
 

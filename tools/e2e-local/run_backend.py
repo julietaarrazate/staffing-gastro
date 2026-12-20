@@ -132,6 +132,13 @@ def build_env() -> None:
         "EDGE_SHARED_SECRET": "",
         "SENTRY_DSN": "",
         "PORT": "8000",
+        # Los topes diarios de mails (50 en «resto») se agotaban con la siembra
+        # y el resto de los mails de la prueba se descartaba. Acá no hay
+        # cuota real que cuidar: se suben.
+        "EMAIL_DAILY_LIMIT_URGENTE": "100000",
+        "EMAIL_DAILY_LIMIT_IMPORTANTE": "100000",
+        "EMAIL_DAILY_LIMIT_RESTO": "100000",
+        "EMAIL_DAILY_LIMIT_RECORDATORIO": "100000",
         **load_secrets(),
     }
     for key, value in defaults.items():
@@ -244,6 +251,10 @@ def patch_product_urls() -> None:
 
     resend._RESEND_API_URL = f"{FAKES}/resend/emails"
     google._TOKENINFO_URL = f"{FAKES}/google/tokeninfo"
+    # Desde #891 el backend valida el token de Google con las claves públicas
+    # (firma RS256) y los tokens falsos `e1fake.…` ya no pasan. Acá se saltea
+    # ese paso y se usa el respaldo, que sí pregunta a `tokeninfo` (simulado).
+    google.GoogleLocalVerifier.verify = lambda self, id_token: self._fallback.verify(id_token)
     gemini._gemini_url = lambda model=None: f"{FAKES}/gemini/v1beta/models/{model or settings.gemini_model}:generateContent"
     # `cloudinary.API_BASE` NO se cambia: con esa base se arma también el link
     # de descarga privada que abre el NAVEGADOR del admin, y la CSP del

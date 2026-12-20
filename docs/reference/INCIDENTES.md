@@ -26,6 +26,24 @@ dice «no sé» y se mira en la consola del servicio.
 
 Pedirle a Claude que lea los logs de Render y el estado de Neon ahorra tiempo.
 
+### Errores del navegador cerca de un deploy: ¿versión vieja o bug de verdad?
+
+Sentry muestra a veces errores raros del navegador como `TypeError: (0 , m.f) is not a function`
+o `module factory is not available`, todos juntos en pocos minutos. Antes de buscarles un bug:
+
+1. **Mirá el `release` del evento** (desde el 2026-12-20 cada error del navegador lo lleva): es
+   el commit del build que tenía abierto esa persona, el mismo que da `/version.json`. Comparalo
+   con el commit en producción a esa hora (`git log origin/main` y el deploy de Cloudflare).
+2. **Si el `release` es de un commit anterior al que estaba en producción**, el error es de
+   una app abierta de antes del deploy: se arregla sola al recargar (`lib/use-recarga-por-error.ts`).
+   Desde el 2026-12-20 esos errores ya no se mandan cuando la app sabe que es vieja y se va a
+   recargar; si igual llegan, es porque no pudo recargar (ya lo había hecho hace menos de 30 s y
+   seguía vieja: mirá si algo sirve código viejo, como una caché).
+3. **Si el `release` es el commit en producción**, es un bug de esa versión: se investiga como
+   cualquier otro. Sin `release` (eventos anteriores al 2026-12-20) no se puede saber desde
+   Sentry; las migas («breadcrumbs») ayudan: una carga de página pocos segundos antes y pedidos
+   a `/version.json` sin recarga indican que la versión era la actual.
+
 ## 3. Cómo volver atrás
 
 De menos a más drástico:

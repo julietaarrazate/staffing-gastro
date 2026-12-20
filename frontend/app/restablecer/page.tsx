@@ -37,6 +37,12 @@ function RestablecerForm() {
       setError("El enlace es inválido. Pedí uno nuevo desde 'Olvidaste tu contraseña'.");
       return;
     }
+    // Validación propia: el aviso del navegador (`minLength`) sale en su idioma
+    // y no en español rioplatense.
+    if (password.length < 8) {
+      setError("La contraseña tiene que tener al menos 8 caracteres.");
+      return;
+    }
     if (password !== confirmPassword) {
       setError("Las contraseñas no coinciden.");
       return;
@@ -65,14 +71,13 @@ function RestablecerForm() {
           .
         </p>
       ) : (
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
           <TextField
             type="password"
             name="new-password"
             autoComplete="new-password"
             label="Nueva contraseña"
             required
-            minLength={8}
             placeholder="Mín. 8 caracteres"
             value={password}
             onChange={setPassword}
@@ -83,7 +88,6 @@ function RestablecerForm() {
             autoComplete="new-password"
             label="Confirmá la nueva contraseña"
             required
-            minLength={8}
             placeholder="Repetí la contraseña"
             value={confirmPassword}
             onChange={setConfirmPassword}

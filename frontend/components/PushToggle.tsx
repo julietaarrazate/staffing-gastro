@@ -6,15 +6,10 @@
 
 import { useEffect, useId, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
-import {
-  detectarPlataforma,
-  estaInstalada,
-  type Plataforma,
-} from "@/lib/instalar";
-import { comoDesbloquear, estadoDePush } from "@/lib/push-estado";
+import { leerCapacidad, sePuedeUsar, useCapacidad } from "@/lib/capacidades";
+import ComoHabilitarlo from "@/components/ComoHabilitarlo";
 import {
   getCurrentPushSubscription,
-  isPushSupported,
   subscribeToPush,
   unsubscribeFromPush,
 } from "@/lib/push";
@@ -34,38 +29,24 @@ export default function PushToggle() {
   const { token, impersonating } = useAuth();
   const hintId = useId();
   const toast = useToast();
-  const [supported] = useState(() => isPushSupported());
-  const [permiso, setPermiso] = useState<NotificationPermission | null>(() =>
-    typeof Notification === "undefined" ? null : Notification.permission,
-  );
-  const [plataforma, setPlataforma] = useState<Plataforma | null>(null);
-  const [instalada, setInstalada] = useState(false);
+  const capacidad = useCapacidad("avisos");
+  const { estado, releer, listo } = capacidad;
   const [enabled, setEnabled] = useState(false);
-  // Nada que chequear si el navegador no soporta push: arranca sin "cargando".
-  const [checking, setChecking] = useState(supported);
+  // Hasta leer el navegador no se sabe si hay algo que chequear.
+  const [checking, setChecking] = useState(true);
   const [loading, setLoading] = useState(false);
+  const puede = sePuedeUsar(estado);
 
   useEffect(() => {
-    setPlataforma(
-      detectarPlataforma(navigator.userAgent, navigator.maxTouchPoints > 1),
-    );
-    setInstalada(estaInstalada());
-    // La persona va a los ajustes del navegador a desbloquear y vuelve: se
-    // vuelve a leer el permiso para no dejarle un cartel viejo.
-    const releer = () => {
-      if (typeof Notification !== "undefined")
-        setPermiso(Notification.permission);
-    };
-    document.addEventListener("visibilitychange", releer);
-    return () => document.removeEventListener("visibilitychange", releer);
-  }, []);
-
-  useEffect(() => {
-    if (!supported) return;
+    if (!listo) return;
+    if (!puede) {
+      setChecking(false);
+      return;
+    }
     getCurrentPushSubscription()
       .then((sub) => setEnabled(!!sub))
       .finally(() => setChecking(false));
-  }, [supported]);
+  }, [listo, puede]);
 
   // Las notificaciones de este dispositivo son de la cuenta que tiene la
   // sesión abierta acá. En «Ver como» el `token` es el de la persona que la
@@ -84,21 +65,17 @@ export default function PushToggle() {
       } else {
         const ok = await subscribeToPush(token);
         setEnabled(ok);
-        if (typeof Notification !== "undefined")
-          setPermiso(Notification.permission);
+        releer();
         // Si la persona rechazó el permiso, la fila pasa a explicar cómo
         // activarlo; con cualquier otra falla, el aviso flotante.
-        if (!ok && Notification.permission !== "denied")
+        if (!ok && leerCapacidad("avisos") !== "denegado")
           toast(FALLA_ACTIVAR, "error");
       }
     } catch {
       // Rechazar el permiso en el diálogo hace que `subscribe` rechace
       // (NotAllowedError): ahí la fila pasa a «Bloqueadas» y no va el aviso.
-      const bloqueado =
-        typeof Notification !== "undefined" &&
-        Notification.permission === "denied";
-      if (typeof Notification !== "undefined")
-        setPermiso(Notification.permission);
+      const bloqueado = leerCapacidad("avisos") === "denegado";
+      releer();
       if (!bloqueado)
         toast(enabled ? FALLA_DESACTIVAR : FALLA_ACTIVAR, "error");
     } finally {
@@ -106,47 +83,34 @@ export default function PushToggle() {
     }
   }
 
-  const estado = estadoDePush({
-    soportado: supported,
-    permiso,
-    plataforma,
-    instalada,
-  });
+  // Antes de leer el navegador (o sin nada que la persona pueda hacer): no se muestra.
+  if (!listo) return null;
+  if (estado === "sin_soporte" && capacidad.plataforma !== "iphone") return null;
 
-  // Sin soporte y sin nada que la persona pueda hacer (o SSR): no se muestra.
-  if (estado === "oculto") return null;
-
-  // Bloqueadas en el navegador o iPhone sin la app: activar no puede funcionar
-  // desde acá, así que la fila no es un botón; dice qué pasa y cómo seguir.
-  if (estado === "bloqueado" || estado === "instalar") {
-    const bloqueado = estado === "bloqueado";
+  // Sin poder activar desde acá (bloqueadas, iPhone sin la app, sin internet,
+  // sin soporte en un iPhone viejo): la fila no es un botón; dice qué pasa y
+  // cómo seguir.
+  if (!puede) {
+    const chip = {
+      denegado: "Bloqueadas",
+      instalar: "Sin instalar",
+      sin_conexion: "Sin conexión",
+      sin_soporte: "No disponible",
+    }[estado as "denegado" | "instalar" | "sin_conexion" | "sin_soporte"];
     return (
       <div>
         <div className={FILA + " pb-1.5"}>
           <span className="flex-1 text-fila font-semibold text-ink">
             Avisos en el teléfono
           </span>
-          <span className="chip-suave !py-0.5 !text-xs text-ink-soft">
-            {bloqueado ? "Bloqueadas" : "Sin instalar"}
-          </span>
+          <span className="chip-suave !py-0.5 !text-xs text-ink-soft">{chip}</span>
         </div>
-        <p id={hintId} className="pb-3.5 pl-4 pr-4 text-caption text-ink-soft">
-          {bloqueado ? (
-            <>
-              Bloqueaste las notificaciones de Oído en este navegador.{" "}
-              {comoDesbloquear(plataforma, instalada)} Después volvé acá.
-            </>
-          ) : (
-            <>
-              <strong className="font-semibold text-ink">
-                Instalá la app para recibir avisos.
-              </strong>{" "}
-              Abrí Oído en Safari (otros navegadores del iPhone no pueden
-              instalarla), tocá Compartir y después «Agregar a inicio»; abrila
-              desde el ícono y activá las notificaciones acá.
-            </>
-          )}
-        </p>
+        <ComoHabilitarlo
+          capacidad="avisos"
+          lectura={capacidad}
+          className="pb-3.5 pl-4 pr-4 text-caption text-ink-soft"
+          testId="avisos-como-habilitarlo"
+        />
       </div>
     );
   }

@@ -370,16 +370,17 @@ export default function AdminServiciosPage() {
           <ErrorBanner message={error} onRetry={cargar} />
         </div>
       )}
-      <section className="tarjeta-suave mt-5 px-5 py-4" data-testid="servicios-vencimientos">
+      {/* En el celular primero lo que se mira (el uso); cargar un vencimiento, después. */}
+      <section className="tarjeta-suave mt-5 px-5 py-4" data-testid="servicios-medidos">
+        <h2 className="text-lg font-extrabold text-ink">Uso y cupo</h2>
+        <div className="mt-2">{listaMedidos}</div>
+      </section>
+      <section className="tarjeta-suave mt-4 px-5 py-4" data-testid="servicios-vencimientos">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-extrabold text-ink">Vencimientos</h2>
           {botonCargar}
         </div>
         <div className="mt-2">{listaVencimientos}</div>
-      </section>
-      <section className="tarjeta-suave mt-4 px-5 py-4" data-testid="servicios-medidos">
-        <h2 className="text-lg font-extrabold text-ink">Uso y cupo</h2>
-        <div className="mt-2">{listaMedidos}</div>
       </section>
       <section className="tarjeta-suave mt-4 px-5 py-4" data-testid="servicios-a-mano">
         <h2 className="text-lg font-extrabold text-ink">Se miran a mano</h2>

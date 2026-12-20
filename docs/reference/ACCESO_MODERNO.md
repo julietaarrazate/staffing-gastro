@@ -517,6 +517,11 @@ de test.
 proceso en cada push sería peor que el envío en sí. Mismo criterio que
 cualquier librería síncrona en un proyecto async.
 
+**Actualización 2026-12-20:** `public/sw.js` ahora tiene un handler `fetch`, pero
+sólo para las navegaciones que fallan por red (responde `/offline.html`, la única
+entrada de la caché `oido-offline-v1`) y se registra siempre
+(`components/RegistroServiceWorker.tsx`). Sigue sin cachear código ni páginas.
+
 **Sin caching en el service worker.** El repo no tenía service worker.
 Agregar uno con estrategia de cache (aunque fuera "sólo para que la PWA
 instale") es una superficie nueva de bugs post-deploy (assets viejos

@@ -127,6 +127,14 @@ class ReviewService:
         reviews = await self._reviews.list_received_by_user(company.user_id)
         return reviews[:limit]
 
+    async def refresh_after_test_flag(self, user_id: UUID) -> None:
+        """La cuenta cambió de marca de prueba (ADR-0049): las reseñas que
+        dejó pueden empezar o dejar de contar para quien las recibió, y las
+        que recibió de cuentas de prueba, para ella. Se recalculan los
+        promedios guardados de todos ellos."""
+        for reviewee in {user_id} | await self._reviews.reviewee_ids_by_reviewer(user_id):
+            await self._update_aggregate_rating(reviewee)
+
     # --- helpers ---
 
     async def _authorize(self, user_id: UUID, shift_id: UUID) -> tuple[UUID, UUID]:

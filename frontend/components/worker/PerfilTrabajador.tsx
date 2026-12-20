@@ -23,7 +23,7 @@ import ReceivedReviews from "@/components/ReceivedReviews";
 import { DatoSuave as Dato, FilaSuave, FilasSuaves, ReputacionGrande } from "@/components/profile/ProfileParts";
 import TarjetaPersona, { IndicadoresPersona, indicadoresDe } from "@/components/profile/TarjetaPersonaCompu";
 import { shareBusinessInvite } from "@/lib/business-invite";
-import { AwardIcon, CheckIcon, PencilIcon } from "@/components/icons";
+import { AwardIcon, CheckIcon } from "@/components/icons";
 import { formatArs, plural } from "@/lib/format";
 
 const LISTA = new Intl.ListFormat("es", { style: "long", type: "conjunction" });
@@ -165,8 +165,8 @@ export default function PerfilTrabajador() {
                 </div>
               }
               acciones={
-                <Link href="/profile/edit" aria-label="Editar perfil" className="boton-compu boton-compu-vidrio boton-compu-cuadrado">
-                  <PencilIcon size={18} />
+                <Link href="/profile/edit" className="boton-compu boton-compu-vidrio">
+                  Editar perfil
                 </Link>
               }
             >
@@ -313,12 +313,12 @@ export default function PerfilTrabajador() {
             </div>
             {bajada && <p className="mt-1 break-words text-fila font-semibold">{bajada}</p>}
           </div>
+          {/* Con texto, no con un lápiz: el lápiz chico junto al nombre edita sólo el nombre (TRAB-03). */}
           <Link
             href="/profile/edit"
-            aria-label="Editar perfil"
-            className="boton-vidrio h-11 w-11 shrink-0 transition active:scale-95"
+            className="boton-vidrio h-11 shrink-0 px-4 text-fila font-semibold transition active:scale-95"
           >
-            <PencilIcon size={20} />
+            Editar perfil
           </Link>
         </div>
         {/* A la derecha de la foto, que asoma desde la hoja. */}

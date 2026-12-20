@@ -31,6 +31,8 @@ from app.modules.application.domain.value_objects import (
 )
 from app.modules.application.infrastructure.models import ShiftApplicationModel
 from app.modules.identity.domain.value_objects import UserStatus
+from app.modules.company.infrastructure.models import CompanyProfileModel
+from app.modules.identity.infrastructure.cuentas_de_prueba import fuera_de_los_numeros
 from app.modules.identity.infrastructure.models import UserModel
 from app.modules.shift.infrastructure.models import ShiftModel
 from app.modules.worker.domain.value_objects import GamificationLevel, WorkerBadge
@@ -57,6 +59,27 @@ def _to_entity(model: ShiftApplicationModel) -> ShiftApplication:
         se_postulo=model.se_postulo,
         se_ofrecio_para_ya=model.se_ofrecio_para_ya,
     )
+
+
+def _cuenta_en_los_numeros(exclude_worker_emails: frozenset[str] = frozenset()):
+    """Condición «la postulación cuenta en los números del panel»: ni quien
+    se postuló ni el comercio del turno son cuentas de prueba (ADR-0049), y
+    quien se postuló no está en `exclude_worker_emails` (invitadas y «Ver
+    como»). Sólo la usan las métricas."""
+    workers_fuera = (
+        select(WorkerProfileModel.id)
+        .join(UserModel, UserModel.id == WorkerProfileModel.user_id)
+        .where(fuera_de_los_numeros(exclude_worker_emails))
+    )
+    turnos_fuera = (
+        select(ShiftModel.id)
+        .join(CompanyProfileModel, CompanyProfileModel.id == ShiftModel.company_id)
+        .join(UserModel, UserModel.id == CompanyProfileModel.user_id)
+        .where(fuera_de_los_numeros())
+    )
+    return ShiftApplicationModel.worker_profile_id.not_in(
+        workers_fuera
+    ) & ShiftApplicationModel.shift_id.not_in(turnos_fuera)
 
 
 class SqlAlchemyShiftApplicationRepository(ShiftApplicationRepository):
@@ -269,7 +292,7 @@ class SqlAlchemyShiftApplicationRepository(ShiftApplicationRepository):
             func.sum(
                 case((ShiftApplicationModel.status == ApplicationStatus.ACEPTADA.value, 1), else_=0)
             ).label("accepted"),
-        ).where(ShiftApplicationModel.se_postulo.is_(True))
+        ).where(ShiftApplicationModel.se_postulo.is_(True), _cuenta_en_los_numeros())
         row = (await self._session.execute(stmt)).one()
         return ApplicationStats(total=row.total or 0, accepted=row.accepted or 0)
 
@@ -343,13 +366,7 @@ class SqlAlchemyShiftApplicationRepository(ShiftApplicationRepository):
             ShiftApplicationModel.created_at < end,
             ShiftApplicationModel.se_postulo.is_(True),
         )
-        if exclude_worker_emails:
-            excluded = (
-                select(WorkerProfileModel.id)
-                .join(UserModel, UserModel.id == WorkerProfileModel.user_id)
-                .where(UserModel.email.in_(exclude_worker_emails))
-            )
-            stmt = stmt.where(ShiftApplicationModel.worker_profile_id.not_in(excluded))
+        stmt = stmt.where(_cuenta_en_los_numeros(exclude_worker_emails))
         return (await self._session.execute(stmt)).scalar_one()
 
     def _worker_user_ids(self, *conditions) -> Select:
@@ -426,6 +443,7 @@ class SqlAlchemyShiftApplicationRepository(ShiftApplicationRepository):
             created >= previous_start,
             created < end,
             ShiftApplicationModel.se_postulo.is_(True),
+            _cuenta_en_los_numeros(),
         )
         current, previous = (await self._session.execute(stmt)).one()
         return current or 0, previous or 0

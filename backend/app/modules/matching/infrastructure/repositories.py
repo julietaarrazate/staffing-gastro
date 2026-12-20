@@ -13,6 +13,7 @@ from app.core.dt import naive as _naive
 from app.core.geo import bounding_box
 from app.modules.identity.application.services import GUEST_ACCOUNT_EMAILS
 from app.modules.identity.domain.value_objects import UserRole, UserStatus
+from app.modules.identity.infrastructure.cuentas_de_prueba import del_arenero
 from app.modules.identity.infrastructure.models import UserModel
 from app.modules.matching.domain.entities import CandidateProfile
 from app.modules.matching.domain.repositories import CandidateRepository, NearArea
@@ -72,7 +73,10 @@ class SqlAlchemyCandidateRepository(CandidateRepository):
         self._session = session
 
     async def list_available(
-        self, skill: WorkerSkill | None = None, near: NearArea | None = None
+        self,
+        skill: WorkerSkill | None = None,
+        near: NearArea | None = None,
+        arenero: bool | None = None,
     ) -> list[CandidateProfile]:
         # P3 (docs/audits/PERFORMANCE_REPORT.md): antes se traían TODOS los
         # `worker_profiles` disponibles y se filtraba por `skill` en Python
@@ -105,6 +109,11 @@ class SqlAlchemyCandidateRepository(CandidateRepository):
             .where(UserModel.status == UserStatus.ACTIVE.value)
             .where(UserModel.email.notin_(GUEST_ACCOUNT_EMAILS))
         )
+        # Arenero (ADR-0049): un comercio de prueba sólo encuentra, recomienda
+        # y avisa a trabajadores de prueba, y uno real sólo a reales.
+        condicion = del_arenero(arenero)
+        if condicion is not None:
+            stmt = stmt.where(condicion)
         if skill is not None:
             needle = f'%"{skill.value}"%'
             stmt = stmt.where(cast(WorkerProfileModel.skills, String).like(needle))

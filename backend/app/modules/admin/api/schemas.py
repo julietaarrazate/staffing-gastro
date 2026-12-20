@@ -21,8 +21,16 @@ class AdminUserResponse(BaseModel):
     is_verified: bool
     created_at: datetime | None = None
     photo_url: str | None = None
+    # Cuenta de prueba (ADR-0049).
+    is_test_account: bool = False
     # Sólo con el filtro «Inactivos» (`inactive_days`): la última actividad.
     last_activity_at: datetime | None = None
+
+
+class TestAccountFlagRequest(BaseModel):
+    """Marcar (o desmarcar) una cuenta como de prueba (ADR-0049)."""
+
+    is_test_account: bool
 
 
 class SuspensionPreviewResponse(BaseModel):

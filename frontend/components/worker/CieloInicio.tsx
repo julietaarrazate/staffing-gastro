@@ -6,7 +6,7 @@ import { NubesCielo } from "@/components/ui";
 import AIAssistantBar from "@/components/AIAssistantBar";
 import Logo from "@/components/Logo";
 import NotificationBell from "@/components/NotificationBell";
-import { ClockIcon, MapPinIcon, MessageIcon, RouteIcon } from "@/components/icons";
+import { ClockIcon, MapPinIcon, MessageIcon, NavigationIcon } from "@/components/icons";
 import { formatDistance } from "@/lib/format";
 import type { InicioEstado, TurnoDeHoy } from "@/lib/inicio-estado";
 
@@ -80,7 +80,7 @@ export function TarjetaProximo({ proximo }: { proximo: ProximoTurno }) {
             rel="noopener noreferrer"
             className="boton-compu boton-compu-chico boton-compu-sec"
           >
-            <RouteIcon size={16} aria-hidden /> Cómo llegar
+            <NavigationIcon size={16} aria-hidden /> Cómo llegar
             <span className="sr-only">(se abre en otra pestaña)</span>
           </a>
         )}

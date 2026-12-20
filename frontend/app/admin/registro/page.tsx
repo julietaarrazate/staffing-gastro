@@ -48,6 +48,11 @@ const ACCIONES: Record<string, { verbo: string; a: boolean }> = {
   editar_vencimiento: { verbo: "corrigió un vencimiento en «Servicios»", a: false },
   borrar_vencimiento: { verbo: "borró un vencimiento de «Servicios»", a: false },
   cerrar_otras_sesiones: { verbo: "cerró las demás sesiones de", a: false },
+  // Cuentas de prueba (ADR-0049).
+  marcar_cuenta_de_prueba: { verbo: "marcó como cuenta de prueba a", a: false },
+  desmarcar_cuenta_de_prueba: { verbo: "le sacó la marca de prueba a", a: false },
+  verificar_identidad_de_prueba: { verbo: "dio por verificada sin documentos (cuenta de prueba) la identidad de", a: false },
+  revocar_identidad_de_prueba: { verbo: "revocó, al sacarle la marca de prueba, la identidad verificada sin documentos de", a: false },
 };
 
 function Fila({ accion }: { accion: AdminAction }) {
