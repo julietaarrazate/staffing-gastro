@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useCapacidad } from "@/lib/capacidades";
 
 // Web Speech API: no tiene tipos oficiales en el DOM lib de TypeScript.
 // Sólo lo mínimo que usamos, para no traer @types/dom-speech-recognition
@@ -20,18 +21,12 @@ interface SpeechRecognitionErrorLike {
  *  micrófono se apague sin explicación. */
 export type VoiceError = "permiso" | "sin_voz" | "otro";
 
-/** Lo que se le dice a la persona cuando el dictado no anduvo. Lo comparten
- *  «Publicar turno» y los dos asistentes. */
-export function mensajeDeErrorDeDictado(error: VoiceError, alternativa = "escribilo"): string {
-  if (error === "permiso") {
-    return `No tenemos permiso para usar el micrófono. Habilitalo en los ajustes del navegador o del sitio (en la compu suele estar en el candado de la barra; en el iPhone, en Ajustes › Safari › Micrófono), o ${alternativa}.`;
-  }
+/** Lo que se le dice a la persona cuando el dictado no anduvo por algo que no
+ *  es el permiso (ése lo explica `ComoHabilitarlo`, lib/capacidades.ts). */
+export function mensajeDeErrorDeDictado(error: Exclude<VoiceError, "permiso">, alternativa = "escribilo"): string {
   if (error === "sin_voz") return `No te escuchamos. Probá de nuevo más cerca del micrófono, o ${alternativa}.`;
   return `No pudimos tomar el dictado. Probá de nuevo o ${alternativa}.`;
 }
-/** Lo que se le dice a quien tiene un navegador sin dictado (Firefox, un iPhone
- *  fuera de Safari…): el micrófono no desaparece en silencio. */
-export const MENSAJE_SIN_DICTADO = "Tu navegador no permite dictar; escribilo o probá con Chrome.";
 
 interface SpeechRecognitionLike {
   lang: string;
@@ -52,12 +47,14 @@ interface SpeechRecognitionWindow {
  * Dictado por voz reusable (pedido de Julieta: "es donde más se aprovecha"
  * un asistente de IA — más rápido hablar el turno que tipearlo). Web Speech
  * API nativa del navegador: sin costo, sin backend, sin SDK. Sólo Chrome/
- * Edge/Android la soportan hoy (no Safari/iOS) — `supported` gatea si
- * mostrar el botón de micrófono donde falta.
+ * Edge/Safari la soportan (no Firefox). `capacidad` (lib/capacidades.ts) dice
+ * si el micrófono anda, o por qué no, para mostrar `ComoHabilitarlo` en vez de
+ * un botón roto.
  */
 export function useVoiceDictation(onTranscript: (transcript: string) => void) {
   const [listening, setListening] = useState(false);
-  const [supported, setSupported] = useState(false);
+  const capacidad = useCapacidad("microfono");
+  const { marcarDenegado } = capacidad;
   // Lo que se va entendiendo mientras la persona habla, todavía sin
   // confirmar: se muestra en vivo para que un error del dictado se note en el
   // momento y no recién en el turno armado (Julieta, 2026-11-27: «por voz no
@@ -77,8 +74,6 @@ export function useVoiceDictation(onTranscript: (transcript: string) => void) {
   });
 
   useEffect(() => {
-    const w = window as unknown as SpeechRecognitionWindow;
-    setSupported(!!(w.SpeechRecognition || w.webkitSpeechRecognition));
     return () => recognitionRef.current?.stop();
   }, []);
 
@@ -118,13 +113,9 @@ export function useVoiceDictation(onTranscript: (transcript: string) => void) {
       const motivo = event?.error;
       // `aborted` es la propia persona tocando el micrófono para cortar.
       if (motivo !== "aborted") {
-        setError(
-          motivo === "not-allowed" || motivo === "service-not-allowed"
-            ? "permiso"
-            : motivo === "no-speech"
-              ? "sin_voz"
-              : "otro"
-        );
+        const bloqueado = motivo === "not-allowed" || motivo === "service-not-allowed";
+        if (bloqueado) marcarDenegado();
+        setError(bloqueado ? "permiso" : motivo === "no-speech" ? "sin_voz" : "otro");
       }
       setInterim("");
       setListening(false);
@@ -135,6 +126,7 @@ export function useVoiceDictation(onTranscript: (transcript: string) => void) {
     };
     recognitionRef.current = recognition;
     setError(null);
+    marcarDenegado(false);
     setInterim("");
     recognition.start();
     setListening(true);
@@ -157,5 +149,5 @@ export function useVoiceDictation(onTranscript: (transcript: string) => void) {
     setListening(false);
   }
 
-  return { listening, supported, toggle, detener, interim, error };
+  return { listening, capacidad, toggle, detener, interim, error };
 }

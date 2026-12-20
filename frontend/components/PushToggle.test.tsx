@@ -20,12 +20,22 @@ vi.mock("@/components/ui", async (original) => ({
   useToast: () => toast,
 }));
 
-let soportado = true;
+// Lo que el navegador tiene para avisos (lib/capacidades.ts lo lee del window).
+function conSoporte(si: boolean) {
+  const w = window as unknown as Record<string, unknown>;
+  if (si) {
+    w.PushManager = class {};
+    Object.defineProperty(navigator, "serviceWorker", { value: {}, configurable: true });
+    if (!("Notification" in window)) w.Notification = { permission: "default" };
+  } else {
+    delete w.PushManager;
+    delete (navigator as unknown as Record<string, unknown>).serviceWorker;
+  }
+}
 const subscribe = vi.fn();
 const unsubscribe = vi.fn();
 let browserSubscription: { endpoint: string } | null;
 vi.mock("@/lib/push", () => ({
-  isPushSupported: () => soportado,
   getCurrentPushSubscription: async () => browserSubscription,
   subscribeToPush: (...args: unknown[]) => subscribe(...args),
   unsubscribeFromPush: (...args: unknown[]) => unsubscribe(...args),
@@ -41,7 +51,7 @@ async function renderToggle(estado: "Activadas" | "Desactivadas") {
 }
 
 beforeEach(() => {
-  soportado = true;
+  conSoporte(true);
   toast.mockReset();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -114,7 +124,7 @@ describe("PushToggle: cuando activar no puede funcionar", () => {
   });
 
   it("iPhone sin instalar la app: «Instalá la app para recibir avisos» y cómo", () => {
-    soportado = false;
+    conSoporte(false);
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
       "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1",
     );
@@ -130,7 +140,7 @@ describe("PushToggle: cuando activar no puede funcionar", () => {
   });
 
   it("navegador sin soporte y sin nada que hacer: no muestra la fila", () => {
-    soportado = false;
+    conSoporte(false);
     const { container } = render(<PushToggle />);
     expect(container).toBeEmptyDOMElement();
   });

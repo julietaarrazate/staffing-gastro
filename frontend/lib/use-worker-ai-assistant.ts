@@ -91,7 +91,7 @@ export function useWorkerAIAssistant() {
   const { remainingToday, actualizar: actualizarCupo } = useAssistantQuota(token, "/assistant/worker-quota");
   const {
     listening,
-    supported: speechSupported,
+    capacidad: capacidadDictado,
     toggle: toggleDictation,
     detener: detenerDictado,
     interim: dictadoEnVivo,
@@ -144,7 +144,7 @@ export function useWorkerAIAssistant() {
     history,
     remainingToday,
     listening,
-    speechSupported,
+    capacidadDictado,
     toggleDictation,
     dictadoEnVivo,
     errorDeDictado,

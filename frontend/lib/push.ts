@@ -5,16 +5,11 @@
 // raíz: si el browser no soporta push, o el usuario nunca interactúa con la
 // función, no tiene sentido registrar nada.
 
+import { soportaAvisos } from "@/lib/capacidades";
 import { api, ApiError, backgroundApi, isTransientFailure } from "@/lib/api";
 
-export function isPushSupported(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    "serviceWorker" in navigator &&
-    "PushManager" in window &&
-    "Notification" in window
-  );
-}
+/** Ver `soportaAvisos` en lib/capacidades.ts, la fuente única. */
+export const isPushSupported = soportaAvisos;
 
 // El backend entrega la clave VAPID en base64url; `PushManager.subscribe`
 // necesita un `Uint8Array` (formato "applicationServerKey").

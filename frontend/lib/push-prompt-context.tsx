@@ -7,7 +7,8 @@
 
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { useAuth } from "@/lib/auth-context";
-import { isPushSupported, subscribeToPush } from "@/lib/push";
+import { leerCapacidad } from "@/lib/capacidades";
+import { subscribeToPush } from "@/lib/push";
 import { Sheet, Button } from "@/components/ui";
 import { BellIcon } from "@/components/icons";
 
@@ -27,8 +28,8 @@ const PushPromptContext = createContext<PushPromptState | null>(null);
 function alreadyDecided(): boolean {
   if (typeof window === "undefined") return true;
   if (localStorage.getItem(PROMPT_SHOWN_KEY)) return true;
-  if (typeof Notification !== "undefined" && Notification.permission !== "default") return true;
-  return false;
+  // Sólo se ofrece mientras el navegador todavía no decidió y puede activarlos.
+  return leerCapacidad("avisos") !== "pendiente";
 }
 
 export function PushPromptProvider({ children }: { children: ReactNode }) {
@@ -40,7 +41,7 @@ export function PushPromptProvider({ children }: { children: ReactNode }) {
     // En «Ver como» el `token` es el de la persona que la admin está viendo:
     // aceptar dejaba el dispositivo de la admin a nombre de esa persona.
     if (impersonating) return;
-    if (!isPushSupported() || alreadyDecided()) return;
+    if (alreadyDecided()) return;
     setOpen(true);
   }
 

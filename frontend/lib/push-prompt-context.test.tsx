@@ -13,7 +13,6 @@ vi.mock("@/lib/auth-context", () => ({ useAuth: () => session }));
 
 const subscribe = vi.fn();
 vi.mock("@/lib/push", () => ({
-  isPushSupported: () => true,
   subscribeToPush: (...args: unknown[]) => subscribe(...args),
 }));
 
@@ -41,11 +40,14 @@ beforeEach(() => {
   subscribe.mockReset().mockResolvedValue(true);
   localStorage.clear();
   vi.stubGlobal("Notification", { permission: "default" });
+  vi.stubGlobal("PushManager", class {});
+  Object.defineProperty(navigator, "serviceWorker", { value: {}, configurable: true });
   session = { token: "token-de-la-cuenta", impersonating: null };
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  delete (navigator as unknown as Record<string, unknown>).serviceWorker;
 });
 
 describe("PushPromptProvider", () => {

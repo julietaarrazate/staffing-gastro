@@ -1,15 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { MENSAJE_SIN_DICTADO, mensajeDeErrorDeDictado } from "./use-voice-dictation";
+import { mensajeDeErrorDeDictado } from "./use-voice-dictation";
 
 describe("avisos del dictado", () => {
-  it("con el permiso denegado dice dónde habilitarlo", () => {
-    const m = mensajeDeErrorDeDictado("permiso");
-    expect(m).toContain("candado");
-    expect(m).toContain("Micrófono");
-    expect(m).toContain("iPhone");
-  });
-  it("sin soporte propone escribir o probar con Chrome", () => {
-    expect(MENSAJE_SIN_DICTADO).toMatch(/escribilo/);
-    expect(MENSAJE_SIN_DICTADO).toMatch(/Chrome/);
+  it("sin voz y otros errores proponen volver a probar o escribir", () => {
+    expect(mensajeDeErrorDeDictado("sin_voz")).toMatch(/No te escuchamos.*escribilo/);
+    expect(mensajeDeErrorDeDictado("otro", "escribí el pedido")).toMatch(/escribí el pedido/);
   });
 });
