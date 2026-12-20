@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { SKILL_LABELS, STATUS_LABELS, Shift } from "@/lib/types";
 import { Badge, Button, NubesCielo, variantePorId } from "@/components/ui";
-import { CalendarPlusIcon, CheckIcon, FlameIcon, RouteIcon, ShieldIcon } from "@/components/icons";
+import { CalendarPlusIcon, CheckIcon, FlameIcon, NavigationIcon, ShieldIcon } from "@/components/icons";
 import { formatDuration, formatShiftWhenLive, shiftDurationMinutes } from "@/lib/datetime";
 import { diaCortoArgentina } from "@/lib/semana";
 import { payView } from "@/lib/pay";
@@ -156,7 +156,7 @@ export default function TurnoSuave({
                 size="sm"
                 fullWidth
                 className="boton-quieto"
-                leftIcon={<RouteIcon size={15} />}
+                leftIcon={<NavigationIcon size={15} />}
                 onClick={() =>
                   window.open(
                     comoLlegar,
@@ -246,7 +246,7 @@ export default function TurnoSuave({
             variant="surface"
             size="sm"
             className="boton-quieto"
-            leftIcon={<RouteIcon size={15} />}
+            leftIcon={<NavigationIcon size={15} />}
             onClick={() => window.open(comoLlegar, "_blank", "noopener,noreferrer")}
           >
             Cómo llegar

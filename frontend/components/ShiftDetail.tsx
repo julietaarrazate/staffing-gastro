@@ -524,7 +524,7 @@ export default function ShiftDetail({ publicShift }: { publicShift: ShiftPublic 
           foto no cambia de noche). */}
       {/* El alto sigue a la pantalla: en un celular bajo la foto no se lleva
           el lugar del puesto y del pago. */}
-      <header className="relative h-[clamp(180px,34dvh,300px)] shrink-0 overflow-hidden bg-surface md:h-[clamp(180px,45dvh,340px)] md:rounded-t-[28px] lg:col-span-7 lg:h-auto lg:min-h-[max(30rem,calc(100dvh-var(--chrome-top)-8rem))] lg:self-stretch lg:rounded-[28px]">
+      <header className={`relative shrink-0 ${photo ? "h-[clamp(180px,34dvh,300px)]" : "h-[148px] max-md:[&_.portada-vidrio]:hidden"} overflow-hidden bg-surface md:h-[clamp(180px,45dvh,340px)] md:rounded-t-[28px] lg:col-span-7 lg:h-auto lg:min-h-[max(30rem,calc(100dvh-var(--chrome-top)-8rem))] lg:self-stretch lg:rounded-[28px]`}>
         {photo ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element -- la optimización la hace Cloudinary (cldThumb) */}
