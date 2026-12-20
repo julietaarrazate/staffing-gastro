@@ -1,4 +1,4 @@
-# Tanda 1 de la recorrida: comercio y acceso (#PR_TANDA1)
+# Tanda 1 de la recorrida: comercio y acceso (#916)
 
 **Pedido:** Julieta («arreglá todo» tras la recorrida previa a la beta): COM-04, COM-02, COM-06/16, ADM-09, COM-03 y COM-11.
 

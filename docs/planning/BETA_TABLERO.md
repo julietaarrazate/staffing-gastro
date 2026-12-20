@@ -1183,8 +1183,8 @@ flujo central (registro, publicar, postularse, confirmar, chat, «va en camino»
 
 **Primera semana** (⚪ todos)
 - Admin: «Turnos en vivo» sin acción; «Cargar vencimiento» con el servicio tipeado; «Traer comercios del barrio» siempre falla (carga apagada) sin decir qué hacer; «Revisar identidad» lleva a la cola entera; «Ver como» desde Herramientas entra a una cuenta vacía.
-- ✅ Acceso: sin conexión, login, registro y restablecer dicen «no se pudo» como con una clave mala; ahora dicen que no hay conexión (#PR_TANDA1).
-- ✅ Comercio (#PR_TANDA1): el dueño ve «ya no está disponible» en su propio turno cubierto (ahora va a su turno); más de un tomate en panel y candidatos, y el del turno urgente no (ahora lo lleva el turno terminado sin cobrar); `/buscar` abierta al comercio con 403 (va a `/search`); «check-in», «Dress code» y «c/u» en español; «Marchando» pasa a «Buscando personal» y el aviso dice «Para elegir». Resto de la línea, sin hacer: publicar; «Marchando» sin explicar; panel y Ajustes estirados en la compu; pines que tapan el filtro de distancia.
+- ✅ Acceso: sin conexión, login, registro y restablecer dicen «no se pudo» como con una clave mala; ahora dicen que no hay conexión (#916).
+- ✅ Comercio (#916): el dueño ve «ya no está disponible» en su propio turno cubierto (ahora va a su turno); más de un tomate en panel y candidatos, y el del turno urgente no (ahora lo lleva el turno terminado sin cobrar); `/buscar` abierta al comercio con 403 (va a `/search`); «check-in», «Dress code» y «c/u» en español; «Marchando» pasa a «Buscando personal» y el aviso dice «Para elegir». Resto de la línea, sin hacer: publicar; «Marchando» sin explicar; panel y Ajustes estirados en la compu; pines que tapan el filtro de distancia.
 - Los dos roles: `/assistant` fuera de la estética «Pase» y con poco contraste en oscuro; dictado sin aviso cuando el navegador no lo soporta y sin «cómo habilitarlo» con el permiso denegado.
 - Trabajador: «Disponible» con dos nombres; «Voy en camino» a un scroll y «Llegué» apagado sin razón; avatar de la bienvenida con «T» fija.
 
