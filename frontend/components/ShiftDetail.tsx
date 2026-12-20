@@ -322,10 +322,10 @@ export default function ShiftDetail({ publicShift }: { publicShift: ShiftPublic 
   if (gone) {
     return compuTrabajador ? (
       <div className="estilo-suave lienzo-compu min-h-[calc(100dvh-var(--chrome-top))]">
-        <TurnoNoDisponible />
+        <TurnoNoDisponible id={publicShift.id} />
       </div>
     ) : (
-      <TurnoNoDisponible />
+      <TurnoNoDisponible id={publicShift.id} />
     );
   }
 

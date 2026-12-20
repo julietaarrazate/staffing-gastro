@@ -29,7 +29,7 @@ const NEXT_STEPS: { title: string; detail: string; tag?: string }[] = [
   },
   {
     title: "Trabaja el turno",
-    detail: "El trabajador confirma, llega y marca check-in/check-out el día pactado.",
+    detail: "El trabajador confirma, llega y marca que llegó y que se fue el día pactado.",
   },
   {
     title: "Se califican",

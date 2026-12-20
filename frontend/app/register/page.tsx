@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 import { destinoTrasIngreso } from "@/lib/perfil-faltante";
-import { ApiError } from "@/lib/api";
+import { getErrorMessage } from "@/lib/errors";
 import GoogleAuthButton from "@/components/GoogleAuthButton";
 import { Button, TextField } from "@/components/ui";
 import PantallaAcceso from "@/components/acceso/pase/PantallaAccesoPase";
@@ -118,7 +118,7 @@ function RegisterForm() {
       router.replace(bienvenidaHref(next));
     } catch (err) {
       esperar(err);
-      setError(err instanceof ApiError ? err.message : "No se pudo crear la cuenta");
+      setError(getErrorMessage(err, "No se pudo crear la cuenta"));
       // Cada token de Turnstile sirve una vez: tras un error, uno nuevo.
       setTurnstileReset((n) => n + 1);
     } finally {

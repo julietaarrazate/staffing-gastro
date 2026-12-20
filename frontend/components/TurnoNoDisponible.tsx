@@ -1,5 +1,8 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import PaginaAviso, { type SalidaDeAviso } from "@/components/PaginaAviso";
 import { Skeleton } from "@/components/ui";
@@ -35,20 +38,50 @@ const SIN_SESION: Salidas = {
  *
  * No muestra nada del turno: la API no lo manda, a propósito.
  */
-export default function TurnoNoDisponible() {
-  const { user, loading } = useAuth();
+// Desde `not-found.tsx` (del servidor) no llegan los params: sale de la dirección.
+const idDeLaDireccion = () =>
+  typeof window === "undefined" ? undefined : window.location.pathname.match(/^\/turno\/([^/]+)/)?.[1];
+
+export default function TurnoNoDisponible({ id: idProp }: { id?: string }) {
+  const { user, token, loading } = useAuth();
+  const router = useRouter();
+  // El link público de un turno cubierto no lo muestra, pero su dueño sí puede
+  // verlo (`GET /shifts/{id}` es 404 para cualquier otro comercio): lo mandamos
+  // a ese turno en su panel en vez de decirle que «ya no está disponible».
+  // Del lado del cliente: la página pública es del servidor y no conoce la sesión.
+  const [id, setId] = useState(idProp);
+  useEffect(() => setId((actual) => actual ?? idDeLaDireccion() ?? ""), []);
+  const esComercio = !loading && user?.role === "employer" && !!token;
+  const [esDelDueno, setEsDelDueno] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!esComercio || !token || !id) return;
+    let activo = true;
+    api
+      .get(`/shifts/${id}`, token)
+      .then(() => {
+        if (!activo) return;
+        setEsDelDueno(true);
+        router.replace(`/shifts/${id}/candidates`);
+      })
+      .catch(() => activo && setEsDelDueno(false));
+    return () => {
+      activo = false;
+    };
+  }, [esComercio, token, id, router]);
+  // `id` sin resolver (viene de la dirección, tras montar) cuenta como esperando: sin parpadeo.
+  const esperando = loading || (esComercio && (id === undefined || (id !== "" && esDelDueno !== false)));
   const salidas = user ? (SALIDAS[user.role] ?? SALIDAS.worker) : SIN_SESION;
 
   return (
     <PaginaAviso
       titulo="Este turno ya no está disponible"
       texto="Ya se cubrió o el comercio lo dio de baja."
-      {...(loading ? {} : salidas)}
+      {...(esperando ? {} : salidas)}
     >
       {/* La sesión se lee en el navegador: hasta saberlo no se muestra una
           salida que después cambie por otra (mismo criterio que la acción de
           `ShiftDetail`). */}
-      {loading && <Skeleton className="h-14 w-full rounded-[var(--radius-btn)]" />}
+      {esperando && <Skeleton className="h-14 w-full rounded-[var(--radius-btn)]" />}
     </PaginaAviso>
   );
 }

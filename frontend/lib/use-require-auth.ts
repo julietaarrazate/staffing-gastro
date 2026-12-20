@@ -26,7 +26,15 @@ import type { UserRole } from "@/lib/types";
  * se comporta como siempre. Los roles son los que el backend exige en los
  * endpoints de la pantalla.
  */
-export function useRequireAuth({ roles }: { roles?: readonly UserRole[] } = {}) {
+export function useRequireAuth({
+  roles,
+  desvio,
+}: {
+  roles?: readonly UserRole[];
+  /** A dónde manda a cada rol no permitido en lugar de su home (p. ej. el
+   * comercio que llega a `/buscar` va a `/search`, su búsqueda de personas). */
+  desvio?: Partial<Record<UserRole, string>>;
+} = {}) {
   const { user, token, loading, justLoggedOut, sessionEnded, reconnecting } = useAuth();
   const router = useRouter();
 
@@ -52,8 +60,8 @@ export function useRequireAuth({ roles }: { roles?: readonly UserRole[] } = {}) 
   // la guarda juzga ese rol (el mismo que ve el backend con su token).
   const wrongRole = !loading && !!user && !!token && !!roles && !roles.includes(user.role);
   useEffect(() => {
-    if (wrongRole && user) router.replace(homeDelRol(user.role));
-  }, [wrongRole, user, router]);
+    if (wrongRole && user) router.replace(desvio?.[user.role] ?? homeDelRol(user.role));
+  }, [wrongRole, user, desvio, router]);
 
   return { user, token: wrongRole ? null : token, loading, allowed: !wrongRole };
 }
