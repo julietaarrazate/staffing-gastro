@@ -8,10 +8,13 @@ import { getErrorMessage } from "@/lib/errors";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import { useCompanyPlace } from "@/lib/company-place";
 import Link from "next/link";
-import { SKILL_LABELS, WORKER_SKILLS, WorkerMapResult, WorkerSkill } from "@/lib/types";
+import { SKILL_LABELS, WORKER_SKILLS, WorkerMapResult, WorkerSkill, type Shift } from "@/lib/types";
 import { Button, EmptyState, ErrorBanner, Skeleton } from "@/components/ui";
 import { MapPinIcon, SearchIcon, UsersIcon } from "@/components/icons";
 import PersonaCerca from "@/components/employer/PersonaCerca";
+import type { InvitacionDelTurno } from "@/lib/invitaciones";
+import { familyOf } from "@/lib/panel-comercio";
+import { formatShiftStartPhrase } from "@/lib/datetime";
 import BottomSheet from "@/components/BottomSheet";
 
 function WorkerRowSkeleton() {
@@ -122,6 +125,31 @@ function SearchPageContent() {
   });
   const [radiusKm, setRadiusKm] = useState(15);
   const [filtersRestored, setFiltersRestored] = useState(false);
+  // «Invitar a mi turno» (ADR-0046): con `?turno=` cada persona trae
+  // «Invitar» para ese turno; el comercio elige a mano a quién.
+  const turnoId = isEmployer ? searchParams.get("turno") : null;
+  const [turnoInvitar, setTurnoInvitar] = useState<Shift | null>(null);
+  const [invitadas, setInvitadas] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    if (!turnoId || !token) return;
+    let cancelado = false;
+    Promise.all([
+      api.get<Shift>(`/shifts/${turnoId}`, token),
+      api.get<InvitacionDelTurno[]>(`/shifts/${turnoId}/invitations`, token),
+    ])
+      .then(([turno, invitaciones]) => {
+        if (cancelado) return;
+        setTurnoInvitar(turno);
+        setInvitadas(new Set(invitaciones.map((i) => i.worker_profile_id)));
+      })
+      .catch(() => {
+        // Sin el turno, Buscar sigue como siempre (sin «Invitar»).
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, [turnoId, token]);
+  const invitando = turnoInvitar && familyOf(turnoInvitar.status) === "buscando" ? turnoInvitar : null;
   useEffect(() => {
     if (!filtersRestored) return;
     try {
@@ -387,6 +415,12 @@ function SearchPageContent() {
         // rubros como chips. Toda la fila lleva a su ficha.
         <div className="grid gap-3 py-1 sm:grid-cols-2 md:grid-cols-1">
           {/* Qué quiere decir la marca verde de la lista (ADR-0014). */}
+          {invitando && (
+            <p data-testid="buscar-invitando" className="px-1 text-sm font-semibold text-ink sm:col-span-2 md:col-span-1">
+              Invitando para {SKILL_LABELS[invitando.position]}, {formatShiftStartPhrase(invitando.start_at)}. Tocá «Invitar» en
+              quien te interese: le avisamos y, si dice que va, queda confirmado.
+            </p>
+          )}
           {!loading && (
             <p data-testid="buscar-disponible-ahora" className="px-1 text-xs text-ink-soft sm:col-span-2 md:col-span-1">
               «Disponible ahora» son personas que están cerca en este momento. Al resto lo medimos desde su zona.
@@ -399,7 +433,22 @@ function SearchPageContent() {
               <WorkerRowSkeleton />
             </>
           ) : (
-            workers.map((worker) => <PersonaCerca key={worker.profile_id} worker={worker} />)
+            workers.map((worker) => (
+              <PersonaCerca
+                key={worker.profile_id}
+                worker={worker}
+                invitar={
+                  invitando && token
+                    ? {
+                        shiftId: invitando.id,
+                        token,
+                        invitada: invitadas.has(worker.profile_id),
+                        onInvitada: (id) => setInvitadas((prev) => new Set(prev).add(id)),
+                      }
+                    : undefined
+                }
+              />
+            ))
           )}
           {!loading && hayMas && (
             <Button variant="surface" fullWidth loading={cargandoMas} disabled={cargandoMas} onClick={verMas} className="sm:col-span-2 md:col-span-1">

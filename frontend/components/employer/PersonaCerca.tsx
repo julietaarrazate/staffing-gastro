@@ -10,6 +10,7 @@ import RatingOrNew from "@/components/RatingOrNew";
 import SinFoto from "@/components/ui/SinFoto";
 import { Estrellas } from "@/components/profile/ProfileParts";
 import { formatRating, hasRating } from "@/lib/reputation";
+import { BotonInvitar } from "@/components/employer/Invitar";
 
 /**
  * La foto de quien aparece en Buscar del comercio: redonda; sin foto (o si no
@@ -59,11 +60,43 @@ export function FotoPersona({
  * El nombre y el «Disponible ahora» comparten el mismo contenedor (el que
  * pasa al lector de pantalla y los specs).
  */
-export default function PersonaCerca({ worker }: { worker: WorkerMapResult }) {
+export default function PersonaCerca({
+  worker,
+  invitar,
+}: {
+  worker: WorkerMapResult;
+  /** Con un turno elegido (`/search?turno=`, ADR-0046): «Invitar» al lado de
+   *  la fila. A quien todavía no verificó (con la verificación obligatoria)
+   *  no se lo invita: no aparece el botón. */
+  invitar?: { shiftId: string; token: string; invitada: boolean; onInvitada: (workerProfileId: string) => void };
+}) {
+  if (!invitar) return <FilaPersona worker={worker} />;
+  const fila = <FilaPersona worker={worker} conAccion />;
+  return (
+    <div className="relative" data-testid="persona-con-invitar">
+      {fila}
+      <div className="absolute right-3 top-3">
+        {worker.falta_verificar ? (
+          <span className="chip-suave text-caption font-semibold text-ink-soft">Sin verificar</span>
+        ) : (
+          <BotonInvitar
+            shiftId={invitar.shiftId}
+            workerProfileId={worker.profile_id}
+            token={invitar.token}
+            invitada={invitar.invitada}
+            onInvitada={invitar.onInvitada}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function FilaPersona({ worker, conAccion = false }: { worker: WorkerMapResult; conAccion?: boolean }) {
   return (
     <Link
       href={`/workers/${worker.profile_id}`}
-      className="mapa-turno persona-fila flex items-start gap-3 p-3 transition active:scale-[0.99]"
+      className={`mapa-turno persona-fila flex items-start gap-3 p-3 transition active:scale-[0.99] ${conAccion ? "pr-32" : ""}`}
     >
       <FotoPersona nombre={worker.full_name} url={worker.photo_url} id={worker.profile_id} />
       <div className="min-w-0 flex-1">

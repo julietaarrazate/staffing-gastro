@@ -22,6 +22,8 @@ import CandidatoFila from "@/components/candidate/CandidatoFila";
 import FichaCandidato from "@/components/candidate/FichaCandidato";
 import GuaranteeCard from "@/components/candidate/GuaranteeCard";
 import OidoElegido from "@/components/candidate/OidoElegido";
+import { BotonInvitar } from "@/components/employer/Invitar";
+import type { InvitacionDelTurno } from "@/lib/invitaciones";
 import {
   CardSkeletons,
   EmptyState,
@@ -182,6 +184,33 @@ function ShiftCandidatesContent() {
   // los 1,1 s se volvía sola al panel).
   const [elegido, setElegido] = useState<{ nombre: string; foto: string | null; confirmado: boolean } | null>(null);
   const { keyFor, clear: clearIdempotencyKey } = useIdempotencyKeys();
+  // «Invitar» al lado de «Elegir» en «Recomendados» (ADR-0046): a quién ya se invitó.
+  const [invitadas, setInvitadas] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    if (!token) return;
+    let cancelado = false;
+    api
+      .get<InvitacionDelTurno[]>(`/shifts/${shiftId}/invitations`, token)
+      .then((lista) => {
+        if (!cancelado) setInvitadas(new Set(lista.map((i) => i.worker_profile_id)));
+      })
+      .catch(() => {
+        // Sin la lista, «Invitar» igual funciona: el servidor dice si ya estaba.
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, [token, shiftId]);
+  const botonInvitar = (perfilId: string, faltaVerificar: boolean) =>
+    canAssign && token && !faltaVerificar ? (
+      <BotonInvitar
+        shiftId={shiftId}
+        workerProfileId={perfilId}
+        token={token}
+        invitada={invitadas.has(perfilId)}
+        onInvitada={(id) => setInvitadas((prev) => new Set(prev).add(id))}
+      />
+    ) : undefined;
 
   const load = useCallback(({ silent = false }: { silent?: boolean } = {}) => {
     reloadApps({ silent });
@@ -535,6 +564,7 @@ function ShiftCandidatesContent() {
                   onElegir={elegir(candidates[0].profile_id, candidates[0].full_name, candidates[0].photo_url)}
                   eligiendo={assigning === candidates[0].profile_id}
                   bloqueado={assigning !== null}
+                  invitar={botonInvitar(candidates[0].profile_id, candidates[0].falta_verificar)}
                 />
                 )}
                 {(compu || candidates.length > 1) && (
@@ -556,6 +586,7 @@ function ShiftCandidatesContent() {
                             onElegir={elegir(c.profile_id, c.full_name, c.photo_url)}
                             eligiendo={assigning === c.profile_id}
                             bloqueado={assigning !== null}
+                            invitar={botonInvitar(c.profile_id, c.falta_verificar)}
                           />
                         </li>
                       ))}

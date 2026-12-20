@@ -42,6 +42,7 @@ import {
   type Pendiente,
 } from "@/lib/panel-comercio";
 import { SKILL_LABELS, STATUS_LABELS, type Shift } from "@/lib/types";
+import { elegibles, hrefInvitar, lineaDeInvitaciones, pideInvitar, soloSinVerificar } from "@/lib/invitaciones";
 
 /**
  * El Panel del comercio en la compu (ADR-0033, desde `lg`; maqueta
@@ -179,7 +180,9 @@ function Protagonista({
   verTurno: (shift: Shift) => void;
 }) {
   const buscando = familyOf(shift.status) === "buscando";
-  const n = shift.pending_applicants_count ?? 0;
+  const n = elegibles(shift);
+  const sinVerificar = soloSinVerificar(shift);
+  const invitaciones = lineaDeInvitaciones(shift);
   const conPersona = Boolean(shift.worker_name) && !buscando;
   const pago = `${formatPayCompact(shift)}${shift.tips ? " + propinas" : ""}`;
   const estado = buscando
@@ -224,7 +227,14 @@ function Protagonista({
                 <span className="text-fila font-semibold text-ink">{postulantes(n)} esperan que elijas</span>
               </>
             ) : (
-              <span className="text-fila font-semibold text-ink">Todavía nadie cantó «oído»</span>
+              <span className="text-fila font-semibold text-ink">
+                {sinVerificar
+                  ? `${postulantes(shift.pending_applicants_count ?? 0)} sin verificar la identidad todavía`
+                  : pideInvitar(shift, now)
+                    ? "Nadie se postuló todavía: invitá a gente cerca"
+                    : "Todavía nadie cantó «oído»"}
+                {invitaciones && <span className="block text-caption font-normal text-ink-soft">{invitaciones}</span>}
+              </span>
             )
           ) : conPersona ? (
             <>
@@ -246,9 +256,14 @@ function Protagonista({
           <button type="button" onClick={() => verTurno(shift)} className="boton-compu boton-compu-vidrio">
             Ver turno
           </button>
+          {buscando && n === 0 && (
+            <Link href={hrefInvitar(shift)} className="boton-compu boton-compu-vidrio" data-testid="protagonista-invitar">
+              Invitar gente cerca
+            </Link>
+          )}
           {buscando ? (
             <Link href={`/shifts/${shift.id}/candidates`} className="boton-compu boton-hondo">
-              Elegir a alguien
+              {sinVerificar ? "Ver postulantes" : "Elegir a alguien"}
             </Link>
           ) : shift.worker_profile_id && shift.status !== "cancelado" ? (
             <Link href={`/chats/${shift.id}`} className="boton-compu boton-hondo">
@@ -350,7 +365,7 @@ function ParaAtender({
       <ul role="list" className="lista-compu">
         {vistos.map(({ shift: s, que }) => {
           const { titulo, Icon } = QUE[que];
-          const n = s.pending_applicants_count ?? 0;
+          const n = elegibles(s);
           const detalle =
             que === "elegir"
               ? `${cuandoCorto(s.start_at, now)} · ${postulantes(n)}`
@@ -540,12 +555,20 @@ function FilaTurnoCompu({
   const familia = familyOf(shift.status);
   const buscando = familia === "buscando";
   const tono: Tono = buscando ? "ambar" : (TONO_ESTADO[shift.status] ?? "azul");
-  const n = shift.pending_applicants_count ?? 0;
+  const n = elegibles(shift);
+  const invitaciones = lineaDeInvitaciones(shift);
   const pista = pistaDelTurno(shift, now, true);
   const conPersona = Boolean(shift.worker_name) && shift.status !== "cancelado";
   const nombre = firstNameOf(shift.worker_name);
   const linea = buscando
-    ? `${shift.urgent ? "Urgente · " : ""}Buscando · ${pista || (n > 0 ? postulantes(n) : "todavía nadie se postuló")}`
+    ? `${shift.urgent ? "Urgente · " : ""}Buscando · ${
+        pista ||
+        (n > 0
+          ? postulantes(n)
+          : soloSinVerificar(shift)
+            ? `${postulantes(shift.pending_applicants_count ?? 0)} sin verificar`
+            : "todavía nadie se postuló")
+      }${invitaciones ? ` · ${invitaciones}` : ""}`
     : conPersona
       ? pista && nombre && pista.includes(nombre)
         ? pista
