@@ -10,7 +10,7 @@
 // `components/ActualizadorVersion.tsx`.
 
 // Subir el número si cambia `public/offline.html`; `activate` borra los otros.
-const CACHE = "oido-offline-v1";
+const CACHE = "oido-offline-v2";
 const PAGINA_OFFLINE = "/offline.html";
 
 self.addEventListener("install", (event) => {

@@ -70,3 +70,5 @@ propósito:
 **Queda abierto:** el admin sin ubicación en `/search` busca en un radio desde
 el centro de CABA (es una vista, no «su» punto); si se prefiere que no busque
 hasta compartir la ubicación, es una decisión de producto.
+
+**Arreglo de paso, «Sin conexión»:** la CI de este PR mostró que la página sin conexión podía quedar trabada con la red ya de vuelta (1 de cada 15 en la sesión): si la red volvía mientras «Reintentar» recargaba, el evento `online` pasaba antes de que la página lo escuchara. Ahora `public/offline.html`, con red, prueba cada 5 s si la app responde y recarga recién entonces (sin bucle si el servidor sigue caído). `sw.js` pasa a `oido-offline-v2` para que los teléfonos tomen la página nueva. `e2e/sin-conexion.spec.ts`: 60/60 al repetir.
