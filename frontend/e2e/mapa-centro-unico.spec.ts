@@ -54,12 +54,16 @@ const PERSONAS = [
 
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 
-async function preparar(page: Page, role: "worker" | "employer" | "admin", opciones: { zona?: boolean; local?: boolean } = {}) {
+async function preparar(
+  page: Page,
+  role: "worker" | "employer" | "admin",
+  opciones: { zona?: boolean; local?: boolean; turnos?: unknown[] } = {}
+) {
   await injectSession(page);
   await blockExternalHosts(page);
   await mockEmptyNotifications(page);
   await page.route("**/api/v1/auth/me", (r) => r.fulfill(json(sesion(role))));
-  await page.route("**/api/v1/shifts/feed**", (r) => r.fulfill(json(TURNOS)));
+  await page.route("**/api/v1/shifts/feed**", (r) => r.fulfill(json(opciones.turnos ?? TURNOS)));
   await page.route("**/api/v1/applications/mine", (r) => r.fulfill(json([])));
   await page.route("**/api/v1/workers/me/available-now", (r) => r.fulfill(json({ active: false, until: null })));
   await page.route("**/api/v1/workers/me/profile", (r) =>
@@ -115,7 +119,9 @@ test.describe("trabajador en el Mapa sin GPS", () => {
     await expect(page.locator(".maplibregl-marker").first()).toBeAttached();
     await expect(punto(page)).toHaveCount(0);
     // Las tarjetas no dicen «a X km» medidos desde el Obelisco.
-    await expect(page.getByRole("button", { name: /^Mozo\/a Bar / }).first()).not.toContainText(/\d+(,\d+)? ?km/);
+    const tarjetas = page.getByRole("button", { name: /^Mozo\/a Bar / });
+    await expect(tarjetas).toHaveCount(2);
+    for (let i = 0; i < 2; i++) await expect(tarjetas.nth(i)).not.toContainText(/\d+(,\d+)? ?(km|m)\b/);
     await marcadoresAdentro(page);
   });
 
@@ -178,5 +184,63 @@ test.describe("Buscar turnos en la compu", () => {
     const mapa = page.getByTestId("buscar-mapa");
     await expect(mapa.locator(".puck-punto")).toHaveCount(1);
     await marcadoresAdentro(page, mapa.locator(".maplibregl-map"));
+  });
+});
+
+/**
+ * Un GPS que no contesta hasta que la prueba lo decide (el cartel de permiso
+ * sin responder): `window.__gpsLlega(lat, lng)` lo hace contestar.
+ */
+async function gpsQueNoContesta(page: Page) {
+  await page.addInitScript(() => {
+    const pendientes: PositionCallback[] = [];
+    Object.defineProperty(navigator, "geolocation", {
+      configurable: true,
+      value: {
+        getCurrentPosition: (ok: PositionCallback) => void pendientes.push(ok),
+        watchPosition: () => 0,
+        clearWatch: () => {},
+      },
+    });
+    (window as unknown as { __gpsLlega: (lat: number, lng: number) => void }).__gpsLlega = (lat, lng) => {
+      for (const ok of pendientes.splice(0)) {
+        ok({ coords: { latitude: lat, longitude: lng, accuracy: 10 }, timestamp: Date.now() } as GeolocationPosition);
+      }
+    };
+  });
+}
+
+test.describe("Mapa con un GPS que no contesta", () => {
+  test("a los 8 s deja de esperar: mide desde la zona, con el punto, y encuadra", async ({ page }) => {
+    await gpsQueNoContesta(page);
+    await preparar(page, "worker", { zona: true });
+    await page.goto("/map");
+    await expect(page.locator(".maplibregl-marker").first()).toBeAttached();
+    // Esperando al GPS: sin punto.
+    await expect(punto(page)).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: /cerca de tu zona/ }).first()).toBeVisible({ timeout: 12_000 });
+    await expect(punto(page)).toHaveCount(1);
+    await marcadoresAdentro(page);
+  });
+
+  test("si el GPS llega tarde, manda: recupera los turnos cerca de él y vuelve a encuadrar", async ({ page }) => {
+    // La persona está en La Plata (a ~55 km de su zona en Palermo): el turno de
+    // La Plata queda afuera mientras se mide desde la zona y vuelve con el GPS.
+    const LA_PLATA = { lat: -34.9214, lng: -57.9545 };
+    const turnos = [...TURNOS, turno("t-plata", "Bar La Plata", -34.92, -57.95)];
+    await gpsQueNoContesta(page);
+    await preparar(page, "worker", { zona: true, turnos });
+    await page.goto("/map");
+    await expect(page.getByRole("heading", { name: /cerca de tu zona/ }).first()).toBeVisible({ timeout: 12_000 });
+    const tarjetas = page.getByRole("button", { name: /^Mozo\/a Bar / });
+    await expect(tarjetas).toHaveCount(2);
+    await expect(page.getByText("Bar La Plata")).toHaveCount(0);
+
+    await page.evaluate(({ lat, lng }) => (window as unknown as { __gpsLlega: (a: number, b: number) => void }).__gpsLlega(lat, lng), LA_PLATA);
+    await expect(page.getByRole("heading", { name: /cerca tuyo/ }).first()).toBeVisible();
+    await expect(tarjetas).toHaveCount(1);
+    await expect(tarjetas.first()).toContainText("Bar La Plata");
+    await expect(punto(page)).toHaveCount(1);
+    await marcadoresAdentro(page);
   });
 });

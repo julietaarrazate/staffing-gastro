@@ -251,9 +251,21 @@ function MapaCelularYTablet() {
     // se toca si todavía no estaba eligiendo tarjetas: no le reordenamos
     // la lista abajo.
     const reorder = !userInteractedRef.current;
+    // Se corta desde lo que llegó entero (`fetchedRef`), no desde la lista que
+    // ya se ve: si antes se midió desde la zona y el GPS llega tarde, la lista
+    // vista ya perdió los turnos cerca del GPS y no se recuperarían.
     setShifts((prev) => {
-      const near = nearbyOnly(prev, origin);
-      return reorder ? sortByDistance(near, origin) : near;
+      const near = nearbyOnly(
+        fetchedRef.current.filter((s) => !postulados.current.has(s.id)),
+        origin
+      );
+      if (reorder) return sortByDistance(near, origin);
+      // Ya estaba eligiendo: lo que seguía en la lista mantiene su lugar y lo
+      // que entra va al final.
+      const ids = new Set(near.map((s) => s.id));
+      const quedan = prev.filter((s) => ids.has(s.id));
+      const vistos = new Set(quedan.map((s) => s.id));
+      return [...quedan, ...near.filter((s) => !vistos.has(s.id))];
     });
     setFarFromHere(nearbyOnly(fetchedRef.current, origin).length < fetchedRef.current.length);
     if (reorder) setActiveIndex(0);
