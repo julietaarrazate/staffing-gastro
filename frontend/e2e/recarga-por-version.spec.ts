@@ -62,22 +62,32 @@ test("con la app en uso no corta la pantalla: recarga al cambiar de pantalla", a
   const real = await (await page.request.get("/version.json")).json();
   let servida = real;
   let pedidos = 0;
-  await page.route("**/version.json*", (r) => {
+  // El primer pedido queda retenido hasta que la prueba lo suelta: así el
+  // aviso de «volvió a primer plano» llega con un chequeo en curso (el caso
+  // que antes se descartaba) sin depender de la velocidad de la máquina.
+  let soltarPrimero!: () => void;
+  const primeroRetenido = new Promise<void>((ok) => {
+    soltarPrimero = ok;
+  });
+  await page.route("**/version.json*", async (r) => {
     pedidos += 1;
-    return r.fulfill(json(servida));
+    const cuerpo = servida; // lo que se servía al llegar el pedido
+    if (pedidos === 1) await primeroRetenido;
+    return r.fulfill(json(cuerpo));
   });
   let cargas = 0;
   page.on("load", () => {
     cargas += 1;
   });
   await page.goto("/login");
-  await expect.poll(() => pedidos).toBeGreaterThanOrEqual(1);
-  // Se publica una versión nueva y la app vuelve a primer plano enseguida
-  // (p. ej. tras elegir una foto): avisa, pero no recarga.
+  await expect.poll(() => pedidos).toBe(1);
+  // Se publica una versión nueva y la app vuelve a primer plano mientras el
+  // primer chequeo sigue en curso (p. ej. tras elegir una foto): ese aviso no
+  // se pierde, se repite al terminar; avisa, pero no recarga.
   servida = { version: "version-nueva-e2e" };
-  const antes = pedidos;
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-  await expect.poll(() => pedidos).toBeGreaterThan(antes);
+  soltarPrimero();
+  await expect.poll(() => pedidos).toBeGreaterThanOrEqual(2);
   await page.waitForTimeout(1000);
   expect(cargas).toBe(1);
   // Al pasar a otra pantalla, recarga una vez, ya en la pantalla nueva.

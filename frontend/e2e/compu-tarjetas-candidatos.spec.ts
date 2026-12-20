@@ -117,7 +117,8 @@ test("a 1440: elegir otra fila cambia la ficha; el corazón tiene nombre y estad
   expect((await corazon.boundingBox())!.width).toBe(46);
   await corazon.click();
   await expect(ficha.getByRole("button", { name: "Quitar de favoritos" })).toHaveAttribute("aria-pressed", "true");
-  expect(favoritos).toBe(1);
+  // El corazón cambia al instante (optimista), antes de que salga el pedido: se espera el pedido.
+  await expect.poll(() => favoritos).toBe(1);
 });
 
 test("a 1440: la ficha dice sólo lo que hay (sin turnos ni nota, «Nuevo en Oído»)", async ({ page }) => {
