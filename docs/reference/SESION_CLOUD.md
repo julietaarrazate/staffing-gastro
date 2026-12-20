@@ -281,14 +281,14 @@ cd frontend && npm run build && npx playwright test e2e/zz-captura.spec.ts
 - **Marcar listo pegado a un push puede no disparar las pruebas (2026-12-11,
   #823).** La corrida de ese push vio el PR todavía en borrador, salteó
   pytest, build y E2E y no apareció otra. Mirá los jobs de la corrida: si
-  dicen «skipped» con el PR ya listo, lanzala a mano, que corre todo:
+  dicen «skipped» con el PR ya listo, lanzala a mano, que corre todo (con la
+  E2E completa, unos 30 minutos):
   `gh api -X POST repos/<dueño>/<repo>/actions/workflows/ci.yml/dispatches -f ref=<rama>`.
   Mejor: subí primero, esperá a que aparezca la corrida y recién ahí marcá
   listo.
 - **Si después del push no aparece ninguna corrida de CI en el PR, mirá
-  primero si el PR tiene conflicto.** Con el PR abierto, la corrida de `push`
-  se saltea a propósito (`.github/actions/corrida-duplicada`), y un PR en
-  conflicto no dispara `pull_request`. Resultado: ninguna señal, sin error. Ya
+  primero si el PR tiene conflicto.** CI no escucha `push` (ADR-0050) y un
+  PR en conflicto no dispara `pull_request`. Resultado: ninguna señal, sin error. Ya
   pasó con un PR que estuvo un día así (#394).
 - **Security puede ponerse rojo a mitad de un PR sin que tu diff tenga la
   culpa:** salen advisories nuevos (pasó con pyjwt, undici y Next). Se sube
