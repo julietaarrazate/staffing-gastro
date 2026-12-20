@@ -212,7 +212,7 @@ for (const role of ["worker", "employer"] as const) {
 }
 
 // E1 (auditoría de producto/UI 2026-08-09): a 320-412px, dos <input
-// type="number"> flex-1 ("Cantidad"/"Pago c/u") desbordaban el contenedor
+// type="number"> flex-1 ("Cantidad"/"Pago por persona") desbordaban el contenedor
 // porque no tenían `min-w-0` — confirmado con este mismo detector. Regresión
 // dedicada al ancho mínimo soportado, más angosto que el resto del suite.
 test("encuadre 320px — /shifts/new-event (E1)", async ({ page }) => {

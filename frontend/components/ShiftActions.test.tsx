@@ -39,6 +39,15 @@ function setup(
 }
 
 describe("ShiftActions", () => {
+  it("la acción más urgente (`destacada`) lleva el tomate; sin ella va en negro", () => {
+    const base = { busy: null, locked: false, onRun: vi.fn(), onMarkPaid: vi.fn(), onNoShow: vi.fn(), onCancel: vi.fn() };
+    const { rerender } = render(<ShiftActions shift={shift("finalizado", 20)} {...base} destacada />);
+    const boton = screen.getByRole("button", { name: "Marcar como pagado" });
+    expect(boton).not.toHaveClass("boton-hondo");
+    rerender(<ShiftActions shift={shift("finalizado", 20)} {...base} />);
+    expect(screen.getByRole("button", { name: "Marcar como pagado" })).toHaveClass("boton-hondo");
+  });
+
   it("«Cerrar turno» dispara el cierre del turno", () => {
     const { onRun, onMarkPaid } = setup("check_out");
 

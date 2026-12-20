@@ -74,6 +74,7 @@ export default function ShiftActions({
   onCancel,
   onYaLlego,
   compacta = false,
+  destacada = false,
 }: {
   shift: Shift;
   /** Qué botón muestra el indicador de carga (`<id>:<acción>`). */
@@ -93,6 +94,9 @@ export default function ShiftActions({
   /** La fila compacta del Panel en la compu (ADR-0033): sólo los botones, en
    *  una línea; la línea del estado (`pistaDelTurno`) la pone la fila. */
   compacta?: boolean;
+  /** La acción más urgente de la pantalla (cerrar o cobrar un turno ya terminado):
+   *  lleva el tomate, el único de la pantalla; el resto va en negro. */
+  destacada?: boolean;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [llegadaOpen, setLlegadaOpen] = useState(false);
@@ -141,8 +145,8 @@ export default function ShiftActions({
         ) : step.action ? (
           <Button
             size="sm"
-            variant="surface"
-            className={`boton-hondo ${compacta ? "shrink-0" : "flex-1 basis-44"}`}
+            variant={destacada ? "primary" : "surface"}
+            className={`${destacada ? "" : "boton-hondo "}${compacta ? "shrink-0" : "flex-1 basis-44"}`}
             onClick={() =>
               step.action === "markPaid"
                 ? onMarkPaid()

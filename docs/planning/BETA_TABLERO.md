@@ -1183,8 +1183,8 @@ flujo central (registro, publicar, postularse, confirmar, chat, «va en camino»
 
 **Primera semana** (⚪ todos)
 - Admin (✅ #PR_TANDA2, 2026-12-20): ~~«Turnos en vivo» sin acción~~ (la tarjeta lleva a la ficha del comercio); ~~«Cargar vencimiento» con el servicio tipeado~~ (lista del catálogo + «Otro»); ~~«Traer comercios del barrio» siempre falla~~ (se sacó; ahora «Agregar comercio a mano»); ~~«Revisar identidad» lleva a la cola entera~~ (`?persona=`); ~~«Ver como» desde Herramientas entra a una cuenta vacía~~ (lo explica y lleva a Personas; la ficha dice «Ver como esta persona»). Además: «Compartir la encuesta» (copiar link y WhatsApp) en la pestaña Encuesta.
-- Acceso: sin conexión, login, registro y restablecer dicen «no se pudo» como con una clave mala.
-- Comercio: el dueño ve «ya no está disponible» en su propio turno cubierto; más de un tomate en panel y candidatos, y el del turno urgente no; `/buscar` abierta al comercio con 403; textos en inglés y jerga al publicar; «Marchando» sin explicar; panel y Ajustes estirados en la compu; pines que tapan el filtro de distancia.
+- ✅ Acceso: sin conexión, login, registro y restablecer dicen «no se pudo» como con una clave mala; ahora dicen que no hay conexión (#916).
+- ✅ Comercio (#916): el dueño ve «ya no está disponible» en su propio turno cubierto (ahora va a su turno); más de un tomate en panel y candidatos, y el del turno urgente no (ahora lo lleva el turno terminado sin cobrar); `/buscar` abierta al comercio con 403 (va a `/search`); «check-in», «Dress code» y «c/u» en español; «Marchando» pasa a «Buscando personal» y el aviso dice «Para elegir». Resto de la línea, sin hacer: publicar; «Marchando» sin explicar; panel y Ajustes estirados en la compu; pines que tapan el filtro de distancia.
 - Los dos roles: `/assistant` fuera de la estética «Pase» y con poco contraste en oscuro; dictado sin aviso cuando el navegador no lo soporta y sin «cómo habilitarlo» con el permiso denegado.
 - Trabajador: «Disponible» con dos nombres; «Voy en camino» a un scroll y «Llegué» apagado sin razón; avatar de la bienvenida con «T» fija.
 

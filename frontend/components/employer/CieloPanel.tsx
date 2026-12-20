@@ -50,6 +50,7 @@ export default function CieloPanel({
   conAcciones,
   vacio = false,
   tira = null,
+  elegirNeutro = false,
 }: {
   nombre?: string;
   resumen: ResumenPanel | null;
@@ -60,6 +61,9 @@ export default function CieloPanel({
   vacio?: boolean;
   /** La semana que se toca (`SemanaTira`), debajo. */
   tira?: React.ReactNode;
+  /** Hay algo más urgente (cerrar o cobrar un turno terminado) que lleva el
+   *  tomate de la pantalla: «Elegir a quién va» va en negro. */
+  elegirNeutro?: boolean;
 }) {
   const hola = nombre ? `Hola, ${nombre}.` : "Hola.";
   const hondo = resumen?.enMarcha ?? false;
@@ -86,7 +90,7 @@ export default function CieloPanel({
       {resumen?.marchando ? (
         <span className="chip-vidrio gap-2">
           <span aria-hidden className="pulso-cielo" />
-          Marchando
+          Buscando personal
         </span>
       ) : (
         <span className="md:hidden" />
@@ -183,14 +187,16 @@ export default function CieloPanel({
               {elegir && (
                 <div className="panel-vidrio flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="panel-elegir">
                   <div className="min-w-[min(100%,10rem)] flex-1">
-                    <p className="break-words text-caption font-semibold leading-snug">{cualTurno(elegir)}</p>
+                    <p className="break-words text-caption font-semibold leading-snug">Para elegir · {cualTurno(elegir)}</p>
                     <p className="text-body font-extrabold leading-snug tracking-tight">
                       {postulados === 1 ? "Ya se postuló 1" : `Ya se postularon ${postulados}`}
                     </p>
                   </div>
                   <Link
                     href={`/shifts/${elegir.id}/candidates`}
-                    className="boton-relieve flex min-h-[44px] max-w-full shrink-0 items-center justify-center bg-primary px-4 text-center text-sm font-bold text-night"
+                    className={`boton-relieve flex min-h-[44px] max-w-full shrink-0 items-center justify-center px-4 text-center text-sm font-bold ${
+                      elegirNeutro ? "boton-hondo" : "bg-primary text-night"
+                    }`}
                   >
                     Elegir a quién va
                   </Link>

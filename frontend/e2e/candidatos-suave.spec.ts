@@ -416,3 +416,11 @@ test.describe("en la compu, la lista con la ficha al lado", () => {
     await expect(page.getByTestId("ficha-candidato")).toHaveCount(0);
   });
 });
+
+test("en la compu, eligiendo a quién va, el «Publicar turno» de la barra no compite con «Elegir a…» (COM-03)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await candidatos(page);
+  await page.goto("/shifts/shift-1/candidates");
+  await expect(page.getByRole("heading", { level: 1, name: "Se postularon 2" })).toBeVisible();
+  await expect(page.locator("header").getByRole("link", { name: "Publicar turno" })).toBeHidden();
+});
