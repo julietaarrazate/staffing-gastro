@@ -1,4 +1,4 @@
-# Tanda 5 de la recorrida: pantallas del trabajador y del comercio
+# Tanda 5 de la recorrida: pantallas del trabajador y del comercio (#922)
 
 **Pedido:** Julieta (2026-12-20), tanda 5 de la recorrida previa a la beta (COM-17, COM-18, TRAB-03, TRAB-07, TRAB-10, TRAB-11, TRAB-12).
 
