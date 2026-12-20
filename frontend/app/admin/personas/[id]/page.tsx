@@ -220,7 +220,7 @@ export default function AdminPersonPage() {
             loading={busy === "impersonate"}
             onClick={handleImpersonate}
           >
-            Ver como
+            Ver como esta persona
           </Button>
         )}
         {!u.is_verified && (
@@ -235,7 +235,7 @@ export default function AdminPersonPage() {
           </Button>
         )}
         {detail.identity_status === "pendiente" && (
-          <Button size="sm" variant="surface" disabled={busy !== null} onClick={() => router.push("/admin/verificacion")}>
+          <Button size="sm" variant="surface" disabled={busy !== null} onClick={() => router.push(`/admin/verificacion?persona=${u.id}`)}>
             Revisar identidad
           </Button>
         )}

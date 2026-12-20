@@ -228,6 +228,18 @@ export default function IdentityReviewQueue() {
     load();
   }, [load]);
 
+  // `?persona=<id>` (desde «Revisar identidad» en la ficha de una persona): esa
+  // persona va primera y resaltada, y si no está en la primera página se sigue
+  // trayendo hasta encontrarla (ADM-08).
+  const [persona, setPersona] = useState<string | null>(null);
+  useEffect(() => {
+    setPersona(new URLSearchParams(window.location.search).get("persona"));
+  }, []);
+  const hayPersona = persona !== null && claims.some((c) => c.user_id === persona);
+  const ordenados = hayPersona
+    ? [...claims.filter((c) => c.user_id === persona), ...claims.filter((c) => c.user_id !== persona)]
+    : claims;
+
   async function loadMore() {
     if (!token) return;
     const este = pedido.current;
@@ -249,6 +261,11 @@ export default function IdentityReviewQueue() {
       setLoadingMore(false);
     }
   }
+
+  useEffect(() => {
+    if (persona && !hayPersona && hasMore && !loading && !loadingMore && !moreError) void loadMore();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [persona, hayPersona, hasMore, loading, loadingMore, moreError, claims.length]);
 
   async function decide(claim: PendingClaim, action: "approve" | "reject") {
     if (!token) return;
@@ -348,9 +365,20 @@ export default function IdentityReviewQueue() {
   return (
     <>
     {filtro}
+    {persona && !hayPersona && !hasMore && (
+      <p role="status" className="mb-3 text-sm text-ink-soft">
+        Esa persona no tiene una revisión pendiente: ya se resolvió o todavía no envió sus documentos.
+      </p>
+    )}
     <div className={grilla}>
-      {claims.map((claim) => (
-        <div key={claim.claim_id} className={compu ? "tarjeta-compu admin-c6" : "tarjeta-suave min-w-0 p-5"}>
+      {ordenados.map((claim) => (
+        <div
+          key={claim.claim_id}
+          data-resaltada={persona !== null && claim.user_id === persona ? "true" : undefined}
+          className={`${compu ? "tarjeta-compu admin-c6" : "tarjeta-suave min-w-0 p-5"}${
+            persona !== null && claim.user_id === persona ? " ring-2 ring-ink" : ""
+          }`}
+        >
           <div className="flex items-center gap-3">
             <Avatar
               name={

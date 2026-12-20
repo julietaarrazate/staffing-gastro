@@ -71,7 +71,11 @@ const SUMMARY = {
   snapshots: { Palermo: "2026-11-21T02:00:00+00:00" },
 };
 
-async function mockLeads(page: Page, onPatch?: (body: unknown) => void) {
+async function mockLeads(
+  page: Page,
+  onPatch?: (body: unknown) => void,
+  onCreate?: (body: unknown) => void
+) {
   await page.route("**/api/v1/auth/me", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(ADMIN_SESSION) })
   );
@@ -81,22 +85,17 @@ async function mockLeads(page: Page, onPatch?: (body: unknown) => void) {
   await page.route("**/api/v1/admin/leads/summary**", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(SUMMARY) })
   );
-  await page.route("**/api/v1/admin/leads/import", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        barrio: "Palermo",
-        found: 2,
-        created: 0,
-        updated: 2,
-        fetched_at: "2026-11-21T02:00:00+00:00",
-      }),
-    })
-  );
-  await page.route(/\/api\/v1\/admin\/leads(\?.*)?$/, (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(LEADS) })
-  );
+  await page.route(/\/api\/v1\/admin\/leads(\?.*)?$/, (route) => {
+    if (route.request().method() === "POST") {
+      onCreate?.(route.request().postDataJSON());
+      return route.fulfill({
+        status: 201,
+        contentType: "application/json",
+        body: JSON.stringify({ ...LEADS[0], id: "lead-9", name: "Lo de Marta", osm_ref: "manual/abc" }),
+      });
+    }
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(LEADS) });
+  });
   await page.route("**/api/v1/admin/leads/lead-1", (route) => {
     const body = route.request().postDataJSON();
     onPatch?.(body);
@@ -108,15 +107,19 @@ async function mockLeads(page: Page, onPatch?: (body: unknown) => void) {
   });
 }
 
-async function setup(page: Page, onPatch?: (body: unknown) => void) {
+async function setup(
+  page: Page,
+  onPatch?: (body: unknown) => void,
+  onCreate?: (body: unknown) => void
+) {
   await injectSession(page);
   await skipSplash(page);
   await blockExternalHosts(page);
   await mockEmptyNotifications(page);
-  await mockLeads(page, onPatch);
+  await mockLeads(page, onPatch, onCreate);
 }
 
-test("lista los comercios por prioridad, importa y cambia el estado", async ({ page }) => {
+test("lista los comercios por prioridad y cambia el estado", async ({ page }) => {
   let patched: unknown = null;
   await setup(page, (body) => {
     patched = body;
@@ -131,41 +134,47 @@ test("lista los comercios por prioridad, importa y cambia el estado", async ({ p
     "https://www.instagram.com/donpepe/"
   );
   await expect(page.getByRole("button", { name: "Todos · 2" })).toBeVisible();
-  await expect(page.getByText("Datos de OpenStreetMap del 20/11/2026")).toBeVisible();
-
-  await page.getByRole("button", { name: "Traer comercios del barrio" }).click();
-  await expect(page.getByText("2 comercios: 0 nuevos, 2 actualizados")).toBeVisible();
+  // Ya no hay «Traer comercios del barrio» (2026-12-20): se agregan a mano.
+  await expect(page.getByRole("button", { name: "Traer comercios del barrio" })).toHaveCount(0);
+  await expect(page.getByLabel("Barrio", { exact: true })).toHaveCount(0);
 
   await page.getByLabel("Estado de Bodegón Don Pepe").selectOption("contactado");
   await expect.poll(() => patched).toEqual({ status: "contactado" });
 });
 
-test("barrio sin copia de comercios: lo dice y avisa que la carga está en pausa", async ({ page }) => {
+test("agregar un comercio a mano: sólo el nombre es obligatorio", async ({ page }) => {
+  let creado: Record<string, unknown> | null = null;
+  await setup(page, undefined, (body) => {
+    creado = body as Record<string, unknown>;
+  });
+  await page.goto("/admin/leads");
+  await page.getByRole("button", { name: "Agregar comercio a mano" }).click();
+  const guardar = page.getByRole("button", { name: "Guardar comercio" });
+  await expect(guardar).toBeDisabled();
+  await page.getByLabel("Nombre del local").fill("Lo de Marta");
+  await page.getByLabel("Instagram o web (opcional)").fill("@lodemarta");
+  if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/leads-formulario.png`, fullPage: true });
+  await guardar.click();
+  await expect(page.getByText("Sumaste «Lo de Marta» a la lista")).toBeVisible();
+  expect(creado).toMatchObject({ name: "Lo de Marta", instagram: "@lodemarta", website: "", kind: "restaurante" });
+});
+
+test("sin comercios cargados, el estado vacío explica qué hacer", async ({ page }) => {
   await setup(page);
-  // Las rutas registradas después ganan: Villa Crespo todavía no tiene copia.
-  await page.route("**/api/v1/admin/leads/import", (route) =>
+  await page.route(/\/api\/v1\/admin\/leads(\?.*)?$/, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
+  );
+  await page.route("**/api/v1/admin/leads/summary**", (route) =>
     route.fulfill({
-      status: 409,
+      status: 200,
       contentType: "application/json",
-      body: JSON.stringify({
-        detail: {
-          code: "snapshot_pending",
-          message: "Todavía no tenemos comercios de este barrio. La carga está en pausa.",
-        },
-      }),
+      body: JSON.stringify({ counts: { nuevo: 0, contactado: 0, visitado: 0, interesado: 0, alta: 0, descartado: 0 }, total: 0, snapshots: {} }),
     })
   );
   await page.goto("/admin/leads");
-  await expect(page.getByText("Café Tranquilo").first()).toBeVisible();
-  await page.getByLabel("Barrio").selectOption("Villa Crespo");
-  await expect(
-    page.getByText("Todavía no tenemos comercios de este barrio.", { exact: true })
-  ).toBeVisible();
-
-  await page.getByRole("button", { name: "Traer comercios del barrio" }).click();
-  await expect(
-    page.getByText("Todavía no tenemos comercios de este barrio. La carga está en pausa.")
-  ).toBeVisible();
+  await expect(page.getByText("Todavía no cargaste comercios")).toBeVisible();
+  await expect(page.getByText(/Tocá «Agregar comercio a mano»/)).toBeVisible();
+  if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/leads-vacio.png`, fullPage: true });
 });
 
 for (const theme of ["light", "dark"] as const) {
@@ -202,7 +211,7 @@ test("Imprimir llama a window.print y en papel sólo queda la lista", async ({ p
   await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
   await page.emulateMedia({ media: "print" });
   await expect(hoja).toBeVisible();
-  await expect(hoja.getByRole("heading", { name: "Comercios a captar · Palermo" })).toBeVisible();
+  await expect(hoja.getByRole("heading", { name: "Comercios a captar" , exact: true })).toBeVisible();
   await expect(hoja.getByText(/Todos · 2 comercios · impreso el \d{1,2}\/\d{1,2}\/\d{4}/)).toBeVisible();
   await expect(hoja.getByRole("cell", { name: "Bodegón Don Pepe" })).toBeVisible();
   await expect(hoja.getByRole("cell", { name: "Café Tranquilo" })).toBeVisible();

@@ -175,6 +175,18 @@ test("la cola del admin muestra cada evidencia con su link que vence", async ({ 
   expect(new Set(linkCalls)).toEqual(new Set(["ev-dni", "ev-selfie", "ev-afip"]));
 });
 
+test("con ?persona= la cola pone primera y resalta a esa persona (ADM-08)", async ({ page }) => {
+  await mockAdmin(page, []);
+  await page.goto("/admin/verificacion?persona=u-2");
+  const resaltada = page.locator('[data-resaltada="true"]');
+  await expect(resaltada).toHaveCount(1);
+  await expect(resaltada).toContainText("Bar La Esquina");
+  if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/verificacion-persona.png`, fullPage: true });
+  // Va primera, aunque en la cola esté segunda.
+  const primera = page.locator('[data-resaltada], .tarjeta-suave, .tarjeta-compu').filter({ hasText: "Aprobar" }).first();
+  await expect(primera).toContainText("Bar La Esquina");
+});
+
 test("al decidir manda el envío que vio; si la persona reenvió, lo dice y recarga la cola", async ({
   page,
 }) => {

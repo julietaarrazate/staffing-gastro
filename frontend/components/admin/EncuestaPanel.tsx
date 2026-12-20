@@ -24,13 +24,68 @@ import {
 import { formatArs } from "@/lib/format";
 import { SectionLabel, StatCard, StatCardSkeleton } from "@/components/admin/AdminStats";
 import { Badge, Button, EmptyState, ErrorBanner } from "@/components/ui";
-import { BuildingIcon } from "@/components/icons";
+import { BuildingIcon, CheckIcon, CopyIcon, MessageIcon } from "@/components/icons";
+import { ENCUESTA_URL, encuestaWhatsAppHref } from "@/lib/business-invite";
 import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
 import { useEsCompu } from "@/lib/use-es-compu";
 
 const PAGINA = 20;
 
 export default function EncuestaPanel() {
+  return (
+    <>
+      <CompartirEncuesta />
+      <EncuestaResultados />
+    </>
+  );
+}
+
+/** Desde acá se manda la encuesta: copiar el link o abrir WhatsApp con el
+ * mensaje listo. La acción principal (tomate) es WhatsApp. */
+function CompartirEncuesta() {
+  const compu = useEsCompu();
+  const [copiado, setCopiado] = useState(false);
+  const copiar = async () => {
+    try {
+      await navigator.clipboard.writeText(ENCUESTA_URL);
+      setCopiado(true);
+      setTimeout(() => setCopiado(false), 2500);
+    } catch {
+      // Sin permiso de portapapeles: el link queda a la vista para copiarlo a mano.
+    }
+  };
+  const cuerpo = (
+    <>
+      <p className="font-semibold text-ink">Compartir la encuesta</p>
+      <p className="mt-1 text-sm text-ink-soft">
+        Mandásela a un dueño o encargado de local: son 2 minutos y no necesita cuenta.
+      </p>
+      <p className="mt-2 break-all rounded-[var(--radius-card)] bg-surface px-3 py-2 font-mono text-xs text-ink" data-testid="encuesta-link">
+        {ENCUESTA_URL}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          onClick={() => window.open(encuestaWhatsAppHref(), "_blank", "noopener,noreferrer")}
+        >
+          <MessageIcon size={16} /> Mandar por WhatsApp
+        </Button>
+        <Button size="sm" variant="surface" onClick={copiar}>
+          {copiado ? <CheckIcon size={16} /> : <CopyIcon size={16} />} {copiado ? "Link copiado" : "Copiar link"}
+        </Button>
+      </div>
+    </>
+  );
+  return compu ? (
+    <div className="admin-grilla">
+      <TarjetaAdmin className="admin-c12">{cuerpo}</TarjetaAdmin>
+    </div>
+  ) : (
+    <div className="tarjeta-suave mt-5 p-4">{cuerpo}</div>
+  );
+}
+
+function EncuestaResultados() {
   const { token } = useAuth();
   const [resumen, setResumen] = useState<EncuestaResumen | null>(null);
   const [lista, setLista] = useState<EncuestaLista | null>(null);

@@ -232,6 +232,38 @@ async def test_import_list_and_summary(client, session_factory):
     assert list(summary.json()["snapshots"]) == ["Palermo"]
 
 
+async def test_admin_adds_a_lead_by_hand(client, session_factory):
+    admin = await _make_admin(client, session_factory, "lead_admin_manual@staffya.com")
+    res = await client.post(
+        "/api/v1/admin/leads",
+        json={"name": "  Lo de Marta ", "kind": "bar", "barrio": "Palermo", "phone": " ", "notes": "Hablar con Marta"},
+        headers=admin,
+    )
+    assert res.status_code == 201
+    body = res.json()
+    assert body["name"] == "Lo de Marta"
+    assert body["phone"] is None
+    assert body["status"] == "nuevo"
+    assert body["osm_ref"].startswith("manual/")
+
+    # Dos altas con el mismo nombre no chocan.
+    again = await client.post("/api/v1/admin/leads", json={"name": "Lo de Marta"}, headers=admin)
+    assert again.status_code == 201
+
+    listed = await client.get("/api/v1/admin/leads", headers=admin)
+    assert [lead["name"] for lead in listed.json()].count("Lo de Marta") == 2
+    summary = await client.get("/api/v1/admin/leads/summary", headers=admin)
+    assert summary.json()["counts"]["nuevo"] == 2
+
+
+async def test_manual_lead_requires_a_name_and_admin(client, session_factory):
+    admin = await _make_admin(client, session_factory, "lead_admin_manual2@staffya.com")
+    res = await client.post("/api/v1/admin/leads", json={"name": "   "}, headers=admin)
+    assert res.status_code == 422
+    res = await client.post("/api/v1/admin/leads", json={"name": "Bar X"})
+    assert res.status_code in (401, 403)
+
+
 async def test_reimport_keeps_status_and_notes(client, session_factory):
     admin = await _make_admin(client, session_factory, "lead_admin2@staffya.com")
     await _seed(session_factory)

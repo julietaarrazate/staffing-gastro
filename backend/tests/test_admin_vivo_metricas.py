@@ -144,6 +144,8 @@ async def test_live_shifts_lists_uncovered_most_urgent_first(client, session_fac
     by_title = {s["title"]: s for s in body["shifts"]}
     assert by_title["Viejo sin cubrir"]["company_name"] == "Bodegón Don Pepe"
     assert by_title["Viejo sin cubrir"]["applications"] == 2
+    # La tarjeta lleva a la ficha del comercio: viene el id de su cuenta.
+    assert by_title["Viejo sin cubrir"]["company_user_id"]
     assert by_title["Nuevo sin cubrir"]["applications"] == 0
     assert 39 <= by_title["Viejo sin cubrir"]["minutes_open"] <= 41
     assert by_title["Escalado"]["escalated"] is True

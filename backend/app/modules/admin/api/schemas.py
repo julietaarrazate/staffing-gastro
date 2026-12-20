@@ -292,6 +292,7 @@ class LiveShiftResponse(BaseModel):
     minutes_open: int
     applications: int
     no_show_at: datetime | None = None
+    company_user_id: UUID | None = None
 
 
 class LiveShiftsResponse(BaseModel):

@@ -54,9 +54,25 @@ export function instagramHref(instagram: string | null): string | null {
   return /^[A-Za-z0-9._]{1,30}$/.test(handle) ? `https://www.instagram.com/${handle}/` : null;
 }
 
+/** Un solo campo «Instagram o web» del alta a mano: un usuario («@bar»), una
+ *  dirección de Instagram o algo sin punto es Instagram; lo demás, la web. */
+export function splitInstagramOWeb(value: string): { instagram: string; website: string } {
+  const v = value.trim();
+  if (!v) return { instagram: "", website: "" };
+  const esInstagram = /instagram\.com/i.test(v) || v.startsWith("@") || !v.includes(".");
+  return esInstagram ? { instagram: v, website: "" } : { instagram: "", website: v };
+}
+
 /** Abre el punto en Google Maps (un link, no scraping) para ver fotos y reseñas. */
-export function mapsHref(lead: Pick<Lead, "latitude" | "longitude" | "name">): string {
-  const query = encodeURIComponent(`${lead.name} ${lead.latitude},${lead.longitude}`);
+export function mapsHref(
+  lead: Pick<Lead, "latitude" | "longitude" | "name"> & Partial<Pick<Lead, "barrio" | "address">>
+): string {
+  // Un comercio cargado a mano no tiene coordenadas (0, 0): se busca por nombre y zona.
+  const sinPunto = lead.latitude === 0 && lead.longitude === 0;
+  const zona = [lead.address, lead.barrio].filter(Boolean).join(" ");
+  const query = encodeURIComponent(
+    sinPunto ? `${lead.name} ${zona} Buenos Aires`.replace(/\s+/g, " ").trim() : `${lead.name} ${lead.latitude},${lead.longitude}`
+  );
   return `https://www.google.com/maps/search/?api=1&query=${query}`;
 }
 

@@ -254,7 +254,7 @@ export default function AdminTodayPage() {
           icon={null}
           label="Comercios sin contactar"
           count={inbox.newLeads === null ? null : formatCount(inbox.newLeads, Infinity)}
-          doneLabel="Traer un barrio"
+          doneLabel="Agregar uno a mano"
           action="Contactar"
         />
       </>
@@ -445,7 +445,7 @@ export default function AdminTodayPage() {
                 icon={<BuildingIcon size={14} />}
                 label="Comercios sin contactar"
                 count={inbox.newLeads === null ? null : formatCount(inbox.newLeads, Infinity)}
-                doneLabel="Traer un barrio"
+                doneLabel="Agregar uno a mano"
                 action="Contactar"
               />
             </>

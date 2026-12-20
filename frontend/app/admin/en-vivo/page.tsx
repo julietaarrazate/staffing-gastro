@@ -6,6 +6,7 @@
 // sola cada 30 segundos mientras la pestaña está a la vista. No hay canal de
 // WebSocket para el admin; el polling alcanza para una pantalla que se mira.
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
@@ -66,13 +67,20 @@ function filterFromUrl(): Filter {
 function LiveShiftCard({ shift, showAbsence, compu = false }: { shift: LiveShift; showAbsence: boolean; compu?: boolean }) {
   const assigned = shift.status === "asignado";
   const late = !assigned && shift.minutes_open > PROMISE_MINUTES;
+  const href = shift.company_user_id ? `/admin/personas/${shift.company_user_id}` : null;
+  const Contenedor = (href ? Link : "div") as React.ElementType;
   const where = [SKILL_LABELS[shift.position] ?? shift.position, shift.company_name, shift.city]
     .filter(Boolean)
     .join(" · ");
   return (
     // ADR-0033: desde `lg` una tarjeta de la grilla de 3; el título y la línea
     // del local se parten en vez de cortarse.
-    <div className={compu ? "tarjeta-compu" : "tarjeta-suave min-w-0 p-4 sm:p-5"}>
+    // ADR-0033; 2026-12-20 (ADM-04): la tarjeta lleva a la ficha del comercio
+    // en Personas, que es donde se lo llama o se ve su historial.
+    <Contenedor
+      {...(href ? { href, "aria-label": `Ver la ficha de ${shift.company_name ?? "el comercio"}` } : {})}
+      className={`${compu ? "tarjeta-compu" : "tarjeta-suave min-w-0 p-4 sm:p-5"}${href ? " block" : ""}`}
+    >
       <div className="flex min-w-0 items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
           <p className={`${compu ? "break-words" : "truncate"} font-semibold text-ink`}>
@@ -120,7 +128,8 @@ function LiveShiftCard({ shift, showAbsence, compu = false }: { shift: LiveShift
           {plural(shift.applications, "postulación", "postulaciones")}
         </Badge>
       </div>
-    </div>
+      {href && <p className="mt-3 text-sm font-semibold text-ink underline underline-offset-2">Ver ficha del comercio</p>}
+    </Contenedor>
   );
 }
 

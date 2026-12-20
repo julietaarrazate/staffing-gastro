@@ -26,6 +26,7 @@ import { BarraDeUso, PastillaSemaforo } from "@/components/admin/SemaforoServici
 
 type Borrador = { id: string | null; servicio: string; concepto: string; vence: string; nota: string };
 
+const OTRO = "__otro";
 const VACIO: Borrador = { id: null, servicio: "", concepto: "", vence: "", nota: "" };
 
 function TarjetaServicio({ servicio }: { servicio: Servicio }) {
@@ -117,7 +118,13 @@ export default function AdminServiciosPage() {
     cargar();
   }, [cargar]);
 
+  // Servicios del catálogo (los mismos de «Uso y cupo» y «Se miran a mano»):
+  // el vencimiento se elige de la lista; «Otro» deja escribir uno que no esté.
+  const nombresDeServicios = (datos?.servicios ?? []).map((s) => s.nombre);
+  const [otroServicio, setOtroServicio] = useState(false);
+
   function abrir(inicial: Borrador) {
+    setOtroServicio(inicial.servicio !== "" && !nombresDeServicios.includes(inicial.servicio));
     setBorrador(inicial);
     setPorBorrar(false);
     setErrorDelFormulario(null);
@@ -248,15 +255,45 @@ export default function AdminServiciosPage() {
     >
       {borrador && (
         <form onSubmit={guardar} className="mt-3 flex flex-col gap-3">
-          <TextField
-            label="Servicio"
-            name="servicio"
-            placeholder="NIC Argentina"
-            value={borrador.servicio}
-            onChange={(servicio) => setBorrador({ ...borrador, servicio })}
-            maxLength={60}
-            required
-          />
+          <label className="block text-sm font-medium text-ink">
+            Servicio
+            <select
+              name="servicio"
+              required
+              value={otroServicio ? OTRO : borrador.servicio}
+              onChange={(e) => {
+                if (e.target.value === OTRO) {
+                  setOtroServicio(true);
+                  setBorrador({ ...borrador, servicio: "" });
+                } else {
+                  setOtroServicio(false);
+                  setBorrador({ ...borrador, servicio: e.target.value });
+                }
+              }}
+              className="campo mt-1 min-h-[44px] w-full px-3.5 text-sm font-medium text-ink"
+            >
+              <option value="" disabled>
+                Elegí un servicio
+              </option>
+              {nombresDeServicios.map((nombre) => (
+                <option key={nombre} value={nombre}>
+                  {nombre}
+                </option>
+              ))}
+              <option value={OTRO}>Otro</option>
+            </select>
+          </label>
+          {otroServicio && (
+            <TextField
+              label="¿Cuál?"
+              name="servicio-otro"
+              placeholder="NIC Argentina"
+              value={borrador.servicio}
+              onChange={(servicio) => setBorrador({ ...borrador, servicio })}
+              maxLength={60}
+              required
+            />
+          )}
           <TextField
             label="Qué vence"
             name="concepto"

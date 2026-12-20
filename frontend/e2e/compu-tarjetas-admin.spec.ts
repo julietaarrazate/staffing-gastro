@@ -155,7 +155,7 @@ for (const ancho of [1440, 1920]) {
       expect(new Set(lefts).size).toBe(3);
     });
 
-    test("Leads: un solo tomate (Traer comercios), pestañas arriba y comercios en 3", async ({ page }) => {
+    test("Leads: un solo tomate (Agregar comercio a mano), pestañas arriba y comercios en 3", async ({ page }) => {
       await abrir(page, ancho, "/admin/leads", "Bar 2");
       expect(await tomates(page)).toBe(1);
       const menu = await box(page, ".admin-menu");

@@ -1182,7 +1182,7 @@ flujo central (registro, publicar, postularse, confirmar, chat, «va en camino»
 - ⏸️ `/privacidad` (PostHog con grabación, baja y exportación) con versión de términos nueva: va último, por decisión de Julieta.
 
 **Primera semana** (⚪ todos)
-- Admin: «Turnos en vivo» sin acción; «Cargar vencimiento» con el servicio tipeado; «Traer comercios del barrio» siempre falla (carga apagada) sin decir qué hacer; «Revisar identidad» lleva a la cola entera; «Ver como» desde Herramientas entra a una cuenta vacía.
+- Admin (✅ #PR_TANDA2, 2026-12-20): ~~«Turnos en vivo» sin acción~~ (la tarjeta lleva a la ficha del comercio); ~~«Cargar vencimiento» con el servicio tipeado~~ (lista del catálogo + «Otro»); ~~«Traer comercios del barrio» siempre falla~~ (se sacó; ahora «Agregar comercio a mano»); ~~«Revisar identidad» lleva a la cola entera~~ (`?persona=`); ~~«Ver como» desde Herramientas entra a una cuenta vacía~~ (lo explica y lleva a Personas; la ficha dice «Ver como esta persona»). Además: «Compartir la encuesta» (copiar link y WhatsApp) en la pestaña Encuesta.
 - Acceso: sin conexión, login, registro y restablecer dicen «no se pudo» como con una clave mala.
 - Comercio: el dueño ve «ya no está disponible» en su propio turno cubierto; más de un tomate en panel y candidatos, y el del turno urgente no; `/buscar` abierta al comercio con 403; textos en inglés y jerga al publicar; «Marchando» sin explicar; panel y Ajustes estirados en la compu; pines que tapan el filtro de distancia.
 - Los dos roles: `/assistant` fuera de la estética «Pase» y con poco contraste en oscuro; dictado sin aviso cuando el navegador no lo soporta y sin «cómo habilitarlo» con el permiso denegado.
