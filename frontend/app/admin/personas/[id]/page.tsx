@@ -554,7 +554,7 @@ export default function AdminPersonPage() {
           {cuentaDePrueba && <TarjetaAdmin titulo="Cuenta de prueba">{cuentaDePrueba}</TarjetaAdmin>}
           <TarjetaAdmin titulo="Soporte">
             {detail.tickets.length === 0 ? (
-              <p className="text-sm text-ink-soft">No abrió tickets.</p>
+              <p className="text-sm text-ink-soft">No hizo consultas.</p>
             ) : (
               tickets
             )}
@@ -635,7 +635,7 @@ export default function AdminPersonPage() {
       <div className="mt-8">
         <SectionLabel>Soporte</SectionLabel>
         {detail.tickets.length === 0 ? (
-          <p className="mt-2 px-1 text-sm text-ink-soft">No abrió tickets.</p>
+          <p className="mt-2 px-1 text-sm text-ink-soft">No hizo consultas.</p>
         ) : (
           tickets
         )}

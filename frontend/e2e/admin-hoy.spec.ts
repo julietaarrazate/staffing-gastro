@@ -111,7 +111,7 @@ test("Hoy (celular): cabecera de una línea, pendientes con número y todas las 
   // Pendientes: sólo lo que espera una acción, con el número y un toque que lleva a resolverlo.
   await expect(page.getByRole("link", { name: /Urgentes sin cubrir/ })).toContainText("2");
   await expect(page.getByRole("link", { name: /Identidades por verificar/ })).toContainText("3");
-  await expect(page.getByRole("link", { name: /Tickets de soporte abiertos/ })).toContainText("2");
+  await expect(page.getByRole("link", { name: /Consultas de soporte abiertas/ })).toContainText("2");
   await expect(page.getByRole("link", { name: /Comercios sin contactar/ })).toContainText("14");
   // Lo que está en cero, en una línea (no una tarjeta).
   await expect(page.getByRole("link", { name: /Ausencias de hoy/ })).toHaveCount(0);
@@ -170,7 +170,7 @@ test("sin pendientes, Hoy lo dice en una línea", async ({ page }) => {
   await page.route("**/api/v1/admin/today", (r) => r.fulfill(json({ urgent_uncovered: 0, no_shows_today: 0 })));
   await page.goto("/admin");
   await expect(page.getByTestId("hoy-ceros")).toContainText("Todo al día. Sin urgentes, sin ausencias, identidades al día, soporte al día, sin comercios por contactar.");
-  await expect(page.getByRole("link", { name: /Tickets de soporte abiertos/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Consultas de soporte abiertas/ })).toHaveCount(0);
   // Las secciones siguen a la vista, sin contadores.
   await expect(page.getByRole("region", { name: "Secciones del panel" }).getByRole("link", { name: "Soporte", exact: true })).toBeVisible();
 });

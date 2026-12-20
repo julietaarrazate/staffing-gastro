@@ -243,7 +243,7 @@ export default function AdminTodayPage() {
           compu
           href="/admin/support"
           icon={null}
-          label="Tickets de soporte abiertos"
+          label="Consultas de soporte abiertas"
           count={inbox.openTickets === null ? null : formatCount(inbox.openTickets)}
           doneLabel="Al día"
           action="Responder"
@@ -368,7 +368,7 @@ export default function AdminTodayPage() {
       { href: "/admin/en-vivo?filtro=urgentes", label: "Urgentes sin cubrir", n: inbox.urgentUncovered, count: num(inbox.urgentUncovered), action: "Ver en vivo", cero: "sin urgentes" },
       { href: "/admin/en-vivo?filtro=ausencias", label: "Ausencias de hoy", n: inbox.noShowsToday, count: num(inbox.noShowsToday), action: "Ver ausencias", cero: "sin ausencias" },
       { href: "/admin/verificacion", label: "Identidades por verificar", n: inbox.identities, count: num(inbox.identities, Infinity), action: "Revisar", cero: "identidades al día" },
-      { href: "/admin/support", label: "Tickets de soporte abiertos", n: inbox.openTickets, count: num(inbox.openTickets, INBOX_LIST_LIMIT), action: "Responder", cero: "soporte al día" },
+      { href: "/admin/support", label: "Consultas de soporte abiertas", n: inbox.openTickets, count: num(inbox.openTickets, INBOX_LIST_LIMIT), action: "Responder", cero: "soporte al día" },
       { href: "/admin/leads", label: "Comercios sin contactar", n: inbox.newLeads, count: num(inbox.newLeads, Infinity), action: "Contactar", cero: "sin comercios por contactar" },
     ];
     return (
@@ -435,7 +435,7 @@ export default function AdminTodayPage() {
               <PendingCard
                 href="/admin/support"
                 icon={<MessageIcon size={14} />}
-                label="Tickets de soporte abiertos"
+                label="Consultas de soporte abiertas"
                 count={inbox.openTickets === null ? null : formatCount(inbox.openTickets)}
                 doneLabel="Al día"
                 action="Responder"

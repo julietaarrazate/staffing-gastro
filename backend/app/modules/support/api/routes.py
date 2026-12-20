@@ -295,7 +295,7 @@ async def send_message(
     except TicketClosedError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Este ticket ya está cerrado",
+            detail="Esta consulta ya está cerrada",
         ) from exc
     except EmptyMessageError as exc:
         raise HTTPException(
@@ -321,7 +321,7 @@ async def close_ticket(ticket_id: UUID, current_user: CurrentUserDep, service: S
     except TicketClosedError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Este ticket ya está cerrado",
+            detail="Esta consulta ya está cerrada",
         ) from exc
 
 
@@ -340,5 +340,5 @@ async def reopen_ticket(ticket_id: UUID, _admin: AdminDep, service: ServiceDep):
     except TicketNotClosedError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Este ticket ya está abierto",
+            detail="Esta consulta ya está abierta",
         ) from exc

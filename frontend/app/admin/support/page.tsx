@@ -42,7 +42,7 @@ export default function AdminSupportPage() {
         setTickets(data);
         setError(null);
       })
-      .catch((err) => setError(getErrorMessage(err, "No se pudieron cargar los tickets")))
+      .catch((err) => setError(getErrorMessage(err, "No se pudieron cargar las consultas")))
       .finally(() => setLoading(false));
   }, [token, filter]);
 
@@ -69,7 +69,7 @@ export default function AdminSupportPage() {
   const vacio = (
     <EmptyState
       icon={<MessageIcon size={28} />}
-      title="No hay tickets acá"
+      title="No hay consultas acá"
       subtitle="Cuando alguien reporte un problema, va a aparecer en esta lista."
     />
   );

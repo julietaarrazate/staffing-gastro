@@ -147,7 +147,7 @@ test("Hoy del admin (celular): un contador que no cargó no dice «Al día»; Re
   const tickets = await fallaUnaVez(page, "**/api/v1/support/tickets?**", [{ id: "t1" }, { id: "t2" }]);
   await page.goto("/admin");
 
-  const tarjeta = page.getByRole("link", { name: /Tickets de soporte abiertos/ });
+  const tarjeta = page.getByRole("link", { name: /Consultas de soporte abiertas/ });
   await expect(tarjeta).toContainText("No pudimos cargar");
   await expect(aviso(page)).toBeVisible();
   // La línea de ceros sólo cuenta lo que cargó en 0: nunca el soporte, que no se sabe.
@@ -174,7 +174,7 @@ test("Hoy del admin (compu): un contador que no cargó no dice «Al día»; Rein
   const tickets = await fallaUnaVez(page, "**/api/v1/support/tickets?**", [{ id: "t1" }, { id: "t2" }]);
   await page.goto("/admin");
 
-  const tarjeta = page.getByRole("link", { name: /Tickets de soporte abiertos/ });
+  const tarjeta = page.getByRole("link", { name: /Consultas de soporte abiertas/ });
   await expect(tarjeta).toContainText("No pudimos cargar");
   await expect(tarjeta).not.toContainText("Al día");
   await expect(aviso(page)).toBeVisible();
