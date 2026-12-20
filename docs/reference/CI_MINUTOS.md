@@ -45,6 +45,10 @@ En los públicos no hace falta optimizar nada.
    dependencias en cada PR y una vez por semana. Juntar todos los controles en
    un solo job.
 10. **PRs más grandes y menos seguidos:** juntar los arreglos chicos de un día.
+11. **Pruebas en paralelo dentro de la máquina** (Python: `pytest-xdist` con
+   `pytest -n auto`; JS: los workers del runner). En Oído, pytest pasó de 17 a
+   8,5 minutos con 2 procesos. Ojo: nada al azar en los parámetros de las
+   pruebas, o cada proceso junta una lista distinta y falla.
 
 ## Cuánto gasta Oído (2026-12-20)
 

@@ -114,7 +114,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
-    # pytest tarda ~20 minutos (medido en #928): margen para la máquina de 2 procesadores.
+    # pytest corre en paralelo (-n auto, ~9 minutos en 2 procesadores; 20 en serie en #928): sobra margen.
     timeout-minutes: 40
     defaults:
       run:
@@ -129,7 +129,8 @@ jobs:
       - name: Instalar dependencias
         run: pip install -r requirements.txt
       - name: Tests
-        run: pytest -q
+        # En paralelo, un proceso por núcleo (ADR-0050): 17 → 8,5 min en la sesión con 2.
+        run: pytest -q -n auto
 
   # Un solo job para el frontend (2026-12-20): antes la E2E era otro job que
   # repetía `npm ci` y `npm run build` (unos 3 minutos por corrida).
