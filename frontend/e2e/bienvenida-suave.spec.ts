@@ -58,6 +58,8 @@ for (const rol of ["employer", "worker"] as const) {
       await page.getByRole("button", { name: "Continuar" }).click();
       const paso2 = page.getByRole("list", { name: "Paso 2 de 2: Ubicación" });
       await expect(paso2.locator("li").first().locator("svg.tacha")).toHaveCount(1);
+      // Sin dirección elegida, «Terminar» está apagado y dice qué falta.
+      await expect(page.getByTestId("falta-para-seguir")).toHaveText("Elegí la dirección en el mapa para terminar.");
     } else {
       // «Continuar» está desactivado hasta elegir la zona: ningún ámbar todavía.
       await expect(page.getByTestId("falta-para-seguir")).toHaveText("Elegí tu barrio para seguir.");

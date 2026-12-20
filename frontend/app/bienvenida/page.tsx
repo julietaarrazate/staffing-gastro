@@ -657,7 +657,7 @@ function EmployerOnboarding({ next }: { next: string | null }) {
           {error && <p className="mt-4 text-sm text-danger-text">{error}</p>}
 
           <div className="mt-auto flex flex-col gap-2 pt-8">
-            {latitude === null || longitude === null && <p data-testid="falta-para-seguir" className="text-center text-small text-ink-soft">Elegí la dirección en el mapa para terminar.</p>}
+            {(latitude === null || longitude === null) && <p data-testid="falta-para-seguir" className="text-center text-small text-ink-soft">Elegí la dirección en el mapa para terminar.</p>}
             <Button
               fullWidth
               disabled={latitude === null || longitude === null}

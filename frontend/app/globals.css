@@ -10721,10 +10721,10 @@ html:has([data-palette="pase"]) body {
   background: var(--color-surface);
 }
 /* De noche el gris del papel (#232323) casi no se separa del fondo (#1f1f1f):
-   la burbuja recibida sube un escalón y lleva un borde fino (recorrida
+   la burbuja recibida sube al gris de lo elevado (--color-raised) y lleva un borde fino (recorrida
    2026-12-20, COM-17). La propia queda en #3a3a3a: distinta por tono y por lado. */
 :root:root[data-theme="dark"] .burbuja-ajena {
-  background: #2c2c2c;
+  background: var(--color-raised);
   box-shadow: inset 0 0 0 1px var(--color-line);
 }
 /* El chip del turno en la lista de chats: en claro el relleno del campo es

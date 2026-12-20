@@ -126,6 +126,8 @@ test("sin turno hoy no hay tarjeta destacada ni tomate", async ({ page }) => {
 test("sin turnos asignados el vacío tiene salida: «Buscar turnos» lleva a /buscar", async ({ page }) => {
   await misTurnos(page, []);
   await expect(page.getByText("Todavía no hay turno a tu nombre")).toBeVisible();
+  // Una sola acción en tomate en la pantalla: la salida del vacío.
+  await expect(page.locator("button.boton-relieve:not(:disabled)")).toHaveCount(1);
   await page.getByRole("button", { name: "Buscar turnos" }).click();
   await expect(page).toHaveURL(/\/buscar/);
 });
