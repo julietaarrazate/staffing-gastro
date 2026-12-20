@@ -1,4 +1,4 @@
-# Invitar a un turno (PR por abrir)
+# Invitar a un turno (#920)
 
 **Pedido:** Julieta. «Los comercios deben poder invitar a personal cercano,
 más cuando nadie se postula; el trabajador elige si quiere ir; que no se
