@@ -39,14 +39,23 @@ export function marcarRecargadoPor(version: string): boolean {
   }
 }
 
-/** Pide la versión servida, sin caché. `null` si no se pudo (offline, etc.). */
-export async function pedirVersionRemota(): Promise<string | null> {
+/** Tope de espera de `/version.json`: con señal floja el pedido puede quedar
+ * colgado, y quien espera la respuesta (la pantalla de error) no puede quedar
+ * trabada. Vencido el tope, se trata como «no se sabe» (`null`). */
+export const TOPE_VERSION_MS = 3000;
+
+/** Pide la versión servida, sin caché. `null` si no se pudo (offline, colgado, etc.). */
+export async function pedirVersionRemota(topeMs: number = TOPE_VERSION_MS): Promise<string | null> {
+  const corte = new AbortController();
+  const reloj = setTimeout(() => corte.abort(), topeMs);
   try {
-    const r = await fetch(`/version.json?t=${Date.now()}`, { cache: "no-store" });
+    const r = await fetch(`/version.json?t=${Date.now()}`, { cache: "no-store", signal: corte.signal });
     if (!r.ok) return null;
     const d = (await r.json()) as { version?: unknown };
     return typeof d.version === "string" && d.version ? d.version : null;
   } catch {
     return null;
+  } finally {
+    clearTimeout(reloj);
   }
 }
