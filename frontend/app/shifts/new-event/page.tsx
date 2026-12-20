@@ -15,6 +15,7 @@ import { useCompanyPlace } from "@/lib/company-place";
 import ShiftDayHint from "@/components/ShiftDayHint";
 import PreChequeoAsistente, {
   ConfirmarPublicacion,
+  faltanDe,
   type RenglonChequeo,
 } from "@/components/PreChequeoAsistente";
 import { finConDiaResuelto, resolverHorario, terminaAlDiaSiguiente } from "@/lib/turno-horario";
@@ -295,6 +296,9 @@ function NewEventForm() {
   }
   const inicioIso = horario.valido ? localInputToArgentinaISO(startAt) : null;
   const finIso = horario.valido ? localInputToArgentinaISO(horario.fin) : null;
+  // En el chequeo se ve lo cargado aunque el horario todavía no cierre.
+  const inicioVisible = startAt ? localInputToArgentinaISO(startAt) : null;
+  const finVisible = endAt ? localInputToArgentinaISO(horario.fin || endAt) : null;
   const tramo = (desde: string, hasta: string) =>
     `${formatShiftTime(localInputToArgentinaISO(desde))} → ${formatShiftTime(localInputToArgentinaISO(hasta))}`;
   const extras = [
@@ -303,43 +307,44 @@ function NewEventForm() {
     urgent ? "Urgente" : null,
     dressCode.trim() ? `Vestimenta: ${dressCode.trim()}` : null,
   ].filter((e): e is string => e !== null);
-  const faltan = [
-    name.trim() === "" ? "El nombre del evento" : null,
-    horario.valido
-      ? null
-      : startAt === ""
-        ? "Cuándo empieza"
-        : endAt === ""
-          ? "Cuándo termina"
-          : "Un horario válido",
-    hasPlace ? null : "La zona",
-    ...roles.flatMap((r) => [
-      Number(r.count) >= 1 ? null : `La cantidad de ${SKILL_LABELS[r.position]}`,
-      Number(r.payAmount) > 0 ? null : `El pago de ${SKILL_LABELS[r.position]}`,
-      (horarioDe(r)?.valido ?? true) ? null : `Un horario válido para ${SKILL_LABELS[r.position]}`,
-    ]),
-  ].filter((f): f is string => f !== null);
+  // Un solo aviso por el horario del evento, aunque falte en tres renglones.
+  const faltaHorario = horario.valido
+    ? null
+    : startAt === ""
+      ? "Cuándo empieza"
+      : endAt === ""
+        ? "Cuándo termina"
+        : "Un horario válido";
   const renglonesChequeo: RenglonChequeo[] = [
-    { clave: "nombre", etiqueta: "Nombre", valor: name.trim() || null, onEditar: () => editar("evento-nombre") },
+    {
+      clave: "nombre",
+      etiqueta: "Nombre",
+      valor: name.trim() || null,
+      falta: name.trim() === "" ? "El nombre del evento" : null,
+      onEditar: () => editar("evento-nombre"),
+    },
     {
       clave: "dia",
       etiqueta: "Día",
-      valor: inicioIso ? mayuscula(formatShiftDayLong(inicioIso)) : null,
+      valor: inicioVisible ? mayuscula(formatShiftDayLong(inicioVisible)) : null,
       detalle: !horario.valido ? (horario.errorInicio ?? horario.errorFin ?? null) : null,
+      falta: faltaHorario,
       onEditar: () => editar("evento-horario"),
     },
     {
       clave: "desde",
       etiqueta: "Desde",
-      valor: inicioIso ? formatShiftTime(inicioIso) : null,
+      valor: inicioVisible ? formatShiftTime(inicioVisible) : null,
+      falta: faltaHorario,
       onEditar: () => editar("evento-horario"),
     },
     {
       clave: "hasta",
       etiqueta: "Hasta",
-      valor: finIso
-        ? `${formatShiftTime(finIso)}${inicioIso && argentinaDateOf(finIso) !== argentinaDateOf(inicioIso) ? " del día siguiente" : ""}`
+      valor: finVisible
+        ? `${formatShiftTime(finVisible)}${inicioVisible && argentinaDateOf(finVisible) !== argentinaDateOf(inicioVisible) ? " del día siguiente" : ""}`
         : null,
+      falta: faltaHorario,
       onEditar: () => editar("evento-horario"),
     },
     ...roles.map((r): RenglonChequeo => {
@@ -356,6 +361,11 @@ function NewEventForm() {
             : "Horario del evento",
           Number(r.payAmount) > 0 ? `${formatArs(Number(r.payAmount))} por persona` : "Falta el pago",
         ].join(" · "),
+        falta: [
+          Number(r.count) >= 1 ? null : `La cantidad de ${SKILL_LABELS[r.position]}`,
+          Number(r.payAmount) > 0 ? null : `El pago de ${SKILL_LABELS[r.position]}`,
+          (propio?.valido ?? true) ? null : `Un horario válido para ${SKILL_LABELS[r.position]}`,
+        ].filter((f): f is string => f !== null),
         onEditar: () => editar(`rol-${r.key}`),
       };
     }),
@@ -364,9 +374,12 @@ function NewEventForm() {
       clave: "donde",
       etiqueta: "Dónde",
       valor: hasPlace ? (usingCompanyPlace && companyPlace ? companyPlace.label : city) : null,
+      falta: hasPlace ? null : "La zona",
       onEditar: () => editar("evento-zona"),
     },
   ];
+  // Lo que falta sale de los mismos renglones que se ven (`faltanDe`).
+  const faltan = faltanDe(renglonesChequeo);
   const resumenEnUnaLinea = [
     name.trim(),
     plural(totalRequested, "persona", "personas"),
@@ -477,7 +490,6 @@ function NewEventForm() {
           <PreChequeoAsistente
             renglones={renglonesChequeo}
             supuestos={chequeo.supuestos}
-            faltan={faltan}
             confirmado={confirmado}
             onConfirmar={setConfirmado}
           />
