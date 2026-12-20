@@ -617,16 +617,14 @@ function MyShiftsPanel() {
   const resumen = useMemo(() => (cargado ? resumenPanel(shifts) : null), [cargado, shifts]);
   // Lo más urgente: un turno terminado que falta cerrar o cobrar. Lleva el tomate
   // de la pantalla; «Elegir a quién va» (de otro turno, más adelante) pasa a negro.
-  const urgenteId = useMemo(
-    () =>
-      cargado
-        ? (shifts.find((s) => {
-            const a = nextStepFor(s).action;
-            return a === "finish" || a === "markPaid";
-          })?.id ?? null)
-        : null,
-    [cargado, shifts],
-  );
+  // Se busca sólo entre los turnos que se dibujan (semana y día a la vista): si el
+  // urgente quedó fuera, «Elegir» conserva el tomate.
+  const urgenteId = cargado
+    ? (vistos.find((s) => {
+        const a = nextStepFor(s).action;
+        return a === "finish" || a === "markPaid";
+      })?.id ?? null)
+    : null;
   const titulo = useMemo(() => (cargado ? tituloDelDia(shifts, dia, now) : null), [cargado, shifts, dia, now]);
   // La compu (ADR-0032): la tarjeta «Esta semana» del cielo y «Para atender»
   // de la hoja salen de los mismos turnos que ya se cargan, sin pedidos nuevos.

@@ -13,3 +13,6 @@
 **Por qué así:** el «+» de la barra de abajo queda como excepción (ADR-0039). No se rediseñó el aviso para mostrar el turno de hoy: es una acción pendiente de otro día y se aclaró con el texto.
 
 **Queda abierto:** `/privacidad` y `/terminos` siguen diciendo «check-in/check-out» (van últimos, con versión legal nueva). «Guardar cambios» y «Mejorá tu plan» también compiten con la barra en el celular según la recorrida: no se tocaron.
+
+**Excepción anotada:** en candidatos a 1280 el «Publicar turno» de la barra se oculta siempre, no sólo cuando hay algo para elegir: saber si hay postulantes obliga a pasar el estado de la página al `Navbar`, y se dejó así por no complicarlo. Sin postulantes, «Publicar turno» sigue en el «+» de la barra de abajo (celular) y en el panel.
+**Ajustes de la revisión:** el turno urgente se busca sólo entre los turnos que se dibujan (semana y día a la vista); y `TurnoNoDisponible` trata el id aún sin resolver como «esperando» para un comercio, sin parpadeo del aviso.

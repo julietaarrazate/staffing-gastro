@@ -261,3 +261,18 @@ test("en la compu, el Panel vacío cuenta los tres pasos al costado, uno debajo 
   expect(ys[1]).toBeGreaterThan(ys[0]);
   expect(ys[2]).toBeGreaterThan(ys[1]);
 });
+
+test("si el turno terminado sin cobrar no se dibuja (otro día elegido en la tira), «Elegir a quién va» conserva el tomate (COM-03)", async ({ page }) => {
+  await panel(page, [
+    shift("s1", "publicado", "mozo", { pending_applicants_count: 2, start_at: isoDesdeJueves(3, "21:00"), end_at: isoDesdeJueves(3, "23:00") }),
+    shift("s9", "finalizado", "barista", { worker_name: "Tomás Ruiz", ...HOY }),
+  ]);
+  await page.goto("/shifts");
+  await expect(page.locator('[data-shift-id="s9"]')).toHaveCount(1);
+  await page.getByTestId("panel-cielo").getByRole("button", { name: /domingo 22/ }).click();
+  await expect(page.locator('[data-shift-id="s1"]')).toHaveCount(1);
+  await expect(page.locator('[data-shift-id="s9"]')).toHaveCount(0);
+  const elegir = page.getByTestId("panel-elegir").getByRole("link", { name: "Elegir a quién va" });
+  await expect(elegir).not.toHaveClass(/boton-hondo/);
+  expect(await elegir.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain("rgb(184, 50, 28)");
+});

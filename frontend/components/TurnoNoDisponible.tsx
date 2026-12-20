@@ -50,11 +50,11 @@ export default function TurnoNoDisponible({ id: idProp }: { id?: string }) {
   // a ese turno en su panel en vez de decirle que «ya no está disponible».
   // Del lado del cliente: la página pública es del servidor y no conoce la sesión.
   const [id, setId] = useState(idProp);
-  useEffect(() => setId((actual) => actual ?? idDeLaDireccion()), []);
-  const esComercio = !loading && user?.role === "employer" && !!token && !!id;
+  useEffect(() => setId((actual) => actual ?? idDeLaDireccion() ?? ""), []);
+  const esComercio = !loading && user?.role === "employer" && !!token;
   const [esDelDueno, setEsDelDueno] = useState<boolean | null>(null);
   useEffect(() => {
-    if (!esComercio || !token) return;
+    if (!esComercio || !token || !id) return;
     let activo = true;
     api
       .get(`/shifts/${id}`, token)
@@ -68,7 +68,8 @@ export default function TurnoNoDisponible({ id: idProp }: { id?: string }) {
       activo = false;
     };
   }, [esComercio, token, id, router]);
-  const esperando = loading || (esComercio && esDelDueno !== false);
+  // `id` sin resolver (viene de la dirección, tras montar) cuenta como esperando: sin parpadeo.
+  const esperando = loading || (esComercio && (id === undefined || (id !== "" && esDelDueno !== false)));
   const salidas = user ? (SALIDAS[user.role] ?? SALIDAS.worker) : SIN_SESION;
 
   return (
