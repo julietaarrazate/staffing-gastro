@@ -1,4 +1,4 @@
-# CI con cupo de minutos: E2E esencial en cada PR y completa en la sesión
+# CI con cupo de minutos: E2E esencial en cada PR y completa en la sesión (#928)
 
 **Pedido:** Julieta, 2026-12-20. Antes de pasar a privado este repo y otros de su cuenta, que los minutos de GitHub Actions alcancen para todos sin perder pruebas ni seguridad.
 
