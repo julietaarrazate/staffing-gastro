@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { CLAVE_RECARGA_POR_ERROR, esErrorDeCarga, hayVersionDistinta, puedeRecargarPorError } from "./recarga-por-error";
+import {
+  CLAVE_RECARGA_POR_ERROR,
+  debeReportarError,
+  esErrorDeCarga,
+  hayVersionDistinta,
+  puedeRecargarPorError,
+} from "./recarga-por-error";
 
 describe("esErrorDeCarga", () => {
   it.each([
@@ -49,5 +55,20 @@ describe("hayVersionDistinta", () => {
     expect(hayVersionDistinta("a", "a")).toBe(false);
     expect(hayVersionDistinta("", "b")).toBe(false);
     expect(hayVersionDistinta("a", null)).toBe(false);
+  });
+});
+
+describe("debeReportarError", () => {
+  it("un error de una versión vieja que se va a recargar no se reporta (es ruido)", () => {
+    expect(debeReportarError({ versionVieja: true, vaARecargar: true })).toBe(false);
+  });
+
+  it("un error de la versión actual se reporta siempre, recargue o no", () => {
+    expect(debeReportarError({ versionVieja: false, vaARecargar: false })).toBe(true);
+    expect(debeReportarError({ versionVieja: false, vaARecargar: true })).toBe(true);
+  });
+
+  it("de una versión vieja que no se puede recargar (ya recargó y sigue igual), se reporta", () => {
+    expect(debeReportarError({ versionVieja: true, vaARecargar: false })).toBe(true);
   });
 });

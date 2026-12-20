@@ -7,8 +7,6 @@
 // una recarga por versión; ésta, una cada tanto (el error se puede repetir
 // sin que cambie la versión).
 
-import { VERSION_LOCAL, pedirVersionRemota } from "./version-app";
-
 export const CLAVE_RECARGA_POR_ERROR = "oido:recarga-por-error";
 
 /** Una recarga sola cada tanto: si tras recargar el código sigue sin llegar
@@ -53,10 +51,11 @@ export function hayVersionDistinta(local: string, remota: string | null): boolea
   return Boolean(local) && Boolean(remota) && local !== remota;
 }
 
-/** Para CUALQUIER error: una app abierta de antes de un deploy rompe con
- * mensajes que no se parecen a una carga fallida (`m.f is not a function`).
- * Pide la versión servida y, si no es la del bundle, avisa con `true` (la
- * pantalla de error usa eso para que «Probar de nuevo» recargue completo). */
-export async function hayVersionNuevaServida(): Promise<boolean> {
-  return hayVersionDistinta(VERSION_LOCAL, await pedirVersionRemota());
+/** ¿Se manda el error a Sentry? Sí, salvo cuando ya se sabe que viene de una
+ * versión vieja (la servida no es la del bundle: la app quedó abierta de antes
+ * de un deploy) y la app se va a recargar sola: eso es ruido, no un bug, y la
+ * recarga lo arregla. Si es de la versión actual, o si es de una vieja pero no
+ * se puede recargar (ya se recargó hace poco y sigue igual), se reporta. */
+export function debeReportarError(opts: { versionVieja: boolean; vaARecargar: boolean }): boolean {
+  return !(opts.versionVieja && opts.vaARecargar);
 }
