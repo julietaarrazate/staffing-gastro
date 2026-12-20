@@ -1216,6 +1216,7 @@ function MatchesContent() {
                   <EmptyState
                     title="Todavía no hay turno a tu nombre"
                     subtitle="Cuando un local te elija, queda clavado acá, con el horario y cómo llegar."
+                    primaryAction={{ label: "Buscar turnos", onClick: () => router.push("/buscar") }}
                   />
                 </div>
               ) : (
@@ -1269,6 +1270,7 @@ function MatchesContent() {
                     icon={<ClockIcon size={28} />}
                     title="No tenés postulaciones activas"
                     subtitle="Postulate a un turno desde Inicio. Acá vas a seguir su estado."
+                    primaryAction={{ label: "Buscar turnos", onClick: () => router.push("/buscar") }}
                   />
                 </div>
               ) : (
@@ -1413,6 +1415,7 @@ function MatchesContent() {
             <EmptyState
               title="Todavía no hay turno a tu nombre"
               subtitle="Cuando un local te elija, queda clavado acá, con el horario y cómo llegar."
+              primaryAction={{ label: "Buscar turnos", onClick: () => router.push("/buscar") }}
             />
           ) : (
             activeShifts.length > 0 && (
@@ -1468,6 +1471,7 @@ function MatchesContent() {
               icon={<ClockIcon size={28} />}
               title="No tenés postulaciones activas"
               subtitle="Postulate a un turno desde Inicio. Acá vas a seguir su estado."
+              primaryAction={{ label: "Buscar turnos", onClick: () => router.push("/buscar") }}
             />
           ) : (
             <>

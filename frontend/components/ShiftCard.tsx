@@ -11,7 +11,7 @@ import {
   ClockIcon,
   FlameIcon,
   MapPinIcon,
-  RouteIcon,
+  NavigationIcon,
   ShieldIcon,
 } from "@/components/icons";
 import { formatAgo, formatDuration, formatShiftWhen, formatShiftWhenLive, shiftDurationMinutes } from "@/lib/datetime";
@@ -443,7 +443,7 @@ export default function ShiftCard({
                   variant="surface"
                   size="sm"
                   fullWidth
-                  leftIcon={<RouteIcon size={15} />}
+                  leftIcon={<NavigationIcon size={15} />}
                   onClick={() =>
                     window.open(
                       `https://www.google.com/maps/dir/?api=1&destination=${shift.latitude},${shift.longitude}`,

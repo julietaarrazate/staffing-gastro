@@ -10,7 +10,7 @@ import { useEsCompu } from "@/lib/use-es-compu";
 import { Avatar, ErrorBanner, Skeleton } from "@/components/ui";
 import FichaSuave from "@/components/profile/FichaSuave";
 import FichaTrabajadorContenido from "@/components/profile/FichaTrabajadorContenido";
-import TarjetaPersona, { IndicadoresPersona, indicadoresDe } from "@/components/profile/TarjetaPersonaCompu";
+import TarjetaPersona, { IndicadoresPersona, indicadoresDe, puestosDe } from "@/components/profile/TarjetaPersonaCompu";
 import { FavoriteToggle } from "@/components/profile/FichaTrabajadorContenido";
 import { hasRating } from "@/lib/reputation";
 import { CheckIcon, ChevronLeftIcon } from "@/components/icons";
@@ -210,7 +210,7 @@ function FichaCompu({
             )
           }
         >
-          <IndicadoresPersona indicadores={indicadoresDe(profile)} conNuevo={sinHistoria} />
+          <IndicadoresPersona indicadores={indicadoresDe(profile)} conNuevo={sinHistoria} nuevoDetalle={puestosDe(profile)} />
         </TarjetaPersona>
       }
     />

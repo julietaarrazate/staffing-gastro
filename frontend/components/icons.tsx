@@ -36,6 +36,7 @@ import {
   Download,
   Flame,
   Footprints,
+  HandPlatter,
   Heart,
   Home,
   type LucideProps,
@@ -43,6 +44,7 @@ import {
   MapPin,
   Medal,
   MessageCircle,
+  Navigation,
   Mic,
   MicOff,
   Pencil,
@@ -118,6 +120,10 @@ export const UtensilsIcon = make(Utensils);
 export const WalletIcon = make(Wallet);
 export const FlameIcon = make(Flame);
 export const RouteIcon = make(Route);
+/** «Cómo llegar»: la flecha de navegación (la ruta con dos puntos parecía un filtro). */
+export const NavigationIcon = make(Navigation);
+/** Mozo/a: la bandeja con la mano. */
+export const BandejaIcon = make(HandPlatter);
 export const ScaleIcon = make(Scale);
 export const ShieldIcon = make(Shield);
 export const ChevronDownIcon = make(ChevronDown);
