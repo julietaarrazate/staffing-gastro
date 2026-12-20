@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diasParaDuplicar, resolverHorario } from "./turno-horario";
+import { diasParaDuplicar, finConDiaResuelto, resolverHorario } from "./turno-horario";
 
 // 2026-11-20 12:00 hora de Argentina (UTC-3) = 15:00 UTC.
 const AHORA = new Date("2026-11-20T15:00:00Z");
@@ -64,5 +64,23 @@ describe("diasParaDuplicar", () => {
   });
   it("la próxima semana que no pasó si el original es viejo", () => {
     expect(diasParaDuplicar("2026-10-30T18:00:00-03:00", AHORA)).toBe(21);
+  });
+});
+
+describe("finConDiaResuelto", () => {
+  it("fin antes del inicio el mismo día: pasa a la fecha siguiente", () => {
+    expect(finConDiaResuelto("2026-12-19T21:00", "2026-12-19T02:00")).toBe("2026-12-20T02:00");
+  });
+  it("cruza fin de mes y de año", () => {
+    expect(finConDiaResuelto("2026-12-31T22:00", "2026-12-31T03:30")).toBe("2027-01-01T03:30");
+  });
+  it("si el fin ya es posterior, o de otra fecha, o falta algo, no toca nada", () => {
+    expect(finConDiaResuelto("2026-12-19T21:00", "2026-12-19T23:00")).toBe("2026-12-19T23:00");
+    expect(finConDiaResuelto("2026-12-19T21:00", "2026-12-20T02:00")).toBe("2026-12-20T02:00");
+    expect(finConDiaResuelto("", "2026-12-19T02:00")).toBe("2026-12-19T02:00");
+    expect(finConDiaResuelto("2026-12-19T21:00", "")).toBe("");
+  });
+  it("al cambiar el inicio, el fin que quedó antes pasa al día siguiente", () => {
+    expect(finConDiaResuelto("2026-12-19T22:00", "2026-12-19T20:00")).toBe("2026-12-20T20:00");
   });
 });

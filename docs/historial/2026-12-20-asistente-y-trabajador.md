@@ -14,3 +14,15 @@
 **Por qué así:** TRAB-01 pedía «mismo nombre»; no son el mismo estado (recibir turnos vs. compartir la ubicación 4 h, ADR-0014), así que se distinguieron los nombres sin tocar qué se comparte.
 
 **Queda abierto:** voz y push reales en iPhone y con permisos del sistema no se pueden probar con navegador automático.
+
+## Lo que vio Julieta en el teléfono (Pedido: Julieta)
+
+**Pedido:** Julieta, probando la app en su teléfono.
+
+**Qué cambió:**
+- «Algo salió mal» tras un deploy: la app abierta de antes mezcla código viejo y nuevo y rompe con `m.f is not a function` o «module factory is not available». `esErrorDeCarga` reconoce ese mensaje, y `app/error.tsx` y `app/global-error.tsx`, con CUALQUIER error, piden `/version.json`; si es distinta de la del bundle recargan solos (con el freno anti-loop de `puedeRecargarPorError`) y «Probar de nuevo» recarga completo (`lib/recarga-por-error.ts`). `ActualizadorVersion` ya chequeaba al volver la pestaña a primer plano: sin cambios.
+- Publicar turno y evento, paso «Cuándo»: si el fin cae antes del inicio el mismo día, el campo «Fin» pasa solo a la fecha del día siguiente, al elegir el fin o al cambiar el inicio (`finConDiaResuelto` en `lib/turno-horario.ts`; `app/shifts/new/page.tsx`, `app/shifts/new-event/page.tsx`, también los puestos con horario propio).
+- Ajustes → «Eliminar mi cuenta»: la ventana pregunta «¿Seguro que querés eliminar tu cuenta?» y el botón de salida dice «Cancelar» (antes «Volver») (`components/profile/TusDatos.tsx`).
+- Tema oscuro: el logo grande de la cabecera negra va en tomate también en oscuro (3,3:1 sobre el negro, por encima del 3:1 de un dibujo) (`.marca-firma` en `globals.css`). «Elegir a quién va» del panel ya era tomate salvo con un turno terminado sin cobrar; se verificó en claro y oscuro, sin cambios.
+
+**Queda abierto:** el panel promete elegir aunque ningún postulante esté verificado: `GET /shifts/me` sólo trae `pending_applicants_count`; haría falta un conteo de postulantes elegibles.

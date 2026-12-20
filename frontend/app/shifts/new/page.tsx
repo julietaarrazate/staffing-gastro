@@ -36,7 +36,7 @@ import {
   localInputToArgentinaISO,
 } from "@/lib/datetime";
 import { useEsCompu } from "@/lib/use-es-compu";
-import { diasParaDuplicar, resolverHorario } from "@/lib/turno-horario";
+import { diasParaDuplicar, finConDiaResuelto, resolverHorario } from "@/lib/turno-horario";
 import { MENSAJE_SIN_DICTADO, mensajeDeErrorDeDictado, useVoiceDictation } from "@/lib/use-voice-dictation";
 import { AI_SHIFT_DRAFT_STORAGE_KEY } from "@/lib/use-ai-assistant";
 import LocationPicker, { LocationSelection } from "@/components/LocationPicker";
@@ -1140,6 +1140,8 @@ function NewShiftWizard() {
                       onChange={(e) => {
                         tocar("startAt");
                         setStartAt(e.target.value);
+                        // «De 21:00 a 02:00»: el fin pasa solo al día siguiente.
+                        setEndAt((fin) => finConDiaResuelto(e.target.value, fin));
                       }}
                       aria-invalid={horario.errorInicio ? true : undefined}
                       aria-describedby={horario.errorInicio ? "error-inicio" : undefined}
@@ -1159,7 +1161,7 @@ function NewShiftWizard() {
                       value={endAt}
                       onChange={(e) => {
                         tocar("endAt");
-                        setEndAt(e.target.value);
+                        setEndAt(finConDiaResuelto(startAt, e.target.value));
                       }}
                       aria-invalid={horario.errorFin ? true : undefined}
                       aria-describedby={horario.errorFin ? "error-fin" : undefined}

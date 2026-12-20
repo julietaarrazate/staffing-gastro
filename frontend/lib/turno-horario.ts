@@ -88,6 +88,18 @@ export function resolverHorario(inicio: string, fin: string, ahora: Date = new D
 }
 
 /**
+ * El valor que tiene que guardar el campo «Fin»: si la hora de fin cae antes
+ * del inicio el mismo día («de 21:00 a 02:00»), el campo pasa a la fecha del
+ * día siguiente, para que lo que se ve sea lo que se publica. Si no hace
+ * falta, devuelve el fin tal cual. Se usa al cambiar el inicio o el fin.
+ */
+export function finConDiaResuelto(inicio: string, fin: string): string {
+  if (!inicio || !fin) return fin;
+  const r = resolverHorario(inicio, fin);
+  return r.alDiaSiguiente ? r.fin : fin;
+}
+
+/**
  * Duplicar: el mismo horario una semana después, y si el turno original es
  * viejo, la próxima semana que todavía no pasó (si no, el duplicado nacería
  * con un inicio que el servidor rechaza). Devuelve cuántos días mover.

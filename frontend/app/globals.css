@@ -10370,15 +10370,12 @@ html:has([data-palette="pase"]) body {
 :root:root header.bg-chrome .font-oido {
   color: #ffffff;
 }
-/* El «oído» escrito a mano de la app (`components/Logo.tsx`): tomate en la
-   versión clara y blanco en la oscura, esté sobre la franja negra o sobre la
-   barra blanca (2026-12-14, pedido de Abril). Sobre el negro el tomate da
-   3,3:1, por encima del 3:1 que se le pide a un dibujo. */
+/* El logotipo de la app (`components/Logo.tsx`): tomate en los dos temas, esté
+   sobre la franja negra o sobre la barra blanca (2026-12-14, pedido de Abril;
+   en oscuro también, 2026-12-20, pedido de Julieta: «más color»). Sobre el
+   negro el tomate da 3,3:1, por encima del 3:1 que se le pide a un dibujo. */
 :root:root .marca-firma {
   color: #b8321c;
-}
-:root:root[data-theme="dark"] .marca-firma {
-  color: #ffffff;
 }
 @media (min-width: 768px) {
   /* La barra de arriba, negra como la de la landing. */

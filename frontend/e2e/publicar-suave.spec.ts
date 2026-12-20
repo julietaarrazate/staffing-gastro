@@ -326,3 +326,20 @@ for (const [ancho, tema] of [[1024, "light"], [1920, "light"], [1440, "dark"]] a
     }
   });
 }
+
+test("si el fin queda antes del inicio el mismo día, el campo pasa al día siguiente", async ({ page }) => {
+  await preparar(page);
+  await page.goto("/shifts/new");
+  await page.getByRole("button", { name: "Mozo/a" }).click();
+  await expect(page.getByRole("heading", { name: "¿Cuándo?" })).toBeVisible();
+  const fechas = page.locator('input[type="datetime-local"]');
+  const dia = enDias(3, "21:00").slice(0, 10);
+  const diaSiguiente = enDias(4, "02:00").slice(0, 10);
+  await fechas.nth(0).fill(`${dia}T21:00`);
+  await fechas.nth(1).fill(`${dia}T02:00`);
+  await expect(fechas.nth(1)).toHaveValue(`${diaSiguiente}T02:00`);
+  // Cambiar el inicio a después del fin del mismo día: el fin vuelve a saltar.
+  await fechas.nth(1).fill(`${dia}T23:00`);
+  await fechas.nth(0).fill(`${dia}T23:30`);
+  await expect(fechas.nth(1)).toHaveValue(`${diaSiguiente}T23:00`);
+});
