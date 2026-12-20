@@ -245,6 +245,7 @@ class EnrichedApplicant:
     # consulta extra.
     events_completed: int = 0
     punctuality_rate: float = 0.0
+    punctuality_samples: int = 0
     years_experience: int = 0
     # Para el orden de la lista (ADR-0031). No salen en la respuesta de
     # postulantes: el comercio los ve en la ficha de la persona.

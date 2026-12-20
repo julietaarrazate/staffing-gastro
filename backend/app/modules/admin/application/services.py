@@ -393,6 +393,7 @@ class AdminService:
                     rating=profile.rating,
                     events_completed=profile.events_completed,
                     punctuality_rate=profile.punctuality_rate,
+                    punctuality_samples=profile.punctuality_samples,
                     cancellations=profile.cancellations,
                     no_shows=profile.no_shows,
                     level=profile.level.value,

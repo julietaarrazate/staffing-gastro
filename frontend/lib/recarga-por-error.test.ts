@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { CLAVE_RECARGA_POR_ERROR, esErrorDeCarga, puedeRecargarPorError } from "./recarga-por-error";
+import { CLAVE_RECARGA_POR_ERROR, esErrorDeCarga, hayVersionDistinta, puedeRecargarPorError } from "./recarga-por-error";
 
 describe("esErrorDeCarga", () => {
   it.each([
@@ -9,6 +9,7 @@ describe("esErrorDeCarga", () => {
     new TypeError("Failed to fetch dynamically imported module: https://x/_next/static/a.js"),
     new TypeError("Importing a module script failed."),
     new TypeError("error loading dynamically imported module"),
+    new Error("Module 843476 was instantiated because it was required from module 1, but the module factory is not available."),
   ])("reconoce %s", (error) => {
     expect(esErrorDeCarga(error)).toBe(true);
   });
@@ -39,5 +40,14 @@ describe("puedeRecargarPorError", () => {
   it("pasado el rato, vuelve a poder", () => {
     expect(puedeRecargarPorError(1_000_000)).toBe(true);
     expect(puedeRecargarPorError(1_031_000)).toBe(true);
+  });
+});
+
+describe("hayVersionDistinta", () => {
+  it("sólo si ambas existen y difieren", () => {
+    expect(hayVersionDistinta("a", "b")).toBe(true);
+    expect(hayVersionDistinta("a", "a")).toBe(false);
+    expect(hayVersionDistinta("", "b")).toBe(false);
+    expect(hayVersionDistinta("a", null)).toBe(false);
   });
 });

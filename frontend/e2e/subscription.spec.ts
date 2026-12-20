@@ -50,7 +50,7 @@ test("pantalla de planes: muestra las 3 tarjetas con el plan actual marcado", as
   await page.goto("/subscription");
 
   await expect(page.getByRole("heading", { name: "Mi plan" })).toBeVisible();
-  await expect(page.getByText("3 de 15 turnos usados")).toBeVisible();
+  await expect(page.getByText("3 de 15 turnos completados este mes")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Planes disponibles" })).toBeVisible();
   await expect(page.getByText("Tu plan actual")).toBeVisible();
   await expect(page.getByRole("button", { name: "Mejorá tu plan" })).toBeVisible();
@@ -76,7 +76,7 @@ test("estado del plan: avisa cuando quedan pocos turnos, con CTA a mejorar", asy
 
   await page.goto("/subscription");
 
-  await expect(page.getByText("13 de 15 turnos usados")).toBeVisible();
+  await expect(page.getByText("13 de 15 turnos completados este mes")).toBeVisible();
   await expect(page.getByText("Te quedan 2 turnos este mes.")).toBeVisible();
 
   await page.screenshot({ path: "/tmp/sub-fe-near-limit.png", fullPage: true });
@@ -262,7 +262,7 @@ test("cobro apagado: la pantalla sigue como en la beta (sin baja ni pagos)", asy
 
   await page.goto("/subscription");
 
-  await expect(page.getByText("1 de 5 turnos usados")).toBeVisible();
+  await expect(page.getByText("1 de 5 turnos completados este mes")).toBeVisible();
   await expect(page.getByRole("button", { name: "Plan actual" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Dar de baja" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Pagar el mes" })).toHaveCount(0);
@@ -308,9 +308,9 @@ test("G11 · con el tope sin exigir (beta): uso sin alarma, línea de la beta y 
 
   await page.goto("/subscription");
 
-  await expect(page.getByText("9 turnos publicados este mes")).toBeVisible();
+  await expect(page.getByText("9 turnos completados este mes")).toBeVisible();
   await expect(page.getByText("Durante la beta no hay tope de turnos.", { exact: true })).toBeVisible();
-  await expect(page.getByText("9 de 5 turnos usados")).toHaveCount(0);
+  await expect(page.getByText("9 de 5 turnos completados este mes")).toHaveCount(0);
   await expect(page.getByText(/Alcanzaste el límite/)).toHaveCount(0);
   await expect(page.getByText(/Te quedan/)).toHaveCount(0);
   // Las tarjetas de planes siguen con su propio botón: el de la oferta por el
@@ -327,7 +327,7 @@ test("G11 · con el tope exigido: todo como siempre", async ({ page }) => {
 
   await page.goto("/subscription");
 
-  await expect(page.getByText("5 de 5 turnos usados")).toBeVisible();
+  await expect(page.getByText("5 de 5 turnos completados este mes")).toBeVisible();
   await expect(page.getByText(/Alcanzaste el límite/)).toBeVisible();
   await expect(
     page.getByText(/Alcanzaste el límite/).locator("xpath=../..").getByRole("button", { name: "Mejorá tu plan" })

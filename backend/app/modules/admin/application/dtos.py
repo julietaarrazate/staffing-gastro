@@ -147,6 +147,7 @@ class AdminWorkerSummary:
     rating: float
     events_completed: int
     punctuality_rate: float
+    punctuality_samples: int
     cancellations: int
     no_shows: int
     level: str

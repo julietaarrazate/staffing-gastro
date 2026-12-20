@@ -79,7 +79,7 @@ async function openAssistantAndAsk(page: Page, text: string) {
   await page
     .getByPlaceholder("Ej: necesito un mozo el sábado a la noche, se paga 45000")
     .fill(text);
-  await page.getByRole("button", { name: "Completar" }).click();
+  await page.getByRole("button", { name: "Enviar" }).click();
 }
 
 test("crear_turno: con datos completos, salta directo a revisar y publicar", async ({
@@ -385,7 +385,7 @@ test("varias preguntas seguidas quedan en el historial de la misma visita", asyn
   await page
     .getByPlaceholder("Ej: necesito un mozo el sábado a la noche, se paga 45000")
     .fill("¿y mañana?");
-  await page.getByRole("button", { name: "Completar" }).click();
+  await page.getByRole("button", { name: "Enviar" }).click();
 
   await expect(page.getByText("¿qué tengo hoy?")).toBeVisible();
   await expect(page.getByText("¿y mañana?")).toBeVisible();
@@ -508,7 +508,7 @@ test("buscar_turnos: el trabajador pide un turno por zona/radio/fecha y el asist
   await page
     .getByPlaceholder("Ej: buscame un turno de mozo en Palermo a menos de 2 km para hoy")
     .fill("búscame un turno en palermo a menos de 2 kilómetros para hoy tanto para mozo barista y cajero");
-  await page.getByRole("button", { name: "Completar" }).click();
+  await page.getByRole("button", { name: "Enviar" }).click();
 
   // `expect.poll` y no un `expect` seco: `requestBody` lo escribe el handler
   // de `page.route`, que corre de forma ASÍNCRONA cuando el pedido sale. Con
@@ -557,7 +557,7 @@ test("en la compu (1440) el Asistente lee en ancho de lectura, con burbujas de h
   await page.goto("/assistant");
   const campo = page.getByPlaceholder(/Ej: buscame un turno/);
   await campo.fill("algo para el sábado a la noche en una zona que no me acuerdo cómo se llama pero queda cerca del río");
-  await page.getByRole("button", { name: "Completar" }).click();
+  await page.getByRole("button", { name: "Enviar" }).click();
   await expect(page.getByText("No entendí bien qué turno buscás.").first()).toBeVisible();
   // La burbuja entera (la caja con fondo), no el párrafo de adentro: 85 % de
   // la columna de 640 px.

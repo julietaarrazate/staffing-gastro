@@ -385,7 +385,8 @@ test("con turnos y sin nota: el número grande son los turnos; con turnos sin pa
   await abrir(page, "/workers/wp-1", { trabajador: { ...TRABAJADORA, rating: 0, events_completed: 1 }, resenas: [] });
   await expect(page.locator(".perfil-numero")).toHaveText("1");
   await expect(hoja(page).getByText("turno hecho", { exact: true })).toBeVisible();
-  await expect(hoja(page)).toContainText("puntualidad 95%");
+  // Con un solo turno no hay % de puntualidad todavía (ADR-0047: hacen falta 3 que cuenten).
+  await expect(hoja(page)).toContainText("puntualidad: sin datos todavía");
   await expect(page.getByRole("img", { name: /estrellas/ })).toHaveCount(0);
 });
 

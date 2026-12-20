@@ -19,7 +19,7 @@ no se pueden elegir porque les falta verificar la identidad («Ver
 postulantes» sin tomate) y empuja a invitar gente cerca si pasó el plazo
 sin postulantes; si nadie aceptó, llega un aviso.
 
-Técnico: tabla `shift_invitations` (migración `0077`), dominio
+Técnico: tabla `shift_invitations` (migración `0079`), dominio
 `backend/app/modules/shift/domain/invitacion.py`, casos de uso
 `shift/application/invitaciones.py`, rutas en `shift/api/routes.py`,
 chequeo `run_invitation_round_check` en el planificador, dos tipos de aviso

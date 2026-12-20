@@ -19,7 +19,7 @@ no se pisen si invita a muchos; una invitación por trabajador por turno».
 
 ### 1. Una tabla aparte, en el módulo de turnos
 
-`shift_invitations` (migración `0077`): turno, persona, comercio, estado
+`shift_invitations` (migración `0079`): turno, persona, comercio, estado
 guardado (`pendiente`, `aceptada`, `rechazada`), `expires_at`,
 `responded_at` y `ronda_cerrada_at`. **Una por persona por turno** (UNIQUE
 en la base). Vive en `backend/app/modules/shift/` (dominio en

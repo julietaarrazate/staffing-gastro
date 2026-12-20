@@ -73,7 +73,7 @@ test("con el permiso bloqueado explica cómo activarlo y no hay botón", async (
     page.getByText(/Bloqueaste las notificaciones de Oído/),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: /Notificaciones push/ }),
+    page.getByRole("button", { name: /Avisos en el teléfono/ }),
   ).toHaveCount(0);
 });
 
@@ -97,7 +97,7 @@ test("iPhone sin instalar la app pide instalarla", async ({ browser }) => {
     page.getByText(/Abrí Oído en Safari.*Compartir.*Agregar a inicio/),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: /Notificaciones push/ }),
+    page.getByRole("button", { name: /Avisos en el teléfono/ }),
   ).toHaveCount(0);
   await context.close();
 });
@@ -106,7 +106,7 @@ test("si la suscripción falla, un aviso flotante lo dice", async ({ page }) => 
   await simularPermiso(page, "default");
   await abrirAjustes(page, { vapid: null });
 
-  const interruptor = page.getByRole("button", { name: /Notificaciones push/ });
+  const interruptor = page.getByRole("button", { name: /Avisos en el teléfono/ });
   await expect(interruptor).toContainText("Desactivadas");
   await interruptor.click();
 
@@ -169,7 +169,7 @@ async function activarConPermisoPendiente(page: Page, demoraClaveMs: number) {
   );
   await page.goto("/profile/settings");
 
-  const interruptor = page.getByRole("button", { name: /Notificaciones push/ });
+  const interruptor = page.getByRole("button", { name: /Avisos en el teléfono/ });
   await expect(interruptor).toContainText("Desactivadas");
   await interruptor.click();
 

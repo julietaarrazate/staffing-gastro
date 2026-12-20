@@ -328,10 +328,10 @@ function SubscriptionContent() {
             <h2 className="titulo-seccion text-ink">Planes disponibles</h2>
             <p className="mt-0.5 max-w-[68ch] text-sm text-ink-soft">
               {billing
-                ? "Pagás mes a mes con Mercado Pago, sin débito automático. El plan define cuántos turnos podés publicar."
+                ? "Pagás mes a mes con Mercado Pago, sin débito automático. Cuenta cada turno que se completa con alguien, no los que publicás."
                 : limiteExigido(subscription)
-                  ? "El plan gatea cuántos turnos podés publicar por mes."
-                  : "Durante la beta no hay tope de turnos. Cuando empiece el cobro, el plan define cuántos podés publicar por mes."}
+                  ? "El plan pone el tope de turnos completados por mes. Publicar no lo gasta: cuenta cada turno que se completa con alguien."
+                  : "Durante la beta no hay tope de turnos. Cuando empiece el cobro, el plan va a contar los turnos completados con alguien, no los publicados."}
             </p>
             <div
               data-testid="planes-grilla"

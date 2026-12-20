@@ -692,7 +692,7 @@ function MatchesContent() {
       </Button>
     );
     const seHabilita = shift.status === "confirmado" && fase !== "llegada" && (
-      <p className="mt-2 text-xs text-ink-soft">Se habilita 30 min antes del turno.</p>
+      <p className="mt-2 text-xs text-ink-soft">«Llegué» se habilita 30 min antes del turno.</p>
     );
     // "Va en camino": debajo de "Llegué" y sólo con el turno confirmado. El
     // backend además exige estar dentro de las 2h previas al inicio, así que en
@@ -773,6 +773,10 @@ function MatchesContent() {
           />
         ) : (
           <TurnoSuave shift={shift} destacado={destacado}>
+            {/* Entre 2 h y 30 min antes, «Voy en camino» es la acción del
+                momento: arriba de la fila, a la vista sin scrollear (recorrida
+                2026-12-20, TRAB-02). Antes y después queda abajo. */}
+            {fase === "en_camino" && enCamino}
             <div className="flex flex-wrap gap-2">
               {chatear}
               {confirmarYRechazar}
@@ -784,7 +788,7 @@ function MatchesContent() {
               {marcarSalida}
             </div>
             {seHabilita}
-            {enCamino}
+            {fase !== "en_camino" && enCamino}
             {llegadaMarcada}
             {salidaMarcada}
             {terminado}

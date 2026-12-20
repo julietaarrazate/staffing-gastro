@@ -16,7 +16,7 @@ import { STATUS_LABELS as SHIFT_STATUS_LABELS, SKILL_LABELS } from "@/lib/types"
 import type { AdminUserDetail, ShiftStatus, SuspensionPreview, WorkerSkill } from "@/lib/types";
 import { formatAmountDue } from "@/lib/pay";
 import { formatShiftDate } from "@/lib/datetime";
-import { formatPunctuality, formatRateOrNone, formatRatingOrNone, hasPaymentRate, levelLabel } from "@/lib/reputation";
+import { formatPunctuality, formatPunctualityOrNone, formatRatingOrNone, hasPaymentRate, levelLabel } from "@/lib/reputation";
 import { useTapGuard } from "@/lib/use-tap-guard";
 import {
   Avatar,
@@ -333,7 +333,7 @@ export default function AdminPersonPage() {
       <div className="hechos-compu grid grid-cols-2 gap-4 sm:grid-cols-4">
         <Fact label="Turnos completados" value={detail.worker.events_completed} />
         <Fact label="Calificación" value={formatRatingOrNone(detail.worker.rating)} />
-        <Fact label="Puntualidad" value={formatRateOrNone(detail.worker.punctuality_rate, detail.worker.events_completed)} />
+        <Fact label="Puntualidad" value={formatPunctualityOrNone(detail.worker)} />
         <Fact label="Nivel" value={levelLabel(detail.worker.level)} />
         <Fact label="Cancelaciones" value={detail.worker.cancellations} />
         <Fact label="No se presentó" value={detail.worker.no_shows} />

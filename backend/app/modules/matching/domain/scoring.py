@@ -45,8 +45,22 @@ def _reputation_score(rating: float) -> float:
     return min(max(rating / 5.0, 0.0), 1.0)
 
 
-def _punctuality_score(punctuality_rate: float) -> float:
-    return min(max(punctuality_rate, 0.0), 1.0)
+# ADR-0047: con menos de 3 turnos que cuentan no hay dato de puntualidad (las
+# pantallas dicen «sin datos todavía»). Para ordenar vale como neutro, «sin
+# llegadas tarde registradas»: nadie queda penalizado por tener pocos datos.
+MIN_MUESTRAS_PUNTUALIDAD = 3
+PUNTUALIDAD_SIN_DATOS = 1.0
+
+
+def puntualidad_para_ordenar(punctuality_rate: float, punctuality_samples: int) -> float:
+    """La puntualidad que entra al orden de candidatos y postulantes."""
+    if punctuality_samples < MIN_MUESTRAS_PUNTUALIDAD:
+        return PUNTUALIDAD_SIN_DATOS
+    return punctuality_rate
+
+
+def _punctuality_score(punctuality_rate: float, punctuality_samples: int) -> float:
+    return min(max(puntualidad_para_ordenar(punctuality_rate, punctuality_samples), 0.0), 1.0)
 
 
 # Un no-show (el comercio lo marcó como no presentado, ADR-0007) es una señal
@@ -104,7 +118,9 @@ def score_candidate(
         distance_score=_distance_score(distance_km, max_radius_km),
         experience_score=_experience_score(candidate.years_experience),
         reputation_score=_reputation_score(candidate.rating),
-        punctuality_score=_punctuality_score(candidate.punctuality_rate),
+        punctuality_score=_punctuality_score(
+            candidate.punctuality_rate, candidate.punctuality_samples
+        ),
         performance_score=_performance_score(
             candidate.events_completed, candidate.cancellations, candidate.no_shows
         ),
@@ -176,6 +192,7 @@ def rank_candidates(
                 distance_km=breakdown.distance_km,
                 events_completed=candidate.events_completed,
                 punctuality_rate=candidate.punctuality_rate,
+                punctuality_samples=candidate.punctuality_samples,
                 years_experience=candidate.years_experience,
                 badges=candidate.badges,
                 level=candidate.level,

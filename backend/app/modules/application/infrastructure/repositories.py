@@ -217,6 +217,7 @@ class SqlAlchemyShiftApplicationRepository(ShiftApplicationRepository):
                 ),
                 events_completed=worker.events_completed,
                 punctuality_rate=worker.punctuality_rate,
+                punctuality_samples=worker.punctuality_samples or 0,
                 years_experience=worker.years_experience,
                 cancellations=worker.cancellations,
                 no_shows=worker.no_shows,

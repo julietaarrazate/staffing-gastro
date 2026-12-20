@@ -83,8 +83,31 @@ for (const [quien, cuenta] of Object.entries(CUENTAS)) {
         ? r.fulfill(json({ detail: "El asistente no está disponible ahora." }, 503))
         : r.fallback()
     );
-    await page.getByRole("button", { name: "Completar" }).click();
+    await page.getByRole("button", { name: "Enviar" }).click();
     await expect(page.getByTestId("dictado-error")).toHaveCount(0);
     await expect(page.getByText("El asistente no está disponible ahora.")).toBeVisible();
+  });
+}
+
+for (const [quien, cuenta] of Object.entries(CUENTAS)) {
+  test(`${quien}: sin dictado en el navegador el micrófono queda apagado y dice qué hacer`, async ({ page }) => {
+    await page.addInitScript(() => {
+      delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition;
+      delete (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition;
+    });
+    await injectSession(page);
+    await blockExternalHosts(page);
+    await mockEmptyNotifications(page);
+    await page.route("**/api/v1/auth/me", (r) => r.fulfill(json(cuenta.usuario)));
+    await page.route("**/api/v1/companies/me/profile", (r) => r.fulfill(json({ id: "c1", name: "Bar La Esquina" })));
+    await page.route(cuenta.cupo, (r) => r.fulfill(json({ remaining_today: 500, daily_limit: 500 })));
+    await page.goto("/assistant");
+
+    await expect(page.getByTestId("dictado-sin-soporte")).toHaveText(/no permite dictar; escribilo o probá con Chrome/);
+    await expect(page.getByRole("button", { name: "Dictar por voz (no disponible)" })).toBeDisabled();
+    // La cabecera «Pase» y el botón «Enviar»; con 500 consultas no hay contador.
+    await expect(page.getByRole("heading", { name: "Asistente" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Enviar" })).toBeVisible();
+    await expect(page.getByTestId("asistente-cupo")).toHaveCount(0);
   });
 }

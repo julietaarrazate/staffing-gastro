@@ -48,6 +48,7 @@ class AdminWorkerSummaryResponse(BaseModel):
     rating: float = 0.0
     events_completed: int = 0
     punctuality_rate: float = 0.0
+    punctuality_samples: int = 0
     cancellations: int = 0
     no_shows: int = 0
     level: str

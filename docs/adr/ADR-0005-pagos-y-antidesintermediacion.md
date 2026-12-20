@@ -7,6 +7,9 @@ Morfy cobra registro gratis + comisión sobre ventas + suscripción mensual
 variable por tráfico/ticket/impresiones), se invierte la decisión de
 monetización: **mensualidad escalonada al comercio como modelo primario**, y
 comisión/split de MP como opción posterior. Razón abajo (D1).
+**Modificado (2026-12-20) por [ADR-0048](./ADR-0048-uso-del-plan-al-completar.md):**
+el uso del plan cuenta **turnos completados** (asignados y cerrados con
+alguien), no publicados; el tope al publicar mira esa misma cuenta.
 **Contexto previo:** [PAYMENTS.md](../reference/PAYMENTS.md) (hoy `mark-paid` es un
 placeholder, Staffya NO maneja dinero), [REPUTATION.md](../reference/REPUTATION.md)
 (`on_time_payment_rate` no se calcula), [SHIFT.md](../reference/SHIFT.md).
@@ -100,7 +103,8 @@ atractivo. La comisión baja (D1) es parte de la misma estrategia.
 - **Entidad `Subscription`** ligada al comercio (`Company`): plan (gratis /
   escalón pago), estado (activa / vencida / cancelada), período, `price` en
   `Decimal`. El **plan gatea features/capacidad** (p. ej. cantidad de turnos
-  publicables por mes) — esa es la palanca de valor del abono.
+  publicables por mes) — esa es la palanca de valor del abono. *(Desde el
+  ADR-0048 la cuenta es de turnos completados por mes, no publicados.)*
 - **Puerto `BillingGateway`** (patrón de puertos de ARCHITECTURE.md) con una
   implementación `MercadoPagoSuscripcionAdapter` (cobro recurrente simple de MP,
   NO split) detrás de un **feature-flag**: sin credenciales de MP en el entorno,

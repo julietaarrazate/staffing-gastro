@@ -86,7 +86,7 @@ test("«de 21:00 a 02:00» termina al día siguiente y lo dice", async ({ page }
   await irAlPasoCuando(page);
   await campos(page).nth(0).fill(enDias(3, "21:00"));
   await campos(page).nth(1).fill(enDias(3, "02:00"));
-  await expect(page.getByText(/Termina el \S+ a las 02:00/)).toBeVisible();
+  await expect(page.getByText(/Termina el \S+ \d+ de \S+ a las 02:00/)).toBeVisible();
   await expect(page.getByText("Jornada de 5 h")).toBeVisible();
   await expect(page.getByRole("button", { name: "Continuar" })).toBeEnabled();
 });

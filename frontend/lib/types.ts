@@ -201,6 +201,11 @@ export interface Shift {
    *  («Ya llegó») y qué dijo, a horario (`true`) o tarde (`false`). */
   arrival_marked_by_company_at?: string | null;
   arrival_on_time?: boolean | null;
+  /** ADR-0047 (sólo para las partes): lo que respondió el comercio a «¿Llegó
+   *  a horario?» al cerrar sin llegada marcada, y si todavía le toca. */
+  arrival_on_time_at_close?: boolean | null;
+  asks_arrival_at_close?: boolean | null;
+  arrival_late_minutes?: number | null;
   /** El comercio lo puede corregir: mientras nadie esté asignado. */
   is_editable?: boolean;
   /** Reconfirmación antes del turno (ADR-0031, P3; sólo para las partes).
@@ -415,6 +420,8 @@ export interface CandidateMatch {
   distance_km: number | null;
   events_completed: number;
   punctuality_rate: number;
+  /** Cuántos turnos cuentan para la puntualidad (ADR-0047): el % se muestra con 3 o más. */
+  punctuality_samples?: number;
   years_experience: number;
   badges: string[];
   level: string;
@@ -510,6 +517,8 @@ export interface WorkerProfile {
   rating: number;
   events_completed: number;
   punctuality_rate: number;
+  /** Cuántos turnos cuentan para la puntualidad (ADR-0047): el % se muestra con 3 o más. */
+  punctuality_samples?: number;
   cancellations: number;
   no_shows: number;
   badges: string[];
@@ -606,6 +615,8 @@ export interface Applicant {
   created_at: string | null;
   events_completed: number;
   punctuality_rate: number;
+  /** Cuántos turnos cuentan para la puntualidad (ADR-0047): el % se muestra con 3 o más. */
+  punctuality_samples?: number;
   years_experience: number;
   badges: string[];
   level: string;
@@ -692,6 +703,8 @@ export interface AdminWorkerSummary {
   rating: number;
   events_completed: number;
   punctuality_rate: number;
+  /** Cuántos turnos cuentan para la puntualidad (ADR-0047): el % se muestra con 3 o más. */
+  punctuality_samples?: number;
   cancellations: number;
   no_shows: number;
   level: string;

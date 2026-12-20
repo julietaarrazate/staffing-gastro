@@ -115,7 +115,7 @@ export default function TusDatos() {
         </FilasSuaves>
       </div>
 
-      <Modal open={abierto} onClose={cerrar} title="Eliminar mi cuenta">
+      <Modal open={abierto} onClose={cerrar} title="¿Seguro que querés eliminar tu cuenta?">
         {impedimento ? (
           <>
             <p role="alert" className="text-sm text-ink-soft">
@@ -183,7 +183,7 @@ export default function TusDatos() {
             </div>
             <div className="mt-5 flex justify-end gap-2">
               <Button variant="surface" size="sm" onClick={cerrar} disabled={eliminando}>
-                Volver
+                Cancelar
               </Button>
               <Button
                 type="submit"

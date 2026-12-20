@@ -166,7 +166,7 @@ test("turno confirmado: el tomate va en la acción que se puede usar ahora (tres
   expect(await esAmbar(boton("lejos", "Voy en camino"))).toBe(false);
   expect(await esAmbar(boton("lejos", "Llegué"))).toBe(false);
   await expect(boton("lejos", "Llegué")).toBeDisabled();
-  await expect(page.locator("#turno-lejos").getByText("Se habilita 30 min antes del turno.")).toBeVisible();
+  await expect(page.locator("#turno-lejos").getByText("«Llegué» se habilita 30 min antes del turno.")).toBeVisible();
   // De 2 h a 30 min: es la tarjeta de hoy, con «Voy en camino» ámbar; «Llegué» sigue deshabilitado.
   await expect(tipo("camino")).toHaveAttribute("data-turno", "destacado");
   expect(await esAmbar(boton("camino", "Voy en camino"))).toBe(true);
@@ -194,7 +194,7 @@ test("turno confirmado: el tomate va en la acción que se puede usar ahora (tres
   expect(await esAmbar(boton("ahora", "Llegué"))).toBe(true);
   await expect(boton("ahora", "Llegué")).toBeEnabled();
   expect(await esAmbar(boton("ahora", "Voy en camino"))).toBe(false);
-  await expect(page.locator("#turno-ahora").getByText("Se habilita 30 min antes del turno.")).toHaveCount(0);
+  await expect(page.locator("#turno-ahora").getByText("«Llegué» se habilita 30 min antes del turno.")).toHaveCount(0);
   await expect(boton("camino", "Voy en camino")).toBeEnabled();
   expect(await esAmbar(boton("camino", "Voy en camino"))).toBe(false);
 });

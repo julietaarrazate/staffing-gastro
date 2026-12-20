@@ -7,8 +7,8 @@ abierto y ella decide si va. Se guarda sólo lo que hizo la persona
 avisarle al comercio una sola vez que nadie contestó. Una por persona y por
 turno (UNIQUE).
 
-Revision ID: 0077
-Revises: 0076 (dispositivo de cada sesión)
+Revision ID: 0079
+Revises: 0078 (puntualidad y uso del plan)
 """
 
 from collections.abc import Sequence
@@ -18,8 +18,8 @@ from sqlalchemy.dialects import postgresql
 
 from alembic import op
 
-revision: str = "0077"
-down_revision: str | None = "0076"
+revision: str = "0079"
+down_revision: str | None = "0078"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

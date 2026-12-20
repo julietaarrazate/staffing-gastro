@@ -44,6 +44,7 @@ def punctuality_of(
     start_at: datetime,
     taken_after_start: bool,
     arrival_on_time: bool | None = None,
+    arrival_on_time_at_close: bool | None = None,
 ) -> bool | None:
     """Qué le suma este turno a la puntualidad de quien lo trabajó: `True`
     (puntual), `False` (tarde) o `None` (no la mueve).
@@ -54,16 +55,36 @@ def punctuality_of(
     ni en contra**. Si no llega, la ausencia sí cuenta. En un turno común se
     mide contra `start_at` aunque la persona haya confirmado tarde.
 
+    Sin llegada marcada (ni por la persona ni por el comercio) tampoco la
+    mueve. La respuesta del comercio a «¿Llegó a horario?» al calificar
+    (`arrival_on_time_at_close`, ADR-0047) manda sobre todo lo demás: se pide
+    cuando no hubo llegada marcada o cuando la marcada quedó tarde.
+
     Es el único lugar que lo decide. Si más adelante se quiere medir «llegó
     hasta X minutos después de confirmar», se cambia acá.
     """
     if taken_after_start:
         return None
+    # La palabra del comercio al cerrar reemplaza al dato de la llegada.
+    if arrival_on_time_at_close is not None:
+        return arrival_on_time_at_close
     # La llegada la marcó el comercio («Ya llegó»): vale lo que dijo, a
     # horario o tarde. La hora en que lo tocó no es la hora en que llegó.
     if arrival_on_time is not None:
         return arrival_on_time
-    return arrived_on_time(check_in_at, start_at)
+    if check_in_at is not None:
+        return arrived_on_time(check_in_at, start_at)
+    # Sin llegada marcada el turno no cuenta, ni a favor ni en contra
+    # (ADR-0047). Antes contaba como tarde: un olvido de marcar daba 0 %.
+    return None
+
+
+def minutes_late(check_in_at: datetime | None, start_at: datetime) -> int | None:
+    """Cuántos minutos después del inicio marcó la llegada, si quedó tarde
+    (pasada la tolerancia). `None` si no marcó o si quedó a horario."""
+    if check_in_at is None or arrived_on_time(check_in_at, start_at):
+        return None
+    return int((_naive(check_in_at) - _naive(start_at)).total_seconds() // 60)
 
 
 def recordatorio_pendiente(

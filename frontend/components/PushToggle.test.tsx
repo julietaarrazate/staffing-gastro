@@ -35,7 +35,7 @@ const EXPLICACION = /Mientras ves la app como otra persona/;
 
 async function renderToggle(estado: "Activadas" | "Desactivadas") {
   render(<PushToggle />);
-  const toggle = screen.getByRole("button", { name: /Notificaciones push/ });
+  const toggle = screen.getByRole("button", { name: /Avisos en el teléfono/ });
   await waitFor(() => expect(toggle).toHaveTextContent(estado));
   return toggle;
 }

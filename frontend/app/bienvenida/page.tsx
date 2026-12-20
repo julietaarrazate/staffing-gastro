@@ -390,7 +390,7 @@ function WorkerOnboarding({ next }: { next: string | null }) {
             <ImageUpload
               value={photoUrl}
               onChange={setPhotoUrl}
-              fallbackLabel="T"
+              fallbackLabel={user?.full_name ?? ""}
             />
           </div>
 

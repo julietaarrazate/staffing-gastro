@@ -7,8 +7,9 @@ mes con Checkout Pro de Mercado Pago, sin débito automático.
 Dos relojes distintos en la misma suscripción:
 
 - `period_start`/`period_end`: la **ventana de uso** del contador
-  `turnos_usados_mes` (30 días que ruedan solos al publicar). Existe desde
-  ADR-0005 y no cambia.
+  `turnos_usados_mes` (30 días que ruedan solos). Existe desde ADR-0005.
+  Desde el ADR-0048 el contador suma **turnos completados** (cerrados con
+  alguien que los trabajó), no publicados, y la ventana rueda al contar uno.
 - `paid_until`: hasta cuándo está **pago** el plan. Sólo cuenta con el cobro
   real exigido (`settings.billing_enforced`); con el cobro apagado queda en
   `None` y nadie lo mira.
@@ -127,7 +128,7 @@ class Subscription:
 
     def roll_period_if_expired(self, now: datetime) -> None:
         """Si la ventana de uso ya venció, abre una nueva y resetea el
-        contador de turnos publicados. No toca `plan_code`, `status` ni
+        contador de turnos completados. No toca `plan_code`, `status` ni
         `paid_until`: el cobro tiene su propio reloj."""
         if _naive(now) >= _naive(self.period_end):
             self.period_start = now
@@ -136,14 +137,14 @@ class Subscription:
 
     def ensure_can_publish(self, plan: Plan) -> None:
         """Levanta `PlanLimitExceededError` si el plan tiene tope de turnos y
-        ya se alcanzó en el período actual. Un plan ilimitado
+        en el período actual ya se completaron tantos turnos como el tope
+        (ADR-0048: la misma cuenta que el uso). Un plan ilimitado
         (`max_turnos_mes is None`, p. ej. `pro`) nunca bloquea."""
         if plan.max_turnos_mes is not None and self.turnos_usados_mes >= plan.max_turnos_mes:
             raise PlanLimitExceededError(plan.max_turnos_mes)
 
-    def register_publication(self) -> None:
-        """Registra un turno publicado en el período actual (después de
-        `ensure_can_publish`)."""
+    def register_completed_shift(self) -> None:
+        """Registra un turno completado en el período actual (ADR-0048)."""
         self.turnos_usados_mes += 1
 
     def change_plan(self, plan_code: str, *, now: datetime | None = None) -> None:

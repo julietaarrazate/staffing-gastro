@@ -55,7 +55,9 @@ listados más abajo.
   pin arrastrable como fuente de verdad de lat/lng.
 - **Suscripciones Fase 1** al comercio (ADR-0005; sin plan gratis desde
   ADR-0020): planes inicial ($9.900)/básico/pro,
-  pantalla "Mi plan", gating de publicación por tope mensual — **enforcement
+  pantalla "Mi plan", gating de publicación por tope mensual de **turnos
+  completados** (asignados y cerrados con alguien, no publicados; ADR-0048,
+  2026-12-20) — **enforcement
   OFF por default** (`subscriptions_enforced=false`: se cuenta el uso pero no
   se bloquea a nadie en la beta). **Cobro mensual con Mercado Pago**
   (ADR-0022): un pago por mes con Checkout Pro (QR en la compu, app en el
@@ -139,6 +141,12 @@ listados más abajo.
   backend, que guarda la constancia (versión, medio y fecha) en
   `terms_acceptances`. Si cambia el texto de cualquiera de las dos páginas, se
   sube `LEGAL_TERMS_VERSION` (backend) y `frontend/lib/legal.ts` en el mismo PR.
+- **Puntualidad (ADR-0047, 2026-12-20):** un turno sin llegada marcada no
+  cuenta. Al calificar un turno sin llegada marcada o con la llegada marcada
+  tarde («Marcó la llegada N min tarde»), el comercio puede responder «¿Llegó
+  a horario? Sí / No» (opcional) y su respuesta reemplaza al dato de la
+  llegada. El porcentaje se muestra con 3 o más turnos que cuentan; antes,
+  «Puntualidad: sin datos todavía», y para ordenar candidatos vale neutro.
 - Reputación real derivada del ciclo del turno (puntualidad, `events_completed`,
   insignias/niveles con otorgamiento automático), visible en perfil/búsqueda/
   postulantes — entra de verdad al ranking de matching (verificado
