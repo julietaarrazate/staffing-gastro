@@ -8,8 +8,9 @@ para que ningún PR vuelva a meter los errores que encontró la recorrida previa
 ## Qué mira (4 chequeos por visita)
 
 1. **Una sola acción en tomate.** Cuenta los botones y enlaces visibles y habilitados con el fondo
-   del token `--color-primary` de la propia pantalla (se lee en tiempo de ejecución con una sonda,
-   no va fijo: si el tomate cambia de valor, el guardián lo sigue). Por defecto, como mucho 1; `tomates: 1` exige que haya una. El «+» de la
+   del token `--color-primary` (se lee en tiempo de ejecución con una sonda puesta en `body`, no
+   va fijo: si el tomate cambia de valor, el guardián lo sigue; si una pantalla redefine el token
+   más adentro, no lo ve). Por defecto, como mucho 1; `tomates: 1` exige que haya una. El «+» de la
    barra (`.barra-app-mas`, `.barra-compu-mas`) es chrome persistente y no cuenta (los specs de
    cada área ya lo dejaban afuera). La burbuja propia del chat en oscuro es tomate pero no es una
    acción: no la cuenta.
@@ -22,7 +23,7 @@ para que ningún PR vuelva a meter los errores que encontró la recorrida previa
    página» (la ruta no cargó la pantalla real).
 
 Antes de medir, cada fila espera su `espera` (texto propio de la pantalla ya cargada, no del
-esqueleto) y a que terminen las animaciones finitas; no hay esperas por tiempo. Una fila con
+esqueleto) y a que terminen las animaciones finitas; no hay esperas por tiempo. En las pantallas que cargan datos, la `espera` es un texto que viene de los mocks (un nombre, un mensaje, un ticket), para que no pase con la API vacía o en error. Una fila con
 `tomates: 1` falla si no encuentra ningún tomate, así que prueba que la acción de verdad apareció.
 
 ## Cómo se usa
@@ -30,11 +31,11 @@ esqueleto) y a que terminen las animaciones finitas; no hay esperas por tiempo. 
 ```
 cd frontend
 npm run build
-npx playwright test e2e/guardian-diseno.spec.ts          # 188 casos; ~1 min 50 s con 2 workers (lo que hay en CI), ~1 min 40 s con 8
+npx playwright test e2e/guardian-diseno.spec.ts          # 188 casos; medido en una sesión cloud: ~1 min 50 s con 2 workers
 GUARDIAN_CUENTA=1 npx playwright test e2e/guardian-diseno.spec.ts   # además imprime cuántos tomates hay en cada pantalla
 ```
 
-Corre con el resto de la suite E2E (`npm run test:e2e`), así que lo ve CI, siempre con la matriz completa (a 2 workers tarda menos de 2 minutos, no hizo falta reducirla).
+Corre con el resto de la suite E2E (`npm run test:e2e`), así que lo ve CI, siempre con la matriz completa (medido en una sesión con 2 workers tarda menos de 2 minutos; el tiempo en CI real no está medido).
 
 ## Pantalla nueva = una línea
 

@@ -58,35 +58,35 @@ export const PANTALLAS: Pantalla[] = [
   // --- Trabajador ---
   { ruta: "/feed", rol: "trabajador", porqueTomates: "En el celular la tarjeta lleva «Ver el turno» (no tomate); en la compu, «Postularme».", espera: "Hay turno a la vuelta" },
   { ruta: "/buscar", rol: "trabajador", tomates: 1, espera: /2 turnos/ },
-  { ruta: "/my-shifts", rol: "trabajador", porqueTomates: "«Llegué» es gris hasta la hora del turno.", espera: "Esta semana" },
+  { ruta: "/my-shifts", rol: "trabajador", porqueTomates: "«Llegué» es gris hasta la hora del turno.", espera: "Bar Lavalle" },
   { ruta: `/turno/${ID_TURNO_SERVIDOR}`, rol: "trabajador", tomates: 1, espera: "Postularme", necesitaApiTurno: true },
   { ruta: "/chats", rol: "trabajador", tomates: 0, porqueTomates: "Lista de chats: sin acción principal.", espera: "Un chat por cada turno" },
-  { ruta: "/chats/s1", rol: "trabajador", tomates: 1, antes: escribir("Llego 19:45"), porqueTomates: "«Enviar» es el único tomate; la burbuja propia en oscuro es tomate (pedido de Julieta) pero no es una acción.", espera: "Este chat es para coordinar el turno" },
+  { ruta: "/chats/s1", rol: "trabajador", tomates: 1, antes: escribir("Llego 19:45"), porqueTomates: "«Enviar» es el único tomate; la burbuja propia en oscuro es tomate (pedido de Julieta) pero no es una acción.", espera: "Sí, llego 19:45." },
   { ruta: "/profile", rol: "trabajador", espera: "Mozo/a y Bartender" },
   { ruta: "/profile/edit", rol: "trabajador", tomates: 1, espera: "Tu zona define qué turnos ves" },
   { ruta: "/profile/settings", rol: "trabajador", espera: "Apariencia" },
   { ruta: "/workers/wp-1", rol: "comercio", espera: "Invitar a un turno" },
-  { ruta: "/support", rol: "trabajador", tomates: 1, espera: "¿Algún problema con la app?" },
+  { ruta: "/support", rol: "trabajador", tomates: 1, espera: "No puedo subir mi CV" },
   { ruta: "/support/t1", rol: "trabajador", espera: "Probá con una foto" },
   // --- Comercio ---
   { ruta: "/shifts", rol: "comercio", tomates: 1, espera: /Mozo\/a/ },
   { ruta: "/shifts/new", rol: "comercio", espera: "Elegí el puesto a cubrir" },
   { ruta: "/shifts/new-event", rol: "comercio", espera: "Varios roles, un solo formulario" },
   { ruta: `/shifts/${ID_TURNO}/candidates`, rol: "comercio", tomates: 1, espera: "Se postularon" },
-  { ruta: `/shifts/${ID_TURNO}/edit`, rol: "comercio", espera: "Editar" },
+  { ruta: `/shifts/${ID_TURNO}/edit`, rol: "comercio", espera: /Mozo\/a · corregí/ },
   { ruta: "/subscription", rol: "comercio", tomates: 1, espera: "Mejorá tu plan" },
   { ruta: "/profile", rol: "comercio", espera: "Tu reputación arranca" },
   { ruta: "/companies/c-1", rol: "trabajador", espera: "Bar Lavalle" },
   { ruta: "/chats", rol: "comercio", tomates: 0, espera: "Un chat por cada turno" },
-  { ruta: "/favorites", rol: "comercio", tomates: 0, espera: "La gente que ya te dio confianza" },
+  { ruta: "/favorites", rol: "comercio", tomates: 0, espera: "Juana Pérez" },
   // --- Administración ---
-  { ruta: "/admin", rol: "admin", espera: "Administración" },
+  { ruta: "/admin", rol: "admin", espera: "Ver ausencias →" },
   { ruta: "/admin/en-vivo", rol: "admin", espera: "Todos (2)" },
-  { ruta: "/admin/personas", rol: "admin", espera: "Email sin confirm" },
+  { ruta: "/admin/personas", rol: "admin", espera: "Ana Mozo" },
   { ruta: "/admin/personas/u0", rol: "admin", espera: "ana@mail.com" },
   { ruta: "/admin/verificacion", rol: "admin", espera: "Ana Prueba" },
   { ruta: "/admin/support", rol: "admin", espera: "No puedo subir mi CV" },
-  { ruta: "/admin/leads", rol: "admin", tomates: 1, espera: "Comercios a captar" },
+  { ruta: "/admin/leads", rol: "admin", tomates: 1, espera: "Bar 1" },
   { ruta: "/admin/metricas", rol: "admin", espera: "Período:" },
   { ruta: "/admin/registro", rol: "admin", espera: "Todavía no hay acciones" },
   { ruta: "/admin/servicios", rol: "admin", tomates: 1, espera: "Neon" },
@@ -101,8 +101,9 @@ const VIEWPORTS = [
 
 async function medir(page: Page) {
   return page.evaluate(() => {
-    // El tomate se lee del token `--color-primary` de la propia pantalla (no va fijo): una sonda
-    // con `background-color: var(--color-primary)` devuelve el valor ya resuelto a rgb().
+    // El tomate se lee del token `--color-primary` (no va fijo): una sonda puesta en `body`
+    // con `background-color: var(--color-primary)` devuelve el valor ya resuelto a rgb(). Vale lo
+    // que resuelve el token en `body`; si una pantalla lo redefine más adentro, no lo ve.
     const sonda = document.createElement("i");
     sonda.style.cssText = "background-color:var(--color-primary);position:absolute;width:0;height:0";
     document.body.appendChild(sonda);
