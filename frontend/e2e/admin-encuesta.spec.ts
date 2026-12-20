@@ -102,6 +102,28 @@ test("muestra el resumen y los locales que dejaron contacto", async ({ page }) =
   await expect(lista.getByText("ref: grupo-palermo")).toBeVisible();
 });
 
+test("«Compartir la encuesta»: link público, copiar y WhatsApp con el mensaje listo", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as unknown as { __abierto: string[] }).__abierto = [];
+    window.open = ((url: string) => {
+      (window as unknown as { __abierto: string[] }).__abierto.push(String(url));
+      return null;
+    }) as typeof window.open;
+  });
+  await mockAdmin(page);
+  await page.goto("/admin/leads");
+  await page.getByRole("button", { name: "Encuesta" }).click();
+  await expect(page.getByText("Compartir la encuesta")).toBeVisible();
+  await expect(page.getByTestId("encuesta-link")).toHaveText("https://www.oido.com.ar/encuesta?ref=whatsapp");
+  if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/encuesta-compartir.png`, fullPage: true });
+  await page.getByRole("button", { name: "Mandar por WhatsApp" }).click();
+  const abierto = await page.evaluate(() => (window as unknown as { __abierto: string[] }).__abierto);
+  expect(abierto).toHaveLength(1);
+  expect(abierto[0]).toContain("https://wa.me/?text=");
+  expect(decodeURIComponent(abierto[0])).toContain("/encuesta?ref=whatsapp");
+  await expect(page.getByRole("button", { name: "Copiar link" })).toBeVisible();
+});
+
 test("«Borrar contacto» pide confirmar en la página y saca a la persona de la lista", async ({ page }) => {
   await mockAdmin(page);
   let borrado = false;

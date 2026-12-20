@@ -11,6 +11,7 @@ from app.modules.identity.domain.entities import User
 from app.modules.identity.domain.value_objects import UserRole
 from app.modules.lead.api.dependencies import get_lead_service
 from app.modules.lead.api.schemas import (
+    LeadCreateRequest,
     LeadImportRequest,
     LeadImportResponse,
     LeadResponse,
@@ -64,6 +65,17 @@ async def summary(_: AdminDep, service: ServiceDep, barrio: str | None = None):
     return LeadSummaryResponse(
         counts=counts, total=sum(counts.values()), snapshots=await service.snapshot_dates()
     )
+
+
+@router.post(
+    "",
+    response_model=LeadResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Agregar un comercio a mano",
+)
+async def create_lead(body: LeadCreateRequest, _: AdminDep, service: ServiceDep):
+    lead = await service.add_manual(**body.model_dump())
+    return _to_response(lead)
 
 
 @router.post(

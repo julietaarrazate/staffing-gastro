@@ -11,6 +11,7 @@ import { api, ApiError } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
 import type { TestAccount } from "@/lib/types";
+import Link from "next/link";
 import { Button, ErrorBanner, Skeleton } from "@/components/ui";
 import { EyeIcon, FlaskIcon } from "@/components/icons";
 import { AdminHeading } from "@/components/admin/AdminStats";
@@ -60,8 +61,21 @@ export default function AdminToolsPage() {
       subtitle="Para probar la app sin tocar cuentas de usuarios reales."
     />
   );
+  // Las cuentas de prueba arrancan vacías a propósito: sirven para ver cómo
+  // empieza alguien nuevo. Para ver lo que ve una persona real se entra desde
+  // su ficha (ADM-10).
+  const explicacion = (
+    <p className={`${compu ? "" : "mt-2"} text-sm text-ink-soft`}>
+      Son cuentas de muestra, vacías: sirven para ver cómo arranca alguien nuevo. Para ver lo que
+      ve una persona real, elegila en{" "}
+      <Link href="/admin/personas" className="font-semibold text-ink underline underline-offset-2">
+        Personas
+      </Link>{" "}
+      y tocá «Ver como esta persona».
+    </p>
+  );
   const cuentas = (
-    <div className={`${compu ? "" : "mt-3"} flex flex-wrap gap-2`}>
+    <div className={`${compu ? "mt-3" : "mt-3"} flex flex-wrap gap-2`}>
       {accounts === null && !error ? (
         <Skeleton className="h-10 w-48" />
       ) : (
@@ -100,6 +114,7 @@ export default function AdminToolsPage() {
             </span>
           }
         >
+          {explicacion}
           {cuentas}
         </TarjetaAdmin>
       </div>
@@ -121,6 +136,7 @@ export default function AdminToolsPage() {
             Mis cuentas de prueba
           </p>
         </div>
+        {explicacion}
         {cuentas}
       </div>
     </div>

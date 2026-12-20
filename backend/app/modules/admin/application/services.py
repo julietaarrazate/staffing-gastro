@@ -692,6 +692,9 @@ class AdminService:
                 ),
                 applications=applications.get(s.id, 0),
                 no_show_at=s.no_show_at,
+                company_user_id=(
+                    companies[s.company_id].user_id if s.company_id in companies else None
+                ),
             )
 
         rows = [_row(s) for s in live if s.published_at is not None]

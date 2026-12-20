@@ -834,6 +834,8 @@ export interface LiveShift {
   applications: number;
   /** Cuándo se marcó la ausencia (sólo si el turno tuvo una). */
   no_show_at?: string | null;
+  /** Cuenta (usuario) del comercio: la tarjeta lleva a su ficha en Personas. */
+  company_user_id?: string | null;
 }
 
 export interface LiveShiftsBoard {

@@ -280,6 +280,8 @@ class LiveShiftRow:
     minutes_open: int
     applications: int
     no_show_at: datetime | None = None
+    # Cuenta (usuario) del comercio: la tarjeta lleva a su ficha en Personas.
+    company_user_id: UUID | None = None
 
 
 @dataclass
