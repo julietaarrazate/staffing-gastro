@@ -1402,7 +1402,7 @@ function NewShiftWizard() {
           </dl>
           {urgent && (
             <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-ink-soft">
-              <FlameIcon size={13} className="text-danger-text" /> Se muestra como urgente en el feed
+              <FlameIcon size={13} className="text-danger-text" /> Se muestra como urgente en la lista de turnos
             </p>
           )}
         </div>

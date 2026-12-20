@@ -138,8 +138,8 @@ export function syncInteractiveHandlers(raw: unknown, interactive: boolean) {
 
 /** Carteles de `cooperativeGestures` en español (MapLibre los trae en inglés). */
 export const MAP_LOCALE_ES = {
-  "CooperativeGesturesHandler.WindowsHelpText": "Usá Ctrl + scroll para acercar o alejar el mapa",
-  "CooperativeGesturesHandler.MacHelpText": "Usá ⌘ + scroll para acercar o alejar el mapa",
+  "CooperativeGesturesHandler.WindowsHelpText": "Usá Ctrl y la ruedita del mouse para acercar o alejar el mapa",
+  "CooperativeGesturesHandler.MacHelpText": "Usá ⌘ y la ruedita del mouse para acercar o alejar el mapa",
   "CooperativeGesturesHandler.MobileHelpText": "Usá dos dedos para mover el mapa",
 };
 
