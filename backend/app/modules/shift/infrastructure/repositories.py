@@ -15,6 +15,10 @@ from sqlalchemy.orm.exc import StaleDataError
 from app.core.chunks import chunks
 from app.modules.company.infrastructure.models import CompanyProfileModel
 from app.modules.identity.domain.value_objects import UserStatus
+from app.modules.identity.infrastructure.cuentas_de_prueba import (
+    del_arenero,
+    fuera_de_los_numeros,
+)
 from app.modules.identity.infrastructure.models import UserModel
 from app.modules.shift.domain.entities import REOFFER_MIN_REMAINING, Shift
 from app.modules.shift.domain.exceptions import ShiftConcurrentModificationError
@@ -252,19 +256,34 @@ def _worker_shifts_order():
     )
 
 
-def _not_from_companies_of(emails: frozenset[str]):
-    """Condición «el comercio del turno NO es una de estas cuentas» (cuentas
-    de prueba e invitadas que se excluyen de las métricas de la beta). Mismo
-    patrón de subconsulta que `_from_active_company`. El repo no conoce las
-    constantes de identity/admin: la lista se la pasa quien llama."""
-    if not emails:
-        return true()
+def _not_from_companies_of(emails: frozenset[str] = frozenset()):
+    """Condición «el comercio del turno cuenta en los números del panel»: no
+    es una cuenta de prueba (ADR-0049) ni una de estas (las invitadas y las de
+    «Ver como», por su email). Mismo patrón de subconsulta que
+    `_from_active_company`. El repo no conoce las constantes de
+    identity/admin: la lista se la pasa quien llama. Sólo la usan las
+    métricas: las de prueba se sacan siempre."""
     excluded = (
         select(CompanyProfileModel.id)
         .join(UserModel, UserModel.id == CompanyProfileModel.user_id)
-        .where(UserModel.email.in_(emails))
+        .where(fuera_de_los_numeros(emails))
     )
     return ShiftModel.company_id.not_in(excluded)
+
+
+def _from_sandbox(arenero: bool | None):
+    """Condición «el comercio del turno está en este arenero» (ADR-0049): un
+    trabajador de prueba sólo ve turnos de comercios de prueba, y uno real
+    sólo de reales. `None` (la admin): todos."""
+    condicion = del_arenero(arenero)
+    if condicion is None:
+        return true()
+    of_sandbox = (
+        select(CompanyProfileModel.id)
+        .join(UserModel, UserModel.id == CompanyProfileModel.user_id)
+        .where(condicion)
+    )
+    return ShiftModel.company_id.in_(of_sandbox)
 
 
 def _counts_for_coverage():
@@ -649,6 +668,8 @@ class SqlAlchemyShiftRepository(ShiftRepository):
                 or_(*conditions),
                 ShiftModel.status != ShiftStatus.BORRADOR,
                 ShiftModel.created_at >= since,
+                # La referencia de pago es de turnos reales (ADR-0049).
+                _not_from_companies_of(),
             )
             .order_by(ShiftModel.created_at.desc())
             # Tope global, mismo criterio que `list_recently_filled`: una
@@ -723,9 +744,12 @@ class SqlAlchemyShiftRepository(ShiftRepository):
         position: WorkerSkill | None,
         positions: list[WorkerSkill] | None,
         urgent: bool | None,
+        arenero: bool | None = None,
     ):
         """Los turnos abiertos que todavía no empezaron, con los filtros del
-        feed. Lo comparten `list_open` (paginado) y `list_open_unpaged`."""
+        feed. Lo comparten `list_open` (paginado) y `list_open_unpaged`.
+        `arenero`: sólo los de comercios de prueba o sólo los de reales
+        (ADR-0049); `None`, todos."""
         stmt = select(ShiftModel).where(
             ShiftModel.status.in_([s.value for s in OPEN_STATUSES]),
             # Un turno cuya hora ya pasó no tiene sentido ofrecerlo para
@@ -766,7 +790,7 @@ class SqlAlchemyShiftRepository(ShiftRepository):
             stmt = stmt.where(ShiftModel.position.in_([p.value for p in positions]))
         if urgent is not None:
             stmt = stmt.where(ShiftModel.urgent.is_(urgent))
-        return stmt.where(_from_active_company())
+        return stmt.where(_from_active_company(), _from_sandbox(arenero))
 
     async def list_open(
         self,
@@ -778,9 +802,10 @@ class SqlAlchemyShiftRepository(ShiftRepository):
         limit: int = 50,
         offset: int = 0,
         nearest_to: tuple[float, float] | None = None,
+        arenero: bool | None = None,
     ) -> list[Shift]:
         stmt = self._open_stmt(
-            city=city, position=position, positions=positions, urgent=urgent
+            city=city, position=position, positions=positions, urgent=urgent, arenero=arenero
         )
         if nearest_to is not None:
             # Del más cercano al más lejano, en SQL y con aritmética que
@@ -814,9 +839,10 @@ class SqlAlchemyShiftRepository(ShiftRepository):
         positions: list[WorkerSkill] | None = None,
         urgent: bool | None = None,
         box: tuple[float, float, float, float] | None = None,
+        arenero: bool | None = None,
     ) -> list[Shift]:
         stmt = self._open_stmt(
-            city=city, position=position, positions=positions, urgent=urgent
+            city=city, position=position, positions=positions, urgent=urgent, arenero=arenero
         )
         if box is not None:
             lat_min, lat_max, lng_min, lng_max = box
@@ -843,6 +869,8 @@ class SqlAlchemyShiftRepository(ShiftRepository):
                 # `func.now()` por el mismo motivo que en `_open_stmt`.
                 ShiftModel.start_at > func.now(),
                 _from_active_company(),
+                # Un turno de prueba no va al mapa del sitio (ADR-0049).
+                _from_sandbox(False),
             )
             .order_by(ShiftModel.published_at.desc(), ShiftModel.id)
             .limit(limit)
@@ -856,6 +884,8 @@ class SqlAlchemyShiftRepository(ShiftRepository):
             .where(
                 ShiftModel.status.in_([s.value for s in UNCOVERED_ELIGIBLE_STATUSES]),
                 ShiftModel.published_at.is_not(None),
+                # Los tableros del panel son de lo real (ADR-0049).
+                _not_from_companies_of(),
             )
             .order_by(
                 ShiftModel.urgent.desc(),
@@ -885,6 +915,7 @@ class SqlAlchemyShiftRepository(ShiftRepository):
                 "no_shows"
             ),
         )
+        stmt = stmt.where(_not_from_companies_of())
         row = (await self._session.execute(stmt)).one()
         return ShiftLiveCounts(
             total=row.total or 0,
@@ -898,7 +929,11 @@ class SqlAlchemyShiftRepository(ShiftRepository):
     ) -> list[Shift]:
         stmt = (
             select(ShiftModel)
-            .where(ShiftModel.no_show_at >= day_start, ShiftModel.no_show_at < day_end)
+            .where(
+                ShiftModel.no_show_at >= day_start,
+                ShiftModel.no_show_at < day_end,
+                _not_from_companies_of(),
+            )
             .order_by(ShiftModel.no_show_at.desc())
             .limit(limit)
         )
@@ -921,6 +956,7 @@ class SqlAlchemyShiftRepository(ShiftRepository):
             func.sum(case((urgent_open, 1), else_=0)).label("urgent_uncovered"),
             func.sum(case((no_show_today, 1), else_=0)).label("no_shows_today"),
         )
+        stmt = stmt.where(_not_from_companies_of())
         row = (await self._session.execute(stmt)).one()
         return ShiftTodayCounts(
             urgent_uncovered=row.urgent_uncovered or 0,

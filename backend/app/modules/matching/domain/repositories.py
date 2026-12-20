@@ -38,9 +38,15 @@ class CandidateRepository(ABC):
 
     @abstractmethod
     async def list_available(
-        self, skill: WorkerSkill | None = None, near: NearArea | None = None
+        self,
+        skill: WorkerSkill | None = None,
+        near: NearArea | None = None,
+        arenero: bool | None = None,
     ) -> list[CandidateProfile]:
         """Lista trabajadores disponibles, opcionalmente filtrados por habilidad.
+
+        `arenero` (ADR-0049): `True` sólo cuentas de prueba, `False` sólo
+        reales, `None` todas (la admin).
 
         Con `near`, sólo quienes pueden estar dentro de esa zona: los que
         tienen su ubicación (la del perfil o la de «Disponible ahora») dentro

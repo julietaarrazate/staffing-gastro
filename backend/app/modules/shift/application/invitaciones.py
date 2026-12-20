@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from app.core.tz import ARG_TZ, format_inicio_art, hoy_art, to_art
+from app.modules.identity.domain.cuentas_de_prueba import se_cruzan
 from app.modules.notification.domain.value_objects import NotificationType
 from app.modules.shift.application.scheduler_signal import notify_scheduler
 from app.modules.shift.domain.entities import Shift
@@ -80,13 +81,27 @@ class InvitacionesMixin:
             raise RuntimeError("ShiftService sin repositorio de invitaciones")
         return self._invitaciones
 
-    async def _persona_que_puede_tomar(self, worker_profile_id: UUID):
-        """Las mismas guardas que asignar: el perfil existe, la cuenta está
-        activa y, con la verificación obligatoria, la identidad verificada."""
+    async def _persona_que_puede_tomar(
+        self, worker_profile_id: UUID, company_id: UUID | None = None
+    ):
+        """Las mismas guardas que asignar: el perfil existe (y, con
+        `company_id`, está en el mismo arenero que el comercio, ADR-0049), la
+        cuenta está activa y, con la verificación obligatoria, la identidad
+        verificada."""
         profile = await self._workers.get_by_id(worker_profile_id)
         if profile is None:
             raise AssigneeNotFoundError()
         user = await self._users.get_by_id(profile.user_id)
+        if (
+            company_id is not None
+            and user is not None
+            and not se_cruzan(
+                user.is_test_account, await self.company_is_test_account(company_id)
+            )
+        ):
+            # Para un comercio real una persona de prueba no existe (y al
+            # revés): el mismo 404 que un perfil que no está.
+            raise AssigneeNotFoundError()
         if user is None or not user.is_active:
             raise AssigneeUnavailableError()
         if self._verificacion_obligatoria and self._identity_verified is not None:
@@ -107,7 +122,7 @@ class InvitacionesMixin:
         shift = await self._get_owned(company_id, shift_id)
         if not esta_vigente_para_el_turno(shift, ahora):
             raise TurnoNoInvitableError(str(shift_id))
-        profile = await self._persona_que_puede_tomar(worker_profile_id)
+        profile = await self._persona_que_puede_tomar(worker_profile_id, company_id)
         # Locks hasta el commit de `repo.add`, en el mismo orden que aceptar
         # (agenda de la persona, después el turno): los topes de 10 por turno
         # y 5 por día quedan exactos aunque dos invitaciones lleguen juntas.
@@ -300,6 +315,13 @@ class InvitacionesMixin:
             raise InvitacionVencidaError(str(invitacion_id))
         if not esta_vigente_para_el_turno(shift, ahora):
             raise TurnoNoInvitableError(str(shift.id))
+        if not se_cruzan(
+            await self._worker_is_test_account(worker_profile_id),
+            await self.company_is_test_account(shift.company_id),
+        ):
+            # Arenero (ADR-0049): si una de las dos cuentas cambió de marca
+            # después de invitar, para esta persona la invitación no existe.
+            raise InvitacionNoEncontradaError(str(invitacion_id))
         await self._persona_que_puede_tomar(worker_profile_id)
 
         await self._workers.lock_agenda(worker_profile_id)

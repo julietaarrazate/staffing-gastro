@@ -46,8 +46,11 @@ from app.modules.admin.application.exceptions import (
     CannotImpersonateAdminError,
     CannotModifySelfError,
     ConfiguredAdminError,
+    AlreadyVerifiedIdentityError,
     LastAdminError,
+    NotATestAccountError,
     TargetCompanyNotFoundError,
+    TestAccountRoleError,
     TargetNotAdminError,
     TargetUserNotFoundError,
 )
@@ -86,6 +89,7 @@ from app.modules.subscription.domain.plans import DEFAULT_PLAN_CODE, get_plan, l
 from app.modules.subscription.domain.repositories import SubscriptionRepository
 from app.modules.subscription.domain.value_objects import SubscriptionStatus
 from app.modules.support.domain.repositories import SupportTicketRepository
+from app.modules.verification.domain.entities import Claim
 from app.modules.verification.domain.repositories import ClaimRepository
 from app.modules.verification.domain.value_objects import ClaimType
 from app.modules.worker.domain.repositories import WorkerProfileRepository
@@ -206,8 +210,15 @@ class AdminService:
         # Los envíos de identidad, para el embudo de «Métricas». Sin él, el
         # embudo no se puede armar.
         claims: ClaimRepository | None = None,
+        # Recalcula la reputación que dependía de una cuenta que cambió de
+        # marca de prueba (ADR-0049): el promedio de reseñas de quien recibió
+        # las suyas y el de ella misma. Por puerto del módulo de reseñas; sin
+        # él, la marca cambia igual y el promedio se corrige en la próxima
+        # reseña.
+        reputation_refresher: Callable[[UUID], Awaitable[None]] | None = None,
     ) -> None:
         self._claims = claims
+        self._reputation_refresher = reputation_refresher
         self._identity_status = identity_status
         self._verified_name_setter = verified_name_setter
         self._suspension_effects = suspension_effects
@@ -237,6 +248,7 @@ class AdminService:
         status: UserStatus | None = None,
         verified: bool | None = None,
         inactive_days: int | None = None,
+        test_account: bool | None = None,
         now: datetime | None = None,
     ) -> list[AdminUserRow]:
         """Lista usuarios paginados (más recientes primero), con los filtros
@@ -244,7 +256,9 @@ class AdminService:
         (comercio) resuelta en 2 consultas batch en vez de una por fila.
 
         `inactive_days` (14 o 30) es el filtro «Inactivos»: ver
-        `_list_inactive`. Se combina con el resto de los filtros."""
+        `_list_inactive`. Se combina con el resto de los filtros, salvo con
+        `test_account` (filtro «De prueba», ADR-0049): las de prueba no
+        entran nunca en «Inactivos»."""
         if inactive_days is not None:
             return await self._list_inactive(
                 inactive_days,
@@ -267,6 +281,7 @@ class AdminService:
             status=status,
             verified=verified,
             also_user_ids=by_company,
+            test_account=test_account,
         )
         return await self._rows(users)
 
@@ -366,6 +381,7 @@ class AdminService:
                 is_verified=u.is_verified,
                 created_at=u.created_at,
                 photo_url=worker_photos.get(u.id) or company_photos.get(u.id),
+                is_test_account=u.is_test_account,
             )
             for u in users
         ]
@@ -976,6 +992,8 @@ class AdminService:
                             full_name=name,
                             role=role,
                             is_verified=True,
+                            # Viven en el arenero de prueba (ADR-0049).
+                            is_test_account=True,
                         )
                     )
                 except EmailAlreadyExistsError:
@@ -1197,6 +1215,43 @@ class AdminService:
         user = await self._get_existing(user_id)
         user.verify()
         return await self._users.update(user)
+
+    async def set_test_account(self, user_id: UUID, value: bool) -> User:
+        """Marca o desmarca una cuenta como de prueba (ADR-0049). Sólo
+        trabajadores y comercios: la admin no vive en ningún arenero. Si
+        cambia, recalcula los promedios de reseñas que dependían de ella."""
+        user = await self._get_existing(user_id)
+        if user.role not in (UserRole.WORKER, UserRole.EMPLOYER):
+            raise TestAccountRoleError()
+        if user.is_test_account == value:
+            return user
+        user.set_test_account(value)
+        updated = await self._users.update(user)
+        if self._reputation_refresher is not None:
+            await self._reputation_refresher(user_id)
+        return updated
+
+    async def verify_test_identity(self, admin: User, user_id: UUID) -> None:
+        """«Identidad verificada (cuenta de prueba)»: la admin deja verificada,
+        sin documentos, la identidad de un trabajador DE PRUEBA, para probar
+        «Elegir» y «Voy» de punta a punta (ADR-0049). Nunca en una cuenta
+        real. Queda con el método `cuenta_de_prueba`, quién y cuándo."""
+        user = await self._get_existing(user_id)
+        if not user.is_test_account:
+            raise NotATestAccountError()
+        if user.role != UserRole.WORKER or self._claims is None:
+            raise TestAccountRoleError()
+        claim = await self._claims.get_for_user(user_id, ClaimType.DOCUMENTO_VERIFICADO)
+        if claim is not None and claim.is_verified:
+            raise AlreadyVerifiedIdentityError()
+        now = datetime.now(timezone.utc)
+        if claim is None:
+            claim = Claim(user_id=user_id, claim_type=ClaimType.DOCUMENTO_VERIFICADO)
+            claim.approve_for_test_account(admin.id, now, verified_name=user.full_name)
+            await self._claims.add(claim)
+        else:
+            claim.approve_for_test_account(admin.id, now, verified_name=user.full_name)
+            await self._claims.update(claim)
 
     async def promote_to_admin(self, user_id: UUID) -> User:
         """Promueve a un usuario al rol de administrador."""

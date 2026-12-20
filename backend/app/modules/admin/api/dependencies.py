@@ -10,7 +10,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.database import get_session
 from app.core.ws_manager import ws_manager
-from app.modules.admin.api.identidad import estado_de_identidad_con, nombre_verificado_con
+from app.modules.admin.api.identidad import (
+    estado_de_identidad_con,
+    nombre_verificado_con,
+    reputacion_con,
+)
 from app.modules.admin.application.ports import (
     AccountDeviceRemover,
     AdminActionLog,
@@ -95,6 +99,7 @@ def get_admin_service(
         identity_status=estado_de_identidad_con(session),
         verified_name_setter=nombre_verificado_con(session),
         claims=SqlAlchemyClaimRepository(session),
+        reputation_refresher=reputacion_con(session),
     )
 
 

@@ -8,6 +8,7 @@ from sqlalchemy import Float, case, cast, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.chunks import chunks
+from app.modules.identity.infrastructure.cuentas_de_prueba import ids_de_cuentas_de_prueba
 from app.modules.identity.infrastructure.models import UserModel
 from app.modules.worker.domain.avisos import usar_aviso
 from app.modules.worker.domain.entities import WorkerProfile
@@ -286,6 +287,9 @@ class SqlAlchemyWorkerProfileRepository(WorkerProfileRepository):
             func.sum(case((WorkerProfileModel.events_completed >= 2, 1), else_=0)).label(
                 "workers_2plus"
             ),
+        ).where(
+            # Las cuentas de prueba no cuentan en los números (ADR-0049).
+            WorkerProfileModel.user_id.not_in(ids_de_cuentas_de_prueba())
         )
         row = (await self._session.execute(stmt)).one()
         return WorkerEngagementStats(

@@ -257,6 +257,25 @@ class Claim:
         self.rejection_reason = None
         self._purge_evidence_data(now)
 
+    def approve_for_test_account(
+        self, reviewed_by: UUID, now: datetime, *, verified_name: str | None = None
+    ) -> None:
+        """La admin marca verificada la identidad de una cuenta DE PRUEBA sin
+        documentos (ADR-0049), para probar los flujos que la piden. Desde
+        cualquier estado salvo ya verificada; lo que hubiera presentado se
+        purga y se manda a borrar como en una decisión. Que la cuenta sea de
+        prueba lo exige el caso de uso: el claim no conoce la cuenta."""
+        if self.status == ClaimStatus.VERIFICADA:
+            raise ClaimAlreadyVerifiedError(str(self.user_id))
+        self.status = ClaimStatus.VERIFICADA
+        self.method = VerificationMethod.CUENTA_DE_PRUEBA
+        self.confidence = ConfidenceLevel.BAJA
+        self.verified_name = verified_name
+        self.decided_at = now
+        self.reviewed_by = reviewed_by
+        self.rejection_reason = None
+        self._purge_evidence_data(now)
+
     def reject(
         self,
         reviewed_by: UUID,

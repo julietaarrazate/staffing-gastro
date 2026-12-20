@@ -20,6 +20,7 @@ from app.core.config import settings
 from app.core.rate_limit import RateLimiter
 from app.modules.company.api.dependencies import get_company_repository
 from app.modules.company.domain.repositories import CompanyProfileRepository
+from app.modules.identity.domain.cuentas_de_prueba import arenero_de, se_cruzan
 from app.modules.identity.api.dependencies import (
     get_current_user,
     require_confirmed_email,
@@ -392,7 +393,7 @@ async def feed(
     service: ServiceDep,
     companies: CompaniesDep,
     verification: VerificationDep,
-    _current_user: AuthUserDep,
+    current_user: AuthUserDep,
     my_skills: Annotated[list[WorkerSkill] | None, Depends(get_my_worker_skills)],
     # Desde dónde se mide «cerca»: la zona del perfil, o el punto de búsqueda
     # (`latitude`/`longitude` en la query). Ver `get_feed_origin`.
@@ -426,6 +427,11 @@ async def feed(
         offset=offset,
         origin=origin,
         nearby_only=scope is FeedScope.NEARBY,
+        # Arenero (ADR-0049): una cuenta de prueba sólo ve turnos de prueba y
+        # una real sólo reales; la admin, todos.
+        arenero=arenero_de(
+            current_user.is_test_account, ve_todo=current_user.role == UserRole.ADMIN
+        ),
     )
     responses = await _with_company_info(shifts, companies, verification)
     responses = await _with_pay_band(shifts, responses, service)
@@ -816,6 +822,12 @@ async def get_shift(
         raise _not_found()
     if not await service.company_account_active(shift.company_id):
         # Comercio suspendido (ADR-0024): su turno abierto no se muestra.
+        raise _not_found()
+    if not se_cruzan(
+        current_user.is_test_account, await service.company_is_test_account(shift.company_id)
+    ):
+        # Arenero (ADR-0049): un turno de prueba no existe para una cuenta
+        # real, ni uno real para una de prueba.
         raise _not_found()
     return without_worker_data(response)
 

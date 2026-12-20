@@ -32,3 +32,17 @@ class ConfiguredAdminError(AdminError):
 
 class LastAdminError(AdminError):
     """No quedaría ninguna cuenta administradora activa."""
+
+
+class NotATestAccountError(AdminError):
+    """La acción sólo vale para una cuenta de prueba (ADR-0049): marcar
+    verificada la identidad sin documentos nunca se hace en una cuenta real."""
+
+
+class TestAccountRoleError(AdminError):
+    """Sólo una cuenta de trabajador o de comercio puede ser de prueba: la
+    admin ve todo y no vive en ningún arenero (ADR-0049)."""
+
+
+class AlreadyVerifiedIdentityError(AdminError):
+    """La identidad de la cuenta ya está verificada."""

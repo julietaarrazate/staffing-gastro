@@ -39,6 +39,7 @@ from app.modules.admin.api.schemas import (
     ServiciosResponse,
     SuspensionPreviewResponse,
     SubscriptionStatsResponse,
+    TestAccountFlagRequest,
     TestAccountResponse,
     TodayCountsResponse,
     TodayNumbersResponse,
@@ -47,13 +48,16 @@ from app.modules.admin.api.schemas import (
     WeeklyMetricsResponse,
 )
 from app.modules.admin.application.exceptions import (
+    AlreadyVerifiedIdentityError,
     CannotImpersonateAdminError,
     CannotModifySelfError,
     ConfiguredAdminError,
     LastAdminError,
+    NotATestAccountError,
     TargetCompanyNotFoundError,
     TargetNotAdminError,
     TargetUserNotFoundError,
+    TestAccountRoleError,
 )
 from app.modules.admin.application.periods import MAX_WEEKS, METRICS_PERIODS
 from app.modules.admin.application import ports as registro
@@ -212,6 +216,9 @@ async def list_users(
         int | None,
         Query(description="Inactivos: sin actividad en 14 o 30 días (y de más antigüedad)"),
     ] = None,
+    test_account: Annotated[
+        bool | None, Query(description="Cuentas de prueba (true) o reales (false)")
+    ] = None,
 ):
     if inactive_days is not None and inactive_days not in INACTIVE_DAYS_OPTIONS:
         raise HTTPException(
@@ -226,6 +233,7 @@ async def list_users(
         status=user_status,
         verified=verified,
         inactive_days=inactive_days,
+        test_account=test_account,
     )
 
 
@@ -438,6 +446,89 @@ async def verify_user(
         audit, current.id, registro.ACTION_VERIFY, registro.TARGET_USER, user_id
     )
     return result
+
+
+@router.put(
+    "/users/{user_id}/test-account",
+    response_model=AdminUserResponse,
+    summary="Marcar o desmarcar una cuenta como de prueba (ADR-0049)",
+)
+async def set_test_account(
+    user_id: UUID,
+    payload: TestAccountFlagRequest,
+    current: AdminDep,
+    service: ServiceDep,
+    audit: AuditDep,
+):
+    try:
+        user = await service.set_test_account(user_id, payload.is_test_account)
+    except TargetUserNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Usuario no encontrado"
+        ) from exc
+    except TestAccountRoleError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Sólo una cuenta de trabajador o de comercio puede ser de prueba",
+        ) from exc
+    # Estricto: cambia lo que ve la cuenta y lo que cuenta en los números.
+    await audit.record(
+        current.id,
+        registro.ACTION_MARK_TEST_ACCOUNT
+        if payload.is_test_account
+        else registro.ACTION_UNMARK_TEST_ACCOUNT,
+        registro.TARGET_USER,
+        user_id,
+    )
+    logger.warning(
+        "admin set_test_account: admin=%s target=%s → %s",
+        current.id,
+        user_id,
+        payload.is_test_account,
+    )
+    return user
+
+
+@router.post(
+    "/users/{user_id}/verify-test-identity",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Identidad verificada sin documentos, sólo en una cuenta de prueba (ADR-0049)",
+)
+async def verify_test_identity(
+    user_id: UUID,
+    current: AdminDep,
+    service: ServiceDep,
+    audit: AuditDep,
+):
+    try:
+        await service.verify_test_identity(current, user_id)
+    except TargetUserNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Usuario no encontrado"
+        ) from exc
+    except NotATestAccountError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "Sólo una cuenta de prueba se puede verificar sin documentos. "
+                "Una cuenta real se verifica con su DNI desde Verificación."
+            ),
+        ) from exc
+    except TestAccountRoleError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Sólo se verifica así la identidad de un trabajador de prueba",
+        ) from exc
+    except AlreadyVerifiedIdentityError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Esta cuenta ya tiene la identidad verificada",
+        ) from exc
+    await audit.record(
+        current.id, registro.ACTION_VERIFY_TEST_IDENTITY, registro.TARGET_USER, user_id
+    )
+    logger.warning("admin verify_test_identity: admin=%s target=%s", current.id, user_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post(
