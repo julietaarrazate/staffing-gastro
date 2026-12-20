@@ -144,15 +144,16 @@ test("los campos tienen un borde que se ve y lo que se toca mide al menos 44 px"
 test.describe("en la compu", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test("la barra negra marca la pantalla en la que estás y el título va en la letra del texto", async ({ page }) => {
+  test("la barra negra marca la pantalla en la que estás y el título va en tiza, como a 390", async ({ page }) => {
     await sinSesion(page, "light", "/login");
     const barra = page.locator("header");
     await expect(barra).toHaveCSS("background-color", NEGRO);
     await expect(barra.getByRole("link", { name: "Ingresar" })).toHaveAttribute("aria-current", "page");
     await expect(barra.getByRole("link", { name: "Crear cuenta" })).not.toHaveAttribute("aria-current", "page");
     const h1 = page.getByRole("heading", { level: 1, name: "Ingresar" });
-    await expect(h1).not.toHaveCSS("font-family", /Covered By Your Grace/);
-    await expect(h1).toHaveCSS("text-transform", "none");
+    // En tiza también acá (tanda 5, ADM-13): antes iba en Archivo.
+    await expect(h1).toHaveCSS("text-transform", "uppercase");
+    await expect(h1).toHaveCSS("font-weight", "400");
     // Un solo relleno tomate: el botón del formulario.
     expect(await tomates(page)).toBe(1);
     // Quien vuelve a ingresar no necesita los tres puntos; quien crea la cuenta, sí.
