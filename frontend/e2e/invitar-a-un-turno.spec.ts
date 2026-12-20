@@ -11,7 +11,6 @@ import { deContrato } from "./contrato";
  * Capturas en claro y oscuro, a 390 y 1280.
  */
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
-const CAPTURAS = "/home/user/staffing-gastro/recorrida-beta/capturas/despues/invitar";
 const EMPLOYER = { id: "u-e", email: "e@oido.test", full_name: "Julieta Demo", role: "employer", status: "activo", is_active: true, is_verified: true };
 
 const turno = (id: string, extra: Record<string, unknown> = {}) => ({
@@ -80,7 +79,7 @@ for (const theme of ["light", "dark"] as const) {
       const lista = page.getByTestId("invitar-turnos");
       // Sólo el turno que sigue buscando.
       await expect(lista.locator("li")).toHaveCount(1);
-      await page.screenshot({ path: `${CAPTURAS}/ficha-elegir-turno-${theme}-${ancho}.png` });
+      await page.screenshot({ path: test.info().outputPath(`ficha-elegir-turno-${theme}-${ancho}.png`) });
       await lista.getByRole("button", { name: "Invitar" }).click();
       await expect(lista.getByTestId("invitada")).toBeVisible();
       expect(enviado).toEqual({ worker_profile_id: "wp-1" });
@@ -97,7 +96,7 @@ for (const theme of ["light", "dark"] as const) {
     await page.route("**/api/v1/workers/wp-1", (r) => r.fulfill(json({ ...FICHA, identidad_verificada: false })));
     await page.reload();
     await expect(page.getByTestId("invitar-motivo")).toHaveText("Todavía no verificó su identidad");
-    await page.screenshot({ path: `${CAPTURAS}/ficha-sin-verificar-${theme}-390.png` });
+    await page.screenshot({ path: test.info().outputPath(`ficha-sin-verificar-${theme}-390.png`) });
   });
 
   for (const ancho of [390, 1280]) {
@@ -129,7 +128,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect(filas.nth(2).getByTestId("invitada")).toBeVisible();
       await expect(filas.nth(1).getByRole("button", { name: "Invitar" })).toHaveCount(0);
       await expect(filas.nth(1)).toContainText("Sin verificar");
-      await page.screenshot({ path: `${CAPTURAS}/buscar-con-turno-${theme}-${ancho}.png` });
+      await page.screenshot({ path: test.info().outputPath(`buscar-con-turno-${theme}-${ancho}.png`) });
       await filas.nth(0).getByRole("button", { name: "Invitar" }).click();
       await expect(filas.nth(0).getByTestId("invitada")).toBeVisible();
       expect(posts).toBe(1);
@@ -171,7 +170,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect(seccion.getByTestId("nota-voy")).toHaveText("Al tocar «Voy» quedás confirmado para este turno.");
       const tomates = await ambares(page);
       expect(tomates.filter((t) => t === "Voy")).toHaveLength(1);
-      await page.screenshot({ path: `${CAPTURAS}/inicio-te-invitaron-${theme}-${ancho}.png` });
+      await page.screenshot({ path: test.info().outputPath(`inicio-te-invitaron-${theme}-${ancho}.png`) });
       await seccion.getByTestId("invitacion-voy").click();
       await expect(page.getByText("¡Listo! Quedaste confirmado")).toBeVisible();
       expect(aceptada).toBe(true);
@@ -190,7 +189,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect(lista.getByTestId("tarjeta-invitacion")).toHaveCount(3);
     await expect(lista.locator('[data-estado="vencida"]')).toContainText("Venció");
     await expect(lista.locator('[data-estado="rechazada"]')).toContainText("Dijiste que no");
-    await page.screenshot({ path: `${CAPTURAS}/mis-turnos-invitaciones-${theme}-390.png`, fullPage: true });
+    await page.screenshot({ path: test.info().outputPath(`mis-turnos-invitaciones-${theme}-390.png`), fullPage: true });
     await lista.getByTestId("invitacion-voy").click();
     await expect(page.getByText("Este turno ya se cubrió")).toBeVisible();
   });
@@ -205,7 +204,7 @@ for (const theme of ["light", "dark"] as const) {
     await page.goto("/my-shifts?tab=invitaciones");
     const lista = page.getByTestId("lista-invitaciones");
     await expect(lista.locator('[data-estado="cubierto"]')).toContainText("Ya se cubrió");
-    await page.screenshot({ path: `${CAPTURAS}/mis-turnos-invitaciones-${theme}-1280.png` });
+    await page.screenshot({ path: test.info().outputPath(`mis-turnos-invitaciones-${theme}-1280.png`) });
     await lista.getByTestId("invitacion-no-puedo").click();
     await expect(page.getByText("Le avisamos que no podés.")).toBeVisible();
     expect(rechazada).toBe(true);
@@ -235,7 +234,7 @@ for (const theme of ["light", "dark"] as const) {
         await expect(prota.getByTestId("protagonista-invitar")).toHaveAttribute("href", "/search?turno=s1&skill=mozo");
       }
       expect(await ambares(page)).not.toContain("Ver postulantes");
-      await page.screenshot({ path: `${CAPTURAS}/panel-sin-verificar-${theme}-${ancho}.png` });
+      await page.screenshot({ path: test.info().outputPath(`panel-sin-verificar-${theme}-${ancho}.png`) });
     });
 
     test(`${theme} ${ancho}: pasado el plazo sin postulantes, el panel empuja a invitar gente cerca`, async ({ page }) => {
@@ -254,7 +253,7 @@ for (const theme of ["light", "dark"] as const) {
         await expect(prota).toContainText("Nadie se postuló todavía: invitá a gente cerca");
         await expect(prota.getByTestId("protagonista-invitar")).toBeVisible();
       }
-      await page.screenshot({ path: `${CAPTURAS}/panel-invitar-${theme}-${ancho}.png` });
+      await page.screenshot({ path: test.info().outputPath(`panel-invitar-${theme}-${ancho}.png`) });
     });
   }
 }

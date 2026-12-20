@@ -242,7 +242,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect.poll(() => pedidos.length).toBeGreaterThan(0);
     expect(Number(pedidos.at(-1)!.searchParams.get("latitude"))).toBeCloseTo(-34.62, 4);
     await page.waitForTimeout(1600);
-    await page.screenshot({ path: `/home/user/staffing-gastro/recorrida-beta/capturas/despues/invitar/buscar-sin-local-con-ubicacion-${theme}-390.png` });
+    await page.screenshot({ path: test.info().outputPath(`buscar-sin-local-con-ubicacion-${theme}-390.png`) });
 
     await context.clearPermissions();
     await page.reload();
@@ -250,7 +250,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect(cielo.getByRole("link", { name: "Completar ubicación del local" })).toBeVisible();
     await expect(cielo).not.toContainText("Desde donde estás ahora");
     await page.waitForTimeout(1600);
-    await page.screenshot({ path: `/home/user/staffing-gastro/recorrida-beta/capturas/despues/invitar/buscar-sin-local-sin-ubicacion-${theme}-390.png` });
+    await page.screenshot({ path: test.info().outputPath(`buscar-sin-local-sin-ubicacion-${theme}-390.png`) });
   });
 }
 
