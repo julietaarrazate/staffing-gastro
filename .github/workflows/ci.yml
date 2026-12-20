@@ -36,9 +36,12 @@ on:
     - cron: "17 10 * * 4"
   workflow_dispatch:
 
-# Dos subidas seguidas al mismo PR: la corrida vieja se cancela.
+# Dos subidas seguidas al mismo PR: la corrida vieja se cancela. Una etiqueta
+# que no es `e2e-completa` va a un grupo aparte: si compartiera el grupo,
+# cancelaría la corrida real en curso (p. ej. Dependabot pone sus etiquetas
+# apenas abre el PR) y dejaría una CI verde que no probó nada.
 concurrency:
-  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}-${{ (github.event.action == 'labeled' && github.event.label.name != 'e2e-completa') && 'etiqueta' || 'codigo' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
