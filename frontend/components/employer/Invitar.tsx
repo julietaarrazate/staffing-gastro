@@ -135,9 +135,10 @@ export function InvitarATurno({
     };
   }, [abierta, token, workerProfileId]);
 
+  // Sin tomate: en la ficha el único acento son las estrellas (fichas-suaves).
   const clase = compu
-    ? "boton-compu boton-compu-ambar disabled:opacity-60"
-    : "boton-relieve flex min-h-[48px] w-full items-center justify-center bg-primary px-5 text-sm font-bold text-night disabled:opacity-60";
+    ? "boton-compu boton-hondo disabled:opacity-60"
+    : "boton boton-hondo flex min-h-[48px] w-full items-center justify-center px-5 text-sm font-bold disabled:opacity-60";
 
   return (
     <div className={compu ? "flex flex-col items-start gap-1" : "flex flex-col gap-1"}>

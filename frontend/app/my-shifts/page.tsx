@@ -141,6 +141,7 @@ function MatchesContent() {
   const [tab, setTab] = useState<Tab>(searchParamsTab === "invitaciones" ? "invitaciones" : "asignados");
   const misInvitaciones = useMisInvitaciones(token);
   const invitacionesVigentes = (misInvitaciones.invitaciones ?? []).filter((i) => i.status === "vigente").length;
+  const hayInvitaciones = (misInvitaciones.invitaciones ?? []).length > 0;
   // La tira de días del cielo: qué semana se ve (0 = la de hoy, en pasos de
   // semanas) y, si se tocó uno, el día (clave "YYYY-MM-DD" de Argentina).
   const [semanaOffset, setSemanaOffset] = useState(0);
@@ -996,7 +997,11 @@ function MatchesContent() {
       }).length,
     },
     { value: "guardados", label: "Guardados", count: savedShifts.length },
-    { value: "invitaciones", label: "Invitaciones", count: invitacionesVigentes },
+    // La cuarta pestaña sólo aparece si hubo invitaciones (o si se llegó por el
+    // aviso): sin ellas, las tres de siempre entran enteras a 320 px.
+    ...(hayInvitaciones || tab === "invitaciones"
+      ? [{ value: "invitaciones" as const, label: "Invitaciones", count: invitacionesVigentes }]
+      : []),
   ];
   const cambiarPestana = (next: Tab) => {
     setTab(next);
