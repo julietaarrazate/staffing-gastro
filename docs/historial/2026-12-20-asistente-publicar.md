@@ -1,4 +1,4 @@
-# El asistente carga lo que el pedido dice, y «Editar» vuelve al chequeo (#PR)
+# El asistente carga lo que el pedido dice, y «Editar» vuelve al chequeo (#933)
 
 **Pedido:** Julieta (2026-12-20), probando como comercio con la cuenta de «Explorar sin cuenta»: dictó «Necesito un mozo para hoy son 6 horas pago $70,000 a partir de las 8 de la noche» y el chequeo previo quedó con el Día, el Desde, el Hasta y el Pago en «Falta completar». El recuadro listaba otra cosa («Cuándo termina», «El pago»). Le pidió el barrio en vez de usar la dirección del local. Y al tocar «Editar» para completar, terminó de vuelta en el primer paso.
 
