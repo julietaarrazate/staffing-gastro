@@ -7,7 +7,9 @@
 ## Backend
 
 - **Runner:** `pytest` + `pytest-asyncio`. Comando: `pytest -q` (debe quedar
-  **verde** antes de commitear).
+  **verde** antes de commitear). Más rápido: `pytest -q -n auto` (pytest-xdist,
+  un proceso por núcleo; así corre en CI). Nada al azar en los parámetros de
+  las pruebas: cada proceso tiene que juntar la misma lista.
 - **DB de test:** **SQLite en memoria** (`sqlite+aiosqlite:///:memory:`), sin DB
   externa. Las tablas se crean con `Base.metadata.create_all` desde
   `tests/conftest.py`. Cada test recibe un `session_factory` y un `client`

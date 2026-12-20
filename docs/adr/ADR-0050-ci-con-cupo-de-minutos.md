@@ -55,6 +55,11 @@ A ese ritmo, 2.000 minutos se van en dos días. El grueso es la E2E completa
    procesadores, el valor por defecto dejaría uno solo.
 7. **Tope de tiempo** por job (40 minutos el backend, 60 el frontend; pytest tardó 20 en #928) y el
    reporte de Playwright se guarda sólo si falla, por 3 días.
+8. **pytest en paralelo** (`pytest -n auto`, con `pytest-xdist`; agregado el
+   2026-12-20 después de medir la primera corrida privada: pytest tardó 23
+   minutos y era lo más caro). En la sesión, con 2 procesos, bajó de 17 a 8,5
+   minutos. Requiere que cada proceso junte la misma lista de pruebas: nada al
+   azar en los parámetros.
 
 ## Consecuencias
 
