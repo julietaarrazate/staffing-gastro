@@ -131,6 +131,9 @@ export interface User {
   /** Sólo en `/auth/me`: los términos cambiaron desde lo último que aceptó;
    * la app le pide aceptar la versión vigente (`components/TerminosNuevos`). */
   terms_acceptance_required?: boolean;
+  /** Cuenta de prueba (ADR-0049): sólo se cruza con otras de prueba, y la app
+   * no la mide en PostHog. */
+  is_test_account?: boolean;
 }
 
 export interface Shift {
@@ -689,6 +692,8 @@ export interface AdminUser {
   is_verified: boolean;
   created_at: string | null;
   photo_url: string | null;
+  /** Cuenta de prueba (ADR-0049): la marca la admin desde la ficha. */
+  is_test_account?: boolean;
   /** Sólo con el filtro «Inactivos»: la última actividad (postularse o tener un
    *  turno asignado; publicar un turno). `null`/faltante ahí = nunca hizo nada. */
   last_activity_at?: string | null;

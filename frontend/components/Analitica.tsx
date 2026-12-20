@@ -16,6 +16,8 @@ import { GUEST_EMPLOYER_EMAIL, GUEST_WORKER_EMAIL } from "@/lib/worker-profile";
  * - A quien tiene sesión se la identifica con el id interno de su cuenta y su
  *   rol. Nada más sale de acá: ni nombre, ni mail, ni teléfono.
  * - Las cuentas invitadas de la beta son compartidas: se miden sin identificar.
+ * - Las cuentas de prueba (ADR-0049, las marca la admin) no se miden ni se
+ *   graban: sus clics ensuciarían el embudo de la beta.
  * - Mientras la sesión se está leyendo no se sabe quién es: no se carga nada.
  */
 export default function Analitica() {
@@ -25,7 +27,8 @@ export default function Analitica() {
   const rol = user?.role;
   const invitada = user?.email === GUEST_WORKER_EMAIL || user?.email === GUEST_EMPLOYER_EMAIL;
   const enAdmin = pathname ? esDeAdmin(pathname) : false;
-  const excluida = rol === "admin" || impersonating !== null || enAdmin;
+  const dePrueba = user?.is_test_account === true;
+  const excluida = rol === "admin" || impersonating !== null || enAdmin || dePrueba;
 
   useEffect(() => {
     if (!analiticaActiva()) return;
