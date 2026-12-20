@@ -212,9 +212,47 @@ test("celular sin local: «Completar ubicación del local» del cielo se puede t
     r.fulfill(json({ id: "c1", user_id: "u-e", name: "Bar", logo_url: null, address: null, city: null, latitude: null, longitude: null })),
   );
   await page.reload();
+  // Sin ubicación del navegador no hay un punto inventado: ni «Desde donde estás».
+  await expect(page.locator(".mapa-cielo")).not.toContainText("Desde donde estás ahora");
   await page.locator(".mapa-cielo").getByRole("link", { name: "Completar ubicación del local" }).click();
   await expect(page).toHaveURL(/\/profile\/edit/);
 });
+
+// Sin local, con la ubicación del navegador: busca desde donde está y lo dice
+// (Julieta, 2026-12-20: antes el mapa mostraba Retiro). Sin ella, la vista
+// amplia de CABA y el aviso. Capturas en claro y oscuro a 390.
+for (const theme of ["light", "dark"] as const) {
+  test(`${theme} celular sin local: con ubicación busca «Desde donde estás ahora»; sin ella, el aviso`, async ({ page, context }) => {
+    await context.grantPermissions(["geolocation"]);
+    await context.setGeolocation({ latitude: -34.62, longitude: -58.44 });
+    const pedidos: URL[] = [];
+    await buscar(page, theme, null, 390);
+    await page.route("**/api/v1/companies/me/profile", (r) =>
+      r.fulfill(json({ id: "c1", user_id: "u-e", name: "Bar", logo_url: null, address: null, city: null, latitude: null, longitude: null })),
+    );
+    await page.route("**/api/v1/matching/search**", (r) => {
+      pedidos.push(new URL(r.request().url()));
+      return r.fulfill(json([trabajador("w1", "Sofía Ramírez"), trabajador("w2", "Lucas Medina")]));
+    });
+    await page.reload();
+    const cielo = page.locator(".mapa-cielo");
+    await expect(cielo.getByRole("heading", { name: "2 personas cerca tuyo" })).toBeVisible();
+    await expect(cielo.getByTestId("search-origin")).toContainText("Desde donde estás ahora · Cargá la dirección del local para buscar desde ahí");
+    await expect(cielo.getByRole("link", { name: "Cargá la dirección del local para buscar desde ahí" })).toHaveAttribute("href", "/profile/edit");
+    await expect.poll(() => pedidos.length).toBeGreaterThan(0);
+    expect(Number(pedidos.at(-1)!.searchParams.get("latitude"))).toBeCloseTo(-34.62, 4);
+    await page.waitForTimeout(1600);
+    await page.screenshot({ path: `/home/user/staffing-gastro/recorrida-beta/capturas/despues/invitar/buscar-sin-local-con-ubicacion-${theme}-390.png` });
+
+    await context.clearPermissions();
+    await page.reload();
+    await expect(cielo.getByRole("heading", { name: "Falta la ubicación de tu local" })).toBeVisible();
+    await expect(cielo.getByRole("link", { name: "Completar ubicación del local" })).toBeVisible();
+    await expect(cielo).not.toContainText("Desde donde estás ahora");
+    await page.waitForTimeout(1600);
+    await page.screenshot({ path: `/home/user/staffing-gastro/recorrida-beta/capturas/despues/invitar/buscar-sin-local-sin-ubicacion-${theme}-390.png` });
+  });
+}
 
 // La API no da el total: con una página llena (50) el título dice «50 o más» y
 // «Ver más personas» pide la siguiente (`offset`); al venir corta, el título

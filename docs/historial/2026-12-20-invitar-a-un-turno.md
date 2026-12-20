@@ -32,6 +32,18 @@ Frontend: `components/employer/Invitar.tsx`,
 en `lib/analitica.ts`. Tests: `backend/tests/test_invitaciones.py`,
 `frontend/lib/invitaciones.test.ts`, `frontend/e2e/invitar-a-un-turno.spec.ts`.
 
+**En el mismo PR (pedido: Julieta):** Buscar del comercio sin la dirección
+del local cargada mostraba Retiro (el centro por defecto), ni donde estaba
+ella ni el local. Ahora busca desde donde está (la ubicación del navegador)
+y lo dice: «Desde donde estás ahora · Cargá la dirección del local para
+buscar desde ahí». Si niega el permiso o no hay ubicación, no se inventa un
+punto: vista amplia de CABA sin marcador y «Completar ubicación del local».
+Con local cargado, igual que antes (`frontend/app/search/page.tsx`,
+`frontend/components/WorkerSearchMap.tsx` con `zoom`). En «Mis turnos», la
+pestaña «Invitaciones» aparece sólo si hubo invitaciones (con cuatro, los
+nombres se recortaban a 320 px), y en la ficha «Invitar a un turno» va sin
+tomate (ahí el único acento son las estrellas).
+
 **Por qué así:** está en
 [ADR-0046](../adr/ADR-0046-invitar-a-un-turno.md). Una tabla aparte y no
 una postulación más, porque la invitación no abre el CV ni cuenta como

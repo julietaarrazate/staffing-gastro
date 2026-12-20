@@ -3,8 +3,10 @@ import { blockExternalHosts, injectSession, mockEmptyNotifications } from "./moc
 
 /**
  * U073: «Buscar trabajadores cerca» del comercio parte de su local, no del
- * Obelisco ni de donde esté el celular. Sin local cargado, la pantalla lo dice
- * y ofrece completarlo en vez de medir desde el Obelisco en silencio. El
+ * Obelisco ni de donde esté el celular. Sin local cargado (Julieta,
+ * 2026-12-20) busca desde donde está, si el navegador da la ubicación, y lo
+ * dice con todas las letras; si no la da, la pantalla avisa y ofrece
+ * completar el local en vez de medir desde el Obelisco en silencio. El
  * trabajador que comparte ubicación sigue midiendo desde donde está.
  */
 
@@ -111,7 +113,7 @@ test("el comercio con local cargado no mide desde el celular aunque comparta ubi
   await context.close();
 });
 
-test("el comercio sin local cargado ve el aviso, no se busca desde el Obelisco y puede completarlo", async ({
+test("el comercio sin local cargado y sin ubicación ve el aviso, no se busca desde el Obelisco y puede completarlo", async ({
   page,
 }) => {
   await prepare(page);
@@ -126,6 +128,26 @@ test("el comercio sin local cargado ve el aviso, no se busca desde el Obelisco y
 
   await page.getByRole("button", { name: "Completar ubicación" }).filter({ visible: true }).click();
   await expect(page).toHaveURL(/\/profile\/edit/);
+});
+
+test("el comercio sin local que comparte ubicación busca desde donde está y la pantalla lo dice", async ({ browser }) => {
+  const context = await browser.newContext({
+    geolocation: { latitude: -34.62, longitude: -58.44 },
+    permissions: ["geolocation"],
+  });
+  const page = await context.newPage();
+  await prepare(page);
+  const searches = await mockSearch(page, "employer", false);
+  await page.goto("/search");
+  await expect(page.getByText("Desde donde estás ahora").first()).toBeAttached();
+  await expect(page.getByRole("link", { name: "Cargá la dirección del local para buscar desde ahí" }).first()).toHaveAttribute("href", "/profile/edit");
+  await expect(page.getByText("Tu local no tiene ubicación")).toHaveCount(0);
+  await expect.poll(() => searches.length).toBeGreaterThan(0);
+  for (const url of searches) {
+    expect(Number(url.searchParams.get("latitude"))).toBeCloseTo(-34.62, 4);
+    expect(Number(url.searchParams.get("longitude"))).toBeCloseTo(-58.44, 4);
+  }
+  await context.close();
 });
 
 test("quien no es comercio (admin) y comparte ubicación sigue midiendo desde donde está", async ({ browser }) => {

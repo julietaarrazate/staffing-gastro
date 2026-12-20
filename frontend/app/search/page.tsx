@@ -97,12 +97,16 @@ function SearchPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [geoCenter, setGeoCenter] = useState<[number, number]>(DEFAULT_CENTER);
-  // Comercio: la búsqueda parte de su local (U073), no del Obelisco ni de
-  // donde esté el celular. Sin local cargado no se busca desde ningún lado en
-  // silencio: la pantalla lo dice y lleva a completarlo.
+  // Comercio: la búsqueda parte de su local (U073). Sin local cargado busca
+  // desde donde está (la ubicación del navegador, como quien trabaja) y la
+  // pantalla lo dice con todas las letras (Julieta, 2026-12-20: antes se veía
+  // Retiro, ni ella ni el local). Si niega el permiso o no hay ubicación, no
+  // se inventa un punto: vista amplia de CABA y «Completar ubicación del local».
   const isEmployer = user?.role === "employer";
   const { place: companyPlace, loaded: placeLoaded, error: placeError, retry: retryPlace } = useCompanyPlace(isEmployer ? token : null);
-  const origin: "esperando" | "local" | "sin-local" | "error" | "cerca" = !user
+  // Lo que respondió el navegador al pedirle la ubicación al comercio sin local.
+  const [geoComercio, setGeoComercio] = useState<"pidiendo" | "ok" | "no">("pidiendo");
+  const origin: "esperando" | "local" | "sin-local" | "error" | "cerca" | "aqui" = !user
     ? "esperando"
     : !isEmployer
       ? "cerca"
@@ -112,7 +116,12 @@ function SearchPageContent() {
           ? "error"
           : companyPlace
           ? "local"
+          : geoComercio === "ok"
+          ? "aqui"
+          : geoComercio === "pidiendo"
+          ? "esperando"
           : "sin-local";
+  const comercioSinLocal = isEmployer && placeLoaded && !placeError && !companyPlace;
   const originLat = origin === "local" && companyPlace ? companyPlace.latitude : geoCenter[0];
   const originLng = origin === "local" && companyPlace ? companyPlace.longitude : geoCenter[1];
   // Memoizado: el efecto de búsqueda depende de la identidad del centro.
@@ -194,16 +203,27 @@ function SearchPageContent() {
   const searchSeq = useRef(0);
 
   useEffect(() => {
-    // El trabajador (y el admin) siguen midiendo desde donde están; el comercio
-    // mide desde su local y no le pide la ubicación al navegador.
-    if (!token || origin !== "cerca" || !navigator.geolocation) return;
+    // El trabajador (y el admin) miden desde donde están; el comercio, desde
+    // su local, y sólo sin local le pide la ubicación al navegador.
+    const pide = origin === "cerca" || comercioSinLocal;
+    if (!token || !pide) return;
+    if (!navigator.geolocation) {
+      if (comercioSinLocal) setGeoComercio("no");
+      return;
+    }
     navigator.geolocation.getCurrentPosition(
-      (pos) => setGeoCenter([pos.coords.latitude, pos.coords.longitude]),
+      (pos) => {
+        setGeoCenter([pos.coords.latitude, pos.coords.longitude]);
+        if (comercioSinLocal) setGeoComercio("ok");
+      },
       () => {
-        // Sin permiso o sin soporte: nos quedamos con el centro por defecto.
+        // Quien trabaja se queda con el centro por defecto; el comercio sin
+        // local, con la vista amplia y el aviso de completar el local.
+        if (comercioSinLocal) setGeoComercio("no");
       }
     );
-  }, [origin, token]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [origin === "cerca", comercioSinLocal, token]);
 
   function paramsDeBusqueda(offset: number) {
     const params = new URLSearchParams({
@@ -358,7 +378,7 @@ function SearchPageContent() {
   const placeFailed = origin === "error";
   // El título de la pantalla: cuántas personas hay y respecto de qué (el comercio
   // mide desde su local; el admin, desde donde está).
-  const cerca = origin === "cerca" ? "cerca tuyo" : "cerca de tu local";
+  const cerca = origin === "cerca" || origin === "aqui" ? "cerca tuyo" : "cerca de tu local";
   const titulo = placeFailed
     ? "No pudimos ubicar tu local"
     : sinLocal
@@ -375,6 +395,17 @@ function SearchPageContent() {
         <span className="min-w-0 truncate">
           Desde tu local · <span className="lg:font-semibold lg:text-ink">{companyPlace.label}</span>
         </span>
+      </p>
+    ) : origin === "aqui" ? (
+      <p data-testid="search-origin" className="buscar-origen pointer-events-auto text-xs font-semibold lg:text-body lg:font-medium">
+        <span className="inline-flex items-center gap-1.5">
+          <MapPinIcon size={13} className="shrink-0" />
+          Desde donde estás ahora
+        </span>
+        {" · "}
+        <Link href="/profile/edit" className="underline">
+          Cargá la dirección del local para buscar desde ahí
+        </Link>
       </p>
     ) : sinLocal ? (
       // En mobile la hoja arranca replegada y el botón del estado vacío queda
@@ -495,7 +526,7 @@ function SearchPageContent() {
 
       {/* Mapa + overlays mobile */}
       <div ref={mapaRef} className="buscar-mapa tarjeta-compu tarjeta-compu-mapa relative h-full flex-1 overflow-hidden lg:col-span-8 lg:h-auto lg:min-h-0">
-        <WorkerSearchMap center={center} workers={workers} showOrigin={origin === "local" || origin === "cerca"} className="absolute inset-0 h-full w-full" />
+        <WorkerSearchMap center={center} workers={workers} showOrigin={origin === "local" || origin === "cerca" || origin === "aqui"} zoom={sinLocal ? 11 : 13} className="absolute inset-0 h-full w-full" />
 
         {/* El mapa es el cielo (ADR-0028, como `/map`): arriba se funde con el
             cielo de la app (lo hace el CSS sobre el lienzo) y encima van el
