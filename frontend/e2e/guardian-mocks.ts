@@ -1,0 +1,221 @@
+import type { Page, Route } from "@playwright/test";
+import { deContrato } from "./contrato";
+import { blockExternalHosts, injectSession, isoEnDias, mockEmptyNotifications, mockWsTicket, setTheme, skipSplash } from "./mocks";
+
+/**
+ * Datos y API simulada del guardián de diseño (`guardian-diseno.spec.ts`).
+ *
+ * Una sola capa para las tres cuentas: parte de las respuestas REALES del
+ * backend (`e2e/contrato`) y suma, copiadas de los specs de cada área, las
+ * que el contrato todavía no trae (admin, chats, soporte, favoritos, fichas).
+ * Todo lo que no se conoce contesta `[]` (GET) o pasa de largo (el resto).
+ */
+export type Rol = "trabajador" | "comercio" | "admin" | "publico";
+
+const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
+const haceMin = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+
+export const ID_TURNO = "shift-1";
+
+/** Un turno del contrato con fechas relativas a hoy (los de contrato están en el pasado). */
+const turno = (o: Record<string, unknown> = {}) =>
+  deContrato("feed", [
+    {
+      id: ID_TURNO,
+      company_name: "Bar Lavalle",
+      position: "mozo",
+      status: "publicado",
+      start_at: isoEnDias(1, "21:00"),
+      end_at: isoEnDias(2, "02:00"),
+      ...o,
+    },
+  ])[0];
+
+const FEED = () => [
+  turno({ urgent: true, start_at: isoEnDias(0, "23:00"), end_at: isoEnDias(1, "04:00") }),
+  turno({ id: "shift-2", position: "bartender", company_name: "La Vermutería del Pasaje" }),
+  turno({ id: "shift-3", position: "cocinero", company_name: "Bodegón Don Pepe", start_at: isoEnDias(2, "12:00"), end_at: isoEnDias(2, "17:00") }),
+];
+
+const MIS_TURNOS_TRABAJADOR = () => [
+  turno({ id: "hoy", position: "bartender", status: "confirmado", start_at: isoEnDias(0, "21:00"), end_at: isoEnDias(1, "02:00"), worker_profile_id: "wp-1" }),
+  turno({ id: "s1", position: "mozo", status: "confirmado", start_at: isoEnDias(2, "21:00"), end_at: isoEnDias(3, "02:00"), worker_profile_id: "wp-1" }),
+  turno({ id: "s2", position: "mozo", status: "pagado", start_at: isoEnDias(-3, "21:00"), end_at: isoEnDias(-2, "02:00"), worker_profile_id: "wp-1" }),
+];
+
+const PANEL_COMERCIO = () => [
+  turno({ id: ID_TURNO, status: "publicado", pending_applicants_count: 2 }),
+  turno({ id: "c2", status: "confirmado", worker_profile_id: "wp-1", worker_name: "Sofía Ramírez", start_at: isoEnDias(1, "20:00"), end_at: isoEnDias(2, "01:00") }),
+  turno({ id: "c3", status: "finalizado", worker_profile_id: "wp-1", worker_name: "Sofía Ramírez", start_at: isoEnDias(-2, "20:00"), end_at: isoEnDias(-1, "01:00") }),
+];
+
+const FOTO = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+
+const CHATS = [
+  { shift_id: "s1", shift_title: "bartender", other_party_name: "Bar Mirasol", other_party_photo: null, last_message: "Dale, te esperamos 19:45 para el armado.", last_message_at: haceMin(0), unread_count: 2 },
+  { shift_id: "s2", shift_title: "mozo", other_party_name: "La Vermutería del Pasaje", other_party_photo: null, last_message: "¿Hay que llevar delantal?", last_message_at: haceMin(3000), unread_count: 0 },
+];
+const MENSAJES = [
+  { id: "m1", shift_id: "s1", sender_user_id: "user-2", body: "Hola, ¿venís?", created_at: haceMin(30), read: true },
+  { id: "m2", shift_id: "s1", sender_user_id: "user-1", body: "Sí, llego 19:45.", created_at: haceMin(20), read: true },
+];
+
+const TICKET = (id: string, subject: string, status: string) => ({
+  id, user_id: "u", category: "cv_documentos", subject, status,
+  created_at: "2026-11-10T12:00:00-03:00", updated_at: "2026-11-10T12:00:00-03:00",
+});
+const TICKETS = [TICKET("t1", "No puedo subir mi CV", "abierto"), TICKET("t2", "Me cobraron dos veces", "cerrado")];
+const TICKET_DETALLE = {
+  ...TICKETS[0],
+  references: null,
+  messages: [
+    { id: "m1", ticket_id: "t1", sender_user_id: "user-1", body: "No me deja subir el PDF.", created_at: "2026-11-10T12:00:00-03:00" },
+    { id: "m2", ticket_id: "t1", sender_user_id: "otro", body: "Probá con una foto.", created_at: "2026-11-10T12:20:00-03:00" },
+  ],
+};
+
+const FAVORITOS = [
+  { worker_profile_id: "wp-1", full_name: "Juana Pérez", photo_url: null, rating: 4.5, skills: ["mozo"], is_available: true, events_completed: 3, shifts_together: 2, favorited_at: "2026-08-01T12:00:00-03:00" },
+];
+
+const TRABAJADORA = {
+  ...deContrato("perfil_trabajador"),
+  id: "wp-1", full_name: "Vera Mozo", photo_url: null, city: "Palermo, CABA", skills: ["mozo", "bartender"],
+  years_experience: 6, rating: 4.6, events_completed: 12, punctuality_rate: 0.95, level: "plata", is_available: true,
+  bio: "Seis años en salón y barra.",
+};
+const COMERCIO = {
+  id: "c-1", user_id: "u-7", owner_full_name: "Julieta Demo", name: "Bar Lavalle", logo_url: null, cover_photo_url: null, category: "bar",
+  description: "Bar de barrio con música en vivo los jueves.", address: "Lavalle 1234, CABA", city: "Palermo, CABA", latitude: -34.6, longitude: -58.43,
+  capacity: 80, opening_hours: "Lun a sáb de 18 a 2", rating: 4.7, events_published: 23, on_time_payment_rate: 0.96, payments_recorded: 18, late_cancellations: 1,
+};
+
+// --- Admin (copiado de admin-suave.spec.ts) ---
+const NOMBRES = ["Ana Mozo", "Pepe Bodegón", "Beto Cocina", "Caro Barra", "Dante Salón"];
+const USERS = NOMBRES.map((n, i) => ({
+  id: `u${i}`, email: `${n.split(" ")[0].toLowerCase()}@mail.com`, full_name: n, role: i % 3 === 1 ? "employer" : "worker",
+  status: "active", is_active: true, is_verified: i % 2 === 0, created_at: "2026-10-01T12:00:00Z",
+}));
+const STATS = { total_users: 120, workers: 70, employers: 40, admins: 1, active: 110, suspended: 3, verified: 90, coverage_sample_size: 15, avg_time_to_fill_minutes: 8, pct_filled_under_10_min: 80, shift_assignment_rate_sample_size: 10, shift_assignment_rate_pct: 70, shift_completion_rate_sample_size: 10, shift_completion_rate_pct: 50, application_acceptance_sample_size: 20, application_to_acceptance_rate_pct: 35, no_show_sample_size: 8, no_show_rate_pct: 12.5, worker_completion_repeat_sample_size: 6, worker_completion_repeat_rate_pct: 66, employer_return_30d_sample_size: 4, employer_return_30d_rate_pct: 25 };
+const PS = (n: number) => ({ start: "2026-11-14", end: "2026-11-21", shifts_published: n, shifts_covered: n - 2, covered_pct: 80, covered_under_10_min_pct: 60, avg_minutes_to_cover: 12, applications: 40, median_minutes_to_cover: 9, short_notice_covered: 5, short_notice_under_10_min_pct: 50, fulfilled: 6, fulfilled_pct: 90, active_companies: 8, companies_with_covered: 6 });
+const WEEKS = Array.from({ length: 6 }, (_, i) => ({ start: `2026-10-${12 + i * 7}`, end: `2026-10-${18 + i * 7}`, in_progress: i === 5, shifts_published: 10 + i, shifts_covered: 8 + i, covered_pct: 80, fulfilled: 6, fulfilled_pct: 85, median_minutes_to_cover: 9, short_notice_covered: 3, short_notice_under_10_min_pct: 50, active_companies: 6, companies_with_covered: 5, signups_workers: 4 + i, signups_companies: 2, signups_by_origin: [] }));
+const DETALLE_USUARIO = {
+  user: USERS[0],
+  worker: { city: "Palermo", skills: ["mozo", "bartender"], years_experience: 3, is_available: true, rating: 4.6, events_completed: 12, punctuality_rate: 0.92, cancellations: 1, no_shows: 0, level: "plata" },
+  company: null,
+  recent_shifts: [1, 2].map((k) => ({ id: `s${k}`, title: "Mozo para cena", position: "mozo", start_at: "2026-10-18T23:00:00Z", status: "finalizado", pay_amount: "25000.00" })),
+  tickets: [{ id: "t1", subject: "No me llegan avisos", status: "abierto", created_at: "2026-10-19T12:00:00Z" }],
+};
+const VIVO = { generated_at: "2026-11-21T15:00:00Z", total: 2, urgent: 1, escalated: 1, no_shows: 0, shifts: [1, 2].map((k) => ({ id: `l${k}`, title: "Barra", position: "mozo", status: "publicado", start_at: "2026-11-21T22:00:00Z", end_at: "2026-11-22T02:00:00Z", city: "Palermo", company_name: "Bodegón Pepe", urgent: k === 1, escalated: k === 1, escalated_at: null, published_at: "2026-11-21T14:00:00Z", minutes_open: 25 * k, applications: k })) };
+const LEADS = [1, 2].map((k) => ({ id: `ld${k}`, osm_ref: `n${k}`, name: `Bar ${k}`, kind: "restaurante", barrio: "Palermo", latitude: -34.5, longitude: -58.4, address: "Thames 1234", phone: "+5411", website: null, instagram: "@bar", email: null, status: "nuevo", notes: "", priority: 1, contacted_at: null, updated_at: null }));
+const PENDIENTES = ["Ana", "Beto"].map((n, i) => ({ claim_id: `c${i}`, user_id: `u${i}`, claim_type: "documento_verificado", full_name: `${n} Prueba`, company_name: null, submitted_at: "2026-10-20T12:00:00Z", evidences: [] }));
+
+
+// --- Admin: embudo, «Hoy» y servicios (copiado de admin-embudo-inactivos-hoy.spec.ts y admin-servicios.spec.ts) ---
+const HOY = { signups_workers: 3, signups_companies: 1, shifts_published: 5, shifts_covered: 2, applications: 9, unconfirmed_accounts: 14 };
+const paso = (key: string, count: number, prev: number | null, altas: number) => ({
+  key, count, pct_of_previous: prev ? (count / prev) * 100 : null, pct_of_signups: altas === 0 ? null : (count / altas) * 100,
+});
+const serie = (keys: string[], counts: number[]) => keys.map((k, i) => paso(k, counts[i], i === 0 ? null : counts[i - 1], counts[0]));
+const rama = (keys: string[], counts: number[], perfil: number, altas: number) => keys.map((k, i) => paso(k, counts[i], perfil, altas));
+const w = [9, 7, 7, 3, 2];
+const e = [8, 7, 6, 2, 1];
+const EMBUDO = {
+  days: 7, start: "2026-12-13T03:00:00Z", end: "2026-12-20T03:00:00Z",
+  workers: serie(["signups", "email_confirmed", "profile_complete", "first_application", "first_shift_confirmed"], w),
+  employers: serie(["signups", "email_confirmed", "profile_created", "first_shift_published", "first_shift_covered"], e),
+  workers_verification: rama(["identity_submitted", "identity_verified"], [5, 4], w[2], w[0]),
+  employers_verification: rama(["verification_submitted", "verified"], [5, 4], e[2], e[0]),
+};
+const medicion = (nombre: string, porcentaje: number, semaforo: string, detalle: string) => ({ nombre, porcentaje, detalle, al_tope: "se corta hasta el mes que viene; no cobra", semaforo });
+const servicio = (clave: string, nombre: string, semaforo: string, mediciones: unknown[], extra: Record<string, unknown> = {}) => ({
+  clave, nombre, para_que: "Para algo", plan: "Gratis", panel_url: `https://panel.example/${clave}`, medido: true, que_mirar: "", semaforo, mediciones, ...extra,
+});
+const SERVICIOS = {
+  aviso_porcentaje: 80, critico_porcentaje: 95,
+  servicios: [
+    servicio("neon", "Neon", "rojo", [medicion("Neon, espacio de la base", 41, "verde", "420 de 1024 MB"), medicion("Neon, horas de cómputo", 96.4, "rojo", "96.4 de 100 horas")]),
+    servicio("resend", "Resend", "amarillo", [medicion("Mails de hoy", 82, "amarillo", "78 de 95 mails de hoy")]),
+    servicio("cloudflare", "Cloudflare", "a_mano", [], { medido: false, que_mirar: "Los pedidos del mes del Worker." }),
+  ],
+  vencimientos: [{ id: "v1", servicio: "NIC Argentina", concepto: "Dominio oido.com.ar", vence: "2027-01-18", nota: null, dias: 5, semaforo: "rojo" }],
+};
+
+const ME: Record<Exclude<Rol, "publico">, () => unknown> = {
+  trabajador: () => deContrato("auth_me_worker"),
+  comercio: () => deContrato("auth_me_employer", { full_name: "Julieta Demo" }),
+  admin: () => deContrato("auth_me_admin"),
+};
+
+/** Quién llama: decide qué contesta cada endpoint (`/shifts/me`, el panel, etc.). */
+function contestar(rol: Rol, route: Route) {
+  const req = route.request();
+  const url = new URL(req.url());
+  const ruta = url.pathname.replace(/^.*\/api\/v1/, "");
+  const metodo = req.method();
+  if (metodo !== "GET") {
+    // Las escrituras no pasan en una recorrida de sólo lectura: se aceptan sin efecto.
+    return route.fulfill(json({}));
+  }
+  const ok = (b: unknown) => route.fulfill(json(b));
+
+  if (ruta === "/auth/me") return rol === "publico" ? route.fulfill(json(deContrato("error_401_sin_sesion"), 401)) : ok(ME[rol]());
+  if (ruta === "/auth/2fa") return ok({ enabled: true, enabled_at: null, recovery_codes_left: 8 });
+  if (ruta === "/auth/guest") return ok({ enabled: false });
+  if (ruta === "/shifts/feed") return ok(FEED());
+  if (ruta === "/shifts/mine") return ok(MIS_TURNOS_TRABAJADOR());
+  if (ruta === "/shifts/me") return ok(PANEL_COMERCIO());
+  if (ruta === "/shifts/invitations/mine") return ok([]);
+  if (ruta === `/shifts/${ID_TURNO}` || /^\/shifts\/[a-z0-9]+$/.test(ruta) && !["/shifts/events"].includes(ruta)) {
+    return ok(turno({ id: ruta.split("/").pop(), company_id: "c-1", status: rol === "comercio" ? "publicado" : "publicado" }));
+  }
+  if (/^\/shifts\/[^/]+\/public$/.test(ruta)) return ok(deContrato("turno_publico"));
+  if (/^\/shifts\/[^/]+\/candidates$/.test(ruta)) return ok(deContrato("candidatos_recomendados"));
+  if (/^\/applications\/shifts\//.test(ruta)) return ok(deContrato("postulantes", [{ full_name: "Sofía Ramírez" }, { application_id: "application-3", worker_profile_id: "wp-3", full_name: "Lucas Medina" }]));
+  if (ruta === "/applications/mine") return ok(deContrato("postulaciones_mias"));
+  if (ruta === "/workers/me/profile") return ok(TRABAJADORA);
+  if (ruta === "/workers/me/available-now") return ok({ is_available_now: false });
+  if (/^\/workers\/[^/]+$/.test(ruta)) return ok(TRABAJADORA);
+  if (ruta === "/companies/me/profile") return ok(deContrato("perfil_comercio", { name: "Bar Lavalle" }));
+  if (/^\/companies\/[^/]+$/.test(ruta)) return ok(COMERCIO);
+  if (/^\/reviews\//.test(ruta)) return ok([]);
+  if (ruta === "/identity/me") return ok({ user_id: "u", assurance_level: "L0", identidad_verificada: false, claims: [] });
+  if (ruta === "/subscription") return ok(deContrato("suscripcion_comercio"));
+  if (ruta === "/subscription/plans") return ok(deContrato("planes"));
+  if (ruta === "/favorites") return ok(FAVORITOS);
+  if (ruta === "/chats") return ok(CHATS);
+  if (/^\/chats\/[^/]+\/messages$/.test(ruta)) return ok(MENSAJES);
+  if (ruta === "/support/tickets/mine") return ok(TICKETS);
+  if (/^\/support\/tickets\/[^/]+$/.test(ruta)) return ok(TICKET_DETALLE);
+  if (ruta === "/support/tickets") return ok(TICKETS.map((t) => ({ ...t, user_name: "Ana" })));
+  if (ruta === "/notifications") return ok(deContrato(rol === "comercio" ? "avisos_comercio" : "avisos_trabajador"));
+
+  // Admin
+  if (ruta === "/admin/stats") return ok(STATS);
+  if (ruta === "/admin/today-numbers") return ok(HOY);
+  if (ruta === "/admin/funnel") return ok(EMBUDO);
+  if (ruta === "/admin/servicios") return ok(SERVICIOS);
+  if (ruta === "/identity/claims/pending/summary") return ok({ total: 2, oldest_submitted_at: "2026-10-20T12:00:00Z", waiting_application: 1 });
+  if (ruta === "/admin/today") return ok({ urgent_uncovered: 2, no_shows_today: 1 });
+  if (ruta === "/admin/users") return ok(USERS);
+  if (/^\/admin\/users\/[^/]+$/.test(ruta)) return ok(DETALLE_USUARIO);
+  if (ruta === "/admin/period-metrics") return ok({ days: 7, current: PS(10), previous: PS(8), signups_by_origin: [{ origin: "instagram", workers: 3, companies: 1, total: 4 }] });
+  if (ruta === "/admin/weekly-metrics") return ok({ weeks: WEEKS });
+  if (ruta === "/admin/subscription-stats") return ok({ mrr_ars: "150000", total_companies: 40, companies_by_plan: { inicial: 30, pro: 10 }, companies_at_plan_limit: 2, billing_enabled: false, companies_with_chosen_plan: { inicial: 3 }, committed_companies: 3, committed_mrr_ars: "45000" });
+  if (ruta === "/admin/live-shifts") return ok(VIVO);
+  if (ruta === "/admin/leads") return ok(LEADS);
+  if (ruta === "/admin/leads/summary") return ok({ counts: { nuevo: 14, contactado: 3, visitado: 0, interesado: 1, alta: 0, descartado: 2 }, total: 20 });
+  if (ruta === "/identity/claims/pending") return ok(PENDIENTES);
+  return ok([]);
+}
+
+export async function prepararGuardian(page: Page, rol: Rol, tema: "light" | "dark") {
+  await setTheme(page, tema);
+  if (rol !== "publico") await injectSession(page);
+  await skipSplash(page);
+  await blockExternalHosts(page);
+  await mockWsTicket(page);
+  await page.route("**/api/v1/**", (r) => contestar(rol, r));
+  await mockEmptyNotifications(page);
+}
+export { FOTO };

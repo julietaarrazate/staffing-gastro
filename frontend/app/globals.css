@@ -10719,6 +10719,9 @@ html:has([data-palette="pase"]) body {
 }
 :root:root .burbuja-ajena {
   background: var(--color-surface);
+  /* El rótulo («Soporte») es tinta suave: el gris «mute» sobre el gris del
+     papel de la burbuja daba 4,07:1 (guardián de diseño, 2026-12-20). */
+  --color-ink-mute: var(--color-ink-soft);
 }
 /* El sello «¡Oído!» (la cinta al postularse y al elegir a alguien): la letra
    fileteada con los colores de «Pase». El dibujo es el de `Filete.tsx`, que
