@@ -6,7 +6,7 @@ describe("avisos del dictado", () => {
     const m = mensajeDeErrorDeDictado("permiso");
     expect(m).toContain("candado");
     expect(m).toContain("Micrófono");
-    expect(m).toContain("Permitir");
+    expect(m).toContain("iPhone");
   });
   it("sin soporte propone escribir o probar con Chrome", () => {
     expect(MENSAJE_SIN_DICTADO).toMatch(/escribilo/);

@@ -233,9 +233,7 @@ function AssistantChatShell({
             disabled={sinCupo}
             aria-describedby={remainingToday !== null && remainingToday <= AVISO_CUPO_DESDE ? "asistente-cupo" : undefined}
             placeholder={placeholder}
-            className={`asistente-campo-compu w-full resize-none rounded-2xl bg-surface px-3.5 py-2.5 text-sm text-ink outline-none ring-1 ring-line disabled:opacity-60 ${
-              "pr-10"
-            }`}
+            className="asistente-campo-compu w-full resize-none rounded-2xl bg-surface px-3.5 py-2.5 text-sm text-ink outline-none ring-1 ring-line disabled:opacity-60 pr-10"
           />
           <button
             type="button"
