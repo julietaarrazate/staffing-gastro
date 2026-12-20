@@ -53,6 +53,11 @@ DEFAULT_PUSH_POLICY = PushPolicy(ttl_seconds=24 * _HOUR, urgency=PushUrgency.NOR
 _TURNO_CERCA = PushPolicy(ttl_seconds=30 * _MINUTE, urgency=PushUrgency.HIGH)
 _ACCION_SOBRE_TURNO = PushPolicy(ttl_seconds=12 * _HOUR, urgency=PushUrgency.HIGH)
 
+# Invitación a un turno (ADR-0046): vence entre 15 minutos y 4 horas según
+# lo urgente que sea el turno. Una hora de vida del push es el término medio:
+# si llega tarde, la pantalla ya dice que venció.
+_INVITACION = PushPolicy(ttl_seconds=1 * _HOUR, urgency=PushUrgency.HIGH)
+
 _AVISO_DEL_MOMENTO = PushPolicy(ttl_seconds=30 * _MINUTE, urgency=PushUrgency.HIGH)
 
 _N = NotificationType
@@ -76,6 +81,9 @@ _RULES: dict[NotificationType, PushPolicy] = {
     _N.SHIFT_CHECKED_OUT: _ACCION_SOBRE_TURNO,
     _N.SHIFT_REOPENED: _ACCION_SOBRE_TURNO,
     _N.SHIFT_NOT_COVERED: _ACCION_SOBRE_TURNO,
+    _N.SHIFT_INVITATION: _INVITACION,
+    # «Nadie aceptó tu invitación»: pide invitar a otras personas.
+    _N.SHIFT_INVITATIONS_UNANSWERED: _ACCION_SOBRE_TURNO,
     _N.CHAT_MESSAGE: _ACCION_SOBRE_TURNO,
     # Reconfirmación (ADR-0031): piden contestar o actuar sobre un turno propio.
     _N.RECONFIRM_REQUEST: _ACCION_SOBRE_TURNO,

@@ -32,7 +32,10 @@ from app.modules.matching.infrastructure.repositories import (
 )
 from app.modules.shift.application.services import ShiftService
 from app.modules.shift.domain.nearby import FeedOrigin
-from app.modules.shift.infrastructure.repositories import SqlAlchemyShiftRepository
+from app.modules.shift.infrastructure.repositories import (
+    SqlAlchemyInvitacionRepository,
+    SqlAlchemyShiftRepository,
+)
 from app.modules.shift.infrastructure.support_gateway import SupportPaymentReportOpener
 from app.modules.subscription.infrastructure.repositories import (
     SqlAlchemySubscriptionRepository,
@@ -77,6 +80,7 @@ def get_shift_service(
         ),
         # «No cobré» abre un ticket de pagos en nombre de la persona.
         payment_reports=SupportPaymentReportOpener(session),
+        invitaciones=SqlAlchemyInvitacionRepository(session),
     )
 
 

@@ -37,6 +37,10 @@ from app.modules.shift.api.dependencies import (
 )
 from app.modules.shift.api.schemas import (
     AssignWorkerRequest,
+    InvitationStatus,
+    InviteWorkerRequest,
+    MyInvitationResponse,
+    ShiftInvitationResponse,
     CompanyCheckInRequest,
     EventInput,
     EventCancelResponse,
@@ -68,6 +72,17 @@ from app.modules.shift.domain.exceptions import (
     ShiftNotEditableError,
     ShiftNotFoundError,
     WorkerTooFarFromShiftError,
+)
+from app.modules.shift.domain.invitacion import (
+    MAX_INVITACIONES_POR_COMERCIO_POR_DIA,
+    MAX_INVITACIONES_VIGENTES_POR_TURNO,
+    InvitacionDuplicadaError,
+    InvitacionNoEncontradaError,
+    InvitacionVencidaError,
+    InvitacionYaRespondidaError,
+    PersonaNoInvitableError,
+    TopeDeInvitacionesError,
+    TurnoNoInvitableError,
 )
 from app.modules.shift.domain.value_objects import OPEN_STATUSES
 from app.modules.subscription.domain.exceptions import PublishingNotAllowedError
@@ -140,6 +155,16 @@ _assign_daily_limit = RateLimiter(max_attempts=100, window_seconds=86_400, name=
 # que ya dijo que no.
 _assign_same_person_daily_limit = RateLimiter(
     max_attempts=3, window_seconds=86_400, name="shift-assign-same-person-day"
+)
+
+
+# Invitar a un turno (ADR-0046): cada invitación es un push a alguien que no
+# se postuló. El tope que importa es el de 10 esperando por turno (dominio);
+# éste es anti-abuso, por comercio y por día.
+_invite_daily_limit = RateLimiter(
+    max_attempts=MAX_INVITACIONES_POR_COMERCIO_POR_DIA,
+    window_seconds=86_400,
+    name="shift-invite-day",
 )
 
 
@@ -432,10 +457,18 @@ async def my_shifts(
     names = await workers.names_by_profile_ids(assigned_ids)
     # Postulaciones pendientes de toda la página en UNA consulta agrupada.
     pending = await service.pending_applicant_counts(shifts)
+    eligible = await service.eligible_applicant_counts(shifts, pending)
+    invitations = await service.resumen_de_invitaciones(shifts)
     responses = []
     for shift in shifts:
         response = ShiftResponse.model_validate(shift)
         response.pending_applicants_count = pending.get(shift.id, 0)
+        response.eligible_applicants_count = eligible.get(shift.id, 0)
+        resumen = invitations.get(shift.id)
+        response.invitations_waiting_count = resumen.esperando if resumen else 0
+        response.invitations_declined_count = resumen.dijeron_que_no if resumen else 0
+        response.invitations_expired_count = resumen.vencidas if resumen else 0
+        response.covered_by_invitation = resumen.cubierto_por_invitacion if resumen else False
         if shift.worker_profile_id:
             response.worker_name = names.get(shift.worker_profile_id)
         responses.append(response)
@@ -459,6 +492,193 @@ async def my_assigned_shifts(
     responses = await _with_company_info(shifts, companies, verification)
     queda_aviso = await service.notice_allowance_left(worker_profile_id)
     return [for_worker(r, worker_profile_id, queda_aviso=queda_aviso) for r in responses]
+
+
+# --- Invitar a un turno (ADR-0046) ------------------------------------------
+
+
+def _conflict(detail: str) -> HTTPException:
+    return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=detail)
+
+
+_YA_SE_CUBRIO = "Este turno ya se cubrió"
+_INVITACION_VENCIDA = "Esta invitación venció"
+
+
+def _invitation_response(invitacion, estado, worker_name: str | None) -> ShiftInvitationResponse:
+    return ShiftInvitationResponse(
+        id=invitacion.id,
+        shift_id=invitacion.shift_id,
+        worker_profile_id=invitacion.worker_profile_id,
+        worker_name=worker_name,
+        status=InvitationStatus(estado.value),
+        created_at=invitacion.created_at,
+        expires_at=invitacion.expires_at,
+        responded_at=invitacion.responded_at,
+    )
+
+
+@router.get(
+    "/invitations/mine",
+    response_model=list[MyInvitationResponse],
+    summary="Mis invitaciones a turnos (trabajador)",
+)
+async def my_invitations(
+    worker_profile_id: WorkerProfileIdDep,
+    service: ServiceDep,
+    companies: CompaniesDep,
+    verification: VerificationDep,
+):
+    """Las invitaciones de los últimos 14 días, las más nuevas primero, con
+    el turno visto como alguien que no es parte (sin datos de otras
+    personas), salvo que ya sea suyo."""
+    rows = await service.mis_invitaciones(worker_profile_id)
+    shifts = [shift for _, shift, _ in rows]
+    shift_responses = await _with_company_info(shifts, companies, verification)
+    return [
+        MyInvitationResponse(
+            id=invitacion.id,
+            status=InvitationStatus(estado.value),
+            created_at=invitacion.created_at,
+            expires_at=invitacion.expires_at,
+            responded_at=invitacion.responded_at,
+            shift=for_worker(shift_response, worker_profile_id),
+        )
+        for (invitacion, _, estado), shift_response in zip(rows, shift_responses, strict=True)
+    ]
+
+
+@router.post(
+    "/invitations/{invitation_id}/accept",
+    response_model=ShiftResponse,
+    summary="«Voy»: aceptar una invitación (queda confirmado)",
+)
+async def accept_invitation(
+    invitation_id: UUID,
+    worker_profile_id: WorkerProfileIdDep,
+    service: ServiceDep,
+    recorder: RecorderDep,
+):
+    try:
+        shift = await service.aceptar_invitacion(worker_profile_id, invitation_id)
+    except (InvitacionNoEncontradaError, ShiftNotFoundError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Invitación no encontrada"
+        ) from exc
+    except InvitacionVencidaError as exc:
+        raise _conflict(_INVITACION_VENCIDA) from exc
+    except InvitacionYaRespondidaError as exc:
+        raise _conflict("Ya respondiste esta invitación") from exc
+    except (TurnoNoInvitableError, InvalidShiftTransitionError) as exc:
+        raise _conflict(_YA_SE_CUBRIO) from exc
+    except OverlappingShiftError as exc:
+        raise _conflict(str(exc)) from exc
+    except AssigneeNotVerifiedError as exc:
+        raise _conflict(
+            "Para tomar turnos primero tenés que verificar tu identidad desde tu perfil."
+        ) from exc
+    except AssigneeUnavailableError as exc:
+        raise _conflict("Tu cuenta no puede tomar turnos por ahora.") from exc
+    response = for_worker(ShiftResponse.model_validate(shift), worker_profile_id)
+    await recorder.save(status.HTTP_200_OK, response.model_dump(mode="json"))
+    return response
+
+
+@router.post(
+    "/invitations/{invitation_id}/decline",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="«No puedo»: rechazar una invitación",
+)
+async def decline_invitation(
+    invitation_id: UUID,
+    worker_profile_id: WorkerProfileIdDep,
+    service: ServiceDep,
+):
+    try:
+        await service.rechazar_invitacion(worker_profile_id, invitation_id)
+    except InvitacionNoEncontradaError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Invitación no encontrada"
+        ) from exc
+    except InvitacionYaRespondidaError as exc:
+        raise _conflict("Ya respondiste esta invitación") from exc
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get(
+    "/{shift_id}/invitations",
+    response_model=list[ShiftInvitationResponse],
+    summary="A quién invitó el comercio a este turno",
+)
+async def shift_invitations(
+    shift_id: UUID,
+    company_id: CompanyIdDep,
+    service: ServiceDep,
+    workers: WorkersDep,
+):
+    try:
+        rows = await service.invitaciones_del_turno(company_id, shift_id)
+    except ShiftNotFoundError as exc:
+        raise _not_found() from exc
+    names = await workers.names_by_profile_ids(list({i.worker_profile_id for i, _ in rows}))
+    return [
+        _invitation_response(invitacion, estado, names.get(invitacion.worker_profile_id))
+        for invitacion, estado in rows
+    ]
+
+
+@router.post(
+    "/{shift_id}/invitations",
+    response_model=ShiftInvitationResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Invitar a una persona a este turno",
+)
+async def invite_worker(
+    shift_id: UUID,
+    payload: InviteWorkerRequest,
+    company_id: CompanyIdDep,
+    service: ServiceDep,
+    workers: WorkersDep,
+):
+    """El comercio elige a mano a quién invita, de a una persona. Lo que
+    dice cada 409 es lo mismo que ya dice «Elegir»; si la persona no recibe
+    turnos ahora o ya tiene muchas invitaciones hoy, no se dice cuál de las
+    dos (es de ella, no del comercio)."""
+    _reject_if_over((_invite_daily_limit, str(company_id)))
+    try:
+        invitacion = await service.invitar(company_id, shift_id, payload.worker_profile_id)
+    except ShiftNotFoundError as exc:
+        raise _not_found() from exc
+    except AssigneeNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Trabajador no encontrado"
+        ) from exc
+    except TurnoNoInvitableError as exc:
+        raise _conflict("Este turno ya no está buscando a nadie.") from exc
+    except InvitacionDuplicadaError as exc:
+        raise _conflict("Ya invitaste a esta persona a este turno.") from exc
+    except TopeDeInvitacionesError as exc:
+        raise _conflict(
+            f"Ya hay {MAX_INVITACIONES_VIGENTES_POR_TURNO} invitaciones esperando respuesta "
+            "para este turno. Cuando alguien diga que no o venza una, podés invitar a otra persona."
+        ) from exc
+    except (AssigneeUnavailableError, PersonaNoInvitableError) as exc:
+        raise _conflict("Esta persona no puede recibir invitaciones ahora. Elegí a otra.") from exc
+    except AssigneeBusyError as exc:
+        raise _conflict("Esta persona ya tomó otro turno en ese horario. Elegí a otra.") from exc
+    except AssigneeNotVerifiedError as exc:
+        raise _conflict(
+            "Esta persona todavía no verificó su identidad. "
+            "Cuando la verifique vas a poder invitarla."
+        ) from exc
+    _count((_invite_daily_limit, str(company_id)))
+    names = await workers.names_by_profile_ids([invitacion.worker_profile_id])
+    response = _invitation_response(
+        invitacion, InvitationStatus.VIGENTE, names.get(invitacion.worker_profile_id)
+    )
+    rows = await service.invitaciones_del_turno(company_id, shift_id)
+    response.shift_waiting_count = sum(1 for _, estado in rows if estado.value == "vigente")
+    return response
 
 
 @router.post(

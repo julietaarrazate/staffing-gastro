@@ -1,6 +1,6 @@
 """Scheduler en proceso del ciclo de vida del turno.
 
-Siete chequeos independientes (más los que entran de afuera), un solo loop:
+Ocho chequeos independientes (más los que entran de afuera), un solo loop:
 
 1. **Asistencia (ADR-0008):** turnos CONFIRMADO/EN_CAMINO sin check-in —
    antes del inicio, le recuerda al trabajador que avise al salir ("va en
@@ -36,7 +36,10 @@ Siete chequeos independientes (más los que entran de afuera), un solo loop:
    Pago prendido — avisa 3 días antes y el día que vence, y marca `vencida`
    después de los 3 días de gracia (`run_subscription_expiry_check`, vive en
    `subscription/infrastructure/expiry_job.py`).
-8. **Chequeos que entran de afuera (`extra_checks`):** `app/main.py` los
+8. **Invitaciones sin respuesta (ADR-0046):** cuando todas las invitaciones
+   de una ronda vencieron o dijeron que no, un solo aviso al comercio
+   (`run_invitation_round_check`). Despierta en el próximo vencimiento.
+9. **Chequeos que entran de afuera (`extra_checks`):** `app/main.py` los
    pasa a `start_scheduler` para que este archivo no importe la
    infraestructura de otro módulo (candado de capas). Hoy uno: el borrado de
    los documentos de verificación que Cloudinary no pudo borrar al decidir
@@ -118,7 +121,10 @@ from app.modules.shift.domain.exceptions import (
     ShiftConcurrentModificationError,
 )
 from app.modules.shift.infrastructure.identidad import verificados_con
-from app.modules.shift.infrastructure.repositories import SqlAlchemyShiftRepository
+from app.modules.shift.infrastructure.repositories import (
+    SqlAlchemyInvitacionRepository,
+    SqlAlchemyShiftRepository,
+)
 from app.modules.subscription.infrastructure.expiry_job import (
     run_subscription_expiry_check,
 )
@@ -208,6 +214,7 @@ def _build_service(session) -> ShiftService:
         # (`domain/cupo_de_avisos.py`): sin este puerto serían los 40 mejores
         # por ranking y nada más.
         identity_verified=verificados_con(session),
+        invitaciones=SqlAlchemyInvitacionRepository(session),
     )
 
 
@@ -367,6 +374,14 @@ async def run_coverage_check() -> datetime | None:
             else:
                 next_deadline = _earlier(next_deadline, deadline)
         return next_deadline
+
+
+async def run_invitation_round_check() -> datetime | None:
+    """Invitaciones a un turno (ADR-0046): cuando todas las de una ronda
+    vencieron o dijeron que no sin que nadie acepte, UN aviso al comercio.
+    Devuelve el próximo vencimiento de una invitación que sigue esperando."""
+    async with AsyncSessionLocal() as session:
+        return await _build_service(session).avisar_rondas_sin_respuesta()
 
 
 async def run_finish_check() -> datetime | None:
@@ -541,6 +556,11 @@ async def scheduler_loop(
         except Exception:
             had_error = True
             logger.exception("Error en el chequeo de cobertura")
+        try:
+            next_deadline = _earlier(next_deadline, await run_invitation_round_check())
+        except Exception:
+            had_error = True
+            logger.exception("Error en el chequeo de invitaciones sin respuesta")
         try:
             next_deadline = _earlier(next_deadline, await run_finish_check())
         except Exception:

@@ -86,6 +86,14 @@ class ShiftApplicationRepository(ABC):
         suspendidas (ADR-0024): el número coincide con la lista de postulantes."""
 
     @abstractmethod
+    async def pending_applicant_user_ids_by_shift_ids(
+        self, shift_ids: list[UUID]
+    ) -> dict[UUID, list[UUID]]:
+        """Los usuarios con postulación PENDIENTE de cada turno, en UNA
+        consulta (mismas filas que `count_pending_by_shift_ids`). Para contar
+        cuántos se pueden elegir con la verificación obligatoria."""
+
+    @abstractmethod
     async def count_application_stats(self) -> ApplicationStats:
         """Cuenta postulaciones totales y aceptadas (`application_to_acceptance_rate`,
         panel de admin) — agregado en SQL, no una lista de filas."""
