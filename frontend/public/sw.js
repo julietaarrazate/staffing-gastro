@@ -1,29 +1,71 @@
-// Service worker mínimo, sólo para Web Push (ver docs/reference/ACCESO_MODERNO.md).
-// No tiene handler `fetch`: ni navegaciones ni /_next/static pasan por acá, así
-// que nunca sirve HTML ni código viejo. La recarga por versión nueva la hace
+// Service worker de Oído: Web Push (ver docs/reference/ACCESO_MODERNO.md) y la
+// página «Sin conexión».
+//
+// Lo ÚNICO que guarda en caché es `/offline.html` (un HTML autocontenido). El
+// handler `fetch` toca sólo las NAVEGACIONES y sólo cuando la red falla: ahí
+// responde con esa página. Todo lo demás (chunks de /_next/static, datos,
+// imágenes, y las propias páginas) pasa directo a la red sin tocarse, así que
+// nunca sirve HTML ni código viejo después de un deploy (ver
+// `lib/recarga-por-error.ts`). La recarga por versión nueva la hace
 // `components/ActualizadorVersion.tsx`.
-// El repo NO tenía service worker antes de esto: no se agrega ningún tipo de
-// caching/offline (eso sería un cambio de alcance mucho mayor, con sus
-// propios riesgos de servir assets viejos post-deploy) — sólo lo
-// imprescindible para recibir y mostrar notificaciones push.
 
-self.addEventListener("install", () => {
-  self.skipWaiting();
+// Subir el número si cambia `public/offline.html`; `activate` borra los otros.
+const CACHE = "oido-offline-v1";
+const PAGINA_OFFLINE = "/offline.html";
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    (async () => {
+      try {
+        const cache = await self.caches.open(CACHE);
+        // `reload`: saltea la caché HTTP para no guardar una copia vieja.
+        const respuesta = await fetch(PAGINA_OFFLINE, { cache: "reload" });
+        if (!respuesta.ok) throw new Error("sin página offline");
+        // Copia limpia: si el hosting redirige `/offline.html` → `/offline`
+        // (Cloudflare Assets lo hace), la respuesta queda marcada
+        // `redirected` y el navegador la rechaza al servirla a una
+        // navegación. Rearmarla borra esa marca.
+        await cache.put(
+          PAGINA_OFFLINE,
+          new Response(await respuesta.blob(), {
+            status: 200,
+            headers: { "Content-Type": "text/html; charset=utf-8" },
+          })
+        );
+      } catch {
+        // Sin Cache API o sin red al instalar: el push sigue andando; sólo
+        // falta la página sin conexión hasta la próxima instalación.
+      }
+      await self.skipWaiting();
+    })()
+  );
 });
 
 self.addEventListener("activate", (event) => {
-  // Por si alguna versión anterior dejó cachés: se borran todas (hoy este
-  // worker no guarda ninguna) y se toma el control de las pestañas abiertas.
+  // Se borran las cachés de otras versiones y se toma el control de las
+  // pestañas abiertas.
   event.waitUntil(
     (async () => {
       try {
         const claves = await self.caches.keys();
-        await Promise.all(claves.map((k) => self.caches.delete(k)));
+        await Promise.all(claves.filter((k) => k !== CACHE).map((k) => self.caches.delete(k)));
       } catch {
         // Sin Cache API o sin permiso: no es motivo para no activar.
       }
       await self.clients.claim();
     })()
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  // Sólo navegaciones (cambiar de página), y sólo si la red falla.
+  if (req.mode !== "navigate" || req.method !== "GET") return;
+  event.respondWith(
+    fetch(req).catch(async () => {
+      const guardada = await self.caches.match(PAGINA_OFFLINE);
+      return guardada || new Response("Sin conexión", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    })
   );
 });
 

@@ -1,0 +1,11 @@
+# Tanda 5 de la recorrida: sin conexión, pulido del admin y del acceso (#921)
+
+**Pedido:** Julieta (2026-12-20), tanda 5 de la recorrida previa a la beta: TRAB-08 + COM-10 + ADM-13 (sin conexión), ADM-11, ADM-13 (acceso) y la deuda del arnés `tools/e2e-local`.
+
+**Qué cambió:**
+- **Sin conexión.** `public/offline.html` (autocontenido, estética «Pase», con «Reintentar» y recarga sola al volver la red) y `public/sw.js` con un handler `fetch` que sólo responde esa página a las **navegaciones** que fallan por red. Lo único que se guarda en caché es `/offline.html` (`oido-offline-v1`; `activate` borra las demás cachés). No se guardan chunks, CSS, datos ni páginas de la app: no hay riesgo de mezclar versiones tras un deploy. `components/RegistroServiceWorker.tsx` (en `app/layout.tsx`) registra `/sw.js` siempre, con el mismo archivo, URL y scope que usa `lib/push.ts`: las suscripciones existentes no cambian. La CSP ya permite `worker-src 'self'` y `style-src 'unsafe-inline'`. E2E: `e2e/sin-conexion.spec.ts`.
+- **ADM-11.** El motivo de rechazo de una constancia sugiere «Ej: la constancia no es de este comercio» (el «DNI ilegible» queda para el documento). Personas a 390: los filtros van en una fila que se desliza. Servicios a 390: «Uso y cupo» antes que «Vencimientos». El ticket de soporte **ya mostraba** «Abierto por <nombre> (rol)» con link a su ficha para el admin (`app/support/[id]/page.tsx`, sin datos sensibles): no se cambió.
+- **ADM-13 (acceso).** `/restablecer` valida la clave corta con texto propio (sin `minLength` del navegador). El login ante un 5xx sin código propio muestra «No pudimos ingresarte por un problema nuestro…» y no el `detail` crudo. En 1280 el título del acceso va en tiza (`.acceso-pase-titulo` en `globals.css`; antes Archivo 800). E2E: `e2e/acceso-pulido.spec.ts`; `e2e/acceso-pase.spec.ts` ajustado a la tiza.
+- **Arnés.** `tools/e2e-local/run_backend.py`: el verificador de Google local usa el respaldo `tokeninfo` simulado (los tokens `e1fake.` ya pasan) y los topes diarios de mails se suben. `smoke.mjs`: la captación apagada (409 `snapshot_pending`) es lo esperado. El simulado de Gemini ya acepta el modelo como argumento (`lambda model=None`): sin cambio.
+
+**Por qué así:** la landing conserva sus dos tomates (ADR-0037). El arnés no se corrió completo en esta sesión (pide Postgres local).

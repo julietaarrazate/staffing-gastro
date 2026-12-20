@@ -133,7 +133,13 @@ export default function AdminPeoplePage() {
     </label>
   );
   const chips = (
-    <div className={`${compu ? "mt-4" : "mt-3"} flex flex-wrap gap-2`} role="group" aria-label="Filtrar">
+    // En el celular, una sola fila que se desliza (a 390 los siete filtros
+    // ocupaban tres filas y empujaban la lista bajo el pliegue).
+    <div
+      className={`${compu ? "mt-4 flex-wrap" : "no-scrollbar mt-3 overflow-x-auto"} flex gap-2`}
+      role="group"
+      aria-label="Filtrar"
+    >
       {FILTERS.map((f) => (
         <button
           key={f.value}

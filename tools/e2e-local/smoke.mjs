@@ -270,6 +270,11 @@ await step("documentos privados: DNI + selfie por la UI → el admin los ve con 
 await step("captación de comercios: importar un barrio (Overpass simulado)", async () => {
   const token = await adminApiToken(2);
   const res = await api("POST", "/admin/leads/import", { token, body: { barrio: "Palermo" } });
+  // Desde el 2026-12-12 la carga de comercios está apagada a propósito: sin
+  // copia del barrio la API contesta 409 `snapshot_pending`. Es lo esperado.
+  if (res.status === 409 && JSON.stringify(res.data).includes("snapshot_pending")) {
+    return "captación apagada a propósito (409 snapshot_pending): es lo esperado";
+  }
   assert(res.ok, `importar → ${res.status} ${JSON.stringify(res.data).slice(0, 300)}`);
   return JSON.stringify(res.data);
 });
