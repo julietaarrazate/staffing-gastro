@@ -92,6 +92,9 @@ export type RolMedible = (typeof ROL)[number];
  * descuido. Los demás eventos (clics, páginas, mapas de calor) los junta
  * PostHog solo.
  */
+/** Tramos de minutos desde una invitación hasta la respuesta (ADR-0046). */
+export const MINUTOS_DESDE_LA_INVITACION = ["0-5", "5-15", "15-60", "60-240", "240+"] as const;
+
 export const EVENTOS = {
   /** Empezó a crear la cuenta: tocó el formulario de alta o eligió seguir con Google. */
   alta_iniciada: { via: ["formulario", "google"] },
@@ -107,6 +110,17 @@ export const EVENTOS = {
   postulacion_enviada: {},
   /** Quien trabaja confirmó el turno que le asignaron. */
   turno_confirmado: {},
+  /** El comercio invitó a una persona a un turno (ADR-0046): cuántas esperan
+   *  respuesta en ese turno después de ésta. */
+  invitacion_enviada: { esperando: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"] },
+  /** Quien recibió la invitación dijo «Voy» o «No puedo»: minutos desde que
+   *  la recibió, en tramos. */
+  invitacion_aceptada: { minutos: MINUTOS_DESDE_LA_INVITACION },
+  invitacion_rechazada: { minutos: MINUTOS_DESDE_LA_INVITACION },
+  /** La persona vio vencida una invitación que no contestó (una vez por invitación). */
+  invitacion_vencida: {},
+  /** El comercio ve cubierto un turno: si lo cubrió una invitación o una postulación. */
+  turno_cubierto: { via: ["invitacion", "postulacion"] },
 } as const satisfies Record<string, Record<string, readonly string[]>>;
 
 export type Evento = keyof typeof EVENTOS;
