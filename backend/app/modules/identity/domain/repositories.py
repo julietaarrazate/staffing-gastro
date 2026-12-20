@@ -167,12 +167,17 @@ class UserRepository(ABC):
         roles: Sequence[UserRole] | None = None,
         created_before: datetime | None = None,
         exclude_emails: frozenset[str] = frozenset(),
+        test_account: bool | None = None,
     ) -> list[User]:
         """Lista usuarios (más recientes primero).
 
+        `test_account`: sólo las cuentas de prueba (`True`) o sólo las reales
+        (`False`), filtro «De prueba» de «Personas» (ADR-0049).
+
         Para «Inactivos» del panel: `roles` acota a esos roles,
         `created_before` a las cuentas creadas antes de ese instante y
-        `exclude_emails` saca las de prueba e invitadas. (Quién tuvo
+        `exclude_emails` saca las invitadas, las de «Ver como» y, con
+        ellas, todas las marcadas de prueba (ADR-0049). (Quién tuvo
         actividad vive en otros módulos: lo filtra el caso de uso paginando,
         no con un `NOT IN` gigante.)
 
