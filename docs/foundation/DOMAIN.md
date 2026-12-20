@@ -210,6 +210,15 @@ campos, estados o transiciones. Se documenta la realidad y se marca cada caso.
   reabre.
 - No hay una entidad `Match` única: el match es la conjunción postulación +
   asignación + confirmación. Ver [MATCHING.md](../reference/MATCHING.md) (Fase 2).
+- **Invitación a un turno (`InvitacionATurno`, [ADR-0046](../adr/ADR-0046-invitar-a-un-turno.md)):**
+  el tercer camino, entre postularse y que te asignen. El comercio invita a
+  una persona puntual (una por persona por turno; hasta 10 vigentes por
+  turno; 5 recibidas por persona por día) y ella dice «Voy» (queda asignada
+  y confirmada de una, con las mismas guardas de tomar un turno) o «No
+  puedo». Estado guardado `pendiente`/`aceptada`/`rechazada`; vence según
+  lo urgente del turno (`expires_at`) y lo que se ve (vigente, vencida,
+  cubierto, cancelado) se calcula al leer. No abre el CV ni descuenta del
+  plan. Vive en el módulo `shift` (`domain/invitacion.py`).
 
 ## Matching (motor de recomendación)
 
