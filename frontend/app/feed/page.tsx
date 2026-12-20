@@ -792,8 +792,9 @@ function WorkerFeedPanel() {
       icon={<EmptyFeedIllustration color="var(--color-primary)" />}
       title={emptyTitle}
       subtitle={emptySubtitle}
-      primaryAction={hayCartel ? undefined : emptyStateAction}
-      secondaryAction={hayCartel ? accionConCartel : emptySecondaryAction}
+      {...(hayCartel
+        ? { secondaryAction: accionConCartel }
+        : { primaryAction: emptyStateAction, secondaryAction: emptySecondaryAction })}
     />
   );
 

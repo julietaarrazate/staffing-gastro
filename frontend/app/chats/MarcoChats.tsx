@@ -134,7 +134,7 @@ export default function ChatsLayout({ children }: { children: React.ReactNode })
                 {/* Sin `icon`: la silueta del isotipo, como en los otros vacíos de turnos. */}
                 <EmptyState
                   title="Acá se arreglan los detalles"
-                  subtitle="Cuando un turno tiene a alguien elegido se abre su chat: a qué hora llegar, por dónde entrar, qué llevar."
+                  queHacer="Cuando un turno tiene a alguien elegido se abre su chat: a qué hora llegar, por dónde entrar, qué llevar."
                 />
               </div>
             )}

@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, memo, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, memo, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { api, ApiError, isEmailNotConfirmed, isTransientFailure } from "@/lib/api";
@@ -549,6 +549,7 @@ function NewShiftWizard() {
   // siempre el mismo lugar, y el segundo toque de un doble toque sobre
   // «Continuar» caería sobre «Publicar turno» y publicaría sin revisar.
   const tapGuard = useTapGuard();
+  const idMotivoPie = useId();
 
   function go(next: number, reemplazar = false) {
     if (next === STEPS.length - 1) setVolverAlChequeo(false);
@@ -658,7 +659,9 @@ function NewShiftWizard() {
   ].filter((f): f is string => f !== null);
   const conChequeo = chequeo !== null;
   const puedePublicar = hasPlace && (!conChequeo || (confirmado && faltan.length === 0));
-  const motivoPublicar = !conChequeo
+  const motivoPublicar = !hasPlace
+    ? "Elegí la zona del turno para publicar."
+    : !conChequeo
     ? null
     : faltan.length > 0
       ? "Completá lo que falta para publicar."
@@ -681,26 +684,26 @@ function NewShiftWizard() {
           {!ultimoPaso && motivoBloqueo && (
             <>
               {" · "}
-              <span data-testid="motivo-continuar">{motivoBloqueo}</span>
+              <span id={idMotivoPie} data-testid="motivo-continuar">{motivoBloqueo}</span>
             </>
           )}
           {ultimoPaso && motivoPublicar && (
             <>
               {" · "}
-              <span data-testid="motivo-publicar">{motivoPublicar}</span>
+              <span id={idMotivoPie} data-testid="motivo-publicar">{motivoPublicar}</span>
             </>
           )}
         </p>
       ) : (
         !ultimoPaso &&
         motivoBloqueo && (
-          <p className="mb-2 text-center text-sm text-ink-soft" data-testid="motivo-continuar">
+          <p id={idMotivoPie} className="mb-2 text-center text-sm text-ink-soft" data-testid="motivo-continuar">
             {motivoBloqueo}
           </p>
         )
       )}
       {!esCompu && ultimoPaso && motivoPublicar && (
-        <p className="mb-2 text-center text-sm text-ink-soft" data-testid="motivo-publicar">
+        <p id={idMotivoPie} className="mb-2 text-center text-sm text-ink-soft" data-testid="motivo-publicar">
           {motivoPublicar}
         </p>
       )}
@@ -710,6 +713,8 @@ function NewShiftWizard() {
           size="lg"
           className={esCompu ? "boton-compu boton-compu-ambar min-w-[220px]" : undefined}
           disabled={!canNext || tapGuard.locked}
+          // El motivo va sobre el botón (en la compu, a la izquierda): G14, U060.
+          aria-describedby={!canNext && motivoBloqueo ? idMotivoPie : undefined}
           onClick={() => {
             foco.current = esCompu;
             goGuarded(volverAlChequeo ? STEPS.length - 1 : step + 1);
@@ -724,6 +729,7 @@ function NewShiftWizard() {
           className={esCompu ? "boton-compu boton-compu-ambar min-w-[220px]" : undefined}
           loading={submitting && !confirmando}
           disabled={!puedePublicar || tapGuard.locked}
+          aria-describedby={!puedePublicar && motivoPublicar ? idMotivoPie : undefined}
           // Con chequeo previo, «Publicar» pide la confirmación final.
           onClick={conChequeo ? () => setConfirmando(true) : publish}
         >

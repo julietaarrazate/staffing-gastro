@@ -70,7 +70,7 @@ export default function AdminSupportPage() {
     <EmptyState
       icon={<MessageIcon size={28} />}
       title="No hay consultas acá"
-      subtitle="Cuando alguien reporte un problema, va a aparecer en esta lista."
+      queHacer="Cuando alguien reporte un problema, va a aparecer en esta lista."
     />
   );
   const tarjetas = tickets.map((t) => (

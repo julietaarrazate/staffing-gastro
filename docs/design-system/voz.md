@@ -95,6 +95,19 @@ motivo.
   [`marca-hoy.md`](./marca-hoy.md): sus dos usos nuevos propuestos (al
   confirmar y en el mail «Te eligieron») esperan otra decisión.
 
+## Vacíos y botones apagados: siempre qué hacer
+
+Recorrida previa a la beta (Julieta, 2026-12-20):
+
+- **Un vacío dice qué pasa y qué hacer.** `EmptyState` lo exige por tipo: o trae una
+  acción, o `queHacer` (el siguiente paso, o cuándo se va a llenar). Para el vacío de
+  una sección dentro de una tarjeta, `compacto`. Si la pantalla ya tiene su acción en
+  tomate, la del vacío va `liso: true` (blanca): nunca un segundo tomate.
+- **Un botón principal apagado dice por qué**, debajo, con `motivoApagado` de `Button`
+  («Elegí tu barrio para seguir.»). Mientras manda (`loading`) no hace falta.
+- Los dos los cuida el guardián de diseño (reglas 5 y 6 de
+  [`GUARDIAN_DISENO.md`](../reference/GUARDIAN_DISENO.md)).
+
 ## No se tocan con esta voz
 
 Términos y Privacidad; planes y precios; los textos de «Va en camino» y

@@ -134,7 +134,13 @@ export default function PlanCompromiso({
                     className="campo min-h-[44px] w-36 px-3 text-sm text-ink"
                   />
                 </label>
-                <Button size="sm" loading={busy} disabled={busy || !precioValido} onClick={registrar}>
+                <Button
+                  size="sm"
+                  loading={busy}
+                  disabled={busy || !precioValido}
+                  motivoApagado={precioValido ? null : "Escribí el precio acordado para registrar."}
+                  onClick={registrar}
+                >
                   Registrar compromiso
                 </Button>
               </div>

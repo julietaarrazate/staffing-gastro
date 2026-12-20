@@ -290,6 +290,15 @@ export default function IdentityVerificationCard({
           <Button
             onClick={handleSubmit}
             disabled={!dniFront || !selfie || submitting}
+            motivoApagado={
+              !dniFront && !selfie
+                ? "Subí la foto del DNI y la selfie para enviar."
+                : !dniFront
+                  ? "Subí la foto del DNI para enviar."
+                  : !selfie
+                    ? "Subí la selfie para enviar."
+                    : null
+            }
             loading={submitting}
             className="mt-3 w-full"
           >

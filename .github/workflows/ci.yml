@@ -3,49 +3,49 @@
 # Ver docs/reference/TESTING.md y ROADMAP R0.3.
 name: CI
 
-# CUÁNDO CORREN LAS PRUEBAS COMPLETAS (2026-12-11, repo privado: los minutos
-# de Actions tienen cupo mensual). Las pruebas pesadas —pytest, build y E2E—
-# corren UNA vez por PR, cuando el trabajo está terminado, y no en cada subida:
+# CUÁNDO CORREN LAS PRUEBAS (ADR-0050, 2026-12-20: repo privado, los minutos
+# de Actions son un cupo mensual COMPARTIDO entre todos los repos privados de
+# la cuenta, y en privado la máquina tiene 2 procesadores en vez de 4).
 #
-#   · PR en borrador: no corren. Sólo corre «Detectar cambios» (y Security,
-#     que no depende de esto). Mientras se itera, las pruebas se corren en la
-#     sesión, que no gasta minutos.
-#   · PR marcado «listo para revisión» (`ready_for_review`), o cualquier PR
-#     que no es borrador (Dependabot, uno abierto a mano): corren completas,
-#     y de nuevo en cada subida mientras siga sin ser borrador.
-#   · A mano con `workflow_dispatch`: corren siempre.
+#   · PR en borrador: no corren. Sólo «Detectar cambios» (y Security, que no
+#     depende de esto). Mientras se itera, las pruebas se corren en la sesión.
+#   · PR «listo para revisión» (o cualquier PR que no sea borrador): pytest si
+#     se tocó el backend; typecheck, lint, unitarias y build si se tocó el
+#     frontend; y la E2E ESENCIAL (`frontend/e2e/ESENCIALES.txt`: seguridad,
+#     privacidad, acceso, los recorridos de punta a punta y el guardián de
+#     diseño). La E2E COMPLETA ya corrió en la sesión antes de marcar el PR
+#     listo (CLAUDE.md), y el PR dice cuántas pasaron.
+#   · E2E COMPLETA en GitHub: con la etiqueta `e2e-completa` en el PR (pagos,
+#     acceso, privacidad, cambios grandes de pantallas, dependencias de
+#     Next/React/Playwright), todos los jueves sobre `main`, y a mano.
 #
-# FALLA HACIA CORRER: lo único que las saltea es un PR explícitamente en
-# borrador. Un PR en borrador con todo en verde NO pasó las pruebas: hay que
-# marcarlo listo y esperar esa corrida antes de pedir el merge.
+# FALLA HACIA CORRER: lo único que saltea las pruebas es un PR en borrador. Un
+# PR en borrador con todo en verde NO pasó las pruebas.
 #
-# Ya no se repite la corrida sobre `main` después del merge: la del PR prueba
-# el merge efímero de la rama dentro de `main` (`refs/pull/N/merge`), o sea lo
-# que va a quedar. Si `main` cambió entre esa corrida y el merge, se actualiza
-# la rama y se vuelve a correr (ver CLAUDE.md, «Git y cierre de PR»).
-#
-# `push` a las ramas de trabajo sigue escuchándose (2026-09-16): un PR abierto
-# desde la API con el token de una GitHub App NO dispara workflows —GitHub lo
-# evita a propósito, para que un workflow no se dispare a sí mismo en
-# cadena—. El push lleva la identidad de quien empuja y cubre la rama que
-# todavía no tiene PR; con el PR abierto, esa corrida se saltea sola
-# (`.github/actions/corrida-duplicada`).
+# Sin `push` (2026-12-20): cada subida a una rama sin PR todavía corría las
+# pruebas completas y después el PR las volvía a correr (249 minutos en un día
+# de 12 PRs). Los PRs de este repo se abren con el token de la persona, que sí
+# dispara `pull_request`; uno abierto con el token de una GitHub App no lo
+# dispara: para ese caso está `workflow_dispatch`. Security sigue escuchando
+# `push`: un secreto subido se tiene que ver enseguida.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-  push:
-    branches: ['claude/**']
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+  schedule:
+    # Jueves 10:17 UTC (07:17 de Argentina): la E2E completa sobre `main`.
+    - cron: "17 10 * * 4"
   workflow_dispatch:
 
-# Dos subidas seguidas al mismo PR: la corrida vieja se cancela, porque la
-# nueva la reemplaza. Sólo entre corridas de `pull_request` del mismo PR; las
-# de `push` y las manuales nunca se cancelan entre sí (grupo propio por commit).
+# Dos subidas seguidas al mismo PR: la corrida vieja se cancela. Una etiqueta
+# que no es `e2e-completa` va a un grupo aparte: si compartiera el grupo,
+# cancelaría la corrida real en curso (p. ej. Dependabot pone sus etiquetas
+# apenas abre el PR) y dejaría una CI verde que no probó nada.
 concurrency:
-  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}-${{ (github.event.action == 'labeled' && github.event.label.name != 'e2e-completa') && 'etiqueta' || 'codigo' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Detecta qué área cambió para no correr los 3 jobs completos en cada push
+  # Detecta qué área cambió para no correr todos los jobs en cada subida
   # — sin esto, una PR que sólo toca docs/frontend igual pagaba el pytest
   # completo (y viceversa), gasto real de minutos de CI sin ninguna señal
   # nueva que aportar. `.github/workflows/ci.yml` cuenta como cambio de
@@ -62,32 +62,38 @@ jobs:
       pull-requests: read
     outputs:
       # Dos condiciones encadenadas, y el orden importa:
-      #   1. `duplicada` — si esta corrida repite a la del PR abierto, no se
-      #      corre NADA (ver .github/actions/corrida-duplicada).
+      #   1. `¿Corre?` — en borrador, o por una etiqueta que no es
+      #      `e2e-completa`, no se corre NADA.
       #   2. el filtro por área — de lo que sí hay que correr, sólo lo tocado.
-      # En un disparo MANUAL se saltea el filtro y se corre todo: quien lo
-      # lanza quiere una validación completa, y un filtro que no encuentre
-      # cambios dejaría una CI verde que en realidad no ejecutó nada — el peor
-      # resultado posible, porque miente.
-      # `!(… draft)`: con el PR en borrador las pruebas pesadas no corren
-      # (ver arriba). En `push` y `workflow_dispatch` no hay PR en el evento,
-      # así que esa parte da siempre verdadero.
-      backend: ${{ steps.duplicada.outputs.correr == 'true' && !(github.event_name == 'pull_request' && github.event.pull_request.draft) && (github.event_name == 'workflow_dispatch' || steps.filter.outputs.backend == 'true') }}
-      frontend: ${{ steps.duplicada.outputs.correr == 'true' && !(github.event_name == 'pull_request' && github.event.pull_request.draft) && (github.event_name == 'workflow_dispatch' || steps.filter.outputs.frontend == 'true') }}
+      # Fuera de un PR (a mano o la del jueves) no hay filtro y se corre todo:
+      # quien la lanza quiere una validación completa, y un filtro que no
+      # encuentre cambios dejaría una CI verde que no ejecutó nada.
+      backend: ${{ steps.correr.outputs.si == 'true' && (github.event_name != 'pull_request' || steps.filter.outputs.backend == 'true') }}
+      frontend: ${{ steps.correr.outputs.si == 'true' && (github.event_name != 'pull_request' || steps.filter.outputs.frontend == 'true') }}
+      # `completa` o `esencial` (ver el encabezado).
+      e2e: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'e2e-completa')) && 'completa' || 'esencial' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/corrida-duplicada
-        id: duplicada
+      # Si esta corrida tiene que probar algo:
+      #   · PR en borrador: no.
+      #   · `labeled`: sólo si la etiqueta es `e2e-completa` (las demás
+      #     etiquetas no cambian el código).
+      - name: ¿Corre?
+        id: correr
+        env:
+          EVENTO: ${{ github.event_name }}
+          BORRADOR: ${{ github.event.pull_request.draft }}
+          ACCION: ${{ github.event.action }}
+          ETIQUETA: ${{ github.event.label.name }}
+        run: |
+          si=true
+          if [ "$EVENTO" = pull_request ] && [ "$BORRADOR" = true ]; then si=false; fi
+          if [ "$ACCION" = labeled ] && [ "$ETIQUETA" != e2e-completa ]; then si=false; fi
+          echo "si=$si" >> "$GITHUB_OUTPUT"
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        if: github.event_name == 'pull_request'
         id: filter
         with:
-          # Contra qué se compara para saber qué cambió:
-          #   · en un PR y en un push a `main`, el default de la acción
-          #     (la base del PR / el commit anterior) es el correcto;
-          #   · en un push a una rama de trabajo hay que decirle `main`
-          #     explícitamente, porque en el PRIMER push de una rama nueva no
-          #     existe un "commit anterior" contra el cual diffear.
-          base: ${{ (github.event_name == 'pull_request' || github.ref_name == 'main') && '' || 'main' }}
           filters: |
             backend:
               - 'backend/**'
@@ -95,6 +101,7 @@ jobs:
             frontend:
               - 'frontend/**'
               - '.github/workflows/ci.yml'
+              - 'frontend/e2e/ESENCIALES.txt'
       - name: Avisar si el PR está en borrador
         if: github.event_name == 'pull_request' && github.event.pull_request.draft
         run: |
@@ -107,6 +114,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
+    # pytest tarda ~20 minutos (medido en #928): margen para la máquina de 2 procesadores.
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: backend
@@ -122,11 +131,14 @@ jobs:
       - name: Tests
         run: pytest -q
 
+  # Un solo job para el frontend (2026-12-20): antes la E2E era otro job que
+  # repetía `npm ci` y `npm run build` (unos 3 minutos por corrida).
   frontend:
-    name: Frontend (tsc + build)
+    name: Frontend (tsc, build y E2E)
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: frontend
@@ -153,35 +165,22 @@ jobs:
         run: npm run test:unit
       - name: Build
         run: npm run build
-
-  e2e:
-    name: E2E (Playwright)
-    needs: changes
-    if: needs.changes.outputs.frontend == 'true'
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "22" # misma versión que el job frontend (jsdom 30)
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Instalar dependencias
-        run: npm ci
       - name: Instalar Chromium (Playwright)
         run: npx playwright install --with-deps chromium
-      - name: Build
-        run: npm run build
-      - name: Tests E2E
+      - name: E2E ${{ needs.changes.outputs.e2e }}
         env:
           CI: "true"
-        run: npm run test:e2e
+          MODO: ${{ needs.changes.outputs.e2e }}
+        run: |
+          if [ "$MODO" = completa ]; then
+            npm run test:e2e
+          else
+            npm run test:e2e:esenciales
+          fi
       - name: Subir reporte de Playwright
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report
-          path: playwright-report/
+          path: frontend/playwright-report/
+          retention-days: 3

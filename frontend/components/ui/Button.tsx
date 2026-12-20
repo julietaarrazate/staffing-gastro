@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 type Variant = "primary" | "dark" | "secondary" | "danger" | "surface" | "ghost";
@@ -71,6 +71,8 @@ export default function Button({
   className,
   form,
   "aria-label": ariaLabel,
+  "aria-describedby": describedBy,
+  motivoApagado,
 }: {
   children?: ReactNode;
   onClick?: () => void;
@@ -88,15 +90,38 @@ export default function Button({
    *  formulario. */
   form?: string;
   "aria-label"?: string;
+  /** El `id` del texto que explica el botón, cuando ese texto ya está en la
+   *  pantalla en otro lugar (p. ej. el motivo del pie de «Publicar turno» en la
+   *  compu, que va a la izquierda). Si podés, usá `motivoApagado`. */
+  "aria-describedby"?: string;
+  /**
+   * Por qué el botón está apagado. Un botón principal nunca queda gris sin
+   * decir qué falta (recorrida previa a la beta, 2026-12-20): mientras está
+   * `disabled` (y no `loading`), el motivo se ve debajo del botón y queda
+   * atado con `aria-describedby`. `null` = hoy no hay motivo que mostrar
+   * (el botón está habilitado o se apaga sólo un instante, mientras manda).
+   * El guardián de diseño (`e2e/guardian-diseno.spec.ts`) falla si un botón
+   * principal apagado no tiene su motivo.
+   */
+  motivoApagado?: ReactNode;
 }) {
-  return (
+  const idMotivo = useId();
+  const apagado = disabled || loading;
+  const conMotivo = motivoApagado !== undefined;
+  const mostrarMotivo = conMotivo && disabled && !loading && motivoApagado !== null && motivoApagado !== "";
+  const describe = [mostrarMotivo ? idMotivo : null, describedBy].filter(Boolean).join(" ") || undefined;
+  // Con motivo, las clases de ubicación de `className` pasan al envoltorio (ver abajo).
+  const { ubicacion, resto } = conMotivo ? separarUbicacion(className) : { ubicacion: "", resto: className };
+  const anchoTotal = fullWidth || ubicacion.split(" ").includes("w-full");
+  const boton = (
     <motion.button
       type={type}
       form={form}
       onClick={onClick}
-      disabled={disabled || loading}
+      disabled={apagado}
       aria-busy={loading}
       aria-label={ariaLabel}
+      aria-describedby={describe}
       // El principal se aprieta como su relieve: se corre lo que mide la
       // sombra (que el CSS lleva a cero). Los demás se achican apenas.
       whileTap={variant === "primary" ? { x: 3, y: 3 } : { scale: 0.96 }}
@@ -109,8 +134,8 @@ export default function Button({
         "boton inline-flex items-center justify-center rounded-[var(--radius-relieve)] font-semibold transition-[filter,background-color] outline-none disabled:opacity-50 disabled:pointer-events-none",
         VARIANTS[variant],
         SIZES[size],
-        fullWidth && "w-full",
-        className
+        (fullWidth || (conMotivo && anchoTotal)) && "w-full",
+        resto
       )}
     >
       {loading ? (
@@ -131,4 +156,31 @@ export default function Button({
       )}
     </motion.button>
   );
+  if (!conMotivo) return boton;
+  // Con motivo, el botón va siempre dentro del mismo envoltorio (aunque esté
+  // habilitado): así no se vuelve a montar ni pierde el foco al habilitarse.
+  // Las clases de ubicación que llegan en `className` (márgenes, ancho,
+  // `flex-1`, `self-*`) son del envoltorio, que es lo que ocupa el lugar; si
+  // ocupa todo el ancho es `flex` (no `inline-flex`, que deja el hueco de la
+  // línea de base) y el botón lo llena.
+  return (
+    <span className={cn(anchoTotal ? "flex w-full" : "inline-flex", "flex-col gap-1.5", ubicacion)}>
+      {boton}
+      {mostrarMotivo && (
+        <span id={idMotivo} data-motivo-apagado="" className="text-center text-sm text-ink-soft">
+          {motivoApagado}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** Las clases de ubicación (van al envoltorio del motivo) separadas del resto. */
+const UBICACION = /^(?:-?m[trblxy]?-\S+|w-full|flex-1|flex-none|shrink-0|grow|self-\S+|justify-self-\S+|ml-auto|mr-auto|mx-auto|col-span-\S+|order-\S+)$/;
+function separarUbicacion(className?: string) {
+  const clases = (className ?? "").split(/\s+/).filter(Boolean);
+  return {
+    ubicacion: clases.filter((c) => UBICACION.test(c)).join(" "),
+    resto: clases.filter((c) => !UBICACION.test(c)).join(" ") || undefined,
+  };
 }

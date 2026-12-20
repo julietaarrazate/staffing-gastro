@@ -139,7 +139,7 @@ export default function AdminRegistroPage() {
       <EmptyState
         icon={<ShieldIcon size={22} />}
         title="Todavía no hay acciones"
-        subtitle="Acá va a quedar cada suspensión, corrección de nombre o entrada a ver la app como otra persona."
+        queHacer="Acá va a quedar cada suspensión, corrección de nombre o entrada a ver la app como otra persona."
       />
     ) : (
       <>

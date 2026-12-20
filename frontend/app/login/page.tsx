@@ -199,6 +199,13 @@ function LoginForm() {
               fullWidth
               loading={submitting}
               disabled={(Boolean(TURNSTILE_SITE_KEY) && !turnstileToken) || servidorOcupado}
+              motivoApagado={
+                servidorOcupado
+                  ? "Hay mucha gente entrando a la vez. Se habilita solo en unos segundos."
+                  : Boolean(TURNSTILE_SITE_KEY) && !turnstileToken
+                    ? "Esperá a que termine el control de seguridad, arriba."
+                    : null
+              }
             >
               Ingresar
             </Button>

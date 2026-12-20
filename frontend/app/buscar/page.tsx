@@ -454,11 +454,12 @@ export default function BuscarPage() {
     <EmptyState
       icon={<EmptyFeedIllustration color="var(--color-primary)" />}
       title={urgentOnly ? "No hay turnos urgentes ahora" : "No hay turnos en este rubro"}
-      subtitle={
-        urgentOnly
-          ? "Sacá el filtro para ver el resto de las oportunidades."
-          : "Probá con otra categoría o volvé más tarde."
-      }
+      {...(urgentOnly
+        ? {
+            subtitle: "Hay turnos que no son urgentes: mirá el resto.",
+            primaryAction: { label: "Ver todos los turnos", onClick: () => setUrgentOnly(false), liso: true },
+          }
+        : { queHacer: "Probá con otra categoría o volvé más tarde." })}
     />
   ) : (
     filas

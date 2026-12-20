@@ -20,6 +20,10 @@ export default defineConfig({
   // La API simulada de `/turno/[id]`: sólo con `TURNO_API_PORT` (ver e2e/turno-api-simulada.ts).
   globalSetup: "./e2e/global-turno-api.ts",
   fullyParallel: true,
+  // En CI, 2 procesos fijos: en un repo privado la máquina de GitHub tiene
+  // 2 procesadores y el valor por defecto (la mitad) dejaría uno solo
+  // (ADR-0050). En la sesión, el valor por defecto.
+  workers: process.env.CI ? 2 : undefined,
   reporter: "html",
   use: {
     baseURL: "http://localhost:3100",

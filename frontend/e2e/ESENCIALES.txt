@@ -1,0 +1,47 @@
+# E2E esencial: lo que corre en GitHub en cada PR listo para revisión (ADR-0050).
+# La suite completa corre en la sesión antes de marcar el PR listo, los jueves
+# sobre main y con la etiqueta `e2e-completa`.
+# Criterio: seguridad y privacidad primero, después el acceso, los recorridos
+# de punta a punta de cada rol, el admin y el guardián de diseño.
+# Una ruta por línea (relativa a frontend/); las líneas con # se ignoran.
+
+# Seguridad y privacidad
+e2e/endurecimiento-navegador.spec.ts
+e2e/chat-ajeno.spec.ts
+e2e/verificacion-privada.spec.ts
+e2e/cv-privado.spec.ts
+e2e/limite-de-intentos.spec.ts
+e2e/sesion-vencida.spec.ts
+e2e/baja-y-mis-datos.spec.ts
+
+# Acceso
+e2e/auth.spec.ts
+e2e/acceso-pase.spec.ts
+e2e/email-sin-confirmar.spec.ts
+e2e/registro-pregunta-rol.spec.ts
+
+# Trabajador, de punta a punta
+e2e/worker-apply.spec.ts
+e2e/worker-search-shifts.spec.ts
+e2e/shift-lifecycle-stepper.spec.ts
+e2e/cancelar-turno.spec.ts
+
+# Comercio, de punta a punta
+e2e/employer-wizard.spec.ts
+e2e/publicar-una-sola-vez.spec.ts
+e2e/candidatos-suave.spec.ts
+e2e/invitar-a-un-turno.spec.ts
+e2e/subscription.spec.ts
+e2e/puntualidad-y-uso-del-plan.spec.ts
+
+# Admin
+e2e/admin-cuentas-de-prueba.spec.ts
+e2e/business-verification.spec.ts
+
+# La app viva: versión nueva, sin conexión, errores
+e2e/recarga-por-version.spec.ts
+e2e/sin-conexion.spec.ts
+e2e/errores-de-carga.spec.ts
+
+# Diseño: una sola acción en tomate, contraste y desborde en todas las pantallas
+e2e/guardian-diseno.spec.ts
