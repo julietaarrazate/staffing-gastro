@@ -44,6 +44,7 @@ from app.core.gemini_horarios import (
     pistas_desde,
     resolver_horario,
 )
+from app.core.gemini_texto import aplicar_lo_dicho
 from app.core.tz import _DIAS, now_art
 from app.modules.worker.domain.value_objects import WorkerSkill
 
@@ -785,6 +786,9 @@ async def parse_shift_text(text: str) -> ParsedShiftDraft:
         position = None
 
     ahora = now_art()
+    # Lo que el texto dice con todas las letras (día, hora, duración, monto)
+    # se lee en código y manda sobre lo que devolvió el modelo.
+    data = aplicar_lo_dicho(data, text, ahora)
     urgent = bool(data.get("urgent", False))
     horario = resolver_horario(
         _texto_o_nada(data.get("start_at")),
@@ -1182,6 +1186,11 @@ async def interpret_assistant_query(
     # Horario compartido (el del turno, o el de todos los roles del evento),
     # ya corregido y con sus supuestos.
     ahora = now_art()
+    if intent in ("crear_turno", "crear_evento"):
+        # Lo que el texto dice con todas las letras (día, hora, duración,
+        # monto) se lee en código y manda sobre lo que devolvió el modelo
+        # (caso real del 2026-12-20, ver `gemini_texto.py`).
+        data = aplicar_lo_dicho(data, text, ahora)
     pistas = pistas_desde(data)
     urgent = bool(data.get("urgent", False))
     pay_amount = _monto(data.get("pay_amount"))

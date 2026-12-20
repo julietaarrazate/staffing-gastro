@@ -556,7 +556,12 @@ async def test_los_supuestos_no_llevan_texto_libre_del_modelo(configured_gemini,
         del_historial=["http://malo.example"],
     )
     result = await interpret_assistant_query("un mozo de 20 a 2")
-    assert result.assumptions == []
+    # Sólo frases fijas del servidor: el día no se dijo (lo lee el código del
+    # texto, no de las pistas rotas del modelo).
+    assert result.assumptions == [
+        "No dijiste el día: lo tomé para hoy",
+        "Termina al día siguiente, a las 02:00",
+    ]
 
 
 async def test_otros_intents_no_traen_supuestos(client: AsyncClient, configured_gemini, reloj):
@@ -655,7 +660,9 @@ async def test_evento_con_horario_propio_de_un_rol(configured_gemini, reloj):
         pay_amount=40000,
         fecha_dicha="otra",
     )
-    result = await interpret_assistant_query("4 mozos de 20 a 2 y 2 bartenders de 22 a 4")
+    result = await interpret_assistant_query(
+        "el sábado 4 mozos de 20 a 2 y 2 bartenders de 22 a 4, 40 lucas cada uno"
+    )
     mozos, bartenders = result.event_positions
     assert (mozos.start_at, mozos.end_at) == (
         "2026-12-26T20:00:00-03:00",
