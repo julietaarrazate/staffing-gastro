@@ -75,6 +75,10 @@ Pago, Instagram, LinkedIn) no se revisan.
 «check-in y check-out»: se corrigen al final, con la versión de los legales),
 y los textos que manda el backend (avisos, mails, errores), que no recorre.
 
+**Límite asumido:** las palabras sueltas en minúscula y sin acento en un
+literal (`"feed"`, `"email"`) no se miran: no se distinguen de una clave, un
+estado o un nombre de campo. El texto entre etiquetas JSX sí se mira siempre.
+
 Para sumar una palabra: una entrada en `GLOSARIO`. Para permitirla en un
 lugar puntual: una línea en `EXCEPCIONES_POR_ARCHIVO` de la prueba, con el
 motivo.

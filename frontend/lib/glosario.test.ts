@@ -61,10 +61,10 @@ describe("glosario: textosVisibles", () => {
       import x from "push";
       const TITULO = "Tu feed de turnos";
       export function A() {
-        return <div className="flex push-2" aria-label="Abrir ticket">Hacé el check-in</div>;
+        return <div className="flex push-2" aria-label="Abrir ticket">Hacé el check-in<Avatar name={n ?? "Mi staff"} /></div>;
       }`;
     const textos = textosVisibles(codigo, "a.tsx").map((t) => t.texto);
-    expect(textos).toEqual(["Tu feed de turnos", "Abrir ticket", "Hacé el check-in"]);
+    expect(textos).toEqual(["Tu feed de turnos", "Abrir ticket", "Hacé el check-in", "Mi staff"]);
   });
 
   it("deja afuera claves, rutas, clases, comparaciones, tipos, imports y comentarios", () => {

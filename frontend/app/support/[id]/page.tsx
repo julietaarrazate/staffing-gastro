@@ -14,6 +14,8 @@ import { formatShiftDate, formatShiftTime } from "@/lib/datetime";
 import { Badge, Button, CardSkeletons, ErrorBanner, MessageBubble, Modal, useToast } from "@/components/ui";
 import { SparklesIcon } from "@/components/icons";
 
+// Sólo lo ve el admin («quién abrió la consulta»). A la persona, las respuestas
+// del admin le llegan firmadas «Equipo de Oído» (decisión 2026-12-20).
 const ROLE_LABELS: Record<string, string> = {
   worker: "Trabajador",
   employer: "Comercio",
@@ -262,7 +264,7 @@ export default function SupportTicketPage() {
         {ticket.messages.map((m) => {
           const isMine = m.sender_user_id === user?.id;
           return (
-            <MessageBubble key={m.id} mine={isMine} author={isMine ? "Vos" : isAdmin ? "Usuario" : "Soporte"}>
+            <MessageBubble key={m.id} mine={isMine} author={isMine ? "Vos" : isAdmin ? "Usuario" : "Equipo de Oído"}>
               {m.body}
             </MessageBubble>
           );
