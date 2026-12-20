@@ -316,12 +316,12 @@ test("la tarjeta de un turno lleva a la ficha del comercio", async ({ page }) =>
   await mockAdmin(page);
   await mockLive(page);
   await page.goto("/admin/en-vivo");
-  const tarjeta = page.getByRole("link", { name: "Ver la ficha de Salón Las Heras" });
+  const tarjeta = page.getByRole("link", { name: /Salón Las Heras/ });
   await expect(tarjeta).toHaveAttribute("href", "/admin/personas/u-heras");
   await expect(tarjeta).toContainText("Bartender para un casamiento");
   if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/en-vivo-tarjeta.png`, fullPage: true });
   // Un turno sin cuenta conocida no es un link.
-  await expect(page.getByRole("link", { name: /Ver la ficha de/ })).toHaveCount(1);
+  await expect(page.getByRole("link", { name: /Ver ficha del comercio/ })).toHaveCount(1);
 });
 
 test("Turnos en vivo se actualiza sola cada 30 segundos", async ({ page }) => {

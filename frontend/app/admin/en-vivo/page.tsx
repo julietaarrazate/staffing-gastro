@@ -78,7 +78,7 @@ function LiveShiftCard({ shift, showAbsence, compu = false }: { shift: LiveShift
     // ADR-0033; 2026-12-20 (ADM-04): la tarjeta lleva a la ficha del comercio
     // en Personas, que es donde se lo llama o se ve su historial.
     <Contenedor
-      {...(href ? { href, "aria-label": `Ver la ficha de ${shift.company_name ?? "el comercio"}` } : {})}
+      {...(href ? { href } : {})}
       className={`${compu ? "tarjeta-compu" : "tarjeta-suave min-w-0 p-4 sm:p-5"}${href ? " block" : ""}`}
     >
       <div className="flex min-w-0 items-start justify-between gap-4">

@@ -367,7 +367,7 @@ export default function IdentityReviewQueue() {
     {filtro}
     {persona && !hayPersona && !hasMore && (
       <p role="status" className="mb-3 text-sm text-ink-soft">
-        Esa persona no tiene una revisión pendiente: ya se resolvió o todavía no envió sus documentos.
+        Esa persona no aparece en esta lista: con este filtro no tiene una revisión pendiente, ya se resolvió o todavía no envió sus documentos.
       </p>
     )}
     <div className={grilla}>
