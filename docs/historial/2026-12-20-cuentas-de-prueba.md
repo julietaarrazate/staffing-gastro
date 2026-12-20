@@ -1,4 +1,4 @@
-# Cuentas de prueba separadas de los datos reales: la marca y el arenero (ADR-0049)
+# Cuentas de prueba separadas de los datos reales: la marca y el arenero (ADR-0049) (#925)
 
 **Pedido:** Julieta (2026-12-20), tanda 5 de la recorrida: separar las cuentas de prueba de los
 datos reales antes de abrir la beta. Las pruebas de Julieta y Abril ensuciaban las métricas del
