@@ -10,7 +10,27 @@ export interface RenglonChequeo {
   valor: string | null;
   /** Segunda línea, más chica (el horario y el pago de un rol, por ejemplo). */
   detalle?: string | null;
+  /** Qué se lista en «Falta completar» por este dato. Sin valor, si no se
+   *  dice otra cosa, la etiqueta. Con valor, sólo si algo está mal (un
+   *  horario que ya pasó, un rol sin pago). */
+  falta?: string | string[] | null;
   onEditar?: () => void;
+}
+
+/**
+ * Lo que falta completar, sacado de los mismos renglones que se muestran:
+ * una sola fuente para «Falta completar» al lado de cada dato y la lista del
+ * recuadro (2026-12-20: el recuadro decía «Cuándo termina» mientras el Día y
+ * el Desde también figuraban sin completar). La pantalla la usa también
+ * para saber si se puede publicar.
+ */
+export function faltanDe(renglones: RenglonChequeo[]): string[] {
+  const lista = renglones.flatMap((r) => {
+    const falta = r.falta ?? (r.valor === null ? r.etiqueta : null);
+    if (falta === null) return [];
+    return Array.isArray(falta) ? falta : [falta];
+  });
+  return Array.from(new Set(lista));
 }
 
 /**
@@ -28,7 +48,6 @@ export default function PreChequeoAsistente({
   aviso,
   renglones,
   supuestos,
-  faltan,
   confirmado,
   onConfirmar,
   className = "",
@@ -37,11 +56,11 @@ export default function PreChequeoAsistente({
   aviso?: string | null;
   renglones: RenglonChequeo[];
   supuestos: string[];
-  faltan: string[];
   confirmado: boolean;
   onConfirmar: (valor: boolean) => void;
   className?: string;
 }) {
+  const faltan = faltanDe(renglones);
   return (
     <section
       data-testid="pre-chequeo"

@@ -294,7 +294,10 @@ def resolver_horario(
     if aviso_pasado:
         notas.append(aviso_pasado)
 
-    if pistas.fin_calculado and pistas.duracion_horas is not None:
+    # Con duración dicha, el fin sale del inicio YA resuelto: cuando el modelo
+    # dice que lo calculó, o cuando no puso fin (caso real del 2026-12-20:
+    # «son 6 horas … a partir de las 8 de la noche» llegó sin fin).
+    if pistas.duracion_horas is not None and (pistas.fin_calculado or end is None):
         end = start + timedelta(hours=pistas.duracion_horas)
         notas.append(
             f"Calculé el fin: {end:%H:%M}"

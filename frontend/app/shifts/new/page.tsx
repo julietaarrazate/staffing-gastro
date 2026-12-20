@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, memo, useCallback, useEffect, useId, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { api, ApiError, isEmailNotConfirmed, isTransientFailure } from "@/lib/api";
@@ -49,6 +50,7 @@ import ShiftDayHint from "@/components/ShiftDayHint";
 import PedidoTarjeta from "@/components/PedidoTarjeta";
 import PreChequeoAsistente, {
   ConfirmarPublicacion,
+  faltanDe,
   type RenglonChequeo,
 } from "@/components/PreChequeoAsistente";
 import {
@@ -183,7 +185,12 @@ function NewShiftWizard() {
   // Dirección del local, para no pedirle la zona en cada turno (auditoría de
   // interfaz 2026-10-11, U04/B03). `changingPlace` muestra el selector para
   // publicar en otra zona.
-  const { place: companyPlace } = useCompanyPlace(token);
+  const {
+    place: companyPlace,
+    loaded: companyPlaceLoaded,
+    error: companyPlaceError,
+    direccionSinUbicar,
+  } = useCompanyPlace(token);
   const [changingPlace, setChangingPlace] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [planLimitMessage, setPlanLimitMessage] = useState<string | null>(null);
@@ -630,33 +637,91 @@ function NewShiftWizard() {
   // Por qué «Continuar» está gris, en una línea sobre el botón: nunca queda
   // gris sin decir qué falta (G14, U060). Los errores del horario además salen
   // al lado de su campo.
+  // Desde «Editar» el botón vuelve al chequeo igual: el motivo queda como aviso.
+  const paraSeguir = volverAlChequeo ? "" : " para seguir";
   const motivoBloqueo =
     step === 0 && position === null
-      ? "Elegí un puesto para seguir."
+      ? `Elegí un puesto${paraSeguir}.`
       : step === STEP_CUANDO && !horario.valido
         ? startAt === ""
-          ? "Elegí cuándo empieza el turno para seguir."
+          ? `Elegí cuándo empieza el turno${paraSeguir}.`
           : endAt === ""
-            ? "Elegí cuándo termina el turno para seguir."
-            : "Corregí el horario para seguir."
+            ? `Elegí cuándo termina el turno${paraSeguir}.`
+            : `Corregí el horario${paraSeguir}.`
         : step === 2 && !(Number(payAmount) > 0)
-          ? "Escribí cuánto pagás para seguir."
+          ? `Escribí cuánto pagás${paraSeguir}.`
           : null;
   const ultimoPaso = step === STEPS.length - 1;
-  // Chequeo previo: lo que falta se calcula con lo que hay cargado AHORA (no
-  // con la lista que mandó el servidor), así se va apagando al completar.
-  const faltan = [
-    position === null ? "El puesto" : null,
-    horario.valido
-      ? null
-      : startAt === ""
-        ? "Cuándo empieza"
-        : endAt === ""
-          ? "Cuándo termina"
-          : "Un horario válido",
-    Number(payAmount) > 0 ? null : "El pago",
-    hasPlace ? null : "La zona",
-  ].filter((f): f is string => f !== null);
+  const lugarPedido = (usingCompanyPlace && companyPlace ? companyPlace.label : city) || null;
+  const payAmountNum = Number(payAmount);
+  const inicioIso = horario.valido ? localInputToArgentinaISO(startAt) : null;
+  const finIso = horario.valido ? localInputToArgentinaISO(horario.fin) : null;
+  const extras = [
+    tips ? "Con propinas" : "Sin propinas",
+    meal ? "Comida del personal" : null,
+    urgent ? "Urgente" : null,
+    dressCode.trim() ? `Vestimenta: ${dressCode.trim()}` : null,
+  ].filter((e): e is string => e !== null);
+  const mayuscula = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice(1);
+  // Lo cargado se muestra aunque el horario todavía no cierre (2026-12-20:
+  // con el fin vacío, el Día y el Desde figuraban «Falta completar» aunque el
+  // inicio estaba cargado). Lo que falta o está mal va en `falta`.
+  const inicioVisible = startAt ? localInputToArgentinaISO(startAt) : null;
+  const finVisible = endAt ? localInputToArgentinaISO(horario.fin || endAt) : null;
+  const faltaInicio = startAt === "" ? "Cuándo empieza" : horario.errorInicio ? "Un horario válido" : null;
+  const renglonesChequeo: RenglonChequeo[] = [
+    {
+      clave: "puesto",
+      etiqueta: "Puesto",
+      valor: position ? SKILL_LABELS[position] : null,
+      falta: position ? null : "El puesto",
+      onEditar: () => editarDesdeChequeo(0),
+    },
+    {
+      clave: "dia",
+      etiqueta: "Día",
+      valor: inicioVisible ? mayuscula(formatShiftDayLong(inicioVisible)) : null,
+      detalle: horario.errorInicio,
+      falta: faltaInicio,
+      onEditar: () => editarDesdeChequeo(STEP_CUANDO),
+    },
+    {
+      clave: "desde",
+      etiqueta: "Desde",
+      valor: inicioVisible ? formatShiftTime(inicioVisible) : null,
+      falta: faltaInicio,
+      onEditar: () => editarDesdeChequeo(STEP_CUANDO),
+    },
+    {
+      clave: "hasta",
+      etiqueta: "Hasta",
+      valor: finVisible
+        ? `${formatShiftTime(finVisible)}${inicioVisible && argentinaDateOf(finVisible) !== argentinaDateOf(inicioVisible) ? " del día siguiente" : ""}`
+        : null,
+      detalle:
+        horario.errorFin ?? (durationMinutes != null ? `Jornada de ${formatDuration(durationMinutes)}` : null),
+      falta: endAt === "" ? "Cuándo termina" : horario.errorFin ? "Un horario válido" : null,
+      onEditar: () => editarDesdeChequeo(STEP_CUANDO),
+    },
+    {
+      clave: "pago",
+      etiqueta: "Pago",
+      valor: payAmountNum > 0 ? formatArs(payAmountNum) : null,
+      falta: payAmountNum > 0 ? null : "El pago",
+      onEditar: () => editarDesdeChequeo(2),
+    },
+    {
+      clave: "extras",
+      etiqueta: "Extras",
+      valor: extras.join(" · "),
+      onEditar: () => editarDesdeChequeo(2),
+    },
+    // La zona se elige arriba, en este mismo paso: sin «Editar».
+    { clave: "donde", etiqueta: "Dónde", valor: hasPlace ? lugarPedido : null, falta: hasPlace ? null : "La zona" },
+  ];
+  // Chequeo previo: lo que falta sale de los mismos renglones que se ven
+  // (`faltanDe`), con lo cargado AHORA: se va apagando al completar.
+  const faltan = faltanDe(renglonesChequeo);
   const conChequeo = chequeo !== null;
   const puedePublicar = hasPlace && (!conChequeo || (confirmado && faltan.length === 0));
   const motivoPublicar = !hasPlace
@@ -712,7 +777,9 @@ function NewShiftWizard() {
           fullWidth={!esCompu}
           size="lg"
           className={esCompu ? "boton-compu boton-compu-ambar min-w-[220px]" : undefined}
-          disabled={!canNext || tapGuard.locked}
+          // Desde «Editar» se vuelve al chequeo aunque el paso quede a medias:
+          // todo lo cargado se conserva y el chequeo dice qué falta.
+          disabled={(!canNext && !volverAlChequeo) || tapGuard.locked}
           // El motivo va sobre el botón (en la compu, a la izquierda): G14, U060.
           aria-describedby={!canNext && motivoBloqueo ? idMotivoPie : undefined}
           onClick={() => {
@@ -746,11 +813,9 @@ function NewShiftWizard() {
       </h2>
     </div>
   );
-  const lugarPedido = (usingCompanyPlace && companyPlace ? companyPlace.label : city) || null;
   const claseVuelta = esCompu
     ? "vuelta-compu boton-compu boton-compu-sec disabled:opacity-50"
     : "boton-vidrio h-10 w-10 shrink-0 disabled:opacity-50";
-  const payAmountNum = Number(payAmount);
   const payPerHour =
     durationMinutes != null && durationMinutes > 0 && Number(payAmount) > 0
       ? Math.round(Number(payAmount) / (durationMinutes / 60))
@@ -892,58 +957,6 @@ function NewShiftWizard() {
     }
   }
 
-  const inicioIso = horario.valido ? localInputToArgentinaISO(startAt) : null;
-  const finIso = horario.valido ? localInputToArgentinaISO(horario.fin) : null;
-  const extras = [
-    tips ? "Con propinas" : "Sin propinas",
-    meal ? "Comida del personal" : null,
-    urgent ? "Urgente" : null,
-    dressCode.trim() ? `Vestimenta: ${dressCode.trim()}` : null,
-  ].filter((e): e is string => e !== null);
-  const mayuscula = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice(1);
-  const renglonesChequeo: RenglonChequeo[] = [
-    {
-      clave: "puesto",
-      etiqueta: "Puesto",
-      valor: position ? SKILL_LABELS[position] : null,
-      onEditar: () => editarDesdeChequeo(0),
-    },
-    {
-      clave: "dia",
-      etiqueta: "Día",
-      valor: inicioIso ? mayuscula(formatShiftDayLong(inicioIso)) : null,
-      detalle: !horario.valido ? (horario.errorInicio ?? horario.errorFin ?? null) : null,
-      onEditar: () => editarDesdeChequeo(STEP_CUANDO),
-    },
-    {
-      clave: "desde",
-      etiqueta: "Desde",
-      valor: inicioIso ? formatShiftTime(inicioIso) : null,
-      onEditar: () => editarDesdeChequeo(STEP_CUANDO),
-    },
-    {
-      clave: "hasta",
-      etiqueta: "Hasta",
-      valor: finIso
-        ? `${formatShiftTime(finIso)}${inicioIso && argentinaDateOf(finIso) !== argentinaDateOf(inicioIso) ? " del día siguiente" : ""}`
-        : null,
-      detalle: durationMinutes != null ? `Jornada de ${formatDuration(durationMinutes)}` : null,
-      onEditar: () => editarDesdeChequeo(STEP_CUANDO),
-    },
-    {
-      clave: "pago",
-      etiqueta: "Pago",
-      valor: payAmountNum > 0 ? formatArs(payAmountNum) : null,
-      onEditar: () => editarDesdeChequeo(2),
-    },
-    {
-      clave: "extras",
-      etiqueta: "Extras",
-      valor: extras.join(" · "),
-      onEditar: () => editarDesdeChequeo(2),
-    },
-    { clave: "donde", etiqueta: "Dónde", valor: lugarPedido },
-  ];
   const resumenEnUnaLinea = [
     position ? SKILL_LABELS[position] : null,
     inicioIso && finIso
@@ -971,7 +984,9 @@ function NewShiftWizard() {
       <div className="flex items-center gap-3 lg:contents">
         {step > 0 ? (
           <button
-            onClick={() => goGuarded(step - 1)}
+            // Si vino de «Editar» en el chequeo, la vuelta es al chequeo y no al
+            // paso anterior: antes llevaba hasta el primer paso (2026-12-20).
+            onClick={() => goGuarded(volverAlChequeo && !ultimoPaso ? STEPS.length - 1 : step - 1)}
             disabled={tapGuard.locked}
             aria-label="Atrás"
             className={claseVuelta}
@@ -1283,6 +1298,31 @@ function NewShiftWizard() {
                   </>
                 ) : (
                   <>
+                    {/* Sin dirección del local (por ejemplo, la cuenta de
+                        «Explorar sin cuenta»): se dice por qué pide la zona y
+                        dónde se carga, para no pedirla en cada turno. */}
+                    {companyPlaceLoaded && !companyPlaceError && !companyPlace && (
+                      <p data-testid="local-sin-direccion" className="mt-5 text-sm text-ink-soft lg:mt-0">
+                        {direccionSinUbicar ? (
+                          <>
+                            No pudimos ubicar la dirección de tu local ({direccionSinUbicar}): elegí la
+                            zona o{" "}
+                            <Link href="/profile/edit" className="font-semibold text-primary-text underline">
+                              revisala en tu perfil
+                            </Link>
+                            .
+                          </>
+                        ) : (
+                          <>
+                            Tu local no tiene la dirección cargada: elegí la zona o{" "}
+                            <Link href="/profile/edit" className="font-semibold text-primary-text underline">
+                              cargala en tu perfil
+                            </Link>
+                            .
+                          </>
+                        )}
+                      </p>
+                    )}
                     <div className="mt-5 lg:mt-0">
                       <LocationPicker
                         initialCity={city}
@@ -1315,7 +1355,6 @@ function NewShiftWizard() {
                     aviso={chequeo.aviso}
                     renglones={renglonesChequeo}
                     supuestos={chequeo.supuestos}
-                    faltan={faltan}
                     confirmado={confirmado}
                     onConfirmar={setConfirmado}
                   />
