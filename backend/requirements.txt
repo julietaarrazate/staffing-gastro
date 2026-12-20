@@ -33,6 +33,8 @@ anthropic==2.23.0
 # pytest: pineado a 9.0.3+ (fix de PYSEC-2026-1845, ver DUE_DILIGENCE_REPORT.md C4).
 pytest==9.2.0
 pytest-asyncio==1.5.0
+# pytest-xdist: corre las pruebas en paralelo en CI (-n auto); la mitad de los minutos (ADR-0050).
+pytest-xdist==3.9.0
 httpx==0.29.0
 aiosqlite==0.22.1
 sentry-sdk[fastapi]==2.78.0

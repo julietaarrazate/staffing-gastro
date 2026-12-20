@@ -34,12 +34,19 @@
   // Si la red volvió mientras esta página cargaba, el evento «online» ya pasó
   // y nadie recarga. Con red, se prueba si la app responde y recién ahí se
   // recarga (si el servidor sigue caído no entra en un bucle de recargas).
+  // Un pedido por vez, con tope de 4 s, y nada mientras la pantalla está oculta.
+  var enCurso = false;
   function probar() {
-    if (!navigator.onLine) return;
-    fetch(location.href, { cache: "no-store" })
+    if (enCurso || document.hidden || !navigator.onLine) return;
+    enCurso = true;
+    var corte = new AbortController();
+    var tope = setTimeout(function () { corte.abort(); }, 4000);
+    fetch(location.href, { cache: "no-store", signal: corte.signal })
       .then(function (r) { if (r.ok) location.reload(); })
-      .catch(function () {});
+      .catch(function () {})
+      .then(function () { clearTimeout(tope); enCurso = false; });
   }
+  document.addEventListener("visibilitychange", probar);
   probar();
   setInterval(probar, 5000);
 </script>
