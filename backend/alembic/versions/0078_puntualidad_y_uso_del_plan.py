@@ -78,9 +78,6 @@ def _cuenta(fila) -> bool | None:
     return None
 
 
-COMPLETADOS = "status IN ('finalizado', 'pagado') AND worker_profile_id IS NOT NULL"
-
-
 def recalcular(bind) -> None:
     """Recalcula puntualidad y uso del plan desde los turnos. Idempotente."""
     # 2a. Marca de uso: un solo UPDATE, con la hora aproximada del cierre.
@@ -88,14 +85,14 @@ def recalcular(bind) -> None:
         sa.text(
             "UPDATE shifts SET plan_usage_counted_at = "
             "COALESCE(auto_finished_at, check_out_at, end_at) "
-            f"WHERE {COMPLETADOS} AND plan_usage_counted_at IS NULL"
+            "WHERE status IN ('finalizado', 'pagado') AND worker_profile_id IS NOT NULL AND plan_usage_counted_at IS NULL"
         )
     )
     filas = bind.execute(
         sa.text(
             "SELECT company_id, worker_profile_id, start_at, confirmed_at, reoffered_at, "
             "check_in_at, arrival_on_time, arrival_on_time_at_close, plan_usage_counted_at "
-            f"FROM shifts WHERE {COMPLETADOS}"
+            "FROM shifts WHERE status IN ('finalizado', 'pagado') AND worker_profile_id IS NOT NULL"
         )
     ).all()
 
