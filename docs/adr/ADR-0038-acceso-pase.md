@@ -39,7 +39,7 @@ Las cinco pantallas de acceso sin sesión (`/login`, `/register`,
 - **Letra:** Archivo en todo lo demás, como la landing.
 - **En la compu:** la misma grilla de tarjetas. La barra de arriba es negra,
   con la pantalla en la que estás subrayada en tomate
-  (`BarraAccesoPase.tsx`); el título va en Archivo 800 sobre el lienzo claro
+  (`BarraAccesoPase.tsx`); el título va en tiza (desde 2026-12-20; antes Archivo 800) sobre el lienzo claro
   de la landing (`#e8e5e9`); la tarjeta de al lado es negra, con la foto y
   «Turnos de gastronomía en CABA». Los tres puntos que explican Oído quedan
   sólo en «Crear cuenta».

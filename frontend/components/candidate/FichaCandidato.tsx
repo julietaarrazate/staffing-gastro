@@ -9,7 +9,7 @@ import FichaTrabajadorContenido, { FavoriteToggle } from "@/components/profile/F
 import { CheckIcon } from "@/components/icons";
 import { PUEDE_IR_YA, textoElegir } from "@/lib/applicants";
 import { firstNameOf } from "@/lib/shift-next-step";
-import TarjetaPersona, { IndicadoresCargando, IndicadoresPersona, indicadoresDe } from "@/components/profile/TarjetaPersonaCompu";
+import TarjetaPersona, { IndicadoresCargando, IndicadoresPersona, indicadoresDe, puestosDe } from "@/components/profile/TarjetaPersonaCompu";
 import { hasRating } from "@/lib/reputation";
 
 /**
@@ -151,7 +151,7 @@ export default function FichaCandidato({
           </>
         }
       >
-        {datos ? <IndicadoresPersona indicadores={indicadores} conNuevo={sinHistoria} /> : !falla && <IndicadoresCargando />}
+        {datos ? <IndicadoresPersona indicadores={indicadores} conNuevo={sinHistoria} nuevoDetalle={puestosDe(datos)} /> : !falla && <IndicadoresCargando />}
       </TarjetaPersona>
 
       {falla ? (
