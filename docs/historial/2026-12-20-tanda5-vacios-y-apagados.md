@@ -1,4 +1,4 @@
-# Vacíos que dicen qué hacer y botones apagados que dicen por qué (#PR)
+# Vacíos que dicen qué hacer y botones apagados que dicen por qué (#PR) (#929)
 
 **Pedido:** Julieta (2026-12-20), tanda 5 de la recorrida previa a la beta: arreglar de raíz los
 estados vacíos que no decían qué hacer y los botones principales apagados sin explicación.
