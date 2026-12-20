@@ -53,7 +53,7 @@ A ese ritmo, 2.000 minutos se van en dos días. El grueso es la E2E completa
    antes la E2E repetía `npm ci` y el build en otra máquina.
 6. **2 procesos de Playwright fijos en CI** (`playwright.config.ts`): con 2
    procesadores, el valor por defecto dejaría uno solo.
-7. **Tope de tiempo** por job (25 minutos el backend, 60 el frontend) y el
+7. **Tope de tiempo** por job (40 minutos el backend, 60 el frontend; pytest tardó 20 en #928) y el
    reporte de Playwright se guarda sólo si falla, por 3 días.
 
 ## Consecuencias

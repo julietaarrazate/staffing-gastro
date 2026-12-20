@@ -114,7 +114,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # pytest tarda ~20 minutos (medido en #928): margen para la máquina de 2 procesadores.
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: backend
