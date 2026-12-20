@@ -80,7 +80,7 @@ export default function FavoritesPage() {
           <EmptyState
             icon={<HeartIcon size={28} />}
             title="Tu gente de confianza va acá"
-            subtitle="Cuando alguien trabaje bien en tu local, sumalo desde su perfil con «Agregar a favoritos». La próxima vez lo encontrás rápido."
+            queHacer="Cuando alguien trabaje bien en tu local, sumalo desde su perfil con «Agregar a favoritos». La próxima vez lo encontrás rápido."
             className="md:mt-0 md:max-w-[34rem]"
           />
           <Link

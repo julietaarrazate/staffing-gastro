@@ -12,6 +12,11 @@ import { ID_TURNO, prepararGuardian, type Rol } from "./guardian-mocks";
  *   2. Contraste (axe-core, regla `color-contrast`).
  *   3. Nada se sale del ancho (salvo carruseles con scroll horizontal a propósito).
  *   4. Ningún error de JavaScript de la app (`pageerror`).
+ *   5. Ningún botón principal apagado sin su motivo (`aria-describedby` a un texto que se ve).
+ *   6. Ningún estado vacío mudo: todo `[data-estado-vacio]` trae una acción o un «qué hacer».
+ *
+ * Las filas con `vacio: true` abren la misma pantalla con las listas vacías: así se miden
+ * también los estados vacíos (recorrida previa a la beta, 2026-12-20).
  *
  * Pantalla nueva = una línea en `PANTALLAS`. Sin excepciones silenciosas: cada
  * excepción lleva su porqué y, si es deuda, un TODO.
@@ -33,6 +38,10 @@ type Pantalla = {
   necesitaApiTurno?: boolean;
   /** Deja la pantalla en el estado que se mide (p. ej. escribir en el campo para habilitar «Enviar»). */
   antes?: (page: Page) => Promise<void>;
+  /** La variante con las listas vacías (`VACIABLES` en `guardian-mocks.ts`). */
+  vacio?: boolean;
+  /** Para distinguir dos filas de la misma ruta (p. ej. otra pestaña). */
+  nombre?: string;
 };
 
 /** Escribe en el primer campo de texto a la vista, para que la acción que depende de él quede habilitada. */
@@ -40,11 +49,32 @@ const escribir = (texto: string) => async (page: Page) => {
   await page.locator("textarea:visible, input:visible").first().fill(texto);
 };
 
+/** Abre una pestaña (Mis turnos no la toma de la URL) y espera su texto. */
+const pestana = (nombre: RegExp, texto: string) => async (page: Page) => {
+  await page.getByRole("tab", { name: nombre }).or(page.getByRole("button", { name: nombre })).locator("visible=true").first().click();
+  await expect(page.getByText(texto).locator("visible=true").first()).toBeVisible();
+  // El vacío de la pestaña entra con un fundido: se mide cuando terminó (si no, el contraste
+  // sale bajo por la opacidad a medio camino, no por el color).
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined))));
+};
+
 export const PANTALLAS: Pantalla[] = [
   // --- Público y acceso ---
   { ruta: "/", rol: "publico", tomates: { min: 1, max: 99 }, porqueTomates: "La landing «Pase» (ADR-0037) tiene su propia jerarquía de llamadas.", espera: /encontrá tu mozo/i },
   { ruta: "/login", rol: "publico", tomates: 1, espera: "Entrá para ver tus turnos" },
-  { ruta: "/register", rol: "publico", porqueTomates: "«Crear cuenta» arranca deshabilitado hasta completar el formulario.", espera: "Dejá tu perfil listo" },
+  { ruta: "/register", rol: "publico", espera: "Dejá tu perfil listo" },
+  {
+    ruta: "/register",
+    rol: "publico",
+    nombre: "· formulario",
+    tomates: 0,
+    porqueTomates: "«Crear cuenta» arranca deshabilitado (con su motivo debajo) hasta completar el formulario.",
+    espera: "Dejá tu perfil listo",
+    antes: async (page) => {
+      await page.getByRole("button", { name: "Quiero trabajar" }).click();
+      await expect(page.getByTestId("motivo-crear-cuenta")).toBeVisible();
+    },
+  },
   { ruta: "/recuperar", rol: "publico", tomates: 1, espera: "Te mandamos un enlace" },
   { ruta: "/restablecer?token=abc", rol: "publico", tomates: 1, espera: "Escribila dos veces" },
   { ruta: "/terminos", rol: "publico", espera: "Términos y condiciones" },
@@ -67,6 +97,10 @@ export const PANTALLAS: Pantalla[] = [
   { ruta: "/profile/settings", rol: "trabajador", espera: "Apariencia" },
   { ruta: "/workers/wp-1", rol: "comercio", espera: "Invitar a un turno" },
   { ruta: "/support", rol: "trabajador", tomates: 1, espera: "No puedo subir mi CV" },
+  { ruta: "/chats/s1", rol: "trabajador", nombre: "· sin escribir", tomates: 0, porqueTomates: "«Enviar» está apagado hasta escribir.", espera: "Sí, llego 19:45." },
+  { ruta: "/assistant", rol: "trabajador", tomates: 0, porqueTomates: "«Enviar» está apagado hasta escribir.", espera: "Asistente" },
+  { ruta: "/bienvenida", rol: "trabajador", tomates: 0, porqueTomates: "«Continuar» está apagado (con su motivo) hasta elegir el barrio.", espera: "Elegí tu barrio para seguir." },
+  { ruta: "/bienvenida", rol: "comercio", tomates: 0, porqueTomates: "«Continuar» está apagado (con su motivo) hasta escribir el nombre.", espera: "Escribí el nombre de tu comercio para seguir." },
   { ruta: "/support/t1", rol: "trabajador", espera: "Probá con una foto" },
   // --- Comercio ---
   { ruta: "/shifts", rol: "comercio", tomates: 1, espera: /Mozo\/a/ },
@@ -92,6 +126,22 @@ export const PANTALLAS: Pantalla[] = [
   { ruta: "/admin/servicios", rol: "admin", tomates: 1, espera: "Neon" },
   { ruta: "/admin/herramientas", rol: "admin", espera: "Mis cuentas de prueba" },
   { ruta: "/admin/seguridad", rol: "admin", espera: "recuperación" },
+  // --- Estados vacíos (cuenta nueva o lista sin nada) ---
+  { ruta: "/feed", rol: "trabajador", vacio: true, espera: /No hay (más )?turnos cerca|Todavía no hay turnos cerca/ },
+  { ruta: "/buscar", rol: "trabajador", vacio: true, espera: /No hay turnos/ },
+  { ruta: "/my-shifts", rol: "trabajador", vacio: true, tomates: 1, espera: "Todavía no hay turno a tu nombre" },
+  { ruta: "/my-shifts", rol: "trabajador", vacio: true, nombre: "· Postulaciones", tomates: 1, espera: "Todavía no hay turno a tu nombre", antes: pestana(/^Postulaciones/, "No tenés postulaciones activas") },
+  { ruta: "/my-shifts", rol: "trabajador", vacio: true, nombre: "· Guardados", tomates: 1, espera: "Todavía no hay turno a tu nombre", antes: pestana(/^Guardados/, "No tenés turnos guardados") },
+  { ruta: "/chats", rol: "trabajador", vacio: true, tomates: 0, espera: "Acá se arreglan los detalles" },
+  { ruta: "/support", rol: "trabajador", vacio: true, tomates: 1, espera: "Todavía no abriste ningún ticket" },
+  { ruta: "/shifts", rol: "comercio", vacio: true, tomates: 1, espera: /Todavía no publicaste turnos|¿Te falta alguien hoy\?/ },
+  { ruta: `/shifts/${ID_TURNO}/candidates`, rol: "comercio", vacio: true, espera: "Todavía nadie se postuló" },
+  { ruta: "/favorites", rol: "comercio", vacio: true, tomates: 0, espera: "Tu gente de confianza va acá" },
+  { ruta: "/admin/en-vivo", rol: "admin", vacio: true, espera: "Nada esperando" },
+  { ruta: "/admin/personas", rol: "admin", vacio: true, espera: "No hay nadie con ese criterio" },
+  { ruta: "/admin/verificacion", rol: "admin", vacio: true, espera: "No hay identidades por revisar" },
+  { ruta: "/admin/support", rol: "admin", vacio: true, espera: "No hay tickets acá" },
+  { ruta: "/admin/leads", rol: "admin", vacio: true, espera: "Todavía no cargaste comercios" },
 ];
 
 const VIEWPORTS = [
@@ -145,19 +195,48 @@ async function medir(page: Page) {
       .slice(0, 5)
       .map(desc);
     const scrollW = document.scrollingElement ? document.scrollingElement.scrollWidth : 0;
-    return { tomates, desbordan, scrollW, vw, tomate };
+
+    // 5. Botón principal apagado sin motivo. «Principal» = `.boton-relieve` (el `Button`
+    // primary y los botones a mano con su clase). Mientras manda (`aria-busy`) no cuenta: no le
+    // falta nada. El motivo es el texto de `aria-describedby`, y tiene que verse; la única
+    // excepción es un texto `.sr-only` junto a un campo vacío del mismo formulario (o del bloque
+    // `[data-campo-y-enviar]`) cuyo texto de ayuda (placeholder) se ve: el «Enviar» del chat, que
+    // no lleva un cartel bajo el campo.
+    const apagadosSinMotivo = [...document.querySelectorAll("button.boton-relieve")]
+      .filter((e) => {
+        const b = e as HTMLButtonElement;
+        if (!(b.disabled || b.getAttribute("aria-disabled") === "true") || b.getAttribute("aria-busy") === "true" || !visible(b)) return false;
+        const textos = (b.getAttribute("aria-describedby") ?? "")
+          .split(/\s+/)
+          .map((id) => (id ? document.getElementById(id) : null))
+          .filter((t): t is HTMLElement => !!t && (t.textContent ?? "").trim().length > 0);
+        const seVe = textos.some((t) =>
+          t.matches(".sr-only")
+            ? !!b.closest("form, [data-campo-y-enviar]")?.querySelector("textarea:placeholder-shown, input:placeholder-shown")
+            : visible(t)
+        );
+        return !seVe;
+      })
+      .map(desc);
+
+    // 6. Estado vacío mudo: sin botón ni enlace y con un solo renglón (el título).
+    const vaciosMudos = [...document.querySelectorAll("[data-estado-vacio]")]
+      .filter((e) => visible(e))
+      .filter((e) => !e.querySelector("button, a") && e.querySelectorAll("p").length + e.querySelectorAll("h2").length < 2)
+      .map(desc);
+    return { tomates, desbordan, scrollW, vw, tomate, apagadosSinMotivo, vaciosMudos };
   });
 }
 
 for (const p of PANTALLAS) {
   for (const tema of ["light", "dark"] as const) {
     for (const vp of VIEWPORTS) {
-      test(`${p.rol} ${p.ruta} · ${tema} · ${vp.ancho}px`, async ({ page }) => {
+      test(`${p.rol} ${p.ruta}${p.vacio ? " (vacía)" : ""}${p.nombre ? ` ${p.nombre}` : ""} · ${tema} · ${vp.ancho}px`, async ({ page }) => {
         test.skip(!!p.necesitaApiTurno && !PUERTO_TURNO, "necesita un build apuntando a una API simulada (TURNO_API_PORT)");
         const errores: string[] = [];
         page.on("pageerror", (e) => errores.push(e.message));
         await page.setViewportSize({ width: vp.ancho, height: vp.alto });
-        await prepararGuardian(page, p.rol, tema);
+        await prepararGuardian(page, p.rol, tema, { vacio: p.vacio });
         await page.goto(p.ruta);
         await expect(page.locator("html")).toHaveAttribute("data-theme", tema);
         // La pantalla real, ya cargada: su propio texto (no el esqueleto) y las animaciones finitas terminadas.
@@ -195,6 +274,9 @@ for (const p of PANTALLAS) {
         if (await page.getByRole("heading", { name: "Algo salió mal" }).first().isVisible()) errores.push("se mostró la pantalla «Algo salió mal» (error de render atrapado)");
         if (await page.getByText("No encontramos esa página").first().isVisible()) errores.push("se mostró «No encontramos esa página» (404): la ruta no cargó la pantalla real");
         if (!ex.errores && errores.length) fallas.push(`errores de la app: ${errores.slice(0, 3).join(" | ")}`);
+        // 5 y 6. Botones apagados sin motivo y vacíos que no dicen qué hacer.
+        if (m.apagadosSinMotivo.length) fallas.push(`botón principal apagado sin motivo (aria-describedby a un texto visible): ${m.apagadosSinMotivo.join(" | ")}`);
+        if (m.vaciosMudos.length) fallas.push(`estado vacío sin acción ni «qué hacer»: ${m.vaciosMudos.join(" | ")}`);
 
         expect(fallas, fallas.join("\n")).toEqual([]);
       });

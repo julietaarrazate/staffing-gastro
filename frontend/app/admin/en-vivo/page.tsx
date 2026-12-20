@@ -42,19 +42,19 @@ const QUERY: Record<Filter, string> = {
 const EMPTY_TEXT: Record<Filter, { title: string; subtitle: string }> = {
   todos: {
     title: "Nada esperando",
-    subtitle: "Todos los turnos publicados tienen a alguien confirmado.",
+    subtitle: "Todos los turnos publicados tienen a alguien confirmado. La lista se actualiza sola: si uno se queda sin gente, aparece acá.",
   },
   urgentes: {
     title: "Sin urgentes ahora",
-    subtitle: "Ningún turno urgente está sin cubrir.",
+    subtitle: "Ningún turno urgente está sin cubrir. Si aparece uno, lo ves acá sin recargar.",
   },
   escalados: {
     title: "Sin escalados ahora",
-    subtitle: "El sistema no tuvo que escalar ningún turno abierto.",
+    subtitle: "El sistema no tuvo que escalar ningún turno abierto. Si escala uno, lo ves acá sin recargar.",
   },
   ausencias: {
     title: "Sin ausencias hoy",
-    subtitle: "Nadie faltó a un turno hoy.",
+    subtitle: "Nadie faltó a un turno hoy. Si alguien falta, aparece acá sin recargar.",
   },
 };
 
@@ -289,7 +289,7 @@ export default function AdminLiveShiftsPage() {
             <EmptyState
               icon={<CheckCircleIcon size={26} />}
               title={EMPTY_TEXT[filter].title}
-              subtitle={EMPTY_TEXT[filter].subtitle}
+              queHacer={EMPTY_TEXT[filter].subtitle}
             />
           </TarjetaAdmin>
         ) : (
@@ -347,7 +347,7 @@ export default function AdminLiveShiftsPage() {
           <EmptyState
             icon={<CheckCircleIcon size={26} />}
             title={EMPTY_TEXT[filter].title}
-            subtitle={EMPTY_TEXT[filter].subtitle}
+            queHacer={EMPTY_TEXT[filter].subtitle}
           />
         ) : (
           <ul className="grid grid-cols-1 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(360px,1fr))]" aria-label="Turnos sin cubrir">

@@ -447,7 +447,7 @@ function SearchPageContent() {
         <EmptyState
           icon={<UsersIcon size={28} />}
           title="Nadie por acá todavía"
-          subtitle="Ampliá el radio de búsqueda o probá otro rubro para encontrar candidatos cerca."
+          queHacer="Ampliá el radio de búsqueda o probá otro rubro para encontrar candidatos cerca."
         />
       ) : (
         // Cada persona en una fila suave, como los turnos de `/map`: foto

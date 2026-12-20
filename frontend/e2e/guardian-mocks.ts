@@ -147,8 +147,25 @@ const ME: Record<Exclude<Rol, "publico">, () => unknown> = {
   admin: () => deContrato("auth_me_admin"),
 };
 
+/**
+ * Las listas que se vacían en la variante «vacía» de una pantalla (`vacio: true` en
+ * `PANTALLAS`): así el guardián mide también los estados vacíos (una sola acción en
+ * tomate, contraste, y que digan qué hacer). Lo demás (la sesión, el perfil) sigue igual.
+ */
+const VACIABLES: RegExp[] = [
+  /^\/shifts\/(feed|mine|me)$/,
+  /^\/applications\/mine$/,
+  /^\/applications\/shifts\//,
+  /^\/shifts\/[^/]+\/candidates$/,
+  /^\/favorites$/,
+  /^\/chats$/,
+  /^\/support\/tickets(\/mine)?$/,
+  /^\/admin\/(leads|users)$/,
+  /^\/identity\/claims\/pending$/,
+];
+
 /** Quién llama: decide qué contesta cada endpoint (`/shifts/me`, el panel, etc.). */
-function contestar(rol: Rol, route: Route) {
+function contestar(rol: Rol, route: Route, vacio = false) {
   const req = route.request();
   const url = new URL(req.url());
   const ruta = url.pathname.replace(/^.*\/api\/v1/, "");
@@ -158,6 +175,9 @@ function contestar(rol: Rol, route: Route) {
     return route.fulfill(json({}));
   }
   const ok = (b: unknown) => route.fulfill(json(b));
+  if (vacio && VACIABLES.some((r) => r.test(ruta))) return ok([]);
+  if (vacio && ruta === "/admin/live-shifts") return ok({ ...VIVO, total: 0, urgent: 0, escalated: 0, shifts: [] });
+  if (vacio && ruta === "/admin/leads/summary") return ok({ counts: { nuevo: 0, contactado: 0, visitado: 0, interesado: 0, alta: 0, descartado: 0 }, total: 0 });
 
   if (ruta === "/auth/me") return rol === "publico" ? route.fulfill(json(deContrato("error_401_sin_sesion"), 401)) : ok(ME[rol]());
   if (ruta === "/auth/2fa") return ok({ enabled: true, enabled_at: null, recovery_codes_left: 8 });
@@ -209,13 +229,13 @@ function contestar(rol: Rol, route: Route) {
   return ok([]);
 }
 
-export async function prepararGuardian(page: Page, rol: Rol, tema: "light" | "dark") {
+export async function prepararGuardian(page: Page, rol: Rol, tema: "light" | "dark", { vacio = false } = {}) {
   await setTheme(page, tema);
   if (rol !== "publico") await injectSession(page);
   await skipSplash(page);
   await blockExternalHosts(page);
   await mockWsTicket(page);
-  await page.route("**/api/v1/**", (r) => contestar(rol, r));
+  await page.route("**/api/v1/**", (r) => contestar(rol, r, vacio));
   await mockEmptyNotifications(page);
 }
 export { FOTO };

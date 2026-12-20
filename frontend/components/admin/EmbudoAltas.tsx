@@ -20,7 +20,7 @@ import {
 } from "@/lib/embudo";
 import type { RolEmbudo } from "@/lib/embudo";
 import type { Funnel, FunnelStep } from "@/lib/types";
-import { ErrorBanner, Skeleton } from "@/components/ui";
+import { EmptyState, ErrorBanner, Skeleton } from "@/components/ui";
 import { SectionLabel } from "@/components/admin/AdminStats";
 import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
 import { useEsCompu } from "@/lib/use-es-compu";
@@ -43,7 +43,7 @@ function ListaPasos({
 }) {
   const altas = pasos[0]?.count ?? 0;
   if (altas === 0) {
-    return <p className="text-sm text-ink-soft">Ninguna alta en el período.</p>;
+    return <EmptyState compacto title="Ninguna alta en el período." queHacer="Probá con un período más largo, arriba." />;
   }
   return (
     <>

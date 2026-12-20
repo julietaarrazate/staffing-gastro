@@ -225,7 +225,8 @@ function AssistantChatShell({
         <div ref={historyEndRef} />
       </div>
 
-      <div className="asistente-pie-compu sticky bottom-0 mt-3 bg-background pt-1 lg:static lg:mt-0 lg:bg-transparent lg:pt-0">
+      {/* `data-campo-y-enviar`: el campo y su «Enviar», como un formulario (guardián de diseño, regla 5). */}
+      <div data-campo-y-enviar className="asistente-pie-compu sticky bottom-0 mt-3 bg-background pt-1 lg:static lg:mt-0 lg:bg-transparent lg:pt-0">
         <div className="relative">
           <textarea
             ref={textareaRef}
@@ -284,11 +285,15 @@ function AssistantChatShell({
             size="sm"
             className="boton-compu boton-compu-ambar ml-auto"
             disabled={!text.trim() || sinCupo}
+            aria-describedby={sinCupo ? "asistente-cupo" : !text.trim() ? "asistente-motivo" : undefined}
             loading={loading}
             onClick={handleSubmit}
           >
             Enviar
           </Button>
+          <span id="asistente-motivo" className="sr-only">
+            Escribí qué buscás para enviar.
+          </span>
         </div>
         {remainingToday !== null && remainingToday <= AVISO_CUPO_DESDE && (
           <p

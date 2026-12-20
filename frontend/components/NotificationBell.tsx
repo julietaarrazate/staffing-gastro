@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAvisos } from "@/lib/avisos";
 import { BellIcon } from "@/components/icons";
 import { Sheet, Skeleton } from "@/components/ui";
+import EmptyState from "@/components/ui/EmptyState";
 
 function NotificationRowSkeleton() {
   return (
@@ -87,7 +88,7 @@ export default function NotificationBell({ variante = "barra" }: { variante?: "b
         </div>
       )}
       {!loading && !error && notifications.length === 0 && (
-        <p className="px-4 py-6 text-center text-sm text-ink-soft">No tenés notificaciones.</p>
+        <EmptyState compacto className="px-4 py-6" title="No tenés notificaciones." queHacer="Acá te avisamos de tus turnos, postulaciones y mensajes." />
       )}
       {!loading && !error && notifications.length > 0 && (
         <div className="flex flex-col gap-2 px-2">

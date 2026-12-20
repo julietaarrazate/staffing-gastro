@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useId, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api, ApiError, isEmailNotConfirmed } from "@/lib/api";
 import { useRequireAuth } from "@/lib/use-require-auth";
@@ -192,6 +192,7 @@ function NewEventForm() {
   const horario = resolverHorario(startAt, endAt);
   const horarioDe = (r: RoleRow) => (r.propio ? resolverHorario(r.startAt, r.endAt) : null);
   const horariosPropiosBien = roles.every((r) => horarioDe(r)?.valido ?? true);
+  const idMotivo = useId();
   const canSubmit =
     name.trim() !== "" &&
     horario.valido &&
@@ -386,7 +387,9 @@ function NewEventForm() {
         : null;
   // El botón del pie: con chequeo previo, en el formulario vuelve al chequeo
   // y en el chequeo pide la confirmación final.
-  const botonPie = (compu: boolean) =>
+  // `idMotivo`: el texto del motivo de ESE pie (en la compu hay dos pies, uno
+  // escondido), para atar el botón apagado con `aria-describedby`.
+  const botonPie = (compu: boolean, idMotivo: string) =>
     chequeo !== null && !enChequeo ? (
       <Button
         fullWidth={!compu}
@@ -402,6 +405,7 @@ function NewEventForm() {
         size="lg"
         className={compu ? "boton-compu boton-compu-ambar min-w-[220px]" : undefined}
         disabled={!puedePublicar}
+        aria-describedby={!puedePublicar && motivoVisible ? idMotivo : undefined}
         loading={submitting && !confirmando}
         onClick={chequeo !== null ? () => setConfirmando(true) : submit}
       >
@@ -480,9 +484,9 @@ function NewEventForm() {
           {esCompu && (
             <div className="pie-compu">
               <p className="pie-compu-texto">
-                {motivoVisible && <span data-testid="motivo-publicar">{motivoVisible}</span>}
+                {motivoVisible && <span id={`${idMotivo}-chequeo`} data-testid="motivo-publicar">{motivoVisible}</span>}
               </p>
-              {botonPie(true)}
+              {botonPie(true, `${idMotivo}-chequeo`)}
             </div>
           )}
         </div>
@@ -722,9 +726,9 @@ function NewEventForm() {
         {esCompu && (
           <div className="pie-compu">
             <p className="pie-compu-texto">
-              {motivoVisible && <span data-testid="motivo-publicar">{motivoVisible}</span>}
+              {motivoVisible && <span id={`${idMotivo}-form`} data-testid="motivo-publicar">{motivoVisible}</span>}
             </p>
-            {botonPie(true)}
+            {botonPie(true, `${idMotivo}-form`)}
           </div>
         )}
       </div>
@@ -734,11 +738,11 @@ function NewEventForm() {
       {!esCompu && (
         <>
           {motivoVisible && (
-            <p className="mb-2 text-center text-sm text-ink-soft" data-testid="motivo-publicar">
+            <p id={`${idMotivo}-cel`} className="mb-2 text-center text-sm text-ink-soft" data-testid="motivo-publicar">
               {motivoVisible}
             </p>
           )}
-          {botonPie(false)}
+          {botonPie(false, `${idMotivo}-cel`)}
         </>
       )}
       </div>

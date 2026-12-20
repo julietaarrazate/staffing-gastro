@@ -345,8 +345,12 @@ function WorkerOnboarding({ next }: { next: string | null }) {
           )}
 
           <div className="mt-auto flex flex-col gap-2 pt-8">
-            {!location && <p data-testid="falta-para-seguir" className="text-center text-small text-ink-soft">Elegí tu barrio para seguir.</p>}
-            <Button fullWidth disabled={!location} onClick={() => irA("oficio")}>
+            <Button
+              fullWidth
+              disabled={!location}
+              motivoApagado={!location ? <span data-testid="falta-para-seguir">Elegí tu barrio para seguir.</span> : null}
+              onClick={() => irA("oficio")}
+            >
               Continuar
             </Button>
             <button type="button" disabled={skippingAll} onClick={skipAll} className={SALIDA_QUIETA}>
@@ -377,8 +381,12 @@ function WorkerOnboarding({ next }: { next: string | null }) {
           </div>
 
           <div className="mt-auto flex flex-col gap-2 pt-8">
-            {skills.length === 0 && <p data-testid="falta-para-seguir" className="text-center text-small text-ink-soft">Elegí al menos un puesto para seguir.</p>}
-            <Button fullWidth disabled={skills.length === 0} onClick={() => irA("detalles")}>
+            <Button
+              fullWidth
+              disabled={skills.length === 0}
+              motivoApagado={skills.length === 0 ? <span data-testid="falta-para-seguir">Elegí al menos un puesto para seguir.</span> : null}
+              onClick={() => irA("detalles")}
+            >
               Continuar
             </Button>
             <button type="button" onClick={() => volverA("zona")} className={SALIDA_QUIETA}>
@@ -603,8 +611,12 @@ function EmployerOnboarding({ next }: { next: string | null }) {
           {error && <p className="mt-4 text-sm text-danger-text">{error}</p>}
 
           <div className="mt-auto flex flex-col gap-2 pt-8">
-            {!name.trim() && <p data-testid="falta-para-seguir" className="text-center text-small text-ink-soft">Escribí el nombre de tu comercio para seguir.</p>}
-            <Button fullWidth disabled={!name.trim()} onClick={() => irA("ubicacion")}>
+            <Button
+              fullWidth
+              disabled={!name.trim()}
+              motivoApagado={!name.trim() ? <span data-testid="falta-para-seguir">Escribí el nombre de tu comercio para seguir.</span> : null}
+              onClick={() => irA("ubicacion")}
+            >
               Continuar
             </Button>
             <button type="button" disabled={skippingAll} onClick={skipAll} className={SALIDA_QUIETA}>
@@ -657,10 +669,10 @@ function EmployerOnboarding({ next }: { next: string | null }) {
           {error && <p className="mt-4 text-sm text-danger-text">{error}</p>}
 
           <div className="mt-auto flex flex-col gap-2 pt-8">
-            {(latitude === null || longitude === null) && <p data-testid="falta-para-seguir" className="text-center text-small text-ink-soft">Elegí la dirección en el mapa para terminar.</p>}
             <Button
               fullWidth
               disabled={latitude === null || longitude === null}
+              motivoApagado={latitude === null || longitude === null ? <span data-testid="falta-para-seguir">Elegí la dirección en el mapa para terminar.</span> : null}
               loading={saving}
               onClick={finish}
             >
