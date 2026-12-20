@@ -85,7 +85,10 @@ describe("finConDiaResuelto", () => {
   it("tipear la hora en la compu («2» y después «3» de 23) no deja el fin corrido", () => {
     const tras2 = finConDiaResuelto("2026-12-19T21:00", "2026-12-19T02:00");
     expect(tras2).toBe("2026-12-20T02:00");
-    expect(finConDiaResuelto("2026-12-19T21:00", `${tras2.slice(0, 11)}23:00`)).toBe("2026-12-19T23:00");
+    expect(finConDiaResuelto("2026-12-19T21:00", `${tras2.slice(0, 11)}23:00`, tras2)).toBe("2026-12-19T23:00");
+  });
+  it("un fin elegido a propósito al día siguiente con hora posterior (24 h) se respeta al editar el fin", () => {
+    expect(finConDiaResuelto("2026-12-19T20:00", "2026-12-20T20:00", "2026-12-19T20:30")).toBe("2026-12-20T20:00");
   });
   it("si el inicio pasa a la madrugada, el fin corrido vuelve al mismo día", () => {
     expect(finConDiaResuelto("2026-12-19T01:00", "2026-12-20T02:00")).toBe("2026-12-19T02:00");

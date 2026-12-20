@@ -36,7 +36,7 @@ import {
   localInputToArgentinaISO,
 } from "@/lib/datetime";
 import { useEsCompu } from "@/lib/use-es-compu";
-import { diasParaDuplicar, finConDiaResuelto, resolverHorario } from "@/lib/turno-horario";
+import { diasParaDuplicar, finConDiaResuelto, resolverHorario, terminaAlDiaSiguiente } from "@/lib/turno-horario";
 import { MENSAJE_SIN_DICTADO, mensajeDeErrorDeDictado, useVoiceDictation } from "@/lib/use-voice-dictation";
 import { AI_SHIFT_DRAFT_STORAGE_KEY } from "@/lib/use-ai-assistant";
 import LocationPicker, { LocationSelection } from "@/components/LocationPicker";
@@ -1161,7 +1161,7 @@ function NewShiftWizard() {
                       value={endAt}
                       onChange={(e) => {
                         tocar("endAt");
-                        setEndAt(finConDiaResuelto(startAt, e.target.value));
+                        setEndAt((fin) => finConDiaResuelto(startAt, e.target.value, fin));
                       }}
                       aria-invalid={horario.errorFin ? true : undefined}
                       aria-describedby={horario.errorFin ? "error-fin" : undefined}
@@ -1172,7 +1172,7 @@ function NewShiftWizard() {
                         {horario.errorFin}
                       </p>
                     ) : (
-                      <ShiftDayHint value={horario.fin} alDiaSiguiente={horario.alDiaSiguiente} />
+                      <ShiftDayHint value={horario.fin} alDiaSiguiente={horario.alDiaSiguiente || terminaAlDiaSiguiente(startAt, horario.fin)} />
                     )}
                   </label>
                 </div>

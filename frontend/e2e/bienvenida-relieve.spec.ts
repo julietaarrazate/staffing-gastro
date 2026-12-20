@@ -38,8 +38,8 @@ for (const theme of ["light", "dark"] as const) {
     const cielo = page.locator(".app-cielo").first();
     const oido = cielo.getByRole("img", { name: "Oído" });
     await expect(oido).toBeVisible();
-    // Tomate en la versión clara, blanco en la oscura (la silueta toma el color de fondo).
-    await expect(oido).toHaveCSS("background-color", theme === "light" ? "rgb(184, 50, 28)" : "rgb(255, 255, 255)");
+    // Tomate en los dos temas (pedido de Julieta, 2026-12-20: en oscuro también).
+    await expect(oido).toHaveCSS("background-color", "rgb(184, 50, 28)");
     await expect(cielo.locator("svg")).toHaveCount(0);
     const pasos = page.getByRole("list", { name: "Paso 1 de 2: Tu comercio" });
     await expect(pasos.locator('[aria-current="step"]')).toHaveText("Tu comercio");
