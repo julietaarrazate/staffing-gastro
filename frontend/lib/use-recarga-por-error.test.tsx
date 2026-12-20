@@ -95,11 +95,12 @@ describe("useRecargaPorError", () => {
     expect(result.current).toBe(true);
   });
 
-  it("error de carga sin saber la versión (red colgada o sin conexión): igual recarga y lo reporta", async () => {
+  it("error de carga sin saber la versión (null: tope vencido o sin conexión): igual recarga y lo reporta", async () => {
     version.remota = null;
     await correr(ERROR_DE_CARGA);
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
     expect(sentry.captureException).toHaveBeenCalledWith(ERROR_DE_CARGA);
+    // Arranca Sentry antes de reportar, por si el arranque diferido no corrió.
+    expect(sentry.startSentry).toHaveBeenCalledWith("https://clave@o1.ingest.sentry.io/1");
   });
 });
-

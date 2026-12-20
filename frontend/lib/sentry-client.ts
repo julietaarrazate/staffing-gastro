@@ -17,7 +17,6 @@ let iniciado = false;
  * perdía en silencio (y la recarga lo volvía definitivo). */
 export function startSentry(dsn: string) {
   if (iniciado) return;
-  iniciado = true;
   init({
     dsn,
     environment: process.env.NODE_ENV,
@@ -31,4 +30,5 @@ export function startSentry(dsn: string) {
     // v11: `sendDefaultPii` ya no existe; ver lib/sentry.ts.
     dataCollection: SENTRY_DATA_COLLECTION,
   });
+  iniciado = true;
 }
