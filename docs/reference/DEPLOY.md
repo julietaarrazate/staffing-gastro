@@ -158,6 +158,14 @@ Etapas y resultados en
   tiene que quedar en "Respect Existing Headers": si no, Cloudflare reescribe
   el `max-age` de lo que sale de la caché (con 4 h, el celular guardaba la
   página del turno 4 h).
+- **Caché de las pantallas en el navegador** (`frontend/cloudflare/paginas-al-dia.mjs`,
+  2026-12-21): el HTML y los datos de navegación (RSC) salen con
+  `Cache-Control: private, no-cache`. OpenNext los manda con
+  `s-maxage=31536000, stale-while-revalidate=2592000`, y con eso el navegador
+  mostraba hasta 30 días una pantalla guardada de una versión anterior, que
+  tras publicar se rompía con «Algo salió mal». Los archivos de `/_next/static`
+  siguen con un año (`scripts/cf-headers.mjs`). Comprobación después de
+  publicar: `curl -sI https://www.oido.com.ar/login | grep -i cache-control`.
 - **Rutas estáticas:** 33 de 39 se prerenderizan y salen con
   `enableCacheInterception` sin cargar Next. Smart Placement se descartó:
   mueve todo el Worker cerca de Render, y las páginas estáticas, que hoy

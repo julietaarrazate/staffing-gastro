@@ -1,6 +1,6 @@
 "use client";
 
-import { useRecargaPorError } from "@/lib/use-recarga-por-error";
+import { recargarPagina, useRecargaPorError } from "@/lib/use-recarga-por-error";
 
 /**
  * Último recurso: errores del layout raíz (`app/layout.tsx`), donde `error.tsx`
@@ -9,8 +9,8 @@ import { useRecargaPorError } from "@/lib/use-recarga-por-error";
  * línea con colores que se leen en claro y en oscuro (`color-scheme`). Recarga
  * y reporta a Sentry igual que `error.tsx` (`lib/use-recarga-por-error.ts`).
  */
-export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
-  const recargarAlProbar = useRecargaPorError(error);
+export default function GlobalError({ error }: { error: Error & { digest?: string }; reset: () => void }) {
+  useRecargaPorError(error);
 
   return (
     <html lang="es-AR">
@@ -33,7 +33,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
           </p>
           <button
             type="button"
-            onClick={recargarAlProbar ? () => window.location.reload() : reset}
+            onClick={recargarPagina}
             style={{
               marginTop: 8,
               minHeight: 48,

@@ -43,18 +43,16 @@ afterEach(() => {
 describe("useRecargaPorError", () => {
   it("versión vieja (la servida es otra): recarga y NO lo manda a Sentry", async () => {
     version.remota = "v2";
-    const { result } = await correr(ERROR_DE_DIBUJO);
+    await correr(ERROR_DE_DIBUJO);
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
     expect(sentry.captureException).not.toHaveBeenCalled();
-    expect(result.current).toBe(true);
   });
 
   it("versión actual: lo manda a Sentry y no recarga", async () => {
     version.remota = "v1";
-    const { result } = await correr(ERROR_DE_DIBUJO);
+    await correr(ERROR_DE_DIBUJO);
     await waitFor(() => expect(sentry.captureException).toHaveBeenCalledWith(ERROR_DE_DIBUJO));
     expect(reload).not.toHaveBeenCalled();
-    expect(result.current).toBe(false);
   });
 
   it("error de carga en la versión actual: lo manda a Sentry (esperando que salga) y recarga", async () => {
@@ -89,10 +87,9 @@ describe("useRecargaPorError", () => {
 
   it("error de carga con versión vieja: recarga y NO lo manda a Sentry", async () => {
     version.remota = "v2";
-    const { result } = await correr(ERROR_DE_CARGA);
+    await correr(ERROR_DE_CARGA);
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
     expect(sentry.captureException).not.toHaveBeenCalled();
-    expect(result.current).toBe(true);
   });
 
   it("error de carga sin saber la versión (null: tope vencido o sin conexión): igual recarga y lo reporta", async () => {

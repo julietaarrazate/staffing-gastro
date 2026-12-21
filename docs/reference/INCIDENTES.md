@@ -40,7 +40,14 @@ o `module factory is not available`, todos juntos en pocos minutos. Antes de bus
    recargar; si igual llegan, es porque no pudo recargar (ya lo había hecho hace menos de 30 s y
    seguía vieja: mirá si algo sirve código viejo, como una caché).
 3. **Si el `release` es el commit en producción**, es un bug de esa versión: se investiga como
-   cualquier otro. Sin `release` (eventos anteriores al 2026-12-20) no se puede saber desde
+   cualquier otro. Antes, una comprobación de un minuto: pedí el archivo del primer renglón de la
+   traza (`curl -sI https://www.oido.com.ar/_next/static/chunks/<archivo>.js`). Si da 404, ese
+   archivo no es del build publicado: el navegador mostró una pantalla guardada de una versión
+   anterior. Pasó el 2026-12-20 (`historial/2026-12-21-pantallas-sin-copia-vieja.md`) y desde
+   entonces las pantallas salen con `Cache-Control: private, no-cache`
+   (`frontend/cloudflare/paginas-al-dia.mjs`); si vuelve a pasar, mirá esa cabecera en
+   producción (`curl -sI https://www.oido.com.ar/login | grep -i cache-control`): no tiene que
+   decir `stale-while-revalidate`. Sin `release` (eventos anteriores al 2026-12-20) no se puede saber desde
    Sentry; las migas («breadcrumbs») ayudan: una carga de página pocos segundos antes y pedidos
    a `/version.json` sin recarga indican que la versión era la actual.
 
