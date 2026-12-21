@@ -6,7 +6,7 @@ import { blockExternalHosts, injectSession, setTheme, skipSplash } from "./mocks
  * ADR-0037). Lo que se fija acá es lo que tiene que valer siempre: qué es y
  * para quién arriba de todo, que los botones lleven al alta correcta, que
  * los títulos no terminen en punto, que la comanda se imprima sola, que en
- * el plano se pueda elegir a quien viene, que la landing no muestre ni
+ * los dos lados la fila de tarjetas pase y se dé vuelta, que la landing no muestre ni
  * pida planes, que las preguntas frecuentes vayan también en datos
  * estructurados, que no haya scroll horizontal a 390px, que con "reducir
  * movimiento" esté todo a la vista y que sin JavaScript se pueda leer.
@@ -107,7 +107,7 @@ test("ningún título termina en punto", async ({ page }) => {
   await expect(page.locator('[data-landing] a[href^="/workers/"], [data-landing] a[href^="/companies/"]')).toHaveCount(0);
 });
 
-test("el encabezado: «Ingresar» y «Crear cuenta», sin repetir los botones del inicio; sobre el tomate, «Crear cuenta» en blanco", async ({ page }) => {
+test("el encabezado: «Ingresar» y «Crear cuenta», sin repetir los botones del inicio; sobre el tomate del pie, «Crear cuenta» en blanco", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await sinSesion(page);
   await page.goto("/");
@@ -119,15 +119,10 @@ test("el encabezado: «Ingresar» y «Crear cuenta», sin repetir los botones de
   await expect(crear).toHaveAttribute("href", "/register");
   await expect(crear).toHaveCSS("background-color", "rgb(184, 50, 28)");
   await expect(header.getByRole("link", { name: /Necesito personal|Quiero trabajar/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "Quiero trabajar" }).click();
-  await page.locator("#trabajar").scrollIntoViewIfNeeded();
-  await page.evaluate(() => window.scrollTo(0, document.querySelector("#trabajar")!.getBoundingClientRect().top + window.scrollY));
-  // Sobre la franja tomate «Crear cuenta» pasa a blanco para no perderse.
+  // Sobre el pie tomate «Crear cuenta» pasa a blanco para no perderse (pantalla baja: el pie llega hasta arriba).
+  await page.setViewportSize({ width: 1280, height: 400 });
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect(crear).toHaveCSS("background-color", "rgb(255, 255, 255)");
-  await expect(page.locator("#trabajar").getByRole("link", { name: "Quiero trabajar" })).toHaveAttribute(
-    "href",
-    "/register?rol=trabajador"
-  );
 });
 
 test("en la compu el menú entra por el costado: las páginas adentro, la página atrás y el velo lo cierra", async ({ page }) => {
@@ -224,40 +219,47 @@ test("en el celular la comanda va aparte, con su título, y se imprime al llegar
   await expect(aparte.locator(".pase-sello")).toHaveCSS("opacity", "1", { timeout: 15_000 });
 });
 
-test("el plano: se postulan cuatro, elegís a quien quieras y viene para tu bar", async ({ page }) => {
+test("los dos lados: la fila de tarjetas pasa con el scroll y se abre alrededor de la frase, sin pisarla", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await sinSesion(page);
-  await page.goto("/#como");
-  const como = page.locator("#como");
-  await expect(como.getByRole("heading", { level: 2 })).toHaveText("Alguien libre,a pocas cuadras");
-  const postulados = como.locator(".pase-postulados");
-  // Las personas son de ejemplo y la lista lo dice.
-  await expect(postulados).toContainText("Ejemplo");
-  await expect(postulados.getByRole("button")).toHaveCount(4);
-  await postulados.getByRole("button", { name: "Elegir a Diego R." }).click();
-  await expect(como.getByRole("status")).toHaveText("Diego dijo «¡Oído!» y viene para tu bar.");
-  const elegido = postulados.getByRole("button", { name: "Elegiste a Diego R." });
-  await expect(elegido).toHaveAttribute("aria-pressed", "true");
-  await expect(elegido).toHaveText("Elegido");
-  await expect(postulados).toContainText(/En camino · a \d cuadras?/);
-  await expect(como.getByRole("img", { name: "Plano del barrio: Diego confirmó y viene caminando a tu bar" })).toBeVisible();
-  // El camino al alta está siempre a la vista, con el mismo botón del inicio.
-  await expect(como.getByRole("link", { name: "Necesito personal" })).toHaveAttribute("href", "/register?rol=comercio");
-  // Sin reloj ni minutos: en la landing se leen como una promesa.
-  await expect(como).not.toContainText(/\d min|\d{2}:\d{2}/);
-  // Otra persona: «Elegida», en femenino.
-  await postulados.getByRole("button", { name: "Elegir a Abril A." }).click();
-  await expect(postulados.getByRole("button", { name: "Elegiste a Abril A." })).toHaveText("Elegida");
-  await expect(postulados.getByRole("button", { name: "Elegir a Diego R." })).toHaveText("Elegir");
-  // Tocar de nuevo a quien está elegida la suelta.
-  await postulados.getByRole("button", { name: "Elegiste a Abril A." }).click();
-  await expect(como.getByRole("status")).toHaveText("Se postularon 4. Elegí a quien quieras.");
-  // En el plano, tu local es cuadrado y las personas, redondas: el mismo par de íconos de los dos lados.
-  await expect(como.locator('.pase-plano [data-marca="local"]')).toHaveCount(1);
-  await expect(como.locator('.pase-plano [data-marca="persona"]')).toHaveCount(4);
+  await page.goto("/");
+  const lados = page.locator("[data-pase-lados]");
+  await expect(lados.locator(".pase-pasada")).toHaveAttribute("data-listo", "");
+  // Es la única sección que queda fija, y dura lo que tarda en pasar la fila.
+  await expect(lados.locator(".pase-pasada-fijo")).toHaveCSS("position", "sticky");
+  await expect(lados.locator(".pase-lugar")).toHaveCount(10);
+  const irA = (parte: number) =>
+    page.evaluate((f) => {
+      const p = document.querySelector<HTMLElement>(".pase-pasada")!;
+      window.scrollTo(0, p.getBoundingClientRect().top + window.scrollY + (p.offsetHeight - window.innerHeight) * f);
+    }, parte);
+  const medir = () =>
+    page.evaluate(() => {
+      const c = document.querySelector(".pase-pasada-centro")!.getBoundingClientRect();
+      const cajas = [...document.querySelectorAll(".pase-cuerpo")].map((el) => el.getBoundingClientRect()).filter((r) => r.right > 0 && r.left < window.innerWidth);
+      return {
+        x: document.querySelector(".pase-pasada-fila")!.getBoundingClientRect().left,
+        frase: Math.round(c.top),
+        arriba: cajas.filter((r) => r.bottom <= c.top).length,
+        abajo: cajas.filter((r) => r.top >= c.bottom).length,
+        pisan: cajas.filter((r) => !(r.right < c.left || r.left > c.right || r.bottom < c.top || r.top > c.bottom)).length,
+      };
+    });
+  // A mitad del recorrido hay tarjetas arriba y abajo de la frase, y ninguna encima.
+  await irA(0.5);
+  await expect.poll(async () => (await medir()).arriba).toBeGreaterThanOrEqual(1);
+  const medio = await medir();
+  expect(medio.abajo).toBeGreaterThanOrEqual(1);
+  expect(medio.pisan).toBe(0);
+  // Más abajo la fila siguió de largo hacia la izquierda y la frase no se movió.
+  await irA(0.9);
+  await expect.poll(async () => (await medir()).x).toBeLessThan(medio.x - 200);
+  const despues = await medir();
+  expect(despues.pisan).toBe(0);
+  expect(despues.frase).toBe(medio.frase);
 });
 
-test("los dos lados: la pastilla cambia entre «Necesito personal» y «Quiero trabajar», con otro fondo y otro plano", async ({ page }) => {
+test("los dos lados: la pastilla cambia la frase y da vuelta las tarjetas, de quienes se postulan a los turnos publicados", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await sinSesion(page);
   await page.goto("/");
@@ -265,51 +267,44 @@ test("los dos lados: la pastilla cambia entre «Necesito personal» y «Quiero t
   const pastilla = lados.locator("[data-pase-pastilla]");
   const local = pastilla.getByRole("button", { name: "Necesito personal" });
   const trabajo = pastilla.getByRole("button", { name: "Quiero trabajar" });
+  const como = page.locator("#como");
+  const trabajar = page.locator("#trabajar");
   await pastilla.scrollIntoViewIfNeeded();
-  // Arranca del lado del local, sobre el papel.
+  // Arranca del lado del local, sobre el negro de la página.
   await expect(local).toHaveAttribute("aria-pressed", "true");
   await expect(trabajo).toHaveAttribute("aria-pressed", "false");
-  await expect(lados).toHaveCSS("background-color", "rgb(232, 229, 233)");
-  await expect(page.locator("#como")).toBeVisible();
-  await expect(page.locator("#trabajar")).toBeHidden();
-  // Del otro lado: el tomate, el plano con los tres locales y vos, y los turnos.
+  await expect(lados).toHaveCSS("background-color", "rgb(10, 10, 10)");
+  await expect(como).toBeVisible();
+  await expect(trabajar).toBeHidden();
+  await expect(como.getByRole("heading", { level: 2 })).toHaveText("Alguien libre, a pocas cuadras");
+  // Lo que muestran las tarjetas está escrito como lista, para el lector de pantalla.
+  await expect(como.getByRole("listitem")).toHaveCount(5);
+  await expect(como.getByRole("listitem").first()).toHaveText("Lucía M., moza, a 4 cuadras, 4,9 en 23 turnos");
+  await expect(lados.locator(".pase-lugar").nth(2).locator(".pase-cara-local")).toContainText("Lucía M.");
+  // El camino al alta, con el mismo botón del inicio, y el aviso de que son ejemplos.
+  await expect(lados.getByRole("link", { name: "Necesito personal" })).toHaveAttribute("href", "/register?rol=comercio");
+  await expect(lados).toContainText("Las personas, los locales y los pagos de las tarjetas son de ejemplo.");
+  // Del otro lado: otra frase, los turnos publicados y el otro botón.
   await trabajo.click();
   await expect(trabajo).toHaveAttribute("aria-pressed", "true");
   await expect(local).toHaveAttribute("aria-pressed", "false");
-  await expect(lados).toHaveCSS("background-color", "rgb(214, 59, 34)");
-  const trabajar = page.locator("#trabajar");
+  await expect(lados).toHaveAttribute("data-pase-lados", "trabajo");
   await expect(trabajar).toBeVisible();
-  await expect(page.locator("#como")).toBeHidden();
-  await expect(trabajar.getByRole("heading", { level: 2 })).toHaveText("Turnos cerca tuyo,cuando quieras");
-  await expect(trabajar.locator('.pase-plano [data-marca="local"]')).toHaveCount(3);
-  await expect(trabajar.getByRole("link", { name: "Quiero trabajar" })).toHaveAttribute("href", "/register?rol=trabajador");
-  // Te postulás, el local te elige y vas caminando.
-  await trabajar.getByRole("button", { name: "Postularme al turno de Mozo/a en El Remanso" }).click();
-  await expect(trabajar.getByRole("status")).toHaveText("El Remanso te eligió: dijiste «¡Oído!» y vas para allá.");
-  await expect(trabajar.getByRole("button", { name: "Te eligieron en El Remanso" })).toHaveText("Te eligieron");
-  await expect(trabajar.getByRole("img", { name: "Plano del barrio: te eligieron en El Remanso y vas caminando" })).toBeVisible();
-  await expect(trabajar).not.toContainText(/\d min|\d{2}:\d{2}/);
+  await expect(como).toBeHidden();
+  await expect(trabajar.getByRole("heading", { level: 2 })).toHaveText("Turnos cerca tuyo, cuando quieras");
+  await expect(trabajar.getByRole("listitem")).toHaveCount(10);
+  await expect(trabajar.getByRole("listitem").first()).toHaveText("Bartender en Bar La Vasca. Hoy, de 21 a 2 h, $70.000, a 4 cuadras");
+  await expect(lados.locator(".pase-lugar").first().locator(".pase-cara-trabajo")).toContainText("$70.000");
+  await expect(lados.getByRole("link", { name: "Quiero trabajar" })).toHaveAttribute("href", "/register?rol=trabajador");
+  await expect(lados.getByRole("link", { name: "Necesito personal" })).toHaveCount(0);
+  // Sin reloj ni minutos: en la landing se leen como una promesa.
+  await expect(lados).not.toContainText(/\d min|\d{2}:\d{2}/);
+  // Sin cinta de puestos en ningún ancho (2026-12-21).
+  await expect(page.locator(".pase-cinta")).toHaveCount(0);
   // Y de vuelta.
   await local.click();
-  await expect(page.locator("#como")).toBeVisible();
+  await expect(como).toBeVisible();
   await expect(trabajar).toBeHidden();
-});
-
-test("los dos lados: el bloque mide lo que mide el lado que se ve, sin hueco antes de las preguntas", async ({ page }) => {
-  await sinSesion(page);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
-  const hueco = (lado: string) =>
-    page.evaluate((id) => {
-      const s = document.querySelector<HTMLElement>(id)!;
-      const preguntas = document.querySelector<HTMLElement>("#preguntas")!;
-      return Math.round(preguntas.getBoundingClientRect().top - s.getBoundingClientRect().bottom);
-    }, lado);
-  await expect.poll(() => hueco("#como")).toBeLessThanOrEqual(1);
-  await page.locator("[data-pase-pastilla]").getByRole("button", { name: "Quiero trabajar" }).click();
-  await expect.poll(() => hueco("#trabajar")).toBeLessThanOrEqual(1);
-  // Sin cinta de puestos en ningún ancho (2026-12-21): en el celular ya no estaba.
-  await expect(page.locator(".pase-cinta")).toHaveCount(0);
 });
 
 test("/#trabajar abre el lado de quien trabaja", async ({ page }) => {
@@ -484,10 +479,10 @@ test("con el tema oscuro elegido, la landing mantiene su paleta propia", async (
   await sinSesion(page);
   await page.goto("/");
   // La app sí se oscurece (data-theme="dark" en <html>); la landing fija la
-  // suya: negro en el inicio y secciones claras en el medio (ADR-0037).
+  // suya: negro en el inicio y en los dos lados, y el papel en las preguntas (ADR-0037).
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(10, 10, 10)");
-  await expect(page.locator("#como")).toHaveCSS("background-color", "rgb(232, 229, 233)");
+  await expect(page.locator("[data-pase-lados]")).toHaveCSS("background-color", "rgb(10, 10, 10)");
   await expect(page.locator("#preguntas")).toHaveCSS("background-color", "rgb(240, 237, 237)");
   // Las piezas que comparte con la app (los pasos para instalar) se leen
   // sobre la sección clara: su texto no pasa a claro con el tema.
@@ -604,13 +599,15 @@ test.describe("con reducir movimiento", () => {
     await aparte.locator(".pase-comandera").scrollIntoViewIfNeeded();
     await expect(aparte.locator(".pase-sello")).toHaveCSS("opacity", "1");
     await expect(aparte.locator(".pase-comanda-tope")).toHaveText("Comanda · Tu bar");
-    // El plano, con Lucía ya en camino y quieta.
-    const como = page.locator("#como");
-    await como.locator(".pase-plano").scrollIntoViewIfNeeded();
-    await expect(como.getByRole("status")).toHaveText("Lucía dijo «¡Oído!» y viene para tu bar.");
-    await expect(como.locator(".pase-postulados")).toContainText("En camino · a 2 cuadras");
+    // Los dos lados: la frase y, debajo, las tarjetas quietas en grilla. Nada pasa ni queda fijo.
+    const lados = page.locator("[data-pase-lados]");
+    await lados.locator("[data-pase-pastilla]").scrollIntoViewIfNeeded();
+    await expect(lados.locator(".pase-pasada-fijo")).toHaveCSS("position", "static");
+    await expect(lados.locator(".pase-pasada-fila")).toHaveCSS("transform", "none");
+    await expect(lados.locator(".pase-lugar")).toHaveCount(10);
+    await expect(lados.locator(".pase-lugar").first()).toBeVisible();
     // Sin reloj ni minutos: en la landing se leen como una promesa.
-    await expect(como).not.toContainText(/\d min|\d{2}:\d{2}/);
+    await expect(lados).not.toContainText(/\d min|\d{2}:\d{2}/);
     // La palabra del título no cambia.
     await page.waitForTimeout(600);
     await expect(page.locator("#inicio h1")).toContainText("mozo");
@@ -620,7 +617,7 @@ test.describe("con reducir movimiento", () => {
     // Ninguna sección queda fijada (el único `sticky` es el encabezado).
     const sticky = await page.evaluate(
       () =>
-        Array.from(document.querySelectorAll("[data-landing] section *")).filter(
+        Array.from(document.querySelectorAll("[data-landing] :is(section, [data-pase-lados]) *")).filter(
           (el) => getComputedStyle(el).position === "sticky"
         ).length
     );
@@ -641,26 +638,18 @@ test("la historia de un turno sigue en /historia, fuera de los buscadores", asyn
   expect(errores).toEqual([]);
 });
 
-test("a 320 px, los turnos de «Para trabajar» quedan dentro de su panel y el pago no pisa al puesto", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 900 });
+test("a 320 px, la frase y la pastilla de los dos lados entran en la pantalla", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
   await sinSesion(page);
   await page.goto("/");
-  const panel = page.locator("#trabajar");
-  await panel.scrollIntoViewIfNeeded();
-  const caja = (await panel.boundingBox())!;
-  const turnos = page.locator("#trabajar [data-turno]");
-  await expect(turnos).toHaveCount(3);
-  for (let i = 0; i < 3; i++) {
-    const t = (await turnos.nth(i).boundingBox())!;
-    expect(t.x).toBeGreaterThanOrEqual(caja.x);
-    expect(t.x + t.width).toBeLessThanOrEqual(caja.x + caja.width);
-    const puesto = (await turnos.nth(i).locator("p span").first().boundingBox())!;
-    const pago = (await turnos.nth(i).locator("[data-pago]").boundingBox())!;
-    // En el celular cada turno es una ficha angosta: el pago va debajo del puesto, sin pisarlo ni salirse.
-    expect(pago.y).toBeGreaterThanOrEqual(puesto.y + puesto.height - 1);
-    expect(pago.x).toBeGreaterThanOrEqual(t.x);
-    expect(pago.x + pago.width).toBeLessThanOrEqual(t.x + t.width);
+  const pastilla = page.locator("[data-pase-pastilla]");
+  await pastilla.scrollIntoViewIfNeeded();
+  for (const pieza of [pastilla, page.locator("#como h2"), page.locator("#como p")]) {
+    const caja = (await pieza.boundingBox())!;
+    expect(caja.x).toBeGreaterThanOrEqual(0);
+    expect(caja.x + caja.width).toBeLessThanOrEqual(320);
   }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
 test.describe("sin JavaScript", () => {
@@ -676,6 +665,9 @@ test.describe("sin JavaScript", () => {
     await expect(page.locator("#como")).toBeVisible();
     await expect(page.locator("#trabajar")).toBeVisible();
     await expect(page.locator("[data-pase-pastilla]")).toBeHidden();
+    // Sin tarjetas, los ejemplos se leen como lista.
+    await expect(page.locator("#trabajar li")).toHaveCount(10);
+    await expect(page.locator("#trabajar li").first()).toBeVisible();
     // Las preguntas se abren igual (details/summary) y nada espera su entrada.
     await expect(page.locator("#preguntas summary")).toHaveCount(5);
     await page.getByText("¿Cuánto cuesta?").click();

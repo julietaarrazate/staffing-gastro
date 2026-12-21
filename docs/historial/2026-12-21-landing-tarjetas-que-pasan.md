@@ -1,0 +1,70 @@
+# Landing «Pase»: los dos lados pasan a ser una frase con tarjetas que cruzan al bajar (sin PR todavía)
+
+**Pedido:** Abril (2026-12-21). Después de ver dos propuestas nuevas fuera
+del repo, eligió dejar la landing como está y cambiar una sola cosa: el
+efecto de la portada de antiwebslop.com (una frase quieta en el centro y
+tarjetas que pasan y la rodean) en lugar de «la parte del mapa que cambia»,
+y que ese efecto sea el cambio entre local y trabajador, «así no tenemos
+repetido dos segmentos». Va en la rama `claude/gallant-hopper-4xkenx`,
+**sin PR**, para verlo en la vista previa y decidir si pasa a producción.
+
+**Qué cambió:**
+
+- **Los dos lados** (`pase/DosLados.tsx`) ya no muestran los planos del
+  barrio. Sobre negro queda una frase por lado («Alguien libre, a pocas
+  cuadras» / «Turnos cerca tuyo, cuando quieras», los títulos de antes, con
+  un renglón gris debajo) y la pastilla «Necesito personal | Quiero
+  trabajar», ahora blanca sobre negro.
+- **La fila de tarjetas** (`pase/Pasada.tsx`, nuevo): diez tarjetas
+  cuadradas en una sola fila que cruza de derecha a izquierda con el
+  scroll. Al acercarse al centro, una sube y la siguiente baja, y crecen:
+  la fila se abre alrededor de la frase y se vuelve a cerrar. La forma se
+  midió en antiwebslop.com (sube o baja con cos² de la distancia al centro)
+  y se ajustó: mientras la tarjeta pasa por el ancho de la frase queda
+  arriba o abajo del todo, y crece lo que entra en la pantalla (hasta
+  1,36), porque el bloque del centro de Oído es más alto.
+- **Cada tarjeta tiene dos caras** y la pastilla las da vuelta: del lado
+  del local, el pedido en tiza, la comanda, las cuatro personas de ejemplo,
+  «Identidad verificada», el pin «A 3 cuadras», «4,9 en 23 turnos» y el
+  sello «¡Oído!»; del lado de quien trabaja, diez turnos publicados con
+  puesto, local, horario, pago y cuadras.
+- **Es la única sección que queda fija al bajar** (tres pantallas de
+  recorrido; 2,6 en el celular). Antes la landing no fijaba nada. Con
+  «reducir movimiento» no se fija: la frase y, debajo, las tarjetas quietas
+  en grilla. Sin JavaScript, los dos lados van uno debajo del otro con sus
+  ejemplos escritos como lista (la misma lista que lee el lector de
+  pantalla cuando hay tarjetas).
+- **Debajo, el botón de alta del lado elegido** y el aviso «Las personas,
+  los locales y los pagos de las tarjetas son de ejemplo», que reemplaza al
+  rótulo «Ejemplo» de las listas.
+- **Se fueron** `pase/Camino.tsx`, `pase/Turnos.tsx` y `pase/Plano.tsx`
+  (quedan en el historial de git), y de `globals.css` el sello del plano
+  (`.pase-oido`) y el aro que late (`.pase-late`). `TURNOS` de
+  `pase/datos.ts` pasó de tres a diez.
+- `e2e/landing.spec.ts` al día: las pruebas del plano pasaron a ser «la
+  fila pasa con el scroll y se abre alrededor de la frase, sin pisarla» y
+  «la pastilla cambia la frase y da vuelta las tarjetas»; la de «reducir
+  movimiento» ahora mira también que esta sección no quede fija.
+
+**Contraste (lo pidió Abril en el mismo mensaje):** se midieron todos los
+textos de la landing renderizada, a 1440 y a 390 px. Sobre negro, todos dan
+7:1 o más; en el resto, 4,5:1 o más. El hallazgo del puntaje («57 % del
+texto sobre oscuro por debajo de 7:1») venía sobre todo del lado tomate de
+quien trabaja, que ya no está. Lo único que sigue en el límite es el texto
+negro del pie sobre el tomate (4,51:1): no sube sin cambiar el color del
+pie, y eso es identidad, así que **no se tocó**.
+
+**Queda abierto:**
+
+- **Para confirmar con Julieta antes de producción:** que una sección
+  quede fija al scroll (la landing tenía la regla de no fijar nada, con una
+  prueba) y que se va el plano animado. Siguen abiertas las dos de la
+  entrada anterior (precios sin sección y la voz en precios y ausencias).
+- **Textos y ejemplos provisorios:** el renglón gris del lado del local
+  («Se postulan, elegís a quien quieras y viene para tu bar.») es nuevo, y
+  siete de los diez turnos son inventados para llenar la fila (los tres
+  primeros son los de siempre). Abril los ajusta después.
+- El pie tomate con texto negro a 4,51:1: decidir si se cambia.
+- Volver a medir el Slop Score cuando se renueve el cupo semanal.
+- Antes de abrir el PR: la E2E completa en la sesión y la revisión de otro
+  agente.
