@@ -6,6 +6,7 @@ import Comandera from "./Comandera";
 import Isotipo from "./Isotipo";
 import PuestoQueCambia from "./PuestoQueCambia";
 import { PUESTOS } from "./datos";
+import Problema from "./Problema";
 import { useEnVista } from "./useEnVista";
 
 /** Cuánto tarda la apertura en destapar la página: recién ahí empieza a escribirse el pedido. */
@@ -80,6 +81,7 @@ export default function Inicio() {
           </figure>
         </div>
       </section>
+      <Problema />
       <ComandaAparte />
     </>
   );

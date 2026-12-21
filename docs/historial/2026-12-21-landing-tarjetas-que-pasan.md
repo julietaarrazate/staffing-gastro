@@ -60,6 +60,20 @@ repetido dos segmentos». Va en la rama `claude/gallant-hopper-4xkenx`,
   «la pastilla cambia la frase y da vuelta las tarjetas»; la de «reducir
   movimiento» ahora mira también que esta sección no quede fija.
 
+**El problema antes de la solución** (`pase/Problema.tsx`, nuevo; pedido
+de Abril el mismo día, por una recomendación de quien hizo Anti Web Slop:
+«antes de contar la solución, contar el dolor»). Entre el inicio y los dos
+lados, sobre el mismo negro, un párrafo grande sin tarjetas ni íconos: «Son
+las seis de la tarde y se cayó el mozo de la noche. Llamás a los de
+siempre, escribís en tres grupos y nadie contesta. A cuatro cuadras hay
+alguien libre que no se enteró.» Se enciende palabra por palabra mientras
+se baja y no queda fijo; sin encender, las palabras van en blanco al 50 %
+(5,3:1), así que se leen igual. Sin JavaScript y con «reducir movimiento»
+está encendido entero. Abril eligió ese texto entre tres; pasó `check_copy`
+sin hallazgos. Referencias de la biblioteca: la frase que se enciende de
+Real Food y el párrafo blanco y gris de Linear. En el celular va antes de
+la comanda aparte.
+
 **Contraste (lo pidió Abril en el mismo mensaje):** se midieron todos los
 textos de la landing renderizada, a 1440 y a 390 px. Sobre negro, todos dan
 7:1 o más; en el resto, 4,5:1 o más. El hallazgo del puntaje («57 % del

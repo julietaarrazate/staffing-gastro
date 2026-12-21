@@ -9516,6 +9516,34 @@ html:has([data-palette="pase"]) body {
     scale 0.5s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* El problema (`Problema`, 2026-12-21): un párrafo grande que se enciende
+   palabra por palabra al bajar. Sin encender, blanco al 50 % (5,3:1 sobre el
+   negro): se lee igual. La última oración va aparte: es la que da vuelta. */
+.pase-problema {
+  font-size: clamp(1.75rem, 3.6vw, 3.25rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.pase-problema-vuelta {
+  display: block;
+  margin-top: 0.7em;
+}
+.pase-problema[data-listo] [data-palabra] {
+  color: rgb(255 255 255 / 0.5);
+  transition: color 0.35s ease;
+}
+.pase-problema[data-listo] [data-palabra][data-encendida] {
+  color: #fff;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pase-problema[data-listo] [data-palabra] {
+    color: #fff;
+    transition: none;
+  }
+}
+
 /* Los dos lados (`DosLados` y `Pasada`, 2026-12-21): la frase en el centro y
    la fila de tarjetas que pasa por detrás y se abre alrededor. Sin JavaScript
    o con «reducir movimiento» nada queda fijo: la frase, y debajo las tarjetas

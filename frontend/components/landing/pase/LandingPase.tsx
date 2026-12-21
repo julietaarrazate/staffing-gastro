@@ -19,7 +19,8 @@ import { useBarraDelCelular } from "./useBarraDelCelular";
  * revisada») y reemplaza en «/» a la azul «tinta», que queda entera en
  * `../LandingCorta.tsx`; cuál se ve lo dice `../vigente.ts`.
  *
- * El recorrido: la apertura, el inicio con la comanda que se imprime, los
+ * El recorrido: la apertura, el inicio con la comanda que se imprime, el
+ * problema contado como una escena (`Problema`, dentro de `Inicio`), los
  * dos lados de Oído con su pastilla (una frase en el centro y la fila de
  * tarjetas que pasa por detrás: quienes se postulan a tu turno, o los turnos
  * publicados cerca tuyo), las preguntas, el cierre y el pie. Los precios no tienen sección

@@ -99,8 +99,8 @@ test("ningún título termina en punto", async ({ page }) => {
   const titulos = await page
     .locator("[data-landing] :is(h1, h2, h3)")
     .evaluateAll((els) => els.map((el) => (el.textContent ?? "").trim()));
-  // Seis desde el 2026-12-21: el del inicio, la comanda, los dos lados, las preguntas y el cierre.
-  expect(titulos.length).toBeGreaterThanOrEqual(6);
+  // Siete desde el 2026-12-21: el del inicio, el problema, la comanda, los dos lados, las preguntas y el cierre.
+  expect(titulos.length).toBeGreaterThanOrEqual(7);
   expect(titulos.filter((t) => t.endsWith("."))).toEqual([]);
   // Las tarjetas de ejemplo no suman títulos ni links a perfiles inventados.
   await expect(page.locator('[data-landing] a[href^="/workers/"], [data-landing] a[href^="/companies/"]')).toHaveCount(0);
@@ -216,6 +216,45 @@ test("en el celular la comanda va aparte, con su título, y se imprime al llegar
   const aparte = page.locator('section[aria-labelledby="pedilo-titulo"]');
   await aparte.locator(".pase-comandera").scrollIntoViewIfNeeded();
   await expect(aparte.locator(".pase-sello")).toHaveCSS("opacity", "1", { timeout: 15_000 });
+});
+
+test("el problema va antes de la solución: una escena que se enciende palabra por palabra al bajar, sin quedar fija", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await sinSesion(page);
+  await page.goto("/");
+  const problema = page.locator("#problema");
+  const parrafo = problema.locator(".pase-problema");
+  await expect(parrafo).toHaveText(
+    "Son las seis de la tarde y se cayó el mozo de la noche. Llamás a los de siempre, escribís en tres grupos y nadie contesta. A cuatro cuadras hay alguien libre que no se enteró."
+  );
+  // Entre el inicio y los dos lados.
+  const orden = await page.evaluate(() => {
+    const y = (s: string) => document.querySelector(s)!.getBoundingClientRect().top + window.scrollY;
+    return [y("#inicio"), y("#problema"), y("[data-pase-lados]")];
+  });
+  expect(orden[0]).toBeLessThan(orden[1]);
+  expect(orden[1]).toBeLessThan(orden[2]);
+  // Arriba de todo, nada encendido; sin encender se lee igual (blanco al 50 %).
+  await expect(parrafo).toHaveAttribute("data-listo", "");
+  const palabras = parrafo.locator("[data-palabra]");
+  await expect(parrafo.locator("[data-encendida]")).toHaveCount(0);
+  await expect(palabras.first()).toHaveCSS("color", "rgba(255, 255, 255, 0.5)");
+  // A mitad de camino, una parte sí y otra no.
+  await page.evaluate(() => {
+    const r = document.querySelector(".pase-problema")!.getBoundingClientRect();
+    window.scrollTo(0, r.top + window.scrollY + r.height / 2 - window.innerHeight * 0.6);
+  });
+  await expect.poll(() => parrafo.locator("[data-encendida]").count()).toBeGreaterThan(3);
+  expect(await parrafo.locator("[data-encendida]").count()).toBeLessThan(await palabras.count());
+  // Con el párrafo arriba de la mitad de la pantalla, todo encendido.
+  await page.evaluate(() => {
+    const r = document.querySelector(".pase-problema")!.getBoundingClientRect();
+    window.scrollTo(0, r.bottom + window.scrollY - window.innerHeight * 0.4);
+  });
+  await expect(parrafo.locator("[data-encendida]")).toHaveCount(await palabras.count());
+  await expect(palabras.last()).toHaveCSS("color", "rgb(255, 255, 255)");
+  // No se fija al scroll.
+  expect(await problema.evaluate((el) => [el, ...el.querySelectorAll("*")].filter((x) => getComputedStyle(x).position === "sticky").length)).toBe(0);
 });
 
 test("los dos lados: la fila de tarjetas pasa con el scroll y se abre alrededor de la frase, sin pisarla", async ({ page }) => {
@@ -600,6 +639,8 @@ test.describe("con reducir movimiento", () => {
     await aparte.locator(".pase-comandera").scrollIntoViewIfNeeded();
     await expect(aparte.locator(".pase-sello")).toHaveCSS("opacity", "1");
     await expect(aparte.locator(".pase-comanda-tope")).toHaveText("Comanda · Tu bar");
+    // El problema, encendido entero de entrada.
+    await expect(page.locator(".pase-problema [data-palabra]").first()).toHaveCSS("color", "rgb(255, 255, 255)");
     // Los dos lados: la frase y, debajo, las tarjetas quietas en grilla. Nada pasa ni queda fijo.
     const lados = page.locator("[data-pase-lados]");
     await lados.locator("[data-pase-pastilla]").scrollIntoViewIfNeeded();
@@ -666,6 +707,9 @@ test.describe("sin JavaScript", () => {
     await expect(page.locator("#como")).toBeVisible();
     await expect(page.locator("#trabajar")).toBeVisible();
     await expect(page.locator("[data-pase-pastilla]")).toBeHidden();
+    // El problema se lee entero, encendido.
+    await expect(page.locator(".pase-problema")).toContainText("A cuatro cuadras hay alguien libre que no se enteró.");
+    await expect(page.locator(".pase-problema [data-palabra]").first()).toHaveCSS("color", "rgb(255, 255, 255)");
     // Sin tarjetas, los ejemplos se leen como lista.
     await expect(page.locator("#trabajar li")).toHaveCount(10);
     await expect(page.locator("#trabajar li").first()).toBeVisible();
