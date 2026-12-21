@@ -74,6 +74,14 @@ sin hallazgos. Referencias de la biblioteca: la frase que se enciende de
 Real Food y el párrafo blanco y gris de Linear. En el celular va antes de
 la comanda aparte.
 
+**El cierre, en negro pleno** (pedido de Abril: «el inicio y el final como
+en Square»). `Cierre` lleva `bg-pase-fondo` y ya no deja ver la foto fija
+del fondo. El inicio queda pendiente: Abril quiere cambiar la foto del riel
+(generada; el tono naranja se nota) por una foto de verdad a pantalla
+completa. Las doce fotos de banco de `public/landing/` no le gustan y son
+chicas (480 × 600); las de Square son de Block, Inc. y muestran su
+producto. Falta que Abril o Julieta pasen la foto.
+
 **Contraste (lo pidió Abril en el mismo mensaje):** se midieron todos los
 textos de la landing renderizada, a 1440 y a 390 px. Sobre negro, todos dan
 7:1 o más; en el resto, 4,5:1 o más. El hallazgo del puntaje («57 % del

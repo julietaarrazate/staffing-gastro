@@ -558,6 +558,8 @@ test("landing «Pase»: negra, con el título en tiza, el isotipo arriba y en el
   expect((await page.getByRole("heading", { level: 1 }).textContent())?.replace(/\s+/g, " ").trim()).toBe("Encontrá tu mozo, bartender, bachero, barista o cocinero");
   // La foto del fondo son dos cuadros de la misma escena, decorativos.
   await expect(page.locator('[data-landing] img[src^="/landing/pase/riel-"]')).toHaveCount(2);
+  // El cierre va en negro pleno: tapa el fondo.
+  await expect(page.locator("#cierre")).toHaveCSS("background-color", "rgb(10, 10, 10)");
   // La azul «tinta» no se descarga: ni su encabezado ni su rueda de fotos.
   await expect(page.locator(".landing-hero, .landing-isotipo-cab")).toHaveCount(0);
 });

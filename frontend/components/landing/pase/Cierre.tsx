@@ -2,8 +2,8 @@ import Reveal from "../Reveal";
 import { NecesitoPersonal, QuieroTrabajar } from "./Botones";
 
 /**
- * El último empujón, igual que el inicio: el título en tiza, los dos caminos
- * y el aviso de la apertura. Acá vuelve a verse la foto fija del fondo.
+ * El último empujón: el título en tiza y los dos caminos, sobre negro pleno
+ * (desde el 2026-12-21 ya no vuelve a verse acá la foto del fondo).
  */
 export default function Cierre() {
   return (
@@ -12,7 +12,7 @@ export default function Cierre() {
       aria-labelledby="cierre-titulo"
       data-nav="oscuro"
       data-pase-detras
-      className="relative z-10 flex min-h-[80vh] w-full flex-col items-center justify-center px-4 py-24 text-center"
+      className="relative z-10 flex min-h-[80vh] w-full flex-col items-center justify-center bg-pase-fondo px-4 py-24 text-center"
     >
       <Reveal>
         <h2 id="cierre-titulo" className="pase-tiza text-5xl tracking-tight text-white sm:text-7xl lg:text-8xl">
