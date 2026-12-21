@@ -6,8 +6,8 @@ import { blockExternalHosts, injectSession, setTheme, skipSplash } from "./mocks
  * ADR-0037). Lo que se fija acá es lo que tiene que valer siempre: qué es y
  * para quién arriba de todo, que los botones lleven al alta correcta, que
  * los títulos no terminen en punto, que la comanda se imprima sola, que en
- * el plano se pueda elegir a quien viene, que los precios no muestren
- * montos, que las preguntas frecuentes vayan también en datos
+ * el plano se pueda elegir a quien viene, que la landing no muestre ni
+ * pida planes, que las preguntas frecuentes vayan también en datos
  * estructurados, que no haya scroll horizontal a 390px, que con "reducir
  * movimiento" esté todo a la vista y que sin JavaScript se pueda leer.
  */
@@ -89,7 +89,7 @@ test("el menú del celular: las seis páginas públicas, crear cuenta e iniciar 
   await expect(abrir).toBeFocused();
   // Un link del menú lleva a su página.
   await expect(menu.getByRole("navigation").getByRole("link", { name: "Precios" })).toHaveAttribute("href", "/precios");
-  await page.locator("#precios").scrollIntoViewIfNeeded();
+  await page.locator("#preguntas").scrollIntoViewIfNeeded();
   // Pasado el inicio, «Crear cuenta» queda a mano en el encabezado.
   await expect(page.locator("header").getByRole("link", { name: "Crear cuenta" })).toHaveAttribute("href", "/register");
 });
@@ -100,7 +100,8 @@ test("ningún título termina en punto", async ({ page }) => {
   const titulos = await page
     .locator("[data-landing] :is(h1, h2, h3)")
     .evaluateAll((els) => els.map((el) => (el.textContent ?? "").trim()));
-  expect(titulos.length).toBeGreaterThan(6);
+  // Seis desde el 2026-12-21: el del inicio, la comanda, los dos lados, las preguntas y el cierre.
+  expect(titulos.length).toBeGreaterThanOrEqual(6);
   expect(titulos.filter((t) => t.endsWith("."))).toEqual([]);
   // Las tarjetas de ejemplo no suman títulos ni links a perfiles inventados.
   await expect(page.locator('[data-landing] a[href^="/workers/"], [data-landing] a[href^="/companies/"]')).toHaveCount(0);
@@ -294,22 +295,21 @@ test("los dos lados: la pastilla cambia entre «Necesito personal» y «Quiero t
   await expect(trabajar).toBeHidden();
 });
 
-test("los dos lados: el bloque mide lo que mide el lado que se ve, sin hueco antes de «Precios»", async ({ page }) => {
+test("los dos lados: el bloque mide lo que mide el lado que se ve, sin hueco antes de las preguntas", async ({ page }) => {
   await sinSesion(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const hueco = (lado: string) =>
     page.evaluate((id) => {
       const s = document.querySelector<HTMLElement>(id)!;
-      const precios = document.querySelector<HTMLElement>("#precios")!;
-      return Math.round(precios.getBoundingClientRect().top - s.getBoundingClientRect().bottom);
+      const preguntas = document.querySelector<HTMLElement>("#preguntas")!;
+      return Math.round(preguntas.getBoundingClientRect().top - s.getBoundingClientRect().bottom);
     }, lado);
   await expect.poll(() => hueco("#como")).toBeLessThanOrEqual(1);
   await page.locator("[data-pase-pastilla]").getByRole("button", { name: "Quiero trabajar" }).click();
   await expect.poll(() => hueco("#trabajar")).toBeLessThanOrEqual(1);
-  // La cinta de puestos pasa arriba de los dos lados, de adorno.
-  await expect(page.locator("#trabajar .pase-cinta")).toHaveCount(1);
-  await expect(page.locator("#como .pase-cinta")).toHaveCount(1);
+  // Sin cinta de puestos en ningún ancho (2026-12-21): en el celular ya no estaba.
+  await expect(page.locator(".pase-cinta")).toHaveCount(0);
 });
 
 test("/#trabajar abre el lado de quien trabaja", async ({ page }) => {
@@ -339,8 +339,8 @@ test("las preguntas frecuentes también van como datos estructurados", async ({ 
     "https://www.linkedin.com/company/oidoapp/",
   ]);
   // Se abre sin JavaScript (details/summary).
-  await page.getByText("¿Qué sucede si un trabajador no se presenta?").click();
-  await expect(page.getByText(/seleccionar a otra persona entre quienes se hayan postulado/)).toBeVisible();
+  await page.getByText("¿Qué pasa si la persona no viene?").click();
+  await expect(page.getByText(/elige a otra persona entre quienes se postularon/)).toBeVisible();
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /oido\.com\.ar\/?$/);
   // Debajo, cómo escribirle a Oído: WhatsApp o mail (Julieta, 2026-12-13);
   // las redes están en el pie.
@@ -365,42 +365,28 @@ test("se recorre entera sin errores ni scroll horizontal a 390px", async ({ page
   expect(errores).toEqual([]);
 });
 
-test("los precios no muestran montos: dos tarjetas, una por público, cada una con su camino al alta", async ({ page }) => {
+test("la landing no tiene sección de precios ni pide los planes: lo que se sabe va en «¿Cuánto cuesta?»", async ({ page }) => {
   // Decisión de Julieta, 2026-12-12: los planes para comercios se anuncian
-  // más adelante. Queda lo definido: sin comisión por turno y gratis para
-  // quien trabaja. Los planes no se piden a la API desde la landing.
+  // más adelante. Desde el 2026-12-21 (pedido de Abril) no hay una sección
+  // con «Pronto» como precio: queda lo definido, en una pregunta, y la
+  // página `/precios` en el menú.
   await sinSesion(page);
   const pedidos: string[] = [];
   page.on("request", (r) => {
     if (r.url().includes("/subscription/plans")) pedidos.push(r.url());
   });
-  await page.goto("/#precios");
-  const precios = page.locator("#precios");
-  await expect(precios.getByRole("heading", { level: 2 })).toHaveText("Precios");
-  // Dos tarjetas con la misma forma: rótulo, palabra y botón, sin bajadas
-  // (Julieta, 2026-12-13). La comisión, que es cero, va en el rótulo del local.
-  const tarjetas = precios.locator("article");
-  await expect(tarjetas).toHaveCount(2);
-  const local = precios.locator('[data-precio="local"]');
-  await expect(local.getByRole("heading", { level: 3 })).toHaveText("Planes para el local, sin comisión por turno");
-  await expect(local.locator("p")).toHaveText(["Pronto"]);
-  await expect(local.getByRole("link")).toHaveAccessibleName("Necesito personal");
-  await expect(local.getByRole("link")).toHaveAttribute("href", "/register?rol=comercio");
-  const trabajo = precios.locator('[data-precio="trabajo"]');
-  await expect(trabajo.getByRole("heading", { level: 3 })).toHaveText("Para quien trabaja");
-  await expect(trabajo.locator("p")).toHaveText(["Gratis"]);
-  await expect(trabajo.getByRole("link")).toHaveAccessibleName("Quiero trabajar");
-  await expect(trabajo.getByRole("link")).toHaveAttribute("href", "/register?rol=trabajador");
-  // Ningún monto de plan, ni planes para elegir.
-  await expect(precios).not.toContainText(/\$\s?\d/);
-  await expect(precios).not.toContainText("por mes");
-  await expect(precios.getByRole("button")).toHaveCount(0);
-  // Dos caminos al alta, uno por tarjeta.
-  await expect(precios.getByRole("link")).toHaveCount(2);
+  await page.goto("/");
+  await expect(page.locator("#precios")).toHaveCount(0);
+  const preguntas = page.locator("#preguntas");
+  await preguntas.getByText("¿Cuánto cuesta?").click();
+  await expect(preguntas.getByText(/Para quien trabaja, es gratis\. Al local no le cobramos comisión por turno/)).toBeVisible();
+  await expect(preguntas.getByText(/Los planes para locales se anuncian más adelante\./)).toBeVisible();
+  // Ningún monto de plan.
+  await expect(preguntas).not.toContainText("por mes");
   expect(pedidos).toEqual([]);
 });
 
-test("el resultado de Google: título y descripción propios, y los precios fuera del recorte", async ({ page }) => {
+test("el resultado de Google: título y descripción propios", async ({ page }) => {
   // Pedido de Julieta, 2026-12-11: Google mostraba «oído — Personal
   // gastronómico, ya.» y armaba la descripción con la carta («Inicial$9.900
   // por mes…»), con las palabras pegadas.
@@ -415,94 +401,7 @@ test("el resultado de Google: título y descripción propios, y los precios fuer
   // La tarjeta para compartir dice lo mismo y no pierde la imagen.
   await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", "Oído app: personal gastronómico y trabajo por turno en CABA");
   await expect(page.locator('meta[property="og:image"]').first()).toHaveAttribute("content", /\/og\/oido\.jpg/);
-  // Google no usa la sección de precios para el recorte, pero la sigue viendo.
-  await expect(page.locator("#precios")).toHaveAttribute("data-nosnippet", "");
 });
-
-/** Las cajas de cada tarjeta de precios: el rótulo, la palabra y el botón. */
-function medirTarjetas(tarjetas: Element[]) {
-  const caja = (r: DOMRect) => ({
-    izq: Math.round(r.left),
-    der: Math.round(r.right),
-    arriba: Math.round(r.top),
-    abajo: Math.round(r.bottom),
-  });
-  return tarjetas.map((tarjeta) => {
-    const palabra = document.createRange();
-    palabra.selectNodeContents(tarjeta.querySelector("p")!);
-    return {
-      tarjeta: caja(tarjeta.getBoundingClientRect()),
-      rotulo: caja(tarjeta.querySelector("h3")!.getBoundingClientRect()),
-      palabra: caja(palabra.getBoundingClientRect()),
-      boton: caja(tarjeta.querySelector("a")!.getBoundingClientRect()),
-    };
-  });
-}
-
-// En ningún ancho la palabra grande o el botón se salen de su tarjeta, ni se
-// pisan entre sí (crítica de la landing, 2026-12-12: en la carta anterior el
-// nombre pisaba lo que costaba).
-for (const ancho of [320, 360, 390, 430, 600, 768, 1024, 1440]) {
-  test(`a ${ancho} px las tarjetas de precios no se pisan ni se salen`, async ({ page }) => {
-    await page.setViewportSize({ width: ancho, height: 844 });
-    await sinSesion(page);
-    await page.goto("/#precios");
-    const cajas = await page.locator("#precios article").evaluateAll(medirTarjetas);
-    expect(cajas.length).toBe(2);
-    for (const { tarjeta, rotulo, palabra, boton } of cajas) {
-      for (const pieza of [rotulo, palabra, boton]) {
-        expect(pieza.izq).toBeGreaterThanOrEqual(tarjeta.izq);
-        expect(pieza.der).toBeLessThanOrEqual(tarjeta.der);
-      }
-      expect(palabra.arriba).toBeGreaterThanOrEqual(rotulo.abajo - 6);
-      expect(boton.arriba).toBeGreaterThanOrEqual(palabra.abajo - 6);
-      expect(boton.abajo).toBeLessThanOrEqual(tarjeta.abajo);
-    }
-  });
-}
-
-for (const [ancho, alto] of [
-  [390, 844],
-  [1440, 900],
-] as const) {
-  test(`a ${ancho} px: botones de 44 px, ningún texto de menos de 12 px y «Para trabajar» con tres turnos de ejemplo`, async ({ page }) => {
-    await page.setViewportSize({ width: ancho, height: alto });
-    await sinSesion(page);
-    await page.goto("/");
-    await page.waitForTimeout(400);
-    await recorrer(page);
-    const medidas = await page.evaluate(() => {
-      const visible = (el: Element) => {
-        const r = el.getBoundingClientRect();
-        return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden";
-      };
-      const altos = [...document.querySelectorAll("header nav a, [data-landing] footer nav a, [data-landing] footer nav button")]
-        .filter(visible)
-        .map((el) => ({ texto: el.textContent!.trim(), alto: Math.round(el.getBoundingClientRect().height) }));
-      const chicos: string[] = [];
-      const nodos = document.createTreeWalker(document.querySelector("[data-landing]")!, NodeFilter.SHOW_TEXT);
-      while (nodos.nextNode()) {
-        const el = nodos.currentNode.parentElement!;
-        if (!nodos.currentNode.textContent!.trim() || el.closest(".sr-only") || !visible(el)) continue;
-        const px = parseFloat(getComputedStyle(el).fontSize);
-        if (px < 12) chicos.push(`${px}px «${nodos.currentNode.textContent!.trim().slice(0, 30)}»`);
-      }
-      return { altos, chicos };
-    });
-    expect(medidas.altos.length).toBeGreaterThanOrEqual(5);
-    for (const a of medidas.altos) expect(a.alto, a.texto).toBeGreaterThanOrEqual(44);
-    expect(medidas.chicos).toEqual([]);
-    // «Para trabajar»: tres turnos con el pago a la vista, en locales de
-    // ejemplo (no «Tu bar»), y la lista dice que son un ejemplo.
-    const trabajar = page.locator("#trabajar");
-    await expect(trabajar.locator("[data-turno]")).toHaveCount(3);
-    await expect(trabajar.locator("[data-pago]")).toHaveText(["$70.000", "$62.000", "$65.000"]);
-    await expect(trabajar).toContainText("Bar La Vasca · Hoy, de 21 a 2 h");
-    await expect(trabajar.locator(".pase-turnos li").first()).toContainText("Ejemplo");
-    await expect(trabajar).toContainText("Te paga el local, directo y sin comisión.");
-    await expect(trabajar).not.toContainText("Tu bar");
-  });
-}
 
 test("las preguntas cuentan el arranque en positivo y por toda la Ciudad", async ({ page }) => {
   await sinSesion(page);
@@ -510,9 +409,7 @@ test("las preguntas cuentan el arranque en positivo y por toda la Ciudad", async
   const preguntas = page.locator("#preguntas");
   await expect(preguntas.locator("summary").first()).toHaveText("¿Oído ya está disponible?");
   await preguntas.getByText("¿Oído ya está disponible?").click();
-  await expect(preguntas.getByText("Podés registrarte y completar tu perfil. Te notificaremos cuando comience la operación.")).toBeVisible();
-  await preguntas.getByText("¿En qué barrios funciona Oído?").click();
-  await expect(preguntas.getByText(/La apertura se realiza progresivamente en la Ciudad de Buenos Aires/)).toBeVisible();
+  await expect(preguntas.getByText(/Abrimos barrio por barrio en la Ciudad de Buenos Aires.+te avisamos el día que arranca la tuya\./)).toBeVisible();
   // Julieta, 2026-12-13: sin «todavía no» y sin un barrio primero.
   await expect(preguntas.getByText(/Todavía no|Abrimos primero en Palermo/)).toHaveCount(0);
 });
@@ -607,7 +504,7 @@ test("landing «Pase»: negra, con el título en tiza, el isotipo arriba y en el
   // Al entrar hay un solo logotipo: el grande del inicio. El de la barra aparece cuando ese ya no se ve.
   await expect(page.locator("[data-pase-logo]").first().getByRole("img", { name: "Oído" })).toBeVisible();
   await expect(page.locator("header").getByRole("img", { name: "Oído" })).toBeHidden();
-  await page.locator("#precios").scrollIntoViewIfNeeded();
+  await page.locator("#preguntas").scrollIntoViewIfNeeded();
   await expect(page.locator("header").getByRole("img", { name: "Oído" })).toBeVisible();
   // Al final pasa lo mismo: con el logotipo blanco del pie a la vista, la barra guarda el suyo.
   await page.locator("[data-landing] footer [data-pase-logo]").scrollIntoViewIfNeeded();
@@ -780,9 +677,9 @@ test.describe("sin JavaScript", () => {
     await expect(page.locator("#trabajar")).toBeVisible();
     await expect(page.locator("[data-pase-pastilla]")).toBeHidden();
     // Las preguntas se abren igual (details/summary) y nada espera su entrada.
-    await expect(page.locator("#preguntas summary")).toHaveCount(7);
-    await page.getByText("¿Cómo se realiza el pago de los turnos?").click();
-    await expect(page.getByText(/El establecimiento paga directamente al trabajador/)).toBeVisible();
+    await expect(page.locator("#preguntas summary")).toHaveCount(5);
+    await page.getByText("¿Cuánto cuesta?").click();
+    await expect(page.getByText(/el turno se lo paga directo a quien trabajó/)).toBeVisible();
     await expect(page.locator('[data-reveal="pending"]')).toHaveCount(0);
   });
 });

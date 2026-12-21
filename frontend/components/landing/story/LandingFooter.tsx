@@ -17,7 +17,7 @@ export default function LandingFooter() {
           <Link href="/login" className="hover:text-white">Ingresar</Link>
           <Link href="/register?rol=comercio" data-cta="footer" className="hover:text-white">Para comercios</Link>
           <Link href="/register?rol=trabajador" data-cta="footer-trabajo" className="hover:text-white">Para trabajadores</Link>
-          <Link href="/#precios" className="hover:text-white">Precios</Link>
+          <Link href="/precios" className="hover:text-white">Precios</Link>
           <Link href="/terminos" className="hover:text-white">Términos</Link>
           <Link href="/privacidad" className="hover:text-white">Privacidad</Link>
         </nav>

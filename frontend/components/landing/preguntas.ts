@@ -4,8 +4,13 @@
  * los datos estructurados (`FAQPage` en app/page.tsx), así lo que lee Google
  * es lo mismo que lee la persona.
  *
- * "¿Cuánto cuesta?" salió el 2026-10-18: lo responde la sección de precios,
- * más arriba. Sólo van respuestas que el producto ya cumple (y, desde el
+ * Desde el 2026-12-21 (pedido de Abril) son cinco, en la voz de la casa
+ * (`docs/design-system/voz.md`): «el local» y «quien trabaja», sin «el
+ * establecimiento» ni «se realiza». "¿Cuánto cuesta?" volvió ese día, porque
+ * la landing ya no tiene sección de precios, y junta el costo con cómo se
+ * paga el turno; los barrios van en la primera.
+ *
+ * Sólo van respuestas que el producto ya cumple (y, desde el
  * 2026-12-12, las que dicen con franqueza lo que todavía no). Quedan afuera hasta tenerlas
  * validadas: quién es el empleador y si hace falta monotributo (asesoría
  * legal) y el medio de pago recomendado (auditoría de la landing,
@@ -19,38 +24,28 @@ export const PREGUNTA_INSTALAR = "¿Cómo instalo Oído en mi celular?";
  *  haya fecha de arranque, cambia en los tres lugares. */
 export const PREGUNTA_YA_FUNCIONA: { pregunta: string; respuesta: string } = {
   pregunta: "¿Oído ya está disponible?",
-  respuesta: "Podés registrarte y completar tu perfil. Te notificaremos cuando comience la operación.",
+  respuesta:
+    "Abrimos barrio por barrio en la Ciudad de Buenos Aires, a medida que se anotan locales y gente en cada zona. Creá tu cuenta y te avisamos el día que arranca la tuya.",
 };
 
 export const PREGUNTAS: { pregunta: string; respuesta: string }[] = [
-  // Las dos primeras dicen cómo arranca Oído (crítica de la landing, F3 y
-  // F19). Desde el 2026-12-13, en positivo y sin un barrio primero (Julieta:
+  // La primera dice cómo arranca Oído (crítica de la landing, F3 y F19).
+  // Desde el 2026-12-13, en positivo y sin un barrio primero (Julieta:
   // «nunca hay que poner que no»; «si solo pongo Palermo, gente de otros
-  // barrios no se anota»). Sin fecha: cuando haya una, va en la primera.
+  // barrios no se anota»). Sin fecha: cuando haya una, va acá.
   PREGUNTA_YA_FUNCIONA,
   {
-    pregunta: "¿En qué barrios funciona Oído?",
+    pregunta: "¿Cuánto cuesta?",
     respuesta:
-      "La apertura se realiza progresivamente en la Ciudad de Buenos Aires, según la incorporación de trabajadores y establecimientos en cada zona.",
+      "Para quien trabaja, es gratis. Al local no le cobramos comisión por turno: el turno se lo paga directo a quien trabajó, lo que acordaron entre los dos. Los planes para locales se anuncian más adelante.",
   },
   {
-    pregunta: "¿Cómo se realiza el pago de los turnos?",
-    respuesta:
-      "El establecimiento paga directamente al trabajador, según las condiciones acordadas entre ambas partes. Oído no cobra comisión por turno.",
+    pregunta: "¿Qué pasa si la persona no viene?",
+    respuesta: "El local marca la ausencia y elige a otra persona entre quienes se postularon, sin publicar el turno de nuevo.",
   },
   {
-    pregunta: "¿Qué sucede si un trabajador no se presenta?",
-    respuesta:
-      "El establecimiento puede registrar la ausencia y seleccionar a otra persona entre quienes se hayan postulado, sin necesidad de publicar nuevamente el turno.",
-  },
-  {
-    pregunta: "¿Cómo funcionan las verificaciones?",
-    respuesta:
-      "Los perfiles pueden incluir verificaciones de identidad para trabajadores y de información comercial para establecimientos. El estado de verificación se muestra en el perfil.",
-  },
-  {
-    pregunta: "¿Oído tiene costo para quienes trabajan?",
-    respuesta: "No. El registro y el uso de la plataforma para trabajadores son gratuitos.",
+    pregunta: "¿Cómo se verifican los perfiles?",
+    respuesta: "Quien trabaja puede verificar su identidad, y el local, sus datos comerciales. Cada perfil muestra si está verificado.",
   },
   {
     // En pantalla esta respuesta la reemplazan los pasos de `InstalarPasos`;

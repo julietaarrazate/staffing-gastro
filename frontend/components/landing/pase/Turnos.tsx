@@ -6,7 +6,7 @@ import Reveal from "../Reveal";
 import { QuieroTrabajar } from "./Botones";
 import { TURNOS, distancia } from "./datos";
 import { Tilde } from "./iconos";
-import { Cinta, MarcaLocal, MarcaPersona, Plano, PuntoVivo, SelloOido, acercar, claseLado, enCuadras, pos, posRotulo, px, tramo, useCaminata, type P } from "./Plano";
+import { MarcaLocal, MarcaPersona, Plano, PuntoVivo, SelloOido, acercar, claseLado, enCuadras, pos, posRotulo, px, tramo, useCaminata, type P } from "./Plano";
 
 const VOS = px(721, 506);
 // Por dónde vas a cada local (en el orden de TURNOS): salís de tu esquina y caminás por las calles de verdad, una cuadra por tramo.
@@ -48,18 +48,13 @@ export default function Turnos({ activo = true, oculto = false }: { activo?: boo
       inert={oculto}
       className={cn(claseLado(oculto), "bg-pase-tomate")}
     >
-      <Cinta tono="tomate" />
-
       <div className="mx-auto max-w-7xl">
-        <Reveal className="flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between">
+        <Reveal>
           <h2 id="trabajar-titulo" className="pase-titulo text-white">
             Turnos cerca tuyo,
             <br />
             cuando quieras
           </h2>
-          <div className="max-lg:hidden">
-            <QuieroTrabajar cta="trabajar" />
-          </div>
         </Reveal>
 
         <Reveal delay={200} className="mt-3 grid gap-2 sm:mt-12 sm:gap-3 lg:grid-cols-[1.25fr_1fr]">
@@ -172,7 +167,7 @@ export default function Turnos({ activo = true, oculto = false }: { activo?: boo
             <li className="col-span-full flex min-h-11 items-center px-2 pb-1 pt-1 text-sm text-black/75">Te paga el local, directo y sin comisión.</li>
           </ul>
         </Reveal>
-        <div className="mt-5 lg:hidden">
+        <div className="mt-5 lg:mt-8">
           <QuieroTrabajar cta="trabajar" />
         </div>
       </div>

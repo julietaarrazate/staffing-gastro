@@ -6,7 +6,7 @@ import Reveal from "../Reveal";
 import { NecesitoPersonal } from "./Botones";
 import { PERFILES, distancia } from "./datos";
 import { Escudo, Tilde } from "./iconos";
-import { Cinta, Foto, MarcaLocal, MarcaPersona, Plano, PuntoVivo, SelloOido, acercar, claseLado, enCuadras, pos, posRotulo, px, tramo, useCaminata, type P } from "./Plano";
+import { Foto, MarcaLocal, MarcaPersona, Plano, PuntoVivo, SelloOido, acercar, claseLado, enCuadras, pos, posRotulo, px, tramo, useCaminata, type P } from "./Plano";
 
 const BAR = px(521, 509);
 // Por dónde viene cada quien (en el orden de PERFILES): sale de su esquina y camina por las calles de verdad hasta el bar, una cuadra por tramo.
@@ -53,17 +53,12 @@ export default function Camino({ activo = true, oculto = false }: { activo?: boo
       inert={oculto}
       className={cn(claseLado(oculto), "bg-pase-claro")}
     >
-      <Cinta tono="claro" />
-
       <div className="mx-auto max-w-7xl">
-        <Reveal className="flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between">
+        <Reveal>
           <h2 id="como-titulo" className="pase-titulo text-black">
             Alguien libre,
             <br />a pocas cuadras
           </h2>
-          <div className="max-lg:hidden">
-            <NecesitoPersonal cta="como" />
-          </div>
         </Reveal>
 
         <Reveal delay={200} className="mt-3 grid gap-2 sm:mt-12 sm:gap-3 lg:grid-cols-[1.25fr_1fr]">
@@ -175,7 +170,7 @@ export default function Camino({ activo = true, oculto = false }: { activo?: boo
             </li>
           </ul>
         </Reveal>
-        <div className="mt-5 lg:hidden">
+        <div className="mt-5 lg:mt-8">
           <NecesitoPersonal cta="como" />
         </div>
       </div>
