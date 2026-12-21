@@ -12,8 +12,7 @@ repetido dos segmentos». Va en la rama `claude/gallant-hopper-4xkenx`,
 
 - **Los dos lados** (`pase/DosLados.tsx`) ya no muestran los planos del
   barrio. Sobre negro queda una frase por lado («Alguien libre, a pocas
-  cuadras» / «Turnos cerca tuyo, cuando quieras», los títulos de antes, con
-  un renglón gris debajo) y la pastilla «Necesito personal | Quiero
+  cuadras» / «Turnos cerca tuyo, cuando quieras», los títulos de antes) y la pastilla «Necesito personal | Quiero
   trabajar», ahora blanca sobre negro.
 - **La fila de tarjetas** (`pase/Pasada.tsx`, nuevo): diez tarjetas
   cuadradas en una sola fila que cruza de derecha a izquierda con el
@@ -60,10 +59,13 @@ pie, y eso es identidad, así que **no se tocó**.
   quede fija al scroll (la landing tenía la regla de no fijar nada, con una
   prueba) y que se va el plano animado. Siguen abiertas las dos de la
   entrada anterior (precios sin sección y la voz en precios y ausencias).
-- **Textos y ejemplos provisorios:** el renglón gris del lado del local
-  («Se postulan, elegís a quien quieras y viene para tu bar.») es nuevo, y
-  siete de los diez turnos son inventados para llenar la fila (los tres
-  primeros son los de siempre). Abril los ajusta después.
+- **La frase va sola.** La primera versión tenía un renglón gris debajo de
+  cada frase; Abril lo vio en la vista previa y pidió sacarlo («le da un
+  poco de slop»). «Te paga el local, directo y sin comisión» ya no se lee
+  en esta sección: sigue en la pregunta «¿Cuánto cuesta?».
+- **Ejemplos provisorios:** siete de los diez turnos son inventados para
+  llenar la fila (los tres primeros son los de siempre). Abril los ajusta
+  después.
 - El pie tomate con texto negro a 4,51:1: decidir si se cambia.
 - Volver a medir el Slop Score cuando se renueve el cupo semanal.
 - Antes de abrir el PR: la E2E completa en la sesión y la revisión de otro

@@ -13,7 +13,7 @@ const DE_ANCLA: Record<string, Lado> = { "#como": "local", "#trabajar": "trabajo
 
 /**
  * El corazón de la landing: las dos cosas que hace Oído, juntas y con la
- * misma jerarquía. En el centro, una frase y la pastilla de dos mitades,
+ * misma jerarquía. En el centro, una frase sola (sin renglón debajo) y la pastilla de dos mitades,
  * «Necesito personal | Quiero trabajar»; por detrás pasa la fila de tarjetas
  * de `Pasada`, que se abre alrededor de la frase. Al cambiar de lado cambia
  * la frase y cada tarjeta se da vuelta: quienes se postulan a tu turno, o los
@@ -67,7 +67,6 @@ export default function DosLados() {
             <div className={cn(listo && "grid grid-cols-[minmax(0,1fr)]")}>
               <section id="como" aria-labelledby="como-titulo" inert={listo && trabajo} className={frase(listo && trabajo)}>
                 <h2 id="como-titulo">Alguien libre, a pocas cuadras</h2>
-                <p>Se postulan, elegís a quien quieras y viene para tu bar.</p>
                 <ul className={lista}>
                   {PERFILES.map((p) => (
                     <li key={p.nombre}>
@@ -80,7 +79,6 @@ export default function DosLados() {
               </section>
               <section id="trabajar" aria-labelledby="trabajar-titulo" inert={listo && !trabajo} className={frase(listo && !trabajo)}>
                 <h2 id="trabajar-titulo">Turnos cerca tuyo, cuando quieras</h2>
-                <p>Te paga el local, directo y sin comisión.</p>
                 <ul className={lista}>
                   {TURNOS.map((x, i) => (
                     <li key={i}>

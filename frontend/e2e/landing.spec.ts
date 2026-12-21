@@ -277,6 +277,8 @@ test("los dos lados: la pastilla cambia la frase y da vuelta las tarjetas, de qu
   await expect(como).toBeVisible();
   await expect(trabajar).toBeHidden();
   await expect(como.getByRole("heading", { level: 2 })).toHaveText("Alguien libre, a pocas cuadras");
+  // La frase va sola: sin renglón gris debajo (Abril, 2026-12-21).
+  await expect(lados.locator(".pase-pasada-frase p")).toHaveCount(0);
   // Lo que muestran las tarjetas está escrito como lista, para el lector de pantalla.
   await expect(como.getByRole("listitem")).toHaveCount(5);
   await expect(como.getByRole("listitem").first()).toHaveText("Lucía M., moza, a 4 cuadras, 4,9 en 23 turnos");
@@ -644,7 +646,7 @@ test("a 320 px, la frase y la pastilla de los dos lados entran en la pantalla", 
   await page.goto("/");
   const pastilla = page.locator("[data-pase-pastilla]");
   await pastilla.scrollIntoViewIfNeeded();
-  for (const pieza of [pastilla, page.locator("#como h2"), page.locator("#como p")]) {
+  for (const pieza of [pastilla, page.locator("#como h2")]) {
     const caja = (await pieza.boundingBox())!;
     expect(caja.x).toBeGreaterThanOrEqual(0);
     expect(caja.x + caja.width).toBeLessThanOrEqual(320);
