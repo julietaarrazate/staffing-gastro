@@ -1,4 +1,4 @@
-# Pantallas sin copia vieja después de publicar: el «Algo salió mal» del panel (#PR)
+# Pantallas sin copia vieja después de publicar: el «Algo salió mal» del panel (#934)
 
 **Pedido:** Abril vio errores en el panel de administrador (2026-12-21) y pidió arreglarlos.
 
