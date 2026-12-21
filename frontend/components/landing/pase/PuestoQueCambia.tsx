@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { PUESTOS } from "./datos";
+import { FOTO_DEL_PUESTO, PUESTOS } from "./datos";
 
 const SIGNOS = "abcdefghijklmnopqrstuvwxyz";
 /** Cuánto se queda cada puesto en el título. */
@@ -102,6 +102,11 @@ export default function PuestoQueCambia({
       comandaALaVista ? TRAS_EL_SELLO : CADA_PUESTO
     );
   }, [aLaVista, comandaALaVista, comandaSellada]);
+
+  // La foto del fondo (`Fondo`) acompaña al puesto.
+  useEffect(() => {
+    document.querySelector("[data-pase-fondo]")?.setAttribute("data-oficio", FOTO_DEL_PUESTO[PUESTOS[i]]);
+  }, [i]);
 
   const mezclado = useMezcla(PUESTOS[i]);
   return (

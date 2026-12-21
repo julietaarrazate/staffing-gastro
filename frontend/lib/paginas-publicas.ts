@@ -163,11 +163,11 @@ export const PRECIOS: PaginaPublica = {
   nombre: "Precios",
   titulo: "¿Cuánto cuesta Oído? Gratis para trabajar, sin comisión",
   descripcion:
-    "Oído es gratis para quien trabaja en gastronomía y no le cobra comisión por turno al local: el pago lo hace el local directo. Los planes se anuncian pronto.",
+    "Oído es gratis para quien trabaja en gastronomía y no le cobra comisión por turno al local: el pago lo hace el local directo. Durante la beta no se cobra.",
   h1: "Cuánto cuesta Oído",
   bajada: "Gratis para quien trabaja y sin comisión por turno para los locales.",
   resumen:
-    "Para quien trabaja en gastronomía en la Ciudad de Buenos Aires, Oído es gratis. A los locales, Oído no les cobra comisión por turno ni maneja el pago: lo acuerdan y lo hacen directamente con quien trabaja. Los planes para locales se anunciarán próximamente.",
+    "Para quien trabaja en gastronomía en la Ciudad de Buenos Aires, Oído es gratis. A los locales, Oído no les cobra comisión por turno ni maneja el pago: lo acuerdan y lo hacen directamente con quien trabaja. Durante la beta no se cobra; después va a haber planes mensuales para locales.",
   preguntas: [
     {
       pregunta: "¿Oído cobra comisión por cada turno?",
@@ -183,7 +183,7 @@ export const PRECIOS: PaginaPublica = {
     },
     {
       pregunta: "¿Cuándo estarán disponibles los planes para establecimientos?",
-      respuesta: "Los planes se comunicarán próximamente. Podés registrar tu establecimiento para recibir novedades.",
+      respuesta: "Durante la beta no se cobra. Después va a haber planes mensuales: podés registrar tu establecimiento para recibir novedades.",
     },
   ],
   principal: { label: "Registrar mi establecimiento", href: ALTA_LOCAL },

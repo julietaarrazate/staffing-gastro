@@ -9,7 +9,6 @@ import Fondo from "./Fondo";
 import Inicio from "./Inicio";
 import { LETRAS_PASE } from "./letras";
 import Pie from "./Pie";
-import Precios from "./Precios";
 import Preguntas from "./Preguntas";
 import { useBarraDelCelular } from "./useBarraDelCelular";
 
@@ -20,14 +19,18 @@ import { useBarraDelCelular } from "./useBarraDelCelular";
  * revisada») y reemplaza en «/» a la azul «tinta», que queda entera en
  * `../LandingCorta.tsx`; cuál se ve lo dice `../vigente.ts`.
  *
- * El recorrido: la apertura, el inicio con la comanda que se imprime, los
- * dos lados de Oído con su interruptor (el plano del barrio donde el local
- * elige entre quienes se postularon y el plano donde quien trabaja elige su
- * turno), los precios, las preguntas, el cierre y el pie.
+ * El recorrido: la apertura, el inicio con la comanda que se imprime, el
+ * problema contado como una escena (`Problema`, dentro de `Inicio`), los
+ * dos lados de Oído con su pastilla (una frase en el centro y la fila de
+ * tarjetas que pasa por detrás: quienes se postulan a tu turno, o los turnos
+ * publicados cerca tuyo), las preguntas, el cierre y el pie. Los precios no tienen sección
+ * (2026-12-21): hasta que haya planes, lo que se sabe va en la pregunta
+ * «¿Cuánto cuesta?» y en la página `/precios`.
  *
  * El contenido sale entero en el HTML del servidor y se ve sin JavaScript;
  * las animaciones arrancan en el navegador y se apagan con «reducir
- * movimiento». Nada se fija al scroll. Los estilos propios están en el
+ * movimiento». Sólo los dos lados quedan fijos mientras pasa su fila de
+ * tarjetas (2026-12-21); con «reducir movimiento», tampoco. Los estilos propios están en el
  * bloque «Landing "Pase"» de `app/globals.css`.
  */
 export default function LandingPase() {
@@ -53,7 +56,6 @@ export default function LandingPase() {
       <div id="contenido" data-pase-detras>
         <Inicio />
         <DosLados />
-        <Precios />
         <Preguntas />
       </div>
       <Cierre />

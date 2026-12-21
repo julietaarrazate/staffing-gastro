@@ -2,23 +2,49 @@ import { LEGAL_OWNER } from "@/lib/legal";
 
 /**
  * Textos y ejemplos de la landing «Pase». Las personas, los locales y los
- * pagos son de ejemplo (inventados), y la página lo dice con el rótulo
- * «Ejemplo» al lado de cada lista.
+ * pagos son de ejemplo (inventados). Desde el 2026-12-21 la página no lo
+ * dice a la vista (pedido de Abril).
  */
 
-/** Los puestos que pasan por el título y por la cinta de quien trabaja. */
+/** Los puestos que pasan por el título. */
 export const PUESTOS = ["mozo", "bartender", "bachero", "barista", "cocinero", "runner", "cajera", "moza"];
+
+/** Las fotos del fondo del inicio (`public/landing/pase/oficios/`): cuánto se apaga cada una para que el título se lea y qué parte queda a la vista cuando se recorta. */
+export const FOTOS_DE_OFICIO = [
+  { foto: "mozo", brillo: 0.5, encuadre: "50% 40%" },
+  { foto: "bartender", brillo: 0.95, encuadre: "50% 20%" },
+  { foto: "barista", brillo: 0.5, encuadre: "50% 75%" },
+  { foto: "cocinero", brillo: 0.6, encuadre: "50% 16%" },
+];
+/** Qué foto acompaña a cada puesto del título: hay cuatro fotos para ocho puestos. */
+export const FOTO_DEL_PUESTO: Record<string, string> = {
+  mozo: "mozo",
+  bartender: "bartender",
+  bachero: "cocinero",
+  barista: "barista",
+  cocinero: "cocinero",
+  runner: "mozo",
+  cajera: "barista",
+  moza: "mozo",
+};
 
 /** El pedido que se escribe solo en la comandera, dicho como en el salón. */
 export const PEDIDO = "Necesito un mozo hoy de 21 a 2, pago 70.000";
 /** Los tres datos del pedido que se subrayan cuando ya se leyó. */
 export const PEDIDO_PARTES = ["mozo", "hoy de 21 a 2", "70.000"];
 
-/** `local` es el nombre corto que va en el plano; `metros`, lo que hay que caminar hasta ahí. */
+/** Los turnos publicados que pasan en las tarjetas de quien trabaja; `metros`, lo que hay que caminar hasta ahí. */
 export const TURNOS = [
-  { puesto: "Bartender", local: "La Vasca", donde: "Bar La Vasca · Hoy, de 21 a 2 h", pago: "$70.000", metros: 400 },
-  { puesto: "Mozo/a", local: "El Remanso", donde: "Bodegón El Remanso · Viernes, de 20 a 1 h", pago: "$62.000", metros: 300 },
-  { puesto: "Bachero/a", local: "Don Ernesto", donde: "Cantina Don Ernesto · Sábado, de 19 a 24 h", pago: "$65.000", metros: 500 },
+  { puesto: "Bartender", local: "Bar La Vasca", cuando: "Hoy, de 21 a 2 h", pago: "$70.000", metros: 400 },
+  { puesto: "Mozo/a", local: "Bodegón El Remanso", cuando: "Viernes, de 20 a 1 h", pago: "$62.000", metros: 300 },
+  { puesto: "Bachero/a", local: "Cantina Don Ernesto", cuando: "Sábado, de 19 a 24 h", pago: "$65.000", metros: 500 },
+  { puesto: "Barista", local: "Bar La Vasca", cuando: "Domingo, de 9 a 15 h", pago: "$48.000", metros: 400 },
+  { puesto: "Cocinero/a", local: "Bodegón El Remanso", cuando: "Sábado, de 18 a 1 h", pago: "$85.000", metros: 300 },
+  { puesto: "Runner", local: "Cantina Don Ernesto", cuando: "Viernes, de 20 a 1 h", pago: "$55.000", metros: 500 },
+  { puesto: "Cajero/a", local: "Bar La Vasca", cuando: "Jueves, de 19 a 24 h", pago: "$52.000", metros: 400 },
+  { puesto: "Parrillero/a", local: "Cantina Don Ernesto", cuando: "Domingo, de 11 a 17 h", pago: "$80.000", metros: 500 },
+  { puesto: "Ayudante de barra", local: "Bar La Vasca", cuando: "Sábado, de 22 a 4 h", pago: "$60.000", metros: 400 },
+  { puesto: "Mozo/a", local: "Cantina Don Ernesto", cuando: "Hoy, de 20 a 1 h", pago: "$62.000", metros: 500 },
 ];
 
 /** `foto` es un archivo de `public/landing/`, con dónde está la cara y cuánto acercarla. */
@@ -31,13 +57,6 @@ export const PERFILES = [
 
 /** En cuadras, que es como se mide en Buenos Aires (una cuadra, unos 100 m). */
 export const distancia = (m: number) => `a ${Math.max(1, Math.round(m / 100))} cuadras`;
-
-/**
- * Qué pasa al tocar un botón mientras Oído abre barrio por barrio. En
- * positivo, con las palabras de las preguntas frecuentes (Julieta,
- * 2026-12-13: «nunca hay que poner que no»).
- */
-export const AVISO = "Abrimos barrio por barrio. Creá tu cuenta ahora y te avisamos el día del arranque.";
 
 export const ALTA_LOCAL = "/register?rol=comercio";
 export const ALTA_TRABAJO = "/register?rol=trabajador";

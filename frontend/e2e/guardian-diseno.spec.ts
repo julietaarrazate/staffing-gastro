@@ -258,7 +258,7 @@ for (const p of PANTALLAS) {
         if (!ex.contraste) {
           const axe = await new AxeBuilder({ page })
             .withRules(["color-contrast"])
-            // La decoración oculta al lector de pantalla (p. ej. la cinta de puestos de la landing, a propósito casi invisible) no exige contraste (WCAG 1.4.3, «pure decoration»).
+            // La decoración oculta al lector de pantalla no exige contraste (WCAG 1.4.3, «pure decoration»).
             .exclude("[aria-hidden='true']")
             .analyze();
           const malos = axe.violations.flatMap((v) => v.nodes.map((n) => `${n.target.join(" ")} (${(n.any[0]?.data as { contrastRatio?: number } | undefined)?.contrastRatio ?? "?"})`));

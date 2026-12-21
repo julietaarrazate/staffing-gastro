@@ -1,10 +1,9 @@
 import Reveal from "../Reveal";
 import { NecesitoPersonal, QuieroTrabajar } from "./Botones";
-import { AVISO } from "./datos";
 
 /**
- * El último empujón, igual que el inicio: el título en tiza, los dos caminos
- * y el aviso de la apertura. Acá vuelve a verse la foto fija del fondo.
+ * El último empujón, igual que el inicio: el título en tiza y los dos
+ * caminos sobre la foto fija del fondo, que acá es la de cocina (`Fondo`).
  */
 export default function Cierre() {
   return (
@@ -15,19 +14,18 @@ export default function Cierre() {
       data-pase-detras
       className="relative z-10 flex min-h-[80vh] w-full flex-col items-center justify-center px-4 py-24 text-center"
     >
-      <Reveal>
+      {/* Velo sobre la foto, para que el título se lea. */}
+      <div aria-hidden className="absolute inset-0 bg-black/35" />
+      <Reveal className="relative">
         <h2 id="cierre-titulo" className="pase-tiza text-5xl tracking-tight text-white sm:text-7xl lg:text-8xl">
           ¿Te falta
           <br />
           alguien hoy?
         </h2>
       </Reveal>
-      <Reveal delay={200} className="mt-10 flex flex-col gap-2 sm:flex-row">
+      <Reveal delay={200} className="relative mt-10 flex flex-col gap-2 sm:flex-row">
         <NecesitoPersonal cta="cierre" />
         <QuieroTrabajar cta="cierre-trabajo" />
-      </Reveal>
-      <Reveal delay={300}>
-        <p className="pase-aviso mt-5 max-w-xs text-sm leading-snug text-white sm:max-w-sm sm:text-base">{AVISO}</p>
       </Reveal>
     </section>
   );

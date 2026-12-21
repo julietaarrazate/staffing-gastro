@@ -47,7 +47,8 @@ La landing (`/`) es «Pase» (`frontend/components/landing/pase/`):
 - **Lo que no cambia:** las siete preguntas y sus datos estructurados, el
   título y la descripción para Google, los enlaces de alta, los pasos para
   instalar la app, «Compartir» en el pie, las direcciones `/#trabajar`,
-  `/#precios`, `/#preguntas` y `/#instalar`, y `/historia`.
+  `/#preguntas` y `/#instalar`, y `/historia` (`/#precios` existió hasta el
+  2026-12-21: la sección de precios salió y quedó la página `/precios`).
 - **Lo que se va con la azul:** el campo donde se podía escribir un pedido
   (la comanda ahora es un ejemplo que se mira), la rueda de fotos del
   inicio, el mapa real de Palermo y las tres caras de «Para trabajar».
@@ -83,3 +84,13 @@ precargarían igual.
 - La encuesta (`/encuesta`) sigue celeste.
 - `lib/pedido-natural.ts` (leer un pedido escrito como se habla) queda sin
   uso en «/»: lo siguen usando la landing guardada y sus pruebas.
+
+## Cambios posteriores
+
+- **2026-12-21 (pedido de Abril, en rama, sin pasar a producción todavía):**
+  el recorrido ya no tiene los planos del barrio ni la sección de precios.
+  Los dos lados son una frase con la pastilla y una fila de tarjetas que
+  pasa con el scroll (`pase/DosLados.tsx`, `pase/Pasada.tsx`), sobre negro:
+  el tomate del lado de quien trabaja ya no está y queda en el pie y en los
+  botones. Esa sección es la única que queda fija al bajar. Detalle en
+  `docs/historial/2026-12-21-landing-tarjetas-que-pasan.md`.

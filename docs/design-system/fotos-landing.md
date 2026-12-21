@@ -16,6 +16,15 @@
 
 La miniatura para compartir (`assets/og/filete-oido.png`) no usa fotos.
 
+**Fondo del inicio de la landing «Pase»** (`pase/Fondo.tsx`, desde el
+2026-12-21): cuatro fotos a pantalla completa en
+`public/landing/pase/oficios/` (`mozo`, `bartender`, `barista`,
+`cocinero`), verticales, 1400 px de ancho, WebP. Cambian con el oficio del
+título. **Las que están hoy son provisorias, tomadas de squareup.com
+(© Block, Inc.), sin licencia confirmada: hay que reemplazarlas antes de
+producción**, con el mismo nombre. Conviene una por oficio donde se vea a
+la persona trabajando, con lugar oscuro en el centro para el título.
+
 ## La rueda: 12 fotos verticales
 
 **Formato.** Vertical 4:5. Original de al menos 960 × 1200 px; se exporta a
