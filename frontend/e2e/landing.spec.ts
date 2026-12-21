@@ -556,8 +556,18 @@ test("landing «Pase»: negra, con el título en tiza, el isotipo arriba y en el
   await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("Encontrá tu mozo, bartender, bachero, barista o cocinero");
   // El texto del título (lo que lee un buscador) no repite la palabra que rota.
   expect((await page.getByRole("heading", { level: 1 }).textContent())?.replace(/\s+/g, " ").trim()).toBe("Encontrá tu mozo, bartender, bachero, barista o cocinero");
-  // La foto del fondo son dos cuadros de la misma escena, decorativos.
-  await expect(page.locator('[data-landing] img[src^="/landing/pase/riel-"]')).toHaveCount(2);
+  // El fondo del inicio: una foto por oficio, decorativas; se ve una sola, la del puesto del título. La del riel ya no está.
+  await expect(page.locator('[data-landing] img[src^="/landing/pase/riel-"]')).toHaveCount(0);
+  const fondo = page.locator("[data-landing] [data-pase-fondo]");
+  await expect(fondo.locator("img")).toHaveCount(4);
+  expect(await fondo.locator("img").evaluateAll((fotos) => fotos.every((f) => f.getAttribute("alt") === ""))).toBe(true);
+  await expect(fondo).toHaveAttribute("data-oficio", "mozo");
+  await expect(fondo.locator('img[data-foto="mozo"]')).toHaveCSS("opacity", "1");
+  await expect(fondo.locator('img[data-foto="bartender"]')).toHaveCSS("opacity", "0");
+  // Cuando el título pasa a «bartender», la foto lo acompaña.
+  await expect(fondo).toHaveAttribute("data-oficio", "bartender", { timeout: 15000 });
+  await expect(fondo.locator('img[data-foto="bartender"]')).toHaveCSS("opacity", "1");
+  await expect(fondo.locator('img[data-foto="mozo"]')).toHaveCSS("opacity", "0");
   // El cierre va en negro pleno: tapa el fondo.
   await expect(page.locator("#cierre")).toHaveCSS("background-color", "rgb(10, 10, 10)");
   // La azul «tinta» no se descarga: ni su encabezado ni su rueda de fotos.

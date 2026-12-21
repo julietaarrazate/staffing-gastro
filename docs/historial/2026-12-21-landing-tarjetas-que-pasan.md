@@ -76,11 +76,27 @@ la comanda aparte.
 
 **El cierre, en negro pleno** (pedido de Abril: «el inicio y el final como
 en Square»). `Cierre` lleva `bg-pase-fondo` y ya no deja ver la foto fija
-del fondo. El inicio queda pendiente: Abril quiere cambiar la foto del riel
-(generada; el tono naranja se nota) por una foto de verdad a pantalla
-completa. Las doce fotos de banco de `public/landing/` no le gustan y son
-chicas (480 × 600); las de Square son de Block, Inc. y muestran su
-producto. Falta que Abril o Julieta pasen la foto.
+del fondo.
+
+**El fondo del inicio cambia de foto con el oficio** (pedido de Abril, que
+vio una versión de Julieta donde la imagen cambia con el oficio y pidió
+hacerlo con la palabra que cambia en el título). `Fondo` tiene una foto
+por oficio a pantalla completa (`public/landing/pase/oficios/`: mozo,
+bartender, barista, cocinero) y `PuestoQueCambia` escribe el oficio en
+`data-oficio`; el CSS funde una con otra. Hay cuatro fotos para ocho
+puestos (`FOTO_DEL_PUESTO` en `datos.ts`). Cada foto se apaga distinto
+(`brillo`) para que el título se lea. Sale la foto del riel de comandas
+(generada; el tono naranja se notaba), que sigue en las pantallas de
+acceso. Las doce fotos de banco de `public/landing/` no le gustaron a
+Abril.
+
+> **Bloquea el paso a producción:** las cuatro fotos se tomaron de
+> squareup.com (fondos de su página de inicio; el pie del sitio dice
+> «© 2026 Block, Inc.») por indicación expresa de Abril, para ver cómo
+> queda. No hay licencia confirmada. Antes de publicar hay que
+> reemplazarlas, con el mismo nombre, por fotos propias o de banco libre.
+> Además, tres de las cuatro son recortes desenfocados (delantal, luces,
+> café): sólo la de cocina muestra el oficio.
 
 **Contraste (lo pidió Abril en el mismo mensaje):** se midieron todos los
 textos de la landing renderizada, a 1440 y a 390 px. Sobre negro, todos dan

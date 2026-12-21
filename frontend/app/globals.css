@@ -9455,20 +9455,17 @@ html:has([data-palette="pase"]) body {
   animation: pase-aparece 0.8s cubic-bezier(0.16, 1, 0.3, 1) var(--t, 0s) backwards;
 }
 
-/* La foto del fondo: dos cuadros que se funden ida y vuelta (se queda en
-   cada uno y funde corto, para que no se vean encimados) y respira apenas. */
-@keyframes pase-fondo-funde {
-  0%,
-  38% {
-    opacity: 0;
-  }
-  50%,
-  88% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
+/* El fondo del inicio: una foto por oficio; se ve la que dice `data-oficio`
+   (lo escribe `PuestoQueCambia`) y se funde con la anterior. Respira apenas. */
+.pase-fondo img {
+  opacity: 0;
+  transition: opacity 0.7s ease;
+}
+.pase-fondo[data-oficio="mozo"] img[data-foto="mozo"],
+.pase-fondo[data-oficio="bartender"] img[data-foto="bartender"],
+.pase-fondo[data-oficio="barista"] img[data-foto="barista"],
+.pase-fondo[data-oficio="cocinero"] img[data-foto="cocinero"] {
+  opacity: 1;
 }
 @keyframes pase-fondo-respira {
   from {
@@ -9477,10 +9474,6 @@ html:has([data-palette="pase"]) body {
   to {
     transform: scale(1.06);
   }
-}
-.pase-fondo-funde {
-  opacity: 0;
-  animation: pase-fondo-funde 14s ease-in-out infinite;
 }
 .pase-fondo-respira {
   transform-origin: center 60%;
@@ -10014,7 +10007,6 @@ html:has([data-palette="pase"]) body {
   }
   .pase-entra,
   .pase-aparece,
-  .pase-fondo-funde,
   .pase-fondo-respira,
   .pase-cursor,
   [data-pin] .pase-pin,
@@ -10025,7 +10017,8 @@ html:has([data-palette="pase"]) body {
   [data-pin] .pase-pin {
     opacity: 1;
   }
-  .pase-contorno::before {
+  .pase-contorno::before,
+  .pase-fondo img {
     transition: none;
   }
   .pase-papel-sale,

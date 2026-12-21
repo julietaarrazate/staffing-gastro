@@ -9,6 +9,25 @@ import { LEGAL_OWNER } from "@/lib/legal";
 /** Los puestos que pasan por el título. */
 export const PUESTOS = ["mozo", "bartender", "bachero", "barista", "cocinero", "runner", "cajera", "moza"];
 
+/** Las fotos del fondo del inicio (`public/landing/pase/oficios/`): cuánto se apaga cada una para que el título se lea y qué parte queda a la vista cuando se recorta. */
+export const FOTOS_DE_OFICIO = [
+  { foto: "mozo", brillo: 0.5, encuadre: "50% 40%" },
+  { foto: "bartender", brillo: 0.95, encuadre: "50% 20%" },
+  { foto: "barista", brillo: 0.5, encuadre: "50% 75%" },
+  { foto: "cocinero", brillo: 0.6, encuadre: "50% 16%" },
+];
+/** Qué foto acompaña a cada puesto del título: hay cuatro fotos para ocho puestos. */
+export const FOTO_DEL_PUESTO: Record<string, string> = {
+  mozo: "mozo",
+  bartender: "bartender",
+  bachero: "cocinero",
+  barista: "barista",
+  cocinero: "cocinero",
+  runner: "mozo",
+  cajera: "barista",
+  moza: "mozo",
+};
+
 /** El pedido que se escribe solo en la comandera, dicho como en el salón. */
 export const PEDIDO = "Necesito un mozo hoy de 21 a 2, pago 70.000";
 /** Los tres datos del pedido que se subrayan cuando ya se leyó. */
