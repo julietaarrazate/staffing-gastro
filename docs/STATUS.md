@@ -28,7 +28,7 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- Abril · landing «/» (`frontend/components/landing/pase/`) · PR #935
+- (nadie por ahora)
 
 
 ---
@@ -132,6 +132,15 @@ de prender el cobro (tablero de la beta).
 
 Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
 
+- 🔴 **Landing «/»: reemplazar las cuatro fotos del fondo** (`frontend/public/landing/pase/oficios/`:
+  `mozo`, `bartender`, `barista`, `cocinero`). Se publicaron el 2026-12-21 (PR #935) con el «sí»
+  de Abril, tomadas de squareup.com (su sitio dice «© 2026 Block, Inc.»; no hay licencia
+  confirmada). Van fotos propias o de banco libre **con el mismo nombre** (el código no cambia);
+  cómo exportarlas, en `docs/design-system/fotos-landing.md`. De paso, que Julieta mire lo demás
+  que cambió en la landing ese día: los ejemplos ya no dicen a la vista que son inventados, una
+  sección queda fija al scroll, salieron el mapa animado y la sección de precios, y falta la
+  corrida E2E completa (no terminó en la sesión). Detalle en
+  `docs/historial/2026-12-21-landing-tarjetas-que-pasan.md`.
 - 🔴 **Antes de abrir la beta: marcar en producción las cuentas de prueba** (ADR-0049, lo hace
   la admin desde «Personas» → ficha → «Cuenta de prueba»; no se hizo desde el código). Ya
   quedan marcadas solas, por la migración 0080, las dos de «Ver como» (`prueba.trabajador` y
