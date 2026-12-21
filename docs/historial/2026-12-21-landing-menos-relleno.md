@@ -26,6 +26,13 @@ rediseñó nada: se sacó lo que el recurso marcaba como relleno.
   costo y cómo se paga el turno, juntos en «¿Cuánto cuesta?». La primera
   («¿Oído ya está disponible?») se comparte con `/como-funciona` y
   `/para-comercios`, que muestran la respuesta nueva.
+- **«Durante la beta no se cobra; después va a haber planes mensuales»**
+  reemplaza a «los planes se anuncian más adelante» en «¿Cuánto cuesta?», en
+  la página `/precios` (`app/precios/page.tsx`, `lib/paginas-publicas.ts`) y
+  en el texto para buscadores con IA (`lib/llms.ts`). Abril propuso anunciar
+  los montos o, si no, decir esto; eligió esto. Es la frase que ya usa «Mi
+  plan», sin montos (Julieta, 2026-12-12) y sin «gratis» para el local
+  (ADR-0020).
 - El pie de `/historia` enlazaba a `/#precios`; ahora va a `/precios`
   (`landing/story/LandingFooter.tsx`).
 - `e2e/landing.spec.ts` al día: la prueba de las tarjetas de precios pasó a
@@ -42,8 +49,8 @@ gigante y dos botones), que es la forma que la landing ya tiene.
 
 **Probado:** `npm run typecheck`, `npm run lint` (sin errores), las pruebas
 unitarias de glosario, `llms` y páginas públicas, `npm run build`,
-`e2e/landing.spec.ts` (30) y el guardián de diseño sobre «/» (claro y oscuro,
-390 y 1280 px). **No se corrió la E2E completa ni lo revisó otro agente:**
+`e2e/landing.spec.ts` (30), `e2e/paginas-publicas.spec.ts` y el guardián de
+diseño sobre «/» y `/precios` (claro y oscuro, 390 y 1280 px). **No se corrió la E2E completa ni lo revisó otro agente:**
 va antes de abrir el PR.
 
 **Queda abierto:**

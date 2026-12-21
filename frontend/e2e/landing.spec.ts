@@ -380,7 +380,7 @@ test("la landing no tiene sección de precios ni pide los planes: lo que se sabe
   const preguntas = page.locator("#preguntas");
   await preguntas.getByText("¿Cuánto cuesta?").click();
   await expect(preguntas.getByText(/Para quien trabaja, es gratis\. Al local no le cobramos comisión por turno/)).toBeVisible();
-  await expect(preguntas.getByText(/Los planes para locales se anuncian más adelante\./)).toBeVisible();
+  await expect(preguntas.getByText(/Durante la beta no se cobra; después va a haber planes mensuales\./)).toBeVisible();
   // Ningún monto de plan.
   await expect(preguntas).not.toContainText("por mes");
   expect(pedidos).toEqual([]);

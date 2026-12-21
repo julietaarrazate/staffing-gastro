@@ -3,7 +3,7 @@ import { PRECIOS, metadataDe } from "@/lib/paginas-publicas";
 
 export const metadata = metadataDe(PRECIOS);
 
-// Sin montos hasta que se anuncien los planes, igual que la carta de la portada.
+// Sin montos hasta que se anuncien los planes; durante la beta no se cobra, como dice «Mi plan» (2026-12-21).
 export default function PreciosPage() {
   return (
     <PaginaPublica pagina={PRECIOS}>
@@ -21,8 +21,8 @@ export default function PreciosPage() {
       </Seccion>
       <Seccion titulo="Para los locales: planes por suscripción">
         <p>
-          <strong className="font-semibold text-ink">Planes próximamente disponibles.</strong> Oído va a ofrecer planes
-          de suscripción para establecimientos, sin comisión por turno; se anunciarán próximamente.
+          <strong className="font-semibold text-ink">Durante la beta no se cobra.</strong> Después, Oído va a ofrecer
+          planes mensuales para establecimientos, sin comisión por turno.
         </p>
         <p>Podés crear tu cuenta para recibir información sobre su lanzamiento.</p>
       </Seccion>

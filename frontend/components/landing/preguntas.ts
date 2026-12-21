@@ -8,7 +8,9 @@
  * (`docs/design-system/voz.md`): «el local» y «quien trabaja», sin «el
  * establecimiento» ni «se realiza». "¿Cuánto cuesta?" volvió ese día, porque
  * la landing ya no tiene sección de precios, y junta el costo con cómo se
- * paga el turno; los barrios van en la primera.
+ * paga el turno; los barrios van en la primera. Sin montos (Julieta,
+ * 2026-12-12) y sin «gratis» para el local (ADR-0020): dice lo mismo que
+ * «Mi plan», «Durante la beta no se cobra».
  *
  * Sólo van respuestas que el producto ya cumple (y, desde el
  * 2026-12-12, las que dicen con franqueza lo que todavía no). Quedan afuera hasta tenerlas
@@ -37,7 +39,7 @@ export const PREGUNTAS: { pregunta: string; respuesta: string }[] = [
   {
     pregunta: "¿Cuánto cuesta?",
     respuesta:
-      "Para quien trabaja, es gratis. Al local no le cobramos comisión por turno: el turno se lo paga directo a quien trabajó, lo que acordaron entre los dos. Los planes para locales se anuncian más adelante.",
+      "Para quien trabaja, es gratis. Al local no le cobramos comisión por turno: el turno se lo paga directo a quien trabajó, lo que acordaron entre los dos. Durante la beta no se cobra; después va a haber planes mensuales.",
   },
   {
     pregunta: "¿Qué pasa si la persona no viene?",
