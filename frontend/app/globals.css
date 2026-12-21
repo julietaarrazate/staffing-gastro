@@ -9467,6 +9467,13 @@ html:has([data-palette="pase"]) body {
 .pase-fondo[data-oficio="cocinero"] img[data-foto="cocinero"] {
   opacity: 1;
 }
+/* Con el cierre en pantalla, la de cocina, diga lo que diga el título. */
+.pase-fondo[data-cierre][data-oficio] img:not([data-foto="cocinero"]) {
+  opacity: 0;
+}
+.pase-fondo[data-cierre] img[data-foto="cocinero"] {
+  opacity: 1;
+}
 @keyframes pase-fondo-respira {
   from {
     transform: scale(1.02);

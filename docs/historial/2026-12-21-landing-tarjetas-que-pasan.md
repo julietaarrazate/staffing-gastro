@@ -74,9 +74,11 @@ sin hallazgos. Referencias de la biblioteca: la frase que se enciende de
 Real Food y el párrafo blanco y gris de Linear. En el celular va antes de
 la comanda aparte.
 
-**El cierre, en negro pleno** (pedido de Abril: «el inicio y el final como
-en Square»). `Cierre` lleva `bg-pase-fondo` y ya no deja ver la foto fija
-del fondo.
+**El cierre** quedó un rato en negro pleno y volvió a mostrar el fondo
+(pedido de Abril: «sumale lo mismo a la parte de abajo que quedó negra»):
+mientras el cierre está en pantalla, `Fondo` se marca `data-cierre` y
+muestra la foto de cocina, con un velo en `Cierre` para que el título se
+lea.
 
 **El fondo del inicio cambia de foto con el oficio** (pedido de Abril, que
 vio una versión de Julieta donde la imagen cambia con el oficio y pidió

@@ -568,8 +568,14 @@ test("landing «Pase»: negra, con el título en tiza, el isotipo arriba y en el
   await expect(fondo).toHaveAttribute("data-oficio", "bartender", { timeout: 15000 });
   await expect(fondo.locator('img[data-foto="bartender"]')).toHaveCSS("opacity", "1");
   await expect(fondo.locator('img[data-foto="mozo"]')).toHaveCSS("opacity", "0");
-  // El cierre va en negro pleno: tapa el fondo.
-  await expect(page.locator("#cierre")).toHaveCSS("background-color", "rgb(10, 10, 10)");
+  // En el cierre vuelve a verse el fondo, con la foto de cocina.
+  await expect(fondo).not.toHaveAttribute("data-cierre", "");
+  await page.locator("#cierre-titulo").scrollIntoViewIfNeeded();
+  await expect(fondo).toHaveAttribute("data-cierre", "");
+  await expect(page.locator("#cierre")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(fondo.locator('img[data-foto="cocinero"]')).toHaveCSS("opacity", "1");
+  await expect(fondo.locator('img[data-foto="mozo"]')).toHaveCSS("opacity", "0");
+  await expect(fondo.locator('img[data-foto="bartender"]')).toHaveCSS("opacity", "0");
   // La azul «tinta» no se descarga: ni su encabezado ni su rueda de fotos.
   await expect(page.locator(".landing-hero, .landing-isotipo-cab")).toHaveCount(0);
 });
