@@ -11,8 +11,9 @@ repetido dos segmentos». Va en la rama `claude/gallant-hopper-4xkenx`,
 **Qué cambió:**
 
 - **Los dos lados** (`pase/DosLados.tsx`) ya no muestran los planos del
-  barrio. Sobre negro queda una frase por lado («Alguien libre, a pocas
-  cuadras» / «Turnos cerca tuyo, cuando quieras», los títulos de antes) y la pastilla «Necesito personal | Quiero
+  barrio. Sobre negro queda una frase por lado («Personal verificado, cerca
+  de tu local» / «Encontrá trabajo en gastronomía, por turno y cerca
+  tuyo») y la pastilla «Necesito personal | Quiero
   trabajar», ahora blanca sobre negro.
 - **La fila de tarjetas** (`pase/Pasada.tsx`, nuevo): diez tarjetas
   cuadradas en una sola fila que cruza de derecha a izquierda con el
@@ -33,9 +34,23 @@ repetido dos segmentos». Va en la rama `claude/gallant-hopper-4xkenx`,
   en grilla. Sin JavaScript, los dos lados van uno debajo del otro con sus
   ejemplos escritos como lista (la misma lista que lee el lector de
   pantalla cuando hay tarjetas).
-- **Debajo, el botón de alta del lado elegido** y el aviso «Las personas,
-  los locales y los pagos de las tarjetas son de ejemplo», que reemplaza al
-  rótulo «Ejemplo» de las listas.
+- **Debajo, el botón de alta del lado elegido, solo.** El aviso de que las
+  personas, los locales y los pagos son de ejemplo (antes, el rótulo
+  «Ejemplo» de cada lista) **ya no está en la página**: se propuso pasarlo
+  al pie en letra chica y Abril pidió borrarlo.
+- **«Abrimos barrio por barrio. Creá tu cuenta ahora y te avisamos el día
+  del arranque.» ya no está** debajo de los botones del inicio ni en el
+  cierre (pedido de Abril; dijo que Julieta, que había escrito el texto, ya
+  lo sabe). Lo mismo sigue en la primera pregunta, «¿Oído ya está
+  disponible?». Se fue `AVISO` de `pase/datos.ts`.
+- **La frase del local** pasó de «Alguien libre, a pocas cuadras» a
+  «Personal verificado, cerca de tu local»: Abril pidió algo que el dueño
+  de un bar entienda más rápido. Lo que Oído verifica es la identidad; la
+  tarjeta «Identidad verificada» que pasa al lado lo aclara.
+- **La frase de quien trabaja** pasó de «Turnos cerca tuyo, cuando
+  quieras» a «Encontrá trabajo en gastronomía, por turno y cerca tuyo»: a
+  Abril «turnos» sola no le terminaba de decir que es un trabajo, y eligió
+  esta.
 - **Se fueron** `pase/Camino.tsx`, `pase/Turnos.tsx` y `pase/Plano.tsx`
   (quedan en el historial de git), y de `globals.css` el sello del plano
   (`.pase-oido`) y el aro que late (`.pase-late`). `TURNOS` de
@@ -55,7 +70,9 @@ pie, y eso es identidad, así que **no se tocó**.
 
 **Queda abierto:**
 
-- **Para confirmar con Julieta antes de producción:** que una sección
+- **Para confirmar con Julieta antes de producción:** que la landing ya
+  no dice a la vista que las personas, los puntajes y los turnos de las
+  tarjetas son inventados; que una sección
   quede fija al scroll (la landing tenía la regla de no fijar nada, con una
   prueba) y que se va el plano animado. Siguen abiertas las dos de la
   entrada anterior (precios sin sección y la voz en precios y ausencias).

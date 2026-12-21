@@ -50,11 +50,10 @@ test("arriba de todo dice qué es y para quién, con los dos caminos al alta", a
   const inicio = page.locator("#inicio");
   await expect(inicio.getByText("Personal gastronómico por turno en Buenos Aires.")).toBeVisible();
   await expect(inicio.locator(".pase-bajada")).toHaveCount(1);
-  // Bajo los botones, qué pasa al tocarlos mientras Oído abre barrio por
-  // barrio: en positivo y sin un barrio primero (Julieta, 2026-12-13).
-  await expect(inicio.locator(".pase-aviso")).toHaveText(
-    "Abrimos barrio por barrio. Creá tu cuenta ahora y te avisamos el día del arranque."
-  );
+  // Bajo los botones no hay más texto (Abril, 2026-12-21): que Oído abre barrio por barrio lo cuenta la primera pregunta.
+  await expect(page.locator("[data-landing] .pase-aviso")).toHaveCount(0);
+  await expect(inicio).not.toContainText("Abrimos barrio por barrio");
+  await expect(page.locator("#cierre")).not.toContainText("Abrimos barrio por barrio");
   const landing = page.locator("[data-landing]");
   await expect(landing.getByText(/Abrimos primero en Palermo|Todavía no/)).toHaveCount(0);
   await expect(landing.getByText(/Así se ve en la app/i)).toHaveCount(0);
@@ -276,16 +275,16 @@ test("los dos lados: la pastilla cambia la frase y da vuelta las tarjetas, de qu
   await expect(lados).toHaveCSS("background-color", "rgb(10, 10, 10)");
   await expect(como).toBeVisible();
   await expect(trabajar).toBeHidden();
-  await expect(como.getByRole("heading", { level: 2 })).toHaveText("Alguien libre, a pocas cuadras");
+  await expect(como.getByRole("heading", { level: 2 })).toHaveText("Personal verificado, cerca de tu local");
   // La frase va sola: sin renglón gris debajo (Abril, 2026-12-21).
   await expect(lados.locator(".pase-pasada-frase p")).toHaveCount(0);
   // Lo que muestran las tarjetas está escrito como lista, para el lector de pantalla.
   await expect(como.getByRole("listitem")).toHaveCount(5);
   await expect(como.getByRole("listitem").first()).toHaveText("Lucía M., moza, a 4 cuadras, 4,9 en 23 turnos");
   await expect(lados.locator(".pase-lugar").nth(2).locator(".pase-cara-local")).toContainText("Lucía M.");
-  // El camino al alta, con el mismo botón del inicio, y el aviso de que son ejemplos.
+  // El camino al alta, con el mismo botón del inicio, y sin renglones chicos alrededor (Abril, 2026-12-21).
   await expect(lados.getByRole("link", { name: "Necesito personal" })).toHaveAttribute("href", "/register?rol=comercio");
-  await expect(lados).toContainText("Las personas, los locales y los pagos de las tarjetas son de ejemplo.");
+  await expect(lados).not.toContainText("de ejemplo");
   // Del otro lado: otra frase, los turnos publicados y el otro botón.
   await trabajo.click();
   await expect(trabajo).toHaveAttribute("aria-pressed", "true");
@@ -293,7 +292,7 @@ test("los dos lados: la pastilla cambia la frase y da vuelta las tarjetas, de qu
   await expect(lados).toHaveAttribute("data-pase-lados", "trabajo");
   await expect(trabajar).toBeVisible();
   await expect(como).toBeHidden();
-  await expect(trabajar.getByRole("heading", { level: 2 })).toHaveText("Turnos cerca tuyo, cuando quieras");
+  await expect(trabajar.getByRole("heading", { level: 2 })).toHaveText("Encontrá trabajo en gastronomía, por turno y cerca tuyo");
   await expect(trabajar.getByRole("listitem")).toHaveCount(10);
   await expect(trabajar.getByRole("listitem").first()).toHaveText("Bartender en Bar La Vasca. Hoy, de 21 a 2 h, $70.000, a 4 cuadras");
   await expect(lados.locator(".pase-lugar").first().locator(".pase-cara-trabajo")).toContainText("$70.000");

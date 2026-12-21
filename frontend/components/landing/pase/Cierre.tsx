@@ -1,6 +1,5 @@
 import Reveal from "../Reveal";
 import { NecesitoPersonal, QuieroTrabajar } from "./Botones";
-import { AVISO } from "./datos";
 
 /**
  * El último empujón, igual que el inicio: el título en tiza, los dos caminos
@@ -25,9 +24,6 @@ export default function Cierre() {
       <Reveal delay={200} className="mt-10 flex flex-col gap-2 sm:flex-row">
         <NecesitoPersonal cta="cierre" />
         <QuieroTrabajar cta="cierre-trabajo" />
-      </Reveal>
-      <Reveal delay={300}>
-        <p className="pase-aviso mt-5 max-w-xs text-sm leading-snug text-white sm:max-w-sm sm:text-base">{AVISO}</p>
       </Reveal>
     </section>
   );

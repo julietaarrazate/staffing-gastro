@@ -5,7 +5,7 @@ import { NecesitoPersonal, QuieroTrabajar } from "./Botones";
 import Comandera from "./Comandera";
 import Isotipo from "./Isotipo";
 import PuestoQueCambia from "./PuestoQueCambia";
-import { AVISO, PUESTOS } from "./datos";
+import { PUESTOS } from "./datos";
 import { useEnVista } from "./useEnVista";
 
 /** Cuánto tarda la apertura en destapar la página: recién ahí empieza a escribirse el pedido. */
@@ -69,7 +69,6 @@ export default function Inicio() {
                   <NecesitoPersonal cta="hero" />
                   <QuieroTrabajar cta="hero-trabajo" />
                 </div>
-                <p className="pase-aviso max-w-[18rem] text-sm leading-snug text-white sm:max-w-xs">{AVISO}</p>
               </div>
             </div>
           </div>

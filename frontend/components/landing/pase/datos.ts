@@ -2,8 +2,8 @@ import { LEGAL_OWNER } from "@/lib/legal";
 
 /**
  * Textos y ejemplos de la landing «Pase». Las personas, los locales y los
- * pagos son de ejemplo (inventados), y la página lo dice debajo de las
- * tarjetas donde aparecen.
+ * pagos son de ejemplo (inventados). Desde el 2026-12-21 la página no lo
+ * dice a la vista (pedido de Abril).
  */
 
 /** Los puestos que pasan por el título. */
@@ -38,13 +38,6 @@ export const PERFILES = [
 
 /** En cuadras, que es como se mide en Buenos Aires (una cuadra, unos 100 m). */
 export const distancia = (m: number) => `a ${Math.max(1, Math.round(m / 100))} cuadras`;
-
-/**
- * Qué pasa al tocar un botón mientras Oído abre barrio por barrio. En
- * positivo, con las palabras de las preguntas frecuentes (Julieta,
- * 2026-12-13: «nunca hay que poner que no»).
- */
-export const AVISO = "Abrimos barrio por barrio. Creá tu cuenta ahora y te avisamos el día del arranque.";
 
 export const ALTA_LOCAL = "/register?rol=comercio";
 export const ALTA_TRABAJO = "/register?rol=trabajador";

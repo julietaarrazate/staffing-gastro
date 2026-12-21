@@ -66,7 +66,7 @@ export default function DosLados() {
           <div className="pase-pasada-centro">
             <div className={cn(listo && "grid grid-cols-[minmax(0,1fr)]")}>
               <section id="como" aria-labelledby="como-titulo" inert={listo && trabajo} className={frase(listo && trabajo)}>
-                <h2 id="como-titulo">Alguien libre, a pocas cuadras</h2>
+                <h2 id="como-titulo">Personal verificado, cerca de tu local</h2>
                 <ul className={lista}>
                   {PERFILES.map((p) => (
                     <li key={p.nombre}>
@@ -78,7 +78,7 @@ export default function DosLados() {
                 </ul>
               </section>
               <section id="trabajar" aria-labelledby="trabajar-titulo" inert={listo && !trabajo} className={frase(listo && !trabajo)}>
-                <h2 id="trabajar-titulo">Turnos cerca tuyo, cuando quieras</h2>
+                <h2 id="trabajar-titulo">Encontrá trabajo en gastronomía, por turno y cerca tuyo</h2>
                 <ul className={lista}>
                   {TURNOS.map((x, i) => (
                     <li key={i}>
@@ -111,10 +111,7 @@ export default function DosLados() {
           </div>
         </div>
       </div>
-      <div className="relative flex flex-col items-center gap-4 px-4 pb-16 pt-2 text-center sm:pb-24">
-        {listo && (trabajo ? <QuieroTrabajar cta="trabajar" /> : <NecesitoPersonal cta="como" />)}
-        <p className="max-w-md text-sm text-white/75">Las personas, los locales y los pagos de las tarjetas son de ejemplo.</p>
-      </div>
+      <div className="relative flex justify-center px-4 pb-16 pt-2 sm:pb-24">{listo && (trabajo ? <QuieroTrabajar cta="trabajar" /> : <NecesitoPersonal cta="como" />)}</div>
     </div>
   );
 }
