@@ -47,7 +47,8 @@ La landing (`/`) es «Pase» (`frontend/components/landing/pase/`):
 - **Lo que no cambia:** las siete preguntas y sus datos estructurados, el
   título y la descripción para Google, los enlaces de alta, los pasos para
   instalar la app, «Compartir» en el pie, las direcciones `/#trabajar`,
-  `/#precios`, `/#preguntas` y `/#instalar`, y `/historia`.
+  `/#preguntas` y `/#instalar`, y `/historia` (`/#precios` existió hasta el
+  2026-12-21: la sección de precios salió y quedó la página `/precios`).
 - **Lo que se va con la azul:** el campo donde se podía escribir un pedido
   (la comanda ahora es un ejemplo que se mira), la rueda de fotos del
   inicio, el mapa real de Palermo y las tres caras de «Para trabajar».

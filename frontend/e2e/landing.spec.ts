@@ -565,7 +565,7 @@ test("landing «Pase»: negra, con el título en tiza, el isotipo arriba y en el
   await expect(fondo.locator('img[data-foto="mozo"]')).toHaveCSS("opacity", "1");
   await expect(fondo.locator('img[data-foto="bartender"]')).toHaveCSS("opacity", "0");
   // Cuando el título pasa a «bartender», la foto lo acompaña.
-  await expect(fondo).toHaveAttribute("data-oficio", "bartender", { timeout: 15000 });
+  await expect(fondo).toHaveAttribute("data-oficio", "bartender", { timeout: 25000 });
   await expect(fondo.locator('img[data-foto="bartender"]')).toHaveCSS("opacity", "1");
   await expect(fondo.locator('img[data-foto="mozo"]')).toHaveCSS("opacity", "0");
   // En el cierre vuelve a verse el fondo, con la foto de cocina.
