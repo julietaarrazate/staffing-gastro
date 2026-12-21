@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import {
   debeReportarError,
   esErrorDeCarga,
@@ -32,19 +32,19 @@ async function reportar(error: unknown): Promise<void> {
  *   anti-loop, y NO lo reporta (es ruido; la recarga lo arregla);
  * - si no llegó el código de la pantalla, también recarga;
  * - todo error de la versión actual se reporta, recargue o no.
- * Devuelve `true` cuando «Probar de nuevo» tiene que recargar completo en vez
- * de volver a dibujar (`reset` no arregla ni una carga fallida ni un bundle viejo).
+ * «Probar de nuevo» recarga la página entera siempre (`recargarPagina`): el
+ * `reset` de Next vuelve a dibujar con lo que el navegador ya tiene en memoria,
+ * y si eso es lo que está mal (una pantalla de una versión anterior, una carga
+ * fallida) se rompe igual; pasó tres veces seguidas en producción (2026-12-20).
  */
-export function useRecargaPorError(error: unknown): boolean {
+export function useRecargaPorError(error: unknown): void {
   const deCarga = esErrorDeCarga(error);
-  const [versionNueva, setVersionNueva] = useState(false);
 
   useEffect(() => {
     let vivo = true;
     void (async () => {
       const versionVieja = hayVersionDistinta(VERSION_LOCAL, await pedirVersionRemota());
       if (!vivo) return;
-      if (versionVieja) setVersionNueva(true);
       const vaARecargar = (deCarga || versionVieja) && puedeRecargarPorError();
       if (debeReportarError({ versionVieja, vaARecargar })) await reportar(error);
       if (vaARecargar) window.location.reload();
@@ -53,6 +53,9 @@ export function useRecargaPorError(error: unknown): boolean {
       vivo = false;
     };
   }, [error, deCarga]);
+}
 
-  return deCarga || versionNueva;
+/** Lo que hace «Probar de nuevo» en las dos pantallas de error. */
+export function recargarPagina(): void {
+  window.location.reload();
 }
