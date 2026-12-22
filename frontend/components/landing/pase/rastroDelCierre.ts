@@ -17,6 +17,12 @@ const QUIETA = "(prefers-reduced-motion: reduce)";
 
 const poner = (x: number, y: number, escala = 1) => `translate3d(${x}px, ${y}px, 0) scale(${escala})`;
 
+/**
+ * Cuánto acercarse a la meta en este cuadro, si a 60 cuadros por segundo es
+ * `parte`: así se mueve igual en una pantalla de 120 Hz o en un equipo lento.
+ */
+const acercar = (parte: number, ms: number) => 1 - (1 - parte) ** (ms / (1000 / 60));
+
 type Punto = { x: number; y: number };
 type Modo = {
   /** La sección entró en pantalla. */
@@ -30,7 +36,7 @@ type Modo = {
 const CHICA = 1 / 3;
 /** Px entre una tarjeta del rastro y la siguiente. */
 const PASO = 120;
-/** Cuánto se acerca el rastro al mouse en cada cuadro: viene un poco atrás. */
+/** Cuánto se acerca el rastro al mouse por cuadro, a 60 por segundo: viene un poco atrás. */
 const DEMORA = 0.13;
 const ENTRA = 100;
 const QUEDA = 300;
@@ -52,6 +58,8 @@ function rastro(seccion: HTMLElement, tarjetas: HTMLElement[], quieta: boolean):
   let mouse: Punto | null = null;
   let pos: Punto = { x: 0, y: 0 };
   let ultima: Punto = { x: 0, y: 0 };
+  /** Cuándo fue el cuadro anterior; 0 si el rastro estaba quieto. */
+  let antes = 0;
 
   function tomar() {
     const t = tarjetas[turno++ % tarjetas.length];
@@ -98,10 +106,12 @@ function rastro(seccion: HTMLElement, tarjetas: HTMLElement[], quieta: boolean):
     );
   }
 
-  function seguir() {
+  function seguir(ahora: number) {
     cuadro = 0;
     if (!mouse) return;
-    pos = { x: pos.x + (mouse.x - pos.x) * DEMORA, y: pos.y + (mouse.y - pos.y) * DEMORA };
+    const parte = acercar(DEMORA, antes ? ahora - antes : 1000 / 60);
+    antes = ahora;
+    pos = { x: pos.x + (mouse.x - pos.x) * parte, y: pos.y + (mouse.y - pos.y) * parte };
     let d = Math.hypot(pos.x - ultima.x, pos.y - ultima.y);
     while (d >= PASO) {
       ultima = { x: ultima.x + ((pos.x - ultima.x) / d) * PASO, y: ultima.y + ((pos.y - ultima.y) / d) * PASO };
@@ -109,6 +119,7 @@ function rastro(seccion: HTMLElement, tarjetas: HTMLElement[], quieta: boolean):
       d = Math.hypot(pos.x - ultima.x, pos.y - ultima.y);
     }
     if (Math.hypot(mouse.x - pos.x, mouse.y - pos.y) > 0.5) cuadro = requestAnimationFrame(seguir);
+    else antes = 0;
   }
 
   function mover(e: PointerEvent) {
@@ -133,6 +144,7 @@ function rastro(seccion: HTMLElement, tarjetas: HTMLElement[], quieta: boolean):
     window.clearTimeout(espera);
     cancelAnimationFrame(cuadro);
     cuadro = 0;
+    antes = 0;
     mouse = null;
     apagarFondo();
   }
@@ -167,6 +179,8 @@ function aro(seccion: HTMLElement, tarjetas: HTMLElement[], quieta: boolean): Mo
   let cuadro = 0;
   /** Lo bajado, con la inercia de quien gira algo. `null`, sin arrancar. */
   let bajado: number | null = null;
+  /** Cuándo fue el cuadro anterior; 0 si el aro estaba quieto. */
+  let antes = 0;
 
   function pintar() {
     const w = seccion.clientWidth;
@@ -187,13 +201,16 @@ function aro(seccion: HTMLElement, tarjetas: HTMLElement[], quieta: boolean): Mo
     });
   }
 
-  function girar() {
+  function girar(ahora: number) {
     cuadro = 0;
+    const parte = acercar(0.16, antes ? ahora - antes : 1000 / 60);
+    antes = ahora;
     const meta = window.innerHeight - seccion.getBoundingClientRect().top;
-    bajado = bajado === null ? meta : bajado + (meta - bajado) * 0.16;
+    bajado = bajado === null ? meta : bajado + (meta - bajado) * parte;
     if (Math.abs(meta - bajado) < 0.3) bajado = meta;
     pintar();
     if (visible && !quieta && bajado !== meta) cuadro = requestAnimationFrame(girar);
+    else antes = 0;
   }
 
   function mirar() {
@@ -204,6 +221,7 @@ function aro(seccion: HTMLElement, tarjetas: HTMLElement[], quieta: boolean): Mo
     visible = false;
     cancelAnimationFrame(cuadro);
     cuadro = 0;
+    antes = 0;
     bajado = null;
   }
 

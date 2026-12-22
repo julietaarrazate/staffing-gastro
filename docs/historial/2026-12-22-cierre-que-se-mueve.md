@@ -1,4 +1,4 @@
-# Landing: el cierre se mueve, con una animación para la compu y otra para el celular (#PR)
+# Landing: el cierre se mueve, con una animación para la compu y otra para el celular (#939)
 
 **Pedido:** Julieta. Le gustó cómo termina la página de inicio de Square y mandó dos videos,
 uno de la compu y otro del celular, porque «no resuelve lo mismo en mobile que en web». Aprobó la
