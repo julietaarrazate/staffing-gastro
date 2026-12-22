@@ -348,6 +348,106 @@ test("una idea por pantalla: el problema, la comanda del celular y el cierre la 
   expect(derecha, "letra al doble en 320 px").toBeLessThanOrEqual(320 - 15);
 });
 
+// El final de Square (Julieta, 2026-12-22): en la compu y en el celular son dos animaciones distintas.
+test("el cierre en la compu: una tarjeta grande apagada que cambia, un rastro que sigue al mouse y se apaga", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await sinSesion(page);
+  await page.goto("/");
+  const cierre = page.locator("#cierre");
+  const tarjetas = cierre.locator(".pase-cierre-tarjetas img");
+  await expect(tarjetas).toHaveCount(14);
+  expect(await tarjetas.evaluateAll((fotos) => fotos.every((f) => f.getAttribute("alt") === ""))).toBe(true);
+  await page.evaluate(() => window.scrollTo(0, document.querySelector("#cierre")!.getBoundingClientRect().top + window.scrollY));
+  await expect(cierre).not.toHaveAttribute("data-aro");
+  /** Las que se ven: cuál es, cuánto mide y cuánto brilla. */
+  const vistas = () =>
+    tarjetas.evaluateAll((fotos) =>
+      fotos
+        .map((f) => ({ src: f.getAttribute("src"), lado: Math.round(f.getBoundingClientRect().width), brillo: +getComputedStyle(f).opacity }))
+        .filter((f) => f.brillo > 0.02)
+    );
+  // Quieto: una sola, grande y apagada. Y va cambiando.
+  await expect.poll(async () => (await vistas()).map((v) => [v.lado, +v.brillo.toFixed(2)])).toEqual([[480, 0.3]]);
+  const primera = (await vistas())[0].src;
+  await expect.poll(async () => (await vistas()).some((v) => v.src !== primera), { timeout: 6000 }).toBe(true);
+  // Al mover: varias chicas y ninguna grande.
+  await page.mouse.move(300, 200);
+  let masALaVez = 0;
+  for (let i = 0; i <= 40; i++) {
+    await page.mouse.move(300 + i * 20, 200 + Math.sin(i / 6) * 120);
+    if (i % 8 === 0) masALaVez = Math.max(masALaVez, (await vistas()).filter((v) => v.lado <= 161).length);
+  }
+  await expect.poll(async () => (masALaVez = Math.max(masALaVez, (await vistas()).filter((v) => v.lado <= 161).length))).toBeGreaterThanOrEqual(3);
+  expect((await vistas()).filter((v) => v.lado > 200 && v.brillo > 0.29)).toEqual([]);
+  // Al parar se apagan todas y queda negro; al rato vuelve la grande.
+  await expect.poll(vistas, { intervals: [50] }).toEqual([]);
+  await expect.poll(async () => (await vistas()).map((v) => v.lado), { timeout: 6000 }).toEqual([480]);
+  // Las tarjetas nunca se llevan el clic.
+  await expect(cierre.getByRole("link", { name: "Necesito personal" })).toHaveAttribute("href", /register/);
+  await cierre.getByRole("link", { name: "Necesito personal" }).click({ trial: true });
+});
+
+test.describe("el cierre en el celular", () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  for (const [width, height] of [[320, 568], [390, 844], [844, 390], [768, 1024]]) {
+    test(`las tarjetas forman un aro que gira al bajar y no pisa el título ni los botones, a ${width}x${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await sinSesion(page);
+      await page.goto("/");
+      const cierre = page.locator("#cierre");
+      await expect(cierre).toHaveAttribute("data-aro", "");
+      const en = (parte: number) =>
+        page.evaluate(async (f) => {
+          const c = document.querySelector<HTMLElement>("#cierre")!;
+          const arriba = c.getBoundingClientRect().top + window.scrollY;
+          window.scrollTo({ top: arriba - window.innerHeight * (1 - f), behavior: "instant" });
+          // Hasta que el giro alcanza al scroll.
+          const fotos = [...document.querySelectorAll<HTMLElement>(".pase-cierre-tarjetas img")];
+          let antes = "";
+          for (let i = 0; i < 90; i++) {
+            await new Promise((r) => requestAnimationFrame(r));
+            const ahora = fotos.map((x) => x.style.transform).join();
+            if (ahora === antes && i > 3) break;
+            antes = ahora;
+          }
+          const texto = [...c.querySelectorAll("h2 span, a")].map((x) => x.getBoundingClientRect());
+          let roce = 0;
+          for (const foto of fotos) {
+            const a = foto.getBoundingClientRect();
+            for (const b of texto) roce = Math.max(roce, Math.min(Math.min(a.right, b.right) - Math.max(a.left, b.left), Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)));
+          }
+          return { lugares: antes, roce, desborde: document.documentElement.scrollWidth - window.innerWidth };
+        }, parte);
+      const momentos = [await en(0.6), await en(0.8), await en(1), await en(1.2)];
+      expect(new Set(momentos.map((m) => m.lugares)).size, "gira con el scroll").toBe(4);
+      for (const m of momentos) {
+        expect(m.roce, "apenas roza").toBeLessThanOrEqual(8);
+        expect(m.desborde).toBeLessThanOrEqual(0);
+      }
+      // Unas prendidas y otras apagadas.
+      const brillo = await cierre.locator(".pase-cierre-tarjetas img").evaluateAll((fotos) => fotos.map((f) => +(f as HTMLElement).style.opacity));
+      expect(Math.max(...brillo)).toBe(1);
+      expect(Math.min(...brillo)).toBe(0);
+    });
+  }
+
+  test("con «reducir movimiento» el aro queda quieto y el título, a la vista", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await sinSesion(page);
+    await page.goto("/");
+    const lugares = () => page.locator(".pase-cierre-tarjetas img").evaluateAll((fotos) => fotos.map((f) => (f as HTMLElement).style.transform).join());
+    await page.evaluate(() => window.scrollTo(0, document.querySelector("#cierre")!.getBoundingClientRect().top + window.scrollY - 200));
+    await expect.poll(lugares).toContain("translate3d");
+    const antes = await lugares();
+    await page.evaluate(() => window.scrollBy(0, 200));
+    await page.waitForTimeout(300);
+    expect(await lugares()).toBe(antes);
+    await expect(page.locator("#cierre-titulo span").last()).toHaveCSS("opacity", "1");
+  });
+});
+
 // El efecto de la portada de antiwebslop.com (Julieta, 2026-12-22): primero la frase; después entran, pasan y se van todas las tarjetas.
 for (const [width, height] of [[1280, 800], [768, 1024], [390, 844]]) {
   test(`los dos lados: la frase llega sola, las tarjetas la rodean y al final queda el botón, a ${width}x${height}`, async ({ page }) => {
@@ -903,14 +1003,8 @@ test("landing «Pase»: negra, con el título en tiza, el isotipo arriba y en el
   await expect(fondo).toHaveAttribute("data-oficio", "bartender", { timeout: 25000 });
   await expect(fondo.locator('img[data-foto="bartender"]')).toHaveCSS("opacity", "1");
   await expect(fondo.locator('img[data-foto="mozo"]')).toHaveCSS("opacity", "0");
-  // En el cierre vuelve a verse el fondo, con la foto de cocina.
-  await expect(fondo).not.toHaveAttribute("data-cierre", "");
-  await page.locator("#cierre-titulo").scrollIntoViewIfNeeded();
-  await expect(fondo).toHaveAttribute("data-cierre", "");
-  await expect(page.locator("#cierre")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await expect(fondo.locator('img[data-foto="cocinero"]')).toHaveCSS("opacity", "1");
-  await expect(fondo.locator('img[data-foto="mozo"]')).toHaveCSS("opacity", "0");
-  await expect(fondo.locator('img[data-foto="bartender"]')).toHaveCSS("opacity", "0");
+  // El cierre tapa el fondo: es negro, con sus propias tarjetas.
+  await expect(page.locator("#cierre")).toHaveCSS("background-color", "rgb(10, 10, 10)");
   // La azul «tinta» no se descarga: ni su encabezado ni su rueda de fotos.
   await expect(page.locator(".landing-hero, .landing-isotipo-cab")).toHaveCount(0);
 });
