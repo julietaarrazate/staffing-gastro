@@ -19,7 +19,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       <link
         rel="preload"
         as="image"
-        href="/landing/pase/riel-1.webp"
+        href="/landing/pase/acceso-comandas.webp"
         media="(max-width: 1023px)"
         fetchPriority="high"
       />
