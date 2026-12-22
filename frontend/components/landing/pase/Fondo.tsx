@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { FOTOS_DE_OFICIO } from "./datos";
 
 /**
@@ -12,27 +13,27 @@ import { FOTOS_DE_OFICIO } from "./datos";
  * Reemplaza desde el 2026-12-21 (pedido de Abril) a la foto del riel de
  * comandas, que era generada y se notaba por el tono naranja.
  *
- * OJO, antes de producción: las cuatro fotos se tomaron de squareup.com
- * (fondos de su página de inicio, © Block, Inc.) por indicación de Abril,
- * para ver cómo queda. No hay licencia confirmada: hay que reemplazarlas por
- * fotos propias o de banco libre, con el mismo nombre, antes de publicar.
+ * Desde el 2026-12-22 las fotos son propias (Julieta las generó con IA, con el
+ * mismo pedido para que parezcan de un solo fotógrafo) y hay dos por oficio:
+ * vertical para el celular y horizontal desde 640 px. Dónde va la cara en cada
+ * pantalla lo calcula `.pase-fondo img` (`globals.css`).
  */
 export default function Fondo() {
   return (
     <div aria-hidden data-pase-fondo data-oficio={FOTOS_DE_OFICIO[0].foto} className="pase-fondo pointer-events-none fixed inset-x-0 top-0 z-0 h-[100lvh] overflow-hidden bg-pase-fondo">
       <div className="pase-fondo-respira absolute inset-0">
-        {FOTOS_DE_OFICIO.map(({ foto, brillo, encuadre }, i) => (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            key={foto}
-            data-foto={foto}
-            src={`/landing/pase/oficios/${foto}.webp`}
-            alt=""
-            decoding="async"
-            fetchPriority={i === 0 ? "high" : "low"}
-            className="absolute inset-0 size-full object-cover"
-            style={{ filter: `brightness(${brillo})`, objectPosition: encuadre }}
-          />
+        {FOTOS_DE_OFICIO.map(({ foto, brillo, alta, ancha }, i) => (
+          <picture key={foto}>
+            <source media="(min-width: 640px)" srcSet={`/landing/pase/oficios/${foto}-ancha.webp`} />
+            <img
+              data-foto={foto}
+              src={`/landing/pase/oficios/${foto}-alta.webp`}
+              alt=""
+              decoding="async"
+              fetchPriority={i === 0 ? "high" : "low"}
+              style={{ filter: `brightness(${brillo})`, "--alta-x": alta.x, "--alta-y": alta.y, "--ancha-x": ancha.x } as CSSProperties}
+            />
+          </picture>
         ))}
       </div>
     </div>

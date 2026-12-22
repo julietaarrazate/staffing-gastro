@@ -19,13 +19,22 @@
 La miniatura para compartir (`assets/og/filete-oido.png`) no usa fotos.
 
 **Fondo del inicio de la landing «Pase»** (`pase/Fondo.tsx`, desde el
-2026-12-21): cuatro fotos a pantalla completa en
-`public/landing/pase/oficios/` (`mozo`, `bartender`, `barista`,
-`cocinero`), verticales, 1400 px de ancho, WebP. Cambian con el oficio del
-título. **Las que están hoy son provisorias, tomadas de squareup.com
-(© Block, Inc.), sin licencia confirmada: hay que reemplazarlas antes de
-producción**, con el mismo nombre. Conviene una por oficio donde se vea a
-la persona trabajando, con lugar oscuro en el centro para el título.
+2026-12-21; fotos propias desde el 2026-12-22): cinco oficios (`mozo`,
+`bartender`, `bachero`, `barista`, `cocinero`) y dos fotos de cada uno en
+`public/landing/pase/oficios/`, WebP calidad 80: `<oficio>-alta.webp` (2:3,
+832×1248) para el celular y `<oficio>-ancha.webp` (16:9, 1344×756) desde 640 px.
+Cambian con el oficio del título.
+
+- **De dónde salen:** las generó Julieta con IA (no son personas reales), con un
+  mismo pedido para que parezcan de un solo fotógrafo: flash directo, película de
+  35 mm con grano, negros apenas lavados, lugar usado, gente de veintipico con
+  estilo y sin pose, sin logos ni letras, sin luz dorada.
+- **Encuadre:** en la vertical, la cara apenas por debajo del medio y la mitad de
+  arriba oscura y simple (ahí va el título). En la horizontal, la cara al medio, en
+  el tercio de arriba, y los costados más oscuros.
+- **Al cambiar una**, medir dónde quedó la cara (fracciones de ancho y alto) y
+  ponerlo en `FOTOS_DE_OFICIO` (`pase/datos.ts`): con eso `.pase-fondo img` la deja
+  libre del título en cada pantalla, y lo controla `e2e/landing.spec.ts`.
 
 ## La rueda: 12 fotos verticales
 

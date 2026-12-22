@@ -9459,16 +9459,56 @@ html:has([data-palette="pase"]) body {
 }
 
 /* El fondo del inicio: una foto por oficio; se ve la que dice `data-oficio`
-   (lo escribe `PuestoQueCambia`) y se funde con la anterior. Respira apenas. */
+   (lo escribe `PuestoQueCambia`) y se funde con la anterior. Respira apenas.
+
+   La cara nunca queda detrás del texto. `--cara` es dónde tiene que caer a lo
+   ancho; la foto se corre hasta ahí sin destapar los bordes:
+   - Celular: al medio, y debajo del título. En las pantallas bajas la foto
+     crece hasta que los ojos pasan el subrayado (el título termina a unos
+     206 px + 32vw de arriba).
+   - Desde 640 px, con el texto en una columna al medio: a su derecha.
+   - Desde 1024 px: en el hueco entre el título y la comanda. */
 .pase-fondo img {
+  --x: var(--alta-x);
+  --cara: 50vw;
+  --alto: max(100lvh, calc((206px + 32vw) / (var(--alta-y) - 0.045)));
+  --ancho: calc(var(--alto) * 2 / 3);
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  max-width: none;
+  height: var(--alto);
+  object-fit: cover;
+  object-position: clamp(calc(100vw - var(--ancho)), calc(var(--cara) - var(--x) * var(--ancho)), 0px) top;
   opacity: 0;
   transition: opacity 0.7s ease;
 }
 .pase-fondo[data-oficio="mozo"] img[data-foto="mozo"],
 .pase-fondo[data-oficio="bartender"] img[data-foto="bartender"],
+.pase-fondo[data-oficio="bachero"] img[data-foto="bachero"],
 .pase-fondo[data-oficio="barista"] img[data-foto="barista"],
 .pase-fondo[data-oficio="cocinero"] img[data-foto="cocinero"] {
   opacity: 1;
+}
+@media (min-width: 640px) {
+  .pase-fondo img {
+    --x: var(--ancha-x);
+    --cara: 82vw;
+    --alto: max(100lvh, 94vw);
+    --ancho: calc(var(--alto) * 16 / 9);
+  }
+}
+@media (min-width: 1024px) {
+  .pase-fondo img {
+    --cara: calc(50vw + 30px);
+    --alto: max(100lvh, 60vw);
+  }
+}
+/* Desde 640 px el texto cae sobre el cuerpo de la persona (una remera blanca,
+   un brazo con flash): esta sombra lo despega sin apagarle la cara. */
+.pase-velo-texto {
+  background: radial-gradient(closest-side, rgb(10 10 10 / 0.6) 40%, transparent);
 }
 @keyframes pase-fondo-respira {
   from {

@@ -207,6 +207,48 @@ test("en la compu, el título acompaña a la comanda de al lado: «mozo» cambia
   await expect(page.locator("h1 .pase-mezcla")).toHaveAttribute("data-texto", "bartender", { timeout: 6500 });
 });
 
+/** Dónde cae la cara de cada foto del fondo, sin contar lo que respira: sale de la medida y el corrimiento que calculó el navegador. */
+const carasDelFondo = (page: Page) =>
+  page.locator("[data-pase-fondo] img").evaluateAll((fotos) =>
+    (fotos as HTMLImageElement[]).map((f) => {
+      const e = getComputedStyle(f);
+      const alto = parseFloat(e.height);
+      const ancho = (alto * f.naturalWidth) / f.naturalHeight;
+      const v = (n: string) => parseFloat(e.getPropertyValue(n));
+      const corrida = parseFloat(e.objectPosition);
+      const alta = f.naturalHeight > f.naturalWidth;
+      return { foto: f.dataset.foto, x: corrida + v(alta ? "--alta-x" : "--ancha-x") * ancho, y: v("--alta-y") * alto, izquierda: corrida, derecha: corrida + ancho, alto };
+    })
+  );
+
+for (const [w, h] of [[320, 568], [360, 640], [390, 664], [430, 932], [768, 1024], [844, 390], [1024, 768], [1280, 720], [1440, 900], [1920, 1080]]) {
+  test(`${w}x${h}: el título no tapa la cara de ninguna foto del inicio, y la foto cubre la pantalla`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await sinSesion(page);
+    await page.goto("/");
+    await expect.poll(() => page.locator("[data-pase-fondo] img").evaluateAll((f) => (f as HTMLImageElement[]).every((i) => i.naturalWidth > 0))).toBe(true);
+    const titulo = (await page.locator("#inicio h1").boundingBox())!;
+    const comanda = await page.locator("#inicio figure").boundingBox();
+    const caras = await carasDelFondo(page);
+    expect(caras).toHaveLength(5);
+    for (const c of caras) {
+      expect(c.izquierda, c.foto).toBeLessThanOrEqual(0.5);
+      expect(c.derecha, c.foto).toBeGreaterThanOrEqual(w - 0.5);
+      expect(c.alto, c.foto).toBeGreaterThanOrEqual(h - 0.5);
+      if (w < 640) {
+        // Celular: al medio y debajo del título.
+        expect(Math.abs(c.x - w / 2), c.foto).toBeLessThan(w * 0.1);
+        expect(c.y, c.foto).toBeGreaterThan(titulo.y + titulo.height + 20);
+      } else {
+        // A la derecha del título; con la comanda al lado, antes de ella.
+        expect(c.x, c.foto).toBeGreaterThan(titulo.x + titulo.width + 20);
+        if (w >= 1024) expect(c.x, c.foto).toBeLessThan(comanda!.x);
+      }
+    }
+  });
+}
+
 test("en la compu, la comanda acompaña al título: cada puesto sale con su pedido, su papel y su sello", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await sinSesion(page);
@@ -1016,7 +1058,11 @@ test("landing «Pase»: negra, con el título en tiza, el isotipo arriba y en el
   // El fondo del inicio: una foto por oficio, decorativas; se ve una sola, la del puesto del título. La del riel ya no está.
   await expect(page.locator('[data-landing] img[src^="/landing/pase/riel-"]')).toHaveCount(0);
   const fondo = page.locator("[data-landing] [data-pase-fondo]");
-  await expect(fondo.locator("img")).toHaveCount(4);
+  await expect(fondo.locator("img")).toHaveCount(5);
+  // En el celular van las verticales.
+  expect(await fondo.locator("img").evaluateAll((fotos) => fotos.map((f) => new URL((f as HTMLImageElement).currentSrc).pathname))).toEqual(
+    ["mozo", "bartender", "bachero", "barista", "cocinero"].map((o) => `/landing/pase/oficios/${o}-alta.webp`)
+  );
   expect(await fondo.locator("img").evaluateAll((fotos) => fotos.every((f) => f.getAttribute("alt") === ""))).toBe(true);
   await expect(fondo).toHaveAttribute("data-oficio", "mozo");
   await expect(fondo.locator('img[data-foto="mozo"]')).toHaveCSS("opacity", "1");

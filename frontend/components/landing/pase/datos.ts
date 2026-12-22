@@ -9,18 +9,24 @@ import { LEGAL_OWNER } from "@/lib/legal";
 /** Los puestos que pasan por el título. */
 export const PUESTOS = ["mozo", "bartender", "bachero", "barista", "cocinero", "runner", "cajera", "moza"];
 
-/** Las fotos del fondo del inicio (`public/landing/pase/oficios/`): cuánto se apaga cada una para que el título se lea y qué parte queda a la vista cuando se recorta. */
+/**
+ * Las fotos del fondo del inicio (`public/landing/pase/oficios/`), dos por oficio: `-alta` (2:3) para el celular y
+ * `-ancha` (16:9) desde 640 px. `brillo`, cuánto se apagan para que el título se lea. `alta` y `ancha` dicen dónde está
+ * la cara, en fracciones de la foto: con eso `.pase-fondo img` la deja a la vista en cada pantalla. Al cambiar una
+ * foto, volver a medirla.
+ */
 export const FOTOS_DE_OFICIO = [
-  { foto: "mozo", brillo: 0.5, encuadre: "50% 40%" },
-  { foto: "bartender", brillo: 0.95, encuadre: "50% 20%" },
-  { foto: "barista", brillo: 0.5, encuadre: "50% 75%" },
-  { foto: "cocinero", brillo: 0.6, encuadre: "50% 16%" },
+  { foto: "mozo", brillo: 0.62, alta: { x: 0.49, y: 0.46 }, ancha: { x: 0.49 } },
+  { foto: "bartender", brillo: 0.72, alta: { x: 0.52, y: 0.455 }, ancha: { x: 0.525 } },
+  { foto: "bachero", brillo: 0.6, alta: { x: 0.47, y: 0.44 }, ancha: { x: 0.5 } },
+  { foto: "barista", brillo: 0.7, alta: { x: 0.5, y: 0.47 }, ancha: { x: 0.5 } },
+  { foto: "cocinero", brillo: 0.7, alta: { x: 0.54, y: 0.45 }, ancha: { x: 0.54 } },
 ];
-/** Qué foto acompaña a cada puesto del título: hay cuatro fotos para ocho puestos. */
+/** Qué foto acompaña a cada puesto del título: hay cinco fotos para ocho puestos. */
 export const FOTO_DEL_PUESTO: Record<string, string> = {
   mozo: "mozo",
   bartender: "bartender",
-  bachero: "cocinero",
+  bachero: "bachero",
   barista: "barista",
   cocinero: "cocinero",
   runner: "mozo",
