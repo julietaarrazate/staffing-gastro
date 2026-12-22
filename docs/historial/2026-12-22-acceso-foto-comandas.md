@@ -22,8 +22,12 @@ cambiar el archivo:
   por el tamaño de la tarjeta (`@container`), no de la pantalla, porque el alto
   lo pone el formulario.
 
-Medido sobre la página sin las letras, en diez tamaños de 320 a 1920 px: el
-blanco da 8,2:1 o más sobre lo que tiene detrás.
+Medido sobre la página sin las letras, de 320 a 1920 px: el blanco da 8,2:1 o
+más sobre lo que tiene detrás, y 7,3:1 con la letra del navegador al 150 %.
+
+La revisión (otro agente) encontró que a 1366 px la mano quedaba cortada en
+las puntas de los dedos y que, con la letra agrandada, el título de la compu
+caía sobre los papeles. Por eso lo que acompaña al texto se mide en rem.
 
 **Queda abierto:** `riel-1.webp` y `riel-2.webp` siguen en `public/`; la
 primera la usan las imágenes de `docs/design-system/marca/redes-2026-12/`,
