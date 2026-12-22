@@ -72,7 +72,7 @@ export default function DosLados() {
     );
   // Sin JavaScript los ejemplos se leen como lista; con JavaScript los muestran las tarjetas y la lista queda para el lector de pantalla.
   const lista = listo ? "sr-only" : "pase-pasada-lista";
-  const mitad = "relative z-10 flex min-h-11 cursor-pointer items-center justify-center rounded-full px-3 text-center text-sm font-bold leading-tight transition-colors duration-300 sm:px-6 sm:text-base";
+  const mitad = "relative z-10 flex min-h-11 cursor-pointer items-center justify-center rounded-full px-2 text-center text-sm font-bold leading-tight transition-colors duration-300 sm:text-[0.9375rem]";
 
   return (
     <div data-pase-lados={lado} data-nav={trabajo ? "blanco" : "oscuro"} className="relative z-10 w-full">
@@ -82,7 +82,7 @@ export default function DosLados() {
           <div className="pase-pasada-centro">
             <div className={cn(listo && "grid grid-cols-[minmax(0,1fr)]")}>
               <section id="como" aria-labelledby="como-titulo" inert={listo && trabajo} className={frase(listo && trabajo)}>
-                <h2 id="como-titulo">Personal gastronómico verificado, <span className="inline-block">cerca de tu local</span></h2>
+                <h2 id="como-titulo">Personal gastronómico verificado, <span>cerca de tu local</span></h2>
                 <ul className={lista}>
                   {PERFILES.map((p) => (
                     <li key={p.nombre}>
@@ -94,7 +94,7 @@ export default function DosLados() {
                 </ul>
               </section>
               <section id="trabajar" aria-labelledby="trabajar-titulo" inert={listo && !trabajo} className={frase(listo && !trabajo)}>
-                <h2 id="trabajar-titulo">Encontrá trabajo en gastronomía, <span className="inline-block">por turno y cerca tuyo</span></h2>
+                <h2 id="trabajar-titulo">Encontrá trabajo en gastronomía, <span>por turno y cerca tuyo</span></h2>
                 <ul className={lista}>
                   {TURNOS.map((x, i) => (
                     <li key={i}>
@@ -108,7 +108,7 @@ export default function DosLados() {
               role="group"
               aria-label="¿Qué querés ver?"
               data-pase-pastilla
-              className={cn("relative mx-auto mt-6 w-full max-w-sm grid-cols-2 rounded-full bg-[color-mix(in_srgb,currentColor_10%,transparent)] p-1 shadow-[inset_0_0_0_1px_color-mix(in_srgb,currentColor_22%,transparent)]", listo ? "grid" : "hidden")}
+              className={cn("relative mx-auto mt-6 w-full max-w-[21rem] grid-cols-2 rounded-full bg-[color-mix(in_srgb,currentColor_10%,transparent)] p-1 shadow-[inset_0_0_0_1px_color-mix(in_srgb,currentColor_22%,transparent)]", listo ? "grid" : "hidden")}
             >
               <span
                 aria-hidden

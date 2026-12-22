@@ -104,5 +104,6 @@ precargarían igual.
   (`docs/historial/2026-12-22-el-problema-como-un-chat.md`).
   Y las tarjetas de los dos lados pasan en arco: la frase llega sola, entran
   por la derecha, se van todas y al final queda el botón. Al tocar la
-  pastilla vuelven a pasar enteras, en el sentido contrario
+  pastilla vuelven a pasar enteras, en el sentido contrario. Son catorce, y la
+  frase va en dos tonos, con el final en gris
   (`docs/historial/2026-12-22-tarjetas-como-la-referencia.md`).

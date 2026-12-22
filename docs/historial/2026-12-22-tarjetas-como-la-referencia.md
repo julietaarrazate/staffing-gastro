@@ -3,21 +3,29 @@
 **Pedido:** Julieta (2026-12-22), con un video de las dos webs. En antiwebslop.com el efecto de las tarjetas entra
 distinto, es más pulido, dura un poco más y las tarjetas entran después del texto. Dejarlo igual en Oído. Después de
 verlo: que al cambiar de lado las tarjetas vuelvan a pasar enteras, porque subir para verlas es raro, y que para quien
-trabaja vayan de izquierda a derecha, como si volvieran.
+trabaja vayan de izquierda a derecha, como si volvieran. Y, comparando otra vez con esa portada: que las tarjetas rocen
+apenas las palabras, la frase en dos tonos, catorce tarjetas, sus tiempos y posiciones, y adentro del recuadro gris algo
+visual y con color que cuente lo que hace Oído.
 
 **Qué cambió:**
 
 - La frase llega sola. Cuando está por quedar en su lugar entra la primera tarjeta por la derecha, a la altura de la
   frase; cada una sube o baja en arco, crece al pasar por el centro (hasta 1,42) y vuelve a la línea del medio antes de
   irse por la izquierda. Antes las tarjetas ya estaban puestas al llegar y seguían ahí al final.
+- La frase es más chica y angosta (36 px y tres renglones en compu; antes 43 px y dos) y va en dos tonos: «cerca de tu
+  local» y «por turno y cerca tuyo», en gris. Las tarjetas la rozan por detrás hasta 9 px; la pastilla, nunca.
+- Son catorce tarjetas por lado, como en la referencia; eran diez. Todas llevan un recuadro gris y adentro un rectángulo
+  apaisado del mismo tamaño; lo que cambia es lo que muestra: foto, cara, número grande, mapa o color pleno. Del lado
+  del local cuentan un turno, del pedido a «¡Oído!»; del otro, turnos publicados con el puesto, el pago y las cuadras.
 - Pasan todas. Al final quedan la frase y la pastilla, y el botón «Necesito personal» o «Quiero trabajar» sube y se
   acomoda debajo. Las preguntas recién asoman después: ya no quedan tarjetas, botón y preguntas cortados a la vez.
-- Dura un poco más: el tramo fijo pasa de 1,4 a 2,3 pantallas en 1440x900 y de 1,1 a 1,5 en 390x844.
+- Dura más: el tramo fijo pasa de 1,4 a 3,2 pantallas en 1440x900 y de 1,1 a 2,4 en 390x844. De la primera tarjeta a la
+  última son 3,4 pantallas; en la referencia, 3,3.
 - Al tocar la pastilla, las tarjetas que se ven terminan de irse y vuelven por ese mismo borde con la otra cara, desde la
   primera. Las del local van de derecha a izquierda; las de quien trabaja, de izquierda a derecha. La frase no se mueve
-  y se sigue bajando: pasan las diez. Antes se daban vuelta en el lugar y, si ya habían pasado, había que subir.
+  y se sigue bajando: pasan las catorce. Antes se daban vuelta en el lugar y, si ya habían pasado, había que subir.
 - La fila va pegada al scroll, a velocidad pareja. Antes tenía 0,3 s de inercia y frenaba al entrar y al salir.
-- En celular y tablet vertical siguen los dos carriles, arriba y abajo de la frase: no hay ancho para un arco.
+- En celular van en dos carriles, arriba y abajo de la frase: no hay ancho para un arco. En tablet vertical, en arco.
 - Las tarjetas se dibujan al tamaño más grande que toman y se achican, así no se ven borrosas al crecer.
 - Si la frase, las tarjetas y el botón no entran (letra del navegador muy grande en una pantalla chica), la sección queda
   quieta, en grilla, como con «reducir movimiento». Lo decide `Pasada` y lo dice `data-recorrido`.
@@ -32,9 +40,14 @@ Archivos: `frontend/components/landing/pase/{Pasada,DosLados}.tsx`, el bloque «
 - Los números salen de medir la referencia en cinco tamaños: la ola es un coseno al cuadrado que se apaga a 0,42 del
   ancho, la altura es 0,34 del alto (con tope de 340 px), la fila avanza 1,32 px por cada uno que se baja y no hay
   inercia. Se tomó el movimiento, no sus imágenes ni sus textos.
-- Tres diferencias a propósito. Nuestra frase es más ancha y lleva la pastilla, así que `Pasada` ensancha la cresta del
-  arco lo justo para que ninguna tarjeta la pise. La fila avanza 1,5 (1,65 en celular), para que diez tarjetas pasen
-  enteras sin alargar de más. Y la frase llega sola: allá las primeras tarjetas suben junto con ella.
+- La primera versión se veía menos pulida por la frase: era tan ancha que hubo que estirar la cresta del arco para no
+  pisarla, y las tarjetas iban planas y caían de golpe. Con la frase angosta el arco es el de la referencia.
+- Dos diferencias a propósito. Abajo de nuestra frase está la pastilla, así que `Pasada` ensancha el arco lo justo para
+  que ninguna tarjeta la toque. Y la frase llega sola: allá las primeras tarjetas suben junto con ella.
+- El gris de la frase es una excepción, pedida por Julieta, a que el texto sobre negro va en blanco pleno. Pasa el
+  contraste mínimo en los dos fondos (6,0 sobre negro y 5,9 sobre blanco).
+- Las fotos de `public/landing/pase/turnos/` son recortes de las que ya estaban en `public/landing/`, a manos, copas y
+  platos, sin caras que se reconozcan. Entran en el reemplazo pendiente de `docs/design-system/fotos-landing.md`.
 - El alto de la sección sale de una cuenta en `globals.css` (los pasos entre tarjetas y el ancho que cruzan), no de un
   número a ojo: en cualquier pantalla pasan todas a la misma velocidad.
 - Para que haya recorrido por delante, al cambiar de lado el scroll vuelve al principio del tramo fijo. No se nota

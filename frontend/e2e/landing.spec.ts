@@ -321,7 +321,7 @@ test("una idea por pantalla: el problema, la comanda del celular y el cierre la 
 
 // El efecto de la portada de antiwebslop.com (Julieta, 2026-12-22): primero la frase; después entran, pasan y se van todas las tarjetas.
 for (const [width, height] of [[1280, 800], [768, 1024], [390, 844]]) {
-  test(`los dos lados: la frase llega sola, las tarjetas pasan sin pisarla y al final queda el botón, a ${width}x${height}`, async ({ page }) => {
+  test(`los dos lados: la frase llega sola, las tarjetas la rodean y al final queda el botón, a ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await sinSesion(page);
     await page.goto("/");
@@ -329,7 +329,7 @@ for (const [width, height] of [[1280, 800], [768, 1024], [390, 844]]) {
     await expect(lados.locator(".pase-pasada")).toHaveAttribute("data-listo", "");
     // Es la única sección que queda fija, y dura lo que tarda en pasar la fila.
     await expect(lados.locator(".pase-pasada-fijo")).toHaveCSS("position", "sticky");
-    await expect(lados.locator(".pase-lugar")).toHaveCount(10);
+    await expect(lados.locator(".pase-lugar")).toHaveCount(14);
     /** Baja hasta esa parte del tramo fijo (0, recién fija; 1, a punto de soltarse) y mide dos cuadros después. */
     const en = (parte: number) =>
       page.evaluate(async (f) => {
@@ -340,6 +340,7 @@ for (const [width, height] of [[1280, 800], [768, 1024], [390, 844]]) {
         const texto = document.createRange();
         texto.selectNodeContents(document.querySelector(".pase-pasada-frase:not([inert]) h2")!);
         const frase = texto.getBoundingClientRect();
+        const renglones = [...texto.getClientRects()];
         const pastilla = document.querySelector("[data-pase-pastilla]")!.getBoundingClientRect();
         const boton = document.querySelector(".pase-pasada-boton a")!.getBoundingClientRect();
         const cajas = [...document.querySelectorAll(".pase-cuerpo")].map((el) => el.getBoundingClientRect()).filter((r) => r.right > 0 && r.left < window.innerWidth && r.bottom > 0 && r.top < window.innerHeight);
@@ -357,7 +358,9 @@ for (const [width, height] of [[1280, 800], [768, 1024], [390, 844]]) {
           }),
           arriba: cajas.filter((r) => r.bottom <= frase.top).length,
           abajo: cajas.filter((r) => r.top >= pastilla.bottom).length,
-          pisan: cajas.filter((r) => pisa(r, frase) || pisa(r, pastilla) || pisa(r, boton)).length,
+          pisan: cajas.filter((r) => pisa(r, pastilla) || pisa(r, boton)).length,
+          // Cuánto se mete una tarjeta por detrás de un renglón.
+          roce: Math.max(0, ...cajas.flatMap((r) => renglones.map((l) => Math.min(r.right - l.left, l.right - r.left, r.bottom - l.top, l.bottom - r.top)))),
           seTocan: cajas.filter((a, i) => cajas.some((b, k) => k > i && pisa(a, b))).length,
           crece: Math.max(0, ...porElCentro.map((r) => r.width)) / document.querySelector<HTMLElement>(".pase-lugar")!.offsetWidth,
           boton: Math.round(boton.top - pastilla.bottom),
@@ -366,34 +369,37 @@ for (const [width, height] of [[1280, 800], [768, 1024], [390, 844]]) {
         };
       }, parte);
     // La frase ya se lee, camino a su lugar, y todavía no hay ninguna tarjeta.
-    const llegada = await en(-0.16);
+    const llegada = await en(-0.09);
     expect(llegada.enPantalla).toBe(true);
     expect(llegada.tarjetas).toBe(0);
     // Cuando queda fija entra la primera, por la derecha.
     const fija = await en(0);
     expect(fija.tarjetas).toBeGreaterThanOrEqual(1);
     expect(fija.izquierda).toBeGreaterThan(width / 2);
-    // En todo el recorrido la frase no se mueve, ninguna tarjeta la pisa ni se choca con otra, y pasan las diez por el centro. De los dos lados.
+    // En todo el recorrido la frase no se mueve, las tarjetas apenas rozan las palabras (como en la referencia), nunca la pastilla ni otra tarjeta, y pasan las catorce por el centro. De los dos lados.
     for (const lado of ["Quiero trabajar", "Necesito personal"]) {
       await lados.locator("[data-pase-pastilla]").getByRole("button", { name: lado }).click();
       await expect(lados.locator(".pase-pasada-fila")).toHaveAttribute("data-caras", lado === "Quiero trabajar" ? "trabajo" : "local");
       await page.waitForTimeout(950);
       const quieta = (await en(0.02)).frase;
       const pasaron = new Set<number>();
+      let crece = 0;
       for (let i = 1; i < 40; i++) {
         const m = await en(i / 40);
+        crece = Math.max(crece, m.crece);
         expect(m.pisan, `${lado}, a ${i / 40}`).toBe(0);
+        expect(m.roce, `${lado}, a ${i / 40}`).toBeLessThanOrEqual(11);
         expect(m.seTocan, `${lado}, a ${i / 40}`).toBe(0);
         expect(Math.abs(m.frase - quieta)).toBeLessThanOrEqual(1);
         m.alCentro.forEach((n) => pasaron.add(n));
       }
-      expect(pasaron.size, lado).toBe(10);
+      expect(pasaron.size, lado).toBe(14);
+      expect(crece, lado).toBeGreaterThan(1.25);
     }
-    // A mitad de camino hay arriba y abajo, y la que pasa por el centro es más grande.
+    // A mitad de camino hay arriba y abajo.
     const mitad = await en(0.45);
     expect(mitad.arriba).toBeGreaterThanOrEqual(1);
     expect(mitad.abajo).toBeGreaterThanOrEqual(1);
-    expect(mitad.crece).toBeGreaterThan(1.2);
     // Al final se fueron todas: quedan la frase, la pastilla y el botón, y las preguntas todavía no asoman.
     const final = await en(1);
     expect(final.tarjetas).toBe(0);
@@ -440,7 +446,7 @@ test("los dos lados: la pastilla cambia la frase y da vuelta las tarjetas, de qu
   await expect(trabajar).toBeVisible();
   await expect(como).toBeHidden();
   await expect(trabajar.getByRole("heading", { level: 2 })).toHaveText("Encontrá trabajo en gastronomía, por turno y cerca tuyo");
-  await expect(trabajar.getByRole("listitem")).toHaveCount(10);
+  await expect(trabajar.getByRole("listitem")).toHaveCount(14);
   await expect(trabajar.getByRole("listitem").first()).toHaveText("Bartender en Bar La Vasca. Hoy, de 21 a 2 h, $70.000, a 4 cuadras");
   await expect(lados.locator(".pase-lugar").first().locator(".pase-cara-trabajo")).toContainText("$70.000");
   await expect(lados.getByRole("link", { name: "Quiero trabajar" })).toHaveAttribute("href", "/register?rol=trabajador");
@@ -491,27 +497,47 @@ for (const [width, height] of [[1280, 800], [390, 844]]) {
       await expect(lados).toHaveCSS("background-color", NEGRO);
       await expect(lados).toHaveAttribute("data-pase-lados", "local");
     }
-    /** Toca un lado estando en `parte` y comprueba que vuelven desde la primera, en su sentido, y que las diez pasan al seguir bajando. */
+    /** Toca un lado estando en `parte` y comprueba que vuelven desde la primera, en su sentido, y que las catorce pasan al seguir bajando. */
     const cambiar = async (boton: string, caras: string, color: string, sentido: 1 | -1, parte: number) => {
       await irA(parte);
       const antes = await mirar();
+      // Anota cuadro por cuadro por dónde va la primera tarjeta y con qué cara.
+      await page.evaluate(async () => {
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const fila = document.querySelector<HTMLElement>(".pase-pasada-fila")!;
+        const primera = fila.querySelector(".pase-cuerpo")!;
+        const viaje: { x: number; caras?: string }[] = [];
+        (window as unknown as { viaje: typeof viaje }).viaje = viaje;
+        const anotar = () => {
+          const r = primera.getBoundingClientRect();
+          viaje.push({ x: r.left + r.width / 2 - window.innerWidth / 2, caras: fila.dataset.caras });
+          if (viaje.length < 600) requestAnimationFrame(anotar);
+        };
+        anotar();
+      });
       await lados.locator("[data-pase-pastilla]").getByRole("button", { name: boton }).click();
       await expect(lados).toHaveCSS("background-color", color);
       // La primera queda en el centro y las demás esperan del lado por donde entran.
       await expect.poll(async () => Math.abs((await mirar()).x[0])).toBeLessThanOrEqual(3);
       const ahora = await mirar();
       expect(ahora.caras).toBe(caras);
+      // Las de antes siguieron de largo hacia un borde, y las nuevas entraron por ese mismo.
+      const viaje = await page.evaluate(() => (window as unknown as { viaje: { x: number; caras?: string }[] }).viaje);
+      const seVan = viaje.filter((v) => v.caras !== caras);
+      const vuelven = viaje.filter((v) => v.caras === caras);
+      expect((seVan[seVan.length - 1].x - seVan[0].x) * sentido).toBeGreaterThan(50);
+      expect(vuelven[0].x * sentido).toBeGreaterThan(50);
       expect(Math.abs(ahora.pastilla - antes.pastilla)).toBeLessThanOrEqual(1);
       expect(ahora.x.every((x, i) => i === 0 || Math.sign(x) === sentido)).toBe(true);
       expect(ahora.parte).toBeLessThan(0.35);
-      // Hacia abajo, sin volver: pasan las diez y se van por el otro borde.
+      // Hacia abajo, sin volver: pasan las catorce y se van por el otro borde.
       const pasaron = new Set([0]);
       for (let f = ahora.parte; f <= 1; f += 0.02) {
         await irA(f);
         await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
         (await mirar()).x.forEach((x, i) => Math.abs(x) < 60 && pasaron.add(i));
       }
-      expect(pasaron.size).toBe(10);
+      expect(pasaron.size).toBe(14);
       await irA(1);
       await expect.poll(async () => (await mirar()).x.every((x) => Math.sign(x) === -sentido && Math.abs(x) > width / 2)).toBe(true);
     };
@@ -568,7 +594,9 @@ test("los dos lados, con la letra del navegador muy grande: si el recorrido no e
   await page.setViewportSize({ width: 389, height: 844 });
   await page.waitForTimeout(300);
   expect(await falta()).toBeLessThanOrEqual(60);
-  await page.setViewportSize({ width: 389, height: 1400 });
+  await page.setViewportSize({ width: 1366, height: 625 });
+  await expect(pista).toHaveAttribute("data-recorrido", "no");
+  await page.setViewportSize({ width: 1366, height: 1000 });
   await expect(pista).toHaveAttribute("data-recorrido", "si");
 });
 
@@ -909,7 +937,7 @@ test.describe("con reducir movimiento", () => {
     await lados.locator("[data-pase-pastilla]").scrollIntoViewIfNeeded();
     await expect(lados.locator(".pase-pasada-fijo")).toHaveCSS("position", "static");
     await expect(lados.locator(".pase-pasada-fila")).toHaveCSS("transform", "none");
-    await expect(lados.locator(".pase-lugar")).toHaveCount(10);
+    await expect(lados.locator(".pase-lugar")).toHaveCount(14);
     await expect(lados.locator(".pase-lugar").first()).toBeVisible();
     // Sin reloj ni minutos: en la landing se leen como una promesa.
     await expect(lados).not.toContainText(/\d min|\d{2}:\d{2}/);
@@ -975,7 +1003,7 @@ test.describe("sin JavaScript", () => {
     await expect(page.locator(".pase-chat-globo")).toHaveCSS("opacity", "1");
     await expect(page.locator(".pase-chat [data-palabra]").last()).toHaveCSS("opacity", "1");
     // Sin tarjetas, los ejemplos se leen como lista.
-    await expect(page.locator("#trabajar li")).toHaveCount(10);
+    await expect(page.locator("#trabajar li")).toHaveCount(14);
     await expect(page.locator("#trabajar li").first()).toBeVisible();
     // Las preguntas se abren igual (details/summary) y nada espera su entrada.
     await expect(page.locator("#preguntas summary")).toHaveCount(5);

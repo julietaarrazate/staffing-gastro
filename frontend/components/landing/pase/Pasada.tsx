@@ -12,9 +12,11 @@ type Turno = (typeof TURNOS)[number];
 
 /** Hasta cuánto crece una tarjeta al pasar por el centro. Es también el tamaño en que está dibujada (`globals.css`). */
 const CRECE = 1.42;
-/** El aire entre la frase y la tarjeta que le pasa justo por encima, y el mínimo con las que pasan por sus puntas. */
+/** El aire entre la frase y la tarjeta que le pasa justo por encima; con la pastilla, el mínimo de las que pasan por sus puntas. */
 const AIRE = 28;
-const AIRE_PUNTAS = 20;
+const AIRE_PASTILLA = 12;
+/** Las palabras sí se rozan, como en la referencia: hasta cuántos píxeles se les mete una tarjeta por detrás. */
+const ROCE = 9;
 /** Al tocar la pastilla, lo que tardan en terminar de irse las que se ven (el mismo valor que en `globals.css`) y en volver las del otro lado. */
 const SALIDA = 320;
 const VUELTA = 900;
@@ -23,39 +25,25 @@ const BAJO_LA_PASTILLA = 28;
 /** La ola: vale 1 en el centro y baja suave hasta 0 en `alcance`. Con más `punta`, la cresta es más ancha. */
 const ola = (d: number, alcance: number, punta = 1) => (d >= alcance ? 0 : Math.cos((Math.PI / 2) * (d / alcance) ** punta) ** 2);
 
-const Persona = ({ de }: { de: Perfil }) => (
-  <div className="pase-mini pase-mini-persona">
+/** Una persona: la cara ocupa casi media tarjeta. Se alternan el lado y el fondo. */
+const Persona = ({ de, className }: { de: Perfil; className?: string }) => (
+  <div className={cn("pase-mini pase-mini-persona", className)}>
     <span className="pase-mini-foto">
       <Image src={`/landing/${de.foto}.webp`} alt="" fill sizes="128px" className="object-cover" />
     </span>
     <span className="pase-mini-texto">
       <b>{de.nombre}</b>
       <small>{de.puesto}</small>
-      <small>
-        {de.nota ? (
-          <>
-            {de.nota} en
-            <br />
-            {de.turnos} turnos
-          </>
-        ) : (
-          "Primer turno"
-        )}
-      </small>
-      <small className="pase-mini-distancia">{distancia(de.metros)}</small>
+      <small>{de.turnos ? `${de.turnos} turnos` : "Primer turno"}</small>
     </span>
   </div>
 );
 
-/** Los turnos van en tres fondos que se alternan: negro, blanco y el riel de comandas. */
-const FONDOS = ["pase-mini-negro", "", "pase-mini-riel"];
-
-const Publicado = ({ de, i }: { de: Turno; i: number }) => (
-  <div className={cn("pase-mini pase-mini-turno", FONDOS[i % 3], i % 2 === 1 && "pase-mini-riel-dos")}>
-    <b>{de.puesto}</b>
-    <span className="pase-mini-pago pase-letra-comanda">{de.pago}</span>
-    <small>{de.cuando}</small>
-    <small className="pase-mini-distancia">{distancia(de.metros)}</small>
+/** Una foto a sangre, apagada abajo para que se lea lo que lleva encima. */
+const Foto = ({ de, children }: { de: string; children: ReactNode }) => (
+  <div className="pase-mini pase-mini-llena">
+    <Image src={`/landing/pase/${de}.webp`} alt="" fill sizes="220px" className="object-cover" />
+    {children}
   </div>
 );
 
@@ -65,39 +53,76 @@ const Pin = () => (
   </svg>
 );
 
-/**
- * El lado de quien busca personal, en diez tarjetas. Las pares van arriba de la frase (el pedido y quiénes se
- * postulan) y las impares, abajo (la comanda, lo que se sabe de cada persona y cómo termina).
- */
-const DEL_LOCAL: ReactNode[] = [
-  <p key="dicho" className="pase-mini pase-mini-riel pase-mini-dicho pase-tiza">«{PEDIDO.split(",")[0]}»</p>,
-  <div key="comanda" className="pase-mini pase-mini-comanda pase-letra-comanda">
-    <span>Comanda</span>
-    <b>Mozo</b>
-    <small>
-      Hoy, de 21 a 2 h
-      <br />
-      $70.000
-    </small>
-  </div>,
-  <Persona key="lucia" de={PERFILES[0]} />,
-  <div key="identidad" className="pase-mini pase-mini-medio">
+const Mapa = ({ metros }: { metros: number }) => (
+  <div className="pase-mini pase-mini-mapa">
+    <Pin />
+    <span>{distancia(metros)}</span>
+  </div>
+);
+
+/** Un dato solo, enorme, y abajo qué es. */
+const Grande = ({ que, pie, className }: { que: string; pie: string; className?: string }) => (
+  <div className={cn("pase-mini pase-mini-medio", className)}>
+    <span className="pase-mini-nota">{que}</span>
+    <small>{pie}</small>
+  </div>
+);
+
+const Listo = ({ que, className }: { que: string; className?: string }) => (
+  <div className={cn("pase-mini pase-mini-medio", className)}>
     <span className="pase-mini-tilde">
       <Tilde />
     </span>
-    <b>Identidad verificada</b>
+    <b>{que}</b>
+  </div>
+);
+
+/** Un turno publicado: con foto, el puesto y el pago; sin foto, el pago en grande; o a cuántas cuadras queda, en el mapa. */
+const Publicado = ({ de }: { de: Turno }) => {
+  if (de.ve === "mapa") return <Mapa metros={de.metros} />;
+  if (de.ve === "negro" || de.ve === "blanco")
+    return (
+      <div className={cn("pase-mini pase-mini-turno", de.ve === "negro" && "pase-mini-negro")}>
+        <b>{de.puesto}</b>
+        <span className="pase-mini-pago">{de.pago}</span>
+      </div>
+    );
+  return (
+    <Foto de={de.ve === "riel" ? "riel-tarjeta-2" : `turnos/${de.ve}`}>
+      <b>{de.puesto}</b>
+      <small>{de.pago}</small>
+    </Foto>
+  );
+};
+
+/**
+ * El lado de quien busca personal, en catorce tarjetas (las de la referencia). Las pares van arriba de la frase (el
+ * pedido, quiénes se postulan) y las impares, abajo (la comanda, lo que se sabe de cada persona y cómo termina).
+ */
+const DEL_LOCAL: ReactNode[] = [
+  <Foto key="dicho" de="riel-tarjeta-1">
+    <span className="pase-mini-dicho pase-tiza">«{PEDIDO.split(",")[0]}»</span>
+  </Foto>,
+  <div key="comanda" className="pase-mini pase-mini-comanda pase-letra-comanda">
+    <span>Comanda</span>
+    <b>Mozo</b>
+    <small>Hoy, de 21 a 2 h</small>
   </div>,
-  <Persona key="diego" de={PERFILES[1]} />,
-  <div key="mapa" className="pase-mini pase-mini-mapa">
-    <Pin />
-    <span>{distancia(PERFILES[2].metros)}</span>
-  </div>,
+  <Persona key="lucia" de={PERFILES[0]} />,
+  <Grande key="postulados" que={String(PERFILES.length)} pie="se postularon" className="pase-mini-negro" />,
+  <Persona key="diego" de={PERFILES[1]} className="pase-mini-negro pase-mini-al-reves" />,
+  <Mapa key="mapa" metros={PERFILES[2].metros} />,
   <Persona key="abril" de={PERFILES[2]} />,
-  <div key="nota" className="pase-mini pase-mini-medio">
-    <span className="pase-mini-nota">{PERFILES[0].nota}</span>
-    <small>en {PERFILES[0].turnos} turnos</small>
-  </div>,
-  <Persona key="julian" de={PERFILES[3]} />,
+  <Grande key="nota" que={PERFILES[0].nota ?? ""} pie={`en ${PERFILES[0].turnos} turnos`} />,
+  <Persona key="julian" de={PERFILES[3]} className="pase-mini-negro pase-mini-al-reves" />,
+  <Listo key="identidad" que="Identidad verificada" />,
+  <Foto key="elegis" de="riel-tarjeta-2">
+    <span className="pase-mini-dicho pase-tiza">Elegís vos</span>
+  </Foto>,
+  <Listo key="confirmo" que="Lucía confirmó" className="pase-mini-negro" />,
+  <Foto key="cubierto" de="turnos/copas">
+    <b>Turno cubierto</b>
+  </Foto>,
   <div key="oido" className="pase-mini pase-mini-sello">
     <span>¡Oído!</span>
   </div>,
@@ -112,9 +137,10 @@ const DEL_LOCAL: ReactNode[] = [
  * crece al pasar por el centro y vuelve a la línea del medio antes de irse por
  * la izquierda. Pasan todas y la frase queda sola otra vez.
  *
- * El arco es el de la referencia; si la frase es ancha se le ensancha la
- * cresta lo justo para que ninguna tarjeta la pise. En un celular no hay lugar
- * para un arco: las tarjetas van en dos carriles, arriba y abajo.
+ * El arco es el de la referencia, y las tarjetas rozan las puntas de la frase
+ * por detrás igual que ahí. Si se le meten de más, o si tocan la pastilla, se
+ * le ensancha la cresta lo justo; el de arriba y el de abajo, por separado. En
+ * un celular no hay lugar para un arco: van en dos carriles, arriba y abajo.
  *
  * Cada tarjeta tiene dos caras: de un lado, lo que ve el local (el pedido, la
  * comanda, quién se postula); del otro, un turno publicado. Las del local van
@@ -153,7 +179,11 @@ export default function Pasada({ lado, vuelta }: { lado: Lado; vuelta: number })
     const conRecorrido = window.matchMedia("(prefers-reduced-motion: no-preference) and (min-height: 520px)");
     const cuerpos = Array.from(fila.querySelectorAll<HTMLElement>(".pase-cuerpo"));
     const titulos = Array.from(centro.querySelectorAll("h2"));
-    const m = { ancho: 0, lado: 0, paso: 1, ritmo: 1, dibujo: 1, crece: 1, cerca: 1, carril: 0, cresta: 0, alcance: 1, punta: 1, enCarriles: false };
+    const pastilla = centro.querySelector("[data-pase-pastilla]");
+    /** Los dos arcos, el de arriba y el de abajo. */
+    const arcos = [-1, 1].map((signo) => ({ signo, alcance: 1, punta: 1 }));
+    type Arco = (typeof arcos)[number];
+    const m = { ancho: 0, lado: 0, paso: 1, ritmo: 1, dibujo: 1, crece: 1, cerca: 1, carril: 0, cresta: 0, enCarriles: false };
     let cuadro = 0;
     let salida: ReturnType<typeof setTimeout> | undefined;
     /** Hacia dónde van: 1, de derecha a izquierda; -1, al revés. */
@@ -163,7 +193,7 @@ export default function Pasada({ lado, vuelta }: { lado: Lado; vuelta: number })
 
     const tamano = (d: number) => 1 + (m.crece - 1) * ola(d, m.cerca);
     /** A qué distancia de la línea del medio va una tarjeta que está a `d` del centro. */
-    const altura = (d: number) => (m.enCarriles ? m.carril + (m.lado * tamano(d)) / 2 : m.cresta * ola(d, m.alcance, m.punta));
+    const altura = (d: number, a: Arco) => a.signo * (m.enCarriles ? m.carril + (m.lado * tamano(d)) / 2 : m.cresta * ola(d, a.alcance, a.punta));
 
     /** A qué distancia del centro está la primera tarjeta: asoma cuando la frase ya está llegando a su lugar. */
     const primera = () => m.ancho * 0.36 + pista.getBoundingClientRect().top * m.ritmo;
@@ -175,7 +205,7 @@ export default function Pasada({ lado, vuelta }: { lado: Lado; vuelta: number })
       cuerpos.forEach((c, i) => {
         const x = donde + i * m.paso;
         const d = Math.abs(x);
-        const y = (i % 2 ? 1 : -1) * altura(d);
+        const y = altura(d, arcos[i % 2]);
         const desdeSuLugar = m.ancho / 2 - m.lado / 2 + sentido * x - i * m.paso;
         c.style.transform = `translate3d(${desdeSuLugar.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${(tamano(d) / m.dibujo).toFixed(4)})`;
       });
@@ -235,14 +265,20 @@ export default function Pasada({ lado, vuelta }: { lado: Lado; vuelta: number })
       // `offsetTop` es el centro de la frase. El lugar que hay a cada lado: arriba está el encabezado.
       const eje = centro.offsetTop;
       const lugar = Math.min(eje - 76, alto - eje - 16);
-      // El renglón más largo de las dos frases, no la caja: la tarjeta puede pasar por al lado del texto.
-      const texto = Math.max(
-        ...titulos.map((h) => {
-          const r = document.createRange();
-          r.selectNodeContents(h);
-          return r.getBoundingClientRect().width / 2;
-        })
-      );
+      // Lo que hay en el centro, renglón por renglón y desde el eje: la tarjeta puede pasar por al lado de uno corto.
+      const caja = centro.getBoundingClientRect();
+      const desdeElEje = (r: DOMRect, roza: boolean) => {
+        const x = caja.left + caja.width / 2;
+        const y = caja.top + caja.height / 2;
+        return { mitad: Math.max(r.right - x, x - r.left), arriba: r.top - y, abajo: r.bottom - y, roza };
+      };
+      const cosas = titulos.flatMap((h) => {
+        const r = document.createRange();
+        r.selectNodeContents(h);
+        return Array.from(r.getClientRects(), (renglon) => desdeElEje(renglon, true));
+      });
+      if (pastilla) cosas.push(desdeElEje(pastilla.getBoundingClientRect(), false));
+      const masAncha = Math.max(...cosas.map((c) => c.mitad));
       m.ancho = escena.clientWidth;
       m.lado = cuerpos[0].parentElement!.offsetWidth;
       m.dibujo = cuerpos[0].offsetWidth / m.lado;
@@ -250,28 +286,37 @@ export default function Pasada({ lado, vuelta }: { lado: Lado; vuelta: number })
       m.ritmo = parseFloat(estilo.getPropertyValue("--ritmo")) || 1.5;
       m.carril = medio + AIRE;
       m.crece = Math.min(CRECE, (lugar - m.carril) / m.lado);
-      if (m.crece < 0.78 || medio + BAJO_LA_PASTILLA + boton.offsetHeight + 16 > alto - eje) return quieta();
+      const botonEntra = medio + BAJO_LA_PASTILLA + boton.offsetHeight + 16 <= alto - eje && boton.offsetWidth <= m.ancho - 16;
+      if (m.crece < 0.78 || !botonEntra) return quieta();
       // Dónde se acomoda el botón al final.
       pista.style.setProperty("--medio", `${medio}px`);
-      // Con tope: en un monitor muy ancho, si empiezan a crecer desde más lejos se rozan antes de separarse.
-      m.cerca = Math.min(m.ancho * 0.42, 800);
+      // Con tope: en un monitor ancho, si empiezan a crecer desde más lejos se rozan antes de separarse.
+      m.cerca = Math.min(m.ancho * 0.42, 590);
       const alCentro = (m.lado * m.crece) / 2;
       m.cresta = Math.max(m.carril + alCentro, Math.min(alto * 0.34, 340, lugar - alCentro));
-      const pisa = () => {
-        for (let d = 0; ; d += 6) {
+      const pisa = (a: Arco) => {
+        for (let d = 0; ; d += 4) {
           const mitad = (m.lado * tamano(d)) / 2;
-          if (d - mitad > texto + AIRE_PUNTAS) return false;
-          if (altura(d) - mitad < medio + AIRE_PUNTAS) return true;
+          if (d - mitad > masAncha + AIRE_PASTILLA) return false;
+          const y = altura(d, a);
+          const seMete = cosas.some((c) => {
+            const x = c.mitad - (d - mitad);
+            const v = Math.min(y + mitad, c.abajo) - Math.max(y - mitad, c.arriba);
+            return c.roza ? Math.min(x, v) > ROCE : Math.min(x, v) > -AIRE_PASTILLA;
+          });
+          if (seMete) return true;
         }
       };
       m.enCarriles = false;
-      let ancha = 0;
-      do {
-        m.alcance = m.ancho * (0.42 + 0.16 * ancha);
-        m.punta = 1 + 3 * ancha;
-        ancha += 0.02;
-      } while (pisa() && ancha <= 1);
-      if (pisa()) {
+      for (const a of arcos) {
+        let ancha = 0;
+        do {
+          a.alcance = m.ancho * (0.42 + 0.16 * ancha);
+          a.punta = 1 + 3 * ancha;
+          ancha += 0.02;
+        } while (pisa(a) && ancha <= 1);
+      }
+      if (arcos.some(pisa)) {
         m.enCarriles = true;
         m.cerca = m.ancho * 0.67;
       }
@@ -320,7 +365,7 @@ export default function Pasada({ lado, vuelta }: { lado: Lado; vuelta: number })
           <div className="pase-cuerpo">
             <div className="pase-cara pase-cara-local">{que}</div>
             <div className="pase-cara pase-cara-trabajo">
-              <Publicado de={TURNOS[i]} i={i} />
+              <Publicado de={TURNOS[i]} />
             </div>
           </div>
         </div>
