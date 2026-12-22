@@ -21,8 +21,9 @@ export const FOTOS_DE_OFICIO = [
   { foto: "bachero", brillo: 0.6, alta: { x: 0.47, y: 0.44 }, ancha: { x: 0.5 } },
   { foto: "barista", brillo: 0.7, alta: { x: 0.5, y: 0.47 }, ancha: { x: 0.5 } },
   { foto: "cocinero", brillo: 0.7, alta: { x: 0.54, y: 0.45 }, ancha: { x: 0.54 } },
+  { foto: "moza", brillo: 0.7, alta: { x: 0.485, y: 0.51 }, ancha: { x: 0.5 } },
 ];
-/** Qué foto acompaña a cada puesto del título: hay cinco fotos para ocho puestos. */
+/** Qué foto acompaña a cada puesto del título: hay seis fotos para ocho puestos. */
 export const FOTO_DEL_PUESTO: Record<string, string> = {
   mozo: "mozo",
   bartender: "bartender",
@@ -31,7 +32,7 @@ export const FOTO_DEL_PUESTO: Record<string, string> = {
   cocinero: "cocinero",
   runner: "mozo",
   cajera: "barista",
-  moza: "mozo",
+  moza: "moza",
 };
 
 /**

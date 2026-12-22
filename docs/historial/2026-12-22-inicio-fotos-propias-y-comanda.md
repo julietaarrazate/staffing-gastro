@@ -38,6 +38,9 @@ junto con el puesto del título.
   inicio: manos, vasos, la bacha, la barra. Diego y Abril son el mozo y la bartender del inicio.
   Después llegaron cinco generadas para esto: comandas, brindis, parrilla, pizza y Lucía con sus
   platos (los platos van en Runner).
+- **La moza con su foto.** «Encontrá tu moza» salía con un varón; ahora sale Lucía. A la vertical se le
+  sumó aire arriba (el techo oscuro, espejado) para que en los celulares bajos la cara entre entre
+  el título y la bajada.
 - **La revisión encontró dos fallas en la apertura, corregidas:** un toque durante la
   apertura apretaba el botón tapado (con el dedo, el clic llega al levantarlo), y al cortarla el
   texto tardaba un segundo en verse. El guardián medía la portada en medio de la apertura: ahora
@@ -52,6 +55,5 @@ Técnico: `PEDIDOS` en `frontend/components/landing/pase/datos.ts`, `useCambioDe
 viejas guardadas en el navegador. Las fotos vienen en 1K, que es lo que da la herramienta: en
 monitores grandes se ven apenas blandas, y el grano lo disimula.
 
-**Queda abierto:** foto nueva de Julián (la genera Julieta). Runner, cajera y moza no tienen foto propia y
-salen con la de mozo, barista y mozo
-(`FOTO_DEL_PUESTO`). Julieta puede generar más. Falta mirarlo en un iPhone.
+**Queda abierto:** foto nueva de Julián (la genera Julieta). La moza ya tiene la suya (Lucía); runner
+y cajera salen con la de mozo y barista (`FOTO_DEL_PUESTO`). Falta mirarlo en un iPhone.

@@ -9539,7 +9539,8 @@ html:has([data-palette="pase"]) body {
 .pase-fondo[data-oficio="bartender"] img[data-foto="bartender"],
 .pase-fondo[data-oficio="bachero"] img[data-foto="bachero"],
 .pase-fondo[data-oficio="barista"] img[data-foto="barista"],
-.pase-fondo[data-oficio="cocinero"] img[data-foto="cocinero"] {
+.pase-fondo[data-oficio="cocinero"] img[data-foto="cocinero"],
+.pase-fondo[data-oficio="moza"] img[data-foto="moza"] {
   opacity: 1;
 }
 @media (min-width: 640px) {
