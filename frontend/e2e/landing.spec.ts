@@ -178,7 +178,8 @@ test("en el celular, «mozo» dura lo mismo que los demás puestos del título: 
   await expect(puesto).toHaveAttribute("data-texto", "mozo");
   // Antes «mozo» quedaba quieto más que los demás y el título se leía como
   // fijo (Abril, 2026-12-13). En el celular la comanda va más abajo: no hay
-  // nada que esperar.
+  // nada que esperar. Se cuenta desde que termina la apertura.
+  await pasarApertura(page);
   await expect(puesto).toHaveAttribute("data-texto", "bartender", { timeout: 6500 });
   const desde = Date.now();
   await expect(puesto).toHaveAttribute("data-texto", "bachero", { timeout: 6500 });

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { blockExternalHosts, setTheme, skipSplash } from "./mocks";
+import { blockExternalHosts, pasarApertura, setTheme, skipSplash } from "./mocks";
 import { PAGINAS_FIJAS, PUESTOS_PUBLICOS, TODAS_LAS_PAGINAS } from "../lib/paginas-publicas";
 
 /**
@@ -129,6 +129,8 @@ test("la portada enlaza a las seis páginas públicas desde el menú", async ({ 
   await page.goto("/");
   // Los seis links están en el HTML sin abrir nada: es lo que lee un buscador.
   for (const p of PAGINAS_FIJAS) await expect(page.locator(`[data-landing] a[href="${p.ruta}"]`)).toHaveCount(1);
+  // Mientras dura la apertura, el primer toque la saca y no aprieta nada.
+  await pasarApertura(page);
   await page.getByRole("button", { name: "Abrir menú" }).click();
   const menu = page.getByRole("navigation", { name: "Sobre Oído" });
   for (const p of PAGINAS_FIJAS) await expect(menu.getByRole("link", { name: p.nombre, exact: true })).toBeVisible();

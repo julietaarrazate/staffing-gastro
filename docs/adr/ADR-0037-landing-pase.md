@@ -115,3 +115,7 @@ precargarían igual.
   pastilla vuelven a pasar enteras, en el sentido contrario. Son catorce, y la
   frase va en dos tonos, con el final en gris
   (`docs/historial/2026-12-22-tarjetas-como-la-referencia.md`).
+  Y las fotos de la landing pasan a ser propias, generadas con IA para Oído: una
+  por oficio en el inicio, y las de las tarjetas y el cierre. La comanda del
+  inicio acompaña al puesto del título, y los títulos pasan de peso 800 a 500
+  (`docs/historial/2026-12-22-inicio-fotos-propias-y-comanda.md`).
