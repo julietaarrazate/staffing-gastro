@@ -1244,6 +1244,23 @@ test("la apertura no hace esperar: con el teclado termina ahí", async ({ page }
   await expect(page.locator(".pase-apertura")).toHaveCount(0, { timeout: 700 });
   await expect(page.locator("html")).not.toHaveAttribute("data-pase-abriendo", "");
   await expect(page.locator("[data-pase-fondo]")).toHaveCSS("clip-path", "none");
+  // Y el texto ya está: no entra con sus esperas de siempre.
+  await expect(page.locator("#hero-ctas")).toHaveCSS("opacity", "1", { timeout: 600 });
+});
+
+test("la apertura, con las fotos todavía cargando: un toque la saca y no aprieta lo que está tapado", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await sinSesion(page);
+  await page.route("**/landing/pase/apertura/*.webp", () => {});
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const telon = page.locator(".pase-apertura");
+  await expect(telon).toHaveAttribute("data-estado", "telon");
+  // React ya escucha: el encabezado y los botones están montados.
+  await expect(page.locator(".pase-pasada")).toHaveAttribute("data-listo", "");
+  const boton = (await page.locator("#hero-ctas a").first().boundingBox())!;
+  await page.mouse.click(boton.x + boton.width / 2, boton.y + boton.height / 2);
+  await expect(telon).toHaveCount(0, { timeout: 1_000 });
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test.describe("sin JavaScript", () => {

@@ -27,6 +27,13 @@ const TARDE = 2600;
 const CARA_EN_LA_ANCHA = 0.36;
 const SALE = "cubic-bezier(0.16, 1, 0.3, 1)";
 
+/** Lo que hace quien no quiere esperar. `scroll` cubre también la barra lateral, que no avisa con `pointerdown`. */
+const GESTOS = ["wheel", "scroll", "pointerdown", "keydown"] as const;
+function alPrimerGesto(cortar: () => void) {
+  GESTOS.forEach((g) => window.addEventListener(g, cortar, { passive: true }));
+  return () => GESTOS.forEach((g) => window.removeEventListener(g, cortar));
+}
+
 /**
  * La portada empieza como la última foto de la pila: es el fondo del inicio
  * (`Fondo`), el mismo, recortado a una tarjeta alrededor de la cara y corrido
@@ -43,11 +50,13 @@ function animarPortada(fondo: HTMLElement, img: HTMLImageElement, tarjeta: HTMLE
 
   const w = tarjeta.offsetWidth;
   const h = tarjeta.offsetHeight;
-  const izquierda = caraX - w / 2;
-  const arriba = caraY - h * 0.45;
+  // Entera adentro de la foto: en un celular acostado o una tablet, centrada en la cara se salía por un borde.
+  const izquierda = Math.max(0, Math.min(fondo.offsetWidth - w, caraX - w / 2));
+  const arriba = Math.max(0, Math.min(fondo.offsetHeight - h, caraY - h * 0.45));
+  const medioX = izquierda + w / 2;
   const clipPath = `inset(${arriba}px ${fondo.offsetWidth - izquierda - w}px ${fondo.offsetHeight - arriba - h}px ${izquierda}px round 14px)`;
-  const transformOrigin = `${caraX}px ${arriba + h / 2}px`;
-  const dx = window.innerWidth / 2 - caraX;
+  const transformOrigin = `${medioX}px ${arriba + h / 2}px`;
+  const dx = window.innerWidth / 2 - medioX;
   const dy = window.innerHeight / 2 - (arriba + h / 2);
   const abajo = { clipPath, transformOrigin, transform: `translate(${dx}px, ${dy + window.innerHeight * 0.9}px) rotate(-5deg)` };
   const enLaPila = { clipPath, transformOrigin, transform: `translate(${dx}px, ${dy}px) rotate(-1.5deg)` };
@@ -86,7 +95,9 @@ function animarPortada(fondo: HTMLElement, img: HTMLImageElement, tarjeta: HTMLE
  * tarda en arrancar, o no tiene JavaScript, se va solo a los 3 segundos
  * (`.pase-apertura` en globals.css). Con «reducir movimiento» no hay.
  *
- * Nunca hace esperar: si quien mira baja, toca o usa el teclado, termina ahí.
+ * Nunca hace esperar: si quien mira baja, toca o usa el teclado, termina ahí,
+ * también mientras cargan las fotos. Ese primer toque no aprieta nada: lo que
+ * hay debajo todavía no se veía.
  */
 export default function Apertura() {
   const pila = useRef<HTMLDivElement>(null);
@@ -113,6 +124,7 @@ export default function Apertura() {
     const portada = document.querySelector<HTMLImageElement>("[data-pase-fondo] img");
     const fotos = [...(pila.current?.querySelectorAll("img") ?? []), ...(portada ? [portada] : [])];
     const limite = setTimeout(irse, Math.max(0, TARDE - performance.now()));
+    const soltar = alPrimerGesto(irse);
     Promise.all(fotos.map((f) => f.decode())).then(() => {
       // Si ya bajó o la pestaña está atrás, no hay a quién mostrársela.
       if (!portada || document.hidden || window.scrollY > 0) return irse();
@@ -124,6 +136,7 @@ export default function Apertura() {
     return () => {
       vigente = false;
       clearTimeout(limite);
+      soltar();
     };
   }, [estado]);
 
@@ -149,16 +162,18 @@ export default function Apertura() {
     const fin = setTimeout(terminar, TOTAL);
     const ancho = window.innerWidth;
     const alGirar = () => window.innerWidth !== ancho && terminar();
-    // `scroll` cubre también la barra lateral, que no avisa con `pointerdown`.
-    const gestos = ["wheel", "scroll", "pointerdown", "keydown"] as const;
-    gestos.forEach((g) => window.addEventListener(g, terminar, { passive: true }));
+    const soltar = alPrimerGesto(() => {
+      // Cortada: el texto entra ya, sin sus esperas.
+      raiz.setAttribute("data-pase-cortada", "");
+      terminar();
+    });
     window.addEventListener("resize", alGirar);
     return () => {
       clearTimeout(texto);
       clearTimeout(fin);
       animaciones.forEach((a) => a.cancel());
       raiz.removeAttribute("data-pase-abriendo");
-      gestos.forEach((g) => window.removeEventListener(g, terminar));
+      soltar();
       window.removeEventListener("resize", alGirar);
     };
   }, [estado]);
@@ -168,6 +183,8 @@ export default function Apertura() {
     const espera = setTimeout(() => setEstado("listo"), 400);
     return () => clearTimeout(espera);
   }, [estado]);
+
+  useEffect(() => () => document.documentElement.removeAttribute("data-pase-cortada"), []);
 
   if (estado === "listo") return null;
   return (

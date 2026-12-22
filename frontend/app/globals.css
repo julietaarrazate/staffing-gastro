@@ -9418,7 +9418,6 @@ html:has([data-palette="pase"]) body {
   inset: 0;
   z-index: 9999;
   overflow: hidden;
-  pointer-events: none;
   background: var(--color-pase-papel);
   transition: opacity 0.4s;
   animation: pase-telon-se-va 0.4s 3s forwards;
@@ -9477,6 +9476,10 @@ html:has([data-palette="pase"]) body {
 :root[data-pase-abriendo] :is(.pase-entra, .pase-aparece) {
   animation: none;
   opacity: 0;
+}
+:root[data-pase-cortada] :is(.pase-entra, .pase-aparece) {
+  animation-delay: 0s;
+  animation-duration: 0.2s;
 }
 @keyframes pase-telon-se-va {
   to {
@@ -9988,7 +9991,7 @@ html:has([data-palette="pase"]) body {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(to top, rgb(0 0 0 / 0.85), rgb(0 0 0 / 0.64) 32%, rgb(0 0 0 / 0.57) 50%, rgb(0 0 0 / 0) 88%);
+  background: linear-gradient(to top, rgb(0 0 0 / 0.75), rgb(0 0 0 / 0.52) 40%, rgb(0 0 0 / 0.44) 50%, rgb(0 0 0 / 0) 68%);
 }
 .pase-mini-llena > :not(img) {
   position: relative;

@@ -42,7 +42,7 @@ const Persona = ({ de, className }: { de: Perfil; className?: string }) => (
 /** Una foto a sangre, apagada abajo para que se lea lo que lleva encima. */
 const Foto = ({ de, children }: { de: string; children: ReactNode }) => (
   <div className="pase-mini pase-mini-llena">
-    <Image src={`/landing/pase/${de}.webp`} alt="" fill sizes="220px" className="object-cover" />
+    <Image src={`/landing/pase/turnos/${de}.webp`} alt="" fill sizes="220px" className="object-cover" />
     {children}
   </div>
 );
@@ -88,7 +88,7 @@ const Publicado = ({ de }: { de: Turno }) => {
       </div>
     );
   return (
-    <Foto de={de.ve === "riel" ? "riel-tarjeta-2" : `turnos/${de.ve}`}>
+    <Foto de={de.ve}>
       <b>{de.puesto}</b>
       <small>{de.pago}</small>
     </Foto>
@@ -100,7 +100,7 @@ const Publicado = ({ de }: { de: Turno }) => {
  * pedido, quiénes se postulan) y las impares, abajo (la comanda, lo que se sabe de cada persona y cómo termina).
  */
 const DEL_LOCAL: ReactNode[] = [
-  <Foto key="dicho" de="riel-tarjeta-1">
+  <Foto key="dicho" de="botellas">
     <span className="pase-mini-dicho pase-tiza">«{PEDIDO.split(",")[0]}»</span>
   </Foto>,
   <div key="comanda" className="pase-mini pase-mini-comanda pase-letra-comanda">
@@ -116,11 +116,11 @@ const DEL_LOCAL: ReactNode[] = [
   <Grande key="nota" que={PERFILES[0].nota ?? ""} pie={`en ${PERFILES[0].turnos} turnos`} />,
   <Persona key="julian" de={PERFILES[3]} className="pase-mini-negro pase-mini-al-reves" />,
   <Listo key="identidad" que="Identidad verificada" />,
-  <Foto key="elegis" de="riel-tarjeta-2">
+  <Foto key="elegis" de="estacion">
     <span className="pase-mini-dicho pase-tiza">Elegís vos</span>
   </Foto>,
   <Listo key="confirmo" que="Lucía confirmó" className="pase-mini-negro" />,
-  <Foto key="cubierto" de="turnos/copas">
+  <Foto key="cubierto" de="vasos">
     <b>Turno cubierto</b>
   </Foto>,
   <div key="oido" className="pase-mini pase-mini-sello">

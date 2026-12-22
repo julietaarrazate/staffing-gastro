@@ -33,6 +33,12 @@ junto con el puesto del título.
   Anti Web Slop usa la suya en 500. Pasan a 500 los títulos de las secciones y a 600 lo grueso de
   las tarjetas. La eligió entre cuatro opciones puestas en la misma pantalla.
 
+- **Las tarjetas y el cierre, con las mismas fotos.** Julieta: el champán y las comandas rojizas no
+  iban con la estética nueva. Salen todas las fotos viejas de objetos y entran recortes de las del
+  inicio: manos, vasos, la bacha, la barra. Diego y Abril son el mozo y la bartender del inicio.
+- **La revisión encontró dos fallas en la apertura, corregidas:** un toque mientras cargaban las
+  fotos pasaba al botón tapado, y al cortarla el texto tardaba un segundo en verse.
+
 Técnico: `PEDIDOS` en `frontend/components/landing/pase/datos.ts`, `useCambioDePuesto` en
 `Comandera.tsx`, `alCambiar` en `PuestoQueCambia.tsx`, `[data-cambia]` en `globals.css`. La apertura:
 `Apertura.tsx`, `aperturaScript.ts` (corre antes de dibujar, para que al recargar no parpadee) y
@@ -42,5 +48,7 @@ Técnico: `PEDIDOS` en `frontend/components/landing/pase/datos.ts`, `useCambioDe
 viejas guardadas en el navegador. Las fotos vienen en 1K, que es lo que da la herramienta: en
 monitores grandes se ven apenas blandas, y el grano lo disimula.
 
-**Queda abierto:** runner, cajera y moza no tienen foto propia y salen con la de mozo, barista y mozo
+**Queda abierto:** fotos nuevas de Lucía y Julián, y de comandas, brindis, platos, parrilla y pizza
+(Julieta las genera; mientras tanto van recortes). Runner, cajera y moza no tienen foto propia y
+salen con la de mozo, barista y mozo
 (`FOTO_DEL_PUESTO`). Julieta puede generar más. Falta mirarlo en un iPhone.
