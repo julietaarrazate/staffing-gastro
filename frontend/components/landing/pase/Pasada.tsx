@@ -123,7 +123,7 @@ const DEL_LOCAL: ReactNode[] = [
  * `--ritmo` píxeles por cada uno que se baja. No hay recorrido con «reducir
  * movimiento», en una pantalla muy baja (un celular acostado) ni cuando la letra
  * es tan grande que no entran la frase, las tarjetas y el botón: ahí las tarjetas
- * quedan quietas, en grilla, debajo de la frase. Lo decide `medir` y lo dice
+ * quedan quietas, en grilla, debajo de la frase. Lo decide `decidir` y lo dice
  * `data-recorrido`, que es lo que mira `globals.css`.
  */
 export default function Pasada() {
@@ -169,7 +169,7 @@ export default function Pasada() {
       pista.dataset.recorrido = "no";
       [fila, ...cuerpos].forEach((el) => el.style.removeProperty("transform"));
     };
-    const medir = () => {
+    const decidir = () => {
       if (!conRecorrido.matches) return quieta();
       // Se mide como queda con recorrido; si no entra, vuelve a estar quieta antes de que se llegue a ver.
       pista.dataset.recorrido = "si";
@@ -221,11 +221,22 @@ export default function Pasada() {
       }
       pintar();
     };
+    const medir = () => {
+      // El alto se sostiene mientras se mide: si no, a quien está más abajo se le corre la página.
+      pista.style.minHeight = `${pista.offsetHeight}px`;
+      decidir();
+      pista.style.minHeight = "";
+    };
+    // Con recorrido avisa el `ResizeObserver`; quieta, su alto no depende de la pantalla y no se entera.
+    const alCambiar = () => {
+      if (pista.dataset.recorrido === "no") medir();
+    };
 
     medir();
     let vivo = true;
     document.fonts?.ready.then(() => vivo && medir());
     window.addEventListener("scroll", pedir, { passive: true });
+    window.addEventListener("resize", alCambiar);
     conRecorrido.addEventListener("change", medir);
     const ro = new ResizeObserver(medir);
     ro.observe(escena);
@@ -234,6 +245,7 @@ export default function Pasada() {
       vivo = false;
       cancelAnimationFrame(cuadro);
       window.removeEventListener("scroll", pedir);
+      window.removeEventListener("resize", alCambiar);
       conRecorrido.removeEventListener("change", medir);
       ro.disconnect();
     };

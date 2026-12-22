@@ -36,4 +36,8 @@ Archivos: `frontend/components/landing/pase/{Pasada,DosLados}.tsx`, el bloque «
   salto ya estaba y este cambio lo agrandaba.
 - Reemplaza dos decisiones de #936: que la sección no entrara ni se fuera vacía, y la distancia fija a la frase en compu.
 
-**Queda abierto:** verla en un iPhone de verdad.
+**Queda abierto:**
+
+- Verla en un iPhone de verdad.
+- Con la sección quieta por falta de lugar (letra muy grande en pantalla chica), `/#preguntas` sigue cayendo corrido: el
+  lugar que se reserva es el del recorrido. Antes de este cambio les pasaba a todas las pantallas.

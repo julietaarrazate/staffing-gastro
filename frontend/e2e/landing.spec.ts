@@ -535,6 +535,19 @@ test("los dos lados, con la letra del navegador muy grande: si el recorrido no e
     await expect(boton).toBeInViewport({ ratio: 1 });
     await boton.click({ trial: true });
   }
+  // Quieta y con la página abajo: achicar la ventana no la hace saltar, y agrandar sólo el alto trae el recorrido sin recargar.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const pista = page.locator(".pase-pasada");
+  await expect(pista).toHaveAttribute("data-recorrido", "no");
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const falta = () => page.evaluate(() => Math.round(document.documentElement.scrollHeight - window.innerHeight - window.scrollY));
+  await expect.poll(falta).toBeLessThanOrEqual(2);
+  await page.setViewportSize({ width: 389, height: 844 });
+  await page.waitForTimeout(300);
+  expect(await falta()).toBeLessThanOrEqual(60);
+  await page.setViewportSize({ width: 389, height: 1400 });
+  await expect(pista).toHaveAttribute("data-recorrido", "si");
 });
 
 test("/#preguntas cae en las preguntas, y recargar más abajo deja la página donde estaba", async ({ page }) => {
