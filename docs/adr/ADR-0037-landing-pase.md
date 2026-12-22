@@ -87,10 +87,15 @@ precargarían igual.
 
 ## Cambios posteriores
 
-- **2026-12-21 (pedido de Abril, en rama, sin pasar a producción todavía):**
+- **2026-12-21 (pedido de Abril, #935):**
   el recorrido ya no tiene los planos del barrio ni la sección de precios.
   Los dos lados son una frase con la pastilla y una fila de tarjetas que
   pasa con el scroll (`pase/DosLados.tsx`, `pase/Pasada.tsx`), sobre negro:
   el tomate del lado de quien trabaja ya no está y queda en el pie y en los
   botones. Esa sección es la única que queda fija al bajar. Detalle en
   `docs/historial/2026-12-21-landing-tarjetas-que-pasan.md`.
+- **2026-12-22 (pedido de Julieta):** el lado de quien trabaja pasa a fondo
+  blanco; el del local sigue en negro. El color lo cambia la pastilla, nunca
+  el scroll. Las tarjetas van derechas, más llenas y a distancia fija de la
+  frase. Detalle en
+  `docs/historial/2026-12-22-tarjetas-derechas-y-lado-blanco.md`.

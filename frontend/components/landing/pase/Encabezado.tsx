@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { PAGINAS_FIJAS } from "@/lib/paginas-publicas";
+import { CAMBIO_DE_ZONA } from "./barra";
 import { Cruz, Flecha, Menu } from "./iconos";
 import Isotipo from "./Isotipo";
 
@@ -12,7 +13,7 @@ const suave = (): ScrollBehavior => (window.matchMedia("(prefers-reduced-motion:
 /** El alta sin rol: la pantalla pregunta primero si buscás personal o trabajo. */
 const ALTA = "/register";
 
-type Zona = "oscuro" | "claro" | "tomate" | "pie";
+type Zona = "oscuro" | "claro" | "blanco" | "tomate" | "pie";
 
 /**
  * El encabezado de la landing «Pase»: fijo arriba, sin fondo al abrir y con
@@ -67,9 +68,11 @@ export default function Encabezado() {
     medir();
     window.addEventListener("scroll", pedir, { passive: true });
     window.addEventListener("resize", pedir);
+    window.addEventListener(CAMBIO_DE_ZONA, pedir);
     return () => {
       window.removeEventListener("scroll", pedir);
       window.removeEventListener("resize", pedir);
+      window.removeEventListener(CAMBIO_DE_ZONA, pedir);
       if (cuadro) cancelAnimationFrame(cuadro);
     };
   }, []);
@@ -113,12 +116,13 @@ export default function Encabezado() {
 
   // Lo que va suelto sobre la página (isotipo, enlaces, botón del menú) y la franja toman el color de la zona de abajo.
   const z: Zona = abierto ? "oscuro" : zona;
-  const sobreClaro = z === "claro";
+  const sobreClaro = z === "claro" || z === "blanco";
   const sobreTomate = z === "tomate";
   const suelto = sobreClaro ? "text-black" : "text-white";
   const FRANJAS: Record<Zona, string> = {
     oscuro: "bg-pase-fondo/85",
     claro: "bg-pase-papel/90",
+    blanco: "bg-white/90",
     tomate: "bg-pase-tomate/90",
     pie: "bg-black/85",
   };

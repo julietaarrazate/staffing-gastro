@@ -9544,20 +9544,46 @@ html:has([data-palette="pase"]) body {
   }
 }
 
-/* Los dos lados (`DosLados` y `Pasada`, 2026-12-21): la frase en el centro y
-   la fila de tarjetas que pasa por detrás y se abre alrededor. Sin JavaScript
-   o con «reducir movimiento» nada queda fijo: la frase, y debajo las tarjetas
-   en grilla. `--u` es el lado de la tarjeta; lo de adentro se mide contra él
-   (`cqw`), así la tarjeta entera crece y se achica como una imagen. */
+/* Los dos lados (`DosLados` y `Pasada`, 2026-12-21; las tarjetas, rehechas el
+   2026-12-22): la frase en el centro y la fila de tarjetas que pasa por
+   detrás y se abre alrededor. El lado del local va en negro y el de quien
+   trabaja, en blanco: lo cambia la pastilla, nunca el scroll. Sin JavaScript,
+   con «reducir movimiento» o en una pantalla muy baja nada queda fijo: la
+   frase, y debajo las tarjetas en grilla. `--lado` es el lado de la tarjeta; lo de adentro
+   se mide contra él (`cqw`), así la tarjeta entera crece y se achica como una
+   imagen. */
+[data-pase-lados] {
+  --lados-fondo: var(--color-pase-fondo);
+  --lados-texto: #fff;
+  --lados-bandeja: #19181a;
+  background: var(--lados-fondo);
+  color: var(--lados-texto);
+  transition: background-color 0.5s ease, color 0.35s ease;
+}
+[data-pase-lados="trabajo"] {
+  --lados-fondo: #fff;
+  --lados-texto: #000;
+  --lados-bandeja: var(--color-pase-papel);
+}
+/* Sobre blanco el aro del foco se invierte: el blanco se perdía contra la bandeja de la pastilla. */
+[data-pase-lados="trabajo"] [data-pase-pastilla] button:focus-visible {
+  outline: 3px solid #000;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px #fff;
+}
 .pase-pasada {
-  --lado: min(190px, 24vh);
+  --lado: 150px;
   position: relative;
   padding: 4rem 1rem 1.5rem;
+}
+.pase-pasada-fijo {
+  display: flex;
+  flex-direction: column;
 }
 .pase-pasada-centro {
   position: relative;
   z-index: 2;
-  width: min(100%, 40rem);
+  width: min(100%, 45rem);
   margin-inline: auto;
   text-align: center;
 }
@@ -9572,7 +9598,7 @@ html:has([data-palette="pase"]) body {
   margin-top: 1rem;
   font-size: 1rem;
   line-height: 1.5;
-  color: rgb(255 255 255 / 0.8);
+  opacity: 0.8;
 }
 .pase-pasada-frase + .pase-pasada-frase {
   margin-top: 3rem;
@@ -9581,16 +9607,15 @@ html:has([data-palette="pase"]) body {
   margin-top: 0;
 }
 .pase-pasada-fila {
+  order: 1;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 1rem;
+  gap: 0.875rem;
   max-width: 68rem;
   margin: 2.5rem auto 0;
 }
 .pase-lugar {
-  --y: 0px;
-  --s: 1;
   flex: 0 0 auto;
   width: var(--lado);
   height: var(--lado);
@@ -9601,8 +9626,8 @@ html:has([data-palette="pase"]) body {
   width: 100%;
   height: 100%;
   perspective: 900px;
-  transform: translate3d(0, var(--y), 0) scale(var(--s)) rotate(var(--giro, 0deg));
 }
+/* La bandeja: cuadrada y del color de la sección, apenas corrida. */
 .pase-cara {
   position: absolute;
   inset: 0;
@@ -9610,9 +9635,11 @@ html:has([data-palette="pase"]) body {
   place-items: center;
   overflow: hidden;
   border-radius: 7.5cqw;
-  background: #161616;
+  background: var(--lados-bandeja);
   backface-visibility: hidden;
-  transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) var(--espera, 0ms);
+  transition:
+    transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) var(--espera, 0ms),
+    background-color 0.5s ease;
 }
 .pase-cara-trabajo,
 [data-pase-lados="trabajo"] .pase-cara-local {
@@ -9621,74 +9648,98 @@ html:has([data-palette="pase"]) body {
 [data-pase-lados="trabajo"] .pase-cara-trabajo {
   transform: rotateY(360deg);
 }
-.pase-cara-mapa {
-  background: var(--color-pase-manzana) url("/landing/pase/mapa-palermo.webp") center / 260%;
-}
+/* El contenido, apaisado, ocupa casi todo el ancho de la bandeja. */
 .pase-mini {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 2cqw;
   width: 86%;
-  padding: 6cqw;
-  border-radius: 5cqw;
+  height: 68%;
+  overflow: hidden;
+  padding: 6cqw 6.5cqw;
+  border-radius: 4.5cqw;
   background: #fff;
   color: #000;
   text-align: left;
 }
 .pase-mini b {
-  font-size: 9cqw;
+  font-size: 10.5cqw;
   font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.05;
+  letter-spacing: -0.035em;
+  line-height: 1;
 }
 .pase-mini small {
-  font-size: 5.6cqw;
-  line-height: 1.3;
-}
-.pase-mini-pago {
-  font-size: 10.5cqw;
+  font-size: 7cqw;
   font-weight: 500;
+  line-height: 1.25;
 }
-.pase-mini-dato {
-  align-self: flex-start;
-  padding: 1.6cqw 3.6cqw;
-  border-radius: 99px;
-  background: var(--color-pase-claro);
-  font-size: 5.2cqw;
-  font-weight: 700;
+.pase-mini-negro {
+  background: #000;
+  color: #fff;
 }
-.pase-mini-dato::first-letter {
+.pase-mini-riel {
+  background:
+    linear-gradient(90deg, rgb(10 10 10 / 0.88), rgb(10 10 10 / 0.62) 55%, rgb(10 10 10 / 0.12)),
+    url("/landing/pase/riel-tarjeta-1.webp") center / cover;
+  color: #fff;
+}
+.pase-mini-riel.pase-mini-riel-dos {
+  background-image:
+    linear-gradient(90deg, rgb(10 10 10 / 0.88), rgb(10 10 10 / 0.62) 55%, rgb(10 10 10 / 0.12)),
+    url("/landing/pase/riel-tarjeta-2.webp");
+}
+.pase-mini-turno .pase-mini-pago {
+  margin-top: auto;
+  font-size: 11.5cqw;
+  font-weight: 500;
+  letter-spacing: -0.05em;
+  line-height: 1.2;
+}
+.pase-mini-distancia::first-letter,
+.pase-mini-mapa span::first-letter {
   text-transform: uppercase;
 }
-.pase-mini-cab {
-  display: flex;
-  align-items: center;
-  gap: 4cqw;
+.pase-mini-persona {
+  flex-direction: row;
+  padding: 0;
 }
 .pase-mini-foto {
   position: relative;
   flex: none;
-  width: 24cqw;
-  height: 24cqw;
-  overflow: hidden;
-  border-radius: 50%;
+  width: 47%;
+}
+.pase-mini-texto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 1.2cqw;
+  padding: 5cqw 1.5cqw 5.5cqw 4.5cqw;
+}
+.pase-mini-texto b {
+  font-size: 9.5cqw;
+  margin-bottom: auto;
 }
 .pase-mini-medio {
   align-items: center;
+  justify-content: center;
   gap: 4cqw;
   text-align: center;
 }
+.pase-mini-medio b {
+  font-size: 9.5cqw;
+}
 .pase-mini-nota {
-  font-size: 30cqw;
+  font-size: 33cqw;
   font-weight: 800;
   letter-spacing: -0.05em;
-  line-height: 0.9;
+  line-height: 0.85;
 }
 .pase-mini-tilde {
   display: grid;
   place-items: center;
-  width: 30cqw;
-  height: 30cqw;
+  width: 23cqw;
+  height: 23cqw;
   border-radius: 50%;
   background: #000;
   color: #fff;
@@ -9698,70 +9749,59 @@ html:has([data-palette="pase"]) body {
   height: 60%;
 }
 .pase-mini-comanda {
-  border-radius: 0;
+  background: var(--color-pase-papel);
 }
 .pase-mini-comanda span {
-  font-size: 4.4cqw;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
+  font-size: 6cqw;
 }
 .pase-mini-comanda b {
+  margin-block: 2cqw auto;
   font-family: var(--font-pase-texto), system-ui, sans-serif;
-  font-size: 17cqw;
-  letter-spacing: -0.035em;
-  line-height: 1;
+  font-size: 20cqw;
+}
+.pase-mini-comanda small {
+  font-size: 6.6cqw;
 }
 .pase-mini-dicho {
-  padding: 9cqw;
+  justify-content: center;
   font-size: 13.5cqw;
-  text-align: left;
-  color: #fff;
 }
 .pase-mini-sello {
-  padding: 3cqw 7cqw;
-  rotate: -6deg;
+  align-items: center;
+  justify-content: center;
   background: var(--color-pase-boton);
   color: #fff;
-  font-size: 17cqw;
+}
+.pase-mini-sello span {
+  rotate: -6deg;
+  font-size: 23cqw;
   font-style: italic;
   font-weight: 800;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.04em;
 }
-.pase-mini-pin {
-  display: flex;
-  flex-direction: column;
+.pase-mini-mapa {
   align-items: center;
-  gap: 2cqw;
+  justify-content: center;
+  gap: 2.5cqw;
+  background: var(--color-pase-manzana) url("/landing/pase/mapa-palermo.webp") center / 220%;
 }
-.pase-mini-pin svg {
-  width: 22cqw;
+.pase-mini-mapa svg {
+  width: 17cqw;
   fill: var(--color-pase-tomate);
 }
-.pase-mini-pin span {
-  padding: 2cqw 4.4cqw;
+.pase-mini-mapa span {
+  padding: 2.2cqw 5cqw;
   border-radius: 99px;
   background: #000;
   color: #fff;
-  font-size: 6cqw;
+  font-size: 7.4cqw;
   font-weight: 700;
 }
-.pase-mini-pin span::first-letter {
-  text-transform: uppercase;
-}
-@media (max-width: 860px) {
-  .pase-pasada {
-    --lado: min(165px, 22vh);
-  }
-}
-@media (max-width: 520px) {
-  .pase-pasada {
-    --lado: min(150px, 20vh);
-  }
-}
-/* El recorrido: la escena queda fija lo que tarda en pasar la fila. */
-@media (prefers-reduced-motion: no-preference) {
+/* El recorrido: la escena queda fija lo que tarda en pasar la fila (la misma condición que `Pasada`). */
+@media (prefers-reduced-motion: no-preference) and (min-height: 520px) {
   .pase-pasada[data-listo] {
-    height: 300vh;
+    --lado: min(190px, 24vh);
+    height: 240vh;
     padding: 0;
     overflow: clip;
   }
@@ -9776,7 +9816,7 @@ html:has([data-palette="pase"]) body {
     position: absolute;
     top: calc(50% + 1.25rem);
     left: 50%;
-    width: min(88vw, 40rem);
+    width: min(88vw, 45rem);
     margin: 0;
     translate: -50% -50%;
   }
@@ -9790,16 +9830,20 @@ html:has([data-palette="pase"]) body {
     transform: translate3d(100vw, 0, 0);
     will-change: transform;
   }
-  .pase-pasada[data-listo] .pase-cuerpo {
-    will-change: transform;
+  @media (max-width: 860px) {
+    .pase-pasada[data-listo] {
+      --lado: min(165px, 22vh);
+    }
   }
   @media (max-width: 520px) {
     .pase-pasada[data-listo] {
-      height: 260vh;
+      --lado: min(150px, 20vh);
+      height: 210vh;
     }
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  [data-pase-lados],
   .pase-cara {
     transition: none;
   }

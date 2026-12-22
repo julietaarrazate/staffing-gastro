@@ -289,6 +289,22 @@ test("los dos lados: la fila de tarjetas pasa con el scroll y se abre alrededor 
   const medio = await medir();
   expect(medio.abajo).toBeGreaterThanOrEqual(1);
   expect(medio.pisan).toBe(0);
+  // Las tarjetas van derechas y, las que pasan por el ancho de la frase, siempre a la misma distancia de ella (Julieta, 2026-12-22).
+  const aire = () =>
+    page.evaluate(() => {
+      const c = document.querySelector(".pase-pasada-centro")!.getBoundingClientRect();
+      return [...document.querySelectorAll(".pase-cuerpo")]
+        .map((el) => el.getBoundingClientRect())
+        .filter((r) => r.left < c.right && r.right > c.left)
+        .map((r) => Math.round(Math.max(c.top - r.bottom, r.top - c.bottom)));
+    });
+  for (const parte of [0, 0.25, 0.5, 0.75, 1]) {
+    await irA(parte);
+    // 34 px, con uno de redondeo.
+    await expect.poll(async () => (await aire()).every((a) => a >= 33 && a <= 35)).toBe(true);
+    // Nunca queda vacía, tampoco al llegar ni al irse.
+    expect((await aire()).length).toBeGreaterThanOrEqual(3);
+  }
   // Más abajo la fila siguió de largo hacia la izquierda y la frase no se movió.
   await irA(0.9);
   await expect.poll(async () => (await medir()).x).toBeLessThan(medio.x - 200);
@@ -345,6 +361,73 @@ test("los dos lados: la pastilla cambia la frase y da vuelta las tarjetas, de qu
   await local.click();
   await expect(como).toBeVisible();
   await expect(trabajar).toBeHidden();
+});
+
+test("los dos lados: el color lo cambia la pastilla y no el scroll; al tocarla la página no salta y la fila sigue", async ({ page }) => {
+  // Pedido de Julieta, 2026-12-22: negro para el local, blanco para quien trabaja.
+  const NEGRO = "rgb(10, 10, 10)";
+  const BLANCO = "rgb(255, 255, 255)";
+  await sinSesion(page);
+  await page.goto("/");
+  const lados = page.locator("[data-pase-lados]");
+  await expect(lados.locator(".pase-pasada")).toHaveAttribute("data-listo", "");
+  const irA = (parte: number) =>
+    page.evaluate((f) => {
+      const p = document.querySelector<HTMLElement>(".pase-pasada")!;
+      window.scrollTo(0, p.getBoundingClientRect().top + window.scrollY + (p.offsetHeight - window.innerHeight) * f);
+    }, parte);
+  const fila = () => page.evaluate(() => Math.round(document.querySelector(".pase-pasada-fila")!.getBoundingClientRect().left));
+  const quieta = async () => {
+    let antes = NaN;
+    await expect
+      .poll(async () => {
+        const ahora = await fila();
+        const igual = ahora === antes;
+        antes = ahora;
+        return igual;
+      })
+      .toBe(true);
+    return antes;
+  };
+  // Bajar de punta a punta no cambia el color.
+  for (const parte of [0, 0.5, 1]) {
+    await irA(parte);
+    await expect(lados).toHaveCSS("background-color", NEGRO);
+    await expect(lados).toHaveAttribute("data-pase-lados", "local");
+  }
+  // A mitad de camino se toca la pastilla: cambia el color en el lugar, también el del encabezado.
+  await irA(0.5);
+  const x = await quieta();
+  const y = await page.evaluate(() => window.scrollY);
+  await lados.locator("[data-pase-pastilla]").getByRole("button", { name: "Quiero trabajar" }).click();
+  await expect(lados).toHaveCSS("background-color", BLANCO);
+  await expect(page.locator("header").getByRole("button", { name: "Abrir menú" })).toHaveCSS("color", "rgb(0, 0, 0)");
+  expect(await page.evaluate(() => window.scrollY)).toBe(y);
+  expect(await quieta()).toBe(x);
+  // Y al seguir bajando las tarjetas siguen pasando, en blanco.
+  await irA(0.9);
+  await expect.poll(fila).toBeLessThan(x - 100);
+  await expect(lados).toHaveCSS("background-color", BLANCO);
+});
+
+test("los dos lados, sin recorrido: con «reducir movimiento» o con el celular acostado, la frase y debajo las tarjetas quietas", async ({ page }) => {
+  await sinSesion(page);
+  const comprobar = async () => {
+    await expect(page.locator(".pase-pasada")).toHaveAttribute("data-listo", "");
+    await expect(page.locator(".pase-pasada-fijo")).not.toHaveCSS("position", "sticky");
+    const { frase, primera } = await page.evaluate(() => ({
+      frase: document.querySelector(".pase-pasada-centro")!.getBoundingClientRect().bottom,
+      primera: document.querySelector(".pase-lugar")!.getBoundingClientRect().top,
+    }));
+    expect(primera).toBeGreaterThanOrEqual(frase);
+  };
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto("/");
+  await comprobar();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await comprobar();
 });
 
 test("/#trabajar abre el lado de quien trabaja", async ({ page }) => {

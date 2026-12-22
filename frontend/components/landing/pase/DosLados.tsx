@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
+import { CAMBIO_DE_ZONA } from "./barra";
 import { NecesitoPersonal, QuieroTrabajar } from "./Botones";
 import { PERFILES, TURNOS, distancia } from "./datos";
 import Pasada from "./Pasada";
@@ -18,6 +19,10 @@ const DE_ANCLA: Record<string, Lado> = { "#como": "local", "#trabajar": "trabajo
  * de `Pasada`, que se abre alrededor de la frase. Al cambiar de lado cambia
  * la frase y cada tarjeta se da vuelta: quienes se postulan a tu turno, o los
  * turnos publicados cerca tuyo.
+ *
+ * El lado del local va en negro y el de quien trabaja, en blanco (2026-12-22,
+ * pedido de Julieta). El color lo cambia la pastilla y nunca el scroll: la
+ * página queda donde estaba y las tarjetas siguen pasando.
  *
  * Desde el 2026-12-21 (pedido de Abril) esto reemplaza a los dos planos del
  * barrio (`Camino` y `Turnos`), que contaban lo mismo dos veces. Es la única
@@ -47,19 +52,23 @@ export default function DosLados() {
   }, []);
 
   const trabajo = lado === "trabajo";
+  // El encabezado va sobre esta sección: que tome el color nuevo sin esperar a que alguien baje.
+  useEffect(() => {
+    window.dispatchEvent(new Event(CAMBIO_DE_ZONA));
+  }, [lado]);
   // Las dos frases ocupan el mismo lugar; la que no se ve tampoco se lee ni recibe el foco.
   const frase = (oculta: boolean) =>
     cn(
       "pase-pasada-frase motion-reduce:transition-none",
-      listo && "col-start-1 row-start-1 self-center duration-500",
-      listo && (oculta ? "invisible opacity-0 transition-[opacity,visibility]" : "transition-opacity")
+      listo && "col-start-1 row-start-1 self-center",
+      listo && (oculta ? "invisible opacity-0 transition-[opacity,visibility] duration-150" : "transition-opacity delay-100 duration-500")
     );
   // Sin JavaScript los ejemplos se leen como lista; con JavaScript los muestran las tarjetas y la lista queda para el lector de pantalla.
   const lista = listo ? "sr-only" : "pase-pasada-lista";
   const mitad = "relative z-10 flex min-h-11 cursor-pointer items-center justify-center rounded-full px-3 text-center text-sm font-bold leading-tight transition-colors duration-300 sm:px-6 sm:text-base";
 
   return (
-    <div data-pase-lados={lado} className="relative z-10 w-full bg-pase-fondo text-white">
+    <div data-pase-lados={lado} data-nav={trabajo ? "blanco" : "oscuro"} className="relative z-10 w-full">
       <div className="pase-pasada" data-listo={listo ? "" : undefined}>
         <div className="pase-pasada-fijo">
           {listo && <Pasada />}
@@ -78,7 +87,7 @@ export default function DosLados() {
                 </ul>
               </section>
               <section id="trabajar" aria-labelledby="trabajar-titulo" inert={listo && !trabajo} className={frase(listo && !trabajo)}>
-                <h2 id="trabajar-titulo">Encontrá trabajo en gastronomía, por turno y cerca tuyo</h2>
+                <h2 id="trabajar-titulo">Encontrá trabajo en gastronomía, <span className="inline-block">por turno y cerca tuyo</span></h2>
                 <ul className={lista}>
                   {TURNOS.map((x, i) => (
                     <li key={i}>
@@ -92,26 +101,26 @@ export default function DosLados() {
               role="group"
               aria-label="¿Qué querés ver?"
               data-pase-pastilla
-              className={cn("relative mx-auto mt-6 w-full max-w-sm grid-cols-2 rounded-full bg-white/10 p-1 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.22)]", listo ? "grid" : "hidden")}
+              className={cn("relative mx-auto mt-6 w-full max-w-sm grid-cols-2 rounded-full bg-[color-mix(in_srgb,currentColor_10%,transparent)] p-1 shadow-[inset_0_0_0_1px_color-mix(in_srgb,currentColor_22%,transparent)]", listo ? "grid" : "hidden")}
             >
               <span
                 aria-hidden
                 className={cn(
-                  "absolute bottom-1 left-1 top-1 w-[calc(50%-0.25rem)] rounded-full bg-white transition-[translate] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
+                  "absolute bottom-1 left-1 top-1 w-[calc(50%-0.25rem)] rounded-full bg-current transition-[translate] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
                   trabajo && "translate-x-full"
                 )}
               />
-              <button type="button" aria-pressed={!trabajo} onClick={() => setLado("local")} className={cn(mitad, trabajo ? "text-white" : "text-black")}>
+              <button type="button" aria-pressed={!trabajo} onClick={() => setLado("local")} className={cn(mitad, "text-black")}>
                 Necesito personal
               </button>
-              <button type="button" aria-pressed={trabajo} onClick={() => setLado("trabajo")} className={cn(mitad, trabajo ? "text-black" : "text-white")}>
+              <button type="button" aria-pressed={trabajo} onClick={() => setLado("trabajo")} className={cn(mitad, "text-white")}>
                 Quiero trabajar
               </button>
             </div>
           </div>
         </div>
       </div>
-      <div className="relative flex justify-center px-4 pb-16 pt-2 sm:pb-24">{listo && (trabajo ? <QuieroTrabajar cta="trabajar" /> : <NecesitoPersonal cta="como" />)}</div>
+      <div className="relative flex justify-center px-4 pb-16 pt-2 sm:pb-24">{listo && (trabajo ? <QuieroTrabajar cta="trabajar" tono="oscuro" /> : <NecesitoPersonal cta="como" />)}</div>
     </div>
   );
 }
