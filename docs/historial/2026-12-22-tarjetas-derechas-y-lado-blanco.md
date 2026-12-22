@@ -15,7 +15,7 @@ scroll sigue haciendo pasar las tarjetas; el color cambia al tocar la pastilla y
 - El recorrido fijo es más corto: 240vh en compu (antes 300) y 210vh en celular (antes 260).
 - Con «reducir movimiento», o con el celular acostado (menos de 520 px de alto), no hay recorrido: la frase y debajo
   las tarjetas quietas. Antes las tarjetas quedaban arriba de la frase.
-- Los textos y los ejemplos son los mismos, salvo que en la tarjeta de cada turno ya no va el nombre del local (sigue
+- Los ejemplos son los mismos, salvo que en la tarjeta de cada turno ya no va el nombre del local (sigue
   en la lista que lee el lector de pantalla).
 - El foco del teclado en la pastilla se ve también sobre blanco (lo marcó la revisión).
 
@@ -31,8 +31,10 @@ bloque «Los dos lados» de `frontend/app/globals.css`, `frontend/public/landing
   toca, no del recorrido.
 - Se probó con fotos de oficios de Unsplash y no se usaron: desde la sesión no se pudo confirmar la licencia de cada
   una. Van los retratos, el mapa y el riel que ya eran de Oído.
-- Siguen dos decisiones de Abril del 2026-12-21: la frase «Personal verificado, cerca de tu local» y ningún renglón
-  chico alrededor.
+- La frase del local pasó de «Personal verificado, cerca de tu local» (Abril, 2026-12-21) a «Personal gastronómico
+  verificado, cerca de tu local» (Julieta, 2026-12-22): dice el rubro. «Verificado» se sostiene: para que un local
+  pueda asignarle un turno, la persona tiene que verificar su identidad (`/terminos`, `VERIFICACION_OBLIGATORIA`).
+- Sigue la decisión de Abril del 2026-12-21 de no poner ningún renglón chico alrededor de la frase.
 
 **Queda abierto:**
 

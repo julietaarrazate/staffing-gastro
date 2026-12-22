@@ -330,7 +330,7 @@ test("los dos lados: la pastilla cambia la frase y da vuelta las tarjetas, de qu
   await expect(lados).toHaveCSS("background-color", "rgb(10, 10, 10)");
   await expect(como).toBeVisible();
   await expect(trabajar).toBeHidden();
-  await expect(como.getByRole("heading", { level: 2 })).toHaveText("Personal verificado, cerca de tu local");
+  await expect(como.getByRole("heading", { level: 2 })).toHaveText("Personal gastronómico verificado, cerca de tu local");
   // La frase va sola: sin renglón gris debajo (Abril, 2026-12-21).
   await expect(lados.locator(".pase-pasada-frase p")).toHaveCount(0);
   // Lo que muestran las tarjetas está escrito como lista, para el lector de pantalla.

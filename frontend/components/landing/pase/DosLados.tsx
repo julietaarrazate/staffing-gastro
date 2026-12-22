@@ -75,7 +75,7 @@ export default function DosLados() {
           <div className="pase-pasada-centro">
             <div className={cn(listo && "grid grid-cols-[minmax(0,1fr)]")}>
               <section id="como" aria-labelledby="como-titulo" inert={listo && trabajo} className={frase(listo && trabajo)}>
-                <h2 id="como-titulo">Personal verificado, cerca de tu local</h2>
+                <h2 id="como-titulo">Personal gastronómico verificado, <span className="inline-block">cerca de tu local</span></h2>
                 <ul className={lista}>
                   {PERFILES.map((p) => (
                     <li key={p.nombre}>
