@@ -9375,14 +9375,17 @@ html:has([data-palette="pase"]) body {
 /* Las tres letras (`components/landing/pase/letras.ts`). La tiza queda para
    tres momentos: el inicio, la franja de quien trabaja y el cierre. Los
    títulos de las secciones claras van en la letra del texto, en su peso
-   más lleno, para no sumar familias. */
+   más lleno, para no sumar familias. Los renglones van más separados que las
+   palabras: con 0,98 las tildes tocaban el renglón de arriba (Julieta,
+   2026-12-22). */
 .pase-tiza {
   font-family: var(--font-pase-tiza), "Comic Sans MS", cursive;
   font-weight: 400;
   font-synthesis-weight: none;
   text-transform: uppercase;
   letter-spacing: 0.01em;
-  line-height: 0.98;
+  word-spacing: -0.1em;
+  line-height: 1.14;
 }
 .pase-titulo {
   font-weight: 800;
@@ -9522,7 +9525,7 @@ html:has([data-palette="pase"]) body {
 .pase-chat {
   display: grid;
   justify-items: center;
-  gap: clamp(1.5rem, 3vw, 2.5rem);
+  gap: clamp(1.25rem, 2vw, 1.75rem);
 }
 .pase-chat-hora {
   font-size: clamp(1.0625rem, 1.4vw, 1.25rem);
@@ -9566,6 +9569,8 @@ html:has([data-palette="pase"]) body {
   background: rgb(255 255 255 / 0.7);
 }
 .pase-chat-pregunta {
+  /* La hora y el mensaje van juntos; la pregunta, aparte: es la pausa antes del remate. */
+  margin-top: clamp(2rem, 4vw, 3.5rem);
   max-width: 13em;
   /* El tope en `vw` es para la letra agrandada del teléfono: «llamás?» tiene que entrar en un renglón. */
   font-size: min(22vw, clamp(2.75rem, 2rem + 5.4vw, 6.5rem));
@@ -9583,6 +9588,7 @@ html:has([data-palette="pase"]) body {
     gap: 1rem;
   }
   .pase-chat-pregunta {
+    margin-top: 0.5rem;
     font-size: clamp(2.25rem, 8vw, 4.5rem);
   }
 }

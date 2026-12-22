@@ -258,6 +258,35 @@ test("el problema va antes de la solución: el mensaje se arma como un chat al l
   expect(await problema.evaluate((el) => [el, ...el.querySelectorAll("*")].filter((x) => getComputedStyle(x).position === "sticky").length)).toBe(0);
 });
 
+test("la letra tiza respira: lejos de lo que tiene arriba, y con los renglones separados", async ({ page }) => {
+  await sinSesion(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const [width, height] of [[320, 568], [384, 701], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    const m = await page.evaluate(() => {
+      const caja = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+      const renglon = (s: string) => {
+        const e = getComputedStyle(document.querySelector(s)!);
+        return parseFloat(e.lineHeight) / parseFloat(e.fontSize);
+      };
+      return {
+        titulo: caja("#inicio-titulo").top - caja("#inicio [data-pase-logo]").bottom,
+        horaYMensaje: caja(".pase-chat-globo").top - caja(".pase-chat-hora").bottom,
+        mensajeYPregunta: caja(".pase-chat-pregunta").top - caja(".pase-chat-globo").bottom,
+        renglones: ["#inicio-titulo", ".pase-chat-pregunta", "#cierre-titulo"].map(renglon),
+        botones: caja("#hero-ctas").bottom + window.scrollY,
+      };
+    });
+    const donde = `a ${width}x${height}: ${JSON.stringify(m)}`;
+    expect(m.titulo, donde).toBeGreaterThanOrEqual(32);
+    expect(m.mensajeYPregunta, donde).toBeGreaterThan(m.horaYMensaje * 2);
+    expect(Math.min(...m.renglones), donde).toBeGreaterThan(1.1);
+    // El aire no se lo sacan a los botones: siguen enteros en la primera pantalla.
+    expect(m.botones, donde).toBeLessThanOrEqual(height);
+  }
+});
+
 test("el chat del problema nunca queda escondido: con la letra muy grande arranca igual, y si al cargar ya se ve no se borra", async ({ page }) => {
   await sinSesion(page);
   const chat = page.locator(".pase-chat");

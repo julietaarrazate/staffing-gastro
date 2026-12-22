@@ -23,7 +23,7 @@ export default function Cierre() {
           alguien hoy?
         </h2>
       </Reveal>
-      <Reveal delay={200} className="relative mt-10 flex flex-col gap-2 sm:flex-row">
+      <Reveal delay={200} className="relative mt-10 flex flex-col gap-2 sm:flex-row [@media(max-height:500px)]:mt-6">
         <NecesitoPersonal cta="cierre" />
         <QuieroTrabajar cta="cierre-trabajo" />
       </Reveal>

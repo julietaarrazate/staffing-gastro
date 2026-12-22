@@ -66,3 +66,17 @@ Archivos: `frontend/components/landing/pase/{Pasada,DosLados}.tsx`, el bloque «
 - Verla en un iPhone de verdad.
 - Con la sección quieta por falta de lugar (letra muy grande en pantalla chica), `/#preguntas` sigue cayendo corrido: el
   lugar que se reserva es el del recorrido. Antes de este cambio les pasaba a todas las pantallas.
+
+## La letra tiza, con más aire
+
+Pedido: Julieta, con dos capturas de su celular («la letra tiza no está muy junto de lo demás y queda raro»), mirando cómo
+lo resuelven las referencias de Anti Web Slop.
+
+- Había más espacio entre las palabras que entre los renglones, y las tildes tocaban el renglón de arriba. En Vizcom y The
+  Drake la letra a mano va sola, con vacío alrededor. `.pase-tiza` pasa de 0,98 a 1,14 de interlineado y junta un poco las
+  palabras; vale para el inicio, la pregunta del problema y el cierre.
+- Medido en 384x701: del logo al título, de 15 a 35 px; del mensaje de Martín a la pregunta, de 25 a 56; entre los dos
+  renglones de la pregunta, de 3 a 12. «Viernes, 20:46» queda más cerca del mensaje: van juntos.
+- El tamaño de la letra no cambia y los botones del inicio siguen enteros en la primera pantalla desde 320x568. Con el
+  celular acostado el aire es menor, para que cada sección entre en la pantalla.
+- Queda anotado: el título rota cinco oficios y las fotos de fondo son cuatro, así que «bachero» sale con la foto de cocina.
