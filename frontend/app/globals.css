@@ -9516,31 +9516,111 @@ html:has([data-palette="pase"]) body {
     scale 0.5s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* El problema (`Problema`, 2026-12-21): un párrafo grande que se enciende
-   palabra por palabra al bajar. Sin encender, blanco al 50 % (5,3:1 sobre el
-   negro): se lee igual. La última oración va aparte: es la que da vuelta. */
-.pase-problema {
-  font-size: clamp(1.75rem, 3.6vw, 3.25rem);
-  font-weight: 800;
-  letter-spacing: -0.035em;
-  line-height: 1.1;
+/* El problema (`Problema`, 2026-12-22): un chat que se arma al llegar a la
+   pantalla. Los puntos de «está escribiendo» ocupan el lugar del mensaje
+   hasta que entra, así nada se corre de lugar. */
+.pase-chat {
+  display: grid;
+  justify-items: center;
+  gap: clamp(1.5rem, 3vw, 2.5rem);
+}
+.pase-chat-hora {
+  font-size: clamp(1.0625rem, 1.4vw, 1.25rem);
+  font-weight: 700;
+}
+.pase-chat-mensaje {
+  display: grid;
+  justify-items: start;
+  align-items: end;
+}
+.pase-chat-mensaje > * {
+  grid-area: 1 / 1;
+}
+.pase-chat-globo,
+.pase-chat-puntos {
+  background: #1f1d1e;
+  border-radius: 1.6rem 1.6rem 1.6rem 0.5rem;
+}
+.pase-chat-globo {
+  padding: 0.75em 1.1em 0.8em;
+  font-size: clamp(1.375rem, 2.4vw, 2.25rem);
+  line-height: 1.3;
+  text-align: left;
+}
+.pase-chat-globo b {
+  display: block;
+  font-size: 0.7em;
+  font-weight: 600;
+  color: rgb(255 255 255 / 0.78);
+}
+.pase-chat-puntos {
+  display: flex;
+  gap: 0.45rem;
+  padding: 1.3rem 1.4rem;
+  opacity: 0;
+}
+.pase-chat-puntos i {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.7);
+}
+.pase-chat-pregunta {
+  max-width: 13em;
+  font-size: clamp(2.75rem, 2rem + 5.4vw, 6.5rem);
   text-wrap: balance;
 }
-.pase-problema-vuelta {
-  display: block;
-  margin-top: 0.7em;
+.pase-chat-pregunta [data-palabra] {
+  display: inline-block;
 }
-.pase-problema[data-listo] [data-palabra] {
-  color: rgb(255 255 255 / 0.5);
-  transition: color 0.35s ease;
+@media (prefers-reduced-motion: no-preference) {
+  .pase-chat[data-chat="espera"] :is(.pase-chat-globo, [data-palabra]) {
+    opacity: 0;
+  }
+  .pase-chat[data-chat="corre"] .pase-chat-puntos {
+    animation: pase-chat-escribe 1.3s linear 0.15s;
+  }
+  .pase-chat[data-chat="corre"] .pase-chat-puntos i {
+    animation: pase-chat-punto 0.9s ease-in-out 2;
+  }
+  .pase-chat[data-chat="corre"] .pase-chat-puntos i:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  .pase-chat[data-chat="corre"] .pase-chat-puntos i:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+  .pase-chat[data-chat="corre"] .pase-chat-globo {
+    transform-origin: 0 100%;
+    animation: pase-chat-llega 0.45s cubic-bezier(0.16, 1, 0.3, 1) 1.4s backwards;
+  }
+  .pase-chat[data-chat="corre"] [data-palabra] {
+    animation: pase-sube 0.5s cubic-bezier(0.16, 1, 0.3, 1) calc(2.3s + var(--i) * 0.14s) backwards;
+  }
 }
-.pase-problema[data-listo] [data-palabra][data-encendida] {
-  color: #fff;
+@keyframes pase-chat-escribe {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  12%,
+  94% {
+    opacity: 1;
+  }
 }
-@media (prefers-reduced-motion: reduce) {
-  .pase-problema[data-listo] [data-palabra] {
-    color: #fff;
-    transition: none;
+@keyframes pase-chat-punto {
+  0%,
+  60%,
+  100% {
+    transform: none;
+  }
+  30% {
+    transform: translateY(-0.3rem);
+  }
+}
+@keyframes pase-chat-llega {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
   }
 }
 
