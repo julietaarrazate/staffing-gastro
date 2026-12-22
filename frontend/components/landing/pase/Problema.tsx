@@ -12,7 +12,8 @@ const PREGUNTA = "¿Y ahora a quién llamás?";
  * `DosLados`. (Julieta, 2026-12-22; antes era un párrafo de tres oraciones.)
  *
  * Al llegar a la pantalla se arma como un chat: Martín escribe, entra el
- * mensaje y la pregunta aparece en tiza palabra por palabra. Corre una vez y
+ * mensaje y la pregunta aparece en tiza palabra por palabra. Ocupa la
+ * pantalla entera, así no asoma cortado lo de arriba ni lo de abajo. Corre una vez y
  * nada queda fijo. Si al cargar ya se ve una parte, sin JavaScript o con
  * «reducir movimiento», está todo desde el principio.
  */
@@ -26,7 +27,7 @@ export default function Problema() {
   }, [ref]);
 
   return (
-    <section id="problema" aria-labelledby="problema-titulo" data-nav="oscuro" className="relative z-10 w-full bg-pase-fondo px-4 py-24 text-center text-white sm:px-6 sm:py-36 lg:px-10">
+    <section id="problema" aria-labelledby="problema-titulo" data-nav="oscuro" className="pase-chat-pantalla relative z-10 flex min-h-[100svh] w-full flex-col justify-center bg-pase-fondo px-4 py-24 text-center text-white sm:px-6 lg:px-10">
       <div ref={ref} data-chat={espera ? (enVista ? "corre" : "espera") : undefined} className="pase-chat">
         <p className="pase-chat-hora">Viernes, 20:46</p>
         <div className="pase-chat-mensaje">

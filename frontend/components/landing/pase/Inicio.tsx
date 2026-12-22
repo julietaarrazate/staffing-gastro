@@ -91,7 +91,7 @@ export default function Inicio() {
 function ComandaAparte() {
   const { ref, enVista } = useEnVista<HTMLElement>(0.35);
   return (
-    <section ref={ref} aria-labelledby="pedilo-titulo" data-nav="oscuro" className="relative z-10 w-full bg-pase-fondo px-4 pb-20 pt-16 sm:hidden">
+    <section ref={ref} aria-labelledby="pedilo-titulo" data-nav="oscuro" className="relative z-10 flex min-h-[100svh] w-full flex-col justify-center bg-pase-fondo px-4 py-20 sm:hidden">
       <h2 id="pedilo-titulo" className="pase-titulo text-center text-white">
         Pedilo como
         <br />

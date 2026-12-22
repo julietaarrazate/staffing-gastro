@@ -284,6 +284,30 @@ test("el chat del problema nunca queda escondido: con la letra muy grande arranc
   await expect(ultima).toHaveCSS("opacity", "1");
 });
 
+test("una idea por pantalla: el problema, la comanda del celular y el cierre la ocupan entera, sin nada cortado", async ({ page }) => {
+  await sinSesion(page);
+  for (const [width, height] of [[1920, 1080], [1280, 720], [768, 1024], [390, 844], [320, 640], [844, 390], [667, 375]]) {
+    const medida = `${width} x ${height}`;
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    const secciones = ["#problema", "#cierre", ...(width < 640 ? ['section[aria-labelledby="pedilo-titulo"]'] : [])];
+    for (const selector of secciones) {
+      const m = await page.locator(selector).evaluate((el) => {
+        const piezas = [...el.querySelectorAll("h2, p, a, [data-palabra]")].map((x) => x.getBoundingClientRect()).filter((r) => r.width > 0);
+        return {
+          alto: el.getBoundingClientRect().height / window.innerHeight,
+          contenido: Math.max(...piezas.map((r) => r.bottom)) - Math.min(...piezas.map((r) => r.top)),
+          costado: Math.min(...piezas.map((r) => Math.min(r.left, window.innerWidth - r.right))),
+        };
+      });
+      expect(m.alto, `${selector} en ${medida}: ocupa la pantalla`).toBeGreaterThanOrEqual(0.999);
+      expect(m.contenido, `${selector} en ${medida}: entra debajo del encabezado`).toBeLessThanOrEqual(height - 64);
+      expect(m.costado, `${selector} en ${medida}: margen a los costados`).toBeGreaterThanOrEqual(15);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), medida).toBeLessThanOrEqual(0);
+  }
+});
+
 test("los dos lados: la fila de tarjetas pasa con el scroll y se abre alrededor de la frase, sin pisarla", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await sinSesion(page);

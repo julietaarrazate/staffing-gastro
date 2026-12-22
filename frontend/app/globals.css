@@ -9573,6 +9573,18 @@ html:has([data-palette="pase"]) body {
 .pase-chat-pregunta [data-palabra] {
   display: inline-block;
 }
+/* El celular acostado: la pregunta en un renglón y menos aire, para que entre entera debajo del encabezado. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .pase-chat-pantalla {
+    padding-block: 5rem 1.5rem;
+  }
+  .pase-chat {
+    gap: 1rem;
+  }
+  .pase-chat-pregunta {
+    font-size: clamp(2.25rem, 8vw, 4.5rem);
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   .pase-chat[data-chat="espera"] :is(.pase-chat-globo, [data-palabra]) {
     opacity: 0;
