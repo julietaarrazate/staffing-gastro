@@ -39,6 +39,9 @@ La landing (`/`) es «Pase» (`frontend/components/landing/pase/`):
 - **Foto de fondo:** el riel de comandas de una cocina, fija detrás de la
   página, apagada y fuera de foco. Se ve en el inicio y en el cierre. Son
   dos cuadros generados para la landing, sin personas ni marcas.
+  *Nota del 2026-12-22:* el cierre ya no la muestra: es negro, con tarjetas
+  que se mueven detrás del título
+  ([historial](../historial/2026-12-22-cierre-que-se-mueve.md)).
 - **Apertura:** un círculo que destapa la página al cargar, una vez.
 - **Recorrido:** inicio con la comanda que se imprime sola (en el celular,
   aparte y más abajo), el plano del barrio donde se elige entre cuatro

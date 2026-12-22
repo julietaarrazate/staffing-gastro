@@ -9470,13 +9470,6 @@ html:has([data-palette="pase"]) body {
 .pase-fondo[data-oficio="cocinero"] img[data-foto="cocinero"] {
   opacity: 1;
 }
-/* Con el cierre en pantalla, la de cocina, diga lo que diga el título. */
-.pase-fondo[data-cierre][data-oficio] img:not([data-foto="cocinero"]) {
-  opacity: 0;
-}
-.pase-fondo[data-cierre] img[data-foto="cocinero"] {
-  opacity: 1;
-}
 @keyframes pase-fondo-respira {
   from {
     transform: scale(1.02);
@@ -9489,6 +9482,86 @@ html:has([data-palette="pase"]) body {
   transform-origin: center 60%;
   transform: scale(1.02);
   animation: pase-fondo-respira 14s ease-in-out infinite alternate;
+}
+
+/* El cierre: las tarjetas que se mueven detrás del título (2026-12-22). Dónde
+   va cada una y cuándo se prende lo decide `rastroDelCierre.ts`; acá, su medida:
+   la del aro del celular y la tablet y, en la compu, la de la tarjeta grande
+   (las que siguen al mouse son un tercio de esa). */
+.pase-cierre {
+  --lado: 7.5rem;
+}
+.pase-cierre-tarjetas img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--lado);
+  height: var(--lado);
+  max-width: none;
+  margin: calc(var(--lado) / -2) 0 0 calc(var(--lado) / -2);
+  border-radius: calc(var(--lado) / 12);
+  object-fit: cover;
+  /* Los dibujos en tiza son transparentes: sin esto se les ve la tarjeta de abajo. */
+  background: var(--color-pase-fondo);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.pase-cierre[data-aro] .pase-cierre-tarjetas img {
+  transition: opacity 0.35s ease;
+}
+.pase-cierre h2 {
+  text-shadow:
+    0 0 22px rgb(0 0 0 / 0.75),
+    0 0 4px rgb(0 0 0 / 0.5);
+}
+/* Por detrás del contorno pasan fotos: más fondo, para que se lea. */
+.pase-cierre .pase-contorno {
+  background-color: rgb(0 0 0 / 0.6);
+}
+/* El título llega palabra por palabra; el bloque de `Reveal` queda quieto. */
+.pase-cierre-titulo[data-reveal="pending"] {
+  opacity: 1;
+  transform: none;
+}
+.pase-cierre-titulo h2 span {
+  display: inline-block;
+  transition:
+    opacity 0.75s cubic-bezier(0.22, 0.61, 0.36, 1),
+    transform 0.75s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+.pase-cierre-titulo[data-reveal="pending"] h2 span {
+  opacity: 0;
+  transform: translateY(0.35em);
+}
+.pase-cierre-titulo h2 span:nth-of-type(2) {
+  transition-delay: 0.08s;
+}
+.pase-cierre-titulo h2 span:nth-of-type(3) {
+  transition-delay: 0.16s;
+}
+.pase-cierre-titulo h2 span:nth-of-type(4) {
+  transition-delay: 0.24s;
+}
+@media (max-width: 340px) {
+  .pase-cierre {
+    --lado: 6rem;
+  }
+}
+@media (min-width: 640px) {
+  .pase-cierre {
+    --lado: 10rem;
+  }
+}
+@media (max-height: 500px) {
+  .pase-cierre {
+    --lado: 6.25rem;
+  }
+}
+/* La misma condición que `MOUSE` en `rastroDelCierre.ts`. */
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .pase-cierre {
+    --lado: 30rem;
+  }
 }
 
 /* La comandera: el cursor del pedido, el papel que sale a pasos (como una
@@ -10262,7 +10335,9 @@ html:has([data-palette="pase"]) body {
     opacity: 1;
   }
   .pase-contorno::before,
-  .pase-fondo img {
+  .pase-fondo img,
+  .pase-cierre[data-aro] .pase-cierre-tarjetas img,
+  .pase-cierre-titulo h2 span {
     transition: none;
   }
   .pase-papel-sale,
