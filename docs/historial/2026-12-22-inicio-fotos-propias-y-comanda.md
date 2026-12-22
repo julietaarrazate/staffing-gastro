@@ -36,8 +36,10 @@ junto con el puesto del título.
 - **Las tarjetas y el cierre, con las mismas fotos.** Julieta: el champán y las comandas rojizas no
   iban con la estética nueva. Salen todas las fotos viejas de objetos y entran recortes de las del
   inicio: manos, vasos, la bacha, la barra. Diego y Abril son el mozo y la bartender del inicio.
-- **La revisión encontró dos fallas en la apertura, corregidas:** un toque mientras cargaban las
-  fotos pasaba al botón tapado, y al cortarla el texto tardaba un segundo en verse.
+- **La revisión encontró dos fallas en la apertura, corregidas:** un toque durante la
+  apertura apretaba el botón tapado (con el dedo, el clic llega al levantarlo), y al cortarla el
+  texto tardaba un segundo en verse. El guardián medía la portada en medio de la apertura: ahora
+  espera (`pasarApertura` en `e2e/mocks.ts`, para toda prueba que toque algo de «/»).
 
 Técnico: `PEDIDOS` en `frontend/components/landing/pase/datos.ts`, `useCambioDePuesto` en
 `Comandera.tsx`, `alCambiar` en `PuestoQueCambia.tsx`, `[data-cambia]` en `globals.css`. La apertura:

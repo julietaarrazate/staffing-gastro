@@ -9428,6 +9428,7 @@ html:has([data-palette="pase"]) body {
 }
 .pase-apertura[data-estado="yendose"] {
   opacity: 0;
+  pointer-events: none;
   animation: none;
 }
 :root[data-sin-apertura] .pase-apertura {

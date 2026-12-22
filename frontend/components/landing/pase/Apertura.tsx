@@ -30,8 +30,27 @@ const SALE = "cubic-bezier(0.16, 1, 0.3, 1)";
 /** Lo que hace quien no quiere esperar. `scroll` cubre también la barra lateral, que no avisa con `pointerdown`. */
 const GESTOS = ["wheel", "scroll", "pointerdown", "keydown"] as const;
 function alPrimerGesto(cortar: () => void) {
-  GESTOS.forEach((g) => window.addEventListener(g, cortar, { passive: true }));
-  return () => GESTOS.forEach((g) => window.removeEventListener(g, cortar));
+  const alGesto = (e: Event) => {
+    if (e.type === "pointerdown") tragarElToque();
+    cortar();
+  };
+  GESTOS.forEach((g) => window.addEventListener(g, alGesto, { passive: true }));
+  return () => GESTOS.forEach((g) => window.removeEventListener(g, alGesto));
+}
+
+/**
+ * El toque que corta la apertura no aprieta nada. Con el dedo, el clic llega al
+ * levantarlo y cae en lo que haya ahí en ese momento: un botón que al apoyarlo no se veía.
+ */
+function tragarElToque() {
+  const tragar = (e: Event) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  const alLevantar = () => setTimeout(() => window.removeEventListener("click", tragar, true), 300);
+  window.addEventListener("click", tragar, { capture: true, once: true });
+  window.addEventListener("pointerup", alLevantar, { once: true });
+  window.addEventListener("pointercancel", alLevantar, { once: true });
 }
 
 /**

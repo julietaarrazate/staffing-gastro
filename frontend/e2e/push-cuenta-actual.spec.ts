@@ -4,6 +4,7 @@ import {
   conSesionEnCookie,
   GUIDED_TOUR_KEYS,
   mockEmptyNotifications,
+  pasarApertura,
   skipSplash,
 } from "./mocks";
 
@@ -339,6 +340,7 @@ test("la misma cuenta vuelve a entrar con su baja pendiente: se descarta y el di
   // Vuelve la red y entra la misma cuenta, sin recargar: si la baja pendiente
   // saliera ahora, le borraría el registro que acaba de hacer.
   red.caida = false;
+  await pasarApertura(page);
   await page.getByRole("link", { name: "Ingresar" }).first().click();
   await page.getByLabel("Email", { exact: true }).fill("primera@example.com");
   await page.getByLabel("Contraseña", { exact: true }).fill("una-clave-cualquiera");
@@ -403,6 +405,7 @@ test("quien sale y vuelve a entrar con la baja todavía en camino no se queda si
   // Vuelve a entrar la misma cuenta. El registro no puede llegar antes que la
   // baja: el servidor borraría la fila recién creada y Ajustes diría
   // «Activadas» sin que llegue nada.
+  await pasarApertura(page);
   await page.getByRole("link", { name: "Ingresar" }).first().click();
   await page.getByLabel("Email", { exact: true }).fill("primera@example.com");
   await page.getByLabel("Contraseña", { exact: true }).fill("una-clave-cualquiera");

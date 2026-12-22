@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { blockExternalHosts, injectSession, setTheme, skipSplash } from "./mocks";
+import { blockExternalHosts, injectSession, pasarApertura, setTheme, skipSplash } from "./mocks";
 
 /**
  * La landing (components/landing/pase/, «Pase» desde el 2026-12-13,
@@ -71,6 +71,7 @@ test("arriba de todo dice qué es y para quién, con los dos caminos al alta", a
 test("el menú del celular: las seis páginas públicas, crear cuenta e iniciar sesión; Esc lo cierra", async ({ page }) => {
   await sinSesion(page);
   await page.goto("/");
+  await pasarApertura(page);
   const abrir = page.getByRole("button", { name: "Abrir menú" });
   await expect(abrir).toHaveAttribute("aria-expanded", "false");
   await abrir.click();
@@ -128,6 +129,7 @@ test("en la compu el menú entra por el costado: las páginas adentro, la págin
   await page.setViewportSize({ width: 1280, height: 800 });
   await sinSesion(page);
   await page.goto("/");
+  await pasarApertura(page);
   const header = page.locator("header");
   // Arriba quedan el «oído», los dos enlaces y el botón del menú; las secciones no.
   await expect(header.getByRole("link", { name: "Cómo funciona" })).toHaveCount(0);
@@ -1245,22 +1247,42 @@ test("la apertura no hace esperar: con el teclado termina ahí", async ({ page }
   await expect(page.locator("html")).not.toHaveAttribute("data-pase-abriendo", "");
   await expect(page.locator("[data-pase-fondo]")).toHaveCSS("clip-path", "none");
   // Y el texto ya está: no entra con sus esperas de siempre.
-  await expect(page.locator("#hero-ctas")).toHaveCSS("opacity", "1", { timeout: 600 });
+  await expect(page.locator(".pase-entra:has(#hero-ctas)")).toHaveCSS("opacity", "1", { timeout: 600 });
 });
 
-test("la apertura, con las fotos todavía cargando: un toque la saca y no aprieta lo que está tapado", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await sinSesion(page);
-  await page.route("**/landing/pase/apertura/*.webp", () => {});
-  await page.goto("/", { waitUntil: "domcontentloaded" });
-  const telon = page.locator(".pase-apertura");
-  await expect(telon).toHaveAttribute("data-estado", "telon");
-  // React ya escucha: el encabezado y los botones están montados.
-  await expect(page.locator(".pase-pasada")).toHaveAttribute("data-listo", "");
-  const boton = (await page.locator("#hero-ctas a").first().boundingBox())!;
-  await page.mouse.click(boton.x + boton.width / 2, boton.y + boton.height / 2);
-  await expect(telon).toHaveCount(0, { timeout: 1_000 });
-  await expect(page).toHaveURL(/\/$/);
+test.describe("la apertura, con el dedo", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  for (const estado of ["telon", "abriendo"]) {
+    test(`un toque en «${estado}» la saca y no aprieta el botón que está tapado`, async ({ page }) => {
+      await sinSesion(page);
+      if (estado === "telon") await page.route("**/landing/pase/apertura/*.webp", () => {});
+      await page.addInitScript(() => {
+        // Si la apertura frena el toque (en `window`), acá no llega.
+        document.addEventListener("click", (e) => {
+          if ((e.target as Element).closest("a, button")) document.documentElement.dataset.apretado = "";
+        }, true);
+      });
+      await page.goto("/", { waitUntil: "domcontentloaded" });
+      const telon = page.locator(".pase-apertura");
+      await expect(telon).toHaveAttribute("data-estado", estado);
+      await expect(page.locator(".pase-pasada")).toHaveAttribute("data-listo", "");
+      const boton = (await page.locator("#hero-ctas a").first().boundingBox())!;
+      const punto = { x: boton.x + boton.width / 2, y: boton.y + boton.height / 2 };
+      // Un dedo de verdad queda apoyado un momento: el clic llega cuando ya se cortó.
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [punto] });
+      await page.waitForTimeout(150);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await expect(telon).toHaveCount(0, { timeout: 1_000 });
+      await page.waitForTimeout(350);
+      await expect(page.locator("html")).not.toHaveAttribute("data-apretado", "");
+      await expect(page).toHaveURL(/\/$/);
+      // El siguiente toque ya anda.
+      await page.locator("#hero-ctas a").first().tap();
+      await expect(page).toHaveURL(/\/register/);
+    });
+  }
 });
 
 test.describe("sin JavaScript", () => {
