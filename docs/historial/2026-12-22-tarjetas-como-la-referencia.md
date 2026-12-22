@@ -1,4 +1,4 @@
-# Landing: primero la frase, después entran, pasan y se van todas las tarjetas (#PRNUM)
+# Landing: primero la frase, después entran, pasan y se van todas las tarjetas (#938)
 
 **Pedido:** Julieta (2026-12-22), con un video de las dos webs. En antiwebslop.com el efecto de las tarjetas entra
 distinto, es más pulido, dura un poco más y las tarjetas entran después del texto. Dejarlo igual en Oído.
