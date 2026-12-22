@@ -15,7 +15,7 @@ import BarraAccesoPase from "./BarraAccesoPase";
 /**
  * La cáscara de las pantallas de acceso (`/login`, `/register`, `/recuperar`,
  * `/restablecer`, `/verificar-email`) con la estética de la landing «Pase»
- * (ADR-0038, 2026-12-14): arriba el negro con la foto del riel de comandas,
+ * (ADR-0038, 2026-12-14): arriba el negro con la foto de las comandas,
  * el «oído» en blanco y el título en tiza con la raya tomate; debajo, la hoja
  * con el formulario. De día la hoja es el papel de la landing; de noche,
  * oscura. Es el primer paso para acercar la app a la landing: el resto de la

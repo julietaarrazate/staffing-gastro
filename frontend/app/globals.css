@@ -11654,7 +11654,7 @@ html:has([data-palette="pase"]) body {
 /* ── El acceso con la estética de «Pase» (2026-12-14, ADR-0038) ──
    `/login`, `/register`, `/recuperar`, `/restablecer` y `/verificar-email`
    sin sesión (`components/acceso/pase/PantallaAccesoPase.tsx`): arriba el
-   negro con la foto del riel y el título en tiza; debajo la hoja, que de día
+   negro con la foto de las comandas y el título en tiza; debajo la hoja, que de día
    es el papel de la landing y de noche es oscura. Es el primer paso para
    acercar la app a la landing; el resto de la app y la bienvenida no cambian.
 
@@ -11726,8 +11726,9 @@ main:has(.acceso-pase) {
       #161616;
   }
 }
-/* Arriba: el negro con la foto del riel, apagada hacia la izquierda para que
-   el título se lea (el riel no le cruza por detrás). */
+/* Arriba: el negro con la foto de la mano que elige una comanda. Va agarrada
+   del borde derecho y en píxeles: la mano queda al lado del logo, y detrás del
+   título los papeles blancos se apagan (las letras también son blancas). */
 :root .acceso-pase-arriba {
   position: relative;
   isolation: isolate;
@@ -11741,9 +11742,9 @@ main:has(.acceso-pase) {
   inset: 0;
   z-index: -1;
   background:
-    linear-gradient(90deg, rgb(10 10 10 / 0.92) 0%, rgb(10 10 10 / 0.78) 70%, rgb(10 10 10 / 0.35) 100%),
-    linear-gradient(0deg, rgb(10 10 10 / 0.5), rgb(10 10 10 / 0) 60%),
-    url("/landing/pase/riel-1.webp") 86% 38% / 760px auto no-repeat;
+    linear-gradient(0deg, rgb(10 10 10 / 0.94) 36%, rgb(10 10 10 / 0.74) 62%, rgb(10 10 10 / 0.12) 84%, rgb(10 10 10 / 0)),
+    linear-gradient(270deg, rgb(10 10 10 / 0.1), rgb(10 10 10 / 0.3) 110px, rgb(10 10 10 / 0.8) 190px, #0a0a0a 300px),
+    url("/landing/pase/acceso-comandas.webp") right -134px top -92px / 440px auto no-repeat;
   pointer-events: none;
 }
 /* El título en tiza, como los de la landing. Se achica con la pantalla para
@@ -11961,10 +11962,50 @@ main:has(.acceso-pase) {
   :root[data-theme="dark"] .acceso-pase-lateral {
     box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
   }
+  /* La foto cubre la tarjeta, con la mano arriba y el texto abajo. Se dibuja en
+     `::before` para poder medir la tarjeta (`cqw`, `cqh`, `@container`): el
+     alto lo pone el formulario de al lado. */
   :root .acceso-pase-lateral > .acceso-pase-foto {
+    container-type: size;
+    background: none;
+  }
+  :root .acceso-pase-lateral > .acceso-pase-foto::before {
+    --foto: max(100cqw, 100cqh);
+    content: "";
+    position: absolute;
+    inset: 0;
     background:
-      linear-gradient(0deg, rgb(10 10 10 / 0.94) 0%, rgb(10 10 10 / 0.72) 38%, rgb(10 10 10 / 0.12) 75%),
-      url("/landing/pase/riel-1.webp") 88% 30% / auto 124% no-repeat;
+      linear-gradient(0deg, rgb(10 10 10 / 0.96), rgb(10 10 10 / 0.8) 34%, rgb(10 10 10 / 0.08) 66%),
+      url("/landing/pase/acceso-comandas.webp") 50% max(100cqh - var(--foto), var(--foto) * -0.215) / var(--foto) auto
+        no-repeat;
+  }
+  /* «Crear cuenta»: los tres puntos ocupan los 17 rem de abajo; la foto termina
+     antes. Lo que acompaña al texto va en rem, para que crezca con la letra. */
+  :root .acceso-pase-lateral:has(.acceso-pase-puntos) > .acceso-pase-foto::before {
+    --foto: max(640px, 100cqw, 100cqh - 100px);
+    background:
+      linear-gradient(0deg, #0a0a0a 15rem, rgb(10 10 10 / 0.82) 18.5rem, rgb(10 10 10 / 0.05) 27rem),
+      url("/landing/pase/acceso-comandas.webp") 50% calc(var(--foto) * -0.17) / var(--foto) auto no-repeat;
+  }
+  /* Antes de elegir el rol la tarjeta es baja y el texto llega casi arriba: la
+     foto se achica y se corre a la derecha. */
+  @container (max-height: 33.75rem) {
+    :root .acceso-pase-lateral:has(.acceso-pase-puntos) > .acceso-pase-foto::before {
+      background:
+        linear-gradient(0deg, #0a0a0a 8.5rem, rgb(10 10 10 / 0.8) 18rem, rgb(10 10 10 / 0.05) 22rem),
+        linear-gradient(270deg, rgb(10 10 10 / 0.05), rgb(10 10 10 / 0.3) 7.5rem, rgb(10 10 10 / 0.9) 13rem, #0a0a0a 20.5rem),
+        url("/landing/pase/acceso-comandas.webp") right -156px top -114px / 520px auto no-repeat;
+    }
+  }
+  /* Si es ancha, la comanda y la mano entran al lado del título, que termina a los 25 rem. */
+  @container (max-height: 33.75rem) and (min-width: 32.5rem) {
+    :root .acceso-pase-lateral:has(.acceso-pase-puntos) > .acceso-pase-foto::before {
+      --foto: max(480px, 100cqw - 12.6rem);
+      background:
+        linear-gradient(180deg, rgb(10 10 10 / 0) 120px, rgb(10 10 10 / 0.35) 210px, #0a0a0a 370px),
+        linear-gradient(90deg, #0a0a0a 13rem, rgb(10 10 10 / 0.86) 25rem, rgb(10 10 10 / 0.05) 27.5rem),
+        url("/landing/pase/acceso-comandas.webp") 12.6rem calc(var(--foto) * -0.2) / var(--foto) auto no-repeat;
+    }
   }
   :root .acceso-pase-frase {
     max-width: 10em;

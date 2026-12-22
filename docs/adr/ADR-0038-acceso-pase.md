@@ -28,7 +28,8 @@ Las cinco pantallas de acceso sin sesión (`/login`, `/register`,
 - **Arriba, el negro de la landing** (`#0a0a0a`) con la foto del riel de
   comandas apagada hacia la izquierda, el «oído» en blanco y el título en
   tiza (Covered By Your Grace) con la raya tomate debajo de la última
-  palabra.
+  palabra. *Desde el 2026-12-22 (pedido de Julieta) la foto es la de la mano
+  que elige una comanda, de la misma serie que las del inicio.*
 - **Debajo, la hoja:** de día es el papel de la landing (`#f0eded`) con los
   campos blancos; de noche es oscura (`#161616`). Las dos opciones de la
   maqueta quedaron como tema claro y tema oscuro.

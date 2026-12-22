@@ -30,9 +30,10 @@ test("cada pantalla trae su título de pestaña desde el servidor", async ({ req
 for (const ruta of ["/login", "/register"]) {
   test(`${ruta} pide la foto de arriba desde el HTML, sólo en el celular`, async ({ request }) => {
     const html = await (await request.get(ruta)).text();
-    const precarga = html.match(/<link[^>]+riel-1\.webp[^>]*>/)?.[0] ?? "";
+    const precarga = html.match(/<link[^>]+acceso-comandas\.webp[^>]*>/)?.[0] ?? "";
     expect(precarga).toContain('rel="preload"');
     expect(precarga).toContain('media="(max-width: 1023px)"');
+    expect((await request.get("/landing/pase/acceso-comandas.webp")).ok()).toBe(true);
   });
 }
 

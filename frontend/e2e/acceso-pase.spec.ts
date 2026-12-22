@@ -36,6 +36,8 @@ async function negroYHoja(page: Page, titulo: string | RegExp, theme: "light" | 
   await expect(h1).toHaveCSS("text-transform", "uppercase");
   const arriba = page.locator(".acceso-pase-arriba");
   await expect(arriba).toHaveCSS("background-color", NEGRO);
+  // La misma foto que se precarga en `login/layout.tsx` y `register/layout.tsx`.
+  await expect(arriba.locator(".acceso-pase-foto")).toHaveCSS("background-image", /acceso-comandas\.webp/);
   await expect(arriba.getByRole("link", { name: "Inicio" })).toBeVisible();
   await expect(page.locator(".acceso-pase .hoja")).toHaveCSS("background-color", HOJA[theme]);
   // Nada del cielo celeste ni de sus nubes.

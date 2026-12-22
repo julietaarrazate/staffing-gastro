@@ -135,8 +135,7 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
 - **Landing «/»: lo que quedó de la tanda del 2026-12-21** (PR #935). Las cuatro fotos de
   squareup.com del fondo ya no están: el PR #940 puso fotos propias, y con él corrió la E2E completa.
   Falta que Julieta decida si los ejemplos vuelven a decir a la vista que son inventados. Falta mirar
-  la landing en un iPhone real. La foto rojiza del riel de comandas sigue en las pantallas de acceso
-  (`PantallaAccesoPase.tsx`): preguntarle a Abril antes de cambiarla. Detalle en
+  la landing en un iPhone real. Detalle en
   `docs/historial/2026-12-21-landing-tarjetas-que-pasan.md` y
   `docs/historial/2026-12-22-inicio-fotos-propias-y-comanda.md`.
 - 🔴 **Antes de abrir la beta: marcar en producción las cuentas de prueba** (ADR-0049, lo hace
