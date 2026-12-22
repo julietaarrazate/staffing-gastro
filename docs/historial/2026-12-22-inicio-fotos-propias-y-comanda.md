@@ -36,6 +36,8 @@ junto con el puesto del título.
 - **Las tarjetas y el cierre, con las mismas fotos.** Julieta: el champán y las comandas rojizas no
   iban con la estética nueva. Salen todas las fotos viejas de objetos y entran recortes de las del
   inicio: manos, vasos, la bacha, la barra. Diego y Abril son el mozo y la bartender del inicio.
+  Después llegaron cinco generadas para esto: comandas, brindis, parrilla, pizza y Lucía con sus
+  platos (los platos van en Runner).
 - **La revisión encontró dos fallas en la apertura, corregidas:** un toque durante la
   apertura apretaba el botón tapado (con el dedo, el clic llega al levantarlo), y al cortarla el
   texto tardaba un segundo en verse. El guardián medía la portada en medio de la apertura: ahora
@@ -50,7 +52,6 @@ Técnico: `PEDIDOS` en `frontend/components/landing/pase/datos.ts`, `useCambioDe
 viejas guardadas en el navegador. Las fotos vienen en 1K, que es lo que da la herramienta: en
 monitores grandes se ven apenas blandas, y el grano lo disimula.
 
-**Queda abierto:** fotos nuevas de Lucía y Julián, y de comandas, brindis, platos, parrilla y pizza
-(Julieta las genera; mientras tanto van recortes). Runner, cajera y moza no tienen foto propia y
+**Queda abierto:** foto nueva de Julián (la genera Julieta). Runner, cajera y moza no tienen foto propia y
 salen con la de mozo, barista y mozo
 (`FOTO_DEL_PUESTO`). Julieta puede generar más. Falta mirarlo en un iPhone.

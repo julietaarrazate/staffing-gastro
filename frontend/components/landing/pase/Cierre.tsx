@@ -12,19 +12,19 @@ import { montarRastro } from "./rastroDelCierre";
  */
 const TARJETAS = [
   "mozo",
-  "hielo",
+  "comandas",
   "dibujo-campana",
+  "lucia-moza",
+  "parrilla",
   "barista",
-  "corte",
   "dibujo-copa",
   "bachero",
-  "botellas",
+  "brindis",
   "dibujo-comanda",
   "bartender",
-  "pila",
-  "dibujo-delantal",
+  "pizza",
   "cocinero",
-  "capuchino",
+  "dibujo-delantal",
 ];
 
 /**

@@ -116,11 +116,11 @@ const DEL_LOCAL: ReactNode[] = [
   <Grande key="nota" que={PERFILES[0].nota ?? ""} pie={`en ${PERFILES[0].turnos} turnos`} />,
   <Persona key="julian" de={PERFILES[3]} className="pase-mini-negro pase-mini-al-reves" />,
   <Listo key="identidad" que="Identidad verificada" />,
-  <Foto key="elegis" de="estacion">
+  <Foto key="elegis" de="comandas">
     <span className="pase-mini-dicho pase-tiza">Elegís vos</span>
   </Foto>,
   <Listo key="confirmo" que="Lucía confirmó" className="pase-mini-negro" />,
-  <Foto key="cubierto" de="vasos">
+  <Foto key="cubierto" de="brindis">
     <b>Turno cubierto</b>
   </Foto>,
   <div key="oido" className="pase-mini pase-mini-sello">
