@@ -116,7 +116,7 @@ export default function PuestoQueCambia({
       <span data-texto={PUESTOS[i]} className="pase-mezcla-ancho invisible whitespace-nowrap" />
       <span data-texto={mezclado} className="pase-mezcla absolute left-0 top-0 whitespace-nowrap" />
       {/* El subrayado: un trazo a mano, en tomate. */}
-      <svg viewBox="0 0 200 12" preserveAspectRatio="none" className="absolute -bottom-[0.14em] -left-[3%] h-[0.16em] w-[106%] overflow-visible">
+      <svg viewBox="0 0 200 12" preserveAspectRatio="none" className="absolute -bottom-[0.09em] -left-[3%] h-[0.16em] w-[106%] overflow-visible">
         <path d="M3 7 C 38 3, 74 9, 112 5 S 172 4, 197 7" fill="none" stroke="var(--color-pase-tomate)" strokeWidth="6" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
       </svg>
     </span>

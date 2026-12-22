@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
 import { CAMBIO_DE_ZONA } from "./barra";
 import { NecesitoPersonal, QuieroTrabajar } from "./Botones";
-import { PERFILES, TURNOS, distancia } from "./datos";
+import { PEDIDO, PERFILES, TURNOS, distancia } from "./datos";
 import Pasada from "./Pasada";
 
 export type Lado = "local" | "trabajo";
@@ -17,12 +17,12 @@ const DE_ANCLA: Record<string, Lado> = { "#como": "local", "#trabajar": "trabajo
  * misma jerarquía. En el centro, una frase sola (sin renglón debajo) y la pastilla de dos mitades,
  * «Necesito personal | Quiero trabajar»; por detrás pasa la fila de tarjetas
  * de `Pasada`, que se abre alrededor de la frase. Al cambiar de lado cambia
- * la frase y cada tarjeta se da vuelta: quienes se postulan a tu turno, o los
- * turnos publicados cerca tuyo.
+ * la frase y vuelven a pasar las tarjetas, ahora con quienes se postulan a tu
+ * turno o con los turnos publicados cerca tuyo.
  *
  * El lado del local va en negro y el de quien trabaja, en blanco (2026-12-22,
  * pedido de Julieta). El color lo cambia la pastilla y nunca el scroll: la
- * página queda donde estaba y las tarjetas siguen pasando.
+ * frase queda donde estaba y las tarjetas del otro lado pasan desde la primera.
  *
  * Desde el 2026-12-21 (pedido de Abril) esto reemplaza a los dos planos del
  * barrio (`Camino` y `Turnos`), que contaban lo mismo dos veces. Es la única
@@ -38,6 +38,13 @@ const DE_ANCLA: Record<string, Lado> = { "#como": "local", "#trabajar": "trabajo
 export default function DosLados() {
   const [listo, setListo] = useState(false);
   const [lado, setLado] = useState<Lado>("local");
+  /** Cuántas veces se cambió de lado con la pastilla: cada una hace pasar las tarjetas desde la primera. */
+  const [vuelta, setVuelta] = useState(0);
+  const elegir = (cual: Lado) => {
+    if (cual === lado) return;
+    setLado(cual);
+    setVuelta((v) => v + 1);
+  };
 
   useEffect(() => {
     const deLaDireccion = DE_ANCLA[window.location.hash];
@@ -65,18 +72,21 @@ export default function DosLados() {
     );
   // Sin JavaScript los ejemplos se leen como lista; con JavaScript los muestran las tarjetas y la lista queda para el lector de pantalla.
   const lista = listo ? "sr-only" : "pase-pasada-lista";
-  const mitad = "relative z-10 flex min-h-11 cursor-pointer items-center justify-center rounded-full px-3 text-center text-sm font-bold leading-tight transition-colors duration-300 sm:px-6 sm:text-base";
+  const mitad = "relative z-10 flex min-h-11 cursor-pointer items-center justify-center rounded-full px-2 text-center text-sm font-bold leading-tight transition-colors duration-300";
 
   return (
     <div data-pase-lados={lado} data-nav={trabajo ? "blanco" : "oscuro"} className="relative z-10 w-full">
       <div className="pase-pasada" data-listo={listo ? "" : undefined}>
         <div className="pase-pasada-fijo">
-          {listo && <Pasada />}
+          {listo && <Pasada lado={lado} vuelta={vuelta} />}
           <div className="pase-pasada-centro">
             <div className={cn(listo && "grid grid-cols-[minmax(0,1fr)]")}>
               <section id="como" aria-labelledby="como-titulo" inert={listo && trabajo} className={frase(listo && trabajo)}>
-                <h2 id="como-titulo">Personal gastronómico verificado, <span className="inline-block">cerca de tu local</span></h2>
+                <h2 id="como-titulo">Personal gastronómico verificado, <span>cerca de tu local</span></h2>
                 <ul className={lista}>
+                  <li>
+                    Pedís «{PEDIDO.split(",")[0]}» y se postulan {PERFILES.length} personas
+                  </li>
                   {PERFILES.map((p) => (
                     <li key={p.nombre}>
                       {p.nombre}, {p.puesto.toLowerCase()}, {distancia(p.metros)}
@@ -84,10 +94,11 @@ export default function DosLados() {
                     </li>
                   ))}
                   <li>Identidad verificada en cada perfil</li>
+                  <li>Elegís vos, Lucía confirma y el turno queda cubierto</li>
                 </ul>
               </section>
               <section id="trabajar" aria-labelledby="trabajar-titulo" inert={listo && !trabajo} className={frase(listo && !trabajo)}>
-                <h2 id="trabajar-titulo">Encontrá trabajo en gastronomía, <span className="inline-block">por turno y cerca tuyo</span></h2>
+                <h2 id="trabajar-titulo">Encontrá trabajo en gastronomía, <span>por turno y cerca tuyo</span></h2>
                 <ul className={lista}>
                   {TURNOS.map((x, i) => (
                     <li key={i}>
@@ -101,7 +112,7 @@ export default function DosLados() {
               role="group"
               aria-label="¿Qué querés ver?"
               data-pase-pastilla
-              className={cn("relative mx-auto mt-6 w-full max-w-sm grid-cols-2 rounded-full bg-[color-mix(in_srgb,currentColor_10%,transparent)] p-1 shadow-[inset_0_0_0_1px_color-mix(in_srgb,currentColor_22%,transparent)]", listo ? "grid" : "hidden")}
+              className={cn("relative mx-auto mt-6 w-full max-w-[21rem] grid-cols-2 rounded-full bg-[color-mix(in_srgb,currentColor_10%,transparent)] p-1 shadow-[inset_0_0_0_1px_color-mix(in_srgb,currentColor_22%,transparent)]", listo ? "grid" : "hidden")}
             >
               <span
                 aria-hidden
@@ -110,17 +121,18 @@ export default function DosLados() {
                   trabajo && "translate-x-full"
                 )}
               />
-              <button type="button" aria-pressed={!trabajo} onClick={() => setLado("local")} className={cn(mitad, "text-black")}>
+              <button type="button" aria-pressed={!trabajo} onClick={() => elegir("local")} className={cn(mitad, "text-black")}>
                 Necesito personal
               </button>
-              <button type="button" aria-pressed={trabajo} onClick={() => setLado("trabajo")} className={cn(mitad, "text-white")}>
+              <button type="button" aria-pressed={trabajo} onClick={() => elegir("trabajo")} className={cn(mitad, "text-white")}>
                 Quiero trabajar
               </button>
             </div>
           </div>
         </div>
+        {/* Sube con el scroll y se acomoda debajo de la pastilla cuando ya pasaron todas las tarjetas. */}
+        <div className="pase-pasada-boton">{listo && (trabajo ? <QuieroTrabajar cta="trabajar" tono="oscuro" /> : <NecesitoPersonal cta="como" />)}</div>
       </div>
-      <div className="relative flex justify-center px-4 pb-16 pt-2 sm:pb-24">{listo && (trabajo ? <QuieroTrabajar cta="trabajar" tono="oscuro" /> : <NecesitoPersonal cta="como" />)}</div>
     </div>
   );
 }

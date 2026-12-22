@@ -9375,14 +9375,17 @@ html:has([data-palette="pase"]) body {
 /* Las tres letras (`components/landing/pase/letras.ts`). La tiza queda para
    tres momentos: el inicio, la franja de quien trabaja y el cierre. Los
    títulos de las secciones claras van en la letra del texto, en su peso
-   más lleno, para no sumar familias. */
+   más lleno, para no sumar familias. Los renglones van más separados que las
+   palabras: con 0,98 las tildes tocaban el renglón de arriba (Julieta,
+   2026-12-22). */
 .pase-tiza {
   font-family: var(--font-pase-tiza), "Comic Sans MS", cursive;
   font-weight: 400;
   font-synthesis-weight: none;
   text-transform: uppercase;
   letter-spacing: 0.01em;
-  line-height: 0.98;
+  word-spacing: -0.1em;
+  line-height: 1.14;
 }
 .pase-titulo {
   font-weight: 800;
@@ -9522,7 +9525,7 @@ html:has([data-palette="pase"]) body {
 .pase-chat {
   display: grid;
   justify-items: center;
-  gap: clamp(1.5rem, 3vw, 2.5rem);
+  gap: clamp(1.25rem, 2vw, 1.75rem);
 }
 .pase-chat-hora {
   font-size: clamp(1.0625rem, 1.4vw, 1.25rem);
@@ -9566,6 +9569,8 @@ html:has([data-palette="pase"]) body {
   background: rgb(255 255 255 / 0.7);
 }
 .pase-chat-pregunta {
+  /* La hora y el mensaje van juntos; la pregunta, aparte: es la pausa antes del remate. */
+  margin-top: clamp(2rem, 4vw, 3.5rem);
   max-width: 13em;
   /* El tope en `vw` es para la letra agrandada del teléfono: «llamás?» tiene que entrar en un renglón. */
   font-size: min(22vw, clamp(2.75rem, 2rem + 5.4vw, 6.5rem));
@@ -9583,6 +9588,7 @@ html:has([data-palette="pase"]) body {
     gap: 1rem;
   }
   .pase-chat-pregunta {
+    margin-top: 0.5rem;
     font-size: clamp(2.25rem, 8vw, 4.5rem);
   }
 }
@@ -9641,13 +9647,14 @@ html:has([data-palette="pase"]) body {
    2026-12-22): la frase en el centro y la fila de tarjetas que pasa por
    detrás y se abre alrededor. El lado del local va en negro y el de quien
    trabaja, en blanco: lo cambia la pastilla, nunca el scroll. Sin JavaScript,
-   con «reducir movimiento» o en una pantalla muy baja nada queda fijo: la
+   con «reducir movimiento» o si no entra, nada queda fijo: la
    frase, y debajo las tarjetas en grilla. `--lado` es el lado de la tarjeta; lo de adentro
    se mide contra él (`cqw`), así la tarjeta entera crece y se achica como una
    imagen. */
 [data-pase-lados] {
   --lados-fondo: var(--color-pase-fondo);
   --lados-texto: #fff;
+  --lados-suave: #8f8d90;
   --lados-bandeja: #19181a;
   background: var(--lados-fondo);
   color: var(--lados-texto);
@@ -9656,7 +9663,8 @@ html:has([data-palette="pase"]) body {
 [data-pase-lados="trabajo"] {
   --lados-fondo: #fff;
   --lados-texto: #000;
-  --lados-bandeja: var(--color-pase-papel);
+  --lados-suave: #666467;
+  --lados-bandeja: #f3f2f2;
 }
 /* Sobre blanco el aro del foco se invierte: el blanco se perdía contra la bandeja de la pastilla. */
 [data-pase-lados="trabajo"] [data-pase-pastilla] button:focus-visible {
@@ -9667,7 +9675,17 @@ html:has([data-palette="pase"]) body {
 .pase-pasada {
   --lado: 150px;
   position: relative;
-  padding: 4rem 1rem 1.5rem;
+  padding: 4rem 1rem;
+}
+@media (min-width: 640px) {
+  .pase-pasada {
+    padding-bottom: 6rem;
+  }
+}
+.pase-pasada-boton {
+  display: flex;
+  justify-content: center;
+  margin-top: 2rem;
 }
 .pase-pasada-fijo {
   display: flex;
@@ -9680,12 +9698,24 @@ html:has([data-palette="pase"]) body {
   margin-inline: auto;
   text-align: center;
 }
+/* En dos tonos y angosta, en tres renglones: así las tarjetas la rodean en un arco parejo. */
 .pase-pasada-frase h2 {
-  font-size: clamp(1.75rem, 3vw, 2.75rem);
+  max-width: 13em;
+  margin-inline: auto;
+  font-size: clamp(1.75rem, 2.6vw, 2.25rem);
   font-weight: 800;
   letter-spacing: -0.035em;
-  line-height: 1.08;
+  line-height: 1.1;
   text-wrap: balance;
+}
+.pase-pasada-frase h2 span {
+  display: block;
+  color: var(--lados-suave);
+}
+@media (max-width: 520px) {
+  .pase-pasada-frase h2 {
+    font-size: clamp(1.25rem, 6.2vw, 1.75rem);
+  }
 }
 .pase-pasada-lista {
   margin-top: 1rem;
@@ -9712,10 +9742,10 @@ html:has([data-palette="pase"]) body {
   flex: 0 0 auto;
   width: var(--lado);
   height: var(--lado);
-  container-type: inline-size;
 }
 .pase-cuerpo {
   position: relative;
+  container-type: inline-size;
   width: 100%;
   height: 100%;
   perspective: 900px;
@@ -9735,22 +9765,22 @@ html:has([data-palette="pase"]) body {
     background-color 0.5s ease;
 }
 .pase-cara-trabajo,
-[data-pase-lados="trabajo"] .pase-cara-local {
+[data-caras="trabajo"] .pase-cara-local {
   transform: rotateY(180deg);
 }
-[data-pase-lados="trabajo"] .pase-cara-trabajo {
+[data-caras="trabajo"] .pase-cara-trabajo {
   transform: rotateY(360deg);
 }
-/* El contenido, apaisado, ocupa casi todo el ancho de la bandeja. */
+/* El contenido, apaisado (16:10) y siempre del mismo tamaño: lo que cambia es lo que muestra. */
 .pase-mini {
   position: relative;
   display: flex;
   flex-direction: column;
   width: 86%;
-  height: 68%;
+  height: 54%;
   overflow: hidden;
-  padding: 6cqw 6.5cqw;
-  border-radius: 4.5cqw;
+  padding: 5cqw 5.5cqw;
+  border-radius: 4cqw;
   background: #fff;
   color: #000;
   text-align: left;
@@ -9770,31 +9800,45 @@ html:has([data-palette="pase"]) body {
   background: #000;
   color: #fff;
 }
-.pase-mini-riel {
-  background:
-    linear-gradient(90deg, rgb(10 10 10 / 0.88), rgb(10 10 10 / 0.62) 55%, rgb(10 10 10 / 0.12)),
-    url("/landing/pase/riel-tarjeta-1.webp") center / cover;
-  color: #fff;
-}
-.pase-mini-riel.pase-mini-riel-dos {
-  background-image:
-    linear-gradient(90deg, rgb(10 10 10 / 0.88), rgb(10 10 10 / 0.62) 55%, rgb(10 10 10 / 0.12)),
-    url("/landing/pase/riel-tarjeta-2.webp");
-}
 .pase-mini-turno .pase-mini-pago {
   margin-top: auto;
-  font-size: 11.5cqw;
-  font-weight: 500;
-  letter-spacing: -0.05em;
-  line-height: 1.2;
+  font-size: 21cqw;
+  font-weight: 800;
+  letter-spacing: -0.06em;
+  line-height: 0.95;
 }
-.pase-mini-distancia::first-letter,
+/* Una foto a sangre, con el texto abajo a la izquierda. */
+.pase-mini-llena {
+  justify-content: flex-end;
+  background: #000;
+  color: #fff;
+}
+.pase-mini-llena::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.85), rgb(0 0 0 / 0.64) 32%, rgb(0 0 0 / 0.57) 50%, rgb(0 0 0 / 0) 88%);
+}
+.pase-mini-llena > :not(img) {
+  position: relative;
+  z-index: 1;
+}
+.pase-mini-llena small {
+  margin-top: 1cqw;
+  font-size: 9cqw;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
 .pase-mini-mapa span::first-letter {
   text-transform: uppercase;
 }
 .pase-mini-persona {
   flex-direction: row;
   padding: 0;
+}
+.pase-mini-al-reves {
+  flex-direction: row-reverse;
 }
 .pase-mini-foto {
   position: relative;
@@ -9806,24 +9850,27 @@ html:has([data-palette="pase"]) body {
   flex: 1;
   flex-direction: column;
   justify-content: flex-end;
-  gap: 1.2cqw;
-  padding: 5cqw 1.5cqw 5.5cqw 4.5cqw;
+  padding: 4.5cqw 2cqw 4.5cqw 4.5cqw;
 }
 .pase-mini-texto b {
   font-size: 9.5cqw;
   margin-bottom: auto;
 }
+.pase-mini-texto small {
+  font-size: 6.6cqw;
+  line-height: 1.2;
+}
 .pase-mini-medio {
   align-items: center;
   justify-content: center;
-  gap: 4cqw;
+  gap: 3cqw;
   text-align: center;
 }
 .pase-mini-medio b {
   font-size: 9.5cqw;
 }
 .pase-mini-nota {
-  font-size: 33cqw;
+  font-size: 30cqw;
   font-weight: 800;
   letter-spacing: -0.05em;
   line-height: 0.85;
@@ -9831,11 +9878,15 @@ html:has([data-palette="pase"]) body {
 .pase-mini-tilde {
   display: grid;
   place-items: center;
-  width: 23cqw;
-  height: 23cqw;
+  width: 20cqw;
+  height: 20cqw;
   border-radius: 50%;
   background: #000;
   color: #fff;
+}
+.pase-mini-negro .pase-mini-tilde {
+  background: #fff;
+  color: #000;
 }
 .pase-mini-tilde svg {
   width: 60%;
@@ -9848,16 +9899,16 @@ html:has([data-palette="pase"]) body {
   font-size: 6cqw;
 }
 .pase-mini-comanda b {
-  margin-block: 2cqw auto;
+  margin-block: 1cqw auto;
   font-family: var(--font-pase-texto), system-ui, sans-serif;
-  font-size: 20cqw;
+  font-size: 21cqw;
 }
 .pase-mini-comanda small {
   font-size: 6.6cqw;
 }
 .pase-mini-dicho {
-  justify-content: center;
-  font-size: 13.5cqw;
+  font-size: 13cqw;
+  line-height: 1;
 }
 .pase-mini-sello {
   align-items: center;
@@ -9890,50 +9941,99 @@ html:has([data-palette="pase"]) body {
   font-size: 7.4cqw;
   font-weight: 700;
 }
-/* El recorrido: la escena queda fija lo que tarda en pasar la fila (la misma condición que `Pasada`). */
-@media (prefers-reduced-motion: no-preference) and (min-height: 520px) {
-  .pase-pasada[data-listo] {
-    --lado: min(190px, 24vh);
-    height: 240vh;
-    padding: 0;
-    overflow: clip;
+/* El recorrido: la escena queda fija lo que tardan en pasar las catorce tarjetas.
+   Por cada píxel que se baja la fila avanza `--ritmo`; de ahí sale el alto: los
+   trece pasos entre tarjetas, el ancho de la pantalla que cruzan, media tarjeta
+   y un aire para que la última salga del todo. `--cola` es lo que hace falta de
+   más, en una pantalla vertical, para que el botón no se cruce con ella. */
+.pase-pasada {
+  --pasa: min(172px, 20vh);
+  --ritmo: 1.32;
+  --cola: 0px;
+  --alto: 100vh;
+  --recorrido: calc(var(--alto) + (13 * (var(--pasa) + 0.875rem) + 86vw + var(--pasa) / 2 + 1rem) / var(--ritmo) + var(--cola));
+}
+@supports (height: 100svh) {
+  .pase-pasada {
+    --alto: 100svh;
   }
-  .pase-pasada[data-listo] .pase-pasada-fijo {
-    position: sticky;
-    top: 0;
-    height: 100vh;
-    height: 100svh;
-    overflow: hidden;
+}
+@media (max-width: 860px) {
+  .pase-pasada {
+    --pasa: min(130px, 20vh);
   }
-  .pase-pasada[data-listo] .pase-pasada-centro {
-    position: absolute;
-    top: calc(50% + 1.25rem);
-    left: 50%;
-    width: min(88vw, 45rem);
-    margin: 0;
-    translate: -50% -50%;
+}
+@media (max-width: 520px) {
+  .pase-pasada {
+    --pasa: min(137px, 20vh);
   }
-  .pase-pasada[data-listo] .pase-pasada-fila {
-    position: absolute;
-    top: calc(50% + 1.25rem);
-    left: 0;
-    flex-wrap: nowrap;
-    max-width: none;
-    margin: calc(var(--lado) / -2) 0 0;
-    transform: translate3d(100vw, 0, 0);
-    will-change: transform;
+}
+@media (max-aspect-ratio: 6/5) {
+  .pase-pasada {
+    --cola: 176px;
   }
-  @media (max-width: 860px) {
-    .pase-pasada[data-listo] {
-      --lado: min(165px, 22vh);
-    }
+}
+/* Mientras `Pasada` no decidió, el lugar ya está tomado: así `/#preguntas` y
+   recargar más abajo caen donde tienen que caer. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) and (min-height: 520px) {
+  .pase-pasada:not([data-recorrido]) {
+    min-height: var(--recorrido);
   }
-  @media (max-width: 520px) {
-    .pase-pasada[data-listo] {
-      --lado: min(150px, 20vh);
-      height: 210vh;
-    }
-  }
+}
+.pase-pasada[data-recorrido="si"] {
+  --lado: var(--pasa);
+  height: var(--recorrido);
+  padding: 0;
+  overflow: clip;
+}
+.pase-pasada[data-recorrido="si"] .pase-pasada-fijo {
+  position: sticky;
+  top: 0;
+  height: var(--alto);
+  overflow: hidden;
+}
+.pase-pasada[data-recorrido="si"] .pase-pasada-centro {
+  position: absolute;
+  top: calc(50% + 1.25rem);
+  left: 50%;
+  width: min(88vw, 45rem);
+  margin: 0;
+  translate: -50% -50%;
+}
+.pase-pasada[data-recorrido="si"] .pase-pasada-fila {
+  position: absolute;
+  top: calc(50% + 1.25rem);
+  left: 0;
+  flex-wrap: nowrap;
+  max-width: none;
+  margin: calc(var(--lado) / -2) 0 0;
+}
+/* Dibujada al tamaño más grande que toma y achicada con `scale`: así no se ve borrosa al crecer. */
+.pase-pasada[data-recorrido="si"] .pase-cuerpo {
+  width: 142%;
+  height: 142%;
+  margin: -21%;
+  will-change: transform;
+}
+/* Con recorrido no se dan vuelta a la vista: al tocar la pastilla terminan de irse, y el botón con ellas, y vuelven con la otra cara. */
+.pase-pasada[data-recorrido="si"] .pase-cara {
+  transition: background-color 0.5s ease;
+}
+.pase-pasada[data-recorrido="si"] :is(.pase-pasada-fila, .pase-pasada-boton) {
+  transition: opacity 0.16s ease;
+}
+.pase-pasada[data-cambia] :is(.pase-pasada-fila, .pase-pasada-boton) {
+  opacity: 0;
+  transition: opacity 0.32s ease-in;
+}
+/* Sube con el scroll y queda 28 px debajo de la pastilla; `--medio`, la mitad del alto de la frase, lo mide `Pasada`. */
+.pase-pasada[data-recorrido="si"] .pase-pasada-boton {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% - var(--alto) / 2 + 1.25rem + var(--medio, 5.5rem) + 28px);
+  left: 50%;
+  margin: 0;
+  translate: -50% 0;
 }
 @media (prefers-reduced-motion: reduce) {
   [data-pase-lados],
