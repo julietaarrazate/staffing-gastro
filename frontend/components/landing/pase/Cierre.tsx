@@ -6,25 +6,25 @@ import { NecesitoPersonal, QuieroTrabajar } from "./Botones";
 import { montarRastro } from "./rastroDelCierre";
 
 /**
- * Las catorce tarjetas del cierre, en el orden en que salen: caras, tragos y
- * platos de las fotos que ya usa la landing, y cuatro dibujos en tiza. Son
+ * Las catorce tarjetas del cierre, en el orden en que salen: la gente, las manos
+ * y los objetos de las fotos del inicio, y cuatro dibujos en tiza. Son
  * decorativas. Están en `public/landing/pase/cierre/`, cuadradas de 480 px.
  */
 const TARJETAS = [
-  "lucia",
-  "copas",
+  "mozo",
+  "comandas",
   "dibujo-campana",
-  "diego",
-  "cafe",
+  "lucia-moza",
+  "parrilla",
+  "barista",
   "dibujo-copa",
-  "julian",
-  "platos",
+  "bachero",
+  "brindis",
   "dibujo-comanda",
-  "abril",
-  "tragos",
+  "bartender",
+  "pizza",
+  "cocinero",
   "dibujo-delantal",
-  "pase",
-  "trago",
 ];
 
 /**

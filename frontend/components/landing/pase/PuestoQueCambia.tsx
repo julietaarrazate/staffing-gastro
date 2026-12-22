@@ -6,7 +6,7 @@ import { FOTO_DEL_PUESTO, PUESTOS } from "./datos";
 const SIGNOS = "abcdefghijklmnopqrstuvwxyz";
 /** Cuánto se queda cada puesto en el título. */
 const CADA_PUESTO = 2600;
-/** Cuándo el título ya está a la vista, contado desde que carga la página. */
+/** Cuándo el título ya está a la vista, contado desde que termina la apertura. */
 const TITULO_A_LA_VISTA = 1000;
 /** Con la comanda al lado: cuánto se deja ver el sello antes del primer cambio. */
 const TRAS_EL_SELLO = 1100;
@@ -57,13 +57,19 @@ function useMezcla(texto: string, duracion = 700) {
  * lista entera una vez (`sr-only` en el título), no cada cambio.
  */
 export default function PuestoQueCambia({
+  seVe,
   comandaALaVista,
   comandaSellada,
+  alCambiar,
 }: {
+  /** Terminó la apertura: la página ya se ve. */
+  seVe: boolean;
   /** La comanda del inicio se ve junto al título. */
   comandaALaVista: boolean;
   /** Esa comanda ya recibió el sello. */
   comandaSellada: boolean;
+  /** Avisa qué puesto quedó en el título. */
+  alCambiar?: (puesto: string) => void;
 }) {
   const [i, setI] = useState(0);
   const [aLaVista, setALaVista] = useState(false);
@@ -71,7 +77,7 @@ export default function PuestoQueCambia({
 
   useEffect(() => {
     const r = relojes.current;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!seVe || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const espera = setTimeout(() => setALaVista(true), TITULO_A_LA_VISTA);
     return () => {
       clearTimeout(espera);
@@ -79,7 +85,7 @@ export default function PuestoQueCambia({
       clearInterval(r.vuelta);
       r.arranco = false;
     };
-  }, []);
+  }, [seVe]);
 
   // Arranca una sola vez: si después la comanda entra en pantalla (al bajar
   // en una tablet, por ejemplo), la vuelta sigue como venía.
@@ -103,10 +109,11 @@ export default function PuestoQueCambia({
     );
   }, [aLaVista, comandaALaVista, comandaSellada]);
 
-  // La foto del fondo (`Fondo`) acompaña al puesto.
+  // La foto del fondo (`Fondo`) y la comanda de al lado acompañan al puesto.
   useEffect(() => {
+    alCambiar?.(PUESTOS[i]);
     document.querySelector("[data-pase-fondo]")?.setAttribute("data-oficio", FOTO_DEL_PUESTO[PUESTOS[i]]);
-  }, [i]);
+  }, [i, alCambiar]);
 
   const mezclado = useMezcla(PUESTOS[i]);
   return (

@@ -1,4 +1,4 @@
-import { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 /**
  * Helpers compartidos por los specs E2E. No hay backend real en CI: todo
@@ -99,6 +99,14 @@ export async function skipSplash(page: Page) {
   await page.addInitScript(() => {
     window.sessionStorage.setItem("staffya_splash_seen", "1");
   });
+}
+
+/**
+ * La portada ya a la vista: mientras caen las fotos de la apertura (`components/landing/pase/Apertura.tsx`),
+ * el primer toque sólo la corta. Esperala antes de tocar algo de «/».
+ */
+export async function pasarApertura(page: Page) {
+  await expect(page.locator(".pase-apertura")).toHaveCount(0);
 }
 
 /**

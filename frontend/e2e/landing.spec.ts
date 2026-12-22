@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { blockExternalHosts, injectSession, setTheme, skipSplash } from "./mocks";
+import { blockExternalHosts, injectSession, pasarApertura, setTheme, skipSplash } from "./mocks";
 
 /**
  * La landing (components/landing/pase/, «Pase» desde el 2026-12-13,
@@ -71,6 +71,7 @@ test("arriba de todo dice qué es y para quién, con los dos caminos al alta", a
 test("el menú del celular: las seis páginas públicas, crear cuenta e iniciar sesión; Esc lo cierra", async ({ page }) => {
   await sinSesion(page);
   await page.goto("/");
+  await pasarApertura(page);
   const abrir = page.getByRole("button", { name: "Abrir menú" });
   await expect(abrir).toHaveAttribute("aria-expanded", "false");
   await abrir.click();
@@ -128,6 +129,7 @@ test("en la compu el menú entra por el costado: las páginas adentro, la págin
   await page.setViewportSize({ width: 1280, height: 800 });
   await sinSesion(page);
   await page.goto("/");
+  await pasarApertura(page);
   const header = page.locator("header");
   // Arriba quedan el «oído», los dos enlaces y el botón del menú; las secciones no.
   await expect(header.getByRole("link", { name: "Cómo funciona" })).toHaveCount(0);
@@ -176,7 +178,8 @@ test("en el celular, «mozo» dura lo mismo que los demás puestos del título: 
   await expect(puesto).toHaveAttribute("data-texto", "mozo");
   // Antes «mozo» quedaba quieto más que los demás y el título se leía como
   // fijo (Abril, 2026-12-13). En el celular la comanda va más abajo: no hay
-  // nada que esperar.
+  // nada que esperar. Se cuenta desde que termina la apertura.
+  await pasarApertura(page);
   await expect(puesto).toHaveAttribute("data-texto", "bartender", { timeout: 6500 });
   const desde = Date.now();
   await expect(puesto).toHaveAttribute("data-texto", "bachero", { timeout: 6500 });
@@ -205,6 +208,70 @@ test("en la compu, el título acompaña a la comanda de al lado: «mozo» cambia
   expect(primero).toBe("sello");
   // Y después del sello sigue la vuelta.
   await expect(page.locator("h1 .pase-mezcla")).toHaveAttribute("data-texto", "bartender", { timeout: 6500 });
+});
+
+/** Dónde cae la cara de cada foto del fondo, sin contar lo que respira: sale de la medida y el corrimiento que calculó el navegador. */
+const carasDelFondo = (page: Page) =>
+  page.locator("[data-pase-fondo] img").evaluateAll((fotos) =>
+    (fotos as HTMLImageElement[]).map((f) => {
+      const e = getComputedStyle(f);
+      const alto = parseFloat(e.height);
+      const ancho = (alto * f.naturalWidth) / f.naturalHeight;
+      const v = (n: string) => parseFloat(e.getPropertyValue(n));
+      const corrida = parseFloat(e.objectPosition);
+      const alta = f.naturalHeight > f.naturalWidth;
+      return { foto: f.dataset.foto, x: corrida + v(alta ? "--alta-x" : "--ancha-x") * ancho, y: v("--alta-y") * alto, izquierda: corrida, derecha: corrida + ancho, alto };
+    })
+  );
+
+for (const [w, h] of [[320, 568], [360, 640], [390, 664], [430, 932], [768, 1024], [844, 390], [1024, 768], [1280, 720], [1440, 900], [1920, 1080]]) {
+  test(`${w}x${h}: el título no tapa la cara de ninguna foto del inicio, y la foto cubre la pantalla`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await sinSesion(page);
+    await page.goto("/");
+    await expect.poll(() => page.locator("[data-pase-fondo] img").evaluateAll((f) => (f as HTMLImageElement[]).every((i) => i.naturalWidth > 0))).toBe(true);
+    const titulo = (await page.locator("#inicio h1").boundingBox())!;
+    const comanda = await page.locator("#inicio figure").boundingBox();
+    const caras = await carasDelFondo(page);
+    expect(caras).toHaveLength(6);
+    for (const c of caras) {
+      expect(c.izquierda, c.foto).toBeLessThanOrEqual(0.5);
+      expect(c.derecha, c.foto).toBeGreaterThanOrEqual(w - 0.5);
+      expect(c.alto, c.foto).toBeGreaterThanOrEqual(h - 0.5);
+      if (w < 640) {
+        // Celular: al medio y debajo del título.
+        expect(Math.abs(c.x - w / 2), c.foto).toBeLessThan(w * 0.1);
+        expect(c.y, c.foto).toBeGreaterThan(titulo.y + titulo.height + 20);
+      } else {
+        // A la derecha del título; con la comanda al lado, antes de ella.
+        expect(c.x, c.foto).toBeGreaterThan(titulo.x + titulo.width + 20);
+        if (w >= 1024) expect(c.x, c.foto).toBeLessThan(comanda!.x);
+      }
+    }
+  });
+}
+
+test("en la compu, la comanda acompaña al título: cada puesto sale con su pedido, su papel y su sello", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await sinSesion(page);
+  await page.goto("/");
+  const titulo = page.locator("h1 .pase-mezcla-ancho");
+  const figura = page.locator("#inicio figure");
+  const papel = figura.locator(".pase-papel");
+  for (const [puesto, impreso, cuando, pago] of [
+    ["bartender", "Bartender", "Sábado, de 21 a 3 h", "$75.000"],
+    ["bachero", "Bachero", "Sábado, de 19 a 24 h", "$65.000"],
+  ]) {
+    await expect(titulo).toHaveAttribute("data-texto", puesto, { timeout: 25_000 });
+    // El pedido de arriba y el papel dicen lo mismo que el título, antes de que cambie de nuevo.
+    await expect(figura.locator(".pase-comandera > p")).toContainText(puesto);
+    await expect(papel).toContainText(impreso, { timeout: 1500 });
+    await expect(papel).toContainText(cuando);
+    await expect(papel).toContainText(pago);
+    await expect(figura.locator(".pase-sello")).toHaveCSS("opacity", "1", { timeout: 2000 });
+    await expect(titulo).toHaveAttribute("data-texto", puesto);
+  }
 });
 
 test("en el celular la comanda va aparte, con su título, y se imprime al llegar a ella", async ({ page }) => {
@@ -994,7 +1061,11 @@ test("landing «Pase»: negra, con el título en tiza, el isotipo arriba y en el
   // El fondo del inicio: una foto por oficio, decorativas; se ve una sola, la del puesto del título. La del riel ya no está.
   await expect(page.locator('[data-landing] img[src^="/landing/pase/riel-"]')).toHaveCount(0);
   const fondo = page.locator("[data-landing] [data-pase-fondo]");
-  await expect(fondo.locator("img")).toHaveCount(4);
+  await expect(fondo.locator("img")).toHaveCount(6);
+  // En el celular van las verticales.
+  expect(await fondo.locator("img").evaluateAll((fotos) => fotos.map((f) => new URL((f as HTMLImageElement).currentSrc).pathname))).toEqual(
+    ["mozo", "bartender", "bachero", "barista", "cocinero", "moza"].map((o) => `/landing/pase/oficios/${o}-alta.webp`)
+  );
   expect(await fondo.locator("img").evaluateAll((fotos) => fotos.every((f) => f.getAttribute("alt") === ""))).toBe(true);
   await expect(fondo).toHaveAttribute("data-oficio", "mozo");
   await expect(fondo.locator('img[data-foto="mozo"]')).toHaveCSS("opacity", "1");
@@ -1140,6 +1211,81 @@ test("a 320 px, la frase y la pastilla de los dos lados entran en la pantalla", 
     expect(caja.x + caja.width).toBeLessThanOrEqual(320);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test("la apertura se ve una vez por visita y termina siendo la portada", async ({ page }) => {
+  await sinSesion(page);
+  await page.goto("/");
+  const telon = page.locator(".pase-apertura");
+  await expect(telon).toHaveAttribute("data-estado", "abriendo");
+  await expect(telon.locator("img")).toHaveCount(4);
+  await expect(telon).toHaveCount(0, { timeout: 6_000 });
+  // La foto que creció es el fondo del inicio, sin recorte ni corrimiento.
+  const fondo = page.locator("[data-pase-fondo]");
+  await expect(fondo).toHaveCSS("clip-path", "none");
+  await expect(fondo).toHaveCSS("transform", "none");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  // Al recargar no vuelve a taparse.
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-sin-apertura", "");
+  await expect(telon).toBeHidden();
+});
+
+test("un link a una sección no pasa por la apertura", async ({ page }) => {
+  await sinSesion(page);
+  await page.goto("/#trabajar");
+  await expect(page.locator("html")).toHaveAttribute("data-sin-apertura", "");
+  await expect(page.locator(".pase-apertura")).toBeHidden();
+});
+
+test("la apertura no hace esperar: con el teclado termina ahí", async ({ page }) => {
+  await sinSesion(page);
+  await page.goto("/");
+  await expect(page.locator(".pase-apertura")).toHaveAttribute("data-estado", "abriendo");
+  await page.keyboard.press("Tab");
+  // Entera dura 2,1 s: si no se cortara, seguiría ahí.
+  await expect(page.locator(".pase-apertura")).toHaveCount(0, { timeout: 700 });
+  await expect(page.locator("html")).not.toHaveAttribute("data-pase-abriendo", "");
+  await expect(page.locator("[data-pase-fondo]")).toHaveCSS("clip-path", "none");
+  // Y el texto ya está: no entra con sus esperas de siempre.
+  await expect(page.locator(".pase-entra:has(#hero-ctas)")).toHaveCSS("opacity", "1", { timeout: 600 });
+});
+
+test.describe("la apertura, con el dedo", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  for (const estado of ["telon", "abriendo"]) {
+    test(`un toque en «${estado}» la saca y no aprieta el botón que está tapado`, async ({ page }) => {
+      await sinSesion(page);
+      if (estado === "telon") await page.route("**/landing/pase/apertura/*.webp", () => {});
+      await page.addInitScript(() => {
+        // Si la apertura frena el toque (en `window`), acá no llega.
+        document.addEventListener("click", (e) => {
+          if ((e.target as Element).closest("a, button")) document.documentElement.dataset.apretado = "";
+        }, true);
+      });
+      await page.goto("/", { waitUntil: "domcontentloaded" });
+      const telon = page.locator(".pase-apertura");
+      await expect(telon).toHaveAttribute("data-estado", estado);
+      await expect(page.locator(".pase-pasada")).toHaveAttribute("data-listo", "");
+      const boton = (await page.locator("#hero-ctas a").first().boundingBox())!;
+      const punto = { x: boton.x + boton.width / 2, y: boton.y + boton.height / 2 };
+      // Un dedo de verdad queda apoyado un momento: el clic llega cuando ya se cortó.
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [punto] });
+      await page.waitForTimeout(150);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      // El texto entra ya, sin esperar su turno: si no, el toque siguiente aprieta un botón que no se ve.
+      await expect(page.locator(".pase-entra:has(#hero-ctas)")).toHaveCSS("opacity", "1", { timeout: 350 });
+      await expect(telon).toHaveCount(0, { timeout: 1_000 });
+      await page.waitForTimeout(350);
+      await expect(page.locator("html")).not.toHaveAttribute("data-apretado", "");
+      await expect(page).toHaveURL(/\/$/);
+      // El siguiente toque ya anda.
+      await page.locator("#hero-ctas a").first().tap();
+      await expect(page).toHaveURL(/\/register/);
+    });
+  }
 });
 
 test.describe("sin JavaScript", () => {

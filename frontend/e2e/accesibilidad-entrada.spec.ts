@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { blockExternalHosts, skipSplash } from "./mocks";
+import { blockExternalHosts, pasarApertura, skipSplash } from "./mocks";
 
 /**
  * Accesibilidad y entrada (revisión previa a la beta, tanda 10): cada pantalla
@@ -41,6 +41,7 @@ test("el menú del celular de la landing no deja escapar el foco", async ({ page
   await blockExternalHosts(page);
   await skipSplash(page);
   await page.goto("/");
+  await pasarApertura(page);
   await page.getByRole("button", { name: "Abrir menú" }).click();
   const menu = page.getByRole("dialog", { name: "Menú" });
   await expect(menu).toBeVisible();

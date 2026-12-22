@@ -9374,8 +9374,8 @@ html:has([data-palette="pase"]) body {
 
 /* Las tres letras (`components/landing/pase/letras.ts`). La tiza queda para
    tres momentos: el inicio, la franja de quien trabaja y el cierre. Los
-   títulos de las secciones claras van en la letra del texto, en su peso
-   más lleno, para no sumar familias. Los renglones van más separados que las
+   demás títulos van en la letra del texto, para no sumar familias, y en peso
+   medio: en 800 competían con la tiza (Julieta, 2026-12-22). Los renglones van más separados que las
    palabras: con 0,98 las tildes tocaban el renglón de arriba (Julieta,
    2026-12-22). */
 .pase-tiza {
@@ -9388,9 +9388,9 @@ html:has([data-palette="pase"]) body {
   line-height: 1.14;
 }
 .pase-titulo {
-  font-weight: 800;
-  letter-spacing: -0.035em;
-  line-height: 1.02;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.04;
   font-size: clamp(2.25rem, 5.2vw, 4rem);
 }
 .pase-letra-comanda {
@@ -9407,29 +9407,80 @@ html:has([data-palette="pase"]) body {
   content: attr(data-texto);
 }
 
-/* La apertura. El telón negro sale puesto del servidor; cuando el navegador
-   dibuja el primer cuadro del círculo, el telón pasa a ser el lienzo. Si el
-   navegador no arranca, se va solo. No frena los toques. */
+/* La apertura: las fotos que se apilan sobre papel (`Apertura.tsx`). El telón
+   sale puesto del servidor y tapa todo; cuando arranca, pasa a estar detrás de
+   la foto de la portada, que es la última de la pila y crece por encima
+   (mientras tanto el inicio y el encabezado esperan escondidos). Si el
+   navegador no arranca, se va solo; si ya se vio en esta visita
+   (`aperturaScript.ts`), no aparece. */
 .pase-apertura {
   position: fixed;
   inset: 0;
   z-index: 9999;
-  pointer-events: none;
-  background: #000;
+  overflow: hidden;
+  background: var(--color-pase-papel);
   transition: opacity 0.4s;
   animation: pase-telon-se-va 0.4s 3s forwards;
 }
 .pase-apertura[data-estado="abriendo"] {
-  background: transparent;
+  z-index: 0;
   animation: none;
 }
 .pase-apertura[data-estado="yendose"] {
-  background: transparent;
   opacity: 0;
+  pointer-events: none;
   animation: none;
 }
-.pase-apertura[data-estado="telon"] canvas {
+:root[data-sin-apertura] .pase-apertura {
+  display: none;
+}
+/* La tarjeta entra también en un celular acostado. */
+.pase-apertura-pila {
+  --alto: min(18rem, 62svh);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--alto) * 0.75);
+  height: var(--alto);
+  translate: -50% -50%;
+}
+@media (min-width: 640px) {
+  .pase-apertura-pila {
+    --alto: min(24rem, 62svh);
+  }
+}
+.pase-apertura-pila img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 14px;
+  rotate: var(--giro);
+  translate: var(--corre) 0;
+}
+.pase-apertura:not([data-estado="abriendo"]) img {
   visibility: hidden;
+}
+.pase-apertura[data-estado="abriendo"] img {
+  animation: pase-foto-cae 0.46s cubic-bezier(0.16, 1, 0.3, 1) var(--t) backwards;
+}
+@keyframes pase-foto-cae {
+  from {
+    translate: var(--corre) 90vh;
+    rotate: calc(var(--giro) * 3);
+  }
+}
+:root[data-pase-abriendo] [data-landing] :is(header, #contenido) {
+  pointer-events: none;
+}
+:root[data-pase-abriendo] :is(.pase-entra, .pase-aparece) {
+  animation: none;
+  opacity: 0;
+}
+:root[data-pase-cortada] :is(.pase-entra, .pase-aparece) {
+  animation-delay: 0s;
+  animation-duration: 0.2s;
 }
 @keyframes pase-telon-se-va {
   to {
@@ -9459,16 +9510,57 @@ html:has([data-palette="pase"]) body {
 }
 
 /* El fondo del inicio: una foto por oficio; se ve la que dice `data-oficio`
-   (lo escribe `PuestoQueCambia`) y se funde con la anterior. Respira apenas. */
+   (lo escribe `PuestoQueCambia`) y se funde con la anterior. Respira apenas.
+
+   La cara nunca queda detrás del texto. `--cara` es dónde tiene que caer a lo
+   ancho; la foto se corre hasta ahí sin destapar los bordes:
+   - Celular: al medio, y debajo del título. En las pantallas bajas la foto
+     crece hasta que los ojos pasan el subrayado (el título termina a unos
+     206 px + 32vw de arriba).
+   - Desde 640 px, con el texto en una columna al medio: a su derecha.
+   - Desde 1024 px: en el hueco entre el título y la comanda. */
 .pase-fondo img {
+  --x: var(--alta-x);
+  --cara: 50vw;
+  --alto: max(100lvh, calc((206px + 32vw) / (var(--alta-y) - 0.045)));
+  --ancho: calc(var(--alto) * 2 / 3);
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  max-width: none;
+  height: var(--alto);
+  object-fit: cover;
+  object-position: clamp(calc(100vw - var(--ancho)), calc(var(--cara) - var(--x) * var(--ancho)), 0px) top;
   opacity: 0;
   transition: opacity 0.7s ease;
 }
 .pase-fondo[data-oficio="mozo"] img[data-foto="mozo"],
 .pase-fondo[data-oficio="bartender"] img[data-foto="bartender"],
+.pase-fondo[data-oficio="bachero"] img[data-foto="bachero"],
 .pase-fondo[data-oficio="barista"] img[data-foto="barista"],
-.pase-fondo[data-oficio="cocinero"] img[data-foto="cocinero"] {
+.pase-fondo[data-oficio="cocinero"] img[data-foto="cocinero"],
+.pase-fondo[data-oficio="moza"] img[data-foto="moza"] {
   opacity: 1;
+}
+@media (min-width: 640px) {
+  .pase-fondo img {
+    --x: var(--ancha-x);
+    --cara: 82vw;
+    --alto: max(100lvh, 94vw);
+    --ancho: calc(var(--alto) * 16 / 9);
+  }
+}
+@media (min-width: 1024px) {
+  .pase-fondo img {
+    --cara: calc(50vw + 30px);
+    --alto: max(100lvh, 60vw);
+  }
+}
+/* Desde 640 px el texto cae sobre el cuerpo de la persona (una remera blanca,
+   un brazo con flash): esta sombra lo despega sin apagarle la cara. */
+.pase-velo-texto {
+  background: radial-gradient(closest-side, rgb(10 10 10 / 0.6) 40%, transparent);
 }
 @keyframes pase-fondo-respira {
   from {
@@ -9577,6 +9669,17 @@ html:has([data-palette="pase"]) body {
 .pase-papel-sale {
   transition: translate 1.8s steps(22);
 }
+/* Cuando el título pasa a otro puesto: el papel viejo sube de una y el nuevo
+   sale, más rápido que el primero. Los tiempos van con `SUBE` y `BAJA` de `Comandera`. */
+.pase-papel-sale[data-cambia="sube"] {
+  transition: translate 0.28s ease-in;
+}
+.pase-papel-sale[data-cambia="baja"] {
+  transition: translate 0.8s steps(14);
+}
+.pase-pedido-nuevo {
+  animation: pase-aparece 0.28s ease backwards;
+}
 .pase-papel {
   --d: 10px;
   -webkit-mask:
@@ -9602,7 +9705,7 @@ html:has([data-palette="pase"]) body {
 }
 .pase-chat-hora {
   font-size: clamp(1.0625rem, 1.4vw, 1.25rem);
-  font-weight: 700;
+  font-weight: 600;
 }
 .pase-chat-mensaje {
   display: grid;
@@ -9776,8 +9879,8 @@ html:has([data-palette="pase"]) body {
   max-width: 13em;
   margin-inline: auto;
   font-size: clamp(1.75rem, 2.6vw, 2.25rem);
-  font-weight: 800;
-  letter-spacing: -0.035em;
+  font-weight: 500;
+  letter-spacing: -0.03em;
   line-height: 1.1;
   text-wrap: balance;
 }
@@ -9860,7 +9963,7 @@ html:has([data-palette="pase"]) body {
 }
 .pase-mini b {
   font-size: 10.5cqw;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.035em;
   line-height: 1;
 }
@@ -9876,7 +9979,7 @@ html:has([data-palette="pase"]) body {
 .pase-mini-turno .pase-mini-pago {
   margin-top: auto;
   font-size: 21cqw;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.06em;
   line-height: 0.95;
 }
@@ -9890,7 +9993,7 @@ html:has([data-palette="pase"]) body {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(to top, rgb(0 0 0 / 0.85), rgb(0 0 0 / 0.64) 32%, rgb(0 0 0 / 0.57) 50%, rgb(0 0 0 / 0) 88%);
+  background: linear-gradient(to top, rgb(0 0 0 / 0.75), rgb(0 0 0 / 0.52) 40%, rgb(0 0 0 / 0.44) 50%, rgb(0 0 0 / 0) 68%);
 }
 .pase-mini-llena > :not(img) {
   position: relative;
@@ -9944,7 +10047,7 @@ html:has([data-palette="pase"]) body {
 }
 .pase-mini-nota {
   font-size: 30cqw;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.05em;
   line-height: 0.85;
 }
@@ -9993,7 +10096,7 @@ html:has([data-palette="pase"]) body {
   rotate: -6deg;
   font-size: 23cqw;
   font-style: italic;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.04em;
 }
 .pase-mini-mapa {
@@ -10012,7 +10115,7 @@ html:has([data-palette="pase"]) body {
   background: #000;
   color: #fff;
   font-size: 7.4cqw;
-  font-weight: 700;
+  font-weight: 600;
 }
 /* El recorrido: la escena queda fija lo que tardan en pasar las catorce tarjetas.
    Por cada píxel que se baja la fila avanza `--ritmo`; de ahí sale el alto: los

@@ -19,7 +19,8 @@ paga (Saans, que mostraba el style-guide) se descartó por decisión de Julieta.
 > `frontend/components/landing/pase/letras.ts`: Covered By Your Grace
 > («tiza», `--font-pase-tiza` → `.pase-tiza`) en el título del inicio, el de
 > quien trabaja y el del cierre; Archivo (`--font-pase-texto`) en todo lo
-> demás, con los títulos de las secciones claras en 800 (`.pase-titulo`); y
+> demás, con los títulos de las secciones en 500 (`.pase-titulo`; hasta el
+> 2026-12-22, en 800); y
 > JetBrains Mono (`--font-pase-comanda` → `.pase-letra-comanda`) en el papel
 > de la comanda, los rótulos «Ejemplo» y el pago de cada turno. Lo que sigue
 > describe la landing azul, guardada.

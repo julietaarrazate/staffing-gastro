@@ -5,6 +5,7 @@ import { PREGUNTAS } from "@/components/landing/preguntas";
 import { jsonLd, organizacionOido, sitioWebOido } from "@/lib/seo";
 import { OG_COMUN } from "@/lib/og";
 import { INSTALAR_SCRIPT } from "@/lib/instalar-script";
+import { APERTURA_SCRIPT } from "@/components/landing/pase/aperturaScript";
 
 // La home declara su URL canónica (sin parámetros como `?rol=` o los de las
 // campañas) y, en datos estructurados, quién es Oído y sus preguntas
@@ -74,6 +75,8 @@ export default function Home() {
       {/* Atrapa el aviso de "se puede instalar" de Android aunque llegue
           antes de que la página termine de cargar (lib/instalar.ts). */}
       <script dangerouslySetInnerHTML={{ __html: INSTALAR_SCRIPT }} />
+      {/* Si la apertura ya se vio en esta visita, que el telón no aparezca. */}
+      <script dangerouslySetInnerHTML={{ __html: APERTURA_SCRIPT }} />
       <LandingGate />
     </>
   );

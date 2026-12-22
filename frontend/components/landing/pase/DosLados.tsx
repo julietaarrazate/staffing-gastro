@@ -72,7 +72,7 @@ export default function DosLados() {
     );
   // Sin JavaScript los ejemplos se leen como lista; con JavaScript los muestran las tarjetas y la lista queda para el lector de pantalla.
   const lista = listo ? "sr-only" : "pase-pasada-lista";
-  const mitad = "relative z-10 flex min-h-11 cursor-pointer items-center justify-center rounded-full px-2 text-center text-sm font-bold leading-tight transition-colors duration-300";
+  const mitad = "relative z-10 flex min-h-11 cursor-pointer items-center justify-center rounded-full px-2 text-center text-sm font-semibold leading-tight transition-colors duration-300";
 
   return (
     <div data-pase-lados={lado} data-nav={trabajo ? "blanco" : "oscuro"} className="relative z-10 w-full">

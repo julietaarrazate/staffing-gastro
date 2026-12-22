@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { ID_TURNO as ID_TURNO_SERVIDOR, PUERTO_TURNO } from "./turno-api-simulada";
 import { ID_TURNO, prepararGuardian, type Rol } from "./guardian-mocks";
+import { pasarApertura } from "./mocks";
 
 /**
  * EL GUARDIÁN DE DISEÑO (Julieta, 2026-12-20; docs/reference/GUARDIAN_DISENO.md).
@@ -58,9 +59,16 @@ const pestana = (nombre: RegExp, texto: string) => async (page: Page) => {
   await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined))));
 };
 
+/** La landing abre con una pila de fotos (`Apertura.tsx`) y recién después entra el texto: se mide con todo puesto. */
+const trasLaApertura = async (page: Page) => {
+  await pasarApertura(page);
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined))));
+  await expect(page.locator(".pase-entra:has(#hero-ctas)")).toHaveCSS("opacity", "1");
+};
+
 export const PANTALLAS: Pantalla[] = [
   // --- Público y acceso ---
-  { ruta: "/", rol: "publico", tomates: { min: 1, max: 99 }, porqueTomates: "La landing «Pase» (ADR-0037) tiene su propia jerarquía de llamadas.", espera: /encontrá tu mozo/i },
+  { ruta: "/", rol: "publico", tomates: { min: 1, max: 99 }, porqueTomates: "La landing «Pase» (ADR-0037) tiene su propia jerarquía de llamadas.", espera: /encontrá tu mozo/i, antes: trasLaApertura },
   { ruta: "/login", rol: "publico", tomates: 1, espera: "Entrá para ver tus turnos" },
   { ruta: "/register", rol: "publico", espera: "Dejá tu perfil listo" },
   {

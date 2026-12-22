@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { cn } from "@/lib/cn";
 import { PAGINAS_FIJAS } from "@/lib/paginas-publicas";
 import { CAMBIO_DE_ZONA } from "./barra";
@@ -133,7 +133,7 @@ export default function Encabezado() {
 
   return (
     <>
-      <header className={cn("fixed inset-x-0 top-0 z-50 px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] transition-colors duration-300 sm:px-6 lg:px-10", franja)}>
+      <header style={{ "--t": "0.6s" } as CSSProperties} className={cn("pase-aparece fixed inset-x-0 top-0 z-50 px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] transition-colors duration-300 sm:px-6 lg:px-10", franja)}>
         <nav aria-label="Principal" className="flex items-center justify-between gap-2 lg:gap-4">
           <Link
             href="/"
