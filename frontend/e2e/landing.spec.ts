@@ -286,6 +286,8 @@ test("el chat del problema nunca queda escondido: con la letra muy grande arranc
 
 test("una idea por pantalla: el problema, la comanda del celular y el cierre la ocupan entera, sin nada cortado", async ({ page }) => {
   await sinSesion(page);
+  // Sin animaciones, para medir el lugar final y no una pieza a mitad de su entrada.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   for (const [width, height] of [[1920, 1080], [1280, 720], [768, 1024], [390, 844], [320, 640], [844, 390], [667, 375]]) {
     const medida = `${width} x ${height}`;
     await page.setViewportSize({ width, height });
@@ -293,19 +295,28 @@ test("una idea por pantalla: el problema, la comanda del celular y el cierre la 
     const secciones = ["#problema", "#cierre", ...(width < 640 ? ['section[aria-labelledby="pedilo-titulo"]'] : [])];
     for (const selector of secciones) {
       const m = await page.locator(selector).evaluate((el) => {
+        const caja = el.getBoundingClientRect();
         const piezas = [...el.querySelectorAll("h2, p, a, [data-palabra]")].map((x) => x.getBoundingClientRect()).filter((r) => r.width > 0);
-        return {
-          alto: el.getBoundingClientRect().height / window.innerHeight,
-          contenido: Math.max(...piezas.map((r) => r.bottom)) - Math.min(...piezas.map((r) => r.top)),
-          costado: Math.min(...piezas.map((r) => Math.min(r.left, window.innerWidth - r.right))),
-        };
+        const arriba = Math.min(...piezas.map((r) => r.top)) - caja.top;
+        const abajo = caja.bottom - Math.max(...piezas.map((r) => r.bottom));
+        return { alto: caja.height / window.innerHeight, arriba, abajo, costado: Math.min(...piezas.map((r) => Math.min(r.left, window.innerWidth - r.right))) };
       });
       expect(m.alto, `${selector} en ${medida}: ocupa la pantalla`).toBeGreaterThanOrEqual(0.999);
-      expect(m.contenido, `${selector} en ${medida}: entra debajo del encabezado`).toBeLessThanOrEqual(height - 64);
+      expect(m.alto, `${selector} en ${medida}: no se pasa de la pantalla`).toBeLessThanOrEqual(1.001);
+      expect(m.arriba, `${selector} en ${medida}: no queda bajo el encabezado`).toBeGreaterThanOrEqual(64);
+      expect(m.abajo, `${selector} en ${medida}: aire abajo`).toBeGreaterThanOrEqual(24);
+      // Acostado, el encabezado se lleva buena parte del alto y el chat baja un poco para esquivarlo.
+      if (height > 500 && selector !== 'section[aria-labelledby="pedilo-titulo"]') expect(Math.abs(m.arriba - m.abajo), `${selector} en ${medida}: centrado`).toBeLessThanOrEqual(4);
       expect(m.costado, `${selector} en ${medida}: margen a los costados`).toBeGreaterThanOrEqual(15);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), medida).toBeLessThanOrEqual(0);
   }
+
+  // Con la letra del teléfono al doble, el chat tampoco se corta a los costados.
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+  const derecha = await page.locator("#problema").evaluate((el) => Math.max(...[...el.querySelectorAll(".pase-chat-globo, [data-palabra]")].map((x) => x.getBoundingClientRect().right)));
+  expect(derecha, "letra al doble en 320 px").toBeLessThanOrEqual(320 - 15);
 });
 
 test("los dos lados: la fila de tarjetas pasa con el scroll y se abre alrededor de la frase, sin pisarla", async ({ page }) => {

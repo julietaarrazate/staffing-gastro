@@ -12,7 +12,7 @@ export default function Cierre() {
       aria-labelledby="cierre-titulo"
       data-nav="oscuro"
       data-pase-detras
-      className="relative z-10 flex min-h-[100svh] w-full flex-col items-center justify-center px-4 py-24 text-center"
+      className="relative z-10 flex min-h-[100svh] w-full flex-col items-center justify-center px-4 py-24 text-center [@media(max-height:500px)]:py-16"
     >
       {/* Velo sobre la foto, para que el título se lea. */}
       <div aria-hidden className="absolute inset-0 bg-black/35" />

@@ -9567,7 +9567,8 @@ html:has([data-palette="pase"]) body {
 }
 .pase-chat-pregunta {
   max-width: 13em;
-  font-size: clamp(2.75rem, 2rem + 5.4vw, 6.5rem);
+  /* El tope en `vw` es para la letra agrandada del teléfono: «llamás?» tiene que entrar en un renglón. */
+  font-size: min(22vw, clamp(2.75rem, 2rem + 5.4vw, 6.5rem));
   text-wrap: balance;
 }
 .pase-chat-pregunta [data-palabra] {
