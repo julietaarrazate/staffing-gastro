@@ -28,7 +28,7 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- Julieta: landing, sólo la sección de las tarjetas que pasan (`pase/DosLados.tsx`, `pase/Pasada.tsx`), PR en borrador «Landing: tarjetas derechas y el lado de quien trabaja en blanco».
+- Julieta: landing, sólo la sección de las tarjetas que pasan (`pase/DosLados.tsx`, `pase/Pasada.tsx`), PR #936 en borrador.
 
 
 ---

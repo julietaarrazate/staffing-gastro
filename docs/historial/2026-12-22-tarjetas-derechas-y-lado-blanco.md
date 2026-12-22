@@ -1,4 +1,4 @@
-# Landing: las tarjetas de los dos lados, derechas y más llenas; el lado de quien trabaja, en blanco
+# Landing: las tarjetas de los dos lados, derechas y más llenas; el lado de quien trabaja, en blanco (#936)
 
 **Pedido:** Julieta (2026-12-22). Dejar la landing que está en producción (#935, de Abril) y mejorar sólo las
 tarjetas que pasan, tomando como vara las de la portada de antiwebslop.com en compu, celular, negro y blanco. El
