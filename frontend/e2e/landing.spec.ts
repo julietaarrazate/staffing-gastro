@@ -1210,6 +1210,42 @@ test("a 320 px, la frase y la pastilla de los dos lados entran en la pantalla", 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
+test("la apertura se ve una vez por visita y termina siendo la portada", async ({ page }) => {
+  await sinSesion(page);
+  await page.goto("/");
+  const telon = page.locator(".pase-apertura");
+  await expect(telon).toHaveAttribute("data-estado", "abriendo");
+  await expect(telon.locator("img")).toHaveCount(4);
+  await expect(telon).toHaveCount(0, { timeout: 6_000 });
+  // La foto que creció es el fondo del inicio, sin recorte ni corrimiento.
+  const fondo = page.locator("[data-pase-fondo]");
+  await expect(fondo).toHaveCSS("clip-path", "none");
+  await expect(fondo).toHaveCSS("transform", "none");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  // Al recargar no vuelve a taparse.
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-sin-apertura", "");
+  await expect(telon).toBeHidden();
+});
+
+test("un link a una sección no pasa por la apertura", async ({ page }) => {
+  await sinSesion(page);
+  await page.goto("/#trabajar");
+  await expect(page.locator("html")).toHaveAttribute("data-sin-apertura", "");
+  await expect(page.locator(".pase-apertura")).toBeHidden();
+});
+
+test("la apertura no hace esperar: con el teclado termina ahí", async ({ page }) => {
+  await sinSesion(page);
+  await page.goto("/");
+  await expect(page.locator(".pase-apertura")).toHaveAttribute("data-estado", "abriendo");
+  await page.keyboard.press("Tab");
+  // Entera dura 2,1 s: si no se cortara, seguiría ahí.
+  await expect(page.locator(".pase-apertura")).toHaveCount(0, { timeout: 700 });
+  await expect(page.locator("html")).not.toHaveAttribute("data-pase-abriendo", "");
+  await expect(page.locator("[data-pase-fondo]")).toHaveCSS("clip-path", "none");
+});
+
 test.describe("sin JavaScript", () => {
   test.use({ javaScriptEnabled: false });
 

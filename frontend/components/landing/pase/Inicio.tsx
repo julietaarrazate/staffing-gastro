@@ -7,10 +7,11 @@ import Isotipo from "./Isotipo";
 import PuestoQueCambia from "./PuestoQueCambia";
 import { PUESTOS } from "./datos";
 import Problema from "./Problema";
+import { useAbierta } from "./estadoApertura";
 import { useEnVista } from "./useEnVista";
 
-/** Cuánto tarda la apertura en destapar la página: recién ahí empieza a escribirse el pedido. */
-const TRAS_LA_APERTURA = 2300;
+/** Desde que la página se ve, cuánto esperan el título y la comanda a entrar: recién ahí empieza a escribirse el pedido. */
+const TRAS_LA_APERTURA = 1200;
 
 const entra = (segundos: number) => ({ "--t": `${segundos}s` }) as React.CSSProperties;
 
@@ -26,7 +27,8 @@ const entra = (segundos: number) => ({ "--t": `${segundos}s` }) as React.CSSProp
  * servidor es el mismo para todas las pantallas.
  */
 export default function Inicio() {
-  const [abierta, setAbierta] = useState(false);
+  const seVe = useAbierta();
+  const [entro, setEntro] = useState(false);
   const [sellada, setSellada] = useState(false);
   /** El puesto que dice el título: la comanda de al lado lo acompaña. */
   const [puesto, setPuesto] = useState(PUESTOS[0]);
@@ -34,10 +36,11 @@ export default function Inicio() {
   const { ref, enVista } = useEnVista<HTMLElement>(0.2);
 
   useEffect(() => {
+    if (!seVe) return;
     const quieto = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const espera = setTimeout(() => setAbierta(true), quieto ? 0 : TRAS_LA_APERTURA);
+    const espera = setTimeout(() => setEntro(true), quieto ? 0 : TRAS_LA_APERTURA);
     return () => clearTimeout(espera);
-  }, []);
+  }, [seVe]);
 
   return (
     <>
@@ -48,12 +51,12 @@ export default function Inicio() {
         className="relative z-10 flex min-h-[100svh] w-full flex-col px-4 pb-10 pt-28 text-center sm:flex-row sm:items-center sm:px-6 sm:pb-12 sm:pt-24 lg:px-10"
       >
         {/* Velos sobre la foto del oficio: arriba para el título, abajo para la línea y los botones y, desde 640 px, uno detrás del texto. */}
-        <div aria-hidden className="absolute inset-x-0 top-0 h-[45%] bg-linear-to-b from-black/70 to-transparent" />
-        <div aria-hidden className="absolute inset-x-0 bottom-0 h-80 bg-linear-to-t from-black/85 via-black/60 via-60% to-transparent sm:h-[30%] sm:from-black/75 sm:via-black/38 sm:via-50%" />
+        <div aria-hidden style={entra(0.1)} className="pase-aparece absolute inset-x-0 top-0 h-[45%] bg-linear-to-b from-black/70 to-transparent" />
+        <div aria-hidden style={entra(0.1)} className="pase-aparece absolute inset-x-0 bottom-0 h-80 bg-linear-to-t from-black/85 via-black/60 via-60% to-transparent sm:h-[30%] sm:from-black/75 sm:via-black/38 sm:via-50%" />
 
         <div className="relative flex w-full flex-1 flex-col sm:mx-auto sm:grid sm:max-w-5xl sm:flex-none sm:items-center sm:gap-10 lg:grid-cols-[1.15fr_0.85fr]">
           <div className="relative flex flex-1 flex-col items-center sm:flex-none">
-            <div aria-hidden className="pase-velo-texto absolute inset-x-[14%] -inset-y-14 hidden sm:block lg:-inset-x-6" />
+            <div aria-hidden style={entra(0.1)} className="pase-velo-texto pase-aparece absolute inset-x-[14%] -inset-y-14 hidden sm:block lg:-inset-x-6" />
             {/* La marca, en tomate, arriba del título (2026-12-15). Mientras se ve, el encabezado guarda la suya (`data-pase-logo`). */}
             <div data-pase-logo className="pase-entra relative mb-9" style={entra(0.25)}>
               <Isotipo color="var(--color-pase-tomate)" className="h-12 sm:h-14 lg:h-16" />
@@ -62,7 +65,7 @@ export default function Inicio() {
               Encontrá tu{" "}
               <br />
               <span className="sr-only">{PUESTOS.slice(0, 4).join(", ")} o {PUESTOS[4]}</span>
-              <PuestoQueCambia comandaALaVista={enVista} comandaSellada={sellada} alCambiar={setPuesto} />
+              <PuestoQueCambia seVe={seVe} comandaALaVista={enVista} comandaSellada={sellada} alCambiar={setPuesto} />
             </h1>
             <div className="relative mt-auto flex w-full flex-col items-center gap-7 pt-9 sm:mt-0 sm:pt-7">
               <p className="pase-bajada pase-entra max-w-[17rem] text-xl leading-snug text-white sm:max-w-xs" style={entra(0.7)}>
@@ -79,8 +82,8 @@ export default function Inicio() {
 
           {/* La comanda es la figura del inicio y la frase, su epígrafe. */}
           <figure ref={ref} className="pase-aparece mx-auto hidden w-full max-w-sm sm:block" style={entra(1)}>
-            <figcaption className="mb-4 text-left text-xl font-extrabold tracking-tight text-white">Pedilo como lo dirías</figcaption>
-            <Comandera activa={abierta && enVista} puesto={puesto} alSellar={alSellar} />
+            <figcaption className="mb-4 text-left text-xl font-medium tracking-tight text-white">Pedilo como lo dirías</figcaption>
+            <Comandera activa={entro && enVista} puesto={puesto} alSellar={alSellar} />
           </figure>
         </div>
       </section>

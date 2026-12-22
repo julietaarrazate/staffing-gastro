@@ -50,8 +50,9 @@ export default function LandingPase() {
         Saltar al contenido
       </a>
       <PrecargaIngreso />
-      <Fondo />
+      {/* Antes que el fondo: la foto de la portada sale de la pila y pasa por encima. */}
       <Apertura />
+      <Fondo />
       <Encabezado />
       <div id="contenido" data-pase-detras>
         <Inicio />

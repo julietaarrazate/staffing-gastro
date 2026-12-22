@@ -35,6 +35,8 @@ La landing (`/`) es «Pase» (`frontend/components/landing/pase/`):
   trabaja y cierre); **Archivo** en todo lo demás, con los títulos de las
   secciones claras en su peso 800; JetBrains Mono en el papel de la comanda,
   los rótulos «Ejemplo» y el pago de cada turno. Se van Anton y la brocha.
+  *Nota del 2026-12-22:* los títulos en Archivo pasan de 800 a 500 (Julieta):
+  tan gruesos competían con la tiza.
 - **Un solo acento**, el tomate. Sin azul.
 - **Foto de fondo:** el riel de comandas de una cocina, fija detrás de la
   página, apagada y fuera de foco. Se ve en el inicio y en el cierre. Son
@@ -43,6 +45,9 @@ La landing (`/`) es «Pase» (`frontend/components/landing/pase/`):
   que se mueven detrás del título
   ([historial](../historial/2026-12-22-cierre-que-se-mueve.md)).
 - **Apertura:** un círculo que destapa la página al cargar, una vez.
+  *Nota del 2026-12-22:* ahora son las fotos de los oficios, que caen una
+  sobre otra en papel; la última crece y es la portada. Una vez por visita
+  ([historial](../historial/2026-12-22-inicio-fotos-propias-y-comanda.md)).
 - **Recorrido:** inicio con la comanda que se imprime sola (en el celular,
   aparte y más abajo), el plano del barrio donde se elige entre cuatro
   postulados, los turnos para quien trabaja, precios en dos tarjetas,

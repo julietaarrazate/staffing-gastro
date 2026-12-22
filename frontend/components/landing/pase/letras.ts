@@ -7,8 +7,9 @@ import { Archivo, Covered_By_Your_Grace, JetBrains_Mono } from "next/font/google
  * - Tiza (Covered By Your Grace): el título del inicio, el de quien trabaja
  *   y el del cierre, en mayúsculas escritas a mano. Es la letra de lo
  *   primero que se lee, por eso se precarga.
- * - Texto (Archivo, de Omnibus-Type, Buenos Aires): todo lo demás, incluidos
- *   los títulos de las secciones claras, en su peso 800.
+ * - Texto (Archivo, de Omnibus-Type, Buenos Aires): todo lo demás. Los títulos
+ *   de las secciones van en 500 (`.pase-titulo`); 800 y 900 son del papel de
+ *   la comanda y de las pantallas de acceso.
  * - Comanda (JetBrains Mono): el papel de la comandera, los rótulos
  *   «Ejemplo» y el pago de cada turno. No se precarga.
  */
@@ -22,7 +23,7 @@ const tiza = Covered_By_Your_Grace({
 const texto = Archivo({
   variable: "--font-pase-texto",
   subsets: ["latin"],
-  weight: ["400", "600", "700", "800", "900"],
+  weight: ["400", "500", "600", "700", "800", "900"],
   display: "swap",
 });
 

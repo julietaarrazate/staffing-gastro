@@ -21,8 +21,22 @@ junto con el puesto del título.
 - **Sombra detrás del texto** en vez de apagar toda la foto: el blanco sobre lo que hay debajo da
   6,4 o más con las cinco fotos, medido en once pantallas de 320x568 a 1920x1080.
 
+- **La apertura.** Sale el círculo que destapaba la página. Ahora, sobre papel, caen los cinco
+  oficios uno sobre otro y la última foto, la del mozo, crece hasta ser la portada (2,1 s). Es la
+  misma foto del fondo, recortada: no hay un cambiazo. Julieta la eligió entre tres
+  («sí, poné la de las fotos que se apilan»).
+- **No hace esperar.** Se ve una vez por visita, no aparece si el link lleva a una sección ni con
+  «reducir movimiento», y termina en el acto si la persona baja, toca o usa el teclado. Si las
+  fotos no llegan en 2,6 s, se muestra la página.
+
+- **Títulos más finos.** A Julieta no la convencía la letra. Era el peso: Archivo iba en 800 y
+  Anti Web Slop usa la suya en 500. Pasan a 500 los títulos de las secciones y a 600 lo grueso de
+  las tarjetas. La eligió entre cuatro opciones puestas en la misma pantalla.
+
 Técnico: `PEDIDOS` en `frontend/components/landing/pase/datos.ts`, `useCambioDePuesto` en
-`Comandera.tsx`, `alCambiar` en `PuestoQueCambia.tsx`, `[data-cambia]` en `globals.css`.
+`Comandera.tsx`, `alCambiar` en `PuestoQueCambia.tsx`, `[data-cambia]` en `globals.css`. La apertura:
+`Apertura.tsx`, `aperturaScript.ts` (corre antes de dibujar, para que al recargar no parpadee) y
+`estadoApertura.ts` (la comanda y la palabra del título cuentan desde que termina).
 
 **Por qué así:** el nombre de los archivos cambió (`-alta`, `-ancha`) para que nadie siga viendo las
 viejas guardadas en el navegador. Las fotos vienen en 1K, que es lo que da la herramienta: en

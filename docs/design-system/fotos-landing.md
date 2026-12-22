@@ -18,6 +18,12 @@
 
 La miniatura para compartir (`assets/og/filete-oido.png`) no usa fotos.
 
+**Apertura de la landing «Pase»** (`pase/Apertura.tsx`, desde el 2026-12-22):
+`public/landing/pase/apertura/`, cuatro WebP de 420x560 (18 a 26 KB):
+`cocinero`, `barista`, `bartender` y `bachero`, recortadas de su `-alta`
+alrededor de la cara. La quinta, la del mozo, es la foto del fondo misma. Si
+cambia una foto del inicio, hay que rehacer su recorte.
+
 **Fondo del inicio de la landing «Pase»** (`pase/Fondo.tsx`, desde el
 2026-12-21; fotos propias desde el 2026-12-22): cinco oficios (`mozo`,
 `bartender`, `bachero`, `barista`, `cocinero`) y dos fotos de cada uno en

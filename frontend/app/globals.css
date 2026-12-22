@@ -9374,8 +9374,8 @@ html:has([data-palette="pase"]) body {
 
 /* Las tres letras (`components/landing/pase/letras.ts`). La tiza queda para
    tres momentos: el inicio, la franja de quien trabaja y el cierre. Los
-   títulos de las secciones claras van en la letra del texto, en su peso
-   más lleno, para no sumar familias. Los renglones van más separados que las
+   demás títulos van en la letra del texto, para no sumar familias, y en peso
+   medio: en 800 competían con la tiza (Julieta, 2026-12-22). Los renglones van más separados que las
    palabras: con 0,98 las tildes tocaban el renglón de arriba (Julieta,
    2026-12-22). */
 .pase-tiza {
@@ -9388,9 +9388,9 @@ html:has([data-palette="pase"]) body {
   line-height: 1.14;
 }
 .pase-titulo {
-  font-weight: 800;
-  letter-spacing: -0.035em;
-  line-height: 1.02;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.04;
   font-size: clamp(2.25rem, 5.2vw, 4rem);
 }
 .pase-letra-comanda {
@@ -9407,29 +9407,76 @@ html:has([data-palette="pase"]) body {
   content: attr(data-texto);
 }
 
-/* La apertura. El telón negro sale puesto del servidor; cuando el navegador
-   dibuja el primer cuadro del círculo, el telón pasa a ser el lienzo. Si el
-   navegador no arranca, se va solo. No frena los toques. */
+/* La apertura: las fotos que se apilan sobre papel (`Apertura.tsx`). El telón
+   sale puesto del servidor y tapa todo; cuando arranca, pasa a estar detrás de
+   la foto de la portada, que es la última de la pila y crece por encima
+   (mientras tanto el inicio y el encabezado esperan escondidos). Si el
+   navegador no arranca, se va solo; si ya se vio en esta visita
+   (`aperturaScript.ts`), no aparece. */
 .pase-apertura {
   position: fixed;
   inset: 0;
   z-index: 9999;
+  overflow: hidden;
   pointer-events: none;
-  background: #000;
+  background: var(--color-pase-papel);
   transition: opacity 0.4s;
   animation: pase-telon-se-va 0.4s 3s forwards;
 }
 .pase-apertura[data-estado="abriendo"] {
-  background: transparent;
+  z-index: 0;
   animation: none;
 }
 .pase-apertura[data-estado="yendose"] {
-  background: transparent;
   opacity: 0;
   animation: none;
 }
-.pase-apertura[data-estado="telon"] canvas {
+:root[data-sin-apertura] .pase-apertura {
+  display: none;
+}
+/* La tarjeta entra también en un celular acostado. */
+.pase-apertura-pila {
+  --alto: min(18rem, 62svh);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--alto) * 0.75);
+  height: var(--alto);
+  translate: -50% -50%;
+}
+@media (min-width: 640px) {
+  .pase-apertura-pila {
+    --alto: min(24rem, 62svh);
+  }
+}
+.pase-apertura-pila img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 14px;
+  rotate: var(--giro);
+  translate: var(--corre) 0;
+}
+.pase-apertura:not([data-estado="abriendo"]) img {
   visibility: hidden;
+}
+.pase-apertura[data-estado="abriendo"] img {
+  animation: pase-foto-cae 0.46s cubic-bezier(0.16, 1, 0.3, 1) var(--t) backwards;
+}
+@keyframes pase-foto-cae {
+  from {
+    translate: var(--corre) 90vh;
+    rotate: calc(var(--giro) * 3);
+  }
+}
+:root[data-pase-abriendo] [data-landing] :is(header, #contenido) {
+  pointer-events: none;
+}
+:root[data-pase-abriendo] :is(.pase-entra, .pase-aparece) {
+  animation: none;
+  opacity: 0;
 }
 @keyframes pase-telon-se-va {
   to {
@@ -9653,7 +9700,7 @@ html:has([data-palette="pase"]) body {
 }
 .pase-chat-hora {
   font-size: clamp(1.0625rem, 1.4vw, 1.25rem);
-  font-weight: 700;
+  font-weight: 600;
 }
 .pase-chat-mensaje {
   display: grid;
@@ -9827,8 +9874,8 @@ html:has([data-palette="pase"]) body {
   max-width: 13em;
   margin-inline: auto;
   font-size: clamp(1.75rem, 2.6vw, 2.25rem);
-  font-weight: 800;
-  letter-spacing: -0.035em;
+  font-weight: 500;
+  letter-spacing: -0.03em;
   line-height: 1.1;
   text-wrap: balance;
 }
@@ -9911,7 +9958,7 @@ html:has([data-palette="pase"]) body {
 }
 .pase-mini b {
   font-size: 10.5cqw;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.035em;
   line-height: 1;
 }
@@ -9927,7 +9974,7 @@ html:has([data-palette="pase"]) body {
 .pase-mini-turno .pase-mini-pago {
   margin-top: auto;
   font-size: 21cqw;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.06em;
   line-height: 0.95;
 }
@@ -9995,7 +10042,7 @@ html:has([data-palette="pase"]) body {
 }
 .pase-mini-nota {
   font-size: 30cqw;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.05em;
   line-height: 0.85;
 }
@@ -10044,7 +10091,7 @@ html:has([data-palette="pase"]) body {
   rotate: -6deg;
   font-size: 23cqw;
   font-style: italic;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.04em;
 }
 .pase-mini-mapa {
@@ -10063,7 +10110,7 @@ html:has([data-palette="pase"]) body {
   background: #000;
   color: #fff;
   font-size: 7.4cqw;
-  font-weight: 700;
+  font-weight: 600;
 }
 /* El recorrido: la escena queda fija lo que tardan en pasar las catorce tarjetas.
    Por cada píxel que se baja la fila avanza `--ritmo`; de ahí sale el alto: los
