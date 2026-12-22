@@ -64,6 +64,7 @@ Archivos: `frontend/components/landing/pase/{Pasada,DosLados}.tsx`, el bloque «
 **Queda abierto:**
 
 - Verla en un iPhone de verdad.
+- Con la letra del navegador al doble en un celular, los dos botones del cierre se salen de la pantalla. Es de antes.
 - Con la sección quieta por falta de lugar (letra muy grande en pantalla chica), `/#preguntas` sigue cayendo corrido: el
   lugar que se reserva es el del recorrido. Antes de este cambio les pasaba a todas las pantallas.
 
