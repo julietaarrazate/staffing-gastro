@@ -18,6 +18,8 @@ scroll sigue haciendo pasar las tarjetas; el color cambia al tocar la pastilla y
 - Los ejemplos son los mismos, salvo que en la tarjeta de cada turno ya no va el nombre del local (sigue
   en la lista que lee el lector de pantalla).
 - El foco del teclado en la pastilla se ve también sobre blanco (lo marcó la revisión).
+- «¿Cómo se verifican los perfiles?» decía que quien trabaja «puede» verificarse; ahora dice que lo hace antes de su
+  primer turno, con DNI y selfie, y que lo revisa alguien del equipo, como en `/terminos` (Julieta).
 
 Archivos: `frontend/components/landing/pase/{DosLados,Pasada,Encabezado}.tsx`, `barra.ts` (`CAMBIO_DE_ZONA`), el
 bloque «Los dos lados» de `frontend/app/globals.css`, `frontend/public/landing/pase/riel-tarjeta-{1,2}.webp`

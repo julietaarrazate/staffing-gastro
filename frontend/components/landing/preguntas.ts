@@ -47,7 +47,9 @@ export const PREGUNTAS: { pregunta: string; respuesta: string }[] = [
   },
   {
     pregunta: "¿Cómo se verifican los perfiles?",
-    respuesta: "Quien trabaja puede verificar su identidad, y el local, sus datos comerciales. Cada perfil muestra si está verificado.",
+    // Obligatorio para que un local le asigne un turno (`/terminos`, «Verificación»; `VERIFICACION_OBLIGATORIA`).
+    respuesta:
+      "Antes de su primer turno, cada persona verifica su identidad con su DNI y una selfie, y alguien de nuestro equipo la revisa. El local puede verificar sus datos comerciales.",
   },
   {
     // En pantalla esta respuesta la reemplazan los pasos de `InstalarPasos`;
