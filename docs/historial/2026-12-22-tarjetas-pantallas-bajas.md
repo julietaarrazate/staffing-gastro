@@ -1,4 +1,4 @@
-# Landing: las tarjetas crecen también en computadoras de poca altura (#PR)
+# Landing: las tarjetas crecen también en computadoras de poca altura (#942)
 
 **Pedido:** Julieta (2026-12-22), con el cambio ya armado y probado en una copia
 (se aplicó tal cual). A 1280x577 la tarjeta del centro medía 115 px; en la
