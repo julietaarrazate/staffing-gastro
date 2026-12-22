@@ -8,21 +8,21 @@ const PREGUNTA = "¿Y ahora a quién llamás?";
 /**
  * El problema antes de la solución: el mensaje que le llega al local un
  * viernes a la noche y la pregunta que queda abierta. La contesta lo que
- * sigue, las tarjetas de `DosLados`. (Julieta, 2026-12-22; antes era un
- * párrafo de tres oraciones.)
+ * sigue: en el celular la comanda y después, en todos, las tarjetas de
+ * `DosLados`. (Julieta, 2026-12-22; antes era un párrafo de tres oraciones.)
  *
  * Al llegar a la pantalla se arma como un chat: Martín escribe, entra el
  * mensaje y la pregunta aparece en tiza palabra por palabra. Corre una vez y
- * nada queda fijo. Si al cargar la sección ya está a la vista, sin JavaScript
- * o con «reducir movimiento», está todo desde el principio.
+ * nada queda fijo. Si al cargar ya se ve una parte, sin JavaScript o con
+ * «reducir movimiento», está todo desde el principio.
  */
 export default function Problema() {
-  const { ref, enVista } = useEnVista<HTMLDivElement>(0.5);
+  const { ref, enVista } = useEnVista<HTMLDivElement>(0, "0px 0px -40% 0px");
   const [espera, setEspera] = useState(false);
 
   useEffect(() => {
     const chat = ref.current;
-    if (chat && chat.getBoundingClientRect().bottom > window.innerHeight) setEspera(true);
+    if (chat && "IntersectionObserver" in window && chat.getBoundingClientRect().top >= window.innerHeight) setEspera(true);
   }, [ref]);
 
   return (
@@ -39,7 +39,7 @@ export default function Problema() {
             <i />
           </span>
         </div>
-        <h2 id="problema-titulo" className="pase-tiza pase-chat-pregunta">
+        <h2 id="problema-titulo" aria-label={PREGUNTA} className="pase-tiza pase-chat-pregunta">
           {PREGUNTA.split(" ").map((palabra, i) => (
             <span key={i}>
               <span data-palabra style={{ "--i": i } as CSSProperties}>

@@ -258,6 +258,32 @@ test("el problema va antes de la solución: el mensaje se arma como un chat al l
   expect(await problema.evaluate((el) => [el, ...el.querySelectorAll("*")].filter((x) => getComputedStyle(x).position === "sticky").length)).toBe(0);
 });
 
+test("el chat del problema nunca queda escondido: con la letra muy grande arranca igual, y si al cargar ya se ve no se borra", async ({ page }) => {
+  await sinSesion(page);
+  const chat = page.locator(".pase-chat");
+  const ultima = chat.locator("[data-palabra]").last();
+  // Zoom al 400 % y letra al doble: el bloque es mucho más alto que la pantalla.
+  await page.setViewportSize({ width: 320, height: 256 });
+  await page.addInitScript(() => document.addEventListener("DOMContentLoaded", () => (document.documentElement.style.fontSize = "200%")));
+  await page.goto("/");
+  await expect(chat).toHaveAttribute("data-chat", "espera");
+  expect(await chat.evaluate((el) => (el as HTMLElement).offsetHeight / window.innerHeight)).toBeGreaterThan(2);
+  await page.evaluate(() => {
+    const r = document.querySelector(".pase-chat")!.getBoundingClientRect();
+    window.scrollTo(0, r.top + window.scrollY - window.innerHeight * 0.3);
+  });
+  await expect(chat).toHaveAttribute("data-chat", "corre");
+  await expect(ultima).toHaveCSS("opacity", "1");
+
+  // Cargar con una parte ya a la vista: queda como la mandó el servidor, sin esperar ni volver a armarse.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#problema");
+  await page.reload();
+  await expect(page.locator(".pase-pasada")).toHaveAttribute("data-listo", "");
+  await expect(chat).not.toHaveAttribute("data-chat");
+  await expect(ultima).toHaveCSS("opacity", "1");
+});
+
 test("los dos lados: la fila de tarjetas pasa con el scroll y se abre alrededor de la frase, sin pisarla", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await sinSesion(page);
