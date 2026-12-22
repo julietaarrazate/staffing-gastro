@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
 import { CAMBIO_DE_ZONA } from "./barra";
 import { NecesitoPersonal, QuieroTrabajar } from "./Botones";
-import { PERFILES, TURNOS, distancia } from "./datos";
+import { PEDIDO, PERFILES, TURNOS, distancia } from "./datos";
 import Pasada from "./Pasada";
 
 export type Lado = "local" | "trabajo";
@@ -72,7 +72,7 @@ export default function DosLados() {
     );
   // Sin JavaScript los ejemplos se leen como lista; con JavaScript los muestran las tarjetas y la lista queda para el lector de pantalla.
   const lista = listo ? "sr-only" : "pase-pasada-lista";
-  const mitad = "relative z-10 flex min-h-11 cursor-pointer items-center justify-center rounded-full px-2 text-center text-sm font-bold leading-tight transition-colors duration-300 sm:text-[0.9375rem]";
+  const mitad = "relative z-10 flex min-h-11 cursor-pointer items-center justify-center rounded-full px-2 text-center text-sm font-bold leading-tight transition-colors duration-300";
 
   return (
     <div data-pase-lados={lado} data-nav={trabajo ? "blanco" : "oscuro"} className="relative z-10 w-full">
@@ -84,6 +84,9 @@ export default function DosLados() {
               <section id="como" aria-labelledby="como-titulo" inert={listo && trabajo} className={frase(listo && trabajo)}>
                 <h2 id="como-titulo">Personal gastronómico verificado, <span>cerca de tu local</span></h2>
                 <ul className={lista}>
+                  <li>
+                    Pedís «{PEDIDO.split(",")[0]}» y se postulan {PERFILES.length} personas
+                  </li>
                   {PERFILES.map((p) => (
                     <li key={p.nombre}>
                       {p.nombre}, {p.puesto.toLowerCase()}, {distancia(p.metros)}
@@ -91,6 +94,7 @@ export default function DosLados() {
                     </li>
                   ))}
                   <li>Identidad verificada en cada perfil</li>
+                  <li>Elegís vos, Lucía confirma y el turno queda cubierto</li>
                 </ul>
               </section>
               <section id="trabajar" aria-labelledby="trabajar-titulo" inert={listo && !trabajo} className={frase(listo && !trabajo)}>

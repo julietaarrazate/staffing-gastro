@@ -9811,7 +9811,7 @@ html:has([data-palette="pase"]) body {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(to top, rgb(0 0 0 / 0.82), rgb(0 0 0 / 0.5) 42%, rgb(0 0 0 / 0) 80%);
+  background: linear-gradient(to top, rgb(0 0 0 / 0.85), rgb(0 0 0 / 0.64) 32%, rgb(0 0 0 / 0.57) 50%, rgb(0 0 0 / 0) 88%);
 }
 .pase-mini-llena > :not(img) {
   position: relative;
@@ -9824,7 +9824,6 @@ html:has([data-palette="pase"]) body {
   letter-spacing: -0.02em;
   line-height: 1;
 }
-.pase-mini-distancia::first-letter,
 .pase-mini-mapa span::first-letter {
   text-transform: uppercase;
 }

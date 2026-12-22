@@ -11,6 +11,7 @@
 |---|---|---|---|
 | Rueda del inicio (`HeroRueda.tsx`) | `mozo1-3`, `bar1-3`, `barista1-2`, `cocina1-3`, `cocinera` | 12 | Fichas verticales que giran en círculo alrededor del título. Ancho en pantalla: 104 px (celular), 140 px (tablet), 170 px (escritorio); alto ×1,3. La parte de abajo se funde con el cielo (máscara del 62 % al 92 % del alto) |
 | «Turnos cerca tuyo» (`ParaTrabajar.tsx`, desde el 2026-12-13) | `barista1`, `bar3`, `cocinera` | 3 | Tres caras en abanico, verticales 3:4: 112 px de ancho en celular, 148 px en escritorio (`object-cover`, la cara en el centro). Hasta el 2026-12-13 era una sola tarjeta con `bar3` en franja |
+| Tarjetas de los dos lados (`pase/Pasada.tsx`, desde el 2026-12-22) | `pase/turnos/`: `bandeja`, `cafe`, `copas`, `pase`, `platos`, `trago`, `tragos` | 7 | Recortes de 480x298 de `mozo1`, `barista2`, `mozo3`, `cocina1`, `cocina3`, `bar2` y `mozo2`: manos, copas y platos, sin caras. La base se apaga y encima van el puesto y el pago |
 | Mapa de «va en camino» (`MapaCamino.tsx`) | `mapa-palermo.webp` | — | No es foto: queda como está |
 | Quienes se postulan en el mapa (`MapaCamino.tsx`, desde el 2026-11-18) | `barista1` (la que va, y la de la ficha), `bar3`, `cocinera` | 3 | Caras en un círculo de 40 px y, la que va, en la ficha de 46 px. Cada una dice dónde está la cara y cuánto acercarla (`cara` y `zoom` en `POSTULANTES`): al cambiar una foto, ajustar esos dos valores mirándola |
 

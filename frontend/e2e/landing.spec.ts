@@ -432,8 +432,9 @@ test("los dos lados: la pastilla cambia la frase y da vuelta las tarjetas, de qu
   // La frase va sola: sin renglón gris debajo (Abril, 2026-12-21).
   await expect(lados.locator(".pase-pasada-frase p")).toHaveCount(0);
   // Lo que muestran las tarjetas está escrito como lista, para el lector de pantalla.
-  await expect(como.getByRole("listitem")).toHaveCount(5);
-  await expect(como.getByRole("listitem").first()).toHaveText("Lucía M., moza, a 4 cuadras, 4,9 en 23 turnos");
+  await expect(como.getByRole("listitem")).toHaveCount(7);
+  await expect(como.getByRole("listitem").first()).toHaveText("Pedís «Necesito un mozo hoy de 21 a 2» y se postulan 4 personas");
+  await expect(como.getByRole("listitem").nth(1)).toHaveText("Lucía M., moza, a 4 cuadras, 4,9 en 23 turnos");
   await expect(lados.locator(".pase-lugar").nth(2).locator(".pase-cara-local")).toContainText("Lucía M.");
   // El camino al alta, con el mismo botón del inicio, y sin renglones chicos alrededor (Abril, 2026-12-21).
   await expect(lados.getByRole("link", { name: "Necesito personal" })).toHaveAttribute("href", "/register?rol=comercio");
@@ -450,6 +451,18 @@ test("los dos lados: la pastilla cambia la frase y da vuelta las tarjetas, de qu
   await expect(trabajar.getByRole("listitem").first()).toHaveText("Bartender en Bar La Vasca. Hoy, de 21 a 2 h, $70.000, a 4 cuadras");
   await expect(lados.locator(".pase-lugar").first().locator(".pase-cara-trabajo")).toContainText("$70.000");
   await expect(lados.getByRole("link", { name: "Quiero trabajar" })).toHaveAttribute("href", "/register?rol=trabajador");
+  // Sobre una foto el puesto va en un renglón: el segundo caía donde la foto ya no está apagada y no se leía.
+  const renglones = await lados.locator(".pase-mini-llena b").evaluateAll((els) =>
+    els.map((el) => {
+      const r = document.createRange();
+      r.selectNodeContents(el);
+      return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size;
+    })
+  );
+  expect(renglones.length).toBeGreaterThan(6);
+  expect(Math.max(...renglones)).toBe(1);
+  // Las fotos ya están pedidas al llegar: no esperan a que cada tarjeta asome por el costado.
+  expect(await lados.locator(".pase-pasada-fila img").evaluateAll((els) => (els as HTMLImageElement[]).every((el) => el.loading === "eager"))).toBe(true);
   await expect(lados.getByRole("link", { name: "Necesito personal" })).toHaveCount(0);
   // Sin reloj ni minutos: en la landing se leen como una promesa.
   await expect(lados).not.toContainText(/\d min|\d{2}:\d{2}/);

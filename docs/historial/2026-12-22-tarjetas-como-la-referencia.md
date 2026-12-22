@@ -46,6 +46,10 @@ Archivos: `frontend/components/landing/pase/{Pasada,DosLados}.tsx`, el bloque «
   que ninguna tarjeta la toque. Y la frase llega sola: allá las primeras tarjetas suben junto con ella.
 - El gris de la frase es una excepción, pedida por Julieta, a que el texto sobre negro va en blanco pleno. Pasa el
   contraste mínimo en los dos fondos (6,0 sobre negro y 5,9 sobre blanco).
+- Sobre una foto va siempre un puesto de un solo renglón: con dos, el primero caía donde la foto ya no está apagada y
+  no se leía (2,1 de contraste en la peor). Hoy el texto más flojo sobre foto da 6,3. Lo encontró la revisión.
+- Las fotos de las tarjetas se piden una pantalla antes de llegar a la sección. Antes cada una esperaba a que su tarjeta
+  asomara por el costado y, con mala conexión, entraba vacía.
 - Las fotos de `public/landing/pase/turnos/` son recortes de las que ya estaban en `public/landing/`, a manos, copas y
   platos, sin caras que se reconozcan. Entran en el reemplazo pendiente de `docs/design-system/fotos-landing.md`.
 - El alto de la sección sale de una cuenta en `globals.css` (los pasos entre tarjetas y el ancho que cruzan), no de un

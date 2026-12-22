@@ -339,6 +339,16 @@ export default function Pasada({ lado, vuelta }: { lado: Lado; vuelta: number })
     window.addEventListener("scroll", pedir, { passive: true });
     window.addEventListener("resize", alCambiar);
     conRecorrido.addEventListener("change", medir);
+    // Las fotos se piden una pantalla antes de llegar: si esperan a que la tarjeta asome por el costado, entra vacía.
+    const seAcerca = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return;
+        fila.querySelectorAll("img").forEach((img) => (img.loading = "eager"));
+        seAcerca.disconnect();
+      },
+      { rootMargin: "100% 0px" }
+    );
+    seAcerca.observe(pista);
     const ro = new ResizeObserver(medir);
     ro.observe(escena);
     ro.observe(centro);
@@ -349,6 +359,7 @@ export default function Pasada({ lado, vuelta }: { lado: Lado; vuelta: number })
       window.removeEventListener("scroll", pedir);
       window.removeEventListener("resize", alCambiar);
       conRecorrido.removeEventListener("change", medir);
+      seAcerca.disconnect();
       ro.disconnect();
     };
   }, []);
