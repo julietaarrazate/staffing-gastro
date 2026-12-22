@@ -339,14 +339,15 @@ export default function Pasada({ lado, vuelta }: { lado: Lado; vuelta: number })
     window.addEventListener("scroll", pedir, { passive: true });
     window.addEventListener("resize", alCambiar);
     conRecorrido.addEventListener("change", medir);
-    // Las fotos se piden una pantalla antes de llegar: si esperan a que la tarjeta asome por el costado, entra vacía.
+    // Las fotos se piden un rato antes de llegar: si esperan a que la tarjeta asome por el costado, entra vacía. Menos de
+    // una pantalla, porque la sección arranca justo a dos del inicio y con una entera se pedían al abrir la página.
     const seAcerca = new IntersectionObserver(
       ([e]) => {
         if (!e.isIntersecting) return;
         fila.querySelectorAll("img").forEach((img) => (img.loading = "eager"));
         seAcerca.disconnect();
       },
-      { rootMargin: "100% 0px" }
+      { rootMargin: "75% 0px" }
     );
     seAcerca.observe(pista);
     const ro = new ResizeObserver(medir);

@@ -411,6 +411,27 @@ for (const [width, height] of [[1280, 800], [768, 1024], [390, 844]]) {
   });
 }
 
+for (const [ancho, alto] of [
+  [1440, 900],
+  [390, 844],
+]) {
+  test(`los dos lados: las fotos de las tarjetas no se piden al abrir la página, y sí antes de llegar (${ancho}x${alto})`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: alto });
+    await page.goto("/");
+    const pista = page.locator(".pase-pasada");
+    await expect(pista).toHaveAttribute("data-recorrido", "si");
+    const pedidas = () =>
+      pista.locator("img").evaluateAll((els) => {
+        const n = (els as HTMLImageElement[]).filter((el) => el.loading === "eager").length;
+        return n === 0 ? "ninguna" : n === els.length ? "todas" : "algunas";
+      });
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 300)));
+    expect(await pedidas()).toBe("ninguna");
+    await pista.evaluate((el) => window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 1.5 * window.innerHeight, behavior: "instant" }));
+    await expect.poll(pedidas).toBe("todas");
+  });
+}
+
 test("los dos lados: la pastilla cambia la frase y da vuelta las tarjetas, de quienes se postulan a los turnos publicados", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await sinSesion(page);
@@ -618,9 +639,9 @@ test("/#preguntas cae en las preguntas, y recargar más abajo deja la página do
   await sinSesion(page);
   for (const [width, height] of [[1280, 800], [390, 844]]) {
     await page.setViewportSize({ width, height });
-    await page.goto("/");
+    // Desde una página en blanco, como quien abre el link: recargar justo después de cambiar el ancla puede ganarle al salto.
+    await page.goto("about:blank");
     await page.goto("/#preguntas");
-    await page.reload();
     await expect(page.locator(".pase-pasada")).toHaveAttribute("data-recorrido", "si");
     const arriba = () => page.evaluate(() => Math.round(document.querySelector("#preguntas")!.getBoundingClientRect().top));
     await expect.poll(async () => Math.abs(await arriba())).toBeLessThanOrEqual(2);
