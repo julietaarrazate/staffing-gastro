@@ -319,61 +319,78 @@ test("una idea por pantalla: el problema, la comanda del celular y el cierre la 
   expect(derecha, "letra al doble en 320 px").toBeLessThanOrEqual(320 - 15);
 });
 
-test("los dos lados: la fila de tarjetas pasa con el scroll y se abre alrededor de la frase, sin pisarla", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await sinSesion(page);
-  await page.goto("/");
-  const lados = page.locator("[data-pase-lados]");
-  await expect(lados.locator(".pase-pasada")).toHaveAttribute("data-listo", "");
-  // Es la única sección que queda fija, y dura lo que tarda en pasar la fila.
-  await expect(lados.locator(".pase-pasada-fijo")).toHaveCSS("position", "sticky");
-  await expect(lados.locator(".pase-lugar")).toHaveCount(10);
-  const irA = (parte: number) =>
-    page.evaluate((f) => {
-      const p = document.querySelector<HTMLElement>(".pase-pasada")!;
-      window.scrollTo(0, p.getBoundingClientRect().top + window.scrollY + (p.offsetHeight - window.innerHeight) * f);
-    }, parte);
-  const medir = () =>
-    page.evaluate(() => {
-      const c = document.querySelector(".pase-pasada-centro")!.getBoundingClientRect();
-      const cajas = [...document.querySelectorAll(".pase-cuerpo")].map((el) => el.getBoundingClientRect()).filter((r) => r.right > 0 && r.left < window.innerWidth);
-      return {
-        x: document.querySelector(".pase-pasada-fila")!.getBoundingClientRect().left,
-        frase: Math.round(c.top),
-        arriba: cajas.filter((r) => r.bottom <= c.top).length,
-        abajo: cajas.filter((r) => r.top >= c.bottom).length,
-        pisan: cajas.filter((r) => !(r.right < c.left || r.left > c.right || r.bottom < c.top || r.top > c.bottom)).length,
-      };
-    });
-  // A mitad del recorrido hay tarjetas arriba y abajo de la frase, y ninguna encima.
-  await irA(0.5);
-  await expect.poll(async () => (await medir()).arriba).toBeGreaterThanOrEqual(1);
-  const medio = await medir();
-  expect(medio.abajo).toBeGreaterThanOrEqual(1);
-  expect(medio.pisan).toBe(0);
-  // Las tarjetas van derechas y, las que pasan por el ancho de la frase, siempre a la misma distancia de ella (Julieta, 2026-12-22).
-  const aire = () =>
-    page.evaluate(() => {
-      const c = document.querySelector(".pase-pasada-centro")!.getBoundingClientRect();
-      return [...document.querySelectorAll(".pase-cuerpo")]
-        .map((el) => el.getBoundingClientRect())
-        .filter((r) => r.left < c.right && r.right > c.left)
-        .map((r) => Math.round(Math.max(c.top - r.bottom, r.top - c.bottom)));
-    });
-  for (const parte of [0, 0.25, 0.5, 0.75, 1]) {
-    await irA(parte);
-    // 34 px, con uno de redondeo.
-    await expect.poll(async () => (await aire()).every((a) => a >= 33 && a <= 35)).toBe(true);
-    // Nunca queda vacía, tampoco al llegar ni al irse.
-    expect((await aire()).length).toBeGreaterThanOrEqual(3);
-  }
-  // Más abajo la fila siguió de largo hacia la izquierda y la frase no se movió.
-  await irA(0.9);
-  await expect.poll(async () => (await medir()).x).toBeLessThan(medio.x - 200);
-  const despues = await medir();
-  expect(despues.pisan).toBe(0);
-  expect(despues.frase).toBe(medio.frase);
-});
+// El efecto de la portada de antiwebslop.com (Julieta, 2026-12-22): primero la frase; después entran, pasan y se van todas las tarjetas.
+for (const [width, height] of [[1280, 800], [768, 1024], [390, 844]]) {
+  test(`los dos lados: la frase llega sola, las tarjetas pasan sin pisarla y al final queda el botón, a ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await sinSesion(page);
+    await page.goto("/");
+    const lados = page.locator("[data-pase-lados]");
+    await expect(lados.locator(".pase-pasada")).toHaveAttribute("data-listo", "");
+    // Es la única sección que queda fija, y dura lo que tarda en pasar la fila.
+    await expect(lados.locator(".pase-pasada-fijo")).toHaveCSS("position", "sticky");
+    await expect(lados.locator(".pase-lugar")).toHaveCount(10);
+    /** Baja hasta esa parte del tramo fijo (0, recién fija; 1, a punto de soltarse) y mide dos cuadros después. */
+    const en = (parte: number) =>
+      page.evaluate(async (f) => {
+        const p = document.querySelector<HTMLElement>(".pase-pasada")!;
+        window.scrollTo(0, p.getBoundingClientRect().top + window.scrollY + (p.offsetHeight - window.innerHeight) * f);
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        // La frase, medida por su texto y no por su caja, y la pastilla.
+        const texto = document.createRange();
+        texto.selectNodeContents(document.querySelector("#como h2")!);
+        const frase = texto.getBoundingClientRect();
+        const pastilla = document.querySelector("[data-pase-pastilla]")!.getBoundingClientRect();
+        const boton = document.querySelector(".pase-pasada-boton a")!.getBoundingClientRect();
+        const cajas = [...document.querySelectorAll(".pase-cuerpo")].map((el) => el.getBoundingClientRect()).filter((r) => r.right > 0 && r.left < window.innerWidth && r.bottom > 0 && r.top < window.innerHeight);
+        const pisa = (a: DOMRect, b: DOMRect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+        const medio = window.innerWidth / 2;
+        const porElCentro = cajas.filter((r) => r.left < medio && r.right > medio);
+        return {
+          frase: Math.round(frase.top),
+          enPantalla: frase.top > 0 && pastilla.bottom < window.innerHeight,
+          izquierda: Math.min(...cajas.map((r) => r.left)),
+          tarjetas: cajas.length,
+          arriba: cajas.filter((r) => r.bottom <= frase.top).length,
+          abajo: cajas.filter((r) => r.top >= pastilla.bottom).length,
+          pisan: cajas.filter((r) => pisa(r, frase) || pisa(r, pastilla) || pisa(r, boton)).length,
+          seTocan: cajas.filter((a, i) => cajas.some((b, k) => k > i && pisa(a, b))).length,
+          crece: Math.max(0, ...porElCentro.map((r) => r.width)) / document.querySelector<HTMLElement>(".pase-lugar")!.offsetWidth,
+          boton: Math.round(boton.top - pastilla.bottom),
+          botonEnPantalla: boton.bottom <= window.innerHeight,
+          preguntas: Math.round(document.querySelector("#preguntas")!.getBoundingClientRect().top - window.innerHeight),
+        };
+      }, parte);
+    // La frase ya se lee, camino a su lugar, y todavía no hay ninguna tarjeta.
+    const llegada = await en(-0.16);
+    expect(llegada.enPantalla).toBe(true);
+    expect(llegada.tarjetas).toBe(0);
+    // Cuando queda fija entra la primera, por la derecha.
+    const fija = await en(0);
+    expect(fija.tarjetas).toBeGreaterThanOrEqual(1);
+    expect(fija.izquierda).toBeGreaterThan(width / 2);
+    // En todo el recorrido la frase no se mueve, y ninguna tarjeta la pisa ni se choca con otra.
+    for (let parte = 0.05; parte < 1; parte += 0.05) {
+      const m = await en(parte);
+      expect(m.pisan, `a ${parte.toFixed(2)}`).toBe(0);
+      expect(m.seTocan, `a ${parte.toFixed(2)}`).toBe(0);
+      expect(Math.abs(m.frase - fija.frase)).toBeLessThanOrEqual(1);
+    }
+    // A mitad de camino hay arriba y abajo, y la que pasa por el centro es más grande.
+    const mitad = await en(0.45);
+    expect(mitad.arriba).toBeGreaterThanOrEqual(1);
+    expect(mitad.abajo).toBeGreaterThanOrEqual(1);
+    expect(mitad.crece).toBeGreaterThan(1.2);
+    // Al final se fueron todas: quedan la frase, la pastilla y el botón, y las preguntas todavía no asoman.
+    const final = await en(1);
+    expect(final.tarjetas).toBe(0);
+    // Con un píxel de redondeo: justo ahí se suelta.
+    expect(Math.abs(final.frase - fija.frase)).toBeLessThanOrEqual(1);
+    expect(Math.abs(final.boton - 28)).toBeLessThanOrEqual(1);
+    expect(final.botonEnPantalla).toBe(true);
+    expect(final.preguntas).toBeGreaterThanOrEqual(0);
+  });
+}
 
 test("los dos lados: la pastilla cambia la frase y da vuelta las tarjetas, de quienes se postulan a los turnos publicados", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });

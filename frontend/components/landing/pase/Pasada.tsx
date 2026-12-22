@@ -9,8 +9,15 @@ import { Tilde } from "./iconos";
 type Perfil = (typeof PERFILES)[number];
 type Turno = (typeof TURNOS)[number];
 
-/** Hasta cuánto crece una tarjeta al pasar por el centro. */
+/** Hasta cuánto crece una tarjeta al pasar por el centro. Es también el tamaño en que está dibujada (`globals.css`). */
 const CRECE = 1.42;
+/** El aire entre la frase y la tarjeta que le pasa justo por encima, y el mínimo con las que pasan por sus puntas. */
+const AIRE = 28;
+const AIRE_PUNTAS = 20;
+/** Entre la pastilla y el botón, al final (el mismo valor que en `globals.css`). */
+const BAJO_LA_PASTILLA = 28;
+/** La ola: vale 1 en el centro y baja suave hasta 0 en `alcance`. Con más `punta`, la cresta es más ancha. */
+const ola = (d: number, alcance: number, punta = 1) => (d >= alcance ? 0 : Math.cos((Math.PI / 2) * (d / alcance) ** punta) ** 2);
 
 const Persona = ({ de }: { de: Perfil }) => (
   <div className="pase-mini pase-mini-persona">
@@ -93,13 +100,17 @@ const DEL_LOCAL: ReactNode[] = [
 ];
 
 /**
- * La fila de tarjetas que pasa alrededor de la frase de `DosLados`
- * (2026-12-21, pedido de Abril: el efecto de la portada de antiwebslop.com en
- * lugar de los dos planos del barrio; 2026-12-22, pedido de Julieta: las
- * tarjetas derechas, más llenas y a distancia fija de la frase, como en esa
- * portada). Con el scroll la fila cruza de derecha a izquierda; cada tarjeta,
- * al acercarse al centro, sube o baja (una y una) y crece. El borde que mira a
- * la frase queda siempre a `hueco` de ella: la tarjeta crece hacia afuera.
+ * La fila de tarjetas que pasa alrededor de la frase de `DosLados`, con el
+ * efecto de la portada de antiwebslop.com (2026-12-21, pedido de Abril;
+ * 2026-12-22, pedido de Julieta: igual al de esa portada, medido cuadro por
+ * cuadro). La frase llega sola; recién ahí entra la primera tarjeta por la
+ * derecha, a la altura de la frase. Cada una sube o baja (una y una) en arco,
+ * crece al pasar por el centro y vuelve a la línea del medio antes de irse por
+ * la izquierda. Pasan todas y la frase queda sola otra vez.
+ *
+ * El arco es el de la referencia; si la frase es ancha se le ensancha la
+ * cresta lo justo para que ninguna tarjeta la pise. En un celular no hay lugar
+ * para un arco: las tarjetas van en dos carriles, arriba y abajo.
  *
  * Cada tarjeta tiene dos caras: de un lado, lo que ve el local (el pedido, la
  * comanda, quién se postula); del otro, un turno publicado. La pastilla de
@@ -108,8 +119,8 @@ const DEL_LOCAL: ReactNode[] = [
  * lado, para el lector de pantalla y para quien entra sin JavaScript.
  *
  * Las medidas se toman una vez (y al cambiar el tamaño) y en cada cuadro sólo
- * se escriben `transform`. La fila sigue al scroll con un poco de inercia,
- * así la rueda del mouse no la hace saltar. Con «reducir movimiento», o en
+ * se escriben `transform`. La fila va pegada al scroll, sin inercia: avanza
+ * `--ritmo` píxeles por cada uno que se baja. Con «reducir movimiento», o en
  * una pantalla muy baja (un celular acostado), no hay recorrido: las tarjetas
  * quedan quietas, en grilla, debajo de la frase (la misma condición está en `globals.css`).
  */
@@ -121,50 +132,35 @@ export default function Pasada() {
     const pista = fila?.closest<HTMLElement>(".pase-pasada");
     const escena = pista?.querySelector<HTMLElement>(".pase-pasada-fijo");
     const centro = pista?.querySelector<HTMLElement>(".pase-pasada-centro");
+    const boton = pista?.querySelector<HTMLElement>(".pase-pasada-boton");
     if (!fila || !pista || !escena || !centro) return;
     // La misma condición que fija la escena en `globals.css`.
     const conRecorrido = window.matchMedia("(prefers-reduced-motion: no-preference) and (min-height: 520px)");
     const cuerpos = Array.from(fila.querySelectorAll<HTMLElement>(".pase-cuerpo"));
-    const ultima = cuerpos.length - 1;
-    const m = { lado: 0, paso: 0, ancho: 0, largo: 0, borde: 0, carril: 0, crece: 1, alcance: 0, llano: 0, radio: 0 };
+    const titulos = Array.from(centro.querySelectorAll("h2"));
+    const m = { ancho: 0, lado: 0, paso: 1, ritmo: 1, dibujo: 1, crece: 1, cerca: 1, carril: 0, cresta: 0, alcance: 1, punta: 1, enCarriles: false };
     let cuadro = 0;
-    let antes = 0;
-    /** Qué tarjeta (con decimales) está en el centro de la pantalla. */
-    let actual: number | null = null;
 
-    // Antes y después de quedar fija, la fila anda más lento: así la sección no entra ni se va vacía.
-    const deseada = () => {
-      const s = -pista.getBoundingClientRect().top;
-      const bajado = s < 0 ? s * 0.2 : s > m.largo ? m.largo + (s - m.largo) * 0.2 : s;
-      return m.borde + ((ultima - 2 * m.borde) * bajado) / m.largo;
-    };
-    const pintar = (n: number) => {
-      fila.style.transform = `translate3d(${(m.ancho / 2 - m.lado / 2 - n * m.paso).toFixed(1)}px, 0, 0)`;
+    const tamano = (d: number) => 1 + (m.crece - 1) * ola(d, m.cerca);
+    /** A qué distancia de la línea del medio va una tarjeta que está a `d` del centro. */
+    const altura = (d: number) => (m.enCarriles ? m.carril + (m.lado * tamano(d)) / 2 : m.cresta * ola(d, m.alcance, m.punta));
+
+    const pintar = () => {
+      cuadro = 0;
+      // La primera tarjeta asoma por la derecha cuando la frase ya está llegando a su lugar.
+      const primera = m.ancho * 0.36 + pista.getBoundingClientRect().top * m.ritmo;
+      fila.style.transform = `translate3d(${(m.ancho / 2 - m.lado / 2 + primera).toFixed(1)}px, 0, 0)`;
       cuerpos.forEach((c, i) => {
-        const d = Math.abs(i - n) * m.paso;
-        const cerca = d < m.alcance ? Math.cos((Math.PI * d) / (2 * m.alcance)) ** 2 : 0;
-        const s = 1 + (m.crece - 1) * cerca;
-        // Mientras pasa por el ancho de la frase va pegada a su carril; más afuera vuelve a la línea del medio.
-        const q = Math.min(1, Math.max(0, (d - m.llano) / (m.radio - m.llano)));
-        const y = (i % 2 ? 1 : -1) * (m.carril + (m.lado * s) / 2) * (1 - q * q * (3 - 2 * q));
-        c.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0) scale(${s.toFixed(4)})`;
+        const d = Math.abs(primera + i * m.paso);
+        const y = (i % 2 ? 1 : -1) * altura(d);
+        c.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0) scale(${(tamano(d) / m.dibujo).toFixed(4)})`;
       });
-    };
-    const andar = (ahora: number) => {
-      const meta = deseada();
-      const pasaron = Math.min(50, Math.max(0, ahora - antes) || 16);
-      antes = ahora;
-      actual = actual === null || Math.abs(meta - actual) > 5 ? meta : actual + (meta - actual) * (1 - Math.exp(-pasaron / 70));
-      if (Math.abs(meta - actual) < 0.002) actual = meta;
-      pintar(actual);
-      cuadro = actual === meta ? 0 : requestAnimationFrame(andar);
     };
     const pedir = () => {
       if (cuadro || !conRecorrido.matches) return;
       const r = pista.getBoundingClientRect();
       if (r.top > 1.2 * window.innerHeight || r.bottom < -0.2 * window.innerHeight) return;
-      antes = performance.now();
-      cuadro = requestAnimationFrame(andar);
+      cuadro = requestAnimationFrame(pintar);
     };
     const medir = () => {
       if (!conRecorrido.matches) {
@@ -173,32 +169,78 @@ export default function Pasada() {
         [fila, ...cuerpos].forEach((el) => el.style.removeProperty("transform"));
         return;
       }
+      const estilo = getComputedStyle(fila);
       const alto = escena.clientHeight;
       const medio = centro.offsetHeight / 2;
-      const hueco = window.innerWidth <= 860 ? 28 : 34;
-      m.ancho = escena.clientWidth;
-      m.lado = cuerpos[0].offsetWidth;
-      m.paso = m.lado + (parseFloat(getComputedStyle(fila).columnGap) || 0);
-      m.largo = pista.offsetHeight - alto;
-      m.borde = Math.min(2, m.ancho / m.paso / 4);
-      m.carril = medio + hueco;
-      // Crece lo que entra entre la frase y el borde de la pantalla (arriba está el encabezado). `offsetTop` es el centro de la frase.
+      // `offsetTop` es el centro de la frase. El lugar que hay a cada lado: arriba está el encabezado.
       const eje = centro.offsetTop;
-      m.crece = Math.max(0.78, Math.min(CRECE, (eje - m.carril - 76) / m.lado, (alto - eje - m.carril - 16) / m.lado));
-      m.alcance = Math.max(m.ancho * 0.42, m.lado * 1.7);
-      m.llano = centro.offsetWidth / 2 + m.lado * 0.45;
-      m.radio = m.llano + m.lado * 2;
-      actual = deseada();
-      pintar(actual);
+      const lugar = Math.min(eje - 76, alto - eje - 16);
+      // El renglón más largo de las dos frases, no la caja: la tarjeta puede pasar por al lado del texto.
+      const texto = Math.max(
+        ...titulos.map((h) => {
+          const r = document.createRange();
+          r.selectNodeContents(h);
+          return r.getBoundingClientRect().width / 2;
+        })
+      );
+      m.ancho = escena.clientWidth;
+      m.lado = cuerpos[0].parentElement!.offsetWidth;
+      m.dibujo = cuerpos[0].offsetWidth / m.lado;
+      m.paso = m.lado + (parseFloat(estilo.columnGap) || 0);
+      m.ritmo = parseFloat(estilo.getPropertyValue("--ritmo")) || 1.5;
+      m.carril = medio + AIRE;
+      m.crece = Math.max(0.78, Math.min(CRECE, (lugar - m.carril) / m.lado));
+      // Con tope: en un monitor muy ancho, si empiezan a crecer desde más lejos se rozan antes de separarse.
+      m.cerca = Math.min(m.ancho * 0.42, 800);
+      const alCentro = (m.lado * m.crece) / 2;
+      m.cresta = Math.max(m.carril + alCentro, Math.min(alto * 0.34, 340, lugar - alCentro));
+      const pisa = () => {
+        for (let d = 0; ; d += 6) {
+          const mitad = (m.lado * tamano(d)) / 2;
+          if (d - mitad > texto + AIRE_PUNTAS) return false;
+          if (altura(d) - mitad < medio + AIRE_PUNTAS) return true;
+        }
+      };
+      m.enCarriles = false;
+      let ancha = 0;
+      do {
+        m.alcance = m.ancho * (0.42 + 0.16 * ancha);
+        m.punta = 1 + 3 * ancha;
+        ancha += 0.02;
+      } while (pisa() && ancha <= 1);
+      if (pisa()) {
+        m.enCarriles = true;
+        m.cerca = m.ancho * 0.67;
+      }
+      // Al final el botón sube y queda debajo de la pastilla. `--cola` es cuánto más hay que bajar para que no se cruce con la última tarjeta.
+      pista.style.setProperty("--medio", `${medio}px`);
+      const tope = medio + BAJO_LA_PASTILLA;
+      const medioBoton = (boton?.offsetWidth ?? 0) / 2 + AIRE_PUNTAS;
+      const seCruzan = (cola: number) => {
+        for (let falta = 0; falta <= alto - eje - tope; falta += 8) {
+          // Termina apenas afuera de la pantalla (el mismo cálculo que el alto de la sección en `globals.css`).
+          const x = (falta - cola) * m.ritmo - (m.ancho + m.lado) / 2 - 16;
+          const mitad = (m.lado * tamano(Math.abs(x))) / 2;
+          if (Math.abs(x) < mitad + medioBoton && tope + falta < altura(Math.abs(x)) + mitad + AIRE_PUNTAS) return true;
+        }
+        return false;
+      };
+      let cola = 0;
+      while (cola < alto && seCruzan(cola)) cola += 8;
+      pista.style.setProperty("--cola", `${cola}px`);
+      pintar();
     };
 
     medir();
+    let vivo = true;
+    document.fonts?.ready.then(() => vivo && medir());
     window.addEventListener("scroll", pedir, { passive: true });
     conRecorrido.addEventListener("change", medir);
     const ro = new ResizeObserver(medir);
     ro.observe(escena);
     ro.observe(centro);
     return () => {
+      vivo = false;
       cancelAnimationFrame(cuadro);
       window.removeEventListener("scroll", pedir);
       conRecorrido.removeEventListener("change", medir);

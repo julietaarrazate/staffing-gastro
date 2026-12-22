@@ -9667,7 +9667,17 @@ html:has([data-palette="pase"]) body {
 .pase-pasada {
   --lado: 150px;
   position: relative;
-  padding: 4rem 1rem 1.5rem;
+  padding: 4rem 1rem;
+}
+@media (min-width: 640px) {
+  .pase-pasada {
+    padding-bottom: 6rem;
+  }
+}
+.pase-pasada-boton {
+  display: flex;
+  justify-content: center;
+  margin-top: 2rem;
 }
 .pase-pasada-fijo {
   display: flex;
@@ -9712,10 +9722,10 @@ html:has([data-palette="pase"]) body {
   flex: 0 0 auto;
   width: var(--lado);
   height: var(--lado);
-  container-type: inline-size;
 }
 .pase-cuerpo {
   position: relative;
+  container-type: inline-size;
   width: 100%;
   height: 100%;
   perspective: 900px;
@@ -9890,19 +9900,26 @@ html:has([data-palette="pase"]) body {
   font-size: 7.4cqw;
   font-weight: 700;
 }
-/* El recorrido: la escena queda fija lo que tarda en pasar la fila (la misma condición que `Pasada`). */
+/* El recorrido (la misma condición que `Pasada`): la escena queda fija lo que
+   tardan en pasar las diez tarjetas. Por cada píxel que se baja la fila avanza
+   `--ritmo`; de ahí sale el alto: los nueve pasos entre tarjetas, el ancho de
+   la pantalla que cruzan, media tarjeta y un aire para que la última salga del
+   todo. `--cola` y `--medio` los mide `Pasada`: cuánto más hay que bajar para
+   que el botón no se cruce con la última tarjeta, y la mitad del alto de la
+   frase. */
 @media (prefers-reduced-motion: no-preference) and (min-height: 520px) {
   .pase-pasada[data-listo] {
-    --lado: min(190px, 24vh);
-    height: 240vh;
+    --lado: min(180px, 20vh);
+    --ritmo: 1.5;
+    --alto: 100vh;
+    height: calc(var(--alto) + (9 * (var(--lado) + 0.875rem) + 86vw + var(--lado) / 2 + 1rem) / var(--ritmo) + var(--cola, 0px));
     padding: 0;
     overflow: clip;
   }
   .pase-pasada[data-listo] .pase-pasada-fijo {
     position: sticky;
     top: 0;
-    height: 100vh;
-    height: 100svh;
+    height: var(--alto);
     overflow: hidden;
   }
   .pase-pasada[data-listo] .pase-pasada-centro {
@@ -9923,15 +9940,35 @@ html:has([data-palette="pase"]) body {
     transform: translate3d(100vw, 0, 0);
     will-change: transform;
   }
+  /* Dibujada al tamaño más grande que toma y achicada con `scale`: así no se ve borrosa al crecer. */
+  .pase-pasada[data-listo] .pase-cuerpo {
+    width: 142%;
+    height: 142%;
+    margin: -21%;
+    will-change: transform;
+  }
+  .pase-pasada[data-listo] .pase-pasada-boton {
+    position: absolute;
+    z-index: 3;
+    top: calc(100% - var(--alto) / 2 + 1.25rem + var(--medio, 5.5rem) + 1.75rem);
+    left: 50%;
+    margin: 0;
+    translate: -50% 0;
+  }
+  @supports (height: 100svh) {
+    .pase-pasada[data-listo] {
+      --alto: 100svh;
+    }
+  }
   @media (max-width: 860px) {
     .pase-pasada[data-listo] {
-      --lado: min(165px, 22vh);
+      --lado: min(165px, 20vh);
     }
   }
   @media (max-width: 520px) {
     .pase-pasada[data-listo] {
-      --lado: min(150px, 20vh);
-      height: 210vh;
+      --lado: min(144px, 20vh);
+      --ritmo: 1.65;
     }
   }
 }

@@ -119,8 +119,9 @@ export default function DosLados() {
             </div>
           </div>
         </div>
+        {/* Sube con el scroll y se acomoda debajo de la pastilla cuando ya pasaron todas las tarjetas. */}
+        <div className="pase-pasada-boton">{listo && (trabajo ? <QuieroTrabajar cta="trabajar" tono="oscuro" /> : <NecesitoPersonal cta="como" />)}</div>
       </div>
-      <div className="relative flex justify-center px-4 pb-16 pt-2 sm:pb-24">{listo && (trabajo ? <QuieroTrabajar cta="trabajar" tono="oscuro" /> : <NecesitoPersonal cta="como" />)}</div>
     </div>
   );
 }
