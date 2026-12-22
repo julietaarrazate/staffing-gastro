@@ -68,7 +68,7 @@ export const TURNOS = [
   { puesto: "Runner", local: "Cantina Don Ernesto", cuando: "Viernes, de 20 a 1 h", pago: "$55.000", metros: 500, ve: "tres-platos" },
   { puesto: "Parrillero/a", local: "Cantina Don Ernesto", cuando: "Domingo, de 11 a 17 h", pago: "$80.000", metros: 500, ve: "parrilla" },
   { puesto: "Recepcionista", local: "Bodegón El Remanso", cuando: "Hoy, de 20 a 1 h", pago: "$56.000", metros: 300, ve: "mapa" },
-  { puesto: "Mozo/a", local: "Bar La Vasca", cuando: "Sábado, de 20 a 2 h", pago: "$68.000", metros: 400, ve: "salon" },
+  { puesto: "Mozo/a", local: "Bar La Vasca", cuando: "Sábado, de 20 a 2 h", pago: "$68.000", metros: 400, ve: "mozo-platos" },
   { puesto: "Ayudante de barra", local: "Bar La Vasca", cuando: "Sábado, de 22 a 4 h", pago: "$60.000", metros: 400, ve: "negro" },
   { puesto: "Pizzero/a", local: "Cantina Don Ernesto", cuando: "Jueves, de 19 a 24 h", pago: "$72.000", metros: 500, ve: "pizza" },
   { puesto: "Ayudante de cocina", local: "Bodegón El Remanso", cuando: "Martes, de 18 a 24 h", pago: "$58.000", metros: 300, ve: "blanco" },
@@ -80,7 +80,7 @@ export const PERFILES = [
   { nombre: "Lucía M.", puesto: "Moza", ella: true, metros: 400, nota: "4,9", turnos: 23, foto: "pase/cara-lucia" },
   { nombre: "Diego R.", puesto: "Mozo", ella: false, metros: 500, nota: "4,7", turnos: 12, foto: "pase/cara-diego" },
   { nombre: "Abril A.", puesto: "Bartender", ella: true, metros: 300, nota: null, turnos: 0, foto: "pase/cara-abril" },
-  { nombre: "Julián S.", puesto: "Mozo", ella: false, metros: 500, nota: "4,8", turnos: 9, foto: "pase/retrato-julian" },
+  { nombre: "Julián S.", puesto: "Mozo", ella: false, metros: 500, nota: "4,8", turnos: 9, foto: "pase/cara-julian" },
 ];
 
 /** En cuadras, que es como se mide en Buenos Aires (una cuadra, unos 100 m). */

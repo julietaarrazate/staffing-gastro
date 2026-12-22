@@ -36,8 +36,9 @@ junto con el puesto del título.
 - **Las tarjetas y el cierre, con las mismas fotos.** Julieta: el champán y las comandas rojizas no
   iban con la estética nueva. Salen todas las fotos viejas de objetos y entran recortes de las del
   inicio: manos, vasos, la bacha, la barra. Diego y Abril son el mozo y la bartender del inicio.
-  Después llegaron cinco generadas para esto: comandas, brindis, parrilla, pizza y Lucía con sus
-  platos (los platos van en Runner).
+  Después llegaron seis generadas para esto: comandas, brindis, parrilla, pizza, Lucía con sus
+  platos (los platos van en Runner) y Julián con los suyos (van en el segundo Mozo/a). No queda
+  ninguna foto anterior en las tarjetas ni en el cierre.
 - **La moza con su foto.** «Encontrá tu moza» salía con un varón; ahora sale Lucía. A la vertical se le
   sumó aire arriba (el techo oscuro, espejado) para que en los celulares bajos la cara entre entre
   el título y la bajada.
@@ -55,5 +56,4 @@ Técnico: `PEDIDOS` en `frontend/components/landing/pase/datos.ts`, `useCambioDe
 viejas guardadas en el navegador. Las fotos vienen en 1K, que es lo que da la herramienta: en
 monitores grandes se ven apenas blandas, y el grano lo disimula.
 
-**Queda abierto:** foto nueva de Julián (la genera Julieta). La moza ya tiene la suya (Lucía); runner
-y cajera salen con la de mozo y barista (`FOTO_DEL_PUESTO`). Falta mirarlo en un iPhone.
+**Queda abierto:** runner y cajera salen con la de mozo y barista (`FOTO_DEL_PUESTO`). Falta mirarlo en un iPhone.
