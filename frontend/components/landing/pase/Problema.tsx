@@ -1,80 +1,55 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
+import { useEnVista } from "./useEnVista";
 
-/** El problema, contado como una escena: dos oraciones del lado del local y una que da vuelta hacia quien trabaja. */
-const ESCENA = [
-  "Son las seis de la tarde y se cayó el mozo de la noche.",
-  "Llamás a los de siempre, escribís en tres grupos y nadie contesta.",
-  "A cuatro cuadras hay alguien libre que no se enteró.",
-];
+const PREGUNTA = "¿Y ahora a quién llamás?";
 
 /**
- * El problema antes de la solución (2026-12-21, pedido de Abril; la idea es
- * de quien hizo Anti Web Slop: «antes de contar la solución, contar el
- * dolor»). Va entre el inicio y los dos lados, sobre el mismo negro: un
- * párrafo grande, sin tarjetas ni íconos, que se enciende palabra por palabra
- * mientras se baja. Lo que sigue, las tarjetas de `DosLados`, es la respuesta.
+ * El problema antes de la solución: el mensaje que le llega al local un
+ * viernes a la noche y la pregunta que queda abierta. La contesta lo que
+ * sigue: en el celular la comanda y después, en todos, las tarjetas de
+ * `DosLados`. (Julieta, 2026-12-22; antes era un párrafo de tres oraciones.)
  *
- * Nada queda fijo: el encendido sale de dónde está el párrafo en la pantalla.
- * Las palabras sin encender se leen igual (blanco al 50 % sobre el negro,
- * 5,3:1). Sin JavaScript y con «reducir movimiento» está todo encendido.
+ * Al llegar a la pantalla se arma como un chat: Martín escribe, entra el
+ * mensaje y la pregunta aparece en tiza palabra por palabra. Ocupa la
+ * pantalla entera, así no asoma cortado lo de arriba ni lo de abajo. Corre una vez y
+ * nada queda fijo. Si al cargar ya se ve una parte, sin JavaScript o con
+ * «reducir movimiento», está todo desde el principio.
  */
 export default function Problema() {
-  const ref = useRef<HTMLParagraphElement>(null);
+  const { ref, enVista } = useEnVista<HTMLDivElement>(0, "0px 0px -40% 0px");
+  const [espera, setEspera] = useState(false);
 
   useEffect(() => {
-    const parrafo = ref.current;
-    if (!parrafo) return;
-    const quieto = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const palabras = Array.from(parrafo.querySelectorAll<HTMLElement>("[data-palabra]"));
-    let cuadro = 0;
-    let encendidas = -1;
-
-    const pintar = () => {
-      cuadro = 0;
-      const r = parrafo.getBoundingClientRect();
-      const vh = window.innerHeight;
-      // Empieza cuando el párrafo asoma por abajo y termina con el párrafo entero todavía arriba de la mitad de la pantalla.
-      const avance = quieto.matches ? 1 : Math.min(1, Math.max(0, (0.8 * vh - r.top) / (0.25 * vh + r.height)));
-      const cuantas = Math.round(avance * palabras.length);
-      if (cuantas === encendidas) return;
-      encendidas = cuantas;
-      palabras.forEach((p, i) => p.toggleAttribute("data-encendida", i < cuantas));
-    };
-    const pedir = () => {
-      if (!cuadro) cuadro = requestAnimationFrame(pintar);
-    };
-
-    parrafo.setAttribute("data-listo", "");
-    pintar();
-    window.addEventListener("scroll", pedir, { passive: true });
-    window.addEventListener("resize", pedir);
-    quieto.addEventListener("change", pedir);
-    return () => {
-      cancelAnimationFrame(cuadro);
-      window.removeEventListener("scroll", pedir);
-      window.removeEventListener("resize", pedir);
-      quieto.removeEventListener("change", pedir);
-    };
-  }, []);
+    const chat = ref.current;
+    if (chat && "IntersectionObserver" in window && chat.getBoundingClientRect().top >= window.innerHeight) setEspera(true);
+  }, [ref]);
 
   return (
-    <section id="problema" aria-labelledby="problema-titulo" data-nav="oscuro" className="relative z-10 w-full bg-pase-fondo px-4 py-24 text-center text-white sm:px-6 sm:py-36 lg:px-10">
-      <h2 id="problema-titulo" className="sr-only">
-        Cuando se cae alguien
-      </h2>
-      <p ref={ref} className="pase-problema mx-auto max-w-4xl">
-        {ESCENA.map((oracion, n) => (
-          <span key={n} className={n === ESCENA.length - 1 ? "pase-problema-vuelta" : undefined}>
-            {oracion.split(" ").map((palabra, i) => (
-              <span key={i}>
-                <span data-palabra>{palabra}</span>{" "}
-              </span>
-            ))}
+    <section id="problema" aria-labelledby="problema-titulo" data-nav="oscuro" className="pase-chat-pantalla relative z-10 flex min-h-[100svh] w-full flex-col justify-center bg-pase-fondo px-4 py-24 text-center text-white sm:px-6 lg:px-10">
+      <div ref={ref} data-chat={espera ? (enVista ? "corre" : "espera") : undefined} className="pase-chat">
+        <p className="pase-chat-hora">Viernes, 20:46</p>
+        <div className="pase-chat-mensaje">
+          <p className="pase-chat-globo">
+            <b>Martín, mozo</b> Perdón, hoy no llego
+          </p>
+          <span aria-hidden="true" className="pase-chat-puntos">
+            <i />
+            <i />
+            <i />
           </span>
-        ))}
-      </p>
+        </div>
+        <h2 id="problema-titulo" aria-label={PREGUNTA} className="pase-tiza pase-chat-pregunta">
+          {PREGUNTA.split(" ").map((palabra, i) => (
+            <span key={i}>
+              <span data-palabra style={{ "--i": i } as CSSProperties}>
+                {palabra}
+              </span>{" "}
+            </span>
+          ))}
+        </h2>
+      </div>
     </section>
   );
 }

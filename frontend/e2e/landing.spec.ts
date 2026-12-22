@@ -218,15 +218,15 @@ test("en el celular la comanda va aparte, con su título, y se imprime al llegar
   await expect(aparte.locator(".pase-sello")).toHaveCSS("opacity", "1", { timeout: 15_000 });
 });
 
-test("el problema va antes de la solución: una escena que se enciende palabra por palabra al bajar, sin quedar fija", async ({ page }) => {
+test("el problema va antes de la solución: el mensaje se arma como un chat al llegar, una sola vez y sin quedar fijo", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await sinSesion(page);
   await page.goto("/");
   const problema = page.locator("#problema");
-  const parrafo = problema.locator(".pase-problema");
-  await expect(parrafo).toHaveText(
-    "Son las seis de la tarde y se cayó el mozo de la noche. Llamás a los de siempre, escribís en tres grupos y nadie contesta. A cuatro cuadras hay alguien libre que no se enteró."
-  );
+  const chat = problema.locator(".pase-chat");
+  await expect(problema.getByRole("heading", { level: 2 })).toHaveText("¿Y ahora a quién llamás?");
+  await expect(problema.locator(".pase-chat-hora")).toHaveText("Viernes, 20:46");
+  await expect(problema.locator(".pase-chat-globo")).toHaveText("Martín, mozo Perdón, hoy no llego");
   // Entre el inicio y los dos lados.
   const orden = await page.evaluate(() => {
     const y = (s: string) => document.querySelector(s)!.getBoundingClientRect().top + window.scrollY;
@@ -234,27 +234,89 @@ test("el problema va antes de la solución: una escena que se enciende palabra p
   });
   expect(orden[0]).toBeLessThan(orden[1]);
   expect(orden[1]).toBeLessThan(orden[2]);
-  // Arriba de todo, nada encendido; sin encender se lee igual (blanco al 50 %).
-  await expect(parrafo).toHaveAttribute("data-listo", "");
-  const palabras = parrafo.locator("[data-palabra]");
-  await expect(parrafo.locator("[data-encendida]")).toHaveCount(0);
-  await expect(palabras.first()).toHaveCSS("color", "rgba(255, 255, 255, 0.5)");
-  // A mitad de camino, una parte sí y otra no.
-  await page.evaluate(() => {
-    const r = document.querySelector(".pase-problema")!.getBoundingClientRect();
-    window.scrollTo(0, r.top + window.scrollY + r.height / 2 - window.innerHeight * 0.6);
-  });
-  await expect.poll(() => parrafo.locator("[data-encendida]").count()).toBeGreaterThan(3);
-  expect(await parrafo.locator("[data-encendida]").count()).toBeLessThan(await palabras.count());
-  // Con el párrafo arriba de la mitad de la pantalla, todo encendido.
-  await page.evaluate(() => {
-    const r = document.querySelector(".pase-problema")!.getBoundingClientRect();
-    window.scrollTo(0, r.bottom + window.scrollY - window.innerHeight * 0.4);
-  });
-  await expect(parrafo.locator("[data-encendida]")).toHaveCount(await palabras.count());
-  await expect(palabras.last()).toHaveCSS("color", "rgb(255, 255, 255)");
+  // Antes de llegar espera, con el lugar ya tomado: al armarse nada se corre.
+  const globo = problema.locator(".pase-chat-globo");
+  const ultima = problema.locator("[data-palabra]").last();
+  await expect(chat).toHaveAttribute("data-chat", "espera");
+  await expect(globo).toHaveCSS("opacity", "0");
+  await expect(ultima).toHaveCSS("opacity", "0");
+  const alto = await problema.evaluate((el) => (el as HTMLElement).offsetHeight);
+  // Al llegar entran el mensaje y, al final, la última palabra de la pregunta.
+  await chat.scrollIntoViewIfNeeded();
+  await expect(chat).toHaveAttribute("data-chat", "corre");
+  await expect(ultima).toHaveCSS("opacity", "0");
+  await expect(globo).toHaveCSS("opacity", "1");
+  await expect(ultima).toHaveCSS("opacity", "1");
+  await expect(problema.locator(".pase-chat-puntos")).toHaveCSS("opacity", "0");
+  expect(await problema.evaluate((el) => (el as HTMLElement).offsetHeight)).toBe(alto);
+  // Si se va y vuelve, queda armado.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await chat.scrollIntoViewIfNeeded();
+  await expect(chat).toHaveAttribute("data-chat", "corre");
+  await expect(ultima).toHaveCSS("opacity", "1");
   // No se fija al scroll.
   expect(await problema.evaluate((el) => [el, ...el.querySelectorAll("*")].filter((x) => getComputedStyle(x).position === "sticky").length)).toBe(0);
+});
+
+test("el chat del problema nunca queda escondido: con la letra muy grande arranca igual, y si al cargar ya se ve no se borra", async ({ page }) => {
+  await sinSesion(page);
+  const chat = page.locator(".pase-chat");
+  const ultima = chat.locator("[data-palabra]").last();
+  // Zoom al 400 % y letra al doble: el bloque es mucho más alto que la pantalla.
+  await page.setViewportSize({ width: 320, height: 256 });
+  await page.addInitScript(() => document.addEventListener("DOMContentLoaded", () => (document.documentElement.style.fontSize = "200%")));
+  await page.goto("/");
+  await expect(chat).toHaveAttribute("data-chat", "espera");
+  expect(await chat.evaluate((el) => (el as HTMLElement).offsetHeight / window.innerHeight)).toBeGreaterThan(2);
+  await page.evaluate(() => {
+    const r = document.querySelector(".pase-chat")!.getBoundingClientRect();
+    window.scrollTo(0, r.top + window.scrollY - window.innerHeight * 0.3);
+  });
+  await expect(chat).toHaveAttribute("data-chat", "corre");
+  await expect(ultima).toHaveCSS("opacity", "1");
+
+  // Cargar con una parte ya a la vista: queda como la mandó el servidor, sin esperar ni volver a armarse.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#problema");
+  await page.reload();
+  await expect(page.locator(".pase-pasada")).toHaveAttribute("data-listo", "");
+  await expect(chat).not.toHaveAttribute("data-chat");
+  await expect(ultima).toHaveCSS("opacity", "1");
+});
+
+test("una idea por pantalla: el problema, la comanda del celular y el cierre la ocupan entera, sin nada cortado", async ({ page }) => {
+  await sinSesion(page);
+  // Sin animaciones, para medir el lugar final y no una pieza a mitad de su entrada.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const [width, height] of [[1920, 1080], [1280, 720], [768, 1024], [390, 844], [320, 640], [844, 390], [667, 375]]) {
+    const medida = `${width} x ${height}`;
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    const secciones = ["#problema", "#cierre", ...(width < 640 ? ['section[aria-labelledby="pedilo-titulo"]'] : [])];
+    for (const selector of secciones) {
+      const m = await page.locator(selector).evaluate((el) => {
+        const caja = el.getBoundingClientRect();
+        const piezas = [...el.querySelectorAll("h2, p, a, [data-palabra]")].map((x) => x.getBoundingClientRect()).filter((r) => r.width > 0);
+        const arriba = Math.min(...piezas.map((r) => r.top)) - caja.top;
+        const abajo = caja.bottom - Math.max(...piezas.map((r) => r.bottom));
+        return { alto: caja.height / window.innerHeight, arriba, abajo, costado: Math.min(...piezas.map((r) => Math.min(r.left, window.innerWidth - r.right))) };
+      });
+      expect(m.alto, `${selector} en ${medida}: ocupa la pantalla`).toBeGreaterThanOrEqual(0.999);
+      expect(m.alto, `${selector} en ${medida}: no se pasa de la pantalla`).toBeLessThanOrEqual(1.001);
+      expect(m.arriba, `${selector} en ${medida}: no queda bajo el encabezado`).toBeGreaterThanOrEqual(64);
+      expect(m.abajo, `${selector} en ${medida}: aire abajo`).toBeGreaterThanOrEqual(24);
+      // Acostado, el encabezado se lleva buena parte del alto y el chat baja un poco para esquivarlo.
+      if (height > 500 && selector !== 'section[aria-labelledby="pedilo-titulo"]') expect(Math.abs(m.arriba - m.abajo), `${selector} en ${medida}: centrado`).toBeLessThanOrEqual(4);
+      expect(m.costado, `${selector} en ${medida}: margen a los costados`).toBeGreaterThanOrEqual(15);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), medida).toBeLessThanOrEqual(0);
+  }
+
+  // Con la letra del teléfono al doble, el chat tampoco se corta a los costados.
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+  const derecha = await page.locator("#problema").evaluate((el) => Math.max(...[...el.querySelectorAll(".pase-chat-globo, [data-palabra]")].map((x) => x.getBoundingClientRect().right)));
+  expect(derecha, "letra al doble en 320 px").toBeLessThanOrEqual(320 - 15);
 });
 
 test("los dos lados: la fila de tarjetas pasa con el scroll y se abre alrededor de la frase, sin pisarla", async ({ page }) => {
@@ -740,8 +802,9 @@ test.describe("con reducir movimiento", () => {
     await aparte.locator(".pase-comandera").scrollIntoViewIfNeeded();
     await expect(aparte.locator(".pase-sello")).toHaveCSS("opacity", "1");
     await expect(aparte.locator(".pase-comanda-tope")).toHaveText("Comanda · Tu bar");
-    // El problema, encendido entero de entrada.
-    await expect(page.locator(".pase-problema [data-palabra]").first()).toHaveCSS("color", "rgb(255, 255, 255)");
+    // El problema, armado entero de entrada.
+    await expect(page.locator(".pase-chat-globo")).toHaveCSS("opacity", "1");
+    await expect(page.locator(".pase-chat [data-palabra]").last()).toHaveCSS("opacity", "1");
     // Los dos lados: la frase y, debajo, las tarjetas quietas en grilla. Nada pasa ni queda fijo.
     const lados = page.locator("[data-pase-lados]");
     await lados.locator("[data-pase-pastilla]").scrollIntoViewIfNeeded();
@@ -808,9 +871,10 @@ test.describe("sin JavaScript", () => {
     await expect(page.locator("#como")).toBeVisible();
     await expect(page.locator("#trabajar")).toBeVisible();
     await expect(page.locator("[data-pase-pastilla]")).toBeHidden();
-    // El problema se lee entero, encendido.
-    await expect(page.locator(".pase-problema")).toContainText("A cuatro cuadras hay alguien libre que no se enteró.");
-    await expect(page.locator(".pase-problema [data-palabra]").first()).toHaveCSS("color", "rgb(255, 255, 255)");
+    // El problema se lee entero, sin esperar.
+    await expect(page.locator(".pase-chat-globo")).toContainText("Perdón, hoy no llego");
+    await expect(page.locator(".pase-chat-globo")).toHaveCSS("opacity", "1");
+    await expect(page.locator(".pase-chat [data-palabra]").last()).toHaveCSS("opacity", "1");
     // Sin tarjetas, los ejemplos se leen como lista.
     await expect(page.locator("#trabajar li")).toHaveCount(10);
     await expect(page.locator("#trabajar li").first()).toBeVisible();

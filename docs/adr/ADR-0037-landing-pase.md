@@ -99,3 +99,6 @@ precargarían igual.
   el scroll. Las tarjetas van derechas, más llenas y a distancia fija de la
   frase. Detalle en
   `docs/historial/2026-12-22-tarjetas-derechas-y-lado-blanco.md`.
+  El mismo día, el problema deja de ser un párrafo: es un mensaje que llega
+  como en un chat y una pregunta en tiza
+  (`docs/historial/2026-12-22-el-problema-como-un-chat.md`).
