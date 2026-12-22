@@ -233,7 +233,7 @@ for (const [w, h] of [[320, 568], [360, 640], [390, 664], [430, 932], [768, 1024
     const titulo = (await page.locator("#inicio h1").boundingBox())!;
     const comanda = await page.locator("#inicio figure").boundingBox();
     const caras = await carasDelFondo(page);
-    expect(caras).toHaveLength(5);
+    expect(caras).toHaveLength(6);
     for (const c of caras) {
       expect(c.izquierda, c.foto).toBeLessThanOrEqual(0.5);
       expect(c.derecha, c.foto).toBeGreaterThanOrEqual(w - 0.5);
@@ -1060,10 +1060,10 @@ test("landing «Pase»: negra, con el título en tiza, el isotipo arriba y en el
   // El fondo del inicio: una foto por oficio, decorativas; se ve una sola, la del puesto del título. La del riel ya no está.
   await expect(page.locator('[data-landing] img[src^="/landing/pase/riel-"]')).toHaveCount(0);
   const fondo = page.locator("[data-landing] [data-pase-fondo]");
-  await expect(fondo.locator("img")).toHaveCount(5);
+  await expect(fondo.locator("img")).toHaveCount(6);
   // En el celular van las verticales.
   expect(await fondo.locator("img").evaluateAll((fotos) => fotos.map((f) => new URL((f as HTMLImageElement).currentSrc).pathname))).toEqual(
-    ["mozo", "bartender", "bachero", "barista", "cocinero"].map((o) => `/landing/pase/oficios/${o}-alta.webp`)
+    ["mozo", "bartender", "bachero", "barista", "cocinero", "moza"].map((o) => `/landing/pase/oficios/${o}-alta.webp`)
   );
   expect(await fondo.locator("img").evaluateAll((fotos) => fotos.every((f) => f.getAttribute("alt") === ""))).toBe(true);
   await expect(fondo).toHaveAttribute("data-oficio", "mozo");
