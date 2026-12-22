@@ -1,4 +1,4 @@
-# Ingresar y Crear cuenta: la foto nueva de las comandas (#PR)
+# Ingresar y Crear cuenta: la foto nueva de las comandas (#941)
 
 **Pedido:** Julieta (2026-12-22). La foto vieja de las comandas, de tono
 rojizo, no va con las fotos nuevas de la landing.
