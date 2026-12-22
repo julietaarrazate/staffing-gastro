@@ -338,7 +338,7 @@ for (const [width, height] of [[1280, 800], [768, 1024], [390, 844]]) {
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
         // La frase, medida por su texto y no por su caja, y la pastilla.
         const texto = document.createRange();
-        texto.selectNodeContents(document.querySelector("#como h2")!);
+        texto.selectNodeContents(document.querySelector(".pase-pasada-frase:not([inert]) h2")!);
         const frase = texto.getBoundingClientRect();
         const pastilla = document.querySelector("[data-pase-pastilla]")!.getBoundingClientRect();
         const boton = document.querySelector(".pase-pasada-boton a")!.getBoundingClientRect();
@@ -351,6 +351,10 @@ for (const [width, height] of [[1280, 800], [768, 1024], [390, 844]]) {
           enPantalla: frase.top > 0 && pastilla.bottom < window.innerHeight,
           izquierda: Math.min(...cajas.map((r) => r.left)),
           tarjetas: cajas.length,
+          alCentro: [...document.querySelectorAll(".pase-cuerpo")].flatMap((el, i) => {
+            const r = el.getBoundingClientRect();
+            return r.left < medio && r.right > medio ? [i] : [];
+          }),
           arriba: cajas.filter((r) => r.bottom <= frase.top).length,
           abajo: cajas.filter((r) => r.top >= pastilla.bottom).length,
           pisan: cajas.filter((r) => pisa(r, frase) || pisa(r, pastilla) || pisa(r, boton)).length,
@@ -369,12 +373,19 @@ for (const [width, height] of [[1280, 800], [768, 1024], [390, 844]]) {
     const fija = await en(0);
     expect(fija.tarjetas).toBeGreaterThanOrEqual(1);
     expect(fija.izquierda).toBeGreaterThan(width / 2);
-    // En todo el recorrido la frase no se mueve, y ninguna tarjeta la pisa ni se choca con otra.
-    for (let parte = 0.05; parte < 1; parte += 0.05) {
-      const m = await en(parte);
-      expect(m.pisan, `a ${parte.toFixed(2)}`).toBe(0);
-      expect(m.seTocan, `a ${parte.toFixed(2)}`).toBe(0);
-      expect(Math.abs(m.frase - fija.frase)).toBeLessThanOrEqual(1);
+    // En todo el recorrido la frase no se mueve, ninguna tarjeta la pisa ni se choca con otra, y pasan las diez por el centro. De los dos lados.
+    for (const lado of ["Quiero trabajar", "Necesito personal"]) {
+      await lados.locator("[data-pase-pastilla]").getByRole("button", { name: lado }).click();
+      const quieta = (await en(0.02)).frase;
+      const pasaron = new Set<number>();
+      for (let i = 1; i < 40; i++) {
+        const m = await en(i / 40);
+        expect(m.pisan, `${lado}, a ${i / 40}`).toBe(0);
+        expect(m.seTocan, `${lado}, a ${i / 40}`).toBe(0);
+        expect(Math.abs(m.frase - quieta)).toBeLessThanOrEqual(1);
+        m.alCentro.forEach((n) => pasaron.add(n));
+      }
+      expect(pasaron.size, lado).toBe(10);
     }
     // A mitad de camino hay arriba y abajo, y la que pasa por el centro es más grande.
     const mitad = await en(0.45);
@@ -507,6 +518,42 @@ test("los dos lados, sin recorrido: con «reducir movimiento» o con el celular 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await comprobar();
+});
+
+test("los dos lados, con la letra del navegador muy grande: si el recorrido no entra queda quieto, y el botón se ve entero", async ({ page }) => {
+  await sinSesion(page);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
+  for (const [width, height] of [[320, 568], [390, 844], [1366, 625]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await expect(page.locator(".pase-pasada")).toHaveAttribute("data-recorrido", /si|no/);
+    const boton = page.locator(".pase-pasada-boton a");
+    await boton.focus();
+    await boton.scrollIntoViewIfNeeded();
+    // Entero y sin nada encima: ni recortado por la sección ni tapado por una tarjeta.
+    await expect(boton).toBeInViewport({ ratio: 1 });
+    await boton.click({ trial: true });
+  }
+});
+
+test("/#preguntas cae en las preguntas, y recargar más abajo deja la página donde estaba", async ({ page }) => {
+  // La sección de las tarjetas toma su lugar desde el HTML: si creciera al cargar, correría todo lo de abajo.
+  await sinSesion(page);
+  for (const [width, height] of [[1280, 800], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await page.goto("/#preguntas");
+    await page.reload();
+    await expect(page.locator(".pase-pasada")).toHaveAttribute("data-recorrido", "si");
+    const arriba = () => page.evaluate(() => Math.round(document.querySelector("#preguntas")!.getBoundingClientRect().top));
+    await expect.poll(async () => Math.abs(await arriba())).toBeLessThanOrEqual(2);
+    await page.evaluate(() => window.scrollBy(0, 300));
+    const antes = await arriba();
+    await page.reload();
+    await expect(page.locator(".pase-pasada")).toHaveAttribute("data-recorrido", "si");
+    await expect.poll(async () => Math.abs((await arriba()) - antes)).toBeLessThanOrEqual(2);
+  }
 });
 
 test("/#trabajar abre el lado de quien trabaja", async ({ page }) => {

@@ -14,6 +14,10 @@ distinto, es más pulido, dura un poco más y las tarjetas entran después del t
 - La fila va pegada al scroll, a velocidad pareja. Antes tenía 0,3 s de inercia y frenaba al entrar y al salir.
 - En celular y tablet vertical siguen los dos carriles, arriba y abajo de la frase: no hay ancho para un arco.
 - Las tarjetas se dibujan al tamaño más grande que toman y se achican, así no se ven borrosas al crecer.
+- Si la frase, las tarjetas y el botón no entran (letra del navegador muy grande en una pantalla chica), la sección queda
+  quieta, en grilla, como con «reducir movimiento». Lo decide `Pasada` y lo dice `data-recorrido`.
+- `/#preguntas` y recargar más abajo de esta sección caen donde tienen que caer. Antes la sección crecía al terminar de
+  cargar y corría todo lo que sigue (1.844 px en 1280x800); ahora toma su lugar desde el HTML.
 
 Archivos: `frontend/components/landing/pase/{Pasada,DosLados}.tsx`, el bloque «Los dos lados» de
 `frontend/app/globals.css` y `frontend/e2e/landing.spec.ts`.
@@ -28,6 +32,8 @@ Archivos: `frontend/components/landing/pase/{Pasada,DosLados}.tsx`, el bloque «
   enteras sin alargar de más. Y la frase llega sola: allá las primeras tarjetas suben junto con ella.
 - El alto de la sección sale de una cuenta en `globals.css` (los pasos entre tarjetas y el ancho que cruzan), no de un
   número a ojo: en cualquier pantalla pasan todas a la misma velocidad.
+- Los dos últimos puntos los encontró la revisión independiente. El de la letra grande era nuevo de este cambio; el del
+  salto ya estaba y este cambio lo agrandaba.
 - Reemplaza dos decisiones de #936: que la sección no entrara ni se fuera vacía, y la distancia fija a la frase en compu.
 
 **Queda abierto:** verla en un iPhone de verdad.

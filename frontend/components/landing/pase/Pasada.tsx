@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { PEDIDO, PERFILES, TURNOS, distancia } from "./datos";
 import { Tilde } from "./iconos";
@@ -120,21 +120,22 @@ const DEL_LOCAL: ReactNode[] = [
  *
  * Las medidas se toman una vez (y al cambiar el tamaño) y en cada cuadro sólo
  * se escriben `transform`. La fila va pegada al scroll, sin inercia: avanza
- * `--ritmo` píxeles por cada uno que se baja. Con «reducir movimiento», o en
- * una pantalla muy baja (un celular acostado), no hay recorrido: las tarjetas
- * quedan quietas, en grilla, debajo de la frase (la misma condición está en `globals.css`).
+ * `--ritmo` píxeles por cada uno que se baja. No hay recorrido con «reducir
+ * movimiento», en una pantalla muy baja (un celular acostado) ni cuando la letra
+ * es tan grande que no entran la frase, las tarjetas y el botón: ahí las tarjetas
+ * quedan quietas, en grilla, debajo de la frase. Lo decide `medir` y lo dice
+ * `data-recorrido`, que es lo que mira `globals.css`.
  */
 export default function Pasada() {
   const ref = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const fila = ref.current;
     const pista = fila?.closest<HTMLElement>(".pase-pasada");
     const escena = pista?.querySelector<HTMLElement>(".pase-pasada-fijo");
     const centro = pista?.querySelector<HTMLElement>(".pase-pasada-centro");
     const boton = pista?.querySelector<HTMLElement>(".pase-pasada-boton");
-    if (!fila || !pista || !escena || !centro) return;
-    // La misma condición que fija la escena en `globals.css`.
+    if (!fila || !pista || !escena || !centro || !boton) return;
     const conRecorrido = window.matchMedia("(prefers-reduced-motion: no-preference) and (min-height: 520px)");
     const cuerpos = Array.from(fila.querySelectorAll<HTMLElement>(".pase-cuerpo"));
     const titulos = Array.from(centro.querySelectorAll("h2"));
@@ -157,18 +158,21 @@ export default function Pasada() {
       });
     };
     const pedir = () => {
-      if (cuadro || !conRecorrido.matches) return;
+      if (cuadro || pista.dataset.recorrido !== "si") return;
       const r = pista.getBoundingClientRect();
       if (r.top > 1.2 * window.innerHeight || r.bottom < -0.2 * window.innerHeight) return;
       cuadro = requestAnimationFrame(pintar);
     };
+    const quieta = () => {
+      cancelAnimationFrame(cuadro);
+      cuadro = 0;
+      pista.dataset.recorrido = "no";
+      [fila, ...cuerpos].forEach((el) => el.style.removeProperty("transform"));
+    };
     const medir = () => {
-      if (!conRecorrido.matches) {
-        cancelAnimationFrame(cuadro);
-        cuadro = 0;
-        [fila, ...cuerpos].forEach((el) => el.style.removeProperty("transform"));
-        return;
-      }
+      if (!conRecorrido.matches) return quieta();
+      // Se mide como queda con recorrido; si no entra, vuelve a estar quieta antes de que se llegue a ver.
+      pista.dataset.recorrido = "si";
       const estilo = getComputedStyle(fila);
       const alto = escena.clientHeight;
       const medio = centro.offsetHeight / 2;
@@ -189,7 +193,10 @@ export default function Pasada() {
       m.paso = m.lado + (parseFloat(estilo.columnGap) || 0);
       m.ritmo = parseFloat(estilo.getPropertyValue("--ritmo")) || 1.5;
       m.carril = medio + AIRE;
-      m.crece = Math.max(0.78, Math.min(CRECE, (lugar - m.carril) / m.lado));
+      m.crece = Math.min(CRECE, (lugar - m.carril) / m.lado);
+      if (m.crece < 0.78 || medio + BAJO_LA_PASTILLA + boton.offsetHeight + 16 > alto - eje) return quieta();
+      // Dónde se acomoda el botón al final.
+      pista.style.setProperty("--medio", `${medio}px`);
       // Con tope: en un monitor muy ancho, si empiezan a crecer desde más lejos se rozan antes de separarse.
       m.cerca = Math.min(m.ancho * 0.42, 800);
       const alCentro = (m.lado * m.crece) / 2;
@@ -212,22 +219,6 @@ export default function Pasada() {
         m.enCarriles = true;
         m.cerca = m.ancho * 0.67;
       }
-      // Al final el botón sube y queda debajo de la pastilla. `--cola` es cuánto más hay que bajar para que no se cruce con la última tarjeta.
-      pista.style.setProperty("--medio", `${medio}px`);
-      const tope = medio + BAJO_LA_PASTILLA;
-      const medioBoton = (boton?.offsetWidth ?? 0) / 2 + AIRE_PUNTAS;
-      const seCruzan = (cola: number) => {
-        for (let falta = 0; falta <= alto - eje - tope; falta += 8) {
-          // Termina apenas afuera de la pantalla (el mismo cálculo que el alto de la sección en `globals.css`).
-          const x = (falta - cola) * m.ritmo - (m.ancho + m.lado) / 2 - 16;
-          const mitad = (m.lado * tamano(Math.abs(x))) / 2;
-          if (Math.abs(x) < mitad + medioBoton && tope + falta < altura(Math.abs(x)) + mitad + AIRE_PUNTAS) return true;
-        }
-        return false;
-      };
-      let cola = 0;
-      while (cola < alto && seCruzan(cola)) cola += 8;
-      pista.style.setProperty("--cola", `${cola}px`);
       pintar();
     };
 
