@@ -607,6 +607,50 @@ for (const [width, height] of [[1280, 800], [768, 1024], [390, 844]]) {
   });
 }
 
+// Una notebook con la ventana baja (Julieta, 2026-12-22: medía 115 px): el borde vacío de la tarjeta pasa por detrás del encabezado o del borde de abajo; el contenido, nunca.
+test("los dos lados, en una compu de poca altura: la tarjeta del centro crece y su contenido se ve entero, a 1280x577", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 577 });
+  await sinSesion(page);
+  await page.goto("/");
+  const lados = page.locator("[data-pase-lados]");
+  await expect(lados.locator(".pase-pasada")).toHaveAttribute("data-listo", "");
+  await expect(lados.locator(".pase-pasada")).toHaveAttribute("data-recorrido", "si");
+  for (const [lado, caras] of [["Quiero trabajar", "trabajo"], ["Necesito personal", "local"]]) {
+    await lados.locator("[data-pase-pastilla]").getByRole("button", { name: lado }).click();
+    await expect(lados.locator(".pase-pasada-fila")).toHaveAttribute("data-caras", caras);
+    await page.waitForTimeout(950);
+    const m = await page.evaluate(async (cual) => {
+      const pista = document.querySelector<HTMLElement>(".pase-pasada")!;
+      const desde = pista.getBoundingClientRect().top + window.scrollY;
+      const largo = pista.offsetHeight - window.innerHeight;
+      const toca = (a: DOMRect, b: DOMRect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+      const peor = { centro: new Array<number>(14).fill(0), tocanLaPastilla: 0, seTocan: 0, arriba: Infinity, abajo: Infinity };
+      for (let i = 0; i <= 120; i++) {
+        window.scrollTo(0, desde + (largo * i) / 120);
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const encabezado = document.querySelector("header")!.getBoundingClientRect().bottom;
+        const pastilla = document.querySelector("[data-pase-pastilla]")!.getBoundingClientRect();
+        const cajas = [...document.querySelectorAll(".pase-cuerpo")].map((el, n) => ({ n, el, r: el.getBoundingClientRect() })).filter(({ r }) => r.right > 0 && r.left < window.innerWidth);
+        cajas.forEach(({ n, el, r }, k) => {
+          if (r.left < window.innerWidth / 2 && r.right > window.innerWidth / 2) peor.centro[n] = Math.max(peor.centro[n], r.width);
+          if (toca(r, pastilla)) peor.tocanLaPastilla++;
+          if (cajas.some((otra, j) => j > k && toca(r, otra.r))) peor.seTocan++;
+          const contenido = el.querySelector(`.pase-cara-${cual} .pase-mini`)!.getBoundingClientRect();
+          peor.arriba = Math.min(peor.arriba, contenido.top - encabezado);
+          peor.abajo = Math.min(peor.abajo, window.innerHeight - contenido.bottom);
+        });
+      }
+      return { ...peor, centro: Math.min(...peor.centro) };
+    }, caras);
+    // Las catorce, no sólo la más grande.
+    expect(m.centro, lado).toBeGreaterThanOrEqual(180);
+    expect(m.tocanLaPastilla, lado).toBe(0);
+    expect(m.seTocan, lado).toBe(0);
+    expect(m.arriba, `${lado}: el contenido, debajo del encabezado`).toBeGreaterThanOrEqual(0);
+    expect(m.abajo, `${lado}: el contenido, dentro de la pantalla`).toBeGreaterThanOrEqual(0);
+  }
+});
+
 for (const [ancho, alto] of [
   [1440, 900],
   [390, 844],
