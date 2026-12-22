@@ -9745,10 +9745,10 @@ html:has([data-palette="pase"]) body {
     background-color 0.5s ease;
 }
 .pase-cara-trabajo,
-[data-pase-lados="trabajo"] .pase-cara-local {
+[data-caras="trabajo"] .pase-cara-local {
   transform: rotateY(180deg);
 }
-[data-pase-lados="trabajo"] .pase-cara-trabajo {
+[data-caras="trabajo"] .pase-cara-trabajo {
   transform: rotateY(360deg);
 }
 /* El contenido, apaisado, ocupa casi todo el ancho de la bandeja. */
@@ -9967,7 +9967,6 @@ html:has([data-palette="pase"]) body {
   flex-wrap: nowrap;
   max-width: none;
   margin: calc(var(--lado) / -2) 0 0;
-  will-change: transform;
 }
 /* Dibujada al tamaño más grande que toma y achicada con `scale`: así no se ve borrosa al crecer. */
 .pase-pasada[data-recorrido="si"] .pase-cuerpo {
@@ -9975,6 +9974,17 @@ html:has([data-palette="pase"]) body {
   height: 142%;
   margin: -21%;
   will-change: transform;
+}
+/* Con recorrido no se dan vuelta a la vista: al tocar la pastilla terminan de irse, y el botón con ellas, y vuelven con la otra cara. */
+.pase-pasada[data-recorrido="si"] .pase-cara {
+  transition: background-color 0.5s ease;
+}
+.pase-pasada[data-recorrido="si"] :is(.pase-pasada-fila, .pase-pasada-boton) {
+  transition: opacity 0.16s ease;
+}
+.pase-pasada[data-cambia] :is(.pase-pasada-fila, .pase-pasada-boton) {
+  opacity: 0;
+  transition: opacity 0.32s ease-in;
 }
 /* Sube con el scroll y queda 28 px debajo de la pastilla; `--medio`, la mitad del alto de la frase, lo mide `Pasada`. */
 .pase-pasada[data-recorrido="si"] .pase-pasada-boton {

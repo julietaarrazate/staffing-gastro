@@ -1,7 +1,9 @@
 # Landing: primero la frase, después entran, pasan y se van todas las tarjetas (#938)
 
 **Pedido:** Julieta (2026-12-22), con un video de las dos webs. En antiwebslop.com el efecto de las tarjetas entra
-distinto, es más pulido, dura un poco más y las tarjetas entran después del texto. Dejarlo igual en Oído.
+distinto, es más pulido, dura un poco más y las tarjetas entran después del texto. Dejarlo igual en Oído. Después de
+verlo: que al cambiar de lado las tarjetas vuelvan a pasar enteras, porque subir para verlas es raro, y que para quien
+trabaja vayan de izquierda a derecha, como si volvieran.
 
 **Qué cambió:**
 
@@ -11,6 +13,9 @@ distinto, es más pulido, dura un poco más y las tarjetas entran después del t
 - Pasan todas. Al final quedan la frase y la pastilla, y el botón «Necesito personal» o «Quiero trabajar» sube y se
   acomoda debajo. Las preguntas recién asoman después: ya no quedan tarjetas, botón y preguntas cortados a la vez.
 - Dura un poco más: el tramo fijo pasa de 1,4 a 2,3 pantallas en 1440x900 y de 1,1 a 1,5 en 390x844.
+- Al tocar la pastilla, las tarjetas que se ven terminan de irse y vuelven por ese mismo borde con la otra cara, desde la
+  primera. Las del local van de derecha a izquierda; las de quien trabaja, de izquierda a derecha. La frase no se mueve
+  y se sigue bajando: pasan las diez. Antes se daban vuelta en el lugar y, si ya habían pasado, había que subir.
 - La fila va pegada al scroll, a velocidad pareja. Antes tenía 0,3 s de inercia y frenaba al entrar y al salir.
 - En celular y tablet vertical siguen los dos carriles, arriba y abajo de la frase: no hay ancho para un arco.
 - Las tarjetas se dibujan al tamaño más grande que toman y se achican, así no se ven borrosas al crecer.
@@ -32,9 +37,12 @@ Archivos: `frontend/components/landing/pase/{Pasada,DosLados}.tsx`, el bloque «
   enteras sin alargar de más. Y la frase llega sola: allá las primeras tarjetas suben junto con ella.
 - El alto de la sección sale de una cuenta en `globals.css` (los pasos entre tarjetas y el ancho que cruzan), no de un
   número a ojo: en cualquier pantalla pasan todas a la misma velocidad.
+- Para que haya recorrido por delante, al cambiar de lado el scroll vuelve al principio del tramo fijo. No se nota
+  porque ahí la frase está siempre en el mismo lugar de la pantalla; si ya se estaba yendo por arriba, vuelve de a poco.
 - Los dos últimos puntos los encontró la revisión independiente. El de la letra grande era nuevo de este cambio; el del
   salto ya estaba y este cambio lo agrandaba.
-- Reemplaza dos decisiones de #936: que la sección no entrara ni se fuera vacía, y la distancia fija a la frase en compu.
+- Reemplaza tres decisiones de #936: que la sección no entrara ni se fuera vacía, la distancia fija a la frase en compu, y
+  que al tocar la pastilla el scroll no se moviera. Sigue igual que el color lo cambia sólo la pastilla.
 
 **Queda abierto:**
 

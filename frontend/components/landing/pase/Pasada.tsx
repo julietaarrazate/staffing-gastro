@@ -1,10 +1,11 @@
 "use client";
 
 import Image from "next/image";
-import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { PEDIDO, PERFILES, TURNOS, distancia } from "./datos";
 import { Tilde } from "./iconos";
+import type { Lado } from "./DosLados";
 
 type Perfil = (typeof PERFILES)[number];
 type Turno = (typeof TURNOS)[number];
@@ -14,6 +15,9 @@ const CRECE = 1.42;
 /** El aire entre la frase y la tarjeta que le pasa justo por encima, y el mínimo con las que pasan por sus puntas. */
 const AIRE = 28;
 const AIRE_PUNTAS = 20;
+/** Al tocar la pastilla, lo que tardan en terminar de irse las que se ven (el mismo valor que en `globals.css`) y en volver las del otro lado. */
+const SALIDA = 320;
+const VUELTA = 900;
 /** Entre la pastilla y el botón, al final (el mismo valor que en `globals.css`). */
 const BAJO_LA_PASTILLA = 28;
 /** La ola: vale 1 en el centro y baja suave hasta 0 en `alcance`. Con más `punta`, la cresta es más ancha. */
@@ -113,10 +117,16 @@ const DEL_LOCAL: ReactNode[] = [
  * para un arco: las tarjetas van en dos carriles, arriba y abajo.
  *
  * Cada tarjeta tiene dos caras: de un lado, lo que ve el local (el pedido, la
- * comanda, quién se postula); del otro, un turno publicado. La pastilla de
- * `DosLados` las da vuelta en el lugar (`data-pase-lados`), sin mover el
- * scroll. Es decoración: el mismo contenido está escrito como lista en cada
- * lado, para el lector de pantalla y para quien entra sin JavaScript.
+ * comanda, quién se postula); del otro, un turno publicado. Las del local van
+ * de derecha a izquierda y las de quien trabaja, de izquierda a derecha, como
+ * se mueve la pastilla. Es decoración: el mismo contenido está escrito como
+ * lista en cada lado, para el lector de pantalla y para quien entra sin JavaScript.
+ *
+ * Al tocar la pastilla (`vuelta` cambia) las que se ven terminan de irse y
+ * vuelven por ese mismo borde con la otra cara, desde la primera y con todo el
+ * recorrido por delante (Julieta, 2026-12-22: si no, había que subir para
+ * verlas). El scroll vuelve al principio del tramo fijo; no se nota porque ahí
+ * la frase no se mueve.
  *
  * Las medidas se toman una vez (y al cambiar el tamaño) y en cada cuadro sólo
  * se escriben `transform`. La fila va pegada al scroll, sin inercia: avanza
@@ -126,8 +136,12 @@ const DEL_LOCAL: ReactNode[] = [
  * quedan quietas, en grilla, debajo de la frase. Lo decide `decidir` y lo dice
  * `data-recorrido`, que es lo que mira `globals.css`.
  */
-export default function Pasada() {
+export default function Pasada({ lado, vuelta }: { lado: Lado; vuelta: number }) {
   const ref = useRef<HTMLDivElement>(null);
+  // Desde el primer cuadro las caras las cambia `mostrar`, no React: con la pastilla esperan a que las anteriores se vayan.
+  const [alEntrar] = useState(lado);
+  const mostrar = useRef<(cual: Lado, desdeLaPrimera: boolean) => void>(null);
+  const vueltaVista = useRef(vuelta);
 
   useLayoutEffect(() => {
     const fila = ref.current;
@@ -141,21 +155,32 @@ export default function Pasada() {
     const titulos = Array.from(centro.querySelectorAll("h2"));
     const m = { ancho: 0, lado: 0, paso: 1, ritmo: 1, dibujo: 1, crece: 1, cerca: 1, carril: 0, cresta: 0, alcance: 1, punta: 1, enCarriles: false };
     let cuadro = 0;
+    let salida: ReturnType<typeof setTimeout> | undefined;
+    /** Hacia dónde van: 1, de derecha a izquierda; -1, al revés. */
+    let sentido = fila.dataset.caras === "trabajo" ? -1 : 1;
+    /** El envión de la pastilla, aparte del scroll: cuánto se corre la fila, desde cuándo y si se está yendo o volviendo. */
+    const envion = { va: "no" as "no" | "sale" | "vuelve", largo: 0, desde: 0 };
 
     const tamano = (d: number) => 1 + (m.crece - 1) * ola(d, m.cerca);
     /** A qué distancia de la línea del medio va una tarjeta que está a `d` del centro. */
     const altura = (d: number) => (m.enCarriles ? m.carril + (m.lado * tamano(d)) / 2 : m.cresta * ola(d, m.alcance, m.punta));
 
+    /** A qué distancia del centro está la primera tarjeta: asoma cuando la frase ya está llegando a su lugar. */
+    const primera = () => m.ancho * 0.36 + pista.getBoundingClientRect().top * m.ritmo;
     const pintar = () => {
       cuadro = 0;
-      // La primera tarjeta asoma por la derecha cuando la frase ya está llegando a su lugar.
-      const primera = m.ancho * 0.36 + pista.getBoundingClientRect().top * m.ritmo;
-      fila.style.transform = `translate3d(${(m.ancho / 2 - m.lado / 2 + primera).toFixed(1)}px, 0, 0)`;
+      const pasado = Math.min(1, (performance.now() - envion.desde) / (envion.va === "sale" ? SALIDA : VUELTA));
+      const corrida = envion.va === "sale" ? -envion.largo * pasado ** 2 : envion.va === "vuelve" ? envion.largo * (1 - pasado) ** 3 : 0;
+      const donde = primera() + corrida;
       cuerpos.forEach((c, i) => {
-        const d = Math.abs(primera + i * m.paso);
+        const x = donde + i * m.paso;
+        const d = Math.abs(x);
         const y = (i % 2 ? 1 : -1) * altura(d);
-        c.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0) scale(${(tamano(d) / m.dibujo).toFixed(4)})`;
+        const desdeSuLugar = m.ancho / 2 - m.lado / 2 + sentido * x - i * m.paso;
+        c.style.transform = `translate3d(${desdeSuLugar.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${(tamano(d) / m.dibujo).toFixed(4)})`;
       });
+      if (envion.va === "vuelve" && pasado === 1) envion.va = "no";
+      if (envion.va !== "no" && pasado < 1) cuadro = requestAnimationFrame(pintar);
     };
     const pedir = () => {
       if (cuadro || pista.dataset.recorrido !== "si") return;
@@ -166,8 +191,39 @@ export default function Pasada() {
     const quieta = () => {
       cancelAnimationFrame(cuadro);
       cuadro = 0;
+      envion.va = "no";
       pista.dataset.recorrido = "no";
-      [fila, ...cuerpos].forEach((el) => el.style.removeProperty("transform"));
+      cuerpos.forEach((el) => el.style.removeProperty("transform"));
+    };
+    const poner = (cual: Lado) => {
+      fila.dataset.caras = cual;
+      sentido = cual === "trabajo" ? -1 : 1;
+      delete pista.dataset.cambia;
+      if (pista.dataset.recorrido === "si") pintar();
+    };
+    const volverAPasar = (cual: Lado) => {
+      cancelAnimationFrame(cuadro);
+      envion.va = "no";
+      const bajado = -pista.getBoundingClientRect().top;
+      if (pista.dataset.recorrido === "si" && bajado > 0) {
+        // La primera queda en el centro. Si la frase ya se estaba yendo por arriba, vuelve a su lugar de a poco.
+        const seFue = bajado - (pista.offsetHeight - escena.offsetHeight);
+        window.scrollBy({ top: (m.ancho * 0.36) / m.ritmo - bajado, behavior: "instant" });
+        if (seFue > 0) escena.animate([{ transform: `translateY(${-seFue}px)` }, { transform: "none" }], { duration: 500, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)" });
+        envion.va = "vuelve";
+        envion.largo = Math.max(0, (m.ancho + m.lado) / 2 + 16 - primera());
+        envion.desde = performance.now();
+      }
+      poner(cual);
+    };
+    mostrar.current = (cual, desdeLaPrimera) => {
+      clearTimeout(salida);
+      if (!desdeLaPrimera || pista.dataset.recorrido !== "si") return poner(cual);
+      pista.dataset.cambia = "";
+      cancelAnimationFrame(cuadro);
+      Object.assign(envion, { va: "sale", largo: m.ancho, desde: performance.now() });
+      pintar();
+      salida = setTimeout(() => volverAPasar(cual), SALIDA);
     };
     const decidir = () => {
       if (!conRecorrido.matches) return quieta();
@@ -243,6 +299,7 @@ export default function Pasada() {
     ro.observe(centro);
     return () => {
       vivo = false;
+      clearTimeout(salida);
       cancelAnimationFrame(cuadro);
       window.removeEventListener("scroll", pedir);
       window.removeEventListener("resize", alCambiar);
@@ -251,8 +308,13 @@ export default function Pasada() {
     };
   }, []);
 
+  useLayoutEffect(() => {
+    mostrar.current?.(lado, vueltaVista.current !== vuelta);
+    vueltaVista.current = vuelta;
+  }, [lado, vuelta]);
+
   return (
-    <div ref={ref} aria-hidden className="pase-pasada-fila">
+    <div ref={ref} aria-hidden data-caras={alEntrar} className="pase-pasada-fila">
       {DEL_LOCAL.map((que, i) => (
         <div key={i} className="pase-lugar" style={{ "--espera": `${i * 45}ms` } as CSSProperties}>
           <div className="pase-cuerpo">

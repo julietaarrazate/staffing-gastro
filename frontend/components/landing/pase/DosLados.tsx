@@ -17,12 +17,12 @@ const DE_ANCLA: Record<string, Lado> = { "#como": "local", "#trabajar": "trabajo
  * misma jerarquía. En el centro, una frase sola (sin renglón debajo) y la pastilla de dos mitades,
  * «Necesito personal | Quiero trabajar»; por detrás pasa la fila de tarjetas
  * de `Pasada`, que se abre alrededor de la frase. Al cambiar de lado cambia
- * la frase y cada tarjeta se da vuelta: quienes se postulan a tu turno, o los
- * turnos publicados cerca tuyo.
+ * la frase y vuelven a pasar las tarjetas, ahora con quienes se postulan a tu
+ * turno o con los turnos publicados cerca tuyo.
  *
  * El lado del local va en negro y el de quien trabaja, en blanco (2026-12-22,
  * pedido de Julieta). El color lo cambia la pastilla y nunca el scroll: la
- * página queda donde estaba y las tarjetas siguen pasando.
+ * frase queda donde estaba y las tarjetas del otro lado pasan desde la primera.
  *
  * Desde el 2026-12-21 (pedido de Abril) esto reemplaza a los dos planos del
  * barrio (`Camino` y `Turnos`), que contaban lo mismo dos veces. Es la única
@@ -38,6 +38,13 @@ const DE_ANCLA: Record<string, Lado> = { "#como": "local", "#trabajar": "trabajo
 export default function DosLados() {
   const [listo, setListo] = useState(false);
   const [lado, setLado] = useState<Lado>("local");
+  /** Cuántas veces se cambió de lado con la pastilla: cada una hace pasar las tarjetas desde la primera. */
+  const [vuelta, setVuelta] = useState(0);
+  const elegir = (cual: Lado) => {
+    if (cual === lado) return;
+    setLado(cual);
+    setVuelta((v) => v + 1);
+  };
 
   useEffect(() => {
     const deLaDireccion = DE_ANCLA[window.location.hash];
@@ -71,7 +78,7 @@ export default function DosLados() {
     <div data-pase-lados={lado} data-nav={trabajo ? "blanco" : "oscuro"} className="relative z-10 w-full">
       <div className="pase-pasada" data-listo={listo ? "" : undefined}>
         <div className="pase-pasada-fijo">
-          {listo && <Pasada />}
+          {listo && <Pasada lado={lado} vuelta={vuelta} />}
           <div className="pase-pasada-centro">
             <div className={cn(listo && "grid grid-cols-[minmax(0,1fr)]")}>
               <section id="como" aria-labelledby="como-titulo" inert={listo && trabajo} className={frase(listo && trabajo)}>
@@ -110,10 +117,10 @@ export default function DosLados() {
                   trabajo && "translate-x-full"
                 )}
               />
-              <button type="button" aria-pressed={!trabajo} onClick={() => setLado("local")} className={cn(mitad, "text-black")}>
+              <button type="button" aria-pressed={!trabajo} onClick={() => elegir("local")} className={cn(mitad, "text-black")}>
                 Necesito personal
               </button>
-              <button type="button" aria-pressed={trabajo} onClick={() => setLado("trabajo")} className={cn(mitad, "text-white")}>
+              <button type="button" aria-pressed={trabajo} onClick={() => elegir("trabajo")} className={cn(mitad, "text-white")}>
                 Quiero trabajar
               </button>
             </div>

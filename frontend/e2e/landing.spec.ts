@@ -376,6 +376,8 @@ for (const [width, height] of [[1280, 800], [768, 1024], [390, 844]]) {
     // En todo el recorrido la frase no se mueve, ninguna tarjeta la pisa ni se choca con otra, y pasan las diez por el centro. De los dos lados.
     for (const lado of ["Quiero trabajar", "Necesito personal"]) {
       await lados.locator("[data-pase-pastilla]").getByRole("button", { name: lado }).click();
+      await expect(lados.locator(".pase-pasada-fila")).toHaveAttribute("data-caras", lado === "Quiero trabajar" ? "trabajo" : "local");
+      await page.waitForTimeout(950);
       const quieta = (await en(0.02)).frase;
       const pasaron = new Set<number>();
       for (let i = 1; i < 40; i++) {
@@ -453,52 +455,72 @@ test("los dos lados: la pastilla cambia la frase y da vuelta las tarjetas, de qu
   await expect(trabajar).toBeHidden();
 });
 
-test("los dos lados: el color lo cambia la pastilla y no el scroll; al tocarla la página no salta y la fila sigue", async ({ page }) => {
-  // Pedido de Julieta, 2026-12-22: negro para el local, blanco para quien trabaja.
-  const NEGRO = "rgb(10, 10, 10)";
-  const BLANCO = "rgb(255, 255, 255)";
-  await sinSesion(page);
-  await page.goto("/");
-  const lados = page.locator("[data-pase-lados]");
-  await expect(lados.locator(".pase-pasada")).toHaveAttribute("data-listo", "");
-  const irA = (parte: number) =>
-    page.evaluate((f) => {
-      const p = document.querySelector<HTMLElement>(".pase-pasada")!;
-      window.scrollTo(0, p.getBoundingClientRect().top + window.scrollY + (p.offsetHeight - window.innerHeight) * f);
-    }, parte);
-  const fila = () => page.evaluate(() => Math.round(document.querySelector(".pase-pasada-fila")!.getBoundingClientRect().left));
-  const quieta = async () => {
-    let antes = NaN;
-    await expect
-      .poll(async () => {
-        const ahora = await fila();
-        const igual = ahora === antes;
-        antes = ahora;
-        return igual;
-      })
-      .toBe(true);
-    return antes;
-  };
-  // Bajar de punta a punta no cambia el color.
-  for (const parte of [0, 0.5, 1]) {
-    await irA(parte);
-    await expect(lados).toHaveCSS("background-color", NEGRO);
-    await expect(lados).toHaveAttribute("data-pase-lados", "local");
-  }
-  // A mitad de camino se toca la pastilla: cambia el color en el lugar, también el del encabezado.
-  await irA(0.5);
-  const x = await quieta();
-  const y = await page.evaluate(() => window.scrollY);
-  await lados.locator("[data-pase-pastilla]").getByRole("button", { name: "Quiero trabajar" }).click();
-  await expect(lados).toHaveCSS("background-color", BLANCO);
-  await expect(page.locator("header").getByRole("button", { name: "Abrir menú" })).toHaveCSS("color", "rgb(0, 0, 0)");
-  expect(await page.evaluate(() => window.scrollY)).toBe(y);
-  expect(await quieta()).toBe(x);
-  // Y al seguir bajando las tarjetas siguen pasando, en blanco.
-  await irA(0.9);
-  await expect.poll(fila).toBeLessThan(x - 100);
-  await expect(lados).toHaveCSS("background-color", BLANCO);
-});
+for (const [width, height] of [[1280, 800], [390, 844]]) {
+  test(`los dos lados: al tocar la pastilla cambia el color, la frase queda quieta y las tarjetas vuelven a pasar enteras, a ${width}x${height}`, async ({ page }) => {
+    // Pedidos de Julieta, 2026-12-22: negro para el local y blanco para quien trabaja, sólo con la pastilla. Y al cambiar
+    // de lado no hay que subir para ver las tarjetas: se van y vuelven por el mismo borde, desde la primera.
+    const NEGRO = "rgb(10, 10, 10)";
+    const BLANCO = "rgb(255, 255, 255)";
+    await page.setViewportSize({ width, height });
+    await sinSesion(page);
+    await page.goto("/");
+    const lados = page.locator("[data-pase-lados]");
+    await expect(lados.locator(".pase-pasada")).toHaveAttribute("data-recorrido", "si");
+    const irA = (parte: number) =>
+      page.evaluate((f) => {
+        const p = document.querySelector<HTMLElement>(".pase-pasada")!;
+        window.scrollTo(0, p.getBoundingClientRect().top + window.scrollY + (p.offsetHeight - window.innerHeight) * f);
+      }, parte);
+    const mirar = () =>
+      page.evaluate(() => {
+        const p = document.querySelector<HTMLElement>(".pase-pasada")!;
+        const x = [...document.querySelectorAll(".pase-cuerpo")].map((el) => {
+          const r = el.getBoundingClientRect();
+          return Math.round(r.left + r.width / 2 - window.innerWidth / 2);
+        });
+        return {
+          x,
+          parte: -p.getBoundingClientRect().top / (p.offsetHeight - window.innerHeight),
+          pastilla: Math.round(document.querySelector("[data-pase-pastilla]")!.getBoundingClientRect().top),
+          caras: document.querySelector<HTMLElement>(".pase-pasada-fila")!.dataset.caras,
+        };
+      });
+    // Bajar de punta a punta no cambia el color.
+    for (const parte of [0, 0.5, 1]) {
+      await irA(parte);
+      await expect(lados).toHaveCSS("background-color", NEGRO);
+      await expect(lados).toHaveAttribute("data-pase-lados", "local");
+    }
+    /** Toca un lado estando en `parte` y comprueba que vuelven desde la primera, en su sentido, y que las diez pasan al seguir bajando. */
+    const cambiar = async (boton: string, caras: string, color: string, sentido: 1 | -1, parte: number) => {
+      await irA(parte);
+      const antes = await mirar();
+      await lados.locator("[data-pase-pastilla]").getByRole("button", { name: boton }).click();
+      await expect(lados).toHaveCSS("background-color", color);
+      // La primera queda en el centro y las demás esperan del lado por donde entran.
+      await expect.poll(async () => Math.abs((await mirar()).x[0])).toBeLessThanOrEqual(3);
+      const ahora = await mirar();
+      expect(ahora.caras).toBe(caras);
+      expect(Math.abs(ahora.pastilla - antes.pastilla)).toBeLessThanOrEqual(1);
+      expect(ahora.x.every((x, i) => i === 0 || Math.sign(x) === sentido)).toBe(true);
+      expect(ahora.parte).toBeLessThan(0.35);
+      // Hacia abajo, sin volver: pasan las diez y se van por el otro borde.
+      const pasaron = new Set([0]);
+      for (let f = ahora.parte; f <= 1; f += 0.02) {
+        await irA(f);
+        await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+        (await mirar()).x.forEach((x, i) => Math.abs(x) < 60 && pasaron.add(i));
+      }
+      expect(pasaron.size).toBe(10);
+      await irA(1);
+      await expect.poll(async () => (await mirar()).x.every((x) => Math.sign(x) === -sentido && Math.abs(x) > width / 2)).toBe(true);
+    };
+    await cambiar("Quiero trabajar", "trabajo", BLANCO, -1, 0.6);
+    await expect(page.locator("header").getByRole("button", { name: "Abrir menú" })).toHaveCSS("color", "rgb(0, 0, 0)");
+    // De vuelta, tocándola cuando ya pasaron todas.
+    await cambiar("Necesito personal", "local", NEGRO, 1, 1);
+  });
+}
 
 test("los dos lados, sin recorrido: con «reducir movimiento» o con el celular acostado, la frase y debajo las tarjetas quietas", async ({ page }) => {
   await sinSesion(page);
