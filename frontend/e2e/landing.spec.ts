@@ -1274,6 +1274,8 @@ test.describe("la apertura, con el dedo", () => {
       await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [punto] });
       await page.waitForTimeout(150);
       await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      // El texto entra ya, sin esperar su turno: si no, el toque siguiente aprieta un botón que no se ve.
+      await expect(page.locator(".pase-entra:has(#hero-ctas)")).toHaveCSS("opacity", "1", { timeout: 350 });
       await expect(telon).toHaveCount(0, { timeout: 1_000 });
       await page.waitForTimeout(350);
       await expect(page.locator("html")).not.toHaveAttribute("data-apretado", "");

@@ -103,6 +103,9 @@ function animarPortada(fondo: HTMLElement, img: HTMLImageElement, tarjeta: HTMLE
   ];
 }
 
+/** Cortada por quien mira: el texto entra ya, sin sus esperas (`:root[data-pase-cortada]`). */
+const marcarCortada = () => document.documentElement.setAttribute("data-pase-cortada", "");
+
 /**
  * La apertura (Julieta, 2026-12-22): sobre papel caen los cinco oficios, uno
  * sobre otro, y la última foto crece hasta ser la portada. Reemplaza al círculo
@@ -143,7 +146,10 @@ export default function Apertura() {
     const portada = document.querySelector<HTMLImageElement>("[data-pase-fondo] img");
     const fotos = [...(pila.current?.querySelectorAll("img") ?? []), ...(portada ? [portada] : [])];
     const limite = setTimeout(irse, Math.max(0, TARDE - performance.now()));
-    const soltar = alPrimerGesto(irse);
+    const soltar = alPrimerGesto(() => {
+      marcarCortada();
+      irse();
+    });
     Promise.all(fotos.map((f) => f.decode())).then(() => {
       // Si ya bajó o la pestaña está atrás, no hay a quién mostrársela.
       if (!portada || document.hidden || window.scrollY > 0) return irse();
@@ -182,8 +188,7 @@ export default function Apertura() {
     const ancho = window.innerWidth;
     const alGirar = () => window.innerWidth !== ancho && terminar();
     const soltar = alPrimerGesto(() => {
-      // Cortada: el texto entra ya, sin sus esperas.
-      raiz.setAttribute("data-pase-cortada", "");
+      marcarCortada();
       terminar();
     });
     window.addEventListener("resize", alGirar);

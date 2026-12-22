@@ -1,4 +1,4 @@
-# Landing: el inicio con fotos propias y la comanda que acompaña al título (en curso)
+# Landing: el inicio con fotos propias y la comanda que acompaña al título
 
 **Pedido:** Julieta. Cambiar las cuatro fotos de squareup.com del inicio por fotos nuevas con esa
 estética (flash directo, 35 mm, grano), que ella genera con IA, y que la comanda de al lado cambie
@@ -12,14 +12,14 @@ junto con el puesto del título.
   con el título. En el celular la comanda va aparte, más abajo, y sigue con el mozo.
 - Los días y los pagos de cada pedido son los de `TURNOS`, para que la página no se contradiga.
 
-- **Las fotos.** Salen las cuatro de squareup.com y entran diez propias: cinco oficios (el bachero
+- **Las fotos.** Salen las cuatro de squareup.com y entran doce propias: seis oficios (el bachero
   suma la suya; antes salía con la del cocinero), una vertical para el celular y una horizontal
   desde 640 px, porque en la compu la vertical recortada dejaba la cara detrás de la comanda.
 - **La cara nunca queda detrás del texto.** `.pase-fondo img` corre la foto hasta dejarla debajo del
   título (celular), a su derecha (tablet) o entre el título y la comanda (compu). En los celulares
   bajos, donde el título le tapaba los ojos, la foto crece.
 - **Sombra detrás del texto** en vez de apagar toda la foto: el blanco sobre lo que hay debajo da
-  6,4 o más con las cinco fotos, medido en once pantallas de 320x568 a 1920x1080.
+  6,4 o más con las seis fotos, medido en once pantallas de 320x568 a 1920x1080.
 
 - **La apertura.** Sale el círculo que destapaba la página. Ahora, sobre papel, caen los cinco
   oficios uno sobre otro y la última foto, la del mozo, crece hasta ser la portada (2,1 s). Es la
@@ -44,7 +44,7 @@ junto con el puesto del título.
   el título y la bajada.
 - **La revisión encontró dos fallas en la apertura, corregidas:** un toque durante la
   apertura apretaba el botón tapado (con el dedo, el clic llega al levantarlo), y al cortarla el
-  texto tardaba un segundo en verse. El guardián medía la portada en medio de la apertura: ahora
+  texto tardaba un segundo en verse (también si se la corta mientras cargan las fotos). El guardián medía la portada en medio de la apertura: ahora
   espera (`pasarApertura` en `e2e/mocks.ts`, para toda prueba que toque algo de «/»).
 
 Técnico: `PEDIDOS` en `frontend/components/landing/pase/datos.ts`, `useCambioDePuesto` en
