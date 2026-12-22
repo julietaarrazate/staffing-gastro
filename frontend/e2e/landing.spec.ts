@@ -207,6 +207,28 @@ test("en la compu, el título acompaña a la comanda de al lado: «mozo» cambia
   await expect(page.locator("h1 .pase-mezcla")).toHaveAttribute("data-texto", "bartender", { timeout: 6500 });
 });
 
+test("en la compu, la comanda acompaña al título: cada puesto sale con su pedido, su papel y su sello", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await sinSesion(page);
+  await page.goto("/");
+  const titulo = page.locator("h1 .pase-mezcla-ancho");
+  const figura = page.locator("#inicio figure");
+  const papel = figura.locator(".pase-papel");
+  for (const [puesto, impreso, cuando, pago] of [
+    ["bartender", "Bartender", "Sábado, de 21 a 3 h", "$75.000"],
+    ["bachero", "Bachero", "Sábado, de 19 a 24 h", "$65.000"],
+  ]) {
+    await expect(titulo).toHaveAttribute("data-texto", puesto, { timeout: 25_000 });
+    // El pedido de arriba y el papel dicen lo mismo que el título, antes de que cambie de nuevo.
+    await expect(figura.locator(".pase-comandera > p")).toContainText(puesto);
+    await expect(papel).toContainText(impreso, { timeout: 1500 });
+    await expect(papel).toContainText(cuando);
+    await expect(papel).toContainText(pago);
+    await expect(figura.locator(".pase-sello")).toHaveCSS("opacity", "1", { timeout: 2000 });
+    await expect(titulo).toHaveAttribute("data-texto", puesto);
+  }
+});
+
 test("en el celular la comanda va aparte, con su título, y se imprime al llegar a ella", async ({ page }) => {
   await sinSesion(page);
   await page.goto("/");

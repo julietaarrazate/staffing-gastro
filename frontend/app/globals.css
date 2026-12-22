@@ -9577,6 +9577,17 @@ html:has([data-palette="pase"]) body {
 .pase-papel-sale {
   transition: translate 1.8s steps(22);
 }
+/* Cuando el título pasa a otro puesto: el papel viejo sube de una y el nuevo
+   sale, más rápido que el primero. Los tiempos van con `SUBE` y `BAJA` de `Comandera`. */
+.pase-papel-sale[data-cambia="sube"] {
+  transition: translate 0.28s ease-in;
+}
+.pase-papel-sale[data-cambia="baja"] {
+  transition: translate 0.8s steps(14);
+}
+.pase-pedido-nuevo {
+  animation: pase-aparece 0.28s ease backwards;
+}
 .pase-papel {
   --d: 10px;
   -webkit-mask:

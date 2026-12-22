@@ -28,6 +28,8 @@ const entra = (segundos: number) => ({ "--t": `${segundos}s` }) as React.CSSProp
 export default function Inicio() {
   const [abierta, setAbierta] = useState(false);
   const [sellada, setSellada] = useState(false);
+  /** El puesto que dice el título: la comanda de al lado lo acompaña. */
+  const [puesto, setPuesto] = useState(PUESTOS[0]);
   const alSellar = useCallback(() => setSellada(true), []);
   const { ref, enVista } = useEnVista<HTMLElement>(0.2);
 
@@ -59,7 +61,7 @@ export default function Inicio() {
               Encontrá tu{" "}
               <br />
               <span className="sr-only">{PUESTOS.slice(0, 4).join(", ")} o {PUESTOS[4]}</span>
-              <PuestoQueCambia comandaALaVista={enVista} comandaSellada={sellada} />
+              <PuestoQueCambia comandaALaVista={enVista} comandaSellada={sellada} alCambiar={setPuesto} />
             </h1>
             <div className="mt-auto flex w-full flex-col items-center gap-7 pt-9 sm:mt-0 sm:pt-7">
               <p className="pase-bajada pase-entra max-w-[17rem] text-xl leading-snug text-white sm:max-w-xs" style={entra(0.7)}>
@@ -77,7 +79,7 @@ export default function Inicio() {
           {/* La comanda es la figura del inicio y la frase, su epígrafe. */}
           <figure ref={ref} className="pase-aparece mx-auto hidden w-full max-w-sm sm:block" style={entra(1)}>
             <figcaption className="mb-4 text-left text-xl font-extrabold tracking-tight text-white">Pedilo como lo dirías</figcaption>
-            <Comandera activa={abierta && enVista} alSellar={alSellar} />
+            <Comandera activa={abierta && enVista} puesto={puesto} alSellar={alSellar} />
           </figure>
         </div>
       </section>

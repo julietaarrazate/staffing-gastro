@@ -2,7 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
-import { PEDIDO, PEDIDO_PARTES } from "./datos";
+import { PEDIDO, PEDIDOS, PUESTOS } from "./datos";
+
+/** Al cambiar de puesto: cuánto tarda en subir el papel viejo y en salir el nuevo, antes del sello. */
+const SUBE = 300;
+const BAJA = 850;
 
 /**
  * El pedido que se escribe solo. `fase`: 0 esperando · 1 escribiendo ·
@@ -41,12 +45,40 @@ function useComanda(activa: boolean) {
   return { letras, fase };
 }
 
+/**
+ * Con la primera comanda ya sellada, cada vez que el título pasa a otro puesto
+ * sube el papel viejo y sale el del puesto nuevo, con su sello. Devuelve qué
+ * puesto dice el papel y en qué momento del cambio está.
+ */
+function useCambioDePuesto(puesto: string, lista: boolean) {
+  const [enPapel, setEnPapel] = useState(PUESTOS[0]);
+  const [cambia, setCambia] = useState<"sube" | "baja" | undefined>();
+
+  useEffect(() => {
+    if (!lista || puesto === enPapel) return;
+    setCambia("sube");
+    const nuevo = setTimeout(() => {
+      setEnPapel(puesto);
+      setCambia("baja");
+    }, SUBE);
+    return () => clearTimeout(nuevo);
+  }, [puesto, enPapel, lista]);
+
+  useEffect(() => {
+    if (cambia !== "baja") return;
+    const sello = setTimeout(() => setCambia(undefined), BAJA);
+    return () => clearTimeout(sello);
+  }, [cambia, enPapel]);
+
+  return { enPapel, cambia };
+}
+
 /** El pedido con sus tres datos (puesto, horario, pago) subrayados cuando ya se leyó. */
-function Pedido({ texto, marcado }: { texto: string; marcado: boolean }) {
+function Pedido({ texto, partes, marcado }: { texto: string; partes: string[]; marcado: boolean }) {
   if (!marcado) return <>{texto}</>;
   const trozos: { t: string; dato: boolean }[] = [];
   let resto = texto;
-  for (const parte of PEDIDO_PARTES) {
+  for (const parte of partes) {
     const i = resto.indexOf(parte);
     if (i < 0) continue;
     trozos.push({ t: resto.slice(0, i), dato: false }, { t: parte, dato: true });
@@ -72,9 +104,18 @@ function Pedido({ texto, marcado }: { texto: string; marcado: boolean }) {
  * La pieza propia de Oído: el pedido, dicho como en el salón, se escribe
  * solo; la comandera lo imprime y cae el sello «¡Oído!». Es un ejemplo que
  * se mira, no un campo: acá no se escribe. Va sobre fondo oscuro.
+ *
+ * `puesto` es el que dice el título de al lado: después del primer sello, la
+ * comanda lo acompaña (Julieta, 2026-12-22). Quien usa lector de pantalla
+ * escucha sólo el primer pedido.
  */
-export default function Comandera({ activa, alSellar }: { activa: boolean; alSellar?: () => void }) {
+export default function Comandera({ activa, puesto = PUESTOS[0], alSellar }: { activa: boolean; puesto?: string; alSellar?: () => void }) {
   const { letras, fase } = useComanda(activa);
+  const { enPapel, cambia } = useCambioDePuesto(puesto, fase >= 3);
+  const pedido = PEDIDOS[fase >= 3 ? puesto : enPapel];
+  const papel = PEDIDOS[enPapel];
+  /** El primer pedido se escribe letra por letra; los que siguen aparecen enteros. */
+  const deOtroPuesto = fase >= 3 && (puesto !== PUESTOS[0] || enPapel !== PUESTOS[0]);
 
   useEffect(() => {
     if (fase === 3) alSellar?.();
@@ -87,8 +128,8 @@ export default function Comandera({ activa, alSellar }: { activa: boolean; alSel
         role="img"
         aria-label={`Ejemplo de pedido: ${PEDIDO}`}
       >
-        <span aria-hidden>
-          «<Pedido texto={PEDIDO.slice(0, letras)} marcado={fase >= 2} />
+        <span key={pedido.puesto} aria-hidden className={deOtroPuesto ? "pase-pedido-nuevo" : undefined}>
+          «<Pedido texto={fase >= 3 ? pedido.dicho : PEDIDO.slice(0, letras)} partes={pedido.partes} marcado={fase >= 2} />
           {fase < 2 ? <span className="pase-cursor ml-0.5 inline-block h-[1.05em] w-[0.5em] bg-white align-[-0.18em]" /> : "»"}
         </span>
       </p>
@@ -96,25 +137,26 @@ export default function Comandera({ activa, alSellar }: { activa: boolean; alSel
       {/* La comandera y el papel que sale. */}
       <div className="mt-6">
         <div className="relative z-10 h-14 rounded-xl border border-white/10 bg-linear-to-b from-[#2a2a2a] to-[#141414]">
-          <span className={cn("absolute right-5 top-4 size-2 rounded-full transition-colors duration-300", fase === 2 ? "bg-pase-tomate" : "bg-white/20")} />
+          <span className={cn("absolute right-5 top-4 size-2 rounded-full transition-colors duration-300", fase === 2 || cambia ? "bg-pase-tomate" : "bg-white/20")} />
           <span className="absolute bottom-2 left-6 right-6 h-1.5 rounded-full bg-black" />
         </div>
         <div className="relative mx-5 -mt-2 overflow-hidden pb-6">
           <div
             className="pase-papel-sale"
-            style={{ translate: fase >= 2 ? "0 0" : "0 -105%" }}
+            data-cambia={cambia}
+            style={{ translate: fase >= 2 && cambia !== "sube" ? "0 0" : "0 -105%" }}
           >
             <div className="pase-papel pase-letra-comanda bg-pase-papel px-6 pb-10 pt-8 text-black">
               <p className="pase-comanda-tope text-xs uppercase tracking-[0.2em] text-black/70">Comanda · Tu bar</p>
-              <p className="pase-letra-texto mt-3 text-5xl font-black tracking-tight">Mozo</p>
-              <p className="mt-4 text-base font-medium">Hoy, de 21 a 2 h</p>
-              <p className="mt-1 text-base font-medium tabular-nums">$70.000</p>
+              <p className="pase-letra-texto mt-3 text-5xl font-black tracking-tight">{papel.puesto}</p>
+              <p className="mt-4 text-base font-medium">{papel.cuando}</p>
+              <p className="mt-1 text-base font-medium tabular-nums">{papel.pago}</p>
             </div>
           </div>
           <p
             className={cn(
               "pase-sello pase-letra-texto absolute bottom-3 left-1/2 -translate-x-1/2 -rotate-3 whitespace-nowrap bg-pase-boton px-8 py-2 text-2xl font-black italic text-white",
-              fase >= 3 ? "scale-100 opacity-100" : "scale-150 opacity-0"
+              fase >= 3 && !cambia ? "scale-100 opacity-100" : "scale-150 opacity-0"
             )}
           >
             ¡Oído!
