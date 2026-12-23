@@ -464,6 +464,13 @@ test.describe("el cierre en el celular", () => {
       await page.goto("/");
       const cierre = page.locator("#cierre");
       await expect(cierre).toHaveAttribute("data-aro", "");
+      // Primero entran el título y los botones: suben 20 px al aparecer, y a mitad de camino el roce daba distinto según qué tan rápido cargara la página.
+      for (const parte of ["[data-cierre-titulo]", "[data-cierre-botones]"]) {
+        await cierre.locator(parte).evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+        await expect
+          .poll(() => cierre.locator(`[data-reveal]:has(${parte})`).evaluate((el) => el.dataset.reveal === "shown" && el.getAnimations().length === 0))
+          .toBe(true);
+      }
       const en = (parte: number) =>
         page.evaluate(async (f) => {
           const c = document.querySelector<HTMLElement>("#cierre")!;

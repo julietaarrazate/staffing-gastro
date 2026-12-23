@@ -10417,8 +10417,19 @@ html:has([data-palette="pase"]) body {
   animation: pase-flecha-llama 3.4s ease-in-out infinite;
 }
 
-/* Las preguntas se abren de a poco donde el navegador lo permite; donde no,
-   se abren de una, como siempre. */
+/* Las preguntas: 19 y 17 px, sin crecer en la compu. */
+.pase-pregunta-texto {
+  font-size: 1.1875rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.5;
+}
+.pase-pregunta-respuesta {
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+/* Se abren de a poco donde el navegador lo permite; donde no, se abren de una,
+   como siempre. */
 @supports (interpolate-size: allow-keywords) {
   .pase-pregunta {
     interpolate-size: allow-keywords;

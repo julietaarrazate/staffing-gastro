@@ -45,7 +45,8 @@ contenido queda debajo del encabezado y dentro de la pantalla.
 celular y en la compu, y sin «Preguntas frecuentes», que «ya se sobreentiende».
 Va en este PR para que las pruebas de GitHub corran una sola vez.
 
-**Qué cambió** (`components/landing/pase/Preguntas.tsx`): una columna centrada
+**Qué cambió** (`components/landing/pase/Preguntas.tsx` y `.pase-pregunta…` en
+`globals.css`): una columna centrada
 de 808 px, sin líneas ni cuadrados negros; la pregunta y un «+» fino que gira. El
 renglón se pinta de gris, con las puntas redondeadas, al pasar, al tocarlo y
 mientras está abierto, y se toca en todo su ancho. El título queda para los
@@ -56,4 +57,11 @@ respuestas y el contacto.
 las tarjetas: 1.874 pasaron, 21 salteadas y 1 falló (`compu-tarjetas-inicio`,
 «con "Tu turno de hoy"…» a 1440). Repetida sola pasó 30 de 30: mide dos tarjetas
 una después de la otra mientras la pantalla carga, y este PR no la toca. Sobre
-las preguntas corrió la prueba corta de la ADR-0051 (#943).
+las preguntas corrió la prueba corta de la ADR-0051 (#943): 407 pasaron, 4
+salteadas y 1 falló, la del aro del cierre a 390x844.
+
+**La del aro era de la prueba, no de la página:** medía el roce mientras los
+botones terminaban de acomodarse (suben 20 px al aparecer), todavía fuera de la
+pantalla y transparentes; según qué tan rápido cargara daba 4 o 12 px, también
+en la web de antes. Ahora espera a que el título y los botones hayan entrado y
+mide con el mismo límite de 8 px: 24 de 24 en los cuatro tamaños.
