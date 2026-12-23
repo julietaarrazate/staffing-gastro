@@ -65,6 +65,10 @@ ACCIONES = {
     "check_in": lambda t: t.check_in(-34.5, -58.4),
     "start_working": lambda t: t.start_working(),
     "check_out": lambda t: t.check_out(-34.5, -58.4),
+    "expire_assignment": lambda t: t.expire_assignment(),
+    "unassign": lambda t: t.unassign(),
+    "company_check_out": lambda t: t.company_check_out(),
+    "auto_check_out": lambda t: t.auto_check_out(),
     "finish": lambda t: t.finish(),
     "mark_paid": lambda t: t.mark_paid(),
 }

@@ -79,6 +79,8 @@ def _turno(shift: ShiftModel) -> dict[str, Any]:
         "estado": shift.status,
         "llegada_marcada_el": iso(shift.check_in_at),
         "salida_marcada_el": iso(shift.check_out_at),
+        # `None`: la marcó la persona, o nadie todavía.
+        "salida_marcada_por": shift.check_out_by,
         "pagado_el": iso(shift.paid_at),
         "creado_el": iso(shift.created_at),
     }

@@ -11,6 +11,7 @@ from app.core.tz import (
     ARG_TZ,
     format_dia_y_hora_art,
     format_duracion,
+    format_hasta_art,
     format_inicio_art,
     format_turno_art,
     to_art,
@@ -39,6 +40,7 @@ from app.modules.notification.domain.repositories import NotificationRepository
 from app.modules.notification.domain.value_objects import NotificationType
 from app.modules.shift.application.dtos import EventData, EventResult, ShiftData
 from app.modules.shift.application.invitaciones import InvitacionesMixin
+from app.modules.shift.application.plazos import PlazosMixin
 from app.modules.shift.application.scheduler_signal import notify_scheduler
 from app.modules.shift.application.zones import locals_of_unplaced, measuring_zone
 from app.modules.shift.domain.entities import (
@@ -185,11 +187,19 @@ def coverage_deadline(shift: Shift) -> datetime:
 
     Lo normal es `start_at` más una gracia que depende de `urgent`. El turno
     reofrecido (U080) ya empezó y se ofrece mientras le queden al menos
-    `REOFFER_MIN_REMAINING` de horario: su plazo es `offered_until`."""
+    `REOFFER_MIN_REMAINING` de horario: su plazo es `offered_until`.
+
+    Con alguien elegido se espera, como mínimo, hasta la hora que se le dijo
+    que tenía para confirmar (`confirm_by`, ADR-0053): vencérselo antes sería
+    faltar a esa promesa."""
     if shift.is_reoffered:
-        return _naive(shift.offered_until)
-    grace = NOT_COVERED_GRACE_URGENT if shift.urgent else NOT_COVERED_GRACE_NORMAL
-    return _naive(shift.start_at) + grace
+        deadline = _naive(shift.offered_until)
+    else:
+        grace = NOT_COVERED_GRACE_URGENT if shift.urgent else NOT_COVERED_GRACE_NORMAL
+        deadline = _naive(shift.start_at) + grace
+    if shift.status == ShiftStatus.ASIGNADO and shift.confirm_by is not None:
+        return max(deadline, _naive(shift.confirm_by))
+    return deadline
 
 
 def _pesos(amount) -> str:
@@ -202,7 +212,9 @@ def _hora(moment: datetime) -> str:
     return f"{to_art(moment):%H:%M}"
 
 
-class ShiftService(InvitacionesMixin, AccountSuspensionEffects, SuspendedAccountShiftCloser):
+class ShiftService(
+    InvitacionesMixin, PlazosMixin, AccountSuspensionEffects, SuspendedAccountShiftCloser
+):
     """Servicio de aplicación para gestionar turnos.
 
     También implementa los puertos `AccountSuspensionEffects` (ADR-0024): la
@@ -861,7 +873,8 @@ class ShiftService(InvitacionesMixin, AccountSuspensionEffects, SuspendedAccount
 
         Sin quien ya tuvo ESE turno y lo dejó (postulación `desasignada`,
         ADR-0026): no puede postularse otra vez, así que el aviso lo llevaría
-        a un botón que no anda. Best-effort, como todo aviso de turno; también
+        a un botón que no anda; y a quien no contestó a tiempo, que sí puede,
+        ya se le avisó (ADR-0053). Best-effort, como todo aviso de turno; también
         despierta al scheduler: el plazo de «no cubierto» pasó a `end_at`."""
         excluded: frozenset[UUID] = frozenset()
         try:
@@ -904,7 +917,8 @@ class ShiftService(InvitacionesMixin, AccountSuspensionEffects, SuspendedAccount
         motivo: MotivoDesasignacion,
     ) -> None:
         """Primera mitad de la cola de toda reapertura decidida por alguien
-        del turno (rechazo, cancelación, ausencia), con el turno ya guardado:
+        del turno (rechazo, cancelación, ausencia, no contestar a tiempo o que
+        el comercio elija a otra persona), con el turno ya guardado:
         devuelve a la carrera a los postulantes que habían quedado rechazados
         (salvo que el turno haya quedado sin cubrir: ya no hay carrera) y deja
         la marca de quien lo dejó (ADR-0026). Los avisos van después, en
@@ -999,6 +1013,13 @@ class ShiftService(InvitacionesMixin, AccountSuspensionEffects, SuspendedAccount
             titulo = "El trabajador canceló su asignación"
             motivo_cierre = "la persona confirmada canceló"
             tipo = NotificationType.SHIFT_REOPENED
+        elif motivo is MotivoDesasignacion.SIN_RESPUESTA:
+            nombre = await self._worker_name(left_worker_profile_id)
+            quien = nombre or "La persona elegida"
+            paso = f"{quien} no contestó si va a \"{turno}\"."
+            titulo = f"{quien} no confirmó a tiempo"
+            motivo_cierre = f"{nombre or 'la persona elegida'} no confirmó a tiempo"
+            tipo = NotificationType.SHIFT_REOPENED
         elif motivo is None:
             # Suspensión de la cuenta (ADR-0024): no se dice por qué.
             paso = f"La persona asignada a \"{turno}\" ya no puede tomarlo."
@@ -1039,12 +1060,19 @@ class ShiftService(InvitacionesMixin, AccountSuspensionEffects, SuspendedAccount
             )
         else:
             # Todavía no había empezado: el aviso de siempre.
-            sigue = (
-                "El turno volvió a buscar personal: elegí a otra persona entre "
-                "los postulantes."
-                if motivo is None
-                else "Volvió a buscar personal."
-            )
+            if motivo is None:
+                sigue = (
+                    "El turno volvió a buscar personal: elegí a otra persona entre "
+                    "los postulantes."
+                )
+            elif motivo is MotivoDesasignacion.SIN_RESPUESTA:
+                # Puede no haber nadie más en la lista: no se promete.
+                sigue = (
+                    "El turno volvió a buscar personal: elegí a otra persona o "
+                    "esperá a que se postule alguien más."
+                )
+            else:
+                sigue = "Volvió a buscar personal."
             await self._notify_company(
                 shift.company_id,
                 tipo,
@@ -1139,8 +1167,9 @@ class ShiftService(InvitacionesMixin, AccountSuspensionEffects, SuspendedAccount
 
     async def cancel_shift(self, company_id: UUID, shift_id: UUID) -> Shift:
         """El comercio cancela el turno (terminal, cualquier estado no
-        terminal salvo con la salida marcada: ese turno ya se trabajó, se
-        finaliza y se paga; U081).
+        terminal salvo que ya se haya trabajado: con la salida marcada, U081,
+        o con la llegada marcada y el horario cumplido, ADR-0053. Ése se
+        finaliza y se paga).
 
         ADR-0007 (Parte C): si el trabajador ya estaba **comprometido**
         (`COMMITTED_STATUSES` — confirmó su asistencia o está en pleno ciclo
@@ -1170,8 +1199,9 @@ class ShiftService(InvitacionesMixin, AccountSuspensionEffects, SuspendedAccount
         comprometido suma su propia cancelación tardía al comercio.
 
         Los puestos que ya terminaron, se pagaron, quedaron sin cubrir o ya
-        estaban cancelados no se tocan; tampoco los que tienen la salida
-        marcada (U081: ya se trabajaron, se finalizan y se pagan). Devuelve los que se cancelaron ahora.
+        estaban cancelados no se tocan; tampoco los que ya se trabajaron
+        (`Shift.can_be_cancelled`: se finalizan y se pagan). Devuelve los que
+        se cancelaron ahora.
         Un evento inexistente o de otro comercio es `ShiftNotFoundError` (no
         se revela cuál de los dos); uno sin nada para cancelar,
         `InvalidShiftTransitionError`.
@@ -1181,7 +1211,7 @@ class ShiftService(InvitacionesMixin, AccountSuspensionEffects, SuspendedAccount
         puestos = await self._shifts.list_by_event(company_id, event_id)
         if not puestos:
             raise ShiftNotFoundError(str(event_id))
-        pendientes = [p for p in puestos if p.is_cancellable]
+        pendientes = [p for p in puestos if p.can_be_cancelled()]
         if not pendientes:
             raise InvalidShiftTransitionError(
                 "Este evento ya no tiene puestos para cancelar."
@@ -1232,7 +1262,8 @@ class ShiftService(InvitacionesMixin, AccountSuspensionEffects, SuspendedAccount
         un aviso.
 
         - Asignado que ya había confirmado (cancelación tardía, ADR-0007):
-          `SHIFT_CANCELLED_LATE`, como hasta ahora.
+          `SHIFT_CANCELLED_LATE`, como hasta ahora. Si además ya había marcado
+          la llegada, el mismo aviso con qué pasa con lo que trabajó.
         - Asignado que todavía no había confirmado: `SHIFT_CANCELLED`. Antes
           no le llegaba nada y el panel del comercio decía «se le avisa».
         - Cada postulación que estaba pendiente: `APPLIED_SHIFT_CANCELLED`.
@@ -1248,7 +1279,21 @@ class ShiftService(InvitacionesMixin, AccountSuspensionEffects, SuspendedAccount
         (`SqlAlchemyNotificationRepository._commit_or_reset`)."""
         name = shift.title or shift.position.label
         try:
-            if assigned_worker_profile_id is not None and was_committed:
+            if assigned_worker_profile_id is not None and shift.cancelled_after_arrival:
+                # Trabajó una parte: además de enterarse, tiene que saber que
+                # el cobro no se pierde con la cancelación (ADR-0053).
+                await self._notify_worker(
+                    assigned_worker_profile_id,
+                    NotificationType.SHIFT_CANCELLED_LATE,
+                    "El comercio canceló tu turno",
+                    (
+                        f"\"{name}\" se canceló después de tu llegada. Coordiná con "
+                        "el comercio el pago de lo que trabajaste: si no te paga, "
+                        "vas a poder avisarlo desde «Mis turnos»."
+                    ),
+                    link=f"/my-shifts?turno={shift.id}",
+                )
+            elif assigned_worker_profile_id is not None and was_committed:
                 await self._notify_worker(
                     assigned_worker_profile_id,
                     NotificationType.SHIFT_CANCELLED_LATE,
@@ -1475,6 +1520,8 @@ class ShiftService(InvitacionesMixin, AccountSuspensionEffects, SuspendedAccount
                 ),
                 link=f"/my-shifts?turno={updated.id}",
             )
+        # Plazo nuevo: el aviso de marcar la salida (ADR-0053).
+        notify_scheduler()
         return updated
 
     async def send_departure_reminder(self, shift_id: UUID) -> Shift:
@@ -1752,6 +1799,10 @@ class ShiftService(InvitacionesMixin, AccountSuspensionEffects, SuspendedAccount
         if self._verificacion_obligatoria and self._identity_verified is not None:
             if user.id not in await self._identity_verified([user.id]):
                 raise AssigneeNotVerifiedError()
+        # Ya se comprometió con otro turno a esa hora (ADR-0053): no iba a
+        # poder confirmar, y este turno quedaba esperándola para nada.
+        if await self._shifts.busy_worker_ids([worker_profile_id], shift):
+            raise AssigneeBusyError()
         if await self._se_ofrecio_para_ya(shift, worker_profile_id):
             return await self._aceptar_y_confirmar(shift, worker_profile_id, company_id)
         shift.assign(worker_profile_id)
@@ -1769,14 +1820,18 @@ class ShiftService(InvitacionesMixin, AccountSuspensionEffects, SuspendedAccount
         # Un verbo por acto: el local elige, quien trabaja confirma.
         company = await self._companies.get_by_id(updated.company_id)
         local = (company.name if company is not None else None) or "Un local"
+        assert updated.confirm_by is not None  # lo pone `Shift.assign`
+        hasta = _hora(updated.confirm_by)
         await self._notify_worker(
             worker_profile_id,
             NotificationType.SHIFT_ASSIGNED,
             f"Te eligieron para {updated.title or updated.position.label}",
             f"{local} te eligió para {format_dia_y_hora_art(updated.start_at)}. "
-            "Falta que digas «¡oído!»: confirmá que vas.",
+            f"Falta que digas «¡oído!»: confirmá que vas, tenés hasta las {hasta}.",
         )
         await self._send_acceptance_email(worker_profile_id, updated)
+        # Plazos nuevos: el recordatorio y el vencimiento de su respuesta.
+        notify_scheduler()
         return updated
 
     async def _se_ofrecio_para_ya(self, shift: Shift, worker_profile_id: UUID) -> bool:
@@ -2023,6 +2078,7 @@ class ShiftService(InvitacionesMixin, AccountSuspensionEffects, SuspendedAccount
                 format_turno_art(shift.start_at, shift.end_at),
                 f"{settings.frontend_url}/my-shifts",
                 confirmado=confirmado,
+                hasta=format_hasta_art(shift.confirm_by) if shift.confirm_by else None,
             )
         except Exception:
             logger.exception(
@@ -2707,7 +2763,10 @@ class ShiftService(InvitacionesMixin, AccountSuspensionEffects, SuspendedAccount
         """El trabajador marca su llegada al turno con su ubicación."""
         shift = await self._get_assigned_to(worker_profile_id, shift_id)
         shift.check_in(latitude, longitude)
-        return await self._shifts.update(shift)
+        updated = await self._shifts.update(shift)
+        # Plazo nuevo: el aviso de marcar la salida (ADR-0053).
+        notify_scheduler()
+        return updated
 
     async def start_working(self, worker_profile_id: UUID, shift_id: UUID) -> Shift:
         """El trabajador marca el inicio efectivo del turno."""
@@ -2716,9 +2775,14 @@ class ShiftService(InvitacionesMixin, AccountSuspensionEffects, SuspendedAccount
         return await self._shifts.update(shift)
 
     async def check_out(
-        self, worker_profile_id: UUID, shift_id: UUID, latitude: float, longitude: float
+        self,
+        worker_profile_id: UUID,
+        shift_id: UUID,
+        latitude: float | None = None,
+        longitude: float | None = None,
     ) -> Shift:
-        """El trabajador marca el fin del turno con su ubicación."""
+        """El trabajador marca el fin del turno: con su ubicación si todavía no
+        terminó el horario; después, desde donde esté (`Shift.check_out`)."""
         shift = await self._get_assigned_to(worker_profile_id, shift_id)
         shift.check_out(latitude, longitude)
         updated = await self._shifts.update(shift)
@@ -2787,8 +2851,8 @@ class ShiftService(InvitacionesMixin, AccountSuspensionEffects, SuspendedAccount
                 NotificationType.SHIFT_FINISH_REMINDER,
                 "Te falta cerrar un turno",
                 (
-                    f"La persona marcó la salida de \"{updated.title or updated.position.label}\" "
-                    f"{checked_out}. Cerralo para poder calificarla y registrar el pago. "
+                    f"La salida de \"{updated.title or updated.position.label}\" quedó marcada "
+                    f"{checked_out}. Cerralo para poder calificar y registrar el pago. "
                     f"{pago} Si no lo cerrás, se cierra solo {closes_at}."
                 ),
                 link="/shifts",
@@ -2816,7 +2880,7 @@ class ShiftService(InvitacionesMixin, AccountSuspensionEffects, SuspendedAccount
                 "Oído cerró un turno",
                 (
                     f"Cerramos automáticamente \"{updated.title or updated.position.label}\": "
-                    "pasaron 72 horas desde que la persona marcó la salida. "
+                    "pasaron 72 horas desde que quedó marcada la salida. "
                     "Te queda marcarlo como pagado: como pasaron más de 48 horas "
                     "desde el fin del turno, cuenta como pago tardío."
                 ),
@@ -2858,7 +2922,8 @@ class ShiftService(InvitacionesMixin, AccountSuspensionEffects, SuspendedAccount
             if automatic:
                 title = "Se cerró tu turno"
                 message = (
-                    f"\"{name}\" se cerró solo porque pasaron 72 horas desde tu salida. "
+                    f"\"{name}\" se cerró solo: pasaron 72 horas desde que quedó "
+                    "marcada tu salida. "
                     f"Ya podés calificar a {company_name}."
                 )
             else:
@@ -2992,11 +3057,15 @@ class ShiftService(InvitacionesMixin, AccountSuspensionEffects, SuspendedAccount
             titulo = shift.title or shift.position.label
             comercio = await self._companies.get_by_id(shift.company_id)
             de = (comercio.name if comercio is not None else None) or "el comercio"
-            marcado = (
-                "El comercio ya había marcado el turno como pagado."
-                if shift.paid_at is not None
-                else "El comercio no marcó el turno como pagado."
-            )
+            if shift.cancelled_after_arrival:
+                marcado = (
+                    "El comercio canceló el turno después de que quedó marcada "
+                    "la llegada."
+                )
+            elif shift.paid_at is not None:
+                marcado = "El comercio ya había marcado el turno como pagado."
+            else:
+                marcado = "El comercio no marcó el turno como pagado."
             shift.unpaid_report_ticket_id = await self._payment_reports.open_unpaid_ticket(
                 worker_user_id=profile.user_id,
                 shift_id=shift.id,

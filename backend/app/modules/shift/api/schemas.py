@@ -12,6 +12,7 @@ from pydantic_core import PydanticCustomError
 from app.modules.shift.domain.pay_benchmark import PayBand
 from app.core.config import settings
 from app.modules.shift.domain.reconfirmacion import avisa_con_tiempo
+from app.modules.shift.domain.salida import SalidaMarcadaPor
 from app.modules.shift.domain.urgente import postularse_compromete
 from app.modules.shift.domain.value_objects import ShiftStatus
 from app.modules.worker.domain.value_objects import WorkerSkill
@@ -108,6 +109,9 @@ class ShiftResponse(BaseModel):
     check_out_latitude: float | None
     check_out_longitude: float | None
     check_out_at: datetime | None
+    # Quién marcó la salida si no fue la persona (ADR-0053): `comercio` u
+    # `oido`. En esos casos `check_out_at` es cuándo se marcó.
+    check_out_by: SalidaMarcadaPor | None = None
     paid_at: datetime | None
     # «¿Ya cobraste?» (2026-11-27): lo que dijo la persona asignada del cobro, y
     # desde cuándo puede avisar que no cobró (`None` si el turno no terminó).
@@ -136,6 +140,9 @@ class ShiftResponse(BaseModel):
     # usa para saber desde cuándo se puede marcar «No se presentó» a quien
     # tomó un turno ya empezado.
     confirmed_at: datetime | None = None
+    # Hasta cuándo puede confirmar quien fue elegido y todavía no contestó
+    # (ADR-0053). `None` en cualquier otro estado. De las partes.
+    confirm_by: datetime | None = None
     # Puntualidad real (ADR-0008 act. 2026-11-26). De las partes: si la
     # llegada la marcó el comercio y qué dijo (a horario o tarde).
     arrival_marked_by_company_at: datetime | None = None
@@ -247,6 +254,7 @@ WORKER_DATA_FIELDS = (
     "check_out_latitude",
     "check_out_longitude",
     "check_out_at",
+    "check_out_by",
     # Cuándo el comercio le pagó a quien lo trabajó: a un postulante que no
     # quedó, o a quien sólo lo guardó, no le corresponde (pasada de
     # privacidad 2026-11-19, PRI-05).
@@ -258,6 +266,7 @@ WORKER_DATA_FIELDS = (
     "last_no_show_worker_profile_id",
     "prorated_pay_amount",
     "confirmed_at",
+    "confirm_by",
     "arrival_marked_by_company_at",
     "arrival_on_time",
     "arrival_on_time_at_close",
@@ -447,6 +456,15 @@ class ShiftPublicIndexItem(BaseModel):
     published_at: datetime
 
 
+class CheckOutRequest(BaseModel):
+    """Marcar la salida (trabajador). La ubicación va sólo si todavía no
+    terminó el horario del turno; después se puede marcar sin ella y, si llega
+    igual, no se guarda (`Shift.check_out`, ADR-0053)."""
+
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+
+
 class CompanyCheckInRequest(BaseModel):
     """«Ya llegó»: el comercio marca la llegada de quien no la marcó."""
 
@@ -511,7 +529,8 @@ class AssignWorkerRequest(BaseModel):
 
 
 class GeoCheckRequest(BaseModel):
-    """Payload de check-in/check-out con la ubicación del trabajador."""
+    """Payload de la llegada o del «va en camino», con la ubicación del
+    trabajador. La salida tiene el suyo (`CheckOutRequest`)."""
 
     latitude: float = Field(ge=-90, le=90)
     longitude: float = Field(ge=-180, le=180)

@@ -33,8 +33,8 @@ class ShiftApplication:
     (turno, trabajador): quien la retiró y vuelve a postularse reactiva la
     misma (`reapply`), no crea otra.
 
-    Si quien tenía el turno asignado lo deja (rechaza, cancela o no se
-    presenta), su postulación pasa a DESASIGNADA con el motivo: el comercio la
+    Si quien tenía el turno asignado deja de tenerlo (rechaza, cancela, no se
+    presenta, no contesta a tiempo o el comercio elige a otra), su postulación pasa a DESASIGNADA con el motivo: el comercio la
     sigue viendo, al final y con su marca, y puede volver a asignarle el turno
     (`accept`). Quien fue asignado sin haberse postulado no tenía fila: se
     crea una ya DESASIGNADA (`unassigned`), para que el hecho quede escrito.
@@ -106,11 +106,13 @@ class ShiftApplication:
 
     def unassign(self, motivo: MotivoDesasignacion) -> None:
         """ACEPTADA → DESASIGNADA: quien tenía el turno lo rechazó, canceló
-        después de confirmar o no se presentó (`motivo`).
+        después de confirmar, no se presentó o no contestó a tiempo, o el
+        comercio no la quiso esperar más (`motivo`).
 
         La persona no desaparece de la lista del comercio: queda al final,
         con su marca, y se le puede volver a asignar (`accept`). No puede
-        postularse otra vez por su cuenta (`ApplicationService.apply`): ya
+        postularse otra vez por su cuenta (`ApplicationService.apply`), salvo
+        que sólo se le haya pasado el plazo (`can_reapply`): ya
         está en la lista, y la decisión de volver a elegirla es del comercio.
         Ver `ShiftService._mark_unassigned`."""
         if self.status != ApplicationStatus.ACEPTADA:
@@ -184,22 +186,33 @@ class ShiftApplication:
         self.status = ApplicationStatus.RETIRADA
         self.se_ofrecio_para_ya = False
 
-    def reapply(self, se_ofrecio_para_ya: bool = False) -> None:
-        """RETIRADA → PENDIENTE: el trabajador vuelve a postularse al turno.
+    @property
+    def can_reapply(self) -> bool:
+        """¿La persona se puede volver a postular por su cuenta? Si la retiró
+        ella (o el auto-retiro por doble turno, que actúa en su nombre), y si
+        la eligieron y se le pasó el plazo sin contestar (ADR-0053): no
+        rechazó, no canceló y no faltó, así que no hay nada que el comercio
+        tenga que decidir de nuevo. Con cualquier otra marca, no: sigue en la
+        lista del comercio, que decide si la vuelve a elegir."""
+        return self.status == ApplicationStatus.RETIRADA or (
+            self.status == ApplicationStatus.DESASIGNADA
+            and self.motivo == MotivoDesasignacion.SIN_RESPUESTA
+        )
 
-        Sólo alcanzable desde RETIRADA, que es el único estado que decide el
-        trabajador (o el auto-retiro por doble turno, que actúa en su nombre).
+    def reapply(self, se_ofrecio_para_ya: bool = False) -> None:
+        """RETIRADA, o DESASIGNADA por no contestar a tiempo → PENDIENTE: el
+        trabajador vuelve a postularse al turno (`can_reapply`).
+
         Una RECHAZADA es decisión del comercio y vuelve a PENDIENTE únicamente
-        por `restore()`, cuando el turno se reabre. Una DESASIGNADA tampoco:
-        la persona sigue en la lista del comercio, que decide si la vuelve a
-        elegir. La fecha se renueva: para
-        el comercio es una postulación nueva. Que el turno siga abierto lo
-        chequea `ApplicationService.apply`."""
-        if self.status != ApplicationStatus.RETIRADA:
+        por `restore()`, cuando el turno se reabre. La fecha se renueva: para
+        el comercio es una postulación nueva, y la marca se borra. Que el
+        turno siga abierto lo chequea `ApplicationService.apply`."""
+        if not self.can_reapply:
             raise InvalidApplicationTransitionError(
                 f"No se puede volver a postular una postulación en estado {self.status.value}"
             )
         self.status = ApplicationStatus.PENDIENTE
+        self.motivo = None
         self.created_at = datetime.now(timezone.utc)
         # El reconocimiento se recalcula con el pedido nuevo: el de la
         # postulación anterior no vale.

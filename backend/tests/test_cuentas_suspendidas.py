@@ -484,8 +484,9 @@ async def test_trabajador_suspendido_sus_turnos_se_reabren_sin_cancelacion_y_con
     assert (
         await client.post(f"/api/v1/shifts/{confirmed_id}/confirm", headers=ana)
     ).status_code == 200
-    # Y otro asignado, todavía sin confirmar.
-    assigned_id = await _assigned(client, employer, ana_id)
+    # Y otro asignado, todavía sin confirmar. Al día siguiente: a la misma hora
+    # no se la puede elegir para dos (ADR-0053).
+    assigned_id = await _assigned(client, employer, ana_id, minutes=24 * 60)
 
     assert (await _suspend(client, admin, "g6_ana11@staffya.com")).status_code == 200
 

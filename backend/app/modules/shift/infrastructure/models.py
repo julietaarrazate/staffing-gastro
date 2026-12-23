@@ -95,6 +95,12 @@ class ShiftModel(Base):
     check_out_latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     check_out_longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     check_out_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # ADR-0053: quién marcó la salida si no fue la persona, y cuándo se avisó
+    # que faltaba marcarla.
+    check_out_by: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    check_out_reminder_sent_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # «¿Ya cobraste?» (2026-11-27): lo que dijo la persona asignada.
     worker_confirmed_paid_at: Mapped[datetime | None] = mapped_column(
@@ -162,6 +168,12 @@ class ShiftModel(Base):
 
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     first_assigned_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # Plazo para confirmar de quien lo tiene ahora (ADR-0053).
+    assigned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    confirm_by: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    confirm_reminder_sent_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
     first_confirmed_at: Mapped[datetime | None] = mapped_column(

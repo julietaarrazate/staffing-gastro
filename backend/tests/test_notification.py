@@ -1,5 +1,7 @@
 """Tests del módulo notification y su integración con el ciclo de vida de turnos."""
 
+import re
+
 import pytest
 from httpx import AsyncClient
 
@@ -91,7 +93,11 @@ async def test_assign_notifies_worker(client: AsyncClient):
     # Voz de la app (2026-11-28): el local elige, quien trabaja confirma.
     assert body[0]["title"] == "Te eligieron para Mozo/a"
     assert body[0]["message"].startswith("Bar Palermo te eligió para el domingo 28/06 a las ")
-    assert body[0]["message"].endswith(". Falta que digas «¡oído!»: confirmá que vas.")
+    # Con la hora límite (ADR-0053).
+    assert re.search(
+        r"\. Falta que digas «¡oído!»: confirmá que vas, tenés hasta las \d{2}:\d{2}\.$",
+        body[0]["message"],
+    )
 
     mark_read = await client.post(
         f"/api/v1/notifications/{body[0]['id']}/read", headers=worker_headers

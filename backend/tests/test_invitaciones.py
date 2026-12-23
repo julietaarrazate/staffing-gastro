@@ -20,11 +20,13 @@ from app.modules.shift.api.dependencies import get_shift_service
 from app.modules.shift.application import scheduler
 from app.modules.shift.domain.exceptions import ShiftConcurrentModificationError
 from app.modules.shift.domain.invitacion import (
+    TurnoNoInvitableError,
+    vencimiento_para,
+)
+from app.modules.shift.domain.plazo_de_respuesta import (
     PLAZO_TURNO_DEL_DIA,
     PLAZO_TURNO_INMINENTE,
     PLAZO_TURNO_LEJANO,
-    TurnoNoInvitableError,
-    vencimiento_para,
 )
 from app.modules.shift.infrastructure.models import ShiftInvitationModel
 from app.modules.shift.infrastructure.repositories import SqlAlchemyShiftRepository

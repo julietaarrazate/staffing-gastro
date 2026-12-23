@@ -65,7 +65,9 @@ class ApplicationService:
         turno), postularse de nuevo la reactiva: vuelve a PENDIENTE con fecha
         nueva y el comercio recibe el aviso como con una postulación nueva. Es
         lo que promete la app al cancelar ("si sigue abierto, podés volver a
-        postularte"). Cualquier otro estado es `AlreadyAppliedError`; si tuvo
+        postularte"). También se reactiva la de quien fue elegido y no
+        contestó a tiempo (`can_reapply`, ADR-0053). Cualquier otro estado es
+        `AlreadyAppliedError`; si tuvo
         el turno asignado y lo dejó (DESASIGNADA), `AlreadyUnassignedError`:
         ya está en la lista del comercio, al final, y es el comercio quien
         decide si lo vuelve a elegir."""
@@ -108,7 +110,7 @@ class ApplicationService:
         )
         # Primero «ya postulado» / «ya tuvo el turno»: a quien ya está en la
         # lista no se le pregunta nada.
-        if existing is not None and existing.status not in (ApplicationStatus.RETIRADA,):
+        if existing is not None and not existing.can_reapply:
             if existing.status == ApplicationStatus.DESASIGNADA:
                 raise AlreadyUnassignedError(str(shift_id))
             raise AlreadyAppliedError(str(shift_id))
@@ -122,13 +124,9 @@ class ApplicationService:
                     se_ofrecio_para_ya=se_ofrecio_para_ya,
                 )
             )
-        elif existing.status == ApplicationStatus.RETIRADA:
+        else:
             existing.reapply(se_ofrecio_para_ya=se_ofrecio_para_ya)
             application = await self._applications.update(existing)
-        elif existing.status == ApplicationStatus.DESASIGNADA:
-            raise AlreadyUnassignedError(str(shift_id))
-        else:
-            raise AlreadyAppliedError(str(shift_id))
         # El turno pudo asignarse o cancelarse entre la lectura de arriba y esta
         # escritura (CON-04): `_reject_pending_applicants` ya recorrió la lista
         # sin ver esta fila, y quedaría «pendiente» para siempre.

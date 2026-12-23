@@ -548,6 +548,7 @@ def render_shift_accepted_email_html(
     link: str,
     *,
     confirmado: bool = False,
+    hasta: str | None = None,
 ) -> str:
     """"Te aceptaron para un turno": el mail que decide si alguien llega.
 
@@ -559,7 +560,11 @@ def render_shift_accepted_email_html(
 
     `confirmado` (carril urgente, ADR-0034): la persona ya había dicho «Puedo
     ir ya», así que el turno quedó confirmado al aceptarla: el mail no pide
-    confirmar nada."""
+    confirmar nada.
+
+    `hasta` es la hora límite para confirmar, también formateada
+    (`format_hasta_art`, ADR-0053): pasada esa hora el turno vuelve a buscar
+    personal, y el mail lo tiene que decir."""
     if confirmado:
         intro = f"<strong>{escape(company_name)}</strong> te aceptó. Como ya habías dicho que podías ir, el turno quedó confirmado: no hace falta que hagas nada más."
         cta = "Ver mi turno"
@@ -567,9 +572,12 @@ def render_shift_accepted_email_html(
         pre = "Ya quedó confirmado."
         titulo = "¡Turno confirmado!"
     else:
-        intro = f"<strong>{escape(company_name)}</strong> te eligió para este turno. Falta un paso: confirmá que vas."
+        paso = f"confirmá que vas antes de <strong>{escape(hasta)}</strong>" if hasta else "confirmá que vas"
+        intro = f"<strong>{escape(company_name)}</strong> te eligió para este turno. Falta un paso: {paso}."
         cta = "Confirmar que voy"
         nota = "Si no podés ir, avisá desde el mismo lugar: el comercio busca a otra persona a tiempo y no te afecta la reputación."
+        if hasta:
+            nota += " Si no contestás a tiempo, el turno vuelve a buscar personal."
         pre = "Confirmá que vas."
         titulo = "¡Te eligieron!"
     body = f"""

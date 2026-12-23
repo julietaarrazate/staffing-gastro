@@ -21,6 +21,10 @@ _CANCELO_COMERCIO = "El comercio canceló este turno."
 _CANCELASTE = "Ya cancelaste este turno."
 _VENCIO = "Este turno venció sin cubrirse."
 _SIN_NADIE = "Este turno no tiene a nadie asignado."
+_YA_SE_TRABAJO_SIN_SALIDA = (
+    "Este turno ya se trabajó, no se puede cancelar. Tocá «Ya se fue» para "
+    "cerrarlo y pagarlo; si hubo un problema, escribinos desde Soporte."
+)
 
 # Acción -> estado actual -> texto. Si el estado no está, se usa `_GENERICO`.
 _TEXTOS: dict[str, dict[S, str]] = {
@@ -78,9 +82,27 @@ _TEXTOS: dict[str, dict[S, str]] = {
         S.BUSCANDO_PERSONAL: "Este turno ya no está asignado a vos.",
         S.PUBLICADO: "Este turno ya no está asignado a vos.",
     },
+    # El comercio no espera más a quien eligió (ADR-0053).
+    "elegir_a_otra": {
+        S.BORRADOR: _SIN_NADIE,
+        S.PUBLICADO: _SIN_NADIE,
+        S.BUSCANDO_PERSONAL: "Este turno ya está buscando personal: elegí entre los postulantes.",
+        S.CONFIRMADO: "Esta persona ya confirmó el turno. Si no lo necesitás, cancelalo.",
+        S.EN_CAMINO: "Esta persona ya confirmó el turno. Si no lo necesitás, cancelalo.",
+        S.CHECK_IN: "Este turno ya empezó.",
+        S.TRABAJANDO: "Este turno ya empezó.",
+        S.CHECK_OUT: _TERMINO,
+        S.FINALIZADO: _TERMINO,
+        S.PAGADO: _TERMINO,
+        S.CANCELADO: _CANCELASTE,
+        S.NO_CUBIERTO: _VENCIO,
+    },
     "cancelar": {
         S.CANCELADO: _CANCELASTE,
         S.NO_CUBIERTO: "Este turno venció sin cubrirse: no hace falta cancelarlo.",
+        # Con el horario cumplido y la salida sin marcar (ADR-0053).
+        S.CHECK_IN: _YA_SE_TRABAJO_SIN_SALIDA,
+        S.TRABAJANDO: _YA_SE_TRABAJO_SIN_SALIDA,
         S.CHECK_OUT: (
             "Este turno ya se trabajó, no se puede cancelar. Finalizalo y "
             "pagalo; si hubo un problema, escribinos desde Soporte."
@@ -178,6 +200,20 @@ _TEXTOS: dict[str, dict[S, str]] = {
         S.CANCELADO: _CANCELO_COMERCIO,
         S.NO_CUBIERTO: _VENCIO,
     },
+    # «Ya se fue»: el comercio marca la salida que la persona no marcó.
+    "ya_se_fue": {
+        S.BORRADOR: _SIN_NADIE,
+        S.PUBLICADO: _SIN_NADIE,
+        S.BUSCANDO_PERSONAL: _SIN_NADIE,
+        S.ASIGNADO: "Todavía no confirmó el turno.",
+        S.CONFIRMADO: "Primero marcá la llegada con «Ya llegó».",
+        S.EN_CAMINO: "Primero marcá la llegada con «Ya llegó».",
+        S.CHECK_OUT: "La salida ya está marcada: te falta cerrar el turno.",
+        S.FINALIZADO: "Este turno ya está cerrado.",
+        S.PAGADO: "Este turno ya está cerrado y pagado.",
+        S.CANCELADO: _CANCELASTE,
+        S.NO_CUBIERTO: _VENCIO,
+    },
     "cerrar": {
         S.CONFIRMADO: "El trabajador todavía no marcó su llegada.",
         S.EN_CAMINO: "El trabajador todavía no marcó su llegada.",
@@ -217,6 +253,31 @@ for _estado in (S.BORRADOR, S.PUBLICADO, S.BUSCANDO_PERSONAL, S.ASIGNADO):
 def no_se_puede(accion: str, estado: S) -> str:
     """Texto para quien intentó `accion` con el turno en `estado`."""
     return _TEXTOS.get(accion, {}).get(estado, _GENERICO)
+
+
+# --- Salida y plazo para confirmar (ADR-0053) ---------------------------------
+
+SALIDA_ANTES_SIN_UBICACION = (
+    "Para marcar la salida antes de que termine el turno tenés que estar en el "
+    "local, con la ubicación prendida."
+)
+YA_NO_SE_PUEDE_OFRECER = (
+    "Este turno ya empezó y le queda poco horario: no se lo podemos ofrecer a "
+    "otra persona. Si no confirma a tiempo, se cierra solo."
+)
+# Sólo lo levanta un chequeo automático que llegó antes de hora: no lo ve nadie.
+TODAVIA_EN_PLAZO = "Todavía no se cumplió el plazo."
+
+
+def salida_desde_cualquier_lado(cuando: str) -> str:
+    """Se suma al «tenés que estar en el local»: qué hacer si ya se fue.
+    `cuando` es «hoy a las 23:00» (`format_inicio_art`)."""
+    return f"Cuando termine el turno, {cuando}, la podés marcar desde donde estés."
+
+
+def todavia_no_se_fue(cuando: str) -> str:
+    """Al comercio que toca «Ya se fue» antes de que termine el horario."""
+    return f"El turno termina {cuando}: hasta entonces la salida la marca la persona."
 
 
 # --- «Cerrar turno» de la admin (decisión 21, ADR-0024) ----------------------

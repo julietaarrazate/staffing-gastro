@@ -28,6 +28,16 @@ class NotificationType(str, Enum):
     # el turno. Tipo propio (y no `shift_checked_out`) para que su push vaya
     # con urgencia normal: puede caer de madrugada si la salida fue de noche.
     SHIFT_FINISH_REMINDER = "shift_finish_reminder"
+    # ADR-0053. Plazo para confirmar: a la persona elegida, a mitad de camino;
+    # y cuando el turno dejó de ser suyo sin que llegara a confirmar (venció el
+    # plazo o el comercio eligió a otra persona). No le cuesta reputación.
+    CONFIRM_REMINDER = "confirm_reminder"
+    ASSIGNMENT_ENDED = "assignment_ended"
+    # ADR-0053. Salida sin marcar: a los dos, cuando termina el horario; y a la
+    # persona, cuando la marcó el comercio u Oído.
+    CHECK_OUT_REMINDER = "check_out_reminder"
+    WORKER_NOT_CHECKED_OUT = "worker_not_checked_out"
+    CHECK_OUT_MARKED = "check_out_marked"
     SHIFT_REOPENED = "shift_reopened"
     CHAT_MESSAGE = "chat_message"
     REVIEW_RECEIVED = "review_received"
@@ -124,6 +134,12 @@ _DEEP_LINKS: dict[NotificationType, str] = {
     NotificationType.SHIFT_CANCELLED: "/my-shifts",
     NotificationType.CHECKIN_REMINDER: "/my-shifts",
     NotificationType.ARRIVAL_MARKED_BY_COMPANY: "/my-shifts",
+    NotificationType.CONFIRM_REMINDER: "/my-shifts",
+    NotificationType.CHECK_OUT_REMINDER: "/my-shifts",
+    NotificationType.CHECK_OUT_MARKED: "/my-shifts",
+    # Ya no es suyo: cada aviso trae su link (el turno, si se puede volver a
+    # postular); el respaldo es el Inicio, con otros turnos.
+    NotificationType.ASSIGNMENT_ENDED: "/feed",
     NotificationType.DEPARTURE_REMINDER: "/my-shifts",
     NotificationType.RECONFIRM_REQUEST: "/my-shifts",
     # Turno todavía no suyo. Los avisos nuevos traen su `link` a /turno/<id>;
@@ -149,6 +165,7 @@ _DEEP_LINKS: dict[NotificationType, str] = {
     NotificationType.SHIFT_REOPENED: "/shifts",
     NotificationType.WORKER_EN_ROUTE: "/shifts",
     NotificationType.WORKER_NOT_CHECKED_IN: "/shifts",
+    NotificationType.WORKER_NOT_CHECKED_OUT: "/shifts",
     NotificationType.WORKER_NOT_RECONFIRMED: "/shifts",
     NotificationType.WORKER_CONFIRMED_PAID: "/shifts",
     NotificationType.WORKER_REPORTED_UNPAID: "/shifts",

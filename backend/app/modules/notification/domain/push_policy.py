@@ -53,9 +53,10 @@ DEFAULT_PUSH_POLICY = PushPolicy(ttl_seconds=24 * _HOUR, urgency=PushUrgency.NOR
 _TURNO_CERCA = PushPolicy(ttl_seconds=30 * _MINUTE, urgency=PushUrgency.HIGH)
 _ACCION_SOBRE_TURNO = PushPolicy(ttl_seconds=12 * _HOUR, urgency=PushUrgency.HIGH)
 
-# Invitación a un turno (ADR-0046): vence entre 15 minutos y 4 horas según
-# lo urgente que sea el turno. Una hora de vida del push es el término medio:
-# si llega tarde, la pantalla ya dice que venció.
+# Invitación a un turno (ADR-0046) o recordatorio de confirmar (ADR-0053):
+# vencen entre 15 minutos y 4 horas según lo urgente que sea el turno. Una hora
+# de vida del push es el término medio: si llega tarde, la pantalla ya dice que
+# venció.
 _INVITACION = PushPolicy(ttl_seconds=1 * _HOUR, urgency=PushUrgency.HIGH)
 
 _AVISO_DEL_MOMENTO = PushPolicy(ttl_seconds=30 * _MINUTE, urgency=PushUrgency.HIGH)
@@ -82,6 +83,13 @@ _RULES: dict[NotificationType, PushPolicy] = {
     _N.SHIFT_REOPENED: _ACCION_SOBRE_TURNO,
     _N.SHIFT_NOT_COVERED: _ACCION_SOBRE_TURNO,
     _N.SHIFT_INVITATION: _INVITACION,
+    _N.CONFIRM_REMINDER: _INVITACION,
+    # Ya no tiene el turno: si estaba por salir, que no salga.
+    _N.ASSIGNMENT_ENDED: _ACCION_SOBRE_TURNO,
+    # Falta marcar la salida: los dos la pueden marcar, y sirve aunque llegue
+    # más tarde (la marca Oído recién a las 12 horas).
+    _N.CHECK_OUT_REMINDER: _ACCION_SOBRE_TURNO,
+    _N.WORKER_NOT_CHECKED_OUT: _ACCION_SOBRE_TURNO,
     # «Nadie aceptó tu invitación»: pide invitar a otras personas.
     _N.SHIFT_INVITATIONS_UNANSWERED: _ACCION_SOBRE_TURNO,
     _N.CHAT_MESSAGE: _ACCION_SOBRE_TURNO,
@@ -109,6 +117,8 @@ DEFAULT_POLICY_TYPES: frozenset[NotificationType] = frozenset(
         # Recordatorio de cerrar el turno: sale a la hora de la salida más un
         # día, que puede ser de madrugada; no tiene que despertar a nadie.
         _N.SHIFT_FINISH_REMINDER,
+        # La salida la marcó otro: informativo, y puede caer de madrugada.
+        _N.CHECK_OUT_MARKED,
         # Informativo: no pide hacer nada ahora.
         _N.APPLICATIONS_WITHDRAWN,
         _N.REVIEW_RECEIVED,

@@ -47,6 +47,7 @@ def _shift():
         position=WorkerSkill.MOZO,
         start_at=start,
         end_at=start + timedelta(hours=6),
+        confirm_by=start - timedelta(hours=20),
     )
 
 
