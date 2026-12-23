@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { X_IMAGE_URL } from "@/lib/og";
 import { WORKER_SKILLS } from "@/lib/types";
 import {
   ALTA_LOCAL,
@@ -147,6 +148,8 @@ describe("páginas públicas", () => {
     expect(m.title).toEqual({ absolute: "Trabajo de mozo por turno en CABA | Oído" });
     expect(m.alternates?.canonical).toBe("/puestos/mozo");
     expect((m.openGraph as { images?: unknown[] }).images?.length).toBeGreaterThan(0);
+    // Sin la suya, X usa la cuadrada de WhatsApp y la recorta.
+    expect((m.twitter as { images?: { url: string }[] }).images?.[0].url).toBe(X_IMAGE_URL);
   });
 
   it("el título de un puesto dice la búsqueda de quien trabaja y dónde", () => {
