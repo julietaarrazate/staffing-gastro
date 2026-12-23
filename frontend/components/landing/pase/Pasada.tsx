@@ -14,6 +14,10 @@ type Turno = (typeof TURNOS)[number];
 const CRECE = 1.42;
 /** El aire entre la frase y la tarjeta que le pasa justo por encima; con la pastilla, el mínimo de las que pasan por sus puntas. */
 const AIRE = 28;
+/** En una pantalla baja, el aire se achica antes que la tarjeta. */
+const AIRE_BAJA = 14;
+/** La parte de la bandeja, arriba y abajo, que está vacía: puede pasar por detrás del encabezado o del borde sin que se corte el contenido. */
+const BORDE = 0.23;
 const AIRE_PASTILLA = 12;
 /** Las palabras sí se rozan, como en la referencia: hasta cuántos píxeles se les mete una tarjeta por detrás. */
 const ROCE = 9;
@@ -264,7 +268,7 @@ export default function Pasada({ lado, vuelta }: { lado: Lado; vuelta: number })
       const medio = centro.offsetHeight / 2;
       // `offsetTop` es el centro de la frase. El lugar que hay a cada lado: arriba está el encabezado.
       const eje = centro.offsetTop;
-      const lugar = Math.min(eje - 76, alto - eje - 16);
+      const lugar = Math.min(eje - 72, alto - eje - 2);
       // Lo que hay en el centro, renglón por renglón y desde el eje: la tarjeta puede pasar por al lado de uno corto.
       const caja = centro.getBoundingClientRect();
       const desdeElEje = (r: DOMRect, roza: boolean) => {
@@ -284,8 +288,8 @@ export default function Pasada({ lado, vuelta }: { lado: Lado; vuelta: number })
       m.dibujo = cuerpos[0].offsetWidth / m.lado;
       m.paso = m.lado + (parseFloat(estilo.columnGap) || 0);
       m.ritmo = parseFloat(estilo.getPropertyValue("--ritmo")) || 1.5;
-      m.carril = medio + AIRE;
-      m.crece = Math.min(CRECE, (lugar - m.carril) / m.lado);
+      m.carril = medio + Math.max(AIRE_BAJA, Math.min(AIRE, lugar - medio - m.lado * CRECE));
+      m.crece = Math.min(CRECE, (lugar - m.carril) / (m.lado * (1 - BORDE)));
       const botonEntra = medio + BAJO_LA_PASTILLA + boton.offsetHeight + 16 <= alto - eje && boton.offsetWidth <= m.ancho - 16;
       if (m.crece < 0.78 || !botonEntra) return quieta();
       // Dónde se acomoda el botón al final.
@@ -293,7 +297,7 @@ export default function Pasada({ lado, vuelta }: { lado: Lado; vuelta: number })
       // Con tope: en un monitor ancho, si empiezan a crecer desde más lejos se rozan antes de separarse.
       m.cerca = Math.min(m.ancho * 0.42, 590);
       const alCentro = (m.lado * m.crece) / 2;
-      m.cresta = Math.max(m.carril + alCentro, Math.min(alto * 0.34, 340, lugar - alCentro));
+      m.cresta = Math.max(m.carril + alCentro, Math.min(alto * 0.34, 340, lugar - alCentro * (1 - 2 * BORDE)));
       const pisa = (a: Arco) => {
         for (let d = 0; ; d += 4) {
           const mitad = (m.lado * tamano(d)) / 2;

@@ -464,6 +464,13 @@ test.describe("el cierre en el celular", () => {
       await page.goto("/");
       const cierre = page.locator("#cierre");
       await expect(cierre).toHaveAttribute("data-aro", "");
+      // Primero entran el título y los botones: suben 20 px al aparecer, y a mitad de camino el roce daba distinto según qué tan rápido cargara la página.
+      for (const parte of ["[data-cierre-titulo]", "[data-cierre-botones]"]) {
+        await cierre.locator(parte).evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+        await expect
+          .poll(() => cierre.locator(`[data-reveal]:has(${parte})`).evaluate((el) => el.dataset.reveal === "shown" && el.getAnimations().length === 0))
+          .toBe(true);
+      }
       const en = (parte: number) =>
         page.evaluate(async (f) => {
           const c = document.querySelector<HTMLElement>("#cierre")!;
@@ -606,6 +613,50 @@ for (const [width, height] of [[1280, 800], [768, 1024], [390, 844]]) {
     expect(final.preguntas).toBeGreaterThanOrEqual(0);
   });
 }
+
+// Una notebook con la ventana baja (Julieta, 2026-12-22: medía 115 px): el borde vacío de la tarjeta pasa por detrás del encabezado o del borde de abajo; el contenido, nunca.
+test("los dos lados, en una compu de poca altura: la tarjeta del centro crece y su contenido se ve entero, a 1280x577", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 577 });
+  await sinSesion(page);
+  await page.goto("/");
+  const lados = page.locator("[data-pase-lados]");
+  await expect(lados.locator(".pase-pasada")).toHaveAttribute("data-listo", "");
+  await expect(lados.locator(".pase-pasada")).toHaveAttribute("data-recorrido", "si");
+  for (const [lado, caras] of [["Quiero trabajar", "trabajo"], ["Necesito personal", "local"]]) {
+    await lados.locator("[data-pase-pastilla]").getByRole("button", { name: lado }).click();
+    await expect(lados.locator(".pase-pasada-fila")).toHaveAttribute("data-caras", caras);
+    await page.waitForTimeout(950);
+    const m = await page.evaluate(async (cual) => {
+      const pista = document.querySelector<HTMLElement>(".pase-pasada")!;
+      const desde = pista.getBoundingClientRect().top + window.scrollY;
+      const largo = pista.offsetHeight - window.innerHeight;
+      const toca = (a: DOMRect, b: DOMRect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+      const peor = { centro: new Array<number>(14).fill(0), tocanLaPastilla: 0, seTocan: 0, arriba: Infinity, abajo: Infinity };
+      for (let i = 0; i <= 120; i++) {
+        window.scrollTo(0, desde + (largo * i) / 120);
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const encabezado = document.querySelector("header")!.getBoundingClientRect().bottom;
+        const pastilla = document.querySelector("[data-pase-pastilla]")!.getBoundingClientRect();
+        const cajas = [...document.querySelectorAll(".pase-cuerpo")].map((el, n) => ({ n, el, r: el.getBoundingClientRect() })).filter(({ r }) => r.right > 0 && r.left < window.innerWidth);
+        cajas.forEach(({ n, el, r }, k) => {
+          if (r.left < window.innerWidth / 2 && r.right > window.innerWidth / 2) peor.centro[n] = Math.max(peor.centro[n], r.width);
+          if (toca(r, pastilla)) peor.tocanLaPastilla++;
+          if (cajas.some((otra, j) => j > k && toca(r, otra.r))) peor.seTocan++;
+          const contenido = el.querySelector(`.pase-cara-${cual} .pase-mini`)!.getBoundingClientRect();
+          peor.arriba = Math.min(peor.arriba, contenido.top - encabezado);
+          peor.abajo = Math.min(peor.abajo, window.innerHeight - contenido.bottom);
+        });
+      }
+      return { ...peor, centro: Math.min(...peor.centro) };
+    }, caras);
+    // Las catorce, no sólo la más grande.
+    expect(m.centro, lado).toBeGreaterThanOrEqual(180);
+    expect(m.tocanLaPastilla, lado).toBe(0);
+    expect(m.seTocan, lado).toBe(0);
+    expect(m.arriba, `${lado}: el contenido, debajo del encabezado`).toBeGreaterThanOrEqual(0);
+    expect(m.abajo, `${lado}: el contenido, dentro de la pantalla`).toBeGreaterThanOrEqual(0);
+  }
+});
 
 for (const [ancho, alto] of [
   [1440, 900],
@@ -950,6 +1001,38 @@ test("las preguntas cuentan el arranque en positivo y por toda la Ciudad", async
   // Julieta, 2026-12-13: sin «todavía no» y sin un barrio primero.
   await expect(preguntas.getByText(/Todavía no|Abrimos primero en Palermo/)).toHaveCount(0);
 });
+
+for (const [ancho, alto] of [[390, 844], [1440, 900]] as const) {
+  test(`las preguntas van sin título a la vista, en una columna, y la abierta se pinta de gris, a ${ancho}x${alto}`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: alto });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await sinSesion(page);
+    await page.goto("/");
+    const seccion = page.locator("#preguntas");
+    await seccion.scrollIntoViewIfNeeded();
+    // Julieta, 2026-12-23: «ya se sobreentiende». El título queda para los lectores de pantalla.
+    const titulo = await seccion.getByRole("heading", { name: "Preguntas frecuentes" }).boundingBox();
+    expect(titulo!.width).toBeLessThanOrEqual(1);
+    const filas = seccion.locator("details");
+    const cajas = await filas.evaluateAll((els) =>
+      els.map((e) => e.getBoundingClientRect()).map((r) => ({ x: Math.round(r.x), ancho: Math.round(r.width), arriba: r.top, abajo: r.bottom })),
+    );
+    // Todas del mismo ancho, centradas y una debajo de la otra.
+    expect(new Set(cajas.map((c) => `${c.x}/${c.ancho}`)).size).toBe(1);
+    expect(Math.abs(cajas[0].x * 2 + cajas[0].ancho - ancho)).toBeLessThanOrEqual(1);
+    for (let i = 1; i < cajas.length; i++) expect(cajas[i].arriba).toBeGreaterThanOrEqual(cajas[i - 1].abajo - 1);
+    // El renglón se toca en todo su ancho, también en la punta.
+    const sinPintar = "rgba(0, 0, 0, 0)";
+    const segunda = filas.nth(1);
+    await expect(segunda).toHaveCSS("background-color", sinPintar);
+    await segunda.locator("summary").click({ position: { x: cajas[1].ancho - 4, y: 36 } });
+    await expect(segunda).toHaveAttribute("open", "");
+    await page.mouse.move(1, 1);
+    await expect(segunda).not.toHaveCSS("background-color", sinPintar);
+    await expect(filas.nth(2)).toHaveCSS("background-color", sinPintar);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+}
 
 test("el pie tiene «Compartir»: abre el menú del teléfono con el link, o WhatsApp si no hay", async ({ page }) => {
   // Con menú de compartir (celular): recibe el texto y el link por separado.
