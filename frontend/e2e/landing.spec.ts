@@ -345,6 +345,7 @@ test("el problema va antes de la solución: el mensaje se arma como un chat al l
   await expect(chat).toHaveAttribute("data-chat", "espera");
   await expect(globo).toHaveCSS("opacity", "0");
   await expect(ultima).toHaveCSS("opacity", "0");
+  await expect(problema.locator(".pase-chat-ventana")).toHaveCSS("opacity", "0");
   const alto = await problema.evaluate((el) => (el as HTMLElement).offsetHeight);
   // Al llegar entran el mensaje y, al final, la última palabra de la pregunta.
   await chat.scrollIntoViewIfNeeded();
@@ -353,6 +354,11 @@ test("el problema va antes de la solución: el mensaje se arma como un chat al l
   await expect(globo).toHaveCSS("opacity", "1");
   await expect(ultima).toHaveCSS("opacity", "1");
   await expect(problema.locator(".pase-chat-puntos")).toHaveCSS("opacity", "0");
+  // Y después de la pregunta la contesta Lucía: la foto encendida, la nota escrita y la flecha entera.
+  await expect(problema.locator(".pase-chat-escena picture")).toHaveCSS("opacity", "1");
+  await expect(problema.locator(".pase-chat-nota")).toHaveText("Lucía, libre hoy a 4 cuadras");
+  await expect(problema.locator(".pase-chat-nota span").last()).toHaveCSS("clip-path", "none");
+  await expect(problema.locator(".pase-chat-nota path").last()).toHaveCSS("stroke-dashoffset", "0px");
   expect(await problema.evaluate((el) => (el as HTMLElement).offsetHeight)).toBe(alto);
   // Si se va y vuelve, queda armado.
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -430,7 +436,8 @@ test("una idea por pantalla: el problema, la comanda del celular y el cierre la 
     for (const selector of secciones) {
       const m = await page.locator(selector).evaluate((el) => {
         const caja = el.getBoundingClientRect();
-        const piezas = [...el.querySelectorAll("h2, p, a, [data-palabra]")].map((x) => x.getBoundingClientRect()).filter((r) => r.width > 0);
+        // La nota de Lucía va aparte: está sobre la foto, y tiene su propia prueba.
+        const piezas = [...el.querySelectorAll("h2, p:not(.pase-chat-nota), a, [data-palabra]")].map((x) => x.getBoundingClientRect()).filter((r) => r.width > 0);
         const arriba = Math.min(...piezas.map((r) => r.top)) - caja.top;
         const abajo = caja.bottom - Math.max(...piezas.map((r) => r.bottom));
         return { alto: caja.height / window.innerHeight, arriba, abajo, costado: Math.min(...piezas.map((r) => Math.min(r.left, window.innerWidth - r.right))) };
@@ -440,7 +447,9 @@ test("una idea por pantalla: el problema, la comanda del celular y el cierre la 
       expect(m.arriba, `${selector} en ${medida}: no queda bajo el encabezado`).toBeGreaterThanOrEqual(64);
       expect(m.abajo, `${selector} en ${medida}: aire abajo`).toBeGreaterThanOrEqual(24);
       // Acostado, el encabezado se lleva buena parte del alto y el chat baja un poco para esquivarlo.
-      if (height > 500 && selector !== 'section[aria-labelledby="pedilo-titulo"]') expect(Math.abs(m.arriba - m.abajo), `${selector} en ${medida}: centrado`).toBeLessThanOrEqual(4);
+      // En una pantalla vertical, el chat va arriba y Lucía ocupa lo que queda.
+      const conLuciaAbajo = selector === "#problema" && height > width;
+      if (height > 500 && !conLuciaAbajo && selector !== 'section[aria-labelledby="pedilo-titulo"]') expect(Math.abs(m.arriba - m.abajo), `${selector} en ${medida}: centrado`).toBeLessThanOrEqual(4);
       expect(m.costado, `${selector} en ${medida}: margen a los costados`).toBeGreaterThanOrEqual(15);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), medida).toBeLessThanOrEqual(0);
@@ -451,6 +460,54 @@ test("una idea por pantalla: el problema, la comanda del celular y el cierre la 
   await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
   const derecha = await page.locator("#problema").evaluate((el) => Math.max(...[...el.querySelectorAll(".pase-chat-globo, [data-palabra]")].map((x) => x.getBoundingClientRect().right)));
   expect(derecha, "letra al doble en 320 px").toBeLessThanOrEqual(320 - 15);
+});
+
+// Lucía contesta la pregunta (Julieta, 2026-12-23): su foto y una nota en tiza con una flecha.
+test("la nota de Lucía entra entera al lado de su cara, sin taparla ni tocar la pregunta, en vertical y en horizontal", async ({ page }) => {
+  await sinSesion(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const [width, height] of [[320, 568], [344, 882], [390, 664], [390, 844], [768, 1024], [640, 600], [667, 375], [844, 390], [1024, 768], [1280, 577], [1440, 900], [1920, 1080]]) {
+    const medida = `${width} x ${height}`;
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    const foto = page.locator(".pase-chat-escena img");
+    await foto.scrollIntoViewIfNeeded();
+    const alLado = width >= 640 && width >= height;
+    await expect.poll(() => foto.evaluate((f: HTMLImageElement) => (f.complete && f.naturalWidth > 0 ? f.currentSrc : "")), medida).toContain(alLado ? "moza-ancha.webp" : "moza-alta.webp");
+    const m = await page.locator("#problema").evaluate((el, alLado) => {
+      type Caja = { left: number; right: number; top: number; bottom: number };
+      const juntar = (piezas: Element[]): Caja => {
+        const r = piezas.map((x) => x.getBoundingClientRect());
+        return { left: Math.min(...r.map((x) => x.left)), right: Math.max(...r.map((x) => x.right)), top: Math.min(...r.map((x) => x.top)), bottom: Math.max(...r.map((x) => x.bottom)) };
+      };
+      const seCruzan = (a: Caja, b: Caja) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      const seccion = el.getBoundingClientRect();
+      const escena = el.querySelector(".pase-chat-escena")!.getBoundingClientRect();
+      // Dónde está la cara en cada foto, en partes de su ancho y su alto.
+      const [izq, der, arr, aba] = alLado ? [0.42, 0.55, 0.075, 0.4] : [0.36, 0.592, 0.4, 0.605];
+      const cara = { left: escena.left + izq * escena.width, right: escena.left + der * escena.width, top: escena.top + arr * escena.height, bottom: escena.top + aba * escena.height };
+      const nota = juntar([...el.querySelectorAll(".pase-chat-nota span, .pase-chat-nota path")]);
+      const chat = [...el.querySelectorAll(".pase-chat-hora, .pase-chat-globo, [data-palabra]")].map((x) => juntar([x]));
+      return {
+        notaALaCara: nota.left - cara.right,
+        tapaLaCara: [nota, ...chat].some((c) => seCruzan(c, cara)),
+        tocaElChat: chat.some((c) => seCruzan(c, nota)),
+        margen: Math.min(seccion.right - nota.right, seccion.bottom - nota.bottom, seccion.bottom - cara.bottom),
+        bajoElEncabezado: Math.min(nota.top, cara.top) - seccion.top,
+        letra: parseFloat(getComputedStyle(el.querySelector(".pase-chat-nota")!).fontSize),
+        desborde: document.documentElement.scrollWidth - window.innerWidth,
+      };
+    }, alLado);
+    const donde = `${medida}: ${JSON.stringify(m)}`;
+    expect(m.tapaLaCara, donde).toBe(false);
+    expect(m.tocaElChat, donde).toBe(false);
+    // Al lado de ella, no suelta en el medio de la foto.
+    expect(m.notaALaCara, donde).toBeLessThan(width * 0.1);
+    expect(m.margen, donde).toBeGreaterThanOrEqual(15);
+    expect(m.bajoElEncabezado, donde).toBeGreaterThanOrEqual(68);
+    expect(m.letra, donde).toBeGreaterThanOrEqual(15);
+    expect(m.desborde, donde).toBeLessThanOrEqual(0);
+  }
 });
 
 // El final de Square (Julieta, 2026-12-22): en la compu y en el celular son dos animaciones distintas.
@@ -1365,6 +1422,8 @@ test.describe("con reducir movimiento", () => {
     // El problema, armado entero de entrada.
     await expect(page.locator(".pase-chat-globo")).toHaveCSS("opacity", "1");
     await expect(page.locator(".pase-chat [data-palabra]").last()).toHaveCSS("opacity", "1");
+    await expect(page.locator(".pase-chat-ventana")).toHaveCSS("opacity", "1");
+    await expect(page.locator(".pase-chat-nota span").last()).toHaveCSS("animation-name", "none");
     // Los dos lados: la frase y, debajo, las tarjetas quietas en grilla. Nada pasa ni queda fijo.
     const lados = page.locator("[data-pase-lados]");
     await lados.locator("[data-pase-pastilla]").scrollIntoViewIfNeeded();
@@ -1549,6 +1608,8 @@ test.describe("sin JavaScript", () => {
     await expect(page.locator(".pase-chat-globo")).toContainText("Perdón, hoy no llego");
     await expect(page.locator(".pase-chat-globo")).toHaveCSS("opacity", "1");
     await expect(page.locator(".pase-chat [data-palabra]").last()).toHaveCSS("opacity", "1");
+    await expect(page.locator(".pase-chat-ventana")).toHaveCSS("opacity", "1");
+    await expect(page.locator(".pase-chat-nota")).toBeVisible();
     // Sin tarjetas, los ejemplos se leen como lista.
     await expect(page.locator("#trabajar li")).toHaveCount(14);
     await expect(page.locator("#trabajar li").first()).toBeVisible();

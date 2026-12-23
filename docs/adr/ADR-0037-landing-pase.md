@@ -122,3 +122,8 @@ precargarían igual.
   por oficio en el inicio, y las de las tarjetas y el cierre. La comanda del
   inicio acompaña al puesto del título, y los títulos pasan de peso 800 a 500
   (`docs/historial/2026-12-22-inicio-fotos-propias-y-comanda.md`).
+- **2026-12-23 (pedido de Julieta):** la pregunta del problema tiene
+  respuesta en la misma pantalla: la foto de Lucía y una nota en tiza con una
+  flecha, «Lucía, libre hoy, a 4 cuadras», que se escribe sola. En una pantalla
+  horizontal el chat pasa a la izquierda
+  (`docs/historial/2026-12-23-landing-tiza-lucia.md`).
