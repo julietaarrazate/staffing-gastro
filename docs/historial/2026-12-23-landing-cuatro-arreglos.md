@@ -14,7 +14,7 @@ al sacar las capturas.
 Los anchos en `rem` de las consultas crecen con la letra que eligió la persona:
 por eso con la letra normal no cambia nada (320 px son 20rem).
 
-**Medido:** el botón contra las tarjetas en 26 ventanas de 700 a 1024 px, los
+**Medido:** el botón contra las tarjetas en 25 ventanas de 700 a 1024 px, los
 dos lados de la pastilla: ninguna se toca (la más justa queda a 38 px). El
 encabezado en 14 combinaciones de ancho y letra: el botón mide siempre 44 px o
 más y entra entero.
