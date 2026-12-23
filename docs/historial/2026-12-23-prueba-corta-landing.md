@@ -1,4 +1,4 @@
-# Regla: la prueba corta para los arreglos de la landing (#PR)
+# Regla: la prueba corta para los arreglos de la landing (#943)
 
 **Pedido:** Julieta (2026-12-23). Preguntó por qué corría la prueba completa si
 sólo se tocaba la landing, y aceptó acortarla «si no pierde seguridad».
