@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { OG_DIBUJO, OG_IMAGE_URL, X_COMUN, X_IMAGE_URL } from "./og";
 import { OG_SQUARE, OG_WIDE, renderBrandImage, respuestaConLaMiniatura } from "./og-brand";
 
-/** El dibujo de cada fecha: el resumen de los píxeles de la cuadrada y la apaisada. */
+/** El dibujo de cada fecha: el resumen de los PNG de la cuadrada y la apaisada. */
 const DIBUJOS: Record<string, string> = {
   "2026-12-15": "fd1c63fbdc9a0282",
 };

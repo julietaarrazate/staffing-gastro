@@ -17,7 +17,8 @@ logo del 2026-12-15: misma dirección, dibujos distintos. Así, X puede seguir m
 - Las páginas públicas (26) le daban a X la cuadrada de WhatsApp, que recorta arriba y
   abajo. Ahora todas dan la apaisada (`X_COMUN`).
 - `/encuesta`, que se comparte por WhatsApp, no tenía imagen para WhatsApp: ya la tiene.
-- `/twitter-image` sigue respondiendo, con la misma imagen, por los links ya publicados.
+- `/twitter-image` sigue respondiendo en Cloudflare, con la misma imagen, por los links ya
+  publicados (en local da 404).
 
 **Pruebas:** `lib/og.test.ts` dibuja la miniatura y falla si cambió sin cambiar la fecha.
 `e2e/seo.spec.ts` recorre siete páginas y pide las dos imágenes.
