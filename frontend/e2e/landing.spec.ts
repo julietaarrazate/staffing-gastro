@@ -1454,7 +1454,8 @@ test("el pie tiene «Compartir»: abre el menú del teléfono con el link, o Wha
   await expect(compartir).toHaveText("Compartir");
   await compartir.click();
   const datos = await page.evaluate(() => (window as unknown as { __compartido?: { url: string; text: string } }).__compartido);
-  expect(datos?.url).toBe("https://www.oido.com.ar");
+  // Con código: las cuentas que lleguen por acá quedan con origen «compartir».
+  expect(datos?.url).toBe("https://www.oido.com.ar/?ref=compartir");
   expect(datos?.text).toContain("Oído");
   expect(datos?.text).not.toContain("http");
   // Sin menú de compartir (compu): abre WhatsApp con el texto y el link.
@@ -1471,7 +1472,7 @@ test("el pie tiene «Compartir»: abre el menú del teléfono con el link, o Wha
   await compartir.click();
   const abierto = await page.evaluate(() => (window as unknown as { __abierto?: string }).__abierto);
   expect(abierto).toMatch(/^https:\/\/wa\.me\/\?text=/);
-  expect(decodeURIComponent(abierto ?? "")).toMatch(/ https:\/\/www\.oido\.com\.ar$/);
+  expect(decodeURIComponent(abierto ?? "")).toMatch(/ https:\/\/www\.oido\.com\.ar\/\?ref=compartir$/);
 });
 
 test("el pie tiene las cuatro redes de Oído, con nombre para el lector y 44 px para el dedo", async ({ page }) => {

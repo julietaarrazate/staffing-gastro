@@ -89,3 +89,30 @@ test("con ?ref= gana el código propio; sin enlace con origen no viaja nada", as
   expect(altas[1]).not.toHaveProperty("origen");
   expect(logins).toBe(0);
 });
+
+test("sin código, se reconoce la red desde la que entró; con código, manda el código", async ({ page }) => {
+  const altas = await mockAlta(page);
+  const guardado = () => page.evaluate(() => localStorage.getItem("oido_origen_alta"));
+  // Toca el link en un posteo de X y se registra más tarde.
+  await page.goto("/", { referer: "https://t.co/AbC123" });
+  await expect.poll(guardado).not.toBeNull();
+  // Sólo el nombre de la red: la dirección de donde vino no se guarda.
+  expect(await guardado()).not.toContain("t.co");
+  await page.goto("/register");
+  await completarAlta(page);
+  await expect.poll(() => altas.length).toBe(1);
+  expect(altas[0].origen).toEqual({ utm_source: "x" });
+
+  await page.evaluate(() => localStorage.clear());
+  await page.goto("/register?ref=compartir", { referer: "https://t.co/AbC123" });
+  await completarAlta(page);
+  await expect.poll(() => altas.length).toBe(2);
+  expect(altas[1].origen).toEqual({ ref: "compartir" });
+
+  // La vuelta de «Continuar con Google» no es haber llegado por Google.
+  await page.evaluate(() => localStorage.clear());
+  await page.goto("/register", { referer: "https://accounts.google.com/" });
+  await completarAlta(page);
+  await expect.poll(() => altas.length).toBe(3);
+  expect(altas[2]).not.toHaveProperty("origen");
+});

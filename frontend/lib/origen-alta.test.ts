@@ -3,8 +3,10 @@ import {
   VIGENCIA_MS,
   borrarOrigen,
   capturarOrigen,
+  capturarRed,
   origenDeUrl,
   origenGuardado,
+  redDeReferrer,
 } from "./origen-alta";
 
 afterEach(() => {
@@ -29,6 +31,71 @@ describe("origenDeUrl", () => {
 
   it("recorta lo que es enorme", () => {
     expect(origenDeUrl(`?ref=${"a".repeat(5000)}`)?.ref).toHaveLength(200);
+  });
+});
+
+describe("redDeReferrer", () => {
+  it.each([
+    ["https://t.co/AbC123", "x"],
+    ["https://x.com/", "x"],
+    ["android-app://com.twitter.android/", "x"],
+    ["https://l.instagram.com/?u=https%3A%2F%2Fwww.oido.com.ar", "instagram"],
+    ["https://lm.facebook.com/l.php", "facebook"],
+    ["https://www.linkedin.com/feed/", "linkedin"],
+    ["https://www.google.com/", "google"],
+    ["https://www.google.com.ar/", "google"],
+    ["android-app://com.google.android.googlequicksearchbox/", "google"],
+    ["https://web.whatsapp.com/", "whatsapp"],
+  ])("%s es %s", (referrer, red) => {
+    expect(redDeReferrer(referrer)).toBe(red);
+  });
+
+  it.each([
+    "",
+    "no es una dirección",
+    "https://www.oido.com.ar/para-comercios",
+    // La vuelta de «Continuar con Google» y un mail no son el buscador.
+    "https://accounts.google.com/",
+    "https://mail.google.com/",
+    // Parecidos que no son.
+    "https://nox.com/",
+    "https://t.co.ejemplo.com/",
+    "https://google.ejemplo.com/",
+  ])("«%s» no es ninguna red", (referrer) => {
+    expect(redDeReferrer(referrer)).toBeNull();
+  });
+});
+
+describe("capturarRed", () => {
+  it("guarda sólo el nombre de la red, no la dirección", () => {
+    capturarRed("https://l.instagram.com/?u=algo-privado", AHORA);
+    expect(origenGuardado(AHORA + 1)).toEqual({ utm_source: "instagram" });
+    expect(window.localStorage.getItem("oido_origen_alta")).not.toContain("privado");
+  });
+
+  it("no pisa un código ni la primera red; un código sí pisa a la red", () => {
+    capturarOrigen("?ref=compartir", AHORA);
+    capturarRed("https://t.co/a", AHORA + 1);
+    expect(origenGuardado(AHORA + 2)).toEqual({ ref: "compartir" });
+
+    window.localStorage.clear();
+    capturarRed("https://t.co/a", AHORA);
+    capturarRed("https://www.google.com/", AHORA + 1);
+    expect(origenGuardado(AHORA + 2)).toEqual({ utm_source: "x" });
+    capturarOrigen("?ref=volante", AHORA + 3);
+    expect(origenGuardado(AHORA + 4)).toEqual({ ref: "volante" });
+  });
+
+  it("con el origen anterior vencido, vale la red nueva", () => {
+    capturarOrigen("?ref=volante", AHORA);
+    capturarRed("https://t.co/a", AHORA + VIGENCIA_MS + 1);
+    expect(origenGuardado(AHORA + VIGENCIA_MS + 2)).toEqual({ utm_source: "x" });
+  });
+
+  it("sin una red conocida no guarda nada", () => {
+    capturarRed("", AHORA);
+    capturarRed("https://ejemplo.com/", AHORA);
+    expect(window.localStorage.length).toBe(0);
   });
 });
 
@@ -79,6 +146,7 @@ describe("capturar y leer", () => {
       throw new Error("bloqueado");
     });
     expect(() => capturarOrigen("?ref=volante", AHORA)).not.toThrow();
+    expect(() => capturarRed("https://t.co/a", AHORA)).not.toThrow();
     expect(origenGuardado(AHORA)).toBeNull();
     expect(() => borrarOrigen()).not.toThrow();
   });
