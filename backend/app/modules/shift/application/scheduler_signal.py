@@ -14,9 +14,16 @@ deadline nueva mientras el loop duerme, alguien lo despierte antes de tiempo
 son publicar un turno (escalada a los `ESCALATION_DELAY`) y confirmar uno
 (recordatorio/no-show alrededor de su `start_at`); ambas llaman a
 `notify_scheduler()` al terminar.
+
+También vive acá el **latido**, la señal en el otro sentido: el loop dice
+«sigo vivo, vuelvo a dar señales antes de tal momento» y `/health/db` lo
+pregunta (`reloj_en_marcha`). Sin eso, un loop muerto o colgado no lo veía
+nadie: la app sigue contestando y lo único que falta son los avisos que nadie
+sabe que tenían que llegar.
 """
 
 import asyncio
+import time
 
 # Un único Event compartido por todo el proceso. En 3.11 `asyncio.Event()` no
 # se ata a un loop al construirse (lo toma perezosamente en el primer `wait`),
@@ -57,3 +64,26 @@ async def wait_for_wakeup(timeout_seconds: float) -> None:
         # Se consume la señal (si la hubo) para que el próximo ciclo vuelva a
         # dormir hasta su deadline en vez de girar en falso.
         _wakeup.clear()
+
+
+# Cuánto se espera de más antes de dar por parado al reloj: una pasada larga o
+# un arranque lento no son una alarma.
+MARGEN_DEL_LATIDO = 15 * 60.0
+
+# Hasta cuándo vale el último latido (`time.monotonic`). `None`: en este
+# proceso el reloj no corre (desarrollo, tests).
+_latido_vale_hasta: float | None = None
+
+
+def latir(segundos_hasta_el_proximo: float) -> None:
+    """El loop avisa que está vivo y en cuánto vuelve a dar señales."""
+    global _latido_vale_hasta
+    _latido_vale_hasta = time.monotonic() + segundos_hasta_el_proximo + MARGEN_DEL_LATIDO
+
+
+def reloj_en_marcha() -> bool | None:
+    """¿El loop dio señales cuando dijo que las iba a dar? `None` si en este
+    proceso no corre."""
+    if _latido_vale_hasta is None:
+        return None
+    return time.monotonic() <= _latido_vale_hasta

@@ -14,4 +14,6 @@ COPY . .
 
 EXPOSE 8000
 
-CMD alembic upgrade head && python -m scripts.startup_seed && uvicorn app.main:app --host 0.0.0.0 --port 8000 --ws-max-size 65536
+# `scripts.migrar` y no `alembic upgrade head`: la imagen de una versión anterior
+# tiene que poder arrancar con la base ya migrada por una más nueva (Rollback).
+CMD python -m scripts.migrar && python -m scripts.startup_seed && uvicorn app.main:app --host 0.0.0.0 --port 8000 --ws-max-size 65536

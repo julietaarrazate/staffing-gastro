@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from app.core.database import Base
 
+from app.modules.identity.infrastructure.models import UserModel
 from app.modules.verification.application.services import VerificationService
 from app.modules.verification.domain.entities import Claim
 from app.modules.verification.domain.exceptions import ClaimAlreadyExistsError
@@ -63,6 +64,20 @@ class _LecturaVieja(SqlAlchemyClaimRepository):
         return await super().get_for_user(user_id, claim_type)
 
 
+async def _cuenta(factory) -> UUID:
+    """Una cuenta de verdad: el pedido apunta a `users` y Postgres lo exige."""
+    cuenta = UserModel(
+        email=f"{uuid4().hex}@staffya.com",
+        hashed_password="sin-uso-en-estos-tests",
+        full_name="Cuenta de prueba",
+        role="worker",
+    )
+    async with factory() as s:
+        s.add(cuenta)
+        await s.commit()
+    return cuenta.id
+
+
 async def _claims_of(factory, user_id: UUID) -> list[IdentityClaimModel]:
     async with factory() as s:
         rows = await s.execute(
@@ -89,7 +104,7 @@ async def _queued(factory) -> set[str]:
 
 @pytest.mark.asyncio
 async def test_el_repositorio_traduce_el_choque_de_unicidad(session_factory):
-    user_id = uuid4()
+    user_id = await _cuenta(session_factory)
     async with session_factory() as s:
         await SqlAlchemyClaimRepository(s).add(
             Claim(user_id=user_id, claim_type=ClaimType.DOCUMENTO_VERIFICADO)
@@ -108,7 +123,7 @@ async def test_el_repositorio_traduce_el_choque_de_unicidad(session_factory):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("tipo", ["identidad", "comercio"])
 async def test_dos_envios_que_se_pisan_dejan_un_solo_pedido(session_factory, tipo):
-    user_id = uuid4()
+    user_id = await _cuenta(session_factory)
     borrados: list[list[UUID]] = []
 
     async def enviar(repo_cls_kwargs, archivos):
@@ -142,7 +157,7 @@ async def test_dos_envios_que_se_pisan_dejan_un_solo_pedido(session_factory, tip
 
 @pytest.mark.asyncio
 async def test_si_el_reintento_tambien_falla_el_error_sube(session_factory):
-    user_id = uuid4()
+    user_id = await _cuenta(session_factory)
 
     class Siempre(SqlAlchemyClaimRepository):
         async def get_for_user(self, user_id, claim_type):
@@ -323,13 +338,16 @@ async def test_dos_sesiones_reales_dejan_un_solo_pedido(factory_en_archivo, vuel
 async def test_otra_violacion_de_integridad_sigue_subiendo(session_factory):
     """Mismo `id` de claim para otro usuario: choca la clave primaria, no la
     restricción única, y no se disfraza de ClaimAlreadyExistsError."""
-    primero = Claim(user_id=uuid4(), claim_type=ClaimType.DOCUMENTO_VERIFICADO)
+    primero = Claim(
+        user_id=await _cuenta(session_factory), claim_type=ClaimType.DOCUMENTO_VERIFICADO
+    )
     async with session_factory() as s:
         await SqlAlchemyClaimRepository(s).add(primero)
+    otra_cuenta = await _cuenta(session_factory)
     async with session_factory() as s:
         repo = SqlAlchemyClaimRepository(s)
         otro = Claim(
-            id=primero.id, user_id=uuid4(), claim_type=ClaimType.DOCUMENTO_VERIFICADO
+            id=primero.id, user_id=otra_cuenta, claim_type=ClaimType.DOCUMENTO_VERIFICADO
         )
         with pytest.raises(IntegrityError):
             await repo.add(otro)

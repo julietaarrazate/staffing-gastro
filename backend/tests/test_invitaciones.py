@@ -17,6 +17,7 @@ from sqlalchemy import func, select, update
 from app.core.config import settings
 from app.modules.notification.infrastructure.null_email_sender import NullEmailSender
 from app.modules.shift.api.dependencies import get_shift_service
+from app.modules.shift.application import scheduler
 from app.modules.shift.domain.exceptions import ShiftConcurrentModificationError
 from app.modules.shift.domain.invitacion import (
     PLAZO_TURNO_DEL_DIA,
@@ -403,7 +404,10 @@ async def test_no_puedo_y_la_ronda_sin_nadie_avisa_una_sola_vez(client: AsyncCli
     assert tarde.status_code == 409
 
 
-async def test_el_scheduler_avisa_cuando_todas_vencieron(client: AsyncClient, session_factory):
+async def test_el_scheduler_avisa_cuando_todas_vencieron(
+    client: AsyncClient, session_factory, monkeypatch
+):
+    monkeypatch.setattr(scheduler, "AsyncSessionLocal", session_factory)
     comercio = await _comercio(client, "inv12_bar@staffya.com")
     _a, perfil_a = await _persona(client, "inv12_a@staffya.com")
     _b, perfil_b = await _persona(client, "inv12_b@staffya.com")
@@ -411,15 +415,13 @@ async def test_el_scheduler_avisa_cuando_todas_vencieron(client: AsyncClient, se
     inv_a = (await _invitar(client, comercio, shift_id, perfil_a)).json()
     inv_b = (await _invitar(client, comercio, shift_id, perfil_b)).json()
 
-    async with session_factory() as session:
-        proxima = await _servicio(session).avisar_rondas_sin_respuesta()
+    proxima = await scheduler.run_invitation_round_check()
     assert proxima is not None  # quedan dos esperando: no hay aviso todavía
 
     await _vencer(session_factory, inv_a["id"])
     await _vencer(session_factory, inv_b["id"])
     for _ in range(2):
-        async with session_factory() as session:
-            assert await _servicio(session).avisar_rondas_sin_respuesta() is None
+        assert await scheduler.run_invitation_round_check() is None
 
     sin_respuesta = [
         a for a in await _avisos(client, comercio) if a["type"] == "shift_invitations_unanswered"

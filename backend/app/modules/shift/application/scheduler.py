@@ -74,6 +74,20 @@ Un turno publicado para un día futuro ya no despierta nada cada 5 minutos: su
 Al arrancar (y tras cada reinicio de Render, que borra el estado en memoria)
 la primera pasada recorre la base y reconstruye la próxima deadline sola — no
 hace falta persistir timers.
+
+**Nada lo para (auditoría previa a la beta, 2026-12-23).** Tres defensas, de
+adentro hacia afuera:
+
+- Cada turno falla por separado (`_act`): el que da error se registra, se
+  reintenta más tarde y no deja sin atender a los que vienen después.
+- Cada chequeo falla por separado y tiene un tope de tiempo (`_correr`): uno
+  roto o colgado no frena a los otros. Y si falla la cuenta de cuánto dormir,
+  el loop sigue igual.
+- Si a pesar de todo se para, se nota: deja de latir (`scheduler_signal.latir`)
+  y `/health/db` contesta 503, que es lo que mira el monitor.
+
+Los reintentos se espacian (5, 10, 20 minutos y de ahí cada media hora): un
+error que no se arregla solo no puede tener a la base despierta todo el día.
 """
 
 import asyncio
@@ -82,10 +96,12 @@ from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, datetime, timedelta, timezone
 from uuid import UUID
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
 from app.core.dt import naive as _naive
-from app.modules.shift.application.scheduler_signal import wait_for_wakeup
+from app.modules.shift.application.scheduler_signal import latir, wait_for_wakeup
 from app.modules.application.infrastructure.repositories import (
     SqlAlchemyShiftApplicationRepository,
 )
@@ -138,20 +154,41 @@ from app.modules.worker.infrastructure.repositories import (
 logger = logging.getLogger(__name__)
 
 
-async def _act(action: Callable[[UUID], Awaitable[Shift]], shift_id: UUID) -> None:
+# Cuántas veces seguidas falló cada turno (o perfil), para espaciar el
+# reintento. En memoria a propósito: tras un reinicio se prueba de nuevo ya.
+_fallos_seguidos: dict[UUID, int] = {}
+
+
+async def _act(
+    session: AsyncSession, action: Callable[[UUID], Awaitable[object]], id_: UUID
+) -> datetime | None:
     """Una acción automática sobre un turno, que puede perder contra un
     usuario: entre que la pasada listó el turno y actúa, el trabajador marcó
     llegada o el comercio lo canceló. Antes el scheduler decidía sobre su
     copia vieja y pisaba lo del usuario; ahora relee (`get_by_id`) y guarda
     con versión (ADR-0016). Si perdió, se saltea ESE turno —la próxima
-    pasada decide con el estado nuevo— en vez de cortar la pasada entera."""
+    pasada decide con el estado nuevo— en vez de cortar la pasada entera.
+
+    Con cualquier otro error pasa lo mismo: se registra, se limpia la sesión
+    (la comparte toda la pasada, y una transacción rota haría fallar también a
+    los que siguen) y se va al próximo. Devuelve cuándo volver a intentarlo, o
+    `None` si no hace falta."""
     try:
-        await action(shift_id)
+        await action(id_)
     except (ShiftConcurrentModificationError, InvalidShiftTransitionError) as exc:
         logger.info(
             "scheduler.skipped",
-            extra={"shift_id": str(shift_id), "reason": type(exc).__name__},
+            extra={"shift_id": str(id_), "reason": type(exc).__name__},
         )
+    except Exception:
+        fallos = _fallos_seguidos[id_] = _fallos_seguidos.get(id_, 0) + 1
+        logger.exception(
+            "scheduler.item_failed", extra={"item_id": str(id_), "failures": fallos}
+        )
+        await session.rollback()
+        return _naive(datetime.now(UTC)) + _espera_de_reintento(fallos)
+    _fallos_seguidos.pop(id_, None)
+    return None
 
 # Piso del sueño: aunque la próxima deadline sea "ya mismo", nunca se re-
 # consulta la base más seguido que esto, para no girar en falso si un turno
@@ -172,26 +209,44 @@ MAX_SLEEP = timedelta(hours=6)
 # viejo cada 5 minutos.
 ERROR_RETRY = timedelta(minutes=5)
 
+# Si sigue fallando, el reintento se espacia hasta este techo. Cada pasada
+# despierta a la base: reintentar cada 5 minutos algo que no se arregla solo
+# la deja prendida día y noche (así se agotó el cupo de Neon el 2026-08-26).
+# Media hora es lo que ya la despierta el monitor de `/health/db`.
+MAX_ERROR_RETRY = timedelta(minutes=30)
+
+# Ningún chequeo necesita tanto: es para cortar uno que quedó esperando algo
+# que no va a llegar (una conexión, un servicio de afuera), que si no frena al
+# loop entero sin dar ningún error.
+CHECK_TIMEOUT = timedelta(minutes=10)
+
+
+def _espera_de_reintento(fallos: int) -> timedelta:
+    """5, 10 y 20 minutos; después, cada media hora."""
+    return min(ERROR_RETRY * 2 ** min(fallos - 1, 6), MAX_ERROR_RETRY)
+
 
 def _earlier(a: datetime | None, b: datetime | None) -> datetime | None:
-    """La más temprana de dos deadlines, ignorando las `None`."""
-    if a is None:
-        return b
-    if b is None:
-        return a
-    return min(a, b)
+    """La más temprana de dos deadlines, ignorando las `None`. Las lleva a la
+    misma forma: comparar una con zona (como las devuelve Postgres) con otra
+    sin zona es un `TypeError`, y los tests en SQLite no lo ven."""
+    momentos = [_naive(m) for m in (a, b) if m is not None]
+    return min(momentos) if momentos else None
 
 
-def _seconds_until(next_deadline: datetime | None, *, had_error: bool) -> float:
+def _seconds_until(
+    next_deadline: datetime | None, *, had_error: bool, failures: int = 1
+) -> float:
     """Cuánto dormir hasta la próxima deadline, acotado a [MIN_SLEEP, MAX_SLEEP]
-    (o a ERROR_RETRY si la pasada falló)."""
+    (o a la espera del reintento si la pasada falló; `failures` es cuántas
+    seguidas van)."""
     if next_deadline is None:
         base = MAX_SLEEP.total_seconds()
     else:
-        remaining = (next_deadline - _naive(datetime.now(timezone.utc))).total_seconds()
+        remaining = (_naive(next_deadline) - _naive(datetime.now(UTC))).total_seconds()
         base = min(max(remaining, MIN_SLEEP.total_seconds()), MAX_SLEEP.total_seconds())
     if had_error:
-        base = min(base, ERROR_RETRY.total_seconds())
+        base = min(base, _espera_de_reintento(failures).total_seconds())
     return base
 
 
@@ -243,8 +298,11 @@ async def run_attendance_check() -> datetime | None:
             no_show_at = expected + NO_SHOW_GRACE_PERIOD
             elapsed = now - expected
             if elapsed >= NO_SHOW_GRACE_PERIOD:
-                await _act(service.auto_mark_no_show, shift.id)
-                # Se resolvió (salió de CONFIRMADO/EN_CAMINO): no aporta deadline.
+                # Se resolvió (salió de CONFIRMADO/EN_CAMINO): no aporta deadline,
+                # salvo que haya fallado y toque reintentar.
+                next_deadline = _earlier(
+                    next_deadline, await _act(session, service.auto_mark_no_show, shift.id)
+                )
                 continue
             # Recordatorio de salida («va en camino»), sólo antes del inicio y
             # si no lo recibió ni salió ya. «Ya salió» es estar compartiendo
@@ -259,7 +317,10 @@ async def run_attendance_check() -> datetime | None:
             ):
                 departure_at = start - DEPARTURE_REMINDER_LEAD
                 if now >= departure_at:
-                    await _act(service.send_departure_reminder, shift.id)
+                    next_deadline = _earlier(
+                        next_deadline,
+                        await _act(session, service.send_departure_reminder, shift.id),
+                    )
                 else:
                     next_deadline = _earlier(next_deadline, departure_at)
             # Recordatorios de llegada (puntualidad real): 10 minutos antes, a
@@ -271,14 +332,16 @@ async def run_attendance_check() -> datetime | None:
                 taken_after_start=shift.taken_after_start,
             )
             if paso is not None:
-                await _act(
+                reintento = await _act(
+                    session,
                     lambda shift_id, paso=paso: service.send_checkin_reminder(shift_id, paso),
                     shift.id,
                 )
                 # Si la acción perdió contra un usuario (`_act` la saltea), no
                 # hay que esperar hasta el próximo recordatorio para reintentar:
                 # se vuelve a mirar enseguida (el piso `MIN_SLEEP` evita girar).
-                next_deadline = _earlier(next_deadline, now)
+                # Si falló por otra cosa, cuando diga `_act`.
+                next_deadline = _earlier(next_deadline, reintento or now)
             # Lo próximo que le puede tocar: otro recordatorio o la ausencia.
             next_deadline = _earlier(next_deadline, proxima or no_show_at)
         return next_deadline
@@ -299,16 +362,18 @@ async def run_reconfirmation_check() -> datetime | None:
         next_deadline: datetime | None = None
         for shift in await service.list_shifts_awaiting_checkin():
             paso, proxima = paso_pendiente(shift, now)
+            reintento = None
             if paso is PasoReconfirmacion.ALERTA_AL_COMERCIO:
-                await _act(service.alert_not_reconfirmed, shift.id)
+                reintento = await _act(session, service.alert_not_reconfirmed, shift.id)
             elif paso is not None:
-                await _act(
+                reintento = await _act(
+                    session,
                     lambda shift_id, paso=paso: service.send_reconfirmation_request(
                         shift_id, paso
                     ),
                     shift.id,
                 )
-            next_deadline = _earlier(next_deadline, proxima)
+            next_deadline = _earlier(_earlier(next_deadline, reintento), proxima)
         return next_deadline
 
 
@@ -325,25 +390,23 @@ async def run_escalation_check() -> datetime | None:
         shifts = await service.list_shifts_awaiting_escalation()
         next_deadline: datetime | None = None
         event_shifts: list[Shift] = []
+
+        async def subir_puesto_de_evento(shift_id: UUID) -> None:
+            # Cada puesto sube a urgente, pero el aviso sale una sola vez por
+            # evento y por persona (U086), al terminar la pasada.
+            event_shifts.append(await service.escalate_urgency(shift_id, notify=False))
+
         for shift in shifts:
             if shift.published_at is None:
                 continue
             escalate_at = _naive(shift.published_at) + ESCALATION_DELAY
             if now >= escalate_at:
-                if shift.event_id is None:
-                    await _act(service.escalate_urgency, shift.id)
-                else:
-                    # Cada puesto sube a urgente, pero el aviso sale una sola
-                    # vez por evento y por persona (U086), al terminar la pasada.
-                    try:
-                        event_shifts.append(
-                            await service.escalate_urgency(shift.id, notify=False)
-                        )
-                    except (ShiftConcurrentModificationError, InvalidShiftTransitionError) as exc:
-                        logger.info(
-                            "scheduler.skipped",
-                            extra={"shift_id": str(shift.id), "reason": type(exc).__name__},
-                        )
+                accion = (
+                    service.escalate_urgency
+                    if shift.event_id is None
+                    else subir_puesto_de_evento
+                )
+                next_deadline = _earlier(next_deadline, await _act(session, accion, shift.id))
             else:
                 next_deadline = _earlier(next_deadline, escalate_at)
         await service.notify_event_escalation(event_shifts)
@@ -370,9 +433,8 @@ async def run_coverage_check() -> datetime | None:
         for shift in shifts:
             deadline = coverage_deadline(shift)
             if now >= deadline:
-                await _act(service.mark_not_covered, shift.id)
-            else:
-                next_deadline = _earlier(next_deadline, deadline)
+                deadline = await _act(session, service.mark_not_covered, shift.id)
+            next_deadline = _earlier(next_deadline, deadline)
         return next_deadline
 
 
@@ -381,7 +443,19 @@ async def run_invitation_round_check() -> datetime | None:
     vencieron o dijeron que no sin que nadie acepte, UN aviso al comercio.
     Devuelve el próximo vencimiento de una invitación que sigue esperando."""
     async with AsyncSessionLocal() as session:
-        return await _build_service(session).avisar_rondas_sin_respuesta()
+        service = _build_service(session)
+        next_deadline: datetime | None = None
+
+        async def cerrar_si_termino(shift_id: UUID) -> None:
+            nonlocal next_deadline
+            next_deadline = _earlier(
+                next_deadline, await service.cerrar_ronda_si_termino(shift_id)
+            )
+
+        for shift_id in await service.turnos_con_ronda_abierta():
+            reintento = await _act(session, cerrar_si_termino, shift_id)
+            next_deadline = _earlier(next_deadline, reintento)
+        return next_deadline
 
 
 async def run_finish_check() -> datetime | None:
@@ -408,14 +482,19 @@ async def run_finish_check() -> datetime | None:
             reminder_at = checked_out + FINISH_REMINDER_DELAY
             finish_at = checked_out + AUTO_FINISH_DELAY
             if now >= finish_at:
-                await _act(service.auto_finish, shift.id)
-                # Se cerró (o lo cerró el comercio): no aporta deadline.
+                # Se cerró (o lo cerró el comercio): no aporta deadline, salvo
+                # que haya fallado y toque reintentar.
+                next_deadline = _earlier(
+                    next_deadline, await _act(session, service.auto_finish, shift.id)
+                )
                 continue
             if shift.finish_reminder_sent_at is None:
                 if now < reminder_at:
                     next_deadline = _earlier(next_deadline, reminder_at)
                     continue
-                await _act(service.send_finish_reminder, shift.id)
+                next_deadline = _earlier(
+                    next_deadline, await _act(session, service.send_finish_reminder, shift.id)
+                )
             # Ya recordado: su próxima (y última) deadline es el cierre.
             next_deadline = _earlier(next_deadline, finish_at)
         return next_deadline
@@ -436,12 +515,13 @@ async def run_available_now_cleanup() -> datetime | None:
         profiles = await workers.list_with_available_now_set()
         next_deadline: datetime | None = None
         for profile in profiles:
-            deadline = _naive(profile.available_now_until)
+            deadline: datetime | None = _naive(profile.available_now_until)
             if now >= deadline:
                 profile.stop_available_now()
-                await workers.update(profile)
-            else:
-                next_deadline = _earlier(next_deadline, deadline)
+                deadline = await _act(
+                    session, lambda _id, profile=profile: workers.update(profile), profile.id
+                )
+            next_deadline = _earlier(next_deadline, deadline)
         return next_deadline
 
 
@@ -519,6 +599,45 @@ async def run_retention_cleanup(
 Check = Callable[[], Awaitable[datetime | None]]
 
 
+async def _correr(nombre: str, check: Check) -> tuple[datetime | None, bool]:
+    """Un chequeo de la pasada: su próxima deadline y si falló. Uno que falla o
+    se pasa de `CHECK_TIMEOUT` no bloquea a los otros (best-effort, mismo
+    criterio que el resto de las tareas de fondo del repo)."""
+    latir(CHECK_TIMEOUT.total_seconds())
+    try:
+        async with asyncio.timeout(CHECK_TIMEOUT.total_seconds()):
+            return await check(), False
+    except Exception:
+        logger.exception("Error en %s", nombre)
+        return None, True
+
+
+async def _una_pasada(
+    extra_checks: Sequence[Check], retention_steps: Sequence[RetentionStep]
+) -> tuple[datetime | None, bool]:
+    """Corre todos los chequeos, uno atrás del otro. Devuelve la deadline más
+    temprana entre todos y si alguno falló."""
+    chequeos: list[tuple[str, Check]] = [
+        ("el chequeo de asistencia", run_attendance_check),
+        ("el chequeo de reconfirmación", run_reconfirmation_check),
+        ("el chequeo de escalada de urgencia", run_escalation_check),
+        ("el chequeo de cobertura", run_coverage_check),
+        ("el chequeo de invitaciones sin respuesta", run_invitation_round_check),
+        ("el chequeo de cierre de turnos", run_finish_check),
+        ('la limpieza de "Disponible ahora"', run_available_now_cleanup),
+        ("el chequeo de vencimiento de planes", run_subscription_expiry_check),
+        ("la limpieza de retención", lambda: run_retention_cleanup(extra_steps=retention_steps)),
+        *((f"el chequeo {getattr(c, '__name__', c)}", c) for c in extra_checks),
+    ]
+    next_deadline: datetime | None = None
+    had_error = False
+    for nombre, check in chequeos:
+        deadline, fallo = await _correr(nombre, check)
+        next_deadline = _earlier(next_deadline, deadline)
+        had_error = had_error or fallo
+    return next_deadline, had_error
+
+
 async def scheduler_loop(
     extra_checks: Sequence[Check] = (), retention_steps: Sequence[RetentionStep] = ()
 ) -> None:
@@ -529,65 +648,23 @@ async def scheduler_loop(
     MAX_SLEEP]), despertable antes por `notify_scheduler()` cuando entra
     trabajo nuevo.
 
-    Los errores de una pasada no matan el loop (best-effort, mismo criterio
-    que el resto de las tareas de fondo del repo, ej. el push best-effort de
-    `SqlAlchemyNotificationRepository`) — se logean, se reintenta pronto
-    (`ERROR_RETRY`) y un chequeo que falla no bloquea a los otros."""
+    Los errores de una pasada no matan el loop: cada chequeo atrapa los suyos
+    (`_correr`) y lo que quede afuera se atrapa acá. Hasta el 2026-12-23 la
+    cuenta de cuánto dormir quedaba fuera de todo `try`: si fallaba, la tarea
+    moría en silencio y no había más recordatorios ni cierres hasta el próximo
+    deploy."""
+    failures = 0
     while True:
-        next_deadline: datetime | None = None
-        had_error = False
         try:
-            next_deadline = _earlier(next_deadline, await run_attendance_check())
+            next_deadline, had_error = await _una_pasada(extra_checks, retention_steps)
+            failures = failures + 1 if had_error else 0
+            seconds = _seconds_until(next_deadline, had_error=had_error, failures=failures)
         except Exception:
-            had_error = True
-            logger.exception("Error en el chequeo de asistencia")
-        try:
-            next_deadline = _earlier(next_deadline, await run_reconfirmation_check())
-        except Exception:
-            had_error = True
-            logger.exception("Error en el chequeo de reconfirmación")
-        try:
-            next_deadline = _earlier(next_deadline, await run_escalation_check())
-        except Exception:
-            had_error = True
-            logger.exception("Error en el chequeo de escalada de urgencia")
-        try:
-            next_deadline = _earlier(next_deadline, await run_coverage_check())
-        except Exception:
-            had_error = True
-            logger.exception("Error en el chequeo de cobertura")
-        try:
-            next_deadline = _earlier(next_deadline, await run_invitation_round_check())
-        except Exception:
-            had_error = True
-            logger.exception("Error en el chequeo de invitaciones sin respuesta")
-        try:
-            next_deadline = _earlier(next_deadline, await run_finish_check())
-        except Exception:
-            had_error = True
-            logger.exception("Error en el chequeo de cierre de turnos")
-        try:
-            next_deadline = _earlier(next_deadline, await run_available_now_cleanup())
-        except Exception:
-            had_error = True
-            logger.exception('Error en la limpieza de "Disponible ahora"')
-        try:
-            next_deadline = _earlier(next_deadline, await run_subscription_expiry_check())
-        except Exception:
-            had_error = True
-            logger.exception("Error en el chequeo de vencimiento de planes")
-        try:
-            await run_retention_cleanup(extra_steps=retention_steps)
-        except Exception:
-            had_error = True
-            logger.exception("Error en la limpieza de retención")
-        for check in extra_checks:
-            try:
-                next_deadline = _earlier(next_deadline, await check())
-            except Exception:
-                had_error = True
-                logger.exception("Error en el chequeo %s", getattr(check, "__name__", check))
-        await wait_for_wakeup(_seconds_until(next_deadline, had_error=had_error))
+            failures += 1
+            logger.exception("Error inesperado en la pasada del scheduler")
+            seconds = _espera_de_reintento(failures).total_seconds()
+        latir(seconds)
+        await wait_for_wakeup(seconds)
 
 
 def start_scheduler(
@@ -600,4 +677,7 @@ def start_scheduler(
     Resend) — nunca corre en `pytest` ni en un entorno local sin querer."""
     if not settings.is_production:
         return None
+    # Desde acá se espera que dé señales: si la tarea no llega ni a la primera
+    # pasada, también se nota.
+    latir(0)
     return asyncio.create_task(scheduler_loop(extra_checks, retention_steps))

@@ -31,6 +31,7 @@ from app.modules.subscription.infrastructure.repositories import (
     SqlAlchemySubscriptionRepository,
 )
 from tests._turno_completado import comercio, llevar_a_salida, publicar, trabajador
+from tests.conftest import POSTGRES_URL
 from tests.test_attendance import _employer_with_company
 from tests.test_subscription_cobro import (  # noqa: F401 (fixture)
     _checkout,
@@ -142,6 +143,16 @@ async def test_dos_cierres_a_la_vez_cuentan_los_dos(
         shift_id = await publicar(client, headers)
         await llevar_a_salida(session_factory, shift_id, worker_id)
         turnos.append(shift_id)
+
+    if POSTGRES_URL:
+        # Los dos pedidos van juntos: el segundo espera el candado del primero.
+        # Uno adentro del otro, como abajo, se esperarían para siempre.
+        cierres = await asyncio.gather(
+            *(client.post(f"/api/v1/shifts/{t}/finish", headers=headers) for t in turnos)
+        )
+        assert [r.status_code for r in cierres] == [200, 200], [r.text for r in cierres]
+        assert (await _sub(client, headers))["turnos_usados_mes"] == 2
+        return
 
     original = SqlAlchemySubscriptionRepository.register_completed_shift
     otro_cierre = True

@@ -1,14 +1,21 @@
-"""Fixtures de pytest: base de datos SQLite en memoria y cliente HTTP async."""
+"""Fixtures de pytest: la base de datos (SQLite en memoria, o Postgres con
+`TEST_POSTGRES_URL`) y el cliente HTTP async."""
 
+import asyncio
+import os
+import subprocess
+import sys
 from collections.abc import AsyncGenerator
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 import pytest_asyncio
 from cryptography.fernet import Fernet
 from httpx import ASGITransport, AsyncClient, Response
-from sqlalchemy import event
+from sqlalchemy import event, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
     async_sessionmaker,
@@ -71,12 +78,80 @@ from app.modules.worker.infrastructure import models as worker_models  # noqa: F
 
 TEST_DATABASE_URL = "sqlite+aiosqlite:///:memory:"
 
+# Con `TEST_POSTGRES_URL` la suite entera corre contra Postgres, que es lo que
+# hay en producción: ahí aparece lo que SQLite tapa (fechas con zona, claves
+# foráneas, dos transacciones a la vez). Así corre CI; en la máquina de cada
+# quien, SQLite por defecto porque no pide instalar nada. El usuario de esa
+# dirección tiene que poder crear bases: cada proceso de pytest arma la suya
+# (`oido_test_gw0`, …) y nunca toca la que nombra la dirección.
+POSTGRES_URL = os.environ.get("TEST_POSTGRES_URL")
+solo_en_postgres = pytest.mark.skipif(
+    not POSTGRES_URL,
+    reason="dos transacciones a la vez: sólo existe en Postgres (TEST_POSTGRES_URL)",
+)
+
+
+def _preparar_postgres(url_base: str) -> str:
+    """Una base nueva para este proceso, con el esquema que arman las
+    migraciones de verdad (no `create_all`). Devuelve su dirección."""
+    url = make_url(url_base)
+    nombre = f"oido_test_{os.environ.get('PYTEST_XDIST_WORKER', 'solo')}"
+
+    async def crear() -> None:
+        engine = create_async_engine(url, isolation_level="AUTOCOMMIT")
+        async with engine.connect() as conn:
+            await conn.execute(text(f"drop database if exists {nombre} with (force)"))
+            await conn.execute(text(f"create database {nombre}"))
+            # Un test que se traba tiene que fallar con su error, no colgar la
+            # corrida; y nadie necesita que esta base sobreviva a un corte.
+            for ajuste in ("synchronous_commit = off", "lock_timeout = '10s'"):
+                await conn.execute(text(f"alter database {nombre} set {ajuste}"))
+        await engine.dispose()
+
+    asyncio.run(crear())
+    propia = url.set(database=nombre).render_as_string(hide_password=False)
+    migrar = subprocess.run(
+        [sys.executable, "-m", "alembic", "upgrade", "head"],
+        cwd=Path(__file__).resolve().parents[1],
+        env={**os.environ, "DATABASE_URL": propia},
+        capture_output=True,
+        text=True,
+    )
+    assert migrar.returncode == 0, migrar.stderr[-2000:]
+    return propia
+
+
+@pytest.fixture(scope="session")
+def postgres_del_proceso() -> str | None:
+    return _preparar_postgres(POSTGRES_URL) if POSTGRES_URL else None
+
+
+async def _vaciar(engine) -> None:
+    """Deja las tablas vacías entre un test y otro."""
+    tablas = ", ".join(f'"{t.name}"' for t in Base.metadata.sorted_tables)
+    async with engine.begin() as conn:
+        # Una sesión que el test anterior dejó abierta tendría tomadas las tablas.
+        await conn.execute(
+            text(
+                "select pg_terminate_backend(pid) from pg_stat_activity "
+                "where datname = current_database() and usename = current_user "
+                "and pid <> pg_backend_pid()"
+            )
+        )
+        await conn.execute(text(f"truncate {tablas} restart identity cascade"))
+
 
 @pytest_asyncio.fixture
-async def session_factory() -> AsyncGenerator[async_sessionmaker[AsyncSession], None]:
-    engine = create_async_engine(TEST_DATABASE_URL, future=True)
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+async def session_factory(
+    postgres_del_proceso: str | None,
+) -> AsyncGenerator[async_sessionmaker[AsyncSession], None]:
+    if postgres_del_proceso is None:
+        engine = create_async_engine(TEST_DATABASE_URL, future=True)
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+    else:
+        engine = create_async_engine(postgres_del_proceso, pool_size=12)
+        await _vaciar(engine)
 
     factory = async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
     yield factory

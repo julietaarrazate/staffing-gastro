@@ -1,21 +1,22 @@
 """Utilidad de comparación de datetimes entre dialectos de base de datos.
 
 En SQLite (tests) los datetimes vuelven sin `tzinfo`; en Postgres las
-columnas `TIMESTAMPTZ` sí lo preservan. `naive()` normaliza a "naive" antes
-de comparar — se asume que ambos valores están en UTC. Antes vivía
+columnas `TIMESTAMPTZ` sí lo preservan. `naive()` lleva los dos a la misma
+forma antes de comparar: el mismo instante, en UTC y sin zona. Uno que ya
+viene sin zona se toma como UTC. Antes vivía
 duplicada (idéntica, cinco veces) en `identity/domain/entities.py`,
 `subscription/domain/entities.py`, `shift/application/services.py`,
 `shift/application/scheduler.py` y `admin/application/services.py`
 (CLEANUP_REPORT.md).
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
 
 from app.core.tz import ARG_TZ
 
 
 def naive(dt: datetime) -> datetime:
-    return dt.replace(tzinfo=None) if dt.tzinfo is not None else dt
+    return dt if dt.tzinfo is None else dt.astimezone(UTC).replace(tzinfo=None)
 
 
 def parse_iso_datetime(value: str | None) -> datetime | None:

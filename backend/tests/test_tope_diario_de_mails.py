@@ -9,17 +9,11 @@ avisa a la admin una sola vez por corte y nunca rompe el flujo que manda.
 import asyncio
 import json
 import logging
-import os
-from collections.abc import AsyncIterator
 from datetime import date
 
 import httpx
 import pytest
-import pytest_asyncio
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-
-from app.core.database import Base
 
 from app.core.config import Settings
 from app.modules.notification.domain.email_sender import EmailPriority
@@ -27,6 +21,7 @@ from app.modules.notification.infrastructure import email_quota, resend_email_se
 from app.modules.notification.infrastructure.email_quota import EmailDailyQuota
 from app.modules.notification.infrastructure.models import EmailDailyUsageModel
 from app.modules.notification.infrastructure.resend_email_sender import ResendEmailSender
+from tests.conftest import solo_en_postgres
 
 ADMIN = "admin@oido.test"
 
@@ -272,33 +267,15 @@ def test_los_topes_por_defecto_quedan_debajo_del_cupo_gratis_y_reservan_lo_urgen
 # --- Dos pedidos a la vez: sólo existe en Postgres -----------------------------
 #
 # SQLite en memoria comparte una sola conexión entre todas las sesiones del
-# test: no hay dos transacciones a la vez. Corre con `TEST_POSTGRES_URL`
-# apuntando a una base vacía y descartable (se borran todas sus tablas), igual
-# que `test_generacion_de_sesiones_postgres.py`. CI corre con SQLite y lo saltea.
-
-POSTGRES_URL = os.environ.get("TEST_POSTGRES_URL")
+# test: no hay dos transacciones a la vez (`TEST_POSTGRES_URL`, `conftest.py`).
 
 
-@pytest_asyncio.fixture
-async def postgres() -> AsyncIterator[async_sessionmaker[AsyncSession]]:
-    engine = create_async_engine(POSTGRES_URL, pool_size=12)
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all)
-        await conn.run_sync(Base.metadata.create_all)
-    try:
-        yield async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
-    finally:
-        async with engine.begin() as conn:
-            await conn.run_sync(Base.metadata.drop_all)
-        await engine.dispose()
-
-
-@pytest.mark.skipif(not POSTGRES_URL, reason="la carrera sólo existe en Postgres")
+@solo_en_postgres
 @pytest.mark.parametrize("vuelta", range(5))
 async def test_muchos_pedidos_a_la_vez_no_pasan_el_tope_ni_duplican_el_aviso(
-    postgres, resend, vuelta
+    session_factory, resend, vuelta
 ):
-    sender = _sender(postgres)
+    sender = _sender(session_factory)
     await asyncio.gather(
         *(
             sender.send(f"c{i}@x.test", "Asunto", "<p>x</p>", priority=EmailPriority.URGENTE)
@@ -306,7 +283,7 @@ async def test_muchos_pedidos_a_la_vez_no_pasan_el_tope_ni_duplican_el_aviso(
         )
     )
     assert len(resend.a_personas()) == 6
-    assert (await _fila(postgres)).sent == 6
+    assert (await _fila(session_factory)).sent == 6
     assert sorted(resend.a_la_admin()) == [
         "Oído: se agotó el cupo de mails de hoy",
         "Oído: se están recortando los mails de hoy",
