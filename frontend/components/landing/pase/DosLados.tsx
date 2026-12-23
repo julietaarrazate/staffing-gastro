@@ -25,8 +25,8 @@ const DE_ANCLA: Record<string, Lado> = { "#como": "local", "#trabajar": "trabajo
  * frase queda donde estaba y las tarjetas del otro lado pasan desde la primera.
  *
  * Desde el 2026-12-21 (pedido de Abril) esto reemplaza a los dos planos del
- * barrio (`Camino` y `Turnos`), que contaban lo mismo dos veces. Es la única
- * sección de la landing que queda fija mientras se baja: dura lo que tarda en
+ * barrio (`Camino` y `Turnos`), que contaban lo mismo dos veces. Queda
+ * fija mientras se baja, como el mosaico de `Problema`: dura lo que tarda en
  * pasar la fila, y con «reducir movimiento» no se fija.
  *
  * Los dos lados salen en el HTML del servidor, uno debajo del otro y con sus

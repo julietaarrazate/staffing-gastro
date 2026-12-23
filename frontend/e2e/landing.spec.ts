@@ -323,15 +323,27 @@ test("en el celular la comanda va aparte, con su título, y se imprime al llegar
   await expect(aparte.locator(".pase-sello")).toHaveCSS("opacity", "1", { timeout: 15_000 });
 });
 
-test("el problema va antes de la solución: el mensaje se arma como un chat al llegar, una sola vez y sin quedar fijo", async ({ page }) => {
+/** Baja hasta `cuanto` pantallas adentro del problema (0, recién llegado; 0.8, el mosaico armado). */
+const bajarEnElProblema = (page: Page, cuanto: number) =>
+  page.evaluate((cuanto) => {
+    const y = document.querySelector("#problema")!.getBoundingClientRect().top + window.scrollY;
+    window.scrollTo({ top: Math.ceil(y + window.innerHeight * cuanto), behavior: "instant" });
+  }, cuanto);
+
+// El mosaico (Julieta, 2026-12-23, con el efecto de Square): el mensaje ocupa la pantalla y se achica hasta ser una tarjeta.
+test("el problema va antes de la solución: el mensaje llega como un chat, ocupa la pantalla y al bajar se achica entre la gente que está libre", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await sinSesion(page);
   await page.goto("/");
   const problema = page.locator("#problema");
-  const chat = problema.locator(".pase-chat");
+  const escena = problema.locator(".pase-mosaico-escena");
+  const mensaje = problema.locator(".pase-mosaico-mensaje");
+  const dicho = mensaje.locator(".pase-mosaico-dicho p");
+  const ultima = problema.locator("[data-palabra]").last();
+  const caja = () => mensaje.evaluate((el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, ancho: r.width, alto: r.height }; });
   await expect(problema.getByRole("heading", { level: 2 })).toHaveText("¿Y ahora a quién llamás?");
-  await expect(problema.locator(".pase-chat-hora")).toHaveText("Viernes, 20:46");
-  await expect(problema.locator(".pase-chat-globo")).toHaveText("Martín, mozo Perdón, hoy no llego");
+  await expect(mensaje.locator(".pase-mosaico-hora")).toHaveText("Viernes, 20:46");
+  await expect(dicho).toHaveText("Martín, mozo Perdón, hoy no llego");
   // Entre el inicio y los dos lados.
   const orden = await page.evaluate(() => {
     const y = (s: string) => document.querySelector(s)!.getBoundingClientRect().top + window.scrollY;
@@ -339,28 +351,158 @@ test("el problema va antes de la solución: el mensaje se arma como un chat al l
   });
   expect(orden[0]).toBeLessThan(orden[1]);
   expect(orden[1]).toBeLessThan(orden[2]);
-  // Antes de llegar espera, con el lugar ya tomado: al armarse nada se corre.
-  const globo = problema.locator(".pase-chat-globo");
-  const ultima = problema.locator("[data-palabra]").last();
-  await expect(chat).toHaveAttribute("data-chat", "espera");
-  await expect(globo).toHaveCSS("opacity", "0");
-  await expect(ultima).toHaveCSS("opacity", "0");
+  // Antes de llegar espera, con el lugar ya tomado. Al llegar, Martín escribe y entra el mensaje, de borde a borde.
+  await expect(mensaje).toHaveAttribute("data-chat", "espera");
+  await expect(dicho).toHaveCSS("opacity", "0");
   const alto = await problema.evaluate((el) => (el as HTMLElement).offsetHeight);
-  // Al llegar entran el mensaje y, al final, la última palabra de la pregunta.
-  await chat.scrollIntoViewIfNeeded();
-  await expect(chat).toHaveAttribute("data-chat", "corre");
+  expect(alto).toBe(1760);
+  await bajarEnElProblema(page, 0);
+  await expect(mensaje).toHaveAttribute("data-chat", "corre");
+  await expect(dicho).toHaveCSS("opacity", "1");
+  await expect(mensaje.locator(".pase-mosaico-puntos")).toHaveCSS("opacity", "0");
+  expect(await caja()).toEqual({ x: 0, y: 0, ancho: 1280, alto: 800 });
   await expect(ultima).toHaveCSS("opacity", "0");
-  await expect(globo).toHaveCSS("opacity", "1");
+  // A mitad de camino ya es una tarjeta grande, y la gente está entrando.
+  await bajarEnElProblema(page, 0.35);
+  await expect.poll(async () => (await caja()).ancho).toBeLessThan(1000);
+  expect((await caja()).ancho).toBeGreaterThan(300);
+  await expect(ultima).toHaveCSS("opacity", "0");
+  // Armado: el mensaje quedó del tamaño de las otras tarjetas, con el nombre tachado encima, y se lee la pregunta.
+  await bajarEnElProblema(page, 0.85);
+  await expect(escena).toHaveAttribute("data-paso", "pregunta");
   await expect(ultima).toHaveCSS("opacity", "1");
-  await expect(problema.locator(".pase-chat-puntos")).toHaveCSS("opacity", "0");
+  const ausente = problema.locator(".pase-mosaico-ausente");
+  await expect(ausente).toHaveCSS("opacity", "1");
+  const [final, lugar] = [await caja(), (await ausente.boundingBox())!];
+  for (const [a, b] of [[final.x, lugar.x], [final.y, lugar.y], [final.ancho, lugar.width], [final.alto, lugar.height]]) expect(Math.abs(a - b)).toBeLessThan(1);
+  await expect(mensaje.locator(".pase-mosaico-dicho")).toHaveCSS("opacity", "0");
+  // Subiendo se deshace, y la página nunca cambió de alto.
+  await bajarEnElProblema(page, 0);
+  await expect(escena).toHaveAttribute("data-paso", "mensaje");
+  await expect.poll(async () => (await caja()).ancho).toBe(1280);
+  await expect(ultima).toHaveCSS("opacity", "0");
   expect(await problema.evaluate((el) => (el as HTMLElement).offsetHeight)).toBe(alto);
-  // Si se va y vuelve, queda armado.
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await chat.scrollIntoViewIfNeeded();
-  await expect(chat).toHaveAttribute("data-chat", "corre");
-  await expect(ultima).toHaveCSS("opacity", "1");
-  // No se fija al scroll.
-  expect(await problema.evaluate((el) => [el, ...el.querySelectorAll("*")].filter((x) => getComputedStyle(x).position === "sticky").length)).toBe(0);
+});
+
+test("al tocar una cara, la pregunta se convierte en la respuesta, en tiza y con la flecha; la primera contesta sola", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await sinSesion(page);
+  await page.goto("/");
+  const problema = page.locator("#problema");
+  const respuesta = problema.locator(".pase-mosaico-respuesta");
+  const pregunta = problema.getByRole("heading", { level: 2 });
+  await bajarEnElProblema(page, 0.85);
+  // El ejemplo: Lucía contesta sola y después vuelve la pregunta.
+  await expect(respuesta).toHaveText("Lucía, a 4 cuadras");
+  await expect(respuesta).toHaveText("", { timeout: 6_000 });
+  await expect(pregunta).toHaveCSS("opacity", "1");
+  const caras = problema.getByRole("button");
+  await expect(caras).toHaveCount(5);
+  const diego = problema.getByRole("button", { name: "Diego, mozo, 12 turnos hechos" });
+  await diego.click();
+  await expect(diego).toHaveAttribute("aria-pressed", "true");
+  await expect(respuesta).toHaveText("Diego, 12 turnos hechos");
+  await expect(pregunta).toHaveCSS("opacity", "0");
+  await expect(problema.getByRole("button", { name: "Lucía, moza, a 4 cuadras" }).locator("img")).toHaveCSS("filter", "brightness(0.3)");
+  await expect(diego.locator("img")).toHaveCSS("filter", "none");
+  // La flecha, entera, y la punta pegada a su foto.
+  await expect(problema.locator(".pase-mosaico-flecha path").last()).toHaveCSS("stroke-dashoffset", "0px");
+  const punta = (await problema.locator(".pase-mosaico-flecha path").first().boundingBox())!;
+  const foto = (await diego.boundingBox())!;
+  expect(punta.y - (foto.y + foto.height)).toBeGreaterThanOrEqual(4);
+  expect(punta.y - (foto.y + foto.height)).toBeLessThan(14);
+  // Otra cara la reemplaza; la misma de nuevo la suelta.
+  const abril = problema.getByRole("button", { name: "Abril, bartender, libre hoy" });
+  await abril.click();
+  await expect(respuesta).toHaveText("Abril, libre hoy");
+  await expect(diego).toHaveAttribute("aria-pressed", "false");
+  await abril.click();
+  await expect(respuesta).toHaveText("");
+  await expect(pregunta).toHaveCSS("opacity", "1");
+  // Al subir, el mensaje vuelve a crecer y no queda nadie elegido.
+  await diego.click();
+  await bajarEnElProblema(page, 0.2);
+  await expect(diego).toHaveAttribute("aria-pressed", "false");
+});
+
+test("con el teclado se llega a las caras: la página baja hasta el mosaico armado", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await sinSesion(page);
+  await page.goto("/");
+  await bajarEnElProblema(page, 0);
+  const primera = page.locator("#problema").getByRole("button").first();
+  await page.evaluate(() => document.querySelector<HTMLElement>("#hero-ctas a:last-of-type")!.focus({ preventScroll: true }));
+  for (let i = 0; i < 12 && !(await primera.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press("Tab");
+  await expect(primera).toBeFocused();
+  await expect(page.locator(".pase-mosaico-escena")).toHaveAttribute("data-paso", "pregunta");
+  await expect(primera).toHaveCSS("opacity", "1");
+  await page.keyboard.press("Enter");
+  await expect(primera).toHaveAttribute("aria-pressed", "true");
+  // Con una elegida, el aro de la que sigue no se apaga con su foto.
+  await page.keyboard.press("Tab");
+  const segunda = page.locator("#problema").getByRole("button").nth(1);
+  await expect(segunda).toBeFocused();
+  await expect(segunda.locator("img")).toHaveCSS("filter", "brightness(0.3)");
+  await expect(segunda).toHaveCSS("filter", "none");
+  await expect(segunda).toHaveCSS("outline-style", "solid");
+  // Si sube y el mensaje la tapa, Enter primero la muestra.
+  await bajarEnElProblema(page, 0);
+  await expect(page.locator(".pase-mosaico-escena")).toHaveAttribute("data-paso", "mensaje");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".pase-mosaico-escena")).toHaveAttribute("data-paso", "pregunta");
+  await expect(segunda).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".pase-mosaico-flecha path")).toHaveCount(2);
+});
+
+test("la página no se mueve sola: ni al tocar una cara antes de que termine de armarse, ni al volver de otra ventana", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await sinSesion(page);
+  await page.goto("/");
+  const problema = page.locator("#problema");
+  const diego = problema.getByRole("button", { name: "Diego, mozo, 12 turnos hechos" });
+  const donde = () => page.evaluate(() => Math.round(window.scrollY));
+  await bajarEnElProblema(page, 0.66);
+  await expect(page.locator(".pase-mosaico-escena")).toHaveAttribute("data-paso", "pregunta");
+  const antes = await donde();
+  await diego.click();
+  await expect(diego).toHaveAttribute("aria-pressed", "true");
+  expect(await donde()).toBe(antes);
+  // La flecha sigue a la foto, que todavía se está acomodando.
+  await bajarEnElProblema(page, 0.85);
+  const punta = async () => (await problema.locator(".pase-mosaico-flecha path").first().boundingBox())!.y - (await diego.boundingBox().then((c) => c!.y + c!.height));
+  await expect.poll(punta).toBeLessThan(14);
+  expect(await punta()).toBeGreaterThanOrEqual(4);
+  // Arriba de todo, vuelve de otra ventana: el navegador le devuelve el foco a la cara que tocó.
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await diego.evaluate((el) => {
+    el.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    el.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+  });
+  await page.evaluate(() => new Promise((listo) => requestAnimationFrame(() => requestAnimationFrame(listo))));
+  expect(await donde()).toBe(0);
+});
+
+test("Lucía contesta sola aunque se haya pasado de largo, y tocarla mientras contesta la deja elegida", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await sinSesion(page);
+  await page.goto("/");
+  const respuesta = page.locator(".pase-mosaico-respuesta");
+  await bajarEnElProblema(page, 4);
+  await page.waitForTimeout(2_200);
+  await expect(respuesta).toHaveText("");
+  await bajarEnElProblema(page, 0.9);
+  await expect(respuesta).toHaveText("Lucía, a 4 cuadras");
+  // Si se cortó a la mitad, no cuenta como vista.
+  await bajarEnElProblema(page, 0);
+  await expect(respuesta).toHaveText("");
+  await bajarEnElProblema(page, 0.9);
+  await expect(respuesta).toHaveText("Lucía, a 4 cuadras");
+  const lucia = page.locator("#problema").getByRole("button", { name: "Lucía, moza, a 4 cuadras" });
+  await lucia.click();
+  await page.waitForTimeout(3_600);
+  await expect(respuesta).toHaveText("Lucía, a 4 cuadras");
+  await lucia.click();
+  await expect(respuesta).toHaveText("");
 });
 
 test("la letra tiza respira: lejos de lo que tiene arriba, y con los renglones separados", async ({ page }) => {
@@ -377,48 +519,53 @@ test("la letra tiza respira: lejos de lo que tiene arriba, y con los renglones s
       };
       return {
         titulo: caja("#inicio-titulo").top - caja("#inicio [data-pase-logo]").bottom,
-        horaYMensaje: caja(".pase-chat-globo").top - caja(".pase-chat-hora").bottom,
-        mensajeYPregunta: caja(".pase-chat-pregunta").top - caja(".pase-chat-globo").bottom,
-        renglones: ["#inicio-titulo", ".pase-chat-pregunta", "#cierre-titulo"].map(renglon),
+        renglones: ["#inicio-titulo", "#problema-titulo", "#cierre-titulo"].map(renglon),
         botones: caja("#hero-ctas").bottom + window.scrollY,
       };
     });
     const donde = `a ${width}x${height}: ${JSON.stringify(m)}`;
     expect(m.titulo, donde).toBeGreaterThanOrEqual(32);
-    expect(m.mensajeYPregunta, donde).toBeGreaterThan(m.horaYMensaje * 2);
     expect(Math.min(...m.renglones), donde).toBeGreaterThan(1.1);
     // El aire no se lo sacan a los botones: siguen enteros en la primera pantalla.
     expect(m.botones, donde).toBeLessThanOrEqual(height);
   }
 });
 
-test("el chat del problema nunca queda escondido: con la letra muy grande arranca igual, y si al cargar ya se ve no se borra", async ({ page }) => {
+test("el problema nunca queda escondido: con la letra muy grande va quieto y entero, y si al cargar ya se ve no se borra", async ({ page }) => {
   await sinSesion(page);
-  const chat = page.locator(".pase-chat");
-  const ultima = chat.locator("[data-palabra]").last();
-  // Zoom al 400 % y letra al doble: el bloque es mucho más alto que la pantalla.
+  const mensaje = page.locator(".pase-mosaico-mensaje");
+  const dicho = mensaje.locator(".pase-mosaico-dicho p");
+  const ultima = page.locator("#problema [data-palabra]").last();
+  // Zoom al 400 %: no entra nada fijo. Van uno debajo del otro, con las caras de un tamaño que se puede tocar.
   await page.setViewportSize({ width: 320, height: 256 });
   await page.addInitScript(() => document.addEventListener("DOMContentLoaded", () => (document.documentElement.style.fontSize = "200%")));
   await page.goto("/");
-  await expect(chat).toHaveAttribute("data-chat", "espera");
-  expect(await chat.evaluate((el) => (el as HTMLElement).offsetHeight / window.innerHeight)).toBeGreaterThan(2);
-  await page.evaluate(() => {
-    const r = document.querySelector(".pase-chat")!.getBoundingClientRect();
-    window.scrollTo(0, r.top + window.scrollY - window.innerHeight * 0.3);
-  });
-  await expect(chat).toHaveAttribute("data-chat", "corre");
+  await expect(page.locator(".pase-mosaico-escena")).toHaveCSS("position", "relative");
+  const caras = page.locator("#problema").getByRole("button");
+  await caras.first().scrollIntoViewIfNeeded();
+  await expect(dicho).toHaveCSS("opacity", "1");
   await expect(ultima).toHaveCSS("opacity", "1");
+  for (const cara of await caras.all()) expect((await cara.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+  await caras.first().click();
+  await expect(page.locator(".pase-mosaico-respuesta")).toHaveText("Diego, 12 turnos hechos");
 
-  // Cargar con una parte ya a la vista: queda como la mandó el servidor, sin esperar ni volver a armarse.
+  // Quien llega subiendo encuentra el mosaico armado, no un hueco.
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(mensaje).toHaveAttribute("data-chat", "espera");
+  await bajarEnElProblema(page, 1.6);
+  await expect(ultima).toHaveCSS("opacity", "1");
+  await expect(caras.first()).toHaveCSS("opacity", "1");
+
+  // Cargar con el mensaje ya a la vista: queda como lo mandó el servidor, sin esperar ni volver a escribirse.
   await page.goto("/#problema");
   await page.reload();
   await expect(page.locator(".pase-pasada")).toHaveAttribute("data-listo", "");
-  await expect(chat).not.toHaveAttribute("data-chat");
-  await expect(ultima).toHaveCSS("opacity", "1");
+  await expect(mensaje).not.toHaveAttribute("data-chat");
+  await expect(dicho).toHaveCSS("opacity", "1");
 });
 
-test("una idea por pantalla: el problema, la comanda del celular y el cierre la ocupan entera, sin nada cortado", async ({ page }) => {
+test("una idea por pantalla: el mensaje de Martín, la comanda del celular y el cierre la ocupan entera, sin nada cortado", async ({ page }) => {
   await sinSesion(page);
   // Sin animaciones, para medir el lugar final y no una pieza a mitad de su entrada.
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -426,7 +573,7 @@ test("una idea por pantalla: el problema, la comanda del celular y el cierre la 
     const medida = `${width} x ${height}`;
     await page.setViewportSize({ width, height });
     await page.goto("/");
-    const secciones = ["#problema", "#cierre", ...(width < 640 ? ['section[aria-labelledby="pedilo-titulo"]'] : [])];
+    const secciones = [".pase-mosaico-mensaje", "#cierre", ...(width < 640 ? ['section[aria-labelledby="pedilo-titulo"]'] : [])];
     for (const selector of secciones) {
       const m = await page.locator(selector).evaluate((el) => {
         const caja = el.getBoundingClientRect();
@@ -439,19 +586,152 @@ test("una idea por pantalla: el problema, la comanda del celular y el cierre la 
       expect(m.alto, `${selector} en ${medida}: no se pasa de la pantalla`).toBeLessThanOrEqual(1.001);
       expect(m.arriba, `${selector} en ${medida}: no queda bajo el encabezado`).toBeGreaterThanOrEqual(64);
       expect(m.abajo, `${selector} en ${medida}: aire abajo`).toBeGreaterThanOrEqual(24);
-      // Acostado, el encabezado se lleva buena parte del alto y el chat baja un poco para esquivarlo.
-      if (height > 500 && selector !== 'section[aria-labelledby="pedilo-titulo"]') expect(Math.abs(m.arriba - m.abajo), `${selector} en ${medida}: centrado`).toBeLessThanOrEqual(4);
+      // El mensaje va centrado en lo que deja el encabezado, con la hora arriba de todo.
+      if (height > 500 && selector === "#cierre") expect(Math.abs(m.arriba - m.abajo), `${selector} en ${medida}: centrado`).toBeLessThanOrEqual(4);
       expect(m.costado, `${selector} en ${medida}: margen a los costados`).toBeGreaterThanOrEqual(15);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), medida).toBeLessThanOrEqual(0);
   }
 
-  // Con la letra del teléfono al doble, el chat tampoco se corta a los costados.
+  // Con la letra del teléfono al doble, el mensaje y la pregunta tampoco se cortan a los costados.
   await page.setViewportSize({ width: 320, height: 640 });
   await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
-  const derecha = await page.locator("#problema").evaluate((el) => Math.max(...[...el.querySelectorAll(".pase-chat-globo, [data-palabra]")].map((x) => x.getBoundingClientRect().right)));
+  const derecha = await page.locator("#problema").evaluate((el) => Math.max(...[...el.querySelectorAll(".pase-mosaico-dicho p, [data-palabra]")].map((x) => x.getBoundingClientRect().right)));
   expect(derecha, "letra al doble en 320 px").toBeLessThanOrEqual(320 - 15);
 });
+
+// La foto es un azulejo blanco con flash y la frase va en blanco: que nunca queden una encima de la otra.
+const leerElMensaje = async (page: Page, pantallas: number[][], letra: number) => {
+  if (letra !== 16) await (await page.context().newCDPSession(page)).send("Page.setFontSizes", { fontSizes: { standard: letra, fixed: letra } });
+  for (const [width, height] of pantallas) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await bajarEnElProblema(page, 0);
+    await page.waitForFunction(() => document.querySelector<HTMLImageElement>(".pase-mosaico-foto img")!.naturalWidth > 0);
+    await expect(page.locator(".pase-mosaico-dicho p")).toHaveCSS("opacity", "1");
+    await expect(page.locator(".pase-mosaico-puntos")).toHaveCSS("opacity", "0");
+    const [hora, dicho] = [(await page.locator(".pase-mosaico-hora").boundingBox())!, (await page.locator(".pase-mosaico-dicho p").boundingBox())!];
+    expect(dicho.y - hora.y - hora.height, `${width} x ${height}, letra de ${letra}: la hora no pisa el nombre`).toBeGreaterThanOrEqual(0);
+    // Sin las letras, para mirar sólo lo que tienen atrás.
+    await page.addStyleTag({ content: ".pase-mosaico-dicho p, .pase-mosaico-dicho b, .pase-mosaico-hora { color: transparent !important; animation: none !important; }" });
+    // Si la ventana es muy baja la escena no queda fija: bajando, el mensaje se va por detrás del encabezado.
+    const fija = await page.locator(".pase-mosaico-escena").evaluate((el) => getComputedStyle(el).position === "sticky");
+    for (const cuanto of fija ? [0, 0.3] : [0]) {
+      await bajarEnElProblema(page, cuanto);
+      await page.evaluate(() => new Promise((listo) => requestAnimationFrame(() => requestAnimationFrame(listo))));
+      const renglones = await page.evaluate(() => {
+        const texto = document.createRange();
+        texto.selectNodeContents(document.querySelector(".pase-mosaico-dicho p")!);
+        return [...texto.getClientRects()].filter((r) => r.width > 4).map((r) => ({ x: r.left, y: r.top, width: r.width, height: r.height }));
+      });
+      for (const clip of renglones) {
+        const foto = (await page.screenshot({ clip })).toString("base64");
+        const contraste = await page.evaluate(async (foto) => {
+          const imagen = new Image();
+          imagen.src = `data:image/png;base64,${foto}`;
+          await imagen.decode();
+          const lienzo = Object.assign(document.createElement("canvas"), { width: imagen.width, height: imagen.height });
+          const c = lienzo.getContext("2d")!;
+          c.drawImage(imagen, 0, 0);
+          const { data } = c.getImageData(0, 0, imagen.width, imagen.height);
+          const lineal = (v: number) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+          const luz: number[] = [];
+          for (let i = 0; i < data.length; i += 4) luz.push(0.2126 * lineal(data[i]) + 0.7152 * lineal(data[i + 1]) + 0.0722 * lineal(data[i + 2]));
+          luz.sort((a, b) => a - b);
+          return 1.05 / (luz[Math.floor(luz.length * 0.98)] + 0.05);
+        }, foto);
+        expect(contraste, `${width} x ${height}, letra de ${letra}, bajando ${cuanto}: ${JSON.stringify(clip)}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  }
+};
+for (const letra of [16, 24, 32]) {
+  test(`el mensaje de Martín se lee sobre la foto del delantal, entero y mientras se achica, con la letra en ${letra} px`, async ({ page }) => {
+    test.slow();
+    await sinSesion(page);
+    await leerElMensaje(page, [[320, 480], [320, 568], [390, 664], [390, 844], [768, 1024], [480, 480], [600, 600], [640, 600], [844, 390], [1280, 577], [1440, 900]], letra);
+  });
+}
+
+/** El mosaico armado, en cada pantalla: `letra` es el tamaño de fuente por defecto del navegador. */
+const medirElMosaico = async (page: Page, pantallas: number[][], letra = 16) => {
+  if (letra !== 16) await (await page.context().newCDPSession(page)).send("Page.setFontSizes", { fontSizes: { standard: letra, fixed: letra } });
+  for (const [width, height] of pantallas) {
+    const medida = `${width} x ${height}, letra de ${letra}`;
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    const gente = page.locator(".pase-mosaico-gente");
+    const fija = await page.locator(".pase-mosaico-escena").evaluate((el) => getComputedStyle(el).position === "sticky");
+    if (fija) {
+      await bajarEnElProblema(page, 0.85);
+      await expect(page.locator("#problema [data-palabra]").last()).toHaveCSS("opacity", "1");
+    } else await gente.evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
+    const medir = (que: string) =>
+      gente.evaluate((el, que) => {
+        const caja = el.getBoundingClientRect();
+        const tarjetas = [...el.querySelectorAll(".pase-mosaico-tarjeta")].map((x) => ({ r: x.getBoundingClientRect(), cara: x.tagName === "BUTTON" })).filter((t) => t.r.width > 0);
+        const palabras = [...el.querySelectorAll(que)].map((x) => x.getBoundingClientRect());
+        const seCruzan = (a: DOMRect, b: DOMRect, aire: number) => a.left < b.right + aire && b.left < a.right + aire && a.top < b.bottom + aire && b.top < a.bottom + aire;
+        const caras = tarjetas.filter((t) => t.cara).map((t) => t.r);
+        // «Tocá una cara», renglón por renglón: el párrafo ocupa todo el ancho.
+        const texto = document.createRange();
+        texto.selectNodeContents(el.querySelector(".pase-mosaico-ayuda")!);
+        const ayuda = [...texto.getClientRects()];
+        return {
+          palabras: palabras.length,
+          pisan: tarjetas.filter((t) => palabras.some((p) => seCruzan(t.r, p, 8))).length,
+          chocan: tarjetas.filter((t, i) => tarjetas.some((o, j) => j > i && seCruzan(t.r, o.r, 4))).length,
+          costadoDeLasPalabras: Math.min(...palabras.map((p) => Math.min(p.left, window.innerWidth - p.right))),
+          ayudaEncima: tarjetas.filter((t) => ayuda.some((a) => seCruzan(t.r, a, 0))).length,
+          bajoElEncabezado: Math.min(...tarjetas.map((t) => t.r.top)) - caja.top - 64,
+          abajo: caja.bottom - Math.max(...tarjetas.map((t) => t.r.bottom)),
+          costadoDeLasCaras: Math.min(...caras.map((r) => Math.min(r.left, window.innerWidth - r.right))),
+          caras: caras.length,
+          lado: caras[0].width,
+          desborde: document.documentElement.scrollWidth - window.innerWidth,
+        };
+      }, que);
+    const m = await medir("[data-palabra]");
+    const donde = `${medida}: ${JSON.stringify(m)}`;
+    expect(m.pisan, donde).toBe(0);
+    expect(m.chocan, donde).toBe(0);
+    expect(m.ayudaEncima, donde).toBe(0);
+    expect(m.costadoDeLasPalabras, donde).toBeGreaterThanOrEqual(12);
+    expect(m.bajoElEncabezado, donde).toBeGreaterThanOrEqual(4);
+    expect(m.abajo, donde).toBeGreaterThanOrEqual(4);
+    expect(m.costadoDeLasCaras, donde).toBeGreaterThanOrEqual(12);
+    expect(m.lado, donde).toBeGreaterThanOrEqual(44);
+    if (letra === 16 && width >= 480) expect(m.caras, donde).toBe(height > width ? 5 : height < 500 ? 4 : 7);
+    expect(m.desborde, donde).toBeLessThanOrEqual(0);
+    for (const cara of await gente.getByRole("button").all()) {
+      await cara.click();
+      await expect(cara).toHaveAttribute("aria-pressed", "true");
+      const t = await medir(".pase-mosaico-respuesta span");
+      const deQuien = `${await cara.getAttribute("aria-label")} en ${medida}: ${JSON.stringify(t)}`;
+      expect(t.palabras, deQuien).toBe(2);
+      expect(t.pisan, deQuien).toBe(0);
+      expect(t.costadoDeLasPalabras, deQuien).toBeGreaterThanOrEqual(8);
+      await expect(gente.locator("xpath=..").locator(".pase-mosaico-flecha path")).toHaveCount(2);
+    }
+  }
+};
+const PANTALLAS = [[320, 568], [344, 882], [390, 664], [390, 844], [768, 1024], [568, 320], [640, 600], [667, 375], [844, 390], [1024, 768], [1280, 577], [1440, 900], [1920, 1080], [2560, 1080]];
+
+for (const [como, reducedMotion] of [["fijo", "no-preference"], ["quieto", "reduce"]] as const) {
+  test(`el mosaico ${como} entra entero en cualquier pantalla: nada pisa la pregunta ni las respuestas, y las caras se pueden tocar`, async ({ page }) => {
+    test.slow();
+    await sinSesion(page);
+    await page.emulateMedia({ reducedMotion });
+    await medirElMosaico(page, [...PANTALLAS, [320, 300], [400, 360]]);
+  });
+}
+
+for (const letra of [24, 32]) {
+  test(`el mosaico entra entero con la letra del navegador en ${letra} px`, async ({ page }) => {
+    await sinSesion(page);
+    await medirElMosaico(page, [[360, 801], [390, 844], [768, 1024], [844, 390], [1280, 800], [1280, 1080], [1920, 1080]], letra);
+  });
+}
 
 // El final de Square (Julieta, 2026-12-22): en la compu y en el celular son dos animaciones distintas.
 test("el cierre en la compu: una tarjeta grande apagada que cambia, un rastro que sigue al mouse y se apaga", async ({ page }) => {
@@ -1363,8 +1643,10 @@ test.describe("con reducir movimiento", () => {
     await expect(aparte.locator(".pase-sello")).toHaveCSS("opacity", "1");
     await expect(aparte.locator(".pase-comanda-tope")).toHaveText("Comanda · Tu bar");
     // El problema, armado entero de entrada.
-    await expect(page.locator(".pase-chat-globo")).toHaveCSS("opacity", "1");
-    await expect(page.locator(".pase-chat [data-palabra]").last()).toHaveCSS("opacity", "1");
+    await expect(page.locator(".pase-mosaico-escena")).toHaveCSS("position", "relative");
+    await expect(page.locator(".pase-mosaico-dicho p")).toHaveCSS("opacity", "1");
+    await expect(page.locator("#problema [data-palabra]").last()).toHaveCSS("opacity", "1");
+    await expect(page.locator("#problema").getByRole("button").first()).toHaveCSS("opacity", "1");
     // Los dos lados: la frase y, debajo, las tarjetas quietas en grilla. Nada pasa ni queda fijo.
     const lados = page.locator("[data-pase-lados]");
     await lados.locator("[data-pase-pastilla]").scrollIntoViewIfNeeded();
@@ -1546,9 +1828,11 @@ test.describe("sin JavaScript", () => {
     await expect(page.locator("#trabajar")).toBeVisible();
     await expect(page.locator("[data-pase-pastilla]")).toBeHidden();
     // El problema se lee entero, sin esperar.
-    await expect(page.locator(".pase-chat-globo")).toContainText("Perdón, hoy no llego");
-    await expect(page.locator(".pase-chat-globo")).toHaveCSS("opacity", "1");
-    await expect(page.locator(".pase-chat [data-palabra]").last()).toHaveCSS("opacity", "1");
+    await expect(page.locator(".pase-mosaico-escena")).toHaveCSS("position", "relative");
+    await expect(page.locator(".pase-mosaico-dicho p")).toContainText("Perdón, hoy no llego");
+    await expect(page.locator(".pase-mosaico-dicho p")).toHaveCSS("opacity", "1");
+    await expect(page.locator("#problema [data-palabra]").last()).toHaveCSS("opacity", "1");
+    await expect(page.locator("#problema").getByRole("button").first()).toHaveCSS("opacity", "1");
     // Sin tarjetas, los ejemplos se leen como lista.
     await expect(page.locator("#trabajar li")).toHaveCount(14);
     await expect(page.locator("#trabajar li").first()).toBeVisible();
