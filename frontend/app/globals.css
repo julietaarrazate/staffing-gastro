@@ -9772,7 +9772,7 @@ html:has([data-palette="pase"]) body {
 }
 .pase-mosaico-gente {
   position: relative;
-  height: max(100svh, 22rem);
+  height: max(100svh, 24rem);
   overflow: clip;
   container-type: size;
 }
@@ -9858,11 +9858,11 @@ button.pase-mosaico-tarjeta {
   height: 100%;
   pointer-events: none;
 }
-/* Al elegir a alguien: la pregunta deja su lugar a la respuesta y se apaga el resto. */
+/* Al elegir a alguien: la pregunta deja su lugar a la respuesta y se apaga el resto. Se apaga la foto y no el botón, así el aro del teclado se sigue viendo. */
 .pase-mosaico-escena[data-elige] h2 {
   opacity: 0;
 }
-.pase-mosaico-escena[data-elige] .pase-mosaico-tarjeta:not([aria-pressed="true"]) {
+.pase-mosaico-escena[data-elige] .pase-mosaico-tarjeta:not([aria-pressed="true"]) img {
   filter: brightness(0.3);
 }
 .pase-mosaico-escena[data-elige] .pase-mosaico-ausente {
@@ -9880,8 +9880,8 @@ button.pase-mosaico-tarjeta {
 .pase-mosaico-escena[data-elige] .pase-mosaico-ayuda {
   opacity: 0;
 }
-/* En una pantalla baja no queda lugar debajo de la última fila; en una horizontal va entre dos tarjetas. */
-@media (max-height: 680px), (max-height: 800px) and (max-aspect-ratio: 1/1) {
+/* En una pantalla baja no queda lugar debajo de la última fila; en una horizontal va entre dos tarjetas. En `em`: con la letra agrandada hace falta más. */
+@media (max-height: 42.5em), (max-height: 50em) and (max-aspect-ratio: 1/1) {
   .pase-mosaico-ayuda {
     display: none;
   }
@@ -9900,6 +9900,9 @@ button.pase-mosaico-tarjeta {
   .pase-mosaico-solo-ancha {
     display: block;
   }
+  .pase-mosaico-ayuda {
+    font-size: min(1rem, var(--lado) * 0.14);
+  }
 }
 /* El celular acostado: sólo las dos filas que tocan la pregunta, más grandes. */
 @media (min-aspect-ratio: 1/1) and (min-width: 30em) and (max-height: 500px) {
@@ -9917,7 +9920,8 @@ button.pase-mosaico-tarjeta {
     --y: 0.351;
   }
 }
-@media (prefers-reduced-motion: no-preference) and (scripting: enabled) and (min-height: 17.5em) {
+/* El alto mínimo es el que deja caras de 44 px: con más columnas alcanza con menos. */
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) and ((min-height: 23em) or ((min-height: 17.5em) and (min-aspect-ratio: 1/1) and (min-width: 30em))) {
   .pase-mosaico {
     --recorrido: 2.2;
     height: calc(100svh * var(--recorrido));
@@ -9971,7 +9975,7 @@ button.pase-mosaico-tarjeta {
   .pase-mosaico-escena[data-elige] .pase-mosaico-mensaje {
     filter: brightness(0.55);
   }
-  .pase-mosaico-tarjeta,
+  .pase-mosaico-tarjeta img,
   .pase-mosaico-mensaje {
     transition: filter 0.35s;
   }

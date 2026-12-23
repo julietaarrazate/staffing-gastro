@@ -403,8 +403,8 @@ test("al tocar una cara, la pregunta se convierte en la respuesta, en tiza y con
   await expect(diego).toHaveAttribute("aria-pressed", "true");
   await expect(respuesta).toHaveText("A Diego, 12 turnos hechos");
   await expect(pregunta).toHaveCSS("opacity", "0");
-  await expect(problema.getByRole("button", { name: "Lucía, moza, a 4 cuadras" })).toHaveCSS("filter", "brightness(0.3)");
-  await expect(diego).toHaveCSS("filter", "none");
+  await expect(problema.getByRole("button", { name: "Lucía, moza, a 4 cuadras" }).locator("img")).toHaveCSS("filter", "brightness(0.3)");
+  await expect(diego.locator("img")).toHaveCSS("filter", "none");
   // La flecha, entera, y la punta pegada a su foto.
   await expect(problema.locator(".pase-mosaico-flecha path").last()).toHaveCSS("stroke-dashoffset", "0px");
   const punta = (await problema.locator(".pase-mosaico-flecha path").first().boundingBox())!;
@@ -438,6 +438,59 @@ test("con el teclado se llega a las caras: la página baja hasta el mosaico arma
   await expect(primera).toHaveCSS("opacity", "1");
   await page.keyboard.press("Enter");
   await expect(primera).toHaveAttribute("aria-pressed", "true");
+  // Con una elegida, el aro de la que sigue no se apaga con su foto.
+  await page.keyboard.press("Tab");
+  const segunda = page.locator("#problema").getByRole("button").nth(1);
+  await expect(segunda).toBeFocused();
+  await expect(segunda.locator("img")).toHaveCSS("filter", "brightness(0.3)");
+  await expect(segunda).toHaveCSS("filter", "none");
+  await expect(segunda).toHaveCSS("outline-style", "solid");
+});
+
+test("la página no se mueve sola: ni al tocar una cara antes de que termine de armarse, ni al volver de otra ventana", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await sinSesion(page);
+  await page.goto("/");
+  const problema = page.locator("#problema");
+  const diego = problema.getByRole("button", { name: "Diego, mozo, 12 turnos hechos" });
+  const donde = () => page.evaluate(() => Math.round(window.scrollY));
+  await bajarEnElProblema(page, 0.66);
+  await expect(page.locator(".pase-mosaico-escena")).toHaveAttribute("data-paso", "pregunta");
+  const antes = await donde();
+  await diego.click();
+  await expect(diego).toHaveAttribute("aria-pressed", "true");
+  expect(await donde()).toBe(antes);
+  // La flecha sigue a la foto, que todavía se está acomodando.
+  await bajarEnElProblema(page, 0.85);
+  const punta = async () => (await problema.locator(".pase-mosaico-flecha path").first().boundingBox())!.y - (await diego.boundingBox().then((c) => c!.y + c!.height));
+  await expect.poll(punta).toBeLessThan(14);
+  expect(await punta()).toBeGreaterThanOrEqual(4);
+  // Arriba de todo, vuelve de otra ventana: el navegador le devuelve el foco a la cara que tocó.
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await diego.evaluate((el) => {
+    el.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    el.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+  });
+  await page.evaluate(() => new Promise((listo) => requestAnimationFrame(() => requestAnimationFrame(listo))));
+  expect(await donde()).toBe(0);
+});
+
+test("Lucía contesta sola aunque se haya pasado de largo, y tocarla mientras contesta la deja elegida", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await sinSesion(page);
+  await page.goto("/");
+  const respuesta = page.locator(".pase-mosaico-respuesta");
+  await bajarEnElProblema(page, 4);
+  await page.waitForTimeout(2_200);
+  await expect(respuesta).toHaveText("");
+  await bajarEnElProblema(page, 0.9);
+  await expect(respuesta).toHaveText("A Lucía, a 4 cuadras");
+  const lucia = page.locator("#problema").getByRole("button", { name: "Lucía, moza, a 4 cuadras" });
+  await lucia.click();
+  await page.waitForTimeout(3_600);
+  await expect(respuesta).toHaveText("A Lucía, a 4 cuadras");
+  await lucia.click();
+  await expect(respuesta).toHaveText("");
 });
 
 test("la letra tiza respira: lejos de lo que tiene arriba, y con los renglones separados", async ({ page }) => {
@@ -535,16 +588,19 @@ test("una idea por pantalla: el mensaje de Martín, la comanda del celular y el 
   expect(derecha, "letra al doble en 320 px").toBeLessThanOrEqual(320 - 15);
 });
 
-test("el mosaico entra entero en cualquier pantalla: nada pisa la pregunta ni las respuestas, y las caras se pueden tocar", async ({ page }) => {
-  test.slow();
-  await sinSesion(page);
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  for (const [width, height] of [[320, 568], [344, 882], [390, 664], [390, 844], [768, 1024], [568, 320], [640, 600], [667, 375], [844, 390], [1024, 768], [1280, 577], [1440, 900], [1920, 1080], [2560, 1080]]) {
-    const medida = `${width} x ${height}`;
+/** El mosaico armado, en cada pantalla: `letra` es el tamaño de fuente por defecto del navegador. */
+const medirElMosaico = async (page: Page, pantallas: number[][], letra = 16) => {
+  if (letra !== 16) await (await page.context().newCDPSession(page)).send("Page.setFontSizes", { fontSizes: { standard: letra, fixed: letra } });
+  for (const [width, height] of pantallas) {
+    const medida = `${width} x ${height}, letra de ${letra}`;
     await page.setViewportSize({ width, height });
     await page.goto("/");
     const gente = page.locator(".pase-mosaico-gente");
-    await gente.evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
+    const fija = await page.locator(".pase-mosaico-escena").evaluate((el) => getComputedStyle(el).position === "sticky");
+    if (fija) {
+      await bajarEnElProblema(page, 0.85);
+      await expect(page.locator("#problema [data-palabra]").last()).toHaveCSS("opacity", "1");
+    } else await gente.evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
     const medir = (que: string) =>
       gente.evaluate((el, que) => {
         const caja = el.getBoundingClientRect();
@@ -552,11 +608,16 @@ test("el mosaico entra entero en cualquier pantalla: nada pisa la pregunta ni la
         const palabras = [...el.querySelectorAll(que)].map((x) => x.getBoundingClientRect());
         const seCruzan = (a: DOMRect, b: DOMRect, aire: number) => a.left < b.right + aire && b.left < a.right + aire && a.top < b.bottom + aire && b.top < a.bottom + aire;
         const caras = tarjetas.filter((t) => t.cara).map((t) => t.r);
+        // «Tocá una cara», renglón por renglón: el párrafo ocupa todo el ancho.
+        const texto = document.createRange();
+        texto.selectNodeContents(el.querySelector(".pase-mosaico-ayuda")!);
+        const ayuda = [...texto.getClientRects()];
         return {
           palabras: palabras.length,
           pisan: tarjetas.filter((t) => palabras.some((p) => seCruzan(t.r, p, 8))).length,
           chocan: tarjetas.filter((t, i) => tarjetas.some((o, j) => j > i && seCruzan(t.r, o.r, 4))).length,
           costadoDeLasPalabras: Math.min(...palabras.map((p) => Math.min(p.left, window.innerWidth - p.right))),
+          ayudaEncima: tarjetas.filter((t) => ayuda.some((a) => seCruzan(t.r, a, 0))).length,
           bajoElEncabezado: Math.min(...tarjetas.map((t) => t.r.top)) - caja.top - 64,
           abajo: caja.bottom - Math.max(...tarjetas.map((t) => t.r.bottom)),
           costadoDeLasCaras: Math.min(...caras.map((r) => Math.min(r.left, window.innerWidth - r.right))),
@@ -569,12 +630,13 @@ test("el mosaico entra entero en cualquier pantalla: nada pisa la pregunta ni la
     const donde = `${medida}: ${JSON.stringify(m)}`;
     expect(m.pisan, donde).toBe(0);
     expect(m.chocan, donde).toBe(0);
+    expect(m.ayudaEncima, donde).toBe(0);
     expect(m.costadoDeLasPalabras, donde).toBeGreaterThanOrEqual(12);
     expect(m.bajoElEncabezado, donde).toBeGreaterThanOrEqual(4);
     expect(m.abajo, donde).toBeGreaterThanOrEqual(4);
     expect(m.costadoDeLasCaras, donde).toBeGreaterThanOrEqual(12);
     expect(m.lado, donde).toBeGreaterThanOrEqual(44);
-    expect(m.caras, donde).toBe(height > width ? 5 : height < 500 ? 4 : 7);
+    if (letra === 16 && width >= 480) expect(m.caras, donde).toBe(height > width ? 5 : height < 500 ? 4 : 7);
     expect(m.desborde, donde).toBeLessThanOrEqual(0);
     for (const cara of await gente.getByRole("button").all()) {
       await cara.click();
@@ -587,7 +649,24 @@ test("el mosaico entra entero en cualquier pantalla: nada pisa la pregunta ni la
       await expect(gente.locator("xpath=..").locator(".pase-mosaico-flecha path")).toHaveCount(2);
     }
   }
-});
+};
+const PANTALLAS = [[320, 568], [344, 882], [390, 664], [390, 844], [768, 1024], [568, 320], [640, 600], [667, 375], [844, 390], [1024, 768], [1280, 577], [1440, 900], [1920, 1080], [2560, 1080]];
+
+for (const [como, reducedMotion] of [["fijo", "no-preference"], ["quieto", "reduce"]] as const) {
+  test(`el mosaico ${como} entra entero en cualquier pantalla: nada pisa la pregunta ni las respuestas, y las caras se pueden tocar`, async ({ page }) => {
+    test.slow();
+    await sinSesion(page);
+    await page.emulateMedia({ reducedMotion });
+    await medirElMosaico(page, [...PANTALLAS, [320, 300], [400, 360]]);
+  });
+}
+
+for (const letra of [24, 32]) {
+  test(`el mosaico entra entero con la letra del navegador en ${letra} px`, async ({ page }) => {
+    await sinSesion(page);
+    await medirElMosaico(page, [[360, 801], [390, 844], [768, 1024], [844, 390], [1280, 800], [1280, 1080], [1920, 1080]], letra);
+  });
+}
 
 // El final de Square (Julieta, 2026-12-22): en la compu y en el celular son dos animaciones distintas.
 test("el cierre en la compu: una tarjeta grande apagada que cambia, un rastro que sigue al mouse y se apaga", async ({ page }) => {

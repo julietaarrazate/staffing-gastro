@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent } from "react";
 import { cn } from "@/lib/cn";
 import { LIBRES } from "./datos";
 import { useEnVista } from "./useEnVista";
@@ -81,11 +81,17 @@ export default function Problema() {
   const [flecha, setFlecha] = useState<string[]>([]);
   // Desde que alguien toca una cara, el ejemplo ya no hace falta.
   const toco = useRef(false);
+  const enfocada = useRef<Element | null>(null);
   const persona = LIBRES.find((p) => p.id === elegida);
 
   useEffect(() => {
     if (ref.current && "IntersectionObserver" in window && ref.current.getBoundingClientRect().top >= window.innerHeight) setEspera(true);
   }, [ref]);
+
+  const dibujarFlecha = useCallback(() => {
+    const tarjeta = escena.current?.querySelector<HTMLElement>("[aria-pressed=true]");
+    setFlecha(tarjeta && respuesta.current ? trazarFlecha(escena.current!, tarjeta, respuesta.current) : []);
+  }, []);
 
   useLayoutEffect(() => {
     const pista = ref.current!;
@@ -93,10 +99,23 @@ export default function Problema() {
     // Si la escena queda fija lo decide `globals.css`: acá sólo se mira.
     const menosMovimiento = window.matchMedia("(prefers-reduced-motion: reduce)");
     let fija = false;
-    const relojes: ReturnType<typeof setTimeout>[] = [];
     let cuadro = 0;
     let antes = -1;
-    let ejemplo = false;
+    let ejemplo: "falta" | "espera" | "hecho" = "falta";
+    let reloj: ReturnType<typeof setTimeout> | undefined;
+    /** Armado y en pantalla: quien pasó de largo todavía no vio el ejemplo. */
+    const aLaVista = () => antes === 1 && pista.getBoundingClientRect().bottom >= caja.clientHeight * 0.9;
+    const mostrarEjemplo = () => {
+      if (ejemplo !== "falta" || toco.current || !aLaVista()) return;
+      ejemplo = "espera";
+      reloj = setTimeout(() => {
+        ejemplo = "falta";
+        if (toco.current || !aLaVista()) return;
+        ejemplo = "hecho";
+        setElegida("lucia");
+        reloj = setTimeout(() => !toco.current && setElegida(null), EJEMPLO.dura);
+      }, EJEMPLO.espera);
+    };
     const pintar = () => {
       cuadro = 0;
       if (!fija) {
@@ -106,7 +125,7 @@ export default function Problema() {
         return;
       }
       const q = tramo(0, caja.clientHeight * SE_ACHICA, -pista.getBoundingClientRect().top);
-      if (q === antes) return;
+      if (q === antes) return mostrarEjemplo();
       antes = q;
       const poner = (v: string, n: number) => caja.style.setProperty(v, n.toFixed(4));
       poner("--mensaje", suave(tramo(0, 0.86, q)));
@@ -118,15 +137,9 @@ export default function Problema() {
         caja.dataset.paso = paso;
         if (paso === "mensaje") setElegida(null);
       }
-      if (q < 1 || ejemplo || toco.current) return;
-      ejemplo = true;
-      relojes.push(
-        setTimeout(() => {
-          if (toco.current || antes < 1) return;
-          setElegida("lucia");
-          relojes.push(setTimeout(() => !toco.current && setElegida(null), EJEMPLO.dura));
-        }, EJEMPLO.espera)
-      );
+      // Si la tarjeta elegida se movió, la flecha la sigue.
+      if (paso === "pregunta" && caja.dataset.elige !== undefined) dibujarFlecha();
+      mostrarEjemplo();
     };
     const pedir = () => {
       cuadro ||= requestAnimationFrame(pintar);
@@ -152,20 +165,23 @@ export default function Problema() {
     ro.observe(caja);
     return () => {
       cancelAnimationFrame(cuadro);
-      relojes.forEach(clearTimeout);
+      clearTimeout(reloj);
       window.removeEventListener("scroll", pedir);
       menosMovimiento.removeEventListener("change", medir);
       ro.disconnect();
     };
-  }, [ref]);
+  }, [ref, dibujarFlecha]);
 
-  useLayoutEffect(() => {
-    const tarjeta = escena.current?.querySelector<HTMLElement>("[aria-pressed=true]");
-    setFlecha(tarjeta && respuesta.current ? trazarFlecha(escena.current!, tarjeta, respuesta.current) : []);
-  }, [elegida]);
+  useLayoutEffect(dibujarFlecha, [elegida, dibujarFlecha]);
 
-  /** Con el teclado se puede llegar a una cara antes de que el mosaico esté armado: la página baja hasta ahí. */
-  const alEnfocar = () => {
+  /**
+   * Con el teclado se puede llegar a una cara antes de que el mosaico esté armado: la página baja hasta ahí. Al tocarla
+   * no hace falta, y al volver de otra ventana el navegador le devuelve el foco a la misma: tampoco se mueve nada.
+   */
+  const alEnfocar = ({ currentTarget: cara }: FocusEvent) => {
+    const volvio = enfocada.current === cara;
+    enfocada.current = cara;
+    if (volvio || !cara.matches(":focus-visible")) return;
     const pista = ref.current!;
     const caja = escena.current!;
     if (getComputedStyle(caja).position !== "sticky") return;
@@ -235,9 +251,14 @@ export default function Problema() {
                 aria-label={`${quien.nombre}, ${quien.puesto}, ${quien.dato}`}
                 aria-pressed={elegida === que}
                 onFocus={alEnfocar}
+                onBlur={(e) => {
+                  // Si se fue a otra ventana sigue siendo el elemento activo.
+                  if (document.activeElement !== e.currentTarget) enfocada.current = null;
+                }}
                 onClick={() => {
+                  // Tocar a Lucía mientras contesta sola la deja elegida.
+                  setElegida(elegida === que && toco.current ? null : que);
                   toco.current = true;
-                  setElegida(elegida === que ? null : que);
                 }}
                 className={clase}
               >

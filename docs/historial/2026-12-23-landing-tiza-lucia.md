@@ -36,7 +36,17 @@ las caras se tocan igual. La página no cambia de alto al cargar.
 llegar con el teclado la página baja hasta el mosaico armado. El nombre del botón ya dice
 el dato, así que la respuesta en tiza no se lee dos veces.
 
+**Lo que encontró la revisión:** la página se movía sola al tocar una cara antes de que el
+mosaico terminara de armarse, y al volver de otra ventana (el navegador le devuelve el foco
+a la última cara tocada): ahora baja sólo cuando el foco llega con el teclado. Con la letra
+del navegador agrandada, «Tocá una cara» quedaba escrito encima de dos fotos (los cortes
+van en `em`). Con alguien elegido, el aro del teclado se apagaba junto con la foto (ahora se
+apaga la foto y no el botón). Además: Lucía ya no gasta su ejemplo si uno pasó de largo,
+tocarla mientras contesta la deja elegida, la flecha sigue a la foto si se mueve, y en
+ventanas muy chicas las caras miden 44 px o más.
+
 **Pruebas:** el recorrido completo (llega, se achica, queda del tamaño de las otras,
-vuelve); elegir, cambiar y soltar; el teclado; la letra muy grande, llegar subiendo y
-cargar con el mensaje a la vista; y catorce pantallas, de 320×568 a 2560×1080, donde nada
-pisa la pregunta ni ninguna respuesta y las caras miden 44 px o más.
+vuelve); elegir, cambiar y soltar; el teclado y su aro; que la página no se mueva sola; el
+ejemplo de Lucía; la letra muy grande, llegar subiendo y cargar con el mensaje a la vista; y
+dieciséis pantallas, de 320×300 a 2560×1080, con la escena fija y quieta, donde nada pisa la
+pregunta ni ninguna respuesta, más siete con la letra del navegador en 24 y en 32 px.
