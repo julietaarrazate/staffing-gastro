@@ -254,6 +254,21 @@ for (const tam of TAMANOS) {
       await expect(page.getByTestId("postulante-desasignado").filter({ hasText: "No había confirmado" })).toHaveCount(1);
     });
 
+    test("mientras se espera, la lista ya dice quién no podría ir; a quien se eligió, no", async ({ page }) => {
+      await candidatos(
+        page,
+        tam,
+        () => detalle({ status: "asignado", confirm_by: a(0, "13:00") }),
+        // Ana, además, confirmó otro turno a esa hora: ya se dice arriba que falta que conteste.
+        () => postulantes({ ...ANA, status: "aceptada", ocupado_a_esa_hora: true }, { ...BRUNO, ocupado_a_esa_hora: true, is_available: true })
+      );
+      await page.goto("/shifts/shift-1/candidates");
+      const marca = page.getByTestId("ocupada-a-esa-hora");
+      await expect(marca).toHaveCount(1);
+      await expect(page.locator("[data-fila-candidato]").filter({ has: marca })).toContainText("Bruno Díaz");
+      await expect(page.locator("[data-fila-candidato]").filter({ has: marca })).not.toContainText("Disponible");
+    });
+
     test("si justo confirmó, «Elegir a otra persona» lo dice y no la suelta", async ({ page }) => {
       let confirmo = false;
       await candidatos(
