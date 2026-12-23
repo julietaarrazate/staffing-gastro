@@ -138,6 +138,15 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   la landing en un iPhone real. Detalle en
   `docs/historial/2026-12-21-landing-tarjetas-que-pasan.md` y
   `docs/historial/2026-12-22-inicio-fotos-propias-y-comanda.md`.
+- **Landing «/»: detalles menores del PR #942** (2026-12-23; Julieta: «después vemos»).
+  1) Preguntas: al pasar con Tab, el aro de foco sale cuadrado sobre el renglón redondeado
+  (`Preguntas.tsx`: `rounded-2xl md:rounded-3xl` en el `summary`, en lugar de
+  `rounded-[inherit]`). 2) Tarjetas: en ventanas de 861 a 960 px de ancho y 640 a 720 de alto,
+  el botón final pisa hasta 29 px del borde vacío de una tarjeta mientras entra (peor caso,
+  861x670; el contenido queda a 16 px o más). 3) A 320 px con la letra al doble, los pasos de
+  instalar se salen 8 px del gris. 4) `e2e/compu-tarjetas-inicio.spec.ts` («con "Tu turno de
+  hoy"…»): falló una vez con la máquina saturada y pasó 30 de 30 sola; mide dos tarjetas en
+  momentos distintos mientras la pantalla carga, conviene medirlas juntas.
 - 🔴 **Antes de abrir la beta: marcar en producción las cuentas de prueba** (ADR-0049, lo hace
   la admin desde «Personas» → ficha → «Cuenta de prueba»; no se hizo desde el código). Ya
   quedan marcadas solas, por la migración 0080, las dos de «Ver como» (`prueba.trabajador` y
