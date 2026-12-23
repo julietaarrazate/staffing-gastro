@@ -204,11 +204,11 @@ for (const [w, h] of [[390, 844], [844, 390]]) {
     await page.goto("/");
     await expect(page.locator("h1 .pase-mezcla-ancho")).toHaveAttribute("data-texto", "mozo");
     // Antes el título se leía como fijo y se seguía de largo (Abril, 2026-12-13; Julieta, 2026-12-23).
-    // La comanda va más abajo: no hay nada que esperar. Son 2 s y 4 s; al ritmo de la compu, 3,3 s y 5,2 s.
+    // La comanda va más abajo: no hay nada que esperar. Son 2,3 s y 4,4 s; al ritmo de la compu, 3,3 s y 5,2 s.
     const { primero, dosMas, mozoSeArma } = await ritmoDelTitulo(page);
     expect(mozoSeArma).toBe(true);
-    expect(primero).toBeLessThan(2.7);
-    expect(dosMas).toBeLessThan(4.6);
+    expect(primero).toBeLessThan(2.8);
+    expect(dosMas).toBeLessThan(4.8);
     // Ni tan rápido que no se llegue a leer: las letras tardan 0,7 s en armarse.
     expect(dosMas).toBeGreaterThan(3);
   });
@@ -220,7 +220,7 @@ for (const [w, h] of [[768, 1024], [800, 600], [1280, 800]]) {
     await page.setViewportSize({ width: w, height: h });
     await sinSesion(page);
     await page.goto("/");
-    expect((await ritmoDelTitulo(page)).dosMas).toBeGreaterThan(4.7);
+    expect((await ritmoDelTitulo(page)).dosMas).toBeGreaterThan(4.8);
   });
 }
 

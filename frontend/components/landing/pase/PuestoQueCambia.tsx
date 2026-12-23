@@ -8,9 +8,9 @@ const SIGNOS = "abcdefghijklmnopqrstuvwxyz";
 const CADA_PUESTO = 2600;
 /** El celular, parado o acostado: el título está solo y va más rápido, para que no parezca quieto. */
 const CELULAR = "(max-width: 639.98px), (max-width: 1023.98px) and (max-height: 500px)";
-const CADA_PUESTO_EN_CELULAR = 2000;
+const CADA_PUESTO_EN_CELULAR = 2200;
 /** El primero espera menos: «mozo» ya se veía desde antes, mientras entraba el resto del texto. */
-const PRIMERO_EN_CELULAR = 1300;
+const PRIMERO_EN_CELULAR = 1600;
 /** Cuándo empieza a entrar el título (`--t` en `Inicio`), un cuadro antes: así «mozo» entra ya mezclándose. */
 const TITULO_ENTRA = 380;
 /** Cuándo el título ya está a la vista, contado desde que termina la apertura. */
