@@ -393,7 +393,7 @@ test("al tocar una cara, la pregunta se convierte en la respuesta, en tiza y con
   const pregunta = problema.getByRole("heading", { level: 2 });
   await bajarEnElProblema(page, 0.85);
   // El ejemplo: Lucía contesta sola y después vuelve la pregunta.
-  await expect(respuesta).toHaveText("A Lucía, a 4 cuadras");
+  await expect(respuesta).toHaveText("Lucía, a 4 cuadras");
   await expect(respuesta).toHaveText("", { timeout: 6_000 });
   await expect(pregunta).toHaveCSS("opacity", "1");
   const caras = problema.getByRole("button");
@@ -401,7 +401,7 @@ test("al tocar una cara, la pregunta se convierte en la respuesta, en tiza y con
   const diego = problema.getByRole("button", { name: "Diego, mozo, 12 turnos hechos" });
   await diego.click();
   await expect(diego).toHaveAttribute("aria-pressed", "true");
-  await expect(respuesta).toHaveText("A Diego, 12 turnos hechos");
+  await expect(respuesta).toHaveText("Diego, 12 turnos hechos");
   await expect(pregunta).toHaveCSS("opacity", "0");
   await expect(problema.getByRole("button", { name: "Lucía, moza, a 4 cuadras" }).locator("img")).toHaveCSS("filter", "brightness(0.3)");
   await expect(diego.locator("img")).toHaveCSS("filter", "none");
@@ -414,7 +414,7 @@ test("al tocar una cara, la pregunta se convierte en la respuesta, en tiza y con
   // Otra cara la reemplaza; la misma de nuevo la suelta.
   const abril = problema.getByRole("button", { name: "Abril, bartender, libre hoy" });
   await abril.click();
-  await expect(respuesta).toHaveText("A Abril, libre hoy");
+  await expect(respuesta).toHaveText("Abril, libre hoy");
   await expect(diego).toHaveAttribute("aria-pressed", "false");
   await abril.click();
   await expect(respuesta).toHaveText("");
@@ -445,6 +445,13 @@ test("con el teclado se llega a las caras: la página baja hasta el mosaico arma
   await expect(segunda.locator("img")).toHaveCSS("filter", "brightness(0.3)");
   await expect(segunda).toHaveCSS("filter", "none");
   await expect(segunda).toHaveCSS("outline-style", "solid");
+  // Si sube y el mensaje la tapa, Enter primero la muestra.
+  await bajarEnElProblema(page, 0);
+  await expect(page.locator(".pase-mosaico-escena")).toHaveAttribute("data-paso", "mensaje");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".pase-mosaico-escena")).toHaveAttribute("data-paso", "pregunta");
+  await expect(segunda).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".pase-mosaico-flecha path")).toHaveCount(2);
 });
 
 test("la página no se mueve sola: ni al tocar una cara antes de que termine de armarse, ni al volver de otra ventana", async ({ page }) => {
@@ -484,11 +491,16 @@ test("Lucía contesta sola aunque se haya pasado de largo, y tocarla mientras co
   await page.waitForTimeout(2_200);
   await expect(respuesta).toHaveText("");
   await bajarEnElProblema(page, 0.9);
-  await expect(respuesta).toHaveText("A Lucía, a 4 cuadras");
+  await expect(respuesta).toHaveText("Lucía, a 4 cuadras");
+  // Si se cortó a la mitad, no cuenta como vista.
+  await bajarEnElProblema(page, 0);
+  await expect(respuesta).toHaveText("");
+  await bajarEnElProblema(page, 0.9);
+  await expect(respuesta).toHaveText("Lucía, a 4 cuadras");
   const lucia = page.locator("#problema").getByRole("button", { name: "Lucía, moza, a 4 cuadras" });
   await lucia.click();
   await page.waitForTimeout(3_600);
-  await expect(respuesta).toHaveText("A Lucía, a 4 cuadras");
+  await expect(respuesta).toHaveText("Lucía, a 4 cuadras");
   await lucia.click();
   await expect(respuesta).toHaveText("");
 });
@@ -535,7 +547,7 @@ test("el problema nunca queda escondido: con la letra muy grande va quieto y ent
   await expect(ultima).toHaveCSS("opacity", "1");
   for (const cara of await caras.all()) expect((await cara.boundingBox())!.width).toBeGreaterThanOrEqual(44);
   await caras.first().click();
-  await expect(page.locator(".pase-mosaico-respuesta")).toHaveText("A Diego, 12 turnos hechos");
+  await expect(page.locator(".pase-mosaico-respuesta")).toHaveText("Diego, 12 turnos hechos");
 
   // Quien llega subiendo encuentra el mosaico armado, no un hueco.
   await page.setViewportSize({ width: 390, height: 844 });
@@ -586,6 +598,49 @@ test("una idea por pantalla: el mensaje de Martín, la comanda del celular y el 
   await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
   const derecha = await page.locator("#problema").evaluate((el) => Math.max(...[...el.querySelectorAll(".pase-mosaico-dicho p, [data-palabra]")].map((x) => x.getBoundingClientRect().right)));
   expect(derecha, "letra al doble en 320 px").toBeLessThanOrEqual(320 - 15);
+});
+
+// La foto es un azulejo blanco con flash y la frase va en blanco: que nunca queden una encima de la otra.
+test("el mensaje de Martín se lee sobre la foto del delantal, entero y mientras se achica", async ({ page }) => {
+  test.slow();
+  await sinSesion(page);
+  for (const [width, height] of [[320, 568], [390, 664], [390, 844], [768, 1024], [640, 600], [844, 390], [1280, 577], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await bajarEnElProblema(page, 0);
+    await page.waitForFunction(() => document.querySelector<HTMLImageElement>(".pase-mosaico-foto img")!.naturalWidth > 0);
+    await expect(page.locator(".pase-mosaico-dicho p")).toHaveCSS("opacity", "1");
+    await expect(page.locator(".pase-mosaico-puntos")).toHaveCSS("opacity", "0");
+    // Sin las letras, para mirar sólo lo que tienen atrás.
+    await page.addStyleTag({ content: ".pase-mosaico-dicho p, .pase-mosaico-dicho b, .pase-mosaico-hora { color: transparent !important; animation: none !important; }" });
+    for (const cuanto of [0, 0.3]) {
+      await bajarEnElProblema(page, cuanto);
+      await page.evaluate(() => new Promise((listo) => requestAnimationFrame(() => requestAnimationFrame(listo))));
+      const renglones = await page.evaluate(() => {
+        const texto = document.createRange();
+        texto.selectNodeContents(document.querySelector(".pase-mosaico-dicho p")!);
+        return [...texto.getClientRects()].filter((r) => r.width > 4).map((r) => ({ x: r.left, y: r.top, width: r.width, height: r.height }));
+      });
+      for (const clip of renglones) {
+        const foto = (await page.screenshot({ clip })).toString("base64");
+        const contraste = await page.evaluate(async (foto) => {
+          const imagen = new Image();
+          imagen.src = `data:image/png;base64,${foto}`;
+          await imagen.decode();
+          const lienzo = Object.assign(document.createElement("canvas"), { width: imagen.width, height: imagen.height });
+          const c = lienzo.getContext("2d")!;
+          c.drawImage(imagen, 0, 0);
+          const { data } = c.getImageData(0, 0, imagen.width, imagen.height);
+          const lineal = (v: number) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+          const luz: number[] = [];
+          for (let i = 0; i < data.length; i += 4) luz.push(0.2126 * lineal(data[i]) + 0.7152 * lineal(data[i + 1]) + 0.0722 * lineal(data[i + 2]));
+          luz.sort((a, b) => a - b);
+          return 1.05 / (luz[Math.floor(luz.length * 0.98)] + 0.05);
+        }, foto);
+        expect(contraste, `${width} x ${height}, bajando ${cuanto}: ${JSON.stringify(clip)}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  }
 });
 
 /** El mosaico armado, en cada pantalla: `letra` es el tamaño de fuente por defecto del navegador. */

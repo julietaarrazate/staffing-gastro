@@ -12,17 +12,19 @@ contestaba nadie.
 **Qué cambió** (`Problema.tsx`, `.pase-mosaico-…` en `globals.css`, `LIBRES` en
 `datos.ts`):
 
-- El mensaje de Martín ocupa la pantalla entera. Al bajar se achica hasta ser una
+- El mensaje de Martín ocupa la pantalla entera, sobre la foto de su delantal colgado
+  (generada por Julieta, `delantal.webp`, 65 KB): abajo en una pantalla vertical, a la
+  derecha en una horizontal. Queda como la tarjeta de Martín, más oscura. Al bajar se achica hasta ser una
   tarjeta más, con su nombre tachado en tiza, y alrededor aparecen otras: gente que
   está libre, fotos y dibujos. En el medio, la pregunta.
 - Al tocar una cara, la pregunta se convierte en la respuesta, en tiza y con una
-  flecha: «A Lucía, a 4 cuadras», «A Diego, 12 turnos hechos». Cada persona contesta
+  flecha: «Lucía, a 4 cuadras», «Diego, 12 turnos hechos». Cada persona contesta
   con un dato distinto. Tocarla de nuevo la suelta. Lucía contesta sola una vez, así
   se entiende que las caras se tocan.
 - La sección queda fija mientras pasa: mide 2,2 pantallas. Es la excepción que pidió
   Julieta a «sin nada fijo en el problema» (2026-12-22). Subiendo se deshace.
 - Pantalla vertical: cinco personas. Horizontal: siete. Celular acostado: cuatro, en
-  dos filas. Todas las fotos ya estaban en la landing: no hay archivos nuevos.
+  dos filas. Fuera del delantal, las fotos ya estaban en la landing.
 - La versión anterior de este mismo PR (la foto de Lucía con una nota al lado) no llegó
   a publicarse.
 
@@ -48,5 +50,7 @@ ventanas muy chicas las caras miden 44 px o más.
 **Pruebas:** el recorrido completo (llega, se achica, queda del tamaño de las otras,
 vuelve); elegir, cambiar y soltar; el teclado y su aro; que la página no se mueva sola; el
 ejemplo de Lucía; la letra muy grande, llegar subiendo y cargar con el mensaje a la vista; y
-dieciséis pantallas, de 320×300 a 2560×1080, con la escena fija y quieta, donde nada pisa la
-pregunta ni ninguna respuesta, más siete con la letra del navegador en 24 y en 32 px.
+dieciséis pantallas, de 320×300 a 2560×1080, donde nada pisa la pregunta ni ninguna
+respuesta, quietas y con la escena fija (salvo las dos más chicas, que nunca la fijan), más
+siete con la letra del navegador en 24 y en 32 px. Y que la frase se lea sobre los azulejos
+(contraste de 4,5 o más) en ocho pantallas, entera y mientras se achica.

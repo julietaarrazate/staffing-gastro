@@ -65,7 +65,7 @@ function trazarFlecha(escena: HTMLElement, tarjeta: HTMLElement, respuesta: HTML
 /**
  * El problema antes de la solución: el mensaje que le llega al local un viernes a la noche ocupa la pantalla entera. Al
  * bajar se achica hasta ser una tarjeta más, con el nombre de Martín tachado, y alrededor aparece toda la gente que está
- * libre, con la pregunta en el medio. Al tocar una cara, la pregunta se convierte en la respuesta: «A Lucía, a 4
+ * libre, con la pregunta en el medio. Al tocar una cara, la pregunta se convierte en la respuesta: «Lucía, a 4
  * cuadras», en tiza y con una flecha. Cada persona contesta con un dato distinto (idea de Julieta, 2026-12-23).
  *
  * Con movimiento, la escena queda fija mientras el mensaje se achica: lo mueve el scroll, sin animación propia, y subiendo
@@ -101,19 +101,23 @@ export default function Problema() {
     let fija = false;
     let cuadro = 0;
     let antes = -1;
-    let ejemplo: "falta" | "espera" | "hecho" = "falta";
+    let ejemplo: "falta" | "corre" | "hecho" = "falta";
     let reloj: ReturnType<typeof setTimeout> | undefined;
     /** Armado y en pantalla: quien pasó de largo todavía no vio el ejemplo. */
     const aLaVista = () => antes === 1 && pista.getBoundingClientRect().bottom >= caja.clientHeight * 0.9;
     const mostrarEjemplo = () => {
       if (ejemplo !== "falta" || toco.current || !aLaVista()) return;
-      ejemplo = "espera";
+      ejemplo = "corre";
       reloj = setTimeout(() => {
-        ejemplo = "falta";
-        if (toco.current || !aLaVista()) return;
-        ejemplo = "hecho";
+        if (toco.current || !aLaVista()) {
+          ejemplo = "falta";
+          return;
+        }
         setElegida("lucia");
-        reloj = setTimeout(() => !toco.current && setElegida(null), EJEMPLO.dura);
+        reloj = setTimeout(() => {
+          ejemplo = "hecho";
+          if (!toco.current) setElegida(null);
+        }, EJEMPLO.dura);
       }, EJEMPLO.espera);
     };
     const pintar = () => {
@@ -135,7 +139,14 @@ export default function Problema() {
       const paso = q > 0.7 ? "pregunta" : "mensaje";
       if (caja.dataset.paso !== paso) {
         caja.dataset.paso = paso;
-        if (paso === "mensaje") setElegida(null);
+        if (paso === "mensaje") {
+          setElegida(null);
+          // Se cortó a la mitad: cuenta como no visto.
+          if (ejemplo === "corre") {
+            clearTimeout(reloj);
+            ejemplo = "falta";
+          }
+        }
       }
       // Si la tarjeta elegida se movió, la flecha la sigue.
       if (paso === "pregunta" && caja.dataset.elige !== undefined) dibujarFlecha();
@@ -181,7 +192,10 @@ export default function Problema() {
   const alEnfocar = ({ currentTarget: cara }: FocusEvent) => {
     const volvio = enfocada.current === cara;
     enfocada.current = cara;
-    if (volvio || !cara.matches(":focus-visible")) return;
+    if (!volvio && cara.matches(":focus-visible")) bajarAlMosaico();
+  };
+
+  const bajarAlMosaico = () => {
     const pista = ref.current!;
     const caja = escena.current!;
     if (getComputedStyle(caja).position !== "sticky") return;
@@ -193,6 +207,11 @@ export default function Problema() {
     <section ref={ref} id="problema" aria-labelledby="problema-titulo" data-nav="oscuro" className="pase-mosaico relative z-10 w-full bg-pase-fondo text-white">
       <div ref={escena} data-paso="mensaje" data-elige={persona ? "" : undefined} className="pase-mosaico-escena">
         <div data-chat={espera ? (enVista ? "corre" : "espera") : undefined} className="pase-mosaico-mensaje">
+          {/* El delantal de Martín, colgado: sigue ahí cuando el mensaje ya es una tarjeta. */}
+          <span className="pase-mosaico-foto">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/landing/pase/delantal.webp" alt="" loading="lazy" decoding="async" draggable={false} />
+          </span>
           <p className="pase-mosaico-hora">Viernes, 20:46</p>
           <div className="pase-mosaico-dicho">
             <p>
@@ -221,7 +240,7 @@ export default function Problema() {
             <p ref={respuesta} key={elegida} aria-hidden="true" className="pase-tiza pase-mosaico-respuesta">
               {persona && (
                 <>
-                  <span>A {persona.nombre},</span> <span>{persona.dato}</span>
+                  <span>{persona.nombre},</span> <span>{persona.dato}</span>
                 </>
               )}
             </p>
@@ -256,6 +275,8 @@ export default function Problema() {
                   if (document.activeElement !== e.currentTarget) enfocada.current = null;
                 }}
                 onClick={() => {
+                  // Con el foco en una cara que el mensaje tapa, Enter primero la muestra.
+                  if (escena.current?.dataset.paso === "mensaje") bajarAlMosaico();
                   // Tocar a Lucía mientras contesta sola la deja elegida.
                   setElegida(elegida === que && toco.current ? null : que);
                   toco.current = true;
@@ -267,6 +288,8 @@ export default function Problema() {
             );
           })}
           <span aria-hidden="true" className="pase-mosaico-tarjeta pase-mosaico-ausente pase-tiza">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/landing/pase/delantal.webp" alt="" loading="lazy" decoding="async" draggable={false} />
             <span>
               Martín
               <svg viewBox="0 0 100 20" preserveAspectRatio="none">

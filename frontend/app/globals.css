@@ -9703,6 +9703,7 @@ html:has([data-palette="pase"]) body {
    alcance (en `em`, por la letra agrandada del navegador); si no, van uno
    debajo del otro, el mensaje y el mosaico ya armado. */
 .pase-mosaico-escena {
+  --pared: #141311;
   --mensaje: 0;
   --gente: 1;
   --texto: 1;
@@ -9716,9 +9717,40 @@ html:has([data-palette="pase"]) body {
 .pase-mosaico-mensaje {
   position: relative;
   height: max(100svh, 22rem);
+  isolation: isolate;
   overflow: clip;
   container-type: size;
-  background: #1f1d1e;
+  background: var(--pared);
+}
+/* La foto del delantal (2:3), entera: abajo en una pantalla vertical, a la derecha en una horizontal; los bordes se
+   funden con la pared. Acá `cqw` y `cqh` son los del mensaje: al achicarse termina llenando la tarjeta, más oscura. */
+.pase-mosaico-foto {
+  --ancho: calc(52cqh * (1 - var(--mensaje)) + 140cqw * var(--mensaje));
+  --funde: linear-gradient(var(--pared) 6%, rgb(20 19 17 / 0.6) 25%, transparent 42%), linear-gradient(90deg, var(--pared), transparent 13% 90%, var(--pared));
+  position: absolute;
+  z-index: -1;
+  bottom: calc(-26cqh * var(--mensaje));
+  left: calc(50cqw - var(--ancho) * (0.56 + 0.02 * var(--mensaje)));
+  width: var(--ancho);
+  aspect-ratio: 2 / 3;
+}
+.pase-mosaico-foto img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+}
+.pase-mosaico-foto::before,
+.pase-mosaico-foto::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--funde);
+  opacity: calc(1 - var(--mensaje));
+}
+.pase-mosaico-foto::before {
+  background: var(--pared);
+  opacity: min(0.55, 1.6 * var(--mensaje));
 }
 .pase-mosaico-hora {
   position: absolute;
@@ -9734,11 +9766,12 @@ html:has([data-palette="pase"]) body {
   position: absolute;
   inset: calc(4rem * (1 - var(--mensaje))) 0 0;
   display: grid;
-  align-content: center;
+  align-content: start;
   justify-content: center;
   justify-items: start;
-  padding-inline: 6cqw;
-  font-size: min(13.5cqw, 20cqh);
+  /* Debajo de la hora y arriba de los azulejos: si sobra lugar, baja un poco. */
+  padding: calc(5cqh + 2.25rem * (1 - var(--mensaje)) + max(0px, 0.6 * (37cqh - 6.25rem - 3em))) 6cqw 0;
+  font-size: min(13.5cqw, 7.5cqh);
   font-weight: 600;
   line-height: 1.08;
   letter-spacing: -0.02em;
@@ -9830,8 +9863,16 @@ button.pase-mosaico-tarjeta {
   --y: 0.225;
   display: grid;
   place-items: center;
-  background: #1f1d1e;
+  background: var(--pared);
   font-size: calc(var(--lado) * 0.27);
+}
+.pase-mosaico-ausente img {
+  position: absolute;
+  top: -84%;
+  left: -31%;
+  width: 140%;
+  height: 210%;
+  opacity: 0.45;
 }
 .pase-mosaico-ausente > span {
   position: relative;
@@ -9900,8 +9941,26 @@ button.pase-mosaico-tarjeta {
   .pase-mosaico-solo-ancha {
     display: block;
   }
+  /* El mensaje a la izquierda y el delantal a la derecha. La letra, lo que deje la foto. */
+  .pase-mosaico-hora {
+    left: 8cqw;
+    translate: none;
+  }
+  .pase-mosaico-dicho {
+    align-content: center;
+    justify-content: start;
+    padding: 0 0 0 8cqw;
+    font-size: min(8cqw, 17cqh, (88cqw - 57cqh) / 5.5);
+  }
+  .pase-mosaico-foto {
+    --ancho: calc(66.67cqh * (1 - var(--mensaje)) + 140cqw * var(--mensaje));
+    --funde: linear-gradient(90deg, var(--pared), transparent 20% 90%, var(--pared));
+    left: calc((96cqw - 66.67cqh) * (1 - var(--mensaje)) + (50cqw - var(--ancho) * 0.58) * var(--mensaje));
+  }
+}
+@media (min-aspect-ratio: 1/1) and (max-width: 63em) {
   .pase-mosaico-ayuda {
-    font-size: min(1rem, var(--lado) * 0.14);
+    display: none;
   }
 }
 /* El celular acostado: sólo las dos filas que tocan la pregunta, más grandes. */
@@ -9954,6 +10013,9 @@ button.pase-mosaico-tarjeta {
     pointer-events: none;
   }
   /* El nombre tachado aparece cuando el mensaje ya llegó a su lugar, encima de él. */
+  .pase-mosaico-ausente img {
+    display: none;
+  }
   .pase-mosaico-ausente {
     z-index: 2;
     background: none;
