@@ -22,6 +22,11 @@ punto. Con turnos reales en curso eso no es una salida.
    pero si la base está en una migración que esta versión no conoce, no toca
    nada, lo avisa en el log y deja arrancar. Una migración que **falla** sigue
    frenando el arranque: Render deja andando la versión que ya estaba.
+   También lo frena una base a la que **le falta** una tabla o una columna de las
+   que esta versión usa. Es la contracara de dejar pasar una migración
+   desconocida: el «Revert» de un PR borra el archivo de su migración, y sin este
+   control las migraciones siguientes no se aplicarían nunca y la app arrancaría
+   rota sin avisar.
 2. **Las migraciones sólo suman.** Es lo que hace cierto el punto 1: la versión
    anterior anda con la base nueva porque no le falta nada de lo que usa. Una
    columna nueva es opcional o trae un valor por defecto en la base; quitar o
@@ -50,5 +55,7 @@ punto. Con turnos reales en curso eso no es una salida.
   antes, sólo mientras no haya una migración posterior a la 0080: por eso este
   cambio se publica solo, antes que el próximo que toque la base.
 - Una migración que quita algo necesita dos deploys. Es más lento a propósito.
+- El archivo de una migración ya aplicada no se borra nunca, tampoco al revertir
+  el PR que la trajo.
 - Render apaga el despliegue automático al volver atrás: hay que prenderlo de
   nuevo a mano ([INCIDENTES.md](../reference/INCIDENTES.md) §3).

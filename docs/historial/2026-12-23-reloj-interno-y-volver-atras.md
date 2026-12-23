@@ -26,6 +26,7 @@ informe).
 | Si a pesar de todo se para, avisa el monitor que ya existe | latido en `scheduler_signal.py`; `/health/db` contesta 503 con `"scheduler":"stopped"` |
 | La versión anterior arranca con la base migrada y lee lo que la nueva guardó | `scripts/migrar.py`, `Dockerfile`, tipos de aviso y motivos desconocidos ([ADR-0052](../adr/ADR-0052-volver-atras-con-la-base-migrada.md)) |
 | Una migración que quita o renombra algo no pasa las pruebas | `tests/test_cadena_migraciones.py` |
+| Si a la base le falta algo que la app usa, la app no arranca y queda la versión que estaba | `scripts/migrar.py` (`lo_que_falta`) |
 | Las pruebas del servidor corren contra Postgres en GitHub, y contra las dos en la sesión | `tests/conftest.py`, `ci.yml` |
 
 ## Por qué así
@@ -40,6 +41,17 @@ informe).
   cupo compartido. Lo que corre en producción es Postgres.
 - Este cambio va solo y **antes** que el que suma datos a la base: recién con él
   publicado hay una versión a la que se puede volver.
+
+## Lo que encontró la revisión
+
+- Los fallos se contaban por turno. Un turno con dos controles, uno roto y otro
+  sano, volvía a cero en cada pasada: 5 minutos para siempre. Ahora se cuentan
+  por acción y turno.
+- Dejar pasar una migración desconocida tapaba otro caso: el «Revert» de un PR
+  borra su migración, y las siguientes no se habrían aplicado nunca, sin aviso.
+  De ahí sale el control de lo que le falta a la base, y la regla de no borrar el
+  archivo de una migración ya aplicada
+  ([INCIDENTES.md](../reference/INCIDENTES.md) §3).
 
 ## Queda abierto
 

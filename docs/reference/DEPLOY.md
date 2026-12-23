@@ -23,6 +23,7 @@ Config declarativa en `render.yaml` (raíz del repo).
      head` (ver [DATABASE.md](./DATABASE.md)). Si la base está en una migración
      que esta versión no conoce (se volvió atrás), no la toca, avisa en el log y
      deja arrancar ([ADR-0052](../adr/ADR-0052-volver-atras-con-la-base-migrada.md)).
+     Si a la base le falta una tabla o una columna que la app usa, no arranca.
   2. `python -m scripts.startup_seed` — **seed demo idempotente** si
      `SEED_DEMO_DATA=true` (comercios/trabajadores/turnos de prueba, para poder
      usar la app sin registrarse).

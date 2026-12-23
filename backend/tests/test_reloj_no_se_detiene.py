@@ -10,6 +10,7 @@ el próximo deploy.
 
 import asyncio
 from datetime import UTC, datetime, timedelta, timezone
+from functools import wraps
 from uuid import UUID
 
 import pytest
@@ -99,6 +100,7 @@ async def test_un_turno_que_falla_no_deja_sin_atender_al_resto(
     )
     original = ShiftService.auto_mark_no_show
 
+    @wraps(original)  # los fallos se cuentan por el nombre de la acción
     async def auto_mark_no_show(self, shift_id: UUID):
         if shift_id == UUID(roto):
             session = self._shifts._session
@@ -174,6 +176,33 @@ async def test_una_ronda_de_invitaciones_que_falla_no_frena_a_las_otras(
     assert len(await sin_respuesta(sano[1])) == 1
     assert await sin_respuesta(roto[1]) == []
     assert proxima - _ahora() == pytest.approx(timedelta(minutes=5), abs=timedelta(seconds=20))
+
+
+async def test_el_chequeo_que_anda_no_borra_la_cuenta_del_que_falla(
+    client: AsyncClient, session_factory, monkeypatch
+):
+    """La escalada y la ronda de invitaciones miran el mismo turno en cada
+    pasada. Con una cuenta por turno, la ronda (que anda) la ponía en cero y la
+    escalada (que falla) despertaba la base cada 5 minutos para siempre."""
+    comercio = await _comercio(client, "reloj5_a@staffya.com")
+    _headers, perfil = await _persona(client, "reloj5_w@staffya.com")
+    shift_id = await _turno(client, comercio)
+    assert (await _invitar(client, comercio, shift_id, perfil)).status_code == 201
+    async with session_factory() as session:
+        turno = await session.get(ShiftModel, UUID(shift_id))
+        turno.published_at = datetime.now(UTC) - scheduler.ESCALATION_DELAY
+        await session.commit()
+
+    async def rompe(self, shift_id, **_):
+        raise RuntimeError("no se pudo escalar")
+
+    monkeypatch.setattr(ShiftService, "escalate_urgency", rompe)
+    minutos = []
+    for _ in range(4):
+        proxima, had_error = await scheduler._una_pasada((), ())
+        assert had_error is False
+        minutos.append(round((proxima - _ahora()).total_seconds() / 60))
+    assert minutos == [5, 10, 20, 30]
 
 
 async def test_los_reintentos_se_espacian_hasta_media_hora():

@@ -70,7 +70,12 @@ atendiendo mientras la nueva arranca, y a la que se vuelve si algo sale mal.
   postulación ya toleran uno desconocido (`OTHER`, `OTRO`); para los demás, el
   deploy que sabe leerlo va antes que el que lo escribe.
 
+- **El archivo de una migración ya aplicada no se borra ni se cambia**, tampoco
+  al revertir su PR, y su número no se vuelve a usar.
+
 Las dos primeras las controla `tests/test_cadena_migraciones.py` desde la 0062.
+Y el arranque no sigue si a la base le falta una tabla o una columna que la app
+usa: `[migrar] ERROR` en el log, con la lista.
 
 ## Relaciones clave (a nivel datos)
 

@@ -37,11 +37,15 @@ def upgrades(monkeypatch) -> list[str]:
     return hechos
 
 
-def _base_en(monkeypatch, *revisiones: str) -> None:
+def _base_en(monkeypatch, *revisiones: str, falta: tuple[str, ...] = ()) -> None:
     async def en_la_base():
         return revisiones
 
+    async def lo_que_falta():
+        return list(falta)
+
     monkeypatch.setattr(migrar, "migraciones_de_la_base", en_la_base)
+    monkeypatch.setattr(migrar, "lo_que_falta", lo_que_falta)
 
 
 @pytest.mark.parametrize("en_la_base", [(), ("0079",)], ids=["vacia", "atrasada"])
@@ -59,6 +63,17 @@ def test_con_la_base_de_una_version_mas_nueva_no_migra_y_deja_arrancar(
     assert upgrades == []
     aviso = capsys.readouterr().out
     assert "ALERTA" in aviso and "9999" in aviso
+
+
+@pytest.mark.parametrize("en_la_base", ["9999", "0080"], ids=["desconocida", "conocida"])
+def test_una_base_a_la_que_le_falta_algo_frena_el_arranque(monkeypatch, upgrades, en_la_base):
+    """El «Revert» de un PR borra su migración. Con la 0081 aplicada y sin
+    archivo, la 0082 que venga después no se aplica (desconocida); y si alguien
+    reusa el número, Alembic la da por hecha (conocida)."""
+    _base_en(monkeypatch, en_la_base, falta=("shifts.columna_nueva",))
+    with pytest.raises(SystemExit) as corte:
+        migrar.main()
+    assert "shifts.columna_nueva" in str(corte.value.code)
 
 
 def test_una_migracion_que_falla_frena_el_arranque(monkeypatch):
@@ -84,7 +99,7 @@ def test_el_contenedor_arranca_con_este_paso():
 
 @solo_en_postgres
 def test_de_verdad_contra_postgres(postgres_del_proceso):
-    """Los tres casos con el comando real y una base real."""
+    """Los casos de arriba con el comando real y una base real."""
 
     async def ejecutar(sql: str) -> str | None:
         engine = create_async_engine(postgres_del_proceso)
@@ -111,7 +126,22 @@ def test_de_verdad_contra_postgres(postgres_del_proceso):
         assert vuelta.returncode == 0, vuelta.stderr[-1500:]
         assert "ALERTA" in vuelta.stdout
         assert asyncio.run(ejecutar("select version_num from alembic_version")) == "9999"
+
+        # Además le falta una columna y una tabla de las que usa esta versión.
+        asyncio.run(ejecutar("alter table notifications rename column link to link_x"))
+        asyncio.run(ejecutar("alter table support_tickets rename to support_tickets_x"))
+        incompleta = arrancar()
+        assert incompleta.returncode == 1
+        assert "usa notifications.link, support_tickets, y la base" in incompleta.stderr
     finally:
+        asyncio.run(ejecutar("alter table if exists support_tickets_x rename to support_tickets"))
+        if asyncio.run(
+            ejecutar(
+                "select count(*) from information_schema.columns "
+                "where table_name = 'notifications' and column_name = 'link_x'"
+            )
+        ):
+            asyncio.run(ejecutar("alter table notifications rename column link_x to link"))
         asyncio.run(ejecutar(f"update alembic_version set version_num = '{actual}'"))
 
 

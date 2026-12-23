@@ -79,6 +79,11 @@ De menos a más drástico:
    historial de versiones/deployments; el nombre exacto del menú se confirma en la consola).
 3. **GitHub:** revertir el PR que lo causó (botón «Revert» del PR mergeado; abre un PR nuevo, que
    pasa por el mismo CI y necesita el «sí» de quien lleva la revisión).
+   - **Si ese PR traía una migración** (un archivo en `backend/alembic/versions/`), el PR de
+     «Revert» la borra: hay que devolver ese archivo antes de mergearlo
+     (`git checkout origin/main -- backend/alembic/versions/<archivo>`). Ya está aplicada en la base.
+     Si falta, la próxima migración no se aplica y el deploy se frena con `[migrar] ERROR`, que dice
+     qué tabla o columna falta.
 4. **Neon, último recurso:** restore a un punto anterior. Pasos en [`DEPLOY.md`](./DEPLOY.md) →
    «DB en Neon: backups y restore»; es lo que ese documento nombra como plan de rollback de una
    migración fallida («Riesgos / pendientes», cerca del final). Antes, la copia diaria:

@@ -152,9 +152,11 @@ from app.modules.worker.infrastructure.repositories import (
 logger = logging.getLogger(__name__)
 
 
-# Cuántas veces seguidas falló cada turno (o perfil), para espaciar el
-# reintento. En memoria a propósito: tras un reinicio se prueba de nuevo ya.
-_fallos_seguidos: dict[UUID, int] = {}
+# Cuántas veces seguidas falló cada acción sobre cada turno (o perfil), para
+# espaciar el reintento. Va por acción porque varios chequeos miran el mismo
+# turno: el que anda no puede borrar la cuenta del que falla. En memoria a
+# propósito: tras un reinicio se prueba de nuevo ya.
+_fallos_seguidos: dict[tuple[str, UUID], int] = {}
 
 
 async def _act(
@@ -171,6 +173,7 @@ async def _act(
     (la comparte toda la pasada, y una transacción rota haría fallar también a
     los que siguen) y se va al próximo. Devuelve cuándo volver a intentarlo, o
     `None` si no hace falta."""
+    clave = (getattr(action, "__qualname__", ""), id_)
     try:
         await action(id_)
     except (ShiftConcurrentModificationError, InvalidShiftTransitionError) as exc:
@@ -179,13 +182,14 @@ async def _act(
             extra={"shift_id": str(id_), "reason": type(exc).__name__},
         )
     except Exception:
-        fallos = _fallos_seguidos[id_] = _fallos_seguidos.get(id_, 0) + 1
+        fallos = _fallos_seguidos[clave] = _fallos_seguidos.get(clave, 0) + 1
         logger.exception(
-            "scheduler.item_failed", extra={"item_id": str(id_), "failures": fallos}
+            "scheduler.item_failed",
+            extra={"item_id": str(id_), "action": clave[0], "failures": fallos},
         )
         await session.rollback()
         return _naive(datetime.now(UTC)) + _espera_de_reintento(fallos)
-    _fallos_seguidos.pop(id_, None)
+    _fallos_seguidos.pop(clave, None)
     return None
 
 
