@@ -10159,6 +10159,12 @@ html:has([data-palette="pase"]) body {
     --ritmo: 1.95;
   }
 }
+/* En una ventana angosta y apaisada, un poco: si no, el botón entra cuando la última tarjeta todavía está ahí. */
+@media (min-width: 861px) and (max-width: 1023px) {
+  .pase-pasada {
+    --cola: 40px;
+  }
+}
 @media (max-aspect-ratio: 6/5) {
   .pase-pasada {
     --cola: 176px;

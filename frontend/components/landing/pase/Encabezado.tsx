@@ -161,17 +161,18 @@ export default function Encabezado() {
             </Link>
           </div>
 
-          {/* En el celular: «Ingresar» arriba de todo y, pasado el inicio, «Crear cuenta». */}
+          {/* En el celular: «Ingresar» arriba de todo y, pasado el inicio, «Crear cuenta». Con la letra muy
+              agrandada no entran al lado del botón del menú: ahí se guardan, que adentro del menú están los dos. */}
           {!abierto &&
             (arriba ? (
-              <Link href="/login" className={cn(enlace, "ml-auto whitespace-nowrap px-3 lg:hidden", suelto)}>
+              <Link href="/login" className={cn(enlace, "ml-auto whitespace-nowrap px-3 max-[15rem]:hidden lg:hidden", suelto)}>
                 Ingresar
               </Link>
             ) : (
               <Link
                 href={ALTA}
                 data-cta="header-crear-cuenta"
-                className={cn(enlace, "pase-aparece ml-auto whitespace-nowrap px-3 lg:hidden", sobreTomate ? "bg-white text-black" : "bg-pase-boton text-white")}
+                className={cn(enlace, "pase-aparece ml-auto whitespace-nowrap px-3 max-[17rem]:hidden lg:hidden", sobreTomate ? "bg-white text-black" : "bg-pase-boton text-white")}
               >
                 Crear cuenta
               </Link>
@@ -185,7 +186,7 @@ export default function Encabezado() {
             aria-controls="pase-menu"
             onClick={() => setAbierto((v) => !v)}
             className={cn(
-              "relative z-50 flex size-11 cursor-pointer items-center justify-center rounded-lg border border-[color-mix(in_srgb,currentColor_22%,transparent)] bg-[color-mix(in_srgb,currentColor_9%,transparent)] transition-colors duration-300 lg:ml-2",
+              "relative z-50 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[color-mix(in_srgb,currentColor_22%,transparent)] bg-[color-mix(in_srgb,currentColor_9%,transparent)] transition-colors duration-300 lg:ml-2",
               abierto && "ml-auto",
               suelto
             )}

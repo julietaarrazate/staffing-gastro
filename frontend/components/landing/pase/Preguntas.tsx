@@ -35,7 +35,7 @@ export default function Preguntas() {
             id={p.pregunta === PREGUNTA_INSTALAR ? "instalar" : undefined}
             className="pase-pregunta group rounded-2xl transition-colors duration-250 open:bg-black/[0.055] hover:bg-black/[0.055] active:bg-black/[0.055] md:rounded-3xl"
           >
-            <summary className={`flex cursor-pointer list-none items-center gap-4 rounded-[inherit] py-5.5 text-left [&::-webkit-details-marker]:hidden ${alCostado}`}>
+            <summary className={`flex cursor-pointer list-none items-center gap-4 rounded-2xl py-5.5 text-left md:rounded-3xl [&::-webkit-details-marker]:hidden ${alCostado}`}>
               <span className="pase-pregunta-texto flex-1 text-black">{p.pregunta}</span>
               <Mas className="size-4.5 shrink-0 text-black transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-open:rotate-45 motion-reduce:transition-none" />
             </summary>

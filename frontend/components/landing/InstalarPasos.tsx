@@ -26,7 +26,7 @@ export default function InstalarPasos() {
   const android = (
     <Renglon key="android" so="Android">
       En <strong className="font-semibold">Chrome</strong>, tocá <Icono><MoreVerticalIcon size={16} /></Icono> y elegí{" "}
-      <strong className="whitespace-nowrap font-semibold">Instalar app</strong>.
+      <Eleccion>Instalar app</Eleccion>
       {puedeInstalarDirecto && (
         <button
           type="button"
@@ -42,7 +42,7 @@ export default function InstalarPasos() {
   const iphone = (
     <Renglon key="iphone" so="iPhone">
       En <strong className="font-semibold">Safari</strong>, tocá <Icono><IosShareIcon size={16} /></Icono> Compartir y elegí{" "}
-      <strong className="whitespace-nowrap font-semibold">Agregar a inicio</strong>.
+      <Eleccion>Agregar a inicio</Eleccion>
     </Renglon>
   );
 
@@ -61,6 +61,15 @@ function Renglon({ so, children }: { so: string; children: ReactNode }) {
       <dt className="font-semibold text-ink">{so}</dt>
       <dd className="mt-1 text-body text-ink-soft lg:text-lg">{children}</dd>
     </div>
+  );
+}
+
+/** Lo que hay que elegir, con su punto: baja entero al renglón de abajo y sólo se parte si ni así entra (letra al doble). */
+function Eleccion({ children }: { children: ReactNode }) {
+  return (
+    <span className="inline-block">
+      <strong className="font-semibold">{children}</strong>.
+    </span>
   );
 }
 
