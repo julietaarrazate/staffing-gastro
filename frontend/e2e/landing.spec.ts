@@ -607,6 +607,8 @@ const leerElMensaje = async (page: Page, pantallas: number[][], letra: number) =
     await page.setViewportSize({ width, height });
     await page.goto("/");
     await bajarEnElProblema(page, 0);
+    // Al bajar, la apertura se desvanece arriba de todo: con su velo todavía puesto, el fondo se mide más claro.
+    await pasarApertura(page);
     await page.waitForFunction(() => document.querySelector<HTMLImageElement>(".pase-mosaico-foto img")!.naturalWidth > 0);
     await expect(page.locator(".pase-mosaico-dicho p")).toHaveCSS("opacity", "1");
     await expect(page.locator(".pase-mosaico-puntos")).toHaveCSS("opacity", "0");
@@ -682,7 +684,7 @@ const medirElMosaico = async (page: Page, pantallas: number[][], letra = 16) => 
           pisan: tarjetas.filter((t) => palabras.some((p) => seCruzan(t.r, p, 8))).length,
           chocan: tarjetas.filter((t, i) => tarjetas.some((o, j) => j > i && seCruzan(t.r, o.r, 4))).length,
           costadoDeLasPalabras: Math.min(...palabras.map((p) => Math.min(p.left, window.innerWidth - p.right))),
-          ayudaEncima: tarjetas.filter((t) => ayuda.some((a) => seCruzan(t.r, a, 0))).length,
+          ayudaEncima: tarjetas.filter((t) => ayuda.some((a) => seCruzan(t.r, a, 4))).length,
           bajoElEncabezado: Math.min(...tarjetas.map((t) => t.r.top)) - caja.top - 64,
           abajo: caja.bottom - Math.max(...tarjetas.map((t) => t.r.bottom)),
           costadoDeLasCaras: Math.min(...caras.map((r) => Math.min(r.left, window.innerWidth - r.right))),
@@ -1454,7 +1456,8 @@ test("el pie tiene «Compartir»: abre el menú del teléfono con el link, o Wha
   await expect(compartir).toHaveText("Compartir");
   await compartir.click();
   const datos = await page.evaluate(() => (window as unknown as { __compartido?: { url: string; text: string } }).__compartido);
-  expect(datos?.url).toBe("https://www.oido.com.ar");
+  // Con código: las cuentas que lleguen por acá quedan con origen «compartir».
+  expect(datos?.url).toBe("https://www.oido.com.ar/?ref=compartir");
   expect(datos?.text).toContain("Oído");
   expect(datos?.text).not.toContain("http");
   // Sin menú de compartir (compu): abre WhatsApp con el texto y el link.
@@ -1471,7 +1474,7 @@ test("el pie tiene «Compartir»: abre el menú del teléfono con el link, o Wha
   await compartir.click();
   const abierto = await page.evaluate(() => (window as unknown as { __abierto?: string }).__abierto);
   expect(abierto).toMatch(/^https:\/\/wa\.me\/\?text=/);
-  expect(decodeURIComponent(abierto ?? "")).toMatch(/ https:\/\/www\.oido\.com\.ar$/);
+  expect(decodeURIComponent(abierto ?? "")).toMatch(/ https:\/\/www\.oido\.com\.ar\/\?ref=compartir$/);
 });
 
 test("el pie tiene las cuatro redes de Oído, con nombre para el lector y 44 px para el dedo", async ({ page }) => {

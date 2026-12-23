@@ -1,6 +1,7 @@
 // «Altas por origen» de "Métricas" (fase 0 del plan de crecimiento,
 // 2026-11-18): las cuentas nuevas del período según el enlace con el que
-// llegaron (`?ref=` o `utm_*`; «directo» sin ninguno) y por rol. Las cuentas
+// llegaron (`?ref=` o `utm_*`) o, sin código, la red o el buscador desde el
+// que entraron (`lib/origen-alta.ts`), y por rol; «directo» sin nada. Las cuentas
 // de prueba e invitadas no cuentan. La etiqueta la arma el backend
 // (`identity/domain/origen_alta.py`).
 
@@ -24,8 +25,9 @@ export default function AltasPorOrigen({ filas }: { filas: SignupsByOrigin[] }) 
   const compu = useEsCompu();
   const nota = (
     <>
-      Cuentas nuevas del período según el enlace con el que llegaron (?ref= o utm). «directo»:
-      entraron sin un enlace con código.
+      Cuentas nuevas del período según el enlace con el que llegaron (?ref= o utm) o, si no traía
+      código, la red o el buscador desde donde entraron. «directo»: no se pudo saber, como pasa
+      casi siempre con WhatsApp.
       {haySinDato && " «Sin dato»: cuentas creadas antes de que se guardara el origen."}
     </>
   );

@@ -394,7 +394,7 @@ listados más abajo.
 - **Panel de admin** con métricas del dashboard, estadísticas de suscripción/
   MRR y **cuentas de prueba** (trabajador/comercio) creables desde ahí.
   «Métricas» compara los últimos 7 o 30 días con el período anterior, muestra
-  las altas por origen y rol (#650) y la **serie semanal** de lunes a domingo
+  las altas por origen (el código del link o, sin código, la red) y rol (#650) y la **serie semanal** de lunes a domingo
   con CSV para el reporte y el deck (M7, #677). Las
   cuentas sintéticas se excluyen de las métricas a propósito, y de las de
   cobertura también los turnos que vencieron con la cuenta del comercio

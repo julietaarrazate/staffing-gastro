@@ -9980,6 +9980,12 @@ button.pase-mosaico-tarjeta {
     display: none;
   }
 }
+/* Apenas entra entre las dos tarjetas: más chica, porque cada máquina redondea distinto el ancho de la letra (a 1024 px, de 102 a 110). */
+@media (min-aspect-ratio: 1/1) and (max-width: 72em) {
+  .pase-mosaico-ayuda {
+    font-size: 0.875rem;
+  }
+}
 /* El celular acostado: sólo las dos filas que tocan la pregunta, más grandes. */
 @media (min-aspect-ratio: 1/1) and (min-width: 30em) and (max-height: 500px) {
   .pase-mosaico-escena {
