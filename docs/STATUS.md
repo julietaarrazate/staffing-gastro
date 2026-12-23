@@ -28,7 +28,7 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- Auditoría antes de la beta, tanda 1a: reloj interno, arranque del servidor y CI del backend · #950
+- Nadie por ahora.
 
 
 ---
@@ -42,7 +42,7 @@ antes de empezar**; cuando no quedan, se borra esta sección.
 
 | Tanda | Qué cubre | Estado |
 |---|---|---|
-| 1a | El reloj interno no se para, el monitor avisa si se para, se puede volver a una versión anterior aunque haya cambiado la base, y las pruebas del servidor corren contra Postgres ([historial](./historial/2026-12-23-reloj-interno-y-volver-atras.md)) | En curso |
+| 1a | El reloj interno no se para, el monitor avisa si se para, se puede volver a una versión anterior aunque haya cambiado la base, y las pruebas del servidor corren contra Postgres ([historial](./historial/2026-12-23-reloj-interno-y-volver-atras.md)) | ✅ En producción (#950) |
 | 1b | Turnos que quedan trabados: salida sin marcar, cancelar un turno ya trabajado, persona elegida que no contesta, persona ocupada en ese horario. **Va después de que 1a esté en producción** (suma datos a la base) | Aprobada, en curso |
 | 2 a 4 | Lo que falta de los 16 puntos del informe | Esperan el «sí» |
 
