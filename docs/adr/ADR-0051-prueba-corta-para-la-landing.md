@@ -41,6 +41,10 @@ npx playwright test --trace off e2e/landing.spec.ts e2e/paginas-publicas.spec.ts
   e2e/sesiones-abiertas.spec.ts e2e/admin-dos-pasos.spec.ts e2e/guardian-diseno.spec.ts
 ```
 
+Además, como siempre, `npm run test:unit`, typecheck, lint y build: en el primer
+uso (#942) las unitarias encontraron un tamaño de letra a mano que la E2E no ve.
+Corren sobre la versión que se va a publicar, no sobre una anterior.
+
 El PR dice que fue la corta y cuántas pasaron.
 
 **3. Qué no cambia.** Al marcar el PR listo, GitHub corre igual la E2E esencial
