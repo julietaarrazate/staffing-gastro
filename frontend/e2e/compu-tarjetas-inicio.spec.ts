@@ -53,9 +53,22 @@ async function abrir(page: Page, ancho: number, turnos: unknown[], postulaciones
     r.fulfill(json(deContrato("perfil_trabajador", { city: "Palermo, CABA", skills: ["mozo"], ...perfil })))
   );
   await page.goto("/feed");
-  await expect(page.getByTestId("inicio-titulo").or(page.getByTestId("inicio-titulo-esqueleto"))).toBeVisible();
+  // Ya cargado, no el esqueleto: mientras carga, la protagonista mide 15 px menos y todavía no se sabe qué va al lado.
+  await expect(page.getByTestId("inicio-titulo")).toBeVisible();
 }
 const caja = async (page: Page, sel: string) => (await page.locator(sel).first().boundingBox())!;
+/** Varias cajas del mismo instante: de a una, entre medida y medida la pantalla puede cambiar. */
+const cajasJuntas = async (page: Page, ...ids: string[]) => {
+  for (const id of ids) await expect(page.getByTestId(id)).toBeVisible();
+  return page.evaluate(
+    (todos) =>
+      todos.map((id) => {
+        const { x, y, width, height } = document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect();
+        return { x, y, width, height };
+      }),
+    ids,
+  );
+};
 const sinScrollDePagina = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 /** Los botones y enlaces visibles con relleno ámbar (el degradé de `--barra-ambar`): su texto. */
 const ambares = (page: Page) =>
@@ -78,8 +91,7 @@ for (const ancho of [1440, 1920]) {
     await expect(page.getByTestId("feed-grid-card")).toHaveCount(7);
 
     // La protagonista (izquierda) y «Urgentes» (derecha) arrancan a la misma y.
-    const prot = await caja(page, '[data-testid="inicio-cielo"]');
-    const urg = await caja(page, '[data-testid="feed-urgentes"]');
+    const [prot, urg] = await cajasJuntas(page, "inicio-cielo", "feed-urgentes");
     expect(Math.abs(prot.y - urg.y)).toBeLessThanOrEqual(1);
     expect(urg.x).toBeGreaterThan(prot.x + prot.width);
     // Terminan a la misma altura (la fila se estira).
@@ -125,8 +137,7 @@ for (const ancho of [1440, 1920]) {
   test(`a ${ancho}: sin urgentes la protagonista ocupa todo el ancho`, async ({ page }) => {
     await abrir(page, ancho, SIN_URGENTES());
     await expect(page.getByTestId("feed-urgentes")).toHaveCount(0);
-    const prot = await caja(page, '[data-testid="inicio-cielo"]');
-    const grilla = await caja(page, '[data-testid="feed-grid"]');
+    const [prot, grilla] = await cajasJuntas(page, "inicio-cielo", "feed-grid");
     expect(Math.abs(prot.x - grilla.x)).toBeLessThanOrEqual(1);
     expect(Math.abs(prot.x + prot.width - (grilla.x + grilla.width))).toBeLessThanOrEqual(1);
     expect(await ambares(page)).toEqual(["Postularme"]);
@@ -135,9 +146,7 @@ for (const ancho of [1440, 1920]) {
 
   test(`a ${ancho}: con «Tu turno de hoy» va al lado de la protagonista y «Urgentes» pasa a su propia fila y «Ver mi turno» es el único tomate`, async ({ page }) => {
     await abrir(page, ancho, CON_URGENTES(), HOY);
-    const prot = await caja(page, '[data-testid="inicio-cielo"]');
-    const proximo = await caja(page, '[data-testid="inicio-proximo"]');
-    const urg = await caja(page, '[data-testid="feed-urgentes"]');
+    const [prot, proximo, urg] = await cajasJuntas(page, "inicio-cielo", "inicio-proximo", "feed-urgentes");
     expect(Math.abs(prot.y - proximo.y)).toBeLessThanOrEqual(1);
     // Fila 1: protagonista (8) + turno (4), a la misma altura. Fila 2: «Urgentes» a los 12 de ancho.
     expect(Math.abs(prot.y + prot.height - (proximo.y + proximo.height))).toBeLessThanOrEqual(1);
@@ -199,8 +208,7 @@ test("a 1024 son tres columnas y las dos tarjetas de arriba se reparten por mita
   const c = (await tarjetas.nth(3).boundingBox())!;
   expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(1);
   expect(c.y).toBeGreaterThan(a.y + a.height - 1);
-  const prot = await caja(page, '[data-testid="inicio-cielo"]');
-  const urg = await caja(page, '[data-testid="feed-urgentes"]');
+  const [prot, urg] = await cajasJuntas(page, "inicio-cielo", "feed-urgentes");
   expect(Math.abs(prot.width - urg.width)).toBeLessThanOrEqual(12);
   expect(await sinScrollDePagina(page)).toBe(true);
 });

@@ -138,9 +138,6 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   la landing en un iPhone real. Detalle en
   `docs/historial/2026-12-21-landing-tarjetas-que-pasan.md` y
   `docs/historial/2026-12-22-inicio-fotos-propias-y-comanda.md`.
-- **Prueba para afirmar** (2026-12-23, del PR #942): `e2e/compu-tarjetas-inicio.spec.ts` («con
-  "Tu turno de hoy"…») falló una vez con la máquina saturada y pasó 30 de 30 sola; mide dos
-  tarjetas en momentos distintos mientras la pantalla carga, conviene medirlas juntas.
 - 🔴 **Antes de abrir la beta: marcar en producción las cuentas de prueba** (ADR-0049, lo hace
   la admin desde «Personas» → ficha → «Cuenta de prueba»; no se hizo desde el código). Ya
   quedan marcadas solas, por la migración 0080, las dos de «Ver como» (`prueba.trabajador` y
