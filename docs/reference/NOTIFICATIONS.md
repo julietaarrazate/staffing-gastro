@@ -18,7 +18,7 @@ Las notificaciones son el efecto visible de los hitos del dominio. Tipos
 |------|--------------------|--------------|
 | `new_applicant` | un trabajador se postula a un turno | comercio |
 | `shift_assigned` | el comercio elige a una persona. «Te eligieron para X» dice hasta qué hora puede confirmar ([ADR-0053](../adr/ADR-0053-ningun-turno-queda-trabado.md)); si se había ofrecido para ya (ADR-0034), «¡Te aceptaron! El turno es tuyo». Abre `/my-shifts?turno=<id>` | trabajador |
-| `confirm_reminder` | va por la mitad del plazo y todavía no confirmó: «¿Vas? Tenés hasta las HH:MM». Una vez por plazo; abre `/my-shifts?turno=<id>` | trabajador |
+| `confirm_reminder` | va por la mitad del plazo y todavía no confirmó: «¿Vas? Tenés hasta las HH:MM del <día> DD/MM». Una vez por plazo; abre `/my-shifts?turno=<id>` | trabajador |
 | `assignment_ended` | el turno dejó de ser suyo sin haber confirmado: se pasó el tiempo (abre `/turno/<id>` para volver a postularse, o `/feed` si ya no está disponible) o el comercio eligió a otra persona (abre `/feed`). El texto dice que no afecta la reputación | trabajador |
 | `shift_confirmed` | el trabajador confirma la asistencia | comercio |
 | `shift_rejected` | el trabajador rechaza la asignación. Si el turno ya había empezado, el texto dice que se reofreció (U080, ver «Turno reofrecido») | comercio |
