@@ -96,8 +96,6 @@ from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, datetime, timedelta, timezone
 from uuid import UUID
 
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
 from app.core.dt import naive as _naive
@@ -160,7 +158,7 @@ _fallos_seguidos: dict[UUID, int] = {}
 
 
 async def _act(
-    session: AsyncSession, action: Callable[[UUID], Awaitable[object]], id_: UUID
+    session, action: Callable[[UUID], Awaitable[object]], id_: UUID
 ) -> datetime | None:
     """Una acción automática sobre un turno, que puede perder contra un
     usuario: entre que la pasada listó el turno y actúa, el trabajador marcó
@@ -189,6 +187,7 @@ async def _act(
         return _naive(datetime.now(UTC)) + _espera_de_reintento(fallos)
     _fallos_seguidos.pop(id_, None)
     return None
+
 
 # Piso del sueño: aunque la próxima deadline sea "ya mismo", nunca se re-
 # consulta la base más seguido que esto, para no girar en falso si un turno

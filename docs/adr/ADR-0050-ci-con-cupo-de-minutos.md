@@ -62,6 +62,9 @@ A ese ritmo, 2.000 minutos se van en dos días. El grueso es la E2E completa
    minutos y era lo más caro). En la sesión, con 2 procesos, bajó de 17 a 8,5
    minutos. Requiere que cada proceso junte la misma lista de pruebas: nada al
    azar en los parámetros.
+   **Desde el 2026-12-23 corre contra Postgres** y no contra SQLite: la máquina
+   de GitHub ya lo trae instalado, así que no baja nada, y es lo que hay en
+   producción ([TESTING.md](../reference/TESTING.md)).
 
 ## Consecuencias
 

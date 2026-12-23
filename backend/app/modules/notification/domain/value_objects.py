@@ -101,6 +101,10 @@ class NotificationType(str, Enum):
     # una sola vez por persona, con el deploy (`scripts/novedades.py`); el
     # `link` de cada aviso lleva a donde se usa lo nuevo.
     NEW_POSITIONS = "new_positions"
+    # Un aviso guardado por una versión más nueva que ésta: pasa después de
+    # volver atrás (Rollback de Render). Se muestra igual, con su texto y su
+    # `link`; nadie crea avisos de este tipo.
+    OTHER = "other"
 
 
 # Pantalla que abre cada push al tocarlo. Sin esto todas las notificaciones
@@ -166,6 +170,7 @@ _DEEP_LINKS: dict[NotificationType, str] = {
     # Respaldo: cada aviso trae su `link` (perfil o publicar turno, según el
     # rol). Sin link, el perfil.
     NotificationType.NEW_POSITIONS: "/profile",
+    NotificationType.OTHER: "/profile",
 }
 
 

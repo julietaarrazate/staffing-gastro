@@ -19,8 +19,9 @@
 - **Errores:** las excepciones de dominio se mapean a HTTP en la capa `api/`
   (400/403/404/409 según el caso).
 - **Healthcheck:** `GET /health` (sin prefijo `/api/v1`) → `{"status":"ok"}`.
-  No toca la base. `GET /health/db` sí (`SELECT 1` con tiempo máximo): 200 o
-  503, para un monitor externo poco frecuente ([DEPLOY.md](./DEPLOY.md)).
+  No toca la base. `GET /health/db` sí (`SELECT 1` con tiempo máximo) y además
+  dice si el reloj interno da señales: 200 o 503, para un monitor externo poco
+  frecuente ([DEPLOY.md](./DEPLOY.md)).
 
 ## Endpoints por módulo
 

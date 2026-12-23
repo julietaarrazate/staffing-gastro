@@ -10,10 +10,20 @@
   **verde** antes de commitear). Más rápido: `pytest -q -n auto` (pytest-xdist,
   un proceso por núcleo; así corre en CI). Nada al azar en los parámetros de
   las pruebas: cada proceso tiene que juntar la misma lista.
-- **DB de test:** **SQLite en memoria** (`sqlite+aiosqlite:///:memory:`), sin DB
-  externa. Las tablas se crean con `Base.metadata.create_all` desde
-  `tests/conftest.py`. Cada test recibe un `session_factory` y un `client`
-  (`httpx.AsyncClient` sobre la app ASGI) con `get_session` sobreescrito.
+- **DB de test:** por defecto, **SQLite en memoria**
+  (`sqlite+aiosqlite:///:memory:`), sin instalar nada; las tablas se crean con
+  `Base.metadata.create_all`. Con **`TEST_POSTGRES_URL`** la misma suite corre
+  entera contra **Postgres**, que es lo que hay en producción y **es como corre
+  en CI** (desde el 2026-12-23): `tests/conftest.py` arma una base por proceso
+  con las migraciones de verdad y vacía las tablas entre una prueba y otra.
+  Cómo prenderlo en la sesión: [SESION_CLOUD.md](./SESION_CLOUD.md) §2. Cada
+  test recibe un `session_factory` y un `client` (`httpx.AsyncClient` sobre la
+  app ASGI) con `get_session` sobreescrito.
+- **Qué ve Postgres y SQLite no:** fechas con zona (comparar una con zona y otra
+  sin zona es un error: así se paraba el reloj interno con una invitación
+  esperando respuesta), claves foráneas, dos transacciones a la vez y las
+  migraciones reales. Una prueba que necesita dos transacciones a la vez lleva
+  `@solo_en_postgres`.
 - **Nivel:** tests de **caso de uso / integración por endpoint** (uno por módulo):
   `test_identity`, `test_worker`, `test_company`, `test_shift`,
   `test_attendance`, `test_application`, `test_matching`, `test_notification`,
@@ -45,6 +55,5 @@
 > - **Sin tests de WebSocket** (chat/notificaciones en vivo).
 > - **Sin CI que corra los gates** de forma obligatoria en cada PR documentado
 >   (verificar estado real en [DEPLOY.md](./DEPLOY.md)).
-> - **Diferencia SQLite ↔ PostgreSQL:** los tests corren en SQLite; conviene una
->   corrida ocasional contra Postgres para detectar divergencias (tipos, JSON,
->   constraints).
+> - **Versión de Postgres:** producción (Neon) usa la 17; la máquina de GitHub
+>   trae la 18 y la de la sesión, la 16.

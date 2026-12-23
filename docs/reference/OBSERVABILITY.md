@@ -127,7 +127,10 @@ Desde el 2026-12-17 hay un cuarto monitor, en **Sentry** (proyecto
 (/health/db)» pide `GET https://api.oido.com.ar/health/db` cada 30 minutos,
 con tiempo máximo de 20 s, y marca caída al segundo fallo seguido. Los tres
 de UptimeRobot miran `/health`, que no toca la base a propósito; éste es el
-que dice si la base contesta ([ADR-0040](../adr/ADR-0040-alta-con-sesion-y-tope-de-hashes.md)).
+que dice si la base contesta ([ADR-0040](../adr/ADR-0040-alta-con-sesion-y-tope-de-hashes.md))
+y, desde el 2026-12-23, si el reloj interno (recordatorios, ausencias, cierres
+de turnos) sigue dando señales: si se para, la misma ruta contesta 503 con
+`"scheduler":"stopped"` y sale el mismo mail.
 Su alerta manda mail al caer y al recuperarse, sólo a la cuenta dueña de la
 organización de Sentry (el plan gratis admite un usuario). La llegada del
 mail con una caída real no se probó.

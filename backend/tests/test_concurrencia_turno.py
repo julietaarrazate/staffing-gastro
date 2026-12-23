@@ -153,7 +153,8 @@ async def test_scheduler_skips_a_shift_it_lost_and_keeps_going(error):
         raise error
 
     some_id = UUID(int=1)
-    await scheduler._act(action, some_id)  # no propaga
+    # No propaga, no toca la sesión y no pide un reintento: ya hay un estado nuevo.
+    assert await scheduler._act(None, action, some_id) is None
 
     assert calls == [some_id]
 

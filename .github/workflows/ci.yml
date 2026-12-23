@@ -116,6 +116,11 @@ jobs:
     runs-on: ubuntu-latest
     # pytest corre en paralelo (-n auto, ~9 minutos en 2 procesadores; 20 en serie en #928): sobra margen.
     timeout-minutes: 40
+    env:
+      # La suite corre contra Postgres, como producción, y no contra SQLite
+      # (docs/reference/TESTING.md). La base vive y muere con esta máquina:
+      # usuario y clave son los de desarrollo que trae `app/core/config.py`.
+      TEST_POSTGRES_URL: postgresql+asyncpg://oido:oido@localhost:5432/postgres
     defaults:
       run:
         working-directory: backend
@@ -128,6 +133,13 @@ jobs:
           cache-dependency-path: backend/requirements.txt
       - name: Instalar dependencias
         run: pip install -r requirements.txt
+      # La máquina de GitHub ya trae Postgres instalado y apagado: no se baja
+      # ninguna imagen (menos minutos y nada de terceros que fijar).
+      - name: Prender Postgres
+        run: |
+          sudo systemctl start postgresql.service
+          timeout 60 sh -c 'until pg_isready -q -h localhost; do sleep 1; done'
+          sudo -u postgres psql -c "create role oido login createdb password 'oido'"
       - name: Tests
         # En paralelo, un proceso por núcleo (ADR-0050): 17 → 8,5 min en la sesión con 2.
         run: pytest -q -n auto

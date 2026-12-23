@@ -25,3 +25,6 @@ class MotivoDesasignacion(str, Enum):
     RECHAZO = "rechazo"
     CANCELACION = "cancelacion"
     AUSENCIA = "ausencia"
+    # Un motivo guardado por una versión más nueva que ésta (después de volver
+    # atrás). Sólo se lee: el comercio ve «Ya tuvo este turno».
+    OTRO = "otro"

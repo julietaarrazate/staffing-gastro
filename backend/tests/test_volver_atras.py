@@ -3,22 +3,31 @@ punto 14).
 
 Render levanta la imagen vieja tal como era. Si la versión nueva había migrado
 la base, `alembic upgrade head` de la vieja cortaba con «Can't locate revision»
-y la app no arrancaba."""
+y la app no arrancaba. Y una vez levantada tiene que poder leer lo que la
+versión nueva alcanzó a guardar."""
 
 import asyncio
 import os
 import subprocess
 import sys
 from pathlib import Path
+from uuid import UUID
 
 import pytest
-from sqlalchemy import text
+from httpx import AsyncClient
+from sqlalchemy import text, update
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from app.modules.application.infrastructure.models import ShiftApplicationModel
+from app.modules.notification.infrastructure.models import NotificationModel
 from scripts import migrar
 from tests.conftest import solo_en_postgres
+from tests.test_cuentas_suspendidas import _apply, _assign, _employer, _published, _worker
 
 BACKEND = Path(__file__).resolve().parents[1]
+
+
+# --- La app arranca con la base de una versión más nueva -------------------------
 
 
 @pytest.fixture
@@ -35,7 +44,7 @@ def _base_en(monkeypatch, *revisiones: str) -> None:
     monkeypatch.setattr(migrar, "migraciones_de_la_base", en_la_base)
 
 
-@pytest.mark.parametrize("en_la_base", [(), ("0079",)], ids=["base nueva", "atrasada"])
+@pytest.mark.parametrize("en_la_base", [(), ("0079",)], ids=["vacia", "atrasada"])
 def test_migra_como_siempre(monkeypatch, upgrades, en_la_base):
     _base_en(monkeypatch, *en_la_base)
     migrar.main()
@@ -104,3 +113,47 @@ def test_de_verdad_contra_postgres(postgres_del_proceso):
         assert asyncio.run(ejecutar("select version_num from alembic_version")) == "9999"
     finally:
         asyncio.run(ejecutar(f"update alembic_version set version_num = '{actual}'"))
+
+
+# --- Y lee lo que esa versión guardó ----------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_un_aviso_de_un_tipo_que_no_conoce_se_ve_igual(client: AsyncClient, session_factory):
+    comercio = await _employer(client, "atras_c1@staffya.com")
+    turno = await _published(client, comercio)
+    persona, _ = await _worker(client, "atras_w1@staffya.com", "Ana Moza")
+    await _apply(client, turno, persona)
+    async with session_factory() as session:
+        await session.execute(update(NotificationModel).values(type="algo_de_una_version_nueva"))
+        await session.commit()
+
+    respuesta = await client.get("/api/v1/notifications", headers=comercio)
+
+    assert respuesta.status_code == 200, respuesta.text
+    aviso = respuesta.json()[0]
+    assert aviso["type"] == "other"
+    assert aviso["title"] and aviso["link"]
+
+
+@pytest.mark.asyncio
+async def test_un_motivo_que_no_conoce_no_rompe_las_listas(client: AsyncClient, session_factory):
+    comercio = await _employer(client, "atras_c2@staffya.com")
+    turno = await _published(client, comercio)
+    persona, perfil = await _worker(client, "atras_w2@staffya.com", "Ana Moza")
+    await _apply(client, turno, persona)
+    assert (await _assign(client, turno, comercio, perfil)).status_code == 200
+    async with session_factory() as session:
+        await session.execute(
+            update(ShiftApplicationModel)
+            .where(ShiftApplicationModel.shift_id == UUID(turno))
+            .values(status="desasignada", motivo="motivo_nuevo")
+        )
+        await session.commit()
+
+    postulantes = await client.get(f"/api/v1/applications/shifts/{turno}", headers=comercio)
+    assert postulantes.status_code == 200, postulantes.text
+    assert [p["motivo"] for p in postulantes.json()] == ["otro"]
+    mias = await client.get("/api/v1/applications/mine", headers=persona)
+    assert mias.status_code == 200, mias.text
+    assert mias.json()[0]["status"] == "desasignada"

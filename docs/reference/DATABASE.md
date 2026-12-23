@@ -52,8 +52,25 @@ Historial en `backend/alembic/versions/` (lineal, una cabeza):
 | `0021` | `shifts.escalated_at` (escalada automática de urgencia, ADR-0009) |
 
 **Regla:** toda tabla o columna nueva entra por una migración Alembic; nunca se
-crea el esquema a mano en producción. En Render, el arranque corre
-`alembic upgrade head` antes de levantar la app (ver [DEPLOY.md](./DEPLOY.md)).
+crea el esquema a mano en producción. En Render, el arranque migra antes de
+levantar la app (`scripts/migrar.py`, ver [DEPLOY.md](./DEPLOY.md)).
+
+**Las migraciones sólo suman**
+([ADR-0052](../adr/ADR-0052-volver-atras-con-la-base-migrada.md)). La versión
+anterior de la app tiene que andar con la base ya migrada: es la que está
+atendiendo mientras la nueva arranca, y a la que se vuelve si algo sale mal.
+
+- **Columna nueva:** opcional, o con `server_default`. Una obligatoria sin
+  valor por defecto hace fallar cada alta de la versión anterior.
+- **Quitar o renombrar:** nunca en el mismo deploy que deja de usarla. Primero
+  un deploy que ya no la usa; en otro posterior, la migración que la quita, con
+  `VUELTA_ATRAS_REVISADA = "por qué la versión anterior anda igual"`.
+- **Un valor nuevo en una lista guardada** (un estado, un tipo de aviso, un
+  motivo): la versión anterior lo va a leer. Los tipos de aviso y los motivos de
+  postulación ya toleran uno desconocido (`OTHER`, `OTRO`); para los demás, el
+  deploy que sabe leerlo va antes que el que lo escribe.
+
+Las dos primeras las controla `tests/test_cadena_migraciones.py` desde la 0062.
 
 ## Relaciones clave (a nivel datos)
 

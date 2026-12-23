@@ -33,6 +33,21 @@ de esta lista que no es tuya, avisá primero.
 
 ---
 
+## Auditoría antes de la beta (2026-12-23): por dónde va
+
+Otra revisión, distinta de la del 2026-12-16 (abajo): recorrió la app de punta a punta con
+datos reales de prueba y buscó dónde se traba. El informe completo está en una página privada
+(«Auditoría antes de la beta»), en la cuenta de quien la pidió. **Cada tanda necesita su «sí»
+antes de empezar**; cuando no quedan, se borra esta sección.
+
+| Tanda | Qué cubre | Estado |
+|---|---|---|
+| 1a | El reloj interno no se para, el monitor avisa si se para, se puede volver a una versión anterior aunque haya cambiado la base, y las pruebas del servidor corren contra Postgres ([historial](./historial/2026-12-23-reloj-interno-y-volver-atras.md)) | En curso |
+| 1b | Turnos que quedan trabados: salida sin marcar, cancelar un turno ya trabajado, persona elegida que no contesta, persona ocupada en ese horario. **Va después de que 1a esté en producción** (suma datos a la base) | Aprobada, en curso |
+| 2 a 4 | Lo que falta de los 16 puntos del informe | Esperan el «sí» |
+
+---
+
 ## Revisión previa a la beta (2026-12-16): por dónde va
 
 Pedido de Abril. Revisión general antes de abrir la beta, en tandas, un PR por tanda. **Para

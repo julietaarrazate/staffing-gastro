@@ -51,6 +51,8 @@ Antes de tocar algo, leé lo relevante. No dupliques info: referenciá.
   0047 puntualidad: sin llegada marcada no cuenta, «¿Llegó a horario?» con la
   reseña y el porcentaje con 3 turnos · 0048 el uso del plan cuenta turnos
   completados, no publicados (modifica el 0005) ·
+  0052 volver a una versión anterior con la base migrada (el arranque no exige
+  la última migración; las migraciones sólo suman) ·
   0015 turno "no cubierto" (estado nuevo para un turno asignado que nadie
   confirma, o publicado que nadie toma, cuyo horario ya pasó — sin impacto
   de reputación, ventana de gracia según `urgent`) · 0016 bloqueo optimista
