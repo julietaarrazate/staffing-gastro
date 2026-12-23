@@ -1,7 +1,7 @@
 # Ningún turno queda trabado esperando a alguien
 
-**Pedido:** primera tanda de la auditoría previa a la beta (puntos 1 a 4 del
-informe). La decisión completa está en
+**Pedido:** Julieta (2026-12-23), primera tanda de la auditoría previa a la beta
+(puntos 1 a 4 del informe). La decisión completa está en
 [ADR-0053](../adr/ADR-0053-ningun-turno-queda-trabado.md).
 
 ## Qué pasaba
