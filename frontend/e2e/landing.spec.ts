@@ -660,8 +660,8 @@ test("los dos lados, en una compu de poca altura: la tarjeta del centro crece y 
 
 test("los dos lados, en una ventana angosta y apaisada: el botón del final entra cuando la última tarjeta ya se corrió", async ({ page }) => {
   await sinSesion(page);
-  // La peor medida (861x670: la pisaba 29 px) y el otro borde del rango.
-  for (const [width, height] of [[861, 670], [1000, 680]]) {
+  // Las dos peores medidas: la pisaba 29 px y 15 px.
+  for (const [width, height] of [[861, 670], [900, 660]]) {
     await page.setViewportSize({ width, height });
     await page.goto("/");
     const pasada = page.locator(".pase-pasada");

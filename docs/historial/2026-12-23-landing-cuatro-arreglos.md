@@ -23,6 +23,11 @@ más y entra entero.
 fallaba 1 de cada 8 veces, también en `main` (130 de 150): tocaba el botón antes
 de que la página terminara de cargar. Ahora espera a que se vaya la apertura.
 
+**Resultados:** E2E completa 1.880 pasaron, 21 salteadas, 0 fallas; Vitest
+1.712/1.712. Otro agente lo revisó y lo aprobó. Queda sin cubrir un caso muy
+raro: con la letra al 200 % y menos de 280 px de ancho, el botón del menú se
+corta a la derecha.
+
 **Corrió la completa, no la corta** (ADR-0051): `InstalarPasos.tsx` está fuera
 de `components/landing/pase/`.
 
