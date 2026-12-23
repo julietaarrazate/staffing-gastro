@@ -31,3 +31,8 @@ del ADR-0044 para abrir a gente de afuera sigue escrita ahí.
 
 **Límite:** depende de que la app o el navegador avisen de dónde viene la persona.
 Las que no avisan siguen siendo «directo»; para ésas sirve el código.
+
+**Pruebas:** unitarias de redes, parecidos que no son, prioridad y vencimiento; E2E
+del alta entrando desde X, por «Compartir» y volviendo de Google. En la vista
+previa se simularon siete entradas y cada una guardó lo esperado. Sin probar: qué
+avisa cada app en un teléfono de verdad.
