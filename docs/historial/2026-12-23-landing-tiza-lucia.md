@@ -1,44 +1,42 @@
-# Landing: a «¿Y ahora a quién llamás?» la contesta Lucía
+# Landing: a «¿Y ahora a quién llamás?» la contesta un mosaico de gente libre
 
-**Pedido:** Julieta (2026-12-23). Igna, de Anti Web Slop, le aconsejó mirar webs
-del rubro. De ahí salió la idea de dibujar en tiza sobre las fotos (Burnt dibuja
-una línea blanca a mano sobre una foto). Primero se probó en el inicio y Julieta
-preguntó si no quedaba mejor donde faltara información.
+**Pedido:** Julieta (2026-12-23). Primero, la tiza dibujada sobre una foto (idea que
+salió de mirar webs del rubro con Igna, de Anti Web Slop). Después vio esa versión,
+pidió más propuestas y mandó un video de Square: «el chat del mozo que no viene y este
+efecto donde se transforma en múltiples tarjetas […] y la tiza puede mostrar datos
+cuando tocan las tarjetas». Probó cuatro variantes en una página privada y eligió ésta.
 
-**Por qué acá y no en el inicio:** esta pantalla hacía la pregunta, dejaba la mitad
-de abajo en negro y no contestaba nadie. En el inicio la nota tenía un segundo para
-leerse (el oficio cambia cada 2,2 s) y competía con el título.
+**Por qué acá:** esta pantalla hacía la pregunta, dejaba la mitad de abajo en negro y no
+contestaba nadie.
 
-**Qué cambió** (`Problema.tsx`, `.pase-chat-…` en `globals.css`):
+**Qué cambió** (`Problema.tsx`, `.pase-mosaico-…` en `globals.css`, `LIBRES` en
+`datos.ts`):
 
-- Después de la pregunta se enciende la foto de Lucía y se escribe sola una nota en
-  tiza, «Lucía, libre hoy, a 4 cuadras», con una flecha. Es la misma Lucía de las
-  tarjetas que vienen después, a las mismas cuatro cuadras. Pasa una sola vez.
-- **Pantalla vertical** (celular y tablet parada): el chat sube y ella ocupa lo que
-  queda abajo, con la foto vertical. **Horizontal** (compu, tablet y celular
-  acostados): la foto horizontal a la derecha y el chat a la izquierda, con la
-  pregunta en dos renglones. Primero iba a ser sólo en el celular; Julieta pidió
-  verla también en la compu.
-- El chat arranca un poco antes: «está escribiendo» dura 0,95 s (era 1,3). Así,
-  con la foto y la nota incluidas, está todo a los 4,3 s de que empieza.
-- Las fotos son las de la moza del inicio, sin archivos nuevos en el repo. En el
-  celular y en la compu ya estaban bajadas; en una tablet parada se baja una más
-  (58 KB), porque el inicio usa ahí la horizontal y esta pantalla, la vertical.
+- El mensaje de Martín ocupa la pantalla entera. Al bajar se achica hasta ser una
+  tarjeta más, con su nombre tachado en tiza, y alrededor aparecen otras: gente que
+  está libre, fotos y dibujos. En el medio, la pregunta.
+- Al tocar una cara, la pregunta se convierte en la respuesta, en tiza y con una
+  flecha: «A Lucía, a 4 cuadras», «A Diego, 12 turnos hechos». Cada persona contesta
+  con un dato distinto. Tocarla de nuevo la suelta. Lucía contesta sola una vez, así
+  se entiende que las caras se tocan.
+- La sección queda fija mientras pasa: mide 2,2 pantallas. Es la excepción que pidió
+  Julieta a «sin nada fijo en el problema» (2026-12-22). Subiendo se deshace.
+- Pantalla vertical: cinco personas. Horizontal: siete. Celular acostado: cuatro, en
+  dos filas. Todas las fotos ya estaban en la landing: no hay archivos nuevos.
+- La versión anterior de este mismo PR (la foto de Lucía con una nota al lado) no llegó
+  a publicarse.
 
-**Cómo queda la nota al lado de la cara en cualquier pantalla:** la escena mide lo
-mismo que la foto entera (aunque se vea sólo una parte) y la nota se ubica en partes
-de su ancho. Si cambia la foto, hay que volver a ubicarla.
+**Cómo entra en cualquier pantalla:** todo se mide contra el alto y el ancho de la
+escena, sin el encabezado. Que quede fija lo decide sólo el CSS: hace falta que haya
+movimiento, JavaScript y alto que alcance (en `em`, por la letra agrandada del
+navegador). Si falta algo, van uno debajo del otro, el mensaje y el mosaico ya armado, y
+las caras se tocan igual. La página no cambia de alto al cargar.
 
-**Con «reducir movimiento» o sin JavaScript** está todo a la vista desde el
-principio. La nota es texto de verdad: un lector de pantalla la lee después de la
-pregunta.
+**Teclado y lector de pantalla:** las caras son botones («Lucía, moza, a 4 cuadras»); al
+llegar con el teclado la página baja hasta el mosaico armado. El nombre del botón ya dice
+el dato, así que la respuesta en tiza no se lee dos veces.
 
-**Lo que encontró la revisión:** con la letra del navegador muy grande y la pantalla
-acostada, el chat le tapaba la cara (ahora, con esa letra, la foto va abajo: el corte
-está en `em`); en un celular acostado de 568 px la pregunta quedaba cortada (ahora
-Lucía va al lado desde ahí); y a quien llegaba subiendo le aparecía un hueco negro
-hasta que el chat entraba en pantalla (ahora arranca apenas asoma la sección).
-
-**Pruebas:** una nueva mide la nota en trece pantallas (320×568 a 1920×1080): se ve,
-entra entera, no tapa la cara, no toca la pregunta ni el encabezado. Las del chat, «una
-idea por pantalla», «reducir movimiento» y «sin JavaScript» también la miran.
+**Pruebas:** el recorrido completo (llega, se achica, queda del tamaño de las otras,
+vuelve); elegir, cambiar y soltar; el teclado; la letra muy grande, llegar subiendo y
+cargar con el mensaje a la vista; y catorce pantallas, de 320×568 a 2560×1080, donde nada
+pisa la pregunta ni ninguna respuesta y las caras miden 44 px o más.

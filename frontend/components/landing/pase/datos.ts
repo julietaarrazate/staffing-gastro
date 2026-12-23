@@ -83,6 +83,20 @@ export const PERFILES = [
   { nombre: "Julián S.", puesto: "Mozo", ella: false, metros: 500, nota: "4,8", turnos: 9, foto: "pase/cara-julian" },
 ];
 
+/**
+ * A quién llamar cuando falta alguien (`Problema`): cada persona contesta con un dato distinto, de los que muestra Oído.
+ * `foto`, un archivo de `public/landing/pase/`. Los datos de Lucía, Diego y Julián son los de `PERFILES`.
+ */
+export const LIBRES = [
+  { id: "lucia", nombre: "Lucía", puesto: "moza", dato: "a 4 cuadras", foto: "cierre/lucia-moza" },
+  { id: "diego", nombre: "Diego", puesto: "mozo", dato: "12 turnos hechos", foto: "cierre/mozo" },
+  { id: "julian", nombre: "Julián", puesto: "mozo", dato: "4,8 de puntaje", foto: "cara-julian" },
+  { id: "abril", nombre: "Abril", puesto: "bartender", dato: "libre hoy", foto: "cierre/bartender" },
+  { id: "sofia", nombre: "Sofía", puesto: "barista", dato: "DNI verificado", foto: "cierre/barista" },
+  { id: "nahuel", nombre: "Nahuel", puesto: "bachero", dato: "31 turnos hechos", foto: "cierre/bachero" },
+  { id: "raul", nombre: "Raúl", puesto: "cocinero", dato: "a 2 cuadras", foto: "cierre/cocinero" },
+];
+
 /** En cuadras, que es como se mide en Buenos Aires (una cuadra, unos 100 m). */
 export const distancia = (m: number) => `a ${Math.max(1, Math.round(m / 100))} cuadras`;
 

@@ -123,7 +123,9 @@ precargarían igual.
   inicio acompaña al puesto del título, y los títulos pasan de peso 800 a 500
   (`docs/historial/2026-12-22-inicio-fotos-propias-y-comanda.md`).
 - **2026-12-23 (pedido de Julieta):** la pregunta del problema tiene
-  respuesta en la misma pantalla: la foto de Lucía y una nota en tiza con una
-  flecha, «Lucía, libre hoy, a 4 cuadras», que se escribe sola. En una pantalla
-  horizontal el chat pasa a la izquierda
+  respuesta en la misma pantalla. El mensaje de Martín la ocupa entera y, al
+  bajar, se achica hasta ser una tarjeta más de un mosaico de gente libre; al
+  tocar una cara, la pregunta se convierte en la respuesta, en tiza («A Lucía, a
+  4 cuadras»). La sección queda fija mientras pasa, 2,2 pantallas: excepción
+  pedida a «sin nada fijo en el problema», del 2026-12-22
   (`docs/historial/2026-12-23-landing-tiza-lucia.md`).
