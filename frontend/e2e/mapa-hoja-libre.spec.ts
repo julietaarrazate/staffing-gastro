@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash } from "./mocks";
 
 /**
@@ -64,8 +64,13 @@ const SHIFT = {
  * Una medida con la cámara quieta: tres lecturas iguales. Preguntar «¿ya
  * cumple?» mientras vuela daba verde o rojo según lo rápida que fuera la
  * máquina: el pin pasa por todos lados antes de llegar (2026-12-23).
+ *
+ * Antes espera a que el mapa sepa desde dónde mirar (acá, sin ubicación): hasta
+ * entonces el pin ya se ve y la cámara está quieta, pero todavía no encuadró.
  */
-async function asentado(leer: () => Promise<number>): Promise<number> {
+async function asentado(page: Page, leer: () => Promise<number>): Promise<number> {
+  // El aviso está dos veces: sobre el mapa en el celular y en el panel de la tablet.
+  await expect(page.getByText(/No pudimos ubicarte/).filter({ visible: true })).toHaveCount(1, { timeout: 20_000 });
   const leidas: number[] = [];
   await expect
     .poll(
@@ -74,7 +79,7 @@ async function asentado(leer: () => Promise<number>): Promise<number> {
         const [a, b, c] = leidas.slice(-3);
         return leidas.length >= 3 && a === b && b === c;
       },
-      { timeout: 15_000, intervals: [200] }
+      { timeout: 15_000, intervals: [300] }
     )
     .toBe(true);
   return leidas[leidas.length - 1];
@@ -109,7 +114,7 @@ test("en el celular el pin del turno activo queda arriba de la hoja de tarjetas"
 
   // El pin entero (no sólo la punta) en la franja libre: arriba de la hoja y
   // abajo del título y los filtros, que flotan sobre el mapa.
-  await asentado(async () => (await pin.boundingBox())?.y ?? Number.NaN);
+  await asentado(page, async () => (await pin.boundingBox())?.y ?? Number.NaN);
   const caja = (await pin.boundingBox())!;
   const hoja = (await handle.boundingBox())!;
   const filtros = (await page.getByRole("group", { name: "Filtrar turnos" }).boundingBox())!;
@@ -150,7 +155,7 @@ test("al pasar de celular a escritorio y volver, el padding de la hoja sigue a l
   };
 
   // Celular: el pin está bien arriba del centro (la hoja ocupa abajo).
-  const enCelular = await asentado(desvio);
+  const enCelular = await asentado(page, desvio);
   expect(enCelular).toBeLessThan(-60);
 
   // Escritorio: la hoja está oculta, no tiene que quedar padding. ADR-0033

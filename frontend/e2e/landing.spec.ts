@@ -607,6 +607,8 @@ const leerElMensaje = async (page: Page, pantallas: number[][], letra: number) =
     await page.setViewportSize({ width, height });
     await page.goto("/");
     await bajarEnElProblema(page, 0);
+    // Al bajar, la apertura se desvanece arriba de todo: con su velo todavía puesto, el fondo se mide más claro.
+    await pasarApertura(page);
     await page.waitForFunction(() => document.querySelector<HTMLImageElement>(".pase-mosaico-foto img")!.naturalWidth > 0);
     await expect(page.locator(".pase-mosaico-dicho p")).toHaveCSS("opacity", "1");
     await expect(page.locator(".pase-mosaico-puntos")).toHaveCSS("opacity", "0");

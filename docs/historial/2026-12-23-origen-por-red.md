@@ -49,5 +49,10 @@ verde) y se arreglan en este PR para poder publicarlo:
   velocidad de la máquina: preguntaban si el pin ya cumplía mientras la cámara
   volaba. Con la cámara quieta terminaba fuera del margen desde que cambió el
   encuadre de apertura (2026-12-19), aunque a la vista, entre los filtros y la hoja.
-  Ahora miden con el mapa quieto. Comprobado que fallan si la cámara deja de
+  Ahora miden con el mapa quieto, y recién cuando ya se sabe que no hay ubicación
+  (antes de eso la cámara también está quieta: lo encontró la revisión). Comprobado que fallan si la cámara deja de
   reservar el lugar de la hoja. El mapa no cambió.
+- **«El mensaje de Martín se lee sobre la foto»** falló 1 vez en la completa de la
+  sesión: medía el contraste con el velo de la apertura todavía yéndose (de 2,3 a 18
+  en el mismo renglón). Ahora espera con `pasarApertura`: 128 mediciones, todas 18,25.
+  La landing no cambió.
