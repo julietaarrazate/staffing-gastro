@@ -10121,7 +10121,8 @@ html:has([data-palette="pase"]) body {
    Por cada píxel que se baja la fila avanza `--ritmo`; de ahí sale el alto: los
    trece pasos entre tarjetas, el ancho de la pantalla que cruzan, media tarjeta
    y un aire para que la última salga del todo. `--cola` es lo que hace falta de
-   más, en una pantalla vertical, para que el botón no se cruce con ella. */
+   más, en una pantalla vertical o en una ventana angosta, para que el botón no
+   se cruce con ella. */
 .pase-pasada {
   --pasa: min(172px, 24vh);
   --ritmo: 1.32;
@@ -10157,6 +10158,12 @@ html:has([data-palette="pase"]) body {
 @media (min-width: 861px) and (max-height: 680px) {
   .pase-pasada {
     --ritmo: 1.95;
+  }
+}
+/* En una ventana angosta y apaisada, un poco: si no, el botón entra cuando la última tarjeta todavía está ahí. */
+@media (min-width: 861px) and (max-width: 1023px) {
+  .pase-pasada {
+    --cola: 40px;
   }
 }
 @media (max-aspect-ratio: 6/5) {

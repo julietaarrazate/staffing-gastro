@@ -658,6 +658,38 @@ test("los dos lados, en una compu de poca altura: la tarjeta del centro crece y 
   }
 });
 
+test("los dos lados, en una ventana angosta y apaisada: el botón del final entra cuando la última tarjeta ya se corrió", async ({ page }) => {
+  await sinSesion(page);
+  // Las dos peores medidas: la pisaba 29 px y 15 px.
+  for (const [width, height] of [[861, 670], [900, 660]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    const pasada = page.locator(".pase-pasada");
+    await expect(pasada).toHaveAttribute("data-listo", "");
+    await expect(pasada).toHaveAttribute("data-recorrido", "si");
+    const m = await page.evaluate(async () => {
+      const pista = document.querySelector<HTMLElement>(".pase-pasada")!;
+      const desde = pista.getBoundingClientRect().top + window.scrollY;
+      const largo = pista.offsetHeight - window.innerHeight;
+      let tocan = 0;
+      let seVio = false;
+      for (let y = Math.round(largo * 0.75); y <= largo; y += 4) {
+        window.scrollTo(0, desde + y);
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const b = document.querySelector(".pase-pasada-boton")!.getBoundingClientRect();
+        if (b.top >= window.innerHeight) continue;
+        seVio = true;
+        for (const t of document.querySelectorAll(".pase-cuerpo")) {
+          const r = t.getBoundingClientRect();
+          if (r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top) tocan++;
+        }
+      }
+      return { tocan, seVio };
+    });
+    expect(m, `${width}x${height}`).toEqual({ tocan: 0, seVio: true });
+  }
+});
+
 for (const [ancho, alto] of [
   [1440, 900],
   [390, 844],
@@ -1034,6 +1066,56 @@ for (const [ancho, alto] of [[390, 844], [1440, 900]] as const) {
   });
 }
 
+test("las preguntas con el teclado: el borde de la elegida lleva la misma curva que el gris", async ({ page }) => {
+  await sinSesion(page);
+  for (const [width, height, curva] of [[390, 844, "16px"], [1280, 800, "24px"]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    const filas = page.locator("#preguntas details");
+    await filas.first().locator("summary").focus();
+    await page.keyboard.press("Tab");
+    const elegida = filas.nth(1).locator("summary");
+    await expect(elegida).toBeFocused();
+    await expect(elegida).toHaveCSS("outline-style", "solid");
+    await expect(elegida).toHaveCSS("border-radius", curva);
+    await expect(filas.nth(1)).toHaveCSS("border-radius", curva);
+  }
+});
+
+test("con la letra del navegador muy grande, el botón del menú se ve entero y abre, y los pasos para instalar no se salen del gris", async ({ page }) => {
+  await sinSesion(page);
+  const cdp = await page.context().newCDPSession(page);
+  for (const [width, letra] of [[320, 24], [320, 32], [360, 24], [390, 32]]) {
+    await cdp.send("Page.setFontSizes", { fontSizes: { standard: letra, fixed: 13 } });
+    await page.setViewportSize({ width, height: 740 });
+    const donde = `${width} con la letra a ${letra}`;
+    // Arriba de todo va con «Ingresar»; más abajo, con «Crear cuenta», que es más largo.
+    for (const lugar of ["/", "/#preguntas"]) {
+      await page.goto("about:blank");
+      await page.goto(lugar);
+      await pasarApertura(page);
+      const boton = page.getByRole("button", { name: "Abrir menú" });
+      await expect(boton).toBeVisible();
+      const caja = (await boton.boundingBox())!;
+      expect(caja.width, `${donde}, ${lugar}`).toBeGreaterThanOrEqual(44);
+      expect(caja.x + caja.width, `${donde}, ${lugar}`).toBeLessThanOrEqual(width);
+      await boton.click();
+      // Lo que se guardó arriba está adentro del menú.
+      const menu = page.locator("#pase-menu");
+      await expect(menu.getByRole("link", { name: "Crear cuenta" })).toBeVisible();
+      await expect(menu.getByRole("link", { name: "Ingresar" }).or(menu.getByRole("link", { name: "Iniciar sesión" }))).toBeVisible();
+      await page.keyboard.press("Escape");
+    }
+    const instalar = page.locator("#instalar");
+    await instalar.evaluate((e: HTMLDetailsElement) => { e.open = true; });
+    const seSale = await instalar.evaluate((e) => {
+      const borde = e.getBoundingClientRect().right;
+      return Math.max(...[...e.querySelectorAll("dl > div, dd, dd strong")].map((x) => x.getBoundingClientRect().right - borde));
+    });
+    expect(seSale, donde).toBeLessThanOrEqual(0);
+  }
+});
+
 test("el pie tiene «Compartir»: abre el menú del teléfono con el link, o WhatsApp si no hay", async ({ page }) => {
   // Con menú de compartir (celular): recibe el texto y el link por separado.
   await page.addInitScript(() => {
@@ -1048,6 +1130,8 @@ test("el pie tiene «Compartir»: abre el menú del teléfono con el link, o Wha
   });
   await sinSesion(page);
   await page.goto("/");
+  // Recién cargada, el botón todavía no responde: 1 de cada 8 toques se perdía.
+  await pasarApertura(page);
   const compartir = page.locator("[data-landing] footer").getByRole("button", { name: "Compartir Oído" });
   await expect(compartir).toHaveText("Compartir");
   await compartir.click();
