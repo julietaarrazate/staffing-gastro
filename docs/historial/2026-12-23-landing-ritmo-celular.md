@@ -7,16 +7,18 @@ porque se ve la comanda al lado.
 **Causa:** el celular ya no esperaba a la comanda (2026-12-13), pero usaba el
 ritmo de la compu, pensado para acompañarla: 2,6 s por oficio.
 
-**Qué cambió** (`PuestoQueCambia.tsx`): si la comanda no se ve junto al título,
-el primer cambio llega a 1,4 s de que se lee «mozo» (antes 2,9) y los demás cada
-1,7 s (antes 2,6). En los primeros 5 s se ven cuatro oficios en vez de dos. Vale
-también para el celular acostado. Con la comanda a la vista (compu y tablet) no
-cambia nada: espera el sello y sigue cada 2,6 s.
+**Qué cambió** (`PuestoQueCambia.tsx`): en el celular, parado o acostado, el
+primer cambio llega a 1,7 s de que se lee «mozo» (antes 2,9) y los demás cada
+2 s (antes 2,6). En los primeros 5 s se ven tres oficios en vez de dos. En la
+compu y la tablet no cambia nada, y la apertura tampoco. Julieta probó antes con
+1,4 y 1,7 s y le pareció muy veloz.
 
-**Por qué no más rápido:** las letras tardan 0,7 s en armarse; con 1,7 s, cada
-oficio se lee durante un segundo. Al terminar la vuelta se queda en «mozo», como
-antes.
+**Lo que encontró la revisión:** la primera versión elegía el ritmo sólo por si
+la comanda se veía, y las tablets y ventanas bajas (800×600) también quedaban
+rápidas. Ahora mira además el tamaño de la pantalla.
 
-**Pruebas:** dos de ritmo en el celular (390×844 y 844×390) y dos que cuidan que
-con la comanda a la vista siga igual (768×1024 y 1280×800). Medido en seis
-pantallas de 320 a 1440, sin errores.
+Las letras tardan 0,7 s en armarse: con 2 s, cada oficio se lee durante 1,3 s. Al
+terminar la vuelta se queda en «mozo», como antes.
+
+**Pruebas:** dos de ritmo en el celular (390×844 y 844×390) y tres que cuidan que
+en la tablet y la compu siga igual (768×1024, 800×600 y 1280×800).

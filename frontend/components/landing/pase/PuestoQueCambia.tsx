@@ -4,12 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { FOTO_DEL_PUESTO, PUESTOS } from "./datos";
 
 const SIGNOS = "abcdefghijklmnopqrstuvwxyz";
-/** Cuánto se queda cada puesto en el título, con la comanda imprimiéndose a la vista. */
+/** Cuánto se queda cada puesto en el título. */
 const CADA_PUESTO = 2600;
-/** Sin la comanda (celular) el título está solo, y va más rápido para que no parezca quieto. */
-const CADA_PUESTO_SOLO = 1700;
+/** El celular, parado o acostado: el título está solo y va más rápido, para que no parezca quieto. */
+const CELULAR = "(max-width: 639.98px), (max-width: 1023.98px) and (max-height: 500px)";
+const CADA_PUESTO_EN_CELULAR = 2000;
 /** El primero espera menos: «mozo» ya se veía desde antes, mientras entraba el resto del texto. */
-const PRIMERO_SOLO = 1100;
+const PRIMERO_EN_CELULAR = 1400;
 /** Cuándo el título ya está a la vista, contado desde que termina la apertura. */
 const TITULO_A_LA_VISTA = 1000;
 /** Con la comanda al lado: cuánto se deja ver el sello antes del primer cambio. */
@@ -50,10 +51,11 @@ function useMezcla(texto: string, duracion = 700) {
  * Cuándo arranca (Abril, 2026-12-13):
  * - Si la comanda del inicio está a la vista al lado del título (compu),
  *   «mozo» la acompaña: el primer cambio llega cuando ya cayó el sello.
- * - Si no se ve (celular, donde la comanda va más abajo), no espera nada, y
- *   todos los puestos duran menos (Julieta, 2026-12-23): con el ritmo de la
- *   compu el título parecía quieto y quien entraba seguía de largo antes de
- *   ver otro oficio.
+ * - Si no se ve, no espera nada: «mozo» dura lo mismo que los demás puestos.
+ * - En el celular, además, todos duran menos (Julieta, 2026-12-23): con el
+ *   ritmo de la compu el título parecía quieto y quien entraba seguía de largo
+ *   antes de ver otro oficio. Se mira la pantalla y no sólo la comanda: en una
+ *   tablet baja también queda abajo, pero al bajar acompaña al título.
  *
  * Una copia invisible de la palabra, dibujada también por CSS (`.pase-mezcla-ancho`), guarda el
  * ancho y las letras que se mezclan van encima: así el título y el subrayado se mueven una sola vez,
@@ -100,6 +102,8 @@ export default function PuestoQueCambia({
     if (!aLaVista || r.arranco) return;
     if (comandaALaVista && !comandaSellada) return;
     r.arranco = true;
+    const solo = !comandaALaVista && window.matchMedia(CELULAR).matches;
+    const primero = solo ? PRIMERO_EN_CELULAR : CADA_PUESTO;
     let n = 0;
     const cambiar = () => {
       n += 1;
@@ -109,9 +113,9 @@ export default function PuestoQueCambia({
     r.primero = setTimeout(
       () => {
         cambiar();
-        r.vuelta = setInterval(cambiar, comandaALaVista ? CADA_PUESTO : CADA_PUESTO_SOLO);
+        r.vuelta = setInterval(cambiar, solo ? CADA_PUESTO_EN_CELULAR : CADA_PUESTO);
       },
-      comandaALaVista ? TRAS_EL_SELLO : PRIMERO_SOLO
+      comandaALaVista ? TRAS_EL_SELLO : primero
     );
   }, [aLaVista, comandaALaVista, comandaSellada]);
 
