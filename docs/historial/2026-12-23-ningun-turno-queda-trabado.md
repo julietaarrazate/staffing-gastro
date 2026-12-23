@@ -61,3 +61,6 @@ informe). La decisión completa está en
 - El plazo corre también de madrugada: a quien se elige a la 1 le vence a las 2.
 - Si alguien confirma un turno y tenía otro asignado sin confirmar a la misma hora, ese
   otro espera a que se le cumpla el plazo; no se suelta en el momento.
+- Dos cosas de pantalla que ya pasaban antes y van aparte: en el celular, la tarjeta
+  grande de Candidatos corta «Sin datos» de puntualidad, y el panel del comercio se borra
+  y se vuelve a dibujar entero después de cada acción.
