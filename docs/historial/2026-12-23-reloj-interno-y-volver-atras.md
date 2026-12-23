@@ -1,7 +1,7 @@
 # El reloj interno no se para, y volver a una versión anterior anda
 
-**Pedido:** primera tanda de la auditoría previa a la beta (puntos 5 y 14 del
-informe).
+**Pedido:** Julieta (2026-12-23), primera tanda de la auditoría previa a la beta
+(puntos 5 y 14 del informe).
 
 ## Qué pasaba
 

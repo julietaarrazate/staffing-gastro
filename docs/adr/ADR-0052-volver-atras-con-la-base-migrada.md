@@ -1,7 +1,7 @@
 # ADR-0052 — Volver a una versión anterior tiene que poder, también con la base migrada
 
-**Estado:** aceptado · **Fecha:** 2026-12-23 · **Pedido:** primera tanda de la
-auditoría previa a la beta (puntos 5 y 14).
+**Estado:** aceptado · **Fecha:** 2026-12-23 · **Pedido:** Julieta, primera
+tanda de la auditoría previa a la beta (puntos 5 y 14).
 
 ## Contexto
 
