@@ -1386,6 +1386,30 @@ for (const [ancho, alto] of [[390, 844], [1440, 900]] as const) {
   });
 }
 
+// Hay versiones de Safari que dibujan el `<summary>` como un bloque común aunque se le pida `flex`: el «+» caía abajo de la pregunta (lo vio el diseñador, 2026-12-23).
+for (const ruta of ["/", "/como-funciona"]) {
+  test(`el «+» de las preguntas queda al costado aunque el navegador no le respete «flex» al renglón, en ${ruta}`, async ({ page }) => {
+    await sinSesion(page);
+    for (const [width, height] of [[320, 640], [390, 844], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto(ruta);
+      await page.addStyleTag({ content: "summary { display: block !important; }" });
+      const renglones = await page.locator("details > summary").evaluateAll((els) =>
+        els.map((s) => {
+          const caja = s.getBoundingClientRect();
+          const mas = [...s.querySelectorAll("svg, [aria-hidden]")].pop()!.getBoundingClientRect();
+          return { corrido: Math.abs(mas.y + mas.height / 2 - caja.y - caja.height / 2), alBorde: caja.right - mas.right };
+        })
+      );
+      expect(renglones.length).toBeGreaterThan(3);
+      for (const r of renglones) {
+        expect(r.corrido, `a ${width}: centrado en el renglón`).toBeLessThanOrEqual(3);
+        expect(r.alBorde, `a ${width}: contra el borde derecho`).toBeLessThanOrEqual(26);
+      }
+    }
+  });
+}
+
 test("las preguntas con el teclado: el borde de la elegida lleva la misma curva que el gris", async ({ page }) => {
   await sinSesion(page);
   for (const [width, height, curva] of [[390, 844, "16px"], [1280, 800, "24px"]] as const) {
