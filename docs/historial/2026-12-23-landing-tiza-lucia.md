@@ -49,8 +49,8 @@ tocarla mientras contesta la deja elegida, la flecha sigue a la foto si se mueve
 ventanas muy chicas las caras miden 44 px o más. Y con la letra agrandada, la hora pisaba a
 «Martín, mozo» y la frase bajaba hasta los azulejos: la sombra ahora termina con la frase.
 
-**Un error que ya estaba publicado:** muy de vez en cuando el mensaje quedaba escondido (3 de
-39 cargas de prueba, bajando apenas carga). `useEnVista` miraba sólo el primer aviso del
+**Un error de antes:** muy de vez en cuando el mensaje quedaba escondido (3 de 39 cargas en
+la copia de prueba, bajando apenas carga; la web publicada usa la misma pieza). `useEnVista` miraba sólo el primer aviso del
 navegador, y con el hilo ocupado llegan dos juntos, «todavía no» y «ya entró». Ahora mira
 todos, con su prueba (`useEnVista.test.tsx`). El mismo patrón sigue en `Reveal.tsx`,
 `PinVivo.tsx`, `Pasada.tsx` y `rastroDelCierre.ts`: va en un PR aparte.

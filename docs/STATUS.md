@@ -28,7 +28,7 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- **Julieta:** landing, la pantalla «¿Y ahora a quién llamás?»: el mensaje de Martín se achica y queda en un mosaico de gente libre que se toca (#947, en borrador).
+- Nadie por ahora.
 
 
 ---
