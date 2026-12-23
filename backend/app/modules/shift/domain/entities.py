@@ -1232,8 +1232,16 @@ class Shift:
         self.auto_finished_at = datetime.now(timezone.utc)
 
     def mark_paid(self) -> None:
-        """FINALIZADO → PAGADO: el comercio confirma que pagó el turno."""
-        self._transition(ShiftStatus.FINALIZADO, ShiftStatus.PAGADO, "pagar")
+        """FINALIZADO → PAGADO: el comercio confirma que pagó el turno.
+
+        El que canceló con la persona ya en el local (ADR-0053) sigue
+        CANCELADO: sólo queda registrado que pagó lo que ella trabajó. Sin
+        esto, un «no cobré» sobre ese turno no tenía cómo resolverse de su
+        lado y le frenaba para siempre la baja de la cuenta."""
+        if not self.cancelled_after_arrival:
+            self._transition(ShiftStatus.FINALIZADO, ShiftStatus.PAGADO, "pagar")
+        elif self.paid_at is not None:
+            raise InvalidShiftTransitionError(no_se_puede("pagar", ShiftStatus.PAGADO))
         self.paid_at = datetime.now(timezone.utc)
 
     @property

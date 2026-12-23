@@ -1441,7 +1441,7 @@ async def payment_missing(
 @router.post(
     "/{shift_id}/mark-paid",
     response_model=ShiftResponse,
-    summary="Confirmar el pago de un turno finalizado (comercio)",
+    summary="Confirmar el pago de un turno (comercio)",
 )
 async def mark_paid(
     shift_id: UUID, company_id: CompanyIdDep, service: ServiceDep, recorder: RecorderDep

@@ -17,6 +17,7 @@ from sqlalchemy import select
 
 from app.modules.shift.application import scheduler
 from app.modules.shift.application.services import AUTO_FINISH_DELAY, FINISH_REMINDER_DELAY
+from app.modules.shift.domain.baja import COMPANY_HAS_UNPAID_SHIFTS
 from app.modules.shift.domain.entities import Shift
 from app.modules.shift.domain.exceptions import (
     InvalidShiftTransitionError,
@@ -385,6 +386,105 @@ async def test_si_lo_cancela_con_la_persona_en_el_local_ella_puede_decir_que_no_
     assert (
         "El comercio canceló el turno después de que quedó marcada la llegada." in mensaje.body
     )
+
+
+async def _cancelado_con_ella_en_el_local(client, session_factory, n: int):
+    """El comercio lo canceló a las 2 horas de empezado y ella avisó que no
+    cobró: lo que antes le frenaba la baja al comercio sin salida posible."""
+    duenio = await comercio(client, f"ss_deuda_emp{n}@staffya.com")
+    ana, ana_id = await persona(client, f"ss_deuda_ana{n}@staffya.com", "Ana Gomez")
+    turno = await en_el_local(client, duenio, ana, ana_id)
+    await pasa_el_tiempo(session_factory, turno, 2 * HORA)
+    assert (await accion(client, turno, "cancel", duenio)).status_code == 200
+    await pasa_el_tiempo(session_factory, turno, 30 * HORA)
+    return duenio, ana, turno
+
+
+async def _que_frena_la_baja(client, quien) -> str | None:
+    resp = await client.get(f"{API}/auth/me/delete", headers=quien)
+    assert resp.status_code == 200, resp.text
+    return resp.json()["impedimento"]
+
+
+async def _pagos_a_tiempo(client, duenio) -> tuple:
+    perfil = (await client.get(f"{API}/companies/me/profile", headers=duenio)).json()
+    return perfil["on_time_payment_rate"], perfil["payments_recorded"]
+
+
+@pytest.mark.asyncio
+async def test_el_comercio_puede_registrar_el_pago_de_lo_que_se_trabajo_antes_de_cancelar(
+    client, session_factory
+):
+    duenio, ana, turno = await _cancelado_con_ella_en_el_local(client, session_factory, 1)
+    reputacion = await _pagos_a_tiempo(client, duenio)
+    assert (await accion(client, turno, "payment-missing", ana)).status_code == 200
+    assert await _que_frena_la_baja(client, duenio) == COMPANY_HAS_UNPAID_SHIFTS
+
+    pago = await accion(client, turno, "mark-paid", duenio)
+
+    assert pago.status_code == 200, pago.text
+    # Sigue cancelado: sólo quedó registrado el pago.
+    assert pago.json()["status"] == "cancelado"
+    assert pago.json()["paid_at"] is not None
+    assert await _que_frena_la_baja(client, duenio) is None
+    [aviso] = await avisos(client, ana, "shift_paid")
+    assert aviso["title"] == "El comercio marcó que te pagó"
+    assert "por lo que trabajaste antes de que se cancelara" in aviso["message"]
+    assert aviso["link"] == f"/my-shifts?turno={turno}"
+    # No se trabajó entero: ni suma ni resta en «paga a tiempo».
+    assert await _pagos_a_tiempo(client, duenio) == reputacion
+
+    otra_vez = await accion(client, turno, "mark-paid", duenio)
+    assert otra_vez.status_code == 400
+    assert otra_vez.json()["detail"] == "Ya marcaste este turno como pagado."
+    assert len(await avisos(client, ana, "shift_paid")) == 1
+    # Y ella puede decir que sí, que cobró.
+    assert (await accion(client, turno, "payment-received", ana)).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_si_ella_dice_despues_que_cobro_la_baja_del_comercio_se_destraba(
+    client, session_factory
+):
+    duenio, ana, turno = await _cancelado_con_ella_en_el_local(client, session_factory, 2)
+    assert (await accion(client, turno, "payment-missing", ana)).status_code == 200
+    assert await _que_frena_la_baja(client, duenio) == COMPANY_HAS_UNPAID_SHIFTS
+
+    assert (await accion(client, turno, "payment-received", ana)).status_code == 200
+
+    assert await _que_frena_la_baja(client, duenio) is None
+
+
+@pytest.mark.asyncio
+async def test_el_ticket_dice_si_el_comercio_ya_habia_marcado_el_pago(client, session_factory):
+    duenio, ana, turno = await _cancelado_con_ella_en_el_local(client, session_factory, 3)
+    assert (await accion(client, turno, "mark-paid", duenio)).status_code == 200
+
+    no_cobro = await accion(client, turno, "payment-missing", ana)
+
+    assert no_cobro.status_code == 200, no_cobro.text
+    async with session_factory() as session:
+        [mensaje] = (await session.execute(select(SupportMessageModel))).scalars().all()
+    assert (
+        "El comercio canceló el turno después de que quedó marcada la llegada "
+        "y marcó que ya le pagó." in mensaje.body
+    )
+
+
+@pytest.mark.asyncio
+async def test_sin_nadie_en_el_local_un_turno_cancelado_no_se_paga(client, session_factory):
+    duenio = await comercio(client, "ss_deuda_emp4@staffya.com")
+    ana, ana_id = await persona(client, "ss_deuda_ana4@staffya.com", "Ana Gomez")
+    turno = await confirmado(client, duenio, ana, ana_id, en=2 * HORA)
+    assert (await accion(client, turno, "cancel", duenio)).status_code == 200
+
+    pago = await accion(client, turno, "mark-paid", duenio)
+
+    assert pago.status_code == 400
+    assert pago.json()["detail"] == "Ya cancelaste este turno."
+    # Tampoco lo marca otro comercio: para él ese turno no existe.
+    ajeno = await comercio(client, "ss_deuda_emp5@staffya.com")
+    assert (await accion(client, turno, "mark-paid", ajeno)).status_code == 404
 
 
 @pytest.mark.asyncio

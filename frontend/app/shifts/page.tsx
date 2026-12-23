@@ -632,6 +632,8 @@ function MyShiftsPanel() {
     ? shifts.find((s) => s.id === confirmMarkPaidId)
     : undefined;
   const payingWorkerName = payingShift?.worker_name ?? null;
+  // Cancelado con la persona ya en el local (ADR-0053): se paga lo que trabajó, no el turno.
+  const pagaLoTrabajado = payingShift?.status === "cancelado";
   const noShowShift = confirmNoShowId
     ? shifts.find((s) => s.id === confirmNoShowId)
     : undefined;
@@ -648,6 +650,9 @@ function MyShiftsPanel() {
   // urgente quedó fuera, «Elegir» conserva el tomate.
   const urgenteId = cargado
     ? (vistos.find((s) => {
+        // Uno cancelado con la persona ya en el local también se marca como
+        // pagado, pero no es lo primero que hay que atender.
+        if (s.status === "cancelado") return false;
         const a = nextStepFor(s).action;
         return a === "finish" || a === "markPaid";
       })?.id ?? null)
@@ -1174,15 +1179,16 @@ function MyShiftsPanel() {
         onClose={() => {
           if (!tapGuard.locked) setConfirmMarkPaidId(null);
         }}
-        title="¿Ya le pagaste este turno?"
+        title={pagaLoTrabajado ? "¿Ya le pagaste lo que trabajó?" : "¿Ya le pagaste este turno?"}
       >
         <p className="text-sm text-ink-soft">
-          Se le avisa {payingWorkerName ? `a ${payingWorkerName}` : "al trabajador"} que ya cobró
-          este turno y no vas a poder deshacerlo.
+          {pagaLoTrabajado
+            ? `Le avisamos a ${payingWorkerName ?? "la persona"} que ya le pagaste lo que trabajó antes de que cancelaras. No vas a poder deshacerlo.`
+            : `Se le avisa ${payingWorkerName ? `a ${payingWorkerName}` : "al trabajador"} que ya cobró este turno y no vas a poder deshacerlo.`}
         </p>
         {/* Turno reofrecido (U080): lo que corresponde pagar es lo que
             restaba desde la llegada, no el monto publicado. */}
-        {payingShift && payView(payingShift).kind === "prorrateado" && (
+        {payingShift && !pagaLoTrabajado && payView(payingShift).kind === "prorrateado" && (
           <p className="mt-2 text-sm font-semibold text-ink">
             Corresponde pagar {payView(payingShift).amount}: lo que restaba del turno desde su
             llegada.

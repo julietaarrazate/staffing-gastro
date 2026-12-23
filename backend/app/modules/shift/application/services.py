@@ -1828,6 +1828,9 @@ class ShiftService(
             f"Te eligieron para {updated.title or updated.position.label}",
             f"{local} te eligió para {format_dia_y_hora_art(updated.start_at)}. "
             f"Falta que digas «¡oído!»: confirmá que vas, tenés hasta las {hasta}.",
+            # Directo a ese turno: uno de la semana que viene no está a la vista
+            # al entrar a «Mis turnos», y el plazo corre.
+            link=f"/my-shifts?turno={updated.id}",
         )
         await self._send_acceptance_email(worker_profile_id, updated)
         # Plazos nuevos: el recordatorio y el vencimiento de su respuesta.
@@ -1838,9 +1841,9 @@ class ShiftService(
         """Carril urgente (`shift/domain/urgente.py`, ADR-0034): la persona
         reconoció «Puedo ir ya» al postularse, y eso se GUARDÓ en la
         postulación (`se_ofrecio_para_ya`): acá no se recalcula con fechas.
-        Sólo cuenta una postulación vigente (PENDIENTE): a quien el comercio
-        elige desde «Recomendados», o vuelve a elegir después de que dejó el
-        turno, se le sigue pidiendo que confirme."""
+        Sólo cuenta una postulación vigente (PENDIENTE), sin importar desde qué
+        lista la elija el comercio: a quien no se postuló, o vuelve a elegir
+        después de que dejó el turno, se le sigue pidiendo que confirme."""
         if not self._urgente_directo:
             return False
         application = await self._applications.get_by_shift_and_worker(
@@ -1888,7 +1891,7 @@ class ShiftService(
                 f"{nombre}, {format_turno_art(updated.start_at, updated.end_at)}. "
                 "Ya quedó confirmado: no hace falta que hagas nada más. Avisá cuando salgas."
             ),
-            link="/my-shifts",
+            link=f"/my-shifts?turno={updated.id}",
         )
         await self._withdraw_overlapping_applications(worker_profile_id, updated)
         # El mismo mail de aceptación, en su variante «ya quedó confirmado».
@@ -2988,10 +2991,27 @@ class ShiftService(
         `PAYMENT_TOLERANCE` desde `end_at` — no hay un plazo de pago pactado
         en el dominio (el pago ocurre fuera de la plataforma), así que es un
         valor semilla, no una fecha límite real acordada con el trabajador.
+
+        Un turno que canceló con la persona ya en el local no entra en esa
+        cuenta: no se trabajó entero y lo que paga lo arreglan entre los dos.
         """
         shift = await self._get_owned(company_id, shift_id)
         shift.mark_paid()
         updated = await self._shifts.update(shift)
+        if updated.cancelled_after_arrival:
+            if updated.worker_profile_id is not None:
+                await self._notify_worker(
+                    updated.worker_profile_id,
+                    NotificationType.SHIFT_PAID,
+                    "El comercio marcó que te pagó",
+                    (
+                        f"{await self._shift_name_with_company(updated)}: es por lo que "
+                        "trabajaste antes de que se cancelara. Decinos en Mis turnos si "
+                        "ya cobraste."
+                    ),
+                    link=f"/my-shifts?turno={updated.id}",
+                )
+            return updated
         if await self._counts_for_company(updated, updated.worker_profile_id):
             await self._companies.record_payment(
                 company_id, on_time=self._was_paid_on_time(updated)
@@ -3060,7 +3080,8 @@ class ShiftService(
             if shift.cancelled_after_arrival:
                 marcado = (
                     "El comercio canceló el turno después de que quedó marcada "
-                    "la llegada."
+                    "la llegada"
+                    + (" y marcó que ya le pagó." if shift.paid_at is not None else ".")
                 )
             elif shift.paid_at is not None:
                 marcado = "El comercio ya había marcado el turno como pagado."

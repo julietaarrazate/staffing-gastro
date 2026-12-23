@@ -41,6 +41,7 @@ import {
 } from "@/components/ui";
 import { useLiveRefresh } from "@/lib/live-refresh";
 import { useEsCompu } from "@/lib/use-es-compu";
+import { useNow } from "@/lib/use-now";
 import { usePegajosa } from "@/lib/use-pegajosa";
 import { ChevronLeftIcon, UsersIcon } from "@/components/icons";
 
@@ -133,6 +134,9 @@ function ShiftCandidatesContent() {
   // se puede ver junto al aviso.
   const turnoNoEncontrado = appsNotFound || shiftNotFound;
   const shift = turnoNoEncontrado ? null : shiftCargado;
+  // Mientras se espera a quien se eligió, el reloj corre: «hasta las 15:30» no
+  // puede seguir en pantalla a las 15:40.
+  const now = useNow(30_000, shift?.status === "asignado");
   // Sin el estado del turno no se ofrece «Asignar»: se carga o se reintenta.
   const canAssign = shift !== null && ASSIGNABLE_STATUSES.includes(shift.status);
   // «Si algo falla» (antes «Garantía Oído») vale mientras el turno está vivo: buscando, o con
@@ -167,6 +171,10 @@ function ShiftCandidatesContent() {
     if (verId === null || !idsDeLaLista.includes(verId)) setVerId(idsDeLaLista[0]);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `idsClave` resume la lista
   }, [compu, idsClave, verId]);
+  // «Puedo ir ya» (carril urgente): al elegirla, el turno queda confirmado en el
+  // momento. Vale por su postulación, así que también si se la elige desde
+  // Recomendados (es lo que mira el servidor).
+  const seOfrecioParaYa = (id: string) => applicants.some((a) => a.worker_profile_id === id && a.se_ofrecio_para_ya);
   const fichaDe = (id: string) => {
     const a = tab === "postulantes" ? applicants.find((x) => x.worker_profile_id === id) : undefined;
     if (a)
@@ -175,7 +183,6 @@ function ShiftCandidatesContent() {
         foto: a.photo_url,
         faltaVerificar: canAssign && a.falta_verificar,
         ocupada: canAssign && Boolean(a.ocupado_a_esa_hora),
-        puedeIrYa: Boolean(a.se_ofrecio_para_ya),
       };
     const c = candidates.find((x) => x.profile_id === id);
     return c
@@ -185,7 +192,6 @@ function ShiftCandidatesContent() {
           faltaVerificar: canAssign && c.falta_verificar,
           // El matching no recomienda a quien ya tiene un turno a esa hora.
           ocupada: false,
-          puedeIrYa: false,
         }
       : null;
   };
@@ -357,8 +363,10 @@ function ShiftCandidatesContent() {
   const enPantalla: { falta_verificar: boolean; ocupado_a_esa_hora?: boolean }[] =
     tab === "postulantes" ? applicants.filter((a) => !isUnassigned(a)) : candidates;
   const nadieElegible = canAssign ? porQueNoHayAQuienElegir(enPantalla) : null;
-  const elegir = (id: string, nombre: string, foto: string | null, puedeIrYa = false) =>
-    canAssign ? () => void tapGuard.run(() => setPorElegir({ id, nombre, foto, puedeIrYa })) : undefined;
+  const elegir = (id: string, nombre: string, foto: string | null) =>
+    canAssign
+      ? () => void tapGuard.run(() => setPorElegir({ id, nombre, foto, puedeIrYa: seOfrecioParaYa(id) }))
+      : undefined;
   // A quién se está esperando, si el turno ya tiene a alguien elegido: el
   // detalle del turno no manda el nombre, pero está en las listas.
   const elegidaId = shift?.status === "asignado" ? shift.worker_profile_id : null;
@@ -412,7 +420,7 @@ function ShiftCandidatesContent() {
       {shift?.status === "asignado" && (
         <EsperandoAQuienElegiste
           nombre={nombreElegida}
-          hasta={limiteParaConfirmar(shift)}
+          hasta={limiteParaConfirmar(shift, new Date(now))}
           enviando={dejando === "enviando"}
           onOtra={() => void tapGuard.run(() => setDejando("pregunta"))}
         />
@@ -572,12 +580,7 @@ function ShiftCandidatesContent() {
                     puedeIrYa={Boolean(primero.se_ofrecio_para_ya)}
                     signals={primero}
                     rotulo={rotuloPrimero}
-                    onElegir={elegir(
-                      primero.worker_profile_id,
-                      primero.full_name,
-                      primero.photo_url,
-                      Boolean(primero.se_ofrecio_para_ya)
-                    )}
+                    onElegir={elegir(primero.worker_profile_id, primero.full_name, primero.photo_url)}
                     eligiendo={assigning === primero.worker_profile_id}
                     bloqueado={assigning !== null}
                   />
@@ -605,12 +608,7 @@ function ShiftCandidatesContent() {
                             rotulo={compu && primero?.application_id === a.application_id ? rotuloPrimero : null}
                             seleccionada={compu && fichaId === a.worker_profile_id}
                             onSeleccionar={compu ? () => setVerId(a.worker_profile_id) : undefined}
-                            onElegir={elegir(
-                              a.worker_profile_id,
-                              a.full_name,
-                              a.photo_url,
-                              Boolean(a.se_ofrecio_para_ya)
-                            )}
+                            onElegir={elegir(a.worker_profile_id, a.full_name, a.photo_url)}
                             eligiendo={assigning === a.worker_profile_id}
                             bloqueado={assigning !== null}
                           />
@@ -656,6 +654,7 @@ function ShiftCandidatesContent() {
                   faltaVerificar={canAssign && candidates[0].falta_verificar}
                   signals={candidates[0]}
                   rotulo="Recomendación de Oído"
+                  puedeIrYa={seOfrecioParaYa(candidates[0].profile_id)}
                   onElegir={elegir(candidates[0].profile_id, candidates[0].full_name, candidates[0].photo_url)}
                   eligiendo={assigning === candidates[0].profile_id}
                   bloqueado={assigning !== null}
@@ -676,6 +675,7 @@ function ShiftCandidatesContent() {
                             faltaVerificar={canAssign && c.falta_verificar}
                             signals={c}
                             rotulo={compu && i === 0 ? "Recomendación de Oído" : null}
+                            puedeIrYa={seOfrecioParaYa(c.profile_id)}
                             seleccionada={compu && fichaId === c.profile_id}
                             onSeleccionar={compu ? () => setVerId(c.profile_id) : undefined}
                             onElegir={elegir(c.profile_id, c.full_name, c.photo_url)}
@@ -711,10 +711,10 @@ function ShiftCandidatesContent() {
               nombre={ficha.nombre}
               foto={ficha.foto}
               token={token}
-              onElegir={elegir(fichaId, ficha.nombre, ficha.foto, ficha.puedeIrYa)}
+              onElegir={elegir(fichaId, ficha.nombre, ficha.foto)}
               faltaVerificar={ficha.faltaVerificar}
               ocupada={ficha.ocupada}
-              puedeIrYa={ficha.puedeIrYa}
+              puedeIrYa={seOfrecioParaYa(fichaId)}
               eligiendo={assigning === fichaId}
               bloqueado={assigning !== null}
             />

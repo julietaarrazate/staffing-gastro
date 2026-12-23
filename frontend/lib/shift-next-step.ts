@@ -215,9 +215,14 @@ function pasoPorLaHora(shift: Shift, name: string | null, now: number): NextStep
   }
   if (canceladoTrasLaLlegada(shift)) {
     const que = `Se canceló con ${name ?? "la persona"} ya en el local.`;
+    if (shift.paid_at) return { hint: `${que} Ya marcaste que le pagaste.`, action: null };
     // Si ya dijo que cobró o que no, el panel lo muestra debajo: no se repite.
-    const yaContesto = Boolean(shift.worker_confirmed_paid_at || shift.worker_reported_unpaid_at);
-    return { hint: yaContesto ? que : `${que} Coordiná por el chat el pago de lo que trabajó.`, action: null };
+    if (shift.worker_confirmed_paid_at) return { hint: que, action: null };
+    return {
+      hint: shift.worker_reported_unpaid_at ? que : `${que} Coordiná por el chat el pago de lo que trabajó.`,
+      action: "markPaid",
+      actionLabel: "Marcar como pagado",
+    };
   }
   const limite = limiteParaConfirmar(shift, new Date(now));
   if (!limite) return null;

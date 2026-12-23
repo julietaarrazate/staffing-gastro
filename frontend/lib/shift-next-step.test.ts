@@ -294,19 +294,33 @@ describe("lo que cambia por la hora (ADR-0053)", () => {
     }
   });
 
-  it("cancelado con la persona ya en el local: queda por hablar el pago", () => {
+  it("cancelado con la persona ya en el local: queda por hablar el pago, y se puede registrar", () => {
     expect(nextStepFor(shift({ status: "cancelado", check_in_at: en(-90) }), AHORA)).toEqual({
       hint: "Se canceló con Ana ya en el local. Coordiná por el chat el pago de lo que trabajó.",
-      action: null,
+      action: "markPaid",
+      actionLabel: "Marcar como pagado",
     });
-    expect(nextStepFor(shift({ status: "cancelado", check_in_at: null }), AHORA).hint).toBe("");
+    expect(nextStepFor(shift({ status: "cancelado", check_in_at: null }), AHORA)).toEqual({ hint: "", action: null });
   });
 
   it("si ya dijo que cobró, o que no, el panel lo muestra debajo y acá no se repite", () => {
-    for (const dicho of [{ worker_reported_unpaid_at: en(-10) }, { worker_confirmed_paid_at: en(-10) }]) {
-      expect(nextStepFor(shift({ status: "cancelado", check_in_at: en(-90), ...dicho }), AHORA).hint).toBe(
-        "Se canceló con Ana ya en el local.",
-      );
+    const cancelado = { status: "cancelado" as const, check_in_at: en(-90) };
+    const noCobro = nextStepFor(shift({ ...cancelado, worker_reported_unpaid_at: en(-10) }), AHORA);
+    expect(noCobro.hint).toBe("Se canceló con Ana ya en el local.");
+    expect(noCobro.action).toBe("markPaid");
+    // Dijo que cobró: no queda nada por hacer.
+    expect(nextStepFor(shift({ ...cancelado, worker_confirmed_paid_at: en(-10) }), AHORA)).toEqual({
+      hint: "Se canceló con Ana ya en el local.",
+      action: null,
+    });
+  });
+
+  it("cancelado y con el pago ya registrado: lo dice y no ofrece marcarlo otra vez", () => {
+    for (const dicho of [{}, { worker_reported_unpaid_at: en(-10) }]) {
+      expect(nextStepFor(shift({ status: "cancelado", check_in_at: en(-90), paid_at: en(-5), ...dicho }), AHORA)).toEqual({
+        hint: "Se canceló con Ana ya en el local. Ya marcaste que le pagaste.",
+        action: null,
+      });
     }
   });
 });

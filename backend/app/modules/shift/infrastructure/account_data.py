@@ -17,7 +17,7 @@ En la baja:
 
 from typing import Any
 
-from sqlalchemy import delete, exists, func, or_, select, update
+from sqlalchemy import and_, delete, exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.application.infrastructure.models import ShiftApplicationModel
@@ -209,7 +209,12 @@ class ShiftAccountData(AccountDataSection, AccountDataEraser, AccountDeletionBlo
                 ShiftModel.paid_at.is_(None),
                 or_(
                     ShiftModel.status == ShiftStatus.FINALIZADO.value,
-                    ShiftModel.worker_reported_unpaid_at.is_not(None),
+                    # «No cobré» sin resolver: ni el comercio marcó el pago (la
+                    # condición de arriba) ni la persona dijo después que cobró.
+                    and_(
+                        ShiftModel.worker_reported_unpaid_at.is_not(None),
+                        ShiftModel.worker_confirmed_paid_at.is_(None),
+                    ),
                 ),
             ),
         )

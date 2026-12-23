@@ -205,6 +205,8 @@ async def test_al_elegirla_se_le_dice_hasta_que_hora_tiene(client, monkeypatch):
     en_argentina = limite.astimezone(timezone(timedelta(hours=-3)))
     [aviso] = await avisos(client, ana, "shift_assigned")
     assert aviso["message"].endswith(f"confirmá que vas, tenés hasta las {en_argentina:%H:%M}.")
+    # Abre ese turno: uno de otra semana no está a la vista en «Mis turnos».
+    assert aviso["link"] == f"/my-shifts?turno={turno}"
     [mail] = mails
     assert re.search(rf"antes de <strong>las {en_argentina:%H:%M} del \w+ \d\d/\d\d</strong>", mail)
     assert "Si no contestás a tiempo, el turno vuelve a buscar personal." in mail
