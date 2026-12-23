@@ -1491,6 +1491,46 @@ test.describe("la apertura, con el dedo", () => {
       await expect(page).toHaveURL(/\/register/);
     });
   }
+
+  test("quien toca durante la apertura ve armarse a «mozo» con el título, no un rato después", async ({ page }) => {
+    await sinSesion(page);
+    await page.goto("/");
+    await expect(page.locator(".pase-apertura")).toHaveAttribute("data-estado", "abriendo");
+    // Milisegundos, con el título a la vista: cuánto se mezcló y cuánto estuvo «mozo» quieto antes de volver a mezclarse.
+    const mozo = page.evaluate(
+      () =>
+        new Promise<{ mezclado: number; quietoAntes: number }>((resolver) => {
+          const titulo = document.querySelector("h1")!;
+          const letras = titulo.querySelector(".pase-mezcla")!;
+          let desde = 0;
+          let antes = 0;
+          let quieto = 0;
+          let mezclado = 0;
+          let quietoAntes = 0;
+          const mirar = (ahora: number) => {
+            if (Number(getComputedStyle(titulo).opacity) > 0.5) {
+              desde ||= ahora;
+              const paso = antes ? ahora - antes : 0;
+              antes = ahora;
+              if (letras.getAttribute("data-texto") === "mozo") quieto += paso;
+              else {
+                mezclado += paso;
+                quietoAntes = Math.max(quietoAntes, quieto);
+                quieto = 0;
+              }
+              if (ahora - desde > 1_500) return resolver({ mezclado, quietoAntes });
+            }
+            requestAnimationFrame(mirar);
+          };
+          requestAnimationFrame(mirar);
+        })
+    );
+    await page.touchscreen.tap(195, 500);
+    const { mezclado, quietoAntes } = await mozo;
+    expect(mezclado).toBeGreaterThan(200);
+    // No es cero: una letra al azar puede acertar y formar «mozo» por un cuadro.
+    expect(quietoAntes).toBeLessThan(200);
+  });
 });
 
 test.describe("sin JavaScript", () => {
