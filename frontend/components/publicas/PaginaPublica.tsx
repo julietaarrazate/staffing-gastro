@@ -76,10 +76,13 @@ export default function PaginaPublica({
               <div className="mt-3 divide-y divide-line rounded-[var(--radius-relieve)] bg-card ring-1 ring-line">
                 {pagina.preguntas.map((p) => (
                   <details key={p.pregunta} className="publica-pregunta group px-4">
-                    <summary className="flex min-h-[48px] cursor-pointer list-none items-center justify-between gap-3 py-3 text-body font-semibold text-ink">
-                      {p.pregunta}
-                      <span aria-hidden className="text-ink-soft transition group-open:rotate-45">
-                        +
+                    {/* La caja va adentro: hay versiones de Safari que no le respetan `flex` al `<summary>`. */}
+                    <summary className="block cursor-pointer list-none text-body font-semibold text-ink [&::-webkit-details-marker]:hidden">
+                      <span className="flex min-h-[48px] items-center justify-between gap-3 py-3">
+                        {p.pregunta}
+                        <span aria-hidden className="text-ink-soft transition group-open:rotate-45">
+                          +
+                        </span>
                       </span>
                     </summary>
                     <p className="pb-4 text-body leading-relaxed text-ink-soft">{p.respuesta}</p>

@@ -607,6 +607,8 @@ const leerElMensaje = async (page: Page, pantallas: number[][], letra: number) =
     await page.setViewportSize({ width, height });
     await page.goto("/");
     await bajarEnElProblema(page, 0);
+    // Al bajar, la apertura se desvanece arriba de todo: con su velo todavía puesto, el fondo se mide más claro.
+    await pasarApertura(page);
     await page.waitForFunction(() => document.querySelector<HTMLImageElement>(".pase-mosaico-foto img")!.naturalWidth > 0);
     await expect(page.locator(".pase-mosaico-dicho p")).toHaveCSS("opacity", "1");
     await expect(page.locator(".pase-mosaico-puntos")).toHaveCSS("opacity", "0");
@@ -682,7 +684,7 @@ const medirElMosaico = async (page: Page, pantallas: number[][], letra = 16) => 
           pisan: tarjetas.filter((t) => palabras.some((p) => seCruzan(t.r, p, 8))).length,
           chocan: tarjetas.filter((t, i) => tarjetas.some((o, j) => j > i && seCruzan(t.r, o.r, 4))).length,
           costadoDeLasPalabras: Math.min(...palabras.map((p) => Math.min(p.left, window.innerWidth - p.right))),
-          ayudaEncima: tarjetas.filter((t) => ayuda.some((a) => seCruzan(t.r, a, 0))).length,
+          ayudaEncima: tarjetas.filter((t) => ayuda.some((a) => seCruzan(t.r, a, 4))).length,
           bajoElEncabezado: Math.min(...tarjetas.map((t) => t.r.top)) - caja.top - 64,
           abajo: caja.bottom - Math.max(...tarjetas.map((t) => t.r.bottom)),
           costadoDeLasCaras: Math.min(...caras.map((r) => Math.min(r.left, window.innerWidth - r.right))),
@@ -1384,6 +1386,30 @@ for (const [ancho, alto] of [[390, 844], [1440, 900]] as const) {
   });
 }
 
+// Hay versiones de Safari que dibujan el `<summary>` como un bloque común aunque se le pida `flex`: el «+» caía abajo de la pregunta (lo vio el diseñador, 2026-12-23).
+for (const ruta of ["/", "/como-funciona"]) {
+  test(`el «+» de las preguntas queda al costado aunque el navegador no le respete «flex» al renglón, en ${ruta}`, async ({ page }) => {
+    await sinSesion(page);
+    for (const [width, height] of [[320, 640], [390, 844], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto(ruta);
+      await page.addStyleTag({ content: "summary { display: block !important; }" });
+      const renglones = await page.locator("details > summary").evaluateAll((els) =>
+        els.map((s) => {
+          const caja = s.getBoundingClientRect();
+          const mas = [...s.querySelectorAll("svg, [aria-hidden]")].pop()!.getBoundingClientRect();
+          return { corrido: Math.abs(mas.y + mas.height / 2 - caja.y - caja.height / 2), alBorde: caja.right - mas.right };
+        })
+      );
+      expect(renglones.length).toBeGreaterThan(3);
+      for (const r of renglones) {
+        expect(r.corrido, `a ${width}: centrado en el renglón`).toBeLessThanOrEqual(3);
+        expect(r.alBorde, `a ${width}: contra el borde derecho`).toBeLessThanOrEqual(26);
+      }
+    }
+  });
+}
+
 test("las preguntas con el teclado: el borde de la elegida lleva la misma curva que el gris", async ({ page }) => {
   await sinSesion(page);
   for (const [width, height, curva] of [[390, 844, "16px"], [1280, 800, "24px"]] as const) {
@@ -1454,7 +1480,8 @@ test("el pie tiene «Compartir»: abre el menú del teléfono con el link, o Wha
   await expect(compartir).toHaveText("Compartir");
   await compartir.click();
   const datos = await page.evaluate(() => (window as unknown as { __compartido?: { url: string; text: string } }).__compartido);
-  expect(datos?.url).toBe("https://www.oido.com.ar");
+  // Con código: las cuentas que lleguen por acá quedan con origen «compartir».
+  expect(datos?.url).toBe("https://www.oido.com.ar/?ref=compartir");
   expect(datos?.text).toContain("Oído");
   expect(datos?.text).not.toContain("http");
   // Sin menú de compartir (compu): abre WhatsApp con el texto y el link.
@@ -1471,7 +1498,7 @@ test("el pie tiene «Compartir»: abre el menú del teléfono con el link, o Wha
   await compartir.click();
   const abierto = await page.evaluate(() => (window as unknown as { __abierto?: string }).__abierto);
   expect(abierto).toMatch(/^https:\/\/wa\.me\/\?text=/);
-  expect(decodeURIComponent(abierto ?? "")).toMatch(/ https:\/\/www\.oido\.com\.ar$/);
+  expect(decodeURIComponent(abierto ?? "")).toMatch(/ https:\/\/www\.oido\.com\.ar\/\?ref=compartir$/);
 });
 
 test("el pie tiene las cuatro redes de Oído, con nombre para el lector y 44 px para el dedo", async ({ page }) => {

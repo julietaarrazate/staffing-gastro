@@ -19,6 +19,10 @@ const alCostado = "px-3 md:px-6";
  * queda para los lectores de pantalla. Una columna, sin líneas ni cuadrados:
  * el renglón se pinta de gris al pasar, al tocarlo y mientras está abierto.
  *
+ * El renglón va en una caja adentro del `<summary>`: hay versiones de Safari que
+ * no le respetan `display: flex` al `<summary>` y el «+» caía abajo de la pregunta
+ * (WebKit 167111; lo vio el diseñador, 2026-12-23).
+ *
  * Abajo, cómo escribirle a Oído: WhatsApp o mail (Julieta, 2026-12-13: «me
  * parece más serio»); las redes ya están en el pie.
  */
@@ -35,9 +39,11 @@ export default function Preguntas() {
             id={p.pregunta === PREGUNTA_INSTALAR ? "instalar" : undefined}
             className="pase-pregunta group rounded-2xl transition-colors duration-250 open:bg-black/[0.055] hover:bg-black/[0.055] active:bg-black/[0.055] md:rounded-3xl"
           >
-            <summary className={`flex cursor-pointer list-none items-center gap-4 rounded-2xl py-5.5 text-left md:rounded-3xl [&::-webkit-details-marker]:hidden ${alCostado}`}>
-              <span className="pase-pregunta-texto flex-1 text-black">{p.pregunta}</span>
-              <Mas className="size-4.5 shrink-0 text-black transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-open:rotate-45 motion-reduce:transition-none" />
+            <summary className="block cursor-pointer list-none rounded-2xl text-left md:rounded-3xl [&::-webkit-details-marker]:hidden">
+              <span className={`flex items-center gap-4 py-5.5 ${alCostado}`}>
+                <span className="pase-pregunta-texto flex-1 text-black">{p.pregunta}</span>
+                <Mas className="size-4.5 shrink-0 text-black transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-open:rotate-45 motion-reduce:transition-none" />
+              </span>
             </summary>
             <div className={alCostado}>
               {p.pregunta === PREGUNTA_INSTALAR ? (

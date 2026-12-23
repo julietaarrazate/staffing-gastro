@@ -740,7 +740,7 @@ pasaron y no hay que reintroducir: [`BUGS.md`](./BUGS.md).
   Blueprint y una sincronización puede devolverlo al plan gratis, como el
   archivo advierte para CORS). Del lado del código, el
   origen de cada alta ya se guarda y se ve en Administración → Métricas,
-  «Altas por origen» (enlaces con `?ref=`, `utm_source` y `utm_campaign`;
+  «Altas por origen» (enlaces con `?ref=`, `utm_source` y `utm_campaign` o, sin código, la red;
   [historial](./historial/2026-11-18-origen-de-cada-alta.md)), y la serie
   semanal M7 (Métricas → «Semana por semana», con CSV y las altas de cada
   semana por origen y rol;

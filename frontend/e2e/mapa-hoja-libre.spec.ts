@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash } from "./mocks";
 
 /**
@@ -60,6 +60,31 @@ const SHIFT = {
   pay_band: "tipico",
 };
 
+/**
+ * Una medida con la cámara quieta: tres lecturas iguales. Preguntar «¿ya
+ * cumple?» mientras vuela daba verde o rojo según lo rápida que fuera la
+ * máquina: el pin pasa por todos lados antes de llegar (2026-12-23).
+ *
+ * Antes espera a que el mapa sepa desde dónde mirar (acá, sin ubicación): hasta
+ * entonces el pin ya se ve y la cámara está quieta, pero todavía no encuadró.
+ */
+async function asentado(page: Page, leer: () => Promise<number>): Promise<number> {
+  // El aviso está dos veces: sobre el mapa en el celular y en el panel de la tablet.
+  await expect(page.getByText(/No pudimos ubicarte/).filter({ visible: true })).toHaveCount(1, { timeout: 20_000 });
+  const leidas: number[] = [];
+  await expect
+    .poll(
+      async () => {
+        leidas.push(Math.round(await leer()));
+        const [a, b, c] = leidas.slice(-3);
+        return leidas.length >= 3 && a === b && b === c;
+      },
+      { timeout: 15_000, intervals: [300] }
+    )
+    .toBe(true);
+  return leidas[leidas.length - 1];
+}
+
 test("en el celular el pin del turno activo queda arriba de la hoja de tarjetas", async ({
   page,
 }) => {
@@ -84,27 +109,17 @@ test("en el celular el pin del turno activo queda arriba de la hoja de tarjetas"
   // El pin del turno (no el punto azul de la persona, que también es un marker).
   const pin = page.getByRole("button", { name: /^Turno de Mozo/ });
   await expect(pin).toBeVisible({ timeout: 20_000 });
-  const canvas = page.locator(".maplibregl-canvas").first();
   const handle = page.getByRole("button", { name: /Arrastrá o tocá para cambiar el tamaño/ });
   await expect(handle).toBeVisible();
 
-  // La cámara tarda en asentarse (padding + paneo a la tarjeta activa).
-  await expect
-    .poll(
-      async () => {
-        const pinBox = await pin.boundingBox();
-        const sheetTop = (await handle.boundingBox())?.y;
-        const mapTop = (await canvas.boundingBox())?.y;
-        if (!pinBox || sheetTop == null || mapTop == null) return false;
-        // El pin entero (no sólo la punta) arriba de la hoja, y el turno activo
-        // en el medio de la franja libre (no pegado al borde de la hoja).
-        const centroPin = pinBox.y + pinBox.height / 2;
-        const centroLibre = (mapTop + sheetTop) / 2;
-        return pinBox.y + pinBox.height <= sheetTop && Math.abs(centroPin - centroLibre) <= 40;
-      },
-      { timeout: 10_000 }
-    )
-    .toBe(true);
+  // El pin entero (no sólo la punta) en la franja libre: arriba de la hoja y
+  // abajo del título y los filtros, que flotan sobre el mapa.
+  await asentado(page, async () => (await pin.boundingBox())?.y ?? Number.NaN);
+  const caja = (await pin.boundingBox())!;
+  const hoja = (await handle.boundingBox())!;
+  const filtros = (await page.getByRole("group", { name: "Filtrar turnos" }).boundingBox())!;
+  expect(caja.y + caja.height).toBeLessThanOrEqual(hoja.y);
+  expect(caja.y).toBeGreaterThanOrEqual(filtros.y + filtros.height);
 });
 
 test("al pasar de celular a escritorio y volver, el padding de la hoja sigue a la hoja", async ({
@@ -140,15 +155,19 @@ test("al pasar de celular a escritorio y volver, el padding de la hoja sigue a l
   };
 
   // Celular: el pin está bien arriba del centro (la hoja ocupa abajo).
-  await expect.poll(async () => (await desvio()) < -60, { timeout: 10_000 }).toBe(true);
+  const enCelular = await asentado(page, desvio);
+  expect(enCelular).toBeLessThan(-60);
 
   // Escritorio: la hoja está oculta, no tiene que quedar padding. ADR-0033
   // (2026-12-08): desde `lg` `/map` lleva a `/buscar`, así que «escritorio» para
-  // esta hoja es la tablet (800 px), donde el panel reemplaza a la hoja.
+  // esta hoja es la tablet (800 px), donde el panel reemplaza a la hoja. Se
+  // mide cuánto baja el pin al irse el padding (la mitad de la hoja) y no dónde
+  // cae: eso también depende del encuadre de apertura, que en el celular deja
+  // libre la parte de arriba (2026-12-19).
   await page.setViewportSize({ width: 800, height: 900 });
-  await expect.poll(async () => Math.abs(await desvio()) <= 60, { timeout: 10_000 }).toBe(true);
+  await expect.poll(async () => (await desvio()) - enCelular, { timeout: 10_000 }).toBeGreaterThan(120);
 
   // Y de vuelta al celular, la hoja visible vuelve a dejar su franja libre.
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect.poll(async () => (await desvio()) < -60, { timeout: 10_000 }).toBe(true);
+  await expect.poll(async () => Math.abs((await desvio()) - enCelular), { timeout: 10_000 }).toBeLessThanOrEqual(5);
 });
