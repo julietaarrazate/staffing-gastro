@@ -254,11 +254,11 @@ describe("lo que cambia por la hora (ADR-0053)", () => {
 
   it("asignado: hasta cuándo puede confirmar; sin plazo o vencido, la línea de siempre", () => {
     expect(nextStepFor(shift({ status: "asignado", confirm_by: en(60) }), AHORA)).toEqual({
-      hint: "Asignado a Ana. Tiene hasta las 13:00 para confirmar.",
+      hint: "Asignado a Ana. Tiene hasta hoy a las 13:00 para confirmar.",
       action: null,
     });
     expect(nextStepFor(shift({ status: "asignado", confirm_by: en(60), worker_name: null }), AHORA).hint).toBe(
-      "Tiene hasta las 13:00 para confirmar.",
+      "Tiene hasta hoy a las 13:00 para confirmar.",
     );
     for (const confirm_by of [null, undefined, en(0)]) {
       expect(nextStepFor(shift({ status: "asignado", confirm_by }), AHORA).hint).toBe(

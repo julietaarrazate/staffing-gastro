@@ -117,7 +117,7 @@ for (const tam of TAMANOS) {
 
       await elegir.click();
       await confirmarEleccion(page, "Ana");
-      await expect(page.getByTestId("oido-elegido")).toContainText("Ya le avisamos: tiene hasta las 13:00 para confirmar.");
+      await expect(page.getByTestId("oido-elegido")).toContainText("Ya le avisamos: tiene hasta hoy a las 13:00 para confirmar.");
       expect(pedidos).toEqual([{ worker_profile_id: "worker-profile-1" }]);
       await captura(page, "elegir-oido", tam);
     });
@@ -229,11 +229,11 @@ for (const tam of TAMANOS) {
       await page.goto("/shifts/shift-1/candidates");
       const espera = page.getByTestId("esperando-a-quien-elegiste");
       await expect(espera).toContainText("Esperando que Ana confirme");
-      await expect(espera).toContainText("Tiene hasta las 13:00. Si no contesta, el turno vuelve a buscar personal y te avisamos.");
+      await expect(espera).toContainText("Tiene hasta hoy a las 13:00. Si no contesta, el turno vuelve a buscar personal y te avisamos.");
       await expect(page.getByRole("button", { name: /^Elegir a (?!otra persona)/ })).toHaveCount(0);
       await sinScrollLateral(page);
       await captura(page, "esperando", tam);
-      // El reloj corre: pasada la hora, deja de decir «hasta las 13:00».
+      // El reloj corre: pasada la hora, deja de decir «hasta hoy a las 13:00».
       await page.clock.setFixedTime(new Date(a(0, "13:05")));
       await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
       await expect(espera).not.toContainText("13:00");
@@ -303,7 +303,7 @@ for (const tam of TAMANOS) {
         return r.fulfill(json(detalle({ status: "buscando_personal", worker_profile_id: null })));
       });
       await page.goto("/shifts");
-      await expect(page.getByText("Asignado a Ana. Tiene hasta las 13:00 para confirmar.").locator("visible=true").first()).toBeVisible();
+      await expect(page.getByText("Asignado a Ana. Tiene hasta hoy a las 13:00 para confirmar.").locator("visible=true").first()).toBeVisible();
       await sinScrollLateral(page);
       await captura(page, "panel-asignado", tam);
       await page.getByRole("button", { name: "Elegir a otra persona" }).click();
@@ -416,7 +416,7 @@ for (const tam of TAMANOS) {
       });
       await page.goto("/my-shifts");
       const plazo = page.getByTestId("plazo-para-confirmar");
-      await expect(plazo).toHaveText("Tenés hasta las 13:00 para confirmar. Si no, el turno vuelve a buscar personal.");
+      await expect(plazo).toHaveText("Tenés hasta hoy a las 13:00 para confirmar. Si no, el turno vuelve a buscar personal.");
       await sinScrollLateral(page);
       await captura(page, "mis-turnos-plazo", tam);
       const confirmar = page.getByRole("button", { name: "Confirmar", exact: true });
@@ -528,7 +528,7 @@ for (const tam of TAMANOS) {
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Te eligieron");
       const turno = page.getByTestId("inicio-turno");
       await expect(turno).toContainText("Mozo/a en Bar Lavalle, el sábado 21/11 a las 20:00");
-      await expect(turno).toContainText("Tenés hasta las 16:00 para confirmar.");
+      await expect(turno).toContainText("Tenés hasta hoy a las 16:00 para confirmar.");
       await expect(page.getByTestId("inicio-ver-turno")).toHaveAttribute("href", "/my-shifts?turno=shift-1");
       await sinScrollLateral(page);
       await captura(page, "inicio-te-eligieron", tam);

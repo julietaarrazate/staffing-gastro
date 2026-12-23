@@ -111,8 +111,9 @@ def format_desde_art(momento: datetime, now: datetime | None = None) -> str:
 
 def format_hasta_art(momento: datetime) -> str:
     """Hasta cuándo hay tiempo para algo, con día y fecha: "las 15:30 del
-    sábado 27/09", en hora argentina. Sin «hoy»: va en mails, que se leen
-    cuando se leen."""
+    sábado 27/09", en hora argentina. Sin «hoy»: va en mails y en avisos que
+    quedan guardados, que se leen cuando se leen. Y siempre con el día: al lado
+    de la fecha del turno, una hora sola parece ser de ese día."""
     hasta = to_art(momento)
     return f"las {hasta:%H:%M} del {_DIAS[hasta.weekday()]} {hasta:%d/%m}"
 

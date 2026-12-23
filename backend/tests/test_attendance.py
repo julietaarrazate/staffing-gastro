@@ -47,6 +47,16 @@ def _shift_payload(**overrides) -> dict:
     return payload
 
 
+def _en_curso() -> dict:
+    """Empezó hace una hora y le faltan cuatro: la salida todavía pide la
+    ubicación. Desde que termina, ya no (ADR-0053, `test_salida_sin_marcar.py`)."""
+    now = datetime.now(timezone.utc)
+    return {
+        "start_at": (now - timedelta(hours=1)).isoformat(),
+        "end_at": (now + timedelta(hours=4)).isoformat(),
+    }
+
+
 async def _confirmed_shift(
     client: AsyncClient,
     emp_email: str,
@@ -75,7 +85,7 @@ async def _confirmed_shift(
 
 async def test_full_attendance_flow(client: AsyncClient):
     shift_id, employer_headers, worker_headers = await _confirmed_shift(
-        client, "att_emp1@staffya.com", "att_w1@staffya.com"
+        client, "att_emp1@staffya.com", "att_w1@staffya.com", **_en_curso()
     )
 
     departed = await client.post(f"/api/v1/shifts/{shift_id}/depart", headers=worker_headers)
@@ -766,7 +776,7 @@ async def test_check_in_exactly_at_the_venue(client: AsyncClient):
 
 async def test_check_out_far_from_venue_is_rejected(client: AsyncClient):
     shift_id, _e, worker = await _confirmed_shift(
-        client, "geo_e5@staffya.com", "geo_w5@staffya.com", **LOCAL
+        client, "geo_e5@staffya.com", "geo_w5@staffya.com", **LOCAL, **_en_curso()
     )
     assert (await _check(client, shift_id, worker, "check-in", 0.00045)).status_code == 200
     far = await _check(client, shift_id, worker, "check-out", 0.009)

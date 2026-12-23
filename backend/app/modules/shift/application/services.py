@@ -1821,13 +1821,13 @@ class ShiftService(
         company = await self._companies.get_by_id(updated.company_id)
         local = (company.name if company is not None else None) or "Un local"
         assert updated.confirm_by is not None  # lo pone `Shift.assign`
-        hasta = _hora(updated.confirm_by)
+        hasta = format_hasta_art(updated.confirm_by)
         await self._notify_worker(
             worker_profile_id,
             NotificationType.SHIFT_ASSIGNED,
             f"Te eligieron para {updated.title or updated.position.label}",
             f"{local} te eligió para {format_dia_y_hora_art(updated.start_at)}. "
-            f"Falta que digas «¡oído!»: confirmá que vas, tenés hasta las {hasta}.",
+            f"Falta que digas «¡oído!»: confirmá que vas, tenés hasta {hasta}.",
             # Directo a ese turno: uno de la semana que viene no está a la vista
             # al entrar a «Mis turnos», y el plazo corre.
             link=f"/my-shifts?turno={updated.id}",

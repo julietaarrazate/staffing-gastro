@@ -67,14 +67,10 @@ export function faltaPagarLoTrabajado(
   return Boolean(shift.end_at) && now < new Date(shift.end_at as string).getTime() + PAGO_POR_HABLAR_MS;
 }
 
-/** Una hora límite, para completar «hasta …»: «las 15:30», «mañana a las
- *  00:15» o «el viernes 26/12 a las 10:00». */
-export function hastaCuando(iso: string, now: Date = new Date()): string {
-  return formatShiftStartPhrase(iso, now).replace(/^hoy a /, "");
-}
-
 /**
- * Hasta cuándo puede confirmar la persona elegida, para completar «hasta …».
+ * Hasta cuándo puede confirmar la persona elegida, para completar «hasta …»:
+ * «hoy a las 15:30», «mañana a las 00:15». Siempre con el día: al lado de «el
+ * sábado a las 20:00», una hora sola parece ser del sábado.
  * `null` si el turno no la está esperando, si no tiene plazo (la eligieron
  * antes de que existiera) o si ya se cumplió: el turno está por volver a buscar
  * personal y decir una hora pasada confundiría.
@@ -86,7 +82,7 @@ export function limiteParaConfirmar(
   if (shift.status !== "asignado" || !shift.confirm_by) return null;
   const limite = new Date(shift.confirm_by).getTime();
   if (!Number.isFinite(limite) || limite <= now.getTime()) return null;
-  return hastaCuando(shift.confirm_by, now);
+  return formatShiftStartPhrase(shift.confirm_by, now);
 }
 
 /** Cuánto va a tener para confirmar quien se elija ahora: «15 minutos», «1

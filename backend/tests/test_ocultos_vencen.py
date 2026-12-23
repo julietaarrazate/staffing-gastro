@@ -174,6 +174,8 @@ async def test_comercio_suspendido_el_turno_oculto_vence_marcado_y_sin_ningun_av
     assert (await _assign(client, asignado, comercio, ana_perfil)).status_code == 200
     for shift_id in (abierto, asignado):
         await _ya_empezo(session_factory, shift_id)
+    # El plazo para confirmar (ADR-0053) se cumple antes de la hora de inicio.
+    await _set(session_factory, asignado, confirm_by=datetime.now(UTC) - VENCIDO)
     assert (await _suspend(client, admin, "ov1_bar@test.com")).status_code == 200
     antes_comercio = await _avisos(session_factory, comercio_id)
     antes_ana = await _avisos(session_factory, ana_id)
@@ -193,6 +195,39 @@ async def test_comercio_suspendido_el_turno_oculto_vence_marcado_y_sin_ningun_av
     assert await _avisos(session_factory, ana_id) == antes_ana
     assert push.sent == []
     assert _MailEspia.enviados == []
+
+
+async def test_comercio_suspendido_no_confirmo_a_tiempo_y_sin_horario_vence_marcado(
+    client, session_factory, monkeypatch
+):
+    """El plazo para confirmar (ADR-0053) se cumple con el turno empezado y sin
+    horario para reofrecerlo: vence en ese mismo paso, con la misma marca y sin
+    avisarle a la cuenta suspendida."""
+    admin = await make_admin(client, session_factory, "ov9_admin@test.com")
+    comercio = await _employer(client, "ov9_bar@test.com")
+    comercio_id = await _con_push(client, session_factory, comercio, "bar-sin-horario")
+    _ana, ana_perfil = await _worker(client, "ov9_ana@test.com", "Ana Elegida")
+    shift_id = await _published_shift(client, comercio, title="Elegida a último momento")
+    assert (await _assign(client, shift_id, comercio, ana_perfil)).status_code == 200
+    ahora = datetime.now(UTC)
+    await _set(
+        session_factory,
+        shift_id,
+        start_at=ahora - timedelta(hours=1),
+        end_at=ahora + timedelta(hours=1),
+        confirm_by=ahora - timedelta(minutes=1),
+    )
+    assert (await _suspend(client, admin, "ov9_bar@test.com")).status_code == 200
+    antes = await _avisos(session_factory, comercio_id)
+
+    _canales_espiados(monkeypatch, session_factory)
+    await scheduler.run_confirmation_check()
+    await drain_pending_pushes()
+
+    turno = await _turno_en_base(session_factory, shift_id)
+    assert turno.status == "no_cubierto"
+    assert turno.not_covered_while_suspended is True
+    assert await _avisos(session_factory, comercio_id) == antes
 
 
 async def test_comercio_activo_el_turno_vence_como_siempre_con_su_aviso(

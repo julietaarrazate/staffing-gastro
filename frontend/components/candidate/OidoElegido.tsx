@@ -52,7 +52,7 @@ export default function OidoElegido({
   /** Carril urgente: la persona ya se había ofrecido y el turno quedó
    *  confirmado en el momento (no falta que confirme). */
   confirmado?: boolean;
-  /** Hasta cuándo puede confirmar («las 15:30», ADR-0053), si se sabe. */
+  /** Hasta cuándo puede confirmar («hoy a las 15:30», ADR-0053), si se sabe. */
   hasta?: string | null;
   chatHref: string;
   panelHref: string;

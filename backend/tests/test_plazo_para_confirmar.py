@@ -204,7 +204,11 @@ async def test_al_elegirla_se_le_dice_hasta_que_hora_tiene(client, monkeypatch):
     assert abs(limite - datetime.now(timezone.utc) - timedelta(hours=4)) < MINUTO
     en_argentina = limite.astimezone(timezone(timedelta(hours=-3)))
     [aviso] = await avisos(client, ana, "shift_assigned")
-    assert aviso["message"].endswith(f"confirmá que vas, tenés hasta las {en_argentina:%H:%M}.")
+    # Con el día: al lado de «el sábado a las 17:00», una hora sola parece del sábado.
+    assert re.search(
+        rf"confirmá que vas, tenés hasta las {en_argentina:%H:%M} del \w+ {en_argentina:%d/%m}\.$",
+        aviso["message"],
+    )
     # Abre ese turno: uno de otra semana no está a la vista en «Mis turnos».
     assert aviso["link"] == f"/my-shifts?turno={turno}"
     [mail] = mails
@@ -234,7 +238,7 @@ async def test_a_mitad_de_camino_se_le_recuerda_una_sola_vez(client, session_fac
     await reloj.run_confirmation_check()
 
     [aviso] = await avisos(client, ana, "confirm_reminder")
-    assert re.fullmatch(r"¿Vas\? Tenés hasta las \d\d:\d\d", aviso["title"])
+    assert re.fullmatch(r"¿Vas\? Tenés hasta las \d\d:\d\d del \w+ \d\d/\d\d", aviso["title"])
     assert "Bar Palermo te eligió" in aviso["message"]
     assert aviso["link"] == f"/my-shifts?turno={turno}"
     # Sigue siendo suyo, y el reloj se despierta cuando venza.

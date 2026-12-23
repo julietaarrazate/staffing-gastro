@@ -117,7 +117,7 @@ describe("decidirInicio", () => {
         tipo: "te-eligieron",
         turno: { shiftId: "elegida", puesto: "Bartender", local: "Bar Mirasol" },
         cuando: "hoy a las 22:00",
-        hasta: "las 19:00",
+        hasta: "hoy a las 19:00",
       });
     });
 
@@ -137,7 +137,7 @@ describe("decidirInicio", () => {
 
     it("con dos por confirmar, el que vence antes", () => {
       const antes = elegida({ id: "antes", confirm_by: ar("2026-11-19", "18:15") });
-      expect(decidir([aceptada(elegida()), aceptada(antes)])).toMatchObject({ turno: { shiftId: "antes" }, hasta: "las 18:15" });
+      expect(decidir([aceptada(elegida()), aceptada(antes)])).toMatchObject({ turno: { shiftId: "antes" }, hasta: "hoy a las 18:15" });
     });
 
     it("sin plazo (elegida antes de que existiera) o vencido, sigue como siempre", () => {

@@ -13,7 +13,7 @@ import logging
 from datetime import datetime, timezone
 from uuid import UUID
 
-from app.core.tz import format_dia_y_hora_art, format_duracion, to_art
+from app.core.tz import format_dia_y_hora_art, format_duracion, format_hasta_art
 from app.modules.application.domain.value_objects import MotivoDesasignacion
 from app.modules.notification.domain.value_objects import NotificationType
 from app.modules.shift.application.scheduler_signal import notify_scheduler
@@ -56,7 +56,7 @@ class PlazosMixin:
         await self._notify_worker(
             updated.worker_profile_id,
             NotificationType.CONFIRM_REMINDER,
-            f"¿Vas? Tenés hasta las {to_art(updated.confirm_by):%H:%M}",
+            f"¿Vas? Tenés hasta {format_hasta_art(updated.confirm_by)}",
             f"{local} te eligió para {format_dia_y_hora_art(updated.start_at)} y falta que "
             "confirmes. Si no contestás a tiempo, el turno vuelve a buscar personal.",
             link=f"/my-shifts?turno={updated.id}",
@@ -74,7 +74,8 @@ class PlazosMixin:
         momento, con el link para elegir a otra persona."""
         shift = await self.get_shift(shift_id)
         worker_profile_id = shift.worker_profile_id
-        outcome = shift.expire_assignment()
+        suspendida = not await self.company_account_active(shift.company_id)
+        outcome = shift.expire_assignment(company_suspended=suspendida)
         updated = await self._shifts.update(shift)
         logger.info(
             "shift.assignment_expired",

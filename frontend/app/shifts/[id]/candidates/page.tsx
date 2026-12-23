@@ -9,7 +9,7 @@ import { useRequireAuth } from "@/lib/use-require-auth";
 import { isCancellable } from "@/lib/cancelar-turno";
 import { useIdempotencyKeys } from "@/lib/idempotency";
 import { useTapGuard } from "@/lib/use-tap-guard";
-import { hastaCuando, limiteParaConfirmar } from "@/lib/plazos-turno";
+import { limiteParaConfirmar } from "@/lib/plazos-turno";
 import { firstNameOf } from "@/lib/shift-next-step";
 import { Applicant, CandidateMatch, SKILL_LABELS, STATUS_LABELS, Shift } from "@/lib/types";
 import { formatShiftStartPhrase, formatShiftWhen } from "@/lib/datetime";
@@ -324,7 +324,7 @@ function ShiftCandidatesContent() {
       setElegido({
         ...persona,
         confirmado: asignado?.status === "confirmado",
-        hasta: asignado?.confirm_by ? hastaCuando(asignado.confirm_by) : null,
+        hasta: asignado ? limiteParaConfirmar(asignado) : null,
       });
     } catch (err) {
       toast(getErrorMessage(err, "No se pudo asignar"), "error");

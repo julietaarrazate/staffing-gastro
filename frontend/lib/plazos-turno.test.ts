@@ -5,7 +5,6 @@ import {
   estaEnElLocal,
   faltaLaSalida,
   faltaPagarLoTrabajado,
-  hastaCuando,
   limiteParaConfirmar,
   plazoParaConfirmar,
   salidaSolaPhrase,
@@ -86,17 +85,12 @@ describe("faltaPagarLoTrabajado", () => {
   });
 });
 
-describe("hastaCuando", () => {
-  it("hoy dice sólo la hora; otro día, cuál", () => {
-    expect(hastaCuando("2026-11-20T18:30:00Z", AHORA)).toBe("las 15:30");
-    expect(hastaCuando("2026-11-21T03:15:00Z", AHORA)).toBe("mañana a las 00:15");
-    expect(hastaCuando("2026-11-23T13:00:00Z", AHORA)).toBe("el lunes 23/11 a las 10:00");
-  });
-});
-
 describe("limiteParaConfirmar", () => {
-  it("dice hasta cuándo mientras el turno espera la respuesta", () => {
-    expect(limiteParaConfirmar({ status: "asignado", confirm_by: en(60) }, AHORA)).toBe("las 13:00");
+  it("dice hasta cuándo, siempre con el día, mientras el turno espera la respuesta", () => {
+    const limite = (confirm_by: string) => limiteParaConfirmar({ status: "asignado", confirm_by }, AHORA);
+    expect(limite(en(60))).toBe("hoy a las 13:00");
+    expect(limite("2026-11-21T03:15:00Z")).toBe("mañana a las 00:15");
+    expect(limite("2026-11-23T13:00:00Z")).toBe("el lunes 23/11 a las 10:00");
   });
 
   it("sin plazo (elegida antes de que existiera), vencido o con otro estado: nada", () => {

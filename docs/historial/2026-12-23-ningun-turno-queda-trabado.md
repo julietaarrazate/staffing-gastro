@@ -16,7 +16,7 @@ informe). La decisión completa está en
 
 | Quién | Qué cambia |
 |---|---|
-| Quien trabaja | «Tenés hasta las 15:30 para confirmar», y un recordatorio a mitad del plazo. Terminado el horario, marca la salida desde cualquier lado. Si le cancelaron con el turno empezado, dice si cobró lo que trabajó y el chat sigue abierto |
+| Quien trabaja | «Tenés hasta hoy a las 15:30 para confirmar», y un recordatorio a mitad del plazo. Terminado el horario, marca la salida desde cualquier lado. Si le cancelaron con el turno empezado, dice si cobró lo que trabajó y el chat sigue abierto |
 | El comercio | «¿Elegís a Ana?» antes de asignar. «Elegir a otra persona» mientras no confirme. «Ya se fue» cuando terminó el horario y nadie marcó la salida. «Marcar como pagado» también en uno que canceló con la persona en el local |
 | Los dos | Avisos cuando se pasó el plazo, cuando falta la salida y cuando la marcó otro. Ninguno de esos olvidos afecta la reputación |
 | Nadie hace nada | El plazo se vence solo (15 minutos, 1 hora o 4 horas) y la salida la marca Oído a las 12 horas. Después sigue el cierre de siempre |
@@ -51,6 +51,10 @@ informe). La decisión completa está en
   actual hasta que se resuelva.
 - Desde Recomendados, a quien se había ofrecido para ya se le prometía un plazo que no
   corría: el servidor la deja confirmada en el momento.
+- «Te eligió para el sábado a las 17:00, tenés hasta las 17:34» se podía entender como el
+  sábado. La hora límite va siempre con el día.
+- Mientras se espera a la persona elegida, quien tenía otro turno a esa hora figuraba
+  «Disponible». Ahora se ve su marca.
 
 ## Queda abierto
 

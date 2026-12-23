@@ -640,18 +640,26 @@ class Shift:
             )
         return self._reopen(now)
 
-    def expire_assignment(self, now: datetime | None = None) -> Reapertura:
+    def expire_assignment(
+        self, now: datetime | None = None, *, company_suspended: bool = False
+    ) -> Reapertura:
         """ASIGNADO → BUSCANDO_PERSONAL: a la persona elegida se le cumplió el
         plazo sin confirmar (ADR-0053). Hasta el 2026-12-23 el turno la
         esperaba hasta después de la hora de inicio y el comercio no podía
         elegir a otra. No es una falta: no toca la reputación de nadie. Si ya
-        había empezado, ver `_reopen`."""
+        había empezado, ver `_reopen`.
+
+        `company_suspended`: igual que en `mark_not_covered`, por si ya no le
+        quedaba horario y vence en este mismo paso (ADR-0024)."""
         if self.status != ShiftStatus.ASIGNADO:
             raise InvalidShiftTransitionError(no_se_puede("elegir_a_otra", self.status))
         now = now or datetime.now(timezone.utc)
         if self.confirm_by is None or _naive(now) < _naive(self.confirm_by):
             raise InvalidShiftTransitionError(TODAVIA_EN_PLAZO)
-        return self._reopen(now)
+        outcome = self._reopen(now)
+        if outcome is Reapertura.SIN_CUBRIR:
+            self.not_covered_while_suspended = company_suspended
+        return outcome
 
     def unassign(self, now: datetime | None = None) -> Reapertura:
         """ASIGNADO → BUSCANDO_PERSONAL: el comercio no espera más a quien

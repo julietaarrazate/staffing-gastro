@@ -215,7 +215,8 @@ describe("ShiftActions", () => {
     const { rerender } = render(<ShiftActions shift={shift("cancelado", 60)} {...base} />);
     expect(screen.queryByRole("link", { name: "Abrir chat con el trabajador" })).toBeNull();
     const check_in_at = new Date(Date.now() - 50 * MIN).toISOString();
-    rerender(<ShiftActions shift={{ ...shift("cancelado", 60), check_in_at }} {...base} />);
+    const end_at = new Date(Date.now() + 240 * MIN).toISOString();
+    rerender(<ShiftActions shift={{ ...shift("cancelado", 60), check_in_at, end_at }} {...base} />);
     expect(screen.getByRole("link", { name: "Abrir chat con el trabajador" })).toHaveAttribute("href", "/chats/turno-1");
     expect(screen.getByText(/Coordiná por el chat el pago de lo que trabajó\./)).toBeInTheDocument();
   });

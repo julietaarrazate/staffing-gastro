@@ -95,7 +95,8 @@ async def test_assign_notifies_worker(client: AsyncClient):
     assert body[0]["message"].startswith("Bar Palermo te eligió para el domingo 28/06 a las ")
     # Con la hora límite (ADR-0053).
     assert re.search(
-        r"\. Falta que digas «¡oído!»: confirmá que vas, tenés hasta las \d{2}:\d{2}\.$",
+        r"\. Falta que digas «¡oído!»: confirmá que vas, tenés hasta "
+        r"las \d{2}:\d{2} del \w+ \d{2}/\d{2}\.$",
         body[0]["message"],
     )
 
