@@ -55,46 +55,40 @@ export const PEDIDO = PEDIDOS[PUESTOS[0]].dicho;
 
 /**
  * Los turnos publicados que pasan en las tarjetas de quien trabaja; `metros`, lo que hay que caminar hasta ahí. `ve` es
- * lo que muestra la tarjeta: una foto de `public/landing/pase/turnos/` (manos y lugares, recortes de las del inicio), el pago en grande
- * sobre blanco o negro, o el mapa. Con foto va un puesto de un solo renglón: con dos, el de arriba no se lee.
+ * lo que muestra la tarjeta: una foto de `public/landing/pase/turnos/` (manos y lugares, recortes de las del inicio) o el
+ * pago en grande sobre blanco o negro. Con foto va un puesto de un solo renglón: con dos, el de arriba no se lee.
  */
 export const TURNOS = [
   { puesto: "Bartender", local: "Bar La Vasca", cuando: "Hoy, de 21 a 2 h", pago: "$70.000", metros: 400, ve: "coctelera" },
-  { puesto: "Mozo/a", local: "Bodegón El Remanso", cuando: "Viernes, de 20 a 1 h", pago: "$62.000", metros: 300, ve: "vasos" },
-  { puesto: "Bachero/a", local: "Cantina Don Ernesto", cuando: "Sábado, de 19 a 24 h", pago: "$65.000", metros: 500, ve: "bacha" },
-  { puesto: "Barista", local: "Bar La Vasca", cuando: "Domingo, de 9 a 15 h", pago: "$48.000", metros: 400, ve: "capuchino" },
-  { puesto: "Cocinero/a", local: "Bodegón El Remanso", cuando: "Sábado, de 18 a 1 h", pago: "$85.000", metros: 300, ve: "corte" },
   { puesto: "Cajero/a", local: "Bar La Vasca", cuando: "Jueves, de 19 a 24 h", pago: "$52.000", metros: 400, ve: "blanco" },
-  { puesto: "Runner", local: "Cantina Don Ernesto", cuando: "Viernes, de 20 a 1 h", pago: "$55.000", metros: 500, ve: "tres-platos" },
-  { puesto: "Parrillero/a", local: "Cantina Don Ernesto", cuando: "Domingo, de 11 a 17 h", pago: "$80.000", metros: 500, ve: "parrilla" },
-  { puesto: "Recepcionista", local: "Bodegón El Remanso", cuando: "Hoy, de 20 a 1 h", pago: "$56.000", metros: 300, ve: "mapa" },
-  { puesto: "Mozo/a", local: "Bar La Vasca", cuando: "Sábado, de 20 a 2 h", pago: "$68.000", metros: 400, ve: "mozo-platos" },
+  { puesto: "Barista", local: "Bar La Vasca", cuando: "Domingo, de 9 a 15 h", pago: "$48.000", metros: 400, ve: "capuchino" },
   { puesto: "Ayudante de barra", local: "Bar La Vasca", cuando: "Sábado, de 22 a 4 h", pago: "$60.000", metros: 400, ve: "negro" },
+  { puesto: "Cocinero/a", local: "Bodegón El Remanso", cuando: "Sábado, de 18 a 1 h", pago: "$85.000", metros: 300, ve: "corte" },
+  { puesto: "Mozo/a", local: "Bodegón El Remanso", cuando: "Viernes, de 20 a 1 h", pago: "$62.000", metros: 300, ve: "vasos" },
   { puesto: "Pizzero/a", local: "Cantina Don Ernesto", cuando: "Jueves, de 19 a 24 h", pago: "$72.000", metros: 500, ve: "pizza" },
-  { puesto: "Ayudante de cocina", local: "Bodegón El Remanso", cuando: "Martes, de 18 a 24 h", pago: "$58.000", metros: 300, ve: "blanco" },
-  { puesto: "Bartender", local: "Bodegón El Remanso", cuando: "Sábado, de 21 a 3 h", pago: "$75.000", metros: 300, ve: "hielo" },
 ];
 
-/** `foto` es un archivo de `public/landing/`, con dónde está la cara y cuánto acercarla. */
+/** Quienes se postulan. `foto` es un archivo de `public/landing/`. */
 export const PERFILES = [
-  { nombre: "Lucía M.", puesto: "Moza", ella: true, metros: 400, nota: "4,9", turnos: 23, foto: "pase/cara-lucia" },
-  { nombre: "Diego R.", puesto: "Mozo", ella: false, metros: 500, nota: "4,7", turnos: 12, foto: "pase/cara-diego" },
-  { nombre: "Abril A.", puesto: "Bartender", ella: true, metros: 300, nota: null, turnos: 0, foto: "pase/cara-abril" },
-  { nombre: "Julián S.", puesto: "Mozo", ella: false, metros: 500, nota: "4,8", turnos: 9, foto: "pase/cara-julian" },
+  { nombre: "Lucía M.", puesto: "Moza", metros: 400, nota: "4,9", turnos: 23, foto: "pase/cara-lucia" },
+  { nombre: "Diego R.", puesto: "Mozo", metros: 500, nota: "4,7", turnos: 12, foto: "pase/cara-diego" },
+  { nombre: "Julián S.", puesto: "Mozo", metros: 300, nota: "4,8", turnos: 9, foto: "pase/cara-julian" },
 ];
 
 /**
- * A quién llamar cuando falta alguien (`Problema`): cada persona contesta con un dato distinto, de los que muestra Oído.
- * `foto`, un archivo de `public/landing/pase/`. Los datos de Lucía, Diego y Julián son los de `PERFILES`.
+ * Las tres personas del mosaico (`Problema`) que después caminan hasta tu bar (`Cuadras`): los datos son los de
+ * `PERFILES`. `foto`, un archivo de `public/landing/pase/`.
  */
 export const LIBRES = [
-  { id: "lucia", nombre: "Lucía", puesto: "moza", dato: "a 4 cuadras", foto: "cierre/lucia-moza" },
-  { id: "diego", nombre: "Diego", puesto: "mozo", dato: "12 turnos hechos", foto: "cierre/mozo" },
-  { id: "julian", nombre: "Julián", puesto: "mozo", dato: "4,8 de puntaje", foto: "cara-julian" },
-  { id: "abril", nombre: "Abril", puesto: "bartender", dato: "libre hoy", foto: "cierre/bartender" },
-  { id: "sofia", nombre: "Sofía", puesto: "barista", dato: "DNI verificado", foto: "cierre/barista" },
-  { id: "nahuel", nombre: "Nahuel", puesto: "bachero", dato: "31 turnos hechos", foto: "cierre/bachero" },
-  { id: "raul", nombre: "Raúl", puesto: "cocinero", dato: "a 2 cuadras", foto: "cierre/cocinero" },
+  { nombre: "Lucía", dato: "23 turnos hechos", cuadras: 4, foto: "cierre/lucia-moza" },
+  { nombre: "Julián", dato: "4,8 de puntaje", cuadras: 3, foto: "cara-julian" },
+  { nombre: "Diego", dato: "12 turnos hechos", cuadras: 5, foto: "cierre/mozo" },
+];
+/** Del otro lado, los tres turnos cerca de quien trabaja. Las mismas tres distancias: es la misma calle. */
+export const CERCA = [
+  { puesto: "Bartender", local: "Bar La Vasca", dia: "Hoy", de: 21, a: 2, pago: "$70.000", cuadras: 4 },
+  { puesto: "Mozo/a", local: "Bodegón El Remanso", dia: "Vie", de: 20, a: 1, pago: "$62.000", cuadras: 3 },
+  { puesto: "Bachero/a", local: "Cantina Don Ernesto", dia: "Sáb", de: 19, a: 24, pago: "$65.000", cuadras: 5 },
 ];
 
 /** En cuadras, que es como se mide en Buenos Aires (una cuadra, unos 100 m). */

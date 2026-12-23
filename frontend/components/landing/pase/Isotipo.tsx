@@ -17,6 +17,15 @@ const LETRAS =
 const PIN =
   "M229.34,70.72c5.86,8.84,12.46,17.25,17.76,23.68,2.5,3.03,7.14,3.03,9.64,0,6.84-8.24,13.33-16.81,19.1-25.82,5.77-8.98,13.8-22.34,13.3-33.26-.92-20.61-19.04-36.56-39.53-35.25-21.8,1.4-39.8,23.05-33.52,44.74,2.32,7.91,7.41,17.1,13.27,25.91ZM251.23,23.07c6.96,0,12.64,5.65,12.64,12.64s-5.68,12.64-12.64,12.64-12.64-5.68-12.64-12.64,5.65-12.64,12.64-12.64Z";
 
+/** El pin del logotipo, suelto. La punta queda en el medio, abajo. */
+export function Pin({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden viewBox="213 0 77 97" fill="currentColor" className={className}>
+      <path fillRule="evenodd" d={PIN} />
+    </svg>
+  );
+}
+
 export default function Isotipo({
   color,
   className = "h-10",

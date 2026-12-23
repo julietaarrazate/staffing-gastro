@@ -9340,9 +9340,10 @@ body:has([data-landing]) main {
 
 /* El lienzo detrás de la página: si no, asoma el blanco de la app al cargar
    y al rebotar el scroll. Y lo enfocado con el teclado no queda tapado por
-   el encabezado fijo. */
+   el encabezado fijo; abajo no hay barra de la app para la que dejar lugar. */
 html:has([data-palette="pase"]) {
   scroll-padding-top: 5rem;
+  scroll-padding-bottom: 0;
 }
 html:has([data-palette="pase"]) body {
   background: var(--color-pase-fondo);
@@ -9696,12 +9697,12 @@ html:has([data-palette="pase"]) body {
 }
 
 /* El problema (`Problema`, 2026-12-23): el mensaje de Martín ocupa la pantalla y,
-   al bajar, se achica hasta ser una tarjeta más del mosaico. `--mensaje` y
-   `--gente` van de 0 a 1 y los pone el scroll. Todo se mide contra la escena
-   (`cqw`, `cqh`), sin el encabezado, que son 4rem: así entra entero en
-   cualquier pantalla. Fijo sólo si hay movimiento, JavaScript y un alto que
-   alcance (en `em`, por la letra agrandada del navegador); si no, van uno
-   debajo del otro, el mensaje y el mosaico ya armado. */
+   al bajar, se achica hasta ser una tarjeta más del mosaico; después esa tarjeta
+   vuelve a crecer y es `Cuadras`. `--mensaje` y `--gente` van de 0 a 1 y los pone
+   el scroll. Todo se mide contra la escena (`cqw`, `cqh`), sin el encabezado, que
+   son 4rem: así entra entero en cualquier pantalla. Fijo sólo si hay movimiento,
+   JavaScript y un alto que alcance (en `em`, por la letra agrandada del
+   navegador); si no, van uno debajo del otro. */
 .pase-mosaico-escena {
   --pared: #141311;
   --mensaje: 0;
@@ -9770,48 +9771,56 @@ html:has([data-palette="pase"]) body {
   align-content: start;
   justify-content: center;
   justify-items: start;
-  /* Debajo de la hora y arriba de los azulejos: si sobra lugar, baja un poco. */
-  padding: calc(5cqh + 2.25rem * (1 - var(--mensaje)) + max(0px, 0.6 * (37cqh - 6.25rem - 3em))) 6cqw 0;
-  font-size: min(13.5cqw, 7.5cqh);
-  font-weight: 600;
-  line-height: 1.08;
-  letter-spacing: -0.02em;
+  /* Debajo de la hora: si sobra lugar, baja un poco. */
+  padding: calc(5cqh + 2.25rem * (1 - var(--mensaje)) + max(0px, 0.6 * (37cqh - 6.25rem - 3em))) 1rem 0;
+  font-size: min(12.2cqw, 7.2cqh);
   opacity: var(--texto);
 }
-.pase-mosaico-dicho > * {
-  grid-area: 1 / 1;
-}
-.pase-mosaico-dicho p {
+/* La viñeta del chat: papel, con la punta abajo a la izquierda. */
+.pase-mosaico-globo {
   position: relative;
+  grid-area: 1 / 1;
+  width: fit-content;
+  padding: 0.36em 0.5em 0.44em;
+  border-radius: 0.5em 0.5em 0.5em 0.1em;
+  background: var(--color-pase-papel);
+  color: #141212;
+  font-weight: 600;
+  line-height: 1.06;
+  letter-spacing: -0.025em;
   white-space: nowrap;
 }
-/* La sombra que separa la frase de los azulejos: termina con ella, así la acompaña aunque la letra agrandada la baje. */
-.pase-mosaico-dicho p::before {
+.pase-mosaico-globo::after {
   content: "";
   position: absolute;
   z-index: -1;
-  inset: -100cqh -100cqw -0.9em;
-  background: linear-gradient(to top, transparent, rgb(20 19 17 / 0.8) 1.3em);
+  bottom: 0;
+  left: -0.24em;
+  width: 0.6em;
+  height: 0.5em;
+  background: inherit;
+  clip-path: polygon(0 100%, 22% 92%, 34% 72%, 40% 0, 100% 0, 100% 100%);
 }
-.pase-mosaico-dicho b {
+.pase-mosaico-globo b {
   display: block;
-  margin-bottom: 0.7em;
+  margin-bottom: 0.55em;
   font-size: 0.36em;
   font-weight: 600;
   letter-spacing: 0;
-  color: rgb(255 255 255 / 0.78);
+  color: #5f585b;
 }
 .pase-mosaico-puntos {
   display: flex;
-  align-self: center;
-  gap: 0.2em;
+  align-self: end;
+  gap: 0.16em;
+  padding: 0.34em 0.42em;
   opacity: 0;
 }
 .pase-mosaico-puntos i {
-  width: 0.26em;
-  height: 0.26em;
+  width: 0.2em;
+  height: 0.2em;
   border-radius: 50%;
-  background: rgb(255 255 255 / 0.7);
+  background: #5f585b;
 }
 .pase-mosaico-gente {
   position: relative;
@@ -9835,10 +9844,6 @@ html:has([data-palette="pase"]) body {
 .pase-mosaico-centro [data-palabra] {
   display: inline-block;
 }
-.pase-mosaico-respuesta span {
-  display: block;
-  white-space: nowrap;
-}
 .pase-mosaico-tarjeta {
   position: absolute;
   top: calc(50% + 2rem - var(--lado) / 2);
@@ -9851,7 +9856,9 @@ html:has([data-palette="pase"]) body {
   translate: calc(var(--x) * var(--paso) * (1.25 - 0.25 * var(--gente))) calc(var(--y) * var(--alto) * (1.12 - 0.12 * var(--gente)));
   scale: calc(0.5 + 0.5 * var(--gente));
 }
+/* El margen: la escena la mueve el scroll, y ajustar la página para enfocar una cara la adelantaba. */
 button.pase-mosaico-tarjeta {
+  scroll-margin-block: -4rem;
   -webkit-tap-highlight-color: transparent;
 }
 .pase-mosaico-tarjeta img {
@@ -9894,48 +9901,13 @@ button.pase-mosaico-tarjeta {
   height: 60%;
   overflow: visible;
 }
-.pase-mosaico :is(.pase-mosaico-ausente, .pase-mosaico-flecha) path {
+.pase-mosaico-ausente path {
   fill: none;
   stroke: currentColor;
   stroke-width: 3;
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
-}
-.pase-mosaico-flecha {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-/* Al elegir a alguien: la pregunta deja su lugar a la respuesta y se apaga el resto. Se apaga la foto y no el botón, así el aro del teclado se sigue viendo. */
-.pase-mosaico-escena[data-elige] h2 {
-  opacity: 0;
-}
-.pase-mosaico-escena[data-elige] .pase-mosaico-tarjeta:not([aria-pressed="true"]) img {
-  filter: brightness(0.3);
-}
-.pase-mosaico-escena[data-elige] .pase-mosaico-ausente {
-  filter: brightness(0.55);
-}
-.pase-mosaico-ayuda {
-  position: absolute;
-  inset-inline: 0;
-  bottom: 0.6rem;
-  font-size: 1rem;
-  font-weight: 600;
-  text-align: center;
-  pointer-events: none;
-}
-.pase-mosaico-escena[data-elige] .pase-mosaico-ayuda {
-  opacity: 0;
-}
-/* En una pantalla baja no queda lugar debajo de la última fila; en una horizontal va entre dos tarjetas. En `em`: con la letra agrandada hace falta más. */
-@media (max-height: 42.5em), (max-height: 50em) and (max-aspect-ratio: 1/1) {
-  .pase-mosaico-ayuda {
-    display: none;
-  }
 }
 /* Pantalla horizontal: más columnas. */
 @media (min-aspect-ratio: 1/1) and (min-width: 30em) {
@@ -9944,7 +9916,7 @@ button.pase-mosaico-tarjeta {
     --paso: min(var(--lado) * 2.5, (100cqw - var(--lado) - 3rem) / 4);
     --letra: min(8cqw, var(--alto) * 0.085);
   }
-  .pase-mosaico-tarjeta:not(.pase-mosaico-ausente) {
+  :is(.pase-mosaico-tarjeta:not(.pase-mosaico-ausente), .pase-cuadras-cara) {
     --x: var(--x-ancha) !important;
     --y: var(--y-ancha) !important;
   }
@@ -9960,10 +9932,7 @@ button.pase-mosaico-tarjeta {
     align-content: center;
     justify-content: start;
     padding: 0 0 0 8cqw;
-    font-size: min(8cqw, 17cqh, (88cqw - 57cqh) / 5.5);
-  }
-  .pase-mosaico-dicho p::before {
-    content: none;
+    font-size: min(7.4cqw, 15.5cqh, (88cqw - 57cqh) / 6.5);
   }
   .pase-mosaico-foto {
     --funde: linear-gradient(90deg, rgb(20 19 17 / 0.88), rgb(20 19 17 / 0.76) 44%, rgb(20 19 17 / 0.2) 68%, transparent 80%);
@@ -9975,17 +9944,6 @@ button.pase-mosaico-tarjeta {
     object-position: 100% 0;
   }
 }
-@media (min-aspect-ratio: 1/1) and (max-width: 63em) {
-  .pase-mosaico-ayuda {
-    display: none;
-  }
-}
-/* Apenas entra entre las dos tarjetas: más chica, porque cada máquina redondea distinto el ancho de la letra (a 1024 px, de 102 a 110). */
-@media (min-aspect-ratio: 1/1) and (max-width: 72em) {
-  .pase-mosaico-ayuda {
-    font-size: 0.875rem;
-  }
-}
 /* El celular acostado: sólo las dos filas que tocan la pregunta, más grandes. */
 @media (min-aspect-ratio: 1/1) and (min-width: 30em) and (max-height: 500px) {
   .pase-mosaico-escena {
@@ -9995,17 +9953,17 @@ button.pase-mosaico-tarjeta {
   .pase-mosaico-de-afuera {
     display: none;
   }
-  .pase-mosaico-tarjeta:not(.pase-mosaico-ausente) {
+  :is(.pase-mosaico-tarjeta:not(.pase-mosaico-ausente), .pase-cuadras-cara) {
     --y: calc(var(--y-ancha) * 1.56) !important;
   }
   .pase-mosaico-ausente {
     --y: 0.351;
   }
 }
-/* El alto mínimo es el que deja caras de 44 px: con más columnas alcanza con menos. */
-@media (prefers-reduced-motion: no-preference) and (scripting: enabled) and ((min-height: 23em) or ((min-height: 17.5em) and (min-aspect-ratio: 1/1) and (min-width: 30em))) {
+/* El alto mínimo es el que necesita `Cuadras`; de costado alcanza con menos. Son sus dos cortes: si cambian, van juntos. */
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) and ((min-height: 32em) or ((min-height: 20em) and (min-aspect-ratio: 1/1) and (min-width: 38em))) {
   .pase-mosaico {
-    --recorrido: 2.2;
+    --recorrido: 2.8;
     height: calc(100svh * var(--recorrido));
   }
   .pase-mosaico-escena {
@@ -10031,7 +9989,8 @@ button.pase-mosaico-tarjeta {
     top: calc(50% + (2rem + var(--alto) * var(--martin, 0.225)) * var(--mensaje));
     width: calc(100cqw + (var(--lado) - 100cqw) * var(--mensaje));
     height: calc(100cqh + (var(--lado) - 100cqh) * var(--mensaje));
-    border-radius: calc(var(--lado) * 0.22 * min(1, var(--mensaje) * 2));
+    border-radius: calc(var(--lado) * 0.22 * min(1, var(--mensaje) * var(--punta, 2)));
+    opacity: var(--apaga, 1);
     translate: -50% -50%;
     pointer-events: none;
   }
@@ -10044,7 +10003,7 @@ button.pase-mosaico-tarjeta {
     background: none;
     opacity: 0;
     scale: none;
-    transition: opacity 0.25s, filter 0.35s;
+    transition: opacity 0.25s;
   }
   .pase-mosaico-ausente path {
     stroke-dasharray: 1.02;
@@ -10057,50 +10016,52 @@ button.pase-mosaico-tarjeta {
   [data-paso="pregunta"] .pase-mosaico-ausente path {
     stroke-dashoffset: 0;
   }
-  .pase-mosaico-escena[data-elige] .pase-mosaico-mensaje {
-    filter: brightness(0.55);
-  }
-  .pase-mosaico-tarjeta img,
-  .pase-mosaico-mensaje {
-    transition: filter 0.35s;
-  }
   [data-paso="mensaje"] button.pase-mosaico-tarjeta {
     pointer-events: none;
-  }
-  .pase-mosaico-centro h2 {
-    transition: opacity 0.25s;
   }
   .pase-mosaico-centro [data-palabra] {
     transition:
       opacity 0.3s calc(var(--i) * 0.07s),
       translate 0.5s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i) * 0.07s);
   }
-  [data-paso="mensaje"] [data-palabra] {
+  :is([data-paso="mensaje"], [data-paso="pasa"], [data-paso="cuadras"]) [data-palabra] {
     opacity: 0;
     translate: 0 0.7em;
   }
-  .pase-mosaico-ayuda {
-    transition: opacity 0.4s;
+  /* La tarjeta de Martín crece hasta ser la pantalla: encima el mensaje, que se apaga, y debajo `Cuadras`, recortada igual. Las
+     tres caras que vuelan ya son las de `Cuadras`. */
+  [data-paso="pasa"] {
+    --punta: 6;
   }
-  [data-paso="mensaje"] .pase-mosaico-ayuda {
+  [data-paso="pasa"] .pase-mosaico-mensaje {
+    z-index: 4;
+  }
+  [data-paso="pasa"] button.pase-mosaico-tarjeta {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .pase-mosaico-escena .pase-cuadras {
+    position: absolute;
+    z-index: 3;
+    inset: 0;
+    height: auto;
+    pointer-events: none;
+  }
+  .pase-mosaico-escena[data-paso="cuadras"] .pase-cuadras {
+    pointer-events: auto;
+  }
+  :is([data-paso="mensaje"], [data-paso="pregunta"]) .pase-cuadras {
     opacity: 0;
   }
-  .pase-mosaico-respuesta span {
-    animation: pase-mosaico-escribe 0.4s linear 0.15s backwards;
-  }
-  .pase-mosaico-respuesta span + span {
-    animation-delay: 0.47s;
-  }
-  .pase-mosaico-flecha path {
-    stroke-dasharray: 1.02;
-    animation: pase-mosaico-trazo 0.28s cubic-bezier(0.5, 0, 0.3, 1) 0.85s backwards;
-  }
-  .pase-mosaico-flecha path + path {
-    animation-duration: 0.16s;
-    animation-delay: 1.1s;
+  .pase-cuadras-hoja {
+    --baja: (2rem + var(--alto) * var(--martin, 0.225));
+    clip-path: inset(
+      calc(var(--mensaje) * (var(--baja) + (100cqh - var(--lado)) / 2)) calc(var(--mensaje) * (100cqw - var(--lado)) / 2)
+        calc(var(--mensaje) * ((100cqh - var(--lado)) / 2 - var(--baja))) round calc(var(--lado) * 0.22 * min(1, var(--mensaje) * 6))
+    );
   }
   /* El chat, al llegar: Martín escribe y entra el mensaje. */
-  [data-chat="espera"] .pase-mosaico-dicho p {
+  [data-chat="espera"] p.pase-mosaico-globo {
     opacity: 0;
   }
   [data-chat="corre"] .pase-mosaico-puntos {
@@ -10115,7 +10076,7 @@ button.pase-mosaico-tarjeta {
   [data-chat="corre"] .pase-mosaico-puntos i:nth-child(3) {
     animation-delay: 0.3s;
   }
-  [data-chat="corre"] .pase-mosaico-dicho p {
+  [data-chat="corre"] p.pase-mosaico-globo {
     transform-origin: 0 100%;
     animation: pase-mosaico-llega 0.45s cubic-bezier(0.16, 1, 0.3, 1) 1.05s backwards;
   }
@@ -10123,23 +10084,6 @@ button.pase-mosaico-tarjeta {
 @media (prefers-reduced-motion: no-preference) and (scripting: enabled) and (min-height: 17.5em) and (min-aspect-ratio: 1/1) and (min-width: 30em) and (max-height: 500px) {
   .pase-mosaico-escena {
     --martin: 0.351;
-  }
-}
-@keyframes pase-mosaico-escribe {
-  from {
-    clip-path: inset(-20% 105% -20% -5%);
-  }
-  to {
-    clip-path: inset(-20% -5% -20% -5%);
-  }
-}
-@keyframes pase-mosaico-trazo {
-  from {
-    stroke-dashoffset: 1.02;
-    opacity: 0;
-  }
-  1% {
-    opacity: 1;
   }
 }
 @keyframes pase-mosaico-escribiendo {
@@ -10169,55 +10113,759 @@ button.pase-mosaico-tarjeta {
   }
 }
 
+/* Cómo funciona Oído (`Cuadras`, 2026-12-23): un número enorme, tres pasos y una calle de cinco cuadras. Blanco para quien
+   necesita personal, negro para quien quiere trabajar; el tomate, sólo en el pin, el camino, el subrayado y el sello.
+   Todo se acomoda acá, contra su caja (`cqw`, `cqh`) y sin medir nada en JavaScript, que sólo pone `--t`, la fracción del
+   camino ya caminada, y `--k0` a `--k2`, cuánto voló cada cara desde el mosaico (1, ya está en la calle).
+   `--eje` es la altura de la calle; `--xa` y `--xb`, sus puntas; `--u`, una cuadra. */
+.pase-cuadras {
+  --t: 0;
+  --sube: 0;
+  --arrima: 0;
+  --fondo: #fff;
+  --texto: #141212;
+  --suave: #6b6467;
+  --linea: #dedadc;
+  --borde: 1rem;
+  --palabra: min(11.2cqw, 3.7rem);
+  --arriba: calc(4rem + 5.25rem);
+  --abajo: calc(100cqh - 5.375rem - 1.24 * var(--palabra));
+  --cara: min(clamp(2.75rem, (var(--abajo) - var(--arriba)) * 0.155, var(--cara-tope, 4.75rem)), 20cqw);
+  --rotulo: 2.5rem;
+  --bajo-el-numero: calc(1rem + min(9.6cqw, 3.4rem));
+  --num: min(66cqw, (var(--abajo) - var(--arriba) - 2 * (1.3125rem + var(--cara) + var(--rotulo)) - var(--bajo-el-numero) - 0.625rem) / 0.76, 26rem);
+  --eje: calc((var(--arriba) + var(--num) * 0.76 + var(--bajo-el-numero) + var(--abajo)) / 2 + var(--corrida, 0rem));
+  --xa: calc(var(--borde) + max(var(--cara) / 2, 3.375rem));
+  --xb: calc(100cqw - var(--borde) - 1.875rem);
+  --u: ((var(--xb) - var(--xa)) / 5);
+  position: relative;
+  height: max(100svh, 36rem);
+  /* Lo mismo que las secciones con ancla: cuando no queda fija, tocar una cara baja hasta acá. */
+  scroll-margin-top: -5rem;
+  container-type: size;
+  overflow: clip;
+  color: var(--texto);
+  transition: color 0.45s;
+}
+.pase-cuadras[data-lado="trabajo"] {
+  --fondo: var(--color-pase-fondo);
+  --texto: #fff;
+  --suave: #a8a2a4;
+  --linea: #3a3638;
+  --xa: calc(var(--borde) + 1rem);
+  --xb: calc(100cqw - var(--borde) - 3.375rem);
+}
+.pase-cuadras-hoja {
+  position: absolute;
+  inset: 0;
+  background: var(--fondo);
+  transition: background-color 0.45s;
+}
+.pase-cuadras-todo {
+  position: absolute;
+  inset: 0;
+  opacity: var(--ve, 1);
+}
+/* El margen: están pegados al encabezado, y sin él cada foco con el teclado corría la página unos píxeles. */
+.pase-cuadras button {
+  scroll-margin-top: -1rem;
+  -webkit-tap-highlight-color: transparent;
+}
+/* Los dos lados, con la forma de los botones de la landing y sin tomate, para no competir con ellos. */
+.pase-cuadras-selector {
+  position: absolute;
+  top: 4.75rem;
+  right: var(--borde);
+  left: var(--borde);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  max-width: 24rem;
+  margin-inline: auto;
+  padding: 0.25rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--texto) 11%, var(--fondo));
+  transition: background-color 0.45s;
+}
+.pase-cuadras-selector i {
+  position: absolute;
+  inset: 0.25rem auto 0.25rem 0.25rem;
+  width: calc(50% - 0.25rem);
+  border-radius: 9px;
+  background: var(--texto);
+  transition: translate 0.35s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.45s;
+}
+[data-lado="trabajo"] .pase-cuadras-selector i {
+  translate: 100% 0;
+}
+.pase-cuadras-selector button {
+  position: relative;
+  min-height: 2.875rem;
+  border-radius: 9px;
+  font-size: min(1rem, 4.4cqw);
+  font-weight: 600;
+  line-height: 1.15;
+  transition: color 0.3s;
+}
+.pase-cuadras-selector button[aria-pressed="true"] {
+  color: var(--fondo);
+}
+.pase-cuadras-pasos {
+  position: absolute;
+  right: var(--borde);
+  bottom: 4.75rem;
+  left: var(--borde);
+  max-width: 32rem;
+  margin-inline: auto;
+}
+.pase-cuadras-pasos:not([data-ver]) {
+  visibility: hidden;
+}
+.pase-cuadras-pasos h3 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.pase-cuadras-pasos ol {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.pase-cuadras-pasos button {
+  position: relative;
+  padding: 0.1em 0 0.14em;
+  font-size: var(--palabra);
+  line-height: 1;
+  color: var(--suave);
+  transition: color 0.3s;
+}
+.pase-cuadras-pasos [data-este] button {
+  color: var(--texto);
+}
+.pase-cuadras-pasos svg {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 0.16em;
+  overflow: visible;
+  fill: none;
+  stroke: var(--color-pase-tomate);
+  stroke-width: 5;
+  stroke-linecap: round;
+  clip-path: inset(-60% 104% -60% -4%);
+}
+.pase-cuadras-pasos path {
+  vector-effect: non-scaling-stroke;
+}
+.pase-cuadras-pasos [data-este] svg {
+  clip-path: inset(-60% -4% -60% -4%);
+  transition: clip-path 0.45s 0.1s;
+}
+.pase-cuadras-pasos p {
+  position: absolute;
+  top: calc(100% + 0.375rem);
+  right: 0;
+  left: 0;
+  font-size: min(1.0625rem, 5cqw);
+  line-height: 1.35;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.pase-cuadras-pasos [data-este] p {
+  opacity: 1;
+}
+.pase-cuadras-numero {
+  /* Es tan grande que su caja llega a los botones de arriba: que no les saque el toque. */
+  pointer-events: none;
+  position: absolute;
+  top: var(--arriba);
+  left: var(--borde);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  font-size: var(--num);
+}
+.pase-cuadras-numero b {
+  flex: none;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.06em;
+  line-height: 0.74;
+  animation: pase-cuadras-salta 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.pase-cuadras-numero span {
+  font-size: min(9.6cqw, 3.4rem);
+  line-height: 1;
+  white-space: nowrap;
+}
+.pase-cuadras-sello {
+  margin: 0.2em 0 0 0.1em;
+  padding: 0.36em 0.62em;
+  background: var(--color-pase-boton);
+  color: #fff;
+  font-size: min(max(0.29em, 1.75rem), 17cqw);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  white-space: nowrap;
+  rotate: -6deg;
+  animation: pase-cuadras-sello 0.34s cubic-bezier(0.3, 1.5, 0.6, 1);
+}
+.pase-cuadras-calle {
+  position: absolute;
+  top: var(--eje);
+  left: var(--xa);
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 7px;
+  width: calc(var(--xb) - var(--xa));
+  translate: 0 -50%;
+}
+.pase-cuadras-calle i {
+  height: 12px;
+  border-radius: 3px;
+  background: var(--linea);
+  transition: background-color 0.45s;
+}
+/* Lo ya caminado: la misma calle, en tomate, recortada desde donde salió hasta donde va. `--n`, las cuadras que camina. */
+.pase-cuadras-hecha {
+  --desde: calc((5 - var(--n)) * 20%);
+  clip-path: inset(0 calc((1 - var(--t)) * var(--n) * 20%) 0 var(--desde));
+}
+[data-lado="trabajo"] .pase-cuadras-hecha {
+  --desde: 0%;
+  clip-path: inset(0 calc(100% - var(--t) * var(--n) * 20%) 0 0);
+}
+.pase-cuadras-hecha i {
+  background: var(--color-pase-tomate);
+}
+.pase-cuadras-cosas {
+  transition: opacity 0.3s;
+}
+.pase-cuadras-cosas[inert] {
+  opacity: 0;
+}
+/* Las caras: en la calle, a sus cuadras del bar. Mientras vuelan, entre su lugar del mosaico y ése, en una curva suave. */
+.pase-cuadras-cara {
+  --q: var(--c);
+  --s: 0;
+  --ancho: (var(--lado) * (1 - var(--k)) + var(--cara) * var(--k));
+  --aqui: (var(--xb) - var(--q) * var(--u));
+  --altura: (var(--eje) - var(--cara) / 2 - 0.875rem);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--ancho));
+  height: calc(var(--ancho));
+  translate: calc((50cqw + var(--x) * var(--paso)) * (1 - var(--k)) + var(--aqui) * var(--k) - var(--ancho) / 2)
+    calc((50cqh + 2rem + var(--y) * var(--alto)) * (1 - var(--k)) + var(--altura) * var(--k) - var(--ancho) / 2 - 12cqh * var(--k) * (1 - var(--k)));
+  scale: calc(1 - 0.28 * var(--k));
+  transition: translate 0.4s cubic-bezier(0.2, 0.7, 0.2, 1), scale 0.35s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.25s, visibility 0.25s;
+}
+.pase-cuadras-cara.pase-cuadras-abajo {
+  --altura: (var(--eje) + (var(--cara) / 2 + 0.875rem) * (1 - 2 * var(--s)));
+}
+.pase-cuadras-cara[aria-pressed="true"] {
+  --q: var(--c) * (1 - var(--t));
+  --s: var(--sube);
+  --aqui: (var(--xb) - var(--q) * var(--u) - var(--cara) * var(--al-costado, 0.62) * var(--arrima));
+}
+.pase-cuadras:not([data-paso-cuadras="0"]) .pase-cuadras-cara {
+  scale: 1;
+}
+/* Mientras camina, la posición la da el camino; mientras vuela, el scroll. */
+[data-paso-cuadras="2"] .pase-cuadras-cara {
+  transition: opacity 0.25s, visibility 0.25s;
+}
+[data-paso="pasa"] .pase-cuadras-cara {
+  transition: none;
+}
+.pase-cuadras-cara img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  border-radius: 22%;
+  user-select: none;
+}
+.pase-cuadras-cara[aria-pressed="true"] img {
+  outline: 3px solid var(--color-pase-tomate);
+  outline-offset: 2px;
+}
+[data-elige] :is(.pase-cuadras-cara, .pase-cuadras-turno)[aria-pressed="false"] {
+  opacity: 0.3;
+}
+[data-paso-cuadras="2"] :is(.pase-cuadras-cara, .pase-cuadras-turno)[aria-pressed="false"] {
+  visibility: hidden;
+  opacity: 0;
+}
+.pase-cuadras-rotulo {
+  position: absolute;
+  bottom: calc(100% + 0.4375rem);
+  left: 50%;
+  color: var(--suave);
+  font-size: min(0.8125rem, 3.3cqw);
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+  opacity: 0;
+  translate: -50% 0;
+  transition: opacity 0.25s;
+}
+.pase-cuadras-rotulo b {
+  display: block;
+  color: var(--texto);
+  font-size: min(1rem, 4.2cqw);
+  font-weight: 600;
+}
+.pase-cuadras:not([data-paso-cuadras="0"]) .pase-cuadras-rotulo {
+  opacity: 1;
+}
+/* La de abajo de la calle sube al salir a caminar, y su nombre con ella. */
+.pase-cuadras:not([data-paso-cuadras="2"]) .pase-cuadras-abajo .pase-cuadras-rotulo {
+  top: calc(100% + var(--cae, 0.4375rem));
+  bottom: auto;
+}
+.pase-cuadras-pin {
+  --aqui: (var(--xa) + var(--c) * var(--u));
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-weight: 600;
+  translate: calc(var(--aqui)) calc(var(--eje) - 7px);
+}
+.pase-cuadras-tu-bar {
+  --aqui: var(--xb);
+  opacity: var(--ve, 1);
+}
+.pase-cuadras-pin svg {
+  position: absolute;
+  bottom: -2px;
+  left: -0.875rem;
+  width: 1.75rem;
+  transition: color 0.2s;
+}
+.pase-cuadras-tu-bar svg {
+  left: -1.1875rem;
+  width: 2.375rem;
+}
+:is(.pase-cuadras-tu-bar, [data-llego] [data-va]) svg {
+  color: var(--color-pase-tomate);
+}
+.pase-cuadras-pin span {
+  position: absolute;
+  top: 1.0625rem;
+  font-size: min(1rem, 4.4cqw);
+  line-height: 1.2;
+  white-space: nowrap;
+  translate: -50% 0;
+}
+/* El nombre del bar aparece cuando vas para ahí; el que está casi en el borde, corrido para que entre. */
+.pase-cuadras-del-trabajo .pase-cuadras-pin {
+  transition: opacity 0.25s;
+}
+.pase-cuadras-del-trabajo .pase-cuadras-pin span {
+  opacity: 0;
+  translate: calc(-50% - max(0px, var(--aqui) + 5.75rem - 100cqw)) 0;
+  transition: opacity 0.2s;
+}
+[data-paso-cuadras="2"] .pase-cuadras-pin[data-va] span {
+  opacity: 1;
+}
+[data-paso-cuadras="2"] .pase-cuadras-del-trabajo .pase-cuadras-pin:not([data-va]) {
+  opacity: 0.25;
+}
+.pase-cuadras-turno {
+  --aqui: (var(--xa) + var(--c) * var(--u));
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 6.75rem;
+  color: #141212;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: left;
+  white-space: nowrap;
+  translate: calc(var(--aqui) - 50%) calc(var(--eje) - 2.75rem - 100%);
+  transition: opacity 0.25s, visibility 0.25s;
+}
+.pase-cuadras-turno.pase-cuadras-abajo {
+  translate: calc(var(--aqui) - 50%) calc(var(--eje) + 1rem);
+}
+.pase-cuadras-del-medio {
+  --aqui: min(var(--xa) + 3 * var(--u), var(--xa) + 5 * var(--u) - 7rem);
+}
+/* Ya caminando, en el celular quedan la calle, vos y el bar. */
+[data-paso-cuadras="2"] .pase-cuadras-turno {
+  visibility: hidden;
+  opacity: 0;
+}
+.pase-cuadras-turno > span {
+  --d: 8px;
+  display: block;
+  padding: 0.4375rem 0.4375rem 0.8125rem;
+  background: var(--color-pase-papel);
+}
+.pase-cuadras-turno i {
+  display: block;
+  font-style: normal;
+}
+.pase-cuadras-turno b {
+  display: block;
+  font-family: var(--font-pase-texto), system-ui, sans-serif;
+  font-size: 1.0625rem;
+  font-weight: 900;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+}
+.pase-cuadras-vos {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-weight: 600;
+  translate: calc(var(--xa) + var(--n) * var(--t) * var(--u)) var(--eje);
+}
+.pase-cuadras-vos i {
+  position: absolute;
+  top: -13px;
+  left: -13px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--color-pase-tomate);
+  box-shadow: 0 0 0 4px var(--texto);
+}
+.pase-cuadras-vos span {
+  position: absolute;
+  top: 1.375rem;
+  line-height: 1.2;
+  translate: -50% 0;
+  /* Se va antes de llegar: ahí ya está el nombre del bar. */
+  opacity: calc((0.5 - var(--t)) * 10);
+}
+[data-llego] .pase-cuadras-vos {
+  opacity: 0;
+}
+/* Una pantalla vertical y baja: la frase va al lado del número y de cada persona queda el nombre. */
+@media (max-height: 40em) {
+  .pase-cuadras {
+    --arriba: calc(4rem + 4.625rem);
+    --rotulo: 1.25rem;
+    --bajo-el-numero: 0.875rem;
+  }
+  /* Los turnos piden más lugar arriba de la calle que abajo. */
+  .pase-cuadras[data-lado="trabajo"] {
+    --corrida: 0.75rem;
+  }
+  .pase-cuadras-numero {
+    flex-direction: row;
+    align-items: flex-end;
+    gap: 0.08em;
+  }
+  .pase-cuadras-numero span {
+    max-width: 5em;
+    font-size: min(max(0.25em, 1.7rem), 9cqw);
+    line-height: 0.95;
+    text-wrap: balance;
+    white-space: normal;
+  }
+  .pase-cuadras-sello {
+    font-size: min(max(0.4em, 1.75rem), 14cqw);
+  }
+  .pase-cuadras-rotulo {
+    font-size: 0;
+  }
+  .pase-cuadras-turno i {
+    display: none;
+  }
+}
+/* Un celular angosto, o la letra del navegador agrandada. */
+@media (max-width: 21em) {
+  .pase-cuadras:not([data-lado="trabajo"]) {
+    --xa: calc(var(--borde) + var(--cara) / 2);
+  }
+  .pase-cuadras {
+    --rotulo: 1.25rem;
+  }
+  .pase-cuadras-rotulo {
+    font-size: 0;
+  }
+  .pase-cuadras-turno {
+    width: min(5.75rem, 28cqw);
+    font-size: min(0.75rem, 3.6cqw);
+  }
+  .pase-cuadras-turno b {
+    font-size: min(1.0625rem, 4.9cqw);
+  }
+  .pase-cuadras-turno i {
+    display: none;
+  }
+  .pase-cuadras-del-medio {
+    --aqui: min(var(--xa) + 3 * var(--u), var(--xa) + 5 * var(--u) - min(6rem, 29cqw));
+  }
+  .pase-cuadras-numero {
+    font-size: min(var(--num), 38cqw);
+  }
+  [data-paso-cuadras="2"] .pase-cuadras-vos span {
+    opacity: 0;
+  }
+}
+@media (min-width: 37.5em) {
+  .pase-cuadras {
+    --cara-tope: 6.875rem;
+  }
+}
+/* Pantalla horizontal: los dos lados y los pasos arriba, el número en el medio y la calle abajo, con todos de un mismo lado. */
+@media (min-aspect-ratio: 1/1) and (min-width: 38em) {
+  .pase-cuadras {
+    --h: (100cqh - 4rem);
+    --respiro: clamp(0.5rem, var(--h) * 0.045, 2.75rem);
+    --borde: 5cqw;
+    --al-costado: 0.8;
+    --palabra: min(max(2.2rem, 4cqw), 5cqw, 3.9rem);
+    --arriba: calc(4rem + var(--respiro) + 3.375rem + max(1rem, var(--h) * 0.04));
+    --cara: clamp(2.75rem, var(--h) * 0.15, 7.875rem);
+    --eje: calc(100cqh - 4.75rem);
+    --num: min(36cqw, (var(--eje) - var(--cara) - 2.75rem - var(--arriba)) / 0.76);
+    height: max(100svh, 24rem);
+  }
+  .pase-cuadras[data-lado="trabajo"] {
+    --xb: calc(100cqw - var(--borde) - 4.1875rem);
+    --num: min(36cqw, (var(--eje) - max(var(--cara) + 2.75rem, 9.375rem) - var(--arriba)) / 0.76);
+  }
+  .pase-cuadras-selector {
+    top: calc(4rem + var(--respiro));
+    right: auto;
+    width: min(21.5rem, 46cqw);
+    margin: 0;
+  }
+  .pase-cuadras-selector button {
+    font-size: min(1rem, 2.5cqw);
+  }
+  .pase-cuadras-pasos {
+    top: calc(4rem + var(--respiro) - 0.25rem);
+    bottom: auto;
+    left: auto;
+  }
+  .pase-cuadras-pasos ol {
+    gap: clamp(1rem, 2.6cqw, 2.75rem);
+  }
+  .pase-cuadras-pasos p {
+    top: calc(1.24 * var(--palabra) + 0.75rem);
+    left: auto;
+    width: min(18rem, 40cqw);
+    font-size: 1.125rem;
+    line-height: 1.4;
+    text-align: right;
+  }
+  .pase-cuadras-numero {
+    flex-direction: row;
+    align-items: flex-end;
+    gap: 0.08em;
+  }
+  .pase-cuadras-numero span {
+    max-width: 5em;
+    font-size: max(0.25em, 1.7rem);
+    line-height: 0.95;
+    text-wrap: balance;
+    white-space: normal;
+  }
+  .pase-cuadras-sello {
+    margin: 0.2em 0 0 0.16em;
+    font-size: max(0.27em, 1.75rem);
+  }
+  .pase-cuadras-cara.pase-cuadras-abajo {
+    --altura: (var(--eje) - var(--cara) / 2 - 0.875rem);
+  }
+  .pase-cuadras .pase-cuadras-cara .pase-cuadras-rotulo {
+    --cae: 1.6875rem;
+    top: calc(100% + var(--cae));
+    bottom: auto;
+    font-size: min(0.9375rem, 1.8cqw);
+  }
+  .pase-cuadras .pase-cuadras-rotulo b {
+    font-size: 1.0625rem;
+  }
+  .pase-cuadras-pin span {
+    top: 1.25rem;
+    font-size: 1rem;
+  }
+  .pase-cuadras-pin svg {
+    left: -0.9375rem;
+    width: 1.875rem;
+  }
+  .pase-cuadras-tu-bar svg {
+    left: -1.375rem;
+    width: 2.75rem;
+  }
+  .pase-cuadras-turno,
+  .pase-cuadras-turno.pase-cuadras-abajo {
+    --aqui: (var(--xa) + var(--c) * var(--u));
+    width: 8.375rem;
+    font-size: 0.8125rem;
+    translate: calc(var(--aqui) - 50%) calc(var(--eje) - 3rem - 100%);
+  }
+  .pase-cuadras-turno > span {
+    padding: 0.5625rem 0.6875rem 0.875rem;
+  }
+  .pase-cuadras-turno b {
+    font-size: 1.1875rem;
+  }
+  [data-paso-cuadras="2"] .pase-cuadras-turno[aria-pressed="true"] {
+    visibility: visible;
+    opacity: 1;
+  }
+}
+@media (min-aspect-ratio: 1/1) and (min-width: 38em) and (max-width: 56em) {
+  .pase-cuadras-turno.pase-cuadras-turno {
+    width: 5.75rem;
+    font-size: 0.75rem;
+  }
+  .pase-cuadras-turno i {
+    display: none;
+  }
+  .pase-cuadras-turno b {
+    font-size: 1rem;
+  }
+  .pase-cuadras-turno > span {
+    padding-inline: 0.4375rem;
+  }
+}
+/* El celular acostado. */
+@media (min-aspect-ratio: 1/1) and (min-width: 38em) and (max-height: 31em) {
+  .pase-cuadras {
+    --arriba: calc(4rem + var(--respiro) + 3.875rem);
+    --eje: calc(100cqh - 2.75rem);
+    --num: min(36cqw, (var(--eje) - var(--cara) - 1.75rem - var(--arriba)) / 0.76);
+    --al-costado: 1;
+  }
+  .pase-cuadras[data-lado="trabajo"] {
+    --num: min(30cqw, (var(--eje) - 7rem - var(--arriba)) / 0.76);
+  }
+  .pase-cuadras-pasos p {
+    top: calc(1.24 * var(--palabra) + 0.375rem);
+    font-size: 1rem;
+    line-height: 1.3;
+  }
+  .pase-cuadras .pase-cuadras-cara .pase-cuadras-rotulo {
+    font-size: 0;
+  }
+  .pase-cuadras .pase-cuadras-rotulo b {
+    font-size: 0.9375rem;
+  }
+  .pase-cuadras-turno i {
+    display: none;
+  }
+  .pase-cuadras-turno b {
+    font-size: 0.9375rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pase-cuadras,
+  .pase-cuadras * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+/* Sin JavaScript no se cuenta nada solo ni hay con qué cambiar de lado: los tres pasos de cada uno, escritos. */
+@media (scripting: none) {
+  .pase-cuadras {
+    height: auto;
+    container-type: normal;
+    padding: 4rem 1rem;
+  }
+  .pase-cuadras > :not(.pase-cuadras-hoja),
+  .pase-cuadras :is(.pase-cuadras-selector, .pase-cuadras-numero, .pase-cuadras-calle, .pase-cuadras-pasos svg) {
+    display: none;
+  }
+  .pase-cuadras :is(.pase-cuadras-hoja, .pase-cuadras-todo, .pase-cuadras-pasos, .pase-cuadras-pasos p, .pase-cuadras-pasos h3) {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    opacity: 1;
+    text-align: left;
+    visibility: visible;
+  }
+  .pase-cuadras {
+    background: var(--fondo);
+  }
+  .pase-cuadras-pasos + .pase-cuadras-pasos {
+    margin-top: 2.5rem;
+  }
+  .pase-cuadras-pasos h3 {
+    margin-bottom: 1rem;
+    font-size: 1.25rem;
+    font-weight: 600;
+  }
+  .pase-cuadras-pasos ol {
+    display: grid;
+    gap: 1rem;
+  }
+  .pase-cuadras-pasos button {
+    color: var(--texto);
+    font-size: 2.2rem;
+  }
+}
+@keyframes pase-cuadras-salta {
+  from {
+    opacity: 0.2;
+    transform: translateY(0.09em);
+  }
+}
+@keyframes pase-cuadras-sello {
+  from {
+    opacity: 0;
+    scale: 1.7;
+  }
+}
+
 /* Los dos lados (`DosLados` y `Pasada`, 2026-12-21; las tarjetas, rehechas el
    2026-12-22): la frase en el centro y la fila de tarjetas que pasa por
-   detrás y se abre alrededor. El lado del local va en negro y el de quien
-   trabaja, en blanco: lo cambia la pastilla, nunca el scroll. Sin JavaScript,
-   con «reducir movimiento» o si no entra, nada queda fijo: la
-   frase, y debajo las tarjetas en grilla. `--lado` es el lado de la tarjeta; lo de adentro
-   se mide contra él (`cqw`), así la tarjeta entera crece y se achica como una
-   imagen. */
-[data-pase-lados] {
-  --lados-fondo: var(--color-pase-fondo);
-  --lados-texto: #fff;
-  --lados-suave: #8f8d90;
-  --lados-bandeja: #19181a;
-  background: var(--lados-fondo);
-  color: var(--lados-texto);
-  transition: background-color 0.5s ease, color 0.35s ease;
-}
-[data-pase-lados="trabajo"] {
+   detrás y se abre alrededor. El lado del local va en blanco y el de quien
+   trabaja, en negro; desde el 2026-12-23 pasan los dos, uno detrás del otro.
+   Sin JavaScript, con «reducir movimiento» o si no entra, nada queda fijo: un
+   lado debajo del otro, cada uno en su color, con la frase y sus tarjetas en
+   grilla. `--lado` es el lado de la tarjeta; lo de adentro se mide contra él
+   (`cqw`), así la tarjeta entera crece y se achica como una imagen. */
+[data-pase-lados],
+.pase-pasada:not([data-recorrido="si"]) .pase-pasada-lado {
   --lados-fondo: #fff;
   --lados-texto: #000;
   --lados-suave: #666467;
   --lados-bandeja: #f3f2f2;
+  background: var(--lados-fondo);
+  color: var(--lados-texto);
 }
-/* Sobre blanco el aro del foco se invierte: el blanco se perdía contra la bandeja de la pastilla. */
-[data-pase-lados="trabajo"] [data-pase-pastilla] button:focus-visible {
-  outline: 3px solid #000;
-  outline-offset: 3px;
-  box-shadow: 0 0 0 3px #fff;
+[data-pase-lados] {
+  transition: background-color 0.5s ease, color 0.35s ease;
+}
+[data-pase-lados="trabajo"],
+.pase-pasada:not([data-recorrido="si"]) .pase-pasada-lado[data-lado="trabajo"] {
+  --lados-fondo: var(--color-pase-fondo);
+  --lados-texto: #fff;
+  --lados-suave: #8f8d90;
+  --lados-bandeja: #19181a;
 }
 .pase-pasada {
   --lado: 150px;
   position: relative;
-  padding: 4rem 1rem;
 }
-@media (min-width: 640px) {
-  .pase-pasada {
-    padding-bottom: 6rem;
-  }
+.pase-pasada-lado {
+  padding: 4rem 1rem;
 }
 .pase-pasada-boton {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
-  margin-top: 2rem;
+  gap: 0.625rem;
+  padding: 0 1rem 4rem;
 }
-.pase-pasada-fijo {
-  display: flex;
-  flex-direction: column;
-}
-.pase-pasada-centro {
+.pase-pasada-frase {
   position: relative;
   z-index: 2;
   width: min(100%, 45rem);
@@ -10243,20 +10891,7 @@ button.pase-mosaico-tarjeta {
     font-size: clamp(1.25rem, 6.2vw, 1.75rem);
   }
 }
-.pase-pasada-lista {
-  margin-top: 1rem;
-  font-size: 1rem;
-  line-height: 1.5;
-  opacity: 0.8;
-}
-.pase-pasada-frase + .pase-pasada-frase {
-  margin-top: 3rem;
-}
-.pase-pasada[data-listo] .pase-pasada-frase + .pase-pasada-frase {
-  margin-top: 0;
-}
 .pase-pasada-fila {
-  order: 1;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -10270,32 +10905,19 @@ button.pase-mosaico-tarjeta {
   height: var(--lado);
 }
 .pase-cuerpo {
-  position: relative;
   container-type: inline-size;
   width: 100%;
   height: 100%;
-  perspective: 900px;
 }
 /* La bandeja: cuadrada y del color de la sección, apenas corrida. */
 .pase-cara {
-  position: absolute;
-  inset: 0;
   display: grid;
   place-items: center;
+  height: 100%;
   overflow: hidden;
   border-radius: 7.5cqw;
   background: var(--lados-bandeja);
-  backface-visibility: hidden;
-  transition:
-    transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) var(--espera, 0ms),
-    background-color 0.5s ease;
-}
-.pase-cara-trabajo,
-[data-caras="trabajo"] .pase-cara-local {
-  transform: rotateY(180deg);
-}
-[data-caras="trabajo"] .pase-cara-trabajo {
-  transform: rotateY(360deg);
+  transition: background-color 0.5s ease;
 }
 /* El contenido, apaisado (16:10) y siempre del mismo tamaño: lo que cambia es lo que muestra. */
 .pase-mini {
@@ -10355,9 +10977,6 @@ button.pase-mosaico-tarjeta {
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1;
-}
-.pase-mini-mapa span::first-letter {
-  text-transform: uppercase;
 }
 .pase-mini-persona {
   flex-direction: row;
@@ -10449,30 +11068,12 @@ button.pase-mosaico-tarjeta {
   font-weight: 700;
   letter-spacing: -0.04em;
 }
-.pase-mini-mapa {
-  align-items: center;
-  justify-content: center;
-  gap: 2.5cqw;
-  background: var(--color-pase-manzana) url("/landing/pase/mapa-palermo.webp") center / 220%;
-}
-.pase-mini-mapa svg {
-  width: 17cqw;
-  fill: var(--color-pase-tomate);
-}
-.pase-mini-mapa span {
-  padding: 2.2cqw 5cqw;
-  border-radius: 99px;
-  background: #000;
-  color: #fff;
-  font-size: 7.4cqw;
-  font-weight: 600;
-}
 /* El recorrido: la escena queda fija lo que tardan en pasar las catorce tarjetas.
    Por cada píxel que se baja la fila avanza `--ritmo`; de ahí sale el alto: los
-   trece pasos entre tarjetas, el ancho de la pantalla que cruzan, media tarjeta
-   y un aire para que la última salga del todo. `--cola` es lo que hace falta de
-   más, en una pantalla vertical o en una ventana angosta, para que el botón no
-   se cruce con ella. */
+   trece pasos entre tarjetas y el hueco del medio, el ancho de la pantalla que
+   cruzan, media tarjeta y un aire para que la última salga del todo. `--cola` es lo que hace falta de
+   más, en una pantalla vertical o en una ventana angosta, para que los botones no
+   se crucen con ella. */
 .pase-pasada {
   --pasa: min(172px, 24vh);
   --ritmo: 1.32;
@@ -10480,7 +11081,7 @@ button.pase-mosaico-tarjeta {
   --baja: 1.25rem;
   --aire: 1.125rem;
   --alto: 100vh;
-  --recorrido: calc(var(--alto) + (13 * (var(--pasa) + var(--aire)) + 86vw + var(--pasa) / 2 + 1rem) / var(--ritmo) + var(--cola));
+  --recorrido: calc(var(--alto) + ((13 + 1.7) * (var(--pasa) + var(--aire)) + 86vw + var(--pasa) / 2 + 1rem) / var(--ritmo) + var(--cola));
 }
 @supports (height: 100svh) {
   .pase-pasada {
@@ -10513,7 +11114,7 @@ button.pase-mosaico-tarjeta {
 /* En una ventana angosta y apaisada, un poco: si no, el botón entra cuando la última tarjeta todavía está ahí. */
 @media (min-width: 861px) and (max-width: 1023px) {
   .pase-pasada {
-    --cola: 40px;
+    --cola: 72px;
   }
 }
 @media (max-aspect-ratio: 6/5) {
@@ -10540,22 +11141,33 @@ button.pase-mosaico-tarjeta {
   height: var(--alto);
   overflow: hidden;
 }
-.pase-pasada[data-recorrido="si"] .pase-pasada-centro {
+/* Las secciones no ocupan lugar: la frase y las tarjetas se ubican contra la pantalla. */
+.pase-pasada[data-recorrido="si"] .pase-pasada-lado {
+  padding: 0;
+}
+.pase-pasada[data-recorrido="si"] .pase-pasada-frase {
   position: absolute;
   top: calc(50% + var(--baja));
   left: 50%;
   width: min(88vw, 45rem);
   margin: 0;
   translate: -50% -50%;
+  transition: opacity 0.5s 0.1s;
+}
+/* Con `opacity` y no escondida: el lector de pantalla lee los dos lados, que ahora pasan los dos. */
+:is([data-pase-lados="local"] [data-recorrido="si"] [data-lado="trabajo"], [data-pase-lados="trabajo"] [data-recorrido="si"] [data-lado="local"]) .pase-pasada-frase {
+  opacity: 0;
+  transition: opacity 0.15s;
 }
 .pase-pasada[data-recorrido="si"] .pase-pasada-fila {
-  position: absolute;
+  display: contents;
   column-gap: var(--aire);
+}
+.pase-pasada[data-recorrido="si"] .pase-lugar {
+  position: absolute;
   top: calc(50% + var(--baja));
   left: 0;
-  flex-wrap: nowrap;
-  max-width: none;
-  margin: calc(var(--lado) / -2) 0 0;
+  margin: calc(var(--lado) / -2);
 }
 /* Dibujada al tamaño más grande que toma y achicada con `scale`: así no se ve borrosa al crecer. */
 .pase-pasada[data-recorrido="si"] .pase-cuerpo {
@@ -10564,24 +11176,14 @@ button.pase-mosaico-tarjeta {
   margin: -21%;
   will-change: transform;
 }
-/* Con recorrido no se dan vuelta a la vista: al tocar la pastilla terminan de irse, y el botón con ellas, y vuelven con la otra cara. */
-.pase-pasada[data-recorrido="si"] .pase-cara {
-  transition: background-color 0.5s ease;
-}
-.pase-pasada[data-recorrido="si"] :is(.pase-pasada-fila, .pase-pasada-boton) {
-  transition: opacity 0.16s ease;
-}
-.pase-pasada[data-cambia] :is(.pase-pasada-fila, .pase-pasada-boton) {
-  opacity: 0;
-  transition: opacity 0.32s ease-in;
-}
-/* Sube con el scroll y queda 28 px debajo de la pastilla; `--medio`, la mitad del alto de la frase, lo mide `Pasada`. */
+/* Suben con el scroll y quedan 28 px debajo de la frase; `--medio`, la mitad de su alto, lo mide `Pasada`. */
 .pase-pasada[data-recorrido="si"] .pase-pasada-boton {
   position: absolute;
   z-index: 3;
   top: calc(100% - var(--alto) / 2 + var(--baja) + var(--medio, 5.5rem) + 28px);
   left: 50%;
-  margin: 0;
+  width: min(92vw, 30rem);
+  padding: 0;
   translate: -50% 0;
 }
 @media (prefers-reduced-motion: reduce) {

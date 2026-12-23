@@ -129,3 +129,14 @@ precargarían igual.
   4 cuadras»). La sección queda fija mientras pasa, 2,2 pantallas: excepción
   pedida a «sin nada fijo en el problema», del 2026-12-22
   (`docs/historial/2026-12-23-landing-tiza-lucia.md`).
+  El mismo día, la landing vuelve a contar cómo funciona Oído, sin mapa y sin
+  pantalla propia: la tarjeta de Martín crece como un rectángulo hasta ser la
+  pantalla y un número enorme cuenta los tres pasos (`pase/Cuadras.tsx`).
+  Tocar una cara lleva ahí, con esa persona. La escena entera queda fija 2,8
+  pantallas. **El lado se elige ahí**, con dos botones rectangulares: blanco
+  para quien necesita personal, negro para quien quiere trabajar; el tomate
+  queda para los acentos. Los dos lados que siguen pierden la pastilla y dan
+  vuelta sus colores para ir igual: pasan los dos, uno detrás del otro, y el
+  color y la frase cambian con el scroll cuando ya pasaron las tarjetas del
+  primero. Reemplaza a «el color lo cambia la pastilla, nunca el scroll», del
+  2026-12-22 (`docs/historial/2026-12-23-landing-cuadras.md`).

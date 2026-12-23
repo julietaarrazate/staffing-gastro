@@ -6,7 +6,7 @@ import Cierre from "./Cierre";
 import DosLados from "./DosLados";
 import Encabezado from "./Encabezado";
 import Fondo from "./Fondo";
-import Inicio from "./Inicio";
+import Inicio, { ComandaAparte } from "./Inicio";
 import { LETRAS_PASE } from "./letras";
 import Pie from "./Pie";
 import Preguntas from "./Preguntas";
@@ -19,18 +19,19 @@ import { useBarraDelCelular } from "./useBarraDelCelular";
  * revisada») y reemplaza en «/» a la azul «tinta», que queda entera en
  * `../LandingCorta.tsx`; cuál se ve lo dice `../vigente.ts`.
  *
- * El recorrido: la apertura, el inicio con la comanda que se imprime, el
- * problema contado como una escena (`Problema`, dentro de `Inicio`), los
- * dos lados de Oído con su pastilla (una frase en el centro y la fila de
- * tarjetas que pasa por detrás: quienes se postulan a tu turno, o los turnos
- * publicados cerca tuyo), las preguntas, el cierre y el pie. Los precios no tienen sección
+ * El recorrido: la apertura, el inicio con la comanda que se imprime (en el
+ * celular va aparte, antes de las preguntas), el problema y cómo funciona Oído
+ * contados en una sola escena (`Problema`, dentro de `Inicio`, que termina en
+ * `Cuadras`), los dos lados con las tarjetas que pasan (`DosLados`: quienes se
+ * postulan a tu turno y los turnos publicados cerca tuyo), las preguntas, el
+ * cierre y el pie. Los precios no tienen sección
  * (2026-12-21): hasta que haya planes, lo que se sabe va en la pregunta
  * «¿Cuánto cuesta?» y en la página `/precios`.
  *
  * El contenido sale entero en el HTML del servidor y se ve sin JavaScript;
  * las animaciones arrancan en el navegador y se apagan con «reducir
- * movimiento». Sólo los dos lados quedan fijos mientras pasa su fila de
- * tarjetas (2026-12-21); con «reducir movimiento», tampoco. Los estilos propios están en el
+ * movimiento». Quedan fijos mientras se baja la escena del problema y los dos
+ * lados; con «reducir movimiento», nada. Los estilos propios están en el
  * bloque «Landing "Pase"» de `app/globals.css`.
  */
 export default function LandingPase() {
@@ -57,6 +58,7 @@ export default function LandingPase() {
       <div id="contenido" data-pase-detras>
         <Inicio />
         <DosLados />
+        <ComandaAparte />
         <Preguntas />
       </div>
       <Cierre />
