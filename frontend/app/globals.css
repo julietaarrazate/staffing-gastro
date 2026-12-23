@@ -9826,13 +9826,14 @@ html:has([data-palette="pase"]) body {
   stroke-linejoin: round;
 }
 /* Lucía al lado del chat: la misma condición que `AL_LADO` en `Problema.tsx`. La foto, horizontal; el chat, a la izquierda y centrado en el alto. */
-@media (min-width: 640px) and (min-aspect-ratio: 1/1) {
+@media (min-width: 34em) and (min-aspect-ratio: 1/1) {
   .pase-chat-pantalla {
     justify-content: center;
     padding-block: 5rem;
     padding-left: max(2.5rem, calc(50vw - 39rem));
   }
   .pase-chat {
+    align-self: flex-start;
     justify-items: start;
     text-align: left;
   }
@@ -9862,11 +9863,11 @@ html:has([data-palette="pase"]) body {
   .pase-chat-nota {
     left: calc(592 * var(--u));
     top: calc(78 * var(--u));
-    font-size: calc(28 * var(--u));
+    font-size: max(0.95rem, calc(28 * var(--u)));
   }
 }
 /* El celular acostado: menos aire, para que entre entero debajo del encabezado. */
-@media (max-height: 500px) and (orientation: landscape) {
+@media (min-width: 34em) and (max-height: 500px) and (orientation: landscape) {
   .pase-chat-pantalla {
     padding-block: 5rem 1.5rem;
   }

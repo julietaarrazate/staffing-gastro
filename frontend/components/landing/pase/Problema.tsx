@@ -4,8 +4,12 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { useEnVista } from "./useEnVista";
 
 const PREGUNTA = "¿Y ahora a quién llamás?";
-/** Cuándo va la foto horizontal, al lado del chat. La misma condición está en `globals.css` («Lucía al lado del chat»). */
-const AL_LADO = "(min-width: 640px) and (min-aspect-ratio: 1/1)";
+/**
+ * Cuándo va la foto horizontal, al lado del chat. La misma condición está en
+ * `globals.css` («Lucía al lado del chat»). En `em`, así con la letra del
+ * navegador agrandada va abajo: al lado, el chat le taparía la cara.
+ */
+const AL_LADO = "(min-width: 34em) and (min-aspect-ratio: 1/1)";
 
 /**
  * El problema antes de la solución: el mensaje que le llega al local un
@@ -22,17 +26,18 @@ const AL_LADO = "(min-width: 640px) and (min-aspect-ratio: 1/1)";
  * «reducir movimiento», está todo desde el principio.
  */
 export default function Problema() {
-  const { ref, enVista } = useEnVista<HTMLDivElement>(0, "0px 0px -40% 0px");
+  // Mira la sección entera, no sólo el chat: a quien llega subiendo, lo primero que le aparece es Lucía.
+  const { ref, enVista } = useEnVista<HTMLElement>(0, "0px 0px -55% 0px");
   const [espera, setEspera] = useState(false);
 
   useEffect(() => {
-    const chat = ref.current;
+    const chat = ref.current?.querySelector(".pase-chat");
     if (chat && "IntersectionObserver" in window && chat.getBoundingClientRect().top >= window.innerHeight) setEspera(true);
   }, [ref]);
 
   return (
-    <section id="problema" aria-labelledby="problema-titulo" data-nav="oscuro" className="pase-chat-pantalla relative z-10 flex min-h-[100svh] w-full flex-col overflow-clip bg-pase-fondo px-4 text-center text-white sm:px-6 lg:px-10">
-      <div ref={ref} data-chat={espera ? (enVista ? "corre" : "espera") : undefined} className="pase-chat">
+    <section ref={ref} id="problema" aria-labelledby="problema-titulo" data-nav="oscuro" className="pase-chat-pantalla relative z-10 flex min-h-[100svh] w-full flex-col overflow-clip bg-pase-fondo px-4 text-center text-white sm:px-6 lg:px-10">
+      <div data-chat={espera ? (enVista ? "corre" : "espera") : undefined} className="pase-chat">
         <p className="pase-chat-hora">Viernes, 20:46</p>
         <div className="pase-chat-mensaje">
           <p className="pase-chat-globo">

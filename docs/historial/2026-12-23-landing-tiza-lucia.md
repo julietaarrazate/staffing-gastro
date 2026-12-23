@@ -21,7 +21,9 @@ leerse (el oficio cambia cada 2,2 s) y competía con el título.
   verla también en la compu.
 - El chat arranca un poco antes: «está escribiendo» dura 0,95 s (era 1,3). Así,
   con la foto y la nota incluidas, está todo a los 4,3 s de que empieza.
-- Las fotos son las de la moza del inicio, que ya se bajaban: no hay archivos nuevos.
+- Las fotos son las de la moza del inicio, sin archivos nuevos en el repo. En el
+  celular y en la compu ya estaban bajadas; en una tablet parada se baja una más
+  (58 KB), porque el inicio usa ahí la horizontal y esta pantalla, la vertical.
 
 **Cómo queda la nota al lado de la cara en cualquier pantalla:** la escena mide lo
 mismo que la foto entera (aunque se vea sólo una parte) y la nota se ubica en partes
@@ -31,6 +33,12 @@ de su ancho. Si cambia la foto, hay que volver a ubicarla.
 principio. La nota es texto de verdad: un lector de pantalla la lee después de la
 pregunta.
 
-**Pruebas:** una nueva mide la nota en doce pantallas (320×568 a 1920×1080): entra
-entera, no tapa la cara, no toca la pregunta ni el encabezado. Las del chat, «una
+**Lo que encontró la revisión:** con la letra del navegador muy grande y la pantalla
+acostada, el chat le tapaba la cara (ahora, con esa letra, la foto va abajo: el corte
+está en `em`); en un celular acostado de 568 px la pregunta quedaba cortada (ahora
+Lucía va al lado desde ahí); y a quien llegaba subiendo le aparecía un hueco negro
+hasta que el chat entraba en pantalla (ahora arranca apenas asoma la sección).
+
+**Pruebas:** una nueva mide la nota en trece pantallas (320×568 a 1920×1080): se ve,
+entra entera, no tapa la cara, no toca la pregunta ni el encabezado. Las del chat, «una
 idea por pantalla», «reducir movimiento» y «sin JavaScript» también la miran.

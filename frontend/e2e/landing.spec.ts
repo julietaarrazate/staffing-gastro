@@ -415,6 +415,16 @@ test("el chat del problema nunca queda escondido: con la letra muy grande arranc
   await expect(chat).toHaveAttribute("data-chat", "corre");
   await expect(ultima).toHaveCSS("opacity", "1");
 
+  // Quien llega subiendo ve primero a Lucía: arranca sin esperar a que asome el chat.
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.goto("/");
+  await expect(chat).toHaveAttribute("data-chat", "espera");
+  await page.evaluate(() => {
+    const seccion = document.querySelector("#problema")!.getBoundingClientRect();
+    window.scrollTo(0, seccion.bottom + window.scrollY - 200);
+  });
+  await expect(chat).toHaveAttribute("data-chat", "corre");
+
   // Cargar con una parte ya a la vista: queda como la mandó el servidor, sin esperar ni volver a armarse.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#problema");
@@ -466,13 +476,13 @@ test("una idea por pantalla: el problema, la comanda del celular y el cierre la 
 test("la nota de Lucía entra entera al lado de su cara, sin taparla ni tocar la pregunta, en vertical y en horizontal", async ({ page }) => {
   await sinSesion(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  for (const [width, height] of [[320, 568], [344, 882], [390, 664], [390, 844], [768, 1024], [640, 600], [667, 375], [844, 390], [1024, 768], [1280, 577], [1440, 900], [1920, 1080]]) {
+  for (const [width, height] of [[320, 568], [344, 882], [390, 664], [390, 844], [768, 1024], [568, 320], [640, 600], [667, 375], [844, 390], [1024, 768], [1280, 577], [1440, 900], [1920, 1080]]) {
     const medida = `${width} x ${height}`;
     await page.setViewportSize({ width, height });
     await page.goto("/");
     const foto = page.locator(".pase-chat-escena img");
     await foto.scrollIntoViewIfNeeded();
-    const alLado = width >= 640 && width >= height;
+    const alLado = width >= 544 && width >= height;
     await expect.poll(() => foto.evaluate((f: HTMLImageElement) => (f.complete && f.naturalWidth > 0 ? f.currentSrc : "")), medida).toContain(alLado ? "moza-ancha.webp" : "moza-alta.webp");
     const m = await page.locator("#problema").evaluate((el, alLado) => {
       type Caja = { left: number; right: number; top: number; bottom: number };
@@ -501,6 +511,13 @@ test("la nota de Lucía entra entera al lado de su cara, sin taparla ni tocar la
     const donde = `${medida}: ${JSON.stringify(m)}`;
     expect(m.tapaLaCara, donde).toBe(false);
     expect(m.tocaElChat, donde).toBe(false);
+    // Y se ve de verdad: en el medio de la nota lo de más arriba es la nota, no algo que la tape.
+    const nota = page.locator(".pase-chat-nota span").first();
+    await nota.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    expect(await nota.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2) === el;
+    }), donde).toBe(true);
     // Al lado de ella, no suelta en el medio de la foto.
     expect(m.notaALaCara, donde).toBeLessThan(width * 0.1);
     expect(m.margen, donde).toBeGreaterThanOrEqual(15);
