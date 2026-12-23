@@ -101,6 +101,58 @@ describe("decidirInicio", () => {
     expect(decidir([aceptada(turno(ar("2026-11-19", "18:00"), ar("2026-11-19", "23:00")))]).tipo).toBe("hoy-empezo");
   });
 
+  // ADR-0053: a quien se elige le corre un plazo. «Hoy trabajás a las 20:00»
+  // mientras no confirmó no es cierto y le hace perder el turno.
+  describe("la eligieron y todavía no confirmó", () => {
+    const elegida = (extra: Partial<Shift> = {}) =>
+      turno(ar("2026-11-19", "22:00"), ar("2026-11-20", "03:00"), {
+        id: "elegida",
+        status: "asignado",
+        confirm_by: ar("2026-11-19", "19:00"),
+        ...extra,
+      });
+
+    it("dice que la eligieron, para cuándo y hasta cuándo puede confirmar", () => {
+      expect(decidir([aceptada(elegida())])).toMatchObject({
+        tipo: "te-eligieron",
+        turno: { shiftId: "elegida", puesto: "Bartender", local: "Bar Mirasol" },
+        cuando: "hoy a las 22:00",
+        hasta: "las 19:00",
+      });
+    });
+
+    it("cuenta aunque el turno sea otro día", () => {
+      const e = decidir([aceptada(elegida({ start_at: ar("2026-11-25", "20:00"), end_at: ar("2026-11-26", "02:00") }))]);
+      expect(e).toMatchObject({ tipo: "te-eligieron", cuando: "el miércoles 25/11 a las 20:00" });
+    });
+
+    it("va antes que «Hoy trabajás», pero no tapa el turno en curso ni el que está por empezar", () => {
+      const masTarde = turno(ar("2026-11-19", "19:30"), ar("2026-11-19", "21:00"), { id: "tarde" });
+      const porEmpezar = turno(ar("2026-11-19", "18:40"), ar("2026-11-19", "21:00"), { id: "ya" });
+      const enCurso = turno(ar("2026-11-19", "15:00"), ar("2026-11-19", "20:00"), { id: "curso", status: "check_in" });
+      expect(decidir([aceptada(masTarde), aceptada(elegida())]).tipo).toBe("te-eligieron");
+      expect(decidir([aceptada(porEmpezar), aceptada(elegida())])).toMatchObject({ tipo: "hoy-por-empezar", turno: { shiftId: "ya" } });
+      expect(decidir([aceptada(enCurso), aceptada(elegida())])).toMatchObject({ tipo: "hoy-en-curso", turno: { shiftId: "curso" } });
+    });
+
+    it("con dos por confirmar, el que vence antes", () => {
+      const antes = elegida({ id: "antes", confirm_by: ar("2026-11-19", "18:15") });
+      expect(decidir([aceptada(elegida()), aceptada(antes)])).toMatchObject({ turno: { shiftId: "antes" }, hasta: "las 18:15" });
+    });
+
+    it("sin plazo (elegida antes de que existiera) o vencido, sigue como siempre", () => {
+      for (const confirm_by of [null, undefined, ar("2026-11-19", "18:00")]) {
+        expect(decidir([aceptada(elegida({ confirm_by }))]).tipo).toBe("hoy-mas-tarde");
+      }
+    });
+
+    it("el reloj corre mientras haya un plazo, aunque falten días para el turno", () => {
+      const lejos = elegida({ start_at: ar("2026-11-25", "20:00"), end_at: ar("2026-11-26", "02:00") });
+      expect(relojNecesario([aceptada(lejos)], AHORA)).toBe(true);
+      expect(relojNecesario([aceptada({ ...lejos, status: "confirmado" })], AHORA)).toBe(false);
+    });
+  });
+
   it("un turno que terminó ya no cuenta (a la hora exacta de fin)", () => {
     const e = decidir([aceptada(turno(ar("2026-11-19", "12:00"), ar("2026-11-19", "18:00")))]);
     expect(e.tipo).toBe("con-turnos");

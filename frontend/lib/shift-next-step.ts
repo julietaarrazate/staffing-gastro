@@ -191,9 +191,9 @@ export function effectiveStatus(shift: Pick<Shift, "status" | "en_route_at">): S
 
 /**
  * Lo que cambia por la hora y no por el estado (ADR-0053): cuánto le queda a
- * quien se eligió para confirmar, el horario cumplido sin la salida marcada, y
- * el turno que se canceló con la persona ya en el local. `null`: vale lo de
- * siempre.
+ * quien se eligió para confirmar, el horario cumplido sin la salida marcada, la
+ * salida que terminó marcando Oído (la hora no es la real) y el turno que se
+ * canceló con la persona ya en el local. `null`: vale lo de siempre.
  */
 function pasoPorLaHora(shift: Shift, name: string | null, now: number): NextStep | null {
   if (faltaLaSalida(shift, now)) {
@@ -205,11 +205,19 @@ function pasoPorLaHora(shift: Shift, name: string | null, now: number): NextStep
       actionLabel: "Ya se fue",
     };
   }
-  if (canceladoTrasLaLlegada(shift)) {
+  if (shift.status === "check_out" && shift.check_out_by === "oido") {
     return {
-      hint: `Se canceló con ${name ?? "la persona"} ya en el local. Coordiná por el chat el pago de lo que trabajó.`,
-      action: null,
+      ...NEXT_STEP.check_out,
+      hint: name
+        ? `Marcamos la salida de ${name}, porque nadie la había marcado.`
+        : "Marcamos la salida, porque nadie la había marcado.",
     };
+  }
+  if (canceladoTrasLaLlegada(shift)) {
+    const que = `Se canceló con ${name ?? "la persona"} ya en el local.`;
+    // Si ya dijo que cobró o que no, el panel lo muestra debajo: no se repite.
+    const yaContesto = Boolean(shift.worker_confirmed_paid_at || shift.worker_reported_unpaid_at);
+    return { hint: yaContesto ? que : `${que} Coordiná por el chat el pago de lo que trabajó.`, action: null };
   }
   const limite = limiteParaConfirmar(shift, new Date(now));
   if (!limite) return null;

@@ -805,7 +805,7 @@ function MatchesContent() {
             partes={compuPartes}
           />
         ) : (
-          <TurnoSuave shift={shift} destacado={destacado}>
+          <TurnoSuave shift={shift} destacado={destacado} accionesPrimero={shift.status === "asignado" || faltaSalida}>
             {/* Entre 2 h y 30 min antes, «Voy en camino» es la acción del
                 momento: arriba de la fila, a la vista sin scrollear (recorrida
                 2026-12-20, TRAB-02). Antes y después queda abajo. */}

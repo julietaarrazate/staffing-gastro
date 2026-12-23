@@ -164,4 +164,59 @@ describe("ShiftActions", () => {
     expect(screen.queryByText(/se cierra solo/)).not.toBeInTheDocument();
     unmount();
   });
+
+  it("terminó el horario y nadie marcó la salida: «Ya se fue» la marca (ADR-0053)", () => {
+    const onRun = vi.fn();
+    const dibujar = (finHaceMin: number) =>
+      render(
+        <ShiftActions
+          shift={{ ...shift("check_in", 400), end_at: new Date(Date.now() - finHaceMin * MIN).toISOString() }}
+          busy={null}
+          locked={false}
+          onRun={onRun}
+          onMarkPaid={vi.fn()}
+          onNoShow={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      );
+    // Con el horario en curso, la salida la marca la persona.
+    const antes = dibujar(-1);
+    expect(screen.queryByRole("button", { name: "Ya se fue" })).toBeNull();
+    antes.unmount();
+
+    dibujar(1);
+    expect(screen.getByText(/todavía no marcó la salida/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Ya se fue" }));
+    expect(onRun).toHaveBeenCalledExactlyOnceWith("turno-1", "checkOut");
+  });
+
+  it("esperando que confirme: dice hasta cuándo y deja «Elegir a otra persona» (ADR-0053)", () => {
+    const onOtraPersona = vi.fn();
+    const base = { busy: null, locked: false, onRun: vi.fn(), onMarkPaid: vi.fn(), onNoShow: vi.fn(), onCancel: vi.fn() };
+    const asignado = { ...shift("asignado", -300), confirm_by: new Date(Date.now() + 60 * MIN).toISOString() };
+    const { rerender } = render(<ShiftActions shift={asignado} {...base} onOtraPersona={onOtraPersona} />);
+    expect(screen.getByText(/^Tiene hasta .+ para confirmar\.$/)).toBeInTheDocument();
+    const boton = screen.getByRole("button", { name: "Elegir a otra persona" });
+    // Quieto: lo normal es esperar. Nunca es la acción fuerte de la tarjeta.
+    expect(boton).toHaveClass("boton-quieto");
+    fireEvent.click(boton);
+    expect(onOtraPersona).toHaveBeenCalledTimes(1);
+
+    // Ya confirmó: no se la cambia por otra, eso es cancelar.
+    rerender(<ShiftActions shift={{ ...asignado, status: "confirmado" }} {...base} onOtraPersona={onOtraPersona} />);
+    expect(screen.queryByRole("button", { name: "Elegir a otra persona" })).toBeNull();
+    // Sin el manejador (otras pantallas), tampoco se ofrece.
+    rerender(<ShiftActions shift={asignado} {...base} />);
+    expect(screen.queryByRole("button", { name: "Elegir a otra persona" })).toBeNull();
+  });
+
+  it("cancelado: el chat sigue sólo si la persona ya había llegado (ADR-0053)", () => {
+    const base = { busy: null, locked: false, onRun: vi.fn(), onMarkPaid: vi.fn(), onNoShow: vi.fn(), onCancel: vi.fn() };
+    const { rerender } = render(<ShiftActions shift={shift("cancelado", 60)} {...base} />);
+    expect(screen.queryByRole("link", { name: "Abrir chat con el trabajador" })).toBeNull();
+    const check_in_at = new Date(Date.now() - 50 * MIN).toISOString();
+    rerender(<ShiftActions shift={{ ...shift("cancelado", 60), check_in_at }} {...base} />);
+    expect(screen.getByRole("link", { name: "Abrir chat con el trabajador" })).toHaveAttribute("href", "/chats/turno-1");
+    expect(screen.getByText(/Coordiná por el chat el pago de lo que trabajó\./)).toBeInTheDocument();
+  });
 });

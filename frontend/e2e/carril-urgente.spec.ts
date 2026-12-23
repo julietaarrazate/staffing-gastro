@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { blockExternalHosts, injectSession, isoEnDias, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
+import { blockExternalHosts, confirmarEleccion, injectSession, isoEnDias, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
 
 /**
  * Carril urgente (ADR-0034, Julieta 2026-11-27): en un turno que empieza en
@@ -194,6 +194,10 @@ test("al aceptar a quien se ofreció, «¡Oído!» dice que el turno quedó conf
   const c = await candidatos(page, [LUCAS, NICO], { status: 200, body: { ...SHIFT, status: "confirmado", worker_profile_id: "wp-1" } });
   await page.goto("/shifts/shift-1/candidates");
   await page.getByRole("button", { name: "Aceptar a Lucas" }).click();
+  const pregunta = page.getByRole("dialog", { name: "¿Aceptás a Lucas?" });
+  await expect(pregunta).toContainText("Lucas ya dijo que puede ir: el turno queda confirmado en el momento y le avisamos.");
+  expect(c.assign).toBe(0);
+  await confirmarEleccion(page, "Lucas", "aceptar");
   const oido = page.getByTestId("oido-elegido");
   await expect(oido).toContainText("Lucas ya se había ofrecido: el turno quedó confirmado.");
   await expect(oido).not.toContainText("falta que confirme");
@@ -204,6 +208,7 @@ test("al elegir a quien no se ofreció, «¡Oído!» sigue diciendo que falta qu
   await candidatos(page, [LUCAS, NICO], { status: 200, body: { ...SHIFT, status: "asignado", worker_profile_id: "wp-3" } });
   await page.goto("/shifts/shift-1/candidates");
   await page.locator("[data-fila-candidato]").filter({ hasText: "Nico Díaz" }).getByRole("button", { name: "Elegir a Nico Díaz" }).click();
+  await confirmarEleccion(page, "Nico");
   await expect(page.getByTestId("oido-elegido")).toContainText("Ya le avisamos: falta que confirme.");
 });
 
@@ -213,6 +218,7 @@ test("si ya tomó otro turno en ese horario (409), se muestra el mensaje y la li
   await expect.poll(() => c.lista).toBeGreaterThanOrEqual(1);
   const antes = c.lista;
   await page.getByRole("button", { name: "Aceptar a Lucas" }).click();
+  await confirmarEleccion(page, "Lucas", "aceptar");
   await expect(page.getByText("Esta persona ya tomó otro turno en ese horario. Elegí a otra.")).toBeVisible();
   await expect.poll(() => c.lista).toBeGreaterThan(antes);
   await expect(page.getByTestId("oido-elegido")).toHaveCount(0);

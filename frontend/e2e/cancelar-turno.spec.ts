@@ -87,6 +87,9 @@ const ASSIGNED_TEXT =
   "Ya tenés un trabajador asignado: se le avisa que el turno se cancela y no vas a poder deshacerlo.";
 const CONFIRMED_TEXT =
   "El trabajador ya confirmó: se le avisa que el turno se cancela y no vas a poder deshacerlo.";
+// Con la persona ya en el local (ADR-0053): trabajó una parte y hay que pagarla.
+const IN_PLACE_TEXT =
+  "La persona ya está en el local: le avisamos que el turno se cancela y no vas a poder deshacerlo. Coordiná por el chat el pago de lo que trabajó.";
 const OPEN_TEXT =
   "El turno deja de estar disponible para postularse. Si alguien se postuló, se le avisa. No vas a poder deshacerlo.";
 
@@ -186,7 +189,7 @@ test("si la persona marcó la salida con el panel abierto, cancelar avisa que se
 
   await expect(
     page.getByText(
-      "La persona ya marcó la salida: este turno se finaliza y se paga, no se cancela."
+      "La salida ya está marcada: este turno se cierra y se paga, no se cancela."
     )
   ).toBeVisible();
   await expect(page.getByRole("dialog", { name: "¿Cancelar este turno?" })).toBeHidden();
@@ -210,7 +213,10 @@ test("si el turno ya terminó, el diálogo se cierra y la tarjeta queda al día"
   expect(cancelCalls).toEqual([]);
 });
 
-for (const status of ["confirmado", "check_in"]) {
+for (const [status, texto] of [
+  ["confirmado", CONFIRMED_TEXT],
+  ["check_in", IN_PLACE_TEXT],
+] as const) {
   test(`turno ${status}: la confirmación avisa la cancelación tardía antes de cancelar`, async ({
     page,
   }) => {
@@ -218,7 +224,7 @@ for (const status of ["confirmado", "check_in"]) {
     const dialog = await openCancelDialog(page);
 
     await expect(dialog.getByText(LATE_WARNING)).toBeVisible();
-    await expect(dialog.getByText(CONFIRMED_TEXT)).toBeVisible();
+    await expect(dialog.getByText(texto)).toBeVisible();
     // Lo dice ANTES: hasta el «Sí» no salió ningún pedido.
     expect(cancelCalls).toEqual([]);
 

@@ -57,4 +57,15 @@ describe("notificationHref", () => {
     expect(notificationHref(aviso({ type: "checkin_reminder" }))).toBe("/my-shifts");
     expect(notificationHref(aviso({ type: "departure_reminder" }))).toBe("/my-shifts");
   });
+
+  it("los plazos (ADR-0053): cada aviso lleva a donde se resuelve, también sin link", () => {
+    for (const type of ["confirm_reminder", "check_out_reminder", "check_out_marked"] as const) {
+      expect(notificationHref(aviso({ type, link: "/my-shifts?turno=t1" }))).toBe("/my-shifts?turno=t1");
+      expect(notificationHref(aviso({ type }))).toBe("/my-shifts");
+    }
+    expect(notificationHref(aviso({ type: "assignment_ended", link: "/turno/t1" }))).toBe("/turno/t1");
+    expect(notificationHref(aviso({ type: "assignment_ended" }))).toBe("/feed");
+    expect(notificationHref(aviso({ type: "worker_not_checked_out", link: "/shifts?turno=t1" }))).toBe("/shifts?turno=t1");
+    expect(notificationHref(aviso({ type: "worker_not_checked_out" }))).toBe("/shifts");
+  });
 });

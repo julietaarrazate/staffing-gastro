@@ -49,7 +49,7 @@ export function isCancellable(shift: Pick<Shift, "status" | "end_at">, now: numb
  *  relee al abrir «¿Cancelar este turno?» y puede haber cambiado. */
 export function porQueNoSeCancela(shift: Pick<Shift, "status" | "end_at">, now: number = Date.now()): string {
   if (shift.status === "check_out") {
-    return "La persona ya marcó la salida: este turno se finaliza y se paga, no se cancela.";
+    return "La salida ya está marcada: este turno se cierra y se paga, no se cancela.";
   }
   if (faltaLaSalida(shift, now)) {
     return "Este turno ya se trabajó: si la persona se fue, tocá «Ya se fue» y cerralo. No se cancela.";

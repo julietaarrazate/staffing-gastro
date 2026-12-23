@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { blockExternalHosts, injectSession, isoEnDias, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
+import { blockExternalHosts, confirmarEleccion, injectSession, isoEnDias, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
 
 /**
  * ADR-0033 (2026-12-01): Candidatos en tarjetas (maqueta
@@ -147,6 +147,7 @@ test("a 1440: «Elegir a <nombre>» asigna como antes", async ({ page }) => {
     return r.fulfill(json({ ...SHIFT, status: "asignado", worker_profile_id: "wp-1" }));
   });
   await page.getByRole("button", { name: "Elegir a Sofía", exact: true }).click();
+  await confirmarEleccion(page, "Sofía");
   await expect(page.getByRole("dialog", { name: "¡Oído! Elegiste a Sofía" })).toBeVisible();
   expect(pedido).toEqual({ worker_profile_id: "wp-1" });
 });

@@ -81,6 +81,7 @@ export default function TurnoSuave({
   destacado = false,
   showLifecycle = true,
   children,
+  accionesPrimero = false,
   compu,
   partes,
   conTarjeta = true,
@@ -90,6 +91,9 @@ export default function TurnoSuave({
   /** Un turno guardado todavía no tiene pasos: nadie se postuló. */
   showLifecycle?: boolean;
   children?: React.ReactNode;
+  /** Con algo corriendo contra reloj (confirmar, marcar la salida) las acciones van
+   *  arriba del mapa: abajo quedaban fuera de la vista (ADR-0053). Sólo celular. */
+  accionesPrimero?: boolean;
   /** La compu (ADR-0033): `protagonista` (el turno de hoy, con el cielo difuso) o
    *  `tarjeta` (los demás). Ignora `destacado` y `children`; usa `partes`. */
   compu?: "protagonista" | "tarjeta";
@@ -140,6 +144,7 @@ export default function TurnoSuave({
         </div>
       )}
       {shift.dress_code && <p className="text-xs text-ink-soft">Vestimenta: {shift.dress_code}</p>}
+      {accionesPrimero && children && <div>{children}</div>}
       {!pasado && (
         <>
           {/* El mapa, sólo en la tarjeta de hoy: en una lista de filas pesaba
@@ -181,7 +186,7 @@ export default function TurnoSuave({
           </div>
         </>
       )}
-      {children && <div>{children}</div>}
+      {!accionesPrimero && children && <div>{children}</div>}
       {/* U110: discreto, sin acento. */}
       <p className="text-center">
         <Link

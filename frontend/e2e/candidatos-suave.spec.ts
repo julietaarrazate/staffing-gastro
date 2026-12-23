@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { blockExternalHosts, injectSession, isoEnDias, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
+import { blockExternalHosts, confirmarEleccion, injectSession, isoEnDias, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
 
 /**
  * Candidatos y el «¡Oído!» al elegir, con la dirección suave (2026-11-20,
@@ -174,6 +174,7 @@ test("al elegir aparece «¡Oído!»: dice que falta que confirme y lleva al cha
   });
   await page.goto("/shifts/shift-1/candidates");
   await page.getByRole("button", { name: "Elegir a Sofía", exact: true }).click();
+  await confirmarEleccion(page, "Sofía");
 
   const oido = page.getByRole("dialog", { name: "¡Oído! Elegiste a Sofía" });
   await expect(oido).toBeVisible();
@@ -205,6 +206,7 @@ test("«¡Oído!» con «reducir movimiento»: nada se anima y entra todo en un 
   await page.route("**/api/v1/shifts/shift-1/assign", (r) => r.fulfill(json({ ...SHIFT, status: "asignado" })));
   await page.goto("/shifts/shift-1/candidates");
   await page.getByRole("button", { name: "Elegir a Sofía", exact: true }).click();
+  await confirmarEleccion(page, "Sofía");
   const oido = page.getByTestId("oido-elegido");
   await expect(oido).toBeVisible();
   for (const pieza of [".oido-sello", ".oido-llega-izq", ".oido-llega-der"]) {
@@ -285,6 +287,7 @@ test("«¡Oído!» sin nombre del local: no hay un «El local» vacío para el l
   await page.route("**/api/v1/shifts/shift-1/assign", (r) => r.fulfill(json({ ...SHIFT, company_name: null, status: "asignado", worker_profile_id: "wp-1" })));
   await page.goto("/shifts/shift-1/candidates");
   await page.getByRole("button", { name: "Elegir a Sofía", exact: true }).click();
+  await confirmarEleccion(page, "Sofía");
   const oido = page.getByRole("dialog", { name: "¡Oído! Elegiste a Sofía" });
   await expect(oido).toBeVisible();
   await expect(oido.getByRole("img", { name: "El local" })).toHaveCount(0);
@@ -385,6 +388,8 @@ test.describe("en la compu, la lista con la ficha al lado", () => {
     await expect(ficha).toContainText("Bio de Lucas Medina.");
     await expect(ficha.getByRole("link", { name: "Ver ficha completa" })).toHaveAttribute("href", "/workers/wp-2");
     await ficha.getByRole("button", { name: "Elegir a Lucas", exact: true }).click();
+    expect(asignado).toBeNull(); // primero pregunta (ADR-0053)
+    await confirmarEleccion(page, "Lucas");
     await expect.poll(() => asignado).toEqual({ worker_profile_id: "wp-2" });
   });
 

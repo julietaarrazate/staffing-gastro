@@ -165,3 +165,12 @@ export function isoDesdeJueves(dias: number, hora = "20:00"): string {
   );
   return `${dia}T${hora}:00-03:00`;
 }
+
+/**
+ * «¿Elegís a Ana?» (ADR-0053): la pregunta antes de asignar. Contesta que sí.
+ * `nombre` es el de pila; con quien se ofreció para ya, el verbo es «aceptar».
+ */
+export async function confirmarEleccion(page: Page, nombre: string, verbo: "elegir" | "aceptar" = "elegir") {
+  const pregunta = page.getByRole("dialog", { name: `¿${verbo === "elegir" ? "Elegís" : "Aceptás"} a ${nombre}?` });
+  await pregunta.getByRole("button", { name: `Sí, ${verbo} a ${nombre}`, exact: true }).click();
+}

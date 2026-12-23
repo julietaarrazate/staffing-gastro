@@ -142,11 +142,14 @@ test("perfil sin historial: «Volver» lleva a Buscar", async ({ page }) => {
   await expect(page).toHaveURL(/\/search/);
 });
 
-test("turno asignado: el aviso dice que ya tiene a alguien", async ({ page }) => {
+test("turno asignado: dice que espera la respuesta y no ofrece elegir a nadie de la lista", async ({ page }) => {
   await setupCandidatos(page, "asignado");
   await page.goto("/shifts/shift-1/candidates");
-  await expect(page.getByTestId("candidatos-turno-cerrado")).toContainText("ya tiene a alguien asignado");
-  await expect(page.getByRole("button", { name: /^Elegir/ })).toHaveCount(0);
+  // ADR-0053: ya no es un turno «cerrado» a secas, la respuesta tiene un plazo
+  // (todo lo que se puede hacer desde acá, en `turnos-sin-trabas.spec.ts`).
+  await expect(page.getByTestId("esperando-a-quien-elegiste")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Elegir a (?!otra persona)/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Elegir", exact: true })).toHaveCount(0);
   // Con alguien asignado el turno sigue vivo: la garantía («si no se presenta,
   // reabrís el turno») todavía aplica.
   await expect(page.getByText("Si algo falla")).toBeVisible();

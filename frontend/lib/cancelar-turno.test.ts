@@ -5,11 +5,15 @@ import {
   isCancellable,
   isLateCancellation,
   LATE_CANCELLATION_WARNING,
+  porQueNoSeCancela,
   withFreshState,
 } from "@/lib/cancelar-turno";
 import type { Shift, ShiftStatus } from "@/lib/types";
 
 const CON_TRABAJADOR = "wp-1";
+const enMinutos = (min: number) => new Date(Date.now() + min * 60_000).toISOString();
+/** Un horario que todavía no terminó. */
+const SIN_TERMINAR = enMinutos(120);
 
 describe("isLateCancellation", () => {
   it.each<ShiftStatus>(["confirmado", "en_camino", "check_in", "trabajando", "check_out"])(
@@ -46,6 +50,16 @@ describe("cancelConfirmCopy", () => {
     );
   });
 
+  it.each<ShiftStatus>(["check_in", "trabajando"])(
+    "%s: la persona ya está en el local; dice que coordine el pago de lo que trabajó (ADR-0053)",
+    (status) => {
+      const copy = cancelConfirmCopy({ status, worker_profile_id: CON_TRABAJADOR });
+      expect(copy.lateCancellation).toBe(LATE_CANCELLATION_WARNING);
+      expect(copy.body).toContain("La persona ya está en el local");
+      expect(copy.body).toContain("Coordiná por el chat el pago de lo que trabajó.");
+    }
+  );
+
   it("asignado sin confirmar: se le avisa, pero no cuesta nada", () => {
     const copy = cancelConfirmCopy({ status: "asignado", worker_profile_id: CON_TRABAJADOR });
     expect(copy.lateCancellation).toBeNull();
@@ -76,23 +90,51 @@ describe("isCancellable", () => {
   it.each<ShiftStatus>(["finalizado", "pagado", "cancelado", "no_cubierto"])(
     "%s es terminal: ya no se cancela",
     (status) => {
-      expect(isCancellable(status)).toBe(false);
+      expect(isCancellable({ status, end_at: SIN_TERMINAR })).toBe(false);
     }
   );
 
   it.each<ShiftStatus>(["check_out"])(
     "%s (salida marcada) ya se trabajó: se finaliza y se paga, no se cancela (U081)",
     (status) => {
-      expect(isCancellable(status)).toBe(false);
+      expect(isCancellable({ status, end_at: SIN_TERMINAR })).toBe(false);
     }
   );
 
   it.each<ShiftStatus>(["borrador", "publicado", "asignado", "confirmado", "check_in", "trabajando"])(
     "%s se puede cancelar",
     (status) => {
-      expect(isCancellable(status)).toBe(true);
+      expect(isCancellable({ status, end_at: SIN_TERMINAR })).toBe(true);
     }
   );
+
+  it.each<ShiftStatus>(["check_in", "trabajando"])(
+    "%s con el horario cumplido ya se trabajó, aunque nadie haya marcado la salida (ADR-0053)",
+    (status) => {
+      const fin = new Date("2026-11-20T15:00:00Z").getTime();
+      const turno = { status, end_at: "2026-11-20T15:00:00Z" };
+      expect(isCancellable(turno, fin - 1)).toBe(true);
+      expect(isCancellable(turno, fin)).toBe(false);
+    }
+  );
+
+  it("sin la llegada marcada, el horario cumplido no cambia nada", () => {
+    for (const status of ["publicado", "asignado", "confirmado", "en_camino"] as const) {
+      expect(isCancellable({ status, end_at: enMinutos(-60) })).toBe(true);
+    }
+  });
+});
+
+describe("porQueNoSeCancela", () => {
+  it("dice qué hacer en vez de cancelar", () => {
+    expect(porQueNoSeCancela({ status: "check_out", end_at: enMinutos(-60) })).toBe(
+      "La salida ya está marcada: este turno se cierra y se paga, no se cancela."
+    );
+    expect(porQueNoSeCancela({ status: "check_in", end_at: enMinutos(-60) })).toContain("tocá «Ya se fue»");
+    expect(porQueNoSeCancela({ status: "pagado", end_at: enMinutos(-60) })).toBe(
+      "Este turno ya no se puede cancelar."
+    );
+  });
 });
 
 describe("withFreshState", () => {
@@ -150,7 +192,11 @@ describe("withFreshState", () => {
 });
 
 describe("cancelEventConfirmCopy (U084)", () => {
-  const puesto = (status: ShiftStatus, worker: string | null = null) => ({ status, worker_profile_id: worker });
+  const puesto = (status: ShiftStatus, worker: string | null = null, end_at = SIN_TERMINAR) => ({
+    status,
+    worker_profile_id: worker,
+    end_at,
+  });
 
   it("cuenta sólo lo que se puede cancelar y suma una tardía por confirmado", () => {
     const copy = cancelEventConfirmCopy([
@@ -178,5 +224,13 @@ describe("cancelEventConfirmCopy (U084)", () => {
 
   it("nada para cancelar", () => {
     expect(cancelEventConfirmCopy([puesto("pagado", "w1")]).count).toBe(0);
+  });
+
+  it("un puesto ya trabajado y sin la salida marcada no se cuenta (ADR-0053)", () => {
+    const trabajado = puesto("check_in", "w1", enMinutos(-30));
+    expect(cancelEventConfirmCopy([trabajado]).count).toBe(0);
+    const copy = cancelEventConfirmCopy([trabajado, puesto("confirmado", "w2")]);
+    expect(copy.count).toBe(1);
+    expect(copy.lateCancellation).toBe("Una persona ya confirmó: te suma una cancelación tardía. La ves en tu perfil.");
   });
 });

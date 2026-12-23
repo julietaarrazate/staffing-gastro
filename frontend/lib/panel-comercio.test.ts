@@ -360,6 +360,19 @@ describe("enMarchaAhora, postulantesEsperando y pendientesDelComercio", () => {
     ]);
   });
 
+  it("para atender: terminó el horario y nadie marcó la salida (ADR-0053)", () => {
+    const horario = { start_at: "2026-11-20T06:00:00-03:00", end_at: "2026-11-20T11:00:00-03:00" };
+    expect(
+      pendientesDelComercio(
+        [
+          turno("olvidada", "check_in", horario),
+          turno("enCurso", "trabajando", { start_at: horario.start_at, end_at: "2026-11-20T13:00:00-03:00" }),
+        ],
+        AHORA
+      ).map((p) => [p.shift.id, p.que])
+    ).toEqual([["olvidada", "salida"]]);
+  });
+
   it("un borrador cuyo inicio ya pasó no se ofrece para publicar", () => {
     expect(pendientesDelComercio([turno("viejo", "borrador", { start_at: AYER })], AHORA)).toEqual([]);
   });

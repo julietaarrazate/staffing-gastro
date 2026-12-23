@@ -96,9 +96,12 @@ export function porQueNoHayAQuienElegir(lista: readonly ParaElegir[]): string | 
     return "Nadie de esta lista verificó su identidad todavía, así que por ahora no podés elegir. En la app ya les avisamos que les falta: cuando alguien la verifique, vas a poder elegirlo acá.";
   }
   if (sinVerificar === 0) {
-    return lista.length === 1
-      ? "La única persona de esta lista ya tiene otro turno a esa hora, así que por ahora no podés elegir."
-      : "Todas las personas de esta lista ya tienen otro turno a esa hora, así que por ahora no podés elegir.";
+    // Sólo pasa con quienes se postularon: Recomendados no trae a nadie ocupado.
+    const quienes =
+      lista.length === 1
+        ? "La única persona de esta lista ya tiene otro turno a esa hora"
+        : "Todas las personas de esta lista ya tienen otro turno a esa hora";
+    return `${quienes}. Fijate en Recomendados: ahí podés elegir o invitar a otras.`;
   }
   return "Por ahora no podés elegir a nadie de esta lista: a unas personas les falta verificar su identidad y otras ya tienen un turno a esa hora.";
 }

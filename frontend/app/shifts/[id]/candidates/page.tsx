@@ -323,6 +323,16 @@ function ShiftCandidatesContent() {
     try {
       await api.post<Shift>(`/shifts/${shiftId}/unassign`, undefined, token, undefined, keyFor(attemptKey));
       clearIdempotencyKey(attemptKey);
+      // En la compu, la ficha pasa a la siguiente que se puede elegir: a quien
+      // se soltó la lista lo manda al final.
+      const siguiente = applicants.find(
+        (a) =>
+          a.worker_profile_id !== shift?.worker_profile_id &&
+          !isUnassigned(a) &&
+          !a.falta_verificar &&
+          !a.ocupado_a_esa_hora
+      );
+      setVerId(siguiente?.worker_profile_id ?? null);
       toast("Listo: ya podés elegir a otra persona.", "success");
     } catch (err) {
       clearSiTermino(attemptKey, err);

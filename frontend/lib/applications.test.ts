@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
-import type { ApplicationStatus } from "@/lib/types";
+import type { ApplicationStatus, UnassignedReason } from "@/lib/types";
 import {
   appliedShiftIds,
   enviarPostulacion,
@@ -15,8 +15,8 @@ vi.mock("@/lib/api", async (importOriginal) => ({
   api: { post: (...a: unknown[]) => post(...a) },
 }));
 
-function application(shift_id: string, status: ApplicationStatus) {
-  return { shift_id, status };
+function application(shift_id: string, status: ApplicationStatus, motivo?: UnassignedReason) {
+  return { shift_id, status, motivo };
 }
 
 describe("appliedShiftIds", () => {
@@ -39,6 +39,18 @@ describe("appliedShiftIds", () => {
     const apps = [application("turno-1", "desasignada"), application("turno-2", "pendiente")];
     expect(appliedShiftIds(apps).has("turno-1")).toBe(true);
     expect([...unassignedShiftIds(apps)]).toEqual(["turno-1"]);
+  });
+
+  it("a quien se le pasó el plazo para confirmar se le vuelve a ofrecer (ADR-0053)", () => {
+    const vencida = [application("turno-1", "desasignada", "sin_respuesta")];
+    expect(appliedShiftIds(vencida).has("turno-1")).toBe(false);
+    expect(unassignedShiftIds(vencida).has("turno-1")).toBe(false);
+    // Rechazar, cancelar, faltar o que el comercio elija a otra persona no: decide el comercio.
+    for (const motivo of ["rechazo", "cancelacion", "ausencia", "cambio"] as const) {
+      const apps = [application("turno-1", "desasignada", motivo)];
+      expect(appliedShiftIds(apps).has("turno-1")).toBe(true);
+      expect(unassignedShiftIds(apps).has("turno-1")).toBe(true);
+    }
   });
 
   it("sin postulaciones no hay turnos postulados", () => {
