@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 type OpenGraph = NonNullable<Metadata["openGraph"]>;
+type TarjetaDeX = Extract<NonNullable<Metadata["twitter"]>, { card: "summary_large_image" }>;
 
 /**
  * Datos de la imagen de vista previa que necesitan las páginas (sin el
@@ -10,11 +11,19 @@ export const OG_ALT = "oído — Personal gastronómico, ya.";
 export const OG_SQUARE = { width: 1200, height: 1200 };
 export const OG_WIDE = { width: 1200, height: 630 };
 /**
- * La versión cuadrada en JPEG (`app/og/oido.jpg/route.ts`). Lleva la fecha del
- * dibujo: WhatsApp y las redes guardan la miniatura por dirección, y sin
- * cambiarla siguen mostrando la anterior. Cambiarla cuando cambie el dibujo.
+ * La fecha del dibujo, que va en la dirección de las dos miniaturas: WhatsApp,
+ * X y las demás la guardan por dirección, y sin cambiarla siguen mostrando la
+ * anterior. Cambiarla cuando cambie el dibujo (`lib/og.test.ts` avisa).
  */
-export const OG_IMAGE_URL = "/og/oido.jpg?v=2026-12-15";
+export const OG_DIBUJO = "2026-12-15";
+/** La cuadrada, para WhatsApp, Facebook e iMessage (`app/og/oido.jpg/route.ts`). */
+export const OG_IMAGE_URL = `/og/oido.jpg?v=${OG_DIBUJO}`;
+/**
+ * La apaisada, para X (`app/og/oido-x.jpg/route.ts`). Hasta el 2026-12-23 era
+ * `app/twitter-image.tsx`: Next le ponía a la dirección un código que sale de
+ * ese archivo y no del dibujo, así que fue la misma con todos los logos.
+ */
+export const X_IMAGE_URL = `/og/oido-x.jpg?v=${OG_DIBUJO}`;
 /**
  * Medidas del PNG del isotipo que va adentro de la miniatura desde el
  * 2026-12-13 (`assets/og/isotipo-blanco.png`: la palabra «oído» escrita a
@@ -47,4 +56,13 @@ export const OG_COMUN: OpenGraph = {
   type: "website",
   // Diseño en `lib/og-brand.tsx`; ver `app/og/oido.jpg/route.ts`.
   images: [{ url: OG_IMAGE_URL, width: OG_SQUARE.width, height: OG_SQUARE.height, alt: OG_ALT, type: "image/jpeg" }],
+};
+
+/**
+ * Lo mismo para X. También acá un `twitter` propio reemplaza el del layout
+ * entero, y sin imagen X usa la cuadrada y la recorta arriba y abajo.
+ */
+export const X_COMUN: TarjetaDeX = {
+  card: "summary_large_image",
+  images: [{ url: X_IMAGE_URL, width: OG_WIDE.width, height: OG_WIDE.height, alt: OG_ALT, type: "image/jpeg" }],
 };

@@ -19,7 +19,7 @@ import RegistroServiceWorker from "@/components/RegistroServiceWorker";
 import MedicionVisitas from "@/components/MedicionVisitas";
 import Analitica from "@/components/Analitica";
 import { ICONO_V, SITE_URL } from "@/lib/site";
-import { OG_COMUN } from "@/lib/og";
+import { OG_COMUN, X_COMUN } from "@/lib/og";
 import { LETRAS_PASE } from "@/components/landing/pase/letras";
 
 // Inter: texto e interfaz (spec del diseñador). Reemplaza a Geist como sans
@@ -98,7 +98,7 @@ export const metadata: Metadata = {
     ...OG_COMUN,
   },
   twitter: {
-    card: "summary_large_image",
+    ...X_COMUN,
     title: `oído — ${TAGLINE}`,
     description: DESCRIPTION,
   },

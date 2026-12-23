@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { PREGUNTA_YA_FUNCIONA } from "@/components/landing/preguntas";
-import { OG_COMUN } from "@/lib/og";
+import { OG_COMUN, X_COMUN } from "@/lib/og";
 import { ORGANIZACION_ID } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 import type { WorkerSkill } from "@/lib/types";
@@ -582,7 +582,8 @@ export function listaDePuestos(): Record<string, unknown> {
 /**
  * Título (`absolute`, sin el « — Oído» de la plantilla: cada título ya dice
  * Oído o es una pregunta de búsqueda), descripción, canónica y vista previa.
- * Un `openGraph` propio reemplaza el del layout: va con `OG_COMUN`.
+ * Un `openGraph` o un `twitter` propio reemplaza el del layout: van con
+ * `OG_COMUN` y `X_COMUN`, que traen la imagen.
  */
 export function metadataDe(p: PaginaPublica): Metadata {
   return {
@@ -590,6 +591,6 @@ export function metadataDe(p: PaginaPublica): Metadata {
     description: p.descripcion,
     alternates: { canonical: p.ruta },
     openGraph: { ...OG_COMUN, title: p.titulo, description: p.descripcion, url: p.ruta },
-    twitter: { card: "summary_large_image", title: p.titulo, description: p.descripcion },
+    twitter: { ...X_COMUN, title: p.titulo, description: p.descripcion },
   };
 }

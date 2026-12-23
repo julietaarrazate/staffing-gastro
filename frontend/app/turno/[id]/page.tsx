@@ -5,7 +5,7 @@ import { buildShiftSummary } from "@/lib/shift-share";
 import ShiftDetail from "@/components/ShiftDetail";
 import { SITE_URL } from "@/lib/site";
 import { cldOgImage } from "@/lib/cloudinary";
-import { OG_IMAGE_URL } from "@/lib/og";
+import { OG_IMAGE_URL, X_IMAGE_URL } from "@/lib/og";
 import { getTurnoPublico } from "@/lib/turno-publico";
 import { jobPostingDe, jsonLd } from "@/lib/seo";
 
@@ -66,7 +66,7 @@ export async function generateMetadata({
   const ogImage = cover
     ? { url: cldOgImage(cover, 1200, 1200), width: 1200, height: 1200, alt: title }
     : { url: OG_IMAGE_URL, width: 1200, height: 1200, alt: title };
-  const twitterImage = cover ? cldOgImage(cover, 1200, 630) : "/twitter-image";
+  const twitterImage = cover ? cldOgImage(cover, 1200, 630) : X_IMAGE_URL;
 
   return {
     // `absolute`: el título ya termina en "— Oído" (va igual a `og:title`), y

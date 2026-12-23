@@ -133,7 +133,8 @@ Etapas y resultados en
   **todas** las páginas dan 500 en el Worker. Es el mismo tipo de bug que
   OpenNext arregló en 1.17.3 para `prefetch-hints.json`. Al subir OpenNext,
   probar sin el parche y borrarlo si ya no hace falta.
-- **Trampa 2, imágenes de vista previa:** `/og/oido.jpg` y `/twitter-image`
+- **Trampa 2, imágenes de vista previa:** `/og/oido.jpg` y `/og/oido-x.jpg`
+  (hasta el 2026-12-23, `/twitter-image`, que sigue respondiendo con la misma)
   usan `sharp` y leen fuentes del disco, y nada de eso existe en Workers. Se
   arman en el build (como siempre) y `frontend/scripts/cf-static-assets.mjs`
   las copia a los assets estáticos, que Cloudflare sirve sin pasar por el

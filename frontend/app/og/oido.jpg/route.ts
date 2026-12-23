@@ -1,5 +1,4 @@
-import sharp from "sharp";
-import { LIENZO, OG_SQUARE, renderBrandImage } from "@/lib/og-brand";
+import { OG_SQUARE, respuestaConLaMiniatura } from "@/lib/og-brand";
 
 /**
  * La imagen de vista previa de Oído (`og:image`) como JPEG en una URL fija,
@@ -15,13 +14,6 @@ import { LIENZO, OG_SQUARE, renderBrandImage } from "@/lib/og-brand";
  */
 export const dynamic = "force-static";
 
-export async function GET() {
-  const png = Buffer.from(await (await renderBrandImage(OG_SQUARE)).arrayBuffer());
-  const jpg = await sharp(png).flatten({ background: LIENZO }).jpeg({ quality: 85 }).toBuffer();
-  return new Response(new Uint8Array(jpg), {
-    headers: {
-      "Content-Type": "image/jpeg",
-      "Cache-Control": "public, max-age=3600, must-revalidate",
-    },
-  });
+export function GET() {
+  return respuestaConLaMiniatura(OG_SQUARE);
 }

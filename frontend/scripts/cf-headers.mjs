@@ -38,10 +38,10 @@ export const HEADERS = `/*
 /logo-*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
-/og/oido.jpg
+/og/*
   Cache-Control: public, max-age=3600, must-revalidate
 
 /twitter-image
-  Content-Type: image/png
+  Content-Type: image/jpeg
   Cache-Control: public, max-age=3600, must-revalidate
 `;
