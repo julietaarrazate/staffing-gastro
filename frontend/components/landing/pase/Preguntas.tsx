@@ -6,57 +6,59 @@ import { Mas } from "./iconos";
 
 const enlace = "font-semibold text-black underline underline-offset-4";
 
+/** El renglón entero: se toca en todo su ancho y el gris lo marca. */
+const alCostado = "px-3 md:px-6";
+
 /**
- * Preguntas frecuentes: la misma lista de siempre (`../preguntas.ts`, la que
+ * Las preguntas: la misma lista de siempre (`../preguntas.ts`, la que
  * también va a los datos estructurados) con `<details>`, que se abre sin
  * JavaScript y deja el texto en el HTML aunque esté cerrada. La de instalar
  * muestra los pasos de cada celular (`InstalarPasos`).
+ *
+ * Sin título a la vista desde el 2026-12-23 (Julieta: «ya se sobreentiende»):
+ * queda para los lectores de pantalla. Una columna, sin líneas ni cuadrados:
+ * el renglón se pinta de gris al pasar, al tocarlo y mientras está abierto.
  *
  * Abajo, cómo escribirle a Oído: WhatsApp o mail (Julieta, 2026-12-13: «me
  * parece más serio»); las redes ya están en el pie.
  */
 export default function Preguntas() {
   return (
-    <section id="preguntas" aria-labelledby="preguntas-titulo" data-nav="claro" className="relative z-10 w-full bg-pase-papel px-4 py-20 sm:px-6 sm:py-28 lg:px-10">
-      <div className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-[1fr_1.4fr] lg:gap-16">
-        <Reveal>
-          <h2 id="preguntas-titulo" className="pase-titulo text-black">
-            Preguntas frecuentes
-          </h2>
-        </Reveal>
-        <Reveal delay={150}>
-          <div className="border-t border-black/15">
-            {PREGUNTAS.map((p) => (
-              <details key={p.pregunta} id={p.pregunta === PREGUNTA_INSTALAR ? "instalar" : undefined} className="pase-pregunta group border-b border-black/15">
-                <summary className="flex cursor-pointer list-none items-center gap-4 py-4 text-left [&::-webkit-details-marker]:hidden">
-                  <span className="flex-1 text-lg font-semibold text-black">{p.pregunta}</span>
-                  <span
-                    aria-hidden
-                    className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-black text-white transition-colors duration-300 group-open:bg-pase-boton"
-                  >
-                    <Mas className="size-4 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-open:rotate-45 motion-reduce:transition-none" />
-                  </span>
-                </summary>
-                {p.pregunta === PREGUNTA_INSTALAR ? (
-                  <InstalarPasos />
-                ) : (
-                  <p className="max-w-2xl pb-5 pr-14 text-base leading-relaxed text-black/75">{p.respuesta}</p>
-                )}
-              </details>
-            ))}
-          </div>
-          <p className="pase-contacto mt-6 text-base text-black/80">
-            ¿Te quedó otra duda?{" "}
-            <a href={WHATSAPP} target="_blank" rel="noopener noreferrer" data-cta="whatsapp" className={enlace}>
-              Escribinos por WhatsApp
-            </a>
-            {" o a "}
-            <a href={`mailto:${MAIL}`} data-cta="mail" className={enlace}>
-              {MAIL}
-            </a>
-          </p>
-        </Reveal>
-      </div>
+    <section id="preguntas" aria-labelledby="preguntas-titulo" data-nav="claro" className="relative z-10 w-full bg-pase-papel px-2 py-18 md:px-6 md:py-32">
+      <h2 id="preguntas-titulo" className="sr-only">
+        Preguntas frecuentes
+      </h2>
+      <Reveal className="mx-auto max-w-[50.5rem]">
+        {PREGUNTAS.map((p) => (
+          <details
+            key={p.pregunta}
+            id={p.pregunta === PREGUNTA_INSTALAR ? "instalar" : undefined}
+            className="pase-pregunta group rounded-2xl transition-colors duration-250 open:bg-black/[0.055] hover:bg-black/[0.055] active:bg-black/[0.055] md:rounded-3xl"
+          >
+            <summary className={`flex cursor-pointer list-none items-center gap-4 rounded-[inherit] py-5.5 text-left [&::-webkit-details-marker]:hidden ${alCostado}`}>
+              <span className="flex-1 text-[1.1875rem] leading-normal font-medium tracking-[-0.01em] text-black">{p.pregunta}</span>
+              <Mas className="size-4.5 shrink-0 text-black transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-open:rotate-45 motion-reduce:transition-none" />
+            </summary>
+            <div className={alCostado}>
+              {p.pregunta === PREGUNTA_INSTALAR ? (
+                <InstalarPasos />
+              ) : (
+                <p className="max-w-[37.5rem] pb-6 text-[1.0625rem] leading-normal text-black/75">{p.respuesta}</p>
+              )}
+            </div>
+          </details>
+        ))}
+        <p className={`pase-contacto mt-7 text-base text-black/80 ${alCostado}`}>
+          ¿Te quedó otra duda?{" "}
+          <a href={WHATSAPP} target="_blank" rel="noopener noreferrer" data-cta="whatsapp" className={enlace}>
+            Escribinos por WhatsApp
+          </a>
+          {" o a "}
+          <a href={`mailto:${MAIL}`} data-cta="mail" className={enlace}>
+            {MAIL}
+          </a>
+        </p>
+      </Reveal>
     </section>
   );
 }

@@ -1,4 +1,4 @@
-# Landing: las tarjetas crecen también en computadoras de poca altura (#942)
+# Landing: las tarjetas crecen en computadoras de poca altura, y las preguntas sin título (#942)
 
 **Pedido:** Julieta (2026-12-22), con el cambio ya armado y probado en una copia
 (se aplicó tal cual). A 1280x577 la tarjeta del centro medía 115 px; en la
@@ -38,3 +38,22 @@ de `globals.css`):
 **Pruebas:** una nueva a 1280x577, en los dos lados de la pastilla: las catorce
 miden 180 px o más en el centro, ninguna toca la pastilla ni otra tarjeta, y el
 contenido queda debajo del encabezado y dentro de la pantalla.
+
+## Las preguntas, sin título y en una columna (2026-12-23)
+
+**Pedido:** Julieta, con dos fotos de la referencia: que se vean así en el
+celular y en la compu, y sin «Preguntas frecuentes», que «ya se sobreentiende».
+Va en este PR para que las pruebas de GitHub corran una sola vez.
+
+**Qué cambió** (`components/landing/pase/Preguntas.tsx`): una columna centrada
+de 808 px, sin líneas ni cuadrados negros; la pregunta y un «+» fino que gira. El
+renglón se pinta de gris, con las puntas redondeadas, al pasar, al tocarlo y
+mientras está abierto, y se toca en todo su ancho. El título queda para los
+lectores de pantalla. Siguen iguales el fondo papel, las cinco preguntas, las
+respuestas y el contacto.
+
+**Pruebas:** dos nuevas, a 390x844 y a 1440x900. La suite completa corrió sobre
+las tarjetas: 1.874 pasaron, 21 salteadas y 1 falló (`compu-tarjetas-inicio`,
+«con "Tu turno de hoy"…» a 1440). Repetida sola pasó 30 de 30: mide dos tarjetas
+una después de la otra mientras la pantalla carga, y este PR no la toca. Sobre
+las preguntas corrió la prueba corta de la ADR-0051 (#943).

@@ -27,7 +27,7 @@ La landing (`/`) es «Pase» (`frontend/components/landing/pase/`):
 |---|---|---|
 | Negro | `#0a0a0a` | El inicio, la comanda del celular, el menú y el lienzo detrás de la página; el pie va en negro pleno |
 | Claro | `#e8e5e9` | «Alguien libre, a pocas cuadras» y «Precios» |
-| Papel | `#f0eded` | «Preguntas frecuentes», las calles del plano, el papel de la comanda |
+| Papel | `#f0eded` | Las preguntas (sin título a la vista y en una columna desde el 2026-12-23), las calles del plano, el papel de la comanda |
 | Tomate | `#d63b22` | La franja de quien trabaja, el subrayado del título, el camino ya recorrido |
 | Tomate de botón | `#b8321c` | El botón fuerte (letra blanca, 5,98:1), el sello «¡Oído!» |
 

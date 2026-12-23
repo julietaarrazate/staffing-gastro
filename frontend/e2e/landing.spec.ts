@@ -995,6 +995,38 @@ test("las preguntas cuentan el arranque en positivo y por toda la Ciudad", async
   await expect(preguntas.getByText(/Todavía no|Abrimos primero en Palermo/)).toHaveCount(0);
 });
 
+for (const [ancho, alto] of [[390, 844], [1440, 900]] as const) {
+  test(`las preguntas van sin título a la vista, en una columna, y la abierta se pinta de gris, a ${ancho}x${alto}`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: alto });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await sinSesion(page);
+    await page.goto("/");
+    const seccion = page.locator("#preguntas");
+    await seccion.scrollIntoViewIfNeeded();
+    // Julieta, 2026-12-23: «ya se sobreentiende». El título queda para los lectores de pantalla.
+    const titulo = await seccion.getByRole("heading", { name: "Preguntas frecuentes" }).boundingBox();
+    expect(titulo!.width).toBeLessThanOrEqual(1);
+    const filas = seccion.locator("details");
+    const cajas = await filas.evaluateAll((els) =>
+      els.map((e) => e.getBoundingClientRect()).map((r) => ({ x: Math.round(r.x), ancho: Math.round(r.width), arriba: r.top, abajo: r.bottom })),
+    );
+    // Todas del mismo ancho, centradas y una debajo de la otra.
+    expect(new Set(cajas.map((c) => `${c.x}/${c.ancho}`)).size).toBe(1);
+    expect(Math.abs(cajas[0].x * 2 + cajas[0].ancho - ancho)).toBeLessThanOrEqual(1);
+    for (let i = 1; i < cajas.length; i++) expect(cajas[i].arriba).toBeGreaterThanOrEqual(cajas[i - 1].abajo - 1);
+    // El renglón se toca en todo su ancho, también en la punta.
+    const sinPintar = "rgba(0, 0, 0, 0)";
+    const segunda = filas.nth(1);
+    await expect(segunda).toHaveCSS("background-color", sinPintar);
+    await segunda.locator("summary").click({ position: { x: cajas[1].ancho - 4, y: 36 } });
+    await expect(segunda).toHaveAttribute("open", "");
+    await page.mouse.move(1, 1);
+    await expect(segunda).not.toHaveCSS("background-color", sinPintar);
+    await expect(filas.nth(2)).toHaveCSS("background-color", sinPintar);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+}
+
 test("el pie tiene «Compartir»: abre el menú del teléfono con el link, o WhatsApp si no hay", async ({ page }) => {
   // Con menú de compartir (celular): recibe el texto y el link por separado.
   await page.addInitScript(() => {
