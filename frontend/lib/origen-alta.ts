@@ -15,7 +15,9 @@
  * dirección. Viaja como `utm_source`, así cuenta junto con un `?ref=x`.
  * WhatsApp, Telegram y el mail casi nunca avisan: para ésos hace falta el
  * código. Un origen ya guardado no se pisa: el código dice más, y entre dos
- * redes vale la primera (la que hizo conocer Oído).
+ * redes vale la primera (la que hizo conocer Oído). El de «Compartir»
+ * (`REF_COMPARTIR`) no dice por dónde se mandó: si se reconoce la red, van los
+ * dos («x/compartir»).
  *
  * `localStorage` y no `sessionStorage`: mucha gente ve el enlace en el
  * celular y se da de alta otro día. Vale 30 días; gana el último enlace con
@@ -53,9 +55,22 @@ export function origenDeUrl(search: string): OrigenAlta | null {
   return Object.keys(origen).length > 0 ? origen : null;
 }
 
-/** Guarda el origen de la URL de entrada, si trae uno. */
-export function capturarOrigen(search: string, ahora: number = Date.now()): void {
-  const origen = origenDeUrl(search);
+/** El `?ref=` del botón «Compartir» de la landing (`lib/landing-share.ts`). */
+export const REF_COMPARTIR = "compartir";
+
+/**
+ * Guarda de dónde entró: el código del enlace (`location.search`) o, si no
+ * trae, la red que avisa el navegador (`document.referrer`).
+ */
+export function capturarOrigen(search: string, referrer: string, ahora: number = Date.now()): void {
+  const delEnlace = origenDeUrl(search);
+  const red = redDeReferrer(referrer);
+  let origen = delEnlace;
+  if (red && delEnlace?.ref === REF_COMPARTIR) {
+    origen = { utm_source: red, utm_campaign: REF_COMPARTIR };
+  } else if (red && !delEnlace && !origenGuardado(ahora)) {
+    origen = { utm_source: red };
+  }
   if (!origen) return;
   try {
     window.localStorage.setItem(CLAVE, JSON.stringify({ ...origen, guardado: ahora }));
@@ -68,10 +83,10 @@ export function capturarOrigen(search: string, ahora: number = Date.now()): void
 const REDES: Record<string, readonly string[]> = {
   x: ["t.co", "x.com", "twitter.com", "com.twitter.android"],
   instagram: ["instagram.com", "com.instagram.android"],
-  facebook: ["facebook.com", "fb.com", "com.facebook.katana", "com.facebook.orca"],
-  threads: ["threads.net", "threads.com"],
+  facebook: ["facebook.com", "fb.com", "com.facebook.katana", "com.facebook.lite", "com.facebook.orca"],
+  threads: ["threads.net", "threads.com", "com.instagram.barcelona"],
   linkedin: ["linkedin.com", "lnkd.in", "com.linkedin.android"],
-  tiktok: ["tiktok.com"],
+  tiktok: ["tiktok.com", "com.zhiliaoapp.musically"],
   youtube: ["youtube.com", "youtu.be", "com.google.android.youtube"],
   whatsapp: ["whatsapp.com", "wa.me", "com.whatsapp", "com.whatsapp.w4b"],
   telegram: ["telegram.org", "t.me", "org.telegram.messenger"],
@@ -97,17 +112,6 @@ export function redDeReferrer(referrer: string): string | null {
     if (sitios.some((sitio) => host === sitio || host.endsWith(`.${sitio}`))) return red;
   }
   return null;
-}
-
-/** Guarda la red de entrada, si se reconoce y no hay ya un origen vigente. */
-export function capturarRed(referrer: string, ahora: number = Date.now()): void {
-  const red = redDeReferrer(referrer);
-  if (!red || origenGuardado(ahora)) return;
-  try {
-    window.localStorage.setItem(CLAVE, JSON.stringify({ utm_source: red, guardado: ahora }));
-  } catch {
-    // Sin almacenamiento: el alta queda «directo».
-  }
 }
 
 /** El origen guardado si sigue vigente; si venció o está roto, se borra. */

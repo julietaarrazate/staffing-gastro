@@ -10,15 +10,18 @@ sin código.
 **Qué cambió:**
 
 - **La red se reconoce sola** cuando el link no trae código
-  (`frontend/lib/origen-alta.ts`, `redDeReferrer` y `capturarRed`): X, Instagram,
+  (`frontend/lib/origen-alta.ts`, `redDeReferrer`): X, Instagram,
   Facebook, Threads, LinkedIn, TikTok, YouTube, Google, Bing y DuckDuckGo; también
   WhatsApp y Telegram cuando avisan, que es casi nunca. Se guarda sólo el nombre
   («x»), no la dirección, y viaja como `utm_source`: cuenta junto con `?ref=x`. No
   hizo falta tocar el backend.
-- **Qué gana:** el código del link, siempre. Entre dos redes, la primera.
+- **Qué gana:** el código del link. Entre dos redes, la primera.
   `accounts.google.com` no cuenta: es la vuelta de «Continuar con Google».
 - **«Compartir» manda `https://www.oido.com.ar/?ref=compartir`**
-  (`lib/landing-share.ts`). La dirección canónica sigue siendo la de siempre.
+  (`lib/landing-share.ts`). La dirección canónica sigue siendo la de siempre. Ese
+  código no dice por dónde se mandó: si en esa entrada se reconoce la red, se
+  guardan los dos y en «Métricas» se lee «x/compartir». Lo encontró la revisión:
+  con el código solo, compartir en X con el botón escondía que era X.
 - La nota de «Altas por origen» en «Métricas» cuenta la regla nueva.
 
 **Privacidad:** `/privacidad` describe el código del link y no la red detectada.

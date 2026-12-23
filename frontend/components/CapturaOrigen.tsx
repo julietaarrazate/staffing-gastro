@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { capturarOrigen, capturarRed } from "@/lib/origen-alta";
+import { capturarOrigen } from "@/lib/origen-alta";
 
 /**
  * Guarda de qué enlace llegó la persona (`?ref=`, `utm_*`) al abrir la app o,
@@ -10,8 +10,7 @@ import { capturarOrigen, capturarRed } from "@/lib/origen-alta";
  */
 export default function CapturaOrigen() {
   useEffect(() => {
-    capturarOrigen(window.location.search);
-    capturarRed(document.referrer);
+    capturarOrigen(window.location.search, document.referrer);
   }, []);
   return null;
 }

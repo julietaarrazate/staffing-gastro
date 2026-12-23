@@ -8,12 +8,14 @@
  * compartir del teléfono si existe, y si no, WhatsApp.
  *
  * El link lleva `?ref=compartir` (2026-12-23): la cuenta que se cree desde ahí
- * queda con ese origen (`lib/origen-alta.ts`). WhatsApp no avisa de dónde
- * viene la gente, así que sin código esas cuentas serían «directo».
+ * queda con ese origen (`lib/origen-alta.ts`), y con la red si se reconoce
+ * («x/compartir»). WhatsApp no avisa de dónde viene la gente: sin código, esas
+ * cuentas serían «directo».
  */
+import { REF_COMPARTIR } from "@/lib/origen-alta";
 import { SITE_URL } from "@/lib/site";
 
-export const LANDING_SHARE_URL = `${SITE_URL}/?ref=compartir`;
+export const LANDING_SHARE_URL = `${SITE_URL}/?ref=${REF_COMPARTIR}`;
 
 export const LANDING_SHARE_TEXT =
   "Te paso Oído: personal gastronómico en Buenos Aires. Para locales que necesitan cubrir un turno y para quienes buscan turnos cerca.";

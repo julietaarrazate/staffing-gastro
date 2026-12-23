@@ -90,7 +90,7 @@ test("con ?ref= gana el código propio; sin enlace con origen no viaja nada", as
   expect(logins).toBe(0);
 });
 
-test("sin código, se reconoce la red desde la que entró; con código, manda el código", async ({ page }) => {
+test("sin código, se reconoce la red desde la que entró; «Compartir» se guarda con la red", async ({ page }) => {
   const altas = await mockAlta(page);
   const guardado = () => page.evaluate(() => localStorage.getItem("oido_origen_alta"));
   // Toca el link en un posteo de X y se registra más tarde.
@@ -107,7 +107,8 @@ test("sin código, se reconoce la red desde la que entró; con código, manda el
   await page.goto("/register?ref=compartir", { referer: "https://t.co/AbC123" });
   await completarAlta(page);
   await expect.poll(() => altas.length).toBe(2);
-  expect(altas[1].origen).toEqual({ ref: "compartir" });
+  // El backend lo muestra como «x/compartir».
+  expect(altas[1].origen).toEqual({ utm_source: "x", utm_campaign: "compartir" });
 
   // La vuelta de «Continuar con Google» no es haber llegado por Google.
   await page.evaluate(() => localStorage.clear());
