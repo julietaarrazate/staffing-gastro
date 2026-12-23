@@ -33,6 +33,15 @@ const BY_TYPE: Record<NotificationType, string> = {
   shift_auto_finished: "/shifts",
   // Le falta cerrar un turno con la salida marcada (decisión 24): el panel.
   shift_finish_reminder: "/shifts",
+  // ADR-0053. Falta que confirme, falta la salida o ya la marcó otro.
+  confirm_reminder: "/my-shifts",
+  check_out_reminder: "/my-shifts",
+  check_out_marked: "/my-shifts",
+  // Ya no es suyo: el aviso trae el turno si se puede volver a postular; el
+  // respaldo es el Inicio, con otros turnos.
+  assignment_ended: "/feed",
+  // La persona no marcó la salida: «Ya se fue» está en el panel.
+  worker_not_checked_out: "/shifts",
   shift_reopened: "/shifts",
   worker_en_route: "/shifts",
   // Sólo al comercio (ADR-0015): si había un trabajador asignado sin

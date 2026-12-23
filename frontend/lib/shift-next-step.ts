@@ -1,4 +1,5 @@
 import { formatShiftStartPhrase } from "@/lib/datetime";
+import { canceladoTrasLaLlegada, faltaLaSalida, limiteParaConfirmar, salidaSolaPhrase } from "@/lib/plazos-turno";
 import type { Shift, ShiftStatus } from "@/lib/types";
 import { reofferedHint } from "@/lib/turno-reofrecido";
 
@@ -15,9 +16,13 @@ import { reofferedHint } from "@/lib/turno-reofrecido";
  * `action: null` = no hay nada que hacer del lado del comercio: está la
  * pelota del trabajador (confirmar, viajar, hacer check-in) o el turno ya
  * terminó. Ahí sólo se explica en qué anda.
+ *
+ * La hora también cuenta (ADR-0053): con el horario cumplido y sin la salida
+ * marcada, lo que sigue es «Ya se fue» (`checkOut`), aunque el estado siga
+ * siendo «Trabajando».
  */
 
-export type PrimaryAction = "publish" | "candidates" | "finish" | "markPaid";
+export type PrimaryAction = "publish" | "candidates" | "checkOut" | "finish" | "markPaid";
 
 export interface NextStep {
   /** Qué está pasando, en una línea, en el idioma del comercio. Vacío
@@ -184,15 +189,41 @@ export function effectiveStatus(shift: Pick<Shift, "status" | "en_route_at">): S
   return shift.status === "confirmado" && shift.en_route_at ? "en_camino" : shift.status;
 }
 
-export function nextStepFor(shift: Shift): NextStep {
+/**
+ * Lo que cambia por la hora y no por el estado (ADR-0053): cuánto le queda a
+ * quien se eligió para confirmar, el horario cumplido sin la salida marcada, y
+ * el turno que se canceló con la persona ya en el local. `null`: vale lo de
+ * siempre.
+ */
+function pasoPorLaHora(shift: Shift, name: string | null, now: number): NextStep | null {
+  if (faltaLaSalida(shift, now)) {
+    const sola = salidaSolaPhrase(shift.end_at, new Date(now));
+    const falta = name ? `${name} todavía no marcó la salida.` : "Todavía no marcó la salida.";
+    return {
+      hint: sola ? `${falta} Si nadie la marca, lo hace Oído ${sola}.` : falta,
+      action: "checkOut",
+      actionLabel: "Ya se fue",
+    };
+  }
+  if (canceladoTrasLaLlegada(shift)) {
+    return {
+      hint: `Se canceló con ${name ?? "la persona"} ya en el local. Coordiná por el chat el pago de lo que trabajó.`,
+      action: null,
+    };
+  }
+  const limite = limiteParaConfirmar(shift, new Date(now));
+  if (!limite) return null;
+  const plazo = `Tiene hasta ${limite} para confirmar.`;
+  return { hint: name ? `Asignado a ${name}. ${plazo}` : plazo, action: null };
+}
+
+export function nextStepFor(shift: Shift, now: number = Date.now()): NextStep {
+  const name = firstNameOf(shift.worker_name);
+  const porLaHora = pasoPorLaHora(shift, name, now);
+  if (porLaHora) return porLaHora;
   const status = effectiveStatus(shift);
   const base = NEXT_STEP[status] ?? { hint: "", action: null };
-  const hint = hintWithWorker(
-    status,
-    firstNameOf(shift.worker_name),
-    reconfirmacionDe(shift),
-    llegadaDe(shift),
-  );
+  const hint = hintWithWorker(status, name, reconfirmacionDe(shift), llegadaDe(shift));
   if (base.action === "candidates") {
     return {
       ...base,
@@ -233,12 +264,20 @@ export function autoFinishPhrase(
 /**
  * La línea del trabajador mientras espera el cierre: que si el comercio no lo
  * cierra, lo cierra Oído a las 72 horas de su salida (con cuándo, si se sabe).
+ * Si la salida la marcó otro (`marcadaPor`, ADR-0053) lo dice primero: la
+ * persona no la tocó y no tiene por qué saber que ya está.
  */
 export function autoFinishWorkerNote(
   checkOutIso: string | null | undefined,
   now: Date = new Date(),
+  marcadaPor: Shift["check_out_by"] = null,
 ): string {
   const at = autoFinishPhrase(checkOutIso, now);
+  if (marcadaPor) {
+    const quien =
+      marcadaPor === "comercio" ? "El comercio marcó tu salida." : "Marcamos tu salida, porque nadie la había marcado.";
+    return `${quien} Falta que el comercio cierre el turno; si no, Oído lo cierra ${at ?? "a las 72 horas"}.`;
+  }
   return at
     ? `Esperando que el comercio lo cierre. Si no, Oído lo cierra ${at} (72 horas después de tu salida).`
     : "Esperando que el comercio lo cierre. Si no, Oído lo cierra 72 horas después de tu salida.";

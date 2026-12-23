@@ -9,12 +9,21 @@ import { medir } from "@/lib/analitica";
  * sigue en la lista, al final, y es el comercio quien decide si lo vuelve a
  * elegir; el backend responde 409 si intenta postularse).
  *
+ * Salvo a quien se le pasó el plazo para confirmar (`sin_respuesta`, ADR-0053):
+ * no dijo que no, así que puede volver a postularse y el turno se le ofrece
+ * como cualquier otro.
+ *
  * Una `retirada` (la canceló él, o la app al confirmar otro turno del mismo
  * horario) ya no cuenta: mientras el turno siga abierto puede volver a
  * postularse, y el backend reactiva esa misma postulación. Una `rechazada`
  * tampoco es estar postulado.
  */
 const ACTIVE_STATUSES: readonly ApplicationStatus[] = ["pendiente", "aceptada", "desasignada"];
+
+/** Espejo de `Application.can_reapply` del backend para quien tuvo el turno. */
+function sePuedeVolverAPostular(a: Pick<ShiftApplication, "status" | "motivo">): boolean {
+  return a.status === "desasignada" && a.motivo === "sin_respuesta";
+}
 
 /**
  * Ids de los turnos a los que el trabajador está postulado hoy, a partir de
@@ -27,23 +36,30 @@ const ACTIVE_STATUSES: readonly ApplicationStatus[] = ["pendiente", "aceptada", 
  * postulación retirada desaparecía para siempre.
  */
 export function appliedShiftIds(
-  applications: readonly Pick<ShiftApplication, "shift_id" | "status">[]
+  applications: readonly Pick<ShiftApplication, "shift_id" | "status" | "motivo">[]
 ): Set<string> {
   return new Set(
-    applications.filter((a) => ACTIVE_STATUSES.includes(a.status)).map((a) => a.shift_id)
+    applications
+      .filter((a) => ACTIVE_STATUSES.includes(a.status) && !sePuedeVolverAPostular(a))
+      .map((a) => a.shift_id)
   );
 }
 
 /**
  * Ids de los turnos que el trabajador tuvo asignados y dejó (rechazó, canceló
- * o no se presentó). El detalle del turno no dice «Ya te postulaste» sino
+ * o no se presentó) y a los que no puede volver a postularse. El detalle del
+ * turno no dice «Ya te postulaste» sino
  * «Ya tuviste este turno asignado»: puede que nunca se haya postulado (lo
  * asignaron directo) y no hay una respuesta del comercio que esperar.
  */
 export function unassignedShiftIds(
-  applications: readonly Pick<ShiftApplication, "shift_id" | "status">[]
+  applications: readonly Pick<ShiftApplication, "shift_id" | "status" | "motivo">[]
 ): Set<string> {
-  return new Set(applications.filter((a) => a.status === "desasignada").map((a) => a.shift_id));
+  return new Set(
+    applications
+      .filter((a) => a.status === "desasignada" && !sePuedeVolverAPostular(a))
+      .map((a) => a.shift_id)
+  );
 }
 
 /** Código que manda el servidor cuando el turno ya empieza en menos de 6 horas

@@ -97,7 +97,10 @@ export default function CobroDeLaPersona({
 
   return (
     <div data-testid="cobro-pregunta" className="caja-resena rounded-xl bg-surface px-3 py-3">
-      <p className="text-xs font-semibold text-ink-soft">¿Ya cobraste este turno?</p>
+      <p className="text-xs font-semibold text-ink-soft">
+        {/* Cancelado con la persona ya en el local (ADR-0053): cobró, o no, la parte que trabajó. */}
+        {shift.status === "cancelado" ? "¿Te pagaron lo que trabajaste?" : "¿Ya cobraste este turno?"}
+      </p>
       {estado.comercioMarcoPagado && (
         <p className="mt-1 text-xs text-ink-soft">El comercio marcó este turno como pagado.</p>
       )}

@@ -15,9 +15,12 @@ import {
   cancelConfirmCopy,
   cancelEventConfirmCopy,
   isCancellable,
+  porQueNoSeCancela,
   withFreshState,
 } from "@/lib/cancelar-turno";
-import { nextStepFor } from "@/lib/shift-next-step";
+import { cobroParaElComercio } from "@/lib/cobro";
+import { canceladoTrasLaLlegada } from "@/lib/plazos-turno";
+import { firstNameOf, nextStepFor } from "@/lib/shift-next-step";
 import {
   FAMILY_ORDER,
   diaParaFamilia,
@@ -42,6 +45,7 @@ import MasAdelante, { type FilaFutura } from "@/components/MasAdelante";
 import { CLASE_TONO, TONO_ESTADO } from "@/components/worker/TurnoSuave";
 import TurnoPanel from "@/components/employer/TurnoPanel";
 import CieloPanel from "@/components/employer/CieloPanel";
+import DejarDeEsperar from "@/components/employer/DejarDeEsperar";
 import { medirCubiertos } from "@/lib/invitaciones";
 import PanelCompu from "@/components/employer/PanelCompu";
 import { useEsCompu } from "@/lib/use-es-compu";
@@ -121,11 +125,13 @@ const PRIMER_DIA = [
   },
 ];
 
-type Action = "publish" | "cancel" | "finish" | "markPaid" | "noShow";
+type Action = "publish" | "cancel" | "unassign" | "checkOut" | "finish" | "markPaid" | "noShow";
 
 const ACTION_PATH: Record<Action, string> = {
   publish: "publish",
   cancel: "cancel",
+  unassign: "unassign",
+  checkOut: "company-check-out",
   finish: "finish",
   markPaid: "mark-paid",
   noShow: "no-show",
@@ -242,6 +248,8 @@ function MyShiftsPanel() {
   const [cancelChecking, setCancelChecking] = useState(false);
   const cancelCheckRef = useRef(0);
   const [confirmMarkPaidId, setConfirmMarkPaidId] = useState<string | null>(null);
+  // «Elegir a otra persona» (ADR-0053): no esperar más a quien no confirmó.
+  const [confirmUnassignId, setConfirmUnassignId] = useState<string | null>(null);
   // U084: cancelar un evento entero. Mientras se relee el panel al abrir el
   // diálogo (`askCancelEvent`), el texto queda en espera.
   const [confirmEventId, setConfirmEventId] = useState<string | null>(null);
@@ -331,6 +339,7 @@ function MyShiftsPanel() {
       confirmNoShowId !== null ||
       confirmCancelId !== null ||
       confirmMarkPaidId !== null ||
+      confirmUnassignId !== null ||
       confirmEventId !== null ||
       planLimitMessage !== null ||
       justPublishedId !== null,
@@ -354,6 +363,11 @@ function MyShiftsPanel() {
         await api.post(`/shifts/${id}/${ACTION_PATH[action]}`, undefined, token, undefined, keyFor(key));
         clearIdempotencyKey(key);
         if (action === "publish") medir("turno_publicado", { origen: "borrador" });
+        if (action === "unassign") {
+          // A elegir de nuevo. El panel se vuelve a pedir al volver.
+          router.push(`/shifts/${id}/candidates`);
+          return;
+        }
         await load();
         if (action === "publish") setJustPublishedId(id);
       } catch (err) {
@@ -430,16 +444,11 @@ function MyShiftsPanel() {
       // El diálogo se cerró (o se abrió otro) mientras llegaba: no se toca nada.
       if (cancelCheckRef.current !== check) return;
       setShifts((prev) => prev.map((s) => (s.id === id ? withFreshState(s, fresh) : s)));
-      if (!isCancellable(fresh.status)) {
+      if (!isCancellable(fresh)) {
         // Terminó, se canceló o quedó sin cubrir mientras el panel estaba
         // abierto: la tarjeta ya muestra el estado nuevo.
         setConfirmCancelId(null);
-        toast(
-          fresh.status === "check_out"
-            ? "La persona ya marcó la salida: este turno se finaliza y se paga, no se cancela."
-            : "Este turno ya no se puede cancelar.",
-          "info"
-        );
+        toast(porQueNoSeCancela(fresh), "info");
       }
     } catch {
       // Sin dato fresco: vale el estado conocido (ver arriba).
@@ -508,6 +517,11 @@ function MyShiftsPanel() {
   async function confirmMarkPaid(id: string) {
     setConfirmMarkPaidId(null);
     await run(id, "markPaid");
+  }
+
+  async function confirmUnassign(id: string) {
+    setConfirmUnassignId(null);
+    await run(id, "unassign");
   }
 
   // La semana que se ve y, adentro, el día elegido (uno que ya no está en la
@@ -668,7 +682,7 @@ function MyShiftsPanel() {
             >
               {event.covered}/{event.total} cubiertos
             </span>
-            {shifts.some((s) => s.event_id === event.eventId && isCancellable(s.status)) && (
+            {shifts.some((s) => s.event_id === event.eventId && isCancellable(s, nowMs)) && (
               <button
                 type="button"
                 onClick={() => void askCancelEvent(event.eventId)}
@@ -733,11 +747,14 @@ function MyShiftsPanel() {
               onMarkPaid={() => askMarkPaid(shift.id)}
               onNoShow={() => setConfirmNoShowId(shift.id)}
               onYaLlego={(aHorario) => void yaLlego(shift.id, aHorario)}
+              onOtraPersona={() => void tapGuard.run(() => setConfirmUnassignId(shift.id))}
               onCancel={() => void askCancel(shift.id)}
             />
           )}
           cobro={(shift) =>
-            shift.status === "finalizado" || shift.status === "pagado" ? <CobroEnElTurno shift={shift} /> : null
+            shift.status === "finalizado" || shift.status === "pagado" || canceladoTrasLaLlegada(shift) ? (
+              <CobroEnElTurno shift={shift} />
+            ) : null
           }
           calificar={(shift, onMiNota) =>
             shift.status === "finalizado" || shift.status === "pagado" ? (
@@ -984,8 +1001,15 @@ function MyShiftsPanel() {
                           onMarkPaid={() => askMarkPaid(shift.id)}
                           onNoShow={() => setConfirmNoShowId(shift.id)}
                           onYaLlego={(aHorario) => void yaLlego(shift.id, aHorario)}
+                          onOtraPersona={() => void tapGuard.run(() => setConfirmUnassignId(shift.id))}
                           onCancel={() => void askCancel(shift.id)}
                         />
+                        {/* Lo que dijo del cobro, si lo canceló con la persona ya en el local. */}
+                        {canceladoTrasLaLlegada(shift) && cobroParaElComercio(shift) && (
+                          <div className="mt-3">
+                            <CobroEnElTurno shift={shift} />
+                          </div>
+                        )}
                         {(shift.status === "finalizado" || shift.status === "pagado") && (
                           <div className="mt-3 flex flex-col gap-2">
                             <CobroEnElTurno shift={shift} />
@@ -1177,6 +1201,14 @@ function MyShiftsPanel() {
           </Button>
         </div>
       </Modal>
+
+      <DejarDeEsperar
+        open={confirmUnassignId !== null}
+        nombre={firstNameOf(shifts.find((s) => s.id === confirmUnassignId)?.worker_name)}
+        bloqueado={tapGuard.locked}
+        onVolver={() => setConfirmUnassignId(null)}
+        onConfirmar={() => confirmUnassignId && void confirmUnassign(confirmUnassignId)}
+      />
 
       {!loading && tourPendiente && <GuidedTour steps={EMPLOYER_PANEL_TOUR} storageKey="staffya_tour_employer_panel" />}
     </div>

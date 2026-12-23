@@ -8,13 +8,13 @@ import Logo from "@/components/Logo";
 import NotificationBell from "@/components/NotificationBell";
 import { ClockIcon, MapPinIcon, MessageIcon, NavigationIcon } from "@/components/icons";
 import { formatDistance } from "@/lib/format";
-import type { InicioEstado, TurnoDeHoy } from "@/lib/inicio-estado";
+import { esDeHoy, type InicioDeHoy, type InicioEstado, type TurnoDeHoy } from "@/lib/inicio-estado";
 
 /** Lo que la tarjeta «Tu próximo turno» (sólo desde `lg`) sabe del turno de hoy. */
 export interface ProximoTurno {
   turno: TurnoDeHoy;
   /** Qué está pasando con el turno: el rótulo de la tarjeta lo dice. */
-  tipo: "hoy-mas-tarde" | "hoy-por-empezar" | "hoy-en-curso" | "hoy-empezo";
+  tipo: InicioDeHoy["tipo"];
   /** Desde donde está parada la persona, si se sabe. */
   distanciaKm: number | null;
   latitude: number | null;
@@ -112,6 +112,9 @@ export default function CieloInicio({
 }) {
   const hondo = estado.tipo === "hoy-por-empezar" || estado.tipo === "hoy-en-curso" || estado.tipo === "hoy-empezo";
   const hola = firstName ? `Hola, ${firstName}.` : "Hola.";
+  // Adónde va «Ver mi turno»: Mis turnos, y si hay que confirmar, a ese turno.
+  const verTurno =
+    estado.tipo === "te-eligieron" ? `/my-shifts?turno=${estado.turno.shiftId}` : esDeHoy(estado) ? "/my-shifts" : null;
 
   let saludo: ReactNode = hola;
   let titulo: ReactNode;
@@ -178,6 +181,23 @@ export default function CieloInicio({
           <span className="sr-only">{frase} </span>
           {turno.horaInicio}
         </h1>
+      );
+      break;
+    }
+    case "te-eligieron": {
+      const { turno, cuando, hasta } = estado;
+      titulo = (
+        <h1 className={`mt-2 ${TITULO}`} data-testid="inicio-titulo">
+          Te eligieron
+        </h1>
+      );
+      detalle = (
+        <div className="mt-3" data-testid="inicio-turno">
+          <p className="break-words text-puesto font-extrabold leading-tight tracking-[-0.01em]">
+            <PuestoEnLocal turno={turno} />, {cuando}
+          </p>
+          <p className="mt-1 break-words text-sm font-medium">Tenés hasta {hasta} para confirmar.</p>
+        </div>
       );
       break;
     }
@@ -251,9 +271,10 @@ export default function CieloInicio({
         {titulo}
         {/* Con el turno de hoy, la tarjeta «Tu turno de hoy» de la derecha dice el puesto y el
             lugar: acá no se repite. El único ámbar de la pantalla sigue siendo «Ver mi turno». */}
-        {(estado.tipo === "hoy-mas-tarde" || estado.tipo === "hoy-por-empezar" || estado.tipo === "hoy-en-curso" || estado.tipo === "hoy-empezo") && (
+        {estado.tipo === "te-eligieron" && detalle}
+        {verTurno && (
           <Link
-            href="/my-shifts"
+            href={verTurno}
             data-testid="inicio-ver-turno"
             className="boton-compu boton-compu-ambar mt-4 self-start"
           >
@@ -332,9 +353,9 @@ export default function CieloInicio({
       {detalle}
       {/* El único ámbar de la pantalla: las acciones del turno viven en Mis
           turnos, acá sólo se va para allá. */}
-      {(estado.tipo === "hoy-mas-tarde" || estado.tipo === "hoy-por-empezar" || estado.tipo === "hoy-en-curso" || estado.tipo === "hoy-empezo") && (
+      {verTurno && (
         <Link
-          href="/my-shifts"
+          href={verTurno}
           data-testid="inicio-ver-turno"
           className="boton-relieve mt-4 flex min-h-[48px] w-full items-center justify-center bg-primary px-4 text-body font-bold text-night"
         >

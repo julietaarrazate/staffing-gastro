@@ -8,6 +8,7 @@ import { Button, Sheet } from "@/components/ui";
 import ShareShiftButton from "@/components/ShareShiftButton";
 import { AlertTriangleIcon, CheckCircleIcon, CopyIcon, MessageIcon, PencilIcon } from "@/components/icons";
 import { isCancellable } from "@/lib/cancelar-turno";
+import { canceladoTrasLaLlegada } from "@/lib/plazos-turno";
 import { autoFinishPhrase, firstNameOf, nextStepFor, type PrimaryAction } from "@/lib/shift-next-step";
 import type { Shift } from "@/lib/types";
 
@@ -48,7 +49,7 @@ const NO_SHOW_ELIGIBLE = ["confirmado", "en_camino"];
  * `conLlegada`: la pantalla ofrece «Ya llegó». Vacía si el chip ya lo dice.
  */
 export function pistaDelTurno(shift: Shift, now: number, conLlegada: boolean): string {
-  const step = nextStepFor(shift);
+  const step = nextStepFor(shift, now);
   const llegada = conLlegada && NO_SHOW_ELIGIBLE.includes(shift.status) && puedeMarcarLlegada(shift, now);
   // Pasada la hora y sin llegada marcada, «Confirmó. Te avisamos cuando salga
   // para allá» ya no es lo que pasa: se dice lo que falta.
@@ -61,8 +62,9 @@ export function pistaDelTurno(shift: Shift, now: number, conLlegada: boolean): s
   return autoFinish ? `${hint} Si no lo cerrás, se cierra solo ${autoFinish}.` : hint;
 }
 
-/** Los estados en los que la hora corre para «Ya llegó» y «No se presentó». */
-export const CON_RELOJ = NO_SHOW_ELIGIBLE;
+/** Los estados en los que la hora cambia lo que se ofrece: «Ya llegó» y «No se
+ *  presentó», hasta cuándo puede confirmar quien se eligió y «Ya se fue». */
+export const CON_RELOJ = ["asignado", ...NO_SHOW_ELIGIBLE, "check_in", "trabajando"];
 
 export default function ShiftActions({
   shift,
@@ -73,6 +75,7 @@ export default function ShiftActions({
   onNoShow,
   onCancel,
   onYaLlego,
+  onOtraPersona,
   compacta = false,
   destacada = false,
 }: {
@@ -91,6 +94,9 @@ export default function ShiftActions({
   /** «Ya llegó»: el comercio marca la llegada de quien no la marcó y dice si
    *  fue a horario (puntualidad real). Sin esto, la opción no se ofrece. */
   onYaLlego?: (aHorario: boolean) => void;
+  /** «Elegir a otra persona»: no esperar más a quien se eligió y todavía no
+   *  confirmó (ADR-0053). Pregunta antes. Sin esto, la opción no se ofrece. */
+  onOtraPersona?: () => void;
   /** La fila compacta del Panel en la compu (ADR-0033): sólo los botones, en
    *  una línea; la línea del estado (`pistaDelTurno`) la pone la fila. */
   compacta?: boolean;
@@ -100,24 +106,27 @@ export default function ShiftActions({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [llegadaOpen, setLlegadaOpen] = useState(false);
-  const step = nextStepFor(shift);
-
-  // La misma regla que el diálogo y el servidor (`isCancellable`): con la
-  // salida marcada ya no se ofrece cancelar, se finaliza y se paga (U081).
-  const canCancel = isCancellable(shift.status);
   // La hora corre mientras la tarjeta está abierta: se relee cada medio
-  // minuto para que «Ya llegó» aparezca sola a la hora de inicio y «No se
-  // presentó», a los 10 minutos.
-  // Sólo corre si la opción puede aparecer (turno confirmado o en camino) y con
-  // la pestaña a la vista (`useNow`): en el resto de las tarjetas no dibuja nada.
-  const now = useNow(30_000, NO_SHOW_ELIGIBLE.includes(shift.status));
+  // minuto para que «Ya llegó» aparezca sola a la hora de inicio, «No se
+  // presentó» a los 10 minutos y «Ya se fue» cuando termina el horario.
+  // Sólo corre si la hora cambia algo (`CON_RELOJ`) y con la pestaña a la vista
+  // (`useNow`): en el resto de las tarjetas no dibuja nada.
+  const now = useNow(30_000, CON_RELOJ.includes(shift.status));
+  const step = nextStepFor(shift, now);
+
+  // La misma regla que el diálogo y el servidor (`isCancellable`): un turno que
+  // ya se trabajó no se cancela, se finaliza y se paga (U081, ADR-0053).
+  const canCancel = isCancellable(shift, now);
   const canNoShow = NO_SHOW_ELIGIBLE.includes(shift.status) && puedeMarcarAusencia(shift, now);
   // Desde la hora de inicio, si la persona no marcó la llegada, el comercio
   // tiene la última palabra: «Ya llegó» (acá) o «No se presentó» (en «Más»).
   const canYaLlego =
     Boolean(onYaLlego) && NO_SHOW_ELIGIBLE.includes(shift.status) && puedeMarcarLlegada(shift, now);
   const hint = compacta ? "" : pistaDelTurno(shift, now, Boolean(onYaLlego));
-  const hasWorker = Boolean(shift.worker_profile_id) && shift.status !== "cancelado";
+  // Cancelado, el turno ya no tiene a nadie con quien hablar, salvo que la
+  // persona ya hubiera llegado: queda por coordinar el pago (ADR-0053).
+  const hasWorker =
+    Boolean(shift.worker_profile_id) && (shift.status !== "cancelado" || canceladoTrasLaLlegada(shift));
 
   return (
     <div className={compacta ? "acciones-compu" : "flex flex-col gap-2.5"}>
@@ -167,6 +176,18 @@ export default function ShiftActions({
             disabled={locked}
           >
             Ya llegó
+          </Button>
+        ) : shift.status === "asignado" && onOtraPersona ? (
+          // Quieto: lo normal es esperar la respuesta.
+          <Button
+            size="sm"
+            variant="surface"
+            className={`boton-quieto ${compacta ? "shrink-0" : "flex-1 basis-44"}`}
+            onClick={onOtraPersona}
+            loading={busy === `${shift.id}:unassign`}
+            disabled={locked}
+          >
+            Elegir a otra persona
           </Button>
         ) : null}
 

@@ -20,7 +20,7 @@ import { esPerfilInexistente } from "@/lib/perfil-faltante";
 import { bienvenidaHref } from "@/lib/safe-next";
 import PerfilFaltanteCard from "@/components/PerfilFaltanteCard";
 import { argentinaDateOf, formatShiftDayLong, isTodayInArgentina } from "@/lib/datetime";
-import { decidirInicio, relojNecesario } from "@/lib/inicio-estado";
+import { decidirInicio, esDeHoy, relojNecesario } from "@/lib/inicio-estado";
 import { useAhora } from "@/lib/use-ahora";
 import { useLiveRefresh } from "@/lib/live-refresh";
 import {
@@ -723,7 +723,8 @@ function WorkerFeedPanel() {
   const incompleto =
     !!profile && (profile.latitude == null || profile.longitude == null || !profile.skills?.length);
   // El título del cielo según lo que pasa (lib/inicio-estado.ts). Con el turno
-  // de hoy a la vista, «Ver mi turno» es el único ámbar de la pantalla.
+  // de hoy a la vista, o uno por confirmar, «Ver mi turno» es el único ámbar de
+  // la pantalla.
   const estado = decidirInicio({
     postulaciones: applications ?? [],
     turnosParaMostrar: visibleShifts.length,
@@ -731,16 +732,18 @@ function WorkerFeedPanel() {
     cargando: loading || (applications === null && !error),
     conError: !!error,
   });
-  const turnoDeHoy = estado.tipo.startsWith("hoy-");
+  const turnoDeHoy = esDeHoy(estado) ? estado : null;
+  const verMiTurno = turnoDeHoy !== null || estado.tipo === "te-eligieron";
   // La tarjeta «Tu próximo turno» del cielo (desde `lg`): con el turno de hoy
   // que ya trae `/applications/mine`, y la distancia desde donde está parada.
-  const proximoShift =
-    "turno" in estado ? applications?.find((a) => a.shift?.id === estado.turno.shiftId)?.shift : undefined;
+  const proximoShift = turnoDeHoy
+    ? applications?.find((a) => a.shift?.id === turnoDeHoy.turno.shiftId)?.shift
+    : undefined;
   const proximo =
-    "turno" in estado
+    turnoDeHoy
       ? {
-          turno: estado.turno,
-          tipo: estado.tipo,
+          turno: turnoDeHoy.turno,
+          tipo: turnoDeHoy.tipo,
           distanciaKm: proximoShift ? distanceOf(proximoShift, origin) : null,
           latitude: proximoShift?.latitude ?? null,
           longitude: proximoShift?.longitude ?? null,
@@ -755,7 +758,7 @@ function WorkerFeedPanel() {
     !!profile.verificacion_requerida &&
     !profile.identidad_verificada &&
     !profile.verificacion_en_revision;
-  const hayCartel = sinPerfil || incompleto || faltaVerificar || turnoDeHoy;
+  const hayCartel = sinPerfil || incompleto || faltaVerificar || verMiTurno;
   // «Te invitaron» (ADR-0046): las invitaciones que siguen en pie, arriba de
   // todo. «Voy» lleva el tomate si no hay otro cartel con el suyo; con una
   // invitación a la vista, las tarjetas de turnos no llevan acento.
@@ -812,7 +815,7 @@ function WorkerFeedPanel() {
             body="Completá tu zona y tus oficios para recibir turnos."
             actionLabel="Completar mi perfil"
             href={bienvenidaHref("/feed")}
-            secundario={turnoDeHoy}
+            secundario={verMiTurno}
           />
         </div>
       )}
@@ -823,7 +826,7 @@ function WorkerFeedPanel() {
             body="Sin eso te mostramos todo y no te avisamos de los turnos que te sirven."
             actionLabel="Completar mi perfil"
             href="/profile"
-            secundario={turnoDeHoy}
+            secundario={verMiTurno}
           />
         </div>
       )}
@@ -834,7 +837,7 @@ function WorkerFeedPanel() {
             body="Podés postularte igual, pero un comercio sólo puede elegirte cuando tu identidad está verificada. Cargás tu DNI y una selfie en tu perfil."
             actionLabel="Verificar mi identidad"
             href="/profile"
-            secundario={turnoDeHoy}
+            secundario={verMiTurno}
             testId="falta-verificar-inicio"
           />
         </div>

@@ -171,6 +171,9 @@ export interface Shift {
   check_out_latitude: number | null;
   check_out_longitude: number | null;
   check_out_at: string | null;
+  /** Quién marcó la salida si no fue la persona (ADR-0053): el comercio («Ya se
+   *  fue») u Oído, a las 12 horas. Ahí `check_out_at` es cuándo se marcó. */
+  check_out_by?: "comercio" | "oido" | null;
   paid_at: string | null;
   // «¿Ya cobraste?» (2026-11-27): lo que dijo la persona asignada del cobro de
   // un turno terminado. Sólo llegan al comercio dueño y a la persona asignada
@@ -198,6 +201,9 @@ export interface Shift {
   prorated_pay_amount?: string | null;
   /** Cuándo confirmó quien tiene el turno ahora (sólo para las partes). */
   confirmed_at?: string | null;
+  /** Hasta cuándo puede confirmar quien fue elegido y no contestó todavía
+   *  (ADR-0053; sólo para las partes). `null` en cualquier otro estado. */
+  confirm_by?: string | null;
   /** Cuándo se publicó: el empujón del panel mide desde acá (ADR-0046). */
   published_at?: string | null;
   /** Puntualidad real (sólo para las partes): la llegada la marcó el comercio
@@ -549,6 +555,12 @@ export type NotificationType =
   | "shift_finished"
   | "shift_auto_finished"
   | "shift_finish_reminder"
+  // ADR-0053: el plazo para confirmar y la salida que nadie marcó.
+  | "confirm_reminder"
+  | "assignment_ended"
+  | "check_out_reminder"
+  | "worker_not_checked_out"
+  | "check_out_marked"
   | "shift_reopened"
   | "chat_message"
   | "review_received"
@@ -587,8 +599,10 @@ export type ApplicationStatus =
   // Tuvo el turno asignado y lo dejó: lleva su `motivo` (G4).
   | "desasignada";
 
-/** Por qué dejó el turno quien lo tenía asignado (`status: "desasignada"`). */
-export type UnassignedReason = "rechazo" | "cancelacion" | "ausencia";
+/** Por qué dejó el turno quien lo tenía asignado (`status: "desasignada"`).
+ *  Las dos últimas (ADR-0053) son de quien no llegó a confirmar: se le pasó el
+ *  plazo (se puede volver a postular) o el comercio no esperó más. */
+export type UnassignedReason = "rechazo" | "cancelacion" | "ausencia" | "sin_respuesta" | "cambio";
 
 export interface ShiftApplication {
   id: string;
@@ -627,6 +641,9 @@ export interface Applicant {
   identidad_verificada: boolean;
   /** Verificación obligatoria prendida y sin verificar: todavía no se la puede elegir. */
   falta_verificar: boolean;
+  /** Ya se comprometió con otro turno a esa hora (ADR-0053): no se la puede
+   *  elegir y va al final. No se dice cuál es el otro turno. */
+  ocupado_a_esa_hora?: boolean;
   /** Por qué está donde está en la lista (ADR-0031): la ordena el backend. */
   es_favorito: boolean;
   /** Ya terminó al menos un turno en este comercio. */

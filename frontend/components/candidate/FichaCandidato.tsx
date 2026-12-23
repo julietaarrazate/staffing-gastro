@@ -7,7 +7,7 @@ import type { WorkerProfile } from "@/lib/types";
 import { Avatar, ErrorBanner, Skeleton } from "@/components/ui";
 import FichaTrabajadorContenido, { FavoriteToggle } from "@/components/profile/FichaTrabajadorContenido";
 import { CheckIcon } from "@/components/icons";
-import { PUEDE_IR_YA, textoElegir } from "@/lib/applicants";
+import { OCUPADA_A_ESA_HORA, PUEDE_IR_YA, textoElegir } from "@/lib/applicants";
 import { firstNameOf } from "@/lib/shift-next-step";
 import TarjetaPersona, { IndicadoresCargando, IndicadoresPersona, indicadoresDe, puestosDe } from "@/components/profile/TarjetaPersonaCompu";
 import { hasRating } from "@/lib/reputation";
@@ -33,6 +33,7 @@ export default function FichaCandidato({
   token,
   onElegir,
   faltaVerificar = false,
+  ocupada = false,
   puedeIrYa = false,
   eligiendo = false,
   bloqueado = false,
@@ -45,6 +46,8 @@ export default function FichaCandidato({
   onElegir?: () => void;
   /** No verificó su identidad y hace falta para elegirla. */
   faltaVerificar?: boolean;
+  /** Ya tiene otro turno a esa hora (ADR-0053): se dice, y no hay botón. */
+  ocupada?: boolean;
   /** Se ofreció para ya (carril urgente): lleva la marca y «Aceptar a …». */
   puedeIrYa?: boolean;
   eligiendo?: boolean;
@@ -121,7 +124,14 @@ export default function FichaCandidato({
           <>
             {/* El favorito: el mismo de la ficha entera (`FavoriteToggle`); sólo el comercio. `key`: al cambiar de persona no queda el estado de la anterior. */}
             {token && <FavoriteToggle key={perfilId} workerProfileId={perfilId} token={token} variante="corazon" />}
-            {faltaVerificar ? (
+            {ocupada ? (
+              <p
+                data-testid="ocupada-a-esa-hora"
+                className="max-w-[22rem] rounded-2xl bg-card px-4 py-3 text-small text-ink-soft ring-1 ring-line"
+              >
+                {OCUPADA_A_ESA_HORA}, así que no podés elegir a esta persona para éste.
+              </p>
+            ) : faltaVerificar ? (
               <p
                 data-testid="falta-verificar-candidato"
                 className="max-w-[22rem] rounded-2xl bg-card px-4 py-3 text-small text-ink-soft ring-1 ring-line"

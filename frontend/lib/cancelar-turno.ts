@@ -1,3 +1,4 @@
+import { estaEnElLocal, faltaLaSalida } from "@/lib/plazos-turno";
 import type { Shift, ShiftStatus } from "@/lib/types";
 
 /**
@@ -33,9 +34,27 @@ const NOT_CANCELLABLE_STATUSES: readonly ShiftStatus[] = [
 
 type CancellableShift = Pick<Shift, "status" | "worker_profile_id">;
 
-/** ¿El backend todavía acepta cancelar un turno en este estado? */
-export function isCancellable(status: ShiftStatus): boolean {
-  return !NOT_CANCELLABLE_STATUSES.includes(status);
+/**
+ * ¿El backend todavía acepta cancelar este turno? Espejo de
+ * `Shift.can_be_cancelled`: no si está en un estado de los de arriba ni si ya
+ * se trabajó, con la llegada marcada y el horario cumplido, aunque nadie haya
+ * marcado la salida (ADR-0053). Por eso mira el turno y la hora, no sólo el
+ * estado.
+ */
+export function isCancellable(shift: Pick<Shift, "status" | "end_at">, now: number = Date.now()): boolean {
+  return !NOT_CANCELLABLE_STATUSES.includes(shift.status) && !faltaLaSalida(shift, now);
+}
+
+/** Por qué no se cancela un turno que el panel mostraba como cancelable: se
+ *  relee al abrir «¿Cancelar este turno?» y puede haber cambiado. */
+export function porQueNoSeCancela(shift: Pick<Shift, "status" | "end_at">, now: number = Date.now()): string {
+  if (shift.status === "check_out") {
+    return "La persona ya marcó la salida: este turno se finaliza y se paga, no se cancela.";
+  }
+  if (faltaLaSalida(shift, now)) {
+    return "Este turno ya se trabajó: si la persona se fue, tocá «Ya se fue» y cerralo. No se cancela.";
+  }
+  return "Este turno ya no se puede cancelar.";
 }
 
 /**
@@ -86,6 +105,14 @@ export interface CancelConfirmCopy {
  * tardía. Antes de confirmar, no después.
  */
 export function cancelConfirmCopy(shift: CancellableShift | undefined): CancelConfirmCopy {
+  // Ya está en el local (ADR-0053): trabajó una parte. Después de cancelar, el
+  // chat sigue abierto y ella puede decir si cobró.
+  if (shift?.worker_profile_id && estaEnElLocal(shift)) {
+    return {
+      body: "La persona ya está en el local: le avisamos que el turno se cancela y no vas a poder deshacerlo. Coordiná por el chat el pago de lo que trabajó.",
+      lateCancellation: LATE_CANCELLATION_WARNING,
+    };
+  }
   if (shift && isLateCancellation(shift)) {
     return {
       body: "El trabajador ya confirmó: se le avisa que el turno se cancela y no vas a poder deshacerlo.",
@@ -116,11 +143,13 @@ export function cancelConfirmCopy(shift: CancellableShift | undefined): CancelCo
  * cancelan los que todavía se pueden cancelar, a cada asignado o postulado se
  * le avisa, y cada puesto con alguien ya confirmado suma su cancelación tardía.
  */
-export function cancelEventConfirmCopy(puestos: readonly CancellableShift[]): CancelConfirmCopy & {
+export function cancelEventConfirmCopy(
+  puestos: readonly (CancellableShift & Pick<Shift, "end_at">)[]
+): CancelConfirmCopy & {
   /** Cuántos puestos se cancelan; 0 = no queda nada para cancelar. */
   count: number;
 } {
-  const pendientes = puestos.filter((p) => isCancellable(p.status));
+  const pendientes = puestos.filter((p) => isCancellable(p));
   const count = pendientes.length;
   const tardias = pendientes.filter(isLateCancellation).length;
   const conAlguien = pendientes.some(
