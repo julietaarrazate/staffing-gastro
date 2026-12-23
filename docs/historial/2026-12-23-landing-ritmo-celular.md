@@ -8,16 +8,16 @@ porque se ve la comanda al lado.
 ritmo de la compu, pensado para acompañarla: 2,6 s por oficio.
 
 **Qué cambió** (`PuestoQueCambia.tsx`): en el celular, parado o acostado, el
-primer cambio llega a 1,7 s de que se lee «mozo» (antes 2,9) y los demás cada
-2 s (antes 2,6). En los primeros 5 s se ven tres oficios en vez de dos. En la
-compu y la tablet no cambia nada, y la apertura tampoco. Julieta probó antes con
-1,4 y 1,7 s y le pareció muy veloz.
+primer cambio llega a 1,4 s de que se lee «mozo» (antes 2,9) y los demás cada
+1,9 s (antes 2,6). En los primeros 5 s se ven tres oficios en vez de dos. En la
+compu y la tablet no cambia nada, y la apertura tampoco. Los tiempos los eligió
+Julieta probando en su celular: con 1,7 s por oficio le pareció muy veloz.
 
 **Lo que encontró la revisión:** la primera versión elegía el ritmo sólo por si
 la comanda se veía, y las tablets y ventanas bajas (800×600) también quedaban
 rápidas. Ahora mira además el tamaño de la pantalla.
 
-Las letras tardan 0,7 s en armarse: con 2 s, cada oficio se lee durante 1,3 s. Al
+Las letras tardan 0,7 s en armarse: con 1,9 s, cada oficio se lee durante 1,2 s. Al
 terminar la vuelta se queda en «mozo», como antes.
 
 **Pruebas:** dos de ritmo en el celular (390×844 y 844×390) y tres que cuidan que
