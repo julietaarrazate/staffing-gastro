@@ -19,8 +19,9 @@ export function useEnVista<T extends HTMLElement = HTMLElement>(cuanto = 0.35, m
     const el = ref.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
     const io = new IntersectionObserver(
-      ([entrada]) => {
-        if (!entrada.isIntersecting) return;
+      (entradas) => {
+        // Con el hilo ocupado llegan dos avisos juntos, «todavía no» y «ya entró»: si se mira sólo el primero, no hay otro.
+        if (!entradas.some((e) => e.isIntersecting)) return;
         setEnVista(true);
         io.disconnect();
       },

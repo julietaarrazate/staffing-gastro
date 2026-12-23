@@ -601,19 +601,22 @@ test("una idea por pantalla: el mensaje de Martín, la comanda del celular y el 
 });
 
 // La foto es un azulejo blanco con flash y la frase va en blanco: que nunca queden una encima de la otra.
-test("el mensaje de Martín se lee sobre la foto del delantal, entero y mientras se achica", async ({ page }) => {
-  test.slow();
-  await sinSesion(page);
-  for (const [width, height] of [[320, 568], [390, 664], [390, 844], [768, 1024], [640, 600], [844, 390], [1280, 577], [1440, 900]]) {
+const leerElMensaje = async (page: Page, pantallas: number[][], letra: number) => {
+  if (letra !== 16) await (await page.context().newCDPSession(page)).send("Page.setFontSizes", { fontSizes: { standard: letra, fixed: letra } });
+  for (const [width, height] of pantallas) {
     await page.setViewportSize({ width, height });
     await page.goto("/");
     await bajarEnElProblema(page, 0);
     await page.waitForFunction(() => document.querySelector<HTMLImageElement>(".pase-mosaico-foto img")!.naturalWidth > 0);
     await expect(page.locator(".pase-mosaico-dicho p")).toHaveCSS("opacity", "1");
     await expect(page.locator(".pase-mosaico-puntos")).toHaveCSS("opacity", "0");
+    const [hora, dicho] = [(await page.locator(".pase-mosaico-hora").boundingBox())!, (await page.locator(".pase-mosaico-dicho p").boundingBox())!];
+    expect(dicho.y - hora.y - hora.height, `${width} x ${height}, letra de ${letra}: la hora no pisa el nombre`).toBeGreaterThanOrEqual(0);
     // Sin las letras, para mirar sólo lo que tienen atrás.
     await page.addStyleTag({ content: ".pase-mosaico-dicho p, .pase-mosaico-dicho b, .pase-mosaico-hora { color: transparent !important; animation: none !important; }" });
-    for (const cuanto of [0, 0.3]) {
+    // Si la ventana es muy baja la escena no queda fija: bajando, el mensaje se va por detrás del encabezado.
+    const fija = await page.locator(".pase-mosaico-escena").evaluate((el) => getComputedStyle(el).position === "sticky");
+    for (const cuanto of fija ? [0, 0.3] : [0]) {
       await bajarEnElProblema(page, cuanto);
       await page.evaluate(() => new Promise((listo) => requestAnimationFrame(() => requestAnimationFrame(listo))));
       const renglones = await page.evaluate(() => {
@@ -637,11 +640,18 @@ test("el mensaje de Martín se lee sobre la foto del delantal, entero y mientras
           luz.sort((a, b) => a - b);
           return 1.05 / (luz[Math.floor(luz.length * 0.98)] + 0.05);
         }, foto);
-        expect(contraste, `${width} x ${height}, bajando ${cuanto}: ${JSON.stringify(clip)}`).toBeGreaterThanOrEqual(4.5);
+        expect(contraste, `${width} x ${height}, letra de ${letra}, bajando ${cuanto}: ${JSON.stringify(clip)}`).toBeGreaterThanOrEqual(4.5);
       }
     }
   }
-});
+};
+for (const letra of [16, 24, 32]) {
+  test(`el mensaje de Martín se lee sobre la foto del delantal, entero y mientras se achica, con la letra en ${letra} px`, async ({ page }) => {
+    test.slow();
+    await sinSesion(page);
+    await leerElMensaje(page, [[320, 480], [320, 568], [390, 664], [390, 844], [768, 1024], [480, 480], [600, 600], [640, 600], [844, 390], [1280, 577], [1440, 900]], letra);
+  });
+}
 
 /** El mosaico armado, en cada pantalla: `letra` es el tamaño de fuente por defecto del navegador. */
 const medirElMosaico = async (page: Page, pantallas: number[][], letra = 16) => {

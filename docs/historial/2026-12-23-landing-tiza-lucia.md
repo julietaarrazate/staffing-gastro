@@ -13,8 +13,9 @@ contestaba nadie.
 `datos.ts`):
 
 - El mensaje de Martín ocupa la pantalla entera, sobre la foto de su delantal colgado
-  (generada por Julieta, `delantal.webp`, 65 KB): abajo en una pantalla vertical, a la
-  derecha en una horizontal. Queda como la tarjeta de Martín, más oscura. Al bajar se achica hasta ser una
+  (dos fotos generadas por Julieta, 65 KB cada una, y se baja una sola): `delantal-alta`
+  abajo de la frase en una pantalla vertical, `delantal-ancha` a pantalla completa en una
+  horizontal. Queda como la tarjeta de Martín, más oscura. Al bajar se achica hasta ser una
   tarjeta más, con su nombre tachado en tiza, y alrededor aparecen otras: gente que
   está libre, fotos y dibujos. En el medio, la pregunta.
 - Al tocar una cara, la pregunta se convierte en la respuesta, en tiza y con una
@@ -45,7 +46,14 @@ del navegador agrandada, «Tocá una cara» quedaba escrito encima de dos fotos 
 van en `em`). Con alguien elegido, el aro del teclado se apagaba junto con la foto (ahora se
 apaga la foto y no el botón). Además: Lucía ya no gasta su ejemplo si uno pasó de largo,
 tocarla mientras contesta la deja elegida, la flecha sigue a la foto si se mueve, y en
-ventanas muy chicas las caras miden 44 px o más.
+ventanas muy chicas las caras miden 44 px o más. Y con la letra agrandada, la hora pisaba a
+«Martín, mozo» y la frase bajaba hasta los azulejos: la sombra ahora termina con la frase.
+
+**Un error que ya estaba publicado:** muy de vez en cuando el mensaje quedaba escondido (3 de
+39 cargas de prueba, bajando apenas carga). `useEnVista` miraba sólo el primer aviso del
+navegador, y con el hilo ocupado llegan dos juntos, «todavía no» y «ya entró». Ahora mira
+todos, con su prueba (`useEnVista.test.tsx`). El mismo patrón sigue en `Reveal.tsx`,
+`PinVivo.tsx`, `Pasada.tsx` y `rastroDelCierre.ts`: va en un PR aparte.
 
 **Pruebas:** el recorrido completo (llega, se achica, queda del tamaño de las otras,
 vuelve); elegir, cambiar y soltar; el teclado y su aro; que la página no se mueva sola; el
@@ -53,4 +61,5 @@ ejemplo de Lucía; la letra muy grande, llegar subiendo y cargar con el mensaje 
 dieciséis pantallas, de 320×300 a 2560×1080, donde nada pisa la pregunta ni ninguna
 respuesta, quietas y con la escena fija (salvo las dos más chicas, que nunca la fijan), más
 siete con la letra del navegador en 24 y en 32 px. Y que la frase se lea sobre los azulejos
-(contraste de 4,5 o más) en ocho pantallas, entera y mientras se achica.
+(contraste de 4,5 o más) en once pantallas y con la letra en 16, 24 y 32 px, entera y
+mientras se achica.

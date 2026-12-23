@@ -9722,8 +9722,9 @@ html:has([data-palette="pase"]) body {
   container-type: size;
   background: var(--pared);
 }
-/* La foto del delantal (2:3), entera: abajo en una pantalla vertical, a la derecha en una horizontal; los bordes se
-   funden con la pared. Acá `cqw` y `cqh` son los del mensaje: al achicarse termina llenando la tarjeta, más oscura. */
+/* La foto del delantal. En una pantalla vertical, la alta (2:3) va entera, abajo, y los bordes se funden con la pared; en
+   una horizontal, la ancha llena todo. Acá `cqw` y `cqh` son los del mensaje: al achicarse termina llenando la tarjeta,
+   más oscura. */
 .pase-mosaico-foto {
   --ancho: calc(52cqh * (1 - var(--mensaje)) + 140cqw * var(--mensaje));
   --funde: linear-gradient(var(--pared) 6%, rgb(20 19 17 / 0.6) 25%, transparent 42%), linear-gradient(90deg, var(--pared), transparent 13% 90%, var(--pared));
@@ -9752,12 +9753,12 @@ html:has([data-palette="pase"]) body {
   background: var(--pared);
   opacity: min(0.55, 1.6 * var(--mensaje));
 }
-.pase-mosaico-hora {
+.pase-mosaico .pase-mosaico-hora {
   position: absolute;
   top: calc(4rem + 5cqh);
   left: 50%;
   translate: -50% 0;
-  white-space: nowrap;
+  text-wrap: nowrap;
   font-size: clamp(1.0625rem, 1.5cqw, 1.375rem);
   font-weight: 600;
   opacity: var(--hora);
@@ -9781,7 +9782,16 @@ html:has([data-palette="pase"]) body {
   grid-area: 1 / 1;
 }
 .pase-mosaico-dicho p {
+  position: relative;
   white-space: nowrap;
+}
+/* La sombra que separa la frase de los azulejos: termina con ella, así la acompaña aunque la letra agrandada la baje. */
+.pase-mosaico-dicho p::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -100cqh -100cqw -0.9em;
+  background: linear-gradient(to top, transparent, rgb(20 19 17 / 0.8) 1.3em);
 }
 .pase-mosaico-dicho b {
   display: block;
@@ -9941,8 +9951,8 @@ button.pase-mosaico-tarjeta {
   .pase-mosaico-solo-ancha {
     display: block;
   }
-  /* El mensaje a la izquierda y el delantal a la derecha. La letra, lo que deje la foto. */
-  .pase-mosaico-hora {
+  /* El mensaje a la izquierda y el delantal a la derecha. La letra, lo que deje el delantal. */
+  .pase-mosaico .pase-mosaico-hora {
     left: 8cqw;
     translate: none;
   }
@@ -9952,10 +9962,17 @@ button.pase-mosaico-tarjeta {
     padding: 0 0 0 8cqw;
     font-size: min(8cqw, 17cqh, (88cqw - 57cqh) / 5.5);
   }
+  .pase-mosaico-dicho p::before {
+    content: none;
+  }
   .pase-mosaico-foto {
-    --ancho: calc(66.67cqh * (1 - var(--mensaje)) + 140cqw * var(--mensaje));
-    --funde: linear-gradient(90deg, var(--pared), transparent 20% 90%, var(--pared));
-    left: calc((96cqw - 66.67cqh) * (1 - var(--mensaje)) + (50cqw - var(--ancho) * 0.58) * var(--mensaje));
+    --funde: linear-gradient(90deg, rgb(20 19 17 / 0.88), rgb(20 19 17 / 0.76) 44%, rgb(20 19 17 / 0.2) 68%, transparent 80%);
+    inset: calc(4rem * (1 - var(--mensaje))) 0 0;
+    width: auto;
+    aspect-ratio: auto;
+  }
+  .pase-mosaico-foto img {
+    object-position: 100% 0;
   }
 }
 @media (min-aspect-ratio: 1/1) and (max-width: 63em) {

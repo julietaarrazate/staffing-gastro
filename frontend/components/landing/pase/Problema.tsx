@@ -208,10 +208,11 @@ export default function Problema() {
       <div ref={escena} data-paso="mensaje" data-elige={persona ? "" : undefined} className="pase-mosaico-escena">
         <div data-chat={espera ? (enVista ? "corre" : "espera") : undefined} className="pase-mosaico-mensaje">
           {/* El delantal de Martín, colgado: sigue ahí cuando el mensaje ya es una tarjeta. */}
-          <span className="pase-mosaico-foto">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/landing/pase/delantal.webp" alt="" loading="lazy" decoding="async" draggable={false} />
-          </span>
+          <picture className="pase-mosaico-foto">
+            {/* El mismo corte que «Pantalla horizontal» en `globals.css`. */}
+            <source media="(min-aspect-ratio: 1/1) and (min-width: 30em)" srcSet="/landing/pase/delantal-ancha.webp" />
+            <img src="/landing/pase/delantal-alta.webp" alt="" loading="lazy" decoding="async" draggable={false} />
+          </picture>
           <p className="pase-mosaico-hora">Viernes, 20:46</p>
           <div className="pase-mosaico-dicho">
             <p>
@@ -289,7 +290,7 @@ export default function Problema() {
           })}
           <span aria-hidden="true" className="pase-mosaico-tarjeta pase-mosaico-ausente pase-tiza">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/landing/pase/delantal.webp" alt="" loading="lazy" decoding="async" draggable={false} />
+            <img src="/landing/pase/delantal-alta.webp" alt="" loading="lazy" decoding="async" draggable={false} />
             <span>
               Martín
               <svg viewBox="0 0 100 20" preserveAspectRatio="none">
