@@ -34,6 +34,9 @@ e2e/invitar-a-un-turno.spec.ts
 e2e/subscription.spec.ts
 e2e/puntualidad-y-uso-del-plan.spec.ts
 
+# Los dos: elegir, confirmar, irse y cerrar sin que el turno quede trabado
+e2e/turnos-sin-trabas.spec.ts
+
 # Admin
 e2e/admin-cuentas-de-prueba.spec.ts
 e2e/business-verification.spec.ts
