@@ -33,9 +33,10 @@ EN_CAMINO → CHECK_IN → TRABAJANDO → CHECK_OUT → FINALIZADO → PAGADO
                          │              └── (cancelación del trabajador,      │
                          │                   ADR-0004) ──────┐                │
                          └──── (rechazo del trabajador) ─────┴────────────────┘
-CANCELADO: alcanzable desde cualquier estado no terminal (comercio), salvo
-CHECK_OUT: con la salida marcada el turno ya se trabajó, se finaliza y se
-paga (U081, ADR-0007 act. 2026-11-18). Si el trabajador ya estaba CONFIRMADO
+CANCELADO: alcanzable desde cualquier estado no terminal (comercio), salvo un
+turno ya trabajado: con la salida marcada (U081, ADR-0007 act. 2026-11-18) o con
+la llegada marcada y el horario cumplido (ADR-0053). Ése se cierra y se paga. Si el
+trabajador ya estaba CONFIRMADO
 o más adelante, es cancelación tardía (ADR-0007): notifica al trabajador y
 le cuesta reputación al comercio.
 ```
@@ -43,7 +44,11 @@ le cuesta reputación al comercio.
 - **BORRADOR:** creado por el comercio; editable; no visible.
 - **PUBLICADO / BUSCANDO_PERSONAL:** **abierto** — visible en el feed y el mapa;
   los trabajadores se postulan (ver [MATCHING.md](./MATCHING.md)).
-- **ASIGNADO:** el comercio eligió un trabajador; espera confirmación.
+- **ASIGNADO:** el comercio eligió un trabajador; espera confirmación, con un plazo
+  (`confirm_by`: 15 min, 1 h o 4 h según cuánto falte) y un recordatorio a la
+  mitad. Si se cumple, vuelve a `buscando_personal`; el comercio también puede no
+  esperar más («Elegir a otra persona»). Ninguna de las dos cosas afecta la
+  reputación de nadie ([ADR-0053](../adr/ADR-0053-ningun-turno-queda-trabado.md)).
 - **CONFIRMADO:** el trabajador aceptó. Si en vez de aceptar **rechaza**, el turno
   vuelve a `buscando_personal`. **([ADR-0004](../adr/ADR-0004-cancelacion-trabajador-e-insignias.md))**
   desde acá el trabajador también puede **cancelar** su asignación
@@ -69,11 +74,14 @@ le cuesta reputación al comercio.
   se verifica). Una vez hecho el check-in, el
   trabajador ya se presentó — ya no aplica no-show ni cancelación; un
   abandono en este punto es un problema distinto, sigue explícitamente fuera
-  de alcance (mismo criterio que ADR-0004/ADR-0007; detección **automática**
-  de turnos colgados sin check-in seguiría requiriendo un job en background,
-  ver `TECH_DEBT.md`).
+  de alcance (mismo criterio que ADR-0004/ADR-0007). Terminado el horario, la
+  salida la puede marcar la persona desde cualquier lado, el comercio («Ya se
+  fue») o, a las 12 horas, Oído solo
+  ([ADR-0053](../adr/ADR-0053-ningun-turno-queda-trabado.md)).
 - **FINALIZADO:** el comercio cierra el turno trabajado.
-- **PAGADO:** el comercio registró el pago (ver [PAYMENTS.md](./PAYMENTS.md)).
+- **PAGADO:** el comercio registró el pago (ver [PAYMENTS.md](./PAYMENTS.md)). Un
+  turno cancelado con la persona ya en el local no llega acá: guarda que se le pagó
+  (`paid_at`) y sigue cancelado (ADR-0053).
 - **CANCELADO:** cancelado antes de terminar (por el comercio; terminal). Si
   al cancelar el trabajador ya estaba **comprometido** (`COMMITTED_STATUSES`:
   confirmó o está en pleno ciclo de trabajo), es **cancelación tardía**
@@ -86,7 +94,7 @@ le cuesta reputación al comercio.
   (`applied_shift_cancelled`), que pasa a `rechazada`. Tabla completa en
   [NOTIFICATIONS.md](./NOTIFICATIONS.md).
 
-**Estados terminales:** `finalizado`, `pagado`, `cancelado` (no admiten más
+**Estados terminales:** `finalizado`, `pagado`, `cancelado`, `no_cubierto` (no admiten más
 transiciones). **Editables:** `borrador`, `publicado`. **Abiertos (feed):**
 `publicado`, `buscando_personal`.
 

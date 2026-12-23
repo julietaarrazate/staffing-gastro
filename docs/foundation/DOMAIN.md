@@ -131,10 +131,22 @@ campos, estados o transiciones. Se documenta la realidad y se marca cada caso.
     horario: la regla no corre al leerlo ni al operarlo. Los turnos de un
     evento pasan por la misma regla.
   - Sólo editable/cancelable por su comercio dueño. **No se cancela un turno
-    con la salida marcada** (`check_out`): ya se trabajó, el comercio lo
-    finaliza y lo paga, y un problema va por soporte (`Shift.is_cancellable`,
-    [ADR-0007](../adr/ADR-0007-no-show-y-cancelacion-tardia.md), actualización
-    2026-11-18).
+    ya trabajado** (`Shift.can_be_cancelled`): ni con la salida marcada
+    (`check_out`), ni con la llegada marcada y el horario cumplido. El comercio
+    lo cierra y lo paga, y un problema va por soporte
+    ([ADR-0007](../adr/ADR-0007-no-show-y-cancelacion-tardia.md), actualización
+    2026-11-18, y [ADR-0053](../adr/ADR-0053-ningun-turno-queda-trabado.md)).
+  - **Plazo para confirmar** ([ADR-0053](../adr/ADR-0053-ningun-turno-queda-trabado.md)):
+    a quien se elige se le fija `confirm_by` (15 min, 1 h o 4 h según cuánto
+    falte, el mismo de las invitaciones), con un recordatorio a la mitad. Si se
+    cumple, el turno vuelve a `buscando_personal` (`Shift.expire_assignment`)
+    sin sumarle una cancelación a nadie. El comercio también puede no esperar
+    más (`Shift.unassign`), sólo mientras está `asignado`.
+  - **Salida sin marcar** (ADR-0053): desde `end_at` la persona la marca sin
+    ubicación y el comercio también puede (`Shift.company_check_out`). A los 15
+    minutos se les avisa a los dos y a las 12 horas la marca Oído
+    (`Shift.auto_check_out`). `check_out_by` dice quién la marcó cuando no fue la
+    persona.
   - **Cierre automático** ([ADR-0008](../adr/ADR-0008-asistencia-simplificada-y-no-show-automatico.md),
     actualización 2026-11-18, decisión 24): si el comercio no cierra un turno
     con la salida marcada, a las 24 h de `check_out_at` se le recuerda una vez
@@ -178,7 +190,7 @@ campos, estados o transiciones. Se documenta la realidad y se marca cada caso.
   - `cancelado`, `finalizado`, `pagado` son **terminales**.
   - check-in/check-out capturan geolocalización y exigen estar a ≤ 300 m del
     local del turno (`CHECK_RADIUS_KM`); si el turno no tiene coordenadas no se
-    verifica.
+    verifica. Desde `end_at` la salida no pide ubicación (ADR-0053).
 - Detalle en [SHIFT.md](../reference/SHIFT.md) / `STATE_MACHINE.md` (fases siguientes).
 
 ## Match — `ShiftApplication` + asignación
@@ -195,17 +207,21 @@ campos, estados o transiciones. Se documenta la realidad y se marca cada caso.
 - **Invariante:** un trabajador tiene a lo sumo **una postulación por turno**;
   sólo se puede postular a turnos abiertos (y de un comercio con la cuenta
   activa). No se puede asignar a una cuenta suspendida, y la lista de
-  postulantes no la muestra ([ADR-0024](../adr/ADR-0024-efectos-de-una-suspension.md)). Con una postulación activa
+  postulantes no la muestra ([ADR-0024](../adr/ADR-0024-efectos-de-una-suspension.md)). Tampoco a quien ya está
+  comprometido con otro turno a esa hora: va al final de la lista, con su marca
+  (ADR-0053). Con una postulación activa
   (`pendiente` o `aceptada`) no puede postularse otra vez.
 - **Quien tuvo el turno y lo dejó ([ADR-0026](../adr/ADR-0026-postulacion-desasignada.md)):**
   si la persona asignada rechaza, cancela ya confirmada o no se presenta, su
   postulación pasa a `desasignada` con el motivo (`rechazo`, `cancelacion`,
-  `ausencia`); si la asignaron sin postularse, la fila se crea así, con
+  `ausencia`; desde ADR-0053 también `sin_respuesta`, no confirmó a tiempo, y
+  `cambio`, el comercio no esperó más); si la asignaron sin postularse, la fila se crea así, con
   `se_postulo` en falso (no cuenta como postulación suya: no le abre el CV al
   comercio ni entra en las métricas). El
   comercio la ve al final de los postulantes, con su marca, y puede volver a
   asignarle el turno (`desasignada → aceptada`); ella no puede postularse
-  otra vez a ese turno, y `matching` no la recomienda para él. Una suspensión
+  otra vez a ese turno (salvo con `sin_respuesta`, que no es una falta:
+  `can_reapply`), y `matching` no la recomienda para él. Una suspensión
   no deja marca: la postulación vuelve a `pendiente` (ADR-0024). Quien retiró
   su postulación no aparece en la lista de postulantes.
 - **Volver a postularse:** una postulación `retirada` (la canceló el trabajador,
@@ -274,9 +290,8 @@ campos, estados o transiciones. Se documenta la realidad y se marca cada caso.
 ## Notification — `Notification`
 
 - **Propósito:** avisos in-app por usuario.
-- **`NotificationType`:** `shift_assigned`, `shift_confirmed`, `shift_rejected`,
-  `shift_checked_out`, `shift_paid`, `chat_message`, `review_received`,
-  `new_applicant`.
+- **`NotificationType`:** la lista completa, con cuándo sale cada uno y a quién, está
+  en [NOTIFICATIONS.md](../reference/NOTIFICATIONS.md).
 - **Entrega:** en **tiempo real por WebSocket** (antes polling); marcables como
   leídas.
 
@@ -290,7 +305,9 @@ campos, estados o transiciones. Se documenta la realidad y se marca cada caso.
 
 - **No son entidades.** Son **transiciones** del turno (`en_camino → check_in`,
   `trabajando → check_out`) que **capturan geolocalización** (lat/lng + timestamp)
-  en campos del propio `Shift`. Son la prueba de asistencia.
+  en campos del propio `Shift`. Son la prueba de asistencia. La salida puede no
+  tener ubicación: terminado el horario no se pide, y también la pueden marcar el
+  comercio u Oído (ADR-0053).
 
 ## Location
 
@@ -307,7 +324,9 @@ campos, estados o transiciones. Se documenta la realidad y se marca cada caso.
   (registra que el comercio pagó por fuera); **no procesa un cobro**. La
   integración real (MercadoPago) es roadmap. Desde 2026-11-27 la persona
   asignada también dice si cobró (`worker_confirmed_paid_at`,
-  `worker_reported_unpaid_at`): registros y avisos, sin cambiar el estado. Ver
+  `worker_reported_unpaid_at`): registros y avisos, sin cambiar el estado. En un
+  turno que el comercio canceló con la persona ya en el local, `mark-paid` sólo
+  carga `paid_at`: el turno sigue `cancelado` (ADR-0053). Ver
   [PRODUCT.md](./PRODUCT.md#fuera-de-alcance-hoy) y `PAYMENTS.md` (Fase 2).
 
 ---

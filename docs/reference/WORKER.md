@@ -37,9 +37,11 @@ creado**.
    puede **retirarla** y, si el turno sigue abierto, **volver a postularse**.
 3. **Descartar** un turno (swipe izquierda) — acción local, sin efecto de negocio.
 4. **Marcar disponibilidad** (disponible/no).
-5. Una vez **asignado** por un comercio: **confirmar** o **rechazar** el turno.
+5. Una vez **asignado** por un comercio: **confirmar** o **rechazar** el turno,
+   dentro del plazo que dice la pantalla.
 6. Durante el turno confirmado: **salir hacia el turno**, **check-in** (con
-   ubicación), **empezar a trabajar**, **check-out** (con ubicación).
+   ubicación), **empezar a trabajar**, **check-out** (con ubicación; terminado el
+   horario, desde cualquier lado y sin ella).
 7. **Chatear** con el comercio del turno asignado (ver [CHAT.md](./CHAT.md)).
 8. **Calificar** al comercio al cerrarse el turno (ver [REPUTATION.md](./REPUTATION.md)).
 
@@ -56,9 +58,13 @@ creado**.
 - **Sólo a turnos abiertos:** no puede postularse a un turno que no está en el
   feed (borrador, ya asignado, cerrado, etc.).
 - **Confirmación:** sólo el trabajador **asignado** puede confirmar/rechazar; si
-  rechaza, el turno vuelve a búsqueda (no queda a medias).
+  rechaza, o no contesta a tiempo, el turno vuelve a búsqueda (no queda a medias).
+  No contestar no le afecta la reputación y se puede volver a postular
+  ([ADR-0053](../adr/ADR-0053-ningun-turno-queda-trabado.md)).
 - **Asistencia geolocalizada:** check-in y check-out capturan su ubicación como
-  prueba de asistencia.
+  prueba de asistencia. Si se olvida de marcar la salida, después del horario la
+  puede marcar desde donde esté, la puede marcar el comercio y, a las 12 horas, la
+  marca Oído (ADR-0053).
 - **Reputación como consecuencia:** su comportamiento (confirmar, presentarse,
   puntualidad, reseñas recibidas) alimenta su reputación, que a su vez lo hace más
   o menos recomendado por el matching.

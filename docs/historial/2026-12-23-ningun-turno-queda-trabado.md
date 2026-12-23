@@ -1,0 +1,59 @@
+# Ningún turno queda trabado esperando a alguien
+
+**Pedido:** primera tanda de la auditoría previa a la beta (puntos 1 a 4 del
+informe). La decisión completa está en
+[ADR-0053](../adr/ADR-0053-ningun-turno-queda-trabado.md).
+
+## Qué pasaba
+
+- Si quien trabajó se iba sin marcar la salida, el turno quedaba abierto para
+  siempre: no se podía cerrar, pagar ni calificar. Y el comercio sí lo podía cancelar.
+- Si la persona elegida no contestaba, el turno quedaba reservado para ella hasta
+  después de la hora de inicio, y el comercio no podía elegir a otra.
+- Se elegía con un solo toque, también a quien ya tenía otro turno a esa hora.
+
+## Qué ve cada uno ahora
+
+| Quién | Qué cambia |
+|---|---|
+| Quien trabaja | «Tenés hasta las 15:30 para confirmar», y un recordatorio a mitad del plazo. Terminado el horario, marca la salida desde cualquier lado. Si le cancelaron con el turno empezado, dice si cobró lo que trabajó y el chat sigue abierto |
+| El comercio | «¿Elegís a Ana?» antes de asignar. «Elegir a otra persona» mientras no confirme. «Ya se fue» cuando terminó el horario y nadie marcó la salida. «Marcar como pagado» también en uno que canceló con la persona en el local |
+| Los dos | Avisos cuando se pasó el plazo, cuando falta la salida y cuando la marcó otro. Ninguno de esos olvidos afecta la reputación |
+| Nadie hace nada | El plazo se vence solo (15 minutos, 1 hora o 4 horas) y la salida la marca Oído a las 12 horas. Después sigue el cierre de siempre |
+
+## Dónde
+
+- **Servidor:** `shift/domain/plazo_de_respuesta.py`, `shift/domain/salida.py`,
+  transiciones en `Shift`, casos de uso en `shift/application/plazos.py`, el reloj en
+  `scheduler.py`, migración `0081` (cinco columnas opcionales en `shifts`).
+- **Web:** `lib/plazos-turno.ts`, `candidate/ConfirmarEleccion.tsx`,
+  `employer/DejarDeEsperar.tsx`, el panel, Candidatos, «Mis turnos» y el Inicio, en el
+  celular y en la compu.
+- **Pruebas:** `test_plazo_para_confirmar.py`, `test_salida_sin_marcar.py` y
+  `e2e/turnos-sin-trabas.spec.ts`.
+
+## Cómo lo resuelven otras apps de turnos
+
+- [Qwick](https://support.qwick.com/en/articles/5567745) marca la salida sola 4 horas
+  después del fin. Acá son 12, para dar tiempo a acordarse al otro día.
+- [Instawork](https://help.instawork.com/en/articles/3838890-disputing-your-hours) y
+  [GigSmart](https://help.gigsmart.com/approving-timesheets) dejan corregir las horas
+  dentro de un plazo y, si el comercio no contesta, el turno se da por bueno solo.
+- [Indeed Flex](https://indeedflex.com/app-whats-new/shift-confirmation-announcement/)
+  pide confirmar cada turno con un límite de tiempo.
+
+## Lo que encontró la revisión
+
+- El comercio que canceló con la persona en el local no tenía cómo decir que ya le
+  pagó. Con un «no cobré» abierto, además, no podía dar de baja su cuenta: quedaba
+  trabado. De ahí sale «Marcar como pagado» en ese caso.
+- Ese turno desaparecía del panel al cambiar de semana. Ahora se queda en la semana
+  actual hasta que se resuelva.
+- Desde Recomendados, a quien se había ofrecido para ya se le prometía un plazo que no
+  corría: el servidor la deja confirmada en el momento.
+
+## Queda abierto
+
+- El plazo corre también de madrugada: a quien se elige a la 1 le vence a las 2.
+- Si alguien confirma un turno y tenía otro asignado sin confirmar a la misma hora, ese
+  otro espera a que se le cumpla el plazo; no se suelta en el momento.

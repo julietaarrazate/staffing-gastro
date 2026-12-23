@@ -98,3 +98,7 @@ pasa a `aceptada` (punto 5).
   administración sobre otra cuenta (ADR-0024 no revela el motivo).
 - **Inventar el motivo de los datos viejos** (`rechazo` por defecto): sería
   afirmar algo que no se sabe.
+
+## Actualización 2026-12-23 ([ADR-0053](./ADR-0053-ningun-turno-queda-trabado.md))
+
+Dos motivos más: `sin_respuesta` («No contestó a tiempo»: se cumplió el plazo para confirmar) y `cambio` («No había confirmado»: el comercio eligió a otra persona). Ninguno es una falta. El punto 4 tiene una excepción: con `sin_respuesta` la persona **sí** se puede volver a postular (`ShiftApplication.can_reapply`), y al hacerlo la marca se borra.

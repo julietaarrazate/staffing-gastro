@@ -185,3 +185,7 @@ cancelación unilateral.
 ## Actualización 2026-11-13 (#550)
 
 El no-show manual sólo se puede marcar desde 15 minutos después del inicio del turno (`Shift.no_show()`); antes responde 400 con la hora en que se habilita. La ausencia automática (ADR-0008) no cambia. Consecuencia: un turno reabierto por ausencia siempre ya empezó. Desde el 2026-11-18 (U080) se reofrece como urgente si le quedan al menos 2 horas (y se ofrece hasta que le quedan menos de 2), y con menos pasa a «no cubierto» ([ADR-0015](./ADR-0015-turno-no-cubierto.md), actualización de ese día).
+
+## Actualización 2026-12-23 ([ADR-0053](./ADR-0053-ningun-turno-queda-trabado.md))
+
+Tampoco se cancela un turno con la llegada marcada y el horario cumplido, aunque nadie haya marcado la salida: ya se trabajó. La regla pasa de `Shift.is_cancellable` a `Shift.can_be_cancelled(now)`. Y si se cancela en pleno turno con la persona ya en el local, ella puede decir si cobró lo que trabajó, el chat sigue abierto y el comercio puede marcar que le pagó.

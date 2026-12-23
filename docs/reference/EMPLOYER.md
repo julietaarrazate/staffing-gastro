@@ -29,12 +29,13 @@ descripción, dirección, ciudad, coordenadas, capacidad, horarios, y reputació
    cancelar, ver el estado.
 3. **Ver postulantes** de cada turno (los que se postularon por swipe) y
    **candidatos recomendados** por el motor de matching — ver [MATCHING.md](./MATCHING.md).
-4. **Asignar** el turno a un trabajador (postulante o recomendado). El trabajador
-   debe confirmar.
+4. **Asignar** el turno a un trabajador (postulante o recomendado). La app pregunta
+   antes («¿Elegís a Ana?»). El trabajador debe confirmar, con un plazo; mientras no
+   confirme, el comercio puede **elegir a otra persona**.
 5. **Buscar trabajadores por mapa** (rol + radio) para su zona.
 6. **Chatear** con el trabajador asignado (ver [CHAT.md](./CHAT.md)).
-7. Al terminar el trabajo: **cerrar el turno** (finalizar) y **marcar como
-   pagado** (ver [PAYMENTS.md](./PAYMENTS.md)).
+7. Al terminar el trabajo: decir **«Ya se fue»** si nadie marcó la salida, **cerrar
+   el turno** (finalizar) y **marcar como pagado** (ver [PAYMENTS.md](./PAYMENTS.md)).
 8. **Calificar** al trabajador al cerrarse el turno (ver [REPUTATION.md](./REPUTATION.md)).
 
 ## Reglas de negocio
@@ -44,7 +45,11 @@ descripción, dirección, ciudad, coordenadas, capacidad, horarios, y reputació
 - **Edición limitada:** un turno sólo es editable en `borrador` o `publicado`;
   una vez que avanza el ciclo, no se edita.
 - **Asignación:** puede asignar a un postulante o a un candidato recomendado; la
-  asignación deja el turno `asignado` a la espera de confirmación del trabajador.
+  asignación deja el turno `asignado` a la espera de confirmación del trabajador, que
+  tiene 15 minutos, 1 hora o 4 horas según cuánto falte. Si no contesta, el turno
+  vuelve a `buscando_personal` solo
+  ([ADR-0053](../adr/ADR-0053-ningun-turno-queda-trabado.md)). No se puede asignar a
+  quien ya está comprometido con otro turno a esa hora.
 - **Rechazo del trabajador:** si el asignado rechaza, el turno vuelve a
   `buscando_personal` y el comercio puede asignar a otro.
 - **Cierre y pago:** el comercio cierra el turno una vez trabajado y registra el
