@@ -306,6 +306,17 @@ async def test_el_loop_late_antes_de_cada_chequeo_y_antes_de_dormir(monkeypatch)
         return None
 
     chequeos = [n for n in dir(scheduler) if n.startswith("run_")]
+    # Los que sostienen un turno: sacar uno sin querer también falla acá.
+    assert {
+        "run_attendance_check",
+        "run_reconfirmation_check",
+        "run_confirmation_check",
+        "run_escalation_check",
+        "run_coverage_check",
+        "run_invitation_round_check",
+        "run_check_out_check",
+        "run_finish_check",
+    } <= set(chequeos)
     for nombre in chequeos:
         monkeypatch.setattr(scheduler, nombre, nada)
     _dormir_n_veces(monkeypatch, 1)

@@ -144,11 +144,14 @@ function ShiftCandidatesContent() {
   const now = useNow(30_000, shift?.status === "asignado");
   // Sin el estado del turno no se ofrece «Asignar»: se carga o se reintenta.
   const canAssign = shift !== null && ASSIGNABLE_STATUSES.includes(shift.status);
-  // Por qué no se puede elegir a alguien (otro turno a esa hora, falta verificar)
-  // se dice al elegir y también mientras se espera a quien se eligió: es cuando se
-  // decide si conviene no esperar más. A quien ya se eligió no le va.
-  const diceSiSePuede = (id: string) =>
-    canAssign || (shift?.status === "asignado" && id !== shift.worker_profile_id);
+  // Quien ya tiene un turno a esa hora se marca al elegir y también mientras se
+  // espera a quien se eligió: ahí se decide si conviene no esperar más, y la
+  // lista no puede mostrar «Disponible» a quien no puede ir. A quien se eligió no
+  // le va. (Lo de verificar la identidad sí es sólo al elegir: promete «vas a
+  // poder elegir», y con el turno asignado eso no se sabe.)
+  const marcaOcupada = (a: Applicant) =>
+    Boolean(a.ocupado_a_esa_hora) &&
+    (canAssign || (shift?.status === "asignado" && a.worker_profile_id !== shift.worker_profile_id));
   // «Si algo falla» (antes «Garantía Oído») vale mientras el turno está vivo: buscando, o con
   // alguien asignado o confirmado («si no se presenta, reabrís el turno»).
   // Con el turno cerrado (cancelado, terminado, pagado, sin cubrir) ya no
@@ -194,15 +197,15 @@ function ShiftCandidatesContent() {
       return {
         nombre: a.full_name,
         foto: a.photo_url,
-        faltaVerificar: diceSiSePuede(id) && a.falta_verificar,
-        ocupada: diceSiSePuede(id) && Boolean(a.ocupado_a_esa_hora),
+        faltaVerificar: canAssign && a.falta_verificar,
+        ocupada: marcaOcupada(a),
       };
     const c = candidates.find((x) => x.profile_id === id);
     return c
       ? {
           nombre: c.full_name,
           foto: c.photo_url,
-          faltaVerificar: diceSiSePuede(id) && c.falta_verificar,
+          faltaVerificar: canAssign && c.falta_verificar,
           // El matching no recomienda a quien ya tiene un turno a esa hora.
           ocupada: false,
         }
@@ -592,7 +595,7 @@ function ShiftCandidatesContent() {
                     nombre={primero.full_name}
                     foto={primero.photo_url}
                     verificada={primero.identidad_verificada}
-                    faltaVerificar={diceSiSePuede(primero.worker_profile_id) && primero.falta_verificar}
+                    faltaVerificar={canAssign && primero.falta_verificar}
                     puedeIrYa={Boolean(primero.se_ofrecio_para_ya)}
                     signals={primero}
                     rotulo={rotuloPrimero}
@@ -612,8 +615,8 @@ function ShiftCandidatesContent() {
                             nombre={a.full_name}
                             foto={a.photo_url}
                             verificada={a.identidad_verificada}
-                            faltaVerificar={diceSiSePuede(a.worker_profile_id) && a.falta_verificar}
-                            ocupada={diceSiSePuede(a.worker_profile_id) && Boolean(a.ocupado_a_esa_hora)}
+                            faltaVerificar={canAssign && a.falta_verificar}
+                            ocupada={marcaOcupada(a)}
                             puedeIrYa={Boolean(a.se_ofrecio_para_ya)}
                             signals={a}
                             disponible={a.is_available}
@@ -667,7 +670,7 @@ function ShiftCandidatesContent() {
                   nombre={candidates[0].full_name}
                   foto={candidates[0].photo_url}
                   verificada={candidates[0].identidad_verificada}
-                  faltaVerificar={diceSiSePuede(candidates[0].profile_id) && candidates[0].falta_verificar}
+                  faltaVerificar={canAssign && candidates[0].falta_verificar}
                   signals={candidates[0]}
                   rotulo="Recomendación de Oído"
                   puedeIrYa={seOfrecioParaYa(candidates[0].profile_id)}
@@ -688,7 +691,7 @@ function ShiftCandidatesContent() {
                             nombre={c.full_name}
                             foto={c.photo_url}
                             verificada={c.identidad_verificada}
-                            faltaVerificar={diceSiSePuede(c.profile_id) && c.falta_verificar}
+                            faltaVerificar={canAssign && c.falta_verificar}
                             signals={c}
                             rotulo={compu && i === 0 ? "Recomendación de Oído" : null}
                             puedeIrYa={seOfrecioParaYa(c.profile_id)}
