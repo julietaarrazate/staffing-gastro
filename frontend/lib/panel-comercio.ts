@@ -2,7 +2,7 @@ import { claveDeVista, claveDiaArgentina, diaEnPalabras, type DiaSemana } from "
 import type { Shift, ShiftStatus } from "@/lib/types";
 import { esCubierto } from "@/lib/evento-cobertura";
 import { elegibles, pideInvitar, soloSinVerificar } from "@/lib/invitaciones";
-import { faltaLaSalida } from "@/lib/plazos-turno";
+import { faltaLaSalida, faltaPagarLoTrabajado } from "@/lib/plazos-turno";
 
 // Familias de estado del panel (bug de la operadora, docs/planning/PULIDO_ROADMAP.md
 // batch "panel-por-estados": "activos 2 pero abajo la lista completa con
@@ -327,8 +327,9 @@ export type Pendiente = "elegir" | "asistencia" | "salida" | "cerrar" | "pagar" 
  * `paraAtender`, primero) y después los que esperan otra cosa del comercio,
  * por fecha: marcar si vino (confirmado y con el fin ya pasado: «Ya llegó» o
  * «No se presentó»), decir si ya se fue (terminó el horario y nadie marcó la
- * salida), cerrar el turno, marcar el pago y publicar un borrador que todavía
- * no empezó.
+ * salida), cerrar el turno, marcar el pago (también el de lo trabajado en uno
+ * que canceló con la persona ya en el local) y publicar un borrador que
+ * todavía no empezó.
  */
 export function pendientesDelComercio(shifts: Shift[], ahora: Date = new Date()): { shift: Shift; que: Pendiente }[] {
   const t = ahora.getTime();
@@ -338,7 +339,7 @@ export function pendientesDelComercio(shifts: Shift[], ahora: Date = new Date())
       otros.push({ shift: s, que: "asistencia" });
     } else if (faltaLaSalida(s, t)) otros.push({ shift: s, que: "salida" });
     else if (s.status === "check_out") otros.push({ shift: s, que: "cerrar" });
-    else if (s.status === "finalizado") otros.push({ shift: s, que: "pagar" });
+    else if (s.status === "finalizado" || faltaPagarLoTrabajado(s, t)) otros.push({ shift: s, que: "pagar" });
     else if (s.status === "borrador" && new Date(s.start_at).getTime() > t) otros.push({ shift: s, que: "publicar" });
   }
   return [...paraAtender(shifts).map((shift) => ({ shift, que: "elegir" as const })), ...otros];

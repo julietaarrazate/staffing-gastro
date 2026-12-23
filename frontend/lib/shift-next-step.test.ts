@@ -295,12 +295,21 @@ describe("lo que cambia por la hora (ADR-0053)", () => {
   });
 
   it("cancelado con la persona ya en el local: queda por hablar el pago, y se puede registrar", () => {
-    expect(nextStepFor(shift({ status: "cancelado", check_in_at: en(-90) }), AHORA)).toEqual({
+    expect(nextStepFor(shift({ status: "cancelado", check_in_at: en(-90), end_at: en(60) }), AHORA)).toEqual({
       hint: "Se canceló con Ana ya en el local. Coordiná por el chat el pago de lo que trabajó.",
       action: "markPaid",
       actionLabel: "Marcar como pagado",
     });
     expect(nextStepFor(shift({ status: "cancelado", check_in_at: null }), AHORA)).toEqual({ hint: "", action: null });
+  });
+
+  it("cancelado hace más de 30 días: el chat ya cerró, así que no manda a hablarlo por ahí", () => {
+    const hace = (dias: number) => en(-dias * 24 * 60);
+    expect(nextStepFor(shift({ status: "cancelado", check_in_at: hace(31), end_at: hace(31) }), AHORA)).toEqual({
+      hint: "Se canceló con Ana ya en el local.",
+      action: "markPaid",
+      actionLabel: "Marcar como pagado",
+    });
   });
 
   it("si ya dijo que cobró, o que no, el panel lo muestra debajo y acá no se repite", () => {

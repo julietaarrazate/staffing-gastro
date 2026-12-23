@@ -176,4 +176,11 @@ describe("confirmarEleccion", () => {
     expect(r.cuerpo).toContain("el turno queda confirmado en el momento");
     expect(r.cuerpo).not.toContain("para confirmar");
   });
+
+  it("si no se sabe si lo dijo, no promete un plazo que quizás no corra", () => {
+    const r = confirmarEleccion({ nombre: "Ana", puedeIrYa: null, startAt }, AHORA);
+    expect(r.titulo).toBe("¿Elegís a Ana?");
+    expect(r.cuerpo).toContain("Si ya dijo que puede ir, el turno queda confirmado en el momento.");
+    expect(r.cuerpo).toContain("Si no, tiene 1 hora para confirmar");
+  });
 });

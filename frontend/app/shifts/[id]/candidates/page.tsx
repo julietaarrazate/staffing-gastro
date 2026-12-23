@@ -58,6 +58,9 @@ const ASSIGNABLE_STATUSES = ["publicado", "buscando_personal"];
  */
 function useLoadedList<T>(path: string, token: string | null | undefined) {
   const [items, setItems] = useState<T[]>([]);
+  // ¿El servidor contestó bien al menos una vez? Sin eso, una lista vacía no
+  // dice que no haya nadie: no se sabe.
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState(false);
   const [notFound, setNotFound] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -72,6 +75,7 @@ function useLoadedList<T>(path: string, token: string | null | undefined) {
       const data = await api.get<T[]>(path, token);
       if (mine !== latest.current) return;
       setItems(data);
+      setLoaded(true);
       setError(false);
       setNotFound(false);
     } catch (err) {
@@ -87,7 +91,7 @@ function useLoadedList<T>(path: string, token: string | null | undefined) {
       if (mine === latest.current) setLoading(false);
     }
   }, [path, token]);
-  return { items, error, notFound, loading, reload };
+  return { items, loaded, error, notFound, loading, reload };
 }
 
 function ShiftCandidatesContent() {
@@ -117,6 +121,7 @@ function ShiftCandidatesContent() {
   // falla, se conservan y se avisa.
   const {
     items: applicants,
+    loaded: appsLoaded,
     error: appsError,
     notFound: appsNotFound,
     loading: loadingApps,
@@ -175,6 +180,9 @@ function ShiftCandidatesContent() {
   // momento. Vale por su postulación, así que también si se la elige desde
   // Recomendados (es lo que mira el servidor).
   const seOfrecioParaYa = (id: string) => applicants.some((a) => a.worker_profile_id === id && a.se_ofrecio_para_ya);
+  // Lo mismo para la pregunta de antes de elegir: `null` si no se sabe. Pasa en
+  // Recomendados, cuando el turno es para ya y los postulantes no cargaron.
+  const sabemosSiPuedeIrYa = appsLoaded || !shift?.apply_commits;
   const fichaDe = (id: string) => {
     const a = tab === "postulantes" ? applicants.find((x) => x.worker_profile_id === id) : undefined;
     if (a)
@@ -365,7 +373,10 @@ function ShiftCandidatesContent() {
   const nadieElegible = canAssign ? porQueNoHayAQuienElegir(enPantalla) : null;
   const elegir = (id: string, nombre: string, foto: string | null) =>
     canAssign
-      ? () => void tapGuard.run(() => setPorElegir({ id, nombre, foto, puedeIrYa: seOfrecioParaYa(id) }))
+      ? () =>
+          void tapGuard.run(() =>
+            setPorElegir({ id, nombre, foto, puedeIrYa: sabemosSiPuedeIrYa ? seOfrecioParaYa(id) : null })
+          )
       : undefined;
   // A quién se está esperando, si el turno ya tiene a alguien elegido: el
   // detalle del turno no manda el nombre, pero está en las listas.

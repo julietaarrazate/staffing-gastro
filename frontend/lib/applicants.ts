@@ -112,10 +112,11 @@ export function porQueNoHayAQuienElegir(lista: readonly ParaElegir[]): string | 
  * 2026-12-23 salía con un solo toque, también con uno sin querer.
  *
  * Con `puedeIrYa` (carril urgente) el turno queda confirmado en el momento:
- * desde ahí, soltarla ya es cancelar.
+ * desde ahí, soltarla ya es cancelar. `null` es que no se sabe (los postulantes
+ * no cargaron): se dicen las dos cosas, sin prometer un plazo que quizás no corra.
  */
 export function confirmarEleccion(
-  opts: { nombre: string; puedeIrYa: boolean; startAt: string },
+  opts: { nombre: string; puedeIrYa: boolean | null; startAt: string },
   now: Date = new Date(),
 ): { titulo: string; cuerpo: string; si: string } {
   const { nombre, puedeIrYa, startAt } = opts;
@@ -126,9 +127,13 @@ export function confirmarEleccion(
       si: `Sí, aceptar a ${nombre}`,
     };
   }
+  const plazo = plazoParaConfirmar(startAt, now);
   return {
     titulo: `¿Elegís a ${nombre}?`,
-    cuerpo: `Le avisamos ahora y tiene ${plazoParaConfirmar(startAt, now)} para confirmar. Mientras tanto, el turno queda reservado. Si no contesta a tiempo, vuelve a buscar personal y te avisamos.`,
+    cuerpo:
+      puedeIrYa === null
+        ? `Le avisamos ahora. Si ya dijo que puede ir, el turno queda confirmado en el momento. Si no, tiene ${plazo} para confirmar; si no contesta a tiempo, vuelve a buscar personal y te avisamos.`
+        : `Le avisamos ahora y tiene ${plazo} para confirmar. Mientras tanto, el turno queda reservado. Si no contesta a tiempo, vuelve a buscar personal y te avisamos.`,
     si: `Sí, elegir a ${nombre}`,
   };
 }

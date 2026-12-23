@@ -4,6 +4,7 @@ import {
   canceladoTrasLaLlegada,
   estaEnElLocal,
   faltaLaSalida,
+  faltaPagarLoTrabajado,
   hastaCuando,
   limiteParaConfirmar,
   plazoParaConfirmar,
@@ -57,6 +58,31 @@ describe("canceladoTrasLaLlegada", () => {
     expect(canceladoTrasLaLlegada({ status: "cancelado", check_in_at: null })).toBe(false);
     expect(canceladoTrasLaLlegada({ status: "cancelado" } as Shift)).toBe(false);
     expect(canceladoTrasLaLlegada({ status: "finalizado", check_in_at: en(-60) })).toBe(false);
+  });
+});
+
+describe("faltaPagarLoTrabajado", () => {
+  const DIA = 24 * 60;
+  const cancelado = { status: "cancelado", check_in_at: en(-120), end_at: en(-60) };
+  const falta = (extra: object) => faltaPagarLoTrabajado({ ...cancelado, ...extra }, AHORA.getTime());
+
+  it("hasta que uno de los dos diga que está pago", () => {
+    expect(falta({})).toBe(true);
+    expect(falta({ worker_reported_unpaid_at: en(-10) })).toBe(true);
+    expect(falta({ paid_at: en(-5) })).toBe(false);
+    expect(falta({ worker_confirmed_paid_at: en(-5) })).toBe(false);
+    expect(falta({ worker_reported_unpaid_at: en(-10), paid_at: en(-5) })).toBe(false);
+  });
+
+  it("si nadie dijo nada, deja de estar pendiente a los 30 días; con un «no cobré», no vence", () => {
+    expect(falta({ end_at: en(-30 * DIA + 1) })).toBe(true);
+    expect(falta({ end_at: en(-30 * DIA) })).toBe(false);
+    expect(falta({ end_at: en(-90 * DIA), worker_reported_unpaid_at: en(-80 * DIA) })).toBe(true);
+  });
+
+  it("sin nadie en el local, o en cualquier otro estado, no hay nada que pagar", () => {
+    expect(falta({ check_in_at: null })).toBe(false);
+    for (const status of TODOS.filter((s) => s !== "cancelado")) expect(falta({ status }), status).toBe(false);
   });
 });
 

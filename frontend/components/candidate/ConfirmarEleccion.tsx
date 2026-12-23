@@ -9,8 +9,9 @@ export interface PersonaPorElegir {
   id: string;
   nombre: string;
   foto: string | null;
-  /** Se ofreció para ya (carril urgente): el turno queda confirmado al aceptarla. */
-  puedeIrYa: boolean;
+  /** Se ofreció para ya (carril urgente): el turno queda confirmado al
+   *  aceptarla. `null`: no se sabe, porque los postulantes no cargaron. */
+  puedeIrYa: boolean | null;
 }
 
 /**

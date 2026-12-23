@@ -3000,14 +3000,19 @@ class ShiftService(
         updated = await self._shifts.update(shift)
         if updated.cancelled_after_arrival:
             if updated.worker_profile_id is not None:
+                # Si ya dijo que cobró, no se le vuelve a preguntar.
+                pregunta = (
+                    ""
+                    if updated.worker_confirmed_paid_at is not None
+                    else " Decinos en Mis turnos si ya cobraste."
+                )
                 await self._notify_worker(
                     updated.worker_profile_id,
                     NotificationType.SHIFT_PAID,
                     "El comercio marcó que te pagó",
                     (
                         f"{await self._shift_name_with_company(updated)}: es por lo que "
-                        "trabajaste antes de que se cancelara. Decinos en Mis turnos si "
-                        "ya cobraste."
+                        f"trabajaste antes de que se cancelara.{pregunta}"
                     ),
                     link=f"/my-shifts?turno={updated.id}",
                 )

@@ -1,5 +1,11 @@
 import { formatShiftStartPhrase } from "@/lib/datetime";
-import { canceladoTrasLaLlegada, faltaLaSalida, limiteParaConfirmar, salidaSolaPhrase } from "@/lib/plazos-turno";
+import {
+  canceladoTrasLaLlegada,
+  faltaLaSalida,
+  faltaPagarLoTrabajado,
+  limiteParaConfirmar,
+  salidaSolaPhrase,
+} from "@/lib/plazos-turno";
 import type { Shift, ShiftStatus } from "@/lib/types";
 import { reofferedHint } from "@/lib/turno-reofrecido";
 
@@ -218,8 +224,10 @@ function pasoPorLaHora(shift: Shift, name: string | null, now: number): NextStep
     if (shift.paid_at) return { hint: `${que} Ya marcaste que le pagaste.`, action: null };
     // Si ya dijo que cobró o que no, el panel lo muestra debajo: no se repite.
     if (shift.worker_confirmed_paid_at) return { hint: que, action: null };
+    // Sin reclamo, sólo mientras el chat sigue abierto para hablarlo.
+    const porHablar = !shift.worker_reported_unpaid_at && faltaPagarLoTrabajado(shift, now);
     return {
-      hint: shift.worker_reported_unpaid_at ? que : `${que} Coordiná por el chat el pago de lo que trabajó.`,
+      hint: porHablar ? `${que} Coordiná por el chat el pago de lo que trabajó.` : que,
       action: "markPaid",
       actionLabel: "Marcar como pagado",
     };

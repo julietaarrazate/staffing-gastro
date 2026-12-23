@@ -373,6 +373,22 @@ describe("enMarchaAhora, postulantesEsperando y pendientesDelComercio", () => {
     ).toEqual([["olvidada", "salida"]]);
   });
 
+  it("para atender: pagar lo que se trabajó antes de cancelar, hasta que esté pago (ADR-0053)", () => {
+    const horario = { start_at: "2026-11-20T06:00:00-03:00", end_at: "2026-11-20T11:00:00-03:00" };
+    const check_in_at = "2026-11-20T05:58:00-03:00";
+    expect(
+      pendientesDelComercio(
+        [
+          turno("falta", "cancelado", { ...horario, check_in_at }),
+          turno("pagado", "cancelado", { ...horario, check_in_at, paid_at: HOY }),
+          turno("cobrado", "cancelado", { ...horario, check_in_at, worker_confirmed_paid_at: HOY }),
+          turno("sinLlegar", "cancelado", horario),
+        ],
+        AHORA
+      ).map((p) => [p.shift.id, p.que])
+    ).toEqual([["falta", "pagar"]]);
+  });
+
   it("un borrador cuyo inicio ya pasó no se ofrece para publicar", () => {
     expect(pendientesDelComercio([turno("viejo", "borrador", { start_at: AYER })], AHORA)).toEqual([]);
   });

@@ -36,8 +36,35 @@ export function faltaLaSalida(shift: Pick<Shift, "status" | "end_at">, now: numb
 /** ¿El comercio lo canceló con la persona ya en el local? Trabajó al menos una
  *  parte: se le pregunta si cobró y el chat sigue abierto. Espejo de
  *  `Shift.cancelled_after_arrival`. */
-export function canceladoTrasLaLlegada(shift: Pick<Shift, "status" | "check_in_at">): boolean {
+export function canceladoTrasLaLlegada(shift: { status?: string; check_in_at?: string | null }): boolean {
   return shift.status === "cancelado" && Boolean(shift.check_in_at);
+}
+
+/** Cuánto se espera que arreglen ese pago si nadie dice nada: lo que el chat
+ *  sigue abierto después del turno. Espejo de `CHAT_ABIERTO_TRAS_EL_TURNO`. */
+export const PAGO_POR_HABLAR_MS = 30 * 24 * 3_600_000;
+
+/**
+ * ¿Falta resolver el pago de lo que la persona trabajó antes de que el comercio
+ * cancelara? Hasta que uno de los dos diga que está pago. Si la persona avisó
+ * que no cobró, no vence: el reclamo sigue abierto y frena la baja del comercio.
+ * Si nadie dijo nada, a los 30 días se da por hablado, porque puede que no
+ * hubiera nada que pagar.
+ */
+export function faltaPagarLoTrabajado(
+  shift: {
+    status?: string;
+    check_in_at?: string | null;
+    end_at?: string | null;
+    paid_at?: string | null;
+    worker_confirmed_paid_at?: string | null;
+    worker_reported_unpaid_at?: string | null;
+  },
+  now: number = Date.now(),
+): boolean {
+  if (!canceladoTrasLaLlegada(shift) || shift.paid_at || shift.worker_confirmed_paid_at) return false;
+  if (shift.worker_reported_unpaid_at) return true;
+  return Boolean(shift.end_at) && now < new Date(shift.end_at as string).getTime() + PAGO_POR_HABLAR_MS;
 }
 
 /** Una hora límite, para completar «hasta …»: «las 15:30», «mañana a las

@@ -61,6 +61,8 @@ async function base(page: Page, tam: Tamano, rol: "worker" | "employer") {
 const deHoy = { start_at: a(0, "20:00"), end_at: a(1, "01:00") };
 /** Terminó hace una hora y nadie marcó la salida. */
 const yaTermino = { start_at: a(0, "06:00"), end_at: a(0, "11:00"), check_in_at: a(0, "05:58") };
+/** El domingo a la noche (mirado el jueves, es de otra semana), cancelado con la persona ya en el local. */
+const delDomingo = { status: "cancelado", start_at: a(-4, "21:00"), end_at: a(-3, "02:00"), check_in_at: a(-4, "20:58") };
 
 /** Como lo manda `GET /shifts/me` (con el nombre de la persona). */
 const delPanel = (o: Record<string, unknown>) =>
@@ -146,6 +148,34 @@ for (const tam of TAMANOS) {
       const clara = page.locator("[data-fila-candidato]").filter({ hasText: "Clara Sosa" });
       await clara.getByRole("button", { name: /^Elegir a Clara/ }).click();
       await expect(page.getByRole("dialog", { name: "¿Elegís a Clara?" })).toContainText("tiene 1 hora para confirmar");
+    });
+
+    test("si los postulantes no cargaron, elegir desde Recomendados no promete un plazo que quizás no corra", async ({ page }) => {
+      const publicado = detalle({ status: "publicado", worker_profile_id: null, apply_commits: true });
+      await candidatos(page, tam, () => publicado, () => []);
+      await page.route("**/api/v1/applications/shifts/shift-1", (r) => r.fulfill(json({ detail: "falló" }, 500)));
+      await page.route("**/api/v1/shifts/shift-1/candidates", (r) =>
+        r.fulfill(
+          json(
+            deContrato("candidatos_recomendados", [
+              { profile_id: "worker-profile-1", full_name: "Ana Pérez", falta_verificar: false, identidad_verificada: true },
+            ])
+          )
+        )
+      );
+      // Se había ofrecido para ya: el servidor la deja confirmada.
+      await page.route("**/api/v1/shifts/shift-1/assign", (r) => r.fulfill(json(detalle({ status: "confirmado" }))));
+      await page.goto("/shifts/shift-1/candidates?tab=recomendados");
+      await expect(page.getByText("No pudimos cargar los postulantes.").locator("visible=true").first()).toBeVisible();
+      await page.getByRole("button", { name: "Elegir a Ana", exact: true }).click();
+      const pregunta = page.getByRole("dialog", { name: "¿Elegís a Ana?" });
+      await expect(pregunta).toContainText("Si ya dijo que puede ir, el turno queda confirmado en el momento.");
+      await expect(pregunta).not.toContainText("Le avisamos ahora y tiene");
+      await sinScrollLateral(page);
+      await captura(page, "elegir-sin-saber", tam);
+      await confirmarEleccion(page, "Ana");
+      await expect(page.getByTestId("oido-elegido")).toBeVisible();
+      await expect(page.getByTestId("oido-elegido")).not.toContainText("para confirmar");
     });
 
     test("quien ya tiene un turno a esa hora se ve con su marca, al final y sin «Elegir»", async ({ page }) => {
@@ -322,6 +352,7 @@ for (const tam of TAMANOS) {
       ).toBeVisible();
       await expect(page.getByText(/^Ana Pérez avisó que todavía no cobró\./).locator("visible=true").first()).toBeVisible();
       await expect(page.getByRole("link", { name: "Abrir chat con el trabajador" })).toHaveAttribute("href", "/chats/shift-1");
+      if (tam.nombre === "compu") await expect(page.getByText("Marcá el pago a Ana")).toBeVisible();
       await sinScrollLateral(page);
       await captura(page, "panel-cancelado", tam);
 
@@ -335,8 +366,26 @@ for (const tam of TAMANOS) {
         page.getByText("Se canceló con Ana ya en el local. Ya marcaste que le pagaste.").locator("visible=true").first()
       ).toBeVisible();
       await expect(page.getByRole("button", { name: "Marcar como pagado" })).toHaveCount(0);
+      await expect(page.getByText("Marcá el pago a Ana")).toHaveCount(0);
       expect(pedidos).toBe(1);
       await captura(page, "panel-cancelado-pagado", tam);
+    });
+
+    test("cancelado la semana pasada y sin pagar: sigue en el panel de hoy hasta que se resuelva", async ({ page }) => {
+      const conReclamo = { ...delDomingo, worker_reported_unpaid_at: a(-2, "10:00") };
+      let pagado: string | null = null;
+      await panel(page, tam, () => [delPanel({ ...conReclamo, paid_at: pagado })]);
+      await page.route("**/api/v1/shifts/shift-1/mark-paid", (r) => {
+        pagado = a(0, "12:00");
+        return r.fulfill(json(detalle({ ...conReclamo, paid_at: pagado })));
+      });
+      await page.goto("/shifts");
+      await page.getByRole("button", { name: "Marcar como pagado" }).click();
+      await page.getByRole("dialog", { name: "¿Ya le pagaste lo que trabajó?" }).getByRole("button", { name: "Sí, ya le pagué" }).click();
+      // Recién resuelto, no desaparece debajo del dedo.
+      await expect(
+        page.getByText("Se canceló con Ana ya en el local. Ya marcaste que le pagaste.").locator("visible=true").first()
+      ).toBeVisible();
     });
 
     // -----------------------------------------------------------------------
@@ -440,6 +489,12 @@ for (const tam of TAMANOS) {
       await captura(page, "mis-turnos-cancelado", tam);
       await tarjeta.getByRole("button", { name: "Todavía no" }).click();
       await expect.poll(() => avisos).toEqual(["payment-missing"]);
+    });
+
+    test("Mis turnos: cancelado la semana pasada y sin contestar si le pagaron, la pregunta sigue a la vista", async ({ page }) => {
+      await misTurnos(page, tam, () => [mio({ ...delDomingo, unpaid_report_opens_at: a(-3, "02:00") })]);
+      await page.goto("/my-shifts");
+      await expect(page.locator('[data-shift-id="shift-1"]').getByText("¿Te pagaron lo que trabajaste?")).toBeVisible();
     });
 
     test("Inicio: «Te eligieron», para cuándo, hasta cuándo y directo a ese turno", async ({ page }) => {

@@ -429,7 +429,9 @@ async def test_el_comercio_puede_registrar_el_pago_de_lo_que_se_trabajo_antes_de
     assert await _que_frena_la_baja(client, duenio) is None
     [aviso] = await avisos(client, ana, "shift_paid")
     assert aviso["title"] == "El comercio marcó que te pagó"
-    assert "por lo que trabajaste antes de que se cancelara" in aviso["message"]
+    assert aviso["message"].endswith(
+        "por lo que trabajaste antes de que se cancelara. Decinos en Mis turnos si ya cobraste."
+    )
     assert aviso["link"] == f"/my-shifts?turno={turno}"
     # No se trabajó entero: ni suma ni resta en «paga a tiempo».
     assert await _pagos_a_tiempo(client, duenio) == reputacion
@@ -453,6 +455,10 @@ async def test_si_ella_dice_despues_que_cobro_la_baja_del_comercio_se_destraba(
     assert (await accion(client, turno, "payment-received", ana)).status_code == 200
 
     assert await _que_frena_la_baja(client, duenio) is None
+    # Si después el comercio marca el pago, a ella no se le vuelve a preguntar.
+    assert (await accion(client, turno, "mark-paid", duenio)).status_code == 200
+    [aviso] = await avisos(client, ana, "shift_paid")
+    assert aviso["message"].endswith("por lo que trabajaste antes de que se cancelara.")
 
 
 @pytest.mark.asyncio

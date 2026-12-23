@@ -171,6 +171,17 @@ describe("claveDeVista", () => {
       expect(claveDeVista({ ...turno, status }, lunes), status).toBe("2026-11-22");
     }
   });
+  it("cancelado con la persona ya en el local: se muestra hoy mientras falte pagarle lo que trabajó (ADR-0053)", () => {
+    const cancelado = { ...turno, status: "cancelado", check_in_at: "2026-11-22T20:58:00-03:00" };
+    expect(claveDeVista(cancelado, lunes)).toBe("2026-11-23");
+    expect(claveDeVista({ ...cancelado, worker_reported_unpaid_at: "2026-11-24T10:00:00-03:00" }, miercoles)).toBe("2026-11-25");
+    // Resuelto hoy, sigue a la vista; otro día, vuelve al suyo.
+    for (const resuelto of ["paid_at", "worker_confirmed_paid_at"]) {
+      const listo = { ...cancelado, [resuelto]: "2026-11-23T09:30:00-03:00" };
+      expect(claveDeVista(listo, lunes), resuelto).toBe("2026-11-23");
+      expect(claveDeVista(listo, miercoles), resuelto).toBe("2026-11-22");
+    }
+  });
   it("de esta semana, terminado y sin pagar: se queda en su día", () => {
     const martes = { start_at: "2026-11-24T12:00:00-03:00", end_at: "2026-11-24T16:00:00-03:00", status: "finalizado" };
     expect(claveDeVista(martes, miercoles)).toBe("2026-11-24");
