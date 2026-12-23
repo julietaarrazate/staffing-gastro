@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
+import sharp from "sharp";
 import { OG_LOGOTIPO } from "./og";
 
 /**
@@ -25,9 +26,11 @@ import { OG_LOGOTIPO } from "./og";
  * cuadrada recortando el centro, que dejaba afuera el logo. Centrada,
  * cualquier recorte cuadrado la conserva.
  *
- * Dos formatos: cuadrado para `og:image` (lo que WhatsApp, Facebook e
- * iMessage leen), servido como JPEG en `app/og/oido.jpg/route.ts`, y
- * apaisado para `twitter:image` (X recorta a 2:1).
+ * Dos formatos, los dos en JPEG: cuadrado para `og:image` (lo que WhatsApp,
+ * Facebook e iMessage leen), en `app/og/oido.jpg/route.ts`, y apaisado para
+ * `twitter:image` (X recorta a 2:1), en `app/og/oido-x.jpg/route.ts`.
+ *
+ * Si cambia el dibujo, cambiar `OG_DIBUJO` en `lib/og.ts`.
  */
 export const LIENZO = "#b8321c";
 const BLANCO = "#ffffff";
@@ -91,4 +94,16 @@ export async function renderBrandImage(size: { width: number; height: number }) 
       fonts: [{ name: "Inter", data: inter, weight: 600, style: "normal" }],
     }
   );
+}
+
+/** La miniatura como la sirven las dos rutas de `app/og/`: JPEG, sin transparencia. */
+export async function respuestaConLaMiniatura(size: { width: number; height: number }) {
+  const png = Buffer.from(await (await renderBrandImage(size)).arrayBuffer());
+  const jpg = await sharp(png).flatten({ background: LIENZO }).jpeg({ quality: 85 }).toBuffer();
+  return new Response(new Uint8Array(jpg), {
+    headers: {
+      "Content-Type": "image/jpeg",
+      "Cache-Control": "public, max-age=3600, must-revalidate",
+    },
+  });
 }

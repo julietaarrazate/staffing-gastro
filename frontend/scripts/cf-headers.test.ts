@@ -47,7 +47,7 @@ describe("_headers de Cloudflare", () => {
 
   it("mantiene las cabeceras de seguridad y las de las imágenes de vista previa", () => {
     expect(r["/*"]["X-Content-Type-Options"]).toBe("nosniff");
-    expect(r["/og/oido.jpg"]["Cache-Control"]).toBe("public, max-age=3600, must-revalidate");
-    expect(r["/twitter-image"]["Content-Type"]).toBe("image/png");
+    expect(r["/og/*"]["Cache-Control"]).toBe("public, max-age=3600, must-revalidate");
+    expect(r["/twitter-image"]["Content-Type"]).toBe("image/jpeg");
   });
 });

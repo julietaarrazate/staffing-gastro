@@ -3,7 +3,7 @@ import LandingGate from "@/components/landing/LandingGate";
 import { BARRA_DEL_CELULAR } from "@/components/landing/vigente";
 import { PREGUNTAS } from "@/components/landing/preguntas";
 import { jsonLd, organizacionOido, sitioWebOido } from "@/lib/seo";
-import { OG_COMUN } from "@/lib/og";
+import { OG_COMUN, X_COMUN } from "@/lib/og";
 import { INSTALAR_SCRIPT } from "@/lib/instalar-script";
 import { APERTURA_SCRIPT } from "@/components/landing/pase/aperturaScript";
 
@@ -32,9 +32,9 @@ export const metadata: Metadata = {
   description: DESCRIPCION,
   alternates: { canonical: "/" },
   // Un `openGraph` propio reemplaza entero el del layout: va con `OG_COMUN`
-  // para no perder la imagen. Sin `url`, como en el layout: la da `canonical`.
+  // para no perder la imagen (y `twitter`, con `X_COMUN`). Sin `url`, como en el layout: la da `canonical`.
   openGraph: { ...OG_COMUN, title: TITULO, description: DESCRIPCION },
-  twitter: { card: "summary_large_image", title: TITULO, description: DESCRIPCION },
+  twitter: { ...X_COMUN, title: TITULO, description: DESCRIPCION },
 };
 
 // En la landing se puede agrandar con dos dedos (WCAG 1.4.4). El layout lo

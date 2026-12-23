@@ -167,3 +167,30 @@ test("la descripción general del sitio dice lo mismo que la landing y no promet
   await expect(descripcion).toHaveAttribute("content", /^Personal gastronómico por turno en Buenos Aires\./);
   await expect(descripcion).not.toHaveAttribute("content", /en minutos/);
 });
+
+test("al compartir un link, cada página da la miniatura cuadrada y, para X, la apaisada", async ({ page, request }) => {
+  const imagenes = new Map<string, string>();
+  for (const ruta of ["/", "/login", "/register", "/terminos", "/para-comercios", "/puestos/mozo", "/encuesta"]) {
+    await page.goto(ruta);
+    for (const [etiqueta, archivo, alto] of [
+      ['meta[property="og:image"]', "oido.jpg", 1200],
+      ['meta[name="twitter:image"]', "oido-x.jpg", 630],
+    ] as const) {
+      const meta = page.locator(etiqueta);
+      await expect(meta, `${ruta}, ${etiqueta}`).toHaveCount(1);
+      const url = new URL((await meta.getAttribute("content"))!);
+      expect(url.origin + url.pathname, ruta).toBe(`https://www.oido.com.ar/og/${archivo}`);
+      // La fecha del dibujo: sin ella las redes siguen mostrando la anterior.
+      expect(url.search, ruta).toMatch(/^\?v=\d{4}-\d{2}-\d{2}$/);
+      await expect(page.locator(etiqueta.replace(':image"', ':image:height"')), ruta).toHaveAttribute("content", String(alto));
+      imagenes.set(archivo, url.pathname + url.search);
+    }
+    await expect(page.locator('meta[name="twitter:card"]'), ruta).toHaveAttribute("content", "summary_large_image");
+  }
+  expect(imagenes.size).toBe(2);
+  for (const direccion of imagenes.values()) {
+    const respuesta = await request.get(direccion);
+    expect(respuesta.status(), direccion).toBe(200);
+    expect(respuesta.headers()["content-type"], direccion).toBe("image/jpeg");
+  }
+});
