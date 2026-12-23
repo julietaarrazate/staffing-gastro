@@ -171,20 +171,49 @@ test("la comanda del inicio se escribe sola, se imprime y recibe el sello", asyn
   await expect(figura.locator(".pase-sello")).toHaveCSS("opacity", "1", { timeout: 15_000 });
 });
 
-test("en el celular, «mozo» dura lo mismo que los demás puestos del título: no espera a la comanda", async ({ page }) => {
-  await sinSesion(page);
-  await page.goto("/");
-  const puesto = page.locator("h1 .pase-mezcla");
-  await expect(puesto).toHaveAttribute("data-texto", "mozo");
-  // Antes «mozo» quedaba quieto más que los demás y el título se leía como
-  // fijo (Abril, 2026-12-13). En el celular la comanda va más abajo: no hay
-  // nada que esperar. Se cuenta desde que termina la apertura.
-  await pasarApertura(page);
-  await expect(puesto).toHaveAttribute("data-texto", "bartender", { timeout: 6500 });
-  const desde = Date.now();
-  await expect(puesto).toHaveAttribute("data-texto", "bachero", { timeout: 6500 });
-  expect(Date.now() - desde).toBeLessThan(4500);
-});
+/** Los segundos, medidos adentro de la página, entre que termina la apertura, llega «bartender» y llega «barista» (dos puestos después). */
+const ritmoDelTitulo = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<{ primero: number; dosMas: number }>((resolver) => {
+        const puesto = document.querySelector("h1 .pase-mezcla-ancho")!;
+        let abrio = 0;
+        let bartender = 0;
+        const mirar = (ahora: number) => {
+          const dice = puesto.getAttribute("data-texto");
+          if (!abrio && !document.querySelector(".pase-apertura")) abrio = ahora;
+          if (!bartender && dice === "bartender") bartender = ahora;
+          if (dice === "barista") return resolver({ primero: (bartender - abrio) / 1000, dosMas: (ahora - bartender) / 1000 });
+          requestAnimationFrame(mirar);
+        };
+        requestAnimationFrame(mirar);
+      })
+  );
+
+for (const [w, h] of [[390, 844], [844, 390]]) {
+  test(`${w}x${h}, celular: el título cambia de puesto enseguida, sin esperar a la comanda ni ir al ritmo de la compu`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await sinSesion(page);
+    await page.goto("/");
+    await expect(page.locator("h1 .pase-mezcla-ancho")).toHaveAttribute("data-texto", "mozo");
+    // Antes el título se leía como fijo y se seguía de largo (Abril, 2026-12-13; Julieta, 2026-12-23).
+    // La comanda va más abajo: no hay nada que esperar. Son 1,8 s y 3,4 s; al ritmo de la compu, 3,3 s y 5,2 s.
+    const { primero, dosMas } = await ritmoDelTitulo(page);
+    expect(primero).toBeLessThan(2.8);
+    expect(dosMas).toBeLessThan(4.4);
+    // Ni tan rápido que no se llegue a leer: las letras tardan 0,7 s en armarse.
+    expect(dosMas).toBeGreaterThan(2.6);
+  });
+}
+
+for (const [w, h] of [[768, 1024], [1280, 800]]) {
+  test(`${w}x${h}: con la comanda en la misma pantalla, cada puesto del título dura lo de siempre`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await sinSesion(page);
+    await page.goto("/");
+    expect((await ritmoDelTitulo(page)).dosMas).toBeGreaterThan(4.4);
+  });
+}
 
 test("en la compu, el título acompaña a la comanda de al lado: «mozo» cambia recién después del sello", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });

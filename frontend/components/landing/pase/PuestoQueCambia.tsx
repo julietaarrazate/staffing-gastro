@@ -4,8 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { FOTO_DEL_PUESTO, PUESTOS } from "./datos";
 
 const SIGNOS = "abcdefghijklmnopqrstuvwxyz";
-/** Cuánto se queda cada puesto en el título. */
+/** Cuánto se queda cada puesto en el título, con la comanda imprimiéndose a la vista. */
 const CADA_PUESTO = 2600;
+/** Sin la comanda (celular) el título está solo, y va más rápido para que no parezca quieto. */
+const CADA_PUESTO_SOLO = 1700;
+/** El primero espera menos: «mozo» ya se veía desde antes, mientras entraba el resto del texto. */
+const PRIMERO_SOLO = 1100;
 /** Cuándo el título ya está a la vista, contado desde que termina la apertura. */
 const TITULO_A_LA_VISTA = 1000;
 /** Con la comanda al lado: cuánto se deja ver el sello antes del primer cambio. */
@@ -46,8 +50,10 @@ function useMezcla(texto: string, duracion = 700) {
  * Cuándo arranca (Abril, 2026-12-13):
  * - Si la comanda del inicio está a la vista al lado del título (compu),
  *   «mozo» la acompaña: el primer cambio llega cuando ya cayó el sello.
- * - Si no se ve (celular, donde la comanda va más abajo), no espera nada:
- *   «mozo» dura lo mismo que los demás puestos.
+ * - Si no se ve (celular, donde la comanda va más abajo), no espera nada, y
+ *   todos los puestos duran menos (Julieta, 2026-12-23): con el ritmo de la
+ *   compu el título parecía quieto y quien entraba seguía de largo antes de
+ *   ver otro oficio.
  *
  * Una copia invisible de la palabra, dibujada también por CSS (`.pase-mezcla-ancho`), guarda el
  * ancho y las letras que se mezclan van encima: así el título y el subrayado se mueven una sola vez,
@@ -103,9 +109,9 @@ export default function PuestoQueCambia({
     r.primero = setTimeout(
       () => {
         cambiar();
-        r.vuelta = setInterval(cambiar, CADA_PUESTO);
+        r.vuelta = setInterval(cambiar, comandaALaVista ? CADA_PUESTO : CADA_PUESTO_SOLO);
       },
-      comandaALaVista ? TRAS_EL_SELLO : CADA_PUESTO
+      comandaALaVista ? TRAS_EL_SELLO : PRIMERO_SOLO
     );
   }, [aLaVista, comandaALaVista, comandaSellada]);
 
