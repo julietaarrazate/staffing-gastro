@@ -8,16 +8,18 @@ const SIGNOS = "abcdefghijklmnopqrstuvwxyz";
 const CADA_PUESTO = 2600;
 /** El celular, parado o acostado: el título está solo y va más rápido, para que no parezca quieto. */
 const CELULAR = "(max-width: 639.98px), (max-width: 1023.98px) and (max-height: 500px)";
-const CADA_PUESTO_EN_CELULAR = 1900;
+const CADA_PUESTO_EN_CELULAR = 2000;
 /** El primero espera menos: «mozo» ya se veía desde antes, mientras entraba el resto del texto. */
-const PRIMERO_EN_CELULAR = 1100;
+const PRIMERO_EN_CELULAR = 1300;
+/** Cuándo empieza a entrar el título (`--t` en `Inicio`), un cuadro antes: así «mozo» entra ya mezclándose. */
+const TITULO_ENTRA = 380;
 /** Cuándo el título ya está a la vista, contado desde que termina la apertura. */
 const TITULO_A_LA_VISTA = 1000;
 /** Con la comanda al lado: cuánto se deja ver el sello antes del primer cambio. */
 const TRAS_EL_SELLO = 1100;
 
-/** `texto` armándose letra por letra desde letras al azar. Con «reducir movimiento» no se mezcla. */
-function useMezcla(texto: string, duracion = 700) {
+/** `texto` armándose letra por letra desde letras al azar; si cambia `otraVez`, se arma de nuevo. Con «reducir movimiento» no se mezcla. */
+function useMezcla(texto: string, otraVez: boolean, duracion = 700) {
   const [salida, setSalida] = useState(texto);
 
   useEffect(() => {
@@ -39,7 +41,7 @@ function useMezcla(texto: string, duracion = 700) {
     };
     raf = requestAnimationFrame(paso);
     return () => cancelAnimationFrame(raf);
-  }, [texto, duracion]);
+  }, [texto, otraVez, duracion]);
 
   return salida;
 }
@@ -54,8 +56,10 @@ function useMezcla(texto: string, duracion = 700) {
  * - Si no se ve, no espera nada: «mozo» dura lo mismo que los demás puestos.
  * - En el celular, además, todos duran menos (Julieta, 2026-12-23): con el
  *   ritmo de la compu el título parecía quieto y quien entraba seguía de largo
- *   antes de ver otro oficio. Se mira la pantalla y no sólo la comanda: en una
- *   tablet baja también queda abajo, pero al bajar acompaña al título.
+ *   antes de ver otro oficio. Y «mozo» se arma cuando entra el título: al
+ *   cargar la página lo tapa la apertura. Se mira la pantalla y no sólo la
+ *   comanda: en una tablet baja también queda abajo, pero al bajar acompaña al
+ *   título.
  *
  * Una copia invisible de la palabra, dibujada también por CSS (`.pase-mezcla-ancho`), guarda el
  * ancho y las letras que se mezclan van encima: así el título y el subrayado se mueven una sola vez,
@@ -81,6 +85,7 @@ export default function PuestoQueCambia({
 }) {
   const [i, setI] = useState(0);
   const [aLaVista, setALaVista] = useState(false);
+  const [entro, setEntro] = useState(false);
   const relojes = useRef<{ arranco: boolean; primero?: ReturnType<typeof setTimeout>; vuelta?: ReturnType<typeof setInterval> }>({ arranco: false });
 
   useEffect(() => {
@@ -93,6 +98,12 @@ export default function PuestoQueCambia({
       clearInterval(r.vuelta);
       r.arranco = false;
     };
+  }, [seVe]);
+
+  useEffect(() => {
+    if (!seVe || !window.matchMedia(CELULAR).matches) return;
+    const espera = setTimeout(() => setEntro(true), TITULO_ENTRA);
+    return () => clearTimeout(espera);
   }, [seVe]);
 
   // Arranca una sola vez: si después la comanda entra en pantalla (al bajar
@@ -125,7 +136,7 @@ export default function PuestoQueCambia({
     document.querySelector("[data-pase-fondo]")?.setAttribute("data-oficio", FOTO_DEL_PUESTO[PUESTOS[i]]);
   }, [i, alCambiar]);
 
-  const mezclado = useMezcla(PUESTOS[i]);
+  const mezclado = useMezcla(PUESTOS[i], entro);
   return (
     <span aria-hidden className="relative inline-block">
       {/* El ancho lo da la palabra dibujada por CSS (`data-texto`), no un texto

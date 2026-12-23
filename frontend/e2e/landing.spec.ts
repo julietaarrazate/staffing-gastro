@@ -171,19 +171,26 @@ test("la comanda del inicio se escribe sola, se imprime y recibe el sello", asyn
   await expect(figura.locator(".pase-sello")).toHaveCSS("opacity", "1", { timeout: 15_000 });
 });
 
-/** Los segundos, medidos adentro de la página, entre que termina la apertura, llega «bartender» y llega «barista» (dos puestos después). */
+/**
+ * Medido adentro de la página: los segundos entre que termina la apertura, llega «bartender» y llega
+ * «barista» (dos puestos después), y si «mozo» se armó letra por letra con el título ya a la vista.
+ */
 const ritmoDelTitulo = (page: Page) =>
   page.evaluate(
     () =>
-      new Promise<{ primero: number; dosMas: number }>((resolver) => {
-        const puesto = document.querySelector("h1 .pase-mezcla-ancho")!;
+      new Promise<{ primero: number; dosMas: number; mozoSeArma: boolean }>((resolver) => {
+        const titulo = document.querySelector("h1")!;
+        const puesto = titulo.querySelector(".pase-mezcla-ancho")!;
+        const letras = titulo.querySelector(".pase-mezcla")!;
         let abrio = 0;
         let bartender = 0;
+        let mozoSeArma = false;
         const mirar = (ahora: number) => {
           const dice = puesto.getAttribute("data-texto");
           if (!abrio && !document.querySelector(".pase-apertura")) abrio = ahora;
+          if (abrio && dice === "mozo" && letras.getAttribute("data-texto") !== "mozo" && Number(getComputedStyle(titulo).opacity) > 0.5) mozoSeArma = true;
           if (!bartender && dice === "bartender") bartender = ahora;
-          if (dice === "barista") return resolver({ primero: (bartender - abrio) / 1000, dosMas: (ahora - bartender) / 1000 });
+          if (dice === "barista") return resolver({ primero: (bartender - abrio) / 1000, dosMas: (ahora - bartender) / 1000, mozoSeArma });
           requestAnimationFrame(mirar);
         };
         requestAnimationFrame(mirar);
@@ -197,8 +204,9 @@ for (const [w, h] of [[390, 844], [844, 390]]) {
     await page.goto("/");
     await expect(page.locator("h1 .pase-mezcla-ancho")).toHaveAttribute("data-texto", "mozo");
     // Antes el título se leía como fijo y se seguía de largo (Abril, 2026-12-13; Julieta, 2026-12-23).
-    // La comanda va más abajo: no hay nada que esperar. Son 1,8 s y 3,8 s; al ritmo de la compu, 3,3 s y 5,2 s.
-    const { primero, dosMas } = await ritmoDelTitulo(page);
+    // La comanda va más abajo: no hay nada que esperar. Son 2 s y 4 s; al ritmo de la compu, 3,3 s y 5,2 s.
+    const { primero, dosMas, mozoSeArma } = await ritmoDelTitulo(page);
+    expect(mozoSeArma).toBe(true);
     expect(primero).toBeLessThan(2.7);
     expect(dosMas).toBeLessThan(4.6);
     // Ni tan rápido que no se llegue a leer: las letras tardan 0,7 s en armarse.
