@@ -682,7 +682,7 @@ const medirElMosaico = async (page: Page, pantallas: number[][], letra = 16) => 
           pisan: tarjetas.filter((t) => palabras.some((p) => seCruzan(t.r, p, 8))).length,
           chocan: tarjetas.filter((t, i) => tarjetas.some((o, j) => j > i && seCruzan(t.r, o.r, 4))).length,
           costadoDeLasPalabras: Math.min(...palabras.map((p) => Math.min(p.left, window.innerWidth - p.right))),
-          ayudaEncima: tarjetas.filter((t) => ayuda.some((a) => seCruzan(t.r, a, 0))).length,
+          ayudaEncima: tarjetas.filter((t) => ayuda.some((a) => seCruzan(t.r, a, 4))).length,
           bajoElEncabezado: Math.min(...tarjetas.map((t) => t.r.top)) - caja.top - 64,
           abajo: caja.bottom - Math.max(...tarjetas.map((t) => t.r.bottom)),
           costadoDeLasCaras: Math.min(...caras.map((r) => Math.min(r.left, window.innerWidth - r.right))),

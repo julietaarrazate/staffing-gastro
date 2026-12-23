@@ -36,3 +36,18 @@ Las que no avisan siguen siendo «directo»; para ésas sirve el código.
 del alta entrando desde X, por «Compartir» y volviendo de Google. En la vista
 previa se simularon siete entradas y cada una guardó lo esperado. Sin probar: qué
 avisa cada app en un teléfono de verdad.
+
+**La E2E completa de GitHub encontró tres fallas ajenas a este cambio** (acá daban
+verde) y se arreglan en este PR para poder publicarlo:
+
+- **«Tocá una cara», en el mosaico de la landing (#947), a 1024×768:** entraba con
+  3,8 px de aire entre dos tarjetas, y la máquina de GitHub redondea el ancho de esa
+  misma letra a 110 px en vez de 102: las tocaba. En pantallas apaisadas de hasta
+  72em va a 14 px, y la prueba ahora pide 4 px de aire, así también lo ve la sesión.
+  Se reproduce con sólo las letras DejaVu en `FONTCONFIG_FILE`.
+- **Las dos pruebas de `mapa-hoja-libre.spec.ts`** daban verde o rojo según la
+  velocidad de la máquina: preguntaban si el pin ya cumplía mientras la cámara
+  volaba. Con la cámara quieta terminaba fuera del margen desde que cambió el
+  encuadre de apertura (2026-12-19), aunque a la vista, entre los filtros y la hoja.
+  Ahora miden con el mapa quieto. Comprobado que fallan si la cámara deja de
+  reservar el lugar de la hoja. El mapa no cambió.
