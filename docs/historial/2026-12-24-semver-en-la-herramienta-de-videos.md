@@ -1,4 +1,4 @@
-# `semver` corregido en la herramienta de los videos
+# `semver` corregido en la herramienta de los videos (#958)
 
 **Pedido:** cerrar la alerta #5 de Dependabot (GHSA-rfgr-cjwv-66j6, gravedad
 media: `semver` de 7.0.0 a 7.8.5 se cuelga con ciertos rangos), subiendo sólo
