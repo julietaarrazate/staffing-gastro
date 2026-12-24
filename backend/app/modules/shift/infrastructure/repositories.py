@@ -1067,7 +1067,9 @@ class SqlAlchemyShiftRepository(ShiftRepository):
         result = await self._session.execute(stmt)
         return [_to_entity(m) for m in result.scalars().all()]
 
-    async def list_live(self, *, limit: int = 200) -> list[Shift]:
+    async def list_live(
+        self, *, limit: int = 200, urgent_only: bool = False, nobody_near_only: bool = False
+    ) -> list[Shift]:
         stmt = (
             select(ShiftModel)
             .where(
@@ -1085,6 +1087,10 @@ class SqlAlchemyShiftRepository(ShiftRepository):
             )
             .limit(limit)
         )
+        if urgent_only:
+            stmt = stmt.where(ShiftModel.urgent.is_(True))
+        if nobody_near_only:
+            stmt = stmt.where(ShiftModel.notified_count == 0)
         result = await self._session.execute(stmt)
         return [_to_entity(m) for m in result.scalars().all()]
 

@@ -256,13 +256,14 @@ export default function AdminLiveShiftsPage() {
       Actualizar
     </Button>
   );
+  // El tope del servidor corta la lista ya filtrada: se compara con el total de ese filtro.
+  const totalVisible =
+    filtroVisible === "urgentes" ? counts.urgent : filtroVisible === "sin-gente" ? (counts.nobody_near ?? 0) : counts.total;
+  const mostrados = board?.shown_live ?? 0;
   const topeVivo =
-    board &&
-    filter !== "ausencias" &&
-    board.limit != null &&
-    board.limit > 0 &&
-    (board.shown_live ?? 0) >= board.limit &&
-    (board.shown_live ?? 0) < board.total;
+    filter !== "ausencias" && !!board?.limit && mostrados >= board.limit && mostrados < totalVisible
+      ? `Mostrando ${mostrados} de ${plural(totalVisible, "turno", "turnos")} en vivo: faltan los más viejos. Los totales de arriba cuentan todos.`
+      : null;
 
   if (compu) {
     // ADR-0033 (maqueta `compu-tarjetas/admin-en-vivo.html`): los filtros y
@@ -281,10 +282,9 @@ export default function AdminLiveShiftsPage() {
             <ErrorBanner message={error} onRetry={() => void load()} />
           </div>
         )}
-        {topeVivo && board && (
+        {topeVivo && (
           <p role="status" className="admin-c12 rounded-[14px] bg-warning-tint px-4 py-3 text-sm font-medium text-warning-text">
-            Mostrando {board.shown_live} de {plural(board.total, "turno", "turnos")} en vivo: faltan los más viejos.
-            Los totales de arriba cuentan todos.
+            {topeVivo}
           </p>
         )}
         {!board ? (
@@ -339,13 +339,12 @@ export default function AdminLiveShiftsPage() {
         </div>
       )}
 
-      {board && filter !== "ausencias" && board.limit != null && board.limit > 0 && (board.shown_live ?? 0) >= board.limit && (board.shown_live ?? 0) < board.total && (
+      {topeVivo && (
         <p
           role="status"
           className="mt-4 rounded-[14px] bg-warning-tint px-4 py-3 text-sm font-medium text-warning-text"
         >
-          Mostrando {board.shown_live} de {plural(board.total, "turno", "turnos")} en vivo: faltan los más viejos.
-          Los totales de arriba cuentan todos.
+          {topeVivo}
         </p>
       )}
 

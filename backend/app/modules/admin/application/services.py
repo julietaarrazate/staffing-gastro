@@ -725,7 +725,11 @@ class AdminService:
         hoy (las mismas que cuenta la portada), estén o no cubiertas de
         nuevo; los totales son siempre los de la lista en vivo."""
         now = now or now_art()
-        live = await self._shifts.list_live(limit=self.LIVE_SHIFTS_LIMIT)
+        live = await self._shifts.list_live(
+            limit=self.LIVE_SHIFTS_LIMIT,
+            urgent_only=urgent_only,
+            nobody_near_only=nobody_near_only,
+        )
         day_start, day_end = day_bounds(now)
         absent = await self._shifts.list_no_shows(
             day_start=day_start, day_end=day_end, limit=self.LIVE_SHIFTS_LIMIT
@@ -759,15 +763,6 @@ class AdminService:
 
         rows = [_row(s) for s in live if s.published_at is not None]
         absent_rows = [_row(s) for s in absent if s.published_at is not None]
-        if no_shows_only:
-            shown = absent_rows
-        else:
-            shown = [
-                r
-                for r in rows
-                if (not urgent_only or r.urgent)
-                and (not nobody_near_only or r.notified_count == 0)
-            ]
         # Totales sobre TODO (consulta de conteo aparte), no sobre las filas
         # cortadas por el tope.
         counts = await self._shifts.count_live(day_start=day_start, day_end=day_end)
@@ -779,7 +774,7 @@ class AdminService:
             no_shows=counts.no_shows,
             shown_live=len(rows),
             limit=self.LIVE_SHIFTS_LIMIT,
-            shifts=shown,
+            shifts=absent_rows if no_shows_only else rows,
         )
 
     async def get_people_by_zone(self) -> PeopleByZone:

@@ -910,8 +910,8 @@ export interface LiveShiftsBoard {
   nobody_near?: number;
   /** Ausencias del día argentino de hoy. */
   no_shows?: number;
-  /** Cuántos turnos en vivo entraron en la lista (tope del servidor): si es
-   *  menor que `total`, faltan los más viejos. */
+  /** Cuántos entraron en la lista, con el filtro puesto. Si llegó a `limit` y
+   *  es menor que el total de ese filtro, faltan los más viejos. */
   shown_live?: number;
   limit?: number;
   shifts: LiveShift[];

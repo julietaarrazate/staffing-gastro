@@ -245,6 +245,30 @@ test("«Turnos en vivo» avisa cuando hay más turnos de los que se muestran", a
   await expect(page.getByRole("button", { name: /Todos \(253\)/ })).toBeVisible();
 });
 
+test("«Turnos en vivo» con un filtro compara el tope con el total de ese filtro", async ({ page }) => {
+  await base(page);
+  await page.route("**/api/v1/admin/live-shifts**", (route) => {
+    const solos = route.request().url().includes("nobody_near=true");
+    return route.fulfill(
+      json({
+        generated_at: new Date().toISOString(),
+        total: 253,
+        urgent: 210,
+        nobody_near: 2,
+        no_shows: 0,
+        shown_live: solos ? 2 : 200,
+        limit: 200,
+        shifts: [liveShift(1), liveShift(2)],
+      })
+    );
+  });
+  await page.goto("/admin/en-vivo?filtro=urgentes");
+  await expect(page.getByText("Mostrando 200 de 210 turnos en vivo")).toBeVisible();
+  await page.goto("/admin/en-vivo?filtro=sin-gente");
+  await expect(page.getByText("Turno 1")).toBeVisible();
+  await expect(page.getByText(/Mostrando \d+ de/)).toHaveCount(0);
+});
+
 test("«Turnos en vivo» no avisa si la lista no llegó al tope aunque los totales sean mayores", async ({
   page,
 }) => {

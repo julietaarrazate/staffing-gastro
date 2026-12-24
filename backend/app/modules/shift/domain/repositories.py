@@ -506,7 +506,9 @@ class ShiftRepository(ABC):
         `exclude_company_emails`."""
 
     @abstractmethod
-    async def list_live(self, *, limit: int = 200) -> list[Shift]:
+    async def list_live(
+        self, *, limit: int = 200, urgent_only: bool = False, nobody_near_only: bool = False
+    ) -> list[Shift]:
         """Turnos publicados que todavía no tienen a nadie confirmado
         (`UNCOVERED_ELIGIBLE_STATUSES`: PUBLICADO, BUSCANDO_PERSONAL y
         ASIGNADO sin confirmar), para "Turnos en vivo" del panel de admin.
@@ -514,7 +516,9 @@ class ShiftRepository(ABC):
         Ordenados por lo que más apura: urgentes primero, dentro de ellos
         los que no tienen a nadie cerca, y después el publicado más reciente
         (si hay más que `limit`, lo que queda afuera es lo más viejo, y la
-        pantalla lo avisa con `count_live`). Una sola consulta, acotada."""
+        pantalla lo avisa con `count_live`). Primero filtra y después corta: un
+        turno sin gente cerca aparece aunque haya doscientos urgentes. Una sola
+        consulta, acotada."""
 
     @abstractmethod
     async def count_live(self, *, day_start: datetime, day_end: datetime) -> ShiftLiveCounts:

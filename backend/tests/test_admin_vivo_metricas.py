@@ -214,6 +214,30 @@ async def test_live_shifts_filters_keep_full_counts(client, session_factory):
     assert [s["title"] for s in solos["shifts"]] == ["Nadie cerca"]
 
 
+async def test_live_shifts_filters_before_capping(client, session_factory, monkeypatch):
+    """Con el tope lleno de urgentes, el que no tiene a nadie cerca no estaba en
+    la lista y la pantalla decía «Todos con gente cerca» al lado de un (1)."""
+    from app.modules.admin.application.services import AdminService
+
+    monkeypatch.setattr(AdminService, "LIVE_SHIFTS_LIMIT", 2)
+    admin = await _make_admin(client, session_factory, "vivo_corte_admin@test.com")
+    employer = await _employer(client, "vivo_corte@test.com", "Bar Corte")
+    solo = await _published_shift(client, employer, title="Nadie cerca")
+    await _set(session_factory, solo, published_at=_ago(90))
+    for n in range(3):
+        urgente = await _published_shift(client, employer, title=f"Urgente {n}", urgent=True)
+        await _set(session_factory, urgente, notified_count=5)
+
+    async def ver(filtro: str) -> dict:
+        return (await client.get(f"/api/v1/admin/live-shifts?{filtro}", headers=admin)).json()
+
+    solos = await ver("nobody_near=true")
+    assert [s["title"] for s in solos["shifts"]] == ["Nadie cerca"]
+    assert (solos["shown_live"], solos["nobody_near"], solos["total"]) == (1, 1, 4)
+    urgentes = await ver("urgent=true")
+    assert (len(urgentes["shifts"]), urgentes["shown_live"], urgentes["urgent"]) == (2, 2, 3)
+
+
 async def test_live_shifts_query_count_is_constant(client, session_factory):
     """Comercio y postulaciones salen en consultas batch: con 1 turno o con
     6 de comercios distintos, el endpoint hace las mismas consultas."""

@@ -49,6 +49,8 @@ qué depende la espera de [ADR-0015](./ADR-0015-turno-no-cubierto.md), §3.
 | Segunda | a los 8 minutos de estar libre y sin nadie | 40 km, 40 personas y los favoritos |
 | Último llamado | 6 horas antes de empezar, si sigue sin nadie | igual que la segunda |
 
+- «Sin nadie» es sin que el comercio haya elegido a alguien. Con postulantes también
+  salen, para que tenga entre quiénes elegir.
 - Si en el círculo chico no hay nadie, el amplio sale en el momento.
 - «Libre» es publicado o reabierto. Si quien lo tenía se baja y no queda nadie
   postulado, la tanda sale enseguida.
