@@ -26,18 +26,17 @@ queda en el medio, con la foto detrás, así que **el cierre no se tocó**.
 | Se achica y aparece la gente | 0,8 | 0,7 |
 | La pregunta, quieta | 0,25 | 0,8 |
 | La tarjeta crece y es el mapa | 0,65 | 0,85 |
-| El mapa, fijo | 0,1 | 1 |
-| En total, con la pantalla en la que se ve | 2,8 | 4,75 |
+| El mapa, fijo | 0,1 | 1,6 |
+| En total, con la pantalla en la que se ve | 2,8 | 5,35 |
 
 - **La pregunta** entra entera (antes, palabra por palabra) y se queda hasta que la tapa el
   mapa. Antes se borraba y quedaba un hueco negro.
-- **Pedís, Elegís y Llega** se cuentan solos al abrirse el mapa, de corrido, en unos siete
-  segundos (antes 18): quien viene llega en 2 (antes 9). Bajar los apura y no saltea ninguno;
-  subiendo vuelve el anterior y ahí se queda.
-- **Quien toca, manda:** si alguien eligió a Diego, bajar no lo devuelve a «Elegís» ni trae a
-  Lucía. Con el foco del teclado adentro del mapa, el scroll no cambia nada.
-- **Al cambiar de lado** se cuentan los tres otra vez. Si alguien sube en el medio, se corta en
-  el paso que trae el scroll (lo encontró la revisión: seguía solo hasta «Llega»).
+- **Pedís, Elegís y Llega** se cuentan solos al abrirse el mapa, de corrido, en unos once
+  segundos (antes 18): 3,4 para leer el pedido, 4,9 para mirar a los tres y elegir, y 3 para ver
+  llegar (antes 9). El scroll no los apura ni los hace retroceder.
+- **Quien toca, manda:** si alguien eligió a Diego, ni el scroll ni el tiempo lo cambian. Con el
+  foco del teclado adentro del mapa, la historia espera.
+- **Al cambiar de lado** se cuentan los tres otra vez.
 - **Una inercia corta** entre el scroll y la escena: es `acercar()`, la del cierre. Los saltos
   del teclado van directos.
 - Mientras se lee la pregunta, las fotos se acomodan apenas adentro de su marco (de 1,08 a 1).
@@ -59,16 +58,30 @@ quedaba fijo 1,6 pantallas. Al recorrerla en su teléfono, Julieta pidió tres c
   abajo, y el panel se apoya en lo que se ve (`100dvh`).
 
 La revisión la dio apta y encontró tres detalles, corregidos con su prueba: un gesto largo
-saltaba directo a «Llega» (ahora empieza siempre por «Pedís», también si el teléfono se
-traba, y cada paso dura al menos entre 1,1 y 1,7 segundos), subir justo
-después de cambiar de lado adelantaba un paso, y a 320 px o con la letra del teléfono grande
-el pedido salía en tres renglones.
+saltaba directo a «Llega», subir justo después de cambiar de lado adelantaba un paso, y a
+320 px o con la letra del teléfono grande el pedido salía en tres renglones.
+
+## Después de verlo en la PC y otra vez en el celular (Julieta, el mismo día)
+
+- **La comanda del inicio, sin título.** «Pedilo como lo dirías» no estaba alineado con nada y
+  sobraba: el pedido se escribe y sale impreso, se explica solo. El pedido tiene ahora el ancho
+  del papel y el mismo margen adentro, así su texto empieza donde empieza el de la comanda. Los
+  ocho pedidos van en dos renglones: lo que se busca y lo que se paga.
+- **De comercio a trabajador, las tarjetas vuelven.** Iban las catorce en fila, y los turnos ya
+  entraban por la derecha cuando la frase todavía hablaba del local. Ahora se van todas las del
+  primer lado hacia la izquierda, cambian la frase y el color con la pantalla sola, y las del
+  otro vuelven de izquierda a derecha. Nunca se ven juntas. En la compu la fila avanza un poco
+  más por cada píxel, para que el recorrido casi no se alargue.
+- **El mapa «no puede ir como flash».** Duraba unos siete segundos y bajar lo apuraba a menos de
+  cinco. Se sacó el apuro: el scroll abre y cierra el mapa, nada más. Queda fijo 1,6 pantallas
+  para que siga a la vista mientras se cuenta.
 
 ## Para tener en cuenta
 
-- **El largo:** en un celular de 390x844 la landing queda en 10,3 pantallas (la publicada tiene
-  10,6); en la compu suma unas dos. `SE_CUENTA` en `Problema.tsx` y `--recorrido` en
-  `globals.css` van juntos.
+- **El largo:** en un celular de 390x844 la landing queda en 12,4 pantallas (la publicada tiene
+  10,6), y en una compu de 1536x730, en 14,1 (11,3). `SE_CUENTA` en `Problema.tsx` y
+  `--recorrido` en `globals.css` van juntos; en las tarjetas, `HUECO` en `Pasada.tsx` y su
+  `--recorrido`.
 - **Quien baja muy rápido** puede pasar «Llega» sin verlo terminar. Sin frenar el scroll no se
   puede evitar.
 - **La barra del navegador no existe en las pruebas:** se la imita, resolviendo `svh` contra una

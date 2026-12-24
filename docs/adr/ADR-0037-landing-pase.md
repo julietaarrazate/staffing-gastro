@@ -160,15 +160,18 @@ precargarían igual.
   se mueven alrededor o detrás, y las preguntas, en su columna. En celular y
   tablet, todo centrado. Reemplaza al pie centrado del 2026-12-13 en la compu.
   **Cada mensaje se lee antes de que empiece el efecto que sigue:** la escena del
-  problema queda fija 4,75 pantallas (antes 2,8), con pausas para el mensaje, para
+  problema queda fija 5,35 pantallas (antes 2,8), con pausas para el mensaje, para
   la pregunta y para el mapa. La pregunta entra entera y no se borra:
   la tapa el mapa al crecer.
   **El scroll es de quien mira:** no se frena, no salta y no engancha. La escena
   lo sigue con una inercia corta, la del cierre. Pedís, Elegís y Llega se cuentan
-  solos al abrirse el mapa, en unos siete segundos (antes 18): no hace falta bajar
-  para verlos. Bajar los apura sin saltear ninguno y subiendo vuelve el anterior. Quien toca o usa
-  el teclado manda.
+  solos al abrirse el mapa, en unos once segundos (antes 18): no hace falta bajar
+  para verlos, y el scroll no los apura ni los hace retroceder. Quien toca o usa
+  el teclado manda. En los dos lados que siguen, las tarjetas del primero se van
+  todas hacia la izquierda, cambian la frase y el color, y las del otro vuelven
+  hacia la derecha: nunca se ven juntas.
   **Nada se dice dos veces ni se ve cortado:** en el celular se va la pantalla de
-  la comanda, que repetía el primer paso del mapa. «Pedís» muestra un pedido corto
+  la comanda, que repetía el primer paso del mapa; en la compu va sin título, con el
+  pedido del ancho del papel. «Pedís» muestra un pedido corto
   con lo que se paga, en lugar de explicarlo. La escena llega al borde de abajo
   con la barra del navegador a la vista o escondida.

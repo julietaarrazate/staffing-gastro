@@ -160,7 +160,16 @@ test("la comanda del inicio se escribe sola, se imprime y recibe el sello", asyn
   await sinSesion(page);
   await page.goto("/");
   const figura = page.locator("#inicio figure");
-  await expect(figura.locator("figcaption")).toHaveText("Pedilo como lo dirías");
+  // Se explica solo, sin título; el pedido tiene los bordes y el margen del papel que lo imprime (Julieta, 2026-12-24).
+  await expect(figura.locator("figcaption")).toHaveCount(0);
+  const bordes = await figura.evaluate((el) => {
+    const pedido = el.querySelector(".pase-comandera > p")!;
+    const papel = el.querySelector(".pase-papel")!;
+    const texto = (de: Element) => de.getBoundingClientRect().left + parseFloat(getComputedStyle(de).paddingLeft);
+    const [a, b] = [pedido.getBoundingClientRect(), papel.getBoundingClientRect()];
+    return [a.left - b.left, a.right - b.right, texto(pedido) - texto(papel)].map(Math.round);
+  });
+  expect(bordes).toEqual([0, 0, 0]);
   // Es un ejemplo que se mira, no un campo: se lee entero aunque se esté escribiendo.
   await expect(figura.getByRole("img", { name: "Ejemplo de pedido: Necesito un mozo hoy de 21 a 2, pago 70.000" })).toBeVisible();
   await expect(page.locator("[data-landing]").getByRole("textbox")).toHaveCount(0);
@@ -380,7 +389,7 @@ test("en el celular no hay comanda: el pedido se ve en el mapa, y de las tarjeta
   await page.goto("/");
   await expect(page.locator("#inicio figure")).toBeHidden();
   await expect(page.locator(".pase-comandera")).toHaveCount(1);
-  await expect(page.getByRole("heading", { name: "Pedilo como lo dirías" })).toHaveCount(0);
+  await expect(page.getByText("Pedilo como lo dirías")).toHaveCount(0);
   const [terminan, empiezan] = await page.evaluate(() => {
     const caja = (s: string) => document.querySelector(s)!.getBoundingClientRect();
     return [caja("[data-pase-lados]").bottom, caja("#preguntas").top];
@@ -392,8 +401,9 @@ test("en el celular no hay comanda: el pedido se ve en el mapa, y de las tarjeta
 const ARMADO = 1.15;
 const PASA = 2.23;
 const ABIERTO = 2.8;
-const ELEGIS = 3.1;
-const LLEGA = 3.4;
+/** Con el mapa abierto: a la mitad de lo que queda fijo, y justo antes de soltarse. */
+const MEDIO = 3.5;
+const FINAL = 4.3;
 /**
  * Baja hasta `cuanto` pantallas adentro del problema y espera a que la escena llegue: sigue al scroll con una inercia corta.
  * Antes de tocar algo va con `paso`, y espera a que la escena esté ahí: si el primer toque no entra, Playwright corre la
@@ -439,7 +449,7 @@ test("el problema va antes de la solución: el mensaje llega como un chat, ocupa
   await expect(mensaje).toHaveAttribute("data-chat", "espera");
   await expect(dicho).toHaveCSS("opacity", "0");
   const alto = await problema.evaluate((el) => (el as HTMLElement).offsetHeight);
-  expect(alto).toBe(3800);
+  expect(alto).toBe(4280);
   await bajarEnElProblema(page, 0);
   await expect(mensaje).toHaveAttribute("data-chat", "corre");
   await expect(dicho).toHaveCSS("opacity", "1");
@@ -479,6 +489,8 @@ test("el problema va antes de la solución: el mensaje llega como un chat, ocupa
 /** En `MapaEnVivo`: los minutos que le faltan a quien viene, y el sello que cae cuando llega. */
 const minutos = (page: Page) => page.locator("[data-minutos] b");
 const sello = (page: Page) => page.locator(".pase-mapa-sello i");
+/** Desde que se toca a alguien hasta que llega pasan unos cinco segundos y medio. */
+const LLEGADA = { timeout: 10_000 };
 const selector = (page: Page, nombre: string) => page.locator("[data-pase-selector]").getByRole("button", { name: nombre });
 const centro = async (que: Locator) => {
   const c = (await que.boundingBox())!;
@@ -536,7 +548,7 @@ test("cómo funciona: la tarjeta de Martín crece como un rectángulo hasta ser 
   /** Deja pasar el tiempo de a poco hasta que llega ese paso, y dice cuánto tardó. */
   const hasta = async (nombre: string) => {
     let ms = 0;
-    while ((await paso(nombre).getAttribute("aria-current")) !== "step" && ms < 4_000) {
+    while ((await paso(nombre).getAttribute("aria-current")) !== "step" && ms < 6_000) {
       await page.clock.runFor(100);
       ms += 100;
     }
@@ -547,18 +559,24 @@ test("cómo funciona: la tarjeta de Martín crece como un rectángulo hasta ser 
   await expect(lucia.locator("span")).toHaveCSS("opacity", "0");
   await hasta("Elegís");
   await expect(campo).toHaveText("Un mozo hoy de 21 a 2, pago 70.000");
-  // Elegís: se ven los tres, se elige a Lucía y cae el aviso.
+  // Elegís: se ven los tres, con tiempo para elegir; si nadie toca, a los tres segundos se elige a Lucía y cae el aviso.
   await expect(lucia.locator("span")).toHaveText("6 min");
+  await page.clock.runFor(2_400);
   await expect(lucia.locator("span")).toHaveCSS("opacity", "1");
-  await page.clock.runFor(1_100);
+  await expect(mapa.locator('.pase-mapa-cara[aria-pressed="true"]')).toHaveCount(0);
+  await page.clock.runFor(900);
   await expect(lucia).toHaveAttribute("aria-pressed", "true");
   await expect(mapa.locator(".pase-mapa-aviso")).toHaveCSS("opacity", "1");
   await expect(mapa.locator(".pase-mapa-aviso")).toContainText("Lucía dijo ¡Oído!Viene hoy. Llega 20:54");
   const pin = mapa.locator(".pase-mapa-del-local .pase-mapa-pin");
   const antes = lejos(await centro(lucia), await centro(pin));
-  // Llega: camina hasta tu bar en dos segundos. Desde «Elegís», menos de cinco.
-  expect(await hasta("Llega")).toBeLessThanOrEqual(1_600);
-  await page.clock.runFor(2_500);
+  // Llega: el aviso se alcanza a leer y recién ahí sale. Camina hasta tu bar en tres segundos.
+  const aviso = await hasta("Llega");
+  expect(aviso).toBeGreaterThanOrEqual(1_300);
+  expect(aviso).toBeLessThanOrEqual(1_800);
+  await page.clock.runFor(1_500);
+  await expect(sello(page)).toHaveCount(0);
+  await page.clock.runFor(1_900);
   await expect(sello(page)).toHaveText("¡Oído!");
   await expect(minutos(page)).toHaveCount(0);
   await expect(mapa.locator(".pase-mapa-cuento[data-ve]")).toContainText("Ya llegó");
@@ -566,22 +584,14 @@ test("cómo funciona: la tarjeta de Martín crece como un rectángulo hasta ser 
   expect(await page.evaluate(() => window.scrollY)).toBe(quieta);
   // Lo que se cuenta solo no interrumpe al lector de pantalla.
   await expect(mapa.locator("[aria-live]")).toHaveText("");
-  // Bajar después no la vuelve a empezar.
+  // Con el mapa abierto, bajar y subir no la vuelve a empezar ni la hace retroceder.
   await page.clock.resume();
-  await bajarEnElProblema(page, ELEGIS);
-  await bajarEnElProblema(page, LLEGA);
-  await expect(mapa).toHaveAttribute("data-paso-mapa", "2");
-  await expect(sello(page)).toHaveText("¡Oído!");
-  // Subiendo vuelve el paso anterior y ahí se queda; después se cierra y vuelve a ser la tarjeta de Martín.
-  await bajarEnElProblema(page, ELEGIS);
-  await expect(paso("Elegís")).toHaveAttribute("aria-current", "step");
-  await expect(sello(page)).toHaveCount(0);
-  await parar(page);
-  await page.clock.runFor(4_000);
-  await expect(paso("Elegís")).toHaveAttribute("aria-current", "step");
-  await page.clock.resume();
-  await bajarEnElProblema(page, ABIERTO);
-  await expect(paso("Pedís")).toHaveAttribute("aria-current", "step");
+  for (const donde of [MEDIO, FINAL, ABIERTO]) {
+    await bajarEnElProblema(page, donde);
+    await expect(mapa).toHaveAttribute("data-paso-mapa", "2");
+    await expect(sello(page)).toHaveText("¡Oído!");
+  }
+  // Subiendo más, se cierra y vuelve a ser la tarjeta de Martín.
   await bajarEnElProblema(page, ARMADO);
   await expect(escena).toHaveAttribute("data-paso", "pregunta");
   await expect(encima).toHaveCSS("opacity", "0");
@@ -604,17 +614,18 @@ test("quien viene baja los minutos de a uno mientras se acerca", async ({ page }
   await page.clock.runFor(200);
   await expect(minutos(page)).toHaveText("6");
   const antes = lejos(await centro(lucia), await centro(pin));
-  await page.clock.runFor(1_100);
+  await page.clock.runFor(1_800);
   await expect(minutos(page)).toHaveText(/^[23]$/);
   await expect(lucia.locator("span")).toHaveText(`${await minutos(page).textContent()} min`);
   expect(lejos(await centro(lucia), await centro(pin))).toBeLessThan(antes);
   expect(await sello(page).count()).toBe(0);
-  await page.clock.runFor(1_000);
+  await page.clock.runFor(1_400);
   await expect(sello(page)).toHaveText("¡Oído!");
 });
 
 // Julieta, 2026-12-24: «si alguien toca una cara, un paso o usa el teclado, manda esa persona».
-test("el scroll no le deshace lo que eligió a quien toca: sólo sigue para adelante al bajar y para atrás al subir", async ({ page }) => {
+test("el scroll no le deshace lo que eligió a quien toca, ni al bajar ni al subir", async ({ page }) => {
+  test.slow();
   await page.clock.install();
   await sinDibujo(page);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -626,46 +637,36 @@ test("el scroll no le deshace lo que eligió a quien toca: sólo sigue para adel
   const diego = page.getByRole("button", { name: /^Elegir a Diego/ });
   await quieto(page);
   await diego.click();
-  await expect(cuento).toContainText("Ya llegó");
-  // Diego ya llegó: bajar no vuelve a «Elegís» ni trae a Lucía.
-  for (const donde of [ELEGIS, LLEGA]) {
+  await expect(cuento).toContainText("Ya llegó", LLEGADA);
+  // Diego ya llegó: ni bajar ni subir vuelve a «Elegís» o trae a Lucía.
+  for (const donde of [MEDIO, FINAL, ABIERTO]) {
     await bajarEnElProblema(page, donde);
     await expect(mapa).toHaveAttribute("data-paso-mapa", "2");
     await expect(cuento).toContainText("Diego, 20:52");
+    await expect(diego).toHaveAttribute("aria-pressed", "true");
   }
-  // Subiendo vuelve a «Elegís», con Diego elegido.
-  await bajarEnElProblema(page, ELEGIS);
-  await expect(mapa).toHaveAttribute("data-paso-mapa", "1");
-  await expect(diego).toHaveAttribute("aria-pressed", "true");
-  // Un paso tocado queda hasta que el scroll trae el que sigue.
+  // Un paso tocado queda ahí: no lo mueven el scroll ni el tiempo.
   await mapa.getByRole("button", { name: "Pedís" }).click();
-  await expect(mapa).toHaveAttribute("data-paso-mapa", "0");
-  await bajarEnElProblema(page, ELEGIS + 0.2);
-  await expect(mapa).toHaveAttribute("data-paso-mapa", "0");
-  await bajarEnElProblema(page, LLEGA);
-  await expect(cuento).toContainText("Ya llegó");
-  // En el último paso, cambiar de lado cuenta los tres de corrido, y el scroll sigue desde ahí.
-  await selector(page, "Quiero trabajar").click();
-  await expect(mapa).toHaveAttribute("data-paso-mapa", "0");
-  await expect(mapa).toHaveAttribute("data-paso-mapa", "1", { timeout: 4_000 });
-  await expect(cuento).toContainText("Llegaste", { timeout: 8_000 });
-  await bajarEnElProblema(page, ELEGIS);
-  await expect(mapa).toHaveAttribute("data-paso-mapa", "1");
-  // Subiendo mientras se cuenta de corrido, se queda en el paso que trae el scroll: no sigue solo hasta el último.
-  await bajarEnElProblema(page, LLEGA);
-  await expect(cuento).toContainText("Llegaste");
-  await selector(page, "Necesito personal").click();
-  await expect(mapa).toHaveAttribute("data-paso-mapa", "0");
-  await bajarEnElProblema(page, ELEGIS);
-  await expect(mapa).toHaveAttribute("data-paso-mapa", "1");
+  for (const donde of [FINAL, MEDIO]) {
+    await bajarEnElProblema(page, donde);
+    await expect(mapa).toHaveAttribute("data-paso-mapa", "0");
+  }
   await parar(page);
   await page.clock.runFor(9_000);
+  await expect(mapa).toHaveAttribute("data-paso-mapa", "0");
+  await page.clock.resume();
+  // Cambiar de lado cuenta los tres de corrido, y subir en el medio no los corta.
+  await quieto(page);
+  await selector(page, "Quiero trabajar").click();
+  await expect(mapa).toHaveAttribute("data-paso-mapa", "0");
+  await expect(mapa).toHaveAttribute("data-paso-mapa", "1", { timeout: 6_000 });
+  await bajarEnElProblema(page, ABIERTO);
   await expect(mapa).toHaveAttribute("data-paso-mapa", "1");
-  await expect(sello(page)).toHaveCount(0);
+  await expect(cuento).toContainText("Llegaste", { timeout: 12_000 });
 });
 
-// En el teléfono, el mismo gesto que abre el mapa suele pasar de largo los dos umbrales.
-test("bajar de un tirón apura los pasos y no saltea ninguno; subir enseguida tampoco los adelanta", async ({ page }) => {
+// Julieta, 2026-12-24, desde el teléfono: los pasos «no pueden ir como flash». El gesto que abre el mapa suele llegar hasta el final.
+test("bajar de un tirón no apura los pasos: el pedido se lee, hay tiempo para elegir y se ve llegar", async ({ page }) => {
   test.slow();
   await page.clock.install();
   await sinDibujo(page);
@@ -686,33 +687,30 @@ test("bajar de un tirón apura los pasos y no saltea ninguno; subir enseguida ta
     }
     return van;
   };
-  await bajarEnElProblema(page, LLEGA, "mapa");
+  await bajarEnElProblema(page, FINAL, "mapa");
   await parar(page);
-  const seguidos = await pasan(4_500);
+  const seguidos = await pasan(8_600);
   expect(seguidos.map(([paso]) => paso)).toEqual(["0", "1", "2"]);
-  // El pedido se termina de escribir, y se ve a quién se elige; pero más corto que sin bajar.
   await expect(mapa.locator(".pase-mapa-campo")).toHaveText("Un mozo hoy de 21 a 2, pago 70.000");
-  expect(seguidos[1][1]).toBeGreaterThanOrEqual(1_500);
-  expect(seguidos[1][1]).toBeLessThanOrEqual(2_000);
-  await page.clock.runFor(2_000);
+  // «Elegís», casi cinco segundos: los mismos que sin bajar.
+  expect(seguidos[1][1]).toBeGreaterThanOrEqual(4_700);
+  expect(seguidos[1][1]).toBeLessThanOrEqual(5_100);
+  await page.clock.runFor(3_200);
   await expect(sello(page)).toHaveText("¡Oído!");
-
-  // Al cambiar de lado y subir enseguida, «Mirás» se ve entero; después «Elegís», y ahí se queda.
+  // Subir enseguida de cambiar de lado tampoco los corta ni los adelanta.
   await page.clock.resume();
   await quieto(page);
   await selector(page, "Quiero trabajar").click();
   await expect(mapa).toHaveAttribute("data-paso-mapa", "0");
-  await bajarEnElProblema(page, ELEGIS);
+  await bajarEnElProblema(page, ABIERTO);
   await parar(page);
   await expect(mapa).toHaveAttribute("data-paso-mapa", "0");
-  expect((await pasan(9_000)).map(([paso]) => paso)).toEqual(["0", "1"]);
-  // Y bajando otra vez, termina.
-  await page.clock.resume();
-  await bajarEnElProblema(page, LLEGA);
-  await expect(sello(page)).toHaveText("¡Oído!");
+  const delOtro = await pasan(9_000);
+  expect(delOtro.map(([paso]) => paso)).toEqual(["0", "1", "2"]);
+  expect(delOtro[1][1]).toBeGreaterThanOrEqual(4_200);
 });
 
-test("en un teléfono trabado, que abre el mapa y pasa los umbrales en el mismo cuadro, también empieza por «Pedís»", async ({ page }) => {
+test("en un teléfono trabado, que abre el mapa y llega al final en el mismo cuadro, también empieza por «Pedís»", async ({ page }) => {
   await sinDibujo(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await sinSesion(page);
@@ -734,8 +732,8 @@ test("en un teléfono trabado, que abre el mapa y pasa los umbrales en el mismo 
       const hasta = performance.now() + 1_500;
       while (performance.now() < hasta);
     });
-  }, LLEGA);
-  await expect(sello(page)).toHaveText("¡Oído!", { timeout: 10_000 });
+  }, FINAL);
+  await expect(sello(page)).toHaveText("¡Oído!", { timeout: 16_000 });
   await expect(mapa).toHaveAttribute("data-van", "0 1 2");
 });
 
@@ -757,6 +755,7 @@ for (const [width, height, letra] of [[320, 568, 16], [390, 844, 16], [390, 844,
 // Julieta, 2026-12-24: que cada mensaje se llegue a leer antes de que empiece el efecto que sigue.
 for (const [width, height] of [[360, 640], [390, 844], [768, 1024], [1280, 720], [1536, 730], [1920, 1080]]) {
   test(`cada mensaje se llega a leer: el de Martín, la pregunta hasta que la tapa el mapa y «Llega», a ${width}x${height}`, async ({ page }) => {
+    test.slow();
     await sinDibujo(page);
     await page.setViewportSize({ width, height });
     await sinSesion(page);
@@ -798,14 +797,14 @@ for (const [width, height] of [[360, 640], [390, 844], [768, 1024], [1280, 720],
     const pasa = await mirar();
     expect([pasa.paso, pasa.opacidad, Number(pasa.asienta)]).toEqual(["pasa", "1", 1]);
     expect(pasa.ancho).toBeGreaterThan(width * 0.3);
-    // El mapa sigue fijo una pantalla entera, y bajando se adelanta hasta que llega Lucía.
-    for (const donde of [ABIERTO, ELEGIS, LLEGA, 3.72]) {
+    // El mapa sigue fijo una pantalla y media, y ahí se ve llegar a Lucía.
+    for (const donde of [ABIERTO, MEDIO, FINAL]) {
       await bajarEnElProblema(page, donde);
       const m = await mirar();
       expect([m.paso, m.arriba, m.desborde], `${donde}`).toEqual(["mapa", 0, 0]);
     }
-    await expect(sello(page)).toHaveText("¡Oído!");
-    await bajarEnElProblema(page, 4);
+    await expect(sello(page)).toHaveText("¡Oído!", { timeout: 16_000 });
+    await bajarEnElProblema(page, 4.6);
     expect((await mirar()).arriba).toBeLessThan(0);
   });
 }
@@ -833,7 +832,7 @@ for (const [width, height, barra] of [[390, 844, 90], [360, 740, 100], [412, 892
     await ir(0.2);
     expect(await abajoDe(".pase-mosaico-mensaje")).toBe(height);
     // Desde que se abre hasta que se suelta: el dibujo hasta el borde y nada tapando el panel.
-    for (const cuanto of [ABIERTO, 3.72]) {
+    for (const cuanto of [ABIERTO, FINAL]) {
       await ir(cuanto);
       await expect(page.locator(".pase-mosaico-escena")).toHaveAttribute("data-paso", "mapa");
       expect(await abajoDe(".pase-mapa-lienzo"), `${cuanto}`).toBe(height);
@@ -844,7 +843,7 @@ for (const [width, height, barra] of [[390, 844, 90], [360, 740, 100], [412, 892
       expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest(".pase-mapa"), [width / 2, height - 2]), `${cuanto}`).toBe(true);
     }
     // Al soltarse sale entera: la sección que sigue empieza justo debajo.
-    await ir(3.9);
+    await ir(4.5);
     const [termina, empieza] = [await abajoDe(".pase-mapa-lienzo"), await page.locator("[data-pase-lados]").evaluate((el) => Math.round(el.getBoundingClientRect().top))];
     expect(termina).toBeLessThan(height);
     expect(Math.abs(termina - empieza)).toBeLessThanOrEqual(1);
@@ -884,7 +883,7 @@ test("cómo funciona, del otro lado: «Quiero trabajar» pasa a negro, y al subi
   await page.clock.runFor(1_600);
   await expect(mapa.getByRole("button", { name: "Te confirmaron" })).toBeVisible();
   await expect(mapa.locator("[aria-live]")).toHaveText("Te confirmaron en Bodegón El Remanso y vas para allá.");
-  await page.clock.runFor(1_200);
+  await page.clock.runFor(1_600);
   await expect(minutos(page)).toHaveText("5");
   await expect(mozo).toHaveText("Bodegón El Remanso");
   await page.clock.runFor(9_000);
@@ -946,7 +945,7 @@ test("el mapa se dibuja de verdad: blanco de un lado, negro del otro, con su cr�
   await page.goto("/");
   await bajarEnElProblema(page, ABIERTO, "mapa");
   await page.locator(".pase-mapa").getByRole("button", { name: /^Elegir a Diego/ }).click();
-  await page.clock.runFor(2_200);
+  await page.clock.runFor(2_600);
   await expect(minutos(page)).toHaveText("4");
   await page.clock.runFor(8_000);
   await expect(sello(page)).toHaveText("¡Oído!");
@@ -965,14 +964,14 @@ test("al tocar una cara del mosaico, la página baja sola hasta «cómo funciona
   await expect(page.locator(".pase-mosaico-escena")).toHaveAttribute("data-paso", "mapa", { timeout: 8_000 });
   await expect(page.getByRole("button", { name: "Elegir a Diego, 4,7 de puntaje, a 4 minutos" })).toHaveAttribute("aria-pressed", "true");
   await expect(mapa.locator("[aria-live]")).toHaveText("Diego dijo ¡Oído! y viene para tu bar.");
-  await expect(mapa.locator(".pase-mapa-cuento[data-ve]")).toContainText(/^Ya llegó.*Diego, 20:52/);
+  await expect(mapa.locator(".pase-mapa-cuento[data-ve]")).toContainText(/^Ya llegó.*Diego, 20:52/, LLEGADA);
   // Volviendo un paso están las tres, y otra cara la reemplaza. También desde el panel.
   await mapa.getByRole("button", { name: "Elegís" }).click();
   await expect(page.locator('.pase-mapa-cara[aria-pressed="true"]')).toHaveCount(0);
   await quieto(page);
   await mapa.locator(".pase-mapa-cuento[data-ve]").getByRole("button", { name: /^Julián/ }).click();
   await expect(page.getByRole("button", { name: /^Elegir a Julián/ })).toHaveAttribute("aria-pressed", "true");
-  await expect(mapa.locator(".pase-mapa-cuento[data-ve]")).toContainText(/^Ya llegó.*Julián, 20:53/);
+  await expect(mapa.locator(".pase-mapa-cuento[data-ve]")).toContainText(/^Ya llegó.*Julián, 20:53/, LLEGADA);
   await expect(page.locator('.pase-mapa-cara[aria-pressed="true"]')).toHaveCount(1);
   // Y los pasos también mandan.
   await mapa.getByRole("button", { name: "Pedís" }).click();
@@ -1053,7 +1052,7 @@ test("con el teclado, la historia espera: no cambia lo que se está por elegir",
   await page.setViewportSize({ width: 1280, height: 800 });
   await sinSesion(page);
   await page.goto("/");
-  await bajarEnElProblema(page, ELEGIS);
+  await bajarEnElProblema(page, MEDIO);
   await expect(page.locator(".pase-mosaico-escena")).toHaveAttribute("data-paso", "mapa");
   const mapa = page.locator(".pase-mapa");
   await expect(mapa).toHaveAttribute("data-paso-mapa", "1");
@@ -1063,7 +1062,7 @@ test("con el teclado, la historia espera: no cambia lo que se está por elegir",
   const julian = mapa.locator(".pase-mapa-cuento[data-ve]").getByRole("button", { name: /^Julián/ });
   await expect(julian).toBeFocused();
   // Ni aunque se siga bajando.
-  await bajarEnElProblema(page, LLEGA);
+  await bajarEnElProblema(page, FINAL);
   await parar(page);
   await page.clock.runFor(9_000);
   await expect(mapa).toHaveAttribute("data-paso-mapa", "1");
@@ -1071,7 +1070,7 @@ test("con el teclado, la historia espera: no cambia lo que se está por elegir",
   await expect(page.locator('.pase-mapa-cara[aria-pressed="true"]')).toHaveCount(0);
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: /^Elegir a Julián/ })).toBeFocused();
-  await page.clock.runFor(2_200);
+  await page.clock.runFor(2_600);
   await expect(minutos(page)).toHaveText("5");
   // Con el mouse no se frena nada: del otro lado se vuelve a contar sola.
   await selector(page, "Quiero trabajar").click();
@@ -1305,7 +1304,7 @@ test("el problema nunca queda escondido: con la letra muy grande va quieto y ent
   // Tocar una cara lleva a «cómo funciona», que va debajo, con esa persona.
   await caras.last().click();
   await expect(page.getByRole("button", { name: /^Elegir a Diego/ })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".pase-mapa-cuento[data-ve]")).toContainText(/^Ya llegó.*Diego, 20:52/);
+  await expect(page.locator(".pase-mapa-cuento[data-ve]")).toContainText(/^Ya llegó.*Diego, 20:52/, LLEGADA);
   await expect.poll(() => page.locator(".pase-mapa").evaluate((el) => Math.abs(Math.round(el.getBoundingClientRect().top)))).toBeLessThanOrEqual(2);
 
   // Quien llega subiendo encuentra el mosaico armado, no un hueco.
@@ -1651,6 +1650,11 @@ for (const [width, height] of [[1280, 800], [768, 1024], [390, 844]]) {
           enPantalla: frase.top > 0 && frase.bottom < window.innerHeight,
           izquierda: Math.min(...cajas.map((r) => r.left)),
           tarjetas: cajas.length,
+          // Las que se ven, por su número, y dónde está cada una.
+          seVen: [...document.querySelectorAll(".pase-cuerpo")].flatMap((el, i) => {
+            const r = el.getBoundingClientRect();
+            return r.right > 0 && r.left < window.innerWidth ? [{ n: i, x: r.left }] : [];
+          }),
           alCentro: [...document.querySelectorAll(".pase-cuerpo")].flatMap((el, i) => {
             const r = el.getBoundingClientRect();
             return r.left < medio && r.right > medio ? [i] : [];
@@ -1681,10 +1685,18 @@ for (const [width, height] of [[1280, 800], [768, 1024], [390, 844]]) {
       const pasaron: number[] = [];
       const seVio: string[] = [];
       let crece = 0;
+      let antes = fija.seVen;
       for (let i = 1; i < 60; i++) {
         const m = await en(i / 60);
         const donde = `${boton}, a ${i} de 60`;
         crece = Math.max(crece, m.crece);
+        // Nunca se ven tarjetas de un lado con la frase del otro. Las primeras se van hacia la izquierda; las segundas vuelven hacia la derecha (Julieta, 2026-12-24).
+        expect(m.seVen.filter(({ n }) => (n < 7 ? "local" : "trabajo") !== m.lado), donde).toEqual([]);
+        for (const { n, x } of m.seVen) {
+          const venia = antes.find((t) => t.n === n);
+          if (venia) expect(Math.sign(x - venia.x), `${donde}, la ${n}`).toBe(m.lado === primero ? -1 : 1);
+        }
+        antes = m.seVen;
         expect(m.pisan, donde).toBe(0);
         expect(m.roce, donde).toBeLessThanOrEqual(11);
         expect(m.seTocan, donde).toBe(0);
