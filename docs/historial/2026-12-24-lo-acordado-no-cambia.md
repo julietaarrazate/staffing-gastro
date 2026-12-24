@@ -1,4 +1,4 @@
-# Lo acordado no cambia: el pago publicado sólo sube y un «sí» vale para lo que se vio (#PR)
+# Lo acordado no cambia: el pago publicado sólo sube y un «sí» vale para lo que se vio (#960)
 
 **Pedido:** Julieta (2026-12-24). Preguntó si un comercio puede cambiarle el pago, el
 horario o el lugar a quien ya tomó un turno, cómo lo cuidan otras apps, y pidió «todo lo
