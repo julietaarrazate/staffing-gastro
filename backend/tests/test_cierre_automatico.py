@@ -174,7 +174,7 @@ async def test_reminder_at_24_hours_goes_once_and_only_to_the_company(
         f"Para que cuente como pago a tiempo, registralo hasta {pago_hasta}."
         in avisos[0]["message"]
     )
-    assert avisos[0]["link"] == "/shifts"
+    assert avisos[0]["link"] == f"/shifts?turno={shift_id}"
     # Al trabajador no le llega nada.
     worker_notifs = (await client.get("/api/v1/notifications", headers=worker)).json()
     assert not any(n["type"] in ("shift_finish_reminder", "shift_finished") for n in worker_notifs)
@@ -340,7 +340,7 @@ async def test_auto_finish_at_72_hours_with_punctual_arrival(
         "marcada la salida. Te queda marcarlo como pagado: como pasaron más de 48 "
         "horas desde el fin del turno, cuenta como pago tardío."
     )
-    assert company_avisos[0]["link"] == "/shifts"
+    assert company_avisos[0]["link"] == f"/shifts?turno={shift_id}"
     # Nada más: ni recordatorio tardío ni aviso de cierre del comercio.
     assert await _notices(client, employer, "shift_finish_reminder") == []
 

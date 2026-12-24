@@ -15,6 +15,7 @@ from httpx import AsyncClient
 from sqlalchemy import func, select, update
 
 from app.core.config import settings
+from app.modules.notification.infrastructure.admin_alerts import SqlAlchemyAdminAlerts
 from app.modules.notification.infrastructure.null_email_sender import NullEmailSender
 from app.modules.shift.api.dependencies import get_shift_service
 from app.modules.shift.application import scheduler
@@ -122,7 +123,9 @@ async def _vencer(session_factory, invitacion_id: str) -> None:
 
 
 def _servicio(session):
-    return get_shift_service(session, NullEmailSender(), BackgroundTasks())
+    return get_shift_service(
+        session, NullEmailSender(), BackgroundTasks(), SqlAlchemyAdminAlerts(session, NullEmailSender())
+    )
 
 
 # --- Vencimiento según la urgencia (dominio) ----------------------------------

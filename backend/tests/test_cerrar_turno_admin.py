@@ -358,7 +358,7 @@ async def test_trabajador_suspendido_la_admin_marca_la_salida_y_avisa_al_comerci
         f"Oído marcó la salida de Ana Pérez en \"Mozo para el sábado\" a las {hora}, "
         "porque no pudo marcarla. Ya podés cerrar el turno."
     )
-    assert aviso.link == "/shifts"
+    assert aviso.link == f"/shifts?turno={shift_id}"
     assert await _notice_ids(session_factory, worker_uid) == worker_before
     # Todavía no cuenta en la reputación: falta que el comercio cierre.
     assert (await _reputation(session_factory, worker_id))[0] == 0
