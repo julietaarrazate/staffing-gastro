@@ -10375,6 +10375,7 @@ button.pase-mosaico-tarjeta {
 }
 /* Pedís: se escribe solo, y se manda. */
 .pase-mapa-campo {
+  container-type: inline-size;
   display: flex;
   align-items: center;
   gap: 0.625em;
@@ -10389,7 +10390,8 @@ button.pase-mosaico-tarjeta {
 .pase-mapa-campo > span {
   flex: 1;
   min-height: 2.44em;
-  font-size: 1.45em;
+  /* El primer renglón entra entero aunque el panel sea angosto o la letra grande: mide 10,05 veces su letra, al lado del botón. */
+  font-size: clamp(1em, (100cqi - 3.5em - 4px) / 10.1, 1.45em);
   letter-spacing: -0.02em;
   line-height: 1.22;
   white-space: pre-line;

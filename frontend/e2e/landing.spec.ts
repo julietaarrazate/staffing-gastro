@@ -664,6 +664,69 @@ test("el scroll no le deshace lo que eligió a quien toca: sólo sigue para adel
   await expect(sello(page)).toHaveCount(0);
 });
 
+// En el teléfono, el mismo gesto que abre el mapa suele pasar de largo los dos umbrales.
+test("bajar de un tirón apura los pasos y no saltea ninguno; subir enseguida tampoco los adelanta", async ({ page }) => {
+  test.slow();
+  await page.clock.install();
+  await sinDibujo(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await sinSesion(page);
+  await page.goto("/");
+  await bajarEnElProblema(page, PASA);
+  await pasarApertura(page);
+  const mapa = page.locator(".pase-mapa");
+  /** Cuánto dura cada paso, de a 100 ms, durante ese tiempo. */
+  const pasan = async (ms: number) => {
+    const van: [string, number][] = [];
+    for (let i = 0; i < ms; i += 100) {
+      const paso = (await mapa.getAttribute("data-paso-mapa"))!;
+      if (van.at(-1)?.[0] !== paso) van.push([paso, 0]);
+      van.at(-1)![1] += 100;
+      await page.clock.runFor(100);
+    }
+    return van;
+  };
+  await bajarEnElProblema(page, LLEGA, "mapa");
+  await parar(page);
+  const seguidos = await pasan(4_500);
+  expect(seguidos.map(([paso]) => paso)).toEqual(["0", "1", "2"]);
+  // El pedido se termina de escribir, y se ve a quién se elige; pero más corto que sin bajar.
+  await expect(mapa.locator(".pase-mapa-campo")).toHaveText("Un mozo hoy de 21 a 2, pago 70.000");
+  expect(seguidos[1][1]).toBeGreaterThanOrEqual(1_500);
+  expect(seguidos[1][1]).toBeLessThanOrEqual(2_000);
+  await page.clock.runFor(2_000);
+  await expect(sello(page)).toHaveText("¡Oído!");
+
+  // Al cambiar de lado y subir enseguida, «Mirás» se ve entero; después «Elegís», y ahí se queda.
+  await page.clock.resume();
+  await quieto(page);
+  await selector(page, "Quiero trabajar").click();
+  await expect(mapa).toHaveAttribute("data-paso-mapa", "0");
+  await bajarEnElProblema(page, ELEGIS);
+  await parar(page);
+  await expect(mapa).toHaveAttribute("data-paso-mapa", "0");
+  expect((await pasan(9_000)).map(([paso]) => paso)).toEqual(["0", "1"]);
+  // Y bajando otra vez, termina.
+  await page.clock.resume();
+  await bajarEnElProblema(page, LLEGA);
+  await expect(sello(page)).toHaveText("¡Oído!");
+});
+
+for (const [width, height, letra] of [[320, 568, 16], [390, 844, 16], [390, 844, 22], [844, 390, 16], [1280, 720, 16]]) {
+  test(`el pedido de «Pedís» entra en dos renglones, a ${width}x${height} con la letra en ${letra}`, async ({ page }) => {
+    await sinDibujo(page);
+    await page.setViewportSize({ width, height });
+    await sinSesion(page);
+    if (letra !== 16) await (await page.context().newCDPSession(page)).send("Page.setFontSizes", { fontSizes: { standard: letra, fixed: letra } });
+    await page.goto("/");
+    await bajarEnElProblema(page, ABIERTO, "mapa");
+    const campo = page.locator(".pase-mapa-campo");
+    await expect(campo).toHaveText("Un mozo hoy de 21 a 2, pago 70.000");
+    const renglones = await campo.locator("span").evaluate((el) => el.offsetHeight / parseFloat(getComputedStyle(el).lineHeight));
+    expect(Math.round(renglones * 10) / 10).toBe(2);
+  });
+}
+
 // Julieta, 2026-12-24: que cada mensaje se llegue a leer antes de que empiece el efecto que sigue.
 for (const [width, height] of [[360, 640], [390, 844], [768, 1024], [1280, 720], [1536, 730], [1920, 1080]]) {
   test(`cada mensaje se llega a leer: el de Martín, la pregunta hasta que la tapa el mapa y «Llega», a ${width}x${height}`, async ({ page }) => {

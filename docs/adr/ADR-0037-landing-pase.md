@@ -166,7 +166,7 @@ precargarían igual.
   **El scroll es de quien mira:** no se frena, no salta y no engancha. La escena
   lo sigue con una inercia corta, la del cierre. Pedís, Elegís y Llega se cuentan
   solos al abrirse el mapa, en unos siete segundos (antes 18): no hace falta bajar
-  para verlos. Bajar los adelanta y subiendo vuelve el anterior. Quien toca o usa
+  para verlos. Bajar los apura sin saltear ninguno y subiendo vuelve el anterior. Quien toca o usa
   el teclado manda.
   **Nada se dice dos veces ni se ve cortado:** en el celular se va la pantalla de
   la comanda, que repetía el primer paso del mapa. «Pedís» muestra un pedido corto

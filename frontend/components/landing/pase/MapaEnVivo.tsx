@@ -41,8 +41,10 @@ const SE_ELIGE = 900;
 const POSTULA = [350, 530, 1050];
 /** Después de tocar a alguien o un turno, cuándo sale: el aviso se llega a leer. */
 const SALE_A_LOS = { local: 2000, trabajo: 2600 };
-/** Cuándo empieza cada paso. */
-const DE_CORRIDO = { local: [0, 2300, 4800], trabajo: [0, 1700, 4300] };
+/** Cuánto dura cada uno de los dos primeros antes del que sigue. */
+const DURA = { local: [2300, 2500], trabajo: [1700, 2600] };
+/** Y si alguien ya bajó más: lo justo para que se vea qué pasa. Bajar los apura, no los saltea. */
+const APURADO = { local: [1600, 1700], trabajo: [1100, 1700] };
 /** Lo que se espera a que termine el cambio de lado. */
 const TRAS_CAMBIAR = { local: 900, trabajo: 760 };
 /** Lo que queda el aviso. */
@@ -128,7 +130,7 @@ export default function MapaEnVivo({
   abierta: boolean;
   /** Ya está debajo del encabezado, que toma su color. */
   tapa: boolean;
-  /** Hasta qué paso adelantó el scroll. */
+  /** Hasta qué paso trajo el scroll. */
   toca: Paso;
   /** Dónde está cada cara en el mosaico, para que salga justo de ahí. */
   lugares: CSSProperties[];
@@ -146,6 +148,10 @@ export default function MapaEnVivo({
   const [salida, setSalida] = useState(0);
   const escena = useRef<Escena>(null);
   const relojes = useRef<ReturnType<typeof setTimeout>[]>([]);
+  /** Aparte, los que traen el paso que sigue: el scroll los puede apurar sin cortar lo que se está viendo. */
+  const siguientes = useRef<ReturnType<typeof setTimeout>[]>([]);
+  /** Cuándo empezó el paso que se ve, o cuándo va a empezar. */
+  const empezo = useRef(0);
   const estuvo = useRef(false);
   /** De qué lado se contó la última vez: al cambiar, la historia espera a que termine el cambio. */
   const contado = useRef<Lado>(null);
@@ -173,9 +179,12 @@ export default function MapaEnVivo({
   }, [lado, paso, va, salida, dice, activa]);
 
   const frenar = useCallback(() => {
-    relojes.current.forEach(clearTimeout);
-    relojes.current = [];
+    [relojes, siguientes].forEach((r) => {
+      r.current.forEach(clearTimeout);
+      r.current = [];
+    });
     sola.current = false;
+    empezo.current = performance.now();
   }, []);
   const tras = (ms: number, f: () => void) => relojes.current.push(setTimeout(f, ms));
 
@@ -192,45 +201,57 @@ export default function MapaEnVivo({
     setEstado((v) => ({ ...v, paso: 2, va: cual, faltan: CAMINOS[cual].minutos, llego: false, dice: false }));
     setSalida((n) => n + 1);
   }, []);
-  const postularse = useCallback(
-    (desde: number) => {
-      POSTULA.forEach((ms, i) =>
-        tras(desde + ms, () => {
-          setEstado((v) => ({ ...v, postula: (i + 1) as Estado["postula"] }));
-          if (i === 2) avisar();
-        })
-      );
-    },
-    [avisar]
-  );
+  const postularse = useCallback(() => {
+    POSTULA.forEach((ms, i) =>
+      tras(ms, () => {
+        setEstado((v) => ({ ...v, postula: (i + 1) as Estado["postula"] }));
+        if (i === 2) avisar();
+      })
+    );
+  }, [avisar]);
 
-  /** Lo que se ve solo en ese paso, desde ese momento. */
+  /** Lo que se ve solo en ese paso. */
   const animar = useCallback(
-    (cual: Paso, desde: number) => {
+    (cual: Paso) => {
       const quien = elegido.current;
-      tras(desde, () => {
-        if (cual === 2) return caminar(quien);
-        setEstado({ ...DE_CERO, paso: cual, va: cual && !local ? quien : null });
-        if (cual) return;
+      empezo.current = performance.now();
+      if (cual === 2) return caminar(quien);
+      setEstado({ ...DE_CERO, paso: cual, va: cual && !local ? quien : null });
+      if (cual === 0) {
         if (local) pedir();
         else escena.current!.onda();
-      });
-      if (cual !== 1) return;
-      if (!local) return postularse(desde);
-      tras(desde + SE_ELIGE, () => {
-        setEstado({ ...DE_CERO, paso: 1, va: quien });
-        avisar();
-      });
+      } else if (!local) postularse();
+      else
+        tras(SE_ELIGE, () => {
+          setEstado({ ...DE_CERO, paso: 1, va: quien });
+          avisar();
+        });
     },
     [local, pedir, avisar, caminar, postularse]
+  );
+  /** Los pasos que vienen después de `desde`, hasta `hasta`. A los que el scroll ya pasó, hasta `apura`, se llega antes. */
+  const seguir = useCallback(
+    (desde: Paso, hasta: Paso, apura: Paso) => {
+      siguientes.current.forEach(clearTimeout);
+      siguientes.current = [];
+      sola.current = true;
+      // Lo que ya se vio de este paso. Todavía no empezó si se está cambiando de lado: entonces, lo que falta.
+      let cuando = empezo.current - performance.now();
+      for (let i = desde + 1; i <= hasta; i++) {
+        cuando = Math.max(0, cuando + (i <= apura ? APURADO : DURA)[lado][i - 1]);
+        siguientes.current.push(setTimeout(() => animar(i as Paso), cuando));
+      }
+    },
+    [lado, animar]
   );
   /** Desde ese paso, dentro de `espera`, los que faltan de corrido. */
   const contar = useCallback(
     (desde: Paso, espera = 0) => {
-      sola.current = true;
-      DE_CORRIDO[lado].forEach((ms, i, todos) => i >= desde && animar(i as Paso, espera + ms - todos[desde]));
+      empezo.current = performance.now() + espera;
+      tras(espera, () => animar(desde));
+      seguir(desde, 2, 0);
     },
-    [lado, animar]
+    [animar, seguir]
   );
   /** Ese paso ya, sin esperar a que se borre el anterior; y si se `sigue`, los que vienen. */
   const mostrar = useCallback(
@@ -239,7 +260,7 @@ export default function MapaEnVivo({
       setEstado({ ...DE_CERO, paso: cual, va: cual === 2 || (cual && !local) ? elegido.current : null, faltan: CAMINOS[elegido.current].minutos });
       if (sigue) return contar(cual);
       sola.current = true;
-      animar(cual, 0);
+      animar(cual);
     },
     [local, frenar, animar, contar]
   );
@@ -251,8 +272,8 @@ export default function MapaEnVivo({
       elegido.current = cual;
       setEstado({ ...DE_CERO, paso: 1, va: cual, mando: true });
       if (local) tras(350, avisar);
-      else postularse(0);
-      tras(SALE_A_LOS[lado], () => caminar(cual));
+      else postularse();
+      siguientes.current.push(setTimeout(() => caminar(cual), SALE_A_LOS[lado]));
     },
     [activa, lado, local, frenar, avisar, caminar, postularse]
   );
@@ -283,16 +304,20 @@ export default function MapaEnVivo({
     else escena.current!.onda();
   };
 
-  // El scroll adelanta la historia al paso que sigue, o vuelve al anterior. Bajando, lo que ya está más adelante, porque
-  // alguien lo tocó o porque se contó sola, no vuelve para atrás; y con el foco del teclado adentro no cambia nada debajo de
-  // lo que se está por elegir. Subiendo mientras se cuenta sola, se corta ahí: si no, seguiría hasta «Llega» sin que nadie baje.
+  // Bajando, el scroll apura la historia sin saltear nada; lo que ya está más adelante, porque alguien lo tocó o porque se
+  // contó sola, no vuelve para atrás. Subiendo, vuelve al paso anterior; y si la historia todavía no llegó a ése, sigue sólo
+  // hasta ahí: si no, seguiría hasta «Llega» sin que nadie baje. Con el foco del teclado adentro no cambia nada debajo de lo
+  // que se está por elegir.
   useEffect(() => {
     const antes = tocaba.current;
     tocaba.current = toca;
     if (!activa || !contado.current || antes === toca) return;
     if (toca > antes ? paso >= toca : paso <= toca && !sola.current) return;
-    if (!caja.current!.querySelector(":focus-visible")) mostrar(toca, toca > antes);
-  }, [toca, activa, paso, mostrar, caja]);
+    if (caja.current!.querySelector(":focus-visible")) return;
+    if (toca > antes) seguir(paso, 2, toca);
+    else if (paso > toca) mostrar(toca, false);
+    else seguir(paso, toca, 0);
+  }, [toca, activa, paso, mostrar, seguir, caja]);
 
   // Arranca al abrirse, por el paso que toca, y de cero cada vez que se cambia de lado.
   useEffect(() => {

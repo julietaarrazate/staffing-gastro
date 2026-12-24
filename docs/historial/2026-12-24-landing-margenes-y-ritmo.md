@@ -32,8 +32,8 @@ queda en el medio, con la foto detrás, así que **el cierre no se tocó**.
 - **La pregunta** entra entera (antes, palabra por palabra) y se queda hasta que la tapa el
   mapa. Antes se borraba y quedaba un hueco negro.
 - **Pedís, Elegís y Llega** se cuentan solos al abrirse el mapa, de corrido, en unos siete
-  segundos (antes 18): quien viene llega en 2 (antes 9). Bajar sólo los adelanta; subiendo
-  vuelve el anterior y ahí se queda.
+  segundos (antes 18): quien viene llega en 2 (antes 9). Bajar los apura y no saltea ninguno;
+  subiendo vuelve el anterior y ahí se queda.
 - **Quien toca, manda:** si alguien eligió a Diego, bajar no lo devuelve a «Elegís» ni trae a
   Lucía. Con el foco del teclado adentro del mapa, el scroll no cambia nada.
 - **Al cambiar de lado** se cuentan los tres otra vez. Si alguien sube en el medio, se corta en
@@ -57,6 +57,11 @@ quedaba fijo 1,6 pantallas. Al recorrerla en su teléfono, Julieta pidió tres c
   escena seguía midiendo `100svh`, lo de antes: quedaba una franja negra, también en la web
   publicada. Ahora el mapa y la foto del mensaje siguen `--sobra` (`100lvh - 100svh`) más
   abajo, y el panel se apoya en lo que se ve (`100dvh`).
+
+La revisión la dio apta y encontró tres detalles, corregidos con su prueba: un gesto largo
+saltaba directo a «Llega» (ahora cada paso dura al menos 1,1 a 1,7 segundos), subir justo
+después de cambiar de lado adelantaba un paso, y a 320 px o con la letra del teléfono grande
+el pedido salía en tres renglones.
 
 ## Para tener en cuenta
 

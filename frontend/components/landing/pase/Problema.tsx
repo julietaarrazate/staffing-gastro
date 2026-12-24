@@ -22,7 +22,7 @@ const ARMADO = SE_LEE + SE_ACHICA;
 const CRECE = ARMADO + SE_PREGUNTA;
 const ABIERTA = CRECE + SE_ABRE;
 const FIN = ABIERTA + SE_CUENTA;
-/** Con el mapa abierto, hasta dónde se baja para adelantarlo al segundo paso y al tercero. */
+/** Con el mapa abierto, hasta dónde se baja para apurar el segundo paso y el tercero. */
 const PASOS = [0.3, 0.6];
 /** Con el teclado se va un poco después de cada llegada, con la escena ya quieta. */
 const APENAS = 0.04;
