@@ -350,9 +350,13 @@ for (const tam of TAMANOS) {
       await page.route("**/api/v1/applications/shifts/shift-1", (r) =>
         r.fulfill(json(deContrato("postulantes", [{ application_id: "app-1", worker_profile_id: "wp-1", full_name: "Sofía Ramírez", photo_url: null, rating: 4.9, events_completed: 2, punctuality_rate: 0, punctuality_samples: 0, identidad_verificada: true }])))
       );
+      // En la compu la ficha de la primera se abre sola.
+      await page.route("**/api/v1/workers/wp-1", (r) => r.fulfill(json(deContrato("perfil_trabajador", { id: "wp-1", full_name: "Sofía Ramírez" }))));
+      await page.route("**/api/v1/favorites/wp-1/status", (r) => r.fulfill(json({ is_favorite: false })));
       for (const width of tam.nombre === "celular" ? [390, 360, 320] : [tam.width]) {
         await page.setViewportSize({ width, height: tam.height });
         await page.goto("/shifts/shift-1/candidates");
+        await expect(page.getByRole("button", { name: "Elegir a Sofía", exact: true })).toBeVisible();
         await expect(page.getByText("Si algo falla")).toBeVisible();
         await expect(page.getByText(/chatear/)).toHaveCount(0);
         const cifras = page.locator("[data-destacado] dd, [data-testid=candidato-compu] dd");

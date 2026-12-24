@@ -138,20 +138,22 @@ export default function ResenasDePersona({ userId, token, compu }: { userId: str
           </li>
         ))}
       </ul>
-      {todas && hayMas && (
-        <Button size="sm" variant="surface" className="mt-3" loading={cargandoMas} onClick={verMas}>
-          Ver más
-        </Button>
-      )}
       {resenas!.length > A_LA_VISTA && (
-        <button
-          type="button"
-          aria-expanded={todas}
-          onClick={() => setTodas((v) => !v)}
-          className={compu ? "enlace-compu mt-2" : "flex min-h-11 items-center px-1 text-sm font-semibold text-primary-text"}
-        >
-          {todas ? "Ver menos" : hayMas ? "Ver todas" : `Ver las ${resenas!.length}`}
-        </button>
+        <div className={`mt-2 flex flex-wrap items-center gap-x-5 ${compu ? "" : "px-1"}`}>
+          {todas && hayMas && (
+            <Button size="sm" variant="surface" loading={cargandoMas} onClick={verMas}>
+              Ver más
+            </Button>
+          )}
+          <button
+            type="button"
+            aria-expanded={todas}
+            onClick={() => setTodas((v) => !v)}
+            className={compu ? "enlace-compu" : "flex min-h-11 items-center text-sm font-semibold text-primary-text"}
+          >
+            {todas ? "Ver menos" : hayMas ? "Ver todas" : `Ver las ${resenas!.length}`}
+          </button>
+        </div>
       )}
     </>
   );
