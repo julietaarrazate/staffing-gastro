@@ -65,7 +65,7 @@ export const TURNOS = [
   { puesto: "Barista", local: "Bar La Vasca", cuando: "Domingo, de 9 a 15 h", pago: "$48.000", metros: 440, ve: "capuchino" },
   { puesto: "Ayudante de barra", local: "Bar La Vasca", cuando: "Sábado, de 22 a 4 h", pago: "$60.000", metros: 440, ve: "negro" },
   { puesto: "Cocinero/a", local: "Bodegón El Remanso", cuando: "Sábado, de 18 a 1 h", pago: "$85.000", metros: 370, ve: "corte" },
-  { puesto: "Mozo/a", local: "Bodegón El Remanso", cuando: "Viernes, de 20 a 1 h", pago: "$62.000", metros: 370, ve: "vasos" },
+  { puesto: "Mozo/a", local: "Bodegón El Remanso", cuando: "Hoy, de 21 a 1 h", pago: "$62.000", metros: 370, ve: "vasos" },
   { puesto: "Pizzero/a", local: "Cantina Don Ernesto", cuando: "Jueves, de 19 a 24 h", pago: "$72.000", metros: 330, ve: "pizza" },
 ];
 

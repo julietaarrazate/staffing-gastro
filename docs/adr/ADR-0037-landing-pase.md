@@ -137,11 +137,14 @@ precargarían igual.
   calles son las reales, de OpenStreetMap, y se dibujan en el teléfono desde un
   archivo propio, sin pedirle nada a otro servicio; **el crédito va siempre a la
   vista**. Es un ejemplo: la app hoy muestra la línea recta y los minutos, no por
-  qué calles viene. Tocar una cara lleva ahí, con esa persona. La escena entera
-  queda fija 2,8   pantallas. **El lado se elige ahí**, con dos botones rectangulares: blanco
-  para quien necesita personal, negro para quien quiere trabajar, y el mapa pasa
-  de día a noche; el tomate queda para los acentos. Los dos lados que siguen pierden la pastilla y dan
-  vuelta sus colores para ir igual: pasan los dos, uno detrás del otro, y el
+  qué calles viene. Los minutos son lo que tarda en llegar, caminando, quien ya
+  se eligió; en cuánto se cubre un turno sigue sin prometerse (2026-11-18).
+  Tocar una cara lleva ahí, con esa persona. La escena entera queda fija 2,8
+  pantallas. **El lado se elige ahí**, con dos botones rectangulares: blanco
+  para quien necesita personal, negro para quien quiere trabajar, y el mapa
+  pasa de día a noche; el tomate queda para los acentos. Los dos lados que
+  siguen pierden la pastilla y dan vuelta sus colores para ir igual: pasan los
+  dos, uno detrás del otro, y el
   color y la frase cambian con el scroll cuando ya pasaron las tarjetas del
   primero. Reemplaza a «el color lo cambia la pastilla, nunca el scroll», del
   2026-12-22 (`docs/historial/2026-12-24-landing-mapa-en-vivo.md`).

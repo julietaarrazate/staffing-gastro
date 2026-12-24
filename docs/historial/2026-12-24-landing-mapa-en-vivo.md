@@ -68,6 +68,16 @@ landing es un ejemplo. Conviene acercar la app a este mapa más adelante.
 - En las pantallas chicas, el aviso, el crédito y los nombres de los bares se pisaban: el
   encuadre ahora deja el lugar justo para cada uno, medido con lo que dice el aviso.
 
+- Con el teclado, la historia seguía sola y cambiaba el panel debajo de lo que se estaba por
+  elegir: ahora espera. Con «reducir movimiento», elegir a alguien antes de que el mapa
+  llegara a la mitad de la pantalla se borraba al seguir bajando. Y el turno de mozo en
+  Bodegón El Remanso tenía un horario en el mapa y otro en las tarjetas. Los tres los
+  encontró la revisión.
+
+**Los minutos:** la landing no promete en cuánto se cubre un turno (2026-11-18), y sigue así.
+Los del mapa son otra cosa, lo que tarda en llegar quien ya se eligió, y los pidió Julieta:
+«cómo ir o cuánto tardas en ir al lugar». La prueba permite minutos sólo adentro del mapa.
+
 **Lo que no lleva:** el cartel «Personas y turnos de ejemplo» del prototipo. Abril pidió el
 2026-12-21 que la página no lo diga a la vista.
 

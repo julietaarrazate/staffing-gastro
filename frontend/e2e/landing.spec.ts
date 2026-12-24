@@ -58,8 +58,9 @@ test("arriba de todo dice qué es y para quién, con los dos caminos al alta", a
   const landing = page.locator("[data-landing]");
   await expect(landing.getByText(/Abrimos primero en Palermo|Todavía no/)).toHaveCount(0);
   await expect(landing.getByText(/Así se ve en la app/i)).toHaveCount(0);
-  // Nada promete tiempos (decisión del 2026-11-18).
-  await expect(landing.getByText(/\bminutos?\b|\bmin\b/i)).toHaveCount(0);
+  // Nada promete en cuánto se cubre un turno (decisión del 2026-11-18). Los únicos minutos son los del mapa: lo que
+  // tarda en llegar, caminando, quien ya se eligió (Julieta, 2026-12-23).
+  await expect(landing.getByText(/\bminutos?\b|\bmin\b/i).and(page.locator(":not(.pase-mapa *)"))).toHaveCount(0);
   await expect(page.getByText(/Conseguí un reemplazo en minutos/)).toHaveCount(0);
   await expect(page.getByText(/Publicar tu primer turno es gratis/)).toHaveCount(0);
   // El Navbar de la app no se muestra en "/" sin sesión: la landing trae el
@@ -664,6 +665,36 @@ test("con el teclado se llega a todo: la página va hasta donde se ve lo que tie
     await expect(escena).toHaveAttribute("data-paso", "mapa");
     await expect(page.locator(".pase-mapa-encima")).toHaveCSS("opacity", "1");
   }
+});
+
+test("con el teclado, la historia espera: no cambia lo que se está por elegir", async ({ page }) => {
+  await page.clock.install();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await sinSesion(page);
+  await page.goto("/");
+  await bajarEnElProblema(page, 1.77);
+  await expect(page.locator(".pase-mosaico-escena")).toHaveAttribute("data-paso", "mapa");
+  await parar(page);
+  const mapa = page.locator(".pase-mapa");
+  await expect(mapa).toHaveAttribute("data-paso-mapa", "0");
+  await page.clock.runFor(3_700);
+  await expect(mapa).toHaveAttribute("data-paso-mapa", "1");
+  await mapa.getByRole("button", { name: "Llega", exact: true }).focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  const julian = mapa.locator(".pase-mapa-cuento[data-ve]").getByRole("button", { name: /^Julián/ });
+  await expect(julian).toBeFocused();
+  await page.clock.runFor(9_000);
+  await expect(julian).toBeFocused();
+  await expect(page.locator('.pase-mapa-cara[aria-pressed="true"]')).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: /^Elegir a Julián/ })).toBeFocused();
+  await page.clock.runFor(1_900);
+  await expect(minutos(page)).toHaveText("5");
+  // Con el mouse no se frena nada: del otro lado se vuelve a contar sola.
+  await selector(page, "Quiero trabajar").click();
+  await page.clock.runFor(9_500);
+  await expect(mapa).toHaveAttribute("data-paso-mapa", "2");
 });
 
 test("la página no se mueve sola al volver de otra ventana", async ({ page }) => {
@@ -1962,6 +1993,23 @@ test("abierta desde el ícono instalado y sin sesión, muestra la landing con «
 
 test.describe("con reducir movimiento", () => {
   test.use({ reducedMotion: "reduce" });
+
+  test("a quien se elige antes de que el mapa llegue a la mitad de la pantalla, no lo borra seguir bajando", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await sinSesion(page);
+    await page.goto("/");
+    const mapa = page.locator(".pase-mapa");
+    const poner = (parte: number) =>
+      mapa.evaluate((el, parte) => window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - window.innerHeight * parte, behavior: "instant" }), parte);
+    await poner(0.6);
+    const diego = page.getByRole("button", { name: /^Elegir a Diego/ });
+    await diego.click();
+    await expect(diego).toHaveAttribute("aria-pressed", "true");
+    await poner(0);
+    await expect(minutos(page)).toHaveText("2");
+    await expect(diego).toHaveAttribute("aria-pressed", "true");
+    await expect(mapa.locator("[aria-live]")).toHaveText("Diego dijo ¡Oído! y viene para tu bar.");
+  });
 
   test("todo está a la vista desde el principio, sin nada fijado al scroll", async ({ page }) => {
     await sinSesion(page);

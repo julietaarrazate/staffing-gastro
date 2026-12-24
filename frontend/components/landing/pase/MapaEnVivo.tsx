@@ -136,6 +136,10 @@ export default function MapaEnVivo({
   const contado = useRef<Lado>(null);
   /** A quién tocaron en el mosaico, si todavía no se abrió o se estaba mirando el otro lado. */
   const pedida = useRef<number>(null);
+  /** Se está contando sola, sin que nadie haya tocado nada. */
+  const sola = useRef(false);
+  /** De qué lado tocaron algo antes de que empezara a contarse: entonces no vuelve a empezar. */
+  const tomada = useRef<Lado>(null);
   const activa = fija ? abierta : enVista;
 
   useEffect(() => {
@@ -153,6 +157,7 @@ export default function MapaEnVivo({
   const frenar = useCallback(() => {
     relojes.current.forEach(clearTimeout);
     relojes.current = [];
+    sola.current = false;
   }, []);
   const tras = (ms: number, f: () => void) => relojes.current.push(setTimeout(f, ms));
 
@@ -185,12 +190,13 @@ export default function MapaEnVivo({
   const tocar = useCallback(
     (cual: number) => {
       frenar();
+      if (!activa) tomada.current = lado;
       setEstado({ ...DE_CERO, paso: 1, va: cual, mando: true });
       if (!local) return postularse(cual, 500);
       tras(350, avisar);
       tras(1700, () => caminar(cual));
     },
-    [local, frenar, avisar, caminar, postularse]
+    [activa, lado, local, frenar, avisar, caminar, postularse]
   );
   useImperativeHandle(
     manejo,
@@ -207,6 +213,7 @@ export default function MapaEnVivo({
 
   const irAlPaso = (cual: number) => {
     frenar();
+    if (!activa) tomada.current = lado;
     if (cual === 2) {
       setEstado({ ...DE_CERO, mando: true });
       return caminar(va ?? 0);
@@ -225,6 +232,9 @@ export default function MapaEnVivo({
     contado.current = lado;
     const cual = pedida.current;
     pedida.current = null;
+    const yaEmpezo = tomada.current === lado;
+    tomada.current = null;
+    if (cual === null && yaEmpezo) return frenar;
     if (cual !== null) {
       tocar(cual);
       return frenar;
@@ -234,6 +244,7 @@ export default function MapaEnVivo({
       caminar(0);
       return frenar;
     }
+    sola.current = true;
     const elegir = () => setEstado({ ...DE_CERO, paso: 1, va: 0 });
     if (local) {
       const { postulan, elige, dice, sale } = RELATO.local;
@@ -276,6 +287,15 @@ export default function MapaEnVivo({
     if (!ev.detail) caja.current!.querySelector<HTMLElement>(`[data-marca="${local ? "cara" : "turno"}-${cual}"]`)!.focus({ preventScroll: true });
   };
 
+  // Con el teclado, la historia espera: si siguiera sola, cambiaría el panel debajo de lo que se está por elegir. Si ya
+  // había elegido a alguien, vuelve a dejar elegir; si ya viene caminando, sigue, que ahí no se va nada.
+  const alLlegarConTeclado = (ev: FocusEvent) => {
+    alEnfocar(ev);
+    if (!sola.current || paso === 2 || !ev.target.matches(":focus-visible")) return;
+    frenar();
+    if (paso) setEstado({ ...DE_CERO, paso: 1, va: local ? null : va });
+  };
+
   const quien = LIBRES[va ?? 0];
   const turno = CERCA[va ?? 0];
   const camino = CAMINOS[va ?? 0];
@@ -309,7 +329,7 @@ export default function MapaEnVivo({
       data-paso-mapa={paso}
       data-llego={llego ? "" : undefined}
       data-nav={zona}
-      onFocus={alEnfocar}
+      onFocus={alLlegarConTeclado}
       className="pase-mapa"
     >
       <div className="pase-mapa-fondo">

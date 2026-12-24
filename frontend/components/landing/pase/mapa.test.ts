@@ -42,6 +42,9 @@ describe("los caminos del mapa", () => {
       expect(suyos.length).toBeGreaterThan(0);
       for (const x of suyos) expect(x.metros).toBe(CAMINOS[i].metros);
       expect(t.cuando).toMatch(/^Hoy, de 21 a \d+ h$/);
+      // El mismo puesto en el mismo local es el mismo turno: mismo horario y mismo pago.
+      const igual = suyos.find((x) => x.puesto === t.puesto);
+      if (igual) expect([igual.cuando, igual.pago]).toEqual([t.cuando, t.pago]);
     });
   });
 });
