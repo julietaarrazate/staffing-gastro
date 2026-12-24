@@ -529,8 +529,14 @@ class Shift:
         volver entre dos puestos no puede mandarle un aviso por cambio a la misma
         gente."""
         en_el_momento = self.audience_changed_at is None or self.notified_count == 0
-        self.searching_since = self.audience_changed_at = now
+        self._buscar_de_nuevo(now)
+        self.audience_changed_at = now
         return en_el_momento
+
+    def _buscar_de_nuevo(self, now: datetime) -> None:
+        """Otra búsqueda: a cuántas personas se les avisó era de la anterior."""
+        self.searching_since = now
+        self.audience_changed_at = self.notified_count = None
 
     @property
     def pasa_a_urgente(self) -> datetime | None:
@@ -716,7 +722,7 @@ class Shift:
         self.no_reconfirm_alert_sent_at = None
         self._clear_en_route()
         if outcome is not Reapertura.SIN_CUBRIR:
-            self.searching_since, self.audience_changed_at = now, None
+            self._buscar_de_nuevo(now)
             self.marcar_urgente(now)
         if outcome is Reapertura.REOFRECIDO:
             self.reoffered_at = now

@@ -41,6 +41,7 @@ from app.modules.shift.domain.repositories import (
     WorkerEarningsTotals,
 )
 from app.modules.shift.domain.salida import SalidaMarcadaPor
+from app.modules.shift.domain.schedule import mismo_instante
 from app.modules.shift.domain.value_objects import (
     COMMITTED_STATUSES,
     COMPLETED_STATUSES,
@@ -240,12 +241,15 @@ def _apply_fields(model: ShiftModel, shift: Shift) -> None:
     model.assigned_at = shift.assigned_at
     model.confirm_by = shift.confirm_by
     model.first_confirmed_at = shift.first_confirmed_at
+    # `escalated_at` y `notified_count` son marcas de sistema
+    # (`mark_wide_notice`, `record_notified`): la entidad no las escribe, así
+    # que no se pisan acá. Lo único: con otra búsqueda, a cuántas personas se
+    # les avisó se cuenta de nuevo, la haya empezado quien la haya empezado.
+    if not mismo_instante(model.searching_since, shift.searching_since):
+        model.notified_count = None
     model.searching_since = shift.searching_since
     model.audience_changed_at = shift.audience_changed_at
     model.urgent_at = shift.urgent_at
-    # `escalated_at` y `notified_count` son marcas de sistema
-    # (`mark_wide_notice`, `record_notified`): la entidad no las escribe, así
-    # que no se pisan acá.
     model.reoffered_at = shift.reoffered_at
     model.confirmed_at = shift.confirmed_at
     model.prorated_pay_amount = shift.prorated_pay_amount

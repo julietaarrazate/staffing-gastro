@@ -190,7 +190,6 @@ class TandasMixin:
         alguien, el comercio tiene a quién elegir y le da los 8 minutos, con el
         reloj. Best-effort, como la publicación."""
         try:
-            await self._olvidar_alcance(shift)
             if not await self._active_applicants(shift):
                 ahora = _ahora()
                 cuando = shift.proxima_tanda(ahora, sin_esperar=True)
@@ -210,7 +209,6 @@ class TandasMixin:
         ciclo: la transición no se repite). Best-effort; también despierta al
         reloj: el plazo de «no cubierto» pasó a `end_at`."""
         try:
-            await self._olvidar_alcance(shift)
             await self._avisar_cerca([shift], amplia=True, reoffer=True)
         except Exception:
             logger.exception(
@@ -218,12 +216,6 @@ class TandasMixin:
                 shift.id,
             )
         notify_scheduler()
-
-    async def _olvidar_alcance(self, shift: Shift) -> None:
-        """Se reabrió: «le avisamos a 5 personas» era de la búsqueda anterior, que
-        ya encontró a quien se acaba de ir. Lo que se cuenta ahora es de ésta."""
-        await self._shifts.forget_notices(shift.id, wide_too=False)
-        shift.notified_count = None
 
     async def _avisar_cerca(
         self,

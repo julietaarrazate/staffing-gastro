@@ -453,12 +453,10 @@ class ShiftService(
             await self._borrar_reconocimientos_urgentes(shift.id)
         if avisar:
             await self._notify_applicants_of_change(updated, postulados)
-        if otro_publico:
-            # Si no sale ahora, se conserva cuándo salió la última tanda: es lo
-            # que separa la que sigue.
-            await self._shifts.forget_notices(updated.id, wide_too=avisar_ya)
-            updated.notified_count = None
         if avisar_ya:
+            # La última tanda fue para otra gente: no separa a la que sigue. Si no
+            # sale ahora se conserva, para que dos no caigan juntas.
+            await self._shifts.forget_notices(updated.id, wide_too=True)
             updated.escalated_at = None
             await self._avisar_publicacion([updated])
         # Con otro horario, las próximas tandas y la marca de urgente caen en

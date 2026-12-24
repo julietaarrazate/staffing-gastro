@@ -37,6 +37,7 @@ from tests._plazos import (
     avisos,
     comercio,
     confirmado,
+    elegir,
     persona,
     postular,
     publicado,
@@ -483,6 +484,28 @@ async def test_se_baja_la_unica_persona_que_habia_y_avisa(
     assert aviso["title"] == "No hay gente cerca para Mozo/a"
     # Tampoco al comercio le decimos que ya le avisamos a una persona.
     assert (await ver(client, turno, duenio))["notified_count"] == 0
+
+
+async def test_si_el_comercio_prefiere_a_otra_persona_y_no_hay_se_sabe(
+    client, session_factory, mails, monkeypatch
+):
+    """«Elegir a otra persona» reabre el turno sin salir a buscar en el momento:
+    lo hace el reloj. A quien soltó no se le avisa, y no hay nadie más."""
+    monkeypatch.setattr(scheduler, "AsyncSessionLocal", session_factory)
+    admin = await make_admin(client, session_factory, "aa_admin17@staffya.com")
+    duenio = await comercio(client, "aa_emp17@staffya.com")
+    ana, perfil = await persona(client, "aa_ana17@staffya.com", "Ana Gomez")
+    turno = await publicado(client, duenio, en=timedelta(days=2))
+    assert (await ver(client, turno, duenio))["notified_count"] == 1
+    assert (await elegir(client, turno, duenio, perfil)).status_code == 200
+    assert (await accion(client, turno, "unassign", duenio)).status_code == 200
+    # «Le avisamos a 1 persona» era de la búsqueda anterior.
+    assert (await ver(client, turno, duenio))["notified_count"] is None
+
+    await lleva_buscando(session_factory, monkeypatch, turno)
+    await scheduler.run_escalation_check()
+    assert (await ver(client, turno, duenio))["notified_count"] == 0
+    assert len(await _sin_gente(client, admin)) == 1
 
 
 async def test_de_un_comercio_de_prueba_no_sale(client, session_factory, mails):
