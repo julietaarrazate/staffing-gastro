@@ -96,8 +96,8 @@ prueba que falla sin el arreglo.
 Para no gastar una cuarta corrida a ciegas, la completa se corrió acá como en GitHub, midiendo
 cada prueba (36 minutos; allá, 33). Encontró dos cosas más, las dos de las pruebas:
 
-- **Otra apurada, en la landing:** tocaba una cara del mosaico antes de que la escena
-  arrancara. Ahora espera, igual que otras dos que hacían lo mismo.
+- **Otra apurada, en la landing:** tocaba una cara del mosaico antes de que la página
+  arrancara. Ahora espera, igual que otras cuatro que hacían lo mismo.
 - **«Encuadre 390px»** recorría 16 pantallas en una sola prueba y usaba 23 de sus 30
   segundos. Ahora es una prueba por pantalla.
 

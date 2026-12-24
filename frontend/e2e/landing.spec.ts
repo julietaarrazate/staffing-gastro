@@ -340,7 +340,9 @@ const bajarEnElProblema = async (page: Page, cuanto: number, paso?: "pregunta" |
     const y = document.querySelector("#problema")!.getBoundingClientRect().top + window.scrollY;
     window.scrollTo({ top: Math.ceil(y + window.innerHeight * cuanto), behavior: "instant" });
   }, cuanto);
-  if (paso) await expect(page.locator(".pase-mosaico-escena")).toHaveAttribute("data-paso", paso);
+  if (!paso) return;
+  await pasarApertura(page);
+  await expect(page.locator(".pase-mosaico-escena")).toHaveAttribute("data-paso", paso);
 };
 
 // El mosaico (Julieta, 2026-12-23, con el efecto de Square): el mensaje ocupa la pantalla y se achica hasta ser una tarjeta.
@@ -624,6 +626,8 @@ test("con el teclado se llega a todo: la página va hasta donde se ve lo que tie
   await sinSesion(page);
   await page.goto("/");
   await bajarEnElProblema(page, 0);
+  // Con la página ya arrancada: antes, el foco no mueve nada.
+  await pasarApertura(page);
   const escena = page.locator(".pase-mosaico-escena");
   const caras = page.locator(".pase-mosaico-gente").getByRole("button");
   const primera = caras.first();
@@ -2042,6 +2046,8 @@ test.describe("con reducir movimiento", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await sinSesion(page);
     await page.goto("/");
+    // Con la página ya arrancada: antes, el toque se pierde.
+    await pasarApertura(page);
     const mapa = page.locator(".pase-mapa");
     const poner = (parte: number) =>
       mapa.evaluate((el, parte) => window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - window.innerHeight * parte, behavior: "instant" }), parte);
