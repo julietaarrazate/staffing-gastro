@@ -338,6 +338,8 @@ test("un comercio sin reseñas no muestra la sección", async ({ page }) => {
 });
 
 test("«Cómo llegar» abre las indicaciones del local", async ({ page }) => {
+  // Sin salir a internet: a veces Google contesta con su página de «no soy un robot» y cambia la dirección.
+  await page.context().route("https://www.google.com/**", (r) => r.fulfill({ contentType: "text/html", body: "" }));
   await abrir(page, "/companies/c-1", { rol: "worker" });
   const [pestana] = await Promise.all([page.waitForEvent("popup"), page.getByRole("button", { name: "Cómo llegar" }).click()]);
   expect(pestana.url()).toContain("destination=-34.6,-58.43");

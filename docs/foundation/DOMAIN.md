@@ -283,6 +283,11 @@ campos, estados o transiciones. Se documenta la realidad y se marca cada caso.
 - **Reglas / invariantes:**
   - Sólo sobre turnos cerrados (`finalizado` o `pagado`).
   - Una sola reseña por usuario por turno (único `shift_id`+`reviewer`).
+  - El comentario no lleva datos de contacto, documentos, links ni insultos
+    (`review/domain/comment_policy.py`); la nota no pasa por ese filtro.
+  - La administración puede ocultar un comentario y volver a mostrarlo
+    (`comment_hidden_at`, `comment_hidden_by`). **La nota nunca cambia** y sigue
+    contando en el promedio; queda en el registro de acciones.
   - Cada reseña **recalcula el rating promedio** del calificado (alimenta la
     reputación y por lo tanto el matching) y genera una `Notification`.
 

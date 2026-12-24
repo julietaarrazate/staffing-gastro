@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   parseSupportPrefill,
   reportCompanyHref,
+  reportReviewHref,
   reportShiftHref,
 } from "./support-reference";
 
@@ -19,6 +20,7 @@ describe("parseSupportPrefill", () => {
       category: "turno",
       shiftId: ID_A,
       companyId: null,
+      subject: "",
     });
   });
 
@@ -27,6 +29,7 @@ describe("parseSupportPrefill", () => {
       category: "comercio",
       shiftId: null,
       companyId: ID_B,
+      subject: "",
     });
   });
 
@@ -50,5 +53,14 @@ describe("enlaces de «Reportar un problema»", () => {
     expect(shift).toBe(`/support?categoria=turno&turno=${ID_A}`);
     expect(parseSupportPrefill(new URL(shift, "http://x").searchParams)?.shiftId).toBe(ID_A);
     expect(parseSupportPrefill(new URL(company, "http://x").searchParams)?.companyId).toBe(ID_B);
+  });
+
+  it("el de un comentario trae el asunto escrito, y otra cosa en `sobre` no escribe nada", () => {
+    const resena = new URL(reportReviewHref(ID_A), "http://x").searchParams;
+    expect(parseSupportPrefill(resena)).toMatchObject({
+      shiftId: ID_A,
+      subject: "El comentario de una reseña que recibí",
+    });
+    expect(parseSupportPrefill(params(`categoria=turno&turno=${ID_A}&sobre=<b>hola</b>`))?.subject).toBe("");
   });
 });

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { blockExternalHosts, confirmarEleccion, injectSession, isoEnDias, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
+import { blockExternalHosts, confirmarEleccion, injectSession, isoEnDias, mockEmptyNotifications, setTheme, skipSplash, textosCortados } from "./mocks";
 
 /**
  * Candidatos y el «¡Oído!» al elegir, con la dirección suave (2026-11-20,
@@ -165,6 +165,27 @@ test("en Recomendados, el primero es la «Recomendación de Oído» y los demás
   await expect(page.locator("button.boton-relieve")).toHaveCount(1);
 });
 
+// 2026-12-24: con columnas fijas, «38,7 km» se leía «38,7 kn» a 360 y 375 px.
+test("en Recomendados la distancia se lee entera en los teléfonos angostos", async ({ page }) => {
+  await candidatos(page);
+  await page.route("**/api/v1/shifts/shift-1/candidates", (r) =>
+    r.fulfill(json([
+      { profile_id: "wp-9", full_name: "Mateo Sugerido", photo_url: null, rating: 4.8, distance_km: 38.7, score: 0.91, events_completed: 123, punctuality_rate: 0.96, years_experience: 0 },
+    ]))
+  );
+  for (const width of [390, 375, 360, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/shifts/shift-1/candidates");
+    await page.getByRole("button", { name: /Recomendados/ }).click();
+    const cifras = page.locator("[data-destacado] dd");
+    await expect(cifras).toHaveText(["4,8", "123", "38,7 km"]);
+    expect(await textosCortados(cifras), `a ${width}`).toEqual([]);
+    // Las tres siguen en el mismo renglón.
+    const arriba = await cifras.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+    expect(new Set(arriba).size, `a ${width}`).toBe(1);
+  }
+});
+
 test("al elegir aparece «¡Oído!»: dice que falta que confirme y lleva al chat o al panel", async ({ page }) => {
   await candidatos(page);
   let pedido: unknown = null;
@@ -321,6 +342,7 @@ test("las cifras de la destacada no se pisan con la letra al 200 % a 320 px, y a
     }
   }
   for (const sobra of grande.rotulos) expect(sobra).toBeLessThanOrEqual(0);
+  expect(await textosCortados(page.locator("[data-destacado] dd"))).toEqual([]);
 });
 
 // Escritorio, renglón 2 (2026-11-24): en la compu la lista y la ficha de la

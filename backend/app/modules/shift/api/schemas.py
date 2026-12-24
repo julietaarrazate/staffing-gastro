@@ -75,6 +75,14 @@ class ShiftInput(BaseModel):
         return value
 
 
+class MyReviewResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    rating: int
+    comment: str | None
+    comment_hidden: bool
+
+
 class ShiftResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -210,6 +218,9 @@ class ShiftResponse(BaseModel):
     # ¿Lo cubrió alguien que aceptó una invitación? Para medir si invitar
     # sirve (ADR-0046). Sólo en `/shifts/me`.
     covered_by_invitation: bool | None = None
+    # La reseña que el comercio ya dejó en este turno, sólo en `/shifts/me`:
+    # así el panel no pide una por fila.
+    my_review: MyReviewResponse | None = None
     # ADR-0011: claim `negocio_verificado` del dueño del comercio
     # (`CompanyProfile.user_id`) — no hay flujo de envío/revisión de
     # evidencias de negocio todavía, así que hoy siempre da `False`; el
@@ -251,6 +262,7 @@ WORKER_DATA_FIELDS = (
     "invitations_declined_count",
     "invitations_expired_count",
     "covered_by_invitation",
+    "my_review",
     "en_route_latitude",
     "en_route_longitude",
     "en_route_at",

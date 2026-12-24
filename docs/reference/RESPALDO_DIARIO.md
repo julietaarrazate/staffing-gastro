@@ -104,10 +104,13 @@ cuenta gratis por persona, y así la copia no depende de nadie en particular.
    GitHub no aclara si los archivos de las corridas viejas pasan con el
    repositorio.
 2. Comprobar que la frase para descifrar esté en el gestor de contraseñas.
-3. GitHub → foto → Your organizations → **New organization** → plan **Free**. No
-   cargar ningún medio de pago: sin él, al agotarse el cupo se frena, no se cobra.
-4. En `oido-respaldos` → Settings → General → al final, **Transfer ownership** →
-   elegir la organización y confirmar. Los secretos pasan con el repositorio
+3. GitHub → foto → Settings → Organizations → **New organization** → plan
+   **Free**. No cargar ningún medio de pago: sin él, al agotarse el cupo se
+   frena, no se cobra.
+4. En `oido-respaldos` → Settings → al final, en «Danger Zone», **Transfer** →
+   «Select one of my organizations» → la organización → escribir el nombre del
+   repositorio → «I understand, transfer this repository». Los secretos pasan con
+   el repositorio
    ([GitHub](https://docs.github.com/en/repositories/creating-and-managing-repositories/transferring-a-repository)).
 5. Ya en la organización: Settings → Secrets and variables → Actions, y ver que
    estén los dos nombres de abajo (los valores no se muestran).

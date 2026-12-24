@@ -31,6 +31,14 @@ describe("coberturaPorEvento", () => {
     expect(coberturaPorEvento([puesto("cancelado"), puesto("cancelado")])).toEqual([]);
   });
 
+  it("un evento que ya terminó del todo no aparece; con algo por resolver, cuenta también lo cerrado", () => {
+    expect(coberturaPorEvento([puesto("pagado"), puesto("pagado"), puesto("no_cubierto")])).toEqual([]);
+    expect(coberturaPorEvento([puesto("pagado"), puesto("finalizado"), puesto("no_cubierto")])[0]).toMatchObject({
+      total: 3,
+      covered: 2,
+    });
+  });
+
   it("ignora turnos sueltos y separa eventos", () => {
     const grupos = coberturaPorEvento([
       { status: "confirmado" as const },

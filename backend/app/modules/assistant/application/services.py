@@ -76,7 +76,7 @@ class AssistantService:
             logger.exception("No se pudo registrar la consulta del asistente")
 
     async def summarize_shifts(self, company_id: UUID, query_filter: str) -> ShiftsQueryResult:
-        shifts = await self._shifts.list_by_company(company_id, limit=_LOOKUP_LIMIT)
+        shifts = await self._shifts.list_company_panel(company_id, limit=_LOOKUP_LIMIT)
         matched = [s for s in shifts if self._matches_filter(s, query_filter)]
         return ShiftsQueryResult(
             summary=self._summary_text(query_filter, len(matched)),
@@ -90,7 +90,7 @@ class AssistantService:
         """Busca, entre los turnos del comercio, el que mejor matchea puesto +
         fecha aproximada. Sin disambiguación interactiva en esta primera
         versión: con más de un candidato, gana el publicado más reciente."""
-        candidates = await self._shifts.list_by_company(company_id, limit=_LOOKUP_LIMIT)
+        candidates = await self._shifts.list_company_panel(company_id, limit=_LOOKUP_LIMIT)
         if position:
             candidates = [s for s in candidates if s.position.value == position]
         if not candidates:

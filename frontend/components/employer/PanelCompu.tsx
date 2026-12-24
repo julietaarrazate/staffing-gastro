@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import AIAssistantBar from "@/components/AIAssistantBar";
 import SemanaTira from "@/components/SemanaTira";
+import HistorialEnCamino, { type Historial } from "@/components/employer/HistorialEnCamino";
 import MasAdelante, { type FilaFutura } from "@/components/MasAdelante";
 import { pistaDelTurno, CON_RELOJ } from "@/components/ShiftActions";
 import { ARO_DEL_AVISO, AvisoPagoBajo, ViajeDelTurno } from "@/components/employer/TurnoPanel";
@@ -93,6 +94,8 @@ export interface PanelCompuProps {
   vistos: Shift[];
   conteoPorDia: ReadonlyMap<string, number>;
   hayAntes: boolean;
+  /** A una semana de antes le pueden faltar turnos por llegar. */
+  historial: Historial;
   futuros: FilaFutura[];
   onElegirDia: (clave: string | null) => void;
   onSemana: (paso: -1 | 1) => void;
@@ -740,7 +743,8 @@ function Indicador({
 }: {
   id: string;
   icono: keyof typeof ICONOS;
-  numero: number;
+  /** `null`: todavía no se sabe. */
+  numero: number | null;
   etiqueta: string;
   chip: string;
   tono?: string;
@@ -758,7 +762,7 @@ function Indicador({
         </span>
       </div>
       <p className="indicador-compu-numero" data-testid={id}>
-        {numero}
+        {numero ?? <Skeleton className="h-[1em] w-[1.25em]" />}
       </p>
       <p className="indicador-compu-etiqueta">{etiqueta}</p>
     </div>
@@ -776,7 +780,8 @@ export default function PanelCompu(p: PanelCompuProps) {
   const principal = cargado ? elegirProtagonista(shifts, now) : null;
   const marcha = cargado ? enMarchaAhora(shifts, now).filter((s) => s.id !== principal?.shift.id) : [];
   const pendientes = cargado ? pendientesDelComercio(shifts, now) : [];
-  const semanaCard = cargado ? estaSemana(shifts, p.semana, now) : null;
+  const semanaCard = cargado && !p.historial.falta ? estaSemana(shifts, p.semana, now) : null;
+  const cualSemana = p.semanaOffset === 0 ? "Esta semana" : "Esa semana";
   const primerDia = cargado && shifts.length === 0;
   const ultimo = cargado && !principal ? ultimoTurno(shifts, now) : null;
   // Al costado de la protagonista: lo que hay que atender; si no hay, lo que
@@ -910,7 +915,7 @@ export default function PanelCompu(p: PanelCompuProps) {
             <Protagonista shift={principal.shift} motivo={principal.motivo} now={now} verTurno={verTurno} />
           ) : (
             <ProtagonistaVacia
-              semanaVacia={(semanaCard?.turnos ?? 0) === 0}
+              semanaVacia={semanaCard?.turnos === 0}
               primerDia={primerDia}
               ultimo={ultimo}
               now={now}
@@ -936,48 +941,50 @@ export default function PanelCompu(p: PanelCompuProps) {
               <Indicador
                 id="panel-semana-turnos"
                 icono="calendario"
-                numero={semanaCard?.turnos ?? 0}
+                numero={semanaCard?.turnos ?? null}
                 etiqueta="Turnos publicados"
-                chip={p.semanaOffset === 0 ? "Esta semana" : "Esa semana"}
+                chip={cualSemana}
               />
               <Indicador
                 id="panel-semana-cubiertos"
                 icono="cubiertos"
-                numero={semanaCard?.cubiertos ?? 0}
+                numero={semanaCard?.cubiertos ?? null}
                 etiqueta="Cubiertos"
                 chip={
-                  (semanaCard?.sinConfirmar ?? 0) > 0
-                    ? `${semanaCard!.sinConfirmar} sin confirmar`
-                    : (semanaCard?.turnos ?? 0) === 0
-                      ? "Sin turnos"
-                      : `${semanaCard?.cubiertos ?? 0} de ${semanaCard?.turnos ?? 0}`
+                  !semanaCard
+                    ? cualSemana
+                    : semanaCard.sinConfirmar > 0
+                      ? `${semanaCard.sinConfirmar} sin confirmar`
+                      : semanaCard.turnos === 0
+                        ? "Sin turnos"
+                        : `${semanaCard.cubiertos} de ${semanaCard.turnos}`
                 }
                 tono={
-                  (semanaCard?.sinConfirmar ?? 0) > 0
-                    ? "pastilla-compu-ambar"
-                    : (semanaCard?.turnos ?? 0) === 0
-                      ? ""
+                  !semanaCard || semanaCard.turnos === 0
+                    ? ""
+                    : semanaCard.sinConfirmar > 0
+                      ? "pastilla-compu-ambar"
                       : "pastilla-compu-ok"
                 }
               />
               <Indicador
                 id="panel-semana-por-cubrir"
                 icono="reloj"
-                numero={semanaCard?.porCubrir ?? 0}
+                numero={semanaCard?.porCubrir ?? null}
                 etiqueta="Por cubrir"
                 chip={
                   hoyPorCubrir > 0
                     ? `${hoyPorCubrir} hoy`
-                    : (semanaCard?.porCubrir ?? 0) > 0
-                      ? "Esta semana"
-                      : (semanaCard?.turnos ?? 0) === 0
+                    : !semanaCard || semanaCard.porCubrir > 0
+                      ? cualSemana
+                      : semanaCard.turnos === 0
                         ? "Sin turnos"
                         : "Todo cubierto"
                 }
                 tono={
                   hoyPorCubrir > 0
                     ? "pastilla-compu-urg"
-                    : (semanaCard?.porCubrir ?? 0) > 0 || (semanaCard?.turnos ?? 0) === 0
+                    : !semanaCard || semanaCard.porCubrir > 0 || semanaCard.turnos === 0
                       ? ""
                       : "pastilla-compu-ok"
                 }
@@ -994,12 +1001,12 @@ export default function PanelCompu(p: PanelCompuProps) {
               {/* Fila 3: la semana y su costado. */}
               <section
                 data-testid="panel-semana-compu"
-                aria-label={p.semanaOffset === 0 ? "Esta semana" : "Esa semana"}
+                aria-label={cualSemana}
                 className="tarjeta-compu col-span-8 scroll-mt-24"
               >
                 <div data-tour="shifts-tira">
                   <SemanaTira
-                    compu={{ titulo: p.semanaOffset === 0 ? "Esta semana" : "Esa semana" }}
+                    compu={{ titulo: cualSemana }}
                     dias={p.semana}
                     turnosPorDia={p.conteoPorDia}
                     elegido={p.dia}
@@ -1012,7 +1019,7 @@ export default function PanelCompu(p: PanelCompuProps) {
                   />
                 </div>
                 {p.eventos}
-                {ordenados.length === 0 ? (
+                {ordenados.length === 0 && p.historial.falta ? null : ordenados.length === 0 ? (
                   <div data-testid="dia-vacio" role="status" className="vacio-semana-compu-tarjeta">
                     <p className="vacio-titulo text-fila font-bold text-ink">
                       {p.dia === hoyClave
@@ -1067,6 +1074,7 @@ export default function PanelCompu(p: PanelCompuProps) {
                     ))}
                   </div>
                 )}
+                <HistorialEnCamino historial={p.historial} />
                 <MasAdelante filas={p.futuros} onElegir={p.irADia} />
               </section>
 

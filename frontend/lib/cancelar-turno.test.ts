@@ -185,6 +185,12 @@ describe("withFreshState", () => {
     expect(cancelConfirmCopy(merged).lateCancellation).toBeNull();
   });
 
+  it("conserva la calificación que ya dejó el comercio, que sólo viaja con el panel", () => {
+    const my_review = { rating: 5, comment: "Vino antes" };
+    const calificado = { ...listed, my_review } as Shift;
+    expect(withFreshState(calificado, { ...detail, my_review: null } as Shift).my_review).toEqual(my_review);
+  });
+
   it("si ahora es otro trabajador, no se le pone el nombre del anterior", () => {
     const other = { ...detail, worker_profile_id: "wp-2" } as Shift;
     expect(withFreshState(listed, other).worker_name).toBeNull();

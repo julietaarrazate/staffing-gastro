@@ -113,6 +113,8 @@ async function setup(page: Page, queries: string[] = [], actions: string[] = [])
     const action = new URL(route.request().url()).pathname.split("/").pop() ?? "";
     // Mirar la vista previa no es una acción: no cambia nada.
     if (action === "suspension-preview") return route.fulfill(json(ANA_PREVIEW));
+    // Tampoco leer sus reseñas.
+    if (action === "reviews") return route.fulfill(json([]));
     actions.push(action);
     return route.fulfill(json({ ...ANA, is_verified: true }));
   });

@@ -2826,7 +2826,7 @@ class ShiftService(
     async def list_company_shifts(
         self, company_id: UUID, *, limit: int = 50, offset: int = 0
     ) -> list[Shift]:
-        return await self._shifts.list_by_company(company_id, limit=limit, offset=offset)
+        return await self._shifts.list_company_panel(company_id, limit=limit, offset=offset)
 
     async def pending_applicant_counts(self, shifts: list[Shift]) -> dict[UUID, int]:
         """Cuántas postulaciones PENDIENTES tiene cada turno (una sola consulta

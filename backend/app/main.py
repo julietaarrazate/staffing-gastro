@@ -53,6 +53,7 @@ from app.modules.identity.infrastructure.confirmation_followup_job import (
 from app.modules.admin.infrastructure.expiration_notice import run_expiration_notices
 from app.modules.notification.infrastructure.quota_watch import run_quota_watch
 from app.modules.notification.infrastructure.push_tasks import shutdown_pending_pushes
+from app.modules.review.api.routes import admin_router as review_admin_router
 from app.modules.review.api.routes import router as review_router
 from app.modules.shift.api.routes import router as shift_router
 from app.modules.shift.application.scheduler import start_scheduler
@@ -330,6 +331,7 @@ app.include_router(notification_router, prefix="/api/v1")
 app.include_router(push_router, prefix="/api/v1")
 app.include_router(chat_router, prefix="/api/v1")
 app.include_router(review_router, prefix="/api/v1")
+app.include_router(review_admin_router, prefix="/api/v1")
 app.include_router(admin_router, prefix="/api/v1")
 app.include_router(application_router, prefix="/api/v1")
 app.include_router(subscription_router, prefix="/api/v1")

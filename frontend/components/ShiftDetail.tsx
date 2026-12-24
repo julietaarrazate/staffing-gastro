@@ -25,7 +25,8 @@ import { Avatar, Badge, PortadaCielo, Skeleton, useToast } from "@/components/ui
 import Filete from "@/components/landing/Filete";
 import { LETRAS_APP } from "@/lib/letras";
 import DrawnCheck from "@/components/ui/DrawnCheck";
-import { loginHref, registerHref } from "@/lib/safe-next";
+import { bienvenidaHref, loginHref, registerHref } from "@/lib/safe-next";
+import { faltaPerfilTras400 } from "@/lib/perfil-faltante";
 import { avisoPostulacion, estadoPostulado, textoPostularse, useConfirmarPuedoIr } from "@/components/worker/ConfirmarPuedoIr";
 import { reportShiftHref } from "@/lib/support-reference";
 import { shiftHeroPhoto } from "@/lib/company-photo";
@@ -58,7 +59,8 @@ type Detail = ShiftPublic & Partial<Shift>;
 /** Hasta qué parte del alto de la ventana puede ocupar la acción pegada. */
 const MAX_ACCION_PEGADA = 0.4;
 
-type ApplyState = "unknown" | "can_apply" | "applying" | "applied" | "released";
+/** `sin_perfil`: cortó el alta antes de crear su perfil, y sin él no se puede postular. */
+type ApplyState = "unknown" | "can_apply" | "applying" | "applied" | "released" | "sin_perfil";
 // Comienzo del 409 de `POST /applications/shifts/{id}` para quien tuvo el
 // turno y lo dejó (`backend/app/modules/application/api/routes.py`).
 const ALREADY_UNASSIGNED_PREFIX = "Ya tuviste este turno asignado";
@@ -194,10 +196,11 @@ export default function ShiftDetail({ publicShift }: { publicShift: ShiftPublic 
                 return applied ? "applied" : "can_apply";
               });
             })
-            .catch(() => {
-              if (!silent && mine === latestLoad.current) {
-                setApply((prev) => (prev === "unknown" ? "can_apply" : prev));
-              }
+            .catch(async (err) => {
+              const sinPerfil = await faltaPerfilTras400(err, token, "worker");
+              if (mine !== latestLoad.current) return;
+              if (sinPerfil) setApply((prev) => (prev === "applying" ? prev : "sin_perfil"));
+              else if (!silent) setApply((prev) => (prev === "unknown" ? "can_apply" : prev));
             })
         );
       }
@@ -263,7 +266,8 @@ export default function ShiftDetail({ publicShift }: { publicShift: ShiftPublic 
     try {
       const enviada = await enviarPostulacion({ token, shift, key: keyFor(shift.id), confirmar });
       if (!enviada) {
-        // «Ahora no» en la pregunta que abrió el servidor (pantalla vieja).
+        // «Ahora no» en la pregunta que abrió el servidor (pantalla vieja), o
+        // le falta el perfil y ya se abrió el aviso.
         setApply("can_apply");
         return;
       }
@@ -838,6 +842,20 @@ function PrimaryAction({
             Ingresá
           </Link>
         </p>
+      </>
+    );
+  }
+
+  if (isWorker && apply === "sin_perfil") {
+    return (
+      <>
+        <Link
+          href={bienvenidaHref(`/turno/${shiftId}`)}
+          className={compu ? "boton-compu boton-compu-ambar w-full min-h-[52px]" : PRIMARY_BUTTON}
+        >
+          Completar mi perfil
+        </Link>
+        <p className="mt-2.5 text-center text-sm text-ink-soft">Lo necesitás para postularte. Después volvés acá.</p>
       </>
     );
   }

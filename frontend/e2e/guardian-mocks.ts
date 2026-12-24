@@ -118,6 +118,12 @@ const DETALLE_USUARIO = {
   recent_shifts: [1, 2].map((k) => ({ id: `s${k}`, title: "Mozo para cena", position: "mozo", start_at: "2026-10-18T23:00:00Z", status: "finalizado", pay_amount: "25000.00" })),
   tickets: [{ id: "t1", subject: "No me llegan avisos", status: "abierto", created_at: "2026-10-19T12:00:00Z" }],
 };
+/** Las reseñas de la ficha: una con un comentario largo, una oculta y una sin comentario. */
+const RESENAS_DE_PERSONA = [
+  { rating: 2, comment: "Llegó tarde y se fue antes de cerrar la caja, así que tuvimos que resolverlo entre los que quedábamos en el salón esa noche." },
+  { rating: 1, comment: "Un comentario que no corresponde.", comment_hidden: true, written_by_them: true },
+  { rating: 5, comment: null, other_user_id: "u1", other_name: null },
+].map((r, i) => ({ id: `r${i}`, shift_id: `s${i}`, written_by_them: false, other_user_id: "u1", other_name: "Bodegón Pepe", comment_hidden: false, created_at: "2026-10-19T12:00:00Z", ...r }));
 const VIVO = { generated_at: "2026-11-21T15:00:00Z", total: 2, urgent: 1, nobody_near: 1, no_shows: 0, shifts: [1, 2].map((k) => ({ id: `l${k}`, title: "Barra", position: "mozo", status: "publicado", start_at: "2026-11-21T22:00:00Z", end_at: "2026-11-22T02:00:00Z", city: "Palermo", company_name: "Bodegón Pepe", urgent: k === 1, notified_count: k === 1 ? 0 : 12, published_at: "2026-11-21T14:00:00Z", minutes_open: 25 * k, applications: k })) };
 const LEADS = [1, 2].map((k) => ({ id: `ld${k}`, osm_ref: `n${k}`, name: `Bar ${k}`, kind: "restaurante", barrio: "Palermo", latitude: -34.5, longitude: -58.4, address: "Thames 1234", phone: "+5411", website: null, instagram: "@bar", email: null, status: "nuevo", notes: "", priority: 1, contacted_at: null, updated_at: null }));
 const PENDIENTES = ["Ana", "Beto"].map((n, i) => ({ claim_id: `c${i}`, user_id: `u${i}`, claim_type: "documento_verificado", full_name: `${n} Prueba`, company_name: null, submitted_at: "2026-10-20T12:00:00Z", evidences: [] }));
@@ -249,6 +255,7 @@ function contestar(rol: Rol, route: Route, vacio = false) {
   if (ruta === "/admin/today") return ok({ urgent_uncovered: 2, no_shows_today: 1 });
   if (ruta === "/admin/users") return ok(USERS);
   if (/^\/admin\/users\/[^/]+$/.test(ruta)) return ok(DETALLE_USUARIO);
+  if (/^\/admin\/users\/[^/]+\/reviews$/.test(ruta)) return ok(RESENAS_DE_PERSONA);
   if (ruta === "/admin/period-metrics") return ok({ days: 7, current: PS(10), previous: PS(8), signups_by_origin: [{ origin: "instagram", workers: 3, companies: 1, total: 4 }] });
   if (ruta === "/admin/weekly-metrics") return ok({ weeks: WEEKS });
   if (ruta === "/admin/people-by-zone") return ok(GENTE_POR_ZONA);
