@@ -446,15 +446,17 @@ class ShiftRepository(ABC):
 
     @abstractmethod
     async def forget_notices(self, shift_id: UUID, *, wide_too: bool) -> None:
-        """Olvida a cuánta gente le llegó (`record_notified`) y, con `wide_too`,
-        también cuándo salió la última tanda amplia (`mark_wide_notice`): el
-        turno cambió y los avisos fueron para otra gente. Marca de sistema, sin
-        versión."""
+        """Olvida a cuánta gente le llegó (`record_notified`), porque ese número
+        ya no cuenta lo que pasa: se reabrió, cambió, o era cero y alguien se
+        postuló. Con `wide_too`, también cuándo salió la última tanda amplia
+        (`mark_wide_notice`): los avisos fueron para otra gente. Marca de
+        sistema, sin versión."""
 
     @abstractmethod
     async def record_notified(self, reach: Mapping[UUID, int]) -> None:
         """Anota a cuántas personas les llegó el aviso de cada turno
-        (`Shift.notified_count`). Queda el número de la tanda que más alcanzó.
+        (`Shift.notified_count`). Queda el de la tanda que más alcanzó, desde
+        que está libre.
 
         Marca de sistema, sin versión (ADR-0016): no genera conflictos."""
 

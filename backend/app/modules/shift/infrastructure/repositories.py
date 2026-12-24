@@ -162,6 +162,7 @@ def _to_entity(model: ShiftModel) -> Shift:
         first_confirmed_at=model.first_confirmed_at,
         escalated_at=model.escalated_at,
         searching_since=model.searching_since,
+        audience_changed_at=model.audience_changed_at,
         urgent_at=model.urgent_at,
         notified_count=model.notified_count,
         reoffered_at=model.reoffered_at,
@@ -240,6 +241,7 @@ def _apply_fields(model: ShiftModel, shift: Shift) -> None:
     model.confirm_by = shift.confirm_by
     model.first_confirmed_at = shift.first_confirmed_at
     model.searching_since = shift.searching_since
+    model.audience_changed_at = shift.audience_changed_at
     model.urgent_at = shift.urgent_at
     # `escalated_at` y `notified_count` son marcas de sistema
     # (`mark_wide_notice`, `record_notified`): la entidad no las escribe, así

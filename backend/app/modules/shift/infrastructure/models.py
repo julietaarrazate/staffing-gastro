@@ -184,6 +184,9 @@ class ShiftModel(Base):
     searching_since: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    audience_changed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     urgent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     notified_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Venció con la cuenta del comercio suspendida: fuera de las métricas de

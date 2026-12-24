@@ -24,10 +24,11 @@ qué depende la espera de [ADR-0015](./ADR-0015-turno-no-cubierto.md), §3.
 
 ### 1. Se dice a cuánta gente le llegó
 
-- Cada turno guarda a cuántas personas les llegó el aviso (`Shift.notified_count`),
-  en la tanda que más alcanzó. **Cero** es que no había a quién avisarle, ni a 40 km.
-  **Vacío** es que no se sabe (los publicados antes; o quien está cerca ya contestó y
-  no hacía falta avisarle), y ahí no se dice nada.
+- Cada turno guarda a cuántas personas les llegó el aviso (`Shift.notified_count`)
+  desde que está libre, en la tanda que más alcanzó. **Cero** es que no había a quién
+  avisarle, ni a 40 km. **Vacío** es que no se sabe (los publicados antes, o uno que se
+  reabrió y todavía no salió a buscar) o que ya no hace falta decirlo, porque alguien se
+  postuló; ahí no se dice nada.
 - El comercio lo lee al publicar, en el panel, en Candidatos y al publicar un
   evento: «Le avisamos a 12 personas cerca» o «Todavía no encontramos gente cerca
   para este turno», con «Compartir el turno» a mano. Dice «para este turno», no «para
@@ -59,8 +60,8 @@ qué depende la espera de [ADR-0015](./ADR-0015-turno-no-cubierto.md), §3.
 - No le llega a quien ya tiene otro turno que se pisa ni a quien ya contestó sobre
   éste. Se saca antes del tope: el lugar lo ocupa la persona que sigue.
 - Si el comercio cambia el puesto o muda el turno a más de 5 km, empieza de cero:
-  los avisos que salieron eran para otra gente. **La primera corrección avisa en el
-  momento**, y también cualquiera mientras a nadie le haya llegado. Las que siguen
+  los avisos que salieron eran para otra gente. **La primera corrección desde que está
+  libre avisa en el momento**, y también cualquiera mientras a nadie le haya llegado. Las que siguen
   esperan 8 minutos desde el último cambio y respetan la separación entre tandas: ir y
   volver entre dos puestos no le manda un aviso por cambio a la misma gente.
 
@@ -88,7 +89,7 @@ administración activa, y mail a `ADMIN_EMAILS`.
 | Alguien avisó que no cobró | la consulta |
 | Una consulta nueva a soporte, o una respuesta | la consulta |
 | Una identidad sin revisar de alguien que ya se postuló | Verificación |
-| Un turno publicado sin nadie cerca | «En vivo», filtrado |
+| Una tanda que no encontró a quién avisarle: al publicar, al reabrirse o en el último llamado | «En vivo», filtrado |
 
 - Los avisos en la app y en el teléfono salen siempre. **El mail tiene freno**: por
   motivo, uno por hora y hasta 8 por día (3 para «nadie cerca»). El cupo es de 100 por
@@ -97,8 +98,8 @@ administración activa, y mail a `ADMIN_EMAILS`.
 - **Sin repetir.** De una consulta, uno por hora, salvo que en el medio haya
   contestado la administración: lo que sigue es una respuesta y alguien la tiene que
   leer. De un turno sin nadie cerca, uno por día y por búsqueda: si el comercio cambia
-  el puesto y tampoco hay nadie, es otra cosa la que falta. También avisa la tanda que
-  manda el reloj.
+  el puesto y tampoco hay nadie, es otra cosa la que falta. **Con alguien postulado no
+  sale**: hay a quién elegir.
 - El texto no lleva el nombre de la persona: se ve al abrir el enlace.
 - Lo que hace una cuenta de prueba no manda mail
   ([ADR-0049](./ADR-0049-cuentas-de-prueba-y-su-arenero.md)).
@@ -112,8 +113,8 @@ administración activa, y mail a `ADMIN_EMAILS`.
 
 ## Consecuencias
 
-- La migración `0082` suma tres columnas opcionales (`notified_count`, `urgent_at`,
-  `searching_since`): la versión anterior puede seguir corriendo con esta base
+- La migración `0082` suma cuatro columnas opcionales (`notified_count`, `urgent_at`,
+  `searching_since`, `audience_changed_at`): la versión anterior puede seguir corriendo con esta base
   ([ADR-0052](./ADR-0052-volver-atras-con-la-base-migrada.md)).
 - Los turnos que la versión anterior ya marcó urgentes **quedan marcados**: no hay
   registro de quién los marcó, así que cuentan como del comercio.

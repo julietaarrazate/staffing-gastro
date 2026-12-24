@@ -149,6 +149,9 @@ class ApplicationService:
         # Ya tiene el turno (lo asignaron en el medio): no es un postulante
         # nuevo para el comercio.
         if company is not None and application.status == ApplicationStatus.PENDIENTE:
+            if shift.notified_count == 0:
+                # «No encontramos gente cerca» dejó de ser cierto (ADR-0054).
+                await self._shifts.forget_notices(shift_id, wide_too=False)
             await self._notify_new_applicant(company.user_id, shift, worker_profile_id)
             worker = await self._workers.get_by_id(worker_profile_id)
             if self._identity_review is not None and worker is not None:

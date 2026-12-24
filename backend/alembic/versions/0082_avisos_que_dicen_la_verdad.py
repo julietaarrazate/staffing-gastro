@@ -1,6 +1,6 @@
 """shift: a cuántos se les avisó y desde cuándo es urgente (2026-12-24, ADR-0054)
 
-Tres datos del turno, todos opcionales:
+Cuatro datos del turno, todos opcionales:
 
 - `notified_count`: a cuántas personas les llegó el aviso, en la tanda que más
   alcanzó. Cero es que no hay nadie cerca con ese puesto.
@@ -8,8 +8,9 @@ Tres datos del turno, todos opcionales:
   Vacío con `urgent` prendido quiere decir que lo marcó el comercio.
 - `searching_since`: desde cuándo busca a alguien. Se renueva cuando quien lo
   tenía lo deja, o si el comercio lo cambia por otro puesto u otra zona.
+- `audience_changed_at`: cuándo fue ese cambio, desde que está libre.
 
-Los turnos que ya existen quedan con los tres vacíos: de los publicados antes no
+Los turnos que ya existen quedan con los cuatro vacíos: de los publicados antes no
 se sabe a cuántos se les avisó, y los que ya estaban marcados como urgentes no
 dicen quién los marcó, así que cuentan como del comercio.
 
@@ -38,9 +39,13 @@ def upgrade() -> None:
     op.add_column(
         "shifts", sa.Column("searching_since", sa.DateTime(timezone=True), nullable=True)
     )
+    op.add_column(
+        "shifts", sa.Column("audience_changed_at", sa.DateTime(timezone=True), nullable=True)
+    )
 
 
 def downgrade() -> None:
+    op.drop_column("shifts", "audience_changed_at")
     op.drop_column("shifts", "searching_since")
     op.drop_column("shifts", "urgent_at")
     op.drop_column("shifts", "notified_count")

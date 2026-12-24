@@ -30,7 +30,18 @@ from app.modules.notification.infrastructure.push_tasks import drain_pending_pus
 from app.modules.shift.application import scheduler
 from app.modules.support.application import services as soporte
 from app.modules.support.infrastructure.repositories import SqlAlchemySupportMessageRepository
-from tests._plazos import API, EN_EL_LOCAL, avisos, comercio, persona, postular, publicado
+from tests._plazos import (
+    API,
+    EN_EL_LOCAL,
+    accion,
+    avisos,
+    comercio,
+    confirmado,
+    persona,
+    postular,
+    publicado,
+    ver,
+)
 from tests._tandas import a_las, lleva_buscando, son
 from tests.conftest import make_admin
 from tests.test_avisos_de_cercania import _editar
@@ -313,7 +324,7 @@ async def test_publicar_donde_no_hay_gente_avisa(client, session_factory, mails)
     await publicado(client, duenio, en=timedelta(days=2))
     [aviso] = await _sin_gente(client, admin)
     assert aviso["title"] == "No hay gente cerca para Mozo/a"
-    assert aviso["message"].startswith("Bar Palermo publicó un turno para ")
+    assert aviso["message"].startswith("Bar Palermo busca a alguien para ")
     assert aviso["link"] == "/admin/en-vivo?filtro=sin-gente"
     assert await _a_la_casilla(mails) == ["Oído: No hay gente cerca para Mozo/a"]
 
@@ -408,6 +419,70 @@ async def test_si_la_tanda_la_manda_el_reloj_y_no_hay_nadie_tambien_avisa(
     )
     await scheduler.run_escalation_check()
     assert await titulos() == [de_bacha, de_bacha, "No hay gente cerca para Cocinero/a"]
+
+
+async def test_con_alguien_postulado_no_dice_que_no_hay_nadie(
+    client, session_factory, mails, monkeypatch
+):
+    """El aviso sirvió: la administración consiguió a Ana. Desde que se postula,
+    el turno deja de figurar sin gente, y el último llamado no lo repite."""
+    monkeypatch.setattr(scheduler, "AsyncSessionLocal", session_factory)
+    son(monkeypatch, a_las(15))
+    admin = await make_admin(client, session_factory, "aa_admin15@staffya.com")
+    duenio = await comercio(client, "aa_emp15@staffya.com")
+    turno = await publicado(client, duenio, en=timedelta(days=4))
+    assert len(await _sin_gente(client, admin)) == 1
+
+    async def sin_gente_en_vivo() -> int:
+        en_vivo = await client.get(f"{API}/admin/live-shifts", headers=admin)
+        return en_vivo.json()["nobody_near"]
+
+    assert await sin_gente_en_vivo() == 1
+    ana, _ = await persona(client, "aa_ana15@staffya.com", "Ana Gomez")
+    postulacion = await postular(client, turno, ana)
+    assert postulacion.status_code == 201
+    assert await sin_gente_en_vivo() == 0
+
+    async def ultimo_llamado(dia: int) -> None:
+        await lleva_buscando(
+            session_factory,
+            monkeypatch,
+            turno,
+            hace=timedelta(days=dia),
+            empieza_en=timedelta(hours=5),
+            ahora=a_las(15, dia=dia),
+        )
+        await scheduler.run_escalation_check()
+
+    await ultimo_llamado(3)
+    assert len(await _sin_gente(client, admin)) == 1
+    assert await sin_gente_en_vivo() == 0
+
+    # Si se retira ya no queda nadie: eso sí hay que saberlo.
+    retiro = await client.post(
+        f"{API}/applications/{postulacion.json()['id']}/withdraw", headers=ana
+    )
+    assert retiro.status_code == 200, retiro.text
+    await ultimo_llamado(5)
+    assert len(await _sin_gente(client, admin)) == 2
+    assert await sin_gente_en_vivo() == 1
+
+
+async def test_se_baja_la_unica_persona_que_habia_y_avisa(
+    client, session_factory, mails, monkeypatch
+):
+    son(monkeypatch, a_las(15))
+    admin = await make_admin(client, session_factory, "aa_admin16@staffya.com")
+    duenio = await comercio(client, "aa_emp16@staffya.com")
+    ana, perfil = await persona(client, "aa_ana16@staffya.com", "Ana Gomez")
+    turno = await confirmado(client, duenio, ana, perfil, en=timedelta(days=2))
+    assert await _sin_gente(client, admin) == []
+
+    assert (await accion(client, turno, "worker-cancel", ana)).status_code == 200
+    [aviso] = await _sin_gente(client, admin)
+    assert aviso["title"] == "No hay gente cerca para Mozo/a"
+    # Tampoco al comercio le decimos que ya le avisamos a una persona.
+    assert (await ver(client, turno, duenio))["notified_count"] == 0
 
 
 async def test_de_un_comercio_de_prueba_no_sale(client, session_factory, mails):

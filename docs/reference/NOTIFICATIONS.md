@@ -162,11 +162,12 @@ Las notificaciones son el efecto visible de los hitos del dominio. Tipos
   día; 3 para «nadie cerca»). Motivos: alguien avisó que no cobró, una consulta
   de soporte (una por consulta y por hora, y de nuevo si responde después de que
   contestó la administración), una identidad sin revisar de alguien que ya se
-  postuló (una por envío) y un turno sin nadie cerca, al publicar o en una tanda del
-  reloj (uno por día y por búsqueda: si cambia el puesto, es otra). El texto no lleva
-  el nombre de la persona. Lo que hace
-  una cuenta de prueba no manda mail. Si falla, lo que la persona estaba haciendo
-  queda hecho igual (`notification/infrastructure/admin_alerts.py`).
+  postuló (una por envío) y una tanda que no encontró a quién avisarle, al publicar,
+  al reabrirse o en el último llamado (uno por día y por búsqueda: si cambia el
+  puesto, es otra; con alguien postulado no sale). El texto no lleva el nombre de la
+  persona. Lo que hace una cuenta de prueba no manda mail. Si falla, lo que la
+  persona estaba haciendo queda hecho igual
+  (`notification/infrastructure/admin_alerts.py`).
 - **Cancelación de un turno (2026-11-13): una persona, un aviso.** Al
   asignado le llega `shift_cancelled_late` si ya había confirmado y
   `shift_cancelled` si no; a cada postulación pendiente,

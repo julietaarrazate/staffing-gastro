@@ -440,6 +440,27 @@ async def test_ir_y_volver_entre_dos_puestos_no_manda_un_aviso_por_cambio(
     assert (despues.escalated_at, despues.notified_count) == (antes, None)
 
 
+async def test_despues_de_una_baja_la_primera_correccion_tambien_es_en_el_momento(
+    client: AsyncClient,
+):
+    """Se bajó el mozo, faltan minutos y ahora sirve alguien de barra: lo que se
+    había corregido antes de elegir a esa persona no cuenta."""
+    mozo, perfil = await persona(client, "baja_mozo@staffya.com", "Ana Paz")
+    barra = await _a_km(client, "baja_barra@staffya.com", 1, puesto="bartender")
+    duenio = await comercio(client, "baja_bar@staffya.com")
+    turno = await publicado(client, duenio, en=timedelta(minutes=50))
+    for puesto in ("bartender", "mozo"):
+        assert (await _editar(client, turno, duenio, position=puesto)).status_code == 200
+    antes = len(await _titulos(client, barra))
+    assert (await elegir(client, turno, duenio, perfil)).status_code == 200
+    for paso in ("confirm", "worker-cancel"):
+        assert (await accion(client, turno, paso, mozo)).status_code == 200
+
+    corregido = await _editar(client, turno, duenio, position="bartender")
+    assert corregido.json()["notified_count"] == 1
+    assert len(await _titulos(client, barra)) == antes + 1
+
+
 async def test_si_a_nadie_le_habia_llegado_cada_cambio_sale_en_el_momento(client: AsyncClient):
     """No hay a quién cansar, y quien prueba con otro puesto quiere saber ya si
     para ése hay gente."""

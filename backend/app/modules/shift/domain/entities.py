@@ -301,14 +301,18 @@ class Shift:
     # gente. `None` en los publicados antes de la migración 0082: vale
     # `published_at`.
     searching_since: datetime | None = None
+    # Cuándo el comercio le cambió el puesto o la zona, desde que está libre
+    # (`cambio_de_publico`). Se borra al reabrirse.
+    audience_changed_at: datetime | None = None
     # Cuándo Oído lo marcó urgente porque faltaban menos de 6 horas y seguía sin
     # cubrirse. Con `urgent` en `True` y esto en `None`, la marca es del
     # comercio. Con `urgent` en `False` y esto puesto, el comercio se la sacó:
     # no se le vuelve a poner.
     urgent_at: datetime | None = None
-    # A cuántas personas les llegó el aviso, en la tanda que más alcanzó. Cero es
-    # que no hay nadie cerca con ese puesto; `None`, que no se sabe. Marca de
-    # sistema, sin versión: la escribe `ShiftRepository.record_notified`.
+    # A cuántas personas les llegó el aviso desde que está libre, en la tanda que
+    # más alcanzó. Cero es que no hay nadie cerca con ese puesto; `None`, que no
+    # se sabe, o que alguien se postuló cuando era cero. Marca de sistema, sin
+    # versión: la escribe `ShiftRepository.record_notified`.
     notified_count: int | None = None
 
     # Turno reofrecido (U080): cuándo se volvió a ofrecer un turno que se
@@ -518,15 +522,14 @@ class Shift:
         para otra gente y la búsqueda arranca de nuevo. Devuelve si se avisa en
         el momento.
 
-        La primera vez sí: suele ser un error recién publicado y cada minuto
-        cuenta. También si a nadie le había llegado, porque no hay a quién
-        cansar. Si no, lo hace el reloj a los 8 minutos del último cambio, como
-        con uno que se reabrió: ir y volver entre dos puestos no puede mandarle
-        un aviso por cambio a la misma gente."""
-        en_el_momento = (
-            self.searching_since in (None, self.published_at) or self.notified_count == 0
-        )
-        self.searching_since = now
+        La primera vez desde que está libre, sí: suele ser un error recién
+        publicado, o que se bajó alguien y ahora hace falta otra cosa, y cada
+        minuto cuenta. También si a nadie le había llegado, porque no hay a quién
+        cansar. Si no, lo hace el reloj a los 8 minutos del último cambio: ir y
+        volver entre dos puestos no puede mandarle un aviso por cambio a la misma
+        gente."""
+        en_el_momento = self.audience_changed_at is None or self.notified_count == 0
+        self.searching_since = self.audience_changed_at = now
         return en_el_momento
 
     @property
@@ -713,7 +716,7 @@ class Shift:
         self.no_reconfirm_alert_sent_at = None
         self._clear_en_route()
         if outcome is not Reapertura.SIN_CUBRIR:
-            self.searching_since = now
+            self.searching_since, self.audience_changed_at = now, None
             self.marcar_urgente(now)
         if outcome is Reapertura.REOFRECIDO:
             self.reoffered_at = now
