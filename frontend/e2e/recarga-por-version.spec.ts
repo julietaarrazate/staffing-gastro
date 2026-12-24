@@ -97,3 +97,56 @@ test("con la app en uso no corta la pantalla: recarga al cambiar de pantalla", a
   await page.waitForTimeout(1000);
   expect(cargas).toBe(2);
 });
+
+/**
+ * Pedido de Julieta, 2026-12-24: la recarga no puede llevarse lo que alguien
+ * está escribiendo. Al volver después de un rato largo con una versión nueva
+ * se recarga en el acto, salvo que haya algo escrito: ahí espera al próximo
+ * cambio de pantalla.
+ */
+for (const escribe of [true, false]) {
+  test(`al volver tras un rato largo ${escribe ? "no recarga si hay algo escrito" : "recarga si no hay nada escrito"}`, async ({ page }) => {
+    await page.clock.install();
+    await setTheme(page, "light");
+    await skipSplash(page);
+    await blockExternalHosts(page);
+    await page.route("**/api/v1/**", (r) => r.fulfill(json({ detail: "no" }, 404)));
+    await page.route("**/api/v1/auth/guest", (r) => r.fulfill(json({ enabled: false })));
+    let servida = await (await page.request.get("/version.json")).json();
+    let pedidos = 0;
+    await page.route("**/version.json*", (r) => {
+      pedidos += 1;
+      return r.fulfill(json(servida));
+    });
+    let cargas = 0;
+    page.on("load", () => {
+      cargas += 1;
+    });
+    await page.goto("/login");
+    await expect.poll(() => pedidos).toBe(1);
+    const email = page.getByLabel(/email/i).first();
+    if (escribe) await email.fill("ana@oido.test");
+
+    const visibilidad = (estado: "hidden" | "visible") =>
+      page.evaluate((v) => {
+        Object.defineProperty(document, "visibilityState", { configurable: true, value: v });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, estado);
+    await visibilidad("hidden");
+    await page.clock.setSystemTime(Date.now() + 20 * 60 * 1000);
+    servida = { version: "version-nueva-e2e" };
+    await visibilidad("visible");
+    await expect.poll(() => pedidos).toBeGreaterThanOrEqual(2);
+
+    if (!escribe) {
+      await expect.poll(() => cargas, { timeout: 15_000 }).toBe(2);
+      return;
+    }
+    await page.waitForTimeout(1500);
+    expect(cargas).toBe(1);
+    await expect(email).toHaveValue("ana@oido.test");
+    // Al cambiar de pantalla, ahí sí.
+    await page.getByRole("link", { name: /recuper|olvid/i }).first().click();
+    await expect.poll(() => cargas, { timeout: 15_000 }).toBe(2);
+  });
+}

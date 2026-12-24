@@ -22,12 +22,16 @@ const AUSENCIA_LARGA_MS = 15 * 60 * 1000;
  * - si la app estuvo fuera de primer plano un buen rato, recarga al volver;
  * - si no, espera al próximo cambio de pantalla y recarga ahí, así nunca
  *   corta lo que la persona está haciendo.
+ * Si la persona escribió algo en esta pantalla no se recarga en el acto en
+ * ningún caso: queda para el próximo cambio de pantalla.
  * A lo sumo una recarga por versión (anti-loop en sessionStorage). También le
  * pide al service worker que busque una versión nueva. */
 export default function ActualizadorVersion() {
   const pathname = usePathname();
   const pendiente = useRef<string | null>(null);
   const primeraRuta = useRef(true);
+  /** Escribió o eligió algo en un campo desde que entró a esta pantalla. */
+  const escribio = useRef(false);
 
   function recargar(version: string) {
     if (marcarRecargadoPor(version)) window.location.reload();
@@ -35,6 +39,7 @@ export default function ActualizadorVersion() {
 
   // Cambio de pantalla con una versión nueva pendiente: recarga en la ruta nueva.
   useEffect(() => {
+    escribio.current = false;
     if (primeraRuta.current) {
       primeraRuta.current = false;
       return;
@@ -63,7 +68,7 @@ export default function ActualizadorVersion() {
         if (!remota || !debeRecargar({ local: VERSION_LOCAL, remota, yaRecargadoPor: leerRecargadoPor() })) {
           return;
         }
-        if (recargarYa) recargar(remota);
+        if (recargarYa && !escribio.current) recargar(remota);
         else pendiente.current = remota;
       } finally {
         chequeando = false;
@@ -87,11 +92,18 @@ export default function ActualizadorVersion() {
         .catch(() => {});
     }
 
+    function alEscribir() {
+      escribio.current = true;
+    }
+
     void chequear(true);
+    // En captura: aunque el campo corte la propagación, se ve igual.
+    document.addEventListener("input", alEscribir, true);
     document.addEventListener("visibilitychange", alCambiarVisibilidad);
     const t = setInterval(() => void chequear(false), CADA_MS);
     return () => {
       vivo = false;
+      document.removeEventListener("input", alEscribir, true);
       document.removeEventListener("visibilitychange", alCambiarVisibilidad);
       clearInterval(t);
     };

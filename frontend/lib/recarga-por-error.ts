@@ -21,9 +21,15 @@ const MENSAJES_DE_CARGA = [
   /error loading dynamically imported module/i, // Firefox
   // Turbopack: la app abierta de antes de un deploy mezcla código viejo y nuevo.
   /module factory is not available/i,
+  // Lo mismo, cuando el módulo viejo sí está pero le falta lo que la pantalla
+  // nueva le pide: `(0 , l.D) is not a function`. Esa forma, `(0 , x.y)`, es
+  // sólo la de una función importada de otro archivo; `algo.map is not a
+  // function` (un dato mal armado) no entra. Se reporta igual que los demás.
+  /^\(0 ?, ?[\w$]+\.[\w$]+\) is not a function/,
 ];
 
-/** ¿El error es que no llegó el código de la pantalla? */
+/** ¿El error es que no llegó el código de la pantalla, o llegó mezclado con el
+ * de otra versión? */
 export function esErrorDeCarga(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
   const { name, message } = error as { name?: unknown; message?: unknown };
