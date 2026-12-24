@@ -26,28 +26,46 @@ queda en el medio, con la foto detrás, así que **el cierre no se tocó**.
 | Se achica y aparece la gente | 0,8 | 0,7 |
 | La pregunta, quieta | 0,25 | 0,8 |
 | La tarjeta crece y es el mapa | 0,65 | 0,85 |
-| El mapa, fijo | 0,1 | 1,6 |
-| En total, con la pantalla en la que se ve | 2,8 | 5,35 |
+| El mapa, fijo | 0,1 | 1 |
+| En total, con la pantalla en la que se ve | 2,8 | 4,75 |
 
 - **La pregunta** entra entera (antes, palabra por palabra) y se queda hasta que la tapa el
   mapa. Antes se borraba y quedaba un hueco negro.
-- **Pedís, Elegís y Llega** los trae el scroll: 0,45, 0,5 y 0,65 pantallas. Cada uno se anima
-  solo en uno o dos segundos; quien viene llega en 2 (antes 9). Subiendo vuelve el anterior.
+- **Pedís, Elegís y Llega** se cuentan solos al abrirse el mapa, de corrido, en unos siete
+  segundos (antes 18): quien viene llega en 2 (antes 9). Bajar sólo los adelanta; subiendo
+  vuelve el anterior y ahí se queda.
 - **Quien toca, manda:** si alguien eligió a Diego, bajar no lo devuelve a «Elegís» ni trae a
   Lucía. Con el foco del teclado adentro del mapa, el scroll no cambia nada.
-- **Al cambiar de lado** se cuentan los tres de corrido, en unos siete segundos: si no, en el
-  último paso se vería sólo «Vas». Si alguien sube en el medio, se corta en el paso que trae
-  el scroll (lo encontró la revisión: seguía solo hasta «Llega»).
+- **Al cambiar de lado** se cuentan los tres otra vez. Si alguien sube en el medio, se corta en
+  el paso que trae el scroll (lo encontró la revisión: seguía solo hasta «Llega»).
 - **Una inercia corta** entre el scroll y la escena: es `acercar()`, la del cierre. Los saltos
   del teclado van directos.
 - Mientras se lee la pregunta, las fotos se acomodan apenas adentro de su marco (de 1,08 a 1).
 
+## Después de verlo en el celular (Julieta, el mismo día)
+
+La primera versión traía cada paso del mapa con el scroll, como decía el pedido, y el mapa
+quedaba fijo 1,6 pantallas. Al recorrerla en su teléfono, Julieta pidió tres cosas:
+
+- **La comanda repetía el mapa:** las dos escribían el mismo pedido, y la comanda venía después
+  de que en el mapa ya había llegado alguien. En el celular **se sacó su pantalla**
+  (`ComandaAparte`); desde una tablet sigue al lado del título.
+- **«Pedís» muestra un pedido y no lo explica:** «Un mozo hoy de 21 a 2, pago 70.000», más
+  grande y en dos renglones. La frase queda sólo para el lector de pantalla.
+- **Que se vea entero y sin bajar:** los tres pasos pasan solos, y el mapa llega hasta el borde
+  de abajo. Al bajar, el navegador del celular esconde su barra y la pantalla crece, pero la
+  escena seguía midiendo `100svh`, lo de antes: quedaba una franja negra, también en la web
+  publicada. Ahora el mapa y la foto del mensaje siguen `--sobra` (`100lvh - 100svh`) más
+  abajo, y el panel se apoya en lo que se ve (`100dvh`).
+
 ## Para tener en cuenta
 
-- **La landing es más larga:** 2,55 pantallas. Si en el uso se hace larga, lo primero para
-  acortar es el mapa (`SE_CUENTA` en `Problema.tsx`, y con él `--recorrido` en `globals.css`:
-  van juntos).
+- **El largo:** en un celular de 390x844 la landing queda en 10,3 pantallas (la publicada tiene
+  10,6); en la compu suma unas dos. `SE_CUENTA` en `Problema.tsx` y `--recorrido` en
+  `globals.css` van juntos.
 - **Quien baja muy rápido** puede pasar «Llega» sin verlo terminar. Sin frenar el scroll no se
-  puede evitar; por eso es el paso más largo.
+  puede evitar.
+- **La barra del navegador no existe en las pruebas:** se la imita, resolviendo `svh` contra una
+  pantalla más baja. En un teléfono de verdad hay que mirarlo a mano.
 - Las pausas y los márgenes tienen prueba propia en `e2e/landing.spec.ts`, en las seis medidas
   que pidió Julieta.

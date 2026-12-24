@@ -25,7 +25,7 @@ La landing (`/`) es «Pase» (`frontend/components/landing/pase/`):
 
 | Color | Valor | Dónde |
 |---|---|---|
-| Negro | `#0a0a0a` | El inicio, la comanda del celular, el menú y el lienzo detrás de la página; el pie va en negro pleno |
+| Negro | `#0a0a0a` | El inicio, el menú y el lienzo detrás de la página; el pie va en negro pleno |
 | Claro | `#e8e5e9` | «Alguien libre, a pocas cuadras» y «Precios» |
 | Papel | `#f0eded` | Las preguntas (sin título a la vista y en una columna desde el 2026-12-23), las calles del plano, el papel de la comanda |
 | Tomate | `#d63b22` | La franja de quien trabaja, el subrayado del título, el camino ya recorrido |
@@ -53,7 +53,8 @@ La landing (`/`) es «Pase» (`frontend/components/landing/pase/`):
   postulados, los turnos para quien trabaja, precios en dos tarjetas,
   preguntas, cierre y pie centrado con el ícono real de cada red.
   *Nota del 2026-12-24:* en la compu el pie va a los márgenes; en celular y
-  tablet sigue centrado (abajo, en las notas de esa fecha).
+  tablet sigue centrado. La comanda va sólo desde una tablet, al lado del
+  título: en el celular repetía el mapa (abajo, en las notas de esa fecha).
 - **Lo que no cambia:** las siete preguntas y sus datos estructurados, el
   título y la descripción para Google, los enlaces de alta, los pasos para
   instalar la app, «Compartir» en el pie, las direcciones `/#trabajar`,
@@ -159,12 +160,15 @@ precargarían igual.
   se mueven alrededor o detrás, y las preguntas, en su columna. En celular y
   tablet, todo centrado. Reemplaza al pie centrado del 2026-12-13 en la compu.
   **Cada mensaje se lee antes de que empiece el efecto que sigue:** la escena del
-  problema queda fija 5,35 pantallas (antes 2,8), con pausas para el mensaje, para
-  la pregunta y para cada paso del mapa. La pregunta entra entera y no se borra:
+  problema queda fija 4,75 pantallas (antes 2,8), con pausas para el mensaje, para
+  la pregunta y para el mapa. La pregunta entra entera y no se borra:
   la tapa el mapa al crecer.
   **El scroll es de quien mira:** no se frena, no salta y no engancha. La escena
-  lo sigue con una inercia corta, la del cierre. Pedís, Elegís y Llega los trae el
-  scroll y cada uno se anima solo en uno o dos segundos; subiendo vuelve el
-  anterior. Quien toca o usa el teclado manda. Reemplaza a la historia que se
-  contaba sola en unos 18 segundos: queda sólo al cambiar de lado, y donde la
-  escena no es fija.
+  lo sigue con una inercia corta, la del cierre. Pedís, Elegís y Llega se cuentan
+  solos al abrirse el mapa, en unos siete segundos (antes 18): no hace falta bajar
+  para verlos. Bajar los adelanta y subiendo vuelve el anterior. Quien toca o usa
+  el teclado manda.
+  **Nada se dice dos veces ni se ve cortado:** en el celular se va la pantalla de
+  la comanda, que repetía el primer paso del mapa. «Pedís» muestra un pedido corto
+  con lo que se paga, en lugar de explicarlo. La escena llega al borde de abajo
+  con la barra del navegador a la vista o escondida.

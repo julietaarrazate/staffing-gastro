@@ -19,8 +19,8 @@ import { useBarraDelCelular } from "./useBarraDelCelular";
  * revisada») y reemplaza en «/» a la azul «tinta», que queda entera en
  * `../LandingCorta.tsx`; cuál se ve lo dice `../vigente.ts`.
  *
- * El recorrido: la apertura, el inicio con la comanda que se imprime (en el
- * celular va aparte, antes de las preguntas), el problema y cómo funciona Oído
+ * El recorrido: la apertura, el inicio con la comanda que se imprime (desde una
+ * tablet; en el celular el pedido se ve en el mapa), el problema y cómo funciona Oído
  * contados en una sola escena (`Problema`, dentro de `Inicio`, que termina en
  * `MapaEnVivo`), los dos lados con las tarjetas que pasan (`DosLados`: quienes se
  * postulan a tu turno y los turnos publicados cerca tuyo), las preguntas, el
