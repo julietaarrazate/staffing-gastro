@@ -79,12 +79,12 @@ Las notificaciones son el efecto visible de los hitos del dominio. Tipos
   - Si no quedaban 2 horas, el único aviso es `shift_not_covered`: «"X" quedó
     sin cubrir: <motivo> y quedan menos de 2 horas de horario, así que no lo
     reofrecimos. Podés publicarlo de nuevo.»
-  - **A quienes están cerca** (`urgent_shift_nearby`, el círculo de la
-    escalada y los favoritos; no a quien ya tuvo ese turno y lo dejó): título
+  - **A quienes están cerca** (`urgent_shift_nearby`, el círculo amplio y los
+    favoritos; no a quien ya tuvo ese turno y lo dejó): título
     «¡Urgente! <puesto> para ahora, cerca tuyo»; texto «<comercio> necesita
     cubrir <puesto> ya: el turno empezó y va hasta las HH:MM. Paga $X por
     hora, desde que llegás. Postulate ahora.» Abre `/turno/<id>`. Uno por
-    reapertura; la escalada no lo repite.
+    reapertura; el reloj no lo repite.
   - Si al turno reofrecido le quedan menos de 2 horas y nadie confirmó
     (`shift_not_covered`): «"X" quedó sin cubrir: lo reofrecimos como urgente
     y no se consiguió reemplazo a tiempo. Podés publicarlo de nuevo.»
@@ -114,8 +114,8 @@ Las notificaciones son el efecto visible de los hitos del dominio. Tipos
 - **La campanita se relee** al volver a primer plano y al volver la red, con el
   mismo piso de 30 s que la reconexión del socket (`NotificationBell.tsx`).
 - **Turnos cerca (`new_shift_nearby`, `urgent_shift_nearby`):** sólo a quien
-  está **dentro del radio** del turno (25 km en el primer aviso, 40 km en la
-  escalada; sin distancia que medir, a quien es de su misma ciudad): fuera de
+  está **dentro del radio** del turno (25 km en el primer aviso, 40 km en los
+  que siguen; sin distancia que medir, a quien es de su misma ciudad): fuera de
   eso no llega ni la campanita ni el push, tampoco a un favorito. El turno
   se mide desde su zona o, si se publicó sin ninguna, desde el local del
   comercio; el trabajador, desde la zona de su perfil o desde "Disponible
@@ -129,22 +129,38 @@ Las notificaciones son el efecto visible de los hitos del dominio. Tipos
   «¡Urgente!» si algún puesto lo es), con la cuenta de los puestos que le
   tocan por oficio y distancia; abre `/turno/<id>` del primero. Mismo radio,
   tope por puesto, favoritos y «Disponible ahora» que un turno suelto
-  (`_rank_nearby`); un evento de un solo puesto avisa como turno suelto. La
-  escalada (`urgent_shift_nearby`) también es uno solo por evento y por
-  persona: el scheduler sube cada puesto a urgente (`escalate_urgency(notify=False)`)
-  y al terminar la pasada `ShiftService.notify_event_escalation` manda «¡Urgente!
-  Evento X: N puestos cerca tuyo» con el radio y el tope de la escalada, abriendo
-  el primer puesto que le toca. Los turnos sueltos siguen con un aviso por turno.
-  Ni el aviso de publicación ni el de la escalada le llegan a quien ya está
-  confirmado (o más adelante) en otro puesto del mismo evento cuyo horario se
-  pisa; eso se saca antes del tope, así el lugar lo ocupa el que sigue.
-- **A cuántos les llega (2026-11-28):** 20 en la primera tanda y 40 en la
-  escalada, más los favoritos del comercio. Una cuarta parte del cupo es para
-  gente nueva (sin turnos hechos) con la identidad verificada, la más cercana
-  primero (`shift/domain/cupo_de_avisos.py`).
+  (`_rank_nearby`); un evento de un solo puesto avisa como turno suelto. Las
+  tandas que siguen también son un aviso por evento y por persona
+  (`ShiftService.seguir_buscando`), con el radio y el tope amplios.
+- **Tandas mientras nadie lo toma (2026-12-24,
+  [ADR-0054](../adr/ADR-0054-avisos-que-dicen-la-verdad.md)):** la primera al
+  publicar; la segunda a los 8 minutos de estar libre («Sigue libre: …» o, si
+  alguien lo tuvo y lo dejó, «Se liberó: …»); y el último llamado 6 horas antes de
+  empezar («¡Urgente! …»). De 0 a 8 no sale ninguna que pueda esperar. El tipo es
+  `urgent_shift_nearby` sólo si el turno es urgente: lo marcó el comercio o
+  empieza en menos de 6 horas. Si no, `new_shift_nearby`.
+- **A cuántos les llega:** 20 en la primera tanda y 40 en las que siguen, más los
+  favoritos del comercio (2026-11-28). Una cuarta parte del cupo es para gente
+  nueva (sin turnos hechos) con la identidad verificada, la más cercana primero
+  (`shift/domain/cupo_de_avisos.py`). No le llega a quien ya tiene otro turno
+  comprometido que se pisa ni a quien ya contestó sobre éste: se saca antes del
+  tope, así el lugar lo ocupa la persona que sigue. El comercio lee a cuántas
+  personas les llegó (`Shift.notified_count`).
 - **Destino de los avisos de turno cerca:** abren `/turno/<id>`, donde la
-  persona se postula (primera tanda y escalada). Los viejos guardados con
-  `/feed` siguen yendo al Inicio.
+  persona se postula. Los viejos guardados con `/feed` siguen yendo al Inicio.
+- **Cada aviso abre el turno del que habla (2026-12-24):** los del comercio,
+  `/shifts?turno=<id>` (el Panel va al día y marca la fila), y los de quien
+  trabaja, `/my-shifts?turno=<id>` (abre la pestaña donde está, también
+  «Postulaciones»).
+- **Avisos a la administración (`admin_alert`, 2026-12-24, ADR-0054):** en el
+  momento, a cada cuenta de administración activa, en la app y en el teléfono;
+  y por mail a `ADMIN_EMAILS` con freno (por motivo, uno por hora y hasta 8 por
+  día; 3 para «nadie cerca»). Motivos: alguien avisó que no cobró, una consulta
+  de soporte (una por consulta y por hora), una identidad sin revisar de alguien
+  que ya se postuló (una por envío) y un turno publicado sin nadie cerca (uno por
+  publicación y por día). El texto no lleva el nombre de la persona. Lo que hace
+  una cuenta de prueba no manda mail. Si falla, lo que la persona estaba haciendo
+  queda hecho igual (`notification/infrastructure/admin_alerts.py`).
 - **Cancelación de un turno (2026-11-13): una persona, un aviso.** Al
   asignado le llega `shift_cancelled_late` si ya había confirmado y
   `shift_cancelled` si no; a cada postulación pendiente,

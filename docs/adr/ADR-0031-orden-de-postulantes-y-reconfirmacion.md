@@ -112,7 +112,8 @@ nuevos. Los horarios del scheduler se calculan con `now_art()`.
 ## Qué no cambia
 
 - El carril urgente, la escalada a los 8 minutos y los avisos por tandas: eso
-  es P4.
+  es P4. (Las tandas y qué es urgente se decidieron después, en el
+  [ADR-0054](./ADR-0054-avisos-que-dicen-la-verdad.md).)
 - Las penalidades de cancelación y de ausencia (ADR-0004 y ADR-0007).
 - Quién ve qué: el orden usa datos que el comercio ya ve, o que son suyos (sus
   favoritos y sus turnos terminados).

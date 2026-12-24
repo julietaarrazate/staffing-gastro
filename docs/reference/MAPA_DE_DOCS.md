@@ -36,7 +36,8 @@ Antes de tocar algo, leé lo relevante. No dupliques info: referenciá.
   0003 `quantity`=1 permanente · 0004 cancelación del trabajador + insignias ·
   0005 mensualidad al comercio (pagos, Fase 1) · 0006 alta de local desde el
   mapa · 0007 no-show/cancelación tardía manual · 0008 asistencia
-  simplificada y no-show automático · 0009 escalada automática de urgencia ·
+  simplificada y no-show automático · 0009 escalada automática de urgencia
+  (reemplazado por el 0054) ·
   0010 modelo de confianza en cuatro dominios · 0011 segunda y tercera tinta ·
   0012 pago de referencia
   (el "match" del mapa y el aviso de pago fuera de mercado al comercio) ·
@@ -53,6 +54,8 @@ Antes de tocar algo, leé lo relevante. No dupliques info: referenciá.
   completados, no publicados (modifica el 0005) ·
   0052 volver a una versión anterior con la base migrada (el arranque no exige
   la última migración; las migraciones sólo suman) ·
+  0054 a cuánta gente se le avisó, tandas de avisos, qué es urgente y avisos a la
+  administración en el momento (reemplaza el 0009) ·
   0055 corridas de GitHub repetidas que no prenden una máquina, y cupo propio
   para la copia de la base (ajusta el 0050 y el 0051) ·
   0015 turno "no cubierto" (estado nuevo para un turno asignado que nadie
@@ -64,7 +67,7 @@ Antes de tocar algo, leé lo relevante. No dupliques info: referenciá.
   escalón de entrada del comercio es pago) · 0021 documentos de identidad
   privados con link que vence · 0022 cobro mensual sin débito automático ·
   0023 verificación en dos pasos obligatoria para las cuentas admin ·
-  0024 efectos de una suspensión · 0025 encuesta para locales (módulo propio, sin IP, retención a 12 meses) · 0026 postulación `desasignada` (quien tuvo el turno y lo dejó queda al final, con su marca) · 0027 el relieve del filete como profundidad (vigente en la landing) · 0028 la dirección suave en la app («la hoja sobre el cielo», de a una pantalla) · 0029 comercios a captar desde una copia semanal de OpenStreetMap por barrio (actualiza 0019) · 0030 cupo gratis y topes de gasto · 0031 orden de postulantes (P2) y reconfirmación (P3) · 0032 la app en la compu a todo el ancho · 0033 la compu en tarjetas · 0034 carril urgente: «Puedo ir ya» y confirmación directa (P4) · 0035 la sesión en cookies que la página no puede leer (la marca de la app, el pase de un solo uso de los WebSocket y los términos exigidos en el servidor). De la 0036 en adelante, el título de cada archivo dice qué decide; la última es 0053 (ningún turno queda trabado esperando a alguien).
+  0024 efectos de una suspensión · 0025 encuesta para locales (módulo propio, sin IP, retención a 12 meses) · 0026 postulación `desasignada` (quien tuvo el turno y lo dejó queda al final, con su marca) · 0027 el relieve del filete como profundidad (vigente en la landing) · 0028 la dirección suave en la app («la hoja sobre el cielo», de a una pantalla) · 0029 comercios a captar desde una copia semanal de OpenStreetMap por barrio (actualiza 0019) · 0030 cupo gratis y topes de gasto · 0031 orden de postulantes (P2) y reconfirmación (P3) · 0032 la app en la compu a todo el ancho · 0033 la compu en tarjetas · 0034 carril urgente: «Puedo ir ya» y confirmación directa (P4) · 0035 la sesión en cookies que la página no puede leer (la marca de la app, el pase de un solo uso de los WebSocket y los términos exigidos en el servidor). De la 0036 en adelante, el título de cada archivo dice qué decide; las últimas son 0053 (ningún turno queda trabado esperando a alguien) y 0054 (a cuánta gente le llegó, y qué es urgente).
 - Fases siguientes (a construir): negocio por módulo, reglas operativas,
   arquitectura técnica, desarrollo, diseño, IA, integraciones, producto y ADRs.
 

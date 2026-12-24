@@ -42,7 +42,7 @@ Comercio:   ve postulantes + recomendados ─▶ Asigna ─▶ Trabajador confir
 Lo decide `matching/domain/orden_postulantes.py` (puro) y lo arma
 `MatchingService.ordenar_postulantes`; la pantalla muestra la lista como
 llega. Hay dos carriles (`es_carril_urgente`): **urgente** si el comercio lo
-marcó (o la escalada) o si empieza en menos de 6 horas; si no, **programado**.
+marcó o si empieza en menos de 6 horas; si no, **programado**.
 
 - **Programado.** Cada criterio sólo desempata al anterior:
   1. confianza del local (favorita del comercio, o ya terminó un turno ahí);
@@ -95,7 +95,8 @@ No persiste entidades; calcula un score puro y ordenable.
   son constantes del dominio (`matching/domain/value_objects.py`):
   **25 km** (`DEFAULT_MAX_RADIUS_KM`) para el primer aviso y para los
   recomendados que ve el comercio, **40 km** (`ESCALATION_RADIUS_KM`) para
-  la escalada a urgente. Cuando no hay distancia que medir (el trabajador no
+  las tandas que siguen
+  ([ADR-0054](../adr/ADR-0054-avisos-que-dicen-la-verdad.md)). Cuando no hay distancia que medir (el trabajador no
   tiene ubicación o el turno no tiene coordenadas) cuenta sólo si la
   **ciudad** coincide, sin mayúsculas ni tildes (`app/core/geo.py::same_city`);
   sin ciudad en alguna de las dos puntas, no cuenta. Un turno publicado sin

@@ -83,7 +83,7 @@ rate limiting, WS manager, zona horaria, tipos). El punto de entrada es
 |--------|--------|-----|
 | `identity` | ✅ | Login/registro, JWT + refresh rotativo, roles, logout server-side. |
 | `worker` / `company` | ✅ | Perfiles + reputación derivada del ciclo real del turno. |
-| `shift` | ✅ | Publicación, feed, ciclo de vida completo (asistencia geolocalizada, no-show automático, escalada de urgencia). |
+| `shift` | ✅ | Publicación, feed, ciclo de vida completo (asistencia geolocalizada, no-show automático, tandas de avisos mientras nadie lo toma). |
 | `application` | ✅ | Postulaciones del trabajador (lado worker del match). |
 | `matching` | ✅ | Ranking de candidatos + búsqueda por mapa. |
 | `notification` | ✅ | Avisos in-app en tiempo real (WebSocket + push VAPID). |
@@ -141,9 +141,11 @@ service. `backend/app/modules/shift/application/scheduler.py` corre un loop
 
 1. **Asistencia (ADR-0008):** recordatorio de check-in y no-show automático
    sobre turnos `CONFIRMADO`/`EN_CAMINO`.
-2. **Escalada de urgencia (ADR-0009):** sube prioridad y amplía el aviso de un
-   turno abierto que no se cubre rápido (`ESCALATION_DELAY` = 8 minutos, fijado
-   a propósito antes de los 10 minutos de la misión del producto).
+2. **Turnos que siguen sin nadie
+   ([ADR-0054](../adr/ADR-0054-avisos-que-dicen-la-verdad.md)):** manda la segunda
+   tanda de avisos a los 8 minutos (`ESPERA_SEGUNDA_TANDA`, antes de los 10 de la
+   misión del producto) y el último llamado 6 horas antes de empezar; ahí también
+   lo marca urgente.
 
 **Desde el 2026-08-27 el loop despierta por deadline, no por reloj fijo:**
 cada pasada calcula cuándo es la próxima acción real posible y duerme
