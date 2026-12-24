@@ -267,8 +267,9 @@ export function montarRastro(seccion: HTMLElement, tarjetas: HTMLElement[]): () 
   }
 
   armar();
-  const io = new IntersectionObserver(([entrada]) => {
-    visible = entrada.isIntersecting;
+  const io = new IntersectionObserver((entradas) => {
+    // Con el hilo ocupado llegan dos avisos juntos, «todavía no» y «ya entró»: vale el último.
+    visible = entradas[entradas.length - 1].isIntersecting;
     if (visible) modo?.entrar();
     else modo?.salir();
   });

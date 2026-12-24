@@ -715,16 +715,21 @@ test("la página no se mueve sola al volver de otra ventana", async ({ page }) =
   await sinSesion(page);
   await page.goto("/");
   await bajarEnElProblema(page, 0.85);
+  // La página ya arrancó y vio el primer foco: si no, la vuelta parece la primera vez.
+  await expect(page.locator(".pase-mosaico-escena")).toHaveAttribute("data-paso", "pregunta");
   const donde = () => page.evaluate(() => Math.round(window.scrollY));
+  const dosCuadros = () => page.evaluate(() => new Promise((listo) => requestAnimationFrame(() => requestAnimationFrame(listo))));
   const diego = page.locator(".pase-mosaico-gente").getByRole("button", { name: /^Diego/ });
   await diego.focus();
+  // Dos cuadros después de recibir el foco, la escena se vuelve a acomodar (`alEnfocar`): eso todavía es del toque, no de la vuelta.
+  await dosCuadros();
   // Arriba de todo, vuelve de otra ventana: el navegador le devuelve el foco a la cara que tocó.
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await diego.evaluate((el) => {
     el.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
     el.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
   });
-  await page.evaluate(() => new Promise((listo) => requestAnimationFrame(() => requestAnimationFrame(listo))));
+  await dosCuadros();
   expect(await donde()).toBe(0);
 });
 
@@ -1107,7 +1112,10 @@ test("el cierre en la compu: una tarjeta grande apagada que cambia, un rastro qu
   const tarjetas = cierre.locator(".pase-cierre-tarjetas img");
   await expect(tarjetas).toHaveCount(14);
   expect(await tarjetas.evaluateAll((fotos) => fotos.every((f) => f.getAttribute("alt") === ""))).toBe(true);
+  // Bajar recién cuando la página arrancó. Que los avisos del navegador lleguen juntos lo cuida `avisosJuntos.test.tsx`.
+  await expect(cierre.locator(".pase-cierre-titulo")).toHaveAttribute("data-reveal", "pending");
   await page.evaluate(() => window.scrollTo(0, document.querySelector("#cierre")!.getBoundingClientRect().top + window.scrollY));
+  await expect(cierre.locator(".pase-cierre-titulo")).toHaveAttribute("data-reveal", "shown");
   await expect(cierre).not.toHaveAttribute("data-aro");
   /** Las que se ven: cuál es, cuánto mide y cuánto brilla. */
   const vistas = () =>

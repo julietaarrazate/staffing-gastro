@@ -56,6 +56,22 @@
 - Mientras se espera a la persona elegida, quien tenía otro turno a esa hora figuraba
   «Disponible». Ahora se ve su marca.
 
+## Lo que destapó la prueba completa en GitHub (2026-12-24)
+
+Fallaron dos pruebas de la landing (#952), que este PR no tocaba. En la máquina de GitHub,
+más lenta, se veían dos cosas:
+
+- **Un error real:** quien bajaba al final de la landing mientras la página terminaba de
+  cargar podía encontrarlo todo negro, sin el título ni los botones. El navegador entrega
+  juntos «todavía no» y «ya entró», y el código miraba sólo el primero. Arreglado en
+  `Reveal.tsx`, `rastroDelCierre.ts`, `PinVivo.tsx` y `Pasada.tsx`, los cuatro que habían
+  quedado anotados el 23 para un PR aparte (patrón en [BUGS.md](../BUGS.md)).
+- **Una prueba apurada:** «la página no se mueve sola al volver de otra ventana» enfocaba
+  antes de que la página arrancara. Ahora espera a que la escena esté lista.
+
+Medido en la compu (1440×900) con el procesador frenado 4 veces: sin el arreglo, 7 de 15
+cierres quedaban negros; con el arreglo, 0 de 15.
+
 ## Queda abierto
 
 - El plazo corre también de madrugada: a quien se elige a la 1 le vence a las 2.
