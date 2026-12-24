@@ -71,7 +71,7 @@ def _ident() -> dict:
 
 
 def test_dni_y_selfie_suben_protegidos_con_el_tipo_dentro_de_la_firma(cloudinary_on):
-    result = sign_image_upload("identity")
+    result = sign_image_upload("identity", uuid4())
     assert result["type"] == "authenticated"
     signed = {k: v for k, v in result.items() if k not in ("signature", "api_key")}
     assert result["signature"] == _sha1(signed)
@@ -82,8 +82,8 @@ def test_la_constancia_sube_protegida(cloudinary_on):
 
 
 def test_perfil_y_portada_siguen_publicos(cloudinary_on):
-    assert "type" not in sign_image_upload("profile")
-    assert "type" not in sign_image_upload("cover")
+    assert "type" not in sign_image_upload("profile", uuid4())
+    assert "type" not in sign_image_upload("cover", uuid4())
 
 
 # --- Link de descarga que vence ---------------------------------------------

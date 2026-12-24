@@ -193,7 +193,7 @@ await step("foto de perfil pasa por el Cloudinary simulado", async () => {
   await page.getByRole("button", { name: "Usar esta foto", exact: true }).click();
   const { status, body } = await upload;
   assert(status === 200, `subida → ${status} ${JSON.stringify(body)}`);
-  assert(/^https:\/\/res\.cloudinary\.com\/oido-e1\/image\/upload\/v\d+\/oido\/perfiles\/[0-9a-f]{32}\.(jpg|png|webp)$/.test(body.secure_url), `secure_url: ${body.secure_url}`);
+  assert(/^https:\/\/res\.cloudinary\.com\/oido-e1\/image\/upload\/v\d+\/oido\/perfiles\/[0-9a-f]{64}\.(jpg|png|webp)$/.test(body.secure_url), `secure_url: ${body.secure_url}`);
   const img = page.locator('img[src*="res.cloudinary.com/oido-e1"]').first();
   await img.waitFor({ timeout: 15000 });
   await page.waitForFunction(() => {
