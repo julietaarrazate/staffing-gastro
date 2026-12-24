@@ -28,8 +28,7 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- **Julieta** · Turnos: editar uno publicado, «Voy», «Confirmar» y «Puedo ir ya» (lo acordado
-  no cambia, [ADR-0056](./adr/ADR-0056-lo-acordado-no-cambia.md)) · #960
+- Nadie por ahora.
 
 ---
 
@@ -47,7 +46,7 @@ todas (2026-12-24); **cada paso a producción lleva su «sí»**. Cuando no qued
 | 2 | Que los avisos lleguen y digan la verdad: a cuántas personas se les avisó, qué es urgente, lo que la administración tiene que saber en el momento, y que cada aviso abra el turno del que habla ([historial](./historial/2026-12-24-avisos-que-dicen-la-verdad.md), [ADR-0054](./adr/ADR-0054-avisos-que-dicen-la-verdad.md)) | ✅ En producción (#955) |
 | 3 | Que la pantalla no esconda ni prometa de más: los turnos que faltan en el panel, terminar el perfil, reseñas con insultos o teléfonos, y dos frases, una de la landing y otra de Candidatos ([historial](./historial/2026-12-24-nada-escondido-ni-prometido-de-mas.md)) | ✅ En producción (#956) |
 | 4 | Que producción aguante la apertura: el cupo de pruebas y copias en GitHub, y abrir por tandas de invitados ([historial](./historial/2026-12-24-minutos-de-github.md), [ADR-0055](./adr/ADR-0055-corridas-repetidas-y-cupo-de-la-copia.md)) | ✅ En producción (#954). Queda un paso a mano: pasar la copia de la base a su propio cupo ([pasos](./reference/RESPALDO_DIARIO.md)) |
-| 5 | Lo acordado no cambia: el pago de un turno publicado sólo sube, y «Voy», «Confirmar» y «Puedo ir ya» valen para lo que la persona vio ([historial](./historial/2026-12-24-lo-acordado-no-cambia.md), [ADR-0056](./adr/ADR-0056-lo-acordado-no-cambia.md)) | 🔵 En #960 |
+| 5 | Lo acordado no cambia: el pago de un turno publicado sólo sube, y «Voy», «Confirmar» y «Puedo ir ya» valen para lo que la persona vio ([historial](./historial/2026-12-24-lo-acordado-no-cambia.md), [ADR-0056](./adr/ADR-0056-lo-acordado-no-cambia.md)) | ✅ En producción (#960) |
 
 El 2026-12-24 se repasó lo que ya estaba en producción (nada para volver atrás) y se evaluaron
 los 39 puntos más chicos que quedaban: por qué cada cosa está así, quién lo decidió y si el

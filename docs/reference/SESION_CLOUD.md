@@ -111,7 +111,10 @@ sólo los archivos del área, y la completa una vez antes del push. No uses
   la sesión, el Chromium entero; con
   `PW_EXECUTABLE_PATH=/opt/pw-browsers/chromium_headless_shell` es el mismo. El
   2026-12-24 un texto que se pasaba medio píxel cayó sólo allá (#956). Para ver
-  si un texto entra, `textosCortados` de `e2e/mocks.ts`, no `scrollWidth`. El 2026-12-24 cuatro pruebas de la landing cayeron así en el #953,
+  si un texto entra, `textosCortados` de `e2e/mocks.ts`, no `scrollWidth`. **Y con su letra:**
+  allá se dibuja redondeada a píxeles enteros y un texto mide hasta 4 px más; si la prueba mide
+  anchos, sumá `--font-render-hinting=full` a `launchOptions.args` en tu config temporal (así se
+  repitió la de los botones de la landing, #960). El 2026-12-24 cuatro pruebas de la landing cayeron así en el #953,
   a 45 minutos del cupo por corrida. **Toda prueba que use más de la mitad de
   su límite con dos procesadores** (30 s; 90 con `test.slow()`) se parte o se
   alivia antes de subir. Con `page.clock`, `runFor` ejecuta cada cuadro: si la

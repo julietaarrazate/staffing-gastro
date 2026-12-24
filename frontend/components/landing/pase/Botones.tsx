@@ -11,7 +11,9 @@ import { Flecha } from "./iconos";
  * el contorno se llena de blanco de izquierda a derecha; la flecha del lleno
  * además llama cada tanto (`.pase-flecha-llama`). Con «reducir movimiento»
  * no se mueve nada. Los dos miden lo mismo, sea cual sea su texto (`min-w-[…]`;
- * Julieta, 2026-12-24). `cta` es la marca `data-cta` de cada lugar donde aparecen.
+ * Julieta, 2026-12-24): «Necesito personal» pide de 222 a 228 px según cómo se
+ * dibuje la letra, o mientras carga, y el mínimo es 232. `cta` es la marca
+ * `data-cta` de cada lugar donde aparecen.
  */
 function Boton({
   href,
@@ -31,7 +33,7 @@ function Boton({
       href={href}
       data-cta={cta}
       className={cn(
-        "group relative inline-flex min-w-[min(14rem,100vw-1.5rem)] items-center overflow-hidden rounded-xl transition-[scale,filter,color] duration-300 active:scale-[0.98] motion-reduce:transition-none",
+        "group relative inline-flex min-w-[min(14.5rem,100vw-1.5rem)] items-center overflow-hidden rounded-xl transition-[scale,filter,color] duration-300 active:scale-[0.98] motion-reduce:transition-none",
         clase
       )}
     >
