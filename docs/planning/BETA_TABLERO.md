@@ -908,7 +908,8 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
     recortar.
   - Pasarse un día **no traba a nadie**: a quien no le salió la confirmación, la app
     lo deja postularse y publicar igual, y se la manda a la mañana siguiente (a las
-    9, hasta 15 por día). Lo que se pierde ese día es enterarse por mail.
+    9, hasta 15 por día); recién desde ahí se la pide. Lo que se pierde ese día es
+    enterarse por mail.
 - [ ] Dejar privados los artefactos de Claude compartidos con la
   organización (anotado el 2026-12-11): hay cuatro, y se cambia desde la
   página de cada uno (lo hace Julieta; desde una sesión no se puede). La
