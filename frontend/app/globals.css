@@ -10465,10 +10465,13 @@ button.pase-mosaico-tarjeta {
   gap: 0.875em;
   padding: 0.125em 0.375em 0;
 }
+.pase-mapa-viene {
+  --cara: 4.25;
+}
 .pase-mapa-viene :is(img, .pase-mapa-yo) {
   flex: none;
-  width: 4.25em;
-  height: 4.25em;
+  width: calc(var(--cara) * 1em);
+  height: calc(var(--cara) * 1em);
   border-radius: 14px;
   object-fit: cover;
 }
@@ -10479,8 +10482,8 @@ button.pase-mosaico-tarjeta {
   color: #fff;
 }
 .pase-mapa-yo.pase-tiza {
-  width: calc(4.25em / 1.9);
-  height: calc(4.25em / 1.9);
+  width: calc(var(--cara) * 1em / 1.9);
+  height: calc(var(--cara) * 1em / 1.9);
   font-size: 1.9em;
 }
 .pase-mapa-viene p {
@@ -10840,9 +10843,8 @@ button.pase-mosaico-tarjeta {
   .pase-mapa-turno-elegido {
     padding-block: 0.25em;
   }
-  .pase-mapa-viene :is(img, .pase-mapa-yo) {
-    width: 3.375em;
-    height: 3.375em;
+  .pase-mapa-viene {
+    --cara: 3.375;
   }
   .pase-mapa-viene .pase-mapa-cuanto {
     line-height: 1.4;

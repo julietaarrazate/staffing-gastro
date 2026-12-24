@@ -1881,10 +1881,12 @@ test("con el tema oscuro elegido, la landing mantiene su paleta propia", async (
   await sinSesion(page);
   await page.goto("/");
   // La app sí se oscurece (data-theme="dark" en <html>); la landing fija la
-  // suya: negro en el inicio y en los dos lados, y el papel en las preguntas (ADR-0037).
+  // suya: negro en el inicio, blanco en «cómo funciona» y en los dos lados, que arrancan por el local (Julieta,
+  // 2026-12-23), y el papel en las preguntas (ADR-0037).
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(10, 10, 10)");
-  await expect(page.locator("[data-pase-lados]")).toHaveCSS("background-color", "rgb(10, 10, 10)");
+  await expect(page.locator(".pase-mapa-fondo")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(page.locator("[data-pase-lados]")).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await expect(page.locator("#preguntas")).toHaveCSS("background-color", "rgb(240, 237, 237)");
   // Las piezas que comparte con la app (los pasos para instalar) se leen
   // sobre la sección clara: su texto no pasa a claro con el tema.
