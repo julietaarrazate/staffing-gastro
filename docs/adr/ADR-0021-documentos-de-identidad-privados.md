@@ -430,3 +430,21 @@ borrado de este ADR dejaba de cumplirse.
   vuelve a correr al terminar** (es idempotente). Está en
   `PENDIENTE_OPERATIVO.md`, ítem 5c.
 
+## Actualización 2026-12-24: la foto, el logo y la portada llevan la marca de su cuenta
+
+Siguen públicos (se muestran a todos), pero el nombre que firma
+`POST /uploads/sign-image` lleva la misma marca que el del CV, atada a quien lo
+pide (`is_image_upload_of`).
+
+- **El perfil guarda sólo una imagen de esa cuenta.** Lo que ya estaba
+  guardado no se vuelve a mirar, como desde el 2026-12-18.
+- **La baja borra las imágenes de esa cuenta y ninguna más.** Las que se
+  subieron antes no tienen marca: se borran si ninguna otra cuenta las
+  muestra; si alguna la muestra, queda una línea en el registro del servidor
+  («baja: otra cuenta muestra la imagen…») para verla a mano.
+- **Se descartó** anotar cada subida en una tabla: pedía una migración y una
+  lista más para borrar en cada baja, y no cubre mejor lo de antes.
+
+Si se cambia el secreto de Cloudinary, las marcas viejas dejan de coincidir:
+esas imágenes pasan a tratarse como las de antes (siguen en su perfil y la baja
+las borra si nadie más las muestra).

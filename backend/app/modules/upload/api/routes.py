@@ -129,7 +129,8 @@ async def sign_business_document(current_user: EmployerDep, request: Request):
 )
 async def sign_image(kind: ImageKind, current_user: UserDep, request: Request):
     """Reemplaza al preset unsigned que viajaba en el código del navegador
-    (auditoría de seguridad 2026-10-14)."""
+    (auditoría de seguridad 2026-10-14). La foto, el logo y la portada llevan
+    el nombre marcado para esta cuenta: el perfil sólo guarda las propias."""
     if current_user.role not in _IMAGE_ROLES[kind]:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No autorizado")
     clave = per_account_quota_key(current_user, request)
@@ -140,7 +141,7 @@ async def sign_image(kind: ImageKind, current_user: UserDep, request: Request):
         _sign_image_hourly_limit.check(clave)
         _sign_image_daily_limit.check(clave)
     try:
-        return sign_image_upload(kind.value)
+        return sign_image_upload(kind.value, current_user.id)
     except CloudinaryNotConfiguredError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

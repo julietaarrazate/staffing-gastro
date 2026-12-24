@@ -125,6 +125,11 @@ Dos canales, además del REST:
   a ese hilo: si el turno se reasigna, deja de recibir y se corta.
 - **Notificaciones:** `WS /api/v1/notifications/ws` — avisos del usuario en vivo.
 
+Ninguno de los dos tiene tomada una conexión a la base mientras está abierto: lo que
+comprueba al conectarse se resuelve en una dependencia que cierra su sesión antes de
+aceptar (`get_current_ws_session`, `get_ws_thread`). Un canal nuevo hace lo mismo: el pool
+tiene once conexiones para toda la app ([BUGS.md](../BUGS.md)).
+
 `ConnectionManager` (`app/core/ws_manager.py`) vive en memoria del proceso —
 tope de conexiones concurrentes por turno/usuario y límite de frames por
 minuto (120/min) para evitar abuso. Escalar a 2+ workers requeriría mover este

@@ -44,7 +44,7 @@ esqueleto) y a que terminen las animaciones finitas; no hay esperas por tiempo. 
 ```
 cd frontend
 npm run build
-npx playwright test e2e/guardian-diseno.spec.ts          # 272 casos; en una sesión cloud, unos 3 min 30 s con 2 workers
+npx playwright test e2e/guardian-diseno.spec.ts          # 276 casos; en una sesión cloud, unos 3 min 30 s con 2 workers
 GUARDIAN_CUENTA=1 npx playwright test e2e/guardian-diseno.spec.ts   # además imprime cuántos tomates hay en cada pantalla
 ```
 

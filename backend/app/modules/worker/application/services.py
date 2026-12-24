@@ -240,7 +240,7 @@ class WorkerProfileService:
 def _check_photo(profile: WorkerProfile, data: WorkerProfileData) -> None:
     """La foto sólo se valida si cambia: un perfil con una foto vieja de otro
     sitio sigue guardando lo demás (el formulario la reenvía en cada guardado)."""
-    if not imagen_cambiada_es_aceptable(data.photo_url, profile.photo_url):
+    if not imagen_cambiada_es_aceptable(data.photo_url, profile.photo_url, profile.user_id):
         raise PhotoNotAcceptedError()
 
 

@@ -214,9 +214,22 @@ async def test_quitar_admin_no_a_una_misma_ni_a_las_de_admin_emails(
 # --- Imágenes: la regla fuerte sólo al cambiar el valor ---------------------
 
 _VIEJA = "https://i.pravatar.cc/300?img=5"
-_PROPIA = "https://res.cloudinary.com/staffya-test/image/upload/v1/oido/perfiles/yo.jpg"
-_PORTADA = "https://res.cloudinary.com/staffya-test/image/upload/v1/oido/portadas/local.jpg"
 _FETCH = "https://res.cloudinary.com/staffya-test/image/fetch/https://evil.com/x.png"
+
+
+async def _con_nube(client: AsyncClient, monkeypatch, headers: dict, *kinds: str) -> list[str]:
+    """Prende la nube y devuelve la dirección de una imagen propia por cada tipo."""
+    monkeypatch.setattr(settings, "cloudinary_cloud_name", "staffya-test")
+    monkeypatch.setattr(settings, "cloudinary_api_key", "clave-de-prueba")
+    monkeypatch.setattr(settings, "cloudinary_api_secret", "secreto-de-prueba")
+    subidas = []
+    for kind in kinds:
+        firma = (await client.post(f"/api/v1/uploads/sign-image?kind={kind}", headers=headers)).json()
+        subidas.append(
+            "https://res.cloudinary.com/staffya-test/image/upload/v1/"
+            f"{firma['folder']}/{firma['public_id']}.jpg"
+        )
+    return subidas
 
 
 async def test_perfil_de_trabajador_con_foto_vieja_guarda_lo_demas_y_solo_cambia_a_la_nuestra(
@@ -229,7 +242,7 @@ async def test_perfil_de_trabajador_con_foto_vieja_guarda_lo_demas_y_solo_cambia
     url = "/api/v1/workers/me/profile"
     # La foto vieja se guardó cuando la regla no estaba.
     assert (await client.post(url, headers=headers, json={**base, "photo_url": _VIEJA})).status_code == 201
-    monkeypatch.setattr(settings, "cloudinary_cloud_name", "staffya-test")
+    [propia] = await _con_nube(client, monkeypatch, headers, "profile")
 
     # Reenviarla igual (el formulario lo hace en cada guardado) no da error.
     ok = await client.put(url, headers=headers, json={**base, "bio": "Nueva", "photo_url": _VIEJA})
@@ -239,9 +252,9 @@ async def test_perfil_de_trabajador_con_foto_vieja_guarda_lo_demas_y_solo_cambia
     for mala in ("https://otro.com/f.jpg", _FETCH):
         r = await client.put(url, headers=headers, json={**base, "photo_url": mala})
         assert r.status_code == 422, mala
-        assert "subida desde la app" in r.json()["detail"]
-    # A una de nuestra cuenta, sí; y sacarla también.
-    assert (await client.put(url, headers=headers, json={**base, "photo_url": _PROPIA})).json()["photo_url"] == _PROPIA
+        assert "Subila de nuevo" in r.json()["detail"]
+    # A una propia, sí; y sacarla también.
+    assert (await client.put(url, headers=headers, json={**base, "photo_url": propia})).json()["photo_url"] == propia
     assert (await client.put(url, headers=headers, json={**base, "photo_url": None})).json()["photo_url"] is None
 
 
@@ -270,7 +283,7 @@ async def test_perfil_de_comercio_con_imagenes_viejas_guarda_lo_demas(
         url, headers=headers, json={**base, "logo_url": _VIEJA, "cover_photo_url": _VIEJA}
     )
     assert creado.status_code == 201
-    monkeypatch.setattr(settings, "cloudinary_cloud_name", "staffya-test")
+    logo, portada = await _con_nube(client, monkeypatch, headers, "profile", "cover")
 
     ok = await client.put(
         url,
@@ -285,10 +298,10 @@ async def test_perfil_de_comercio_con_imagenes_viejas_guarda_lo_demas(
     sin_portada = await client.put(url, headers=headers, json={**base, "logo_url": _VIEJA})
     assert sin_portada.status_code == 200
     nuevo = await client.put(
-        url, headers=headers, json={**base, "logo_url": _PROPIA, "cover_photo_url": _PORTADA}
+        url, headers=headers, json={**base, "logo_url": logo, "cover_photo_url": portada}
     )
     assert nuevo.status_code == 200
-    assert (nuevo.json()["logo_url"], nuevo.json()["cover_photo_url"]) == (_PROPIA, _PORTADA)
+    assert (nuevo.json()["logo_url"], nuevo.json()["cover_photo_url"]) == (logo, portada)
     sacado = await client.put(
         url, headers=headers, json={**base, "logo_url": None, "cover_photo_url": None}
     )

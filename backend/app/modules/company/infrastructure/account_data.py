@@ -72,7 +72,7 @@ class CompanyAccountData(AccountDataSection, AccountDataEraser):
         p = await self._profile(user)
         if p is None:
             return
-        queue_image_url_deletions(self._session, [p.logo_url, p.cover_photo_url])
+        await queue_image_url_deletions(self._session, user.id, [p.logo_url, p.cover_photo_url])
         await self._session.execute(
             update(CompanyProfileModel)
             .where(CompanyProfileModel.id == p.id)

@@ -92,7 +92,8 @@ async def test_employer_cannot_sign_cv_upload(client: AsyncClient, configured_cl
 def test_cada_firma_trae_nombre_al_azar_carpeta_y_no_sobrescribe(configured_cloudinary):
     from app.core.cloudinary import sign_image_upload
 
-    a, b = sign_image_upload("profile"), sign_image_upload("profile")
+    owner = uuid4()
+    a, b = sign_image_upload("profile", owner), sign_image_upload("profile", owner)
     assert a["public_id"] != b["public_id"]
     assert a["folder"] == "oido/perfiles"
     assert a["overwrite"] == "false"
