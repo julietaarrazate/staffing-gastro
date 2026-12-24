@@ -11,11 +11,11 @@ const ZONA: Record<Lado, string> = { local: "blanco", trabajo: "oscuro" };
 
 /**
  * Las dos cosas que hace Oído, una detrás de la otra y con la misma jerarquía: una frase sola en el centro y, por
- * detrás, las tarjetas que pasan con el scroll (`Pasada`). Primero las del lado que se eligió en `Cuadras` y después las
+ * detrás, las tarjetas que pasan con el scroll (`Pasada`). Primero las del lado que se eligió en `Manzanas` y después las
  * del otro; a mitad de camino cambian la frase y el color. El lado del local va en blanco y el de quien trabaja, en
- * negro, igual que en `Cuadras`. Al final quedan los dos botones (Julieta, 2026-12-23).
+ * negro, igual que en `Manzanas`. Al final quedan los dos botones (Julieta, 2026-12-23).
  *
- * Hasta el 2026-12-23 el lado lo cambiaba una pastilla acá mismo: se fue a `Cuadras`, que es donde se explica qué hace
+ * Hasta el 2026-12-23 el lado lo cambiaba una pastilla acá mismo: se fue a `Manzanas`, que es donde se explica qué hace
  * Oído, y con ella el riesgo de que alguien no viera el otro lado por no tocarla.
  *
  * Los dos lados salen en el HTML del servidor, cada uno con su frase, su lista escrita y sus tarjetas. Sin JavaScript,

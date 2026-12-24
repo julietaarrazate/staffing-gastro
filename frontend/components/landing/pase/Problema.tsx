@@ -2,14 +2,14 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent, type MouseEvent } from "react";
 import { cn } from "@/lib/cn";
-import Cuadras, { type Manejo } from "./Cuadras";
 import { LIBRES } from "./datos";
+import Manzanas, { type Manejo } from "./Manzanas";
 import { useEnVista } from "./useEnVista";
 
 const PREGUNTA = "¿Y ahora a quién llamás?";
 /**
  * La escena, en pantallas que hay que bajar: el mensaje se achica, el mosaico se queda quieto un rato y la tarjeta de
- * Martín crece hasta ser `Cuadras`. Lo que sobra de `--recorrido` (`globals.css`) queda abierto.
+ * Martín crece hasta ser `Manzanas`. Lo que sobra de `--recorrido` (`globals.css`) queda abierto.
  */
 const SE_ACHICA = 0.8;
 const ESPERA = 0.25;
@@ -64,17 +64,17 @@ const suave = (x: number) => (x < 0.5 ? 2 * x * x : 1 - (2 - 2 * x) ** 2 / 2);
  * El problema y cómo se resuelve, en una sola escena. El mensaje que le llega al local un viernes a la noche ocupa la
  * pantalla entera; al bajar se achica hasta ser una tarjeta más, con el nombre de Martín tachado, y alrededor aparece la
  * gente que está libre, con la pregunta en el medio (Julieta, 2026-12-23). Después esa misma tarjeta crece hasta ser la
- * pantalla donde se cuenta cómo funciona Oído (`Cuadras`), y tres de esas personas vuelan a su esquina. Nadie tiene que
+ * pantalla donde se cuenta cómo funciona Oído (`Manzanas`), y tres de esas personas vuelan a su manzana. Nadie tiene que
  * adivinar nada: alcanza con bajar. Tocar a una de las tres lleva hasta ahí, con esa persona elegida.
  *
  * Con movimiento, la escena queda fija y la mueve el scroll, sin animación propia; subiendo se deshace. Sin JavaScript,
  * con «reducir movimiento» o en una ventana muy baja no hay nada fijo: el mensaje, debajo el mosaico ya armado y debajo
- * `Cuadras`. Eso lo decide `globals.css`, así la página no cambia de alto al cargar.
+ * `Manzanas`. Eso lo decide `globals.css`, así la página no cambia de alto al cargar.
  */
 export default function Problema() {
   const { ref, enVista } = useEnVista<HTMLElement>(0, "0px 0px -55% 0px");
   const escena = useRef<HTMLDivElement>(null);
-  const cuadras = useRef<Manejo>(null);
+  const manzanas = useRef<Manejo>(null);
   const enfocado = useRef<Element | null>(null);
   const [espera, setEspera] = useState(false);
   const [fija, setFija] = useState(false);
@@ -109,7 +109,7 @@ export default function Problema() {
       const m = tramo(SE_ACHICA + ESPERA, ABIERTA, bajado);
       const crece = suave(tramo(0, 0.8, m));
       const poner = (v: string, n: number) => caja.style.setProperty(v, n.toFixed(4));
-      // El mismo `--mensaje` que achicó la tarjeta la agranda, y con ella el recorte de `Cuadras`.
+      // El mismo `--mensaje` que achicó la tarjeta la agranda, y con ella el recorte de `Manzanas`.
       poner("--mensaje", m ? 1 - crece : suave(tramo(0, 0.86, q)));
       poner("--gente", suave(tramo(0.12, 0.9, q)));
       poner("--texto", 1 - tramo(0.5, 0.74, q));
@@ -117,7 +117,7 @@ export default function Problema() {
       poner("--apaga", 1 - tramo(0.04, 0.3, m));
       poner("--ve", tramo(0.6, 0.88, m));
       LIBRES.forEach((_, i) => poner(`--k${i}`, suave(tramo(0.1 + 0.07 * i, 0.86 + 0.07 * i, m))));
-      caja.dataset.paso = m === 1 ? "cuadras" : m ? "pasa" : q > 0.7 ? "pregunta" : "mensaje";
+      caja.dataset.paso = m === 1 ? "manzanas" : m ? "pasa" : q > 0.7 ? "pregunta" : "mensaje";
       setAbierta(m === 1);
       setTapa(crece > 0.92);
     };
@@ -156,8 +156,15 @@ export default function Problema() {
   const alEnfocar = (ev: FocusEvent, paso: string, pantallas: number) => {
     const volvio = enfocado.current === ev.target;
     enfocado.current = ev.target;
-    if (volvio || !fija || !ev.target.matches(":focus-visible") || escena.current!.dataset.paso === paso) return;
-    llevarA(pantallas);
+    if (volvio || !fija || !ev.target.matches(":focus-visible")) return;
+    const { target } = ev;
+    const corregir = () => {
+      if (document.activeElement === target && escena.current?.dataset.paso !== paso) llevarA(pantallas);
+    };
+    corregir();
+    // Subiendo con el teclado, el navegador corre la página por su cuenta para mostrar el botón y puede dejar la escena a
+    // mitad de camino: se vuelve a mirar cuando ya se pintó donde quedó.
+    requestAnimationFrame(() => requestAnimationFrame(corregir));
   };
   const alSoltar = (ev: FocusEvent) => {
     // Si se fue a otra ventana sigue siendo el elemento activo.
@@ -170,10 +177,10 @@ export default function Problema() {
     // Sin puntero (`detail` en 0) es el teclado: el salto es directo y el foco sigue en la misma persona.
     const conTeclado = ev.detail === 0;
     const comportamiento = conTeclado || quieto ? "instant" : "smooth";
-    cuadras.current?.tocar(i);
+    manzanas.current?.tocar(i);
     if (fija) llevarA(ABIERTA + 0.04, comportamiento);
-    else caja.querySelector(".pase-cuadras")!.scrollIntoView({ block: "start", behavior: comportamiento });
-    if (conTeclado) caja.querySelectorAll<HTMLElement>(".pase-cuadras-cara")[i].focus({ preventScroll: true });
+    else caja.querySelector(".pase-manzanas")!.scrollIntoView({ block: "start", behavior: comportamiento });
+    if (conTeclado) caja.querySelectorAll<HTMLElement>(".pase-manzanas-cara")[i].focus({ preventScroll: true });
   };
 
   return (
@@ -242,7 +249,7 @@ export default function Problema() {
             </span>
           </span>
         </div>
-        <Cuadras ref={cuadras} fija={fija} abierta={abierta} tapa={tapa} lugares={ESTILO_DE_CADA_UNO} alEnfocar={(ev) => alEnfocar(ev, "cuadras", ABIERTA + 0.04)} />
+        <Manzanas ref={manzanas} fija={fija} abierta={abierta} tapa={tapa} lugares={ESTILO_DE_CADA_UNO} alEnfocar={(ev) => alEnfocar(ev, "manzanas", ABIERTA + 0.04)} />
       </div>
     </section>
   );

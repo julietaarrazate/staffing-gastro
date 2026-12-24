@@ -22,7 +22,7 @@ import { useBarraDelCelular } from "./useBarraDelCelular";
  * El recorrido: la apertura, el inicio con la comanda que se imprime (en el
  * celular va aparte, antes de las preguntas), el problema y cómo funciona Oído
  * contados en una sola escena (`Problema`, dentro de `Inicio`, que termina en
- * `Cuadras`), los dos lados con las tarjetas que pasan (`DosLados`: quienes se
+ * `Manzanas`), los dos lados con las tarjetas que pasan (`DosLados`: quienes se
  * postulan a tu turno y los turnos publicados cerca tuyo), las preguntas, el
  * cierre y el pie. Los precios no tienen sección
  * (2026-12-21): hasta que haya planes, lo que se sabe va en la pregunta

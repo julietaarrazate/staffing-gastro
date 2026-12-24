@@ -9698,7 +9698,7 @@ html:has([data-palette="pase"]) body {
 
 /* El problema (`Problema`, 2026-12-23): el mensaje de Martín ocupa la pantalla y,
    al bajar, se achica hasta ser una tarjeta más del mosaico; después esa tarjeta
-   vuelve a crecer y es `Cuadras`. `--mensaje` y `--gente` van de 0 a 1 y los pone
+   vuelve a crecer y es `Manzanas`. `--mensaje` y `--gente` van de 0 a 1 y los pone
    el scroll. Todo se mide contra la escena (`cqw`, `cqh`), sin el encabezado, que
    son 4rem: así entra entero en cualquier pantalla. Fijo sólo si hay movimiento,
    JavaScript y un alto que alcance (en `em`, por la letra agrandada del
@@ -9916,7 +9916,7 @@ button.pase-mosaico-tarjeta {
     --paso: min(var(--lado) * 2.5, (100cqw - var(--lado) - 3rem) / 4);
     --letra: min(8cqw, var(--alto) * 0.085);
   }
-  :is(.pase-mosaico-tarjeta:not(.pase-mosaico-ausente), .pase-cuadras-cara) {
+  :is(.pase-mosaico-tarjeta:not(.pase-mosaico-ausente), .pase-manzanas-cara) {
     --x: var(--x-ancha) !important;
     --y: var(--y-ancha) !important;
   }
@@ -9953,14 +9953,14 @@ button.pase-mosaico-tarjeta {
   .pase-mosaico-de-afuera {
     display: none;
   }
-  :is(.pase-mosaico-tarjeta:not(.pase-mosaico-ausente), .pase-cuadras-cara) {
+  :is(.pase-mosaico-tarjeta:not(.pase-mosaico-ausente), .pase-manzanas-cara) {
     --y: calc(var(--y-ancha) * 1.56) !important;
   }
   .pase-mosaico-ausente {
     --y: 0.351;
   }
 }
-/* El alto mínimo es el que necesita `Cuadras`; de costado alcanza con menos. Son sus dos cortes: si cambian, van juntos. */
+/* El alto mínimo es el que necesita `Manzanas`; de costado alcanza con menos. Son sus dos cortes: si cambian, van juntos. */
 @media (prefers-reduced-motion: no-preference) and (scripting: enabled) and ((min-height: 32em) or ((min-height: 20em) and (min-aspect-ratio: 1/1) and (min-width: 38em))) {
   .pase-mosaico {
     --recorrido: 2.8;
@@ -10024,12 +10024,12 @@ button.pase-mosaico-tarjeta {
       opacity 0.3s calc(var(--i) * 0.07s),
       translate 0.5s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i) * 0.07s);
   }
-  :is([data-paso="mensaje"], [data-paso="pasa"], [data-paso="cuadras"]) [data-palabra] {
+  :is([data-paso="mensaje"], [data-paso="pasa"], [data-paso="manzanas"]) [data-palabra] {
     opacity: 0;
     translate: 0 0.7em;
   }
-  /* La tarjeta de Martín crece hasta ser la pantalla: encima el mensaje, que se apaga, y debajo `Cuadras`, recortada igual. Las
-     tres caras que vuelan ya son las de `Cuadras`. */
+  /* La tarjeta de Martín crece hasta ser la pantalla: encima el mensaje, que se apaga, y debajo `Manzanas`, recortada igual. Las
+     tres caras que vuelan ya son las de `Manzanas`. */
   [data-paso="pasa"] {
     --punta: 6;
   }
@@ -10040,20 +10040,23 @@ button.pase-mosaico-tarjeta {
     opacity: 0;
     pointer-events: none;
   }
-  .pase-mosaico-escena .pase-cuadras {
+  .pase-mosaico-escena .pase-manzanas {
     position: absolute;
     z-index: 3;
     inset: 0;
     height: auto;
     pointer-events: none;
   }
-  .pase-mosaico-escena[data-paso="cuadras"] .pase-cuadras {
+  .pase-mosaico-escena[data-paso="manzanas"] .pase-manzanas {
     pointer-events: auto;
   }
-  :is([data-paso="mensaje"], [data-paso="pregunta"]) .pase-cuadras {
+  .pase-mosaico-escena:not([data-paso="manzanas"]) .pase-manzanas-panel {
+    pointer-events: none;
+  }
+  :is([data-paso="mensaje"], [data-paso="pregunta"]) .pase-manzanas {
     opacity: 0;
   }
-  .pase-cuadras-hoja {
+  .pase-manzanas-hoja {
     --baja: (2rem + var(--alto) * var(--martin, 0.225));
     clip-path: inset(
       calc(var(--mensaje) * (var(--baja) + (100cqh - var(--lado)) / 2)) calc(var(--mensaje) * (100cqw - var(--lado)) / 2)
@@ -10113,31 +10116,31 @@ button.pase-mosaico-tarjeta {
   }
 }
 
-/* Cómo funciona Oído (`Cuadras`, 2026-12-23): un número enorme, tres pasos y una calle de cinco cuadras. Blanco para quien
-   necesita personal, negro para quien quiere trabajar; el tomate, sólo en el pin, el camino, el subrayado y el sello.
-   Todo se acomoda acá, contra su caja (`cqw`, `cqh`) y sin medir nada en JavaScript, que sólo pone `--t`, la fracción del
-   camino ya caminada, y `--k0` a `--k2`, cuánto voló cada cara desde el mosaico (1, ya está en la calle).
-   `--eje` es la altura de la calle; `--xa` y `--xb`, sus puntas; `--u`, una cuadra. */
-.pase-cuadras {
+/* Cómo funciona Oído (`Manzanas`, 2026-12-23): un plano de manzanas grises, con la gente, los turnos y tu bar adentro de las
+   suyas, y un panel que cuenta los tres pasos. Blanco para quien necesita personal, negro para quien quiere trabajar; el
+   tomate, sólo en el pin, el camino, el subrayado, el sello y «Vos».
+   Todo se acomoda acá, contra su caja (`cqw`, `cqh`) y sin medir nada en JavaScript. La unidad es la cuadra, `--s`; el
+   plano está girado 0,24 radianes y su centro, `--bx` y `--by`, es la manzana de tu bar. Cada cosa dice en qué punto del
+   plano va (`--cx`, `--cy`). JavaScript sólo mueve a quien camina: `--wx` y `--wy`, `--t` (la parte ya hecha) y `--m` (1, en
+   la calle; 0, en una manzana). `--k0` a `--k2`: cuánto voló cada cara desde el mosaico. */
+.pase-manzanas {
   --t: 0;
-  --sube: 0;
-  --arrima: 0;
+  --m: 0;
+  --wx: 0;
+  --wy: 0;
   --fondo: #fff;
   --texto: #141212;
-  --suave: #6b6467;
-  --linea: #dedadc;
-  --borde: 1rem;
-  --palabra: min(11.2cqw, 3.7rem);
-  --arriba: calc(4rem + 5.25rem);
-  --abajo: calc(100cqh - 5.375rem - 1.24 * var(--palabra));
-  --cara: min(clamp(2.75rem, (var(--abajo) - var(--arriba)) * 0.155, var(--cara-tope, 4.75rem)), 20cqw);
-  --rotulo: 2.5rem;
-  --bajo-el-numero: calc(1rem + min(9.6cqw, 3.4rem));
-  --num: min(66cqw, (var(--abajo) - var(--arriba) - 2 * (1.3125rem + var(--cara) + var(--rotulo)) - var(--bajo-el-numero) - 0.625rem) / 0.76, 26rem);
-  --eje: calc((var(--arriba) + var(--num) * 0.76 + var(--bajo-el-numero) + var(--abajo)) / 2 + var(--corrida, 0rem));
-  --xa: calc(var(--borde) + max(var(--cara) / 2, 3.375rem));
-  --xb: calc(100cqw - var(--borde) - 1.875rem);
-  --u: ((var(--xb) - var(--xa)) / 5);
+  --suave: #645d60;
+  --gris: #a8a2a4;
+  --manzana: #eae7e8;
+  --hecho: #b5afb2;
+  /* Lo que va de lado a lado se mide contra el ancho: entra también con la letra del navegador agrandada. */
+  --margen: min(0.75rem, 3cqw);
+  --palabra: min(10.4cqw, 3.4rem);
+  --panel: calc(9.125rem + 1.24 * var(--palabra));
+  --s: min((100cqw - 1.25rem) / 3.7, (100cqh - 4.75rem - var(--panel)) / 4.25);
+  --bx: calc(50cqw + 0.842 * var(--s));
+  --by: calc(4rem + (100cqh - 4.75rem - var(--panel) - 4.17 * var(--s)) / 2 + 3.35 * var(--s));
   position: relative;
   height: max(100svh, 36rem);
   /* Lo mismo que las secciones con ancla: cuando no queda fija, tocar una cara baja hasta acá. */
@@ -10145,105 +10148,147 @@ button.pase-mosaico-tarjeta {
   container-type: size;
   overflow: clip;
   color: var(--texto);
-  transition: color 0.45s;
 }
-.pase-cuadras[data-lado="trabajo"] {
+.pase-manzanas[data-lado="trabajo"] {
   --fondo: var(--color-pase-fondo);
   --texto: #fff;
-  --suave: #a8a2a4;
-  --linea: #3a3638;
-  --xa: calc(var(--borde) + 1rem);
-  --xb: calc(100cqw - var(--borde) - 3.375rem);
+  --suave: #b3adaf;
+  --gris: #6b6467;
+  --manzana: #211e20;
+  --hecho: #5c5659;
 }
-.pase-cuadras-hoja {
+.pase-manzanas-hoja {
   position: absolute;
   inset: 0;
   background: var(--fondo);
   transition: background-color 0.45s;
 }
-.pase-cuadras-todo {
+.pase-manzanas-todo {
   position: absolute;
   inset: 0;
   opacity: var(--ve, 1);
+  pointer-events: none;
 }
-/* El margen: están pegados al encabezado, y sin él cada foco con el teclado corría la página unos píxeles. */
-.pase-cuadras button {
-  scroll-margin-top: -1rem;
+/* El margen: sin él, cada foco con el teclado corría la página unos píxeles. */
+.pase-manzanas button {
+  scroll-margin-block: -4rem;
   -webkit-tap-highlight-color: transparent;
 }
-/* Los dos lados, con la forma de los botones de la landing y sin tomate, para no competir con ellos. */
-.pase-cuadras-selector {
+/* El plano. Las manzanas crecen mientras se abre: el borde, del color de las calles, se afina con el scroll. */
+.pase-manzanas-plano {
   position: absolute;
-  top: 4.75rem;
-  right: var(--borde);
-  left: var(--borde);
+  top: var(--by);
+  left: var(--bx);
+  width: calc(34 * var(--s));
+  height: calc(34 * var(--s));
+  max-width: none;
+  overflow: visible;
+  translate: -50% -50%;
+  rotate: -0.24rad;
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+.pase-manzanas-plano g {
+  fill: var(--manzana);
+  stroke: var(--fondo);
+  stroke-width: calc(0.8px * (1 - var(--ve, 1)));
+  transition: fill 0.45s;
+}
+.pase-manzanas-hecho {
+  stroke: var(--hecho);
+  stroke-width: 0.045;
+}
+.pase-manzanas-falta {
+  stroke: var(--color-pase-tomate);
+  stroke-width: 0.075;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: calc(-1px * var(--t));
+}
+[data-llego] .pase-manzanas-falta {
+  opacity: 0;
+}
+/* El panel, al revés que el plano: negro sobre blanco y blanco sobre negro. */
+.pase-manzanas-panel {
+  position: absolute;
+  right: var(--margen);
+  bottom: 0.75rem;
+  left: var(--margen);
+  height: var(--panel);
+  max-width: 34rem;
+  margin-inline: auto;
+  padding: 0.75rem var(--margen);
+  border-radius: 16px;
+  background: var(--texto);
+  color: var(--fondo);
+  pointer-events: auto;
+  transition: background-color 0.45s, color 0.45s;
+}
+/* Los dos lados, con la forma de los botones de la landing y sin tomate, para no competir con ellos. */
+.pase-manzanas-selector {
+  position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  max-width: 24rem;
-  margin-inline: auto;
   padding: 0.25rem;
   border-radius: 12px;
-  background: color-mix(in srgb, var(--texto) 11%, var(--fondo));
+  background: color-mix(in srgb, var(--fondo) 14%, var(--texto));
   transition: background-color 0.45s;
 }
-.pase-cuadras-selector i {
+.pase-manzanas-selector i {
   position: absolute;
   inset: 0.25rem auto 0.25rem 0.25rem;
   width: calc(50% - 0.25rem);
   border-radius: 9px;
-  background: var(--texto);
+  background: var(--fondo);
   transition: translate 0.35s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.45s;
 }
-[data-lado="trabajo"] .pase-cuadras-selector i {
+[data-lado="trabajo"] .pase-manzanas-selector i {
   translate: 100% 0;
 }
-.pase-cuadras-selector button {
+.pase-manzanas-selector button {
   position: relative;
-  min-height: 2.875rem;
+  min-height: 2.75rem;
   border-radius: 9px;
-  font-size: min(1rem, 4.4cqw);
+  font-size: min(1rem, 4.2cqw);
   font-weight: 600;
   line-height: 1.15;
   transition: color 0.3s;
 }
-.pase-cuadras-selector button[aria-pressed="true"] {
-  color: var(--fondo);
+.pase-manzanas-selector button[aria-pressed="true"] {
+  color: var(--texto);
 }
-.pase-cuadras-pasos {
+.pase-manzanas-pasos {
   position: absolute;
-  right: var(--borde);
-  bottom: 4.75rem;
-  left: var(--borde);
-  max-width: 32rem;
-  margin-inline: auto;
+  inset: 4.5rem calc(var(--margen) * 1.15) 0.75rem;
 }
-.pase-cuadras-pasos:not([data-ver]) {
+.pase-manzanas-pasos:not([data-ver]) {
   visibility: hidden;
 }
-.pase-cuadras-pasos h3 {
+.pase-manzanas-pasos h3 {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
 }
-.pase-cuadras-pasos ol {
+.pase-manzanas-pasos ol {
   display: flex;
   justify-content: space-between;
   gap: 0.5rem;
 }
-.pase-cuadras-pasos button {
+.pase-manzanas-pasos button {
   position: relative;
   padding: 0.1em 0 0.14em;
   font-size: var(--palabra);
   line-height: 1;
-  color: var(--suave);
+  color: var(--gris);
   transition: color 0.3s;
 }
-.pase-cuadras-pasos [data-este] button {
-  color: var(--texto);
+.pase-manzanas-pasos [data-este] button {
+  color: var(--fondo);
 }
-.pase-cuadras-pasos svg {
+.pase-manzanas-pasos button svg {
   position: absolute;
   bottom: 0;
   left: 0;
@@ -10256,568 +10301,412 @@ button.pase-mosaico-tarjeta {
   stroke-linecap: round;
   clip-path: inset(-60% 104% -60% -4%);
 }
-.pase-cuadras-pasos path {
+.pase-manzanas-pasos path {
   vector-effect: non-scaling-stroke;
 }
-.pase-cuadras-pasos [data-este] svg {
+.pase-manzanas-pasos [data-este] button svg {
   clip-path: inset(-60% -4% -60% -4%);
   transition: clip-path 0.45s 0.1s;
 }
-.pase-cuadras-pasos p {
+.pase-manzanas-pasos p {
   position: absolute;
-  top: calc(100% + 0.375rem);
+  top: calc(1.24 * var(--palabra) + 0.375rem);
   right: 0;
   left: 0;
-  font-size: min(1.0625rem, 5cqw);
-  line-height: 1.35;
+  font-size: min(1rem, 4.6cqw);
+  line-height: 1.3;
   opacity: 0;
   transition: opacity 0.3s;
 }
-.pase-cuadras-pasos [data-este] p {
+.pase-manzanas-pasos li:last-child p {
+  right: min(6.5rem, 26cqw);
+}
+.pase-manzanas-pasos [data-este] p {
   opacity: 1;
 }
-.pase-cuadras-numero {
-  /* Es tan grande que su caja llega a los botones de arriba: que no les saque el toque. */
-  pointer-events: none;
+.pase-manzanas-numero {
   position: absolute;
-  top: var(--arriba);
-  left: var(--borde);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.75rem;
-  font-size: var(--num);
+  right: 0;
+  bottom: 0;
+  display: grid;
+  justify-items: center;
+  width: min(5.5rem, 23cqw);
 }
-.pase-cuadras-numero b {
-  flex: none;
+.pase-manzanas-numero b {
+  font-size: min(2.875rem, 12cqw);
   font-weight: 900;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.06em;
-  line-height: 0.74;
-  animation: pase-cuadras-salta 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+  line-height: 0.8;
+  animation: pase-manzanas-salta 0.32s cubic-bezier(0.16, 1, 0.3, 1);
 }
-.pase-cuadras-numero span {
-  font-size: min(9.6cqw, 3.4rem);
-  line-height: 1;
-  white-space: nowrap;
+.pase-manzanas-numero span {
+  font-size: min(1.375rem, 5.8cqw);
+  line-height: 1.05;
 }
-.pase-cuadras-sello {
-  margin: 0.2em 0 0 0.1em;
-  padding: 0.36em 0.62em;
-  background: var(--color-pase-boton);
-  color: #fff;
-  font-size: min(max(0.29em, 1.75rem), 17cqw);
-  font-weight: 900;
-  letter-spacing: -0.03em;
-  line-height: 1;
-  white-space: nowrap;
-  rotate: -6deg;
-  animation: pase-cuadras-sello 0.34s cubic-bezier(0.3, 1.5, 0.6, 1);
-}
-.pase-cuadras-calle {
-  position: absolute;
-  top: var(--eje);
-  left: var(--xa);
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 7px;
-  width: calc(var(--xb) - var(--xa));
-  translate: 0 -50%;
-}
-.pase-cuadras-calle i {
-  height: 12px;
-  border-radius: 3px;
-  background: var(--linea);
-  transition: background-color 0.45s;
-}
-/* Lo ya caminado: la misma calle, en tomate, recortada desde donde salió hasta donde va. `--n`, las cuadras que camina. */
-.pase-cuadras-hecha {
-  --desde: calc((5 - var(--n)) * 20%);
-  clip-path: inset(0 calc((1 - var(--t)) * var(--n) * 20%) 0 var(--desde));
-}
-[data-lado="trabajo"] .pase-cuadras-hecha {
-  --desde: 0%;
-  clip-path: inset(0 calc(100% - var(--t) * var(--n) * 20%) 0 0);
-}
-.pase-cuadras-hecha i {
-  background: var(--color-pase-tomate);
-}
-.pase-cuadras-cosas {
+.pase-manzanas-cosas {
   transition: opacity 0.3s;
 }
-.pase-cuadras-cosas[inert] {
+.pase-manzanas-cosas[inert] {
   opacity: 0;
 }
-/* Las caras: en la calle, a sus cuadras del bar. Mientras vuelan, entre su lugar del mosaico y ése, en una curva suave. */
-.pase-cuadras-cara {
-  --q: var(--c);
-  --s: 0;
-  --ancho: (var(--lado) * (1 - var(--k)) + var(--cara) * var(--k));
-  --aqui: (var(--xb) - var(--q) * var(--u));
-  --altura: (var(--eje) - var(--cara) / 2 - 0.875rem);
+/* Lo que ocupa una manzana: mide lo mismo y cae justo encima de la del plano. Lo de adentro va derecho. */
+:is(.pase-manzanas-una, .pase-manzanas-pin) {
+  --gx: var(--cx);
+  --gy: var(--cy);
+}
+.pase-manzanas-una {
+  --ancho: (var(--s) * 0.85 * (1 - 0.42 * var(--chica, 0)));
+  --px: (var(--bx) + var(--s) * (var(--gx) * 0.9713 + var(--gy) * 0.2377));
+  --py: (var(--by) + var(--s) * (var(--gy) * 0.9713 - var(--gx) * 0.2377));
+  --ochava: 10%;
+  --giro: 0.24rad;
+  --corte: polygon(
+    var(--ochava) 0,
+    calc(100% - var(--ochava)) 0,
+    100% var(--ochava),
+    100% calc(100% - var(--ochava)),
+    calc(100% - var(--ochava)) 100%,
+    var(--ochava) 100%,
+    0 calc(100% - var(--ochava)),
+    0 var(--ochava)
+  );
   position: absolute;
   top: 0;
   left: 0;
   width: calc(var(--ancho));
   height: calc(var(--ancho));
-  translate: calc((50cqw + var(--x) * var(--paso)) * (1 - var(--k)) + var(--aqui) * var(--k) - var(--ancho) / 2)
-    calc((50cqh + 2rem + var(--y) * var(--alto)) * (1 - var(--k)) + var(--altura) * var(--k) - var(--ancho) / 2 - 12cqh * var(--k) * (1 - var(--k)));
-  scale: calc(1 - 0.28 * var(--k));
-  transition: translate 0.4s cubic-bezier(0.2, 0.7, 0.2, 1), scale 0.35s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.25s, visibility 0.25s;
+  translate: calc(var(--px) - 50%) calc(var(--py) - 50%);
 }
-.pase-cuadras-cara.pase-cuadras-abajo {
-  --altura: (var(--eje) + (var(--cara) / 2 + 0.875rem) * (1 - 2 * var(--s)));
+.pase-manzanas-forma {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  clip-path: var(--corte);
+  rotate: calc(-1 * var(--giro));
 }
-.pase-cuadras-cara[aria-pressed="true"] {
-  --q: var(--c) * (1 - var(--t));
-  --s: var(--sube);
-  --aqui: (var(--xb) - var(--q) * var(--u) - var(--cara) * var(--al-costado, 0.62) * var(--arrima));
+.pase-manzanas-forma > * {
+  rotate: var(--giro);
 }
-.pase-cuadras:not([data-paso-cuadras="0"]) .pase-cuadras-cara {
-  scale: 1;
+/* Elegida: el borde en tomate. */
+.pase-manzanas-una::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  background: var(--color-pase-tomate);
+  clip-path: var(--corte);
+  rotate: calc(-1 * var(--giro));
+  opacity: 0;
+  transition: opacity 0.2s;
 }
-/* Mientras camina, la posición la da el camino; mientras vuela, el scroll. */
-[data-paso-cuadras="2"] .pase-cuadras-cara {
-  transition: opacity 0.25s, visibility 0.25s;
+.pase-manzanas-una[aria-pressed="true"]:not([data-llego] .pase-manzanas-turno)::before {
+  opacity: 1;
 }
-[data-paso="pasa"] .pase-cuadras-cara {
-  transition: none;
+@media (hover: hover) {
+  [data-paso="manzanas"] button.pase-manzanas-una:hover {
+    scale: 1.05;
+  }
 }
-.pase-cuadras-cara img {
+/* El pedido, escrito adentro de la manzana. */
+.pase-manzanas-pedido {
+  display: grid;
+  justify-items: center;
+  gap: 0.12em;
+  font-size: max(min(0.6875rem, var(--s) * 0.14), var(--s) * 0.118);
+  line-height: 1.12;
+  text-align: center;
+  white-space: nowrap;
+}
+.pase-manzanas-pedido b {
+  font-size: max(1em, var(--s) * 0.142);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.pase-manzanas-pedido i {
+  font-style: normal;
+}
+.pase-manzanas-tu-bar {
+  color: var(--fondo);
+  opacity: var(--ve, 1);
+}
+.pase-manzanas-tu-bar .pase-manzanas-forma {
+  background: var(--texto);
+}
+/* Las caras. Mientras vuelan, entre su lugar del mosaico y su manzana, en una curva suave: de tarjeta a manzana. */
+.pase-manzanas-cara {
+  --ancho: (var(--lado) * (1 - var(--k)) + var(--s) * 0.85 * (1 - 0.42 * var(--chica, 0)) * var(--k));
+  --ochava: calc(10% * var(--k));
+  --giro: calc(0.24rad * var(--k));
+  translate: calc((50cqw + var(--x) * var(--paso)) * (1 - var(--k)) + var(--px) * var(--k) - 50%)
+    calc((50cqh + 2rem + var(--y) * var(--alto)) * (1 - var(--k)) + var(--py) * var(--k) - 50% - 12cqh * var(--k) * (1 - var(--k)));
+  transition: opacity 0.25s, visibility 0.25s, scale 0.25s;
+}
+.pase-manzanas-cara .pase-manzanas-forma {
+  border-radius: calc(22% * (1 - var(--k)));
+  overflow: hidden;
+}
+.pase-manzanas-cara img {
   width: 100%;
   height: 100%;
   max-width: none;
   object-fit: cover;
-  border-radius: 22%;
+  scale: calc(1 + 0.21 * var(--k));
   user-select: none;
 }
-.pase-cuadras-cara[aria-pressed="true"] img {
-  outline: 3px solid var(--color-pase-tomate);
-  outline-offset: 2px;
+/* Quien camina: sale de su manzana, va chica por la calle y ocupa la otra. */
+[data-paso-manzanas="2"] .pase-manzanas-cara[aria-pressed="true"],
+.pase-manzanas .pase-manzanas-vos {
+  --gx: var(--wx);
+  --gy: var(--wy);
+  --chica: var(--m);
+  z-index: 2;
 }
-[data-elige] :is(.pase-cuadras-cara, .pase-cuadras-turno)[aria-pressed="false"] {
+[data-elige] :is(.pase-manzanas-cara, .pase-manzanas-turno)[aria-pressed="false"] {
   opacity: 0.3;
 }
-[data-paso-cuadras="2"] :is(.pase-cuadras-cara, .pase-cuadras-turno)[aria-pressed="false"] {
+[data-paso-manzanas="2"] :is(.pase-manzanas-cara, .pase-manzanas-turno)[aria-pressed="false"] {
   visibility: hidden;
   opacity: 0;
 }
-.pase-cuadras-rotulo {
+.pase-manzanas-rotulo {
   position: absolute;
-  bottom: calc(100% + 0.4375rem);
+  top: calc(110% + 0.25rem);
   left: 50%;
+  padding: 0.1875rem 0.5rem 0.25rem;
+  border-radius: 8px;
+  background: var(--fondo);
   color: var(--suave);
-  font-size: min(0.8125rem, 3.3cqw);
+  font-size: max(min(0.8125rem, 3.4cqw, var(--s) * 0.155), var(--s) * 0.08);
   line-height: 1.2;
   text-align: center;
   white-space: nowrap;
   opacity: 0;
-  translate: -50% 0;
-  transition: opacity 0.25s;
+  translate: -50% 0.4rem;
+  transition: opacity 0.25s, translate 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
-.pase-cuadras-rotulo b {
+.pase-manzanas-rotulo b {
   display: block;
   color: var(--texto);
-  font-size: min(1rem, 4.2cqw);
+  font-size: 1.22em;
   font-weight: 600;
 }
-.pase-cuadras:not([data-paso-cuadras="0"]) .pase-cuadras-rotulo {
+/* Se postulan de a uno. */
+.pase-manzanas:not([data-paso-manzanas="0"]) .pase-manzanas-rotulo {
   opacity: 1;
-}
-/* La de abajo de la calle sube al salir a caminar, y su nombre con ella. */
-.pase-cuadras:not([data-paso-cuadras="2"]) .pase-cuadras-abajo .pase-cuadras-rotulo {
-  top: calc(100% + var(--cae, 0.4375rem));
-  bottom: auto;
-}
-.pase-cuadras-pin {
-  --aqui: (var(--xa) + var(--c) * var(--u));
-  position: absolute;
-  top: 0;
-  left: 0;
-  font-weight: 600;
-  translate: calc(var(--aqui)) calc(var(--eje) - 7px);
-}
-.pase-cuadras-tu-bar {
-  --aqui: var(--xb);
-  opacity: var(--ve, 1);
-}
-.pase-cuadras-pin svg {
-  position: absolute;
-  bottom: -2px;
-  left: -0.875rem;
-  width: 1.75rem;
-  transition: color 0.2s;
-}
-.pase-cuadras-tu-bar svg {
-  left: -1.1875rem;
-  width: 2.375rem;
-}
-:is(.pase-cuadras-tu-bar, [data-llego] [data-va]) svg {
-  color: var(--color-pase-tomate);
-}
-.pase-cuadras-pin span {
-  position: absolute;
-  top: 1.0625rem;
-  font-size: min(1rem, 4.4cqw);
-  line-height: 1.2;
-  white-space: nowrap;
   translate: -50% 0;
 }
-/* El nombre del bar aparece cuando vas para ahí; el que está casi en el borde, corrido para que entre. */
-.pase-cuadras-del-trabajo .pase-cuadras-pin {
-  transition: opacity 0.25s;
+/* Por la calle va arriba de quien camina, y se va en la última cuadra: abajo están el nombre del bar y el panel. */
+.pase-manzanas[data-paso-manzanas="2"] .pase-manzanas-rotulo {
+  top: auto;
+  bottom: calc(110% + 0.25rem);
+  opacity: min(var(--m), (var(--c) * (1 - var(--t)) - 1) * 5);
+  transition: none;
 }
-.pase-cuadras-del-trabajo .pase-cuadras-pin span {
-  opacity: 0;
-  translate: calc(-50% - max(0px, var(--aqui) + 5.75rem - 100cqw)) 0;
-  transition: opacity 0.2s;
+.pase-manzanas[data-paso-manzanas="1"]:not([data-elige]) .pase-manzanas-rotulo {
+  transition-delay: calc(var(--i) * 0.22s);
 }
-[data-paso-cuadras="2"] .pase-cuadras-pin[data-va] span {
-  opacity: 1;
-}
-[data-paso-cuadras="2"] .pase-cuadras-del-trabajo .pase-cuadras-pin:not([data-va]) {
-  opacity: 0.25;
-}
-.pase-cuadras-turno {
-  --aqui: (var(--xa) + var(--c) * var(--u));
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 6.75rem;
+.pase-manzanas-turno {
   color: #141212;
-  font-size: 0.75rem;
-  font-weight: 500;
-  line-height: 1.35;
-  text-align: left;
-  white-space: nowrap;
-  translate: calc(var(--aqui) - 50%) calc(var(--eje) - 2.75rem - 100%);
-  transition: opacity 0.25s, visibility 0.25s;
+  transition: opacity 0.25s, visibility 0.25s, scale 0.25s;
 }
-.pase-cuadras-turno.pase-cuadras-abajo {
-  translate: calc(var(--aqui) - 50%) calc(var(--eje) + 1rem);
-}
-.pase-cuadras-del-medio {
-  --aqui: min(var(--xa) + 3 * var(--u), var(--xa) + 5 * var(--u) - 7rem);
-}
-/* Ya caminando, en el celular quedan la calle, vos y el bar. */
-[data-paso-cuadras="2"] .pase-cuadras-turno {
-  visibility: hidden;
-  opacity: 0;
-}
-.pase-cuadras-turno > span {
-  --d: 8px;
-  display: block;
-  padding: 0.4375rem 0.4375rem 0.8125rem;
+.pase-manzanas-turno .pase-manzanas-forma {
   background: var(--color-pase-papel);
 }
-.pase-cuadras-turno i {
-  display: block;
-  font-style: normal;
+.pase-manzanas-vos {
+  color: #fff;
 }
-.pase-cuadras-turno b {
-  display: block;
-  font-family: var(--font-pase-texto), system-ui, sans-serif;
-  font-size: 1.0625rem;
-  font-weight: 900;
-  letter-spacing: -0.035em;
-  line-height: 1.1;
+.pase-manzanas-vos .pase-manzanas-forma {
+  background: var(--color-pase-boton);
+  font-size: calc(var(--ancho) * 0.46);
+  line-height: 1;
 }
-.pase-cuadras-vos {
+.pase-manzanas-pin {
   position: absolute;
   top: 0;
   left: 0;
   font-weight: 600;
-  translate: calc(var(--xa) + var(--n) * var(--t) * var(--u)) var(--eje);
+  translate: calc(var(--bx) + var(--s) * (var(--gx) * 0.9713 + var(--gy) * 0.2377)) calc(var(--by) + var(--s) * (var(--gy) * 0.9713 - var(--gx) * 0.2377));
 }
-.pase-cuadras-vos i {
-  position: absolute;
-  top: -13px;
-  left: -13px;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: var(--color-pase-tomate);
-  box-shadow: 0 0 0 4px var(--texto);
+.pase-manzanas-del-local .pase-manzanas-pin {
+  opacity: var(--ve, 1);
 }
-.pase-cuadras-vos span {
+.pase-manzanas-pin svg {
   position: absolute;
-  top: 1.375rem;
+  bottom: -2px;
+  left: calc(var(--pin) / -2);
+  width: var(--pin);
+  color: var(--color-pase-tomate);
+  --pin: clamp(min(1.75rem, var(--s) * 0.3), var(--s) * 0.24, 2.75rem);
+}
+.pase-manzanas-pin > span {
+  position: absolute;
+  top: 0.375rem;
+  padding: 0.125rem 0.5rem 0.1875rem;
+  border-radius: 8px;
+  background: var(--fondo);
+  font-size: max(min(1rem, 4.2cqw, var(--s) * 0.18), var(--s) * 0.095);
   line-height: 1.2;
+  white-space: nowrap;
   translate: -50% 0;
-  /* Se va antes de llegar: ahí ya está el nombre del bar. */
-  opacity: calc((0.5 - var(--t)) * 10);
 }
-[data-llego] .pase-cuadras-vos {
-  opacity: 0;
+.pase-manzanas-sello {
+  position: absolute;
+  z-index: 1;
+  top: -4%;
+  left: 50%;
+  padding: 0.34em 0.58em;
+  background: var(--color-pase-boton);
+  color: #fff;
+  font-size: max(min(1.125rem, var(--s) * 0.22), var(--s) * 0.2);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  white-space: nowrap;
+  translate: -50% -50%;
+  rotate: -6deg;
+  animation: pase-manzanas-sello 0.34s cubic-bezier(0.3, 1.5, 0.6, 1) 0.36s backwards;
 }
-/* Una pantalla vertical y baja: la frase va al lado del número y de cada persona queda el nombre. */
-@media (max-height: 40em) {
-  .pase-cuadras {
-    --arriba: calc(4rem + 4.625rem);
-    --rotulo: 1.25rem;
-    --bajo-el-numero: 0.875rem;
-  }
-  /* Los turnos piden más lugar arriba de la calle que abajo. */
-  .pase-cuadras[data-lado="trabajo"] {
-    --corrida: 0.75rem;
-  }
-  .pase-cuadras-numero {
-    flex-direction: row;
-    align-items: flex-end;
-    gap: 0.08em;
-  }
-  .pase-cuadras-numero span {
-    max-width: 5em;
-    font-size: min(max(0.25em, 1.7rem), 9cqw);
-    line-height: 0.95;
-    text-wrap: balance;
-    white-space: normal;
-  }
-  .pase-cuadras-sello {
-    font-size: min(max(0.4em, 1.75rem), 14cqw);
-  }
-  .pase-cuadras-rotulo {
-    font-size: 0;
-  }
-  .pase-cuadras-turno i {
+/* Una pantalla baja, o la letra del navegador agrandada: en las manzanas queda sólo la hora y, de quien camina, el nombre. */
+@container ((max-height: 41em) and (max-aspect-ratio: 1/1)) or (max-height: 31em) {
+  .pase-manzanas-pedido i,
+  [data-paso-manzanas="2"] .pase-manzanas-rotulo span {
     display: none;
   }
 }
-/* Un celular angosto, o la letra del navegador agrandada. */
-@media (max-width: 21em) {
-  .pase-cuadras:not([data-lado="trabajo"]) {
-    --xa: calc(var(--borde) + var(--cara) / 2);
-  }
-  .pase-cuadras {
-    --rotulo: 1.25rem;
-  }
-  .pase-cuadras-rotulo {
-    font-size: 0;
-  }
-  .pase-cuadras-turno {
-    width: min(5.75rem, 28cqw);
-    font-size: min(0.75rem, 3.6cqw);
-  }
-  .pase-cuadras-turno b {
-    font-size: min(1.0625rem, 4.9cqw);
-  }
-  .pase-cuadras-turno i {
-    display: none;
-  }
-  .pase-cuadras-del-medio {
-    --aqui: min(var(--xa) + 3 * var(--u), var(--xa) + 5 * var(--u) - min(6rem, 29cqw));
-  }
-  .pase-cuadras-numero {
-    font-size: min(var(--num), 38cqw);
-  }
-  [data-paso-cuadras="2"] .pase-cuadras-vos span {
-    opacity: 0;
-  }
-}
-@media (min-width: 37.5em) {
-  .pase-cuadras {
-    --cara-tope: 6.875rem;
-  }
-}
-/* Pantalla horizontal: los dos lados y los pasos arriba, el número en el medio y la calle abajo, con todos de un mismo lado. */
+/* Pantalla horizontal: el panel a la izquierda, con los pasos uno debajo del otro, y el plano en lo que queda. */
 @media (min-aspect-ratio: 1/1) and (min-width: 38em) {
-  .pase-cuadras {
-    --h: (100cqh - 4rem);
-    --respiro: clamp(0.5rem, var(--h) * 0.045, 2.75rem);
-    --borde: 5cqw;
-    --al-costado: 0.8;
-    --palabra: min(max(2.2rem, 4cqw), 5cqw, 3.9rem);
-    --arriba: calc(4rem + var(--respiro) + 3.375rem + max(1rem, var(--h) * 0.04));
-    --cara: clamp(2.75rem, var(--h) * 0.15, 7.875rem);
-    --eje: calc(100cqh - 4.75rem);
-    --num: min(36cqw, (var(--eje) - var(--cara) - 2.75rem - var(--arriba)) / 0.76);
+  .pase-manzanas {
+    --panel: clamp(17.5rem, 30cqw, max(24.5rem, 23cqw));
+    --desde: calc(4cqw + var(--panel));
+    --aire: clamp(0.75rem, (100cqh - 4rem) * 0.03, 1.5rem);
+    --palabra: clamp(2rem, min((100cqh - 4rem) * 0.098, var(--panel) * 0.175), 5rem);
+    --s: min((100cqw - var(--desde) - 2.5rem) / 3.7, (100cqh - 4rem) / 4.25);
+    --bx: calc((100cqw + var(--desde)) / 2 + 0.842 * var(--s));
+    --by: calc(4rem + (100cqh - 4rem - 4.17 * var(--s)) / 2 + 3.35 * var(--s));
     height: max(100svh, 24rem);
   }
-  .pase-cuadras[data-lado="trabajo"] {
-    --xb: calc(100cqw - var(--borde) - 4.1875rem);
-    --num: min(36cqw, (var(--eje) - max(var(--cara) + 2.75rem, 9.375rem) - var(--arriba)) / 0.76);
-  }
-  .pase-cuadras-selector {
-    top: calc(4rem + var(--respiro));
-    right: auto;
-    width: min(21.5rem, 46cqw);
+  .pase-manzanas-panel {
+    inset: calc(50% + 2rem) auto auto 4cqw;
+    width: var(--panel);
+    height: auto;
     margin: 0;
+    padding: var(--aire);
+    translate: 0 -50%;
   }
-  .pase-cuadras-selector button {
-    font-size: min(1rem, 2.5cqw);
+  .pase-manzanas-panel {
+    display: grid;
   }
-  .pase-cuadras-pasos {
-    top: calc(4rem + var(--respiro) - 0.25rem);
-    bottom: auto;
-    left: auto;
+  .pase-manzanas-selector button {
+    font-size: clamp(0.75rem, var(--panel) * 0.046, 1.125rem);
   }
-  .pase-cuadras-pasos ol {
-    gap: clamp(1rem, 2.6cqw, 2.75rem);
+  .pase-manzanas-pasos {
+    position: relative;
+    inset: auto;
+    grid-area: 2 / 1;
+    margin-top: calc(var(--aire) * 0.75);
   }
-  .pase-cuadras-pasos p {
-    top: calc(1.24 * var(--palabra) + 0.75rem);
-    left: auto;
-    width: min(18rem, 40cqw);
-    font-size: 1.125rem;
-    line-height: 1.4;
-    text-align: right;
+  .pase-manzanas-pasos ol {
+    display: block;
   }
-  .pase-cuadras-numero {
-    flex-direction: row;
+  .pase-manzanas-pasos li {
+    position: relative;
+  }
+  .pase-manzanas-pasos p {
+    position: static;
+    display: grid;
+    font-size: clamp(1rem, var(--panel) * 0.043, 1.25rem);
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s;
+  }
+  .pase-manzanas-pasos p > span {
+    overflow: hidden;
+  }
+  .pase-manzanas-pasos [data-este] p {
+    grid-template-rows: 1fr;
+  }
+  /* Los pasos de los dos lados ocupan el mismo lugar y manda el más alto: el panel no salta al cambiar de paso ni de lado. */
+  .pase-manzanas-pasos p > span::after {
+    content: "";
+    display: block;
+    height: 0.5rem;
+  }
+  /* A la altura de la palabra, y más alto que ella. */
+  .pase-manzanas-numero {
+    top: auto;
+    right: 0;
+    bottom: calc(100% - 1.04 * var(--palabra));
+    display: flex;
     align-items: flex-end;
-    gap: 0.08em;
+    gap: 0.375rem;
+    width: auto;
   }
-  .pase-cuadras-numero span {
-    max-width: 5em;
-    font-size: max(0.25em, 1.7rem);
-    line-height: 0.95;
-    text-wrap: balance;
-    white-space: normal;
+  .pase-manzanas-numero b {
+    font-size: calc(var(--palabra) * 1.3);
+    line-height: 0.74;
   }
-  .pase-cuadras-sello {
-    margin: 0.2em 0 0 0.16em;
-    font-size: max(0.27em, 1.75rem);
-  }
-  .pase-cuadras-cara.pase-cuadras-abajo {
-    --altura: (var(--eje) - var(--cara) / 2 - 0.875rem);
-  }
-  .pase-cuadras .pase-cuadras-cara .pase-cuadras-rotulo {
-    --cae: 1.6875rem;
-    top: calc(100% + var(--cae));
-    bottom: auto;
-    font-size: min(0.9375rem, 1.8cqw);
-  }
-  .pase-cuadras .pase-cuadras-rotulo b {
-    font-size: 1.0625rem;
-  }
-  .pase-cuadras-pin span {
-    top: 1.25rem;
-    font-size: 1rem;
-  }
-  .pase-cuadras-pin svg {
-    left: -0.9375rem;
-    width: 1.875rem;
-  }
-  .pase-cuadras-tu-bar svg {
-    left: -1.375rem;
-    width: 2.75rem;
-  }
-  .pase-cuadras-turno,
-  .pase-cuadras-turno.pase-cuadras-abajo {
-    --aqui: (var(--xa) + var(--c) * var(--u));
-    width: 8.375rem;
-    font-size: 0.8125rem;
-    translate: calc(var(--aqui) - 50%) calc(var(--eje) - 3rem - 100%);
-  }
-  .pase-cuadras-turno > span {
-    padding: 0.5625rem 0.6875rem 0.875rem;
-  }
-  .pase-cuadras-turno b {
-    font-size: 1.1875rem;
-  }
-  [data-paso-cuadras="2"] .pase-cuadras-turno[aria-pressed="true"] {
-    visibility: visible;
-    opacity: 1;
-  }
-}
-@media (min-aspect-ratio: 1/1) and (min-width: 38em) and (max-width: 56em) {
-  .pase-cuadras-turno.pase-cuadras-turno {
-    width: 5.75rem;
-    font-size: 0.75rem;
-  }
-  .pase-cuadras-turno i {
-    display: none;
-  }
-  .pase-cuadras-turno b {
-    font-size: 1rem;
-  }
-  .pase-cuadras-turno > span {
-    padding-inline: 0.4375rem;
-  }
-}
-/* El celular acostado. */
-@media (min-aspect-ratio: 1/1) and (min-width: 38em) and (max-height: 31em) {
-  .pase-cuadras {
-    --arriba: calc(4rem + var(--respiro) + 3.875rem);
-    --eje: calc(100cqh - 2.75rem);
-    --num: min(36cqw, (var(--eje) - var(--cara) - 1.75rem - var(--arriba)) / 0.76);
-    --al-costado: 1;
-  }
-  .pase-cuadras[data-lado="trabajo"] {
-    --num: min(30cqw, (var(--eje) - 7rem - var(--arriba)) / 0.76);
-  }
-  .pase-cuadras-pasos p {
-    top: calc(1.24 * var(--palabra) + 0.375rem);
-    font-size: 1rem;
-    line-height: 1.3;
-  }
-  .pase-cuadras .pase-cuadras-cara .pase-cuadras-rotulo {
-    font-size: 0;
-  }
-  .pase-cuadras .pase-cuadras-rotulo b {
-    font-size: 0.9375rem;
-  }
-  .pase-cuadras-turno i {
-    display: none;
-  }
-  .pase-cuadras-turno b {
-    font-size: 0.9375rem;
+  .pase-manzanas-numero span {
+    font-size: calc(var(--palabra) * 0.42);
+    line-height: 0.9;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pase-cuadras,
-  .pase-cuadras * {
-    animation: none !important;
-    transition: none !important;
+  .pase-manzanas :is(*, ::before) {
+    transition: none;
+    animation: none;
   }
 }
 /* Sin JavaScript no se cuenta nada solo ni hay con qué cambiar de lado: los tres pasos de cada uno, escritos. */
 @media (scripting: none) {
-  .pase-cuadras {
+  .pase-manzanas {
     height: auto;
     container-type: normal;
     padding: 4rem 1rem;
-  }
-  .pase-cuadras > :not(.pase-cuadras-hoja),
-  .pase-cuadras :is(.pase-cuadras-selector, .pase-cuadras-numero, .pase-cuadras-calle, .pase-cuadras-pasos svg) {
-    display: none;
-  }
-  .pase-cuadras :is(.pase-cuadras-hoja, .pase-cuadras-todo, .pase-cuadras-pasos, .pase-cuadras-pasos p, .pase-cuadras-pasos h3) {
-    position: static;
-    width: auto;
-    height: auto;
-    clip-path: none;
-    opacity: 1;
-    text-align: left;
-    visibility: visible;
-  }
-  .pase-cuadras {
     background: var(--fondo);
   }
-  .pase-cuadras-pasos + .pase-cuadras-pasos {
+  .pase-manzanas > :not(.pase-manzanas-hoja),
+  .pase-manzanas :is(.pase-manzanas-selector, .pase-manzanas-plano, .pase-manzanas-pasos svg) {
+    display: none;
+  }
+  .pase-manzanas :is(.pase-manzanas-hoja, .pase-manzanas-todo, .pase-manzanas-panel, .pase-manzanas-pasos, .pase-manzanas-pasos p, .pase-manzanas-pasos h3) {
+    position: static;
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: none;
+    padding: 0;
+    background: none;
+    clip-path: none;
+    color: var(--texto);
+    opacity: 1;
+    text-align: left;
+    translate: none;
+    visibility: visible;
+  }
+  .pase-manzanas-pasos + .pase-manzanas-pasos {
     margin-top: 2.5rem;
   }
-  .pase-cuadras-pasos h3 {
+  .pase-manzanas-pasos h3 {
     margin-bottom: 1rem;
     font-size: 1.25rem;
     font-weight: 600;
   }
-  .pase-cuadras-pasos ol {
+  .pase-manzanas-pasos ol {
     display: grid;
     gap: 1rem;
   }
-  .pase-cuadras-pasos button {
+  .pase-manzanas-pasos button {
     color: var(--texto);
     font-size: 2.2rem;
   }
 }
-@keyframes pase-cuadras-salta {
+@keyframes pase-manzanas-salta {
   from {
     opacity: 0.2;
     transform: translateY(0.09em);
   }
 }
-@keyframes pase-cuadras-sello {
+@keyframes pase-manzanas-sello {
   from {
     opacity: 0;
     scale: 1.7;

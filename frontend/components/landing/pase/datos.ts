@@ -65,7 +65,7 @@ export const TURNOS = [
   { puesto: "Ayudante de barra", local: "Bar La Vasca", cuando: "Sábado, de 22 a 4 h", pago: "$60.000", metros: 400, ve: "negro" },
   { puesto: "Cocinero/a", local: "Bodegón El Remanso", cuando: "Sábado, de 18 a 1 h", pago: "$85.000", metros: 300, ve: "corte" },
   { puesto: "Mozo/a", local: "Bodegón El Remanso", cuando: "Viernes, de 20 a 1 h", pago: "$62.000", metros: 300, ve: "vasos" },
-  { puesto: "Pizzero/a", local: "Cantina Don Ernesto", cuando: "Jueves, de 19 a 24 h", pago: "$72.000", metros: 500, ve: "pizza" },
+  { puesto: "Pizzero/a", local: "Cantina Don Ernesto", cuando: "Jueves, de 19 a 24 h", pago: "$72.000", metros: 200, ve: "pizza" },
 ];
 
 /** Quienes se postulan. `foto` es un archivo de `public/landing/`. */
@@ -76,19 +76,30 @@ export const PERFILES = [
 ];
 
 /**
- * Las tres personas del mosaico (`Problema`) que después caminan hasta tu bar (`Cuadras`): los datos son los de
+ * Las tres personas del mosaico (`Problema`) que después caminan hasta tu bar (`Manzanas`): los datos son los de
  * `PERFILES`. `foto`, un archivo de `public/landing/pase/`.
  */
 export const LIBRES = [
   { nombre: "Lucía", dato: "23 turnos hechos", cuadras: 4, foto: "cierre/lucia-moza" },
   { nombre: "Julián", dato: "4,8 de puntaje", cuadras: 3, foto: "cara-julian" },
-  { nombre: "Diego", dato: "12 turnos hechos", cuadras: 5, foto: "cierre/mozo" },
+  { nombre: "Diego", dato: "12 turnos hechos", cuadras: 2, foto: "cierre/mozo" },
 ];
-/** Del otro lado, los tres turnos cerca de quien trabaja. Las mismas tres distancias: es la misma calle. */
+/** Del otro lado, los tres turnos cerca de quien trabaja. Las mismas tres distancias: son las mismas manzanas. */
 export const CERCA = [
   { puesto: "Bartender", local: "Bar La Vasca", dia: "Hoy", de: 21, a: 2, pago: "$70.000", cuadras: 4 },
   { puesto: "Mozo/a", local: "Bodegón El Remanso", dia: "Vie", de: 20, a: 1, pago: "$62.000", cuadras: 3 },
-  { puesto: "Bachero/a", local: "Cantina Don Ernesto", dia: "Sáb", de: 19, a: 24, pago: "$65.000", cuadras: 5 },
+  { puesto: "Bachero/a", local: "Cantina Don Ernesto", dia: "Sáb", de: 19, a: 24, pago: "$65.000", cuadras: 2 },
+];
+
+/**
+ * El plano de `Manzanas`, en cuadras y con la manzana de tu bar en el centro: `[0, 0]`. Dónde está cada una de las tres
+ * manzanas y las calles que hay desde su esquina más cercana hasta la puerta del bar, que está en `[0.5, 0.5]`. Lo que
+ * suman las calles es la distancia de `LIBRES` y de `CERCA`, en el mismo orden.
+ */
+export const MANZANAS: { centro: readonly [number, number]; calles: (readonly [number, number])[] }[] = [
+  { centro: [-1, -3], calles: [[-0.5, -2.5], [0.5, -2.5], [0.5, 0.5]] },
+  { centro: [-2, -1], calles: [[-1.5, -0.5], [0.5, -0.5], [0.5, 0.5]] },
+  { centro: [1, -2], calles: [[0.5, -1.5], [0.5, 0.5]] },
 ];
 
 /** En cuadras, que es como se mide en Buenos Aires (una cuadra, unos 100 m). */
