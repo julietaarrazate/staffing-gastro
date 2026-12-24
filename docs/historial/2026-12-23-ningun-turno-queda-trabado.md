@@ -86,6 +86,13 @@ se repiten:
 La landing entera, con dos procesadores: 110 de 110; la más lenta usa 35 de sus 90 segundos.
 La receta para correrla así quedó en [SESION_CLOUD.md](../reference/SESION_CLOUD.md).
 
+La tercera trajo una sola falla, y era otro **error real de la app**, de antes de este PR: al
+abrirse, la hoja de «Más» se pasaba 43 px de su lugar y volvía a bajar, justo el alto de una
+opción. Un toque rápido en «Cancelar turno» caía en «Duplicar turno». Tocando donde se la vio
+más alta, con la hoja de antes 12 de 12 toques fueron a la opción de al lado; con el arreglo,
+12 de 12 a la que se tocó. Está en `ui/Sheet.tsx`, que usan todas las hojas de la app, con una
+prueba que falla sin el arreglo.
+
 ## Queda abierto
 
 - El plazo corre también de madrugada: a quien se elige a la 1 le vence a las 2.

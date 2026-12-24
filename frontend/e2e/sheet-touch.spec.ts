@@ -104,3 +104,67 @@ test("toque real en 'Cancelar turno' (contenido del Sheet) abre la confirmación
   await sheet.getByRole("button", { name: "Cancelar turno" }).tap();
   await expect(page.getByRole("dialog", { name: "¿Cancelar este turno?" })).toBeVisible();
 });
+
+/** Anota, cuadro por cuadro, a qué altura está la hoja mientras se abre. */
+async function seguirLaHoja(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { alturas: number[] };
+    w.alturas = [];
+    const mirar = () => {
+      const hoja = document.querySelector('[role="dialog"][aria-label="Más acciones"]');
+      if (hoja) w.alturas.push(hoja.getBoundingClientRect().top);
+      requestAnimationFrame(mirar);
+    };
+    requestAnimationFrame(mirar);
+  });
+}
+
+/** Abre «Más», espera a que la hoja quede quieta y entera a la vista, y dice
+ *  cuántos píxeles se pasó de su lugar antes de acomodarse. */
+async function abrirYMedir(page: Page): Promise<number> {
+  await page.evaluate(() => {
+    (window as unknown as { alturas: number[] }).alturas = [];
+  });
+  await page.getByRole("button", { name: "Más acciones" }).tap();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const ultimas = (window as unknown as { alturas: number[] }).alturas.slice(-10);
+        const hoja = document.querySelector('[role="dialog"][aria-label="Más acciones"]');
+        const entera = hoja !== null && Math.round(hoja.getBoundingClientRect().bottom) <= window.innerHeight;
+        return entera && ultimas.length === 10 && new Set(ultimas).size === 1;
+      })
+    )
+    .toBe(true);
+  return page.evaluate(() => {
+    const { alturas } = window as unknown as { alturas: number[] };
+    return alturas[alturas.length - 1] - Math.min(...alturas);
+  });
+}
+
+// La hoja se pasaba 43 px de su lugar y volvía a bajar: el alto de una opción.
+// Quien tocaba «Cancelar turno» apenas la veía le daba a «Duplicar turno»
+// (2026-12-24; así fallaba, cada tanto, la prueba de arriba en GitHub).
+test("la hoja sube derecho a su lugar, también después de cerrarla arrastrando", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-08-20T12:00:00-03:00"));
+  await injectSession(page);
+  await blockExternalHosts(page);
+  await mockEmptyNotifications(page);
+  await mockEmployerShifts(page);
+  await page.goto("/shifts");
+  await expect(page.getByRole("button", { name: "Más acciones" })).toBeVisible();
+  await seguirLaHoja(page);
+
+  expect(await abrirYMedir(page)).toBeLessThan(5);
+
+  const hoja = page.getByRole("dialog", { name: "Más acciones" });
+  const caja = (await hoja.boundingBox())!;
+  const manija = { x: caja.x + caja.width / 2, y: caja.y + 16 };
+  await page.mouse.move(manija.x, manija.y);
+  await page.mouse.down();
+  await page.mouse.move(manija.x, manija.y + 180, { steps: 6 });
+  await page.mouse.up();
+  await expect(hoja).toHaveCount(0);
+
+  expect(await abrirYMedir(page)).toBeLessThan(5);
+});
