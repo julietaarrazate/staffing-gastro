@@ -35,6 +35,10 @@ No se quitó ningún control: son los mismos, corridos una sola vez.
 - `actionlint` sobre los tres workflows, sin observaciones.
 - En una corrida real con el PR en borrador, los jobs salteados por su `if` no
   tienen máquina asignada.
+- Security en la máquina nueva, primera corrida real (#954): 3 min 37 s, y miró lo
+  mismo que antes (todo el historial, y 115 reglas sobre 1.155 archivos). En la
+  grande tardaba 2 min 18 s: son 4 minutos cobrados a un tercio en vez de 3 enteros.
+- En ese mismo PR, en borrador, las pruebas salieron «Skipped» sin prender máquina.
 - El control de librerías sin instalar da lo mismo que antes en esta web (0
   avisos en 1.004 dependencias), y con una versión vieja de `lodash` en un
   proyecto de prueba falla y nombra los tres avisos graves. Sin red, sin el archivo
