@@ -98,6 +98,8 @@ async function setup(page: Page, queries: string[] = [], pedidos: Pedido[] = [])
     );
     await page.route(`**/api/v1/admin/users/${user.id}/*`, (route) => {
       const req = route.request();
+      // Leer sus reseñas no es una acción: no cambia nada.
+      if (req.url().endsWith("/reviews")) return route.fulfill(json([]));
       pedidos.push({
         method: req.method(),
         path: new URL(req.url()).pathname,

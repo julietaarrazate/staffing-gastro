@@ -33,6 +33,7 @@ import { AdminCola } from "@/components/admin/PantallaAdmin";
 import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
 import { useEsCompu } from "@/lib/use-es-compu";
 import PlanCompromiso from "@/components/admin/PlanCompromiso";
+import ResenasDePersona from "@/components/admin/ResenasDePersona";
 import CerrarTurnoDialog, { type CerrarTurnoTarget } from "@/components/admin/CerrarTurnoDialog";
 import {
   ROLE_LABELS,
@@ -521,6 +522,10 @@ export default function AdminPersonPage() {
     />
   );
 
+  const resenas = (detail.worker || detail.company) && token && (
+    <ResenasDePersona key={u.id} userId={u.id} token={token} compu={compu} />
+  );
+
   const filasTickets = detail.tickets.map((t) => (
     <li key={t.id}>
       <Link
@@ -576,6 +581,7 @@ export default function AdminPersonPage() {
               )}
             </TarjetaAdmin>
           )}
+          {resenas}
         </div>
       </div>
     );
@@ -623,6 +629,8 @@ export default function AdminPersonPage() {
           )}
         </div>
       )}
+
+      {resenas}
 
       {dialogoCerrar}
 

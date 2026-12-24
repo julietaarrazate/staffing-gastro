@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useId, useState } from "react";
+import Link from "next/link";
 import { api } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
+import { reportReviewHref } from "@/lib/support-reference";
 import { Review } from "@/lib/types";
 import StarRating from "@/components/StarRating";
 import { Skeleton } from "@/components/ui";
@@ -36,13 +38,19 @@ function Frame({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** La nota y el día de una reseña, en un renglón. */
+/** La nota y el día de una reseña, en un renglón; si dice algo, también cómo reportarlo. */
 function Pie({ review }: { review: Review }) {
   return (
-    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-ink-soft">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-ink-soft">
       <Estrellas valor={review.rating} size={14} />
       {formatReviewDate(review.created_at)}
-    </p>
+      {review.comment && (
+        // El área de toque llega a 44 px sin agrandar el renglón.
+        <Link href={reportReviewHref(review.shift_id)} className="-my-3.5 ml-auto py-3.5 pl-3 font-semibold underline underline-offset-2">
+          Reportar<span className="sr-only"> este comentario</span>
+        </Link>
+      )}
+    </div>
   );
 }
 

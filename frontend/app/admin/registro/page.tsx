@@ -48,6 +48,8 @@ const ACCIONES: Record<string, { verbo: string; a: boolean }> = {
   editar_vencimiento: { verbo: "corrigió un vencimiento en «Servicios»", a: false },
   borrar_vencimiento: { verbo: "borró un vencimiento de «Servicios»", a: false },
   cerrar_otras_sesiones: { verbo: "cerró las demás sesiones de", a: false },
+  ocultar_comentario: { verbo: "ocultó el comentario de una reseña que dejó", a: false },
+  mostrar_comentario: { verbo: "volvió a mostrar el comentario de una reseña que dejó", a: false },
   // Cuentas de prueba (ADR-0049).
   marcar_cuenta_de_prueba: { verbo: "marcó como cuenta de prueba a", a: false },
   desmarcar_cuenta_de_prueba: { verbo: "le sacó la marca de prueba a", a: false },

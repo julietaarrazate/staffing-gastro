@@ -98,6 +98,7 @@ function SupportContent() {
     const prefill = parseSupportPrefill(searchParams);
     if (!prefill) return;
     setCategory(prefill.category);
+    if (prefill.subject) setSubject(prefill.subject);
     setReference({ shiftId: prefill.shiftId, companyId: prefill.companyId });
     setRefInfo(null);
     setRefMissing(false);
