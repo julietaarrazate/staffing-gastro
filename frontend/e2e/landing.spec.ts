@@ -722,7 +722,7 @@ for (const [width, height, letra] of [[320, 568, 16], [390, 844, 16], [390, 844,
     await bajarEnElProblema(page, ABIERTO, "mapa");
     const campo = page.locator(".pase-mapa-campo");
     await expect(campo).toHaveText("Un mozo hoy de 21 a 2, pago 70.000");
-    const renglones = await campo.locator("span").evaluate((el) => el.offsetHeight / parseFloat(getComputedStyle(el).lineHeight));
+    const renglones = await campo.locator("span").evaluate((el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight));
     expect(Math.round(renglones * 10) / 10).toBe(2);
   });
 }
