@@ -160,6 +160,10 @@ ruta es pública. `/health` no cambia y **sigue siendo el chequeo de Render**.
 Cada consulta despierta a Neon: el monitor externo va **cada 30 minutos como
 máximo** ([DEPLOY.md](../reference/DEPLOY.md)).
 
+*Actualización 2026-12-23:* la misma ruta dice también si el reloj interno (el
+scheduler) sigue dando señales, y contesta 503 si no. Va acá y no en `/health`
+por la misma razón: la mira el monitor, no Render.
+
 ## Decisiones tomadas tras la revisión
 
 El cambio pasó por una revisión adversaria (otro agente, sin ver las

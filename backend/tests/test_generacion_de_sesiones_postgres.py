@@ -5,24 +5,19 @@ sesión que se guarda al mismo tiempo, cada uno en su transacción sin
 confirmar. En Postgres sí, y sin tomar la fila de la cuenta ninguno de los
 dos veía lo del otro: quedaba una sesión viva después del cierre.
 
-Corren sólo con `TEST_POSTGRES_URL=postgresql+asyncpg://…` apuntando a una
-base vacía y descartable (se borran todas sus tablas), igual que
-`test_postulacion_estado_viejo.py`. CI corre con SQLite y los saltea.
+Corren sólo con `TEST_POSTGRES_URL` (`tests/conftest.py`), que es como corre CI.
 """
 
 import asyncio
-import os
-from collections.abc import AsyncIterator
 from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
 
 import pytest
-import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select, text
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.database import Base, get_session
+from app.core.database import get_session
 from app.core.security import decode_token
 from app.main import app
 from app.modules.identity.domain.entities import RefreshSession
@@ -32,35 +27,23 @@ from app.modules.identity.infrastructure.repositories import (
 )
 from app.modules.notification.api.dependencies import get_email_sender
 from app.modules.notification.infrastructure.fake_email_sender import FakeEmailSender
-from tests.conftest import APP_MARK, DEFAULT_PASSWORD, access_token_of, register_user
+from tests.conftest import (
+    APP_MARK,
+    DEFAULT_PASSWORD,
+    access_token_of,
+    register_user,
+    solo_en_postgres,
+)
 from tests.test_password_reset import _extract_token
 
-POSTGRES_URL = os.environ.get("TEST_POSTGRES_URL")
-
-pytestmark = [
-    pytest.mark.asyncio,
-    pytest.mark.skipif(
-        not POSTGRES_URL,
-        reason="la carrera sólo existe en Postgres: TEST_POSTGRES_URL="
-        "postgresql+asyncpg://… apuntando a una base vacía y descartable",
-    ),
-]
+pytestmark = [pytest.mark.asyncio, solo_en_postgres]
 
 Fabrica = async_sessionmaker[AsyncSession]
 
 
-@pytest_asyncio.fixture
-async def postgres() -> AsyncIterator[Fabrica]:
-    engine = create_async_engine(POSTGRES_URL, pool_size=12)
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all)
-        await conn.run_sync(Base.metadata.create_all)
-    try:
-        yield async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
-    finally:
-        async with engine.begin() as conn:
-            await conn.run_sync(Base.metadata.drop_all)
-        await engine.dispose()
+@pytest.fixture
+def postgres(session_factory: Fabrica) -> Fabrica:
+    return session_factory
 
 
 async def _cuenta(postgres: Fabrica) -> UUID:

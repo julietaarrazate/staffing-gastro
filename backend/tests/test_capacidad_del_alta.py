@@ -50,6 +50,7 @@ from app.modules.identity.infrastructure.repositories import (
 )
 from app.modules.notification.api.dependencies import get_email_sender
 from app.modules.notification.infrastructure.fake_email_sender import FakeEmailSender
+from app.modules.shift.application import scheduler_signal
 from tests.conftest import (
     APP_MARK,
     DEFAULT_PASSWORD,
@@ -1181,8 +1182,10 @@ async def test_la_contrasena_nueva_cierra_las_sesiones_y_gasta_los_otros_tokens(
 
 @pytest.fixture
 def salud_de_la_base(monkeypatch, session_factory: Fabrica):
-    """`/health/db` contra la base de la prueba y sin resultado guardado."""
+    """`/health/db` contra la base de la prueba, sin resultado guardado y sin
+    el reloj interno (acá no corre; otra prueba del mismo proceso pudo prenderlo)."""
     monkeypatch.setattr(main_module, "_health_db_last", None)
+    monkeypatch.setattr(scheduler_signal, "_latido_vale_hasta", None)
     monkeypatch.setattr(main_module.database, "engine", session_factory.kw["bind"])
 
 

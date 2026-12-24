@@ -173,9 +173,15 @@ async def test_rotar_la_direccion_dentro_del_bloque_no_saltea_el_limite(monkeypa
 
 
 async def test_la_busqueda_por_email_en_minusculas_tiene_indice(session_factory):
+    # Se le pregunta a cada base por sus índices: en SQLite el inspector de
+    # SQLAlchemy no lista los que son sobre una expresión.
+    en_postgres = session_factory.kw["bind"].dialect.name == "postgresql"
     async with session_factory() as session:
-        # SQLite: el inspector de SQLAlchemy no lista índices sobre expresiones.
         filas = await session.execute(
-            text("select name from sqlite_master where type = 'index' and tbl_name = 'users'")
+            text(
+                "select indexname from pg_indexes where tablename = 'users'"
+                if en_postgres
+                else "select name from sqlite_master where type = 'index' and tbl_name = 'users'"
+            )
         )
     assert "ix_users_email_lower" in {fila[0] for fila in filas}

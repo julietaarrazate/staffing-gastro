@@ -56,7 +56,7 @@ from app.modules.notification.infrastructure.push_tasks import shutdown_pending_
 from app.modules.review.api.routes import router as review_router
 from app.modules.shift.api.routes import router as shift_router
 from app.modules.shift.application.scheduler import start_scheduler
-from app.modules.shift.application.scheduler_signal import notify_scheduler
+from app.modules.shift.application.scheduler_signal import notify_scheduler, reloj_en_marcha
 from app.modules.shift.domain.exceptions import ShiftConcurrentModificationError
 from app.modules.subscription.api.routes import router as subscription_router
 from app.modules.support.api.routes import router as support_router
@@ -197,6 +197,11 @@ async def health() -> dict[str, str]:
 # hace una sola consulta y toma una sola conexión. No impide que alguien la
 # pida seguido y mantenga despierta la base (un pedido cada pocos minutos
 # alcanza); eso ya se podía con cualquier ruta pública que lea la base.
+#
+# También dice si el reloj interno (el scheduler: recordatorios, ausencias,
+# cierres) sigue dando señales. Se pregunta acá y no en `/health` por lo mismo:
+# es lo que mira el monitor, y Render no tiene que reiniciar solo por esto.
+# `scheduler` sale únicamente donde el reloj corre (producción).
 HEALTH_DB_REUSE_SECONDS = 30.0
 _health_db_last: tuple[float, bool] | None = None
 _health_db_lock = asyncio.Lock()
@@ -219,7 +224,7 @@ async def _database_answers() -> bool:
     "/health/db",
     methods=["GET", "HEAD"],
     tags=["system"],
-    summary="Healthcheck de la base (para un monitor externo poco frecuente)",
+    summary="Healthcheck de la base y del reloj interno (para un monitor externo poco frecuente)",
 )
 async def health_db() -> JSONResponse:
     global _health_db_last
@@ -227,12 +232,15 @@ async def health_db() -> JSONResponse:
         now = time.monotonic()
         if _health_db_last is None or now - _health_db_last[0] >= HEALTH_DB_REUSE_SECONDS:
             _health_db_last = (now, await _database_answers())
-        ok = _health_db_last[1]
-    if ok:
-        return JSONResponse({"status": "ok", "database": "ok"})
+        database_ok = _health_db_last[1]
+    parts = {"database": "ok" if database_ok else "unavailable"}
+    scheduler_ok = reloj_en_marcha()
+    if scheduler_ok is not None:
+        parts["scheduler"] = "ok" if scheduler_ok else "stopped"
+    ok = database_ok and scheduler_ok is not False
     return JSONResponse(
-        {"status": "unavailable", "database": "unavailable"},
-        status_code=503,
+        {"status": "ok" if ok else "unavailable", **parts},
+        status_code=200 if ok else 503,
     )
 
 

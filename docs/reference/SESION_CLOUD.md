@@ -54,22 +54,23 @@ sólo los archivos del área, y la completa una vez antes del push. No uses
   otro archivo y lo encontró CI (una vuelta de 20 minutos). La completa se
   corre también después del último cambio, no sólo antes de la revisión.
 
-- **Pruebas que sólo existen en Postgres** (dos transacciones a la vez; hoy
-  `test_postulacion_estado_viejo.py` y
-  `test_generacion_de_sesiones_postgres.py`): CI corre con SQLite y las
-  saltea. En la sesión hay un Postgres 16 instalado (2026-12-17):
+- **La suite contra Postgres, como en CI** (desde el 2026-12-23). SQLite da
+  verde en cosas que en producción fallan: fechas con zona, claves foráneas y
+  dos transacciones a la vez. En la sesión hay un Postgres 16 instalado:
 
   ```bash
   pg_ctlcluster 16 main start
-  su postgres -c "psql -c \"create user oido_test password '<clave>'\" -c \"create database oido_test owner oido_test\""
-  TEST_POSTGRES_URL="postgresql+asyncpg://oido_test:<clave>@localhost:5432/oido_test" \
-    /tmp/claude-0/venv311/bin/python -m pytest -q tests/test_generacion_de_sesiones_postgres.py
+  su postgres -c "psql -c \"create role oido login createdb password 'oido'\""
+  TEST_POSTGRES_URL="postgresql+asyncpg://oido:oido@localhost:5432/postgres" \
+    /tmp/claude-0/venv311/bin/python -m pytest -q -n 4
   ```
 
-  Cada test **borra todas las tablas** de esa base: una base por sesión o
-  por agente, nunca la del arnés de `tools/e2e-local`. Si se toca un
-  repositorio que revoca o guarda sesiones, o la agenda, se corren antes de
-  pedir el merge y se dice el resultado en el PR.
+  La dirección es sólo la puerta de entrada: cada proceso crea y pisa **su**
+  base (`oido_test_gw0`, …, o `oido_test_solo` sin `-n`) y no toca ninguna otra.
+  Dos corridas a la vez con el mismo Postgres se pisan entre ellas, salvo que
+  una lleve `PYTEST_XDIST_WORKER=<otro nombre>`. Antes de pedir el merge de un
+  cambio de servidor, la completa va contra Postgres; mientras se itera, SQLite
+  alcanza.
 
 ## 3. Frontend: install, build y Playwright
 

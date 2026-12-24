@@ -19,7 +19,11 @@ Config declarativa en `render.yaml` (raíz del repo).
 - **Runtime Docker**, `backend/Dockerfile` (Python 3.11 slim). Contexto
   `./backend`; instala `requirements.txt` y copia la app.
 - **Comando de arranque** (secuencia, `CMD` del Dockerfile):
-  1. `alembic upgrade head` — aplica migraciones (ver [DATABASE.md](./DATABASE.md)).
+  1. `python -m scripts.migrar` — aplica migraciones, como `alembic upgrade
+     head` (ver [DATABASE.md](./DATABASE.md)). Si la base está en una migración
+     que esta versión no conoce (se volvió atrás), no la toca, avisa en el log y
+     deja arrancar ([ADR-0052](../adr/ADR-0052-volver-atras-con-la-base-migrada.md)).
+     Si a la base le falta una tabla o una columna que la app usa, no arranca.
   2. `python -m scripts.startup_seed` — **seed demo idempotente** si
      `SEED_DEMO_DATA=true` (comercios/trabajadores/turnos de prueba, para poder
      usar la app sin registrarse).
@@ -53,12 +57,15 @@ Config declarativa en `render.yaml` (raíz del repo).
 > **Credenciales:** nunca en el repo ni en el chat; siempre env vars en
 > Render/Vercel. Si se filtran, revocar. Ver [SECURITY.md](./SECURITY.md).
 
-### `/health/db`: ¿contesta la base? (ADR-0040)
+### `/health/db`: ¿contesta la base? ¿sigue andando el reloj? (ADR-0040)
 
 `GET https://api.oido.com.ar/health/db` hace un `SELECT 1` con tiempo máximo
-y contesta `200 {"status":"ok","database":"ok"}` o
-`503 {"status":"unavailable","database":"unavailable"}`. El resultado se
-reusa 30 s.
+y mira si el reloj interno (el scheduler: recordatorios, ausencias, cierres)
+dio señales cuando dijo que las iba a dar. Contesta
+`200 {"status":"ok","database":"ok","scheduler":"ok"}`, o `503` con
+`"status":"unavailable"` y la parte que falla: `"database":"unavailable"` o
+`"scheduler":"stopped"` (desde el 2026-12-23). El resultado de la base se reusa
+30 s; `scheduler` sale sólo donde el reloj corre (producción).
 
 - **Es para un monitor externo, no para Render.** `healthCheckPath` sigue en
   `/health`: Render lo consulta cada pocos segundos y, si mirara la base, un
@@ -350,9 +357,9 @@ La DB productiva vive en **Neon** (la free de Render expiraba a los 90 días;
 - **Restore point-in-time:** consola de Neon → Branches → *Restore* al
   timestamp deseado (crea una branch con el estado pasado; se puede promover o
   copiar datos). Restore desde dump: `psql "$CONNECTION_STRING" < backup.sql`.
-- **Verificación post-cambio de DB:** el deploy corre `alembic upgrade head` al
-  arrancar; si falla, Render conserva el deploy anterior. Chequear
-  `GET /health` y los logs del servicio.
+- **Verificación post-cambio de DB:** el deploy migra al arrancar; si la
+  migración falla, Render conserva el deploy anterior. Chequear `GET /health` y
+  los logs del servicio.
 
 ## Diagnóstico: "no pudimos interpretar el texto" (Gemini)
 
@@ -532,5 +539,7 @@ Pasos, en orden:
 > - **Seed en producción:** sigue activo a propósito durante la demo; ver
 >   runbook de lanzamiento arriba para apagarlo.
 > - **Migraciones al arrancar:** una migración fallida bloquea el deploy
->   (deseable como fail-fast); el plan de rollback es el restore de Neon
->   (arriba).
+>   (deseable como fail-fast) y queda andando la versión anterior. Si la
+>   migración salió bien y lo que falla es la app, se vuelve con «Rollback» de
+>   Render ([INCIDENTES.md](./INCIDENTES.md) §3). El restore de Neon (arriba) es
+>   sólo para datos dañados.

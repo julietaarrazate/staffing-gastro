@@ -7,20 +7,17 @@ Las carreras se arman con un gancho en el hueco entre la lectura y la
 escritura, que es donde entra el otro pedido en producción."""
 
 import asyncio
-import os
 from uuid import UUID
 
 import pytest
-from httpx import ASGITransport, AsyncClient
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from httpx import AsyncClient
 
-from app.core.database import Base, get_session
 from app.core.ws_manager import ws_manager
-from app.main import app
 from app.modules.application.application.services import ApplicationService
 from app.modules.notification.infrastructure.repositories import LIVE_REFRESH_FRAME
 from app.modules.shift.infrastructure.repositories import SqlAlchemyShiftRepository
 from app.modules.worker.infrastructure.repositories import SqlAlchemyWorkerProfileRepository
+from tests.conftest import solo_en_postgres
 from tests.test_attendance import _employer_with_company, _shift_payload, _worker_with_profile
 
 pytestmark = pytest.mark.asyncio
@@ -278,61 +275,34 @@ async def test_confirmar_toma_la_agenda_de_la_persona_antes_de_leer_sus_turnos(
     assert orden == [f"lock:{profile_id}", "lista"]
 
 
-POSTGRES_URL = os.environ.get("TEST_POSTGRES_URL")
-
-
-@pytest.mark.skipif(
-    not POSTGRES_URL,
-    reason="la carrera sólo existe en Postgres: TEST_POSTGRES_URL="
-    "postgresql+asyncpg://… apuntando a una base vacía y descartable",
-)
+@solo_en_postgres
 async def test_dos_confirmaciones_a_la_vez_de_turnos_superpuestos_comprometen_uno_solo(
-    monkeypatch,
+    client: AsyncClient, monkeypatch
 ):
     """CON-11 con Postgres de verdad: dos pedidos en paralelo, cada uno con su
     sesión, se sacan ventaja leyendo antes de que el otro escriba (la lectura
     se demora a propósito). Sin el bloqueo de la agenda, los dos pasaban."""
-    engine = create_async_engine(POSTGRES_URL)
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all)
-        await conn.run_sync(Base.metadata.create_all)
-    factory = async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
+    worker, profile_id = await _worker_with_profile(client, "con11pg_w@staffya.com")
+    turno_a = await _asignado(client, "con11pg_a@staffya.com", profile_id)
+    turno_b = await _asignado(client, "con11pg_b@staffya.com", profile_id)
 
-    async def session_dep():
-        async with factory() as session:
-            yield session
+    lista = SqlAlchemyShiftRepository.list_by_worker_and_statuses
 
-    app.dependency_overrides[get_session] = session_dep
-    try:
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
-            worker, profile_id = await _worker_with_profile(c, "con11pg_w@staffya.com")
-            turno_a = await _asignado(c, "con11pg_a@staffya.com", profile_id)
-            turno_b = await _asignado(c, "con11pg_b@staffya.com", profile_id)
+    async def lista_lenta(self, pid, statuses):
+        leidos = await lista(self, pid, statuses)
+        await asyncio.sleep(0.5)  # el otro pedido llega en este hueco
+        return leidos
 
-            lista = SqlAlchemyShiftRepository.list_by_worker_and_statuses
+    monkeypatch.setattr(SqlAlchemyShiftRepository, "list_by_worker_and_statuses", lista_lenta)
+    res = await asyncio.gather(
+        client.post(f"/api/v1/shifts/{turno_a}/confirm", headers=worker),
+        client.post(f"/api/v1/shifts/{turno_b}/confirm", headers=worker),
+    )
+    monkeypatch.setattr(SqlAlchemyShiftRepository, "list_by_worker_and_statuses", lista)
 
-            async def lista_lenta(self, pid, statuses):
-                leidos = await lista(self, pid, statuses)
-                await asyncio.sleep(0.5)  # el otro pedido llega en este hueco
-                return leidos
-
-            monkeypatch.setattr(
-                SqlAlchemyShiftRepository, "list_by_worker_and_statuses", lista_lenta
-            )
-            res = await asyncio.gather(
-                c.post(f"/api/v1/shifts/{turno_a}/confirm", headers=worker),
-                c.post(f"/api/v1/shifts/{turno_b}/confirm", headers=worker),
-            )
-            monkeypatch.setattr(SqlAlchemyShiftRepository, "list_by_worker_and_statuses", lista)
-
-            assert sorted(r.status_code for r in res) == [200, 400], [r.text for r in res]
-            estados = [
-                (await c.get(f"/api/v1/shifts/{s}", headers=worker)).json()["status"]
-                for s in (turno_a, turno_b)
-            ]
-            assert sorted(estados) == ["asignado", "confirmado"], estados
-    finally:
-        app.dependency_overrides.clear()
-        async with engine.begin() as conn:
-            await conn.run_sync(Base.metadata.drop_all)
-        await engine.dispose()
+    assert sorted(r.status_code for r in res) == [200, 400], [r.text for r in res]
+    estados = [
+        (await client.get(f"/api/v1/shifts/{s}", headers=worker)).json()["status"]
+        for s in (turno_a, turno_b)
+    ]
+    assert sorted(estados) == ["asignado", "confirmado"], estados

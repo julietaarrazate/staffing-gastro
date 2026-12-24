@@ -48,6 +48,16 @@ def _es_postulacion_repetida(exc: IntegrityError) -> bool:
     )
 
 
+def _motivo(guardado: str | None) -> MotivoDesasignacion | None:
+    """Por qué dejó el turno; `OTRO` si esta versión no conoce el motivo."""
+    if not guardado:
+        return None
+    try:
+        return MotivoDesasignacion(guardado)
+    except ValueError:
+        return MotivoDesasignacion.OTRO
+
+
 def _to_entity(model: ShiftApplicationModel) -> ShiftApplication:
     return ShiftApplication(
         id=model.id,
@@ -55,7 +65,7 @@ def _to_entity(model: ShiftApplicationModel) -> ShiftApplication:
         worker_profile_id=model.worker_profile_id,
         status=ApplicationStatus(model.status),
         created_at=model.created_at,
-        motivo=MotivoDesasignacion(model.motivo) if model.motivo else None,
+        motivo=_motivo(model.motivo),
         se_postulo=model.se_postulo,
         se_ofrecio_para_ya=model.se_ofrecio_para_ya,
     )
@@ -235,9 +245,7 @@ class SqlAlchemyShiftApplicationRepository(ShiftApplicationRepository):
                 is_available=worker.is_available,
                 status=ApplicationStatus(application.status),
                 created_at=application.created_at,
-                motivo=(
-                    MotivoDesasignacion(application.motivo) if application.motivo else None
-                ),
+                motivo=_motivo(application.motivo),
                 events_completed=worker.events_completed,
                 punctuality_rate=worker.punctuality_rate,
                 punctuality_samples=worker.punctuality_samples or 0,

@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
+from app.core.dt import naive
 from app.core.tz import ARG_TZ, format_inicio_art, hoy_art, to_art
 from app.modules.identity.domain.cuentas_de_prueba import se_cruzan
 from app.modules.notification.domain.value_objects import NotificationType
@@ -218,21 +219,21 @@ class InvitacionesMixin:
             resumen[shift.id] = r
         return resumen
 
-    async def avisar_rondas_sin_respuesta(self) -> datetime | None:
-        """Pasada del scheduler: a cada turno cuya ronda de invitaciones
-        terminó sin que nadie acepte (todas vencidas o rechazadas) le manda
-        UN aviso al comercio. Devuelve el próximo vencimiento por delante."""
+    async def turnos_con_ronda_abierta(self) -> list[UUID]:
+        """Turnos con invitaciones cuya ronda sigue abierta: los que mira la
+        pasada del scheduler (`run_invitation_round_check`)."""
         if self._invitaciones is None:
-            return None
-        ahora = _ahora()
-        proxima: datetime | None = None
-        for shift_id in await self._invitaciones.shift_ids_con_ronda_abierta():
-            proxima_del_turno = await self._cerrar_ronda_si_termino(shift_id, ahora)
-            if proxima_del_turno is not None and (proxima is None or proxima_del_turno < proxima):
-                proxima = proxima_del_turno
-        return proxima
+            return []
+        return list(await self._invitaciones.shift_ids_con_ronda_abierta())
 
-    async def _cerrar_ronda_si_termino(self, shift_id: UUID, ahora: datetime) -> datetime | None:
+    async def cerrar_ronda_si_termino(
+        self, shift_id: UUID, ahora: datetime | None = None
+    ) -> datetime | None:
+        """Si la ronda de invitaciones del turno terminó sin que nadie acepte
+        (todas vencidas o rechazadas), UN aviso al comercio. Si sigue, devuelve
+        el próximo vencimiento por delante (sin zona, en UTC, como todas las
+        fechas que compara el scheduler)."""
+        ahora = ahora or _ahora()
         repo = self._repo_invitaciones()
         invitaciones = await repo.list_by_shift(shift_id)
         shift = await self._shifts.get_by_id(shift_id)
@@ -263,7 +264,7 @@ class InvitacionesMixin:
             for i in invitaciones
             if i.ronda_cerrada_at is None and i.ocupa_lugar(ahora)
         ]
-        return min(vigentes) if vigentes else None
+        return naive(min(vigentes)) if vigentes else None
 
     # --- Quien trabaja --------------------------------------------------------
 
@@ -389,7 +390,7 @@ class InvitacionesMixin:
         invitacion.rechazar(ahora)
         saved = await repo.update(invitacion)
         try:
-            await self._cerrar_ronda_si_termino(invitacion.shift_id, ahora)
+            await self.cerrar_ronda_si_termino(invitacion.shift_id, ahora)
         except Exception:
             # Ya quedó rechazada: que falle el aviso no puede deshacerlo.
             logger.exception("Aviso de ronda sin respuesta: fallo inesperado")

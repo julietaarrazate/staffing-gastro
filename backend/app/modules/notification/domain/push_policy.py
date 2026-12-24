@@ -120,6 +120,8 @@ DEFAULT_POLICY_TYPES: frozenset[NotificationType] = frozenset(
         _N.SUBSCRIPTION_REFUNDED,
         # Novedad de la app: informativa, no tiene apuro ni despierta a nadie.
         _N.NEW_POSITIONS,
+        # Sólo se lee (lo guardó una versión más nueva): no manda push.
+        _N.OTHER,
     }
 )
 

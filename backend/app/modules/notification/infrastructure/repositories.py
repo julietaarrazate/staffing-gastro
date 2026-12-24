@@ -36,11 +36,20 @@ logger = logging.getLogger(__name__)
 LIVE_REFRESH_FRAME = "live_refresh"
 
 
+def _tipo(guardado: str) -> NotificationType:
+    """El tipo del aviso; `OTHER` si esta versión no lo conoce. Un solo aviso
+    de una versión más nueva no puede dejar a la persona sin su lista."""
+    try:
+        return NotificationType(guardado)
+    except ValueError:
+        return NotificationType.OTHER
+
+
 def _to_entity(model: NotificationModel) -> Notification:
     return Notification(
         id=model.id,
         user_id=model.user_id,
-        type=NotificationType(model.type),
+        type=_tipo(model.type),
         title=model.title,
         message=model.message,
         read=model.read,

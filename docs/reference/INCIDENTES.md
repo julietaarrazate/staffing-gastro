@@ -7,8 +7,15 @@ dice «no sé» y se mira en la consola del servicio.
 ## 1. Cómo darse cuenta
 
 - **Mail del monitor de `/health/db`** (monitor de uptime de Sentry, ver `PENDIENTE_OPERATIVO.md` y
-  [`DEPLOY.md`](./DEPLOY.md) → «`/health/db`»): la base no contesta. Un solo aviso justo después de
-  un rato sin uso puede ser Neon despertando; si se repite, es real.
+  [`DEPLOY.md`](./DEPLOY.md) → «`/health/db`»). Abrí `https://api.oido.com.ar/health/db`: la
+  respuesta dice cuál de las dos cosas pasa.
+  - `"database": "unavailable"`: la base no contesta. Un solo aviso justo después de un rato sin uso
+    puede ser Neon despertando; si se repite, es real.
+  - `"scheduler": "stopped"`: se paró el reloj interno. La app anda, pero no salen recordatorios, no
+    se marcan ausencias y no se cierran turnos. Se arregla **reiniciando el servicio** en Render
+    («Manual Deploy» → «Restart service»; el nombre exacto se confirma en la consola): al arrancar se
+    pone al día solo con lo que quedó pendiente. Después, buscar en Sentry o en los logs «Error en»
+    o `scheduler.item_failed` para saber por qué se paró.
 - **Mails de aviso de cupo** a las cuentas de `ADMIN_EMAILS`: el backend avisa cuando empieza a
   recortar mails por el tope diario y cuando se agota (ver la bitácora `2026-12-18-tope-diario-de-mails`).
   Los avisos de cupo de Render, Neon, Cloudflare y otros servicios llegan al mail con que se abrió
@@ -56,12 +63,27 @@ o `module factory is not available`, todos juntos en pocos minutos. Antes de bus
 De menos a más drástico:
 
 1. **Render:** en el servicio, pestaña de deploys, «Rollback» al deploy anterior que andaba (el
-   nombre exacto del botón se confirma en la consola). Ojo: una migración de base ya aplicada
-   **no** se deshace con esto.
+   nombre exacto del botón se confirma en la consola).
+   - **Si el deploy malo cambió la base, igual se puede** desde el 2026-12-23
+     ([ADR-0052](../adr/ADR-0052-volver-atras-con-la-base-migrada.md)): la versión anterior arranca
+     con la base nueva y no la toca. En los logs queda `[migrar] ALERTA`, que ahí es lo esperado. El
+     cambio de la base **no** se deshace: queda y no molesta.
+   - **No sirve para volver a un deploy anterior al de ese cambio (2026-12-23)** si después hubo una
+     migración: esa imagen todavía exige la última y no arranca (Render deja andando la que estaba).
+   - **Después hay que volver a prender el despliegue automático a mano:** Render lo apaga con cada
+     Rollback ([su documentación](https://render.com/docs/rollbacks)), y sin eso los próximos merges
+     no llegan a producción. Prenderlo recién cuando el arreglo está en `main`.
+   - Render guarda pocos deploys para volver: los últimos cinco, y en un servicio gratis vencen a los
+     siete días.
 2. **Cloudflare:** volver el Worker `oido-frontend` a la versión anterior (en el Worker, el
    historial de versiones/deployments; el nombre exacto del menú se confirma en la consola).
 3. **GitHub:** revertir el PR que lo causó (botón «Revert» del PR mergeado; abre un PR nuevo, que
    pasa por el mismo CI y necesita el «sí» de quien lleva la revisión).
+   - **Si ese PR traía una migración** (un archivo en `backend/alembic/versions/`), el PR de
+     «Revert» la borra: hay que devolver ese archivo antes de mergearlo
+     (`git checkout origin/main -- backend/alembic/versions/<archivo>`). Ya está aplicada en la base.
+     Si falta, la próxima migración no se aplica y el deploy se frena con `[migrar] ERROR`, que dice
+     qué tabla o columna falta.
 4. **Neon, último recurso:** restore a un punto anterior. Pasos en [`DEPLOY.md`](./DEPLOY.md) →
    «DB en Neon: backups y restore»; es lo que ese documento nombra como plan de rollback de una
    migración fallida («Riesgos / pendientes», cerca del final). Antes, la copia diaria:
