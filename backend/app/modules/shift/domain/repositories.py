@@ -423,15 +423,25 @@ class ShiftRepository(ABC):
         el promedio y el % cubierto en <10 min sobre esta muestra."""
 
     @abstractmethod
-    async def list_open_awaiting_escalation(self) -> list[Shift]:
-        """Turnos abiertos (`OPEN_STATUSES`) con `published_at` seteado y
-        todavía sin escalar (`escalated_at` es `None`), sin paginar.
+    async def list_still_searching(self) -> list[Shift]:
+        """Turnos publicados que todavía no empezaron y no tienen a nadie
+        (`OPEN_STATUSES`), sin paginar.
 
-        Uso interno (no expuesto por API): el scheduler los recorre para
-        decidir —comparando `published_at` en Python, mismo criterio que el
-        resto de los chequeos del scheduler— si ya toca escalar la urgencia
-        (`ShiftService.escalate_urgency`). Sin los de comercios suspendidos
-        (ADR-0024): están ocultos y escalar avisaría de un turno que nadie ve."""
+        Uso interno (no expuesto por API): el scheduler los recorre para ver si
+        les toca otra tanda de avisos o pasar a urgentes (ADR-0054), con las
+        reglas del dominio (`Shift.proxima_tanda`, `Shift.pasa_a_urgente`). Sin
+        los de comercios suspendidos (ADR-0024): están ocultos, y avisar sería
+        ofrecer algo que nadie puede ver."""
+
+    @abstractmethod
+    async def record_notified(
+        self, shift_ids: Sequence[UUID], notified: int, *, wide_at: datetime | None = None
+    ) -> None:
+        """Anota a cuántas personas les llegó el aviso de estos turnos. Queda el
+        número de la tanda que más alcanzó. Con `wide_at`, además, que en ese
+        momento salió una tanda amplia (`Shift.escalated_at`).
+
+        Marca de sistema, sin versión (ADR-0016): no genera conflictos."""
 
     @abstractmethod
     async def list_awaiting_coverage_check(self) -> list[Shift]:

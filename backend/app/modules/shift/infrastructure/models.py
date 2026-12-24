@@ -179,7 +179,11 @@ class ShiftModel(Base):
     first_confirmed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # Seguir buscando a alguien (ADR-0054, migración 0082).
     escalated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    reopened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    urgent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    notified_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Venció con la cuenta del comercio suspendida: fuera de las métricas de
     # cobertura (ADR-0024, actualización 2026-11-18).
     not_covered_while_suspended: Mapped[bool] = mapped_column(

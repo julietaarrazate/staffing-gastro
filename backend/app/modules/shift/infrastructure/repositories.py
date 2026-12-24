@@ -161,6 +161,9 @@ def _to_entity(model: ShiftModel) -> Shift:
         confirm_reminder_sent_at=model.confirm_reminder_sent_at,
         first_confirmed_at=model.first_confirmed_at,
         escalated_at=model.escalated_at,
+        reopened_at=model.reopened_at,
+        urgent_at=model.urgent_at,
+        notified_count=model.notified_count,
         reoffered_at=model.reoffered_at,
         confirmed_at=model.confirmed_at,
         prorated_pay_amount=model.prorated_pay_amount,
@@ -237,6 +240,10 @@ def _apply_fields(model: ShiftModel, shift: Shift) -> None:
     model.confirm_by = shift.confirm_by
     model.first_confirmed_at = shift.first_confirmed_at
     model.escalated_at = shift.escalated_at
+    model.reopened_at = shift.reopened_at
+    model.urgent_at = shift.urgent_at
+    # `notified_count` es marca de sistema (`record_notified`): la entidad no la
+    # escribe, así que no se pisa acá.
     model.reoffered_at = shift.reoffered_at
     model.confirmed_at = shift.confirmed_at
     model.prorated_pay_amount = shift.prorated_pay_amount
@@ -750,17 +757,40 @@ class SqlAlchemyShiftRepository(ShiftRepository):
         result = await self._session.execute(stmt)
         return [_to_entity(m) for m in result.scalars().all()]
 
-    async def list_open_awaiting_escalation(self) -> list[Shift]:
+    async def list_still_searching(self) -> list[Shift]:
         stmt = select(ShiftModel).where(
             ShiftModel.status.in_([s.value for s in OPEN_STATUSES]),
             ShiftModel.published_at.is_not(None),
-            ShiftModel.escalated_at.is_(None),
-            # Oculto mientras el comercio está suspendido (ADR-0024): escalar
-            # avisaría de un turno que nadie puede ver. Si se reactiva, entra.
+            # Empezado ya no se avisa más: uno que se reofrece avisa al
+            # reabrirse. Como parámetro en UTC, igual que en `_open_stmt`.
+            ShiftModel.start_at > datetime.now(timezone.utc),
+            # Oculto mientras el comercio está suspendido (ADR-0024): avisar
+            # sería ofrecer un turno que nadie puede ver. Si se reactiva, entra.
             _from_active_company(),
         )
         result = await self._session.execute(stmt)
         return [_to_entity(m) for m in result.scalars().all()]
+
+    async def record_notified(
+        self, shift_ids: Sequence[UUID], notified: int, *, wide_at: datetime | None = None
+    ) -> None:
+        # UPDATE masivo sin versión, como `mark_plan_usage_counted`: es un dato
+        # del sistema y no tiene que chocar con lo que esté haciendo alguien.
+        alcance = case(
+            (ShiftModel.notified_count > notified, ShiftModel.notified_count),
+            else_=notified,
+        )
+        valores: dict[str, object] = {"notified_count": alcance}
+        if wide_at is not None:
+            valores["escalated_at"] = wide_at
+        for tanda in chunks(shift_ids):
+            await self._session.execute(
+                update(ShiftModel)
+                .where(ShiftModel.id.in_(tanda))
+                .values(valores)
+                .execution_options(synchronize_session=False)
+            )
+        await self._session.commit()
 
     async def list_awaiting_coverage_check(self) -> list[Shift]:
         stmt = select(ShiftModel).where(
