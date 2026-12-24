@@ -38,10 +38,11 @@ De paso, en «Editar turno»: lo que no se toca vuelve como vino (los campos no 
 segundos ni centavos, y antes se perdían al guardar), y un turno cancelado ya no dice «Ya hay
 una persona asignada»: ofrece duplicarlo.
 
-La revisión de otro agente encontró tres cosas, corregidas acá con su prueba: un «Puedo ir ya»
+La revisión de otro agente encontró cuatro cosas, corregidas acá con su prueba: un «Puedo ir ya»
 guardado justo mientras el comercio cambiaba el horario quedaba comprometido con el nuevo; a
-quien se postulaba en ese mismo instante no se le avisaba; y «Rehacer» cancelaba aunque el
-horario nuevo no se pudiera publicar.
+quien se postulaba en ese mismo instante no se le avisaba; «Rehacer» cancelaba aunque el
+horario nuevo no se pudiera publicar; y si el turno se corría y volvía a acercarse mientras la
+persona decidía, la pregunta mostraba la hora vieja.
 
 **Por qué así:** [ADR-0056](../adr/ADR-0056-lo-acordado-no-cambia.md). Cambia lo decidido el
 2026-11-26 (bajar el pago con aviso). Se descartó dejar bajarlo si todavía no se postuló

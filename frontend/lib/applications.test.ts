@@ -120,6 +120,18 @@ describe("enviarPostulacion (carril urgente, ADR-0034)", () => {
       expect(post).toHaveBeenLastCalledWith("/applications/shifts/t1", undefined, "tok", undefined, "k");
     });
 
+    it("si mientras decide vuelve a faltar poco, la pregunta que compromete muestra lo nuevo", async () => {
+      post
+        .mockRejectedValueOnce(cambio())
+        .mockRejectedValueOnce(requerido())
+        .mockResolvedValueOnce({ se_ofrecio_para_ya: true });
+      getFresco.mockResolvedValueOnce({ id: "t1", apply_commits: false, ...ahora });
+      const confirmar = vi.fn().mockResolvedValue(true);
+      expect(await puedoIr(confirmar)).toEqual({ ofrecido: true });
+      expect(confirmar).toHaveBeenLastCalledWith(expect.objectContaining({ ...ahora, apply_commits: true }));
+      expect(post).toHaveBeenLastCalledWith("/applications/shifts/t1", { puedo_ir_ya: true, visto: ahora }, "tok", undefined, "k");
+    });
+
     it("«Ahora no» a lo nuevo no la compromete", async () => {
       post.mockRejectedValueOnce(cambio());
       getFresco.mockResolvedValueOnce(ahora);

@@ -120,7 +120,8 @@ export async function enviarPostulacion(opts: {
         continue;
       }
       if (reconocido || !esPuedoIrYaRequerido(err)) throw err;
-      if (!(await confirmar({ ...shift, apply_commits: true }))) return null;
+      // Con lo último que se leyó: la pregunta muestra lo mismo que se manda.
+      if (!(await confirmar({ ...shift, ...visto, apply_commits: true }))) return null;
       reconocido = true;
     }
   }
