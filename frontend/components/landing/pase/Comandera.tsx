@@ -1,11 +1,19 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ComponentProps } from "react";
 import { cn } from "@/lib/cn";
 import { PEDIDO, PEDIDOS, PUESTOS } from "./datos";
 
-const ComandaDePapel = dynamic(() => import("./ComandaDePapel"), { ssr: false });
+/** Si el papel no se pudo bajar (la señal, o una pestaña abierta mientras salía otra versión), queda la comanda de siempre. */
+function NoBajo({ alFallar }: { alFallar: () => void }) {
+  useEffect(alFallar, [alFallar]);
+  return null;
+}
+const ComandaDePapel = dynamic<ComponentProps<typeof import("./ComandaDePapel").default>>(
+  () => import("./ComandaDePapel").then((m) => m.default, () => NoBajo),
+  { ssr: false }
+);
 
 /** Dónde el papel es de verdad: sólo en la compu (Julieta, 2026-12-24), y si no se pidió menos movimiento. */
 const CON_PAPEL = "(min-width: 1024px) and (prefers-reduced-motion: no-preference)";

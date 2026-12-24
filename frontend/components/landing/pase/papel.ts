@@ -4,6 +4,9 @@
  * tramos, para no trabar la página mientras entra el título.
  */
 
+/** Hasta acá de arrugada (`Pose`), lo impreso se lee entero. */
+export const LISA = 0.65;
+
 const VERTICES = `#version 300 es
 precision highp float;
 layout(location=0) in vec2 uv;
@@ -19,8 +22,11 @@ void main() {
   vec3 g = texture(bajo, r).xyz * 2. - 1., q = texture(bajo, r * 2.3 + .37).xyz * 2. - 1.;
   g.xy *= espejo;
   vec3 p = vec3(uv.x - .5, (.5 - uv.y) * alto, 0.);
-  p.xy += W * vec2(-g.x, g.y) * .05;
-  p.xy *= 1. - .05 * W;
+  // Los quiebres corren la tinta y se la comen: mientras hay algo para leer, sólo en la orilla. El resto, al arrugarla.
+  vec2 b = min(uv, 1. - uv);
+  float bollo = smoothstep(${LISA}, 1., W);
+  p.xy += max(W * (1. - smoothstep(0., .05, min(b.x, b.y))), bollo) * vec2(-g.x, g.y) * .05;
+  p.xy *= 1. - .05 * bollo;
   p.z += W * g.z * .07 + F * g.z * .16;
   // Pliegues: cada plano dobla hacia adentro lo que le queda del otro lado. Con todos, el papel entra en una bola.
   for (int i = 0; i < 24; i++) {
@@ -57,7 +63,8 @@ void main() {
   vec2 r = .5 + (vUv - .5) * espejo;
   vec3 g = texture(fino, r).xyz * 2. - 1., q = texture(fino, r * 3.1 + .21).xyz * 2. - 1.;
   g.xy *= espejo;
-  float k = W * .62 + F * .25;
+  // Quieta, se ve que es papel por la luz y la sombra, que no tocan las letras.
+  float k = min(W * 1.1, .62) + F * .25;
   // En el bollo, el medio de la hoja queda estirado: lleva quiebres más chicos.
   g.xy = mix(g.xy, g.xy * .7 + q.xy * .9, F);
   vec3 n = normalize(N - (T * g.x + B * g.y) * (gl_FrontFacing ? k : -k));

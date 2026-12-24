@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page, type Route } from "@playwright/test";
 import { blockExternalHosts, injectSession, pasarApertura, setTheme, skipSplash } from "./mocks";
 
 /**
@@ -380,6 +380,195 @@ test("en la compu, la comanda acompaña al título: cada puesto sale con su pedi
     await expect(figura.locator(".pase-sello")).toHaveCSS("opacity", "1", { timeout: 2000 });
     await expect(titulo).toHaveAttribute("data-texto", puesto);
   }
+});
+
+/*
+ * La comanda de papel (Julieta, 2026-12-24: «va sólo en escritorio»). Acá no hay placa de video, y sin ella queda la de
+ * siempre: por eso las pruebas de arriba miran ésa. Para ver la de papel se le dice que hay una.
+ */
+const conPlaca = (page: Page) =>
+  page.addInitScript(() => {
+    const original = WebGL2RenderingContext.prototype.getParameter;
+    WebGL2RenderingContext.prototype.getParameter = function (que) {
+      return que === 0x9246 || que === this.RENDERER ? "Una placa" : original.call(this, que);
+    };
+    // Lo que se le manda a imprimir, para compararlo con lo que se ve.
+    const imprimir = WebGL2RenderingContext.prototype.texImage2D as (...a: unknown[]) => void;
+    WebGL2RenderingContext.prototype.texImage2D = function (this: WebGL2RenderingContext, ...a: unknown[]) {
+      const hoja = a.find((v) => v instanceof HTMLCanvasElement);
+      if (hoja) Object.assign(window, { hoja });
+      return imprimir.apply(this, a);
+    } as typeof WebGL2RenderingContext.prototype.texImage2D;
+  });
+/**
+ * Con el papel quieto: `tinta`, de lo impreso, cuánto se ve en su lugar en el peor pedazo de la hoja (de 0 a 1), y `papel`,
+ * cuánto de lo que va sin tinta se ve claro. Las arrugas se comían los números: «20 a 1 h» se leía «10 a 1 h».
+ */
+const loQueSeLee = async (page: Page) =>
+  page.evaluate(async (foto) => {
+    const imagen = await createImageBitmap(new Blob([Uint8Array.from(atob(foto), (c) => c.charCodeAt(0))]));
+    const { width: w, height: h } = imagen;
+    const rojos = (de: CanvasImageSource) => {
+      const c = new OffscreenCanvas(w, h).getContext("2d")!;
+      c.fillStyle = "#fff";
+      c.fillRect(0, 0, w, h);
+      c.imageSmoothingQuality = "high";
+      c.drawImage(de, 0, 0, w, h);
+      const { data } = c.getImageData(0, 0, w, h);
+      return Uint8Array.from({ length: w * h }, (_, i) => data[i * 4]);
+    };
+    const [impreso, seVe] = [rojos((window as unknown as { hoja: HTMLCanvasElement }).hoja), rojos(imagen)];
+    const pedazos = new Map<number, [hay: number, estan: number]>();
+    let [blanco, claro] = [0, 0];
+    for (let y = 2; y < h - 2; y++)
+      for (let x = 2; x < w - 2; x++) {
+        const i = y * w + x;
+        if (impreso[i] > 220) [blanco, claro] = [blanco + 1, claro + Number(seVe[i] > 130)];
+        if (impreso[i] >= 130) continue;
+        // Se le perdonan dos píxeles.
+        let esta = false;
+        for (let j = -2; j <= 2; j++) for (let k = -2; k <= 2; k++) esta ||= seVe[i + j * w + k] < 130;
+        const cual = Math.floor(y / 24) * 100 + Math.floor(x / 24);
+        const [hay, estan] = pedazos.get(cual) ?? [0, 0];
+        pedazos.set(cual, [hay + 1, estan + Number(esta)]);
+      }
+    return { tinta: Math.min(...[...pedazos.values()].filter(([hay]) => hay >= 25).map(([hay, estan]) => estan / hay)), papel: claro / blanco };
+  }, (await page.locator(".pase-comanda-lugar").screenshot()).toString("base64"));
+
+for (const [width, height] of [[1536, 730], [1280, 577], [1024, 768]]) {
+  test(`en la compu, la comanda es de papel: sale, recibe el sello, se hace un bollo y sale la que sigue, a ${width}x${height}`, async ({ page }) => {
+    test.slow();
+    const errores: string[] = [];
+    page.on("pageerror", (e) => errores.push(e.message));
+    await conPlaca(page);
+    await page.setViewportSize({ width, height });
+    await sinSesion(page);
+    await page.goto("/");
+    const lienzo = page.locator(".pase-comanda-lienzo");
+    const lugar = page.locator(".pase-comanda-lugar");
+    const titulo = page.locator("h1 .pase-mezcla-ancho");
+    await expect(lienzo).toHaveCount(1);
+    // Todo lo que va haciendo, con el puesto que decía el título.
+    await lienzo.evaluate((el) => {
+      const van: string[] = [];
+      new MutationObserver(() => {
+        van.push(`${(el as HTMLElement).dataset.hace} ${document.querySelector("h1 .pase-mezcla-ancho")!.getAttribute("data-texto")}`);
+        document.body.setAttribute("data-van", van.filter((v) => !v.startsWith(" ")).join(", "));
+      }).observe(el, { attributes: true, attributeFilter: ["data-hace"] });
+    });
+    await expect(lienzo).toHaveAttribute("data-hace", "sellada", { timeout: 25_000 });
+    await expect(titulo).toHaveAttribute("data-texto", "mozo");
+    // Entra entera en la pantalla, con los bordes del pedido, y se ve el papel.
+    const [papel, pedido] = [(await lugar.boundingBox())!, (await page.locator(".pase-comandera > p").boundingBox())!];
+    expect([papel.x, papel.width].map(Math.round)).toEqual([pedido.x, pedido.width].map(Math.round));
+    expect(papel.y + papel.height).toBeLessThanOrEqual(height);
+    const seLee = async () => {
+      const { tinta, papel: claro } = await loQueSeLee(page);
+      expect(tinta).toBeGreaterThan(0.95);
+      expect(claro).toBeGreaterThan(0.95);
+    };
+    await seLee();
+    // Se dibuja encima de la de siempre, que queda para el lector de pantalla.
+    await expect(lugar.locator(".pase-papel")).toContainText("Mozo");
+    await expect(lugar.locator(".pase-papel-sale")).toHaveCSS("opacity", "0");
+    // El título pasa a otro puesto: un bollo, se cae, y sale la que sigue con su sello antes de que cambie de nuevo.
+    await expect(titulo).toHaveAttribute("data-texto", "bartender", { timeout: 15_000 });
+    await expect(page.locator("body")).toHaveAttribute("data-van", /sellada bartender$/, { timeout: 15_000 });
+    await expect(page.locator("body")).toHaveAttribute("data-van", "sale mozo, sella mozo, sellada mozo, arruga bartender, sale bartender, sella bartender, sellada bartender");
+    await seLee();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    expect(errores).toEqual([]);
+  });
+}
+
+test("con la comanda de papel, cada puesto del título dura lo que tarda en leerse", async ({ page }) => {
+  await conPlaca(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await sinSesion(page);
+  await page.goto("/");
+  await expect(page.locator(".pase-comanda-lienzo")).toHaveCount(1);
+  // 4,2 s cada uno; con la de siempre, 2,6.
+  expect((await ritmoDelTitulo(page)).dosMas).toBeGreaterThan(8);
+});
+
+test("si la ventana se agranda con la vuelta empezada, la comanda pasa a ser de papel y también se llega a leer", async ({ page }) => {
+  test.slow();
+  await conPlaca(page);
+  await page.setViewportSize({ width: 900, height: 800 });
+  await sinSesion(page);
+  await page.goto("/");
+  const titulo = page.locator("h1 .pase-mezcla-ancho");
+  const lienzo = page.locator(".pase-comanda-lienzo");
+  await expect(titulo).toHaveAttribute("data-texto", "bartender", { timeout: 20_000 });
+  await expect(lienzo).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(lienzo).toHaveCount(1);
+  // El puesto que sigue ya dura lo de la de papel: se imprime, recibe el sello y queda un rato antes de que cambie.
+  await expect(titulo).toHaveAttribute("data-texto", "bachero", { timeout: 10_000 });
+  await expect(lienzo).toHaveAttribute("data-hace", "sellada", { timeout: 6000 });
+  await expect(titulo).toHaveAttribute("data-texto", "bachero");
+  expect((await loQueSeLee(page)).tinta).toBeGreaterThan(0.95);
+});
+
+/** Los archivos que traen el papel, reconocidos por lo que llevan adentro; `alLlegar` decide qué se hace con ellos. */
+const conElPapel = (page: Page, alLlegar: (route: Route) => Promise<void>) =>
+  page.route("**/_next/static/chunks/*.js", async (route) => {
+    const respuesta = await route.fetch();
+    if ((await respuesta.text()).includes("llvmpipe")) return alLlegar(route);
+    return route.fulfill({ response: respuesta });
+  });
+
+test("si el papel no se puede bajar, la landing sigue con la comanda de siempre", async ({ page }) => {
+  test.slow();
+  let pedidos = 0;
+  await conPlaca(page);
+  await sinSesion(page);
+  await conElPapel(page, (route) => {
+    pedidos += 1;
+    return route.abort();
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  await expect.poll(() => pedidos, { timeout: 15_000 }).toBeGreaterThan(0);
+  await expect(page.locator(".pase-sello")).toHaveCSS("opacity", "1", { timeout: 20_000 });
+  await expect(page.locator(".pase-papel-sale")).toHaveCSS("opacity", "1");
+  await expect(page.locator(".pase-comanda-lienzo")).toHaveCount(0);
+  await expect(page.locator("h1")).toBeVisible();
+});
+
+test("la comanda de papel va sólo en la compu, y si no se puede dibujar queda la de siempre", async ({ page }) => {
+  test.slow();
+  await conPlaca(page);
+  await sinSesion(page);
+  const lienzo = page.locator(".pase-comanda-lienzo");
+  const papel = page.locator(".pase-papel-sale");
+  let bajados = 0;
+  await conElPapel(page, (route) => {
+    bajados += 1;
+    return route.continue();
+  });
+  for (const [width, height] of [[390, 844], [768, 1024]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await pasarApertura(page);
+    await expect(lienzo).toHaveCount(0);
+  }
+  // Ni se baja.
+  expect(bajados).toBe(0);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await expect(page.locator(".pase-sello")).toHaveCSS("opacity", "1");
+  await expect(lienzo).toHaveCount(0);
+  await expect(papel).toHaveCSS("opacity", "1");
+  // La placa de video se la saca el sistema en el medio: vuelve la de siempre, con el pedido que iba.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(lienzo).toHaveCount(1);
+  await expect(papel).toHaveCSS("opacity", "0");
+  await lienzo.evaluate((el) => el.dispatchEvent(new Event("webglcontextlost")));
+  await expect(lienzo).toHaveCount(0);
+  await expect(papel).toHaveCSS("opacity", "1");
+  await expect(page.locator(".pase-papel")).toContainText("Mozo");
 });
 
 // Julieta, 2026-12-24: la comanda repetía el primer paso del mapa, «Pedís». Queda sólo donde acompaña al título.

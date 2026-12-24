@@ -92,7 +92,7 @@ export default function PuestoQueCambia({
   const [aLaVista, setALaVista] = useState(false);
   const [vez, setVez] = useState(0);
   const raiz = useRef<HTMLSpanElement>(null);
-  const relojes = useRef<{ arranco: boolean; primero?: ReturnType<typeof setTimeout>; vuelta?: ReturnType<typeof setInterval> }>({ arranco: false });
+  const relojes = useRef<{ arranco: boolean; dePapel: boolean; sigue?: ReturnType<typeof setTimeout> }>({ arranco: false, dePapel: false });
 
   useEffect(() => {
     const r = relojes.current;
@@ -100,8 +100,7 @@ export default function PuestoQueCambia({
     const espera = setTimeout(() => setALaVista(true), TITULO_A_LA_VISTA);
     return () => {
       clearTimeout(espera);
-      clearTimeout(r.primero);
-      clearInterval(r.vuelta);
+      clearTimeout(r.sigue);
       r.arranco = false;
     };
   }, [seVe]);
@@ -120,6 +119,11 @@ export default function PuestoQueCambia({
     return () => titulo.removeEventListener("animationstart", alEntrar);
   }, [seVe]);
 
+  // Si la ventana se agranda con la vuelta empezada, la comanda pasa a ser de papel: desde el puesto que sigue, cada uno dura más.
+  useEffect(() => {
+    relojes.current.dePapel = comandaDePapel;
+  }, [comandaDePapel]);
+
   // Arranca una sola vez: si después la comanda entra en pantalla (al bajar
   // en una tablet, por ejemplo), la vuelta sigue como venía.
   useEffect(() => {
@@ -133,16 +137,10 @@ export default function PuestoQueCambia({
     const cambiar = () => {
       n += 1;
       setI(n % PUESTOS.length);
-      if (n >= PUESTOS.length) clearInterval(r.vuelta);
+      if (n < PUESTOS.length) r.sigue = setTimeout(cambiar, solo ? CADA_PUESTO_EN_CELULAR : r.dePapel ? CADA_PUESTO_CON_PAPEL : CADA_PUESTO);
     };
-    r.primero = setTimeout(
-      () => {
-        cambiar();
-        r.vuelta = setInterval(cambiar, solo ? CADA_PUESTO_EN_CELULAR : comandaDePapel ? CADA_PUESTO_CON_PAPEL : CADA_PUESTO);
-      },
-      !comandaALaVista ? primero : comandaDePapel ? TRAS_EL_SELLO_EN_PAPEL : TRAS_EL_SELLO
-    );
-  }, [aLaVista, comandaALaVista, comandaSellada, comandaDePapel]);
+    r.sigue = setTimeout(cambiar, !comandaALaVista ? primero : r.dePapel ? TRAS_EL_SELLO_EN_PAPEL : TRAS_EL_SELLO);
+  }, [aLaVista, comandaALaVista, comandaSellada]);
 
   // La foto del fondo (`Fondo`) y la comanda de al lado acompañan al puesto.
   useEffect(() => {

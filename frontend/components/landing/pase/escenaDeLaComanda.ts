@@ -4,7 +4,7 @@ import { crearPapel, type Papel } from "./papel";
 /** Lo que tiene que verse: de qué puesto es la comanda (`null`, todavía ninguna) y si ya recibió el «¡Oído!». */
 export type Comanda = { puesto: string | null; sellada: boolean };
 
-/** Cuánto queda arrugada la hoja cuando descansa: es papel, no una tarjeta. */
+/** Cuánto queda arrugada la hoja cuando descansa: es papel, no una tarjeta. Con el golpe del sello no pasa de `LISA` (`papel.ts`). */
 const EN_REPOSO = 0.4;
 /** Los tirones con los que sale el papel, renglón por renglón. */
 const TIRONES = 13;
@@ -172,13 +172,13 @@ export function crearEscenaDeLaComanda(lienzo: HTMLCanvasElement, lugar: HTMLEle
     medir();
     ro.observe(inicio);
     ro.observe(lugar);
-    andar();
+    await andar();
   })().catch(() => vive && avisar.falla());
 
   return {
     mostrar(comanda: Comanda) {
       meta = comanda;
-      andar();
+      andar().catch(() => vive && avisar.falla());
     },
     terminar() {
       vive = false;

@@ -25,10 +25,16 @@ export default function ComandaDePapel({
   const escena = useRef<EscenaDeLaComanda>(null);
 
   useEffect(() => {
-    const suya = crearEscenaDeLaComanda(lienzo.current!, lugar.current!, { imprime: alImprimir, falla: alFallar });
+    let suya: EscenaDeLaComanda | null = null;
+    try {
+      suya = crearEscenaDeLaComanda(lienzo.current!, lugar.current!, { imprime: alImprimir, falla: alFallar });
+    } catch {
+      // Es un adorno: si algo no anda, la página sigue con la comanda de siempre.
+    }
     if (!suya) return alFallar();
     escena.current = suya;
-    return () => suya.terminar();
+    const { terminar } = suya;
+    return terminar;
   }, [lugar, alImprimir, alFallar]);
 
   useEffect(() => {

@@ -172,6 +172,8 @@ precargarían igual.
   hacia la derecha: nunca se ven juntas.
   **Nada se dice dos veces ni se ve cortado:** en el celular se va la pantalla de
   la comanda, que repetía el primer paso del mapa; en la compu va sin título, con el
-  pedido del ancho del papel. «Pedís» muestra un pedido corto
-  con lo que se paga, en lugar de explicarlo. La escena llega al borde de abajo
-  con la barra del navegador a la vista o escondida.
+  pedido del ancho del papel. Ahí el papel es de verdad (`ComandaDePapel`, WebGL2 sin
+  biblioteca): cuando el título pasa a otro oficio se hace un bollo y se cae. En
+  tablet, sin placa de video o con «reducir movimiento» queda la comanda de antes.
+  «Pedís» muestra un pedido corto con lo que se paga, en lugar de explicarlo. La
+  escena llega al borde de abajo con la barra del navegador a la vista o escondida.
