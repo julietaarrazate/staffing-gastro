@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { api } from "@/lib/api";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { ApiError, api } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
 import { MyReview, Review, Shift } from "@/lib/types";
@@ -44,12 +44,12 @@ export default function ReviewBox({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ mensaje: string; delComentario: boolean } | null>(null);
+  const idError = useId();
   const [submitting, setSubmitting] = useState(false);
-  // «¿Llegó a horario?»: `null` = sin responder (no cuenta). Una vez enviada
-  // la respuesta no se manda de nuevo si la reseña falla y se reintenta.
+  // «¿Llegó a horario?»: `null` = sin responder (no cuenta).
   const [llegoAHorario, setLlegoAHorario] = useState<boolean | null>(null);
-  const [llegadaEnviada, setLlegadaEnviada] = useState(false);
+  const [llegadaSinGuardar, setLlegadaSinGuardar] = useState(false);
   // Idempotencia (product/IDEMPOTENCIA_SPEC.md): una key por intento de
   // calificar. Se reusa mientras el pedido (rating+comment) sea el mismo
   // que el último intento (reintento manual tras un error de red); si el
@@ -125,8 +125,43 @@ export default function ReviewBox({
             Ocultamos este comentario porque no cumple las reglas. La nota sigue contando.
           </p>
         )}
+        {llegadaSinGuardar && (
+          <p role="alert" className="mt-1.5 text-sm text-danger-text">
+            Tu calificación quedó guardada, pero no pudimos guardar si llegó a horario.{" "}
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={async () => {
+                setSubmitting(true);
+                await guardarLlegada();
+                setSubmitting(false);
+              }}
+              className="font-semibold underline decoration-danger/40 underline-offset-2 hover:opacity-80"
+            >
+              Reintentar
+            </button>
+          </p>
+        )}
       </div>
     );
+  }
+
+  /** Se responde una sola vez y no se cambia: por eso va después de la reseña,
+   *  que el servidor puede rechazar por el comentario. */
+  async function guardarLlegada() {
+    if (!preguntarLlegada || llegoAHorario === null || !token) return;
+    try {
+      const updated = await api.post<Shift>(
+        `/shifts/${shiftId}/arrival-at-close`,
+        { on_time: llegoAHorario },
+        token
+      );
+      setLlegadaSinGuardar(false);
+      onLlegadaRespondida?.(updated);
+    } catch (err) {
+      // 400: el turno ya no la pide. Se cortó la conexión y sí había llegado.
+      setLlegadaSinGuardar(!(err instanceof ApiError && err.status === 400));
+    }
   }
 
   async function submit(e: React.FormEvent) {
@@ -135,15 +170,6 @@ export default function ReviewBox({
     setSubmitting(true);
     setError(null);
     try {
-      if (preguntarLlegada && llegoAHorario !== null && !llegadaEnviada) {
-        const updated = await api.post<Shift>(
-          `/shifts/${shiftId}/arrival-at-close`,
-          { on_time: llegoAHorario },
-          token
-        );
-        setLlegadaEnviada(true);
-        onLlegadaRespondida?.(updated);
-      }
       const created = await api.post<Review>(
         `/reviews/shifts/${shiftId}`,
         { rating, comment: comment || null },
@@ -151,10 +177,14 @@ export default function ReviewBox({
         undefined,
         idempotencyKeyForCurrentInput()
       );
+      await guardarLlegada();
       setReviews((prev) => [...prev, created]);
       onCalificado?.(created);
     } catch (err) {
-      setError(getErrorMessage(err, "No se pudo enviar la calificación"));
+      setError({
+        mensaje: getErrorMessage(err, "No se pudo enviar la calificación"),
+        delComentario: err instanceof ApiError && Boolean(err.code?.startsWith("resena_")),
+      });
     } finally {
       setSubmitting(false);
     }
@@ -172,9 +202,16 @@ export default function ReviewBox({
         placeholder="Comentario (opcional)"
         maxLength={1000}
         rows={2}
+        aria-invalid={error?.delComentario || undefined}
+        aria-describedby={error?.delComentario ? idError : undefined}
         className="mt-2 w-full rounded-lg border border-line px-2.5 py-1.5 text-sm"
       />
-      {preguntarLlegada && !llegadaEnviada && (
+      {error?.delComentario && (
+        <p id={idError} role="alert" className="mt-1 text-sm text-danger-text">
+          {error.mensaje}
+        </p>
+      )}
+      {preguntarLlegada && (
         <fieldset className="mt-3" data-testid="pregunta-llegada">
           <legend className="text-xs font-semibold text-ink-soft">
             {minutosTarde != null
@@ -208,7 +245,11 @@ export default function ReviewBox({
       <p className="mt-2 text-xs text-ink-soft">
         Una vez enviada, la calificación no se puede cambiar ni borrar.
       </p>
-      {error && <p className="mt-1 text-sm text-danger-text">{error}</p>}
+      {error && !error.delComentario && (
+        <p role="alert" className="mt-1 text-sm text-danger-text">
+          {error.mensaje}
+        </p>
+      )}
       <div className="mt-2">
         {/* En azul hondo, no en ámbar (2026-11-20): Mis turnos y el panel del
             comercio ya tienen su ámbar, y este era el segundo de la pantalla. */}

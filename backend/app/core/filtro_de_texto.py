@@ -47,10 +47,6 @@ _AGRESIONES: tuple = (
     r"(?! (?:con|de|a) (?:el |la |los |las )?(?:trabajo|laburo|pedido|turno|cansancio|calor|risa|preguntas))",
     r"\bte (?:voy a )?(?:romper|rompo) (?:la cara|toda|todo|los dientes)\b",
     r"\bse donde (?:vivis|vives|trabajas)\b",
-    # Discriminación dicha como insulto. La palabra sola no alcanza: «negro» es
-    # también un color.
-    r"\b(?:negr|bolit|bolivian|paraguay|peruan|venezolan|chilen|indi|judi|viller|gord|viej|"
-    r"put|trol|trav|mogolic|enan)[oa]s? de mierda\b",
     # Sexual explícito y pedidos de fotos íntimas.
     r"\bnudes?\b",
     r"\bsexting\b",

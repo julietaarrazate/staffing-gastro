@@ -47,7 +47,7 @@ function Pie({ review }: { review: Review }) {
       {review.comment && (
         // El área de toque llega a 44 px sin agrandar el renglón.
         <Link href={reportReviewHref(review.shift_id)} className="-my-3.5 ml-auto py-3.5 pl-3 font-semibold underline underline-offset-2">
-          Reportar<span className="sr-only"> este comentario</span>
+          Reportar<span className="sr-only"> este comentario del {formatReviewDate(review.created_at)}</span>
         </Link>
       )}
     </div>

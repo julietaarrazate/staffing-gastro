@@ -136,9 +136,9 @@ class ReviewService:
 
     # --- moderación (sólo administración) ---
 
-    async def list_for_admin(self, user_id: UUID, *, limit: int = 50) -> list[Review]:
+    async def list_for_admin(self, user_id: UUID, *, limit: int, offset: int) -> list[Review]:
         """Las que recibió y dejó una persona, con el comentario completo."""
-        return await self._reviews.list_involving(user_id, limit=limit)
+        return await self._reviews.list_involving(user_id, limit=limit, offset=offset)
 
     async def set_comment_hidden(
         self, admin_user_id: UUID, review_id: UUID, *, hidden: bool

@@ -156,8 +156,8 @@ for (const [tema, ancho] of CASOS) {
     await page.getByRole("button", { name: "Enviar calificación" }).click();
     await expect(page.getByText("Tu calificación").first()).toBeVisible();
     expect(pedidos).toEqual([
-      { url: "/api/v1/shifts/c1/arrival-at-close", body: { on_time: true } },
       { url: "/api/v1/reviews/shifts/c1", body: { rating: 5, comment: null } },
+      { url: "/api/v1/shifts/c1/arrival-at-close", body: { on_time: true } },
     ]);
   });
 }
@@ -180,7 +180,7 @@ for (const [tema, ancho] of CASOS) {
     await captura(page, "resena-llegada-tarde", tema, ancho, ancho < 1024);
     await page.getByRole("button", { name: "Enviar calificación" }).click();
     await expect(page.getByText("Tu calificación").first()).toBeVisible();
-    expect(pedidos[0]).toEqual({ url: "/api/v1/shifts/c1/arrival-at-close", body: { on_time: true } });
+    expect(pedidos[1]).toEqual({ url: "/api/v1/shifts/c1/arrival-at-close", body: { on_time: true } });
   });
 }
 

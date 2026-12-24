@@ -55,6 +55,29 @@ describe("los turnos cargados del panel", () => {
     expect([t.pedidos, t.desde]).toEqual([100, "2026-08-23"]);
   });
 
+  it("si se cierran más de los que entran en una página, los que faltan se piden", () => {
+    // Un evento de 60 puestos, todavía sin historial, y se cancela entero.
+    const puesto = (i: number, status: ShiftStatus) => turno(`e${i}`, "2026-12-26T15:00:00Z", status);
+    const evento = (status: ShiftStatus) => Array.from({ length: 60 }, (_, i) => puesto(i, status));
+    let t = conCarga(SIN_TURNOS, evento("publicado"));
+    expect(t.desde).toBeNull();
+    t = conCarga(t, evento("cancelado").slice(0, HISTORIAL_POR_PAGINA));
+    expect(faltaHistorial(t, "2026-12-21")).toBe(true);
+    t = conPagina(t, evento("cancelado").slice(t.pedidos));
+    expect(new Set(ids(t)).size).toBe(60);
+    expect([ids(t).length, t.desde]).toEqual([60, null]);
+  });
+
+  it("al volver a contar no se pierde lo que ya estaba a la vista", () => {
+    let t = conCarga(SIN_TURNOS, [activo, turno("viejo", "2026-09-01T15:00:00Z", "finalizado"), ...pagina(50)]);
+    t = conPagina(t, pagina(50, 50));
+    // «viejo» se marcó pagado desde otro teléfono: queda más atrás que la primera página.
+    t = conCarga(t, [activo, ...pagina(50)]);
+    expect(ids(t)).toHaveLength(101);
+    expect([t.pedidos, t.desde]).toEqual([50, "2026-10-12"]);
+    expect(faltaHistorial(t, "2026-08-31")).toBe(true);
+  });
+
   it("un activo que no volvió ya no está; lo que llega pisa a lo que había", () => {
     const t = conCarga(conCarga(SIN_TURNOS, [activo, turno("b", "2026-12-21T15:00:00Z", "asignado")]), [
       { ...activo, status: "confirmado" },

@@ -61,6 +61,7 @@ NORMALES = [
     "Cuál es el alias del bar",
     "te voy a matar con el trabajo",
     "DNI 30123456",
+    "El horno viejo de mierda no prende",
 ]
 
 

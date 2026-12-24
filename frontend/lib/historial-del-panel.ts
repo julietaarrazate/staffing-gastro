@@ -32,12 +32,18 @@ function hastaDonde(pagina: Shift[]): string | null {
 }
 
 /** Lo que trajo `GET /shifts/me`, la primera vez o al refrescar. De lo que ya
- *  estaba se conserva sólo el historial: un activo que no volvió dejó de serlo. */
+ *  estaba se conserva sólo el historial: un activo que no volvió dejó de serlo.
+ *  Si además la página del historial vino llena, puede haberse cerrado y estar
+ *  más atrás (cancelar un evento de 60 puestos): se vuelve a contar desde esa
+ *  página, y lo que falte se pide de nuevo. */
 export function conCarga(antes: TurnosDelPanel, data: Shift[]): TurnosDelPanel {
   const llegaron = new Set(data.map((s) => s.id));
-  const shifts = [...data, ...antes.shifts.filter((s) => esHistorial(s) && !llegaron.has(s.id))];
-  if (antes.pedidos > 0) return { ...antes, shifts };
-  return { shifts, pedidos: HISTORIAL_POR_PAGINA, desde: hastaDonde(data) };
+  const noVolvieron = antes.shifts.filter((s) => !llegaron.has(s.id));
+  const shifts = [...data, ...noVolvieron.filter(esHistorial)];
+  const desde = hastaDonde(data);
+  const seCerroAlguno = desde !== null && !noVolvieron.every(esHistorial);
+  if (antes.pedidos > 0 && !seCerroAlguno) return { ...antes, shifts };
+  return { shifts, pedidos: HISTORIAL_POR_PAGINA, desde };
 }
 
 /** La página que sigue del historial. */

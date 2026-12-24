@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { setPerfilFaltanteHandler } from "@/lib/perfil-faltante";
 import { bienvenidaHref } from "@/lib/safe-next";
 import { Button, Modal } from "@/components/ui";
@@ -14,15 +14,18 @@ import { Button, Modal } from "@/components/ui";
  */
 export default function PerfilSinTerminar() {
   const router = useRouter();
-  const [turno, setTurno] = useState<string | null>(null);
+  const pathname = usePathname();
+  // Vive arriba de todas las pantallas: si se vuelve atrás, no va en la otra.
+  const [aviso, setAviso] = useState<{ turno: string; en: string } | null>(null);
+  const abierto = aviso !== null && aviso.en === pathname;
 
   useEffect(() => {
-    setPerfilFaltanteHandler(setTurno);
+    setPerfilFaltanteHandler((turno) => setAviso({ turno, en: window.location.pathname }));
     return () => setPerfilFaltanteHandler(null);
   }, []);
 
   return (
-    <Modal open={turno !== null} onClose={() => setTurno(null)} title="Te falta completar tu perfil">
+    <Modal open={abierto} onClose={() => setAviso(null)} title="Te falta completar tu perfil">
       <div data-testid="aviso-perfil-sin-terminar">
         <p className="text-sm text-ink-soft">
           Para postularte completá tu zona y tus oficios. Al terminar volvés a este turno.
@@ -31,13 +34,13 @@ export default function PerfilSinTerminar() {
           <Button
             fullWidth
             onClick={() => {
-              setTurno(null);
-              router.push(bienvenidaHref(turno));
+              setAviso(null);
+              router.push(bienvenidaHref(aviso?.turno ?? null));
             }}
           >
             Completar mi perfil
           </Button>
-          <Button variant="ghost" fullWidth onClick={() => setTurno(null)}>
+          <Button variant="ghost" fullWidth onClick={() => setAviso(null)}>
             Ahora no
           </Button>
         </div>

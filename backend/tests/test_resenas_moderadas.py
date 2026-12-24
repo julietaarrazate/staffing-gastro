@@ -1,8 +1,10 @@
 """El comentario de una reseña (auditoría previa a la beta, punto 12).
 
-Pasa por el mismo filtro que el chat y, si igual se cuela algo, la
+Pasa por un filtro parecido al del chat y, si igual se cuela algo, la
 administración lo oculta. La nota no cambia nunca.
 """
+
+from uuid import uuid4
 
 import pytest
 from httpx import AsyncClient
@@ -28,6 +30,10 @@ ADMIN = "moderacion@oido.com.ar"
         "Me gritaron toda la noche y no me dieron de comer.",
         "La vajilla negra de la mesa 4 estaba rota. El trato, malísimo.",
         "Volvería. 10 puntos!!! 👏",
+        "Muy bueno.es puntual y buen trabajo . Es para volver a llamar",
+        "Trabajé con una cafetera vieja de mierda y un horno viejo de mierda.",
+        "No contestó mi WhatsApp. Me pidió el documento y me dejó 12 horas parado.",
+        "Su Instagram dice que es un bar tranquilo: no lo es.",
     ],
 )
 def test_contar_lo_que_paso_se_puede(texto: str):
@@ -41,10 +47,20 @@ def test_contar_lo_que_paso_se_puede(texto: str):
         ("Escribime a ana.paz@gmail.com", "contacto"),
         ("Buscame como @anapaz en insta", "contacto"),
         ("Es Ana Paz, DNI 30.123.456", "contacto"),
+        ("DNI n° 30 123 456", "contacto"),
+        ("Su documento es 30.123.456", "contacto"),
+        ("CUIT 20-30123456-7", "contacto"),
+        ("Mi insta es juanperez", "contacto"),
+        ("Mi IG: juanperez", "contacto"),
         ("Mirá www.otrabolsa.com.ar", "link"),
         ("Está todo en bit . ly/abc", "link"),
+        ("Entrá a otrabolsa.es", "link"),
+        ("Mirá www.otrabolsa.es ahora", "link"),
         ("Sos un hijo de puta", "contenido"),
         ("Negro de mierda", "contenido"),
+        ("Son unos bolivianos de mierda", "contenido"),
+        ("El dueño es un viejo de mierda", "contenido"),
+        ("Pésimo. Gorda de mierda", "contenido"),
         ("Te voy a matar", "contenido"),
     ],
 )
@@ -134,9 +150,13 @@ async def test_ocultar_deja_la_nota_y_saca_el_comentario_de_todos_lados(
         True,
         False,
     )
-    # Sigue siendo un dato de la persona: está en sus datos.
-    datos = (await client.get(EXPORT, headers=persona)).text
-    assert "Texto feo" in datos
+    # En los datos que se descargan: entero para quien lo escribió; a quien lo
+    # recibió se le dice que está, sin el texto.
+    [dejada] = (await client.get(EXPORT, headers=duenio)).json()["resenas_que_dejaste"]
+    [recibida] = (await client.get(EXPORT, headers=persona)).json()["resenas_que_recibiste"]
+    assert (dejada["comentario"], dejada["comentario_oculto_en_la_app"]) == ("Texto feo", True)
+    assert (recibida["comentario"], recibida["comentario_oculto_en_la_app"]) == (None, True)
+    assert recibida["puntaje"] == 1
 
     assert await ver(False) == 204
     assert await que_se_ve() == a_la_vista
@@ -163,3 +183,12 @@ async def test_moderar_es_solo_de_la_administracion(client: AsyncClient, session
     for id_ in (sin["id"], con["shift_id"]):
         resp = await client.put(ruta.format(id_), headers=admin, json={"hidden": True})
         assert resp.status_code == 404
+
+    async def ficha(id_, **pagina):
+        return await client.get(f"{API}/admin/users/{id_}/reviews", headers=admin, params=pagina)
+
+    # La que recibió y la que dejó, la más nueva primero, también de a páginas.
+    persona_id = con["reviewee_user_id"]
+    assert [r["id"] for r in (await ficha(persona_id)).json()] == [sin["id"], con["id"]]
+    assert [r["id"] for r in (await ficha(persona_id, limit=1, offset=1)).json()] == [con["id"]]
+    assert (await ficha(uuid4())).status_code == 404

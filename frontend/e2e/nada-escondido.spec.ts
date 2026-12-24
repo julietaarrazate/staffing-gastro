@@ -257,6 +257,8 @@ for (const tam of TAMANOS) {
         resena("r3", { other_name: null }),
         resena("r4", { comment: "La cuarta queda guardada." }),
       ];
+      const deAntes = Array.from({ length: 48 }, (_, i) => resena(`v${i}`, { created_at: a(-10 - i) }));
+      let conHistoria = false;
       await page.route("**/api/v1/admin/users/u-ana", (r) =>
         r.fulfill(json({
           user: { id: "u-ana", email: "ana@oido.test", full_name: "Ana Mozo", role: "worker", status: "activo", is_verified: true, created_at: a(-60), photo_url: null },
@@ -264,7 +266,11 @@ for (const tam of TAMANOS) {
           company: null, recent_shifts: [], tickets: [],
         }))
       );
-      await page.route("**/api/v1/admin/users/u-ana/reviews", (r) => r.fulfill(json(resenas)));
+      await page.route(/\/api\/v1\/admin\/users\/u-ana\/reviews/, (r) => {
+        const desde = Number(new URL(r.request().url()).searchParams.get("offset"));
+        const todas = conHistoria ? [...resenas, ...deAntes] : resenas;
+        return r.fulfill(json(todas.slice(desde, desde + 50)));
+      });
       const cambios: unknown[] = [];
       let falla = false;
       await page.route("**/api/v1/admin/reviews/r1/comment-visibility", (r) => {
@@ -304,6 +310,15 @@ for (const tam of TAMANOS) {
 
       await page.getByRole("button", { name: "Ver las 4" }).click();
       await expect(lista).toHaveCount(4);
+
+      // Con más de una página se llega hasta la más vieja.
+      conHistoria = true;
+      await page.reload();
+      await page.getByRole("button", { name: "Ver todas" }).click();
+      await expect(lista).toHaveCount(50);
+      await page.getByRole("button", { name: "Ver más" }).click();
+      await expect(lista).toHaveCount(52);
+      await expect(page.getByRole("button", { name: "Ver más" })).toHaveCount(0);
     });
 
     test("Perfil: un comentario recibido se puede reportar, y la consulta ya dice sobre qué es", async ({ page }) => {
@@ -317,7 +332,7 @@ for (const tam of TAMANOS) {
         r.fulfill(json([{ id: "r1", shift_id: turno, reviewer_user_id: "c1", reviewee_user_id: "u", rating: 2, comment: "Un comentario que no corresponde.", created_at: a(-2) }]))
       );
       await page.goto("/profile");
-      const reportar = page.getByRole("link", { name: "Reportar este comentario" });
+      const reportar = page.getByRole("link", { name: "Reportar este comentario del" });
       await expect(reportar).toBeVisible();
       const caja = (await reportar.boundingBox())!;
       expect(Math.min(caja.width, caja.height)).toBeGreaterThanOrEqual(43.9);

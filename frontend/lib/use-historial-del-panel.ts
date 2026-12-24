@@ -9,7 +9,7 @@ import type { Shift } from "@/lib/types";
 /**
  * Trae solo el historial que le falta a la semana que se ve: al ir hacia atrás
  * pide las páginas de a una, hasta cubrirla. Si una falla no insiste: queda el
- * error, y sigue con `reintentar`.
+ * error, y sigue con `reintentar` o al ir a otra semana.
  */
 export function useHistorialDelPanel({
   token,
@@ -26,7 +26,8 @@ export function useHistorialDelPanel({
   /** El lunes de la semana que se ve («YYYY-MM-DD»). */
   inicioDeSemana: string;
 }) {
-  const [error, setError] = useState<string | null>(null);
+  const [fallo, setFallo] = useState<{ semana: string; mensaje: string } | null>(null);
+  const error = fallo?.semana === inicioDeSemana ? fallo.mensaje : null;
   const falta = listo && faltaHistorial(turnos, inicioDeSemana);
   const { pedidos } = turnos;
 
@@ -39,17 +40,17 @@ export function useHistorialDelPanel({
         if (vigente) setTurnos((antes) => conPagina(antes, pagina));
       })
       .catch((err) => {
-        if (vigente) setError(getErrorMessage(err, "No pudimos traer los turnos de esas fechas"));
+        if (vigente) setFallo({ semana: inicioDeSemana, mensaje: getErrorMessage(err, "No pudimos traer los turnos de esas fechas") });
       });
     return () => {
       vigente = false;
     };
-  }, [token, falta, error, pedidos, setTurnos]);
+  }, [token, falta, error, pedidos, setTurnos, inicioDeSemana]);
 
   return {
     /** A esta semana todavía le puede faltar algún turno. */
     falta,
     error: falta ? error : null,
-    reintentar: () => setError(null),
+    reintentar: () => setFallo(null),
   };
 }

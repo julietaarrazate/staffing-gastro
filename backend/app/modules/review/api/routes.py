@@ -4,7 +4,7 @@ from collections.abc import Awaitable, Callable
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.core.idempotency import IdempotencyRecorder, idempotent
 from app.modules.admin.api.dependencies import (
@@ -163,13 +163,19 @@ async def user_reviews(
     names: Annotated[
         Callable[[list[UUID]], Awaitable[dict[UUID, str]]], Depends(get_user_names)
     ],
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ):
-    reviews = await service.list_for_admin(user_id)
+    reviews = await service.list_for_admin(user_id, limit=limit, offset=offset)
     otros = {
         r.id: r.reviewee_user_id if r.reviewer_user_id == user_id else r.reviewer_user_id
         for r in reviews
     }
-    nombres = await names(list(set(otros.values())))
+    nombres = await names([user_id, *set(otros.values())])
+    if user_id not in nombres:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Usuario no encontrado"
+        )
     return [
         AdminReviewResponse(
             id=r.id,

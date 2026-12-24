@@ -103,7 +103,7 @@ class SqlAlchemyReviewRepository(ReviewRepository):
         result = await self._session.execute(stmt)
         return {m.shift_id: _to_entity(m) for m in result.scalars().all()}
 
-    async def list_involving(self, user_id: UUID, *, limit: int) -> list[Review]:
+    async def list_involving(self, user_id: UUID, *, limit: int, offset: int) -> list[Review]:
         stmt = (
             select(ReviewModel)
             .where(
@@ -114,6 +114,7 @@ class SqlAlchemyReviewRepository(ReviewRepository):
             )
             .order_by(ReviewModel.created_at.desc(), ReviewModel.id)
             .limit(limit)
+            .offset(offset)
         )
         result = await self._session.execute(stmt)
         return [_to_entity(m) for m in result.scalars().all()]

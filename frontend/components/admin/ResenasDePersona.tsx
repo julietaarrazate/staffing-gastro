@@ -14,6 +14,7 @@ import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
 
 /** Cuántas se ven sin desplegar. */
 const A_LA_VISTA = 3;
+const PAGINA = 50;
 
 /**
  * «Reseñas» en la ficha de una persona: las que recibió y las que dejó, las más
@@ -24,6 +25,8 @@ const A_LA_VISTA = 3;
 export default function ResenasDePersona({ userId, token, compu }: { userId: string; token: string; compu: boolean }) {
   const [resenas, setResenas] = useState<AdminReview[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [hayMas, setHayMas] = useState(false);
+  const [cargandoMas, setCargandoMas] = useState(false);
   const [todas, setTodas] = useState(false);
   const [ocupada, setOcupada] = useState<string | null>(null);
   // El botón cambia de «Ocultar» a «Volver a mostrar» en el mismo lugar: un
@@ -31,20 +34,45 @@ export default function ResenasDePersona({ userId, token, compu }: { userId: str
   const tapGuard = useTapGuard();
   const toast = useToast();
 
+  const pedir = useCallback(
+    (desde: number) =>
+      api.get<AdminReview[]>(`/admin/users/${userId}/reviews?limit=${PAGINA}&offset=${desde}`, token),
+    [userId, token],
+  );
+
   const cargar = useCallback(() => {
     setError(null);
-    api
-      .get<AdminReview[]>(`/admin/users/${userId}/reviews`, token)
-      .then(setResenas)
+    pedir(0)
+      .then((pagina) => {
+        setResenas(pagina);
+        setHayMas(pagina.length === PAGINA);
+      })
       .catch((err) => {
         if (isNotFound(err)) setResenas([]);
         else setError(getErrorMessage(err, "No pudimos cargar las reseñas"));
       });
-  }, [userId, token]);
+  }, [pedir]);
 
   useEffect(() => {
     cargar();
   }, [cargar]);
+
+  async function verMas() {
+    setCargandoMas(true);
+    try {
+      const pagina = await pedir(resenas?.length ?? 0);
+      setResenas((antes) => {
+        // Si entró una reseña nueva, la lista se corrió un lugar: la que ya estaba no se repite.
+        const vistas = new Set((antes ?? []).map((r) => r.id));
+        return [...(antes ?? []), ...pagina.filter((r) => !vistas.has(r.id))];
+      });
+      setHayMas(pagina.length === PAGINA);
+    } catch (err) {
+      toast(getErrorMessage(err, "No pudimos cargar más reseñas"), "error");
+    } finally {
+      setCargandoMas(false);
+    }
+  }
 
   function cambiar(resena: AdminReview) {
     const hidden = !resena.comment_hidden;
@@ -110,6 +138,11 @@ export default function ResenasDePersona({ userId, token, compu }: { userId: str
           </li>
         ))}
       </ul>
+      {todas && hayMas && (
+        <Button size="sm" variant="surface" className="mt-3" loading={cargandoMas} onClick={verMas}>
+          Ver más
+        </Button>
+      )}
       {resenas!.length > A_LA_VISTA && (
         <button
           type="button"
@@ -117,7 +150,7 @@ export default function ResenasDePersona({ userId, token, compu }: { userId: str
           onClick={() => setTodas((v) => !v)}
           className={compu ? "enlace-compu mt-2" : "flex min-h-11 items-center px-1 text-sm font-semibold text-primary-text"}
         >
-          {todas ? "Ver menos" : `Ver las ${resenas!.length}`}
+          {todas ? "Ver menos" : hayMas ? "Ver todas" : `Ver las ${resenas!.length}`}
         </button>
       )}
     </>

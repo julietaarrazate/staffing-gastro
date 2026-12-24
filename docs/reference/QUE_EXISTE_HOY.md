@@ -239,6 +239,8 @@ listados más abajo.
   Quien lo recibe lo puede **reportar** desde su perfil, y la administración lo
   puede **ocultar** y volver a mostrar desde la ficha de la persona. Ocultar no
   cambia la nota ni el promedio. Las reseñas de antes no se revisaron solas.
+  En «Descargar mis datos», un comentario oculto va entero para quien lo
+  escribió; a quien lo recibió se le dice que está guardado, sin el texto.
 - **El Panel del comercio muestra todos los turnos activos** (2026-12-24),
   tenga los que tenga; el historial llega solo al ir a semanas anteriores.
 - **Quien no terminó su perfil ve qué le falta** (2026-12-24) en «Mis turnos»,

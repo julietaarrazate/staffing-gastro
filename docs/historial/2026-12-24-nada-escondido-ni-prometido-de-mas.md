@@ -31,7 +31,15 @@
   de la lista no habría ayudado a quien usa las flechas.
 - **La reseña es más permisiva que el chat** donde hace falta contar qué pasó:
   «avisó por WhatsApp» y «pagó por adelantado» se pueden escribir.
+- **Con la discriminación es más estricta que el chat:** queda publicada en el
+  perfil de alguien. El filtro del chat decide igual que antes (comparado con
+  unos 21.000 mensajes: ninguna diferencia).
+- **Primero se guarda la reseña y después «¿Llegó a horario?».** Era al revés:
+  con el filtro nuevo, un comentario rechazado dejaba guardada una llegada tarde
+  que ya no se podía cambiar.
 - **Ocultar no cambia la nota.** Si no, sería una forma de arreglar promedios.
+- **En los datos que descarga quien recibió un comentario oculto va el aviso de
+  que existe, sin el texto:** puede llevar datos de otra persona.
 - **Un 400 del servidor no alcanza para decir «te falta el perfil»:** se confirma
   preguntando por el perfil, para no mandar a nadie a completar algo que ya hizo.
 

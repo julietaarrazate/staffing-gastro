@@ -33,7 +33,7 @@ class ReviewRepository(ABC):
         sola consulta. Los turnos sin su reseña no están."""
 
     @abstractmethod
-    async def list_involving(self, user_id: UUID, *, limit: int) -> list[Review]:
+    async def list_involving(self, user_id: UUID, *, limit: int, offset: int) -> list[Review]:
         """Las que recibió y las que dejó una persona, las más nuevas primero.
         Para la administración: incluye las de cuentas de prueba."""
 
