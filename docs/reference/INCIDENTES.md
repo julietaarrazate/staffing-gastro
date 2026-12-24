@@ -46,7 +46,12 @@ o `module factory is not available`, todos juntos en pocos minutos. Antes de bus
    Desde el 2026-12-20 esos errores ya no se mandan cuando la app sabe que es vieja y se va a
    recargar; si igual llegan, es porque no pudo recargar (ya lo había hecho hace menos de 30 s y
    seguía vieja: mirá si algo sirve código viejo, como una caché).
-3. **Si el `release` es el commit en producción**, es un bug de esa versión: se investiga como
+3. **Si el `release` es el commit en producción y el error es `(0 , x.y) is not a function` o
+   `module factory is not available`**, puede ser una copia guardada antes del 2026-12-21, que el
+   navegador podía usar 30 días sin preguntar. Pasó el 2026-12-24; desde ese cambio la app pregunta
+   siempre (`historial/2026-12-24-copias-viejas-en-el-navegador.md`, `lib/navegacion-al-dia.ts`).
+   Si vuelve con un `release` posterior, seguí con el punto 4.
+4. **Si el `release` es el commit en producción**, es un bug de esa versión: se investiga como
    cualquier otro. Antes, una comprobación de un minuto: pedí el archivo del primer renglón de la
    traza (`curl -sI https://www.oido.com.ar/_next/static/chunks/<archivo>.js`). Si da 404, ese
    archivo no es del build publicado: el navegador mostró una pantalla guardada de una versión

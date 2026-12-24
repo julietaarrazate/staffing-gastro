@@ -1,3 +1,5 @@
+import { createServer, request as pedir } from "node:http";
+import type { AddressInfo } from "node:net";
 import { test, expect, type Page } from "@playwright/test";
 import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash } from "./mocks";
 
@@ -133,4 +135,56 @@ test("un error de dibujo sin versión nueva no recarga: muestra «Algo salió ma
   await expect(page.getByText("Algo salió mal")).toBeVisible({ timeout: 15_000 });
   await page.waitForTimeout(1_500);
   expect(cargas).toBe(1);
+});
+
+/**
+ * Sentry STAFFYA-BACKEND-W, 2026-12-24: lo que el navegador guardó antes del
+ * 2026-12-21 conserva 30 días de permiso para usarse sin preguntar, y le metía
+ * código viejo a una página recién cargada (`lib/navegacion-al-dia.ts`). Va por
+ * un servidor propio adelante de la app, sin `page.route`: interceptar apaga la
+ * caché del navegador, que es justo lo que se prueba.
+ */
+test("una respuesta de navegación guardada con permiso de copia vieja no se usa sin preguntar", async ({ page, baseURL }) => {
+  const app = new URL(baseURL!);
+  let version = "vieja";
+  const servidor = createServer((req, res) => {
+    const salida = pedir(
+      { host: app.hostname, port: app.port, path: req.url, method: req.method, headers: req.headers },
+      (r) => {
+        const headers = { ...r.headers };
+        if (/x-component/.test(String(headers["content-type"]))) {
+          headers["cache-control"] = "s-maxage=31536000, stale-while-revalidate=2592000";
+          headers["x-version-e2e"] = version;
+        }
+        res.writeHead(r.statusCode ?? 502, headers);
+        r.pipe(res);
+      },
+    );
+    salida.on("error", () => res.destroy());
+    req.pipe(salida);
+  });
+  await new Promise<void>((ok) => servidor.listen(0, "localhost", ok));
+  try {
+    const origen = `http://localhost:${(servidor.address() as AddressInfo).port}`;
+    await skipSplash(page);
+    const vistas: string[] = [];
+    page.on("response", (r) => {
+      const v = r.headers()["x-version-e2e"];
+      if (v) vistas.push(v);
+    });
+    await page.goto(`${origen}/precios`);
+    await expect.poll(() => vistas.length, { timeout: 15_000 }).toBeGreaterThan(3);
+    await page.waitForLoadState("networkidle");
+    expect(new Set(vistas)).toEqual(new Set(["vieja"]));
+
+    version = "nueva";
+    vistas.length = 0;
+    await page.goto(`${origen}/precios`);
+    await expect.poll(() => vistas.length, { timeout: 15_000 }).toBeGreaterThan(3);
+    await page.waitForLoadState("networkidle");
+    expect(vistas.filter((v) => v === "vieja")).toEqual([]);
+  } finally {
+    servidor.closeAllConnections();
+    servidor.close();
+  }
 });
