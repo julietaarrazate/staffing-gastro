@@ -9507,6 +9507,27 @@ html:has([data-palette="pase"]) body {
     opacity: 0;
   }
 }
+/* Los dos márgenes de la landing (Julieta, 2026-12-24). En la compu, lo que
+   enmarca se apoya en los mismos que el encabezado: el inicio, el mensaje de
+   Martín, el mosaico, el panel del mapa y el pie. El corte es el `lg:` de
+   Tailwind. */
+.pase-margenes {
+  --pase-margen: 1rem;
+}
+@media (min-width: 40rem) {
+  .pase-margenes {
+    --pase-margen: 1.5rem;
+  }
+}
+@media (min-width: 64rem) {
+  .pase-margenes {
+    --pase-margen: clamp(2.5rem, 3vw, 4rem);
+  }
+  /* Crece con la pantalla; el alto lo frena en una notebook baja. */
+  .pase-inicio-titulo {
+    font-size: clamp(4.5rem, min(6.4vw, 14.5svh), 8.5rem);
+  }
+}
 .pase-entra {
   animation: pase-sube 0.8s cubic-bezier(0.16, 1, 0.3, 1) var(--t, 0s) backwards;
 }
@@ -9566,6 +9587,15 @@ html:has([data-palette="pase"]) body {
    un brazo con flash): esta sombra lo despega sin apagarle la cara. */
 .pase-velo-texto {
   background: radial-gradient(closest-side, rgb(10 10 10 / 0.6) 40%, transparent);
+}
+/* En la compu entra desde el borde de la pantalla, donde está el texto, y se
+   va antes de la cara. */
+@media (min-width: 64rem) {
+  .pase-velo-texto {
+    inset: -7rem auto -7rem calc(-1 * var(--pase-margen));
+    width: 52vw;
+    background: radial-gradient(farthest-side at 0 50%, rgb(10 10 10 / 0.72) 45%, transparent);
+  }
 }
 @keyframes pase-fondo-respira {
   from {
@@ -9713,6 +9743,7 @@ html:has([data-palette="pase"]) body {
   --gente: 1;
   --texto: 1;
   --hora: 1;
+  --asienta: 1;
   --alto: (100cqh - 4rem);
   --lado: min(25cqw, var(--alto) * 0.145);
   --paso: 47cqw;
@@ -9845,9 +9876,6 @@ html:has([data-palette="pase"]) body {
   font-size: var(--letra);
   line-height: 1.14;
 }
-.pase-mosaico-centro [data-palabra] {
-  display: inline-block;
-}
 .pase-mosaico-tarjeta {
   position: absolute;
   top: calc(50% + 2rem - var(--lado) / 2);
@@ -9948,6 +9976,18 @@ button.pase-mosaico-tarjeta {
     object-position: 100% 0;
   }
 }
+/* En la compu, a los márgenes: la hora, el mensaje y las dos columnas de las puntas. */
+@media (min-aspect-ratio: 1/1) and (min-width: 64rem) {
+  .pase-mosaico-escena {
+    --paso: calc((100cqw - var(--lado) - 2 * var(--pase-margen)) / 4);
+  }
+  .pase-mosaico .pase-mosaico-hora {
+    left: var(--pase-margen);
+  }
+  .pase-mosaico-dicho {
+    padding-left: var(--pase-margen);
+  }
+}
 /* El celular acostado: sólo las dos filas que tocan la pregunta, más grandes. */
 @media (min-aspect-ratio: 1/1) and (min-width: 30em) and (max-height: 500px) {
   .pase-mosaico-escena {
@@ -9967,7 +10007,7 @@ button.pase-mosaico-tarjeta {
 /* El alto mínimo es el que necesita `MapaEnVivo`; de costado alcanza con menos. Son sus dos cortes: si cambian, van juntos. */
 @media (prefers-reduced-motion: no-preference) and (scripting: enabled) and ((min-height: 34em) or ((min-height: 20em) and (min-aspect-ratio: 1/1) and (min-width: 38em))) {
   .pase-mosaico {
-    --recorrido: 2.8;
+    --recorrido: 5.35;
     height: calc(100svh * var(--recorrido));
   }
   .pase-mosaico-escena {
@@ -10023,14 +10063,19 @@ button.pase-mosaico-tarjeta {
   [data-paso="mensaje"] button.pase-mosaico-tarjeta {
     pointer-events: none;
   }
-  .pase-mosaico-centro [data-palabra] {
+  /* La pregunta entra entera y se queda: cuando la tarjeta crece, la tapa el mapa. */
+  .pase-mosaico-centro > * {
     transition:
-      opacity 0.3s calc(var(--i) * 0.07s),
-      translate 0.5s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i) * 0.07s);
+      opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1),
+      translate 0.6s cubic-bezier(0.16, 1, 0.3, 1);
   }
-  :is([data-paso="mensaje"], [data-paso="pasa"], [data-paso="mapa"]) [data-palabra] {
+  [data-paso="mensaje"] .pase-mosaico-centro > * {
     opacity: 0;
-    translate: 0 0.7em;
+    translate: 0 12px;
+  }
+  /* Mientras se la lee, las fotos se acomodan apenas adentro de su marco. */
+  .pase-mosaico-tarjeta:not(.pase-mosaico-dibujo, .pase-mosaico-ausente) img {
+    scale: var(--asienta);
   }
   /* La tarjeta de Martín crece hasta ser la pantalla: encima el mensaje, que se apaga, y debajo `MapaEnVivo`, recortada igual. Las
      tres caras que vuelan ya son las de `MapaEnVivo`. */
@@ -10361,7 +10406,7 @@ button.pase-mosaico-tarjeta {
 .pase-mapa-campo[data-listo] > i {
   background: var(--texto);
   color: var(--hoja);
-  animation: pase-mapa-aprieta 0.2s 0.42s;
+  animation: pase-mapa-aprieta 0.2s 0.1s;
 }
 /* Elegís: tres, para tocar. */
 .pase-mapa-tres {
@@ -10524,10 +10569,10 @@ button.pase-mosaico-tarjeta {
   position: absolute;
   inset: 0;
   opacity: 0;
-  animation: pase-mapa-se-va 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: pase-mapa-se-va 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .pase-mapa-cuanto i + b {
-  animation: pase-mapa-entra 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: pase-mapa-entra 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .pase-mapa-avance {
   --avance: 0;
@@ -10882,6 +10927,11 @@ button.pase-mosaico-tarjeta {
     right: 0.875rem;
     bottom: 0.5rem;
     left: auto;
+  }
+}
+@media (min-aspect-ratio: 1/1) and (min-width: 64rem) {
+  .pase-mapa-panel {
+    left: var(--pase-margen);
   }
 }
 @keyframes pase-mapa-late {

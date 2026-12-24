@@ -37,13 +37,13 @@ const VUELTA = CAMINOS.map((c) => caminoPor([...c.puntos].reverse()));
 /** La puerta de tu bar, que del otro lado es donde está quien trabaja. */
 const BAR = CAMINOS[0].puntos.at(-1)!;
 
-/** En milisegundos: lo que tarda el cambio de lado, en dibujarse el camino, en salir y en andar cada minuto. */
+/** En milisegundos: lo que tarda el cambio de lado, en dibujarse el camino, en salir y en llegar, viva donde viva. */
 const CAMBIO = 980;
-const SE_TRAZA = 900;
-const SALE = 1250;
-const POR_MINUTO = 1500;
+const SE_TRAZA = 450;
+const SALE = 350;
+const ANDA = 1650;
 /** Lo que duran los anillos del pedido. */
-const ONDA = 3400;
+const ONDA = 1900;
 
 /**
  * La parte de `MapaEnVivo` que se mueve cuadro por cuadro: la cámara, quien camina, las marcas paradas sobre el mapa y el
@@ -142,7 +142,7 @@ export function crearEscena(caja: HTMLElement, avisar: { faltan: (minutos: numbe
       const ms = ahora - salio;
       // Sin movimiento, a mitad de camino: se entiende igual.
       trazado = quieto ? 1 : suave(tramo(0, SE_TRAZA, ms));
-      andado = quieto ? 0.5 : andar(tramo(SALE, SALE + minutos * POR_MINUTO, ms));
+      andado = quieto ? 0.5 : andar(tramo(SALE, SALE + ANDA, ms));
       const quedan = Math.max(1, Math.ceil(minutos * (1 - andado) - 1e-6));
       if (quedan !== faltan) avisar.faltan((faltan = quedan));
       metros.textContent = String(Math.max(10, Math.round((total * (1 - andado)) / 10) * 10));
@@ -199,7 +199,7 @@ export function crearEscena(caja: HTMLElement, avisar: { faltan: (minutos: numbe
     } else if (dia) caja.style.removeProperty("--tarjeta");
     else caja.style.setProperty("--tarjeta", "inset(50%)");
 
-    if (donde) rumbo = girar(rumbo ?? donde.rumbo, donde.rumbo, 1 - Math.exp(-dt / 90));
+    if (donde) rumbo = girar(rumbo ?? donde.rumbo, donde.rumbo, 1 - Math.exp(-dt / 45));
     if (mapa) {
       const onda = (ahora - ondaEn) / 1000;
       if (onda * 1000 < ONDA) sigue = true;

@@ -166,8 +166,8 @@ export function crearMapa(lienzo: HTMLCanvasElement) {
 
   /** En las medidas del barrio: los anillos del pedido, el camino y el punto que avanza. */
   const pintarEncima = ({ onda, centro, ruta, punto }: Encima, z: number, color: (typeof COLORES)["dia"], ahora: number) => {
-    for (const desde of [0, 0.55, 1.1]) {
-      const x = tramo(desde, desde + 2.1, onda);
+    for (const desde of [0, 0.3, 0.6]) {
+      const x = tramo(desde, desde + 1.3, onda);
       if (x <= 0 || x >= 1) continue;
       anillo(centro, 470 * (1 - (1 - x) ** 2.4));
       L.fillStyle = tomate(0.13 * (1 - x));

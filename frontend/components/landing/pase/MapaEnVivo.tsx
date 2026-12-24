@@ -27,22 +27,29 @@ const LADOS: [Lado, string][] = [
 ];
 const PEDIDO = "Necesito un mozo hoy, de 21 a 2";
 
-/** El pedido se escribe solo: cuándo empieza, cada cuánto va una letra y cuánto después de la última sale. En milisegundos. */
-const ANTES = 420;
-const LETRA = 42;
-const ENVIA = ANTES + PEDIDO.length * LETRA + 640;
-/** La historia que se cuenta sola. Desde que sale el pedido, o desde que se ven los turnos. */
-const RELATO = {
-  local: { postulan: 1250, elige: 3250, dice: 3750, sale: 5300 },
-  trabajo: { elige: 2900, postula: 4300, sale: 6800 },
-};
+/*
+ * Cada paso se anima solo en uno o dos segundos (Julieta, 2026-12-24); el que sigue lo trae el scroll. En milisegundos.
+ */
+/** El pedido se escribe: cuándo empieza, cada cuánto va una letra y cuánto después de la última sale. */
+const ANTES = 180;
+const LETRA = 26;
+const ENVIA = ANTES + PEDIDO.length * LETRA + 240;
+/** Con los tres a la vista, cuándo se elige a uno. */
+const SE_ELIGE = 900;
+/** Con el turno a la vista: se aprieta «Postularme», queda postulado y el bar confirma. */
+const POSTULA = [350, 530, 1050];
+/** Después de tocar a alguien o un turno, cuándo sale: el aviso se llega a leer. */
+const SALE_A_LOS = { local: 2000, trabajo: 2600 };
+/** Cuando se cuentan los tres de corrido, cuándo empieza cada uno. */
+const DE_CORRIDO = { local: [0, 2000, 4500], trabajo: [0, 1700, 4300] };
 /** Lo que se espera a que termine el cambio de lado. */
 const TRAS_CAMBIAR = { local: 900, trabajo: 760 };
 /** Lo que queda el aviso. */
-const AVISO = 2700;
+const AVISO = 2300;
 
+export type Paso = 0 | 1 | 2;
 type Estado = {
-  paso: 0 | 1 | 2;
+  paso: Paso;
   va: number | null;
   faltan: number;
   llego: boolean;
@@ -91,8 +98,12 @@ export type Manejo = {
 /**
  * Cómo funciona Oído, contado como en un teléfono: un mapa de verdad, visto desde arriba, con las calles de Palermo
  * (Julieta, 2026-12-23 y 24). Se escribe el pedido, aparecen Lucía, Julián y Diego con los minutos a los que están, se
- * elige a una persona, cae el aviso «dijo ¡Oído!» y viene caminando hasta tu bar. Se cuenta solo; al tocar una cara, un
- * turno o un paso, manda quien toca.
+ * elige a una persona, cae el aviso «dijo ¡Oído!» y viene caminando hasta tu bar.
+ *
+ * El paso lo trae el scroll (`toca`; Julieta, 2026-12-24) y cada uno se anima solo; subiendo vuelve el anterior. Al tocar
+ * una cara, un turno o un paso, o con el teclado, manda esa persona: el scroll no le deshace lo que eligió, sólo sigue
+ * para adelante al bajar y para atrás al subir. Al cambiar de lado se cuentan los tres de corrido una vez, y si la escena
+ * no queda fija, al llegar.
  *
  * Los dos botones cambian de lado: en blanco, quien necesita personal; en negro, quien quiere trabajar, con los turnos y
  * lo que pagan parados en el mapa, y el que camina sos vos. Las tarjetas que siguen (`DosLados`) arrancan por ese lado.
@@ -106,6 +117,7 @@ export default function MapaEnVivo({
   fija,
   abierta,
   tapa,
+  toca,
   lugares,
   alEnfocar,
   ref: manejo,
@@ -115,6 +127,8 @@ export default function MapaEnVivo({
   abierta: boolean;
   /** Ya está debajo del encabezado, que toma su color. */
   tapa: boolean;
+  /** El paso que toca por donde va el scroll. */
+  toca: Paso;
   /** Dónde está cada cara en el mosaico, para que salga justo de ahí. */
   lugares: CSSProperties[];
   /** Con el teclado se puede llegar antes de que se abra. */
@@ -138,6 +152,9 @@ export default function MapaEnVivo({
   const pedida = useRef<number>(null);
   /** Se está contando sola, sin que nadie haya tocado nada. */
   const sola = useRef(false);
+  /** El último paso que trajo el scroll, y a quién se eligió: el scroll sigue con esa persona. */
+  const tocaba = useRef<Paso>(0);
+  const elegido = useRef(0);
   /** De qué lado tocaron algo antes de que empezara a contarse: entonces no vuelve a empezar. */
   const tomada = useRef<Lado>(null);
   const activa = fija ? abierta : enVista;
@@ -169,32 +186,62 @@ export default function MapaEnVivo({
     setEstado((v) => ({ ...v, dice: true }));
     tras(AVISO, () => setEstado((v) => ({ ...v, dice: false })));
   }, []);
+  // El aviso se va cuando sale: el camino usa ese lugar.
   const caminar = useCallback((cual: number) => {
-    setEstado((v) => ({ ...v, paso: 2, va: cual, faltan: CAMINOS[cual].minutos, llego: false }));
+    setEstado((v) => ({ ...v, paso: 2, va: cual, faltan: CAMINOS[cual].minutos, llego: false, dice: false }));
     setSalida((n) => n + 1);
   }, []);
   const postularse = useCallback(
-    (cual: number, desde: number) => {
-      const boton = (como: Estado["postula"]) => () => setEstado((v) => ({ ...v, postula: como }));
-      tras(desde, boton(1));
-      tras(desde + 180, boton(2));
-      tras(desde + 900, () => {
-        boton(3)();
+    (desde: number) => {
+      POSTULA.forEach((ms, i) =>
+        tras(desde + ms, () => {
+          setEstado((v) => ({ ...v, postula: (i + 1) as Estado["postula"] }));
+          if (i === 2) avisar();
+        })
+      );
+    },
+    [avisar]
+  );
+
+  /** Lo que se ve solo en ese paso, desde ese momento. */
+  const animar = useCallback(
+    (cual: Paso, desde: number) => {
+      const quien = elegido.current;
+      tras(desde, () => {
+        if (cual === 2) return caminar(quien);
+        setEstado({ ...DE_CERO, paso: cual, va: cual && !local ? quien : null });
+        if (cual) return;
+        if (local) pedir();
+        else escena.current!.onda();
+      });
+      if (cual !== 1) return;
+      if (!local) return postularse(desde);
+      tras(desde + SE_ELIGE, () => {
+        setEstado({ ...DE_CERO, paso: 1, va: quien });
         avisar();
       });
-      tras(desde + 2500, () => caminar(cual));
     },
-    [avisar, caminar]
+    [local, pedir, avisar, caminar, postularse]
+  );
+  const mostrar = useCallback(
+    (cual: Paso) => {
+      frenar();
+      sola.current = true;
+      setEstado({ ...DE_CERO, paso: cual, va: cual === 2 || (cual && !local) ? elegido.current : null, faltan: CAMINOS[elegido.current].minutos });
+      animar(cual, 0);
+    },
+    [local, frenar, animar]
   );
 
   const tocar = useCallback(
     (cual: number) => {
       frenar();
       if (!activa) tomada.current = lado;
+      elegido.current = cual;
       setEstado({ ...DE_CERO, paso: 1, va: cual, mando: true });
-      if (!local) return postularse(cual, 500);
-      tras(350, avisar);
-      tras(1700, () => caminar(cual));
+      if (local) tras(350, avisar);
+      else postularse(0);
+      tras(SALE_A_LOS[lado], () => caminar(cual));
     },
     [activa, lado, local, frenar, avisar, caminar, postularse]
   );
@@ -216,19 +263,30 @@ export default function MapaEnVivo({
     if (!activa) tomada.current = lado;
     if (cual === 2) {
       setEstado({ ...DE_CERO, mando: true });
-      return caminar(va ?? 0);
+      return caminar(va ?? elegido.current);
     }
     // De quien trabaja, el segundo paso es un turno abierto, con su botón para postularse.
-    setEstado({ ...DE_CERO, paso: cual as 0 | 1, va: cual && !local ? (va ?? 0) : null, mando: true });
+    setEstado({ ...DE_CERO, paso: cual as Paso, va: cual && !local ? (va ?? elegido.current) : null, mando: true });
     if (cual) return;
     if (local) pedir();
     else escena.current!.onda();
   };
 
-  // Se cuenta solo al abrirse y cada vez que se cambia de lado.
+  // El scroll trae el paso que sigue, o el anterior. Lo que ya está más adelante, porque alguien lo tocó o porque se contó
+  // de corrido, no lo vuelve para atrás; y con el foco del teclado adentro no cambia nada debajo de lo que se está por elegir.
+  useEffect(() => {
+    const antes = tocaba.current;
+    tocaba.current = toca;
+    if (!activa || !contado.current || antes === toca) return;
+    if (toca > antes ? paso >= toca : paso <= toca) return;
+    if (!caja.current!.querySelector(":focus-visible")) mostrar(toca);
+  }, [toca, activa, paso, mostrar, caja]);
+
+  // Arranca al abrirse, por el paso que toca, y cada vez que se cambia de lado, de corrido.
   useEffect(() => {
     if (!activa) return;
-    const espera = contado.current && contado.current !== lado ? TRAS_CAMBIAR[lado] : 0;
+    const cambio = contado.current !== null && contado.current !== lado;
+    const espera = cambio ? TRAS_CAMBIAR[lado] : 0;
     contado.current = lado;
     const cual = pedida.current;
     pedida.current = null;
@@ -239,27 +297,16 @@ export default function MapaEnVivo({
       tocar(cual);
       return frenar;
     }
+    elegido.current = 0;
     setEstado(DE_CERO);
-    if (sinMovimiento()) {
-      caminar(0);
-      return frenar;
-    }
-    sola.current = true;
-    const elegir = () => setEstado({ ...DE_CERO, paso: 1, va: 0 });
-    if (local) {
-      const { postulan, elige, dice, sale } = RELATO.local;
-      tras(espera, pedir);
-      tras(espera + ENVIA + postulan, () => setEstado({ ...DE_CERO, paso: 1 }));
-      tras(espera + ENVIA + elige, elegir);
-      tras(espera + ENVIA + dice, avisar);
-      tras(espera + ENVIA + sale, () => caminar(0));
-    } else {
-      tras(espera, () => escena.current!.onda());
-      tras(espera + RELATO.trabajo.elige, elegir);
-      postularse(0, espera + RELATO.trabajo.postula);
+    if (sinMovimiento()) caminar(0);
+    else if (fija && !cambio) mostrar(tocaba.current);
+    else {
+      sola.current = true;
+      DE_CORRIDO[lado].forEach((ms, i) => animar(i as Paso, espera + ms));
     }
     return frenar;
-  }, [activa, lado, local, frenar, tocar, pedir, avisar, caminar, postularse]);
+  }, [activa, fija, lado, frenar, tocar, mostrar, animar, caminar]);
 
   // Subiendo se cierra, y vuelve a empezar por el lado del local: el mosaico del que salió es el suyo.
   useEffect(() => {

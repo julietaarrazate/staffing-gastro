@@ -52,6 +52,8 @@ La landing (`/`) es «Pase» (`frontend/components/landing/pase/`):
   aparte y más abajo), el plano del barrio donde se elige entre cuatro
   postulados, los turnos para quien trabaja, precios en dos tarjetas,
   preguntas, cierre y pie centrado con el ícono real de cada red.
+  *Nota del 2026-12-24:* en la compu el pie va a los márgenes; en celular y
+  tablet sigue centrado (abajo, en las notas de esa fecha).
 - **Lo que no cambia:** las siete preguntas y sus datos estructurados, el
   título y la descripción para Google, los enlaces de alta, los pasos para
   instalar la app, «Compartir» en el pie, las direcciones `/#trabajar`,
@@ -148,3 +150,21 @@ precargarían igual.
   color y la frase cambian con el scroll cuando ya pasaron las tarjetas del
   primero. Reemplaza a «el color lo cambia la pastilla, nunca el scroll», del
   2026-12-22 (`docs/historial/2026-12-24-landing-mapa-en-vivo.md`).
+- **2026-12-24 (pedido de Julieta):** tres reglas para toda la landing
+  (`docs/historial/2026-12-24-landing-margenes-y-ritmo.md`).
+  **Los márgenes:** desde 1024 px, lo que enmarca se apoya en los mismos dos que
+  el encabezado (`--pase-margen`, en `.pase-margenes`): inicio, mensaje de Martín,
+  mosaico, panel del mapa y pie. Los textos van a la izquierda. Siguen en el
+  medio la pregunta, las frases de los dos lados y el cierre, porque las tarjetas
+  se mueven alrededor o detrás, y las preguntas, en su columna. En celular y
+  tablet, todo centrado. Reemplaza al pie centrado del 2026-12-13 en la compu.
+  **Cada mensaje se lee antes de que empiece el efecto que sigue:** la escena del
+  problema queda fija 5,35 pantallas (antes 2,8), con pausas para el mensaje, para
+  la pregunta y para cada paso del mapa. La pregunta entra entera y no se borra:
+  la tapa el mapa al crecer.
+  **El scroll es de quien mira:** no se frena, no salta y no engancha. La escena
+  lo sigue con una inercia corta, la del cierre. Pedís, Elegís y Llega los trae el
+  scroll y cada uno se anima solo en uno o dos segundos; subiendo vuelve el
+  anterior. Quien toca o usa el teclado manda. Reemplaza a la historia que se
+  contaba sola en unos 18 segundos: queda sólo al cambiar de lado, y donde la
+  escena no es fija.

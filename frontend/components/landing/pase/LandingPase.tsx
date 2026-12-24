@@ -43,7 +43,7 @@ export default function LandingPase() {
     // piezas que comparte con ella, como los pasos para instalar, van sobre
     // una sección clara). `overflow-x-clip` y no `hidden`, que rompería lo
     // que queda fijo.
-    <div data-landing data-theme="light" data-palette="pase" className={`${LETRAS_PASE} relative overflow-x-clip`}>
+    <div data-landing data-theme="light" data-palette="pase" className={`${LETRAS_PASE} pase-margenes relative overflow-x-clip`}>
       <a
         href="#contenido"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-4 focus:py-3 focus:text-black"

@@ -20,8 +20,9 @@ const poner = (x: number, y: number, escala = 1) => `translate3d(${x}px, ${y}px,
 /**
  * Cuánto acercarse a la meta en este cuadro, si a 60 cuadros por segundo es
  * `parte`: así se mueve igual en una pantalla de 120 Hz o en un equipo lento.
+ * También la usa la escena del problema (`Problema`).
  */
-const acercar = (parte: number, ms: number) => 1 - (1 - parte) ** (ms / (1000 / 60));
+export const acercar = (parte: number, ms: number) => 1 - (1 - parte) ** (ms / (1000 / 60));
 
 type Punto = { x: number; y: number };
 type Modo = {
