@@ -39,7 +39,7 @@ export const FOTO_DEL_PUESTO: Record<string, string> = {
 /**
  * El pedido de cada puesto del título, dicho como en el salón, y lo que sale
  * impreso en la comanda. `partes` son los tres datos que se subrayan cuando ya
- * se leyó. Los días y los pagos son los de `TURNOS`.
+ * se leyó. Son pedidos sueltos, de otros locales: no son los turnos de `TURNOS`.
  */
 export const PEDIDOS: Record<string, { dicho: string; partes: string[]; puesto: string; cuando: string; pago: string }> = {
   mozo: { dicho: "Necesito un mozo hoy de 21 a 2, pago 70.000", partes: ["mozo", "hoy de 21 a 2", "70.000"], puesto: "Mozo", cuando: "Hoy, de 21 a 2 h", pago: "$70.000" },

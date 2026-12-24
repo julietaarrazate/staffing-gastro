@@ -294,6 +294,8 @@ export default function MapaEnVivo({
     if (!sola.current || paso === 2 || !ev.target.matches(":focus-visible")) return;
     frenar();
     if (paso) setEstado({ ...DE_CERO, paso: 1, va: local ? null : va });
+    // El pedido se escribe igual, aunque todavía no hubiera empezado.
+    else if (local) setPedidos((n) => n || 1);
   };
 
   const quien = LIBRES[va ?? 0];

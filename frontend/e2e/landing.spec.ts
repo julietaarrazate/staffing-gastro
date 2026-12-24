@@ -695,6 +695,19 @@ test("con el teclado, la historia espera: no cambia lo que se está por elegir",
   await selector(page, "Quiero trabajar").click();
   await page.clock.runFor(9_500);
   await expect(mapa).toHaveAttribute("data-paso-mapa", "2");
+  // Entrando por el lado de quien trabaja, el pedido todavía no se escribió nunca: si el foco llega antes, se escribe igual.
+  await page.clock.resume();
+  await page.goto("about:blank");
+  await page.goto("/#trabajar");
+  await expect(mapa).toHaveAttribute("data-lado", "trabajo");
+  await bajarEnElProblema(page, 1.77);
+  await expect(page.locator(".pase-mosaico-escena")).toHaveAttribute("data-paso", "mapa");
+  await parar(page);
+  await selector(page, "Necesito personal").press("Enter");
+  await page.keyboard.press("Tab");
+  await page.clock.runFor(3_000);
+  await expect(mapa.locator(".pase-mapa-campo")).toHaveText("Necesito un mozo hoy, de 21 a 2");
+  await expect(mapa).toHaveAttribute("data-paso-mapa", "0");
 });
 
 test("la página no se mueve sola al volver de otra ventana", async ({ page }) => {

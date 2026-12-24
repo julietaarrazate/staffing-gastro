@@ -73,6 +73,9 @@ landing es un ejemplo. Conviene acercar la app a este mapa más adelante.
   llegara a la mitad de la pantalla se borraba al seguir bajando. Y el turno de mozo en
   Bodegón El Remanso tenía un horario en el mapa y otro en las tarjetas. Los tres los
   encontró la revisión.
+- Entrando por `/#trabajar`, si el foco llegaba al panel apenas se volvía a «Necesito
+  personal», el pedido quedaba en blanco. Y a los postulados que no se eligieron casi no se
+  los leía (1,7:1): ahora se apaga la foto, no la letra. También de la revisión.
 
 **Los minutos:** la landing no promete en cuánto se cubre un turno (2026-11-18), y sigue así.
 Los del mapa son otra cosa, lo que tarda en llegar quien ya se eligió, y los pidió Julieta:

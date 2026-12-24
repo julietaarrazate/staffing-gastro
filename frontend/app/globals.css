@@ -10384,8 +10384,12 @@ button.pase-mosaico-tarjeta {
 .pase-mapa-tres button[data-elegida="si"] {
   box-shadow: inset 0 0 0 2.5px var(--color-pase-tomate);
 }
-.pase-mapa-tres button[data-elegida="no"] {
-  opacity: 0.4;
+/* A los otros se los sigue pudiendo tocar: se apaga la foto, no lo que se lee. */
+.pase-mapa-tres button[data-elegida="no"] img {
+  opacity: 0.45;
+}
+.pase-mapa-tres button[data-elegida="no"] b {
+  color: var(--suave);
 }
 .pase-mapa-tres img {
   width: 3.5em;
