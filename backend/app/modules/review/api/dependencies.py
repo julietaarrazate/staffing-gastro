@@ -15,11 +15,18 @@ from app.modules.notification.infrastructure.repositories import (
     SqlAlchemyNotificationRepository,
 )
 from app.modules.review.application.services import ReviewService
+from app.modules.review.domain.repositories import ReviewRepository
 from app.modules.review.infrastructure.repositories import SqlAlchemyReviewRepository
 from app.modules.shift.infrastructure.repositories import SqlAlchemyShiftRepository
 from app.modules.worker.infrastructure.repositories import (
     SqlAlchemyWorkerProfileRepository,
 )
+
+
+def get_review_repository(
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> ReviewRepository:
+    return SqlAlchemyReviewRepository(session)
 
 
 def get_review_service(

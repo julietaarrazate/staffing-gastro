@@ -8,11 +8,8 @@ from fastapi.testclient import TestClient
 from httpx import AsyncClient
 
 from app.main import app
-from app.modules.chat.domain.content_policy import (
-    MAX_MESSAGE_LENGTH,
-    normalizar,
-    verificar_mensaje,
-)
+from app.core.filtro_de_texto import normalizar
+from app.modules.chat.domain.content_policy import MAX_MESSAGE_LENGTH, verificar_mensaje
 from app.modules.chat.domain.exceptions import MessageNotAllowedError
 from tests.conftest import ws_ticket_of
 from tests.test_chat import (

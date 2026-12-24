@@ -19,3 +19,15 @@ class DuplicateReviewError(ReviewError):
 
 class InvalidRatingError(ReviewError):
     """La calificación debe ser un entero entre 1 y 5."""
+
+
+class CommentNotAllowedError(ReviewError):
+    """El comentario no se puede publicar (ver `comment_policy`)."""
+
+    def __init__(self, motivo: str) -> None:
+        super().__init__(motivo)
+        self.motivo = motivo
+
+
+class ReviewNotFoundError(ReviewError):
+    """No hay una reseña con ese id."""

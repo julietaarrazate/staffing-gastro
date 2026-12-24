@@ -7,7 +7,7 @@ from decimal import Decimal
 from statistics import median
 from uuid import UUID
 
-from sqlalchemy import case, extract, func, or_, select, true, update
+from sqlalchemy import and_, case, extract, func, not_, or_, select, true, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
@@ -45,6 +45,7 @@ from app.modules.shift.domain.schedule import mismo_instante
 from app.modules.shift.domain.value_objects import (
     COMMITTED_STATUSES,
     COMPLETED_STATUSES,
+    HISTORY_STATUSES,
     OPEN_STATUSES,
     TERMINAL_STATUSES,
     UNCOVERED_ELIGIBLE_STATUSES,
@@ -566,6 +567,48 @@ class SqlAlchemyShiftRepository(ShiftRepository):
         )
         result = await self._session.execute(stmt)
         return [_to_entity(m) for m in result.scalars().all()]
+
+    async def list_company_panel(
+        self, company_id: UUID, *, limit: int = 50, offset: int = 0
+    ) -> list[Shift]:
+        es_historial = and_(
+            ShiftModel.status.in_([s.value for s in HISTORY_STATUSES]),
+            not_(
+                and_(
+                    ShiftModel.status == ShiftStatus.CANCELADO.value,
+                    ShiftModel.check_in_at.is_not(None),
+                    ShiftModel.paid_at.is_(None),
+                    ShiftModel.worker_confirmed_paid_at.is_(None),
+                )
+            ),
+        )
+        suyos = select(ShiftModel).where(ShiftModel.company_id == company_id)
+        eventos_con_algo = select(ShiftModel.event_id).where(
+            ShiftModel.company_id == company_id,
+            ShiftModel.event_id.is_not(None),
+            not_(es_historial),
+        )
+        del_historial = and_(
+            es_historial,
+            or_(ShiftModel.event_id.is_(None), ShiftModel.event_id.not_in(eventos_con_algo)),
+        )
+        historial = (
+            suyos.where(del_historial)
+            .order_by(ShiftModel.start_at.desc(), ShiftModel.id)
+            .limit(limit)
+            .offset(offset)
+        )
+        consultas = [historial]
+        if offset == 0:
+            activos = suyos.where(
+                or_(not_(es_historial), ShiftModel.event_id.in_(eventos_con_algo))
+            )
+            consultas.insert(0, activos.order_by(ShiftModel.start_at, ShiftModel.id))
+        return [
+            _to_entity(m)
+            for consulta in consultas
+            for m in (await self._session.execute(consulta)).scalars().all()
+        ]
 
     async def list_by_worker(
         self, worker_profile_id: UUID, *, limit: int = 50, offset: int = 0

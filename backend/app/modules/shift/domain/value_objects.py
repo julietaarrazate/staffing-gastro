@@ -55,6 +55,10 @@ TERMINAL_STATUSES: frozenset[ShiftStatus] = frozenset(
     }
 )
 
+# El historial del panel del comercio: lo que ya no le pide nada. Un turno
+# finalizado no está acá: falta marcarlo como pagado.
+HISTORY_STATUSES: frozenset[ShiftStatus] = TERMINAL_STATUSES - {ShiftStatus.FINALIZADO}
+
 # Turno completado: se trabajó y se cerró (finalizado, y después pagado).
 # Cuenta para la puntualidad y para el uso del plan (ADR-0047, ADR-0048).
 COMPLETED_STATUSES: frozenset[ShiftStatus] = frozenset(

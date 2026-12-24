@@ -1,6 +1,8 @@
 """Puerto del repositorio de reseñas."""
 
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
+from datetime import datetime
 from uuid import UUID
 
 from app.modules.review.domain.entities import Review
@@ -18,6 +20,29 @@ class ReviewRepository(ABC):
         self, shift_id: UUID, reviewer_user_id: UUID
     ) -> Review | None:
         """Busca la reseña que un usuario ya dejó en un turno, si existe."""
+
+    @abstractmethod
+    async def get_by_id(self, review_id: UUID) -> Review | None:
+        """Busca una reseña."""
+
+    @abstractmethod
+    async def by_reviewer_in_shifts(
+        self, reviewer_user_id: UUID, shift_ids: Sequence[UUID]
+    ) -> dict[UUID, Review]:
+        """La reseña que esa persona dejó en cada uno de esos turnos, en una
+        sola consulta. Los turnos sin su reseña no están."""
+
+    @abstractmethod
+    async def list_involving(self, user_id: UUID, *, limit: int) -> list[Review]:
+        """Las que recibió y las que dejó una persona, las más nuevas primero.
+        Para la administración: incluye las de cuentas de prueba."""
+
+    @abstractmethod
+    async def set_comment_hidden(
+        self, review_id: UUID, *, by: UUID | None, at: datetime | None
+    ) -> None:
+        """Oculta el comentario (con quién y cuándo) o lo vuelve a mostrar
+        (los dos en `None`)."""
 
     @abstractmethod
     async def list_by_shift(self, shift_id: UUID) -> list[Review]:

@@ -15,7 +15,29 @@ class ReviewResponse(BaseModel):
     reviewee_user_id: UUID
     rating: int
     comment: str | None
+    # Sólo lo ve quien lo escribió: la administración ocultó su comentario.
+    comment_hidden: bool = False
     created_at: datetime
+
+
+class AdminReviewResponse(BaseModel):
+    """Una reseña en la ficha de una persona, para la administración."""
+
+    id: UUID
+    shift_id: UUID
+    # ¿La dejó la persona de la ficha, o la recibió?
+    written_by_them: bool
+    # La otra parte del turno. `None` si la cuenta ya no existe.
+    other_user_id: UUID
+    other_name: str | None
+    rating: int
+    comment: str | None
+    comment_hidden: bool
+    created_at: datetime
+
+
+class CommentVisibilityRequest(BaseModel):
+    hidden: bool
 
 
 class SubmitReviewRequest(BaseModel):

@@ -46,6 +46,8 @@ class ReviewAccountData(AccountDataSection):
                 other_key: names.get(other_id),
                 "puntaje": review.rating,
                 "comentario": review.comment,
+                # Es un dato suyo aunque la administración lo haya ocultado.
+                **({"comentario_oculto_en_la_app": True} if review.comment_hidden_at else {}),
                 "fecha": iso(review.created_at),
             }
 
