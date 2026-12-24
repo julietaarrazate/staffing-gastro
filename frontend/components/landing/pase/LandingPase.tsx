@@ -6,7 +6,7 @@ import Cierre from "./Cierre";
 import DosLados from "./DosLados";
 import Encabezado from "./Encabezado";
 import Fondo from "./Fondo";
-import Inicio, { ComandaAparte } from "./Inicio";
+import Inicio from "./Inicio";
 import { LETRAS_PASE } from "./letras";
 import Pie from "./Pie";
 import Preguntas from "./Preguntas";
@@ -58,7 +58,6 @@ export default function LandingPase() {
       <div id="contenido" data-pase-detras>
         <Inicio />
         <DosLados />
-        <ComandaAparte />
         <Preguntas />
       </div>
       <Cierre />

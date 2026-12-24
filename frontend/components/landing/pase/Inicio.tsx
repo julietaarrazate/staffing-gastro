@@ -23,9 +23,9 @@ const entra = (segundos: number) => ({ "--t": `${segundos}s` }) as React.CSSProp
  * izquierdo y la comanda contra el derecho, los mismos del encabezado
  * (`.pase-margenes`; Julieta, 2026-12-24), con la persona en el medio; entra en
  * una notebook baja. En tablet, uno bajo el otro. En el celular la primera pantalla es sólo el
- * título, la línea y los dos botones, y la comanda va aparte, más abajo, con
- * su propio título (`ComandaAparte`). El cambio es de CSS: el HTML del
- * servidor es el mismo para todas las pantallas.
+ * título, la línea y los dos botones, y la comanda no va: el pedido se ve en
+ * el mapa, y eran dos pantallas con lo mismo (Julieta, 2026-12-24). El cambio
+ * es de CSS: el HTML del servidor es el mismo para todas las pantallas.
  */
 export default function Inicio() {
   const seVe = useAbierta();
@@ -90,25 +90,5 @@ export default function Inicio() {
       </section>
       <Problema />
     </>
-  );
-}
-
-/**
- * En el celular, la comanda en su propia pantalla: se imprime cuando llegás a ella. Tapa la foto de fondo. Va después de
- * los dos lados (2026-12-23): `Problema` termina en blanco y sigue de largo con las tarjetas.
- */
-export function ComandaAparte() {
-  const { ref, enVista } = useEnVista<HTMLElement>(0.35);
-  return (
-    <section ref={ref} aria-labelledby="pedilo-titulo" data-nav="oscuro" className="relative z-10 flex min-h-[100svh] w-full flex-col justify-center bg-pase-fondo px-4 py-18 sm:hidden">
-      <h2 id="pedilo-titulo" className="pase-titulo text-center text-white">
-        Pedilo como
-        <br />
-        lo dirías
-      </h2>
-      <div className="mt-9 flex justify-center">
-        <Comandera activa={enVista} />
-      </div>
-    </section>
   );
 }

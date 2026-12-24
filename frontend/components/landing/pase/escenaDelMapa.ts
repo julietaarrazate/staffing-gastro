@@ -54,6 +54,8 @@ const ONDA = 1900;
 export function crearEscena(caja: HTMLElement, avisar: { faltan: (minutos: number) => void; llego: () => void }) {
   const marca = (nombre: string) => caja.querySelector<HTMLElement>(`[data-marca="${nombre}"]`)!;
   const lienzo = caja.querySelector("canvas")!;
+  /** Lo que se ve de la escena, con la barra del navegador o sin ella. */
+  const hoja = caja.querySelector<HTMLElement>(".pase-mapa-encima")!;
   const [panel, credito, aviso, bar, vos, metros, avance] = ["panel", "credito", "aviso", "bar", "vos", "metros", "avance"].map(marca);
   const sellos = { local: marca("sello-local"), trabajo: marca("sello-trabajo") };
   const caras = IDA.map((_, i) => marca(`cara-${i}`));
@@ -66,6 +68,8 @@ export function crearEscena(caja: HTMLElement, avisar: { faltan: (minutos: numbe
   /** Lo que queda del mapa sin el encabezado ni el panel. */
   let zona: Caja = [0, 0, 0, 0];
   let tapado: Caja[] = [];
+  let panelEn = 0;
+  let movida: Animation | undefined;
   /** Lo que ocupan, en píxeles: el aviso con su aire, un pin, el crédito, un nombre debajo del punto y medio nombre a cada costado. */
   let [avisoAlto, pinAlto, creditoAlto, nombreAlto, costado] = [0, 0, 0, 0, 0];
   let entera: Camara = { x: 0, y: 0, z: 1, ox: 0, oy: 0 };
@@ -226,9 +230,10 @@ export function crearEscena(caja: HTMLElement, avisar: { faltan: (minutos: numbe
   }
 
   function medir() {
+    movida?.cancel();
     const marco = caja.getBoundingClientRect();
     ancho = caja.clientWidth;
-    alto = caja.clientHeight;
+    alto = hoja.offsetHeight;
     if (!ancho || !alto) return;
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
     const enCaja = (el: HTMLElement): Caja => {
@@ -237,7 +242,12 @@ export function crearEscena(caja: HTMLElement, avisar: { faltan: (minutos: numbe
     };
     const p = enCaja(panel);
     // En una pantalla horizontal el panel va a la izquierda (`globals.css`); si no, abajo.
-    zona = getComputedStyle(caja).getPropertyValue("--de-costado") ? [p[2], 4 * rem, ancho, alto] : [0, 4 * rem, ancho, p[1]];
+    const deCostado = getComputedStyle(caja).getPropertyValue("--de-costado");
+    zona = deCostado ? [p[2], 4 * rem, ancho, alto] : [0, 4 * rem, ancho, p[1]];
+    // En el celular, cuando la barra del navegador aparece o se esconde, el panel la acompaña sin saltar.
+    const corre = panelEn - panel.offsetTop;
+    panelEn = panel.offsetTop;
+    if (aLaVista && !deCostado && !menosMovimiento.matches && Math.abs(corre) > 8) movida = panel.animate({ translate: [`0 ${corre}px`, "0 0"] }, { duration: 300, easing: "cubic-bezier(0.16, 1, 0.3, 1)" });
     caja.style.setProperty("--abajo", `${(alto - zona[3]).toFixed(1)}px`);
     tapado = [p, enCaja(credito), [0, 0, ancho, 4 * rem]];
     const [w, h] = [zona[2] - zona[0], zona[3] - zona[1]];
@@ -254,7 +264,8 @@ export function crearEscena(caja: HTMLElement, avisar: { faltan: (minutos: numbe
     caja.style.setProperty("--cabe", `${(w - 24).toFixed(1)}px`);
     medirAviso();
     if (!camara.x) camara = { ...entera };
-    mapa?.medir(ancho, alto);
+    // El dibujo sigue debajo de la barra del navegador, que en el celular se esconde al bajar (`--sobra`).
+    mapa?.medir(ancho, lienzo.offsetHeight);
     // Cambiar el tamaño borra el dibujo: se rehace ya, sin esperar un cuadro en blanco.
     cancelAnimationFrame(cuadro);
     pintar(performance.now());
@@ -262,6 +273,7 @@ export function crearEscena(caja: HTMLElement, avisar: { faltan: (minutos: numbe
 
   const ro = new ResizeObserver(medir);
   ro.observe(caja);
+  ro.observe(hoja);
   ro.observe(panel);
   const acercarse = new IntersectionObserver(
     (entradas) => {

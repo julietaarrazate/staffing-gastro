@@ -10007,8 +10007,11 @@ button.pase-mosaico-tarjeta {
 /* El alto mínimo es el que necesita `MapaEnVivo`; de costado alcanza con menos. Son sus dos cortes: si cambian, van juntos. */
 @media (prefers-reduced-motion: no-preference) and (scripting: enabled) and ((min-height: 34em) or ((min-height: 20em) and (min-aspect-ratio: 1/1) and (min-width: 38em))) {
   .pase-mosaico {
-    --recorrido: 5.35;
-    height: calc(100svh * var(--recorrido));
+    --recorrido: 4.75;
+    /* En el celular, al bajar se esconde la barra del navegador y la pantalla crece. La escena se mide con la barra a la
+       vista, así entra siempre; el mapa y la foto siguen `--sobra` más abajo, para que no quede una franja vacía. */
+    --sobra: calc(100lvh - 100svh);
+    height: calc(100svh * var(--recorrido) + var(--sobra));
   }
   .pase-mosaico-escena {
     --mensaje: 0;
@@ -10016,7 +10019,10 @@ button.pase-mosaico-tarjeta {
     position: sticky;
     top: 0;
     height: 100svh;
-    overflow: clip;
+    /* Se suelta con lo que sobra incluido: si no, la sección que sigue taparía el borde de abajo antes de tiempo. */
+    margin-bottom: var(--sobra);
+    overflow-x: clip;
+    clip-path: inset(0 0 calc(-1 * var(--sobra)));
     container-type: size;
   }
   .pase-mosaico-gente {
@@ -10030,9 +10036,9 @@ button.pase-mosaico-tarjeta {
     position: absolute;
     z-index: 1;
     left: 50%;
-    top: calc(50% + (2rem + var(--alto) * var(--martin, 0.225)) * var(--mensaje));
+    top: calc(50% + (2rem + var(--alto) * var(--martin, 0.225)) * var(--mensaje) + var(--sobra) / 2 * (1 - var(--mensaje)));
     width: calc(100cqw + (var(--lado) - 100cqw) * var(--mensaje));
-    height: calc(100cqh + (var(--lado) - 100cqh) * var(--mensaje));
+    height: calc((100cqh + var(--sobra)) * (1 - var(--mensaje)) + var(--lado) * var(--mensaje));
     border-radius: calc(var(--lado) * 0.22 * min(1, var(--mensaje) * var(--punta, 2)));
     opacity: var(--apaga, 1);
     translate: -50% -50%;
@@ -10094,7 +10100,13 @@ button.pase-mosaico-tarjeta {
     z-index: 3;
     inset: 0;
     height: auto;
+    overflow: visible;
     pointer-events: none;
+  }
+  /* El panel se apoya en el borde de abajo que se ve en ese momento, con la barra del navegador o sin ella, y el mapa se
+     acomoda en lo que queda. Las tres capas miden lo mismo: el cambio de lado las recorta igual. */
+  .pase-mosaico-escena :is(.pase-mapa-encima, .pase-mapa-del-local, .pase-mapa-del-trabajo) {
+    bottom: calc(100svh - 100dvh);
   }
   .pase-mosaico-escena[data-paso="mapa"] .pase-mapa {
     pointer-events: auto;
@@ -10105,15 +10117,17 @@ button.pase-mosaico-tarjeta {
   :is([data-paso="mensaje"], [data-paso="pregunta"]) .pase-mapa {
     opacity: 0;
   }
-  .pase-mapa-fondo {
+  .pase-mosaico-escena .pase-mapa-fondo {
     --baja: (2rem + var(--alto) * var(--martin, 0.225));
+    bottom: calc(-1 * var(--sobra));
     clip-path: inset(
       calc(var(--mensaje) * (var(--baja) + (100cqh - var(--lado)) / 2)) calc(var(--mensaje) * (100cqw - var(--lado)) / 2)
-        calc(var(--mensaje) * ((100cqh - var(--lado)) / 2 - var(--baja))) round calc(var(--lado) * 0.22 * min(1, var(--mensaje) * 6))
+        calc(var(--mensaje) * ((100cqh - var(--lado)) / 2 - var(--baja) + var(--sobra))) round calc(var(--lado) * 0.22 * min(1, var(--mensaje) * 6))
     );
   }
   /* El dibujo es siempre el mismo: con la tarjeta chica se ve a la mitad, y crece con ella. */
   .pase-mapa-lienzo {
+    transform-origin: 50% 50cqh;
     translate: 0 calc(var(--mensaje) * var(--baja));
     scale: calc(1 - 0.5 * var(--mensaje));
   }
@@ -10364,15 +10378,21 @@ button.pase-mosaico-tarjeta {
   display: flex;
   align-items: center;
   gap: 0.625em;
-  height: 4.25em;
+  height: 100%;
   padding: 0 0.625em 0 1em;
   border-radius: 14px;
   background: var(--campo);
   font-weight: 600;
   line-height: 1.25;
 }
+/* Los dos renglones ya tienen su lugar: el primero no salta cuando se empieza a escribir el segundo. */
 .pase-mapa-campo > span {
   flex: 1;
+  min-height: 2.44em;
+  font-size: 1.45em;
+  letter-spacing: -0.02em;
+  line-height: 1.22;
+  white-space: pre-line;
 }
 .pase-mapa-campo > span::after {
   content: "";
@@ -10885,9 +10905,6 @@ button.pase-mosaico-tarjeta {
   .pase-mapa-cuentos {
     height: 6.875em;
     margin-top: 0.25em;
-  }
-  .pase-mapa-campo {
-    height: 3.75em;
   }
   .pase-mapa-turno-elegido {
     padding-block: 0.25em;

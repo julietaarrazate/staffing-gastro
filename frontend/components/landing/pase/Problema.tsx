@@ -10,20 +10,20 @@ import { useEnVista } from "./useEnVista";
 /**
  * La escena, en pantallas que hay que bajar. Cada mensaje queda quieto para leerlo antes de que empiece lo que sigue
  * (Julieta, 2026-12-24): el de Martín; se achica y aparece la gente; la pregunta; su tarjeta crece hasta ser
- * `MapaEnVivo`; y el mapa, fijo mientras pasan los tres pasos. Con la pantalla en la que se ve, es `--recorrido`
+ * `MapaEnVivo`; y el mapa, fijo una pantalla, que se cuenta solo. Con la pantalla en la que se ve, es `--recorrido`
  * (`globals.css`): si cambia algo acá, cambia ahí.
  */
 const SE_LEE = 0.4;
 const SE_ACHICA = 0.7;
 const SE_PREGUNTA = 0.8;
 const SE_ABRE = 0.85;
-const SE_CUENTA = 1.6;
+const SE_CUENTA = 1;
 const ARMADO = SE_LEE + SE_ACHICA;
 const CRECE = ARMADO + SE_PREGUNTA;
 const ABIERTA = CRECE + SE_ABRE;
 const FIN = ABIERTA + SE_CUENTA;
-/** Con el mapa abierto, dónde empiezan el segundo paso y el tercero, que es el más largo: así se llega a ver «Llega». */
-const PASOS = [0.45, 0.95];
+/** Con el mapa abierto, hasta dónde se baja para adelantarlo al segundo paso y al tercero. */
+const PASOS = [0.3, 0.6];
 /** Con el teclado se va un poco después de cada llegada, con la escena ya quieta. */
 const APENAS = 0.04;
 
