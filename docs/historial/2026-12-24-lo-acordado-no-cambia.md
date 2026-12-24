@@ -47,9 +47,8 @@ persona decidía, la pregunta mostraba la hora vieja.
 **Sumado al final: los dos botones de la landing miden lo mismo de verdad** (Julieta, el mismo
 día: «si no es así avisame y sumalo»). Lo había pedido en el #959 y en GitHub falló su prueba,
 que ahí corría por primera vez: «Necesito personal» quedaba 2 px más ancho que «Quiero
-trabajar» donde la letra se dibuja redondeada, y 4 px en cualquier equipo mientras la letra no
-termina de cargar. El ancho mínimo pasó de 224 a 232 px (`landing/pase/Botones.tsx`); la prueba
-no se tocó.
+trabajar» donde la letra se dibuja redondeada, y 4 px mientras la letra no termina de cargar.
+El ancho mínimo pasó de 224 a 232 px (`landing/pase/Botones.tsx`); la prueba no se tocó.
 
 **Por qué así:** [ADR-0056](../adr/ADR-0056-lo-acordado-no-cambia.md). Cambia lo decidido el
 2026-11-26 (bajar el pago con aviso). Se descartó dejar bajarlo si todavía no se postuló
