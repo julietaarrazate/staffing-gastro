@@ -1,3 +1,4 @@
+import type { Punto } from "./camara";
 import { LEGAL_OWNER } from "@/lib/legal";
 
 /**
@@ -38,7 +39,7 @@ export const FOTO_DEL_PUESTO: Record<string, string> = {
 /**
  * El pedido de cada puesto del título, dicho como en el salón, y lo que sale
  * impreso en la comanda. `partes` son los tres datos que se subrayan cuando ya
- * se leyó. Los días y los pagos son los de `TURNOS`.
+ * se leyó. Son pedidos sueltos, de otros locales: no son los turnos de `TURNOS`.
  */
 export const PEDIDOS: Record<string, { dicho: string; partes: string[]; puesto: string; cuando: string; pago: string }> = {
   mozo: { dicho: "Necesito un mozo hoy de 21 a 2, pago 70.000", partes: ["mozo", "hoy de 21 a 2", "70.000"], puesto: "Mozo", cuando: "Hoy, de 21 a 2 h", pago: "$70.000" },
@@ -55,46 +56,54 @@ export const PEDIDO = PEDIDOS[PUESTOS[0]].dicho;
 
 /**
  * Los turnos publicados que pasan en las tarjetas de quien trabaja; `metros`, lo que hay que caminar hasta ahí. `ve` es
- * lo que muestra la tarjeta: una foto de `public/landing/pase/turnos/` (manos y lugares, recortes de las del inicio), el pago en grande
- * sobre blanco o negro, o el mapa. Con foto va un puesto de un solo renglón: con dos, el de arriba no se lee.
+ * lo que muestra la tarjeta: una foto de `public/landing/pase/turnos/` (manos y lugares, recortes de las del inicio) o el
+ * pago en grande sobre blanco o negro. Con foto va un puesto de un solo renglón: con dos, el de arriba no se lee.
  */
 export const TURNOS = [
-  { puesto: "Bartender", local: "Bar La Vasca", cuando: "Hoy, de 21 a 2 h", pago: "$70.000", metros: 400, ve: "coctelera" },
-  { puesto: "Mozo/a", local: "Bodegón El Remanso", cuando: "Viernes, de 20 a 1 h", pago: "$62.000", metros: 300, ve: "vasos" },
-  { puesto: "Bachero/a", local: "Cantina Don Ernesto", cuando: "Sábado, de 19 a 24 h", pago: "$65.000", metros: 500, ve: "bacha" },
-  { puesto: "Barista", local: "Bar La Vasca", cuando: "Domingo, de 9 a 15 h", pago: "$48.000", metros: 400, ve: "capuchino" },
-  { puesto: "Cocinero/a", local: "Bodegón El Remanso", cuando: "Sábado, de 18 a 1 h", pago: "$85.000", metros: 300, ve: "corte" },
-  { puesto: "Cajero/a", local: "Bar La Vasca", cuando: "Jueves, de 19 a 24 h", pago: "$52.000", metros: 400, ve: "blanco" },
-  { puesto: "Runner", local: "Cantina Don Ernesto", cuando: "Viernes, de 20 a 1 h", pago: "$55.000", metros: 500, ve: "tres-platos" },
-  { puesto: "Parrillero/a", local: "Cantina Don Ernesto", cuando: "Domingo, de 11 a 17 h", pago: "$80.000", metros: 500, ve: "parrilla" },
-  { puesto: "Recepcionista", local: "Bodegón El Remanso", cuando: "Hoy, de 20 a 1 h", pago: "$56.000", metros: 300, ve: "mapa" },
-  { puesto: "Mozo/a", local: "Bar La Vasca", cuando: "Sábado, de 20 a 2 h", pago: "$68.000", metros: 400, ve: "mozo-platos" },
-  { puesto: "Ayudante de barra", local: "Bar La Vasca", cuando: "Sábado, de 22 a 4 h", pago: "$60.000", metros: 400, ve: "negro" },
-  { puesto: "Pizzero/a", local: "Cantina Don Ernesto", cuando: "Jueves, de 19 a 24 h", pago: "$72.000", metros: 500, ve: "pizza" },
-  { puesto: "Ayudante de cocina", local: "Bodegón El Remanso", cuando: "Martes, de 18 a 24 h", pago: "$58.000", metros: 300, ve: "blanco" },
-  { puesto: "Bartender", local: "Bodegón El Remanso", cuando: "Sábado, de 21 a 3 h", pago: "$75.000", metros: 300, ve: "hielo" },
+  { puesto: "Bartender", local: "Bar La Vasca", cuando: "Hoy, de 21 a 2 h", pago: "$70.000", metros: 440, ve: "coctelera" },
+  { puesto: "Cajero/a", local: "Bar La Vasca", cuando: "Jueves, de 19 a 24 h", pago: "$52.000", metros: 440, ve: "blanco" },
+  { puesto: "Barista", local: "Bar La Vasca", cuando: "Domingo, de 9 a 15 h", pago: "$48.000", metros: 440, ve: "capuchino" },
+  { puesto: "Ayudante de barra", local: "Bar La Vasca", cuando: "Sábado, de 22 a 4 h", pago: "$60.000", metros: 440, ve: "negro" },
+  { puesto: "Cocinero/a", local: "Bodegón El Remanso", cuando: "Sábado, de 18 a 1 h", pago: "$85.000", metros: 370, ve: "corte" },
+  { puesto: "Mozo/a", local: "Bodegón El Remanso", cuando: "Hoy, de 21 a 1 h", pago: "$62.000", metros: 370, ve: "vasos" },
+  { puesto: "Pizzero/a", local: "Cantina Don Ernesto", cuando: "Jueves, de 19 a 24 h", pago: "$72.000", metros: 330, ve: "pizza" },
 ];
 
-/** `foto` es un archivo de `public/landing/`, con dónde está la cara y cuánto acercarla. */
+/** Quienes se postulan. `foto` es un archivo de `public/landing/`. */
 export const PERFILES = [
-  { nombre: "Lucía M.", puesto: "Moza", ella: true, metros: 400, nota: "4,9", turnos: 23, foto: "pase/cara-lucia" },
-  { nombre: "Diego R.", puesto: "Mozo", ella: false, metros: 500, nota: "4,7", turnos: 12, foto: "pase/cara-diego" },
-  { nombre: "Abril A.", puesto: "Bartender", ella: true, metros: 300, nota: null, turnos: 0, foto: "pase/cara-abril" },
-  { nombre: "Julián S.", puesto: "Mozo", ella: false, metros: 500, nota: "4,8", turnos: 9, foto: "pase/cara-julian" },
+  { nombre: "Lucía M.", puesto: "Moza", metros: 440, nota: "4,9", turnos: 23, foto: "pase/cara-lucia" },
+  { nombre: "Diego R.", puesto: "Mozo", metros: 330, nota: "4,7", turnos: 12, foto: "pase/cara-diego" },
+  { nombre: "Julián S.", puesto: "Mozo", metros: 370, nota: "4,8", turnos: 9, foto: "pase/cara-julian" },
 ];
 
 /**
- * A quién llamar cuando falta alguien (`Problema`): cada persona contesta con un dato distinto, de los que muestra Oído.
- * `foto`, un archivo de `public/landing/pase/`. Los datos de Lucía, Diego y Julián son los de `PERFILES`.
+ * Los tres caminos de `MapaEnVivo`, por las calles de Palermo y en las medidas de `barrio.json`. Terminan en la puerta de
+ * tu bar; quien trabaja los hace al revés, desde donde está hasta el local. En el mismo orden que `LIBRES` y `CERCA`.
+ */
+export const CAMINOS: { puntos: Punto[]; metros: number; minutos: number; llega: string }[] = [
+  {
+    puntos: [[1087, 414], [962, 515], [896, 566], [885, 576], [875, 592], [869, 609], [872, 617], [872, 632], [870, 638], [864, 645], [949, 716], [935, 728], [886, 766], [822, 816]],
+    metros: 440,
+    minutos: 6,
+    llega: "20:54",
+  },
+  { puntos: [[412, 1136], [532, 1042], [691, 918], [754, 868], [822, 816]], metros: 370, minutos: 5, llega: "20:53" },
+  { puntos: [[456, 529], [575, 624], [699, 720], [822, 816]], metros: 330, minutos: 4, llega: "20:52" },
+];
+/**
+ * Las tres personas del mosaico (`Problema`) que después caminan hasta tu bar (`MapaEnVivo`): los datos son los de
+ * `PERFILES`. `foto`, un archivo de `public/landing/pase/`.
  */
 export const LIBRES = [
-  { id: "lucia", nombre: "Lucía", puesto: "moza", dato: "a 4 cuadras", foto: "cierre/lucia-moza" },
-  { id: "diego", nombre: "Diego", puesto: "mozo", dato: "12 turnos hechos", foto: "cierre/mozo" },
-  { id: "julian", nombre: "Julián", puesto: "mozo", dato: "4,8 de puntaje", foto: "cara-julian" },
-  { id: "abril", nombre: "Abril", puesto: "bartender", dato: "libre hoy", foto: "cierre/bartender" },
-  { id: "sofia", nombre: "Sofía", puesto: "barista", dato: "DNI verificado", foto: "cierre/barista" },
-  { id: "nahuel", nombre: "Nahuel", puesto: "bachero", dato: "31 turnos hechos", foto: "cierre/bachero" },
-  { id: "raul", nombre: "Raúl", puesto: "cocinero", dato: "a 2 cuadras", foto: "cierre/cocinero" },
+  { nombre: "Lucía", nota: "4,9", foto: "cierre/lucia-moza" },
+  { nombre: "Julián", nota: "4,8", foto: "cara-julian" },
+  { nombre: "Diego", nota: "4,7", foto: "cierre/mozo" },
+];
+/** Del otro lado, los tres turnos de hoy cerca de quien trabaja. Todos de hoy: el mapa muestra que ya sale para ahí. */
+export const CERCA = [
+  { puesto: "Bartender", local: "Bar La Vasca", cuando: "Hoy, de 21 a 2 h", pago: "$70.000" },
+  { puesto: "Mozo/a", local: "Bodegón El Remanso", cuando: "Hoy, de 21 a 1 h", pago: "$62.000" },
+  { puesto: "Bachero/a", local: "Cantina Don Ernesto", cuando: "Hoy, de 21 a 2 h", pago: "$65.000" },
 ];
 
 /** En cuadras, que es como se mide en Buenos Aires (una cuadra, unos 100 m). */

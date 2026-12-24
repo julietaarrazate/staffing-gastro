@@ -88,13 +88,15 @@ export default function Inicio() {
         </div>
       </section>
       <Problema />
-      <ComandaAparte />
     </>
   );
 }
 
-/** En el celular, la comanda en su propia pantalla: se imprime cuando llegás a ella. Tapa la foto de fondo. */
-function ComandaAparte() {
+/**
+ * En el celular, la comanda en su propia pantalla: se imprime cuando llegás a ella. Tapa la foto de fondo. Va después de
+ * los dos lados (2026-12-23): `Problema` termina en blanco y sigue de largo con las tarjetas.
+ */
+export function ComandaAparte() {
   const { ref, enVista } = useEnVista<HTMLElement>(0.35);
   return (
     <section ref={ref} aria-labelledby="pedilo-titulo" data-nav="oscuro" className="relative z-10 flex min-h-[100svh] w-full flex-col justify-center bg-pase-fondo px-4 py-18 sm:hidden">
