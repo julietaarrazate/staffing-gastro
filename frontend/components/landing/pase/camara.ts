@@ -41,7 +41,7 @@ export function encuadrar(puntos: readonly Punto[], [x0, y0, x1, y1]: Caja, marg
 }
 
 /** Qué tan rápido va cada cosa detrás de lo que busca. */
-const FUERZA: Camara = { x: 4.6, y: 4.6, z: 3.4, ox: 3.8, oy: 3.8 };
+const FUERZA: Camara = { x: 7, y: 7, z: 5.6, ox: 6.2, oy: 6.2 };
 const CLAVES = Object.keys(FUERZA) as (keyof Camara)[];
 /** Acerca la cámara a donde tiene que ir, como un resorte que no rebota. Cambia `camara` y `vel`; dice si le falta. */
 export function acercar(camara: Camara, vel: Camara, a: Camara, dt: number) {

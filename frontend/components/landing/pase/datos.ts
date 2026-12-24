@@ -41,15 +41,15 @@ export const FOTO_DEL_PUESTO: Record<string, string> = {
  * impreso en la comanda. `partes` son los tres datos que se subrayan cuando ya
  * se leyó. Son pedidos sueltos, de otros locales: no son los turnos de `TURNOS`.
  */
-export const PEDIDOS: Record<string, { dicho: string; partes: string[]; puesto: string; cuando: string; pago: string }> = {
-  mozo: { dicho: "Necesito un mozo hoy de 21 a 2, pago 70.000", partes: ["mozo", "hoy de 21 a 2", "70.000"], puesto: "Mozo", cuando: "Hoy, de 21 a 2 h", pago: "$70.000" },
-  bartender: { dicho: "Busco bartender para el sábado de 21 a 3, pago 75.000", partes: ["bartender", "sábado de 21 a 3", "75.000"], puesto: "Bartender", cuando: "Sábado, de 21 a 3 h", pago: "$75.000" },
-  bachero: { dicho: "Me falta un bachero el sábado de 19 a 24, pago 65.000", partes: ["bachero", "sábado de 19 a 24", "65.000"], puesto: "Bachero", cuando: "Sábado, de 19 a 24 h", pago: "$65.000" },
-  barista: { dicho: "Necesito barista el domingo de 9 a 15, pago 48.000", partes: ["barista", "domingo de 9 a 15", "48.000"], puesto: "Barista", cuando: "Domingo, de 9 a 15 h", pago: "$48.000" },
-  cocinero: { dicho: "Busco cocinero para el sábado de 18 a 1, pago 85.000", partes: ["cocinero", "sábado de 18 a 1", "85.000"], puesto: "Cocinero", cuando: "Sábado, de 18 a 1 h", pago: "$85.000" },
-  runner: { dicho: "Me falta un runner el viernes de 20 a 1, pago 55.000", partes: ["runner", "viernes de 20 a 1", "55.000"], puesto: "Runner", cuando: "Viernes, de 20 a 1 h", pago: "$55.000" },
-  cajera: { dicho: "Necesito una cajera el jueves de 19 a 24, pago 52.000", partes: ["cajera", "jueves de 19 a 24", "52.000"], puesto: "Cajera", cuando: "Jueves, de 19 a 24 h", pago: "$52.000" },
-  moza: { dicho: "Busco una moza para el viernes de 20 a 1, pago 62.000", partes: ["moza", "viernes de 20 a 1", "62.000"], puesto: "Moza", cuando: "Viernes, de 20 a 1 h", pago: "$62.000" },
+export const PEDIDOS: Record<string, { dicho: string; partes: string[]; puesto: string; dia: string; horas: [desde: string, hasta: string]; pago: string }> = {
+  mozo: { dicho: "Necesito un mozo hoy de 21 a 2, pago 70.000", partes: ["mozo", "hoy de 21 a 2", "70.000"], puesto: "Mozo", dia: "Hoy", horas: ["21", "2"], pago: "$70.000" },
+  bartender: { dicho: "Busco bartender para el sábado de 21 a 3, pago 75.000", partes: ["bartender", "sábado de 21 a 3", "75.000"], puesto: "Bartender", dia: "Sábado", horas: ["21", "3"], pago: "$75.000" },
+  bachero: { dicho: "Me falta un bachero el sábado de 19 a 24, pago 65.000", partes: ["bachero", "sábado de 19 a 24", "65.000"], puesto: "Bachero", dia: "Sábado", horas: ["19", "24"], pago: "$65.000" },
+  barista: { dicho: "Necesito barista el domingo de 9 a 15, pago 48.000", partes: ["barista", "domingo de 9 a 15", "48.000"], puesto: "Barista", dia: "Domingo", horas: ["9", "15"], pago: "$48.000" },
+  cocinero: { dicho: "Busco cocinero para el sábado de 18 a 1, pago 85.000", partes: ["cocinero", "sábado de 18 a 1", "85.000"], puesto: "Cocinero", dia: "Sábado", horas: ["18", "1"], pago: "$85.000" },
+  runner: { dicho: "Me falta un runner el viernes de 20 a 1, pago 55.000", partes: ["runner", "viernes de 20 a 1", "55.000"], puesto: "Runner", dia: "Viernes", horas: ["20", "1"], pago: "$55.000" },
+  cajera: { dicho: "Necesito una cajera el jueves de 19 a 24, pago 52.000", partes: ["cajera", "jueves de 19 a 24", "52.000"], puesto: "Cajera", dia: "Jueves", horas: ["19", "24"], pago: "$52.000" },
+  moza: { dicho: "Busco una moza para el viernes de 20 a 1, pago 62.000", partes: ["moza", "viernes de 20 a 1", "62.000"], puesto: "Moza", dia: "Viernes", horas: ["20", "1"], pago: "$62.000" },
 };
 /** El primero, el que se escribe solo. */
 export const PEDIDO = PEDIDOS[PUESTOS[0]].dicho;
