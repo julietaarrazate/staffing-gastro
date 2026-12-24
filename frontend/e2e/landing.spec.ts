@@ -1765,8 +1765,9 @@ test("los dos lados, en una compu de poca altura: la tarjeta del centro crece y 
 
 test("los dos lados, en una ventana angosta y apaisada: los botones del final entran cuando la última tarjeta ya se corrió", async ({ page }) => {
   await sinSesion(page);
-  // Las dos peores medidas: la pisaba 29 px y 15 px.
-  for (const [width, height] of [[861, 670], [900, 660]]) {
+  test.slow();
+  // Las peores medidas: la pisaba 29 y 15 px; y en una tablet acostada, 42 y 29.
+  for (const [width, height] of [[861, 670], [900, 660], [1024, 820], [1024, 768]]) {
     await page.setViewportSize({ width, height });
     await page.goto("/");
     const pasada = page.locator(".pase-pasada");

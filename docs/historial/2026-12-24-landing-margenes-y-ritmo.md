@@ -76,6 +76,10 @@ saltaba directo a «Llega», subir justo después de cambiar de lado adelantaba 
   cinco. Se sacó el apuro: el scroll abre y cierra el mapa, nada más. Queda fijo 1,6 pantallas
   para que siga a la vista mientras se cuenta.
 
+La revisión encontró que, con el paso nuevo, en una tablet acostada (1024x820) los botones del
+final pisaban 42 px de la última tarjeta. Corregido: `--cola` llega ahora hasta 1279 px de ancho,
+y la prueba mide también 1024x820 y 1024x768.
+
 ## Para tener en cuenta
 
 - **El largo:** en un celular de 390x844 la landing queda en 12,4 pantallas (la publicada tiene

@@ -11331,8 +11331,8 @@ button.pase-mosaico-tarjeta {
     --ritmo: 2.2;
   }
 }
-/* En una ventana angosta y apaisada, un poco: si no, el botón entra cuando la última tarjeta todavía está ahí. */
-@media (min-width: 861px) and (max-width: 1023px) {
+/* En una ventana angosta y apaisada, también una tablet acostada, un poco: si no, los botones entran cuando la última tarjeta todavía está ahí. */
+@media (min-width: 861px) and (max-width: 1279px) {
   .pase-pasada {
     --cola: 72px;
   }
