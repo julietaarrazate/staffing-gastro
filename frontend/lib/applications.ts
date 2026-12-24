@@ -1,6 +1,7 @@
 import { api, ApiError } from "@/lib/api";
 import type { ApplicationStatus, Shift, ShiftApplication } from "@/lib/types";
 import { medir } from "@/lib/analitica";
+import { esTurnoCambio, loQueVio, type TurnoVisto } from "@/lib/lo-acordado";
 import { avisarSiFaltaPerfil } from "@/lib/perfil-faltante";
 
 /**
@@ -79,6 +80,9 @@ export function esPuedoIrYaRequerido(err: unknown): boolean {
  * reconocimiento. Si la pantalla se cargó antes de que el turno entrara en las
  * 6 horas, el servidor responde 409 `puedo_ir_ya_requerido` sin crear nada:
  * se abre la pregunta (`confirmar`) y se reintenta con el reconocimiento.
+ * Con el reconocimiento viaja lo que la persona estaba viendo: si el comercio
+ * cambió el horario en el medio, tampoco se crea nada; se relee el turno y se
+ * vuelve a preguntar con lo nuevo (`lib/lo-acordado.ts`).
  * Devuelve `null` si no se postuló y la persona ya sabe por qué: dijo «Ahora
  * no», o le falta el perfil y se abrió el aviso para completarlo. Si no,
  * `ofrecido` es el `se_ofrecio_para_ya` que devolvió el servidor (lo que dice
@@ -86,17 +90,18 @@ export function esPuedoIrYaRequerido(err: unknown): boolean {
  */
 export async function enviarPostulacion(opts: {
   token: string;
-  shift: Pick<Shift, "id" | "start_at"> & { apply_commits?: boolean };
+  shift: Pick<Shift, "id"> & TurnoVisto & { apply_commits?: boolean };
   key: string;
-  confirmar: (shift: Pick<Shift, "start_at"> & { apply_commits?: boolean }) => Promise<boolean>;
+  confirmar: (shift: TurnoVisto & { apply_commits?: boolean; cambio?: boolean }) => Promise<boolean>;
 }): Promise<{ ofrecido: boolean } | null> {
   const { token, shift, key, confirmar } = opts;
   let reconocido = Boolean(shift.apply_commits);
+  let visto = loQueVio(shift);
   for (;;) {
     try {
       const respuesta = await api.post<{ se_ofrecio_para_ya?: boolean } | null>(
         `/applications/shifts/${shift.id}`,
-        reconocido ? { puedo_ir_ya: true } : undefined,
+        reconocido ? { puedo_ir_ya: true, visto } : undefined,
         token,
         undefined,
         key
@@ -106,6 +111,11 @@ export async function enviarPostulacion(opts: {
       return { ofrecido: Boolean(respuesta?.se_ofrecio_para_ya) };
     } catch (err) {
       if (await avisarSiFaltaPerfil(err, token, shift.id)) return null;
+      if (reconocido && esTurnoCambio(err)) {
+        visto = loQueVio(await api.getFresco<Shift>(`/shifts/${shift.id}`, token));
+        if (!(await confirmar({ ...visto, apply_commits: true, cambio: true }))) return null;
+        continue;
+      }
       if (reconocido || !esPuedoIrYaRequerido(err)) throw err;
       if (!(await confirmar({ ...shift, apply_commits: true }))) return null;
       reconocido = true;

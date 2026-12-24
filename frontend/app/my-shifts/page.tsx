@@ -13,6 +13,7 @@ import { faltaPerfilTras400 } from "@/lib/perfil-faltante";
 import { bienvenidaHref } from "@/lib/safe-next";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import { useIdempotencyKeys } from "@/lib/idempotency";
+import { claveDeLoVisto, loQueVio, type TurnoVisto } from "@/lib/lo-acordado";
 import { useTapGuard } from "@/lib/use-tap-guard";
 import { ListaDeInvitaciones, useMisInvitaciones } from "@/components/worker/Invitaciones";
 import { formatShiftStartPhrase, isTodayInArgentina } from "@/lib/datetime";
@@ -367,16 +368,19 @@ function MatchesContent() {
       compareOpen,
   });
 
-  async function act(id: string, path: string, geo = false) {
+  /** `visto`: al confirmar viaja el horario y el pago que la tarjeta mostraba.
+   *  Si el comercio los cambió, el servidor no confirma y la lista se relee. */
+  async function act(id: string, path: string, geo = false, visto?: TurnoVisto) {
     if (!token) return;
-    const key = `${id}:${path}`;
-    setBusy(key);
+    const enCurso = `${id}:${path}`;
+    const key = visto ? claveDeLoVisto(enCurso, visto) : enCurso;
+    setBusy(enCurso);
     try {
       // Idempotencia (product/IDEMPOTENCIA_SPEC.md): mismo intento (mismo
       // turno+acción) = misma key mientras no haya terminado.
       const idemKey = keyFor(key);
       type Posicion = { latitude: number; longitude: number };
-      let body: Posicion | Record<string, never> | undefined = recordado<Posicion>(key);
+      let body: Posicion | TurnoVisto | Record<string, never> | undefined = visto ?? recordado<Posicion>(key);
       // En un reintento (la respuesta se perdió) se manda la posición del
       // primer intento: leer el GPS de nuevo cambia los decimales, el cuerpo
       // ya no coincide con el de la key y el servidor contesta «pedido
@@ -594,7 +598,7 @@ function MatchesContent() {
           size={size}
           variant="secondary"
           className={grande ? "flex-1" : undefined}
-          onClick={() => act(shift.id, "confirm")}
+          onClick={() => act(shift.id, "confirm", false, loQueVio(shift))}
           loading={busy === `${shift.id}:confirm`}
           disabled={busy !== null}
         >

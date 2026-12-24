@@ -54,8 +54,8 @@ class NotificationType(str, Enum):
     # U123: al confirmar un turno, la app retira las postulaciones pendientes
     # del trabajador a turnos del mismo horario. Un solo aviso, con cuáles.
     APPLICATIONS_WITHDRAWN = "applications_withdrawn"
-    # El comercio corrigió el horario o bajó el pago de un turno al que la
-    # persona se había postulado: que mire si le sigue sirviendo.
+    # El comercio corrigió el horario de un turno al que la persona se había
+    # postulado: que mire si le sigue sirviendo.
     APPLIED_SHIFT_CHANGED = "applied_shift_changed"
     # ADR-0015: el sistema resolvió solo un turno cuyo período de gracia se
     # agotó sin llegar a CONFIRMADO. Distinto de SHIFT_NO_SHOW/CANCELLED_LATE

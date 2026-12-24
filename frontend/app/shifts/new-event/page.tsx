@@ -24,6 +24,7 @@ import { Button, PesosInput, TextField, Toggle, useToast } from "@/components/ui
 import { pesosDesdeApi } from "@/lib/pesos";
 import { ChevronLeftIcon, FlameIcon, MapPinIcon, PlusIcon, TrashIcon, UtensilsIcon } from "@/components/icons";
 import { LIMITES } from "@/lib/limites";
+import { EL_PAGO_SOLO_SUBE } from "@/lib/lo-acordado";
 import { LETRAS_APP } from "@/lib/letras";
 import { useEsCompu } from "@/lib/use-es-compu";
 import { formatArs, plural } from "@/lib/format";
@@ -737,6 +738,7 @@ function NewEventForm() {
             {totalRequested === 1 ? "persona" : "personas"}.
           </p>
         )}
+        <p className="text-caption text-ink-soft">{EL_PAGO_SOLO_SUBE}</p>
         {esCompu && (
           <div className="pie-compu">
             <p className="pie-compu-texto">

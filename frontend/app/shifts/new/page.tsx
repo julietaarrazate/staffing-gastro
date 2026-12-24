@@ -19,6 +19,7 @@ import {
   type CampoTurno,
   type ChequeoAsistente,
 } from "@/lib/borrador-turno";
+import { EL_PAGO_SOLO_SUBE } from "@/lib/lo-acordado";
 import { getErrorMessage, isPlanLimitError } from "@/lib/errors";
 import {
   ParsedShiftDraft,
@@ -89,7 +90,7 @@ const PREGUNTAS = ["¿Qué necesitás?", "¿Cuándo?", "¿Cuánto pagás?", "¿D
 const BAJADAS = [
   "Elegí el puesto a cubrir. Cada turno es para una persona: para varias, creá varios turnos o un evento.",
   "Inicio y fin de la jornada.",
-  "Pago por la jornada completa, por persona (no por hora).",
+  `Pago por la jornada completa, por persona (no por hora). ${EL_PAGO_SOLO_SUBE}`,
   "En tu local. Avisamos a la gente que está cerca.",
 ];
 const BAJADA_ZONA = "Elegí la zona: completamos las coordenadas para recomendarte gente cerca.";

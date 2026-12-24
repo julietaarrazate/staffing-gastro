@@ -708,6 +708,15 @@ class InvitacionRepository(ABC):
         que dos invitaciones simultáneas no pasen juntas el tope."""
 
     @abstractmethod
+    async def renovar_sin_contestar(
+        self, shift_id: UUID, *, hasta: datetime, ahora: datetime
+    ) -> list[InvitacionATurno]:
+        """El turno cambió: las invitaciones que siguen esperando respuesta en
+        `ahora` pasan a valer hasta `hasta`. Es un UPDATE condicional: quien
+        contestó en el mismo momento no vuelve a quedar pendiente. Devuelve
+        las renovadas."""
+
+    @abstractmethod
     async def cerrar_ronda(self, shift_id: UUID, cuando: datetime) -> bool:
         """Marca cerrada la ronda abierta de todas las invitaciones del
         turno (el aviso al comercio sale una sola vez por ronda). Devuelve

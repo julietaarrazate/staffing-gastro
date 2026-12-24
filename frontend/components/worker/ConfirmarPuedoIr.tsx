@@ -3,8 +3,9 @@
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { Button, Modal } from "@/components/ui";
 import { postulacionEnviada } from "@/lib/applications";
-import { formatShiftStartPhrase } from "@/lib/datetime";
-import type { Shift } from "@/lib/types";
+import { formatShiftStartPhrase, formatShiftTime } from "@/lib/datetime";
+import { formatArs } from "@/lib/format";
+import type { TurnoVisto } from "@/lib/lo-acordado";
 
 /**
  * Carril urgente (ADR-0034, Julieta 2026-11-27): en un turno que empieza en
@@ -17,7 +18,8 @@ import type { Shift } from "@/lib/types";
 /** Lo único que estos textos miran del turno (opcional: el detalle arma el
  *  turno con la vista pública, que no lo trae). */
 type ConCompromiso = { apply_commits?: boolean };
-type ConTurno = ConCompromiso & Pick<Shift, "start_at">;
+/** `cambio`: el comercio lo cambió mientras la persona decidía. */
+type ConTurno = ConCompromiso & TurnoVisto & { cambio?: boolean };
 
 /** Lo que dice el botón que postula, según el turno. */
 export function textoPostularse(shift: ConCompromiso): string {
@@ -48,13 +50,19 @@ export function ConfirmarPuedoIr({
   onConfirm,
   onCancel,
 }: {
-  shift: Pick<Shift, "start_at"> | null;
+  shift: ConTurno | null;
   open: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
   return (
     <Modal open={open} onClose={onCancel} title="¿Podés ir a este turno?">
+      {shift?.cambio && (
+        <p className="mb-2 text-sm font-semibold text-ink" data-testid="puedo-ir-cambio">
+          El local lo cambió mientras lo mirabas: ahora es de {formatShiftTime(shift.start_at)} a{" "}
+          {formatShiftTime(shift.end_at)} y paga {formatArs(shift.pay_amount)}.
+        </p>
+      )}
       <p className="text-sm text-ink-soft" data-testid="confirmar-puedo-ir">
         {shift ? `Empieza ${formatShiftStartPhrase(shift.start_at)}. ` : ""}
         Si el comercio te acepta, el turno queda confirmado en el momento: no vas a tener que confirmar de nuevo. Si

@@ -131,7 +131,7 @@
         "created_at": "2026-11-01T12:00:00+00:00",
         "id": "notification-3",
         "link": "/my-shifts?turno=shift-1",
-        "message": "Bar Palermo te eligió para el domingo 27/12 a las 17:00. Falta que digas «¡oído!»: confirmá que vas, tenés hasta las 06:02 del domingo 24/12.",
+        "message": "Bar Palermo te eligió para el domingo 27/12, de 17:00 a 00:00. Paga $70.000. Falta que digas «¡oído!»: confirmá que vas, tenés hasta las 19:33 del domingo 24/12.",
         "read": false,
         "title": "Te eligieron para Mozo/a",
         "type": "shift_assigned"
@@ -944,7 +944,7 @@
       "id": "shift-1",
       "invitations_declined_count": null,
       "invitations_expired_count": null,
-      "invitations_waiting_count": null,
+      "invitations_waiting_count": 0,
       "is_editable": false,
       "last_no_show_worker_profile_id": null,
       "latitude": -34.58,
@@ -1116,7 +1116,7 @@
       "id": "shift-1",
       "invitations_declined_count": null,
       "invitations_expired_count": null,
-      "invitations_waiting_count": null,
+      "invitations_waiting_count": 0,
       "is_editable": true,
       "last_no_show_worker_profile_id": null,
       "latitude": -34.58,
@@ -1156,6 +1156,15 @@
       "detail": "Turno no encontrado"
     },
     "status": 404
+  },
+  "turno_cambio_confirmar": {
+    "body": {
+      "detail": {
+        "code": "turno_cambio",
+        "message": "El local cambió este turno mientras lo mirabas. Fijate cómo quedó antes de decir que vas."
+      }
+    },
+    "status": 409
   },
   "turno_cancelado_ajeno": {
     "body": {
@@ -1626,7 +1635,7 @@
       "id": "shift-2",
       "invitations_declined_count": null,
       "invitations_expired_count": null,
-      "invitations_waiting_count": null,
+      "invitations_waiting_count": 0,
       "is_editable": false,
       "last_no_show_worker_profile_id": null,
       "latitude": -34.58,
@@ -1709,7 +1718,7 @@
       "id": "shift-1",
       "invitations_declined_count": null,
       "invitations_expired_count": null,
-      "invitations_waiting_count": null,
+      "invitations_waiting_count": 0,
       "is_editable": true,
       "last_no_show_worker_profile_id": null,
       "latitude": -34.58,

@@ -34,10 +34,14 @@ from app.modules.identity.api.dependencies import (
 from app.modules.identity.domain.entities import User
 from app.modules.matching.api.dependencies import get_matching_service
 from app.modules.matching.application.services import MatchingService
-from app.modules.shift.api.dependencies import get_my_company_id, get_my_worker_profile_id
+from app.modules.shift.api.dependencies import (
+    get_my_company_id,
+    get_my_worker_profile_id,
+    turno_cambio,
+)
 from app.modules.shift.api.schemas import ShiftResponse, for_worker
 from app.modules.shift.domain.entities import Shift
-from app.modules.shift.domain.exceptions import ShiftNotFoundError
+from app.modules.shift.domain.exceptions import ShiftNotFoundError, TurnoCambioError
 from app.modules.verification.api.dependencies import get_verification_service
 from app.modules.verification.application.services import VerificationService
 
@@ -95,7 +99,10 @@ async def apply_to_shift(
             worker_profile_id,
             shift_id,
             puedo_ir_ya=bool(payload and payload.puedo_ir_ya),
+            visto=payload.visto.to_domain() if payload and payload.visto else None,
         )
+    except TurnoCambioError as exc:
+        raise turno_cambio(exc) from exc
     except ShiftNotApplicableError as exc:
         raise _SHIFT_NOT_FOUND from exc
     except PuedoIrYaRequeridoError as exc:

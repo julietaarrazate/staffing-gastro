@@ -4,8 +4,11 @@
 Antes sólo se editaba un borrador o un turno publicado, y la app no tenía
 pantalla para hacerlo: un error de tipeo obligaba a cancelar y publicar de
 nuevo, perdiendo a los postulantes. Ahora se corrige mientras nadie esté
-comprometido; quien se postuló se entera si cambia el horario o baja el pago.
-Con alguien asignado o confirmado no se edita."""
+comprometido; quien se postuló se entera si cambia el horario. Con alguien
+asignado o confirmado no se edita.
+
+El pago es la excepción desde el 2026-12-24 (también de Julieta): una vez
+publicado sólo puede subir. Esas pruebas están en `test_lo_acordado.py`."""
 
 from datetime import datetime, timedelta, timezone
 
@@ -90,7 +93,7 @@ async def test_con_postulantes_se_corrige_el_horario_y_se_les_avisa(client: Asyn
     assert [a["status"] for a in mias] == ["pendiente"]
 
 
-async def test_bajar_el_pago_avisa_y_subirlo_o_tocar_la_vestimenta_no(client: AsyncClient):
+async def test_subir_el_pago_o_tocar_la_vestimenta_no_avisa(client: AsyncClient):
     comercio = await _comercio(client, "edit_emp2@staffya.com")
     persona, _ = await _persona(client, "edit_w2@staffya.com")
     shift_id = await _publicado(client, comercio)
@@ -101,13 +104,8 @@ async def test_bajar_el_pago_avisa_y_subirlo_o_tocar_la_vestimenta_no(client: As
         json=_payload(pay_amount="90000.00", dress_code="Camisa negra"),
     )
     assert subir.status_code == 200, subir.text
+    assert subir.json()["pay_amount"] == "90000.00"
     assert await _notices(client, persona, "applied_shift_changed") == []
-
-    bajar = await client.put(
-        f"/api/v1/shifts/{shift_id}", headers=comercio, json=_payload(pay_amount="60000.00")
-    )
-    assert bajar.status_code == 200, bajar.text
-    assert len(await _notices(client, persona, "applied_shift_changed")) == 1
 
 
 async def test_el_mismo_horario_con_la_zona_argentina_no_es_un_cambio(client: AsyncClient):
@@ -147,8 +145,14 @@ async def test_sin_postulantes_no_se_avisa_a_nadie(client: AsyncClient):
     persona, _ = await _persona(client, "edit_w3@staffya.com")
     shift_id = await _publicado(client, comercio)
 
+    nuevo_inicio = INICIO + timedelta(hours=1)
     response = await client.put(
-        f"/api/v1/shifts/{shift_id}", headers=comercio, json=_payload(pay_amount="50000.00")
+        f"/api/v1/shifts/{shift_id}",
+        headers=comercio,
+        json=_payload(
+            start_at=nuevo_inicio.isoformat(),
+            end_at=(nuevo_inicio + timedelta(hours=5)).isoformat(),
+        ),
     )
 
     assert response.status_code == 200

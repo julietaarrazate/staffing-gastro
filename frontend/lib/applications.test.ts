@@ -12,9 +12,14 @@ import {
 
 const post = vi.fn();
 const get = vi.fn();
+const getFresco = vi.fn();
 vi.mock("@/lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api")>()),
-  api: { post: (...a: unknown[]) => post(...a), get: (...a: unknown[]) => get(...a) },
+  api: {
+    post: (...a: unknown[]) => post(...a),
+    get: (...a: unknown[]) => get(...a),
+    getFresco: (...a: unknown[]) => getFresco(...a),
+  },
 }));
 
 function application(shift_id: string, status: ApplicationStatus, motivo?: UnassignedReason) {
@@ -62,15 +67,19 @@ describe("appliedShiftIds", () => {
 
 describe("enviarPostulacion (carril urgente, ADR-0034)", () => {
   const requerido = () => new ApiError(409, "Este turno empieza pronto: confirmá que podés ir.", "puedo_ir_ya_requerido");
-  const turno = { id: "t1", start_at: "2026-11-27T20:00:00-03:00" };
-  beforeEach(() => post.mockReset());
+  const visto = { start_at: "2026-11-27T20:00:00-03:00", end_at: "2026-11-28T02:00:00-03:00", pay_amount: "70000.00" };
+  const turno = { id: "t1", ...visto };
+  beforeEach(() => {
+    post.mockReset();
+    getFresco.mockReset();
+  });
 
-  it("con apply_commits manda el reconocimiento; sin él, sin cuerpo", async () => {
+  it("con apply_commits manda el reconocimiento y lo que se veía; sin él, sin cuerpo", async () => {
     post.mockResolvedValue({ se_ofrecio_para_ya: true });
     const confirmar = vi.fn();
     const r = await enviarPostulacion({ token: "tok", shift: { ...turno, apply_commits: true }, key: "k", confirmar });
     expect(r).toEqual({ ofrecido: true });
-    expect(post).toHaveBeenLastCalledWith("/applications/shifts/t1", { puedo_ir_ya: true }, "tok", undefined, "k");
+    expect(post).toHaveBeenLastCalledWith("/applications/shifts/t1", { puedo_ir_ya: true, visto }, "tok", undefined, "k");
     await enviarPostulacion({ token: "tok", shift: { ...turno, apply_commits: false }, key: "k", confirmar });
     expect(post).toHaveBeenLastCalledWith("/applications/shifts/t1", undefined, "tok", undefined, "k");
     expect(confirmar).not.toHaveBeenCalled();
@@ -83,7 +92,39 @@ describe("enviarPostulacion (carril urgente, ADR-0034)", () => {
     expect(ok).toEqual({ ofrecido: true });
     expect(confirmar).toHaveBeenCalledWith(expect.objectContaining({ id: "t1", apply_commits: true }));
     expect(post).toHaveBeenCalledTimes(2);
-    expect(post).toHaveBeenLastCalledWith("/applications/shifts/t1", { puedo_ir_ya: true }, "tok", undefined, "k");
+    expect(post).toHaveBeenLastCalledWith("/applications/shifts/t1", { puedo_ir_ya: true, visto }, "tok", undefined, "k");
+  });
+
+  describe("si el comercio cambió el turno mientras la persona decidía", () => {
+    const cambio = () => new ApiError(409, "El local cambió este turno mientras lo mirabas.", "turno_cambio");
+    const ahora = { start_at: "2026-11-27T18:00:00-03:00", end_at: "2026-11-28T04:00:00-03:00", pay_amount: "70000.00" };
+    const puedoIr = (confirmar: () => Promise<boolean>) =>
+      enviarPostulacion({ token: "tok", shift: { ...turno, apply_commits: true }, key: "k", confirmar });
+
+    it("relee el turno, vuelve a preguntar con lo nuevo y recién ahí la ofrece", async () => {
+      post.mockRejectedValueOnce(cambio()).mockResolvedValueOnce({ se_ofrecio_para_ya: true });
+      getFresco.mockResolvedValueOnce({ id: "t1", position: "mozo", ...ahora });
+      const confirmar = vi.fn().mockResolvedValue(true);
+      expect(await puedoIr(confirmar)).toEqual({ ofrecido: true });
+      expect(getFresco).toHaveBeenCalledExactlyOnceWith("/shifts/t1", "tok");
+      expect(confirmar).toHaveBeenCalledExactlyOnceWith({ ...ahora, apply_commits: true, cambio: true });
+      expect(post).toHaveBeenLastCalledWith("/applications/shifts/t1", { puedo_ir_ya: true, visto: ahora }, "tok", undefined, "k");
+    });
+
+    it("«Ahora no» a lo nuevo no la compromete", async () => {
+      post.mockRejectedValueOnce(cambio());
+      getFresco.mockResolvedValueOnce(ahora);
+      expect(await puedoIr(vi.fn().mockResolvedValue(false))).toBeNull();
+      expect(post).toHaveBeenCalledTimes(1);
+    });
+
+    it("si no se puede releer, el error llega a la pantalla y no la ofrece", async () => {
+      const sinRed = new ApiError(503, "Probá de nuevo");
+      post.mockRejectedValueOnce(cambio());
+      getFresco.mockRejectedValueOnce(sinRed);
+      await expect(puedoIr(vi.fn())).rejects.toBe(sinRed);
+      expect(post).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("«Te ofreciste» es lo que guardó el servidor, no lo que mandó la pantalla", async () => {

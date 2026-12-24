@@ -92,10 +92,11 @@ async def test_assign_notifies_worker(client: AsyncClient):
     assert body[0]["read"] is False
     # Voz de la app (2026-11-28): el local elige, quien trabaja confirma.
     assert body[0]["title"] == "Te eligieron para Mozo/a"
-    assert body[0]["message"].startswith("Bar Palermo te eligió para el domingo 28/06 a las ")
+    # El horario entero y el pago (2026-12-24): pudo cambiar desde que se postuló.
+    assert body[0]["message"].startswith("Bar Palermo te eligió para el domingo 28/06, de ")
     # Con la hora límite (ADR-0053).
     assert re.search(
-        r"\. Falta que digas «¡oído!»: confirmá que vas, tenés hasta "
+        r"\. Paga \$[\d.]+\. Falta que digas «¡oído!»: confirmá que vas, tenés hasta "
         r"las \d{2}:\d{2} del \w+ \d{2}/\d{2}\.$",
         body[0]["message"],
     )

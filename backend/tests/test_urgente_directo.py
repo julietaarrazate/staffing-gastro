@@ -371,26 +371,52 @@ async def _turno_con_ofrecida(client, prefijo, empieza_en=5):
     return employer, shift_id, worker, profile_id
 
 
-async def test_bajar_el_pago_borra_el_compromiso(client, directo):
-    employer, shift_id, worker, profile_id = await _turno_con_ofrecida(client, "ud_h3_pago")
-    inicio = (await client.get(f"/api/v1/shifts/{shift_id}", headers=employer)).json()
-    await _editar(
-        client, shift_id, employer,
-        start_at=inicio["start_at"], end_at=inicio["end_at"], pay_amount="50000.00",
+@pytest.mark.parametrize("cambio", [{"pay_amount": "50000.00"}, {"address": "Otra calle 456"}])
+async def test_a_quien_se_ofrecio_no_le_cambian_el_pago_ni_el_lugar(client, directo, cambio):
+    """Hasta el 2026-12-24 se podía y le borraba el compromiso; ahora no se puede
+    (`shift/domain/lo_acordado.py`) y lo que aceptó sigue en pie."""
+    employer, shift_id, worker, profile_id = await _turno_con_ofrecida(client, "ud_h3_trato")
+    turno = (await client.get(f"/api/v1/shifts/{shift_id}", headers=employer)).json()
+    r = await client.put(
+        f"/api/v1/shifts/{shift_id}",
+        headers=employer,
+        json=_shift_payload(start_at=turno["start_at"], end_at=turno["end_at"], **cambio),
     )
-    assert [a["se_ofrecio_para_ya"] for a in await _mias(client, worker)] == [False]
-    assert (await _aceptar(client, shift_id, employer, profile_id)).json()["status"] == "asignado"
+    assert r.status_code == 400
+    assert [a["se_ofrecio_para_ya"] for a in await _mias(client, worker)] == [True]
+    aceptada = await _aceptar(client, shift_id, employer, profile_id)
+    assert aceptada.json()["status"] == "confirmado"
 
 
-async def test_cambiar_el_lugar_borra_el_compromiso(client, directo):
-    employer, shift_id, worker, profile_id = await _turno_con_ofrecida(client, "ud_h3_lugar")
-    inicio = (await client.get(f"/api/v1/shifts/{shift_id}", headers=employer)).json()
+async def test_puedo_ir_ya_a_un_horario_que_cambio_no_compromete(client, directo):
+    """Nadie le avisó del cambio, porque todavía no estaba en la lista: mandaba
+    «Puedo ir ya» mirando 5 horas y quedaba comprometida con otras 5."""
+    employer = await _comercio(client, "ud_visto")
+    shift_id = await _turno(client, employer, empieza_en=5)
+    worker, profile_id = await _persona(client, "ud_visto_w@staffya.com")
+    mirando = (await client.get(f"/api/v1/shifts/{shift_id}", headers=worker)).json()
+    inicio = _en(3)
     await _editar(
         client, shift_id, employer,
-        start_at=inicio["start_at"], end_at=inicio["end_at"], address="Otra calle 456",
+        start_at=inicio.isoformat(), end_at=(inicio + timedelta(hours=4)).isoformat(),
     )
-    assert [a["se_ofrecio_para_ya"] for a in await _mias(client, worker)] == [False]
-    assert (await _aceptar(client, shift_id, employer, profile_id)).json()["status"] == "asignado"
+
+    def ya(turno):
+        visto = {c: turno[c] for c in ("start_at", "end_at", "pay_amount")}
+        return client.post(
+            f"/api/v1/applications/shifts/{shift_id}",
+            headers=worker,
+            json={"puedo_ir_ya": True, "visto": visto},
+        )
+
+    r = await ya(mirando)
+    assert r.status_code == 409
+    assert r.json()["detail"]["code"] == "turno_cambio"
+    assert await _mias(client, worker) == []
+
+    al_dia = (await client.get(f"/api/v1/shifts/{shift_id}", headers=worker)).json()
+    assert (await ya(al_dia)).status_code == 201
+    assert (await _aceptar(client, shift_id, employer, profile_id)).json()["status"] == "confirmado"
 
 
 async def test_un_cambio_que_no_afecta_el_trato_conserva_el_compromiso(client, directo):

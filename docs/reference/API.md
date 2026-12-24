@@ -64,10 +64,12 @@ Publicación y **ciclo de vida** del turno (ver [SHIFT.md](./SHIFT.md)):
 | GET | `/mine` | Turnos asignados al trabajador propio — **paginado** |
 | GET | `/{shift_id}` | Detalle |
 | GET | `/{shift_id}/public` | Vista pública para compartir, **sin sesión**: sólo campos seguros (`ShiftPublicResponse`). Tres respuestas, ver abajo |
+| PUT | `/{shift_id}` | Editar un turno propio mientras nadie esté asignado. Uno publicado sólo mejora: bajar el pago, o sacar las propinas o la comida, es **400**; también cambiar el puesto o el lugar con gente postulada o invitada ([ADR-0056](../adr/ADR-0056-lo-acordado-no-cambia.md)) |
 | POST | `/{shift_id}/publish` | Publicar |
 | POST | `/{shift_id}/assign` | Asignar a un trabajador. La respuesta trae `confirm_by`, hasta cuándo puede confirmar. **409** si ya está comprometido con otro turno a esa hora |
 | POST | `/{shift_id}/unassign` | «Elegir a otra persona»: el comercio dueño no espera más a quien eligió. Sólo desde `asignado`; si ya confirmó, **400** ([ADR-0053](../adr/ADR-0053-ningun-turno-queda-trabado.md)) |
-| POST | `/{shift_id}/confirm` · `/reject` | Trabajador confirma/rechaza |
+| POST | `/{shift_id}/confirm` · `/reject` | Trabajador confirma/rechaza. `confirm` lleva lo que la persona veía (`{start_at, end_at, pay_amount}`, opcional): si el horario es otro o el pago es menor, **409** `turno_cambio` y no se confirma nada (ADR-0056) |
+| POST | `/invitations/{id}/accept` | «Voy»: toma la invitación y queda confirmado ([ADR-0046](../adr/ADR-0046-invitar-a-un-turno.md)). Mismo cuerpo opcional y mismo **409** `turno_cambio` que `confirm` |
 | POST | `/{shift_id}/worker-cancel` | Trabajador cancela su asignación ya confirmada (sólo desde `confirmado`; reabre el turno — [ADR-0004](../adr/ADR-0004-cancelacion-trabajador-e-insignias.md)) |
 | POST | `/{shift_id}/check-in` · `/start-working` · `/depart` · `/check-out` | Asistencia geolocalizada (check-in/out: 400 si está a > 300 m del local). Terminado el horario, `check-out` acepta `{}` y no mira dónde está (ADR-0053) |
 | POST | `/{shift_id}/company-check-out` | «Ya se fue»: el comercio dueño marca la salida de quien no la marcó. Desde `end_at` y con la llegada marcada; si no, **400** (ADR-0053) |

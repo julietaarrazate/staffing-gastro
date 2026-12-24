@@ -15,7 +15,7 @@ from uuid import UUID
 
 from app.core.dinero import pesos
 from app.core.dt import naive
-from app.core.tz import ARG_TZ, format_inicio_art, hoy_art, to_art
+from app.core.tz import ARG_TZ, format_inicio_art, format_turno_art, hoy_art, to_art
 from app.modules.identity.domain.cuentas_de_prueba import se_cruzan
 from app.modules.notification.domain.value_objects import NotificationType
 from app.modules.shift.application.scheduler_signal import notify_scheduler
@@ -45,6 +45,7 @@ from app.modules.shift.domain.invitacion import (
     ronda_sin_respuesta,
     vencimiento_para,
 )
+from app.modules.shift.domain.lo_acordado import LoQueVio
 from app.modules.shift.domain.repositories import InvitacionRepository
 from app.modules.shift.domain.value_objects import COMMITTED_STATUSES, ShiftStatus
 
@@ -177,6 +178,42 @@ class InvitacionesMixin:
             link=f"/my-shifts?tab=invitaciones#invitacion-{invitacion.id}",
         )
 
+    async def _invitaciones_sin_contestar(self, shift: Shift) -> list[InvitacionATurno]:
+        """Las que siguen esperando un «Voy»: esa gente ya leyó este turno."""
+        if self._invitaciones is None:
+            return []
+        ahora = _ahora()
+        return [i for i in await self._invitaciones.list_by_shift(shift.id) if i.ocupa_lugar(ahora)]
+
+    async def _avisar_cambio_a_invitados(self, shift: Shift) -> set[UUID]:
+        """El comercio cambió el horario con invitaciones sin contestar: se le
+        avisa a cada persona, con el plazo contado de nuevo desde ahora. Se
+        invita una sola vez por persona y turno: con el plazo viejo, un cambio
+        sobre la hora la dejaba afuera sin haber podido pensarlo. Devuelve a
+        quiénes se les avisó."""
+        if self._invitaciones is None:
+            return set()
+        ahora = _ahora()
+        renovadas = await self._invitaciones.renovar_sin_contestar(
+            shift.id, hasta=vencimiento_para(shift.start_at, ahora), ahora=ahora
+        )
+        if not renovadas:
+            return set()
+        nombre = await self._shift_name_with_company(shift)
+        cuando = format_turno_art(shift.start_at, shift.end_at)
+        for invitacion in renovadas:
+            await self._notify_worker(
+                invitacion.worker_profile_id,
+                NotificationType.SHIFT_INVITATION,
+                "Cambió el turno al que te invitaron",
+                (
+                    f"{nombre} ahora es el {cuando} y paga {pesos(shift.pay_amount)}. "
+                    f"¿Vas? La invitación vale hasta las {_hora_art(invitacion.expires_at)}."
+                ),
+                link=f"/my-shifts?tab=invitaciones#invitacion-{invitacion.id}",
+            )
+        return {i.worker_profile_id for i in renovadas}
+
     async def invitaciones_del_turno(
         self, company_id: UUID, shift_id: UUID
     ) -> list[tuple[InvitacionATurno, EstadoVisible]]:
@@ -289,11 +326,17 @@ class InvitacionesMixin:
             raise InvitacionNoEncontradaError(str(invitacion_id))
         return invitacion
 
-    async def aceptar_invitacion(self, worker_profile_id: UUID, invitacion_id: UUID) -> Shift:
+    async def aceptar_invitacion(
+        self, worker_profile_id: UUID, invitacion_id: UUID, visto: LoQueVio | None = None
+    ) -> Shift:
         """«Voy»: el turno queda asignado y confirmado en un solo paso, con
         las guardas de `confirm_assignment` (agenda serializada y regla de
-        doble turno). No toca el cupo del plan: ya contó al publicar
-        (ADR-0005).
+        doble turno). No toca el uso del plan: se suma al cerrarse el turno
+        (ADR-0048).
+
+        `visto` es el horario y el pago que la persona tenía en pantalla: acá
+        no hay un segundo paso donde darse cuenta, así que si el comercio los
+        cambió en el medio es `TurnoCambioError` y decide de nuevo.
 
         Si otra persona ganó la carrera, o el turno dejó de buscar,
         `TurnoNoInvitableError` («Este turno ya se cubrió»). Si quien toca
@@ -320,6 +363,7 @@ class InvitacionesMixin:
             # Arenero (ADR-0049): si una de las dos cuentas cambió de marca
             # después de invitar, para esta persona la invitación no existe.
             raise InvitacionNoEncontradaError(str(invitacion_id))
+        shift.ensure_es_lo_que_vio(visto)
         await self._persona_que_puede_tomar(worker_profile_id)
 
         await self._workers.lock_agenda(worker_profile_id)

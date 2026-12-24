@@ -41,7 +41,7 @@ o más adelante, es cancelación tardía (ADR-0007): notifica al trabajador y
 le cuesta reputación al comercio.
 ```
 
-- **BORRADOR:** creado por el comercio; editable; no visible.
+- **BORRADOR:** creado por el comercio; se edita libremente; no visible.
 - **PUBLICADO / BUSCANDO_PERSONAL:** **abierto** — visible en el feed y el mapa;
   los trabajadores se postulan (ver [MATCHING.md](./MATCHING.md)).
 - **ASIGNADO:** el comercio eligió un trabajador; espera confirmación, con un plazo

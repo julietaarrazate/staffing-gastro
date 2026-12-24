@@ -75,6 +75,10 @@ En un turno que empieza en pocas horas, la espera más cara es la de
    «asignado» y A confirma. Y también se borra si el comercio cambia el
    horario, baja el pago o cambia el lugar del turno (los tres definen lo
    que la persona aceptó).
+   *Actualización 2026-12-24 ([ADR-0056](./ADR-0056-lo-acordado-no-cambia.md)):* una vez
+   publicado el pago ya no se puede bajar, ni el lugar cambiar con gente postulada: queda el
+   horario. Y «Puedo ir ya» manda lo que la persona veía, así que tampoco vale para un turno
+   que cambió mientras lo miraba.
 8. **El 409 `puedo_ir_ya_requerido`** trae un mensaje legible para clientes
    viejos sin el diálogo («Cerrá la app y volvé a abrirla para poder
    postularte.»); el cliente nuevo no lo muestra, abre la pregunta por el

@@ -24,6 +24,7 @@ from app.modules.notification.domain.entities import Notification
 from app.modules.notification.domain.repositories import NotificationRepository
 from app.modules.notification.domain.value_objects import NotificationType
 from app.modules.shift.domain.entities import Shift
+from app.modules.shift.domain.lo_acordado import LoQueVio
 from app.modules.shift.domain.repositories import ShiftRepository
 from app.modules.shift.domain.urgente import postularse_compromete
 from app.modules.shift.domain.value_objects import OPEN_STATUSES
@@ -61,7 +62,11 @@ class ApplicationService:
         self._users = users
 
     async def apply(
-        self, worker_profile_id: UUID, shift_id: UUID, puedo_ir_ya: bool = False
+        self,
+        worker_profile_id: UUID,
+        shift_id: UUID,
+        puedo_ir_ya: bool = False,
+        visto: LoQueVio | None = None,
     ) -> ShiftApplication:
         """Registra el interés de un trabajador por un turno abierto.
 
@@ -121,6 +126,11 @@ class ApplicationService:
             raise AlreadyAppliedError(str(shift_id))
         if en_ventana and not puedo_ir_ya:
             raise PuedoIrYaRequeridoError(str(shift_id))
+        if se_ofrecio_para_ya:
+            # No hay un segundo paso donde darse cuenta: si el comercio cambió el
+            # horario mientras lo miraba, decide de nuevo. Quien sólo se postula
+            # todavía tiene que confirmar, con el horario y el pago a la vista.
+            shift.ensure_es_lo_que_vio(visto)
         if existing is None:
             application = await self._applications.add(
                 ShiftApplication(

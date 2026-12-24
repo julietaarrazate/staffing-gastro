@@ -9,6 +9,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
+from app.modules.shift.domain.lo_acordado import LoQueVio
 from app.modules.shift.domain.pay_benchmark import PayBand
 from app.core.config import settings
 from app.modules.shift.domain.reconfirmacion import avisa_con_tiempo
@@ -73,6 +74,21 @@ class ShiftInput(BaseModel):
                 "Para cubrir varios puestos, creá varios turnos."
             )
         return value
+
+
+class SeenTermsRequest(BaseModel):
+    """El horario y el pago que la persona tenía en pantalla al tocar «Voy»,
+    «Confirmar» o «Puedo ir ya» (`domain/lo_acordado.py`). Opcional: una app
+    anterior al 2026-12-24 no lo manda."""
+
+    start_at: datetime
+    end_at: datetime
+    pay_amount: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
+
+    def to_domain(self) -> LoQueVio:
+        return LoQueVio(
+            start_at=self.start_at, end_at=self.end_at, pay_amount=self.pay_amount
+        )
 
 
 class MyReviewResponse(BaseModel):

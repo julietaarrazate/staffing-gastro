@@ -1629,6 +1629,24 @@ class SqlAlchemyInvitacionRepository(InvitacionRepository):
             select(ShiftModel.id).where(ShiftModel.id == shift_id).with_for_update()
         )
 
+    async def renovar_sin_contestar(
+        self, shift_id: UUID, *, hasta: datetime, ahora: datetime
+    ) -> list[InvitacionATurno]:
+        result = await self._session.execute(
+            update(ShiftInvitationModel)
+            .where(
+                ShiftInvitationModel.shift_id == shift_id,
+                ShiftInvitationModel.status == EstadoInvitacion.PENDIENTE.value,
+                ShiftInvitationModel.expires_at > ahora,
+            )
+            .values(expires_at=hasta)
+            .returning(ShiftInvitationModel)
+            .execution_options(synchronize_session=False, populate_existing=True)
+        )
+        renovadas = [_invitacion_to_entity(m) for m in result.scalars().all()]
+        await self._session.commit()
+        return renovadas
+
     async def cerrar_ronda(self, shift_id: UUID, cuando: datetime) -> bool:
         result = await self._session.execute(
             update(ShiftInvitationModel)

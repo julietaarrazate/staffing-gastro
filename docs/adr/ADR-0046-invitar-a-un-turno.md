@@ -64,6 +64,11 @@ turno) o cancelado. No hay tarea que reescriba estados.
 
 ### 6. «Voy» asigna y confirma de una
 
+> **Desde el 2026-12-24** ([ADR-0056](./ADR-0056-lo-acordado-no-cambia.md)): «Voy» vale para
+> el horario y el pago que la persona tenía en pantalla. Si el comercio los cambió en el
+> medio, 409 `turno_cambio` y decide de nuevo. Y si cambia el horario, a cada invitación sin
+> contestar se le avisa y se le renueva el plazo.
+
 Con todas las guardas de tomar un turno: identidad verificada, cuenta
 activa, `lock_agenda` y choque de horarios. Si otro ganó la carrera (el
 comercio eligió a alguien, o aceptó otro invitado), la concurrencia
