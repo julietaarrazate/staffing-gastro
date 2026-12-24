@@ -72,6 +72,20 @@ más lenta, se veían dos cosas:
 Medido en la compu (1440×900) con el procesador frenado 4 veces: sin el arreglo, 7 de 15
 cierres quedaban negros; con el arreglo, 0 de 15.
 
+La segunda corrida completa trajo cuatro fallas más, también de la landing y ninguna de la
+página: eran las pruebas. Acá, con cuatro procesadores, pasaban; con dos, como en GitHub,
+se repiten:
+
+- **Tres se quedaban sin tiempo.** Adelantan el reloj, y con eso el mapa se dibuja cuadro
+  por cuadro: sin placa de video, cinco segundos del relato tardan unos cuatro de verdad.
+  «Cómo funciona entra entero» quedó partida en una prueba por pantalla (18 en lugar de 7),
+  y las otras dos tienen más tiempo.
+- **Una estaba apurada:** «con el teclado se llega a todo» medía antes de que la escena
+  terminara de acomodarse.
+
+La landing entera, con dos procesadores: 110 de 110; la más lenta usa 35 de sus 90 segundos.
+La receta para correrla así quedó en [SESION_CLOUD.md](../reference/SESION_CLOUD.md).
+
 ## Queda abierto
 
 - El plazo corre también de madrugada: a quien se elige a la 1 le vence a las 2.

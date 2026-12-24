@@ -391,6 +391,11 @@ test("el problema va antes de la solución: el mensaje llega como un chat, ocupa
   expect(await problema.evaluate((el) => (el as HTMLElement).offsetHeight)).toBe(alto);
 });
 
+/*
+ * El tiempo de estas pruebas: adelantar el reloj dibuja el mapa cuadro por cuadro, y sin placa de video cinco
+ * segundos del relato tardan unos cuatro (ocho, con dos pruebas a la vez). Las que cuentan la historia entera van
+ * con `test.slow()`, y las que no miran el dibujo, con `sinDibujo`.
+ */
 /** En `MapaEnVivo`: los minutos que le faltan a quien viene, y el sello que cae cuando llega. */
 const minutos = (page: Page) => page.locator("[data-minutos] b");
 const sello = (page: Page) => page.locator(".pase-mapa-sello i");
@@ -413,6 +418,7 @@ const lejos = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1])
 
 // Julieta, 2026-12-23: la tarjeta de Martín crece hasta ser la pantalla donde se cuenta cómo funciona Oído, un mapa. Con sólo bajar.
 test("cómo funciona: la tarjeta de Martín crece como un rectángulo hasta ser el mapa, y la historia se cuenta sola", async ({ page }) => {
+  test.slow();
   await page.clock.install();
   await page.setViewportSize({ width: 1280, height: 800 });
   await sinSesion(page);
@@ -626,6 +632,8 @@ test("con el teclado se llega a todo: la página va hasta donde se ve lo que tie
     await page.setViewportSize({ width, height });
     await page.evaluate((letra) => (document.documentElement.style.fontSize = `${letra}px`), letra);
     await bajarEnElProblema(page, 0.85);
+    // Con la escena ya repintada: hasta entonces el primer foco todavía acomoda la página, y con razón.
+    await expect(escena).toHaveAttribute("data-paso", "pregunta");
     const quieta = await page.evaluate(() => window.scrollY);
     for (const cara of await caras.all()) await cara.focus();
     expect(await page.evaluate(() => window.scrollY), `${width}x${height}`).toBe(quieta);
@@ -633,6 +641,7 @@ test("con el teclado se llega a todo: la página va hasta donde se ve lo que tie
   await page.evaluate(() => (document.documentElement.style.fontSize = ""));
   await page.setViewportSize({ width: 1280, height: 720 });
   await bajarEnElProblema(page, 0.85);
+  await expect(escena).toHaveAttribute("data-paso", "pregunta");
   await primera.focus();
   // Enter: lleva a «cómo funciona» sin perder el foco, que sigue en la misma persona.
   await page.keyboard.press("Enter");
@@ -668,7 +677,9 @@ test("con el teclado se llega a todo: la página va hasta donde se ve lo que tie
 });
 
 test("con el teclado, la historia espera: no cambia lo que se está por elegir", async ({ page }) => {
+  test.slow();
   await page.clock.install();
+  await sinDibujo(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await sinSesion(page);
   await page.goto("/");
@@ -866,13 +877,16 @@ for (const [cuales, pantallas, letra] of [
   ["compus", [[1280, 577], [1440, 900], [1920, 1080]], 16],
   ["la letra del navegador al doble", [[390, 844], [768, 1024], [1440, 900]], 32],
 ] as [string, number[][], number][]) {
-  test(`cómo funciona entra entero, de los dos lados y en cada momento: ${cuales}`, async ({ page }) => {
-    test.slow();
-    await page.clock.install();
-    await sinDibujo(page);
-    await sinSesion(page);
-    await medirMapa(page, pantallas, letra);
-  });
+  // Una prueba por pantalla: recorrer todos los momentos de tres juntas no entra en el tiempo de la máquina de GitHub.
+  for (const [width, height] of pantallas) {
+    test(`cómo funciona entra entero, de los dos lados y en cada momento: ${cuales}, ${width}x${height}`, async ({ page }) => {
+      test.slow();
+      await page.clock.install();
+      await sinDibujo(page);
+      await sinSesion(page);
+      await medirMapa(page, [[width, height]], letra);
+    });
+  }
 }
 
 test("la letra tiza respira: lejos de lo que tiene arriba, y con los renglones separados", async ({ page }) => {
@@ -1098,6 +1112,7 @@ for (const [como, reducedMotion] of [["fijo", "no-preference"], ["quieto", "redu
 
 for (const letra of [24, 32]) {
   test(`el mosaico entra entero con la letra del navegador en ${letra} px`, async ({ page }) => {
+    test.slow();
     await sinSesion(page);
     await medirElMosaico(page, [[360, 801], [390, 844], [768, 1024], [844, 390], [1280, 800], [1280, 1080], [1920, 1080]], letra);
   });
