@@ -19,6 +19,13 @@ try {
   salida = error.stdout;
 }
 const reporte = JSON.parse(salida);
+// Sin red, sin `package-lock.json` o con el archivo roto, npm contesta un JSON
+// con el error y ningún aviso. Eso no es «sin avisos»: no se miró nada.
+if (reporte.error || !reporte.vulnerabilities || !reporte.metadata) {
+  const motivo = reporte.message || reporte.error?.summary || "npm audit no devolvió su informe";
+  console.error(`No se pudieron controlar las librerías: ${motivo}`);
+  process.exit(1);
+}
 
 const avisos = new Map();
 for (const vuln of Object.values(reporte.vulnerabilities ?? {})) {

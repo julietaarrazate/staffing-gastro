@@ -15,7 +15,8 @@ name: Security
 #     siguientes ya tienen PR y las mira la corrida del PR; antes cada una
 #     prendía una máquina, y pagaba un minuto, sólo para averiguarlo. Si una
 #     rama sigue subiendo sin PR, esas subidas se miran al abrirlo: gitleaks
-#     recorre todo el historial.
+#     recorre todo el historial. Un PR abierto con el token de una GitHub App
+#     no dispara nada: para ese caso, a mano (`workflow_dispatch`).
 #   · Todos los lunes sobre `main`, aunque nadie haya subido nada: un aviso de
 #     seguridad nuevo en una librería aparece sin que cambie el código, y antes
 #     sólo se veía cuando alguien subía algo.

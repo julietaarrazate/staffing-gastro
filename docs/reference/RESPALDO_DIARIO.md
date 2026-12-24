@@ -99,9 +99,10 @@ gratis** trae sus propios 12 dólares de uso por mes (los mismos 2.000 minutos
 que una cuenta). Es más simple que otra cuenta personal: GitHub acepta una sola
 cuenta gratis por persona, y así la copia no depende de nadie en particular.
 
-1. **Antes de tocar nada**, en `oido-respaldos` → Actions → la última corrida en
-   verde: descargar la copia y guardarla. GitHub no aclara si los archivos de las
-   corridas viejas pasan con el repositorio.
+1. **Antes de tocar nada**, en `oido-respaldos` → Actions: descargar la última
+   copia en verde y una por semana de las anteriores (hay 30 días), y guardarlas.
+   GitHub no aclara si los archivos de las corridas viejas pasan con el
+   repositorio.
 2. Comprobar que la frase para descifrar esté en el gestor de contraseñas.
 3. GitHub → foto → Your organizations → **New organization** → plan **Free**. No
    cargar ningún medio de pago: sin él, al agotarse el cupo se frena, no se cobra.

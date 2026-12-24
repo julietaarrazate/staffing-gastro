@@ -897,17 +897,18 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
   cuánto queda del mes.
 - [ ] **Abrir por tandas de invitados, de hasta 40 altas por día** (auditoría del
   2026-12-23, punto 16). El plan gratis de mails da 100 por día y la app corta
-  antes, por prioridad: al llegar a 75, el mail para confirmar la cuenta sale
-  recién al día siguiente (el contador vuelve a cero a las 21:00 de Argentina),
-  y sin confirmar no se puede postular ni publicar. Con bienvenida y
-  confirmación, son unas 50 altas. Para cada tanda:
+  antes, por prioridad: a los 50 deja de salir la bienvenida; a los 75, los de
+  confirmar la cuenta, la identidad revisada y el turno aceptado; lo último queda
+  para recuperar la contraseña. Son unas 50 altas con email por día (el contador
+  vuelve a cero a las 21:00 de Argentina). Para cada tanda:
   - Invitar a 40 y esperar al día siguiente para la próxima. Quien entra con
-    **Google** no necesita ese mail: conviene recomendarlo en la invitación.
+    **Google** no necesita el mail de confirmar: conviene recomendarlo en la
+    invitación.
   - Mirar «Mails de hoy» en Administración → Servicios. Avisa solo al empezar a
     recortar.
-  - Si un día se pasa, no se pierde nadie: a quien no le salió, la app se lo manda
-    sola a la mañana siguiente (a las 9, hasta 15 por día), y puede pedirlo antes
-    con «Reenviar mail».
+  - Pasarse un día **no traba a nadie**: a quien no le salió la confirmación, la app
+    lo deja postularse y publicar igual, y se la manda a la mañana siguiente (a las
+    9, hasta 15 por día). Lo que se pierde ese día es enterarse por mail.
 - [ ] Dejar privados los artefactos de Claude compartidos con la
   organización (anotado el 2026-12-11): hay cuatro, y se cambia desde la
   página de cada uno (lo hace Julieta; desde una sesión no se puede). La

@@ -41,6 +41,8 @@ máquina de 2 procesadores (0,006 el minuto). La de 1 procesador
    tienen PR y las mira la corrida del PR, que además prueba el merge con `main`.
 3. **Security no instala la web.** El control de librerías mira el
    `package-lock.json`; da el mismo resultado y ahorra 25 segundos por corrida.
+   Si no pudo mirar (sin red, o con ese archivo faltante o roto), falla: antes
+   contestaba «sin avisos».
 4. **«Detectar cambios» y Security van en `ubuntu-slim`.** Son las tareas
    livianas. pytest, el build y la E2E necesitan los dos procesadores.
 5. **La copia de la base pasa a un cupo propio:** una organización gratis de
