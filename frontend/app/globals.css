@@ -10069,7 +10069,7 @@ button.pase-mosaico-tarjeta {
       opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1),
       translate 0.6s cubic-bezier(0.16, 1, 0.3, 1);
   }
-  [data-paso="mensaje"] .pase-mosaico-centro > * {
+  .pase-mosaico-escena[data-paso="mensaje"] .pase-mosaico-centro > * {
     opacity: 0;
     translate: 0 12px;
   }

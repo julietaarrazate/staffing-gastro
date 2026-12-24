@@ -274,11 +274,12 @@ export default function MapaEnVivo({
 
   // El scroll trae el paso que sigue, o el anterior. Lo que ya está más adelante, porque alguien lo tocó o porque se contó
   // de corrido, no lo vuelve para atrás; y con el foco del teclado adentro no cambia nada debajo de lo que se está por elegir.
+  // Subiendo mientras se cuenta de corrido (`sola`), se corta ahí: si no, seguiría hasta «Llega» con el scroll quieto.
   useEffect(() => {
     const antes = tocaba.current;
     tocaba.current = toca;
     if (!activa || !contado.current || antes === toca) return;
-    if (toca > antes ? paso >= toca : paso <= toca) return;
+    if (toca > antes ? paso >= toca : paso <= toca && !sola.current) return;
     if (!caja.current!.querySelector(":focus-visible")) mostrar(toca);
   }, [toca, activa, paso, mostrar, caja]);
 

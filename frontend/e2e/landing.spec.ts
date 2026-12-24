@@ -642,6 +642,17 @@ test("el scroll no le deshace lo que eligió a quien toca: sólo sigue para adel
   await expect(cuento).toContainText("Llegaste", { timeout: 8_000 });
   await bajarEnElProblema(page, ELEGIS);
   await expect(mapa).toHaveAttribute("data-paso-mapa", "1");
+  // Subiendo mientras se cuenta de corrido, se queda en el paso que trae el scroll: no sigue solo hasta el último.
+  await bajarEnElProblema(page, LLEGA);
+  await expect(cuento).toContainText("Llegaste");
+  await selector(page, "Necesito personal").click();
+  await expect(mapa).toHaveAttribute("data-paso-mapa", "0");
+  await bajarEnElProblema(page, ELEGIS);
+  await expect(mapa).toHaveAttribute("data-paso-mapa", "1");
+  await parar(page);
+  await page.clock.runFor(9_000);
+  await expect(mapa).toHaveAttribute("data-paso-mapa", "1");
+  await expect(sello(page)).toHaveCount(0);
 });
 
 // Julieta, 2026-12-24: que cada mensaje se llegue a leer antes de que empiece el efecto que sigue.

@@ -35,8 +35,9 @@ queda en el medio, con la foto detrás, así que **el cierre no se tocó**.
   solo en uno o dos segundos; quien viene llega en 2 (antes 9). Subiendo vuelve el anterior.
 - **Quien toca, manda:** si alguien eligió a Diego, bajar no lo devuelve a «Elegís» ni trae a
   Lucía. Con el foco del teclado adentro del mapa, el scroll no cambia nada.
-- **Al cambiar de lado** se cuentan los tres de corrido, en unos seis segundos: si no, en el
-  último paso se vería sólo «Vas».
+- **Al cambiar de lado** se cuentan los tres de corrido, en unos siete segundos: si no, en el
+  último paso se vería sólo «Vas». Si alguien sube en el medio, se corta en el paso que trae
+  el scroll (lo encontró la revisión: seguía solo hasta «Llega»).
 - **Una inercia corta** entre el scroll y la escena: es `acercar()`, la del cierre. Los saltos
   del teclado van directos.
 - Mientras se lee la pregunta, las fotos se acomodan apenas adentro de su marco (de 1,08 a 1).
