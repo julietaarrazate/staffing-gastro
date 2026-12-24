@@ -231,7 +231,18 @@ listados más abajo.
   hasta que el turno esté confirmado, y sin cierto contenido (insultos graves,
   amenazas, sexual explícito, pedidos de plata o de datos bancarios). Un
   mensaje bloqueado no se guarda y se explica junto al campo. Aviso fijo
-  arriba del chat. Regla en `backend/app/modules/chat/domain/content_policy.py`.
+  arriba del chat. Regla en `backend/app/modules/chat/domain/content_policy.py`;
+  qué se reconoce, en `backend/app/core/filtro_de_texto.py`.
+- **El comentario de una reseña también tiene reglas** (2026-12-24): sin
+  teléfonos, mails, usuarios, documentos, links ni insultos; si algo no va, se
+  explica junto al campo y se puede corregir (la nota sola se manda igual).
+  Quien lo recibe lo puede **reportar** desde su perfil, y la administración lo
+  puede **ocultar** y volver a mostrar desde la ficha de la persona. Ocultar no
+  cambia la nota ni el promedio. Las reseñas de antes no se revisaron solas.
+- **El Panel del comercio muestra todos los turnos activos** (2026-12-24),
+  tenga los que tenga; el historial llega solo al ir a semanas anteriores.
+- **Quien no terminó su perfil ve qué le falta** (2026-12-24) en «Mis turnos»,
+  en el detalle de un turno y al postularse, con el botón para completarlo.
 - **"Va en camino"** (#320 backend + #321 frontend): el trabajador avisa que
   está viajando a un turno confirmado y el comercio lo ve llegar en un mapa.
   **Lo prende y lo apaga él**, nunca arranca solo. Modelo de privacidad
