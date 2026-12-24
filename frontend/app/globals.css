@@ -9729,6 +9729,27 @@ html:has([data-palette="pase"]) body {
     opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1),
     scale 0.5s cubic-bezier(0.16, 1, 0.3, 1);
 }
+/* En la compu el papel es de verdad (`ComandaDePapel`, 2026-12-24): se dibuja en un
+   lienzo encima de su lugar, y lo que dice queda para el lector de pantalla. El alto
+   es lo que sobra en la ventana, sin pasar la proporción de una comanda; en una muy
+   baja va una hoja corta. */
+.pase-comanda-lugar[data-de-papel] {
+  height: 14.2rem;
+}
+@media (min-height: 41.5rem) {
+  .pase-comanda-lugar[data-de-papel] {
+    height: clamp(22.6rem, 100svh - 18.75rem, 27.15rem);
+  }
+}
+.pase-comanda-lugar[data-de-papel] > * {
+  opacity: 0;
+}
+.pase-comanda-lienzo {
+  position: absolute;
+  z-index: 20;
+  max-width: none;
+  pointer-events: none;
+}
 
 /* El problema (`Problema`, 2026-12-23): el mensaje de Martín ocupa la pantalla y,
    al bajar, se achica hasta ser una tarjeta más del mosaico; después esa tarjeta

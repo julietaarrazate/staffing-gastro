@@ -33,6 +33,8 @@ export default function Inicio() {
   const [sellada, setSellada] = useState(false);
   /** El puesto que dice el título: la comanda de al lado lo acompaña. */
   const [puesto, setPuesto] = useState(PUESTOS[0]);
+  /** La comanda es de papel: el título le da tiempo a arrugarse. */
+  const [dePapel, setDePapel] = useState(false);
   const alSellar = useCallback(() => setSellada(true), []);
   const { ref, enVista } = useEnVista<HTMLElement>(0.2);
 
@@ -66,7 +68,7 @@ export default function Inicio() {
               Encontrá tu{" "}
               <br />
               <span className="sr-only">{PUESTOS.slice(0, 4).join(", ")} o {PUESTOS[4]}</span>
-              <PuestoQueCambia seVe={seVe} comandaALaVista={enVista} comandaSellada={sellada} alCambiar={setPuesto} />
+              <PuestoQueCambia seVe={seVe} comandaALaVista={enVista} comandaSellada={sellada} comandaDePapel={dePapel} alCambiar={setPuesto} />
             </h1>
             <div className="relative mt-auto flex w-full flex-col items-center gap-7 pt-9 sm:mt-0 sm:pt-7 lg:items-start">
               <p className="pase-bajada pase-entra max-w-[17rem] text-xl leading-snug text-white sm:max-w-xs" style={entra(0.7)}>
@@ -83,7 +85,7 @@ export default function Inicio() {
 
           {/* El pedido se escribe y sale la comanda: se explica sola, sin título (Julieta, 2026-12-24). */}
           <figure ref={ref} className="pase-aparece mx-auto hidden w-full max-w-sm sm:block lg:mr-0" style={entra(1)}>
-            <Comandera activa={entro && enVista} puesto={puesto} alSellar={alSellar} />
+            <Comandera activa={entro && enVista} puesto={puesto} alSellar={alSellar} alUsarPapel={setDePapel} />
           </figure>
         </div>
       </section>

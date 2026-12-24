@@ -1,8 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { cn } from "@/lib/cn";
 import { PEDIDO, PEDIDOS, PUESTOS } from "./datos";
+
+const ComandaDePapel = dynamic(() => import("./ComandaDePapel"), { ssr: false });
+
+/** Dónde el papel es de verdad: sólo en la compu (Julieta, 2026-12-24), y si no se pidió menos movimiento. */
+const CON_PAPEL = "(min-width: 1024px) and (prefers-reduced-motion: no-preference)";
+const mirarPantalla = (avisar: () => void) => {
+  const mq = window.matchMedia(CON_PAPEL);
+  mq.addEventListener("change", avisar);
+  return () => mq.removeEventListener("change", avisar);
+};
 
 /** Al cambiar de puesto: cuánto tarda en subir el papel viejo y en salir el nuevo, antes del sello. */
 const SUBE = 300;
@@ -113,9 +124,30 @@ function Pedido({ texto, partes, marcado }: { texto: string; partes: string[]; m
  * `puesto` es el que dice el título de al lado: después del primer sello, la
  * comanda lo acompaña (Julieta, 2026-12-22). Quien usa lector de pantalla
  * escucha sólo el primer pedido.
+ *
+ * En la compu el papel es de papel (`ComandaDePapel`): cuando el título pasa a
+ * otro puesto se hace un bollo y se cae. Tarda más que uno que sube y baja, así
+ * que se avisa (`alUsarPapel`) y el título le da ese tiempo. En una tablet, sin
+ * placa de video o con «reducir movimiento», es el de siempre.
  */
-export default function Comandera({ activa, puesto = PUESTOS[0], alSellar }: { activa: boolean; puesto?: string; alSellar?: () => void }) {
+export default function Comandera({
+  activa,
+  puesto = PUESTOS[0],
+  alSellar,
+  alUsarPapel,
+}: {
+  activa: boolean;
+  puesto?: string;
+  alSellar?: () => void;
+  alUsarPapel?: (si: boolean) => void;
+}) {
   const { letras, fase } = useComanda(activa);
+  const lugar = useRef<HTMLDivElement>(null);
+  const entra = useSyncExternalStore(mirarPantalla, () => window.matchMedia(CON_PAPEL).matches, () => false);
+  const [noPuede, setNoPuede] = useState(false);
+  const [imprime, setImprime] = useState(false);
+  const alFallar = useCallback(() => setNoPuede(true), []);
+  const dePapel = entra && !noPuede;
   const { enPapel, cambia } = useCambioDePuesto(puesto, fase >= 3);
   const pedido = PEDIDOS[fase >= 3 ? puesto : enPapel];
   const papel = PEDIDOS[enPapel];
@@ -125,9 +157,10 @@ export default function Comandera({ activa, puesto = PUESTOS[0], alSellar }: { a
   useEffect(() => {
     if (fase === 3) alSellar?.();
   }, [fase, alSellar]);
+  useEffect(() => alUsarPapel?.(dePapel), [dePapel, alUsarPapel]);
 
   return (
-    <div className="pase-comandera w-full max-w-sm text-left">
+    <div className="pase-comandera relative w-full max-w-sm text-left">
       <p
         className="mx-5 min-h-[4.2em] whitespace-pre-line rounded-2xl rounded-br-md bg-white/10 py-3 pl-6 pr-2 text-base leading-snug text-white"
         role="img"
@@ -142,10 +175,10 @@ export default function Comandera({ activa, puesto = PUESTOS[0], alSellar }: { a
       {/* La comandera y el papel que sale. */}
       <div className="mt-6">
         <div className="relative z-10 h-14 rounded-xl border border-white/10 bg-linear-to-b from-[#2a2a2a] to-[#141414]">
-          <span className={cn("absolute right-5 top-4 size-2 rounded-full transition-colors duration-300", fase === 2 || cambia ? "bg-pase-tomate" : "bg-white/20")} />
+          <span className={cn("absolute right-5 top-4 size-2 rounded-full transition-colors duration-300", (dePapel ? imprime : fase === 2 || cambia) ? "bg-pase-tomate" : "bg-white/20")} />
           <span className="absolute bottom-2 left-6 right-6 h-1.5 rounded-full bg-black" />
         </div>
-        <div className="relative mx-5 -mt-2 overflow-hidden pb-6">
+        <div ref={lugar} data-de-papel={dePapel ? "" : undefined} className="pase-comanda-lugar relative mx-5 -mt-2 overflow-hidden pb-6">
           <div
             className="pase-papel-sale"
             data-cambia={cambia}
@@ -167,6 +200,7 @@ export default function Comandera({ activa, puesto = PUESTOS[0], alSellar }: { a
             ¡Oído!
           </p>
         </div>
+        {dePapel && <ComandaDePapel lugar={lugar} puesto={fase >= 2 ? puesto : null} sellada={fase >= 3} alImprimir={setImprime} alFallar={alFallar} />}
       </div>
     </div>
   );

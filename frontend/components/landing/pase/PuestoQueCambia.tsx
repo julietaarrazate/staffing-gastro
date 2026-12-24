@@ -6,6 +6,8 @@ import { FOTO_DEL_PUESTO, PUESTOS } from "./datos";
 const SIGNOS = "abcdefghijklmnopqrstuvwxyz";
 /** Cuánto se queda cada puesto en el título. */
 const CADA_PUESTO = 2600;
+/** Con la comanda de papel al lado: se arruga, se cae y sale la que sigue (2,3 s, `escenaDeLaComanda.ts`), y se llega a leer. */
+const CADA_PUESTO_CON_PAPEL = 4200;
 /** El celular, parado o acostado: el título está solo y va más rápido, para que no parezca quieto. */
 const CELULAR = "(max-width: 639.98px), (max-width: 1023.98px) and (max-height: 500px)";
 const CADA_PUESTO_EN_CELULAR = 2200;
@@ -15,6 +17,7 @@ const PRIMERO_EN_CELULAR = 1600;
 const TITULO_A_LA_VISTA = 1000;
 /** Con la comanda al lado: cuánto se deja ver el sello antes del primer cambio. */
 const TRAS_EL_SELLO = 1100;
+const TRAS_EL_SELLO_EN_PAPEL = 1900;
 
 /** `texto` armándose letra por letra desde letras al azar; si cambia `vez`, se arma de nuevo. Con «reducir movimiento» no se mezcla. */
 function useMezcla(texto: string, vez: number, duracion = 700) {
@@ -50,7 +53,8 @@ function useMezcla(texto: string, vez: number, duracion = 700) {
  *
  * Cuándo arranca (Abril, 2026-12-13):
  * - Si la comanda del inicio está a la vista al lado del título (compu),
- *   «mozo» la acompaña: el primer cambio llega cuando ya cayó el sello.
+ *   «mozo» la acompaña: el primer cambio llega cuando ya cayó el sello. Si es
+ *   de papel, cada puesto dura más.
  * - Si no se ve, no espera nada: «mozo» dura lo mismo que los demás puestos.
  * - En el celular, además, todos duran menos (Julieta, 2026-12-23): con el
  *   ritmo de la compu el título parecía quieto y quien entraba seguía de largo
@@ -70,6 +74,7 @@ export default function PuestoQueCambia({
   seVe,
   comandaALaVista,
   comandaSellada,
+  comandaDePapel = false,
   alCambiar,
 }: {
   /** Terminó la apertura: la página ya se ve. */
@@ -78,6 +83,8 @@ export default function PuestoQueCambia({
   comandaALaVista: boolean;
   /** Esa comanda ya recibió el sello. */
   comandaSellada: boolean;
+  /** Y es de papel: entre un puesto y otro se hace un bollo. */
+  comandaDePapel?: boolean;
   /** Avisa qué puesto quedó en el título. */
   alCambiar?: (puesto: string) => void;
 }) {
@@ -131,11 +138,11 @@ export default function PuestoQueCambia({
     r.primero = setTimeout(
       () => {
         cambiar();
-        r.vuelta = setInterval(cambiar, solo ? CADA_PUESTO_EN_CELULAR : CADA_PUESTO);
+        r.vuelta = setInterval(cambiar, solo ? CADA_PUESTO_EN_CELULAR : comandaDePapel ? CADA_PUESTO_CON_PAPEL : CADA_PUESTO);
       },
-      comandaALaVista ? TRAS_EL_SELLO : primero
+      !comandaALaVista ? primero : comandaDePapel ? TRAS_EL_SELLO_EN_PAPEL : TRAS_EL_SELLO
     );
-  }, [aLaVista, comandaALaVista, comandaSellada]);
+  }, [aLaVista, comandaALaVista, comandaSellada, comandaDePapel]);
 
   // La foto del fondo (`Fondo`) y la comanda de al lado acompañan al puesto.
   useEffect(() => {
