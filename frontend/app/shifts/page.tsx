@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { getErrorMessage, isPlanLimitError } from "@/lib/errors";
-import { comercioSinPerfilTras400 } from "@/lib/perfil-faltante";
+import { faltaPerfilTras400 } from "@/lib/perfil-faltante";
 import { bienvenidaHref } from "@/lib/safe-next";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import { useIdempotencyKeys } from "@/lib/idempotency";
@@ -295,7 +295,7 @@ function MyShiftsPanel() {
     } catch (err) {
       // Un 400 puede ser «todavía no creaste tu comercio»: se confirma con el
       // perfil antes de decirlo.
-      const sin = mine === latestLoad.current && (await comercioSinPerfilTras400(err, token));
+      const sin = mine === latestLoad.current && (await faltaPerfilTras400(err, token, "employer"));
       if (mine !== latestLoad.current) return;
       if (sin) {
         setSinPerfil(true);

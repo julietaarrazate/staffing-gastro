@@ -9,6 +9,8 @@ import Link from "next/link";
 import { plazoDeRevision } from "@/lib/identity";
 import { api, ApiError, isEmailNotConfirmed } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
+import { faltaPerfilTras400 } from "@/lib/perfil-faltante";
+import { bienvenidaHref } from "@/lib/safe-next";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import { useIdempotencyKeys } from "@/lib/idempotency";
 import { useTapGuard } from "@/lib/use-tap-guard";
@@ -34,6 +36,7 @@ import TurnoSuave, { CLASE_TONO, TONO_ESTADO, type PartesCompu } from "@/compone
 import ShareShiftButton from "@/components/ShareShiftButton";
 import ReviewBox from "@/components/ReviewBox";
 import CobroDeLaPersona from "@/components/CobroDeLaPersona";
+import PerfilFaltanteCard from "@/components/PerfilFaltanteCard";
 import EnRouteToggle from "@/components/worker/EnRouteToggle";
 import { ShiftCoveredIllustration } from "@/components/illustrations";
 import dynamic from "next/dynamic";
@@ -176,6 +179,8 @@ function MatchesContent() {
   // salida se anime.
   const [compareMounted, setCompareMounted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Cortó el alta antes de crear su perfil: va el cartel para completarlo, no un error.
+  const [sinPerfil, setSinPerfil] = useState(false);
   const [loading, setLoading] = useState(true);
   // Falla de una parte que no es «Asignados»: sólo degrada su propia pestaña.
   const [appsError, setAppsError] = useState(false);
@@ -276,8 +281,15 @@ function MatchesContent() {
         setAppShifts(resolved);
       }
       setError(null);
+      setSinPerfil(false);
     } catch (err) {
-      if (mine === latestLoad.current && !silent) {
+      // Un 400 puede ser «todavía no creaste tu perfil»: se confirma antes de decirlo.
+      const falta = mine === latestLoad.current && (await faltaPerfilTras400(err, token, "worker"));
+      if (mine !== latestLoad.current) return;
+      if (falta) {
+        setSinPerfil(true);
+        setError(null);
+      } else if (!silent) {
         setError(getErrorMessage(err, "Error al cargar tus turnos"));
       }
     } finally {
@@ -1175,6 +1187,16 @@ function MatchesContent() {
     </>
   );
 
+  const enVista = !loading && !error && !sinPerfil;
+  const cartelSinPerfil = !loading && sinPerfil && (
+    <PerfilFaltanteCard
+      title="Te falta completar tu perfil"
+      body="Completá tu zona y tus oficios para postularte. Los turnos que te asignen van a aparecer acá."
+      actionLabel="Completar mi perfil"
+      href={bienvenidaHref("/my-shifts")}
+    />
+  );
+
   // La compu (ADR-0033, desde `lg`, maqueta `compu-tarjetas/mis-turnos.html`): el
   // lienzo, el encabezado en una fila con las pestañas a la derecha, la semana
   // en una tarjeta y, debajo, tarjetas. Es la misma lógica y los mismos
@@ -1182,7 +1204,6 @@ function MatchesContent() {
   if (compu) {
     const protagonista = turnoDeHoy ?? otrosActivos[0] ?? null;
     const proximos = turnoDeHoy ? otrosActivos : otrosActivos.slice(1);
-    const enVista = !loading && !error;
     const vacioDelDia = sinNadaVisible && <div className="tarjeta-compu mt-5">{diaVacio}</div>;
     const avisoVerificar =
       profile?.verificacion_requerida && !profile.identidad_verificada ? (
@@ -1235,7 +1256,9 @@ function MatchesContent() {
               )}
             </p>
           </div>
-          <SegmentedControl variante="segmentado" value={tab} onChange={cambiarPestana} options={opcionesPestanas} />
+          {!sinPerfil && (
+            <SegmentedControl variante="segmentado" value={tab} onChange={cambiarPestana} options={opcionesPestanas} />
+          )}
         </div>
 
         <div className="tarjeta-compu tarjeta-compu-semana">
@@ -1262,6 +1285,7 @@ function MatchesContent() {
         <div className="mt-5">
           {loading && <CardSkeletons />}
           {error && <ErrorState onRetry={() => load()} />}
+          {cartelSinPerfil}
 
           {enVista && tab === "asignados" && (
             <>
@@ -1456,16 +1480,19 @@ function MatchesContent() {
 
       {/* La hoja sube 28 px sobre el cielo y lleva todo lo que se toca. */}
       <div className="hoja hoja-grilla -mt-7 flex-1 px-4 pb-10 pt-2 md:flex-none md:px-6 md:pb-8 md:pt-4 2xl:px-8">
-        <SegmentedControl
-          value={tab}
-          onChange={cambiarPestana}
-          options={opcionesPestanas}
-        />
+        {!sinPerfil && (
+          <SegmentedControl
+            value={tab}
+            onChange={cambiarPestana}
+            options={opcionesPestanas}
+          />
+        )}
 
       {loading && <CardSkeletons />}
       {error && <ErrorState onRetry={() => load()} />}
+      {cartelSinPerfil && <div className="mt-3">{cartelSinPerfil}</div>}
 
-      {!loading && !error && tab === "asignados" && (
+      {enVista && tab === "asignados" && (
         <div className="mt-5">
           {shifts.length === 0 ? (
             // Sin `icon`: va la silueta del isotipo (la firma de la app,
@@ -1521,7 +1548,7 @@ function MatchesContent() {
         </div>
       )}
 
-      {!loading && !error && tab === "postulaciones" && (
+      {enVista && tab === "postulaciones" && (
         <div className="mt-5">
           {appsError ? (
             <ErrorState onRetry={() => load()} />
@@ -1591,7 +1618,7 @@ function MatchesContent() {
         </div>
       )}
 
-      {!loading && !error && tab === "invitaciones" && token && (
+      {enVista && tab === "invitaciones" && token && (
         <div className="pb-16">
           <ListaDeInvitaciones
             token={token}
@@ -1605,7 +1632,7 @@ function MatchesContent() {
         </div>
       )}
 
-      {!loading && !error && tab === "guardados" && (
+      {enVista && tab === "guardados" && (
         <div className="mt-5 pb-16">
           {savedError ? (
             <ErrorState onRetry={() => load()} />

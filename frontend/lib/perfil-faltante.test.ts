@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
 import type { User } from "@/lib/types";
 
@@ -8,7 +8,13 @@ vi.mock("@/lib/api", async (orig) => {
   return { ...real, api: { get: (...a: unknown[]) => get(...a) } };
 });
 
-import { comercioSinPerfilTras400, destinoTrasIngreso, faltaPerfil } from "./perfil-faltante";
+import {
+  avisarSiFaltaPerfil,
+  destinoTrasIngreso,
+  faltaPerfil,
+  faltaPerfilTras400,
+  setPerfilFaltanteHandler,
+} from "./perfil-faltante";
 
 const usuario = (role: User["role"]) => ({ id: "u", role }) as User;
 
@@ -60,20 +66,45 @@ describe("destinoTrasIngreso", () => {
   });
 });
 
-describe("comercioSinPerfilTras400", () => {
+describe("faltaPerfilTras400", () => {
   beforeEach(() => get.mockReset());
 
-  it("un 400 se confirma con el perfil: 404 = falta; con perfil, es otro error", async () => {
+  it("un 400 se confirma con el perfil de ese rol: 404 = falta; con perfil, es otro error", async () => {
     get.mockRejectedValueOnce(new ApiError(404, "x"));
-    expect(await comercioSinPerfilTras400(new ApiError(400, "cualquier texto"), "t")).toBe(true);
+    expect(await faltaPerfilTras400(new ApiError(400, "cualquier texto"), "t", "employer")).toBe(true);
     expect(get).toHaveBeenLastCalledWith("/companies/me/profile", "t");
     get.mockResolvedValueOnce({});
-    expect(await comercioSinPerfilTras400(new ApiError(400, "Primero creá tu perfil de comercio"), "t")).toBe(false);
+    expect(await faltaPerfilTras400(new ApiError(400, "Primero creá tu perfil"), "t", "worker")).toBe(false);
+    expect(get).toHaveBeenLastCalledWith("/workers/me/profile", "t");
   });
 
   it("lo que no es un 400 no consulta nada", async () => {
-    expect(await comercioSinPerfilTras400(new ApiError(500, "boom"), "t")).toBe(false);
-    expect(await comercioSinPerfilTras400(new Error("offline"), "t")).toBe(false);
+    expect(await faltaPerfilTras400(new ApiError(500, "boom"), "t", "employer")).toBe(false);
+    expect(await faltaPerfilTras400(new Error("offline"), "t", "worker")).toBe(false);
     expect(get).not.toHaveBeenCalled();
+  });
+});
+
+describe("avisarSiFaltaPerfil", () => {
+  const aviso = vi.fn();
+  beforeEach(() => {
+    get.mockReset();
+    aviso.mockReset();
+    setPerfilFaltanteHandler(aviso);
+  });
+  afterEach(() => setPerfilFaltanteHandler(null));
+
+  it("sin perfil abre el aviso, que después vuelve a ese turno", async () => {
+    get.mockRejectedValueOnce(new ApiError(404, "x"));
+    expect(await avisarSiFaltaPerfil(new ApiError(400, "x"), "t", "abc")).toBe(true);
+    expect(aviso).toHaveBeenCalledExactlyOnceWith("/turno/abc");
+  });
+
+  it("con perfil es otro error, y sin quien lo muestre queda el de siempre", async () => {
+    get.mockResolvedValueOnce({});
+    expect(await avisarSiFaltaPerfil(new ApiError(400, "x"), "t", "abc")).toBe(false);
+    setPerfilFaltanteHandler(null);
+    expect(await avisarSiFaltaPerfil(new ApiError(400, "x"), "t", "abc")).toBe(false);
+    expect(aviso).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,7 @@
 import { api, ApiError } from "@/lib/api";
 import type { ApplicationStatus, Shift, ShiftApplication } from "@/lib/types";
 import { medir } from "@/lib/analitica";
+import { avisarSiFaltaPerfil } from "@/lib/perfil-faltante";
 
 /**
  * Estados en los que el trabajador ya está en la lista del comercio y no
@@ -78,8 +79,10 @@ export function esPuedoIrYaRequerido(err: unknown): boolean {
  * reconocimiento. Si la pantalla se cargó antes de que el turno entrara en las
  * 6 horas, el servidor responde 409 `puedo_ir_ya_requerido` sin crear nada:
  * se abre la pregunta (`confirmar`) y se reintenta con el reconocimiento.
- * Devuelve `null` si la persona dijo «Ahora no»; si no, `ofrecido` es el
- * `se_ofrecio_para_ya` que devolvió el servidor (lo que dice «Te ofreciste…»).
+ * Devuelve `null` si no se postuló y la persona ya sabe por qué: dijo «Ahora
+ * no», o le falta el perfil y se abrió el aviso para completarlo. Si no,
+ * `ofrecido` es el `se_ofrecio_para_ya` que devolvió el servidor (lo que dice
+ * «Te ofreciste…»).
  */
 export async function enviarPostulacion(opts: {
   token: string;
@@ -102,6 +105,7 @@ export async function enviarPostulacion(opts: {
       // Lo que el servidor GUARDÓ, no lo que la pantalla creyó mandar.
       return { ofrecido: Boolean(respuesta?.se_ofrecio_para_ya) };
     } catch (err) {
+      if (await avisarSiFaltaPerfil(err, token, shift.id)) return null;
       if (reconocido || !esPuedoIrYaRequerido(err)) throw err;
       if (!(await confirmar({ ...shift, apply_commits: true }))) return null;
       reconocido = true;

@@ -11,6 +11,8 @@ import type { User, UserRole } from "@/lib/types";
  * - `GET /companies/me/profile` → 404 «Todavía no creaste tu perfil de comercio»
  * - `GET /shifts/me` (panel del comercio) → 400 «Primero creá tu perfil de
  *   comercio para publicar turnos»
+ * - `GET /shifts/mine`, `GET /applications/mine` y postularse → 400 «Primero
+ *   creá tu perfil de trabajador»
  * El admin no tiene perfil: nunca se le pide.
  */
 
@@ -25,12 +27,28 @@ export function esPerfilInexistente(err: unknown): boolean {
   return err instanceof ApiError && err.status === 404;
 }
 
-/** El panel del comercio sin perfil responde 400, pero un 400 solo no alcanza
- * para decirlo (no se compara el texto del mensaje): se confirma preguntando
- * por el perfil, como `faltaPerfil`. */
-export async function comercioSinPerfilTras400(err: unknown, token: string): Promise<boolean> {
+/** Sin perfil el servidor responde 400, pero un 400 solo no alcanza para
+ * decirlo (no se compara el texto del mensaje): se confirma preguntando por el
+ * perfil, como `faltaPerfil`. */
+export async function faltaPerfilTras400(err: unknown, token: string, role: UserRole): Promise<boolean> {
   if (!(err instanceof ApiError) || err.status !== 400) return false;
-  return faltaPerfil(token, "employer");
+  return faltaPerfil(token, role);
+}
+
+/** Quién muestra el aviso (`components/PerfilSinTerminar.tsx`): recibe a dónde
+ * volver después de completar el perfil. */
+let alFaltarElPerfil: ((volverA: string) => void) | null = null;
+
+export function setPerfilFaltanteHandler(handler: ((volverA: string) => void) | null) {
+  alFaltarElPerfil = handler;
+}
+
+/** Si a quien se postula le falta el perfil, abre el aviso con el botón para
+ * completarlo y devuelve `true`: quien llama no muestra su error de siempre. */
+export async function avisarSiFaltaPerfil(err: unknown, token: string, shiftId: string): Promise<boolean> {
+  if (!alFaltarElPerfil || !(await faltaPerfilTras400(err, token, "worker"))) return false;
+  alFaltarElPerfil(`/turno/${shiftId}`);
+  return true;
 }
 
 /** `true` si la cuenta es de un rol con perfil y todavía no lo creó. */
