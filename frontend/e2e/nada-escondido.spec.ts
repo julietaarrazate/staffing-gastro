@@ -33,6 +33,9 @@ async function captura(page: Page, nombre: string, tam: Tamano, que?: Locator) {
   await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
 }
 
+// Un dato sin simular puede tirar la pantalla después de la última comprobación.
+test.afterEach(async ({ page }) => expect(await page.getByText("Algo salió mal").count()).toBe(0));
+
 const sinScrollLateral = async (page: Page) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
@@ -357,6 +360,7 @@ for (const tam of TAMANOS) {
         await page.setViewportSize({ width, height: tam.height });
         await page.goto("/shifts/shift-1/candidates");
         await expect(page.getByRole("button", { name: "Elegir a Sofía", exact: true })).toBeVisible();
+        if (tam.nombre === "compu") await expect(page.getByTestId("ficha-candidato").getByRole("heading", { name: "Sobre Sofía" })).toBeVisible();
         await expect(page.getByText("Si algo falla")).toBeVisible();
         await expect(page.getByText(/chatear/)).toHaveCount(0);
         const cifras = page.locator("[data-destacado] dd, [data-testid=candidato-compu] dd");

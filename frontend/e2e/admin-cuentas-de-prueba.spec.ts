@@ -100,7 +100,7 @@ async function setup(page: Page, queries: string[] = [], pedidos: Pedido[] = [])
       const req = route.request();
       // Leer sus reseñas no es una acción: no cambia nada.
       const path = new URL(req.url()).pathname;
-      if (path.endsWith("/reviews")) return route.fulfill(json([]));
+      if (req.method() === "GET" && path.endsWith("/reviews")) return route.fulfill(json([]));
       pedidos.push({ method: req.method(), path, body: req.postData() });
       if (req.url().endsWith("/verify-test-identity")) return route.fulfill({ status: 204 });
       return route.fulfill(json({ ...user, is_test_account: !user.is_test_account }));
