@@ -1,5 +1,6 @@
 """Casos de uso del módulo support (tickets de soporte usuario ↔ Oído)."""
 
+import logging
 from uuid import UUID
 
 from app.core.tz import now_art
@@ -31,6 +32,8 @@ from app.modules.support.domain.repositories import (
     SupportTicketRepository,
 )
 from app.modules.support.domain.value_objects import TicketCategory, TicketStatus
+
+logger = logging.getLogger(__name__)
 
 
 class SupportService:
@@ -185,9 +188,19 @@ class SupportService:
 
     async def _avisar_a_la_administracion(self, ticket: SupportTicket, title: str) -> None:
         """Uno por consulta y por hora: quien escribe varios mensajes seguidos
-        no manda un aviso por cada uno."""
+        no manda un aviso por cada uno. Cuando la administración contesta la
+        cuenta arranca de nuevo: lo que venga después es una respuesta y alguien
+        la tiene que leer."""
         if self._admin_alerts is None:
             return
+        try:
+            hilo = await self._messages.list_by_ticket(ticket.id)
+        except Exception:
+            # Lo que la persona escribió ya está guardado: no se le devuelve un
+            # error por el aviso.
+            logger.exception("soporte.aviso.fallo", extra={"ticket_id": str(ticket.id)})
+            return
+        contestadas = sum(m.sender_user_id != ticket.user_id for m in hilo)
         ahora = now_art()
         await self._admin_alerts.send(
             AdminAlert(
@@ -196,7 +209,7 @@ class SupportService:
                 message=f"Tema: {ticket.category.label}. Abrila para contestar.",
                 link=f"/support/{ticket.id}",
                 about_user_id=ticket.user_id,
-                once=(f"soporte:{ticket.id.hex}:{ahora:%H}", ahora.date()),
+                once=(f"soporte:{ticket.id.hex}:{contestadas}:{ahora:%H}", ahora.date()),
             )
         )
 

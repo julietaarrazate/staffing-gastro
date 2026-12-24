@@ -26,11 +26,15 @@ qué depende la espera de [ADR-0015](./ADR-0015-turno-no-cubierto.md), §3.
 
 - Cada turno guarda a cuántas personas les llegó el aviso (`Shift.notified_count`),
   en la tanda que más alcanzó. **Cero** es que no había a quién avisarle, ni a 40 km.
-  **Vacío** es que no se sabe (los publicados antes), y ahí no se dice nada.
+  **Vacío** es que no se sabe (los publicados antes; o quien está cerca ya contestó y
+  no hacía falta avisarle), y ahí no se dice nada.
 - El comercio lo lee al publicar, en el panel, en Candidatos y al publicar un
-  evento: «Le avisamos a 12 personas cerca» o «Todavía no hay gente cerca para este
-  turno», con «Compartir el turno» a mano. Dice «para este turno», no «para este
-  puesto», porque la cuenta deja afuera a quien ya tiene otro turno a esa hora.
+  evento: «Le avisamos a 12 personas cerca» o «Todavía no encontramos gente cerca
+  para este turno», con «Compartir el turno» a mano. Dice «para este turno», no «para
+  este puesto», porque la cuenta deja afuera a quien ya tiene otro turno a esa hora.
+- **El número es de cuando salió el aviso**, no de ahora: por eso «no encontramos» y
+  no «no hay». Pasado el plazo para invitar, el panel suma «Buscar de nuevo», y en
+  Candidatos manda Recomendados, que se calcula en el momento.
 - Es un dato del comercio y de la administración: a quien trabaja no se le manda.
 - Con cero, la administración recibe un aviso en el momento, «Turnos en vivo» tiene
   el filtro «Sin gente cerca» y Métricas muestra **«Gente por zona»**: cuánta gente
@@ -55,7 +59,10 @@ qué depende la espera de [ADR-0015](./ADR-0015-turno-no-cubierto.md), §3.
 - No le llega a quien ya tiene otro turno que se pisa ni a quien ya contestó sobre
   éste. Se saca antes del tope: el lugar lo ocupa la persona que sigue.
 - Si el comercio cambia el puesto o muda el turno a más de 5 km, empieza de cero:
-  los avisos que salieron eran para otra gente.
+  los avisos que salieron eran para otra gente. **La primera corrección avisa en el
+  momento**, y también cualquiera mientras a nadie le haya llegado. Las que siguen
+  esperan 8 minutos desde el último cambio y respetan la separación entre tandas: ir y
+  volver entre dos puestos no le manda un aviso por cambio a la misma gente.
 
 ### 3. Qué es urgente (`shift/domain/urgente.py`)
 
@@ -87,6 +94,11 @@ administración activa, y mail a `ADMIN_EMAILS`.
   motivo, uno por hora y hasta 8 por día (3 para «nadie cerca»). El cupo es de 100 por
   día y se comparte con quien espera confirmar su cuenta
   ([ADR-0030](./ADR-0030-cupo-gratis-y-topes-de-gasto.md)).
+- **Sin repetir.** De una consulta, uno por hora, salvo que en el medio haya
+  contestado la administración: lo que sigue es una respuesta y alguien la tiene que
+  leer. De un turno sin nadie cerca, uno por día y por búsqueda: si el comercio cambia
+  el puesto y tampoco hay nadie, es otra cosa la que falta. También avisa la tanda que
+  manda el reloj.
 - El texto no lleva el nombre de la persona: se ve al abrir el enlace.
 - Lo que hace una cuenta de prueba no manda mail
   ([ADR-0049](./ADR-0049-cuentas-de-prueba-y-su-arenero.md)).
@@ -109,8 +121,8 @@ administración activa, y mail a `ADMIN_EMAILS`.
   (a cuántos, si fue amplia, si fue de nuevo), `shift.urgent` y `admin.aviso`.
 - Sigue sin haber registro de **a quién** se le avisó de qué turno: entre tandas se
   repite gente, y por eso el texto dice que sigue libre.
-- Hasta que haya gente en una zona, un comercio puede leer «todavía no hay gente
-  cerca». Es a propósito: es verdad, y le dice qué hacer mientras.
+- Hasta que haya gente en una zona, un comercio puede leer «todavía no encontramos
+  gente cerca». Es a propósito: es verdad, y le dice qué hacer mientras.
 
 ## Lo que se descartó
 

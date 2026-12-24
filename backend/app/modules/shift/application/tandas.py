@@ -147,10 +147,10 @@ class TandasMixin:
         return personas
 
     async def _avisar_que_no_hay_gente(self, shifts: list[Shift]) -> None:
-        """Se publicó y no había a quién avisarle: la administración se entera
-        en el momento y puede salir a buscar. Uno por publicación y por día
-        (cambiar la zona o el puesto vuelve a avisar). De un comercio de prueba
-        no: nadie espera a esa persona."""
+        """Se salió a buscar y no había a quién avisarle: la administración se
+        entera en el momento y puede buscar por su lado. Uno por búsqueda y por
+        día: cambiar la zona o el puesto arranca otra (`searching_since`). De un
+        comercio de prueba no: nadie espera a esa persona."""
         solos = [s for s in shifts if s.notified_count == 0]
         if not solos or self._admin_alerts is None:
             return
@@ -168,9 +168,12 @@ class TandasMixin:
         else:
             titulo = f"No hay gente cerca para un evento de {local}"
             mensaje = (
-                f"Es {cuando}. No encontramos a quién avisarle para {len(solos)} de "
-                f"los {len(shifts)} puestos: {_puestos(solos)}."
+                f"Es {cuando}. No encontramos a quién avisarle para: {_puestos(solos)}."
             )
+        busca_desde = max(
+            (naive(s.searching_since) for s in solos if s.searching_since is not None),
+            default=None,
+        )
         await self._admin_alerts.send(
             AdminAlert(
                 kind=AdminAlertKind.SIN_GENTE,
@@ -178,7 +181,8 @@ class TandasMixin:
                 message=mensaje,
                 link="/admin/en-vivo?filtro=sin-gente",
                 once=(
-                    f"sin_gente:{(primero.event_id or primero.id).hex}",
+                    f"sin_gente:{(primero.event_id or primero.id).hex}"
+                    + (f":{busca_desde:%H%M%S%f}" if busca_desde is not None else ""),
                     to_art(_ahora()).date(),
                 ),
             )
@@ -249,6 +253,10 @@ class TandasMixin:
                 cerca = await self._rank_nearby(shift, amplia=True)
             if mas_lejos and not await self._tomar_tanda_amplia(shift):
                 continue
+            if cerca is None:
+                # Quien está cerca ya contestó. No es que no haya nadie, y un 0
+                # se lo diría al comercio y a la administración.
+                continue
             alcance[shift.id] = len(cerca)
             for match in cerca:
                 por_persona.setdefault(match.user_id, []).append(shift)
@@ -306,7 +314,7 @@ class TandasMixin:
 
     async def _rank_nearby(
         self, shift: Shift, *, amplia: bool, reoffer: bool = False
-    ) -> list[MatchResult]:
+    ) -> list[MatchResult] | None:
         """A quiénes se les avisa de un turno: los mejor rankeados cerca, con el
         mismo ranking que ve el comercio en «candidatos», más sus favoritos.
 
@@ -321,7 +329,10 @@ class TandasMixin:
         se pisa con éste, o ya contestó sobre éste (se postuló, se retiró o lo
         tuvo y lo dejó). Uno que se reofrece sí les llega a los postulados: que
         empezó y hace falta ahora es una novedad. Se sacan antes del tope, así
-        el lugar lo ocupa el que sigue."""
+        el lugar lo ocupa el que sigue.
+
+        Vacío es que no hay nadie. `None`, que no queda a quién avisarle porque
+        quien está cerca ya contestó."""
         radio, tope = (
             (ESCALATION_RADIUS_KM, self.ESCALATION_NOTIFICATION_LIMIT)
             if amplia
@@ -354,13 +365,16 @@ class TandasMixin:
         )
         if not ranked:
             return []
-        no_pueden = await self._shifts.busy_worker_ids([m.profile_id for m in ranked], shift)
-        no_pueden |= {
+        cerca = {m.profile_id for m in ranked}
+        ya_contestaron = cerca & {
             a.worker_profile_id
             for a in await self._applications.list_by_shift(shift.id)
             if not reoffer or a.status == ApplicationStatus.DESASIGNADA
         }
+        no_pueden = ya_contestaron | await self._shifts.busy_worker_ids(list(cerca), shift)
         ranked = [m for m in ranked if m.profile_id not in no_pueden]
+        if not ranked:
+            return None if ya_contestaron else []
         # Los favoritos del comercio entran siempre, además del tope: son
         # los que ya le resolvieron un turno, y el que más chances tiene
         # de cubrir el próximo rápido es alguien que ya conoce el local
@@ -429,9 +443,9 @@ class TandasMixin:
                 if shift.marcar_urgente(ahora):
                     await self._shifts.update(shift)
                     logger.info("shift.urgent", extra={"shift_id": str(shift.id)})
-            await self._avisar_cerca(
-                _los_que_salen_ahora(shifts, ahora), amplia=True, otra_vez=True
-            )
+            salen = _los_que_salen_ahora(shifts, ahora)
+            await self._avisar_cerca(salen, amplia=True, otra_vez=True)
+            await self._avisar_que_no_hay_gente(salen)
         return min(
             (
                 cuando

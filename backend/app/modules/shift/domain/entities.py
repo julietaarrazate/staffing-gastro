@@ -513,6 +513,22 @@ class Shift:
             sin_esperar=sin_esperar,
         )
 
+    def cambio_de_publico(self, now: datetime) -> bool:
+        """El comercio cambió el puesto o la zona: los avisos que salieron fueron
+        para otra gente y la búsqueda arranca de nuevo. Devuelve si se avisa en
+        el momento.
+
+        La primera vez sí: suele ser un error recién publicado y cada minuto
+        cuenta. También si a nadie le había llegado, porque no hay a quién
+        cansar. Si no, lo hace el reloj a los 8 minutos del último cambio, como
+        con uno que se reabrió: ir y volver entre dos puestos no puede mandarle
+        un aviso por cambio a la misma gente."""
+        en_el_momento = (
+            self.searching_since in (None, self.published_at) or self.notified_count == 0
+        )
+        self.searching_since = now
+        return en_el_momento
+
     @property
     def pasa_a_urgente(self) -> datetime | None:
         """Cuándo lo marca urgente Oído si nadie lo toma antes: 6 horas antes de

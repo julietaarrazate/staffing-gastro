@@ -445,10 +445,11 @@ class ShiftRepository(ABC):
         Marca de sistema, sin versión (ADR-0016): no genera conflictos."""
 
     @abstractmethod
-    async def forget_notices(self, shift_id: UUID) -> None:
-        """Olvida los avisos que salieron (`mark_wide_notice` y
-        `record_notified`): el turno cambió y fueron para otra gente. Marca de
-        sistema, sin versión."""
+    async def forget_notices(self, shift_id: UUID, *, wide_too: bool) -> None:
+        """Olvida a cuánta gente le llegó (`record_notified`) y, con `wide_too`,
+        también cuándo salió la última tanda amplia (`mark_wide_notice`): el
+        turno cambió y los avisos fueron para otra gente. Marca de sistema, sin
+        versión."""
 
     @abstractmethod
     async def record_notified(self, reach: Mapping[UUID, int]) -> None:

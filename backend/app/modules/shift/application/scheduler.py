@@ -123,10 +123,12 @@ from app.modules.favorite.infrastructure.repositories import SqlAlchemyFavoriteR
 from app.modules.matching.infrastructure.repositories import (
     SqlAlchemyCandidateRepository,
 )
+from app.modules.notification.infrastructure.admin_alerts import SqlAlchemyAdminAlerts
 from app.modules.notification.infrastructure.null_email_sender import NullEmailSender
 from app.modules.notification.infrastructure.repositories import (
     SqlAlchemyNotificationRepository,
 )
+from app.modules.notification.infrastructure.resend_email_sender import ResendEmailSender
 from app.modules.shift.application.services import (
     AUTO_FINISH_DELAY,
     DEPARTURE_REMINDER_LEAD,
@@ -285,6 +287,12 @@ def _build_service(session) -> ShiftService:
         # por ranking y nada más.
         identity_verified=verificados_con(session),
         invitaciones=SqlAlchemyInvitacionRepository(session),
+        # Una tanda que no encuentra a nadie se le avisa a la administración,
+        # con el mail de verdad: el de arriba es mudo a propósito.
+        admin_alerts=SqlAlchemyAdminAlerts(
+            session,
+            ResendEmailSender(settings) if settings.resend_api_key else NullEmailSender(),
+        ),
     )
 
 

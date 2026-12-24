@@ -27,10 +27,13 @@ from app.modules.notification.infrastructure.admin_alerts import (
 from app.modules.notification.infrastructure.fake_email_sender import FakeEmailSender
 from app.modules.notification.infrastructure.models import NotificationModel
 from app.modules.notification.infrastructure.push_tasks import drain_pending_pushes
+from app.modules.shift.application import scheduler
 from app.modules.support.application import services as soporte
+from app.modules.support.infrastructure.repositories import SqlAlchemySupportMessageRepository
 from tests._plazos import API, EN_EL_LOCAL, avisos, comercio, persona, postular, publicado
-from tests._tandas import a_las
+from tests._tandas import a_las, lleva_buscando, son
 from tests.conftest import make_admin
+from tests.test_avisos_de_cercania import _editar
 from tests.test_cobro_de_la_persona import _turno_terminado
 from tests.test_verification import _doc_payload
 
@@ -130,6 +133,50 @@ async def test_varios_mensajes_seguidos_son_un_solo_aviso(
         "Escribieron en una consulta de soporte",
         "Nueva consulta de soporte",
     ]
+
+
+async def test_si_contesta_enseguida_lo_que_le_respondieron_tambien_avisa(
+    client, session_factory, mails
+):
+    """El freno es para varios mensajes seguidos. Si en el medio contestó la
+    administración, lo que sigue es una respuesta y alguien la tiene que leer."""
+    admin = await make_admin(client, session_factory, "aa_admin3b@staffya.com")
+    ana, _ = await persona(client, "aa_ana3b@staffya.com", "Ana Gomez")
+    consulta = await _consultar(client, ana)
+
+    async def escribir(quien, texto: str) -> int:
+        resp = await client.post(
+            f"{API}/support/tickets/{consulta}/messages", headers=quien, json={"body": texto}
+        )
+        assert resp.status_code == 201, resp.text
+        return len(await avisos(client, admin, "admin_alert"))
+
+    assert await escribir(ana, "Me olvidé de algo") == 1
+    assert await escribir(admin, "Contame") == 1
+    assert await escribir(ana, "Es por el turno del sábado") == 2
+    assert await escribir(ana, "El de la noche") == 2
+    assert await escribir(admin, "Lo miro") == 2
+    assert await escribir(ana, "Gracias, ¿hay novedades?") == 3
+
+
+async def test_si_no_se_puede_leer_el_hilo_lo_que_escribio_queda_guardado(
+    client, session_factory, mails, monkeypatch
+):
+    await make_admin(client, session_factory, "aa_admin3c@staffya.com")
+    ana, _ = await persona(client, "aa_ana3c@staffya.com", "Ana Gomez")
+    consulta = await _consultar(client, ana)
+
+    async def se_cayo(self, ticket_id):
+        raise RuntimeError("la base no contesta")
+
+    with monkeypatch.context() as roto:
+        roto.setattr(SqlAlchemySupportMessageRepository, "list_by_ticket", se_cayo)
+        resp = await client.post(
+            f"{API}/support/tickets/{consulta}/messages", headers=ana, json={"body": "Hola"}
+        )
+        assert resp.status_code == 201, resp.text
+    hilo = await client.get(f"{API}/support/tickets/{consulta}", headers=ana)
+    assert [m["body"] for m in hilo.json()["messages"]] == ["Hola, ¿me ayudan?", "Hola"]
 
 
 async def test_cuando_contesta_la_administracion_no_se_avisa_a_si_misma(
@@ -306,7 +353,61 @@ async def test_de_un_evento_sale_uno_solo_y_dice_que_puestos(client, session_fac
     assert resp.json()["notified_count"] == 1
     [aviso] = await _sin_gente(client, admin)
     assert aviso["title"] == "No hay gente cerca para un evento de Bar Palermo"
-    assert "para 3 de los 4 puestos: Bartender (2), Cocinero/a." in aviso["message"]
+    assert aviso["message"].endswith("a quién avisarle para: Bartender (2), Cocinero/a.")
+
+
+async def test_si_cambia_el_puesto_y_tampoco_hay_nadie_vuelve_a_avisar(
+    client, session_factory, mails
+):
+    """El mismo día y el mismo turno, pero ahora falta otra cosa. Reenviar el
+    turno igual no avisa de nuevo."""
+    admin = await make_admin(client, session_factory, "aa_admin13@staffya.com")
+    duenio = await comercio(client, "aa_emp13@staffya.com")
+    turno = await publicado(client, duenio, en=timedelta(days=2))
+    for puesto in ("cocinero", "cocinero", "bachero"):
+        assert (await _editar(client, turno, duenio, position=puesto)).status_code == 200
+    assert sorted(a["title"] for a in await _sin_gente(client, admin)) == [
+        "No hay gente cerca para Bachero/a",
+        "No hay gente cerca para Cocinero/a",
+        "No hay gente cerca para Mozo/a",
+    ]
+
+
+async def test_si_la_tanda_la_manda_el_reloj_y_no_hay_nadie_tambien_avisa(
+    client, session_factory, mails, monkeypatch
+):
+    """Una corrección que espera al reloj, y el último llamado de un turno que
+    se publicó días antes."""
+    monkeypatch.setattr(scheduler, "AsyncSessionLocal", session_factory)
+    son(monkeypatch, a_las(15))
+    admin = await make_admin(client, session_factory, "aa_admin14@staffya.com")
+    duenio = await comercio(client, "aa_emp14@staffya.com")
+    await persona(client, "aa_ana14@staffya.com", "Ana Gomez")  # sólo de mozo
+    turno = await publicado(client, duenio, en=timedelta(days=4))
+    for puesto in ("cocinero", "mozo", "bachero"):
+        assert (await _editar(client, turno, duenio, position=puesto)).status_code == 200
+
+    async def titulos() -> list[str]:
+        return sorted(a["title"] for a in await _sin_gente(client, admin))
+
+    # De cocina no había nadie, y se supo en el momento. De bacha lo ve el reloj.
+    assert await titulos() == ["No hay gente cerca para Cocinero/a"]
+    await scheduler.run_escalation_check()
+    await scheduler.run_escalation_check()
+    de_bacha = "No hay gente cerca para Bachero/a"
+    assert await titulos() == [de_bacha, "No hay gente cerca para Cocinero/a"]
+
+    # Sigue sin nadie y faltan menos de 6 horas: es otro día y hay que saberlo.
+    await lleva_buscando(
+        session_factory,
+        monkeypatch,
+        turno,
+        hace=timedelta(days=3),
+        empieza_en=timedelta(hours=5),
+        ahora=a_las(15, dia=3),
+    )
+    await scheduler.run_escalation_check()
+    assert await titulos() == [de_bacha, de_bacha, "No hay gente cerca para Cocinero/a"]
 
 
 async def test_de_un_comercio_de_prueba_no_sale(client, session_factory, mails):

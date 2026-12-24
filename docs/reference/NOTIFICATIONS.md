@@ -139,6 +139,10 @@ Las notificaciones son el efecto visible de los hitos del dominio. Tipos
   empezar («¡Urgente! …»). De 0 a 8 no sale ninguna que pueda esperar. El tipo es
   `urgent_shift_nearby` sólo si el turno es urgente: lo marcó el comercio o
   empieza en menos de 6 horas. Si no, `new_shift_nearby`.
+- **Si el comercio cambia el puesto o muda el turno más de 5 km (2026-12-24):** se
+  avisa a la gente que corresponde ahora. La primera vez, en el momento; las que
+  siguen, a los 8 minutos del último cambio, salvo que a nadie le hubiera llegado
+  (`Shift.cambio_de_publico`).
 - **A cuántos les llega:** 20 en la primera tanda y 40 en las que siguen, más los
   favoritos del comercio (2026-11-28). Una cuarta parte del cupo es para gente
   nueva (sin turnos hechos) con la identidad verificada, la más cercana primero
@@ -156,9 +160,11 @@ Las notificaciones son el efecto visible de los hitos del dominio. Tipos
   momento, a cada cuenta de administración activa, en la app y en el teléfono;
   y por mail a `ADMIN_EMAILS` con freno (por motivo, uno por hora y hasta 8 por
   día; 3 para «nadie cerca»). Motivos: alguien avisó que no cobró, una consulta
-  de soporte (una por consulta y por hora), una identidad sin revisar de alguien
-  que ya se postuló (una por envío) y un turno publicado sin nadie cerca (uno por
-  publicación y por día). El texto no lleva el nombre de la persona. Lo que hace
+  de soporte (una por consulta y por hora, y de nuevo si responde después de que
+  contestó la administración), una identidad sin revisar de alguien que ya se
+  postuló (una por envío) y un turno sin nadie cerca, al publicar o en una tanda del
+  reloj (uno por día y por búsqueda: si cambia el puesto, es otra). El texto no lleva
+  el nombre de la persona. Lo que hace
   una cuenta de prueba no manda mail. Si falla, lo que la persona estaba haciendo
   queda hecho igual (`notification/infrastructure/admin_alerts.py`).
 - **Cancelación de un turno (2026-11-13): una persona, un aviso.** Al

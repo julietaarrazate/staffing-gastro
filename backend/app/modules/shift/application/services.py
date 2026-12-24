@@ -416,7 +416,7 @@ class ShiftService(
         )
         borrar_reconocimientos = importante or cambia_lugar
         # Con otro puesto u otra zona, los avisos que salieron fueron para otra
-        # gente (ADR-0054): sale de nuevo, como recién publicado.
+        # gente (ADR-0054): hay que volver a salir a buscar.
         otro_publico = shift.status in OPEN_STATUSES and (
             data.position != shift.position or _cambia_de_zona(shift, data)
         )
@@ -439,8 +439,7 @@ class ShiftService(
         shift.dress_code = data.dress_code
         ahora = datetime.now(timezone.utc)
         shift.corregir_urgencia(data.urgent, ahora)
-        if otro_publico:
-            shift.searching_since = ahora
+        avisar_ya = otro_publico and shift.cambio_de_publico(ahora)
         shift.address = data.address
         shift.city = data.city
         shift.latitude = data.latitude
@@ -455,8 +454,12 @@ class ShiftService(
         if avisar:
             await self._notify_applicants_of_change(updated, postulados)
         if otro_publico:
-            await self._shifts.forget_notices(updated.id)
-            updated.escalated_at = updated.notified_count = None
+            # Si no sale ahora, se conserva cuándo salió la última tanda: es lo
+            # que separa la que sigue.
+            await self._shifts.forget_notices(updated.id, wide_too=avisar_ya)
+            updated.notified_count = None
+        if avisar_ya:
+            updated.escalated_at = None
             await self._avisar_publicacion([updated])
         # Con otro horario, las próximas tandas y la marca de urgente caen en
         # otro momento.

@@ -402,6 +402,85 @@ async def test_mudarlo_a_otra_zona_avisa_alla_y_corregir_la_direccion_no(client:
     assert (len(await _titulos(client, aca)), len(await _titulos(client, alla))) == (1, 1)
 
 
+async def test_ir_y_volver_entre_dos_puestos_no_manda_un_aviso_por_cambio(
+    client: AsyncClient, session_factory
+):
+    """La primera corrección avisa en el momento. Después, uno solo y a los 8
+    minutos del último cambio: a la gente del puesto que quedó."""
+    mozo = await _a_km(client, "vuelta_mozo@staffya.com", 1)
+    barra = await _a_km(client, "vuelta_barra@staffya.com", 1, puesto="bartender")
+    duenio = await comercio(client, "vuelta_bar@staffya.com")
+    turno = await publicado(client, duenio, en=EN_DOS_DIAS)
+
+    async def cuantos() -> tuple[int, int]:
+        return len(await _titulos(client, mozo)), len(await _titulos(client, barra))
+
+    corregido = await _editar(client, turno, duenio, position="bartender")
+    assert corregido.json()["notified_count"] == 1
+    assert await cuantos() == (1, 1)
+
+    for puesto in ("mozo", "bartender", "mozo"):
+        otra_vez = await _editar(client, turno, duenio, position=puesto)
+        assert otra_vez.status_code == 200, otra_vez.text
+        # Todavía no salió a buscar: no se sabe, y no se dice nada.
+        assert otra_vez.json()["notified_count"] is None
+    assert await cuantos() == (1, 1)
+
+    await scheduler.run_escalation_check()  # para el reloj, ya pasaron 8 minutos
+    assert await cuantos() == (2, 1)
+    assert (await _titulos(client, mozo))[-1].startswith("Sigue libre: ")
+    assert (await ver(client, turno, duenio))["notified_count"] == 1
+
+    # Y si sigue cambiando, la próxima se separa de la que acaba de salir.
+    async with session_factory() as session:
+        antes = (await SqlAlchemyShiftRepository(session).get_by_id(UUID(turno))).escalated_at
+    assert (await _editar(client, turno, duenio, position="bartender")).status_code == 200
+    async with session_factory() as session:
+        despues = await SqlAlchemyShiftRepository(session).get_by_id(UUID(turno))
+    assert (despues.escalated_at, despues.notified_count) == (antes, None)
+
+
+async def test_si_a_nadie_le_habia_llegado_cada_cambio_sale_en_el_momento(client: AsyncClient):
+    """No hay a quién cansar, y quien prueba con otro puesto quiere saber ya si
+    para ése hay gente."""
+    cocina = await _a_km(client, "prueba_cocina@staffya.com", 1, puesto="cocinero")
+    duenio = await comercio(client, "prueba_bar@staffya.com")
+    turno = await publicado(client, duenio, en=EN_DOS_DIAS)
+    alcance = [(await ver(client, turno, duenio))["notified_count"]]
+    for puesto in ("bartender", "bachero", "cocinero"):
+        cambio = await _editar(client, turno, duenio, position=puesto)
+        assert cambio.status_code == 200, cambio.text
+        alcance.append(cambio.json()["notified_count"])
+    assert alcance == [0, 0, 0, 1]
+    assert len(await _titulos(client, cocina)) == 1
+
+
+async def test_si_quien_esta_cerca_ya_se_postulo_no_dice_que_no_hay_nadie(
+    client: AsyncClient, session_factory
+):
+    """Quien ya contestó no recibe otro aviso, pero está: un `0` le diría al
+    comercio y a la administración que no hay gente cerca."""
+    ana = await _a_km(client, "esta_ana@staffya.com", 1)
+    duenio = await comercio(client, "esta_bar@staffya.com")
+    turno = await publicado(client, duenio, en=EN_DOS_DIAS)
+    assert (await postular(client, turno, ana)).status_code == 201
+
+    a_7_km = EN_EL_LOCAL["latitude"] - 7 / KM_POR_GRADO
+    mudado = await _editar(client, turno, duenio, latitude=a_7_km)
+    assert mudado.status_code == 200, mudado.text
+    assert mudado.json()["notified_count"] is None
+
+    # Tampoco si la tanda la manda el reloj, y no la repite en cada pasada.
+    async with session_factory() as session:
+        await SqlAlchemyShiftRepository(session).forget_notices(UUID(turno), wide_too=True)
+    await scheduler.run_escalation_check()
+    async with session_factory() as session:
+        guardado = await SqlAlchemyShiftRepository(session).get_by_id(UUID(turno))
+    assert guardado.notified_count is None
+    assert guardado.escalated_at is not None
+    assert len(await _titulos(client, ana)) == 1
+
+
 # --- Las marcas en la base --------------------------------------------------------------
 
 
@@ -449,5 +528,20 @@ async def test_el_alcance_guarda_la_tanda_que_mas_llego(client: AsyncClient, ses
         assert await alcance() == [12, 5]
         await shifts.record_notified({turnos[0]: 7, turnos[1]: 9})
         assert await alcance() == [12, 9]
-        await shifts.forget_notices(turnos[0])
+        await shifts.forget_notices(turnos[0], wide_too=False)
         assert await alcance() == [None, 9]
+
+
+async def test_olvidar_los_avisos_puede_conservar_cuando_salio_la_ultima_tanda(
+    client: AsyncClient, session_factory
+):
+    duenio = await comercio(client, "olvido_bar@staffya.com")
+    turno = UUID(await publicado(client, duenio, en=EN_DOS_DIAS))
+    async with session_factory() as session:
+        shifts = SqlAlchemyShiftRepository(session)
+        salio = (await shifts.get_by_id(turno)).escalated_at
+        assert salio is not None  # no había nadie cerca: miró más lejos al publicar
+        await shifts.forget_notices(turno, wide_too=False)
+        assert (await shifts.get_by_id(turno)).escalated_at == salio
+        await shifts.forget_notices(turno, wide_too=True)
+        assert (await shifts.get_by_id(turno)).escalated_at is None

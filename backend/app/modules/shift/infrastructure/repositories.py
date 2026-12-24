@@ -789,11 +789,12 @@ class SqlAlchemyShiftRepository(ShiftRepository):
         await self._session.commit()
         return result.rowcount == 1
 
-    async def forget_notices(self, shift_id: UUID) -> None:
+    async def forget_notices(self, shift_id: UUID, *, wide_too: bool) -> None:
+        olvidar = {"notified_count": None} | ({"escalated_at": None} if wide_too else {})
         await self._session.execute(
             update(ShiftModel)
             .where(ShiftModel.id == shift_id)
-            .values(escalated_at=None, notified_count=None)
+            .values(**olvidar)
             .execution_options(synchronize_session=False)
         )
         await self._session.commit()

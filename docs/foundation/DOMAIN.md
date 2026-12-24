@@ -162,8 +162,9 @@ campos, estados o transiciones. Se documenta la realidad y se marca cada caso.
     marca el comercio, o empieza en menos de 6 horas y sigue sin cubrirse; en ese
     caso lo marca Oído y `urgent_at` dice cuándo. Que nadie lo tome en 8 minutos
     manda otra tanda de avisos, pero no lo hace urgente.
-  - `notified_count`: a cuántas personas les llegó el aviso. Cero es que no hay a
-    quién avisarle; vacío, que no se sabe.
+  - `notified_count`: a cuántas personas les llegó el aviso. Cero es que no había a
+    quién avisarle cuando salió; vacío, que no se sabe (o que quien está cerca ya
+    contestó).
   - **Turno reofrecido (U080, [ADR-0015](../adr/ADR-0015-turno-no-cubierto.md),
     actualización 2026-11-18):** si quien tenía el turno lo deja (rechaza,
     cancela, falta) con el horario ya empezado, el turno se **reofrece como

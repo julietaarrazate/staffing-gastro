@@ -307,8 +307,9 @@ listados más abajo.
   nadie se postuló y avisa una vez si nadie aceptó. No abre el CV ni
   descuenta del plan. Eventos con varios puestos: fase 2.
 - **A cuánta gente le llegó, y avisos que no gritan** (2026-12-24, ADR-0054): el
-  comercio lee «Le avisamos a 12 personas cerca» o «Todavía no hay gente cerca para
-  este turno» (con «Compartir el turno») al publicar, en el Panel y en Candidatos. La
+  comercio lee «Le avisamos a 12 personas cerca» o «Todavía no encontramos gente cerca
+  para este turno» (con «Compartir el turno» y, pasado un rato, «Buscar de nuevo») al
+  publicar, en el Panel y en Candidatos. La
   segunda tanda sale a los 8 minutos y el último llamado 6 horas antes; de madrugada
   espera lo que puede esperar. **Urgente** es sólo lo que marca el comercio o lo que
   empieza en menos de 6 horas. Cada aviso abre el turno del que habla. La
