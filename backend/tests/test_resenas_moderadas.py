@@ -4,13 +4,16 @@ Pasa por un filtro parecido al del chat y, si igual se cuela algo, la
 administración lo oculta. La nota no cambia nunca.
 """
 
-from uuid import uuid4
+from datetime import UTC, datetime, timedelta
+from uuid import UUID, uuid4
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import update
 
 from app.modules.review.domain.comment_policy import verificar_comentario
 from app.modules.review.domain.exceptions import CommentNotAllowedError
+from app.modules.review.infrastructure.models import ReviewModel
 from tests.conftest import make_admin
 from tests.test_baja_y_exportacion import EXPORT
 from tests.test_review import _shift_at_status
@@ -32,7 +35,8 @@ ADMIN = "moderacion@oido.com.ar"
         "Volvería. 10 puntos!!! 👏",
         "Muy bueno.es puntual y buen trabajo . Es para volver a llamar",
         "Trabajé con una cafetera vieja de mierda y un horno viejo de mierda.",
-        "No contestó mi WhatsApp. Me pidió el documento y me dejó 12 horas parado.",
+        "No contestó mi WhatsApp: me dejó esperando. Me pidió el documento a las 12.",
+        "Me hicieron firmar un documento el 24-12-2026 que decía 12 000 000 de pesos.",
         "Su Instagram dice que es un bar tranquilo: no lo es.",
     ],
 )
@@ -52,12 +56,17 @@ def test_contar_lo_que_paso_se_puede(texto: str):
         ("CUIT 20-30123456-7", "contacto"),
         ("Mi insta es juanperez", "contacto"),
         ("Mi IG: juanperez", "contacto"),
+        ("Mi insta, es juanperez", "contacto"),
+        ("Insta: juanperez", "contacto"),
+        ("Documento n° 30123456", "contacto"),
         ("Mirá www.otrabolsa.com.ar", "link"),
         ("Está todo en bit . ly/abc", "link"),
         ("Entrá a otrabolsa.es", "link"),
         ("Mirá www.otrabolsa.es ahora", "link"),
         ("Sos un hijo de puta", "contenido"),
         ("Negro de mierda", "contenido"),
+        ("Negrooo de mierdaaa", "contenido"),
+        ("Viejooo de  mierda", "contenido"),
         ("Son unos bolivianos de mierda", "contenido"),
         ("El dueño es un viejo de mierda", "contenido"),
         ("Pésimo. Gorda de mierda", "contenido"),
@@ -188,6 +197,13 @@ async def test_moderar_es_solo_de_la_administracion(client: AsyncClient, session
         return await client.get(f"{API}/admin/users/{id_}/reviews", headers=admin, params=pagina)
 
     # La que recibió y la que dejó, la más nueva primero, también de a páginas.
+    async with session_factory() as session:
+        await session.execute(
+            update(ReviewModel)
+            .where(ReviewModel.id == UUID(con["id"]))
+            .values(created_at=datetime.now(UTC) - timedelta(days=1))
+        )
+        await session.commit()
     persona_id = con["reviewee_user_id"]
     assert [r["id"] for r in (await ficha(persona_id)).json()] == [sin["id"], con["id"]]
     assert [r["id"] for r in (await ficha(persona_id, limit=1, offset=1)).json()] == [con["id"]]

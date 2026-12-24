@@ -103,6 +103,20 @@ describe("ReviewBox: «¿Llegó a horario?» al cerrar sin llegada marcada (ADR-
     expect(post.mock.calls.filter((c) => c[0] === "/reviews/shifts/shift-1")).toHaveLength(1);
   });
 
+  it("si al final se había guardado, el aviso se va solo", async () => {
+    const caja = (falta: boolean) => <ReviewBox shiftId="shift-1" miResena={null} preguntarLlegada={falta} />;
+    const { rerender } = render(caja(true));
+    await calificar();
+    await userEvent.click(screen.getByRole("button", { name: "Sí" }));
+    post.mockResolvedValueOnce(resena).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await userEvent.click(screen.getByRole("button", { name: "Enviar calificación" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    // La lista se refrescó y el turno ya no la pide.
+    rerender(caja(false));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText("Tu calificación")).toBeInTheDocument();
+  });
+
   it("si el servidor dice que ya no la pide, no insiste", async () => {
     render(<ReviewBox shiftId="shift-1" miResena={null} preguntarLlegada />);
     await calificar();

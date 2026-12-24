@@ -33,7 +33,8 @@ class Review:
     def vista_por(self, user_id: UUID | None) -> "Review":
         """Como la ve esa persona (`None`: cualquiera). Un comentario oculto
         lo sigue leyendo sólo quien lo escribió, que además sabe que se
-        ocultó; para el resto queda la nota, sin decir que había algo más."""
+        ocultó; para el resto, en la app queda la nota, sin decir que había
+        algo más."""
         if not self.comment_hidden or user_id == self.reviewer_user_id:
             return self
         return replace(self, comment=None, comment_hidden_at=None, comment_hidden_by=None)

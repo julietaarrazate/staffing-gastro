@@ -125,7 +125,8 @@ export default function ReviewBox({
             Ocultamos este comentario porque no cumple las reglas. La nota sigue contando.
           </p>
         )}
-        {llegadaSinGuardar && (
+        {/* Si el turno ya no la pide, se había guardado y se perdió la respuesta. */}
+        {llegadaSinGuardar && preguntarLlegada && (
           <p role="alert" className="mt-1.5 text-sm text-danger-text">
             Tu calificación quedó guardada, pero no pudimos guardar si llegó a horario.{" "}
             <button

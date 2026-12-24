@@ -12,6 +12,8 @@ La nota no pasa por acá: se guarda igual que siempre.
 import re
 
 from app.core.filtro_de_texto import (
+    compilar_reglas,
+    cumple_alguna,
     normalizar,
     tiene_agresion,
     tiene_link,
@@ -24,26 +26,29 @@ MOTIVO_CONTACTO = "contacto"
 MOTIVO_LINK = "link"
 MOTIVO_CONTENIDO = "contenido"
 
-_DOCUMENTO = re.compile(r"\b(?:dni|cuit|cuil|documento)\b\D{0,12}\d(?:[\s.\-]?\d){6,}")
-# «Mi insta es juanperez», sin arroba. «No contestó mi WhatsApp» no es un usuario.
+# «Documento» solo si lo que sigue es el número: «firmé un documento el
+# 24-12-2026» no es un DNI.
+_DOCUMENTO = re.compile(
+    r"\b(?:(?:dni|cuit|cuil)\b\D{0,12}|documento(?: es(?: el)?)?[ :]*(?:n\S{0,5} )?)"
+    r"\d(?:[\s.\-]?\d){6,}"
+)
+# «Mi insta es juanperez», sin arroba. WhatsApp no va: su dato es un teléfono, y
+# «no contestó mi WhatsApp: me dejó esperando» se puede contar.
 _MI_USUARIO = re.compile(
-    r"\bmi (?:insta(?:gram)?|ig|facebook|face|tiktok|telegram|whats ?app|wasap|wsp|wpp)(?: es\b| ?:)"
+    r"\bmi (?:insta(?:gram)?|ig|facebook|face|tiktok|telegram)(?:,? es\b| ?:)"
+    r"|\b(?:insta|ig) ?: ?\w"
 )
 # «Muy bueno.es puntual»: falta el espacio, no es una página de España.
 _ORACION_PEGADA = re.compile(r"\.es(?=\s+\w)")
-_DISCRIMINACION = (
+_DISCRIMINACION = compilar_reglas((
     # La palabra sola no alcanza: «negro» es también un color.
-    re.compile(
-        r"\b(?:negr|bolit|bolivian|paraguay|peruan|venezolan|chilen|indi|judi|viller|"
-        r"put|trol|trav|mogolic|enan)[oa]s? de mierda\b"
-    ),
+    r"\b(?:negr|bolit|bolivian|paraguay|peruan|venezolan|chilen|indi|judi|viller|"
+    r"put|trol|trav|mogolic|enan)[oa]s? de mierda\b",
     # Con estas, sólo si se habla de alguien: «un viejo de mierda» no va, «el
     # horno viejo de mierda» es una queja del horno.
-    re.compile(
-        r"(?:^|[.,;:!?¡¿] ?|\b(?:un|una|el|la|los|las|ese|esa|sos|que|por) )"
-        r"(?:viej|gord)[oa]s? de mierda\b"
-    ),
-)
+    r"(?:^|[.,;:!?¡¿] ?|\b(?:un|una|el|la|los|las|ese|esa|sos|que|por) )"
+    r"(?:viej|gord)[oa]s? de mierda\b",
+))
 
 
 def _tiene_contacto(normal: str) -> bool:
@@ -56,8 +61,7 @@ def _tiene_contacto(normal: str) -> bool:
 
 
 def _tiene_insulto(normal: str) -> bool:
-    unido = " ".join(normal.split())
-    return tiene_agresion(normal) or any(p.search(unido) for p in _DISCRIMINACION)
+    return tiene_agresion(normal) or cumple_alguna(normal, _DISCRIMINACION)
 
 
 def verificar_comentario(texto: str) -> None:

@@ -80,15 +80,17 @@ _PLATA_O_CLAVES: tuple = (
 )
 
 
-def _compilar(reglas: tuple) -> tuple:
+def compilar_reglas(reglas: tuple) -> tuple:
+    """Para `cumple_alguna`: cada regla es una regex, o una tupla que exige que
+    se cumplan todas."""
     return tuple(
         tuple(re.compile(p) for p in regla) if isinstance(regla, tuple) else (re.compile(regla),)
         for regla in reglas
     )
 
 
-_AGRESIONES_RE = _compilar(_AGRESIONES)
-_PLATA_O_CLAVES_RE = _compilar(_PLATA_O_CLAVES)
+_AGRESIONES_RE = compilar_reglas(_AGRESIONES)
+_PLATA_O_CLAVES_RE = compilar_reglas(_PLATA_O_CLAVES)
 
 # --- Contactos -------------------------------------------------------------
 _EMAIL = re.compile(
@@ -158,7 +160,7 @@ def tiene_link(normal: str) -> bool:
     )
 
 
-def _cumple(normal: str, reglas: tuple) -> bool:
+def cumple_alguna(normal: str, reglas: tuple) -> bool:
     """Se mira el texto tal cual y con las letras repetidas colapsadas
     («puuuta», «matooo»), con los espacios unificados."""
     base = re.sub(r"\s+", " ", normal)
@@ -170,11 +172,11 @@ def _cumple(normal: str, reglas: tuple) -> bool:
 
 def tiene_agresion(normal: str) -> bool:
     """Insultos graves, amenazas o contenido sexual."""
-    return _cumple(normal, _AGRESIONES_RE)
+    return cumple_alguna(normal, _AGRESIONES_RE)
 
 
 def pide_plata_o_claves(normal: str) -> bool:
-    return _cumple(normal, _PLATA_O_CLAVES_RE)
+    return cumple_alguna(normal, _PLATA_O_CLAVES_RE)
 
 
 def tiene_telefono(normal: str) -> bool:
