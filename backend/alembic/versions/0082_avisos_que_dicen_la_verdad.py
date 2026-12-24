@@ -6,7 +6,8 @@ Tres datos del turno, todos opcionales:
   alcanzó. Cero es que no hay nadie cerca con ese puesto.
 - `urgent_at`: cuándo Oído lo marcó urgente porque faltaban menos de 6 horas.
   Vacío con `urgent` prendido quiere decir que lo marcó el comercio.
-- `reopened_at`: cuándo volvió a quedar sin nadie.
+- `searching_since`: desde cuándo busca a alguien. Se renueva cuando quien lo
+  tenía lo deja, o si el comercio lo cambia por otro puesto u otra zona.
 
 Los turnos que ya existen quedan con los tres vacíos: de los publicados antes no
 se sabe a cuántos se les avisó, y los que ya estaban marcados como urgentes no
@@ -34,10 +35,12 @@ depends_on: str | Sequence[str] | None = None
 def upgrade() -> None:
     op.add_column("shifts", sa.Column("notified_count", sa.Integer(), nullable=True))
     op.add_column("shifts", sa.Column("urgent_at", sa.DateTime(timezone=True), nullable=True))
-    op.add_column("shifts", sa.Column("reopened_at", sa.DateTime(timezone=True), nullable=True))
+    op.add_column(
+        "shifts", sa.Column("searching_since", sa.DateTime(timezone=True), nullable=True)
+    )
 
 
 def downgrade() -> None:
-    op.drop_column("shifts", "reopened_at")
+    op.drop_column("shifts", "searching_since")
     op.drop_column("shifts", "urgent_at")
     op.drop_column("shifts", "notified_count")

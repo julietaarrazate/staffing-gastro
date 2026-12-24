@@ -449,7 +449,7 @@ async def test_comercio_suspendido_no_toca_un_turno_que_ya_empezo(
     assert await _notices(client, ana, "shift_cancelled") == []
 
 
-async def test_comercio_suspendido_no_escala_sus_turnos_ocultos(
+async def test_no_se_sale_a_buscar_gente_para_los_turnos_ocultos_de_un_suspendido(
     client: AsyncClient, session_factory
 ):
     admin = await make_admin(client, session_factory, "g6_admin10@staffya.com")
@@ -460,7 +460,9 @@ async def test_comercio_suspendido_no_escala_sus_turnos_ocultos(
     assert (await _suspend(client, admin, "g6_emp10@staffya.com")).status_code == 200
 
     async with session_factory() as session:
-        pending = await SqlAlchemyShiftRepository(session).list_open_awaiting_escalation()
+        pending = await SqlAlchemyShiftRepository(session).list_still_searching(
+            datetime.now(timezone.utc)
+        )
     ids = {str(s.id) for s in pending}
     assert hidden_id not in ids
     assert visible_id in ids

@@ -13,8 +13,8 @@ from collections.abc import Collection, Sequence
 from typing import Protocol, TypeVar
 from uuid import UUID
 
-# Uno de cada cuatro lugares: 5 de 20 en la primera tanda, 10 de 40 en la
-# escalada.
+# Uno de cada cuatro lugares: 5 de 20 en la primera tanda, 10 de 40 en las que
+# siguen.
 PARTE_PARA_NUEVOS = 4
 
 

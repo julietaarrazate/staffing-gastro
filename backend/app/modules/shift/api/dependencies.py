@@ -21,7 +21,8 @@ from app.modules.identity.api.dependencies import get_current_user, require_role
 from app.modules.identity.domain.entities import User
 from app.modules.identity.domain.value_objects import UserRole
 from app.modules.identity.infrastructure.repositories import SqlAlchemyUserRepository
-from app.modules.notification.api.dependencies import get_email_sender
+from app.modules.notification.api.dependencies import get_admin_alerts, get_email_sender
+from app.modules.notification.domain.admin_alerts import AdminAlerts
 from app.modules.notification.domain.email_sender import EmailSender
 from app.modules.notification.infrastructure.repositories import (
     SqlAlchemyNotificationRepository,
@@ -56,6 +57,7 @@ def get_shift_service(
     session: Annotated[AsyncSession, Depends(get_session)],
     email_sender: Annotated[EmailSender, Depends(get_email_sender)],
     background_tasks: BackgroundTasks,
+    admin_alerts: Annotated[AdminAlerts, Depends(get_admin_alerts)],
 ) -> ShiftService:
     return ShiftService(
         shifts=SqlAlchemyShiftRepository(session),
@@ -67,7 +69,7 @@ def get_shift_service(
         users=SqlAlchemyUserRepository(session),
         email_sender=email_sender,
         # Habilita el aviso a los trabajadores mejor rankeados cerca al
-        # publicar un turno (ver `_notify_nearby_workers`).
+        # publicar un turno (ver `application/tandas.py`).
         candidates=SqlAlchemyCandidateRepository(session),
         favorites=SqlAlchemyFavoriteRepository(session),
         # El email de aceptación sale después de la respuesta.
@@ -81,6 +83,7 @@ def get_shift_service(
         # «No cobré» abre un ticket de pagos en nombre de la persona.
         payment_reports=SupportPaymentReportOpener(session),
         invitaciones=SqlAlchemyInvitacionRepository(session),
+        admin_alerts=admin_alerts,
     )
 
 

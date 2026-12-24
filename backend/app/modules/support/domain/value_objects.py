@@ -22,6 +22,22 @@ class TicketCategory(str, Enum):
     COMERCIO = "comercio"
     OTRO = "otro"
 
+    @property
+    def label(self) -> str:
+        """Como se lee en la web (`TICKET_CATEGORY_LABELS`)."""
+        return _LABELS[self]
+
+
+_LABELS = {
+    TicketCategory.GENERAL: "General",
+    TicketCategory.CV_DOCUMENTOS: "CV / Documentos",
+    TicketCategory.PAGOS: "Pagos",
+    TicketCategory.CUENTA: "Mi cuenta",
+    TicketCategory.TURNO: "Un turno",
+    TicketCategory.COMERCIO: "Un comercio",
+    TicketCategory.OTRO: "Otro",
+}
+
 
 class TicketStatus(str, Enum):
     """Estado de un ticket. Deliberadamente sólo dos: sin SLA, sin

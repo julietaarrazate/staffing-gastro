@@ -3,14 +3,12 @@ sin avisar de un puesto que se pisa con otro del mismo evento donde la persona
 ya está confirmada."""
 
 from datetime import datetime, timedelta, timezone
-from uuid import UUID
 
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.modules.shift.application import scheduler
-from app.modules.shift.application.services import ESCALATION_DELAY
-from app.modules.shift.infrastructure.models import ShiftModel
+from tests._tandas import a_las, lleva_buscando
 from tests.conftest import auth_headers
 
 PALERMO = (-34.5875, -58.4300)
@@ -64,6 +62,13 @@ async def _publish_event(client: AsyncClient, employer: dict, roles: list[dict])
 async def _avisos(client: AsyncClient, headers: dict, tipo: str) -> list[dict]:
     recibidas = await client.get("/api/v1/notifications", headers=headers)
     return [n for n in recibidas.json() if n["type"] == tipo]
+
+
+async def _urgentes(client: AsyncClient, employer: dict, turnos: list[str]) -> list[bool]:
+    return [
+        (await client.get(f"/api/v1/shifts/{t}", headers=employer)).json()["urgent"]
+        for t in turnos
+    ]
 
 
 async def test_un_solo_aviso_por_evento_y_por_persona(client: AsyncClient):
@@ -130,23 +135,22 @@ async def test_no_se_avisa_del_puesto_que_se_pisa_con_el_que_ya_confirmo(
     confirmed = await client.post(f"/api/v1/shifts/{primero}/confirm", headers=confirmada)
     assert confirmed.status_code == 200
 
-    async with session_factory() as session:
-        model = await session.get(ShiftModel, UUID(segundo))
-        model.published_at = datetime.now(timezone.utc) - ESCALATION_DELAY - timedelta(minutes=1)
-        await session.commit()
+    await lleva_buscando(session_factory, monkeypatch, primero, segundo)
     await scheduler.run_escalation_check()
 
-    assert len(await _avisos(client, libre, "urgent_shift_nearby")) == 1
-    assert await _avisos(client, confirmada, "urgent_shift_nearby") == []
+    # Las dos tienen el del publicar; la segunda tanda, sólo quien puede ir.
+    assert len(await _avisos(client, libre, "new_shift_nearby")) == 2
+    assert len(await _avisos(client, confirmada, "new_shift_nearby")) == 1
 
 
-async def test_la_escalada_avisa_una_sola_vez_por_evento_y_persona(
+async def test_la_segunda_tanda_es_un_solo_aviso_por_evento_y_persona(
     client: AsyncClient,
     session_factory: async_sessionmaker[AsyncSession],
     monkeypatch,
 ):
     """3 mozos + 2 bartenders sin cubrir: la persona que es mozo y bartender
-    recibe un solo «¡Urgente!» con los 5 puestos, y cada puesto sube a urgente."""
+    recibe un solo aviso con los 5 puestos. Falta para el evento: ninguno queda
+    urgente."""
     monkeypatch.setattr(scheduler, "AsyncSessionLocal", session_factory)
     ambos, _ = await _worker(client, "esc_ambos@staffya.com", ["mozo", "bartender"])
     mozo, _ = await _worker(client, "esc_mozo@staffya.com", ["mozo"])
@@ -160,22 +164,50 @@ async def test_la_escalada_avisa_una_sola_vez_por_evento_y_persona(
         ],
     )
 
-    async with session_factory() as session:
-        for s in evento["shifts"]:
-            model = await session.get(ShiftModel, UUID(s["id"]))
-            model.published_at = datetime.now(timezone.utc) - ESCALATION_DELAY - timedelta(minutes=1)
-        await session.commit()
+    puestos = [s["id"] for s in evento["shifts"]]
+    await lleva_buscando(session_factory, monkeypatch, *puestos)
     await scheduler.run_escalation_check()
 
-    de_ambos = await _avisos(client, ambos, "urgent_shift_nearby")
-    assert len(de_ambos) == 1
-    assert de_ambos[0]["title"] == "¡Urgente! Evento Boda Martínez: 5 puestos cerca tuyo"
-    assert de_ambos[0]["link"].removeprefix("/turno/") in {s["id"] for s in evento["shifts"]}
-    de_mozo = await _avisos(client, mozo, "urgent_shift_nearby")
-    assert [a["title"] for a in de_mozo] == ["¡Urgente! Evento Boda Martínez: 3 puestos cerca tuyo"]
+    async def otra_vez(quien: dict) -> list[dict]:
+        return [
+            a
+            for a in await _avisos(client, quien, "new_shift_nearby")
+            if "todavía busca personal" in a["message"]
+        ]
 
-    async with session_factory() as session:
-        for s in evento["shifts"]:
-            model = await session.get(ShiftModel, UUID(s["id"]))
-            assert model.urgent is True
-            assert model.escalated_at is not None
+    [de_ambos] = await otra_vez(ambos)
+    assert de_ambos["title"] == "Evento Boda Martínez: siguen libres 5 puestos cerca tuyo"
+    assert de_ambos["link"].removeprefix("/turno/") in puestos
+    [de_mozo] = await otra_vez(mozo)
+    assert de_mozo["title"] == "Evento Boda Martínez: siguen libres 3 puestos cerca tuyo"
+    assert await _urgentes(client, employer, puestos) == [False] * 5
+
+
+async def test_el_ultimo_llamado_de_un_evento_lo_marca_urgente(
+    client: AsyncClient,
+    session_factory: async_sessionmaker[AsyncSession],
+    monkeypatch,
+):
+    """A 6 horas del evento, los puestos que siguen libres quedan urgentes y
+    sale un solo «¡Urgente!» por persona."""
+    monkeypatch.setattr(scheduler, "AsyncSessionLocal", session_factory)
+    mozo, _ = await _worker(client, "ult_mozo@staffya.com", ["mozo"])
+    employer = await _employer(client, "ult_bar@staffya.com")
+    evento = await _publish_event(
+        client, employer, [{"position": "mozo", "count": 3, "pay_amount": "50000.00"}]
+    )
+    puestos = [s["id"] for s in evento["shifts"]]
+    await lleva_buscando(
+        session_factory,
+        monkeypatch,
+        *puestos,
+        hace=timedelta(days=1),
+        empieza_en=timedelta(hours=6),
+        ahora=a_las(14),
+    )
+
+    await scheduler.run_escalation_check()
+
+    [aviso] = await _avisos(client, mozo, "urgent_shift_nearby")
+    assert aviso["title"] == "¡Urgente! Evento Boda Martínez: 3 puestos cerca tuyo"
+    assert await _urgentes(client, employer, puestos) == [True] * 3

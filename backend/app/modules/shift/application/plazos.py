@@ -134,7 +134,8 @@ class PlazosMixin:
         )
         if outcome is Reapertura.REOFRECIDO:
             await self._notify_reoffer(updated)
-        # El turno volvió a buscar: cobertura y escalada tienen plazos nuevos.
+        # El turno volvió a buscar: la cobertura y las tandas de avisos tienen
+        # plazos nuevos.
         notify_scheduler()
         return updated
 

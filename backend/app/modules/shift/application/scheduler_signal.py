@@ -9,11 +9,10 @@ Por qué existe: el scheduler dejó de sondear cada 5 minutos (ver
 `scheduler.py`, incidente 2026-08-26 de cuota de Neon) y ahora duerme hasta
 la próxima deadline conocida. Ese diseño necesita que, cuando aparece una
 deadline nueva mientras el loop duerme, alguien lo despierte antes de tiempo
-— si no, un turno recién publicado no se escalaría hasta el próximo despertar
-(que puede ser horas después). Las dos acciones que crean deadlines nuevas
-son publicar un turno (escalada a los `ESCALATION_DELAY`) y confirmar uno
-(recordatorio/no-show alrededor de su `start_at`); ambas llaman a
-`notify_scheduler()` al terminar.
+— si no, la segunda tanda de avisos de un turno recién publicado esperaría
+hasta el próximo despertar (que puede ser horas después). Todo lo que crea una
+deadline nueva llama a `notify_scheduler()` al terminar: publicar un turno,
+cambiarle el horario, reabrirlo, elegir a alguien o confirmar.
 
 También vive acá el **latido**, la señal en el otro sentido: el loop dice
 «sigo vivo, vuelvo a dar señales antes de tal momento» y `/health/db` lo

@@ -329,6 +329,17 @@ class SqlAlchemyClaimRepository(ClaimRepository):
             claims.append(claim)
         return claims
 
+    async def identity_holding_up_a_shift(self, user_id: UUID) -> Claim | None:
+        model = await self._session.scalar(
+            select(IdentityClaimModel).where(
+                IdentityClaimModel.user_id == user_id,
+                IdentityClaimModel.claim_type == ClaimType.DOCUMENTO_VERIFICADO.value,
+                IdentityClaimModel.status == ClaimStatus.PENDIENTE.value,
+                _waiting_application(),
+            )
+        )
+        return _to_entity(model) if model is not None else None
+
     async def pending_summary(
         self,
         claim_types: list[ClaimType] | None = None,

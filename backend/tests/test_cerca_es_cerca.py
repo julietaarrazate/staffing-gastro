@@ -6,9 +6,9 @@ Dos causas hermanas que dejaban pasar turnos de otra provincia:
    más de 1.000 km recibía «Turno cerca tuyo» (campanita y push), después
    el «¡Urgente!» de la escalada, y salía como recomendado para el comercio.
 2. Listas: `GET /shifts/feed` traía los 50 más nuevos de todo el país,
-   urgentes primero. Como todo turno sin cubrir pasa a urgente a los 8
-   minutos, con más de 50 abiertos uno nuevo y cercano quedaba afuera, y en
-   «Cerca tuyo» aparecía uno de otra provincia.
+   urgentes primero. Como entonces todo turno sin cubrir pasaba a urgente a
+   los 8 minutos (hasta ADR-0054), con más de 50 abiertos uno nuevo y cercano
+   quedaba afuera, y en «Cerca tuyo» aparecía uno de otra provincia.
 
 El dominio puro del radio se prueba en `test_matching_scoring.py`; acá va lo
 que cruza la API: el feed, los avisos, el push y los recomendados.
@@ -26,10 +26,10 @@ from app.core.geo import haversine_km
 from app.modules.notification.infrastructure.fake_push_sender import FakePushSender
 from app.modules.notification.infrastructure.push_tasks import drain_pending_pushes
 from app.modules.shift.application import scheduler
-from app.modules.shift.application.services import ESCALATION_DELAY
 from app.modules.shift.domain.value_objects import ShiftStatus
 from app.modules.shift.infrastructure.models import ShiftModel
 from app.modules.worker.infrastructure.models import WorkerProfileModel
+from tests._tandas import lleva_buscando
 from tests.conftest import auth_headers
 
 pytestmark = pytest.mark.asyncio
@@ -48,7 +48,7 @@ def _north_of(point: tuple[float, float], km: float) -> tuple[float, float]:
     return (point[0] + km / KM_PER_DEGREE_LAT, point[1])
 
 
-def _future(minutes: int = 30) -> tuple[str, str]:
+def _future(minutes: int = 2 * 24 * 60) -> tuple[str, str]:
     start = datetime.now(timezone.utc) + timedelta(minutes=minutes)
     end = start + timedelta(hours=6)
     return (
@@ -374,7 +374,7 @@ async def test_buscar_trae_lo_mas_cercano_aunque_haya_mas_de_50_abiertos(
     assert turno_cercano in [s["id"] for s in buscar]
 
 
-# --- Avisos: campanita, push, escalada y recomendados -----------------------
+# --- Avisos: campanita, push, segunda tanda y recomendados -------------------
 
 
 async def test_publicar_no_avisa_ni_manda_push_a_quien_esta_fuera_del_radio(
@@ -403,14 +403,15 @@ async def test_publicar_no_avisa_ni_manda_push_a_quien_esta_fuera_del_radio(
     assert [str(push.user_id) for push in fake_sender.sent] == [cerca_id]
 
 
-async def test_la_escalada_llega_hasta_40_km_y_no_mas_lejos(
+async def test_la_segunda_tanda_llega_hasta_40_km_y_no_mas_lejos(
     client: AsyncClient,
     session_factory: async_sessionmaker[AsyncSession],
     monkeypatch: pytest.MonkeyPatch,
 ):
-    """A 30 km no llega el primer aviso (25 km) y sí el de la escalada
-    (40 km); a más de 1.000 km no llega ninguno de los dos."""
+    """Con alguien a 2 km, a 30 km no llega el primer aviso (25 km) y sí el
+    segundo (40 km); a más de 1.000 km no llega ninguno de los dos."""
     monkeypatch.setattr(scheduler, "AsyncSessionLocal", session_factory)
+    await _worker(client, "escalada_2@staffya.com", at=_north_of(BAHIA_BLANCA, 2))
     a_30_km = await _worker(client, "escalada_30@staffya.com", at=_north_of(BAHIA_BLANCA, 30))
     lejos = await _worker(client, "escalada_lejos@staffya.com", at=TUCUMAN)
 
@@ -421,13 +422,10 @@ async def test_la_escalada_llega_hasta_40_km_y_no_mas_lejos(
     assert await _avisos(client, a_30_km) == []
     assert await _avisos(client, lejos) == []
 
-    async with session_factory() as session:
-        model = await session.get(ShiftModel, UUID(shift_id))
-        model.published_at = datetime.now(timezone.utc) - ESCALATION_DELAY - timedelta(minutes=1)
-        await session.commit()
+    await lleva_buscando(session_factory, monkeypatch, shift_id)
     await scheduler.run_escalation_check()
 
-    assert await _avisos(client, a_30_km) == ["urgent_shift_nearby"]
+    assert await _avisos(client, a_30_km) == ["new_shift_nearby"]
     assert await _avisos(client, lejos) == []
 
 
@@ -569,12 +567,13 @@ async def test_turno_sin_zona_de_un_local_con_ciudad_y_sin_coordenadas_va_por_ci
     assert await _feed(client, de_otra) == []
 
 
-async def test_turno_sin_zona_tambien_llega_en_la_escalada(
+async def test_turno_sin_zona_tambien_llega_en_la_segunda_tanda(
     client: AsyncClient,
     session_factory: async_sessionmaker[AsyncSession],
     monkeypatch: pytest.MonkeyPatch,
 ):
     monkeypatch.setattr(scheduler, "AsyncSessionLocal", session_factory)
+    await _worker(client, "sinzona_esc_2@staffya.com", at=_north_of(PALERMO, 2))
     a_30_km = await _worker(client, "sinzona_esc_30@staffya.com", at=_north_of(PALERMO, 30))
     employer = await _employer(
         client, "sinzona_esc_bar@staffya.com", city="Palermo", at=PALERMO
@@ -582,13 +581,10 @@ async def test_turno_sin_zona_tambien_llega_en_la_escalada(
     shift_id = await _publish(client, employer, at=None, city=None)
     assert await _avisos(client, a_30_km) == []  # el primer aviso llega a 25 km
 
-    async with session_factory() as session:
-        model = await session.get(ShiftModel, UUID(shift_id))
-        model.published_at = datetime.now(timezone.utc) - ESCALATION_DELAY - timedelta(minutes=1)
-        await session.commit()
+    await lleva_buscando(session_factory, monkeypatch, shift_id)
     await scheduler.run_escalation_check()
 
-    assert await _avisos(client, a_30_km) == ["urgent_shift_nearby"]
+    assert await _avisos(client, a_30_km) == ["new_shift_nearby"]
 
 
 async def test_recomendados_de_un_turno_sin_zona_se_miden_desde_el_local(client: AsyncClient):

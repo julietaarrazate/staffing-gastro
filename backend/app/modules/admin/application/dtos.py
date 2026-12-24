@@ -277,8 +277,8 @@ class LiveShiftRow:
     city: str | None
     company_name: str | None
     urgent: bool
-    escalated: bool
-    escalated_at: datetime | None
+    # A cuántas personas les llegó el aviso: cero, no hay nadie cerca.
+    notified_count: int | None
     published_at: datetime
     minutes_open: int
     applications: int
@@ -295,7 +295,7 @@ class LiveShiftsBoard:
     generated_at: datetime
     total: int
     urgent: int
-    escalated: int
+    nobody_near: int
     shifts: list[LiveShiftRow]
     no_shows: int = 0
     # Cuántos turnos en vivo hay en total (sin filtros) y cuántos entran en
@@ -389,6 +389,37 @@ class SignupsByOrigin:
     @property
     def total(self) -> int:
         return self.workers + self.companies
+
+
+@dataclass
+class SkillReach:
+    """Gente disponible de un puesto en una zona, y cuántos se enteran en el
+    momento (tienen los avisos prendidos en el teléfono)."""
+
+    skill: str
+    people: int = 0
+    with_push: int = 0
+
+
+@dataclass
+class ZoneReach:
+    """Una zona. `zone` es `None` para quien no cargó la suya: a esas personas
+    no les llega ningún aviso de turno cerca. Una persona con dos puestos
+    cuenta en los dos, así que `people` no es la suma de `skills`."""
+
+    zone: str | None
+    people: int = 0
+    with_push: int = 0
+    skills: list[SkillReach] = field(default_factory=list)
+
+
+@dataclass
+class PeopleByZone:
+    """«Gente por zona»: a cuántas personas les puede llegar un turno."""
+
+    people: int
+    with_push: int
+    zones: list[ZoneReach] = field(default_factory=list)
 
 
 @dataclass

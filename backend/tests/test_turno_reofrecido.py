@@ -76,8 +76,8 @@ def test_ausencia_con_horario_por_delante_reofrece_como_urgente():
     assert shift.status == ShiftStatus.BUSCANDO_PERSONAL
     assert shift.is_reoffered and shift.reoffered_at is not None
     assert shift.urgent is True
-    # La escalada no tiene que avisar otra vez: el aviso sale con la reoferta.
-    assert shift.escalated_at is not None
+    # El aviso sale con la reoferta: el reloj no tiene que mandar otra tanda.
+    assert shift.proxima_tanda(_now()) is None
     assert shift.worker_profile_id is None
     assert shift.last_no_show_worker_profile_id == faltante
     # Lo de la persona que se fue se va con ella.
@@ -139,19 +139,29 @@ def test_el_limite_son_dos_horas_y_un_cuarto_de_oferta():
     assert al_inicio is Reapertura.REOFRECIDO
     antes, shift = reabrir(start - timedelta(seconds=1))
     assert antes is Reapertura.ABIERTO
-    assert shift.reoffered_at is None and shift.urgent is False
+    assert shift.reoffered_at is None
 
 
 def test_cancelar_antes_de_empezar_reabre_como_siempre():
-    shift = _turno(empezo_hace=-timedelta(hours=5))
+    shift = _turno(empezo_hace=-timedelta(hours=7))
 
     assert shift.worker_cancel() is Reapertura.ABIERTO
 
     assert shift.status == ShiftStatus.BUSCANDO_PERSONAL
     assert not shift.is_reoffered
     assert shift.urgent is False
-    assert shift.escalated_at is None
     assert shift.confirmed_at is None
+
+
+def test_cancelar_a_menos_de_6_horas_lo_deja_urgente():
+    """Todavía no empezó, así que no se reofrece con el valor por hora; pero
+    hay que cubrirlo ya (ADR-0054)."""
+    shift = _turno(empezo_hace=-timedelta(hours=5))
+
+    assert shift.worker_cancel() is Reapertura.ABIERTO
+
+    assert not shift.is_reoffered
+    assert shift.urgent is True and shift.urgent_at is not None
 
 
 def test_cancelar_con_el_turno_empezado_reofrece():
@@ -192,14 +202,6 @@ def test_la_suspension_antes_de_empezar_no_reofrece():
     shift = _turno(empezo_hace=-timedelta(hours=2))
     assert shift.release_worker() is Reapertura.ABIERTO
     assert shift.status == ShiftStatus.BUSCANDO_PERSONAL and not shift.is_reoffered
-
-
-def test_reofrecer_no_pisa_una_escalada_anterior():
-    shift = _turno(empezo_hace=timedelta(minutes=30))
-    escalado = _now() - timedelta(hours=6)
-    shift.escalated_at = escalado
-    shift.no_show()
-    assert shift.escalated_at == escalado
 
 
 def test_un_reofrecido_que_se_vuelve_a_reabrir_repite_la_regla():
@@ -478,6 +480,7 @@ async def test_ausencia_reofrece_avisa_y_el_reemplazo_cobra_lo_que_resta(client:
     shift_id, comercio, a, _a_id = await _turno_confirmado_y_empezado(client, "camino")
     # Lo que haya avisado la publicación no cuenta para este test.
     antes_b = len(await _avisos(client, b, "urgent_shift_nearby"))
+    antes_a = len(await _avisos(client, a, "urgent_shift_nearby"))
 
     marked = await client.post(f"/api/v1/shifts/{shift_id}/no-show", headers=comercio)
     assert marked.status_code == 200, marked.text
@@ -505,7 +508,7 @@ async def test_ausencia_reofrece_avisa_y_el_reemplazo_cobra_lo_que_resta(client:
     assert "el turno empezó y va hasta las" in aviso["message"]
     assert "Paga $10.000 por hora, desde que llegás." in aviso["message"]
     assert aviso["link"] == f"/turno/{shift_id}"
-    assert await _avisos(client, a, "urgent_shift_nearby") == []
+    assert len(await _avisos(client, a, "urgent_shift_nearby")) == antes_a
 
     # Vuelve al Inicio y a la página pública, con el valor por hora.
     feed = await client.get("/api/v1/shifts/feed", headers=b)
@@ -720,7 +723,7 @@ async def test_cancelar_antes_de_empezar_avisa_como_siempre(client: AsyncClient)
     comercio = await _comercio(client, "reof_emp_antes@staffya.com")
     a, a_id = await _trabajador(client, "reof_a_antes@staffya.com")
     created = await client.post(
-        "/api/v1/shifts", headers=comercio, json=_payload(_now() + timedelta(hours=5))
+        "/api/v1/shifts", headers=comercio, json=_payload(_now() + timedelta(hours=7))
     )
     shift_id = created.json()["id"]
     await client.post(f"/api/v1/shifts/{shift_id}/publish", headers=comercio)
@@ -841,7 +844,7 @@ async def test_el_recordatorio_y_la_ausencia_del_reemplazo_se_cuentan_desde_que_
 
 
 @asyncio
-async def test_la_escalada_no_vuelve_a_avisar_un_turno_reofrecido(
+async def test_el_reloj_no_vuelve_a_avisar_un_turno_reofrecido(
     client: AsyncClient, session_factory, monkeypatch
 ):
     monkeypatch.setattr(scheduler, "AsyncSessionLocal", session_factory)

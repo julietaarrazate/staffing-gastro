@@ -93,6 +93,8 @@ _RULES: dict[NotificationType, PushPolicy] = {
     # «Nadie aceptó tu invitación»: pide invitar a otras personas.
     _N.SHIFT_INVITATIONS_UNANSWERED: _ACCION_SOBRE_TURNO,
     _N.CHAT_MESSAGE: _ACCION_SOBRE_TURNO,
+    # A la administración: hay alguien esperando del otro lado.
+    _N.ADMIN_ALERT: _ACCION_SOBRE_TURNO,
     # Reconfirmación (ADR-0031): piden contestar o actuar sobre un turno propio.
     _N.RECONFIRM_REQUEST: _ACCION_SOBRE_TURNO,
     _N.WORKER_NOT_RECONFIRMED: _ACCION_SOBRE_TURNO,

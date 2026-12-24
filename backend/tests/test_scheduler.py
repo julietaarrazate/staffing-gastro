@@ -1,5 +1,7 @@
 """Tests del scheduler del ciclo de vida del turno: recordatorio de
-check-in + no-show automático (ADR-0008), y escalada automática de urgencia.
+check-in + no-show automático (ADR-0008), y los turnos que siguen sin nadie
+(ADR-0054; qué dice cada aviso y a quién le llega, en
+`test_avisos_de_cercania.py`).
 
 Ambos chequeos usan `AsyncSessionLocal` (no la inyección de FastAPI, corren
 fuera del ciclo request/response) — se monkeypatchea al mismo
@@ -7,7 +9,6 @@ fuera del ciclo request/response) — se monkeypatchea al mismo
 `test_seed_demo_data.py` con el script de siembra."""
 
 from datetime import datetime, timedelta, timezone
-from uuid import UUID
 
 import pytest
 from httpx import AsyncClient
@@ -17,10 +18,9 @@ from app.modules.shift.application import scheduler
 from app.modules.shift.domain.punctuality import RECORDATORIOS_DE_LLEGADA
 from app.modules.shift.application.services import (
     DEPARTURE_REMINDER_LEAD,
-    ESCALATION_DELAY,
     NO_SHOW_GRACE_PERIOD,
 )
-from app.modules.shift.infrastructure.models import ShiftModel
+from tests._tandas import YA_TOCA_LA_SEGUNDA, a_las, lleva_buscando
 from tests.conftest import auth_headers
 from tests.test_attendance import _shift_payload
 
@@ -207,35 +207,34 @@ async def test_scheduler_is_noop_outside_production(monkeypatch):
 async def _open_shift_published_ago(
     client: AsyncClient,
     session_factory: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
     emp_email: str,
     *,
     ago: timedelta,
 ) -> tuple[str, dict]:
-    """Publica un turno abierto (sin asignar) cuyo `published_at` ya pasó
-    hace `ago` (backdateado directo en la DB: no hay otra forma de
-    controlar el tiempo transcurrido para el test)."""
+    """Publica un turno abierto (sin asignar) para dentro de dos días, que
+    lleva `ago` sin nadie."""
     employer_headers = await auth_headers(client, "employer", emp_email)
     await client.post(
         "/api/v1/companies/me/profile",
         headers=employer_headers,
         json={"name": "Bar Palermo", "city": "Palermo"},
     )
+    start_at = datetime.now(timezone.utc) + timedelta(days=3)
     created = await client.post(
-        "/api/v1/shifts", headers=employer_headers, json=_shift_payload()
+        "/api/v1/shifts",
+        headers=employer_headers,
+        json=_shift_payload(
+            start_at=start_at.isoformat(), end_at=(start_at + timedelta(hours=7)).isoformat()
+        ),
     )
     shift_id = created.json()["id"]
     await client.post(f"/api/v1/shifts/{shift_id}/publish", headers=employer_headers)
-
-    async with session_factory() as session:
-        model = await session.get(ShiftModel, UUID(shift_id))
-        assert model is not None
-        model.published_at = datetime.now(timezone.utc) - ago
-        await session.commit()
-
+    await lleva_buscando(session_factory, monkeypatch, shift_id, hace=ago)
     return shift_id, employer_headers
 
 
-async def test_escalates_urgency_after_delay_without_coverage(
+async def test_vuelve_a_avisar_a_los_8_minutos_sin_marcarlo_urgente(
     client, session_factory, monkeypatch
 ):
     monkeypatch.setattr(scheduler, "AsyncSessionLocal", session_factory)
@@ -246,22 +245,25 @@ async def test_escalates_urgency_after_delay_without_coverage(
         json={"city": "Palermo", "skills": ["mozo"], "is_available": True},
     )
     shift_id, employer_headers = await _open_shift_published_ago(
-        client, session_factory, "sched_esc_emp1@staffya.com", ago=ESCALATION_DELAY + timedelta(minutes=1)
+        client,
+        session_factory,
+        monkeypatch,
+        "sched_esc_emp1@staffya.com",
+        ago=YA_TOCA_LA_SEGUNDA,
     )
 
     await scheduler.run_escalation_check()
 
     shift = await client.get(f"/api/v1/shifts/{shift_id}", headers=employer_headers)
-    assert shift.json()["urgent"] is True
+    assert shift.json()["urgent"] is False
 
-    notifications = await client.get("/api/v1/notifications", headers=worker_headers)
-    assert any(n["type"] == "urgent_shift_nearby" for n in notifications.json())
-    # El aviso de la escalada también lleva al turno, no al Inicio.
-    avisos = [n for n in notifications.json() if n["type"] == "urgent_shift_nearby"]
-    assert avisos[0]["link"] == f"/turno/{shift_id}"
+    notifications = (await client.get("/api/v1/notifications", headers=worker_headers)).json()
+    # El del publicar y éste, los dos con el turno para abrir.
+    assert [n["type"] for n in notifications] == ["new_shift_nearby"] * 2
+    assert {n["link"] for n in notifications} == {f"/turno/{shift_id}"}
 
 
-async def test_does_not_escalate_twice(client, session_factory, monkeypatch):
+async def test_no_avisa_dos_veces_la_misma_tanda(client, session_factory, monkeypatch):
     monkeypatch.setattr(scheduler, "AsyncSessionLocal", session_factory)
     worker_headers = await auth_headers(client, "worker", "sched_esc_w2@staffya.com")
     await client.post(
@@ -270,38 +272,58 @@ async def test_does_not_escalate_twice(client, session_factory, monkeypatch):
         json={"city": "Palermo", "skills": ["mozo"], "is_available": True},
     )
     await _open_shift_published_ago(
-        client, session_factory, "sched_esc_emp2@staffya.com", ago=ESCALATION_DELAY + timedelta(minutes=1)
+        client,
+        session_factory,
+        monkeypatch,
+        "sched_esc_emp2@staffya.com",
+        ago=YA_TOCA_LA_SEGUNDA,
     )
 
     await scheduler.run_escalation_check()
     await scheduler.run_escalation_check()
 
     notifications = await client.get("/api/v1/notifications", headers=worker_headers)
-    escalations = [n for n in notifications.json() if n["type"] == "urgent_shift_nearby"]
-    assert len(escalations) == 1
+    assert len(notifications.json()) == 2  # la del publicar y una más
 
 
-async def test_does_not_touch_shift_within_escalation_delay(client, session_factory, monkeypatch):
+async def test_antes_de_los_8_minutos_no_avisa(client, session_factory, monkeypatch):
     monkeypatch.setattr(scheduler, "AsyncSessionLocal", session_factory)
-    shift_id, employer_headers = await _open_shift_published_ago(
-        client, session_factory, "sched_esc_emp3@staffya.com", ago=timedelta(minutes=1)
+    worker_headers = await auth_headers(client, "worker", "sched_esc_w3@staffya.com")
+    await client.post(
+        "/api/v1/workers/me/profile",
+        headers=worker_headers,
+        json={"city": "Palermo", "skills": ["mozo"], "is_available": True},
+    )
+    await _open_shift_published_ago(
+        client,
+        session_factory,
+        monkeypatch,
+        "sched_esc_emp3@staffya.com",
+        ago=timedelta(minutes=1),
     )
 
     await scheduler.run_escalation_check()
 
-    shift = await client.get(f"/api/v1/shifts/{shift_id}", headers=employer_headers)
-    assert shift.json()["urgent"] is False
+    notifications = await client.get("/api/v1/notifications", headers=worker_headers)
+    assert len(notifications.json()) == 1
 
 
-async def test_does_not_escalate_already_assigned_shift(client, session_factory, monkeypatch):
+async def test_un_turno_ya_asignado_no_vuelve_a_avisar(client, session_factory, monkeypatch):
     monkeypatch.setattr(scheduler, "AsyncSessionLocal", session_factory)
+    mira_headers = await auth_headers(client, "worker", "sched_esc_w4b@staffya.com")
+    await client.post(
+        "/api/v1/workers/me/profile",
+        headers=mira_headers,
+        json={"city": "Palermo", "skills": ["mozo"], "is_available": True},
+    )
     shift_id, employer_headers = await _open_shift_published_ago(
-        client, session_factory, "sched_esc_emp4@staffya.com", ago=ESCALATION_DELAY + timedelta(minutes=1)
+        client,
+        session_factory,
+        monkeypatch,
+        "sched_esc_emp4@staffya.com",
+        ago=YA_TOCA_LA_SEGUNDA,
     )
-    worker_headers, worker_profile_id = (
-        await auth_headers(client, "worker", "sched_esc_w4@staffya.com"),
-        None,
-    )
+    worker_headers = await auth_headers(client, "worker", "sched_esc_w4@staffya.com")
     profile = await client.post(
         "/api/v1/workers/me/profile", headers=worker_headers, json={"skills": ["mozo"]}
     )
@@ -315,9 +337,9 @@ async def test_does_not_escalate_already_assigned_shift(client, session_factory,
     await scheduler.run_escalation_check()
 
     shift = await client.get(f"/api/v1/shifts/{shift_id}", headers=employer_headers)
-    body = shift.json()
-    assert body["status"] == "asignado"
-    assert body["urgent"] is False
+    assert shift.json()["status"] == "asignado"
+    notifications = await client.get("/api/v1/notifications", headers=mira_headers)
+    assert len(notifications.json()) == 1
 
 
 # --- Despertar por deadline en vez de sondear (incidente Neon 2026-08-26) ---
@@ -389,18 +411,26 @@ async def test_attendance_check_returns_no_show_deadline_after_reminder_sent(
 async def test_escalation_check_returns_deadline_for_recent_publish(
     client, session_factory, monkeypatch
 ):
-    """Un turno abierto publicado hace poco (antes del umbral de escalada) no
-    se escala pero devuelve su deadline de escalada (publish + delay)."""
+    """Un turno abierto publicado hace un minuto devuelve cuándo le toca la
+    segunda tanda: 7 minutos después."""
     monkeypatch.setattr(scheduler, "AsyncSessionLocal", session_factory)
-    shift_id, employer_headers = await _open_shift_published_ago(
-        client, session_factory, "sched_esc_emp5@staffya.com", ago=timedelta(minutes=1)
+    worker_headers = await auth_headers(client, "worker", "sched_esc_w5@staffya.com")
+    await client.post(
+        "/api/v1/workers/me/profile",
+        headers=worker_headers,
+        json={"city": "Palermo", "skills": ["mozo"], "is_available": True},
+    )
+    await _open_shift_published_ago(
+        client,
+        session_factory,
+        monkeypatch,
+        "sched_esc_emp5@staffya.com",
+        ago=timedelta(minutes=1),
     )
 
     next_deadline = await scheduler.run_escalation_check()
 
-    shift = await client.get(f"/api/v1/shifts/{shift_id}", headers=employer_headers)
-    assert shift.json()["urgent"] is False
-    assert next_deadline is not None
+    assert next_deadline == a_las(15).replace(tzinfo=None) + timedelta(minutes=7)
 
 
 async def test_seconds_until_clamps_between_min_and_max():

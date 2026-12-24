@@ -293,11 +293,14 @@ class Shift:
     # Seguir buscando a alguien (ADR-0054). Si un turno abierto (PUBLICADO/
     # BUSCANDO_PERSONAL) no se cubre, se vuelve a avisar a más gente y más
     # lejos: `escalated_at` es cuándo salió la última de esas tandas, y de ahí
-    # sale cuándo toca la próxima (`proxima_tanda`).
+    # sale cuándo toca la próxima (`proxima_tanda`). Marca de sistema, sin
+    # versión: la escribe `ShiftRepository.mark_wide_notice`.
     escalated_at: datetime | None = None
-    # Cuándo volvió a quedar sin nadie: quien lo tenía lo dejó. Se pisa en cada
-    # reapertura. `None` si nunca se reabrió.
-    reopened_at: datetime | None = None
+    # Desde cuándo busca a alguien, así como está. Se renueva cuando quien lo
+    # tenía lo deja y cuando el comercio lo cambia tanto que ya le sirve a otra
+    # gente. `None` en los publicados antes de la migración 0082: vale
+    # `published_at`.
+    searching_since: datetime | None = None
     # Cuándo Oído lo marcó urgente porque faltaban menos de 6 horas y seguía sin
     # cubrirse. Con `urgent` en `True` y esto en `None`, la marca es del
     # comercio. Con `urgent` en `False` y esto puesto, el comercio se la sacó:
@@ -495,11 +498,11 @@ class Shift:
 
     # --- Seguir buscando a alguien (ADR-0054) ---
 
-    def proxima_tanda(self, now: datetime) -> datetime | None:
+    def proxima_tanda(self, now: datetime, *, sin_esperar: bool = False) -> datetime | None:
         """Cuándo hay que volver a avisar a la gente que está cerca, si sigue
         sin nadie. `None` si ya salieron todas las tandas o si el turno no está
         buscando. Las reglas, en `tandas_de_avisos.py`."""
-        libre_desde = self.reopened_at or self.published_at
+        libre_desde = self.searching_since or self.published_at
         if self.status not in OPEN_STATUSES or libre_desde is None:
             return None
         return proxima_tanda(
@@ -507,6 +510,7 @@ class Shift:
             start_at=self.start_at,
             ultima_tanda=self.escalated_at,
             ahora=now,
+            sin_esperar=sin_esperar,
         )
 
     @property
@@ -561,6 +565,7 @@ class Shift:
         (`published_at`, ver arriba)."""
         self._transition(ShiftStatus.BORRADOR, ShiftStatus.PUBLICADO, "publicar")
         self.published_at = datetime.now(timezone.utc)
+        self.searching_since = self.published_at
         self.marcar_urgente(self.published_at)
 
     def start_searching(self) -> None:
@@ -662,12 +667,12 @@ class Shift:
         `no_show`, `unassign`, `expire_assignment`): libera el puesto y decide cómo sigue según la hora (U080).
 
         - Todavía no empezó: vuelve a BUSCANDO_PERSONAL. Desde acá se cuenta la
-          próxima tanda de avisos (`reopened_at`, ADR-0054) y, si falta poco,
-          pasa a urgente.
+          próxima tanda de avisos (`searching_since`, ADR-0054) y, si falta
+          poco, pasa a urgente.
         - Ya empezó y le queda al menos `REOFFER_MIN_REMAINING` de horario:
           vuelve a BUSCANDO_PERSONAL **reofrecido como urgente**. Se ofrece
-          hasta `offered_until` (`is_open_for_applications`). `escalated_at` se
-          marca porque el aviso sale con la reapertura.
+          hasta `offered_until` (`is_open_for_applications`), y el aviso sale
+          con la reapertura: ya empezado, el reloj no manda más tandas.
         - Ya empezó y le queda menos: NO_CUBIERTO en la misma operación
           (decisión 19), guardando quién lo tenía igual que
           `mark_not_covered`.
@@ -692,12 +697,11 @@ class Shift:
         self.no_reconfirm_alert_sent_at = None
         self._clear_en_route()
         if outcome is not Reapertura.SIN_CUBRIR:
-            self.reopened_at = now
+            self.searching_since = now
             self.marcar_urgente(now)
         if outcome is Reapertura.REOFRECIDO:
             self.reoffered_at = now
             self.urgent = True
-            self.escalated_at = now
         elif outcome is Reapertura.SIN_CUBRIR:
             if leaving is not None:
                 self.last_no_show_worker_profile_id = leaving

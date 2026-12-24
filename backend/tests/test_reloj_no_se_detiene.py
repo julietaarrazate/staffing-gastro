@@ -181,22 +181,19 @@ async def test_una_ronda_de_invitaciones_que_falla_no_frena_a_las_otras(
 async def test_el_chequeo_que_anda_no_borra_la_cuenta_del_que_falla(
     client: AsyncClient, session_factory, monkeypatch
 ):
-    """La escalada y la ronda de invitaciones miran el mismo turno en cada
-    pasada. Con una cuenta por turno, la ronda (que anda) la ponía en cero y la
-    escalada (que falla) despertaba la base cada 5 minutos para siempre."""
+    """Los avisos a quienes están cerca y la ronda de invitaciones miran el mismo
+    turno en cada pasada. Con una cuenta por turno, la ronda (que anda) la ponía
+    en cero y los avisos (que fallan) despertaban la base cada 5 minutos para
+    siempre."""
     comercio = await _comercio(client, "reloj5_a@staffya.com")
     _headers, perfil = await _persona(client, "reloj5_w@staffya.com")
     shift_id = await _turno(client, comercio)
     assert (await _invitar(client, comercio, shift_id, perfil)).status_code == 201
-    async with session_factory() as session:
-        turno = await session.get(ShiftModel, UUID(shift_id))
-        turno.published_at = datetime.now(UTC) - scheduler.ESCALATION_DELAY
-        await session.commit()
 
-    async def rompe(self, shift_id, **_):
-        raise RuntimeError("no se pudo escalar")
+    async def rompe(self, turnos):
+        raise RuntimeError("no se pudo avisar")
 
-    monkeypatch.setattr(ShiftService, "escalate_urgency", rompe)
+    monkeypatch.setattr(ShiftService, "seguir_buscando", rompe)
     minutos = []
     for _ in range(4):
         proxima, had_error = await scheduler._una_pasada((), ())

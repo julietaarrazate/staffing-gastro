@@ -8,8 +8,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings as app_settings
 from app.core.database import get_session
 from app.modules.notification.application.services import NotificationService, PushService
+from app.modules.notification.domain.admin_alerts import AdminAlerts
 from app.modules.notification.domain.email_sender import EmailSender
 from app.modules.notification.domain.repositories import NotificationRepository
+from app.modules.notification.infrastructure.admin_alerts import SqlAlchemyAdminAlerts
 from app.modules.notification.infrastructure.null_email_sender import NullEmailSender
 from app.modules.notification.infrastructure.repositories import (
     SqlAlchemyNotificationRepository,
@@ -49,3 +51,10 @@ def get_email_sender() -> EmailSender:
     if app_settings.resend_api_key:
         return ResendEmailSender(app_settings)
     return NullEmailSender()
+
+
+def get_admin_alerts(
+    session: Annotated[AsyncSession, Depends(get_session)],
+    email_sender: Annotated[EmailSender, Depends(get_email_sender)],
+) -> AdminAlerts:
+    return SqlAlchemyAdminAlerts(session, email_sender)

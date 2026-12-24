@@ -33,6 +33,7 @@ from app.modules.identity.infrastructure.repositories import (
     SqlAlchemyRefreshSessionRepository,
     SqlAlchemyUserRepository,
 )
+from app.modules.matching.infrastructure.repositories import SqlAlchemyCandidateRepository
 from app.modules.notification.application.services import PushService
 from app.modules.notification.infrastructure.quota_watch import lecturas_para_panel
 from app.modules.notification.infrastructure.repositories import (
@@ -100,6 +101,7 @@ def get_admin_service(
         verified_name_setter=nombre_verificado_con(session),
         claims=SqlAlchemyClaimRepository(session),
         reputation_refresher=reputacion_con(session),
+        candidates=SqlAlchemyCandidateRepository(session),
     )
 
 

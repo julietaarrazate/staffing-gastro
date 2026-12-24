@@ -1,7 +1,7 @@
 """Puerto del repositorio de turnos."""
 
 from abc import ABC, abstractmethod
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -111,12 +111,13 @@ class TurnosTerminados:
 @dataclass
 class ShiftLiveCounts:
     """Totales de "Turnos en vivo" sobre TODOS los turnos sin cubrir (no sobre
-    la página que se muestra): total, urgentes, escalados, y las ausencias
-    del día argentino."""
+    la página que se muestra): total, urgentes, los que no tienen a nadie cerca
+    a quien avisarle (`Shift.notified_count` en cero), y las ausencias del día
+    argentino."""
 
     total: int
     urgent: int
-    escalated: int
+    nobody_near: int
     no_shows: int
 
 
@@ -423,23 +424,36 @@ class ShiftRepository(ABC):
         el promedio y el % cubierto en <10 min sobre esta muestra."""
 
     @abstractmethod
-    async def list_still_searching(self) -> list[Shift]:
-        """Turnos publicados que todavía no empezaron y no tienen a nadie
-        (`OPEN_STATUSES`), sin paginar.
+    async def list_still_searching(self, now: datetime) -> list[Shift]:
+        """Turnos publicados que en `now` todavía no empezaron y no tienen a
+        nadie (`OPEN_STATUSES`), sin paginar.
 
         Uso interno (no expuesto por API): el scheduler los recorre para ver si
-        les toca otra tanda de avisos o pasar a urgentes (ADR-0054), con las
-        reglas del dominio (`Shift.proxima_tanda`, `Shift.pasa_a_urgente`). Sin
-        los de comercios suspendidos (ADR-0024): están ocultos, y avisar sería
-        ofrecer algo que nadie puede ver."""
+        les toca otra tanda de avisos o pasar a urgentes (ADR-0054). Sin los de
+        comercios suspendidos (ADR-0024): están ocultos, y avisar sería ofrecer
+        algo que nadie puede ver."""
 
     @abstractmethod
-    async def record_notified(
-        self, shift_ids: Sequence[UUID], notified: int, *, wide_at: datetime | None = None
-    ) -> None:
-        """Anota a cuántas personas les llegó el aviso de estos turnos. Queda el
-        número de la tanda que más alcanzó. Con `wide_at`, además, que en ese
-        momento salió una tanda amplia (`Shift.escalated_at`).
+    async def mark_wide_notice(
+        self, shift_id: UUID, at: datetime, *, previous: datetime | None
+    ) -> bool:
+        """Anota que sale una tanda amplia de avisos (`Shift.escalated_at`), y
+        devuelve si la tomó quien llama: sólo si el turno sigue sin nadie y la
+        última tanda sigue siendo `previous`. Se llama ANTES de avisar, así dos
+        pasadas a la vez no mandan lo mismo dos veces.
+
+        Marca de sistema, sin versión (ADR-0016): no genera conflictos."""
+
+    @abstractmethod
+    async def forget_notices(self, shift_id: UUID) -> None:
+        """Olvida los avisos que salieron (`mark_wide_notice` y
+        `record_notified`): el turno cambió y fueron para otra gente. Marca de
+        sistema, sin versión."""
+
+    @abstractmethod
+    async def record_notified(self, reach: Mapping[UUID, int]) -> None:
+        """Anota a cuántas personas les llegó el aviso de cada turno
+        (`Shift.notified_count`). Queda el número de la tanda que más alcanzó.
 
         Marca de sistema, sin versión (ADR-0016): no genera conflictos."""
 
@@ -494,7 +508,7 @@ class ShiftRepository(ABC):
         ASIGNADO sin confirmar), para "Turnos en vivo" del panel de admin.
 
         Ordenados por lo que más apura: urgentes primero, dentro de ellos
-        los escalados por el sistema, y después el publicado más reciente
+        los que no tienen a nadie cerca, y después el publicado más reciente
         (si hay más que `limit`, lo que queda afuera es lo más viejo, y la
         pantalla lo avisa con `count_live`). Una sola consulta, acotada."""
 

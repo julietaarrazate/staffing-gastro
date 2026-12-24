@@ -14,8 +14,10 @@ from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
+from app.core.dt import naive
 from app.core.tz import now_art
 
+from app.modules.notification.domain.admin_alerts import AdminAlert, AdminAlertKind, AdminAlerts
 from app.modules.verification.application.dtos import (
     ClaimSummary,
     EvidenceLink,
@@ -82,11 +84,14 @@ class VerificationService:
         claims: ClaimRepository,
         link_signer: EvidenceLinkSigner | None = None,
         delete_files_later: Callable[[list[UUID]], None] | None = None,
+        admin_alerts: AdminAlerts | None = None,
     ) -> None:
         """`delete_files_later` recibe los ids de la cola de borrado que dejó
         una decisión o un reenvío, y los borra después de responder
         (`EvidenceFileCleaner.run`, con su propia sesión). Sin él quedan en
-        la cola y los borra el scheduler."""
+        la cola y los borra el scheduler. `admin_alerts`: le avisa a la
+        administración de una identidad que frena un turno."""
+        self._admin_alerts = admin_alerts
         self._claims = claims
         self._link_signer = link_signer
         self._delete_files_later = delete_files_later
@@ -177,8 +182,41 @@ class VerificationService:
                 ),
             )
 
-        return await self._submit(
+        claim = await self._submit(
             user_id, ClaimType.DOCUMENTO_VERIFICADO, evidences
+        )
+        await self.avisar_si_frena_un_turno(user_id)
+        return claim
+
+    async def avisar_si_frena_un_turno(self, user_id: UUID) -> None:
+        """Le avisa a la administración que esta identidad no puede esperar: la
+        persona ya se postuló y el comercio no la puede elegir sin el sello. Se
+        mira en los dos órdenes, al mandar el documento y al postularse, y sale
+        una sola vez por envío. Nunca rompe lo que la persona estaba haciendo."""
+        if self._admin_alerts is None:
+            return
+        try:
+            claim = await self._claims.identity_holding_up_a_shift(user_id)
+        except Exception:
+            logger.exception("identidad.aviso_de_postulacion.fallo")
+            return
+        if claim is None or claim.submitted_at is None:
+            return
+        await self._admin_alerts.send(
+            AdminAlert(
+                kind=AdminAlertKind.IDENTIDAD,
+                title="Una identidad frena un turno",
+                message=(
+                    "La persona ya se postuló y el comercio no puede elegirla "
+                    "hasta que revises su documento."
+                ),
+                link="/admin/verificacion",
+                about_user_id=user_id,
+                once=(
+                    f"identidad:{claim.id.hex}:{naive(claim.submitted_at):%Y%m%d%H%M%S}",
+                    claim.submitted_at.date(),
+                ),
+            )
         )
 
     async def submit_business_document(

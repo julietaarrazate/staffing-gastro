@@ -89,9 +89,8 @@ class NotificationType(str, Enum):
     # persona no contestó nunca.
     RECONFIRM_REQUEST = "reconfirm_request"
     WORKER_NOT_RECONFIRMED = "worker_not_reconfirmed"
-    # Escalada automática de urgencia: el turno no se cubrió rápido, se
-    # amplía el círculo de candidatos avisados (ver
-    # `ShiftService.escalate_urgency`).
+    # Lo mismo, de un turno urgente: lo marcó así el comercio o empieza en
+    # menos de 6 horas (ADR-0054).
     URGENT_SHIFT_NEARBY = "urgent_shift_nearby"
     # C.1 (auditoría de producto 2026-08-10): un admin respondió un ticket de
     # soporte del usuario.
@@ -111,6 +110,10 @@ class NotificationType(str, Enum):
     # una sola vez por persona, con el deploy (`scripts/novedades.py`); el
     # `link` de cada aviso lleva a donde se usa lo nuevo.
     NEW_POSITIONS = "new_positions"
+    # A quien administra (ADR-0054): alguien no cobró, escribió a soporte, su
+    # identidad frena un turno, o se publicó donde no hay gente. Cada aviso
+    # trae el `link` a la pantalla que lo resuelve (`domain/admin_alerts.py`).
+    ADMIN_ALERT = "admin_alert"
     # Un aviso guardado por una versión más nueva que ésta: pasa después de
     # volver atrás (Rollback de Render). Se muestra igual, con su texto y su
     # `link`; nadie crea avisos de este tipo.
@@ -187,6 +190,7 @@ _DEEP_LINKS: dict[NotificationType, str] = {
     # Respaldo: cada aviso trae su `link` (perfil o publicar turno, según el
     # rol). Sin link, el perfil.
     NotificationType.NEW_POSITIONS: "/profile",
+    NotificationType.ADMIN_ALERT: "/admin",
     NotificationType.OTHER: "/profile",
 }
 

@@ -2,6 +2,8 @@
 
 from uuid import UUID
 
+from app.core.tz import now_art
+from app.modules.notification.domain.admin_alerts import AdminAlert, AdminAlertKind, AdminAlerts
 from app.modules.notification.domain.entities import Notification
 from app.modules.notification.domain.repositories import NotificationRepository
 from app.modules.notification.domain.value_objects import NotificationType
@@ -46,7 +48,11 @@ class SupportService:
         messages: SupportMessageRepository,
         notifications: NotificationRepository,
         references: ReferenceLookup,
+        # Le avisa a la administración cuando alguien escribe. Sin él, la
+        # consulta queda en la lista del panel y nadie recibe nada.
+        admin_alerts: AdminAlerts | None = None,
     ) -> None:
+        self._admin_alerts = admin_alerts
         self._tickets = tickets
         self._messages = messages
         self._notifications = notifications
@@ -77,6 +83,7 @@ class SupportService:
         message = await self._messages.add(
             SupportMessage(ticket_id=ticket.id, sender_user_id=user_id, body=body.strip())
         )
+        await self._avisar_a_la_administracion(ticket, "Nueva consulta de soporte")
         return ticket, message
 
     async def resolve_references(
@@ -112,6 +119,10 @@ class SupportService:
         )
         if is_admin:
             await self._notify_reply(ticket, reopened=reopened)
+        else:
+            await self._avisar_a_la_administracion(
+                ticket, "Escribieron en una consulta de soporte"
+            )
         return message
 
     async def get_ticket(
@@ -171,6 +182,23 @@ class SupportService:
         if ticket is None or (not is_admin and ticket.user_id != requester_id):
             raise TicketNotFoundError(str(ticket_id))
         return ticket
+
+    async def _avisar_a_la_administracion(self, ticket: SupportTicket, title: str) -> None:
+        """Uno por consulta y por hora: quien escribe varios mensajes seguidos
+        no manda un aviso por cada uno."""
+        if self._admin_alerts is None:
+            return
+        ahora = now_art()
+        await self._admin_alerts.send(
+            AdminAlert(
+                kind=AdminAlertKind.SOPORTE,
+                title=title,
+                message=f"Tema: {ticket.category.label}. Abrila para contestar.",
+                link=f"/support/{ticket.id}",
+                about_user_id=ticket.user_id,
+                once=(f"soporte:{ticket.id.hex}:{ahora:%H}", ahora.date()),
+            )
+        )
 
     async def _notify_reply(self, ticket: SupportTicket, *, reopened: bool = False) -> None:
         message = f'Hay una respuesta nueva en tu consulta "{ticket.subject}".'

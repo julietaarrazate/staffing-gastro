@@ -181,7 +181,9 @@ class ShiftModel(Base):
     )
     # Seguir buscando a alguien (ADR-0054, migración 0082).
     escalated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    reopened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    searching_since: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     urgent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     notified_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Venció con la cuenta del comercio suspendida: fuera de las métricas de
