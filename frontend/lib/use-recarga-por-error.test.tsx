@@ -15,7 +15,8 @@ import { useRecargaPorError } from "./use-recarga-por-error";
 
 const reload = vi.fn();
 const original = window.location;
-const ERROR_DE_DIBUJO = new TypeError("(0 , m.f) is not a function");
+const ERROR_DE_DIBUJO = new TypeError("e.map is not a function");
+const ERROR_DE_MEZCLA = new TypeError("(0 , l.D) is not a function");
 const ERROR_DE_CARGA = Object.assign(new Error("Loading chunk 7 failed."), { name: "ChunkLoadError" });
 
 /** Deja correr la promesa del hook (versión → reporte → recarga). */
@@ -61,6 +62,13 @@ describe("useRecargaPorError", () => {
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
     expect(sentry.captureException).toHaveBeenCalledWith(ERROR_DE_CARGA);
     expect(sentry.flush).toHaveBeenCalled();
+  });
+
+  it("código mezclado en la versión actual (una copia vieja guardada): lo manda a Sentry y recarga", async () => {
+    version.remota = "v1";
+    await correr(ERROR_DE_MEZCLA);
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(sentry.captureException).toHaveBeenCalledWith(ERROR_DE_MEZCLA);
   });
 
   it("versión vieja pero ya recargó hace un momento (sigue vieja): no insiste y lo reporta", async () => {
