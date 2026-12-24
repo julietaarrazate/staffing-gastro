@@ -100,12 +100,12 @@ test("con la app en uso no corta la pantalla: recarga al cambiar de pantalla", a
 
 /**
  * Pedido de Julieta, 2026-12-24: la recarga no puede llevarse lo que alguien
- * está escribiendo. Al volver después de un rato largo con una versión nueva
- * se recarga en el acto, salvo que haya algo escrito: ahí espera al próximo
+ * está escribiendo o eligiendo. Al volver después de un rato largo con una versión nueva
+ * se recarga en el acto, salvo que haya algo escrito o elegido: ahí espera al próximo
  * cambio de pantalla.
  */
-for (const escribe of [true, false]) {
-  test(`al volver tras un rato largo ${escribe ? "no recarga si hay algo escrito" : "recarga si no hay nada escrito"}`, async ({ page }) => {
+for (const hizo of ["escribió", "tocó un botón", "arrastró un pin", "nada"] as const) {
+  test(`al volver tras un rato largo ${hizo === "nada" ? "recarga si no hizo nada" : `no recarga si ${hizo}`}`, async ({ page }) => {
     await page.clock.install();
     await setTheme(page, "light");
     await skipSplash(page);
@@ -125,7 +125,19 @@ for (const escribe of [true, false]) {
     await page.goto("/login");
     await expect.poll(() => pedidos).toBe(1);
     const email = page.getByLabel(/email/i).first();
-    if (escribe) await email.fill("ana@oido.test");
+    const boton = page.getByRole("button", { name: "Mostrar contraseña" });
+    if (hizo === "escribió") await email.fill("ana@oido.test");
+    if (hizo === "tocó un botón") await boton.click();
+    if (hizo === "arrastró un pin") {
+      // /login no tiene mapa: un marcador como el de MapLibre, sin `click`,
+      // que es lo que pasa al arrastrarlo con el dedo.
+      await page.evaluate(() => {
+        const pin = document.createElement("div");
+        pin.className = "maplibregl-marker";
+        document.body.append(pin);
+        pin.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      });
+    }
 
     const visibilidad = (estado: "hidden" | "visible") =>
       page.evaluate((v) => {
@@ -138,13 +150,14 @@ for (const escribe of [true, false]) {
     await visibilidad("visible");
     await expect.poll(() => pedidos).toBeGreaterThanOrEqual(2);
 
-    if (!escribe) {
+    if (hizo === "nada") {
       await expect.poll(() => cargas, { timeout: 15_000 }).toBe(2);
       return;
     }
     await page.waitForTimeout(1500);
     expect(cargas).toBe(1);
-    await expect(email).toHaveValue("ana@oido.test");
+    if (hizo === "escribió") await expect(email).toHaveValue("ana@oido.test");
+    if (hizo === "tocó un botón") await expect(page.getByRole("button", { name: "Ocultar contraseña" })).toBeVisible();
     // Al cambiar de pantalla, ahí sí.
     await page.getByRole("link", { name: /recuper|olvid/i }).first().click();
     await expect.poll(() => cargas, { timeout: 15_000 }).toBe(2);

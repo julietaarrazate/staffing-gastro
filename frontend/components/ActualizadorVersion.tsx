@@ -16,13 +16,16 @@ const CADA_MS = 10 * 60 * 1000;
  * y ahí no se recarga (se perdería el formulario o la subida). */
 const AUSENCIA_LARGA_MS = 15 * 60 * 1000;
 
+const TOCABLES =
+  'button, canvas, .maplibregl-marker, [role="button"], [role="radio"], [role="checkbox"], [role="switch"], [role="option"]';
+
 /** Sin UI. Compara la versión del bundle con la servida (`/version.json`) al
  * montar, al volver a primer plano y cada ~10 min. Si hay una nueva:
  * - al montar (carga fresca, no hay nada que perder), recarga ya;
  * - si la app estuvo fuera de primer plano un buen rato, recarga al volver;
  * - si no, espera al próximo cambio de pantalla y recarga ahí, así nunca
  *   corta lo que la persona está haciendo.
- * Si la persona escribió algo en esta pantalla no se recarga en el acto en
+ * Si la persona escribió o eligió algo en esta pantalla no se recarga en el acto en
  * ningún caso: queda para el próximo cambio de pantalla.
  * A lo sumo una recarga por versión (anti-loop en sessionStorage). También le
  * pide al service worker que busque una versión nueva. */
@@ -30,8 +33,8 @@ export default function ActualizadorVersion() {
   const pathname = usePathname();
   const pendiente = useRef<string | null>(null);
   const primeraRuta = useRef(true);
-  /** Escribió o eligió algo en un campo desde que entró a esta pantalla. */
-  const escribio = useRef(false);
+  /** Escribió en un campo o tocó un botón o un mapa (chips, fechas, un lugar) desde que entró a esta pantalla. */
+  const hizoAlgo = useRef(false);
 
   function recargar(version: string) {
     if (marcarRecargadoPor(version)) window.location.reload();
@@ -39,7 +42,7 @@ export default function ActualizadorVersion() {
 
   // Cambio de pantalla con una versión nueva pendiente: recarga en la ruta nueva.
   useEffect(() => {
-    escribio.current = false;
+    hizoAlgo.current = false;
     if (primeraRuta.current) {
       primeraRuta.current = false;
       return;
@@ -68,7 +71,7 @@ export default function ActualizadorVersion() {
         if (!remota || !debeRecargar({ local: VERSION_LOCAL, remota, yaRecargadoPor: leerRecargadoPor() })) {
           return;
         }
-        if (recargarYa && !escribio.current) recargar(remota);
+        if (recargarYa && !hizoAlgo.current) recargar(remota);
         else pendiente.current = remota;
       } finally {
         chequeando = false;
@@ -93,17 +96,29 @@ export default function ActualizadorVersion() {
     }
 
     function alEscribir() {
-      escribio.current = true;
+      hizoAlgo.current = true;
+    }
+    // Lo que se elige con botones no dispara `input`. No se distingue cuál es
+    // de un formulario: de más, sólo demora la recarga hasta el próximo cambio
+    // de pantalla.
+    function alTocar(e: Event) {
+      if (e.target instanceof Element && e.target.closest(TOCABLES)) hizoAlgo.current = true;
     }
 
     void chequear(true);
     // En captura: aunque el campo corte la propagación, se ve igual.
     document.addEventListener("input", alEscribir, true);
+    // `pointerdown` por lo que se arrastra (el pin del local: con el dedo no hay
+    // `click`); `click` por lo que se elige con el teclado.
+    document.addEventListener("pointerdown", alTocar, true);
+    document.addEventListener("click", alTocar, true);
     document.addEventListener("visibilitychange", alCambiarVisibilidad);
     const t = setInterval(() => void chequear(false), CADA_MS);
     return () => {
       vivo = false;
       document.removeEventListener("input", alEscribir, true);
+      document.removeEventListener("pointerdown", alTocar, true);
+      document.removeEventListener("click", alTocar, true);
       document.removeEventListener("visibilitychange", alCambiarVisibilidad);
       clearInterval(t);
     };

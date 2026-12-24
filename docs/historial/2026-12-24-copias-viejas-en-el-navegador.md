@@ -31,9 +31,10 @@ ficha abre (dos corridas).
 - `frontend/lib/recarga-por-error.ts`: `(0 , x.y) is not a function` cuenta como código mezclado.
   La pantalla se recarga sola una vez (una cada 30 s, sin loop) también en la versión actual, y se
   sigue mandando a Sentry.
-- `frontend/components/ActualizadorVersion.tsx`: si la persona escribió algo en la pantalla, la
-  recarga por versión nueva espera al próximo cambio de pantalla. Antes, volver a la app después
-  de 15 minutos recargaba en el acto y se perdía lo escrito.
+- `frontend/components/ActualizadorVersion.tsx`: si la persona escribió algo o tocó un botón o un mapa
+  de la pantalla (chips, fechas), la recarga por versión nueva espera al próximo cambio de pantalla. Antes, volver a la app después
+  de 15 minutos recargaba en el acto y se perdía lo cargado.
+- `e2e/fichas-suaves.spec.ts`: «Cómo llegar» ya no depende de que haya salida a google.com.
 - Pruebas: `e2e/error-de-carga-recarga.spec.ts` (con la caché real del navegador) y
   `e2e/recarga-por-version.spec.ts`. Sin el arreglo, las dos nuevas fallan.
 

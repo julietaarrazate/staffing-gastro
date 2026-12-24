@@ -339,6 +339,8 @@ test("un comercio sin reseñas no muestra la sección", async ({ page }) => {
 
 test("«Cómo llegar» abre las indicaciones del local", async ({ page }) => {
   await abrir(page, "/companies/c-1", { rol: "worker" });
+  // Sin salir a Google: se prueba la dirección que arma la app, no la red.
+  await page.context().route("https://www.google.com/**", (r) => r.fulfill({ contentType: "text/html", body: "" }));
   const [pestana] = await Promise.all([page.waitForEvent("popup"), page.getByRole("button", { name: "Cómo llegar" }).click()]);
   expect(pestana.url()).toContain("destination=-34.6,-58.43");
 });
