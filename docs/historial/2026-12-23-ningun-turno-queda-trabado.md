@@ -93,6 +93,14 @@ más alta, con la hoja de antes 12 de 12 toques fueron a la opción de al lado; 
 12 de 12 a la que se tocó. Está en `ui/Sheet.tsx`, que usan todas las hojas de la app, con una
 prueba que falla sin el arreglo.
 
+Para no gastar una cuarta corrida a ciegas, la completa se corrió acá como en GitHub, midiendo
+cada prueba (36 minutos; allá, 33). Encontró dos cosas más, las dos de las pruebas:
+
+- **Otra apurada, en la landing:** tocaba una cara del mosaico antes de que la escena
+  arrancara. Ahora espera, igual que otras dos que hacían lo mismo.
+- **«Encuadre 390px»** recorría 16 pantallas en una sola prueba y usaba 23 de sus 30
+  segundos. Ahora es una prueba por pantalla.
+
 ## Queda abierto
 
 - El plazo corre también de madrugada: a quien se elige a la 1 le vence a las 2.

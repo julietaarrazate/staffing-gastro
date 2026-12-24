@@ -112,6 +112,9 @@ sólo los archivos del área, y la completa una vez antes del push. No uses
   su límite con dos procesadores** (30 s; 90 con `test.slow()`) se parte o se
   alivia antes de subir. Con `page.clock`, `runFor` ejecuta cada cuadro: si la
   pantalla dibuja en un `canvas`, 5 segundos simulados son unos 4 de verdad.
+  **La completa corrida así tarda 36 minutos (en GitHub, 33) y ve lo mismo sin
+  gastar cupo:** con `PLAYWRIGHT_JSON_OUTPUT_NAME=<archivo>.json` y
+  `--reporter=line,json` queda, además, cuánto tardó cada prueba.
 - **Un subagente que arregla un área corre la suite e2e COMPLETA antes del
   push, no sólo los specs del área.** El 2026-11-16, tres de cinco PRs (G15,
   G20, G23) pasaron sus specs y cayeron en CI por specs de otras pantallas que

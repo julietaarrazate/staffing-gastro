@@ -330,12 +330,18 @@ test("en el celular la comanda va aparte, con su título, y se imprime al llegar
   expect([...orden].sort((a, b) => a - b)).toEqual(orden);
 });
 
-/** Baja hasta `cuanto` pantallas adentro del problema (0, recién llegado; 0.8, el mosaico armado; 1.7, `MapaEnVivo` abierto). */
-const bajarEnElProblema = (page: Page, cuanto: number) =>
-  page.evaluate((cuanto) => {
+/**
+ * Baja hasta `cuanto` pantallas adentro del problema (0, recién llegado; 0.8, el mosaico armado; 1.7, `MapaEnVivo` abierto).
+ * Antes de tocar algo va con `paso`, y espera a que la escena esté ahí: si el primer toque no entra, Playwright corre la
+ * página para reintentar y la escena, que la mueve el scroll, ya no vuelve.
+ */
+const bajarEnElProblema = async (page: Page, cuanto: number, paso?: "pregunta" | "mapa") => {
+  await page.evaluate((cuanto) => {
     const y = document.querySelector("#problema")!.getBoundingClientRect().top + window.scrollY;
     window.scrollTo({ top: Math.ceil(y + window.innerHeight * cuanto), behavior: "instant" });
   }, cuanto);
+  if (paso) await expect(page.locator(".pase-mosaico-escena")).toHaveAttribute("data-paso", paso);
+};
 
 // El mosaico (Julieta, 2026-12-23, con el efecto de Square): el mensaje ocupa la pantalla y se achica hasta ser una tarjeta.
 test("el problema va antes de la solución: el mensaje llega como un chat, ocupa la pantalla y al bajar se achica entre la gente que está libre", async ({ page }) => {
@@ -576,7 +582,7 @@ test("el mapa se dibuja de verdad: blanco de un lado, negro del otro, con su cr�
   const errores: string[] = [];
   page.on("pageerror", (e) => errores.push(e.message));
   await page.goto("/");
-  await bajarEnElProblema(page, 1.8);
+  await bajarEnElProblema(page, 1.8, "mapa");
   await page.locator(".pase-mapa").getByRole("button", { name: /^Elegir a Diego/ }).click();
   await page.clock.runFor(1_900);
   await expect(minutos(page)).toHaveText("4");
@@ -589,7 +595,7 @@ test("al tocar una cara del mosaico, la página baja sola hasta «cómo funciona
   await page.setViewportSize({ width: 390, height: 844 });
   await sinSesion(page);
   await page.goto("/");
-  await bajarEnElProblema(page, 0.85);
+  await bajarEnElProblema(page, 0.85, "pregunta");
   const mapa = page.locator(".pase-mapa");
   const caras = page.locator(".pase-mosaico-gente").getByRole("button");
   await expect(caras).toHaveCount(3);
@@ -1230,7 +1236,7 @@ test.describe("el cierre en el celular", () => {
 
 /** Elige un lado en `MapaEnVivo`: las tarjetas arrancan por ése. */
 const elegirElLado = async (page: Page, nombre: string) => {
-  await bajarEnElProblema(page, 1.8);
+  await bajarEnElProblema(page, 1.8, "mapa");
   await selector(page, nombre).click();
   await expect(selector(page, nombre)).toHaveAttribute("aria-pressed", "true");
 };
