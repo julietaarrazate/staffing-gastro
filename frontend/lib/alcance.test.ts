@@ -10,7 +10,7 @@ describe("a cuánta gente se le avisó", () => {
   });
 
   it("si no había nadie, lo dice", () => {
-    expect(lineaDeAlcance({ notified_count: 0 })).toBe("Todavía no hay gente cerca para este turno.");
+    expect(lineaDeAlcance({ notified_count: 0 })).toBe("Todavía no encontramos gente cerca para este turno.");
     expect(sinGenteCerca({ notified_count: 0 })).toBe(true);
   });
 
@@ -23,7 +23,7 @@ describe("a cuánta gente se le avisó", () => {
   });
 
   it("en la fila del turno, sigue la frase «Buscando · …»", () => {
-    expect(buscandoSinNadie({ notified_count: 0 })).toBe("todavía no hay gente cerca");
+    expect(buscandoSinNadie({ notified_count: 0 })).toBe("todavía no encontramos gente cerca");
     expect(buscandoSinNadie({ notified_count: 1 })).toBe("le avisamos a 1 persona y todavía nadie se postuló");
     expect(buscandoSinNadie({ notified_count: 12 })).toBe("le avisamos a 12 personas y todavía nadie se postuló");
   });
@@ -47,15 +47,15 @@ describe("a cuánta gente se le avisó de un evento", () => {
   it("dice para qué puestos no había nadie", () => {
     expect(alcanceDelEvento(evento(12, ["mozo", 12], ["bachero", 0], ["bachero", 0], ["cajero", 0]))).toEqual({
       linea: "Le avisamos a 12 personas cerca.",
-      faltan: "Todavía no hay gente cerca para: Bachero/a (2), Cajero/a. Ya le avisamos al equipo de Oído.",
+      faltan: "Todavía no encontramos gente cerca para: Bachero/a (2), Cajero/a. Ya le avisamos al equipo de Oído.",
     });
   });
 
   it("si no había nadie para ninguno, no promete nada", () => {
     expect(alcanceDelEvento(evento(0, ["mozo", 0], ["bachero", 0])).linea).toBe(
-      "Todavía no hay gente cerca para estos turnos.",
+      "Todavía no encontramos gente cerca para estos turnos.",
     );
-    expect(alcanceDelEvento(evento(0, ["mozo", 0])).linea).toBe("Todavía no hay gente cerca para este turno.");
+    expect(alcanceDelEvento(evento(0, ["mozo", 0])).linea).toBe("Todavía no encontramos gente cerca para este turno.");
   });
 
   it("sin el dato no dice nada", () => {

@@ -10,7 +10,7 @@ import { AHORA_JUEVES, blockExternalHosts, enDias, injectSession, isoDesdeJueves
  */
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 const a = isoDesdeJueves;
-const SIN_GENTE = "Todavía no hay gente cerca para este turno";
+const SIN_GENTE = "Todavía no encontramos gente cerca para este turno";
 
 async function base(page: Page, rol: "worker" | "employer", ancho = 390) {
   await page.setViewportSize({ width: ancho, height: ancho < 768 ? 844 : 900 });
@@ -95,7 +95,7 @@ test("un evento dice a cuánta gente se le avisó y para qué puestos no había 
   await page.getByPlaceholder("15.000").fill("30000");
   await page.getByRole("button", { name: "Publicar evento" }).click();
   await expect(page.getByTestId("evento-alcance")).toHaveText("Le avisamos a 12 personas cerca.");
-  await expect(page.getByTestId("evento-sin-gente")).toHaveText("Todavía no hay gente cerca para: Bachero/a (2). Ya le avisamos al equipo de Oído.");
+  await expect(page.getByTestId("evento-sin-gente")).toHaveText("Todavía no encontramos gente cerca para: Bachero/a (2). Ya le avisamos al equipo de Oído.");
 });
 
 // ---- El panel y Candidatos ----
@@ -117,12 +117,18 @@ for (const ancho of [390, 1280]) {
     await page.clock.setFixedTime(AHORA_JUEVES);
     const compartido = await mirarCompartir(page);
     await base(page, "employer", ancho);
-    // Publicado hace horas: antes empujaba a «Invitar gente cerca», que acá no encuentra a nadie.
-    await page.route("**/api/v1/shifts/me", (r) => r.fulfill(json([delPanel("s1", { notified_count: 0, published_at: a(-1, "20:00") })])));
+    let publicado = a(0, "11:50");
+    await page.route("**/api/v1/shifts/me", (r) => r.fulfill(json([delPanel("s1", { notified_count: 0, published_at: publicado })])));
     await page.goto("/shifts");
     const aviso = page.getByTestId(ancho < 1024 ? "panel-nadie" : "panel-protagonista");
     await expect(aviso).toContainText(SIN_GENTE);
     await expect(aviso).toContainText("Ya le avisamos al equipo de Oído.");
+    // Recién publicado, buscar de nuevo encuentra lo mismo: nadie.
+    await expect(aviso.getByRole("link", { name: /Invitar gente cerca|Buscar de nuevo/ })).toHaveCount(0);
+    // Un día después puede haberse sumado alguien.
+    publicado = a(-1, "20:00");
+    await page.reload();
+    await expect(aviso.getByRole("link", { name: "Buscar de nuevo" })).toHaveAttribute("href", "/search?turno=s1&skill=mozo");
     await expect(aviso.getByRole("link", { name: "Invitar gente cerca" })).toHaveCount(0);
     await aviso.getByTestId(ancho < 1024 ? "panel-compartir" : "protagonista-compartir").click();
     await expect.poll(async () => (await compartido())[0]?.url).toMatch(/\/turno\/s1$/);
@@ -136,7 +142,38 @@ for (const ancho of [390, 1280]) {
     await expect(page.getByRole("button", { name: "Compartir el turno" })).toBeVisible();
     await expect(page.getByText("Mientras tanto, mirá los recomendados.", { exact: false })).toHaveCount(0);
   });
+
+  // El cero es de cuando se publicó; Recomendados se calcula en el momento.
+  test(`${ancho}: si después se sumó alguien, Candidatos no dice que no hay nadie`, async ({ page }) => {
+    await base(page, "employer", ancho);
+    await page.route("**/api/v1/shifts/s1", (r) => r.fulfill(json(deContrato("turno_publicado_comercio", { id: "s1", notified_count: 0 }))));
+    let contestar = () => {};
+    const llega = new Promise<void>((listo) => { contestar = listo; });
+    await page.route("**/api/v1/shifts/s1/candidates", async (r) => {
+      await llega;
+      await r.fulfill(json(deContrato("candidatos_recomendados", [{ full_name: "Ana Paz" }])));
+    });
+    await page.goto("/shifts/s1/candidates");
+    await expect(page.getByRole("heading", { name: /Mozo/ }).first()).toBeVisible();
+    // Mientras no se sabe, ninguna de las dos cosas.
+    await expect(page.getByText(SIN_GENTE)).toHaveCount(0);
+    await expect(page.getByText("Todavía nadie se postuló")).toHaveCount(0);
+    contestar();
+    await expect(page.getByText("Todavía nadie se postuló")).toBeVisible();
+    await expect(page.getByText("Mientras tanto, mirá los recomendados.", { exact: false })).toBeVisible();
+    await expect(page.getByText(/no encontramos gente cerca/i)).toHaveCount(0);
+  });
 }
+
+test("si Recomendados no carga, Candidatos no afirma que no hay nadie cerca", async ({ page }) => {
+  await base(page, "employer");
+  await page.route("**/api/v1/shifts/s1", (r) => r.fulfill(json(deContrato("turno_publicado_comercio", { id: "s1", notified_count: 0 }))));
+  await page.route("**/api/v1/shifts/s1/candidates", (r) => r.fulfill(json({ detail: "no" }, 500)));
+  await page.goto("/shifts/s1/candidates");
+  await expect(page.getByText("Todavía nadie se postuló")).toBeVisible();
+  await expect(page.getByText("No pudimos cargar los recomendados.", { exact: false })).toBeVisible();
+  await expect(page.getByText(/no encontramos gente cerca/i)).toHaveCount(0);
+});
 
 test("Candidatos con gente avisada y sin postulantes dice a cuántas personas", async ({ page }) => {
   await base(page, "employer");

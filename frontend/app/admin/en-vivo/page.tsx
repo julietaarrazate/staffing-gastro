@@ -214,6 +214,10 @@ export default function AdminLiveShiftsPage() {
   };
 
   const counts = board ?? { total: 0, urgent: 0, nobody_near: 0, no_shows: 0 };
+  // Un servidor que todavía no conoce este filtro lo ignora y contesta todos: no
+  // se ofrece, y si se llegó por un enlace, lo que se ve es «Todos».
+  const conSinGente = counts.nobody_near !== undefined;
+  const filtroVisible: Filter = filter === "sin-gente" && !conSinGente ? "todos" : filter;
   const label = (text: string, n: number) => (board ? `${text} (${n})` : text);
 
   const compu = useEsCompu();
@@ -231,15 +235,14 @@ export default function AdminLiveShiftsPage() {
       <SegmentedControl<Filter>
         className={compu ? "" : "w-max min-w-full"}
         variante={compu ? "segmentado" : "raya"}
-        value={filter}
+        value={filtroVisible}
         onChange={changeFilter}
         options={[
           { value: "todos", label: label("Todos", counts.total) },
           { value: "urgentes", label: label("Urgentes", counts.urgent) },
-          {
-            value: "sin-gente",
-            label: label("Sin gente cerca", counts.nobody_near ?? 0),
-          },
+          ...(conSinGente
+            ? [{ value: "sin-gente" as const, label: label("Sin gente cerca", counts.nobody_near ?? 0) }]
+            : []),
           {
             value: "ausencias",
             label: label("Ausencias", counts.no_shows ?? 0),
@@ -294,8 +297,8 @@ export default function AdminLiveShiftsPage() {
           <TarjetaAdmin className="admin-c12">
             <EmptyState
               icon={<CheckCircleIcon size={26} />}
-              title={EMPTY_TEXT[filter].title}
-              queHacer={EMPTY_TEXT[filter].subtitle}
+              title={EMPTY_TEXT[filtroVisible].title}
+              queHacer={EMPTY_TEXT[filtroVisible].subtitle}
             />
           </TarjetaAdmin>
         ) : (
@@ -352,8 +355,8 @@ export default function AdminLiveShiftsPage() {
         ) : board.shifts.length === 0 ? (
           <EmptyState
             icon={<CheckCircleIcon size={26} />}
-            title={EMPTY_TEXT[filter].title}
-            queHacer={EMPTY_TEXT[filter].subtitle}
+            title={EMPTY_TEXT[filtroVisible].title}
+            queHacer={EMPTY_TEXT[filtroVisible].subtitle}
           />
         ) : (
           <ul className="grid grid-cols-1 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(360px,1fr))]" aria-label="Turnos sin cubrir">

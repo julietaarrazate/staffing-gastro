@@ -12,7 +12,7 @@ import { useTapGuard } from "@/lib/use-tap-guard";
 import { limiteParaConfirmar } from "@/lib/plazos-turno";
 import { firstNameOf } from "@/lib/shift-next-step";
 import { compartirTurno } from "@/lib/shift-share";
-import { lineaDeAlcance, sinGenteCerca } from "@/lib/alcance";
+import { lineaDeAlcance, SIN_GENTE_CERCA, sinGenteCerca } from "@/lib/alcance";
 import { Applicant, CandidateMatch, SKILL_LABELS, STATUS_LABELS, Shift } from "@/lib/types";
 import { formatShiftStartPhrase, formatShiftWhen } from "@/lib/datetime";
 import {
@@ -131,6 +131,7 @@ function ShiftCandidatesContent() {
   } = useLoadedList<Applicant>(`/applications/shifts/${shiftId}`, token);
   const {
     items: candidates,
+    loaded: candsLoaded,
     error: candsError,
     loading: loadingCands,
     reload: reloadCands,
@@ -465,11 +466,13 @@ function ShiftCandidatesContent() {
   const columnaIzquierda = ficha || cargandoLista ? "col-span-5" : "col-span-12";
   const claseVacio = compu ? "mt-4! mb-6" : undefined;
   const { ref: costadoRef, cabe: costadoCabe } = usePegajosa<HTMLDivElement>(ficha !== null);
-  // Se publicó y no había a quién avisarle (ADR-0054): decirlo y ofrecer lo que ayuda.
+  // Se publicó y no había a quién avisarle (ADR-0054): decirlo y ofrecer lo que ayuda. Eso fue al publicar; quién
+  // hay ahora lo dice Recomendados, que se calcula en el momento. Si trae a alguien, manda; si no cargó, no se afirma.
+  const nadieAlPublicar = canAssign && sinGenteCerca(shift);
   const vacioSinGente =
-    shift && canAssign && sinGenteCerca(shift) ? (
+    shift && nadieAlPublicar && candsLoaded && !candsError && candidates.length === 0 ? (
       <EmptyState
-        title="Todavía no hay gente cerca para este turno"
+        title={SIN_GENTE_CERCA}
         subtitle="Ya le avisamos al equipo de Oído. Cuando alguien se postule, aparece acá."
         primaryAction={{ label: "Compartir el turno", onClick: () => compartirTurno(shift) }}
         className={claseVacio}
@@ -584,12 +587,14 @@ function ShiftCandidatesContent() {
 
         {tab === "postulantes" && !loadingApps && (!appsError || applicants.length > 0) && (
           <div className={compu ? "mt-3" : "mt-4"}>
-            {applicants.length === 0 ? (
+            {applicants.length === 0 && nadieAlPublicar && loadingCands && !candsLoaded ? (
+              <CardSkeletons />
+            ) : applicants.length === 0 ? (
               vacioSinGente ?? (
                 // Sin `icon`: la silueta del isotipo, como en los otros vacíos de turnos.
                 <EmptyState
                   title="Todavía nadie se postuló"
-                  queHacer={`${canAssign && lineaDeAlcance(shift) ? `${lineaDeAlcance(shift)} ` : ""}Cuando un trabajador se postule a tu turno, aparece acá. Mientras tanto, mirá los recomendados.`}
+                  queHacer={`${canAssign && !nadieAlPublicar && lineaDeAlcance(shift) ? `${lineaDeAlcance(shift)} ` : ""}Cuando un trabajador se postule a tu turno, aparece acá. Mientras tanto, mirá los recomendados.`}
                   className={claseVacio}
                 />
               )

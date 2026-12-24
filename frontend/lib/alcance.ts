@@ -7,6 +7,9 @@ import { SKILL_LABELS, type EventResult } from "@/lib/types";
  * puesto y están libres a esa hora. `0` es que buscó, también más lejos, y no
  * había nadie. Sin el dato (un turno de antes, o un aviso que falló) no se
  * dice nada: no se inventa un número ni se afirma que no hay nadie.
+ *
+ * El número es de cuando salió el aviso, que puede haber sido hace días. Por eso
+ * la frase cuenta lo que pasó («no encontramos») y no cómo está la zona ahora.
  */
 type ConAlcance = { notified_count?: number | null } | null | undefined;
 
@@ -20,17 +23,20 @@ export function sinGenteCerca(turno: ConAlcance): boolean {
 
 const cuantas = (n: number) => (n === 1 ? "1 persona" : `${n} personas`);
 
-/** «Le avisamos a 12 personas cerca.», «Todavía no hay gente cerca para este turno.» o `null`. */
+/** Lo mismo, como título. */
+export const SIN_GENTE_CERCA = "Todavía no encontramos gente cerca para este turno";
+
+/** «Le avisamos a 12 personas cerca.», «Todavía no encontramos gente cerca para este turno.» o `null`. */
 export function lineaDeAlcance(turno: ConAlcance): string | null {
   const personas = turno?.notified_count;
   if (personas == null) return null;
-  if (personas === 0) return "Todavía no hay gente cerca para este turno.";
+  if (personas === 0) return `${SIN_GENTE_CERCA}.`;
   return `Le avisamos a ${cuantas(personas)} cerca.`;
 }
 
 /** Lo mismo adentro de la línea «Buscando · …» de un turno sin postulantes. */
 export function buscandoSinNadie(turno: ConAlcance): string {
-  if (sinGenteCerca(turno)) return "todavía no hay gente cerca";
+  if (sinGenteCerca(turno)) return "todavía no encontramos gente cerca";
   const personas = turno?.notified_count;
   return personas ? `le avisamos a ${cuantas(personas)} y todavía nadie se postuló` : "todavía nadie se postuló";
 }
@@ -42,7 +48,7 @@ export function alcanceDelEvento(evento: EventResult): { linea: string | null; f
   if (solos.length === 0) return { linea: lineaDeAlcance(evento), faltan: null };
   if (solos.length === evento.shifts.length) {
     return {
-      linea: `Todavía no hay gente cerca para ${solos.length === 1 ? "este turno" : "estos turnos"}.`,
+      linea: `Todavía no encontramos gente cerca para ${solos.length === 1 ? "este turno" : "estos turnos"}.`,
       faltan: "Ya le avisamos al equipo de Oído. Desde tu panel podés compartir cada turno con quien conozcas.",
     };
   }
@@ -54,6 +60,6 @@ export function alcanceDelEvento(evento: EventResult): { linea: string | null; f
   const puestos = [...porPuesto].map(([puesto, n]) => (n === 1 ? puesto : `${puesto} (${n})`)).join(", ");
   return {
     linea: lineaDeAlcance(evento),
-    faltan: `Todavía no hay gente cerca para: ${puestos}. Ya le avisamos al equipo de Oído.`,
+    faltan: `Todavía no encontramos gente cerca para: ${puestos}. Ya le avisamos al equipo de Oído.`,
   };
 }

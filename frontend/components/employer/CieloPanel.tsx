@@ -3,7 +3,7 @@ import { NubesCielo } from "@/components/ui";
 import { CalendarPlusIcon, PlusIcon, ShareIcon } from "@/components/icons";
 import Logo from "@/components/Logo";
 import NotificationBell from "@/components/NotificationBell";
-import { lineaDeAlcance, QUE_HACER_SIN_GENTE, sinGenteCerca } from "@/lib/alcance";
+import { lineaDeAlcance, QUE_HACER_SIN_GENTE, SIN_GENTE_CERCA, sinGenteCerca } from "@/lib/alcance";
 import { formatShiftStartPhrase } from "@/lib/datetime";
 import { elegibles, hrefInvitar, lineaDeInvitaciones } from "@/lib/invitaciones";
 import type { ResumenPanel, TituloDelDia } from "@/lib/panel-comercio";
@@ -75,7 +75,8 @@ export default function CieloPanel({
   const nadie = resumen?.nadie ?? null;
   const sinVerificar = resumen?.sinVerificar ?? null;
   const invitar = resumen?.invitar ?? false;
-  // Se publicó y no había a quién avisarle: invitar gente cerca no sirve, compartirlo sí.
+  // Se publicó y no había a quién avisarle: lo primero es compartirlo. Pasado el
+  // plazo se ofrece mirar de nuevo, porque puede haberse sumado gente.
   const solo = sinGenteCerca(nadie);
   const postulados = elegir ? elegibles(elegir) : 0;
   const sinVerificarN = sinVerificar?.pending_applicants_count ?? 0;
@@ -248,7 +249,7 @@ export default function CieloPanel({
                   <p className="break-words text-caption font-semibold leading-snug">{cualTurno(nadie)}</p>
                   <p className="text-body font-extrabold leading-snug tracking-tight">
                     {solo
-                      ? "Todavía no hay gente cerca para este turno"
+                      ? SIN_GENTE_CERCA
                       : invitar
                         ? "Nadie se postuló todavía: invitá a gente cerca"
                         : "Todavía nadie cantó «oído»"}
@@ -264,14 +265,24 @@ export default function CieloPanel({
                     </p>
                   )}
                   {solo && (
-                    <button
-                      type="button"
-                      onClick={() => compartirTurno(nadie)}
-                      data-testid="panel-compartir"
-                      className={`boton-relieve mt-2 flex min-h-[44px] max-w-full items-center justify-center gap-1.5 px-4 text-center text-sm font-bold ${claseInvitar}`}
-                    >
-                      <ShareIcon size={16} aria-hidden /> Compartir el turno
-                    </button>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => compartirTurno(nadie)}
+                        data-testid="panel-compartir"
+                        className={`boton-relieve flex min-h-[44px] max-w-full items-center justify-center gap-1.5 px-4 text-center text-sm font-bold ${claseInvitar}`}
+                      >
+                        <ShareIcon size={16} aria-hidden /> Compartir el turno
+                      </button>
+                      {invitar && (
+                        <Link
+                          href={hrefInvitar(nadie)}
+                          className="chip-vidrio flex min-h-[44px] items-center justify-center px-4 text-sm font-bold"
+                        >
+                          Buscar de nuevo
+                        </Link>
+                      )}
+                    </div>
                   )}
                   {invitar && !solo && (
                     <Link

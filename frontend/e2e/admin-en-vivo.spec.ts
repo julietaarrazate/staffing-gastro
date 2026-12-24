@@ -352,6 +352,17 @@ test("el aviso de un turno sin gente cerca abre ese filtro", async ({ page }) =>
   expect(calls.at(-1)).toBe("?nobody_near=true");
 });
 
+// La web puede salir unos minutos antes que el servidor.
+test("con un servidor que no conoce ese filtro, no lo ofrece ni miente", async ({ page }) => {
+  await mockAdmin(page);
+  await page.route("**/api/v1/admin/live-shifts**", (route) =>
+    route.fulfill(json({ generated_at: new Date().toISOString(), total: 0, urgent: 0, shifts: [] })));
+  await page.goto("/admin/en-vivo?filtro=sin-gente");
+  await expect(page.getByRole("button", { name: "Todos (0)" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: /Sin gente cerca/ })).toHaveCount(0);
+  await expect(page.getByText("Nada esperando")).toBeVisible();
+});
+
 test("sin turnos esperando, lo dice", async ({ page }) => {
   await mockAdmin(page);
   await page.route("**/api/v1/admin/live-shifts**", (route) =>

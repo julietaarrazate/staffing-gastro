@@ -28,7 +28,13 @@ import { formatPayCompact, payView } from "@/lib/pay";
 import { useNow } from "@/lib/use-now";
 import { effectiveStatus, firstNameOf } from "@/lib/shift-next-step";
 import { compartirTurno } from "@/lib/shift-share";
-import { buscandoSinNadie, lineaDeAlcance, QUE_HACER_SIN_GENTE, sinGenteCerca } from "@/lib/alcance";
+import {
+  buscandoSinNadie,
+  lineaDeAlcance,
+  QUE_HACER_SIN_GENTE,
+  SIN_GENTE_CERCA,
+  sinGenteCerca,
+} from "@/lib/alcance";
 import { claveDeVista, claveDiaArgentina, diaEnPalabras, type DiaSemana } from "@/lib/semana";
 import {
   enMarchaAhora,
@@ -239,7 +245,7 @@ function Protagonista({
                 {sinVerificar
                   ? `${postulantes(shift.pending_applicants_count ?? 0)} sin verificar la identidad todavía`
                   : solo
-                    ? "Todavía no hay gente cerca para este turno"
+                    ? SIN_GENTE_CERCA
                     : pideInvitar(shift, now)
                       ? "Nadie se postuló todavía: invitá a gente cerca"
                       : "Todavía nadie cantó «oído»"}
@@ -271,9 +277,10 @@ function Protagonista({
           <button type="button" onClick={() => verTurno(shift)} className="boton-compu boton-compu-vidrio">
             Ver turno
           </button>
-          {buscando && n === 0 && !solo && (
+          {/* Sin nadie cerca al publicar, pasado el plazo: puede haberse sumado gente. */}
+          {buscando && n === 0 && (!solo || pideInvitar(shift, now)) && (
             <Link href={hrefInvitar(shift)} className="boton-compu boton-compu-vidrio" data-testid="protagonista-invitar">
-              Invitar gente cerca
+              {solo ? "Buscar de nuevo" : "Invitar gente cerca"}
             </Link>
           )}
           {solo ? (
