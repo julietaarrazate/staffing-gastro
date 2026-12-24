@@ -52,6 +52,11 @@ export function buildShiftShareText(shift: ShareableShift, publicUrl: string): s
   return `${buildShiftSummary(shift)} Postulate acá: ${publicUrl}`;
 }
 
+/** Comparte un turno propio con su link público, donde cualquiera se postula. */
+export function compartirTurno(shift: ShareableShift & { id: string }): void {
+  shareShift(shift, `${window.location.origin}/turno/${shift.id}`);
+}
+
 /** Comparte el turno: Web Share API si está disponible (nativo en mobile),
  * con fallback a `wa.me` (WhatsApp Web/desktop). */
 export function shareShift(shift: ShareableShift, publicUrl: string): void {

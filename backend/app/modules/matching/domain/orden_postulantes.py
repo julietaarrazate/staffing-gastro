@@ -66,8 +66,8 @@ def _tramo(valor: float) -> int:
 
 
 def es_carril_urgente(urgent: bool, start_at: datetime, ahora: datetime) -> bool:
-    """¿El turno va por el carril urgente? Lo marcó el comercio (o la
-    escalada), o empieza en menos de 6 horas."""
+    """¿El turno va por el carril urgente? Está marcado, o empieza en menos de
+    6 horas."""
     return urgent or _instante(start_at) - _instante(ahora) < VENTANA_URGENTE
 
 

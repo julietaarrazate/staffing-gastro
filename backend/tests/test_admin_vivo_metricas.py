@@ -65,7 +65,7 @@ async def _set(
     session_factory: async_sessionmaker[AsyncSession], shift_id: str, **fields
 ) -> None:
     """Escribe columnas directo en la base: no hay endpoint para retroceder
-    el reloj (publicado hace 40 min, escalado, ausente hoy)."""
+    el reloj (publicado hace 40 min, ausente hoy)."""
     async with session_factory() as session:
         model = await session.get(ShiftModel, UUID(shift_id))
         for key, value in fields.items():
@@ -102,11 +102,13 @@ async def test_live_shifts_lists_uncovered_most_urgent_first(client, session_fac
     viejo = await _published_shift(client, bodegon, title="Viejo sin cubrir")
     nuevo = await _published_shift(client, cafe, title="Nuevo sin cubrir")
     urgente = await _published_shift(client, cafe, title="Urgente del comercio", urgent=True)
-    escalado = await _published_shift(client, bodegon, title="Escalado")
-    await _set(session_factory, viejo, published_at=_ago(40))
+    solo = await _published_shift(client, bodegon, title="Nadie cerca", urgent=True)
+    await _set(session_factory, viejo, published_at=_ago(40), notified_count=12)
     await _set(session_factory, nuevo, published_at=_ago(3))
-    await _set(session_factory, urgente, published_at=_ago(5))
-    await _set(session_factory, escalado, published_at=_ago(15), urgent=True, escalated_at=_ago(5))
+    # De uno publicado antes de que se contara no se sabe: no es «nadie cerca».
+    await _set(session_factory, urgente, published_at=_ago(5), notified_count=None)
+    await _set(session_factory, nuevo, notified_count=3)
+    await _set(session_factory, solo, published_at=_ago(15), notified_count=0)
 
     # No entran: un borrador, uno cancelado y uno con alguien ya confirmado.
     await client.post("/api/v1/shifts", headers=bodegon, json=_payload(title="Borrador"))
@@ -138,8 +140,10 @@ async def test_live_shifts_lists_uncovered_most_urgent_first(client, session_fac
     assert resp.status_code == 200
     body = resp.json()
     titles = [s["title"] for s in body["shifts"]]
-    assert titles == ["Escalado", "Urgente del comercio", "Nuevo sin cubrir", "Viejo sin cubrir"]
-    assert (body["total"], body["urgent"], body["escalated"]) == (4, 2, 1)
+    assert titles == [
+        "Nadie cerca", "Urgente del comercio", "Nuevo sin cubrir", "Viejo sin cubrir"
+    ]
+    assert (body["total"], body["urgent"], body["nobody_near"]) == (4, 2, 1)
 
     by_title = {s["title"]: s for s in body["shifts"]}
     assert by_title["Viejo sin cubrir"]["company_name"] == "Bodegón Don Pepe"
@@ -148,8 +152,9 @@ async def test_live_shifts_lists_uncovered_most_urgent_first(client, session_fac
     assert by_title["Viejo sin cubrir"]["company_user_id"]
     assert by_title["Nuevo sin cubrir"]["applications"] == 0
     assert 39 <= by_title["Viejo sin cubrir"]["minutes_open"] <= 41
-    assert by_title["Escalado"]["escalated"] is True
-    assert by_title["Urgente del comercio"]["escalated"] is False
+    assert by_title["Nadie cerca"]["notified_count"] == 0
+    assert by_title["Urgente del comercio"]["notified_count"] is None
+    assert by_title["Viejo sin cubrir"]["notified_count"] == 12
 
 
 async def test_live_shifts_cap_keeps_recent_and_totals_cover_everything(
@@ -173,7 +178,8 @@ async def test_live_shifts_cap_keeps_recent_and_totals_cover_everything(
 
     body = (await client.get("/api/v1/admin/live-shifts", headers=admin)).json()
     assert [s["title"] for s in body["shifts"]] == ["Recien publicado", "Otro reciente"]
-    assert (body["total"], body["urgent"], body["escalated"]) == (4, 1, 0)
+    # En esta prueba no hay ningún trabajador: ninguno tuvo a quién avisarle.
+    assert (body["total"], body["urgent"], body["nobody_near"]) == (4, 1, 4)
     assert (body["shown_live"], body["limit"]) == (2, 2)
 
 
@@ -192,19 +198,44 @@ async def test_live_shifts_includes_assigned_not_confirmed(client, session_facto
 async def test_live_shifts_filters_keep_full_counts(client, session_factory):
     admin = await _make_admin(client, session_factory, "vivo_filtro_admin@test.com")
     employer = await _employer(client, "vivo_filtro@test.com", "Parrilla")
-    await _published_shift(client, employer, title="Normal")
-    await _published_shift(client, employer, title="Urgente", urgent=True)
-    escalado = await _published_shift(client, employer, title="Escalado")
-    await _set(session_factory, escalado, urgent=True, escalated_at=_ago(1))
+    normal = await _published_shift(client, employer, title="Normal")
+    urgente = await _published_shift(client, employer, title="Urgente", urgent=True)
+    await _published_shift(client, employer, title="Nadie cerca", urgent=True)
+    for con_gente in (normal, urgente):
+        await _set(session_factory, con_gente, notified_count=5)
 
     urgent = (await client.get("/api/v1/admin/live-shifts?urgent=true", headers=admin)).json()
-    assert {s["title"] for s in urgent["shifts"]} == {"Urgente", "Escalado"}
-    assert (urgent["total"], urgent["urgent"], urgent["escalated"]) == (3, 2, 1)
+    assert {s["title"] for s in urgent["shifts"]} == {"Urgente", "Nadie cerca"}
+    assert (urgent["total"], urgent["urgent"], urgent["nobody_near"]) == (3, 2, 1)
 
-    escalated = (
-        await client.get("/api/v1/admin/live-shifts?escalated=true", headers=admin)
+    solos = (
+        await client.get("/api/v1/admin/live-shifts?nobody_near=true", headers=admin)
     ).json()
-    assert [s["title"] for s in escalated["shifts"]] == ["Escalado"]
+    assert [s["title"] for s in solos["shifts"]] == ["Nadie cerca"]
+
+
+async def test_live_shifts_filters_before_capping(client, session_factory, monkeypatch):
+    """Con el tope lleno de urgentes, el que no tiene a nadie cerca no estaba en
+    la lista y la pantalla decía «Todos con gente cerca» al lado de un (1)."""
+    from app.modules.admin.application.services import AdminService
+
+    monkeypatch.setattr(AdminService, "LIVE_SHIFTS_LIMIT", 2)
+    admin = await _make_admin(client, session_factory, "vivo_corte_admin@test.com")
+    employer = await _employer(client, "vivo_corte@test.com", "Bar Corte")
+    solo = await _published_shift(client, employer, title="Nadie cerca")
+    await _set(session_factory, solo, published_at=_ago(90))
+    for n in range(3):
+        urgente = await _published_shift(client, employer, title=f"Urgente {n}", urgent=True)
+        await _set(session_factory, urgente, notified_count=5)
+
+    async def ver(filtro: str) -> dict:
+        return (await client.get(f"/api/v1/admin/live-shifts?{filtro}", headers=admin)).json()
+
+    solos = await ver("nobody_near=true")
+    assert [s["title"] for s in solos["shifts"]] == ["Nadie cerca"]
+    assert (solos["shown_live"], solos["nobody_near"], solos["total"]) == (1, 1, 4)
+    urgentes = await ver("urgent=true")
+    assert (len(urgentes["shifts"]), urgentes["shown_live"], urgentes["urgent"]) == (2, 2, 3)
 
 
 async def test_live_shifts_query_count_is_constant(client, session_factory):
@@ -240,12 +271,12 @@ async def test_today_counts_urgent_uncovered_and_no_shows(client, session_factor
 
     urgente = await _published_shift(client, employer, urgent=True)
     await _set(session_factory, urgente, start_at=hoy_noche, end_at=hoy_noche + timedelta(hours=4))
-    escalado = await _published_shift(client, employer)
+    marcado_por_oido = await _published_shift(client, employer)
     await _set(
         session_factory,
-        escalado,
+        marcado_por_oido,
         urgent=True,
-        escalated_at=_ago(2),
+        urgent_at=_ago(2),
         start_at=hoy_noche,
         end_at=hoy_noche + timedelta(hours=4),
     )

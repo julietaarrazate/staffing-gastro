@@ -68,8 +68,7 @@ function liveShift(overrides: Record<string, unknown>) {
     city: "Palermo",
     company_name: "Bodegón Don Pepe",
     urgent: false,
-    escalated: false,
-    escalated_at: null,
+    notified_count: 12,
     published_at: agoMinutes(5),
     minutes_open: 5,
     applications: 0,
@@ -85,8 +84,7 @@ const SHIFTS = [
     company_name: "Salón Las Heras",
     company_user_id: "u-heras",
     urgent: true,
-    escalated: true,
-    escalated_at: agoMinutes(12),
+    notified_count: 0,
     minutes_open: 42,
     applications: 1,
   }),
@@ -122,13 +120,13 @@ function board(filter: string | null) {
     filter === "no_shows"
       ? [AUSENTE]
       : SHIFTS.filter((s) =>
-          filter === "urgent" ? s.urgent : filter === "escalated" ? s.escalated : true
+          filter === "urgent" ? s.urgent : filter === "nobody_near" ? s.notified_count === 0 : true
         );
   return {
     generated_at: new Date().toISOString(),
     total: 3,
     urgent: 2,
-    escalated: 1,
+    nobody_near: 1,
     no_shows: 1,
     shifts,
   };
@@ -274,8 +272,8 @@ async function mockLive(page: Page): Promise<string[]> {
     calls.push(url.search);
     const filter = url.searchParams.has("urgent")
       ? "urgent"
-      : url.searchParams.has("escalated")
-        ? "escalated"
+      : url.searchParams.has("nobody_near")
+        ? "nobody_near"
         : url.searchParams.has("no_shows")
           ? "no_shows"
           : null;
@@ -284,7 +282,7 @@ async function mockLive(page: Page): Promise<string[]> {
   return calls;
 }
 
-test("Turnos en vivo lista lo que falta cubrir y filtra urgentes y escalados", async ({ page }) => {
+test("Turnos en vivo lista lo que falta cubrir y filtra urgentes y los que no tienen gente cerca", async ({ page }) => {
   await mockAdmin(page);
   await mockLive(page);
   await page.goto("/admin/en-vivo");
@@ -300,13 +298,15 @@ test("Turnos en vivo lista lo que falta cubrir y filtra urgentes y escalados", a
   await expect(first).toContainText("Bartender para un casamiento");
   await expect(first).toContainText("Salón Las Heras");
   await expect(first).toContainText("42 min");
-  await expect(first).toContainText("Escalado hace 12 min");
+  await expect(first).toContainText("Sin gente cerca");
   await expect(first).toContainText("1 postulación");
+  await expect(list.getByRole("listitem").nth(1)).toContainText("12 personas avisadas");
   await expect(list.getByText("Asignado, falta que confirme")).toBeVisible();
 
-  await page.getByRole("button", { name: "Escalados (1)" }).click();
+  await page.getByRole("button", { name: "Sin gente cerca (1)" }).click();
   await expect(list.getByRole("listitem")).toHaveCount(1);
-  await expect(page).toHaveURL(/filtro=escalados/);
+  await expect(list.getByRole("listitem").first()).toContainText("Bartender para un casamiento");
+  await expect(page).toHaveURL(/filtro=sin-gente/);
 
   await page.getByRole("button", { name: "Urgentes (2)" }).click();
   await expect(list.getByRole("listitem")).toHaveCount(2);
@@ -341,11 +341,33 @@ test("Turnos en vivo se actualiza sola cada 30 segundos", async ({ page }) => {
   expect(calls.at(-1)).toBe("?urgent=true");
 });
 
+// El link del aviso «No hay gente cerca» que le llega a la administración.
+test("el aviso de un turno sin gente cerca abre ese filtro", async ({ page }) => {
+  await mockAdmin(page);
+  const calls = await mockLive(page);
+  await page.goto("/admin/en-vivo?filtro=sin-gente");
+  await expect(page.getByRole("button", { name: "Sin gente cerca (1)" })).toHaveAttribute("aria-pressed", "true");
+  const list = page.getByRole("list", { name: "Turnos sin cubrir" });
+  await expect(list.getByRole("listitem")).toHaveCount(1);
+  expect(calls.at(-1)).toBe("?nobody_near=true");
+});
+
+// La web puede salir unos minutos antes que el servidor.
+test("con un servidor que no conoce ese filtro, no lo ofrece ni miente", async ({ page }) => {
+  await mockAdmin(page);
+  await page.route("**/api/v1/admin/live-shifts**", (route) =>
+    route.fulfill(json({ generated_at: new Date().toISOString(), total: 0, urgent: 0, shifts: [] })));
+  await page.goto("/admin/en-vivo?filtro=sin-gente");
+  await expect(page.getByRole("button", { name: "Todos (0)" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: /Sin gente cerca/ })).toHaveCount(0);
+  await expect(page.getByText("Nada esperando")).toBeVisible();
+});
+
 test("sin turnos esperando, lo dice", async ({ page }) => {
   await mockAdmin(page);
   await page.route("**/api/v1/admin/live-shifts**", (route) =>
     route.fulfill(
-      json({ generated_at: new Date().toISOString(), total: 0, urgent: 0, escalated: 0, shifts: [] })
+      json({ generated_at: new Date().toISOString(), total: 0, urgent: 0, nobody_near: 0, shifts: [] })
     )
   );
   await page.goto("/admin/en-vivo");

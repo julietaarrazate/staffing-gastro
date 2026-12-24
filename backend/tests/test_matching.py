@@ -374,7 +374,9 @@ async def test_admin_with_worker_profile_is_not_a_candidate_nor_notified(
     worker_headers = await _worker_profile(client, "real_cerca@staffya.com")
 
     employer_headers = await _employer_with_company(client, "emp_admin_perfil@staffya.com")
-    shift_id = await _publish_shift(client, employer_headers)
+    shift_id = await _publish_shift(
+        client, employer_headers, start_at="2030-06-30T20:00:00", end_at="2030-07-01T03:00:00"
+    )
 
     assert await _notifications_of(session_factory, "admin_con_perfil@staffya.com") == []
     assert await _notifications_of(session_factory, "real_cerca@staffya.com") == [

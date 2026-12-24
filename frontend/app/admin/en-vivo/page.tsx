@@ -11,7 +11,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
-import { formatAgo, formatShiftTime, formatShiftWhen } from "@/lib/datetime";
+import { sinGenteCerca } from "@/lib/alcance";
+import { formatShiftTime, formatShiftWhen } from "@/lib/datetime";
 import { SKILL_LABELS } from "@/lib/types";
 import type { LiveShift, LiveShiftsBoard } from "@/lib/types";
 import {
@@ -30,12 +31,12 @@ import { useEsCompu } from "@/lib/use-es-compu";
 import { LIVE_REFRESH_MS, PROMISE_MINUTES, formatMinutesOpen } from "@/components/admin/live";
 import { plural } from "@/lib/format";
 
-type Filter = "todos" | "urgentes" | "escalados" | "ausencias";
+type Filter = "todos" | "urgentes" | "sin-gente" | "ausencias";
 
 const QUERY: Record<Filter, string> = {
   todos: "",
   urgentes: "?urgent=true",
-  escalados: "?escalated=true",
+  "sin-gente": "?nobody_near=true",
   ausencias: "?no_shows=true",
 };
 
@@ -48,9 +49,9 @@ const EMPTY_TEXT: Record<Filter, { title: string; subtitle: string }> = {
     title: "Sin urgentes ahora",
     subtitle: "Ningún turno urgente está sin cubrir. Si aparece uno, lo ves acá sin recargar.",
   },
-  escalados: {
-    title: "Sin escalados ahora",
-    subtitle: "El sistema no tuvo que escalar ningún turno abierto. Si escala uno, lo ves acá sin recargar.",
+  "sin-gente": {
+    title: "Todos con gente cerca",
+    subtitle: "Cada turno abierto tuvo a quién avisarle. Si se publica uno sin nadie cerca, lo ves acá sin recargar.",
   },
   ausencias: {
     title: "Sin ausencias hoy",
@@ -61,7 +62,7 @@ const EMPTY_TEXT: Record<Filter, { title: string; subtitle: string }> = {
 function filterFromUrl(): Filter {
   if (typeof window === "undefined") return "todos";
   const value = new URLSearchParams(window.location.search).get("filtro");
-  return value === "urgentes" || value === "escalados" || value === "ausencias" ? value : "todos";
+  return value === "urgentes" || value === "sin-gente" || value === "ausencias" ? value : "todos";
 }
 
 function LiveShiftCard({ shift, showAbsence, compu = false }: { shift: LiveShift; showAbsence: boolean; compu?: boolean }) {
@@ -120,8 +121,13 @@ function LiveShiftCard({ shift, showAbsence, compu = false }: { shift: LiveShift
             Urgente
           </Badge>
         )}
-        {shift.escalated && shift.escalated_at && (
-          <Badge tone="neutral">Escalado {formatAgo(shift.escalated_at)}</Badge>
+        {/* A cuánta gente cerca se le avisó (ADR-0054). Sin el dato, nada. */}
+        {sinGenteCerca(shift) ? (
+          <Badge tone="warning">Sin gente cerca</Badge>
+        ) : (
+          shift.notified_count != null && (
+            <Badge tone="neutral">{plural(shift.notified_count, "persona avisada", "personas avisadas")}</Badge>
+          )
         )}
         <Badge tone="neutral">{assigned ? "Asignado, falta que confirme" : "Buscando"}</Badge>
         <Badge tone="neutral" icon={<UsersIcon size={12} />}>
@@ -207,7 +213,11 @@ export default function AdminLiveShiftsPage() {
     window.history.replaceState(null, "", url);
   };
 
-  const counts = board ?? { total: 0, urgent: 0, escalated: 0, no_shows: 0 };
+  const counts = board ?? { total: 0, urgent: 0, nobody_near: 0, no_shows: 0 };
+  // Un servidor que todavía no conoce este filtro lo ignora y contesta todos: no
+  // se ofrece, y si se llegó por un enlace, lo que se ve es «Todos».
+  const conSinGente = counts.nobody_near !== undefined;
+  const filtroVisible: Filter = filter === "sin-gente" && !conSinGente ? "todos" : filter;
   const label = (text: string, n: number) => (board ? `${text} (${n})` : text);
 
   const compu = useEsCompu();
@@ -225,15 +235,14 @@ export default function AdminLiveShiftsPage() {
       <SegmentedControl<Filter>
         className={compu ? "" : "w-max min-w-full"}
         variante={compu ? "segmentado" : "raya"}
-        value={filter}
+        value={filtroVisible}
         onChange={changeFilter}
         options={[
           { value: "todos", label: label("Todos", counts.total) },
           { value: "urgentes", label: label("Urgentes", counts.urgent) },
-          {
-            value: "escalados",
-            label: label("Escalados", counts.escalated),
-          },
+          ...(conSinGente
+            ? [{ value: "sin-gente" as const, label: label("Sin gente cerca", counts.nobody_near ?? 0) }]
+            : []),
           {
             value: "ausencias",
             label: label("Ausencias", counts.no_shows ?? 0),
@@ -247,13 +256,14 @@ export default function AdminLiveShiftsPage() {
       Actualizar
     </Button>
   );
+  // El tope del servidor corta la lista ya filtrada: se compara con el total de ese filtro.
+  const totalVisible =
+    filtroVisible === "urgentes" ? counts.urgent : filtroVisible === "sin-gente" ? (counts.nobody_near ?? 0) : counts.total;
+  const mostrados = board?.shown_live ?? 0;
   const topeVivo =
-    board &&
-    filter !== "ausencias" &&
-    board.limit != null &&
-    board.limit > 0 &&
-    (board.shown_live ?? 0) >= board.limit &&
-    (board.shown_live ?? 0) < board.total;
+    filter !== "ausencias" && !!board?.limit && mostrados >= board.limit && mostrados < totalVisible
+      ? `Mostrando ${mostrados} de ${plural(totalVisible, "turno", "turnos")} en vivo: faltan los más viejos. Los totales de arriba cuentan todos.`
+      : null;
 
   if (compu) {
     // ADR-0033 (maqueta `compu-tarjetas/admin-en-vivo.html`): los filtros y
@@ -272,10 +282,9 @@ export default function AdminLiveShiftsPage() {
             <ErrorBanner message={error} onRetry={() => void load()} />
           </div>
         )}
-        {topeVivo && board && (
+        {topeVivo && (
           <p role="status" className="admin-c12 rounded-[14px] bg-warning-tint px-4 py-3 text-sm font-medium text-warning-text">
-            Mostrando {board.shown_live} de {plural(board.total, "turno", "turnos")} en vivo: faltan los más viejos.
-            Los totales de arriba cuentan todos.
+            {topeVivo}
           </p>
         )}
         {!board ? (
@@ -288,8 +297,8 @@ export default function AdminLiveShiftsPage() {
           <TarjetaAdmin className="admin-c12">
             <EmptyState
               icon={<CheckCircleIcon size={26} />}
-              title={EMPTY_TEXT[filter].title}
-              queHacer={EMPTY_TEXT[filter].subtitle}
+              title={EMPTY_TEXT[filtroVisible].title}
+              queHacer={EMPTY_TEXT[filtroVisible].subtitle}
             />
           </TarjetaAdmin>
         ) : (
@@ -330,13 +339,12 @@ export default function AdminLiveShiftsPage() {
         </div>
       )}
 
-      {board && filter !== "ausencias" && board.limit != null && board.limit > 0 && (board.shown_live ?? 0) >= board.limit && (board.shown_live ?? 0) < board.total && (
+      {topeVivo && (
         <p
           role="status"
           className="mt-4 rounded-[14px] bg-warning-tint px-4 py-3 text-sm font-medium text-warning-text"
         >
-          Mostrando {board.shown_live} de {plural(board.total, "turno", "turnos")} en vivo: faltan los más viejos.
-          Los totales de arriba cuentan todos.
+          {topeVivo}
         </p>
       )}
 
@@ -346,8 +354,8 @@ export default function AdminLiveShiftsPage() {
         ) : board.shifts.length === 0 ? (
           <EmptyState
             icon={<CheckCircleIcon size={26} />}
-            title={EMPTY_TEXT[filter].title}
-            queHacer={EMPTY_TEXT[filter].subtitle}
+            title={EMPTY_TEXT[filtroVisible].title}
+            queHacer={EMPTY_TEXT[filtroVisible].subtitle}
           />
         ) : (
           <ul className="grid grid-cols-1 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(360px,1fr))]" aria-label="Turnos sin cubrir">

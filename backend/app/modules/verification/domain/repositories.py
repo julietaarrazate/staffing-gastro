@@ -78,6 +78,12 @@ class ClaimRepository(ABC):
         viejo. `claim_types` acota a esos tipos."""
 
     @abstractmethod
+    async def identity_holding_up_a_shift(self, user_id: UUID) -> Claim | None:
+        """La identidad de esa persona si está en revisión y además tiene una
+        postulación esperando respuesta: sin el sello el comercio no la puede
+        elegir. `None` si no frena nada."""
+
+    @abstractmethod
     async def pending_summary(
         self,
         claim_types: list[ClaimType] | None = None,

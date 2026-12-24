@@ -743,7 +743,12 @@ async def create_event(
         ) from exc
     _count(*_publish_limits(company_id), times=len(result.shifts))
     shifts = await _with_company_info(result.shifts, companies)
-    response = EventResponse(event_id=result.event_id, requested=result.requested, shifts=shifts)
+    response = EventResponse(
+        event_id=result.event_id,
+        requested=result.requested,
+        shifts=shifts,
+        notified_count=result.notified_count,
+    )
     # Idempotencia (D3, auditoría de producto/UI 2026-08-09): un evento crea
     # varios turnos de una sola vez (uno por rol) — un reintento sin esto
     # duplica el set entero, no sólo un turno.

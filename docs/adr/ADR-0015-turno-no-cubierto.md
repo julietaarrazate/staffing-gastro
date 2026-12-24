@@ -78,6 +78,10 @@ hay ninguna acción que pueda tomar con esa noticia, el momento ya pasó.
 
 ### 3. La ventana de gracia depende de `urgent`
 
+> **Desde el 2026-12-24 ([ADR-0054](./ADR-0054-avisos-que-dicen-la-verdad.md)) depende de si el
+> comercio lo pidió para ya** (`Shift.pedido_para_ya`): lo marcó urgente o lo publicó con menos de
+> 6 horas de margen. La marca que pone Oído al acercarse la hora no la acorta.
+
 Segunda decisión explícita de Julieta: *"si la fecha tiene margen para
 cubrir el turno se puede esperar, si es para algo inmediato tiene que
 resolverse en función de tiempo"*.

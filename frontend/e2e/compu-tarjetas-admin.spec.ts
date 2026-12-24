@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { GENTE_POR_ZONA } from "./guardian-mocks";
 import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
 
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
@@ -47,11 +48,12 @@ async function mock(page: Page, o: Opts = {}) {
   await page.route(/\/api\/v1\/admin\/users\/u\d+$/, (r) => r.fulfill(json(DETAIL(new URL(r.request().url()).pathname.split("/").pop()!))));
   await page.route("**/api/v1/admin/period-metrics**", (r) => r.fulfill(json({ days: 7, current: PS(10), previous: PS(8), signups_by_origin: [{ origin: "instagram", workers: 3, companies: 1, total: 4 }, { origin: null, workers: 1, companies: 0, total: 1 }] })));
   await page.route("**/api/v1/admin/weekly-metrics**", (r) => r.fulfill(json({ weeks: WEEKS })));
+  await page.route("**/api/v1/admin/people-by-zone", (r) => r.fulfill(json(GENTE_POR_ZONA)));
   await page.route("**/api/v1/admin/subscription-stats", (r) => r.fulfill(json({ mrr_ars: "150000", total_companies: 40, companies_by_plan: { inicial: 30, pro: 10 }, companies_at_plan_limit: 2, billing_enabled: false, companies_with_chosen_plan: { basico: 8, pro: 5 }, committed_companies: 3, committed_mrr_ars: "45000" })));
   await page.route("**/api/v1/admin/test-accounts", (r) => r.fulfill(json([{ id: "ta1", email: "a@a.com", full_name: "Test Trabajador", role: "worker" }, { id: "ta2", email: "b@a.com", full_name: "Test Comercio", role: "employer" }])));
   await page.route("**/api/v1/auth/2fa", (r) => r.fulfill(json(o.sinDosPasos ? { enabled: false, enabled_at: null, recovery_codes_left: 0 } : { enabled: true, enabled_at: "2026-10-01T12:00:00Z", recovery_codes_left: 8 })));
   await page.route("**/api/v1/auth/2fa/setup", (r) => r.fulfill(json({ secret: "JBSWY3DPEHPK3PXP", otpauth_uri: "otpauth://totp/Oido:a@a.com?secret=JBSWY3DPEHPK3PXP&issuer=Oido" })));
-  await page.route("**/api/v1/admin/live-shifts**", (r) => r.fulfill(json(o.vacio ? { generated_at: "2026-11-21T15:00:00Z", total: 0, urgent: 0, escalated: 0, no_shows: 0, shifts: [] } : { generated_at: "2026-11-21T15:00:00Z", total: 6, urgent: 2, escalated: 1, no_shows: 1, shifts: [1, 2, 3, 4, 5, 6].map((k) => ({ id: `l${k}`, title: k === 1 ? "Cobertura de salón para evento" : "Barra", position: "mozo", status: k === 3 ? "asignado" : "publicado", start_at: "2026-11-21T22:00:00Z", end_at: "2026-11-22T02:00:00Z", city: "Palermo", company_name: "Bodegón Pepe", urgent: k === 1 || k === 6, escalated: k === 1, escalated_at: "2026-11-21T14:50:00Z", published_at: "2026-11-21T14:00:00Z", minutes_open: 25 * k, applications: k - 1 })) })));
+  await page.route("**/api/v1/admin/live-shifts**", (r) => r.fulfill(json(o.vacio ? { generated_at: "2026-11-21T15:00:00Z", total: 0, urgent: 0, nobody_near: 0, no_shows: 0, shifts: [] } : { generated_at: "2026-11-21T15:00:00Z", total: 6, urgent: 2, nobody_near: 1, no_shows: 1, shifts: [1, 2, 3, 4, 5, 6].map((k) => ({ id: `l${k}`, title: k === 1 ? "Cobertura de salón para evento" : "Barra", position: "mozo", status: k === 3 ? "asignado" : "publicado", start_at: "2026-11-21T22:00:00Z", end_at: "2026-11-22T02:00:00Z", city: "Palermo", company_name: "Bodegón Pepe", urgent: k === 1 || k === 6, notified_count: k === 1 ? 0 : 12, published_at: "2026-11-21T14:00:00Z", minutes_open: 25 * k, applications: k - 1 })) })));
   await page.route("**/api/v1/admin/leads?**", (r) => r.fulfill(json(o.vacio ? [] : LEADS)));
   await page.route("**/api/v1/admin/encuesta/summary", (r) => r.fulfill(json(ENC)));
   await page.route("**/api/v1/admin/encuesta?**", (r) => r.fulfill(json(ENC_LISTA)));

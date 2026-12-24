@@ -6,7 +6,10 @@ from uuid import UUID
 from fastapi import BackgroundTasks, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.database import get_session, sessions_like
+from app.modules.notification.api.dependencies import get_admin_alerts
+from app.modules.notification.domain.admin_alerts import AdminAlerts
 from app.modules.verification.application.services import VerificationService
 from app.modules.verification.domain.repositories import EvidenceFileStorage
 from app.modules.verification.infrastructure.evidence_file_storage import (
@@ -33,6 +36,7 @@ def get_verification_service(
     session: Annotated[AsyncSession, Depends(get_session)],
     background_tasks: BackgroundTasks,
     storage: Annotated[EvidenceFileStorage, Depends(get_evidence_file_storage)],
+    admin_alerts: Annotated[AdminAlerts, Depends(get_admin_alerts)],
 ) -> VerificationService:
     sessions = sessions_like(session)
 
@@ -45,4 +49,6 @@ def get_verification_service(
         SqlAlchemyClaimRepository(session),
         CloudinaryEvidenceLinkSigner(),
         delete_files_later,
+        # Sólo frena un turno si el sello hace falta para que la elijan.
+        admin_alerts if settings.verificacion_obligatoria else None,
     )

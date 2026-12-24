@@ -52,6 +52,7 @@ Historial en `backend/alembic/versions/` (lineal, una cabeza):
 | `0021` | `shifts.escalated_at` (escalada automática de urgencia, ADR-0009) |
 | … | de la 0022 en adelante, el encabezado de cada archivo de `backend/alembic/versions/` dice qué suma y por qué |
 | `0081` | plazo para confirmar y salida que marca otro (`shifts.assigned_at`, `confirm_by`, `confirm_reminder_sent_at`, `check_out_reminder_sent_at`, `check_out_by`, ADR-0053) |
+| `0082` | a cuánta gente se le avisó, desde cuándo es urgente y desde cuándo busca (`shifts.notified_count`, `urgent_at`, `searching_since`, `audience_changed_at`, ADR-0054) |
 
 **Regla:** toda tabla o columna nueva entra por una migración Alembic; nunca se
 crea el esquema a mano en producción. En Render, el arranque migra antes de

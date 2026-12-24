@@ -189,15 +189,14 @@ test("admin en vivo: nombre de 60 letras, sin desborde", async ({ page }) => {
     city: NOMBRE,
     company_name: NOMBRE,
     urgent: true,
-    escalated: true,
-    escalated_at: new Date(Date.now() - 600_000).toISOString(),
+    notified_count: 0,
     published_at: new Date(Date.now() - 300_000).toISOString(),
     minutes_open: 125,
     applications: 3,
   });
   await page.route("**/api/v1/admin/live-shifts**", (r) =>
     r.fulfill(
-      json({ generated_at: new Date().toISOString(), total: 2, urgent: 2, escalated: 2, shifts: [turno("a"), turno("b")] })
+      json({ generated_at: new Date().toISOString(), total: 2, urgent: 2, nobody_near: 2, shifts: [turno("a"), turno("b")] })
     )
   );
   for (const ancho of ANCHOS) {

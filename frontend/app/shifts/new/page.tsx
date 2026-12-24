@@ -232,6 +232,8 @@ function NewShiftWizard() {
   // interactúa con la pantalla (no de inmediato), a diferencia del
   // `router.push` automático que había antes.
   const [publishedShiftId, setPublishedShiftId] = useState<string | null>(null);
+  // Cómo quedó al publicarlo: de acá sale a cuánta gente se le avisó.
+  const [publicado, setPublicado] = useState<Shift | null>(null);
   // Una vez publicado, este montaje no vuelve a guardar el borrador: cerrar la
   // confirmación pone `publishedShiftId` en null antes de desmontar, y sin esto
   // el formulario del turno ya publicado se reescribiría en sessionStorage.
@@ -283,7 +285,8 @@ function NewShiftWizard() {
         setPayAmount(pesosDesdeApi(original.pay_amount));
         setTips(original.tips);
         setMeal(original.meal);
-        setUrgent(original.urgent);
+        // Si lo marcó Oído porque empezaba pronto, el nuevo no nace urgente.
+        setUrgent(original.urgent && original.urgent_at == null);
         setDressCode(original.dress_code ?? "");
         setCity(original.city ?? "");
         setLatitude(original.latitude);
@@ -908,7 +911,7 @@ function NewShiftWizard() {
       // publicación en sí (el borrador ya tiene un id propio, así que la key
       // es por-turno). Si el primer publicar llegó y se perdió la respuesta,
       // el servidor devuelve la que ya dio en vez de publicar de nuevo.
-      await api.post(
+      const publicadoAhora = await api.post<Shift>(
         `/shifts/${current.id}/publish`,
         undefined,
         token,
@@ -927,6 +930,7 @@ function NewShiftWizard() {
       // que sigue" (Fix 2): el `router.push` queda a cargo de esa pantalla.
       yaPublicado.current = true;
       medir("turno_publicado", { origen: "turno" });
+      setPublicado(publicadoAhora);
       setPublishedShiftId(current.id);
     } catch (err) {
       // El borrador que se retomó tras una recarga ya no existe en el servidor
@@ -1479,6 +1483,7 @@ function NewShiftWizard() {
 
       <ShiftPublishedNextSteps
         open={publishedShiftId !== null}
+        turno={publicado}
         onClose={() => {
           setPublishedShiftId(null);
           router.push("/shifts");

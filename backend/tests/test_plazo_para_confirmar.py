@@ -302,6 +302,7 @@ async def test_si_vence_con_el_turno_ya_empezado_se_reofrece_como_urgente(
     duenio = await comercio(client, "pc_emp4@staffya.com")
     ana, ana_id = await persona(client, "pc_ana4@staffya.com", "Ana Gomez")
     turno = await publicado(client, duenio, en=10 * MINUTO)
+    al_publicar = await avisos(client, ana, "urgent_shift_nearby")
     await elegir(client, turno, duenio, ana_id)
 
     await pasa_el_tiempo(session_factory, turno, 16 * MINUTO)
@@ -313,8 +314,8 @@ async def test_si_vence_con_el_turno_ya_empezado_se_reofrece_como_urgente(
     [aviso] = await avisos(client, duenio, "shift_reopened")
     assert aviso["title"] == "Ana Gomez no confirmó a tiempo"
     assert "lo reofrecimos como urgente hasta las" in aviso["message"]
-    # No le llega, además, el «turno urgente cerca» del mismo turno.
-    assert await avisos(client, ana, "urgent_shift_nearby") == []
+    # No le llega, además, otro «turno urgente cerca» del mismo turno.
+    assert await avisos(client, ana, "urgent_shift_nearby") == al_publicar
 
 
 @pytest.mark.asyncio

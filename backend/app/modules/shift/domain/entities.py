@@ -49,6 +49,8 @@ from app.modules.shift.domain.plazo_de_respuesta import plazo_para
 from app.modules.shift.domain.punctuality import minutes_late, punctuality_of
 from app.modules.shift.domain.salida import SALIDA_SOLA, SalidaMarcadaPor
 from app.modules.shift.domain.schedule import mismo_instante
+from app.modules.shift.domain.tandas_de_avisos import proxima_tanda
+from app.modules.shift.domain.urgente import VENTANA_URGENTE, empieza_pronto
 from app.modules.shift.domain.value_objects import (
     COMPLETED_STATUSES,
     ADMIN_CHECK_OUT_STATUSES,
@@ -288,12 +290,30 @@ class Shift:
     # confirmados antes de la migración 0046 no la tienen.
     first_confirmed_at: datetime | None = None
 
-    # Escalada automática de urgencia: si un turno abierto (PUBLICADO/
-    # BUSCANDO_PERSONAL) no se cubre rápido, el scheduler lo marca `urgent`
-    # (sube al principio del feed, ver `ShiftRepository.list_open`) y avisa a
-    # un círculo más amplio de candidatos. `escalated_at` marca cuándo pasó,
-    # para que sólo ocurra una vez por turno (`ShiftService.escalate_urgency`).
+    # Seguir buscando a alguien (ADR-0054). Si un turno abierto (PUBLICADO/
+    # BUSCANDO_PERSONAL) no se cubre, se vuelve a avisar a más gente y más
+    # lejos: `escalated_at` es cuándo salió la última de esas tandas, y de ahí
+    # sale cuándo toca la próxima (`proxima_tanda`). Marca de sistema, sin
+    # versión: la escribe `ShiftRepository.mark_wide_notice`.
     escalated_at: datetime | None = None
+    # Desde cuándo busca a alguien, así como está. Se renueva cuando quien lo
+    # tenía lo deja y cuando el comercio lo cambia tanto que ya le sirve a otra
+    # gente. `None` en los publicados antes de la migración 0082: vale
+    # `published_at`.
+    searching_since: datetime | None = None
+    # Cuándo el comercio le cambió el puesto o la zona, desde que está libre
+    # (`cambio_de_publico`). Se borra al reabrirse.
+    audience_changed_at: datetime | None = None
+    # Cuándo Oído lo marcó urgente porque faltaban menos de 6 horas y seguía sin
+    # cubrirse. Con `urgent` en `True` y esto en `None`, la marca es del
+    # comercio. Con `urgent` en `False` y esto puesto, el comercio se la sacó:
+    # no se le vuelve a poner.
+    urgent_at: datetime | None = None
+    # A cuántas personas les llegó el aviso desde que está libre, en la tanda que
+    # más alcanzó. Cero es que no hay nadie cerca con ese puesto; `None`, que no
+    # se sabe, o que alguien se postuló cuando era cero. Marca de sistema, sin
+    # versión: la escribe `ShiftRepository.record_notified`.
+    notified_count: int | None = None
 
     # Turno reofrecido (U080): cuándo se volvió a ofrecer un turno que se
     # reabrió con el horario ya empezado. Mientras esté, el turno se ofrece
@@ -480,12 +500,98 @@ class Shift:
         siguiente empezar a las 23 sin conflicto)."""
         return self.start_at < other.end_at and other.start_at < self.end_at
 
+    # --- Seguir buscando a alguien (ADR-0054) ---
+
+    def proxima_tanda(self, now: datetime, *, sin_esperar: bool = False) -> datetime | None:
+        """Cuándo hay que volver a avisar a la gente que está cerca, si sigue
+        sin nadie. `None` si ya salieron todas las tandas o si el turno no está
+        buscando. Las reglas, en `tandas_de_avisos.py`."""
+        libre_desde = self.searching_since or self.published_at
+        if self.status not in OPEN_STATUSES or libre_desde is None:
+            return None
+        return proxima_tanda(
+            libre_desde=libre_desde,
+            start_at=self.start_at,
+            ultima_tanda=self.escalated_at,
+            ahora=now,
+            sin_esperar=sin_esperar,
+        )
+
+    def cambio_de_publico(self, now: datetime) -> bool:
+        """El comercio cambió el puesto o la zona: los avisos que salieron fueron
+        para otra gente y la búsqueda arranca de nuevo. Devuelve si se avisa en
+        el momento.
+
+        La primera vez desde que está libre, sí: suele ser un error recién
+        publicado, o que se bajó alguien y ahora hace falta otra cosa, y cada
+        minuto cuenta. También si a nadie le había llegado, porque no hay a quién
+        cansar. Si no, lo hace el reloj a los 8 minutos del último cambio: ir y
+        volver entre dos puestos no puede mandarle un aviso por cambio a la misma
+        gente."""
+        en_el_momento = self.audience_changed_at is None or self.notified_count == 0
+        self._buscar_de_nuevo(now)
+        self.audience_changed_at = now
+        return en_el_momento
+
+    def _buscar_de_nuevo(self, now: datetime) -> None:
+        """Otra búsqueda: a cuántas personas se les avisó era de la anterior."""
+        self.searching_since = now
+        self.audience_changed_at = self.notified_count = None
+
+    @property
+    def pasa_a_urgente(self) -> datetime | None:
+        """Cuándo lo marca urgente Oído si nadie lo toma antes: 6 horas antes de
+        empezar. `None` si ya es urgente, si el comercio le sacó la marca o si
+        no está buscando."""
+        if self.status not in OPEN_STATUSES or self.urgent or self.urgent_at is not None:
+            return None
+        return _naive(self.start_at) - VENTANA_URGENTE
+
+    def marcar_urgente(self, now: datetime) -> bool:
+        """Lo marca urgente si ya le toca (`pasa_a_urgente`). Devuelve si lo
+        hizo."""
+        cuando = self.pasa_a_urgente
+        if cuando is None or _naive(now) < cuando:
+            return False
+        self.urgent = True
+        self.urgent_at = now
+        return True
+
+    def corregir_urgencia(self, marcado: bool, now: datetime) -> None:
+        """La marca que dejó el comercio al corregir el turno, con el horario
+        nuevo ya puesto.
+
+        La que él pone o saca, manda. La que puso Oído sigue al horario: si el
+        turno se corre y vuelve a haber tiempo, se va sola."""
+        falta_poco = self.status != ShiftStatus.BORRADOR and empieza_pronto(self.start_at, now)
+        if marcado != self.urgent:
+            self.urgent = marcado
+            # Sacársela a uno que empieza pronto se anota: si no, el reloj se la
+            # volvería a poner al minuto.
+            self.urgent_at = now if falta_poco and not marcado else None
+        elif self.urgent_at is not None and not falta_poco:
+            self.urgent = False
+            self.urgent_at = None
+
+    @property
+    def pedido_para_ya(self) -> bool:
+        """¿El comercio lo pidió para ya? Lo marcó urgente, o lo publicó con
+        menos de 6 horas de margen. La marca que pone Oído al acercarse la hora
+        no cuenta: ese turno se publicó con tiempo."""
+        if self.urgent and self.urgent_at is None:
+            return True
+        return self.published_at is not None and empieza_pronto(
+            self.start_at, self.published_at
+        )
+
     # --- Transiciones de estado ---
     def publish(self) -> None:
         """BORRADOR → PUBLICADO. Arranca el reloj de la métrica de cobertura
         (`published_at`, ver arriba)."""
         self._transition(ShiftStatus.BORRADOR, ShiftStatus.PUBLICADO, "publicar")
         self.published_at = datetime.now(timezone.utc)
+        self.searching_since = self.published_at
+        self.marcar_urgente(self.published_at)
 
     def start_searching(self) -> None:
         """PUBLICADO → BUSCANDO_PERSONAL."""
@@ -585,12 +691,13 @@ class Shift:
         el turno lo deja (`reject`, `worker_cancel`, `release_worker`,
         `no_show`, `unassign`, `expire_assignment`): libera el puesto y decide cómo sigue según la hora (U080).
 
-        - Todavía no empezó: vuelve a BUSCANDO_PERSONAL, como siempre.
+        - Todavía no empezó: vuelve a BUSCANDO_PERSONAL. Desde acá se cuenta la
+          próxima tanda de avisos (`searching_since`, ADR-0054) y, si falta
+          poco, pasa a urgente.
         - Ya empezó y le queda al menos `REOFFER_MIN_REMAINING` de horario:
           vuelve a BUSCANDO_PERSONAL **reofrecido como urgente**. Se ofrece
-          hasta `offered_until` (`is_open_for_applications`). `escalated_at` se marca
-          si no lo estaba: el aviso urgente sale con la reapertura, y la
-          escalada no tiene que mandarlo otra vez.
+          hasta `offered_until` (`is_open_for_applications`), y el aviso sale
+          con la reapertura: ya empezado, el reloj no manda más tandas.
         - Ya empezó y le queda menos: NO_CUBIERTO en la misma operación
           (decisión 19), guardando quién lo tenía igual que
           `mark_not_covered`.
@@ -614,11 +721,12 @@ class Shift:
         self.reconfirmed_at = None
         self.no_reconfirm_alert_sent_at = None
         self._clear_en_route()
+        if outcome is not Reapertura.SIN_CUBRIR:
+            self._buscar_de_nuevo(now)
+            self.marcar_urgente(now)
         if outcome is Reapertura.REOFRECIDO:
             self.reoffered_at = now
             self.urgent = True
-            if self.escalated_at is None:
-                self.escalated_at = now
         elif outcome is Reapertura.SIN_CUBRIR:
             if leaving is not None:
                 self.last_no_show_worker_profile_id = leaving

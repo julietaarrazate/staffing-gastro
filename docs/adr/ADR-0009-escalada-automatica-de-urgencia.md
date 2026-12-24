@@ -1,8 +1,10 @@
 # ADR-0009 — Escalada automática de urgencia si un turno no se cubre rápido
 
+> **Reemplazado por [ADR-0054](./ADR-0054-avisos-que-dicen-la-verdad.md) (2026-12-24).** La segunda tanda a los 8 minutos sigue, pero ya no marca el turno como urgente. Queda como registro de por qué se hizo.
+>
 > **Vigente desde el 2026-11-28:** los topes pasaron a 20 (primera tanda) y 40 (escalada), con una cuarta parte del cupo para gente nueva verificada (`shift/domain/cupo_de_avisos.py`, [historial](../historial/2026-11-28-cupo-de-avisos-con-lugar-para-nuevos.md)). Las cifras de abajo son las de la decisión original.
 
-**Estado:** aceptado · **Fecha:** 2026-08-02
+**Estado:** reemplazado por ADR-0054 · **Fecha:** 2026-08-02
 
 ## Contexto
 

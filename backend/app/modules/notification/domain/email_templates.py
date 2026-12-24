@@ -444,6 +444,25 @@ def render_new_admin_device_email_html(
     )
 
 
+def render_admin_alert_email_html(*, title: str, message: str, link: str) -> str:
+    """A quien administra: pasó algo que no puede esperar a que abra el panel
+    (ADR-0054). Corto a propósito y sin el nombre de la persona: el detalle
+    está del otro lado del botón."""
+    body = f"""
+    <p style="margin:0;font-family:{_LETRA};font-size:16px;line-height:1.6;color:{_TINTA};">{escape(message)}</p>
+    {_cta_button("Abrir en Oído", link)}
+    <p style="margin:18px 0 0;font-family:{_LETRA};font-size:13px;line-height:1.6;color:{_TINTA_APAGADA};">De cada tema mandamos un mail por hora como mucho. En la app te llegan todos los avisos.</p>
+    """
+    return _shell(
+        preheader=escape(message),
+        eyebrow="ADMINISTRACIÓN",
+        title_html=escape(title),
+        subtitle_html="",
+        body_html=body,
+        footer_note="Recibís este mail porque administrás Oído.",
+    )
+
+
 def render_account_deleted_email_html() -> str:
     """Confirmación de la baja de la cuenta (`AccountDeletionService`).
 

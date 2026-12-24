@@ -118,12 +118,20 @@ const DETALLE_USUARIO = {
   recent_shifts: [1, 2].map((k) => ({ id: `s${k}`, title: "Mozo para cena", position: "mozo", start_at: "2026-10-18T23:00:00Z", status: "finalizado", pay_amount: "25000.00" })),
   tickets: [{ id: "t1", subject: "No me llegan avisos", status: "abierto", created_at: "2026-10-19T12:00:00Z" }],
 };
-const VIVO = { generated_at: "2026-11-21T15:00:00Z", total: 2, urgent: 1, escalated: 1, no_shows: 0, shifts: [1, 2].map((k) => ({ id: `l${k}`, title: "Barra", position: "mozo", status: "publicado", start_at: "2026-11-21T22:00:00Z", end_at: "2026-11-22T02:00:00Z", city: "Palermo", company_name: "Bodegón Pepe", urgent: k === 1, escalated: k === 1, escalated_at: null, published_at: "2026-11-21T14:00:00Z", minutes_open: 25 * k, applications: k })) };
+const VIVO = { generated_at: "2026-11-21T15:00:00Z", total: 2, urgent: 1, nobody_near: 1, no_shows: 0, shifts: [1, 2].map((k) => ({ id: `l${k}`, title: "Barra", position: "mozo", status: "publicado", start_at: "2026-11-21T22:00:00Z", end_at: "2026-11-22T02:00:00Z", city: "Palermo", company_name: "Bodegón Pepe", urgent: k === 1, notified_count: k === 1 ? 0 : 12, published_at: "2026-11-21T14:00:00Z", minutes_open: 25 * k, applications: k })) };
 const LEADS = [1, 2].map((k) => ({ id: `ld${k}`, osm_ref: `n${k}`, name: `Bar ${k}`, kind: "restaurante", barrio: "Palermo", latitude: -34.5, longitude: -58.4, address: "Thames 1234", phone: "+5411", website: null, instagram: "@bar", email: null, status: "nuevo", notes: "", priority: 1, contacted_at: null, updated_at: null }));
 const PENDIENTES = ["Ana", "Beto"].map((n, i) => ({ claim_id: `c${i}`, user_id: `u${i}`, claim_type: "documento_verificado", full_name: `${n} Prueba`, company_name: null, submitted_at: "2026-10-20T12:00:00Z", evidences: [] }));
 
 
 // --- Admin: embudo, «Hoy» y servicios (copiado de admin-embudo-inactivos-hoy.spec.ts y admin-servicios.spec.ts) ---
+export const GENTE_POR_ZONA = {
+  people: 9, with_push: 5,
+  zones: [
+    { zone: "Palermo, CABA", people: 6, with_push: 4, skills: [{ skill: "mozo", people: 4, with_push: 3 }, { skill: "bachero", people: 3, with_push: 1 }] },
+    { zone: "San Isidro, Buenos Aires", people: 2, with_push: 0, skills: [{ skill: "mozo", people: 2, with_push: 0 }] },
+    { zone: null, people: 1, with_push: 1, skills: [{ skill: "mozo", people: 1, with_push: 1 }] },
+  ],
+};
 const HOY = { signups_workers: 3, signups_companies: 1, shifts_published: 5, shifts_covered: 2, applications: 9, unconfirmed_accounts: 14 };
 const paso = (key: string, count: number, prev: number | null, altas: number) => ({
   key, count, pct_of_previous: prev ? (count / prev) * 100 : null, pct_of_signups: altas === 0 ? null : (count / altas) * 100,
@@ -188,7 +196,7 @@ function contestar(rol: Rol, route: Route, vacio = false) {
   }
   const ok = (b: unknown) => route.fulfill(json(b));
   if (vacio && VACIABLES.some((r) => r.test(ruta))) return ok([]);
-  if (vacio && ruta === "/admin/live-shifts") return ok({ ...VIVO, total: 0, urgent: 0, escalated: 0, shifts: [] });
+  if (vacio && ruta === "/admin/live-shifts") return ok({ ...VIVO, total: 0, urgent: 0, nobody_near: 0, shifts: [] });
   if (vacio && ruta === "/admin/leads/summary") return ok({ counts: { nuevo: 0, contactado: 0, visitado: 0, interesado: 0, alta: 0, descartado: 0 }, total: 0 });
 
   if (ruta === "/auth/me") return rol === "publico" ? route.fulfill(json(deContrato("error_401_sin_sesion"), 401)) : ok(ME[rol]());
@@ -243,6 +251,7 @@ function contestar(rol: Rol, route: Route, vacio = false) {
   if (/^\/admin\/users\/[^/]+$/.test(ruta)) return ok(DETALLE_USUARIO);
   if (ruta === "/admin/period-metrics") return ok({ days: 7, current: PS(10), previous: PS(8), signups_by_origin: [{ origin: "instagram", workers: 3, companies: 1, total: 4 }] });
   if (ruta === "/admin/weekly-metrics") return ok({ weeks: WEEKS });
+  if (ruta === "/admin/people-by-zone") return ok(GENTE_POR_ZONA);
   if (ruta === "/admin/subscription-stats") return ok({ mrr_ars: "150000", total_companies: 40, companies_by_plan: { inicial: 30, pro: 10 }, companies_at_plan_limit: 2, billing_enabled: false, companies_with_chosen_plan: { inicial: 3 }, committed_companies: 3, committed_mrr_ars: "45000" });
   if (ruta === "/admin/live-shifts") return ok(VIVO);
   if (ruta === "/admin/leads") return ok(LEADS);

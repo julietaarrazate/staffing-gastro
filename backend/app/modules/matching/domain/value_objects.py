@@ -8,10 +8,10 @@ from dataclasses import dataclass
 # es la escala del puntaje de cercanía: 1 en el lugar, 0 en el borde.
 DEFAULT_MAX_RADIUS_KM = 25.0
 
-# Radio de la escalada a urgente (ADR-0009): el círculo más amplio al que
-# llega un turno que tarda en cubrirse, también como límite duro. Es además
-# el alcance máximo de «cerca» en las listas del trabajador: el feed del
-# Inicio y del Mapa no muestra nada más lejos que esto.
+# Radio de las tandas de avisos que siguen a la primera (ADR-0054): el círculo
+# más amplio al que llega un turno que tarda en cubrirse, también como límite
+# duro. Es además el alcance máximo de «cerca» en las listas del trabajador: el
+# feed del Inicio y del Mapa no muestra nada más lejos que esto.
 ESCALATION_RADIUS_KM = 40.0
 
 # Años de experiencia que ya representan el máximo puntaje en ese factor.

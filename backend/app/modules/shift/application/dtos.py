@@ -78,3 +78,6 @@ class EventResult:
     event_id: UUID
     requested: int
     shifts: list[Shift] = field(default_factory=list)
+    # A cuántas personas distintas les llegó el aviso, contando todos los
+    # puestos. `None` si no se pudo saber.
+    notified_count: int | None = None

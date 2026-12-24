@@ -34,4 +34,4 @@ class FavoriteRepository(ABC):
     async def list_worker_ids_by_company(self, company_id: UUID) -> set[UUID]:
         """Ids de perfil de todos los favoritos de un comercio, sin paginar ni
         enriquecer: lo que necesita el aviso de turno nuevo para incluirlos
-        siempre (`ShiftService._notify_nearby_workers`)."""
+        siempre (`TandasMixin._rank_nearby`)."""

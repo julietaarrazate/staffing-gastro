@@ -306,9 +306,19 @@ listados más abajo.
   falta verificar (`eligible_applicants_count`), empuja a invitar cuando
   nadie se postuló y avisa una vez si nadie aceptó. No abre el CV ni
   descuenta del plan. Eventos con varios puestos: fase 2.
+- **A cuánta gente le llegó, y avisos que no gritan** (2026-12-24, ADR-0054): el
+  comercio lee «Le avisamos a 12 personas cerca» o «Todavía no encontramos gente cerca
+  para este turno» (con «Compartir el turno» y, pasado un rato, «Buscar de nuevo») al
+  publicar, en el Panel y en Candidatos. La
+  segunda tanda sale a los 8 minutos y el último llamado 6 horas antes; de madrugada
+  espera lo que puede esperar. **Urgente** es sólo lo que marca el comercio o lo que
+  empieza en menos de 6 horas. Cada aviso abre el turno del que habla. La
+  administración se entera en el momento, en la app y por mail, de un «no cobré», una
+  consulta a soporte, una identidad que frena un turno y un turno sin gente cerca; y
+  ve «Gente por zona» en Métricas.
 - **«Cerca» es un límite, no una preferencia** (2026-11-13): el aviso
   «Turno cerca tuyo» sale sólo a quien está a 25 km o menos del turno (40 km
-  en la escalada a urgente), y lo mismo los recomendados que ve el comercio.
+  en las tandas que siguen), y lo mismo los recomendados que ve el comercio.
   El Inicio y el Mapa del trabajador muestran sólo los turnos a 40 km o
   menos de la **zona de su perfil**, o de donde está si tiene "Disponible
   ahora" prendido y vigente (ADR-0043, 2026-12-19); Buscar muestra todo. Sin

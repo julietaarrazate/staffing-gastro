@@ -1,5 +1,9 @@
 # Propuesta: cubrir el turno en minutos (matching, plan B, costos e identidad)
 
+> **2026-12-24:** las tandas de avisos y qué es urgente ya se decidieron, en el
+> [ADR-0054](../adr/ADR-0054-avisos-que-dicen-la-verdad.md). Donde esta propuesta habla de
+> «la escalada a los 8 minutos», hoy son tres tandas y no marcan el turno.
+
 **Estado:** propuesta para ir puliendo, no decidida. Si una parte se aprueba,
 pasa a un ADR propio. **Fecha:** 2026-10-14 (actualizada el 2026-10-20).
 

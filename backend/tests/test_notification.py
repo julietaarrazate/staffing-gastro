@@ -197,7 +197,7 @@ async def test_notifications_pagination(client: AsyncClient):
     # Cada turno le genera DOS avisos al trabajador: el de "turno nuevo cerca
     # tuyo" al publicarse y el de "te asignaron" al asignárselo.
     assert len(todas) == 6
-    assert len([n for n in todas if n["type"] == "new_shift_nearby"]) == 3
+    assert len([n for n in todas if n["type"] == "urgent_shift_nearby"]) == 3
     assert len([n for n in todas if n["type"] == "shift_assigned"]) == 3
 
     limited = await client.get(
@@ -465,7 +465,11 @@ async def test_new_shift_nearby_says_when_and_how_much(client: AsyncClient):
     worker_headers, _ = await _worker_with_profile(client, "n_worker_near@staffya.com")
     employer_headers = await _employer_with_company(client, "n_emp_near@staffya.com")
     created = await client.post(
-        "/api/v1/shifts", headers=employer_headers, json=_shift_payload(urgent=False)
+        "/api/v1/shifts",
+        headers=employer_headers,
+        json=_shift_payload(
+            urgent=False, start_at="2030-06-30T20:00:00", end_at="2030-07-01T03:00:00"
+        ),
     )
     shift_id = created.json()["id"]
     await client.post(f"/api/v1/shifts/{shift_id}/publish", headers=employer_headers)
@@ -473,6 +477,6 @@ async def test_new_shift_nearby_says_when_and_how_much(client: AsyncClient):
     body = (await client.get("/api/v1/notifications", headers=worker_headers)).json()
     cerca = [n for n in body if n["type"] == "new_shift_nearby"]
     assert len(cerca) == 1
-    assert cerca[0]["title"].startswith("Mozo/a el domingo 28/06 a las ")
+    assert cerca[0]["title"].startswith("Mozo/a el domingo 30/06 a las ")
     assert cerca[0]["title"].endswith(", cerca tuyo")
     assert cerca[0]["message"] == "Bar Palermo paga $70.000 por 7 horas. Si te sirve, postulate."

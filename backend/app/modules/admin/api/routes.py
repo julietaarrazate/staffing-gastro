@@ -33,6 +33,7 @@ from app.modules.admin.api.schemas import (
     LiveShiftsResponse,
     PaymentCommitmentRequest,
     FunnelResponse,
+    PeopleByZoneResponse,
     PeriodMetricsResponse,
     PlatformStatsResponse,
     RenameUserRequest,
@@ -123,12 +124,21 @@ async def live_shifts(
     _: AdminDep,
     service: ServiceDep,
     urgent: bool = False,
-    escalated: bool = False,
+    nobody_near: bool = False,
     no_shows: bool = False,
 ):
     return await service.list_live_shifts(
-        urgent_only=urgent, escalated_only=escalated, no_shows_only=no_shows
+        urgent_only=urgent, nobody_near_only=nobody_near, no_shows_only=no_shows
     )
+
+
+@router.get(
+    "/people-by-zone",
+    response_model=PeopleByZoneResponse,
+    summary="Gente disponible por zona y puesto, y cuántos tienen avisos en el teléfono",
+)
+async def people_by_zone(_: AdminDep, service: ServiceDep):
+    return await service.get_people_by_zone()
 
 
 @router.get(

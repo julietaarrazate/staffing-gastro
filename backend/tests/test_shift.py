@@ -1195,18 +1195,18 @@ async def test_publicar_avisa_a_los_trabajadores_cercanos(client: AsyncClient):
     # Al trabajador le llegó el aviso, y abre el turno (donde puede postularse):
     # con el Inicio abierto, un link a /feed no hacía nada al tocarlo.
     despues = await client.get("/api/v1/notifications", headers=worker_headers)
-    avisos = [n for n in despues.json() if n["type"] == "new_shift_nearby"]
+    avisos = [n for n in despues.json() if n["type"] == "urgent_shift_nearby"]
     assert len(avisos) == 1
     assert avisos[0]["link"] == f"/turno/{shift_id}"
     assert "Bar Palermo" in avisos[0]["message"]
     # El turno de `_shift_payload` es urgente: el aviso lo dice desde la
-    # primera tanda, sin esperar a la escalada automática (ADR-0009).
+    # primera tanda.
     assert avisos[0]["title"].startswith("¡Urgente!")
 
 
 async def test_publicar_turno_no_urgente_avisa_sin_decir_urgente(client: AsyncClient):
-    """Contracara del anterior: un turno común no se anuncia como urgente
-    (si todo dice "¡Urgente!", nada lo es)."""
+    """Contracara del anterior: un turno común, para dentro de unos días, no se
+    anuncia como urgente (si todo dice "¡Urgente!", nada lo es)."""
     worker_headers = await auth_headers(client, "worker", "cercano2@staffya.com")
     await client.post(
         "/api/v1/workers/me/profile",
@@ -1223,7 +1223,11 @@ async def test_publicar_turno_no_urgente_avisa_sin_decir_urgente(client: AsyncCl
     created = await client.post(
         "/api/v1/shifts",
         headers=employer_headers,
-        json=_shift_payload(urgent=False),
+        json=_shift_payload(
+            urgent=False,
+            start_at=(datetime.now(timezone.utc) + timedelta(days=2)).isoformat(),
+            end_at=(datetime.now(timezone.utc) + timedelta(days=2, hours=7)).isoformat(),
+        ),
     )
     await client.post(
         f"/api/v1/shifts/{created.json()['id']}/publish", headers=employer_headers
@@ -1297,10 +1301,11 @@ async def test_create_event_publishes_all_roles_with_shared_event_id(client: Asy
 
 
 def _event_payload(**overrides) -> dict:
+    start = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=10)
     payload = {
         "name": "Boda Martínez",
-        "start_at": "2026-09-10T20:00:00",
-        "end_at": "2026-09-11T02:00:00",
+        "start_at": start.isoformat(),
+        "end_at": (start + timedelta(hours=6)).isoformat(),
         "roles": [{"position": "mozo", "count": 2, "pay_amount": "50000.00"}],
     }
     payload.update(overrides)

@@ -1,7 +1,7 @@
 """Adaptador SQLAlchemy del ShiftRepository."""
 
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from statistics import median
@@ -41,6 +41,7 @@ from app.modules.shift.domain.repositories import (
     WorkerEarningsTotals,
 )
 from app.modules.shift.domain.salida import SalidaMarcadaPor
+from app.modules.shift.domain.schedule import mismo_instante
 from app.modules.shift.domain.value_objects import (
     COMMITTED_STATUSES,
     COMPLETED_STATUSES,
@@ -161,6 +162,10 @@ def _to_entity(model: ShiftModel) -> Shift:
         confirm_reminder_sent_at=model.confirm_reminder_sent_at,
         first_confirmed_at=model.first_confirmed_at,
         escalated_at=model.escalated_at,
+        searching_since=model.searching_since,
+        audience_changed_at=model.audience_changed_at,
+        urgent_at=model.urgent_at,
+        notified_count=model.notified_count,
         reoffered_at=model.reoffered_at,
         confirmed_at=model.confirmed_at,
         prorated_pay_amount=model.prorated_pay_amount,
@@ -236,7 +241,15 @@ def _apply_fields(model: ShiftModel, shift: Shift) -> None:
     model.assigned_at = shift.assigned_at
     model.confirm_by = shift.confirm_by
     model.first_confirmed_at = shift.first_confirmed_at
-    model.escalated_at = shift.escalated_at
+    # `escalated_at` y `notified_count` son marcas de sistema
+    # (`mark_wide_notice`, `record_notified`): la entidad no las escribe, así
+    # que no se pisan acá. Lo único: con otra búsqueda, a cuántas personas se
+    # les avisó se cuenta de nuevo, la haya empezado quien la haya empezado.
+    if not mismo_instante(model.searching_since, shift.searching_since):
+        model.notified_count = None
+    model.searching_since = shift.searching_since
+    model.audience_changed_at = shift.audience_changed_at
+    model.urgent_at = shift.urgent_at
     model.reoffered_at = shift.reoffered_at
     model.confirmed_at = shift.confirmed_at
     model.prorated_pay_amount = shift.prorated_pay_amount
@@ -750,17 +763,67 @@ class SqlAlchemyShiftRepository(ShiftRepository):
         result = await self._session.execute(stmt)
         return [_to_entity(m) for m in result.scalars().all()]
 
-    async def list_open_awaiting_escalation(self) -> list[Shift]:
+    async def list_still_searching(self, now: datetime) -> list[Shift]:
         stmt = select(ShiftModel).where(
             ShiftModel.status.in_([s.value for s in OPEN_STATUSES]),
             ShiftModel.published_at.is_not(None),
-            ShiftModel.escalated_at.is_(None),
-            # Oculto mientras el comercio está suspendido (ADR-0024): escalar
-            # avisaría de un turno que nadie puede ver. Si se reactiva, entra.
+            ShiftModel.start_at > _en_utc(now),
+            # Oculto mientras el comercio está suspendido (ADR-0024): avisar
+            # sería ofrecer un turno que nadie puede ver. Si se reactiva, entra.
             _from_active_company(),
         )
         result = await self._session.execute(stmt)
         return [_to_entity(m) for m in result.scalars().all()]
+
+    async def mark_wide_notice(
+        self, shift_id: UUID, at: datetime, *, previous: datetime | None
+    ) -> bool:
+        # UPDATE masivo (Core), como `mark_reconfirmation`: no sube la versión y
+        # el WHERE corta la carrera con quien lo tomó o con otra pasada.
+        result = await self._session.execute(
+            update(ShiftModel)
+            .where(
+                ShiftModel.id == shift_id,
+                ShiftModel.status.in_([s.value for s in OPEN_STATUSES]),
+                ShiftModel.escalated_at.is_(None)
+                if previous is None
+                else ShiftModel.escalated_at == _en_utc(previous),
+            )
+            .values(escalated_at=at)
+            .execution_options(synchronize_session=False)
+        )
+        await self._session.commit()
+        return result.rowcount == 1
+
+    async def forget_notices(self, shift_id: UUID, *, wide_too: bool) -> None:
+        olvidar = {"notified_count": None} | ({"escalated_at": None} if wide_too else {})
+        await self._session.execute(
+            update(ShiftModel)
+            .where(ShiftModel.id == shift_id)
+            .values(**olvidar)
+            .execution_options(synchronize_session=False)
+        )
+        await self._session.commit()
+
+    async def record_notified(self, reach: Mapping[UUID, int]) -> None:
+        por_alcance: dict[int, list[UUID]] = {}
+        for shift_id, personas in reach.items():
+            por_alcance.setdefault(personas, []).append(shift_id)
+        for personas, shift_ids in por_alcance.items():
+            for tanda in chunks(shift_ids):
+                await self._session.execute(
+                    update(ShiftModel)
+                    .where(
+                        ShiftModel.id.in_(tanda),
+                        or_(
+                            ShiftModel.notified_count.is_(None),
+                            ShiftModel.notified_count < personas,
+                        ),
+                    )
+                    .values(notified_count=personas)
+                    .execution_options(synchronize_session=False)
+                )
+        await self._session.commit()
 
     async def list_awaiting_coverage_check(self) -> list[Shift]:
         stmt = select(ShiftModel).where(
@@ -1004,7 +1067,9 @@ class SqlAlchemyShiftRepository(ShiftRepository):
         result = await self._session.execute(stmt)
         return [_to_entity(m) for m in result.scalars().all()]
 
-    async def list_live(self, *, limit: int = 200) -> list[Shift]:
+    async def list_live(
+        self, *, limit: int = 200, urgent_only: bool = False, nobody_near_only: bool = False
+    ) -> list[Shift]:
         stmt = (
             select(ShiftModel)
             .where(
@@ -1015,14 +1080,17 @@ class SqlAlchemyShiftRepository(ShiftRepository):
             )
             .order_by(
                 ShiftModel.urgent.desc(),
-                # `IS NULL` da falso para los escalados: van antes.
-                ShiftModel.escalated_at.is_(None),
+                case((ShiftModel.notified_count == 0, 0), else_=1),
                 # Más reciente primero: con tope, lo que se corta es lo viejo
                 # y no los turnos recién publicados.
                 ShiftModel.published_at.desc(),
             )
             .limit(limit)
         )
+        if urgent_only:
+            stmt = stmt.where(ShiftModel.urgent.is_(True))
+        if nobody_near_only:
+            stmt = stmt.where(ShiftModel.notified_count == 0)
         result = await self._session.execute(stmt)
         return [_to_entity(m) for m in result.scalars().all()]
 
@@ -1034,8 +1102,8 @@ class SqlAlchemyShiftRepository(ShiftRepository):
         stmt = select(
             func.sum(case((live, 1), else_=0)).label("total"),
             func.sum(case((live & ShiftModel.urgent.is_(True), 1), else_=0)).label("urgent"),
-            func.sum(case((live & ShiftModel.escalated_at.is_not(None), 1), else_=0)).label(
-                "escalated"
+            func.sum(case((live & (ShiftModel.notified_count == 0), 1), else_=0)).label(
+                "nobody_near"
             ),
             func.sum(case((no_show_today & ShiftModel.published_at.is_not(None), 1), else_=0)).label(
                 "no_shows"
@@ -1046,7 +1114,7 @@ class SqlAlchemyShiftRepository(ShiftRepository):
         return ShiftLiveCounts(
             total=row.total or 0,
             urgent=row.urgent or 0,
-            escalated=row.escalated or 0,
+            nobody_near=row.nobody_near or 0,
             no_shows=row.no_shows or 0,
         )
 

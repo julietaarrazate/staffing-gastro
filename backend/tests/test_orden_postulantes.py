@@ -221,10 +221,15 @@ def test_los_pesos_del_programado_no_premian_la_distancia():
 
 # --- API ----------------------------------------------------------------------
 
-INICIO = "2026-06-28T20:00:00"
+# Dentro de tres días de verdad: uno que empieza en menos de 6 horas ya se publica
+# urgente (ADR-0054) y acá hace falta uno programado.
+_EMPIEZA = (datetime.now(timezone.utc) + timedelta(days=3)).replace(
+    hour=20, minute=0, second=0, microsecond=0
+)
+INICIO = _EMPIEZA.isoformat()
 # Con este reloj el turno de `INICIO` es programado; con el otro, urgente.
-RELOJ_PROGRAMADO = datetime(2026, 6, 25, 12, 0, tzinfo=timezone.utc)
-RELOJ_URGENTE = datetime(2026, 6, 28, 21, 0, tzinfo=timezone.utc)
+RELOJ_PROGRAMADO = _EMPIEZA - timedelta(days=3)
+RELOJ_URGENTE = _EMPIEZA + timedelta(hours=1)
 
 
 def _reloj(monkeypatch, instante: datetime) -> None:
@@ -261,7 +266,7 @@ async def _turno(client: AsyncClient, comercio: dict, **cambios) -> str:
         "position": "mozo",
         "quantity": 1,
         "start_at": INICIO,
-        "end_at": "2026-06-29T03:00:00",
+        "end_at": (_EMPIEZA + timedelta(hours=7)).isoformat(),
         "pay_amount": "70000.00",
         "latitude": -34.58,
         "longitude": -58.43,

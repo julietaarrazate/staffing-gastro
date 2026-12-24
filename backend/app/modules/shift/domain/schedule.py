@@ -60,9 +60,11 @@ def validar_horario_nuevo(
         )
 
 
-def mismo_instante(a: datetime, b: datetime) -> bool:
+def mismo_instante(a: datetime | None, b: datetime | None) -> bool:
     """Compara como instantes, no como texto: la base devuelve las fechas con o
     sin zona según el motor."""
+    if a is None or b is None:
+        return a is b
     return _utc(a) == _utc(b)
 
 

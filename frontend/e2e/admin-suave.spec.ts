@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { GENTE_POR_ZONA } from "./guardian-mocks";
 import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
 
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
@@ -29,9 +30,10 @@ async function mock(page: Page, opts: { vacio?: boolean } = {}) {
   await page.route(/\/api\/v1\/admin\/users\/u\d+$/, (r) => r.fulfill(json(DETAIL(new URL(r.request().url()).pathname.split("/").pop()!))));
   await page.route("**/api/v1/admin/period-metrics**", (r) => r.fulfill(json({ days: 7, current: PS(10), previous: PS(8), signups_by_origin: [{ origin: "instagram", workers: 3, companies: 1, total: 4 }, { origin: null, workers: 1, companies: 0, total: 1 }] })));
   await page.route("**/api/v1/admin/weekly-metrics**", (r) => r.fulfill(json({ weeks: WEEKS })));
+  await page.route("**/api/v1/admin/people-by-zone", (r) => r.fulfill(json(GENTE_POR_ZONA)));
   await page.route("**/api/v1/admin/subscription-stats", (r) => r.fulfill(json({ mrr_ars: "150000", total_companies: 40, companies_by_plan: { inicial: 30, pro: 10 }, companies_at_plan_limit: 2, billing_enabled: false, committed_companies: 3, committed_mrr_ars: "45000" })));
   await page.route("**/api/v1/auth/2fa", (r) => r.fulfill(json({ enabled: true, enabled_at: "2026-10-01T12:00:00Z", recovery_codes_left: 8 })));
-  await page.route("**/api/v1/admin/live-shifts**", (r) => r.fulfill(json({ generated_at: "2026-11-21T15:00:00Z", total: 3, urgent: 1, escalated: 1, no_shows: 1, shifts: [1, 2, 3].map((k) => ({ id: `l${k}`, title: k === 1 ? "Cobertura de salón para el evento de la empresa con un título larguísimo" : "Barra", position: "mozo", status: "publicado", start_at: "2026-11-21T22:00:00Z", end_at: "2026-11-22T02:00:00Z", city: "Palermo", company_name: "Bodegón Pepe", urgent: k === 1, escalated: k === 1, escalated_at: null, published_at: "2026-11-21T14:00:00Z", minutes_open: 25 * k, applications: k })) })));
+  await page.route("**/api/v1/admin/live-shifts**", (r) => r.fulfill(json({ generated_at: "2026-11-21T15:00:00Z", total: 3, urgent: 1, nobody_near: 1, no_shows: 1, shifts: [1, 2, 3].map((k) => ({ id: `l${k}`, title: k === 1 ? "Cobertura de salón para el evento de la empresa con un título larguísimo" : "Barra", position: "mozo", status: "publicado", start_at: "2026-11-21T22:00:00Z", end_at: "2026-11-22T02:00:00Z", city: "Palermo", company_name: "Bodegón Pepe", urgent: k === 1, notified_count: k === 1 ? 0 : 12, published_at: "2026-11-21T14:00:00Z", minutes_open: 25 * k, applications: k })) })));
   await page.route("**/api/v1/admin/leads?**", (r) => r.fulfill(json(opts.vacio ? [] : [1, 2, 3].map((k) => ({ id: `ld${k}`, osm_ref: `n${k}`, name: k === 1 ? "Restaurante con un nombre larguísimo que no entra en una línea del celular" : `Bar ${k}`, kind: "restaurante", barrio: "Palermo", latitude: -34.5, longitude: -58.4, address: "Thames 1234", phone: "+5411", website: null, instagram: "@bar", email: null, status: "nuevo", notes: "", priority: 1, contacted_at: null, updated_at: null })))));
 }
 

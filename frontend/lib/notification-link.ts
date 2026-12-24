@@ -53,8 +53,7 @@ const BY_TYPE: Record<NotificationType, string> = {
   shift_invitations_unanswered: "/shifts",
   // Sólo para avisos viejos sin `link`: los nuevos traen `/turno/<id>`.
   new_shift_nearby: "/feed",
-  // Escalada automática de urgencia (ADR-0009): mismo destino que el aviso
-  // común, el turno todavía no es suyo.
+  // El mismo aviso con un turno urgente (ADR-0054): mismo destino, todavía no es suyo.
   urgent_shift_nearby: "/feed",
   // Se canceló un turno al que estaba postulado: esa postulación ya no figura
   // en ninguna lista suya, lo útil es el Inicio con los otros turnos.
@@ -65,6 +64,8 @@ const BY_TYPE: Record<NotificationType, string> = {
   chat_message: "/chats",
   review_received: "/profile",
   support_reply: "/support",
+  // Al equipo de Oído (ADR-0054): cada aviso trae su link; éste es el respaldo.
+  admin_alert: "/admin",
   // Un admin aprobó o rechazó una verificación: el resultado y el motivo se
   // ven en el perfil, donde se vuelve a mandar si hizo falta.
   verification_decided: "/profile",

@@ -22,6 +22,16 @@ class ApplicationStats:
     accepted: int
 
 
+class IdentityReviewNudge(ABC):
+    """Puerto hacia `verification`."""
+
+    @abstractmethod
+    async def postulacion_nueva(self, worker_user_id: UUID) -> None:
+        """Esa persona se acaba de postular. Si su identidad está en revisión,
+        la administración se entera: sin el sello el comercio no la puede
+        elegir. No lanza."""
+
+
 class ShiftApplicationRepository(ABC):
     """Puerto de persistencia para las postulaciones."""
 

@@ -25,6 +25,7 @@ from app.modules.notification.domain.email_templates import (
     _MARCA_URL,
     _NEGRO,
     _TOMATE,
+    render_admin_alert_email_html,
     render_confirm_email_html,
     render_identity_verification_email_html,
     render_password_reset_email_html,
@@ -65,6 +66,9 @@ _PLANTILLAS = {
     "entraron_con_google": lambda: render_google_claimed_account_email_html("Ana", _LINK),
     "aviso_del_plan": lambda: render_subscription_email_html(
         "Bar Pepe", title="Tu plan vence en 3 días", text="Renovalo para seguir publicando.", cta_label="Renovar", link=_LINK
+    ),
+    "aviso_a_la_administracion": lambda: render_admin_alert_email_html(
+        title="Nueva consulta de soporte", message="Tema: Pagos. Abrila para contestar.", link=_LINK
     ),
 }
 

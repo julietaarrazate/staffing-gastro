@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.database import get_session
 from app.modules.application.application.services import ApplicationService
+from app.modules.application.infrastructure.identity_gateway import VerificationReviewNudge
 from app.modules.application.infrastructure.repositories import (
     SqlAlchemyShiftApplicationRepository,
 )
@@ -15,6 +16,8 @@ from app.modules.company.infrastructure.repositories import (
     SqlAlchemyCompanyProfileRepository,
 )
 from app.modules.identity.infrastructure.repositories import SqlAlchemyUserRepository
+from app.modules.notification.api.dependencies import get_admin_alerts
+from app.modules.notification.domain.admin_alerts import AdminAlerts
 from app.modules.notification.infrastructure.repositories import (
     SqlAlchemyNotificationRepository,
 )
@@ -26,6 +29,7 @@ from app.modules.worker.infrastructure.repositories import (
 
 def get_application_service(
     session: Annotated[AsyncSession, Depends(get_session)],
+    admin_alerts: Annotated[AdminAlerts, Depends(get_admin_alerts)],
 ) -> ApplicationService:
     return ApplicationService(
         applications=SqlAlchemyShiftApplicationRepository(session),
@@ -35,4 +39,10 @@ def get_application_service(
         workers=SqlAlchemyWorkerProfileRepository(session),
         users=SqlAlchemyUserRepository(session),
         urgente_directo=settings.urgente_directo,
+        # Sólo frena a alguien si el sello hace falta para que la elijan.
+        identity_review=(
+            VerificationReviewNudge(session, admin_alerts)
+            if settings.verificacion_obligatoria
+            else None
+        ),
     )

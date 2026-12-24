@@ -14,6 +14,7 @@ from uuid import UUID
 
 from app.core.config import settings
 from app.core.dt import naive as _naive
+from app.core.geo import normalize_city
 from app.core.security import create_access_token, hash_password_async
 from app.core.tz import now_art, to_art
 from app.modules.admin.application.dtos import (
@@ -31,16 +32,19 @@ from app.modules.admin.application.dtos import (
     FunnelStep,
     LiveShiftRow,
     LiveShiftsBoard,
+    PeopleByZone,
     PeriodMetrics,
     PeriodSummary,
     PlatformStats,
     SignupsByOrigin,
+    SkillReach,
     SubscriptionStats,
     TestAccount,
     TodayCounts,
     TodayNumbers,
     WeeklyMetrics,
     WeekSummary,
+    ZoneReach,
 )
 from app.modules.admin.application.exceptions import (
     CannotImpersonateAdminError,
@@ -73,6 +77,7 @@ from app.modules.identity.domain.repositories import (
     UserRepository,
 )
 from app.modules.identity.domain.value_objects import AdminDemotion, UserRole, UserStatus
+from app.modules.matching.domain.repositories import CandidateRepository, PeopleGroup
 from app.modules.shift.domain.value_objects import (
     ADMIN_CHECK_OUT_STATUSES,
     ShiftStatus,
@@ -136,6 +141,41 @@ def _signups_by_origin(rows: list[SignupOriginCount]) -> list[SignupsByOrigin]:
         for origin, counts in by_origin.items()
     ]
     return sorted(result, key=lambda s: (s.origin is None, -s.total, s.origin or ""))
+
+
+def _people_by_zone(groups: list[PeopleGroup]) -> PeopleByZone:
+    """Una fila por zona, la de más gente primero y la de quien no cargó
+    ninguna al final. La zona es texto libre en los perfiles de antes:
+    «Córdoba» y «cordoba » son la misma, con el nombre que más se repite."""
+    zones: dict[str | None, ZoneReach] = {}
+    skills: dict[tuple[str | None, str], SkillReach] = {}
+    names: dict[str | None, dict[str, int]] = {}
+    for group in groups:
+        key = normalize_city(group.city)
+        zone = zones.setdefault(key, ZoneReach(zone=None))
+        zone.people += group.people
+        zone.with_push += group.with_push
+        if key is not None and group.city is not None:
+            written = names.setdefault(key, {})
+            name = group.city.strip()
+            written[name] = written.get(name, 0) + group.people
+        for name in dict.fromkeys(group.skills):
+            if (key, name) not in skills:
+                skills[key, name] = SkillReach(skill=name)
+                zone.skills.append(skills[key, name])
+            skills[key, name].people += group.people
+            skills[key, name].with_push += group.with_push
+    for key, zone in zones.items():
+        if key is not None:
+            zone.zone = min(names[key], key=lambda n: (-names[key][n], n))
+        zone.skills.sort(key=lambda s: (-s.people, s.skill))
+    return PeopleByZone(
+        people=sum(g.people for g in groups),
+        with_push=sum(g.with_push for g in groups),
+        zones=sorted(
+            zones.values(), key=lambda z: (z.zone is None, -z.people, z.zone or "")
+        ),
+    )
 
 
 # Cuánto hace sin actividad una cuenta para entrar a «Inactivos» (días que
@@ -216,7 +256,11 @@ class AdminService:
         # él, la marca cambia igual y el promedio se corrige en la próxima
         # reseña.
         reputation_refresher: Callable[[UUID], Awaitable[None]] | None = None,
+        # A quién se le puede avisar de un turno, por puerto del módulo que
+        # busca gente: el tablero cuenta a los mismos.
+        candidates: CandidateRepository | None = None,
     ) -> None:
+        self._candidates = candidates
         self._claims = claims
         self._reputation_refresher = reputation_refresher
         self._identity_status = identity_status
@@ -668,7 +712,7 @@ class AdminService:
         self,
         *,
         urgent_only: bool = False,
-        escalated_only: bool = False,
+        nobody_near_only: bool = False,
         no_shows_only: bool = False,
         now: datetime | None = None,
     ) -> LiveShiftsBoard:
@@ -681,7 +725,11 @@ class AdminService:
         hoy (las mismas que cuenta la portada), estén o no cubiertas de
         nuevo; los totales son siempre los de la lista en vivo."""
         now = now or now_art()
-        live = await self._shifts.list_live(limit=self.LIVE_SHIFTS_LIMIT)
+        live = await self._shifts.list_live(
+            limit=self.LIVE_SHIFTS_LIMIT,
+            urgent_only=urgent_only,
+            nobody_near_only=nobody_near_only,
+        )
         day_start, day_end = day_bounds(now)
         absent = await self._shifts.list_no_shows(
             day_start=day_start, day_end=day_end, limit=self.LIVE_SHIFTS_LIMIT
@@ -701,8 +749,7 @@ class AdminService:
                 city=s.city,
                 company_name=companies[s.company_id].name if s.company_id in companies else None,
                 urgent=s.urgent,
-                escalated=s.escalated_at is not None,
-                escalated_at=s.escalated_at,
+                notified_count=s.notified_count,
                 published_at=s.published_at,
                 minutes_open=max(
                     int((now - to_art(s.published_at)).total_seconds() // 60), 0
@@ -716,14 +763,6 @@ class AdminService:
 
         rows = [_row(s) for s in live if s.published_at is not None]
         absent_rows = [_row(s) for s in absent if s.published_at is not None]
-        if no_shows_only:
-            shown = absent_rows
-        else:
-            shown = [
-                r
-                for r in rows
-                if (not urgent_only or r.urgent) and (not escalated_only or r.escalated)
-            ]
         # Totales sobre TODO (consulta de conteo aparte), no sobre las filas
         # cortadas por el tope.
         counts = await self._shifts.count_live(day_start=day_start, day_end=day_end)
@@ -731,12 +770,19 @@ class AdminService:
             generated_at=now,
             total=counts.total,
             urgent=counts.urgent,
-            escalated=counts.escalated,
+            nobody_near=counts.nobody_near,
             no_shows=counts.no_shows,
             shown_live=len(rows),
             limit=self.LIVE_SHIFTS_LIMIT,
-            shifts=shown,
+            shifts=absent_rows if no_shows_only else rows,
         )
+
+    async def get_people_by_zone(self) -> PeopleByZone:
+        """A cuánta gente le puede llegar un turno, por zona y puesto, y
+        cuántos se enteran en el momento: de eso depende cubrir en 10 minutos.
+        Sólo cuentas reales."""
+        assert self._candidates is not None
+        return _people_by_zone(await self._candidates.count_people(arenero=False))
 
     async def get_today_counts(self, *, now: datetime | None = None) -> TodayCounts:
         """Urgentes sin cubrir y ausencias del día argentino de hoy, para

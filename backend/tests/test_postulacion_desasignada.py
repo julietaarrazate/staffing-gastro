@@ -399,7 +399,8 @@ async def test_confirmar_avisa_una_vez_las_postulaciones_que_se_retiraron(client
     assert '"Salón" en Bar Palermo' in aviso["message"]
     assert "Domingo" not in aviso["message"]
     assert "podés volver a postularte" in aviso["message"]
-    assert aviso["link"] == "/my-shifts"
+    # Abre el turno que quedó confirmado: es el motivo de que se retiraran.
+    assert aviso["link"] == f"/my-shifts?turno={confirmado}"
     assert (await _mine(client, ana, libre))["status"] == "pendiente"
     assert (await _mine(client, ana, pisado_1))["status"] == "retirada"
 
@@ -503,7 +504,9 @@ async def test_no_marca_a_quien_volvio_a_tener_el_turno(client: AsyncClient, ses
     assert (await _assign(client, shift_id, employer, ana_id)).status_code == 200
 
     async with session_factory() as session:
-        service = get_shift_service(session, email_sender=None, background_tasks=BackgroundTasks())
+        service = get_shift_service(
+            session, email_sender=None, background_tasks=BackgroundTasks(), admin_alerts=None
+        )
         await service._mark_unassigned(UUID(shift_id), UUID(ana_id), Motivo.RECHAZO)
 
     mine = await _mine(client, ana, shift_id)

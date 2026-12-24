@@ -33,6 +33,18 @@ class NearArea:
         return cls(latitude, longitude, radius_km + cls.MARGIN_KM)
 
 
+@dataclass(frozen=True)
+class PeopleGroup:
+    """Personas disponibles que comparten zona y puestos: cuántas son y cuántas
+    tienen los avisos prendidos en algún teléfono. `city` es el texto del
+    perfil, sin normalizar."""
+
+    city: str | None
+    skills: tuple[str, ...]
+    people: int
+    with_push: int
+
+
 class CandidateRepository(ABC):
     """Puerto de lectura de candidatos elegibles para un turno."""
 
@@ -57,3 +69,8 @@ class CandidateRepository(ABC):
         Sólo cuentas con rol trabajador y activas: un perfil de trabajador
         colgado de un admin o de una cuenta suspendida no es candidato ni
         recibe avisos de turnos cerca."""
+
+    @abstractmethod
+    async def count_people(self, arenero: bool | None = None) -> list[PeopleGroup]:
+        """Cuánta gente hay para avisarle, agrupada por zona y puestos. Las
+        mismas personas que `list_available` sin filtros, contadas."""

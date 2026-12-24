@@ -86,7 +86,7 @@ perfil (ciudad/barrio como texto + latitud/longitud opcionales).
   preferencia y un turno se le avisaba como «cerca tuyo» a alguien de otra
   provincia): fuera del radio no se avisa, no se recomienda y no se muestra
   en el Inicio ni en el Mapa. 25 km para el primer aviso y los recomendados,
-  40 km para la escalada y para el feed. Adentro del radio sigue siendo el
+  40 km para las tandas que siguen y para el feed. Adentro del radio sigue siendo el
   factor de mayor peso del puntaje (coherente con la meta de **< 10 minutos**).
 - La ubicación del comercio es la del **turno** (dónde se trabaja), no
   necesariamente el domicilio legal.

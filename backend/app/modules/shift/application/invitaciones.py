@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
+from app.core.dinero import pesos
 from app.core.dt import naive
 from app.core.tz import ARG_TZ, format_inicio_art, hoy_art, to_art
 from app.modules.identity.domain.cuentas_de_prueba import se_cruzan
@@ -55,10 +56,6 @@ VENTANA_DE_INVITACIONES = timedelta(days=14)
 
 def _ahora() -> datetime:
     return datetime.now(timezone.utc)
-
-
-def _pesos(amount) -> str:
-    return f"${amount:,.0f}".replace(",", ".")
 
 
 @dataclass
@@ -175,7 +172,7 @@ class InvitacionesMixin:
         await self._notify_worker(
             invitacion.worker_profile_id,
             NotificationType.SHIFT_INVITATION,
-            f"{local} te invita: {puesto} {cuando}, {_pesos(shift.pay_amount)}",
+            f"{local} te invita: {puesto} {cuando}, {pesos(shift.pay_amount)}",
             f"¿Vas? La invitación vale hasta las {_hora_art(invitacion.expires_at)}.",
             link=f"/my-shifts?tab=invitaciones#invitacion-{invitacion.id}",
         )

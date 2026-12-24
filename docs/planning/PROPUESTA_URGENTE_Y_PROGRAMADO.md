@@ -22,7 +22,8 @@ Oído resuelve dos problemas distintos y hoy los trata igual:
 
 **Qué es urgente:** lo marca el comercio, o el turno empieza en menos de 6
 horas. Un programado que llega a 6 horas del inicio sin cubrir pasa solo al
-carril urgente. (Hoy existe una sola escalada, a los 8 minutos de publicado.)
+carril urgente. (Es así desde el 2026-12-24,
+[ADR-0054](../adr/ADR-0054-avisos-que-dicen-la-verdad.md).)
 
 ## 2. Carril urgente
 

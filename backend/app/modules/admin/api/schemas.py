@@ -295,8 +295,7 @@ class LiveShiftResponse(BaseModel):
     city: str | None = None
     company_name: str | None = None
     urgent: bool
-    escalated: bool
-    escalated_at: datetime | None = None
+    notified_count: int | None = None
     published_at: datetime
     minutes_open: int
     applications: int
@@ -312,11 +311,38 @@ class LiveShiftsResponse(BaseModel):
     generated_at: datetime
     total: int
     urgent: int
-    escalated: int
+    nobody_near: int = 0
     no_shows: int = 0
     shown_live: int = 0
     limit: int = 0
     shifts: list[LiveShiftResponse]
+
+
+class SkillReachResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    skill: str
+    people: int
+    with_push: int
+
+
+class ZoneReachResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    zone: str | None
+    people: int
+    with_push: int
+    skills: list[SkillReachResponse]
+
+
+class PeopleByZoneResponse(BaseModel):
+    """Ver `AdminService.get_people_by_zone`."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    people: int
+    with_push: int
+    zones: list[ZoneReachResponse]
 
 
 class TodayCountsResponse(BaseModel):

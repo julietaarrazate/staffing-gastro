@@ -12,7 +12,10 @@ from app.modules.application.domain.exceptions import (
     PuedoIrYaRequeridoError,
     ShiftNotApplicableError,
 )
-from app.modules.application.domain.repositories import ShiftApplicationRepository
+from app.modules.application.domain.repositories import (
+    IdentityReviewNudge,
+    ShiftApplicationRepository,
+)
 from app.modules.application.domain.value_objects import ApplicationStatus
 from app.modules.company.domain.repositories import CompanyProfileRepository
 from app.modules.identity.domain.cuentas_de_prueba import se_cruzan
@@ -46,8 +49,10 @@ class ApplicationService:
         workers: WorkerProfileRepository,
         users: UserRepository,
         urgente_directo: bool = False,
+        identity_review: IdentityReviewNudge | None = None,
     ) -> None:
         self._urgente_directo = urgente_directo
+        self._identity_review = identity_review
         self._applications = applications
         self._shifts = shifts
         self._companies = companies
@@ -144,7 +149,13 @@ class ApplicationService:
         # Ya tiene el turno (lo asignaron en el medio): no es un postulante
         # nuevo para el comercio.
         if company is not None and application.status == ApplicationStatus.PENDIENTE:
+            if shift.notified_count == 0:
+                # «No encontramos gente cerca» dejó de ser cierto (ADR-0054).
+                await self._shifts.forget_notices(shift_id, wide_too=False)
             await self._notify_new_applicant(company.user_id, shift, worker_profile_id)
+            worker = await self._workers.get_by_id(worker_profile_id)
+            if self._identity_review is not None and worker is not None:
+                await self._identity_review.postulacion_nueva(worker.user_id)
         return application
 
     async def _undo_if_shift_closed(

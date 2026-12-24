@@ -4,9 +4,10 @@ Lee directamente de `worker_profiles` (módulo worker) y mapea a los DTOs
 livianos del dominio de matching, sin depender de sus entidades.
 """
 
+import json
 from datetime import datetime, timezone
 
-from sqlalchemy import String, and_, cast, or_, select
+from sqlalchemy import ColumnElement, String, and_, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dt import naive as _naive
@@ -16,7 +17,12 @@ from app.modules.identity.domain.value_objects import UserRole, UserStatus
 from app.modules.identity.infrastructure.cuentas_de_prueba import del_arenero
 from app.modules.identity.infrastructure.models import UserModel
 from app.modules.matching.domain.entities import CandidateProfile
-from app.modules.matching.domain.repositories import CandidateRepository, NearArea
+from app.modules.matching.domain.repositories import (
+    CandidateRepository,
+    NearArea,
+    PeopleGroup,
+)
+from app.modules.notification.infrastructure.models import PushSubscriptionModel
 from app.modules.worker.domain.entities import AVAILABLE_NOW_TTL
 from app.modules.worker.domain.value_objects import GamificationLevel, WorkerBadge, WorkerSkill
 from app.modules.worker.infrastructure.models import WorkerProfileModel
@@ -68,6 +74,31 @@ def _to_candidate(model: WorkerProfileModel, full_name: str) -> CandidateProfile
     )
 
 
+def _es_candidato(arenero: bool | None) -> list[ColumnElement[bool]]:
+    """A quién se le puede avisar de un turno o mostrar a un comercio
+    (`worker_profiles` junto con `users`)."""
+    # La cuenta invitado del trabajador (`GUEST_ACCESS_PIN`, "Explorar sin
+    # cuenta") es un sandbox compartido, no un trabajador real: no debe
+    # aparecer para un comercio/admin buscando a quién contratar.
+    # Tener un `worker_profile` no alcanza: sólo cuentas con rol
+    # trabajador y activas. Un admin con un perfil viejo de pruebas
+    # recibía los avisos de "turno cerca tuyo" (86 sin leer en la cuenta
+    # de Julieta, 2026-10-30) y podía salir como candidato; un suspendido
+    # no puede entrar, así que avisarle o recomendarlo no sirve.
+    condiciones = [
+        WorkerProfileModel.is_available.is_(True),
+        UserModel.role == UserRole.WORKER.value,
+        UserModel.status == UserStatus.ACTIVE.value,
+        UserModel.email.notin_(GUEST_ACCOUNT_EMAILS),
+    ]
+    # Arenero (ADR-0049): un comercio de prueba sólo encuentra, recomienda
+    # y avisa a trabajadores de prueba, y uno real sólo a reales.
+    condicion = del_arenero(arenero)
+    if condicion is not None:
+        condiciones.append(condicion)
+    return condiciones
+
+
 class SqlAlchemyCandidateRepository(CandidateRepository):
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
@@ -93,27 +124,11 @@ class SqlAlchemyCandidateRepository(CandidateRepository):
         # substring libre), no matchea skills que sólo comparten prefijo
         # (p. ej. filtrar por "mozo" no matchea un skill guardado como
         # "mozo_bar").
-        # La cuenta invitado del trabajador (`GUEST_ACCESS_PIN`, "Explorar sin
-        # cuenta") es un sandbox compartido, no un trabajador real: no debe
-        # aparecer para un comercio/admin buscando a quién contratar.
-        # Tener un `worker_profile` no alcanza: sólo cuentas con rol
-        # trabajador y activas. Un admin con un perfil viejo de pruebas
-        # recibía los avisos de "turno cerca tuyo" (86 sin leer en la cuenta
-        # de Julieta, 2026-10-30) y podía salir como candidato; un suspendido
-        # no puede entrar, así que avisarle o recomendarlo no sirve.
         stmt = (
             select(WorkerProfileModel, UserModel.full_name)
             .join(UserModel, UserModel.id == WorkerProfileModel.user_id)
-            .where(WorkerProfileModel.is_available.is_(True))
-            .where(UserModel.role == UserRole.WORKER.value)
-            .where(UserModel.status == UserStatus.ACTIVE.value)
-            .where(UserModel.email.notin_(GUEST_ACCOUNT_EMAILS))
+            .where(*_es_candidato(arenero))
         )
-        # Arenero (ADR-0049): un comercio de prueba sólo encuentra, recomienda
-        # y avisa a trabajadores de prueba, y uno real sólo a reales.
-        condicion = del_arenero(arenero)
-        if condicion is not None:
-            stmt = stmt.where(condicion)
         if skill is not None:
             needle = f'%"{skill.value}"%'
             stmt = stmt.where(cast(WorkerProfileModel.skills, String).like(needle))
@@ -146,3 +161,30 @@ class SqlAlchemyCandidateRepository(CandidateRepository):
         result = await self._session.execute(stmt)
         rows = result.all()
         return [_to_candidate(model, full_name) for model, full_name in rows]
+
+    async def count_people(self, arenero: bool | None = None) -> list[PeopleGroup]:
+        # Una fila por persona aunque tenga los avisos en dos teléfonos.
+        con_avisos = select(PushSubscriptionModel.user_id).distinct().subquery()
+        # `json` no se puede agrupar en Postgres: se agrupa su texto.
+        puestos = cast(WorkerProfileModel.skills, String)
+        result = await self._session.execute(
+            select(
+                WorkerProfileModel.city,
+                puestos,
+                func.count(),
+                func.count(con_avisos.c.user_id),
+            )
+            .join(UserModel, UserModel.id == WorkerProfileModel.user_id)
+            .outerjoin(con_avisos, con_avisos.c.user_id == UserModel.id)
+            .where(*_es_candidato(arenero))
+            .group_by(WorkerProfileModel.city, puestos)
+        )
+        return [
+            PeopleGroup(
+                city=city,
+                skills=tuple(json.loads(skills or "[]") or ()),
+                people=people,
+                with_push=with_push,
+            )
+            for city, skills, people, with_push in result.all()
+        ]

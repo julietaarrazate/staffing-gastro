@@ -21,6 +21,9 @@ from app.modules.support.infrastructure.repositories import (
 
 
 class SupportPaymentReportOpener(PaymentReportOpener):
+    """Sin `admin_alerts` a propósito: de «no cobré» avisa `ShiftService`, con el
+    turno a la vista, y con el de «nueva consulta» serían dos por lo mismo."""
+
     def __init__(self, session: AsyncSession) -> None:
         self._support = SupportService(
             tickets=SqlAlchemySupportTicketRepository(session),

@@ -6,7 +6,7 @@ import AIAssistantBar from "@/components/AIAssistantBar";
 import SemanaTira from "@/components/SemanaTira";
 import MasAdelante, { type FilaFutura } from "@/components/MasAdelante";
 import { pistaDelTurno, CON_RELOJ } from "@/components/ShiftActions";
-import { AvisoPagoBajo, ViajeDelTurno } from "@/components/employer/TurnoPanel";
+import { ARO_DEL_AVISO, AvisoPagoBajo, ViajeDelTurno } from "@/components/employer/TurnoPanel";
 import { TONO_ESTADO } from "@/components/worker/TurnoSuave";
 import { DibujoAlmanaque, ErrorBanner, SinFoto, Skeleton } from "@/components/ui";
 import {
@@ -27,6 +27,14 @@ import { formatDuration, formatShiftStartPhrase, formatShiftTime, shiftDurationM
 import { formatPayCompact, payView } from "@/lib/pay";
 import { useNow } from "@/lib/use-now";
 import { effectiveStatus, firstNameOf } from "@/lib/shift-next-step";
+import { compartirTurno } from "@/lib/shift-share";
+import {
+  buscandoSinNadie,
+  lineaDeAlcance,
+  QUE_HACER_SIN_GENTE,
+  SIN_GENTE_CERCA,
+  sinGenteCerca,
+} from "@/lib/alcance";
 import { claveDeVista, claveDiaArgentina, diaEnPalabras, type DiaSemana } from "@/lib/semana";
 import {
   enMarchaAhora,
@@ -92,6 +100,8 @@ export interface PanelCompuProps {
   irADia: (clave: string) => void;
   /** Lleva a la semana y al día del turno y baja hasta su fila. */
   verTurno: (shift: Shift) => void;
+  /** El turno del que habló un aviso: su fila queda marcada unos segundos. */
+  resaltado: string | null;
   /** Los eventos con su cobertura y «Cancelar» (los arma la página). */
   eventos: React.ReactNode;
   /** Las acciones de la fila (`ShiftActions compacta`). */
@@ -183,6 +193,10 @@ function Protagonista({
   const n = elegibles(shift);
   const sinVerificar = soloSinVerificar(shift);
   const invitaciones = lineaDeInvitaciones(shift);
+  // Nadie se postuló: a cuánta gente se le avisó y, si no había nadie, compartirlo (ADR-0054).
+  const nadie = buscando && n === 0 && !sinVerificar;
+  const solo = nadie && sinGenteCerca(shift);
+  const alcance = solo ? QUE_HACER_SIN_GENTE : nadie ? lineaDeAlcance(shift) : null;
   const conPersona = Boolean(shift.worker_name) && !buscando;
   const pago = `${formatPayCompact(shift)}${shift.tips ? " + propinas" : ""}`;
   const estado = buscando
@@ -230,9 +244,16 @@ function Protagonista({
               <span className="text-fila font-semibold text-ink">
                 {sinVerificar
                   ? `${postulantes(shift.pending_applicants_count ?? 0)} sin verificar la identidad todavía`
-                  : pideInvitar(shift, now)
-                    ? "Nadie se postuló todavía: invitá a gente cerca"
-                    : "Todavía nadie cantó «oído»"}
+                  : solo
+                    ? SIN_GENTE_CERCA
+                    : pideInvitar(shift, now)
+                      ? "Nadie se postuló todavía: invitá a gente cerca"
+                      : "Todavía nadie cantó «oído»"}
+                {alcance && (
+                  <span className="block text-caption font-normal text-ink-soft" data-testid="protagonista-alcance">
+                    {alcance}
+                  </span>
+                )}
                 {invitaciones && <span className="block text-caption font-normal text-ink-soft">{invitaciones}</span>}
               </span>
             )
@@ -256,12 +277,22 @@ function Protagonista({
           <button type="button" onClick={() => verTurno(shift)} className="boton-compu boton-compu-vidrio">
             Ver turno
           </button>
-          {buscando && n === 0 && (
+          {/* Sin nadie cerca al publicar, pasado el plazo: puede haberse sumado gente. */}
+          {buscando && n === 0 && (!solo || pideInvitar(shift, now)) && (
             <Link href={hrefInvitar(shift)} className="boton-compu boton-compu-vidrio" data-testid="protagonista-invitar">
-              Invitar gente cerca
+              {solo ? "Buscar de nuevo" : "Invitar gente cerca"}
             </Link>
           )}
-          {buscando ? (
+          {solo ? (
+            <button
+              type="button"
+              onClick={() => compartirTurno(shift)}
+              className="boton-compu boton-hondo"
+              data-testid="protagonista-compartir"
+            >
+              Compartir el turno
+            </button>
+          ) : buscando ? (
             <Link href={`/shifts/${shift.id}/candidates`} className="boton-compu boton-hondo">
               {sinVerificar ? "Ver postulantes" : "Elegir a alguien"}
             </Link>
@@ -533,6 +564,7 @@ const APAGADOS = new Set(["cancelado", "pagado", "no_cubierto"]);
 function FilaTurnoCompu({
   shift,
   ancla,
+  resaltado,
   acciones,
   cobro,
   calificar,
@@ -540,6 +572,7 @@ function FilaTurnoCompu({
   shift: Shift;
   /** La primera fila de su familia: el ancla de `/shifts?tab=<familia>`. */
   ancla: boolean;
+  resaltado: boolean;
   acciones: React.ReactNode;
   cobro: React.ReactNode;
   calificar: PanelCompuProps["calificar"];
@@ -558,7 +591,9 @@ function FilaTurnoCompu({
   const tono: Tono = buscando ? "ambar" : (TONO_ESTADO[shift.status] ?? "azul");
   const n = elegibles(shift);
   const invitaciones = lineaDeInvitaciones(shift);
-  const pista = pistaDelTurno(shift, now, true);
+  // El alcance va adentro de la frase «Buscando · …» (`buscandoSinNadie`), no como pista aparte.
+  const pistaSola = pistaDelTurno(shift, now, true);
+  const pista = pistaSola === lineaDeAlcance(shift) ? "" : pistaSola;
   const conPersona = Boolean(shift.worker_name) && shift.status !== "cancelado";
   const nombre = firstNameOf(shift.worker_name);
   const linea = buscando
@@ -568,7 +603,7 @@ function FilaTurnoCompu({
           ? postulantes(n)
           : soloSinVerificar(shift)
             ? `${postulantes(shift.pending_applicants_count ?? 0)} sin verificar`
-            : "todavía nadie se postuló")
+            : buscandoSinNadie(shift))
       }${invitaciones ? ` · ${invitaciones}` : ""}`
     : conPersona
       ? pista && nombre && pista.includes(nombre)
@@ -582,7 +617,7 @@ function FilaTurnoCompu({
       data-shift-id={shift.id}
       data-turno="fila-compu"
       data-family={ancla ? familia : undefined}
-      className={`fila-compu scroll-mt-24 ${APAGADOS.has(shift.status) ? "fila-compu-apagada" : ""}`}
+      className={`fila-compu scroll-mt-24 ${APAGADOS.has(shift.status) ? "fila-compu-apagada" : ""} ${resaltado ? ARO_DEL_AVISO : ""}`}
     >
       <div className="fila-compu-principal">
         <div className="fila-compu-izq">
@@ -1022,6 +1057,7 @@ export default function PanelCompu(p: PanelCompuProps) {
                             key={s.id}
                             shift={s}
                             ancla={anclas.has(s.id)}
+                            resaltado={p.resaltado === s.id}
                             acciones={p.acciones(s)}
                             cobro={p.cobro(s)}
                             calificar={p.calificar}

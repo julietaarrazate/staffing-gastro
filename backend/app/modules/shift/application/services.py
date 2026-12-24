@@ -5,8 +5,9 @@ from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
 
+from app.core.dinero import pesos
 from app.core.dt import naive as _naive
-from app.core.geo import bounding_box, haversine_km
+from app.core.geo import bounding_box, haversine_km, normalize_city
 from app.core.tz import (
     ARG_TZ,
     format_dia_y_hora_art,
@@ -29,10 +30,9 @@ from app.modules.identity.domain.cuentas_de_prueba import (
     se_cruzan,
 )
 from app.modules.identity.domain.repositories import UserRepository
-from app.modules.matching.domain.entities import MatchResult, ShiftRequirement
-from app.modules.matching.domain.repositories import CandidateRepository, NearArea
-from app.modules.matching.domain.scoring import DEFAULT_MAX_RADIUS_KM, rank_candidates
+from app.modules.matching.domain.repositories import CandidateRepository
 from app.modules.matching.domain.value_objects import ESCALATION_RADIUS_KM
+from app.modules.notification.domain.admin_alerts import AdminAlert, AdminAlertKind, AdminAlerts
 from app.modules.notification.domain.email_sender import EmailPriority, EmailSender
 from app.modules.notification.domain.email_templates import render_shift_accepted_email_html
 from app.modules.notification.domain.entities import Notification
@@ -42,7 +42,8 @@ from app.modules.shift.application.dtos import EventData, EventResult, ShiftData
 from app.modules.shift.application.invitaciones import InvitacionesMixin
 from app.modules.shift.application.plazos import PlazosMixin
 from app.modules.shift.application.scheduler_signal import notify_scheduler
-from app.modules.shift.application.zones import locals_of_unplaced, measuring_zone
+from app.modules.shift.application.tandas import TandasMixin
+from app.modules.shift.application.zones import locals_of_unplaced
 from app.modules.shift.domain.entities import (
     REOFFER_MIN_OFFER_WINDOW,
     REOFFER_MIN_REMAINING,
@@ -68,7 +69,6 @@ from app.modules.shift.domain.exceptions import (
     ShiftNotFoundError,
     ShiftNotEditableError,
 )
-from app.modules.shift.domain.cupo_de_avisos import PARTE_PARA_NUEVOS, repartir_cupo
 from app.modules.shift.domain.nearby import FeedOrigin, closest_first, is_nearby, urgent_first
 from app.modules.shift.domain.mensajes import no_se_puede
 from app.modules.shift.domain.punctuality import PASO_AVISO_AL_COMERCIO
@@ -141,23 +141,15 @@ NO_SHOW_GRACE_PERIOD = timedelta(hours=2)
 # estaría rechazando el reporte.
 DEPARTURE_REMINDER_LEAD = timedelta(minutes=90)
 
-# Escalada automática de urgencia: cuánto tiempo desde `published_at` sin
-# cubrirse antes de subirle la prioridad al turno y avisar a un círculo más
-# amplio de candidatos. Valor semilla (mismo criterio que las tolerancias de
-# arriba): un poco antes de los 10 minutos de la promesa central
-# (PRODUCT.md), para actuar mientras todavía hay margen y no después de
-# incumplirla.
-ESCALATION_DELAY = timedelta(minutes=8)
-
 # "No cubierto" (ADR-0015): cuánto esperar después de `start_at` antes de
-# resolver solo un turno que nunca llegó a CONFIRMADO. Depende de `urgent`
-# —la misma señal que ya usa el comercio/la escalada para decir "esto es
-# inmediato"—, a pedido explícito de Julieta: un turno urgente no debe seguir
-# figurando como activo mucho después de su hora, uno con más margen puede
-# esperar un poco más por si hay una confirmación tardía real. NORMAL
-# reutiliza el mismo valor que NO_SHOW_GRACE_PERIOD, no es una coincidencia:
-# es el mismo margen que el resto del sistema ya considera razonable para un
-# check-in/confirmación demorados.
+# resolver solo un turno que nunca llegó a CONFIRMADO. Depende de si se pidió
+# para ya (`Shift.pedido_para_ya`), a pedido explícito de Julieta: uno así no
+# debe seguir figurando como activo mucho después de su hora, uno que se publicó
+# con tiempo puede esperar un poco más por si hay una confirmación tardía real.
+# No es la marca «urgente», que Oído le pone a todo lo que se acerca sin cubrirse
+# (ADR-0054). NORMAL reutiliza el mismo valor que NO_SHOW_GRACE_PERIOD, no es una
+# coincidencia: es el mismo margen que el resto del sistema ya considera
+# razonable para un check-in/confirmación demorados.
 NOT_COVERED_GRACE_URGENT = timedelta(minutes=30)
 NOT_COVERED_GRACE_NORMAL = NO_SHOW_GRACE_PERIOD
 
@@ -170,8 +162,8 @@ FINISH_REMINDER_DELAY = timedelta(hours=24)
 AUTO_FINISH_DELAY = timedelta(hours=72)
 
 # Hasta dónde llega «cerca» en el feed del trabajador (Inicio y Mapa): el
-# mismo círculo máximo al que puede llegar un aviso de ese turno, el de la
-# escalada. Midiendo desde la zona del perfil, la lista y el aviso no se
+# mismo círculo máximo al que puede llegar un aviso de ese turno, el de las
+# tandas amplias. Midiendo desde la zona del perfil, la lista y el aviso no se
 # contradicen: lo que te pueden avisar lo ves, y lo que ves te lo podrían
 # avisar. La excepción es «Disponible ahora»: mientras está prendido el
 # aviso mide desde esa posición (ADR-0014) y el feed sigue midiendo desde la
@@ -185,7 +177,7 @@ def coverage_deadline(shift: Shift) -> datetime:
     antes de resolverlo como «no cubierto» (ADR-0015), sin zona («naive», como
     compara el scheduler).
 
-    Lo normal es `start_at` más una gracia que depende de `urgent`. El turno
+    Lo normal es `start_at` más una gracia que depende de si se pidió para ya. El turno
     reofrecido (U080) ya empezó y se ofrece mientras le queden al menos
     `REOFFER_MIN_REMAINING` de horario: su plazo es `offered_until`.
 
@@ -195,16 +187,23 @@ def coverage_deadline(shift: Shift) -> datetime:
     if shift.is_reoffered:
         deadline = _naive(shift.offered_until)
     else:
-        grace = NOT_COVERED_GRACE_URGENT if shift.urgent else NOT_COVERED_GRACE_NORMAL
+        grace = NOT_COVERED_GRACE_URGENT if shift.pedido_para_ya else NOT_COVERED_GRACE_NORMAL
         deadline = _naive(shift.start_at) + grace
     if shift.status == ShiftStatus.ASIGNADO and shift.confirm_by is not None:
         return max(deadline, _naive(shift.confirm_by))
     return deadline
 
 
-def _pesos(amount) -> str:
-    """Monto para una frase: «$15.000» (peso entero, punto de miles)."""
-    return f"${amount:,.0f}".replace(",", ".")
+# Corregir la dirección no es mudar el turno: recién a esta distancia quienes
+# están cerca son otros.
+_OTRA_ZONA_KM = 5
+
+
+def _cambia_de_zona(shift: Shift, data: ShiftData) -> bool:
+    distancia = haversine_km(shift.latitude, shift.longitude, data.latitude, data.longitude)
+    if distancia is None:
+        return normalize_city(shift.city) != normalize_city(data.city)
+    return distancia > _OTRA_ZONA_KM
 
 
 def _hora(moment: datetime) -> str:
@@ -213,7 +212,11 @@ def _hora(moment: datetime) -> str:
 
 
 class ShiftService(
-    InvitacionesMixin, PlazosMixin, AccountSuspensionEffects, SuspendedAccountShiftCloser
+    InvitacionesMixin,
+    PlazosMixin,
+    TandasMixin,
+    AccountSuspensionEffects,
+    SuspendedAccountShiftCloser,
 ):
     """Servicio de aplicación para gestionar turnos.
 
@@ -239,7 +242,7 @@ class ShiftService(
         # este puerto, publicar sigue funcionando y simplemente no se avisa.
         candidates: CandidateRepository | None = None,
         # Favoritos del comercio: siempre entran en el aviso de turno nuevo
-        # (ver `_notify_nearby_workers`). Opcional por el mismo motivo que
+        # (ver `TandasMixin._rank_nearby`). Opcional por el mismo motivo que
         # `candidates`: sin él, el aviso sigue saliendo, sólo que sin ellos.
         favorites: FavoriteRepository | None = None,
         # Cómo correr trabajo DESPUÉS de responder (en la API, el
@@ -267,7 +270,11 @@ class ShiftService(
         # Invitaciones a un turno (ADR-0046). Sin el repositorio (scheduler
         # viejo, tests de servicio) no se puede invitar.
         invitaciones: InvitacionRepository | None = None,
+        # Le avisa a la administración lo que no puede esperar: alguien no
+        # cobró, o se publicó donde no hay gente (ADR-0054).
+        admin_alerts: AdminAlerts | None = None,
     ) -> None:
+        self._admin_alerts = admin_alerts
         self._payment_reports = payment_reports
         self._invitaciones = invitaciones
         self._shifts = shifts
@@ -361,10 +368,8 @@ class ShiftService(
                         ),
                     )
                     # Sin aviso por puesto: sale uno solo por evento y por
-                    # persona al terminar (`_notify_event_workers`, U086).
-                    published = await self.publish_shift(
-                        company_id, shift.id, notify_nearby=False
-                    )
+                    # persona al terminar (U086).
+                    published = await self.publish_shift(company_id, shift.id, avisar=False)
                     created.append(published)
         except PublishingNotAllowedError:
             # Si no se publicó nada (sin plan pago vigente, ADR-0022, o con el
@@ -375,8 +380,12 @@ class ShiftService(
             # publicó, se devuelve eso.
             if not created:
                 raise
-        await self._notify_event_workers(created)
-        return EventResult(event_id=event_id, requested=requested, shifts=created)
+        avisados = await self._avisar_publicacion(created)
+        # Otra vez, ya con la tanda marcada: ver `publish_shift`.
+        notify_scheduler()
+        return EventResult(
+            event_id=event_id, requested=requested, shifts=created, notified_count=avisados
+        )
 
     async def update_shift(
         self, company_id: UUID, shift_id: UUID, data: ShiftData
@@ -406,6 +415,11 @@ class ShiftService(
             data.longitude,
         )
         borrar_reconocimientos = importante or cambia_lugar
+        # Con otro puesto u otra zona, los avisos que salieron fueron para otra
+        # gente (ADR-0054): hay que volver a salir a buscar.
+        otro_publico = shift.status in OPEN_STATUSES and (
+            data.position != shift.position or _cambia_de_zona(shift, data)
+        )
 
         # La regla de horario de un turno nuevo (inicio no pasado, 1 a 16 h)
         # sólo corre si se cambia el horario: reenviar el mismo de un borrador
@@ -423,7 +437,9 @@ class ShiftService(
         shift.tips = data.tips
         shift.meal = data.meal
         shift.dress_code = data.dress_code
-        shift.urgent = data.urgent
+        ahora = datetime.now(timezone.utc)
+        shift.corregir_urgencia(data.urgent, ahora)
+        avisar_ya = otro_publico and shift.cambio_de_publico(ahora)
         shift.address = data.address
         shift.city = data.city
         shift.latitude = data.latitude
@@ -437,6 +453,15 @@ class ShiftService(
             await self._borrar_reconocimientos_urgentes(shift.id)
         if avisar:
             await self._notify_applicants_of_change(updated, postulados)
+        if avisar_ya:
+            # La última tanda fue para otra gente: no separa a la que sigue. Si no
+            # sale ahora se conserva, para que dos no caigan juntas.
+            await self._shifts.forget_notices(updated.id, wide_too=True)
+            updated.escalated_at = None
+            await self._avisar_publicacion([updated])
+        # Con otro horario, las próximas tandas y la marca de urgente caen en
+        # otro momento.
+        notify_scheduler()
         return updated
 
     async def _borrar_reconocimientos_urgentes(self, shift_id: UUID) -> None:
@@ -462,25 +487,23 @@ class ShiftService(
         postulado se entera y decide si sigue (retirarse no cuesta nada)."""
         nombre = await self._shift_name_with_company(shift)
         cuando = format_turno_art(shift.start_at, shift.end_at)
-        pago = f"{shift.pay_amount:,.0f}".replace(",", ".")
         for worker_profile_id in worker_profile_ids:
             await self._notify_worker(
                 worker_profile_id,
                 NotificationType.APPLIED_SHIFT_CHANGED,
                 "Cambió un turno al que te postulaste",
                 (
-                    f"{nombre} ahora es el {cuando} y paga ${pago}. "
+                    f"{nombre} ahora es el {cuando} y paga {pesos(shift.pay_amount)}. "
                     "Mirá si te sigue sirviendo; si no, podés retirar tu postulación."
                 ),
-                link="/my-shifts",
+                link=f"/my-shifts?turno={shift.id}",
             )
 
     async def publish_shift(
-        self, company_id: UUID, shift_id: UUID, *, notify_nearby: bool = True
+        self, company_id: UUID, shift_id: UUID, *, avisar: bool = True
     ) -> Shift:
-        """Publica el turno. `notify_nearby=False` lo usa la publicación de un
-        evento: el aviso lo manda después `_notify_event_workers`, uno por
-        persona y no uno por puesto."""
+        """Publica el turno. `avisar=False` lo usa la publicación de un evento:
+        el aviso sale al final, uno por persona y no uno por puesto."""
         shift = await self._get_owned(company_id, shift_id)
         if shift.status == ShiftStatus.BORRADOR:
             validar_inicio_al_publicar(shift.start_at)
@@ -497,405 +520,13 @@ class ShiftService(
             "shift.published",
             extra={"shift_id": str(published.id), "company_id": str(company_id)},
         )
-        if notify_nearby:
-            await self._notify_nearby_workers(published)
-        # Nueva deadline: la escalada de urgencia a los `ESCALATION_DELAY`.
-        # Despierta al scheduler (que ahora duerme hasta la próxima deadline en
-        # vez de sondear) para que no se pierda esa ventana. Ver
+        if avisar:
+            await self._avisar_publicacion([published])
+        # Nueva deadline: la segunda tanda de avisos, a los 8 minutos (ADR-0054).
+        # Despierta al scheduler, que duerme hasta la próxima que conoce. Ver
         # `scheduler_signal.py`.
         notify_scheduler()
         return published
-
-    # Cuántos trabajadores reciben el aviso de turno nuevo. El tope existe
-    # para que el aviso siga siendo señal y no ruido: si le llegara a todos,
-    # el trabajador termina apagando las notificaciones y perdemos el canal
-    # que sostiene la promesa de los 10 minutos.
-    #
-    # 20 desde el 2026-11-28 (antes 10; decisión de Julieta): en la beta hay
-    # pocos turnos por día, así que el riesgo no es el ruido sino avisar a
-    # pocos. Una cuarta parte del cupo va a gente nueva verificada
-    # (`domain/cupo_de_avisos.py`). Revisarlo cuando haya volumen: si una
-    # persona recibe más de cinco o seis avisos por día, bajarlo.
-    NEARBY_NOTIFICATION_LIMIT = 20
-
-    # Escalada (`escalate_urgency`): círculo más amplio que la primera tanda
-    # —más candidatos y más radio (`ESCALATION_RADIUS_KM`, 40 km contra 25,
-    # los dos en el dominio de matching)— a propósito. No hay forma de excluir a
-    # quienes ya recibieron el primer aviso (`Notification` no tiene
-    # `shift_id`, ver `notification/domain/entities.py`), así que puede haber
-    # solapamiento; se acepta como costo menor: un recordatorio duplicado
-    # para quien lo vio y no se postuló es, si acaso, la señal de urgencia
-    # haciendo su trabajo, no un bug.
-    ESCALATION_NOTIFICATION_LIMIT = 40
-
-    async def _rank_nearby(
-        self,
-        shift: Shift,
-        *,
-        max_radius_km: float,
-        limit: int | None,
-        exclude_profile_ids: frozenset[UUID] = frozenset(),
-    ) -> list[MatchResult]:
-        """A quiénes se les avisa de un turno: los mejor rankeados dentro del
-        radio (hasta `limit`) más los favoritos del comercio. Sin quien ya
-        está comprometido en un puesto del mismo evento que se pisa de horario,
-        y sin `exclude_profile_ids` (quien tuvo ese turno y lo dejó, al
-        reofrecerlo): se sacan antes del tope, así el lugar lo ocupa el que
-        sigue. Lanza lo que lance la base: el que llama decide si lo traga."""
-        if self._candidates is None:
-            return []
-        # Se resuelve acá y no como default del parámetro para que el tope se
-        # lea al llamar (los tests lo bajan para aislar a los favoritos).
-        if limit is None:
-            limit = self.NEARBY_NOTIFICATION_LIMIT
-        zone = await measuring_zone(shift, self._companies)
-        # Arenero (ADR-0049): del turno de un comercio de prueba sólo se
-        # avisa a trabajadores de prueba, y del de uno real sólo a reales.
-        available = await self._candidates.list_available(
-            shift.position,
-            near=NearArea.around(zone.latitude, zone.longitude, max_radius_km),
-            arenero=await self.company_is_test_account(shift.company_id),
-        )
-        if not zone.is_known:
-            # Ni el turno ni el local dicen dónde es: no hay contra qué
-            # medir y no se le avisa a nadie. Que quede a la vista.
-            logger.warning(
-                "shift.unplaced",
-                extra={"shift_id": str(shift.id), "company_id": str(shift.company_id)},
-            )
-        ranked_all = rank_candidates(
-            available,
-            ShiftRequirement(
-                position=shift.position,
-                latitude=zone.latitude,
-                longitude=zone.longitude,
-                city=zone.city,
-            ),
-            max_radius_km=max_radius_km,
-        )
-        # Los favoritos del comercio entran siempre, además del tope: son
-        # los que ya le resolvieron un turno, y el que más chances tiene
-        # de cubrir el próximo rápido es alguien que ya conoce el local
-        # (en Instawork y Brigad, el 85–93% de los comercios repite
-        # trabajador). Sin esto, un favorito que no quedaba entre los
-        # mejores rankeados ni se enteraba. No hay ventana exclusiva para
-        # ellos a propósito: demoraría el aviso al resto y va contra los
-        # 10 minutos. Siguen pasando por `rank_candidates`, así que un
-        # favorito que no está disponible, no tiene el puesto o está
-        # fuera del radio no recibe nada. Es la única forma en que marcar
-        # favorito afecta algo: el ranking y la reputación siguen sin leerlo.
-        favorite_ids = (
-            await self._favorites.list_worker_ids_by_company(shift.company_id)
-            if self._favorites is not None
-            else set()
-        )
-        if exclude_profile_ids:
-            ranked_all = [m for m in ranked_all if m.profile_id not in exclude_profile_ids]
-        if shift.event_id is not None:
-            # Evento (U086): quien ya está comprometido en otro puesto del mismo
-            # evento no puede tomar éste (el horario es el mismo): sin aviso.
-            # Se saca ANTES del tope, así el lugar lo ocupa el que sigue.
-            ranked_all = [
-                m for m in ranked_all if not await self._committed_in_event(m, shift)
-            ]
-        resto = [m for m in ranked_all if m.profile_id not in favorite_ids]
-        verificados: set[UUID] = set()
-        nuevos = [m.user_id for m in resto if m.events_completed == 0]
-        if (
-            len(resto) > limit
-            and limit // PARTE_PARA_NUEVOS > 0
-            and nuevos
-            and self._identity_verified is not None
-        ):
-            # Sólo si el tope corta a alguien y hay lugares que reservar: una
-            # consulta, y sólo por la gente nueva. Si falla, el aviso sale
-            # igual por ranking: no puede caerse por esto.
-            try:
-                verificados = await self._identity_verified(nuevos)
-            except Exception:
-                logger.exception(
-                    "Cupo de avisos: no se pudo leer quién está verificado; "
-                    "se avisa por ranking (shift_id=%s)",
-                    shift.id,
-                )
-        return [m for m in ranked_all if m.profile_id in favorite_ids] + repartir_cupo(
-            resto, limit, verificados
-        )
-
-    async def _committed_in_event(self, match: MatchResult, shift: Shift) -> bool:
-        """¿Ya está confirmada (o más adelante) en otro puesto del mismo evento
-        cuyo horario se pisa con `shift`?"""
-        committed = await self._shifts.list_by_worker_and_statuses(
-            match.profile_id, COMMITTED_STATUSES
-        )
-        return any(
-            other.event_id == shift.event_id
-            and other.id != shift.id
-            and shift.overlaps(other)
-            for other in committed
-        )
-
-    async def notify_event_escalation(self, shifts: list[Shift]) -> None:
-        """La escalada de los puestos de evento que vencieron en el mismo tick
-        (`escalate_urgency(notify=False)`): un solo aviso urgente por evento y
-        por persona, no uno por puesto (U086). Los turnos sueltos no pasan por
-        acá."""
-        by_event: dict[UUID, list[Shift]] = {}
-        for shift in shifts:
-            if shift.event_id is not None:
-                by_event.setdefault(shift.event_id, []).append(shift)
-        for group in by_event.values():
-            await self._notify_event_workers(group, escalation=True)
-
-    async def _notify_event_workers(
-        self, shifts: list[Shift], *, escalation: bool = False
-    ) -> None:
-        """Un solo aviso por evento y por persona, en vez de uno por puesto
-        (U086): «Evento X: 5 puestos cerca tuyo». Cuenta los puestos del evento
-        que le corresponden a cada persona (según su oficio y la distancia) y
-        abre el primero, donde se postula. Un evento de un solo puesto avisa
-        como un turno suelto. Best-effort, igual que `_notify_nearby_workers`."""
-        if not shifts:
-            return
-        radius = ESCALATION_RADIUS_KM if escalation else DEFAULT_MAX_RADIUS_KM
-        limit = self.ESCALATION_NOTIFICATION_LIMIT if escalation else None
-        notification_type = (
-            NotificationType.URGENT_SHIFT_NEARBY
-            if escalation
-            else NotificationType.NEW_SHIFT_NEARBY
-        )
-        if len(shifts) == 1:
-            if escalation:
-                await self._notify_nearby_workers(
-                    shifts[0],
-                    max_radius_km=radius,
-                    limit=limit,
-                    notification_type=notification_type,
-                    escalation=True,
-                )
-            else:
-                await self._notify_nearby_workers(shifts[0])
-            return
-        if self._candidates is None:
-            return
-        try:
-            per_user: dict[UUID, list[Shift]] = {}
-            for shift in shifts:
-                for match in await self._rank_nearby(
-                    shift, max_radius_km=radius, limit=limit
-                ):
-                    per_user.setdefault(match.user_id, []).append(shift)
-            if not per_user:
-                return
-            first = shifts[0]
-            company = await self._companies.get_by_id(first.company_id)
-            lugar = company.name if company is not None else "Un comercio cerca tuyo"
-            nombre = first.event_name or first.title or "Evento"
-            notifications = []
-            for user_id, mine in per_user.items():
-                n = len(mine)
-                puestos = f"{n} puesto" if n == 1 else f"{n} puestos"
-                urgent = escalation or any(s.urgent for s in mine)
-                notifications.append(
-                    Notification(
-                        user_id=user_id,
-                        type=notification_type,
-                        title=(
-                            f"¡Urgente! Evento {nombre}: {puestos} cerca tuyo"
-                            if urgent
-                            else f"Evento {nombre}: {puestos} cerca tuyo"
-                        ),
-                        message=(
-                            f"{lugar} todavía necesita cubrir {puestos} de \"{nombre}\" "
-                            "y no encuentra a nadie. Postulate ahora."
-                            if escalation
-                            else f"{lugar} busca personal para \"{nombre}\". "
-                            "Entrá y postulate antes de que lo tomen."
-                        ),
-                        link=f"/turno/{mine[0].id}",
-                    )
-                )
-            await self._notifications.add_many(notifications)
-        except Exception:
-            logger.exception(
-                "Aviso de evento: fallo inesperado, no se propaga (event_id=%s)",
-                shifts[0].event_id,
-            )
-
-    async def _notify_nearby_workers(
-        self,
-        shift: Shift,
-        *,
-        max_radius_km: float = DEFAULT_MAX_RADIUS_KM,
-        limit: int | None = None,
-        notification_type: NotificationType = NotificationType.NEW_SHIFT_NEARBY,
-        escalation: bool = False,
-        reoffer: bool = False,
-        exclude_profile_ids: frozenset[UUID] = frozenset(),
-    ) -> None:
-        """Avisa del turno a los trabajadores mejor rankeados cerca (mismo
-        ranking que ve el comercio en "candidatos": cercanía, reputación,
-        puntualidad y desempeño).
-
-        «Cerca» es un límite duro: `rank_candidates` deja afuera a quien está
-        más lejos que `max_radius_km` (o, sin distancia que medir, a quien no
-        es de la ciudad del turno). El aviso dice «cerca tuyo»: a alguien de
-        otra provincia no se le manda, tampoco si es favorito. El turno se
-        mide desde su zona o, si no tiene ninguna, desde el local del comercio
-        (`measuring_zone`).
-
-        Es el aviso que cierra el circuito del marketplace. Sin él, publicar
-        no le avisaba a NADIE: el turno sólo se cubría si algún trabajador
-        casualmente abría la app y scrolleaba el feed, con lo cual la misión
-        del producto ("cubrir en menos de 10 minutos") dependía del azar.
-        Reutilizado por `escalate_urgency` con un radio/tope más amplios
-        cuando el turno tarda en cubrirse (`escalation=True`).
-
-        El texto sigue a `shift.urgent`: un turno que el comercio publica ya
-        marcado como urgente avisa como urgente desde la primera tanda, no
-        recién a los `ESCALATION_DELAY`. El tipo sigue siendo
-        `NEW_SHIFT_NEARBY` (primera tanda); `URGENT_SHIFT_NEARBY` queda para
-        la escalada, que es lo que la distingue.
-
-        `reoffer=True` (U080, lo llama `_notify_reoffer`): el turno ya empezó
-        y se volvió a ofrecer. El texto lo dice y muestra el valor por hora,
-        porque el total depende de cuándo llegue quien lo tome.
-
-        Best-effort a propósito: un fallo acá nunca debe impedir que un turno
-        quede publicado (mismo contrato que el push en `NotificationRepository`).
-        """
-        try:
-            ranked = await self._rank_nearby(
-                shift,
-                max_radius_km=max_radius_km,
-                limit=limit,
-                exclude_profile_ids=exclude_profile_ids,
-            )
-            if not ranked:
-                return
-
-            company = await self._companies.get_by_id(shift.company_id)
-            lugar = company.name if company is not None else "Un comercio cerca tuyo"
-            puesto = shift.title or shift.position.label
-            if reoffer:
-                title = f"¡Urgente! {puesto} para ahora, cerca tuyo"
-                por_hora = shift.hourly_pay_amount
-                paga = (
-                    f"Paga {_pesos(por_hora)} por hora, desde que llegás. "
-                    if por_hora is not None
-                    else "Se paga desde que llegás. "
-                )
-                message = (
-                    f"{lugar} necesita cubrir {puesto} ya: el turno empezó y va "
-                    f"hasta las {_hora(shift.end_at)}. {paga}Postulate ahora."
-                )
-            elif escalation:
-                title = f"¡Urgente! Turno de {puesto} cerca tuyo"
-                message = (
-                    f"{lugar} todavía necesita cubrir {puesto} y no encuentra a nadie. "
-                    "Postulate ahora."
-                )
-            elif shift.urgent:
-                title = f"¡Urgente! Turno de {puesto} cerca tuyo"
-                message = (
-                    f"{lugar} necesita cubrir {puesto} ya. "
-                    "Postulate ahora, antes de que lo tomen."
-                )
-            else:
-                # El dato antes que el adjetivo (voz de la app, 2026-11-28):
-                # cuándo, quién, cuánto y por cuántas horas.
-                title = f"{puesto} {format_dia_y_hora_art(shift.start_at)}, cerca tuyo"
-                quien = company.name if company is not None else "Un local"
-                horas = format_duracion(shift.end_at - shift.start_at)
-                message = (
-                    f"{quien} paga {_pesos(shift.pay_amount)} por {horas}. "
-                    "Si te sirve, postulate."
-                )
-            await self._notifications.add_many(
-                [
-                    Notification(
-                        user_id=match.user_id,
-                        type=notification_type,
-                        title=title,
-                        message=message,
-                        # Al turno, no al Inicio: con el Inicio abierto un link
-                        # a /feed no hacía nada y el turno no aparecía hasta
-                        # recargar. En /turno/{id} la persona se postula.
-                        link=f"/turno/{shift.id}",
-                    )
-                    for match in ranked
-                ]
-            )
-        except Exception:
-            logger.exception(
-                "Aviso de turno: fallo inesperado, no se propaga (shift_id=%s)",
-                shift.id,
-            )
-
-    async def list_shifts_awaiting_escalation(self) -> list[Shift]:
-        """Turnos abiertos sin escalar, para el scheduler de urgencia (sin los
-        de comercios suspendidos, ADR-0024: ver el repositorio)."""
-        return await self._shifts.list_open_awaiting_escalation()
-
-    async def escalate_urgency(self, shift_id: UUID, *, notify: bool = True) -> Shift:
-        """Escalada automática (mismo scheduler que ADR-0008): un turno que
-        no se cubre rápido sube de prioridad y llega a más candidatos.
-
-        Efectos: (a) `urgent=True` — el turno sube al principio del feed
-        (`ShiftRepository.list_open` ya ordena por `urgent` primero); (b) un
-        segundo aviso a un círculo más amplio de candidatos
-        (`ESCALATION_RADIUS_KM`/`ESCALATION_NOTIFICATION_LIMIT`, mayores que
-        la primera tanda de `publish_shift`). `escalated_at` marca que ya
-        pasó, para que el scheduler no lo repita en cada tick."""
-        shift = await self.get_shift(shift_id)
-        shift.urgent = True
-        shift.escalated_at = datetime.now(timezone.utc)
-        updated = await self._shifts.update(shift)
-        logger.info("shift.escalated", extra={"shift_id": str(updated.id)})
-        if not notify:
-            # Puesto de evento: el scheduler junta los del tick y manda un solo
-            # aviso por persona (`notify_event_escalation`).
-            return updated
-        await self._notify_nearby_workers(
-            updated,
-            max_radius_km=ESCALATION_RADIUS_KM,
-            limit=self.ESCALATION_NOTIFICATION_LIMIT,
-            notification_type=NotificationType.URGENT_SHIFT_NEARBY,
-            escalation=True,
-        )
-        return updated
-
-    async def _notify_reoffer(self, shift: Shift) -> None:
-        """El aviso urgente de un turno reofrecido (U080): a quienes están
-        cerca con el círculo de la escalada y a los favoritos, una vez por
-        reapertura (lo llama el caso de uso que reabrió, que sólo puede pasar
-        una vez por ciclo: la transición no se repite).
-
-        Sin quien ya tuvo ESE turno y lo dejó (postulación `desasignada`,
-        ADR-0026): no puede postularse otra vez, así que el aviso lo llevaría
-        a un botón que no anda; y a quien no contestó a tiempo, que sí puede,
-        ya se le avisó (ADR-0053). Best-effort, como todo aviso de turno; también
-        despierta al scheduler: el plazo de «no cubierto» pasó a `end_at`."""
-        excluded: frozenset[UUID] = frozenset()
-        try:
-            excluded = frozenset(
-                a.worker_profile_id
-                for a in await self._applications.list_by_shift(shift.id)
-                if a.status == ApplicationStatus.DESASIGNADA
-            )
-        except Exception:
-            logger.exception(
-                "Turno reofrecido: no se pudo leer quién lo dejó (shift_id=%s)", shift.id
-            )
-        await self._notify_nearby_workers(
-            shift,
-            max_radius_km=ESCALATION_RADIUS_KM,
-            limit=self.ESCALATION_NOTIFICATION_LIMIT,
-            notification_type=NotificationType.URGENT_SHIFT_NEARBY,
-            reoffer=True,
-            exclude_profile_ids=excluded,
-        )
-        notify_scheduler()
 
     async def _worker_name(self, worker_profile_id: UUID | None) -> str | None:
         """Nombre de la persona para un aviso al comercio dueño del turno
@@ -953,8 +584,8 @@ class ShiftService(
         automatic: bool = False,
     ) -> None:
         """Segunda mitad: **un** aviso al comercio que dice qué pasó y qué
-        sigue y, si el turno se reofreció, el aviso urgente a quienes están
-        cerca (U080). `motivo=None` es la suspensión de la cuenta de la
+        sigue y, a quienes están cerca, que el turno está libre: si se reofreció,
+        el aviso urgente (U080); si no empezó, `_avisar_que_se_libero`. `motivo=None` es la suspensión de la cuenta de la
         persona (ADR-0024): no fue una decisión suya y no deja marca.
 
         Con la cuenta del comercio suspendida no sale ninguno (decisión 22):
@@ -975,6 +606,8 @@ class ShiftService(
         )
         if outcome is Reapertura.REOFRECIDO:
             await self._notify_reoffer(updated)
+        elif outcome is Reapertura.ABIERTO:
+            await self._avisar_que_se_libero(updated)
 
     async def _notify_company_reopened(
         self,
@@ -1042,6 +675,7 @@ class ShiftService(
                     f"poco horario (menos de {format_duracion(REOFFER_MIN_REMAINING + REOFFER_MIN_OFFER_WINDOW)}), "
                     "así que no lo reofrecimos. Podés publicarlo de nuevo."
                 ),
+                link=f"/shifts?turno={shift.id}",
             )
         elif outcome is Reapertura.REOFRECIDO:
             await self._notify_company(
@@ -1302,6 +936,7 @@ class ShiftService(
                         f"\"{name}\" fue cancelado por "
                         "el comercio después de que confirmaste tu asistencia."
                     ),
+                    link=f"/my-shifts?turno={shift.id}",
                 )
             elif assigned_worker_profile_id is not None:
                 await self._notify_worker(
@@ -1312,6 +947,7 @@ class ShiftService(
                         f"\"{name}\" se canceló antes de que confirmaras. "
                         "Ya no tenés que responder."
                     ),
+                    link=f"/my-shifts?turno={shift.id}",
                 )
         except Exception:
             logger.exception(
@@ -1748,6 +1384,7 @@ class ShiftService(
             NotificationType.SHIFT_NOT_COVERED,
             "Un turno quedó sin cubrir",
             message,
+            link=f"/shifts?turno={updated.id}",
         )
         return updated
 
@@ -2149,6 +1786,7 @@ class ShiftService(
             f"Va {format_dia_y_hora_art(updated.start_at)} a cubrir "
             f"{updated.title or updated.position.label}. "
             "Si avisa que sale para allá, te llega otro aviso.",
+            link=f"/shifts?turno={updated.id}",
         )
         await self._withdraw_overlapping_applications(worker_profile_id, updated)
         # Nuevas deadlines: recordatorio de salida, de check-in y no-show
@@ -2215,7 +1853,7 @@ class ShiftService(
                 f"Confirmaste \"{confirmed_name}\", así que {what}. "
                 "Si el turno confirmado se cae, podés volver a postularte."
             ),
-            link="/my-shifts",
+            link=f"/my-shifts?turno={confirmed_shift.id}",
         )
 
     async def _shift_name_with_company(self, shift: Shift) -> str:
@@ -2474,7 +2112,7 @@ class ShiftService(
                     f"\"{shift.title or shift.position.label}\" {cuando}, "
                     "porque no pudo marcarla. Ya podés cerrar el turno."
                 ),
-                link="/shifts",
+                link=f"/shifts?turno={shift.id}",
             )
         except Exception:
             logger.exception(
@@ -2758,6 +2396,7 @@ class ShiftService(
             NotificationType.WORKER_EN_ROUTE,
             f"{name} salió para tu local",
             f"{where}. Seguilo en el turno \"{shift.title or shift.position.label}\".",
+            link=f"/shifts?turno={shift.id}",
         )
 
     async def check_in(
@@ -2796,6 +2435,7 @@ class ShiftService(
             f"{nombre} terminó el turno",
             f"Marcó la salida de {updated.title or updated.position.label}. "
             "Cerralo para calificar y registrar el pago.",
+            link=f"/shifts?turno={updated.id}",
         )
         return updated
 
@@ -2858,7 +2498,7 @@ class ShiftService(
                     f"{checked_out}. Cerralo para poder calificar y registrar el pago. "
                     f"{pago} Si no lo cerrás, se cierra solo {closes_at}."
                 ),
-                link="/shifts",
+                link=f"/shifts?turno={updated.id}",
             )
         return updated
 
@@ -2887,7 +2527,7 @@ class ShiftService(
                     "Te queda marcarlo como pagado: como pasaron más de 48 horas "
                     "desde el fin del turno, cuenta como pago tardío."
                 ),
-                link="/shifts",
+                link=f"/shifts?turno={updated.id}",
             )
         return updated
 
@@ -2917,8 +2557,7 @@ class ShiftService(
                 )
             await self._register_plan_usage(updated)
             # U018: al cerrar el turno el trabajador ya puede calificar al
-            # comercio. `/my-shifts` no toma el id del turno por la URL: abre
-            # la lista, donde el turno cerrado trae su caja de calificación.
+            # comercio: el aviso abre ese turno, con su caja de calificación.
             company = await self._companies.get_by_id(updated.company_id)
             company_name = (company.name if company is not None else None) or "el comercio"
             name = updated.title or updated.position.label
@@ -3027,6 +2666,7 @@ class ShiftService(
                 NotificationType.SHIFT_PAID,
                 "Te pagaron un turno",
                 f"Te pagaron el turno \"{updated.title or updated.position.label}\".",
+                link=f"/my-shifts?turno={updated.id}",
             )
         return updated
 
@@ -3103,6 +2743,16 @@ class ShiftService(
                 ),
             )
             shift = await self._shifts.update(shift)
+            if self._admin_alerts is not None:
+                await self._admin_alerts.send(
+                    AdminAlert(
+                        kind=AdminAlertKind.NO_COBRO,
+                        title=f"No cobraron un turno del {fecha}",
+                        message=f"{titulo} en {de}. {marcado} La consulta ya está abierta.",
+                        link=f"/support/{shift.unpaid_report_ticket_id}",
+                        about_user_id=profile.user_id,
+                    )
+                )
         await self._notify_company(
             shift.company_id,
             NotificationType.WORKER_REPORTED_UNPAID,
@@ -3121,8 +2771,10 @@ class ShiftService(
         type_: NotificationType,
         title: str,
         message: str,
-        link: str | None = None,
+        *,
+        link: str,
     ) -> None:
+        """`link` es obligatorio: un aviso de un turno abre ese turno (ADR-0054)."""
         profile = await self._workers.get_by_id(worker_profile_id)
         if profile is None:
             return
@@ -3142,8 +2794,10 @@ class ShiftService(
         type_: NotificationType,
         title: str,
         message: str,
-        link: str | None = None,
+        *,
+        link: str,
     ) -> None:
+        """`link` es obligatorio, como en `_notify_worker`."""
         profile = await self._companies.get_by_id(company_id)
         if profile is None:
             return
@@ -3231,9 +2885,8 @@ class ShiftService(
         distancia cuando hay desde dónde medir.
 
         Antes esto era siempre "los 50 más nuevos del país, urgentes
-        primero". Como todo turno sin cubrir pasa a urgente a los
-        `ESCALATION_DELAY`, con más de 50 abiertos uno nuevo y cercano quedaba
-        afuera de la página, y en «Cerca tuyo» aparecía uno de otra provincia.
+        primero": con más de 50 abiertos, uno nuevo y cercano quedaba afuera de
+        la página, y en «Cerca tuyo» aparecía uno de otra provincia.
         """
         filters = {
             "city": city,

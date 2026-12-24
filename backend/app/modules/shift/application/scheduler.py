@@ -10,16 +10,17 @@ Diez chequeos independientes (más los que entran de afuera), un solo loop:
 2. **Plazo para confirmar (ADR-0053):** turnos ASIGNADO — a mitad del plazo se
    le recuerda a la persona elegida que confirme; cumplido, el turno vuelve a
    buscar personal y se le avisa al comercio (`run_confirmation_check`). Va
-   antes que la escalada y la cobertura: lo que reabre lo miran ellas en la
-   misma pasada.
-3. **Escalada de urgencia:** turnos abiertos (PUBLICADO/BUSCANDO_PERSONAL)
-   que no se cubren rápido — los marca `urgent` y avisa a un círculo más
-   amplio de candidatos (`ShiftService.escalate_urgency`).
+   antes que los dos que siguen: lo que reabre lo miran ellos en la misma
+   pasada.
+3. **Seguir buscando (ADR-0054):** turnos abiertos (PUBLICADO/
+   BUSCANDO_PERSONAL) que nadie tomó — a los 8 minutos y 6 horas antes de
+   empezar se le avisa a más gente, y 6 horas antes pasan a `urgent`
+   (`ShiftService.seguir_buscando`).
 4. **Cobertura (ADR-0015):** turnos PUBLICADO/BUSCANDO_PERSONAL/ASIGNADO
    que nunca llegaron a CONFIRMADO y cuyo `start_at` + período de gracia ya
-   pasó — se resuelven solos a NO_CUBIERTO. La ventana depende de `urgent`
-   (30 min si el turno era urgente, 2 h si no) para que uno inmediato no
-   quede colgado como si siguiera activo mucho después de su hora.
+   pasó — se resuelven solos a NO_CUBIERTO. La ventana depende de si se pidió
+   para ya (30 min si era así, 2 h si no) para que uno inmediato no quede
+   colgado como si siguiera activo mucho después de su hora.
 5. **Salida sin marcar (ADR-0053):** turnos con la llegada marcada y el
    horario cumplido — a los 15 minutos se les avisa a los dos; a las 12 horas
    la marca Oído (`run_check_out_check`).
@@ -69,8 +70,8 @@ Antes el loop sondeaba la base cada 5 minutos las 24 horas, aunque no hubiera
 nada que hacer — eso mantenía el cómputo de Neon despierto de noche y en horas
 muertas y agotaba la cuota del plan free (detalle en `core/database.py`).
 Ahora cada pasada calcula **cuándo** es la próxima acción real posible (el
-recordatorio/no-show de un turno confirmado, la escalada de un turno recién
-publicado) y **duerme hasta ese momento**, no un intervalo fijo. Si no hay
+recordatorio/no-show de un turno confirmado, otra tanda de avisos de uno que
+sigue sin nadie) y **duerme hasta ese momento**, no un intervalo fijo. Si no hay
 ningún turno pendiente, duerme hasta `MAX_SLEEP` (un latido de seguridad, no
 un sondeo). Cuando aparece trabajo nuevo mientras duerme, `notify_scheduler()`
 (`scheduler_signal.py`) lo despierta antes de tiempo. Efecto: la base sólo se
@@ -122,20 +123,20 @@ from app.modules.favorite.infrastructure.repositories import SqlAlchemyFavoriteR
 from app.modules.matching.infrastructure.repositories import (
     SqlAlchemyCandidateRepository,
 )
+from app.modules.notification.infrastructure.admin_alerts import SqlAlchemyAdminAlerts
 from app.modules.notification.infrastructure.null_email_sender import NullEmailSender
 from app.modules.notification.infrastructure.repositories import (
     SqlAlchemyNotificationRepository,
 )
+from app.modules.notification.infrastructure.resend_email_sender import ResendEmailSender
 from app.modules.shift.application.services import (
     AUTO_FINISH_DELAY,
     DEPARTURE_REMINDER_LEAD,
     FINISH_REMINDER_DELAY,
-    ESCALATION_DELAY,
     coverage_deadline,
     NO_SHOW_GRACE_PERIOD,
     ShiftService,
 )
-from app.modules.shift.domain.entities import Shift
 from app.modules.shift.domain.plazo_de_respuesta import (
     PasoDeConfirmacion,
     paso_de_confirmacion,
@@ -208,7 +209,7 @@ async def _act(
 
 # Piso del sueño: aunque la próxima deadline sea "ya mismo", nunca se re-
 # consulta la base más seguido que esto, para no girar en falso si un turno
-# quedara al borde de su umbral. 30s de atraso sobre una escalada de 8
+# quedara al borde de su umbral. 30s de atraso sobre una espera de 8
 # minutos o un recordatorio de 20 es irrelevante (el sistema viejo llegaba
 # hasta 5 minutos tarde).
 MIN_SLEEP = timedelta(seconds=30)
@@ -276,16 +277,22 @@ def _build_service(session) -> ShiftService:
         subscriptions=SqlAlchemySubscriptionRepository(session),
         users=SqlAlchemyUserRepository(session),
         email_sender=NullEmailSender(),
-        # Sin esto `escalate_urgency` no podría avisar a nadie (mismo puerto
+        # Sin esto `seguir_buscando` no podría avisar a nadie (mismo puerto
         # que habilita el aviso al publicar, ver `get_shift_service`).
         candidates=SqlAlchemyCandidateRepository(session),
         favorites=SqlAlchemyFavoriteRepository(session),
         reconfirmacion_activa=settings.reconfirmacion_enabled,
-        # La escalada reserva una parte del cupo para gente nueva verificada
+        # Cada tanda reserva una parte del cupo para gente nueva verificada
         # (`domain/cupo_de_avisos.py`): sin este puerto serían los 40 mejores
         # por ranking y nada más.
         identity_verified=verificados_con(session),
         invitaciones=SqlAlchemyInvitacionRepository(session),
+        # Una tanda que no encuentra a nadie se le avisa a la administración,
+        # con el mail de verdad: el de arriba es mudo a propósito.
+        admin_alerts=SqlAlchemyAdminAlerts(
+            session,
+            ResendEmailSender(settings) if settings.resend_api_key else NullEmailSender(),
+        ),
     )
 
 
@@ -420,38 +427,27 @@ async def run_confirmation_check() -> datetime | None:
 
 
 async def run_escalation_check() -> datetime | None:
-    """Una pasada del chequeo de escalada de urgencia. Público para poder
+    """Turnos que siguen sin nadie (ADR-0054): les pone la marca de urgente
+    cuando falta poco y manda la tanda de avisos que toque. Público para poder
     testearlo sin el loop.
 
-    Devuelve la próxima deadline de escalada FUTURA (el `published_at +
-    ESCALATION_DELAY` más temprano entre los turnos abiertos sin escalar), o
-    `None`. La lógica de acción es idéntica a la de antes."""
+    Devuelve cuándo vuelve a haber algo que hacer, o `None`."""
     async with AsyncSessionLocal() as session:
         service = _build_service(session)
-        now = _naive(datetime.now(timezone.utc))
-        shifts = await service.list_shifts_awaiting_escalation()
         next_deadline: datetime | None = None
-        event_shifts: list[Shift] = []
+        publicaciones = {
+            turnos[0].id: turnos for turnos in await service.publicaciones_buscando()
+        }
 
-        async def subir_puesto_de_evento(shift_id: UUID) -> None:
-            # Cada puesto sube a urgente, pero el aviso sale una sola vez por
-            # evento y por persona (U086), al terminar la pasada.
-            event_shifts.append(await service.escalate_urgency(shift_id, notify=False))
+        async def seguir_buscando(id_: UUID) -> None:
+            nonlocal next_deadline
+            next_deadline = _earlier(
+                next_deadline, await service.seguir_buscando(publicaciones[id_])
+            )
 
-        for shift in shifts:
-            if shift.published_at is None:
-                continue
-            escalate_at = _naive(shift.published_at) + ESCALATION_DELAY
-            if now >= escalate_at:
-                accion = (
-                    service.escalate_urgency
-                    if shift.event_id is None
-                    else subir_puesto_de_evento
-                )
-                next_deadline = _earlier(next_deadline, await _act(session, accion, shift.id))
-            else:
-                next_deadline = _earlier(next_deadline, escalate_at)
-        await service.notify_event_escalation(event_shifts)
+        for id_ in publicaciones:
+            reintento = await _act(session, seguir_buscando, id_)
+            next_deadline = _earlier(next_deadline, reintento)
         return next_deadline
 
 
@@ -461,9 +457,9 @@ async def run_coverage_check() -> datetime | None:
 
     Devuelve la próxima deadline de cobertura FUTURA (el `start_at` + su
     período de gracia más temprano entre los turnos todavía sin resolver), o
-    `None`. La ventana de gracia depende de `shift.urgent`: corta
-    (`NOT_COVERED_GRACE_URGENT`) si el turno era urgente —el comercio
-    necesita saber rápido si quedó sin cubrir—, normal
+    `None`. La ventana de gracia depende de si se pidió para ya
+    (`Shift.pedido_para_ya`, ADR-0054): corta (`NOT_COVERED_GRACE_URGENT`) si
+    es así —el comercio necesita saber rápido si quedó sin cubrir—, normal
     (`NOT_COVERED_GRACE_NORMAL`, mismo valor que `NO_SHOW_GRACE_PERIOD`) si
     no. Un turno reofrecido (U080) se espera mientras le queden 2 horas de
     horario (`offered_until`, ver `coverage_deadline`)."""
@@ -687,7 +683,7 @@ async def _una_pasada(
         ("el chequeo de asistencia", run_attendance_check),
         ("el chequeo de reconfirmación", run_reconfirmation_check),
         ("el chequeo del plazo para confirmar", run_confirmation_check),
-        ("el chequeo de escalada de urgencia", run_escalation_check),
+        ("el chequeo de turnos que siguen sin nadie", run_escalation_check),
         ("el chequeo de cobertura", run_coverage_check),
         ("el chequeo de invitaciones sin respuesta", run_invitation_round_check),
         ("el chequeo de la salida sin marcar", run_check_out_check),
