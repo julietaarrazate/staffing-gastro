@@ -55,6 +55,7 @@ export function ConfirmarPuedoIr({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const compromete = shift?.apply_commits ?? true;
   return (
     <Modal open={open} onClose={onCancel} title="¿Podés ir a este turno?">
       {shift?.cambio && (
@@ -65,15 +66,16 @@ export function ConfirmarPuedoIr({
       )}
       <p className="text-sm text-ink-soft" data-testid="confirmar-puedo-ir">
         {shift ? `Empieza ${formatShiftStartPhrase(shift.start_at)}. ` : ""}
-        Si el comercio te acepta, el turno queda confirmado en el momento: no vas a tener que confirmar de nuevo. Si
-        después no podés ir, cuenta como una cancelación.
+        {compromete
+          ? "Si el comercio te acepta, el turno queda confirmado en el momento: no vas a tener que confirmar de nuevo. Si después no podés ir, cuenta como una cancelación."
+          : "Ahora falta más tiempo: si el comercio te elige, te pedimos que confirmes."}
       </p>
       <div className="mt-4 flex flex-col-reverse gap-2 min-[380px]:flex-row min-[380px]:justify-end">
         <Button variant="surface" size="sm" onClick={onCancel}>
           Ahora no
         </Button>
         <Button size="sm" onClick={onConfirm}>
-          Sí, puedo ir
+          {compromete ? "Sí, puedo ir" : "Postularme"}
         </Button>
       </div>
     </Modal>
@@ -82,7 +84,8 @@ export function ConfirmarPuedoIr({
 
 /**
  * `confirmar(shift)` resuelve `true` enseguida si postularse no compromete, y
- * si compromete abre la pregunta y resuelve según lo que toque la persona.
+ * si compromete (o si el comercio lo cambió recién) abre la pregunta y resuelve
+ * según lo que toque la persona.
  * `dialogo` va una sola vez en el árbol de la pantalla.
  */
 export function useConfirmarPuedoIr(): {
@@ -102,7 +105,7 @@ export function useConfirmarPuedoIr(): {
 
   const confirmar = useCallback(
     (shift: ConTurno) => {
-      if (!shift.apply_commits) return Promise.resolve(true);
+      if (!shift.apply_commits && !shift.cambio) return Promise.resolve(true);
       // Un segundo pedido antes de contestar el primero cuenta como «ahora no».
       resolver.current?.(false);
       setTurno(shift);

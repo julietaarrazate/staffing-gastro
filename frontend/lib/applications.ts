@@ -112,8 +112,11 @@ export async function enviarPostulacion(opts: {
     } catch (err) {
       if (await avisarSiFaltaPerfil(err, token, shift.id)) return null;
       if (reconocido && esTurnoCambio(err)) {
-        visto = loQueVio(await api.getFresco<Shift>(`/shifts/${shift.id}`, token));
-        if (!(await confirmar({ ...visto, apply_commits: true, cambio: true }))) return null;
+        const ahora = await api.getFresco<Shift>(`/shifts/${shift.id}`, token);
+        visto = loQueVio(ahora);
+        // Corrido a más de 6 horas ya no compromete: se postula y después confirma.
+        reconocido = Boolean(ahora.apply_commits);
+        if (!(await confirmar({ ...visto, apply_commits: reconocido, cambio: true }))) return null;
         continue;
       }
       if (reconocido || !esPuedoIrYaRequerido(err)) throw err;

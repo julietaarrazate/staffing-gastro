@@ -103,12 +103,21 @@ describe("enviarPostulacion (carril urgente, ADR-0034)", () => {
 
     it("relee el turno, vuelve a preguntar con lo nuevo y recién ahí la ofrece", async () => {
       post.mockRejectedValueOnce(cambio()).mockResolvedValueOnce({ se_ofrecio_para_ya: true });
-      getFresco.mockResolvedValueOnce({ id: "t1", position: "mozo", ...ahora });
+      getFresco.mockResolvedValueOnce({ id: "t1", position: "mozo", apply_commits: true, ...ahora });
       const confirmar = vi.fn().mockResolvedValue(true);
       expect(await puedoIr(confirmar)).toEqual({ ofrecido: true });
       expect(getFresco).toHaveBeenCalledExactlyOnceWith("/shifts/t1", "tok");
       expect(confirmar).toHaveBeenCalledExactlyOnceWith({ ...ahora, apply_commits: true, cambio: true });
       expect(post).toHaveBeenLastCalledWith("/applications/shifts/t1", { puedo_ir_ya: true, visto: ahora }, "tok", undefined, "k");
+    });
+
+    it("corrido a más de 6 horas ya no es «ir ya»: la postula sin comprometerla", async () => {
+      post.mockRejectedValueOnce(cambio()).mockResolvedValueOnce({ se_ofrecio_para_ya: false });
+      getFresco.mockResolvedValueOnce({ id: "t1", apply_commits: false, ...ahora });
+      const confirmar = vi.fn().mockResolvedValue(true);
+      expect(await puedoIr(confirmar)).toEqual({ ofrecido: false });
+      expect(confirmar).toHaveBeenCalledExactlyOnceWith({ ...ahora, apply_commits: false, cambio: true });
+      expect(post).toHaveBeenLastCalledWith("/applications/shifts/t1", undefined, "tok", undefined, "k");
     });
 
     it("«Ahora no» a lo nuevo no la compromete", async () => {

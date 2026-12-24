@@ -34,6 +34,7 @@ function Prueba({ onResultado }: { onResultado: (ok: boolean) => void }) {
   return (
     <>
       <button onClick={() => confirmar({ ...turno, apply_commits: true, cambio: true }).then(onResultado)}>cambio</button>
+      <button onClick={() => confirmar({ ...turno, apply_commits: false, cambio: true }).then(onResultado)}>corrido</button>
       <button onClick={() => confirmar({ ...turno, apply_commits: true }).then(onResultado)}>urgente</button>
       <button onClick={() => confirmar({ ...turno, apply_commits: false }).then(onResultado)}>comun</button>
       {dialogo}
@@ -74,5 +75,18 @@ describe("useConfirmarPuedoIr", () => {
     expect(screen.getByTestId("puedo-ir-cambio")).toHaveTextContent(
       /^El local lo cambió mientras lo mirabas: ahora es de 20:00 a 02:00 y paga \$\s?70\.000\.$/
     );
+  });
+
+  it("si al cambiarlo dejó de ser urgente, no promete que queda confirmado", async () => {
+    const onResultado = vi.fn();
+    render(<Prueba onResultado={onResultado} />);
+    await userEvent.click(screen.getByRole("button", { name: "corrido" }));
+    expect(screen.getByTestId("puedo-ir-cambio")).toBeInTheDocument();
+    expect(screen.getByTestId("confirmar-puedo-ir")).toHaveTextContent(
+      /Ahora falta más tiempo: si el comercio te elige, te pedimos que confirmes\.$/
+    );
+    expect(screen.queryByRole("button", { name: "Sí, puedo ir" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Postularme" }));
+    expect(onResultado).toHaveBeenLastCalledWith(true);
   });
 });
