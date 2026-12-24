@@ -675,6 +675,7 @@ class ShiftService(
                     f"poco horario (menos de {format_duracion(REOFFER_MIN_REMAINING + REOFFER_MIN_OFFER_WINDOW)}), "
                     "así que no lo reofrecimos. Podés publicarlo de nuevo."
                 ),
+                link=f"/shifts?turno={shift.id}",
             )
         elif outcome is Reapertura.REOFRECIDO:
             await self._notify_company(
@@ -935,6 +936,7 @@ class ShiftService(
                         f"\"{name}\" fue cancelado por "
                         "el comercio después de que confirmaste tu asistencia."
                     ),
+                    link=f"/my-shifts?turno={shift.id}",
                 )
             elif assigned_worker_profile_id is not None:
                 await self._notify_worker(
@@ -945,6 +947,7 @@ class ShiftService(
                         f"\"{name}\" se canceló antes de que confirmaras. "
                         "Ya no tenés que responder."
                     ),
+                    link=f"/my-shifts?turno={shift.id}",
                 )
         except Exception:
             logger.exception(
@@ -1381,6 +1384,7 @@ class ShiftService(
             NotificationType.SHIFT_NOT_COVERED,
             "Un turno quedó sin cubrir",
             message,
+            link=f"/shifts?turno={updated.id}",
         )
         return updated
 
@@ -1782,6 +1786,7 @@ class ShiftService(
             f"Va {format_dia_y_hora_art(updated.start_at)} a cubrir "
             f"{updated.title or updated.position.label}. "
             "Si avisa que sale para allá, te llega otro aviso.",
+            link=f"/shifts?turno={updated.id}",
         )
         await self._withdraw_overlapping_applications(worker_profile_id, updated)
         # Nuevas deadlines: recordatorio de salida, de check-in y no-show
@@ -2391,6 +2396,7 @@ class ShiftService(
             NotificationType.WORKER_EN_ROUTE,
             f"{name} salió para tu local",
             f"{where}. Seguilo en el turno \"{shift.title or shift.position.label}\".",
+            link=f"/shifts?turno={shift.id}",
         )
 
     async def check_in(
@@ -2429,6 +2435,7 @@ class ShiftService(
             f"{nombre} terminó el turno",
             f"Marcó la salida de {updated.title or updated.position.label}. "
             "Cerralo para calificar y registrar el pago.",
+            link=f"/shifts?turno={updated.id}",
         )
         return updated
 
@@ -2660,6 +2667,7 @@ class ShiftService(
                 NotificationType.SHIFT_PAID,
                 "Te pagaron un turno",
                 f"Te pagaron el turno \"{updated.title or updated.position.label}\".",
+                link=f"/my-shifts?turno={updated.id}",
             )
         return updated
 
@@ -2764,8 +2772,10 @@ class ShiftService(
         type_: NotificationType,
         title: str,
         message: str,
-        link: str | None = None,
+        *,
+        link: str,
     ) -> None:
+        """`link` es obligatorio: un aviso de un turno abre ese turno (ADR-0054)."""
         profile = await self._workers.get_by_id(worker_profile_id)
         if profile is None:
             return
@@ -2785,8 +2795,10 @@ class ShiftService(
         type_: NotificationType,
         title: str,
         message: str,
-        link: str | None = None,
+        *,
+        link: str,
     ) -> None:
+        """`link` es obligatorio, como en `_notify_worker`."""
         profile = await self._companies.get_by_id(company_id)
         if profile is None:
             return

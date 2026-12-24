@@ -25,7 +25,8 @@ que reemplaza a la 0009.
 | «Urgente» es lo que marca el comercio o lo que empieza en menos de 6 horas | `shift/domain/urgente.py` |
 | La administración recibe aviso en la app, en el teléfono y por mail de «no cobré», soporte, identidad de quien ya se postuló y turno sin gente cerca; el mail tiene freno | puerto `AdminAlerts` |
 | «Sin gente cerca» en Turnos en vivo y «Gente por zona» en Métricas | `app/admin/en-vivo`, `app/admin/metricas` |
-| El aviso abre su turno, en la pestaña donde está, y lo marca unos segundos | `app/shifts`, `app/my-shifts`, `lib/notification-link.ts` |
+| El aviso abre su turno, en la pestaña donde está, y lo marca unos segundos. El enlace es obligatorio al crear un aviso de turno: faltaba en ocho («confirmó», «salió para tu local», «terminó el turno», «te pagaron»…) | `app/shifts`, `app/my-shifts`, `lib/notification-link.ts`, `shift/application/services.py` |
+| «Turnos en vivo» filtra antes de cortar en 200: con muchos urgentes, «Sin gente cerca» salía vacío | `list_live`, `app/admin/en-vivo` |
 
 ## Para tener en cuenta
 
