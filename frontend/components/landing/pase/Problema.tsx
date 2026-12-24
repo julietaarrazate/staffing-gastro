@@ -3,27 +3,25 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent, type MouseEvent } from "react";
 import { cn } from "@/lib/cn";
 import { CAMINOS, LIBRES } from "./datos";
-import MapaEnVivo, { type Manejo, type Paso } from "./MapaEnVivo";
+import MapaEnVivo, { type Manejo } from "./MapaEnVivo";
 import { acercar } from "./rastroDelCierre";
 import { useEnVista } from "./useEnVista";
 
 /**
  * La escena, en pantallas que hay que bajar. Cada mensaje queda quieto para leerlo antes de que empiece lo que sigue
  * (Julieta, 2026-12-24): el de Martín; se achica y aparece la gente; la pregunta; su tarjeta crece hasta ser
- * `MapaEnVivo`; y el mapa, fijo una pantalla, que se cuenta solo. Con la pantalla en la que se ve, es `--recorrido`
+ * `MapaEnVivo`; y el mapa, fijo lo que se tarda en verlo, que se cuenta solo. Con la pantalla en la que se ve, es `--recorrido`
  * (`globals.css`): si cambia algo acá, cambia ahí.
  */
 const SE_LEE = 0.4;
 const SE_ACHICA = 0.7;
 const SE_PREGUNTA = 0.8;
 const SE_ABRE = 0.85;
-const SE_CUENTA = 1;
+const SE_CUENTA = 1.6;
 const ARMADO = SE_LEE + SE_ACHICA;
 const CRECE = ARMADO + SE_PREGUNTA;
 const ABIERTA = CRECE + SE_ABRE;
 const FIN = ABIERTA + SE_CUENTA;
-/** Con el mapa abierto, hasta dónde se baja para apurar el segundo paso y el tercero. */
-const PASOS = [0.3, 0.6];
 /** Con el teclado se va un poco después de cada llegada, con la escena ya quieta. */
 const APENAS = 0.04;
 
@@ -92,7 +90,6 @@ export default function Problema() {
   const [fija, setFija] = useState(false);
   const [abierta, setAbierta] = useState(false);
   const [tapa, setTapa] = useState(false);
-  const [paso, setPaso] = useState<Paso>(0);
   /** Pone la escena donde está la página, sin la inercia. */
   const alinear = useRef(() => {});
 
@@ -146,7 +143,6 @@ export default function Problema() {
       caja.dataset.paso = m === 1 ? "mapa" : m ? "pasa" : q > 0.7 ? "pregunta" : "mensaje";
       setAbierta(m === 1);
       setTapa(crece > 0.92);
-      setPaso(bajado < ABIERTA + PASOS[0] ? 0 : bajado < ABIERTA + PASOS[1] ? 1 : 2);
     };
     const pedir = () => {
       cuadro ||= requestAnimationFrame(pintar);
@@ -275,7 +271,7 @@ export default function Problema() {
             </span>
           </span>
         </div>
-        <MapaEnVivo ref={mapa} fija={fija} abierta={abierta} tapa={tapa} toca={paso} lugares={ESTILO_DE_CADA_UNO} alEnfocar={(ev) => alEnfocar(ev, "mapa", ABIERTA + APENAS)} />
+        <MapaEnVivo ref={mapa} fija={fija} abierta={abierta} tapa={tapa} lugares={ESTILO_DE_CADA_UNO} alEnfocar={(ev) => alEnfocar(ev, "mapa", ABIERTA + APENAS)} />
       </div>
     </section>
   );

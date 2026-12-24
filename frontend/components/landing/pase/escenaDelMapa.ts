@@ -41,7 +41,7 @@ const BAR = CAMINOS[0].puntos.at(-1)!;
 const CAMBIO = 980;
 const SE_TRAZA = 450;
 const SALE = 350;
-const ANDA = 1650;
+const ANDA = 2650;
 /** Lo que duran los anillos del pedido. */
 const ONDA = 1900;
 

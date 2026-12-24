@@ -81,9 +81,8 @@ export default function Inicio() {
             </div>
           </div>
 
-          {/* La comanda es la figura del inicio y la frase, su epígrafe. */}
+          {/* El pedido se escribe y sale la comanda: se explica sola, sin título (Julieta, 2026-12-24). */}
           <figure ref={ref} className="pase-aparece mx-auto hidden w-full max-w-sm sm:block lg:mr-0" style={entra(1)}>
-            <figcaption className="mb-4 text-left text-xl font-medium tracking-tight text-white">Pedilo como lo dirías</figcaption>
             <Comandera activa={entro && enVista} puesto={puesto} alSellar={alSellar} />
           </figure>
         </div>

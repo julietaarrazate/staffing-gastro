@@ -73,6 +73,9 @@ function useCambioDePuesto(puesto: string, lista: boolean) {
   return { enPapel, cambia };
 }
 
+/** En dos renglones: lo que se busca, y lo que se paga. */
+const enRenglones = (dicho: string) => dicho.replace(", pago", ",\npago");
+
 /** El pedido con sus tres datos (puesto, horario, pago) subrayados cuando ya se leyó. */
 function Pedido({ texto, partes, marcado }: { texto: string; partes: string[]; marcado: boolean }) {
   if (!marcado) return <>{texto}</>;
@@ -103,7 +106,9 @@ function Pedido({ texto, partes, marcado }: { texto: string; partes: string[]; m
 /**
  * La pieza propia de Oído: el pedido, dicho como en el salón, se escribe
  * solo; la comandera lo imprime y cae el sello «¡Oído!». Es un ejemplo que
- * se mira, no un campo: acá no se escribe. Va sobre fondo oscuro.
+ * se mira, no un campo: acá no se escribe. Va sobre fondo oscuro. El pedido y
+ * el papel tienen el mismo ancho y el mismo margen adentro: lo que se dice
+ * es lo que sale impreso.
  *
  * `puesto` es el que dice el título de al lado: después del primer sello, la
  * comanda lo acompaña (Julieta, 2026-12-22). Quien usa lector de pantalla
@@ -124,12 +129,12 @@ export default function Comandera({ activa, puesto = PUESTOS[0], alSellar }: { a
   return (
     <div className="pase-comandera w-full max-w-sm text-left">
       <p
-        className="ml-auto min-h-[4.2em] w-fit max-w-[19rem] rounded-2xl rounded-br-md bg-white/10 px-4 py-3 text-base leading-snug text-white"
+        className="mx-5 min-h-[4.2em] whitespace-pre-line rounded-2xl rounded-br-md bg-white/10 py-3 pl-6 pr-2 text-base leading-snug text-white"
         role="img"
         aria-label={`Ejemplo de pedido: ${PEDIDO}`}
       >
         <span key={pedido.puesto} aria-hidden className={deOtroPuesto ? "pase-pedido-nuevo" : undefined}>
-          «<Pedido texto={fase >= 3 ? pedido.dicho : PEDIDO.slice(0, letras)} partes={pedido.partes} marcado={fase >= 2} />
+          «<Pedido texto={enRenglones(fase >= 3 ? pedido.dicho : PEDIDO).slice(0, fase >= 3 ? undefined : letras)} partes={pedido.partes} marcado={fase >= 2} />
           {fase < 2 ? <span className="pase-cursor ml-0.5 inline-block h-[1.05em] w-[0.5em] bg-white align-[-0.18em]" /> : "»"}
         </span>
       </p>
