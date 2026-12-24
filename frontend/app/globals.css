@@ -9715,40 +9715,143 @@ html:has([data-palette="pase"]) body {
 .pase-pedido-nuevo {
   animation: pase-aparece 0.28s ease backwards;
 }
+/* El papel, arrugado: la imagen trae la luz, la sombra y la orilla; atrás, papel liso
+   por si no llega. Lo impreso se mide contra la hoja (`cqw`, `cqh`). Hay dos: una
+   corta, para tablet y ventanas bajas, y una larga, con las horas grandes, para la
+   compu con lugar. Un puesto sí y uno no, dada vuelta: no es siempre la misma hoja. */
+.pase-comanda-lugar {
+  container-type: size;
+  height: 14.2rem;
+  /* Sale de la ranura: se corta sólo arriba. */
+  clip-path: inset(0 -1rem -1rem);
+}
+.pase-papel-sale {
+  height: 100%;
+}
 .pase-papel {
-  --d: 10px;
-  -webkit-mask:
-    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / var(--d) 51% repeat-x,
-    linear-gradient(#000 0 0) top / 100% calc(100% - var(--d) / 2) no-repeat;
-  mask:
-    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / var(--d) 51% repeat-x,
-    linear-gradient(#000 0 0) top / 100% calc(100% - var(--d) / 2) no-repeat;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-content: start;
+  align-items: baseline;
+  height: 100%;
+  /* A los lados, el margen del pedido de arriba (`pl-6`). */
+  padding: 5.4cqw 1.5rem 0;
+  line-height: 1;
+  color: #141212;
+}
+.pase-papel::before {
+  --hoja: url("/landing/pase/papel-corto.webp");
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 -10px -10px;
+  background:
+    var(--hoja) 0 0 / 100% 100% no-repeat,
+    linear-gradient(var(--color-pase-papel) 0 0) 50% 0 / calc(100% - 36px) calc(100% - 30px) no-repeat;
+}
+.pase-papel[data-otro]::before {
+  scale: -1 1;
+}
+.pase-comanda-tope {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  padding-bottom: 3cqw;
+  border-bottom: 2px dashed;
+  font-size: 4.4cqw;
+}
+.pase-comanda-puesto {
+  grid-column: 1 / -1;
+  margin: 2.4cqw 0 0 -0.04em;
+  font-size: 16.4cqw;
+  font-weight: 900;
+  line-height: 0.88;
+  letter-spacing: -0.035em;
+}
+.pase-comanda-horas {
+  font-size: 6cqw;
+}
+.pase-comanda-horas b {
+  font-weight: inherit;
+}
+.pase-comanda-pago {
+  text-align: right;
+}
+.pase-comanda-pago span {
+  display: none;
+}
+.pase-comanda-pago b {
+  font-size: 10.6cqw;
+  font-weight: 900;
+  line-height: 0.95;
+  letter-spacing: -0.035em;
+}
+.pase-sello {
+  right: 13cqw;
+  bottom: 4.6cqw;
+  width: 50cqw;
+  rotate: -5deg;
+  padding-block: 2.7cqw;
+  font-size: 11.6cqw;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+@media (min-width: 1024px) and (min-height: 41.5rem) {
+  .pase-comanda-lugar {
+    height: clamp(22.6rem, 100svh - 18.75rem, 27.15rem);
+  }
+  .pase-papel {
+    padding-top: 8.2cqw;
+  }
+  .pase-papel::before {
+    --hoja: url("/landing/pase/papel-largo.webp");
+  }
+  .pase-comanda-tope {
+    padding-bottom: 4.2cqw;
+  }
+  .pase-comanda-puesto {
+    margin-top: 3.4cqh;
+    font-size: min(24.4cqw, 20.4cqh, 143cqw / var(--letras));
+    line-height: min(24.4cqw, 20.4cqh);
+  }
+  .pase-comanda-horas {
+    grid-column: 1 / -1;
+    margin-top: 1.6cqh;
+    padding-bottom: 5cqh;
+    border-bottom: 2px dashed;
+  }
+  .pase-comanda-horas b {
+    margin-left: -0.04em;
+    font: 900 min(30.5cqw, 25cqh) / 0.86 var(--font-pase-texto);
+    letter-spacing: -0.035em;
+  }
+  .pase-comanda-horas span {
+    display: none;
+  }
+  .pase-comanda-pago {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-top: 2.6cqh;
+    font-size: 4.8cqw;
+  }
+  .pase-comanda-pago span {
+    display: inline;
+  }
+  .pase-comanda-pago b {
+    font-size: min(12.2cqw, 10.6cqh);
+  }
+  .pase-sello {
+    bottom: 7cqw;
+  }
 }
 .pase-sello {
   transition:
     opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1),
     scale 0.5s cubic-bezier(0.16, 1, 0.3, 1);
-}
-/* En la compu el papel es de verdad (`ComandaDePapel`, 2026-12-24): se dibuja en un
-   lienzo encima de su lugar, y lo que dice queda para el lector de pantalla. El alto
-   es lo que sobra en la ventana, sin pasar la proporción de una comanda; en una muy
-   baja va una hoja corta. */
-.pase-comanda-lugar[data-de-papel] {
-  height: 14.2rem;
-}
-@media (min-height: 41.5rem) {
-  .pase-comanda-lugar[data-de-papel] {
-    height: clamp(22.6rem, 100svh - 18.75rem, 27.15rem);
-  }
-}
-.pase-comanda-lugar[data-de-papel] > * {
-  opacity: 0;
-}
-.pase-comanda-lienzo {
-  position: absolute;
-  z-index: 20;
-  max-width: none;
-  pointer-events: none;
 }
 
 /* El problema (`Problema`, 2026-12-23): el mensaje de Martín ocupa la pantalla y,

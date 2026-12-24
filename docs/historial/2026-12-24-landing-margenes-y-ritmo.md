@@ -80,37 +80,25 @@ La revisión encontró que, con el paso nuevo, en una tablet acostada (1024x820)
 final pisaban 42 px de la última tarjeta. Corregido: `--cola` llega ahora hasta 1279 px de ancho,
 y la prueba mide también 1024x820 y 1024x768.
 
-## La comanda se hace un bollo, sólo en la compu (Julieta, el mismo día)
+## La comanda, en papel arrugado (Julieta, el mismo día)
 
-Eligió entre tres en una página privada: la de siempre, una que se hace un bollo y una que se
-alisa. «Va sólo en escritorio, probá con la comanda bollo».
+Probó en su PC una comanda dibujada en WebGL que salía, recibía el «¡Oído!» y se hacía un bollo.
+Se quedó con la mitad: «me gusta hasta el punto donde queda como un poco arrugado, sin el bollo,
+porque no aporta nada al mensaje». La textura sí, porque da realismo.
 
-- **Qué pasa:** el papel sale de la comandera a los tirones, recibe el «¡Oído!» y, cuando el
-  título pasa a otro oficio, se arruga, se cae y sale el pedido que sigue: ese turno ya está.
-- **Cada oficio dura más en la compu,** 4,2 segundos en lugar de 2,6: el cambio de papel lleva
-  2,3 y tiene que quedar tiempo para leer. En tablet y celular el título sigue igual.
-- **Cómo está hecho:** `papel.ts` es una malla en WebGL2, sin biblioteca ni imágenes;
-  `hojaDeComanda.ts` dibuja lo impreso, `escenaDeLaComanda.ts` la mueve y `ComandaDePapel` la
-  pone sobre la de siempre, que queda para el lector de pantalla. Se baja recién en la compu.
-- **Dónde no va:** en tablet, con «reducir movimiento», sin JavaScript o sin placa de video queda
-  la de antes. En una ventana baja (menos de 41,5rem de alto) va una hoja corta.
-
-La primera versión no pasó la revisión, por tres cosas que ya están corregidas, cada una con su
-prueba:
-
-- **Las arrugas se comían los números:** «20 a 1 h» se leía «10 a 1 h». Con el papel quieto, los
-  quiebres mueven ahora sólo la orilla; adentro se ven por la luz y la sombra. La prueba compara
-  lo impreso con lo que se ve (`loQueSeLee`): antes, en el peor pedazo de la hoja se veía entre
-  nada y la mitad de la tinta; ahora, toda, en los ocho oficios.
-- **Si el papel no se bajaba, se caía la landing entera.** Ahora queda la comanda de siempre.
-- **Al agrandar la ventana con la vuelta empezada,** el título seguía al ritmo corto y el papel
-  se arrugaba apenas salía. Ahora toma el ritmo largo desde el oficio que sigue.
+- **Sin bollo no hace falta el motor:** el papel es una imagen con su luz, su sombra y su orilla
+  (`papel-corto.webp` y `papel-largo.webp`, 7 y 10 KB, sacadas de aquel dibujo) y lo impreso es
+  texto. Al cambiar de oficio vuelve lo de siempre: el papel viejo sube y sale el nuevo, y cada
+  oficio dura lo mismo que antes.
+- **Lo impreso cambió:** el oficio bien grande, las horas y lo que se paga. En la compu con lugar
+  va la hoja larga, con las horas gigantes; en tablet o en una ventana baja, la corta. En el
+  celular sigue sin comanda.
+- **Los dos botones miden lo mismo.** «Quiero trabajar» quedaba más corto que «Necesito
+  personal», también en la web publicada. Ahora los dos tienen el mismo ancho mínimo
+  (`Botones.tsx`), en el inicio, en las tarjetas y en el cierre.
 
 ## Para tener en cuenta
 
-- **La comanda de papel no se probó con una placa de video de verdad:** acá la dibuja el
-  procesador. Las pruebas le dicen a la página que hay una placa (`conPlaca`); si se arrastra, se
-  ve recién en una compu real.
 
 - **El largo:** en un celular de 390x844 la landing queda en 12,4 pantallas (la publicada tiene
   10,6), y en una compu de 1536x730, en 14,1 (11,3). `SE_CUENTA` en `Problema.tsx` y

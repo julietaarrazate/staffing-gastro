@@ -10,7 +10,8 @@ import { Flecha } from "./iconos";
  * trabajar», en contorno. Al pasar el cursor el lleno adelanta la flecha y
  * el contorno se llena de blanco de izquierda a derecha; la flecha del lleno
  * además llama cada tanto (`.pase-flecha-llama`). Con «reducir movimiento»
- * no se mueve nada. `cta` es la marca `data-cta` de cada lugar donde aparecen.
+ * no se mueve nada. Los dos miden lo mismo, sea cual sea su texto (`min-w-56`;
+ * Julieta, 2026-12-24). `cta` es la marca `data-cta` de cada lugar donde aparecen.
  */
 function Boton({
   href,
@@ -30,7 +31,7 @@ function Boton({
       href={href}
       data-cta={cta}
       className={cn(
-        "group relative inline-flex items-center overflow-hidden rounded-xl transition-[scale,filter,color] duration-300 active:scale-[0.98] motion-reduce:transition-none",
+        "group relative inline-flex min-w-56 items-center overflow-hidden rounded-xl transition-[scale,filter,color] duration-300 active:scale-[0.98] motion-reduce:transition-none",
         clase
       )}
     >
