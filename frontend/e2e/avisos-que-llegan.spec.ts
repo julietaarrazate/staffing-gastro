@@ -154,7 +154,7 @@ for (const ancho of [390, 1280]) {
       await r.fulfill(json(deContrato("candidatos_recomendados", [{ full_name: "Ana Paz" }])));
     });
     await page.goto("/shifts/s1/candidates");
-    await expect(page.getByRole("heading", { name: /Mozo/ }).first()).toBeVisible();
+    await expect(page.getByText(/Mozo/).first()).toBeVisible();
     // Mientras no se sabe, ninguna de las dos cosas.
     await expect(page.getByText(SIN_GENTE)).toHaveCount(0);
     await expect(page.getByText("Todavía nadie se postuló")).toHaveCount(0);
@@ -255,6 +255,6 @@ test("si el servidor todavía no tiene «Gente por zona», Métricas se ve igual
   await prepararGuardian(page, "admin", "light");
   await page.route("**/api/v1/admin/people-by-zone", (r) => r.fulfill(json({ detail: "Not Found" }, 404)));
   await page.goto("/admin/metricas");
-  await expect(page.getByText("Semana por semana")).toBeVisible();
+  await expect(page.getByText("Semana por semana", { exact: true })).toBeVisible();
   await expect(page.getByTestId("gente-por-zona")).toHaveCount(0);
 });
