@@ -886,6 +886,28 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
   panel (lo hace Julieta), comprobar el primer despliegue de Render y de
   Cloudflare, y medir la primera semana. Si no alcanza, lo siguiente es
   acortar las pruebas (pytest en paralelo, E2E por área).
+  **Medido el 2026-12-24:** 1.079 minutos en los primeros tres días y medio.
+  Las corridas repetidas ya no prenden una máquina, y falta darle a la copia de
+  la base su propio cupo
+  ([ADR-0055](../adr/ADR-0055-corridas-repetidas-y-cupo-de-la-copia.md)).
+- [ ] **La copia de la base, a una organización gratis de GitHub** (10 minutos,
+  lo hace una persona; auditoría del 2026-12-23, punto 15): pasos en
+  [`RESPALDO_DIARIO.md`](../reference/RESPALDO_DIARIO.md), «Pasar la copia a un
+  cupo propio». Hasta que esté, mirar una vez por semana en Settings → Billing
+  cuánto queda del mes.
+- [ ] **Abrir por tandas de invitados, de hasta 40 altas por día** (auditoría del
+  2026-12-23, punto 16). El plan gratis de mails da 100 por día y la app corta
+  antes, por prioridad: al llegar a 75, el mail para confirmar la cuenta sale
+  recién al día siguiente (el contador vuelve a cero a las 21:00 de Argentina),
+  y sin confirmar no se puede postular ni publicar. Con bienvenida y
+  confirmación, son unas 50 altas. Para cada tanda:
+  - Invitar a 40 y esperar al día siguiente para la próxima. Quien entra con
+    **Google** no necesita ese mail: conviene recomendarlo en la invitación.
+  - Mirar «Mails de hoy» en Administración → Servicios. Avisa solo al empezar a
+    recortar.
+  - Si un día se pasa, no se pierde nadie: a quien no le salió, la app se lo manda
+    sola a la mañana siguiente (a las 9, hasta 15 por día), y puede pedirlo antes
+    con «Reenviar mail».
 - [ ] Dejar privados los artefactos de Claude compartidos con la
   organización (anotado el 2026-12-11): hay cuatro, y se cambia desde la
   página de cada uno (lo hace Julieta; desde una sesión no se puede). La

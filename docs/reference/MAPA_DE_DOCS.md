@@ -53,6 +53,8 @@ Antes de tocar algo, leé lo relevante. No dupliques info: referenciá.
   completados, no publicados (modifica el 0005) ·
   0052 volver a una versión anterior con la base migrada (el arranque no exige
   la última migración; las migraciones sólo suman) ·
+  0055 corridas de GitHub repetidas que no prenden una máquina, y cupo propio
+  para la copia de la base (ajusta el 0050 y el 0051) ·
   0015 turno "no cubierto" (estado nuevo para un turno asignado que nadie
   confirma, o publicado que nadie toma, cuyo horario ya pasó — sin impacto
   de reputación, ventana de gracia según `urgent`) · 0016 bloqueo optimista

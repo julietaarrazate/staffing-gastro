@@ -11,9 +11,11 @@ name: Security
 # CUÁNDO CORRE (2026-12-11, repo privado: los minutos de Actions tienen cupo):
 #
 #   · En cada PR y en cada subida a un PR, también en borrador.
-#   · En `push` a las ramas de trabajo (mismo criterio que `ci.yml`,
-#     2026-09-16: un PR abierto con el token de una GitHub App no dispara
-#     workflows). Con el PR abierto esa corrida se saltea sola.
+#   · En `push`, sólo la subida que CREA la rama (ADR-0055, 2026-12-24). Las
+#     siguientes ya tienen PR y las mira la corrida del PR; antes cada una
+#     prendía una máquina, y pagaba un minuto, sólo para averiguarlo. Si una
+#     rama sigue subiendo sin PR, esas subidas se miran al abrirlo: gitleaks
+#     recorre todo el historial.
 #   · Todos los lunes sobre `main`, aunque nadie haya subido nada: un aviso de
 #     seguridad nuevo en una librería aparece sin que cambie el código, y antes
 #     sólo se veía cuando alguien subía algo.
@@ -45,7 +47,11 @@ jobs:
   # todos los problemas en una sola corrida; el job falla si falla cualquiera.
   seguridad:
     name: Seguridad (gitleaks, pip-audit, npm audit, Semgrep)
-    runs-on: ubuntu-latest
+    # Lo resuelve GitHub sin prender una máquina (ver «CUÁNDO CORRE»).
+    if: github.event_name != 'push' || github.event.created
+    # Un procesador (ADR-0055): cada minuto cuesta un tercio que en
+    # `ubuntu-latest`. Tope de GitHub en esta máquina: 15 minutos.
+    runs-on: ubuntu-slim
     permissions:
       contents: read
       pull-requests: read
@@ -54,10 +60,9 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Misma guarda que en ci.yml: con el PR ya abierto, `push` y
-      # `pull_request` disparan los dos y se paga dos veces el mismo escaneo.
-      # Se saltea el de `push`, nunca el del PR. El porqué completo está en la
-      # acción.
+      # Si el PR se abrió apenas se creó la rama, `push` y `pull_request`
+      # disparan los dos y se paga dos veces el mismo escaneo. Se saltea el de
+      # `push`, nunca el del PR. El porqué completo está en la acción.
       - uses: ./.github/actions/corrida-duplicada
         id: duplicada
 
@@ -103,19 +108,11 @@ jobs:
           pip-audit
 
       # --- 3. Dependencias del frontend (npm audit) ---
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: ${{ !cancelled() && steps.duplicada.outputs.correr == 'true' }}
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Instalar dependencias del frontend
-        if: ${{ !cancelled() && steps.duplicada.outputs.correr == 'true' }}
-        working-directory: frontend
-        run: npm ci
       # Igual que `npm audit --audit-level=high`, salvo las excepciones con
       # vencimiento del script (decisión de Julieta, 2026-11-17; ver
       # docs/reference/SECURITY.md, «Excepciones del control de dependencias»).
+      # Sin instalar nada (ADR-0055): mira las versiones del
+      # `package-lock.json`, y alcanza con el Node que trae la máquina.
       - name: Frontend dependency audit (npm audit)
         if: ${{ !cancelled() && steps.duplicada.outputs.correr == 'true' }}
         working-directory: frontend

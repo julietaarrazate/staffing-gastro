@@ -7,8 +7,9 @@ name: CI
 # de Actions son un cupo mensual COMPARTIDO entre todos los repos privados de
 # la cuenta, y en privado la máquina tiene 2 procesadores en vez de 4).
 #
-#   · PR en borrador: no corren. Sólo «Detectar cambios» (y Security, que no
-#     depende de esto). Mientras se itera, las pruebas se corren en la sesión.
+#   · PR en borrador: no corre nada (los tres jobs salen «Skipped») y no gasta
+#     minutos. Security sí corre: no depende de esto. Mientras se itera, las
+#     pruebas se corren en la sesión.
 #   · PR «listo para revisión» (o cualquier PR que no sea borrador): pytest si
 #     se tocó el backend; typecheck, lint, unitarias y build si se tocó el
 #     frontend; y la E2E ESENCIAL (`frontend/e2e/ESENCIALES.txt`: seguridad,
@@ -20,14 +21,14 @@ name: CI
 #     Next/React/Playwright), todos los jueves sobre `main`, y a mano.
 #
 # FALLA HACIA CORRER: lo único que saltea las pruebas es un PR en borrador. Un
-# PR en borrador con todo en verde NO pasó las pruebas.
+# PR con las pruebas en «Skipped» NO las pasó.
 #
 # Sin `push` (2026-12-20): cada subida a una rama sin PR todavía corría las
 # pruebas completas y después el PR las volvía a correr (249 minutos en un día
 # de 12 PRs). Los PRs de este repo se abren con el token de la persona, que sí
 # dispara `pull_request`; uno abierto con el token de una GitHub App no lo
-# dispara: para ese caso está `workflow_dispatch`. Security sigue escuchando
-# `push`: un secreto subido se tiene que ver enseguida.
+# dispara: para ese caso está `workflow_dispatch`. Security sí mira la primera
+# subida de cada rama, antes de que haya PR (ADR-0055).
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, labeled]
@@ -52,7 +53,18 @@ jobs:
   # ambas áreas a propósito: un cambio al workflow se valida completo.
   changes:
     name: Detectar cambios
-    runs-on: ubuntu-latest
+    # Si hay algo que probar se decide ACÁ, en el job, y no en un paso
+    # (ADR-0055): este `if` lo resuelve GitHub sin prender una máquina. Como
+    # paso, cada subida a un borrador pagaba un minuto para contestar que no.
+    #   · PR en borrador: no.
+    #   · Una etiqueta que no es `e2e-completa`: no (no cambia el código).
+    # Con este job salteado, los otros dos se saltean solos.
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.draft == false &&
+      (github.event.action != 'labeled' || github.event.label.name == 'e2e-completa'))
+    # Un procesador: cuesta un tercio y para esto sobra (ADR-0055).
+    runs-on: ubuntu-slim
     # dorny/paths-filter necesita listar los archivos del PR vía la API de
     # GitHub (el checkout por default es shallow, sin historia para un diff
     # local) — sin este permiso explícito falla con "Resource not accessible
@@ -61,35 +73,16 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      # Dos condiciones encadenadas, y el orden importa:
-      #   1. `¿Corre?` — en borrador, o por una etiqueta que no es
-      #      `e2e-completa`, no se corre NADA.
-      #   2. el filtro por área — de lo que sí hay que correr, sólo lo tocado.
-      # Fuera de un PR (a mano o la del jueves) no hay filtro y se corre todo:
-      # quien la lanza quiere una validación completa, y un filtro que no
-      # encuentre cambios dejaría una CI verde que no ejecutó nada.
-      backend: ${{ steps.correr.outputs.si == 'true' && (github.event_name != 'pull_request' || steps.filter.outputs.backend == 'true') }}
-      frontend: ${{ steps.correr.outputs.si == 'true' && (github.event_name != 'pull_request' || steps.filter.outputs.frontend == 'true') }}
+      # De lo que hay que correr, sólo lo tocado. Fuera de un PR (a mano o la
+      # del jueves) no hay filtro y se corre todo: quien la lanza quiere una
+      # validación completa, y un filtro que no encuentre cambios dejaría una
+      # CI verde que no ejecutó nada.
+      backend: ${{ github.event_name != 'pull_request' || steps.filter.outputs.backend == 'true' }}
+      frontend: ${{ github.event_name != 'pull_request' || steps.filter.outputs.frontend == 'true' }}
       # `completa` o `esencial` (ver el encabezado).
       e2e: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'e2e-completa')) && 'completa' || 'esencial' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # Si esta corrida tiene que probar algo:
-      #   · PR en borrador: no.
-      #   · `labeled`: sólo si la etiqueta es `e2e-completa` (las demás
-      #     etiquetas no cambian el código).
-      - name: ¿Corre?
-        id: correr
-        env:
-          EVENTO: ${{ github.event_name }}
-          BORRADOR: ${{ github.event.pull_request.draft }}
-          ACCION: ${{ github.event.action }}
-          ETIQUETA: ${{ github.event.label.name }}
-        run: |
-          si=true
-          if [ "$EVENTO" = pull_request ] && [ "$BORRADOR" = true ]; then si=false; fi
-          if [ "$ACCION" = labeled ] && [ "$ETIQUETA" != e2e-completa ]; then si=false; fi
-          echo "si=$si" >> "$GITHUB_OUTPUT"
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         if: github.event_name == 'pull_request'
         id: filter
@@ -102,12 +95,6 @@ jobs:
               - 'frontend/**'
               - '.github/workflows/ci.yml'
               - 'frontend/e2e/ESENCIALES.txt'
-      - name: Avisar si el PR está en borrador
-        if: github.event_name == 'pull_request' && github.event.pull_request.draft
-        run: |
-          echo "::notice title=PR en borrador::Las pruebas completas (pytest, build y E2E) no corrieron. Marcá el PR como listo para revisión para que corran."
-          echo "### PR en borrador: las pruebas completas no corrieron" >> "$GITHUB_STEP_SUMMARY"
-          echo "Marcá el PR como listo para revisión para que corran pytest, build y E2E." >> "$GITHUB_STEP_SUMMARY"
 
   backend:
     name: Backend (pytest)
