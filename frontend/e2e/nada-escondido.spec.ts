@@ -1,6 +1,6 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { deContrato, fulfillContrato } from "./contrato";
-import { AHORA_JUEVES, blockExternalHosts, injectSession, isoDesdeJueves, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
+import { AHORA_JUEVES, blockExternalHosts, injectSession, isoDesdeJueves, mockEmptyNotifications, setTheme, skipSplash, textosCortados } from "./mocks";
 import { ID_TURNO, PUERTO_TURNO, TURNO_PUBLICO } from "./turno-api-simulada";
 
 /**
@@ -366,8 +366,7 @@ for (const tam of TAMANOS) {
         const cifras = page.locator("[data-destacado] dd, [data-testid=candidato-compu] dd");
         if (tam.nombre === "celular") {
           await expect(cifras.filter({ hasText: "Sin datos" })).toBeVisible();
-          const cortadas = await cifras.evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent));
-          expect(cortadas, `a ${width}`).toEqual([]);
+          expect(await textosCortados(cifras), `a ${width}`).toEqual([]);
         }
         await sinScrollLateral(page);
       }

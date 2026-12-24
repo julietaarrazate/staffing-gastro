@@ -202,9 +202,9 @@ export default function CandidatoDestacado({
         <div className="p-4">
           {/* Recorta la raya de la primera columna de cada renglón. */}
           <div className="overflow-hidden">
-            <dl className="cifras-destacada grid">
+            <dl className="cifras-destacada">
               {cifras.map((d) => (
-                <div key={d.clave} className="min-w-0">
+                <div key={d.clave}>
                   {/* El número arriba y su rótulo abajo, pero el rótulo es el
                       término: `flex-col-reverse` mantiene el orden de lectura. */}
                   <div className="flex flex-col-reverse">
