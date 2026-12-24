@@ -2557,8 +2557,7 @@ class ShiftService(
                 )
             await self._register_plan_usage(updated)
             # U018: al cerrar el turno el trabajador ya puede calificar al
-            # comercio. `/my-shifts` no toma el id del turno por la URL: abre
-            # la lista, donde el turno cerrado trae su caja de calificación.
+            # comercio: el aviso abre ese turno, con su caja de calificación.
             company = await self._companies.get_by_id(updated.company_id)
             company_name = (company.name if company is not None else None) or "el comercio"
             name = updated.title or updated.position.label

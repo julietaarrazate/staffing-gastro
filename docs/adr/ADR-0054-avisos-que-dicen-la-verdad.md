@@ -113,6 +113,8 @@ administración activa, y mail a `ADMIN_EMAILS`.
 `/shifts?turno=<id>` lleva al día y a la fila, y la marca unos segundos.
 `/my-shifts?turno=<id>` abre la pestaña donde está ese turno, también «Postulaciones».
 Al crear un aviso de turno el enlace es obligatorio (`_notify_company`, `_notify_worker`).
+Dos no abren un turno, a propósito: a quien se postuló y le cancelaron el turno, el aviso lo
+lleva a buscar otro (`/feed`), y una reseña recibida, al perfil.
 
 ## Consecuencias
 
