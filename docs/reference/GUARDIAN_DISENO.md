@@ -15,7 +15,8 @@ para que ningún PR vuelva a meter los errores que encontró la recorrida previa
    cada área ya lo dejaban afuera). La burbuja propia del chat en oscuro es tomate pero no es una
    acción: no la cuenta.
 2. **Contraste.** `@axe-core/playwright`, regla `color-contrast`. Se excluye lo `aria-hidden`
-   (decoración pura).
+   (decoración pura). También falla un texto **del mismo color que su fondo** (1:1): axe no lo pone
+   en `violations`, lo deja en `incomplete` con `equalRatio` (2026-12-24).
 3. **Desborde.** La página no scrollea a lo ancho y ningún elemento visible se sale del ancho,
    salvo dentro de un contenedor con scroll horizontal a propósito (carruseles, filtros).
 4. **Errores de la app.** Ningún `pageerror`, ni la pantalla «Algo salió mal» (el error de render

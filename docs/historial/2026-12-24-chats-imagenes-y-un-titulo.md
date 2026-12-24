@@ -33,7 +33,9 @@ color. Sin migración.
   ([ADR-0021](../adr/ADR-0021-documentos-de-identidad-privados.md)). Las imágenes de antes no la
   tienen: en la baja se borran si ninguna otra cuenta las muestra.
 - Una regla de `globals.css` le gana a las clases de Tailwind: con color propio, `.letra-mano`
-  tapaba el que le ponía la tarjeta. El guardián de diseño no lo vio porque sólo abría el primer
-  paso de «Publicar turno»; ahora mide también el último.
+  tapaba el que le ponía la tarjeta. El guardián de diseño no lo vio por dos motivos: sólo abría
+  el primer paso de «Publicar turno», y a un texto del mismo color que su fondo axe no lo da por
+  malo, lo deja «incompleto». Ahora mide también el último paso y cuenta esos textos como falla
+  (lo encontró la revisión de otro agente). En el resto de las pantallas no apareció ninguno.
 
 **Queda abierto:** nada nuevo.

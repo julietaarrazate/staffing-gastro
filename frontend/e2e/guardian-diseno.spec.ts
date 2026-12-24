@@ -10,7 +10,7 @@ import { enDias, pasarApertura } from "./mocks";
  * Recorre TODAS las pantallas de la tabla `PANTALLAS`, en tema claro y oscuro, a
  * 390 y a 1280 px, y falla si se rompe una regla de diseño:
  *   1. Una sola acción en tomate, visible y habilitada.
- *   2. Contraste (axe-core, regla `color-contrast`).
+ *   2. Contraste (axe-core, regla `color-contrast`), también un texto del color de su fondo.
  *   3. Nada se sale del ancho (salvo carruseles con scroll horizontal a propósito).
  *   4. Ningún error de JavaScript de la app (`pageerror`).
  *   5. Ningún botón principal apagado sin su motivo (`aria-describedby` a un texto que se ve).
@@ -71,6 +71,7 @@ const hastaPublicar = async (page: Page) => {
   await page.getByRole("button", { name: "Continuar" }).click();
   await page.getByPlaceholder("48.000").fill("48000");
   await page.getByRole("button", { name: "Continuar" }).click();
+  await page.locator("select").nth(1).selectOption("Palermo");
   await expect(page.getByRole("button", { name: "Publicar turno" })).toBeEnabled();
   await quieta(page);
 };
@@ -288,7 +289,10 @@ for (const p of PANTALLAS) {
             // La decoración oculta al lector de pantalla no exige contraste (WCAG 1.4.3, «pure decoration»).
             .exclude("[aria-hidden='true']")
             .analyze();
-          const malos = axe.violations.flatMap((v) => v.nodes.map((n) => `${n.target.join(" ")} (${(n.any[0]?.data as { contrastRatio?: number } | undefined)?.contrastRatio ?? "?"})`));
+          const datos = (n: { any: { data: unknown }[] }) => n.any[0]?.data as { contrastRatio?: number; messageKey?: string } | undefined;
+          // Un texto del mismo color que su fondo (1:1) axe no lo da por malo: lo deja «incompleto».
+          const invisibles = axe.incomplete.flatMap((v) => v.nodes).filter((n) => datos(n)?.messageKey === "equalRatio");
+          const malos = [...axe.violations.flatMap((v) => v.nodes), ...invisibles].map((n) => `${n.target.join(" ")} (${datos(n)?.contrastRatio ?? "?"})`);
           if (malos.length) fallas.push(`contraste: ${malos.length} elementos: ${malos.slice(0, 5).join(" | ")}`);
         }
         // 3. Desborde
