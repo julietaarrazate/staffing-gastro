@@ -215,6 +215,9 @@ export interface Shift {
   arrival_on_time_at_close?: boolean | null;
   asks_arrival_at_close?: boolean | null;
   arrival_late_minutes?: number | null;
+  /** Sólo en el panel del comercio (`GET /shifts/me`), en los terminados: la
+   *  calificación que ya dejó. `null`: falta. Sin el campo, no se sabe. */
+  my_review?: MyReview | null;
   /** El comercio lo puede corregir: mientras nadie esté asignado. */
   is_editable?: boolean;
   /** Reconfirmación antes del turno (ADR-0031, P3; sólo para las partes).
@@ -676,8 +679,28 @@ export interface Review {
   reviewee_user_id: string;
   rating: number;
   comment: string | null;
+  /** La administración ocultó el comentario: lo sabe sólo quien lo escribió. */
+  comment_hidden?: boolean;
   created_at: string;
 }
+
+/** Una reseña en la ficha de una persona (`GET /admin/users/{id}/reviews`). */
+export interface AdminReview {
+  id: string;
+  shift_id: string;
+  /** La dejó la persona de la ficha; si no, la recibió. */
+  written_by_them: boolean;
+  other_user_id: string;
+  /** `null`: la cuenta ya no existe. */
+  other_name: string | null;
+  rating: number;
+  comment: string | null;
+  comment_hidden: boolean;
+  created_at: string;
+}
+
+/** Lo que hace falta de la calificación propia para mostrarla en la fila del turno. */
+export type MyReview = Pick<Review, "rating" | "comment" | "comment_hidden">;
 
 export interface ChatMessage {
   id: string;

@@ -13,6 +13,9 @@ const CUBIERTOS: ReadonlySet<ShiftStatus> = new Set<ShiftStatus>([
   "pagado",
 ]);
 
+/** Ya no le falta nada: se pagó, se canceló o quedó sin cubrir (`HISTORY_STATUSES` del backend). */
+export const CERRADOS: ReadonlySet<ShiftStatus> = new Set<ShiftStatus>(["pagado", "cancelado", "no_cubierto"]);
+
 /** ¿Ya hay alguien confirmado (o más adelante en el ciclo)? */
 export const esCubierto = (status: ShiftStatus): boolean => CUBIERTOS.has(status);
 
@@ -26,15 +29,17 @@ type PuestoDeEvento = {
 
 /**
  * «N/M cubiertos» por evento. Un puesto cancelado ya no se necesita: no entra
- * en M ni en N, así el contador baja al cancelar. Un evento con todos sus
- * puestos cancelados no aparece.
+ * en M ni en N, así el contador baja al cancelar. Un evento sin ningún puesto
+ * por resolver (todos pagados, cancelados o sin cubrir) no aparece: el panel
+ * también trae los de antes.
  */
 export function coberturaPorEvento(
   shifts: readonly PuestoDeEvento[]
 ): Array<EventoCobertura & { eventId: string }> {
   const byId = new Map<string, EventoCobertura>();
+  const conAlgo = new Set(shifts.filter((s) => !CERRADOS.has(s.status)).map((s) => s.event_id));
   for (const shift of shifts) {
-    if (!shift.event_id || shift.status === "cancelado") continue;
+    if (!shift.event_id || !conAlgo.has(shift.event_id) || shift.status === "cancelado") continue;
     const entry = byId.get(shift.event_id) ?? {
       name: shift.event_name ?? "Evento",
       total: 0,

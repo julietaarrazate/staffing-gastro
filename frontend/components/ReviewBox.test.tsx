@@ -75,3 +75,29 @@ describe("ReviewBox: «¿Llegó a horario?» al cerrar sin llegada marcada (ADR-
     expect(screen.queryByText("¿Llegó a horario?")).toBeNull();
   });
 });
+
+describe("ReviewBox: con la calificación que ya trajo la lista", () => {
+  it("la muestra sin pedir nada", async () => {
+    const nota = vi.fn();
+    render(<ReviewBox shiftId="shift-1" miResena={{ rating: 4, comment: "Vino antes" }} onMiNota={nota} />);
+    expect(screen.getByText("Tu calificación")).toBeInTheDocument();
+    expect(screen.getByText("Vino antes")).toBeInTheDocument();
+    expect(nota).toHaveBeenLastCalledWith(4);
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it("si falta, muestra el formulario sin pedir nada y avisa cuando se califica", async () => {
+    const calificado = vi.fn();
+    render(<ReviewBox shiftId="shift-1" miResena={null} onCalificado={calificado} />);
+    await calificar();
+    await userEvent.click(screen.getByRole("button", { name: "Enviar calificación" }));
+    expect(await screen.findByText("Tu calificación")).toBeInTheDocument();
+    expect(calificado).toHaveBeenCalledWith(expect.objectContaining({ rating: 5 }));
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it("a quien lo escribió le dice que el comentario se ocultó y que la nota cuenta", () => {
+    render(<ReviewBox shiftId="shift-1" miResena={{ rating: 1, comment: "Algo", comment_hidden: true }} />);
+    expect(screen.getByTestId("comentario-oculto")).toHaveTextContent("La nota sigue contando");
+  });
+});

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
-import { Review, Shift } from "@/lib/types";
+import { MyReview, Review, Shift } from "@/lib/types";
 import StarRating from "@/components/StarRating";
 import { Button } from "@/components/ui";
 
@@ -15,15 +15,23 @@ import { Button } from "@/components/ui";
  *  la persona la marcó tarde (`minutosTarde`); el comercio puede responder
  *  «¿Llegó a horario?» junto con la reseña y su respuesta reemplaza al dato
  *  de la llegada. Es opcional: sin respuesta, un turno sin llegada no cuenta
- *  para la puntualidad y uno marcado tarde queda tarde. */
+ *  para la puntualidad y uno marcado tarde queda tarde.
+ *
+ *  `miResena`: la calificación que ya dejó quien mira, si la pantalla la trajo
+ *  con el turno (`null`: todavía no calificó). Sin ella, se pide. Al calificar
+ *  avisa `onCalificado`, para que quien tiene la lista la guarde. */
 export default function ReviewBox({
   shiftId,
+  miResena,
+  onCalificado,
   onMiNota,
   preguntarLlegada = false,
   minutosTarde = null,
   onLlegadaRespondida,
 }: {
   shiftId: string;
+  miResena?: MyReview | null;
+  onCalificado?: (resena: MyReview) => void;
   onMiNota?: (nota: number | null) => void;
   preguntarLlegada?: boolean;
   minutosTarde?: number | null;
@@ -31,7 +39,8 @@ export default function ReviewBox({
 }) {
   const { token, user } = useAuth();
   const [reviews, setReviews] = useState<Review[]>([]);
-  const [loading, setLoading] = useState(true);
+  const hayQuePedirla = miResena === undefined;
+  const [loading, setLoading] = useState(hayQuePedirla);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState("");
@@ -59,7 +68,7 @@ export default function ReviewBox({
   }
 
   const load = useCallback(() => {
-    if (!token) return;
+    if (!token || !hayQuePedirla) return;
     setLoading(true);
     setLoadError(null);
     api
@@ -67,13 +76,14 @@ export default function ReviewBox({
       .then(setReviews)
       .catch((err) => setLoadError(getErrorMessage(err, "No pudimos cargar las reseñas")))
       .finally(() => setLoading(false));
-  }, [token, shiftId]);
+  }, [token, shiftId, hayQuePedirla]);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  const miNota = !loading && !loadError && user ? (reviews.find((r) => r.reviewer_user_id === user.id)?.rating ?? null) : undefined;
+  const myReview = miResena ?? reviews.find((r) => r.reviewer_user_id === user?.id) ?? null;
+  const miNota = !loading && !loadError && user ? (myReview?.rating ?? null) : undefined;
   useEffect(() => {
     if (miNota !== undefined) onMiNota?.(miNota);
   }, [miNota, onMiNota]);
@@ -97,8 +107,6 @@ export default function ReviewBox({
     );
   }
 
-  const myReview = reviews.find((r) => r.reviewer_user_id === user.id);
-
   if (myReview) {
     return (
       <div className="caja-resena rounded-xl bg-surface px-3 py-2.5">
@@ -111,6 +119,11 @@ export default function ReviewBox({
           // (como los mensajes de chat), seleccionable aunque la tarjeta que
           // lo envuelve (ShiftCard) sea `.no-select` (bug C0 #2 / fix 2).
           <p className="mt-1 select-text text-sm text-ink-soft">{myReview.comment}</p>
+        )}
+        {myReview.comment_hidden && (
+          <p className="mt-1.5 text-xs text-ink-soft" data-testid="comentario-oculto">
+            Ocultamos este comentario porque no cumple las reglas. La nota sigue contando.
+          </p>
         )}
       </div>
     );
@@ -139,6 +152,7 @@ export default function ReviewBox({
         idempotencyKeyForCurrentInput()
       );
       setReviews((prev) => [...prev, created]);
+      onCalificado?.(created);
     } catch (err) {
       setError(getErrorMessage(err, "No se pudo enviar la calificación"));
     } finally {

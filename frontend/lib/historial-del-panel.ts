@@ -1,5 +1,6 @@
+import { CERRADOS } from "@/lib/evento-cobertura";
 import { claveDiaArgentina } from "@/lib/semana";
-import type { Shift, ShiftStatus } from "@/lib/types";
+import type { Shift } from "@/lib/types";
 
 /**
  * Los turnos que tiene cargados el panel del comercio.
@@ -11,8 +12,6 @@ import type { Shift, ShiftStatus } from "@/lib/types";
  */
 export const HISTORIAL_POR_PAGINA = 50;
 
-/** Espejo de `HISTORY_STATUSES` del backend. */
-const CERRADOS: ReadonlySet<ShiftStatus> = new Set(["pagado", "cancelado", "no_cubierto"]);
 const esHistorial = (s: Shift) => CERRADOS.has(s.status);
 
 export interface TurnosDelPanel {
