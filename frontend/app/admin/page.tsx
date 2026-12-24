@@ -30,6 +30,7 @@ import { useEsCelular, useEsCompu } from "@/lib/use-es-compu";
 import { NAV } from "@/components/admin/secciones";
 import { RecAdmin, RecAdminSkeleton, TarjetaAdmin } from "@/components/admin/CompuAdmin";
 import HoyEnNumeros from "@/components/admin/HoyEnNumeros";
+import AvisosApagados from "@/components/admin/AvisosApagados";
 
 function PendingCard({
   href,
@@ -262,6 +263,7 @@ export default function AdminTodayPage() {
     return (
       <div className="admin-grilla">
         {encabezado}
+        <AvisosApagados />
         {avisoInbox && <div className="admin-c12">{avisoInbox}</div>}
         <TarjetaAdmin titulo="Turnos de hoy" className="admin-c4 admin-hoy-ancho">
           <div className="rec-compu-grilla rec-compu-2">
@@ -374,6 +376,7 @@ export default function AdminTodayPage() {
     return (
       <div>
         {encabezado}
+        <AvisosApagados />
         {avisoInbox}
         <HoyCelular pendientes={pendientes} loaded={loaded} />
         <HoyEnNumeros token={token} />
@@ -385,6 +388,7 @@ export default function AdminTodayPage() {
   return (
     <div>
       {encabezado}
+      <AvisosApagados />
 
       {avisoInbox}
 

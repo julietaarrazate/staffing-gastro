@@ -227,6 +227,10 @@ function MyShiftsPanel() {
   const [grupoPendiente, setGrupoPendiente] = useState<Family | null>(null);
   const grupoParam = searchParams.get("tab") ?? searchParams.get("familia");
   const grupoHandledRef = useRef<string | null>(null);
+  // El turno del que habla un aviso (`/shifts?turno=<id>`).
+  const turnoParam = searchParams.get("turno");
+  const turnoHandledRef = useRef<string | null>(null);
+  const [resaltado, setResaltado] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // La cuenta del comercio todavía no tiene perfil (se cortó la bienvenida):
   // en vez del error del backend, el cartel que lleva a completarlo.
@@ -261,6 +265,8 @@ function MyShiftsPanel() {
   // cada vez que se publica, no sólo la primera vez (ver
   // `ShiftPublishedNextSteps` para la justificación completa).
   const [justPublishedId, setJustPublishedId] = useState<string | null>(null);
+  // Cómo quedó al publicarlo: de acá sale a cuánta gente se le avisó.
+  const [publicado, setPublicado] = useState<Shift | null>(null);
 
   const latestLoad = useRef(0);
   // `silent`: el refresco de fondo del "va en camino" no vuelve a mostrar el
@@ -360,7 +366,13 @@ function MyShiftsPanel() {
         // key mientras no haya terminado bien. La guarda frena el toque de
         // más del lado del cliente; este header cubre el reintento de red
         // del lado del servidor.
-        await api.post(`/shifts/${id}/${ACTION_PATH[action]}`, undefined, token, undefined, keyFor(key));
+        const actualizado = await api.post<Shift>(
+          `/shifts/${id}/${ACTION_PATH[action]}`,
+          undefined,
+          token,
+          undefined,
+          keyFor(key),
+        );
         clearIdempotencyKey(key);
         if (action === "publish") medir("turno_publicado", { origen: "borrador" });
         if (action === "unassign") {
@@ -369,7 +381,10 @@ function MyShiftsPanel() {
           return;
         }
         await load();
-        if (action === "publish") setJustPublishedId(id);
+        if (action === "publish") {
+          setPublicado(actualizado);
+          setJustPublishedId(id);
+        }
       } catch (err) {
         clearSiTermino(key, err);
         if (action === "publish" && isPlanLimitError(err)) {
@@ -579,6 +594,38 @@ function MyShiftsPanel() {
     setFilaPendiente(null);
   }, [filaPendiente, semanaOffset, dia]);
 
+  // Un aviso (`?turno=<id>`): con la lista cargada, va al día de ese turno, baja
+  // hasta su fila y la deja marcada unos segundos, como en «Mis turnos». Si el
+  // turno no está, no pasa nada. Saca el parámetro de la URL (sin sumar
+  // historial): el mismo aviso funciona otra vez. Si la carga falló no se da por
+  // procesado.
+  useEffect(() => {
+    if (!turnoParam) {
+      turnoHandledRef.current = null;
+      return;
+    }
+    if (loading || error || sinPerfil || turnoHandledRef.current === turnoParam) return;
+    turnoHandledRef.current = turnoParam;
+    const deAviso = shifts.find((s) => s.id === turnoParam);
+    if (deAviso) {
+      const clave = claveDeVista(deAviso, now);
+      setSemanaOffset(semanasHasta(clave, now));
+      setDiaElegido(clave);
+      setFilaPendiente(deAviso.id);
+      setResaltado(deAviso.id);
+    }
+    const rest = new URLSearchParams(searchParams.toString());
+    rest.delete("turno");
+    const qs = rest.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }, [turnoParam, loading, error, sinPerfil, shifts, now, router, pathname, searchParams]);
+
+  useEffect(() => {
+    if (!resaltado) return;
+    const t = setTimeout(() => setResaltado(null), 3500);
+    return () => clearTimeout(t);
+  }, [resaltado]);
+
   // Enlace a un grupo (`?tab=buscando`): con la lista cargada, si de ese grupo
   // no hay nada en la semana que se ve salta a la semana del turno que más
   // cerca está, y después baja hasta el grupo. Saca el parámetro de la URL
@@ -741,6 +788,7 @@ function MyShiftsPanel() {
           }}
           irADia={irADia}
           verTurno={verTurno}
+          resaltado={resaltado}
           eventos={eventos(true)}
           acciones={(shift) => (
             <ShiftActions
@@ -996,7 +1044,7 @@ function MyShiftsPanel() {
 
                   <div className="grid grid-cols-1 items-start gap-3">
                     {list.map((shift) => (
-                      <TurnoPanel key={shift.id} shift={shift}>
+                      <TurnoPanel key={shift.id} shift={shift} resaltado={resaltado === shift.id}>
                         <ShiftActions
                           shift={shift}
                           destacada={shift.id === urgenteId}
@@ -1065,6 +1113,7 @@ function MyShiftsPanel() {
 
       <ShiftPublishedNextSteps
         open={justPublishedId !== null}
+        turno={publicado}
         onClose={() => setJustPublishedId(null)}
         onViewShift={() => {
           const id = justPublishedId;

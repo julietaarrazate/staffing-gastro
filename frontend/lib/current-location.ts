@@ -122,8 +122,8 @@ export function sortByDistance(shifts: Shift[], origin: [number, number] | null)
 /**
  * Hasta dónde llega «cerca» en el Inicio, en km. Es el mismo radio con el que
  * el servidor arma el feed (`FEED_RADIUS_KM` en
- * `backend/app/modules/shift/application/services.py`, el de la escalada de
- * un turno urgente): si cambia uno, cambia el otro.
+ * `backend/app/modules/shift/application/services.py`, el mismo del segundo
+ * aviso de un turno sin cubrir): si cambia uno, cambia el otro.
  */
 export const NEARBY_RADIUS_KM = 40;
 

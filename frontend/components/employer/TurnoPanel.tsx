@@ -23,6 +23,9 @@ const EnRouteMap = dynamic(() => import("@/components/employer/EnRouteMap"), {
 const APAGADOS = new Set(["cancelado", "pagado", "no_cubierto"]);
 const CON_AVISO_DE_PAGO = new Set(["borrador", "publicado", "buscando_personal"]);
 
+/** La fila del turno que abrió un aviso (`/shifts?turno=`). Va con `outline`: la sombra de la fila ya ocupa el lugar del `ring`. */
+export const ARO_DEL_AVISO = "outline-2 outline-offset-4 outline-primary-text";
+
 /**
  * Un turno en el panel del comercio, con la dirección suave (ADR-0028,
  * maquetas `C-Panel*`): una fila blanca con sombra difusa. A la izquierda,
@@ -36,7 +39,16 @@ const CON_AVISO_DE_PAGO = new Set(["borrador", "publicado", "buscando_personal"]
  * llegan como `children`. `ShiftCard` no cambia: la siguen usando las
  * pantallas que no migraron.
  */
-export default function TurnoPanel({ shift, children }: { shift: Shift; children?: React.ReactNode }) {
+export default function TurnoPanel({
+  shift,
+  resaltado = false,
+  children,
+}: {
+  shift: Shift;
+  /** Lo abrió un aviso: queda marcado unos segundos. */
+  resaltado?: boolean;
+  children?: React.ReactNode;
+}) {
   const { Icon } = SKILL_ACCENT[shift.position];
   const apagado = APAGADOS.has(shift.status);
   const pay = payView(shift);
@@ -49,7 +61,9 @@ export default function TurnoPanel({ shift, children }: { shift: Shift; children
       data-testid="shift-card"
       data-shift-id={shift.id}
       data-turno="fila"
-      className={`turno-fila no-select flex flex-col gap-3 p-2.5 pr-3.5 ${apagado ? "turno-apagado" : ""}`}
+      className={`turno-fila no-select flex scroll-mt-24 flex-col gap-3 p-2.5 pr-3.5 ${apagado ? "turno-apagado" : ""} ${
+        resaltado ? ARO_DEL_AVISO : ""
+      }`}
     >
       <div className="flex flex-wrap items-start justify-end gap-x-3 gap-y-1.5">
         <div className="flex min-w-[min(100%,11rem)] flex-1 items-start gap-3">

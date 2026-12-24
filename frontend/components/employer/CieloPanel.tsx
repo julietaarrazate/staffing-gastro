@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { NubesCielo } from "@/components/ui";
-import { CalendarPlusIcon, PlusIcon } from "@/components/icons";
+import { CalendarPlusIcon, PlusIcon, ShareIcon } from "@/components/icons";
 import Logo from "@/components/Logo";
 import NotificationBell from "@/components/NotificationBell";
+import { lineaDeAlcance, QUE_HACER_SIN_GENTE, sinGenteCerca } from "@/lib/alcance";
 import { formatShiftStartPhrase } from "@/lib/datetime";
 import { elegibles, hrefInvitar, lineaDeInvitaciones } from "@/lib/invitaciones";
 import type { ResumenPanel, TituloDelDia } from "@/lib/panel-comercio";
+import { compartirTurno } from "@/lib/shift-share";
 import { SKILL_LABELS, type Shift } from "@/lib/types";
 
 /** «Cocinero/a, hoy a las 21:00»: de qué turno habla el cielo. */
@@ -25,8 +27,9 @@ function cualTurno(shift: Shift): string {
  *   3 turnos», con «1 sin cubrir» al lado si alguno busca personal; sin
  *   turnos hoy, «Hoy no tenés turnos» y debajo el próximo.
  * - La acción pendiente en una fila: a la izquierda de qué turno se trata, a
- *   la derecha el ámbar «Elegir a quién va». Si nadie se postuló, sólo el
- *   texto («Todavía nadie cantó «oído»»).
+ *   la derecha el ámbar «Elegir a quién va». Si nadie se postuló, el texto
+ *   («Todavía nadie cantó «oído»») y a cuánta gente se le avisó; si no había
+ *   nadie cerca, «Compartir el turno» (ADR-0054).
  * - La tira de días (`tira`) abajo.
  *
  * Es el cielo hondo mientras hay turnos en curso y el de día si no. Un solo
@@ -72,6 +75,8 @@ export default function CieloPanel({
   const nadie = resumen?.nadie ?? null;
   const sinVerificar = resumen?.sinVerificar ?? null;
   const invitar = resumen?.invitar ?? false;
+  // Se publicó y no había a quién avisarle: invitar gente cerca no sirve, compartirlo sí.
+  const solo = sinGenteCerca(nadie);
   const postulados = elegir ? elegibles(elegir) : 0;
   const sinVerificarN = sinVerificar?.pending_applicants_count ?? 0;
   // Un solo tomate por pantalla: si algo más urgente lo lleva, va neutro.
@@ -242,14 +247,33 @@ export default function CieloPanel({
                 <div className="panel-vidrio" data-testid="panel-nadie">
                   <p className="break-words text-caption font-semibold leading-snug">{cualTurno(nadie)}</p>
                   <p className="text-body font-extrabold leading-snug tracking-tight">
-                    {invitar ? "Nadie se postuló todavía: invitá a gente cerca" : "Todavía nadie cantó «oído»"}
+                    {solo
+                      ? "Todavía no hay gente cerca para este turno"
+                      : invitar
+                        ? "Nadie se postuló todavía: invitá a gente cerca"
+                        : "Todavía nadie cantó «oído»"}
                   </p>
+                  {(solo || lineaDeAlcance(nadie)) && (
+                    <p className="mt-1 text-caption font-semibold leading-snug" data-testid="panel-alcance">
+                      {solo ? QUE_HACER_SIN_GENTE : lineaDeAlcance(nadie)}
+                    </p>
+                  )}
                   {lineaDeInvitaciones(nadie) && (
                     <p className="mt-1 text-caption font-semibold leading-snug" data-testid="panel-invitaciones">
                       {lineaDeInvitaciones(nadie)}
                     </p>
                   )}
-                  {invitar && (
+                  {solo && (
+                    <button
+                      type="button"
+                      onClick={() => compartirTurno(nadie)}
+                      data-testid="panel-compartir"
+                      className={`boton-relieve mt-2 flex min-h-[44px] max-w-full items-center justify-center gap-1.5 px-4 text-center text-sm font-bold ${claseInvitar}`}
+                    >
+                      <ShareIcon size={16} aria-hidden /> Compartir el turno
+                    </button>
+                  )}
+                  {invitar && !solo && (
                     <Link
                       href={hrefInvitar(nadie)}
                       data-testid="panel-invitar"

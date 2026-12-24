@@ -92,8 +92,8 @@ async def lifespan(_: FastAPI):
         )
     # Promueve a admin los emails configurados en ADMIN_EMAILS (idempotente).
     await promote_configured_admins()
-    # Scheduler del ciclo de vida del turno (asistencia + escalada de
-    # urgencia): no-op fuera de producción. Se le suma el reintento del
+    # Scheduler del ciclo de vida del turno (asistencia, plazos y tandas de
+    # avisos): no-op fuera de producción. Se le suma el reintento del
     # borrado de documentos de verificación (ADR-0021): entra por acá para
     # que el scheduler no importe la infraestructura de otro módulo.
     # El refresco semanal de la copia de OpenStreetMap por barrio (ADR-0029)

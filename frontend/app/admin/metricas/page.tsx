@@ -19,6 +19,7 @@ import { WalletIcon } from "@/components/icons";
 import { periodDelta } from "@/components/admin/live";
 import AltasPorOrigen from "@/components/admin/AltasPorOrigen";
 import EmbudoAltas from "@/components/admin/EmbudoAltas";
+import GentePorZona from "@/components/admin/GentePorZona";
 import SerieSemanal from "@/components/admin/SerieSemanal";
 import { formatArs, plural } from "@/lib/format";
 import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
@@ -259,6 +260,7 @@ export default function AdminMetricsPage() {
 
         <PeriodSection token={token} />
         <SerieSemanal token={token} />
+        <GentePorZona token={token} />
 
         <TarjetaAdmin titulo="Usuarios" className="admin-c7">
           <div className="rec-compu-grilla rec-compu-6">
@@ -433,6 +435,7 @@ export default function AdminMetricsPage() {
 
       <PeriodSection token={token} />
       <SerieSemanal token={token} />
+      <GentePorZona token={token} />
 
       <div className="mt-8">
         <SectionLabel>Usuarios</SectionLabel>

@@ -11,7 +11,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
-import { formatAgo, formatShiftTime, formatShiftWhen } from "@/lib/datetime";
+import { sinGenteCerca } from "@/lib/alcance";
+import { formatShiftTime, formatShiftWhen } from "@/lib/datetime";
 import { SKILL_LABELS } from "@/lib/types";
 import type { LiveShift, LiveShiftsBoard } from "@/lib/types";
 import {
@@ -30,12 +31,12 @@ import { useEsCompu } from "@/lib/use-es-compu";
 import { LIVE_REFRESH_MS, PROMISE_MINUTES, formatMinutesOpen } from "@/components/admin/live";
 import { plural } from "@/lib/format";
 
-type Filter = "todos" | "urgentes" | "escalados" | "ausencias";
+type Filter = "todos" | "urgentes" | "sin-gente" | "ausencias";
 
 const QUERY: Record<Filter, string> = {
   todos: "",
   urgentes: "?urgent=true",
-  escalados: "?escalated=true",
+  "sin-gente": "?nobody_near=true",
   ausencias: "?no_shows=true",
 };
 
@@ -48,9 +49,9 @@ const EMPTY_TEXT: Record<Filter, { title: string; subtitle: string }> = {
     title: "Sin urgentes ahora",
     subtitle: "Ningún turno urgente está sin cubrir. Si aparece uno, lo ves acá sin recargar.",
   },
-  escalados: {
-    title: "Sin escalados ahora",
-    subtitle: "El sistema no tuvo que escalar ningún turno abierto. Si escala uno, lo ves acá sin recargar.",
+  "sin-gente": {
+    title: "Todos con gente cerca",
+    subtitle: "Cada turno abierto tuvo a quién avisarle. Si se publica uno sin nadie cerca, lo ves acá sin recargar.",
   },
   ausencias: {
     title: "Sin ausencias hoy",
@@ -61,7 +62,7 @@ const EMPTY_TEXT: Record<Filter, { title: string; subtitle: string }> = {
 function filterFromUrl(): Filter {
   if (typeof window === "undefined") return "todos";
   const value = new URLSearchParams(window.location.search).get("filtro");
-  return value === "urgentes" || value === "escalados" || value === "ausencias" ? value : "todos";
+  return value === "urgentes" || value === "sin-gente" || value === "ausencias" ? value : "todos";
 }
 
 function LiveShiftCard({ shift, showAbsence, compu = false }: { shift: LiveShift; showAbsence: boolean; compu?: boolean }) {
@@ -120,8 +121,13 @@ function LiveShiftCard({ shift, showAbsence, compu = false }: { shift: LiveShift
             Urgente
           </Badge>
         )}
-        {shift.escalated && shift.escalated_at && (
-          <Badge tone="neutral">Escalado {formatAgo(shift.escalated_at)}</Badge>
+        {/* A cuánta gente cerca se le avisó (ADR-0054). Sin el dato, nada. */}
+        {sinGenteCerca(shift) ? (
+          <Badge tone="warning">Sin gente cerca</Badge>
+        ) : (
+          shift.notified_count != null && (
+            <Badge tone="neutral">{plural(shift.notified_count, "persona avisada", "personas avisadas")}</Badge>
+          )
         )}
         <Badge tone="neutral">{assigned ? "Asignado, falta que confirme" : "Buscando"}</Badge>
         <Badge tone="neutral" icon={<UsersIcon size={12} />}>
@@ -207,7 +213,7 @@ export default function AdminLiveShiftsPage() {
     window.history.replaceState(null, "", url);
   };
 
-  const counts = board ?? { total: 0, urgent: 0, escalated: 0, no_shows: 0 };
+  const counts = board ?? { total: 0, urgent: 0, nobody_near: 0, no_shows: 0 };
   const label = (text: string, n: number) => (board ? `${text} (${n})` : text);
 
   const compu = useEsCompu();
@@ -231,8 +237,8 @@ export default function AdminLiveShiftsPage() {
           { value: "todos", label: label("Todos", counts.total) },
           { value: "urgentes", label: label("Urgentes", counts.urgent) },
           {
-            value: "escalados",
-            label: label("Escalados", counts.escalated),
+            value: "sin-gente",
+            label: label("Sin gente cerca", counts.nobody_near ?? 0),
           },
           {
             value: "ausencias",

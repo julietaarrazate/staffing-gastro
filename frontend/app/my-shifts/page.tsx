@@ -289,8 +289,9 @@ function MatchesContent() {
     load();
   }, [load]);
 
-  // Recordatorios (`/my-shifts?turno=<id>`): con la lista ya cargada, abre
-  // «Asignados» y resalta esa tarjeta (si el turno no está, no pasa nada).
+  // Avisos (`/my-shifts?turno=<id>`): con la lista ya cargada, abre la pestaña
+  // donde está ese turno («Asignados», o «Postulaciones» si todavía espera
+  // respuesta) y resalta la tarjeta (si el turno no está, no pasa nada).
   // Después saca el parámetro de la URL (sin sumar historial): una recarga no
   // vuelve a saltar y el mismo aviso funciona otra vez. Si la carga falló no
   // se da por procesado: se reintenta cuando la lista llegue.
@@ -301,9 +302,11 @@ function MatchesContent() {
     }
     if (loading || error || turnoHandledRef.current === turnoParam) return;
     turnoHandledRef.current = turnoParam;
-    const deAviso = shifts.find((s) => s.id === turnoParam);
+    const suyo = shifts.find((s) => s.id === turnoParam);
+    const postulado = applications.some((a) => a.shift_id === turnoParam && a.status === "pendiente");
+    const deAviso = suyo ?? (postulado ? appShifts[turnoParam] : undefined);
     if (deAviso) {
-      setTab("asignados");
+      setTab(suyo ? "asignados" : "postulaciones");
       // La tarjeta tiene que estar en lo que se ve: va a su semana, sin día elegido.
       setSemanaOffset(semanasHasta(claveDeVista(deAviso, now), now));
       setDiaElegido(null);
@@ -313,9 +316,12 @@ function MatchesContent() {
     rest.delete("turno");
     const qs = rest.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-  }, [turnoParam, loading, error, shifts, now, router, pathname, searchParams]);
+  }, [turnoParam, loading, error, shifts, applications, appShifts, now, router, pathname, searchParams]);
 
-  // Resaltado: baja a la tarjeta (ya dibujada en «Asignados») y la deja
+  // El anillo del turno resaltado, despegado de la tarjeta.
+  const aro = (id: string) => (highlightId === id ? "ring-2 ring-primary-text ring-offset-4 ring-offset-card" : "");
+
+  // Resaltado: baja a la tarjeta (ya dibujada en su pestaña) y la deja
   // marcada 3,5 s. Su temporizador sólo se corta al cambiar de resaltado o al
   // salir: una recarga silenciosa de `shifts` no lo toca.
   useEffect(() => {
@@ -790,11 +796,10 @@ function MatchesContent() {
       <div
         key={shift.id}
         id={`turno-${shift.id}`}
-        // El anillo del turno resaltado (`?turno=`), despegado de la tarjeta.
         className={`scroll-mt-24 transition-shadow motion-reduce:transition-none ${
           compuVista === "tarjeta" ? "col-span-4 h-full min-w-0 " : compuVista === "protagonista" ? "col-span-7 min-w-0 " : ""
         }${destacado || enCompu ? "rounded-[24px]" : "rounded-[18px]"} ${
-          highlightId === shift.id ? "ring-2 ring-primary-text ring-offset-4 ring-offset-card" : ""
+          aro(shift.id)
         }`}
       >
         {enCompu ? (
@@ -1331,7 +1336,11 @@ function MatchesContent() {
                       const shift = appShifts[application.shift_id];
                       if (!shift || !enLaVista(shift)) return null;
                       return (
-                        <div key={application.id} className="col-span-4 h-full min-w-0">
+                        <div
+                          key={application.id}
+                          id={`turno-${shift.id}`}
+                          className={`col-span-4 h-full min-w-0 scroll-mt-24 rounded-[24px] transition-shadow motion-reduce:transition-none ${aro(shift.id)}`}
+                        >
                           <TurnoSuave shift={shift} compu="tarjeta" partes={{ extra: accionesPostulacion(application, shift) }} />
                         </div>
                       );
@@ -1565,9 +1574,13 @@ function MatchesContent() {
               const shift = appShifts[application.shift_id];
               if (!shift || !enLaVista(shift)) return null;
               return (
-                <TurnoSuave key={application.id} shift={shift}>
-                  {accionesPostulacion(application, shift)}
-                </TurnoSuave>
+                <div
+                  key={application.id}
+                  id={`turno-${shift.id}`}
+                  className={`min-w-0 scroll-mt-24 rounded-[18px] transition-shadow motion-reduce:transition-none ${aro(shift.id)}`}
+                >
+                  <TurnoSuave shift={shift}>{accionesPostulacion(application, shift)}</TurnoSuave>
+                </div>
               );
             })}
             </div>

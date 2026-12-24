@@ -17,8 +17,8 @@ import { useStory } from "./Stage";
  * reglas cortas con ícono. Antes eran ocho renglones etiqueta/dato y se leía
  * como un formulario (Julieta, 2026-10-10). Cada dato es una regla real:
  * - identidad y verificación del comercio: ADR-0010 y ADR-0013;
- * - no se presentó: ADR-0007; pasa a urgente a los 8 minutos: ADR-0009
- *   (ESCALATION_DELAY en backend/app/modules/shift/application/services.py);
+ * - no se presentó: ADR-0007; a los 8 minutos se avisa a más gente y más lejos:
+ *   ADR-0054 (`backend/app/modules/shift/domain/tandas_de_avisos.py`);
  * - ubicación: ADR-0014 y "va en camino" (#320); postulaciones que se pisan:
  *   `_withdraw_overlapping_applications` al confirmar.
  * Lucía y Tu bar son los mismos de la historia (fixtures.ts).
@@ -53,7 +53,7 @@ export default function Confianza() {
           ficha={<FichaTrabajador />}
           reglas={[
             { texto: "¿No vino? Lo marcás y elegís a otra persona sin volver a publicar." },
-            { texto: "¿Nadie lo toma? A los 8 minutos pasa a urgente y le llega a más gente." },
+            { texto: "¿Nadie lo toma? A los 8 minutos le avisamos a más gente, más lejos." },
           ]}
         />
         <Lado

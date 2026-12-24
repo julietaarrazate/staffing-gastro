@@ -1,3 +1,4 @@
+import { lineaDeAlcance } from "@/lib/alcance";
 import { formatShiftStartPhrase } from "@/lib/datetime";
 import {
   canceladoTrasLaLlegada,
@@ -250,10 +251,11 @@ export function nextStepFor(shift: Shift, now: number = Date.now()): NextStep {
       ...base,
       // Turno reofrecido (U080): acá sí hace falta una línea, porque el chip
       // «Buscando personal» no dice que ya empezó ni hasta cuándo se ofrece.
+      // Sin nadie postulado, a cuánta gente se le avisó (ADR-0054).
       hint:
         shift.reoffered_at != null && shift.status === "buscando_personal"
           ? reofferedHint(shift)
-          : base.hint,
+          : ((shift.pending_applicants_count ?? 0) === 0 && lineaDeAlcance(shift)) || base.hint,
       actionLabel: candidatesLabel(shift.pending_applicants_count),
     };
   }

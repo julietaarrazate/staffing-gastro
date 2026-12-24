@@ -249,6 +249,13 @@ export interface Shift {
   invitations_expired_count?: number | null;
   /** Lo cubrió alguien que aceptó una invitación. */
   covered_by_invitation?: boolean | null;
+  /** A cuánta gente se le avisó (ADR-0054): cerca, con el puesto y libre a esa
+   *  hora. `0`: buscó, también más lejos, y no había nadie. Sin el dato no se
+   *  sabe. Sólo para el comercio dueño; qué decir lo resuelve `lib/alcance.ts`. */
+  notified_count?: number | null;
+  /** Cuándo lo marcó urgente Oído, porque empezaba pronto. `null` si no es
+   *  urgente o si lo marcó el comercio. Sólo para el comercio dueño. */
+  urgent_at?: string | null;
   /** Pago de referencia (ADR-0012): dónde cae el pago por hora de este turno
    *  respecto de lo típico para ese puesto en esa ciudad. `null` cuando no
    *  hay con qué comparar (muestra insuficiente, sin ciudad) — ahí no se
@@ -387,6 +394,8 @@ export interface EventResult {
   event_id: string;
   requested: number;
   shifts: Shift[];
+  /** A cuántas personas distintas se les avisó del evento (ver `Shift`). */
+  notified_count?: number | null;
 }
 
 // Vista pública de un turno (sin autenticación, GET /shifts/{id}/public):
@@ -585,6 +594,9 @@ export type NotificationType =
   | "new_shift_nearby"
   | "urgent_shift_nearby"
   | "support_reply"
+  // Al equipo de Oído: alguien no cobró, pide ayuda, espera la revisión de su
+  // identidad o se publicó un turno donde no hay a quién avisarle (ADR-0054).
+  | "admin_alert"
   | "verification_decided"
   | "subscription_paid"
   | "subscription_expiring"
@@ -874,11 +886,10 @@ export interface LiveShift {
   end_at: string;
   city: string | null;
   company_name: string | null;
-  /** Lo marcó el comercio o lo escaló el sistema. */
+  /** Lo marcó el comercio o empieza en menos de 6 horas (ADR-0054). */
   urgent: boolean;
-  /** El sistema lo escaló por no cubrirse rápido. */
-  escalated: boolean;
-  escalated_at: string | null;
+  /** A cuánta gente cerca se le avisó: `0` es que no había a quién. */
+  notified_count?: number | null;
   published_at: string;
   /** Minutos desde que se publicó, calculados por el backend. */
   minutes_open: number;
@@ -895,7 +906,8 @@ export interface LiveShiftsBoard {
   /** Totales de la lista completa, sin el filtro pedido. */
   total: number;
   urgent: number;
-  escalated: number;
+  /** Publicados sin nadie cerca a quien avisarle (`notified_count` en cero). */
+  nobody_near?: number;
   /** Ausencias del día argentino de hoy. */
   no_shows?: number;
   /** Cuántos turnos en vivo entraron en la lista (tope del servidor): si es
@@ -903,6 +915,29 @@ export interface LiveShiftsBoard {
   shown_live?: number;
   limit?: number;
   shifts: LiveShift[];
+}
+
+interface PeopleReach {
+  /** Cuentas reales, activas y disponibles. */
+  people: number;
+  /** De esas, cuántas tienen los avisos del teléfono prendidos. */
+  with_push: number;
+}
+
+export interface SkillReach extends PeopleReach {
+  skill: WorkerSkill;
+}
+
+export interface ZoneReach extends PeopleReach {
+  /** `null`: no cargaron su zona. */
+  zone: string | null;
+  skills: SkillReach[];
+}
+
+/** «Gente por zona» de Métricas (`GET /admin/people-by-zone`): a cuánta gente
+ *  se le puede avisar de un turno, por zona y puesto. */
+export interface PeopleByZone extends PeopleReach {
+  zones: ZoneReach[];
 }
 
 /** «Hoy en números» de la portada (`GET /admin/today-numbers`): lo del día

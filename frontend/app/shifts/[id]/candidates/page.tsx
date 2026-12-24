@@ -11,6 +11,8 @@ import { useIdempotencyKeys } from "@/lib/idempotency";
 import { useTapGuard } from "@/lib/use-tap-guard";
 import { limiteParaConfirmar } from "@/lib/plazos-turno";
 import { firstNameOf } from "@/lib/shift-next-step";
+import { compartirTurno } from "@/lib/shift-share";
+import { lineaDeAlcance, sinGenteCerca } from "@/lib/alcance";
 import { Applicant, CandidateMatch, SKILL_LABELS, STATUS_LABELS, Shift } from "@/lib/types";
 import { formatShiftStartPhrase, formatShiftWhen } from "@/lib/datetime";
 import {
@@ -463,6 +465,16 @@ function ShiftCandidatesContent() {
   const columnaIzquierda = ficha || cargandoLista ? "col-span-5" : "col-span-12";
   const claseVacio = compu ? "mt-4! mb-6" : undefined;
   const { ref: costadoRef, cabe: costadoCabe } = usePegajosa<HTMLDivElement>(ficha !== null);
+  // Se publicó y no había a quién avisarle (ADR-0054): decirlo y ofrecer lo que ayuda.
+  const vacioSinGente =
+    shift && canAssign && sinGenteCerca(shift) ? (
+      <EmptyState
+        title="Todavía no hay gente cerca para este turno"
+        subtitle="Ya le avisamos al equipo de Oído. Cuando alguien se postule, aparece acá."
+        primaryAction={{ label: "Compartir el turno", onClick: () => compartirTurno(shift) }}
+        className={claseVacio}
+      />
+    ) : null;
 
   return (
     // Con la dirección suave desde el 2026-11-20 (ADR-0028,
@@ -573,12 +585,14 @@ function ShiftCandidatesContent() {
         {tab === "postulantes" && !loadingApps && (!appsError || applicants.length > 0) && (
           <div className={compu ? "mt-3" : "mt-4"}>
             {applicants.length === 0 ? (
-              // Sin `icon`: la silueta del isotipo, como en los otros vacíos de turnos.
-              <EmptyState
-                title="Todavía nadie se postuló"
-                queHacer="Cuando un trabajador se postule a tu turno, aparece acá. Mientras tanto, mirá los recomendados."
-                className={claseVacio}
-              />
+              vacioSinGente ?? (
+                // Sin `icon`: la silueta del isotipo, como en los otros vacíos de turnos.
+                <EmptyState
+                  title="Todavía nadie se postuló"
+                  queHacer={`${canAssign && lineaDeAlcance(shift) ? `${lineaDeAlcance(shift)} ` : ""}Cuando un trabajador se postule a tu turno, aparece acá. Mientras tanto, mirá los recomendados.`}
+                  className={claseVacio}
+                />
+              )
             ) : (
               <>
                 {/* Ordenados para decidir rápido (lo hace el backend,
@@ -649,12 +663,14 @@ function ShiftCandidatesContent() {
         {tab === "recomendados" && !loadingCands && (!candsError || candidates.length > 0) && (
           <div className={compu ? "mt-3" : "mt-4"}>
             {candidates.length === 0 ? (
-              // Sin `icon`: la silueta del isotipo, como en los otros vacíos de turnos.
-              <EmptyState
-                title="Sin recomendados por ahora"
-                queHacer="Seguimos buscando gente disponible para este turno."
-                className={claseVacio}
-              />
+              vacioSinGente ?? (
+                // Sin `icon`: la silueta del isotipo, como en los otros vacíos de turnos.
+                <EmptyState
+                  title="Sin recomendados por ahora"
+                  queHacer="Seguimos buscando gente disponible para este turno."
+                  className={claseVacio}
+                />
+              )
             ) : (
               <>
                 {/* Desde dónde sale la distancia de cada persona (ADR-0014). */}

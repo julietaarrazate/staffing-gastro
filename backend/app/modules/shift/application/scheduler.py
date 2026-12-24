@@ -449,9 +449,9 @@ async def run_coverage_check() -> datetime | None:
 
     Devuelve la próxima deadline de cobertura FUTURA (el `start_at` + su
     período de gracia más temprano entre los turnos todavía sin resolver), o
-    `None`. La ventana de gracia depende de `shift.urgent`: corta
-    (`NOT_COVERED_GRACE_URGENT`) si el turno era urgente —el comercio
-    necesita saber rápido si quedó sin cubrir—, normal
+    `None`. La ventana de gracia depende de si se pidió para ya
+    (`Shift.pedido_para_ya`, ADR-0054): corta (`NOT_COVERED_GRACE_URGENT`) si
+    es así —el comercio necesita saber rápido si quedó sin cubrir—, normal
     (`NOT_COVERED_GRACE_NORMAL`, mismo valor que `NO_SHOW_GRACE_PERIOD`) si
     no. Un turno reofrecido (U080) se espera mientras le queden 2 horas de
     horario (`offered_until`, ver `coverage_deadline`)."""

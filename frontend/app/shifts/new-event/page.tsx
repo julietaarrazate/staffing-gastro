@@ -18,6 +18,7 @@ import PreChequeoAsistente, {
   faltanDe,
   type RenglonChequeo,
 } from "@/components/PreChequeoAsistente";
+import { alcanceDelEvento } from "@/lib/alcance";
 import { finConDiaResuelto, resolverHorario, terminaAlDiaSiguiente } from "@/lib/turno-horario";
 import { Button, PesosInput, TextField, Toggle, useToast } from "@/components/ui";
 import { pesosDesdeApi } from "@/lib/pesos";
@@ -438,6 +439,7 @@ function NewEventForm() {
           <p className="mt-2 text-ink-soft">
             {result.shifts.length === 1 ? "Se publicó" : "Se publicaron"} {result.shifts.length} de {plural(result.requested, "turno", "turnos")}.
           </p>
+          <AlcanceDelEvento evento={result} />
           {missing > 0 && (
             <p className="nota-ayuda mt-3 max-w-xs p-4 text-sm text-primary-text">
               {missing === 1 ? "Tu plan no alcanza para el turno que falta." : `Tu plan no alcanza para los ${missing} turnos restantes.`}{" "}
@@ -893,3 +895,22 @@ function HorarioPropio({
   );
 }
 
+/** Publicado el evento: a cuánta gente se le avisó de verdad y para qué puestos
+ *  no había nadie (ADR-0054). Sin el dato, nada. */
+function AlcanceDelEvento({ evento }: { evento: EventResult }) {
+  const { linea, faltan } = alcanceDelEvento(evento);
+  return (
+    <>
+      {linea && (
+        <p className="mt-1 font-semibold text-ink" data-testid="evento-alcance">
+          {linea}
+        </p>
+      )}
+      {faltan && (
+        <p className="mt-3 max-w-xs rounded-[14px] bg-[var(--suave-campo)] p-4 text-sm leading-relaxed text-ink" data-testid="evento-sin-gente">
+          {faltan}
+        </p>
+      )}
+    </>
+  );
+}

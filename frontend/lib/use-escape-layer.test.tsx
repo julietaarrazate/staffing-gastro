@@ -125,6 +125,7 @@ describe("useEscapeLayer", () => {
           </button>
           <ShiftPublishedNextSteps
             open={published}
+            turno={null}
             onClose={() => setPublished(false)}
             onViewShift={() => setPublished(false)}
           />
