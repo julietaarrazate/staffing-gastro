@@ -22,7 +22,7 @@
 | El comentario de una reseña no lleva contacto, documentos, links ni insultos; se explica junto al campo | `core/filtro_de_texto.py` (compartido con el chat), `review/domain/comment_policy.py` |
 | «Reportar» en cada comentario recibido, y «Ocultar comentario» en la ficha de administración | `components/ReceivedReviews.tsx`, `components/admin/ResenasDePersona.tsx` |
 | Se sacó la promesa del chat, y la de identidad dice «Quien toma tu turno tiene la identidad verificada» | `candidate/GuaranteeCard.tsx`, `landing/pase/DosLados.tsx` |
-| «Sin datos» entra entero en Candidatos, en el celular | `candidate/CandidatoDestacado.tsx` |
+| En Candidatos, los números de la tarjeta grande entran enteros: «Sin datos», y la distancia, que a 360 y 375 px se leía «38,7 kn» | `candidate/CandidatoDestacado.tsx`, `.cifras-destacada` en `globals.css` |
 
 ## Por qué así
 
@@ -42,6 +42,10 @@
   que existe, sin el texto:** puede llevar datos de otra persona.
 - **Un 400 del servidor no alcanza para decir «te falta el perfil»:** se confirma
   preguntando por el perfil, para no mandar a nadie a completar algo que ya hizo.
+
+- **Cada columna mide por lo menos lo que mide su número,** en lugar de tres
+  iguales con la letra más chica. A 320 px «Sin datos» se pasaba medio píxel:
+  acá pasaba y en GitHub falló (#956). La distancia cortada ya estaba de antes.
 
 ## Para tener en cuenta
 
