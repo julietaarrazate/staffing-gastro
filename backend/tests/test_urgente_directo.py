@@ -11,6 +11,9 @@ import pytest
 from httpx import AsyncClient
 
 from app.core.config import settings
+from app.modules.application.infrastructure.repositories import (
+    SqlAlchemyShiftApplicationRepository,
+)
 from app.modules.shift.domain.urgente import postularse_compromete
 from tests.conftest import auth_headers
 from tests.test_scheduler import _shift_payload
@@ -414,6 +417,46 @@ async def test_puedo_ir_ya_a_un_horario_que_cambio_no_compromete(client, directo
     assert r.json()["detail"]["code"] == "turno_cambio"
     assert await _mias(client, worker) == []
 
+    al_dia = (await client.get(f"/api/v1/shifts/{shift_id}", headers=worker)).json()
+    assert (await ya(al_dia)).status_code == 201
+    assert (await _aceptar(client, shift_id, employer, profile_id)).json()["status"] == "confirmado"
+
+
+async def test_si_el_horario_cambia_mientras_se_guarda_el_puedo_ir_ya_no_compromete(
+    client, directo, monkeypatch
+):
+    """El comercio edita entre que se lee el turno y se guarda la postulación:
+    al borrar los «Puedo ir ya» todavía no estaba esta fila."""
+    employer = await _comercio(client, "ud_carrera")
+    shift_id = await _turno(client, employer, empieza_en=3)
+    worker, profile_id = await _persona(client, "ud_carrera_w@staffya.com")
+    turno = (await client.get(f"/api/v1/shifts/{shift_id}", headers=worker)).json()
+    guardar = SqlAlchemyShiftApplicationRepository.add
+    inicio = _en(4)
+
+    async def editan_justo_antes(self, application):
+        await _editar(
+            client, shift_id, employer,
+            start_at=inicio.isoformat(), end_at=(inicio + timedelta(hours=4)).isoformat(),
+        )
+        return await guardar(self, application)
+
+    def ya(turno):
+        visto = {c: turno[c] for c in ("start_at", "end_at", "pay_amount")}
+        return client.post(
+            f"/api/v1/applications/shifts/{shift_id}",
+            headers=worker,
+            json={"puedo_ir_ya": True, "visto": visto},
+        )
+
+    with monkeypatch.context() as m:
+        m.setattr(SqlAlchemyShiftApplicationRepository, "add", editan_justo_antes)
+        r = await ya(turno)
+    assert r.status_code == 409, r.text
+    assert r.json()["detail"]["code"] == "turno_cambio"
+    assert [a["status"] for a in await _mias(client, worker)] == ["retirada"]
+
+    # Con el horario nuevo a la vista, puede volver a decir que sí.
     al_dia = (await client.get(f"/api/v1/shifts/{shift_id}", headers=worker)).json()
     assert (await ya(al_dia)).status_code == 201
     assert (await _aceptar(client, shift_id, employer, profile_id)).json()["status"] == "confirmado"

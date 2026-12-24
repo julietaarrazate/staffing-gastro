@@ -1,4 +1,6 @@
 import { ApiError } from "@/lib/api";
+import { localInputToArgentinaISO } from "@/lib/datetime";
+import { resolverHorario } from "@/lib/turno-horario";
 import type { Shift } from "@/lib/types";
 
 /**
@@ -28,3 +30,18 @@ export function esTurnoCambio(err: unknown): boolean {
 
 /** La regla, dicha antes de que haga falta: al publicar y al editar. */
 export const EL_PAGO_SOLO_SUBE = "Una vez publicado, el pago sólo puede subir.";
+
+/** Lo que hace falta para revisar el turno nuevo y publicarlo. */
+const MARGEN_PARA_PUBLICAR_MIN = 10;
+
+/**
+ * «Rehacer» cancela el turno antes de publicar el otro: si con ese horario el
+ * otro no se va a poder publicar, el comercio se queda sin ninguno. Dice qué
+ * lo traba, o `null`. Recibe el valor crudo de los campos de fecha.
+ */
+export function trabaParaRehacer(inicio: string, fin: string, ahora: Date = new Date()): string | null {
+  const horario = resolverHorario(inicio, fin, ahora);
+  if (!horario.valido) return horario.errorInicio ?? horario.errorFin ?? "Completá el inicio y el fin.";
+  const falta = Date.parse(localInputToArgentinaISO(inicio)) - ahora.getTime();
+  return falta < MARGEN_PARA_PUBLICAR_MIN * 60_000 ? "Empieza en minutos y no llegás a publicar otro." : null;
+}

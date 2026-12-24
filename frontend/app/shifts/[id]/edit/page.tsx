@@ -8,11 +8,11 @@ import { useRequireAuth } from "@/lib/use-require-auth";
 import { getErrorMessage } from "@/lib/errors";
 import { argentinaISOToLocalInput, localInputToArgentinaISO } from "@/lib/datetime";
 import { useIdempotencyKeys } from "@/lib/idempotency";
-import { EL_PAGO_SOLO_SUBE } from "@/lib/lo-acordado";
+import { EL_PAGO_SOLO_SUBE, trabaParaRehacer } from "@/lib/lo-acordado";
 import { urlDePaso } from "@/lib/paso-url";
 import { pesosDesdeApi } from "@/lib/pesos";
 import { formatArs, plural } from "@/lib/format";
-import { SKILL_LABELS, type Shift } from "@/lib/types";
+import { SKILL_LABELS, type Shift, type ShiftStatus } from "@/lib/types";
 import { Button, CardSkeletons, ErrorBanner, Modal, useToast } from "@/components/ui";
 import PesosInput from "@/components/ui/PesosInput";
 import { SubpaginaSuave } from "@/components/profile/ProfileParts";
@@ -23,6 +23,12 @@ const CAMPO = "campo min-h-[48px] rounded-[var(--radius-input)] px-4 text-body t
 const PASO_REVISAR = 3;
 /** Al escribir «90.000», «9» y «90» son menos que $70.000: se espera a que termine. */
 const PAUSA_AL_ESCRIBIR_MS = 700;
+
+/** Los que no se editan y tampoco tienen a nadie: se duplican. */
+const CERRADO_SIN_NADIE: Partial<Record<ShiftStatus, string>> = {
+  cancelado: "Este turno está cancelado",
+  no_cubierto: "Este turno quedó sin cubrir",
+};
 
 /** A quién se le avisa si cambia el horario (lo mismo que hace el backend). */
 function avisoDelCambio(postulados: number, invitados: number): string | null {
@@ -105,6 +111,7 @@ export default function EditarTurnoPage() {
     return () => clearTimeout(id);
   }, [pago]);
   const ofreceRehacer = baja && pagoQuieto === pago;
+  const traba = ofreceRehacer && !shift?.event_id && !errorHorario ? trabaParaRehacer(inicio, fin) : null;
   const cambio =
     original !== null &&
     (inicio !== original.inicio || fin !== original.fin || pago !== original.pago || vestimenta !== original.vestimenta);
@@ -155,6 +162,12 @@ export default function EditarTurnoPage() {
 
   async function rehacer() {
     if (!token || !shift) return;
+    // El diálogo pudo quedar abierto un rato.
+    const traba = trabaParaRehacer(inicio, fin);
+    if (traba) {
+      setErrorRehacer(traba);
+      return;
+    }
     setRehaciendo(true);
     setErrorRehacer(null);
     const accion = `rehacer-${shift.id}`;
@@ -214,11 +227,24 @@ export default function EditarTurnoPage() {
       {!error && !shift && <CardSkeletons />}
       {shift && !shift.is_editable && (
         <div data-no-editable className="rounded-[18px] bg-surface p-4">
-          <p className="text-fila font-bold text-ink">Este turno ya no se puede editar</p>
-          <p className="mt-1 text-sm text-ink-soft">
-            Ya hay una persona asignada, que organizó su día con estos datos. Si necesitás cambiar algo, escribile por
-            el chat del turno.
+          <p className="text-fila font-bold text-ink">
+            {CERRADO_SIN_NADIE[shift.status] ?? "Este turno ya no se puede editar"}
           </p>
+          <p className="mt-1 text-sm text-ink-soft">
+            {CERRADO_SIN_NADIE[shift.status]
+              ? "Si todavía te hace falta, duplicalo: queda igual y elegís la fecha y el pago."
+              : "Ya hay una persona asignada, que organizó su día con estos datos. Si necesitás cambiar algo, escribile por el chat del turno."}
+          </p>
+          {CERRADO_SIN_NADIE[shift.status] && (
+            <Button
+              variant="surface"
+              size="sm"
+              className="mt-3"
+              onClick={() => router.push(`/shifts/new?duplicate=${shift.id}`)}
+            >
+              Duplicar turno
+            </Button>
+          )}
         </div>
       )}
       {shift && shift.is_editable && (
@@ -277,7 +303,8 @@ export default function EditarTurnoPage() {
                     ? "¿Te equivocaste? Cancelá este puesto desde el panel y publicá uno nuevo con el pago correcto. No te descuenta del plan."
                     : "¿Te equivocaste? Rehacelo: cancelamos este y te dejamos uno igual con el pago nuevo. No te descuenta del plan."}
                 </p>
-                {!shift.event_id && (
+                {traba && <p className="mt-2 font-semibold">{`Para rehacerlo, corregí antes el horario. ${traba}`}</p>}
+                {!shift.event_id && !traba && (
                   <Button
                     variant="surface"
                     size="sm"

@@ -5,6 +5,7 @@ import type { ApplicationStatus, ShiftPublic } from "@/lib/types";
 import ShiftDetail from "./ShiftDetail";
 import { emitLiveRefresh } from "@/lib/live-refresh";
 import { ApiError } from "@/lib/api";
+import { loQueVio } from "@/lib/lo-acordado";
 
 /**
  * La acción del detalle de turno cambia según quién lo mira. El bug que motivó
@@ -401,7 +402,7 @@ describe("ShiftDetail: carril urgente (ADR-0034)", () => {
     expect(screen.getByText(/Si el comercio te acepta, el turno queda confirmado en el momento/)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Sí, puedo ir" }));
-    expect(post).toHaveBeenCalledWith("/applications/shifts/s1", { puedo_ir_ya: true }, "tok", undefined, expect.any(String));
+    expect(post).toHaveBeenCalledWith("/applications/shifts/s1", { puedo_ir_ya: true, visto: loQueVio(SHIFT) }, "tok", undefined, expect.any(String));
     expect(await screen.findByText("Te ofreciste para este turno.")).toBeInTheDocument();
     expect(screen.getByText("Si te aceptan, queda confirmado.")).toBeInTheDocument();
     expect(screen.queryByText("Ya te postulaste")).not.toBeInTheDocument();
@@ -421,7 +422,7 @@ describe("ShiftDetail: carril urgente (ADR-0034)", () => {
     await user.click(screen.getByRole("button", { name: "Sí, puedo ir" }));
 
     expect(post).toHaveBeenCalledTimes(2);
-    expect(post).toHaveBeenLastCalledWith("/applications/shifts/s1", { puedo_ir_ya: true }, "tok", undefined, expect.any(String));
+    expect(post).toHaveBeenLastCalledWith("/applications/shifts/s1", { puedo_ir_ya: true, visto: loQueVio(SHIFT) }, "tok", undefined, expect.any(String));
     expect(await screen.findByText("Te ofreciste para este turno.")).toBeInTheDocument();
   });
 

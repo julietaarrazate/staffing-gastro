@@ -38,7 +38,9 @@ elegir quedaban cuatro huecos:
   turno trabajado, [ADR-0048](./ADR-0048-uso-del-plan-al-completar.md))
   ni cuenta como cancelación tardía (nadie se había comprometido,
   [ADR-0007](./ADR-0007-no-show-y-cancelacion-tardia.md)). A quien se había postulado
-  le llega que se canceló.
+  le llega que se canceló. «Rehacer» no se ofrece si con ese horario el turno nuevo no se
+  podría publicar (ya empezó, empieza en minutos, dura menos de 1 hora o más de 16): el
+  comercio se quedaría sin ninguno.
 - La regla se dice antes: al cargar el pago de un turno o de un evento y al editar.
 
 ### 2. Con gente postulada o invitada, el puesto y el lugar no cambian
@@ -67,6 +69,10 @@ En el aviso y en el mail: es lo que acepta al confirmar, y le queda escrito.
 
 - Sin migración. Las reglas viven en `backend/app/modules/shift/domain/lo_acordado.py`
   y la parte de la app en `frontend/lib/lo-acordado.ts`.
+- **Cuando se exija el tope del plan** (hoy no hay tope, `SUBSCRIPTIONS_ENFORCED`): con el
+  tope alcanzado no se puede publicar otro, así que «Rehacer» tiene que mirarlo antes de
+  cancelar. Está anotado entre lo que falta para prender el cobro
+  ([tablero](../planning/BETA_TABLERO.md)).
 - Un puesto de un evento no tiene «Rehacer»: quedaría afuera del evento. La pantalla dice
   cómo corregirlo.
 - Entre que se cancela y se publica el nuevo no hay turno publicado. Si el comercio

@@ -15,6 +15,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from httpx import AsyncClient
 
+from app.modules.shift.infrastructure.repositories import SqlAlchemyShiftRepository
 from tests.conftest import auth_headers
 from tests.test_cuentas_suspendidas import _notices
 
@@ -91,6 +92,33 @@ async def test_con_postulantes_se_corrige_el_horario_y_se_les_avisa(client: Asyn
     # La postulación sigue: decide la persona.
     mias = (await client.get("/api/v1/applications/mine", headers=persona)).json()
     assert [a["status"] for a in mias] == ["pendiente"]
+
+
+async def test_a_quien_se_postula_mientras_se_guarda_tambien_se_le_avisa(
+    client: AsyncClient, monkeypatch
+):
+    comercio = await _comercio(client, "edit_carrera@staffya.com")
+    persona, _ = await _persona(client, "edit_carrera_w@staffya.com")
+    shift_id = await _publicado(client, comercio)
+    guardar = SqlAlchemyShiftRepository.update
+
+    async def se_postula_justo_antes(self, shift):
+        monkeypatch.setattr(SqlAlchemyShiftRepository, "update", guardar)
+        r = await client.post(f"/api/v1/applications/shifts/{shift_id}", headers=persona)
+        assert r.status_code == 201, r.text
+        return await guardar(self, shift)
+
+    monkeypatch.setattr(SqlAlchemyShiftRepository, "update", se_postula_justo_antes)
+    inicio = INICIO + timedelta(hours=1)
+    r = await client.put(
+        f"/api/v1/shifts/{shift_id}",
+        headers=comercio,
+        json=_payload(
+            start_at=inicio.isoformat(), end_at=(inicio + timedelta(hours=5)).isoformat()
+        ),
+    )
+    assert r.status_code == 200, r.text
+    assert len(await _notices(client, persona, "applied_shift_changed")) == 1
 
 
 async def test_subir_el_pago_o_tocar_la_vestimenta_no_avisa(client: AsyncClient):

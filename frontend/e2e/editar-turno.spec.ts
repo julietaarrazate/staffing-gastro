@@ -226,6 +226,27 @@ test("«Rehacer»: si se cortó internet justo después de cancelar, el segundo 
   expect(pedidos.cancelados).toBe(1);
 });
 
+test("«Rehacer» no se ofrece si con ese horario el nuevo no se podría publicar", async ({ page }) => {
+  await editar(page);
+  const rehacer = page.locator("[data-rehacer]");
+  await pago(page).fill("60000");
+  await expect(rehacer.getByRole("button", { name: "Rehacer con $60.000" })).toBeVisible();
+  // Un inicio que ya pasó: cancelaría éste y el otro no se podría publicar.
+  await campo(page, "Inicio").fill(isoEnDias(-1, "21:00").slice(0, 16));
+  await expect(rehacer).toContainText("Para rehacerlo, corregí antes el horario. Ese inicio ya pasó.");
+  await expect(rehacer.getByRole("button")).toHaveCount(0);
+});
+
+test("un turno cancelado no dice que hay alguien asignado: ofrece duplicarlo", async ({ page }) => {
+  // Se cortó internet al rehacer y se recargó la página.
+  await editar(page, { status: "cancelado", is_editable: false });
+  const aviso = page.locator("[data-no-editable]");
+  await expect(aviso).toContainText("Este turno está cancelado");
+  await expect(aviso).not.toContainText("persona asignada");
+  await aviso.getByRole("button", { name: "Duplicar turno" }).click();
+  await expect(page).toHaveURL(/\/shifts\/new\?/);
+});
+
 test("un puesto de un evento no se rehace suelto: dice cómo corregirlo", async ({ page }) => {
   await editar(page, { event_id: "evento-1" });
   await pago(page).fill("60000");

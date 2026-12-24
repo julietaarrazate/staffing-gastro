@@ -399,12 +399,15 @@ class Shift:
         if (self.tips and not tips) or (self.meal and not meal):
             raise ShiftNotEditableError(LO_OFRECIDO_SE_CUMPLE)
 
-    def ensure_es_lo_que_vio(self, visto: LoQueVio | None) -> None:
+    def es_lo_que_vio(self, visto: LoQueVio | None) -> bool:
         """Un sí vale para lo que la persona tenía en pantalla. `None`: una app
         anterior al 2026-12-24, que no lo manda; se acepta como hasta entonces."""
-        if visto is not None and not visto.sigue_en_pie(
+        return visto is None or visto.sigue_en_pie(
             start_at=self.start_at, end_at=self.end_at, pay_amount=self.pay_amount
-        ):
+        )
+
+    def ensure_es_lo_que_vio(self, visto: LoQueVio | None) -> None:
+        if not self.es_lo_que_vio(visto):
             raise TurnoCambioError(CAMBIO_MIENTRAS_LO_MIRABA)
 
     @property

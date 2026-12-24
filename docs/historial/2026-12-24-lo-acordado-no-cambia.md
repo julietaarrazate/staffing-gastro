@@ -18,7 +18,8 @@ el precio»: si el comercio se equivocó, que rehaga el turno, sin que le descue
 - Antes de publicar lee «Una vez publicado, el pago sólo puede subir».
 - Si en «Editar turno» escribe un pago más bajo, aparece «Rehacer con $X»: cancela ése y
   deja uno igual, con el pago nuevo, listo para revisar y publicar. No le descuenta del plan
-  ni le toca la reputación. En un borrador el pago se cambia libremente.
+  ni le toca la reputación. No se ofrece si con ese horario el nuevo no se podría publicar:
+  se quedaría sin ninguno. En un borrador el pago se cambia libremente.
 - Con gente postulada o invitada, el puesto y el lugar no se cambian (la app no lo ofrecía;
   ahora tampoco lo acepta el servidor).
 
@@ -33,8 +34,14 @@ Técnico: `backend/app/modules/shift/domain/lo_acordado.py` (reglas y textos),
 `lib/applications.ts`. Sin migración. Una versión de la app anterior a ésta, que no manda lo
 que la persona veía, se acepta igual que hasta ahora.
 
-De paso, en «Editar turno»: lo que no se toca vuelve como vino. Los campos no muestran
-segundos ni centavos, y antes se perdían al guardar.
+De paso, en «Editar turno»: lo que no se toca vuelve como vino (los campos no muestran
+segundos ni centavos, y antes se perdían al guardar), y un turno cancelado ya no dice «Ya hay
+una persona asignada»: ofrece duplicarlo.
+
+La revisión de otro agente encontró tres cosas, corregidas acá con su prueba: un «Puedo ir ya»
+guardado justo mientras el comercio cambiaba el horario quedaba comprometido con el nuevo; a
+quien se postulaba en ese mismo instante no se le avisaba; y «Rehacer» cancelaba aunque el
+horario nuevo no se pudiera publicar.
 
 **Por qué así:** [ADR-0056](../adr/ADR-0056-lo-acordado-no-cambia.md). Cambia lo decidido el
 2026-11-26 (bajar el pago con aviso). Se descartó dejar bajarlo si todavía no se postuló

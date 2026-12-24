@@ -144,8 +144,11 @@ class ApplicationService:
             application = await self._applications.update(existing)
         # El turno pudo asignarse o cancelarse entre la lectura de arriba y esta
         # escritura (CON-04): `_reject_pending_applicants` ya recorrió la lista
-        # sin ver esta fila, y quedaría «pendiente» para siempre.
-        application = await self._undo_if_shift_closed(application, shift_id)
+        # sin ver esta fila, y quedaría «pendiente» para siempre. Lo mismo con el
+        # horario: al borrar los «Puedo ir ya», la edición todavía no la vio.
+        application = await self._undo_if_shift_closed(
+            application, shift_id, visto if se_ofrecio_para_ya else None
+        )
         logger.info(
             "application.submitted",
             extra={
@@ -169,10 +172,11 @@ class ApplicationService:
         return application
 
     async def _undo_if_shift_closed(
-        self, application: ShiftApplication, shift_id: UUID
+        self, application: ShiftApplication, shift_id: UUID, visto: LoQueVio | None
     ) -> ShiftApplication:
         """Relee el turno ya con la postulación guardada; si dejó de estar
-        abierto, la deshace y responde como ante un turno cerrado.
+        abierto, la deshace y responde como ante un turno cerrado. Con `visto`
+        (un «Puedo ir ya»), también si dejó de ser lo que la persona vio.
 
         Es correcto sin bloquear porque quien cierra el turno primero guarda el
         estado y recién después recorre las postulaciones pendientes: o esa
@@ -186,7 +190,8 @@ class ApplicationService:
         postulación queda aceptada, no retirada: tiene el turno (revisión
         independiente del 2026-11-19)."""
         current = await self._shifts.get_by_id(shift_id)
-        if current is not None and current.status in OPEN_STATUSES:
+        abierto = current is not None and current.status in OPEN_STATUSES
+        if abierto and current.es_lo_que_vio(visto):
             return application
         latest = await self._applications.get_by_id(application.id)
         if latest is None or latest.status != ApplicationStatus.PENDIENTE:
@@ -197,6 +202,8 @@ class ApplicationService:
             return latest
         latest.withdraw()
         await self._applications.update(latest)
+        if abierto:
+            current.ensure_es_lo_que_vio(visto)
         raise ShiftNotApplicableError(str(shift_id))
 
     async def _is_test_account(self, user_id: UUID | None) -> bool:

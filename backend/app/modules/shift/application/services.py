@@ -454,9 +454,11 @@ class ShiftService(
             # antes: si el comercio la acepta ahora, vuelve a pedirse que confirme.
             await self._borrar_reconocimientos_urgentes(shift.id)
             invitados = await self._avisar_cambio_a_invitados(updated)
-            # Quien se postuló y además tiene una invitación recibe un aviso, no dos.
+            # Quien se postuló y además tiene una invitación recibe un aviso, no
+            # dos. Se releen: alguien pudo postularse mientras se guardaba.
             await self._notify_applicants_of_change(
-                updated, [w for w in postulados if w not in invitados]
+                updated,
+                [w for w in await self._active_applicants(updated) if w not in invitados],
             )
         if avisar_ya:
             # La última tanda fue para otra gente: no separa a la que sigue. Si no
