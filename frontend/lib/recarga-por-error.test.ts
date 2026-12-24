@@ -16,6 +16,8 @@ describe("esErrorDeCarga", () => {
     new TypeError("Importing a module script failed."),
     new TypeError("error loading dynamically imported module"),
     new Error("Module 843476 was instantiated because it was required from module 1, but the module factory is not available."),
+    new TypeError("(0 , l.D) is not a function"), // Chrome y Firefox
+    new TypeError("(0,l.D) is not a function. (In '(0,l.D)(J.worker)', '(0,l.D)' is undefined)"), // Safari
   ])("reconoce %s", (error) => {
     expect(esErrorDeCarga(error)).toBe(true);
   });
@@ -23,6 +25,7 @@ describe("esErrorDeCarga", () => {
   it.each([
     new TypeError("Cannot read properties of undefined (reading 'map')"),
     new Error("Failed to fetch"),
+    new TypeError("e.map is not a function"),
     null,
     "Loading chunk 1 failed",
   ])("no confunde %s", (error) => {

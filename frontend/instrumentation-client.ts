@@ -7,6 +7,11 @@
 // upload de source maps por ahora (requiere auth token; si se quiere, es un
 // cambio aparte con withSentryConfig).
 import type { captureRouterTransitionStart as CaptureRouterTransitionStart } from "@sentry/nextjs";
+import { instalarNavegacionAlDia } from "@/lib/navegacion-al-dia";
+
+// Primero que nada (con o sin Sentry): este archivo corre antes de que Next
+// navegue o precargue, y ningún pedido suyo puede usar una copia vieja.
+if (typeof window !== "undefined") instalarNavegacionAlDia();
 
 type SentryClient = typeof import("@/lib/sentry-client");
 
