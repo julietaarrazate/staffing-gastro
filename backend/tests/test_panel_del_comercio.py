@@ -182,7 +182,11 @@ async def test_un_evento_con_algo_pendiente_viaja_entero(
 
 async def test_trae_la_resena_que_ya_dejo_el_comercio(client: AsyncClient, session_factory):
     duenio = await comercio(client, "panel_h@staffya.com")
-    yo = UUID((await client.get(f"{API}/auth/me", headers=duenio)).json()["id"])
+    ajeno = await comercio(client, "panel_i@staffya.com")
+    yo, otra = [
+        UUID((await client.get(f"{API}/auth/me", headers=quien)).json()["id"])
+        for quien in (duenio, ajeno)
+    ]
     molde = await publicado(client, duenio, en=2 * DIA)
     hace_poco = datetime.now(timezone.utc) - 3 * DIA
     cerrados = await _sumar(
@@ -192,12 +196,15 @@ async def test_trae_la_resena_que_ya_dejo_el_comercio(client: AsyncClient, sessi
     )
     async with session_factory() as session:
         # La otra parte también calificó el segundo: no es la mía.
-        for turno, quien, nota in ((cerrados[0], yo, 5), (cerrados[1], UUID(int=5), 1)):
+        for turno, quien, a_quien, nota in (
+            (cerrados[0], yo, otra, 5),
+            (cerrados[1], otra, yo, 1),
+        ):
             session.add(
                 ReviewModel(
                     shift_id=UUID(turno),
                     reviewer_user_id=quien,
-                    reviewee_user_id=UUID(int=6),
+                    reviewee_user_id=a_quien,
                     rating=nota,
                     comment="Bien",
                 )
