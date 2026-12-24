@@ -384,7 +384,8 @@ test("en la compu, la comanda acompaña al título: cada puesto sale con su pedi
 });
 
 // Julieta, 2026-12-24: el papel arrugado sí, el bollo no. Hay una hoja corta y una larga, según el alto de la ventana.
-for (const [width, height, hoja] of [[1536, 730, "largo"], [1920, 1080, "largo"], [1280, 577, "corto"], [768, 1024, "corto"]] as const) {
+// 719 y 720 son los dos lados del corte: con la larga en 1366x680, el sello pisaba lo que se paga.
+for (const [width, height, hoja] of [[1536, 730, "largo"], [1920, 1080, "largo"], [1280, 720, "largo"], [1280, 719, "corto"], [1366, 680, "corto"], [1280, 577, "corto"], [768, 1024, "corto"]] as const) {
   test(`la comanda sale en papel arrugado y lo impreso entra en la hoja, a ${width}x${height}`, async ({ page }) => {
     const papeles: string[] = [];
     page.on("response", (r) => r.url().includes("/pase/papel-") && papeles.push(`${r.url().match(/papel-(\w+)/)![1]} ${r.status()}`));
@@ -424,7 +425,7 @@ for (const [width, height, hoja] of [[1536, 730, "largo"], [1920, 1080, "largo"]
       }, puesto);
       expect(medidas.izquierda).toBeGreaterThan(16);
       expect(medidas.derecha).toBeGreaterThan(16);
-      expect(medidas.hastaElSello).toBeGreaterThan(0);
+      expect(medidas.hastaElSello).toBeGreaterThan(3);
       if (hoja === "corto") expect(medidas.horasYPago).toBeGreaterThan(8);
       expect(medidas.bajoElSello).toBeGreaterThan(4);
       expect(medidas.enPantalla).toBeGreaterThanOrEqual(0);
@@ -443,6 +444,10 @@ for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1280, 577]]
       expect(a, local).toBeGreaterThan(200);
       expect(b, trabajo).toBe(a);
     }
+    // Con la letra del navegador al 150 %, entran igual en la pantalla.
+    await page.addStyleTag({ content: "html { font-size: 24px }" });
+    const bordes = await page.evaluate(() => [...document.querySelectorAll("[data-cta=hero], [data-cta=hero-trabajo]")].map((e) => e.getBoundingClientRect().right));
+    expect(Math.max(...bordes)).toBeLessThanOrEqual(width);
   });
 }
 

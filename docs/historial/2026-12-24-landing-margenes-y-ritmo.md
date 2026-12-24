@@ -97,6 +97,9 @@ porque no aporta nada al mensaje». La textura sí, porque da realismo.
   personal», también en la web publicada. Ahora los dos tienen el mismo ancho mínimo
   (`Botones.tsx`), en el inicio, en las tarjetas y en el cierre.
 
+La revisión encontró que en ventanas de entre 664 y 707 px de alto el sello pisaba lo que se paga:
+la hoja larga entra recién desde 45rem (720 px), y la prueba mide los dos lados de ese corte.
+
 ## Para tener en cuenta
 
 

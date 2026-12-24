@@ -9798,9 +9798,10 @@ html:has([data-palette="pase"]) body {
   line-height: 1;
   letter-spacing: -0.02em;
 }
-@media (min-width: 1024px) and (min-height: 41.5rem) {
+/* Con menos alto, en la larga el sello pisa lo que se paga. */
+@media (min-width: 1024px) and (min-height: 45rem) {
   .pase-comanda-lugar {
-    height: clamp(22.6rem, 100svh - 18.75rem, 27.15rem);
+    height: min(27.15rem, 100svh - 18.75rem);
   }
   .pase-papel {
     padding-top: 8.2cqw;
