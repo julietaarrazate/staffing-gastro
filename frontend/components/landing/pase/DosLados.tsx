@@ -54,7 +54,7 @@ export default function DosLados() {
                     {p.nombre}, {p.puesto.toLowerCase()}, {distancia(p.metros)}, {p.nota} en {p.turnos} turnos
                   </li>
                 ))}
-                <li>Identidad verificada en cada perfil</li>
+                <li>Quien toma tu turno tiene la identidad verificada</li>
                 <li>Elegís vos, Lucía confirma y el turno queda cubierto</li>
               </ul>
             </div>

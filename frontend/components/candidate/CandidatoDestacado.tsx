@@ -209,8 +209,9 @@ export default function CandidatoDestacado({
                       término: `flex-col-reverse` mantiene el orden de lectura. */}
                   <div className="flex flex-col-reverse">
                     <dt className="mt-1.5 break-words text-metadata leading-tight text-ink-soft">{d.rotulo}</dt>
-                    <dd className="flex items-center gap-1 whitespace-nowrap text-[length:min(1.625rem,7vw)] font-extrabold leading-[0.95] tracking-[-0.035em] tabular-nums text-ink">
-                      {d.numero}
+                    <dd className="flex min-h-[0.95em] items-center gap-1 whitespace-nowrap text-[length:min(1.625rem,7vw)] font-extrabold leading-[0.95] tracking-[-0.035em] tabular-nums text-ink">
+                      {/* «Sin datos» no es una cifra: a ese tamaño no entraba en su columna. */}
+                      {/\d/.test(d.numero) ? d.numero : <span className="text-base tracking-normal">{d.numero}</span>}
                       {d.clave === "nota" && <StarIcon size={16} filled className="shrink-0 text-primary-text" />}
                     </dd>
                   </div>

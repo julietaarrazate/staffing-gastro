@@ -2,8 +2,9 @@ import { ShieldIcon, CheckIcon } from "@/components/icons";
 
 /**
  * «Si algo falla»: le pone palabras a mecanismos que ya existen (no-show
- * reabre el turno, reputación real, chat previo) para dar tranquilidad al
- * comercio. Es sólo copy de confianza, no hay lógica nueva detrás.
+ * reabre el turno, reputación real) para dar tranquilidad al comercio. Es sólo
+ * copy de confianza, no hay lógica nueva detrás: el chat no está acá porque se
+ * abre recién con la persona elegida.
  *
  * Hasta el 2026-11-26 se llamaba «Garantía Oído». Se le cambió el nombre
  * porque los Términos dicen que Oído no garantiza la asistencia ni es
@@ -12,7 +13,6 @@ import { ShieldIcon, CheckIcon } from "@/components/icons";
 const POINTS = [
   "Si no se presenta, reabrís el turno y elegís a otro al instante — sin volver a publicar.",
   "Puntualidad y reseñas reales, derivadas de turnos hechos en Oído (no autodeclaradas).",
-  "Podés chatear con el trabajador antes de confirmar la asignación.",
 ];
 
 /**
