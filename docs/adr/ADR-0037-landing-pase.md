@@ -130,15 +130,18 @@ precargarían igual.
   pedida a «sin nada fijo en el problema», del 2026-12-22
   (`docs/historial/2026-12-23-landing-tiza-lucia.md`).
   El mismo día, la landing vuelve a contar cómo funciona Oído, sin pantalla
-  propia: la tarjeta de Martín crece como un rectángulo hasta ser un plano de
-  manzanas grises, con la gente, los turnos y tu bar **adentro** de las suyas, y
-  un panel que cuenta los tres pasos (`pase/Manzanas.tsx`). Es un dibujo, sin
-  calles reales: la app no sabe por dónde viene la persona, sólo cuánto le
-  falta. Tocar una cara lleva ahí, con esa persona. La escena entera queda fija 2,8
-  pantallas. **El lado se elige ahí**, con dos botones rectangulares: blanco
-  para quien necesita personal, negro para quien quiere trabajar; el tomate
-  queda para los acentos. Los dos lados que siguen pierden la pastilla y dan
+  propia: la tarjeta de Martín crece como un rectángulo hasta ser un mapa de
+  Palermo visto desde arriba, y un panel cuenta los tres pasos
+  (`pase/MapaEnVivo.tsx`, 2026-12-24): se escribe el pedido, se postulan los que
+  están cerca, se elige y quien viene camina por la calle hasta tu bar. Las
+  calles son las reales, de OpenStreetMap, y se dibujan en el teléfono desde un
+  archivo propio, sin pedirle nada a otro servicio; **el crédito va siempre a la
+  vista**. Es un ejemplo: la app hoy muestra la línea recta y los minutos, no por
+  qué calles viene. Tocar una cara lleva ahí, con esa persona. La escena entera
+  queda fija 2,8   pantallas. **El lado se elige ahí**, con dos botones rectangulares: blanco
+  para quien necesita personal, negro para quien quiere trabajar, y el mapa pasa
+  de día a noche; el tomate queda para los acentos. Los dos lados que siguen pierden la pastilla y dan
   vuelta sus colores para ir igual: pasan los dos, uno detrás del otro, y el
   color y la frase cambian con el scroll cuando ya pasaron las tarjetas del
   primero. Reemplaza a «el color lo cambia la pastilla, nunca el scroll», del
-  2026-12-22 (`docs/historial/2026-12-23-landing-manzanas.md`).
+  2026-12-22 (`docs/historial/2026-12-24-landing-mapa-en-vivo.md`).

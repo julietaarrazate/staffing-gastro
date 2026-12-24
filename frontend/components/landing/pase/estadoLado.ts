@@ -6,7 +6,7 @@ export type Lado = "local" | "trabajo";
 let lado: Lado = "local";
 const oyentes = new Set<() => void>();
 
-/** El lado que se está mirando. Lo eligen los dos botones de `Manzanas`, y las tarjetas de `DosLados` arrancan por ese. */
+/** El lado que se está mirando. Lo eligen los dos botones de `MapaEnVivo`, y las tarjetas de `DosLados` arrancan por ese. */
 export function elegirLado(cual: Lado) {
   if (cual === lado) return;
   lado = cual;

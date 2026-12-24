@@ -322,14 +322,14 @@ test("en el celular la comanda va aparte, con su título, y se imprime al llegar
   const aparte = page.locator('section[aria-labelledby="pedilo-titulo"]');
   await aparte.locator(".pase-comandera").scrollIntoViewIfNeeded();
   await expect(aparte.locator(".pase-sello")).toHaveCSS("opacity", "1", { timeout: 15_000 });
-  // Entre las tarjetas y las preguntas: `Manzanas` termina en blanco y sigue de largo con las tarjetas.
+  // Entre las tarjetas y las preguntas: `MapaEnVivo` termina en blanco y sigue de largo con las tarjetas.
   const orden = await page.evaluate(() =>
     ["#problema", "[data-pase-lados]", 'section[aria-labelledby="pedilo-titulo"]', "#preguntas"].map((s) => Math.round(document.querySelector(s)!.getBoundingClientRect().top + window.scrollY))
   );
   expect([...orden].sort((a, b) => a - b)).toEqual(orden);
 });
 
-/** Baja hasta `cuanto` pantallas adentro del problema (0, recién llegado; 0.8, el mosaico armado; 1.7, `Manzanas` abierta). */
+/** Baja hasta `cuanto` pantallas adentro del problema (0, recién llegado; 0.8, el mosaico armado; 1.7, `MapaEnVivo` abierto). */
 const bajarEnElProblema = (page: Page, cuanto: number) =>
   page.evaluate((cuanto) => {
     const y = document.querySelector("#problema")!.getBoundingClientRect().top + window.scrollY;
@@ -390,73 +390,89 @@ test("el problema va antes de la solución: el mensaje llega como un chat, ocupa
   expect(await problema.evaluate((el) => (el as HTMLElement).offsetHeight)).toBe(alto);
 });
 
-/** En `Manzanas`: lo que le falta a quien viene, y el sello que cae cuando llega. */
-const numero = (page: Page) => page.locator(".pase-manzanas-numero");
-const sello = (page: Page) => page.locator(".pase-manzanas-sello");
+/** En `MapaEnVivo`: los minutos que le faltan a quien viene, y el sello que cae cuando llega. */
+const minutos = (page: Page) => page.locator("[data-minutos] b");
+const sello = (page: Page) => page.locator(".pase-mapa-sello i");
 const selector = (page: Page, nombre: string) => page.locator("[data-pase-selector]").getByRole("button", { name: nombre });
+const centro = async (que: Locator) => {
+  const c = (await que.boundingBox())!;
+  return [c.x + c.width / 2, c.y + c.height / 2];
+};
+/** Desde acá el reloj de la página se mueve sólo con `runFor`: la historia no se adelanta mientras se la mira. */
+const parar = async (page: Page) => page.clock.pauseAt((await page.evaluate(() => Date.now())) + 500);
+/** Espera a que termine lo que se está moviendo: si no, la herramienta corre la página para buscar el botón, y la escena se cierra. */
+const quieto = (page: Page) =>
+  page.waitForFunction(() =>
+    document
+      .querySelector(".pase-mapa")!
+      .getAnimations({ subtree: true })
+      .every((a) => a.playState !== "running" || a.effect!.getTiming().iterations === Infinity)
+  );
+const lejos = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-// Julieta, 2026-12-23: la tarjeta de Martín crece hasta ser la pantalla donde se cuenta cómo funciona Oído. Con sólo bajar.
-test("cómo funciona: la tarjeta de Martín crece como un rectángulo hasta ocupar la pantalla, y la historia se cuenta sola", async ({ page }) => {
+// Julieta, 2026-12-23: la tarjeta de Martín crece hasta ser la pantalla donde se cuenta cómo funciona Oído, un mapa. Con sólo bajar.
+test("cómo funciona: la tarjeta de Martín crece como un rectángulo hasta ser el mapa, y la historia se cuenta sola", async ({ page }) => {
   await page.clock.install();
   await page.setViewportSize({ width: 1280, height: 800 });
   await sinSesion(page);
   await page.goto("/");
   const escena = page.locator(".pase-mosaico-escena");
-  const plano = page.locator(".pase-manzanas");
-  /** Lo que se ve de la hoja: los cuatro márgenes del recorte. */
-  const recorte = () => page.evaluate(() => getComputedStyle(document.querySelector(".pase-manzanas-hoja")!).clipPath);
+  const mapa = page.locator(".pase-mapa");
+  const encima = mapa.locator(".pase-mapa-encima");
+  const campo = mapa.locator(".pase-mapa-campo");
   await bajarEnElProblema(page, 0.85);
   await expect(escena).toHaveAttribute("data-paso", "pregunta");
-  await expect(plano.locator(".pase-manzanas-todo")).toHaveCSS("opacity", "0");
+  await expect(encima).toHaveCSS("opacity", "0");
   await bajarEnElProblema(page, 1.3);
   await expect(escena).toHaveAttribute("data-paso", "pasa");
-  expect(await recorte()).toMatch(/^inset\(.+ round .+\)$/);
+  expect(await mapa.locator(".pase-mapa-fondo").evaluate((el) => getComputedStyle(el).clipPath)).toMatch(/^inset\(.+ round .+\)$/);
+  // Hasta que se abre no se escribe nada.
+  await page.clock.runFor(2_000);
+  await expect(campo).toHaveText("");
   // Abierta ocupa la pantalla entera, en blanco, y el encabezado va en negro.
   await bajarEnElProblema(page, 1.75);
-  await expect(escena).toHaveAttribute("data-paso", "manzanas");
-  await expect(plano.locator(".pase-manzanas-todo")).toHaveCSS("opacity", "1");
-  const caja = (await plano.locator(".pase-manzanas-hoja").boundingBox())!;
+  await expect(escena).toHaveAttribute("data-paso", "mapa");
+  await parar(page);
+  await expect(encima).toHaveCSS("opacity", "1");
+  const caja = (await mapa.locator(".pase-mapa-lienzo").boundingBox())!;
   expect([caja.x, caja.y, caja.width, caja.height].map(Math.round)).toEqual([0, 0, 1280, 800]);
-  await expect(plano.locator(".pase-manzanas-hoja")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(mapa.locator(".pase-mapa-fondo")).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await expect(page.locator("header").getByRole("button", { name: "Abrir menú" })).toHaveCSS("color", "rgb(0, 0, 0)");
-  // Nadie tocó nada: pedís, se postulan, elegís y llega.
-  const lucia = plano.getByRole("button", { name: /^Elegir a Lucía/ });
-  const centro = async (que: Locator) => {
-    const c = (await que.boundingBox())!;
-    return [c.x + c.width / 2, c.y + c.height / 2];
-  };
-  const [suya, delBar] = [await centro(lucia), await centro(plano.locator(".pase-manzanas-tu-bar"))];
-  await expect(plano.locator(".pase-manzanas-tu-bar")).toContainText("Mozo");
-  await expect(plano.getByRole("button", { name: "Pedís" })).toHaveAttribute("aria-current", "step");
-  await expect(plano.locator(".pase-manzanas-rotulo").first()).toHaveCSS("opacity", "0");
-  await page.clock.runFor(2_700);
-  await expect(plano.getByRole("button", { name: "Elegís" }).first()).toHaveAttribute("aria-current", "step");
-  await expect(plano.locator(".pase-manzanas-rotulo").first()).toHaveCSS("opacity", "1");
-  await page.clock.runFor(3_600);
-  await expect(numero(page)).toHaveText("4cuadras");
+  // Nadie tocó nada: se escribe el pedido, se postulan, elegís y viene.
+  const lucia = mapa.getByRole("button", { name: /^Elegir a Lucía/ });
+  await expect(mapa.getByRole("button", { name: "Pedís" })).toHaveAttribute("aria-current", "step");
+  await expect(lucia.locator("span")).toHaveCSS("opacity", "0");
+  await page.clock.runFor(2_000);
+  await expect(campo).toHaveText("Necesito un mozo hoy, de 21 a 2");
+  await page.clock.runFor(1_500);
+  await expect(mapa.getByRole("button", { name: "Elegís" })).toHaveAttribute("aria-current", "step");
+  await expect(lucia.locator("span")).toHaveText("6 min");
+  await expect(lucia.locator("span")).toHaveCSS("opacity", "1");
+  await page.clock.runFor(2_600);
   await expect(lucia).toHaveAttribute("aria-pressed", "true");
+  await expect(mapa.locator(".pase-mapa-aviso")).toHaveCSS("opacity", "1");
+  await expect(mapa.locator(".pase-mapa-aviso")).toContainText("Lucía dijo ¡Oído!Viene hoy. Llega 20:54");
+  await page.clock.runFor(1_600);
+  await expect(mapa.getByRole("button", { name: "Llega", exact: true })).toHaveAttribute("aria-current", "step");
+  await expect(minutos(page)).toHaveText("6");
   expect(await sello(page).count()).toBe(0);
-  // Sale de su manzana, camina por la calle, más chica, y ocupa la del bar.
-  await expect
-    .poll(async () => {
-      await page.clock.runFor(200);
-      return numero(page).textContent();
-    })
-    .toBe("3cuadras");
-  const enCamino = await centro(lucia);
-  expect(Math.hypot(enCamino[0] - suya[0], enCamino[1] - suya[1])).toBeGreaterThan(80);
-  expect(Math.hypot(enCamino[0] - delBar[0], enCamino[1] - delBar[1])).toBeGreaterThan(80);
-  await page.clock.runFor(4_500);
+  const pin = mapa.locator(".pase-mapa-del-local .pase-mapa-pin");
+  const antes = lejos(await centro(lucia), await centro(pin));
+  await page.clock.runFor(6_300);
+  await expect(minutos(page)).toHaveText(/^[23]$/);
+  await expect(lucia.locator("span")).toHaveText(`${await minutos(page).textContent()} min`);
+  expect(lejos(await centro(lucia), await centro(pin))).toBeLessThan(antes);
+  await page.clock.runFor(5_000);
   await expect(sello(page)).toHaveText("¡Oído!");
-  await expect(numero(page)).toHaveCount(0);
-  const llego = await centro(lucia);
-  expect(Math.hypot(llego[0] - delBar[0], llego[1] - delBar[1])).toBeLessThan(2);
+  await expect(minutos(page)).toHaveCount(0);
+  await expect(mapa.locator(".pase-mapa-cuento[data-ve]")).toContainText("Ya llegó");
   // Lo que se cuenta solo no interrumpe al lector de pantalla.
-  await expect(plano.locator("[aria-live]")).toHaveText("");
+  await expect(mapa.locator("[aria-live]")).toHaveText("");
   // Subiendo se cierra y vuelve a ser la tarjeta de Martín.
+  await page.clock.resume();
   await bajarEnElProblema(page, 0.85);
   await expect(escena).toHaveAttribute("data-paso", "pregunta");
-  await expect(plano.locator(".pase-manzanas-todo")).toHaveCSS("opacity", "0");
+  await expect(encima).toHaveCSS("opacity", "0");
   await expect(page.locator(".pase-mosaico-ausente")).toHaveCSS("opacity", "1");
 });
 
@@ -466,36 +482,100 @@ test("cómo funciona, del otro lado: «Quiero trabajar» pasa a negro, y al subi
   await sinSesion(page);
   await page.goto("/");
   await bajarEnElProblema(page, 1.8);
-  const plano = page.locator(".pase-manzanas");
-  const hoja = plano.locator(".pase-manzanas-hoja");
+  const mapa = page.locator(".pase-mapa");
   await expect(selector(page, "Necesito personal")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".pase-mosaico-escena")).toHaveAttribute("data-paso", "mapa");
   const antes = await page.evaluate(() => window.scrollY);
+  await parar(page);
   await selector(page, "Quiero trabajar").click();
   await expect(selector(page, "Quiero trabajar")).toHaveAttribute("aria-pressed", "true");
   await expect(selector(page, "Necesito personal")).toHaveAttribute("aria-pressed", "false");
   // De blanco a negro: el tomate queda para los acentos (Julieta, 2026-12-23).
-  await expect(hoja).toHaveCSS("background-color", "rgb(10, 10, 10)");
+  await expect(mapa.locator(".pase-mapa-fondo")).toHaveCSS("background-color", "rgb(18, 19, 22)");
+  // El mapa de día se achica como una tarjeta, no como un círculo, hasta que no queda nada.
+  const recorte = () => mapa.evaluate((el) => (el as HTMLElement).style.getPropertyValue("--tarjeta"));
+  await page.clock.runFor(500);
+  expect(await recorte()).toMatch(/^inset\([\d.]+px [\d.]+px [\d.]+px [\d.]+px round [\d.]+px\)$/);
+  await page.clock.runFor(600);
+  expect(await recorte()).toBe("inset(50%)");
   await expect(page.locator("header").getByRole("button", { name: "Abrir menú" })).toHaveCSS("color", "rgb(255, 255, 255)");
   expect(await page.evaluate(() => window.scrollY)).toBe(antes);
-  await expect(plano.locator(".pase-manzanas-turno")).toHaveText(["BartenderHoy 21 a 2 h$70.000", "Mozo/aVie 20 a 1 h$62.000", "Bachero/aSáb 19 a 24 h$65.000"]);
-  // Al tocar un turno se elige ése, y camina quien trabaja.
-  const mozo = plano.getByRole("button", { name: "Postularme: Mozo/a en Bodegón El Remanso, $62.000, a 3 cuadras" });
+  await expect(mapa.locator(".pase-mapa-turno")).toHaveText(["$70.000", "$62.000", "$65.000"]);
+  // Al tocar un turno se elige ése: se postula, el bar confirma y camina quien trabaja.
+  const mozo = mapa.getByRole("button", { name: "Postularme: Mozo/a en Bodegón El Remanso, $62.000, a 5 minutos" });
   await mozo.click();
   await expect(mozo).toHaveAttribute("aria-pressed", "true");
-  await expect(plano.locator("[aria-live]")).toHaveText("Te confirmaron en Bodegón El Remanso y vas para allá.");
-  await page.clock.runFor(1_100);
-  await expect(numero(page)).toHaveText("3cuadras");
-  await page.clock.runFor(5_000);
+  await expect(mapa.locator(".pase-mapa-cuento[data-ve]")).toContainText("Bodegón El Remanso. Hoy, de 21 a 1 h");
+  await page.clock.runFor(1_600);
+  await expect(mapa.getByRole("button", { name: "Te confirmaron" })).toBeVisible();
+  await expect(mapa.locator("[aria-live]")).toHaveText("Te confirmaron en Bodegón El Remanso y vas para allá.");
+  await page.clock.runFor(1_600);
+  await expect(minutos(page)).toHaveText("5");
+  await expect(mozo).toHaveText("Bodegón El Remanso");
+  await page.clock.runFor(9_000);
   await expect(sello(page)).toHaveText("¡Oído!");
-  await expect(plano.locator("[aria-live]")).toHaveText("Llegaste a Bodegón El Remanso.");
+  await expect(mapa.locator("[aria-live]")).toHaveText("Llegaste a Bodegón El Remanso.");
   // Las tarjetas que siguen arrancan por el lado elegido.
   await expect(page.locator("[data-pase-lados]")).toHaveAttribute("data-pase-lados", "trabajo");
   // Las caras del otro lado no quedan atrás, sueltas, para el teclado ni para el lector de pantalla.
-  await expect(plano.locator(".pase-manzanas-del-local")).toHaveAttribute("inert", "");
+  await expect(mapa.locator(".pase-mapa-del-local")).toHaveAttribute("inert", "");
+  // A la vuelta, el mapa de día crece de nuevo hasta taparlo todo.
+  await selector(page, "Necesito personal").click();
+  await page.clock.runFor(1_100);
+  expect(await recorte()).toBe("");
+  await selector(page, "Quiero trabajar").click();
+  await page.clock.resume();
   await bajarEnElProblema(page, 0.85);
-  await expect(plano).toHaveAttribute("data-lado", "local");
+  await expect(mapa).toHaveAttribute("data-lado", "local");
   await bajarEnElProblema(page, 1.8);
-  await expect(plano.getByRole("button", { name: "Pedís" })).toHaveAttribute("aria-current", "step");
+  await expect(mapa.getByRole("button", { name: "Pedís" })).toHaveAttribute("aria-current", "step");
+});
+
+test("el mapa se dibuja de verdad: blanco de un lado, negro del otro, con su crédito a la vista, y sin él la historia se cuenta igual", async ({ page }) => {
+  await page.clock.install();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await sinSesion(page);
+  /** De cada cien puntos del mapa, cuántos son del fondo y cuántos distintos hay. */
+  const dibujo = () =>
+    page.locator(".pase-mapa-lienzo").evaluate((el) => {
+      const lienzo = el as HTMLCanvasElement;
+      const { data } = lienzo.getContext("2d")!.getImageData(0, 0, lienzo.width, lienzo.height);
+      const cuenta = new Map<string, number>();
+      for (let i = 0; i < data.length; i += 4 * 97) {
+        const c = `${data[i]},${data[i + 1]},${data[i + 2]}`;
+        cuenta.set(c, (cuenta.get(c) ?? 0) + 1);
+      }
+      const [[fondo, veces]] = [...cuenta].sort((a, b) => b[1] - a[1]);
+      return { fondo, parte: veces / [...cuenta.values()].reduce((a, b) => a + b), distintos: cuenta.size };
+    });
+  await page.goto("/");
+  await bajarEnElProblema(page, 1.8);
+  await expect(async () => {
+    await page.clock.runFor(200);
+    const { fondo, parte, distintos } = await dibujo();
+    expect(fondo).toBe("255,255,255");
+    expect(parte).toBeLessThan(0.85);
+    expect(distintos).toBeGreaterThan(20);
+  }).toPass();
+  const credito = page.locator(".pase-mapa-credito");
+  await expect(credito).toHaveText("Mapa © OpenStreetMap, OpenMapTiles");
+  await expect(credito.getByRole("link", { name: "OpenStreetMap" })).toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
+  await selector(page, "Quiero trabajar").click();
+  await page.clock.runFor(1_200);
+  expect((await dibujo()).fondo).toBe("18,19,22");
+
+  // Un navegador que no da el `canvas`: las caras, los pines y el panel cuentan lo mismo sobre el fondo liso.
+  await sinDibujo(page);
+  const errores: string[] = [];
+  page.on("pageerror", (e) => errores.push(e.message));
+  await page.goto("/");
+  await bajarEnElProblema(page, 1.8);
+  await page.locator(".pase-mapa").getByRole("button", { name: /^Elegir a Diego/ }).click();
+  await page.clock.runFor(1_900);
+  await expect(minutos(page)).toHaveText("4");
+  await page.clock.runFor(8_000);
+  await expect(sello(page)).toHaveText("¡Oído!");
+  expect(errores).toEqual([]);
 });
 
 test("al tocar una cara del mosaico, la página baja sola hasta «cómo funciona» y es esa persona la que viene", async ({ page }) => {
@@ -503,23 +583,27 @@ test("al tocar una cara del mosaico, la página baja sola hasta «cómo funciona
   await sinSesion(page);
   await page.goto("/");
   await bajarEnElProblema(page, 0.85);
+  const mapa = page.locator(".pase-mapa");
   const caras = page.locator(".pase-mosaico-gente").getByRole("button");
   await expect(caras).toHaveCount(3);
-  await page.locator("#problema").getByRole("button", { name: "Diego, 12 turnos hechos, a 2 cuadras. Ver cómo llega" }).click();
-  await expect(page.locator(".pase-mosaico-escena")).toHaveAttribute("data-paso", "manzanas", { timeout: 8_000 });
-  await expect(page.getByRole("button", { name: "Elegir a Diego, 12 turnos hechos, a 2 cuadras" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".pase-manzanas [aria-live]")).toHaveText("Diego dijo ¡Oído! y viene para tu bar.");
-  await expect(numero(page)).toHaveText("2cuadras");
-  // Volviendo un paso están las tres, y otra cara la reemplaza.
-  await page.locator(".pase-manzanas").getByRole("button", { name: "Elegís" }).click();
-  await expect(page.locator('.pase-manzanas-cara[aria-pressed="true"]')).toHaveCount(0);
-  await page.getByRole("button", { name: /^Elegir a Julián/ }).click();
-  await expect(numero(page)).toHaveText("3cuadras");
-  await expect(page.locator('.pase-manzanas-cara[aria-pressed="true"]')).toHaveCount(1);
+  await page.locator("#problema").getByRole("button", { name: "Diego, 4,7 de puntaje, a 4 minutos. Ver cómo llega" }).click();
+  await expect(page.locator(".pase-mosaico-escena")).toHaveAttribute("data-paso", "mapa", { timeout: 8_000 });
+  await expect(page.getByRole("button", { name: "Elegir a Diego, 4,7 de puntaje, a 4 minutos" })).toHaveAttribute("aria-pressed", "true");
+  await expect(mapa.locator("[aria-live]")).toHaveText("Diego dijo ¡Oído! y viene para tu bar.");
+  await expect(minutos(page)).toHaveText("4");
+  // Volviendo un paso están las tres, y otra cara la reemplaza. También desde el panel.
+  await mapa.getByRole("button", { name: "Elegís" }).click();
+  await expect(page.locator('.pase-mapa-cara[aria-pressed="true"]')).toHaveCount(0);
+  await quieto(page);
+  await mapa.locator(".pase-mapa-cuento[data-ve]").getByRole("button", { name: /^Julián/ }).click();
+  await expect(page.getByRole("button", { name: /^Elegir a Julián/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(minutos(page)).toHaveText("5");
+  await expect(page.locator('.pase-mapa-cara[aria-pressed="true"]')).toHaveCount(1);
   // Y los pasos también mandan.
-  await page.locator(".pase-manzanas").getByRole("button", { name: "Pedís" }).click();
-  await expect(page.locator(".pase-manzanas")).toHaveAttribute("data-paso-manzanas", "0");
-  await expect(numero(page)).toHaveCount(0);
+  await mapa.getByRole("button", { name: "Pedís" }).click();
+  await expect(mapa).toHaveAttribute("data-paso-mapa", "0");
+  await expect(mapa.locator(".pase-mapa-cuento[data-ve]")).toContainText("Necesito un mozo hoy, de 21 a 2");
+  await expect(page.locator('.pase-mapa-cara[aria-pressed="true"]')).toHaveCount(0);
 });
 
 test("con el teclado se llega a todo: la página va hasta donde se ve lo que tiene el foco", async ({ page }) => {
@@ -551,7 +635,7 @@ test("con el teclado se llega a todo: la página va hasta donde se ve lo que tie
   await primera.focus();
   // Enter: lleva a «cómo funciona» sin perder el foco, que sigue en la misma persona.
   await page.keyboard.press("Enter");
-  await expect(escena).toHaveAttribute("data-paso", "manzanas");
+  await expect(escena).toHaveAttribute("data-paso", "mapa");
   const lucia = page.getByRole("button", { name: /^Elegir a Lucía/ });
   await expect(lucia).toBeFocused();
   await expect(lucia).toHaveAttribute("aria-pressed", "true");
@@ -559,21 +643,26 @@ test("con el teclado se llega a todo: la página va hasta donde se ve lo que tie
   const donde = () => page.evaluate(() => window.scrollY);
   const antes = await donde();
   await selector(page, "Necesito personal").focus();
-  for (let i = 0; i < 7; i++) await page.keyboard.press("Tab");
+  for (let i = 0; i < 9; i++) await page.keyboard.press("Tab");
+  expect(await donde()).toBe(antes);
+  // Lo que se elige con el teclado en el panel, que después se va, le deja el foco a la misma persona en el mapa.
+  await page.locator(".pase-mapa").getByRole("button", { name: "Elegís" }).press("Enter");
+  await page.locator(".pase-mapa-cuento[data-ve]").getByRole("button", { name: /^Julián/ }).press("Enter");
+  await expect(page.getByRole("button", { name: /^Elegir a Julián/ })).toBeFocused();
   expect(await donde()).toBe(antes);
   // Llegando con Tab desde la última cara del mosaico, se abre.
   await caras.last().focus();
   await expect(escena).toHaveAttribute("data-paso", "pregunta");
   await page.keyboard.press("Tab");
   await expect(selector(page, "Necesito personal")).toBeFocused();
-  await expect(escena).toHaveAttribute("data-paso", "manzanas");
+  await expect(escena).toHaveAttribute("data-paso", "mapa");
   // Y para atrás, desde los botones que quedan debajo de las tarjetas: nunca queda el foco en algo que no se ve.
   await page.locator("[data-pase-lados] a").first().focus();
   for (let i = 0; i < 6; i++) {
     await page.keyboard.press("Shift+Tab");
-    await expect.poll(() => page.evaluate(() => !!document.activeElement!.closest(".pase-manzanas")), { message: `${i}` }).toBe(true);
-    await expect(escena).toHaveAttribute("data-paso", "manzanas");
-    await expect(page.locator(".pase-manzanas-todo")).toHaveCSS("opacity", "1");
+    await expect.poll(() => page.evaluate(() => !!document.activeElement!.closest(".pase-mapa")), { message: `${i}` }).toBe(true);
+    await expect(escena).toHaveAttribute("data-paso", "mapa");
+    await expect(page.locator(".pase-mapa-encima")).toHaveCSS("opacity", "1");
   }
 });
 
@@ -595,27 +684,30 @@ test("la página no se mueve sola al volver de otra ventana", async ({ page }) =
   expect(await donde()).toBe(0);
 });
 
-/** `Manzanas` en cada pantalla y en cada momento de los dos lados: nada se sale, nada se pisa y todo se puede tocar. */
-const medirManzanas = async (page: Page, pantallas: number[][], letra = 16) => {
+/** Sin el dibujo de las calles: las piezas caen en los mismos lugares, y medir tarda mucho menos. */
+const sinDibujo = (page: Page) => page.addInitScript(() => (HTMLCanvasElement.prototype.getContext = () => null));
+
+/** `MapaEnVivo` en cada pantalla y en cada momento de los dos lados: nada se sale, nada se pisa y todo se puede tocar. */
+const medirMapa = async (page: Page, pantallas: number[][], letra = 16) => {
   if (letra !== 16) await (await page.context().newCDPSession(page)).send("Page.setFontSizes", { fontSizes: { standard: letra, fixed: letra } });
   for (const [width, height] of pantallas) {
     await page.setViewportSize({ width, height });
+    await page.clock.resume();
     await page.goto("/");
-    const plano = page.locator(".pase-manzanas");
+    const mapa = page.locator(".pase-mapa");
     const fija = await page.locator(".pase-mosaico-escena").evaluate((el) => getComputedStyle(el).position === "sticky");
     if (fija) {
       await bajarEnElProblema(page, 1.77);
-      await expect(page.locator(".pase-mosaico-escena")).toHaveAttribute("data-paso", "manzanas");
-    } else await plano.evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
+      await expect(page.locator(".pase-mosaico-escena")).toHaveAttribute("data-paso", "mapa");
+    } else await mapa.evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
     /** Deja pasar ese rato del relato y espera a que termine lo que se está moviendo. */
     const pasa = async (ms: number) => {
       await page.clock.runFor(ms);
       await page.waitForTimeout(60);
-      await page.waitForFunction(() => document.querySelector(".pase-manzanas")!.getAnimations({ subtree: true }).every((a) => a.playState !== "running"));
-      await page.clock.runFor(20);
+      await quieto(page);
     };
     const mirar = async (momento: string) => {
-      const mal = await plano.evaluate((caja) => {
+      const mal = await mapa.evaluate((caja) => {
         const marco = caja.getBoundingClientRect();
         const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
         const seVe = (el: Element) => {
@@ -623,100 +715,93 @@ const medirManzanas = async (page: Page, pantallas: number[][], letra = 16) => {
             const e = getComputedStyle(x);
             if (e.visibility === "hidden" || +e.opacity < 0.2) return false;
           }
-          return true;
+          // Lo del local, cuando se mira el otro lado, está recortado entero.
+          return !el.closest(".pase-mapa-del-local[inert]");
+        };
+        const letras = (el: Element) => {
+          const texto = document.createRange();
+          texto.selectNodeContents(el);
+          return texto.getBoundingClientRect();
         };
         const piezas: { que: string; r: DOMRect }[] = [];
-        const sumar = (que: string, busca: string, comoTexto = false) =>
+        const sumar = (que: string, busca: string) =>
           caja.querySelectorAll(busca).forEach((el, i) => {
-            const texto = document.createRange();
-            texto.selectNodeContents(el);
-            const r = (comoTexto ? texto : el).getBoundingClientRect();
-            if (r.width > 1 && seVe(el)) piezas.push({ que: `${que} ${i}`, r });
+            const r = el.getBoundingClientRect();
+            // Las otras personas y los otros turnos, ya apagados, pueden irse de la pantalla.
+            if (r.width > 1 && seVe(el) && !el.closest('[data-elegida="no"]')) piezas.push({ que: `${que} ${i}`, r });
           });
-        sumar("panel", ".pase-manzanas-panel");
-        sumar("rótulo", ".pase-manzanas-rotulo");
-        sumar("sello", ".pase-manzanas-sello");
-        sumar("pin", ".pase-manzanas-pin svg");
-        sumar("bar", ".pase-manzanas-pin span");
-        sumar("manzana", ".pase-manzanas-una");
+        sumar("panel", ".pase-mapa-panel");
+        sumar("aviso", ".pase-mapa-aviso");
+        sumar("crédito", ".pase-mapa-credito");
+        sumar("cara", ".pase-mapa-cara");
+        sumar("minutos", ".pase-mapa-cara > span");
+        sumar("sello", ".pase-mapa-sello i");
+        sumar("pin", ".pase-mapa-pin svg");
+        sumar("nombre", ":is(.pase-mapa-pin, .pase-mapa-vos) > span");
+        sumar("pago", ".pase-mapa-turno b");
         const mal = piezas
           .filter(({ r }) => r.left < 2 || r.right > window.innerWidth - 2 || r.top < marco.top + 4 * rem - 1 || r.bottom > marco.bottom)
           .map(({ que, r }) => `${que} se sale: ${[r.left, r.top - marco.top, r.right, r.bottom - marco.top].map(Math.round)}`);
         const pisa = (a: DOMRect, b: DOMRect) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
-        piezas.forEach((a, i) =>
-          piezas.slice(i + 1).forEach((b) => {
-            // Los pines están en la esquina de su manzana, y el sello cae encima de la suya: eso se mira abajo.
-            if (/panel|rótulo|sello|bar/.test(a.que) && !/manzana/.test(b.que) && a.que !== b.que && !(/bar/.test(a.que) && /pin/.test(b.que)) && pisa(a.r, b.r)) mal.push(`${a.que} pisa ${b.que}`);
-            if (/panel/.test(a.que) && /manzana/.test(b.que) && pisa(a.r, b.r)) mal.push(`${a.que} pisa ${b.que}`);
-          })
-        );
-        // Las manzanas están giradas: se mira contra su forma, con las ochavas, y no contra la caja que las encierra.
-        const textos = (el: Element) => [...el.children].map((x) => {
-          const texto = document.createRange();
-          texto.selectNodeContents(x);
-          return texto.getBoundingClientRect();
+        // Cada pin con su nombre y cada cara con sus minutos van juntos; el sello cae encima de quien llegó.
+        const juntos = [["cara", "minutos"], ["pin", "nombre"], ["sello", "cara"], ["sello", "minutos"]];
+        const van = (a: string, b: string) => juntos.some((j) => j.every((k) => a.startsWith(k) || b.startsWith(k)));
+        piezas.forEach((a, i) => piezas.slice(i + 1).forEach((b) => !van(a.que, b.que) && pisa(a.r, b.r) && mal.push(`${a.que} pisa ${b.que}`)));
+        // En el panel: cada cosa adentro de su lugar, y ningún texto encima de otro.
+        const panel = caja.querySelector(".pase-mapa-panel")!.getBoundingClientRect();
+        const cuento = caja.querySelector(".pase-mapa-cuento[data-ve]")!;
+        const marcoCuento = cuento.getBoundingClientRect();
+        const textos = [...cuento.querySelectorAll("b, strong, span, p, button")]
+          .filter((el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()) && !el.querySelector("b, strong") && el.getBoundingClientRect().width)
+          .map((el) => ({ que: el.textContent!, r: letras(el), el }));
+        for (const { que, r } of textos) if (r.left < marcoCuento.left - 1 || r.right > marcoCuento.right + 1 || r.top < marcoCuento.top - 1 || r.bottom > marcoCuento.bottom + 1) mal.push(`«${que}» se sale de su lugar`);
+        textos.forEach((a, i) => textos.slice(i + 1).forEach((b) => !a.el.contains(b.el) && !b.el.contains(a.el) && pisa(a.r, b.r) && mal.push(`«${a.que}» pisa «${b.que}»`)));
+        cuento.querySelectorAll("button, .pase-mapa-turno-elegido").forEach((el) => {
+          if (letras(el).width > el.getBoundingClientRect().width - 4) mal.push(`«${el.textContent}» no entra`);
         });
-        const adentro = (una: Element, x: number, y: number, margen: number) => {
-          const c = una.getBoundingClientRect();
-          const [dx, dy, medio] = [x - (c.left + c.right) / 2, y - (c.top + c.bottom) / 2, (una as HTMLElement).offsetWidth / 2];
-          const [u, v] = [Math.abs(dx * Math.cos(0.24) - dy * Math.sin(0.24)), Math.abs(dx * Math.sin(0.24) + dy * Math.cos(0.24))];
-          return u < medio - margen && v < medio - margen && u + v < medio * 1.8 - margen * 1.4;
-        };
-        const manzanas = [...caja.querySelectorAll(".pase-manzanas-una")].filter(seVe);
-        for (const una of manzanas) {
-          const pedido = una.querySelector(".pase-manzanas-pedido");
-          if (pedido) {
-            const renglones = textos(pedido).filter((t) => t.width);
-            for (const t of renglones) for (const x of [t.left, t.right]) if (!adentro(una, x, (t.top + t.bottom) / 2, 1)) mal.push(`«${pedido.textContent}» no entra en su manzana`);
-            const tapada = manzanas.some((otra) => otra !== una && adentro(otra, renglones[0].x + renglones[0].width / 2, renglones[0].y, 0));
-            if (!tapada) for (const p of piezas) if (/pin|bar/.test(p.que) && renglones.some((t) => pisa(t, p.r))) mal.push(`${p.que} tapa «${pedido.textContent}»`);
-          }
-          for (const { que, r } of piezas) {
-            if (!/rótulo/.test(que)) continue;
-            for (const x of [r.left, (r.left + r.right) / 2, r.right]) for (const y of [r.top, (r.top + r.bottom) / 2, r.bottom]) if (adentro(una, x, y, 2)) mal.push(`${que} pisa «${una.textContent}»`);
-          }
-        }
-        // En el panel: el paso, su texto y el número, sin tocarse.
-        const panel = [...caja.querySelectorAll(".pase-manzanas-selector, .pase-manzanas-pasos[data-ver] button, .pase-manzanas-numero")].map((el) => ({ que: el.textContent, r: el.getBoundingClientRect() }));
-        const dicho = document.createRange();
-        dicho.selectNodeContents(caja.querySelector(".pase-manzanas-pasos[data-ver] [data-este] p > span")!);
-        panel.push({ que: "el texto", r: dicho.getBoundingClientRect() });
-        const borde = caja.querySelector(".pase-manzanas-panel")!.getBoundingClientRect();
-        panel.forEach((a, i) => {
-          if (a.r.left < borde.left || a.r.right > borde.right || a.r.top < borde.top || a.r.bottom > borde.bottom) mal.push(`${a.que} se sale del panel`);
-          panel.slice(i + 1).forEach((b) => pisa(a.r, b.r) && mal.push(`${a.que} pisa ${b.que}`));
-        });
-        // Los nombres de los dos lados entran en su botón.
-        caja.querySelectorAll(".pase-manzanas-selector button").forEach((el) => {
-          const texto = document.createRange();
-          texto.selectNodeContents(el);
-          if (texto.getBoundingClientRect().width > el.getBoundingClientRect().width - 4) mal.push(`«${el.textContent}» no entra`);
+        caja.querySelectorAll(".pase-mapa-selector button, .pase-mapa-pasos[data-ver] button").forEach((el) => {
+          const [t, r] = [letras(el), el.getBoundingClientRect()];
+          if (t.width > r.width + 1 || r.left < panel.left || r.right > panel.right) mal.push(`«${el.textContent}» no entra`);
+          if (r.height < 43.9) mal.push(`«${el.textContent}» es chico para el dedo`);
         });
         if (document.documentElement.scrollWidth > window.innerWidth) mal.push("la página se corre para el costado");
         return mal;
       });
       expect(mal, `${momento}, a ${width}x${height} con la letra en ${letra}`).toEqual([]);
     };
+    /** Para el dedo. */
+    const seToca = async (que: Locator, cual: string) => {
+      await expect.poll(() => que.boundingBox().then((c) => Math.min(c!.width, c!.height)), { message: `${cual}, a ${width}x${height}` }).toBeGreaterThanOrEqual(43.9);
+    };
+    await parar(page);
     await pasa(60);
-    const pasos = plano.locator(".pase-manzanas-pasos[data-ver] button");
-    for (const [lado, cual] of [["Necesito personal", ".pase-manzanas-cara"], ["Quiero trabajar", ".pase-manzanas-turno"]]) {
+    const pasos = mapa.locator(".pase-mapa-pasos[data-ver] button");
+    for (const [lado, cual] of [["Necesito personal", ".pase-mapa-cara"], ["Quiero trabajar", ".pase-mapa-turno"]]) {
+      const local = cual === ".pase-mapa-cara";
       await selector(page, lado).click();
-      await pasa(60);
-      await mirar(`${lado}, primer paso`);
+      await pasa(1_500);
       for (let i = 0; i < 3; i++) {
-        await pasos.nth(1).click();
-        await pasa(60);
-        if (!i) await mirar(`${lado}, segundo paso`);
-        const cosa = plano.locator(cual).nth(i);
-        await expect.poll(() => cosa.boundingBox().then((c) => Math.min(c!.width, c!.height)), { message: `${lado}, ${i}: para el dedo, a ${width}x${height}` }).toBeGreaterThanOrEqual(43.9);
+        // Donde están los tres: del local, el segundo paso; de quien trabaja, el primero.
+        await pasos.nth(local ? 1 : 0).click();
+        await pasa(1_600);
+        if (!i) {
+          await mirar(`${lado}, los tres`);
+          await pasos.nth(local ? 0 : 1).click();
+          await pasa(2_400);
+          await mirar(`${lado}, el otro paso`);
+          await pasos.nth(local ? 1 : 0).click();
+          await pasa(1_600);
+        }
+        const cosa = mapa.locator(cual).nth(i);
+        await seToca(cosa, `${lado}, ${i}`);
         await cosa.click();
-        await pasa(100);
-        await mirar(`${lado}, ${i} elegido`);
-        await pasa(1_500);
+        await pasa(1_550);
+        await mirar(`${lado}, ${i} confirma`);
+        await pasa(2_900);
         await mirar(`${lado}, ${i} sale`);
-        await pasa(2_600);
+        await pasa(1_800);
         await mirar(`${lado}, ${i} en camino`);
-        await pasa(5_000);
+        await pasa(9_500);
         await expect(sello(page)).toHaveText("¡Oído!");
         await mirar(`${lado}, ${i} llegó`);
       }
@@ -727,7 +812,7 @@ for (const [cuales, pantallas, letra] of [
   ["celulares chicos", [[320, 568], [360, 640]], 16],
   ["celulares", [[390, 664], [390, 844]], 16],
   ["el celular acostado", [[667, 375], [844, 390], [640, 336]], 16],
-  ["ventanas bajas", [[320, 512], [390, 480]], 16],
+  ["ventanas bajas", [[375, 553], [320, 512], [390, 480]], 16],
   ["tablets", [[768, 1024], [1024, 768]], 16],
   ["compus", [[1280, 577], [1440, 900], [1920, 1080]], 16],
   ["la letra del navegador al doble", [[390, 844], [768, 1024], [1440, 900]], 32],
@@ -735,8 +820,9 @@ for (const [cuales, pantallas, letra] of [
   test(`cómo funciona entra entero, de los dos lados y en cada momento: ${cuales}`, async ({ page }) => {
     test.slow();
     await page.clock.install();
+    await sinDibujo(page);
     await sinSesion(page);
-    await medirManzanas(page, pantallas, letra);
+    await medirMapa(page, pantallas, letra);
   });
 }
 
@@ -784,15 +870,15 @@ test("el problema nunca queda escondido: con la letra muy grande va quieto y ent
   // Tocar una cara lleva a «cómo funciona», que va debajo, con esa persona.
   await caras.last().click();
   await expect(page.getByRole("button", { name: /^Elegir a Diego/ })).toHaveAttribute("aria-pressed", "true");
-  await expect(numero(page)).toHaveText("2cuadras");
-  await expect.poll(() => page.locator(".pase-manzanas").evaluate((el) => Math.abs(Math.round(el.getBoundingClientRect().top)))).toBeLessThanOrEqual(2);
+  await expect(minutos(page)).toHaveText("4");
+  await expect.poll(() => page.locator(".pase-mapa").evaluate((el) => Math.abs(Math.round(el.getBoundingClientRect().top)))).toBeLessThanOrEqual(2);
 
   // Quien llega subiendo encuentra el mosaico armado, no un hueco.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(mensaje).toHaveAttribute("data-chat", "espera");
   await bajarEnElProblema(page, 1.9);
-  await expect(page.locator(".pase-manzanas-todo")).toHaveCSS("opacity", "1");
+  await expect(page.locator(".pase-mapa-encima")).toHaveCSS("opacity", "1");
   await bajarEnElProblema(page, 0.95);
   await expect(ultima).toHaveCSS("opacity", "1");
   await expect(caras.first()).toHaveCSS("opacity", "1");
@@ -1075,7 +1161,7 @@ test.describe("el cierre en el celular", () => {
   });
 });
 
-/** Elige un lado en `Manzanas`: las tarjetas arrancan por ése. */
+/** Elige un lado en `MapaEnVivo`: las tarjetas arrancan por ése. */
 const elegirElLado = async (page: Page, nombre: string) => {
   await bajarEnElProblema(page, 1.8);
   await selector(page, nombre).click();
@@ -1893,21 +1979,21 @@ test.describe("con reducir movimiento", () => {
     await expect(page.locator("#problema [data-palabra]").last()).toHaveCSS("opacity", "1");
     await expect(page.locator(".pase-mosaico-gente").getByRole("button").first()).toHaveCSS("opacity", "1");
     // Cómo funciona: debajo, con Lucía a mitad de camino y sin que nada avance solo.
-    await page.locator(".pase-manzanas").evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
+    await page.locator(".pase-mapa").evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
     const lucia = page.getByRole("button", { name: /^Elegir a Lucía/ });
-    await expect(numero(page)).toHaveText("2cuadras");
+    await expect(minutos(page)).toHaveText("3");
     const ahi = await lucia.boundingBox();
     await page.waitForTimeout(1_500);
-    await expect(numero(page)).toHaveText("2cuadras");
+    await expect(minutos(page)).toHaveText("3");
     expect(await lucia.boundingBox()).toEqual(ahi);
     await selector(page, "Quiero trabajar").click();
-    await expect(page.locator(".pase-manzanas")).toHaveAttribute("data-lado", "trabajo");
-    await expect(numero(page)).toHaveText("2cuadras");
+    await expect(page.locator(".pase-mapa")).toHaveAttribute("data-lado", "trabajo");
+    await expect(minutos(page)).toHaveText("3");
     // Desde el mosaico se elige a una persona, no a un turno: vuelve al lado del local con ella.
     await page.locator(".pase-mosaico-gente").getByRole("button", { name: /^Julián/ }).click();
-    await expect(page.locator(".pase-manzanas")).toHaveAttribute("data-lado", "local");
+    await expect(page.locator(".pase-mapa")).toHaveAttribute("data-lado", "local");
     await expect(page.getByRole("button", { name: /^Elegir a Julián/ })).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator(".pase-manzanas [aria-live]")).toHaveText("Julián dijo ¡Oído! y viene para tu bar.");
+    await expect(page.locator(".pase-mapa [aria-live]")).toHaveText("Julián dijo ¡Oído! y viene para tu bar.");
     // Los dos lados: la frase y, debajo, las tarjetas quietas en grilla. Nada pasa ni queda fijo.
     const lados = page.locator("[data-pase-lados]");
     await lados.locator("#como h2").scrollIntoViewIfNeeded();
@@ -2092,12 +2178,12 @@ test.describe("sin JavaScript", () => {
     }
     // Cómo funciona: los tres pasos de cada lado, escritos, y sin el interruptor, que no haría nada.
     await expect(page.locator("[data-pase-selector]")).toBeHidden();
-    await expect(page.locator(".pase-manzanas-pasos")).toHaveCount(2);
-    for (const texto of await page.locator(".pase-manzanas-pasos li p").all()) {
+    await expect(page.locator(".pase-mapa-pasos")).toHaveCount(2);
+    for (const texto of await page.locator(".pase-mapa-pasos li p").all()) {
       await expect(texto).toBeVisible();
       expect((await texto.boundingBox())!.height).toBeGreaterThan(16);
     }
-    await expect(page.locator(".pase-manzanas-pasos li p")).toHaveCount(6);
+    await expect(page.locator(".pase-mapa-pasos li p")).toHaveCount(6);
     // El problema se lee entero, sin esperar.
     await expect(page.locator(".pase-mosaico-escena")).toHaveCSS("position", "relative");
     await expect(page.locator(".pase-mosaico-dicho p")).toContainText("Perdón, hoy no llego");

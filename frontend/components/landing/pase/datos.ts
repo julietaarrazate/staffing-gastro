@@ -1,3 +1,4 @@
+import type { Punto } from "./camara";
 import { LEGAL_OWNER } from "@/lib/legal";
 
 /**
@@ -59,47 +60,50 @@ export const PEDIDO = PEDIDOS[PUESTOS[0]].dicho;
  * pago en grande sobre blanco o negro. Con foto va un puesto de un solo renglón: con dos, el de arriba no se lee.
  */
 export const TURNOS = [
-  { puesto: "Bartender", local: "Bar La Vasca", cuando: "Hoy, de 21 a 2 h", pago: "$70.000", metros: 400, ve: "coctelera" },
-  { puesto: "Cajero/a", local: "Bar La Vasca", cuando: "Jueves, de 19 a 24 h", pago: "$52.000", metros: 400, ve: "blanco" },
-  { puesto: "Barista", local: "Bar La Vasca", cuando: "Domingo, de 9 a 15 h", pago: "$48.000", metros: 400, ve: "capuchino" },
-  { puesto: "Ayudante de barra", local: "Bar La Vasca", cuando: "Sábado, de 22 a 4 h", pago: "$60.000", metros: 400, ve: "negro" },
-  { puesto: "Cocinero/a", local: "Bodegón El Remanso", cuando: "Sábado, de 18 a 1 h", pago: "$85.000", metros: 300, ve: "corte" },
-  { puesto: "Mozo/a", local: "Bodegón El Remanso", cuando: "Viernes, de 20 a 1 h", pago: "$62.000", metros: 300, ve: "vasos" },
-  { puesto: "Pizzero/a", local: "Cantina Don Ernesto", cuando: "Jueves, de 19 a 24 h", pago: "$72.000", metros: 200, ve: "pizza" },
+  { puesto: "Bartender", local: "Bar La Vasca", cuando: "Hoy, de 21 a 2 h", pago: "$70.000", metros: 440, ve: "coctelera" },
+  { puesto: "Cajero/a", local: "Bar La Vasca", cuando: "Jueves, de 19 a 24 h", pago: "$52.000", metros: 440, ve: "blanco" },
+  { puesto: "Barista", local: "Bar La Vasca", cuando: "Domingo, de 9 a 15 h", pago: "$48.000", metros: 440, ve: "capuchino" },
+  { puesto: "Ayudante de barra", local: "Bar La Vasca", cuando: "Sábado, de 22 a 4 h", pago: "$60.000", metros: 440, ve: "negro" },
+  { puesto: "Cocinero/a", local: "Bodegón El Remanso", cuando: "Sábado, de 18 a 1 h", pago: "$85.000", metros: 370, ve: "corte" },
+  { puesto: "Mozo/a", local: "Bodegón El Remanso", cuando: "Viernes, de 20 a 1 h", pago: "$62.000", metros: 370, ve: "vasos" },
+  { puesto: "Pizzero/a", local: "Cantina Don Ernesto", cuando: "Jueves, de 19 a 24 h", pago: "$72.000", metros: 330, ve: "pizza" },
 ];
 
 /** Quienes se postulan. `foto` es un archivo de `public/landing/`. */
 export const PERFILES = [
-  { nombre: "Lucía M.", puesto: "Moza", metros: 400, nota: "4,9", turnos: 23, foto: "pase/cara-lucia" },
-  { nombre: "Diego R.", puesto: "Mozo", metros: 500, nota: "4,7", turnos: 12, foto: "pase/cara-diego" },
-  { nombre: "Julián S.", puesto: "Mozo", metros: 300, nota: "4,8", turnos: 9, foto: "pase/cara-julian" },
+  { nombre: "Lucía M.", puesto: "Moza", metros: 440, nota: "4,9", turnos: 23, foto: "pase/cara-lucia" },
+  { nombre: "Diego R.", puesto: "Mozo", metros: 330, nota: "4,7", turnos: 12, foto: "pase/cara-diego" },
+  { nombre: "Julián S.", puesto: "Mozo", metros: 370, nota: "4,8", turnos: 9, foto: "pase/cara-julian" },
 ];
 
 /**
- * Las tres personas del mosaico (`Problema`) que después caminan hasta tu bar (`Manzanas`): los datos son los de
+ * Los tres caminos de `MapaEnVivo`, por las calles de Palermo y en las medidas de `barrio.json`. Terminan en la puerta de
+ * tu bar; quien trabaja los hace al revés, desde donde está hasta el local. En el mismo orden que `LIBRES` y `CERCA`.
+ */
+export const CAMINOS: { puntos: Punto[]; metros: number; minutos: number; llega: string }[] = [
+  {
+    puntos: [[1087, 414], [962, 515], [896, 566], [885, 576], [875, 592], [869, 609], [872, 617], [872, 632], [870, 638], [864, 645], [949, 716], [935, 728], [886, 766], [822, 816]],
+    metros: 440,
+    minutos: 6,
+    llega: "20:54",
+  },
+  { puntos: [[412, 1136], [532, 1042], [691, 918], [754, 868], [822, 816]], metros: 370, minutos: 5, llega: "20:53" },
+  { puntos: [[456, 529], [575, 624], [699, 720], [822, 816]], metros: 330, minutos: 4, llega: "20:52" },
+];
+/**
+ * Las tres personas del mosaico (`Problema`) que después caminan hasta tu bar (`MapaEnVivo`): los datos son los de
  * `PERFILES`. `foto`, un archivo de `public/landing/pase/`.
  */
 export const LIBRES = [
-  { nombre: "Lucía", dato: "23 turnos hechos", cuadras: 4, foto: "cierre/lucia-moza" },
-  { nombre: "Julián", dato: "4,8 de puntaje", cuadras: 3, foto: "cara-julian" },
-  { nombre: "Diego", dato: "12 turnos hechos", cuadras: 2, foto: "cierre/mozo" },
+  { nombre: "Lucía", nota: "4,9", foto: "cierre/lucia-moza" },
+  { nombre: "Julián", nota: "4,8", foto: "cara-julian" },
+  { nombre: "Diego", nota: "4,7", foto: "cierre/mozo" },
 ];
-/** Del otro lado, los tres turnos cerca de quien trabaja. Las mismas tres distancias: son las mismas manzanas. */
+/** Del otro lado, los tres turnos de hoy cerca de quien trabaja. Todos de hoy: el mapa muestra que ya sale para ahí. */
 export const CERCA = [
-  { puesto: "Bartender", local: "Bar La Vasca", dia: "Hoy", de: 21, a: 2, pago: "$70.000", cuadras: 4 },
-  { puesto: "Mozo/a", local: "Bodegón El Remanso", dia: "Vie", de: 20, a: 1, pago: "$62.000", cuadras: 3 },
-  { puesto: "Bachero/a", local: "Cantina Don Ernesto", dia: "Sáb", de: 19, a: 24, pago: "$65.000", cuadras: 2 },
-];
-
-/**
- * El plano de `Manzanas`, en cuadras y con la manzana de tu bar en el centro: `[0, 0]`. Dónde está cada una de las tres
- * manzanas y las calles que hay desde su esquina más cercana hasta la puerta del bar, que está en `[0.5, 0.5]`. Lo que
- * suman las calles es la distancia de `LIBRES` y de `CERCA`, en el mismo orden.
- */
-export const MANZANAS: { centro: readonly [number, number]; calles: (readonly [number, number])[] }[] = [
-  { centro: [-1, -3], calles: [[-0.5, -2.5], [0.5, -2.5], [0.5, 0.5]] },
-  { centro: [-2, -1], calles: [[-1.5, -0.5], [0.5, -0.5], [0.5, 0.5]] },
-  { centro: [1, -2], calles: [[0.5, -1.5], [0.5, 0.5]] },
+  { puesto: "Bartender", local: "Bar La Vasca", cuando: "Hoy, de 21 a 2 h", pago: "$70.000" },
+  { puesto: "Mozo/a", local: "Bodegón El Remanso", cuando: "Hoy, de 21 a 1 h", pago: "$62.000" },
+  { puesto: "Bachero/a", local: "Cantina Don Ernesto", cuando: "Hoy, de 21 a 2 h", pago: "$65.000" },
 ];
 
 /** En cuadras, que es como se mide en Buenos Aires (una cuadra, unos 100 m). */

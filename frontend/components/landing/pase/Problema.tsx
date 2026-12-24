@@ -2,14 +2,14 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent, type MouseEvent } from "react";
 import { cn } from "@/lib/cn";
-import { LIBRES } from "./datos";
-import Manzanas, { type Manejo } from "./Manzanas";
+import { CAMINOS, LIBRES } from "./datos";
+import MapaEnVivo, { type Manejo } from "./MapaEnVivo";
 import { useEnVista } from "./useEnVista";
 
 const PREGUNTA = "¿Y ahora a quién llamás?";
 /**
  * La escena, en pantallas que hay que bajar: el mensaje se achica, el mosaico se queda quieto un rato y la tarjeta de
- * Martín crece hasta ser `Manzanas`. Lo que sobra de `--recorrido` (`globals.css`) queda abierto.
+ * Martín crece hasta ser `MapaEnVivo`. Lo que sobra de `--recorrido` (`globals.css`) queda abierto.
  */
 const SE_ACHICA = 0.8;
 const ESPERA = 0.25;
@@ -64,17 +64,17 @@ const suave = (x: number) => (x < 0.5 ? 2 * x * x : 1 - (2 - 2 * x) ** 2 / 2);
  * El problema y cómo se resuelve, en una sola escena. El mensaje que le llega al local un viernes a la noche ocupa la
  * pantalla entera; al bajar se achica hasta ser una tarjeta más, con el nombre de Martín tachado, y alrededor aparece la
  * gente que está libre, con la pregunta en el medio (Julieta, 2026-12-23). Después esa misma tarjeta crece hasta ser la
- * pantalla donde se cuenta cómo funciona Oído (`Manzanas`), y tres de esas personas vuelan a su manzana. Nadie tiene que
+ * pantalla donde se cuenta cómo funciona Oído, un mapa en vivo (`MapaEnVivo`), y tres de esas personas vuelan a su esquina. Nadie tiene que
  * adivinar nada: alcanza con bajar. Tocar a una de las tres lleva hasta ahí, con esa persona elegida.
  *
  * Con movimiento, la escena queda fija y la mueve el scroll, sin animación propia; subiendo se deshace. Sin JavaScript,
  * con «reducir movimiento» o en una ventana muy baja no hay nada fijo: el mensaje, debajo el mosaico ya armado y debajo
- * `Manzanas`. Eso lo decide `globals.css`, así la página no cambia de alto al cargar.
+ * `MapaEnVivo`. Eso lo decide `globals.css`, así la página no cambia de alto al cargar.
  */
 export default function Problema() {
   const { ref, enVista } = useEnVista<HTMLElement>(0, "0px 0px -55% 0px");
   const escena = useRef<HTMLDivElement>(null);
-  const manzanas = useRef<Manejo>(null);
+  const mapa = useRef<Manejo>(null);
   const enfocado = useRef<Element | null>(null);
   const [espera, setEspera] = useState(false);
   const [fija, setFija] = useState(false);
@@ -109,7 +109,7 @@ export default function Problema() {
       const m = tramo(SE_ACHICA + ESPERA, ABIERTA, bajado);
       const crece = suave(tramo(0, 0.8, m));
       const poner = (v: string, n: number) => caja.style.setProperty(v, n.toFixed(4));
-      // El mismo `--mensaje` que achicó la tarjeta la agranda, y con ella el recorte de `Manzanas`.
+      // El mismo `--mensaje` que achicó la tarjeta la agranda, y con ella el recorte de `MapaEnVivo`.
       poner("--mensaje", m ? 1 - crece : suave(tramo(0, 0.86, q)));
       poner("--gente", suave(tramo(0.12, 0.9, q)));
       poner("--texto", 1 - tramo(0.5, 0.74, q));
@@ -117,7 +117,7 @@ export default function Problema() {
       poner("--apaga", 1 - tramo(0.04, 0.3, m));
       poner("--ve", tramo(0.6, 0.88, m));
       LIBRES.forEach((_, i) => poner(`--k${i}`, suave(tramo(0.1 + 0.07 * i, 0.86 + 0.07 * i, m))));
-      caja.dataset.paso = m === 1 ? "manzanas" : m ? "pasa" : q > 0.7 ? "pregunta" : "mensaje";
+      caja.dataset.paso = m === 1 ? "mapa" : m ? "pasa" : q > 0.7 ? "pregunta" : "mensaje";
       setAbierta(m === 1);
       setTapa(crece > 0.92);
     };
@@ -177,10 +177,10 @@ export default function Problema() {
     // Sin puntero (`detail` en 0) es el teclado: el salto es directo y el foco sigue en la misma persona.
     const conTeclado = ev.detail === 0;
     const comportamiento = conTeclado || quieto ? "instant" : "smooth";
-    manzanas.current?.tocar(i);
+    mapa.current?.tocar(i);
     if (fija) llevarA(ABIERTA + 0.04, comportamiento);
-    else caja.querySelector(".pase-manzanas")!.scrollIntoView({ block: "start", behavior: comportamiento });
-    if (conTeclado) caja.querySelectorAll<HTMLElement>(".pase-manzanas-cara")[i].focus({ preventScroll: true });
+    else caja.querySelector(".pase-mapa")!.scrollIntoView({ block: "start", behavior: comportamiento });
+    if (conTeclado) caja.querySelectorAll<HTMLElement>(".pase-mapa-cara")[i].focus({ preventScroll: true });
   };
 
   return (
@@ -229,7 +229,7 @@ export default function Problema() {
               key={p.nombre}
               type="button"
               style={ESTILO_DE_CADA_UNO[i]}
-              aria-label={`${p.nombre}, ${p.dato}, a ${p.cuadras} cuadras. Ver cómo llega`}
+              aria-label={`${p.nombre}, ${p.nota} de puntaje, a ${CAMINOS[i].minutos} minutos. Ver cómo llega`}
               onFocus={(ev) => alEnfocar(ev, "pregunta", SE_ACHICA)}
               onClick={(ev) => tocar(ev, i)}
               className={claseDe(DE_CADA_UNO[i])}
@@ -249,7 +249,7 @@ export default function Problema() {
             </span>
           </span>
         </div>
-        <Manzanas ref={manzanas} fija={fija} abierta={abierta} tapa={tapa} lugares={ESTILO_DE_CADA_UNO} alEnfocar={(ev) => alEnfocar(ev, "manzanas", ABIERTA + 0.04)} />
+        <MapaEnVivo ref={mapa} fija={fija} abierta={abierta} tapa={tapa} lugares={ESTILO_DE_CADA_UNO} alEnfocar={(ev) => alEnfocar(ev, "mapa", ABIERTA + 0.04)} />
       </div>
     </section>
   );

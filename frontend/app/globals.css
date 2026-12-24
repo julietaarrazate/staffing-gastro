@@ -9698,7 +9698,7 @@ html:has([data-palette="pase"]) body {
 
 /* El problema (`Problema`, 2026-12-23): el mensaje de Martín ocupa la pantalla y,
    al bajar, se achica hasta ser una tarjeta más del mosaico; después esa tarjeta
-   vuelve a crecer y es `Manzanas`. `--mensaje` y `--gente` van de 0 a 1 y los pone
+   vuelve a crecer y es `MapaEnVivo`. `--mensaje` y `--gente` van de 0 a 1 y los pone
    el scroll. Todo se mide contra la escena (`cqw`, `cqh`), sin el encabezado, que
    son 4rem: así entra entero en cualquier pantalla. Fijo sólo si hay movimiento,
    JavaScript y un alto que alcance (en `em`, por la letra agrandada del
@@ -9916,7 +9916,7 @@ button.pase-mosaico-tarjeta {
     --paso: min(var(--lado) * 2.5, (100cqw - var(--lado) - 3rem) / 4);
     --letra: min(8cqw, var(--alto) * 0.085);
   }
-  :is(.pase-mosaico-tarjeta:not(.pase-mosaico-ausente), .pase-manzanas-cara) {
+  :is(.pase-mosaico-tarjeta:not(.pase-mosaico-ausente), .pase-mapa-cara) {
     --x: var(--x-ancha) !important;
     --y: var(--y-ancha) !important;
   }
@@ -9953,15 +9953,15 @@ button.pase-mosaico-tarjeta {
   .pase-mosaico-de-afuera {
     display: none;
   }
-  :is(.pase-mosaico-tarjeta:not(.pase-mosaico-ausente), .pase-manzanas-cara) {
+  :is(.pase-mosaico-tarjeta:not(.pase-mosaico-ausente), .pase-mapa-cara) {
     --y: calc(var(--y-ancha) * 1.56) !important;
   }
   .pase-mosaico-ausente {
     --y: 0.351;
   }
 }
-/* El alto mínimo es el que necesita `Manzanas`; de costado alcanza con menos. Son sus dos cortes: si cambian, van juntos. */
-@media (prefers-reduced-motion: no-preference) and (scripting: enabled) and ((min-height: 32em) or ((min-height: 20em) and (min-aspect-ratio: 1/1) and (min-width: 38em))) {
+/* El alto mínimo es el que necesita `MapaEnVivo`; de costado alcanza con menos. Son sus dos cortes: si cambian, van juntos. */
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) and ((min-height: 34em) or ((min-height: 20em) and (min-aspect-ratio: 1/1) and (min-width: 38em))) {
   .pase-mosaico {
     --recorrido: 2.8;
     height: calc(100svh * var(--recorrido));
@@ -10024,12 +10024,12 @@ button.pase-mosaico-tarjeta {
       opacity 0.3s calc(var(--i) * 0.07s),
       translate 0.5s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i) * 0.07s);
   }
-  :is([data-paso="mensaje"], [data-paso="pasa"], [data-paso="manzanas"]) [data-palabra] {
+  :is([data-paso="mensaje"], [data-paso="pasa"], [data-paso="mapa"]) [data-palabra] {
     opacity: 0;
     translate: 0 0.7em;
   }
-  /* La tarjeta de Martín crece hasta ser la pantalla: encima el mensaje, que se apaga, y debajo `Manzanas`, recortada igual. Las
-     tres caras que vuelan ya son las de `Manzanas`. */
+  /* La tarjeta de Martín crece hasta ser la pantalla: encima el mensaje, que se apaga, y debajo `MapaEnVivo`, recortada igual. Las
+     tres caras que vuelan ya son las de `MapaEnVivo`. */
   [data-paso="pasa"] {
     --punta: 6;
   }
@@ -10040,28 +10040,33 @@ button.pase-mosaico-tarjeta {
     opacity: 0;
     pointer-events: none;
   }
-  .pase-mosaico-escena .pase-manzanas {
+  .pase-mosaico-escena .pase-mapa {
     position: absolute;
     z-index: 3;
     inset: 0;
     height: auto;
     pointer-events: none;
   }
-  .pase-mosaico-escena[data-paso="manzanas"] .pase-manzanas {
+  .pase-mosaico-escena[data-paso="mapa"] .pase-mapa {
     pointer-events: auto;
   }
-  .pase-mosaico-escena:not([data-paso="manzanas"]) .pase-manzanas-panel {
+  .pase-mosaico-escena:not([data-paso="mapa"]) .pase-mapa * {
     pointer-events: none;
   }
-  :is([data-paso="mensaje"], [data-paso="pregunta"]) .pase-manzanas {
+  :is([data-paso="mensaje"], [data-paso="pregunta"]) .pase-mapa {
     opacity: 0;
   }
-  .pase-manzanas-hoja {
+  .pase-mapa-fondo {
     --baja: (2rem + var(--alto) * var(--martin, 0.225));
     clip-path: inset(
       calc(var(--mensaje) * (var(--baja) + (100cqh - var(--lado)) / 2)) calc(var(--mensaje) * (100cqw - var(--lado)) / 2)
         calc(var(--mensaje) * ((100cqh - var(--lado)) / 2 - var(--baja))) round calc(var(--lado) * 0.22 * min(1, var(--mensaje) * 6))
     );
+  }
+  /* El dibujo es siempre el mismo: con la tarjeta chica se ve a la mitad, y crece con ella. */
+  .pase-mapa-lienzo {
+    translate: 0 calc(var(--mensaje) * var(--baja));
+    scale: calc(1 - 0.5 * var(--mensaje));
   }
   /* El chat, al llegar: Martín escribe y entra el mensaje. */
   [data-chat="espera"] p.pase-mosaico-globo {
@@ -10116,179 +10121,142 @@ button.pase-mosaico-tarjeta {
   }
 }
 
-/* Cómo funciona Oído (`Manzanas`, 2026-12-23): un plano de manzanas grises, con la gente, los turnos y tu bar adentro de las
-   suyas, y un panel que cuenta los tres pasos. Blanco para quien necesita personal, negro para quien quiere trabajar; el
-   tomate, sólo en el pin, el camino, el subrayado, el sello y «Vos».
-   Todo se acomoda acá, contra su caja (`cqw`, `cqh`) y sin medir nada en JavaScript. La unidad es la cuadra, `--s`; el
-   plano está girado 0,24 radianes y su centro, `--bx` y `--by`, es la manzana de tu bar. Cada cosa dice en qué punto del
-   plano va (`--cx`, `--cy`). JavaScript sólo mueve a quien camina: `--wx` y `--wy`, `--t` (la parte ya hecha) y `--m` (1, en
-   la calle; 0, en una manzana). `--k0` a `--k2`: cuánto voló cada cara desde el mosaico. */
-.pase-manzanas {
-  --t: 0;
-  --m: 0;
-  --wx: 0;
-  --wy: 0;
+/* Cómo funciona Oído (`MapaEnVivo`, 2026-12-24): un mapa de verdad, visto desde arriba, que se cuenta solo. Blanco para quien
+   necesita personal, negro para quien quiere trabajar; el tomate, sólo en los pines, el camino, el subrayado, el sello y
+   «Vos». Las calles son un `canvas`; las caras, los turnos y los pines, piezas de la página paradas encima.
+   Dónde cae cada una en el mapa lo pone `escenaDelMapa.ts`: `--px` y `--py`, el lugar; `--foto`, el tamaño de las caras;
+   `--medio` y `--cabe`, el centro y el ancho de lo que deja libre el panel; `--abajo`, lo que tapa el panel; `--tarjeta`, el
+   recorte con el que el mapa de día se achica al cambiar de lado. `--k0` a `--k2`: cuánto voló cada cara desde el mosaico.
+   Lo de adentro del panel va en `em`, contra su letra: entra igual en un celular chico, en un monitor o con la letra del
+   navegador agrandada. */
+.pase-mapa {
   --fondo: #fff;
   --texto: #141212;
-  --suave: #645d60;
-  --gris: #a8a2a4;
-  --manzana: #eae7e8;
-  --hecho: #b5afb2;
-  /* Lo que va de lado a lado se mide contra el ancho: entra también con la letra del navegador agrandada. */
-  --margen: min(0.75rem, 3cqw);
-  --palabra: min(10.4cqw, 3.4rem);
-  --panel: calc(9.125rem + 1.24 * var(--palabra));
-  --s: min((100cqw - 1.25rem) / 3.7, (100cqh - 4.75rem - var(--panel)) / 4.25);
-  --bx: calc(50cqw + 0.842 * var(--s));
-  --by: calc(4rem + (100cqh - 4.75rem - var(--panel) - 4.17 * var(--s)) / 2 + 3.35 * var(--s));
+  --suave: #62666c;
+  --campo: #f1f3f5;
+  --borde: #e1e5ea;
+  --hoja: #fff;
+  --sombra: 0 12px 44px rgb(20 24 30 / 0.18), 0 0 0 1px rgb(20 24 30 / 0.05);
   position: relative;
-  height: max(100svh, 36rem);
+  height: max(100svh, 40rem);
   /* Lo mismo que las secciones con ancla: cuando no queda fija, tocar una cara baja hasta acá. */
   scroll-margin-top: -5rem;
   container-type: size;
   overflow: clip;
   color: var(--texto);
 }
-.pase-manzanas[data-lado="trabajo"] {
-  --fondo: var(--color-pase-fondo);
+:is(.pase-mapa[data-lado="trabajo"], .pase-mapa-del-trabajo) {
+  --fondo: #121316;
   --texto: #fff;
-  --suave: #b3adaf;
-  --gris: #6b6467;
-  --manzana: #211e20;
-  --hecho: #5c5659;
+  --suave: #a3a9b1;
+  --campo: #26282c;
+  --borde: #3a3e44;
+  --hoja: #17181b;
+  --sombra: 0 12px 44px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.07);
 }
-.pase-manzanas-hoja {
+.pase-mapa-fondo {
   position: absolute;
   inset: 0;
+  overflow: clip;
   background: var(--fondo);
-  transition: background-color 0.45s;
 }
-.pase-manzanas-todo {
+.pase-mapa-lienzo {
   position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* El margen: sin él, cada foco con el teclado corría la página unos píxeles. */
+.pase-mapa :is(button, a) {
+  scroll-margin-block: -4rem;
+  -webkit-tap-highlight-color: transparent;
+}
+.pase-mapa-encima {
+  position: absolute;
+  z-index: 3;
   inset: 0;
   opacity: var(--ve, 1);
   pointer-events: none;
 }
-/* El margen: sin él, cada foco con el teclado corría la página unos píxeles. */
-.pase-manzanas button {
-  scroll-margin-block: -4rem;
-  -webkit-tap-highlight-color: transparent;
-}
-/* El plano. Las manzanas crecen mientras se abre: el borde, del color de las calles, se afina con el scroll. */
-.pase-manzanas-plano {
-  position: absolute;
-  top: var(--by);
-  left: var(--bx);
-  width: calc(34 * var(--s));
-  height: calc(34 * var(--s));
-  max-width: none;
-  overflow: visible;
-  translate: -50% -50%;
-  rotate: -0.24rad;
-  fill: none;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-  pointer-events: none;
-}
-.pase-manzanas-plano g {
-  fill: var(--manzana);
-  stroke: var(--fondo);
-  stroke-width: calc(0.8px * (1 - var(--ve, 1)));
-  transition: fill 0.45s;
-}
-.pase-manzanas-hecho {
-  stroke: var(--hecho);
-  stroke-width: 0.045;
-}
-.pase-manzanas-falta {
-  stroke: var(--color-pase-tomate);
-  stroke-width: 0.075;
-  stroke-dasharray: 1 1;
-  stroke-dashoffset: calc(-1px * var(--t));
-}
-[data-llego] .pase-manzanas-falta {
-  opacity: 0;
-}
-/* El panel, al revés que el plano: negro sobre blanco y blanco sobre negro. */
-.pase-manzanas-panel {
-  position: absolute;
-  right: var(--margen);
-  bottom: 0.75rem;
-  left: var(--margen);
-  height: var(--panel);
-  max-width: 34rem;
-  margin-inline: auto;
-  padding: 0.75rem var(--margen);
-  border-radius: 16px;
-  background: var(--texto);
-  color: var(--fondo);
+.pase-mapa-encima > :is(.pase-mapa-panel, .pase-mapa-credito) {
   pointer-events: auto;
-  transition: background-color 0.45s, color 0.45s;
+}
+.pase-mapa-panel {
+  --chica: max(0.875em, 12px);
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  left: 0.5rem;
+  max-width: 30em;
+  margin-inline: auto;
+  padding: 0.625em;
+  border-radius: 20px;
+  background: var(--hoja);
+  box-shadow: var(--sombra);
+  font-size: min(1rem, 4.6cqw);
+  transition: background-color 0.45s;
 }
 /* Los dos lados, con la forma de los botones de la landing y sin tomate, para no competir con ellos. */
-.pase-manzanas-selector {
+.pase-mapa-selector {
   position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
   padding: 0.25rem;
   border-radius: 12px;
-  background: color-mix(in srgb, var(--fondo) 14%, var(--texto));
+  background: var(--campo);
   transition: background-color 0.45s;
 }
-.pase-manzanas-selector i {
+.pase-mapa-selector i {
   position: absolute;
   inset: 0.25rem auto 0.25rem 0.25rem;
   width: calc(50% - 0.25rem);
   border-radius: 9px;
-  background: var(--fondo);
-  transition: translate 0.35s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.45s;
+  background: var(--texto);
+  transition: translate 0.5s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.45s;
 }
-[data-lado="trabajo"] .pase-manzanas-selector i {
+[data-lado="trabajo"] .pase-mapa-selector i {
   translate: 100% 0;
 }
-.pase-manzanas-selector button {
+.pase-mapa-selector button {
   position: relative;
-  min-height: 2.75rem;
+  min-height: max(2.75em, 44px);
   border-radius: 9px;
-  font-size: min(1rem, 4.2cqw);
   font-weight: 600;
   line-height: 1.15;
   transition: color 0.3s;
 }
-.pase-manzanas-selector button[aria-pressed="true"] {
-  color: var(--texto);
+.pase-mapa-selector button[aria-pressed="true"] {
+  color: var(--hoja);
 }
-.pase-manzanas-pasos {
-  position: absolute;
-  inset: 4.5rem calc(var(--margen) * 1.15) 0.75rem;
+.pase-mapa-pasos {
+  padding: 0.5em 0.375em 0;
 }
-.pase-manzanas-pasos:not([data-ver]) {
-  visibility: hidden;
+.pase-mapa-pasos:not([data-ver]) {
+  display: none;
 }
-.pase-manzanas-pasos h3 {
+.pase-mapa-pasos :is(h3, p) {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
 }
-.pase-manzanas-pasos ol {
+.pase-mapa-pasos ol {
   display: flex;
   justify-content: space-between;
-  gap: 0.5rem;
 }
-.pase-manzanas-pasos button {
+.pase-mapa-pasos button {
   position: relative;
   padding: 0.1em 0 0.14em;
-  font-size: var(--palabra);
+  font-size: min(3.05em, 11.2cqw);
   line-height: 1;
-  color: var(--gris);
+  color: color-mix(in srgb, var(--suave) 85%, var(--hoja));
   transition: color 0.3s;
 }
-.pase-manzanas-pasos [data-este] button {
-  color: var(--fondo);
+.pase-mapa-pasos [data-este] button {
+  color: var(--texto);
 }
-.pase-manzanas-pasos button svg {
+.pase-mapa-pasos button svg {
   position: absolute;
   bottom: 0;
   left: 0;
@@ -10301,415 +10269,698 @@ button.pase-mosaico-tarjeta {
   stroke-linecap: round;
   clip-path: inset(-60% 104% -60% -4%);
 }
-.pase-manzanas-pasos path {
+.pase-mapa-pasos path {
   vector-effect: non-scaling-stroke;
 }
-.pase-manzanas-pasos [data-este] button svg {
+.pase-mapa-pasos [data-este] button svg {
   clip-path: inset(-60% -4% -60% -4%);
   transition: clip-path 0.45s 0.1s;
 }
-.pase-manzanas-pasos p {
+/* Lo que se cuenta en cada paso: uno en el lugar del otro. */
+.pase-mapa-cuentos {
+  position: relative;
+  height: 8.25em;
+  margin-top: 0.375em;
+}
+.pase-mapa-cuento {
   position: absolute;
-  top: calc(1.24 * var(--palabra) + 0.375rem);
-  right: 0;
-  left: 0;
-  font-size: min(1rem, 4.6cqw);
-  line-height: 1.3;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
   opacity: 0;
-  transition: opacity 0.3s;
+  visibility: hidden;
+  translate: 0 10px;
+  filter: blur(6px);
+  transition: opacity 0.22s, translate 0.22s, filter 0.22s, visibility 0.22s;
 }
-.pase-manzanas-pasos li:last-child p {
-  right: min(6.5rem, 26cqw);
-}
-.pase-manzanas-pasos [data-este] p {
+.pase-mapa-cuento[data-ve] {
   opacity: 1;
+  visibility: visible;
+  translate: none;
+  filter: none;
+  transition: opacity 0.4s 0.12s, translate 0.6s 0.1s cubic-bezier(0.16, 1, 0.3, 1), filter 0.4s 0.1s, visibility 0s;
 }
-.pase-manzanas-numero {
-  position: absolute;
-  right: 0;
-  bottom: 0;
+.pase-mapa-cuento > p {
+  padding: 0 0.375em 0.25em;
+  color: var(--suave);
+  font-size: max(0.9375em, 12px);
+  line-height: 1.35;
+}
+.pase-mapa-cuento :is(b, strong) {
+  color: var(--texto);
+}
+/* Pedís: se escribe solo, y se manda. */
+.pase-mapa-campo {
+  display: flex;
+  align-items: center;
+  gap: 0.625em;
+  height: 4.25em;
+  padding: 0 0.625em 0 1em;
+  border-radius: 14px;
+  background: var(--campo);
+  font-weight: 600;
+  line-height: 1.25;
+}
+.pase-mapa-campo > span {
+  flex: 1;
+}
+.pase-mapa-campo > span::after {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  margin-left: 2px;
+  vertical-align: -0.18em;
+  background: var(--color-pase-tomate);
+  animation: pase-mapa-late 1s steps(2, jump-none) infinite;
+}
+.pase-mapa-campo > i {
   display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.875em;
+  height: 2.875em;
+  border-radius: 12px;
+  background: var(--borde);
+  color: var(--suave);
+  transition: background-color 0.2s, color 0.2s;
+}
+.pase-mapa-campo svg {
+  width: 1.375em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pase-mapa-campo[data-listo] > i {
+  background: var(--texto);
+  color: var(--hoja);
+  animation: pase-mapa-aprieta 0.2s 0.42s;
+}
+/* Elegís: tres, para tocar. */
+.pase-mapa-tres {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5em;
+  height: 100%;
+}
+.pase-mapa-tres button {
+  display: grid;
+  align-content: center;
   justify-items: center;
-  width: min(5.5rem, 23cqw);
+  gap: 1px;
+  border-radius: 14px;
+  background: var(--campo);
+  color: var(--suave);
+  line-height: 1.25;
+  white-space: nowrap;
+  transition: opacity 0.25s, box-shadow 0.2s;
 }
-.pase-manzanas-numero b {
-  font-size: min(2.875rem, 12cqw);
-  font-weight: 900;
+[data-ve] .pase-mapa-tres button {
+  animation: pase-mapa-sube 0.6s cubic-bezier(0.16, 1, 0.3, 1) calc(0.1s + var(--i) * 0.09s) backwards;
+}
+.pase-mapa-tres button[data-elegida="si"] {
+  box-shadow: inset 0 0 0 2.5px var(--color-pase-tomate);
+}
+.pase-mapa-tres button[data-elegida="no"] {
+  opacity: 0.4;
+}
+.pase-mapa-tres img {
+  width: 3.5em;
+  height: 3.5em;
+  margin-bottom: 0.3125em;
+  border-radius: 12px;
+  object-fit: cover;
+}
+.pase-mapa-tres span {
+  font-size: var(--chica);
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.06em;
-  line-height: 0.8;
-  animation: pase-manzanas-salta 0.32s cubic-bezier(0.16, 1, 0.3, 1);
 }
-.pase-manzanas-numero span {
-  font-size: min(1.375rem, 5.8cqw);
-  line-height: 1.05;
+.pase-mapa-tres svg {
+  display: inline-block;
+  width: 0.95em;
+  height: 0.95em;
+  margin-right: 2px;
+  vertical-align: -0.1em;
+  fill: currentColor;
 }
-.pase-manzanas-cosas {
-  transition: opacity 0.3s;
+.pase-mapa-tres b {
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
-.pase-manzanas-cosas[inert] {
+.pase-mapa-cuento strong {
+  font-size: 1.3125em;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+/* El turno que se eligió, con su botón. */
+.pase-mapa-turno-elegido {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75em;
+  padding: 0.5em 0.875em;
+  border-radius: 14px;
+  background: var(--campo);
+}
+.pase-mapa-turno-elegido > span {
+  color: var(--suave);
+  font-size: var(--chica);
+  line-height: 1.35;
+}
+.pase-mapa-turno-elegido b {
+  display: block;
+  font-size: 1.25em;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+.pase-mapa-cuento > button {
+  min-height: max(3em, 44px);
+  margin-top: 0.5em;
+  border-radius: 12px;
+  background: var(--texto);
+  color: var(--hoja);
+  font-weight: 600;
+  transition: background-color 0.25s, color 0.25s, scale 0.2s;
+}
+.pase-mapa-cuento > button[data-postula="1"] {
+  scale: 0.97;
+}
+.pase-mapa-cuento > button:is([data-postula="2"], [data-postula="3"]) {
+  background: var(--campo);
+  color: var(--texto);
+}
+/* Quien viene: la cara, los minutos que bajan y lo que falta. */
+.pase-mapa-viene {
+  display: flex;
+  align-items: center;
+  gap: 0.875em;
+  padding: 0.125em 0.375em 0;
+}
+.pase-mapa-viene :is(img, .pase-mapa-yo) {
+  flex: none;
+  width: 4.25em;
+  height: 4.25em;
+  border-radius: 14px;
+  object-fit: cover;
+}
+.pase-mapa-yo {
+  display: grid;
+  place-items: center;
+  background: var(--color-pase-boton);
+  color: #fff;
+}
+.pase-mapa-yo.pase-tiza {
+  width: calc(4.25em / 1.9);
+  height: calc(4.25em / 1.9);
+  font-size: 1.9em;
+}
+.pase-mapa-viene p {
+  margin-top: 0.3125em;
+  color: var(--suave);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+.pase-mapa-viene .pase-mapa-cuanto {
+  margin: 0;
+  color: var(--texto);
+  font-size: 1.4em;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.75;
+}
+.pase-mapa-cuanto > span {
+  position: relative;
+  display: inline-block;
+  overflow: clip;
+  font-size: 1.75em;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 1;
+  vertical-align: baseline;
+  margin-right: 0.06em;
+}
+.pase-mapa-cuanto :is(b, i) {
+  display: block;
+  font-style: normal;
+  font-weight: inherit;
+}
+.pase-mapa-cuanto i {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  animation: pase-mapa-se-va 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.pase-mapa-cuanto i + b {
+  animation: pase-mapa-entra 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.pase-mapa-avance {
+  --avance: 0;
+  position: relative;
+  height: 8px;
+  margin: 0 0.375em;
+  border-radius: 4px;
+  background: var(--borde);
+}
+.pase-mapa-avance::before,
+.pase-mapa-avance::after {
+  content: "";
+  position: absolute;
+  background: var(--color-pase-tomate);
+}
+.pase-mapa-avance::before {
+  inset: 0 auto 0 0;
+  width: calc(var(--avance) * 100%);
+  border-radius: 4px;
+}
+.pase-mapa-avance::after {
+  top: 50%;
+  left: calc(9px + var(--avance) * (100% - 18px));
+  width: 18px;
+  height: 18px;
+  margin: -9px;
+  border-radius: 6px;
+  box-shadow: 0 0 0 3px var(--hoja);
+}
+/* El aviso, como cae en el teléfono. */
+.pase-mapa-aviso {
+  position: absolute;
+  top: 4.75rem;
+  left: var(--medio, 50%);
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+  width: min(22em, var(--cabe, 100%));
+  padding: 0.6875em 0.875em 0.6875em 0.6875em;
+  border-radius: 18px;
+  background: var(--hoja);
+  box-shadow: var(--sombra);
+  font-size: min(1rem, 4.1cqw);
+  opacity: 0;
+  translate: -50% -55%;
+  scale: 0.94;
+  transition: opacity 0.25s, translate 0.35s ease-in, scale 0.35s;
+}
+.pase-mapa-aviso[data-ve] {
+  opacity: 1;
+  translate: -50% 0;
+  scale: none;
+  transition: opacity 0.2s, translate 0.7s cubic-bezier(0.2, 1.25, 0.4, 1), scale 0.5s;
+}
+.pase-mapa-aviso > i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.625em;
+  height: 2.625em;
+  border-radius: 11px;
+  background: var(--color-pase-boton);
+  color: #fff;
+}
+.pase-mapa-aviso svg {
+  width: 1.25em;
+}
+.pase-mapa-aviso :is(b, span) {
+  display: block;
+  line-height: 1.28;
+}
+.pase-mapa-aviso b {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.pase-mapa-aviso span {
+  color: var(--suave);
+  font-size: 0.9375em;
+}
+.pase-mapa-aviso small {
+  align-self: start;
+  margin-left: auto;
+  color: var(--suave);
+  font-size: 0.8125em;
+}
+.pase-mapa-credito {
+  position: absolute;
+  bottom: calc(var(--abajo, 20rem) + 0.375rem);
+  left: 0.875rem;
+  color: var(--suave);
+  font-size: min(0.6875rem, 3cqw);
+  line-height: 1.3;
+  text-shadow: 0 0 3px var(--fondo), 0 0 3px var(--fondo);
+}
+/* Lo que está parado en el mapa. */
+.pase-mapa-del-local,
+.pase-mapa-del-trabajo {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+/* Es siempre de día: mientras se achica, todavía se ve. */
+.pase-mapa-del-local {
+  --fondo: #fff;
+  --texto: #141212;
+  z-index: 2;
+  clip-path: var(--tarjeta, none);
+}
+.pase-mapa-del-trabajo {
+  z-index: 1;
+  transition: opacity 0.2s;
+}
+.pase-mapa-del-trabajo[inert] {
   opacity: 0;
 }
-/* Lo que ocupa una manzana: mide lo mismo y cae justo encima de la del plano. Lo de adentro va derecho. */
-:is(.pase-manzanas-una, .pase-manzanas-pin) {
-  --gx: var(--cx);
-  --gy: var(--cy);
-}
-.pase-manzanas-una {
-  --ancho: (var(--s) * 0.85 * (1 - 0.42 * var(--chica, 0)));
-  --px: (var(--bx) + var(--s) * (var(--gx) * 0.9713 + var(--gy) * 0.2377));
-  --py: (var(--by) + var(--s) * (var(--gy) * 0.9713 - var(--gx) * 0.2377));
-  --ochava: 10%;
-  --giro: 0.24rad;
-  --corte: polygon(
-    var(--ochava) 0,
-    calc(100% - var(--ochava)) 0,
-    100% var(--ochava),
-    100% calc(100% - var(--ochava)),
-    calc(100% - var(--ochava)) 100%,
-    var(--ochava) 100%,
-    0 calc(100% - var(--ochava)),
-    0 var(--ochava)
-  );
+.pase-mapa-marca {
   position: absolute;
   top: 0;
   left: 0;
-  width: calc(var(--ancho));
-  height: calc(var(--ancho));
-  translate: calc(var(--px) - 50%) calc(var(--py) - 50%);
+  translate: var(--px, 50cqw) var(--py, 50cqh);
 }
-.pase-manzanas-forma {
+.pase-mapa-pin svg {
   position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  clip-path: var(--corte);
-  rotate: calc(-1 * var(--giro));
+  bottom: -2px;
+  left: 50%;
+  width: clamp(2rem, var(--foto, 4rem) * 0.62, 3rem);
+  color: var(--color-pase-tomate);
+  filter: drop-shadow(0 4px 6px rgb(20 24 30 / 0.3));
+  translate: -50% 0;
 }
-.pase-manzanas-forma > * {
-  rotate: var(--giro);
-}
-/* Elegida: el borde en tomate. */
-.pase-manzanas-una::before {
-  content: "";
+:is(.pase-mapa-pin, .pase-mapa-vos) > span {
   position: absolute;
-  inset: -4px;
-  background: var(--color-pase-tomate);
-  clip-path: var(--corte);
-  rotate: calc(-1 * var(--giro));
-  opacity: 0;
-  transition: opacity 0.2s;
-}
-.pase-manzanas-una[aria-pressed="true"]:not([data-llego] .pase-manzanas-turno)::before {
-  opacity: 1;
-}
-@media (hover: hover) {
-  [data-paso="manzanas"] button.pase-manzanas-una:hover {
-    scale: 1.05;
-  }
-}
-/* El pedido, escrito adentro de la manzana. */
-.pase-manzanas-pedido {
-  display: grid;
-  justify-items: center;
-  gap: 0.12em;
-  font-size: max(min(0.6875rem, var(--s) * 0.14), var(--s) * 0.118);
-  line-height: 1.12;
-  text-align: center;
+  top: calc(100% + 7px);
+  left: 50%;
+  color: var(--texto);
+  font-size: min(1rem, 4.2cqw);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
   white-space: nowrap;
+  /* Un borde lleno, como los nombres del mapa: el camino le pasa por detrás. */
+  text-shadow: 2px 0 var(--fondo), -2px 0 var(--fondo), 0 2px var(--fondo), 0 -2px var(--fondo), 1.5px 1.5px var(--fondo), -1.5px 1.5px var(--fondo), 1.5px -1.5px var(--fondo), -1.5px -1.5px var(--fondo), 0 0 5px var(--fondo);
+  translate: -50% 0;
 }
-.pase-manzanas-pedido b {
-  font-size: max(1em, var(--s) * 0.142);
-  font-weight: 800;
-  letter-spacing: -0.03em;
+.pase-mapa-vos > span {
+  top: 15px;
 }
-.pase-manzanas-pedido i {
-  font-style: normal;
-}
-.pase-manzanas-tu-bar {
-  color: var(--fondo);
+.pase-mapa-del-local .pase-mapa-pin {
   opacity: var(--ve, 1);
 }
-.pase-manzanas-tu-bar .pase-manzanas-forma {
-  background: var(--texto);
+.pase-mapa[data-llego] .pase-mapa-del-local .pase-mapa-pin {
+  opacity: 0;
 }
-/* Las caras. Mientras vuelan, entre su lugar del mosaico y su manzana, en una curva suave: de tarjeta a manzana. */
-.pase-manzanas-cara {
-  --ancho: (var(--lado) * (1 - var(--k)) + var(--s) * 0.85 * (1 - 0.42 * var(--chica, 0)) * var(--k));
-  --ochava: calc(10% * var(--k));
-  --giro: calc(0.24rad * var(--k));
-  translate: calc((50cqw + var(--x) * var(--paso)) * (1 - var(--k)) + var(--px) * var(--k) - 50%)
-    calc((50cqh + 2rem + var(--y) * var(--alto)) * (1 - var(--k)) + var(--py) * var(--k) - 50% - 12cqh * var(--k) * (1 - var(--k)));
-  transition: opacity 0.25s, visibility 0.25s, scale 0.25s;
+/* Las caras. Mientras vuelan, entre su lugar del mosaico y su esquina, en una curva suave. */
+.pase-mapa-cara {
+  --mide: calc(var(--lado) * (1 - var(--k)) + var(--foto, 4rem) * var(--k));
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--mide);
+  height: var(--mide);
+  pointer-events: auto;
+  translate: calc((50cqw + var(--x) * var(--paso)) * (1 - var(--k)) + var(--px, 50cqw) * var(--k) - 50%)
+    calc((50cqh + 2rem + var(--y) * var(--alto)) * (1 - var(--k)) + var(--py, 50cqh) * var(--k) - 50% - 12cqh * var(--k) * (1 - var(--k)));
+  transition: opacity 0.25s, visibility 0.25s;
 }
-.pase-manzanas-cara .pase-manzanas-forma {
-  border-radius: calc(22% * (1 - var(--k)));
-  overflow: hidden;
-}
-.pase-manzanas-cara img {
+.pase-mapa-cara img {
   width: 100%;
   height: 100%;
   max-width: none;
+  border-radius: 22%;
   object-fit: cover;
-  scale: calc(1 + 0.21 * var(--k));
+  box-shadow: 0 0 0 calc(3px * var(--ve, 1)) var(--aro, #fff), 0 calc(6px * var(--ve, 1)) calc(18px * var(--ve, 1)) rgb(20 24 30 / calc(0.28 * var(--ve, 1)));
+  transition: box-shadow 0.25s;
   user-select: none;
 }
-/* Quien camina: sale de su manzana, va chica por la calle y ocupa la otra. */
-[data-paso-manzanas="2"] .pase-manzanas-cara[aria-pressed="true"],
-.pase-manzanas .pase-manzanas-vos {
-  --gx: var(--wx);
-  --gy: var(--wy);
-  --chica: var(--m);
-  z-index: 2;
+.pase-mapa-cara::after,
+.pase-mapa-turno b::after {
+  content: "";
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 50%;
+  width: 14px;
+  height: 9px;
+  background: var(--aro, #fff);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  translate: -50% 0;
 }
-[data-elige] :is(.pase-manzanas-cara, .pase-manzanas-turno)[aria-pressed="false"] {
-  opacity: 0.3;
+.pase-mapa-cara::after {
+  opacity: var(--ve, 1);
 }
-[data-paso-manzanas="2"] :is(.pase-manzanas-cara, .pase-manzanas-turno)[aria-pressed="false"] {
+.pase-mapa-cara[data-elegida="si"] {
+  --aro: var(--color-pase-tomate);
+  z-index: 1;
+}
+.pase-mapa-cara[data-elegida="no"] {
+  opacity: 0.35;
+}
+[data-paso-mapa="2"] .pase-mapa-cara[data-elegida="no"] {
   visibility: hidden;
   opacity: 0;
 }
-.pase-manzanas-rotulo {
-  position: absolute;
-  top: calc(110% + 0.25rem);
-  left: 50%;
-  padding: 0.1875rem 0.5rem 0.25rem;
-  border-radius: 8px;
-  background: var(--fondo);
-  color: var(--suave);
-  font-size: max(min(0.8125rem, 3.4cqw, var(--s) * 0.155), var(--s) * 0.08);
-  line-height: 1.2;
-  text-align: center;
-  white-space: nowrap;
-  opacity: 0;
-  translate: -50% 0.4rem;
-  transition: opacity 0.25s, translate 0.35s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.pase-manzanas-rotulo b {
-  display: block;
-  color: var(--texto);
-  font-size: 1.22em;
-  font-weight: 600;
-}
-/* Se postulan de a uno. */
-.pase-manzanas:not([data-paso-manzanas="0"]) .pase-manzanas-rotulo {
-  opacity: 1;
-  translate: -50% 0;
-}
-/* Por la calle va arriba de quien camina, y se va en la última cuadra: abajo están el nombre del bar y el panel. */
-.pase-manzanas[data-paso-manzanas="2"] .pase-manzanas-rotulo {
-  top: auto;
-  bottom: calc(110% + 0.25rem);
-  opacity: min(var(--m), (var(--c) * (1 - var(--t)) - 1) * 5);
-  transition: none;
-}
-.pase-manzanas[data-paso-manzanas="1"]:not([data-elige]) .pase-manzanas-rotulo {
-  transition-delay: calc(var(--i) * 0.22s);
-}
-.pase-manzanas-turno {
-  color: #141212;
-  transition: opacity 0.25s, visibility 0.25s, scale 0.25s;
-}
-.pase-manzanas-turno .pase-manzanas-forma {
-  background: var(--color-pase-papel);
-}
-.pase-manzanas-vos {
-  color: #fff;
-}
-.pase-manzanas-vos .pase-manzanas-forma {
-  background: var(--color-pase-boton);
-  font-size: calc(var(--ancho) * 0.46);
-  line-height: 1;
-}
-.pase-manzanas-pin {
-  position: absolute;
-  top: 0;
-  left: 0;
-  font-weight: 600;
-  translate: calc(var(--bx) + var(--s) * (var(--gx) * 0.9713 + var(--gy) * 0.2377)) calc(var(--by) + var(--s) * (var(--gy) * 0.9713 - var(--gx) * 0.2377));
-}
-.pase-manzanas-del-local .pase-manzanas-pin {
-  opacity: var(--ve, 1);
-}
-.pase-manzanas-pin svg {
-  position: absolute;
-  bottom: -2px;
-  left: calc(var(--pin) / -2);
-  width: var(--pin);
-  color: var(--color-pase-tomate);
-  --pin: clamp(min(1.75rem, var(--s) * 0.3), var(--s) * 0.24, 2.75rem);
-}
-.pase-manzanas-pin > span {
-  position: absolute;
-  top: 0.375rem;
-  padding: 0.125rem 0.5rem 0.1875rem;
-  border-radius: 8px;
-  background: var(--fondo);
-  font-size: max(min(1rem, 4.2cqw, var(--s) * 0.18), var(--s) * 0.095);
-  line-height: 1.2;
-  white-space: nowrap;
-  translate: -50% 0;
-}
-.pase-manzanas-sello {
+.pase-mapa-cara > span {
   position: absolute;
   z-index: 1;
-  top: -4%;
+  bottom: -7px;
   left: 50%;
-  padding: 0.34em 0.58em;
+  padding: 3px 0.5em 4px;
+  border-radius: 8px;
+  background: #141212;
+  color: #fff;
+  font-size: min(0.8125rem, 3.7cqw);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  white-space: nowrap;
+  opacity: 0;
+  translate: -50% 0;
+  scale: 0.6;
+  transition: opacity 0.2s, scale 0.4s cubic-bezier(0.3, 1.5, 0.6, 1), background-color 0.2s;
+}
+.pase-mapa-cara[data-elegida="si"] > span {
+  background: var(--color-pase-boton);
+}
+.pase-mapa:not([data-paso-mapa="0"]) .pase-mapa-cara > span {
+  opacity: 1;
+  scale: none;
+}
+/* Los turnos, con el pago en el pin, como en la app. Brotan cuando el mapa de noche ya está. */
+.pase-mapa-turno {
+  display: grid;
+  place-content: end center;
+  min-width: 2.75rem;
+  min-height: 3.25rem;
+  padding-bottom: 10px;
+  pointer-events: auto;
+  translate: calc(var(--px, 50cqw) - 50%) calc(var(--py, 50cqh) - 100%);
+  transition: opacity 0.25s, visibility 0.25s;
+}
+.pase-mapa-turno b {
+  position: relative;
+  padding: 0.4375rem 0.6875rem 0.5rem;
+  border-radius: 10px;
+  background: var(--aro, #fff);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
+  color: #141212;
+  font-size: min(1.0625rem, 4.6cqw);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  transform-origin: 50% 120%;
+  transition: background-color 0.2s, color 0.2s;
+}
+.pase-mapa-turno b::after {
+  top: calc(100% - 1px);
+}
+.pase-mapa-del-trabajo:not([inert]) .pase-mapa-turno b {
+  animation: pase-mapa-brota 0.5s cubic-bezier(0.3, 1.5, 0.6, 1) calc(0.76s + var(--i) * 0.11s) backwards;
+}
+.pase-mapa-turno[data-elegida="si"] {
+  --aro: var(--color-pase-boton);
+  z-index: 1;
+}
+.pase-mapa-turno[data-elegida="si"] b {
+  color: #fff;
+}
+.pase-mapa-turno[data-elegida="no"] {
+  opacity: 0.25;
+}
+[data-paso-mapa="2"] .pase-mapa-turno[data-elegida="no"] {
+  visibility: hidden;
+  opacity: 0;
+}
+.pase-mapa-turno .pase-mapa-pin {
+  position: absolute;
+  inset: 0;
+}
+.pase-mapa-vos {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.pase-mapa-sello {
+  z-index: 2;
+}
+.pase-mapa-del-trabajo .pase-mapa-sello i {
+  translate: -50% -100%;
+}
+.pase-mapa-sello i {
+  position: absolute;
+  padding: 0.36em 0.62em;
   background: var(--color-pase-boton);
   color: #fff;
-  font-size: max(min(1.125rem, var(--s) * 0.22), var(--s) * 0.2);
+  font-size: min(1.625rem, 6.6cqw);
   font-weight: 900;
   letter-spacing: -0.03em;
   line-height: 1;
   white-space: nowrap;
   translate: -50% -50%;
   rotate: -6deg;
-  animation: pase-manzanas-sello 0.34s cubic-bezier(0.3, 1.5, 0.6, 1) 0.36s backwards;
+  animation: pase-mapa-sello 0.34s cubic-bezier(0.3, 1.5, 0.6, 1);
 }
-/* Una pantalla baja, o la letra del navegador agrandada: en las manzanas queda sólo la hora y, de quien camina, el nombre. */
-@container ((max-height: 41em) and (max-aspect-ratio: 1/1)) or (max-height: 31em) {
-  .pase-manzanas-pedido i,
-  [data-paso-manzanas="2"] .pase-manzanas-rotulo span {
-    display: none;
+/* Un celular bajito: el panel se achica para que el mapa tenga lugar. */
+@media (max-aspect-ratio: 1/1) and (max-height: 40em) {
+  .pase-mapa-pasos {
+    padding-top: 0.375em;
+  }
+  .pase-mapa-pasos button {
+    font-size: 2.45em;
+  }
+  .pase-mapa-cuentos {
+    height: 6.875em;
+    margin-top: 0.25em;
+  }
+  .pase-mapa-campo {
+    height: 3.75em;
+  }
+  .pase-mapa-turno-elegido {
+    padding-block: 0.25em;
+  }
+  .pase-mapa-viene :is(img, .pase-mapa-yo) {
+    width: 3.375em;
+    height: 3.375em;
+  }
+  .pase-mapa-viene .pase-mapa-cuanto {
+    line-height: 1.4;
+  }
+  .pase-mapa-aviso {
+    padding-block: 0.4375em;
   }
 }
-/* Pantalla horizontal: el panel a la izquierda, con los pasos uno debajo del otro, y el plano en lo que queda. */
+/* Pantalla horizontal: el panel a la izquierda, y el mapa en lo que queda. */
 @media (min-aspect-ratio: 1/1) and (min-width: 38em) {
-  .pase-manzanas {
-    --panel: clamp(17.5rem, 30cqw, max(24.5rem, 23cqw));
-    --desde: calc(4cqw + var(--panel));
-    --aire: clamp(0.75rem, (100cqh - 4rem) * 0.03, 1.5rem);
-    --palabra: clamp(2rem, min((100cqh - 4rem) * 0.098, var(--panel) * 0.175), 5rem);
-    --s: min((100cqw - var(--desde) - 2.5rem) / 3.7, (100cqh - 4rem) / 4.25);
-    --bx: calc((100cqw + var(--desde)) / 2 + 0.842 * var(--s));
-    --by: calc(4rem + (100cqh - 4rem - 4.17 * var(--s)) / 2 + 3.35 * var(--s));
+  .pase-mapa {
+    --de-costado: 1;
     height: max(100svh, 24rem);
   }
-  .pase-manzanas-panel {
-    inset: calc(50% + 2rem) auto auto 4cqw;
-    width: var(--panel);
-    height: auto;
+  .pase-mapa-panel {
+    inset: calc(50% + 2rem) auto auto max(0.75rem, 6cqw - 2.5rem);
+    width: 25em;
     margin: 0;
-    padding: var(--aire);
+    padding: 0.875em;
+    font-size: clamp(0.75rem, min((100cqh - 5.5rem) / 20, 0.5625rem + 0.55cqw), 1.25rem);
     translate: 0 -50%;
   }
-  .pase-manzanas-panel {
-    display: grid;
+  .pase-mapa-pasos {
+    padding-top: 0.625em;
   }
-  .pase-manzanas-selector button {
-    font-size: clamp(0.75rem, var(--panel) * 0.046, 1.125rem);
+  .pase-mapa-cuentos {
+    height: 9.25em;
+    margin-top: 0.5em;
   }
-  .pase-manzanas-pasos {
-    position: relative;
-    inset: auto;
-    grid-area: 2 / 1;
-    margin-top: calc(var(--aire) * 0.75);
+  .pase-mapa-credito {
+    right: 0.875rem;
+    bottom: 0.5rem;
+    left: auto;
   }
-  .pase-manzanas-pasos ol {
-    display: block;
+}
+@keyframes pase-mapa-late {
+  to {
+    opacity: 0;
   }
-  .pase-manzanas-pasos li {
-    position: relative;
+}
+@keyframes pase-mapa-aprieta {
+  50% {
+    transform: scale(0.84);
   }
-  .pase-manzanas-pasos p {
-    position: static;
-    display: grid;
-    font-size: clamp(1rem, var(--panel) * 0.043, 1.25rem);
-    grid-template-rows: 0fr;
-    transition: grid-template-rows 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s;
+}
+@keyframes pase-mapa-sube {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
   }
-  .pase-manzanas-pasos p > span {
-    overflow: hidden;
+}
+@keyframes pase-mapa-brota {
+  from {
+    transform: scale(0);
   }
-  .pase-manzanas-pasos [data-este] p {
-    grid-template-rows: 1fr;
+}
+@keyframes pase-mapa-se-va {
+  from {
+    opacity: 1;
   }
-  /* Los pasos de los dos lados ocupan el mismo lugar y manda el más alto: el panel no salta al cambiar de paso ni de lado. */
-  .pase-manzanas-pasos p > span::after {
-    content: "";
-    display: block;
-    height: 0.5rem;
+  to {
+    opacity: 0;
+    transform: translateY(-105%);
   }
-  /* A la altura de la palabra, y más alto que ella. */
-  .pase-manzanas-numero {
-    top: auto;
-    right: 0;
-    bottom: calc(100% - 1.04 * var(--palabra));
-    display: flex;
-    align-items: flex-end;
-    gap: 0.375rem;
-    width: auto;
+}
+@keyframes pase-mapa-entra {
+  from {
+    opacity: 0;
+    transform: translateY(105%);
   }
-  .pase-manzanas-numero b {
-    font-size: calc(var(--palabra) * 1.3);
-    line-height: 0.74;
-  }
-  .pase-manzanas-numero span {
-    font-size: calc(var(--palabra) * 0.42);
-    line-height: 0.9;
+}
+@keyframes pase-mapa-sello {
+  from {
+    opacity: 0;
+    scale: 1.7;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pase-manzanas :is(*, ::before) {
-    transition: none;
-    animation: none;
+  .pase-mapa :is(*, ::before, ::after) {
+    transition: none !important;
+    animation: none !important;
   }
 }
 /* Sin JavaScript no se cuenta nada solo ni hay con qué cambiar de lado: los tres pasos de cada uno, escritos. */
 @media (scripting: none) {
-  .pase-manzanas {
+  .pase-mapa {
     height: auto;
     container-type: normal;
     padding: 4rem 1rem;
     background: var(--fondo);
   }
-  .pase-manzanas > :not(.pase-manzanas-hoja),
-  .pase-manzanas :is(.pase-manzanas-selector, .pase-manzanas-plano, .pase-manzanas-pasos svg) {
+  .pase-mapa > :not(.pase-mapa-encima),
+  .pase-mapa :is(.pase-mapa-selector, .pase-mapa-cuentos, .pase-mapa-credito, .pase-mapa-aviso, .pase-mapa-pasos svg) {
     display: none;
   }
-  .pase-manzanas :is(.pase-manzanas-hoja, .pase-manzanas-todo, .pase-manzanas-panel, .pase-manzanas-pasos, .pase-manzanas-pasos p, .pase-manzanas-pasos h3) {
+  .pase-mapa :is(.pase-mapa-encima, .pase-mapa-panel, .pase-mapa-pasos, .pase-mapa-pasos ol, .pase-mapa-pasos p, .pase-mapa-pasos h3) {
     position: static;
     display: block;
     width: auto;
     height: auto;
     max-width: none;
     padding: 0;
-    background: none;
+    box-shadow: none;
     clip-path: none;
-    color: var(--texto);
-    opacity: 1;
-    text-align: left;
+    font-size: 1rem;
     translate: none;
-    visibility: visible;
   }
-  .pase-manzanas-pasos + .pase-manzanas-pasos {
+  .pase-mapa-pasos + .pase-mapa-pasos {
     margin-top: 2.5rem;
   }
-  .pase-manzanas-pasos h3 {
+  .pase-mapa .pase-mapa-pasos h3 {
     margin-bottom: 1rem;
     font-size: 1.25rem;
     font-weight: 600;
   }
-  .pase-manzanas-pasos ol {
+  .pase-mapa .pase-mapa-pasos ol {
     display: grid;
     gap: 1rem;
   }
-  .pase-manzanas-pasos button {
+  .pase-mapa-pasos button {
     color: var(--texto);
     font-size: 2.2rem;
-  }
-}
-@keyframes pase-manzanas-salta {
-  from {
-    opacity: 0.2;
-    transform: translateY(0.09em);
-  }
-}
-@keyframes pase-manzanas-sello {
-  from {
-    opacity: 0;
-    scale: 1.7;
   }
 }
 
