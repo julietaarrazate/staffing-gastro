@@ -29,6 +29,8 @@ from app.modules.identity.api.dependencies import (
 )
 from app.modules.identity.domain.entities import User
 from app.modules.identity.domain.value_objects import UserRole
+from app.modules.review.api.dependencies import get_review_repository
+from app.modules.review.domain.repositories import ReviewRepository
 from app.modules.shift.api.dependencies import (
     FeedOriginDep,
     get_my_company_id,
@@ -43,6 +45,7 @@ from app.modules.shift.api.schemas import (
     InvitationStatus,
     InviteWorkerRequest,
     MyInvitationResponse,
+    MyReviewResponse,
     ShiftInvitationResponse,
     CompanyCheckInRequest,
     EventInput,
@@ -87,7 +90,7 @@ from app.modules.shift.domain.invitacion import (
     TopeDeInvitacionesError,
     TurnoNoInvitableError,
 )
-from app.modules.shift.domain.value_objects import OPEN_STATUSES
+from app.modules.shift.domain.value_objects import COMPLETED_STATUSES, OPEN_STATUSES
 from app.modules.subscription.domain.exceptions import PublishingNotAllowedError
 from app.modules.verification.api.dependencies import get_verification_service
 from app.modules.verification.application.services import VerificationService
@@ -104,6 +107,7 @@ AuthUserDep = Annotated[User, Depends(get_current_user)]
 CompaniesDep = Annotated[CompanyProfileRepository, Depends(get_company_repository)]
 VerificationDep = Annotated[VerificationService, Depends(get_verification_service)]
 WorkersDep = Annotated[WorkerProfileRepository, Depends(get_worker_repository)]
+ReviewsDep = Annotated[ReviewRepository, Depends(get_review_repository)]
 # Paginación (R2.1, docs/reference/API.md#paginación): límite generoso por defecto para
 # no romper pantallas existentes, tope duro de 100 para no exponer tablas
 # completas cuando la plataforma crezca.
@@ -449,12 +453,18 @@ async def feed(
 )
 async def my_shifts(
     company_id: CompanyIdDep,
+    current_user: AuthUserDep,
     service: ServiceDep,
     workers: WorkersDep,
+    reviews: ReviewsDep,
     limit: LimitDep = 50,
     offset: OffsetDep = 0,
 ):
-    """Anota el nombre del trabajador asignado, que el comercio necesita para
+    """Los turnos activos van siempre completos y por fecha; `limit` y `offset`
+    son del historial (`list_company_panel`). Con un tope sobre todos, un evento
+    de 50 puestos sacaba del panel a los turnos de mañana.
+
+    Anota el nombre del trabajador asignado, que el comercio necesita para
     leer su propio panel ("Juan va en camino", no "Va en camino"). Va acá y no
     en `_with_company_info` a propósito: esta ruta está acotada al
     `company_id` del que pregunta, mientras que el feed y `/shifts/mine` los
@@ -467,6 +477,9 @@ async def my_shifts(
     pending = await service.pending_applicant_counts(shifts)
     eligible = await service.eligible_applicant_counts(shifts, pending)
     invitations = await service.resumen_de_invitaciones(shifts)
+    my_reviews = await reviews.by_reviewer_in_shifts(
+        current_user.id, [s.id for s in shifts if s.status in COMPLETED_STATUSES]
+    )
     responses = []
     for shift in shifts:
         response = ShiftResponse.model_validate(shift)
@@ -477,6 +490,8 @@ async def my_shifts(
         response.invitations_declined_count = resumen.dijeron_que_no if resumen else 0
         response.invitations_expired_count = resumen.vencidas if resumen else 0
         response.covered_by_invitation = resumen.cubierto_por_invitacion if resumen else False
+        if shift.id in my_reviews:
+            response.my_review = MyReviewResponse.model_validate(my_reviews[shift.id])
         if shift.worker_profile_id:
             response.worker_name = names.get(shift.worker_profile_id)
         responses.append(response)

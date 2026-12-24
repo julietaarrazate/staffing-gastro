@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
  * Helpers compartidos por los specs E2E. No hay backend real en CI: todo
@@ -173,4 +173,29 @@ export function isoDesdeJueves(dias: number, hora = "20:00"): string {
 export async function confirmarEleccion(page: Page, nombre: string, verbo: "elegir" | "aceptar" = "elegir") {
   const pregunta = page.getByRole("dialog", { name: `¿${verbo === "elegir" ? "Elegís" : "Aceptás"} a ${nombre}?` });
   await pregunta.getByRole("button", { name: `Sí, ${verbo} a ${nombre}`, exact: true }).click();
+}
+
+/**
+ * Los textos que no entran en su lugar: más anchos que su elemento, o tapados
+ * por un contenedor que recorta. Mide la letra y no `scrollWidth`, que
+ * redondea: con medio píxel de más, la misma pantalla pasaba con el navegador
+ * de la sesión y fallaba con el de GitHub (2026-12-24, #956).
+ */
+export async function textosCortados(textos: Locator): Promise<(string | null)[]> {
+  return textos.evaluateAll((els) =>
+    els
+      .filter((el) => {
+        const rango = document.createRange();
+        rango.selectNodeContents(el);
+        const letra = rango.getBoundingClientRect();
+        if (letra.width > el.getBoundingClientRect().width + 0.1) return true;
+        for (let c = el.parentElement; c; c = c.parentElement) {
+          if (getComputedStyle(c).overflowX === "visible") continue;
+          const caja = c.getBoundingClientRect();
+          if (letra.right > caja.right + 0.1 || letra.left < caja.left - 0.1) return true;
+        }
+        return false;
+      })
+      .map((el) => el.textContent)
+  );
 }

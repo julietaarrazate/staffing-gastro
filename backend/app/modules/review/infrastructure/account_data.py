@@ -41,11 +41,17 @@ class ReviewAccountData(AccountDataSection):
         )
 
         def _row(review: ReviewModel, other_key: str, other_id: Any) -> dict[str, Any]:
+            oculto = review.comment_hidden_at is not None
+            es_suyo = review.reviewer_user_id == user.id
             return {
                 "turno_id": str(review.shift_id),
                 other_key: names.get(other_id),
                 "puntaje": review.rating,
-                "comentario": review.comment,
+                # Un comentario que la administración ocultó va entero para
+                # quien lo escribió. A quien lo recibió se le dice que está
+                # guardado, sin el texto: puede llevar datos de otra persona.
+                "comentario": review.comment if es_suyo or not oculto else None,
+                **({"comentario_oculto_en_la_app": True} if oculto else {}),
                 "fecha": iso(review.created_at),
             }
 

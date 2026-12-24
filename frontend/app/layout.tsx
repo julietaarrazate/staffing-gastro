@@ -13,6 +13,7 @@ import BottomNav from "@/components/BottomNav";
 import { AvisosProvider } from "@/lib/avisos";
 import ImpersonationBanner from "@/components/ImpersonationBanner";
 import EmailSinConfirmar from "@/components/EmailSinConfirmar";
+import PerfilSinTerminar from "@/components/PerfilSinTerminar";
 import CapturaOrigen from "@/components/CapturaOrigen";
 import ActualizadorVersion from "@/components/ActualizadorVersion";
 import RegistroServiceWorker from "@/components/RegistroServiceWorker";
@@ -153,6 +154,7 @@ export default function RootLayout({
                 <RegistroServiceWorker />
                 <ImpersonationBanner />
                 <EmailSinConfirmar />
+                <PerfilSinTerminar />
                 <TerminosNuevos />
                 <Navbar />
                 {/* Sin botones flotantes globales (Julieta, 2026-08-16: "no

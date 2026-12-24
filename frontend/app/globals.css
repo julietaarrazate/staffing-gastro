@@ -4184,16 +4184,20 @@ body:has([data-landing]) main {
   background: var(--suave-tecla);
   box-shadow: var(--suave-sombra-alta);
 }
-/* Las columnas se acomodan solas (con la letra grande pasan a menos). La
-   raya va a la izquierda de cada cifra y la grilla se corre 13 px: el
-   contenedor con overflow hidden recorta la de la primera columna de cada
-   renglón. */
+/* Columnas iguales mientras entren, y ninguna más angosta que su número:
+   con columnas fijas, a 360 y 375 px «38,7 km» salía cortado (2026-12-24).
+   Con la letra grande pasan a menos por renglón. La raya va a la izquierda
+   de cada cifra y la fila se corre 13 px: el contenedor con overflow hidden
+   recorta la de la primera columna de cada renglón. */
 .cifras-destacada {
-  grid-template-columns: repeat(auto-fit, minmax(4.75rem, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   row-gap: 0.75rem;
   margin-left: -13px;
 }
 .cifras-destacada > div {
+  flex: 1 1 4.75rem;
+  min-width: min-content;
   padding-left: 12px;
   border-left: 1px solid var(--color-line);
 }

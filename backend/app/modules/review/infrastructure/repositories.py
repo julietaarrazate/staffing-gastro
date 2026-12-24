@@ -1,8 +1,10 @@
 """Adaptador SQLAlchemy del ReviewRepository."""
 
+from collections.abc import Sequence
+from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -31,6 +33,8 @@ def _to_entity(model: ReviewModel) -> Review:
         rating=model.rating,
         comment=model.comment,
         created_at=model.created_at,
+        comment_hidden_at=model.comment_hidden_at,
+        comment_hidden_by=model.comment_hidden_by,
     )
 
 
@@ -82,6 +86,48 @@ class SqlAlchemyReviewRepository(ReviewRepository):
         result = await self._session.execute(stmt)
         model = result.scalar_one_or_none()
         return _to_entity(model) if model else None
+
+    async def get_by_id(self, review_id: UUID) -> Review | None:
+        model = await self._session.get(ReviewModel, review_id)
+        return _to_entity(model) if model else None
+
+    async def by_reviewer_in_shifts(
+        self, reviewer_user_id: UUID, shift_ids: Sequence[UUID]
+    ) -> dict[UUID, Review]:
+        if not shift_ids:
+            return {}
+        stmt = select(ReviewModel).where(
+            ReviewModel.shift_id.in_(shift_ids),
+            ReviewModel.reviewer_user_id == reviewer_user_id,
+        )
+        result = await self._session.execute(stmt)
+        return {m.shift_id: _to_entity(m) for m in result.scalars().all()}
+
+    async def list_involving(self, user_id: UUID, *, limit: int, offset: int) -> list[Review]:
+        stmt = (
+            select(ReviewModel)
+            .where(
+                or_(
+                    ReviewModel.reviewee_user_id == user_id,
+                    ReviewModel.reviewer_user_id == user_id,
+                )
+            )
+            .order_by(ReviewModel.created_at.desc(), ReviewModel.id)
+            .limit(limit)
+            .offset(offset)
+        )
+        result = await self._session.execute(stmt)
+        return [_to_entity(m) for m in result.scalars().all()]
+
+    async def set_comment_hidden(
+        self, review_id: UUID, *, by: UUID | None, at: datetime | None
+    ) -> None:
+        await self._session.execute(
+            update(ReviewModel)
+            .where(ReviewModel.id == review_id)
+            .values(comment_hidden_at=at, comment_hidden_by=by)
+        )
+        await self._session.commit()
 
     async def list_by_shift(self, shift_id: UUID) -> list[Review]:
         stmt = select(ReviewModel).where(ReviewModel.shift_id == shift_id)

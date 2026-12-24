@@ -49,6 +49,12 @@ class ReviewModel(Base):
 
     rating: Mapped[int] = mapped_column(Integer, nullable=False)
     comment: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    # La administración ocultó el comentario: cuándo y quién. Sin clave foránea,
+    # como en `admin_actions`: la marca queda aunque esa cuenta se dé de baja.
+    comment_hidden_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    comment_hidden_by: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

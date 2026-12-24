@@ -107,7 +107,11 @@ sólo los archivos del área, y la completa una vez antes del push. No uses
   La máquina de GitHub tiene 2; ésta, 4. `taskset -c 0,1 npx next start -p 3100`
   y `taskset -c 0,1 npx playwright test <spec> --workers=2 --trace off`
   reproducen casi todo: esperas que faltan y pruebas que no entran en su
-  tiempo. El 2026-12-24 cuatro pruebas de la landing cayeron así en el #953,
+  tiempo. **Y con su navegador:** GitHub usa el «headless shell» de Playwright y
+  la sesión, el Chromium entero; con
+  `PW_EXECUTABLE_PATH=/opt/pw-browsers/chromium_headless_shell` es el mismo. El
+  2026-12-24 un texto que se pasaba medio píxel cayó sólo allá (#956). Para ver
+  si un texto entra, `textosCortados` de `e2e/mocks.ts`, no `scrollWidth`. El 2026-12-24 cuatro pruebas de la landing cayeron así en el #953,
   a 45 minutos del cupo por corrida. **Toda prueba que use más de la mitad de
   su límite con dos procesadores** (30 s; 90 con `test.slow()`) se parte o se
   alivia antes de subir. Con `page.clock`, `runFor` ejecuta cada cuadro: si la

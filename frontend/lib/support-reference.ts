@@ -16,10 +16,17 @@ export type SupportPrefill = {
   category: Extract<TicketCategory, "turno" | "comercio">;
   shiftId: string | null;
   companyId: string | null;
+  /** El asunto ya escrito, si el enlace dice sobre qué es. */
+  subject: string;
 };
 
 export function reportShiftHref(shiftId: string): string {
   return `/support?categoria=turno&turno=${encodeURIComponent(shiftId)}`;
+}
+
+/** «Reportar» un comentario recibido: la consulta va atada al turno de la reseña. */
+export function reportReviewHref(shiftId: string): string {
+  return `${reportShiftHref(shiftId)}&sobre=resena`;
 }
 
 export function reportCompanyHref(companyId: string): string {
@@ -35,9 +42,12 @@ export function parseSupportPrefill(params: ParamReader): SupportPrefill | null 
   const shiftId = shift && ID_SHAPE.test(shift) ? shift : null;
   const companyId = company && ID_SHAPE.test(company) ? company : null;
   const category = params.get("categoria");
-  if (category === "turno" && shiftId) return { category: "turno", shiftId, companyId: null };
+  if (category === "turno" && shiftId) {
+    const subject = params.get("sobre") === "resena" ? "El comentario de una reseña que recibí" : "";
+    return { category: "turno", shiftId, companyId: null, subject };
+  }
   if (category === "comercio" && companyId) {
-    return { category: "comercio", shiftId: null, companyId };
+    return { category: "comercio", shiftId: null, companyId, subject: "" };
   }
   return null;
 }

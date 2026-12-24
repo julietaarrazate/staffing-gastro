@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
+import { setPerfilFaltanteHandler } from "@/lib/perfil-faltante";
 import type { ApplicationStatus, UnassignedReason } from "@/lib/types";
 import {
   appliedShiftIds,
@@ -10,9 +11,10 @@ import {
 } from "./applications";
 
 const post = vi.fn();
+const get = vi.fn();
 vi.mock("@/lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api")>()),
-  api: { post: (...a: unknown[]) => post(...a) },
+  api: { post: (...a: unknown[]) => post(...a), get: (...a: unknown[]) => get(...a) },
 }));
 
 function application(shift_id: string, status: ApplicationStatus, motivo?: UnassignedReason) {
@@ -111,6 +113,22 @@ describe("enviarPostulacion (carril urgente, ADR-0034)", () => {
     await expect(
       enviarPostulacion({ token: "tok", shift: { ...turno, apply_commits: false }, key: "k", confirmar: vi.fn() })
     ).rejects.toBe(otro);
+  });
+
+  it("sin perfil no es un error: se abre el aviso para completarlo; con perfil, el 400 se propaga", async () => {
+    const aviso = vi.fn();
+    setPerfilFaltanteHandler(aviso);
+    const falla = new ApiError(400, "Primero creá tu perfil de trabajador");
+    const postularse = () =>
+      enviarPostulacion({ token: "tok", shift: { ...turno, apply_commits: false }, key: "k", confirmar: vi.fn() });
+    post.mockRejectedValueOnce(falla).mockRejectedValueOnce(falla);
+    get.mockRejectedValueOnce(new ApiError(404, "Todavía no creaste tu perfil de trabajador"));
+    expect(await postularse()).toBeNull();
+    expect(aviso).toHaveBeenCalledExactlyOnceWith("/turno/t1");
+    get.mockResolvedValueOnce({ id: "p1" });
+    await expect(postularse()).rejects.toBe(falla);
+    expect(aviso).toHaveBeenCalledTimes(1);
+    setPerfilFaltanteHandler(null);
   });
 });
 

@@ -244,6 +244,20 @@ class ShiftRepository(ABC):
         """Lista los turnos publicados por un comercio (más recientes primero, paginado)."""
 
     @abstractmethod
+    async def list_company_panel(
+        self, company_id: UUID, *, limit: int = 50, offset: int = 0
+    ) -> list[Shift]:
+        """Lo que ve el comercio en su panel: todos sus turnos activos, sin
+        tope y por fecha de inicio, y después los `limit` más nuevos del
+        historial (`HISTORY_STATUSES`).
+
+        `limit` y `offset` cuentan sólo sobre el historial: con `offset`, llega
+        nada más que la página que sigue. Uno que se canceló con la persona ya
+        en el local es activo hasta que alguien diga que está pago. Y un evento
+        con algún puesto activo viaja entero, para que «3/5 cubiertos» los
+        cuente a todos."""
+
+    @abstractmethod
     async def list_open(
         self,
         *,

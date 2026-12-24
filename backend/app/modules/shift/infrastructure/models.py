@@ -221,7 +221,8 @@ class ShiftModel(Base):
 
 # Índices compuestos (0040) para la forma real de las consultas calientes:
 # - feed y scheduler: `status IN (...) AND start_at ...`;
-# - panel del comercio (`list_by_company`): `company_id = ? ORDER BY created_at DESC`;
+# - turnos de un comercio, los últimos creados (`list_by_company`; el panel filtra por
+#   `company_id` y ordena por inicio): `company_id = ? ORDER BY created_at DESC`;
 # - referencia de pago (`hourly_pay_samples`) y filtro por ciudad del feed:
 #   `position = ? AND lower(city) = ?` — `ix_shifts_city` es sobre `city` a
 #   secas y no sirve para `lower(city)`.

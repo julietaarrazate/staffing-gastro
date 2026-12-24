@@ -62,8 +62,10 @@ export function porQueNoSeCancela(shift: Pick<Shift, "status" | "end_at">, now: 
  *
  * El panel arma su lista con `GET /shifts/me`, que no trae lo mismo que el
  * detalle: el detalle suma los datos del comercio (que en el panel propio no
- * se muestran) y no manda `worker_name`. Se pisa todo con lo nuevo salvo esos
- * campos; el nombre se conserva sólo si el trabajador sigue siendo el mismo.
+ * se muestran) y no manda ni `worker_name` ni la calificación que dejó el
+ * comercio. Se pisa todo con lo nuevo salvo esos campos; el nombre se conserva
+ * sólo si el trabajador sigue siendo el mismo. Vale también para lo que
+ * responden las acciones del panel (cerrar, marcar el pago…).
  */
 export function withFreshState(current: Shift, fresh: Shift): Shift {
   return {
@@ -73,6 +75,7 @@ export function withFreshState(current: Shift, fresh: Shift): Shift {
     company_logo_url: current.company_logo_url,
     company_cover_url: current.company_cover_url,
     company_verified: current.company_verified,
+    my_review: current.my_review,
     worker_name:
       fresh.worker_profile_id && fresh.worker_profile_id === current.worker_profile_id
         ? current.worker_name

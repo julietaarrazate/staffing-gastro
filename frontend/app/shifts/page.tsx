@@ -4,13 +4,15 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { getErrorMessage, isPlanLimitError } from "@/lib/errors";
-import { comercioSinPerfilTras400 } from "@/lib/perfil-faltante";
+import { faltaPerfilTras400 } from "@/lib/perfil-faltante";
 import { bienvenidaHref } from "@/lib/safe-next";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import { useIdempotencyKeys } from "@/lib/idempotency";
 import { useTapGuard } from "@/lib/use-tap-guard";
 import { useLiveRefresh } from "@/lib/live-refresh";
 import { coberturaPorEvento } from "@/lib/evento-cobertura";
+import { SIN_TURNOS, conCarga, type TurnosDelPanel } from "@/lib/historial-del-panel";
+import { useHistorialDelPanel } from "@/lib/use-historial-del-panel";
 import {
   cancelConfirmCopy,
   cancelEventConfirmCopy,
@@ -39,12 +41,13 @@ import { claveDeVista, claveDiaArgentina, diaEnPalabras, semanaArgentina, semana
 import { useNow } from "@/lib/use-now";
 import { formatPayCompact } from "@/lib/pay";
 import { formatShiftStartPhrase } from "@/lib/datetime";
-import { SKILL_LABELS, STATUS_LABELS, Shift } from "@/lib/types";
+import { SKILL_LABELS, STATUS_LABELS, Shift, type MyReview } from "@/lib/types";
 import SemanaTira from "@/components/SemanaTira";
 import MasAdelante, { type FilaFutura } from "@/components/MasAdelante";
 import { CLASE_TONO, TONO_ESTADO } from "@/components/worker/TurnoSuave";
 import TurnoPanel from "@/components/employer/TurnoPanel";
 import CieloPanel from "@/components/employer/CieloPanel";
+import HistorialEnCamino from "@/components/employer/HistorialEnCamino";
 import DejarDeEsperar from "@/components/employer/DejarDeEsperar";
 import { medirCubiertos } from "@/lib/invitaciones";
 import PanelCompu from "@/components/employer/PanelCompu";
@@ -214,7 +217,13 @@ function MyShiftsPanel() {
   const toast = useToast();
   const searchParams = useSearchParams();
   const pathname = usePathname();
-  const [shifts, setShifts] = useState<Shift[]>([]);
+  // Los activos llegan todos juntos; del historial, sólo lo más nuevo, y lo
+  // anterior al ir a esa semana (`useHistorialDelPanel`).
+  const [turnos, setTurnos] = useState<TurnosDelPanel>(SIN_TURNOS);
+  const shifts = turnos.shifts;
+  const cambiarTurno = useCallback((id: string, cambio: (s: Shift) => Shift) => {
+    setTurnos((antes) => ({ ...antes, shifts: antes.shifts.map((s) => (s.id === id ? cambio(s) : s)) }));
+  }, []);
   // La tira de días del cielo (`SemanaTira`, la misma de Mis turnos): qué
   // semana se ve (0 = la de hoy, en pasos de semanas) y, si se tocó uno, el
   // día (clave "YYYY-MM-DD" de Argentina). Sin día, la lista es la semana.
@@ -280,13 +289,13 @@ function MyShiftsPanel() {
     try {
       const data = await api.get<Shift[]>("/shifts/me", token);
       if (mine !== latestLoad.current) return;
-      setShifts(data);
+      setTurnos((antes) => conCarga(antes, data));
       setError(null);
       setSinPerfil(false);
     } catch (err) {
       // Un 400 puede ser «todavía no creaste tu comercio»: se confirma con el
       // perfil antes de decirlo.
-      const sin = mine === latestLoad.current && (await comercioSinPerfilTras400(err, token));
+      const sin = mine === latestLoad.current && (await faltaPerfilTras400(err, token, "employer"));
       if (mine !== latestLoad.current) return;
       if (sin) {
         setSinPerfil(true);
@@ -353,9 +362,11 @@ function MyShiftsPanel() {
 
   // Helper único para las acciones de estado del turno: registra qué tarjeta
   // está ocupada (para el indicador de carga), atrapa errores del POST (antes
-  // se dejaban sin manejar) y refresca la lista al terminar. Pasa por la
-  // guarda: no arranca si hay otra acción en curso, y cuando termina y la
-  // lista se redibuja deja un instante en el que ninguna otra arranca.
+  // se dejaban sin manejar) y refresca la lista al terminar: la fila cambia en
+  // su lugar con lo que respondió el servidor, y el resto se relee sin borrar
+  // lo que se está viendo. Pasa por la guarda: no arranca si hay otra acción en
+  // curso, y cuando termina y la lista se redibuja deja un instante en el que
+  // ninguna otra arranca.
   async function run(id: string, action: Action) {
     if (!token) return;
     const key = `${id}:${action}`;
@@ -380,7 +391,8 @@ function MyShiftsPanel() {
           router.push(`/shifts/${id}/candidates`);
           return;
         }
-        await load();
+        cambiarTurno(id, (s) => withFreshState(s, actualizado));
+        await load({ silent: true });
         if (action === "publish") {
           setPublicado(actualizado);
           setJustPublishedId(id);
@@ -410,8 +422,9 @@ function MyShiftsPanel() {
     await tapGuard.run(async () => {
       setBusy(key);
       try {
-        await api.post(`/shifts/${id}/company-check-in`, { on_time: aHorario }, token);
-        await load();
+        const actualizado = await api.post<Shift>(`/shifts/${id}/company-check-in`, { on_time: aHorario }, token);
+        cambiarTurno(id, (s) => withFreshState(s, actualizado));
+        await load({ silent: true });
       } catch (err) {
         toast(getErrorMessage(err, "No se pudo marcar la llegada"), "error");
         await load({ silent: true });
@@ -440,13 +453,16 @@ function MyShiftsPanel() {
   // «¿Llegó a horario?» respondido con la reseña (ADR-0047): la tarjeta deja
   // de preguntarlo sin recargar la lista.
   function llegadaRespondida(fresh: Shift) {
-    setShifts((prev) =>
-      prev.map((s) =>
-        s.id === fresh.id
-          ? { ...s, arrival_on_time_at_close: fresh.arrival_on_time_at_close, asks_arrival_at_close: fresh.asks_arrival_at_close }
-          : s
-      )
-    );
+    cambiarTurno(fresh.id, (s) => ({
+      ...s,
+      arrival_on_time_at_close: fresh.arrival_on_time_at_close,
+      asks_arrival_at_close: fresh.asks_arrival_at_close,
+    }));
+  }
+
+  // La fila no vuelve a preguntar si se va de la semana y se vuelve.
+  function calificado(id: string, my_review: MyReview) {
+    cambiarTurno(id, (s) => ({ ...s, my_review }));
   }
 
   async function askCancel(id: string) {
@@ -458,7 +474,7 @@ function MyShiftsPanel() {
       const fresh = await api.get<Shift>(`/shifts/${id}`, token, CANCEL_RECHECK_TIMEOUT_MS);
       // El diálogo se cerró (o se abrió otro) mientras llegaba: no se toca nada.
       if (cancelCheckRef.current !== check) return;
-      setShifts((prev) => prev.map((s) => (s.id === id ? withFreshState(s, fresh) : s)));
+      cambiarTurno(id, (s) => withFreshState(s, fresh));
       if (!isCancellable(fresh)) {
         // Terminó, se canceló o quedó sin cubrir mientras el panel estaba
         // abierto: la tarjeta ya muestra el estado nuevo.
@@ -559,7 +575,10 @@ function MyShiftsPanel() {
   })();
   const claveInicio = semana[0].clave;
   const claveFin = semana[6].clave;
-  const hayAntes = shifts.some((s) => claveDeVista(s, now) < claveInicio);
+  // La lista está cargada y es de fiar.
+  const cargado = !loading && !error && !sinPerfil;
+  const historial = useHistorialDelPanel({ token, listo: cargado, turnos, setTurnos, inicioDeSemana: claveInicio });
+  const hayAntes = turnos.desde !== null || shifts.some((s) => claveDeVista(s, now) < claveInicio);
   const conteoPorDia = useMemo(() => turnosPorDia(shifts.map((s) => claveDeVista(s, now))), [shifts, now]);
   // «Más adelante»: lo de semanas que vienen, los que buscan personal primero.
   const futuros: FilaFutura[] = ordenMasAdelante(shifts, claveFin).map((s) => ({
@@ -578,27 +597,31 @@ function MyShiftsPanel() {
   // En la compu, «Ver turno» (la protagonista, «Para atender», «En marcha»):
   // el día del turno en «Esta semana» y, ya dibujado, baja hasta su fila.
   const [filaPendiente, setFilaPendiente] = useState<string | null>(null);
-  const verTurno = (shift: Shift) => {
-    const clave = claveDeVista(shift, now);
-    setSemanaOffset(semanasHasta(clave, now));
-    setDiaElegido(clave);
-    setFilaPendiente(shift.id);
-  };
+  const verTurno = useCallback(
+    (shift: Shift) => {
+      const clave = claveDeVista(shift, now);
+      setSemanaOffset(semanasHasta(clave, now));
+      setDiaElegido(clave);
+      setFilaPendiente(shift.id);
+    },
+    [now]
+  );
   useEffect(() => {
-    if (!filaPendiente) return;
+    // Si esa semana todavía está llegando, espera.
+    if (!filaPendiente || historial.falta) return;
     const el = document.querySelector(`[data-shift-id="${filaPendiente}"]`);
     if (el) {
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       el.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
     }
     setFilaPendiente(null);
-  }, [filaPendiente, semanaOffset, dia]);
+  }, [filaPendiente, historial.falta, semanaOffset, dia]);
 
   // Un aviso (`?turno=<id>`): con la lista cargada, va al día de ese turno, baja
-  // hasta su fila y la deja marcada unos segundos, como en «Mis turnos». Si el
-  // turno no está, no pasa nada. Saca el parámetro de la URL (sin sumar
-  // historial): el mismo aviso funciona otra vez. Si la carga falló no se da por
-  // procesado.
+  // hasta su fila y la deja marcada unos segundos, como en «Mis turnos». Si no
+  // está pero queda historial por traer, se le pregunta la fecha al servidor. Si
+  // no aparece, no pasa nada. Saca el parámetro de la URL (sin sumar historial):
+  // el mismo aviso funciona otra vez. Si la carga falló no se da por procesado.
   useEffect(() => {
     if (!turnoParam) {
       turnoHandledRef.current = null;
@@ -606,25 +629,26 @@ function MyShiftsPanel() {
     }
     if (loading || error || sinPerfil || turnoHandledRef.current === turnoParam) return;
     turnoHandledRef.current = turnoParam;
+    const irA = (s: Shift) => {
+      verTurno(s);
+      setResaltado(s.id);
+    };
     const deAviso = shifts.find((s) => s.id === turnoParam);
-    if (deAviso) {
-      const clave = claveDeVista(deAviso, now);
-      setSemanaOffset(semanasHasta(clave, now));
-      setDiaElegido(clave);
-      setFilaPendiente(deAviso.id);
-      setResaltado(deAviso.id);
+    if (deAviso) irA(deAviso);
+    else if (token && turnos.desde !== null) {
+      api.get<Shift>(`/shifts/${turnoParam}`, token).then(irA, () => {});
     }
     const rest = new URLSearchParams(searchParams.toString());
     rest.delete("turno");
     const qs = rest.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-  }, [turnoParam, loading, error, sinPerfil, shifts, now, router, pathname, searchParams]);
+  }, [turnoParam, loading, error, sinPerfil, shifts, turnos.desde, token, verTurno, router, pathname, searchParams]);
 
   useEffect(() => {
-    if (!resaltado) return;
+    if (!resaltado || historial.falta) return;
     const t = setTimeout(() => setResaltado(null), 3500);
     return () => clearTimeout(t);
-  }, [resaltado]);
+  }, [resaltado, historial.falta]);
 
   // Enlace a un grupo (`?tab=buscando`): con la lista cargada, si de ese grupo
   // no hay nada en la semana que se ve salta a la semana del turno que más
@@ -688,8 +712,7 @@ function MyShiftsPanel() {
   // Se listan sólo los grupos con contenido (no tiene sentido mostrar cuatro
   // estados vacíos apilados).
   const visibleFamilies: Family[] = GRUPOS.filter((family) => families[family].length > 0);
-  // Lo que responde el cielo: sólo cuando la lista está cargada y es de fiar.
-  const cargado = !loading && !error && !sinPerfil;
+  // Lo que responde el cielo.
   const resumen = useMemo(() => (cargado ? resumenPanel(shifts) : null), [cargado, shifts]);
   // Lo más urgente: un turno terminado que falta cerrar o cobrar. Lleva el tomate
   // de la pantalla; «Elegir a quién va» (de otro turno, más adelante) pasa a negro.
@@ -704,10 +727,12 @@ function MyShiftsPanel() {
         return a === "finish" || a === "markPaid";
       })?.id ?? null)
     : null;
-  const titulo = useMemo(() => (cargado ? tituloDelDia(shifts, dia, now) : null), [cargado, shifts, dia, now]);
+  // De una semana que todavía está llegando no se dice cuántos turnos hubo.
+  const contado = cargado && !(dia && historial.falta);
+  const titulo = useMemo(() => (contado ? tituloDelDia(shifts, dia, now) : null), [contado, shifts, dia, now]);
   // La compu (ADR-0032): la tarjeta «Esta semana» del cielo y «Para atender»
   // de la hoja salen de los mismos turnos que ya se cargan, sin pedidos nuevos.
-  const semanaCard = cargado ? estaSemana(shifts, semana, now) : null;
+  const semanaCard = cargado && !historial.falta ? estaSemana(shifts, semana, now) : null;
   const proximo = cargado ? proximoTurno(shifts, now) : null;
   const ultimo = cargado && !proximo ? ultimoTurno(shifts, now) : null;
   const porAtender = cargado ? paraAtender(shifts) : [];
@@ -776,6 +801,7 @@ function MyShiftsPanel() {
           vistos={vistos}
           conteoPorDia={conteoPorDia}
           hayAntes={hayAntes}
+          historial={historial}
           futuros={futuros}
           onElegirDia={setDiaElegido}
           onSemana={(paso) => {
@@ -813,6 +839,8 @@ function MyShiftsPanel() {
             shift.status === "finalizado" || shift.status === "pagado" ? (
               <ReviewBox
                 shiftId={shift.id}
+                miResena={shift.my_review}
+                onCalificado={(r) => calificado(shift.id, r)}
                 onMiNota={onMiNota}
                 preguntarLlegada={shift.asks_arrival_at_close === true}
                 minutosTarde={shift.arrival_late_minutes ?? null}
@@ -981,7 +1009,7 @@ function MyShiftsPanel() {
               tarjeta de 360px y media pantalla vacía, grupo tras grupo
               (auditoría visual 2026-09-24, A3). Ahora dos familias de un
               turno cada una comparten fila, cada una con su título. */}
-          {vistos.length === 0 && (
+          {vistos.length === 0 && !historial.falta && (
             // Desde `lg` (ADR-0032, revisión del 2026-11-30) el vacío se
             // compone en su columna: el dibujo grande, el título, qué viene
             // (o qué fue) y, con la semana entera vacía, las acciones. En el
@@ -1068,8 +1096,10 @@ function MyShiftsPanel() {
                             <CobroEnElTurno shift={shift} />
                             <ReviewBox
                               shiftId={shift.id}
+                              miResena={shift.my_review}
+                              onCalificado={(r) => calificado(shift.id, r)}
                               preguntarLlegada={shift.asks_arrival_at_close === true}
-                minutosTarde={shift.arrival_late_minutes ?? null}
+                              minutosTarde={shift.arrival_late_minutes ?? null}
                               onLlegadaRespondida={llegadaRespondida}
                             />
                           </div>
@@ -1081,6 +1111,7 @@ function MyShiftsPanel() {
               );
             })}
           </div>
+          <HistorialEnCamino historial={historial} />
           <MasAdelante filas={futuros} onElegir={irADia} />
         </>
       )}
