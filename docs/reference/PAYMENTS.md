@@ -40,7 +40,10 @@ Cuando se implemente el pago real, el dominio debería contemplar:
 ## Reglas de negocio (hoy)
 
 - Sólo el **comercio dueño** puede marcar un turno como pagado.
-- Sólo se marca pagado un turno ya **finalizado**.
+- Sólo se marca pagado un turno ya **finalizado**. La excepción es uno que el
+  comercio **canceló con la persona ya en el local**: puede registrar que le pagó lo
+  que trabajó. Se guarda `paid_at` y el turno sigue `cancelado`; no suma ni resta en
+  «paga a tiempo» ([ADR-0053](../adr/ADR-0053-ningun-turno-queda-trabado.md)).
 - `pagado` es un estado **terminal** del turno.
 
 ## Qué falta (para producción)

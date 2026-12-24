@@ -338,16 +338,7 @@ async def test_el_scheduler_corre_los_chequeos_inyectados_y_duerme_hasta_su_dead
     async def nada(*_args, **_kwargs):
         return None
 
-    for name in (
-        "run_attendance_check",
-        "run_escalation_check",
-        "run_coverage_check",
-        "run_invitation_round_check",
-        "run_finish_check",
-        "run_available_now_cleanup",
-        "run_subscription_expiry_check",
-        "run_retention_cleanup",
-    ):
+    for name in [n for n in dir(scheduler) if n.startswith("run_")]:
         monkeypatch.setattr(scheduler, name, nada)
 
     class Corte(Exception):

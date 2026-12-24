@@ -1,4 +1,5 @@
-import { formatShiftTime, isTodayInArgentina } from "@/lib/datetime";
+import { formatShiftStartPhrase, formatShiftTime, isTodayInArgentina } from "@/lib/datetime";
+import { limiteParaConfirmar } from "@/lib/plazos-turno";
 import { SKILL_LABELS, type Shift, type ShiftApplication, type ShiftStatus } from "@/lib/types";
 
 /**
@@ -12,6 +13,10 @@ import { SKILL_LABELS, type Shift, type ShiftApplication, type ShiftStatus } fro
  *     `hoy-por-empezar`   faltan 60 min o menos → «Empezás en 28 min»
  *     `hoy-en-curso`      marcó la llegada, no terminó → «Estás en <local> hasta las 02:00»
  *     `hoy-empezo`        ya empezó y no marcó la llegada → «Tu turno en <local> empezó a las 20:00»
+ *   `te-eligieron`      → la eligieron y corre el plazo para confirmar (ADR-0053),
+ *                         sea para hoy o para otro día → «Te eligieron». Va antes que
+ *                         `hoy-mas-tarde`, que puede esperar; un turno sin confirmar
+ *                         nunca dice «Hoy trabajás».
  *   `con-error`         → el feed no cargó (el vacío de abajo es el cartel de error)
  *   `con-turnos`        → hay turnos para mostrar → «Hay turno a la vuelta»
  *   `tranquilo`         → no hay ninguno          → «Todo tranquilo por ahora»
@@ -57,9 +62,18 @@ export type InicioEstado =
   | { tipo: "hoy-en-curso"; turno: TurnoDeHoy }
   /** Ya pasó la hora de inicio y todavía no marcó la llegada. */
   | { tipo: "hoy-empezo"; turno: TurnoDeHoy }
+  /** La eligieron: `cuando` es «hoy a las 20:00» y `hasta`, «las 15:30». */
+  | { tipo: "te-eligieron"; turno: TurnoDeHoy; cuando: string; hasta: string }
   | { tipo: "con-error" }
   | { tipo: "con-turnos" }
   | { tipo: "tranquilo" };
+
+/** Los cuatro del turno de hoy: los únicos con «Tu turno de hoy» en la compu. */
+export type InicioDeHoy = Extract<InicioEstado, { tipo: `hoy-${string}` }>;
+
+export function esDeHoy(estado: InicioEstado): estado is InicioDeHoy {
+  return estado.tipo.startsWith("hoy-");
+}
 
 export interface InicioEntrada {
   /** `GET /applications/mine`; vacío si falló o no hay. */
@@ -89,6 +103,8 @@ function turnoAsignadoDeHoy(
     const shift = p.shift;
     if (p.status !== "aceptada" || !shift) continue;
     if (!TURNO_QUE_SE_TRABAJA.has(shift.status)) continue;
+    // Todavía no confirmó y le corre el plazo: es de `te-eligieron`.
+    if (limiteParaConfirmar(shift, ahora)) continue;
     const inicio = new Date(shift.start_at).getTime();
     const fin = new Date(shift.end_at).getTime();
     if (Number.isNaN(inicio) || Number.isNaN(fin) || fin <= t) continue;
@@ -103,13 +119,25 @@ function turnoAsignadoDeHoy(
   return lista[0].shift;
 }
 
+/** El turno para el que la eligieron y todavía no confirmó: el del plazo que
+ * vence antes. */
+function turnoPorConfirmar(postulaciones: InicioEntrada["postulaciones"], ahora: Date): Shift | null {
+  const porConfirmar = postulaciones.flatMap((p) =>
+    p.status === "aceptada" && p.shift && limiteParaConfirmar(p.shift, ahora) ? [p.shift] : []
+  );
+  porConfirmar.sort((a, b) => new Date(a.confirm_by as string).getTime() - new Date(b.confirm_by as string).getTime());
+  return porConfirmar[0] ?? null;
+}
+
 /** ¿Hace falta el reloj? Sólo si hay un turno aceptado, en un estado que se
- * trabaja, que está en curso o empieza dentro de las próximas 24 h. */
+ * trabaja, que está en curso o empieza dentro de las próximas 24 h, o uno al
+ * que le corre el plazo para confirmar. */
 export function relojNecesario(postulaciones: InicioEntrada["postulaciones"], ahora: Date): boolean {
   const t = ahora.getTime();
   return postulaciones.some((p) => {
     const shift = p.shift;
     if (p.status !== "aceptada" || !shift || !TURNO_QUE_SE_TRABAJA.has(shift.status)) return false;
+    if (limiteParaConfirmar(shift, ahora)) return true;
     const inicio = new Date(shift.start_at).getTime();
     const fin = new Date(shift.end_at).getTime();
     if (Number.isNaN(inicio) || Number.isNaN(fin)) return false;
@@ -131,15 +159,25 @@ function datosDelTurno(shift: Shift): TurnoDeHoy {
 export function decidirInicio(entrada: InicioEntrada): InicioEstado {
   if (entrada.cargando) return { tipo: "cargando" };
   const shift = turnoAsignadoDeHoy(entrada.postulaciones, entrada.ahora);
-  if (shift) {
+  const falta = shift ? new Date(shift.start_at).getTime() - entrada.ahora.getTime() : Infinity;
+  if (shift && falta <= MINUTOS_PARA_EMPEZAR * 60_000) {
     const turno = datosDelTurno(shift);
-    const falta = new Date(shift.start_at).getTime() - entrada.ahora.getTime();
     if (falta <= 0) {
       return LLEGADA_MARCADA.has(shift.status) ? { tipo: "hoy-en-curso", turno } : { tipo: "hoy-empezo", turno };
     }
-    if (falta > MINUTOS_PARA_EMPEZAR * 60_000) return { tipo: "hoy-mas-tarde", turno };
     return { tipo: "hoy-por-empezar", turno, minutos: Math.max(1, Math.ceil(falta / 60_000)) };
   }
+  const porConfirmar = turnoPorConfirmar(entrada.postulaciones, entrada.ahora);
+  const hasta = porConfirmar && limiteParaConfirmar(porConfirmar, entrada.ahora);
+  if (porConfirmar && hasta) {
+    return {
+      tipo: "te-eligieron",
+      turno: datosDelTurno(porConfirmar),
+      cuando: formatShiftStartPhrase(porConfirmar.start_at, entrada.ahora),
+      hasta,
+    };
+  }
+  if (shift) return { tipo: "hoy-mas-tarde", turno: datosDelTurno(shift) };
   if (entrada.conError) return { tipo: "con-error" };
   return entrada.turnosParaMostrar > 0 ? { tipo: "con-turnos" } : { tipo: "tranquilo" };
 }

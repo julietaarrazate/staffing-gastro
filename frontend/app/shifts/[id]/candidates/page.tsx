@@ -8,23 +8,30 @@ import { getErrorMessage, isNotFound } from "@/lib/errors";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import { isCancellable } from "@/lib/cancelar-turno";
 import { useIdempotencyKeys } from "@/lib/idempotency";
+import { useTapGuard } from "@/lib/use-tap-guard";
+import { limiteParaConfirmar } from "@/lib/plazos-turno";
+import { firstNameOf } from "@/lib/shift-next-step";
 import { Applicant, CandidateMatch, SKILL_LABELS, STATUS_LABELS, Shift } from "@/lib/types";
 import { formatShiftStartPhrase, formatShiftWhen } from "@/lib/datetime";
 import {
   activeApplicantCount,
   isUnassigned,
   motivosDe,
+  porQueNoHayAQuienElegir,
   rotuloDelPrimero,
   unassignedLabel,
 } from "@/lib/applicants";
 import CandidatoDestacado from "@/components/candidate/CandidatoDestacado";
 import CandidatoFila from "@/components/candidate/CandidatoFila";
+import ConfirmarEleccion, { type PersonaPorElegir } from "@/components/candidate/ConfirmarEleccion";
 import FichaCandidato from "@/components/candidate/FichaCandidato";
 import GuaranteeCard from "@/components/candidate/GuaranteeCard";
 import OidoElegido from "@/components/candidate/OidoElegido";
+import DejarDeEsperar from "@/components/employer/DejarDeEsperar";
 import { BotonInvitar } from "@/components/employer/Invitar";
 import type { InvitacionDelTurno } from "@/lib/invitaciones";
 import {
+  Button,
   CardSkeletons,
   EmptyState,
   ErrorBanner,
@@ -34,6 +41,7 @@ import {
 } from "@/components/ui";
 import { useLiveRefresh } from "@/lib/live-refresh";
 import { useEsCompu } from "@/lib/use-es-compu";
+import { useNow } from "@/lib/use-now";
 import { usePegajosa } from "@/lib/use-pegajosa";
 import { ChevronLeftIcon, UsersIcon } from "@/components/icons";
 
@@ -50,6 +58,9 @@ const ASSIGNABLE_STATUSES = ["publicado", "buscando_personal"];
  */
 function useLoadedList<T>(path: string, token: string | null | undefined) {
   const [items, setItems] = useState<T[]>([]);
+  // ¿El servidor contestó bien al menos una vez? Sin eso, una lista vacía no
+  // dice que no haya nadie: no se sabe.
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState(false);
   const [notFound, setNotFound] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -64,6 +75,7 @@ function useLoadedList<T>(path: string, token: string | null | undefined) {
       const data = await api.get<T[]>(path, token);
       if (mine !== latest.current) return;
       setItems(data);
+      setLoaded(true);
       setError(false);
       setNotFound(false);
     } catch (err) {
@@ -79,7 +91,7 @@ function useLoadedList<T>(path: string, token: string | null | undefined) {
       if (mine === latest.current) setLoading(false);
     }
   }, [path, token]);
-  return { items, error, notFound, loading, reload };
+  return { items, loaded, error, notFound, loading, reload };
 }
 
 function ShiftCandidatesContent() {
@@ -109,6 +121,7 @@ function ShiftCandidatesContent() {
   // falla, se conservan y se avisa.
   const {
     items: applicants,
+    loaded: appsLoaded,
     error: appsError,
     notFound: appsNotFound,
     loading: loadingApps,
@@ -126,19 +139,32 @@ function ShiftCandidatesContent() {
   // se puede ver junto al aviso.
   const turnoNoEncontrado = appsNotFound || shiftNotFound;
   const shift = turnoNoEncontrado ? null : shiftCargado;
+  // Mientras se espera a quien se eligió, el reloj corre: «hasta las 15:30» no
+  // puede seguir en pantalla a las 15:40.
+  const now = useNow(30_000, shift?.status === "asignado");
   // Sin el estado del turno no se ofrece «Asignar»: se carga o se reintenta.
   const canAssign = shift !== null && ASSIGNABLE_STATUSES.includes(shift.status);
+  // Quien ya tiene un turno a esa hora se marca al elegir y también mientras se
+  // espera a quien se eligió: ahí se decide si conviene no esperar más, y la
+  // lista no puede mostrar «Disponible» a quien no puede ir. A quien se eligió no
+  // le va. (Lo de verificar la identidad sí es sólo al elegir: promete «vas a
+  // poder elegir», y con el turno asignado eso no se sabe.)
+  const marcaOcupada = (a: Applicant) =>
+    Boolean(a.ocupado_a_esa_hora) &&
+    (canAssign || (shift?.status === "asignado" && a.worker_profile_id !== shift.worker_profile_id));
   // «Si algo falla» (antes «Garantía Oído») vale mientras el turno está vivo: buscando, o con
   // alguien asignado o confirmado («si no se presenta, reabrís el turno»).
   // Con el turno cerrado (cancelado, terminado, pagado, sin cubrir) ya no
   // aplica. Mientras no se sabe el estado (cargando o con error) no se
   // muestra, para que no aparezca y desaparezca.
-  const mostrarGarantia = shift !== null && isCancellable(shift.status);
+  const mostrarGarantia = shift !== null && isCancellable(shift);
   // La lista llega ordenada del backend (ADR-0031): acá no se reordena.
   // Quien va en la tarjeta grande: el primero, salvo que ya haya tenido este
-  // turno y lo haya dejado (esos van al final, en fila y con su marca). El
-  // rótulo dice por qué va primero, sólo si hay un motivo con respaldo.
-  const primero = applicants[0] && !isUnassigned(applicants[0]) ? applicants[0] : null;
+  // turno y lo haya dejado, o que ya tenga otro a esa hora (esos van al final,
+  // en fila y con su marca). El rótulo dice por qué va primero, sólo si hay un
+  // motivo con respaldo.
+  const primero =
+    applicants[0] && !isUnassigned(applicants[0]) && !applicants[0].ocupado_a_esa_hora ? applicants[0] : null;
   const rotuloPrimero = useMemo(() => rotuloDelPrimero(applicants), [applicants]);
   // En la compu (desde `lg`) la lista y la ficha de la persona elegida van lado
   // a lado, y «Elegir a <nombre>» vive en la ficha (el único ámbar): no hay
@@ -158,6 +184,13 @@ function ShiftCandidatesContent() {
     if (verId === null || !idsDeLaLista.includes(verId)) setVerId(idsDeLaLista[0]);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `idsClave` resume la lista
   }, [compu, idsClave, verId]);
+  // «Puedo ir ya» (carril urgente): al elegirla, el turno queda confirmado en el
+  // momento. Vale por su postulación, así que también si se la elige desde
+  // Recomendados (es lo que mira el servidor).
+  const seOfrecioParaYa = (id: string) => applicants.some((a) => a.worker_profile_id === id && a.se_ofrecio_para_ya);
+  // Lo mismo para la pregunta de antes de elegir: `null` si no se sabe. Pasa en
+  // Recomendados, cuando el turno es para ya y los postulantes no cargaron.
+  const sabemosSiPuedeIrYa = appsLoaded || !shift?.apply_commits;
   const fichaDe = (id: string) => {
     const a = tab === "postulantes" ? applicants.find((x) => x.worker_profile_id === id) : undefined;
     if (a)
@@ -165,11 +198,17 @@ function ShiftCandidatesContent() {
         nombre: a.full_name,
         foto: a.photo_url,
         faltaVerificar: canAssign && a.falta_verificar,
-        puedeIrYa: Boolean(a.se_ofrecio_para_ya),
+        ocupada: marcaOcupada(a),
       };
     const c = candidates.find((x) => x.profile_id === id);
     return c
-      ? { nombre: c.full_name, foto: c.photo_url, faltaVerificar: canAssign && c.falta_verificar, puedeIrYa: false }
+      ? {
+          nombre: c.full_name,
+          foto: c.photo_url,
+          faltaVerificar: canAssign && c.falta_verificar,
+          // El matching no recomienda a quien ya tiene un turno a esa hora.
+          ocupada: false,
+        }
       : null;
   };
   const destacar = !compu && primero;
@@ -178,12 +217,25 @@ function ShiftCandidatesContent() {
   // el turno y lo dejó se lista al final pero no suma (G4).
   const activeApplicants = useMemo(() => activeApplicantCount(applicants), [applicants]);
   const [assigning, setAssigning] = useState<string | null>(null);
+  // «¿Elegís a Ana?» (ADR-0053): elegir avisa a la persona y reserva el turno,
+  // así que se pregunta antes. Abrir pasa por la guarda: el segundo toque de un
+  // doble toque no cae en el «Sí».
+  const [porElegir, setPorElegir] = useState<PersonaPorElegir | null>(null);
+  // «Elegir a otra persona»: no esperar más a quien se eligió y no confirmó.
+  const [dejando, setDejando] = useState<"pregunta" | "enviando" | null>(null);
+  const tapGuard = useTapGuard();
   // Recién elegido: la pantalla «¡Oído!» tapa todo y de ahí se va al chat o
   // al panel. La decisión se VE, en vez de sólo un toast sobre una pantalla
   // que ya se fue (hasta el 2026-11-20, la tarjeta subía con «Asignado» y a
   // los 1,1 s se volvía sola al panel).
-  const [elegido, setElegido] = useState<{ nombre: string; foto: string | null; confirmado: boolean } | null>(null);
-  const { keyFor, clear: clearIdempotencyKey } = useIdempotencyKeys();
+  const [elegido, setElegido] = useState<{
+    nombre: string;
+    foto: string | null;
+    confirmado: boolean;
+    /** «las 15:30»: hasta cuándo puede confirmar. */
+    hasta: string | null;
+  } | null>(null);
+  const { keyFor, clear: clearIdempotencyKey, clearSiTermino } = useIdempotencyKeys();
   // «Invitar» al lado de «Elegir» en «Recomendados» (ADR-0046): a quién ya se invitó.
   const [invitadas, setInvitadas] = useState<Set<string>>(new Set());
   useEffect(() => {
@@ -242,9 +294,16 @@ function ShiftCandidatesContent() {
   }, [load]);
 
   // Al día con los avisos (G1, U014): llega una postulación nueva, o se cae el
-  // turno, y la lista se actualiza sola. En pausa mientras se asigna.
+  // turno, y la lista se actualiza sola. En pausa mientras se asigna o se
+  // pregunta: lo que se decide no cambia bajo el dedo.
   useLiveRefresh(load, {
-    paused: loadingApps || loadingCands || assigning !== null || elegido !== null,
+    paused:
+      loadingApps ||
+      loadingCands ||
+      assigning !== null ||
+      elegido !== null ||
+      porElegir !== null ||
+      dejando !== null,
   });
 
   async function assign(profileId: string, persona: { nombre: string; foto: string | null }) {
@@ -265,12 +324,44 @@ function ShiftCandidatesContent() {
       // `assigning` queda puesto: detrás de «¡Oído!» nadie vuelve a elegir.
       // Carril urgente: si la persona se había ofrecido para ya, el turno
       // vuelve CONFIRMADO (no hay nada que esperar de ella).
-      setElegido({ ...persona, confirmado: asignado?.status === "confirmado" });
+      setElegido({
+        ...persona,
+        confirmado: asignado?.status === "confirmado",
+        hasta: asignado ? limiteParaConfirmar(asignado) : null,
+      });
     } catch (err) {
       toast(getErrorMessage(err, "No se pudo asignar"), "error");
       setAssigning(null);
       // Si falló, lo que se ve pudo haberse quedado viejo (la persona retiró su
       // postulación, el turno ya cambió): se vuelve a pedir, en silencio (VIE-01).
+      load({ silent: true });
+    }
+  }
+
+  async function dejarDeEsperar() {
+    if (!token) return;
+    setDejando("enviando");
+    const attemptKey = `${shiftId}:unassign`;
+    try {
+      await api.post<Shift>(`/shifts/${shiftId}/unassign`, undefined, token, undefined, keyFor(attemptKey));
+      clearIdempotencyKey(attemptKey);
+      // En la compu, la ficha pasa a la siguiente que se puede elegir: a quien
+      // se soltó la lista lo manda al final.
+      const siguiente = applicants.find(
+        (a) =>
+          a.worker_profile_id !== shift?.worker_profile_id &&
+          !isUnassigned(a) &&
+          !a.falta_verificar &&
+          !a.ocupado_a_esa_hora
+      );
+      setVerId(siguiente?.worker_profile_id ?? null);
+      toast("Listo: ya podés elegir a otra persona.", "success");
+    } catch (err) {
+      clearSiTermino(attemptKey, err);
+      toast(getErrorMessage(err, "No se pudo liberar el turno"), "error");
+    } finally {
+      setDejando(null);
+      // También al fallar: pudo haber confirmado justo.
       load({ silent: true });
     }
   }
@@ -282,13 +373,28 @@ function ShiftCandidatesContent() {
       : activeApplicants === 1
         ? "Se postuló 1"
         : `Se postularon ${activeApplicants}`;
-  // Con la verificación obligatoria, puede pasar que nadie de la pestaña se
-  // pueda elegir todavía: se dice arriba en vez de dejar la lista sin botones.
-  const enPantalla: { falta_verificar: boolean }[] =
+  // Puede pasar que nadie de la pestaña se pueda elegir todavía (falta verificar
+  // la identidad, otro turno a esa hora): se dice arriba en vez de dejar la
+  // lista sin botones.
+  const enPantalla: { falta_verificar: boolean; ocupado_a_esa_hora?: boolean }[] =
     tab === "postulantes" ? applicants.filter((a) => !isUnassigned(a)) : candidates;
-  const nadieElegible = canAssign && enPantalla.length > 0 && enPantalla.every((x) => x.falta_verificar);
+  const nadieElegible = canAssign ? porQueNoHayAQuienElegir(enPantalla) : null;
   const elegir = (id: string, nombre: string, foto: string | null) =>
-    canAssign ? () => assign(id, { nombre, foto }) : undefined;
+    canAssign
+      ? () =>
+          void tapGuard.run(() =>
+            setPorElegir({ id, nombre, foto, puedeIrYa: sabemosSiPuedeIrYa ? seOfrecioParaYa(id) : null })
+          )
+      : undefined;
+  // A quién se está esperando, si el turno ya tiene a alguien elegido: el
+  // detalle del turno no manda el nombre, pero está en las listas.
+  const elegidaId = shift?.status === "asignado" ? shift.worker_profile_id : null;
+  const nombreElegida = elegidaId
+    ? firstNameOf(
+        applicants.find((a) => a.worker_profile_id === elegidaId)?.full_name ??
+          candidates.find((c) => c.profile_id === elegidaId)?.full_name
+      )
+    : null;
   const ficha = fichaId ? fichaDe(fichaId) : null;
   const barrioDelTurno = shift ? shift.city?.trim() || shift.address?.trim() || null : null;
           {/* PARA QUÉ turno son estos candidatos: un comercio con varios
@@ -327,19 +433,24 @@ function ShiftCandidatesContent() {
           data-testid="nadie-verificado"
           className="mb-2 mt-2 rounded-[18px] bg-[var(--suave-campo)] p-3.5 text-sm text-ink-soft"
         >
-          Nadie de esta lista verificó su identidad todavía, así que por ahora no podés elegir. En la app ya
-          les avisamos que les falta: cuando alguien la verifique, vas a poder elegirlo acá.
+          {nadieElegible}
         </p>
       )}
-      {!canAssign && shift && (
+      {shift?.status === "asignado" && (
+        <EsperandoAQuienElegiste
+          nombre={nombreElegida}
+          hasta={limiteParaConfirmar(shift, new Date(now))}
+          enviando={dejando === "enviando"}
+          onOtra={() => void tapGuard.run(() => setDejando("pregunta"))}
+        />
+      )}
+      {!canAssign && shift && shift.status !== "asignado" && (
         <p
           role="status"
           data-testid="candidatos-turno-cerrado"
           className="mb-2 mt-2 rounded-[18px] bg-[var(--suave-campo)] p-3.5 text-sm text-ink-soft"
         >
-          {shift.status === "asignado"
-            ? "Este turno ya tiene a alguien asignado: no se puede asignar a otra persona."
-            : `Este turno está ${STATUS_LABELS[shift.status as keyof typeof STATUS_LABELS]?.toLowerCase() ?? shift.status}: ya no se puede asignar a nadie.`}
+          {`Este turno está ${STATUS_LABELS[shift.status as keyof typeof STATUS_LABELS]?.toLowerCase() ?? shift.status}: ya no se puede asignar a nadie.`}
         </p>
       )}
     </>
@@ -505,6 +616,7 @@ function ShiftCandidatesContent() {
                             foto={a.photo_url}
                             verificada={a.identidad_verificada}
                             faltaVerificar={canAssign && a.falta_verificar}
+                            ocupada={marcaOcupada(a)}
                             puedeIrYa={Boolean(a.se_ofrecio_para_ya)}
                             signals={a}
                             disponible={a.is_available}
@@ -561,6 +673,7 @@ function ShiftCandidatesContent() {
                   faltaVerificar={canAssign && candidates[0].falta_verificar}
                   signals={candidates[0]}
                   rotulo="Recomendación de Oído"
+                  puedeIrYa={seOfrecioParaYa(candidates[0].profile_id)}
                   onElegir={elegir(candidates[0].profile_id, candidates[0].full_name, candidates[0].photo_url)}
                   eligiendo={assigning === candidates[0].profile_id}
                   bloqueado={assigning !== null}
@@ -581,6 +694,7 @@ function ShiftCandidatesContent() {
                             faltaVerificar={canAssign && c.falta_verificar}
                             signals={c}
                             rotulo={compu && i === 0 ? "Recomendación de Oído" : null}
+                            puedeIrYa={seOfrecioParaYa(c.profile_id)}
                             seleccionada={compu && fichaId === c.profile_id}
                             onSeleccionar={compu ? () => setVerId(c.profile_id) : undefined}
                             onElegir={elegir(c.profile_id, c.full_name, c.photo_url)}
@@ -618,7 +732,8 @@ function ShiftCandidatesContent() {
               token={token}
               onElegir={elegir(fichaId, ficha.nombre, ficha.foto)}
               faltaVerificar={ficha.faltaVerificar}
-              puedeIrYa={ficha.puedeIrYa}
+              ocupada={ficha.ocupada}
+              puedeIrYa={seOfrecioParaYa(fichaId)}
               eligiendo={assigning === fichaId}
               bloqueado={assigning !== null}
             />
@@ -627,11 +742,30 @@ function ShiftCandidatesContent() {
         </div>
       </div>
 
+      <ConfirmarEleccion
+        persona={porElegir}
+        startAt={shift?.start_at ?? null}
+        bloqueado={tapGuard.locked}
+        onVolver={() => setPorElegir(null)}
+        onElegir={(persona) => {
+          setPorElegir(null);
+          void assign(persona.id, { nombre: persona.nombre, foto: persona.foto });
+        }}
+      />
+      <DejarDeEsperar
+        open={dejando === "pregunta"}
+        nombre={nombreElegida}
+        bloqueado={tapGuard.locked}
+        onVolver={() => setDejando(null)}
+        onConfirmar={() => void dejarDeEsperar()}
+      />
+
       {elegido && (
         <OidoElegido
           nombre={elegido.nombre}
           foto={elegido.foto}
           confirmado={elegido.confirmado}
+          hasta={elegido.hasta}
           local={shift?.company_name ?? null}
           fotoLocal={shift?.company_cover_url ?? shift?.company_logo_url ?? null}
           fotoLocalEsLogo={!shift?.company_cover_url && Boolean(shift?.company_logo_url)}
@@ -641,6 +775,45 @@ function ShiftCandidatesContent() {
           onCerrar={() => router.push("/shifts")}
         />
       )}
+    </div>
+  );
+}
+
+/**
+ * El turno ya tiene a alguien elegido que no confirmó (ADR-0053): a quién se
+ * espera, hasta cuándo y la salida si el comercio no quiere esperar. Hasta el
+ * 2026-12-23 decía «no se puede asignar a otra persona» y no había nada que
+ * hacer hasta después de la hora de inicio.
+ */
+function EsperandoAQuienElegiste({
+  nombre,
+  hasta,
+  enviando,
+  onOtra,
+}: {
+  nombre: string | null;
+  /** «las 15:30»; `null` si no hay plazo o ya se cumplió. */
+  hasta: string | null;
+  enviando: boolean;
+  onOtra: () => void;
+}) {
+  return (
+    <div
+      role="status"
+      data-testid="esperando-a-quien-elegiste"
+      className="mb-2 mt-2 rounded-[18px] bg-[var(--suave-campo)] p-3.5"
+    >
+      <p className="text-sm font-semibold text-ink">
+        {nombre ? `Esperando que ${nombre} confirme` : "Esperando que confirme la persona que elegiste"}
+      </p>
+      <p className="mt-0.5 text-sm text-ink-soft">
+        {hasta
+          ? `Tiene hasta ${hasta}. Si no contesta, el turno vuelve a buscar personal y te avisamos.`
+          : "Todavía no contestó."}
+      </p>
+      <Button size="sm" variant="surface" className="boton-hondo mt-2.5" onClick={onOtra} loading={enviando}>
+        Elegir a otra persona
+      </Button>
     </div>
   );
 }

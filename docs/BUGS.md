@@ -570,3 +570,14 @@ captura al arrancar.
 - **Reporte (2026-11-21, Julieta: «las push no se pueden activar»):** causa **no confirmada**. Evidencia: en los logs del servidor llegaba `GET /push/public-key` 200 y nunca `POST /push/subscribe` (la falla es del navegador, antes del alta), y al reintentar se activó. Hipótesis más probable, por lectura de `subscribeToPush`: se suscribía enseguida tras `register` (`pushManager.subscribe` rechaza sin worker **activo**, la primera vez) y el permiso se pedía recién dentro de `subscribe`, después de pedidos de red (con el toque ya vencido, el diálogo puede no salir). Si el motivo que ahora queda en Sentry dice otra cosa, esta entrada se corrige.
 - **Fix:** `frontend/lib/push.ts` pide el permiso primero, espera `navigator.serviceWorker.ready` (con tope) antes de suscribir, y deja el motivo de cualquier falla (salvo que la persona rechace el diálogo) en Sentry (`push-activar: <motivo>`). Tests en `lib/push.test.ts` y `e2e/push-avisos-explica.spec.ts`.
 - **Cómo evitarlo:** el permiso del navegador se pide lo primero, dentro del gesto; nada que dependa de un worker se llama antes de `ready`. Un aviso genérico al usuario no es excusa para no registrar la causa.
+
+---
+
+## Un bloque de la landing no aparece nunca: el observador mira sólo el primer aviso
+
+**Patrón:** `new IntersectionObserver(([e]) => …)`. Con el hilo ocupado (la página recién arranca y la persona ya bajó), el navegador entrega **juntos** los avisos «todavía no» y «ya entró». Mirando sólo el primero, la entrada se pierde y no llega otro aviso: lo que esperaba para mostrarse queda escondido.
+
+- **Encontrado (2026-12-23):** `useEnVista` en la landing.
+- **Repetido (2026-12-24):** `Reveal.tsx` y `rastroDelCierre.ts`: el cierre de la landing quedaba negro, sin el título ni los botones. En la compu, con el procesador frenado 4 veces, 7 de 15; lo destapó la prueba completa en GitHub. También el pin del pie (`PinVivo.tsx`) y `Pasada.tsx` (sólo adelanta la carga de fotos).
+- **Fix:** si alcanza con que haya entrado una vez, `entradas.some((e) => e.isIntersecting)`; si importa cómo está ahora, el último: `entradas[entradas.length - 1]`. Pruebas: `components/landing/avisosJuntos.test.tsx` y `useEnVista.test.tsx`.
+- **Cómo evitarlo:** nunca desarmar la lista con `([e])`. Sigue así en `HeroRueda.tsx`, `MapaCamino.tsx`, `Comanda.tsx` y `Precios.tsx`, que son sólo de `/historia`.

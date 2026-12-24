@@ -31,6 +31,10 @@ WhatsApp: una conversación por turno y persona asignada, en tiempo real.
     misma persona, retoma su propio hilo.
 - **Prerrequisito:** existe conversación una vez que hay un trabajador asignado al
   turno (antes de la asignación no hay con quién chatear).
+- **Hasta cuándo:** el chat sigue abierto 30 días después del turno. Si se canceló,
+  se cierra en el momento, salvo que la persona ya estuviera en el local: ahí también
+  quedan los 30 días, para arreglar el pago
+  ([ADR-0053](../adr/ADR-0053-ningun-turno-queda-trabado.md)).
 - **Tiempo real:** los mensajes se entregan por **WebSocket**; al enviar un
   mensaje se **notifica** al destinatario (`chat_message`), que es la otra parte
   del hilo. Cada conexión queda atada al hilo sobre el que se abrió: si el turno

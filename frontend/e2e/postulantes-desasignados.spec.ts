@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { deContrato, fulfillContrato } from "./contrato";
-import { blockExternalHosts, injectSession, mockEmptyNotifications } from "./mocks";
+import { blockExternalHosts, confirmarEleccion, injectSession, mockEmptyNotifications } from "./mocks";
 
 /**
  * G4 (U021): quien tuvo el turno asignado y lo dejó (rechazó, canceló o no se
@@ -120,6 +120,7 @@ test("a quien rechazó se le puede volver a asignar", async ({ page }) => {
     .locator("div.no-select", { hasText: "Rocío Rechazó" })
     .filter({ has: page.getByTestId("postulante-desasignado") });
   await tarjeta.getByRole("button", { name: /^Elegir/ }).click();
+  await confirmarEleccion(page, "Rocío");
 
   await expect.poll(() => asignado).toEqual({ worker_profile_id: "wp-rechazo" });
 });

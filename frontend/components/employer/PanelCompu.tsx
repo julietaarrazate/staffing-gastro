@@ -338,6 +338,7 @@ const QUE: Record<Pendiente, { titulo: (s: Shift) => string; Icon: typeof CheckI
   elegir: { titulo: (s) => `Elegí para ${SKILL_LABELS[s.position]}`, Icon: UsersIcon },
   cerrar: { titulo: (s) => `Cerrá el turno de ${firstNameOf(s.worker_name) ?? SKILL_LABELS[s.position]}`, Icon: CheckIcon },
   asistencia: { titulo: (s) => `Marcá si vino ${firstNameOf(s.worker_name) ?? "la persona"}`, Icon: ClockIcon },
+  salida: { titulo: (s) => `Marcá si ya se fue ${firstNameOf(s.worker_name) ?? "la persona"}`, Icon: ClockIcon },
   pagar: { titulo: (s) => `Marcá el pago a ${firstNameOf(s.worker_name) ?? "quien trabajó"}`, Icon: WalletIcon },
   publicar: { titulo: (s) => `Publicá el borrador de ${SKILL_LABELS[s.position]}`, Icon: PencilIcon },
 };
@@ -550,7 +551,7 @@ function FilaTurnoCompu({
   const idCaja = `calificar-${shift.id}`;
   const pay = payView(shift);
   const extras = [shift.tips && "propinas", shift.meal && "comida"].filter(Boolean) as string[];
-  // La hora corre para «todavía no marcó la llegada» (como `ShiftActions`).
+  // La hora corre para lo que falta marcar (como `ShiftActions`).
   const now = useNow(30_000, CON_RELOJ.includes(shift.status));
   const familia = familyOf(shift.status);
   const buscando = familia === "buscando";

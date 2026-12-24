@@ -1,30 +1,38 @@
 """Scheduler en proceso del ciclo de vida del turno.
 
-Ocho chequeos independientes (más los que entran de afuera), un solo loop:
+Diez chequeos independientes (más los que entran de afuera), un solo loop:
 
 1. **Asistencia (ADR-0008):** turnos CONFIRMADO/EN_CAMINO sin check-in —
    antes del inicio, le recuerda al trabajador que avise al salir ("va en
    camino", `DEPARTURE_REMINDER_LEAD`); después, manda un recordatorio push
    de "¿ya llegaste?" una sola vez, o marca no-show automático si ya pasó el
    período de gracia.
-2. **Escalada de urgencia:** turnos abiertos (PUBLICADO/BUSCANDO_PERSONAL)
+2. **Plazo para confirmar (ADR-0053):** turnos ASIGNADO — a mitad del plazo se
+   le recuerda a la persona elegida que confirme; cumplido, el turno vuelve a
+   buscar personal y se le avisa al comercio (`run_confirmation_check`). Va
+   antes que la escalada y la cobertura: lo que reabre lo miran ellas en la
+   misma pasada.
+3. **Escalada de urgencia:** turnos abiertos (PUBLICADO/BUSCANDO_PERSONAL)
    que no se cubren rápido — los marca `urgent` y avisa a un círculo más
    amplio de candidatos (`ShiftService.escalate_urgency`).
-3. **Cobertura (ADR-0015):** turnos PUBLICADO/BUSCANDO_PERSONAL/ASIGNADO
+4. **Cobertura (ADR-0015):** turnos PUBLICADO/BUSCANDO_PERSONAL/ASIGNADO
    que nunca llegaron a CONFIRMADO y cuyo `start_at` + período de gracia ya
    pasó — se resuelven solos a NO_CUBIERTO. La ventana depende de `urgent`
    (30 min si el turno era urgente, 2 h si no) para que uno inmediato no
    quede colgado como si siguiera activo mucho después de su hora.
-4. **Cierre (ADR-0008, decisión 24):** turnos CHECK_OUT que el comercio no
+5. **Salida sin marcar (ADR-0053):** turnos con la llegada marcada y el
+   horario cumplido — a los 15 minutos se les avisa a los dos; a las 12 horas
+   la marca Oído (`run_check_out_check`).
+6. **Cierre (ADR-0008, decisión 24):** turnos CHECK_OUT que el comercio no
    cerró — a las 24 h de la salida se le recuerda una vez; a las 72 h Oído
    lo cierra solo (`run_finish_check`).
-5. **"Disponible ahora" (ADR-0014):** perfiles de trabajador con esa posición
+7. **"Disponible ahora" (ADR-0014):** perfiles de trabajador con esa posición
    prendida cuyo TTL ya venció — se apaga sola (`WorkerProfile.stop_available_now`).
    No es una regla de negocio, es minimización de datos: `is_available_now`
    ya la trata como vencida en cuanto pasa el TTL (el matching/mapa nunca la
    usan de más), este chequeo sólo borra la posición de la base en vez de
    dejarla ahí sin uso indefinidamente.
-6. **Retención (2026-10-23):** borra las sesiones de refresh vencidas hace
+8. **Retención (2026-10-23):** borra las sesiones de refresh vencidas hace
    más de `REFRESH_SESSION_RETENTION` y las notificaciones **leídas** de más
    de `READ_NOTIFICATION_RETENTION`. Como mucho una vez cada
    `RETENTION_INTERVAL`; no agrega despertares propios (va colgada de las
@@ -32,14 +40,14 @@ Ocho chequeos independientes (más los que entran de afuera), un solo loop:
    corren los pasos que entran de afuera (`retention_steps`); hoy uno: el
    barrido de dispositivos push de las cuentas con las sesiones revocadas
    (`notification/infrastructure/device_sweep_job.py`, 2026-11-18).
-7. **Vencimiento del plan pago (ADR-0022):** sólo con el cobro de Mercado
+9. **Vencimiento del plan pago (ADR-0022):** sólo con el cobro de Mercado
    Pago prendido — avisa 3 días antes y el día que vence, y marca `vencida`
    después de los 3 días de gracia (`run_subscription_expiry_check`, vive en
    `subscription/infrastructure/expiry_job.py`).
-8. **Invitaciones sin respuesta (ADR-0046):** cuando todas las invitaciones
+10. **Invitaciones sin respuesta (ADR-0046):** cuando todas las invitaciones
    de una ronda vencieron o dijeron que no, un solo aviso al comercio
    (`run_invitation_round_check`). Despierta en el próximo vencimiento.
-9. **Chequeos que entran de afuera (`extra_checks`):** `app/main.py` los
+11. **Chequeos que entran de afuera (`extra_checks`):** `app/main.py` los
    pasa a `start_scheduler` para que este archivo no importe la
    infraestructura de otro módulo (candado de capas). Hoy uno: el borrado de
    los documentos de verificación que Cloudinary no pudo borrar al decidir
@@ -128,8 +136,13 @@ from app.modules.shift.application.services import (
     ShiftService,
 )
 from app.modules.shift.domain.entities import Shift
+from app.modules.shift.domain.plazo_de_respuesta import (
+    PasoDeConfirmacion,
+    paso_de_confirmacion,
+)
 from app.modules.shift.domain.punctuality import recordatorio_pendiente
 from app.modules.shift.domain.reconfirmacion import PasoReconfirmacion, paso_pendiente
+from app.modules.shift.domain.salida import PasoDeSalida, paso_de_salida
 from app.modules.shift.domain.exceptions import (
     InvalidShiftTransitionError,
     ShiftConcurrentModificationError,
@@ -380,6 +393,32 @@ async def run_reconfirmation_check() -> datetime | None:
         return next_deadline
 
 
+async def run_confirmation_check() -> datetime | None:
+    """Una pasada del plazo para confirmar (ADR-0053). Público para poder
+    testearlo sin el loop.
+
+    Turnos ASIGNADO con plazo: a mitad de camino se le recuerda a la persona
+    elegida, una sola vez; cumplido, el turno vuelve a buscar personal. Devuelve
+    la próxima deadline FUTURA, o `None`. Qué toca en cada momento lo dice
+    `paso_de_confirmacion`; el loop se despierta al asignar
+    (`notify_scheduler`), porque el plazo más corto es de 15 minutos."""
+    async with AsyncSessionLocal() as session:
+        service = _build_service(session)
+        now = _naive(datetime.now(timezone.utc))
+        next_deadline: datetime | None = None
+        for shift in await service.list_shifts_awaiting_confirmation():
+            paso, deadline = paso_de_confirmacion(
+                shift.assigned_at, shift.confirm_by, shift.confirm_reminder_sent_at, now
+            )
+            reintento: datetime | None = None
+            if paso is PasoDeConfirmacion.RECORDATORIO:
+                reintento = await _act(session, service.send_confirm_reminder, shift.id)
+            elif paso is PasoDeConfirmacion.VENCIO:
+                reintento = await _act(session, service.expire_assignment, shift.id)
+            next_deadline = _earlier(next_deadline, _earlier(deadline, reintento))
+        return next_deadline
+
+
 async def run_escalation_check() -> datetime | None:
     """Una pasada del chequeo de escalada de urgencia. Público para poder
     testearlo sin el loop.
@@ -458,6 +497,30 @@ async def run_invitation_round_check() -> datetime | None:
         for shift_id in await service.turnos_con_ronda_abierta():
             reintento = await _act(session, cerrar_si_termino, shift_id)
             next_deadline = _earlier(next_deadline, reintento)
+        return next_deadline
+
+
+async def run_check_out_check() -> datetime | None:
+    """Una pasada de la salida sin marcar (ADR-0053). Público para poder
+    testearlo sin el loop.
+
+    Turnos con la llegada marcada: a `AVISO_DE_SALIDA` del fin se les avisa a
+    los dos, una sola vez; a `SALIDA_SOLA` la marca Oído, y desde ahí los toma
+    `run_finish_check`. Devuelve la próxima deadline FUTURA, o `None`."""
+    async with AsyncSessionLocal() as session:
+        service = _build_service(session)
+        now = _naive(datetime.now(timezone.utc))
+        next_deadline: datetime | None = None
+        for shift in await service.list_shifts_awaiting_check_out():
+            paso, deadline = paso_de_salida(
+                shift.end_at, shift.check_out_reminder_sent_at, now
+            )
+            reintento: datetime | None = None
+            if paso is PasoDeSalida.AVISO:
+                reintento = await _act(session, service.send_check_out_reminder, shift.id)
+            elif paso is PasoDeSalida.MARCARLA:
+                reintento = await _act(session, service.auto_check_out, shift.id)
+            next_deadline = _earlier(next_deadline, _earlier(deadline, reintento))
         return next_deadline
 
 
@@ -623,9 +686,11 @@ async def _una_pasada(
     chequeos: list[tuple[str, Check]] = [
         ("el chequeo de asistencia", run_attendance_check),
         ("el chequeo de reconfirmación", run_reconfirmation_check),
+        ("el chequeo del plazo para confirmar", run_confirmation_check),
         ("el chequeo de escalada de urgencia", run_escalation_check),
         ("el chequeo de cobertura", run_coverage_check),
         ("el chequeo de invitaciones sin respuesta", run_invitation_round_check),
+        ("el chequeo de la salida sin marcar", run_check_out_check),
         ("el chequeo de cierre de turnos", run_finish_check),
         ('la limpieza de "Disponible ahora"', run_available_now_cleanup),
         ("el chequeo de vencimiento de planes", run_subscription_expiry_check),

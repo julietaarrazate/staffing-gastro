@@ -36,11 +36,18 @@ from app.modules.shift.domain.mensajes import (
     CIERRE_ADMIN_CIERRE_DEL_COMERCIO,
     CIERRE_ADMIN_NINGUNA_SUSPENDIDA,
     CIERRE_ADMIN_SALIDA_DEL_TRABAJADOR,
+    SALIDA_ANTES_SIN_UBICACION,
+    TODAVIA_EN_PLAZO,
+    YA_NO_SE_PUEDE_OFRECER,
     cierre_admin_antes_del_inicio,
     cierre_admin_por_estado,
     no_se_puede,
+    salida_desde_cualquier_lado,
+    todavia_no_se_fue,
 )
+from app.modules.shift.domain.plazo_de_respuesta import plazo_para
 from app.modules.shift.domain.punctuality import minutes_late, punctuality_of
+from app.modules.shift.domain.salida import SALIDA_SOLA, SalidaMarcadaPor
 from app.modules.shift.domain.schedule import mismo_instante
 from app.modules.shift.domain.value_objects import (
     COMPLETED_STATUSES,
@@ -169,6 +176,13 @@ class Shift:
     check_out_latitude: float | None = None
     check_out_longitude: float | None = None
     check_out_at: datetime | None = None
+    # Quién marcó la salida, si no fue la persona (ADR-0053): el comercio
+    # («Ya se fue») u Oído a las 12 horas. Con cualquiera de los dos,
+    # `check_out_at` es cuándo se marcó, no a qué hora se fue la persona.
+    check_out_by: SalidaMarcadaPor | None = None
+    # Cuándo se les avisó a los dos que faltaba marcar la salida. Marca de
+    # sistema, sin versión, de quien tiene el turno ahora.
+    check_out_reminder_sent_at: datetime | None = None
     paid_at: datetime | None = None
     # «¿Ya cobraste?» (2026-11-27): lo que dijo la persona asignada de un turno
     # terminado. Registro en el propio turno, como `paid_at`; reglas en
@@ -259,6 +273,14 @@ class Shift:
     # `AdminService.get_stats`.
     published_at: datetime | None = None
     first_assigned_at: datetime | None = None
+    # Plazo para confirmar (ADR-0053), de quien lo tiene AHORA: cuándo la
+    # eligió el comercio (a diferencia de `first_assigned_at`, que no se pisa)
+    # y hasta cuándo puede contestar. Se borran al reabrir. `confirm_by` es
+    # `None` si ya confirmó, o si la eligieron antes de que hubiera plazo.
+    # El recordatorio es marca de sistema, sin versión.
+    assigned_at: datetime | None = None
+    confirm_by: datetime | None = None
+    confirm_reminder_sent_at: datetime | None = None
     # Cuándo confirmó la persona por primera vez (`confirm()`, sólo la primera
     # vez, igual que `first_assigned_at`). Define «cubierto» en las métricas de
     # la beta (Julieta, 2026-11-17): un turno está cubierto cuando alguien
@@ -493,8 +515,14 @@ class Shift:
             return False
         return self.reconfirmed_at is None or _naive(self.reconfirmed_at) < max(avisos)
 
-    def assign(self, worker_profile_id: UUID) -> None:
+    def assign(self, worker_profile_id: UUID, now: datetime | None = None) -> None:
         """PUBLICADO/BUSCANDO_PERSONAL → ASIGNADO: el comercio elige un candidato.
+
+        Desde acá corre su plazo para confirmar (ADR-0053): 15 minutos, 1 hora
+        o 4 horas según cuánto falte (`plazo_de_respuesta.py`, el mismo de las
+        invitaciones), sin pasarse del fin del turno. No se recorta al inicio:
+        a quien eligen cuando faltan 5 minutos también hay que darle tiempo de
+        ver el aviso.
 
         Métrica de cobertura: `first_assigned_at` sólo se completa la
         PRIMERA vez (no se pisa en una reasignación posterior a un
@@ -504,10 +532,15 @@ class Shift:
             raise InvalidShiftTransitionError(
                 no_se_puede("asignar", self.status)
             )
+        now = now or datetime.now(timezone.utc)
         self.worker_profile_id = worker_profile_id
         self.status = ShiftStatus.ASIGNADO
+        self.assigned_at = now
+        limite = now + plazo_para(self.start_at, now)
+        self.confirm_by = limite if _naive(limite) < _naive(self.end_at) else self.end_at
+        self.confirm_reminder_sent_at = None
         if self.first_assigned_at is None:
-            self.first_assigned_at = datetime.now(timezone.utc)
+            self.first_assigned_at = now
 
     def confirm(self, other_committed_shifts: list["Shift"] | None = None) -> None:
         """ASIGNADO → CONFIRMADO: el trabajador asignado confirma su asistencia.
@@ -517,7 +550,11 @@ class Shift:
         — CONFIRMADO, EN_CAMINO o trabajando) cuyo horario se solapa con
         éste, se rechaza la confirmación. `other_committed_shifts` lo arma
         `ShiftService.confirm_assignment` consultando el repo (cruce de
-        módulo vía puerto, no vive acá la consulta)."""
+        módulo vía puerto, no vive acá la consulta).
+
+        No mira `confirm_by`: si el plazo se cumplió pero el turno todavía es
+        suyo (la pasada que lo suelta no llegó), confirmar vale. A los dos les
+        sirve más que decirle que llegó un minuto tarde."""
         for other in other_committed_shifts or []:
             if self.overlaps(other):
                 raise OverlappingShiftError(
@@ -528,15 +565,25 @@ class Shift:
         # De quien lo tiene ahora (se borra al reabrir): la referencia de su
         # asistencia si confirmó con el turno ya empezado (`expected_from`).
         self.confirmed_at = now
+        self.confirm_by = None
         # Sólo la primera confirmación: si después la persona cancela y otra
         # confirma, el tiempo hasta cubrir sigue siendo el de la primera vez.
         if self.first_confirmed_at is None:
             self.first_confirmed_at = now
 
+    def _como_reabre(self, now: datetime) -> Reapertura:
+        """Cómo sigue el turno si la persona que lo tiene lo deja ahora
+        (U080). Sólo lo dice: quien lo hace es `_reopen`."""
+        if _naive(now) < _naive(self.start_at):
+            return Reapertura.ABIERTO
+        if _naive(self.end_at) - _naive(now) > REOFFER_MIN_REMAINING + REOFFER_MIN_OFFER_WINDOW:
+            return Reapertura.REOFRECIDO
+        return Reapertura.SIN_CUBRIR
+
     def _reopen(self, now: datetime | None = None) -> Reapertura:
         """El paso común de toda transición en la que la persona que tenía
         el turno lo deja (`reject`, `worker_cancel`, `release_worker`,
-        `no_show`): libera el puesto y decide cómo sigue según la hora (U080).
+        `no_show`, `unassign`, `expire_assignment`): libera el puesto y decide cómo sigue según la hora (U080).
 
         - Todavía no empezó: vuelve a BUSCANDO_PERSONAL, como siempre.
         - Ya empezó y le queda al menos `REOFFER_MIN_REMAINING` de horario:
@@ -548,13 +595,15 @@ class Shift:
           (decisión 19), guardando quién lo tenía igual que
           `mark_not_covered`.
 
-        Las marcas de la persona que se va se borran con ella: su
-        confirmación y el recordatorio de llegada, para que al reemplazo
-        también le llegue el suyo."""
+        Las marcas de la persona que se va se borran con ella: su plazo, su
+        confirmación y los recordatorios, para que al reemplazo también le
+        lleguen los suyos."""
         now = now or datetime.now(timezone.utc)
+        outcome = self._como_reabre(now)
         leaving = self.worker_profile_id
         self.worker_profile_id = None
         self.status = ShiftStatus.BUSCANDO_PERSONAL
+        self._clear_assignment()
         self.confirmed_at = None
         self.checkin_reminder_sent_at = None
         self.checkin_reminder_step = 0
@@ -565,18 +614,22 @@ class Shift:
         self.reconfirmed_at = None
         self.no_reconfirm_alert_sent_at = None
         self._clear_en_route()
-        if _naive(now) < _naive(self.start_at):
-            return Reapertura.ABIERTO
-        if _naive(self.end_at) - _naive(now) > REOFFER_MIN_REMAINING + REOFFER_MIN_OFFER_WINDOW:
+        if outcome is Reapertura.REOFRECIDO:
             self.reoffered_at = now
             self.urgent = True
             if self.escalated_at is None:
                 self.escalated_at = now
-            return Reapertura.REOFRECIDO
-        if leaving is not None:
-            self.last_no_show_worker_profile_id = leaving
-        self.status = ShiftStatus.NO_CUBIERTO
-        return Reapertura.SIN_CUBRIR
+        elif outcome is Reapertura.SIN_CUBRIR:
+            if leaving is not None:
+                self.last_no_show_worker_profile_id = leaving
+            self.status = ShiftStatus.NO_CUBIERTO
+        return outcome
+
+    def _clear_assignment(self) -> None:
+        """Borra el plazo para confirmar de quien tenía el turno (ADR-0053)."""
+        self.assigned_at = None
+        self.confirm_by = None
+        self.confirm_reminder_sent_at = None
 
     def reject(self, now: datetime | None = None) -> Reapertura:
         """ASIGNADO → BUSCANDO_PERSONAL: el trabajador asignado rechaza el
@@ -587,23 +640,75 @@ class Shift:
             )
         return self._reopen(now)
 
-    @property
-    def is_cancellable(self) -> bool:
-        """¿El comercio todavía puede cancelarlo? No si es terminal ni si el
-        trabajador ya marcó la salida (U081): ese turno se trabajó entero."""
-        return self.status not in NOT_CANCELLABLE_STATUSES
+    def expire_assignment(
+        self, now: datetime | None = None, *, company_suspended: bool = False
+    ) -> Reapertura:
+        """ASIGNADO → BUSCANDO_PERSONAL: a la persona elegida se le cumplió el
+        plazo sin confirmar (ADR-0053). Hasta el 2026-12-23 el turno la
+        esperaba hasta después de la hora de inicio y el comercio no podía
+        elegir a otra. No es una falta: no toca la reputación de nadie. Si ya
+        había empezado, ver `_reopen`.
 
-    def cancel(self) -> None:
+        `company_suspended`: igual que en `mark_not_covered`, por si ya no le
+        quedaba horario y vence en este mismo paso (ADR-0024)."""
+        if self.status != ShiftStatus.ASIGNADO:
+            raise InvalidShiftTransitionError(no_se_puede("elegir_a_otra", self.status))
+        now = now or datetime.now(timezone.utc)
+        if self.confirm_by is None or _naive(now) < _naive(self.confirm_by):
+            raise InvalidShiftTransitionError(TODAVIA_EN_PLAZO)
+        outcome = self._reopen(now)
+        if outcome is Reapertura.SIN_CUBRIR:
+            self.not_covered_while_suspended = company_suspended
+        return outcome
+
+    def unassign(self, now: datetime | None = None) -> Reapertura:
+        """ASIGNADO → BUSCANDO_PERSONAL: el comercio no espera más a quien
+        eligió y va a elegir a otra persona (ADR-0053). Sólo mientras no
+        confirmó: después ya se comprometió, y soltarla es cancelar.
+
+        Si el turno ya empezó y le queda poco, no se puede: reabrirlo lo
+        cerraría como «no cubierto», y quien toca «Elegir a otra persona» no
+        está pidiendo eso."""
+        if self.status != ShiftStatus.ASIGNADO:
+            raise InvalidShiftTransitionError(no_se_puede("elegir_a_otra", self.status))
+        now = now or datetime.now(timezone.utc)
+        if self._como_reabre(now) is Reapertura.SIN_CUBRIR:
+            raise InvalidShiftTransitionError(YA_NO_SE_PUEDE_OFRECER)
+        return self._reopen(now)
+
+    def awaits_check_out(self, now: datetime | None = None) -> bool:
+        """¿Terminó el horario de un turno con la llegada marcada y nadie
+        marcó la salida? Ese turno ya se trabajó: falta un toque, no trabajo."""
+        if self.status not in ADMIN_CHECK_OUT_STATUSES:
+            return False
+        return _naive(now or datetime.now(timezone.utc)) >= _naive(self.end_at)
+
+    def can_be_cancelled(self, now: datetime | None = None) -> bool:
+        """¿El comercio todavía puede cancelarlo? No si es terminal ni si ya
+        se trabajó: con la salida marcada (U081) o, desde el 2026-12-23
+        (ADR-0053), con la llegada marcada y el horario cumplido. Antes, un
+        olvido de la persona le dejaba al comercio cancelar un turno entero ya
+        trabajado, y ella se quedaba sin poder decir que no cobró."""
+        return self.status not in NOT_CANCELLABLE_STATUSES and not self.awaits_check_out(now)
+
+    def cancel(self, now: datetime | None = None) -> None:
         """Cancela el turno (comercio, terminal). Desde cualquier estado no
-        terminal salvo CHECK_OUT: con la salida marcada el turno ya se
-        trabajó, así que el comercio lo finaliza y lo paga; un problema va
-        por soporte (U081, ADR-0007, actualización 2026-11-18)."""
-        if not self.is_cancellable:
+        terminal salvo que ya se haya trabajado (`can_be_cancelled`): ése se
+        cierra y se paga; un problema va por soporte (U081, ADR-0007,
+        actualización 2026-11-18, y ADR-0053)."""
+        if not self.can_be_cancelled(now):
             raise InvalidShiftTransitionError(
                 no_se_puede("cancelar", self.status)
             )
         self.status = ShiftStatus.CANCELADO
+        self.confirm_by = None
         self._clear_en_route()
+
+    @property
+    def cancelled_after_arrival(self) -> bool:
+        """¿El comercio lo canceló con la persona ya en el local? Trabajó al
+        menos una parte, así que también puede decir si cobró (ADR-0053)."""
+        return self.status == ShiftStatus.CANCELADO and self.check_in_at is not None
 
     def worker_cancel(self, now: datetime | None = None) -> Reapertura:
         """CONFIRMADO → BUSCANDO_PERSONAL: el trabajador cancela su asignación ya
@@ -709,6 +814,7 @@ class Shift:
             self.last_no_show_worker_profile_id = self.worker_profile_id
         self.worker_profile_id = None
         self.status = ShiftStatus.NO_CUBIERTO
+        self._clear_assignment()
         self.not_covered_while_suspended = company_suspended
         self._clear_en_route()
 
@@ -790,16 +896,18 @@ class Shift:
         self.en_route_announced_at = None
         self.departure_reminder_sent_at = None
 
-    def _ensure_at_venue(self, latitude: float, longitude: float, action: str) -> None:
+    def _ensure_at_venue(
+        self, latitude: float, longitude: float, action: str, *, que_hacer: str = ""
+    ) -> None:
         """Rechaza la marca si la posición está a más de `CHECK_RADIUS_KM` del
-        local. Sin coordenadas en el turno no se puede verificar: se acepta."""
+        local. Sin coordenadas en el turno no se puede verificar: se acepta.
+        `que_hacer` es una frase más para el mensaje, si hay otra salida."""
         distance_km = haversine_km(latitude, longitude, self.latitude, self.longitude)
         if distance_km is None or distance_km <= CHECK_RADIUS_KM:
             return
         meters = round(distance_km * 1000)
-        raise WorkerTooFarFromShiftError(
-            f"Tenés que estar en el local para marcar {action} (estás a {meters} metros)."
-        )
+        texto = f"Tenés que estar en el local para marcar {action} (estás a {meters} metros)."
+        raise WorkerTooFarFromShiftError(f"{texto} {que_hacer}".rstrip())
 
     def check_in(self, latitude: float, longitude: float) -> None:
         """CONFIRMADO/EN_CAMINO → CHECK_IN: el trabajador llega y marca su
@@ -950,26 +1058,85 @@ class Shift:
         sólo por compatibilidad — la UI actual no ofrece este botón."""
         self._transition(ShiftStatus.CHECK_IN, ShiftStatus.TRABAJANDO, "empezar")
 
-    def check_out(self, latitude: float, longitude: float) -> None:
-        """CHECK_IN/TRABAJANDO → CHECK_OUT: el trabajador termina y marca su
-        ubicación. ADR-0008: mismo criterio que `check_in()`, directo desde
+    def check_out(
+        self,
+        latitude: float | None = None,
+        longitude: float | None = None,
+        now: datetime | None = None,
+    ) -> None:
+        """CHECK_IN/TRABAJANDO → CHECK_OUT: el trabajador termina y marca la
+        salida. ADR-0008: mismo criterio que `check_in()`, directo desde
         CHECK_IN sin exigir `start_working()`; se sigue aceptando TRABAJANDO
-        por compatibilidad."""
+        por compatibilidad.
+
+        Antes de que termine el horario tiene que estar en el local, como
+        siempre. Desde que termina (ADR-0053) la marca desde donde esté, y su
+        ubicación **no se guarda** aunque la app la mande: el turno ya
+        terminó, y a esa hora puede ser la de su casa."""
         if self.status not in (ShiftStatus.CHECK_IN, ShiftStatus.TRABAJANDO):
             raise InvalidShiftTransitionError(
                 no_se_puede("salida", self.status)
             )
-        now = datetime.now(timezone.utc)
+        now = now or datetime.now(timezone.utc)
         if _naive(now) < _naive(self.start_at):
             raise InvalidShiftTransitionError(
                 "Todavía no podés marcar la salida: el turno empieza "
                 f"{format_inicio_art(self.start_at, now)}."
             )
-        self._ensure_at_venue(latitude, longitude, "la salida")
+        if self.awaits_check_out(now):
+            latitude = longitude = None
+        elif latitude is None or longitude is None:
+            raise InvalidShiftTransitionError(SALIDA_ANTES_SIN_UBICACION)
+        else:
+            self._ensure_at_venue(
+                latitude,
+                longitude,
+                "la salida",
+                que_hacer=salida_desde_cualquier_lado(format_inicio_art(self.end_at, now)),
+            )
+        self._mark_check_out(now, latitude=latitude, longitude=longitude)
+
+    def _mark_check_out(
+        self,
+        now: datetime,
+        *,
+        by: SalidaMarcadaPor | None = None,
+        latitude: float | None = None,
+        longitude: float | None = None,
+    ) -> None:
+        """→ CHECK_OUT: lo común a las cuatro formas de marcar la salida (la
+        persona, el comercio, Oído y la admin). Sólo la persona manda su
+        ubicación. La hora es la de la marca: desde ahí corren los plazos de
+        cierre (24 y 72 horas)."""
         self.status = ShiftStatus.CHECK_OUT
         self.check_out_latitude = latitude
         self.check_out_longitude = longitude
         self.check_out_at = now
+        self.check_out_by = by
+
+    def company_check_out(self, now: datetime | None = None) -> None:
+        """CHECK_IN/TRABAJANDO → CHECK_OUT: el comercio dice «Ya se fue»
+        porque la persona no marcó la salida (ADR-0053). Sólo desde que
+        termina el horario: antes, irse o seguir es de ella."""
+        if self.status not in ADMIN_CHECK_OUT_STATUSES:
+            raise InvalidShiftTransitionError(no_se_puede("ya_se_fue", self.status))
+        now = now or datetime.now(timezone.utc)
+        if not self.awaits_check_out(now):
+            raise InvalidShiftTransitionError(
+                todavia_no_se_fue(format_inicio_art(self.end_at, now))
+            )
+        self._mark_check_out(now, by=SalidaMarcadaPor.COMERCIO)
+
+    def auto_check_out(self, now: datetime | None = None) -> None:
+        """CHECK_IN/TRABAJANDO → CHECK_OUT: Oído marca la salida que nadie
+        marcó, a las `SALIDA_SOLA` del fin del turno (ADR-0053). Desde ahí
+        sigue el cierre de siempre."""
+        if self.status not in ADMIN_CHECK_OUT_STATUSES:
+            raise InvalidShiftTransitionError(no_se_puede("ya_se_fue", self.status))
+        now = now or datetime.now(timezone.utc)
+        if _naive(now) < _naive(self.end_at) + SALIDA_SOLA:
+            raise InvalidShiftTransitionError(TODAVIA_EN_PLAZO)
+        self._mark_check_out(now, by=SalidaMarcadaPor.OIDO)
 
     def admin_check_out(self, now: datetime | None = None) -> None:
         """CHECK_IN/TRABAJANDO → CHECK_OUT marcado por la admin en nombre de
@@ -986,10 +1153,7 @@ class Shift:
             raise InvalidShiftTransitionError(
                 cierre_admin_antes_del_inicio(format_inicio_art(self.start_at, now))
             )
-        self.status = ShiftStatus.CHECK_OUT
-        self.check_out_latitude = None
-        self.check_out_longitude = None
-        self.check_out_at = now
+        self._mark_check_out(now)
 
     def admin_close_plan(
         self, *, worker_active: bool, company_active: bool, now: datetime
@@ -1076,16 +1240,25 @@ class Shift:
         self.auto_finished_at = datetime.now(timezone.utc)
 
     def mark_paid(self) -> None:
-        """FINALIZADO → PAGADO: el comercio confirma que pagó el turno."""
-        self._transition(ShiftStatus.FINALIZADO, ShiftStatus.PAGADO, "pagar")
+        """FINALIZADO → PAGADO: el comercio confirma que pagó el turno.
+
+        El que canceló con la persona ya en el local (ADR-0053) sigue
+        CANCELADO: sólo queda registrado que pagó lo que ella trabajó. Sin
+        esto, un «no cobré» sobre ese turno no tenía cómo resolverse de su
+        lado y le frenaba para siempre la baja de la cuenta."""
+        if not self.cancelled_after_arrival:
+            self._transition(ShiftStatus.FINALIZADO, ShiftStatus.PAGADO, "pagar")
+        elif self.paid_at is not None:
+            raise InvalidShiftTransitionError(no_se_puede("pagar", ShiftStatus.PAGADO))
         self.paid_at = datetime.now(timezone.utc)
 
     @property
     def unpaid_report_opens_at(self) -> datetime | None:
         """Desde cuándo la persona puede avisar que no cobró. `None` si el turno
-        no terminó. No mira si ya avisó o si ya confirmó: eso lo dicen sus
-        propias marcas."""
-        if self.status not in COMPLETED_STATUSES:
+        no terminó. También en uno que el comercio canceló con ella ya en el
+        local (`cancelled_after_arrival`). No mira si ya avisó o si ya
+        confirmó: eso lo dicen sus propias marcas."""
+        if self.status not in COMPLETED_STATUSES and not self.cancelled_after_arrival:
             return None
         return puede_avisar_desde(self.end_at, self.paid_at)
 
@@ -1116,7 +1289,7 @@ class Shift:
         return True
 
     def _require_finished_for_payment_report(self) -> None:
-        if self.status in (ShiftStatus.FINALIZADO, ShiftStatus.PAGADO):
+        if self.status in COMPLETED_STATUSES or self.cancelled_after_arrival:
             return
         if self.status == ShiftStatus.CANCELADO:
             raise PaymentReportNotAllowedError(TURNO_CANCELADO)

@@ -109,7 +109,10 @@ class Normalizador:
                 return "valor-de-prueba"
             if clave in _HORARIO_FIJO and _FECHA.match(v):
                 return _HORARIO_FIJO[clave]
-            if clave.endswith("_at") and _FECHA.match(v):
+            # `confirm_by` (el plazo para confirmar, ADR-0053) es otra fecha que
+            # sale del reloj: sin fijarla, un spec que la usa cambiaría de
+            # resultado según la hora en que corre.
+            if (clave.endswith("_at") or clave == "confirm_by") and _FECHA.match(v):
                 return _FECHA_FIJA
             if clave in ("period_end", "paid_until") and _FECHA.match(v):
                 return _FECHA_FIJA

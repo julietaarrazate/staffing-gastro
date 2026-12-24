@@ -93,8 +93,24 @@ listados más abajo.
   cancelación tardía (sólo con el trabajador ya confirmado), y la cuenta se
   ve en su `/profile`.
 - **Un turno ya trabajado no se cancela** (U081, 2026-11-18): con la salida
-  marcada el panel no ofrece «Cancelar turno» y el servidor lo rechaza; el
-  comercio lo finaliza y lo paga, y un problema va por soporte.
+  marcada, o con la llegada marcada y el horario cumplido (ADR-0053), el panel
+  no ofrece «Cancelar turno» y el servidor lo rechaza; el comercio lo finaliza y
+  lo paga, y un problema va por soporte.
+- **Ningún turno queda trabado esperando a alguien** (2026-12-23,
+  [ADR-0053](../adr/ADR-0053-ningun-turno-queda-trabado.md)):
+  - **Para confirmar hay un plazo:** 15 minutos, 1 hora o 4 horas según cuánto
+    falte, con un recordatorio a la mitad. Si se cumple, el turno vuelve a buscar
+    personal solo y se avisa a los dos. No afecta la reputación, y la persona se
+    puede volver a postular.
+  - **«Elegir a otra persona»**, en el panel y en Candidatos, mientras quien se
+    eligió no haya confirmado.
+  - **La salida olvidada:** terminado el horario, la persona la marca desde
+    cualquier lado y el comercio también («Ya se fue»). A los 15 minutos se les
+    avisa y a las 12 horas la marca Oído.
+  - **Cancelado con la persona ya en el local:** ella dice si cobró lo que
+    trabajó, el chat sigue abierto 30 días y el comercio puede marcar que le pagó.
+  - **Elegir pregunta antes** («¿Elegís a Ana?»), y quien ya tiene un turno a esa
+    hora se ve al final, con su marca y sin botón.
 - **Si el comercio no lo cierra, se cierra solo** (decisión 24, 2026-11-18,
   ADR-0008): a las 24 horas de la salida se le recuerda al comercio, y a las
   72 Oído lo cierra con la puntualidad de la llegada; la persona ya puede
@@ -105,9 +121,10 @@ listados más abajo.
   desde que el comercio marca «pagado», o 24 h después del fin si no marcó
   nada). Avisa al comercio y «Todavía no» abre un ticket de pagos. Sólo
   registra y avisa: no sanciona ni cambia la reputación del comercio.
-- **Turno "no cubierto"** (ADR-0015): un turno ASIGNADO cuyo trabajador nunca
-  confirma ni rechaza, o uno PUBLICADO/BUSCANDO_PERSONAL que nadie tomó,
-  cuyo `start_at` ya pasó, se resuelve solo — **sin** impacto de reputación
+- **Turno "no cubierto"** (ADR-0015): uno PUBLICADO/BUSCANDO_PERSONAL que nadie
+  tomó, o uno ASIGNADO sin confirmar (desde el 2026-12-23 casi siempre vence
+  antes su plazo, ver arriba), cuyo `start_at` ya pasó, se resuelve solo —
+  **sin** impacto de reputación
   (nunca llegó a comprometerse). La ventana de gracia depende de `urgent`
   (30 min si el turno era urgente, 2 h si no). El feed (`list_open`) además
   deja de ofrecer algo cuyo horario ya pasó, esté o no resuelto todavía.

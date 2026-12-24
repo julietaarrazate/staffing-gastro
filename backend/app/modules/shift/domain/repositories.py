@@ -199,6 +199,23 @@ class ShiftRepository(ABC):
         avisar: dos pasadas a la vez mandan un solo aviso)."""
 
     @abstractmethod
+    async def mark_confirm_reminder_sent(
+        self, shift_id: UUID, worker_profile_id: UUID, sent_at: datetime
+    ) -> bool:
+        """Registra que se le recordó a la persona elegida que confirme
+        (ADR-0053), sin subir la `version`. Sólo marca si el turno sigue
+        ASIGNADO a esa persona y sin marca previa; devuelve si marcó (si no, no
+        hay que avisar)."""
+
+    @abstractmethod
+    async def mark_check_out_reminder_sent(
+        self, shift_id: UUID, worker_profile_id: UUID, sent_at: datetime
+    ) -> bool:
+        """Registra que se avisó que faltaba marcar la salida (ADR-0053), sin
+        subir la `version`. Sólo marca si esa persona sigue con la llegada
+        marcada y sin marca previa; devuelve si marcó."""
+
+    @abstractmethod
     async def get_by_id(self, shift_id: UUID) -> Shift | None:
         """Busca un turno por su id."""
 
@@ -357,6 +374,31 @@ class ShiftRepository(ABC):
         Python, mismo criterio que `_naive` en `ShiftService` para no
         pelearse con el tz-naive de SQLite en tests— si mandar el
         recordatorio de check-in o marcar no-show automático."""
+
+    @abstractmethod
+    async def list_awaiting_confirmation(self) -> list[Shift]:
+        """Turnos ASIGNADO con un plazo para confirmar corriendo o cumplido
+        (ADR-0053), sin paginar.
+
+        Uso interno (no expuesto por API): el scheduler los recorre para
+        recordarle a la persona que confirme o para soltar el turno. Los que se
+        asignaron antes de que hubiera plazo no salen: los resuelve la
+        cobertura, como hasta entonces."""
+
+    @abstractmethod
+    async def list_awaiting_check_out(self) -> list[Shift]:
+        """Turnos con la llegada marcada y sin la salida (CHECK_IN y
+        TRABAJANDO), sin paginar. Uso interno: el scheduler avisa cuando terminó
+        el horario y, si nadie la marca, la marca Oído (ADR-0053)."""
+
+    @abstractmethod
+    async def busy_worker_ids(
+        self, worker_profile_ids: Sequence[UUID], shift: Shift
+    ) -> set[UUID]:
+        """De estas personas, las que ya tienen otro turno comprometido
+        (`COMMITTED_STATUSES`) que se superpone con el horario de `shift`: hoy
+        no lo podrían confirmar (ADR-0053). UNA consulta para toda la lista de
+        postulantes."""
 
     @abstractmethod
     async def list_awaiting_finish(self) -> list[Shift]:

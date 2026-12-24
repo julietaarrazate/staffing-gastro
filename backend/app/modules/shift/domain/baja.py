@@ -10,9 +10,11 @@ curso con otra persona:
   asignado, confirmado o trabajando. Los borradores y lo terminado, cancelado
   o no cubierto no frenan nada. Tampoco puede irse debiendo: un turno
   trabajado (finalizado, con persona asignada) sin marcar como pagado, o con
-  un aviso de «no cobré» sin resolver, frena la baja hasta que lo marque como
-  pagado. Quien trabaja no tiene este impedimento: a esa persona le deben, no
-  debe.
+  un aviso de «no cobré» sin resolver, frena la baja. El aviso también puede
+  venir de uno que canceló con la persona ya en el local (ADR-0053). Se
+  destraba marcándolo como pagado o, si hubo aviso, cuando la persona confirma
+  que cobró. Quien trabaja no tiene este impedimento: a esa persona le deben,
+  no debe.
 
 Lo que pasa con los turnos que quedan lo hace el adaptador de la baja
 (`shift/infrastructure/account_data.py`).

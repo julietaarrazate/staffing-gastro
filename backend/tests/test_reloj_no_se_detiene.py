@@ -305,13 +305,27 @@ async def test_el_loop_late_antes_de_cada_chequeo_y_antes_de_dormir(monkeypatch)
     async def nada(*_args, **_kwargs):
         return None
 
-    for nombre in [n for n in dir(scheduler) if n.startswith("run_")]:
+    chequeos = [n for n in dir(scheduler) if n.startswith("run_")]
+    # Los que sostienen un turno: sacar uno sin querer también falla acá.
+    assert {
+        "run_attendance_check",
+        "run_reconfirmation_check",
+        "run_confirmation_check",
+        "run_escalation_check",
+        "run_coverage_check",
+        "run_invitation_round_check",
+        "run_check_out_check",
+        "run_finish_check",
+    } <= set(chequeos)
+    for nombre in chequeos:
         monkeypatch.setattr(scheduler, nombre, nada)
     _dormir_n_veces(monkeypatch, 1)
     with pytest.raises(_Corte):
         await scheduler.scheduler_loop((nada,))
     tope, techo = scheduler.CHECK_TIMEOUT.total_seconds(), scheduler.MAX_SLEEP.total_seconds()
-    assert latidos == [*[tope] * 10, techo]
+    # Uno por chequeo propio y uno por el que entra de afuera: si se escribe un
+    # `run_…` y no se lo pone en el loop, también falla acá.
+    assert latidos == [*[tope] * (len(chequeos) + 1), techo]
 
 
 async def test_arrancar_en_produccion_ya_espera_senales(monkeypatch):

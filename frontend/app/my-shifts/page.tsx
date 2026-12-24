@@ -19,6 +19,7 @@ import { useEsCompu } from "@/lib/use-es-compu";
 import MasAdelante, { type FilaFutura } from "@/components/MasAdelante";
 import SemanaTira from "@/components/SemanaTira";
 import { autoFinishWorkerNote } from "@/lib/shift-next-step";
+import { canceladoTrasLaLlegada, faltaLaSalida, limiteParaConfirmar } from "@/lib/plazos-turno";
 import { avisoPostulacion, textoPostularse, useConfirmarPuedoIr } from "@/components/worker/ConfirmarPuedoIr";
 import { SKILL_LABELS, STATUS_LABELS, Shift, ShiftApplication, WorkerProfile } from "@/lib/types";
 import { formatPayCompact } from "@/lib/pay";
@@ -357,7 +358,7 @@ function MatchesContent() {
       // turno+acción) = misma key mientras no haya terminado.
       const idemKey = keyFor(key);
       type Posicion = { latitude: number; longitude: number };
-      let body: Posicion | undefined = geo ? recordado<Posicion>(key) : undefined;
+      let body: Posicion | Record<string, never> | undefined = recordado<Posicion>(key);
       // En un reintento (la respuesta se perdió) se manda la posición del
       // primer intento: leer el GPS de nuevo cambia los decimales, el cuerpo
       // ya no coincide con el de la key y el servidor contesta «pedido
@@ -369,8 +370,9 @@ function MatchesContent() {
         // sigue activo mientras esperamos getCurrentPosition() para evitar
         // un doble-tap durante esos segundos.
         try {
-          body = await getCurrentPosition();
-          recordar(key, body);
+          const posicion = await getCurrentPosition();
+          recordar(key, posicion);
+          body = posicion;
         } catch (err) {
           // Para resolverlo hay que ir a los permisos del navegador: el aviso
           // queda más tiempo a la vista.
@@ -378,6 +380,9 @@ function MatchesContent() {
           return;
         }
       }
+      // Con el horario cumplido la salida va sin ubicación (ADR-0053), pero el
+      // servidor espera igual un cuerpo.
+      if (!body && path === "check-out") body = {};
       await api.post(`/shifts/${id}/${path}`, body, token, undefined, idemKey);
       clearIdempotencyKey(key);
       if (path === "confirm") {
@@ -552,7 +557,10 @@ function MatchesContent() {
     // Las piezas de las acciones: el celular las junta en una fila y la compu
     // las reparte (la fila de arriba, los avisos, el pie), con los mismos
     // manejadores.
-    const chatear = shift.status !== "cancelado" && (
+    // Cancelado con la persona ya en el local: queda por hablar el pago, y el
+    // chat sigue abierto (ADR-0053).
+    const canceladoConPago = canceladoTrasLaLlegada(shift);
+    const chatear = (shift.status !== "cancelado" || canceladoConPago) && (
       <Link
         href={`/chats/${shift.id}`}
         className={`boton ${QUIETO} inline-flex items-center justify-center gap-1.5 font-semibold transition active:scale-95 ${
@@ -586,6 +594,22 @@ function MatchesContent() {
         </Button>
       </>
     );
+    // Lo que corre contra reloj (ADR-0053), arriba de los botones: hasta cuándo
+    // se puede confirmar, y la salida que falta marcar.
+    const limite = limiteParaConfirmar(shift, now);
+    const faltaSalida = faltaLaSalida(shift, now.getTime());
+    const conReloj = limite ? (
+      <p data-testid="plazo-para-confirmar" className="mb-2 text-sm text-ink-soft">
+        <b className="font-bold text-ink">Tenés hasta {limite} para confirmar.</b> Si no, el turno vuelve a buscar
+        personal.
+      </p>
+    ) : faltaSalida ? (
+      <p data-testid="falta-tu-salida" className="mb-2 text-sm text-ink-soft">
+        <b className="font-bold text-ink">Terminó el horario.</b> Marcá tu salida desde donde estés: así el comercio
+        puede cerrar el turno y registrar el pago.
+      </p>
+    ) : null;
+    const iconoSalida = faltaSalida ? <CheckIcon size={16} /> : <MapPinIcon size={16} />;
     const reconfirmar = shift.status === "confirmado" && shift.reconfirmation_pending && (
       // Reconfirmación antes del turno (ADR-0031, P3): la pregunta
       // ocupa el renglón entero, arriba de las acciones de siempre.
@@ -673,7 +697,7 @@ function MatchesContent() {
         size={size}
         {...accion()}
         onClick={() => pedirConfirmacion(shift.id, "check-out")}
-        leftIcon={<MapPinIcon size={16} />}
+        leftIcon={iconoSalida}
         loading={busy === `${shift.id}:check-out`}
         disabled={busy !== null || tapGuard.locked}
       >
@@ -686,7 +710,7 @@ function MatchesContent() {
         size={size}
         {...accion()}
         onClick={() => pedirConfirmacion(shift.id, "check-out")}
-        leftIcon={<MapPinIcon size={16} />}
+        leftIcon={iconoSalida}
         loading={busy === `${shift.id}:check-out`}
         disabled={busy !== null || tapGuard.locked}
       >
@@ -718,17 +742,21 @@ function MatchesContent() {
     );
     const salidaMarcada = shift.status === "check_out" && (
       // Con el plazo es información que la persona tiene que poder leer bien.
-      <p className="mt-2 text-sm text-ink-soft">{autoFinishWorkerNote(shift.check_out_at, now)}</p>
+      <p className="mt-2 text-sm text-ink-soft">{autoFinishWorkerNote(shift.check_out_at, now, shift.check_out_by)}</p>
     );
-    const terminado = (shift.status === "finalizado" || shift.status === "pagado") && (
+    const terminado = (shift.status === "finalizado" || shift.status === "pagado" || canceladoConPago) && (
       <div className={enCompu ? "flex flex-col gap-3" : "mt-2 flex flex-col gap-2"}>
-        <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-success-text">
-          <CheckIcon size={16} /> {shift.status === "pagado" ? "Turno pagado" : "Turno finalizado"}
-        </p>
+        {canceladoConPago ? (
+          <p className="text-sm text-ink-soft">El comercio canceló este turno cuando ya habías llegado.</p>
+        ) : (
+          <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-success-text">
+            <CheckIcon size={16} /> {shift.status === "pagado" ? "Turno pagado" : "Turno finalizado"}
+          </p>
+        )}
         {/* «¿Ya cobraste?»: primero lo que importa a la persona (la plata),
-            después calificar. */}
+            después calificar (un turno cancelado no se califica). */}
         <CobroDeLaPersona shift={shift} now={now} onChanged={() => load({ silent: true })} />
-        <ReviewBox shiftId={shift.id} />
+        {!canceladoConPago && <ReviewBox shiftId={shift.id} />}
       </div>
     );
 
@@ -746,6 +774,7 @@ function MatchesContent() {
       ),
       avisos: (
         <>
+          {conReloj}
           {reconfirmar}
           {seHabilita}
           {llegadaMarcada}
@@ -776,11 +805,12 @@ function MatchesContent() {
             partes={compuPartes}
           />
         ) : (
-          <TurnoSuave shift={shift} destacado={destacado}>
+          <TurnoSuave shift={shift} destacado={destacado} accionesPrimero={shift.status === "asignado" || faltaSalida}>
             {/* Entre 2 h y 30 min antes, «Voy en camino» es la acción del
                 momento: arriba de la fila, a la vista sin scrollear (recorrida
                 2026-12-20, TRAB-02). Antes y después queda abajo. */}
             {fase === "en_camino" && enCamino}
+            {conReloj}
             <div className="flex flex-wrap gap-2">
               {chatear}
               {confirmarYRechazar}
@@ -970,7 +1000,10 @@ function MatchesContent() {
   // 1. el turno en marcha (si hubiera dos, el que empezó último);
   // 2. si no, el próximo por empezar: el primero de los asignados o
   //    confirmados que empiezan hoy o a los que ya se puede avisar «voy en
-  //    camino» (uno de la madrugada, visto a las 23:30).
+  //    camino» (uno de la madrugada, visto a las 23:30);
+  // 3. un turno que terminó y al que le falta la salida, salvo que el próximo
+  //    esté más cerca (ADR-0053): el de anoche no le saca el lugar al «Llegué»
+  //    del de esta mañana, y el que terminó recién sí va antes que el de la noche.
   // Queda afuera lo que no tiene acción ahora: la salida ya marcada
   // (`check_out`) y un turno sin confirmar o sin llegada que empezó hace más
   // de 2 h (el servidor lo cierra solo a esa altura).
@@ -984,7 +1017,16 @@ function MatchesContent() {
       return isTodayInArgentina(s.start_at, now) || faltan <= EN_ROUTE_WINDOW_MS;
     })
     .sort(porInicio);
-  const turnoDeHoy = enMarcha[enMarcha.length - 1] ?? porEmpezar[0] ?? null;
+  const enCurso = enMarcha.filter((s) => !faltaLaSalida(s, now.getTime()));
+  const sinSalida = enMarcha.filter((s) => faltaLaSalida(s, now.getTime())).at(-1) ?? null;
+  const siguiente = porEmpezar[0] ?? null;
+  const faltaAlgo =
+    sinSalida && siguiente
+      ? now.getTime() - new Date(sinSalida.end_at).getTime() <= new Date(siguiente.start_at).getTime() - now.getTime()
+        ? sinSalida
+        : siguiente
+      : (sinSalida ?? siguiente);
+  const turnoDeHoy = enCurso[enCurso.length - 1] ?? faltaAlgo;
   const otrosActivos = activeShifts.filter((s) => s.id !== turnoDeHoy?.id).sort(porInicio);
 
   const origin = originFor(here, profile);
@@ -1098,7 +1140,10 @@ function MatchesContent() {
               const { id, path } = confirmAction;
               void tapGuard.run(async () => {
                 setConfirmAction(null);
-                await act(id, path, path === "check-out");
+                // La ubicación se pide sólo si el horario no terminó: después,
+                // la salida se marca desde donde sea (ADR-0053).
+                const elegido = shifts.find((s) => s.id === id);
+                await act(id, path, path === "check-out" && !(elegido && faltaLaSalida(elegido)));
               });
             }}
           >

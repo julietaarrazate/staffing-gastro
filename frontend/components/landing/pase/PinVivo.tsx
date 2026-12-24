@@ -18,8 +18,8 @@ export default function PinVivo({ className, children }: { className?: string; c
     if (!el) return;
     el.dataset.pin = "espera";
     const mira = new IntersectionObserver(
-      ([e]) => {
-        if (!e.isIntersecting) return;
+      (entradas) => {
+        if (!entradas.some((e) => e.isIntersecting)) return;
         el.dataset.pin = "visto";
         mira.disconnect();
       },

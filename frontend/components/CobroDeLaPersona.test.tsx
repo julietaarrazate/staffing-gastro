@@ -35,6 +35,12 @@ describe("CobroDeLaPersona", () => {
     expect(screen.getByText(/el 28\/11 a las 00:58/)).toBeInTheDocument();
   });
 
+  it("cancelado con la persona ya en el local: pregunta por lo que trabajó (ADR-0053)", () => {
+    render(<CobroDeLaPersona shift={turno({ status: "cancelado" })} now={AHORA} onChanged={vi.fn()} />);
+    expect(screen.getByText("¿Te pagaron lo que trabajaste?")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sí, cobré" })).toBeEnabled();
+  });
+
   it("«Sí, cobré» pega al endpoint y recarga", async () => {
     post.mockResolvedValue({});
     const onChanged = vi.fn();

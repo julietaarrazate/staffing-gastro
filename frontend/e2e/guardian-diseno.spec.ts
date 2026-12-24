@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { ID_TURNO as ID_TURNO_SERVIDOR, PUERTO_TURNO } from "./turno-api-simulada";
-import { ID_TURNO, prepararGuardian, type Rol } from "./guardian-mocks";
+import { ID_POR_CONFIRMAR, ID_TURNO, prepararGuardian, type Rol } from "./guardian-mocks";
 import { pasarApertura } from "./mocks";
 
 /**
@@ -114,7 +114,9 @@ export const PANTALLAS: Pantalla[] = [
   { ruta: "/shifts", rol: "comercio", tomates: 1, espera: /Mozo\/a/ },
   { ruta: "/shifts/new", rol: "comercio", espera: "Elegí el puesto a cubrir" },
   { ruta: "/shifts/new-event", rol: "comercio", espera: "Varios roles, un solo formulario" },
-  { ruta: `/shifts/${ID_TURNO}/candidates`, rol: "comercio", tomates: 1, espera: "Se postularon" },
+  // Espera el botón y no el título: el título aparece antes de que cargue la ficha, que es donde está el tomate.
+  { ruta: `/shifts/${ID_TURNO}/candidates`, rol: "comercio", tomates: 1, espera: "Elegir a Sofía" },
+  { ruta: `/shifts/${ID_POR_CONFIRMAR}/candidates`, rol: "comercio", nombre: "· esperando que confirme", tomates: 0, porqueTomates: "Ya eligió a alguien: «Elegir a otra persona» no va en tomate.", espera: "Esperando que Sofía confirme" },
   { ruta: `/shifts/${ID_TURNO}/edit`, rol: "comercio", espera: /Mozo\/a · corregí/ },
   { ruta: "/subscription", rol: "comercio", tomates: 1, espera: "Mejorá tu plan" },
   { ruta: "/profile", rol: "comercio", espera: "Tu reputación arranca" },

@@ -330,12 +330,20 @@ test("en el celular la comanda va aparte, con su título, y se imprime al llegar
   expect([...orden].sort((a, b) => a - b)).toEqual(orden);
 });
 
-/** Baja hasta `cuanto` pantallas adentro del problema (0, recién llegado; 0.8, el mosaico armado; 1.7, `MapaEnVivo` abierto). */
-const bajarEnElProblema = (page: Page, cuanto: number) =>
-  page.evaluate((cuanto) => {
+/**
+ * Baja hasta `cuanto` pantallas adentro del problema (0, recién llegado; 0.8, el mosaico armado; 1.7, `MapaEnVivo` abierto).
+ * Antes de tocar algo va con `paso`, y espera a que la escena esté ahí: si el primer toque no entra, Playwright corre la
+ * página para reintentar y la escena, que la mueve el scroll, ya no vuelve.
+ */
+const bajarEnElProblema = async (page: Page, cuanto: number, paso?: "pregunta" | "mapa") => {
+  await page.evaluate((cuanto) => {
     const y = document.querySelector("#problema")!.getBoundingClientRect().top + window.scrollY;
     window.scrollTo({ top: Math.ceil(y + window.innerHeight * cuanto), behavior: "instant" });
   }, cuanto);
+  if (!paso) return;
+  await pasarApertura(page);
+  await expect(page.locator(".pase-mosaico-escena")).toHaveAttribute("data-paso", paso);
+};
 
 // El mosaico (Julieta, 2026-12-23, con el efecto de Square): el mensaje ocupa la pantalla y se achica hasta ser una tarjeta.
 test("el problema va antes de la solución: el mensaje llega como un chat, ocupa la pantalla y al bajar se achica entre la gente que está libre", async ({ page }) => {
@@ -391,6 +399,11 @@ test("el problema va antes de la solución: el mensaje llega como un chat, ocupa
   expect(await problema.evaluate((el) => (el as HTMLElement).offsetHeight)).toBe(alto);
 });
 
+/*
+ * El tiempo de estas pruebas: adelantar el reloj dibuja el mapa cuadro por cuadro, y sin placa de video cinco
+ * segundos del relato tardan unos cuatro (ocho, con dos pruebas a la vez). Las que cuentan la historia entera van
+ * con `test.slow()`, y las que no miran el dibujo, con `sinDibujo`.
+ */
 /** En `MapaEnVivo`: los minutos que le faltan a quien viene, y el sello que cae cuando llega. */
 const minutos = (page: Page) => page.locator("[data-minutos] b");
 const sello = (page: Page) => page.locator(".pase-mapa-sello i");
@@ -413,6 +426,7 @@ const lejos = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1])
 
 // Julieta, 2026-12-23: la tarjeta de Martín crece hasta ser la pantalla donde se cuenta cómo funciona Oído, un mapa. Con sólo bajar.
 test("cómo funciona: la tarjeta de Martín crece como un rectángulo hasta ser el mapa, y la historia se cuenta sola", async ({ page }) => {
+  test.slow();
   await page.clock.install();
   await page.setViewportSize({ width: 1280, height: 800 });
   await sinSesion(page);
@@ -570,7 +584,7 @@ test("el mapa se dibuja de verdad: blanco de un lado, negro del otro, con su cr�
   const errores: string[] = [];
   page.on("pageerror", (e) => errores.push(e.message));
   await page.goto("/");
-  await bajarEnElProblema(page, 1.8);
+  await bajarEnElProblema(page, 1.8, "mapa");
   await page.locator(".pase-mapa").getByRole("button", { name: /^Elegir a Diego/ }).click();
   await page.clock.runFor(1_900);
   await expect(minutos(page)).toHaveText("4");
@@ -583,7 +597,7 @@ test("al tocar una cara del mosaico, la página baja sola hasta «cómo funciona
   await page.setViewportSize({ width: 390, height: 844 });
   await sinSesion(page);
   await page.goto("/");
-  await bajarEnElProblema(page, 0.85);
+  await bajarEnElProblema(page, 0.85, "pregunta");
   const mapa = page.locator(".pase-mapa");
   const caras = page.locator(".pase-mosaico-gente").getByRole("button");
   await expect(caras).toHaveCount(3);
@@ -612,6 +626,8 @@ test("con el teclado se llega a todo: la página va hasta donde se ve lo que tie
   await sinSesion(page);
   await page.goto("/");
   await bajarEnElProblema(page, 0);
+  // Con la página ya arrancada: antes, el foco no mueve nada.
+  await pasarApertura(page);
   const escena = page.locator(".pase-mosaico-escena");
   const caras = page.locator(".pase-mosaico-gente").getByRole("button");
   const primera = caras.first();
@@ -626,6 +642,8 @@ test("con el teclado se llega a todo: la página va hasta donde se ve lo que tie
     await page.setViewportSize({ width, height });
     await page.evaluate((letra) => (document.documentElement.style.fontSize = `${letra}px`), letra);
     await bajarEnElProblema(page, 0.85);
+    // Con la escena ya repintada: hasta entonces el primer foco todavía acomoda la página, y con razón.
+    await expect(escena).toHaveAttribute("data-paso", "pregunta");
     const quieta = await page.evaluate(() => window.scrollY);
     for (const cara of await caras.all()) await cara.focus();
     expect(await page.evaluate(() => window.scrollY), `${width}x${height}`).toBe(quieta);
@@ -633,6 +651,7 @@ test("con el teclado se llega a todo: la página va hasta donde se ve lo que tie
   await page.evaluate(() => (document.documentElement.style.fontSize = ""));
   await page.setViewportSize({ width: 1280, height: 720 });
   await bajarEnElProblema(page, 0.85);
+  await expect(escena).toHaveAttribute("data-paso", "pregunta");
   await primera.focus();
   // Enter: lleva a «cómo funciona» sin perder el foco, que sigue en la misma persona.
   await page.keyboard.press("Enter");
@@ -668,7 +687,9 @@ test("con el teclado se llega a todo: la página va hasta donde se ve lo que tie
 });
 
 test("con el teclado, la historia espera: no cambia lo que se está por elegir", async ({ page }) => {
+  test.slow();
   await page.clock.install();
+  await sinDibujo(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await sinSesion(page);
   await page.goto("/");
@@ -715,16 +736,21 @@ test("la página no se mueve sola al volver de otra ventana", async ({ page }) =
   await sinSesion(page);
   await page.goto("/");
   await bajarEnElProblema(page, 0.85);
+  // La página ya arrancó y vio el primer foco: si no, la vuelta parece la primera vez.
+  await expect(page.locator(".pase-mosaico-escena")).toHaveAttribute("data-paso", "pregunta");
   const donde = () => page.evaluate(() => Math.round(window.scrollY));
+  const dosCuadros = () => page.evaluate(() => new Promise((listo) => requestAnimationFrame(() => requestAnimationFrame(listo))));
   const diego = page.locator(".pase-mosaico-gente").getByRole("button", { name: /^Diego/ });
   await diego.focus();
+  // Dos cuadros después de recibir el foco, la escena se vuelve a acomodar (`alEnfocar`): eso todavía es del toque, no de la vuelta.
+  await dosCuadros();
   // Arriba de todo, vuelve de otra ventana: el navegador le devuelve el foco a la cara que tocó.
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await diego.evaluate((el) => {
     el.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
     el.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
   });
-  await page.evaluate(() => new Promise((listo) => requestAnimationFrame(() => requestAnimationFrame(listo))));
+  await dosCuadros();
   expect(await donde()).toBe(0);
 });
 
@@ -861,13 +887,16 @@ for (const [cuales, pantallas, letra] of [
   ["compus", [[1280, 577], [1440, 900], [1920, 1080]], 16],
   ["la letra del navegador al doble", [[390, 844], [768, 1024], [1440, 900]], 32],
 ] as [string, number[][], number][]) {
-  test(`cómo funciona entra entero, de los dos lados y en cada momento: ${cuales}`, async ({ page }) => {
-    test.slow();
-    await page.clock.install();
-    await sinDibujo(page);
-    await sinSesion(page);
-    await medirMapa(page, pantallas, letra);
-  });
+  // Una prueba por pantalla: recorrer todos los momentos de tres juntas no entra en el tiempo de la máquina de GitHub.
+  for (const [width, height] of pantallas) {
+    test(`cómo funciona entra entero, de los dos lados y en cada momento: ${cuales}, ${width}x${height}`, async ({ page }) => {
+      test.slow();
+      await page.clock.install();
+      await sinDibujo(page);
+      await sinSesion(page);
+      await medirMapa(page, [[width, height]], letra);
+    });
+  }
 }
 
 test("la letra tiza respira: lejos de lo que tiene arriba, y con los renglones separados", async ({ page }) => {
@@ -1093,6 +1122,7 @@ for (const [como, reducedMotion] of [["fijo", "no-preference"], ["quieto", "redu
 
 for (const letra of [24, 32]) {
   test(`el mosaico entra entero con la letra del navegador en ${letra} px`, async ({ page }) => {
+    test.slow();
     await sinSesion(page);
     await medirElMosaico(page, [[360, 801], [390, 844], [768, 1024], [844, 390], [1280, 800], [1280, 1080], [1920, 1080]], letra);
   });
@@ -1107,7 +1137,10 @@ test("el cierre en la compu: una tarjeta grande apagada que cambia, un rastro qu
   const tarjetas = cierre.locator(".pase-cierre-tarjetas img");
   await expect(tarjetas).toHaveCount(14);
   expect(await tarjetas.evaluateAll((fotos) => fotos.every((f) => f.getAttribute("alt") === ""))).toBe(true);
+  // Bajar recién cuando la página arrancó. Que los avisos del navegador lleguen juntos lo cuida `avisosJuntos.test.tsx`.
+  await expect(cierre.locator(".pase-cierre-titulo")).toHaveAttribute("data-reveal", "pending");
   await page.evaluate(() => window.scrollTo(0, document.querySelector("#cierre")!.getBoundingClientRect().top + window.scrollY));
+  await expect(cierre.locator(".pase-cierre-titulo")).toHaveAttribute("data-reveal", "shown");
   await expect(cierre).not.toHaveAttribute("data-aro");
   /** Las que se ven: cuál es, cuánto mide y cuánto brilla. */
   const vistas = () =>
@@ -1207,7 +1240,7 @@ test.describe("el cierre en el celular", () => {
 
 /** Elige un lado en `MapaEnVivo`: las tarjetas arrancan por ése. */
 const elegirElLado = async (page: Page, nombre: string) => {
-  await bajarEnElProblema(page, 1.8);
+  await bajarEnElProblema(page, 1.8, "mapa");
   await selector(page, nombre).click();
   await expect(selector(page, nombre)).toHaveAttribute("aria-pressed", "true");
 };
@@ -2013,6 +2046,8 @@ test.describe("con reducir movimiento", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await sinSesion(page);
     await page.goto("/");
+    // Con la página ya arrancada: antes, el toque se pierde.
+    await pasarApertura(page);
     const mapa = page.locator(".pase-mapa");
     const poner = (parte: number) =>
       mapa.evaluate((el, parte) => window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - window.innerHeight * parte, behavior: "instant" }), parte);

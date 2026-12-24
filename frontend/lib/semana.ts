@@ -1,4 +1,5 @@
 import { AR_TIMEZONE } from "@/lib/datetime";
+import { canceladoTrasLaLlegada, faltaPagarLoTrabajado } from "@/lib/plazos-turno";
 
 /**
  * Las semanas (de lunes a domingo, en el día de Argentina) para la tira del
@@ -34,6 +35,9 @@ export interface TurnoParaLaVista {
   end_at?: string | null;
   status?: string;
   paid_at?: string | null;
+  check_in_at?: string | null;
+  worker_confirmed_paid_at?: string | null;
+  worker_reported_unpaid_at?: string | null;
 }
 
 /**
@@ -53,7 +57,9 @@ const SIN_CERRAR = new Set(["asignado", "confirmado", "en_camino", "check_in", "
  *   pagarlo), o se pagó hoy (queda a la vista para calificar). Sin esto, el
  *   turno del domingo a la noche no estaba el lunes en la semana que se abre
  *   y había que ir a «Semana anterior» para cerrarlo (2026-12-14). Los de
- *   esta semana no se mueven: ya están a la vista en su día.
+ *   esta semana no se mueven: ya están a la vista en su día. También vale para
+ *   uno cancelado con la persona ya en el local, mientras falte pagarle lo que
+ *   trabajó (ADR-0053).
  */
 export function claveDeVista(turno: TurnoParaLaVista, ahora: Date = new Date()): string {
   const t = ahora.getTime();
@@ -63,8 +69,15 @@ export function claveDeVista(turno: TurnoParaLaVista, ahora: Date = new Date()):
   const hoy = claveDiaArgentina(ahora);
   if (new Date(turno.start_at).getTime() <= t && t < fin) return hoy;
   if (t >= fin && turno.status && inicio < lunesDe(hoy)) {
-    if (SIN_CERRAR.has(turno.status)) return hoy;
-    if (turno.status === "pagado" && turno.paid_at && claveDiaArgentina(turno.paid_at) === hoy) return hoy;
+    if (SIN_CERRAR.has(turno.status) || faltaPagarLoTrabajado(turno, t)) return hoy;
+    // Lo que se resolvió hoy no desaparece debajo del dedo.
+    const resuelto =
+      turno.status === "pagado"
+        ? [turno.paid_at]
+        : canceladoTrasLaLlegada(turno)
+          ? [turno.paid_at, turno.worker_confirmed_paid_at]
+          : [];
+    if (resuelto.some((cuando) => cuando && claveDiaArgentina(cuando) === hoy)) return hoy;
   }
   return inicio;
 }

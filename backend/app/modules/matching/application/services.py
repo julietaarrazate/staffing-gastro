@@ -76,6 +76,8 @@ class PostulanteOrdenado:
     identidad_verificada: bool
     # Sello «Nuevo en Oído · identidad verificada».
     nuevo_verificado: bool
+    # Ya se comprometió con otro turno que se superpone (ADR-0053).
+    ocupado_a_esa_hora: bool = False
 
 
 class MatchingService:
@@ -146,6 +148,12 @@ class MatchingService:
                 if a.status == ApplicationStatus.DESASIGNADA
             }
             candidates = [c for c in candidates if c.profile_id not in unassigned]
+        # Ni a quien ya se comprometió con otro turno a esa hora (ADR-0053): no
+        # se la puede elegir ni invitar, y ocupaba el lugar de quien sí puede.
+        ocupados = await self._shifts.busy_worker_ids(
+            [c.profile_id for c in candidates], shift
+        )
+        candidates = [c for c in candidates if c.profile_id not in ocupados]
         if weights is None:
             urgente = es_carril_urgente(
                 shift.urgent, shift.start_at, _ahora()
@@ -218,6 +226,9 @@ class MatchingService:
             position=shift.position,
             company_id=company_id,
         )
+        ocupados = await self._shifts.busy_worker_ids(
+            [p.worker_profile_id for p in postulantes], shift
+        )
 
         senales: dict[UUID, SenalesPostulante] = {}
         for p in postulantes:
@@ -252,6 +263,7 @@ class MatchingService:
                 turnos_en_el_puesto=senales[p.application_id].turnos_en_el_puesto,
                 identidad_verificada=senales[p.application_id].identidad_verificada,
                 nuevo_verificado=es_nuevo_verificado(senales[p.application_id]),
+                ocupado_a_esa_hora=p.worker_profile_id in ocupados,
             )
             for p in ordenados
         ]

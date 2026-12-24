@@ -325,6 +325,9 @@ async def test_top_candidates_score_does_not_leak_the_real_distance():
         async def get_by_id(self, shift_id):
             return shifts[shift_id]
 
+        async def busy_worker_ids(self, worker_profile_ids, shift):
+            return set()
+
     class _Candidates:
         async def list_available(self, position, near=None, arenero=None):
             return [candidate]

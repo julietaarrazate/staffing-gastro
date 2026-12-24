@@ -126,7 +126,7 @@ El punto 1 no decía qué pasa cuando al turno oculto se le pasa el horario. Dec
 
 No cambia qué muestran «Hoy» y «Turnos en vivo» del admin sobre los turnos ocultos que todavía no vencieron.
 
-6. **Con U080:** si quien tenía un turno empezado de un comercio suspendido lo deja (ausencia automática, cancelación, rechazo), el turno queda reofrecido pero oculto: no sale el aviso urgente a quienes están cerca ni el aviso al comercio (`ShiftService._announce_reopen`). Cuando vence, entra por el punto 1, con la marca. Si al reabrirse ya no le quedaba horario y pasa directo a «no cubierto», no lleva la marca (caso raro: un comercio suspendido con un turno empezado que alguien deja con menos de 2 h 15 min por delante).
+6. **Con U080:** si quien tenía un turno empezado de un comercio suspendido lo deja (ausencia automática, cancelación, rechazo), el turno queda reofrecido pero oculto: no sale el aviso urgente a quienes están cerca ni el aviso al comercio (`ShiftService._announce_reopen`). Cuando vence, entra por el punto 1, con la marca. Si al reabrirse ya no le quedaba horario y pasa directo a «no cubierto», no lleva la marca (caso raro: un comercio suspendido con un turno empezado que alguien deja con menos de 2 h 15 min por delante). Si no lo deja nadie y lo que pasa es que la persona elegida no confirmó a tiempo ([ADR-0053](./ADR-0053-ningun-turno-queda-trabado.md)), sí la lleva: ahí lo vence el sistema, como en el punto 1.
 
 ## Actualización 2026-11-18 (decisión 21): cerrar un turno empezado de una cuenta suspendida
 

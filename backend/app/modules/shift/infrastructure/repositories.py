@@ -40,7 +40,9 @@ from app.modules.shift.domain.repositories import (
     TurnosTerminados,
     WorkerEarningsTotals,
 )
+from app.modules.shift.domain.salida import SalidaMarcadaPor
 from app.modules.shift.domain.value_objects import (
+    COMMITTED_STATUSES,
     COMPLETED_STATUSES,
     OPEN_STATUSES,
     TERMINAL_STATUSES,
@@ -85,6 +87,16 @@ def _minutes_between(dialect: str, start, end):
     return (func.julianday(end) - func.julianday(start)) * 1440.0
 
 
+def _salida_marcada_por(guardado: str | None) -> SalidaMarcadaPor | None:
+    """Quién marcó la salida. `None` también si lo guardó una versión más
+    nueva que ésta (después de volver atrás): el turno se tiene que poder leer
+    igual."""
+    try:
+        return SalidaMarcadaPor(guardado) if guardado else None
+    except ValueError:
+        return None
+
+
 def _to_entity(model: ShiftModel) -> Shift:
     return Shift(
         id=model.id,
@@ -117,6 +129,8 @@ def _to_entity(model: ShiftModel) -> Shift:
         check_out_latitude=model.check_out_latitude,
         check_out_longitude=model.check_out_longitude,
         check_out_at=model.check_out_at,
+        check_out_by=_salida_marcada_por(model.check_out_by),
+        check_out_reminder_sent_at=model.check_out_reminder_sent_at,
         paid_at=model.paid_at,
         worker_confirmed_paid_at=model.worker_confirmed_paid_at,
         worker_reported_unpaid_at=model.worker_reported_unpaid_at,
@@ -142,6 +156,9 @@ def _to_entity(model: ShiftModel) -> Shift:
         event_name=model.event_name,
         published_at=model.published_at,
         first_assigned_at=model.first_assigned_at,
+        assigned_at=model.assigned_at,
+        confirm_by=model.confirm_by,
+        confirm_reminder_sent_at=model.confirm_reminder_sent_at,
         first_confirmed_at=model.first_confirmed_at,
         escalated_at=model.escalated_at,
         reoffered_at=model.reoffered_at,
@@ -173,6 +190,7 @@ def _apply_fields(model: ShiftModel, shift: Shift) -> None:
     model.check_out_latitude = shift.check_out_latitude
     model.check_out_longitude = shift.check_out_longitude
     model.check_out_at = shift.check_out_at
+    model.check_out_by = shift.check_out_by.value if shift.check_out_by else None
     model.paid_at = shift.paid_at
     model.worker_confirmed_paid_at = shift.worker_confirmed_paid_at
     model.worker_reported_unpaid_at = shift.worker_reported_unpaid_at
@@ -205,15 +223,18 @@ def _apply_fields(model: ShiftModel, shift: Shift) -> None:
     # leída antes de marcarla llega con None y no la pisa.
     if shift.finish_reminder_sent_at is not None:
         model.finish_reminder_sent_at = shift.finish_reminder_sent_at
-    # La reconfirmación (ADR-0031) son marcas de sistema de quien tiene el
+    # La reconfirmación (ADR-0031) y los recordatorios de confirmar y de marcar
+    # la salida (ADR-0053) son marcas de sistema de quien tiene el
     # turno: la entidad nunca las escribe. Mientras siga la misma persona se
     # conserva lo que hay en la base; si cambió o se desasignó, se borran.
     if not same_worker:
-        for campo in RECONFIRMATION_FIELDS:
+        for campo in (*RECONFIRMATION_FIELDS, *REMINDER_FIELDS):
             setattr(model, campo, None)
     model.auto_finished_at = shift.auto_finished_at
     model.published_at = shift.published_at
     model.first_assigned_at = shift.first_assigned_at
+    model.assigned_at = shift.assigned_at
+    model.confirm_by = shift.confirm_by
     model.first_confirmed_at = shift.first_confirmed_at
     model.escalated_at = shift.escalated_at
     model.reoffered_at = shift.reoffered_at
@@ -310,6 +331,12 @@ def _counts_for_coverage():
     return ShiftModel.not_covered_while_suspended.is_(False)
 
 
+def _en_utc(value: datetime) -> datetime:
+    """El mismo instante, en UTC y con zona, para comparar con una columna:
+    SQLite guarda la hora de pared que recibe y Postgres necesita la zona."""
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+
+
 def _utc_naive(value: datetime) -> datetime:
     """SQLite (tests) devuelve fechas sin zona y Postgres con zona: se
     comparan siempre en UTC sin zona."""
@@ -330,6 +357,13 @@ RECONFIRMATION_FIELDS = (
     "reconfirmed_at",
     "no_reconfirm_alert_sent_at",
 )
+
+# Los otros dos avisos de quien tiene el turno (ADR-0053). Cada uno, con los
+# estados en los que todavía tiene sentido mandarlo.
+REMINDER_FIELDS = {
+    "confirm_reminder_sent_at": (ShiftStatus.ASIGNADO,),
+    "check_out_reminder_sent_at": (ShiftStatus.CHECK_IN, ShiftStatus.TRABAJANDO),
+}
 
 
 class SqlAlchemyShiftRepository(ShiftRepository):
@@ -438,6 +472,42 @@ class SqlAlchemyShiftRepository(ShiftRepository):
         )
         await self._session.commit()
         return result.rowcount == 1
+
+    async def _mark_reminder(
+        self, field: str, shift_id: UUID, worker_profile_id: UUID, sent_at: datetime
+    ) -> bool:
+        """Toma la marca de uno de los avisos de `REMINDER_FIELDS`. Mismo
+        patrón que `mark_departure_reminder_sent`: UPDATE masivo sin versión, y
+        el WHERE corta la carrera. Sólo marca si el turno sigue con esa persona,
+        en el estado que corresponde y sin marca previa."""
+        column = getattr(ShiftModel, field)
+        result = await self._session.execute(
+            update(ShiftModel)
+            .where(
+                ShiftModel.id == shift_id,
+                ShiftModel.worker_profile_id == worker_profile_id,
+                ShiftModel.status.in_([s.value for s in REMINDER_FIELDS[field]]),
+                column.is_(None),
+            )
+            .values({field: sent_at})
+            .execution_options(synchronize_session=False)
+        )
+        await self._session.commit()
+        return result.rowcount == 1
+
+    async def mark_confirm_reminder_sent(
+        self, shift_id: UUID, worker_profile_id: UUID, sent_at: datetime
+    ) -> bool:
+        return await self._mark_reminder(
+            "confirm_reminder_sent_at", shift_id, worker_profile_id, sent_at
+        )
+
+    async def mark_check_out_reminder_sent(
+        self, shift_id: UUID, worker_profile_id: UUID, sent_at: datetime
+    ) -> bool:
+        return await self._mark_reminder(
+            "check_out_reminder_sent_at", shift_id, worker_profile_id, sent_at
+        )
 
     async def get_by_id(self, shift_id: UUID) -> Shift | None:
         # `populate_existing`: siempre lo que hay en la base, no la copia del
@@ -620,6 +690,43 @@ class SqlAlchemyShiftRepository(ShiftRepository):
         )
         result = await self._session.execute(stmt)
         return [_to_entity(m) for m in result.scalars().all()]
+
+    async def list_awaiting_confirmation(self) -> list[Shift]:
+        stmt = select(ShiftModel).where(
+            ShiftModel.status == ShiftStatus.ASIGNADO.value,
+            ShiftModel.confirm_by.is_not(None),
+        )
+        result = await self._session.execute(stmt)
+        return [_to_entity(m) for m in result.scalars().all()]
+
+    async def list_awaiting_check_out(self) -> list[Shift]:
+        stmt = select(ShiftModel).where(
+            ShiftModel.status.in_([ShiftStatus.CHECK_IN.value, ShiftStatus.TRABAJANDO.value])
+        )
+        result = await self._session.execute(stmt)
+        return [_to_entity(m) for m in result.scalars().all()]
+
+    async def busy_worker_ids(
+        self, worker_profile_ids: Sequence[UUID], shift: Shift
+    ) -> set[UUID]:
+        if not worker_profile_ids:
+            return set()
+        found: set[UUID] = set()
+        for chunk in chunks(worker_profile_ids):
+            # Los mismos intervalos semiabiertos que `Shift.overlaps`.
+            stmt = (
+                select(ShiftModel.worker_profile_id)
+                .where(
+                    ShiftModel.worker_profile_id.in_(chunk),
+                    ShiftModel.id != shift.id,
+                    ShiftModel.status.in_([s.value for s in COMMITTED_STATUSES]),
+                    ShiftModel.start_at < _en_utc(shift.end_at),
+                    ShiftModel.end_at > _en_utc(shift.start_at),
+                )
+                .distinct()
+            )
+            found |= {row for row in (await self._session.execute(stmt)).scalars().all() if row}
+        return found
 
     async def list_awaiting_finish(self) -> list[Shift]:
         stmt = select(ShiftModel).where(ShiftModel.status == ShiftStatus.CHECK_OUT.value)

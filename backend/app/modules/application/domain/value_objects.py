@@ -19,12 +19,19 @@ class MotivoDesasignacion(str, Enum):
     """Por qué una persona que tenía el turno asignado dejó de tenerlo.
 
     Es lo que ve el comercio en la lista de postulantes («Rechazó este
-    turno», «Canceló», «No se presentó»). Una suspensión no es un motivo: la
-    decide un admin, no la persona, y no deja marca (ADR-0024)."""
+    turno», «Canceló», «No se presentó», «No contestó a tiempo»). Una
+    suspensión no es un motivo: la decide un admin, no la persona, y no deja
+    marca (ADR-0024)."""
 
     RECHAZO = "rechazo"
     CANCELACION = "cancelacion"
     AUSENCIA = "ausencia"
+    # La eligieron y no confirmó a tiempo (ADR-0053). No es una falta: es la
+    # única de estas marcas con la que la persona se puede volver a postular.
+    SIN_RESPUESTA = "sin_respuesta"
+    # La eligieron, no había confirmado y el comercio prefirió no esperar más
+    # (ADR-0053). Tampoco es una falta: lo decidió el comercio.
+    CAMBIO = "cambio"
     # Un motivo guardado por una versión más nueva que ésta (después de volver
     # atrás). Sólo se lee: el comercio ve «Ya tuvo este turno».
     OTRO = "otro"

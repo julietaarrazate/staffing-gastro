@@ -37,14 +37,16 @@ de esta lista que no es tuya, avisá primero.
 
 Otra revisión, distinta de la del 2026-12-16 (abajo): recorrió la app de punta a punta con
 datos reales de prueba y buscó dónde se traba. El informe completo está en una página privada
-(«Auditoría antes de la beta»), en la cuenta de quien la pidió. **Cada tanda necesita su «sí»
-antes de empezar**; cuando no quedan, se borra esta sección.
+(«Auditoría antes de la beta»), en la cuenta de quien la pidió. Julieta dio el ok para seguir con
+todas (2026-12-24); **cada paso a producción lleva su «sí»**. Cuando no quedan, se borra esta sección.
 
 | Tanda | Qué cubre | Estado |
 |---|---|---|
 | 1a | El reloj interno no se para, el monitor avisa si se para, se puede volver a una versión anterior aunque haya cambiado la base, y las pruebas del servidor corren contra Postgres ([historial](./historial/2026-12-23-reloj-interno-y-volver-atras.md)) | ✅ En producción (#950) |
-| 1b | Turnos que quedan trabados: salida sin marcar, cancelar un turno ya trabajado, persona elegida que no contesta, persona ocupada en ese horario. **Va después de que 1a esté en producción** (suma datos a la base) | Aprobada, en curso |
-| 2 a 4 | Lo que falta de los 16 puntos del informe | Esperan el «sí» |
+| 1b | Ningún turno queda trabado: salida sin marcar, cancelar un turno ya trabajado, persona elegida que no contesta, persona ocupada en ese horario ([historial](./historial/2026-12-23-ningun-turno-queda-trabado.md), [ADR-0053](./adr/ADR-0053-ningun-turno-queda-trabado.md)) | ✅ En producción (#953) |
+| 2 | Que los avisos lleguen y digan la verdad: a cuántas personas se les avisó, qué es urgente, lo que la administración tiene que saber en el momento, y que cada aviso abra el turno del que habla | En curso |
+| 3 | Que la pantalla no esconda ni prometa de más: los turnos que faltan en el panel, terminar el perfil, reseñas con insultos o teléfonos, y dos frases de la landing | Sigue después de la 2 |
+| 4 | Que producción aguante la apertura: el cupo de pruebas y copias en GitHub, y abrir por tandas de invitados | Sigue después de la 3 |
 
 ---
 

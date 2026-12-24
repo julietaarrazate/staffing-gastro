@@ -163,8 +163,8 @@ async def test_reminder_at_24_hours_goes_once_and_only_to_the_company(
     salida = format_inicio_art(checked_out)
     cierre = format_inicio_art(checked_out + AUTO_FINISH_DELAY)
     assert avisos[0]["message"].startswith(
-        f'La persona marcó la salida de "{_TITLE}" {salida}. Cerralo para poder '
-        "calificarla y registrar el pago. "
+        f'La salida de "{_TITLE}" quedó marcada {salida}. Cerralo para poder '
+        "calificar y registrar el pago. "
     )
     assert avisos[0]["message"].endswith(f"Si no lo cerrás, se cierra solo {cierre}.")
     # El turno de prueba termina cuando marca la salida: a las 25 h todavía
@@ -327,8 +327,8 @@ async def test_auto_finish_at_72_hours_with_punctual_arrival(
     assert len(worker_avisos) == 1
     assert worker_avisos[0]["title"] == "Se cerró tu turno"
     assert worker_avisos[0]["message"] == (
-        f'"{_TITLE}" se cerró solo porque pasaron 72 horas desde tu salida. '
-        "Ya podés calificar a Bar Palermo."
+        f'"{_TITLE}" se cerró solo: pasaron 72 horas desde que quedó marcada tu '
+        "salida. Ya podés calificar a Bar Palermo."
     )
     assert worker_avisos[0]["link"] == f"/my-shifts?turno={shift_id}"
 
@@ -336,8 +336,8 @@ async def test_auto_finish_at_72_hours_with_punctual_arrival(
     assert len(company_avisos) == 1
     assert company_avisos[0]["title"] == "Oído cerró un turno"
     assert company_avisos[0]["message"] == (
-        f'Cerramos automáticamente "{_TITLE}": pasaron 72 horas desde que la persona '
-        "marcó la salida. Te queda marcarlo como pagado: como pasaron más de 48 "
+        f'Cerramos automáticamente "{_TITLE}": pasaron 72 horas desde que quedó '
+        "marcada la salida. Te queda marcarlo como pagado: como pasaron más de 48 "
         "horas desde el fin del turno, cuenta como pago tardío."
     )
     assert company_avisos[0]["link"] == "/shifts"
@@ -489,15 +489,7 @@ async def test_the_loop_runs_the_finish_check(monkeypatch):
     async def nada(*_args, **_kwargs):
         return None
 
-    for name in (
-        "run_attendance_check",
-        "run_escalation_check",
-        "run_coverage_check",
-        "run_invitation_round_check",
-        "run_available_now_cleanup",
-        "run_subscription_expiry_check",
-        "run_retention_cleanup",
-    ):
+    for name in [n for n in dir(scheduler) if n.startswith("run_")]:
         monkeypatch.setattr(scheduler, name, nada)
 
     calls: list[str] = []

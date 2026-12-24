@@ -185,30 +185,23 @@ async function auditOverflow(page: Page, path: string) {
   });
 }
 
+// Una prueba por pantalla: con dos procesadores, como en GitHub, las dieciséis juntas
+// usaban 23 de sus 30 segundos (2026-12-24).
 for (const role of ["worker", "employer"] as const) {
-  test(`encuadre 390px — ${role}`, async ({ page }) => {
-    await skipSplash(page);
-    await injectSession(page);
-    await blockExternalHosts(page);
-    await mockEmptyNotifications(page);
-    await mockApi(page, role);
+  for (const path of SCREENS) {
+    test(`encuadre 390px — ${role} en ${path}`, async ({ page }) => {
+      await skipSplash(page);
+      await injectSession(page);
+      await blockExternalHosts(page);
+      await mockEmptyNotifications(page);
+      await mockApi(page, role);
 
-    const findings: string[] = [];
-    for (const path of SCREENS) {
       const r = await auditOverflow(page, path);
-      const bodyScrolls = r.scrollWidth > r.vw + 1;
-      if (r.out.length > 0 || bodyScrolls) {
-        findings.push(
-          `\n### ${path} (vw=${r.vw}, scrollWidth=${r.scrollWidth})\n` +
-            r.out
-              .map((o) => `  <${o.tag}> l=${o.left} r=${o.right} "${o.text}" | ${o.cls}`)
-              .join("\n")
-        );
-      }
-    }
-    if (findings.length) console.log(`=== ${role} ===` + findings.join("\n"));
-    expect(findings.join("\n")).toBe("");
-  });
+      const seSale = r.out.map((o) => `<${o.tag}> l=${o.left} r=${o.right} "${o.text}" | ${o.cls}`);
+      expect(seSale.join("\n")).toBe("");
+      expect(r.scrollWidth).toBeLessThanOrEqual(r.vw + 1);
+    });
+  }
 }
 
 // E1 (auditoría de producto/UI 2026-08-09): a 320-412px, dos <input

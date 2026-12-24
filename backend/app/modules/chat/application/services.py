@@ -41,6 +41,8 @@ _ESTADOS_CON_CHAT_ABIERTO = {"asignado", "confirmado", "en_camino", "check_in", 
 # Cuándo se deja de poder escribir (leer se puede siempre). Un turno
 # cancelado o sin cubrir ya no une a las dos partes; uno que se trabajó sigue
 # abierto un tiempo, porque ahí se arregla un «no cobré» o un dato que faltó.
+# El que se canceló con la persona ya en el local cuenta como trabajado: tienen
+# que poder arreglar el pago de esas horas (ADR-0053).
 _ESTADOS_QUE_CIERRAN_EL_CHAT = {"cancelado", "no_cubierto"}
 CHAT_ABIERTO_TRAS_EL_TURNO = timedelta(days=30)
 
@@ -50,8 +52,10 @@ def _ahora() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def chat_cerrado(shift_status: str, shift_end_at: datetime, now: datetime) -> bool:
-    if shift_status in _ESTADOS_QUE_CIERRAN_EL_CHAT:
+def chat_cerrado(
+    shift_status: str, shift_end_at: datetime, now: datetime, *, se_trabajo: bool = False
+) -> bool:
+    if shift_status in _ESTADOS_QUE_CIERRAN_EL_CHAT and not se_trabajo:
         return True
     return now > _con_zona(shift_end_at) + CHAT_ABIERTO_TRAS_EL_TURNO
 
@@ -166,6 +170,7 @@ class ChatService:
             getattr(shift.status, "value", shift.status),
             shift.end_at,
             _ahora(),
+            se_trabajo=shift.cancelled_after_arrival,
         ):
             raise ConversationClosedError(str(shift_id))
         estado = getattr(shift.status, "value", shift.status) if shift is not None else None

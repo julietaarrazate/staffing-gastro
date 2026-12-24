@@ -103,8 +103,10 @@ test("la ficha vuelve a Personas desde el botón del cielo", async ({ page }) =>
   await expect(page).toHaveURL("/admin/personas");
 });
 
-test("sin scroll horizontal a 320 px ni con la letra al 200 %", async ({ page }) => {
-  for (const [w, fs] of [[320, "100%"], [390, "200%"], [360, "200%"]] as const) {
+// Un caso por tamaño: las tres vueltas al panel tardan 16 s con la máquina libre y, con la suite
+// completa corriendo, juntas se pasaban de los 30 s del caso.
+for (const [w, fs] of [[320, "100%"], [390, "200%"], [360, "200%"]] as const) {
+  test(`sin scroll horizontal a ${w} px con la letra al ${fs}`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: 800 });
     await mock(page);
     for (const ruta of RUTAS) {
@@ -114,8 +116,8 @@ test("sin scroll horizontal a 320 px ni con la letra al 200 %", async ({ page })
       const o = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(o, `${ruta} a ${w}px con letra ${fs}`).toBeLessThanOrEqual(0);
     }
-  }
-});
+  });
+}
 
 test("el perfil del admin lleva la misma dirección: cielo corto, hoja y filas suaves", async ({ page }) => {
   await mock(page);

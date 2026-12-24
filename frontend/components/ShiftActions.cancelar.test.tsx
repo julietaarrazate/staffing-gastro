@@ -5,9 +5,10 @@ import type { Shift, ShiftStatus } from "@/lib/types";
 import ShiftActions from "./ShiftActions";
 
 /**
- * «Cancelar turno» sólo se ofrece desde los estados en los que el dominio deja
- * cancelar (`Shift.cancel()`: cualquiera que no sea terminal). Un turno «No
- * cubierto» lo ofrecía y al confirmar salía el error crudo del servidor.
+ * «Cancelar turno» sólo se ofrece cuando el dominio deja cancelar
+ * (`Shift.can_be_cancelled`: cualquier estado que no sea terminal, salvo un
+ * turno que ya se trabajó). Un turno «No cubierto» lo ofrecía y al confirmar
+ * salía el error crudo del servidor.
  */
 
 vi.mock("@/components/ShareShiftButton", () => ({ default: () => null }));
@@ -32,10 +33,12 @@ const NOT_CANCELLABLE: ShiftStatus[] = [
   "no_cubierto",
 ];
 
-function openMenu(status: ShiftStatus) {
+const enMinutos = (min: number) => new Date(Date.now() + min * 60_000).toISOString();
+
+function openMenu(status: ShiftStatus, end_at = enMinutos(120)) {
   render(
     <ShiftActions
-      shift={{ id: "turno-1", status, worker_profile_id: null } as Shift}
+      shift={{ id: "turno-1", status, worker_profile_id: null, end_at } as Shift}
       busy={null}
       locked={false}
       onRun={vi.fn()}
@@ -58,8 +61,17 @@ describe("ShiftActions · «Cancelar turno»", () => {
     expect(screen.queryByRole("button", { name: "Cancelar turno" })).toBeNull();
   });
 
+  it.each<ShiftStatus>(["check_in", "trabajando"])(
+    "%s con el horario cumplido: ya se trabajó, no se ofrece (ADR-0053)",
+    (status) => {
+      openMenu(status, enMinutos(-1));
+      expect(screen.queryByRole("button", { name: "Cancelar turno" })).toBeNull();
+    }
+  );
+
   it("la lista del menú y la del diálogo (`isCancellable`) dicen lo mismo", () => {
-    for (const status of CANCELLABLE) expect(isCancellable(status)).toBe(true);
-    for (const status of NOT_CANCELLABLE) expect(isCancellable(status)).toBe(false);
+    const end_at = enMinutos(120);
+    for (const status of CANCELLABLE) expect(isCancellable({ status, end_at })).toBe(true);
+    for (const status of NOT_CANCELLABLE) expect(isCancellable({ status, end_at })).toBe(false);
   });
 });

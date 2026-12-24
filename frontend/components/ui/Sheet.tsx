@@ -8,6 +8,8 @@ import { CloseIcon } from "@/components/icons";
 import { useEscapeLayer } from "@/lib/use-escape-layer";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 
+const RESORTE = { type: "spring", stiffness: 320, damping: 32 } as const;
+
 /**
  * Bottom sheet modal del Design System: backdrop con fade, panel que sube
  * desde abajo y se puede arrastrar hacia abajo para cerrar. Estilo app.
@@ -61,13 +63,14 @@ export default function Sheet({
 
   useEffect(() => {
     if (!open) return;
-    y.set(0);
+    // Acá no se toca `y`: al montarse, `initial` ya la deja abajo, también después
+    // de cerrar arrastrando. Con un `y.set(0)` la hoja se veía un instante en su
+    // lugar antes de subir.
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = prev;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   function handlePointerDown(e: React.PointerEvent) {
@@ -92,7 +95,7 @@ export default function Sheet({
       onClose();
       return;
     }
-    animate(y, 0, { type: "spring", stiffness: 320, damping: 32 });
+    animate(y, 0, RESORTE);
   }
 
   const content = (
@@ -116,9 +119,12 @@ export default function Sheet({
             aria-modal="true"
             aria-label={title ?? "Acciones"}
             initial={{ y: "100%" }}
-            animate={{ y: 0 }}
+            // Sube desde quieta: sin `velocity: 0` heredaba un impulso de `y` y se
+            // pasaba 43 px antes de acomodarse, el alto de una opción. Un toque
+            // rápido en «Cancelar turno» caía en «Duplicar turno».
+            animate={{ y: 0, transition: reducedMotion ? { duration: 0 } : { ...RESORTE, velocity: 0 } }}
             exit={{ y: "100%" }}
-            transition={reducedMotion ? { duration: 0 } : { type: "spring", stiffness: 320, damping: 32 }}
+            transition={reducedMotion ? { duration: 0 } : RESORTE}
             style={{ y }}
             className="hoja-flotante relative z-10 max-h-[88dvh] overflow-y-auto overscroll-contain pb-[max(env(safe-area-inset-bottom),1.25rem)]"
           >

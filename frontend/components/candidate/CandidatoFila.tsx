@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { Avatar, Button } from "@/components/ui";
-import { ChevronRightIcon, ShieldIcon, StarIcon, XCircleIcon } from "@/components/icons";
-import { PUEDE_IR_YA, textoElegir } from "@/lib/applicants";
+import { ChevronRightIcon, ClockIcon, ShieldIcon, StarIcon, XCircleIcon } from "@/components/icons";
+import { OCUPADA_A_ESA_HORA, PUEDE_IR_YA, textoElegir } from "@/lib/applicants";
 import { datosCandidato, type CandidateSignals } from "./CandidateSignals";
 
 /**
@@ -37,6 +37,7 @@ export default function CandidatoFila({
   eligiendo = false,
   bloqueado = false,
   faltaVerificar = false,
+  ocupada = false,
   puedeIrYa = false,
   invitar,
 }: {
@@ -62,6 +63,8 @@ export default function CandidatoFila({
   bloqueado?: boolean;
   /** No verificó su identidad y hace falta para elegirla: se dice, y no hay «Elegir». */
   faltaVerificar?: boolean;
+  /** Ya tiene otro turno a esa hora (ADR-0053): se dice, y no hay «Elegir». */
+  ocupada?: boolean;
   /** Se ofreció para ya (carril urgente): lleva la marca y «Aceptar». */
   puedeIrYa?: boolean;
   /** «Invitar» (ADR-0046), al lado de «Elegir» en «Recomendados». */
@@ -69,6 +72,7 @@ export default function CandidatoFila({
 }) {
   const datos = datosCandidato(signals);
   const enTarjeta = onSeleccionar !== undefined;
+  const sePuedeElegir = !faltaVerificar && !ocupada;
   return (
     // Si «Elegir» no entra al lado (letra muy grande en un celular chico),
     // baja a su renglón: el nombre nunca queda en una columna de una letra.
@@ -134,6 +138,15 @@ export default function CandidatoFila({
               Todavía no verificó su identidad
             </span>
           )}
+          {ocupada && (
+            <span
+              data-testid="ocupada-a-esa-hora"
+              className="mt-0.5 flex items-center gap-1.5 text-caption font-semibold text-ink-soft"
+            >
+              <ClockIcon size={13} className="shrink-0" />
+              {OCUPADA_A_ESA_HORA}
+            </span>
+          )}
           {marca && (
             <span
               data-testid="postulante-desasignado"
@@ -144,7 +157,7 @@ export default function CandidatoFila({
             </span>
           )}
           <span className="mt-0.5 block text-caption leading-snug text-ink-soft">
-            {disponible && !marca && (
+            {disponible && !marca && !ocupada && (
               <>
                 <span className="whitespace-nowrap">
                   <span className="font-semibold text-success-text">Disponible</span>
@@ -173,8 +186,8 @@ export default function CandidatoFila({
           </span>
         </span>
       </Link>
-      {invitar && !faltaVerificar && <span className="shrink-0">{invitar}</span>}
-      {onElegir && !faltaVerificar && enTarjeta ? (
+      {invitar && sePuedeElegir && <span className="shrink-0">{invitar}</span>}
+      {onElegir && sePuedeElegir && enTarjeta ? (
         <button
           type="button"
           onClick={onElegir}
@@ -192,7 +205,7 @@ export default function CandidatoFila({
             textoElegir(puedeIrYa)
           )}
         </button>
-      ) : onElegir && !faltaVerificar ? (
+      ) : onElegir && sePuedeElegir ? (
         <Button
           size="sm"
           variant="surface"

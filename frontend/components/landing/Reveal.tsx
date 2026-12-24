@@ -39,8 +39,10 @@ export default function Reveal({
     if (el.getBoundingClientRect().top < window.innerHeight) return;
     el.dataset.reveal = "pending";
     const io = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
+      (entradas) => {
+        // Con el hilo ocupado (la página recién arranca) llegan dos avisos juntos, «todavía no» y «ya entró»: si se mira
+        // sólo el primero, no hay otro y el bloque queda escondido.
+        if (!entradas.some((e) => e.isIntersecting)) return;
         el.dataset.reveal = "shown";
         io.disconnect();
       },

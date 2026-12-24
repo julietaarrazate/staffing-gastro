@@ -16,6 +16,8 @@ const json = (body: unknown, status = 200) => ({ status, contentType: "applicati
 const haceMin = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 
 export const ID_TURNO = "shift-1";
+/** El que espera que la persona elegida confirme (ADR-0053). */
+export const ID_POR_CONFIRMAR = "c4";
 
 /** Un turno del contrato con fechas relativas a hoy (los de contrato están en el pasado). */
 const turno = (o: Record<string, unknown> = {}) =>
@@ -37,16 +39,26 @@ const FEED = () => [
   turno({ id: "shift-3", position: "cocinero", company_name: "Bodegón Don Pepe", start_at: isoEnDias(2, "12:00"), end_at: isoEnDias(2, "17:00") }),
 ];
 
+// Los estados de ADR-0053 (plazo para confirmar, salida sin marcar, cancelado con la
+// persona ya en el local): van en las mismas pantallas, así el guardián también los mide.
+const porConfirmar = () => ({ status: "asignado", worker_profile_id: "wp-1", start_at: isoEnDias(1, "20:00"), end_at: isoEnDias(2, "01:00"), confirm_by: haceMin(-45) });
+const yaTermino = () => ({ worker_profile_id: "wp-1", start_at: haceMin(480), end_at: haceMin(180), check_in_at: haceMin(482) });
+
 const MIS_TURNOS_TRABAJADOR = () => [
   turno({ id: "hoy", position: "bartender", status: "confirmado", start_at: isoEnDias(0, "21:00"), end_at: isoEnDias(1, "02:00"), worker_profile_id: "wp-1" }),
   turno({ id: "s1", position: "mozo", status: "confirmado", start_at: isoEnDias(2, "21:00"), end_at: isoEnDias(3, "02:00"), worker_profile_id: "wp-1" }),
   turno({ id: "s2", position: "mozo", status: "pagado", start_at: isoEnDias(-3, "21:00"), end_at: isoEnDias(-2, "02:00"), worker_profile_id: "wp-1" }),
+  turno({ id: "s3", position: "mozo", ...porConfirmar() }),
+  turno({ id: "s4", position: "mozo", status: "cancelado", ...yaTermino(), unpaid_report_opens_at: haceMin(180) }),
 ];
 
 const PANEL_COMERCIO = () => [
   turno({ id: ID_TURNO, status: "publicado", pending_applicants_count: 2 }),
   turno({ id: "c2", status: "confirmado", worker_profile_id: "wp-1", worker_name: "Sofía Ramírez", start_at: isoEnDias(1, "20:00"), end_at: isoEnDias(2, "01:00") }),
   turno({ id: "c3", status: "finalizado", worker_profile_id: "wp-1", worker_name: "Sofía Ramírez", start_at: isoEnDias(-2, "20:00"), end_at: isoEnDias(-1, "01:00") }),
+  turno({ id: ID_POR_CONFIRMAR, worker_name: "Sofía Ramírez", ...porConfirmar() }),
+  turno({ id: "c5", status: "check_in", worker_name: "Lucas Medina", ...yaTermino() }),
+  turno({ id: "c6", status: "cancelado", worker_name: "Lucas Medina", ...yaTermino(), worker_reported_unpaid_at: haceMin(60) }),
 ];
 
 const FOTO = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -187,11 +199,21 @@ function contestar(rol: Rol, route: Route, vacio = false) {
   if (ruta === "/shifts/me") return ok(PANEL_COMERCIO());
   if (ruta === "/shifts/invitations/mine") return ok([]);
   if (ruta === `/shifts/${ID_TURNO}` || /^\/shifts\/[a-z0-9-]+$/.test(ruta) && !["/shifts/events"].includes(ruta)) {
-    return ok(turno({ id: ruta.split("/").pop(), company_id: "c-1", status: rol === "comercio" ? "publicado" : "publicado" }));
+    const id = ruta.split("/").pop();
+    return ok(turno({ id, company_id: "c-1", status: "publicado", ...(id === ID_POR_CONFIRMAR ? porConfirmar() : {}) }));
   }
   if (/^\/shifts\/[^/]+\/public$/.test(ruta)) return ok(deContrato("turno_publico"));
   if (/^\/shifts\/[^/]+\/candidates$/.test(ruta)) return ok(deContrato("candidatos_recomendados"));
-  if (/^\/applications\/shifts\//.test(ruta)) return ok(deContrato("postulantes", [{ full_name: "Sofía Ramírez" }, { application_id: "application-3", worker_profile_id: "wp-3", full_name: "Lucas Medina" }]));
+  if (/^\/applications\/shifts\//.test(ruta)) {
+    // Con la elegida todavía sin confirmar, la otra persona ya tiene un turno a esa hora.
+    const espera = ruta.endsWith(`/${ID_POR_CONFIRMAR}`);
+    return ok(
+      deContrato("postulantes", [
+        { full_name: "Sofía Ramírez", ...(espera ? { status: "aceptada", worker_profile_id: "wp-1" } : {}) },
+        { application_id: "application-3", worker_profile_id: "wp-3", full_name: "Lucas Medina", ocupado_a_esa_hora: espera },
+      ])
+    );
+  }
   if (ruta === "/applications/mine") return ok(deContrato("postulaciones_mias"));
   if (ruta === "/workers/me/profile") return ok(TRABAJADORA);
   if (ruta === "/workers/me/available-now") return ok({ is_available_now: false });

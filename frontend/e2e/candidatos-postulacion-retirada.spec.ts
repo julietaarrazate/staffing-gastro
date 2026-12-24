@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { deContrato } from "./contrato";
-import { blockExternalHosts, injectSession, mockEmptyNotifications } from "./mocks";
+import { blockExternalHosts, confirmarEleccion, injectSession, mockEmptyNotifications } from "./mocks";
 
 /**
  * VIE-01: el comercio tiene la lista de candidatos abierta, la persona retira
@@ -45,6 +45,7 @@ test("si asignar falla, la lista se vuelve a pedir y la tarjeta que ya no está 
   await expect(page.getByText("Lucía Postulada")).toBeVisible();
 
   await page.getByRole("button", { name: /^Elegir/ }).click();
+  await confirmarEleccion(page, "Lucía");
   await expect(page.getByText("Lucía Postulada")).toHaveCount(0);
   await expect(page.getByText("Todavía nadie se postuló")).toBeVisible();
 });

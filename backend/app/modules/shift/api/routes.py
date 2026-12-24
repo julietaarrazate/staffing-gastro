@@ -39,6 +39,7 @@ from app.modules.shift.api.dependencies import (
 from app.modules.shift.api.schemas import (
     AssignWorkerRequest,
     ArrivalAtCloseRequest,
+    CheckOutRequest,
     InvitationStatus,
     InviteWorkerRequest,
     MyInvitationResponse,
@@ -1058,6 +1059,25 @@ async def assign_worker(
 
 
 @router.post(
+    "/{shift_id}/unassign",
+    response_model=ShiftResponse,
+    summary="«Elegir a otra persona»: no esperar más a quien todavía no confirmó (comercio)",
+)
+async def unassign_worker(
+    shift_id: UUID, company_id: CompanyIdDep, service: ServiceDep, recorder: RecorderDep
+):
+    try:
+        shift = await service.unassign_worker(company_id, shift_id)
+    except ShiftNotFoundError as exc:
+        raise _not_found() from exc
+    except InvalidShiftTransitionError as exc:
+        raise _bad_request(str(exc)) from exc
+    response = ShiftResponse.model_validate(shift)
+    await recorder.save(status.HTTP_200_OK, response.model_dump(mode="json"))
+    return response
+
+
+@router.post(
     "/{shift_id}/confirm",
     response_model=ShiftResponse,
     summary="Confirmar la asistencia a un turno asignado (trabajador)",
@@ -1161,6 +1181,25 @@ async def company_check_in(
         raise _not_found() from exc
     except InvalidShiftTransitionError as exc:
         raise _bad_request(str(exc)) from exc
+
+
+@router.post(
+    "/{shift_id}/company-check-out",
+    response_model=ShiftResponse,
+    summary="«Ya se fue»: el comercio marca la salida de quien no la marcó",
+)
+async def company_check_out(
+    shift_id: UUID, company_id: CompanyIdDep, service: ServiceDep, recorder: RecorderDep
+):
+    try:
+        shift = await service.company_check_out(company_id, shift_id)
+    except ShiftNotFoundError as exc:
+        raise _not_found() from exc
+    except InvalidShiftTransitionError as exc:
+        raise _bad_request(str(exc)) from exc
+    response = ShiftResponse.model_validate(shift)
+    await recorder.save(status.HTTP_200_OK, response.model_dump(mode="json"))
+    return response
 
 
 @router.post(
@@ -1295,11 +1334,11 @@ async def start_working(
 @router.post(
     "/{shift_id}/check-out",
     response_model=ShiftResponse,
-    summary="Marcar fin del turno con ubicación (trabajador)",
+    summary="Marcar fin del turno; con ubicación si todavía no terminó el horario (trabajador)",
 )
 async def check_out(
     shift_id: UUID,
-    payload: GeoCheckRequest,
+    payload: CheckOutRequest,
     worker_profile_id: WorkerProfileIdDep,
     service: ServiceDep,
     recorder: RecorderDep,
@@ -1402,7 +1441,7 @@ async def payment_missing(
 @router.post(
     "/{shift_id}/mark-paid",
     response_model=ShiftResponse,
-    summary="Confirmar el pago de un turno finalizado (comercio)",
+    summary="Confirmar el pago de un turno (comercio)",
 )
 async def mark_paid(
     shift_id: UUID, company_id: CompanyIdDep, service: ServiceDep, recorder: RecorderDep

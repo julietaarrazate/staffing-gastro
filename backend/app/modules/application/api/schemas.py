@@ -23,7 +23,9 @@ class ApplicationResponse(BaseModel):
     shift_id: UUID
     worker_profile_id: UUID
     status: str
-    # Sólo con `status == "desasignada"`: `rechazo`, `cancelacion` o `ausencia`.
+    # Sólo con `status == "desasignada"`: `rechazo`, `cancelacion`, `ausencia`,
+    # `sin_respuesta` (no contestó a tiempo: es la única que se puede volver a
+    # postular) o `cambio` (el comercio no la esperó más).
     motivo: str | None = None
     created_at: datetime | None = None
     # Turno embebido: presente en `/applications/mine` (lista de Matches) para
@@ -49,7 +51,8 @@ class ApplicantResponse(BaseModel):
     is_available: bool = True
     status: str
     # Quien tuvo el turno y lo dejó (`status == "desasignada"`): `rechazo`,
-    # `cancelacion` o `ausencia`. Va al final de la lista, con su marca.
+    # `cancelacion`, `ausencia`, `sin_respuesta` o `cambio`. Va al final de la
+    # lista, con su marca.
     motivo: str | None = None
     created_at: datetime | None = None
     events_completed: int = 0
@@ -65,6 +68,9 @@ class ApplicantResponse(BaseModel):
     # identidad no se le puede asignar el turno: la pantalla lo dice de
     # entrada en vez de dejar que el comercio choque con el rechazo.
     falta_verificar: bool = False
+    # Ya se comprometió con otro turno que se superpone (ADR-0053): elegirla
+    # daría error. Va al final, con su marca; no se dice cuál es el otro turno.
+    ocupado_a_esa_hora: bool = False
     # Por qué está donde está en la lista (ADR-0031). Son datos del comercio
     # (sus favoritos, sus turnos) o que ya ve en la ficha de la persona.
     es_favorito: bool = False

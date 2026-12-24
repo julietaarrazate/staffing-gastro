@@ -34,6 +34,7 @@ export default function OidoElegido({
   fotoLocalEsLogo = false,
   detalle,
   confirmado = false,
+  hasta = null,
   chatHref,
   panelHref,
   onCerrar,
@@ -51,6 +52,8 @@ export default function OidoElegido({
   /** Carril urgente: la persona ya se había ofrecido y el turno quedó
    *  confirmado en el momento (no falta que confirme). */
   confirmado?: boolean;
+  /** Hasta cuándo puede confirmar («hoy a las 15:30», ADR-0053), si se sabe. */
+  hasta?: string | null;
   chatHref: string;
   panelHref: string;
   /** Escape: lo mismo que «Volver al panel». */
@@ -150,7 +153,9 @@ export default function OidoElegido({
               {detalle ? `${detalle} ` : ""}
               {confirmado
                 ? `${primerNombre} ya se había ofrecido: el turno quedó confirmado.`
-                : "Ya le avisamos: falta que confirme."}
+                : hasta
+                  ? `Ya le avisamos: tiene hasta ${hasta} para confirmar.`
+                  : "Ya le avisamos: falta que confirme."}
             </p>
 
             <div className="mt-auto pt-6">

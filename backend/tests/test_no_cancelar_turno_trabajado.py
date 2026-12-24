@@ -55,7 +55,7 @@ def test_dominio_no_cancela_un_turno_con_la_salida_marcada():
     assert "Soporte" in str(exc.value)
     assert turno.status == ShiftStatus.CHECK_OUT
     assert turno.worker_profile_id == asignado
-    assert not turno.is_cancellable
+    assert not turno.can_be_cancelled()
 
 
 @pytest.mark.parametrize(
@@ -63,7 +63,7 @@ def test_dominio_no_cancela_un_turno_con_la_salida_marcada():
 )
 def test_dominio_sigue_cancelando_desde_los_demas_estados(status):
     turno = _turno(status)
-    assert turno.is_cancellable
+    assert turno.can_be_cancelled()
     turno.cancel()
     assert turno.status == ShiftStatus.CANCELADO
 

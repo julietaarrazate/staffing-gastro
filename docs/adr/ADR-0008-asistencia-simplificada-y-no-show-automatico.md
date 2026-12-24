@@ -291,3 +291,6 @@ tablero).
 turnos a los que ya se les había mandado el recordatorio viejo quedan con los
 tres dados por enviados (migración 0064).
 
+## Actualización 2026-12-23 ([ADR-0053](./ADR-0053-ningun-turno-queda-trabado.md))
+
+La salida ya no depende sólo de que la persona se acuerde estando en el local. Desde el fin del turno la puede marcar desde cualquier lado, el comercio también («Ya se fue») y, a las 12 horas, la marca Oído. Los plazos de cierre (24 y 72 horas desde la salida) no cambian.

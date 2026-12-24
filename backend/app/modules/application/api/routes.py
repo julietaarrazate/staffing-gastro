@@ -274,6 +274,7 @@ async def shift_applicants(
             falta_verificar=(
                 settings.verificacion_obligatoria and not fila.identidad_verificada
             ),
+            ocupado_a_esa_hora=fila.ocupado_a_esa_hora,
             es_favorito=fila.es_favorito,
             trabajo_aca=fila.trabajo_aca,
             turnos_en_el_puesto=fila.turnos_en_el_puesto,
@@ -289,9 +290,18 @@ async def shift_applicants(
         for fila in ordenados
         for applicant in (fila.postulante,)
     ]
-    # A quien todavía no se puede elegir va después de quienes sí (y antes de
-    # quienes ya tuvieron el turno y lo dejaron, que siguen al final): la
-    # primera persona de la lista tiene que ser una que el comercio pueda
-    # elegir. El orden entre pares no cambia (`sort` es estable).
-    respuestas.sort(key=lambda r: 2 if r.motivo is not None else int(r.falta_verificar))
+    # La primera persona de la lista tiene que ser una que el comercio pueda
+    # elegir. Después de esas van, en este orden: a quien le falta verificar su
+    # identidad (lo puede resolver), quien ya tuvo el turno y lo dejó, y quien
+    # ya tiene otro turno a esa hora (ADR-0053). El orden entre pares no cambia
+    # (`sort` es estable).
+    respuestas.sort(key=_lugar_en_la_lista)
     return respuestas
+
+
+def _lugar_en_la_lista(postulante: ApplicantResponse) -> int:
+    if postulante.ocupado_a_esa_hora:
+        return 3
+    if postulante.motivo is not None:
+        return 2
+    return int(postulante.falta_verificar)

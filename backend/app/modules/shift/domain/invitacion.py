@@ -15,13 +15,14 @@ Una invitación no da acceso al CV: eso sigue siendo sólo de quien se postuló.
 """
 
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from enum import Enum
 from uuid import UUID, uuid4
 
 from app.core.dt import naive as _naive
 from app.modules.shift.domain.entities import Shift
 from app.modules.shift.domain.exceptions import ShiftError
+from app.modules.shift.domain.plazo_de_respuesta import plazo_para
 from app.modules.shift.domain.value_objects import ShiftStatus
 
 # Topes (Julieta, 2026-12-20). Como mucho 10 invitaciones esperando respuesta
@@ -33,14 +34,6 @@ MAX_INVITACIONES_POR_COMERCIO_POR_DIA = 150
 # Y como mucho 5 invitaciones recibidas por persona por día de Argentina,
 # sumando todos los comercios: que nadie se llene de pedidos.
 MAX_INVITACIONES_RECIBIDAS_POR_DIA = 5
-
-# Cuánto espera una invitación según lo urgente que es el turno, contado
-# desde que se manda. Nunca vale más allá del inicio del turno.
-TURNO_INMINENTE = timedelta(hours=3)
-TURNO_DEL_DIA = timedelta(hours=24)
-PLAZO_TURNO_INMINENTE = timedelta(minutes=15)
-PLAZO_TURNO_DEL_DIA = timedelta(hours=1)
-PLAZO_TURNO_LEJANO = timedelta(hours=4)
 
 
 class InvitacionYaRespondidaError(ShiftError):
@@ -96,19 +89,9 @@ def _utc(moment: datetime) -> datetime:
     return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
 
 
-def plazo_para(start_at: datetime, ahora: datetime) -> timedelta:
-    """El plazo según cuánto falta para que empiece el turno."""
-    falta = _naive(start_at) - _naive(ahora)
-    if falta < TURNO_INMINENTE:
-        return PLAZO_TURNO_INMINENTE
-    if falta < TURNO_DEL_DIA:
-        return PLAZO_TURNO_DEL_DIA
-    return PLAZO_TURNO_LEJANO
-
-
 def vencimiento_para(start_at: datetime, ahora: datetime) -> datetime:
     """Hasta cuándo vale una invitación mandada `ahora` (en UTC): el plazo
-    por urgencia, sin pasarse del inicio del turno."""
+    por urgencia (`plazo_de_respuesta.py`), sin pasarse del inicio del turno."""
     hasta = _utc(ahora) + plazo_para(start_at, ahora)
     return min(hasta, _utc(start_at))
 

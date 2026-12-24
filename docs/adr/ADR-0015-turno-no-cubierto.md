@@ -276,3 +276,7 @@ Migración `0053`: `shifts.reoffered_at`, `confirmed_at` y
 ## Actualización 2026-11-18 (decisión 22)
 
 El punto 2 dice que `mark_not_covered()` le avisa al comercio. Hay una excepción: si la cuenta del comercio está suspendida cuando el turno vence (estaba oculto, [ADR-0024](./ADR-0024-efectos-de-una-suspension.md)), el turno pasa igual a `NO_CUBIERTO` pero **no sale ningún aviso** y queda marcado (`shifts.not_covered_while_suspended`) para dejarlo **fuera de las métricas de cobertura**, del numerador y del denominador. La marca va en el turno, y no se mira la cuenta al calcular, porque la cuenta puede reactivarse después. El detalle de qué métricas, en la actualización del mismo día del ADR-0024.
+
+## Actualización 2026-12-23 ([ADR-0053](./ADR-0053-ningun-turno-queda-trabado.md))
+
+El hueco 1 (un turno asignado que nadie confirma) ahora se resuelve antes: la persona elegida tiene un plazo y, si no contesta, el turno vuelve a buscar personal con tiempo para cubrirse. Lo que dice este ADR sigue valiendo para los que se asignaron sin plazo y para los que nadie tomó. No confirmar sigue sin tener impacto en la reputación.

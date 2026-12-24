@@ -106,6 +106,21 @@ async def _confirmed_shift_starting_ago(
 
 
 # --- El caso de la captura: ASIGNADO sin confirmar -------------------------
+#
+# Desde el 2026-12-23 (ADR-0053) quien fue elegido tiene un plazo para
+# confirmar, y al cumplirse el turno vuelve a buscar personal: eso se prueba en
+# `test_plazo_para_confirmar.py`. La cobertura sigue siendo la que cierra los
+# turnos asignados antes de que hubiera plazo, y la que espera si todavía corre.
+
+
+async def _sin_plazo_para_confirmar(session_factory, shift_id: str) -> None:
+    """Como quedaron en la base los turnos asignados antes de ADR-0053."""
+    async with session_factory() as session:
+        model = await session.get(ShiftModel, UUID(shift_id))
+        assert model is not None
+        model.assigned_at = None
+        model.confirm_by = None
+        await session.commit()
 
 
 async def test_unconfirmed_assignment_expires_without_penalty(client, session_factory, monkeypatch):
@@ -118,6 +133,7 @@ async def test_unconfirmed_assignment_expires_without_penalty(client, session_fa
             ago=NOT_COVERED_GRACE_NORMAL + timedelta(minutes=1),
         )
     )
+    await _sin_plazo_para_confirmar(session_factory, shift_id)
 
     await scheduler.run_coverage_check()
 
@@ -156,11 +172,33 @@ async def test_urgent_unconfirmed_assignment_expires_faster(client, session_fact
         ago=NOT_COVERED_GRACE_URGENT + timedelta(minutes=1),
         urgent=True,
     )
+    await _sin_plazo_para_confirmar(session_factory, shift_id)
 
     await scheduler.run_coverage_check()
 
     shift = await client.get(f"/api/v1/shifts/{shift_id}", headers=employer_headers)
     assert shift.json()["status"] == "no_cubierto"
+
+
+async def test_la_cobertura_espera_la_hora_que_se_le_prometio_a_la_persona(
+    client, session_factory, monkeypatch
+):
+    """A quien eligieron con el turno ya empezado se le dijo «tenés hasta las
+    15:30»: cerrarle el turno antes sería faltar a eso (ADR-0053)."""
+    monkeypatch.setattr(scheduler, "AsyncSessionLocal", session_factory)
+    shift_id, employer_headers, _worker_headers, _wpid = await _asignado_shift_starting_ago(
+        client,
+        "nc_emp10@staffya.com",
+        "nc_w10@staffya.com",
+        ago=NOT_COVERED_GRACE_NORMAL + timedelta(minutes=1),
+    )
+
+    proxima = await scheduler.run_coverage_check()
+
+    shift = (await client.get(f"/api/v1/shifts/{shift_id}", headers=employer_headers)).json()
+    assert shift["status"] == "asignado"
+    confirm_by = datetime.fromisoformat(shift["confirm_by"]).replace(tzinfo=None)
+    assert proxima == confirm_by
 
 
 async def test_urgent_shift_not_touched_before_its_grace_period(client, session_factory, monkeypatch):
@@ -354,6 +392,16 @@ async def test_not_covered_after_no_show_and_replacement_never_confirmed(
     shift = await client.get(f"/api/v1/shifts/{shift_id}", headers=employer_headers)
     assert shift.json()["status"] == "asignado"
 
+    # Se le cumple el plazo (ADR-0053): vuelve a ofrecerse, sin cerrarse.
+    async with session_factory() as session:
+        model = await session.get(ShiftModel, UUID(shift_id))
+        assert model is not None
+        model.confirm_by = datetime.now(timezone.utc) - timedelta(minutes=1)
+        await session.commit()
+    await scheduler.run_confirmation_check()
+    shift = await client.get(f"/api/v1/shifts/{shift_id}", headers=employer_headers)
+    assert shift.json()["status"] == "buscando_personal"
+
     await _quedan_menos_de_dos_horas(session_factory, shift_id)
     await scheduler.run_coverage_check()
 
@@ -367,10 +415,11 @@ async def test_not_covered_without_prior_no_show_keeps_the_usual_text(
     client, session_factory, monkeypatch
 ):
     monkeypatch.setattr(scheduler, "AsyncSessionLocal", session_factory)
-    _shift_id, employer_headers, _w, _p = await _asignado_shift_starting_ago(
+    shift_id, employer_headers, _w, _p = await _asignado_shift_starting_ago(
         client, "nc_emp9@staffya.com", "nc_w9@staffya.com",
         ago=NOT_COVERED_GRACE_NORMAL + timedelta(minutes=1),
     )
+    await _sin_plazo_para_confirmar(session_factory, shift_id)
 
     await scheduler.run_coverage_check()
 

@@ -65,15 +65,17 @@ Publicación y **ciclo de vida** del turno (ver [SHIFT.md](./SHIFT.md)):
 | GET | `/{shift_id}` | Detalle |
 | GET | `/{shift_id}/public` | Vista pública para compartir, **sin sesión**: sólo campos seguros (`ShiftPublicResponse`). Tres respuestas, ver abajo |
 | POST | `/{shift_id}/publish` | Publicar |
-| POST | `/{shift_id}/assign` | Asignar a un trabajador |
+| POST | `/{shift_id}/assign` | Asignar a un trabajador. La respuesta trae `confirm_by`, hasta cuándo puede confirmar. **409** si ya está comprometido con otro turno a esa hora |
+| POST | `/{shift_id}/unassign` | «Elegir a otra persona»: el comercio dueño no espera más a quien eligió. Sólo desde `asignado`; si ya confirmó, **400** ([ADR-0053](../adr/ADR-0053-ningun-turno-queda-trabado.md)) |
 | POST | `/{shift_id}/confirm` · `/reject` | Trabajador confirma/rechaza |
 | POST | `/{shift_id}/worker-cancel` | Trabajador cancela su asignación ya confirmada (sólo desde `confirmado`; reabre el turno — [ADR-0004](../adr/ADR-0004-cancelacion-trabajador-e-insignias.md)) |
-| POST | `/{shift_id}/check-in` · `/start-working` · `/depart` · `/check-out` | Asistencia geolocalizada (check-in/out: 400 si está a > 300 m del local) |
+| POST | `/{shift_id}/check-in` · `/start-working` · `/depart` · `/check-out` | Asistencia geolocalizada (check-in/out: 400 si está a > 300 m del local). Terminado el horario, `check-out` acepta `{}` y no mira dónde está (ADR-0053) |
+| POST | `/{shift_id}/company-check-out` | «Ya se fue»: el comercio dueño marca la salida de quien no la marcó. Desde `end_at` y con la llegada marcada; si no, **400** (ADR-0053) |
 | POST | `/{shift_id}/company-check-in` | «Ya llegó»: el comercio dueño marca la llegada de quien no la marcó. Cuerpo `{ "on_time": true \| false }` (a horario o tarde: es lo que queda en la puntualidad). Sólo desde la hora en que se espera a la persona y con el turno `confirmado` o `en_camino`; si no, **400**. Turno ajeno o inexistente, **404** ([ADR-0008](../adr/ADR-0008-asistencia-simplificada-y-no-show-automatico.md), act. 2026-11-26) |
 | POST | `/{shift_id}/no-show` | Comercio marca que el trabajador asignado no se presentó. Sólo desde 10 minutos después del `start_at` (puntualidad real, ADR-0008 act. 2026-11-26; antes 15); antes responde **400** con el mensaje «Todavía no podés marcar que no se presentó: se habilita el DD/MM a las HH:MM (hora de Argentina)…» ([ADR-0007](../adr/ADR-0007-no-show-y-cancelacion-tardia.md)) |
 | POST | `/{shift_id}/finish` | Finalizar |
-| POST | `/{shift_id}/mark-paid` | Marcar pagado (ver [PAYMENTS.md](./PAYMENTS.md)) |
-| POST | `/{shift_id}/cancel` | Cancelar (comercio dueño; ajeno o inexistente = 404; ya terminal = 400). Avisa al asignado (`shift_cancelled_late` si había confirmado, y suma `late_cancellations`; `shift_cancelled` si no) y a cada postulación pendiente (`applied_shift_cancelled`, que pasa a `rechazada`). Ver [NOTIFICATIONS.md](./NOTIFICATIONS.md) |
+| POST | `/{shift_id}/mark-paid` | Marcar pagado (ver [PAYMENTS.md](./PAYMENTS.md)). En uno cancelado con la persona ya en el local sólo carga `paid_at`: sigue `cancelado` |
+| POST | `/{shift_id}/cancel` | Cancelar (comercio dueño; ajeno o inexistente = 404; ya terminal, o ya trabajado = 400). Avisa al asignado (`shift_cancelled_late` si había confirmado, y suma `late_cancellations`; `shift_cancelled` si no) y a cada postulación pendiente (`applied_shift_cancelled`, que pasa a `rechazada`). Ver [NOTIFICATIONS.md](./NOTIFICATIONS.md) |
 
 > `/me` y `/mine` estaban documentados al revés (fila corregida): `/me` son
 > los turnos publicados por **el comercio propio**, `/mine` los asignados

@@ -297,8 +297,8 @@ export function usePasada(ref: RefObject<HTMLDivElement | null>, primero: Lado, 
     conRecorrido.addEventListener("change", medir);
     // Las fotos se piden un rato antes de llegar: si esperan a que la tarjeta asome por el costado, entra vacía.
     const seAcerca = new IntersectionObserver(
-      ([e]) => {
-        if (!e.isIntersecting) return;
+      (entradas) => {
+        if (!entradas.some((e) => e.isIntersecting)) return;
         pista.querySelectorAll("img").forEach((img) => (img.loading = "eager"));
         seAcerca.disconnect();
       },
