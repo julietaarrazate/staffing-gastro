@@ -244,25 +244,23 @@ export default function MapaEnVivo({
     },
     [lado, animar]
   );
-  /** Desde ese paso, dentro de `espera`, los que faltan de corrido. */
+  /** Los tres de corrido, dentro de `espera`. */
   const contar = useCallback(
-    (desde: Paso, espera = 0) => {
+    (espera: number, apura: Paso) => {
       empezo.current = performance.now() + espera;
-      tras(espera, () => animar(desde));
-      seguir(desde, 2, 0);
+      tras(espera, () => animar(0));
+      seguir(0, 2, apura);
     },
     [animar, seguir]
   );
-  /** Ese paso ya, sin esperar a que se borre el anterior; y si se `sigue`, los que vienen. */
+  /** Ese paso solo. */
   const mostrar = useCallback(
-    (cual: Paso, sigue: boolean) => {
+    (cual: Paso) => {
       frenar();
-      setEstado({ ...DE_CERO, paso: cual, va: cual === 2 || (cual && !local) ? elegido.current : null, faltan: CAMINOS[elegido.current].minutos });
-      if (sigue) return contar(cual);
       sola.current = true;
       animar(cual);
     },
-    [local, frenar, animar, contar]
+    [frenar, animar]
   );
 
   const tocar = useCallback(
@@ -315,11 +313,11 @@ export default function MapaEnVivo({
     if (toca > antes ? paso >= toca : paso <= toca && !sola.current) return;
     if (caja.current!.querySelector(":focus-visible")) return;
     if (toca > antes) seguir(paso, 2, toca);
-    else if (paso > toca) mostrar(toca, false);
+    else if (paso > toca) mostrar(toca);
     else seguir(paso, toca, 0);
   }, [toca, activa, paso, mostrar, seguir, caja]);
 
-  // Arranca al abrirse, por el paso que toca, y de cero cada vez que se cambia de lado.
+  // Arranca al abrirse y cada vez que se cambia de lado.
   useEffect(() => {
     if (!activa) return;
     const cambio = contado.current !== null && contado.current !== lado;
@@ -337,10 +335,10 @@ export default function MapaEnVivo({
     elegido.current = 0;
     setEstado(DE_CERO);
     if (sinMovimiento()) caminar(0);
-    else if (fija && !cambio) mostrar(tocaba.current, true);
-    else contar(0, espera);
+    // Un gesto largo puede abrirla y pasar los umbrales en el mismo cuadro: también entonces empieza por el primero.
+    else contar(espera, cambio ? 0 : tocaba.current);
     return frenar;
-  }, [activa, fija, lado, frenar, tocar, mostrar, contar, caminar]);
+  }, [activa, lado, frenar, tocar, contar, caminar]);
 
   // Subiendo se cierra, y vuelve a empezar por el lado del local: el mosaico del que salió es el suyo.
   useEffect(() => {

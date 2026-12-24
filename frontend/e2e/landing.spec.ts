@@ -712,6 +712,33 @@ test("bajar de un tirón apura los pasos y no saltea ninguno; subir enseguida ta
   await expect(sello(page)).toHaveText("¡Oído!");
 });
 
+test("en un teléfono trabado, que abre el mapa y pasa los umbrales en el mismo cuadro, también empieza por «Pedís»", async ({ page }) => {
+  await sinDibujo(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await sinSesion(page);
+  await page.goto("/");
+  await bajarEnElProblema(page, PASA);
+  await pasarApertura(page);
+  const mapa = page.locator(".pase-mapa");
+  await mapa.evaluate((el, cuanto) => {
+    const van: string[] = [];
+    const anotar = () => {
+      const paso = document.querySelector(".pase-mosaico-escena")!.getAttribute("data-paso") === "mapa" && el.getAttribute("data-paso-mapa");
+      if (paso && van.at(-1) !== paso) van.push(paso);
+      el.setAttribute("data-van", van.join(" "));
+    };
+    new MutationObserver(anotar).observe(document.querySelector(".pase-mosaico-escena")!, { subtree: true, attributes: true, attributeFilter: ["data-paso", "data-paso-mapa"] });
+    window.scrollTo({ top: document.querySelector("#problema")!.getBoundingClientRect().top + window.scrollY + window.innerHeight * cuanto, behavior: "instant" });
+    // Un cuadro que tarda un segundo y medio: la escena llega de un salto.
+    requestAnimationFrame(() => {
+      const hasta = performance.now() + 1_500;
+      while (performance.now() < hasta);
+    });
+  }, LLEGA);
+  await expect(sello(page)).toHaveText("¡Oído!", { timeout: 10_000 });
+  await expect(mapa).toHaveAttribute("data-van", "0 1 2");
+});
+
 for (const [width, height, letra] of [[320, 568, 16], [390, 844, 16], [390, 844, 22], [844, 390, 16], [1280, 720, 16]]) {
   test(`el pedido de «Pedís» entra en dos renglones, a ${width}x${height} con la letra en ${letra}`, async ({ page }) => {
     await sinDibujo(page);

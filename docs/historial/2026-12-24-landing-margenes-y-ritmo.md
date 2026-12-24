@@ -59,7 +59,8 @@ quedaba fijo 1,6 pantallas. Al recorrerla en su teléfono, Julieta pidió tres c
   abajo, y el panel se apoya en lo que se ve (`100dvh`).
 
 La revisión la dio apta y encontró tres detalles, corregidos con su prueba: un gesto largo
-saltaba directo a «Llega» (ahora cada paso dura al menos 1,1 a 1,7 segundos), subir justo
+saltaba directo a «Llega» (ahora empieza siempre por «Pedís», también si el teléfono se
+traba, y cada paso dura al menos entre 1,1 y 1,7 segundos), subir justo
 después de cambiar de lado adelantaba un paso, y a 320 px o con la letra del teléfono grande
 el pedido salía en tres renglones.
 
