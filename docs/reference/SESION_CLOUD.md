@@ -284,7 +284,7 @@ cd frontend && npm run build && npx playwright test e2e/zz-captura.spec.ts
 - **La plantilla de PR** está en `.github/pull_request_template.md` (desde el
   2026-10-03; antes no había, y cada sesión la buscaba).
 - **Con el PR en draft las pruebas completas no corren (2026-12-11).** Sólo
-  corre Security y «Detectar cambios», que deja un aviso. Para que corran
+  corre Security; los tres jobs de CI salen «Skipped» (ADR-0055). Para que corran
   pytest, build y E2E hay que marcar el PR listo para revisión
   (`gh api -X POST repos/<dueño>/<repo>/pulls/<n>/ccr/ready_for_review`) y
   esperar esa corrida; para seguir iterando sin gastar, volverlo a draft

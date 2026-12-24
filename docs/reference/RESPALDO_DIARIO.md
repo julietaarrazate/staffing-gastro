@@ -5,9 +5,15 @@ horas. Esta copia cubre lo que quede más atrás: un volcado completo dos veces
 por día, guardado 30 días, sin costo.
 
 **Dónde vive.** En un repositorio **privado** aparte (`oido-respaldos`), no en
-éste: este repositorio es público y los archivos que sube una corrida de
-GitHub Actions se pueden descargar desde afuera. Cada copia va además cifrada,
-así que ni siquiera quien entre a ese repositorio la lee sin la frase.
+éste: cuando se instaló, éste era público y los archivos que sube una corrida
+de GitHub Actions se podían descargar desde afuera. Cada copia va además
+cifrada, así que ni siquiera quien entre a ese repositorio la lee sin la frase.
+
+**Pendiente (2026-12-24): darle su propio cupo.** Desde que el repositorio de la
+app es privado, los dos comparten los minutos gratis de la cuenta, y si las
+pruebas se los gastan la copia se frena hasta el mes siguiente (ya pasó del 28
+al 30/11). Pasos en «Pasar la copia a un cupo propio», más abajo
+([ADR-0055](../adr/ADR-0055-corridas-repetidas-y-cupo-de-la-copia.md)).
 
 **Qué hace dos veces por día (03:17 y 17:17 de Buenos Aires, después de la
 cena y del almuerzo; desde el 2026-12-11).**
@@ -86,6 +92,31 @@ jobs:
           compression-level: 0
 ```
 
+## Pasar la copia a un cupo propio (lo hace una persona, unos 10 minutos)
+
+GitHub le cobra el uso a quien es dueño del repositorio, y una **organización
+gratis** trae sus propios 12 dólares de uso por mes (los mismos 2.000 minutos
+que una cuenta). Es más simple que otra cuenta personal: GitHub acepta una sola
+cuenta gratis por persona, y así la copia no depende de nadie en particular.
+
+1. **Antes de tocar nada**, en `oido-respaldos` → Actions: descargar la última
+   copia en verde y una por semana de las anteriores (hay 30 días), y guardarlas.
+   GitHub no aclara si los archivos de las corridas viejas pasan con el
+   repositorio.
+2. Comprobar que la frase para descifrar esté en el gestor de contraseñas.
+3. GitHub → foto → Your organizations → **New organization** → plan **Free**. No
+   cargar ningún medio de pago: sin él, al agotarse el cupo se frena, no se cobra.
+4. En `oido-respaldos` → Settings → General → al final, **Transfer ownership** →
+   elegir la organización y confirmar. Los secretos pasan con el repositorio
+   ([GitHub](https://docs.github.com/en/repositories/creating-and-managing-repositories/transferring-a-repository)).
+5. Ya en la organización: Settings → Secrets and variables → Actions, y ver que
+   estén los dos nombres de abajo (los valores no se muestran).
+6. Actions → «Respaldo diario de la base» → **Run workflow**. Tiene que terminar
+   en verde y dejar su archivo. Después, lo mismo con «Ensayo de restauración».
+7. En la organización → People, invitar a la otra persona como *Owner*.
+8. Al día siguiente, mirar que haya corrido sola. Si no, el paso 6 alcanza para
+   tener la copia del día mientras se mira por qué.
+
 ## Cómo se restaura una copia
 
 Nunca sobre producción directamente: primero a una rama nueva de Neon, se
@@ -105,6 +136,5 @@ mira, y recién después se decide.
 - Guarda dos copias por día: lo que pase entre dos copias y quede fuera de
   las 6 horas de Neon no se recupera.
 - No cubre los archivos de Cloudinary (fotos, CV), sólo la base.
-- El plan gratuito de GitHub alcanza de sobra hoy (una corrida de un par de
-  minutos por día y copias de pocos megas). Si la base crece mucho, bajar los
-  días de retención.
+- La copia sola gasta unos pocos minutos por día y pocos megas: con cupo propio
+  sobra. Si la base crece mucho, bajar los días de retención.

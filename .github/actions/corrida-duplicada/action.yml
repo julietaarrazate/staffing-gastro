@@ -12,8 +12,10 @@ outputs:
 
 # POR QUÉ EXISTE (si lo vas a borrar, leé esto primero)
 #
-# Los workflows escuchan `pull_request` Y `push` a `claude/**`. Las dos cosas
-# hacen falta, pero por motivos distintos:
+# La usa `security.yml` (`ci.yml` dejó de escuchar `push` el 2026-12-20), que
+# escucha `pull_request` Y `push` a `claude/**`. Desde el 2026-12-24 (ADR-0055)
+# del `push` corre sólo la subida que CREA la rama, y esto la saltea si el PR se
+# abrió enseguida. Las dos cosas hacen falta, pero por motivos distintos:
 #
 #   · `pull_request` corre un merge commit EFÍMERO de la rama dentro de `main`
 #     (`refs/pull/N/merge`). O sea: prueba lo que va a quedar después del

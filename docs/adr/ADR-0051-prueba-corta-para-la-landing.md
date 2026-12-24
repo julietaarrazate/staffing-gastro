@@ -36,10 +36,14 @@ guardián de diseño, que recorre las pantallas de la app (tomate, contraste,
 desborde y errores).
 
 ```
-npx playwright test --trace off e2e/landing.spec.ts e2e/paginas-publicas.spec.ts \
+taskset -c 0,1 npx playwright test --workers=2 --trace off e2e/landing.spec.ts e2e/paginas-publicas.spec.ts \
   e2e/seo.spec.ts e2e/accesibilidad-entrada.spec.ts e2e/acceso-pase.spec.ts \
   e2e/sesiones-abiertas.spec.ts e2e/admin-dos-pasos.spec.ts e2e/guardian-diseno.spec.ts
 ```
+
+Con dos procesadores y dos procesos, como en GitHub (2026-12-24,
+[ADR-0055](./ADR-0055-corridas-repetidas-y-cupo-de-la-copia.md)): la landing no
+está en la E2E esencial, y lo que acá pasa justo allá se queda sin tiempo.
 
 Además, como siempre, `npm run test:unit`, typecheck, lint y build: en el primer
 uso (#942) las unitarias encontraron un tamaño de letra a mano que la E2E no ve.

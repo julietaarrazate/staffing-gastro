@@ -1,7 +1,9 @@
 # ADR-0050 — CI con cupo de minutos: E2E esencial en cada PR, completa en la sesión
 
 **Estado:** aceptado; el punto 1 tiene una excepción para la landing desde el
-2026-12-23 ([ADR-0051](./ADR-0051-prueba-corta-para-la-landing.md)) ·
+2026-12-23 ([ADR-0051](./ADR-0051-prueba-corta-para-la-landing.md)), y desde el
+2026-12-24 Security escucha sólo el `push` que crea la rama
+([ADR-0055](./ADR-0055-corridas-repetidas-y-cupo-de-la-copia.md)) ·
 **Fecha:** 2026-12-20 · **Pedido:** Julieta · **Reemplaza**
 la regla del 2026-12-11 de `CLAUDE.md` («las pruebas completas corren una vez
 por PR» en GitHub).

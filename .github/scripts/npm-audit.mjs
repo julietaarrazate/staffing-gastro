@@ -12,12 +12,20 @@ const hoy = new Date().toISOString().slice(0, 10);
 
 let salida;
 try {
-  salida = execFileSync("npm", ["audit", "--json"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  // Sobre el lock y no sobre lo instalado: da lo mismo y no hace falta `npm ci`.
+  salida = execFileSync("npm", ["audit", "--package-lock-only", "--json"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 } catch (error) {
   // npm audit sale con código 1 cuando encuentra avisos: el JSON viene igual.
   salida = error.stdout;
 }
 const reporte = JSON.parse(salida);
+// Sin red, sin `package-lock.json` o con el archivo roto, npm contesta un JSON
+// con el error y ningún aviso. Eso no es «sin avisos»: no se miró nada.
+if (reporte.error || !reporte.vulnerabilities || !reporte.metadata) {
+  const motivo = reporte.message || reporte.error?.summary || "npm audit no devolvió su informe";
+  console.error(`No se pudieron controlar las librerías: ${motivo}`);
+  process.exit(1);
+}
 
 const avisos = new Map();
 for (const vuln of Object.values(reporte.vulnerabilities ?? {})) {
