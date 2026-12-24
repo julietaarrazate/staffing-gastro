@@ -19,8 +19,8 @@ const AIRE_BAJA = 14;
 const BORDE = 0.23;
 /** Las palabras sí se rozan, como en la referencia: hasta cuántos píxeles se les mete una tarjeta por detrás. */
 const ROCE = 9;
-/** Entre las tarjetas de un lado y las del otro, en pasos: ahí cambian la frase y el color (el mismo valor que en `globals.css`). */
-const HUECO = 1.7;
+/** Desde que se fue la última de un lado hasta que asoma la primera del otro, en pasos: queda sola la frase nueva, ya en su color (el mismo valor que en `globals.css`). */
+const HUECO = 1;
 /** Entre la frase y los botones, al final (el mismo valor que en `globals.css`). */
 const BAJO_LA_FRASE = 28;
 /** La ola: vale 1 en el centro y baja suave hasta 0 en `alcance`. Con más `punta`, la cresta es más ancha. */
@@ -125,9 +125,11 @@ export function Fila({ de }: { de: Lado }) {
  * crece al pasar por el centro y vuelve a la línea del medio antes de irse por
  * la izquierda. Pasan todas y la frase queda sola otra vez.
  *
- * Son catorce: primero las siete del lado `primero` y, después de un hueco, las
- * siete del otro. Cuando el hueco pasa por el centro cambian la frase y el color
- * (`alCambiar`): así se ven los dos lados sin tocar nada (Julieta, 2026-12-23).
+ * Son catorce: primero las siete del lado `primero`; cuando se fue la última
+ * cambian la frase y el color (`alCambiar`), y recién ahí vuelven las siete del
+ * otro, de izquierda a derecha. Los dos lados se ven sin tocar nada (Julieta,
+ * 2026-12-23) y nunca juntos: en fila, los turnos entraban cuando la frase
+ * todavía hablaba del local (Julieta, 2026-12-24).
  *
  * El arco es el de la referencia, y las tarjetas rozan las puntas de la frase
  * por detrás igual que ahí. Si se le meten de más, o si dos vecinas se tocan,
@@ -177,15 +179,19 @@ export function usePasada(ref: RefObject<HTMLDivElement | null>, primero: Lado, 
 
     const pintar = () => {
       cuadro = 0;
-      // A qué distancia del centro está la primera tarjeta: asoma cuando la frase ya está llegando a su lugar.
-      const primera = m.ancho * 0.36 + pista.getBoundingClientRect().top * m.ritmo;
-      const hueco = HUECO * m.paso;
+      // Cuánto avanzaron. La primera asoma cuando la frase ya está llegando a su lugar.
+      const va = -pista.getBoundingClientRect().top * m.ritmo;
+      const entra = m.ancho * 0.36;
+      /** A esta distancia del centro, una tarjeta ya no se ve. */
+      const afuera = (m.ancho + m.lado) / 2;
+      const seFueron = entra + (mitad - 1) * m.paso + afuera;
+      const vuelven = seFueron + HUECO * m.paso;
       cuerpos.forEach((c, i) => {
-        const x = primera + i * m.paso + (i < mitad ? 0 : hueco);
+        const x = i < mitad ? entra + i * m.paso - va : va - vuelven - (i - mitad) * m.paso - afuera;
         const d = Math.abs(x);
         c.style.transform = `translate3d(${(m.ancho / 2 + x).toFixed(1)}px, ${altura(d, arcos[i % 2]).toFixed(1)}px, 0) scale(${(tamano(d) / m.dibujo).toFixed(4)})`;
       });
-      mostrar(primera + (mitad - 0.5) * m.paso + hueco / 2 < m.ancho * 0.06 ? orden[1] : orden[0]);
+      mostrar(va < seFueron ? orden[0] : orden[1]);
     };
     const pedir = () => {
       if (cuadro || pista.dataset.recorrido !== "si") return;

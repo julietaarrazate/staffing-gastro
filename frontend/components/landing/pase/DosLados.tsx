@@ -11,8 +11,8 @@ const ZONA: Record<Lado, string> = { local: "blanco", trabajo: "oscuro" };
 
 /**
  * Las dos cosas que hace Oído, una detrás de la otra y con la misma jerarquía: una frase sola en el centro y, por
- * detrás, las tarjetas que pasan con el scroll (`Pasada`). Primero las del lado que se eligió en `MapaEnVivo` y después las
- * del otro; a mitad de camino cambian la frase y el color. El lado del local va en blanco y el de quien trabaja, en
+ * detrás, las tarjetas que pasan con el scroll (`Pasada`). Primero las del lado que se eligió en `MapaEnVivo`; cuando se
+ * fueron todas cambian la frase y el color, y las del otro vuelven en sentido contrario. El lado del local va en blanco y el de quien trabaja, en
  * negro, igual que en `MapaEnVivo`. Al final quedan los dos botones (Julieta, 2026-12-23).
  *
  * Hasta el 2026-12-23 el lado lo cambiaba una pastilla acá mismo: se fue a `MapaEnVivo`, que es donde se explica qué hace
