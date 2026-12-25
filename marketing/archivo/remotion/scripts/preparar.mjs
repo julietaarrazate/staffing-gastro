@@ -3,7 +3,7 @@
 import { cpSync, existsSync, mkdirSync, readdirSync } from "node:fs";
 import path from "node:path";
 const aqui = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
-const repo = path.resolve(aqui, "../..");
+const repo = path.resolve(aqui, "../../..");
 const copiar = (desde, hacia, filtro) => {
   mkdirSync(hacia, { recursive: true });
   for (const f of readdirSync(desde)) if (filtro.test(f)) cpSync(path.join(desde, f), path.join(hacia, f));

@@ -379,14 +379,16 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   estrategia vive ahí y no en el repositorio, que es público.
   Sigue, en este orden:
   1. **Videos del 1 al 4/12: quedan como base, no se publicaron tal cual**
-     (2026-11-24). Seis piezas en `marketing/remotion/src/piezas/diciembre*.ts(x)`
+     (2026-11-24). **Archivados el 2026-12-25 (Abril): llevan la marca anterior.** Para
+     retomarlos, primero hay que pasarlos a la estética «Pase» y al logotipo del pin.
+     Seis piezas en `marketing/archivo/remotion/src/piezas/diciembre*.ts(x)`
      (`t6-05-sabado`, `que-es-oido-30s`, `t2-09-hielo`, `t3-05-cebolla`,
      `t1-04-orden-de-servicio`, `c2-07-costo-encargado`) y el kit de láminas y
      fotos (`src/kit/lamina.tsx`): un video nuevo se arma cambiando los datos.
      **Video real (22/11):** Julieta prefirió tomas reales a las láminas; la
      prueba es `t6-05-sabado-real` (stock gratis de Mixkit, sólo licencia
      libre, y sonido nuevo con música y efectos de Mixkit; ver el README de
-     `marketing/remotion`). **En pausa** por pedido de Julieta (2026-11-24): cuando
+     `marketing/archivo/remotion`). **En pausa** por pedido de Julieta (2026-11-24): cuando
      se retome, pasar las otras cinco con ese formato. Idea evaluada: el formato
      de roomix.ai (mini historia con personaje animado) necesita IA paga
      (ADR-0030); su cierre con gráfico animado se puede hacer gratis en Remotion.
@@ -815,7 +817,7 @@ pasaron y no hay que reintroducir: [`BUGS.md`](./BUGS.md).
   (diagnóstico de escalado, `historial/2026-11-28-reintentos-de-push.md`).
 - **Confirmar tres afirmaciones del video "historia de marca"** antes de
   publicarlo: "este año en Palermo", "nace en Buenos Aires" y el "¡oído!" de
-  cocina como origen del nombre (`marketing/videos/historia-de-marca.md`).
+  cocina como origen del nombre (`marketing/archivo/videos/historia-de-marca.md`).
 - **Fotos reales para el seed** (R2.5, cuenta de Cloudinary del proyecto).
 - **DNDA:** expediente presentado el 2026-09-23, se espera respuesta. El PR
   #310 queda en draft y no se mergea (lleva su DNI).

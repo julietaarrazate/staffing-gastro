@@ -10,7 +10,7 @@ saca cambiando sólo los datos (otra `<Composition>` en `src/Root.tsx` con otro 
 ## Instalar
 
 ```bash
-cd marketing/remotion
+cd marketing/archivo/remotion
 npm ci
 npm run preparar     # copia a public/ la marca (docs/design-system/marca), las nubes (frontend/public/cielo) y sonidos/
 ```

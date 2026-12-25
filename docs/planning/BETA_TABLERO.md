@@ -930,9 +930,9 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
   automáticas de seguridad («Dependabot security updates») quedaron
   prendidas el mismo día desde el panel: cada alerta con parche abre su PR,
   que no se fusiona solo. Primer resultado: 4 alertas, todas
-  en `marketing/remotion/package-lock.json` (la herramienta de los videos, que
+  en `marketing/archivo/remotion/package-lock.json` (la herramienta de los videos, que
   no se despliega); `frontend/` ya tiene esas versiones corregidas.
-- [x] `cross-spawn` y `ws` subidos en `marketing/remotion` (2026-12-10):
+- [x] `cross-spawn` y `ws` subidos en `marketing/archivo/remotion` (2026-12-10):
   `cross-spawn` 7.1.2 y, para `ws` 8.23.0, Remotion de 4.0.545 a 4.0.549.
   `npm audit` da 0; los tipos pasan y un video de prueba sigue saliendo
   igual. Las alertas se cierran solas al llegar a `main`.

@@ -5,7 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const { spawnSync } = require('child_process');
-const APP = path.resolve(__dirname, '../../../frontend');
+const APP = path.resolve(__dirname, '../../../../frontend');
 const { chromium } = require(path.join(APP, 'node_modules/playwright'));
 const respuestas = require(path.join(APP, 'e2e/contrato/respuestas.json'));
 

@@ -148,7 +148,7 @@ pip install piper-tts kokoro-onnx soundfile numpy imageio-ffmpeg
 # modelo de la voz guía (Apache 2.0), ~350 MB, a animacion/kokoro/:
 #   github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0
 #   → kokoro-v1.0.onnx y voices-v1.0.bin
-cd marketing/videos/animacion
+cd marketing/archivo/videos/animacion
 python3 voz.py historia       # → voz/v01.wav … (sólo si no hay voz grabada)
 python3 mezcla.py historia    # → historia.wav (música + efectos + voz)
 node render.mjs historia      # → frames/historia/ (48 s, la duración sale del guion)

@@ -71,7 +71,7 @@ case "$paso" in
     node armar.js "$T/cuadros-$forma" "corte-$forma.json" "$T/sonido.wav" "placa-$forma.png" "$T/salida/oido-teaser-$NOMBRE.mp4" "$SAL_ANCHO" "$SAL_ALTO"
     node armar.js "$T/cuadros-$forma" "corte-$forma.json" "$T/sonido.wav" "placa-$forma.png" "$T/salida/oido-teaser-$NOMBRE-whatsapp.mp4" "$LIV_ANCHO" "$LIV_ALTO" "$LIV_KBPS" ;;
   placas)
-    FILETE="$RAIZ/docs/design-system/marca/oido-filete.svg"; MONO="$RAIZ/marketing/remotion/public/fonts/dmmono-500.woff2"
+    FILETE="$RAIZ/docs/design-system/marca/oido-filete.svg"; MONO="$RAIZ/marketing/archivo/remotion/public/fonts/dmmono-500.woff2"
     node placa.js "$FILETE" fuentes/young-serif.woff2 "$MONO" placa-h.png 1280 720
     node placa.js "$FILETE" fuentes/young-serif.woff2 "$MONO" placa-v.png 1080 1920 ;;
 esac

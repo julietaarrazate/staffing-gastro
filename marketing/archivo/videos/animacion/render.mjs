@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import fs from "node:fs";
 
 // Playwright vive en las dependencias del frontend.
-const require = createRequire(new URL("../../../frontend/package.json", import.meta.url));
+const require = createRequire(new URL("../../../../frontend/package.json", import.meta.url));
 const { chromium } = require("@playwright/test");
 process.chdir(new URL(".", import.meta.url).pathname);
 
