@@ -15,7 +15,9 @@ para que ningún PR vuelva a meter los errores que encontró la recorrida previa
    cada área ya lo dejaban afuera). La burbuja propia del chat en oscuro es tomate pero no es una
    acción: no la cuenta.
 2. **Contraste.** `@axe-core/playwright`, regla `color-contrast`. Se excluye lo `aria-hidden`
-   (decoración pura).
+   (decoración pura). También falla un texto **del mismo color que su fondo** (1:1): axe no lo pone
+   en `violations`, lo deja en `incomplete` con `equalRatio` (2026-12-24). **No mide** un texto cuyo
+   fondo axe no puede calcular (sobre un degradado o una foto): ése se mira a ojo.
 3. **Desborde.** La página no scrollea a lo ancho y ningún elemento visible se sale del ancho,
    salvo dentro de un contenedor con scroll horizontal a propósito (carruseles, filtros).
 4. **Errores de la app.** Ningún `pageerror`, ni la pantalla «Algo salió mal» (el error de render
@@ -44,7 +46,7 @@ esqueleto) y a que terminen las animaciones finitas; no hay esperas por tiempo. 
 ```
 cd frontend
 npm run build
-npx playwright test e2e/guardian-diseno.spec.ts          # 272 casos; en una sesión cloud, unos 3 min 30 s con 2 workers
+npx playwright test e2e/guardian-diseno.spec.ts          # 276 casos; en una sesión cloud, unos 3 min 30 s con 2 workers
 GUARDIAN_CUENTA=1 npx playwright test e2e/guardian-diseno.spec.ts   # además imprime cuántos tomates hay en cada pantalla
 ```
 

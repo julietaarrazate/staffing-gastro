@@ -9,7 +9,6 @@ from fastapi import (
     HTTPException,
     WebSocket,
     WebSocketDisconnect,
-    WebSocketException,
     status,
 )
 
@@ -17,13 +16,14 @@ from app.core.idempotency import IdempotencyRecorder, idempotent
 from app.core.rate_limit import RateLimiter
 from app.core.ws_manager import ws_manager
 from app.core.ws_vigencia import receive_text_until
-from app.modules.chat.api.dependencies import get_chat_service
+from app.modules.chat.api.dependencies import get_chat_service, get_ws_thread
 from app.modules.chat.api.schemas import (
     ConversationResponse,
     MessageResponse,
     SendMessageRequest,
 )
 from app.modules.chat.application.services import ChatService
+from app.modules.chat.domain.entities import Thread
 from app.modules.chat.domain.exceptions import (
     ConversationClosedError,
     ConversationNotFoundError,
@@ -175,17 +175,13 @@ async def chat_stream(
     websocket: WebSocket,
     shift_id: UUID,
     auth: Annotated[AuthenticatedSession, Depends(get_current_ws_session)],
-    service: ServiceDep,
+    thread: Annotated[Thread, Depends(get_ws_thread)],
 ):
     """Push en tiempo real de mensajes nuevos para la conversación de un turno.
 
-    Se corta (1008) cuando vence el token con el que se conectó (PRI-04)."""
+    Se corta (1008) cuando vence el token con el que se conectó (PRI-04). Desde
+    que se abre no usa la base: `get_ws_thread` ya devolvió la conexión."""
     current_user = auth.user
-    try:
-        thread = await service.assert_participant(current_user.id, shift_id)
-    except ConversationNotFoundError as exc:
-        raise WebSocketException(code=status.WS_1008_POLICY_VIOLATION) from exc
-
     await websocket.accept()
     # La conexión queda sobre el hilo vigente (el del comercio con la persona
     # asignada ahora): si el turno se reasigna, `ws_manager` deja de

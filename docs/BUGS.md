@@ -581,3 +581,13 @@ captura al arrancar.
 - **Repetido (2026-12-24):** `Reveal.tsx` y `rastroDelCierre.ts`: el cierre de la landing quedaba negro, sin el título ni los botones. En la compu, con el procesador frenado 4 veces, 7 de 15; lo destapó la prueba completa en GitHub. También el pin del pie (`PinVivo.tsx`) y `Pasada.tsx` (sólo adelanta la carga de fotos).
 - **Fix:** si alcanza con que haya entrado una vez, `entradas.some((e) => e.isIntersecting)`; si importa cómo está ahora, el último: `entradas[entradas.length - 1]`. Pruebas: `components/landing/avisosJuntos.test.tsx` y `useEnVista.test.tsx`.
 - **Cómo evitarlo:** nunca desarmar la lista con `([e])`. Sigue así en `HeroRueda.tsx`, `MapaCamino.tsx`, `Comanda.tsx` y `Precios.tsx`, que son sólo de `/historia`.
+
+---
+
+## Un canal en vivo que se queda con una conexión a la base
+
+**Patrón:** en una ruta `@router.websocket`, lo que entra por `Depends(get_session)` (o por un servicio que la usa) no se cierra al terminar de comprobar quién se conecta, sino cuando el canal se corta: horas después. Cada canal abierto deja tomada una de las once conexiones del pool sin usarla. No falla en las pruebas ni con poca gente; con once abiertos, **todos** los pedidos de la app esperan 30 s y dan error.
+
+- **Encontrado (2026-12-18, #893):** el canal de avisos. Fix: `get_current_ws_session` cierra su sesión apenas autentica.
+- **Repetido (2026-12-24):** el del chat, que después de autenticar volvía a consultar si la persona participa del turno. Fix: `chat/api/dependencies.py::get_ws_thread` hace esa consulta y cierra la sesión antes de abrir el canal.
+- **Cómo evitarlo:** la ruta de un WebSocket no recibe un servicio ni una sesión, sólo lo ya resuelto; lo que haya que consultar va en una dependencia que cierra la sesión en un `finally`. Si más adelante necesita la base, abre una sesión corta para eso. `backend/tests/test_chat_conexiones.py` abre más canales que conexiones y mira que no quede ninguna tomada: el canal nuevo se suma ahí.

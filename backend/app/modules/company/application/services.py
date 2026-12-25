@@ -61,7 +61,7 @@ def _check_images(profile: CompanyProfile, data: CompanyProfileData) -> None:
     if data.cover_photo_url is not UNSET:
         nuevas.append((data.cover_photo_url, profile.cover_photo_url))
     for nueva, actual in nuevas:
-        if not imagen_cambiada_es_aceptable(nueva, actual):
+        if not imagen_cambiada_es_aceptable(nueva, actual, profile.user_id):
             raise ImageNotAcceptedError()
 
 

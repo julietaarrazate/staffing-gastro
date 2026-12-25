@@ -1154,13 +1154,14 @@ body:has([data-landing]) main {
   padding-bottom: 0;
 }
 
-/* Lo anotado a mano, en azul hondo (celeste sobre la noche). */
+/* Lo anotado a mano. Sin color: lo pone quien la usa. Una regla de acá le gana
+   a las clases de Tailwind, y con el suyo «Así lo van a ver» salía negro sobre
+   negro en claro (2026-12-24). */
 .letra-mano {
   font-family: var(--font-mano), "Comic Sans MS", cursive;
   font-weight: 400;
   font-synthesis-weight: none;
   line-height: 1.1;
-  color: var(--color-primary-text);
 }
 /* Los pasos del turno tachados a mano (`ShiftLifecycleStepper`): el trazo
    va encima de la palabra, en azul hondo (celeste de noche fuera del papel),

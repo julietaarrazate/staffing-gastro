@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { ID_TURNO as ID_TURNO_SERVIDOR, PUERTO_TURNO } from "./turno-api-simulada";
 import { ID_POR_CONFIRMAR, ID_TURNO, prepararGuardian, type Rol } from "./guardian-mocks";
-import { pasarApertura } from "./mocks";
+import { enDias, pasarApertura } from "./mocks";
 
 /**
  * EL GUARDIÁN DE DISEÑO (Julieta, 2026-12-20; docs/reference/GUARDIAN_DISENO.md).
@@ -10,7 +10,7 @@ import { pasarApertura } from "./mocks";
  * Recorre TODAS las pantallas de la tabla `PANTALLAS`, en tema claro y oscuro, a
  * 390 y a 1280 px, y falla si se rompe una regla de diseño:
  *   1. Una sola acción en tomate, visible y habilitada.
- *   2. Contraste (axe-core, regla `color-contrast`).
+ *   2. Contraste (axe-core, regla `color-contrast`), también un texto del color de su fondo.
  *   3. Nada se sale del ancho (salvo carruseles con scroll horizontal a propósito).
  *   4. Ningún error de JavaScript de la app (`pageerror`).
  *   5. Ningún botón principal apagado sin su motivo (`aria-describedby` a un texto que se ve).
@@ -45,6 +45,10 @@ type Pantalla = {
   nombre?: string;
 };
 
+/** Espera a que terminen las animaciones que terminan. */
+const quieta = (page: Page) =>
+  page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined))));
+
 /** Escribe en el primer campo de texto a la vista, para que la acción que depende de él quede habilitada. */
 const escribir = (texto: string) => async (page: Page) => {
   await page.locator("textarea:visible, input:visible").first().fill(texto);
@@ -56,13 +60,26 @@ const pestana = (nombre: RegExp, texto: string) => async (page: Page) => {
   await expect(page.getByText(texto).locator("visible=true").first()).toBeVisible();
   // El vacío de la pestaña entra con un fundido: se mide cuando terminó (si no, el contraste
   // sale bajo por la opacidad a medio camino, no por el color).
-  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined))));
+  await quieta(page);
+};
+
+/** «Publicar turno» hasta el último paso, con todo puesto: ahí está la tarjeta «Así lo van a ver». */
+const hastaPublicar = async (page: Page) => {
+  await page.getByRole("button", { name: "Mozo/a" }).click();
+  await page.locator('input[type="datetime-local"]').first().fill(enDias(3, "20:00"));
+  await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(3, "23:30"));
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await page.getByPlaceholder("48.000").fill("48000");
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await page.locator("select").nth(1).selectOption("Palermo");
+  await expect(page.getByRole("button", { name: "Publicar turno" })).toBeEnabled();
+  await quieta(page);
 };
 
 /** La landing abre con una pila de fotos (`Apertura.tsx`) y recién después entra el texto: se mide con todo puesto. */
 const trasLaApertura = async (page: Page) => {
   await pasarApertura(page);
-  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined))));
+  await quieta(page);
   await expect(page.locator(".pase-entra:has(#hero-ctas)")).toHaveCSS("opacity", "1");
 };
 
@@ -113,6 +130,7 @@ export const PANTALLAS: Pantalla[] = [
   // --- Comercio ---
   { ruta: "/shifts", rol: "comercio", tomates: 1, espera: /Mozo\/a/ },
   { ruta: "/shifts/new", rol: "comercio", espera: "Elegí el puesto a cubrir" },
+  { ruta: "/shifts/new", rol: "comercio", nombre: "· último paso", tomates: 1, espera: "Elegí el puesto a cubrir", antes: hastaPublicar },
   { ruta: "/shifts/new-event", rol: "comercio", espera: "Varios roles, un solo formulario" },
   // Espera el botón y no el título: el título aparece antes de que cargue la ficha, que es donde está el tomate.
   { ruta: `/shifts/${ID_TURNO}/candidates`, rol: "comercio", tomates: 1, espera: "Elegir a Sofía" },
@@ -251,7 +269,7 @@ for (const p of PANTALLAS) {
         await expect(page.locator("html")).toHaveAttribute("data-theme", tema);
         // La pantalla real, ya cargada: su propio texto (no el esqueleto) y las animaciones finitas terminadas.
         await expect(page.getByText(p.espera).locator("visible=true").first()).toBeVisible();
-        await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined))));
+        await quieta(page);
         if (p.antes) await p.antes(page);
 
         const fallas: string[] = [];
@@ -271,7 +289,10 @@ for (const p of PANTALLAS) {
             // La decoración oculta al lector de pantalla no exige contraste (WCAG 1.4.3, «pure decoration»).
             .exclude("[aria-hidden='true']")
             .analyze();
-          const malos = axe.violations.flatMap((v) => v.nodes.map((n) => `${n.target.join(" ")} (${(n.any[0]?.data as { contrastRatio?: number } | undefined)?.contrastRatio ?? "?"})`));
+          const datos = (n: { any: { data: unknown }[] }) => n.any[0]?.data as { contrastRatio?: number; messageKey?: string } | undefined;
+          // Un texto del mismo color que su fondo (1:1) axe no lo da por malo: lo deja «incompleto».
+          const invisibles = axe.incomplete.flatMap((v) => v.nodes).filter((n) => datos(n)?.messageKey === "equalRatio");
+          const malos = [...axe.violations.flatMap((v) => v.nodes), ...invisibles].map((n) => `${n.target.join(" ")} (${datos(n)?.contrastRatio ?? "?"})`);
           if (malos.length) fallas.push(`contraste: ${malos.length} elementos: ${malos.slice(0, 5).join(" | ")}`);
         }
         // 3. Desborde

@@ -91,7 +91,7 @@ class WorkerAccountData(AccountDataSection, AccountDataEraser):
                     )
                 ],
             )
-        queue_image_url_deletions(self._session, [p.photo_url])
+        await queue_image_url_deletions(self._session, user.id, [p.photo_url])
         await self._session.execute(
             update(WorkerProfileModel)
             .where(WorkerProfileModel.id == p.id)

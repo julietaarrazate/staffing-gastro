@@ -108,8 +108,10 @@ class VerificationAccountData(AccountDataSection, AccountDataEraser):
             queue_file_deletions(self._session, files)
         # Las de antes del ADR-0021 guardaban una URL en vez de la referencia
         # privada: si alguna quedó sin migrar, también se manda a borrar.
-        queue_image_url_deletions(
-            self._session, [data_url for public_id, *_, data_url in evidences if not public_id]
+        await queue_image_url_deletions(
+            self._session,
+            user.id,
+            [data_url for public_id, *_, data_url in evidences if not public_id],
         )
         await self._session.execute(
             delete(IdentityEvidenceModel)

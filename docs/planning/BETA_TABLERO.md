@@ -897,6 +897,8 @@ prueba, y las invitadas quedan sin entrada al vaciar el PIN.
   [`RESPALDO_DIARIO.md`](../reference/RESPALDO_DIARIO.md), «Pasar la copia a un
   cupo propio». Hasta que esté, mirar una vez por semana en Settings → Billing
   cuánto queda del mes.
+- [ ] **Lo que queda de la auditoría del 2026-12-23**, en fases: orden y estado en
+  [`docs/STATUS.md`](../STATUS.md), «Auditoría antes de la beta».
 - [ ] **Abrir por tandas de invitados, de hasta 40 altas por día** (auditoría del
   2026-12-23, punto 16). El plan gratis de mails da 100 por día y la app corta
   antes, por prioridad: a los 50 deja de salir la bienvenida; a los 75, los de

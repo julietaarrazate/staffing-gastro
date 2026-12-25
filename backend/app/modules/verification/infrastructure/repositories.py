@@ -5,20 +5,26 @@ Mapea el agregado `Claim` (con sus `Evidence`) a/desde las tablas
 manda a borrar a `identity_evidence_file_deletions` (ADR-0021).
 """
 
+import logging
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import case, exists, func, select, update
+from sqlalchemy import case, exists, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.chunks import chunks
-from app.core.cloudinary import delivery_url_cloud, parse_cloudinary_url
+from app.core.cloudinary import (
+    delivery_url_cloud,
+    is_image_upload_of,
+    parse_cloudinary_url,
+)
 from app.core.config import settings
 from app.core.row_state import unchanged_since_read
 from app.modules.application.domain.value_objects import ApplicationStatus
 from app.modules.application.infrastructure.models import ShiftApplicationModel
+from app.modules.company.infrastructure.models import CompanyProfileModel
 from app.modules.worker.infrastructure.models import WorkerProfileModel
 
 from app.modules.verification.domain.entities import (
@@ -48,6 +54,8 @@ from app.modules.verification.infrastructure.models import (
     IdentityClaimModel,
     IdentityEvidenceModel,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def _file_to_entity(model: IdentityEvidenceModel) -> EvidenceFile | None:
@@ -433,12 +441,41 @@ def queue_file_deletions(
     return [deletion.id for deletion in deletions]
 
 
-def queue_image_url_deletions(session: AsyncSession, urls: list[str | None]) -> list[UUID]:
-    """Manda a la cola de borrado las imágenes de un perfil que se da de baja
-    (foto, logo, foto del local), a partir de su URL. Sólo las que están en
-    el Cloudinary de Oído: una URL de otro lado (un avatar de Google, una
-    imagen de ejemplo) no es nuestra para borrar. Sin commit, como
-    `queue_file_deletions`."""
+async def _used_by_another_account(
+    session: AsyncSession, public_id: str, owner_id: UUID
+) -> bool:
+    """¿El perfil de otra cuenta muestra esta imagen? Se compara el archivo y
+    no la dirección entera: la misma imagen puede estar guardada con otra
+    versión (`v123`) o con otra extensión."""
+    name = f"/{public_id}"
+    for model, columns in (
+        (WorkerProfileModel, (WorkerProfileModel.photo_url,)),
+        (CompanyProfileModel, (CompanyProfileModel.logo_url, CompanyProfileModel.cover_photo_url)),
+    ):
+        shown = or_(
+            *(column.contains(f"{name}.", autoescape=True) for column in columns),
+            *(column.endswith(name, autoescape=True) for column in columns),
+        )
+        found = await session.execute(
+            select(model.id).where(model.user_id != owner_id, shown).limit(1)
+        )
+        if found.first() is not None:
+            return True
+    return False
+
+
+async def queue_image_url_deletions(
+    session: AsyncSession, owner_id: UUID, urls: list[str | None]
+) -> list[UUID]:
+    """Manda a la cola de borrado las imágenes del perfil de `owner_id`, que se
+    da de baja (foto, logo, foto del local), a partir de su URL. Sin commit,
+    como `queue_file_deletions`.
+
+    Sólo las que están en el Cloudinary de Oído (una URL de otro lado, como un
+    avatar de Google o una imagen de ejemplo, no es nuestra para borrar) y son
+    suyas: las que llevan su marca (`is_image_upload_of`). Las subidas antes
+    del 2026-12-24 no tienen marca; ésas se borran si ninguna otra cuenta las
+    muestra. Si alguna la muestra, queda en el registro para mirarla a mano."""
     files: list[EvidenceFile] = []
     for url in urls:
         if not url or not settings.cloudinary_cloud_name:
@@ -447,6 +484,11 @@ def queue_image_url_deletions(session: AsyncSession, urls: list[str | None]) -> 
             continue
         parsed = parse_cloudinary_url(url)
         if parsed is None:
+            continue
+        if not is_image_upload_of(parsed.public_id, owner_id) and await _used_by_another_account(
+            session, parsed.public_id, owner_id
+        ):
+            logger.warning("baja: otra cuenta muestra la imagen %s, no se borra", parsed.public_id)
             continue
         files.append(
             EvidenceFile(

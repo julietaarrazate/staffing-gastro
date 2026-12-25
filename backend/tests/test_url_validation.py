@@ -1,5 +1,7 @@
 """URLs que carga el usuario: sólo `https://` (auditoría 2026-10-14)."""
 
+from uuid import uuid4
+
 import pytest
 from pydantic import ValidationError
 
@@ -135,12 +137,14 @@ def test_las_imagenes_reales_de_cloudinary_se_aceptan(nube, url):
 def test_valor_guardado_o_nulo_pasan_sin_mirar(nube):
     from app.core.url import imagen_cambiada_es_aceptable
 
-    vieja = "https://i.pravatar.cc/300?img=5"
-    assert imagen_cambiada_es_aceptable(vieja, vieja) is True
-    assert imagen_cambiada_es_aceptable(None, vieja) is True
-    assert imagen_cambiada_es_aceptable(vieja, None) is False
-    assert imagen_cambiada_es_aceptable(vieja, "https://otro.com/x.jpg") is False
-    assert imagen_cambiada_es_aceptable(IMAGENES_VALIDAS[0], vieja) is True
+    vieja, quien = "https://i.pravatar.cc/300?img=5", uuid4()
+    assert imagen_cambiada_es_aceptable(vieja, vieja, quien) is True
+    assert imagen_cambiada_es_aceptable(None, vieja, quien) is True
+    assert imagen_cambiada_es_aceptable(vieja, None, quien) is False
+    assert imagen_cambiada_es_aceptable(vieja, "https://otro.com/x.jpg", quien) is False
+    # De nuestra nube pero sin la marca de quien guarda: tampoco (la propia,
+    # en `test_imagenes_de_cada_cuenta.py`).
+    assert imagen_cambiada_es_aceptable(IMAGENES_VALIDAS[0], vieja, quien) is False
 
 
 def test_el_schema_valida_solo_https_la_regla_fuerte_va_al_cambiar(nube):

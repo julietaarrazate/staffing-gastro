@@ -10,10 +10,11 @@ absolutas, con host.
 import re
 from typing import Annotated
 from urllib.parse import urlsplit
+from uuid import UUID
 
 from pydantic import AfterValidator, Field
 
-from app.core.cloudinary import FOLDERS
+from app.core.cloudinary import FOLDERS, is_image_upload_of, parse_cloudinary_url
 from app.core.config import settings
 
 
@@ -32,7 +33,7 @@ _EXTENSIONES_DE_IMAGEN = "jpg|jpeg|png|webp|heic|heif"
 _CARPETAS_DE_IMAGEN = "|".join(
     re.escape(FOLDERS[clave]) for clave in ("profile", "cover")
 )
-MENSAJE_IMAGEN_NO_ACEPTADA = "La imagen tiene que estar subida desde la app"
+MENSAJE_IMAGEN_NO_ACEPTADA = "No pudimos guardar esa imagen. Subila de nuevo."
 
 
 def es_imagen_de_nuestra_cuenta(value: str) -> bool:
@@ -67,7 +68,21 @@ def es_imagen_de_nuestra_cuenta(value: str) -> bool:
     return re.fullmatch(patron, limpio, flags=re.ASCII) is not None
 
 
-def imagen_cambiada_es_aceptable(nueva: str | None, actual: str | None) -> bool:
+def es_imagen_subida_por(value: str, user_id: UUID) -> bool:
+    """Una imagen de nuestra cuenta de Cloudinary que subió esta persona o este
+    comercio: el nombre lleva su marca (`is_image_upload_of`). La dirección de
+    una imagen publicada la ve cualquiera, y es de quien la subió: nadie más
+    la puede poner en su perfil. Sin nube configurada (tests, desarrollo) no
+    hay nombres que mirar."""
+    if not es_imagen_de_nuestra_cuenta(value):
+        return False
+    if not settings.cloudinary_cloud_name:
+        return True
+    parsed = parse_cloudinary_url(value)
+    return parsed is not None and is_image_upload_of(parsed.public_id, user_id)
+
+
+def imagen_cambiada_es_aceptable(nueva: str | None, actual: str | None, user_id: UUID) -> bool:
     """`None` (sacar la imagen) y el mismo valor que ya estaba guardado pasan
-    sin mirar; cualquier valor nuevo tiene que ser de nuestra cuenta."""
-    return not nueva or nueva == actual or es_imagen_de_nuestra_cuenta(nueva)
+    sin mirar; cualquier valor nuevo lo tiene que haber subido esta cuenta."""
+    return not nueva or nueva == actual or es_imagen_subida_por(nueva, user_id)

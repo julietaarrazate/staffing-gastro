@@ -95,8 +95,8 @@ def sign_upload(
     el CV, ADR-0021) también viaja firmado el `type`: el cliente no puede
     subir un DNI como público sin invalidar la firma.
 
-    `public_id` lo pasa quien necesita un nombre con marca (el CV,
-    `cv_public_id_for`); si no, es uno al azar."""
+    `public_id` lo pasa quien necesita un nombre con marca (el CV y las
+    imágenes del perfil, `_marked_name`); si no, es uno al azar."""
     if not settings.cloudinary_api_key or not settings.cloudinary_api_secret:
         raise CloudinaryNotConfiguredError()
 
@@ -144,28 +144,53 @@ _CV_PUBLIC_ID = re.compile(
 )
 
 
-def _cv_mark(owner_id: UUID, nonce: str) -> str:
-    message = f"oido-cv:{owner_id}:{nonce}".encode()
+# Lo mismo para la foto, el logo y la portada (2026-12-24): el perfil guarda
+# sólo una imagen que subió esa cuenta, y la baja de una cuenta borra sólo las
+# suyas. La URL que se guarda trae siempre la carpeta. Las de antes no tienen
+# marca: siguen valiendo donde ya estaban (`core/url.py`).
+_IMAGE_PUBLIC_ID = re.compile(
+    rf"^(?:{re.escape(FOLDERS['profile'])}|{re.escape(FOLDERS['cover'])})/"
+    r"(?P<nonce>[0-9a-f]{32})(?P<mark>[0-9a-f]{32})$"
+)
+
+# Qué se está marcando: la marca de un CV no sirve para una imagen.
+_CV = "oido-cv"
+_IMAGE = "oido-imagen"
+
+
+def _owner_mark(kind: str, owner_id: UUID, nonce: str) -> str:
+    message = f"{kind}:{owner_id}:{nonce}".encode()
     key = settings.cloudinary_api_secret.encode()
     return hmac.new(key, message, hashlib.sha256).hexdigest()[:32]
 
 
+def _marked_name(kind: str, owner_id: UUID) -> str:
+    nonce = uuid.uuid4().hex
+    return f"{nonce}{_owner_mark(kind, owner_id, nonce)}"
+
+
+def _has_mark_of(match: re.Match[str] | None, kind: str, owner_id: UUID) -> bool:
+    if match is None or not settings.cloudinary_api_secret:
+        return False
+    return hmac.compare_digest(match["mark"], _owner_mark(kind, owner_id, match["nonce"]))
+
+
 def cv_public_id_for(owner_id: UUID) -> str:
     """Nombre al azar para el CV de `owner_id`, con su marca."""
-    nonce = uuid.uuid4().hex
-    return f"{nonce}{_cv_mark(owner_id, nonce)}"
+    return _marked_name(_CV, owner_id)
 
 
 def is_cv_upload_of(public_id: str, owner_id: UUID) -> bool:
     """¿Este archivo lo subió `owner_id` con una firma de `sign_cv_upload`?
     Acepta el `public_id` con o sin la carpeta (según el modo de carpetas
     de la cuenta) y con la extensión de un `raw`."""
-    if not settings.cloudinary_api_secret:
-        return False
-    match = _CV_PUBLIC_ID.match(public_id)
-    if match is None:
-        return False
-    return hmac.compare_digest(match["mark"], _cv_mark(owner_id, match["nonce"]))
+    return _has_mark_of(_CV_PUBLIC_ID.match(public_id), _CV, owner_id)
+
+
+def is_image_upload_of(public_id: str, owner_id: UUID) -> bool:
+    """¿Esta foto, logo o portada la subió `owner_id` con una firma de
+    `sign_image_upload`? `public_id` con su carpeta, como está en la URL."""
+    return _has_mark_of(_IMAGE_PUBLIC_ID.match(public_id), _IMAGE, owner_id)
 
 
 def sign_business_document_upload() -> dict[str, str]:
@@ -178,13 +203,16 @@ def sign_business_document_upload() -> dict[str, str]:
     )
 
 
-def sign_image_upload(kind: str) -> dict[str, str]:
+def sign_image_upload(kind: str, owner_id: UUID) -> dict[str, str]:
     """Firma para una foto: `profile` (perfil o logo), `cover` (portada del
     comercio) o `identity` (DNI y selfie). Las de identidad suben protegidas
     (`authenticated`, ADR-0021); perfil y portada son públicas a propósito
-    (se muestran a todos)."""
-    delivery_type = PROTECTED_DELIVERY_TYPE if kind == "identity" else None
-    return sign_upload(ALLOWED_IMAGE_FORMATS, FOLDERS[kind], delivery_type)
+    (se muestran a todos) y el nombre lleva la marca de quien las sube."""
+    if kind == "identity":
+        return sign_upload(ALLOWED_IMAGE_FORMATS, FOLDERS[kind], PROTECTED_DELIVERY_TYPE)
+    return sign_upload(
+        ALLOWED_IMAGE_FORMATS, FOLDERS[kind], public_id=_marked_name(_IMAGE, owner_id)
+    )
 
 
 def signed_api_params(params: dict[str, str]) -> dict[str, str]:
