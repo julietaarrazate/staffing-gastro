@@ -25,8 +25,9 @@ descripción, dirección, ciudad, coordenadas, capacidad, horarios, y reputació
 ## Qué puede hacer
 
 1. **Publicar un turno** (se crea en `borrador` y se publica) — ver [SHIFT.md](./SHIFT.md).
-2. **Gestionar sus turnos:** editar (mientras esté en borrador/publicado),
-   cancelar, ver el estado.
+2. **Gestionar sus turnos:** editar mientras nadie esté asignado (horario, pago y
+   vestimenta; una vez publicado, el pago sólo sube y para bajarlo se rehace el turno:
+   [ADR-0056](../adr/ADR-0056-lo-acordado-no-cambia.md)), cancelar, ver el estado.
 3. **Ver postulantes** de cada turno (los que se postularon por swipe) y
    **candidatos recomendados** por el motor de matching — ver [MATCHING.md](./MATCHING.md).
 4. **Asignar** el turno a un trabajador (postulante o recomendado). La app pregunta

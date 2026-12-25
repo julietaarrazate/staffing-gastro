@@ -9,6 +9,7 @@ diferencia: esto lo prueba sobre el servicio.
 """
 
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
@@ -48,6 +49,7 @@ def _shift():
         start_at=start,
         end_at=start + timedelta(hours=6),
         confirm_by=start - timedelta(hours=20),
+        pay_amount=Decimal("70000.00"),
     )
 
 

@@ -486,12 +486,8 @@ async def test_si_quien_esta_cerca_ya_se_postulo_no_dice_que_no_hay_nadie(
     turno = await publicado(client, duenio, en=EN_DOS_DIAS)
     assert (await postular(client, turno, ana)).status_code == 201
 
-    a_7_km = EN_EL_LOCAL["latitude"] - 7 / KM_POR_GRADO
-    mudado = await _editar(client, turno, duenio, latitude=a_7_km)
-    assert mudado.status_code == 200, mudado.text
-    assert mudado.json()["notified_count"] is None
-
-    # Tampoco si la tanda la manda el reloj, y no la repite en cada pasada.
+    # La tanda la manda el reloj, y no la repite en cada pasada. (El comercio ya
+    # no puede mudar un turno con gente postulada: `lo_acordado.py`.)
     async with session_factory() as session:
         await SqlAlchemyShiftRepository(session).forget_notices(UUID(turno), wide_too=True)
     await scheduler.run_escalation_check()

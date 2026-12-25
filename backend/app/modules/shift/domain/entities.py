@@ -20,6 +20,7 @@ from app.modules.shift.domain.exceptions import (
     OverlappingShiftError,
     PaymentReportNotAllowedError,
     ShiftNotEditableError,
+    TurnoCambioError,
     WorkerTooFarFromShiftError,
 )
 from app.modules.shift.domain.cobro import (
@@ -30,6 +31,12 @@ from app.modules.shift.domain.cobro import (
     aun_no_se_puede_avisar,
     puede_avisar_desde,
     ya_paso,
+)
+from app.modules.shift.domain.lo_acordado import (
+    CAMBIO_MIENTRAS_LO_MIRABA,
+    LO_OFRECIDO_SE_CUMPLE,
+    PAGO_SOLO_SUBE,
+    LoQueVio,
 )
 from app.modules.shift.domain.mensajes import (
     CIERRE_ADMIN_CAMBIO,
@@ -371,20 +378,37 @@ class Shift:
             and self.reoffered_at is None
         )
 
-    def cambio_importante(
-        self, *, start_at: datetime, end_at: datetime, pay_amount: Decimal
-    ) -> bool:
-        """¿Cambiar a estos datos le cambia el trato a quien ya se postuló?
-        El horario, o el pago hacia abajo. Subir el pago o tocar la
-        descripción no: nadie se retiraría por eso."""
+    def cambia_el_horario(self, *, start_at: datetime, end_at: datetime) -> bool:
+        """¿Estos datos le cambian el horario a quien ya se postuló o tiene
+        una invitación? Es lo único que puede cambiarle el trato: el pago sólo
+        sube (`ensure_offer_kept`), y nadie se retiraría por eso."""
         # Se comparan instantes, no relojes: la base guarda en UTC y la app
         # manda la hora argentina con su offset. Recortar la zona daba por
         # cambiado un horario igual, y por igual uno corrido justo 3 horas.
-        return (
-            not mismo_instante(self.start_at, start_at)
-            or not mismo_instante(self.end_at, end_at)
-            or Decimal(pay_amount) < Decimal(self.pay_amount)
+        return not mismo_instante(self.start_at, start_at) or not mismo_instante(
+            self.end_at, end_at
         )
+
+    def ensure_offer_kept(self, *, pay_amount: Decimal, tips: bool, meal: bool) -> None:
+        """Lo que ya se publicó sólo puede mejorar (`lo_acordado.py`). Un
+        borrador no lo leyó nadie: se corrige libremente."""
+        if not self.was_published:
+            return
+        if Decimal(pay_amount) < Decimal(self.pay_amount):
+            raise ShiftNotEditableError(PAGO_SOLO_SUBE)
+        if (self.tips and not tips) or (self.meal and not meal):
+            raise ShiftNotEditableError(LO_OFRECIDO_SE_CUMPLE)
+
+    def es_lo_que_vio(self, visto: LoQueVio | None) -> bool:
+        """Un sí vale para lo que la persona tenía en pantalla. `None`: una app
+        anterior al 2026-12-24, que no lo manda; se acepta como hasta entonces."""
+        return visto is None or visto.sigue_en_pie(
+            start_at=self.start_at, end_at=self.end_at, pay_amount=self.pay_amount
+        )
+
+    def ensure_es_lo_que_vio(self, visto: LoQueVio | None) -> None:
+        if not self.es_lo_que_vio(visto):
+            raise TurnoCambioError(CAMBIO_MIENTRAS_LO_MIRABA)
 
     @property
     def is_terminal(self) -> bool:

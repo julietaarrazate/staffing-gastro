@@ -568,6 +568,7 @@ def render_shift_accepted_email_html(
     *,
     confirmado: bool = False,
     hasta: str | None = None,
+    paga: str | None = None,
 ) -> str:
     """"Te aceptaron para un turno": el mail que decide si alguien llega.
 
@@ -583,7 +584,10 @@ def render_shift_accepted_email_html(
 
     `hasta` es la hora límite para confirmar, también formateada
     (`format_hasta_art`, ADR-0053): pasada esa hora el turno vuelve a buscar
-    personal, y el mail lo tiene que decir."""
+    personal, y el mail lo tiene que decir.
+
+    `paga` es el pago ya escrito («$70.000»): lo que la persona acepta al
+    confirmar, y lo que después puede mostrar si le pagan otra cosa."""
     if confirmado:
         intro = f"<strong>{escape(company_name)}</strong> te aceptó. Como ya habías dicho que podías ir, el turno quedó confirmado: no hace falta que hagas nada más."
         cta = "Ver mi turno"
@@ -599,6 +603,11 @@ def render_shift_accepted_email_html(
             nota += " Si no contestás a tiempo, el turno vuelve a buscar personal."
         pre = "Confirmá que vas."
         titulo = "¡Te eligieron!"
+    pago = (
+        f'<p style="margin:2px 0 0;font-family:{_LETRA};font-size:15px;line-height:1.5;color:{_TINTA};">Paga <strong>{escape(paga)}</strong> por la jornada.</p>'
+        if paga
+        else ""
+    )
     body = f"""
     <p style="margin:0 0 4px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">Hola {escape(full_name)},</p>
     <p style="margin:0 0 20px;font-family:{_LETRA};font-size:15px;line-height:1.6;color:{_TINTA};">{intro}</p>
@@ -607,6 +616,7 @@ def render_shift_accepted_email_html(
         <p style="margin:0 0 2px;font-family:{_LETRA};font-size:12px;font-weight:700;letter-spacing:0.04em;color:{_TINTA_SUAVE};text-transform:uppercase;">{escape(position_label)}</p>
         <p style="margin:0 0 2px;font-family:{_LETRA};font-size:19px;font-weight:800;letter-spacing:-0.01em;color:{_TINTA};">{escape(company_name)}</p>
         <p style="margin:0;font-family:{_LETRA};font-size:15px;line-height:1.5;color:{_TINTA};">{escape(when_label)}</p>
+        {pago}
       </td></tr>
     </table>
     {_cta_button(cta, link)}

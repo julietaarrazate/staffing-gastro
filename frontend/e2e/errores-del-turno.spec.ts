@@ -59,6 +59,48 @@ test("Trabajador: Confirmar falla porque el comercio canceló; muestra el motivo
   await expect(page.getByRole("button", { name: "Confirmar" })).toHaveCount(0);
 });
 
+test("Trabajador: el comercio cambió el turno mientras lo miraba; no confirma, lo dice y muestra cómo quedó", async ({ page }) => {
+  await base(page, "worker");
+  const antes = shift("asignado") as Record<string, unknown>;
+  const ahora = { ...antes, pay_amount: "50000.00" };
+  let actual = antes;
+  await page.route("**/api/v1/shifts/mine", (r) => r.fulfill(json([actual])));
+  await page.route("**/api/v1/applications/mine", (r) => r.fulfill(json([])));
+  await page.route("**/api/v1/saved-shifts", (r) => r.fulfill(json([])));
+  await page.route("**/api/v1/workers/me/profile", (r) => r.fulfill({ status: 404, body: "{}" }));
+  const vistos: Record<string, unknown>[] = [];
+  const claves: (string | undefined)[] = [];
+  await page.route("**/api/v1/shifts/shift-1/confirm", (r) => {
+    const visto = r.request().postDataJSON() as Record<string, unknown>;
+    vistos.push(visto);
+    claves.push(r.request().headers()["idempotency-key"]);
+    if (visto.pay_amount !== ahora.pay_amount) {
+      actual = ahora;
+      return fulfillContrato(r, "turno_cambio_confirmar"); // 409, texto real del backend
+    }
+    actual = { ...ahora, status: "confirmado" };
+    return r.fulfill(json(actual));
+  });
+  await page.clock.setFixedTime(new Date("2037-12-16T12:00:00-03:00"));
+  await page.goto("/my-shifts");
+  const confirmar = page.getByRole("button", { name: "Confirmar", exact: true });
+  await confirmar.click();
+  await expect(page.getByText("El local cambió este turno mientras lo mirabas.")).toBeVisible();
+  await expect(page.getByText("$50.000").locator("visible=true").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "¡Turno confirmado!" })).toHaveCount(0);
+
+  await confirmar.click();
+  await expect(page.getByRole("heading", { name: "¡Turno confirmado!" })).toBeVisible();
+  const { start_at, end_at } = antes;
+  expect(vistos).toEqual([
+    { start_at, end_at, pay_amount: antes.pay_amount },
+    { start_at, end_at, pay_amount: "50000.00" },
+  ]);
+  // Otro sí, otro intento: la key no se repite con otros datos.
+  expect(claves[0]).toBeTruthy();
+  expect(claves[1]).not.toBe(claves[0]);
+});
+
 test("Comercio: Cancelar falla porque ya estaba cancelado; muestra el motivo y recarga la lista", async ({ page }) => {
   await base(page, "employer");
   await page.clock.setFixedTime(new Date("2037-12-16T12:00:00-03:00")); // el Panel filtra por semana (la tira de días)

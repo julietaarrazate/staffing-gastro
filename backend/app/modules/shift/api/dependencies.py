@@ -32,6 +32,7 @@ from app.modules.matching.infrastructure.repositories import (
     SqlAlchemyCandidateRepository,
 )
 from app.modules.shift.application.services import ShiftService
+from app.modules.shift.domain.exceptions import TurnoCambioError
 from app.modules.shift.domain.nearby import FeedOrigin
 from app.modules.shift.infrastructure.repositories import (
     SqlAlchemyInvitacionRepository,
@@ -84,6 +85,15 @@ def get_shift_service(
         payment_reports=SupportPaymentReportOpener(session),
         invitaciones=SqlAlchemyInvitacionRepository(session),
         admin_alerts=admin_alerts,
+    )
+
+
+def turno_cambio(exc: TurnoCambioError) -> HTTPException:
+    """El 409 de «Voy», «Confirmar» y «Puedo ir ya» a un turno que cambió. Con
+    código, para que la app lo vuelva a leer y muestre cómo quedó."""
+    return HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail={"code": "turno_cambio", "message": str(exc)},
     )
 
 

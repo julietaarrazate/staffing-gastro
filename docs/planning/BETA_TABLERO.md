@@ -370,7 +370,9 @@ que el backend no manda (un 409 que es 400, `status: "activo"` que es
   reclamo y la acreditación de un pago en transacciones separadas, un pago
   rechazado y otro aprobado del mismo checkout a la vez, y el arrepentimiento
   que no se reanuda si falla a mitad (el #674 ya cubre el caso de la
-  suscripción que pierde la carrera).
+  suscripción que pierde la carrera). Y antes de exigir el tope del plan:
+  «Rehacer» cancela un turno para publicar otro, así que tiene que mirar primero
+  si el plan deja publicarlo ([ADR-0056](../adr/ADR-0056-lo-acordado-no-cambia.md)).
 - Seguimientos que dejaron las revisiones, ninguno bloqueante:
   - un access token sigue valiendo hasta 15 minutos después de una
     revocación (también reconecta el socket); atarlo a la sesión es un ADR;

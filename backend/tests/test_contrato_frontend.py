@@ -384,6 +384,12 @@ async def test_contrato_frontend(client: AsyncClient, session_factory):
     cap.guardar("avisos_leer_todo", await client.post(
         "/api/v1/notifications/read-all", headers=wk, json={"ids": [a["id"] for a in avisos]}))
 
+    # Un sí a un horario que ya no es: no confirma y dice que cambió.
+    visto = (await client.get(f"/api/v1/shifts/{shift_id}", headers=wk)).json()
+    cap.guardar("turno_cambio_confirmar", await client.post(
+        f"/api/v1/shifts/{shift_id}/confirm", headers=wk,
+        json={"start_at": visto["start_at"], "end_at": visto["start_at"],
+              "pay_amount": visto["pay_amount"]}))
     cap.guardar("turno_confirmar", await client.post(f"/api/v1/shifts/{shift_id}/confirm", headers=wk))
     cap.guardar("turno_llegada_antes_de_tiempo", await client.post(
         f"/api/v1/shifts/{shift_id}/check-in", headers=wk,

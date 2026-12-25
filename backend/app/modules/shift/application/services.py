@@ -69,6 +69,7 @@ from app.modules.shift.domain.exceptions import (
     ShiftNotFoundError,
     ShiftNotEditableError,
 )
+from app.modules.shift.domain.lo_acordado import LoQueVio, con_gente_no_se_cambia
 from app.modules.shift.domain.nearby import FeedOrigin, closest_first, is_nearby, urgent_first
 from app.modules.shift.domain.mensajes import no_se_puede
 from app.modules.shift.domain.punctuality import PASO_AVISO_AL_COMERCIO
@@ -390,31 +391,31 @@ class ShiftService(
     async def update_shift(
         self, company_id: UUID, shift_id: UUID, data: ShiftData
     ) -> Shift:
-        """Actualiza un turno editable propiedad del comercio."""
+        """Actualiza un turno editable propiedad del comercio. Lo ya publicado
+        sólo puede mejorar (`domain/lo_acordado.py`)."""
         shift = await self._get_owned(company_id, shift_id)
         shift.ensure_editable()
-        # Con gente postulada, el turno sigue siendo el mismo turno: se puede
-        # corregir el horario o el pago (se les avisa), no el puesto, que es
-        # otro trabajo.
-        postulados = await self._active_applicants(shift)
-        if postulados and data.position != shift.position:
-            raise ShiftNotEditableError(
-                "Ya hay personas postuladas: no se puede cambiar el puesto. "
-                "Cancelá este turno y publicá uno nuevo."
-            )
-        importante = shift.cambio_importante(
-            start_at=data.start_at, end_at=data.end_at, pay_amount=data.pay_amount
-        )
-        avisar = bool(postulados) and importante
-        # Carril urgente (ADR-0034): quien dijo «Puedo ir ya» lo dijo para ESTE
-        # horario, pago y lugar. Si cambia cualquiera de los tres, vuelve a pedirse.
+        shift.ensure_offer_kept(pay_amount=data.pay_amount, tips=data.tips, meal=data.meal)
+        cambia_horario = shift.cambia_el_horario(start_at=data.start_at, end_at=data.end_at)
         cambia_lugar = (shift.address, shift.city, shift.latitude, shift.longitude) != (
             data.address,
             data.city,
             data.latitude,
             data.longitude,
         )
-        borrar_reconocimientos = importante or cambia_lugar
+        # Con gente postulada o invitada, el turno sigue siendo el mismo turno:
+        # se puede corregir el horario (se les avisa), no el puesto ni el lugar,
+        # que son otro trabajo.
+        postulados = await self._active_applicants(shift)
+        cambia_puesto = data.position != shift.position
+        if cambia_puesto or cambia_lugar:
+            if postulados or await self._invitaciones_sin_contestar(shift):
+                raise ShiftNotEditableError(
+                    con_gente_no_se_cambia(
+                        "el puesto" if cambia_puesto else "el lugar",
+                        postulados=bool(postulados),
+                    )
+                )
         # Con otro puesto u otra zona, los avisos que salieron fueron para otra
         # gente (ADR-0054): hay que volver a salir a buscar.
         otro_publico = shift.status in OPEN_STATUSES and (
@@ -448,11 +449,17 @@ class ShiftService(
         shift.description = data.description
 
         updated = await self._shifts.update(shift)
-        if borrar_reconocimientos:
-            # Si el comercio la acepta ahora, vuelve a pedirse que confirme.
+        if cambia_horario:
+            # Quien dijo «Puedo ir ya» (ADR-0034) lo dijo para el horario de
+            # antes: si el comercio la acepta ahora, vuelve a pedirse que confirme.
             await self._borrar_reconocimientos_urgentes(shift.id)
-        if avisar:
-            await self._notify_applicants_of_change(updated, postulados)
+            invitados = await self._avisar_cambio_a_invitados(updated)
+            # Quien se postuló y además tiene una invitación recibe un aviso, no
+            # dos. Se releen: alguien pudo postularse mientras se guardaba.
+            await self._notify_applicants_of_change(
+                updated,
+                [w for w in await self._active_applicants(updated) if w not in invitados],
+            )
         if avisar_ya:
             # La última tanda fue para otra gente: no separa a la que sigue. Si no
             # sale ahora se conserva, para que dos no caigan juntas.
@@ -483,8 +490,8 @@ class ShiftService(
     async def _notify_applicants_of_change(
         self, shift: Shift, worker_profile_ids: list[UUID]
     ) -> None:
-        """El comercio corrigió el horario o bajó el pago: quien se había
-        postulado se entera y decide si sigue (retirarse no cuesta nada)."""
+        """El comercio corrigió el horario: quien se había postulado se entera
+        y decide si sigue (retirarse no cuesta nada)."""
         nombre = await self._shift_name_with_company(shift)
         cuando = format_turno_art(shift.start_at, shift.end_at)
         for worker_profile_id in worker_profile_ids:
@@ -1463,7 +1470,9 @@ class ShiftService(
             worker_profile_id,
             NotificationType.SHIFT_ASSIGNED,
             f"Te eligieron para {updated.title or updated.position.label}",
-            f"{local} te eligió para {format_dia_y_hora_art(updated.start_at)}. "
+            # Con el horario entero y el pago: pudo cambiar desde que se postuló.
+            f"{local} te eligió para el {format_turno_art(updated.start_at, updated.end_at)}. "
+            f"Paga {pesos(updated.pay_amount)}. "
             f"Falta que digas «¡oído!»: confirmá que vas, tenés hasta {hasta}.",
             # Directo a ese turno: uno de la semana que viene no está a la vista
             # al entrar a «Mis turnos», y el plazo corre.
@@ -1719,6 +1728,7 @@ class ShiftService(
                 f"{settings.frontend_url}/my-shifts",
                 confirmado=confirmado,
                 hasta=format_hasta_art(shift.confirm_by) if shift.confirm_by else None,
+                paga=pesos(shift.pay_amount),
             )
         except Exception:
             logger.exception(
@@ -1751,9 +1761,10 @@ class ShiftService(
             )
 
     async def confirm_assignment(
-        self, worker_profile_id: UUID, shift_id: UUID
+        self, worker_profile_id: UUID, shift_id: UUID, visto: LoQueVio | None = None
     ) -> Shift:
-        """El trabajador asignado confirma su asistencia al turno.
+        """El trabajador asignado confirma su asistencia al turno. `visto`: el
+        horario y el pago que tenía en pantalla (`domain/lo_acordado.py`).
 
         Regla de doble turno: antes de confirmar se chequea que no haya otro
         turno propio ya comprometido (`COMMITTED_STATUSES`) que se solape en
@@ -1764,6 +1775,7 @@ class ShiftService(
         confirmado: ya no puede trabajarlas, y libera al comercio de perseguir
         un candidato que en los hechos ya está comprometido en otro lado."""
         shift = await self._get_assigned_to(worker_profile_id, shift_id)
+        shift.ensure_es_lo_que_vio(visto)
         # Dos confirmaciones a la vez de turnos que se superponen (dos
         # dispositivos) leían las dos «ninguno comprometido» y guardaban las
         # dos: la versión del turno no frena nada, son filas distintas (CON-11).

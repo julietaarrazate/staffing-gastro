@@ -136,6 +136,14 @@ campos, estados o transiciones. Se documenta la realidad y se marca cada caso.
     lo cierra y lo paga, y un problema va por soporte
     ([ADR-0007](../adr/ADR-0007-no-show-y-cancelacion-tardia.md), actualización
     2026-11-18, y [ADR-0053](../adr/ADR-0053-ningun-turno-queda-trabado.md)).
+  - **Lo acordado no cambia** ([ADR-0056](../adr/ADR-0056-lo-acordado-no-cambia.md)):
+    se edita mientras nadie esté asignado (`Shift.is_editable`), y una vez publicado
+    sólo puede mejorar: el pago sube, no baja; las propinas y la comida se suman, no se
+    sacan (`Shift.ensure_offer_kept`). Para bajar el pago se cancela y se publica de
+    nuevo. Con alguien postulado o invitado, el puesto y el lugar no cambian; si cambia
+    el horario se les avisa a todos. Y un sí vale para lo que se vio: «Voy», «Confirmar» y
+    «Puedo ir ya» mandan el horario y el pago que la persona tenía en pantalla, y si ya no
+    es eso el servidor no hace nada (409 `turno_cambio`).
   - **Plazo para confirmar** ([ADR-0053](../adr/ADR-0053-ningun-turno-queda-trabado.md)):
     a quien se elige se le fija `confirm_by` (15 min, 1 h o 4 h según cuánto
     falte, el mismo de las invitaciones), con un recordatorio a la mitad. Si se

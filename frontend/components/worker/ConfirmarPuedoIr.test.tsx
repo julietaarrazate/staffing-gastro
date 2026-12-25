@@ -30,9 +30,11 @@ describe("textos del carril urgente", () => {
 
 function Prueba({ onResultado }: { onResultado: (ok: boolean) => void }) {
   const { confirmar, dialogo } = useConfirmarPuedoIr();
-  const turno = { start_at: "2026-11-27T20:00:00-03:00" };
+  const turno = { start_at: "2026-11-27T20:00:00-03:00", end_at: "2026-11-28T02:00:00-03:00", pay_amount: "70000.00" };
   return (
     <>
+      <button onClick={() => confirmar({ ...turno, apply_commits: true, cambio: true }).then(onResultado)}>cambio</button>
+      <button onClick={() => confirmar({ ...turno, apply_commits: false, cambio: true }).then(onResultado)}>corrido</button>
       <button onClick={() => confirmar({ ...turno, apply_commits: true }).then(onResultado)}>urgente</button>
       <button onClick={() => confirmar({ ...turno, apply_commits: false }).then(onResultado)}>comun</button>
       {dialogo}
@@ -62,7 +64,29 @@ describe("useConfirmarPuedoIr", () => {
     expect(onResultado).toHaveBeenLastCalledWith(false);
 
     await userEvent.click(screen.getByRole("button", { name: "urgente" }));
+    expect(screen.queryByTestId("puedo-ir-cambio")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Sí, puedo ir" }));
+    expect(onResultado).toHaveBeenLastCalledWith(true);
+  });
+
+  it("si el local lo cambió en el medio, dice cómo quedó antes de volver a preguntar", async () => {
+    render(<Prueba onResultado={vi.fn()} />);
+    await userEvent.click(screen.getByRole("button", { name: "cambio" }));
+    expect(screen.getByTestId("puedo-ir-cambio")).toHaveTextContent(
+      /^El local lo cambió mientras lo mirabas: ahora es de 20:00 a 02:00 y paga \$\s?70\.000\.$/
+    );
+  });
+
+  it("si al cambiarlo dejó de ser urgente, no promete que queda confirmado", async () => {
+    const onResultado = vi.fn();
+    render(<Prueba onResultado={onResultado} />);
+    await userEvent.click(screen.getByRole("button", { name: "corrido" }));
+    expect(screen.getByTestId("puedo-ir-cambio")).toBeInTheDocument();
+    expect(screen.getByTestId("confirmar-puedo-ir")).toHaveTextContent(
+      /Ahora falta más tiempo: si el comercio te elige, te pedimos que confirmes\.$/
+    );
+    expect(screen.queryByRole("button", { name: "Sí, puedo ir" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Postularme" }));
     expect(onResultado).toHaveBeenLastCalledWith(true);
   });
 });

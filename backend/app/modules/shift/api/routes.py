@@ -37,6 +37,7 @@ from app.modules.shift.api.dependencies import (
     get_my_worker_profile_id,
     get_my_worker_skills,
     get_shift_service,
+    turno_cambio,
 )
 from app.modules.shift.api.schemas import (
     AssignWorkerRequest,
@@ -55,6 +56,7 @@ from app.modules.shift.api.schemas import (
     GeoCheckRequest,
     ParsedShiftDraftResponse,
     ParseShiftTextRequest,
+    SeenTermsRequest,
     ShiftInput,
     ShiftPublicIndexItem,
     ShiftPublicResponse,
@@ -77,6 +79,7 @@ from app.modules.shift.domain.exceptions import (
     ShiftNotAssignedToWorkerError,
     ShiftNotEditableError,
     ShiftNotFoundError,
+    TurnoCambioError,
     WorkerTooFarFromShiftError,
 )
 from app.modules.shift.domain.invitacion import (
@@ -581,9 +584,14 @@ async def accept_invitation(
     worker_profile_id: WorkerProfileIdDep,
     service: ServiceDep,
     recorder: RecorderDep,
+    seen: SeenTermsRequest | None = None,
 ):
     try:
-        shift = await service.aceptar_invitacion(worker_profile_id, invitation_id)
+        shift = await service.aceptar_invitacion(
+            worker_profile_id, invitation_id, seen.to_domain() if seen else None
+        )
+    except TurnoCambioError as exc:
+        raise turno_cambio(exc) from exc
     except (InvitacionNoEncontradaError, ShiftNotFoundError) as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Invitación no encontrada"
@@ -830,11 +838,14 @@ async def get_shift(
                 shift.worker_profile_id,
                 queda_aviso=await service.notice_allowance_left(shift.worker_profile_id),
             )
-        # Al comercio dueño (y a la admin), cuántas personas se postularon:
-        # «Editar turno» lo usa para anticipar que se les avisa del cambio.
-        # El panel ya lo traía en la lista; el detalle, no.
+        # Al comercio dueño (y a la admin), cuántas personas se postularon y
+        # cuántas invitaciones esperan respuesta: «Editar turno» lo usa para
+        # anticipar que se les avisa del cambio. El panel ya lo traía en la
+        # lista; el detalle, no.
         pending = await service.pending_applicant_counts([shift])
         response.pending_applicants_count = pending.get(shift.id, 0)
+        invitaciones = (await service.resumen_de_invitaciones([shift])).get(shift.id)
+        response.invitations_waiting_count = invitaciones.esperando if invitaciones else 0
         return response
     if shift.status not in OPEN_STATUSES:
         # No-disclosure: un turno ajeno que ya no está abierto no existe
@@ -1107,9 +1118,14 @@ async def confirm_assignment(
     worker_profile_id: WorkerProfileIdDep,
     service: ServiceDep,
     recorder: RecorderDep,
+    seen: SeenTermsRequest | None = None,
 ):
     try:
-        shift = await service.confirm_assignment(worker_profile_id, shift_id)
+        shift = await service.confirm_assignment(
+            worker_profile_id, shift_id, seen.to_domain() if seen else None
+        )
+    except TurnoCambioError as exc:
+        raise turno_cambio(exc) from exc
     except (ShiftNotFoundError, ShiftNotAssignedToWorkerError) as exc:
         raise _not_found() from exc
     except (InvalidShiftTransitionError, OverlappingShiftError) as exc:

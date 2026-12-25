@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { respuesta } from "./contrato";
 import { blockExternalHosts, confirmarEleccion, injectSession, isoEnDias, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
 
 /**
@@ -6,8 +7,10 @@ import { blockExternalHosts, confirmarEleccion, injectSession, isoEnDias, mockEm
  * menos de 6 horas, postularse es «Puedo ir ya» y, si el comercio acepta, el
  * turno queda confirmado. La persona lo ve (botón + pregunta antes de
  * postular) y el comercio también («Puede ir ya», «Aceptar», «ya quedó
- * confirmado»). Con `apply_commits: false` todo sigue como antes. API
- * simulada. Con CAPTURAS=<carpeta> también guarda las capturas a 390 px.
+ * confirmado»). Con `apply_commits: false` todo sigue como antes. Con el
+ * «sí» viaja lo que la persona veía: si el comercio cambió el horario en el
+ * medio, se le vuelve a preguntar (2026-12-24). API simulada. Con
+ * CAPTURAS=<carpeta> también guarda las capturas a 390 px.
  */
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 const CAPTURAS = process.env.CAPTURAS;
@@ -19,6 +22,12 @@ const turno = (id: string, company: string, extra: Record<string, unknown> = {})
   tips: true, meal: false, dress_code: null, urgent: true, address: null, city: "Palermo, CABA", latitude: -34.585, longitude: -58.43, title: null, description: null,
   status: "publicado", worker_profile_id: null, created_at: "2026-11-01T12:00:00-03:00", company_name: company, company_logo_url: null, company_verified: false, ...extra,
 });
+
+/** Lo que la tarjeta mostraba, y viaja con «Sí, puedo ir». */
+const visto = () => {
+  const { start_at, end_at, pay_amount } = turno("b1", "Bar Lavalle");
+  return { start_at, end_at, pay_amount };
+};
 
 async function buscar(page: Page, commits: boolean, theme: "light" | "dark" = "light", exigeReconocer = false) {
   const posts: string[] = [];
@@ -84,8 +93,8 @@ for (const theme of ["light", "dark"] as const) {
     await page.getByRole("button", { name: "Sí, puedo ir" }).click();
     await expect.poll(() => posts.length).toBe(1);
     expect(posts[0]).toContain("/applications/shifts/b1");
-    // El reconocimiento viaja en el cuerpo: el servidor lo guarda.
-    expect(posts.cuerpos[0]).toEqual({ puedo_ir_ya: true });
+    // El reconocimiento viaja en el cuerpo, con lo que se veía: el servidor lo guarda.
+    expect(posts.cuerpos[0]).toEqual({ puedo_ir_ya: true, visto: visto() });
     await expect(page.getByTestId("buscar-card")).toHaveCount(1);
   });
 }
@@ -110,9 +119,43 @@ test("pantalla vieja: el servidor contesta 409 con código, se abre la pregunta 
   expect(posts).toHaveLength(0);
   await dialogo.getByRole("button", { name: "Sí, puedo ir" }).click();
   await expect.poll(() => posts.length).toBe(1);
-  expect(posts.cuerpos[0]).toEqual({ puedo_ir_ya: true });
+  expect(posts.cuerpos[0]).toEqual({ puedo_ir_ya: true, visto: visto() });
   await expect(page.getByTestId("buscar-card")).toHaveCount(1);
 });
+
+for (const theme of ["light", "dark"] as const) {
+  test(`${theme}: el comercio lo cambió mientras lo miraba: muestra cómo quedó y vuelve a preguntar`, async ({ page }) => {
+    const posts = await buscar(page, true, theme);
+    const nuevo = { start_at: isoEnDias(0, "22:00"), end_at: isoEnDias(1, "05:00"), pay_amount: "20000" };
+    await page.route("**/api/v1/shifts/b1", (r) => r.fulfill(json(turno("b1", "Bar Lavalle", { apply_commits: true, ...nuevo }))));
+    const rechazados: unknown[] = [];
+    await page.route("**/api/v1/applications/shifts/b1", (r) => {
+      const cuerpo = r.request().postDataJSON() as { visto?: { end_at: string } } | null;
+      if (r.request().method() !== "POST" || cuerpo?.visto?.end_at === nuevo.end_at) return r.fallback();
+      rechazados.push(cuerpo);
+      return r.fulfill(json(respuesta("turno_cambio_confirmar"), 409));
+    });
+    await page.getByTestId("buscar-card").first().getByRole("button", { name: "Puedo ir ya" }).click();
+    await page.getByRole("button", { name: "Sí, puedo ir" }).click();
+
+    const dialogo = page.getByRole("dialog", { name: "¿Podés ir a este turno?" });
+    await expect(dialogo.getByTestId("puedo-ir-cambio")).toHaveText(
+      "El local lo cambió mientras lo mirabas: ahora es de 22:00 a 05:00 y paga $20.000.",
+    );
+    await expect(dialogo).toContainText("Empieza hoy a las 22:00.");
+    // Todavía no se ofreció, y nadie le dijo que ya estaba postulada.
+    expect(posts).toHaveLength(0);
+    expect(rechazados).toEqual([{ puedo_ir_ya: true, visto: visto() }]);
+    await expect(page.getByText("Ya te habías postulado")).toHaveCount(0);
+    await page.waitForTimeout(400);
+    if (CAPTURAS) await page.screenshot({ path: `${CAPTURAS}/urgente-cambio-${theme}.png` });
+
+    await dialogo.getByRole("button", { name: "Sí, puedo ir" }).click();
+    await expect.poll(() => posts.length).toBe(1);
+    expect(posts.cuerpos[0]).toEqual({ puedo_ir_ya: true, visto: nuevo });
+    await expect(page.getByTestId("buscar-card")).toHaveCount(1);
+  });
+}
 
 test("pantalla vieja: «Ahora no» después del 409 no postula y deja el turno", async ({ page }) => {
   const posts = await buscar(page, false, "light", true);

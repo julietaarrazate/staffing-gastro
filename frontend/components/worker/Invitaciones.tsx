@@ -4,9 +4,10 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { medir } from "@/lib/analitica";
 import { getErrorMessage } from "@/lib/errors";
-import { formatShiftStartPhrase, formatShiftTime } from "@/lib/datetime";
+import { formatShiftDate, formatShiftStartPhrase, formatShiftTime } from "@/lib/datetime";
 import { formatPayCompact } from "@/lib/pay";
 import { useIdempotencyKeys } from "@/lib/idempotency";
+import { claveDeLoVisto, esTurnoCambio, loQueVio, type TurnoVisto } from "@/lib/lo-acordado";
 import {
   ESTADO_PARA_QUIEN_TRABAJA,
   NOTA_DEL_VOY,
@@ -39,10 +40,19 @@ export function useMisInvitaciones(token: string | null | undefined) {
   return { invitaciones, error, cargar };
 }
 
+/** «Antes era de 20:00 a 01:00», con el día si cambió. */
+function comoEraAntes(antes: TurnoVisto, ahora: TurnoVisto): string {
+  const horas = `de ${formatShiftTime(antes.start_at)} a ${formatShiftTime(antes.end_at)}`;
+  const dia = formatShiftDate(antes.start_at);
+  return `Antes era ${dia === formatShiftDate(ahora.start_at) ? "" : `el ${dia}, `}${horas}.`;
+}
+
 /**
  * Una invitación: quién invita, el turno y, si sigue en pie, «Voy» y «No
- * puedo». «Voy» la deja confirmada en un paso (ADR-0046). `tomate`: es la
- * acción principal de la pantalla (una sola por pantalla); si no, va en negro.
+ * puedo». «Voy» la deja confirmada en un paso (ADR-0046), con el horario y el
+ * pago que está viendo: si el comercio los cambió en el medio no queda
+ * confirmada, y la tarjeta dice qué decía antes. `tomate`: es la acción
+ * principal de la pantalla (una sola por pantalla); si no, va en negro.
  */
 export function TarjetaInvitacion({
   invitacion,
@@ -57,6 +67,8 @@ export function TarjetaInvitacion({
 }) {
   const toast = useToast();
   const [enviando, setEnviando] = useState<"voy" | "no" | null>(null);
+  // Lo que decía cuando tocó «Voy» y ya no era cierto.
+  const [antes, setAntes] = useState<TurnoVisto | null>(null);
   const { keyFor, clear } = useIdempotencyKeys();
   const s = invitacion.shift;
   const vigente = invitacion.status === "vigente";
@@ -66,8 +78,9 @@ export function TarjetaInvitacion({
     setEnviando(que);
     try {
       if (que === "voy") {
-        const accion = `aceptar-${invitacion.id}`;
-        await api.post(`/shifts/invitations/${invitacion.id}/accept`, undefined, token, undefined, keyFor(accion));
+        const visto = loQueVio(s);
+        const accion = claveDeLoVisto(`aceptar-${invitacion.id}`, visto);
+        await api.post(`/shifts/invitations/${invitacion.id}/accept`, visto, token, undefined, keyFor(accion));
         clear(accion);
         medir("invitacion_aceptada", { minutos: tramoDeMinutos(invitacion.created_at) });
         toast("¡Listo! Quedaste confirmado. Lo ves en Asignados.");
@@ -77,7 +90,9 @@ export function TarjetaInvitacion({
         toast("Le avisamos que no podés.");
       }
     } catch (err) {
-      // 409: ya se cubrió, venció o ya respondió. Se dice y se vuelve a leer.
+      // 409: ya se cubrió, venció, ya respondió o el turno cambió mientras lo
+      // miraba. Se dice y se vuelve a leer.
+      if (esTurnoCambio(err)) setAntes(loQueVio(s));
       toast(getErrorMessage(err, "No se pudo responder la invitación"), "error", 5000);
     } finally {
       setEnviando(null);
@@ -100,6 +115,11 @@ export function TarjetaInvitacion({
         {formatShiftTime(s.start_at)} a {formatShiftTime(s.end_at)} · {formatPayCompact(s)}
         {s.city ? ` · ${s.city}` : ""}
       </p>
+      {vigente && antes && (
+        <p role="status" data-testid="invitacion-cambio" className="mt-2 text-sm font-semibold text-ink">
+          El local lo cambió mientras lo mirabas. {comoEraAntes(antes, s)}
+        </p>
+      )}
       {vigente ? (
         <>
           <p className="mt-2 text-caption font-semibold text-ink-soft">Respondé antes de las {horaLimite(invitacion.expires_at)}.</p>

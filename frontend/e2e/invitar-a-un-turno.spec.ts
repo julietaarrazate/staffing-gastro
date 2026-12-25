@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { blockExternalHosts, injectSession, isoEnDias, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
-import { deContrato } from "./contrato";
+import { deContrato, respuesta } from "./contrato";
 
 /**
  * «Invitar a mi turno» (ADR-0046, pedido de Julieta 2026-12-20): el comercio
@@ -158,9 +158,9 @@ for (const theme of ["light", "dark"] as const) {
   for (const ancho of [390, 1280]) {
     test(`${theme} ${ancho}: el Inicio muestra «Te invitaron» con «Voy» en tomate y la nota; «Voy» confirma`, async ({ page }) => {
       await comoTrabajador(page, theme, ancho, [invitacion("i1", "vigente")]);
-      let aceptada = false;
+      const vistos: unknown[] = [];
       await page.route("**/api/v1/shifts/invitations/i1/accept", (r) => {
-        aceptada = true;
+        vistos.push(r.request().postDataJSON());
         return r.fulfill(json(turno("s-i1", { status: "confirmado" })));
       });
       await page.goto("/feed");
@@ -173,9 +173,42 @@ for (const theme of ["light", "dark"] as const) {
       await page.screenshot({ path: test.info().outputPath(`inicio-te-invitaron-${theme}-${ancho}.png`) });
       await seccion.getByTestId("invitacion-voy").click();
       await expect(page.getByText("¡Listo! Quedaste confirmado")).toBeVisible();
-      expect(aceptada).toBe(true);
+      // Con «Voy» viaja el horario y el pago que decía la tarjeta.
+      expect(vistos).toEqual([{ start_at: isoEnDias(1, "21:00"), end_at: isoEnDias(2, "02:00"), pay_amount: "45000" }]);
     });
   }
+
+  test(`${theme}: el comercio cambió el horario mientras lo miraba: «Voy» no confirma y la tarjeta dice cómo era`, async ({ page }) => {
+    const vieja = invitacion("i1", "vigente");
+    const nueva = { ...vieja, shift: { ...vieja.shift, end_at: isoEnDias(2, "06:00") } };
+    const lista = [vieja];
+    await comoTrabajador(page, theme, 390, lista);
+    const vistos: { end_at: string }[] = [];
+    await page.route("**/api/v1/shifts/invitations/i1/accept", (r) => {
+      const visto = r.request().postDataJSON() as { end_at: string };
+      vistos.push(visto);
+      lista[0] = nueva;
+      return visto.end_at === nueva.shift.end_at
+        ? r.fulfill(json({ ...nueva.shift, status: "confirmado" }))
+        : r.fulfill(json(respuesta("turno_cambio_confirmar"), 409));
+    });
+    await page.goto("/my-shifts?tab=invitaciones");
+    const tarjeta = page.getByTestId("tarjeta-invitacion");
+    await expect(tarjeta).toContainText("21:00 a 02:00");
+    await expect(tarjeta.getByTestId("invitacion-cambio")).toHaveCount(0);
+    await tarjeta.getByTestId("invitacion-voy").click();
+
+    await expect(page.getByText("El local cambió este turno mientras lo mirabas.")).toBeVisible();
+    await expect(tarjeta).toContainText("21:00 a 06:00");
+    await expect(tarjeta.getByTestId("invitacion-cambio")).toHaveText("El local lo cambió mientras lo mirabas. Antes era de 21:00 a 02:00.");
+    await page.screenshot({ path: test.info().outputPath(`invitacion-cambio-${theme}.png`) });
+    if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/voy-cambio-${theme}.png` });
+
+    // El segundo «Voy» ya es para lo nuevo.
+    await tarjeta.getByTestId("invitacion-voy").click();
+    await expect(page.getByText("¡Listo! Quedaste confirmado")).toBeVisible();
+    expect(vistos.map((v) => v.end_at)).toEqual([vieja.shift.end_at, nueva.shift.end_at]);
+  });
 
   test(`${theme}: «Mis turnos» → Invitaciones: el 409 dice «Este turno ya se cubrió»`, async ({ page }) => {
     await comoTrabajador(page, theme, 390, [

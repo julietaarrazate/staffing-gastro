@@ -37,6 +37,11 @@ class ShiftNotEditableError(ShiftError):
     """El turno no puede editarse en su estado actual."""
 
 
+class TurnoCambioError(ShiftError):
+    """La persona dijo que sí a un horario o a un pago que ya no son los del
+    turno: el comercio lo editó mientras ella lo miraba (`lo_acordado.py`)."""
+
+
 class InvalidShiftScheduleError(ShiftError):
     """El horario del turno es inválido (p. ej. fin anterior al inicio)."""
 

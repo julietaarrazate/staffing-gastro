@@ -5,7 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
-from app.modules.shift.api.schemas import ShiftResponse
+from app.modules.shift.api.schemas import SeenTermsRequest, ShiftResponse
 from app.modules.worker.domain.value_objects import GamificationLevel, WorkerBadge
 
 
@@ -14,6 +14,8 @@ class ApplyRequest(BaseModel):
 
     # Carril urgente: la persona tocó «Sí, puedo ir» en la confirmación.
     puedo_ir_ya: bool = False
+    # El horario y el pago que tenía en pantalla al tocarlo.
+    visto: SeenTermsRequest | None = None
 
 
 class ApplicationResponse(BaseModel):
