@@ -38,4 +38,5 @@ color. Sin migración.
   malo, lo deja «incompleto». Ahora mide también el último paso y cuenta esos textos como falla
   (lo encontró la revisión de otro agente). En el resto de las pantallas no apareció ninguno.
 
-**Queda abierto:** nada nuevo.
+**Queda abierto:** de estos tres, nada. Lo que sigue de la auditoría quedó en orden en
+[`docs/STATUS.md`](../STATUS.md), «Auditoría antes de la beta», para retomarla en otra sesión.
