@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { api, ApiError } from "@/lib/api";
@@ -9,6 +9,9 @@ import { reportShiftHref } from "@/lib/support-reference";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import { CHAT_ROLES } from "@/lib/chat-roles";
 import { useWebSocket } from "@/lib/useWebSocket";
+import { conLoQueLlego, llegadosDesde, MARGEN_EN_VIVO_MS } from "@/lib/chat-al-dia";
+import { sinLoEnviado, useLoEnviado } from "@/lib/lo-enviado";
+import { useAlgoSinEnviar } from "@/lib/sin-enviar";
 import { ChatMessage, SKILL_LABELS, Shift } from "@/lib/types";
 import { CheckCheckIcon, CheckIcon, ChevronLeftIcon } from "@/components/icons";
 import { formatShiftTime } from "@/lib/datetime";
@@ -69,6 +72,8 @@ export default function ConversationPage() {
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
+  useAlgoSinEnviar(draft.trim() !== "");
+  const loEnviado = useLoEnviado();
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
@@ -82,19 +87,20 @@ export default function ConversationPage() {
   const [sending, setSending] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const { keyFor, clear } = useIdempotencyKeys();
-  // La primera apertura del socket coincide con la carga inicial (load() ya
-  // trajo todo); a partir de la segunda, cada apertura es una reconexión y
-  // puede haber un gap de mensajes perdidos mientras estuvo caído.
-  const hasOpenedOnce = useRef(false);
-
+  // Cuándo llegó cada mensaje por el canal en vivo (id → reloj de la página).
+  const llegadas = useRef(new Map<string, number>());
   const load = useCallback(async () => {
     if (!token) return;
     try {
+      const desde = performance.now() - MARGEN_EN_VIVO_MS;
       const data = await api.get<ChatMessage[]>(
         `/chats/${shiftId}/messages`,
         token,
       );
-      setMessages(data);
+      // Sin pisar lo que llegó en vivo mientras esta respuesta viajaba. Sólo
+      // eso: el resto de lo que hay en pantalla lo reemplaza la lista.
+      const recien = llegadosDesde(llegadas.current, desde);
+      setMessages((enPantalla) => conLoQueLlego(data, enPantalla, recien));
       setError(null);
       setNotFound(false);
     } catch (err) {
@@ -105,11 +111,63 @@ export default function ConversationPage() {
     }
   }, [token, shiftId]);
 
-  useEffect(() => {
-    load();
+  // El GET es el que marca leído (`ChatService.list_messages`) y el que le
+  // avisa a la otra parte. Sólo se pide con la pestaña a la vista: un chat
+  // abierto en segundo plano no leyó nada (la misma regla que `lib/avisos.tsx`).
+  // Lo que quedó sin pedir se pide al volver a verla.
+  const pendienteDeVer = useRef(false);
+  // De a un pedido por vez: lo que se pide mientras hay uno viajando espera
+  // a que termine y sale después. Así un pedido nunca se suma a otro que
+  // salió antes de que existiera el mensaje que lo motivó (dos mensajes
+  // seguidos), y el último en llegar es siempre el más nuevo.
+  const enCurso = useRef<Promise<void> | null>(null);
+  const hayOtroPedido = useRef(false);
+  // El pedido que espera sale con la carga de AHORA (la sesión puede haber
+  // llegado mientras tanto), no con la de cuando arrancó la tanda.
+  const cargar = useRef(load);
+  useLayoutEffect(() => {
+    cargar.current = load;
   }, [load]);
+  const ponerAlDia = useCallback((): Promise<void> => {
+    if (enCurso.current) {
+      hayOtroPedido.current = true;
+      return enCurso.current;
+    }
+    const tanda = (async () => {
+      do {
+        hayOtroPedido.current = false;
+        await cargar.current();
+      } while (hayOtroPedido.current);
+    })().finally(() => {
+      enCurso.current = null;
+    });
+    enCurso.current = tanda;
+    return tanda;
+  }, []);
+  const cargarSiSeVe = useCallback(() => {
+    if (document.visibilityState === "hidden") {
+      pendienteDeVer.current = true;
+      return;
+    }
+    pendienteDeVer.current = false;
+    void ponerAlDia();
+  }, [ponerAlDia]);
+
+  // Al entrar, y de nuevo cuando llega la sesión o cambia la conversación.
+  useEffect(() => {
+    cargarSiSeVe();
+  }, [cargarSiSeVe, load]);
+
+  useEffect(() => {
+    function alVolver() {
+      if (document.visibilityState === "visible" && pendienteDeVer.current) cargarSiSeVe();
+    }
+    document.addEventListener("visibilitychange", alVolver);
+    return () => document.removeEventListener("visibilitychange", alVolver);
+  }, [cargarSiSeVe]);
 
   const role = user?.role;
+  const miId = user?.id;
   useEffect(() => {
     if (!token || !conversationsReady || listed) return;
     let cancelled = false;
@@ -156,18 +214,21 @@ export default function ConversationPage() {
         return;
       }
       const message: ChatMessage = event;
+      llegadas.current.set(message.id, performance.now());
       setMessages((prev) =>
         prev.some((m) => m.id === message.id) ? prev : [...prev, message],
       );
+      // Llegó con el chat abierto: se marca leído igual que al entrar. Sin
+      // esto quedaba «sin leer» para quien lo mandó y en la lista de chats.
+      if (message.sender_user_id !== miId) cargarSiSeVe();
     },
     useCallback(() => {
-      if (!hasOpenedOnce.current) {
-        hasOpenedOnce.current = true;
-        return;
-      }
-      // Reconexión: volvemos a cargar por HTTP para no perder mensajes del gap.
-      load();
-    }, [load]),
+      // Cada vez que el canal queda abierto se vuelve a pedir la conversación:
+      // lo que la otra parte mandó mientras no había canal no llega por él.
+      // También la primera vez: entre la carga inicial y la apertura pasa un
+      // rato (hay que pedir el pase), y un mensaje de ese rato no se veía.
+      cargarSiSeVe();
+    }, [cargarSiSeVe]),
   );
 
   useEffect(() => {
@@ -175,9 +236,12 @@ export default function ConversationPage() {
   }, [messages]);
 
   async function sendMessage() {
-    const body = draft.trim();
+    // El campo sigue habilitado mientras el mensaje viaja.
+    const enviado = draft;
+    const body = enviado.trim();
     if (!body || !token || sending) return;
     setSending(true);
+    loEnviado.sale(enviado);
     setSendError(null);
     setBlocked(false);
     // Sin mensajes todavía, el hilo no figura en la lista del layout: con el
@@ -195,9 +259,11 @@ export default function ConversationPage() {
         keyFor(attempt),
       );
       clear(attempt);
-      setDraft("");
+      // Se va sólo lo que salió: lo escrito mientras tanto queda en el campo.
+      const quitar = loEnviado.sigueAlPrincipio();
+      setDraft((actual) => (quitar ? sinLoEnviado(actual, enviado) : actual));
       if (firstMessage) reloadConversations();
-      await load();
+      await ponerAlDia();
     } catch (err) {
       // No borramos el draft: el usuario no debería tener que reescribir el
       // mensaje si el envío falló.
@@ -378,7 +444,10 @@ export default function ConversationPage() {
           >
             <input
               value={draft}
-              onChange={(e) => setDraft(e.target.value)}
+              onChange={(e) => {
+                loEnviado.cambia(e.target.value);
+                setDraft(e.target.value);
+              }}
               placeholder="Escribí un mensaje..."
               aria-label="Mensaje"
               maxLength={LIMITES.mensajeChat}

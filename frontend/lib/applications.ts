@@ -1,4 +1,5 @@
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, isEmailNotConfirmed } from "@/lib/api";
+import { getErrorMessage } from "@/lib/errors";
 import type { ApplicationStatus, Shift, ShiftApplication } from "@/lib/types";
 import { medir } from "@/lib/analitica";
 import { esTurnoCambio, loQueVio, type TurnoVisto } from "@/lib/lo-acordado";
@@ -136,4 +137,44 @@ export function postulacionEnviada(comercio: string | null | undefined): string 
   return comercio
     ? `Postulación enviada a ${comercio}. Te avisamos apenas responda.`
     : "Postulación enviada. Te avisamos apenas el local responda.";
+}
+
+/** Los dos 409 de postularse que quieren decir «ya estás en la lista del
+ *  comercio» (`application/api/routes.py`). */
+const YA_POSTULADO = "ya_postulado";
+const YA_TUVO_EL_TURNO = "ya_tuvo_el_turno";
+/** Un servidor anterior a esos códigos (unos minutos durante un despliegue, o
+ *  si hubo que volver a una versión anterior) sólo manda el texto. */
+const TEXTO_YA_POSTULADO = "Ya te postulaste";
+const TEXTO_YA_TUVO_EL_TURNO = "Ya tuviste este turno asignado";
+
+/**
+ * Por qué no salió una postulación, igual en las cinco pantallas donde se
+ * puede postular. Antes cada una leía cualquier 409 como «ya te habías
+ * postulado», y el mapa no decía el motivo de ningún otro error.
+ *
+ * - `ya_estaba`: ya se había postulado, o ya tuvo el turno y lo dejó
+ *   (`tuvoElTurno`). El turno deja de ofrecerse y se dice lo que dijo el
+ *   servidor.
+ * - `avisado`: falta confirmar el mail; el aviso con «Reenviar mail» ya se
+ *   abrió y no hay nada más que decir.
+ * - `error`: todo lo demás, con el motivo del servidor. Entra acá el 409 «Esta
+ *   operación ya está en curso»: el primer pedido sigue viajando y todavía no
+ *   es una postulación hecha, así que el turno queda donde está y la key del
+ *   intento se conserva para el reintento.
+ */
+export type FalloDePostulacion =
+  | { tipo: "ya_estaba"; tuvoElTurno: boolean; mensaje: string }
+  | { tipo: "avisado" }
+  | { tipo: "error"; mensaje: string };
+
+export function falloDePostulacion(err: unknown): FalloDePostulacion {
+  if (err instanceof ApiError && err.status === 409) {
+    const tuvoElTurno =
+      err.code === YA_TUVO_EL_TURNO || (!err.code && err.message.startsWith(TEXTO_YA_TUVO_EL_TURNO));
+    const yaPostulado = err.code === YA_POSTULADO || (!err.code && err.message.startsWith(TEXTO_YA_POSTULADO));
+    if (tuvoElTurno || yaPostulado) return { tipo: "ya_estaba", tuvoElTurno, mensaje: err.message };
+  }
+  if (isEmailNotConfirmed(err)) return { tipo: "avisado" };
+  return { tipo: "error", mensaje: getErrorMessage(err, "No se pudo enviar tu postulación") };
 }

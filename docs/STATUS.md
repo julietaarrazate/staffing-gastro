@@ -28,7 +28,7 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- Nadie por ahora.
+- Julieta · auditoría antes de la beta, fase 1 (no perder lo que uno escribe: editar turno, chats, Soporte, postulación que falla, aviso del teléfono) · PR en borrador, rama `claude/magical-gauss-84ln5t`.
 
 ---
 
@@ -49,6 +49,7 @@ todas (2026-12-24); **cada paso a producción lleva su «sí»**. Cuando no qued
 | 5 | Lo acordado no cambia: el pago de un turno publicado sólo sube, y «Voy», «Confirmar» y «Puedo ir ya» valen para lo que la persona vio ([historial](./historial/2026-12-24-lo-acordado-no-cambia.md), [ADR-0056](./adr/ADR-0056-lo-acordado-no-cambia.md)) | ✅ En producción (#960) |
 | 6 | Un chat abierto no ocupa la base, cada imagen es de la cuenta que la subió, y el título «Así lo van a ver» se lee en claro ([historial](./historial/2026-12-24-chats-imagenes-y-un-titulo.md)) | ✅ En producción (#963) |
 | 7 | «Hubo un problema»: cualquiera de las dos partes avisa que un turno salió mal antes de que se cierre solo; el turno queda en pausa y lo resuelve la administración ([historial](./historial/2026-12-26-hubo-un-problema.md), [ADR-0057](./adr/ADR-0057-hubo-un-problema.md)) | ✅ En producción (#964) |
+| Fase 1 | No perder lo que uno escribe: editar un turno, los chats y Soporte, el motivo cuando falla una postulación y el aviso del teléfono ([historial](./historial/2026-12-26-no-perder-lo-escrito.md)) | 🟡 PR en borrador, espera el «sí» de Julieta |
 
 El 2026-12-24 se repasó lo que ya estaba en producción (nada para volver atrás) y se evaluaron
 los 39 puntos más chicos que quedaban: por qué cada cosa está así, quién lo decidió y si el
@@ -58,7 +59,10 @@ página privada; cada tanda espera el ok de Julieta antes de programarse.
 **Para retomarla se empieza por acá**, una tanda por sesión y un PR por tanda, en este orden:
 
 1. **Fase 1, no perder lo que uno escribe:** editar un turno, los chats, el motivo cuando falla
-   una postulación y el aviso del teléfono.
+   una postulación y el aviso del teléfono. Hecha, en un PR en borrador (fila «Fase 1» de la
+   tabla). Su segundo repaso dejó un hallazgo **para antes de abrir**, que va en un PR propio:
+   «Publicar turno» puede retomar un borrador que ya se publicó desde el Panel y pisarlo
+   (sección 11 de las notas).
 2. **Fase 2, servidor y datos.** Suma tres hallazgos del 2026-12-26 (sección 11 de las notas).
 3. **Fase 3, publicar más rápido**, y el ensayo general (`tools/e2e-local/`) al día. Suma dos
    hallazgos del 2026-12-26 que llevan decisión de Julieta (misma sección).

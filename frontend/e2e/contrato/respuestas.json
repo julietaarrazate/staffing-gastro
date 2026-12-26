@@ -809,7 +809,10 @@
   },
   "postular_repetida": {
     "body": {
-      "detail": "Ya te postulaste a este turno"
+      "detail": {
+        "code": "ya_postulado",
+        "message": "Ya te postulaste a este turno"
+      }
     },
     "status": 409
   },

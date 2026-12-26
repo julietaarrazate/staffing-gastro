@@ -531,6 +531,8 @@ tiene un CACHE_NAME versionado + purga de caches viejos en `activate`). Acá
 se evitó el problema entero: `public/sw.js` sólo escucha `push` y
 `notificationclick`, no intercepta `fetch`, no cachea nada. Si más adelante
 se quiere PWA instalable con offline real, es un cambio aparte y explícito.
+(Desde el 2026-12-26, al tocar un aviso con la app abierta el service worker
+no recarga la página: le pide que vaya sola, ver `components/AvisoDelTelefono.tsx`.)
 
 **Prompt de opt-in disparado por código de negocio, no por un timer o al
 aterrizar.** `usePushPrompt().requestOptIn()` se llama explícitamente después
