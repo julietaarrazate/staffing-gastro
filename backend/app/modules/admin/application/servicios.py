@@ -3,20 +3,39 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, replace
 from datetime import date
+from decimal import Decimal
 from uuid import UUID, uuid4
 
 from app.modules.admin.domain.servicios import (
     CATALOGO,
     MAX_VENCIMIENTOS,
     Medicion,
+    Moneda,
+    Repeticion,
     Semaforo,
     Servicio,
     Vencimiento,
     dias_que_faltan,
+    fechas_de,
     peor,
+    proximo,
     semaforo_de_uso,
     semaforo_de_vencimiento,
+    ventana_del_almanaque,
 )
+
+
+def _con_centavos(importe: Decimal | None) -> Decimal | None:
+    """Con dos decimales, como lo guarda la base: lo que devuelve cargar o
+    corregir es igual a lo que después se lee."""
+    return None if importe is None else importe.quantize(Decimal("0.01"))
+
+
+class _SinTocar:
+    """Marca de «este dato no vino»: al corregir, se deja el guardado."""
+
+
+SIN_TOCAR = _SinTocar()
 
 
 class VencimientoNoEncontradoError(Exception):
@@ -38,7 +57,7 @@ class ServiceUsageReader(ABC):
 class ExpirationRepository(ABC):
     @abstractmethod
     async def list(self) -> list[Vencimiento]:
-        """Todos, el que vence antes primero."""
+        """Todos, por su primera fecha."""
 
     @abstractmethod
     async def get(self, vencimiento_id: UUID) -> Vencimiento | None: ...
@@ -75,14 +94,22 @@ class ServicioVista:
 @dataclass(frozen=True)
 class VencimientoVista:
     vencimiento: Vencimiento
+    # La próxima vez que vence (ver `proximo`); `dias` y `semaforo` van contra
+    # esta fecha, no contra la primera.
+    proximo: date
     dias: int
     semaforo: Semaforo
+    # Cada día en que cae dentro del almanaque: la pantalla no calcula fechas.
+    fechas: list[date]
 
 
 @dataclass(frozen=True)
 class ResumenServicios:
     servicios: list[ServicioVista]
+    # El que vence antes, primero.
     vencimientos: list[VencimientoVista]
+    almanaque_desde: date
+    almanaque_hasta: date
 
 
 class ServiciosService:
@@ -118,18 +145,39 @@ class ServiciosService:
                 if m.servicio == servicio.clave
             ]
             servicios.append(ServicioVista(servicio, peor([v.semaforo for v in vistas]), vistas))
+        desde, hasta = ventana_del_almanaque(hoy)
+        vistas = [self._vista(v, hoy) for v in await self._expirations.list()]
         return ResumenServicios(
             servicios=servicios,
-            vencimientos=[self._vista(v, hoy) for v in await self._expirations.list()],
+            # `sorted` es estable: a igual fecha queda el orden del repositorio.
+            vencimientos=sorted(vistas, key=lambda v: v.proximo),
+            almanaque_desde=desde,
+            almanaque_hasta=hasta,
         )
 
     async def cargar(
-        self, *, servicio: str, concepto: str, vence: date, nota: str | None, hoy: date
+        self,
+        *,
+        servicio: str,
+        concepto: str,
+        vence: date,
+        nota: str | None,
+        importe: Decimal | None = None,
+        moneda: Moneda = "USD",
+        repite: Repeticion = "no",
+        hoy: date,
     ) -> VencimientoVista:
         if await self._expirations.count() >= MAX_VENCIMIENTOS:
             raise DemasiadosVencimientosError
         vencimiento = Vencimiento(
-            id=uuid4(), servicio=servicio, concepto=concepto, vence=vence, nota=nota or None
+            id=uuid4(),
+            servicio=servicio,
+            concepto=concepto,
+            vence=vence,
+            nota=nota or None,
+            importe=_con_centavos(importe),
+            moneda=moneda,
+            repite=repite,
         )
         await self._expirations.add(vencimiento)
         return self._vista(vencimiento, hoy)
@@ -142,14 +190,27 @@ class ServiciosService:
         concepto: str,
         vence: date,
         nota: str | None,
+        importe: Decimal | None | _SinTocar = SIN_TOCAR,
+        moneda: Moneda | _SinTocar = SIN_TOCAR,
+        repite: Repeticion | _SinTocar = SIN_TOCAR,
         hoy: date,
     ) -> VencimientoVista:
+        """El importe, la moneda y la repetición que no vienen quedan como
+        estaban: una pantalla abierta desde antes de que existieran (una
+        pestaña sin actualizar) no los manda, y corregir una nota no puede
+        borrar el importe ni hacer que algo mensual deje de avisar."""
         actual = await self._expirations.get(vencimiento_id)
         if actual is None:
             raise VencimientoNoEncontradoError
         nuevo = replace(
             actual, servicio=servicio, concepto=concepto, vence=vence, nota=nota or None
         )
+        if not isinstance(importe, _SinTocar):
+            nuevo = replace(nuevo, importe=_con_centavos(importe))
+        if not isinstance(moneda, _SinTocar):
+            nuevo = replace(nuevo, moneda=moneda)
+        if not isinstance(repite, _SinTocar):
+            nuevo = replace(nuevo, repite=repite)
         await self._expirations.update(nuevo)
         return self._vista(nuevo, hoy)
 
@@ -160,8 +221,11 @@ class ServiciosService:
 
     @staticmethod
     def _vista(vencimiento: Vencimiento, hoy: date) -> VencimientoVista:
+        cuando = proximo(vencimiento, hoy)
         return VencimientoVista(
             vencimiento,
-            dias_que_faltan(vencimiento.vence, hoy),
-            semaforo_de_vencimiento(vencimiento.vence, hoy),
+            cuando,
+            dias_que_faltan(cuando, hoy),
+            semaforo_de_vencimiento(cuando, hoy, vencimiento.repite),
+            fechas_de(vencimiento, *ventana_del_almanaque(hoy)),
         )

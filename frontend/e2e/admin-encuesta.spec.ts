@@ -5,7 +5,7 @@ import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash }
 
 const ADMIN = {
   id: "admin-1",
-  email: "julietaarrazate@gmail.com",
+  email: "admin@oido.test",
   full_name: "Julieta Admin",
   role: "admin",
   status: "active",

@@ -172,6 +172,7 @@ export const PANTALLAS: Pantalla[] = [
   { ruta: "/admin/support", rol: "admin", vacio: true, espera: "No hay consultas acá" },
   { ruta: "/admin/leads", rol: "admin", vacio: true, espera: "Todavía no cargaste comercios" },
   { ruta: "/admin/problemas", rol: "admin", vacio: true, tomates: 0, espera: "No hay turnos en pausa" },
+  { ruta: "/admin/servicios", rol: "admin", vacio: true, tomates: 1, espera: "Todavía no hay vencimientos" },
 ];
 
 const VIEWPORTS = [

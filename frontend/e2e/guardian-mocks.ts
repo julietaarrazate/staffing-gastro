@@ -168,7 +168,22 @@ const SERVICIOS = {
     servicio("resend", "Resend", "amarillo", [medicion("Mails de hoy", 82, "amarillo", "78 de 95 mails de hoy")]),
     servicio("cloudflare", "Cloudflare", "a_mano", [], { medido: false, que_mirar: "Los pedidos del mes del Worker." }),
   ],
-  vencimientos: [{ id: "v1", servicio: "NIC Argentina", concepto: "Dominio oido.com.ar", vence: "2027-01-18", nota: null, dias: 5, semaforo: "rojo" }],
+  // El almanaque de vencimientos (2026-12-26): hoy es el 13 de enero de 2027. Hay un día
+  // con dos fichas (una de marca y una con la inicial, en dólares y en pesos), uno que
+  // cae hoy, uno que ya pasó (apagado y con tilde) y un recordatorio sin importe.
+  hoy: "2027-01-13", almanaque_desde: "2026-01-01", almanaque_hasta: "2029-01-31",
+  vencimientos: [
+    { id: "v2", servicio: "Neon", concepto: "Base de datos", vence: "2026-11-13", nota: null, importe: "5.00", moneda: "USD", repite: "mensual", proximo: "2027-01-13", dias: 0, semaforo: "rojo",
+      fechas: ["2026-11-13", "2026-12-13", "2027-01-13", "2027-02-13", "2027-03-13"] },
+    { id: "v1", servicio: "NIC Argentina", concepto: "Dominio oido.com.ar", vence: "2027-01-18", nota: "Se renueva con la clave fiscal", importe: "9800.00", moneda: "ARS", repite: "anual", proximo: "2027-01-18", dias: 5, semaforo: "rojo",
+      fechas: ["2027-01-18", "2028-01-18", "2029-01-18"] },
+    { id: "v3", servicio: "Cloudflare", concepto: "La web", vence: "2026-12-18", nota: null, importe: "6.20", moneda: "USD", repite: "mensual", proximo: "2027-01-18", dias: 5, semaforo: "rojo",
+      fechas: ["2026-12-18", "2027-01-18", "2027-02-18", "2027-03-18"] },
+    { id: "v4", servicio: "Resend", concepto: "Revisar el plan", vence: "2027-02-04", nota: null, importe: null, moneda: "USD", repite: "no", proximo: "2027-02-04", dias: 22, semaforo: "amarillo",
+      fechas: ["2027-02-04"] },
+    { id: "v5", servicio: "Render", concepto: "Servidor", vence: "2026-10-05", nota: null, importe: "7.00", moneda: "USD", repite: "mensual", proximo: "2027-02-05", dias: 23, semaforo: "amarillo",
+      fechas: ["2026-10-05", "2026-11-05", "2026-12-05", "2027-01-05", "2027-02-05", "2027-03-05"] },
+  ],
 };
 
 const ME: Record<Exclude<Rol, "publico">, () => unknown> = {
@@ -234,6 +249,7 @@ function contestar(rol: Rol, route: Route, vacio = false) {
   const ok = (b: unknown) => route.fulfill(json(b));
   if (vacio && VACIABLES.some((r) => r.test(ruta))) return ok([]);
   if (vacio && ruta === "/admin/live-shifts") return ok({ ...VIVO, total: 0, urgent: 0, nobody_near: 0, shifts: [] });
+  if (vacio && ruta === "/admin/servicios") return ok({ ...SERVICIOS, vencimientos: [] });
   if (vacio && ruta === "/admin/leads/summary") return ok({ counts: { nuevo: 0, contactado: 0, visitado: 0, interesado: 0, alta: 0, descartado: 0 }, total: 0 });
 
   if (ruta === "/auth/me") return rol === "publico" ? route.fulfill(json(deContrato("error_401_sin_sesion"), 401)) : ok(ME[rol]());

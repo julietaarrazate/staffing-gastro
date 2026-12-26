@@ -114,7 +114,7 @@ function HoyCelular({ pendientes, loaded }: { pendientes: Pendiente[]; loaded: b
               <ul className="grid gap-1.5">
                 {filas.map((p) => (
                   <li key={p.href}>
-                    <Link href={p.href} className="tarjeta-suave admin-tarjeta-link flex min-h-12 items-center gap-3 px-4 py-1.5">
+                    <Link href={p.href} className="tarjeta-suave admin-tarjeta-link admin-boton-fila flex min-h-12 items-center gap-3 px-4 py-1.5">
                       <span className={`w-9 shrink-0 text-xl font-extrabold ${p.n === null ? "text-ink-mute" : "text-ink"}`}>
                         {p.count ?? "—"}
                       </span>
@@ -153,7 +153,7 @@ function HoyCelular({ pendientes, loaded }: { pendientes: Pendiente[]; loaded: b
               <li key={item.href}>
                 <Link
                   href={item.href}
-                  className="tarjeta-suave admin-tarjeta-link flex min-h-11 items-center justify-between gap-2 px-3.5 py-1.5 text-sm font-semibold text-ink"
+                  className="tarjeta-suave admin-tarjeta-link admin-boton-fila flex min-h-11 items-center justify-between gap-2 px-3.5 py-1.5 text-sm font-semibold text-ink"
                 >
                   <span className="min-w-0 break-words">{item.label}</span>
                   {badge && (

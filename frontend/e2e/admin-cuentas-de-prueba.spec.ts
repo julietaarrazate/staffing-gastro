@@ -16,7 +16,7 @@ import {
 
 const ADMIN_SESSION = {
   id: "admin-1",
-  email: "julietaarrazate@gmail.com",
+  email: "admin@oido.test",
   full_name: "Julieta Arrazate",
   role: "admin",
   status: "active",

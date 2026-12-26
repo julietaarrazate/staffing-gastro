@@ -1,0 +1,690 @@
+/* El almanaque de vencimientos de «Servicios» (`AlmanaqueVencimientos.tsx`).
+   Es el modelo que aprobó Julieta (2026-12-26) pasado a la app: un taco de
+   hojas blancas con anillas sobre negro, y abajo los próximos.
+
+   - El blanco del taco y el negro del bloque van FIJOS, también de noche: es
+     un objeto (un almanaque de papel), no una superficie de la app.
+   - Lo demás sale de los tokens de la app: el tomate de la acción
+     (`--color-primary`) lo pone el `Button`; el tomate claro de hoy y del
+     dorso de la hoja es `--color-pase-tomate`; «Próximos» usa la tinta, la
+     tinta suave y el filete del tema.
+   - Los grises de adentro del taco que llevan información (los días que ya
+     pasaron, lun/mar/mié, el año) son `#6b6a6a`, no los `#9b9999`/`#a5a3a3`
+     del modelo: sobre el blanco de la hoja aquéllos daban 2,5 a 2,8 de
+     contraste y la hoja lleva un degradado que axe no sabe medir. Con
+     `#6b6a6a` dan 4,9 o más en toda la hoja. Los días de otro mes siguen
+     claros: son relleno y van ocultos al lector de pantalla. */
+
+.negro {
+  --alm-negro: var(--color-pase-fondo, #0a0a0a);
+  --alm-tomate-claro: var(--color-pase-tomate, #d63b22);
+  --alm-gris: #6b6a6a;
+  /* Sobre el negro, el contorno del foco va en blanco también de día. */
+  --focus-ring: #ffffff;
+  background: var(--alm-negro);
+  color: #ffffff;
+  border-radius: 26px;
+  padding: 18px 8px 0;
+  /* Las medidas del modelo salen con el interlineado propio de la letra, no
+     con el 1,5 de la app. */
+  line-height: normal;
+  font-variant-numeric: tabular-nums;
+  /* De noche el bloque casi no se despega de la hoja: un filete apenas. */
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tiza {
+  font-family: var(--font-pase-tiza), "Comic Sans MS", cursive;
+  font-weight: 400;
+  font-size: 46px;
+  line-height: 1;
+  margin: 0 10px;
+}
+.rotulo {
+  text-align: center;
+  margin: 20px 8px 0;
+  font-size: 14.5px;
+  color: rgb(255 255 255 / 0.68);
+}
+.rotulo b {
+  color: #ffffff;
+  font-weight: 700;
+}
+.rotulo.vencidos {
+  margin-top: 10px;
+  font-size: 13px;
+}
+.montos {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 0 20px;
+  margin-top: 6px;
+  min-height: 70px;
+}
+.monto {
+  text-align: center;
+}
+.monto b {
+  display: block;
+  font-size: 42px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+  white-space: nowrap;
+}
+.dos .monto b {
+  font-size: 31px;
+  line-height: 1.3;
+}
+.monto span {
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 0.55);
+  font-weight: 600;
+}
+.monto + .monto {
+  border-left: 1px solid rgb(255 255 255 / 0.16);
+  padding-left: 22px;
+}
+.rotulo,
+.montos {
+  transition:
+    opacity 0.22s ease,
+    transform 0.22s ease;
+}
+.cambiando .rotulo,
+.cambiando .montos {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
+/* ── El almanaque: un taco de hojas blancas con anillas ── */
+.almanaque {
+  /* Por encima del velo de la pantalla (30): al abrir un día se oscurece todo
+     menos el taco, que se oscurece solo con su propio velo. */
+  position: relative;
+  z-index: 31;
+  margin-top: 30px;
+  padding: 0 2px 40px;
+  color: #0a0a0a;
+  --focus-ring: #0a0a0a;
+}
+.mes {
+  position: relative;
+  border-radius: 22px;
+  background: #ffffff;
+  /* Si cambian, cambiar LEJOS y OJO del guion. */
+  perspective: 1500px;
+  perspective-origin: 50% 38%;
+  box-shadow:
+    0 3px 0 #ecebeb,
+    0 4px 0 #b9b7b7,
+    0 7px 0 #dddbdb,
+    0 8px 0 #a9a7a7,
+    0 11px 0 #cdcbcb,
+    0 12px 0 #979595,
+    0 0 0 1px rgb(255 255 255 / 0.08),
+    0 34px 44px -14px rgb(0 0 0 / 0.8);
+}
+.anillas {
+  position: absolute;
+  left: 26px;
+  right: 26px;
+  top: -13px;
+  display: flex;
+  justify-content: space-between;
+  z-index: 9;
+  pointer-events: none;
+  transition: filter 0.25s ease;
+}
+.anillas span {
+  position: relative;
+  width: 7px;
+  height: 27px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #5d5b5b 0%, #f7f7f7 38%, #c9c7c7 58%, #6a6868 100%);
+  box-shadow: 0 2px 3px rgb(0 0 0 / 0.35);
+}
+.anillas span::after {
+  content: "";
+  position: absolute;
+  left: -2.5px;
+  top: 19px;
+  width: 12px;
+  height: 9px;
+  border-radius: 50%;
+  z-index: -1;
+  background: radial-gradient(ellipse at 50% 40%, #232323 0 52%, #c4c2c2 54% 100%);
+}
+.pagina {
+  position: relative;
+  border-radius: 22px;
+  padding: 34px 12px 14px;
+  background: linear-gradient(#ffffff 0%, #fdfdfd 55%, #f5f4f4 100%);
+}
+.cabeza {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px 12px 8px;
+}
+.cabeza h3 {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+}
+.cabeza h3 span {
+  color: var(--alm-gris);
+  font-weight: 500;
+}
+.flechas {
+  display: flex;
+  gap: 8px;
+}
+.flechas button {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #0a0a0a;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 0 #5c5a5a;
+  transition: transform 0.12s ease;
+  cursor: pointer;
+}
+.flechas button svg {
+  stroke: #ffffff;
+}
+.flechas button:active {
+  transform: translateY(2px) scale(0.96);
+  box-shadow: none;
+}
+.flechas button[disabled] {
+  background: #e4e2e2;
+  box-shadow: none;
+  cursor: default;
+}
+.flechas button[disabled] svg {
+  stroke: #a5a3a3;
+}
+.semana,
+.dias {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+.semana span {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--alm-gris);
+  padding-bottom: 4px;
+}
+.dias {
+  position: relative;
+  row-gap: 2px;
+}
+.dia {
+  position: relative;
+  height: 47px;
+  display: grid;
+  place-items: center;
+}
+button.dia {
+  cursor: pointer;
+  border-radius: 12px;
+}
+.n {
+  width: 33px;
+  height: 33px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 15.5px;
+  font-weight: 600;
+  transition:
+    transform 0.2s cubic-bezier(0.2, 1.4, 0.4, 1),
+    background 0.15s ease;
+}
+.fuera .n {
+  color: #d0cece;
+}
+.pasado .n {
+  color: var(--alm-gris);
+}
+.hoy .n {
+  background: var(--alm-tomate-claro);
+  color: #ffffff;
+  font-weight: 800;
+  box-shadow: 0 3px 8px rgb(184 50 28 / 0.45);
+}
+button.dia .n {
+  display: none;
+}
+.pila {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  transition: transform 0.15s ease;
+}
+button.dia:active .pila {
+  transform: scale(0.88);
+}
+.ficha {
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: #ffffff;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  background: linear-gradient(160deg, var(--a1), var(--a2));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.35),
+    inset 0 -1px 0 rgb(0 0 0 / 0.22),
+    0 1px 2px rgb(0 0 0 / 0.32),
+    0 3px 6px -2px rgb(0 0 0 / 0.3);
+}
+.ficha.clara {
+  box-shadow:
+    inset 0 0 0 1px rgb(10 10 10 / 0.1),
+    0 1px 2px rgb(0 0 0 / 0.18),
+    0 3px 6px -2px rgb(0 0 0 / 0.22);
+}
+.ficha svg {
+  width: 62%;
+  height: 62%;
+}
+.pila .ficha {
+  width: 27px;
+  height: 27px;
+  border-radius: 8px;
+  font-size: 12px;
+  position: relative;
+}
+.pila .ficha + .ficha {
+  margin-left: -19px;
+  transform: translate(0, -3px) scale(0.9);
+}
+/* El número del día, chico, al pie de sus fichas. */
+.num {
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1;
+  margin: 0 0 -3px 1px;
+  min-width: 11px;
+  text-align: center;
+}
+/* Hoy con fichas: el número va en su redondel tomate (sin fichas, es el día
+   entero el que va en tomate). */
+.hoy .num {
+  margin: 0 0 -4px 1px;
+  padding: 2px 3px;
+  border-radius: 999px;
+  background: var(--alm-tomate-claro);
+  color: #ffffff;
+  font-weight: 800;
+}
+/* Lo que ya pasó: apagado y con tilde (no sólo más claro). */
+.pagado .ficha {
+  opacity: 0.42;
+  box-shadow: none;
+}
+.pagado .num {
+  color: var(--alm-gris);
+}
+.tilde {
+  position: absolute;
+  right: -2px;
+  top: -5px;
+  width: 12px;
+  height: 12px;
+  color: var(--alm-gris);
+}
+.elegido {
+  z-index: 11;
+}
+.elegido .pila {
+  display: none;
+}
+button.elegido .n {
+  display: grid;
+  background: #0a0a0a;
+  color: #ffffff;
+  font-weight: 800;
+  transform: scale(1.06);
+  box-shadow: none;
+}
+.elegido::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: -8px;
+  bottom: 2px;
+  background: #ffffff;
+  border-radius: 0 0 20px 20px;
+  z-index: -1;
+  box-shadow: 0 10px 16px -8px rgb(0 0 0 / 0.3);
+}
+.elegido.deAbajo::before {
+  top: 2px;
+  bottom: -8px;
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 -6px 14px -8px rgb(0 0 0 / 0.25);
+}
+.velo {
+  position: absolute;
+  inset: 0 0 -12px;
+  border-radius: 22px;
+  background: rgb(0 0 0 / 0.4);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  pointer-events: none;
+  z-index: 10;
+}
+.veloPantalla {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: rgb(0 0 0 / 0.4);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  pointer-events: none;
+}
+.conAbierto .velo,
+.conAbierto .veloPantalla {
+  opacity: 1;
+}
+/* La barra de arriba y la de abajo del celular viven fuera de la hoja y por
+   encima de ella: el velo no las alcanza. Se apagan igual que el velo (un
+   negro al 40 % es lo mismo que un brillo de 0,6) para que al abrir un día se
+   oscurezca toda la pantalla, como en el modelo. */
+:global(html):has(.negro) :global(.barra-app),
+:global(html):has(.negro) :global(header.safe-top) {
+  transition: filter 0.25s ease;
+}
+:global(html):has(.conAbierto) :global(.barra-app),
+:global(html):has(.conAbierto) :global(header.safe-top) {
+  filter: brightness(0.6);
+}
+.conAbierto .anillas {
+  filter: brightness(0.6);
+}
+
+/* ── El día que se despliega ── */
+.desplegado {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  z-index: 12;
+  background: #ffffff;
+  border-radius: 20px;
+  padding: 14px 16px 6px;
+  box-shadow:
+    0 24px 44px -14px rgb(0 0 0 / 0.55),
+    0 2px 6px rgb(0 0 0 / 0.1);
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: var(--ox, 50%) 100%;
+  transform: perspective(700px) rotateX(-24deg) scale(0.84) translateY(12px);
+  transition:
+    opacity 0.16s ease,
+    transform 0.36s cubic-bezier(0.2, 1.3, 0.35, 1);
+}
+.desplegado.abajo {
+  transform-origin: var(--ox, 50%) 0;
+  transform: perspective(700px) rotateX(24deg) scale(0.84) translateY(-12px);
+}
+.desplegado.abierto {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+.desplegado:focus {
+  outline: none;
+}
+.despCabeza {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding-bottom: 8px;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.despCabeza span + span {
+  white-space: nowrap;
+}
+.renglon {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 0;
+  text-align: left;
+  border-top: 1px solid rgb(10 10 10 / 0.07);
+  cursor: pointer;
+}
+.abierto .renglon {
+  animation: sube 0.38s cubic-bezier(0.2, 1, 0.3, 1) both;
+  animation-delay: calc(var(--i) * 50ms + 70ms);
+}
+@keyframes sube {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.renglon .ficha {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  font-size: 15px;
+}
+.yaPaso .ficha {
+  opacity: 0.42;
+  box-shadow: none;
+}
+.que {
+  flex: 1;
+  min-width: 0;
+}
+.que b {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.linea {
+  display: block;
+  font-size: 12.5px;
+  /* El alto de renglón que da en el modelo una línea de 16 px. */
+  line-height: 1.4;
+  color: #6b6a6a;
+  overflow-wrap: anywhere;
+}
+.linea svg {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin: -2px 2px 0 0;
+  vertical-align: middle;
+}
+.renglon .precio {
+  font-size: 15px;
+  font-weight: 600;
+  color: #575656;
+  white-space: nowrap;
+}
+
+/* ── La hoja que se pasa: se despega por la punta de abajo, se arquea, pasa
+   por encima de las anillas y muestra el dorso, en tomate. Son tiras
+   encadenadas con UNA sola cara cada una: con dos caras y
+   `backface-visibility`, Chromium recorta el dorso en pantallas angostas. ── */
+.vuela {
+  position: absolute;
+  z-index: 6;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+.tira {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  transform-style: preserve-3d;
+  transform-origin: 50% 0;
+}
+.cara {
+  position: absolute;
+  inset: 0 0 -0.8px 0;
+  overflow: hidden;
+}
+.cara > .pagina {
+  position: absolute;
+  overflow: hidden;
+  transform-origin: 50% 0;
+}
+.dorsoHoja {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: none;
+  background:
+    linear-gradient(90deg, rgb(0 0 0 / 0.18), rgb(0 0 0 / 0) 14%, rgb(255 255 255 / 0.08) 50%, rgb(0 0 0 / 0) 86%, rgb(0 0 0 / 0.18)),
+    var(--alm-tomate-claro);
+}
+.deEspaldas .dorsoHoja {
+  display: block;
+}
+.luz {
+  position: absolute;
+  z-index: 21;
+  pointer-events: none;
+}
+.recorte {
+  position: absolute;
+  inset: 0 0 -12px;
+  border-radius: 22px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 5;
+}
+.sombraCaida {
+  position: absolute;
+  left: -6px;
+  right: -6px;
+  top: 0;
+  height: 110px;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: 50% 0;
+  background: linear-gradient(rgb(0 0 0 / 0.42), rgb(0 0 0 / 0.14) 40%, rgb(0 0 0 / 0));
+}
+/* El molde de la hoja que va a volar: una copia quieta del mes, del mismo
+   ancho que la de verdad, que no se ve ni se toca. De acá se copian las tiras. */
+.molde {
+  position: absolute;
+  inset: 0 0 auto 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* ── Los próximos, sobre la hoja de la app ── */
+.proximos {
+  line-height: normal;
+  font-variant-numeric: tabular-nums;
+}
+.proximosCabeza {
+  padding: 0 4px 8px;
+}
+.proximosCabeza h2 {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
+}
+.proximosCabeza p {
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--color-ink-soft);
+}
+.grupo {
+  font-size: 11px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--color-ink-mute);
+  padding: 14px 4px 6px;
+  border-top: 1px solid var(--color-line);
+}
+.proximo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 4px;
+  width: 100%;
+  text-align: left;
+  border-top: 1px solid var(--color-line);
+  border-radius: 4px;
+  transition: transform 0.12s ease;
+  cursor: pointer;
+}
+.grupo + ul > li:first-child > .proximo {
+  border-top: 0;
+}
+.proximo:active {
+  transform: scale(0.985);
+}
+.proximo .ficha {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  font-size: 16px;
+}
+.proximo .que b {
+  font-size: 15.5px;
+  color: var(--color-ink);
+}
+.proximo .linea {
+  color: var(--color-ink-soft);
+}
+.cuando {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 6px;
+  margin-left: 6px;
+  background: var(--color-ink);
+  color: var(--color-card);
+  white-space: nowrap;
+}
+/* La fecha y su apuro: si no entran en un renglón, el apuro baja sin sangría. */
+.fecha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+}
+.fecha .cuando {
+  margin-left: 0;
+}
+.cuando.lejos {
+  background: rgb(128 128 128 / 0.18);
+  color: var(--color-ink-soft);
+}
+.proximo .precio {
+  font-size: 15.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  color: var(--color-ink);
+}
+.accion {
+  margin-top: 20px;
+}
