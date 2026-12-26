@@ -5,13 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { api, ApiError, isEmailNotConfirmed } from "@/lib/api";
-import { enviarPostulacion, appliedShiftIds, unassignedShiftIds } from "@/lib/applications";
+import { api, ApiError } from "@/lib/api";
+import { enviarPostulacion, appliedShiftIds, falloDePostulacion, unassignedShiftIds } from "@/lib/applications";
 import { useAuth } from "@/lib/auth-context";
 import { useEsCompu } from "@/lib/use-es-compu";
 import { useIdempotencyKeys } from "@/lib/idempotency";
 import { usePushPrompt } from "@/lib/push-prompt-context";
-import { getErrorMessage } from "@/lib/errors";
 import { SKILL_LABELS, Shift, ShiftApplication, ShiftPublic } from "@/lib/types";
 import { SKILL_ACCENT } from "@/lib/skill-style";
 import { cldThumb } from "@/lib/cloudinary";
@@ -61,9 +60,6 @@ const MAX_ACCION_PEGADA = 0.4;
 
 /** `sin_perfil`: cortó el alta antes de crear su perfil, y sin él no se puede postular. */
 type ApplyState = "unknown" | "can_apply" | "applying" | "applied" | "released" | "sin_perfil";
-// Comienzo del 409 de `POST /applications/shifts/{id}` para quien tuvo el
-// turno y lo dejó (`backend/app/modules/application/api/routes.py`).
-const ALREADY_UNASSIGNED_PREFIX = "Ya tuviste este turno asignado";
 
 /**
  * Detalle de un turno (`/turno/[id]`), con la dirección suave (ADR-0028, «la
@@ -280,17 +276,17 @@ export default function ShiftDetail({ publicShift }: { publicShift: ShiftPublic 
       // (el check se dibuja en ~0,5 s): si sale junto, su hoja la tapa.
       window.setTimeout(requestOptIn, reducedMotion ? 0 : 1200);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
+      const fallo = falloDePostulacion(err);
+      if (fallo.tipo === "ya_estaba") {
         clear(shift.id);
         // Con la pestaña vieja, el 409 puede ser «Ya tuviste este turno
         // asignado» (G4), no «Ya te postulaste»: lo distingue el servidor.
-        setApply(err.message.startsWith(ALREADY_UNASSIGNED_PREFIX) ? "released" : "applied");
+        setApply(fallo.tuvoElTurno ? "released" : "applied");
         return;
       }
       setApply("can_apply");
-      // Falta confirmar el email: el aviso con «Reenviar mail» ya se abrió.
-      if (isEmailNotConfirmed(err)) return;
-      toast(getErrorMessage(err, "No se pudo enviar tu postulación"), "error");
+      if (fallo.tipo === "avisado") return;
+      toast(fallo.mensaje, "error");
       // Con la pantalla vieja el error suele ser «ya no está»: se relee para
       // que la pantalla diga lo que pasó en lugar de seguir ofreciendo el botón.
       void loadState({ silent: true });

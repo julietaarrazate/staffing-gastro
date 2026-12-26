@@ -216,6 +216,52 @@ test("«Enviar calificación» va en negro: con las estrellas puestas no suma un
   await expect(page.locator("button.boton-relieve:not(:disabled)")).toHaveCount(1);
 });
 
+test("confirmar otro turno no borra la reseña a medio escribir", async ({ page }) => {
+  // Antes la lista se recargaba con esqueletos después de cada acción, y la
+  // caja de calificar volvía vacía (auditoría antes de la beta, fase 1).
+  const s3 = (status: string) =>
+    turno({ id: "s3", position: "mozo", status, start_at: isoEnDias(2, "21:00"), end_at: isoEnDias(3, "02:00") });
+  await misTurnos(page, [...TURNOS(), s3("asignado")]);
+  // Después de confirmar, la lista se vuelve a pedir y lo trae confirmado.
+  let confirmado = false;
+  let recargas = 0;
+  await page.route("**/api/v1/shifts/mine**", (r) => {
+    if (confirmado) recargas += 1;
+    return r.fulfill(json([...TURNOS(), s3(confirmado ? "confirmado" : "asignado")]));
+  });
+  await page.route("**/api/v1/shifts/s3/confirm", (r) => {
+    confirmado = true;
+    return r.fulfill(json({}));
+  });
+  const pagado = page.locator('[data-shift-id="s2"]');
+  await pagado.getByRole("button", { name: "4 estrellas" }).click();
+  const comentario = pagado.getByPlaceholder("Comentario (opcional)");
+  await comentario.fill("Muy buen trato, volvería.");
+  await page.locator('[data-shift-id="s3"]').getByRole("button", { name: "Confirmar", exact: true }).click();
+  await expect.poll(() => recargas).toBeGreaterThan(0);
+  await expect(page.locator('[data-shift-id="s3"]').getByRole("button", { name: "Confirmar", exact: true })).toHaveCount(0);
+  await expect(comentario).toHaveValue("Muy buen trato, volvería.");
+  await expect(pagado.getByRole("button", { name: "Enviar calificación" })).toBeEnabled();
+});
+
+test("si la lista no se puede volver a pedir después de confirmar, lo dice", async ({ page }) => {
+  // La acción salió bien: sin aviso, la tarjeta seguiría ofreciendo «Confirmar».
+  const s3 = turno({ id: "s3", position: "mozo", status: "asignado", start_at: isoEnDias(2, "21:00"), end_at: isoEnDias(3, "02:00") });
+  await misTurnos(page, [...TURNOS(), s3]);
+  let confirmado = false;
+  await page.route("**/api/v1/shifts/mine**", (r) =>
+    confirmado ? r.fulfill({ status: 500, contentType: "application/json", body: "{}" }) : r.fulfill(json([...TURNOS(), s3]))
+  );
+  await page.route("**/api/v1/shifts/s3/confirm", (r) => {
+    confirmado = true;
+    return r.fulfill(json({}));
+  });
+  await page.locator('[data-shift-id="s3"]').getByRole("button", { name: "Confirmar", exact: true }).click();
+  await expect(page.getByText("No pudimos actualizar la pantalla")).toBeVisible();
+  // Sin esqueletos ni cartel de error: la lista sigue a la vista.
+  await expect(page.locator('[data-shift-id="s2"]')).toBeVisible();
+});
+
 // Escritorio, renglones 5 y 11 (ADR-0032, 2026-11-30), reescrito con ADR-0033
 // (2026-12-08): ya no hay grilla `auto-fill` de 360 px. Hoy es la protagonista a
 // la izquierda y los demás se apilan en «Próximos» a la derecha, en orden

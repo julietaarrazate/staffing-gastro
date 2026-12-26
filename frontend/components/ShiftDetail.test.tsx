@@ -288,6 +288,26 @@ describe("ShiftDetail", () => {
     expect(screen.queryByText("Ya te postulaste")).not.toBeInTheDocument();
   });
 
+  it("un reintento que alcanza al primer pedido no dice «Ya te postulaste»: se puede volver a tocar", async () => {
+    auth.value = { user: { role: "worker" }, token: "tok", loading: false };
+    mockGets([]);
+    // El pedido queda en el aire hasta que la prueba lo rechaza: así se mira
+    // la pantalla después del error y no mientras todavía se está enviando.
+    let rechazar!: (motivo: unknown) => void;
+    post.mockReturnValue(new Promise((_, no) => (rechazar = no)));
+    const user = userEvent.setup();
+    render(<ShiftDetail publicShift={SHIFT} />);
+
+    await user.click(await screen.findByRole("button", { name: "Postularme" }));
+    await waitFor(() => expect(post).toHaveBeenCalled());
+    await act(async () => {
+      rechazar(new ApiError(409, "Esta operación ya está en curso, reintentá en unos segundos"));
+    });
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Postularme" })).toBeEnabled());
+    expect(screen.queryByText("Ya te postulaste")).not.toBeInTheDocument();
+  });
+
   it("si retiró la postulación, no dice que sigue postulado: puede postularse de nuevo", async () => {
     auth.value = { user: { role: "worker" }, token: "tok", loading: false };
     mockGets([{ shift_id: "s1", status: "retirada" }]);

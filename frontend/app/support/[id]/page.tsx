@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { sinLoEnviado, useLoEnviado } from "@/lib/lo-enviado";
+import { useAlgoSinEnviar } from "@/lib/sin-enviar";
+import { useLiveRefresh } from "@/lib/live-refresh";
 import { useParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
@@ -31,6 +34,8 @@ export default function SupportTicketPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reply, setReply] = useState("");
+  useAlgoSinEnviar(reply.trim() !== "");
+  const loEnviado = useLoEnviado();
   const [sending, setSending] = useState(false);
   const [closing, setClosing] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
@@ -42,40 +47,58 @@ export default function SupportTicketPage() {
   const [suggestion, setSuggestion] = useState<TicketSuggestion | null>(null);
   const [suggesting, setSuggesting] = useState(false);
 
-  const load = useCallback(() => {
-    if (!token) return;
-    setLoading(true);
-    api
-      .get<SupportTicketDetail>(`/support/tickets/${params.id}`, token)
-      .then((data) => {
-        setTicket(data);
-        setError(null);
-      })
-      .catch((err) => setError(getErrorMessage(err, "No se pudo cargar la consulta")))
-      .finally(() => setLoading(false));
-  }, [token, params.id]);
+  // `silent`: con la consulta ya en pantalla se pone al día sin el esqueleto
+  // de carga, que desmonta el campo de la respuesta (se va el foco y lo que
+  // se está escribiendo deja de entrar), y sin pisarla con un error pasajero.
+  const load = useCallback(
+    (options?: { silent?: boolean }) => {
+      if (!token) return;
+      const silent = options?.silent === true;
+      if (!silent) setLoading(true);
+      return api
+        .get<SupportTicketDetail>(`/support/tickets/${params.id}`, token)
+        .then((data) => {
+          setTicket(data);
+          setError(null);
+        })
+        .catch((err) => {
+          if (!silent) setError(getErrorMessage(err, "No se pudo cargar la consulta"));
+        })
+        .finally(() => setLoading(false));
+    },
+    [token, params.id],
+  );
 
   useEffect(() => {
     load();
   }, [load]);
 
+  // Llega una respuesta (o se toca su aviso) con la consulta abierta: aparece
+  // sin recargar la pantalla. Antes cargaba una sola vez, al entrar.
+  useLiveRefresh(load, { paused: sending || closing || reopening || confirmClose });
+
   async function sendReply(e: React.FormEvent) {
     e.preventDefault();
-    if (!token || !reply.trim()) return;
+    // El campo sigue habilitado mientras la respuesta viaja.
+    const enviado = reply;
+    if (!token || !enviado.trim() || sending) return;
     setSending(true);
+    loEnviado.sale(enviado);
     // U012: reintentar el mismo texto reusa la key (no duplica el mensaje).
-    const attempt = `reply:${reply}`;
+    const attempt = `reply:${enviado}`;
     try {
       await api.post(
         `/support/tickets/${params.id}/messages`,
-        { body: reply },
+        { body: enviado },
         token,
         undefined,
         keyFor(attempt)
       );
       clear(attempt);
-      setReply("");
-      load();
+      // Se va sólo lo que salió: lo escrito mientras tanto queda en el campo.
+      const quitar = loEnviado.sigueAlPrincipio();
+      setReply((actual) => (quitar ? sinLoEnviado(actual, enviado) : actual));
+      load({ silent: true });
     } catch (err) {
       toast(getErrorMessage(err, "No se pudo enviar el mensaje"), "error");
     } finally {
@@ -316,7 +339,10 @@ export default function SupportTicketPage() {
           )}
           <textarea
             value={reply}
-            onChange={(e) => setReply(e.target.value)}
+            onChange={(e) => {
+              loEnviado.cambia(e.target.value);
+              setReply(e.target.value);
+            }}
             placeholder="Escribí tu respuesta..."
             aria-label="Tu respuesta"
             maxLength={2000}
@@ -366,6 +392,11 @@ export default function SupportTicketPage() {
             ? "La persona ya no va a poder contestar. Podés reabrirla cuando quieras."
             : "Ya no vas a poder escribir en esta consulta. Si necesitás algo más, vas a tener que hacer una nueva."}
         </p>
+        {reply.trim() !== "" && (
+          <p className="mt-2 text-sm font-semibold text-ink">
+            Tenés una respuesta escrita sin enviar: si cerrás ahora, no se envía.
+          </p>
+        )}
         <div className="mt-4 flex justify-end gap-2">
           <Button variant="surface" size="sm" onClick={() => setConfirmClose(false)}>
             Volver

@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { blockExternalHosts, injectSession, mockEmptyNotifications } from "./mocks";
 
 /**
@@ -67,6 +67,59 @@ function shift(id: string, position: string) {
     created_at: "2026-09-01T12:00:00-03:00",
   };
 }
+
+/** Buscar con dos turnos, y lo que contesta el servidor al postularse al de bartender. */
+async function buscarConFalla(page: Page, status: number, detail: unknown) {
+  await injectSession(page);
+  await blockExternalHosts(page);
+  await mockEmptyNotifications(page);
+  await page.route("**/api/v1/auth/me", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(WORKER_SESSION) })
+  );
+  await page.route("**/api/v1/workers/me/profile", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(WORKER_PROFILE) })
+  );
+  await page.route("**/api/v1/applications/mine", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
+  );
+  await page.route("**/api/v1/shifts/feed**", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([shift("shift-bartender", "bartender")]) })
+  );
+  await page.route("**/api/v1/applications/shifts/shift-bartender", (route) =>
+    route.fulfill({ status, contentType: "application/json", body: JSON.stringify({ detail }) })
+  );
+  await page.goto("/buscar");
+  await expect(page.getByRole("heading", { name: "Bartender" })).toBeVisible();
+  await page.getByRole("button", { name: "Postularme" }).click();
+}
+
+/**
+ * Cuando falla una postulación, la pantalla dice el motivo que mandó el
+ * servidor (auditoría antes de la beta, fase 1). Antes cualquier 409 se leía
+ * como «Ya te habías postulado» y el turno desaparecía de la lista.
+ */
+test("un reintento que alcanza al primer pedido no es una postulación hecha: el turno sigue en la lista", async ({ page }) => {
+  await buscarConFalla(page, 409, "Esta operación ya está en curso, reintentá en unos segundos");
+  await expect(page.getByText("Esta operación ya está en curso")).toBeVisible();
+  await expect(page.getByText(/Ya te (habías postulado|postulaste)/)).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Bartender" })).toBeVisible();
+});
+
+test("quien ya se había postulado lo lee así, y el turno sale de la lista", async ({ page }) => {
+  await buscarConFalla(page, 409, { code: "ya_postulado", message: "Ya te postulaste a este turno" });
+  await expect(page.getByText("Ya te postulaste a este turno")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Bartender" })).toHaveCount(0);
+});
+
+test("quien ya tuvo el turno y lo dejó no lee «ya te habías postulado»", async ({ page }) => {
+  await buscarConFalla(page, 409, {
+    code: "ya_tuvo_el_turno",
+    message: "Ya tuviste este turno asignado. Si el comercio te vuelve a elegir, te avisamos.",
+  });
+  await expect(page.getByText("Ya tuviste este turno asignado.")).toBeVisible();
+  await expect(page.getByText(/Ya te (habías postulado|postulaste)/)).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Bartender" })).toHaveCount(0);
+});
 
 test("un worker navega turnos de cualquier rubro por categoría y se postula", async ({
   page,

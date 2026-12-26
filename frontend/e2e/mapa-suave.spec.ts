@@ -233,3 +233,42 @@ test("en la compu el admin ve el panel de turnos a la izquierda y el mapa ocupa 
   await expect(page.locator("aside .app-cielo h1")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(900);
 });
+
+/**
+ * Si falla una postulación desde el mapa, dice por qué (auditoría antes de la
+ * beta, fase 1). Antes, ante cualquier 409 decía «Ya te habías postulado», y
+ * ante cualquier otro error, sólo «No se pudo enviar la postulación».
+ */
+const alPostularse = (page: Page, status: number, detail: unknown) =>
+  page.route("**/api/v1/applications/shifts/cafe", (r) =>
+    r.fulfill({ status, contentType: "application/json", body: JSON.stringify({ detail }) })
+  );
+const filaDelCafe = (page: Page) => page.locator(".mapa-hoja .mapa-turno").filter({ hasText: "Café Thames" });
+
+test("mapa: un reintento que alcanza al primer pedido no es una postulación hecha", async ({ page }) => {
+  await mapa(page, "light");
+  await alPostularse(page, 409, "Esta operación ya está en curso, reintentá en unos segundos");
+  await filaDelCafe(page).getByRole("button", { name: "Postularme" }).click();
+  await expect(page.getByText("Esta operación ya está en curso")).toBeVisible();
+  await expect(page.getByText(/Ya te (habías postulado|postulaste)/)).toHaveCount(0);
+  // El turno sigue ofreciéndose: todavía no hay una postulación.
+  await expect(filaDelCafe(page).getByRole("button", { name: "Postularme" })).toBeVisible();
+});
+
+test("mapa: si el turno ya no está, lo dice con las palabras del servidor", async ({ page }) => {
+  await mapa(page, "light");
+  await alPostularse(page, 404, "Este turno ya no está disponible");
+  await filaDelCafe(page).getByRole("button", { name: "Postularme" }).click();
+  await expect(page.getByText("Este turno ya no está disponible")).toBeVisible();
+});
+
+test("mapa: quien ya tuvo el turno lo lee así, y el turno deja de ofrecerse", async ({ page }) => {
+  await mapa(page, "light");
+  await alPostularse(page, 409, {
+    code: "ya_tuvo_el_turno",
+    message: "Ya tuviste este turno asignado. Si el comercio te vuelve a elegir, te avisamos.",
+  });
+  await filaDelCafe(page).getByRole("button", { name: "Postularme" }).click();
+  await expect(page.getByText("Ya tuviste este turno asignado.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Turno de Mozo\/a/ })).toHaveCount(0);
+});

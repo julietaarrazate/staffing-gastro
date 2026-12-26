@@ -119,18 +119,24 @@ async def apply_to_shift(
                 ),
             },
         ) from exc
+    # Con código, como `puedo_ir_ya_requerido`: las pantallas distinguen «ya
+    # estabas en la lista» de un 409 que no es una postulación hecha, como el de
+    # un reintento que alcanza al primer pedido todavía en curso.
     except AlreadyUnassignedError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=(
-                "Ya tuviste este turno asignado. Si el comercio te vuelve a "
-                "elegir, te avisamos."
-            ),
+            detail={
+                "code": "ya_tuvo_el_turno",
+                "message": (
+                    "Ya tuviste este turno asignado. Si el comercio te vuelve a "
+                    "elegir, te avisamos."
+                ),
+            },
         ) from exc
     except AlreadyAppliedError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Ya te postulaste a este turno",
+            detail={"code": "ya_postulado", "message": "Ya te postulaste a este turno"},
         ) from exc
     response = ApplicationResponse.model_validate(application)
     await recorder.save(status.HTTP_201_CREATED, response.model_dump(mode="json"))

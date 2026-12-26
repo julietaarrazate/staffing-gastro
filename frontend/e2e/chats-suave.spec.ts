@@ -1,5 +1,5 @@
-import { test, expect, type Page } from "@playwright/test";
-import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
+import { test, expect, type Page, type WebSocketRoute } from "@playwright/test";
+import { blockExternalHosts, injectSession, mockEmptyNotifications, mockWsTicket, setTheme, skipSplash } from "./mocks";
 
 /**
  * Chats con la dirección suave (2026-11-20, ADR-0028,
@@ -375,3 +375,256 @@ for (const tema of ["light", "dark"] as const) {
     if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/chat-bloqueado_390_${tema}.png` });
   });
 }
+
+test("lo que se escribe mientras sale el mensaje anterior queda en el campo", async ({ page }) => {
+  await chats(page);
+  const enviados: string[] = [];
+  let soltar!: () => void;
+  const enViaje = new Promise<void>((listo) => (soltar = listo));
+  await page.route("**/api/v1/chats/s1/messages", async (r) => {
+    if (r.request().method() !== "POST") return r.fulfill(json(MENSAJES));
+    enviados.push(r.request().postDataJSON().body);
+    await enViaje;
+    return r.fulfill({ ...json({ id: "m3", shift_id: "s1", sender_user_id: "user-1", body: "Voy", created_at: haceMin(0), read: false }), status: 201 });
+  });
+  await page.goto("/chats/s1");
+  const campo = page.getByPlaceholder("Escribí un mensaje...");
+  await campo.fill("Voy");
+  await page.getByRole("button", { name: "Enviar" }).click();
+  await expect.poll(() => enviados.length).toBe(1);
+  // El primero todavía viaja y la persona sigue escribiendo.
+  // (Al volver al campo el cursor queda al principio: se lleva al final.)
+  await campo.press("End");
+  await campo.pressSequentially(" ¿por dónde entro?");
+  await expect(campo).toHaveValue("Voy ¿por dónde entro?");
+  soltar();
+  await expect(campo).toHaveValue("¿por dónde entro?");
+  expect(enviados).toEqual(["Voy"]);
+});
+
+/** El chat con su canal en vivo: cuántas veces se pidieron los mensajes (ese
+ *  pedido es el que marca leído) y los sockets que abrió la conversación. */
+async function chatEnVivo(page: Page) {
+  await chats(page);
+  await mockWsTicket(page);
+  const en = { lecturas: 0, sockets: [] as WebSocketRoute[] };
+  await page.routeWebSocket(/\/notifications\/ws/, () => {});
+  await page.routeWebSocket(/\/chats\/s1\/ws/, (ws) => {
+    en.sockets.push(ws);
+  });
+  await page.route("**/api/v1/chats/s1/messages", (r) => {
+    en.lecturas += 1;
+    return r.fulfill(json(MENSAJES));
+  });
+  await page.goto("/chats/s1");
+  await expect(page.getByText("Hola Camila, ¿venís?")).toBeVisible();
+  await expect.poll(() => en.sockets.length).toBe(1);
+  // La carga inicial y la que sale al abrirse el canal.
+  await expect.poll(() => en.lecturas).toBe(2);
+  return en;
+}
+
+const llega = (id: string, de: string, body: string) =>
+  JSON.stringify({ id, shift_id: "s1", sender_user_id: de, body, created_at: new Date().toISOString(), read: false });
+
+/** La pestaña pasa a segundo plano o vuelve, como cuando se cambia de app. */
+const pestania = (page: Page, estado: "hidden" | "visible") =>
+  page.evaluate((valor) => {
+    Object.defineProperty(document, "visibilityState", { value: valor, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, estado);
+
+test("un mensaje que llega con el chat abierto se marca leído; uno propio no pide nada", async ({ page }) => {
+  const en = await chatEnVivo(page);
+  en.sockets[0].send(llega("m8", "user-1", "Ya salí."));
+  await expect(page.getByText("Ya salí.")).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(en.lecturas).toBe(2);
+  en.sockets[0].send(llega("m9", "user-2", "¿Estás cerca?"));
+  await expect(page.getByText("¿Estás cerca?")).toBeVisible();
+  await expect.poll(() => en.lecturas).toBe(3);
+});
+
+test("un mensaje que llega entre la carga y la apertura del canal igual se ve", async ({ page }) => {
+  await chats(page);
+  await page.routeWebSocket(/\/notifications\/ws/, () => {});
+  await page.routeWebSocket(/\/chats\/s1\/ws/, () => {});
+  // El pase del canal tarda: mientras tanto la otra parte manda un mensaje,
+  // que ya no entra en la primera carga ni llega por un canal que no existe.
+  let darElPase!: () => void;
+  const espera = new Promise<void>((ok) => (darElPase = ok));
+  await page.route("**/api/v1/auth/ws-ticket", async (r) => {
+    await espera;
+    return r.fulfill(json({ ticket: "e2e-pase-de-socket", expires_in: 30 }));
+  });
+  await page.goto("/chats/s1");
+  await expect(page.getByText("Hola Camila, ¿venís?")).toBeVisible();
+  await page.route("**/api/v1/chats/s1/messages", (r) =>
+    r.fulfill(json([...MENSAJES, JSON.parse(llega("m9", "user-2", "Cambió la puerta: entrá por el costado."))]))
+  );
+  darElPase();
+  await expect(page.getByText("Cambió la puerta: entrá por el costado.")).toBeVisible();
+});
+
+test("entrar a una conversación por un aviso o un enlace la saca de «sin leer» en la lista", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  // La lista llega diciendo que hay dos sin leer (se pidió antes de que el
+  // servidor los marcara).
+  await chats(page);
+  await page.goto("/chats/s1");
+  await expect(page.getByText("Hola Camila, ¿venís?")).toBeVisible();
+  const fila = page.getByRole("link", { name: /Bar Mirasol/ });
+  await expect(fila).toHaveAttribute("aria-current", "page");
+  await expect(fila.locator(".chat-sin-leer")).toHaveCount(0);
+  // Y al pasar a otra conversación sigue sin figurar.
+  await page.getByRole("link", { name: /La Vermutería del Pasaje/ }).click();
+  await expect(page).toHaveURL(/\/chats\/s2$/);
+  await expect(fila.locator(".chat-sin-leer")).toHaveCount(0);
+});
+
+test("dos mensajes seguidos: los dos quedan a la vista y el segundo también se marca leído", async ({ page }) => {
+  const en = await chatEnVivo(page);
+  const m9 = JSON.parse(llega("m9", "user-2", "¿Estás cerca?"));
+  const m10 = JSON.parse(llega("m10", "user-2", "Te espero en la puerta."));
+  // El pedido que sale por el primer mensaje tarda, y contesta lo que el
+  // servidor tenía en ese momento: todavía sin el segundo.
+  let soltar!: () => void;
+  const espera = new Promise<void>((ok) => (soltar = ok));
+  let pedidos = 0;
+  await page.route("**/api/v1/chats/s1/messages", async (r) => {
+    pedidos += 1;
+    if (pedidos === 1) {
+      await espera;
+      return r.fulfill(json([...MENSAJES, m9]));
+    }
+    return r.fulfill(json([...MENSAJES, m9, m10]));
+  });
+  en.sockets[0].send(JSON.stringify(m9));
+  await expect.poll(() => pedidos).toBe(1);
+  en.sockets[0].send(JSON.stringify(m10));
+  await expect(page.getByText("Te espero en la puerta.")).toBeVisible();
+  soltar();
+  // El segundo mensaje no se pierde con la respuesta vieja, y sale otro
+  // pedido que lo marca leído.
+  await expect.poll(() => pedidos).toBe(2);
+  await expect(page.getByText("Te espero en la puerta.")).toBeVisible();
+  await expect(page.getByText("¿Estás cerca?")).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(pedidos).toBe(2);
+});
+
+test("si el comercio eligió a otra persona, la charla con la anterior no queda debajo de la nueva", async ({ page }) => {
+  const en = await chatEnVivo(page);
+  // El hilo de un turno es el de la persona asignada hoy: al cambiar, el
+  // servidor corta el canal y lo que devuelve es el hilo nuevo.
+  const conLaNueva = [{ id: "n1", shift_id: "s1", sender_user_id: "user-3", body: "Hola, soy Beto. Ahí estaré.", created_at: haceMin(1), read: false }];
+  await page.route("**/api/v1/chats/s1/messages", (r) => r.fulfill(json(conLaNueva)));
+  await en.sockets[0].close();
+  await expect(page.getByText("Hola, soy Beto. Ahí estaré.")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Hola Camila, ¿venís?")).toHaveCount(0);
+  await expect(page.getByText("Sí, llego 19:45.")).toHaveCount(0);
+});
+
+test("lo enviado no se confunde con un mensaje nuevo que empieza igual", async ({ page }) => {
+  let soltar!: () => void;
+  const enViaje = new Promise<void>((listo) => (soltar = listo));
+  await chats(page);
+  await page.route("**/api/v1/chats/s1/messages", async (r) => {
+    if (r.request().method() !== "POST") return r.fulfill(json(MENSAJES));
+    await enViaje;
+    return r.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ ...MENSAJES[1], id: "m9", body: "No" }) });
+  });
+  await page.goto("/chats/s1");
+  const campo = page.getByPlaceholder("Escribí un mensaje...");
+  await campo.fill("No");
+  await page.getByRole("button", { name: "Enviar" }).click();
+  // Mientras viaja, la persona borra y escribe otra cosa que empieza igual.
+  await campo.fill("");
+  await campo.fill("Nos vemos a las 8");
+  soltar();
+  await page.waitForTimeout(500);
+  await expect(campo).toHaveValue("Nos vemos a las 8");
+});
+
+test("con la pestaña en segundo plano no se marca leído: se marca al volver", async ({ page }) => {
+  const en = await chatEnVivo(page);
+  await pestania(page, "hidden");
+  en.sockets[0].send(llega("m9", "user-2", "¿Estás cerca?"));
+  await expect(page.getByText("¿Estás cerca?")).toBeAttached();
+  await page.waitForTimeout(400);
+  expect(en.lecturas).toBe(2);
+  await pestania(page, "visible");
+  await expect.poll(() => en.lecturas).toBe(3);
+});
+
+test("si el canal se reconecta con la pestaña en segundo plano, tampoco se marca leído", async ({ page }) => {
+  const en = await chatEnVivo(page);
+  await pestania(page, "hidden");
+  await en.sockets[0].close();
+  await expect.poll(() => en.sockets.length, { timeout: 15_000 }).toBe(2);
+  await page.waitForTimeout(400);
+  expect(en.lecturas).toBe(2);
+  await pestania(page, "visible");
+  await expect.poll(() => en.lecturas).toBe(3);
+});
+
+/**
+ * Tocar un aviso del teléfono con la app abierta: el service worker le pide a
+ * la página que vaya sola (`components/AvisoDelTelefono.tsx`). Antes la
+ * recargaba, y lo escrito se perdía.
+ */
+const tocarAvisoDelTelefono = (page: Page, url: string) =>
+  page.evaluate((destino) => {
+    const canal = new MessageChannel();
+    navigator.serviceWorker.dispatchEvent(
+      new MessageEvent("message", { data: { type: "abrir-aviso", url: destino }, ports: [canal.port2] })
+    );
+  }, url);
+const marcarSinRecargar = (page: Page) =>
+  page.evaluate(() => {
+    (window as unknown as { sinRecargar?: boolean }).sinRecargar = true;
+  });
+const sigueSinRecargar = (page: Page) =>
+  page.evaluate(() => (window as unknown as { sinRecargar?: boolean }).sinRecargar === true);
+
+for (const tema of ["light", "dark"] as const) {
+  test(`un aviso del teléfono con algo escrito pregunta antes de salir, y no recarga la app (${tema})`, async ({ page }) => {
+    await setTheme(page, tema);
+    await chats(page);
+    await page.goto("/chats/s1");
+    const campo = page.getByPlaceholder("Escribí un mensaje...");
+    await campo.fill("Estoy llegando, ¿por dónde");
+    await marcarSinRecargar(page);
+
+    await tocarAvisoDelTelefono(page, "/my-shifts");
+    const dialogo = page.getByRole("dialog");
+    await expect(dialogo).toContainText("Tenés algo escrito sin enviar");
+    // Un solo tomate en la pantalla: el cartel no suma otro a «Enviar».
+    await expect(dialogo.getByRole("button", { name: "Abrir el aviso" })).toHaveClass(/boton-hondo/);
+    await expect(dialogo.locator(".boton-relieve")).toHaveCount(0);
+    if (process.env.CAPTURAS_DIR) {
+      await page.waitForTimeout(600);
+      await page.screenshot({ path: `${process.env.CAPTURAS_DIR}/aviso-con-algo-escrito-${tema}.png` });
+    }
+    await dialogo.getByRole("button", { name: "Quedarme acá" }).click();
+    await expect(dialogo).toHaveCount(0);
+    await expect(campo).toHaveValue("Estoy llegando, ¿por dónde");
+    await expect(page).toHaveURL(/\/chats\/s1$/);
+
+    await tocarAvisoDelTelefono(page, "/my-shifts");
+    await page.getByRole("dialog").getByRole("button", { name: "Abrir el aviso" }).click();
+    await expect(page).toHaveURL(/\/my-shifts$/);
+    expect(await sigueSinRecargar(page)).toBe(true);
+  });
+}
+
+test("un aviso del teléfono sin nada escrito abre su pantalla directo, sin recargar la app", async ({ page }) => {
+  await chats(page);
+  await page.goto("/chats/s1");
+  await expect(page.getByText("Hola Camila, ¿venís?")).toBeVisible();
+  await marcarSinRecargar(page);
+  await tocarAvisoDelTelefono(page, "/my-shifts");
+  await expect(page).toHaveURL(/\/my-shifts$/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(await sigueSinRecargar(page)).toBe(true);
+});

@@ -9,8 +9,8 @@ import { useAuth } from "@/lib/auth-context";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLiveRefresh } from "@/lib/live-refresh";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { api, ApiError, isEmailNotConfirmed } from "@/lib/api";
-import { enviarPostulacion, appliedShiftIds } from "@/lib/applications";
+import { api, ApiError } from "@/lib/api";
+import { enviarPostulacion, appliedShiftIds, falloDePostulacion } from "@/lib/applications";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import { useIdempotencyKeys } from "@/lib/idempotency";
 import { usePushPrompt } from "@/lib/push-prompt-context";
@@ -440,12 +440,16 @@ function MapaCelularYTablet() {
         reducedMotion ? 0 : 900
       );
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
+      const fallo = falloDePostulacion(err);
+      if (fallo.tipo === "ya_estaba") {
+        // Ya está en la lista del comercio: el turno deja de ofrecerse.
         clearIdempotencyKey(shift.id);
-        toast("Ya te habías postulado");
-      } else if (!isEmailNotConfirmed(err)) {
-        // (Si falta confirmar el email, el aviso con «Reenviar mail» ya se abrió.)
-        toast("No se pudo enviar la postulación", "error");
+        postulados.current.add(shift.id);
+        setPreviewShift((prev) => (prev?.id === shift.id ? null : prev));
+        setShifts((prev) => prev.filter((s) => s.id !== shift.id));
+        toast(fallo.mensaje);
+      } else if (fallo.tipo === "error") {
+        toast(fallo.mensaje, "error");
       }
     } finally {
       setApplyingId(null);

@@ -105,18 +105,46 @@ self.addEventListener("push", (event) => {
   );
 });
 
+// Cuánto se espera a que la página conteste antes de recargarla.
+const ESPERA_DE_LA_PAGINA_MS = 1500;
+
+/**
+ * Le pide a la página abierta que vaya sola a la pantalla del aviso
+ * (`components/AvisoDelTelefono.tsx`): sin recargar, para que no se pierda lo
+ * que la persona estaba escribiendo. Devuelve si la página se hizo cargo.
+ */
+function pedirleALaPagina(cliente, url) {
+  return new Promise((resolve) => {
+    const canal = new MessageChannel();
+    const reloj = setTimeout(() => resolve(false), ESPERA_DE_LA_PAGINA_MS);
+    canal.port1.onmessage = (respuesta) => {
+      clearTimeout(reloj);
+      resolve(Boolean(respuesta.data && respuesta.data.ok));
+    };
+    cliente.postMessage({ type: "abrir-aviso", url }, [canal.port2]);
+  });
+}
+
+async function abrirAviso(url) {
+  const ventanas = await self.clients.matchAll({ type: "window" });
+  const propias = ventanas.filter((c) => c.url.startsWith(self.location.origin) && "focus" in c);
+  // La que se está viendo, si hay más de una.
+  const cliente = propias.find((c) => c.visibilityState === "visible") || propias[0];
+  if (!cliente) {
+    if (self.clients.openWindow) return self.clients.openWindow(url);
+    return undefined;
+  }
+  // Primero el foco: sólo se puede pedir mientras dura el toque del aviso.
+  const enfocada = cliente.focus().catch(() => undefined);
+  const atendio = await pedirleALaPagina(cliente, url);
+  // Una página que no contesta (una versión anterior, o colgada) se recarga
+  // en la pantalla del aviso, como se hizo siempre.
+  if (!atendio) await cliente.navigate(url).catch(() => undefined);
+  return enfocada;
+}
+
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const targetUrl = event.notification.data && event.notification.data.url ? event.notification.data.url : "/";
-  event.waitUntil(
-    self.clients.matchAll({ type: "window" }).then((clientsList) => {
-      for (const c of clientsList) {
-        if (c.url.includes(self.location.origin) && "focus" in c) {
-          c.navigate(targetUrl);
-          return c.focus();
-        }
-      }
-      if (self.clients.openWindow) return self.clients.openWindow(targetUrl);
-    })
-  );
+  event.waitUntil(abrirAviso(targetUrl));
 });

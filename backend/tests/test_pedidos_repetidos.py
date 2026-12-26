@@ -219,7 +219,10 @@ async def test_dos_postulaciones_a_la_vez_dan_409_y_no_500(client: AsyncClient, 
         headers={**worker, "Idempotency-Key": "postular-desde-el-inicio"},
     )
     assert primera.status_code == 409, primera.json()
-    assert primera.json()["detail"] == "Ya te postulaste a este turno"
+    assert primera.json()["detail"] == {
+        "code": "ya_postulado",
+        "message": "Ya te postulaste a este turno",
+    }
 
     # La sesión de la base quedó usable: el pedido siguiente anda.
     mias = await client.get("/api/v1/applications/mine", headers=worker)

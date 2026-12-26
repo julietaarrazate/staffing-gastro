@@ -490,7 +490,10 @@ async def test_el_409_dice_algo_util_a_un_cliente_viejo_y_no_pisa_al_ya_postulad
     # H5: quien ya está postulado recibe «ya te postulaste», no la pregunta.
     repetida = await _postular(client, shift_id, worker, ya=False)
     assert repetida.status_code == 409
-    assert repetida.json()["detail"] == "Ya te postulaste a este turno"
+    assert repetida.json()["detail"] == {
+        "code": "ya_postulado",
+        "message": "Ya te postulaste a este turno",
+    }
 
 
 async def test_con_la_regla_apagada_la_columna_guardada_queda_en_falso(client, session_factory):

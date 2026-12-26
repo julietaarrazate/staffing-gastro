@@ -1,13 +1,13 @@
 "use client";
 
-import { enviarPostulacion } from "@/lib/applications";
+import { enviarPostulacion, falloDePostulacion } from "@/lib/applications";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNow } from "@/lib/use-now";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useLiveRefresh } from "@/lib/live-refresh";
 import Link from "next/link";
 import { plazoDeRevision } from "@/lib/identity";
-import { api, ApiError, isEmailNotConfirmed } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { faltaPerfilTras400 } from "@/lib/perfil-faltante";
 import { bienvenidaHref } from "@/lib/safe-next";
@@ -129,6 +129,9 @@ function confirmCopy(path: "reject" | "worker-cancel" | "check-out", conAviso = 
   return "El comercio va a buscar a otra persona. Esta cancelación suma a las cancelaciones que los comercios ven en tu perfil.";
 }
 
+/** La acción salió bien, pero la lista no se pudo volver a pedir. */
+const LISTA_SIN_ACTUALIZAR = "Listo, quedó hecho. No pudimos actualizar la pantalla: recargala para ver el cambio.";
+
 export default function MatchesPage() {
   // `useSearchParams` pide Suspense en las rutas prerenderizadas.
   return (
@@ -242,8 +245,9 @@ function MatchesContent() {
   const latestLoad = useRef(0);
   // `silent` (recarga por un aviso, ver `lib/live-refresh.ts`): sin esqueleto
   // de carga y sin pisar lo que se ve con un error pasajero.
-  const load = useCallback(async ({ silent = false }: { silent?: boolean } = {}) => {
-    if (!token) return;
+  // Devuelve si la lista quedó al día (o si otro pedido más nuevo se encarga).
+  const load = useCallback(async ({ silent = false }: { silent?: boolean } = {}): Promise<boolean> => {
+    if (!token) return true;
     // Último pedido gana: una respuesta vieja (una carga normal, o la de
     // `act()`, cruzada con una silenciosa) no pisa a la más nueva.
     const mine = ++latestLoad.current;
@@ -264,7 +268,7 @@ function MatchesContent() {
         api.get<Shift[]>("/saved-shifts", token).then((v) => ({ ok: true as const, v }), () => ({ ok: false as const })),
         api.get<WorkerProfile>("/workers/me/profile", token).catch(() => null),
       ]);
-      if (mine !== latestLoad.current) return;
+      if (mine !== latestLoad.current) return true;
       // Si falló, se conserva lo que ya había (una recarga silenciosa no lo borra
       // ni levanta el aviso: el pedido de arriba ya lo dijo, si hacía falta).
       setShifts(assigned);
@@ -285,16 +289,19 @@ function MatchesContent() {
       }
       setError(null);
       setSinPerfil(false);
+      // Con las postulaciones o los guardados sin traer, la lista no quedó al día.
+      return appsR.ok && savedR.ok;
     } catch (err) {
       // Un 400 puede ser «todavía no creaste tu perfil»: se confirma antes de decirlo.
       const falta = mine === latestLoad.current && (await faltaPerfilTras400(err, token, "worker"));
-      if (mine !== latestLoad.current) return;
+      if (mine !== latestLoad.current) return true;
       if (falta) {
         setSinPerfil(true);
         setError(null);
       } else if (!silent) {
         setError(getErrorMessage(err, "Error al cargar tus turnos"));
       }
+      return falta;
     } finally {
       if (mine === latestLoad.current) setLoading(false);
     }
@@ -416,7 +423,10 @@ function MatchesContent() {
       if (path === "reconfirm") {
         toast("Tu disponibilidad quedó actualizada. El comercio ya puede ver tu respuesta.", "success");
       }
-      await load();
+      // Silenciosa: sin esqueleto. Con él se desarmaba la lista entera y se
+      // perdía la reseña a medio escribir de otro turno. Pero si falla se
+      // dice: la acción salió bien y la tarjeta seguiría ofreciéndola.
+      if (!(await load({ silent: true }))) toast(LISTA_SIN_ACTUALIZAR, "error", 8000);
     } catch (err) {
       // Un error definitivo cierra el intento; uno de red lo deja abierto
       // para que el reintento sea el mismo.
@@ -520,17 +530,18 @@ function MatchesContent() {
       // Guardados (visto como prueba intermitente en CI, 2026-11-27).
       setSavedShifts((prev) => prev.filter((s) => s.id !== shift.id));
       await api.del(`/saved-shifts/${shift.id}`, undefined, token).catch(() => {});
-      await load();
+      // Silenciosa, por lo mismo que en `act`: no se pierde lo que se está escribiendo.
+      if (!(await load({ silent: true }))) toast(LISTA_SIN_ACTUALIZAR, "error", 8000);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
+      const fallo = falloDePostulacion(err);
+      if (fallo.tipo === "ya_estaba") {
         clearIdempotencyKey(shift.id);
-        toast("Ya te habías postulado a este turno");
+        toast(fallo.mensaje);
         setSavedShifts((prev) => prev.filter((s) => s.id !== shift.id));
         return;
       }
-      // Falta confirmar el email: el aviso con «Reenviar mail» ya se abrió.
-      if (isEmailNotConfirmed(err)) return;
-      toast(getErrorMessage(err, "No se pudo enviar tu postulación"), "error");
+      if (fallo.tipo === "avisado") return;
+      toast(fallo.mensaje, "error");
       // Si el turno ya se cubrió o se canceló, la lista de guardados se relee
       // para que deje de ofrecerlo (VIE-03).
       void load({ silent: true });
@@ -776,7 +787,9 @@ function MatchesContent() {
         shift={shift}
         soy="persona"
         nombreDelOtro={shift.company_name ?? null}
-        onChanged={() => load({ silent: true })}
+        onChanged={async () => {
+          await load({ silent: true });
+        }}
         className={enCompu ? "" : "mt-2"}
       />
     );
@@ -794,7 +807,9 @@ function MatchesContent() {
         )}
         {/* «¿Ya cobraste?»: primero lo que importa a la persona (la plata),
             después calificar (un turno cancelado no se califica). */}
-        <CobroDeLaPersona shift={shift} now={now} onChanged={() => load({ silent: true })} />
+        <CobroDeLaPersona shift={shift} now={now} onChanged={async () => {
+          await load({ silent: true });
+        }} />
         {!canceladoConPago && <ReviewBox shiftId={shift.id} />}
       </div>
     );

@@ -2,9 +2,8 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { api, ApiError, isEmailNotConfirmed } from "@/lib/api";
-import { enviarPostulacion, appliedShiftIds } from "@/lib/applications";
-import { getErrorMessage } from "@/lib/errors";
+import { api, ApiError } from "@/lib/api";
+import { enviarPostulacion, appliedShiftIds, falloDePostulacion } from "@/lib/applications";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import { TarjetaInvitacion, useMisInvitaciones } from "@/components/worker/Invitaciones";
 import { useTapGuard } from "@/lib/use-tap-guard";
@@ -561,17 +560,16 @@ function WorkerFeedPanel() {
       requestOptIn();
       return true;
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
-        // Ya estaba postulado: no es un error real, se trata como descarte
-        // (la carta no vuelve).
+      const fallo = falloDePostulacion(err);
+      if (fallo.tipo === "ya_estaba") {
+        // Ya estaba en la lista del comercio: no es un error real, se trata
+        // como descarte (la carta no vuelve).
         clearIdempotencyKey(shift.id);
         dropFromCache(shift.id);
-        toast("Ya te habías postulado a este turno");
+        toast(fallo.mensaje);
         return true;
       }
-      // Falta confirmar el email: el aviso con «Reenviar mail» ya se abrió.
-      if (isEmailNotConfirmed(err)) return false;
-      toast(getErrorMessage(err, "No se pudo enviar tu postulación"), "error");
+      if (fallo.tipo === "error") toast(fallo.mensaje, "error");
       return false;
     }
   }
