@@ -6,6 +6,10 @@ import { jsonLd } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 import { PAGINAS_FIJAS, migas, preguntasFrecuentes, type PaginaPublica as Pagina } from "@/lib/paginas-publicas";
 
+/** Un enlace a otra página pública (otras secciones, lista de puestos): esquina de botón, no píldora. */
+export const ENLACE_PUBLICO =
+  "inline-flex min-h-[44px] items-center rounded-[var(--radius-relieve)] bg-card px-4 text-sm font-semibold text-ink ring-1 ring-line";
+
 /**
  * La cáscara de las páginas públicas (`/como-funciona`, `/para-comercios`,
  * `/puestos/<puesto>`…), con el mismo diseño que `/terminos`: el cielo corto
@@ -99,7 +103,7 @@ export default function PaginaPublica({
                 <li key={p.ruta}>
                   <Link
                     href={p.ruta}
-                    className="inline-flex min-h-[44px] items-center rounded-full bg-card px-4 text-sm font-semibold text-ink ring-1 ring-line"
+                    className={ENLACE_PUBLICO}
                   >
                     {p.nombre}
                   </Link>

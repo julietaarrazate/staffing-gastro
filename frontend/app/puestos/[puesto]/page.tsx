@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import PaginaPublica, { Puntos, Seccion } from "@/components/publicas/PaginaPublica";
+import PaginaPublica, { ENLACE_PUBLICO, Puntos, Seccion } from "@/components/publicas/PaginaPublica";
 import {
   PARA_COMERCIOS,
   PARA_TRABAJAR,
@@ -96,7 +96,7 @@ export default async function PuestoPage({ params }: Props) {
             <li key={o.slug}>
               <Link
                 href={o.pagina.ruta}
-                className="inline-flex min-h-[44px] items-center rounded-full bg-card px-4 text-sm font-semibold text-ink ring-1 ring-line"
+                className={ENLACE_PUBLICO}
               >
                 {o.nombre} por turno
               </Link>

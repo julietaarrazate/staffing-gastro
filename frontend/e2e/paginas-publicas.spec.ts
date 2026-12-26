@@ -111,6 +111,15 @@ test("cada página enlaza a las demás páginas públicas", async ({ page }) => 
   }
 });
 
+// Lo que se toca y tiene texto lleva la esquina de los botones, no píldora (Julieta, 2026-12-26).
+test("los enlaces a otras páginas y a los puestos llevan esquina de botón", async ({ page }) => {
+  await sinSesion(page);
+  await page.goto("/para-trabajar");
+  const otra = page.getByRole("navigation", { name: "Más sobre Oído" }).getByRole("link").first();
+  await expect(otra).toHaveCSS("border-radius", "12px");
+  await expect(page.locator("[data-puestos-enlaces] a").first()).toHaveCSS("border-radius", "12px");
+});
+
 for (const tema of ["light", "dark"] as const) {
   test(`a 390 px no hay scroll horizontal (${tema})`, async ({ page }) => {
     await sinSesion(page);

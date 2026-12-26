@@ -239,8 +239,8 @@ function AuthLink({
  * «Salir». Lo de adentro se alinea a la grilla de la compu (`.app-ancho`).
  *
  * Quien trabaja y el comercio la ven sólo en la compu (en el celular navegan
- * con la barra de abajo); el admin, que no tiene cielo en sus pantallas, la
- * conserva también en el celular, con el logo y la campanita.
+ * con la barra de abajo); el admin, cuyas pantallas no traen logo ni campanita,
+ * la conserva también en el celular: negra y lisa, como en la compu.
  */
 function BarraConSesion() {
   const { user, logout, twoFactorSetupPending } = useAuth();
