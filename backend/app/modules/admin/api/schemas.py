@@ -503,13 +503,22 @@ class ServicioResponse(BaseModel):
 
 
 class VencimientoResponse(BaseModel):
+    """`vence` es la primera fecha (la que se carga). `proximo` es la próxima
+    vez que vence, de hoy en adelante: contra esa van `dias` y `semaforo`.
+    `fechas` trae cada día en que cae dentro del almanaque."""
+
     id: UUID
     servicio: str
     concepto: str
     vence: date
     nota: str | None
+    importe: Decimal | None
+    moneda: str
+    repite: str
+    proximo: date
     dias: int
     semaforo: str
+    fechas: list[date]
 
 
 class ServiciosResponse(BaseModel):
@@ -517,6 +526,11 @@ class ServiciosResponse(BaseModel):
     critico_porcentaje: int
     servicios: list[ServicioResponse]
     vencimientos: list[VencimientoResponse]
+    # El día de hoy en Argentina y entre qué días se puede mover el almanaque:
+    # la pantalla no depende del reloj del teléfono.
+    hoy: date
+    almanaque_desde: date
+    almanaque_hasta: date
 
 
 class VencimientoRequest(BaseModel):
@@ -524,6 +538,10 @@ class VencimientoRequest(BaseModel):
     concepto: str = Field(min_length=1, max_length=120)
     vence: date
     nota: str | None = Field(default=None, max_length=300)
+    # Sin importe es un recordatorio (el dominio, el fin de una prueba).
+    importe: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
+    moneda: Literal["ARS", "USD"] = "USD"
+    repite: Literal["no", "mensual", "anual"] = "no"
 
     @field_validator("servicio", "concepto", "nota", mode="before")
     @classmethod

@@ -10,12 +10,18 @@ una hora): la marca vive en `daily_notices` (nombre `vence:<id>:<días>`, con la
 fecha de vencimiento como día), así que cambiarle la fecha lo vuelve a avisar
 y un reinicio no lo repite.
 
+Lo que se repite avisa por su próxima fecha, no por la primera: como la marca
+lleva esa fecha, cada vuelta avisa una vez. Lo mensual avisa sólo 7 días
+antes (`domain/servicios.py`).
+
 Es un chequeo del planificador (`shift/application/scheduler.py`), con su
 mismo contrato. Lo registra `app/main.py`.
 """
 
 import logging
+from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
+from decimal import Decimal
 from html import escape
 
 from sqlalchemy import delete
@@ -30,6 +36,7 @@ from app.modules.admin.domain.servicios import (
     Vencimiento,
     aviso_que_toca,
     dias_que_faltan,
+    proximo,
 )
 from app.modules.admin.infrastructure.expirations import SqlAlchemyExpirationRepository
 from app.modules.notification.api.dependencies import get_email_sender
@@ -64,10 +71,19 @@ def _cuando(dias: int) -> str:
     return f"vence en {dias} días"
 
 
+def importe_texto(importe: Decimal, moneda: str) -> str:
+    """`USD 7`, `USD 7,50`, `$ 12.500`: como se escribe en Argentina."""
+    entero, _, centavos = f"{importe:,.2f}".partition(".")
+    numero = entero.replace(",", ".") + ("" if centavos == "00" else f",{centavos}")
+    return f"{'$' if moneda == 'ARS' else moneda} {numero}"
+
+
 def aviso_html(vencimientos: list[Vencimiento], hoy: date) -> str:
+    """`vence` de cada uno ya es la fecha que se avisa."""
     filas = "".join(
         f"<li><strong>{escape(v.servicio)}: {escape(v.concepto)}</strong> "
         f"{_cuando(dias_que_faltan(v.vence, hoy))} ({v.vence.strftime('%d/%m/%Y')})."
+        + (f" {importe_texto(v.importe, v.moneda)}." if v.importe is not None else "")
         + (f" {escape(v.nota)}" if v.nota else "")
         + "</li>"
         for v in vencimientos
@@ -119,8 +135,10 @@ async def run_expiration_notices(
     async with (sessions or AsyncSessionLocal)() as session:
         # Si la base falla acá, la excepción sube: el planificador reintenta
         # en un rato y `_done_day` no quedó puesto.
-        for vencimiento in await SqlAlchemyExpirationRepository(session).list():
-            umbral = aviso_que_toca(vencimiento.vence, hoy)
+        for cargado in await SqlAlchemyExpirationRepository(session).list():
+            # De acá en más `vence` es la fecha que se avisa: la próxima.
+            vencimiento = replace(cargado, vence=proximo(cargado, hoy))
+            umbral = aviso_que_toca(vencimiento.vence, hoy, vencimiento.repite)
             if umbral is None:
                 continue
             try:
@@ -139,7 +157,8 @@ async def run_expiration_notices(
         return manana
 
     sender = email_sender or get_email_sender()
-    primero = por_avisar[0]  # la lista viene ordenada: el que vence antes
+    por_avisar.sort(key=lambda v: v.vence)
+    primero = por_avisar[0]  # el que vence antes
     dias = dias_que_faltan(primero.vence, hoy)
     subject = f"Oído: {primero.concepto} {_cuando(dias)}"
     if len(por_avisar) > 1:
@@ -159,7 +178,7 @@ async def run_expiration_notices(
         # vencimiento que no avisó no puede quedar como avisado.
         async with (sessions or AsyncSessionLocal)() as session:
             for vencimiento in por_avisar:
-                umbral = aviso_que_toca(vencimiento.vence, hoy)
+                umbral = aviso_que_toca(vencimiento.vence, hoy, vencimiento.repite)
                 await session.execute(
                     delete(DailyNoticeModel).where(
                         DailyNoticeModel.name == f"vence:{vencimiento.id.hex}:{umbral}",

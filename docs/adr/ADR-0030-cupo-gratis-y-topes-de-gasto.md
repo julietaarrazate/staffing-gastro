@@ -150,3 +150,13 @@ tabla van las notas de Render.
   forma que se pueda leer: la admin lo carga a mano en la misma pantalla y el
   backend manda un mail 30 y 7 días antes
   (`backend/app/modules/admin/infrastructure/expiration_notice.py`).
+- **Importe, moneda y repetición (2026-12-26).** Cada vencimiento puede decir
+  cuánto es, en pesos o en dólares, y si se repite todos los meses o todos los
+  años: la pantalla pasa a ser un almanaque que dice cuánto hay que pagar cada
+  mes. Tres reglas: **las monedas nunca se suman entre sí** (un total por
+  moneda, sin tipo de cambio); lo que se repite **avisa por su próxima fecha**
+  (una vez por vuelta); y **lo mensual avisa sólo 7 días antes**, porque está
+  siempre a menos de 30 días de su próxima fecha y un mail por mes que no dice
+  nada enseña a no leerlos. Lo que cae el 29, 30 o 31 pasa al último día en los
+  meses que no llegan. Las fechas las calcula el backend
+  (`admin/domain/servicios.py`: `fechas_de`, `proximo`); la pantalla no.

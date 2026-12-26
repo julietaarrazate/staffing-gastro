@@ -6,6 +6,7 @@ reactivar, verificar, promover) reutiliza el repositorio de identidad.
 
 import logging
 from collections.abc import Awaitable, Callable
+from datetime import date
 from typing import Annotated
 from uuid import UUID
 
@@ -705,13 +706,19 @@ def _vencimiento(vista: VencimientoVista) -> VencimientoResponse:
         concepto=v.concepto,
         vence=v.vence,
         nota=v.nota,
+        importe=v.importe,
+        moneda=v.moneda,
+        repite=v.repite,
+        proximo=vista.proximo,
         dias=vista.dias,
         semaforo=vista.semaforo,
+        fechas=vista.fechas,
     )
 
 
-def _servicios(resumen: ResumenServicios) -> ServiciosResponse:
+def _servicios(resumen: ResumenServicios, hoy: date) -> ServiciosResponse:
     return ServiciosResponse(
+        hoy=hoy,
         aviso_porcentaje=settings.quota_alert_percent,
         critico_porcentaje=max(
             settings.quota_alert_percent_critical, settings.quota_alert_percent
@@ -740,6 +747,8 @@ def _servicios(resumen: ResumenServicios) -> ServiciosResponse:
             for s in resumen.servicios
         ],
         vencimientos=[_vencimiento(v) for v in resumen.vencimientos],
+        almanaque_desde=resumen.almanaque_desde,
+        almanaque_hasta=resumen.almanaque_hasta,
     )
 
 
@@ -749,7 +758,8 @@ def _servicios(resumen: ResumenServicios) -> ServiciosResponse:
     summary="Uso y cupo de cada servicio externo, y lo que vence",
 )
 async def get_servicios(_: AdminDep, service: ServiciosDep):
-    return _servicios(await service.resumen(hoy_art()))
+    hoy = hoy_art()
+    return _servicios(await service.resumen(hoy), hoy)
 
 
 @router.post(
@@ -767,6 +777,9 @@ async def add_vencimiento(
             concepto=payload.concepto,
             vence=payload.vence,
             nota=payload.nota,
+            importe=payload.importe,
+            moneda=payload.moneda,
+            repite=payload.repite,
             hoy=hoy_art(),
         )
     except DemasiadosVencimientosError as exc:
@@ -804,6 +817,9 @@ async def edit_vencimiento(
             concepto=payload.concepto,
             vence=payload.vence,
             nota=payload.nota,
+            importe=payload.importe,
+            moneda=payload.moneda,
+            repite=payload.repite,
             hoy=hoy_art(),
         )
     except VencimientoNoEncontradoError as exc:

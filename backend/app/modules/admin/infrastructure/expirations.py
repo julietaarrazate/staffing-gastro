@@ -12,7 +12,15 @@ from app.modules.admin.infrastructure.models import ServiceExpirationModel
 
 def _a_dominio(row: ServiceExpirationModel) -> Vencimiento:
     return Vencimiento(
-        id=row.id, servicio=row.service, concepto=row.concept, vence=row.expires_on, nota=row.note
+        id=row.id,
+        servicio=row.service,
+        concepto=row.concept,
+        vence=row.expires_on,
+        nota=row.note,
+        importe=row.amount,
+        # La base acota estos dos con un CHECK.
+        moneda=row.currency,
+        repite=row.repeats,
     )
 
 
@@ -46,6 +54,9 @@ class SqlAlchemyExpirationRepository(ExpirationRepository):
                 concept=vencimiento.concepto,
                 expires_on=vencimiento.vence,
                 note=vencimiento.nota,
+                amount=vencimiento.importe,
+                currency=vencimiento.moneda,
+                repeats=vencimiento.repite,
             )
         )
         await self._session.commit()
@@ -58,6 +69,9 @@ class SqlAlchemyExpirationRepository(ExpirationRepository):
         row.concept = vencimiento.concepto
         row.expires_on = vencimiento.vence
         row.note = vencimiento.nota
+        row.amount = vencimiento.importe
+        row.currency = vencimiento.moneda
+        row.repeats = vencimiento.repite
         await self._session.commit()
 
     async def delete(self, vencimiento_id: UUID) -> None:

@@ -2,6 +2,7 @@
 vencimientos cargados a mano y mail 30 y 7 días antes (ADR-0030)."""
 
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 from uuid import uuid4
 
 import pytest
@@ -16,10 +17,14 @@ from app.modules.admin.application.servicios import ServiceUsageReader
 from app.modules.admin.domain.servicios import (
     CATALOGO,
     Medicion,
+    Vencimiento,
     aviso_que_toca,
+    fechas_de,
     peor,
+    proximo,
     semaforo_de_uso,
     semaforo_de_vencimiento,
+    ventana_del_almanaque,
 )
 from app.modules.admin.infrastructure import expiration_notice
 from app.modules.admin.infrastructure.expiration_notice import run_expiration_notices
@@ -98,6 +103,77 @@ def test_que_aviso_toca_segun_los_dias_que_faltan():
     assert semaforo_de_vencimiento(HOY - timedelta(days=3), HOY) == "rojo"
 
 
+def _vencimiento(vence: date, repite: str = "no") -> Vencimiento:
+    return Vencimiento(id=uuid4(), servicio="Render", concepto="Plan", vence=vence, repite=repite)
+
+
+def test_lo_mensual_cae_el_mismo_dia_y_a_fin_de_mes_no_saltea_ninguno():
+    fin_de_mes = _vencimiento(date(2026, 12, 31), "mensual")
+    assert fechas_de(fin_de_mes, date(2026, 12, 1), date(2027, 4, 30)) == [
+        date(2026, 12, 31),
+        date(2027, 1, 31),
+        date(2027, 2, 28),
+        date(2027, 3, 31),
+        date(2027, 4, 30),
+    ]
+    # Nunca antes de la primera fecha: lo cargado hoy no inventa pagos viejos.
+    a_mitad = _vencimiento(date(2027, 1, 15), "mensual")
+    assert fechas_de(a_mitad, date(2026, 11, 1), date(2027, 2, 28)) == [
+        date(2027, 1, 15),
+        date(2027, 2, 15),
+    ]
+    # Y el borde del rango entra: un día antes queda afuera.
+    assert fechas_de(a_mitad, date(2027, 2, 15), date(2027, 3, 14)) == [date(2027, 2, 15)]
+
+
+def test_lo_anual_cae_una_vez_por_anio_y_el_29_de_febrero_pasa_al_28():
+    bisiesto = _vencimiento(date(2028, 2, 29), "anual")
+    assert fechas_de(bisiesto, date(2027, 1, 1), date(2032, 12, 31)) == [
+        date(2028, 2, 29),
+        date(2029, 2, 28),
+        date(2030, 2, 28),
+        date(2031, 2, 28),
+        date(2032, 2, 29),
+    ]
+
+
+def test_lo_que_no_se_repite_vence_una_sola_vez_aunque_ya_haya_pasado():
+    viejo = _vencimiento(date(2026, 3, 10))
+    assert fechas_de(viejo, date(2026, 1, 1), date(2028, 12, 31)) == [date(2026, 3, 10)]
+    assert fechas_de(viejo, date(2026, 4, 1), date(2028, 12, 31)) == []
+    assert proximo(viejo, HOY) == date(2026, 3, 10)
+
+
+def test_la_proxima_fecha_de_lo_que_se_repite_es_de_hoy_en_adelante():
+    mensual = _vencimiento(date(2026, 10, 31), "mensual")
+    assert proximo(mensual, HOY) == date(2026, 12, 31)
+    assert proximo(mensual, date(2027, 2, 28)) == date(2027, 2, 28)  # hoy cuenta
+    assert proximo(mensual, date(2027, 3, 1)) == date(2027, 3, 31)
+    assert proximo(mensual, date(2026, 12, 31)) == date(2026, 12, 31)
+    assert proximo(_vencimiento(date(2026, 12, 5), "mensual"), HOY) == date(2027, 1, 5)
+    anual = _vencimiento(date(2026, 1, 18), "anual")
+    assert proximo(anual, HOY) == date(2027, 1, 18)
+    assert proximo(anual, date(2027, 1, 18)) == date(2027, 1, 18)
+    # Todavía no llegó la primera: es esa.
+    assert proximo(_vencimiento(date(2027, 5, 2), "mensual"), HOY) == date(2027, 5, 2)
+
+
+def test_lo_mensual_no_usa_la_ventana_de_30_dias():
+    a_20 = HOY + timedelta(days=20)
+    assert aviso_que_toca(a_20, HOY, "mensual") is None
+    assert aviso_que_toca(a_20, HOY, "anual") == 30
+    assert aviso_que_toca(HOY + timedelta(days=7), HOY, "mensual") == 7
+    assert semaforo_de_vencimiento(a_20, HOY, "mensual") == "verde"
+    assert semaforo_de_vencimiento(a_20, HOY, "anual") == "amarillo"
+    assert semaforo_de_vencimiento(HOY + timedelta(days=7), HOY, "mensual") == "rojo"
+
+
+def test_el_almanaque_va_de_un_anio_atras_a_dos_adelante():
+    assert ventana_del_almanaque(HOY) == (date(2025, 12, 1), date(2028, 12, 31))
+    assert ventana_del_almanaque(date(2027, 2, 28)) == (date(2026, 2, 1), date(2029, 2, 28))
+    assert ventana_del_almanaque(date(2026, 1, 31)) == (date(2025, 1, 1), date(2028, 1, 31))
+
+
 # --- Pantalla ---------------------------------------------------------------
 
 
@@ -165,6 +241,9 @@ async def test_cargar_corregir_y_borrar_un_vencimiento_queda_en_el_registro(
         "verde",
         None,
     )
+    # Sin los datos nuevos queda como antes: sin importe y sin repetirse.
+    assert (fila["importe"], fila["moneda"], fila["repite"]) == (None, "USD", "no")
+    assert (fila["proximo"], fila["fechas"]) == (lejos, [lejos])
 
     editado = await client.put(
         f"{API}/admin/servicios/vencimientos/{fila['id']}",
@@ -213,6 +292,11 @@ async def test_lo_que_no_existe_es_404_y_lo_mal_cargado_422(
         {**cuerpo, "vence": "2206-06-01"},
         {**cuerpo, "vence": "mañana"},
         {**cuerpo, "nota": "x" * 301},
+        {**cuerpo, "importe": "-1"},
+        {**cuerpo, "importe": "7.999"},
+        {**cuerpo, "importe": "12345678901234"},
+        {**cuerpo, "moneda": "EUR"},
+        {**cuerpo, "repite": "semanal"},
     ):
         assert (await client.post(url, headers=admin, json=malo)).status_code == 422, malo
 
@@ -234,6 +318,73 @@ async def test_los_vencimientos_salen_del_que_vence_antes(
         ("Segundo", 20, "amarillo"),
         ("Tercero", 90, "verde"),
     ]
+
+
+async def test_un_vencimiento_guarda_importe_moneda_y_repeticion(
+    client: AsyncClient, session_factory, uso
+):
+    admin = await make_admin(client, session_factory, "srv_admin5@test.com")
+    url = f"{API}/admin/servicios/vencimientos"
+    hoy = hoy_art()
+    hace_40 = hoy - timedelta(days=40)
+    creado = await client.post(
+        url,
+        headers=admin,
+        json={
+            "servicio": "render",
+            "concepto": "Plan Starter",
+            "vence": hace_40.isoformat(),
+            "importe": "7.5",
+            "moneda": "USD",
+            "repite": "mensual",
+        },
+    )
+    assert creado.status_code == 201, creado.text
+    fila = creado.json()
+    assert (fila["importe"], fila["moneda"], fila["repite"]) == ("7.50", "USD", "mensual")
+    # Empezó hace 40 días y se repite: lo que cuenta es la próxima fecha.
+    assert fila["vence"] == hace_40.isoformat()
+    assert 0 <= fila["dias"] <= 31
+    assert fila["proximo"] == (hoy + timedelta(days=fila["dias"])).isoformat()
+    assert fila["proximo"] in fila["fechas"]
+    assert fila["fechas"][0] == hace_40.isoformat() and len(fila["fechas"]) == 26
+
+    en_pesos = await client.post(
+        url,
+        headers=admin,
+        json={
+            "servicio": "NIC Argentina",
+            "concepto": "Dominio",
+            "vence": (hoy + timedelta(days=400)).isoformat(),
+            "importe": "12500",
+            "moneda": "ARS",
+            "repite": "anual",
+        },
+    )
+    assert en_pesos.status_code == 201, en_pesos.text
+    assert (en_pesos.json()["importe"], en_pesos.json()["moneda"]) == ("12500.00", "ARS")
+
+    pantalla = (await client.get(f"{API}/admin/servicios", headers=admin)).json()
+    # Lo mensual, aunque se cargó con una fecha vieja, va antes que lo de acá
+    # a 400 días: el orden es por la próxima fecha.
+    assert [v["concepto"] for v in pantalla["vencimientos"]] == ["Plan Starter", "Dominio"]
+    assert pantalla["almanaque_desde"] < hace_40.isoformat() < pantalla["almanaque_hasta"]
+    assert pantalla["hoy"] == hoy.isoformat()
+
+    # Corregirlo sin importe y sin repetición lo deja como un recordatorio de
+    # una sola vez, que ya pasó.
+    corregido = await client.put(
+        f"{url}/{fila['id']}",
+        headers=admin,
+        json={"servicio": "render", "concepto": "Plan Starter", "vence": hace_40.isoformat()},
+    )
+    assert corregido.status_code == 200, corregido.text
+    assert (
+        corregido.json()["importe"],
+        corregido.json()["repite"],
+        corregido.json()["dias"],
+        corregido.json()["semaforo"],
+    ) == (None, "no", -40, "rojo")
 
 
 # --- Lectura de los mails para el panel ---------------------------------------
@@ -282,10 +433,17 @@ async def test_lo_que_sale_a_la_red_se_lee_una_vez_cada_diez_minutos(session_fac
 # --- Mail de vencimientos -----------------------------------------------------
 
 
-async def _cargar(session_factory, concepto: str, vence: date, nota: str | None = None):
+async def _cargar(
+    session_factory, concepto: str, vence: date, nota: str | None = None, **datos
+):
     async with session_factory() as session:
         fila = ServiceExpirationModel(
-            id=uuid4(), service="NIC Argentina", concept=concepto, expires_on=vence, note=nota
+            id=uuid4(),
+            service="NIC Argentina",
+            concept=concepto,
+            expires_on=vence,
+            note=nota,
+            **datos,
         )
         session.add(fila)
         await session.commit()
@@ -328,6 +486,49 @@ async def test_avisa_a_los_30_y_a_los_7_dias_una_vez_cada_uno(session_factory):
     # Ya vencido no avisa más.
     await _pasada(session_factory, sender, A_LAS_10 + timedelta(days=31))
     assert len(sender.sent) == 2
+
+
+async def test_lo_mensual_avisa_7_dias_antes_de_cada_vuelta_y_nunca_a_los_30(session_factory):
+    sender = FakeEmailSender()
+    primera = HOY + timedelta(days=20)  # 8/1/2027
+    await _cargar(
+        session_factory, "Plan Starter", primera, amount=Decimal("7"), currency="USD",
+        repeats="mensual",
+    )
+    # A 20 días, lo que no se repite avisaría; lo mensual, no.
+    await _pasada(session_factory, sender)
+    assert sender.sent == []
+
+    await _pasada(session_factory, sender, A_LAS_10 + timedelta(days=13))
+    await _pasada(session_factory, sender, A_LAS_10 + timedelta(days=14))
+    assert [m.subject for m in sender.sent] == ["Oído: Plan Starter vence en 7 días"]
+    assert "08/01/2027" in sender.sent[0].html and "USD 7." in sender.sent[0].html
+
+    # Pasó la primera: el mes siguiente avisa de nuevo, por la fecha nueva.
+    un_mes_despues = datetime(2027, 2, 1, 10, 0, tzinfo=ARG_TZ)
+    await _pasada(session_factory, sender, un_mes_despues - timedelta(days=5))
+    assert len(sender.sent) == 1
+    await _pasada(session_factory, sender, un_mes_despues)
+    await _pasada(session_factory, sender, un_mes_despues + timedelta(days=1))
+    assert len(sender.sent) == 2
+    assert "08/02/2027" in sender.sent[1].html
+
+
+async def test_lo_anual_avisa_por_su_proxima_fecha_y_el_que_vence_antes_va_en_el_asunto(
+    session_factory,
+):
+    sender = FakeEmailSender()
+    # Se cargó con la fecha del año pasado: la que cuenta es el 18/1/2027.
+    await _cargar(
+        session_factory, "Dominio", date(2026, 1, 18), amount=Decimal("12500.5"),
+        currency="ARS", repeats="anual",
+    )
+    # Con una primera fecha posterior, pero vence antes.
+    await _cargar(session_factory, "Prueba gratis", HOY + timedelta(days=2))
+    await _pasada(session_factory, sender)
+    assert len(sender.sent) == 1
+    assert sender.sent[0].subject == "Oído: Prueba gratis vence en 2 días (y 1 más)"
+    assert "vence en 30 días (18/01/2027). $ 12.500,50." in sender.sent[0].html
 
 
 async def test_varios_van_en_un_mail_y_lo_cargado_tarde_recibe_solo_el_de_7(session_factory):
