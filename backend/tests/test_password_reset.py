@@ -354,8 +354,8 @@ async def test_reset_password_deja_el_mail_confirmado_y_da_la_bienvenida_una_vez
 ):
     """Quien restablece la contraseña usó un enlace que llegó a su casilla: el
     mail es suyo. Antes seguía figurando sin confirmar."""
-    await register_user(client, email="confirma@staffya.com", password="viejaClave123")
-    antes = await login(client, "confirma@staffya.com", "viejaClave123")
+    await register_user(client, email="confirma@staffya.com")
+    antes = await login(client, "confirma@staffya.com")
     assert antes["user"]["is_verified"] is False
 
     async def restablecer(nueva: str) -> None:

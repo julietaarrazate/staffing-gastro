@@ -12,12 +12,12 @@ from httpx import AsyncClient
 from app.core.body_limit import MAX_BODY_BYTES, TOO_LARGE_DETAIL
 from app.core.config import settings
 from app.core.paginacion import MAX_OFFSET
-from tests.conftest import auth_headers
+from tests.conftest import DEFAULT_PASSWORD, auth_headers
 
 pytestmark = pytest.mark.asyncio
 
 API = "/api/v1"
-LOGIN = {"email": "nadie@staffya.com", "password": "unaClaveLarga1"}
+LOGIN = {"email": "nadie@staffya.com", "password": DEFAULT_PASSWORD}
 
 
 async def test_un_pedido_mas_grande_que_el_tope_es_413(client: AsyncClient):
