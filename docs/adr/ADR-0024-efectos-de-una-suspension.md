@@ -190,3 +190,18 @@ trabajándose mientras tanto: la salida tiene que ser la hora real, y la marca
 quien mira el caso); y marcar pagado (el pago pasa fuera de la app y lo
 declara el comercio).
 
+## Actualización 2026-12-26: las invitaciones de un comercio suspendido
+
+El ADR no nombraba las invitaciones a un turno ([ADR-0046](./ADR-0046-invitar-a-un-turno.md)).
+La invitación de un comercio suspendido seguía «vigente» para la persona, aceptarla la dejaba
+confirmada en un turno oculto y el detalle de ese turno le daba 404.
+
+Siguen la regla de los turnos abiertos (punto 1: se ocultan, no se tocan):
+
+- en «mis invitaciones» no aparece la que todavía se podía aceptar;
+- aceptarla responde 404, como el detalle del turno;
+- si la cuenta se reactiva antes de que venza, vuelve a verse y a valer. No se la da por
+  vencida al suspender: vence sola con su plazo.
+
+Las ya aceptadas, rechazadas o vencidas quedan como historial. Vive en
+`shift/application/invitaciones.py` (`mis_invitaciones`, `aceptar_invitacion`).

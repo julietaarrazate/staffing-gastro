@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { getErrorMessage, isPlanLimitError } from "@/lib/errors";
+import { soltarBorradorTurnoDe } from "@/lib/borrador-turno";
 import { faltaPerfilTras400 } from "@/lib/perfil-faltante";
 import { bienvenidaHref } from "@/lib/safe-next";
 import { useRequireAuth } from "@/lib/use-require-auth";
@@ -385,6 +386,10 @@ function MyShiftsPanel() {
           keyFor(key),
         );
         clearIdempotencyKey(key);
+        // Si «Publicar turno» había dejado en esta pestaña un borrador atado a
+        // este turno (el del tope del plan, o uno que falló al publicar), ya
+        // no vale: el turno cambió acá.
+        soltarBorradorTurnoDe(id);
         if (action === "publish") medir("turno_publicado", { origen: "borrador" });
         if (action === "unassign") {
           // A elegir de nuevo. El panel se vuelve a pedir al volver.

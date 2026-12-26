@@ -153,6 +153,11 @@ class ShiftRepository(ABC):
         """Persiste un nuevo turno y lo devuelve."""
 
     @abstractmethod
+    async def add_many(self, shifts: list[Shift]) -> list[Shift]:
+        """Persiste varios turnos nuevos en una sola escritura: se guardan
+        todos o ninguno. Los devuelve en el mismo orden."""
+
+    @abstractmethod
     async def update(self, shift: Shift) -> Shift:
         """Actualiza un turno existente y lo devuelve."""
 

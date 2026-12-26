@@ -6,6 +6,8 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 
+from app.core.soltar_conexion import SoltarConexionDep
+from app.core.paginacion import OffsetDep
 from app.core.dt import parse_iso_datetime
 from app.core.gemini import (
     GeminiBlockedError,
@@ -115,7 +117,6 @@ ReviewsDep = Annotated[ReviewRepository, Depends(get_review_repository)]
 # no romper pantallas existentes, tope duro de 100 para no exponer tablas
 # completas cuando la plataforma crezca.
 LimitDep = Annotated[int, Query(ge=1, le=100)]
-OffsetDep = Annotated[int, Query(ge=0)]
 # Idempotencia (product/IDEMPOTENCIA_SPEC.md): sólo en las mutaciones de
 # cambio de estado listadas en el spec. Se declara SIEMPRE como el último
 # parámetro de dependencia de cada endpoint, después de `company_id`/
@@ -332,7 +333,10 @@ async def create_shift(
     summary="Interpretar una descripción en texto libre y precargar el wizard de turno",
 )
 async def parse_text(
-    payload: ParseShiftTextRequest, current_user: EmployerDep, request: Request
+    payload: ParseShiftTextRequest,
+    current_user: EmployerDep,
+    request: Request,
+    soltar_conexion: SoltarConexionDep,
 ) -> ParsedShiftDraftResponse:
     # Sólo PRECARGA el wizard — el comercio revisa y confirma cada paso a
     # mano en /shifts/new antes de publicar nada (la IA interpreta
@@ -353,6 +357,8 @@ async def parse_text(
         )
     _parse_shift_text_rate_limit.check(per_account_quota_key(current_user, request))
     _parse_shift_text_daily_limit.check(per_account_quota_key(current_user, request))
+    # La IA puede tardar: mientras tanto no se retiene la conexión a la base.
+    await soltar_conexion()
     try:
         draft = await parse_shift_text(payload.text)
     except GeminiBlockedError as exc:

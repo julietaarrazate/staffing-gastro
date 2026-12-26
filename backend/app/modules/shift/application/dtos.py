@@ -72,8 +72,9 @@ class EventData:
 
 @dataclass
 class EventResult:
-    """Resultado de publicar un evento: puede ser parcial si el plan del
-    comercio se quedó sin cupo a mitad de camino (`requested` > len(shifts))."""
+    """Resultado de publicar un evento. Se publica entero o no se publica
+    nada, así que `requested` es siempre `len(shifts)`; el campo queda porque
+    la respuesta de la API lo trae."""
 
     event_id: UUID
     requested: int

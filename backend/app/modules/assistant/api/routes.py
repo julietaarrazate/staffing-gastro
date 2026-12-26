@@ -9,6 +9,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
+from app.core.soltar_conexion import SoltarConexionDep
 from app.core.dt import parse_iso_datetime
 from app.core.gemini import (
     AssistantQueryResult,
@@ -115,6 +116,7 @@ async def query(
     service: ServiceDep,
     verification: VerificationDep,
     request: Request,
+    soltar_conexion: SoltarConexionDep,
 ) -> AssistantQueryResponse:
     quota_key = per_account_quota_key(current_user, request, account_key=str(company_id))
     # Vacío o sólo símbolos: se contesta sin gastar cupo ni llamar a Gemini.
@@ -135,6 +137,8 @@ async def query(
     # null. `None` si no hay suficiente historial — Gemini ignora el bloque
     # de contexto cuando no se lo mandamos.
     company_context = await service.build_context_summary(company_id)
+    # La IA puede tardar: mientras tanto no se retiene la conexión a la base.
+    await soltar_conexion()
     try:
         result = await interpret_assistant_query(payload.text, company_context)
     except GeminiBlockedError:
@@ -182,6 +186,7 @@ async def worker_query(
     payload: WorkerQueryRequest,
     current_user: WorkerUserDep,
     request: Request,
+    soltar_conexion: SoltarConexionDep,
 ) -> WorkerQueryResponse:
     quota_key = per_account_quota_key(current_user, request)
     if texto_sin_contenido(payload.text):
@@ -193,6 +198,7 @@ async def worker_query(
     _worker_query_rate_limit.check(quota_key)
     _worker_query_daily_limit.check(quota_key)
     remaining_today = _worker_query_daily_limit.remaining(quota_key)
+    await soltar_conexion()
     try:
         result = await interpret_worker_shift_query(payload.text)
     except GeminiBlockedError:

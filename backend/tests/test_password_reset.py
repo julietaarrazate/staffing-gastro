@@ -8,7 +8,10 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core import turnstile
+from app.core.config import settings
 from app.main import app
+from app.modules.identity.application import services as identity_services
 from app.modules.identity.infrastructure.models import PasswordResetTokenModel
 from app.modules.notification.api.dependencies import get_email_sender
 from app.modules.notification.infrastructure.fake_email_sender import FakeEmailSender
@@ -246,3 +249,133 @@ async def test_reset_rechaza_clave_de_un_solo_caracter_repetido(client: AsyncCli
     )
     assert response.status_code == 422
     assert "un solo carácter repetido" in response.text
+
+
+# --- Que nadie agote el cupo de mails (auditoría antes de la beta) ----------
+
+
+async def _envejecer_tokens(
+    session_factory: async_sessionmaker[AsyncSession], cuanto: timedelta
+) -> None:
+    """Corre para atrás la fecha de todos los pedidos de recuperación."""
+    async with session_factory() as session:
+        for model in (await session.execute(select(PasswordResetTokenModel))).scalars():
+            model.created_at = model.created_at - cuanto
+        await session.commit()
+
+
+async def test_forgot_password_tiene_un_tope_por_dia_por_cuenta(
+    client: AsyncClient,
+    fake_email_sender: FakeEmailSender,
+    session_factory: async_sessionmaker[AsyncSession],
+):
+    """Sin tope salía un mail urgente cada 5 minutos por cuenta, todo el día:
+    unas pocas cuentas alcanzaban para gastar el cupo diario y dejar a todo
+    el mundo sin mails. Ahora son 5 por cuenta cada 24 horas."""
+    await register_user(client, email="tope@staffya.com")
+    pedir = lambda: client.post(  # noqa: E731
+        "/api/v1/auth/forgot-password", json={"email": "tope@staffya.com"}
+    )
+    for _ in range(identity_services.PASSWORD_RESET_MAX_PER_DAY):
+        assert (await pedir()).status_code == 202
+        # Fuera de la ventana de reenvío de 5 minutos, dentro del mismo día.
+        await _envejecer_tokens(session_factory, timedelta(minutes=10))
+    enviados = len(fake_email_sender.sent)
+    assert enviados == 1 + identity_services.PASSWORD_RESET_MAX_PER_DAY
+
+    # El siguiente responde igual (no revela nada) y no manda nada.
+    assert (await pedir()).status_code == 202
+    assert len(fake_email_sender.sent) == enviados
+
+    # Al otro día vuelve a poder.
+    await _envejecer_tokens(session_factory, timedelta(hours=24))
+    assert (await pedir()).status_code == 202
+    assert len(fake_email_sender.sent) == enviados + 1
+
+
+async def test_forgot_password_no_le_manda_mail_a_una_cuenta_de_la_casa(
+    client: AsyncClient,
+    fake_email_sender: FakeEmailSender,
+    session_factory: async_sessionmaker[AsyncSession],
+    monkeypatch,
+):
+    """Las cuentas invitadas y de prueba (`@oido.beta`) no son de nadie y su
+    dirección no existe: cada pedido gastaba un mail del cupo en un rebote."""
+    with monkeypatch.context() as m:
+        m.setattr(identity_services, "is_reserved_email", lambda email: False)
+        await register_user(client, email="prueba.comercio@oido.beta")
+    enviados = len(fake_email_sender.sent)
+
+    response = await client.post(
+        "/api/v1/auth/forgot-password", json={"email": "Prueba.Comercio@OIDO.beta"}
+    )
+
+    assert response.status_code == 202
+    assert len(fake_email_sender.sent) == enviados
+    async with session_factory() as session:
+        assert (await session.execute(select(PasswordResetTokenModel))).scalars().first() is None
+
+
+async def test_forgot_password_pide_el_control_de_robot(
+    client: AsyncClient, fake_email_sender: FakeEmailSender, monkeypatch
+):
+    """Ingreso y registro ya lo pedían; recuperar la contraseña, que también
+    manda un mail, no."""
+    await register_user(client, email="robot@staffya.com")
+    enviados = len(fake_email_sender.sent)
+    monkeypatch.setattr(settings, "turnstile_secret_key", "clave-turnstile")
+    turnstile.reset()
+
+    async def falso_siteverify(token: str, ip: str) -> bool:
+        return token == "token-bueno"
+
+    monkeypatch.setattr(turnstile, "_siteverify", falso_siteverify)
+    try:
+        sin_token = await client.post(
+            "/api/v1/auth/forgot-password", json={"email": "robot@staffya.com"}
+        )
+        assert sin_token.status_code == 400
+        assert "robot" in sin_token.json()["detail"]
+        assert len(fake_email_sender.sent) == enviados
+
+        con_token = await client.post(
+            "/api/v1/auth/forgot-password",
+            json={"email": "robot@staffya.com"},
+            headers={"X-Turnstile-Token": "token-bueno"},
+        )
+        assert con_token.status_code == 202
+        assert len(fake_email_sender.sent) == enviados + 1
+    finally:
+        turnstile.reset()
+
+
+async def test_reset_password_deja_el_mail_confirmado_y_da_la_bienvenida_una_vez(
+    client: AsyncClient, fake_email_sender: FakeEmailSender
+):
+    """Quien restablece la contraseña usó un enlace que llegó a su casilla: el
+    mail es suyo. Antes seguía figurando sin confirmar."""
+    await register_user(client, email="confirma@staffya.com")
+    antes = await login(client, "confirma@staffya.com")
+    assert antes["user"]["is_verified"] is False
+
+    async def restablecer(nueva: str) -> None:
+        await client.post(
+            "/api/v1/auth/forgot-password", json={"email": "confirma@staffya.com"}
+        )
+        token = _extract_token(fake_email_sender.sent[-1].html)
+        resp = await client.post(
+            "/api/v1/auth/reset-password", json={"token": token, "new_password": nueva}
+        )
+        assert resp.status_code == 204, resp.text
+
+    await restablecer("nuevaClave456")
+
+    despues = await login(client, "confirma@staffya.com", "nuevaClave456")
+    assert despues["user"]["is_verified"] is True
+    # La bienvenida de quien trabaja (la cuenta de `register_user`).
+    es_bienvenida = lambda m: m.subject.startswith("Ya estás en Oído")  # noqa: E731
+    assert len([m for m in fake_email_sender.sent if es_bienvenida(m)]) == 1
+
+    # Una segunda vez no repite la bienvenida.
+    await restablecer("otraClave789")
+    assert len([m for m in fake_email_sender.sent if es_bienvenida(m)]) == 1

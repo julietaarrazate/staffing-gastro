@@ -176,6 +176,12 @@ PASSWORD_RESET_TOKEN_TTL = timedelta(hours=1)
 # Rate-limit silencioso de reenvío: si ya hay un token vigente creado hace
 # menos de esta ventana, no se genera/manda otro (ver `request_password_reset`).
 PASSWORD_RESET_RESEND_WINDOW = timedelta(minutes=5)
+# Tope por cuenta: pedidos de recuperación que mandan mail en 24 horas. Cada
+# uno gasta un mail urgente del cupo diario, que es de todos: agotado, ese día
+# nadie confirma su cuenta ni cambia su clave. A quien de verdad se olvidó la
+# contraseña le sobran.
+PASSWORD_RESET_MAX_PER_DAY = 5
+PASSWORD_RESET_DAY = timedelta(hours=24)
 
 # La vigencia del token de verificación de email (`EMAIL_VERIFICATION_TOKEN_TTL`,
 # en `email_confirmation.py`) es más larga que la de reset de contraseña
@@ -1164,7 +1170,12 @@ class IdentityService:
         no la cuenta (ver `identity/api/routes.py::forgot_password`). Si el
         usuario ya tiene un token vigente sin usar creado hace menos de
         `PASSWORD_RESET_RESEND_WINDOW`, tampoco genera ni manda uno nuevo
-        (rate-limit silencioso de reenvío)."""
+        (rate-limit silencioso de reenvío). Con `PASSWORD_RESET_MAX_PER_DAY`
+        pedidos en las últimas 24 horas, tampoco. Y a una cuenta de la casa
+        (`is_reserved_email`: invitadas y de prueba) no se le manda nada: no
+        es de nadie y su dirección no existe."""
+        if is_reserved_email(email):
+            return
         user = await self._users.get_by_email(email)
         if user is None:
             return
@@ -1172,6 +1183,14 @@ class IdentityService:
         now = datetime.now(timezone.utc)
         latest = await self._reset_tokens.get_latest_unused_for_user(user.id)
         if latest is not None and latest.created_within(PASSWORD_RESET_RESEND_WINDOW, now):
+            return
+        recientes = await self._reset_tokens.list_latest_for_user(
+            user.id, PASSWORD_RESET_MAX_PER_DAY
+        )
+        if len(recientes) >= PASSWORD_RESET_MAX_PER_DAY and all(
+            t.created_within(PASSWORD_RESET_DAY, now) for t in recientes
+        ):
+            logger.warning("password_reset.tope_diario user_id=%s", user.id)
             return
 
         raw_token = secrets.token_urlsafe(32)
@@ -1231,6 +1250,13 @@ class IdentityService:
         # refresh activas (OWASP: una sesión robada no sobrevive al reset).
         # Si el token ya no servía no se escribe nada.
         user.hashed_password = hashed_password
+        # El enlace llegó a su casilla y lo usó: el mail es suyo. Queda
+        # confirmado en la misma escritura (entrar con Google hace lo mismo);
+        # sin esto, quien nunca abrió el mail de confirmación seguía viendo
+        # «confirmá tu email» después de haberlo demostrado.
+        confirma_el_mail = not user.is_verified
+        if confirma_el_mail:
+            user.verify()
         changed = await self._users.change_credentials(
             user,
             now=datetime.now(timezone.utc),
@@ -1239,6 +1265,9 @@ class IdentityService:
         if not changed:
             raise PasswordResetTokenInvalidError()
         await self._close_live_connections(user.id)
+        if confirma_el_mail:
+            # La bienvenida sale una sola vez, al confirmar (`verify_email`).
+            await self._send_welcome_email(user)
         return user.email
 
     async def _send_verification_email(self, user: User) -> None:

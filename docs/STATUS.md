@@ -49,6 +49,7 @@ todas (2026-12-24); **cada paso a producción lleva su «sí»**. Cuando no qued
 | 5 | Lo acordado no cambia: el pago de un turno publicado sólo sube, y «Voy», «Confirmar» y «Puedo ir ya» valen para lo que la persona vio ([historial](./historial/2026-12-24-lo-acordado-no-cambia.md), [ADR-0056](./adr/ADR-0056-lo-acordado-no-cambia.md)) | ✅ En producción (#960) |
 | 6 | Un chat abierto no ocupa la base, cada imagen es de la cuenta que la subió, y el título «Así lo van a ver» se lee en claro ([historial](./historial/2026-12-24-chats-imagenes-y-un-titulo.md)) | ✅ En producción (#963) |
 | 7 | «Hubo un problema»: cualquiera de las dos partes avisa que un turno salió mal antes de que se cierre solo; el turno queda en pausa y lo resuelve la administración ([historial](./historial/2026-12-26-hubo-un-problema.md), [ADR-0057](./adr/ADR-0057-hubo-un-problema.md)) | ✅ En producción (#964) |
+| 8 | «Publicar turno» no cambia un turno que ya está publicado: antes de tocar un turno que ya existía mira que siga siendo un borrador, y el Panel suelta el borrador de la pestaña ([historial](./historial/2026-12-26-publicar-turno-no-pisa-el-publicado.md)) | ✅ En producción (#967) |
 | Fase 1 | No perder lo que uno escribe: editar un turno, los chats y Soporte, el motivo cuando falla una postulación y el aviso del teléfono ([historial](./historial/2026-12-26-no-perder-lo-escrito.md)) | ✅ En producción (#966) |
 
 El 2026-12-24 se repasó lo que ya estaba en producción (nada para volver atrás) y se evaluaron
@@ -60,10 +61,12 @@ página privada; cada tanda espera el ok de Julieta antes de programarse.
 
 1. **Fase 1, no perder lo que uno escribe:** editar un turno, los chats, el motivo cuando falla
    una postulación y el aviso del teléfono. Hecha (#966, fila «Fase 1» de la tabla). Su
-   segundo repaso dejó un hallazgo **para antes de abrir**, que va en un PR propio:
-   «Publicar turno» puede retomar un borrador que ya se publicó desde el Panel y pisarlo
-   (sección 12 de las notas).
+   segundo repaso dejó un hallazgo **para antes de abrir**: «Publicar turno» podía retomar
+   un borrador que ya se había publicado desde el Panel y pisarlo. Hecho (#967, fila 8).
 2. **Fase 2, servidor y datos.** Suma tres hallazgos del 2026-12-26 (sección 11 de las notas).
+   La primera parte está hecha (#967, junto con «Publicar turno», para que las pruebas de
+   GitHub corrieran una sola vez; [historial](./historial/2026-12-26-fase-2-servidor-y-datos.md),
+   que dice qué quedó para otra tanda).
 3. **Fase 3, publicar más rápido**, y el ensayo general (`tools/e2e-local/`) al día. Suma dos
    hallazgos del 2026-12-26 que llevan decisión de Julieta (misma sección).
 4. **Fase 4, textos legales:** en una sola versión nueva, al final
@@ -204,6 +207,10 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
   test, en commits intermedios del #876; el código que llegó a `main` ya no las tiene. El #876 se
   mergeó con ese check en rojo por decisión de Abril (2026-12-17). Se resuelve en el panel de
   GitGuardian: cada incidente → «Ignore» → «False positive».
+- 🟡 **Para Julieta: otros dos avisos de GitGuardian para marcar como falso positivo**
+  (incidentes 44323700 y 44323699, «Generic Password»). Eran dos contraseñas inventadas de
+  cuentas de prueba, en la primera subida del PR #968, que se cerró sin mergear: su contenido
+  entró por el #967 y el código de `main` no las agrega. Mismo camino en el panel.
 - 🟠 **Dos altas simultáneas con Google del mismo email** (o la primera cuenta invitada pedida
   dos veces a la vez) terminan en error interno para una de las dos; la otra entra. El alta por
   mail ya contesta 409 (ADR-0040). Sin decidir si se arregla y cómo.

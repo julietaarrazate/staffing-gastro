@@ -11,6 +11,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
+from app.core.paginacion import OffsetDep
 from app.core.config import settings
 from app.core.log_privacy import mask_email
 from app.core.tz import hoy_art
@@ -89,7 +90,6 @@ NamesDep = Annotated[
     Callable[[list[UUID]], Awaitable[dict[UUID, str]]], Depends(get_user_names)
 ]
 LimitDep = Annotated[int, Query(ge=1, le=100)]
-OffsetDep = Annotated[int, Query(ge=0)]
 
 
 @router.get("/stats", response_model=PlatformStatsResponse, summary="Métricas de la plataforma")

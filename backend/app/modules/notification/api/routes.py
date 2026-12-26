@@ -14,6 +14,7 @@ from fastapi import (
     status,
 )
 
+from app.core.paginacion import OffsetDep
 from app.core.config import settings as app_settings
 from app.core.rate_limit import RateLimiter
 from app.core.ws_manager import ws_manager
@@ -58,7 +59,6 @@ ServiceDep = Annotated[NotificationService, Depends(get_notification_service)]
 PushServiceDep = Annotated[PushService, Depends(get_push_service)]
 CurrentUserDep = Annotated[User, Depends(get_current_user)]
 LimitDep = Annotated[int, Query(ge=1, le=100)]
-OffsetDep = Annotated[int, Query(ge=0)]
 
 
 @router.get(

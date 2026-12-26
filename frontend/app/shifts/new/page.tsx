@@ -11,10 +11,13 @@ import { useIdempotencyKeys } from "@/lib/idempotency";
 import { pasoAlcanzable, pasoDeUrl, urlDePaso } from "@/lib/paso-url";
 import {
   CLAVE_KEYS_TURNO,
+  avisoAlPublicarRetomado,
+  avisoDelBorradorRetomado,
   borrarBorradorTurno,
   guardarBorradorTurno,
   leerBorradorTurno,
   mezclarConIA,
+  queHacerConElTurnoRetomado,
   type BorradorTurno,
   type CampoTurno,
   type ChequeoAsistente,
@@ -107,15 +110,18 @@ function shiftDateBy(iso: string, days: number): string {
 }
 
 export default function NewShiftPage() {
+  // Cambiar la `key` arranca el asistente de cero: así se suelta un borrador
+  // retomado que ya no es un borrador (ver `comprobarRetomado`).
+  const [vuelta, setVuelta] = useState(0);
   // useSearchParams exige un boundary de Suspense en build estático.
   return (
     <Suspense fallback={null}>
-      <NewShiftWizard />
+      <NewShiftWizard key={vuelta} empezarDeNuevo={() => setVuelta((v) => v + 1)} />
     </Suspense>
   );
 }
 
-function NewShiftWizard() {
+function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
   const { token, user } = useRequireAuth({ roles: ["employer"] });
   const owner = user?.id ?? null;
   const { requestOptIn } = usePushPrompt();
@@ -268,6 +274,24 @@ function NewShiftWizard() {
   //    después, como edición del borrador.
   const draft = useRef<{ id: string; saved: string | null } | null>(null);
   const pendingCreate = useRef<Record<string, unknown> | null>(null);
+  // El borrador retomado ya no valía y este montaje se descarta: no vuelve a
+  // escribir en sessionStorage (un pedido que venía en viaje podría).
+  const descartado = useRef(false);
+  // `comprobarRetomado` contesta tarde (el servidor puede estar despertándose):
+  // si para entonces la persona se fue de la pantalla no se toca nada, y si ya
+  // está cargando otro turno encima no se le borra lo que escribió.
+  const montado = useRef(true);
+  useEffect(() => {
+    montado.current = true;
+    return () => {
+      montado.current = false;
+    };
+  }, []);
+  const formularioAlArrancar = useRef<string | null>(null);
+  const formularioAhora = useRef<string | null>(null);
+  // Lo último que se guardó: `comprobarRetomado` corre con los valores del
+  // render en que arrancó, que son de antes de retomar el borrador.
+  const ultimaFoto = useRef<BorradorTurno | null>(null);
 
   // Duplicar: precarga el wizard con los datos del turno original (fechas
   // +7 días, misma hora) y lo deja listo en el último paso para revisar y
@@ -358,9 +382,17 @@ function NewShiftWizard() {
       asistente: chequeo,
     };
   }
+  function guardarBorrador() {
+    if (!descartado.current) guardarBorradorTurno(instantanea());
+  }
   useEffect(() => {
     if (!hidratado || publishedShiftId || yaPublicado.current) return;
-    guardarBorradorTurno(instantanea());
+    // La primera pasada ve el formulario tal como se retomó (o vacío).
+    const foto = JSON.stringify([position, startAt, endAt, payAmount, tips, meal, urgent, dressCode, city, latitude, longitude, describeText]);
+    if (formularioAlArrancar.current === null) formularioAlArrancar.current = foto;
+    formularioAhora.current = foto;
+    ultimaFoto.current = instantanea();
+    guardarBorrador();
     // `instantanea` lee estos mismos valores.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hidratado, publishedShiftId, owner, position, startAt, endAt, payAmount, tips, meal, urgent, dressCode, city, latitude, longitude, describeText, chequeo]);
@@ -531,9 +563,50 @@ function NewShiftWizard() {
           ]);
     setStep(paso);
     if (paso !== pasoUrl) router.replace(urlDePaso(BASE_URL, paso), { scroll: false });
+    if (b.servidor && token) void comprobarRetomado(b.servidor.id);
     // Una sola vez: el resto de las dependencias se lee en ese momento.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
+
+  // El borrador retomado está atado a un turno del servidor que pudo dejar de
+  // ser borrador mientras tanto: se publicó o se canceló desde el Panel, en
+  // otra pestaña o en otro dispositivo. Si pasó, este formulario es el de un
+  // turno que ya salió: se suelta y el asistente arranca de cero. Antes se
+  // retomaba igual, y cargar otro turno encima cambiaba el publicado
+  // (2026-12-26). Sin red no se sabe: lo ataja la misma comprobación al
+  // publicar. Un borrador borrado (404) sigue como estaba: se conserva el
+  // formulario y el próximo intento crea otro.
+  async function comprobarRetomado(id: string) {
+    let enServidor: Shift;
+    try {
+      enServidor = await api.getFresco<Shift>(`/shifts/${id}`, token);
+    } catch {
+      return;
+    }
+    // Sólo con un estado a la vista que no sea borrador: descartar lo cargado
+    // por una respuesta rara sería peor que retomarlo. Si la persona ya se fue
+    // de la pantalla no se toca nada (la próxima vez se vuelve a mirar), y si
+    // mientras tanto lo resolvió «Publicar» no hay nada que soltar.
+    if (typeof enServidor?.status !== "string" || enServidor.status === "borrador") return;
+    if (!montado.current || draft.current?.id !== id) return;
+    if (formularioAhora.current !== formularioAlArrancar.current) {
+      // Ya está cargando otro turno encima: lo escrito se queda, sin atar al
+      // turno que salió. El próximo «Publicar» crea uno nuevo.
+      clearIdempotencyKey("create-shift");
+      clearIdempotencyKey(id);
+      pendingCreate.current = null;
+      draft.current = null;
+      if (ultimaFoto.current) {
+        guardarBorradorTurno({ ...ultimaFoto.current, servidor: null, pendingCreate: null });
+      }
+      toast(avisoDelBorradorRetomado(enServidor.status));
+      return;
+    }
+    descartado.current = true;
+    borrarBorradorTurno();
+    toast(avisoDelBorradorRetomado(enServidor.status));
+    empezarDeNuevo();
+  }
 
   // El navegador cambió el paso (Atrás/Adelante): la pantalla lo sigue.
   useEffect(() => {
@@ -855,6 +928,10 @@ function NewShiftWizard() {
       longitude,
     };
     try {
+      // Hubo un intento antes de este toque (un turno ya creado, o un pedido
+      // de crear que quedó sin respuesta): ese turno pudo publicarse o
+      // cancelarse por otro lado mientras tanto.
+      const habiaIntento = draft.current !== null || pendingCreate.current !== null;
       let current = draft.current;
       if (!current) {
         // Idempotencia (D3, auditoría de producto/UI 2026-08-09): key estable
@@ -866,7 +943,7 @@ function NewShiftWizard() {
         // Se guarda ANTES de mandar: si la respuesta se pierde y la página se
         // recarga, el reintento repite este mismo pedido con la misma key.
         const keyCrear = keyFor("create-shift");
-        guardarBorradorTurno(instantanea());
+        guardarBorrador();
         let created: { id: string };
         try {
           created = await api.post<{ id: string }>(
@@ -886,27 +963,58 @@ function NewShiftWizard() {
           if (!unresolved) {
             pendingCreate.current = null;
             clearIdempotencyKey("create-shift");
-            guardarBorradorTurno(instantanea());
+            guardarBorrador();
           }
           throw err;
         }
         current = { id: created.id, saved: JSON.stringify(createBody) };
         draft.current = current;
         pendingCreate.current = null;
-        guardarBorradorTurno(instantanea());
+        guardarBorrador();
       }
       // Si la persona cambió algo después de un intento que no terminó, el
       // borrador se pone al día antes de publicar: se publica lo que está
       // viendo en el resumen, no lo que había cuando se creó.
       const wanted = JSON.stringify(payload);
+      // Un turno que no nació en este mismo toque se mira antes de tocarlo:
+      // si ya no es un borrador, guardarle el formulario sería editar un
+      // turno publicado (el servidor lo permite mientras nadie esté asignado:
+      // es «Editar» del Panel) y a quien se postuló le cambiaría lo que
+      // aceptó. Pasaba al volver a «Publicar turno» después de publicar el
+      // borrador desde el Panel (2026-12-26).
+      if (habiaIntento) {
+        const enServidor = await api.getFresco<Shift>(`/shifts/${current.id}`, token);
+        if (descartado.current) return;
+        const queHacer = queHacerConElTurnoRetomado(enServidor.status, current.saved === wanted);
+        if (queHacer !== "seguir") {
+          clearIdempotencyKey("create-shift");
+          clearIdempotencyKey(current.id);
+          pendingCreate.current = null;
+          draft.current = null;
+          if (queHacer === "ya_publicado") {
+            // Es el turno del resumen y ya está publicado: se muestra la
+            // confirmación con lo que tiene el servidor, sin mandar nada.
+            borrarBorradorTurno();
+            yaPublicado.current = true;
+            setPublicado(enServidor);
+            setPublishedShiftId(current.id);
+          } else {
+            // Se conserva el formulario, ya sin atar a ese turno: el próximo
+            // «Publicar» crea uno nuevo.
+            guardarBorrador();
+            toast(avisoAlPublicarRetomado(enServidor.status), "error", 9000);
+          }
+          return;
+        }
+      }
       if (current.saved !== wanted) {
         // Hasta que el servidor confirme no se sabe qué quedó guardado: si la
         // respuesta se pierde, el próximo intento vuelve a guardar.
         current.saved = null;
-        guardarBorradorTurno(instantanea());
+        guardarBorrador();
         await api.put(`/shifts/${current.id}`, payload, token);
         current.saved = wanted;
-        guardarBorradorTurno(instantanea());
+        guardarBorrador();
       }
       // Idempotencia (product/IDEMPOTENCIA_SPEC.md): protege el POST de
       // publicación en sí (el borrador ya tiene un id propio, así que la key
@@ -943,7 +1051,7 @@ function NewShiftWizard() {
         clearIdempotencyKey("create-shift");
         pendingCreate.current = null;
         draft.current = null;
-        guardarBorradorTurno(instantanea());
+        guardarBorrador();
       }
       // El 402 sólo lo da publicar (tope o plan sin pagar): el turno ya quedó
       // creado como borrador y se puede publicar más tarde desde el panel una

@@ -5,6 +5,8 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
+from app.core.soltar_conexion import SoltarConexionDep
+from app.core.paginacion import OffsetDep
 from app.core.gemini import GeminiNotConfiguredError, GeminiRequestError, suggest_ticket_reply
 from app.core.idempotency import IdempotencyRecorder, idempotent_allow_pending_terms
 from app.core.rate_limit import RateLimiter
@@ -49,7 +51,6 @@ CurrentUserDep = Annotated[User, Depends(get_current_user_allow_pending_terms)]
 RecorderDep = Annotated[IdempotencyRecorder, Depends(idempotent_allow_pending_terms)]
 AdminDep = Annotated[User, Depends(require_roles(UserRole.ADMIN))]
 LimitDep = Annotated[int, Query(ge=1, le=100)]
-OffsetDep = Annotated[int, Query(ge=0)]
 
 # PRODUCTION_HARDENING.md, mismo criterio que chat: autenticado, límite por
 # usuario, no por IP.
@@ -231,7 +232,9 @@ async def get_ticket(ticket_id: UUID, current_user: CurrentUserDep, service: Ser
     response_model=TicketSuggestionResponse,
     summary="Resumen + respuesta sugerida por IA para una consulta (admin)",
 )
-async def get_ticket_ai_suggestion(ticket_id: UUID, admin: AdminDep, service: ServiceDep):
+async def get_ticket_ai_suggestion(
+    ticket_id: UUID, admin: AdminDep, service: ServiceDep, soltar_conexion: SoltarConexionDep
+):
     # Sugerencia interna para el admin — nunca le contesta directo al
     # usuario, sólo precarga el campo de respuesta para que la persona de
     # soporte la revise/edite antes de mandar (mismo criterio "la IA sólo
@@ -247,6 +250,8 @@ async def get_ticket_ai_suggestion(ticket_id: UUID, admin: AdminDep, service: Se
     )
     # La memoria: cómo resolvió el equipo los últimos casos de esta categoría.
     precedentes = await service.precedents_for(ticket)
+    # La IA puede tardar: mientras tanto no se retiene la conexión a la base.
+    await soltar_conexion()
     try:
         suggestion = await suggest_ticket_reply(
             ticket.subject,
