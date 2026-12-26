@@ -28,7 +28,7 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- Nadie por ahora.
+- Julieta · «Servicios»: almanaque compacto en el teléfono, íconos de Google, Linear y Claude · PR #972, en borrador hasta el 1/1 por los minutos de GitHub (rama `claude/magical-gauss-84ln5t`). Ya está revisado y probado en la sesión: quien lo retome sólo tiene que ponerlo al día con `main`, repetir la E2E completa y pedir el «sí».
 
 ---
 
@@ -117,6 +117,7 @@ sección y queda la bitácora.
 | 17 | Pantalla «Servicios» del panel de admin: uso y cupo de cada servicio con semáforo, los que se miran a mano con su plan, vencimientos cargados a mano y mail 30 y 7 días antes; ADR-0030 corregido (Cloudflare es pago) ([historial](./historial/2026-12-19-pantalla-servicios.md)) | ✅ En producción (#906) |
 | 17b | «Servicios»: los vencimientos pasan a ser un almanaque que dice cuánto hay que pagar cada mes (importe, pesos o dólares, y si se repite todos los meses o todos los años); en «Hoy», los pendientes y las secciones llevan la esquina del botón ([historial](./historial/2026-12-26-almanaque-de-vencimientos.md)) | ✅ En producción (#969) |
 | 17c | «Servicios»: la hoja del almanaque se pasa también con el dedo (las flechas quedan) y lleva el ícono aunque el servicio esté escrito distinto. Los enlaces de las páginas públicas y la barra de arriba de Administración, sin píldora ([ADR-0058](./adr/ADR-0058-barra-de-arriba-sin-pildora.md)). Regla nueva: [«hecha a mano, no una planilla»](./design-system/hecha-a-mano.md) ([historial](./historial/2026-12-26-almanaque-deslizar.md)) | ✅ En producción (#971) |
+| 17d | «Servicios» en el teléfono: el almanaque es más bajo y «Próximos» se ve sin deslizar (a 390 × 844, el mes entero y dos cobros); íconos de Google, Linear y Claude; con la página agrandada el gesto no pasa de mes; fondo propio al pasar el mouse por la barra de arriba ([historial](./historial/2026-12-26-almanaque-compacto.md)) | 🟡 PR #972 en borrador (espera el 1/1 por los minutos de GitHub) |
 | 18 | PostHog con medición completa ([ADR-0044](./adr/ADR-0044-posthog-medicion-y-grabacion.md)): grabación de sesiones con los campos tapados, clics, mapas de calor y el embudo; identifica sólo con el id interno y el rol; la admin, `/admin`, «Ver como», el chat, la verificación de identidad y de comercio y el CV quedan afuera; `localStorage` sin cookies, servidores en la UE, empaquetado con la app (ningún `script-src` nuevo), topes propios; apagado sin `NEXT_PUBLIC_POSTHOG_KEY`. **El texto de `/privacidad` no cambia en este PR** ([historial](./historial/2026-12-19-posthog.md)) | ✅ En producción (#907), prendido desde el build del merge (2026-12-19): el proyecto de PostHog está configurado y la clave cargada en Cloudflare; mide, sólo en `oido.com.ar` (las vistas previas no miden) ([estado](./reference/PENDIENTE_OPERATIVO.md)). **Antes de abrir la beta a gente fuera del grupo de prueba:** `/privacidad` + versión de términos y la declaración en la AAIP (condición del ADR-0044) |
 | 19 | Baja de cuenta y exportación de los datos propios desde Ajustes → «Tus datos»: descarga en JSON y baja con contraseña; se rechaza con turnos sin terminar, con turnos trabajados sin pagar, para admin y para cuentas suspendidas; la cuenta queda anonimizada y el email libre ([historial](./historial/2026-12-19-baja-y-exportacion.md)) | ✅ En producción (#908, 2026-12-19), mergeado con GitGuardian en rojo por decisión de Julieta: era un valor de prueba. El texto de `/privacidad` sobre la baja va con el paso legal final |
 | 20 | Gemini: la tabla del nivel gratuito de AI Studio (2026-12-19) no lista `gemini-3.5-flash`, el modelo por defecto; figuran «3.5 Flash Lite» (500 pedidos por día), «3.6 Flash» (20) y «3 Flash» (20). Los topes propios suman 200 | ✅ En producción (#909, 2026-12-19): `gemini-3.5-flash-lite` con reserva y topes por persona. Medido con «Medir el asistente»: 37 de 40 casos enteros (124 de 128 campos). El día nombrado («el jueves», «mañana») lo calcula el servidor, no el modelo |
@@ -187,6 +188,11 @@ de prender el cobro (tablero de la beta).
 
 Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
 
+- **Una prueba de la landing falla a veces sola (visto el 2026-12-26).** `e2e/landing.spec.ts`,
+  «la comanda sale en papel arrugado y lo impreso entra en la hoja», a 1280x720: falló 1 vez en
+  la suite completa y 1 de 35 repitiéndola; después pasó 105 de 105, con el código de `main` y
+  con el del PR #972. No se encontró la causa. Si la corrida completa de los jueves sale en rojo
+  por esa prueba, es esto: hay que hacerla estable, no saltearla.
 - **Relevo del 2026-12-26 (empezá por acá).** Qué pasó a producción ese día, qué decidió
   Julieta, qué queda de la auditoría, el plan aprobado «Cobro a la vista» y lo que se mostró
   del frente visual (píldoras, la estética del almanaque en el resto de la app, efectos) con

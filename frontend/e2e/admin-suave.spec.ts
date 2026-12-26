@@ -125,6 +125,24 @@ for (const ancho of [390, 1280]) {
   });
 }
 
+test("al pasar el mouse por la barra de arriba en claro, el fondo no tapa la letra blanca", async ({ page }) => {
+  await mock(page);
+  await setTheme(page, "light");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/admin");
+  const barra = page.locator("header.barra-compu");
+  for (const que of [barra.getByRole("button", { name: "Avisos" }), barra.getByRole("button", { name: /^Salir/ }), barra.getByRole("link", { name: "Mapa" })]) {
+    await que.hover();
+    // Un velo blanco apenas, sobre el negro: no el relleno claro de la app.
+    await expect(que).toHaveCSS("background-color", "rgba(255, 255, 255, 0.1)");
+  }
+  // La pestaña en la que se está no se apaga al pasarle por encima: su fondo es más fuerte.
+  const activa = barra.getByRole("link", { name: "Administración" });
+  await activa.hover();
+  await page.waitForTimeout(400); // la transición del fondo
+  await expect(activa).toHaveCSS("background-color", "rgba(255, 255, 255, 0.14)");
+});
+
 test("la ficha vuelve a Personas desde el botón del cielo", async ({ page }) => {
   await mock(page);
   await page.goto("/admin/personas/u2");

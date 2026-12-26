@@ -696,3 +696,129 @@ button.elegido .n {
 .accion {
   margin-top: 20px;
 }
+
+/* ── En el teléfono, compacto (Julieta, 2026-12-26): el mes entero y los
+   próximos se ven sin desplazar. El título y el total van en un renglón, las
+   semanas miden 44 px (no menos: es lo que se toca) y «Próximos» va pegado.
+   De 768 px para arriba no cambia nada. ── */
+@media (max-width: 767.98px) {
+  .negro {
+    position: relative;
+    padding-top: 8px;
+  }
+  .tiza {
+    position: absolute;
+    left: 14px;
+    top: 14px;
+    margin: 0;
+    font-size: clamp(23px, 7.4vw, 30px);
+  }
+  .negro > [aria-live] {
+    display: flex;
+    flex-direction: column;
+  }
+  .montos {
+    order: -1;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    justify-content: center;
+    align-items: flex-end;
+    min-height: 44px;
+    margin: 0 10px 0 0;
+  }
+  .monto {
+    text-align: right;
+  }
+  .monto b {
+    font-size: clamp(21px, 6.4vw, 25px);
+    line-height: 1.15;
+  }
+  .monto span {
+    display: block;
+    font-size: 9.5px;
+    line-height: 1.3;
+  }
+  .dos .monto b {
+    font-size: 18px;
+    line-height: 22px;
+  }
+  /* Dos monedas, una debajo de la otra: «USD» y «$» ya dicen cuál es cuál. */
+  .dos .monto span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .monto + .monto {
+    border-left: 0;
+    padding-left: 0;
+  }
+  .rotulo,
+  .rotulo.vencidos {
+    margin: 4px 12px 0;
+    text-align: left;
+    font-size: 12.5px;
+    line-height: 1.3;
+  }
+  .por {
+    display: none;
+  }
+  .almanaque {
+    margin-top: 17px;
+    padding-bottom: 14px;
+  }
+  .pagina {
+    padding-top: 19px;
+    padding-bottom: 3px;
+  }
+  .cabeza {
+    padding-bottom: 1px;
+  }
+  /* A 320 px «Diciembre 2026» partía en dos renglones. */
+  .cabeza h3 {
+    font-size: clamp(17px, 5.4vw, 21px);
+    white-space: nowrap;
+  }
+  .semana span {
+    padding-bottom: 0;
+  }
+  .dias {
+    row-gap: 0;
+  }
+  .dia {
+    height: 44px;
+  }
+
+  .proximos {
+    display: flex;
+    flex-direction: column;
+  }
+  .proximosCabeza {
+    display: contents;
+  }
+  .proximosCabeza h2 {
+    order: -1;
+    padding: 0 4px 2px;
+    font-size: 15px;
+  }
+  /* La explicación de los mails baja: primero lo que vence. */
+  .proximosCabeza p {
+    order: 1;
+    padding: 10px 4px 0;
+  }
+  .accion {
+    order: 2;
+  }
+  .grupo {
+    padding: 4px 4px 1px;
+    font-size: 10.5px;
+  }
+  .proximo {
+    padding-block: 5px;
+  }
+  .proximo .linea {
+    line-height: 1.3;
+  }
+}

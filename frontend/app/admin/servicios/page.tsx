@@ -415,11 +415,11 @@ export default function AdminServiciosPage() {
         </div>
       )}
       {/* En el celular, primero lo que vence: el almanaque y los próximos (Julieta, 2026-12-26). */}
-      <div className="mt-5" data-testid="servicios-vencimientos">
-        {cargando && <Skeleton className="h-[560px] w-full" />}
+      <div className="mt-5 max-md:mt-2" data-testid="servicios-vencimientos">
+        {cargando && <Skeleton className="h-[560px] w-full max-md:h-[410px]" />}
         {almanaque}
         {sinAlmanaque}
-        {proximos && <div className="mt-6 px-1">{proximos}</div>}
+        {proximos && <div className="mt-6 px-1 max-md:mt-2">{proximos}</div>}
       </div>
       <section className="tarjeta-suave mt-6 px-5 py-4" data-testid="servicios-medidos">
         <h2 className="text-lg font-extrabold text-ink">Uso y cupo</h2>

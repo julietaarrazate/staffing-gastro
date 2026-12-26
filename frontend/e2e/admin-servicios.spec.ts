@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
 
 /**
@@ -108,7 +108,7 @@ const VENCIMIENTOS = [
   REVISAR,
 ];
 
-async function panel(page: Page, vencimientos: unknown[], limites: { desde?: string; hasta?: string } = {}) {
+async function panel(page: Page, vencimientos: unknown[], limites: { desde?: string; hasta?: string; hoy?: string } = {}) {
   await injectSession(page);
   await skipSplash(page);
   await blockExternalHosts(page);
@@ -126,7 +126,7 @@ async function panel(page: Page, vencimientos: unknown[], limites: { desde?: str
         critico_porcentaje: 95,
         servicios: SERVICIOS,
         vencimientos,
-        hoy: HOY,
+        hoy: limites.hoy ?? HOY,
         almanaque_desde: limites.desde ?? DESDE,
         almanaque_hasta: limites.hasta ?? HASTA,
       })
@@ -262,6 +262,95 @@ test("un servicio escrito en minúscula lleva igual su ícono", async ({ page })
   // La ficha es el primer `span` de la pila: el dibujo de la marca, no la inicial.
   await expect(dia.locator("span[aria-hidden] svg")).toHaveCount(1);
   await expect(dia).not.toContainText(/R/);
+});
+
+// En el teléfono el mes entero y los próximos se ven sin desplazar (Julieta, 2026-12-26).
+for (const [mes, hoy, filas] of [["cinco semanas", HOY, 2], ["seis semanas", "2027-05-02", 1]] as const) {
+  test(`a 390 × 844, con un mes de ${mes}, se ven el almanaque y ${filas} de «Próximos»`, async ({ page }) => {
+    await panel(page, [
+      mensual("v-workspace", "Google Workspace", "Correo del equipo", 2, "5.88", 7),
+      { ...DOMINIO, nota: null },
+    ], { hoy });
+    await abrir(page);
+    await page.evaluate(() => document.fonts.ready);
+    const tope = (await page.locator(".barra-app").boundingBox())!.y;
+    const renglones = page.getByTestId("servicios-vencimientos").locator("li > button");
+    const caja = (await renglones.nth(filas - 1).boundingBox())!;
+    expect(caja.y + caja.height).toBeLessThanOrEqual(tope);
+    // Lo que se toca no se achicó de más.
+    const dia = (await page.locator("[data-mes] [data-fecha]").first().boundingBox())!;
+    expect(dia.height).toBeGreaterThanOrEqual(44);
+  });
+}
+
+test("a 320 px dos totales largos no pisan el título", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await panel(page, [
+    mensual("v-linear", "Linear", "Equipo", 28, "1234.56", 2),
+    { ...DOMINIO, importe: "1250000.00" },
+  ]);
+  const vencimientos = await abrir(page);
+  await page.evaluate(() => document.fonts.ready);
+  // Se mide la letra, no la caja del renglón.
+  const letra = (l: Locator) =>
+    l.evaluate((el) => {
+      const rango = document.createRange();
+      rango.selectNodeContents(el);
+      const r = rango.getBoundingClientRect();
+      return { izq: r.left, der: r.right, arriba: r.top, abajo: r.bottom };
+    });
+  const titulo = await letra(vencimientos.getByRole("heading", { name: "Vencimientos", exact: true }));
+  for (const moneda of ["USD", "ARS"]) {
+    const total = await letra(vencimientos.locator(`[data-moneda="${moneda}"] b`));
+    const seCruzan = total.izq < titulo.der && total.der > titulo.izq && total.arriba < titulo.abajo && total.abajo > titulo.arriba;
+    expect(seCruzan, `${moneda} sobre el título`).toBe(false);
+    expect(total.der).toBeLessThanOrEqual(320);
+  }
+});
+
+test("Google, Linear y Claude llevan su ícono, no la inicial", async ({ page }) => {
+  await panel(page, [
+    mensual("v-workspace", "Google Workspace", "Correo del equipo", 28, "5.88", 2),
+    mensual("v-linear", "Linear", "Equipo", 29, "8.00", 3),
+    mensual("v-claude", "Claude", "Plan", 30, "20.00", 4),
+  ]);
+  const vencimientos = await abrir(page);
+  for (const dia of [28, 29, 30]) {
+    const boton = vencimientos.locator(`[data-mes="2026-12"] [data-fecha="2026-12-${dia}"]`);
+    await expect(boton.locator("span[aria-hidden] svg")).toHaveCount(1);
+  }
+});
+
+// Con la página agrandada con dos dedos, el dedo de costado mueve la vista, no la hoja. El
+// Chromium de las pruebas no corre la vista con un toque simulado: se mide que el navegador
+// tenga permiso (`touch-action`) y que el gesto no arranque.
+test.describe("con la página agrandada con dos dedos", () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test("arrastrar de costado no pasa de mes y la vista se puede correr", async ({ page }) => {
+    await panel(page, VENCIMIENTOS);
+    const vencimientos = await abrir(page);
+    const taco = page.locator("[data-mes]").first().locator("..");
+    await expect(taco).toHaveCSS("touch-action", "pan-y pinch-zoom");
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
+    await expect(taco).toHaveCSS("touch-action", "auto");
+    await taco.locator("h3").first().scrollIntoViewIfNeeded();
+    // El toque se mide dentro de lo que se ve (agrandado, la mitad de la pantalla).
+    const y = await page.evaluate(() => {
+      const caja = document.querySelector("[data-mes] h3")!.getBoundingClientRect();
+      const vista = window.visualViewport!;
+      return Math.min(Math.max(caja.top + caja.height / 2 - vista.offsetTop, 40), vista.height - 40);
+    });
+    const tocar = (type: "touchStart" | "touchMove" | "touchEnd", x?: number) =>
+      cdp.send("Input.dispatchTouchEvent", { type, touchPoints: x === undefined ? [] : [{ x, y }] });
+    await tocar("touchStart", 175);
+    for (let x = 165; x >= 25; x -= 10) await tocar("touchMove", x);
+    await tocar("touchEnd");
+    await page.waitForTimeout(100);
+    await expect(page.getByTestId("hoja-que-vuela")).toHaveCount(0);
+    await expect(vencimientos.getByRole("heading", { name: "Diciembre 2026" })).toBeVisible();
+  });
 });
 
 test("pesos y dólares se muestran por separado, nunca sumados", async ({ page }) => {

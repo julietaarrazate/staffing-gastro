@@ -305,6 +305,17 @@ describe("clavesDeServicios", () => {
     });
   });
 
+  it("reconoce las marcas que el catálogo no tiene", () => {
+    expect(clavesDeServicios(catalogo, ["Google Workspace", "linear", "Claude (equipo)", "Googlear"])).toEqual({
+      Render: "render",
+      Neon: "neon",
+      GitHub: "github",
+      "Google Workspace": "google",
+      linear: "linear",
+      "Claude (equipo)": "claude",
+    });
+  });
+
   it("lo que no es de ningún servicio queda sin entrada", () => {
     const claves = clavesDeServicios(catalogo, ["Renderizado", "NIC Argentina"]);
     expect(claves).toEqual({ Render: "render", Neon: "neon", GitHub: "github" });

@@ -339,6 +339,9 @@ type Gesto = {
   soltar?: () => void;
 };
 
+/** La página está agrandada con dos dedos. */
+const agrandada = () => (window.visualViewport?.scale ?? 1) > 1.01;
+
 const sinMovimiento = () => typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Lo que dice arriba del taco: cuántos vencimientos tiene el mes que se ve. */
@@ -357,7 +360,9 @@ function Rotulo({ mes, resumen }: { mes: string; resumen: ResumenDelMes }) {
   return (
     <p className={estilos.rotulo}>
       En {nombre} {verbo} <b>{cuantos === 1 ? "1 vencimiento" : `${cuantos} vencimientos`}</b>
-      {totales.length > 0 && (sinImporte > 0 ? ` (${sinImporte} sin importe) por` : " por")}
+      {totales.length > 0 && sinImporte > 0 && ` (${sinImporte} sin importe)`}
+      {/* En el celular el total está arriba, al lado del título: el «por» no va. */}
+      {totales.length > 0 && <span className={estilos.por}> por</span>}
     </p>
   );
 }
@@ -514,9 +519,23 @@ export default function AlmanaqueVencimientos({
 
   // ── Con el dedo: a la izquierda, el mes que sigue; a la derecha, el anterior.
   // De costado porque hacia arriba es como se baja la página.
+  // Con la página agrandada con dos dedos, correr el dedo de costado es mover la vista.
+  useEffect(() => {
+    const vista = window.visualViewport;
+    const elMes = mesRef.current;
+    if (!vista || !elMes) return;
+    const ajustar = () => {
+      elMes.style.touchAction = agrandada() ? "auto" : "";
+    };
+    ajustar();
+    vista.addEventListener("resize", ajustar);
+    return () => vista.removeEventListener("resize", ajustar);
+  }, []);
+
   function alApoyar(e: PointerEvent<HTMLDivElement>) {
     if (!e.isPrimary || e.button !== 0) return;
     huboArrastre.current = false;
+    if (agrandada()) return;
     // Ni en la tarjeta del día ni en las flechas: apretar una flecha y correrse unos
     // píxeles sigue siendo apretarla.
     if (pasando.current || (e.target as Element).closest(`.${estilos.desplegado}, .${estilos.flechas}`)) return;
