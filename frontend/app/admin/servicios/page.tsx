@@ -1,9 +1,9 @@
 "use client";
 
-// «Servicios»: qué tan cerca está cada servicio externo de su cupo, con el
-// mismo corte que los mails de aviso (ADR-0030), y lo que vence, cargado a
-// mano. El mail de 30 y de 7 días antes lo manda el backend
-// (`admin/infrastructure/expiration_notice.py`).
+// «Servicios»: lo que vence (cargado a mano, en el almanaque), y qué tan cerca
+// está cada servicio externo de su cupo, con el mismo corte que los mails de
+// aviso (ADR-0030). El mail de 30 y de 7 días antes de cada vencimiento lo
+// manda el backend (`admin/infrastructure/expiration_notice.py`).
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api } from "@/lib/api";
@@ -11,23 +11,36 @@ import { getErrorMessage } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
 import { useEsCompu } from "@/lib/use-es-compu";
 import {
-  cuandoVence,
-  fechaCorta,
+  importeParaEditar,
+  leerImporte,
   textoDeUso,
+  type Moneda,
+  type Repite,
   type Servicio,
   type Servicios,
   type Vencimiento,
 } from "@/lib/servicios";
-import { Button, EmptyState, ErrorBanner, Modal, Skeleton, TextField, useToast } from "@/components/ui";
-import { CalendarIcon, PencilIcon, PlusIcon } from "@/components/icons";
+import { Button, ErrorBanner, Modal, Skeleton, TextField, useToast } from "@/components/ui";
 import { AdminHeading } from "@/components/admin/AdminStats";
+import AlmanaqueVencimientos, { ProximosVencimientos } from "@/components/admin/AlmanaqueVencimientos";
 import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
 import { BarraDeUso, PastillaSemaforo } from "@/components/admin/SemaforoServicio";
 
-type Borrador = { id: string | null; servicio: string; concepto: string; vence: string; nota: string };
+type Borrador = {
+  id: string | null;
+  servicio: string;
+  concepto: string;
+  vence: string;
+  nota: string;
+  /** Como se escribe en el campo («7,50»); al guardar se lee con `leerImporte`. */
+  importe: string;
+  moneda: Moneda;
+  repite: Repite;
+};
 
 const OTRO = "__otro";
-const VACIO: Borrador = { id: null, servicio: "", concepto: "", vence: "", nota: "" };
+const VACIO: Borrador = { id: null, servicio: "", concepto: "", vence: "", nota: "", importe: "", moneda: "USD", repite: "no" };
+const CAMPO_DE_LISTA = "campo mt-1 min-h-[44px] w-full px-3.5 text-sm font-medium text-ink";
 
 function TarjetaServicio({ servicio }: { servicio: Servicio }) {
   return (
@@ -62,33 +75,6 @@ function TarjetaServicio({ servicio }: { servicio: Servicio }) {
       >
         Abrir el panel de {servicio.nombre}
       </a>
-    </li>
-  );
-}
-
-function FilaVencimiento({ vencimiento, onEditar }: { vencimiento: Vencimiento; onEditar: () => void }) {
-  return (
-    <li className="flex items-start justify-between gap-3 py-3">
-      <div className="min-w-0">
-        <p className="text-sm font-semibold text-ink">
-          {vencimiento.servicio}: {vencimiento.concepto}
-        </p>
-        <p className="mt-0.5 text-sm text-ink-soft">{fechaCorta(vencimiento.vence)}</p>
-        {vencimiento.nota && <p className="mt-0.5 break-words text-sm text-ink-soft">{vencimiento.nota}</p>}
-        <div className="mt-1.5">
-          <PastillaSemaforo semaforo={vencimiento.semaforo}>{cuandoVence(vencimiento.dias)}</PastillaSemaforo>
-        </div>
-      </div>
-      <Button
-        size="sm"
-        variant="surface"
-        className="shrink-0 whitespace-nowrap"
-        leftIcon={<PencilIcon size={16} />}
-        onClick={onEditar}
-        aria-label={`Editar ${vencimiento.concepto}`}
-      >
-        Editar
-      </Button>
     </li>
   );
 }
@@ -130,15 +116,35 @@ export default function AdminServiciosPage() {
     setErrorDelFormulario(null);
   }
 
+  function editar(vencimiento: Vencimiento) {
+    abrir({
+      id: vencimiento.id,
+      servicio: vencimiento.servicio,
+      concepto: vencimiento.concepto,
+      vence: vencimiento.vence,
+      nota: vencimiento.nota ?? "",
+      importe: importeParaEditar(vencimiento.importe),
+      moneda: vencimiento.moneda,
+      repite: vencimiento.repite,
+    });
+  }
+
+  // `null`: lo escrito no es un importe (el campo lo dice y no se guarda).
+  const importeLeido = borrador ? leerImporte(borrador.importe) : "";
+
   async function guardar(event: FormEvent) {
     event.preventDefault();
-    if (!borrador || !token) return;
+    if (!borrador || !token || importeLeido === null) return;
     setGuardando(true);
+    // El PUT reemplaza todo: importe, moneda y repetición van siempre.
     const cuerpo = {
       servicio: borrador.servicio,
       concepto: borrador.concepto,
       vence: borrador.vence,
       nota: borrador.nota.trim() || null,
+      importe: importeLeido || null,
+      moneda: borrador.moneda,
+      repite: borrador.repite,
     };
     try {
       if (borrador.id) await api.put(`/admin/servicios/vencimientos/${borrador.id}`, cuerpo, token);
@@ -211,40 +217,26 @@ export default function AdminServiciosPage() {
       </ul>
     </>
   );
-  const botonCargar = (
-    <Button size="sm" leftIcon={<PlusIcon size={16} />} onClick={() => abrir(VACIO)}>
-      Cargar vencimiento
-    </Button>
-  );
-  const listaVencimientos = cargando ? (
-    <Skeleton className="h-24 w-full" />
-  ) : datos && datos.vencimientos.length === 0 ? (
-    <EmptyState
-      icon={<CalendarIcon size={22} />}
-      title="Todavía no hay vencimientos"
-      queHacer="Cargá el dominio, una renovación anual o el fin de una prueba gratis. Llega un mail 30 y 7 días antes."
+  // Nombre del servicio → su clave del catálogo: de ahí sale el ícono de cada ficha.
+  const claves = Object.fromEntries((datos?.servicios ?? []).map((s) => [s.nombre, s.clave]));
+  const almanaque = datos && (
+    <AlmanaqueVencimientos
+      hoy={datos.hoy}
+      desde={datos.almanaque_desde}
+      hasta={datos.almanaque_hasta}
+      vencimientos={datos.vencimientos}
+      claves={claves}
+      alEditar={editar}
     />
-  ) : (
-    <>
-      <p className="text-sm text-ink-soft">Llega un mail 30 y 7 días antes de cada fecha.</p>
-      <ul className="mt-1 divide-y divide-line">
-        {(datos?.vencimientos ?? []).map((vencimiento) => (
-          <FilaVencimiento
-            key={vencimiento.id}
-            vencimiento={vencimiento}
-            onEditar={() =>
-              abrir({
-                id: vencimiento.id,
-                servicio: vencimiento.servicio,
-                concepto: vencimiento.concepto,
-                vence: vencimiento.vence,
-                nota: vencimiento.nota ?? "",
-              })
-            }
-          />
-        ))}
-      </ul>
-    </>
+  );
+  const proximos = datos && (
+    <ProximosVencimientos
+      hoy={datos.hoy}
+      vencimientos={datos.vencimientos}
+      claves={claves}
+      alEditar={editar}
+      alCargar={() => abrir(VACIO)}
+    />
   );
 
   const dialogo = (
@@ -270,7 +262,7 @@ export default function AdminServiciosPage() {
                   setBorrador({ ...borrador, servicio: e.target.value });
                 }
               }}
-              className="campo mt-1 min-h-[44px] w-full px-3.5 text-sm font-medium text-ink"
+              className={CAMPO_DE_LISTA}
             >
               <option value="" disabled>
                 Elegí un servicio
@@ -313,10 +305,47 @@ export default function AdminServiciosPage() {
             max="2100-12-31"
             required
           />
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] items-start gap-3">
+            <TextField
+              label="Importe (opcional)"
+              name="importe"
+              inputMode="decimal"
+              placeholder="7,50"
+              value={borrador.importe}
+              onChange={(importe) => setBorrador({ ...borrador, importe })}
+              maxLength={20}
+              error={importeLeido === null ? "Escribilo con números, por ejemplo 7,50." : undefined}
+            />
+            <label className="block text-sm font-medium text-ink">
+              Moneda
+              <select
+                name="moneda"
+                value={borrador.moneda}
+                onChange={(e) => setBorrador({ ...borrador, moneda: e.target.value as Moneda })}
+                className={CAMPO_DE_LISTA}
+              >
+                <option value="USD">Dólares</option>
+                <option value="ARS">Pesos</option>
+              </select>
+            </label>
+          </div>
+          <label className="block text-sm font-medium text-ink">
+            Se repite
+            <select
+              name="repite"
+              value={borrador.repite}
+              onChange={(e) => setBorrador({ ...borrador, repite: e.target.value as Repite })}
+              className={CAMPO_DE_LISTA}
+            >
+              <option value="no">No</option>
+              <option value="mensual">Todos los meses</option>
+              <option value="anual">Todos los años</option>
+            </select>
+          </label>
           <TextField
             label="Nota (opcional)"
             name="nota"
-            placeholder="Cómo se renueva, cuánto sale"
+            placeholder="Cómo se renueva, dónde se paga"
             value={borrador.nota}
             onChange={(nota) => setBorrador({ ...borrador, nota })}
             maxLength={300}
@@ -351,9 +380,11 @@ export default function AdminServiciosPage() {
           {listaMedidos}
         </TarjetaAdmin>
         <div className="admin-c5 flex flex-col gap-[inherit]">
-          <TarjetaAdmin titulo="Vencimientos" cola={botonCargar} testId="servicios-vencimientos">
-            {listaVencimientos}
-          </TarjetaAdmin>
+          <div className="flex flex-col gap-[inherit]" data-testid="servicios-vencimientos">
+            {cargando && <Skeleton className="h-[560px] w-full" />}
+            {almanaque}
+            {proximos && <TarjetaAdmin>{proximos}</TarjetaAdmin>}
+          </div>
           <TarjetaAdmin titulo="Se miran a mano" testId="servicios-a-mano">
             {listaAMano}
           </TarjetaAdmin>
@@ -370,17 +401,15 @@ export default function AdminServiciosPage() {
           <ErrorBanner message={error} onRetry={cargar} />
         </div>
       )}
-      {/* En el celular primero lo que se mira (el uso); cargar un vencimiento, después. */}
-      <section className="tarjeta-suave mt-5 px-5 py-4" data-testid="servicios-medidos">
+      {/* En el celular, primero lo que vence: el almanaque y los próximos (Julieta, 2026-12-26). */}
+      <div className="mt-5" data-testid="servicios-vencimientos">
+        {cargando && <Skeleton className="h-[560px] w-full" />}
+        {almanaque}
+        {proximos && <div className="mt-6 px-1">{proximos}</div>}
+      </div>
+      <section className="tarjeta-suave mt-6 px-5 py-4" data-testid="servicios-medidos">
         <h2 className="text-lg font-extrabold text-ink">Uso y cupo</h2>
         <div className="mt-2">{listaMedidos}</div>
-      </section>
-      <section className="tarjeta-suave mt-4 px-5 py-4" data-testid="servicios-vencimientos">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-lg font-extrabold text-ink">Vencimientos</h2>
-          {botonCargar}
-        </div>
-        <div className="mt-2">{listaVencimientos}</div>
       </section>
       <section className="tarjeta-suave mt-4 px-5 py-4" data-testid="servicios-a-mano">
         <h2 className="text-lg font-extrabold text-ink">Se miran a mano</h2>
