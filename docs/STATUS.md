@@ -28,7 +28,7 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- Julieta · botones de las páginas públicas y barra de arriba de Administración, sin píldora · PR en borrador (rama `claude/magical-gauss-84ln5t`).
+- Julieta · páginas públicas y barra de Administración sin píldora, almanaque con el dedo, regla «hecha a mano» · PR #971 (rama `claude/magical-gauss-84ln5t`).
 
 ---
 
