@@ -78,6 +78,20 @@ repositorio.
   que lo cargue; no lo pidió nadie) y traer los importes de cada proveedor (ninguno los
   informa de una forma que se pueda leer, ADR-0030).
 
+**Lo que encontró la revisión (otro agente, intentando romperlo) y se corrigió:**
+
+- **Una prueba dependía del día en que se corre:** contaba 26 fechas de algo mensual que
+  empezó hace 40 días, y son 27 cuando esos 40 días caen dos meses atrás (los primeros días
+  de casi todos los meses). Hubiera fallado en enero. Ahora calcula la cuenta.
+- **Una tarjeta podía quedar colgada sobre otro mes:** al tocar «Mes anterior» y, antes de
+  que la hoja termine de girar, un día del mes que se va. Mientras la hoja está en el aire no
+  se abre ningún día.
+- **Versiones cruzadas durante la publicación (ADR-0052):** con la web nueva y el servidor
+  anterior no venían `hoy` ni las fechas, y se caía toda la pantalla; ahora dice «Los
+  vencimientos se están actualizando» y el resto sigue andando. Con una pestaña vieja y el
+  servidor nuevo, corregir una nota borraba el importe y la repetición (el pedido viejo no
+  los manda y se pisaban con el valor por defecto); ahora **lo que no viene no se toca**.
+
 **Queda abierto:**
 
 - Ver el giro de la hoja en un teléfono de verdad y en Safari (se probó en Chromium).

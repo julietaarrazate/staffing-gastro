@@ -305,6 +305,39 @@ test("cambiar de mes cambia la frase y el total, y lo mensual aparece en el mes 
   await expect(vencimientos.locator('[data-moneda="USD"]')).toHaveText("USD 29,40en dólares");
 });
 
+test("mientras la hoja está en el aire no se abre ningún día: no queda una tarjeta colgada sobre otro mes", async ({ page }) => {
+  await panel(page, VENCIMIENTOS);
+  const vencimientos = await abrir(page);
+  await vencimientos.getByRole("button", { name: "Mes anterior" }).click();
+  await expect(page.getByTestId("hoja-que-vuela")).toHaveCount(1);
+  // La hoja de abajo todavía es diciembre y sus días se pueden tocar.
+  await vencimientos.getByRole("button", { name: "Lunes 28 de diciembre, 3 vencimientos", exact: true }).dispatchEvent("click");
+  await expect(vencimientos.getByRole("heading", { name: "Noviembre 2026" })).toBeVisible();
+  await expect(page.getByTestId("hoja-que-vuela")).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("con un backend anterior, sin los datos del almanaque, la pantalla no se cae", async ({ page }) => {
+  await panel(page, []);
+  // Como contestaba antes de este cambio: sin `hoy`, sin límites y sin fechas.
+  await page.route("**/api/v1/admin/servicios", (r) =>
+    r.fulfill(
+      json({
+        aviso_porcentaje: 80,
+        critico_porcentaje: 95,
+        servicios: SERVICIOS,
+        vencimientos: [{ id: "v-viejo", servicio: "Render", concepto: "Servidor", vence: "2026-12-31", nota: null, dias: 5, semaforo: "rojo" }],
+      })
+    )
+  );
+  await page.goto("/admin/servicios");
+  await expect(page.getByTestId("servicios-medidos")).toBeVisible();
+  await expect(page.getByTestId("servicios-vencimientos").getByRole("status")).toHaveText(
+    "Los vencimientos se están actualizando. Volvé a entrar en un minuto."
+  );
+  await expect(page.getByRole("heading", { name: "Vencimientos", exact: true })).toHaveCount(0);
+});
+
 test("las flechas se apagan al llegar a los límites del almanaque", async ({ page }) => {
   await panel(page, VENCIMIENTOS, { desde: "2026-12-01", hasta: "2027-01-31" });
   const vencimientos = await abrir(page);

@@ -810,6 +810,13 @@ async def edit_vencimiento(
     service: ServiciosDep,
     audit: AuditDep,
 ):
+    # Sólo lo que vino: lo que una pantalla anterior no manda no se pisa con
+    # el valor por defecto del esquema.
+    nuevos = {
+        campo: getattr(payload, campo)
+        for campo in ("importe", "moneda", "repite")
+        if campo in payload.model_fields_set
+    }
     try:
         vista = await service.editar(
             vencimiento_id,
@@ -817,10 +824,8 @@ async def edit_vencimiento(
             concepto=payload.concepto,
             vence=payload.vence,
             nota=payload.nota,
-            importe=payload.importe,
-            moneda=payload.moneda,
-            repite=payload.repite,
             hoy=hoy_art(),
+            **nuevos,
         )
     except VencimientoNoEncontradoError as exc:
         raise _VENCIMIENTO_404 from exc

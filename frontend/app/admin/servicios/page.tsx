@@ -219,7 +219,16 @@ export default function AdminServiciosPage() {
   );
   // Nombre del servicio → su clave del catálogo: de ahí sale el ícono de cada ficha.
   const claves = Object.fromEntries((datos?.servicios ?? []).map((s) => [s.nombre, s.clave]));
-  const almanaque = datos && (
+  // Con un backend anterior a este cambio (mientras se publica, o si hubo que
+  // volver atrás, ADR-0052) no vienen `hoy` ni las fechas: el almanaque no se
+  // dibuja, y el resto de la pantalla sigue andando.
+  const conAlmanaque = Boolean(datos?.hoy && datos.almanaque_desde && datos.almanaque_hasta);
+  const sinAlmanaque = datos && !conAlmanaque && (
+    <p className="tarjeta-suave px-5 py-4 text-sm text-ink-soft" role="status">
+      Los vencimientos se están actualizando. Volvé a entrar en un minuto.
+    </p>
+  );
+  const almanaque = datos && conAlmanaque && (
     <AlmanaqueVencimientos
       hoy={datos.hoy}
       desde={datos.almanaque_desde}
@@ -229,7 +238,7 @@ export default function AdminServiciosPage() {
       alEditar={editar}
     />
   );
-  const proximos = datos && (
+  const proximos = datos && conAlmanaque && (
     <ProximosVencimientos
       hoy={datos.hoy}
       vencimientos={datos.vencimientos}
@@ -383,6 +392,7 @@ export default function AdminServiciosPage() {
           <div className="flex flex-col gap-[inherit]" data-testid="servicios-vencimientos">
             {cargando && <Skeleton className="h-[560px] w-full" />}
             {almanaque}
+            {sinAlmanaque}
             {proximos && <TarjetaAdmin>{proximos}</TarjetaAdmin>}
           </div>
           <TarjetaAdmin titulo="Se miran a mano" testId="servicios-a-mano">
@@ -405,6 +415,7 @@ export default function AdminServiciosPage() {
       <div className="mt-5" data-testid="servicios-vencimientos">
         {cargando && <Skeleton className="h-[560px] w-full" />}
         {almanaque}
+        {sinAlmanaque}
         {proximos && <div className="mt-6 px-1">{proximos}</div>}
       </div>
       <section className="tarjeta-suave mt-6 px-5 py-4" data-testid="servicios-medidos">

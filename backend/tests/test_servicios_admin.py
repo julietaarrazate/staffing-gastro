@@ -347,7 +347,11 @@ async def test_un_vencimiento_guarda_importe_moneda_y_repeticion(
     assert 0 <= fila["dias"] <= 31
     assert fila["proximo"] == (hoy + timedelta(days=fila["dias"])).isoformat()
     assert fila["proximo"] in fila["fechas"]
-    assert fila["fechas"][0] == hace_40.isoformat() and len(fila["fechas"]) == 26
+    # Una por mes, desde el mes en que empezó hasta dos años después de hoy
+    # (hace 40 días cae uno o dos meses atrás, según el día en que se corra).
+    meses_atras = (hoy.year - hace_40.year) * 12 + hoy.month - hace_40.month
+    assert fila["fechas"][0] == hace_40.isoformat()
+    assert len(fila["fechas"]) == meses_atras + 24 + 1
 
     en_pesos = await client.post(
         url,
@@ -371,12 +375,27 @@ async def test_un_vencimiento_guarda_importe_moneda_y_repeticion(
     assert pantalla["almanaque_desde"] < hace_40.isoformat() < pantalla["almanaque_hasta"]
     assert pantalla["hoy"] == hoy.isoformat()
 
-    # Corregirlo sin importe y sin repetición lo deja como un recordatorio de
-    # una sola vez, que ya pasó.
+    # Una pantalla abierta desde antes de este cambio corrige la nota sin
+    # mandar los datos nuevos: no los borra, y lo mensual sigue avisando.
+    cuerpo_viejo = {"servicio": "render", "concepto": "Plan Starter", "vence": hace_40.isoformat()}
+    desde_antes = await client.put(
+        f"{url}/{fila['id']}", headers=admin, json={**cuerpo_viejo, "nota": "Se paga con la tarjeta"}
+    )
+    assert desde_antes.status_code == 200, desde_antes.text
+    assert (
+        desde_antes.json()["nota"],
+        desde_antes.json()["importe"],
+        desde_antes.json()["moneda"],
+        desde_antes.json()["repite"],
+        desde_antes.json()["proximo"],
+    ) == ("Se paga con la tarjeta", "7.50", "USD", "mensual", fila["proximo"])
+
+    # Sacarle el importe y la repetición a propósito lo deja como un
+    # recordatorio de una sola vez, que ya pasó.
     corregido = await client.put(
         f"{url}/{fila['id']}",
         headers=admin,
-        json={"servicio": "render", "concepto": "Plan Starter", "vence": hace_40.isoformat()},
+        json={**cuerpo_viejo, "importe": None, "moneda": "USD", "repite": "no"},
     )
     assert corregido.status_code == 200, corregido.text
     assert (

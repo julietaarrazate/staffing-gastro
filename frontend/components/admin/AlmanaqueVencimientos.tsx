@@ -408,6 +408,9 @@ export default function AlmanaqueVencimientos({
   }
 
   function tocarDia(fecha: string, boton: HTMLElement) {
+    // Mientras la hoja está en el aire, los días de abajo son del mes que se
+    // va: una tarjeta abierta ahí quedaría colgada sobre el mes nuevo.
+    if (pasando.current) return;
     if (abierto === fecha) {
       cerrar();
       return;

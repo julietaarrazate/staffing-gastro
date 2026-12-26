@@ -31,6 +31,13 @@ def _con_centavos(importe: Decimal | None) -> Decimal | None:
     return None if importe is None else importe.quantize(Decimal("0.01"))
 
 
+class _SinTocar:
+    """Marca de «este dato no vino»: al corregir, se deja el guardado."""
+
+
+SIN_TOCAR = _SinTocar()
+
+
 class VencimientoNoEncontradoError(Exception):
     pass
 
@@ -183,24 +190,27 @@ class ServiciosService:
         concepto: str,
         vence: date,
         nota: str | None,
-        importe: Decimal | None = None,
-        moneda: Moneda = "USD",
-        repite: Repeticion = "no",
+        importe: Decimal | None | _SinTocar = SIN_TOCAR,
+        moneda: Moneda | _SinTocar = SIN_TOCAR,
+        repite: Repeticion | _SinTocar = SIN_TOCAR,
         hoy: date,
     ) -> VencimientoVista:
+        """El importe, la moneda y la repetición que no vienen quedan como
+        estaban: una pantalla abierta desde antes de que existieran (una
+        pestaña sin actualizar) no los manda, y corregir una nota no puede
+        borrar el importe ni hacer que algo mensual deje de avisar."""
         actual = await self._expirations.get(vencimiento_id)
         if actual is None:
             raise VencimientoNoEncontradoError
         nuevo = replace(
-            actual,
-            servicio=servicio,
-            concepto=concepto,
-            vence=vence,
-            nota=nota or None,
-            importe=_con_centavos(importe),
-            moneda=moneda,
-            repite=repite,
+            actual, servicio=servicio, concepto=concepto, vence=vence, nota=nota or None
         )
+        if not isinstance(importe, _SinTocar):
+            nuevo = replace(nuevo, importe=_con_centavos(importe))
+        if not isinstance(moneda, _SinTocar):
+            nuevo = replace(nuevo, moneda=moneda)
+        if not isinstance(repite, _SinTocar):
+            nuevo = replace(nuevo, repite=repite)
         await self._expirations.update(nuevo)
         return self._vista(nuevo, hoy)
 
