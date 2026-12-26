@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { api } from "@/lib/api";
@@ -84,6 +84,19 @@ export default function ChatsLayout({ children }: { children: React.ReactNode })
   // (GET /chats/{id}/messages hace mark_read) — bajamos el contador acá
   // mismo para no esperar un refetch completo de la lista.
   const activeShiftId = !isIndex ? pathname.split("/")[2] : null;
+  // Eso vale se entre como se entre (tocando la fila, por un aviso o por un
+  // enlace), y también para la conversación de la que se sale: lo que llegó
+  // mientras estaba abierta ya se leyó.
+  const anterior = useRef<string | null>(null);
+  useEffect(() => {
+    const vistas = [anterior.current, activeShiftId];
+    anterior.current = activeShiftId;
+    setConversations((prev) =>
+      prev.some((p) => p.unread_count > 0 && vistas.includes(p.shift_id))
+        ? prev.map((p) => (vistas.includes(p.shift_id) ? { ...p, unread_count: 0 } : p))
+        : prev
+    );
+  }, [activeShiftId]);
 
   return (
     // La dirección suave (ADR-0028, maqueta «Chats»): un cielo corto y liso,
@@ -146,10 +159,12 @@ export default function ChatsLayout({ children }: { children: React.ReactNode })
                 </p>
                 <ul>
                   {conversations.map((c) => {
-                    const sinLeer = c.unread_count > 0;
+                    const abierta = c.shift_id === activeShiftId;
+                    // La que está abierta no figura sin leer, aunque la lista
+                    // se haya pedido antes de que el servidor la marcara.
+                    const sinLeer = c.unread_count > 0 && !abierta;
                     // El chat de un turno con alguien elegido donde nadie escribió todavía.
                     const sinMensajes = c.has_messages === false;
-                    const abierta = c.shift_id === activeShiftId;
                     return (
                       <li key={c.shift_id} className="chat-fila">
                         <Link

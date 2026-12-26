@@ -268,6 +268,63 @@ test("un puesto de un evento no se rehace suelto: dice cómo corregirlo", async 
   await expect(page.getByRole("button", { name: /Rehacer/ })).toHaveCount(0);
 });
 
+/**
+ * Falla al guardar (el turno cambió mientras se editaba): la pantalla lo relee,
+ * que es a propósito, pero lo que la persona escribió queda en los campos.
+ * `releido` es lo que trae el turno desde la segunda lectura.
+ */
+async function editarConFalla(page: Page, releido: Record<string, unknown>) {
+  const pedidos = { lecturas: 0, guardados: [] as Record<string, unknown>[] };
+  await injectSession(page);
+  await skipSplash(page);
+  await blockExternalHosts(page);
+  await mockEmptyNotifications(page);
+  await page.route("**/api/v1/auth/me", (r) => r.fulfill(json(EMPLOYER)));
+  await page.route("**/api/v1/shifts/shift-1", (r) => {
+    if (r.request().method() === "PUT") {
+      pedidos.guardados.push(r.request().postDataJSON());
+      return pedidos.guardados.length === 1
+        ? r.fulfill(json({ detail: "El turno cambió mientras lo editabas. Revisalo y volvé a guardar." }, 409))
+        : r.fulfill(json(turno(releido)));
+    }
+    pedidos.lecturas += 1;
+    return r.fulfill(json(turno(pedidos.lecturas > 1 ? releido : {})));
+  });
+  await page.goto("/shifts/shift-1/edit");
+  return pedidos;
+}
+
+test("si falla al guardar, lo escrito queda en los campos y lo que no se tocó se pone al día", async ({ page }) => {
+  // Mientras tanto, desde otro lado, se corrió el fin a las 03:00.
+  const finNuevo = isoEnDias(4, "03:00");
+  const pedidos = await editarConFalla(page, { end_at: finNuevo });
+  await page.getByLabel("Vestimenta").fill("Camisa negra");
+  await pago(page).fill("90000");
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(page.getByText("El turno cambió mientras lo editabas")).toBeVisible();
+  await expect.poll(() => pedidos.lecturas).toBe(2);
+  // Lo que no tocó llega con el turno de ahora; lo que escribió sigue ahí.
+  await expect(campo(page, "Fin")).toHaveValue(/T03:00$/);
+  await expect(page.getByLabel("Vestimenta")).toHaveValue("Camisa negra");
+  await expect(pago(page)).toHaveValue("90.000");
+  // Y el segundo intento manda lo escrito sobre el turno releído.
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect.poll(() => pedidos.guardados.length).toBe(2);
+  expect(pedidos.guardados[1]).toMatchObject({ dress_code: "Camisa negra", pay_amount: "90000", end_at: finNuevo });
+});
+
+test("si el turno releído paga más que lo escrito, lo dice en vez de mandarlo", async ({ page }) => {
+  // El pago publicado sólo sube: mientras se editaba, pasó de $70.000 a $90.000.
+  const pedidos = await editarConFalla(page, { pay_amount: "90000.00" });
+  await pago(page).fill("80000");
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect.poll(() => pedidos.lecturas).toBe(2);
+  await expect(pago(page)).toHaveValue("80.000");
+  await expect(page.locator("[data-rehacer]")).toContainText("No puede bajar de");
+  await expect(page.getByRole("button", { name: "Guardar cambios" })).toBeDisabled();
+  expect(pedidos.guardados).toHaveLength(1);
+});
+
 test("un fin anterior al inicio no se puede guardar", async ({ page }) => {
   await editar(page);
   const inicio = await campo(page, "Inicio").inputValue();

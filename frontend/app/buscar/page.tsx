@@ -4,9 +4,8 @@ import ListaMapa from "@/components/worker/ListaMapa";
 import dynamic from "next/dynamic";
 import { useEsCompu } from "@/lib/use-es-compu";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { api, ApiError, isEmailNotConfirmed } from "@/lib/api";
-import { enviarPostulacion, appliedShiftIds } from "@/lib/applications";
-import { getErrorMessage } from "@/lib/errors";
+import { api, ApiError } from "@/lib/api";
+import { enviarPostulacion, appliedShiftIds, falloDePostulacion } from "@/lib/applications";
 import { useLiveRefresh } from "@/lib/live-refresh";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import { useIdempotencyKeys } from "@/lib/idempotency";
@@ -294,14 +293,14 @@ export default function BuscarPage() {
       toast(avisoPostulacion({ apply_commits: enviada.ofrecido }, shift.company_name));
       requestOptIn();
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
+      const fallo = falloDePostulacion(err);
+      if (fallo.tipo === "ya_estaba") {
         clearIdempotencyKey(shift.id);
         ocultos.current.add(shift.id);
         setShifts((prev) => prev.filter((s) => s.id !== shift.id));
-        toast("Ya te habías postulado a este turno");
-      } else if (!isEmailNotConfirmed(err)) {
-        // (Si falta confirmar el email, el aviso con «Reenviar mail» ya se abrió.)
-        toast(getErrorMessage(err, "No se pudo enviar tu postulación"), "error");
+        toast(fallo.mensaje);
+      } else if (fallo.tipo === "error") {
+        toast(fallo.mensaje, "error");
       }
     } finally {
       setDecidingId(null);

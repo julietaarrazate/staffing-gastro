@@ -6,6 +6,7 @@ import {
   appliedShiftIds,
   enviarPostulacion,
   esPuedoIrYaRequerido,
+  falloDePostulacion,
   postulacionEnviada,
   unassignedShiftIds,
 } from "./applications";
@@ -204,5 +205,51 @@ describe("postulacionEnviada", () => {
   it("sin nombre del local no deja un hueco", () => {
     expect(postulacionEnviada(null)).toBe("Postulación enviada. Te avisamos apenas el local responda.");
     expect(postulacionEnviada("")).toBe("Postulación enviada. Te avisamos apenas el local responda.");
+  });
+});
+
+describe("falloDePostulacion", () => {
+  it("ya postulado: el turno deja de ofrecerse y se dice lo que dijo el servidor", () => {
+    expect(falloDePostulacion(new ApiError(409, "Ya te postulaste a este turno", "ya_postulado"))).toEqual({
+      tipo: "ya_estaba",
+      tuvoElTurno: false,
+      mensaje: "Ya te postulaste a este turno",
+    });
+  });
+
+  it("ya tuvo el turno y lo dejó: no es «ya te postulaste»", () => {
+    const fallo = falloDePostulacion(new ApiError(409, "Ya tuviste este turno asignado. Si el comercio te vuelve a elegir, te avisamos.", "ya_tuvo_el_turno"));
+    expect(fallo).toMatchObject({ tipo: "ya_estaba", tuvoElTurno: true });
+  });
+
+  it("un reintento que alcanza al primer pedido todavía en curso no es una postulación hecha", () => {
+    expect(falloDePostulacion(new ApiError(409, "Esta operación ya está en curso, reintentá en unos segundos"))).toEqual({
+      tipo: "error",
+      mensaje: "Esta operación ya está en curso, reintentá en unos segundos",
+    });
+  });
+
+  it("un 409 con otro código tampoco lo es", () => {
+    expect(falloDePostulacion(new ApiError(409, "El turno cambió.", "turno_cambio")).tipo).toBe("error");
+  });
+
+  it("con un servidor anterior a los códigos se guía por el texto", () => {
+    expect(falloDePostulacion(new ApiError(409, "Ya te postulaste a este turno"))).toMatchObject({ tipo: "ya_estaba", tuvoElTurno: false });
+    expect(falloDePostulacion(new ApiError(409, "Ya tuviste este turno asignado. Si el comercio te vuelve a elegir, te avisamos."))).toMatchObject({
+      tipo: "ya_estaba",
+      tuvoElTurno: true,
+    });
+  });
+
+  it("falta confirmar el mail: el aviso ya se abrió, no hay nada más que decir", () => {
+    expect(falloDePostulacion(new ApiError(403, "Confirmá tu mail", "email_not_confirmed"))).toEqual({ tipo: "avisado" });
+  });
+
+  it("cualquier otro error lleva el motivo del servidor; sin servidor, dice qué acción falló", () => {
+    expect(falloDePostulacion(new ApiError(404, "Este turno ya no está disponible"))).toEqual({
+      tipo: "error",
+      mensaje: "Este turno ya no está disponible",
+    });
+    expect(falloDePostulacion(new Error("boom"))).toEqual({ tipo: "error", mensaje: "No se pudo enviar tu postulación" });
   });
 });

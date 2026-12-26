@@ -271,7 +271,9 @@ async def test_quien_dejo_el_turno_no_puede_postularse_otra_vez(client: AsyncCli
     again = await client.post(f"/api/v1/applications/shifts/{shift_id}", headers=ana)
 
     assert again.status_code == 409
-    assert "Ya tuviste este turno asignado" in again.json()["detail"]
+    detalle = again.json()["detail"]
+    assert detalle["code"] == "ya_tuvo_el_turno"
+    assert "Ya tuviste este turno asignado" in detalle["message"]
     mine = await _mine(client, ana, shift_id)
     assert (mine["status"], mine["motivo"]) == ("desasignada", "rechazo")
 

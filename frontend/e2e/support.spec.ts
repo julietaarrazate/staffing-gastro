@@ -1,5 +1,5 @@
-import { test, expect, type Page } from "@playwright/test";
-import { blockExternalHosts, injectSession, mockEmptyNotifications } from "./mocks";
+import { test, expect, type Page, type WebSocketRoute } from "@playwright/test";
+import { blockExternalHosts, injectSession, mockEmptyNotifications, mockWsTicket } from "./mocks";
 
 /**
  * C.1 (auditoría de producto 2026-08-10): soporte usuario ↔ Oído, hoy
@@ -669,4 +669,103 @@ test("«Enviar» espera a que se confirme el turno antes de mandar el ticket", a
   release();
   await expect(dialog.getByTestId("ticket-reference")).toContainText("Mozo para el sábado");
   await expect(dialog.getByRole("button", { name: "Enviar" })).toBeEnabled();
+});
+
+/**
+ * No perder lo que uno escribe (auditoría antes de la beta, fase 1): el campo
+ * de la respuesta sigue habilitado mientras la anterior viaja, y la consulta
+ * se pone al día sin pasar por el esqueleto de carga, que lo desmontaba.
+ */
+const SEGUNDO_MENSAJE = {
+  id: "msg-2",
+  ticket_id: TICKET.id,
+  sender_user_id: "user-9",
+  body: "Probá con un PDF de menos de 5 MB.",
+  created_at: "2026-08-10T12:05:00-03:00",
+};
+
+async function consultaAbierta(page: Page, mensajes: () => unknown[]) {
+  await injectSession(page);
+  await blockExternalHosts(page);
+  await mockEmptyNotifications(page);
+  await mockSession(page, WORKER_SESSION);
+  await page.route(`**/api/v1/support/tickets/${TICKET.id}`, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ ...TICKET, messages: mensajes() }),
+    })
+  );
+}
+
+test("lo que se escribe mientras sale la respuesta anterior queda en el campo", async ({ page }) => {
+  const enviados: string[] = [];
+  let soltar!: () => void;
+  const enViaje = new Promise<void>((listo) => (soltar = listo));
+  await consultaAbierta(page, () => [FIRST_MESSAGE]);
+  await page.route(`**/api/v1/support/tickets/${TICKET.id}/messages`, async (route) => {
+    enviados.push(route.request().postDataJSON().body);
+    await enViaje;
+    return route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ ...SEGUNDO_MENSAJE, sender_user_id: "user-1", body: "Ya probé" }) });
+  });
+  await page.goto(`/support/${TICKET.id}`);
+  const campo = page.getByPlaceholder("Escribí tu respuesta...");
+  await campo.fill("Ya probé");
+  await page.getByRole("button", { name: "Enviar" }).click();
+  await expect.poll(() => enviados.length).toBe(1);
+  // La primera todavía viaja y la persona sigue escribiendo.
+  await campo.press("ControlOrMeta+End");
+  await campo.pressSequentially(" y sigue igual");
+  soltar();
+  await expect(campo).toHaveValue("y sigue igual");
+  // El campo es el mismo de antes: no pasó por el esqueleto de carga.
+  await expect(campo).toBeFocused();
+  expect(enviados).toEqual(["Ya probé"]);
+});
+
+test("una respuesta que llega con la consulta abierta aparece sola y no toca lo que se está escribiendo", async ({ page }) => {
+  let contestaron = false;
+  await consultaAbierta(page, () => (contestaron ? [FIRST_MESSAGE, SEGUNDO_MENSAJE] : [FIRST_MESSAGE]));
+  const sockets: WebSocketRoute[] = [];
+  await mockWsTicket(page);
+  await page.routeWebSocket(/\/notifications\/ws/, (ws) => {
+    sockets.push(ws);
+  });
+  await page.goto(`/support/${TICKET.id}`);
+  const campo = page.getByPlaceholder("Escribí tu respuesta...");
+  await campo.fill("Mientras tanto probé de nuevo y");
+  await expect.poll(() => sockets.length).toBeGreaterThan(0);
+  contestaron = true;
+  sockets[0].send(
+    JSON.stringify({
+      id: "aviso-1",
+      type: "support_reply",
+      title: "Te contestamos",
+      body: "Hay una respuesta nueva en tu consulta.",
+      link: `/support/${TICKET.id}`,
+      read: false,
+      created_at: new Date().toISOString(),
+    })
+  );
+  await expect(page.getByText("Probá con un PDF de menos de 5 MB.")).toBeVisible();
+  await expect(campo).toHaveValue("Mientras tanto probé de nuevo y");
+  await expect(campo).toBeFocused();
+});
+
+
+test("cerrar la consulta con una respuesta a medio escribir avisa que no se envía", async ({ page }) => {
+  await consultaAbierta(page, () => [FIRST_MESSAGE]);
+  await page.goto(`/support/${TICKET.id}`);
+  const aviso = page.getByRole("dialog").getByText("Tenés una respuesta escrita sin enviar");
+  // Sin nada escrito, el cartel no lo menciona.
+  await page.getByRole("button", { name: "Cerrar consulta" }).click();
+  await expect(page.getByRole("dialog")).toContainText("¿Cerrar esta consulta?");
+  await expect(aviso).toHaveCount(0);
+  await page.getByRole("dialog").getByRole("button", { name: "Volver" }).click();
+
+  await page.getByPlaceholder("Escribí tu respuesta...").fill("Ya está, gracias.");
+  await page.getByRole("button", { name: "Cerrar consulta" }).click();
+  await expect(aviso).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Volver" }).click();
+  await expect(page.getByPlaceholder("Escribí tu respuesta...")).toHaveValue("Ya está, gracias.");
 });

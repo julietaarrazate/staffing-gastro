@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useAlgoSinEnviar } from "@/lib/sin-enviar";
 import { useParams, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { borrarBorradorTurno, guardarBorradorTurno, soltarBorradorTurnoDe } from "@/lib/borrador-turno";
@@ -29,6 +30,18 @@ const CERRADO_SIN_NADIE: Partial<Record<ShiftStatus, string>> = {
   cancelado: "Este turno está cancelado",
   no_cubierto: "Este turno quedó sin cubrir",
 };
+
+/** Lo que se puede corregir, como se muestra en los campos. */
+type Campos = { inicio: string; fin: string; pago: string; vestimenta: string };
+
+function camposDe(shift: Shift): Campos {
+  return {
+    inicio: argentinaISOToLocalInput(shift.start_at),
+    fin: argentinaISOToLocalInput(shift.end_at),
+    pago: pesosDesdeApi(shift.pay_amount),
+    vestimenta: shift.dress_code ?? "",
+  };
+}
 
 /** A quién se le avisa si cambia el horario (lo mismo que hace el backend). */
 function avisoDelCambio(postulados: number, invitados: number): string | null {
@@ -70,37 +83,48 @@ export default function EditarTurnoPage() {
   const [errorRehacer, setErrorRehacer] = useState<string | null>(null);
   const { keyFor, clear } = useIdempotencyKeys();
 
+  // Lo que hay escrito y el turno contra el que se compara, para releer sin
+  // pisar lo que la persona tocó.
+  const escrito = useRef<Campos>({ inicio, fin, pago, vestimenta });
+  const leido = useRef<Campos | null>(null);
+  useLayoutEffect(() => {
+    escrito.current = { inicio, fin, pago, vestimenta };
+  });
+
   const load = useCallback(async () => {
     if (!token) return;
     setError(null);
     try {
-      const data = await api.get<Shift>(`/shifts/${id}`, token);
+      // Sin la copia guardada: se relee justamente porque pudo cambiar.
+      const data = await api.getFresco<Shift>(`/shifts/${id}`, token);
+      const nuevo = camposDe(data);
+      const antes = leido.current;
+      const ahora = escrito.current;
+      leido.current = nuevo;
       setShift(data);
-      setInicio(argentinaISOToLocalInput(data.start_at));
-      setFin(argentinaISOToLocalInput(data.end_at));
-      setPago(pesosDesdeApi(data.pay_amount));
-      setVestimenta(data.dress_code ?? "");
+      // La primera vez, todo viene del turno. Al releer (falló al guardar, o
+      // «Reintentar»), sólo lo que la persona no tocó: lo que escribió queda
+      // como lo dejó y se compara con el turno de ahora.
+      if (!antes || ahora.inicio === antes.inicio) setInicio(nuevo.inicio);
+      if (!antes || ahora.fin === antes.fin) setFin(nuevo.fin);
+      if (!antes || ahora.pago === antes.pago) setPago(nuevo.pago);
+      if (!antes || ahora.vestimenta === antes.vestimenta) setVestimenta(nuevo.vestimenta);
     } catch (err) {
       setError(getErrorMessage(err, "No pudimos cargar el turno"));
     }
   }, [id, token]);
 
+  // Otro turno: su primera lectura no «conserva» nada del anterior. Va antes
+  // del efecto que carga (los efectos corren en orden).
+  useEffect(() => {
+    leido.current = null;
+  }, [id]);
+
   useEffect(() => {
     void load();
   }, [load]);
 
-  const original = useMemo(
-    () =>
-      shift
-        ? {
-            inicio: argentinaISOToLocalInput(shift.start_at),
-            fin: argentinaISOToLocalInput(shift.end_at),
-            pago: pesosDesdeApi(shift.pay_amount),
-            vestimenta: shift.dress_code ?? "",
-          }
-        : null,
-    [shift],
-  );
+  const original = useMemo(() => (shift ? camposDe(shift) : null), [shift]);
   const errorHorario = inicio && fin && fin <= inicio ? "El fin tiene que ser después del inicio." : null;
   const errorPago = pago === "" || Number(pago) <= 0 ? "Poné cuánto pagás por la jornada." : null;
   const publicado = shift !== null && shift.status !== "borrador";
@@ -115,6 +139,7 @@ export default function EditarTurnoPage() {
   const cambio =
     original !== null &&
     (inicio !== original.inicio || fin !== original.fin || pago !== original.pago || vestimenta !== original.vestimenta);
+  useAlgoSinEnviar(cambio);
   // Lo mismo que decide el backend (`Shift.cambia_el_horario`).
   const cambiaHorario = original !== null && (inicio !== original.inicio || fin !== original.fin);
   const postulados = shift?.pending_applicants_count ?? 0;
@@ -157,7 +182,8 @@ export default function EditarTurnoPage() {
       router.push("/shifts");
     } catch (err) {
       toast(getErrorMessage(err, "No se pudo guardar el turno"), "error");
-      // El turno pudo cambiar mientras se editaba (alguien fue asignado).
+      // El turno pudo cambiar mientras se editaba (alguien fue asignado): se
+      // relee, y lo que la persona escribió queda en los campos.
       void load();
     } finally {
       setGuardando(false);

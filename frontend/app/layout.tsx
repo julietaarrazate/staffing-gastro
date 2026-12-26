@@ -17,6 +17,7 @@ import PerfilSinTerminar from "@/components/PerfilSinTerminar";
 import CapturaOrigen from "@/components/CapturaOrigen";
 import ActualizadorVersion from "@/components/ActualizadorVersion";
 import RegistroServiceWorker from "@/components/RegistroServiceWorker";
+import AvisoDelTelefono from "@/components/AvisoDelTelefono";
 import MedicionVisitas from "@/components/MedicionVisitas";
 import Analitica from "@/components/Analitica";
 import { ICONO_V, SITE_URL } from "@/lib/site";
@@ -152,6 +153,7 @@ export default function RootLayout({
                 <Analitica />
                 <ActualizadorVersion />
                 <RegistroServiceWorker />
+                <AvisoDelTelefono />
                 <ImpersonationBanner />
                 <EmailSinConfirmar />
                 <PerfilSinTerminar />
