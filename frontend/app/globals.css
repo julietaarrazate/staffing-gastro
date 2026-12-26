@@ -7318,6 +7318,12 @@ body:has([data-landing]) main {
 :root .admin-tarjeta-link:active {
   background: var(--suave-campo);
 }
+/* Los pendientes y las secciones de «Hoy» son botones, no tarjetas: llevan la
+   esquina del botón de «Pase» (ADR-0039). Con la de la tarjeta suave (20 px),
+   a 44 px de alto se leían como píldoras de otra época (Julieta, 2026-12-26). */
+:root .admin-boton-fila {
+  border-radius: var(--radius-relieve);
+}
 
 /* Las tarjetas del admin en grilla de dos columnas: con la letra al 200 % en
    un celular angosto el texto («Ver ausencias →», «8 con un turno cubierto»)
