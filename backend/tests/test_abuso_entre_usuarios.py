@@ -64,17 +64,22 @@ async def test_un_evento_cuenta_por_puesto_y_uno_grande_entra_entero(client, con
         "name": "Casamiento",
         "start_at": TURNO["start_at"],
         "end_at": TURNO["end_at"],
-        "roles": [{"position": "mozo", "count": 45, "pay_amount": "70000.00"}],
+        "roles": [{"position": "mozo", "count": 25, "pay_amount": "70000.00"}],
         "city": "Palermo",
         "latitude": -34.5875,
         "longitude": -58.43,
     }
     primero = await client.post(f"{API}/shifts/events", headers=comercio, json=evento)
     assert primero.status_code == 201, primero.text
-    assert len(primero.json()["shifts"]) == 45
-    # 45 puestos ya pasaron los 40 por hora: el segundo evento no entra.
+    assert len(primero.json()["shifts"]) == 25
+    # Con 25 publicados todavía no llegó a los 40 por hora: la segunda tanda
+    # entra entera aunque los pase (un evento tiene hasta 25 puestos).
     segundo = await client.post(f"{API}/shifts/events", headers=comercio, json=evento)
-    assert segundo.status_code == 429, segundo.text
+    assert segundo.status_code == 201, segundo.text
+    assert len(segundo.json()["shifts"]) == 25
+    # 50 puestos ya pasaron los 40 por hora: la tercera no entra.
+    tercero = await client.post(f"{API}/shifts/events", headers=comercio, json=evento)
+    assert tercero.status_code == 429, tercero.text
 
 
 async def test_un_intento_que_falla_no_gasta_el_tope(client, con_limites):

@@ -11,6 +11,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 
+from app.core.paginacion import OffsetDep
 from app.core.rate_limit import RateLimiter
 from app.modules.admin.api.dependencies import anotar_sin_frenar, get_admin_action_log
 from app.modules.admin.application import ports as registro
@@ -82,7 +83,7 @@ async def list_responses(
     _: AdminDep,
     service: ServiceDep,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: OffsetDep = 0,
     with_contact: bool = False,
 ):
     items, total = await service.list_responses(

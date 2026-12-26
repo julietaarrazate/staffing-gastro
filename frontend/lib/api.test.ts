@@ -543,9 +543,9 @@ describe("errores con código (verificación en dos pasos, ADR-0023)", () => {
     it("números: entre dos cotas cuando el campo tiene rango", () => {
       expect(
         msg([
-          { type: "less_than_equal", loc: ["body", "roles", 0, "count"], msg: "Input should be less than or equal to 50", ctx: { le: 50 } },
+          { type: "less_than_equal", loc: ["body", "roles", 0, "count"], msg: "Input should be less than or equal to 25", ctx: { le: 25 } },
         ])
-      ).toBe("Cantidad: entre 1 y 50");
+      ).toBe("Cantidad: entre 1 y 25");
       expect(
         msg([
           { type: "greater_than_equal", loc: ["body", "years_experience"], msg: "x", ctx: { ge: 0 } },

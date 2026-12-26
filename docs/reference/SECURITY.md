@@ -182,8 +182,8 @@ asignado del turno; en notificaciones, el propio usuario. Ver
 - **Backend detrás de Cloudflare y Turnstile** (código listo, apagado; ADR-0018):
   con `EDGE_SHARED_SECRET`, lo que no viene por Cloudflare recibe 403 y el
   límite de intentos usa la IP real (`app/core/edge.py`); con
-  `TURNSTILE_SECRET_KEY`, login y registro piden el token anti-robots
-  (`app/core/turnstile.py`). Cómo prenderlo: DEPLOY.md, "Etapa 3".
+  `TURNSTILE_SECRET_KEY`, login, registro y, desde el 2026-12-26, recuperar
+  contraseña piden el token anti-robots (`app/core/turnstile.py`). Cómo prenderlo: DEPLOY.md, "Etapa 3".
 - **Todas las subidas a Cloudinary son firmadas** (2026-10-15): fotos de
   perfil, logo, portada, DNI y selfie usan `POST /uploads/sign-image?kind=…`
   (rol según el tipo), igual que el CV y la constancia. La firma fija formatos,

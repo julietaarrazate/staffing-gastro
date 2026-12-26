@@ -24,7 +24,8 @@ class CompanyProfileInput(BaseModel):
     city: str | None = Field(default=None, max_length=120)
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
-    capacity: int | None = Field(default=None, ge=0)
+    # Con tope: un número que no entra en la columna daba error 500.
+    capacity: int | None = Field(default=None, ge=0, le=100_000)
     opening_hours: str | None = Field(default=None, max_length=255)
 
 

@@ -655,7 +655,9 @@ async def update_me(
     response_model=ForgotPasswordResponse,
     status_code=status.HTTP_202_ACCEPTED,
     summary="Pedir recuperación de contraseña",
-    dependencies=[Depends(_forgot_password_rate_limit)],
+    # El control de robot va como en ingreso y registro: este pedido manda un
+    # mail urgente y el cupo diario es de todos.
+    dependencies=[Depends(_forgot_password_rate_limit), Depends(require_turnstile)],
 )
 async def forgot_password(
     payload: ForgotPasswordRequest, service: MailLaterServiceDep

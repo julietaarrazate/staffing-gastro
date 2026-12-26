@@ -64,8 +64,8 @@ const mayuscula = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice
  * la vez): un solo formulario con los datos compartidos + una fila por rol
  * ("3 mozos", "2 bartenders"...), en vez de repetir el wizard de un turno N
  * veces (Julieta, 2026-08-01). Cada rol se publica como turno individual
- * (`POST /shifts/events`, ver backend) — la publicación puede quedar
- * parcial si el plan del comercio se queda sin cupo a mitad de camino.
+ * (`POST /shifts/events`, ver backend) y el evento se publica entero o no
+ * se publica; tiene hasta 25 puestos en total (2026-12-26).
  */
 export default function NewEventPage() {
   // useSearchParams exige un boundary de Suspense en build estático.
@@ -201,6 +201,7 @@ function NewEventForm() {
     horario.valido &&
     hasPlace &&
     horariosPropiosBien &&
+    totalRequested <= LIMITES.puestosPorEventoMax &&
     roles.every((r) => Number(r.count) >= 1 && Number(r.payAmount) > 0);
 
   // Cualquier dato que cambie después de «Está todo bien» pide confirmarlo de nuevo.
@@ -226,7 +227,9 @@ function NewEventForm() {
                   ? "Escribí cuánto se paga en cada puesto para publicar."
                   : !horariosPropiosBien
                     ? "Corregí el horario propio de un puesto para publicar."
-                    : null;
+                    : totalRequested > LIMITES.puestosPorEventoMax
+                      ? `Un evento puede tener hasta ${LIMITES.puestosPorEventoMax} puestos en total. Si necesitás más, publicalo en dos eventos.`
+                      : null;
 
   async function submit() {
     if (!token || !canSubmit) return;

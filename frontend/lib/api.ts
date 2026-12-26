@@ -26,7 +26,7 @@ export class ApiError extends Error {
 
 /** Tipos de error de validación (422) que el backend define con mensaje propio
  * en castellano: se muestran tal cual. */
-const OWN_VALIDATION_TYPES = ["zona_requerida"];
+const OWN_VALIDATION_TYPES = ["zona_requerida", "evento_demasiado_grande"];
 
 /** Nombre en castellano de los campos que de verdad tiene la API (último
  * segmento de `loc`). Si el campo no está acá, el mensaje va sin nombre. */
@@ -555,7 +555,7 @@ async function pedir<T>(path: string, options: RequestOptions = {}): Promise<T> 
         // intento = misma key), para que un doble-tap o un reintento de red
         // no dupliquen la acción del lado del backend.
         ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
-        // Turnstile (anti-robots) sólo en login y registro; ver lib/turnstile.ts.
+        // Turnstile (anti-robots) sólo en login, registro y recuperar; ver lib/turnstile.ts.
         ...turnstileHeaders(path),
         ...headers,
       },

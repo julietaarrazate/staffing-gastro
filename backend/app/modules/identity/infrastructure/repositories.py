@@ -836,6 +836,16 @@ class SqlAlchemyPasswordResetTokenRepository(PasswordResetTokenRepository):
         model = result.scalar_one_or_none()
         return _reset_token_to_entity(model) if model else None
 
+    async def list_latest_for_user(self, user_id: UUID, limit: int) -> list[PasswordResetToken]:
+        stmt = (
+            select(PasswordResetTokenModel)
+            .where(PasswordResetTokenModel.user_id == user_id)
+            .order_by(desc(PasswordResetTokenModel.created_at))
+            .limit(limit)
+        )
+        result = await self._session.execute(stmt)
+        return [_reset_token_to_entity(model) for model in result.scalars()]
+
     async def mark_used(self, token_id: UUID) -> None:
         model = await self._session.get(PasswordResetTokenModel, token_id)
         if model is not None and model.used_at is None:

@@ -433,6 +433,34 @@ class SqlAlchemyShiftRepository(ShiftRepository):
         await self._session.refresh(model)
         return _to_entity(model)
 
+    async def add_many(self, shifts: list[Shift]) -> list[Shift]:
+        if not shifts:
+            return []
+        # Cada uno con su hora de alta, un instante después del anterior: los
+        # listados ordenan por esa hora, y con una sola para todos el orden de
+        # los puestos de un evento quedaba librado a la base.
+        ahora = datetime.now(timezone.utc)
+        for i, shift in enumerate(shifts):
+            model = ShiftModel(id=shift.id, company_id=shift.company_id)
+            _apply_fields(model, shift)
+            model.created_at = ahora + timedelta(microseconds=i)
+            self._session.add(model)
+        try:
+            await self._session.commit()
+        except BaseException:
+            await self._session.rollback()
+            raise
+        # Se releen de la base, como hace `add` con `refresh`: lo que devuelve
+        # trae las fechas y los valores por defecto tal como quedaron guardados
+        # (sin esto las fechas volvían como llegaron, unas con zona y otras no).
+        result = await self._session.execute(
+            select(ShiftModel)
+            .where(ShiftModel.id.in_([s.id for s in shifts]))
+            .execution_options(populate_existing=True)
+        )
+        guardados = {m.id: _to_entity(m) for m in result.scalars().all()}
+        return [guardados[s.id] for s in shifts]
+
     async def update(self, shift: Shift) -> Shift:
         """Guarda el turno sólo si nadie lo cambió desde que se leyó
         (ADR-0016). Dos chequeos, porque cubren ventanas distintas:

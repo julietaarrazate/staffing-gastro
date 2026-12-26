@@ -84,7 +84,8 @@ const API_WS_ORIGIN = API_ORIGIN.replace(/^http/, "ws");
 // existe) no se habilita (auditoría de seguridad 2026-10-14).
 const VERCEL_LIVE = process.env.VERCEL_ENV === "preview" ? " https://vercel.live" : "";
 
-// Cloudflare Turnstile (anti-robots en login y registro): su script y su
+// Cloudflare Turnstile (anti-robots en login, registro y recuperar
+// contraseña): su script y su
 // iframe, sólo si está configurado (`lib/turnstile.ts`).
 const TURNSTILE = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
   ? " https://challenges.cloudflare.com"

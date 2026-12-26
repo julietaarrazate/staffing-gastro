@@ -384,11 +384,21 @@ def for_worker(
     return response.model_copy(update={field: None for field in ocultos})
 
 
+# Tope de puestos de un evento entero, sumando todos los roles, y por lo tanto
+# de cada rol. Con sólo los topes por rol (50) y de roles (20) entraban 1.000
+# turnos en un pedido. Son 25 (Julieta, 2026-12-26): queda debajo de los 40
+# que un comercio puede publicar por hora, es un equipo que se puede seguir
+# puesto por puesto desde el Panel y, con la gente que hay en la beta, uno
+# más grande no se cubre. Quien necesita más publica una segunda tanda. Se
+# revisa con los eventos reales de la beta.
+MAX_PUESTOS_POR_EVENTO = 25
+
+
 class EventRoleInput(BaseModel):
     """Un rol dentro de una publicación masiva: "necesito 3 mozos a $50000"."""
 
     position: WorkerSkill
-    count: int = Field(ge=1, le=50)
+    count: int = Field(ge=1, le=MAX_PUESTOS_POR_EVENTO)
     pay_amount: Decimal = Field(ge=1, max_digits=12, decimal_places=2)
     # Horario propio del rol, opcional: van los dos o ninguno. Sin ellos el
     # rol usa el del evento. Pasa por las mismas reglas que cualquier turno
@@ -425,6 +435,16 @@ class EventInput(BaseModel):
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
     description: str | None = Field(default=None, max_length=1000)
+
+    @model_validator(mode="after")
+    def _tope_de_puestos(self) -> "EventInput":
+        if sum(role.count for role in self.roles) > MAX_PUESTOS_POR_EVENTO:
+            raise PydanticCustomError(
+                "evento_demasiado_grande",
+                f"Un evento puede tener hasta {MAX_PUESTOS_POR_EVENTO} puestos en total. "
+                "Si necesitás más, publicalo en dos eventos.",
+            )
+        return self
 
     @model_validator(mode="after")
     def _exigir_zona(self) -> "EventInput":

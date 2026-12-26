@@ -6,6 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
+from app.core.paginacion import OffsetDep
 from app.core.idempotency import IdempotencyRecorder, idempotent
 from app.modules.admin.api.dependencies import (
     anotar_sin_frenar,
@@ -164,7 +165,7 @@ async def user_reviews(
         Callable[[list[UUID]], Awaitable[dict[UUID, str]]], Depends(get_user_names)
     ],
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: OffsetDep = 0,
 ):
     reviews = await service.list_for_admin(user_id, limit=limit, offset=offset)
     otros = {

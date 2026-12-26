@@ -12,6 +12,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
+from app.core.paginacion import OffsetDep
 from app.core.cloudinary import CloudinaryNotConfiguredError
 from app.core.config import settings
 from app.modules.identity.api.dependencies import get_current_user, require_roles
@@ -232,7 +233,7 @@ async def list_pending_claims(
     companies: CompaniesDep,
     response: Response,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: OffsetDep = 0,
     kind: Annotated[PendingKind | None, Query()] = None,
 ):
     """Por páginas: primero quien tiene una postulación esperando, después
