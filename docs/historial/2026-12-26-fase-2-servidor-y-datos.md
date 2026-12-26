@@ -55,9 +55,7 @@ respaldo. Lo que se miró:
 
 Quien necesita más publica una segunda tanda (otro evento con el resto). La regla del
 18/12, «uno grande entra entero», sigue igual: la segunda tanda entra aunque pase los 40
-de la hora. El número se revisa con los eventos reales de la beta. Queda como idea, sin
-aprobar: «agregar puestos a este evento», para que la segunda tanda no sea un evento
-aparte.
+de la hora. El número se revisa con los eventos reales de la beta.
 
 **Lo técnico, por capa:**
 
