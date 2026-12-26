@@ -388,7 +388,16 @@ test("lo que no se repite y ya pasó no cuenta en el mes y queda en «Próximos�
   await panel(page, [vencido]);
   const vencimientos = await abrir(page);
   await expect(vencimientos.getByText("En diciembre no te queda ningún vencimiento")).toBeVisible();
-  await expect(vencimientos.getByRole("button", { name: "Miércoles 23 de diciembre, 1 vencimiento, ya pasó", exact: true })).toBeVisible();
+  // En la grilla tampoco: el día no lleva tilde ni se lee «ya pasó», y su tarjeta dice «ya venció».
+  const dia = vencimientos.getByRole("button", { name: "Miércoles 23 de diciembre, 1 vencimiento, ya venció", exact: true });
+  await expect(dia).toBeVisible();
+  await expect(dia.locator("svg[data-tilde]")).toHaveCount(0);
+  await dia.click();
+  const tarjeta = page.getByRole("dialog", { name: "Miércoles 23 de diciembre" });
+  await expect(tarjeta).toContainText("ya venció");
+  await expect(tarjeta.locator("svg[data-tilde]")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(tarjeta).toHaveCount(0);
   const fila = vencimientos.getByRole("region", { name: "Este mes" }).getByRole("listitem");
   await expect(fila).toHaveCount(1);
   await expect(fila).toContainText("Miércoles 23 de diciembre");

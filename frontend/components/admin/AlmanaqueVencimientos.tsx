@@ -133,6 +133,9 @@ function HojaDelMes({
         {grillaDelMes(mes).map((celda, i) => {
           const delDia = celda.fuera ? [] : (porDia[celda.fecha] ?? []);
           const pasado = !celda.fuera && celda.fecha < hoy;
+          // Lo que no se repite y ya pasó no se da por pagado (la app no sabe
+          // si se pagó): su día no va apagado ni con tilde.
+          const vencido = pasado && delDia.some((v) => v.repite === "no");
           const esHoy = !celda.fuera && celda.fecha === hoy;
           const abierto = elegido === celda.fecha;
           const clases = cn(
@@ -140,7 +143,7 @@ function HojaDelMes({
             celda.fuera && estilos.fuera,
             pasado && estilos.pasado,
             esHoy && estilos.hoy,
-            pasado && delDia.length > 0 && estilos.pagado,
+            pasado && delDia.length > 0 && !vencido && estilos.pagado,
             abierto && estilos.elegido,
             abierto && deAbajo && estilos.deAbajo
           );
@@ -159,7 +162,7 @@ function HojaDelMes({
               type="button"
               className={clases}
               data-fecha={celda.fecha}
-              aria-label={`${nombreDelDia(celda.fecha, delDia.length)}${esHoy ? ", hoy" : pasado ? ", ya pasó" : ""}`}
+              aria-label={`${nombreDelDia(celda.fecha, delDia.length)}${esHoy ? ", hoy" : vencido ? ", ya venció" : pasado ? ", ya pasó" : ""}`}
               aria-expanded={abierto}
               aria-current={esHoy ? "date" : undefined}
               onClick={(e) => alTocarDia?.(celda.fecha, e.currentTarget)}
@@ -170,7 +173,7 @@ function HojaDelMes({
                   <Ficha key={v.id} servicio={v.servicio} claves={claves} z={3 - j} />
                 ))}
                 <span className={estilos.num}>{celda.dia}</span>
-                {pasado && <Tilde className={estilos.tilde} />}
+                {pasado && !vencido && <Tilde className={estilos.tilde} />}
               </span>
             </button>
           );
@@ -574,7 +577,7 @@ export default function AlmanaqueVencimientos({
                       <button
                         key={v.id}
                         type="button"
-                        className={cn(estilos.renglon, yaPaso && estilos.yaPaso)}
+                        className={cn(estilos.renglon, yaPaso && v.repite !== "no" && estilos.yaPaso)}
                         style={{ "--i": i } as CSSProperties}
                         onClick={() => {
                           cerrar();
@@ -589,13 +592,16 @@ export default function AlmanaqueVencimientos({
                           </b>
                           <span className={estilos.linea}>
                             {[v.concepto, cadaCuanto(v.repite)].filter(Boolean).join(" · ")}
-                            {yaPaso && (
-                              <>
-                                {" · "}
-                                <Tilde />
-                                ya pasó
-                              </>
-                            )}
+                            {yaPaso &&
+                              (v.repite === "no" ? (
+                                " · ya venció"
+                              ) : (
+                                <>
+                                  {" · "}
+                                  <Tilde />
+                                  ya pasó
+                                </>
+                              ))}
                           </span>
                         </span>
                         {importeDe(v) && <span className={estilos.precio}>{importeDe(v)}</span>}

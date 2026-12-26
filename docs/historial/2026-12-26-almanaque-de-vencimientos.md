@@ -60,7 +60,8 @@ repositorio.
   existe, y un tipo de cambio en el panel es otro dato que alguien tendría que mantener.
 - **Lo que no se repite y ya venció no se da por pagado:** la app no sabe qué se pagó. Sigue
   en «Próximos» marcado como lo que apura («Venció hace 3 días») y arriba se dice aparte,
-  para que «Nada para pagar» no lo tape. En cambio, la fecha pasada de algo que se repite va
+  para que «Nada para pagar» no lo tape; en la grilla su día tampoco va apagado ni con
+  tilde, y su tarjeta dice «ya venció». En cambio, la fecha pasada de algo que se repite va
   apagada y con tilde: es un cobro automático que ya ocurrió.
 - **La hoja que gira** son tiras de 14 px encadenadas en 3D, con **una sola cara por tira**
   (se calcula a mano qué lado se ve): con dos caras y `backface-visibility`, Chromium recorta
