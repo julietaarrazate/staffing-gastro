@@ -5,11 +5,11 @@
 // aviso (ADR-0030). El mail de 30 y de 7 días antes de cada vencimiento lo
 // manda el backend (`admin/infrastructure/expiration_notice.py`).
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
-import { useEsCompu } from "@/lib/use-es-compu";
+import { useEsCelular, useEsCompu } from "@/lib/use-es-compu";
 import {
   clavesDeServicios,
   importeParaEditar,
@@ -26,18 +26,8 @@ import { AdminHeading } from "@/components/admin/AdminStats";
 import AlmanaqueVencimientos, { ProximosVencimientos } from "@/components/admin/AlmanaqueVencimientos";
 import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
 import { BarraDeUso, PastillaSemaforo } from "@/components/admin/SemaforoServicio";
-
-type Borrador = {
-  id: string | null;
-  servicio: string;
-  concepto: string;
-  vence: string;
-  nota: string;
-  /** Como se escribe en el campo («7,50»); al guardar se lee con `leerImporte`. */
-  importe: string;
-  moneda: Moneda;
-  repite: Repite;
-};
+import FichasDeUso from "@/components/admin/FichasDeUso";
+import HojaVencimiento, { type Borrador } from "@/components/admin/HojaVencimiento";
 
 const OTRO = "__otro";
 const VACIO: Borrador = { id: null, servicio: "", concepto: "", vence: "", nota: "", importe: "", moneda: "USD", repite: "no" };
@@ -84,6 +74,7 @@ export default function AdminServiciosPage() {
   const { token } = useAuth();
   const toast = useToast();
   const compu = useEsCompu();
+  const celular = useEsCelular();
   const [datos, setDatos] = useState<Servicios | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [borrador, setBorrador] = useState<Borrador | null>(null);
@@ -115,6 +106,24 @@ export default function AdminServiciosPage() {
     setBorrador(inicial);
     setPorBorrar(false);
     setErrorDelFormulario(null);
+  }
+
+  // En el teléfono, lo escrito de un vencimiento nuevo que se cerró sin guardar
+  // espera acá hasta que se guarde o se descarte (mientras dure la visita).
+  const pendiente = useRef<{ borrador: Borrador; otro: boolean } | null>(null);
+  function cargarNuevo() {
+    const guardado = celular ? pendiente.current : null;
+    abrir(guardado?.borrador ?? VACIO);
+    // «Otro» con el nombre todavía vacío no se deduce de lo escrito.
+    if (guardado) setOtroServicio(guardado.otro);
+  }
+  function cerrarHoja() {
+    if (borrador && !borrador.id) pendiente.current = { borrador, otro: otroServicio };
+    setBorrador(null);
+  }
+  function descartar() {
+    if (borrador && !borrador.id) pendiente.current = null;
+    setBorrador(null);
   }
 
   function editar(vencimiento: Vencimiento) {
@@ -151,6 +160,7 @@ export default function AdminServiciosPage() {
     try {
       if (borrador.id) await api.put(`/admin/servicios/vencimientos/${borrador.id}`, cuerpo, token);
       else await api.post("/admin/servicios/vencimientos", cuerpo, token);
+      if (!borrador.id) pendiente.current = null;
       setBorrador(null);
       toast("Vencimiento guardado");
       await cargar();
@@ -247,11 +257,27 @@ export default function AdminServiciosPage() {
       vencimientos={datos.vencimientos}
       claves={claves}
       alEditar={editar}
-      alCargar={() => abrir(VACIO)}
+      alCargar={cargarNuevo}
     />
   );
 
-  const dialogo = (
+  // En el teléfono, la hoja que sube; desde 768 px, el diálogo.
+  const dialogo = celular ? (
+    <HojaVencimiento
+      borrador={borrador}
+      cambiar={setBorrador}
+      otro={otroServicio}
+      elegirOtro={setOtroServicio}
+      catalogo={datos?.servicios ?? []}
+      guardando={guardando}
+      porBorrar={porBorrar}
+      errorDelServidor={errorDelFormulario}
+      alCerrar={cerrarHoja}
+      alDescartar={descartar}
+      alGuardar={guardar}
+      alBorrar={borrar}
+    />
+  ) : (
     <Modal
       open={borrador !== null}
       onClose={() => setBorrador(null)}
@@ -421,14 +447,21 @@ export default function AdminServiciosPage() {
         {sinAlmanaque}
         {proximos && <div className="mt-6 px-1 max-md:mt-2">{proximos}</div>}
       </div>
-      <section className="tarjeta-suave mt-6 px-5 py-4" data-testid="servicios-medidos">
-        <h2 className="text-lg font-extrabold text-ink">Uso y cupo</h2>
-        <div className="mt-2">{listaMedidos}</div>
-      </section>
-      <section className="tarjeta-suave mt-4 px-5 py-4" data-testid="servicios-a-mano">
-        <h2 className="text-lg font-extrabold text-ink">Se miran a mano</h2>
-        <div className="mt-2">{listaAMano}</div>
-      </section>
+      {/* En el teléfono, una ficha por servicio y el detalle en su hoja (Julieta, 2026-12-26). */}
+      {celular ? (
+        <FichasDeUso datos={datos} cargando={cargando} />
+      ) : (
+        <>
+          <section className="tarjeta-suave mt-6 px-5 py-4" data-testid="servicios-medidos">
+            <h2 className="text-lg font-extrabold text-ink">Uso y cupo</h2>
+            <div className="mt-2">{listaMedidos}</div>
+          </section>
+          <section className="tarjeta-suave mt-4 px-5 py-4" data-testid="servicios-a-mano">
+            <h2 className="text-lg font-extrabold text-ink">Se miran a mano</h2>
+            <div className="mt-2">{listaAMano}</div>
+          </section>
+        </>
+      )}
       {dialogo}
     </div>
   );

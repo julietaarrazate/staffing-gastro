@@ -82,6 +82,7 @@ class MedicionVista:
     detalle: str
     al_tope: str
     semaforo: Semaforo
+    rotulo: str | None = None
 
 
 @dataclass(frozen=True)
@@ -139,6 +140,7 @@ class ServiciosService:
                     porcentaje=m.porcentaje,
                     detalle=m.detalle,
                     al_tope=m.al_tope,
+                    rotulo=m.rotulo,
                     semaforo=semaforo_de_uso(m.porcentaje, self._aviso, self._critico),
                 )
                 for m in mediciones

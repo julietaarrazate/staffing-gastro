@@ -484,6 +484,8 @@ class MedicionResponse(BaseModel):
     detalle: str
     al_tope: str
     semaforo: str
+    # Nombre corto para la ficha del teléfono; sin él la web usa `nombre`.
+    rotulo: str | None = None
 
 
 class ServicioResponse(BaseModel):
@@ -498,6 +500,7 @@ class ServicioResponse(BaseModel):
     panel_url: str
     medido: bool
     que_mirar: str
+    que_mirar_corto: str | None = None
     semaforo: str
     mediciones: list[MedicionResponse]
 

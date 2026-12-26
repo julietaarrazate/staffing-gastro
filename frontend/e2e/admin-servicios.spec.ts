@@ -8,8 +8,9 @@ import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, sk
  */
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 const ADMIN = { id: "admin-1", email: "admin@oido.test", full_name: "Ana Admin", role: "admin", status: "active", is_active: true, is_verified: true };
-const medicion = (nombre: string, porcentaje: number, semaforo: string, detalle: string) => ({
+const medicion = (nombre: string, porcentaje: number, semaforo: string, detalle: string, rotulo?: string) => ({
   nombre,
+  rotulo,
   porcentaje,
   detalle,
   al_tope: "se corta hasta el mes que viene; no cobra",
@@ -29,14 +30,14 @@ const servicio = (clave: string, nombre: string, semaforo: string, mediciones: u
 });
 const SERVICIOS = [
   servicio("neon", "Neon", "rojo", [
-    medicion("Neon, espacio de la base", 41, "verde", "420 de 1024 MB"),
-    medicion("Neon, horas de cómputo de la base", 96.4, "rojo", "96.4 de 100 horas de cómputo del mes"),
+    medicion("Neon, espacio de la base", 41, "verde", "420 de 1024 MB", "espacio"),
+    medicion("Neon, horas de cómputo de la base", 96.4, "rojo", "96.4 de 100 horas de cómputo del mes", "cómputo"),
   ]),
-  servicio("resend", "Resend", "amarillo", [medicion("Mails de hoy", 82, "amarillo", "78 de 95 mails de hoy (tope propio)")]),
-  servicio("gemini", "Gemini", "verde", [medicion("Gemini (asistente y «describí el turno»)", 0, "verde", "sin llamadas hoy")]),
+  servicio("resend", "Resend", "amarillo", [medicion("Mails de hoy", 82, "amarillo", "78 de 95 mails de hoy (tope propio)", "mails de hoy")]),
+  servicio("gemini", "Gemini", "verde", [medicion("Gemini (asistente y «describí el turno»)", 0, "verde", "sin llamadas hoy", "llamadas hoy")]),
   servicio("cloudinary", "Cloudinary", "sin_dato", []),
-  servicio("cloudflare", "Cloudflare", "a_mano", [], { medido: false, plan: "Workers Paid, unos USD 5 por mes", que_mirar: "Los pedidos del mes del Worker." }),
-  servicio("render", "Render", "a_mano", [], { medido: false, que_mirar: "Las horas gratis del mes." }),
+  servicio("cloudflare", "Cloudflare", "a_mano", [], { medido: false, plan: "Workers Paid, unos USD 5 por mes", que_mirar: "Los pedidos del mes del Worker.", que_mirar_corto: "Los pedidos del mes" }),
+  servicio("render", "Render", "a_mano", [], { medido: false, que_mirar: "Las horas gratis del mes.", que_mirar_corto: "Las horas gratis" }),
 ];
 
 // El día de hoy lo dice el backend (hora de Argentina), no el reloj del navegador.
@@ -108,7 +109,7 @@ const VENCIMIENTOS = [
   REVISAR,
 ];
 
-async function panel(page: Page, vencimientos: unknown[], limites: { desde?: string; hasta?: string; hoy?: string } = {}) {
+async function panel(page: Page, vencimientos: unknown[], limites: { desde?: string; hasta?: string; hoy?: string; servicios?: unknown[] } = {}) {
   await injectSession(page);
   await skipSplash(page);
   await blockExternalHosts(page);
@@ -124,7 +125,7 @@ async function panel(page: Page, vencimientos: unknown[], limites: { desde?: str
       json({
         aviso_porcentaje: 80,
         critico_porcentaje: 95,
-        servicios: SERVICIOS,
+        servicios: limites.servicios ?? SERVICIOS,
         vencimientos,
         hoy: limites.hoy ?? HOY,
         almanaque_desde: limites.desde ?? DESDE,
@@ -141,6 +142,26 @@ async function abrir(page: Page) {
   return page.getByTestId("servicios-vencimientos");
 }
 
+/** Toca la ficha de un servicio (celular) y devuelve la ficha y su hoja. */
+async function abrirFicha(page: Page, clave: string) {
+  const ficha = page.getByTestId(`servicio-${clave}`);
+  await ficha.click();
+  const hoja = page.getByRole("dialog");
+  await expect(hoja).toBeVisible();
+  return { ficha, hoja };
+}
+
+async function cerrarHoja(page: Page) {
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+}
+
+const dosCuadros = (page: Page) =>
+  page.evaluate(() => new Promise((listo) => requestAnimationFrame(() => requestAnimationFrame(listo))));
+
+/** El diálogo de siempre es desde 768 px; en el teléfono es la hoja (más abajo). */
+const enAncho = (page: Page) => page.setViewportSize({ width: 1280, height: 800 });
+
 /** Los días con vencimientos del mes que se ve (la hoja de verdad, no la que vuela). */
 const diasCon = (page: Page, mes: string) => page.locator(`[data-mes="${mes}"] [data-fecha]`);
 
@@ -154,21 +175,47 @@ for (const [nombre, ancho, alto] of [["390", 390, 844], ["1280", 1280, 800]] as 
       await expect(page.getByRole("heading", { name: "Servicios", exact: true })).toBeVisible();
 
       // El semáforo va con palabras, no sólo con color.
-      const neon = page.getByTestId("servicios-medidos").getByTestId("servicio-neon");
-      await expect(neon.locator("[data-semaforo]").first()).toHaveText("Al límite");
-      await expect(neon.getByRole("progressbar")).toHaveCount(2);
-      await expect(neon).toContainText("96 %");
-      await expect(neon).toContainText("Si llega al tope, se corta hasta el mes que viene; no cobra.");
-      await expect(page.getByTestId("servicio-resend").locator("[data-semaforo]").first()).toHaveText("Cerca del tope");
-      await expect(page.getByTestId("servicio-gemini").locator("[data-semaforo]").first()).toHaveText("Bien");
-      // Se mide, pero ahora no hay lectura: no se pinta de verde.
-      await expect(page.getByTestId("servicio-cloudinary")).toContainText("Sin dato");
-      await expect(page.getByTestId("servicio-cloudinary")).toContainText("Ahora no se pudo leer el uso");
-      // Cloudflare es pago y se mira en su panel.
-      const cloudflare = page.getByTestId("servicios-a-mano").getByTestId("servicio-cloudflare");
-      await expect(cloudflare).toContainText("Workers Paid");
-      await expect(cloudflare).toContainText("Se mira a mano");
-      await expect(cloudflare.getByRole("link", { name: "Abrir el panel de Cloudflare" })).toHaveAttribute("href", "https://panel.example/cloudflare");
+      if (ancho < 768) {
+        // En el celular cada servicio es una ficha; el detalle está en su hoja.
+        const neonFicha = await abrirFicha(page, "neon");
+        await expect(neonFicha.hoja.locator("[data-semaforo]").first()).toHaveText("Al límite");
+        await expect(neonFicha.hoja.getByRole("progressbar")).toHaveCount(2);
+        await expect(neonFicha.hoja).toContainText("96 %");
+        await expect(neonFicha.hoja).toContainText("Si llega al tope, se corta hasta el mes que viene; no cobra.");
+        await cerrarHoja(page);
+        await expect((await abrirFicha(page, "resend")).hoja.locator("[data-semaforo]").first()).toHaveText("Cerca del tope");
+        await cerrarHoja(page);
+        await expect((await abrirFicha(page, "gemini")).hoja.locator("[data-semaforo]").first()).toHaveText("Bien");
+        await cerrarHoja(page);
+        // Se mide, pero ahora no hay lectura: no se pinta de verde.
+        const sinLectura = (await abrirFicha(page, "cloudinary")).hoja;
+        await expect(sinLectura).toContainText("Sin dato");
+        await expect(sinLectura).toContainText("Ahora no se pudo leer el uso");
+        await cerrarHoja(page);
+        // Cloudflare es pago y se mira en su panel.
+        await expect(page.getByTestId("servicios-a-mano").getByTestId("servicio-cloudflare")).toBeVisible();
+        const cloudflare = (await abrirFicha(page, "cloudflare")).hoja;
+        await expect(cloudflare).toContainText("Workers Paid");
+        await expect(cloudflare).toContainText("Se mira a mano");
+        await expect(cloudflare.getByRole("link", { name: "Abrir el panel de Cloudflare" })).toHaveAttribute("href", "https://panel.example/cloudflare");
+        await cerrarHoja(page);
+      } else {
+        const neon = page.getByTestId("servicios-medidos").getByTestId("servicio-neon");
+        await expect(neon.locator("[data-semaforo]").first()).toHaveText("Al límite");
+        await expect(neon.getByRole("progressbar")).toHaveCount(2);
+        await expect(neon).toContainText("96 %");
+        await expect(neon).toContainText("Si llega al tope, se corta hasta el mes que viene; no cobra.");
+        await expect(page.getByTestId("servicio-resend").locator("[data-semaforo]").first()).toHaveText("Cerca del tope");
+        await expect(page.getByTestId("servicio-gemini").locator("[data-semaforo]").first()).toHaveText("Bien");
+        // Se mide, pero ahora no hay lectura: no se pinta de verde.
+        await expect(page.getByTestId("servicio-cloudinary")).toContainText("Sin dato");
+        await expect(page.getByTestId("servicio-cloudinary")).toContainText("Ahora no se pudo leer el uso");
+        // Cloudflare es pago y se mira en su panel.
+        const cloudflare = page.getByTestId("servicios-a-mano").getByTestId("servicio-cloudflare");
+        await expect(cloudflare).toContainText("Workers Paid");
+        await expect(cloudflare).toContainText("Se mira a mano");
+        await expect(cloudflare.getByRole("link", { name: "Abrir el panel de Cloudflare" })).toHaveAttribute("href", "https://panel.example/cloudflare");
+      }
 
       // El almanaque abre en el mes de hoy, con un botón por cada día que tiene vencimientos.
       await expect(vencimientos.getByRole("heading", { name: "Diciembre 2026" })).toBeVisible();
@@ -689,6 +736,7 @@ test("lo que no se repite y ya pasó no cuenta en el mes y queda en «Próximos�
 });
 
 test("cargar un vencimiento manda importe, moneda y repetición, y vuelve a leer la lista", async ({ page }) => {
+  await enAncho(page);
   await panel(page, []);
   let enviado: unknown = null;
   await page.route("**/api/v1/admin/servicios/vencimientos", async (r) => {
@@ -715,7 +763,7 @@ test("cargar un vencimiento manda importe, moneda y repetición, y vuelve a leer
   await dialogo.getByLabel("Se repite").selectOption("Todos los años");
   if (process.env.CAPTURAS) {
     await page.waitForTimeout(600); // que termine de entrar el diálogo
-    await page.screenshot({ path: `${process.env.CAPTURAS}/admin-servicios_dialogo_390_light.png` });
+    await page.screenshot({ path: `${process.env.CAPTURAS}/admin-servicios_dialogo_1280_light.png` });
   }
   await dialogo.getByRole("button", { name: "Guardar" }).click();
   await expect(dialogo).toHaveCount(0);
@@ -731,6 +779,7 @@ test("cargar un vencimiento manda importe, moneda y repetición, y vuelve a leer
 });
 
 test("cargar un vencimiento de un servicio de la lista no pide escribirlo, y sin importe es un recordatorio", async ({ page }) => {
+  await enAncho(page);
   await panel(page, []);
   let enviado: unknown = null;
   await page.route("**/api/v1/admin/servicios/vencimientos", async (r) => {
@@ -751,6 +800,7 @@ test("cargar un vencimiento de un servicio de la lista no pide escribirlo, y sin
 });
 
 test("un importe con decimales se manda con punto; lo que no es un número no se guarda", async ({ page }) => {
+  await enAncho(page);
   await panel(page, []);
   const enviados: unknown[] = [];
   await page.route("**/api/v1/admin/servicios/vencimientos", async (r) => {
@@ -777,6 +827,7 @@ test("un importe con decimales se manda con punto; lo que no es un número no se
 });
 
 test("editar desde «Próximos» trae los valores guardados y borrar pide confirmar", async ({ page }) => {
+  await enAncho(page);
   await panel(page, VENCIMIENTOS);
   const pedidos: string[] = [];
   await page.route("**/api/v1/admin/servicios/vencimientos/v-nic", async (r) => {
@@ -803,6 +854,7 @@ test("editar desde «Próximos» trae los valores guardados y borrar pide confir
 });
 
 test("editar desde la tarjeta del día trae los valores y al guardar manda todo de nuevo", async ({ page }) => {
+  await enAncho(page);
   await panel(page, VENCIMIENTOS);
   let enviado: unknown = null;
   let metodo = "";
@@ -833,6 +885,7 @@ test("editar desde la tarjeta del día trae los valores y al guardar manda todo 
 });
 
 test("si guardar falla, el error queda en el diálogo y no se pierde lo escrito", async ({ page }) => {
+  await enAncho(page);
   await panel(page, []);
   await page.route("**/api/v1/admin/servicios/vencimientos", (r) =>
     r.fulfill(json({ detail: "Ya hay muchos vencimientos cargados. Borrá los que ya pasaron." }, 409))
@@ -849,4 +902,424 @@ test("si guardar falla, el error queda en el diálogo y no se pierde lo escrito"
   await expect(dialogo.getByText("Ya hay muchos vencimientos cargados")).toBeVisible();
   await expect(dialogo.getByLabel("¿Cuál?")).toHaveValue("NIC");
   await expect(dialogo.getByLabel("Importe (opcional)")).toHaveValue("9800");
+});
+
+// ── «Uso y cupo» en fichas, en el celular (Julieta, 2026-12-26) ────────────
+
+const uno = (clave: string, nombre: string, semaforo: string, porcentaje: number, rotulo?: string) =>
+  servicio(clave, nombre, semaforo, semaforo === "sin_dato" ? [] : [medicion(`Cupo de ${nombre}`, porcentaje, semaforo, "detalle", rotulo)]);
+
+const FRASES: [string, unknown[], string][] = [
+  ["todo bien", [uno("neon", "Neon", "verde", 10)], "Todo en orden"],
+  ["uno", [uno("neon", "Neon", "verde", 10), uno("resend", "Resend", "rojo", 96)], "1 para mirar: Resend al 96 %"],
+  ["dos", [uno("gemini", "Gemini", "amarillo", 82), uno("resend", "Resend", "rojo", 96)], "2 para mirar: Resend al 96 % y Gemini al 82 %"],
+  [
+    "tres",
+    [uno("neon", "Neon", "amarillo", 81), uno("resend", "Resend", "rojo", 96), uno("gemini", "Gemini", "amarillo", 82)],
+    "3 para mirar: Resend, Neon y Gemini",
+  ],
+  ["uno sin lectura", [uno("neon", "Neon", "verde", 10), uno("cloudinary", "Cloudinary", "sin_dato", 0)], "Lo que se pudo leer está en orden · 1 sin lectura"],
+  ["ninguno se pudo leer", [uno("neon", "Neon", "sin_dato", 0), uno("cloudinary", "Cloudinary", "sin_dato", 0)], "No se pudo leer ninguno. Miralos en su panel."],
+];
+
+async function enElCelular(page: Page, servicios?: unknown[], tema: "light" | "dark" = "light") {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await setTheme(page, tema);
+  await panel(page, VENCIMIENTOS, { servicios });
+  await abrir(page);
+}
+
+for (const [caso, servicios, frase] of FRASES) {
+  test(`en el celular, la frase de «Uso y cupo»: ${caso}`, async ({ page }) => {
+    await enElCelular(page, servicios);
+    await expect(page.getByTestId("frase-de-uso")).toHaveText(frase);
+  });
+}
+
+test("en el celular, fichas en dos columnas y por urgencia; a mano, sin medidor", async ({ page }) => {
+  await enElCelular(page, [
+    uno("neon", "Neon", "verde", 10, "espacio"),
+    uno("resend", "Resend", "amarillo", 82, "mails de hoy"),
+    uno("gemini", "Gemini", "sin_dato", 0),
+    uno("cloudinary", "Cloudinary", "rojo", 97, "créditos del mes"),
+    ...SERVICIOS.slice(-2),
+  ]);
+  const medidos = page.getByTestId("servicios-medidos").getByRole("button");
+  await expect(medidos).toHaveCount(4);
+  expect(await medidos.evaluateAll((fichas) => fichas.map((f) => f.getAttribute("aria-label")))).toEqual([
+    "Cloudinary, al límite: 97 % de créditos del mes",
+    "Resend, cerca del tope: 82 % de mails de hoy",
+    "Gemini, sin lectura",
+    "Neon, bien: 10 % de espacio",
+  ]);
+  const cajas = await medidos.evaluateAll((fichas) => fichas.map((f) => f.getBoundingClientRect().toJSON()));
+  expect(cajas[0].y).toBe(cajas[1].y);
+  expect(cajas[1].x).toBeGreaterThan(cajas[0].x + cajas[0].width);
+  expect(cajas[2].y).toBeGreaterThan(cajas[0].y + cajas[0].height);
+  expect(cajas[2].x).toBe(cajas[0].x);
+  await expect(page.getByTestId("servicio-cloudinary")).toContainText("97 % · créditos del mes");
+  await expect(page.getByTestId("servicio-gemini")).toContainText("Sin lectura");
+  const aMano = page.getByTestId("servicios-a-mano").getByRole("button");
+  await expect(aMano).toHaveCount(2);
+  await expect(aMano.first()).toHaveAccessibleName("Cloudflare, se mira a mano: Los pedidos del mes");
+  await expect(page.getByTestId("servicios-a-mano").locator("[data-medidor]")).toHaveCount(0);
+  await expect(page.getByText("Cerca del tope desde el 80 % · al límite desde el 95 %")).toBeVisible();
+});
+
+test("en el celular, cada ficha con medidor dice su estado con palabras", async ({ page }) => {
+  await enElCelular(page);
+  for (const [clave, estado] of [["neon", "Al límite"], ["resend", "Cerca del tope"], ["gemini", "Bien"], ["cloudinary", "Sin lectura"]]) {
+    await expect(page.getByTestId(`servicio-${clave}`).getByText(estado, { exact: true })).toBeVisible();
+  }
+});
+
+test("en el celular, la hoja de un servicio dice todo lo que decía la lista", async ({ page }) => {
+  await enElCelular(page);
+  const { hoja } = await abrirFicha(page, "neon");
+  await expect(hoja).toHaveAccessibleName("Neon");
+  for (const texto of [
+    "Para algo · Gratis",
+    "Neon, espacio de la base",
+    "420 de 1024 MB",
+    "Neon, horas de cómputo de la base",
+    "96.4 de 100 horas de cómputo del mes",
+    "Si llega al tope, se corta hasta el mes que viene; no cobra.",
+    "Amarillo desde el 80 % del cupo y rojo desde el 95 %: en esos dos momentos también llega un mail.",
+  ]) {
+    await expect(hoja).toContainText(texto);
+  }
+  const enlace = hoja.getByRole("link", { name: "Abrir el panel de Neon" });
+  await expect(enlace).toHaveAttribute("href", "https://panel.example/neon");
+  await expect(enlace).toHaveAttribute("target", "_blank");
+  await expect(enlace).toHaveAttribute("rel", "noopener noreferrer");
+  await cerrarHoja(page);
+  const aMano = (await abrirFicha(page, "cloudflare")).hoja;
+  await expect(aMano).toContainText("Workers Paid, unos USD 5 por mes");
+  await expect(aMano).toContainText("Los pedidos del mes del Worker.");
+  await expect(aMano).toContainText("Estos no informan su uso al panel: el aviso de cada uno se configura en su propia página.");
+  await expect(aMano.getByRole("link", { name: "Abrir el panel de Cloudflare" })).toBeVisible();
+});
+
+test("la hoja es un diálogo: foco adentro, Escape y tocar afuera la cierran y el foco vuelve", async ({ page }) => {
+  await enElCelular(page);
+  const { ficha, hoja } = await abrirFicha(page, "resend");
+  await expect.poll(() => hoja.evaluate((d) => d.contains(document.activeElement))).toBe(true);
+  // La página de atrás no se desplaza.
+  expect(await page.evaluate(() => document.body.style.overflow)).toBe("hidden");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(ficha).toBeFocused();
+  await abrirFicha(page, "resend");
+  await page.mouse.click(195, 40);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(ficha).toBeFocused();
+  expect(await page.evaluate(() => document.body.style.overflow)).not.toBe("hidden");
+});
+
+test.describe("la hoja con «reducir movimiento»", () => {
+  test.use({ contextOptions: { reducedMotion: "reduce" } });
+
+  test("aparece ya en su lugar", async ({ page }) => {
+    await enElCelular(page);
+    await page.getByTestId("servicio-neon").click();
+    // Dos cuadros y una sola medida: con la animación todavía estaría abajo.
+    await dosCuadros(page);
+    const caja = await page.getByRole("dialog").boundingBox();
+    expect(Math.round(caja!.y + caja!.height)).toBe(844);
+  });
+});
+
+test("a 320 px los rótulos y los nombres se leen enteros", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await panel(page, VENCIMIENTOS, {
+    servicios: [uno("resend", "Resend", "rojo", 96, "mails de hoy"), uno("cloudinary", "Cloudinary", "amarillo", 82, "créditos del mes")],
+  });
+  await abrir(page);
+  for (const clave of ["resend", "cloudinary"]) {
+    const ficha = page.getByTestId(`servicio-${clave}`);
+    await expect(ficha).toBeVisible();
+    const cortados = await ficha.evaluate((f) =>
+      [...f.querySelectorAll<HTMLElement>("span")].filter((s) => s.clientWidth > 0 && s.scrollWidth > s.clientWidth + 1).map((s) => s.textContent)
+    );
+    expect(cortados).toEqual([]);
+    // El nombre, en un solo renglón: no se parte por la mitad.
+    const renglones = await ficha.getByText(clave === "resend" ? "Resend" : "Cloudinary", { exact: true }).evaluate((s) => s.getClientRects().length === 1 && s.getBoundingClientRect().height < 24);
+    expect(renglones).toBe(true);
+  }
+});
+
+test("con un servidor anterior, sin rótulos cortos, las fichas usan el texto largo", async ({ page }) => {
+  await enElCelular(page, [
+    uno("gemini", "Gemini", "amarillo", 82),
+    servicio("render", "Render", "a_mano", [], { medido: false, que_mirar: "Las horas gratis del mes mientras siga en Free." }),
+  ]);
+  await expect(page.getByTestId("servicio-gemini")).toHaveAccessibleName("Gemini, cerca del tope: 82 % de Cupo de Gemini");
+  await expect(page.getByTestId("servicio-gemini")).toContainText("Cupo de Gemini");
+  await expect(page.getByTestId("servicio-render")).toContainText("Las horas gratis del mes");
+  await expect((await abrirFicha(page, "render")).hoja).toContainText("Las horas gratis del mes mientras siga en Free.");
+});
+
+test("en la compu sigue la lista de siempre", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await panel(page, VENCIMIENTOS);
+  await abrir(page);
+  await expect(page.getByTestId("servicios-medidos").getByRole("listitem")).toHaveCount(4);
+  await expect(page.getByTestId("servicios-a-mano").getByRole("listitem")).toHaveCount(2);
+  await expect(page.getByTestId("servicios-medidos").getByRole("button")).toHaveCount(0);
+  await expect(page.getByTestId("frase-de-uso")).toHaveCount(0);
+});
+
+// ── Cargar un vencimiento en el teléfono: la hoja que sube (Julieta, 2026-12-26) ──
+
+/** Abre la hoja de «Cargar un vencimiento» a 390 px y deja anotado lo que se manda. */
+async function hojaNueva(page: Page, respuesta = json(DOMINIO, 201)) {
+  await panel(page, []);
+  const enviados: unknown[] = [];
+  await page.route("**/api/v1/admin/servicios/vencimientos", async (r) => {
+    enviados.push(r.request().postDataJSON());
+    await r.fulfill(respuesta);
+  });
+  await abrir(page);
+  const boton = page.getByRole("button", { name: "Cargar un vencimiento" });
+  await boton.click();
+  const hoja = page.getByRole("dialog", { name: "Cargar vencimiento" });
+  await expect(hoja).toBeVisible();
+  return { hoja, boton, enviados };
+}
+// El radio está tapado por su ícono: se toca lo que se ve, como la persona.
+const tocar = (hoja: Locator, grupo: string, opcion: string) =>
+  hoja.getByRole("radiogroup", { name: grupo }).getByText(opcion, { exact: true }).click();
+const radio = (hoja: Locator, grupo: string, opcion: string) =>
+  hoja.getByRole("radiogroup", { name: grupo }).getByRole("radio", { name: opcion, exact: true });
+
+test("en el teléfono, cargar un vencimiento entero desde la hoja manda el mismo pedido", async ({ page }) => {
+  const { hoja, boton, enviados } = await hojaNueva(page);
+  // Los íconos del catálogo, las marcas sueltas y «Otro».
+  await expect(hoja.getByRole("radiogroup", { name: "Servicio" }).getByRole("radio")).toHaveCount(10);
+  for (const nombre of ["Neon", "Render", "Google", "Linear", "Claude", "Otro"]) await expect(radio(hoja, "Servicio", nombre)).not.toBeChecked();
+  await expect(radio(hoja, "Moneda", "Dólares")).toBeChecked();
+  await expect(radio(hoja, "Se repite", "No")).toBeChecked();
+  await expect.poll(() => hoja.evaluate((d) => d.contains(document.activeElement))).toBe(true);
+  // Las flechas recorren la grilla y dejan elegido.
+  await radio(hoja, "Servicio", "Neon").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(radio(hoja, "Servicio", "Resend")).toBeChecked();
+  await tocar(hoja, "Servicio", "Render");
+  await expect(radio(hoja, "Servicio", "Render")).toBeChecked();
+  await hoja.getByLabel("Qué vence").fill("Servidor");
+  await hoja.getByLabel("Fecha de vencimiento").fill("2027-01-28");
+  await hoja.getByLabel("Importe (opcional)").fill("12.500");
+  await tocar(hoja, "Moneda", "Pesos");
+  await tocar(hoja, "Se repite", "Todos los meses");
+  await expect(hoja.getByLabel("Nota (opcional)")).toHaveCount(0);
+  await hoja.getByRole("button", { name: "Agregar una nota" }).click();
+  await expect(hoja.getByLabel("Nota (opcional)")).toBeFocused();
+  await hoja.getByLabel("Nota (opcional)").fill("Se paga con tarjeta");
+  await hoja.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(boton).toBeFocused();
+  expect(enviados).toEqual([{ servicio: "Render", concepto: "Servidor", vence: "2027-01-28", nota: "Se paga con tarjeta", importe: "12500.00", moneda: "ARS", repite: "mensual" }]);
+  // Guardado: la próxima vez arranca en blanco.
+  await boton.click();
+  await expect(hoja.getByLabel("Qué vence")).toHaveValue("");
+});
+
+test("en el teléfono, «Otro» deja escribir el nombre y sin importe es un recordatorio", async ({ page }) => {
+  const { hoja, enviados } = await hojaNueva(page);
+  await expect(hoja.getByLabel("¿Cuál?")).toHaveCount(0);
+  await tocar(hoja, "Servicio", "Otro");
+  await hoja.getByLabel("¿Cuál?").fill("NIC Argentina");
+  await hoja.getByLabel("Qué vence").fill("Dominio oido.com.ar");
+  await hoja.getByLabel("Fecha de vencimiento").fill("2027-07-07");
+  await hoja.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(enviados).toEqual([{ servicio: "NIC Argentina", concepto: "Dominio oido.com.ar", vence: "2027-07-07", nota: null, importe: null, moneda: "USD", repite: "no" }]);
+});
+
+test("en el teléfono, cerrar sin guardar conserva lo escrito y «Descartar» lo borra", async ({ page }) => {
+  const { hoja, boton, enviados } = await hojaNueva(page);
+  await tocar(hoja, "Servicio", "Otro");
+  await hoja.getByLabel("Qué vence").fill("Dominio");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(boton).toBeFocused();
+  await boton.click();
+  // «Otro» con el nombre sin escribir también se conserva.
+  await expect(hoja.getByLabel("¿Cuál?")).toHaveValue("");
+  await expect(hoja.getByLabel("Qué vence")).toHaveValue("Dominio");
+  // Una sola hoja.
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  // Tocando afuera.
+  await page.mouse.click(195, 30);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await boton.click();
+  await expect(hoja.getByLabel("Qué vence")).toHaveValue("Dominio");
+  // Tirándola de la manija.
+  await page.waitForTimeout(600);
+  const manija = (await hoja.locator(".manija-suave").boundingBox())!;
+  await page.mouse.move(manija.x + manija.width / 2, manija.y + 2);
+  await page.mouse.down();
+  await page.mouse.move(manija.x + manija.width / 2, manija.y + 300, { steps: 6 });
+  await page.mouse.up();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await boton.click();
+  await expect(hoja.getByLabel("Qué vence")).toHaveValue("Dominio");
+  await hoja.getByRole("button", { name: "Descartar" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await boton.click();
+  await expect(hoja.getByLabel("Qué vence")).toHaveValue("");
+  await expect(hoja.getByLabel("¿Cuál?")).toHaveCount(0);
+  expect(enviados).toEqual([]);
+});
+
+test("en el teléfono, editar arranca de lo guardado, sin tocar lo que quedó a medio cargar", async ({ page }) => {
+  await panel(page, VENCIMIENTOS);
+  let enviado: unknown = null;
+  await page.route("**/api/v1/admin/servicios/vencimientos/v-nic", async (r) => {
+    enviado = r.request().postDataJSON();
+    await r.fulfill(json(DOMINIO));
+  });
+  const vencimientos = await abrir(page);
+  const cargar = vencimientos.getByRole("button", { name: "Cargar un vencimiento" });
+  await cargar.click();
+  await page.getByRole("dialog").getByLabel("Qué vence").fill("A medias");
+  await page.keyboard.press("Escape");
+  const editar = vencimientos.getByRole("region", { name: "Este mes" }).getByRole("button", { name: /^Editar: NIC Argentina/ });
+  await editar.click();
+  const hoja = page.getByRole("dialog", { name: "Editar vencimiento" });
+  await expect(radio(hoja, "Servicio", "Otro")).toBeChecked();
+  await expect(hoja.getByLabel("¿Cuál?")).toHaveValue("NIC Argentina");
+  await expect(hoja.getByLabel("Qué vence")).toHaveValue("Dominio oido.com.ar");
+  await expect(hoja.getByLabel("Fecha de vencimiento")).toHaveValue("2026-12-31");
+  await expect(hoja.getByLabel("Importe (opcional)")).toHaveValue("9800");
+  await expect(radio(hoja, "Moneda", "Pesos")).toBeChecked();
+  await expect(radio(hoja, "Se repite", "Todos los años")).toBeChecked();
+  await expect(hoja.getByLabel("Nota (opcional)")).toHaveValue("Se renueva con la clave fiscal");
+  await expect(hoja.getByRole("button", { name: "Borrar", exact: true })).toBeVisible();
+  // Lo que se cambia y no se guarda no queda.
+  await hoja.getByLabel("Qué vence").fill("Cambiado");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await editar.click();
+  await expect(hoja.getByLabel("Qué vence")).toHaveValue("Dominio oido.com.ar");
+  await hoja.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(enviado).toEqual({ servicio: "NIC Argentina", concepto: "Dominio oido.com.ar", vence: "2026-12-31", nota: "Se renueva con la clave fiscal", importe: "9800.00", moneda: "ARS", repite: "anual" });
+  await cargar.click();
+  await expect(page.getByRole("dialog").getByLabel("Qué vence")).toHaveValue("A medias");
+});
+
+test("en el teléfono, borrar desde la hoja pide confirmar", async ({ page }) => {
+  await panel(page, VENCIMIENTOS);
+  const pedidos: string[] = [];
+  await page.route("**/api/v1/admin/servicios/vencimientos/v-nic", async (r) => {
+    pedidos.push(r.request().method());
+    await r.fulfill({ status: 204 });
+  });
+  const vencimientos = await abrir(page);
+  await vencimientos.getByRole("region", { name: "Este mes" }).getByRole("button", { name: /^Editar: NIC Argentina/ }).click();
+  const hoja = page.getByRole("dialog", { name: "Editar vencimiento" });
+  await expect(radio(hoja, "Servicio", "Otro")).toBeChecked();
+  await hoja.getByRole("button", { name: "Borrar", exact: true }).click();
+  expect(pedidos).toEqual([]);
+  await hoja.getByRole("button", { name: "Sí, borrar" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(pedidos).toEqual(["DELETE"]);
+});
+
+test("en el teléfono, cada error va al lado de su campo y el foco al primero", async ({ page }) => {
+  const { hoja, enviados } = await hojaNueva(page);
+  await hoja.getByRole("button", { name: "Guardar" }).click();
+  for (const texto of ["Elegí un servicio.", "Escribí qué vence.", "Elegí la fecha."]) await expect(hoja.getByText(texto)).toBeVisible();
+  await expect(radio(hoja, "Servicio", "Neon")).toBeFocused();
+  await tocar(hoja, "Servicio", "Otro");
+  await hoja.getByRole("button", { name: "Guardar" }).click();
+  await expect(hoja.getByText("Escribí el nombre del servicio.")).toBeVisible();
+  await expect(hoja.getByLabel("¿Cuál?")).toBeFocused();
+  await hoja.getByLabel("¿Cuál?").fill("NIC");
+  await hoja.getByRole("button", { name: "Guardar" }).click();
+  await expect(hoja.getByLabel("Qué vence")).toBeFocused();
+  await expect(hoja.getByLabel("Qué vence")).toHaveAccessibleDescription("Escribí qué vence.");
+  await hoja.getByLabel("Qué vence").fill("Dominio");
+  await hoja.getByLabel("Fecha de vencimiento").fill("2019-01-01");
+  await hoja.getByLabel("Importe (opcional)").fill("siete");
+  await expect(hoja.getByText("Escribilo con números, por ejemplo 7,50.")).toBeVisible();
+  await hoja.getByRole("button", { name: "Guardar" }).click();
+  await expect(hoja.getByText("Elegí una fecha entre 2020 y 2100.")).toBeVisible();
+  await expect(hoja.getByLabel("Fecha de vencimiento")).toBeFocused();
+  await hoja.getByLabel("Fecha de vencimiento").fill("2027-07-07");
+  await hoja.getByRole("button", { name: "Guardar" }).click();
+  await expect(hoja.getByLabel("Importe (opcional)")).toBeFocused();
+  expect(enviados).toEqual([]);
+  await hoja.getByLabel("Importe (opcional)").fill("7,5");
+  await expect(hoja.getByText("Escribilo con números")).toHaveCount(0);
+  await hoja.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(enviados).toHaveLength(1);
+});
+
+test("en el teléfono, si guardar falla el error queda junto a «Guardar» y no se pierde lo escrito", async ({ page }) => {
+  const { hoja } = await hojaNueva(page, json({ detail: "Ya hay muchos vencimientos cargados." }, 409));
+  await tocar(hoja, "Servicio", "Neon");
+  await hoja.getByLabel("Qué vence").fill("Plan");
+  await hoja.getByLabel("Fecha de vencimiento").fill("2027-07-07");
+  await hoja.getByRole("button", { name: "Guardar" }).click();
+  await expect(hoja.getByText("Ya hay muchos vencimientos cargados.")).toBeVisible();
+  await expect(hoja.getByLabel("Qué vence")).toHaveValue("Plan");
+});
+
+test("en el teléfono, con el teclado abierto se ven el campo que se escribe y «Guardar»", async ({ page }) => {
+  const { hoja } = await hojaNueva(page);
+  await page.waitForTimeout(600);
+  const campo = hoja.getByLabel("Qué vence");
+  await campo.focus();
+  // Como en el teléfono: el teclado achica lo que se ve, no la página.
+  await page.evaluate(() => {
+    Object.defineProperty(window.visualViewport!, "height", { configurable: true, get: () => 480 });
+    window.visualViewport!.dispatchEvent(new Event("resize"));
+  });
+  for (const cosa of [campo, hoja.getByRole("button", { name: "Guardar" })]) {
+    await expect.poll(async () => {
+      const caja = (await cosa.boundingBox())!;
+      return caja.y >= 0 && caja.y + caja.height <= 480;
+    }).toBe(true);
+  }
+  // Nada tapa el campo.
+  expect(await campo.evaluate((c) => { const r = c.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === c; })).toBe(true);
+});
+
+// Con letra de sobra: en GitHub un texto puede medir unos píxeles más.
+for (const ancho of [320, 390]) {
+  test(`en la grilla de servicios a ${ancho} px, ningún nombre se parte al medio`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 700 });
+    const { hoja } = await hojaNueva(page);
+    await page.evaluate(() => document.fonts.ready);
+    const aire = await hoja.getByRole("radiogroup", { name: "Servicio" }).locator("label").evaluateAll((opciones) =>
+      opciones.map((opcion) => {
+        const nombre = opcion.lastElementChild as HTMLElement;
+        const lienzo = document.createElement("canvas").getContext("2d")!;
+        lienzo.font = getComputedStyle(nombre).font;
+        const palabra = Math.max(...nombre.textContent!.split(" ").map((p) => lienzo.measureText(p).width));
+        const estilo = getComputedStyle(nombre);
+        const libre = opcion.clientWidth - parseFloat(estilo.paddingLeft) - parseFloat(estilo.paddingRight);
+        return { nombre: nombre.textContent, sobra: libre - palabra };
+      }),
+    );
+    expect(aire.filter((a) => a.sobra < 4)).toEqual([]);
+    expect(await hoja.evaluate((d) => d.scrollWidth - d.clientWidth)).toBe(0);
+  });
+}
+
+test.describe("la hoja de vencimiento con «reducir movimiento»", () => {
+  test.use({ contextOptions: { reducedMotion: "reduce" } });
+
+  test("aparece ya en su lugar", async ({ page }) => {
+    await panel(page, []);
+    await abrir(page);
+    await page.getByRole("button", { name: "Cargar un vencimiento" }).click();
+    await dosCuadros(page);
+    const caja = (await page.getByRole("dialog", { name: "Cargar vencimiento" }).boundingBox())!;
+    expect(Math.round(caja.y + caja.height)).toBe(844);
+    await expect(page.getByRole("radiogroup", { name: "Servicio" })).toBeVisible();
+  });
 });

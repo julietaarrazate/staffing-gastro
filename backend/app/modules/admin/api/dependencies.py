@@ -22,7 +22,7 @@ from app.modules.admin.application.ports import (
 )
 from app.modules.admin.application.services import AdminService
 from app.modules.admin.application.servicios import ServiceUsageReader, ServiciosService
-from app.modules.admin.domain.servicios import Medicion
+from app.modules.admin.domain.servicios import ROTULOS_DE_MEDICION, Medicion
 from app.modules.admin.infrastructure.expirations import SqlAlchemyExpirationRepository
 from app.modules.admin.infrastructure.action_log import SqlAlchemyAdminActionLog
 from app.modules.application.infrastructure.repositories import (
@@ -155,6 +155,7 @@ class _QuotaUsageReader(ServiceUsageReader):
                 porcentaje=lectura.porcentaje,
                 detalle=lectura.detalle,
                 al_tope=lectura.al_tope,
+                rotulo=ROTULOS_DE_MEDICION.get(lectura.servicio),
             )
             for lectura in await lecturas_para_panel()
         ]

@@ -44,6 +44,20 @@ class Servicio:
     # `True`: el backend lee el uso. `False`: se mira en el panel del servicio.
     medido: bool
     que_mirar: str = ""
+    # El mismo «qué mirar» en pocas palabras, para la ficha del teléfono.
+    que_mirar_corto: str = ""
+
+
+# Cómo se llama cada medición en la ficha del teléfono, donde el nombre largo no
+# entra. La clave es la de la lectura (`neon_espacio` y `neon_computo` son dos
+# cupos de Neon), la misma de `quota_watch.py`.
+ROTULOS_DE_MEDICION: dict[str, str] = {
+    "neon_espacio": "espacio",
+    "neon_computo": "cómputo",
+    "cloudinary": "créditos del mes",
+    "gemini": "llamadas hoy",
+    "resend": "mails de hoy",
+}
 
 
 # El plan de cada uno sale del inventario del ADR-0030: si cambia allá, cambia
@@ -69,27 +83,32 @@ CATALOGO: tuple[Servicio, ...] = (
         "render", "Render", "El backend", "Free; pasa a Starter (USD 7 por mes) el 31/12",
         "https://dashboard.render.com", False,
         "Las horas gratis del mes mientras siga en Free; desde enero, el ancho de banda.",
+        que_mirar_corto="Las horas gratis",
     ),
     Servicio(
         "cloudflare", "Cloudflare", "La web, el dominio y el límite de intentos",
         "Workers Paid, unos USD 5 por mes",
         "https://dash.cloudflare.com", False,
         "Los pedidos del mes del Worker y el aviso de facturación.",
+        que_mirar_corto="Los pedidos del mes",
     ),
     Servicio(
         "sentry", "Sentry", "Los errores y el monitor de la base", "Gratis",
         "https://sentry.io", False,
         "Los errores del mes contra el cupo; el gasto extra está en USD 0.",
+        que_mirar_corto="Los errores del mes",
     ),
     Servicio(
         "github", "GitHub Actions", "Las pruebas de cada cambio", "Gratis",
         "https://github.com/settings/billing", False,
         "Los minutos del mes; el tope de gasto está en USD 0.",
+        que_mirar_corto="Los minutos del mes",
     ),
     Servicio(
         "posthog", "PostHog", "La medición de uso y la grabación de sesiones (ADR-0044)",
         "Gratis", "https://eu.posthog.com", False,
         "Los eventos y las grabaciones del mes contra el cupo; sin tarjeta cargada.",
+        que_mirar_corto="Eventos y grabaciones",
     ),
 )
 
@@ -103,6 +122,7 @@ class Medicion:
     porcentaje: float
     detalle: str
     al_tope: str
+    rotulo: str | None = None
 
 
 @dataclass(frozen=True)

@@ -46,11 +46,17 @@ export default function Sheet({
   open,
   onClose,
   title,
+  etiqueta,
+  sigueAlTeclado = false,
   children,
 }: {
   open: boolean;
   onClose: () => void;
   title?: string;
+  /** El nombre del diálogo cuando la hoja trae su propio encabezado, sin `title`. */
+  etiqueta?: string;
+  /** Para hojas donde se escribe: sube la hoja por encima del teclado del teléfono. */
+  sigueAlTeclado?: boolean;
   children: ReactNode;
 }) {
   const reducedMotion = useReducedMotion();
@@ -72,6 +78,30 @@ export default function Sheet({
       document.body.style.overflow = prev;
     };
   }, [open]);
+
+  // El teclado del teléfono achica sólo lo que se ve (`visualViewport`), no la
+  // página: sin esto tapa el pie de la hoja y el campo que se está escribiendo.
+  useEffect(() => {
+    const vista = window.visualViewport;
+    if (!open || !sigueAlTeclado || !vista) return;
+    function acomodar() {
+      const panel = dialogRef.current;
+      const capa = panel?.parentElement;
+      // Agrandada con dos dedos, lo que se ve es menos a propósito: no se toca.
+      if (!panel || !capa || !vista || vista.scale > 1.01) return;
+      const tapado = Math.max(0, window.innerHeight - vista.height - vista.offsetTop);
+      capa.style.bottom = tapado ? `${tapado}px` : "";
+      panel.style.maxHeight = tapado ? `${Math.round(vista.height * 0.94)}px` : "";
+      const activo = document.activeElement;
+      if (tapado && activo instanceof HTMLElement && panel.contains(activo)) activo.scrollIntoView({ block: "center" });
+    }
+    vista.addEventListener("resize", acomodar);
+    vista.addEventListener("scroll", acomodar);
+    return () => {
+      vista.removeEventListener("resize", acomodar);
+      vista.removeEventListener("scroll", acomodar);
+    };
+  }, [open, sigueAlTeclado]);
 
   function handlePointerDown(e: React.PointerEvent) {
     (e.target as Element).setPointerCapture(e.pointerId);
@@ -117,7 +147,7 @@ export default function Sheet({
             ref={dialogRef}
             role="dialog"
             aria-modal="true"
-            aria-label={title ?? "Acciones"}
+            aria-label={title ?? etiqueta ?? "Acciones"}
             initial={{ y: "100%" }}
             // Sube desde quieta: sin `velocity: 0` heredaba un impulso de `y` y se
             // pasaba 43 px antes de acomodarse, el alto de una opción. Un toque

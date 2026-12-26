@@ -8,6 +8,11 @@ import {
   diaLargo,
   enCentavos,
   fechaCorta,
+  fraseDeUso,
+  peorMedicion,
+  porUrgencia,
+  type Semaforo,
+  type Servicio,
   grillaDelMes,
   importeParaEditar,
   leerImporte,
@@ -323,5 +328,43 @@ describe("clavesDeServicios", () => {
   it("lo que no es de ningún servicio queda sin entrada", () => {
     const claves = clavesDeServicios(catalogo, ["Renderizado", "NIC Argentina"]);
     expect(claves).toEqual({ Render: "render", Neon: "neon", GitHub: "github" });
+  });
+});
+
+describe("«Uso y cupo» en fichas", () => {
+  const de = (nombre: string, semaforo: Semaforo, ...porcentajes: number[]): Servicio => ({
+    clave: nombre.toLowerCase(),
+    nombre,
+    para_que: "",
+    plan: "",
+    panel_url: "",
+    medido: semaforo !== "a_mano",
+    que_mirar: "",
+    semaforo,
+    mediciones: porcentajes.map((porcentaje) => ({ nombre: `${porcentaje}`, porcentaje, detalle: "", al_tope: "", semaforo })),
+  });
+
+  it("ordena por urgencia y, dentro de cada grupo, como venían", () => {
+    const lista = [de("A", "verde", 1), de("B", "sin_dato"), de("C", "amarillo", 81), de("D", "rojo", 96), de("E", "amarillo", 90)];
+    expect(porUrgencia(lista).map((s) => s.nombre)).toEqual(["D", "C", "E", "B", "A"]);
+    expect(lista[0].nombre).toBe("A");
+  });
+
+  it("la ficha muestra la medición más cerca del tope", () => {
+    expect(peorMedicion(de("Neon", "rojo", 41, 96.4))?.porcentaje).toBe(96.4);
+    expect(peorMedicion(de("Cloudinary", "sin_dato"))).toBeUndefined();
+  });
+
+  it.each([
+    [[de("Neon", "verde", 1), de("Render", "a_mano")], "Todo en orden"],
+    [[de("Resend", "rojo", 96)], "1 para mirar: Resend al 96 %"],
+    [[de("Gemini", "amarillo", 82), de("Resend", "rojo", 96)], "2 para mirar: Resend al 96 % y Gemini al 82 %"],
+    [[de("Neon", "amarillo", 81), de("Resend", "rojo", 96), de("Gemini", "amarillo", 82)], "3 para mirar: Resend, Neon y Gemini"],
+    [[de("Neon", "verde", 1), de("Cloudinary", "sin_dato")], "Lo que se pudo leer está en orden · 1 sin lectura"],
+    [[de("Neon", "sin_dato"), de("Cloudinary", "sin_dato"), de("Render", "a_mano")], "No se pudo leer ninguno. Miralos en su panel."],
+    [[de("Neon", "sin_dato")], "No se pudo leer ninguno. Miralos en su panel."],
+    [[de("Resend", "rojo", 96), de("Cloudinary", "sin_dato")], "1 para mirar: Resend al 96 % · 1 sin lectura"],
+  ])("dice qué mirar: %#", (servicios, frase) => {
+    expect(fraseDeUso(servicios)).toBe(frase);
   });
 });
