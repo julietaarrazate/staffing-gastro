@@ -57,6 +57,9 @@ los 39 puntos más chicos que quedaban: por qué cada cosa está así, quién lo
 cambio choca con una regla. El veredicto de cada uno y lo que falta corregir están en la misma
 página privada; cada tanda espera el ok de Julieta antes de programarse.
 
+Las decisiones de Julieta del 2026-12-26 y el estado al cierre de ese día están en el
+[relevo](./planning/RELEVO_2026-12-26.md).
+
 **Para retomarla se empieza por acá**, una tanda por sesión y un PR por tanda, en este orden:
 
 1. **Fase 1, no perder lo que uno escribe:** editar un turno, los chats, el motivo cuando falla
@@ -183,6 +186,11 @@ de prender el cobro (tablero de la beta).
 
 Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
 
+- **Relevo del 2026-12-26 (empezá por acá).** Qué pasó a producción ese día, qué decidió
+  Julieta, qué queda de la auditoría, el plan aprobado «Cobro a la vista» y lo que se mostró
+  del frente visual (píldoras, la estética del almanaque en el resto de la app, efectos) con
+  lo que falta decidir: [`planning/RELEVO_2026-12-26.md`](./planning/RELEVO_2026-12-26.md).
+  No quedó nada a medias ni sin mergear.
 - **Landing «/»: lo que quedó de la tanda del 2026-12-21** (PR #935). Las cuatro fotos de
   squareup.com del fondo ya no están: el PR #940 puso fotos propias, y con él corrió la E2E completa.
   Falta que Julieta decida si los ejemplos vuelven a decir a la vista que son inventados. Falta mirar
