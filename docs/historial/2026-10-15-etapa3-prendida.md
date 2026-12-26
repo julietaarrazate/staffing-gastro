@@ -49,7 +49,7 @@ login en cualquier paso intermedio.
 - El límite de intentos del plan Free sólo acepta la ruta en la expresión.
 - Un Redeploy en Vercel por cambio sólo de variables se cancela por el
   *Ignore Build Step*; hay que desmarcarlo en ese redeploy.
-- La zona y Render están en la cuenta `julietaarrazate@gmail.com`, no en la
+- La zona y Render están en la cuenta personal de Julieta, no en la
   de `hola@oido.com.ar`.
 
 **Queda abierto:** HSTS de la zona (paso 7), etapa 4 (`*.workers.dev`, sumar
