@@ -98,6 +98,33 @@ test("en la compu la hoja aprovecha el ancho y el menú queda a la izquierda", a
   expect(lista!.width).toBeGreaterThan(700);
 });
 
+// En el celular la barra de arriba es la misma barra negra de la compu, sin píldora (Julieta, 2026-12-26).
+test("en el celular la barra del logo es negra de borde a borde, sin píldora", async ({ page }) => {
+  await mock(page);
+  await setTheme(page, "light");
+  await page.goto("/admin");
+  const barra = page.locator("header.barra-compu");
+  await expect(barra).toHaveCSS("background-color", "rgb(10, 10, 10)");
+  const fila = barra.locator(".app-ancho");
+  await expect(fila).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(fila).toHaveCSS("border-radius", "0px");
+  // 64 px justos: las pantallas de alto fijo descuentan `--chrome-top`.
+  expect(await barra.boundingBox()).toMatchObject({ x: 0, y: 0, width: 390, height: 64 });
+});
+
+for (const ancho of [390, 1280]) {
+  test(`a ${ancho} px «Marcar todas como leídas» se lee en el desplegable de avisos`, async ({ page }) => {
+    await mock(page);
+    await setTheme(page, "light");
+    await page.route("**/api/v1/notifications", (r) => r.fulfill(json([{ id: "n1", title: "Turno sin cubrir", message: "Barra en Palermo", read: false, created_at: "2026-12-26T12:00:00Z" }])));
+    await page.setViewportSize({ width: ancho, height: 844 });
+    await page.goto("/admin");
+    await page.locator("header.barra-compu").getByRole("button", { name: "Avisos" }).click();
+    // Cuelga de la barra negra, pero la tarjeta es clara: la letra no puede ser la blanca de la barra.
+    await expect(page.getByRole("button", { name: "Marcar todas como leídas" })).not.toHaveCSS("color", "rgba(255, 255, 255, 0.8)");
+  });
+}
+
 test("la ficha vuelve a Personas desde el botón del cielo", async ({ page }) => {
   await mock(page);
   await page.goto("/admin/personas/u2");

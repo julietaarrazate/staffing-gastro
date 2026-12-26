@@ -6289,32 +6289,6 @@ body:has([data-landing]) main {
      pantallas de alto fijo (`100dvh - --chrome-top`) se pasarían 1 px. */
   box-shadow: inset 0 -1px 0 var(--color-line);
 }
-/* En el celular sólo la ve el admin (quien trabaja y el comercio navegan con la
-   barra de abajo), y ahí sigue siendo la píldora flotante de antes: el celular
-   no cambia (ADR-0032). */
-@media (max-width: 767.98px) {
-  .barra-compu {
-    background: transparent;
-    box-shadow: none;
-  }
-  .barra-compu::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 -14px;
-    z-index: -1;
-    background: linear-gradient(180deg, var(--background) 70%, transparent);
-    pointer-events: none;
-  }
-  .barra-compu > .app-ancho {
-    height: 52px;
-    margin-top: 12px;
-    width: calc(100% - 2rem);
-    padding: 0 8px 0 20px;
-    border-radius: 20px;
-    background: var(--barra-fondo);
-    box-shadow: var(--barra-sombra);
-  }
-}
 /* «Publicar turno», adentro de la barra: el ámbar de siempre, de 40 px. */
 .barra-compu-mas {
   display: flex;
@@ -12369,34 +12343,42 @@ button.pase-mosaico-tarjeta {
 :root:root .marca-firma {
   color: #b8321c;
 }
-@media (min-width: 768px) {
-  /* La barra de arriba, negra como la de la landing. */
-  :root:root .barra-compu {
-    background: #0a0a0a;
-    border-color: transparent;
-    box-shadow: none;
-    color: #ffffff;
-    --focus-ring: #ffffff;
-  }
-  :root:root[data-theme="dark"] .barra-compu {
-    box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.14);
-  }
-  :root:root .barra-compu a,
-  :root:root .barra-compu button {
-    color: rgb(255 255 255 / 0.8);
-  }
-  :root:root .barra-compu .font-oido {
-    color: #ffffff;
-  }
-  :root:root .barra-compu a[aria-current="page"] {
-    background: rgb(255 255 255 / 0.14);
-    color: #ffffff;
-  }
-  :root:root .barra-compu-mas {
-    background: var(--barra-ambar);
-    color: #ffffff;
-    box-shadow: none;
-  }
+/* La barra de arriba, negra como la de la landing, en todos los anchos. En el
+   celular sólo la ve el admin (quien trabaja y el comercio navegan con la barra
+   de abajo): hasta el 2026-12-26 ahí seguía siendo la píldora flotante sobre una
+   franja de papel (ADR-0032), que en claro cortaba contra el negro de la
+   pantalla. Julieta la sacó: el logo y la campanita van directo sobre el negro,
+   con los mismos 64 px de alto (`--chrome-top`). */
+:root:root .barra-compu {
+  background: #0a0a0a;
+  border-color: transparent;
+  box-shadow: none;
+  color: #ffffff;
+  --focus-ring: #ffffff;
+}
+:root:root[data-theme="dark"] .barra-compu {
+  box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.14);
+}
+/* El desplegable de avisos cuelga de la barra pero es una tarjeta clara: lo
+   suyo («Marcar todas como leídas») no va en blanco. El `:where` no suma peso. */
+:root:root .barra-compu a:where(:not(.panel-avisos *)),
+:root:root .barra-compu button:where(:not(.panel-avisos *)) {
+  color: rgb(255 255 255 / 0.8);
+}
+:root:root .barra-compu .panel-avisos {
+  --focus-ring: var(--color-ink);
+}
+:root:root .barra-compu .font-oido {
+  color: #ffffff;
+}
+:root:root .barra-compu a[aria-current="page"] {
+  background: rgb(255 255 255 / 0.14);
+  color: #ffffff;
+}
+:root:root .barra-compu-mas {
+  background: var(--barra-ambar);
+  color: #ffffff;
+  box-shadow: none;
 }
 @media (min-width: 1024px) {
   :root:root .tarjeta-compu {

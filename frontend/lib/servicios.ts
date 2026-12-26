@@ -327,3 +327,28 @@ export function proximosPorMes(vencimientos: Vencimiento[], hoy: string): GrupoD
   }
   return grupos;
 }
+
+/** Sin mayúsculas, acentos ni espacios de más: para reconocer un servicio escrito a mano. */
+const sinAdornos = (texto: string) =>
+  texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
+
+/**
+ * Nombre del servicio → su clave del catálogo (de ahí sale el ícono). Suma cada
+ * texto de `escritos` que sea el nombre o la clave de un servicio, o que
+ * empiece así y siga con algo que no sea letra ni número («github actions»,
+ * «Render (backend)»; «Renderizado» no es Render).
+ */
+export function clavesDeServicios(
+  catalogo: Pick<Servicio, "clave" | "nombre">[],
+  escritos: string[],
+): Record<string, string> {
+  const claves: Record<string, string> = Object.fromEntries(catalogo.map((s) => [s.nombre, s.clave]));
+  for (const escrito of escritos) {
+    const texto = sinAdornos(escrito);
+    const servicio = catalogo.find((s) =>
+      [s.nombre, s.clave].map(sinAdornos).some((n) => texto.startsWith(n) && !/^[\p{L}\p{N}]/u.test(texto.slice(n.length))),
+    );
+    if (servicio) claves[escrito] = servicio.clave;
+  }
+  return claves;
+}

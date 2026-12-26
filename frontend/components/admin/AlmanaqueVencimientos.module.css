@@ -120,6 +120,11 @@
   /* Si cambian, cambiar LEJOS y OJO del guion. */
   perspective: 1500px;
   perspective-origin: 50% 38%;
+  /* La hoja se pasa con el dedo de costado; subir y bajar la página (y
+     agrandarla) sigue siendo del teléfono. */
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
   box-shadow:
     0 3px 0 #ecebeb,
     0 4px 0 #b9b7b7,
@@ -418,6 +423,9 @@ button.elegido .n {
 /* ── El día que se despliega ── */
 .desplegado {
   position: absolute;
+  /* La hoja no se selecciona (se arrastra); lo escrito en la tarjeta del día, sí. */
+  user-select: text;
+  -webkit-user-select: text;
   left: 2px;
   right: 2px;
   z-index: 12;

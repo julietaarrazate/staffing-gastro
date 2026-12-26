@@ -66,6 +66,7 @@ Duplicar componentes o lógica · acoplar módulos por dentro · credenciales en
 - Fechas de negocio con `hoy_art()`/`now_art()` (`backend/app/core/tz.py`); auditoría en UTC.
 - Si cambia el texto de `/terminos` o `/privacidad`, subir `LEGAL_TERMS_VERSION` (backend) y `frontend/lib/legal.ts` en el mismo PR. "Va en camino" y "Disponible ahora" tienen modelo de privacidad deliberado: leer su ADR / `docs/reference/QUE_EXISTE_HOY.md` antes de tocarlos.
 - Diseño: **toda la app** lleva la estética de la landing «Pase» desde el 2026-12-14: negro arriba, hoja de papel, letra Archivo, títulos cortos en tiza y **un solo acento, el tomate** (una sola acción en tomate por pantalla). **La landing «/»** (ADR-0037) tiene sus colores y letras bajo `[data-palette="pase"]`; **las pantallas de acceso**, bajo `.acceso-pase` (ADR-0038); **el adentro**, en el bloque «El adentro de la app con la estética de "Pase"» de `globals.css` (ADR-0039), que redefine los tokens de la app. Los nombres viejos de clases y tokens (`.app-cielo`, `--barra-ambar`, `.boton-compu-ambar`) dicen qué pieza es, no de qué color. `/historia` (la landing anterior) conserva el celeste y el ámbar. La ficha `docs/design-system/marca-hoy.md` cuenta el camino; valores en `color-system.md` y `typography.md` (los de antes del 2026-12-14, pendientes de pasar en limpio); todos los fondos por tokens de `globals.css`, tema explícito (`lib/theme.tsx`).
+- **Hecha a mano, no una planilla (Julieta, 2026-12-26).** Antes de crear una pantalla o de tocar una que pida datos, leé `docs/design-system/hecha-a-mano.md`: de a una cosa por vez, elegir tocando antes que escribir, gestos que el teléfono ya enseña (siempre con su botón a la vista) y que lo que se toca conteste. Si el pedido llega sin palabras técnicas, decí cómo se llama y mostralo (dibujo «hoy / propuesta» o página para tocar) antes de programar.
 
 ## Dónde está cada cosa
 
@@ -76,6 +77,7 @@ Duplicar componentes o lógica · acoplar módulos por dentro · credenciales en
 | Migración a la dirección suave: qué pantalla está hecha y cuál falta | `docs/planning/DIRECCION_SUAVE_PANTALLAS.md` |
 | Versión de escritorio: qué pantalla está hecha y cuál falta | `docs/planning/ESCRITORIO_PANTALLAS.md` |
 | La marca hoy (paleta, tipografía, filete, isotipo) | `docs/design-system/marca-hoy.md` |
+| Que una pantalla no parezca una planilla: criterio, gestos, cómo se llama cada cosa y pedidos listos para copiar | `docs/design-system/hecha-a-mano.md` |
 | Imágenes de marca para redes y Google (foto de perfil, banners, destacados, logo de Workspace) | `docs/design-system/marca/redes-2026-12/` |
 | Ubicar pantalla o pieza de código | `docs/reference/MAPA_DEL_CODIGO.md` |
 | Funcionalidades vigentes y contexto de producto | `docs/reference/QUE_EXISTE_HOY.md` |

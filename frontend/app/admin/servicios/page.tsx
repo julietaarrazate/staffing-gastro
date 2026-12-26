@@ -11,6 +11,7 @@ import { getErrorMessage } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
 import { useEsCompu } from "@/lib/use-es-compu";
 import {
+  clavesDeServicios,
   importeParaEditar,
   leerImporte,
   textoDeUso,
@@ -219,7 +220,8 @@ export default function AdminServiciosPage() {
     </>
   );
   // Nombre del servicio → su clave del catálogo: de ahí sale el ícono de cada ficha.
-  const claves = Object.fromEntries((datos?.servicios ?? []).map((s) => [s.nombre, s.clave]));
+  // El servicio de un vencimiento se escribe a mano («render»): se reconoce igual y lleva su ícono.
+  const claves = clavesDeServicios(datos?.servicios ?? [], (datos?.vencimientos ?? []).map((v) => v.servicio));
   // Con un backend anterior a este cambio (mientras se publica, o si hubo que
   // volver atrás, ADR-0052) no vienen `hoy` ni las fechas: el almanaque no se
   // dibuja, y el resto de la pantalla sigue andando.

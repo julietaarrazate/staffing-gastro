@@ -52,6 +52,7 @@ anterior).
 | `iconography.md` | ⏳ pendiente (Lucide; auditoría en el pase de componentes) |
 | `components.md` | ⏳ pendiente (pase de componentes: ShiftCard/VenueCard/WorkerCard…) |
 | [`motion.md`](./motion.md) | ✅ reglas + piezas (2026-09-23) |
+| [`hecha-a-mano.md`](./hecha-a-mano.md) | ✅ criterio para que una pantalla no parezca una planilla, gestos, glosario y pedidos para copiar (2026-12-26) |
 | [`marca/`](./marca/) | ✅ vectores de la marca (letra a trazos) y manual en PDF (2026-11-17) |
 | [`fotos-landing.md`](./fotos-landing.md) | ✅ qué foto va en cada lugar de la landing (2026-11-17) |
 | [`direccion-relieve.md`](./direccion-relieve.md) | 🟡 dirección en prueba, elegida para seguir (2026-11-17) |
