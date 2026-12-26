@@ -269,6 +269,12 @@ export function diaLargo(fecha: string): string {
   return `${DIAS_DE_LA_SEMANA[diaDeLaSemana(anio, mes, dia)]} ${dia} de ${MESES[mes - 1]}`;
 }
 
+/** `2026-12-31` → `jue 31 dic`: la de los renglones en el teléfono. */
+export function diaCorto(fecha: string): string {
+  const [anio, mes, dia] = partes(fecha);
+  return `${DIAS_DE_LA_SEMANA[diaDeLaSemana(anio, mes, dia)].slice(0, 3).toLowerCase()} ${dia} ${MESES[mes - 1].slice(0, 3)}`;
+}
+
 /** El nombre de un día con vencimientos, para quien no lo ve:
  *  `Jueves 31 de diciembre, 2 vencimientos`. */
 export function nombreDelDia(fecha: string, cuantos: number): string {
@@ -332,6 +338,13 @@ export function proximosPorMes(vencimientos: Vencimiento[], hoy: string): GrupoD
 const sinAdornos = (texto: string) =>
   texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
 
+/** Marcas con ícono que el catálogo del backend no tiene: se cargan a mano («Google Workspace»). */
+const MARCAS_SUELTAS = [
+  { clave: "google", nombre: "Google" },
+  { clave: "linear", nombre: "Linear" },
+  { clave: "claude", nombre: "Claude" },
+];
+
 /**
  * Nombre del servicio → su clave del catálogo (de ahí sale el ícono). Suma cada
  * texto de `escritos` que sea el nombre o la clave de un servicio, o que
@@ -345,7 +358,7 @@ export function clavesDeServicios(
   const claves: Record<string, string> = Object.fromEntries(catalogo.map((s) => [s.nombre, s.clave]));
   for (const escrito of escritos) {
     const texto = sinAdornos(escrito);
-    const servicio = catalogo.find((s) =>
+    const servicio = [...catalogo, ...MARCAS_SUELTAS].find((s) =>
       [s.nombre, s.clave].map(sinAdornos).some((n) => texto.startsWith(n) && !/^[\p{L}\p{N}]/u.test(texto.slice(n.length))),
     );
     if (servicio) claves[escrito] = servicio.clave;

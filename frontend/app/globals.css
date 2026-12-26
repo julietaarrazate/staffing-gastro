@@ -12368,6 +12368,15 @@ button.pase-mosaico-tarjeta {
 :root:root .barra-compu .panel-avisos {
   --focus-ring: var(--color-ink);
 }
+/* El fondo al pasar el mouse, propio de la barra: el `hover:bg-surface` de sus
+   botones pintaba claro en el tema claro, con la letra blanca encima. */
+@media (hover: hover) {
+  :root:root .barra-compu nav a:hover:not([aria-current="page"]),
+  :root:root .barra-compu button:where(:hover:not(.panel-avisos *)) {
+    background-color: rgb(255 255 255 / 0.1);
+    color: #ffffff;
+  }
+}
 :root:root .barra-compu .font-oido {
   color: #ffffff;
 }

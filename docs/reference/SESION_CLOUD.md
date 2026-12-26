@@ -122,6 +122,10 @@ sólo los archivos del área, y la completa una vez antes del push. No uses
   **La completa corrida así tarda 36 minutos (en GitHub, 33) y ve lo mismo sin
   gastar cupo:** con `PLAYWRIGHT_JSON_OUTPUT_NAME=<archivo>.json` y
   `--reporter=line,json` queda, además, cuánto tardó cada prueba.
+- **El navegador de la sesión es más viejo que el de GitHub** (visto el 2026-12-26: acá el build
+  1243, allá el 1259). Una prueba que mide al píxel puede dar distinto: las pruebas de medidas se
+  escriben con margen o midiendo el aire que sobra. Con las dos cosas del punto anterior («headless
+  shell» y `--font-render-hinting=full`) la falla de ese día se repitió acá con el mismo número.
 - **Un subagente que arregla un área corre la suite e2e COMPLETA antes del
   push, no sólo los specs del área.** El 2026-11-16, tres de cinco PRs (G15,
   G20, G23) pasaron sus specs y cayeron en CI por specs de otras pantallas que
