@@ -6,6 +6,10 @@ import {
   leerBorradorTurno,
   mezclarConIA,
   borrarBorradorTurno,
+  soltarBorradorTurnoDe,
+  queHacerConElTurnoRetomado,
+  avisoDelBorradorRetomado,
+  avisoAlPublicarRetomado,
   type BorradorTurno,
   type CampoTurno,
 } from "./borrador-turno";
@@ -93,6 +97,74 @@ describe("borrador del turno en sessionStorage", () => {
       expect(() => borrarBorradores()).not.toThrow();
     } finally {
       Object.defineProperty(window, "sessionStorage", original);
+    }
+  });
+});
+
+describe("el turno del borrador cambió por fuera del asistente", () => {
+  beforeEach(() => window.sessionStorage.clear());
+
+  it("suelta el borrador de la pestaña y sus keys si estaba atado a ese turno", () => {
+    guardarBorradorTurno(base);
+    window.sessionStorage.setItem(CLAVE_KEYS_TURNO, "{}");
+    soltarBorradorTurnoDe("s1");
+    expect(window.sessionStorage.getItem(CLAVE_BORRADOR_TURNO)).toBeNull();
+    expect(window.sessionStorage.getItem(CLAVE_KEYS_TURNO)).toBeNull();
+  });
+
+  it("no toca el borrador de otro turno ni el que todavía no se creó en el servidor", () => {
+    guardarBorradorTurno(base);
+    soltarBorradorTurnoDe("otro");
+    expect(leerBorradorTurno("u1")?.servidor?.id).toBe("s1");
+
+    guardarBorradorTurno({ ...base, servidor: null });
+    soltarBorradorTurnoDe("s1");
+    expect(leerBorradorTurno("u1")?.position).toBe("mozo");
+  });
+
+  it("sin borrador, o con uno corrupto, no lanza", () => {
+    expect(() => soltarBorradorTurnoDe("s1")).not.toThrow();
+    window.sessionStorage.setItem(CLAVE_BORRADOR_TURNO, "{no es json");
+    expect(() => soltarBorradorTurnoDe("s1")).not.toThrow();
+  });
+});
+
+describe("qué hace «Publicar» con un turno que ya existía", () => {
+  it("un borrador sigue su camino, haya cambiado o no el formulario", () => {
+    expect(queHacerConElTurnoRetomado("borrador", true)).toBe("seguir");
+    expect(queHacerConElTurnoRetomado("borrador", false)).toBe("seguir");
+  });
+
+  it("el mismo turno ya publicado se confirma sin mandar nada", () => {
+    expect(queHacerConElTurnoRetomado("publicado", true)).toBe("ya_publicado");
+    expect(queHacerConElTurnoRetomado("buscando_personal", true)).toBe("ya_publicado");
+  });
+
+  it("un turno publicado no se cambia con lo que dice el formulario", () => {
+    expect(queHacerConElTurnoRetomado("publicado", false)).toBe("soltar");
+    expect(queHacerConElTurnoRetomado("buscando_personal", false)).toBe("soltar");
+  });
+
+  it("uno que ya avanzó o se cerró se suelta aunque el formulario diga lo mismo", () => {
+    for (const estado of ["asignado", "confirmado", "trabajando", "cancelado", "no_cubierto", "finalizado"] as const) {
+      expect(queHacerConElTurnoRetomado(estado, true)).toBe("soltar");
+      expect(queHacerConElTurnoRetomado(estado, false)).toBe("soltar");
+    }
+  });
+
+  it("el aviso dice si quedó publicado o si ya se cerró", () => {
+    expect(avisoDelBorradorRetomado("publicado")).toContain("ya está publicado");
+    expect(avisoDelBorradorRetomado("asignado")).toContain("ya está publicado");
+    expect(avisoDelBorradorRetomado("cancelado")).toContain("ya se cerró");
+    expect(avisoAlPublicarRetomado("buscando_personal")).toContain("no lo cambiamos");
+    expect(avisoAlPublicarRetomado("no_cubierto")).toContain("ya se cerró");
+  });
+
+  it("no manda a editar un turno que ya tiene a alguien: ahí editar no está", () => {
+    expect(avisoAlPublicarRetomado("publicado")).toContain("editalo en tu Panel");
+    for (const estado of ["asignado", "confirmado", "en_camino", "check_in", "trabajando", "check_out"] as const) {
+      expect(avisoAlPublicarRetomado(estado)).toContain("tiene a alguien asignado");
+      expect(avisoAlPublicarRetomado(estado)).not.toContain("editalo");
     }
   });
 });

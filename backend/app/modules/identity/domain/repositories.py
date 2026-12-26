@@ -397,6 +397,12 @@ class PasswordResetTokenRepository(ABC):
         `subscription`/`shift` (SQLite en tests devuelve datetimes "naive")."""
 
     @abstractmethod
+    async def list_latest_for_user(self, user_id: UUID, limit: int) -> list[PasswordResetToken]:
+        """Los últimos `limit` tokens del usuario, usados o no, del más nuevo
+        al más viejo. Para el tope diario de pedidos: las fechas se comparan
+        en el dominio, como en `get_latest_unused_for_user`."""
+
+    @abstractmethod
     async def mark_used(self, token_id: UUID) -> None:
         """Marca el token como usado (no-op si no existe o ya lo estaba)."""
 

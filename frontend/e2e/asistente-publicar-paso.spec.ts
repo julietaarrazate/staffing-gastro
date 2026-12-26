@@ -145,6 +145,11 @@ test("borrador retomado cuyo turno ya no existe (404): el siguiente intento crea
     if (id === "turno-1") return route.fulfill(json({ detail: "Turno no encontrado" }, 404));
     return route.fulfill(json({ id, status: "publicado" }));
   });
+  // El turno se borró: leerlo también da 404, como en el servidor. El asistente
+  // mira cómo está antes de tocar un turno que ya existía (2026-12-26).
+  await page.route(/\/api\/v1\/shifts\/turno-1$/, (route) =>
+    route.fulfill(json({ detail: "Turno no encontrado" }, 404))
+  );
 
   await page.goto("/shifts/new");
   await page.getByRole("button", { name: "Mozo/a" }).click();

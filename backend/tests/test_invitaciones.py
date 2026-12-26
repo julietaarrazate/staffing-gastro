@@ -34,7 +34,7 @@ from app.modules.shift.infrastructure.repositories import SqlAlchemyShiftReposit
 from app.modules.verification.domain.value_objects import ClaimStatus, ClaimType
 from app.modules.verification.infrastructure.models import IdentityClaimModel
 from app.modules.worker.infrastructure.models import WorkerProfileModel
-from tests.conftest import DEFAULT_PASSWORD, auth_headers
+from tests.conftest import DEFAULT_PASSWORD, auth_headers, make_admin
 
 pytestmark = pytest.mark.asyncio
 
@@ -644,3 +644,62 @@ async def test_la_baja_borra_las_invitaciones_y_la_exportacion_las_trae(
             await session.execute(select(func.count()).select_from(ShiftInvitationModel))
         ).scalar_one()
     assert quedan == 0
+
+
+# --- Comercio suspendido (ADR-0024) ------------------------------------------
+
+
+async def _cambiar_cuenta(client: AsyncClient, admin: dict, email: str, accion: str) -> None:
+    users = await client.get(f"{API}/admin/users", headers=admin, params={"q": email})
+    user_id = next(u["id"] for u in users.json() if u["email"] == email)
+    resp = await client.post(f"{API}/admin/users/{user_id}/{accion}", headers=admin)
+    assert resp.status_code == 200, resp.text
+
+
+async def test_la_invitacion_de_un_comercio_suspendido_no_se_ve_ni_se_puede_aceptar(
+    client: AsyncClient, session_factory
+):
+    """Los turnos abiertos de un comercio suspendido se ocultan (ADR-0024); su
+    invitación seguía «vigente» y aceptarla dejaba a la persona confirmada en
+    un turno que después no podía ni abrir."""
+    comercio = await _comercio(client, "inv_susp_bar@staffya.com")
+    persona, perfil = await _persona(client, "inv_susp_w@staffya.com")
+    shift_id = await _turno(client, comercio)
+    invitacion = (await _invitar(client, comercio, shift_id, perfil)).json()
+    assert [i["status"] for i in await _mis_invitaciones(client, persona)] == ["vigente"]
+    admin = await make_admin(client, session_factory, "inv_susp_admin@staffya.com")
+
+    await _cambiar_cuenta(client, admin, "inv_susp_bar@staffya.com", "suspend")
+
+    assert await _mis_invitaciones(client, persona) == []
+    resp = await client.post(
+        f"{API}/shifts/invitations/{invitacion['id']}/accept", headers=persona
+    )
+    assert resp.status_code == 404, resp.text
+    async with session_factory() as session:
+        turno = await SqlAlchemyShiftRepository(session).get_by_id(UUID(shift_id))
+    assert turno.worker_profile_id is None
+    assert turno.status.value == "publicado"
+
+
+async def test_si_el_comercio_vuelve_a_estar_activo_la_invitacion_vuelve_a_valer(
+    client: AsyncClient, session_factory
+):
+    """Como sus turnos abiertos: se ocultan mientras dura la suspensión, no
+    se pierden."""
+    comercio = await _comercio(client, "inv_react_bar@staffya.com")
+    persona, perfil = await _persona(client, "inv_react_w@staffya.com")
+    shift_id = await _turno(client, comercio)
+    invitacion = (await _invitar(client, comercio, shift_id, perfil)).json()
+    admin = await make_admin(client, session_factory, "inv_react_admin@staffya.com")
+    await _cambiar_cuenta(client, admin, "inv_react_bar@staffya.com", "suspend")
+    assert await _mis_invitaciones(client, persona) == []
+
+    await _cambiar_cuenta(client, admin, "inv_react_bar@staffya.com", "activate")
+
+    assert [i["status"] for i in await _mis_invitaciones(client, persona)] == ["vigente"]
+    resp = await client.post(
+        f"{API}/shifts/invitations/{invitacion['id']}/accept", headers=persona
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["status"] == "confirmado"

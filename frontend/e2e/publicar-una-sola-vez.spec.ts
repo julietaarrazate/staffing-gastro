@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
+import { deContrato, fulfillContrato } from "./contrato";
 import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash, enDias } from "./mocks";
 
 /**
@@ -34,7 +35,7 @@ const EMPLOYER = {
 type Falla = "no-llega" | "respuesta-perdida" | number;
 
 type Pedido = { metodo: string; ruta: string; clave: string | null; cuerpo: string };
-type Turno = { estado: "borrador" | "publicado"; datos: Record<string, unknown> };
+type Turno = { estado: "borrador" | "publicado" | "cancelado"; datos: Record<string, unknown> };
 type Resultado = { status: number; respuesta: unknown };
 
 async function servidorDeTurnos(
@@ -47,6 +48,8 @@ async function servidorDeTurnos(
   const fallasCrear = [...(fallas.crear ?? [])];
   const fallasEditar = [...(fallas.editar ?? [])];
   const fallasPublicar = [...(fallas.publicar ?? [])];
+  /** Mientras exista, leer un turno espera a que se suelte (servidor lento). */
+  let compuertaDeLecturas: Promise<void> | null = null;
 
   const responder = (route: Route, { status, respuesta }: Resultado) =>
     route.fulfill({
@@ -111,7 +114,22 @@ async function servidorDeTurnos(
     });
   });
 
+  function leer(route: Route) {
+    const id = new URL(route.request().url()).pathname.split("/").at(-1)!;
+    const turno = turnos.get(id);
+    if (!turno) return responder(route, { status: 404, respuesta: { detail: "Turno no encontrado" } });
+    return responder(route, { status: 200, respuesta: { ...turno.datos, id, status: turno.estado } });
+  }
+
   await page.route(/\/api\/v1\/shifts\/turno-\d+$/, (route) => {
+    // Leer un turno: cómo está hoy en el servidor. No entra al recorrido, que
+    // cuenta lo que cambia algo.
+    if (route.request().method() === "GET") {
+      return (async () => {
+        if (compuertaDeLecturas) await compuertaDeLecturas;
+        return leer(route);
+      })();
+    }
     if (route.request().method() !== "PUT") return route.fallback();
     const { ruta } = anotar(route);
     const falla = fallasEditar.shift();
@@ -139,6 +157,15 @@ async function servidorDeTurnos(
 
   return {
     turnos,
+    /** Las lecturas de un turno quedan esperando hasta llamar a lo que devuelve. */
+    demorarLecturas: () => {
+      let soltar: () => void = () => {};
+      compuertaDeLecturas = new Promise<void>((r) => (soltar = r));
+      return () => {
+        compuertaDeLecturas = null;
+        soltar();
+      };
+    },
     /** Los pedidos de este flujo, en orden: `"POST /shifts"`, etc. */
     recorrido: () => pedidos.map((p) => `${p.metodo} ${p.ruta}`),
     de: (metodo: string, ruta: string) =>
@@ -195,16 +222,22 @@ for (const { caso, falla } of FALLAS_AL_PUBLICAR) {
     await botonPublicar(page).click();
     await expect(page.getByText("¡Turno publicado!")).toBeVisible();
 
-    // Un solo borrador, y el segundo publicar va al mismo turno con la misma
-    // clave: si el primero había llegado, el servidor devuelve lo que ya hizo.
-    expect(servidor.recorrido()).toEqual([
-      "POST /shifts",
-      "POST /shifts/turno-1/publish",
-      "POST /shifts/turno-1/publish",
-    ]);
-    const [primero, segundo] = servidor.de("POST", "/shifts/turno-1/publish");
-    expect(primero.clave).toBeTruthy();
-    expect(segundo.clave).toBe(primero.clave);
+    if (falla === "respuesta-perdida") {
+      // El primero había llegado: antes de reintentar se mira el turno, se ve
+      // que ya está publicado tal cual y no se manda nada más (2026-12-26).
+      expect(servidor.recorrido()).toEqual(["POST /shifts", "POST /shifts/turno-1/publish"]);
+    } else {
+      // Un solo borrador, y el segundo publicar va al mismo turno con la
+      // misma clave.
+      expect(servidor.recorrido()).toEqual([
+        "POST /shifts",
+        "POST /shifts/turno-1/publish",
+        "POST /shifts/turno-1/publish",
+      ]);
+      const [primero, segundo] = servidor.de("POST", "/shifts/turno-1/publish");
+      expect(primero.clave).toBeTruthy();
+      expect(segundo.clave).toBe(primero.clave);
+    }
     expect([...servidor.turnos.values()].map((t) => t.estado)).toEqual(["publicado"]);
   });
 }
@@ -354,4 +387,238 @@ test("con el tope del plan el borrador queda guardado y el asistente lleva al pa
 
   expect(servidor.recorrido()).toEqual(["POST /shifts", "POST /shifts/turno-1/publish"]);
   expect([...servidor.turnos.values()].map((t) => t.estado)).toEqual(["borrador"]);
+});
+
+
+/**
+ * El borrador que se publicó por otro lado (2026-12-26). Con el tope del plan
+ * el asistente deja el turno como borrador y manda al Panel, que es donde se
+ * publica después. El borrador de la pestaña seguía atado a ese turno: volver
+ * a «Publicar turno» lo retomaba y, al cargar otro, le guardaba encima los
+ * datos nuevos (el servidor lo permite: es editar un turno publicado) y no
+ * creaba ninguno. A quien ya se había postulado le cambiaba el turno.
+ */
+const CLAVE_BORRADOR = "staffya:borrador:publicar-turno";
+const borradorDeLaPestana = (page: Page) =>
+  page.evaluate((clave) => {
+    const crudo = sessionStorage.getItem(clave);
+    return crudo ? (JSON.parse(crudo) as { position: string | null; servidor: { id: string } | null }) : null;
+  }, CLAVE_BORRADOR);
+
+/** Carga otro turno desde el primer paso: $22.000 y otro día. */
+async function cargarOtroTurno(page: Page) {
+  await page.getByRole("button", { name: "Mozo/a" }).click();
+  await page.locator('input[type="datetime-local"]').first().fill(enDias(31, "20:00"));
+  await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(31, "23:00"));
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await page.getByPlaceholder("48.000").fill("22000");
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await page.locator("select").nth(1).selectOption("Palermo");
+  await expect(botonPublicar(page)).toBeEnabled();
+}
+
+test("un borrador que ya se publicó desde el Panel no se retoma: el turno nuevo no pisa el publicado", async ({
+  page,
+}) => {
+  const servidor = await servidorDeTurnos(page, { publicar: [402] });
+  await llegarAPublicar(page);
+  await botonPublicar(page).click();
+  await expect(page.getByText("Llegaste al límite de tu plan")).toBeVisible();
+  await page.getByRole("button", { name: "Ahora no" }).click();
+  await expect(page).toHaveURL("/shifts");
+  expect((await borradorDeLaPestana(page))?.servidor?.id).toBe("turno-1");
+
+  // Se publica por otro lado (otra pestaña, otro dispositivo).
+  servidor.turnos.get("turno-1")!.estado = "publicado";
+
+  await page.goto("/shifts/new");
+  await expect(page.getByText("El turno que habías empezado ya está publicado. Lo ves en tu Panel.")).toBeVisible();
+  // El asistente arranca de cero, sin atar a ese turno.
+  await expect.poll(async () => (await borradorDeLaPestana(page))?.servidor ?? null).toBeNull();
+  await expect.poll(async () => (await borradorDeLaPestana(page))?.position ?? null).toBeNull();
+
+  await cargarOtroTurno(page);
+  await botonPublicar(page).click();
+  await expect(page.getByText("¡Turno publicado!")).toBeVisible();
+
+  // Dos turnos: el publicado quedó como estaba y el nuevo es otro.
+  expect(servidor.recorrido()).toEqual([
+    "POST /shifts",
+    "POST /shifts/turno-1/publish",
+    "POST /shifts",
+    "POST /shifts/turno-2/publish",
+  ]);
+  const [primero, segundo] = servidor.de("POST", "/shifts");
+  expect(segundo.clave).not.toBe(primero.clave);
+  expect(servidor.turnos.get("turno-1")).toMatchObject({ estado: "publicado", datos: { pay_amount: "15000" } });
+  expect(servidor.turnos.get("turno-2")).toMatchObject({ estado: "publicado", datos: { pay_amount: "22000" } });
+});
+
+test("con el asistente abierto, un turno que ya se publicó no se cambia: avisa, y el próximo toque crea otro", async ({
+  page,
+}) => {
+  const servidor = await servidorDeTurnos(page, { publicar: ["no-llega"] });
+  await llegarAPublicar(page);
+  await intentarYFallar(page);
+
+  servidor.turnos.get("turno-1")!.estado = "publicado";
+  await cambiarElPago(page, "22000");
+  await botonPublicar(page).click();
+  await expect(page.getByText(/Ese turno ya está publicado: no lo cambiamos\./)).toBeVisible();
+  await expect(botonPublicar(page)).toBeEnabled();
+  // Ni se editó ni se creó nada todavía.
+  expect(servidor.recorrido()).toEqual(["POST /shifts", "POST /shifts/turno-1/publish"]);
+  expect(servidor.turnos.get("turno-1")!.datos.pay_amount).toBe("15000");
+
+  await botonPublicar(page).click();
+  await expect(page.getByText("¡Turno publicado!")).toBeVisible();
+  expect(servidor.recorrido()).toEqual([
+    "POST /shifts",
+    "POST /shifts/turno-1/publish",
+    "POST /shifts",
+    "POST /shifts/turno-2/publish",
+  ]);
+  // Con la clave de antes el servidor devolvería el turno viejo.
+  const [primero, segundo] = servidor.de("POST", "/shifts");
+  expect(segundo.clave).not.toBe(primero.clave);
+  expect(servidor.turnos.get("turno-1")).toMatchObject({ estado: "publicado", datos: { pay_amount: "15000" } });
+  expect(servidor.turnos.get("turno-2")).toMatchObject({ estado: "publicado", datos: { pay_amount: "22000" } });
+});
+
+test("si el turno del resumen ya está publicado, lo confirma sin mandar nada más", async ({ page }) => {
+  const servidor = await servidorDeTurnos(page, { publicar: [500] });
+  await llegarAPublicar(page);
+  await intentarYFallar(page, "Rechazado (500)");
+
+  // Se publicó desde el Panel en otra pestaña.
+  servidor.turnos.get("turno-1")!.estado = "publicado";
+  await botonPublicar(page).click();
+  await expect(page.getByText("¡Turno publicado!")).toBeVisible();
+
+  // Antes pedía publicar de nuevo, el servidor contestaba «ya no está en
+  // borrador» y el asistente quedaba trabado en ese aviso.
+  expect(servidor.recorrido()).toEqual(["POST /shifts", "POST /shifts/turno-1/publish"]);
+  expect(await borradorDeLaPestana(page)).toBeNull();
+});
+
+test("un borrador retomado que se canceló también se suelta", async ({ page }) => {
+  const servidor = await servidorDeTurnos(page, { publicar: [402] });
+  await llegarAPublicar(page);
+  await botonPublicar(page).click();
+  await page.getByRole("button", { name: "Ahora no" }).click();
+  await expect(page).toHaveURL("/shifts");
+
+  servidor.turnos.get("turno-1")!.estado = "cancelado";
+  await page.goto("/shifts/new");
+  await expect(page.getByText("El turno que habías empezado ya se cerró. Podés cargar uno nuevo.")).toBeVisible();
+  await expect.poll(async () => (await borradorDeLaPestana(page))?.servidor ?? null).toBeNull();
+});
+
+test("si el servidor tarda en contestar y ya se está cargando otro turno encima, lo escrito no se borra", async ({
+  page,
+}) => {
+  const servidor = await servidorDeTurnos(page, { publicar: [402] });
+  await llegarAPublicar(page);
+  await botonPublicar(page).click();
+  await page.getByRole("button", { name: "Ahora no" }).click();
+  await expect(page).toHaveURL("/shifts");
+  servidor.turnos.get("turno-1")!.estado = "publicado";
+
+  const soltar = servidor.demorarLecturas();
+  await page.goto("/shifts/new?paso=3");
+  await expect(botonPublicar(page)).toBeEnabled();
+  await cambiarElPago(page, "22000");
+  soltar();
+  await expect(page.getByText("El turno que habías empezado ya está publicado. Lo ves en tu Panel.")).toBeVisible();
+  // Lo que cargó sigue ahí, ya sin atar al turno publicado.
+  await expect.poll(async () => (await borradorDeLaPestana(page))?.servidor ?? null).toBeNull();
+  expect((await borradorDeLaPestana(page))?.position).toBe("mozo");
+  await expect(botonPublicar(page)).toBeEnabled();
+  await botonPublicar(page).click();
+  await expect(page.getByText("¡Turno publicado!")).toBeVisible();
+
+  expect(servidor.recorrido()).toEqual([
+    "POST /shifts",
+    "POST /shifts/turno-1/publish",
+    "POST /shifts",
+    "POST /shifts/turno-2/publish",
+  ]);
+  expect(servidor.turnos.get("turno-1")).toMatchObject({ estado: "publicado", datos: { pay_amount: "15000" } });
+  expect(servidor.turnos.get("turno-2")).toMatchObject({ estado: "publicado", datos: { pay_amount: "22000" } });
+});
+
+test("si la persona se fue de la pantalla antes de que el servidor conteste, no se toca nada", async ({ page }) => {
+  const servidor = await servidorDeTurnos(page, { publicar: [402] });
+  await llegarAPublicar(page);
+  await botonPublicar(page).click();
+  await page.getByRole("button", { name: "Ahora no" }).click();
+  await expect(page).toHaveURL("/shifts");
+  servidor.turnos.get("turno-1")!.estado = "publicado";
+
+  const soltar = servidor.demorarLecturas();
+  const lectura = page.waitForResponse(/\/api\/v1\/shifts\/turno-1$/);
+  await page.goto("/shifts/new");
+  await page.getByRole("button", { name: "Cerrar" }).click();
+  await expect(page).toHaveURL("/shifts");
+  soltar();
+  await lectura;
+  // Un rato para que, si fuera a hacer algo, lo haga.
+  await page.waitForTimeout(400);
+  await expect(page.getByText(/El turno que habías empezado/)).toHaveCount(0);
+  // El borrador sigue como estaba: la próxima vez que se abra se vuelve a mirar.
+  expect((await borradorDeLaPestana(page))?.servidor?.id).toBe("turno-1");
+});
+
+test("un borrador retomado que sigue siendo borrador se publica como siempre", async ({ page }) => {
+  const servidor = await servidorDeTurnos(page, { publicar: [402] });
+  await llegarAPublicar(page);
+  await botonPublicar(page).click();
+  await page.getByRole("button", { name: "Ahora no" }).click();
+  await expect(page).toHaveURL("/shifts");
+
+  // Mejoró el plan y vuelve al asistente: el mismo turno, sin crear otro.
+  await page.goto("/shifts/new?paso=3");
+  await expect(botonPublicar(page)).toBeEnabled();
+  await botonPublicar(page).click();
+  await expect(page.getByText("¡Turno publicado!")).toBeVisible();
+  expect(servidor.recorrido()).toEqual([
+    "POST /shifts",
+    "POST /shifts/turno-1/publish",
+    "POST /shifts/turno-1/publish",
+  ]);
+  expect([...servidor.turnos.values()].map((t) => t.estado)).toEqual(["publicado"]);
+});
+
+test("publicar el borrador desde el Panel suelta el que esta pestaña tenía guardado", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2037-12-16T12:00:00-03:00")); // el Panel filtra por semana
+  await injectSession(page);
+  await blockExternalHosts(page);
+  await mockEmptyNotifications(page);
+  await page.route("**/api/v1/auth/me", (route) => fulfillContrato(route, "auth_me_employer"));
+  let publicado = false;
+  const delPanel = () =>
+    deContrato("turnos_del_comercio", [{ id: "turno-1", status: publicado ? "publicado" : "borrador" }]);
+  await page.route("**/api/v1/shifts/me", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(delPanel()) })
+  );
+  await page.route("**/api/v1/shifts/turno-1/publish", (route) => {
+    publicado = true;
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(deContrato("turno_publicar", { id: "turno-1" })),
+    });
+  });
+  await page.goto("/shifts");
+  // Lo que deja «Publicar turno» cuando el plan no alcanza y manda al Panel.
+  await page.evaluate((clave) => {
+    sessionStorage.setItem(clave, JSON.stringify({ owner: "user-1", servidor: { id: "turno-1", saved: "{}" } }));
+  }, CLAVE_BORRADOR);
+
+  await page
+    .locator(".no-select", { has: page.getByText("Borrador", { exact: true }) })
+    .getByRole("button", { name: "Publicar turno" })
+    .click();
+  await expect(page.getByText("¡Turno publicado!")).toBeVisible();
+  expect(await borradorDeLaPestana(page)).toBeNull();
 });

@@ -62,7 +62,7 @@ def _reuse(token: str, ip: str, now: float) -> bool:
 
 
 async def require_turnstile(request: Request) -> None:
-    """Dependencia de FastAPI para login y registro."""
+    """Dependencia de FastAPI para login, registro y recuperar contraseña."""
     if not settings.turnstile_secret_key:
         return
     token = request.headers.get(TOKEN_HEADER, "").strip()

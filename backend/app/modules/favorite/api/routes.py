@@ -5,6 +5,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
+from app.core.paginacion import OffsetDep
 from app.modules.favorite.api.dependencies import get_favorite_service
 from app.modules.favorite.api.schemas import FavoriteStatusResponse, FavoriteWorkerResponse
 from app.modules.favorite.application.services import FavoriteService
@@ -16,7 +17,6 @@ router = APIRouter(prefix="/favorites", tags=["favorites"])
 ServiceDep = Annotated[FavoriteService, Depends(get_favorite_service)]
 CompanyIdDep = Annotated[UUID, Depends(get_my_company_id)]
 LimitDep = Annotated[int, Query(ge=1, le=100)]
-OffsetDep = Annotated[int, Query(ge=0)]
 
 _WORKER_NOT_FOUND = HTTPException(
     status_code=status.HTTP_404_NOT_FOUND, detail="Trabajador no encontrado"

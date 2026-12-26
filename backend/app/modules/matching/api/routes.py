@@ -5,6 +5,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
+from app.core.paginacion import OffsetDep
 from app.core.config import settings
 from app.modules.identity.api.dependencies import require_roles
 from app.modules.identity.domain.cuentas_de_prueba import arenero_de
@@ -34,7 +35,6 @@ EmployerOrAdminDep = Annotated[
     User, Depends(require_roles(UserRole.EMPLOYER, UserRole.ADMIN))
 ]
 LimitDep = Annotated[int, Query(ge=1, le=100)]
-OffsetDep = Annotated[int, Query(ge=0)]
 
 
 @router.get(

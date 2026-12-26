@@ -311,11 +311,23 @@ class InvitacionesMixin:
         )
         shifts = {s.id: s for s in await self._shifts.list_by_ids([i.shift_id for i in invitaciones])}
         resultado = []
+        comercio_activo: dict[UUID, bool] = {}
         for invitacion in invitaciones:
             shift = shifts.get(invitacion.shift_id)
             if shift is None:
                 continue
-            resultado.append((invitacion, shift, invitacion.estado_visible(shift, ahora)))
+            estado = invitacion.estado_visible(shift, ahora)
+            if estado == EstadoVisible.VIGENTE:
+                # Comercio suspendido (ADR-0024): como sus turnos abiertos, la
+                # invitación que todavía se puede aceptar deja de verse
+                # mientras la cuenta no esté activa, y vuelve si se reactiva.
+                if shift.company_id not in comercio_activo:
+                    comercio_activo[shift.company_id] = await self.company_account_active(
+                        shift.company_id
+                    )
+                if not comercio_activo[shift.company_id]:
+                    continue
+            resultado.append((invitacion, shift, estado))
         return resultado
 
     async def _mi_invitacion(
@@ -362,6 +374,10 @@ class InvitacionesMixin:
         ):
             # Arenero (ADR-0049): si una de las dos cuentas cambió de marca
             # después de invitar, para esta persona la invitación no existe.
+            raise InvitacionNoEncontradaError(str(invitacion_id))
+        if not await self.company_account_active(shift.company_id):
+            # Comercio suspendido (ADR-0024): su turno está oculto y nadie lo
+            # toma. El mismo 404 que da el detalle de ese turno.
             raise InvitacionNoEncontradaError(str(invitacion_id))
         shift.ensure_es_lo_que_vio(visto)
         await self._persona_que_puede_tomar(worker_profile_id)

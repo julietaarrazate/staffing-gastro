@@ -100,6 +100,20 @@ test("un borrador no lo leyó nadie: el pago se puede bajar", async ({ page }) =
   expect(guardados[0]).toMatchObject({ pay_amount: "60000" });
 });
 
+test("guardar un borrador desde «Editar» suelta el que «Publicar turno» dejó en la pestaña", async ({ page }) => {
+  // Ese borrador de la pestaña tiene los datos de antes: retomarlo y publicar
+  // mostraría una cosa en el resumen y publicaría otra.
+  const guardados = await editar(page, { status: "borrador" });
+  const clave = "staffya:borrador:publicar-turno";
+  await page.evaluate((k) => {
+    sessionStorage.setItem(k, JSON.stringify({ owner: "user-1", servidor: { id: "shift-1", saved: "{}" } }));
+  }, clave);
+  await pago(page).fill("60000");
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect.poll(() => guardados.length).toBe(1);
+  await expect.poll(() => page.evaluate((k) => sessionStorage.getItem(k), clave)).toBeNull();
+});
+
 test("mientras se escribe un pago más alto no se marca un error que no es", async ({ page }) => {
   await editar(page);
   // «9», «90», «900»… son menos que $70.000 hasta el último dígito.

@@ -108,7 +108,6 @@ from app.modules.shift.domain.value_objects import (
 )
 from app.core.config import settings
 from app.modules.subscription.domain.entities import Subscription
-from app.modules.subscription.domain.exceptions import PublishingNotAllowedError
 from app.modules.subscription.domain.plans import get_plan
 from app.modules.subscription.domain.repositories import SubscriptionRepository
 from app.modules.subscription.domain.value_objects import SubscriptionStatus
@@ -327,65 +326,66 @@ class ShiftService(
 
         Cada rol se crea y publica como un turno individual normal
         (quantity=1, ADR-0003 intacto), todos comparten un `event_id` nuevo
-        para poder verse agrupados/con su progreso de cobertura después. Cada
-        turno consume su propio cupo del plan igual que si se hubiera
-        publicado uno por uno (pasa por `publish_shift`, sin descuento por
-        venir en tanda) — si el plan se queda sin cupo a
-        mitad de camino, la publicación queda PARCIAL: se devuelven los que sí
-        se pudieron publicar y `requested` para que el caller sepa cuántos
-        faltaron."""
-        # Todos los horarios se validan ANTES de crear nada: con horario
-        # propio por rol (2026-12-19), uno inválido a mitad de camino dejaría
-        # el evento publicado a medias por un error de carga.
+        para poder verse agrupados/con su progreso de cobertura después.
+
+        **Todo o nada.** Los puestos se arman en memoria, ya publicados, y se
+        guardan en una sola escritura (`ShiftRepository.add_many`). Antes cada
+        puesto se creaba y se publicaba por separado: si algo fallaba a mitad
+        quedaban los primeros, y al reintentar se repetían en otro evento (de
+        5 puestos quedaban 8). El plan se consulta una vez: publicar no gasta
+        (ADR-0048), así que o frena desde el primer puesto o no frena."""
+        # Todos los horarios se validan ANTES de crear nada, con las mismas
+        # reglas que un turno suelto (también el horario propio de un rol,
+        # 2026-12-19).
         for role in data.roles:
             validar_horario_nuevo(role.start_at or data.start_at, role.end_at or data.end_at)
+        # Sin plan pago vigente (ADR-0022) o con el tope ya alcanzado: el 402
+        # con su mensaje, sin crear nada.
+        await self._ensure_publication_allowed(company_id)
         event_id = uuid4()
-        requested = sum(role.count for role in data.roles)
-        created: list[Shift] = []
-        try:
-            for role in data.roles:
-                for _ in range(role.count):
-                    shift = await self.create_shift(
-                        company_id,
-                        ShiftData(
-                            position=role.position,
-                            quantity=1,
-                            start_at=role.start_at or data.start_at,
-                            end_at=role.end_at or data.end_at,
-                            pay_amount=role.pay_amount,
-                            currency=data.currency,
-                            tips=data.tips,
-                            meal=data.meal,
-                            dress_code=data.dress_code,
-                            urgent=data.urgent,
-                            address=data.address,
-                            city=data.city,
-                            latitude=data.latitude,
-                            longitude=data.longitude,
-                            title=data.name,
-                            description=data.description,
-                            event_id=event_id,
-                            event_name=data.name,
-                        ),
-                    )
-                    # Sin aviso por puesto: sale uno solo por evento y por
-                    # persona al terminar (U086).
-                    published = await self.publish_shift(company_id, shift.id, avisar=False)
-                    created.append(published)
-        except PublishingNotAllowedError:
-            # Si no se publicó nada (sin plan pago vigente, ADR-0022, o con el
-            # tope ya alcanzado), que llegue el 402 con el mensaje, no un
-            # evento vacío. Con el tope por turnos completados (ADR-0048)
-            # publicar no gasta, así que el tope no se alcanza a mitad del
-            # evento: o frena desde el primer puesto o no frena. Si algo se
-            # publicó, se devuelve eso.
-            if not created:
-                raise
+        puestos: list[Shift] = []
+        for role in data.roles:
+            for _ in range(role.count):
+                shift = Shift(
+                    company_id=company_id,
+                    position=role.position,
+                    quantity=1,
+                    start_at=role.start_at or data.start_at,
+                    end_at=role.end_at or data.end_at,
+                    pay_amount=role.pay_amount,
+                    currency=data.currency,
+                    tips=data.tips,
+                    meal=data.meal,
+                    dress_code=data.dress_code,
+                    urgent=data.urgent,
+                    address=data.address,
+                    city=data.city,
+                    latitude=data.latitude,
+                    longitude=data.longitude,
+                    title=data.name,
+                    description=data.description,
+                    event_id=event_id,
+                    event_name=data.name,
+                )
+                shift.publish()
+                puestos.append(shift)
+        created = await self._shifts.add_many(puestos)
+        # Reputación del comercio (`events_published`), como en `publish_shift`.
+        await self._companies.record_published_shift(company_id, len(created))
+        logger.info(
+            "shift.event_published",
+            extra={
+                "event_id": str(event_id),
+                "company_id": str(company_id),
+                "shifts": len(created),
+            },
+        )
+        # Un solo aviso por evento y por persona, no uno por puesto (U086).
         avisados = await self._avisar_publicacion(created)
-        # Otra vez, ya con la tanda marcada: ver `publish_shift`.
+        # Nueva deadline para el scheduler: ver `publish_shift`.
         notify_scheduler()
         return EventResult(
-            event_id=event_id, requested=requested, shifts=created, notified_count=avisados
+            event_id=event_id, requested=len(created), shifts=created, notified_count=avisados
         )
 
     async def update_shift(

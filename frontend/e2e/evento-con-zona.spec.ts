@@ -95,6 +95,28 @@ test("con local cargado: toma su zona, la muestra y publica con ella", async ({ 
   expect(publicados[0]).toMatchObject({ city: "Palermo", latitude: -34.5875, longitude: -58.43 });
 });
 
+test("más de 25 puestos en total: no deja publicar y dice por qué", async ({ page }) => {
+  const publicados = await abrirFormulario(page, LOCAL);
+  await completarLoDemas(page);
+  await page.getByLabel("Cantidad").nth(0).fill("15");
+  for (const cantidad of ["10", "1"]) {
+    await page.getByRole("button", { name: "Agregar otro rol" }).click();
+    await page.getByLabel("Cantidad").last().fill(cantidad);
+    await page.getByPlaceholder("15.000").last().fill("30000");
+  }
+
+  await expect(publicar(page)).toBeDisabled();
+  await expect(page.getByText("Un evento puede tener hasta 25 puestos en total.").first()).toBeVisible();
+
+  // Con 25 justos, sí.
+  await page.getByRole("button", { name: "Sacar este rol" }).last().click();
+  await expect(publicar(page)).toBeEnabled();
+  await publicar(page).click();
+  await expect(page.getByText("¡Evento publicado!")).toBeVisible();
+  expect(publicados).toHaveLength(1);
+  expect((publicados[0].roles as { count: number }[]).map((r) => r.count)).toEqual([15, 10]);
+});
+
 test("el pago de cada puesto con coma se redondea al peso", async ({ page }) => {
   const publicados = await abrirFormulario(page, LOCAL);
   await completarLoDemas(page);

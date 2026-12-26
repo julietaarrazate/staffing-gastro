@@ -120,6 +120,27 @@ test("/recuperar con 429 dice «Demasiados intentos. Esperá un momento y volvé
   await expect(page.getByRole("button", { name: "Enviar enlace" })).toBeVisible();
 });
 
+test("/recuperar: si el control de robot no pasa, no dice «te enviamos» y deja reintentar", async ({ page }) => {
+  await blockExternalHosts(page);
+  await mockEmptyNotifications(page);
+  await skipSplash(page);
+  await page.route("**/api/v1/auth/forgot-password", (route) =>
+    route.fulfill({
+      status: 400,
+      contentType: "application/json",
+      body: JSON.stringify({ detail: "No pudimos comprobar que no seas un robot. Recargá la página y probá de nuevo." }),
+    })
+  );
+
+  await page.goto("/recuperar");
+  await page.getByLabel("Email", { exact: true }).fill("alguien@staffya.com");
+  await page.getByRole("button", { name: "Enviar enlace" }).click();
+
+  await expect(page.locator("p[role='alert']")).toContainText("No pudimos comprobar que no seas un robot");
+  await expect(page.getByText(/Si el mail existe/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Enviar enlace" })).toBeEnabled();
+});
+
 test("/recuperar con otro error sigue sin revelar nada", async ({ page }) => {
   await blockExternalHosts(page);
   await mockEmptyNotifications(page);

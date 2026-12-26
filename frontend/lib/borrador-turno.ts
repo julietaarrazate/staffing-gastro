@@ -1,4 +1,4 @@
-import { WORKER_SKILLS, type WorkerSkill } from "@/lib/types";
+import { WORKER_SKILLS, type ShiftStatus, type WorkerSkill } from "@/lib/types";
 import {
   PREFIJO_BORRADOR,
   borrarSesion,
@@ -82,6 +82,63 @@ export function guardarBorradorTurno(b: BorradorTurno, ahora: number = Date.now(
 export function borrarBorradorTurno(): void {
   borrarSesion(CLAVE_BORRADOR_TURNO);
   borrarSesion(CLAVE_KEYS_TURNO);
+}
+
+/**
+ * El turno `shiftId` cambió por fuera del asistente (se publicó, se editó o se
+ * canceló desde el Panel): si el borrador de esta pestaña estaba atado a ese
+ * turno, ya no vale y se borra. Sin esto, volver a «Publicar turno» retomaba
+ * el formulario viejo atado a un turno ya publicado, y cargar otro encima
+ * cambiaba el publicado (2026-12-26).
+ */
+export function soltarBorradorTurnoDe(shiftId: string): void {
+  const b = leerSesion<{ servidor?: { id?: unknown } | null }>(CLAVE_BORRADOR_TURNO);
+  if (b && typeof b === "object" && b.servidor?.id === shiftId) borrarBorradorTurno();
+}
+
+const ABIERTOS: readonly ShiftStatus[] = ["publicado", "buscando_personal"];
+const CERRADOS: readonly ShiftStatus[] = ["cancelado", "no_cubierto", "finalizado", "pagado"];
+
+/**
+ * Qué hace «Publicar» con un turno que ya existía en el servidor antes de ese
+ * toque (un intento anterior o un borrador retomado), según cómo está hoy:
+ *  - `seguir`: sigue siendo un borrador; se pone al día y se publica.
+ *  - `ya_publicado`: es el mismo turno que se ve en el resumen y ya está
+ *    publicado (se perdió la respuesta, o se publicó desde el Panel): no hay
+ *    nada que mandar, se muestra la confirmación.
+ *  - `soltar`: ya no es un borrador y el formulario dice otra cosa (o el turno
+ *    ya avanzó o se cerró). No se toca: cambiarlo sería editar un turno
+ *    publicado sin que el comercio lo sepa, y a quien se postuló le cambiaría
+ *    lo que aceptó.
+ */
+export function queHacerConElTurnoRetomado(
+  status: ShiftStatus,
+  formularioIgual: boolean
+): "seguir" | "ya_publicado" | "soltar" {
+  if (status === "borrador") return "seguir";
+  return formularioIgual && ABIERTOS.includes(status) ? "ya_publicado" : "soltar";
+}
+
+/** Aviso al abrir «Publicar turno» con un borrador que dejó de serlo. */
+export function avisoDelBorradorRetomado(status: ShiftStatus): string {
+  return CERRADOS.includes(status)
+    ? "El turno que habías empezado ya se cerró. Podés cargar uno nuevo."
+    : "El turno que habías empezado ya está publicado. Lo ves en tu Panel.";
+}
+
+/**
+ * Aviso al tocar «Publicar» sobre un turno que dejó de ser borrador. «Editalo
+ * en tu Panel» sólo se dice mientras se puede: con alguien asignado, editar
+ * ya no está.
+ */
+export function avisoAlPublicarRetomado(status: ShiftStatus): string {
+  if (CERRADOS.includes(status)) {
+    return "Ese turno ya se cerró. Tocá Publicar de nuevo para crear uno nuevo.";
+  }
+  if (ABIERTOS.includes(status)) {
+    return "Ese turno ya está publicado: no lo cambiamos. Para cambiarlo, editalo en tu Panel. Si es otro turno, tocá Publicar de nuevo.";
+  }
+  return "Ese turno ya está publicado y tiene a alguien asignado: no lo cambiamos. Si es otro turno, tocá Publicar de nuevo.";
 }
 
 /** Lee el borrador; `null` si no hay, está corrupto o es de otra cuenta. */
