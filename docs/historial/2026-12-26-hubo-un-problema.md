@@ -108,3 +108,10 @@ Dos trampas de las pruebas, para quien siga:
   falta, se suma al menú.
 - Que valga lo que dijo quien avisó cuando la otra parte no contesta (lo hacen otras
   apps) se revisa cuando haya volumen.
+
+**Después del merge (2026-12-26):** el estado escrito (`docs/STATUS.md`: la línea de «Quién
+está en qué», la tanda en producción y por dónde sigue la auditoría) se corrigió en un PR
+aparte, sólo de documentos. Tenía que ir en el mismo PR, antes de marcarlo listo; subirlo
+después hubiera vuelto a correr todas las pruebas (unos 34 minutos de GitHub, con el cupo del
+mes casi agotado) y aparte gasta unos 3. Para la próxima: el estado final se escribe antes de
+marcar el PR listo.
