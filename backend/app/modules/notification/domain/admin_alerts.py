@@ -20,6 +20,9 @@ class AdminAlertKind(str, Enum):
     """El motivo. El orden es el de la urgencia."""
 
     NO_COBRO = "no_cobro"
+    # Un turno en pausa por «hubo un problema» (ADR-0057): lo destraba una
+    # persona de la administración.
+    PROBLEMA_EN_TURNO = "problema_en_turno"
     SOPORTE = "soporte"
     IDENTIDAD = "identidad"
     SIN_GENTE = "sin_gente"

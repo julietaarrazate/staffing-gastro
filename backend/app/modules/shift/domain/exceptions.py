@@ -73,6 +73,12 @@ class PaymentReportNotAllowedError(ShiftError):
     mensaje es para ella."""
 
 
+class ProblemReportNotAllowedError(ShiftError):
+    """«Hubo un problema» no aplica ahora (ADR-0057): el turno no empezó, ya
+    se cerró, ya tiene un aviso o no tiene uno abierto para resolver. El
+    mensaje es para quien lo intentó."""
+
+
 class AssigneeBusyError(ShiftError):
     """Carril urgente: la persona se ofreció («Puedo ir ya») pero mientras
     tanto quedó comprometida con otro turno que se superpone."""

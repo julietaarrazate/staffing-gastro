@@ -21,8 +21,9 @@ from app.modules.support.infrastructure.repositories import (
 
 
 class SupportPaymentReportOpener(PaymentReportOpener):
-    """Sin `admin_alerts` a propósito: de «no cobré» avisa `ShiftService`, con el
-    turno a la vista, y con el de «nueva consulta» serían dos por lo mismo."""
+    """Sin `admin_alerts` a propósito: de «no cobré» y de «hubo un problema»
+    avisa `ShiftService`, con el turno a la vista, y con el de «nueva consulta»
+    serían dos por lo mismo."""
 
     def __init__(self, session: AsyncSession) -> None:
         self._support = SupportService(
@@ -37,5 +38,13 @@ class SupportPaymentReportOpener(PaymentReportOpener):
     ) -> UUID:
         ticket, _ = await self._support.create_ticket(
             worker_user_id, TicketCategory.PAGOS, subject, body, shift_id=shift_id
+        )
+        return ticket.id
+
+    async def open_problem_ticket(
+        self, *, user_id: UUID, shift_id: UUID, subject: str, body: str
+    ) -> UUID:
+        ticket, _ = await self._support.create_ticket(
+            user_id, TicketCategory.TURNO, subject, body, shift_id=shift_id
         )
         return ticket.id

@@ -19,6 +19,7 @@ from app.modules.shift.domain.exceptions import (
     InvalidShiftTransitionError,
     OverlappingShiftError,
     PaymentReportNotAllowedError,
+    ProblemReportNotAllowedError,
     ShiftNotEditableError,
     TurnoCambioError,
     WorkerTooFarFromShiftError,
@@ -53,6 +54,19 @@ from app.modules.shift.domain.mensajes import (
     todavia_no_se_fue,
 )
 from app.modules.shift.domain.plazo_de_respuesta import plazo_para
+from app.modules.shift.domain.problema import (
+    MOTIVO_NO_VALIDO,
+    MOTIVOS_POR_PARTE,
+    NO_HAY_AVISO_ABIERTO,
+    PROBLEMA_ABIERTO,
+    PROBLEMA_ABIERTO_PARA_LA_ADMIN,
+    TODAVIA_NO_EMPEZO,
+    YA_HAY_UN_AVISO,
+    YA_SE_CERRO,
+    MotivoDeProblema,
+    QuienAviso,
+    ResultadoDeProblema,
+)
 from app.modules.shift.domain.punctuality import minutes_late, punctuality_of
 from app.modules.shift.domain.salida import SALIDA_SOLA, SalidaMarcadaPor
 from app.modules.shift.domain.schedule import mismo_instante
@@ -64,6 +78,7 @@ from app.modules.shift.domain.value_objects import (
     EDITABLE_STATUSES,
     NOT_CANCELLABLE_STATUSES,
     OPEN_STATUSES,
+    PROBLEM_REPORT_STATUSES,
     TAKEN_NOT_STARTED_STATUSES,
     TERMINAL_STATUSES,
     UNCOVERED_ELIGIBLE_STATUSES,
@@ -202,6 +217,21 @@ class Shift:
     # Ticket de soporte que abrió «Todavía no cobré». Sin él, la marca todavía
     # no completó sus avisos: un reintento los termina.
     unpaid_report_ticket_id: UUID | None = None
+
+    # «Hubo un problema» (ADR-0057, reglas en `domain/problema.py`): una de
+    # las dos partes avisó que el turno salió mal. Registro en el propio
+    # turno, como «no cobré». Con el aviso abierto (`problem_open`) el turno
+    # queda en pausa; lo cierra la administración con un resultado, o el reloj
+    # a los 7 días (`problem_resolved_by_user_id` queda vacío). Sin consulta
+    # guardada, el aviso todavía no completó sus avisos: un reintento los
+    # termina.
+    problem_reported_at: datetime | None = None
+    problem_reported_by: QuienAviso | None = None
+    problem_reason: MotivoDeProblema | None = None
+    problem_ticket_id: UUID | None = None
+    problem_resolved_at: datetime | None = None
+    problem_resolution: ResultadoDeProblema | None = None
+    problem_resolved_by_user_id: UUID | None = None
 
     # No-show (ADR-0007): registro de auditoría directo en el turno, mismo
     # criterio que `check_in_at`/`check_out_at`. `worker_profile_id` se
@@ -820,7 +850,12 @@ class Shift:
         se trabajó: con la salida marcada (U081) o, desde el 2026-12-23
         (ADR-0053), con la llegada marcada y el horario cumplido. Antes, un
         olvido de la persona le dejaba al comercio cancelar un turno entero ya
-        trabajado, y ella se quedaba sin poder decir que no cobró."""
+        trabajado, y ella se quedaba sin poder decir que no cobró.
+
+        Tampoco con un aviso de problema abierto (ADR-0057): ése lo cierra la
+        administración."""
+        if self.problem_open:
+            return False
         return self.status not in NOT_CANCELLABLE_STATUSES and not self.awaits_check_out(now)
 
     def cancel(self, now: datetime | None = None) -> None:
@@ -828,6 +863,8 @@ class Shift:
         terminal salvo que ya se haya trabajado (`can_be_cancelled`): ése se
         cierra y se paga; un problema va por soporte (U081, ADR-0007,
         actualización 2026-11-18, y ADR-0053)."""
+        if self.problem_open:
+            raise InvalidShiftTransitionError(PROBLEMA_ABIERTO)
         if not self.can_be_cancelled(now):
             raise InvalidShiftTransitionError(
                 no_se_puede("cancelar", self.status)
@@ -1305,6 +1342,8 @@ class Shift:
         botón, y el caso de uso para hacerlo: la regla está una sola vez."""
         if self.status not in ADMIN_CHECK_OUT_STATUSES | {ShiftStatus.CHECK_OUT}:
             raise AdminCloseNotAllowedError(cierre_admin_por_estado(self.status))
+        if self.problem_open:
+            raise AdminCloseNotAllowedError(PROBLEMA_ABIERTO_PARA_LA_ADMIN)
         if worker_active and company_active:
             raise AdminCloseNotAllowedError(CIERRE_ADMIN_NINGUNA_SUSPENDIDA)
         if self.status == ShiftStatus.CHECK_OUT:
@@ -1361,8 +1400,94 @@ class Shift:
         return plan
 
     def finish(self) -> None:
-        """CHECK_OUT → FINALIZADO: cierra el turno trabajado."""
+        """CHECK_OUT → FINALIZADO: cierra el turno trabajado. Con un aviso de
+        problema abierto no se cierra, ni por el comercio ni por el reloj
+        (ADR-0057): primero lo resuelve la administración."""
+        if self.problem_open:
+            raise InvalidShiftTransitionError(PROBLEMA_ABIERTO)
         self._transition(ShiftStatus.CHECK_OUT, ShiftStatus.FINALIZADO, "cerrar")
+
+    # --- «Hubo un problema» (ADR-0057) ------------------------------------
+
+    @property
+    def problem_open(self) -> bool:
+        """¿Hay un aviso de problema sin resolver? Mientras lo haya, el turno
+        está en pausa."""
+        return self.problem_reported_at is not None and self.problem_resolved_at is None
+
+    @property
+    def can_report_problem(self) -> bool:
+        """¿Alguna de las dos partes puede avisar ahora? Con la llegada
+        marcada, el turno sin cerrar y sin un aviso previo: uno por turno."""
+        return self.status in PROBLEM_REPORT_STATUSES and self.problem_reported_at is None
+
+    def report_problem(
+        self, by: QuienAviso, reason: MotivoDeProblema, now: datetime | None = None
+    ) -> bool:
+        """Una de las dos partes avisa que el turno salió mal. Uno solo por
+        turno: devuelve `False` (sin tocar nada) si esa misma parte ya había
+        avisado, para que un reintento termine los avisos; si avisó la otra,
+        no se puede (su versión va por Soporte)."""
+        if self.problem_reported_at is not None:
+            if self.problem_reported_by is by and self.problem_open:
+                return False
+            raise ProblemReportNotAllowedError(
+                YA_HAY_UN_AVISO if self.problem_open else YA_SE_CERRO
+            )
+        if self.status not in PROBLEM_REPORT_STATUSES:
+            raise ProblemReportNotAllowedError(
+                YA_SE_CERRO if self.status in TERMINAL_STATUSES else TODAVIA_NO_EMPEZO
+            )
+        if reason not in MOTIVOS_POR_PARTE[by]:
+            raise ProblemReportNotAllowedError(MOTIVO_NO_VALIDO)
+        self.problem_reported_at = now or datetime.now(timezone.utc)
+        self.problem_reported_by = by
+        self.problem_reason = reason
+        return True
+
+    def resolve_problem(
+        self,
+        resultado: ResultadoDeProblema,
+        admin_user_id: UUID | None,
+        now: datetime | None = None,
+    ) -> None:
+        """La administración (o el reloj, con `admin_user_id=None`) cierra el
+        aviso y, con él, el turno. Cada resultado termina en un final que ya
+        existía:
+
+        - `TRABAJADO`: FINALIZADO, como lo cierra el comercio. Si faltaba la
+          salida, queda marcada por Oído a la hora de la resolución.
+        - los otros tres: CANCELADO con la llegada marcada
+          (`cancelled_after_arrival`, ADR-0053): la persona puede decir si
+          cobró lo que trabajó y el comercio marcar que lo pagó.
+
+        Qué se le suma a cada uno lo decide el caso de uso según el resultado."""
+        if not self.problem_open:
+            raise ProblemReportNotAllowedError(NO_HAY_AVISO_ABIERTO)
+        now = now or datetime.now(timezone.utc)
+        self.problem_resolved_at = now
+        self.problem_resolution = resultado
+        self.problem_resolved_by_user_id = admin_user_id
+        if resultado is ResultadoDeProblema.TRABAJADO:
+            if self.status in ADMIN_CHECK_OUT_STATUSES:
+                self._mark_check_out(now, by=SalidaMarcadaPor.OIDO)
+            self.finish()
+            return
+        self.status = ShiftStatus.CANCELADO
+        self.confirm_by = None
+        self._clear_en_route()
+
+    @property
+    def payment_due_from(self) -> datetime:
+        """Desde cuándo corren los plazos del pago («pago a tiempo» del
+        comercio y «todavía no cobré» de la persona): el fin del turno o, si
+        hubo un aviso de problema que se resolvió después, la resolución.
+        Mientras el aviso estuvo abierto nadie sabía si había algo que pagar."""
+        if self.problem_resolved_at is not None and _naive(
+            self.problem_resolved_at
+        ) > _naive(self.end_at):
+            return self.problem_resolved_at
+        return self.end_at
 
     def auto_finish(self) -> None:
         """CHECK_OUT → FINALIZADO sin el comercio (decisión 24): el turno
@@ -1392,7 +1517,7 @@ class Shift:
         confirmó: eso lo dicen sus propias marcas."""
         if self.status not in COMPLETED_STATUSES and not self.cancelled_after_arrival:
             return None
-        return puede_avisar_desde(self.end_at, self.paid_at)
+        return puede_avisar_desde(self.payment_due_from, self.paid_at)
 
     def worker_confirm_payment(self, now: datetime | None = None) -> bool:
         """La persona asignada confirma que cobró. Definitivo e idempotente:

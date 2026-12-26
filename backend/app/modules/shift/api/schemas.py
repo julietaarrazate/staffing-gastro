@@ -12,6 +12,12 @@ from pydantic_core import PydanticCustomError
 from app.modules.shift.domain.lo_acordado import LoQueVio
 from app.modules.shift.domain.pay_benchmark import PayBand
 from app.core.config import settings
+from app.modules.shift.domain.problema import (
+    MAX_DETALLE,
+    MotivoDeProblema,
+    QuienAviso,
+    ResultadoDeProblema,
+)
 from app.modules.shift.domain.reconfirmacion import avisa_con_tiempo
 from app.modules.shift.domain.salida import SalidaMarcadaPor
 from app.modules.shift.domain.urgente import postularse_compromete
@@ -142,6 +148,14 @@ class ShiftResponse(BaseModel):
     worker_confirmed_paid_at: datetime | None = None
     worker_reported_unpaid_at: datetime | None = None
     unpaid_report_opens_at: datetime | None = None
+    # «Hubo un problema» (ADR-0057). Sólo para las dos partes. El motivo y lo
+    # que escribió quien avisó no viajan acá: los lee la administración.
+    problem_reported_at: datetime | None = None
+    problem_reported_by: QuienAviso | None = None
+    problem_resolved_at: datetime | None = None
+    problem_resolution: ResultadoDeProblema | None = None
+    problem_open: bool | None = None
+    can_report_problem: bool | None = None
     no_show_at: datetime | None = None
     last_no_show_worker_profile_id: UUID | None = None
     event_id: UUID | None = None
@@ -296,6 +310,12 @@ WORKER_DATA_FIELDS = (
     "worker_confirmed_paid_at",
     "worker_reported_unpaid_at",
     "unpaid_report_opens_at",
+    "problem_reported_at",
+    "problem_reported_by",
+    "problem_resolved_at",
+    "problem_resolution",
+    "problem_open",
+    "can_report_problem",
     "no_show_at",
     "last_no_show_worker_profile_id",
     "prorated_pay_amount",
@@ -606,3 +626,42 @@ class ParsedShiftDraftResponse(BaseModel):
     # 18:00 (dijiste "a las 6")", "Calculé el fin: 01:00 del día siguiente (6
     # horas)"), para el chequeo previo. Frases armadas en código.
     assumptions: list[str] = []
+
+
+class ReportProblemRequest(BaseModel):
+    """«Hubo un problema» (ADR-0057): el motivo, de la lista de quien avisa, y
+    lo que quiera contar."""
+
+    reason: MotivoDeProblema
+    detail: str = Field(default="", max_length=MAX_DETALLE)
+
+
+class ResolveProblemRequest(BaseModel):
+    resolution: ResultadoDeProblema
+
+
+class ShiftProblemResponse(BaseModel):
+    """Un aviso de problema abierto, para la administración: el turno, las dos
+    partes, quién avisó y por qué, y hasta cuándo hay para resolverlo."""
+
+    shift_id: UUID
+    title: str | None
+    position: WorkerSkill
+    start_at: datetime
+    end_at: datetime
+    status: ShiftStatus
+    check_in_at: datetime | None
+    check_out_at: datetime | None
+    check_out_by: SalidaMarcadaPor | None
+    pay_amount: Decimal
+    company_name: str | None
+    company_user_id: UUID | None
+    worker_name: str | None
+    worker_user_id: UUID | None
+    reported_at: datetime
+    reported_by: QuienAviso
+    reason: MotivoDeProblema | None
+    reason_label: str | None
+    ticket_id: UUID | None
+    respond_by: datetime
+    closes_alone_at: datetime

@@ -52,7 +52,7 @@ def test_dominio_no_cancela_un_turno_con_la_salida_marcada():
 
     assert "ya se trabajó" in str(exc.value)
     assert "Finalizalo y pagalo" in str(exc.value)
-    assert "Soporte" in str(exc.value)
+    assert "«Hubo un problema»" in str(exc.value)
     assert turno.status == ShiftStatus.CHECK_OUT
     assert turno.worker_profile_id == asignado
     assert not turno.can_be_cancelled()
@@ -95,7 +95,7 @@ async def test_cancelar_con_la_salida_marcada_se_rechaza_y_no_toca_nada(
     assert cancelled.status_code == 400, cancelled.text
     assert cancelled.json()["detail"] == (
         "Este turno ya se trabajó, no se puede cancelar. Finalizalo y pagalo; "
-        "si hubo un problema, escribinos desde Soporte."
+        "si salió mal, avisalo con «Hubo un problema»."
     )
     turno = await _shift(client, shift_id, employer)
     assert turno["status"] == "check_out"

@@ -421,7 +421,15 @@ class ShiftRepository(ABC):
 
         Uso interno (no expuesto por API): el scheduler (decisión 24) los
         recorre —comparando `check_out_at` en Python, como el resto de los
-        chequeos— para recordarle al comercio que lo cierre o cerrarlo solo."""
+        chequeos— para recordarle al comercio que lo cierre o cerrarlo solo.
+        Sin los que tienen un aviso de problema abierto: están en pausa
+        (ADR-0057)."""
+
+    @abstractmethod
+    async def list_with_open_problem(self) -> list[Shift]:
+        """Turnos con un aviso de problema sin resolver (ADR-0057), del más
+        viejo al más nuevo, sin paginar: los lee la administración para
+        resolverlos y el scheduler para cerrar los que pasaron su plazo."""
 
     @abstractmethod
     async def list_recently_filled(
@@ -647,15 +655,24 @@ class ShiftRepository(ABC):
 
 
 class PaymentReportOpener(ABC):
-    """Puerto hacia soporte: abre un ticket en nombre de la persona cuando avisa
-    que todavía no cobró un turno, para que la admin lo vea. El cruce con el
-    módulo `support` queda del otro lado del puerto."""
+    """Puerto hacia soporte: abre un ticket en nombre de quien avisa algo de un
+    turno (que todavía no lo cobró, o que hubo un problema), para que la admin
+    lo vea. El cruce con el módulo `support` queda del otro lado del puerto."""
 
     @abstractmethod
     async def open_unpaid_ticket(
         self, *, worker_user_id: UUID, shift_id: UUID, subject: str, body: str
     ) -> UUID:
         """Crea el ticket de pagos atado al turno y devuelve su id."""
+
+    @abstractmethod
+    async def open_problem_ticket(
+        self, *, user_id: UUID, shift_id: UUID, subject: str, body: str
+    ) -> UUID:
+        """«Hubo un problema» (ADR-0057): crea la consulta atada al turno, a
+        nombre de la parte que avisó (la persona o el comercio), y devuelve
+        su id. Categoría `turno`, que ya existía: una nueva no se podría leer
+        si hubiera que volver a la versión anterior (ADR-0052)."""
 
 
 class InvitacionRepository(ABC):

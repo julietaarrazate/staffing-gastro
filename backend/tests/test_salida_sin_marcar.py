@@ -321,7 +321,7 @@ async def test_con_el_horario_cumplido_el_comercio_no_puede_cancelar(client, ses
     assert cancelado.status_code == 400
     assert cancelado.json()["detail"] == (
         "Este turno ya se trabajó, no se puede cancelar. Tocá «Ya se fue» para "
-        "cerrarlo y pagarlo; si hubo un problema, escribinos desde Soporte."
+        "cerrarlo y pagarlo; si salió mal, avisalo con «Hubo un problema»."
     )
     assert (await ver(client, turno, duenio))["status"] == "check_in"
 

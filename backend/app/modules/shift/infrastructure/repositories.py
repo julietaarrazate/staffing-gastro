@@ -40,6 +40,11 @@ from app.modules.shift.domain.repositories import (
     TurnosTerminados,
     WorkerEarningsTotals,
 )
+from app.modules.shift.domain.problema import (
+    MotivoDeProblema,
+    QuienAviso,
+    ResultadoDeProblema,
+)
 from app.modules.shift.domain.salida import SalidaMarcadaPor
 from app.modules.shift.domain.schedule import mismo_instante
 from app.modules.shift.domain.value_objects import (
@@ -99,6 +104,24 @@ def _salida_marcada_por(guardado: str | None) -> SalidaMarcadaPor | None:
         return None
 
 
+def _valor_conocido(tipo, guardado: str | None):
+    """Un valor de una lista cerrada (`tipo`, un `Enum`). `None` también si lo
+    guardó una versión más nueva que ésta: mismo criterio que
+    `_salida_marcada_por`."""
+    try:
+        return tipo(guardado) if guardado else None
+    except ValueError:
+        return None
+
+
+def _sin_problema_abierto():
+    """El turno no está en pausa por un aviso de problema (ADR-0057)."""
+    return or_(
+        ShiftModel.problem_reported_at.is_(None),
+        ShiftModel.problem_resolved_at.is_not(None),
+    )
+
+
 def _to_entity(model: ShiftModel) -> Shift:
     return Shift(
         id=model.id,
@@ -137,6 +160,13 @@ def _to_entity(model: ShiftModel) -> Shift:
         worker_confirmed_paid_at=model.worker_confirmed_paid_at,
         worker_reported_unpaid_at=model.worker_reported_unpaid_at,
         unpaid_report_ticket_id=model.unpaid_report_ticket_id,
+        problem_reported_at=model.problem_reported_at,
+        problem_reported_by=_valor_conocido(QuienAviso, model.problem_reported_by),
+        problem_reason=_valor_conocido(MotivoDeProblema, model.problem_reason),
+        problem_ticket_id=model.problem_ticket_id,
+        problem_resolved_at=model.problem_resolved_at,
+        problem_resolution=_valor_conocido(ResultadoDeProblema, model.problem_resolution),
+        problem_resolved_by_user_id=model.problem_resolved_by_user_id,
         no_show_at=model.no_show_at,
         last_no_show_worker_profile_id=model.last_no_show_worker_profile_id,
         closed_by_admin_at=model.closed_by_admin_at,
@@ -201,6 +231,17 @@ def _apply_fields(model: ShiftModel, shift: Shift) -> None:
     model.worker_confirmed_paid_at = shift.worker_confirmed_paid_at
     model.worker_reported_unpaid_at = shift.worker_reported_unpaid_at
     model.unpaid_report_ticket_id = shift.unpaid_report_ticket_id
+    model.problem_reported_at = shift.problem_reported_at
+    model.problem_reported_by = (
+        shift.problem_reported_by.value if shift.problem_reported_by else None
+    )
+    model.problem_reason = shift.problem_reason.value if shift.problem_reason else None
+    model.problem_ticket_id = shift.problem_ticket_id
+    model.problem_resolved_at = shift.problem_resolved_at
+    model.problem_resolution = (
+        shift.problem_resolution.value if shift.problem_resolution else None
+    )
+    model.problem_resolved_by_user_id = shift.problem_resolved_by_user_id
     model.no_show_at = shift.no_show_at
     model.last_no_show_worker_profile_id = shift.last_no_show_worker_profile_id
     model.closed_by_admin_at = shift.closed_by_admin_at
@@ -785,7 +826,23 @@ class SqlAlchemyShiftRepository(ShiftRepository):
         return found
 
     async def list_awaiting_finish(self) -> list[Shift]:
-        stmt = select(ShiftModel).where(ShiftModel.status == ShiftStatus.CHECK_OUT.value)
+        # Con un aviso de problema abierto el turno está en pausa (ADR-0057):
+        # ni se le recuerda al comercio que lo cierre ni lo cierra el reloj.
+        stmt = select(ShiftModel).where(
+            ShiftModel.status == ShiftStatus.CHECK_OUT.value, _sin_problema_abierto()
+        )
+        result = await self._session.execute(stmt)
+        return [_to_entity(m) for m in result.scalars().all()]
+
+    async def list_with_open_problem(self) -> list[Shift]:
+        stmt = (
+            select(ShiftModel)
+            .where(
+                ShiftModel.problem_reported_at.is_not(None),
+                ShiftModel.problem_resolved_at.is_(None),
+            )
+            .order_by(ShiftModel.problem_reported_at)
+        )
         result = await self._session.execute(stmt)
         return [_to_entity(m) for m in result.scalars().all()]
 

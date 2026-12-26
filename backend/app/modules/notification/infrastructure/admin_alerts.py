@@ -32,14 +32,19 @@ logger = logging.getLogger(__name__)
 
 MAILS_POR_DIA = {
     AdminAlertKind.NO_COBRO: 8,
+    AdminAlertKind.PROBLEMA_EN_TURNO: 8,
     AdminAlertKind.SOPORTE: 8,
     AdminAlertKind.IDENTIDAD: 8,
     AdminAlertKind.SIN_GENTE: 3,
 }
 
-# Con el cupo del día por agotarse, lo único que sigue saliendo es la plata: el
-# resto espera al aviso en la app y le deja el lugar a quien confirma su cuenta.
-_PRIORIDAD = {AdminAlertKind.NO_COBRO: EmailPriority.IMPORTANTE}
+# Con el cupo del día por agotarse, lo único que sigue saliendo es la plata y
+# el turno que quedó en pausa esperando a la administración: el resto espera al
+# aviso en la app y le deja el lugar a quien confirma su cuenta.
+_PRIORIDAD = {
+    AdminAlertKind.NO_COBRO: EmailPriority.IMPORTANTE,
+    AdminAlertKind.PROBLEMA_EN_TURNO: EmailPriority.IMPORTANTE,
+}
 
 
 class SqlAlchemyAdminAlerts(AdminAlerts):

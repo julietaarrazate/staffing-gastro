@@ -79,6 +79,12 @@ _RULES: dict[NotificationType, PushPolicy] = {
     _N.SHIFT_NO_SHOW: _ACCION_SOBRE_TURNO,
     # «No cobré»: pide mirar el turno y hablar con la persona.
     _N.WORKER_REPORTED_UNPAID: _ACCION_SOBRE_TURNO,
+    # «Hubo un problema»: el turno quedó en pausa y la otra parte tiene un
+    # plazo para contar su versión; la resolución le dice a cada una qué sigue.
+    _N.PROBLEM_REPORTED: _ACCION_SOBRE_TURNO,
+    _N.WORKER_REPORTED_PROBLEM: _ACCION_SOBRE_TURNO,
+    _N.PROBLEM_RESOLVED: _ACCION_SOBRE_TURNO,
+    _N.SHIFT_PROBLEM_RESOLVED: _ACCION_SOBRE_TURNO,
     _N.SHIFT_CHECKED_OUT: _ACCION_SOBRE_TURNO,
     _N.SHIFT_REOPENED: _ACCION_SOBRE_TURNO,
     _N.SHIFT_NOT_COVERED: _ACCION_SOBRE_TURNO,
