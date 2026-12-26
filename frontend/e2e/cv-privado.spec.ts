@@ -168,19 +168,22 @@ test("el trabajador ve su CV, lo abre con un link que vence y al guardar manda l
   const puts: Record<string, unknown>[] = [];
   await trabajador(page, puts);
   await page.goto("/profile/edit");
-  const nombre = page.getByRole("button", { name: "CV-Vera.pdf" });
-  await expect(nombre).toBeVisible({ timeout: 15_000 });
+  const renglon = page.getByRole("button", { name: /^CV (Falta|Cargado)/ });
+  await renglon.click({ timeout: 15_000 });
+  const nombre = page.getByRole("button", { name: "CV-Vera.pdf", exact: true });
+  await expect(nombre).toBeVisible();
   await expect(page.getByRole("button", { name: "Reemplazar" })).toBeVisible();
 
   const [pestana] = await Promise.all([page.waitForEvent("popup"), nombre.click()]);
   await expect(pestana).toHaveURL(LINK);
 
-  await page.getByRole("button", { name: /Guardar/ }).click();
+  await page.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect.poll(() => puts.length).toBe(1);
   expect(puts[0]).toMatchObject({ cv_file: CV_FILE, cv_url: null, cv_filename: "CV-Vera.pdf" });
 
+  await renglon.click();
   await page.getByRole("button", { name: "Quitar CV" }).click();
-  await page.getByRole("button", { name: /Guardar/ }).click();
+  await page.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect.poll(() => puts.length).toBe(2);
   expect(puts[1]).toMatchObject({ cv_file: null, cv_url: null, cv_filename: null });
 });
@@ -205,10 +208,11 @@ test("un formulario abierto desde antes no repone un CV que la persona ya cambi�
   });
   await page.route("**/api/v1/identity/me", (r) => r.fulfill(json({ claims: [] })));
   await page.goto("/profile/edit");
-  await expect(page.getByRole("button", { name: "CV-Vera.pdf" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("button", { name: /^CV (Falta|Cargado)/ })).toContainText("CV-Vera.pdf", { timeout: 15_000 });
 
+  await page.getByRole("button", { name: /^Sobre mí/ }).click();
   await page.getByPlaceholder(/Mozo con 5 años/).fill("Mozo con experiencia en eventos");
-  await page.getByRole("button", { name: /Guardar/ }).click();
+  await page.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect.poll(() => puts.length).toBe(1);
   expect(puts[0]).toMatchObject({ bio: "Mozo con experiencia en eventos", cv_file: nuevo });
 });
@@ -230,8 +234,9 @@ for (const theme of ["light", "dark"] as const) {
     await setTheme(page, theme);
     await trabajador(page, []);
     await page.goto("/profile/edit");
-    const nombre = page.getByRole("button", { name: "CV-Vera.pdf" });
-    await expect(nombre).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: /^CV (Falta|Cargado)/ }).click({ timeout: 15_000 });
+    const nombre = page.getByRole("button", { name: "CV-Vera.pdf", exact: true });
+    await expect(nombre).toBeVisible();
     await nombre.evaluate((el) => el.scrollIntoView({ block: "center" }));
     await page.screenshot({ path: `${SHOTS}/cv-formulario-${theme}.png` });
   });

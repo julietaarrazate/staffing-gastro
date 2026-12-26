@@ -9,7 +9,7 @@ import { deContrato, opcionesDeContrato } from "./contrato";
  * 1920 px: Chats, Editar perfil, Ajustes, Asistente y Soporte con el encabezado sin
  * cielo y alineado al logo, las tarjetas de una misma fila a la misma y y altura (±1),
  * los bordes de la grilla simétricos, un solo ámbar en el contenido y sin scroll de
- * costado. A 390 siguen como hoy (el botón de guardar al pie del formulario, «Cerrar
+ * costado. A 390 siguen como hoy («Cerrar
  * ticket» junto a «Enviar», sin «Qué podés pedirle»). Toda la API mockeada.
  */
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
@@ -131,50 +131,27 @@ for (const ancho of [1024, 1440, 1920]) {
     await sinScrollLateral(page);
   });
 
-  test(`a ${ancho}: Editar perfil (trabajador) con «Guardar cambios» en el encabezado, dos columnas (8 + 4) que terminan juntas y un solo tomate`, async ({ page }) => {
+  test(`a ${ancho}: Editar perfil (trabajador) con las partes (8) y «Disponible» (4) arriba alineadas, sin botón en el encabezado ni tomate`, async ({ page }) => {
     await abrir(page, ancho, "worker", "/profile/edit");
-    await expect(page.getByRole("heading", { level: 2, name: "Habilidades" }).or(page.getByText("Habilidades", { exact: true }))).toBeVisible();
-    const guardar = page.getByRole("button", { name: "Guardar cambios" });
-    await expect(guardar).toBeVisible();
-    const cols = page.locator(".perfil-columna-compu");
-    await expect(cols).toHaveCount(2);
-    const izq = (await cols.first().boundingBox())!;
-    const der = (await cols.last().boundingBox())!;
-    parejas(izq, der);
-    expect(Math.abs((izq.width + 20) / (der.width + 20) - 2)).toBeLessThan(0.05);
-    const g = (await guardar.boundingBox())!;
-    expect(g.y + g.height).toBeLessThan(izq.y);
-    await encabezadoYBordes(page, ancho, "Editar perfil", { x: g.x, width: g.width });
-    // El botón es de este formulario aunque esté fuera de él.
-    expect(await guardar.evaluate((b) => (b as HTMLButtonElement).form?.id)).toBe("form-perfil-trabajador");
-    // Las dos tarjetas de la izquierda y las dos de la derecha: bordes a la misma x.
-    const tarjetas = page.locator(".perfil-columna-compu > .tarjeta-compu");
-    await expect(tarjetas).toHaveCount(5);
-    expect(await ambarEnElContenido(page)).toBe(1);
+    await expect(page.getByRole("button", { name: /^Zona/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Guardar/ })).toHaveCount(0);
+    const partes = (await page.locator(".tarjeta-compu-filas").boundingBox())!;
+    const disponible = (await page.locator(".tarjeta-compu-toggle").boundingBox())!;
+    expect(Math.abs(partes.y - disponible.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs((partes.width + 20) / (disponible.width + 20) - 2)).toBeLessThan(0.05);
+    await encabezadoYBordes(page, ancho, "Editar perfil", { x: disponible.x, width: disponible.width });
+    expect(await ambarEnElContenido(page)).toBe(0);
     await sinScrollLateral(page);
   });
 
-  test(`a ${ancho}: Editar perfil con un error de guardado lo muestra junto a «Guardar cambios», en el encabezado`, async ({ page }) => {
-    await abrir(page, ancho, "worker", "/profile/edit", { falla: true });
-    const guardar = page.getByRole("button", { name: "Guardar cambios" });
-    await guardar.click();
-    const aviso = page.getByRole("alert").filter({ hasText: "No se pudo guardar el perfil" });
-    await expect(aviso).toBeVisible();
-    const a = (await aviso.boundingBox())!;
-    const g = (await guardar.boundingBox())!;
-    const cols = (await page.locator(".perfil-columna-compu").first().boundingBox())!;
-    expect(a.y + a.height).toBeLessThan(cols.y);
-    expect(a.x + a.width).toBeLessThanOrEqual(g.x);
-    await sinScrollLateral(page);
-  });
-
-  test(`a ${ancho}: con la página desplazada, el aviso de error de guardado entra en pantalla`, async ({ page }) => {
+  test(`a ${ancho}: con la ventana baja, el error de guardado y «Guardar» quedan a la vista en el cartel`, async ({ page }) => {
     await abrir(page, ancho, "worker", "/profile/edit", { falla: true }, 500);
-    const guardar = page.getByRole("button", { name: "Guardar cambios" });
-    await page.getByRole("switch", { name: "Disponible para tomar turnos" }).scrollIntoViewIfNeeded();
-    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(50);
-    await guardar.evaluate((b) => (b as HTMLButtonElement).form?.requestSubmit());
-    await expect(page.getByRole("alert").filter({ hasText: "No se pudo guardar el perfil" })).toBeInViewport();
+    await page.getByRole("button", { name: /^Oficio/ }).click();
+    const cartel = page.getByRole("dialog", { name: "Oficio" });
+    await cartel.getByRole("button", { name: "Guardar", exact: true }).click();
+    await expect(cartel.getByRole("alert").filter({ hasText: "No se pudo guardar el perfil" })).toBeInViewport();
+    await expect(cartel.getByRole("button", { name: "Guardar", exact: true })).toBeInViewport();
+    await sinScrollLateral(page);
   });
 
   test(`a ${ancho}: Datos del comercio con «Guardar cambios» en el encabezado, la izquierda (5) y la ubicación (7) que terminan juntas`, async ({ page }) => {
@@ -311,18 +288,14 @@ for (const ancho of [1024, 1440, 1920]) {
 
 // El celular sigue como hoy.
 test.describe("a 390 sigue como hoy", () => {
-  test("Editar perfil: «Guardar cambios» al pie del formulario, sin tarjetas ni encabezado de una fila", async ({ page }) => {
+  test("Editar perfil: el resumen por partes, sin tarjetas ni encabezado de una fila", async ({ page }) => {
     await abrir(page, 390, "worker", "/profile/edit", {}, 844);
-    const guardar = page.getByRole("button", { name: "Guardar cambios" });
-    await expect(guardar).toBeVisible();
-    expect(await guardar.evaluate((b) => (b as HTMLButtonElement).closest("form")?.id)).toBe("form-perfil-trabajador");
-    await expect(page.locator(".perfil-columna-compu")).toHaveCount(0);
+    const zona = page.getByRole("button", { name: /^Zona/ });
+    await expect(zona).toBeVisible();
     await expect(page.locator(".app-cielo").first()).toBeVisible();
-    // El orden de siempre: Ubicación arriba y «Disponible» al final.
-    const ubicacion = (await page.getByText("Ubicación", { exact: true }).boundingBox())!;
+    // Las partes arriba y «Disponible» al final.
     const disponible = (await page.getByRole("switch", { name: "Disponible para tomar turnos" }).boundingBox())!;
-    expect(ubicacion.y).toBeLessThan(disponible.y);
-    expect(disponible.y).toBeLessThan((await guardar.boundingBox())!.y);
+    expect((await zona.boundingBox())!.y).toBeLessThan(disponible.y);
     await sinScrollLateral(page);
   });
 

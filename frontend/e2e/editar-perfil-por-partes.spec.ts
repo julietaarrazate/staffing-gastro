@@ -1,0 +1,207 @@
+import { test, expect, type Page } from "@playwright/test";
+import { deContrato, opcionesDeContrato } from "./contrato";
+import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
+
+/**
+ * «Editar perfil» de quien trabaja, por partes: un resumen donde cada renglón
+ * dice lo cargado (o lo que falta) y abre sólo lo suyo, en una hoja que sube en
+ * el celular y en un cartel desde 768 px. Guardar una parte manda lo mismo que
+ * mandaba el formulario entero y no toca las otras.
+ */
+const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
+type Cuerpo = Record<string, unknown>;
+
+const PERFIL = deContrato("perfil_trabajador", {
+  city: "Retiro, CABA",
+  latitude: -34.59,
+  longitude: -58.37,
+  skills: ["mozo", "bartender", "cajero"],
+  years_experience: 4,
+  bio: "Seis años en salón y barra.",
+  languages: ["Español"],
+  certifications: ["Manipulación de alimentos"],
+  cv_file: null,
+  cv_url: null,
+  cv_filename: null,
+  is_available: true,
+}) as unknown as Cuerpo;
+
+async function abrir(page: Page, extra: Cuerpo = {}, theme: "light" | "dark" = "light") {
+  const estado = { perfil: { ...PERFIL, ...extra } as Cuerpo, puts: [] as Cuerpo[], error: null as string | null };
+  await setTheme(page, theme);
+  await injectSession(page);
+  await skipSplash(page);
+  await blockExternalHosts(page);
+  await page.route("**/api/v1/**", (r) => (r.request().method() === "GET" ? r.fulfill(json([])) : r.continue()));
+  await mockEmptyNotifications(page);
+  await page.route("**/api/v1/auth/me", (r) => r.fulfill(opcionesDeContrato("auth_me_worker")));
+  await page.route("**/api/v1/workers/me/profile", (r) => {
+    if (r.request().method() !== "PUT") return r.fulfill(json(estado.perfil));
+    if (estado.error) return r.fulfill(json({ detail: estado.error }, 400));
+    const cuerpo = r.request().postDataJSON() as Cuerpo;
+    estado.puts.push(cuerpo);
+    estado.perfil = { ...estado.perfil, ...cuerpo };
+    return r.fulfill(json(estado.perfil));
+  });
+  await page.goto("/profile/edit");
+  await expect(renglon(page, "Zona")).toBeVisible();
+  return estado;
+}
+
+// El nombre del renglón: el título, un espacio y lo que dice («CV-Vera.pdf» no es el renglón «CV»).
+const renglon = (page: Page, titulo: string) => page.getByRole("button", { name: new RegExp(`^${titulo}\\s`) });
+const parte = (page: Page, titulo: string) => page.getByRole("dialog", { name: titulo, exact: true });
+
+for (const theme of ["light", "dark"] as const) {
+  test(`${theme}: a 390 × 844 el perfil se lee entero y cambiar la zona son tres toques`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const estado = await abrir(page, {}, theme);
+    await expect(renglon(page, "Zona")).toHaveAccessibleName(/Zona\s+Retiro, CABA/);
+    await expect(renglon(page, "Oficio")).toContainText("Mozo/a · 4 años · 3 habilidades");
+    await expect(renglon(page, "Sobre mí")).toContainText("Seis años en salón y barra.");
+    await expect(renglon(page, "Idiomas y certificaciones")).toContainText("Español · Manipulación de alimentos");
+    await expect(renglon(page, "CV")).toContainText("Falta tu CV");
+    await expect(renglon(page, "CV").getByTestId("falta")).toBeVisible();
+    await expect(page.getByTestId("falta")).toHaveCount(1);
+    // Ni el porcentaje ni «4 de 5 partes»: es una idea sin decidir.
+    await expect(page.getByText(/partes completas|%/)).toHaveCount(0);
+
+    // Entero sin desplazar: «Disponible», lo último, queda arriba de la barra de abajo.
+    const interruptor = (await page.getByRole("switch", { name: "Disponible para tomar turnos" }).boundingBox())!;
+    const barra = (await page.locator(".barra-app:visible, nav:visible").last().boundingBox())!;
+    expect(interruptor.y + interruptor.height).toBeLessThanOrEqual(Math.min(barra.y, 844) - 12);
+
+    await renglon(page, "Zona").click(); // 1
+    await parte(page, "Zona").getByLabel("Barrio").selectOption("Palermo"); // 2
+    await parte(page, "Zona").getByRole("button", { name: "Guardar", exact: true }).click(); // 3
+    await expect(parte(page, "Zona")).toHaveCount(0);
+    await expect(renglon(page, "Zona")).toContainText("Palermo, CABA");
+    expect(estado.puts).toHaveLength(1);
+    expect(estado.puts[0].city).toBe("Palermo, CABA");
+  });
+}
+
+test("guardar una parte manda lo tocado y el resto como está en el servidor", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const estado = await abrir(page);
+  await renglon(page, "Oficio").click();
+  const hoja = parte(page, "Oficio");
+  // Con la hoja abierta, otra pantalla guarda.
+  estado.perfil = { ...estado.perfil, city: "Rosario, Santa Fe", latitude: -32.95, longitude: -60.64, is_available: false, bio: "Otra bio" };
+  await hoja.getByRole("button", { name: "Runner" }).click();
+  await hoja.getByLabel("Años de experiencia").fill("6");
+  await hoja.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect.poll(() => estado.puts.length).toBe(1);
+  expect(estado.puts[0]).toMatchObject({
+    skills: ["mozo", "bartender", "cajero", "runner"],
+    years_experience: 6,
+    city: "Rosario, Santa Fe",
+    latitude: -32.95,
+    longitude: -60.64,
+    is_available: false,
+    bio: "Otra bio",
+    languages: ["Español"],
+    certifications: ["Manipulación de alimentos"],
+    cv_url: null,
+    cv_filename: null,
+  });
+  // El perfil entero, con la misma forma de siempre.
+  expect(Object.keys(estado.puts[0]).sort()).toEqual([
+    "bio", "birth_date", "certifications", "city", "cv_file", "cv_filename", "cv_url",
+    "is_available", "languages", "latitude", "longitude", "photo_url", "skills", "years_experience",
+  ]);
+  await expect(renglon(page, "Oficio")).toContainText("Mozo/a · 6 años · 4 habilidades");
+});
+
+test("cerrar sin guardar conserva lo escrito, también si se sale de la pantalla y se vuelve", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const estado = await abrir(page);
+  await renglon(page, "Sobre mí").click();
+  const texto = parte(page, "Sobre mí").getByRole("textbox");
+  await texto.fill("A medio escribir");
+  await parte(page, "Sobre mí").getByRole("button", { name: "Cerrar" }).click();
+  await expect(parte(page, "Sobre mí")).toHaveCount(0);
+  await expect(renglon(page, "Sobre mí")).toContainText("Seis años en salón y barra.");
+  await expect(renglon(page, "Sobre mí")).toContainText("Tenés cambios sin guardar");
+
+  await renglon(page, "Sobre mí").click();
+  await expect(texto).toHaveValue("A medio escribir");
+  await page.keyboard.press("Escape");
+
+  await page.goto("/profile/settings");
+  await page.goto("/profile/edit");
+  await renglon(page, "Sobre mí").click();
+  await expect(texto).toHaveValue("A medio escribir");
+  expect(estado.puts).toHaveLength(0);
+});
+
+test("un error del servidor se ve en la hoja y no se pierde lo escrito", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const estado = await abrir(page);
+  estado.error = "Ese link no es válido";
+  await renglon(page, "CV").click();
+  const hoja = parte(page, "CV");
+  await hoja.getByLabel("O pegá un link").fill("no es un link");
+  await hoja.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(hoja.getByRole("alert")).toHaveText("Ese link no es válido");
+  await expect(hoja.getByLabel("O pegá un link")).toHaveValue("no es un link");
+
+  estado.error = null;
+  await hoja.getByLabel("O pegá un link").fill("linkedin.com/in/vera");
+  await expect(hoja.getByRole("alert")).toHaveCount(0);
+  await hoja.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(hoja).toHaveCount(0);
+  expect(estado.puts[0]).toMatchObject({ cv_url: "https://linkedin.com/in/vera", cv_file: null });
+  await expect(renglon(page, "CV")).toContainText("Cargado como link");
+});
+
+test("las habilidades llevan la esquina de botón y la elegida, además, el tilde", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await abrir(page);
+  await renglon(page, "Oficio").click();
+  const grupo = parte(page, "Oficio").getByRole("group", { name: "Habilidades" });
+  await expect(grupo.getByRole("button")).toHaveCount(20);
+  const elegida = grupo.getByRole("button", { name: "Mozo/a" });
+  const otra = grupo.getByRole("button", { name: "Runner" });
+  for (const boton of [elegida, otra]) {
+    await expect(boton).toHaveCSS("border-radius", "12px");
+    expect((await boton.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+  await expect(elegida.locator("svg")).toHaveCount(1);
+  await expect(otra.locator("svg")).toHaveCount(0);
+});
+
+test("«Disponible» queda a la vista y se guarda al tocarlo", async ({ page }) => {
+  const estado = await abrir(page);
+  const interruptor = page.getByRole("switch", { name: "Disponible para tomar turnos" });
+  await interruptor.click();
+  await expect.poll(() => estado.puts.length).toBe(1);
+  expect(estado.puts[0]).toMatchObject({ is_available: false, city: "Retiro, CABA", years_experience: 4 });
+  await expect(interruptor).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByRole("status").filter({ hasText: "Perfil guardado" })).toBeVisible();
+});
+
+test("a 1280 la parte se abre en un cartel centrado, Escape la cierra y el foco vuelve al renglón", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const estado = await abrir(page);
+  await renglon(page, "Idiomas y certificaciones").press("Enter");
+  const cartel = parte(page, "Idiomas y certificaciones");
+  await expect(cartel).toBeVisible();
+  await expect(cartel.locator(":focus")).toHaveCount(1);
+  // Centrado y angosto, no una hoja pegada abajo de borde a borde.
+  await expect.poll(async () => {
+    const c = (await cartel.boundingBox())!;
+    return c.width < 700 && c.y > 20 && c.y + c.height < 780 && Math.abs(c.x + c.width / 2 - 640) < 12;
+  }).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(cartel).toHaveCount(0);
+  await expect(renglon(page, "Idiomas y certificaciones")).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await cartel.getByLabel("Idiomas").fill("Español, Inglés");
+  await cartel.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(cartel).toHaveCount(0);
+  await expect(renglon(page, "Idiomas y certificaciones")).toContainText("Español, Inglés");
+  expect(estado.puts[0].languages).toEqual(["Español", "Inglés"]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});

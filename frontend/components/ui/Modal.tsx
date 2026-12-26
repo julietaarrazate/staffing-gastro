@@ -3,6 +3,7 @@
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from "motion/react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { CloseIcon } from "@/components/icons";
 import { useEscapeLayer } from "@/lib/use-escape-layer";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 
@@ -57,11 +58,18 @@ export default function Modal({
   open,
   onClose,
   title,
+  conCruz = false,
+  ancha = false,
   children,
 }: {
   open: boolean;
   onClose: () => void;
   title?: string;
+  /** Con la cruz de cerrar arriba a la derecha: para un cartel que se llena,
+   *  no para una confirmación (ésa trae su «Volver»). */
+  conCruz?: boolean;
+  /** Más ancho (512 px), para un cartel con muchas opciones. */
+  ancha?: boolean;
   children: ReactNode;
 }) {
   const reducedMotion = useReducedMotion();
@@ -102,9 +110,14 @@ export default function Modal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: reducedMotion ? 1 : 0.96 }}
             transition={reducedMotion ? { duration: 0 } : { type: "spring", stiffness: 360, damping: 28 }}
-            className="dialogo-suave relative z-10 max-h-[85vh] w-full max-w-sm overflow-y-auto overscroll-contain p-6"
+            className={`dialogo-suave relative z-10 max-h-[85vh] w-full ${ancha ? "max-w-lg" : "max-w-sm"} overflow-y-auto overscroll-contain p-6`}
           >
-            {title && <h3 className="text-xl font-extrabold leading-tight tracking-tight text-ink">{title}</h3>}
+            {conCruz && (
+              <button type="button" onClick={onClose} aria-label="Cerrar" className="cruz-suave absolute right-3 top-3.5">
+                <CloseIcon size={18} />
+              </button>
+            )}
+            {title && <h3 className={`text-xl font-extrabold leading-tight tracking-tight text-ink${conCruz ? " pr-10" : ""}`}>{title}</h3>}
             <div className={title ? "mt-2" : ""}>{children}</div>
           </motion.div>
         </ModalLayer>

@@ -61,9 +61,9 @@ describe("WorkerProfileForm: sólo manda lo que la persona tocó", () => {
     put.mockImplementation(async (_p, body) => ({ ...enServidor, ...(body as object) }));
 
     render(<WorkerProfileForm />);
-    const bio = await screen.findByLabelText("Sobre mí");
-    fireEvent.change(bio, { target: { value: "Bio nueva" } });
-    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Sobre mí/ }));
+    fireEvent.change(screen.getByRole("textbox", { name: /Sobre mí/ }), { target: { value: "Bio nueva" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
 
     await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
     const body = put.mock.calls[0][1];
@@ -75,7 +75,7 @@ describe("WorkerProfileForm: sólo manda lo que la persona tocó", () => {
     // Después de guardar, la pantalla muestra lo que quedó en el servidor.
     await screen.findByText("Perfil guardado");
     expect(screen.getByRole("switch", { name: /Disponible para tomar turnos/ })).not.toBeChecked();
-    expect(screen.getByText("Rosario, Santa Fe")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Zona/ })).toHaveTextContent("Rosario, Santa Fe");
   });
 
   it("lo que la persona sí toca se manda aunque el servidor tenga otro valor", async () => {
@@ -83,12 +83,12 @@ describe("WorkerProfileForm: sólo manda lo que la persona tocó", () => {
     put.mockImplementation(async (_p, body) => ({ ...perfil(), ...(body as object) }));
 
     render(<WorkerProfileForm />);
+    // «Disponible» no es una parte: se guarda al tocarlo.
     fireEvent.click(await screen.findByRole("switch", { name: /Disponible para tomar turnos/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
 
     await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
     // Estaba «Disponible» al abrir y la persona lo apagó; en el servidor ya
-    // estaba apagado: igual se manda lo que ella dejó en el formulario.
+    // estaba apagado: igual se manda lo que ella dejó.
     expect(put.mock.calls[0][1].is_available).toBe(false);
   });
 });

@@ -49,7 +49,7 @@ qué responde cada pantalla está en
 
 ## Sin maqueta todavía
 
-- ✅ **Editar perfil, Datos del comercio y Ajustes** (`app/profile/edit`, `app/profile/settings`) · #711 · [historial](../historial/2026-11-20-editar-perfil-y-ajustes-direccion-suave.md) · sin maqueta: con las piezas de Publicar turno y del Perfil; del formulario del comercio se migró la cáscara y los campos, no el mapa de la dirección ni las fotos
+- ✅ **Editar perfil, Datos del comercio y Ajustes** (`app/profile/edit`, `app/profile/settings`) · #711 · [historial](../historial/2026-11-20-editar-perfil-y-ajustes-direccion-suave.md) · sin maqueta: con las piezas de Publicar turno y del Perfil; del formulario del comercio se migró la cáscara y los campos, no el mapa de la dirección ni las fotos; desde el 2026-12-26 «Editar perfil» de quien trabaja es [por partes](../historial/2026-12-26-editar-perfil-por-partes.md)
 
 - ✅ **La bienvenida y el ingreso/alta** (`/login`, `/register`, `/recuperar`, `/restablecer`, `/verificar-email`, `/bienvenida`) · #721 · [historial](../historial/2026-11-21-acceso-direccion-suave.md) · sin maqueta: el cielo con el «oído» y el título, la hoja con el formulario (`components/acceso/PantallaAcceso.tsx`) · la landing queda en su renglón, aparte
 

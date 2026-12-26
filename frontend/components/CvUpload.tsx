@@ -47,6 +47,8 @@ export default function CvUpload({
   token,
   onChange,
   onOpen,
+  onSubiendo,
+  sinTitulo = false,
 }: {
   value: CvValue;
   /** Necesario para firmar la subida server-side (`POST /uploads/sign-cv`). */
@@ -54,6 +56,10 @@ export default function CvUpload({
   onChange: (next: CvValue) => void;
   /** Abre el CV guardado con un link que vence; `false` si no se pudo. */
   onOpen?: () => Promise<boolean>;
+  /** Avisa que hay un archivo subiendo: todavía no se puede guardar. */
+  onSubiendo?: (subiendo: boolean) => void;
+  /** Sin el «CV» de arriba, donde ya lo dice el título de la hoja. */
+  sinTitulo?: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -70,6 +76,7 @@ export default function CvUpload({
       return;
     }
     setUploading(true);
+    onSubiendo?.(true);
     try {
       const ref = await uploadCv(file, token);
       onChange({ file: ref, url: "", fileName: file.name });
@@ -77,6 +84,7 @@ export default function CvUpload({
       setError(getErrorMessage(err, "No se pudo subir el archivo"));
     } finally {
       setUploading(false);
+      onSubiendo?.(false);
     }
   }
 
@@ -112,7 +120,7 @@ export default function CvUpload({
       {/* No es un `<label>`: abajo hay un dropzone/archivo adjunto o un
           campo de texto alternativo, no un único control fijo asociable —
           jsx-a11y/label-has-associated-control, TECH_DEBT.md F4. */}
-      <p className="tarjeta-compu-titulo block text-sm font-medium text-ink/70">CV</p>
+      {!sinTitulo && <p className="tarjeta-compu-titulo block text-sm font-medium text-ink/70">CV</p>}
       <p className="cv-ayuda mt-0.5 text-xs text-ink-mute">
         Opcional. Un CV le da más seguridad al comercio a la hora de elegir.
       </p>

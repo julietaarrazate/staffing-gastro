@@ -64,8 +64,6 @@ import { getErrorMessage } from "@/lib/errors";
 import { destinoTrasBienvenida } from "@/lib/plan-elegido";
 import { loginHref, safeNext } from "@/lib/safe-next";
 import {
-  SKILL_LABELS,
-  WORKER_SKILLS,
   type WorkerSkill,
   type WorkerProfile,
   type CompanyProfile,
@@ -74,8 +72,9 @@ import LocationPicker, { type LocationSelection } from "@/components/LocationPic
 import type { MapAddressSelection } from "@/components/map/MapAddressPicker";
 import ImageUpload from "@/components/ImageUpload";
 import PantallaAcceso from "@/components/acceso/PantallaAcceso";
+import SelectorPuestos from "@/components/worker/SelectorPuestos";
 import { Button, TextField } from "@/components/ui";
-import { CheckIcon, MapPinIcon } from "@/components/icons";
+import { MapPinIcon } from "@/components/icons";
 import { LIMITES } from "@/lib/limites";
 import { tomarAvisoMail } from "@/lib/aviso-mail";
 import { medir } from "@/lib/analitica";
@@ -360,25 +359,7 @@ function WorkerOnboarding({ next }: { next: string | null }) {
         </section>
       ) : step === "oficio" ? (
         <section className="flex flex-1 flex-col">
-          <div className="flex flex-wrap gap-2">
-            {WORKER_SKILLS.map((skill) => {
-              const active = skills.includes(skill);
-              return (
-                <button
-                  key={skill}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => toggleSkill(skill)}
-                  // Un chip suave de 44 px; el elegido va en azul hondo (como
-                  // en «Editar perfil»): el único ámbar es «Continuar».
-                  className={`chip-suave chip-filtro${active ? " chip-elegido" : ""}`}
-                >
-                  {active && <CheckIcon size={15} />}
-                  {SKILL_LABELS[skill]}
-                </button>
-              );
-            })}
-          </div>
+          <SelectorPuestos elegidos={skills} onAlternar={toggleSkill} etiqueta="Habilidades" />
 
           <div className="mt-auto flex flex-col gap-2 pt-8">
             <Button

@@ -144,7 +144,19 @@ export const PANTALLAS: Pantalla[] = [
   { ruta: "/chats", rol: "trabajador", tomates: 0, porqueTomates: "Lista de chats: sin acción principal.", espera: "Un chat por cada turno" },
   { ruta: "/chats/s1", rol: "trabajador", tomates: 1, antes: escribir("Llego 19:45"), porqueTomates: "«Enviar» es el único tomate; la burbuja propia en oscuro es tomate (pedido de Julieta) pero no es una acción.", espera: "Sí, llego 19:45." },
   { ruta: "/profile", rol: "trabajador", espera: "Mozo/a y Bartender" },
-  { ruta: "/profile/edit", rol: "trabajador", tomates: 1, espera: "Tu zona define qué turnos ves" },
+  { ruta: "/profile/edit", rol: "trabajador", tomates: 0, porqueTomates: "El resumen por partes: cada renglón abre la suya, ninguno es la acción principal.", espera: "Cada parte se guarda sola" },
+  {
+    ruta: "/profile/edit",
+    rol: "trabajador",
+    nombre: "· una parte abierta",
+    tomates: 1,
+    espera: "Cada parte se guarda sola",
+    antes: async (page) => {
+      await page.getByRole("button", { name: /^Oficio/ }).click();
+      await expect(page.getByRole("dialog", { name: "Oficio" })).toBeVisible();
+      await quieta(page);
+    },
+  },
   { ruta: "/profile/settings", rol: "trabajador", espera: "Apariencia" },
   { ruta: "/workers/wp-1", rol: "comercio", espera: "Invitar a un turno" },
   { ruta: "/support", rol: "trabajador", tomates: 1, espera: "No puedo subir mi CV" },
