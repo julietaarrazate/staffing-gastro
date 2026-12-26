@@ -136,7 +136,8 @@ export default function AdminServiciosPage() {
     event.preventDefault();
     if (!borrador || !token || importeLeido === null) return;
     setGuardando(true);
-    // El PUT reemplaza todo: importe, moneda y repetición van siempre.
+    // Importe, moneda y repetición van siempre: lo que el PUT no recibe lo
+    // deja como estaba, y acá la persona pudo haberlos vaciado a propósito.
     const cuerpo = {
       servicio: borrador.servicio,
       concepto: borrador.concepto,
