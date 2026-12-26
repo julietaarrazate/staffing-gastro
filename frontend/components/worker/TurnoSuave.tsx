@@ -103,6 +103,8 @@ export default function TurnoSuave({
 }) {
   const pasado = PASADOS.has(shift.status);
   const apagado = APAGADOS.has(shift.status);
+  // «Hubo un problema» (ADR-0057): quien usa la tarjeta pone el botón y la pausa.
+  const conAvisoDeProblema = shift.can_report_problem === true || shift.problem_open === true;
   const pay = payView(shift);
   const durationMin = shiftDurationMinutes(shift.start_at, shift.end_at);
   // «Ya empezó · hasta las 23:00 · 4 h» mentiría: ya no son 4 h (turno reofrecido).
@@ -187,15 +189,18 @@ export default function TurnoSuave({
         </>
       )}
       {!accionesPrimero && children && <div>{children}</div>}
-      {/* U110: discreto, sin acento. */}
-      <p className="text-center">
-        <Link
-          href={reportShiftHref(shift.id)}
-          className="text-xs font-semibold text-ink-soft underline-offset-2 hover:text-ink hover:underline"
-        >
-          Reportar un problema
-        </Link>
-      </p>
+      {/* U110: discreto, sin acento. Con «Hubo un problema» a la vista
+          (ADR-0057) no va: sería la misma salida dos veces. */}
+      {!conAvisoDeProblema && (
+        <p className="text-center">
+          <Link
+            href={reportShiftHref(shift.id)}
+            className="text-xs font-semibold text-ink-soft underline-offset-2 hover:text-ink hover:underline"
+          >
+            Reportar un problema
+          </Link>
+        </p>
+      )}
     </>
   );
 
@@ -273,12 +278,14 @@ export default function TurnoSuave({
       <div className="pie-tarjeta-compu">
         {p.pieIzq}
         {/* U110: discreto, sin acento. */}
-        <Link
-          href={reportShiftHref(shift.id)}
-          className="ml-auto text-xs font-semibold text-ink-soft underline-offset-2 hover:text-ink hover:underline"
-        >
-          Reportar un problema
-        </Link>
+        {!conAvisoDeProblema && (
+          <Link
+            href={reportShiftHref(shift.id)}
+            className="ml-auto text-xs font-semibold text-ink-soft underline-offset-2 hover:text-ink hover:underline"
+          >
+            Reportar un problema
+          </Link>
+        )}
       </div>
     );
 

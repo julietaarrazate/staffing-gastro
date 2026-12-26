@@ -202,6 +202,25 @@ export default function AdminTodayPage() {
       subtitle="Lo que espera una acción tuya, y cómo viene la promesa de los 10 minutos."
     />
   );
+  // Un turno en pausa espera a la administración (ADR-0057): va arriba de
+  // todo y sólo cuando hay alguno, porque es la excepción y no un número más.
+  const enPausa = inbox.openProblems ?? 0;
+  const problemas = enPausa > 0 && (
+    <p
+      className="admin-c12 mb-3 flex items-start gap-2 rounded-2xl bg-card px-4 py-3 text-sm font-semibold text-ink ring-1 ring-line"
+      data-testid="problemas-en-turnos"
+    >
+      <AlertTriangleIcon size={16} className="mt-0.5 shrink-0" aria-hidden />
+      <span>
+        {enPausa === 1
+          ? "Hay 1 turno en pausa porque avisaron un problema."
+          : `Hay ${enPausa} turnos en pausa porque avisaron un problema.`}{" "}
+        <Link href="/admin/problemas" className="underline underline-offset-2">
+          Resolver
+        </Link>
+      </span>
+    </p>
+  );
   const avisoInbox = loaded && inboxIncompleto(inbox) && (
     <ErrorBanner message={`No pudimos cargar algunos números. ${CARGA_FALLIDA_TEXTO}`} onRetry={reload} />
   );
@@ -264,6 +283,7 @@ export default function AdminTodayPage() {
       <div className="admin-grilla">
         {encabezado}
         <AvisosApagados />
+        {problemas}
         {avisoInbox && <div className="admin-c12">{avisoInbox}</div>}
         <TarjetaAdmin titulo="Turnos de hoy" className="admin-c4 admin-hoy-ancho">
           <div className="rec-compu-grilla rec-compu-2">
@@ -377,6 +397,7 @@ export default function AdminTodayPage() {
       <div>
         {encabezado}
         <AvisosApagados />
+        {problemas}
         {avisoInbox}
         <HoyCelular pendientes={pendientes} loaded={loaded} />
         <HoyEnNumeros token={token} />
@@ -389,6 +410,7 @@ export default function AdminTodayPage() {
     <div>
       {encabezado}
       <AvisosApagados />
+      {problemas}
 
       {avisoInbox}
 

@@ -828,6 +828,7 @@ function MyShiftsPanel() {
               onYaLlego={(aHorario) => void yaLlego(shift.id, aHorario)}
               onOtraPersona={() => void tapGuard.run(() => setConfirmUnassignId(shift.id))}
               onCancel={() => void askCancel(shift.id)}
+              onChanged={() => load({ silent: true })}
             />
           )}
           cobro={(shift) =>
@@ -1084,6 +1085,7 @@ function MyShiftsPanel() {
                           onYaLlego={(aHorario) => void yaLlego(shift.id, aHorario)}
                           onOtraPersona={() => void tapGuard.run(() => setConfirmUnassignId(shift.id))}
                           onCancel={() => void askCancel(shift.id)}
+                          onChanged={() => load({ silent: true })}
                         />
                         {/* Lo que dijo del cobro, si lo canceló con la persona ya en el local. */}
                         {canceladoTrasLaLlegada(shift) && cobroParaElComercio(shift) && (

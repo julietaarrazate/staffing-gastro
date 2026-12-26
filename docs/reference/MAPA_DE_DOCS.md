@@ -60,6 +60,8 @@ Antes de tocar algo, leé lo relevante. No dupliques info: referenciá.
   para la copia de la base (ajusta el 0050 y el 0051) ·
   0056 lo acordado no cambia: lo publicado sólo mejora y un sí vale para lo que se
   vio (cambia la edición del 2026-11-26) ·
+  0057 «hubo un problema»: cualquiera de las dos partes avisa que un turno salió
+  mal, el turno queda en pausa y lo resuelve la administración (completa el 0053) ·
   0015 turno "no cubierto" (estado nuevo para un turno asignado que nadie
   confirma, o publicado que nadie toma, cuyo horario ya pasó — sin impacto
   de reputación, ventana de gracia según `urgent`) · 0016 bloqueo optimista

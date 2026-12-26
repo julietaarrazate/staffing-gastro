@@ -41,13 +41,24 @@ type CancellableShift = Pick<Shift, "status" | "worker_profile_id">;
  * marcado la salida (ADR-0053). Por eso mira el turno y la hora, no sólo el
  * estado.
  */
-export function isCancellable(shift: Pick<Shift, "status" | "end_at">, now: number = Date.now()): boolean {
+export function isCancellable(
+  shift: Pick<Shift, "status" | "end_at" | "problem_open">,
+  now: number = Date.now(),
+): boolean {
+  // En pausa por un aviso de problema lo cierra Oído (ADR-0057).
+  if (shift.problem_open === true) return false;
   return !NOT_CANCELLABLE_STATUSES.includes(shift.status) && !faltaLaSalida(shift, now);
 }
 
 /** Por qué no se cancela un turno que el panel mostraba como cancelable: se
  *  relee al abrir «¿Cancelar este turno?» y puede haber cambiado. */
-export function porQueNoSeCancela(shift: Pick<Shift, "status" | "end_at">, now: number = Date.now()): string {
+export function porQueNoSeCancela(
+  shift: Pick<Shift, "status" | "end_at" | "problem_open">,
+  now: number = Date.now(),
+): string {
+  if (shift.problem_open === true) {
+    return "Este turno tiene un aviso de problema abierto: queda en pausa hasta que Oído lo revise.";
+  }
   if (shift.status === "check_out") {
     return "La salida ya está marcada: este turno se cierra y se paga, no se cancela.";
   }

@@ -37,6 +37,11 @@ const BY_TYPE: Record<NotificationType, string> = {
   confirm_reminder: "/my-shifts",
   check_out_reminder: "/my-shifts",
   check_out_marked: "/my-shifts",
+  // ADR-0057. «Hubo un problema»: cada aviso trae su turno; éste es el respaldo.
+  problem_reported: "/my-shifts",
+  problem_resolved: "/my-shifts",
+  worker_reported_problem: "/shifts",
+  shift_problem_resolved: "/shifts",
   // Ya no es suyo: el aviso trae el turno si se puede volver a postular; el
   // respaldo es el Inicio, con otros turnos.
   assignment_ended: "/feed",

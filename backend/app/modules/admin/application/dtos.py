@@ -310,6 +310,7 @@ class TodayCounts:
 
     urgent_uncovered: int
     no_shows_today: int
+    open_problems: int = 0
 
 
 @dataclass

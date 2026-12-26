@@ -150,6 +150,7 @@ export const PANTALLAS: Pantalla[] = [
   { ruta: "/admin/support", rol: "admin", espera: "No puedo subir mi CV" },
   { ruta: "/admin/leads", rol: "admin", tomates: 1, espera: "Bar 1" },
   { ruta: "/admin/metricas", rol: "admin", espera: "Período:" },
+  { ruta: "/admin/problemas", rol: "admin", tomates: 0, porqueTomates: "Las cuatro salidas pesan lo mismo: ninguna va en tomate hasta confirmar.", espera: "Avisó quien lo trabajó" },
   { ruta: "/admin/registro", rol: "admin", espera: "Todavía no hay acciones" },
   { ruta: "/admin/servicios", rol: "admin", tomates: 1, espera: "Neon" },
   { ruta: "/admin/herramientas", rol: "admin", espera: "Mis cuentas de prueba" },
@@ -170,6 +171,7 @@ export const PANTALLAS: Pantalla[] = [
   { ruta: "/admin/verificacion", rol: "admin", vacio: true, espera: "No hay identidades por revisar" },
   { ruta: "/admin/support", rol: "admin", vacio: true, espera: "No hay consultas acá" },
   { ruta: "/admin/leads", rol: "admin", vacio: true, espera: "Todavía no cargaste comercios" },
+  { ruta: "/admin/problemas", rol: "admin", vacio: true, tomates: 0, espera: "No hay turnos en pausa" },
 ];
 
 const VIEWPORTS = [

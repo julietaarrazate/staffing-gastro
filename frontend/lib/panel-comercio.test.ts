@@ -360,6 +360,28 @@ describe("enMarchaAhora, postulantesEsperando y pendientesDelComercio", () => {
     ]);
   });
 
+  it("para atender: un turno en pausa por un aviso de problema no pide «cerrar» (ADR-0057)", () => {
+    const salida = { start_at: HOY, check_out_at: HOY };
+    expect(
+      pendientesDelComercio(
+        [
+          turno("comun", "check_out", salida),
+          // Avisó el comercio: no espera nada de él.
+          turno("avisoYo", "check_out", { ...salida, problem_open: true, problem_reported_by: "comercio" }),
+          // Avisó la persona: le queda contar su versión.
+          turno("avisoElla", "check_out", { ...salida, problem_open: true, problem_reported_by: "persona" }),
+          // Resuelto: ya no es una pausa.
+          turno("resuelto", "finalizado", { ...salida, problem_open: false, problem_resolution: "trabajado" }),
+        ],
+        AHORA
+      ).map((p) => [p.shift.id, p.que])
+    ).toEqual([
+      ["comun", "cerrar"],
+      ["avisoElla", "problema"],
+      ["resuelto", "pagar"],
+    ]);
+  });
+
   it("para atender: terminó el horario y nadie marcó la salida (ADR-0053)", () => {
     const horario = { start_at: "2026-11-20T06:00:00-03:00", end_at: "2026-11-20T11:00:00-03:00" };
     expect(

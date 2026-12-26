@@ -38,6 +38,10 @@ Las notificaciones son el efecto visible de los hitos del dominio. Tipos
 | `applications_withdrawn` | el trabajador confirma un turno y la app retira sus postulaciones pendientes a turnos del mismo horario (U123). Un solo aviso por confirmación; abre `/my-shifts`. Push con la política por defecto | el trabajador que confirmó |
 | `shift_finished` | el comercio finaliza el turno (U018), o la admin lo cierra en nombre de un comercio suspendido (decisión 21): «Cerró tu turno» / «Calificá a <comercio> por el turno "<título>".»; abre `/my-shifts?turno=<id>` (salta a «Asignados» y resalta el turno). Push con la política por defecto (24 h) | trabajador asignado (con la cuenta suspendida queda guardado y no sale push) |
 | `shift_auto_finished` | Oído cerró solo el turno a las 72 h de la salida porque el comercio no lo cerró (ADR-0008, act. 2026-11-18): «Oído cerró un turno» / «Cerramos automáticamente "<título>": pasaron 72 horas desde que la persona marcó la salida. Te queda marcarlo como pagado: como pasaron más de 48 horas desde el fin del turno, cuenta como pago tardío.»; abre `/shifts`. Push con la política por defecto (24 h); con la cuenta suspendida no se manda | comercio |
+| `problem_reported` | el comercio avisa que hubo un problema en el turno ([ADR-0057](../adr/ADR-0057-hubo-un-problema.md)): «El comercio avisó un problema». Dice que el turno queda en pausa y hasta cuándo puede contar su versión por Soporte; **no lleva el motivo ni lo que el comercio escribió**. Abre `/my-shifts?turno=<id>` | trabajador asignado |
+| `worker_reported_problem` | la persona avisa que hubo un problema en el turno (ADR-0057): «<Nombre> avisó un problema», con lo mismo y sin el motivo ni lo que escribió. Abre `/shifts?turno=<id>`. Con la cuenta suspendida no se manda | comercio |
+| `problem_resolved` | la administración resuelve el aviso, o se cierra solo a los 7 días (ADR-0057): «Se resolvió el aviso de tu turno», con cómo quedó y qué cambia para ella (un turno completado, una ausencia o nada) y, si trabajó una parte, que se paga igual. Abre `/my-shifts?turno=<id>` | trabajador asignado |
+| `shift_problem_resolved` | lo mismo, para el comercio: «Se resolvió el aviso de un turno», con cómo quedó, si le cuenta una cancelación tardía y hasta cuándo el pago cuenta como a tiempo (48 h desde la resolución). Abre `/shifts?turno=<id>` | comercio |
 | `chat_message` | llega un mensaje nuevo en el chat del turno | destinatario del mensaje |
 | `review_received` | recibió una reseña | calificado |
 | `new_positions` | una novedad de la app para todo un rol, con el deploy que la trae (`backend/scripts/novedades.py`, que corre en `scripts/startup_seed.py`). Una sola vez por persona: no se repite a quien ya tiene un aviso con el mismo `link`, y pasada su fecha tope deja de salir. La primera (2026-12-11, hasta el 15/1/2027): «Sumamos puestos nuevos» → `/profile/edit` a quien trabaja, «Ya podés pedir más puestos» → `/shifts/new` al comercio. Push con la política por defecto; a las cuentas suspendidas no les llega | cuentas activas del rol |
@@ -161,7 +165,8 @@ Las notificaciones son el efecto visible de los hitos del dominio. Tipos
 - **Avisos a la administración (`admin_alert`, 2026-12-24, ADR-0054):** en el
   momento, a cada cuenta de administración activa, en la app y en el teléfono;
   y por mail a `ADMIN_EMAILS` con freno (por motivo, uno por hora y hasta 8 por
-  día; 3 para «nadie cerca»). Motivos: alguien avisó que no cobró, una consulta
+  día; 3 para «nadie cerca»). Motivos: alguien avisó que no cobró, un turno en
+  pausa por «hubo un problema» (ADR-0057; abre `/admin/problemas`), una consulta
   de soporte (una por consulta y por hora, y de nuevo si responde después de que
   contestó la administración), una identidad sin revisar de alguien que ya se
   postuló (una por envío) y una tanda que no encontró a quién avisarle, al publicar,

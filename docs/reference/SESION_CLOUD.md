@@ -145,6 +145,17 @@ sólo los archivos del área, y la completa una vez antes del push. No uses
   `main` quedó en rojo: un test de una marcaba la salida antes del inicio, que
   la otra pasó a rechazar (#555). Tras cada merge, a la rama que sigue se le
   trae `main` y se espera su CI, aunque el merge sea limpio.
+- **`beforeEach(() => mock.mockReset())` hace fallar una prueba que pasó**
+  (2026-12-26). La flecha sin llaves devuelve el mock, y Vitest toma lo que
+  devuelve `beforeEach` como la limpieza de la prueba: lo llama al terminar. Si
+  ese mock rechaza (`mockRejectedValue`), la prueba aparece fallada con el error
+  fingido aunque todas sus comprobaciones hayan pasado. Va con llaves:
+  `beforeEach(() => { mock.mockReset(); })`.
+- **Una captura de página entera cierra lo que esté abierto en la compu**
+  (2026-12-26). Con `page.screenshot({ fullPage: true })` a 1280 px se cerraban
+  el menú «Más» y el diálogo abiertos, y el paso siguiente no encontraba el
+  botón (visto en `e2e/hubo-un-problema.spec.ts`; sin la captura, pasa). Con
+  algo abierto, la captura va sin `fullPage`.
 - **Los mocks de los e2e se arman con respuestas reales del backend**
   (`frontend/e2e/contrato.ts`, `deContrato` / `fulfillContrato`), no con
   objetos escritos a mano: `frontend/e2e/contrato/respuestas.json` lo escribe

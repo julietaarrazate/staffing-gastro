@@ -43,6 +43,8 @@ const FEED = () => [
 // persona ya en el local): van en las mismas pantallas, así el guardián también los mide.
 const porConfirmar = () => ({ status: "asignado", worker_profile_id: "wp-1", start_at: isoEnDias(1, "20:00"), end_at: isoEnDias(2, "01:00"), confirm_by: haceMin(-45) });
 const yaTermino = () => ({ worker_profile_id: "wp-1", start_at: haceMin(480), end_at: haceMin(180), check_in_at: haceMin(482) });
+// «Hubo un problema» (ADR-0057): el turno en pausa mientras Oído lo revisa, visto por cada parte.
+const enPausa = (avisa: "persona" | "comercio") => ({ status: "check_out", ...yaTermino(), check_out_at: haceMin(175), problem_open: true, problem_reported_by: avisa, problem_reported_at: haceMin(60), can_report_problem: false });
 
 const MIS_TURNOS_TRABAJADOR = () => [
   turno({ id: "hoy", position: "bartender", status: "confirmado", start_at: isoEnDias(0, "21:00"), end_at: isoEnDias(1, "02:00"), worker_profile_id: "wp-1" }),
@@ -50,6 +52,7 @@ const MIS_TURNOS_TRABAJADOR = () => [
   turno({ id: "s2", position: "mozo", status: "pagado", start_at: isoEnDias(-3, "21:00"), end_at: isoEnDias(-2, "02:00"), worker_profile_id: "wp-1" }),
   turno({ id: "s3", position: "mozo", ...porConfirmar() }),
   turno({ id: "s4", position: "mozo", status: "cancelado", ...yaTermino(), unpaid_report_opens_at: haceMin(180) }),
+  turno({ id: "s5", position: "mozo", company_name: "Bodegón Don Pepe", ...enPausa("comercio") }),
 ];
 
 const PANEL_COMERCIO = () => [
@@ -59,6 +62,7 @@ const PANEL_COMERCIO = () => [
   turno({ id: ID_POR_CONFIRMAR, worker_name: "Sofía Ramírez", ...porConfirmar() }),
   turno({ id: "c5", status: "check_in", worker_name: "Lucas Medina", ...yaTermino() }),
   turno({ id: "c6", status: "cancelado", worker_name: "Lucas Medina", ...yaTermino(), worker_reported_unpaid_at: haceMin(60) }),
+  turno({ id: "c7", worker_name: "Ana Gómez", ...enPausa("persona") }),
 ];
 
 const FOTO = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -178,6 +182,33 @@ const ME: Record<Exclude<Rol, "publico">, () => unknown> = {
  * `PANTALLAS`): así el guardián mide también los estados vacíos (una sola acción en
  * tomate, contraste, y que digan qué hacer). Lo demás (la sesión, el perfil) sigue igual.
  */
+/** Un aviso de problema sin resolver, como lo lista `GET /admin/shift-problems`. */
+const PROBLEMAS = () => [
+  {
+    shift_id: "c7",
+    title: null,
+    position: "mozo",
+    status: "check_out",
+    start_at: haceMin(480),
+    end_at: haceMin(180),
+    pay_amount: "48000.00",
+    company_name: "Bar Lavalle",
+    company_user_id: "u1",
+    worker_name: "Ana Gómez",
+    worker_user_id: "u0",
+    check_in_at: haceMin(482),
+    check_out_at: haceMin(175),
+    check_out_by: "comercio",
+    reported_at: haceMin(60),
+    reported_by: "persona",
+    reason: "me_mandaron_antes",
+    reason_label: "Me mandaron a casa antes de terminar",
+    ticket_id: "t1",
+    respond_by: haceMin(-47 * 60),
+    closes_alone_at: haceMin(-(7 * 24 - 1) * 60),
+  },
+];
+
 const VACIABLES: RegExp[] = [
   /^\/shifts\/(feed|mine|me)$/,
   /^\/applications\/mine$/,
@@ -186,7 +217,7 @@ const VACIABLES: RegExp[] = [
   /^\/favorites$/,
   /^\/chats$/,
   /^\/support\/tickets(\/mine)?$/,
-  /^\/admin\/(leads|users)$/,
+  /^\/admin\/(leads|users|shift-problems)$/,
   /^\/identity\/claims\/pending$/,
 ];
 
@@ -252,7 +283,8 @@ function contestar(rol: Rol, route: Route, vacio = false) {
   if (ruta === "/admin/funnel") return ok(EMBUDO);
   if (ruta === "/admin/servicios") return ok(SERVICIOS);
   if (ruta === "/identity/claims/pending/summary") return ok({ total: 2, oldest_submitted_at: "2026-10-20T12:00:00Z", waiting_application: 1 });
-  if (ruta === "/admin/today") return ok({ urgent_uncovered: 2, no_shows_today: 1 });
+  if (ruta === "/admin/today") return ok({ urgent_uncovered: 2, no_shows_today: 1, open_problems: 1 });
+  if (ruta === "/admin/shift-problems") return ok(PROBLEMAS());
   if (ruta === "/admin/users") return ok(USERS);
   if (/^\/admin\/users\/[^/]+$/.test(ruta)) return ok(DETALLE_USUARIO);
   if (/^\/admin\/users\/[^/]+\/reviews$/.test(ruta)) return ok(RESENAS_DE_PERSONA);

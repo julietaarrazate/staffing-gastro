@@ -7,10 +7,12 @@ import SemanaTira from "@/components/SemanaTira";
 import HistorialEnCamino, { type Historial } from "@/components/employer/HistorialEnCamino";
 import MasAdelante, { type FilaFutura } from "@/components/MasAdelante";
 import { pistaDelTurno, CON_RELOJ } from "@/components/ShiftActions";
+import { reportShiftHref } from "@/lib/support-reference";
 import { ARO_DEL_AVISO, AvisoPagoBajo, ViajeDelTurno } from "@/components/employer/TurnoPanel";
 import { TONO_ESTADO } from "@/components/worker/TurnoSuave";
 import { DibujoAlmanaque, ErrorBanner, SinFoto, Skeleton } from "@/components/ui";
 import {
+  AlertTriangleIcon,
   CalendarIcon,
   CalendarPlusIcon,
   CheckIcon,
@@ -375,6 +377,8 @@ const QUE: Record<Pendiente, { titulo: (s: Shift) => string; Icon: typeof CheckI
   salida: { titulo: (s) => `Marcá si ya se fue ${firstNameOf(s.worker_name) ?? "la persona"}`, Icon: ClockIcon },
   pagar: { titulo: (s) => `Marcá el pago a ${firstNameOf(s.worker_name) ?? "quien trabajó"}`, Icon: WalletIcon },
   publicar: { titulo: (s) => `Publicá el borrador de ${SKILL_LABELS[s.position]}`, Icon: PencilIcon },
+  // ADR-0057: el turno está en pausa; al comercio le queda contar su versión.
+  problema: { titulo: (s) => `${firstNameOf(s.worker_name) ?? "La persona"} avisó un problema: contá tu versión`, Icon: AlertTriangleIcon },
 };
 
 function ParaAtender({
@@ -419,8 +423,11 @@ function ParaAtender({
           );
           return (
             <li key={`${s.id}:${que}`}>
-              {que === "elegir" ? (
-                <Link href={`/shifts/${s.id}/candidates`} className="fila-atender-compu">
+              {que === "elegir" || que === "problema" ? (
+                <Link
+                  href={que === "elegir" ? `/shifts/${s.id}/candidates` : reportShiftHref(s.id)}
+                  className="fila-atender-compu"
+                >
                   {contenido}
                 </Link>
               ) : (

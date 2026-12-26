@@ -22,6 +22,8 @@ export interface AdminInbox {
   urgentUncovered: number | null;
   /** Ausencias (no-show) marcadas hoy, día argentino. */
   noShowsToday: number | null;
+  /** Turnos en pausa por un aviso de problema, de cualquier día (ADR-0057). */
+  openProblems: number | null;
 }
 
 const EMPTY: AdminInbox = {
@@ -30,6 +32,7 @@ const EMPTY: AdminInbox = {
   newLeads: null,
   urgentUncovered: null,
   noShowsToday: null,
+  openProblems: null,
 };
 
 const AdminInboxContext = createContext<{
@@ -91,6 +94,8 @@ export function AdminInboxProvider({
       newLeads,
       urgentUncovered: today?.urgent_uncovered ?? null,
       noShowsToday: today?.no_shows_today ?? null,
+      // Viene en el mismo pedido. Un servidor anterior no lo manda: cero.
+      openProblems: today ? (today.open_problems ?? 0) : null,
     });
     setLoaded(true);
   }, [token]);

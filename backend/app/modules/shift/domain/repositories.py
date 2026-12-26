@@ -140,6 +140,9 @@ class ShiftTodayCounts:
 
     urgent_uncovered: int
     no_shows_today: int
+    # Turnos en pausa por un aviso de problema sin resolver (ADR-0057). No es
+    # «de hoy»: cuenta todos los abiertos, porque esperan a la administración.
+    open_problems: int = 0
 
 
 class ShiftRepository(ABC):

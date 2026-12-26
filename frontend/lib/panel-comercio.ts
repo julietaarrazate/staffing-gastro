@@ -320,7 +320,7 @@ export function protagonista(shifts: Shift[], ahora: Date = new Date()): { shift
 }
 
 /** Lo que el comercio tiene que hacer con un turno, para «Para atender». */
-export type Pendiente = "elegir" | "asistencia" | "salida" | "cerrar" | "pagar" | "publicar";
+export type Pendiente = "elegir" | "asistencia" | "salida" | "cerrar" | "pagar" | "publicar" | "problema";
 
 /**
  * «Para atender» en la compu: los turnos con postulantes por elegir (los de
@@ -330,6 +330,10 @@ export type Pendiente = "elegir" | "asistencia" | "salida" | "cerrar" | "pagar" 
  * salida), cerrar el turno, marcar el pago (también el de lo trabajado en uno
  * que canceló con la persona ya en el local) y publicar un borrador que
  * todavía no empezó.
+ *
+ * Un turno en pausa por un aviso de problema (ADR-0057) no se cierra a mano:
+ * no pide «cerrar». Si avisó la persona, lo que queda por hacer es contar su
+ * versión («problema»); si avisó el comercio, no espera nada de él.
  */
 export function pendientesDelComercio(shifts: Shift[], ahora: Date = new Date()): { shift: Shift; que: Pendiente }[] {
   const t = ahora.getTime();
@@ -338,7 +342,9 @@ export function pendientesDelComercio(shifts: Shift[], ahora: Date = new Date())
     if ((s.status === "confirmado" || s.status === "en_camino") && new Date(s.end_at).getTime() < t) {
       otros.push({ shift: s, que: "asistencia" });
     } else if (faltaLaSalida(s, t)) otros.push({ shift: s, que: "salida" });
-    else if (s.status === "check_out") otros.push({ shift: s, que: "cerrar" });
+    else if (s.problem_open === true) {
+      if (s.problem_reported_by === "persona") otros.push({ shift: s, que: "problema" });
+    } else if (s.status === "check_out") otros.push({ shift: s, que: "cerrar" });
     else if (s.status === "finalizado" || faltaPagarLoTrabajado(s, t)) otros.push({ shift: s, que: "pagar" });
     else if (s.status === "borrador" && new Date(s.start_at).getTime() > t) otros.push({ shift: s, que: "publicar" });
   }

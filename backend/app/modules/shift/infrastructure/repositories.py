@@ -1252,9 +1252,20 @@ class SqlAlchemyShiftRepository(ShiftRepository):
         )
         stmt = stmt.where(_not_from_companies_of())
         row = (await self._session.execute(stmt)).one()
+        # Aparte: no es del día ni deja afuera a nadie. Son los mismos que
+        # lista `list_with_open_problem`, para que el número coincida.
+        abiertos = await self._session.scalar(
+            select(func.count())
+            .select_from(ShiftModel)
+            .where(
+                ShiftModel.problem_reported_at.is_not(None),
+                ShiftModel.problem_resolved_at.is_(None),
+            )
+        )
         return ShiftTodayCounts(
             urgent_uncovered=row.urgent_uncovered or 0,
             no_shows_today=row.no_shows_today or 0,
+            open_problems=abiertos or 0,
         )
 
     async def count_day_activity(

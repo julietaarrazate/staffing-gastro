@@ -786,12 +786,14 @@ class AdminService:
 
     async def get_today_counts(self, *, now: datetime | None = None) -> TodayCounts:
         """Urgentes sin cubrir y ausencias del día argentino de hoy, para
-        la portada "Hoy"."""
+        la portada "Hoy". Y los turnos en pausa por un aviso de problema
+        (ADR-0057), de cualquier día: esperan a la administración."""
         day_start, day_end = day_bounds(now or now_art())
         counts = await self._shifts.count_today(day_start=day_start, day_end=day_end)
         return TodayCounts(
             urgent_uncovered=counts.urgent_uncovered,
             no_shows_today=counts.no_shows_today,
+            open_problems=counts.open_problems,
         )
 
     async def get_today_numbers(self, *, now: datetime | None = None) -> TodayNumbers:

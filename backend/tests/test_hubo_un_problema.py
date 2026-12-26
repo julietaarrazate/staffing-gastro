@@ -379,6 +379,10 @@ async def test_la_persona_avisa_y_el_turno_queda_en_pausa(client, session_factor
     assert "queda en pausa hasta que lo resuelvas" in alerta["message"]
     assert alerta["link"] == "/admin/problemas"
 
+    # En la portada «Hoy»: un turno en pausa.
+    hoy = (await client.get(f"{API}/admin/today", headers=admin)).json()
+    assert hoy["open_problems"] == 1
+
     # Y lo ve en su lista, con las dos partes y los plazos.
     [abierto] = (await client.get(f"{API}/admin/shift-problems", headers=admin)).json()
     assert abierto["shift_id"] == shift_id
@@ -591,6 +595,7 @@ async def test_resolver_como_trabajado_lo_cierra_con_todos_sus_efectos(client, s
     assert visto["problem_open"] is False
     assert visto["problem_resolution"] == "trabajado"
     assert (await client.get(f"{API}/admin/shift-problems", headers=admin)).json() == []
+    assert (await client.get(f"{API}/admin/today", headers=admin)).json()["open_problems"] == 0
 
     # Queda en el registro de acciones de la administración, con el resultado.
     acciones = (await client.get(f"{API}/admin/actions", headers=admin)).json()
