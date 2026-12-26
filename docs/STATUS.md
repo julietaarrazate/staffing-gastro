@@ -28,7 +28,7 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- Nadie por ahora.
+- Julieta · auditoría antes de la beta: «Publicar turno» no cambia un turno ya publicado (asistente de publicar, Panel y «Editar turno») · PR en borrador, rama `claude/publicar-turno-borrador-publicado`.
 
 ---
 
@@ -49,6 +49,7 @@ todas (2026-12-24); **cada paso a producción lleva su «sí»**. Cuando no qued
 | 5 | Lo acordado no cambia: el pago de un turno publicado sólo sube, y «Voy», «Confirmar» y «Puedo ir ya» valen para lo que la persona vio ([historial](./historial/2026-12-24-lo-acordado-no-cambia.md), [ADR-0056](./adr/ADR-0056-lo-acordado-no-cambia.md)) | ✅ En producción (#960) |
 | 6 | Un chat abierto no ocupa la base, cada imagen es de la cuenta que la subió, y el título «Así lo van a ver» se lee en claro ([historial](./historial/2026-12-24-chats-imagenes-y-un-titulo.md)) | ✅ En producción (#963) |
 | 7 | «Hubo un problema»: cualquiera de las dos partes avisa que un turno salió mal antes de que se cierre solo; el turno queda en pausa y lo resuelve la administración ([historial](./historial/2026-12-26-hubo-un-problema.md), [ADR-0057](./adr/ADR-0057-hubo-un-problema.md)) | ✅ En producción (#964) |
+| 8 | «Publicar turno» no cambia un turno que ya está publicado: antes de tocar un turno que ya existía mira que siga siendo un borrador, y el Panel suelta el borrador de la pestaña ([historial](./historial/2026-12-26-publicar-turno-no-pisa-el-publicado.md)) | 🟡 PR en borrador, espera el «sí» de Julieta |
 
 El 2026-12-24 se repasó lo que ya estaba en producción (nada para volver atrás) y se evaluaron
 los 39 puntos más chicos que quedaban: por qué cada cosa está así, quién lo decidió y si el

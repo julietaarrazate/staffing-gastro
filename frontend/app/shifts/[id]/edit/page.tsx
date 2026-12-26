@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
-import { borrarBorradorTurno, guardarBorradorTurno } from "@/lib/borrador-turno";
+import { borrarBorradorTurno, guardarBorradorTurno, soltarBorradorTurnoDe } from "@/lib/borrador-turno";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import { getErrorMessage } from "@/lib/errors";
 import { argentinaISOToLocalInput, localInputToArgentinaISO } from "@/lib/datetime";
@@ -149,6 +149,10 @@ export default function EditarTurnoPage() {
         },
         token,
       );
+      // El borrador que «Publicar turno» dejó en esta pestaña para este turno
+      // tiene los datos de antes: publicarlo desde ahí mostraría una cosa y
+      // publicaría otra.
+      soltarBorradorTurnoDe(shift.id);
       toast("Turno actualizado", "success");
       router.push("/shifts");
     } catch (err) {
