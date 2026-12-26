@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { blockExternalHosts, enDias, injectSession, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
+import { alUltimoPaso, hastaCuando, seguir, sumarPuesto } from "./evento-pasos";
 
 /**
  * «Publicar turno» y «Publicar evento» con la dirección suave (ADR-0028,
@@ -149,9 +150,13 @@ for (const theme of ["light", "dark"] as const) {
     await page.goto("/shifts/new-event");
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     await expect(page.locator(".estilo-suave")).toHaveCount(1);
-    const titulo = page.getByRole("heading", { level: 1, name: "Publicar para un evento" });
+    const titulo = page.getByRole("heading", { level: 1, name: "¿Qué necesitás?" });
     await expect(titulo).toHaveClass(/titulo-pantalla/);
+    await sinScrollHorizontal(page);
+    await hastaCuando(page);
     await expect(page.getByText("Honduras 5200").first()).toBeVisible();
+    await sinScrollHorizontal(page);
+    await seguir(page);
     const propinas = page.getByRole("switch", { name: /Acepta propinas/ });
     await expect(propinas.locator(".casilla")).toBeVisible();
     await sinScrollHorizontal(page);
@@ -199,13 +204,12 @@ test("en la compu, publicar evento suma un resumen al costado y el formulario qu
   await page.goto("/shifts/new-event");
   const resumen = page.getByRole("complementary", { name: "Resumen del evento" });
   await expect(resumen).toBeVisible();
-  await page.getByLabel("Nombre del evento").fill("Boda Martínez");
-  await page.getByPlaceholder("15.000").fill("30000");
+  await hastaCuando(page);
+  await alUltimoPaso(page);
   await expect(resumen.getByText("Boda Martínez")).toBeVisible();
   await expect(resumen.getByText("1 × Mozo/a")).toBeVisible();
   // ADR-0033 (2026-12-01): el total va en un renglón («Total en pagos» / «$30.000»).
-  await expect(resumen.getByText("Total en pagos")).toBeVisible();
-  await expect(resumen.getByText("$30.000", { exact: true })).toBeVisible();
+  await expect(resumen.getByTestId("comanda-total")).toHaveText("Total en pagos: $30.000");
   // ADR-0033: sin cielo de franja ni hoja (el cielo es el encabezado, a x=48), el
   // formulario en tarjetas de 8 columnas y el resumen en las 4 de la derecha,
   // pegado arriba al bajar. (Antes, ADR-0032: cielo de borde a borde, hoja de la
@@ -231,7 +235,7 @@ test("en el celular, publicar evento no muestra el resumen del costado", async (
   await page.setViewportSize({ width: 390, height: 844 });
   await preparar(page);
   await page.goto("/shifts/new-event");
-  await expect(page.getByRole("heading", { name: "Publicar para un evento" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "¿Qué necesitás?" })).toBeVisible();
   await expect(page.getByRole("complementary", { name: "Resumen del evento" })).toBeHidden();
 });
 
@@ -286,7 +290,8 @@ test("a 1440×700 el Resumen de Publicar evento sigue a la vista con muchos role
   await page.setViewportSize({ width: 1440, height: 700 });
   await preparar(page);
   await page.goto("/shifts/new-event");
-  for (let i = 0; i < 6; i++) await page.getByRole("button", { name: /Agregar otro rol/ }).click();
+  await sumarPuesto(page, /^Mozo/);
+  for (let i = 0; i < 6; i++) await page.getByRole("button", { name: "Otro grupo de Mozo/a" }).first().click();
   await pegado(page, page.getByTestId("publicar-costado"));
 });
 
@@ -295,6 +300,8 @@ for (const ancho of [768, 900]) {
     await page.setViewportSize({ width: ancho, height: 900 });
     await preparar(page);
     await page.goto("/shifts/new-event");
+    await hastaCuando(page);
+    await alUltimoPaso(page);
     const campo = (await page.getByLabel("Nombre del evento").boundingBox())!;
     // Medio píxel de margen: la caja sale en subpíxeles (640,0000076 en CI).
     expect(campo.width).toBeLessThanOrEqual(640.5);

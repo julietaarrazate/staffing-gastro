@@ -49,7 +49,7 @@ import {
   MicOff,
   Pencil,
   Settings,
-  Plus,
+  Minus, Plus,
   Printer,
   Route,
   Scale,
@@ -110,6 +110,7 @@ export const CheckIcon = make(Check);
 export const CheckCheckIcon = make(CheckCheck);
 export const CheckCircleIcon = make(CheckCircle2);
 export const PlusIcon = make(Plus);
+export const MinusIcon = make(Minus);
 export const TrashIcon = make(Trash2);
 export const ClockIcon = make(Clock);
 export const CalendarIcon = make(Calendar);

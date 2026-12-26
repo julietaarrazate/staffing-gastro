@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash } from "./mocks";
+import { seguir, sumarPuesto } from "./evento-pasos";
 
 /**
  * Paso "¿Cuándo?" de publicar un turno (2026-09-16).
@@ -154,6 +155,8 @@ test("evento: la fecha también se lee en oscuro y confirma el día", async ({ p
   await page.goto("/shifts/new-event");
   await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
 
+  await sumarPuesto(page, /^Mozo/, "30000");
+  await seguir(page);
   const campos = page.locator('input[type="datetime-local"]');
   await campos.nth(0).fill("2026-09-19T21:00");
   await campos.nth(1).fill("2026-09-20T04:00");

@@ -21,7 +21,7 @@ qué responde cada pantalla está en
 
 ## Con maqueta en el lienzo
 
-- ✅ **Publicar turno y Publicar evento** · #682 · [historial](../historial/2026-11-19-publicar-direccion-suave.md)
+- ✅ **Publicar turno y Publicar evento** · #682 · [historial](../historial/2026-11-19-publicar-direccion-suave.md) · «Publicar evento» en tres pasos desde el 2026-12-26 ([historial](../historial/2026-12-26-evento-en-pasos.md))
 
 - ✅ **Inicio de quien trabaja** (`T-Inicio-libre`, `T-Inicio-en-marcha`) · #696 y #697 · [historial](../historial/2026-11-19-inicio-trabajador-direccion-suave.md)
 

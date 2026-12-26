@@ -203,7 +203,7 @@ test("crear_evento: llega al wizard de evento con los roles ya precargados", asy
   // Cae en el chequeo previo (2026-12-19); «Editar» abre el formulario con los roles.
   await expect(page.getByTestId("pre-chequeo")).toContainText("2 × Mozo/a");
   await page.getByRole("button", { name: "Editar puesto" }).first().click();
-  await expect(page.getByRole("button", { name: "Sacar este rol" })).toHaveCount(3);
+  await expect(page.getByTestId("renglon-puesto")).toHaveCount(3);
 });
 
 test("consultar_turnos: muestra el resumen adentro del asistente y lleva al panel filtrado", async ({

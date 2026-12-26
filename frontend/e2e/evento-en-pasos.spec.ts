@@ -1,0 +1,227 @@
+import { test, expect, type Page } from "@playwright/test";
+import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash, enDias } from "./mocks";
+import { hastaElUltimoPaso, horarioDel, ponerHorario, seguir, sumarPuesto, tituloDePaso } from "./evento-pasos";
+
+/**
+ * «Publicar para un evento» en tres pasos (2026-12-26): qué necesitás, cuándo y
+ * dónde, y publicar. Antes, una sola planilla.
+ */
+const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
+const EMPLOYER = { id: "user-1", email: "c@oido.test", full_name: "Bar La Esquina", role: "employer", status: "activo", is_active: true, is_verified: true };
+const PERFIL = { id: "c1", user_id: "user-1", name: "Bar La Esquina", address: "Honduras 5200, Palermo", city: "Palermo", latitude: -34.5875, longitude: -58.43 };
+
+type Cuerpo = Record<string, unknown>;
+
+async function abrir(page: Page, respuesta: () => ReturnType<typeof json> = () => json({ event_id: "ev-1", requested: 3, shifts: [{ id: "s" }] }, 201)) {
+  const pedidos: Cuerpo[] = [];
+  await injectSession(page);
+  await skipSplash(page);
+  await blockExternalHosts(page);
+  await page.route("**/api/v1/**", (r) => r.fulfill(json(r.request().method() === "GET" ? [] : {})));
+  await mockEmptyNotifications(page);
+  await page.route("**/api/v1/auth/me", (r) => r.fulfill(json(EMPLOYER)));
+  await page.route("**/api/v1/companies/me/profile", (r) => r.fulfill(json(PERFIL)));
+  await page.route("**/api/v1/shifts/events", (r) => {
+    pedidos.push(r.request().postDataJSON());
+    return r.fulfill(respuesta());
+  });
+  await page.goto("/shifts/new-event");
+  return pedidos;
+}
+
+const publicar = (page: Page) => page.getByRole("button", { name: "Publicar evento" });
+const renglones = (page: Page) => page.getByTestId("renglon-puesto");
+
+/** Cuánto hay que desplazar para ver el final, contra el alto a la vista. */
+async function seVeEnDosPantallas(page: Page) {
+  // La barra de abajo tapa unos 100 px de la pantalla.
+  const { total, alto } = await page.evaluate(() => ({ total: document.documentElement.scrollHeight, alto: innerHeight }));
+  expect(total - alto).toBeLessThanOrEqual(alto - 100);
+}
+
+test("aceptación: un evento de tres puestos a 390 × 844, sin desplazar ningún paso más de una vez", async ({ page }) => {
+  const pedidos = await abrir(page);
+  await expect(tituloDePaso(page)).toHaveText("¿Qué necesitás?");
+  await sumarPuesto(page, /^Mozo/, "15000");
+  for (let i = 0; i < 4; i++) await page.getByRole("button", { name: "Sumar un mozo" }).click();
+  await sumarPuesto(page, /^Bartender/, "18000");
+  await sumarPuesto(page, /^Bartender/); // otro toque: una persona más
+  await sumarPuesto(page, /^Bachero/, "14000");
+  await expect(renglones(page)).toHaveCount(3);
+  await expect(page.getByTestId("total-evento")).toContainText("8 personas");
+  await expect(page.getByTestId("total-evento")).toContainText("$125.000");
+  await expect(page.locator("main select")).toHaveCount(0);
+  await seVeEnDosPantallas(page);
+  await seguir(page);
+
+  await expect(tituloDePaso(page)).toHaveText("¿Cuándo y dónde?");
+  await expect(tituloDePaso(page)).toBeFocused();
+  await ponerHorario(page);
+  await expect(page.getByText("Honduras 5200, Palermo").first()).toBeVisible();
+  await seVeEnDosPantallas(page);
+  await seguir(page);
+
+  await expect(tituloDePaso(page)).toHaveText("¿Publicamos?");
+  await expect(tituloDePaso(page)).toBeFocused();
+  await expect(page.getByTestId("motivo-publicar")).toHaveText("Escribí el nombre del evento para publicar.");
+  await page.getByLabel("Nombre del evento").fill("Boda Martínez");
+  const comanda = page.getByRole("region", { name: "Lo que vas a publicar" });
+  for (const linea of ["5 × Mozo/a", "$75.000", "2 × Bartender", "$36.000", "1 × Bachero/a", "8 personas", "$125.000"]) {
+    await expect(comanda).toContainText(linea);
+  }
+  await seVeEnDosPantallas(page);
+  await publicar(page).click();
+  await expect(page.getByRole("heading", { name: /Evento publicado/ })).toBeVisible();
+  expect(pedidos).toHaveLength(1);
+});
+
+test("el pedido al servidor tiene la misma forma que antes, con todo cargado", async ({ page }) => {
+  const pedidos = await abrir(page);
+  await sumarPuesto(page, /^Mozo/, "30000");
+  await sumarPuesto(page, /^Sushiman/, "50000");
+  // Dos grupos del mismo puesto con distinto pago y horario.
+  await page.getByRole("button", { name: "Otro grupo de Mozo/a" }).click();
+  await page.getByLabel("Pago por persona, Mozo/a, grupo 2").fill("32000");
+  await renglones(page).nth(2).getByRole("button", { name: "Otro horario para este puesto" }).click();
+  await page.getByLabel("Inicio de este puesto").fill(enDias(30, "18:00"));
+  await page.getByLabel("Fin de este puesto").fill(enDias(31, "02:00"));
+  await seguir(page);
+  await ponerHorario(page);
+  await page.getByRole("button", { name: "Cambiar" }).click();
+  await page.getByLabel("Barrio").selectOption("Almagro");
+  await seguir(page);
+  await page.getByLabel("Nombre del evento").fill("Boda Martínez");
+  await page.getByLabel("Vestimenta (opcional)").fill("Camisa negra");
+  for (const nombre of [/propinas/, /comida/, /Urgente/]) await page.getByRole("switch", { name: nombre }).click();
+  await publicar(page).click();
+  await expect(page.getByRole("heading", { name: /Evento publicado/ })).toBeVisible();
+
+  const iso = (local: string) => new Date(`${local}:00-03:00`).getTime();
+  const cuerpo = pedidos[0];
+  expect(Object.keys(cuerpo)).toEqual(["name", "start_at", "end_at", "city", "latitude", "longitude", "dress_code", "urgent", "tips", "meal", "roles"]);
+  expect(cuerpo).toMatchObject({ name: "Boda Martínez", city: "Almagro, CABA", latitude: -34.6106, longitude: -58.4214, dress_code: "Camisa negra", urgent: true, tips: true, meal: true });
+  expect(Date.parse(cuerpo.start_at as string)).toBe(iso(enDias(30, "21:00")));
+  expect(Date.parse(cuerpo.end_at as string)).toBe(iso(enDias(31, "04:00")));
+  const roles = cuerpo.roles as Cuerpo[];
+  expect(roles.slice(0, 2)).toEqual([
+    { position: "mozo", count: 1, pay_amount: "30000" },
+    { position: "sushiman", count: 1, pay_amount: "50000" },
+  ]);
+  expect(roles[2]).toMatchObject({ position: "mozo", count: 1, pay_amount: "32000" });
+  expect(Date.parse(roles[2].start_at as string)).toBe(iso(enDias(30, "18:00")));
+  expect(Date.parse(roles[2].end_at as string)).toBe(iso(enDias(31, "02:00")));
+});
+
+test("al llegar a 25 personas el + se apaga y lo dice", async ({ page }) => {
+  await abrir(page);
+  await sumarPuesto(page, /^Mozo/, "15000");
+  const mas = page.getByRole("button", { name: "Sumar un mozo" });
+  for (let i = 0; i < 23; i++) await mas.click();
+  await expect(mas).toBeEnabled();
+  await mas.click();
+  await expect(renglones(page).getByTestId("cantidad")).toHaveText("25");
+  await expect(mas).toBeDisabled();
+  await expect(page.getByTestId("tope-evento")).toContainText("Llegaste a 25, el máximo por evento.");
+  // Ni tocando otro puesto se pasa.
+  await page.getByRole("button", { name: /^Runner/ }).click({ force: true });
+  await expect(renglones(page)).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Otro grupo de Mozo/a" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Sacar un mozo" }).click();
+  await expect(mas).toBeEnabled();
+});
+
+test("«−» con una sola persona saca el renglón y el foco vuelve a su puesto; todo con teclado", async ({ page }) => {
+  await abrir(page);
+  await page.getByRole("button", { name: /^Mozo/ }).focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Sumar un mozo" }).focus();
+  await page.keyboard.press("Space");
+  await expect(renglones(page).getByTestId("cantidad")).toHaveText("2");
+  await page.getByRole("button", { name: "Sacar un mozo" }).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(renglones(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Mozo/ })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Seguir" })).toBeDisabled();
+  await expect(page.getByTestId("motivo-continuar")).toHaveText("Tocá un puesto para seguir.");
+});
+
+test("recargar en el paso 2 conserva todo, y salir y volver también; al publicar se borra", async ({ page }) => {
+  await abrir(page);
+  await sumarPuesto(page, /^Mozo/, "15000");
+  await page.getByRole("button", { name: "Sumar un mozo" }).click();
+  await sumarPuesto(page, /^Bachero/, "14000");
+  await seguir(page);
+  await ponerHorario(page);
+  await page.getByRole("button", { name: "Cambiar" }).click();
+  await page.getByLabel("Barrio").selectOption("Almagro");
+
+  await page.reload();
+  await expect(tituloDePaso(page)).toHaveText("¿Cuándo y dónde?");
+  await expect(horarioDel(page).nth(0)).toHaveValue(enDias(30, "21:00"));
+  await expect(horarioDel(page).nth(1)).toHaveValue(enDias(31, "04:00"));
+  await expect(page.getByLabel("Barrio")).toHaveValue("Almagro");
+  await seguir(page);
+  await page.getByLabel("Nombre del evento").fill("Boda Martínez");
+  await page.getByLabel("Vestimenta (opcional)").fill("Camisa negra");
+  await page.getByRole("switch", { name: /propinas/ }).click();
+
+  // Salir y volver a entrar: arranca en el paso 1 con lo cargado.
+  await page.goto("/shifts");
+  await page.goto("/shifts/new-event");
+  await expect(renglones(page)).toHaveCount(2);
+  await expect(renglones(page).getByTestId("cantidad").first()).toHaveText("2");
+  await expect(page.getByPlaceholder("15.000").nth(1)).toHaveValue("14.000");
+  await seguir(page);
+  await seguir(page);
+  await expect(page.getByLabel("Nombre del evento")).toHaveValue("Boda Martínez");
+  await expect(page.getByLabel("Vestimenta (opcional)")).toHaveValue("Camisa negra");
+  await expect(page.getByRole("switch", { name: /propinas/ })).toHaveAttribute("aria-checked", "true");
+
+  await publicar(page).click();
+  await expect(page.getByRole("heading", { name: /Evento publicado/ })).toBeVisible();
+  await page.goto("/shifts/new-event");
+  await expect(tituloDePaso(page)).toHaveText("¿Qué necesitás?");
+  await expect(renglones(page)).toHaveCount(0);
+});
+
+test("«Atrás», el de la pantalla y el del navegador, no pierden datos", async ({ page }) => {
+  await abrir(page);
+  await hastaElUltimoPaso(page);
+  await page.getByRole("button", { name: "Atrás" }).click();
+  await expect(tituloDePaso(page)).toHaveText("¿Cuándo y dónde?");
+  await expect(horarioDel(page).nth(0)).toHaveValue(enDias(30, "21:00"));
+  await expect(page).toHaveURL(/paso=1$/);
+  await page.goBack();
+  await expect(tituloDePaso(page)).toHaveText("¿Publicamos?");
+  await expect(page.getByLabel("Nombre del evento")).toHaveValue("Boda Martínez");
+  await page.getByRole("button", { name: "Atrás" }).click();
+  await page.getByRole("button", { name: "Atrás" }).click();
+  await expect(tituloDePaso(page)).toHaveText("¿Qué necesitás?");
+  await expect(page.getByPlaceholder("15.000")).toHaveValue("30.000");
+});
+
+const RECHAZOS = [
+  {
+    caso: "el tope",
+    respuesta: () => json({ detail: [{ type: "evento_demasiado_grande", loc: ["body"], msg: "Un evento puede tener hasta 25 puestos en total. Si necesitás más, publicalo en dos eventos." }] }, 422),
+    paso: "¿Qué necesitás?",
+    mensaje: "Un evento puede tener hasta 25 puestos en total.",
+  },
+  {
+    caso: "el horario",
+    respuesta: () => json({ detail: "El turno no puede empezar en el pasado. Elegí un inicio desde ahora en adelante." }, 400),
+    paso: "¿Cuándo y dónde?",
+    mensaje: "El turno no puede empezar en el pasado.",
+  },
+];
+
+for (const r of RECHAZOS) {
+  test(`si el servidor rechaza por ${r.caso}, el mensaje se ve en el paso donde se arregla`, async ({ page }) => {
+    await abrir(page, r.respuesta);
+    await hastaElUltimoPaso(page);
+    await publicar(page).click();
+    await expect(tituloDePaso(page)).toHaveText(r.paso);
+    await expect(page.getByTestId("error-servidor")).toContainText(r.mensaje);
+  });
+}

@@ -1,0 +1,45 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { borrarBorradores, guardarSesion } from "@/lib/almacen-sesion";
+import { CLAVE_BORRADOR_EVENTO, borrarBorradorEvento, guardarBorradorEvento, leerBorradorEvento, type BorradorEvento } from "@/lib/borrador-evento";
+import { rolNuevo } from "@/lib/evento";
+
+const borrador = (): BorradorEvento => ({
+  owner: "u1",
+  name: "Boda",
+  startAt: "2027-03-05T21:00",
+  endAt: "2027-03-06T02:00",
+  roles: [rolNuevo("mozo", { count: 3, payAmount: "30000" })],
+  dressCode: "Camisa",
+  urgent: true,
+  tips: true,
+  meal: false,
+  pickedPlace: { city: "Almagro, CABA", latitude: -34.61, longitude: -58.42 },
+  changingPlace: true,
+  asistente: null,
+});
+
+beforeEach(() => {
+  window.sessionStorage.clear();
+});
+
+describe("borrador del evento", () => {
+  it("vuelve tal como se guardó, sólo para su cuenta, y se borra", () => {
+    const b = borrador();
+    guardarBorradorEvento(b);
+    expect(leerBorradorEvento("u1")).toEqual(b);
+    expect(leerBorradorEvento("otra")).toBeNull();
+    borrarBorradorEvento();
+    expect(leerBorradorEvento("u1")).toBeNull();
+  });
+
+  it("cerrar sesión lo borra", () => {
+    guardarBorradorEvento(borrador());
+    borrarBorradores();
+    expect(leerBorradorEvento("u1")).toBeNull();
+  });
+
+  it("lo corrupto no rompe", () => {
+    guardarSesion(CLAVE_BORRADOR_EVENTO, { owner: "u1", roles: [null, { position: "nada" }], name: 3 });
+    expect(leerBorradorEvento("u1")).toMatchObject({ name: "", roles: [] });
+  });
+});

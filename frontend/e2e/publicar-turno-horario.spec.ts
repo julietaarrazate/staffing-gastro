@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { blockExternalHosts, enDias, injectSession, isoEnDias, mockEmptyNotifications, skipSplash } from "./mocks";
+import { hastaCuando, seguir } from "./evento-pasos";
 
 /**
  * G14 (U055, U056, U060): el horario de un turno nuevo.
@@ -156,6 +157,11 @@ test("duplicar abre en «Cuándo», con la fecha corrida a una semana que no pas
 test("evento: «Publicar evento» gris dice qué falta", async ({ page }) => {
   await prepararSesion(page);
   await page.goto("/shifts/new-event");
+  await expect(page.getByRole("button", { name: "Seguir" })).toBeDisabled();
+  await expect(page.getByTestId("motivo-continuar")).toHaveText("Tocá un puesto para seguir.");
+  await hastaCuando(page);
+  await page.getByLabel("Barrio").selectOption("Palermo");
+  await seguir(page);
   await expect(page.getByRole("button", { name: "Publicar evento" })).toBeDisabled();
   await expect(page.getByTestId("motivo-publicar")).toHaveText("Escribí el nombre del evento para publicar.");
 });
