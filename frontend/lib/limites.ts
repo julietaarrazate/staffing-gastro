@@ -18,9 +18,11 @@ export const LIMITES = {
   codigoVestimenta: 255,
   /** shift: `EventInput.name`. */
   nombreEvento: 200,
-  /** shift: `EventRoleInput.count` (entre 1 y 50 personas por rol). */
+  /** shift: `EventRoleInput.count` (entre 1 y 25 personas por rol: el tope del evento). */
   cantidadRolMin: 1,
-  cantidadRolMax: 50,
+  cantidadRolMax: 25,
+  /** Puestos de un evento entero, sumando todos los roles (`MAX_PUESTOS_POR_EVENTO`). */
+  puestosPorEventoMax: 25,
   /** worker: `WorkerProfileInput.bio`. */
   bio: 1000,
   /** worker: `WorkerProfileInput.years_experience` (entre 0 y 80). */
@@ -31,7 +33,7 @@ export const LIMITES = {
 } as const;
 
 /** Rango de los campos numéricos por nombre en la API: lo que `parseErrorDetail`
- * usa para decir «Entre 1 y 50» (el 422 sólo trae la cota que se pasó). */
+ * usa para decir «Entre 1 y 25» (el 422 sólo trae la cota que se pasó). */
 export const RANGOS_NUMERICOS: Record<string, { min?: number; max?: number }> = {
   count: { min: LIMITES.cantidadRolMin, max: LIMITES.cantidadRolMax },
   years_experience: { min: LIMITES.aniosExperienciaMin, max: LIMITES.aniosExperienciaMax },

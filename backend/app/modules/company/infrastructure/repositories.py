@@ -145,11 +145,11 @@ class SqlAlchemyCompanyProfileRepository(CompanyProfileRepository):
         model.late_cancellations += 1
         await self._session.commit()
 
-    async def record_published_shift(self, profile_id: UUID) -> None:
+    async def record_published_shift(self, profile_id: UUID, count: int = 1) -> None:
         model = await self._session.get(CompanyProfileModel, profile_id)
         if model is None:
             return
-        model.events_published += 1
+        model.events_published += count
         await self._session.commit()
 
     async def record_payment(self, profile_id: UUID, *, on_time: bool) -> None:

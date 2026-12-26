@@ -6,6 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
+from app.core.paginacion import OffsetDep
 from app.modules.identity.api.dependencies import require_roles
 from app.modules.identity.domain.entities import User
 from app.modules.identity.domain.value_objects import UserRole
@@ -32,7 +33,6 @@ router = APIRouter(prefix="/admin/leads", tags=["admin"])
 ServiceDep = Annotated[LeadService, Depends(get_lead_service)]
 AdminDep = Annotated[User, Depends(require_roles(UserRole.ADMIN))]
 LimitDep = Annotated[int, Query(ge=1, le=1000)]
-OffsetDep = Annotated[int, Query(ge=0)]
 
 
 def _to_response(lead: Lead) -> LeadResponse:

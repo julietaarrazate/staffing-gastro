@@ -28,7 +28,7 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- Nadie por ahora.
+- **Julieta (sesión de Claude)** · auditoría antes de la beta, fase 2 (servidor y datos): invitaciones, recuperar contraseña, eventos, asistente y topes del servidor · PR en borrador, rama `claude/fase2-servidor-y-datos`.
 
 ---
 
@@ -60,6 +60,8 @@ página privada; cada tanda espera el ok de Julieta antes de programarse.
 1. **Fase 1, no perder lo que uno escribe:** editar un turno, los chats, el motivo cuando falla
    una postulación y el aviso del teléfono.
 2. **Fase 2, servidor y datos.** Suma tres hallazgos del 2026-12-26 (sección 11 de las notas).
+   La primera parte está en un PR en borrador ([historial](./historial/2026-12-26-fase-2-servidor-y-datos.md),
+   que dice qué quedó para otra tanda).
 3. **Fase 3, publicar más rápido**, y el ensayo general (`tools/e2e-local/`) al día. Suma dos
    hallazgos del 2026-12-26 que llevan decisión de Julieta (misma sección).
 4. **Fase 4, textos legales:** en una sola versión nueva, al final

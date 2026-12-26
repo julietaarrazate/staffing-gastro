@@ -27,6 +27,7 @@ import json
 import logging
 import re
 from collections.abc import Callable
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
@@ -468,7 +469,43 @@ class _ModelSkipped(Exception):
     otro en la cadena para probar."""
 
 
+# Pedidos a la IA en curso a la vez, en todo el servidor. Cada uno puede
+# tardar un minuto con los reintentos; sin tope, una ráfaga de una sola cuenta
+# (15 pedidos cada 10 minutos) los apila todos contra Google. El que no
+# consigue lugar espera un rato corto y, si sigue sin haber, recibe el mismo
+# «probá de nuevo en un rato» que cuando Google no responde.
+_MAX_CONCURRENT_CALLS = 6
+_WAIT_FOR_TURN_SECONDS = 5.0
+_WAIT_STEP_SECONDS = 0.25
+_calls_in_flight = 0
+
+
+@asynccontextmanager
+async def _turno_de_ia():
+    global _calls_in_flight
+    waited = 0.0
+    while _calls_in_flight >= _MAX_CONCURRENT_CALLS:
+        if waited >= _WAIT_FOR_TURN_SECONDS:
+            logger.warning("IA: %s pedidos a la vez, se rechaza uno", _calls_in_flight)
+            raise GeminiUnavailableError("demasiados pedidos a la IA a la vez")
+        await asyncio.sleep(_WAIT_STEP_SECONDS)
+        waited += _WAIT_STEP_SECONDS
+    _calls_in_flight += 1
+    try:
+        yield
+    finally:
+        _calls_in_flight -= 1
+
+
 async def _call_gemini(payload: dict, *, budget: str) -> dict:
+    """Una llamada a la IA, con su turno (`_turno_de_ia`). El turno se pide
+    antes de descontar del presupuesto del día: un pedido que no consigue
+    lugar no lo gasta."""
+    async with _turno_de_ia():
+        return await _call_provider(payload, budget=budget)
+
+
+async def _call_provider(payload: dict, *, budget: str) -> dict:
     """POST común a `generateContent`, compartido por las llamadas de este
     archivo. Reintenta 5xx/429/timeouts/errores de red (`GeminiUnavailableError`
     si se agotan); los 4xx (clave, modelo dado de baja, permisos) son de

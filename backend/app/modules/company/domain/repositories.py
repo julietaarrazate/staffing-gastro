@@ -74,9 +74,10 @@ class CompanyProfileRepository(ABC):
         `ShiftService.cancel_shift`."""
 
     @abstractmethod
-    async def record_published_shift(self, profile_id: UUID) -> None:
-        """Incrementa `events_published` en 1. Disparado por
-        `ShiftService.publish_shift` en cada transición BORRADOR→PUBLICADO."""
+    async def record_published_shift(self, profile_id: UUID, count: int = 1) -> None:
+        """Incrementa `events_published` en `count` (1 por turno publicado).
+        Disparado por `ShiftService.publish_shift` en cada transición
+        BORRADOR→PUBLICADO, y por `create_event` con todos sus puestos."""
 
     @abstractmethod
     async def record_payment(self, profile_id: UUID, *, on_time: bool) -> None:

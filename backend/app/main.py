@@ -18,6 +18,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from starlette.middleware.gzip import GZipMiddleware
 
+from app.core.body_limit import BodySizeLimitMiddleware
 from app.core.config import settings
 from app.core import database
 from app.core.database import start_idle_connection_closer
@@ -150,6 +151,10 @@ app = FastAPI(
     openapi_url="/openapi.json" if not settings.is_production else None,
 )
 
+# Tope de tamaño de un pedido. Va antes que CORS a propósito: el primero que
+# se agrega queda más adentro, y así su 413 sale con los encabezados de CORS.
+app.add_middleware(BodySizeLimitMiddleware)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins_list,
@@ -270,7 +275,7 @@ async def handle_idempotency_replay(_: Request, exc: IdempotencyReplay) -> JSONR
 
 # Del contexto de un error de validación sólo salen las cotas numéricas del
 # esquema (las pone el código, no la persona): con ellas la app dice «Máximo
-# 2000 caracteres» o «Entre 1 y 50» (G8). Nunca el valor enviado, ni el texto
+# 2000 caracteres» o «Entre 1 y 25» (G8). Nunca el valor enviado, ni el texto
 # de un validador (puede repetir lo que se mandó), ni nada que no sea número.
 _CTX_PERMITIDO = frozenset(
     {"min_length", "max_length", "ge", "le", "gt", "lt", "max_digits", "decimal_places"}

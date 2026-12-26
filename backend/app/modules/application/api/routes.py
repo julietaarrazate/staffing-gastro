@@ -5,6 +5,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
+from app.core.paginacion import OffsetDep
 from app.core.config import settings
 from app.core.idempotency import IdempotencyRecorder, idempotent
 from app.core.rate_limit import RateLimiter
@@ -54,7 +55,6 @@ VerificationDep = Annotated[VerificationService, Depends(get_verification_servic
 MatchingDep = Annotated[MatchingService, Depends(get_matching_service)]
 CompaniesDep = Annotated[CompanyProfileRepository, Depends(get_company_repository)]
 LimitDep = Annotated[int, Query(ge=1, le=100)]
-OffsetDep = Annotated[int, Query(ge=0)]
 # Idempotencia (product/IDEMPOTENCIA_SPEC.md): último parámetro de
 # dependencia, después de `worker_profile_id`/`company_id`.
 RecorderDep = Annotated[IdempotencyRecorder, Depends(idempotent)]
