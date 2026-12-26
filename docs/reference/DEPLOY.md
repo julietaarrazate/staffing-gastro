@@ -190,7 +190,7 @@ Etapas y resultados en
 ### Etapa 4: publicación de prueba en workers.dev (2026-10-19)
 
 - **Dirección:** `https://oido-frontend.julietaarrazate.workers.dev`
-  (cuenta de Cloudflare `julietaarrazate@gmail.com`).
+  (la cuenta de Cloudflare de Julieta).
 - **Cómo se publica:** Workers Builds conectado a GitHub, rama `main`,
   directorio `frontend`, build `npm run cf:build`, deploy `npx wrangler
   deploy`. Cada merge a `main` la vuelve a publicar sola. Las direcciones

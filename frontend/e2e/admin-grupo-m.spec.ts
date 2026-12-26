@@ -18,7 +18,7 @@ const WORKER_ID = crypto.randomUUID();
 
 const ADMIN = {
   id: ADMIN_ID,
-  email: "julietaarrazate@gmail.com",
+  email: "admin@oido.test",
   full_name: "Julieta Arrazate",
   role: "admin",
   status: "active",
