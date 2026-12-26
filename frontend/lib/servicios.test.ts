@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   anchoDeBarra,
   cadaCuanto,
+  clavesDeServicios,
   cuandoVence,
   diaLargo,
   enCentavos,
@@ -282,5 +283,30 @@ describe("el almanaque de vencimientos", () => {
     ]);
     expect(grupos[1].mes).toBe("2026-12");
     expect(proximosPorMes([], HOY)).toEqual([]);
+  });
+});
+
+describe("clavesDeServicios", () => {
+  const catalogo = [
+    { clave: "render", nombre: "Render" },
+    { clave: "neon", nombre: "Neon" },
+    { clave: "github", nombre: "GitHub" },
+  ];
+
+  it("reconoce el servicio aunque esté escrito distinto", () => {
+    const claves = clavesDeServicios(catalogo, ["render", "  Neon ", "GitHub", "github actions", "Render (backend)", "Néon"]);
+    expect(claves).toMatchObject({
+      render: "render",
+      "  Neon ": "neon",
+      GitHub: "github",
+      "github actions": "github",
+      "Render (backend)": "render",
+      Néon: "neon",
+    });
+  });
+
+  it("lo que no es de ningún servicio queda sin entrada", () => {
+    const claves = clavesDeServicios(catalogo, ["Renderizado", "NIC Argentina"]);
+    expect(claves).toEqual({ Render: "render", Neon: "neon", GitHub: "github" });
   });
 });

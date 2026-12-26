@@ -254,6 +254,16 @@ test("tocar un día lista cada servicio con su importe; se cierra con Escape y t
   await expect(pasado.getByRole("button")).toContainText("USD 7,20");
 });
 
+// El servicio se escribe a mano: en producción hay uno guardado como «render» (Julieta, 2026-12-26).
+test("un servicio escrito en minúscula lleva igual su ícono", async ({ page }) => {
+  await panel(page, [mensual("v-render", "render", "Servidor", 28, "7.00", 2)]);
+  const vencimientos = await abrir(page);
+  const dia = vencimientos.getByRole("button", { name: /^Lunes 28 de diciembre/ });
+  // La ficha es el primer `span` de la pila: el dibujo de la marca, no la inicial.
+  await expect(dia.locator("span[aria-hidden] svg")).toHaveCount(1);
+  await expect(dia).not.toContainText(/R/);
+});
+
 test("pesos y dólares se muestran por separado, nunca sumados", async ({ page }) => {
   await panel(page, VENCIMIENTOS);
   const vencimientos = await abrir(page);
