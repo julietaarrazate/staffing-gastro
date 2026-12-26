@@ -11,8 +11,9 @@ si fuese una lista, un formulario normal».
 - La moneda y «Se repite» son opciones que se tocan. La nota se abre con «Agregar una nota».
 - «Guardar» queda siempre a la vista, también con el teclado abierto.
 - Cada error aparece al lado de su campo y el cursor va al primero.
-- Si la hoja de uno nuevo se cierra sin guardar, lo escrito sigue ahí mientras no se salga de la
-  pantalla; se limpia al guardar o con «Descartar». Editar arranca siempre de lo guardado.
+- Si la hoja se cierra sin guardar, lo escrito sigue ahí mientras no se salga de la pantalla, al
+  cargar uno nuevo y al editar (cada edición guarda lo suyo). Una edición retomada avisa «Tenés
+  cambios sin guardar» y ofrece «Descartar cambios». Se limpia al guardar, borrar o descartar.
 
 De 768 px para arriba sigue el diálogo de siempre.
 
@@ -26,3 +27,18 @@ De 768 px para arriba sigue el diálogo de siempre.
 
 **Queda abierto:** probar en un teléfono de verdad el teclado y el selector de fecha, y la hoja con
 un lector de pantalla.
+
+**Ajustes de la revisión:**
+
+- Editar un vencimiento de Google, Linear o Claude marca su ícono y ya no «Otro» (el diálogo de la
+  compu, cuya lista no los ofrece, sigue igual).
+- Un guardado o un borrado lento ya no cierra ni marca la hoja que se haya abierto después: cada
+  envío sabe a qué apertura pertenece. Si falla y esa hoja ya no está, el error sale en la
+  pantalla, con el nombre del vencimiento. Lo que se está mandando no se puede mandar dos veces.
+- Girar el teléfono no parte el borrador en dos: lo que viene de la hoja se conserva al cerrar y
+  se descarta con «Cancelar» o «Descartar», en los dos anchos. En la compu, sin nada de la hoja,
+  cerrar el diálogo descarta como antes.
+- Se eligió conservar los cambios de una edición en vez de preguntar al cerrar: la hoja se cierra
+  con un gesto, preguntar ahí pedía frenar el gesto o abrir otra capa, y así uno nuevo y una
+  edición se comportan igual. Reemplaza a «editar arranca siempre de lo guardado».
+- La hoja se desplaza sola sólo cuando cambia de tamaño lo visible y el campo quedó tapado.

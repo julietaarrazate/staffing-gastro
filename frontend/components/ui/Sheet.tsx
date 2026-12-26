@@ -81,10 +81,14 @@ export default function Sheet({
 
   // El teclado del teléfono achica sólo lo que se ve (`visualViewport`), no la
   // página: sin esto tapa el pie de la hoja y el campo que se está escribiendo.
+  // Se mira sólo cuando cambia de tamaño (no en cada `scroll`, que en iOS se
+  // pelea con el desplazamiento de la persona), a lo sumo una vez por cuadro.
   useEffect(() => {
     const vista = window.visualViewport;
     if (!open || !sigueAlTeclado || !vista) return;
+    let cuadro = 0;
     function acomodar() {
+      cuadro = 0;
       const panel = dialogRef.current;
       const capa = panel?.parentElement;
       // Agrandada con dos dedos, lo que se ve es menos a propósito: no se toca.
@@ -93,13 +97,20 @@ export default function Sheet({
       capa.style.bottom = tapado ? `${tapado}px` : "";
       panel.style.maxHeight = tapado ? `${Math.round(vista.height * 0.94)}px` : "";
       const activo = document.activeElement;
-      if (tapado && activo instanceof HTMLElement && panel.contains(activo)) activo.scrollIntoView({ block: "center" });
+      if (!tapado || !(activo instanceof HTMLElement) || !panel.contains(activo)) return;
+      // Sólo si quedó fuera de la vista o algo lo tapa (el pie fijo, el borde).
+      const caja = activo.getBoundingClientRect();
+      const enElCentro = document.elementFromPoint(caja.x + caja.width / 2, caja.y + caja.height / 2);
+      const seVe = caja.top >= 0 && caja.bottom <= window.innerHeight - tapado && (enElCentro === activo || activo.contains(enElCentro));
+      if (!seVe) activo.scrollIntoView({ block: "center" });
     }
-    vista.addEventListener("resize", acomodar);
-    vista.addEventListener("scroll", acomodar);
+    function alCambiar() {
+      cuadro ||= requestAnimationFrame(acomodar);
+    }
+    vista.addEventListener("resize", alCambiar);
     return () => {
-      vista.removeEventListener("resize", acomodar);
-      vista.removeEventListener("scroll", acomodar);
+      vista.removeEventListener("resize", alCambiar);
+      cancelAnimationFrame(cuadro);
     };
   }, [open, sigueAlTeclado]);
 

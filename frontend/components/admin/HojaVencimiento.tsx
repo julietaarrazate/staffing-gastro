@@ -124,6 +124,8 @@ type Props = {
   guardando: boolean;
   porBorrar: boolean;
   errorDelServidor: string | null;
+  /** Es una edición que se había cerrado con cambios sin guardar. */
+  retomado: boolean;
   alDescartar: () => void;
   alGuardar: (event: FormEvent) => void;
   alBorrar: () => void;
@@ -147,7 +149,8 @@ export default function HojaVencimiento({ borrador, alCerrar, ...props }: Omit<P
   );
 }
 
-function Formulario({ borrador, cambiar, otro, elegirOtro, catalogo, guardando, porBorrar, errorDelServidor, alDescartar, alGuardar, alBorrar }: Props) {
+function Formulario({ borrador, cambiar, otro, elegirOtro, catalogo, guardando, porBorrar, errorDelServidor, retomado, alDescartar, alGuardar, alBorrar }: Props) {
+  const sinGuardar = retomado && Boolean(borrador.id);
   const formRef = useRef<HTMLFormElement>(null);
   const id = useId();
   const [intentado, setIntentado] = useState(false);
@@ -177,6 +180,14 @@ function Formulario({ borrador, cambiar, otro, elegirOtro, catalogo, guardando, 
 
   return (
     <form ref={formRef} onSubmit={enviar} noValidate className="flex flex-col gap-4 pt-1">
+      {sinGuardar && (
+        <div className="flex flex-wrap items-center justify-between gap-x-3 rounded-[var(--radius-relieve)] bg-surface px-3 ring-1 ring-line">
+          <p role="status" className="text-sm font-semibold text-ink">Tenés cambios sin guardar.</p>
+          <Button variant="ghost" disabled={guardando} onClick={alDescartar} className="!px-0">
+            Descartar cambios
+          </Button>
+        </div>
+      )}
       <div>
         <p id={`${id}-servicio`} className={ROTULO}>Servicio</p>
         <div
@@ -277,9 +288,11 @@ function Formulario({ borrador, cambiar, otro, elegirOtro, catalogo, guardando, 
             {porBorrar ? "Sí, borrar" : "Borrar"}
           </Button>
         )}
-        <Button variant="ghost" disabled={guardando} onClick={alDescartar}>
-          Descartar
-        </Button>
+        {!sinGuardar && (
+          <Button variant="ghost" disabled={guardando} onClick={alDescartar}>
+            Descartar
+          </Button>
+        )}
       </div>
     </form>
   );

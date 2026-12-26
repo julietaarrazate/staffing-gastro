@@ -32,3 +32,5 @@ De 768 px para arriba sigue la lista de siempre.
   límite» o «Sin lectura», y la leyenda del pie habla de lo mismo en vez de nombrar colores.
 - Si algo no se pudo leer, la frase no dice «Todo en orden»: dice «Lo que se pudo leer está en
   orden» y, si no se leyó ninguno, «No se pudo leer ninguno. Miralos en su panel.».
+- La hoja de cada servicio usa las mismas palabras que su ficha («Sin lectura», «Cerca del tope»,
+  «Al límite»). La lista de la compu no cambió.

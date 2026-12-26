@@ -25,9 +25,12 @@ const GRILLA = "grid grid-cols-[repeat(auto-fill,minmax(min(100%,max(8.5rem,calc
 const BARRA: Partial<Record<Semaforo, string>> = { verde: "bg-success", amarillo: "bg-warning", rojo: "bg-danger" };
 const NUMERO: Partial<Record<Semaforo, string>> = { verde: "text-success-text", amarillo: "text-warning-text", rojo: "text-danger-text" };
 
+/** Las mismas palabras en la ficha y en su hoja. */
+const palabra = (semaforo: Semaforo) => (semaforo === "sin_dato" ? "Sin lectura" : textoDeUso(semaforo));
+
 /** Lo que se muestra en la ficha y lo que se lee en voz alta. */
 function resumen(servicio: Servicio): { nombre: string; cuerpo: ReactNode } {
-  const estado = textoDeUso(servicio.semaforo).toLowerCase();
+  const estado = palabra(servicio.semaforo).toLowerCase();
   if (!servicio.medido) {
     const que = servicio.que_mirar_corto || servicio.que_mirar;
     return {
@@ -45,7 +48,7 @@ function resumen(servicio: Servicio): { nombre: string; cuerpo: ReactNode } {
       <span data-medidor className="block">
         {/* El estado, con palabras: no va sólo en el color. */}
         <span className="block text-caption font-bold leading-snug text-ink">
-          {medicion ? textoDeUso(medicion.semaforo) : "Sin lectura"}
+          {palabra(medicion?.semaforo ?? "sin_dato")}
         </span>
         {medicion ? (
           <span className="line-clamp-2 text-caption leading-snug text-ink-soft">
@@ -117,7 +120,7 @@ function Detalle({ servicio, datos }: { servicio: Servicio; datos: Servicios }) 
         </div>
       </div>
       <div className="mt-3">
-        <PastillaSemaforo semaforo={servicio.semaforo}>{textoDeUso(servicio.semaforo)}</PastillaSemaforo>
+        <PastillaSemaforo semaforo={servicio.semaforo}>{palabra(servicio.semaforo)}</PastillaSemaforo>
       </div>
       {servicio.mediciones.length > 0 && (
         <div className="mt-4 flex flex-col gap-4">
@@ -132,7 +135,7 @@ function Detalle({ servicio, datos }: { servicio: Servicio; datos: Servicios }) 
       {!servicio.medido && <p className="mt-3 text-sm text-ink">{servicio.que_mirar}</p>}
       <p className="mt-3 text-xs text-ink-soft">
         {servicio.medido
-          ? `Amarillo desde el ${datos.aviso_porcentaje} % del cupo y rojo desde el ${datos.critico_porcentaje} %: en esos dos momentos también llega un mail.`
+          ? `Cerca del tope desde el ${datos.aviso_porcentaje} % del cupo y al límite desde el ${datos.critico_porcentaje} %: en esos dos momentos también llega un mail.`
           : "Estos no informan su uso al panel: el aviso de cada uno se configura en su propia página."}
       </p>
       <a

@@ -189,7 +189,7 @@ for (const [nombre, ancho, alto] of [["390", 390, 844], ["1280", 1280, 800]] as 
         await cerrarHoja(page);
         // Se mide, pero ahora no hay lectura: no se pinta de verde.
         const sinLectura = (await abrirFicha(page, "cloudinary")).hoja;
-        await expect(sinLectura).toContainText("Sin dato");
+        await expect(sinLectura).toContainText("Sin lectura");
         await expect(sinLectura).toContainText("Ahora no se pudo leer el uso");
         await cerrarHoja(page);
         // Cloudflare es pago y se mira en su panel.
@@ -323,6 +323,7 @@ test("a 390 px, la fecha de cada renglón y su pastilla entran en un renglón, c
   await page.evaluate(() => document.fonts.ready);
   const renglones = page.getByTestId("servicios-vencimientos").locator("li > button");
   await expect(renglones.first()).toContainText("Miércoles 30 de septiembre");
+  await expect(renglones.first().getByText("mié 30 sep", { exact: true })).toBeVisible();
   await expect(renglones.first()).toContainText("USD 1.250,50");
   const medidas = await renglones.evaluateAll((botones) =>
     botones.map((boton) => {
@@ -984,7 +985,7 @@ test("en el celular, la hoja de un servicio dice todo lo que decía la lista", a
     "Neon, horas de cómputo de la base",
     "96.4 de 100 horas de cómputo del mes",
     "Si llega al tope, se corta hasta el mes que viene; no cobra.",
-    "Amarillo desde el 80 % del cupo y rojo desde el 95 %: en esos dos momentos también llega un mail.",
+    "Cerca del tope desde el 80 % del cupo y al límite desde el 95 %: en esos dos momentos también llega un mail.",
   ]) {
     await expect(hoja).toContainText(texto);
   }
@@ -1196,12 +1197,11 @@ test("en el teléfono, editar arranca de lo guardado, sin tocar lo que quedó a 
   await expect(radio(hoja, "Se repite", "Todos los años")).toBeChecked();
   await expect(hoja.getByLabel("Nota (opcional)")).toHaveValue("Se renueva con la clave fiscal");
   await expect(hoja.getByRole("button", { name: "Borrar", exact: true })).toBeVisible();
-  // Lo que se cambia y no se guarda no queda.
-  await hoja.getByLabel("Qué vence").fill("Cambiado");
+  // Cerrar sin haber cambiado nada no deja aviso.
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await editar.click();
-  await expect(hoja.getByLabel("Qué vence")).toHaveValue("Dominio oido.com.ar");
+  await expect(hoja.getByText("Tenés cambios sin guardar.")).toHaveCount(0);
   await hoja.getByRole("button", { name: "Guardar" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(enviado).toEqual({ servicio: "NIC Argentina", concepto: "Dominio oido.com.ar", vence: "2026-12-31", nota: "Se renueva con la clave fiscal", importe: "9800.00", moneda: "ARS", repite: "anual" });
@@ -1288,24 +1288,29 @@ test("en el teléfono, con el teclado abierto se ven el campo que se escribe y �
   expect(await campo.evaluate((c) => { const r = c.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === c; })).toBe(true);
 });
 
-// Con letra de sobra: en GitHub un texto puede medir unos píxeles más.
+// No se mide en píxeles (cambian con la letra de cada navegador): ninguna palabra
+// puede quedar repartida en dos renglones ni salirse de su columna.
 for (const ancho of [320, 390]) {
   test(`en la grilla de servicios a ${ancho} px, ningún nombre se parte al medio`, async ({ page }) => {
     await page.setViewportSize({ width: ancho, height: 700 });
     const { hoja } = await hojaNueva(page);
     await page.evaluate(() => document.fonts.ready);
-    const aire = await hoja.getByRole("radiogroup", { name: "Servicio" }).locator("label").evaluateAll((opciones) =>
-      opciones.map((opcion) => {
-        const nombre = opcion.lastElementChild as HTMLElement;
-        const lienzo = document.createElement("canvas").getContext("2d")!;
-        lienzo.font = getComputedStyle(nombre).font;
-        const palabra = Math.max(...nombre.textContent!.split(" ").map((p) => lienzo.measureText(p).width));
-        const estilo = getComputedStyle(nombre);
-        const libre = opcion.clientWidth - parseFloat(estilo.paddingLeft) - parseFloat(estilo.paddingRight);
-        return { nombre: nombre.textContent, sobra: libre - palabra };
+    const rotas = await hoja.getByRole("radiogroup", { name: "Servicio" }).locator("label").evaluateAll((opciones) =>
+      opciones.flatMap((opcion) => {
+        const nombre = opcion.lastElementChild!.firstChild as Text;
+        const columna = opcion.getBoundingClientRect();
+        return [...nombre.data.matchAll(/\S+/g)]
+          .filter((palabra) => {
+            const rango = document.createRange();
+            rango.setStart(nombre, palabra.index);
+            rango.setEnd(nombre, palabra.index + palabra[0].length);
+            const cajas = [...rango.getClientRects()];
+            return cajas.length !== 1 || cajas[0].x < columna.x - 0.5 || cajas[0].right > columna.right + 0.5;
+          })
+          .map((palabra) => palabra[0]);
       }),
     );
-    expect(aire.filter((a) => a.sobra < 4)).toEqual([]);
+    expect(rotas).toEqual([]);
     expect(await hoja.evaluate((d) => d.scrollWidth - d.clientWidth)).toBe(0);
   });
 }
@@ -1322,4 +1327,235 @@ test.describe("la hoja de vencimiento con «reducir movimiento»", () => {
     expect(Math.round(caja.y + caja.height)).toBe(844);
     await expect(page.getByRole("radiogroup", { name: "Servicio" })).toBeVisible();
   });
+});
+
+// ── Lo que encontró la revisión de la hoja (2026-12-26) ──
+
+const DE_GOOGLE = mensual("v-g", "Google", "Correo", 2, "5.88", 7);
+
+/** El renglón de «Próximos» que abre ese vencimiento. */
+const renglon = (page: Page, nombre: string) =>
+  page.getByTestId("servicios-vencimientos").getByRole("button", { name: new RegExp(`^Editar: ${nombre}`) });
+
+test("en el teléfono, editar uno de una marca suelta marca su ícono y manda lo mismo", async ({ page }) => {
+  await panel(page, [DE_GOOGLE]);
+  let enviado: unknown = null;
+  await page.route("**/api/v1/admin/servicios/vencimientos/v-g", async (r) => {
+    enviado = r.request().postDataJSON();
+    await r.fulfill(json(DE_GOOGLE));
+  });
+  await abrir(page);
+  await renglon(page, "Google").click();
+  const hoja = page.getByRole("dialog", { name: "Editar vencimiento" });
+  await expect(radio(hoja, "Servicio", "Google")).toBeChecked();
+  await expect(hoja.getByLabel("¿Cuál?")).toHaveCount(0);
+  await hoja.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(enviado).toEqual({ servicio: "Google", concepto: "Correo", vence: DE_GOOGLE.vence, nota: null, importe: "5.88", moneda: "USD", repite: "mensual" });
+  // En la compu su lista no ofrece las marcas sueltas: sigue en «Otro».
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await renglon(page, "Google").click();
+  await expect(page.getByRole("dialog").getByLabel("Servicio")).toHaveValue("__otro");
+  await expect(page.getByRole("dialog").getByLabel("¿Cuál?")).toHaveValue("Google");
+  // Y al girar con la ventana abierta, cada ancho lo muestra a su manera.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(radio(hoja, "Servicio", "Google")).toBeChecked();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.getByRole("dialog").getByLabel("Servicio")).toHaveValue("__otro");
+});
+
+/** Deja el pedido esperando hasta que la prueba lo suelte. */
+async function demorar(page: Page, ruta: string, respuesta: { status: number; body?: string; contentType?: string }) {
+  let soltar!: () => void;
+  const freno = new Promise<void>((listo) => (soltar = listo));
+  const pedidos: string[] = [];
+  await page.route(ruta, async (r) => {
+    pedidos.push(r.request().method());
+    await freno;
+    await r.fulfill(respuesta);
+  });
+  return { soltar: () => soltar(), pedidos };
+}
+
+/** Suelta la respuesta y espera más de lo que tarda una hoja en terminar de irse:
+ *  mientras se va, sigue en la página con lo que tenía. */
+async function soltarYEsperar(page: Page, lento: { soltar: () => void }) {
+  lento.soltar();
+  await page.waitForTimeout(800);
+}
+
+for (const [como, respuesta] of [
+  ["sale bien", json(DOMINIO)],
+  ["falla", json({ detail: "No hay lugar." }, 409)],
+] as const) {
+  test(`en el teléfono, un guardado lento que ${como} no toca la otra hoja abierta`, async ({ page }) => {
+    await panel(page, [DOMINIO, DE_GOOGLE]);
+    const lento = await demorar(page, "**/api/v1/admin/servicios/vencimientos/v-nic", respuesta);
+    await abrir(page);
+    await renglon(page, "NIC").click();
+    const hoja = page.getByRole("dialog", { name: "Editar vencimiento" });
+    await hoja.getByRole("button", { name: "Guardar" }).click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await renglon(page, "Google").click();
+    await hoja.getByLabel("Qué vence").fill("A medio escribir");
+    await soltarYEsperar(page, lento);
+    await expect(hoja.getByLabel("Qué vence")).toHaveValue("A medio escribir");
+    await expect(hoja.getByRole("button", { name: "Guardar" })).toBeEnabled();
+    await expect(hoja.getByText("No hay lugar.")).toHaveCount(0);
+    const aviso = page.getByText("No se pudo guardar «Dominio oido.com.ar»: No hay lugar.");
+    await expect(aviso).toHaveCount(como === "falla" ? 1 : 0);
+  });
+
+  test(`en el teléfono, un borrado lento que ${como} no toca la otra hoja abierta`, async ({ page }) => {
+    await panel(page, [DOMINIO, DE_GOOGLE]);
+    const lento = await demorar(page, "**/api/v1/admin/servicios/vencimientos/v-nic", como === "falla" ? respuesta : { status: 204 });
+    await abrir(page);
+    await renglon(page, "NIC").click();
+    const hoja = page.getByRole("dialog", { name: "Editar vencimiento" });
+    await hoja.getByRole("button", { name: "Borrar", exact: true }).click();
+    await hoja.getByRole("button", { name: "Sí, borrar" }).click();
+    await page.keyboard.press("Escape");
+    await renglon(page, "Google").click();
+    await hoja.getByLabel("Qué vence").fill("A medio escribir");
+    await soltarYEsperar(page, lento);
+    await expect(hoja.getByLabel("Qué vence")).toHaveValue("A medio escribir");
+    await expect(page.getByText("No se pudo borrar «Dominio oido.com.ar»: No hay lugar.")).toHaveCount(como === "falla" ? 1 : 0);
+  });
+}
+
+test("en el teléfono, reabrir lo que se está guardando no deja mandarlo dos veces y se cierra al responder", async ({ page }) => {
+  await panel(page, []);
+  const lento = await demorar(page, "**/api/v1/admin/servicios/vencimientos", json(DOMINIO, 201));
+  await abrir(page);
+  const cargar = page.getByRole("button", { name: "Cargar un vencimiento" });
+  await cargar.click();
+  const hoja = page.getByRole("dialog", { name: "Cargar vencimiento" });
+  await tocar(hoja, "Servicio", "Neon");
+  await hoja.getByLabel("Qué vence").fill("Plan");
+  await hoja.getByLabel("Fecha de vencimiento").fill("2027-07-07");
+  await hoja.getByRole("button", { name: "Guardar" }).click();
+  await page.keyboard.press("Escape");
+  await cargar.click();
+  await expect(hoja.getByLabel("Qué vence")).toHaveValue("Plan");
+  // Mientras manda, el botón dice «Cargando…».
+  await expect(hoja.locator('button[type="submit"]')).toBeDisabled();
+  lento.soltar();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await cargar.click();
+  await expect(hoja.getByLabel("Qué vence")).toHaveValue("");
+});
+
+for (const como of ["dos toques", "Enter y un toque"]) {
+  test(`en el teléfono, ${como} en «Guardar» mandan un solo pedido`, async ({ page }) => {
+    await panel(page, []);
+    const lento = await demorar(page, "**/api/v1/admin/servicios/vencimientos", json(DOMINIO, 201));
+    await abrir(page);
+    await page.getByRole("button", { name: "Cargar un vencimiento" }).click();
+    const hoja = page.getByRole("dialog", { name: "Cargar vencimiento" });
+    await tocar(hoja, "Servicio", "Neon");
+    await hoja.getByLabel("Qué vence").fill("Plan");
+    await hoja.getByLabel("Fecha de vencimiento").fill("2027-07-07");
+    const guardar = hoja.getByRole("button", { name: "Guardar" });
+    await page.waitForTimeout(600);
+    const caja = (await guardar.boundingBox())!;
+    const [x, y] = [caja.x + caja.width / 2, caja.y + caja.height / 2];
+    if (como === "dos toques") {
+      await page.mouse.click(x, y);
+      await page.mouse.click(x, y);
+    } else {
+      await hoja.getByLabel("Qué vence").press("Enter");
+      await page.mouse.click(x, y);
+    }
+    await dosCuadros(page);
+    expect(lento.pedidos).toHaveLength(1);
+    lento.soltar();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+}
+
+test("al girar el teléfono con uno a medio cargar, hay un solo borrador en los dos anchos", async ({ page }) => {
+  await panel(page, []);
+  await abrir(page);
+  const cargar = page.getByRole("button", { name: "Cargar un vencimiento" });
+  const girar = () => page.setViewportSize({ width: 844, height: 390 });
+  const volver = () => page.setViewportSize({ width: 390, height: 844 });
+  const concepto = page.getByRole("dialog").getByLabel("Qué vence");
+  await cargar.click();
+  await concepto.fill("Primero");
+  await girar();
+  await expect(concepto).toHaveValue("Primero");
+  await concepto.fill("Segundo");
+  // Escape en el cartel conserva, como cerrar la hoja.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // En horizontal, «Cargar» retoma lo escrito.
+  await cargar.click();
+  await expect(concepto).toHaveValue("Segundo");
+  await volver();
+  await expect(concepto).toHaveValue("Segundo");
+  // «Cancelar» del cartel lo descarta de verdad.
+  await girar();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancelar" }).click();
+  await volver();
+  await cargar.click();
+  await expect(concepto).toHaveValue("");
+});
+
+test("en la compu, sin nada que venga de la hoja, cerrar el cartel sigue descartando", async ({ page }) => {
+  await enAncho(page);
+  await panel(page, []);
+  await abrir(page);
+  const cargar = page.getByRole("button", { name: "Cargar un vencimiento" });
+  await cargar.click();
+  await page.getByRole("dialog").getByLabel("Qué vence").fill("No queda");
+  await page.keyboard.press("Escape");
+  await cargar.click();
+  await expect(page.getByRole("dialog").getByLabel("Qué vence")).toHaveValue("");
+});
+
+test("en el teléfono, los cambios de una edición sin guardar esperan, con aviso y «Descartar cambios»", async ({ page }) => {
+  await panel(page, [DOMINIO, DE_GOOGLE]);
+  await abrir(page);
+  const hoja = page.getByRole("dialog", { name: "Editar vencimiento" });
+  await renglon(page, "NIC").click();
+  await hoja.getByLabel("Qué vence").fill("Cambiado");
+  await page.keyboard.press("Escape");
+  // El cambio es de ese vencimiento, no de otro.
+  await renglon(page, "Google").click();
+  await expect(hoja.getByLabel("Qué vence")).toHaveValue("Correo");
+  await expect(hoja.getByText("Tenés cambios sin guardar.")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await renglon(page, "NIC").click();
+  await expect(hoja.getByLabel("Qué vence")).toHaveValue("Cambiado");
+  await expect(hoja.getByText("Tenés cambios sin guardar.")).toBeVisible();
+  await hoja.getByRole("button", { name: "Descartar cambios" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await renglon(page, "NIC").click();
+  await expect(hoja.getByLabel("Qué vence")).toHaveValue("Dominio oido.com.ar");
+  await expect(hoja.getByText("Tenés cambios sin guardar.")).toHaveCount(0);
+});
+
+test("en el teléfono, la hoja sólo se desplaza sola si el campo quedó tapado", async ({ page }) => {
+  const { hoja } = await hojaNueva(page);
+  await page.waitForTimeout(600);
+  await hoja.getByLabel("Qué vence").focus();
+  await dosCuadros(page);
+  // Un teclado chico que deja el campo a la vista, y los `scroll` que manda iOS al desplazar.
+  const veces = await page.evaluate(async () => {
+    let n = 0;
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (arg) { n++; original.call(this, arg); };
+    const cuadros = () => new Promise((listo) => requestAnimationFrame(() => requestAnimationFrame(listo)));
+    document.activeElement!.scrollIntoView({ block: "center" });
+    n = 0;
+    const vista = window.visualViewport!;
+    Object.defineProperty(vista, "height", { configurable: true, get: () => 780 });
+    for (const tipo of ["scroll", "scroll", "resize", "scroll"]) {
+      vista.dispatchEvent(new Event(tipo));
+      await cuadros();
+    }
+    return n;
+  });
+  expect(veces).toBe(0);
 });
