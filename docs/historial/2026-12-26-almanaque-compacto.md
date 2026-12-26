@@ -46,4 +46,6 @@ unitarias 1958 de 1958; `admin-servicios`, `admin-suave` y el guardián, 353 pas
 La E2E completa corrió antes de los dos ajustes de la revisión: 2200 pasaron y 1 falló, una
 prueba de la landing que falla a veces sola (`e2e/landing.spec.ts`, «la comanda sale en papel
 arrugado…», a 1280x720); repetida pasó 105 de 105 con este código y con el de `main`. Quedó
-anotada en `docs/STATUS.md`. **Antes de marcar listo este PR hay que repetir la E2E completa.**
+anotada en `docs/STATUS.md`. La E2E completa sobre el código final corre en GitHub, con la
+etiqueta `e2e-completa`: el repositorio pasó a público el 26/12 a la noche y esa corrida ya no
+gasta del cupo de minutos.
