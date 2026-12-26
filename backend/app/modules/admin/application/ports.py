@@ -48,6 +48,8 @@ ACTION_DEMOTE = "quitar_admin"
 ACTION_IMPERSONATE = "ver_como"
 ACTION_RENAME = "corregir_nombre"
 ACTION_CLOSE_SHIFT = "cerrar_turno"
+# «Hubo un problema» (ADR-0057): la admin cerró el aviso con un resultado.
+ACTION_RESOLVE_PROBLEM = "resolver_problema"
 ACTION_SET_COMMITMENT = "registrar_compromiso"
 ACTION_CLEAR_COMMITMENT = "borrar_compromiso"
 # La admin cerró sus demás sesiones desde Ajustes (`POST /auth/sessions/revoke-others`).

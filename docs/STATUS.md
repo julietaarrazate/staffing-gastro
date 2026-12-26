@@ -28,7 +28,7 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- Nadie por ahora.
+- **Julieta** · «Hubo un problema»: avisar que un turno salió mal, la pausa y la pantalla de la administración que lo resuelve (turnos, avisos, `/admin/problemas`) · [#964](https://github.com/julietaarrazate/staffing-gastro/pull/964), en borrador.
 
 ---
 
@@ -57,7 +57,9 @@ página privada; cada tanda espera el ok de Julieta antes de programarse.
 **Para retomarla se empieza por acá**, una tanda por sesión y un PR por tanda, en este orden:
 
 1. **«Hubo un problema»** (antes de abrir): que cualquiera de las dos partes pueda avisar que un
-   turno salió mal antes de que se cierre solo. Lleva decisión de Julieta y un ADR nuevo.
+   turno salió mal antes de que se cierre solo. **Hecho en el PR #964** (en borrador, espera el
+   «sí» de Julieta): [ADR-0057](./adr/ADR-0057-hubo-un-problema.md),
+   [historial](./historial/2026-12-26-hubo-un-problema.md).
 2. **Fase 1, no perder lo que uno escribe:** editar un turno, los chats, el motivo cuando falla
    una postulación y el aviso del teléfono.
 3. **Fase 2, servidor y datos.**

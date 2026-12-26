@@ -141,6 +141,7 @@ from app.modules.shift.domain.plazo_de_respuesta import (
     PasoDeConfirmacion,
     paso_de_confirmacion,
 )
+from app.modules.shift.domain.problema import ESPERA_PARA_COMPLETAR, se_cierra_solo_el
 from app.modules.shift.domain.punctuality import recordatorio_pendiente
 from app.modules.shift.domain.reconfirmacion import PasoReconfirmacion, paso_pendiente
 from app.modules.shift.domain.salida import PasoDeSalida, paso_de_salida
@@ -149,6 +150,7 @@ from app.modules.shift.domain.exceptions import (
     ShiftConcurrentModificationError,
 )
 from app.modules.shift.infrastructure.identidad import verificados_con
+from app.modules.shift.infrastructure.support_gateway import SupportPaymentReportOpener
 from app.modules.shift.infrastructure.repositories import (
     SqlAlchemyInvitacionRepository,
     SqlAlchemyShiftRepository,
@@ -287,6 +289,9 @@ def _build_service(session) -> ShiftService:
         # por ranking y nada más.
         identity_verified=verificados_con(session),
         invitaciones=SqlAlchemyInvitacionRepository(session),
+        # Para terminar un aviso de problema que quedó a medias
+        # (`complete_problem_report`, ADR-0057): abre la consulta de Soporte.
+        payment_reports=SupportPaymentReportOpener(session),
         # Una tanda que no encuentra a nadie se le avisa a la administración,
         # con el mail de verdad: el de arriba es mudo a propósito.
         admin_alerts=SqlAlchemyAdminAlerts(
@@ -562,6 +567,45 @@ async def run_finish_check() -> datetime | None:
         return next_deadline
 
 
+async def run_problem_check() -> datetime | None:
+    """Una pasada de «hubo un problema» (ADR-0057). Público para poder
+    testearlo sin el loop.
+
+    Avisos abiertos que la administración no resolvió: a `PLAZO_PARA_RESOLVER`
+    del aviso se cierran solos, sin efectos para ninguna de las dos partes
+    (ADR-0053: nada queda esperando para siempre). Devuelve la próxima
+    deadline FUTURA, o `None`.
+
+    Antes, los que quedaron a medias (la marca guardada y la consulta sin
+    abrir): a `ESPERA_PARA_COMPLETAR` del aviso los termina
+    `complete_problem_report`. Si vuelve a fallar, `_act` dice cuándo
+    reintentar."""
+    async with AsyncSessionLocal() as session:
+        service = _build_service(session)
+        now = _naive(datetime.now(timezone.utc))
+        next_deadline: datetime | None = None
+        for shift in await service.list_shifts_with_open_problem():
+            if shift.problem_reported_at is None:
+                continue
+            if shift.problem_ticket_id is None:
+                completar = _naive(shift.problem_reported_at + ESPERA_PARA_COMPLETAR)
+                if now < completar:
+                    next_deadline = _earlier(next_deadline, completar)
+                else:
+                    next_deadline = _earlier(
+                        next_deadline,
+                        await _act(session, service.complete_problem_report, shift.id),
+                    )
+            vence = _naive(se_cierra_solo_el(shift.problem_reported_at))
+            if now < vence:
+                next_deadline = _earlier(next_deadline, vence)
+                continue
+            next_deadline = _earlier(
+                next_deadline, await _act(session, service.auto_resolve_problem, shift.id)
+            )
+        return next_deadline
+
+
 async def run_available_now_cleanup() -> datetime | None:
     """Una pasada de limpieza de "Disponible ahora" (ADR-0014). Público para
     poder testearlo sin el loop.
@@ -688,6 +732,7 @@ async def _una_pasada(
         ("el chequeo de invitaciones sin respuesta", run_invitation_round_check),
         ("el chequeo de la salida sin marcar", run_check_out_check),
         ("el chequeo de cierre de turnos", run_finish_check),
+        ("el chequeo de avisos de problema sin resolver", run_problem_check),
         ('la limpieza de "Disponible ahora"', run_available_now_cleanup),
         ("el chequeo de vencimiento de planes", run_subscription_expiry_check),
         ("la limpieza de retención", lambda: run_retention_cleanup(extra_steps=retention_steps)),

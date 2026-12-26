@@ -37,6 +37,8 @@ import TurnoSuave, { CLASE_TONO, TONO_ESTADO, type PartesCompu } from "@/compone
 import ShareShiftButton from "@/components/ShareShiftButton";
 import ReviewBox from "@/components/ReviewBox";
 import CobroDeLaPersona from "@/components/CobroDeLaPersona";
+import HuboUnProblema from "@/components/HuboUnProblema";
+import { enPausa, tieneProblema } from "@/lib/problema";
 import PerfilFaltanteCard from "@/components/PerfilFaltanteCard";
 import EnRouteToggle from "@/components/worker/EnRouteToggle";
 import { ShiftCoveredIllustration } from "@/components/illustrations";
@@ -762,14 +764,29 @@ function MatchesContent() {
         <CheckIcon size={16} /> Llegada marcada · el turno empieza {formatShiftStartPhrase(shift.start_at, now)}
       </p>
     );
-    const salidaMarcada = shift.status === "check_out" && (
+    // En pausa por un aviso de problema no se cierra solo: lo dice su caja.
+    const salidaMarcada = shift.status === "check_out" && !enPausa(shift) && (
       // Con el plazo es información que la persona tiene que poder leer bien.
       <p className="mt-2 text-sm text-ink-soft">{autoFinishWorkerNote(shift.check_out_at, now, shift.check_out_by)}</p>
+    );
+    // «Hubo un problema» (ADR-0057): el botón mientras se puede avisar, la
+    // pausa mientras Oído lo mira y cómo quedó cuando se resolvió.
+    const problema = tieneProblema(shift) && (
+      <HuboUnProblema
+        shift={shift}
+        soy="persona"
+        nombreDelOtro={shift.company_name ?? null}
+        onChanged={() => load({ silent: true })}
+        className={enCompu ? "" : "mt-2"}
+      />
     );
     const terminado = (shift.status === "finalizado" || shift.status === "pagado" || canceladoConPago) && (
       <div className={enCompu ? "flex flex-col gap-3" : "mt-2 flex flex-col gap-2"}>
         {canceladoConPago ? (
-          <p className="text-sm text-ink-soft">El comercio canceló este turno cuando ya habías llegado.</p>
+          // Si lo cerró Oído al resolver un aviso de problema, lo dice su caja.
+          !shift.problem_resolution && (
+            <p className="text-sm text-ink-soft">El comercio canceló este turno cuando ya habías llegado.</p>
+          )
         ) : (
           <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-success-text">
             <CheckIcon size={16} /> {shift.status === "pagado" ? "Turno pagado" : "Turno finalizado"}
@@ -804,7 +821,15 @@ function MatchesContent() {
         </>
       ),
       enCamino,
-      extra: terminado,
+      extra:
+        problema || terminado ? (
+          <>
+            {problema}
+            {terminado}
+          </>
+        ) : (
+          terminado
+        ),
       pieIzq: FINISHED_STATUSES.includes(shift.status) ? chatear : cancelar,
     };
 
@@ -846,6 +871,7 @@ function MatchesContent() {
             {fase !== "en_camino" && enCamino}
             {llegadaMarcada}
             {salidaMarcada}
+            {problema}
             {terminado}
           </TurnoSuave>
         )}

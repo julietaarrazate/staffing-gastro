@@ -6,9 +6,11 @@ import { useNow } from "@/lib/use-now";
 import Link from "next/link";
 import { Button, Sheet } from "@/components/ui";
 import ShareShiftButton from "@/components/ShareShiftButton";
+import { AvisarProblema, EstadoDelProblema } from "@/components/HuboUnProblema";
 import { AlertTriangleIcon, CheckCircleIcon, CopyIcon, MessageIcon, PencilIcon } from "@/components/icons";
 import { isCancellable } from "@/lib/cancelar-turno";
 import { canceladoTrasLaLlegada } from "@/lib/plazos-turno";
+import { enPausa, lineaDeLaPausa } from "@/lib/problema";
 import { autoFinishPhrase, firstNameOf, nextStepFor, type PrimaryAction } from "@/lib/shift-next-step";
 import type { Shift } from "@/lib/types";
 
@@ -49,6 +51,8 @@ const NO_SHOW_ELIGIBLE = ["confirmado", "en_camino"];
  * `conLlegada`: la pantalla ofrece «Ya llegó». Vacía si el chip ya lo dice.
  */
 export function pistaDelTurno(shift: Shift, now: number, conLlegada: boolean): string {
+  // En pausa por un aviso de problema (ADR-0057) no hay otra cosa que decir.
+  if (enPausa(shift)) return lineaDeLaPausa(shift, "comercio", firstNameOf(shift.worker_name));
   const step = nextStepFor(shift, now);
   const llegada = conLlegada && NO_SHOW_ELIGIBLE.includes(shift.status) && puedeMarcarLlegada(shift, now);
   // Pasada la hora y sin llegada marcada, «Confirmó. Te avisamos cuando salga
@@ -76,6 +80,7 @@ export default function ShiftActions({
   onCancel,
   onYaLlego,
   onOtraPersona,
+  onChanged,
   compacta = false,
   destacada = false,
 }: {
@@ -97,6 +102,9 @@ export default function ShiftActions({
   /** «Elegir a otra persona»: no esperar más a quien se eligió y todavía no
    *  confirmó (ADR-0053). Pregunta antes. Sin esto, la opción no se ofrece. */
   onOtraPersona?: () => void;
+  /** Recarga la lista después de «Hubo un problema» (ADR-0057). Sin esto, la
+   *  opción no se ofrece. */
+  onChanged?: () => void | Promise<void>;
   /** La fila compacta del Panel en la compu (ADR-0033): sólo los botones, en
    *  una línea; la línea del estado (`pistaDelTurno`) la pone la fila. */
   compacta?: boolean;
@@ -106,6 +114,7 @@ export default function ShiftActions({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [llegadaOpen, setLlegadaOpen] = useState(false);
+  const [problemaOpen, setProblemaOpen] = useState(false);
   // La hora corre mientras la tarjeta está abierta: se relee cada medio
   // minuto para que «Ya llegó» aparezca sola a la hora de inicio, «No se
   // presentó» a los 10 minutos y «Ya se fue» cuando termina el horario.
@@ -122,7 +131,9 @@ export default function ShiftActions({
   // tiene la última palabra: «Ya llegó» (acá) o «No se presentó» (en «Más»).
   const canYaLlego =
     Boolean(onYaLlego) && NO_SHOW_ELIGIBLE.includes(shift.status) && puedeMarcarLlegada(shift, now);
-  const hint = compacta ? "" : pistaDelTurno(shift, now, Boolean(onYaLlego));
+  // En pausa, la línea la reemplaza la caja de `EstadoDelProblema`.
+  const hint = compacta || enPausa(shift) ? "" : pistaDelTurno(shift, now, Boolean(onYaLlego));
+  const canReportProblem = shift.can_report_problem === true && Boolean(onChanged);
   // Cancelado, el turno ya no tiene a nadie con quien hablar, salvo que la
   // persona ya hubiera llegado: queda por coordinar el pago (ADR-0053).
   const hasWorker =
@@ -137,6 +148,9 @@ export default function ShiftActions({
           )}
           {hint}
         </p>
+      )}
+      {!compacta && (
+        <EstadoDelProblema shift={shift} soy="comercio" nombreDelOtro={firstNameOf(shift.worker_name)} />
       )}
 
       {/* La fila se parte si no entra: a 320 px «Marcar como pagado» se partía
@@ -282,6 +296,17 @@ export default function ShiftActions({
               <AlertTriangleIcon size={15} /> No se presentó
             </MenuButton>
           )}
+          {canReportProblem && (
+            <MenuButton
+              disabled={locked}
+              onClick={() => {
+                setMenuOpen(false);
+                setProblemaOpen(true);
+              }}
+            >
+              <AlertTriangleIcon size={15} /> Hubo un problema
+            </MenuButton>
+          )}
           {canCancel && (
             <MenuButton
               danger
@@ -296,6 +321,16 @@ export default function ShiftActions({
           )}
         </div>
       </Sheet>
+
+      {onChanged && (
+        <AvisarProblema
+          shift={shift}
+          soy="comercio"
+          open={problemaOpen}
+          onClose={() => setProblemaOpen(false)}
+          onAvisado={onChanged}
+        />
+      )}
     </div>
   );
 }

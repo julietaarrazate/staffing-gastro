@@ -292,7 +292,7 @@ async def test_today_counts_urgent_uncovered_and_no_shows(client, session_factor
 
     resp = await client.get("/api/v1/admin/today", headers=admin)
     assert resp.status_code == 200
-    assert resp.json() == {"urgent_uncovered": 2, "no_shows_today": 1}
+    assert resp.json() == {"urgent_uncovered": 2, "no_shows_today": 1, "open_problems": 0}
 
 
 async def test_today_urgent_counts_only_shifts_starting_on_the_argentine_day(

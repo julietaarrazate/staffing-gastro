@@ -41,9 +41,11 @@ from app.modules.notification.domain.value_objects import NotificationType
 from app.modules.shift.application.dtos import EventData, EventResult, ShiftData
 from app.modules.shift.application.invitaciones import InvitacionesMixin
 from app.modules.shift.application.plazos import PlazosMixin
+from app.modules.shift.application.problemas import ProblemasMixin
 from app.modules.shift.application.scheduler_signal import notify_scheduler
 from app.modules.shift.application.tandas import TandasMixin
 from app.modules.shift.application.zones import locals_of_unplaced
+from app.modules.shift.domain.cobro import PLAZO_DE_PAGO_A_TIEMPO
 from app.modules.shift.domain.entities import (
     REOFFER_MIN_OFFER_WINDOW,
     REOFFER_MIN_REMAINING,
@@ -72,6 +74,7 @@ from app.modules.shift.domain.exceptions import (
 from app.modules.shift.domain.lo_acordado import LoQueVio, con_gente_no_se_cambia
 from app.modules.shift.domain.nearby import FeedOrigin, closest_first, is_nearby, urgent_first
 from app.modules.shift.domain.mensajes import no_se_puede
+from app.modules.shift.domain.problema import SIGUE_EN_PAUSA_AL_COMERCIO
 from app.modules.shift.domain.punctuality import PASO_AVISO_AL_COMERCIO
 from app.modules.shift.domain.reconfirmacion import (
     PasoReconfirmacion,
@@ -121,13 +124,9 @@ _MAX_NAMED_SHIFTS = 3
 _STOP_EN_ROUTE_ATTEMPTS = 3
 
 
-# Reputación del comercio: tolerancia para considerar "a tiempo" un pago
-# respecto del fin del turno (end_at). No hay un plazo de pago pactado en el
-# dominio (el pago del turno ocurre fuera de la plataforma, sólo se
-# autodeclara con `mark_paid`) — 48hs es un valor semilla conservador,
-# mismo criterio que `PUNCTUALITY_TOLERANCE`/`NO_SHOW_PERFORMANCE_WEIGHT`:
-# ajustable cuando haya datos reales. Ver docs/reference/REPUTATION.md.
-PAYMENT_TOLERANCE = timedelta(hours=48)
+# Reputación del comercio: tolerancia para considerar "a tiempo" un pago. La
+# regla y su porqué, en `domain/cobro.py`.
+PAYMENT_TOLERANCE = PLAZO_DE_PAGO_A_TIEMPO
 
 # Cuánto después del horario de inicio se marca la ausencia sola. Los
 # recordatorios de llegada (10 minutos antes, a la hora y 5 después) viven en
@@ -215,6 +214,7 @@ def _hora(moment: datetime) -> str:
 class ShiftService(
     InvitacionesMixin,
     PlazosMixin,
+    ProblemasMixin,
     TandasMixin,
     AccountSuspensionEffects,
     SuspendedAccountShiftCloser,
@@ -2441,12 +2441,17 @@ class ShiftService(
         shift.check_out(latitude, longitude)
         updated = await self._shifts.update(shift)
         nombre = await self._worker_name(worker_profile_id) or "La persona elegida"
+        # En pausa por un aviso de problema no se le pide cerrarlo: no puede.
+        sigue = (
+            SIGUE_EN_PAUSA_AL_COMERCIO
+            if updated.problem_open
+            else "Cerralo para calificar y registrar el pago."
+        )
         await self._notify_company(
             updated.company_id,
             NotificationType.SHIFT_CHECKED_OUT,
             f"{nombre} terminó el turno",
-            f"Marcó la salida de {updated.title or updated.position.label}. "
-            "Cerralo para calificar y registrar el pago.",
+            f"Marcó la salida de {updated.title or updated.position.label}. {sigue}",
             link=f"/shifts?turno={updated.id}",
         )
         return updated
@@ -2543,7 +2548,9 @@ class ShiftService(
             )
         return updated
 
-    async def _save_finished(self, shift: Shift, *, automatic: bool = False) -> Shift:
+    async def _save_finished(
+        self, shift: Shift, *, automatic: bool = False, avisar: bool = True
+    ) -> Shift:
         """Lo común a cerrar un turno trabajado, lo cierre el comercio
         (`finish`) o el sistema (`auto_finish`): guardar con versión y, si
         hubo alguien, sumarle el turno completado a su reputación y avisarle
@@ -2560,7 +2567,10 @@ class ShiftService(
         También lo usa «Cerrar turno» de la admin (decisión 21). A un
         trabajador con la cuenta suspendida el aviso le queda guardado en la
         app y no le llega al celular, como todos los avisos a una cuenta
-        suspendida (ADR-0024, actualización del 2026-11-18, punto 4)."""
+        suspendida (ADR-0024, actualización del 2026-11-18, punto 4).
+
+        Y la resolución de un aviso de problema como «se trabajó» (ADR-0057),
+        con `avisar=False`: su propio aviso ya dice que puede calificar."""
         updated = await self._shifts.update(shift)
         if updated.worker_profile_id is not None:
             if await self._counts_for_worker(updated, updated.worker_profile_id):
@@ -2568,6 +2578,8 @@ class ShiftService(
                     updated.worker_profile_id, punctual=self._was_punctual(updated)
                 )
             await self._register_plan_usage(updated)
+            if not avisar:
+                return updated
             # U018: al cerrar el turno el trabajador ya puede calificar al
             # comercio: el aviso abre ese turno, con su caja de calificación.
             company = await self._companies.get_by_id(updated.company_id)
@@ -2625,13 +2637,16 @@ class ShiftService(
 
     @staticmethod
     def _was_paid_on_time(shift: Shift) -> bool:
-        """A tiempo = `paid_at` dentro de `PAYMENT_TOLERANCE` desde `end_at`.
+        """A tiempo = `paid_at` dentro de `PAYMENT_TOLERANCE` desde que corre
+        el plazo de pago (`Shift.payment_due_from`): el fin del turno o, si un
+        aviso de problema lo tuvo en pausa, su resolución (ADR-0057). Sin eso,
+        un comercio que esperó la resolución quedaba con pago tardío.
 
         Mismo criterio de normalización "naive" que `_was_punctual`. `paid_at`
         nunca es `None` acá: `mark_paid()` lo acaba de setear antes de llamar
         a esto (`Shift.mark_paid`, `shift/domain/entities.py`)."""
         assert shift.paid_at is not None
-        return _naive(shift.paid_at) - _naive(shift.end_at) <= PAYMENT_TOLERANCE
+        return _naive(shift.paid_at) - _naive(shift.payment_due_from) <= PAYMENT_TOLERANCE
 
     async def mark_paid(self, company_id: UUID, shift_id: UUID) -> Shift:
         """El comercio confirma que pagó el turno finalizado.

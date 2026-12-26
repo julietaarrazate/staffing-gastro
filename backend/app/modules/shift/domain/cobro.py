@@ -25,6 +25,14 @@ from app.core.tz import to_art
 # comercio no marcó el turno como pagado.
 PLAZO_PARA_AVISAR_QUE_NO_COBRO = timedelta(hours=24)
 
+# Reputación del comercio: cuánto después de que corre el plazo de pago
+# (`Shift.payment_due_from`: el fin del turno o la resolución de un aviso de
+# problema) un pago todavía cuenta como «a tiempo». No hay un plazo pactado en
+# el dominio (el pago ocurre por fuera y sólo se autodeclara): 48 horas es un
+# valor semilla conservador, ajustable con datos reales. Ver
+# docs/reference/REPUTATION.md.
+PLAZO_DE_PAGO_A_TIEMPO = timedelta(hours=48)
+
 YA_CONFIRMASTE_EL_COBRO = (
     "Ya confirmaste que cobraste este turno. Si algo no está bien, escribinos "
     "desde Soporte."

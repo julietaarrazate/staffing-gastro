@@ -23,7 +23,7 @@ _VENCIO = "Este turno venció sin cubrirse."
 _SIN_NADIE = "Este turno no tiene a nadie asignado."
 _YA_SE_TRABAJO_SIN_SALIDA = (
     "Este turno ya se trabajó, no se puede cancelar. Tocá «Ya se fue» para "
-    "cerrarlo y pagarlo; si hubo un problema, escribinos desde Soporte."
+    "cerrarlo y pagarlo; si salió mal, avisalo con «Hubo un problema»."
 )
 
 # Acción -> estado actual -> texto. Si el estado no está, se usa `_GENERICO`.
@@ -105,7 +105,7 @@ _TEXTOS: dict[str, dict[S, str]] = {
         S.TRABAJANDO: _YA_SE_TRABAJO_SIN_SALIDA,
         S.CHECK_OUT: (
             "Este turno ya se trabajó, no se puede cancelar. Finalizalo y "
-            "pagalo; si hubo un problema, escribinos desde Soporte."
+            "pagalo; si salió mal, avisalo con «Hubo un problema»."
         ),
         S.FINALIZADO: "Este turno ya se trabajó, no se puede cancelar.",
         S.PAGADO: "Este turno ya se trabajó y se pagó, no se puede cancelar.",

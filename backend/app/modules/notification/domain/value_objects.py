@@ -38,6 +38,13 @@ class NotificationType(str, Enum):
     CHECK_OUT_REMINDER = "check_out_reminder"
     WORKER_NOT_CHECKED_OUT = "worker_not_checked_out"
     CHECK_OUT_MARKED = "check_out_marked"
+    # ADR-0057. «Hubo un problema»: a la otra parte cuando una avisa (a la
+    # persona, `problem_reported`; al comercio, `worker_reported_problem`), y a
+    # las dos cuando se resuelve.
+    PROBLEM_REPORTED = "problem_reported"
+    WORKER_REPORTED_PROBLEM = "worker_reported_problem"
+    PROBLEM_RESOLVED = "problem_resolved"
+    SHIFT_PROBLEM_RESOLVED = "shift_problem_resolved"
     SHIFT_REOPENED = "shift_reopened"
     CHAT_MESSAGE = "chat_message"
     REVIEW_RECEIVED = "review_received"
@@ -140,6 +147,8 @@ _DEEP_LINKS: dict[NotificationType, str] = {
     NotificationType.CONFIRM_REMINDER: "/my-shifts",
     NotificationType.CHECK_OUT_REMINDER: "/my-shifts",
     NotificationType.CHECK_OUT_MARKED: "/my-shifts",
+    NotificationType.PROBLEM_REPORTED: "/my-shifts",
+    NotificationType.PROBLEM_RESOLVED: "/my-shifts",
     # Ya no es suyo: cada aviso trae su link (el turno, si se puede volver a
     # postular); el respaldo es el Inicio, con otros turnos.
     NotificationType.ASSIGNMENT_ENDED: "/feed",
@@ -172,6 +181,8 @@ _DEEP_LINKS: dict[NotificationType, str] = {
     NotificationType.WORKER_NOT_RECONFIRMED: "/shifts",
     NotificationType.WORKER_CONFIRMED_PAID: "/shifts",
     NotificationType.WORKER_REPORTED_UNPAID: "/shifts",
+    NotificationType.WORKER_REPORTED_PROBLEM: "/shifts",
+    NotificationType.SHIFT_PROBLEM_RESOLVED: "/shifts",
     # Sólo al comercio (ADR-0015): si había un trabajador asignado sin
     # confirmar, no se lo penaliza ni se le avisa nada — no es una noticia
     # accionable para él, el momento ya pasó.

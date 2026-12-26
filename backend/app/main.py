@@ -55,6 +55,8 @@ from app.modules.notification.infrastructure.quota_watch import run_quota_watch
 from app.modules.notification.infrastructure.push_tasks import shutdown_pending_pushes
 from app.modules.review.api.routes import admin_router as review_admin_router
 from app.modules.review.api.routes import router as review_router
+from app.modules.shift.api.problem_routes import admin_router as shift_problem_admin_router
+from app.modules.shift.api.problem_routes import router as shift_problem_router
 from app.modules.shift.api.routes import router as shift_router
 from app.modules.shift.application.scheduler import start_scheduler
 from app.modules.shift.application.scheduler_signal import notify_scheduler, reloj_en_marcha
@@ -324,6 +326,8 @@ app.include_router(worker_router, prefix="/api/v1")
 app.include_router(verification_router, prefix="/api/v1")
 app.include_router(company_router, prefix="/api/v1")
 app.include_router(shift_router, prefix="/api/v1")
+app.include_router(shift_problem_router, prefix="/api/v1")
+app.include_router(shift_problem_admin_router, prefix="/api/v1")
 app.include_router(assistant_router, prefix="/api/v1")
 app.include_router(matching_router, prefix="/api/v1")
 app.include_router(matching_search_router, prefix="/api/v1")

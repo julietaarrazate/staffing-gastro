@@ -15,6 +15,7 @@ from sqlalchemy import (
     Numeric,
     String,
     UniqueConstraint,
+    and_,
     false,
     func,
 )
@@ -110,6 +111,22 @@ class ShiftModel(Base):
         DateTime(timezone=True), nullable=True
     )
     unpaid_report_ticket_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True)
+    # «Hubo un problema» (ADR-0057, migración 0084). Todas aceptan vacío. Sin
+    # FK a `users` ni a la consulta: son un registro, y no tienen que impedir
+    # borrar la cuenta de la admin ni la consulta.
+    problem_reported_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    problem_reported_by: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    problem_reason: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    problem_ticket_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True)
+    problem_resolved_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    problem_resolution: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    problem_resolved_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), nullable=True
+    )
 
     no_show_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_no_show_worker_profile_id: Mapped[uuid.UUID | None] = mapped_column(
@@ -256,6 +273,18 @@ Index(
     ShiftModel.no_show_at,
     postgresql_where=ShiftModel.no_show_at.is_not(None),
     sqlite_where=ShiftModel.no_show_at.is_not(None),
+)
+# Avisos de problema abiertos (0084, ADR-0057): los busca la administración y
+# cada pasada del scheduler; son un puñado.
+Index(
+    "ix_shifts_open_problem",
+    ShiftModel.problem_reported_at,
+    postgresql_where=and_(
+        ShiftModel.problem_reported_at.is_not(None), ShiftModel.problem_resolved_at.is_(None)
+    ),
+    sqlite_where=and_(
+        ShiftModel.problem_reported_at.is_not(None), ShiftModel.problem_resolved_at.is_(None)
+    ),
 )
 
 

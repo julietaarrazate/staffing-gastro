@@ -18,6 +18,10 @@ from app.modules.application.domain.value_objects import MotivoDesasignacion
 from app.modules.notification.domain.value_objects import NotificationType
 from app.modules.shift.application.scheduler_signal import notify_scheduler
 from app.modules.shift.domain.entities import Reapertura, Shift
+from app.modules.shift.domain.problema import (
+    SIGUE_EN_PAUSA_A_LA_PERSONA,
+    SIGUE_EN_PAUSA_AL_COMERCIO,
+)
 from app.modules.shift.domain.salida import SALIDA_SOLA
 
 logger = logging.getLogger(__name__)
@@ -217,7 +221,12 @@ class PlazosMixin:
                 "El comercio marcó tu salida",
                 (
                     f"{await self._shift_name_with_company(updated)}: no la habías "
-                    "marcado. No afecta tu reputación. Te avisamos cuando cierre el turno."
+                    "marcado. No afecta tu reputación. "
+                    + (
+                        SIGUE_EN_PAUSA_A_LA_PERSONA
+                        if updated.problem_open
+                        else "Te avisamos cuando cierre el turno."
+                    )
                 ),
                 link=f"/my-shifts?turno={updated.id}",
             )
@@ -240,13 +249,21 @@ class PlazosMixin:
         if not claimed or updated.worker_profile_id is None or not updated.awaits_check_out():
             return updated
         turno = f"\"{updated.title or updated.position.label}\""
+        # En pausa por un aviso de problema (ADR-0057) la salida se sigue
+        # pidiendo, pero sin prometer un cierre que el comercio no puede hacer.
+        en_pausa = updated.problem_open
         await self._notify_worker(
             updated.worker_profile_id,
             NotificationType.CHECK_OUT_REMINDER,
             "¿Ya terminaste?",
             (
-                f"Cuando termines, marcá tu salida de {turno}: así el comercio puede "
-                "cerrar el turno y registrar el pago. Podés hacerlo desde donde estés."
+                f"Cuando termines, marcá tu salida de {turno}"
+                + (
+                    ". "
+                    if en_pausa
+                    else ": así el comercio puede cerrar el turno y registrar el pago. "
+                )
+                + "Podés hacerlo desde donde estés."
             ),
             link=f"/my-shifts?turno={updated.id}",
         )
@@ -257,9 +274,9 @@ class PlazosMixin:
                 NotificationType.WORKER_NOT_CHECKED_OUT,
                 f"{nombre} todavía no marcó la salida",
                 (
-                    f"Terminó el horario de {turno}. Si ya se fue, tocá «Ya se fue» "
-                    "para poder cerrar el turno. Si sigue trabajando, no hace falta "
-                    "que hagas nada."
+                    f"Terminó el horario de {turno}. Si ya se fue, tocá «Ya se fue»"
+                    + ("" if en_pausa else " para poder cerrar el turno")
+                    + ". Si sigue trabajando, no hace falta que hagas nada."
                 ),
                 link=f"/shifts?turno={updated.id}",
             )
@@ -287,8 +304,12 @@ class PlazosMixin:
                 "Marcamos tu salida",
                 (
                     f"{pasaron} de {await self._shift_name_with_company(updated)} y "
-                    "nadie la había marcado. No afecta tu reputación. Te avisamos "
-                    "cuando el comercio cierre el turno."
+                    "nadie la había marcado. No afecta tu reputación. "
+                    + (
+                        SIGUE_EN_PAUSA_A_LA_PERSONA
+                        if updated.problem_open
+                        else "Te avisamos cuando el comercio cierre el turno."
+                    )
                 ),
                 link=f"/my-shifts?turno={updated.id}",
             )
@@ -302,8 +323,12 @@ class PlazosMixin:
                 f"Marcamos la salida de {nombre}",
                 (
                     f"{pasaron} de \"{updated.title or updated.position.label}\" y nadie la "
-                    "había marcado. Te falta cerrar el turno, para calificar y "
-                    "registrar el pago."
+                    "había marcado. "
+                    + (
+                        SIGUE_EN_PAUSA_AL_COMERCIO
+                        if updated.problem_open
+                        else "Te falta cerrar el turno, para calificar y registrar el pago."
+                    )
                 ),
                 link=f"/shifts?turno={updated.id}",
             )

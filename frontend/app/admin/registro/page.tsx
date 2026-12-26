@@ -11,6 +11,7 @@ import { api } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
 import { formatDayMonth, formatShiftTime } from "@/lib/datetime";
+import { RESULTADOS } from "@/lib/problema";
 import { Button, EmptyState, ErrorBanner, Skeleton } from "@/components/ui";
 import { ShieldIcon } from "@/components/icons";
 import { AdminHeading } from "@/components/admin/AdminStats";
@@ -41,6 +42,7 @@ const ACCIONES: Record<string, { verbo: string; a: boolean }> = {
   ver_como: { verbo: "entró a ver la app como", a: false },
   corregir_nombre: { verbo: "corrigió el nombre de", a: false },
   cerrar_turno: { verbo: "cerró un turno", a: false },
+  resolver_problema: { verbo: "resolvió el aviso de problema de un turno", a: false },
   registrar_compromiso: { verbo: "registró el compromiso de pago de", a: false },
   borrar_compromiso: { verbo: "borró el compromiso de pago de", a: false },
   borrar_contacto_encuesta: { verbo: "borró el contacto de una respuesta de la encuesta", a: false },
@@ -81,7 +83,14 @@ function Fila({ accion }: { accion: AdminAction }) {
           </>
         )}
       </p>
-      {accion.reason && <p className="mt-0.5 text-sm text-ink-soft">Motivo: {accion.reason}</p>}
+      {accion.reason &&
+        (accion.action === "resolver_problema" ? (
+          <p className="mt-0.5 text-sm text-ink-soft">
+            Resultado: {RESULTADOS.find((r) => r.valor === accion.reason)?.texto ?? accion.reason}
+          </p>
+        ) : (
+          <p className="mt-0.5 text-sm text-ink-soft">Motivo: {accion.reason}</p>
+        ))}
       <p className="mt-0.5 text-xs text-ink-soft">
         {formatDayMonth(accion.created_at)} · {formatShiftTime(accion.created_at)}
       </p>

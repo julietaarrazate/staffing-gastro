@@ -182,6 +182,15 @@ export interface Shift {
   worker_confirmed_paid_at?: string | null;
   worker_reported_unpaid_at?: string | null;
   unpaid_report_opens_at?: string | null;
+  // «Hubo un problema» (ADR-0057): una de las dos partes avisó que el turno
+  // salió mal. Mientras `problem_open` el turno está en pausa: no se cierra ni
+  // se cancela. Sólo llegan a las dos partes; el motivo no viaja acá.
+  problem_reported_at?: string | null;
+  problem_reported_by?: QuienAviso | null;
+  problem_resolved_at?: string | null;
+  problem_resolution?: ResultadoDeProblema | null;
+  problem_open?: boolean | null;
+  can_report_problem?: boolean | null;
   // No-show (ADR-0007): registro auditable de cuándo/quién fue marcado
   // ausente antes de que el turno se reabra a `buscando_personal`.
   no_show_at: string | null;
@@ -558,6 +567,42 @@ export interface WorkerEarnings {
   shifts_completed: number;
 }
 
+/** «Hubo un problema» (ADR-0057). Espejan `shift/domain/problema.py`. */
+export type QuienAviso = "persona" | "comercio";
+export type MotivoDeProblema =
+  | "me_mandaron_antes"
+  | "no_era_lo_acordado"
+  | "se_fue_antes"
+  | "no_hizo_el_trabajo"
+  | "maltrato"
+  | "otro";
+export type ResultadoDeProblema = "trabajado" | "parcial" | "persona_se_fue" | "comercio_no_dejo";
+
+/** Un aviso de problema abierto, como lo ve la administración. */
+export interface ShiftProblem {
+  shift_id: string;
+  title: string | null;
+  position: WorkerSkill;
+  start_at: string;
+  end_at: string;
+  status: ShiftStatus;
+  check_in_at: string | null;
+  check_out_at: string | null;
+  check_out_by: "comercio" | "oido" | null;
+  pay_amount: string;
+  company_name: string | null;
+  company_user_id: string | null;
+  worker_name: string | null;
+  worker_user_id: string | null;
+  reported_at: string;
+  reported_by: QuienAviso;
+  reason: MotivoDeProblema | null;
+  reason_label: string | null;
+  ticket_id: string | null;
+  respond_by: string;
+  closes_alone_at: string;
+}
+
 export type NotificationType =
   | "shift_assigned"
   | "shift_confirmed"
@@ -573,6 +618,11 @@ export type NotificationType =
   | "check_out_reminder"
   | "worker_not_checked_out"
   | "check_out_marked"
+  // ADR-0057: «hubo un problema». Al que no avisó, y a los dos al resolverse.
+  | "problem_reported"
+  | "worker_reported_problem"
+  | "problem_resolved"
+  | "shift_problem_resolved"
   | "shift_reopened"
   | "chat_message"
   | "review_received"
@@ -999,6 +1049,8 @@ export interface Funnel {
 export interface AdminTodayCounts {
   urgent_uncovered: number;
   no_shows_today: number;
+  /** Turnos en pausa por un aviso de problema (ADR-0057). Un servidor anterior no lo manda. */
+  open_problems?: number;
 }
 
 export interface PeriodSummary {

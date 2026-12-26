@@ -129,6 +129,12 @@ ADMIN_CHECK_OUT_STATUSES: frozenset[ShiftStatus] = frozenset(
     {ShiftStatus.CHECK_IN, ShiftStatus.TRABAJANDO}
 )
 
+# Estados en los que cualquiera de las dos partes puede avisar «hubo un
+# problema» (ADR-0057): con la llegada marcada y el turno sin cerrar.
+PROBLEM_REPORT_STATUSES: frozenset[ShiftStatus] = ADMIN_CHECK_OUT_STATUSES | {
+    ShiftStatus.CHECK_OUT
+}
+
 
 @dataclass(frozen=True)
 class AdminClosePlan:

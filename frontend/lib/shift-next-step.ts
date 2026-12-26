@@ -7,6 +7,7 @@ import {
   limiteParaConfirmar,
   salidaSolaPhrase,
 } from "@/lib/plazos-turno";
+import { enPausa, textoDeLaResolucion } from "@/lib/problema";
 import type { Shift, ShiftStatus } from "@/lib/types";
 import { reofferedHint } from "@/lib/turno-reofrecido";
 
@@ -221,7 +222,10 @@ function pasoPorLaHora(shift: Shift, name: string | null, now: number): NextStep
     };
   }
   if (canceladoTrasLaLlegada(shift)) {
-    const que = `Se canceló con ${name ?? "la persona"} ya en el local.`;
+    // Si lo cerró Oído al resolver un aviso de problema (ADR-0057), nadie lo canceló.
+    const que =
+      textoDeLaResolucion(shift.problem_resolution, "comercio") ??
+      `Se canceló con ${name ?? "la persona"} ya en el local.`;
     if (shift.paid_at) return { hint: `${que} Ya marcaste que le pagaste.`, action: null };
     // Si ya dijo que cobró o que no, el panel lo muestra debajo: no se repite.
     if (shift.worker_confirmed_paid_at) return { hint: que, action: null };
@@ -241,6 +245,9 @@ function pasoPorLaHora(shift: Shift, name: string | null, now: number): NextStep
 
 export function nextStepFor(shift: Shift, now: number = Date.now()): NextStep {
   const name = firstNameOf(shift.worker_name);
+  // En pausa por un aviso de problema (ADR-0057) el comercio no lo cierra: el
+  // servidor lo rechaza. La pausa la dice su propia caja (`EstadoDelProblema`).
+  if (enPausa(shift) && shift.status === "check_out") return { hint: "", action: null };
   const porLaHora = pasoPorLaHora(shift, name, now);
   if (porLaHora) return porLaHora;
   const status = effectiveStatus(shift);

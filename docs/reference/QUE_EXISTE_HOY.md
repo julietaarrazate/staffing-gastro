@@ -116,6 +116,18 @@ listados más abajo.
   72 Oído lo cierra con la puntualidad de la llegada; la persona ya puede
   calificar y el comercio, marcarlo como pagado. La persona lo ve en «Mis
   turnos» mientras espera, y el panel del comercio dice cuándo se cierra solo.
+- **«Hubo un problema»** (2026-12-26,
+  [ADR-0057](../adr/ADR-0057-hubo-un-problema.md)): desde que se marca la llegada
+  y hasta que el turno se cierra, cualquiera de las dos partes puede avisar que
+  salió mal: la persona desde «Mis turnos» y el comercio desde «Más» del turno.
+  Elige un motivo y puede contar qué pasó. El turno queda **en pausa**: no se
+  cierra, no se cancela y no le cambia la reputación a nadie. A la otra parte se
+  le avisa (sin el motivo ni lo escrito) y tiene 48 horas para contar su versión
+  por Soporte. Lo resuelve la administración en `/admin/problemas`: se trabajó,
+  se trabajó una parte, la persona se fue o el comercio no la dejó trabajar; sólo
+  los dos últimos cuentan en contra de alguien, y lo trabajado se paga igual. Si
+  nadie lo resuelve en 7 días, se cierra solo y sin efectos. Los plazos de pago
+  corren desde la resolución.
 - **La persona dice si cobró** (2026-11-27): en un turno terminado, «¿Ya
   cobraste este turno?» con «Sí, cobré» (definitivo) y «Todavía no» (una vez;
   desde que el comercio marca «pagado», o 24 h después del fin si no marcó
