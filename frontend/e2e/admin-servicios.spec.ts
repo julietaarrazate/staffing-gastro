@@ -352,8 +352,121 @@ test("las flechas se apagan al llegar a los límites del almanaque", async ({ pa
   await expect(anterior).toBeEnabled();
 });
 
+// Pasar la hoja con el dedo (o el mouse): a la izquierda, el mes que sigue (Julieta, 2026-12-26).
+/** Arrastra sobre la hoja, desde el centro, `dx`/`dy` px en varios pasos. `aMitad` corre antes de soltar. */
+async function arrastrar(page: Page, dx: number, dy = 0, aMitad?: () => Promise<void>) {
+  const dias = page.locator("[data-mes] [data-fecha]").first().locator("..");
+  await dias.scrollIntoViewIfNeeded();
+  const caja = (await dias.boundingBox())!;
+  const x = caja.x + caja.width / 2;
+  const y = caja.y + caja.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx, y + dy, { steps: 8 });
+  await aMitad?.();
+  await page.mouse.up();
+}
+
+test("arrastrar la hoja de costado pasa de mes, y la hoja sigue al dedo", async ({ page }) => {
+  await panel(page, VENCIMIENTOS);
+  const vencimientos = await abrir(page);
+  const mes = (nombre: string) => vencimientos.getByRole("heading", { name: nombre });
+  const vuela = page.getByTestId("hoja-que-vuela");
+
+  await arrastrar(page, -180, 0, async () => {
+    // Todavía apoyado: la hoja ya está en el aire.
+    await expect(vuela).toHaveCount(1);
+  });
+  await expect(vuela).toHaveCount(0);
+  await expect(mes("Enero 2027")).toBeVisible();
+  await expect(vencimientos).toContainText("En enero tenés");
+
+  await arrastrar(page, 180);
+  await expect(vuela).toHaveCount(0);
+  await expect(mes("Diciembre 2026")).toBeVisible();
+  await expect(vencimientos).toContainText("En diciembre te quedan");
+
+  // Las flechas siguen como estaban.
+  await vencimientos.getByRole("button", { name: "Mes siguiente" }).click();
+  await expect(vuela).toHaveCount(0);
+  await expect(mes("Enero 2027")).toBeVisible();
+});
+
+// Para adelante, lo de abajo se redibuja con el mes nuevo apenas arranca el gesto: el día en
+// el que se apoyó el dedo deja de existir. Con el dedo de verdad (toque del navegador, no mouse).
+test.describe("con el dedo", () => {
+  test.use({ hasTouch: true });
+
+  test("un arrastre largo que empieza en un día no se pierde cuando la hoja se redibuja", async ({ page }) => {
+    await panel(page, VENCIMIENTOS);
+    const vencimientos = await abrir(page);
+    const dia = vencimientos.getByRole("button", { name: "Lunes 28 de diciembre, 3 vencimientos", exact: true });
+    await dia.scrollIntoViewIfNeeded();
+    const caja = (await dia.boundingBox())!;
+    const [x, y] = [Math.min(caja.x + caja.width / 2, 330), caja.y + caja.height / 2];
+    const cdp = await page.context().newCDPSession(page);
+    const tocar = (type: "touchStart" | "touchMove" | "touchEnd", px?: number) =>
+      cdp.send("Input.dispatchTouchEvent", { type, touchPoints: px === undefined ? [] : [{ x: px, y }] });
+    await tocar("touchStart", x);
+    // Primero apenas: ya arrancó el gesto (y cambió el contenido) y todavía no alcanza para pasar.
+    for (let dx = 4; dx <= 20; dx += 4) await tocar("touchMove", x - dx);
+    await expect(page.getByTestId("hoja-que-vuela")).toHaveCount(1);
+    await expect(page.locator('[data-mes="2027-01"]')).toHaveCount(1);
+    for (let dx = 30; dx <= 200; dx += 10) await tocar("touchMove", x - dx);
+    await tocar("touchEnd");
+    await expect(page.getByTestId("hoja-que-vuela")).toHaveCount(0);
+    await expect(vencimientos.getByRole("heading", { name: "Enero 2027" })).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+});
+
+test("un toque, un arrastre vertical o uno que se arrepiente no cambian de mes", async ({ page }) => {
+  await panel(page, VENCIMIENTOS);
+  const vencimientos = await abrir(page);
+  const vuela = page.getByTestId("hoja-que-vuela");
+  const quieto = async () => {
+    await expect(vuela).toHaveCount(0);
+    await expect(vencimientos.getByRole("heading", { name: "Diciembre 2026" })).toBeVisible();
+  };
+  await arrastrar(page, -8);
+  await quieto();
+  await arrastrar(page, -40, -120);
+  await quieto();
+  // Poco recorrido y sin latigazo: la hoja vuelve a su lugar.
+  await arrastrar(page, -40, 0, () => page.waitForTimeout(200));
+  await quieto();
+  await expect(vencimientos).toContainText("En diciembre te quedan");
+
+  // Un movimiento de 8 px sobre un día sigue siendo tocarlo.
+  const dia = vencimientos.getByRole("button", { name: "Lunes 28 de diciembre, 3 vencimientos", exact: true });
+  await dia.scrollIntoViewIfNeeded();
+  const caja = (await dia.boundingBox())!;
+  await page.mouse.move(caja.x + 20, caja.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(caja.x + 28, caja.y + 20);
+  await page.mouse.up();
+  await expect(page.getByRole("dialog", { name: "Lunes 28 de diciembre" })).toBeVisible();
+});
+
+test("en el límite del almanaque, arrastrar hacia ese lado no hace nada", async ({ page }) => {
+  await panel(page, VENCIMIENTOS, { desde: HOY });
+  const vencimientos = await abrir(page);
+  await arrastrar(page, 180);
+  await expect(page.getByTestId("hoja-que-vuela")).toHaveCount(0);
+  await expect(vencimientos.getByRole("heading", { name: "Diciembre 2026" })).toBeVisible();
+});
+
 test.describe("con «reducir movimiento»", () => {
   test.use({ reducedMotion: "reduce" });
+
+  test("arrastrar cambia de mes sin la hoja que vuela", async ({ page }) => {
+    await panel(page, VENCIMIENTOS);
+    const vencimientos = await abrir(page);
+    await arrastrar(page, -180, 0, async () => {
+      await expect(page.getByTestId("hoja-que-vuela")).toHaveCount(0);
+    });
+    await expect(vencimientos.getByRole("heading", { name: "Enero 2027" })).toBeVisible();
+  });
 
   test("el cambio de mes es inmediato, sin la hoja que vuela", async ({ page }) => {
     await panel(page, VENCIMIENTOS);

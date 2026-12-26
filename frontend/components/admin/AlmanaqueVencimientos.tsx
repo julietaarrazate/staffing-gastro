@@ -10,11 +10,12 @@
 // por cuadro, igual que en el modelo. Qué día vence cada cosa lo manda el
 // backend (`fechas`); acá no se calcula ninguna repetición.
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { Button, EmptyState } from "@/components/ui";
 import { CalendarIcon } from "@/components/icons";
 import { cn } from "@/lib/cn";
+import { pasaLaHoja, rumboDelGesto } from "@/lib/gesto-hoja";
 import { useEscapeLayer } from "@/lib/use-escape-layer";
 import {
   DIAS_DE_LA_SEMANA,
@@ -314,6 +315,30 @@ function ponerCuadro(v: HojaQueVuela, sombra: HTMLElement, p: number) {
   sombra.style.opacity = (entre(e * 8) * entre(bajo / (v.alto * 0.2))).toFixed(3);
 }
 
+/** Para que la hoja siga al dedo parejo: el inverso del suavizado de `ponerCuadro`. */
+const delDedo = (f: number) => (f < 0.5 ? Math.sqrt(f / 2) : 1 - Math.sqrt((1 - f) / 2));
+
+/** El dedo (o el mouse) apoyado en la hoja. Se muta en el lugar: no dibuja nada solo. */
+type Gesto = {
+  id: number;
+  x0: number;
+  y0: number;
+  /** Última posición, hora y velocidad (px/ms), para reconocer el latigazo. */
+  x: number;
+  t: number;
+  v: number;
+  ancho: number;
+  /** `null` hasta que se sabe que va de costado. */
+  paso: 1 | -1 | null;
+  /** Cuánto del giro lleva hecho, de 0 a 1, en la medida de `ponerCuadro`. */
+  giro: number;
+  /** `null` mientras sigue apoyado; después, si la hoja pasa o vuelve. */
+  pasa: boolean | null;
+  /** Las pone la hoja que vuela cuando ya está armada. */
+  mover?: () => void;
+  soltar?: () => void;
+};
+
 const sinMovimiento = () => typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Lo que dice arriba del taco: cuántos vencimientos tiene el mes que se ve. */
@@ -386,14 +411,18 @@ export default function AlmanaqueVencimientos({
   const [mes, setMes] = useState(() => mesDe(hoy));
   const [mesDelRotulo, setMesDelRotulo] = useState(mes);
   const [cambiando, setCambiando] = useState(false);
-  // La hoja que está volando: qué mes lleva dibujado y a cuál se va.
-  const [vuelo, setVuelo] = useState<{ paso: 1 | -1; mes: string; destino: string } | null>(null);
+  // La hoja que está volando: qué mes lleva dibujado, de cuál sale y a cuál se
+  // va, y el dedo que la lleva (`null` si salió de una flecha).
+  const [vuelo, setVuelo] = useState<{ paso: 1 | -1; mes: string; origen: string; destino: string; gesto: Gesto | null } | null>(null);
   // El día desplegado. `tarjeta` guarda el último, para que no se vacíe mientras se cierra.
   const [abierto, setAbierto] = useState<string | null>(null);
   const [tarjeta, setTarjeta] = useState<Tarjeta | null>(null);
   const [entra, setEntra] = useState(false);
 
   const pasando = useRef(false);
+  const gestoRef = useRef<Gesto | null>(null);
+  // Un arrastre no es un toque: el clic que el navegador manda al soltar se descarta.
+  const huboArrastre = useRef(false);
   const mesRef = useRef<HTMLDivElement>(null);
   const paginaRef = useRef<HTMLDivElement>(null);
   const moldeRef = useRef<HTMLDivElement>(null);
@@ -456,21 +485,90 @@ export default function AlmanaqueVencimientos({
     return () => document.removeEventListener("click", alTocar);
   }, [abierto]);
 
-  function pasar(paso: 1 | -1) {
+  const destinoDe = (paso: 1 | -1) => {
     const destino = mesMas(mes, paso);
-    if (pasando.current || destino < mesDe(desde) || destino > mesDe(hasta)) return;
+    return pasando.current || destino < mesDe(desde) || destino > mesDe(hasta) ? null : destino;
+  };
+
+  /** Echa a volar la hoja: sola (flecha) o llevada por el dedo (`gesto`). */
+  function despegar(paso: 1 | -1, destino: string, gesto: Gesto | null) {
+    pasando.current = true;
+    // Para adelante se enrolla la hoja de ahora (y abajo ya está la nueva);
+    // para atrás se desenrolla la anterior sobre la de ahora.
+    setVuelo({ paso, mes: paso > 0 ? mes : destino, origen: mes, destino, gesto });
+    if (paso > 0) setMes(destino);
+  }
+
+  function pasar(paso: 1 | -1) {
+    const destino = destinoDe(paso);
+    if (destino === null) return;
     cerrar();
     if (sinMovimiento()) {
       setMes(destino);
       setMesDelRotulo(destino);
       return;
     }
-    pasando.current = true;
     setCambiando(true);
-    // Para adelante se enrolla la hoja de ahora (y abajo ya está la nueva);
-    // para atrás se desenrolla la anterior sobre la de ahora.
-    setVuelo({ paso, mes: paso > 0 ? mes : destino, destino });
-    if (paso > 0) setMes(destino);
+    despegar(paso, destino, null);
+  }
+
+  // ── Con el dedo: a la izquierda, el mes que sigue; a la derecha, el anterior.
+  // De costado porque hacia arriba es como se baja la página.
+  function alApoyar(e: PointerEvent<HTMLDivElement>) {
+    if (!e.isPrimary || e.button !== 0) return;
+    huboArrastre.current = false;
+    if (pasando.current || (e.target as Element).closest(`.${estilos.desplegado}`)) return;
+    const { clientX: x, clientY: y, timeStamp: t, pointerId: id } = e;
+    gestoRef.current = { id, x0: x, y0: y, x, t, v: 0, ancho: e.currentTarget.offsetWidth, paso: null, giro: 0, pasa: null };
+  }
+
+  function alMover(e: PointerEvent<HTMLDivElement>) {
+    const g = gestoRef.current;
+    if (!g || e.pointerId !== g.id) return;
+    // El mouse se soltó afuera antes de arrancar.
+    if (e.buttons === 0) return alSoltar(e);
+    const dx = e.clientX - g.x0;
+    if (g.paso === null) {
+      const rumbo = rumboDelGesto(dx, e.clientY - g.y0);
+      if (rumbo === null) return;
+      if (rumbo === "vertical") {
+        gestoRef.current = null;
+        return;
+      }
+      huboArrastre.current = true;
+      const paso = dx < 0 ? 1 : -1;
+      const destino = destinoDe(paso);
+      if (destino === null) {
+        gestoRef.current = null;
+        return;
+      }
+      g.paso = paso;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      cerrar();
+      // Con «reducir movimiento» no hay hoja que siga al dedo: se decide al soltar.
+      if (!sinMovimiento()) despegar(paso, destino, g);
+    }
+    if (e.timeStamp > g.t) g.v = (e.clientX - g.x) / (e.timeStamp - g.t);
+    g.x = e.clientX;
+    g.t = e.timeStamp;
+    g.giro = delDedo(entre((-g.paso * dx) / g.ancho));
+    g.mover?.();
+  }
+
+  function alSoltar(e: PointerEvent<HTMLDivElement>) {
+    const g = gestoRef.current;
+    if (!g || e.pointerId !== g.id) return;
+    gestoRef.current = null;
+    if (g.paso === null) return;
+    // Si el dedo se quedó quieto antes de levantarse, no hay latigazo. Un gesto
+    // que el navegador se queda (`pointercancel`) nunca pasa la hoja.
+    const velocidad = e.timeStamp - g.t > 100 ? 0 : -g.paso * g.v;
+    g.pasa = e.type !== "pointercancel" && pasaLaHoja(-g.paso * (g.x - g.x0), velocidad, g.ancho);
+    if (sinMovimiento()) {
+      if (g.pasa) pasar(g.paso);
+      return;
+    }
+    g.soltar?.();
   }
 
   useLayoutEffect(() => {
@@ -478,6 +576,7 @@ export default function AlmanaqueVencimientos({
     const molde = moldeRef.current;
     const sombra = sombraRef.current;
     if (!vuelo || !elMes || !molde || !sombra) return;
+    const { gesto } = vuelo;
     const adelante = vuelo.paso > 0;
     // El taco se mide con el mes que había al tocar la flecha, como en el modelo:
     // para adelante la hoja de abajo ya es la nueva, así que se le cambia su alto
@@ -486,32 +585,51 @@ export default function AlmanaqueVencimientos({
       ? elMes.offsetHeight - (paginaRef.current?.offsetHeight ?? 0) + molde.offsetHeight
       : elMes.offsetHeight;
     const hoja = armarHojaQueVuela(molde, altoDelTaco);
-    ponerCuadro(hoja, sombra, adelante ? 0 : 1);
+    // `giro`: 0 = todavía no se pasó nada; 1 = ya está el mes de destino.
+    const poner = (giro: number) => ponerCuadro(hoja, sombra, adelante ? giro : 1 - giro);
+    poner(gesto?.giro ?? 0);
     elMes.appendChild(hoja.raiz);
-    const alRotulo = () => {
-      setMesDelRotulo(vuelo.destino);
-      setCambiando(false);
-    };
-    const reloj = window.setTimeout(alRotulo, 470);
-    const arranque = performance.now();
-    let pedido = requestAnimationFrame(function cuadro() {
-      const x = entre((performance.now() - arranque) / DURA);
-      ponerCuadro(hoja, sombra, adelante ? x : 1 - x);
-      if (x < 1) {
-        pedido = requestAnimationFrame(cuadro);
-        return;
-      }
-      // Llegó: la hoja de abajo pasa a ser la del mes nuevo en el mismo cuadro
-      // en que se saca la que voló (la limpieza de este efecto), sin parpadeo.
-      flushSync(() => {
-        if (!adelante) setMes(vuelo.destino);
-        alRotulo();
-        setVuelo(null);
+    let reloj = 0;
+    let pedido = 0;
+    const volar = (desdeGiro: number, hastaGiro: number, dura: number) => {
+      const llega = hastaGiro === 1 ? vuelo.destino : vuelo.origen;
+      const alRotulo = () => {
+        setMesDelRotulo(llega);
+        setCambiando(false);
+      };
+      reloj = window.setTimeout(alRotulo, Math.min(470, dura));
+      const arranque = performance.now();
+      pedido = requestAnimationFrame(function cuadro() {
+        const x = entre((performance.now() - arranque) / dura);
+        poner(desdeGiro + (hastaGiro - desdeGiro) * x);
+        if (x < 1) {
+          pedido = requestAnimationFrame(cuadro);
+          return;
+        }
+        // Llegó: la hoja de abajo pasa a ser la del mes que queda en el mismo cuadro
+        // en que se saca la que voló (la limpieza de este efecto), sin parpadeo.
+        flushSync(() => {
+          setMes(llega);
+          alRotulo();
+          setVuelo(null);
+        });
       });
-    });
+    };
+    if (!gesto) volar(0, 1, DURA);
+    else {
+      gesto.mover = () => poner(gesto.giro);
+      gesto.soltar = () => {
+        const hasta = gesto.pasa ? 1 : 0;
+        if (gesto.pasa) setCambiando(true);
+        volar(gesto.giro, hasta, Math.max(250, DURA * Math.abs(hasta - gesto.giro)));
+      };
+      // Se soltó antes de que la hoja estuviera armada (un latigazo).
+      if (gesto.pasa !== null) gesto.soltar();
+    }
     return () => {
       cancelAnimationFrame(pedido);
       window.clearTimeout(reloj);
+      if (gesto) gesto.mover = gesto.soltar = undefined;
       hoja.raiz.remove();
       sombra.style.opacity = "0";
       pasando.current = false;
@@ -541,7 +659,21 @@ export default function AlmanaqueVencimientos({
       </div>
 
       <section className={estilos.almanaque} aria-label="Almanaque de vencimientos">
-        <div className={estilos.mes} ref={mesRef}>
+        <div
+          className={estilos.mes}
+          ref={mesRef}
+          onPointerDown={alApoyar}
+          onPointerMove={alMover}
+          onPointerUp={alSoltar}
+          onPointerCancel={alSoltar}
+          onClickCapture={(e) => {
+            // `detail` 0: el «clic» del teclado, que no viene de un arrastre.
+            if (!huboArrastre.current || e.detail === 0) return;
+            huboArrastre.current = false;
+            e.preventDefault();
+            e.stopPropagation();
+          }}
+        >
           <div className={estilos.anillas} aria-hidden="true">
             {Array.from({ length: 12 }, (_, i) => (
               <span key={i} />
