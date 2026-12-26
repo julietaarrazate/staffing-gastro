@@ -65,6 +65,32 @@ corrigieron en el mismo cambio:
 - El aviso de «Hoy» se perdía como letra chica.
 - Las opciones del diálogo salían en el azul del navegador; van en tinta.
 
+Lo revisó otro agente, que no lo había escrito, buscando cómo romperlo. Encontró tres
+cosas y las tres se corrigieron, cada una con una prueba que falla con el código de antes:
+
+- **Con el turno en pausa, Oído seguía pidiendo que lo cerraran.** Al marcarse la salida
+  el comercio recibía «Cerralo para calificar y registrar el pago»; a los 15 minutos del
+  fin, «tocá "Ya se fue" para poder cerrar el turno»; a las 12 horas, «Te falta cerrar el
+  turno». Ahora esos avisos dicen que el turno sigue en pausa.
+- **Volver a la versión anterior y después a ésta podía dejar un turno pagado como
+  cancelado.** La versión anterior no conoce la pausa y cierra el turno; al volver, el
+  aviso seguía abierto y resolverlo pisaba el estado. Ahora, si el turno ya se cerró por
+  otro camino, sólo se cierra la marca.
+- **Un aviso podía quedar a medias.** Si fallaba abrir la consulta y la persona cerraba
+  el diálogo, el turno quedaba en pausa sin consulta y sin avisarle a nadie. Ahora lo
+  termina el reloj a los 2 minutos.
+
+Una segunda pasada, sobre esos tres arreglos, no encontró nada grave y dejó tres ajustes
+de borde, también hechos: el reloj no termina el aviso de un turno que ya se cerró; cerrar
+sólo la marca no corre los plazos del pago; y si alguien toca el turno en el instante en
+que se abre la consulta, la consulta queda anotada igual (antes quedaba suelta y el
+reintento abría otra).
+
+Revisó además, sin encontrar nada: los caminos que cierran o cancelan un turno, el pago y
+las reseñas en pausa, quién puede avisar (un ajeno recibe 404), que el motivo y el texto
+no le lleguen a la otra parte, dos resoluciones a la vez, los plazos de pago y la
+migración.
+
 Dos trampas de las pruebas, para quien siga:
 
 - `beforeEach(() => mock.mockReset())` devuelve el mock, y Vitest lo toma como la limpieza

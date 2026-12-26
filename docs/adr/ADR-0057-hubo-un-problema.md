@@ -49,13 +49,19 @@ no deja volver a la versión anterior de la app,
 [ADR-0052](./ADR-0052-volver-atras-con-la-base-migrada.md)). En pausa:
 
 - **No se cierra ni se cancela**, ni a mano ni por el reloj. La salida sí se sigue
-  marcando: es un dato, no un veredicto.
+  marcando: es un dato, no un veredicto. Los avisos de la salida («terminó el turno»,
+  «todavía no marcó la salida», «marcamos tu salida») dicen que el turno sigue en pausa
+  en lugar de pedirle al comercio que lo cierre.
 - **No le cambia la reputación a nadie.**
 - La otra parte recibe un aviso que dice que hay un problema y que el turno está en pausa,
   **sin el motivo ni lo que se escribió**, y tiene 48 horas para contar su versión por
   Soporte. Lo escrito lo lee sólo la administración.
 - Se abre una consulta de Soporte a nombre de quien avisó, y la administración recibe su
   aviso (ADR-0054) con enlace a `/admin/problemas`.
+- **Un aviso no queda a medias.** Primero se guarda la marca (el turno ya está en pausa)
+  y después se abren la consulta y los avisos. Si eso falla, quien avisó lo reintenta
+  desde el mismo diálogo; si lo cerró, a los 2 minutos lo termina el reloj (la consulta
+  dice que el texto no llegó a guardarse).
 
 ### 3. Lo resuelve la administración, con uno de cuatro resultados
 
@@ -91,6 +97,11 @@ pausa, nadie sabía si había algo que pagar.
 - Migración `0084`: siete columnas opcionales en `shifts` y un índice parcial sobre los
   avisos abiertos. Volver a la versión anterior es seguro (ADR-0052): no las lee, y los
   cuatro tipos de aviso nuevos se muestran como un aviso común.
+- **La versión anterior no conoce la pausa.** Si se vuelve a ella con turnos en pausa,
+  los cierra por el reloj como siempre. Al volver a ésta, esos turnos figuran todavía con
+  el aviso abierto: resolverlos (a mano o a los 7 días) cierra sólo la marca, anota lo
+  que de verdad pasó con el turno y no le cambia nada a nadie, tampoco los plazos del
+  pago (`Shift.resolve_problem` devuelve `False`).
 - Las reglas viven en `backend/app/modules/shift/domain/problema.py` y en la entidad
   (`Shift.report_problem`, `Shift.resolve_problem`); los casos de uso, en
   `application/problemas.py`; las rutas, en `api/problem_routes.py`. En la app:

@@ -74,6 +74,7 @@ from app.modules.shift.domain.exceptions import (
 from app.modules.shift.domain.lo_acordado import LoQueVio, con_gente_no_se_cambia
 from app.modules.shift.domain.nearby import FeedOrigin, closest_first, is_nearby, urgent_first
 from app.modules.shift.domain.mensajes import no_se_puede
+from app.modules.shift.domain.problema import SIGUE_EN_PAUSA_AL_COMERCIO
 from app.modules.shift.domain.punctuality import PASO_AVISO_AL_COMERCIO
 from app.modules.shift.domain.reconfirmacion import (
     PasoReconfirmacion,
@@ -2440,12 +2441,17 @@ class ShiftService(
         shift.check_out(latitude, longitude)
         updated = await self._shifts.update(shift)
         nombre = await self._worker_name(worker_profile_id) or "La persona elegida"
+        # En pausa por un aviso de problema no se le pide cerrarlo: no puede.
+        sigue = (
+            SIGUE_EN_PAUSA_AL_COMERCIO
+            if updated.problem_open
+            else "Cerralo para calificar y registrar el pago."
+        )
         await self._notify_company(
             updated.company_id,
             NotificationType.SHIFT_CHECKED_OUT,
             f"{nombre} terminó el turno",
-            f"Marcó la salida de {updated.title or updated.position.label}. "
-            "Cerralo para calificar y registrar el pago.",
+            f"Marcó la salida de {updated.title or updated.position.label}. {sigue}",
             link=f"/shifts?turno={updated.id}",
         )
         return updated

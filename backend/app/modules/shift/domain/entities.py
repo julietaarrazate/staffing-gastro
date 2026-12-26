@@ -1450,7 +1450,7 @@ class Shift:
         resultado: ResultadoDeProblema,
         admin_user_id: UUID | None,
         now: datetime | None = None,
-    ) -> None:
+    ) -> bool:
         """La administración (o el reloj, con `admin_user_id=None`) cierra el
         aviso y, con él, el turno. Cada resultado termina en un final que ya
         existía:
@@ -1461,21 +1461,43 @@ class Shift:
           (`cancelled_after_arrival`, ADR-0053): la persona puede decir si
           cobró lo que trabajó y el comercio marcar que lo pagó.
 
-        Qué se le suma a cada uno lo decide el caso de uso según el resultado."""
+        Qué se le suma a cada uno lo decide el caso de uso según el resultado.
+
+        Devuelve `False` si el turno **ya se había cerrado por otro camino**:
+        entonces sólo se cierra la marca y no se toca nada más. Con este código
+        no pasa (la pausa frena todo cierre), pero sí si se volvió a una
+        versión anterior, que no conoce la pausa (ADR-0052): esa versión lo
+        cierra por el reloj y hasta lo deja pagado, con las columnas del aviso
+        intactas. Resolverlo después como si siguiera en pausa convertiría un
+        turno pagado en cancelado, o contaría una ausencia sobre un turno que
+        ya sumó como trabajado. Queda anotado lo que de verdad pasó con el
+        turno, no lo que se eligió, y la marca se cierra con la fecha del
+        aviso: ese turno nunca estuvo en pausa, así que los plazos del pago
+        (`payment_due_from`) no se corren. Cuándo y quién la cerró queda en el
+        registro de la administración."""
         if not self.problem_open:
             raise ProblemReportNotAllowedError(NO_HAY_AVISO_ABIERTO)
         now = now or datetime.now(timezone.utc)
+        self.problem_resolved_by_user_id = admin_user_id
+        if self.status not in PROBLEM_REPORT_STATUSES:
+            self.problem_resolved_at = self.problem_reported_at
+            self.problem_resolution = (
+                ResultadoDeProblema.TRABAJADO
+                if self.status in (ShiftStatus.FINALIZADO, ShiftStatus.PAGADO)
+                else ResultadoDeProblema.PARCIAL
+            )
+            return False
         self.problem_resolved_at = now
         self.problem_resolution = resultado
-        self.problem_resolved_by_user_id = admin_user_id
         if resultado is ResultadoDeProblema.TRABAJADO:
             if self.status in ADMIN_CHECK_OUT_STATUSES:
                 self._mark_check_out(now, by=SalidaMarcadaPor.OIDO)
             self.finish()
-            return
+            return True
         self.status = ShiftStatus.CANCELADO
         self.confirm_by = None
         self._clear_en_route()
+        return True
 
     @property
     def payment_due_from(self) -> datetime:

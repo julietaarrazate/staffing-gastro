@@ -95,6 +95,11 @@ PLAZO_PARA_RESOLVER = timedelta(days=7)
 # El texto libre de quien avisa. Va a la consulta de Soporte, no al turno.
 MAX_DETALLE = 600
 
+# Un aviso queda a medias si la marca se guardó y falló lo que sigue (la
+# consulta de Soporte y los avisos). Mientras el diálogo está abierto lo
+# reintenta la persona; pasado este rato lo termina el reloj.
+ESPERA_PARA_COMPLETAR = timedelta(minutes=2)
+
 
 def responde_hasta(reported_at: datetime) -> datetime:
     return reported_at + PLAZO_PARA_RESPONDER
@@ -117,6 +122,17 @@ PROBLEMA_ABIERTO = (
 PROBLEMA_ABIERTO_PARA_LA_ADMIN = (
     "Este turno tiene un aviso de problema abierto: se resuelve desde "
     "«Problemas en turnos»."
+)
+# Lo que se dice de la salida mientras el turno está en pausa. La salida se
+# sigue marcando (es un dato), pero nadie tiene que cerrar nada ni se promete
+# un cierre: los avisos de siempre («cerralo para calificar y registrar el
+# pago») le pedirían al comercio algo que la pausa no lo deja hacer.
+SIGUE_EN_PAUSA_AL_COMERCIO = (
+    "El turno sigue en pausa por el aviso de problema: no hace falta que lo cierres."
+)
+SIGUE_EN_PAUSA_A_LA_PERSONA = (
+    "El turno sigue en pausa por el aviso de problema: te avisamos cuando Oído "
+    "lo resuelva."
 )
 TODAVIA_NO_EMPEZO = (
     "Desde acá se puede avisar un problema cuando queda marcada la llegada. "

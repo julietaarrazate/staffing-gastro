@@ -19,12 +19,14 @@ from uuid import UUID
 from app.core.tz import format_inicio_art, to_art
 from app.modules.notification.domain.admin_alerts import AdminAlert, AdminAlertKind
 from app.modules.notification.domain.value_objects import NotificationType
+from app.modules.shift.application.scheduler_signal import notify_scheduler
 from app.modules.shift.domain.cobro import PLAZO_DE_PAGO_A_TIEMPO
 from app.modules.shift.domain.entities import Shift
 from app.modules.shift.domain.exceptions import (
     ProblemReportNotAllowedError,
     ShiftConcurrentModificationError,
 )
+from app.modules.shift.domain.value_objects import PROBLEM_REPORT_STATUSES
 from app.modules.shift.domain.problema import (
     ETIQUETA_DEL_MOTIVO,
     MAX_DETALLE,
@@ -81,9 +83,11 @@ class ProblemasMixin:
         shift: Shift,
         by: QuienAviso,
         reason: MotivoDeProblema,
-        detail: str,
+        detail: str | None,
         now: datetime | None,
     ) -> Shift:
+        """`detail=None` es el reloj terminando un aviso que quedó a medias
+        (`complete_problem_report`): lo que la persona haya escrito no llegó."""
         changed = shift.report_problem(by, reason, now)
         if changed:
             shift = await self._shifts.update(shift)
@@ -91,6 +95,9 @@ class ProblemasMixin:
                 "shift.problem_reported",
                 extra={"shift_id": str(shift.id), "by": by.value, "reason": reason.value},
             )
+            # Plazos nuevos para el reloj: terminar el aviso si lo que sigue
+            # falla, y cerrarlo solo si nadie lo resuelve.
+            notify_scheduler()
         # Lo que sigue (consulta y avisos) puede fallar después de que la marca
         # quedó guardada: el reintento lo completa. Sin consulta guardada, el
         # aviso todavía no terminó.
@@ -124,11 +131,23 @@ class ProblemasMixin:
                 extra={"shift_id": str(shift.id), "by": by.value},
             )
             abrir = False
+            # Un reintento que tampoco puede abrir la consulta no repite los
+            # avisos que ya salieron la primera vez.
+            if not changed:
+                return shift
         if abrir:
             assert self._payment_reports is not None and quien_user_id is not None
-            dicho = detail.strip()[:MAX_DETALLE]
-            cuenta = f" Contó: «{dicho}»" if dicho else " No escribió más detalle."
-            shift.problem_ticket_id = await self._payment_reports.open_problem_ticket(
+            dicho = (detail or "").strip()[:MAX_DETALLE]
+            if dicho:
+                cuenta = f" Contó: «{dicho}»"
+            elif detail is None:
+                cuenta = (
+                    " El aviso quedó a medias y lo que haya escrito no llegó a "
+                    "guardarse: conviene preguntarle qué pasó."
+                )
+            else:
+                cuenta = " No escribió más detalle."
+            ticket_id = await self._payment_reports.open_problem_ticket(
                 user_id=quien_user_id,
                 shift_id=shift.id,
                 subject=f"Hubo un problema en el turno del {fecha}",
@@ -139,7 +158,7 @@ class ProblemasMixin:
                     "Oído lo revise."
                 ),
             )
-            shift = await self._shifts.update(shift)
+            shift = await self._anotar_la_consulta(shift, ticket_id)
         if self._admin_alerts is not None:
             await self._admin_alerts.send(
                 AdminAlert(
@@ -182,6 +201,45 @@ class ProblemasMixin:
                 link=f"/my-shifts?turno={shift.id}",
             )
         return shift
+
+    async def _anotar_la_consulta(self, shift: Shift, ticket_id: UUID) -> Shift:
+        """Deja anotada en el turno la consulta recién abierta. Si en ese
+        instante alguien tocó el turno (la otra parte marcó la salida), se
+        anota sobre el turno como quedó: la consulta ya existe, y dejarla sin
+        anotar haría que el reintento abriera otra por lo mismo."""
+        shift.problem_ticket_id = ticket_id
+        try:
+            return await self._shifts.update(shift)
+        except ShiftConcurrentModificationError:
+            fresco = await self.get_shift(shift.id)
+            if fresco.problem_ticket_id is not None:
+                return fresco
+            fresco.problem_ticket_id = ticket_id
+            return await self._shifts.update(fresco)
+
+    async def complete_problem_report(self, shift_id: UUID) -> Shift:
+        """El reloj termina un aviso que quedó a medias: la marca se guardó (el
+        turno ya está en pausa) y falló abrir la consulta, así que no hubo
+        consulta, ni aviso a la administración, ni aviso a la otra parte, que
+        tiene 48 horas para contar su versión y no sabía que corrían.
+
+        Mientras el diálogo está abierto lo reintenta quien avisó; si lo cerró,
+        el botón ya no está (el turno tiene un aviso) y sin esto no lo
+        terminaba nadie. Si ya está completo, no hace nada; tampoco si el turno
+        ya se cerró por otro camino (`Shift.resolve_problem`): avisar «queda
+        en pausa» de un turno cerrado sería mentira."""
+        shift = await self.get_shift(shift_id)
+        if (
+            not shift.problem_open
+            or shift.status not in PROBLEM_REPORT_STATUSES
+            or shift.problem_ticket_id is not None
+            or shift.problem_reported_by is None
+            or shift.problem_reason is None
+        ):
+            return shift
+        return await self._report_problem(
+            shift, shift.problem_reported_by, shift.problem_reason, None, None
+        )
 
     # --- Administración y reloj ----------------------------------------------
 
@@ -229,10 +287,20 @@ class ProblemasMixin:
         - `COMERCIO_NO_DEJO`: una cancelación tardía para el comercio.
 
         Dos resoluciones a la vez: gana una sola, por la versión del turno
-        (ADR-0016); la otra falla antes de cualquier efecto."""
+        (ADR-0016); la otra falla antes de cualquier efecto.
+
+        Si el turno ya se había cerrado por otro camino (`Shift.resolve_problem`
+        devuelve `False`), sólo se cierra la marca: sin efectos y sin avisos,
+        porque para las dos partes no cambió nada."""
         shift = await self.get_shift(shift_id)
         worker_profile_id = shift.worker_profile_id
-        shift.resolve_problem(resultado, admin_user_id, now)
+        if not shift.resolve_problem(resultado, admin_user_id, now):
+            updated = await self._shifts.update(shift)
+            logger.warning(
+                "shift.problem_closed_without_effects",
+                extra={"shift_id": str(updated.id), "status": updated.status.value},
+            )
+            return updated
         if resultado is ResultadoDeProblema.TRABAJADO:
             # El aviso de «ya podés calificar» va en el de la resolución.
             updated = await self._save_finished(shift, avisar=False)

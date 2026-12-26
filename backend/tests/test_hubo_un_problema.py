@@ -27,6 +27,7 @@ from app.modules.shift.domain.exceptions import (
     ProblemReportNotAllowedError,
 )
 from app.modules.shift.domain.problema import (
+    ESPERA_PARA_COMPLETAR,
     MOTIVOS_POR_PARTE,
     PLAZO_PARA_RESOLVER,
     PLAZO_PARA_RESPONDER,
@@ -34,7 +35,7 @@ from app.modules.shift.domain.problema import (
     QuienAviso,
     ResultadoDeProblema,
 )
-from app.modules.shift.domain.salida import SalidaMarcadaPor
+from app.modules.shift.domain.salida import AVISO_DE_SALIDA, SALIDA_SOLA, SalidaMarcadaPor
 from app.modules.shift.domain.value_objects import ShiftStatus
 from app.modules.shift.infrastructure.models import ShiftModel
 from app.modules.shift.infrastructure.support_gateway import SupportPaymentReportOpener
@@ -209,6 +210,40 @@ def test_los_otros_resultados_lo_cierran_como_cancelado_con_la_persona_ahi(resul
     assert turno.problem_resolved_by_user_id is None
     # «Todavía no cobré» se abre 24 h después de la resolución, no del fin.
     assert turno.unpaid_report_opens_at == cuando + PLAZO_PARA_AVISAR_QUE_NO_COBRO
+
+
+@pytest.mark.parametrize(
+    ("estado", "queda_anotado"),
+    [
+        (ShiftStatus.PAGADO, ResultadoDeProblema.TRABAJADO),
+        (ShiftStatus.FINALIZADO, ResultadoDeProblema.TRABAJADO),
+        (ShiftStatus.CANCELADO, ResultadoDeProblema.PARCIAL),
+    ],
+)
+@pytest.mark.parametrize("elegido", list(ResultadoDeProblema))
+def test_si_el_turno_ya_se_cerro_por_otro_camino_solo_se_cierra_la_marca(
+    estado, queda_anotado, elegido
+):
+    """Si se vuelve a una versión anterior (ADR-0052), que no conoce la pausa,
+    esa versión cierra el turno por el reloj y hasta lo deja pagado, con el
+    aviso todavía abierto en la base. Resolverlo después no puede convertir un
+    turno pagado en cancelado ni cerrarlo dos veces: se cierra la marca, con lo
+    que de verdad pasó, y el turno queda como estaba."""
+    turno = _con_aviso()
+    turno.status = estado  # como lo dejó el código anterior
+
+    assert turno.resolve_problem(elegido, uuid4(), AHORA + timedelta(days=5)) is False
+
+    assert turno.status is estado
+    assert not turno.problem_open
+    assert turno.problem_resolution is queda_anotado
+    # Nunca estuvo en pausa: los plazos del pago no se corren a hoy.
+    assert turno.problem_resolved_at == turno.problem_reported_at
+    assert turno.payment_due_from == turno.end_at
+
+
+def test_resolver_un_turno_en_pausa_dice_que_lo_cerro():
+    assert _con_aviso().resolve_problem(ResultadoDeProblema.PARCIAL, None, AHORA) is True
 
 
 def test_sin_aviso_abierto_no_hay_nada_que_resolver():
@@ -468,6 +503,227 @@ async def test_si_la_consulta_falla_el_reintento_termina_el_aviso(
     assert segunda.status_code == 200, segunda.text
     assert (await _fila(session_factory, shift_id)).problem_ticket_id is not None
     assert len(await _avisos(client, employer, "worker_reported_problem")) == 1
+
+
+@pytest.mark.asyncio
+async def test_si_quien_aviso_no_reintenta_el_aviso_lo_termina_el_reloj(
+    client, session_factory, monkeypatch
+):
+    """Si falla abrir la consulta y la persona cierra el diálogo, el botón ya no
+    está (el turno tiene un aviso): quedaba en pausa sin consulta, sin que la
+    administración se enterara y sin que la otra parte supiera que tenía 48
+    horas para contar su versión."""
+    monkeypatch.setattr(scheduler, "AsyncSessionLocal", session_factory)
+    admin = await make_admin(client, session_factory, "prob_admin_medias@staffya.com")
+    shift_id, employer, worker = await _turno_empezado(client, session_factory, "amedias")
+    original = SupportPaymentReportOpener.open_problem_ticket
+
+    async def falla(self, **kwargs):
+        raise RuntimeError("soporte no contesta")
+
+    monkeypatch.setattr(SupportPaymentReportOpener, "open_problem_ticket", falla)
+    with pytest.raises(RuntimeError):
+        await _avisar(client, shift_id, worker, "me_mandaron_antes", "Me fui a las 21")
+    monkeypatch.setattr(SupportPaymentReportOpener, "open_problem_ticket", original)
+    reportado = (await _fila(session_factory, shift_id)).problem_reported_at
+
+    # Recién pasó: puede que la persona todavía esté reintentando.
+    proxima = await scheduler.run_problem_check()
+    assert proxima == reportado.replace(tzinfo=None) + ESPERA_PARA_COMPLETAR
+    assert (await _fila(session_factory, shift_id)).problem_ticket_id is None
+
+    await _aviso_de_hace(session_factory, shift_id, ESPERA_PARA_COMPLETAR + timedelta(minutes=1))
+    await scheduler.run_problem_check()
+
+    fila = await _fila(session_factory, shift_id)
+    assert fila.problem_ticket_id is not None
+    assert fila.status == ShiftStatus.CHECK_IN.value  # sigue en pausa, sin resolver
+    [al_comercio] = await _avisos(client, employer, "worker_reported_problem")
+    assert "en pausa" in al_comercio["message"]
+    assert any(
+        a["title"].startswith("Avisaron un problema")
+        for a in await _avisos(client, admin, "admin_alert")
+    )
+    consulta = (
+        await client.get(f"{API}/support/tickets/{fila.problem_ticket_id}", headers=admin)
+    ).json()
+    assert "quedó a medias" in consulta["messages"][0]["body"]
+    assert "No escribió más detalle" not in consulta["messages"][0]["body"]
+
+    # Otra pasada no abre otra consulta ni repite los avisos.
+    await scheduler.run_problem_check()
+    assert (await _fila(session_factory, shift_id)).problem_ticket_id == fila.problem_ticket_id
+    assert len(await _avisos(client, employer, "worker_reported_problem")) == 1
+
+
+@pytest.mark.asyncio
+async def test_el_reloj_no_termina_el_aviso_de_un_turno_que_ya_se_cerro(
+    client, session_factory, monkeypatch
+):
+    """Aviso a medias y, en el medio, una versión anterior cerró y pagó el
+    turno: decirle a la otra parte «queda en pausa» sería mentira."""
+    monkeypatch.setattr(scheduler, "AsyncSessionLocal", session_factory)
+    shift_id, employer, worker = await _turno_empezado(client, session_factory, "amedias2")
+
+    async def falla(self, **kwargs):
+        raise RuntimeError("soporte no contesta")
+
+    with monkeypatch.context() as m:
+        m.setattr(SupportPaymentReportOpener, "open_problem_ticket", falla)
+        with pytest.raises(RuntimeError):
+            await _avisar(client, shift_id, worker, "otro")
+    async with session_factory() as session:
+        model = await session.get(ShiftModel, UUID(shift_id))
+        model.status = ShiftStatus.PAGADO.value
+        await session.commit()
+    await _aviso_de_hace(session_factory, shift_id, ESPERA_PARA_COMPLETAR + timedelta(minutes=1))
+
+    await scheduler.run_problem_check()
+
+    assert (await _fila(session_factory, shift_id)).problem_ticket_id is None
+    assert await _avisos(client, employer, "worker_reported_problem") == []
+
+
+@pytest.mark.asyncio
+async def test_si_tocan_el_turno_mientras_se_abre_la_consulta_no_queda_sin_anotar(
+    client, session_factory, monkeypatch
+):
+    """La consulta se abre y recién después se anota en el turno. Si en ese
+    instante la otra parte lo toca (marca la salida), el guardado perdía por la
+    versión: la consulta quedaba suelta y el reintento abría otra."""
+    shift_id, employer, worker = await _turno_empezado(client, session_factory, "carrera")
+    original = SupportPaymentReportOpener.open_problem_ticket
+    abiertas: list[UUID] = []
+
+    async def abre_y_alguien_toca_el_turno(self, **kwargs):
+        ticket_id = await original(self, **kwargs)
+        abiertas.append(ticket_id)
+        async with session_factory() as otra:
+            model = await otra.get(ShiftModel, UUID(shift_id))
+            model.check_out_reminder_sent_at = _now()  # sube la versión
+            await otra.commit()
+        return ticket_id
+
+    monkeypatch.setattr(
+        SupportPaymentReportOpener, "open_problem_ticket", abre_y_alguien_toca_el_turno
+    )
+    respuesta = await _avisar(client, shift_id, worker, "otro", "Pasó algo")
+
+    assert respuesta.status_code == 200, respuesta.text
+    assert (await _fila(session_factory, shift_id)).problem_ticket_id == abiertas[0]
+    # Un reintento no abre otra.
+    await _avisar(client, shift_id, worker, "otro", "Pasó algo")
+    assert len(abiertas) == 1
+    assert len(await _avisos(client, employer, "worker_reported_problem")) == 1
+
+
+@pytest.mark.asyncio
+async def test_en_pausa_marcar_la_salida_no_le_pide_al_comercio_que_cierre(
+    client, session_factory
+):
+    """La salida se sigue marcando, pero «Cerralo para calificar y registrar el
+    pago» le pedía al comercio algo que la pausa no lo deja hacer."""
+    shift_id, employer, worker = await _turno_empezado(
+        client, session_factory, "salida1", inicio_hace=timedelta(hours=6)
+    )
+    assert (await _avisar(client, shift_id, worker, "me_mandaron_antes")).status_code == 200
+
+    salida = await client.post(f"{API}/shifts/{shift_id}/check-out", headers=worker, json={})
+    assert salida.status_code == 200, salida.text
+
+    [aviso] = await _avisos(client, employer, "shift_checked_out")
+    assert "Cerralo" not in aviso["message"]
+    assert "sigue en pausa" in aviso["message"]
+
+
+@pytest.mark.asyncio
+async def test_sin_aviso_marcar_la_salida_sigue_pidiendo_cerrarlo(client, session_factory):
+    shift_id, employer, worker = await _turno_empezado(
+        client, session_factory, "salida2", inicio_hace=timedelta(hours=6)
+    )
+    await client.post(f"{API}/shifts/{shift_id}/check-out", headers=worker, json={})
+    [aviso] = await _avisos(client, employer, "shift_checked_out")
+    assert "Cerralo para calificar y registrar el pago." in aviso["message"]
+
+
+@pytest.mark.asyncio
+async def test_en_pausa_los_avisos_de_la_salida_olvidada_no_prometen_un_cierre(
+    client, session_factory, monkeypatch
+):
+    """A los 15 minutos del fin se les recuerda la salida, y a las 12 horas la
+    marca Oído: ninguno de esos avisos puede decir «para poder cerrar el
+    turno» ni «te falta cerrar el turno» con el turno en pausa."""
+    monkeypatch.setattr(scheduler, "AsyncSessionLocal", session_factory)
+    shift_id, employer, worker = await _turno_empezado(
+        client,
+        session_factory,
+        "salida3",
+        inicio_hace=timedelta(hours=5) + AVISO_DE_SALIDA + timedelta(minutes=5),
+    )
+    assert (await _avisar(client, shift_id, employer, "se_fue_antes")).status_code == 200
+
+    await scheduler.run_check_out_check()
+
+    [a_la_persona] = await _avisos(client, worker, "check_out_reminder")
+    assert "cerrar el turno" not in a_la_persona["message"]
+    [al_comercio] = await _avisos(client, employer, "worker_not_checked_out")
+    assert "Ya se fue" in al_comercio["message"]
+    assert "cerrar el turno" not in al_comercio["message"]
+
+    async with session_factory() as session:
+        model = await session.get(ShiftModel, UUID(shift_id))
+        model.end_at = _now() - SALIDA_SOLA - timedelta(minutes=5)
+        model.start_at = model.end_at - timedelta(hours=5)
+        await session.commit()
+    await scheduler.run_check_out_check()
+
+    fila = await _fila(session_factory, shift_id)
+    assert fila.status == ShiftStatus.CHECK_OUT.value  # la salida se marca igual
+    assert fila.problem_resolved_at is None
+    [marcamos] = await _avisos(client, employer, "shift_finish_reminder")
+    assert "Te falta cerrar" not in marcamos["message"]
+    assert "sigue en pausa" in marcamos["message"]
+    [tu_salida] = await _avisos(client, worker, "check_out_marked")
+    assert "cuando el comercio cierre" not in tu_salida["message"]
+    assert "sigue en pausa" in tu_salida["message"]
+
+
+@pytest.mark.asyncio
+async def test_resolver_un_turno_que_ya_se_cerro_por_otro_camino_no_le_cambia_nada_a_nadie(
+    client, session_factory
+):
+    """El caso de volver a una versión anterior y después a ésta: el turno
+    figura con el aviso abierto, pero el código anterior ya lo cerró y el
+    comercio lo pagó. «La persona se fue» lo dejaba cancelado, con una ausencia
+    encima de un turno que ya había contado como trabajado."""
+    admin = await make_admin(client, session_factory, "prob_admin_vuelta@staffya.com")
+    shift_id, employer, worker = await _turno_empezado(
+        client, session_factory, "vuelta", estado=ShiftStatus.CHECK_OUT
+    )
+    assert (await _avisar(client, shift_id, employer, "se_fue_antes")).status_code == 200
+    async with session_factory() as session:
+        model = await session.get(ShiftModel, UUID(shift_id))
+        model.status = ShiftStatus.PAGADO.value  # como lo dejó la versión anterior
+        model.paid_at = _now()
+        await session.commit()
+    antes = await _numeros(session_factory, shift_id)
+
+    respuesta = await _resolver(client, shift_id, admin, "persona_se_fue")
+
+    assert respuesta.status_code == 204, respuesta.text
+    fila = await _fila(session_factory, shift_id)
+    assert fila.status == ShiftStatus.PAGADO.value
+    assert fila.problem_resolved_at == fila.problem_reported_at  # no corre los plazos
+    assert fila.problem_resolution == "trabajado"  # lo que pasó, no lo elegido
+    assert await _numeros(session_factory, shift_id) == antes
+    assert await _avisos(client, worker, "problem_resolved") == []
+    assert await _avisos(client, employer, "shift_problem_resolved") == []
+    # Sale de la lista de la administración, y queda en el registro lo anotado.
+    abiertos = (await client.get(f"{API}/admin/shift-problems", headers=admin)).json()
+    assert shift_id not in [p["shift_id"] for p in abiertos]
+    acciones = (await client.get(f"{API}/admin/actions", headers=admin)).json()
+    [accion] = [a for a in acciones if a["action"] == "resolver_problema"]
+    assert accion["reason"] == "trabajado"
 
 
 @pytest.mark.asyncio

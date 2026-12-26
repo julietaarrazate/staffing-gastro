@@ -37,8 +37,8 @@ const EN_PAUSA = (avisa: "persona" | "comercio") => ({
 });
 const turno = (o: Record<string, unknown> = {}) => deContrato("turnos_asignados_trabajador", [{ ...EN_MARCHA, ...o }])[0];
 
-// Con un menú o un diálogo abierto va sólo lo que se ve: la captura de página
-// entera cambia el tamaño de la ventana y en la compu los cierra.
+// Con un menú o un diálogo abierto va sólo lo que se ve: con la captura de
+// página entera, en la compu se cerraban y el paso siguiente no los encontraba.
 const captura = async (page: Page, nombre: string, tema: string, ancho: number, fullPage = true) => {
   if (process.env.CAPTURAS_DIR) await page.screenshot({ path: `${process.env.CAPTURAS_DIR}/${nombre}-${tema}-${ancho}.png`, fullPage });
 };
@@ -73,7 +73,10 @@ for (const [tema, ancho] of COMBOS) {
     const boton = page.getByRole("button", { name: "Hubo un problema" }).locator("visible=true");
     await expect(boton).toBeVisible();
     await expect(page.getByRole("link", { name: "Reportar un problema" }).locator("visible=true")).toHaveCount(0);
-    await captura(page, "problema-persona-boton", tema, ancho);
+    // Sólo lo que se ve, con el botón en pantalla: en la página entera la
+    // barra de abajo lo tapa.
+    await boton.scrollIntoViewIfNeeded();
+    await captura(page, "problema-persona-boton", tema, ancho, false);
 
     await boton.click();
     const dialogo = page.getByRole("dialog", { name: "¿Qué pasó en este turno?" });

@@ -167,7 +167,7 @@ async def resolve_shift_problem(
     audit: Annotated[AdminActionLog, Depends(get_admin_action_log)],
 ):
     try:
-        await service.resolve_problem(admin.id, shift_id, payload.resolution)
+        shift = await service.resolve_problem(admin.id, shift_id, payload.resolution)
     except ShiftNotFoundError as exc:
         raise _not_found() from exc
     except (ProblemReportNotAllowedError, InvalidShiftTransitionError) as exc:
@@ -183,5 +183,7 @@ async def resolve_shift_problem(
         registro.ACTION_RESOLVE_PROBLEM,
         registro.TARGET_SHIFT,
         shift_id,
-        payload.resolution.value,
+        # Lo que quedó anotado en el turno, que no siempre es lo elegido: si
+        # ya se había cerrado por otro camino, sólo se cierra la marca.
+        (shift.problem_resolution or payload.resolution).value,
     )
