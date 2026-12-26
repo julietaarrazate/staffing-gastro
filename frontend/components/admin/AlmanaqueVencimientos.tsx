@@ -517,7 +517,9 @@ export default function AlmanaqueVencimientos({
   function alApoyar(e: PointerEvent<HTMLDivElement>) {
     if (!e.isPrimary || e.button !== 0) return;
     huboArrastre.current = false;
-    if (pasando.current || (e.target as Element).closest(`.${estilos.desplegado}`)) return;
+    // Ni en la tarjeta del día ni en las flechas: apretar una flecha y correrse unos
+    // píxeles sigue siendo apretarla.
+    if (pasando.current || (e.target as Element).closest(`.${estilos.desplegado}, .${estilos.flechas}`)) return;
     const { clientX: x, clientY: y, timeStamp: t, pointerId: id } = e;
     gestoRef.current = { id, x0: x, y0: y, x, t, v: 0, ancho: e.currentTarget.offsetWidth, paso: null, giro: 0, pasa: null };
   }

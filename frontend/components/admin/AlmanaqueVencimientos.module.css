@@ -423,6 +423,9 @@ button.elegido .n {
 /* ── El día que se despliega ── */
 .desplegado {
   position: absolute;
+  /* La hoja no se selecciona (se arrastra); lo escrito en la tarjeta del día, sí. */
+  user-select: text;
+  -webkit-user-select: text;
   left: 2px;
   right: 2px;
   z-index: 12;

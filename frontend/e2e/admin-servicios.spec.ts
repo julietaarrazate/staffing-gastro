@@ -458,6 +458,30 @@ test("un toque, un arrastre vertical o uno que se arrepiente no cambian de mes",
   await expect(page.getByRole("dialog", { name: "Lunes 28 de diciembre" })).toBeVisible();
 });
 
+test("apretar una flecha y correrse unos píxeles sigue siendo apretarla", async ({ page }) => {
+  await panel(page, VENCIMIENTOS);
+  const vencimientos = await abrir(page);
+  const flecha = vencimientos.getByRole("button", { name: "Mes siguiente" });
+  await flecha.scrollIntoViewIfNeeded();
+  const caja = (await flecha.boundingBox())!;
+  const x = caja.x + caja.width / 2 - 6;
+  const y = caja.y + caja.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 13, y, { steps: 4 });
+  await page.mouse.up();
+  await expect(vencimientos.getByRole("heading", { name: "Enero 2027" })).toBeVisible();
+});
+
+test("la tarjeta del día no hereda el «no seleccionar» de la hoja", async ({ page }) => {
+  await panel(page, VENCIMIENTOS);
+  const vencimientos = await abrir(page);
+  await vencimientos.getByRole("button", { name: "Lunes 28 de diciembre, 3 vencimientos", exact: true }).click();
+  const tarjeta = page.getByRole("dialog", { name: "Lunes 28 de diciembre" });
+  await expect(tarjeta).toBeVisible();
+  expect(await tarjeta.evaluate((el) => getComputedStyle(el).userSelect)).toBe("text");
+});
+
 test("en el límite del almanaque, arrastrar hacia ese lado no hace nada", async ({ page }) => {
   await panel(page, VENCIMIENTOS, { desde: HOY });
   const vencimientos = await abrir(page);

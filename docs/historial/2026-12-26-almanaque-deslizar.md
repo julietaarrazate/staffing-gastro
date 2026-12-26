@@ -25,4 +25,17 @@ vuelta o vuelve a su lugar. Las flechas quedan igual. Con «menos movimiento» c
 almanaque ocupa casi toda la pantalla. No se compartió el criterio de `SwipeDeck` (8 px, sobre
 `motion`): acá además hay que distinguir de costado de vertical.
 
-**Queda abierto:** probarlo en un teléfono de verdad y en Safari (se probó en Chromium).
+**Lo que encontró la revisión (otro agente, leyendo el código) y qué se hizo:**
+
+- Apretar una flecha y correrse 10 px o más arrancaba un arrastre y el clic se perdía. Arreglado:
+  el gesto no arranca sobre las flechas. Prueba: «apretar una flecha y correrse unos píxeles
+  sigue siendo apretarla».
+- La tarjeta del día había heredado el «no seleccionar» de la hoja. Arreglado: vuelve a dejar
+  seleccionar. Sirve para la cabecera de la tarjeta (fecha y total); los renglones son botones y
+  ahí depende del navegador. Prueba: mira sólo el estilo, no que se copie.
+- Sin arreglar, anotado: con la página agrandada con dos dedos, mover la vista de costado sobre
+  el almanaque pasa de mes en vez de correr la vista. Salida posible: no arrancar el gesto
+  mientras la página esté agrandada.
+
+**Queda abierto:** probarlo en un teléfono de verdad y en Safari (se probó en Chromium), y el
+punto de la página agrandada.
