@@ -1,5 +1,12 @@
 import { formatArs, plural } from "@/lib/format";
-import { totalPagar, totalPersonas, type RolEvento } from "@/lib/evento";
+import {
+  avisoOtroDia,
+  esOtroDia,
+  horarioConDia,
+  totalPagar,
+  totalPersonas,
+  type RolEvento,
+} from "@/lib/evento";
 import { SKILL_LABELS } from "@/lib/types";
 import { formatShiftDayLong, formatShiftTime, localInputToArgentinaISO } from "@/lib/datetime";
 import { resolverHorario } from "@/lib/turno-horario";
@@ -51,8 +58,13 @@ export default function ComandaEvento({
                 </span>
                 <span className="block text-xs text-ink-soft">
                   {monto > 0 ? `${formatArs(monto)} por persona` : "Sin pago"}
-                  {propio?.valido && ` · ${tramo(r.startAt, propio.fin)}`}
                 </span>
+                {propio?.valido && (
+                  <span className="block text-xs font-semibold text-ink">{horarioConDia(r.startAt, propio.fin)}</span>
+                )}
+                {propio && esOtroDia(r.startAt, startAt, endAt) && (
+                  <span className="block text-xs font-bold text-warning-text">{avisoOtroDia(r.startAt)}</span>
+                )}
               </span>
               {monto > 0 && (
                 <span className="shrink-0 text-sm font-bold tabular-nums text-ink">{formatArs(monto * r.count)}</span>

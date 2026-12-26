@@ -1,27 +1,23 @@
 "use client";
 
-import ShiftDayHint from "@/components/ShiftDayHint";
 import { PesosInput } from "@/components/ui";
 import { MinusIcon, PlusIcon } from "@/components/icons";
 import { unaPersona, type RolEvento } from "@/lib/evento";
 import { SKILL_LABELS } from "@/lib/types";
-import { finConDiaResuelto, resolverHorario, terminaAlDiaSiguiente } from "@/lib/turno-horario";
 
 const ENLACE = "flex min-h-11 items-center text-sm font-semibold text-primary-text underline";
 const PASO =
   "tecla flex h-11 w-11 shrink-0 items-center justify-center text-ink aria-disabled:opacity-45";
 
 /**
- * Un puesto del evento: la cantidad con − y +, el pago por persona al lado y,
- * si hace falta, su propio horario.
+ * Un puesto del evento: la cantidad con − y + y el pago por persona al lado.
+ * Su horario propio, si lo tiene, se carga en «Cuándo y dónde».
  */
 export default function RenglonPuesto({
   rol,
   grupo,
   lleno,
   puedeOtroGrupo,
-  inicioDelEvento,
-  finDelEvento,
   onCambiar,
   onSumar,
   onRestar,
@@ -33,8 +29,6 @@ export default function RenglonPuesto({
   /** El evento llegó al tope de personas. */
   lleno: boolean;
   puedeOtroGrupo: boolean;
-  inicioDelEvento: string;
-  finDelEvento: string;
   onCambiar: (cambio: Partial<RolEvento>) => void;
   onSumar: () => void;
   onRestar: () => void;
@@ -78,74 +72,13 @@ export default function RenglonPuesto({
           <PlusIcon size={18} />
         </button>
       </div>
-      {rol.propio && (
-        <HorarioPropio
-          rol={rol}
-          onCambiar={onCambiar}
-        />
-      )}
-      <div className="flex flex-wrap justify-between gap-x-4">
-        {rol.propio ? (
-          <button type="button" onClick={() => onCambiar({ propio: false, startAt: "", endAt: "" })} className={ENLACE}>
-            Usar el horario del evento
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => onCambiar({ propio: true, startAt: inicioDelEvento, endAt: finDelEvento })}
-            className={ENLACE}
-          >
-            Otro horario para este puesto
-          </button>
-        )}
-        {puedeOtroGrupo && (
+      {puedeOtroGrupo && (
+        <div className="flex justify-end">
           <button type="button" onClick={onOtroGrupo} aria-label={`Otro grupo de ${nombre}`} className={ENLACE}>
             Otro grupo
           </button>
-        )}
-      </div>
+        </div>
+      )}
     </li>
-  );
-}
-
-/** Horario propio de un puesto: mismas reglas que el del evento (inicio no
- *  pasado, 1 a 16 horas, «de 21 a 02» termina al día siguiente). */
-function HorarioPropio({ rol, onCambiar }: { rol: RolEvento; onCambiar: (cambio: Partial<RolEvento>) => void }) {
-  const horario = resolverHorario(rol.startAt, rol.endAt);
-  return (
-    <div className="mt-2.5 flex flex-col gap-3 lg:flex-row" data-testid="horario-propio">
-      <label className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="text-xs font-semibold text-ink-soft">Inicio de este puesto</span>
-        <input
-          type="datetime-local"
-          value={rol.startAt}
-          onChange={(e) => onCambiar({ startAt: e.target.value, endAt: finConDiaResuelto(e.target.value, rol.endAt) })}
-          aria-invalid={horario.errorInicio ? true : undefined}
-          className="campo min-h-[44px] min-w-0 rounded-[var(--radius-input)] px-3 text-body text-ink"
-        />
-        {horario.errorInicio && (
-          <span role="alert" className="text-sm font-semibold text-danger-text">
-            {horario.errorInicio}
-          </span>
-        )}
-      </label>
-      <label className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="text-xs font-semibold text-ink-soft">Fin de este puesto</span>
-        <input
-          type="datetime-local"
-          value={rol.endAt}
-          onChange={(e) => onCambiar({ endAt: finConDiaResuelto(rol.startAt, e.target.value, rol.endAt) })}
-          aria-invalid={horario.errorFin ? true : undefined}
-          className="campo min-h-[44px] min-w-0 rounded-[var(--radius-input)] px-3 text-body text-ink"
-        />
-        {horario.errorFin ? (
-          <span role="alert" className="text-sm font-semibold text-danger-text">
-            {horario.errorFin}
-          </span>
-        ) : (
-          <ShiftDayHint value={horario.fin} alDiaSiguiente={horario.alDiaSiguiente || terminaAlDiaSiguiente(rol.startAt, horario.fin)} />
-        )}
-      </label>
-    </div>
   );
 }

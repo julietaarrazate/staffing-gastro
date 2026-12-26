@@ -3,7 +3,7 @@
  * renglones de puestos, los totales, el tope, el pedido que sale al servidor y
  * a qué paso lleva un error suyo.
  */
-import { localInputToArgentinaISO } from "@/lib/datetime";
+import { formatShiftTime, formatShiftWeekday, localInputToArgentinaISO } from "@/lib/datetime";
 import { LIMITES } from "@/lib/limites";
 import { SKILL_LABELS, type WorkerSkill } from "@/lib/types";
 import { resolverHorario } from "@/lib/turno-horario";
@@ -106,6 +106,26 @@ export function restar(roles: RolEvento[], key: string): RolEvento[] {
     return r.count > 1 ? [{ ...r, count: r.count - 1 }] : [];
   });
 }
+
+/** «viernes 5», a partir del valor de un `datetime-local`. */
+export const diaEnPalabras = (local: string) =>
+  `${formatShiftWeekday(localInputToArgentinaISO(local))} ${Number(local.slice(8, 10))}`;
+
+/** El puesto empieza un día que no es ninguno de los del evento. No se
+ *  bloquea (puede ser el armado del día anterior), pero se dice. */
+export function esOtroDia(inicioDelPuesto: string, inicioDelEvento: string, finDelEvento: string): boolean {
+  if (!inicioDelPuesto || !inicioDelEvento) return false;
+  const dia = inicioDelPuesto.slice(0, 10);
+  const primero = inicioDelEvento.slice(0, 10);
+  const fin = (resolverHorario(inicioDelEvento, finDelEvento).fin || finDelEvento).slice(0, 10);
+  return dia < primero || dia > (fin > primero ? fin : primero);
+}
+
+export const avisoOtroDia = (inicioDelPuesto: string) => `Otro día que el evento: ${diaEnPalabras(inicioDelPuesto)}`;
+
+/** «viernes 5 · 18:00 → 02:00»: el horario propio, siempre con su día. */
+export const horarioConDia = (inicio: string, fin: string) =>
+  `${diaEnPalabras(inicio)} · ${formatShiftTime(localInputToArgentinaISO(inicio))} → ${formatShiftTime(localInputToArgentinaISO(fin))}`;
 
 export interface PedidoEvento {
   name: string;

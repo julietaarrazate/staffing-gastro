@@ -386,7 +386,9 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
     if (!descartado.current) guardarBorradorTurno(instantanea());
   }
   useEffect(() => {
-    if (!hidratado || publishedShiftId || yaPublicado.current) return;
+    // Sin persona (sesión vencida) no se guarda: quedaría sin dueño y al
+    // volver a entrar la misma cuenta lo tomaría por ajeno.
+    if (!hidratado || !user || publishedShiftId || yaPublicado.current) return;
     // La primera pasada ve el formulario tal como se retomó (o vacío).
     const foto = JSON.stringify([position, startAt, endAt, payAmount, tips, meal, urgent, dressCode, city, latitude, longitude, describeText]);
     if (formularioAlArrancar.current === null) formularioAlArrancar.current = foto;
@@ -395,7 +397,7 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
     guardarBorrador();
     // `instantanea` lee estos mismos valores.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hidratado, publishedShiftId, owner, position, startAt, endAt, payAmount, tips, meal, urgent, dressCode, city, latitude, longitude, describeText, chequeo]);
+  }, [hidratado, user, publishedShiftId, owner, position, startAt, endAt, payAmount, tips, meal, urgent, dressCode, city, latitude, longitude, describeText, chequeo]);
 
   // Cualquier dato que cambie después de «Está todo bien» pide confirmarlo de nuevo.
   useEffect(() => {

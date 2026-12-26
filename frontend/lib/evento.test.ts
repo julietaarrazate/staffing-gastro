@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { armarPedido, otroGrupo, pasoDelError, restar, rolNuevo, sumar, tocarPuesto, totalPagar, totalPersonas } from "@/lib/evento";
+import { armarPedido, esOtroDia, horarioConDia, otroGrupo, pasoDelError, restar, rolNuevo, sumar, tocarPuesto, totalPagar, totalPersonas } from "@/lib/evento";
 import { LIMITES } from "@/lib/limites";
 
 describe("renglones del evento", () => {
@@ -85,5 +85,33 @@ describe("pasoDelError", () => {
     [500, "Error del servidor", null],
   ])("%s «%s» va al paso %s", (status, mensaje, paso) => {
     expect(pasoDelError(status, mensaje)).toBe(paso);
+  });
+});
+
+describe("esOtroDia", () => {
+  const evento = ["2027-03-05T21:00", "2027-03-06T04:00"] as const;
+  it.each([
+    ["2027-03-05T18:00", false],
+    ["2027-03-06T00:30", false],
+    ["2027-03-04T18:00", true],
+    ["2027-03-07T10:00", true],
+    ["2027-02-26T21:00", true],
+    ["", false],
+  ])("un puesto que empieza %s: %s", (inicio, otro) => {
+    expect(esOtroDia(inicio, ...evento)).toBe(otro);
+  });
+
+  it("«de 21 a 02» cuenta el día siguiente como del evento", () => {
+    expect(esOtroDia("2027-03-06T00:00", "2027-03-05T21:00", "2027-03-05T02:00")).toBe(false);
+  });
+
+  it("sin fin todavía, sólo vale el día del inicio; sin inicio no se opina", () => {
+    expect(esOtroDia("2027-03-05T10:00", "2027-03-05T21:00", "")).toBe(false);
+    expect(esOtroDia("2027-03-06T10:00", "2027-03-05T21:00", "")).toBe(true);
+    expect(esOtroDia("2027-03-06T10:00", "", "")).toBe(false);
+  });
+
+  it("el horario propio se dice con su día", () => {
+    expect(horarioConDia("2027-03-05T18:00", "2027-03-06T02:00")).toBe("viernes 5 · 18:00 → 02:00");
   });
 });

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash, enDias } from "./mocks";
-import { hastaElUltimoPaso, horarioDel, ponerHorario, seguir, sumarPuesto, tituloDePaso } from "./evento-pasos";
+import { alUltimoPaso, hastaElUltimoPaso, horarioDel, ponerHorario, seguir, sumarPuesto, tituloDePaso } from "./evento-pasos";
 
 /**
  * «Publicar para un evento» en tres pasos (2026-12-26): qué necesitás, cuándo y
@@ -82,11 +82,11 @@ test("el pedido al servidor tiene la misma forma que antes, con todo cargado", a
   // Dos grupos del mismo puesto con distinto pago y horario.
   await page.getByRole("button", { name: "Otro grupo de Mozo/a" }).click();
   await page.getByLabel("Pago por persona, Mozo/a, grupo 2").fill("32000");
-  await renglones(page).nth(2).getByRole("button", { name: "Otro horario para este puesto" }).click();
-  await page.getByLabel("Inicio de este puesto").fill(enDias(30, "18:00"));
-  await page.getByLabel("Fin de este puesto").fill(enDias(31, "02:00"));
   await seguir(page);
   await ponerHorario(page);
+  await page.getByRole("button", { name: "Otro horario para Mozo/a, grupo 2" }).click();
+  await page.getByLabel("Inicio de este puesto").fill(enDias(30, "18:00"));
+  await page.getByLabel("Fin de este puesto").fill(enDias(31, "02:00"));
   await page.getByRole("button", { name: "Cambiar" }).click();
   await page.getByLabel("Barrio").selectOption("Almagro");
   await seguir(page);
@@ -225,3 +225,110 @@ for (const r of RECHAZOS) {
     await expect(page.getByTestId("error-servidor")).toContainText(r.mensaje);
   });
 }
+
+/** «viernes 5», como lo dice la pantalla. */
+const dia = (local: string) => {
+  const fecha = new Date(`${local}:00-03:00`);
+  const semana = fecha.toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", weekday: "long" });
+  return `${semana} ${Number(local.slice(8, 10))}`;
+};
+
+test("un puesto con horario propio que quedó en otro día se ve antes de publicar", async ({ page }) => {
+  await abrir(page);
+  await sumarPuesto(page, /^Mozo/, "30000");
+  await sumarPuesto(page, /^Bartender/, "40000");
+  await expect(renglones(page).getByRole("button", { name: /Otro horario/ })).toHaveCount(0);
+  await seguir(page);
+  await expect(page.getByTestId("horario-puesto")).toHaveCount(0);
+  await ponerHorario(page, enDias(30, "18:00"), enDias(30, "23:00"));
+  await expect(page.getByTestId("horario-puesto")).toContainText(["Mozo/a (1) · mismo horario", "Bartender (1) · mismo horario"]);
+  await page.getByRole("button", { name: "Otro horario para Bartender" }).click();
+  // Los dos campos arrancan con el horario del evento.
+  await expect(page.getByLabel("Inicio de este puesto")).toHaveValue(enDias(30, "18:00"));
+  await expect(page.getByLabel("Fin de este puesto")).toHaveValue(enDias(30, "23:00"));
+  await expect(page.getByTestId("otro-dia")).toHaveCount(0);
+
+  // El evento se corre una semana: el puesto se queda en el día viejo.
+  await ponerHorario(page, enDias(37, "18:00"), enDias(37, "23:00"));
+  const aviso = `Otro día que el evento: ${dia(enDias(30, "18:00"))}`;
+  await expect(page.getByTestId("otro-dia")).toHaveText(aviso);
+  await alUltimoPaso(page);
+  const comanda = page.getByRole("region", { name: "Lo que vas a publicar" });
+  await expect(comanda).toContainText(`${dia(enDias(30, "18:00"))} · 18:00 → 23:00`);
+  await expect(comanda).toContainText(aviso);
+  // No bloquea.
+  await expect(publicar(page)).toBeEnabled();
+});
+
+const banner = (page: Page) => page.getByTestId("sin-respuesta");
+const empezar = (page: Page) => page.getByRole("button", { name: "Empezar de nuevo" });
+
+/** El pedido se corta sin respuesta. */
+async function sinRed(page: Page) {
+  await page.route("**/api/v1/shifts/events", (r) => r.abort("failed"));
+}
+
+test("si no llega respuesta dice que no se sabe si se publicó, con el enlace al Panel", async ({ page }) => {
+  await abrir(page);
+  await sinRed(page);
+  await hastaElUltimoPaso(page);
+  await expect(banner(page)).toHaveCount(0);
+  await publicar(page).click();
+  await expect(banner(page)).toContainText("No sabemos si se publicó. Mirá tu Panel antes de volver a intentar.");
+  await expect(banner(page).getByRole("link", { name: "Ir a mi Panel" })).toHaveAttribute("href", "/shifts");
+  await expect(page.getByText("No se pudo publicar el evento")).toHaveCount(0);
+});
+
+test("el borrador de un intento sin respuesta lo recuerda al volver", async ({ page }) => {
+  await abrir(page);
+  await sinRed(page);
+  await hastaElUltimoPaso(page);
+  await publicar(page).click();
+  await expect(banner(page)).toBeVisible();
+  await page.goto("/shifts");
+  await page.goto("/shifts/new-event");
+  await seguir(page);
+  await seguir(page);
+  await expect(banner(page)).toContainText("No sabemos si se publicó.");
+});
+
+test("si la pantalla se cierra con el pedido en viaje, al volver también lo dice", async ({ page }) => {
+  await abrir(page);
+  await page.route("**/api/v1/shifts/events", () => undefined);
+  await hastaElUltimoPaso(page);
+  await publicar(page).click();
+  await page.reload();
+  await expect(banner(page)).toContainText("No sabemos si se publicó.");
+});
+
+test("con respuesta de error del servidor no se habla de duda", async ({ page }) => {
+  await abrir(page, () => json({ detail: "Tu plan no alcanza." }, 402));
+  await hastaElUltimoPaso(page);
+  await publicar(page).click();
+  await expect(page.getByTestId("error-servidor")).toHaveText("Tu plan no alcanza.");
+  await expect(banner(page)).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByLabel("Nombre del evento")).toBeVisible();
+  await expect(banner(page)).toHaveCount(0);
+});
+
+test("«Empezar de nuevo» descarta el borrador recuperado, con confirmación", async ({ page }) => {
+  await abrir(page);
+  await sumarPuesto(page, /^Mozo/, "30000");
+  // Recién cargado no es un borrador recuperado.
+  await expect(empezar(page)).toHaveCount(0);
+  await page.reload();
+  await expect(renglones(page)).toHaveCount(1);
+  await empezar(page).click();
+  const dialogo = page.getByRole("dialog", { name: "¿Empezar de nuevo?" });
+  await dialogo.getByRole("button", { name: "Seguir como estaba" }).click();
+  await expect(renglones(page)).toHaveCount(1);
+  await empezar(page).click();
+  await dialogo.getByRole("button", { name: "Sí, borrar todo" }).click();
+  await expect(renglones(page)).toHaveCount(0);
+  await expect(tituloDePaso(page)).toHaveText("¿Qué necesitás?");
+  await expect(empezar(page)).toHaveCount(0);
+  await page.reload();
+  await expect(tituloDePaso(page)).toHaveText("¿Qué necesitás?");
+  await expect(renglones(page)).toHaveCount(0);
+});

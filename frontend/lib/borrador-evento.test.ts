@@ -16,6 +16,7 @@ const borrador = (): BorradorEvento => ({
   pickedPlace: { city: "Almagro, CABA", latitude: -34.61, longitude: -58.42 },
   changingPlace: true,
   asistente: null,
+  sinRespuesta: true,
 });
 
 beforeEach(() => {

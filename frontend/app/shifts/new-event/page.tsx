@@ -6,7 +6,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
 import { api, ApiError, isEmailNotConfirmed } from "@/lib/api";
 import { useRequireAuth } from "@/lib/use-require-auth";
-import { getErrorMessage } from "@/lib/errors";
 import { useIdempotencyKeys } from "@/lib/idempotency";
 import { pasoAlcanzable, pasoDeUrl, urlDePaso } from "@/lib/paso-url";
 import { EventResult, SKILL_LABELS, WorkerSkill } from "@/lib/types";
@@ -22,10 +21,11 @@ import PreChequeoAsistente, {
 } from "@/components/PreChequeoAsistente";
 import ElegirPuestos from "@/components/evento/ElegirPuestos";
 import RenglonPuesto from "@/components/evento/RenglonPuesto";
+import HorariosPorPuesto from "@/components/evento/HorariosPorPuesto";
 import ComandaEvento from "@/components/evento/ComandaEvento";
 import { alcanceDelEvento } from "@/lib/alcance";
 import { finConDiaResuelto, resolverHorario, terminaAlDiaSiguiente } from "@/lib/turno-horario";
-import { Button, PasosTachados, TextField, Toggle, useToast } from "@/components/ui";
+import { Button, Modal, PasosTachados, TextField, Toggle, useToast } from "@/components/ui";
 import { pesosDesdeApi } from "@/lib/pesos";
 import { ChevronLeftIcon, FlameIcon, MapPinIcon, UtensilsIcon } from "@/components/icons";
 import { LIMITES } from "@/lib/limites";
@@ -44,6 +44,9 @@ import {
 } from "@/lib/borrador-evento";
 import {
   armarPedido,
+  avisoOtroDia,
+  esOtroDia,
+  horarioConDia,
   otroGrupo,
   pasoDelError,
   quedaLugar,
@@ -71,6 +74,8 @@ const DEMASIADOS = `Un evento puede tener hasta ${LIMITES.puestosPorEventoMax} p
 
 const mismoInstante = (a: string | null | undefined, b: string | null | undefined) =>
   !!a && !!b && new Date(a).getTime() === new Date(b).getTime();
+const horariosPropiosValidos = (roles: RolEvento[]) =>
+  roles.every((r) => !r.propio || resolverHorario(r.startAt, r.endAt).valido);
 const mayuscula = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice(1);
 
 /**
@@ -79,18 +84,27 @@ const mayuscula = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice
  * sola planilla). Cada puesto se publica como turno individual
  * (`POST /shifts/events`) y el evento se publica entero o no se publica;
  * tiene hasta 25 puestos en total (2026-12-26). Lo escrito se guarda en la
- * pestaña (`lib/borrador-evento.ts`).
+ * pestaña (`lib/borrador-evento.ts`); si se mandó a publicar y no llegó la
+ * respuesta, el borrador lo recuerda y se puede «Empezar de nuevo».
  */
 export default function NewEventPage() {
+  // Cambiar la `key` arranca el asistente de cero («Empezar de nuevo»).
+  const [vuelta, setVuelta] = useState(0);
   // useSearchParams exige un boundary de Suspense en build estático.
   return (
     <Suspense fallback={null}>
-      <NewEventWizard />
+      <NewEventWizard key={vuelta} recienEmpezado={vuelta > 0} empezarDeNuevo={() => setVuelta((v) => v + 1)} />
     </Suspense>
   );
 }
 
-function NewEventWizard() {
+function NewEventWizard({
+  recienEmpezado,
+  empezarDeNuevo,
+}: {
+  recienEmpezado: boolean;
+  empezarDeNuevo: () => void;
+}) {
   const { token, user } = useRequireAuth({ roles: ["employer"] });
   const owner = user?.id ?? null;
   const router = useRouter();
@@ -134,10 +148,17 @@ function NewEventWizard() {
   const [confirmando, setConfirmando] = useState(false);
   // «Editar» desde el chequeo: el paso corregido vuelve directo al chequeo.
   const [volverAlChequeo, setVolverAlChequeo] = useState(false);
+  // Se mandó a publicar y no llegó respuesta (puede estar publicado). Mientras
+  // el pedido está en viaje ya se guarda así, por si la pantalla se cierra.
+  const [sinRespuesta, setSinRespuesta] = useState(false);
+  const enVuelo = useRef(false);
+  // Hay un borrador de antes a la vista: se ofrece «Empezar de nuevo».
+  const [recuperado, setRecuperado] = useState(false);
+  const [descartando, setDescartando] = useState(false);
   // Una vez publicado, este montaje no vuelve a guardar el borrador.
   const yaPublicado = useRef(false);
   // Qué recibe el foco cuando cambia el paso: su título, o el campo a corregir.
-  const foco = useRef<string | null>(null);
+  const foco = useRef<string | null>(recienEmpezado ? "titulo" : null);
   // Doble toque sobre «Seguir»: el segundo no cae sobre «Publicar evento».
   const tapGuard = useTapGuard();
   const idMotivo = useId();
@@ -177,6 +198,16 @@ function NewEventWizard() {
     setPickedPlace(b.pickedPlace);
     setChangingPlace(b.changingPlace);
     setChequeo(b.asistente);
+    setSinRespuesta(b.sinRespuesta);
+    setRecuperado(
+      b.sinRespuesta ||
+        b.roles.length > 0 ||
+        b.pickedPlace !== null ||
+        [b.name, b.startAt, b.endAt, b.dressCode].some((v) => v !== "") ||
+        b.urgent ||
+        b.tips ||
+        b.meal
+    );
     // Con chequeo previo el último paso se alcanza aunque falte algo. El local
     // puede no haber llegado todavía: si no se tocó «Cambiar», se da por bueno
     // (sin zona, «Publicar» queda apagado con su motivo).
@@ -185,7 +216,9 @@ function NewEventWizard() {
         ? pasoUrl
         : pasoAlcanzable(pasoUrl, [
             motivoDePuestos(b.roles) === null,
-            resolverHorario(b.startAt, b.endAt).valido && (!b.changingPlace || b.pickedPlace !== null),
+            resolverHorario(b.startAt, b.endAt).valido &&
+              horariosPropiosValidos(b.roles) &&
+              (!b.changingPlace || b.pickedPlace !== null),
           ]);
     setStep(paso);
     if (paso !== pasoUrl) router.replace(urlDePaso(BASE_URL, paso), { scroll: false });
@@ -238,23 +271,29 @@ function NewEventWizard() {
     }
   }
 
+  const borrador = (enDuda: boolean) => ({
+    owner,
+    name,
+    startAt,
+    endAt,
+    roles,
+    dressCode,
+    urgent,
+    tips,
+    meal,
+    pickedPlace,
+    changingPlace,
+    asistente: chequeo,
+    sinRespuesta: enDuda,
+  });
   useEffect(() => {
-    if (!hidratado || result || yaPublicado.current) return;
-    guardarBorradorEvento({
-      owner,
-      name,
-      startAt,
-      endAt,
-      roles,
-      dressCode,
-      urgent,
-      tips,
-      meal,
-      pickedPlace,
-      changingPlace,
-      asistente: chequeo,
-    });
-  }, [hidratado, result, owner, name, startAt, endAt, roles, dressCode, urgent, tips, meal, pickedPlace, changingPlace, chequeo]);
+    // Sin persona (sesión vencida) no se guarda: quedaría sin dueño y al
+    // volver a entrar la misma cuenta lo tomaría por ajeno.
+    if (!hidratado || !user || result || yaPublicado.current) return;
+    guardarBorradorEvento(borrador(sinRespuesta || enVuelo.current));
+    // `borrador` lee estos mismos valores.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hidratado, user, result, owner, name, startAt, endAt, roles, dressCode, urgent, tips, meal, pickedPlace, changingPlace, chequeo, sinRespuesta]);
 
   // Cualquier dato que cambie pide confirmar de nuevo, y el rechazo del
   // servidor deja de describir lo que está cargado.
@@ -290,8 +329,6 @@ function NewEventWizard() {
     if (lista.length === 0) return "Tocá un puesto";
     if (totalPersonas(lista) > LIMITES.puestosPorEventoMax) return DEMASIADOS;
     if (!lista.every((r) => Number(r.payAmount) > 0)) return "Escribí cuánto se paga en cada puesto";
-    if (!lista.every((r) => !r.propio || resolverHorario(r.startAt, r.endAt).valido))
-      return "Corregí el horario propio de un puesto";
     return null;
   }
   const faltaEnPuestos = motivoDePuestos(roles);
@@ -302,7 +339,9 @@ function NewEventWizard() {
         ? "Elegí cuándo termina el evento"
         : !horario.valido
           ? "Corregí el horario"
-          : !hasPlace
+          : !horariosPropiosValidos(roles)
+            ? "Corregí el horario propio de un puesto"
+            : !hasPlace
             ? "Elegí la zona del evento"
             : null;
   const faltaAlPublicar =
@@ -315,6 +354,8 @@ function NewEventWizard() {
     if (!token || !canSubmit) return;
     setSubmitting(true);
     setErrorServidor(null);
+    enVuelo.current = true;
+    guardarBorradorEvento(borrador(true));
     try {
       // Idempotencia (D3, auditoría de producto/UI 2026-08-09): un evento
       // crea varios turnos de una sola vez (uno por rol) — sin esto, un
@@ -333,12 +374,16 @@ function NewEventWizard() {
       medir("turno_publicado", { origen: "evento" });
       setResult(created);
     } catch (err) {
-      // Falta confirmar el email: el aviso con «Reenviar mail» ya se abrió.
-      if (isEmailNotConfirmed(err)) return;
+      // Sin respuesta (red caída, tiempo agotado) no se sabe si se publicó.
       if (!(err instanceof ApiError)) {
-        toast(getErrorMessage(err, "No se pudo publicar el evento"), "error");
+        setSinRespuesta(true);
+        window.scrollTo(0, 0);
         return;
       }
+      // El servidor contestó que no: la marca queda como estaba.
+      guardarBorradorEvento(borrador(sinRespuesta));
+      // Falta confirmar el email: el aviso con «Reenviar mail» ya se abrió.
+      if (isEmailNotConfirmed(err)) return;
       // El mensaje del servidor se muestra en el paso donde se arregla.
       const paso = pasoDelError(err.status, err.message);
       if (paso !== null && paso !== step) {
@@ -347,9 +392,18 @@ function NewEventWizard() {
       }
       setErrorServidor(err.message);
     } finally {
+      enVuelo.current = false;
       setSubmitting(false);
       setConfirmando(false);
     }
+  }
+
+  function descartar() {
+    yaPublicado.current = true;
+    borrarBorradorEvento();
+    router.replace(BASE_URL, { scroll: false });
+    window.scrollTo(0, 0);
+    empezarDeNuevo();
   }
 
   function go(next: number, destino?: string) {
@@ -376,7 +430,7 @@ function NewEventWizard() {
         ? pasoUrl
         : pasoAlcanzable(pasoUrl, [
             faltaEnPuestos === null,
-            horario.valido && (hasPlace || !placeLoaded),
+            horario.valido && horariosPropiosValidos(roles) && (hasPlace || !placeLoaded),
           ]);
     foco.current = "titulo";
     setDir(paso > step ? 1 : -1);
@@ -437,8 +491,6 @@ function NewEventWizard() {
   // En el chequeo se ve lo cargado aunque el horario todavía no cierre.
   const inicioVisible = startAt ? localInputToArgentinaISO(startAt) : null;
   const finVisible = endAt ? localInputToArgentinaISO(horario.fin || endAt) : null;
-  const tramo = (desde: string, hasta: string) =>
-    `${formatShiftTime(localInputToArgentinaISO(desde))} → ${formatShiftTime(localInputToArgentinaISO(hasta))}`;
   const extras = [
     tips ? "Con propinas" : "Sin propinas",
     meal ? "Comida del personal" : null,
@@ -499,6 +551,7 @@ function NewEventWizard() {
         ]
       : roles.map((r): RenglonChequeo => {
           const propio = horarioDe(r);
+          const otroDiaQueElEvento = r.propio && esOtroDia(r.startAt, startAt, endAt);
           return {
             clave: r.key,
             etiqueta: "Puesto",
@@ -506,16 +559,22 @@ function NewEventWizard() {
             detalle: [
               propio
                 ? propio.valido
-                  ? `Horario propio: ${tramo(r.startAt, propio.fin)}`
+                  ? `Horario propio: ${horarioConDia(r.startAt, propio.fin)}`
                   : "Horario propio: falta corregirlo"
                 : "Horario del evento",
               Number(r.payAmount) > 0 ? `${formatArs(Number(r.payAmount))} por persona` : "Falta el pago",
-            ].join(" · "),
+              otroDiaQueElEvento ? avisoOtroDia(r.startAt) : null,
+            ]
+              .filter(Boolean)
+              .join(" · "),
             falta: [
               Number(r.payAmount) > 0 ? null : `El pago de ${SKILL_LABELS[r.position]}`,
               (propio?.valido ?? true) ? null : `Un horario válido para ${SKILL_LABELS[r.position]}`,
             ].filter((f): f is string => f !== null),
-            onEditar: () => editar(PASO_PUESTOS, `rol-${r.key}`),
+            onEditar: () =>
+              (propio?.valido ?? true)
+                ? editar(PASO_PUESTOS, `rol-${r.key}`)
+                : editar(PASO_CUANDO, `horario-${r.key}`),
           };
         })),
     { clave: "extras", etiqueta: "Extras", valor: extras.join(" · "), onEditar: () => editar(PASO_PUBLICAR, "evento-extras") },
@@ -703,6 +762,31 @@ function NewEventWizard() {
         >
           {cabezaPaso}
 
+          {ultimoPaso && sinRespuesta && (
+            <div
+              role="alert"
+              data-testid="sin-respuesta"
+              className="mb-3 rounded-[var(--radius-card)] bg-warning-tint px-3 py-2.5 text-sm font-semibold text-warning-text"
+            >
+              No sabemos si se publicó. Mirá tu Panel antes de volver a intentar.{" "}
+              <Link href="/shifts" className="inline-flex min-h-11 items-center underline">
+                Ir a mi Panel
+              </Link>
+            </div>
+          )}
+          {(recuperado || sinRespuesta) && (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setDescartando(true)}
+                disabled={submitting}
+                className="mb-1 min-h-11 text-sm font-semibold text-ink-soft underline"
+              >
+                Empezar de nuevo
+              </button>
+            </div>
+          )}
+
           {step === PASO_PUESTOS && (
             <div id="evento-puestos">
               <ElegirPuestos roles={roles} onTocar={(position) => setRoles((prev) => tocarPuesto(prev, position))} />
@@ -715,8 +799,6 @@ function NewEventWizard() {
                       grupo={roles.slice(0, i + 1).filter((r) => r.position === rol.position).length}
                       lleno={lleno}
                       puedeOtroGrupo={!lleno && roles.length < LIMITES.rolesPorEventoMax}
-                      inicioDelEvento={startAt}
-                      finDelEvento={endAt}
                       onCambiar={(cambio) => cambiarRol(rol.key, cambio)}
                       onSumar={() => setRoles((prev) => sumar(prev, rol.key))}
                       onRestar={() => sacarUno(rol)}
@@ -786,6 +868,13 @@ function NewEventWizard() {
                   )}
                 </label>
               </div>
+
+              <HorariosPorPuesto
+                roles={roles}
+                inicioDelEvento={startAt}
+                finDelEvento={endAt}
+                onCambiar={cambiarRol}
+              />
 
               <div id="evento-zona">
                 {!placeLoaded ? (
@@ -917,6 +1006,18 @@ function NewEventWizard() {
       </aside>
       </div>
       </div>
+
+      <Modal open={descartando} onClose={() => setDescartando(false)} title="¿Empezar de nuevo?">
+        <p className="text-sm text-ink-soft">Se borra todo lo que cargaste para este evento.</p>
+        <div className="mt-5 flex flex-col gap-2">
+          <Button fullWidth variant="surface" size="lg" onClick={descartar}>
+            Sí, borrar todo
+          </Button>
+          <Button fullWidth variant="ghost" onClick={() => setDescartando(false)}>
+            Seguir como estaba
+          </Button>
+        </div>
+      </Modal>
 
       <ConfirmarPublicacion
         open={confirmando}

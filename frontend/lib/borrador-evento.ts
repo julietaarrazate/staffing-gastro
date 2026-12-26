@@ -29,6 +29,8 @@ export interface BorradorEvento {
   changingPlace: boolean;
   /** Lo cargó el asistente: una recarga no saltea el chequeo previo. */
   asistente: ChequeoAsistente | null;
+  /** Se mandó a publicar y no llegó respuesta: puede estar publicado. */
+  sinRespuesta: boolean;
 }
 
 export function guardarBorradorEvento(b: BorradorEvento): void {
@@ -81,6 +83,7 @@ export function leerBorradorEvento(owner: string | null): BorradorEvento | null 
         ? lugar
         : null,
     changingPlace: b.changingPlace === true,
+    sinRespuesta: b.sinRespuesta === true,
     asistente:
       b.asistente && typeof b.asistente === "object"
         ? {
