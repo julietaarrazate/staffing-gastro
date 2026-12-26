@@ -264,6 +264,49 @@ test("un servicio escrito en minúscula lleva igual su ícono", async ({ page })
   await expect(dia).not.toContainText(/R/);
 });
 
+// Se mide el aire y no la posición: cuánto entra en un renglón cambia de un
+// navegador a otro por un par de píxeles (pasó en GitHub el 26/12).
+test("a 390 px, la fecha de cada renglón y su pastilla entran en un renglón, con aire", async ({ page }) => {
+  await panel(page, [
+    // El caso más ancho: fecha larga, importe largo y la pastilla de tres cifras.
+    { ...mensual("v-largo", "Render", "Servidor", 30, "1250.50", 278), proximo: "2026-09-30", vence: "2026-09-30" },
+    mensual("v-corto", "Neon", "Base", 2, "5.00", 7),
+  ]);
+  await abrir(page);
+  await page.evaluate(() => document.fonts.ready);
+  const renglones = page.getByTestId("servicios-vencimientos").locator("li > button");
+  await expect(renglones.first()).toContainText("Miércoles 30 de septiembre");
+  await expect(renglones.first()).toContainText("USD 1.250,50");
+  const medidas = await renglones.evaluateAll((botones) =>
+    botones.map((boton) => {
+      const fila = boton.querySelector<HTMLElement>("[data-semaforo]")!.parentElement!;
+      // Lo que se ve de la fecha y la pastilla (lo que es sólo para lectores mide 1 px).
+      const partes = [...fila.childNodes]
+        .map((nodo) => {
+          if (nodo instanceof Element) return nodo.getBoundingClientRect();
+          const rango = document.createRange();
+          rango.selectNode(nodo);
+          return rango.getBoundingClientRect();
+        })
+        .filter((c) => c.width > 2);
+      const usado = partes.reduce((suma, c) => suma + c.width, 0) + 6 * (partes.length - 1);
+      const centros = partes.map((c) => c.y + c.height / 2);
+      return {
+        partes: partes.length,
+        desfase: Math.max(...centros) - Math.min(...centros),
+        aire: fila.getBoundingClientRect().width - usado,
+        alto: boton.getBoundingClientRect().height,
+      };
+    }),
+  );
+  for (const m of medidas) {
+    expect(m.partes).toBe(2);
+    expect(m.desfase).toBeLessThan(3);
+    expect(m.aire).toBeGreaterThanOrEqual(12);
+  }
+  expect(medidas[0].alto).toBe(medidas[1].alto);
+});
+
 // En el teléfono el mes entero y los próximos se ven sin desplazar (Julieta, 2026-12-26).
 for (const [mes, hoy, filas] of [["cinco semanas", HOY, 2], ["seis semanas", "2027-05-02", 1]] as const) {
   test(`a 390 × 844, con un mes de ${mes}, se ven el almanaque y ${filas} de «Próximos»`, async ({ page }) => {

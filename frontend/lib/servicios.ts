@@ -269,6 +269,12 @@ export function diaLargo(fecha: string): string {
   return `${DIAS_DE_LA_SEMANA[diaDeLaSemana(anio, mes, dia)]} ${dia} de ${MESES[mes - 1]}`;
 }
 
+/** `2026-12-31` → `jue 31 dic`: la de los renglones en el teléfono. */
+export function diaCorto(fecha: string): string {
+  const [anio, mes, dia] = partes(fecha);
+  return `${DIAS_DE_LA_SEMANA[diaDeLaSemana(anio, mes, dia)].slice(0, 3).toLowerCase()} ${dia} ${MESES[mes - 1].slice(0, 3)}`;
+}
+
 /** El nombre de un día con vencimientos, para quien no lo ve:
  *  `Jueves 31 de diciembre, 2 vencimientos`. */
 export function nombreDelDia(fecha: string, cuantos: number): string {

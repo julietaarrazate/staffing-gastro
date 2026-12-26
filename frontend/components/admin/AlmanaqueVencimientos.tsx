@@ -21,6 +21,7 @@ import {
   DIAS_DE_LA_SEMANA,
   cadaCuanto,
   cuandoVence,
+  diaCorto,
   diaLargo,
   enCentavos,
   grillaDelMes,
@@ -828,7 +829,11 @@ export function ProximosVencimientos({
                       </b>
                       <span className={estilos.linea}>{[v.concepto, cadaCuanto(v.repite)].filter(Boolean).join(" · ")}</span>
                       <span className={cn(estilos.linea, estilos.fecha)}>
-                        {diaLargo(v.proximo)}
+                        {/* En el teléfono se ve la corta; la larga queda para quien no la ve. */}
+                        <span className={estilos.larga}>{diaLargo(v.proximo)}</span>
+                        <span className={estilos.corta} aria-hidden="true">
+                          {diaCorto(v.proximo)}
+                        </span>
                         {/* El apuro va con palabras: el fondo oscuro sólo lo subraya. */}
                         <span className={cn(estilos.cuando, v.semaforo !== "rojo" && estilos.lejos)} data-semaforo={v.semaforo}>
                           {cuandoVence(v.dias)}

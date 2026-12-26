@@ -49,3 +49,15 @@ arrugado…», a 1280x720); repetida pasó 105 de 105 con este código y con el 
 anotada en `docs/STATUS.md`. La E2E completa sobre el código final corre en GitHub, con la
 etiqueta `e2e-completa`: el repositorio pasó a público el 26/12 a la noche y esa corrida ya no
 gasta del cupo de minutos.
+
+**Después, en GitHub (commit `6a5de3f`):** la E2E completa dio 2201 pasadas, 23 salteadas y 1
+fallada, la de «a 390 × 844, con un mes de cinco semanas…»: el segundo renglón terminaba en
+777,8 px y el tope era 762. La causa era la fecha larga con su pastilla: a «Sábado 2 de enero» le
+quedaban 4,8 px y con la letra de GitHub la pastilla bajaba de renglón (18 px más). «Jueves 31 de
+diciembre» ya bajaba también acá.
+
+**El arreglo (sólo por debajo de 768 px):** el renglón muestra la fecha corta («sáb 2 ene»,
+`diaCorto`); la larga queda para lectores de pantalla. El monto va al lado del nombre y del
+concepto, y la fecha con su pastilla usa el ancho entero, así un importe largo tampoco las empuja.
+Los renglones miden lo mismo siempre (salvo que tengan nota). La prueba que falló quedó igual y
+pasa con 20,6 px de margen; se sumó una que mide el aire del renglón más ancho.

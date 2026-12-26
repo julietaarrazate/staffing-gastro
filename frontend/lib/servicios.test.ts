@@ -4,6 +4,7 @@ import {
   cadaCuanto,
   clavesDeServicios,
   cuandoVence,
+  diaCorto,
   diaLargo,
   enCentavos,
   fechaCorta,
@@ -228,6 +229,9 @@ describe("el almanaque de vencimientos", () => {
 
   it("dice el día con su nombre, también para quien no lo ve", () => {
     expect(diaLargo("2026-12-28")).toBe("Lunes 28 de diciembre");
+    expect(diaCorto("2026-12-31")).toBe("jue 31 dic");
+    expect(diaCorto("2027-01-02")).toBe("sáb 2 ene");
+    expect(diaCorto("2026-09-30")).toBe("mié 30 sep");
     expect(diaLargo("2026-12-26")).toBe("Sábado 26 de diciembre");
     expect(diaLargo("2027-01-03")).toBe("Domingo 3 de enero");
     expect(diaLargo("2028-02-29")).toBe("Martes 29 de febrero");
