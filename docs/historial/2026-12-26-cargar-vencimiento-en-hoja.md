@@ -67,3 +67,8 @@ un lector de pantalla.
 
 **Queda abierto:** si el tope vence y el servidor igual había recibido un alta, volver a tocar
 «Guardar» la carga dos veces; la lista se vuelve a leer para que se vea.
+
+**Cuarta revisión:** la relectura de después de guardar o borrar se corta a los 12 s, así «Guardando…»
+se libera siempre; un alta cortada por tiempo avisa que se mire «Próximos» antes de repetir. Anotado:
+el renglón con fecha cambiada queda en su posición vieja hasta la relectura, y en una edición en
+viaje, volver a los valores originales y cerrar descarta esa vuelta atrás sin avisar.

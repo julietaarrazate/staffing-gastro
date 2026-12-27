@@ -6,7 +6,7 @@
 // manda el backend (`admin/infrastructure/expiration_notice.py`).
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { api, ApiError, SESSION_EXPIRED_CODE } from "@/lib/api";
+import { api, ApiError, SESSION_EXPIRED_CODE, NetworkError } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
 import { useEsCelular, useEsCompu } from "@/lib/use-es-compu";
@@ -36,6 +36,11 @@ const OTRO = "__otro";
 // renovación de la sesión (`lib/auth-context.tsx`). Más largo que un arranque
 // en frío del servidor, para no cortar algo que sí llegó.
 const TOPE_DE_ESCRITURA_MS = 90_000;
+// La relectura de después: con el tope corto de la app (12 s, como `lib/api.ts`).
+// Sin él, con el servidor colgado «Guardando…» no se libera.
+const TOPE_DE_RELECTURA_MS = 12_000;
+const ALTA_SIN_RESPUESTA =
+  "El servidor tardó en responder. Fijate en «Próximos» si ya aparece antes de guardar otra vez.";
 
 /** `linaje` sigue a un mismo borrador aunque se cierre, se vuelva a abrir o se edite. */
 type Envio = { tipo: "guardar" | "borrar"; linaje: number; borrador: Borrador };
@@ -108,10 +113,10 @@ export default function AdminServiciosPage() {
   const [porBorrar, setPorBorrar] = useState(false);
   const [errorDelFormulario, setErrorDelFormulario] = useState<string | null>(null);
 
-  const cargar = useCallback(async () => {
+  const cargar = useCallback(async (tope?: number) => {
     if (!token) return;
     try {
-      setDatos(await api.getFresco<Servicios>("/admin/servicios", token));
+      setDatos(await api.getFresco<Servicios>("/admin/servicios", token, tope));
       setError(null);
     } catch (err) {
       setError(getErrorMessage(err, "No se pudo cargar el estado de los servicios"));
@@ -211,16 +216,21 @@ export default function AdminServiciosPage() {
     setEnviando((lista) => [...lista, envio]);
     try {
       alSalirBien(await pedido());
-      await cargar();
+      await cargar(TOPE_DE_RELECTURA_MS);
     } catch (err) {
+      // Un alta cortada por tiempo puede haber llegado igual: repetirla la duplica.
+      const altaSinRespuesta =
+        envio.tipo === "guardar" && !envio.borrador.id && err instanceof NetworkError && err.timeout;
       if (abierto.current.borrador !== null && abierto.current.linaje === envio.linaje) {
-        setErrorDelFormulario(getErrorMessage(err, noSePudo));
+        setErrorDelFormulario(altaSinRespuesta ? ALTA_SIN_RESPUESTA : getErrorMessage(err, noSePudo));
       } else if (!(err instanceof ApiError && err.code === SESSION_EXPIRED_CODE)) {
         // Con la sesión vencida la app ya lleva al ingreso: el aviso lo taparía.
-        toast(`${noSePudo} «${envio.borrador.concepto}»: ${getErrorMessage(err)}`, "error", 12000, true);
+        const que = `«${envio.borrador.concepto}»`;
+        const texto = altaSinRespuesta ? `${que}: ${ALTA_SIN_RESPUESTA}` : `${noSePudo} ${que}: ${getErrorMessage(err)}`;
+        toast(texto, "error", 12000, true);
       }
       // Aunque haya fallado (o vencido el tiempo) puede haber llegado: la lista lo dice.
-      await cargar();
+      await cargar(TOPE_DE_RELECTURA_MS);
     } finally {
       setEnviando((lista) => lista.filter((e) => e !== envio));
     }
@@ -547,7 +557,7 @@ export default function AdminServiciosPage() {
         {encabezado}
         {error && (
           <div className="admin-c12">
-            <ErrorBanner message={error} onRetry={cargar} />
+            <ErrorBanner message={error} onRetry={() => cargar()} />
           </div>
         )}
         <TarjetaAdmin titulo="Uso y cupo" className="admin-c7" testId="servicios-medidos">
@@ -573,7 +583,7 @@ export default function AdminServiciosPage() {
       {encabezado}
       {error && (
         <div className="mt-4">
-          <ErrorBanner message={error} onRetry={cargar} />
+          <ErrorBanner message={error} onRetry={() => cargar()} />
         </div>
       )}
       {/* En el celular, primero lo que vence: el almanaque y los próximos (Julieta, 2026-12-26). */}

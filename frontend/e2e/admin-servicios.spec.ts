@@ -1839,3 +1839,34 @@ test("en el teléfono, corregir después de un alta y volver a guardar es un PUT
   expect(puts).toEqual([{ metodo: "PUT", concepto: "Plan corregido" }]);
   expect(lento.pedidos).toEqual(["POST"]);
 });
+
+// ── Cuarta revisión (2026-12-26): que «Guardando…» se libere siempre ──
+
+const TARDO = "El servidor tardó en responder. Fijate en «Próximos» si ya aparece antes de guardar otra vez.";
+
+test("en el teléfono, si el guardado falla y la relectura queda colgada, «Guardar» se libera", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-26T12:00:00-03:00") });
+  await panel(page, []);
+  await page.route(POSTS, (r) => r.fulfill(json({ detail: "No hay lugar." }, 409)));
+  await abrir(page);
+  const hoja = await cargarNeon(page);
+  await page.route("**/api/v1/admin/servicios", () => {});
+  await enviar(hoja).click();
+  await expect(hoja.getByText("No hay lugar.")).toBeVisible();
+  await page.clock.runFor(13_000);
+  await expect(enviar(hoja)).toHaveText("Guardar");
+  await expect(enviar(hoja)).toBeEnabled();
+});
+
+test("en el teléfono, un alta cortada por tiempo manda a mirar «Próximos» antes de repetir", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-26T12:00:00-03:00") });
+  await panel(page, []);
+  await page.route(POSTS, () => {});
+  await abrir(page);
+  const hoja = await cargarNeon(page);
+  await enviar(hoja).click();
+  await expect(enviar(hoja)).toHaveText("Guardando…");
+  await page.clock.runFor(91_000);
+  await expect(hoja.getByText(TARDO)).toBeVisible();
+  await expect(enviar(hoja)).toBeEnabled();
+});
