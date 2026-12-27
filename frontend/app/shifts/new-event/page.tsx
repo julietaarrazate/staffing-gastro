@@ -887,7 +887,7 @@ function NewEventWizard({
               <div>
                 {roles.length > 0 && (
                   <>
-                    <p aria-hidden="true" className="mb-1.5 px-1 text-[0.7rem] font-extrabold uppercase tracking-widest text-ink-soft">
+                    <p aria-hidden="true" className="mb-1.5 px-1 text-label font-extrabold uppercase tracking-widest text-ink-soft">
                       Tu pedido
                     </p>
                     <ul aria-label="Puestos del evento" className="space-y-2.5">
@@ -1005,7 +1005,7 @@ function NewEventWizard({
                       ) : (
                         <p className="text-xl font-black leading-tight">{faltaUnPago ?? "Faltan los puestos"}</p>
                       )}
-                      <p className="mt-2 text-[10.5px] font-extrabold uppercase tracking-widest text-white/75">
+                      <p className="mt-2 text-label font-extrabold uppercase tracking-widest text-white/75">
                         {plural(personas, "persona", "personas")}
                         {horario.valido && horario.minutos != null && ` · ${duracion(horario.minutos)}`}
                       </p>

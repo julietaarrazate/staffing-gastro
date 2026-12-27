@@ -31,7 +31,7 @@ export default function ElegirPuestos({
   const lleno = !quedaLugar(roles);
   return (
     <div role="group" aria-label="Tocá un puesto para sumarlo">
-      <p aria-hidden="true" className="mb-1.5 px-1 text-[0.7rem] font-extrabold uppercase tracking-widest text-ink-soft">
+      <p aria-hidden="true" className="mb-1.5 px-1 text-label font-extrabold uppercase tracking-widest text-ink-soft">
         Tocá un puesto para sumarlo
       </p>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(5.5rem,40vw),1fr))] gap-2 lg:gap-3">

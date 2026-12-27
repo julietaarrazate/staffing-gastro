@@ -53,7 +53,7 @@ export default function ComandaEvento({
         <div className="min-w-[min(8rem,100%)] flex-1 text-xs text-ink-soft">
           {horario.valido ? (
             <>
-              <p className="text-[0.9rem] font-extrabold text-ink">
+              <p className="text-body-strong font-extrabold text-ink">
                 <span className="sr-only">{diaCompleto(dia)}: </span>
                 <span aria-hidden="true">{diaDeSemana(dia)} · </span>
                 {hora(startAt)} → {hora(horario.fin)}
@@ -80,7 +80,7 @@ export default function ComandaEvento({
               <li key={r.key} className="flex flex-wrap items-center gap-x-2.5 py-1.5">
                 <CuadroOficio position={r.position} />
                 <span className="min-w-[min(7rem,100%)] flex-1">
-                  <span className="block break-words text-[0.9rem] font-extrabold text-ink">
+                  <span className="block break-words text-body-strong font-extrabold text-ink">
                     {r.count} × {SKILL_LABELS[r.position]}
                   </span>
                   <span className="block text-xs text-ink-soft">

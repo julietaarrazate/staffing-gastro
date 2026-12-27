@@ -41,7 +41,7 @@ export default function HorariosPorPuesto({
           <li key={rol.key} id={`horario-${rol.key}`} data-testid="horario-puesto" className="py-0.5">
             <div className="flex flex-wrap items-center gap-x-2">
               <CuadroOficio position={rol.position} size="xs" />
-              <span className="min-w-[min(7rem,100%)] flex-1 text-[0.8125rem] text-ink">
+              <span className="min-w-[min(7rem,100%)] flex-1 text-caption text-ink">
                 <b>
                   {nombre} ({rol.count})
                 </b>{" "}

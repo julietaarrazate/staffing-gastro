@@ -62,8 +62,8 @@ export default function CuandoEs({ valor, onCambiar, id, minutos, errores = [] }
       accion={
         horas && (
           <p className="text-right leading-none" data-testid="horas-evento">
-            <span className="block text-[34px] font-black tracking-tight">{horas} </span>
-            <span className="text-[10.5px] font-extrabold uppercase tracking-widest text-white/75">
+            <span className="block text-pantalla font-black tracking-tight">{horas} </span>
+            <span className="text-label font-extrabold uppercase tracking-widest text-white/75">
               {minutos === 60 ? "hora" : "horas"}
             </span>
           </p>
@@ -75,10 +75,10 @@ export default function CuandoEs({ valor, onCambiar, id, minutos, errores = [] }
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <HojitaFecha dia={dia} />
             <p className="min-w-[min(7rem,100%)] flex-1" aria-live="polite">
-              <span className="block text-[0.9375rem] font-extrabold leading-tight first-letter:uppercase">
+              <span className="block text-fila font-extrabold leading-tight first-letter:uppercase">
                 {dia ? diaCompleto(dia) : "Elegí el día"}
               </span>
-              {dia && hoy && <span className="block text-[0.78rem] text-ink-soft">{cuantoFalta(dia, hoy)}</span>}
+              {dia && hoy && <span className="block text-metadata text-ink-soft">{cuantoFalta(dia, hoy)}</span>}
             </p>
             <span className={cn(estilos.otroDia, "ml-auto")}>
               <CalendarIcon size={19} />
@@ -106,7 +106,7 @@ export default function CuandoEs({ valor, onCambiar, id, minutos, errores = [] }
                   onClick={() => onCambiar({ ...valor, dia: d })}
                   className={estilos.dia}
                 >
-                  <span className="text-[0.66rem] font-extrabold uppercase">{i === 0 ? "Hoy" : diaCorto(d)}</span>
+                  <span className="text-label font-extrabold uppercase">{i === 0 ? "Hoy" : diaCorto(d)}</span>
                   <span className="text-lg font-black">{numeroDeDia(d)}</span>
                   {i === 0 && <span className={estilos.punto} aria-hidden="true" />}
                 </button>
@@ -117,7 +117,7 @@ export default function CuandoEs({ valor, onCambiar, id, minutos, errores = [] }
 
         <Horas valor={valor} onCambiar={onCambiar} id={id} />
 
-        <p className="flex items-center justify-center gap-1.5 text-center text-[0.8rem] font-extrabold" aria-live="polite">
+        <p className="flex items-center justify-center gap-1.5 text-center text-caption font-extrabold" aria-live="polite">
           {terminaOtroDia && (
             <span className="mt-2 inline-flex items-center gap-1.5" data-testid="termina-otro-dia">
               <MoonIcon size={14} className="shrink-0" />
@@ -177,7 +177,7 @@ export function Horas({
     };
     return (
       <div id={`${id}-${cual}`} className={estilos.caja}>
-        <p className="text-[0.66rem] font-extrabold uppercase tracking-widest">{rotulo}</p>
+        <p className="text-label font-extrabold uppercase tracking-widest">{rotulo}</p>
         <div className={estilos.hora}>
           <span aria-live="polite">{hora || "--:--"}</span>
           <input

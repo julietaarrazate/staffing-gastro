@@ -40,7 +40,7 @@ export default function RenglonPuesto({
       <CuadroOficio position={rol.position} size="md" />
       <div className="min-w-[min(7rem,100%)] flex-1">
         <div className="flex flex-wrap items-center gap-x-2">
-          <p className="break-words text-[0.9rem] font-extrabold leading-tight text-ink">
+          <p className="break-words text-body-strong font-extrabold leading-tight text-ink">
             {nombre}
             {grupo > 1 && <span className="font-medium text-ink-soft"> · grupo {grupo}</span>}
           </p>
@@ -49,7 +49,7 @@ export default function RenglonPuesto({
               type="button"
               onClick={onOtroGrupo}
               aria-label={`Otro grupo de ${nombre}`}
-              className="-my-3 flex min-h-11 items-center text-[0.7rem] font-bold text-ink-soft"
+              className="-my-3 flex min-h-11 items-center text-label font-bold text-ink-soft"
             >
               + Otro grupo
             </button>
@@ -76,12 +76,12 @@ export default function RenglonPuesto({
               )}
             />
           </span>
-          <span className="text-[0.7rem] font-semibold text-ink-soft">c/u</span>
+          <span className="text-label font-semibold text-ink-soft">cada uno</span>
         </label>
       </div>
       <div className="ml-auto flex items-center">
         <BotonPaso signo="menos" onClick={onRestar} aria-label={`Sacar ${unaPersona(rol.position)}${deGrupo}`} />
-        <span data-testid="cantidad" className="min-w-7 text-center text-[1.6rem] font-black tabular-nums text-ink">
+        <span data-testid="cantidad" className="min-w-7 text-center text-pago font-black tabular-nums text-ink">
           {rol.count}
         </span>
         <BotonPaso
