@@ -25,15 +25,12 @@ la semana vacía.
 
 **Pruebas (en la sesión):** typecheck y build en verde; lint sin errores; 2060 pruebas unitarias;
 151 E2E del área (`panel-*`, `shifts-panel-*`, `compu-tarjetas-panel`, `compu-panel-*`,
-`mis-turnos-*`, `puntualidad-y-uso-del-plan`). Guardián de diseño: 298 pasan, 4 salteadas y 2
-fallan (ver abajo). La E2E completa no se corrió. Las nuevas están en `e2e/panel-botones.spec.ts`,
+`mis-turnos-*`, `puntualidad-y-uso-del-plan`). El guardián de
+diseño pide ahora en `/shifts` exactamente un tomate en la compu («Publicar turno») y ninguno en
+el celular, donde ese lugar es el «+» de la barra (`tomatesCelular`). La E2E completa no se corrió. Las nuevas están en `e2e/panel-botones.spec.ts`,
 `e2e/puntualidad-y-uso-del-plan.spec.ts` y `lib/borrador-turno.test.ts`.
 
 **Queda abierto:**
 
-- El guardián falla en `/shifts` del comercio a 390 px, claro y oscuro: pide un botón en tomate y
-  con los botones claros no queda ninguno (a 1280 lo tiene «Publicar turno»; en el teléfono ese
-  lugar es el «+» de la barra, que no cuenta). Falta decidir si la tabla del guardián pasa a
-  aceptar cero en el teléfono o si algún botón vuelve al tomate.
 - «Duplicar», en el menú «Más» de un turno y en la pantalla de editar, sigue abriendo publicar
   con los datos de ese turno y borra lo que hubiera a medio cargar.

@@ -63,6 +63,8 @@ Toda pantalla nueva **tiene que entrar** a la tabla `PANTALLAS` del spec:
 - `rol`: `publico`, `trabajador`, `comercio` o `admin` (decide con qué cuenta se abre).
 - `tomates`: omitido = «como mucho uno»; `1` = «exactamente uno»; `0` = «ninguno»;
   `{ min, max }` para un rango. Si no es 0/1, escribí `porqueTomates` con la decisión que lo permite.
+- `tomatesCelular`: cuántos a 390 px, si no son los mismos que en la compu. Sigue siendo un número exacto
+  (p. ej. el Panel del comercio: «Publicar turno» en la compu; en el celular ese lugar es el «+» de la barra).
 - `antes(page)`: deja la pantalla en el estado que se mide (p. ej. escribir en el chat para
   habilitar «Enviar»).
 - `vacio: true`: la misma pantalla con las listas vacías (`VACIABLES` en `guardian-mocks.ts`): mide

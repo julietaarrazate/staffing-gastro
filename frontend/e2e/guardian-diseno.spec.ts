@@ -30,6 +30,8 @@ type Pantalla = {
   /** Acciones en tomate habilitadas y visibles. Por defecto, como mucho 1 (la regla es «una sola
    * acción en tomate por pantalla»). `1` exige que haya una; `0`, que no haya ninguna. */
   tomates?: number | { min: number; max: number };
+  /** Cuántos en el celular, si no son los mismos que en la compu. */
+  tomatesCelular?: number;
   /** Por qué esta pantalla no lleva exactamente un tomate (decisión o deuda). */
   porqueTomates?: string;
   /** Reglas que hoy no cumple y por qué. Cada una es deuda con TODO, no un permiso. */
@@ -166,7 +168,7 @@ export const PANTALLAS: Pantalla[] = [
   { ruta: "/bienvenida", rol: "comercio", tomates: 0, porqueTomates: "«Continuar» está apagado (con su motivo) hasta escribir el nombre.", espera: "Escribí el nombre de tu comercio para seguir." },
   { ruta: "/support/t1", rol: "trabajador", espera: "Probá con una foto" },
   // --- Comercio ---
-  { ruta: "/shifts", rol: "comercio", tomates: 1, espera: /Mozo\/a/ },
+  { ruta: "/shifts", rol: "comercio", tomates: 1, tomatesCelular: 0, porqueTomates: "En la compu, «Publicar turno». En el celular ese lugar es el «+» de la barra, que no se cuenta: los botones del Panel van claros, con el color en el ícono (Julieta, 2026-12-27).", espera: /Mozo\/a/ },
   { ruta: "/shifts/new", rol: "comercio", espera: "Elegí el puesto a cubrir" },
   { ruta: "/shifts/new", rol: "comercio", nombre: "· último paso", tomates: 1, espera: "Elegí el puesto a cubrir", antes: hastaPublicar },
   { ruta: "/shifts/new-event", rol: "comercio", tomates: 0, porqueTomates: "«Seguir» está apagado (con su motivo) hasta tocar un puesto.", espera: "Tocá un puesto para sumarlo" },
@@ -321,7 +323,8 @@ for (const p of PANTALLAS) {
         const m = await medir(page);
 
         // 1. Tomate
-        const rango = typeof p.tomates === "object" ? p.tomates : p.tomates === undefined ? { min: 0, max: 1 } : { min: p.tomates, max: p.tomates };
+        const esperados = vp.ancho < 1024 ? (p.tomatesCelular ?? p.tomates) : p.tomates;
+        const rango = typeof esperados === "object" ? esperados : esperados === undefined ? { min: 0, max: 1 } : { min: esperados, max: esperados };
         if (process.env.GUARDIAN_CUENTA) console.log(`CUENTA ${p.rol} ${p.ruta} ${tema} ${vp.ancho} ${m.tomates.length} ${m.tomates.join("|")}`);
         if (!ex.tomate && (m.tomates.length < rango.min || m.tomates.length > rango.max)) {
           fallas.push(`tomates (${m.tomate}): hay ${m.tomates.length} (se esperaban ${rango.min === rango.max ? rango.min : `${rango.min} a ${rango.max}`}): ${m.tomates.join(" | ")}`);
