@@ -68,6 +68,7 @@ export default function Button({
   loading = false,
   textoCargando,
   listo,
+  avisa = true,
   leftIcon,
   rightIcon,
   className,
@@ -91,6 +92,8 @@ export default function Button({
   /** Lo que dice cuando salió bien («Copiado», «Guardado»), con un tilde y en
    *  negro. Vacío o `null` = todavía no. Con `useListo` se apaga solo. */
   listo?: string | null;
+  /** `false` si el aviso de `listo` al lector de pantalla ya lo da la pantalla. */
+  avisa?: boolean;
   leftIcon?: ReactNode;
   rightIcon?: ReactNode;
   className?: string;
@@ -182,7 +185,7 @@ export default function Button({
   );
   // Un lector de pantalla no lee el cambio adentro de un botón: lo dice al lado.
   const boton =
-    listo === undefined ? (
+    listo === undefined || !avisa ? (
       elBoton
     ) : (
       <>

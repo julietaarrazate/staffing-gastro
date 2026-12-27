@@ -13551,3 +13551,197 @@ main:has(.acceso-pase) {
     display: none !important;
   }
 }
+
+/* ===== El Panel del comercio, con los botones claros (Julieta, 2026-12-27) =====
+   Los botones llevan el biselado de Administración (`--fino-*`) y el color va sólo
+   en el ícono: tomate para elegir o publicar, verde para lo que avanza el turno o
+   el pago. En tomate lleno queda una sola cosa, publicar. Todo cuelga de
+   `.panel-fino` (la raíz de `/shifts`), menos dos efectos al final del bloque: el día
+   que corre y el dibujo que se arma son de piezas que también usa «Mis turnos». */
+.panel-fino {
+  --tono-tomate: #b8321c;
+  --tono-verde: #15803d;
+  --tono-estrella: #b45309;
+  --boton-tinta: #0a0a0a;
+}
+:root[data-theme="dark"] .panel-fino {
+  --tono-tomate: #ff8a70;
+  --tono-verde: #4ade80;
+  --tono-estrella: #fbbf24;
+  --boton-tinta: #ffffff;
+}
+/* Arriba, sobre el negro, el botón es claro en los dos temas. */
+:root:root .panel-fino :is(.panel-cielo, .tarjeta-protagonista) {
+  --fino-fondo: #f4f3f2;
+  --fino-relieve: inset 0 0 0 1px #ffffff, inset 0 -2px 0 rgb(10 10 10 / 0.13);
+  --fino-hundido: inset 0 0 0 1px #e2dfdd, inset 0 2px 4px rgb(10 10 10 / 0.22);
+  --tono-tomate: #b8321c;
+  --tono-verde: #15803d;
+  --boton-tinta: #0a0a0a;
+}
+.panel-fino .tono-tomate {
+  color: var(--tono-tomate);
+}
+.panel-fino .tono-verde {
+  color: var(--tono-verde);
+}
+.panel-fino .tono-estrella {
+  color: var(--tono-estrella);
+}
+.panel-fino .boton-panel {
+  position: relative;
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 6px 14px;
+  border-radius: 12px;
+  font-size: var(--text-body);
+  font-weight: 700;
+  line-height: 1.2;
+}
+/* Chico, al lado de «Buscando personal»: el área de toque sigue en 44 px. */
+.panel-fino .boton-panel-chico {
+  min-height: 34px;
+}
+.panel-fino .boton-panel-chico::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+}
+/* «Elegir a quién va» entra al lado del texto a 390 px. */
+.panel-fino .panel-vidrio .boton-panel {
+  gap: 6px;
+  padding-inline: 11px;
+}
+:root:root:root:root .panel-fino :is(.boton-panel, .boton-hondo, .boton-quieto, .flecha-vidrio, .flecha-compu, .boton-compu-sec, .volver-semana),
+:root:root:root:root .panel-fino .panel-cielo .boton-vidrio {
+  border-color: transparent;
+  background: var(--fino-fondo);
+  color: var(--boton-tinta);
+  box-shadow: var(--fino-relieve);
+  backdrop-filter: none;
+  transition:
+    transform 0.15s cubic-bezier(0.165, 0.84, 0.44, 1),
+    box-shadow 0.15s ease;
+}
+/* Se hunde al tocarlo. */
+:root:root:root:root .panel-fino :is(.boton-panel, .boton-hondo, .boton-quieto, .flecha-vidrio, .flecha-compu, .boton-compu-sec, .volver-semana):active:not(:disabled),
+:root:root:root:root .panel-fino .panel-cielo .boton-vidrio:active {
+  box-shadow: var(--fino-hundido);
+  transform: translateY(1px) scale(0.97);
+}
+/* Apagado: el mismo botón, sin relieve y con la letra suave. */
+:root:root:root:root .panel-fino :is(.boton-hondo, .boton-quieto):disabled {
+  color: color-mix(in srgb, var(--boton-tinta) 62%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--boton-tinta) 10%, transparent);
+  opacity: 1;
+}
+/* El botón que contesta: «Salida anotada», en verde claro. */
+:root:root:root:root .panel-fino .boton-listo {
+  background: #e3f3e8;
+  color: #14632f;
+  box-shadow: inset 0 0 0 1px #b9dec5, inset 0 2px 0 #f5fcf7;
+  opacity: 1;
+}
+:root:root:root:root[data-theme="dark"] .panel-fino .boton-listo {
+  background: #143d23;
+  color: #a7f0bf;
+  box-shadow: inset 0 0 0 1px #23613a;
+}
+/* Con el ícono, «Marcar como pagado», «Chat» y «Más» entran en un renglón a 390 px. */
+:root:root .panel-fino .turno-fila :is(.boton-hondo, .boton-quieto) {
+  gap: 6px;
+  padding-inline: 10px;
+}
+/* «+ propinas»: sobre la tarjeta blanca no se veía el fondo. */
+:root:root .panel-fino .turno-fila .chip-suave:not(.chip-filtro) {
+  background: var(--fino-fondo);
+}
+/* «¿Llegó a horario?»: los dos botones con las esquinas del Panel, y el que no
+   está elegido con borde (de noche no se veía que fuera un botón). */
+:root:root .panel-fino fieldset .chip-filtro {
+  border-radius: 12px;
+}
+:root:root:root .panel-fino fieldset .chip-filtro:not(.chip-elegido) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-ink) 22%, transparent);
+}
+/* El foco se dibuja con el color de la letra, que en estos botones es oscura:
+   sobre el bloque negro va en blanco. */
+:root .panel-fino .panel-cielo :is(.flecha-vidrio, .volver-semana):focus-visible {
+  outline-color: #ffffff;
+}
+:root:root .panel-fino :is(.panel-cielo, .semana-compu) .flecha-punto {
+  background: #b8321c;
+  box-shadow: 0 0 0 2px var(--app-cielo-1, #0a0a0a);
+}
+/* Los pasos del turno: lo hecho en gris, el actual en verde. */
+:root:root .panel-fino .pasos-barras > li[data-paso="completed"] {
+  color: var(--color-ink-soft);
+}
+:root:root .panel-fino .pasos-barras > li[data-paso="completed"]::before {
+  background: color-mix(in srgb, var(--color-ink) 34%, transparent);
+}
+:root:root .panel-fino .pasos-barras > li[data-paso="current"]::before {
+  background: var(--tono-verde);
+}
+/* «Repetir» el último turno, debajo de la semana vacía. */
+.panel-fino .repetir-turno {
+  display: flex;
+  width: min(100%, 24rem);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin: 20px auto 0;
+  padding: 12px 12px 12px 16px;
+}
+@media (min-width: 1024px) {
+  .panel-fino .repetir-turno {
+    display: none;
+  }
+}
+
+/* El círculo del día marcado corre desde el anterior (`SemanaTira`, `useMarcaQueCorre`):
+   lo que se mueve es esta copia, invisible cuando no corre. */
+:root .semana-tira .dia-cielo {
+  position: relative;
+  isolation: isolate;
+}
+:root .semana-tira .dia-cielo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 999px;
+  background: #ffffff;
+  opacity: 0;
+}
+
+/* El dibujo de la semana vacía se arma al aparecer: cada trazo se dibuja, en orden
+   (`ui/DibujoAlmanaque`). */
+@media (prefers-reduced-motion: no-preference) {
+  .dibujo-almanaque .trazo {
+    animation: trazo-que-se-dibuja 0.32s ease-out calc(0.15s + var(--orden) * 0.11s) backwards;
+  }
+}
+@keyframes trazo-que-se-dibuja {
+  from {
+    opacity: 0;
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 1;
+  }
+  1% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:root:root:root .panel-fino :is(.boton-panel, .boton-hondo, .boton-quieto, .flecha-vidrio, .flecha-compu, .boton-compu-sec, .volver-semana, .boton-vidrio) {
+    transition: none;
+  }
+}

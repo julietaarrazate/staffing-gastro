@@ -39,13 +39,25 @@ function setup(
 }
 
 describe("ShiftActions", () => {
-  it("la acción más urgente (`destacada`) lleva el tomate; sin ella va en negro", () => {
+  it("la acción es clara y el color va en su ícono: verde para cobrar, tomate para elegir", () => {
     const base = { busy: null, locked: false, onRun: vi.fn(), onMarkPaid: vi.fn(), onNoShow: vi.fn(), onCancel: vi.fn() };
-    const { rerender } = render(<ShiftActions shift={shift("finalizado", 20)} {...base} destacada />);
-    const boton = screen.getByRole("button", { name: "Marcar como pagado" });
-    expect(boton).not.toHaveClass("boton-hondo");
-    rerender(<ShiftActions shift={shift("finalizado", 20)} {...base} />);
-    expect(screen.getByRole("button", { name: "Marcar como pagado" })).toHaveClass("boton-hondo");
+    const { rerender } = render(<ShiftActions shift={shift("finalizado", 20)} {...base} />);
+    const pagar = screen.getByRole("button", { name: "Marcar como pagado" });
+    expect(pagar).toHaveClass("boton-hondo");
+    expect(pagar.querySelector("svg.tono-verde")).not.toBeNull();
+    rerender(<ShiftActions shift={shift("publicado", -600)} {...base} />);
+    expect(screen.getByRole("link", { name: /^Elegir a alguien/ }).querySelector("svg.tono-tomate")).not.toBeNull();
+  });
+
+  it("dice lo que está haciendo y lo que se hizo, sin ofrecer todavía lo que sigue", () => {
+    const base = { onRun: vi.fn(), onMarkPaid: vi.fn(), onNoShow: vi.fn(), onCancel: vi.fn() };
+    const { rerender } = render(<ShiftActions shift={shift("check_out", 20)} {...base} busy="turno-1:finish" locked />);
+    expect(screen.getByRole("button", { name: "Cerrando…" })).toBeDisabled();
+    rerender(<ShiftActions shift={shift("finalizado", 20)} {...base} busy={null} locked hecho="Turno cerrado" />);
+    expect(screen.getByRole("button", { name: "Turno cerrado" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Marcar como pagado" })).toBeNull();
+    rerender(<ShiftActions shift={shift("finalizado", 20)} {...base} busy={null} locked={false} />);
+    expect(screen.getByRole("button", { name: "Marcar como pagado" })).toBeEnabled();
   });
 
   it("«Cerrar turno» dispara el cierre del turno", () => {

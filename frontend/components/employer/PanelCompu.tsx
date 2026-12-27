@@ -12,6 +12,7 @@ import { ARO_DEL_AVISO, AvisoPagoBajo, ViajeDelTurno } from "@/components/employ
 import { TONO_ESTADO } from "@/components/worker/TurnoSuave";
 import { DibujoAlmanaque, ErrorBanner, SinFoto, Skeleton } from "@/components/ui";
 import {
+  ArrowRightIcon,
   AlertTriangleIcon,
   CalendarIcon,
   CalendarPlusIcon,
@@ -21,11 +22,15 @@ import {
   MessageIcon,
   PencilIcon,
   PlusIcon,
+  RepeatIcon,
   SearchIcon,
+  ShareIcon,
   StarIcon,
+  UserCheckIcon,
   UsersIcon,
   WalletIcon,
 } from "@/components/icons";
+import { hrefRepetir } from "@/components/employer/RepetirTurno";
 import { formatDuration, formatShiftStartPhrase, formatShiftTime, shiftDurationMinutes } from "@/lib/datetime";
 import { formatPayCompact, payView } from "@/lib/pay";
 import { useNow } from "@/lib/use-now";
@@ -79,6 +84,8 @@ export interface PanelCompuProps {
   nombre?: string;
   shifts: Shift[];
   now: Date;
+  /** Quedó un turno a medio cargar en la pestaña (`useHayBorradorTurno`). */
+  borrador: boolean;
   /** En qué está la lista: `listo` (cargada y de fiar), `cargando`, `error`
    *  (con `error` y `onReintentar`) o `sin-perfil` (el comercio no se terminó
    *  de crear: `perfilHref` lleva a completarlo). */
@@ -295,14 +302,17 @@ function Protagonista({
               className="boton-compu boton-hondo"
               data-testid="protagonista-compartir"
             >
+              <ShareIcon size={18} aria-hidden className="tono-tomate shrink-0" />
               Compartir el turno
             </button>
           ) : buscando ? (
             <Link href={`/shifts/${shift.id}/candidates`} className="boton-compu boton-hondo">
+              <UserCheckIcon size={18} aria-hidden className="tono-tomate shrink-0" />
               {sinVerificar ? "Ver postulantes" : "Elegir a alguien"}
             </Link>
           ) : shift.worker_profile_id && shift.status !== "cancelado" ? (
             <Link href={`/chats/${shift.id}`} className="boton-compu boton-hondo">
+              <MessageIcon size={18} aria-hidden className="shrink-0" />
               Mensaje
             </Link>
           ) : null}
@@ -317,6 +327,7 @@ function ProtagonistaVacia({
   semanaVacia,
   primerDia,
   ultimo,
+  borrador,
   now,
   verTurno,
   proximoDia,
@@ -325,6 +336,8 @@ function ProtagonistaVacia({
   semanaVacia: boolean;
   primerDia: boolean;
   ultimo: Shift | null;
+  /** Quedó un turno a medio cargar: en vez de repetir, se sigue con ése. */
+  borrador: boolean;
   now: Date;
   verTurno: (shift: Shift) => void;
   /** El día del turno más cercano de las semanas que vienen («Más adelante»), si hay. */
@@ -358,6 +371,18 @@ function ProtagonistaVacia({
                 Ver el próximo turno
               </button>
             )}
+            {ultimo &&
+              (borrador ? (
+                <Link href="/shifts/new" className="boton-compu boton-hondo" data-testid="protagonista-seguir">
+                  <ArrowRightIcon size={18} aria-hidden className="tono-tomate shrink-0" />
+                  Seguir con el que dejaste
+                </Link>
+              ) : (
+                <Link href={hrefRepetir(ultimo)} className="boton-compu boton-hondo" data-testid="protagonista-repetir">
+                  <RepeatIcon size={18} aria-hidden className="tono-tomate shrink-0" />
+                  Repetir el último
+                </Link>
+              ))}
             {ultimo && (
               <button type="button" onClick={() => verTurno(ultimo)} className="boton-compu boton-compu-vidrio">
                 Ver el último turno
@@ -925,6 +950,7 @@ export default function PanelCompu(p: PanelCompuProps) {
               semanaVacia={semanaCard?.turnos === 0}
               primerDia={primerDia}
               ultimo={ultimo}
+              borrador={p.borrador}
               now={now}
               verTurno={verTurno}
               proximoDia={proximoDia}

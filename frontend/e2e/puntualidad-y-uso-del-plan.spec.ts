@@ -184,6 +184,57 @@ for (const [tema, ancho] of CASOS) {
   });
 }
 
+/**
+ * El contraste que se ve entre la letra y lo pintado detrás. El elegido se
+ * rellena con un degradado (`--suave-elegido`): se mide contra cada uno de sus
+ * colores, encima de los fondos de sus contenedores, y vale el peor.
+ */
+function contrasteVisto(el: Element): number {
+  const lienzo = document.createElement("canvas");
+  lienzo.width = lienzo.height = 1;
+  const ctx = lienzo.getContext("2d", { willReadFrequently: true })!;
+  const luz = (capas: string[]) => {
+    for (const color of ["#ffffff", ...capas]) {
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 1, 1);
+    }
+    const [r, g, b] = Array.from(ctx.getImageData(0, 0, 1, 1).data).map((v) => {
+      const c = v / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const fondos: string[] = [];
+  for (let n: Element | null = el; n; n = n.parentElement) fondos.unshift(getComputedStyle(n).backgroundColor);
+  const degradado = getComputedStyle(el).backgroundImage.match(/rgba?\([^)]*\)/g);
+  const letra = getComputedStyle(el).color;
+  return Math.min(
+    ...(degradado ?? ["transparent"]).map((relleno) => {
+      const fondo = luz([...fondos, relleno]);
+      const tinta = luz([...fondos, relleno, letra]);
+      return (Math.max(tinta, fondo) + 0.05) / (Math.min(tinta, fondo) + 0.05);
+    })
+  );
+}
+
+for (const [tema, ancho] of CASOS) {
+  test(`${tema} ${ancho}: en «¿Llegó a horario?», la opción elegida se lee (4,5:1)`, async ({ page }) => {
+    await base(page, tema, ancho);
+    await panelConTurnoCerrado(page, turnoCerrado());
+    if (ancho >= 1024) {
+      await page.getByRole("button", { name: /Calificar/ }).first().click();
+    }
+    const pregunta = page.getByTestId("pregunta-llegada");
+    for (const rotulo of ["Sí", "No"]) {
+      const opcion = pregunta.getByRole("button", { name: rotulo });
+      await opcion.click();
+      await expect(opcion).toHaveAttribute("aria-pressed", "true");
+      // El fondo cambia con una transición corta: se espera a que termine.
+      await expect.poll(() => opcion.evaluate(contrasteVisto), { message: rotulo }).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+}
+
 test("con la llegada marcada a horario, la reseña no pregunta", async ({ page }) => {
   await base(page, "light", 390);
   await panelConTurnoCerrado(page, turnoCerrado({ asks_arrival_at_close: false, check_in_at: isoEnDias(0, "07:55") }));

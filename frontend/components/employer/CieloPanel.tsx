@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { NubesCielo } from "@/components/ui";
-import { CalendarPlusIcon, PlusIcon, ShareIcon } from "@/components/icons";
+import { CalendarPlusIcon, PlusIcon, ShareIcon, UserCheckIcon, UsersIcon } from "@/components/icons";
 import Logo from "@/components/Logo";
 import NotificationBell from "@/components/NotificationBell";
 import { lineaDeAlcance, QUE_HACER_SIN_GENTE, SIN_GENTE_CERCA, sinGenteCerca } from "@/lib/alcance";
@@ -54,7 +54,6 @@ export default function CieloPanel({
   conAcciones,
   vacio = false,
   tira = null,
-  elegirNeutro = false,
 }: {
   nombre?: string;
   resumen: ResumenPanel | null;
@@ -65,9 +64,6 @@ export default function CieloPanel({
   vacio?: boolean;
   /** La semana que se toca (`SemanaTira`), debajo. */
   tira?: React.ReactNode;
-  /** Hay algo más urgente (cerrar o cobrar un turno terminado) que lleva el
-   *  tomate de la pantalla: «Elegir a quién va» va en negro. */
-  elegirNeutro?: boolean;
 }) {
   const hola = nombre ? `Hola, ${nombre}.` : "Hola.";
   const hondo = resumen?.enMarcha ?? false;
@@ -80,34 +76,33 @@ export default function CieloPanel({
   const solo = sinGenteCerca(nadie);
   const postulados = elegir ? elegibles(elegir) : 0;
   const sinVerificarN = sinVerificar?.pending_applicants_count ?? 0;
-  // Un solo tomate por pantalla: si algo más urgente lo lleva, va neutro.
-  const claseInvitar = elegirNeutro ? "boton-hondo" : "bg-primary text-night";
 
-  const chipEvento = conAcciones ? (
-    // El área de toque llega a 44 px aunque el chip sea chico.
-    <Link href="/shifts/new-event" className="chip-vidrio relative shrink-0 before:absolute before:-inset-2 before:content-[''] lg:hidden!">
-      <CalendarPlusIcon size={15} /> Evento
-    </Link>
-  ) : null;
+  // Sin «Buscando personal» al lado, en el celular «Evento» sube con la campana
+  // (Julieta, 2026-12-27): el bloque negro queda un renglón más bajo.
+  const conMarchando = Boolean(resumen?.marchando);
+  const evento = (clase: string) =>
+    conAcciones ? (
+      <Link href="/shifts/new-event" className={`boton-panel shrink-0 lg:hidden! ${clase}`}>
+        <CalendarPlusIcon size={17} aria-hidden className="tono-tomate shrink-0" /> Evento
+      </Link>
+    ) : null;
   const filaDeEstado = (
     // En la compu el chip «Evento» va junto a «Marchando»: con el título en
     // la columna de la izquierda, pegado al borde quedaba flotando en el medio.
     // Desde `lg` sin «Marchando» la fila queda vacía (el chip «Evento» pasa a
     // los atajos de la hoja): no se dibuja, para que el título arranque arriba.
     <div
-      className={`flex min-h-[32px] items-center justify-between gap-2 md:justify-start ${
-        resumen?.marchando ? "lg:mb-3" : "lg:hidden"
+      className={`min-h-[32px] items-center justify-between gap-2 md:justify-start ${
+        conMarchando ? "flex lg:mb-3" : "hidden md:flex lg:hidden"
       }`}
     >
-      {resumen?.marchando ? (
+      {conMarchando && (
         <span className="chip-vidrio gap-2">
           <span aria-hidden className="pulso-cielo" />
           Buscando personal
         </span>
-      ) : (
-        <span className="md:hidden" />
       )}
-      {chipEvento}
+      {evento("boton-panel-chico")}
     </div>
   );
 
@@ -135,7 +130,10 @@ export default function CieloPanel({
           el cielo. En la compu están en la barra de arriba. */}
       <div className="mb-3 flex items-center justify-between md:hidden">
         <Logo size={44} />
-        <NotificationBell variante="vidrio" />
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {!conMarchando && evento("")}
+          <NotificationBell variante="vidrio" />
+        </div>
       </div>
 
       <div className="min-w-0">
@@ -198,7 +196,7 @@ export default function CieloPanel({
             <div className="mt-3 min-w-0 md:mt-0 lg:col-span-4">
               {elegir && (
                 <div className="panel-vidrio flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="panel-elegir">
-                  <div className="min-w-[min(100%,10rem)] flex-1">
+                  <div className="min-w-[min(100%,8.5rem)] flex-1">
                     <p className="break-words text-caption font-semibold leading-snug">Para elegir · {cualTurno(elegir)}</p>
                     <p className="text-body font-extrabold leading-snug tracking-tight">
                       {postulados === 1 ? "Ya se postuló 1" : `Ya se postularon ${postulados}`}
@@ -206,10 +204,9 @@ export default function CieloPanel({
                   </div>
                   <Link
                     href={`/shifts/${elegir.id}/candidates`}
-                    className={`boton-relieve flex min-h-[44px] max-w-full shrink-0 items-center justify-center px-4 text-center text-sm font-bold ${
-                      elegirNeutro ? "boton-hondo" : "bg-primary text-night"
-                    }`}
+                    className="boton-panel max-w-full shrink-0 text-center"
                   >
+                    <UserCheckIcon size={18} aria-hidden className="tono-tomate shrink-0" />
                     Elegir a quién va
                   </Link>
                 </div>
@@ -231,7 +228,7 @@ export default function CieloPanel({
                   <div className="mt-2 flex flex-wrap gap-2">
                     <Link
                       href={`/shifts/${sinVerificar.id}/candidates`}
-                      className="boton-relieve boton-hondo flex min-h-[44px] items-center justify-center px-4 text-sm font-bold"
+                      className="boton-panel"
                     >
                       Ver postulantes
                     </Link>
@@ -270,9 +267,9 @@ export default function CieloPanel({
                         type="button"
                         onClick={() => compartirTurno(nadie)}
                         data-testid="panel-compartir"
-                        className={`boton-relieve flex min-h-[44px] max-w-full items-center justify-center gap-1.5 px-4 text-center text-sm font-bold ${claseInvitar}`}
+                        className="boton-panel max-w-full text-center"
                       >
-                        <ShareIcon size={16} aria-hidden /> Compartir el turno
+                        <ShareIcon size={17} aria-hidden className="tono-tomate shrink-0" /> Compartir el turno
                       </button>
                       {invitar && (
                         <Link
@@ -288,8 +285,9 @@ export default function CieloPanel({
                     <Link
                       href={hrefInvitar(nadie)}
                       data-testid="panel-invitar"
-                      className={`boton-relieve mt-2 flex min-h-[44px] max-w-full items-center justify-center px-4 text-center text-sm font-bold ${claseInvitar}`}
+                      className="boton-panel mt-2 max-w-full text-center"
                     >
+                      <UsersIcon size={18} aria-hidden className="tono-tomate shrink-0" />
                       Invitar gente cerca
                     </Link>
                   )}

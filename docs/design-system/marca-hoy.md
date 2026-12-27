@@ -16,6 +16,12 @@
 > `isotipo-oi*` son los íconos anteriores, de archivo), más el manual en
 > PDF para el diseñador (`oido-manual-de-marca.pdf`, todavía con el «oí»).
 
+> **2026-12-27, de qué color es el producto (Julieta):** Oído es un producto **gastronómico**. En la
+> versión clara la marca es **blanca, gris y tomate**. El negro no es el color del producto: es la
+> versión oscura, para quien usa el teléfono en modo oscuro. En la app clara hay **un solo negro por
+> pantalla, el bloque de arriba**; abajo todo es claro y el color va en el ícono. En la landing hay
+> partes en negro a propósito («que no sea todo blanca»). No se elige una referencia porque sea negra.
+
 > **2026-12-15:** el logotipo es el del diseñador (Juani Obregón): la palabra
 > «oido» geométrica con el pin del mapa como punto de la «i». Va en la
 > landing, el ícono de la app, los mails, la miniatura para compartir y, por

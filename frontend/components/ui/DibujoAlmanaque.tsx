@@ -7,6 +7,14 @@
  * hoja sea la tecla oscura y el trazo, celeste. Decorativo: el texto va al lado.
  */
 export default function DibujoAlmanaque({ ancho = 128 }: { ancho?: number }) {
+  // Al aparecer se arma solo: los renglones, los tildes y los trazos de alrededor se
+  // dibujan en ese orden (`.trazo` en `globals.css`; Julieta, 2026-12-27). Con
+  // «reducir movimiento» está armado desde el principio.
+  const trazo = (orden: number) => ({
+    className: "trazo",
+    pathLength: 1,
+    style: { "--orden": orden } as React.CSSProperties,
+  });
   return (
     <svg
       aria-hidden
@@ -19,11 +27,11 @@ export default function DibujoAlmanaque({ ancho = 128 }: { ancho?: number }) {
     >
       {/* Los trazos de alrededor: tres arriba a la derecha, dos a la izquierda. */}
       <g stroke="var(--dibujo-ambar)" strokeWidth="3.5" strokeLinecap="round">
-        <path d="M95 15 L101 6" />
-        <path d="M101 25 L111 21" />
-        <path d="M86 10 L87 3" />
-        <path d="M13 55 L22 53" />
-        <path d="M16 66 L24 61" />
+        <path d="M95 15 L101 6" {...trazo(5)} />
+        <path d="M101 25 L111 21" {...trazo(6)} />
+        <path d="M86 10 L87 3" {...trazo(4)} />
+        <path d="M13 55 L22 53" {...trazo(5)} />
+        <path d="M16 66 L24 61" {...trazo(6)} />
       </g>
       <path d="M19 44 L23 44" stroke="var(--dibujo-tinta)" strokeWidth="3" strokeLinecap="round" />
       <g transform="rotate(-7 61 52)">
@@ -37,10 +45,10 @@ export default function DibujoAlmanaque({ ancho = 128 }: { ancho?: number }) {
         <rect x="72" y="12" width="7" height="15" rx="3.5" fill="var(--dibujo-papel)" stroke="var(--dibujo-tinta)" strokeWidth="3" />
         {/* Dos tildes ámbar con sus renglones. */}
         <g strokeLinecap="round" strokeLinejoin="round">
-          <path d="M41 50 L45.5 54.5 L53 46" stroke="var(--dibujo-ambar)" strokeWidth="3.5" />
-          <path d="M59 50 H82" stroke="var(--dibujo-tinta)" strokeWidth="3" />
-          <path d="M41 66 L45.5 70.5 L53 62" stroke="var(--dibujo-ambar)" strokeWidth="3.5" />
-          <path d="M59 66 H76" stroke="var(--dibujo-tinta)" strokeWidth="3" />
+          <path d="M41 50 L45.5 54.5 L53 46" {...trazo(0)} stroke="var(--dibujo-ambar)" strokeWidth="3.5" />
+          <path d="M59 50 H82" {...trazo(1)} stroke="var(--dibujo-tinta)" strokeWidth="3" />
+          <path d="M41 66 L45.5 70.5 L53 62" {...trazo(2)} stroke="var(--dibujo-ambar)" strokeWidth="3.5" />
+          <path d="M59 66 H76" {...trazo(3)} stroke="var(--dibujo-tinta)" strokeWidth="3" />
         </g>
       </g>
     </svg>

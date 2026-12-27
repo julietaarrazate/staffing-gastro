@@ -10,6 +10,7 @@ import {
   queHacerConElTurnoRetomado,
   avisoDelBorradorRetomado,
   avisoAlPublicarRetomado,
+  hayBorradorTurno,
   type BorradorTurno,
   type CampoTurno,
 } from "./borrador-turno";
@@ -228,5 +229,47 @@ describe("paso en la dirección", () => {
     expect(pasoAlcanzable(3, [true, false, true])).toBe(1);
     expect(pasoAlcanzable(3, [true, true, true])).toBe(3);
     expect(pasoAlcanzable(2, [false, true, true])).toBe(0);
+  });
+});
+
+describe("hayBorradorTurno: si quedó un turno a medio cargar", () => {
+  beforeEach(() => window.sessionStorage.clear());
+
+  // Lo que guarda el asistente con sólo abrirse: la zona sale del local.
+  const reciénAbierto: BorradorTurno = {
+    ...base,
+    position: null,
+    startAt: "",
+    endAt: "",
+    payAmount: "",
+    tips: false,
+    describeText: "",
+    tocados: [],
+    servidor: null,
+    pendingCreate: null,
+  };
+
+  it("sin nada guardado, o con sólo haber abierto la pantalla, no", () => {
+    expect(hayBorradorTurno("u1")).toBe(false);
+    guardarBorradorTurno(reciénAbierto);
+    expect(hayBorradorTurno("u1")).toBe(false);
+  });
+
+  it.each([
+    { position: "mozo" as const },
+    { startAt: "2030-01-01T20:00" },
+    { payAmount: "45000" },
+    { describeText: "mozo sábado" },
+  ])("con %o cargado, sí", (cargado) => {
+    guardarBorradorTurno({ ...reciénAbierto, ...cargado });
+    expect(hayBorradorTurno("u1")).toBe(true);
+  });
+
+  it("el de otra cuenta no cuenta, y mirarlo no borra nada", () => {
+    guardarBorradorTurno(base);
+    window.sessionStorage.setItem(CLAVE_KEYS_TURNO, "{}");
+    expect(hayBorradorTurno("otra")).toBe(false);
+    expect(window.sessionStorage.getItem(CLAVE_BORRADOR_TURNO)).not.toBeNull();
+    expect(window.sessionStorage.getItem(CLAVE_KEYS_TURNO)).toBe("{}");
   });
 });

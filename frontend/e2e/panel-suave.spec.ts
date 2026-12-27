@@ -98,45 +98,44 @@ test("el cielo hondo dice cuántos turnos hay hoy; debajo, la hoja con las filas
   await expect(cubierto.locator("[data-sin-foto]")).toHaveText("C");
 });
 
-test("con un turno terminado sin cobrar, el tomate es «Marcar como pagado» y «Elegir a quién va» va en negro (COM-03)", async ({ page }) => {
+/** El fondo y el color del ícono de un botón del Panel. */
+const pinta = (el: Element) => {
+  const s = getComputedStyle(el);
+  return { fondo: s.backgroundColor, imagen: s.backgroundImage, icono: getComputedStyle(el.querySelector("svg") as Element).color };
+};
+const CLARO = "rgb(244, 243, 242)";
+const TOMATE = "rgb(184, 50, 28)";
+const VERDE = "rgb(21, 128, 61)";
+
+// Julieta, 2026-12-27: los botones van claros y el color queda en el ícono. Reemplaza la
+// regla del 2026-12-19 (COM-03), que pasaba el tomate lleno a la acción más urgente.
+test("los botones son claros y el color va en el ícono; en tomate lleno queda sólo el «+»", async ({ page }) => {
   await panel(page, TURNOS);
   await page.goto("/shifts");
-  await expect(page.getByTestId("panel-elegir")).toBeVisible();
-  // Tomate de verdad (no sólo la clase de relieve): un solo botón lo lleva.
-  const conTomate = await ambares(page).evaluateAll((els) => els.filter((el) => getComputedStyle(el).backgroundImage.includes("rgb(184, 50, 28)")).length);
-  expect(conTomate).toBe(1);
-  const pagar = page.locator('[data-shift-id="s3"]').getByRole("button", { name: "Marcar como pagado" });
-  await expect(pagar).toHaveClass(/boton-relieve/);
-  await expect(pagar).not.toHaveClass(/boton-hondo/);
-  expect(await pagar.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain("rgb(184, 50, 28)");
-  const elegir = page.getByTestId("panel-elegir").getByRole("link", { name: "Elegir a quién va" });
-  await expect(elegir).toHaveClass(/boton-hondo/);
-  await expect(page.getByTestId("panel-elegir")).toContainText("Para elegir · Mozo/a, hoy a las 23:00");
+  await expect(ambares(page)).toHaveCount(0);
+  const arriba = page.getByTestId("panel-elegir");
+  await expect(arriba).toContainText("Mozo/a, hoy a las 23:00");
+  await expect(arriba).toContainText("Ya se postularon 4");
+  const elegir = arriba.getByRole("link", { name: "Elegir a quién va" });
+  await expect(elegir).toHaveAttribute("href", "/shifts/s1/candidates");
+  expect(await elegir.evaluate(pinta)).toEqual({ fondo: CLARO, imagen: "none", icono: TOMATE });
+  expect(await page.locator('[data-shift-id="s1"]').getByRole("link", { name: "Elegir a alguien (4)" }).evaluate(pinta)).toEqual({ fondo: CLARO, imagen: "none", icono: TOMATE });
+  expect(await page.locator('[data-shift-id="s3"]').getByRole("button", { name: "Marcar como pagado" }).evaluate(pinta)).toEqual({ fondo: CLARO, imagen: "none", icono: VERDE });
+  // Publicar no va arriba: queda el «+» de la barra, el único lleno.
+  await expect(page.getByTestId("panel-cielo").getByRole("link", { name: "Publicar turno" })).toHaveCount(0);
+  await expect(page.locator(".barra-app").getByRole("link", { name: "Publicar turno" })).toHaveAttribute("href", "/shifts/new");
+  await expect(page.getByTestId("panel-cielo").getByRole("link", { name: "Evento" })).toHaveAttribute("href", "/shifts/new-event");
 });
 
-test("un solo tomate: «Elegir a quién va» arriba; «Publicar turno» queda en el «+» de la barra y las filas van en negro", async ({ page }) => {
-  await panel(page, TURNOS.filter((t) => t.id !== "s3"));
+test("«Marcar como pagado», «Chat» y «Más» entran en un renglón a 390 px", async ({ page }) => {
+  await panel(page, TURNOS);
   await page.goto("/shifts");
-  const elegir = page.getByTestId("panel-elegir");
-  await expect(elegir).toContainText("Mozo/a, hoy a las 23:00");
-  await expect(elegir).toContainText("Ya se postularon 4");
-  await expect(ambares(page)).toHaveCount(1);
-  const ambar = elegir.getByRole("link", { name: "Elegir a quién va" });
-  await expect(ambar).toHaveClass(/boton-relieve/);
-  await expect(ambar).toHaveAttribute("href", "/shifts/s1/candidates");
-  expect(await ambar.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain("rgb(184, 50, 28)");
-  // Con a quién elegir, publicar no va en el cielo: queda el «+» al lado de la
-  // barra de abajo, que no es ámbar de relieve.
-  await expect(page.getByTestId("panel-cielo").getByRole("link", { name: "Publicar turno" })).toHaveCount(0);
-  const publicar = page.locator(".barra-app").getByRole("link", { name: "Publicar turno" });
-  await expect(publicar).toHaveAttribute("href", "/shifts/new");
-  await expect(publicar).not.toHaveClass(/boton-relieve/);
-  await expect(page.getByTestId("panel-cielo").getByRole("link", { name: "Evento" })).toHaveAttribute("href", "/shifts/new-event");
-  // La acción de cada fila sigue ahí, en negro liso con letra blanca (ADR-0039).
-  const deLaFila = page.locator('[data-shift-id="s1"]').getByRole("link", { name: "Elegir a alguien (4)" });
-  await expect(deLaFila).toHaveClass(/boton-hondo/);
-  await expect(deLaFila).toHaveCSS("color", "rgb(255, 255, 255)");
-  expect(await deLaFila.evaluate((el) => getComputedStyle(el).backgroundImage)).toBe("linear-gradient(rgb(10, 10, 10), rgb(10, 10, 10))");
+  const fila = page.locator('[data-shift-id="s3"]');
+  const pagar = fila.getByRole("button", { name: "Marcar como pagado" });
+  await expect(pagar).toBeVisible();
+  const [p, m] = [(await pagar.boundingBox())!, (await fila.getByRole("button", { name: "Más acciones" }).boundingBox())!];
+  expect(p.y).toBeCloseTo(m.y, 0);
+  expect(p.height).toBeLessThan(50);
 });
 
 test("nadie se postuló: el cielo lo dice, sin «Publicar turno» ni tomate", async ({ page }) => {
@@ -201,7 +200,7 @@ test("de noche arriba es el negro liso y las filas se despegan de la hoja", asyn
   expect(colores.fila).toBe("rgb(31, 31, 31)");
   expect(colores.hoja).toBe("rgb(22, 22, 22)");
   expect(colores.fila).not.toBe(colores.hoja);
-  await expect(ambares(page)).toHaveCount(1);
+  await expect(ambares(page)).toHaveCount(0);
 });
 
 test("a 320 px nada corre la página y el foco sobre el cielo hondo es blanco", async ({ page }) => {
@@ -262,17 +261,3 @@ test("en la compu, el Panel vacío cuenta los tres pasos al costado, uno debajo 
   expect(ys[2]).toBeGreaterThan(ys[1]);
 });
 
-test("si el turno terminado sin cobrar no se dibuja (otro día elegido en la tira), «Elegir a quién va» conserva el tomate (COM-03)", async ({ page }) => {
-  await panel(page, [
-    shift("s1", "publicado", "mozo", { pending_applicants_count: 2, start_at: isoDesdeJueves(3, "21:00"), end_at: isoDesdeJueves(3, "23:00") }),
-    shift("s9", "finalizado", "barista", { worker_name: "Tomás Ruiz", ...HOY }),
-  ]);
-  await page.goto("/shifts");
-  await expect(page.locator('[data-shift-id="s9"]')).toHaveCount(1);
-  await page.getByTestId("panel-cielo").getByRole("button", { name: /domingo 22/ }).click();
-  await expect(page.locator('[data-shift-id="s1"]')).toHaveCount(1);
-  await expect(page.locator('[data-shift-id="s9"]')).toHaveCount(0);
-  const elegir = page.getByTestId("panel-elegir").getByRole("link", { name: "Elegir a quién va" });
-  await expect(elegir).not.toHaveClass(/boton-hondo/);
-  expect(await elegir.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain("rgb(184, 50, 28)");
-});

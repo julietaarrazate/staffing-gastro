@@ -141,6 +141,16 @@ export function avisoAlPublicarRetomado(status: ShiftStatus): string {
   return "Ese turno ya está publicado y tiene a alguien asignado: no lo cambiamos. Si es otro turno, tocá Publicar de nuevo.";
 }
 
+/**
+ * Si esta cuenta dejó un turno a medio cargar en esta pestaña. Sólo mira: a
+ * diferencia de `leerBorradorTurno`, no limpia nada.
+ */
+export function hayBorradorTurno(owner: string | null): boolean {
+  const b = leerSesion<Partial<BorradorTurno>>(CLAVE_BORRADOR_TURNO);
+  if (!b || typeof b !== "object" || (b.owner ?? null) !== owner) return false;
+  return Boolean(b.position || b.startAt || b.payAmount || b.describeText);
+}
+
 /** Lee el borrador; `null` si no hay, está corrupto o es de otra cuenta. */
 export function leerBorradorTurno(
   owner: string | null,

@@ -267,11 +267,12 @@ test("«Agregar a favoritos» es la acción del comercio: negro; al tocarla pasa
   await expect(favorito).toHaveAttribute("aria-pressed", "true");
   await expect(favorito).toHaveClass(/boton-quieto/);
   await expect(favorito.locator("svg")).toBeVisible();
-  expect(pedidos).toContain("PUT /api/v1/favorites/wp-1");
+  // El botón cambia antes de que salga el pedido: se espera, no se mira en el acto.
+  await expect.poll(() => pedidos).toContain("PUT /api/v1/favorites/wp-1");
   // Y se saca.
   await favorito.click();
   await expect(page.getByRole("button", { name: "Agregar a favoritos" })).toHaveAttribute("aria-pressed", "false");
-  expect(pedidos).toContain("DELETE /api/v1/favorites/wp-1");
+  await expect.poll(() => pedidos).toContain("DELETE /api/v1/favorites/wp-1");
 });
 
 test("si el favorito falla, vuelve atrás", async ({ page }) => {
