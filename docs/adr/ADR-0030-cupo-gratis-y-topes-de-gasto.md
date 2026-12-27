@@ -123,7 +123,10 @@ tabla van las notas de Render.
   (`ADMIN_EMAILS`) al pasar el 80 % y otro al pasar el 95 %
   (`QUOTA_ALERT_PERCENT`, `QUOTA_ALERT_PERCENT_CRITICAL`), una vez por
   servicio y por período
-  (`backend/app/modules/notification/infrastructure/quota_watch.py`):
+  (`backend/app/modules/notification/infrastructure/quota_watch.py`). Desde el
+  2026-12-27, si ese mail no le llega a ninguna admin (proveedor caído, cupo
+  de mails gastado), el aviso no queda por dado: se reintenta cada hora,
+  hasta 3 intentos fallidos por día; después sigue al día siguiente:
 
   | Servicio | Quién avisa | Qué mira |
   |---|---|---|

@@ -340,6 +340,115 @@ async def test_el_aviso_sale_una_vez_por_dia(client, session_factory, aviso):
     assert len(sender.sent) == 2
 
 
+async def _marca_del_aviso(session_factory) -> list:
+    async with session_factory() as session:
+        return list(
+            (
+                await session.execute(
+                    select(DailyNoticeModel).where(
+                        DailyNoticeModel.name == queue_digest.NOTICE_NAME
+                    )
+                )
+            ).scalars()
+        )
+
+
+@pytest.mark.asyncio
+async def test_si_el_aviso_no_sale_se_reintenta_en_una_hora(client, session_factory, aviso):
+    """El día quedaba marcado antes de mandar el mail: si no salía (proveedor
+    caído, cupo de mails gastado), las identidades en espera no se avisaban
+    hasta el día siguiente."""
+    await _persona_pendiente(client, "aviso_caido@test.com")
+    caido = FakeEmailSender(provider_down=True)
+    proxima = await queue_digest.run_identity_queue_digest(
+        email_sender=caido, sessions=session_factory, now=_art(9)
+    )
+    assert caido.sent == []
+    assert await _marca_del_aviso(session_factory) == []
+    assert proxima == datetime(2026, 12, 18, 13, 30)  # una hora después (10:30 ART)
+
+    # Antes de la hora no insiste.
+    proxima = await queue_digest.run_identity_queue_digest(
+        email_sender=caido, sessions=session_factory, now=_art(9) + timedelta(minutes=10)
+    )
+    assert len(caido.down_attempts) == 1
+    assert proxima == datetime(2026, 12, 18, 13, 30)
+
+    # A la hora, con el proveedor de vuelta, sale; y ya no repite.
+    sender = FakeEmailSender()
+    proxima = await queue_digest.run_identity_queue_digest(
+        email_sender=sender, sessions=session_factory, now=_art(10)
+    )
+    assert len(sender.sent) == 1
+    assert proxima == datetime(2026, 12, 19, 12, 0)
+    assert len(await _marca_del_aviso(session_factory)) == 1
+    await queue_digest.run_identity_queue_digest(
+        email_sender=sender, sessions=session_factory, now=_art(11)
+    )
+    assert len(sender.sent) == 1
+
+
+@pytest.mark.asyncio
+async def test_el_reintento_del_aviso_no_se_pierde_con_un_reinicio(
+    client, session_factory, aviso
+):
+    await _persona_pendiente(client, "aviso_reinicio@test.com")
+    sin_cupo = FakeEmailSender(blocked={EmailPriority.IMPORTANTE})
+    await queue_digest.run_identity_queue_digest(
+        email_sender=sin_cupo, sessions=session_factory, now=_art(9)
+    )
+    assert sin_cupo.sent == []
+
+    queue_digest.reset_done_day()  # proceso nuevo: sólo queda lo de la base
+    sender = FakeEmailSender()
+    await queue_digest.run_identity_queue_digest(
+        email_sender=sender, sessions=session_factory, now=_art(9) + timedelta(minutes=5)
+    )
+    assert len(sender.sent) == 1
+
+
+@pytest.mark.asyncio
+async def test_tras_tres_fallos_el_aviso_queda_para_manana(client, session_factory, aviso):
+    """Un fallo que no se arregla solo no puede comerse el cupo de mails:
+    tres intentos por día, y vale entre reinicios."""
+    await _persona_pendiente(client, "aviso_tres_fallos@test.com")
+    caido = FakeEmailSender(provider_down=True)
+    for horas in range(3):
+        proxima = await queue_digest.run_identity_queue_digest(
+            email_sender=caido, sessions=session_factory, now=_art(9 + horas)
+        )
+    assert len(caido.down_attempts) == 3
+    assert proxima == datetime(2026, 12, 19, 12, 0)  # mañana a las 9
+
+    await queue_digest.run_identity_queue_digest(
+        email_sender=caido, sessions=session_factory, now=_art(13)
+    )
+    queue_digest.reset_done_day()  # proceso nuevo
+    await queue_digest.run_identity_queue_digest(
+        email_sender=caido, sessions=session_factory, now=_art(14)
+    )
+    assert len(caido.down_attempts) == 3
+
+    sender = FakeEmailSender()
+    await queue_digest.run_identity_queue_digest(
+        email_sender=sender, sessions=session_factory, now=_art(9, day_offset=1)
+    )
+    assert len(sender.sent) == 1
+
+
+@pytest.mark.asyncio
+async def test_sin_proveedor_de_mails_el_aviso_no_se_reintenta_sin_fin(
+    client, session_factory, aviso, monkeypatch
+):
+    monkeypatch.setattr(settings, "resend_api_key", "")
+    await _persona_pendiente(client, "aviso_sin_proveedor@test.com")
+    proxima = await queue_digest.run_identity_queue_digest(
+        sessions=session_factory, now=_art(9)
+    )
+    assert proxima == datetime(2026, 12, 19, 12, 0)
+    assert len(await _marca_del_aviso(session_factory)) == 1
+
+
 @pytest.mark.asyncio
 async def test_con_la_cola_vacia_no_sale_ningun_mail(session_factory, aviso):
     sender = FakeEmailSender()
