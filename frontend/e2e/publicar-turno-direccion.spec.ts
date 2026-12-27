@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { blockExternalHosts, enDias, injectSession, mockEmptyNotifications, skipSplash } from "./mocks";
+import { blockExternalHosts, enDias, injectSession, mockEmptyNotifications, skipSplash, elegirPuesto } from "./mocks";
 
 /**
  * Decisión de Julieta (2026-11-27): el turno publicado en el local guarda la
@@ -33,7 +33,7 @@ async function publicar(page: Page, cambiarZona: boolean) {
   });
   await page.route("**/api/v1/shifts/s-1/publish", (r) => r.fulfill(json({})));
   await page.goto("/shifts/new");
-  await page.getByRole("button", { name: "Mozo/a" }).click();
+  await elegirPuesto(page);
   await page.locator('input[type="datetime-local"]').nth(0).fill(enDias(3, "20:00"));
   await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(3, "23:00"));
   await page.getByRole("button", { name: "Continuar" }).click();

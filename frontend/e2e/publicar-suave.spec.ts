@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { blockExternalHosts, enDias, injectSession, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
+import { blockExternalHosts, enDias, injectSession, mockEmptyNotifications, setTheme, skipSplash, elegirPuesto } from "./mocks";
 import { alUltimoPaso, armar, seguir, sumarPuesto } from "./evento-pasos";
 
 /**
@@ -76,11 +76,11 @@ for (const theme of ["light", "dark"] as const) {
     await expect(titulo).not.toHaveClass(/letra-cartel/);
     await expect(page.getByRole("list", { name: "Paso 1 de 4: Puesto" })).toBeVisible();
 
-    // Los puestos son teclas, sin íconos.
+    // Los puestos, en tarjetas con su ícono: se marca uno y se sigue.
     const mozo = page.getByRole("button", { name: "Mozo/a" });
-    await expect(mozo).toHaveClass(/tecla/);
-    await expect(mozo.locator("svg")).toHaveCount(0);
+    await expect(mozo.locator('[data-oficio="mozo"] svg')).toHaveCount(1);
     await mozo.click();
+    await page.getByRole("button", { name: "Seguir con Mozo/a" }).click();
 
     await expect(page.getByRole("heading", { name: "¿Cuándo?" })).toBeVisible();
     const fechas = page.locator('input[type="datetime-local"]');
@@ -118,7 +118,7 @@ test("a 320 px ningún paso se sale de la pantalla", async ({ page }) => {
   await page.goto("/shifts/new");
   await page.evaluate(() => document.fonts.ready);
   await sinScrollHorizontal(page);
-  await page.getByRole("button", { name: "Personal de eventos" }).click();
+  await elegirPuesto(page, "Personal de eventos");
   await expect(page.getByRole("heading", { name: "¿Cuándo?" })).toBeVisible();
   await sinScrollHorizontal(page);
   const fechas = page.locator('input[type="datetime-local"]');
@@ -173,7 +173,7 @@ test("en la compu, el último paso no repite la tarjeta del turno: queda sólo l
   await page.setViewportSize({ width: 1440, height: 900 });
   await preparar(page);
   await page.goto("/shifts/new");
-  await page.getByRole("button", { name: "Bartender" }).click();
+  await elegirPuesto(page, "Bartender");
   const fechas = page.locator('input[type="datetime-local"]');
   await fechas.nth(0).fill(enDias(3, "20:00"));
   await fechas.nth(1).fill(enDias(4, "03:00"));
@@ -254,7 +254,7 @@ test("en el celular, publicar evento no muestra el resumen del costado", async (
 // y en tablet el formulario no pasa de 640 px.
 async function aPaso4(page: Page) {
   await page.goto("/shifts/new");
-  await page.getByRole("button", { name: "Bartender" }).click();
+  await elegirPuesto(page, "Bartender");
   const fechas = page.locator('input[type="datetime-local"]');
   await fechas.nth(0).fill(enDias(3, "20:00"));
   await fechas.nth(1).fill(enDias(4, "03:00"));
@@ -347,7 +347,7 @@ for (const [ancho, tema] of [[1024, "light"], [1920, "light"], [1440, "dark"]] a
 test("si el fin queda antes del inicio el mismo día, el campo pasa al día siguiente", async ({ page }) => {
   await preparar(page);
   await page.goto("/shifts/new");
-  await page.getByRole("button", { name: "Mozo/a" }).click();
+  await elegirPuesto(page);
   await expect(page.getByRole("heading", { name: "¿Cuándo?" })).toBeVisible();
   const fechas = page.locator('input[type="datetime-local"]');
   const dia = enDias(3, "21:00").slice(0, 10);

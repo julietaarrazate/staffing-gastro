@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash } from "./mocks";
+import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash, elegirPuesto } from "./mocks";
 import { ponerHorario, seguir, sumarPuesto } from "./evento-pasos";
 
 /**
@@ -58,7 +58,7 @@ async function irAlPasoCuando(page: Page, tema: "light" | "dark") {
 
   // Mismo camino que employer-wizard.spec.ts: elegir el puesto avanza solo
   // al horario.
-  await page.getByRole("button", { name: "Mozo/a" }).click();
+  await elegirPuesto(page);
   await expect(page.getByText("¿Cuándo?")).toBeVisible();
 }
 

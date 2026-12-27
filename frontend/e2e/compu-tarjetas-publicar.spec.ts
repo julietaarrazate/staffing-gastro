@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
+import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, skipSplash, elegirPuesto } from "./mocks";
 import { ponerHorario, seguir, sumarPuesto } from "./evento-pasos";
 
 /**
@@ -106,7 +106,7 @@ for (const ancho of [1440, 1920]) {
 
     // Un solo botón tomate (el principal, «Continuar», deshabilitado hasta elegir el puesto).
     expect(await tomateVisibles(page)).toBe(0);
-    await page.getByRole("button", { name: "Mozo/a" }).click();
+    await elegirPuesto(page);
     await expect(page.getByTestId("publicar-costado")).toContainText("Mozo/a");
     await page.locator("input[type=datetime-local]").nth(0).fill("2027-03-05T20:00");
     await page.locator("input[type=datetime-local]").nth(1).fill("2027-03-06T01:00");
@@ -170,7 +170,7 @@ test("en el celular (390): el h1 es la pregunta del paso y no hay tarjetas ni pi
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("¿Qué necesitás?");
   await expect(page.locator(".pie-compu")).toHaveCount(0);
   await expect(page.getByTestId("publicar-costado")).toBeHidden();
-  await page.getByRole("button", { name: "Mozo/a" }).click();
+  await elegirPuesto(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("¿Cuándo?");
   await sinScrollLateral(page);
 });
@@ -179,7 +179,7 @@ test("en el celular (390): el h1 es la pregunta del paso y no hay tarjetas ni pi
 // desmonta al cambiar), así que el foco tiene que volver al botón del paso nuevo.
 test("a 1440: con el teclado, «Continuar» deja el foco en el botón del paso siguiente (no en el body)", async ({ page }) => {
   await abrir(page, "/shifts/new", 1440);
-  await page.getByRole("button", { name: "Mozo/a" }).click();
+  await elegirPuesto(page);
   await page.locator("input[type=datetime-local]").nth(0).fill("2027-03-05T20:00");
   await page.locator("input[type=datetime-local]").nth(1).fill("2027-03-06T01:00");
   await page.getByRole("button", { name: "Continuar" }).click();

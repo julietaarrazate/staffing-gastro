@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { deContrato, opcionesDeContrato } from "./contrato";
-import { blockExternalHosts, enDias, injectSession, mockEmptyNotifications, skipSplash } from "./mocks";
+import { blockExternalHosts, enDias, injectSession, mockEmptyNotifications, skipSplash, elegirPuesto } from "./mocks";
 import { alUltimoPaso, armar, elegirBarrio, renglones } from "./evento-pasos";
 
 /**
@@ -267,7 +267,7 @@ for (const [quien, otra] of [["la misma cuenta lo encuentra", false], ["otra cue
   test(`sesión vencida publicando un turno: ${quien}`, async ({ page }) => {
     await venceAlPublicar(page, cuenta);
     await page.goto("/shifts/new");
-    await page.getByRole("button", { name: "Mozo/a" }).click();
+    await elegirPuesto(page);
     await page.locator('input[type="datetime-local"]').nth(0).fill(enDias(3, "20:00"));
     await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(3, "23:30"));
     await page.getByRole("button", { name: "Continuar" }).click();

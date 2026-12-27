@@ -8,10 +8,21 @@ const ICONO = { xs: 15, sm: 19, md: 22, lg: 24, xl: 24 } as const;
 type Medida = keyof typeof ICONO;
 
 /** Cuadradito del oficio: su ícono. Donde se nombra un puesto. */
-export function CuadroOficio({ position, size = "sm", className }: { position: WorkerSkill; size?: Medida; className?: string }) {
+export function CuadroOficio({
+  position,
+  size = "sm",
+  className,
+  tono = "neutro",
+}: {
+  position: WorkerSkill;
+  size?: Medida;
+  className?: string;
+  /** `papel`, gris claro con el ícono en tinta; `tomate`, el elegido. */
+  tono?: "neutro" | "papel" | "tomate";
+}) {
   const { Icon } = SKILL_ACCENT[position];
   return (
-    <span aria-hidden="true" data-oficio={position} className={cn(estilos.cuadro, estilos[size], estilos.neutro, className)}>
+    <span aria-hidden="true" data-oficio={position} className={cn(estilos.cuadro, estilos[size], estilos[tono], className)}>
       <Icon size={ICONO[size]} />
     </span>
   );

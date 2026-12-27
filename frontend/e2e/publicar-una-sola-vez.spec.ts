@@ -1,6 +1,6 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { deContrato, fulfillContrato } from "./contrato";
-import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash, enDias } from "./mocks";
+import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash, enDias, elegirPuesto } from "./mocks";
 
 /**
  * Un intento del asistente de publicar crea UN solo turno (2026-11-12).
@@ -182,7 +182,7 @@ async function llegarAPublicar(page: Page) {
   await blockExternalHosts(page);
   await page.goto("/shifts/new");
 
-  await page.getByRole("button", { name: "Mozo/a" }).click();
+  await elegirPuesto(page);
   await page.locator('input[type="datetime-local"]').first().fill(enDias(30, "20:00"));
   await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(30, "23:00"));
   await page.getByRole("button", { name: "Continuar" }).click();
@@ -407,7 +407,7 @@ const borradorDeLaPestana = (page: Page) =>
 
 /** Carga otro turno desde el primer paso: $22.000 y otro día. */
 async function cargarOtroTurno(page: Page) {
-  await page.getByRole("button", { name: "Mozo/a" }).click();
+  await elegirPuesto(page);
   await page.locator('input[type="datetime-local"]').first().fill(enDias(31, "20:00"));
   await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(31, "23:00"));
   await page.getByRole("button", { name: "Continuar" }).click();

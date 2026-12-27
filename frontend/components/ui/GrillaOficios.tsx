@@ -18,6 +18,8 @@ export default function GrillaOficios({
   onTocar,
   etiqueta,
   todos = false,
+  tarjetas = false,
+  apagada = false,
 }: {
   elegidos: readonly WorkerSkill[];
   onTocar: (puesto: WorkerSkill) => void;
@@ -25,6 +27,10 @@ export default function GrillaOficios({
   etiqueta: string;
   /** Mostrar la lista entera desde el principio. */
   todos?: boolean;
+  /** Cada puesto en su tarjeta, de a tres por fila, con el ícono claro (y en
+   *  tomate el elegido). La lista va siempre entera. */
+  tarjetas?: boolean;
+  apagada?: boolean;
 }) {
   const [abierta, setAbierta] = useState(todos);
   // Lo que venía elegido no se esconde al destildarlo: si no, desaparece bajo el dedo.
@@ -32,6 +38,32 @@ export default function GrillaOficios({
   const visibles = abierta
     ? ORDEN
     : ORDEN.filter((s) => A_LA_VISTA.includes(s) || elegidos.includes(s) || alAbrir.includes(s));
+  if (tarjetas) {
+    return (
+      <div role="group" aria-label={etiqueta} className="grid grid-cols-3 gap-2 lg:grid-cols-5">
+        {/* Acá van en el orden de la lista (salón, barra y cocina). */}
+        {WORKER_SKILLS.map((puesto) => {
+          const elegido = elegidos.includes(puesto);
+          return (
+            <button
+              key={puesto}
+              type="button"
+              aria-pressed={elegido}
+              disabled={apagada}
+              onClick={() => onTocar(puesto)}
+              className={cn(
+                "flex min-w-0 flex-col items-center gap-2 rounded-2xl bg-card px-1.5 py-3 transition-transform active:scale-95 disabled:opacity-60 motion-reduce:transition-none",
+                elegido ? "ring-2 ring-ink" : "ring-1 ring-line",
+              )}
+            >
+              <CuadroOficio position={puesto} size="lg" tono={elegido ? "tomate" : "papel"} />
+              <span className="max-w-full break-words text-center text-xs font-bold leading-tight text-ink">{SKILL_LABELS[puesto]}</span>
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
   return (
     <div role="group" aria-label={etiqueta} className="grid grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))] gap-y-2.5">
       {visibles.map((puesto) => {

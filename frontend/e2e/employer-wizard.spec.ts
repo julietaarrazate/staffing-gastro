@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { blockExternalHosts, injectSession, mockEmptyNotifications, enDias } from "./mocks";
+import { blockExternalHosts, injectSession, mockEmptyNotifications, enDias, elegirPuesto } from "./mocks";
 
 type Pagina = import("@playwright/test").Page;
 
@@ -71,7 +71,7 @@ async function completarWizard(page: Pagina, opciones: { desdePanel?: boolean } 
   }
 
   // Paso 1: puesto (elegirlo avanza solo; ya no hay paso de cantidad).
-  await page.getByRole("button", { name: "Mozo/a" }).click();
+  await elegirPuesto(page);
 
   // Paso 2: horario.
   await page.locator('input[type="datetime-local"]').first().fill(enDias(30, "20:00"));
@@ -134,7 +134,7 @@ test("un employer publica un turno con el wizard mínimo", async ({ page }) => {
 test("el pago con coma se redondea al peso, no se multiplica por 100", async ({ page }) => {
   await prepararPublicacion(page);
   await page.goto("/shifts/new");
-  await page.getByRole("button", { name: "Mozo/a" }).click();
+  await elegirPuesto(page);
   await page.locator('input[type="datetime-local"]').first().fill(enDias(30, "20:00"));
   await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(30, "23:00"));
   await page.getByRole("button", { name: "Continuar" }).click();

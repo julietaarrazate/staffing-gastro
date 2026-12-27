@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { deContrato, fulfillContrato } from "./contrato";
-import { blockExternalHosts, enDias, injectSession, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
+import { blockExternalHosts, enDias, injectSession, mockEmptyNotifications, setTheme, skipSplash, elegirPuesto } from "./mocks";
 
 /**
  * Las hojas y ventanas compartidas con la dirección suave (ADR-0028,
@@ -64,7 +64,7 @@ async function publicarUnTurno(page: Page, theme: "light" | "dark") {
   await page.route("**/api/v1/shifts/shift-new-1/publish", (r) => r.fulfill(json({})));
   await page.route("**/api/v1/shifts/me", (r) => r.fulfill(json([])));
   await page.goto("/shifts/new");
-  await page.getByRole("button", { name: "Mozo/a" }).click();
+  await elegirPuesto(page);
   await page.locator('input[type="datetime-local"]').first().fill(enDias(30, "20:00"));
   await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(30, "23:00"));
   await page.getByRole("button", { name: "Continuar" }).click();

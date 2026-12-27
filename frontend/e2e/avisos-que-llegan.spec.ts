@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { deContrato, fulfillContrato } from "./contrato";
 import { prepararGuardian } from "./guardian-mocks";
-import { AHORA_JUEVES, blockExternalHosts, enDias, injectSession, isoDesdeJueves, mockEmptyNotifications, skipSplash } from "./mocks";
+import { AHORA_JUEVES, blockExternalHosts, enDias, injectSession, isoDesdeJueves, mockEmptyNotifications, skipSplash, elegirPuesto } from "./mocks";
 import { hastaElUltimoPaso } from "./evento-pasos";
 
 /**
@@ -44,7 +44,7 @@ async function publicarTurno(page: Page, avisados: number | null) {
   await page.route("**/api/v1/shifts", (r) => (r.request().method() === "POST" ? r.fulfill(json({ id: "s-nuevo" }, 201)) : r.continue()));
   await page.route("**/api/v1/shifts/s-nuevo/publish", (r) => r.fulfill(json(deContrato("turno_publicar", { id: "s-nuevo", notified_count: avisados }))));
   await page.goto("/shifts/new");
-  await page.getByRole("button", { name: "Mozo/a" }).click();
+  await elegirPuesto(page);
   await page.locator('input[type="datetime-local"]').first().fill(enDias(30, "20:00"));
   await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(30, "23:00"));
   await page.getByRole("button", { name: "Continuar" }).click();

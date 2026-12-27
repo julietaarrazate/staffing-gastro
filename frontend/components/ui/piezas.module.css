@@ -104,6 +104,42 @@
   color: var(--color-ink);
   box-shadow: var(--fino-relieve);
 }
+.cuadro.tomate {
+  border-width: 0;
+  background: var(--color-primary);
+  color: #ffffff;
+}
+
+/* La acción principal pegada arriba de la barra de abajo. El fondo es el de la
+   hoja y se desvanece hacia arriba, para que se vea que la lista sigue. */
+.pieFijo {
+  position: sticky;
+  bottom: var(--chrome-bottom);
+  z-index: 20;
+  margin-inline: -16px;
+  padding: 20px 16px 8px;
+  background: linear-gradient(transparent, var(--pase-hoja) 20px);
+}
+@media (min-width: 768px) {
+  .pieFijo {
+    bottom: 0;
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+}
+/* En la compu el pie va adentro de la tarjeta: se pega al borde de abajo de
+   la ventana cuando la grilla no entra. */
+.pieCompuFijo {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  padding-bottom: 12px;
+  background: var(--color-card);
+}
+/* Lo que toma el foco no queda escondido detrás del botón. */
+:global(html):has(.pieFijo) {
+  scroll-padding-bottom: calc(var(--chrome-bottom) + 104px);
+}
 .xs {
   width: 28px;
   height: 28px;

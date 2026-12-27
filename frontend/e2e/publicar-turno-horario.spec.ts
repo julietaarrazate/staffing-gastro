@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { blockExternalHosts, enDias, injectSession, isoEnDias, mockEmptyNotifications, skipSplash } from "./mocks";
+import { blockExternalHosts, enDias, injectSession, isoEnDias, mockEmptyNotifications, skipSplash, elegirPuesto } from "./mocks";
 import { armar, elegirBarrio, seguir } from "./evento-pasos";
 
 /**
@@ -40,7 +40,7 @@ async function prepararSesion(page: Page) {
 async function irAlPasoCuando(page: Page) {
   await prepararSesion(page);
   await page.goto("/shifts/new");
-  await page.getByRole("button", { name: "Mozo/a" }).click();
+  await elegirPuesto(page);
   await expect(page.getByText("¿Cuándo?")).toBeVisible();
 }
 
@@ -108,7 +108,7 @@ test("el resumen del último paso dice fecha y horario en el celular, y se publi
     route.fulfill({ status: 200, contentType: "application/json", body: "{}" })
   );
   await page.goto("/shifts/new");
-  await page.getByRole("button", { name: "Mozo/a" }).click();
+  await elegirPuesto(page);
   await campos(page).nth(0).fill(enDias(3, "21:00"));
   await campos(page).nth(1).fill(enDias(3, "02:00"));
   await page.getByRole("button", { name: "Continuar" }).click();

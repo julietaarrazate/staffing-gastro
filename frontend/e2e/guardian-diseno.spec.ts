@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { ID_TURNO as ID_TURNO_SERVIDOR, PUERTO_TURNO } from "./turno-api-simulada";
 import { ID_POR_CONFIRMAR, ID_TURNO, prepararGuardian, type Rol } from "./guardian-mocks";
-import { enDias, pasarApertura } from "./mocks";
+import { enDias, pasarApertura, elegirPuesto } from "./mocks";
 import { elegirBarrio, ponerHorario, seguir, sumarPuesto } from "./evento-pasos";
 
 /**
@@ -68,7 +68,7 @@ const pestana = (nombre: RegExp, texto: string) => async (page: Page) => {
 
 /** «Publicar turno» hasta el último paso, con todo puesto: ahí está la tarjeta «Así lo van a ver». */
 const hastaPublicar = async (page: Page) => {
-  await page.getByRole("button", { name: "Mozo/a" }).click();
+  await elegirPuesto(page);
   await page.locator('input[type="datetime-local"]').first().fill(enDias(3, "20:00"));
   await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(3, "23:30"));
   await page.getByRole("button", { name: "Continuar" }).click();

@@ -85,28 +85,6 @@
   }
 }
 
-/* «Seguir» pegado arriba de la barra de abajo. El fondo es el de la hoja y se
-   desvanece hacia arriba, para que se vea que la lista sigue. */
-.pieFijo {
-  position: sticky;
-  bottom: var(--chrome-bottom);
-  z-index: 20;
-  margin-inline: -16px;
-  padding: 20px 16px 8px;
-  background: linear-gradient(transparent, var(--pase-hoja) 20px);
-}
-@media (min-width: 768px) {
-  .pieFijo {
-    bottom: 0;
-    margin-inline: 0;
-    padding-inline: 0;
-  }
-}
-/* Lo que toma el foco no queda escondido detrás del botón. */
-:global(html):has(.pieFijo) {
-  scroll-padding-bottom: calc(var(--chrome-bottom) + 104px);
-}
-
 /* En la compu, con el almanaque achicado, la columna de la izquierda quedaba
    vacía: el renglón va arriba y las listas usan el ancho. */
 @media (min-width: 1024px) {

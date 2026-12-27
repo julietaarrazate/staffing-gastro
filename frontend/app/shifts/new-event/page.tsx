@@ -28,6 +28,7 @@ import almanaque from "@/components/almanaque/almanaque.module.css";
 import { armarCuando, diaDeSemana, numeroDeDia, partesDe, type Cuando } from "@/lib/cuando";
 import { useHoy } from "@/lib/use-hoy";
 import estilos from "@/components/evento/evento.module.css";
+import piezas from "@/components/ui/piezas.module.css";
 import { alcanceDelEvento } from "@/lib/alcance";
 import { resolverHorario } from "@/lib/turno-horario";
 import {
@@ -742,7 +743,7 @@ function NewEventWizard({
   // En el celular y la tablet «Seguir» queda a la vista mientras se arma el
   // evento, por encima de la barra de abajo.
   const pie = (
-    <div className={esCompu ? "pie-compu" : ultimoPaso ? "pt-3" : estilos.pieFijo} data-testid="pie-evento">
+    <div className={esCompu ? "pie-compu" : ultimoPaso ? "pt-3" : piezas.pieFijo} data-testid="pie-evento">
       {esCompu ? (
         <p className="pie-compu-texto">
           Paso {step + 1} de {STEPS.length}
