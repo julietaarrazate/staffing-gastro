@@ -527,7 +527,8 @@ for (const theme of ["light", "dark"] as const) {
     for (const screen of [
       { name: "en-vivo", path: "/admin/en-vivo", ready: "Bartender para un casamiento" },
       { name: "hoy", path: "/admin", ready: "Urgentes sin cubrir" },
-      { name: "metricas", path: "/admin/metricas", ready: "Últimos 7 días" },
+      // El texto que queda con los datos ya cargados: igual en el celular y en la compu.
+      { name: "metricas", path: "/admin/metricas", ready: /contra los 7 días anteriores/i },
     ]) {
       test(`captura de ${screen.name} en ${theme}, ${viewport.name}`, async ({ page }) => {
         await page.setViewportSize({ width: viewport.width, height: viewport.height });
