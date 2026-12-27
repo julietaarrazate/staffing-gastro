@@ -19,7 +19,7 @@ export type LocationSelection = {
   longitude: number;
 };
 
-export function shortProvince(name: string): string {
+function shortProvince(name: string): string {
   if (name.startsWith("Ciudad Autónoma")) return "CABA";
   if (name.startsWith("Buenos Aires")) return "Buenos Aires";
   return name;
