@@ -34,7 +34,7 @@ import type { Shift } from "@/lib/types";
 
 /** «Chat» y «Más»: quietos (relleno del campo, letra azul hondo). */
 const QUIETO =
-  "boton boton-quieto inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3 py-2 text-sm font-semibold transition active:scale-95";
+  "boton boton-quieto inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-3 py-2 text-sm font-semibold";
 
 // Sólo tiene sentido marcar no-show mientras el trabajador confirmado
 // todavía no se presentó (antes del check-in) — ADR-0007.
@@ -161,7 +161,7 @@ export default function ShiftActions({
         {step.action === "candidates" ? (
           <Link
             href={`/shifts/${shift.id}/candidates`}
-            className={`boton boton-hondo flex min-h-[40px] items-center justify-center px-4 py-2 text-center text-sm font-semibold transition active:scale-[0.98] ${compacta ? "shrink-0" : "flex-1 basis-44"}`}
+            className={`boton boton-hondo flex min-h-[40px] items-center justify-center px-4 py-2 text-center text-sm font-semibold ${compacta ? "shrink-0" : "flex-1 basis-44"}`}
           >
             {step.actionLabel}
           </Link>

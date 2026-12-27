@@ -160,3 +160,28 @@ test("sin respuestas no inventa números", async ({ page }) => {
   await expect(page.getByText("Sin datos")).toBeVisible();
   await expect(page.getByText("Todavía nadie dejó su contacto")).toBeVisible();
 });
+
+for (const tema of ["light", "dark"] as const) {
+  test(`«Link copiado» se lee con el cursor encima, en la compu (${tema === "light" ? "claro" : "oscuro"})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.addInitScript((t) => localStorage.setItem("oido-theme", t), tema);
+    await mockAdmin(page);
+    await page.goto("/admin/leads");
+    await page.getByRole("button", { name: "Encuesta" }).click();
+    await page.getByRole("button", { name: "Copiar link" }).click();
+    const copiado = page.getByRole("button", { name: "Link copiado" });
+    await expect(copiado).toBeVisible();
+    await page.waitForTimeout(400); // el cambio de color dura 250 ms
+    const contraste = await copiado.evaluate((b) => {
+      const luz = (color: string) => {
+        const [r, g, a] = color.match(/[\d.]+/g)!.map(Number).slice(0, 3).map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r + 0.7152 * g + 0.0722 * a;
+      };
+      const estilo = getComputedStyle(b);
+      const [x, y] = [luz(estilo.color), luz(estilo.backgroundColor)].sort((m, n) => n - m);
+      return (x + 0.05) / (y + 0.05);
+    });
+    expect(contraste).toBeGreaterThan(7);
+  });
+}

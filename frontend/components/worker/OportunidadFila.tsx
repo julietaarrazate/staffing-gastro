@@ -111,7 +111,6 @@ export default function OportunidadFila({
         variant="primary"
         className="boton-hondo pointer-events-auto min-h-[40px] shrink-0 px-5"
         loading={applying}
-        textoCargando="Enviando…"
         disabled={applying || locked}
         onClick={onApply}
       >
@@ -302,7 +301,6 @@ export default function OportunidadFila({
               variant={destacado ? "primary" : "surface"}
               className={`pointer-events-auto min-h-[44px] min-w-0 flex-1 ${destacado ? "" : "boton-quieto"}`}
               loading={applying}
-              textoCargando="Enviando…"
               disabled={applying || locked}
               onClick={onApply}
             >

@@ -13,7 +13,8 @@ describe("Button · contesta", () => {
     const boton = screen.getByRole("button", { name: "Guardando…" });
     expect(boton).toBeDisabled();
     expect(boton).toHaveAttribute("aria-busy", "true");
-    expect(screen.queryByText("Guardar cambios")).toBeNull();
+    // Lo de antes sigue ahí, invisible: el botón no se achica.
+    expect(screen.getByText("Guardar cambios")).toHaveClass("invisible");
   });
 
   it("sin texto propio conserva lo de antes, invisible, para no cambiar de ancho", () => {

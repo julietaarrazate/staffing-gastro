@@ -85,7 +85,8 @@ export default function Button({
   disabled?: boolean;
   loading?: boolean;
   /** Lo que dice mientras manda («Guardando…»). Sin esto muestra sólo el
-   *  giro, del mismo ancho que tenía el botón. */
+   *  giro. En un botón chico de una fila, sin texto: la palabra más larga
+   *  correría lo de al lado. */
   textoCargando?: string;
   /** Lo que dice cuando salió bien («Copiado», «Guardado»), con un tilde y en
    *  negro. Vacío o `null` = todavía no. Con `useListo` se apaga solo. */
@@ -129,6 +130,21 @@ export default function Button({
       {rightIcon}
     </>
   );
+  const giro = <span className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent" />;
+  // Lo que dice en vez de lo de siempre: mandando, o listo.
+  const enVez = loading ? (
+    <>
+      {giro}
+      {/* Sin palabra, el botón perdería su nombre: el giro no tiene texto
+          (auditoría de producto/UI 2026-08-09). */}
+      {textoCargando ?? <span className="sr-only">Cargando…</span>}
+    </>
+  ) : contesto ? (
+    <>
+      <CheckIcon size={18} strokeWidth={2.6} className="shrink-0" />
+      {listo}
+    </>
+  ) : null;
   const elBoton = (
     <button
       type={type}
@@ -144,41 +160,21 @@ export default function Button({
         // al lado del principal, un secundario de 6 px se veía de otra familia.
         // `boton`: el gancho de la dirección suave (ADR-0028), que adentro de
         // `.estilo-suave` los redondea, y el de cómo se hunde al tocarlo.
-        "boton relative inline-flex items-center justify-center rounded-[var(--radius-relieve)] font-semibold outline-none disabled:opacity-50 disabled:pointer-events-none",
-        VARIANTS[variant],
+        "boton inline-flex items-center justify-center rounded-[var(--radius-relieve)] font-semibold outline-none disabled:opacity-50 disabled:pointer-events-none",
+        contesto ? "boton-listo" : VARIANTS[variant],
         SIZES[size],
         (fullWidth || (conMotivo && anchoTotal)) && "w-full",
-        contesto && "boton-listo",
         resto
       )}
     >
-      {loading ? (
-        <>
-          <span
-            className={cn(
-              "h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent",
-              !textoCargando && "absolute inset-0 m-auto"
-            )}
-          />
-          {textoCargando ? (
-            textoCargando
-          ) : (
-            <>
-              {/* Sin esto el botón pierde su nombre mientras carga: el giro no
-                  tiene texto (auditoría de producto/UI 2026-08-09). */}
-              <span className="sr-only">Cargando…</span>
-              {/* Lo de antes, invisible: sostiene el ancho y lo de al lado no salta. */}
-              <span aria-hidden="true" className="invisible inline-flex items-center justify-center gap-[inherit]">
-                {contenido}
-              </span>
-            </>
-          )}
-        </>
-      ) : contesto ? (
-        <>
-          <CheckIcon size={18} strokeWidth={2.6} className="shrink-0" />
-          {listo}
-        </>
+      {enVez ? (
+        // Lo de antes queda abajo, invisible: el botón no se achica ni corre lo de al lado.
+        <span className="inline-grid place-items-center">
+          <span aria-hidden="true" className="invisible col-start-1 row-start-1 inline-flex items-center justify-center gap-2">
+            {contenido}
+          </span>
+          <span className="col-start-1 row-start-1 inline-flex items-center justify-center gap-2">{enVez}</span>
+        </span>
       ) : (
         contenido
       )}

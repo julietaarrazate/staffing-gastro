@@ -10,7 +10,7 @@ import { AHORA_JUEVES, blockExternalHosts, injectSession, mockEmptyNotifications
 
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 
-test("«Ingresar» dice «Entrando…» mientras espera y no se achica", async ({ page }) => {
+test("«Ingresar» dice «Entrando…» mientras espera", async ({ page }) => {
   await skipSplash(page);
   await blockExternalHosts(page);
   let soltar = () => {};
@@ -24,11 +24,9 @@ test("«Ingresar» dice «Entrando…» mientras espera y no se achica", async (
   await page.getByLabel("Email", { exact: true }).fill("prueba@oido.test");
   await page.getByLabel("Contraseña", { exact: true }).fill("una-contraseña-larga");
   const boton = page.getByRole("button", { name: "Ingresar" });
-  const antes = await boton.boundingBox();
   await boton.click();
   const mandando = page.getByRole("button", { name: "Entrando…" });
   await expect(mandando).toBeDisabled();
-  expect((await mandando.boundingBox())!.width).toBeCloseTo(antes!.width, 0);
   soltar();
   await expect(boton).toBeEnabled();
 });
@@ -89,4 +87,33 @@ test("al apretarlo se hunde; con «reducir movimiento», no", async ({ page }) =
   await expect(volver).toBeVisible();
   await apretar();
   expect(await escala()).toBe("none");
+});
+
+test("«Elegir» en la fila de candidatos no cambia de ancho mientras manda", async ({ page }) => {
+  await injectSession(page);
+  await blockExternalHosts(page);
+  await mockEmptyNotifications(page);
+  await page.route("**/api/v1/auth/me", (r) => fulfillContrato(r, "auth_me_employer"));
+  await page.route("**/api/v1/shifts/shift-1", (r) => r.fulfill(json(deContrato("turno_publicado_comercio", { status: "publicado" }))));
+  const [persona] = deContrato("postulantes", [{ application_id: "application-1", worker_profile_id: "wp-1", full_name: "Lucía Postulada" }]);
+  const otra = { ...persona, application_id: "application-2", worker_profile_id: "wp-2", full_name: "Maximiliano Fernández" };
+  await page.route("**/api/v1/applications/shifts/shift-1", (r) => r.fulfill(json([persona, otra])));
+  await page.route("**/api/v1/shifts/shift-1/candidates", (r) => r.fulfill(json([])));
+  let soltar = () => {};
+  const espera = new Promise<void>((r) => (soltar = r));
+  await page.route("**/api/v1/shifts/shift-1/assign**", async (r) => {
+    await espera;
+    await r.fulfill(json({ detail: "No se pudo" }, 409));
+  });
+  await page.goto("/shifts/shift-1/candidates");
+  const elegir = page.getByRole("button", { name: /^Elegir a Maximiliano/ });
+  const antes = (await elegir.boundingBox())!.width;
+  await page.waitForTimeout(700); // la pausa contra el doble toque, al entrar
+  await elegir.click();
+  const seguro = page.getByRole("dialog").getByRole("button", { name: /^(Sí|Elegir)/ });
+  if (await seguro.count()) await seguro.first().click();
+  await expect(elegir).toBeDisabled();
+  await expect(elegir).toHaveAttribute("aria-busy", "true");
+  expect((await elegir.boundingBox())!.width).toBeCloseTo(antes, 0);
+  soltar();
 });

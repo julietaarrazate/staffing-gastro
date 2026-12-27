@@ -44,8 +44,8 @@ Todo `Button` (`components/ui/Button.tsx`) hace lo mismo, así se aprende una ve
 
 1. **Al tocarlo se hunde** (0,97, 120 ms, sin rebote). En la compu, el cursor lo aclara u
    oscurece antes de tocarlo.
-2. **Mientras manda, dice qué hace:** `textoCargando="Guardando…"`. Sin ese texto muestra sólo
-   el giro, del mismo ancho que tenía, y lo de al lado no salta.
+2. **Mientras manda, dice qué hace:** `textoCargando="Guardando…"`. En un botón chico de una
+   fila va sin texto: sólo el giro, para que lo de al lado no salte. Nunca se achica.
 3. **Cuando salió bien, cambia la palabra** y no sólo el dibujo: `listo="Copiado"`, con un tilde
    y en negro. Se apaga solo con `useListo("Copiado")` (`lib/use-listo.ts`). Un lector de
    pantalla lo escucha.

@@ -12209,11 +12209,13 @@ button.pase-mosaico-tarjeta {
   background: var(--pase-apagado);
   color: var(--pase-apagado-tinta);
 }
-/* Salió bien («Copiado», «Guardado»): negro de día, blanco de noche. */
-:root:root:root .boton.boton-listo {
-  background: var(--color-ink);
-  color: var(--color-card);
-  box-shadow: none;
+/* Salió bien («Copiado», «Guardado»): negro de día, blanco de noche. Con
+   `!important`: el cursor queda encima justo después del clic, y los `:hover`
+   de Administración pintaban el fondo del color de la letra. */
+.boton.boton-listo {
+  background: var(--color-ink) !important;
+  color: var(--color-card) !important;
+  box-shadow: none !important;
 }
 /* Lo elegido (teclas, chips, casillas, pasos): la letra y el tilde salen de
    un token, porque de noche el relleno es blanco y la letra, negra. */

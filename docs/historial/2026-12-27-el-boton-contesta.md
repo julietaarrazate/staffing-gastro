@@ -10,7 +10,8 @@ segunda vuelta del evento y del perfil.
   `docs/design-system/motion.md`. Dejó de usar la librería de animación para el toque: es CSS y
   respeta «reducir movimiento», que antes no miraba.
 - «Entrando…», «Publicando…», «Guardando…», «Enviando…», «Eligiendo…» en las acciones
-  principales. Los botones chicos siguen con el giro, sin cambiar de ancho.
+  principales. Los botones chicos de una fila (Elegir, Postularme en una lista) siguen sólo con
+  el giro. Ninguno se achica mientras manda.
 - Los tres «Copiar» de Administración usan la misma pieza.
 - El botón secundario de los carteles («Volver», «Ahora no») lleva un filete: de día quedaba
   blanco sobre blanco y se leía como un texto suelto.
