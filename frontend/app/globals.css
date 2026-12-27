@@ -9340,8 +9340,7 @@ html:has([data-palette="pase"]) body {
    sale puesto del servidor y tapa todo; cuando arranca, pasa a estar detrás de
    la foto de la portada, que es la última de la pila y crece por encima
    (mientras tanto el inicio y el encabezado esperan escondidos). Si el
-   navegador no arranca, se va solo; si ya se vio en esta visita
-   (`aperturaScript.ts`), no aparece. */
+   navegador no arranca, se va solo; si no va (`aperturaScript.ts`), no aparece. */
 .pase-apertura {
   position: fixed;
   inset: 0;

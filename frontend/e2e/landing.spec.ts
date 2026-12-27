@@ -2622,7 +2622,7 @@ test("a 320 px, las frases y los botones de los dos lados entran en la pantalla"
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
-test("la apertura se ve una vez por visita y termina siendo la portada", async ({ page }) => {
+test("la apertura sale al abrir y al recargar, y termina siendo la portada", async ({ page }) => {
   await sinSesion(page);
   await page.goto("/");
   const telon = page.locator(".pase-apertura");
@@ -2634,10 +2634,53 @@ test("la apertura se ve una vez por visita y termina siendo la portada", async (
   await expect(fondo).toHaveCSS("clip-path", "none");
   await expect(fondo).toHaveCSS("transform", "none");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  // Al recargar no vuelve a taparse.
+  // Julieta, 2026-12-27: también al recargar y al volver a escribir la dirección en la misma pestaña.
   await page.reload();
+  await expect(telon).toHaveAttribute("data-estado", "abriendo");
+  await expect(telon).toHaveCount(0, { timeout: 6_000 });
+  await page.goto("/");
+  await expect(telon).toHaveAttribute("data-estado", "abriendo");
+});
+
+test("la apertura no se repite al volver a la landing desde otra página de Oído", async ({ page }) => {
+  await sinSesion(page);
+  await page.goto("/");
+  await pasarApertura(page);
+  // Cuenta los telones que se lleguen a poner, aunque duren un cuadro.
+  await page.evaluate(() => {
+    const raiz = document.documentElement;
+    new MutationObserver(() => {
+      if (document.querySelector(".pase-apertura[data-estado=abriendo], .pase-apertura[data-estado=yendose]")) raiz.dataset.telon = "";
+    }).observe(document.body, { childList: true, subtree: true, attributes: true });
+  });
+  await page.locator("#hero-ctas a").first().click();
+  await expect(page).toHaveURL(/\/register/);
+  await page.goBack();
+  await expect(page.locator("#hero-ctas a").first()).toBeVisible();
+  await expect(page.locator(".pase-apertura")).toHaveCount(0);
+  await expect(page.locator("html")).not.toHaveAttribute("data-telon", "");
+
+  // Entrando primero por otra página, tampoco: ni por adentro ni con una carga entera.
+  await page.goto("/precios");
+  await page.evaluate(() => {
+    const enlace = Object.assign(document.createElement("a"), { href: "/" });
+    document.body.append(enlace);
+    enlace.click();
+  });
+  await expect(page).toHaveURL(/\/$/);
   await expect(page.locator("html")).toHaveAttribute("data-sin-apertura", "");
-  await expect(telon).toBeHidden();
+  await expect(page.locator(".pase-apertura")).toBeHidden();
+  // Pero si ahí recarga, sí.
+  await page.reload();
+  await expect(page.locator(".pase-apertura")).toHaveAttribute("data-estado", "abriendo");
+});
+
+test("con una cuenta abierta la apertura no aparece: esa persona va a su inicio", async ({ page }) => {
+  await sinSesion(page);
+  await page.addInitScript(() => localStorage.setItem("staffya_has_session", "1"));
+  await page.goto("/", { waitUntil: "commit" });
+  await expect(page.locator("html")).toHaveAttribute("data-sin-apertura", "");
+  await expect(page.locator(".pase-apertura")).toBeHidden();
 });
 
 test("un link a una sección no pasa por la apertura", async ({ page }) => {
