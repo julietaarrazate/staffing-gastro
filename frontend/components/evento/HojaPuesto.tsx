@@ -4,20 +4,12 @@ import { useId, useState } from "react";
 import { BotonPaso, Button, CuadroOficio, GrillaOficios, HojaDeCarga, PesosInput } from "@/components/ui";
 import Horas from "@/components/turno/Horas";
 import { armarCuando, diaCompleto, esDia, partesDe } from "@/lib/cuando";
-import { avisoDelPuesto, igualAlEvento, type RolEvento } from "@/lib/evento";
+import { avisoDelPuesto, igualAlEvento, type PuestoNuevo, type RolEvento } from "@/lib/evento";
 import { formatArs, plural } from "@/lib/format";
 import { SKILL_LABELS, type WorkerSkill } from "@/lib/types";
 import { resolverHorario } from "@/lib/turno-horario";
 
 const ROTULO = "text-sm font-semibold text-ink/70";
-
-/** Lo que se está cargando de un puesto que todavía no está en el evento. */
-export interface PuestoNuevo {
-  position: WorkerSkill | null;
-  count: number;
-  payAmount: string;
-}
-export const PUESTO_NUEVO: PuestoNuevo = { position: null, count: 1, payAmount: "" };
 
 /**
  * Un puesto del evento, en una hoja corta como «Cargar vencimiento»: cuál (por
@@ -53,7 +45,10 @@ export default function HojaPuesto({
 }) {
   const id = useId();
   const [intentado, setIntentado] = useState(false);
-  const { position, count, payAmount } = rol ?? nuevo;
+  const { position, payAmount } = rol ?? nuevo;
+  // Lo que quedó a medio cargar puede no entrar más (se sumó gente en otro puesto):
+  // la hoja muestra las que de verdad entran, que son las que se suman.
+  const count = rol ? rol.count : Math.max(1, Math.min(nuevo.count, tope));
   const poner = (cambio: { count?: number; payAmount?: string }) => (rol ? onCambiar(cambio) : onNuevo({ ...nuevo, ...cambio }));
   const faltaPuesto = intentado && !position;
   const faltaPago = intentado && !(Number(payAmount) > 0);

@@ -42,6 +42,14 @@ describe("borrador del evento", () => {
     expect(leerBorradorEvento("u1")?.startAt).toBe("2027-03-05T21:00");
   });
 
+  it("guarda el puesto a medio cargar; uno roto o vacío no entra", () => {
+    const puestoNuevo = { position: "bartender" as const, count: 2, payAmount: "20000" };
+    guardarBorradorEvento({ ...borrador(), puestoNuevo });
+    expect(leerBorradorEvento("u1")?.puestoNuevo).toEqual(puestoNuevo);
+    guardarSesion(CLAVE_BORRADOR_EVENTO, { ...borrador(), puestoNuevo: { position: "nada", count: -3, payAmount: 7 } });
+    expect(leerBorradorEvento("u1")).not.toHaveProperty("puestoNuevo");
+  });
+
   it("cerrar sesión lo borra", () => {
     guardarBorradorEvento(borrador());
     borrarBorradores();

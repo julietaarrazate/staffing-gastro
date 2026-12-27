@@ -141,6 +141,57 @@ test("al llegar a 25 personas el + se apaga y lo dice", async ({ page }) => {
   await expect(mas).toHaveAttribute("aria-disabled", "false");
 });
 
+test("un puesto a medio cargar muestra las personas que de verdad entran, y suma ésas", async ({ page }) => {
+  await abrir(page);
+  await sumarPuesto(page, /^Mozo/, "15000", 20);
+  await page.locator("#evento-puestos button").click();
+  const nuevo = hoja(page, "Sumar un puesto");
+  await nuevo.getByRole("button", { name: /^Bartender/ }).click();
+  for (let i = 1; i < 5; i++) await nuevo.getByRole("button", { name: "Una persona más" }).click();
+  await nuevo.getByPlaceholder("25.000").fill("20000");
+  await nuevo.getByRole("button", { name: "Cerrar" }).click();
+  // Con tres mozos más, de los cinco bartenders entran dos.
+  await renglonDe(page, "Mozo/a").click();
+  for (let i = 0; i < 3; i++) await hoja(page, "Mozo/a").getByRole("button", { name: "Una persona más" }).click();
+  await cerrarHoja(page);
+  await page.locator("#evento-puestos button").last().click();
+  await expect(nuevo.getByTestId("cuantos")).toHaveText("2");
+  await expect(nuevo).toContainText("$40.000 entre 2 personas.");
+  await nuevo.getByRole("button", { name: "Sumar al evento" }).click();
+  await expect(renglones(page).filter({ hasText: "Bartender" })).toContainText("2 personas");
+});
+
+test("el puesto a medio cargar no se pierde al recargar, y «Empezar de nuevo» lo suelta", async ({ page }) => {
+  await abrir(page);
+  await page.locator("#evento-puestos button").click();
+  const nuevo = hoja(page, "Sumar un puesto");
+  await nuevo.getByRole("button", { name: /^Bartender/ }).click();
+  await nuevo.getByRole("button", { name: "Una persona más" }).click();
+  await nuevo.getByPlaceholder("25.000").fill("20000");
+  await page.reload();
+  await page.locator("#evento-puestos button").click();
+  await expect(nuevo.getByRole("button", { name: /^Bartender/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(nuevo.getByTestId("cuantos")).toHaveText("2");
+  await expect(nuevo.getByPlaceholder("25.000")).toHaveValue("20.000");
+  await nuevo.getByRole("button", { name: "Cerrar" }).click();
+  await page.getByRole("button", { name: "Empezar de nuevo" }).click();
+  await page.getByRole("button", { name: "Sí, borrar todo" }).click();
+  await page.locator("#evento-puestos button").click();
+  await expect(nuevo.getByTestId("cuantos")).toHaveText("1");
+  await expect(nuevo.getByPlaceholder("25.000")).toHaveValue("");
+});
+
+test("una hoja abierta no queda encima del otro paso si se cambia con el navegador", async ({ page }) => {
+  await abrir(page);
+  await hastaElUltimoPaso(page);
+  await page.goBack();
+  await renglonDe(page, "Mozo/a").click();
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await page.goForward();
+  await expect(page.getByLabel("Nombre del evento")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
 test("sacar un puesto deja el foco en «Sumar un puesto»; todo con teclado", async ({ page }) => {
   await abrir(page);
   await page.locator("#evento-puestos button").focus();

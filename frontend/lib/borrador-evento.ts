@@ -6,7 +6,7 @@
 import { PREFIJO_BORRADOR, borrarSesion, guardarSesion, leerSesion } from "@/lib/almacen-sesion";
 import type { ChequeoAsistente } from "@/lib/borrador-turno";
 import { esDia, esFechaYHora, esHora, type Cuando } from "@/lib/cuando";
-import type { RolEvento } from "@/lib/evento";
+import type { PuestoNuevo, RolEvento } from "@/lib/evento";
 import { WORKER_SKILLS } from "@/lib/types";
 import type { LocationSelection } from "@/components/LocationPicker";
 
@@ -24,6 +24,8 @@ export interface BorradorEvento {
    *  `startAt`/`endAt`. */
   medias?: Cuando;
   roles: RolEvento[];
+  /** El puesto a medio cargar en su hoja, que todavía no se sumó. */
+  puestoNuevo?: PuestoNuevo;
   dressCode: string;
   urgent: boolean;
   tips: boolean;
@@ -66,6 +68,14 @@ function leerRol(r: Partial<RolEvento> | null): RolEvento | null {
   };
 }
 
+function leerPuestoNuevo(p: Partial<PuestoNuevo> | undefined): PuestoNuevo | null {
+  if (!p || typeof p !== "object") return null;
+  const position = (WORKER_SKILLS as readonly unknown[]).includes(p.position) ? p.position! : null;
+  const count = typeof p.count === "number" && p.count >= 1 ? Math.floor(p.count) : 1;
+  const payAmount = texto(p.payAmount);
+  return position || payAmount || count > 1 ? { position, count, payAmount } : null;
+}
+
 /** Lee el borrador; `null` si no hay, está corrupto o es de otra cuenta. */
 export function leerBorradorEvento(owner: string | null): BorradorEvento | null {
   const b = leerSesion<Partial<BorradorEvento>>(CLAVE_BORRADOR_EVENTO);
@@ -76,6 +86,7 @@ export function leerBorradorEvento(owner: string | null): BorradorEvento | null 
   }
   if (!Array.isArray(b.roles)) return null;
   const lugar = b.pickedPlace;
+  const puestoNuevo = leerPuestoNuevo(b.puestoNuevo);
   return {
     owner,
     name: texto(b.name),
@@ -85,6 +96,7 @@ export function leerBorradorEvento(owner: string | null): BorradorEvento | null 
       ? { medias: { dia: parte(esDia, b.medias.dia), entra: parte(esHora, b.medias.entra), sale: parte(esHora, b.medias.sale) } }
       : {}),
     roles: b.roles.map(leerRol).filter((r): r is RolEvento => r !== null),
+    ...(puestoNuevo ? { puestoNuevo } : {}),
     dressCode: texto(b.dressCode),
     urgent: b.urgent === true,
     tips: b.tips === true,

@@ -120,6 +120,17 @@
   padding: 20px 16px 8px;
   background: linear-gradient(transparent, var(--pase-hoja) 20px);
 }
+/* Lo que queda entre el botón y la barra de abajo también va tapado: si no, asoman
+   pedazos de la lista que pasa por detrás. */
+.pieFijo::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  height: var(--chrome-bottom);
+  background: var(--pase-hoja);
+  pointer-events: none;
+}
 @media (min-width: 768px) {
   .pieFijo {
     bottom: 0;

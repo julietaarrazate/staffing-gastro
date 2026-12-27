@@ -311,6 +311,8 @@ test("evento: cada rol con su horario y su pago, chequeo previo y doble confirma
   await expect(chequeo(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Publicar evento" })).toHaveCount(0);
   await expect(page.locator('li[id^="rol-"]').filter({ hasText: "Bartender" })).toContainText(/entra .*18:00/);
+  // Sólo ése tiene horario propio.
+  await expect(page.locator('li[id^="rol-"]').filter({ hasText: /entra / })).toHaveCount(1);
   await page.getByRole("button", { name: "Volver al chequeo" }).click();
 
   await expect(chequeo(page)).toContainText("Casamiento Pérez");

@@ -70,6 +70,17 @@ for (const [ancho, alto] of [[390, 844], [320, 568]] as const) {
       await page.evaluate((arriba) => window.scrollTo(0, arriba), y);
       await expect.poll(() => aLaVista(page), `con la página en ${y}`).toBe(true);
     }
+    // Entre el botón y la barra no asoma la lista que pasa por detrás.
+    const tapa = await page.getByTestId("pie-evento").evaluate((pie) => {
+      const despues = getComputedStyle(pie, "::after");
+      const barra = document.querySelector(".barra-app")!.getBoundingClientRect();
+      return {
+        cubre: pie.getBoundingClientRect().bottom + (parseFloat(despues.height) || 0) >= barra.top,
+        fondo: despues.backgroundColor,
+      };
+    });
+    expect(tapa.cubre).toBe(true);
+    expect(tapa.fondo).toMatch(/^rgb\(/);
   });
 }
 

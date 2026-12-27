@@ -27,6 +27,14 @@ export interface RolEvento {
 const cantidad = (rol: RolEvento) => Math.max(0, rol.count || 0);
 const pago = (rol: RolEvento) => Math.max(0, Number(rol.payAmount) || 0);
 
+/** Lo que se está cargando de un puesto que todavía no está en el evento. */
+export interface PuestoNuevo {
+  position: WorkerSkill | null;
+  count: number;
+  payAmount: string;
+}
+export const PUESTO_NUEVO: PuestoNuevo = { position: null, count: 1, payAmount: "" };
+
 export const totalPersonas = (roles: RolEvento[]) => roles.reduce((suma, r) => suma + cantidad(r), 0);
 export const totalPagar = (roles: RolEvento[]) => roles.reduce((suma, r) => suma + cantidad(r) * pago(r), 0);
 

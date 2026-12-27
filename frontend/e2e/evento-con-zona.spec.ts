@@ -229,6 +229,22 @@ test("con local: abrir «Lugar» sin elegir otra zona deja la del local", async 
   await expect(seguirBoton(page)).toBeEnabled();
 });
 
+test("con local: elegir la primera zona no rehace la hoja ni saca el foco, y se puede volver al local", async ({ page }) => {
+  await abrirFormulario(page, LOCAL);
+  await armar(page);
+  const caja = await abrirLugar(page);
+  const almagro = caja.getByRole("radio", { name: "Almagro", exact: true });
+  await almagro.evaluate((el) => ((el as HTMLElement & { marca?: boolean }).marca = true));
+  await almagro.focus();
+  await page.keyboard.press("Space");
+  await expect(almagro).toBeChecked();
+  await expect(almagro).toBeFocused();
+  expect(await almagro.evaluate((el) => (el as HTMLElement & { marca?: boolean }).marca)).toBe(true);
+  await caja.getByRole("button", { name: /Usar mi local/ }).click();
+  await expect(caja).toHaveCount(0);
+  await expect(page.locator("#evento-zona")).toContainText("En tu local");
+});
+
 test("si el servidor rechaza por falta de zona, el cartel dice por qué", async ({ page }) => {
   await abrirFormulario(page, LOCAL);
   await page.route("**/api/v1/shifts/events", (route) =>

@@ -70,3 +70,16 @@ al doble el título de la hoja no entraba a 320 px.
 Las E2E del evento y del perfil se reescribieron para estas pantallas (las que
 traía el guardado eran de un borrador posterior). El aspecto espera el visto
 bueno de Julieta.
+
+## Lo que encontró el revisor, el mismo día
+
+- La hoja «Sumar un puesto» mostraba más personas de las que entraban si, con un
+  puesto a medio cargar, se sumaba gente en otro: ahora muestra las que suma.
+- El puesto a medio cargar se guarda con el resto del borrador (`puestoNuevo`):
+  no se pierde al recargar ni al salir y volver.
+- Elegir la primera zona rehacía la hoja «Lugar»: se perdía lo buscado, el aviso
+  de la ubicación y el foco del teclado.
+- Una hoja abierta se cierra al cambiar de paso con el navegador.
+- Entre «Seguir» y el menú de abajo asomaban letras de la lista: va tapado.
+
+Cada uno con su prueba, que falla con el código de antes.

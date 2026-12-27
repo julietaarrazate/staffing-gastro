@@ -20,7 +20,7 @@ import PreChequeoAsistente, {
   type RenglonChequeo,
 } from "@/components/PreChequeoAsistente";
 import AlmanaqueEvento from "@/components/evento/AlmanaqueEvento";
-import HojaPuesto, { PUESTO_NUEVO } from "@/components/evento/HojaPuesto";
+import HojaPuesto from "@/components/evento/HojaPuesto";
 import ComandaEvento from "@/components/evento/ComandaEvento";
 import NombreEvento from "@/components/evento/NombreEvento";
 import Horas from "@/components/turno/Horas";
@@ -71,6 +71,7 @@ import {
   leerBorradorEvento,
 } from "@/lib/borrador-evento";
 import {
+  PUESTO_NUEVO,
   armarPedido,
   avisoDelPuesto,
   horarioConDia,
@@ -238,6 +239,7 @@ function NewEventWizard({
     setEndAt(b.endAt);
     setMedias(b.medias ?? null);
     setRoles(b.roles);
+    setPuestoNuevo(b.puestoNuevo ?? PUESTO_NUEVO);
     setDressCode(b.dressCode);
     setUrgent(b.urgent);
     setTips(b.tips);
@@ -249,6 +251,7 @@ function NewEventWizard({
     setRecuperado(
       b.sinRespuesta ||
         b.roles.length > 0 ||
+        b.puestoNuevo !== undefined ||
         b.pickedPlace !== null ||
         b.medias !== undefined ||
         [b.name, b.startAt, b.endAt, b.dressCode].some((v) => v !== "") ||
@@ -326,6 +329,7 @@ function NewEventWizard({
     endAt,
     ...(medias ? { medias } : {}),
     roles,
+    ...(puestoNuevo !== PUESTO_NUEVO ? { puestoNuevo } : {}),
     dressCode,
     urgent,
     tips,
@@ -342,7 +346,7 @@ function NewEventWizard({
     guardarBorradorEvento(borrador(sinRespuesta || enVuelo.current));
     // `borrador` lee estos mismos valores.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hidratado, user, result, owner, name, startAt, endAt, medias, roles, dressCode, urgent, tips, meal, pickedPlace, changingPlace, chequeo, sinRespuesta]);
+  }, [hidratado, user, result, owner, name, startAt, endAt, medias, roles, puestoNuevo, dressCode, urgent, tips, meal, pickedPlace, changingPlace, chequeo, sinRespuesta]);
 
   // Los horarios propios que nadie cambió se mueven con el del evento.
   useEffect(() => {
@@ -506,6 +510,8 @@ function NewEventWizard({
             faltaEnPuestos === null && horario.valido && horariosPropiosValidos(roles) && (hasPlace || !placeLoaded),
           ]);
     foco.current = "titulo";
+    // Una hoja abierta es del paso que se deja: no queda encima del otro.
+    setHoja(null);
     setDir(paso > step ? 1 : -1);
     setStep(paso);
     if (paso !== pasoUrl) router.replace(urlDePaso(BASE_URL, paso), { scroll: false });
@@ -1170,7 +1176,6 @@ function NewEventWizard({
           </p>
         )}
         <ElegirZona
-          key={usingCompanyPlace ? "local" : "otra"}
           initialCity={usingCompanyPlace ? companyPlace?.city : pickedPlace?.city}
           onSelect={(loc) => {
             setPickedPlace(loc);
