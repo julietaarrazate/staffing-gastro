@@ -30,13 +30,7 @@
   font-weight: 900;
   --canto: #6a6868;
 }
-:global(:root[data-theme="dark"]) /* Sin elegir, el papel; la elegida toma su color de las clases del oficio (un
-   fondo acá les ganaría). */
-.tecla:not(.elegida) {
-  background: var(--color-card);
-  color: var(--color-ink);
-}
-.elegida {
+:global(:root[data-theme="dark"]) .elegida {
   border-color: rgb(255 255 255 / 0.28);
   --canto: #6a6868;
 }

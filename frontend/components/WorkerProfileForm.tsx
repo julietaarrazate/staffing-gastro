@@ -129,6 +129,8 @@ export default function WorkerProfileForm() {
   const [errorDisponible, setErrorDisponible] = useState<string | null>(null);
   const [guardandoFoto, setGuardandoFoto] = useState(false);
   const [errorFoto, setErrorFoto] = useState<string | null>(null);
+  // La última foto elegida: las anteriores ya no avisan nada.
+  const ultimaFoto = useRef(0);
   const existe = useRef(false);
   // El primer guardado puede haber creado el perfil aunque no llegó la respuesta.
   const altaSinRespuesta = useRef(false);
@@ -379,16 +381,17 @@ export default function WorkerProfileForm() {
 
   /** La foto va en la misma fila que el resto, para no pisarse. */
   async function guardarFoto(url: string) {
+    const esta = ++ultimaFoto.current;
     setErrorFoto(null);
     setGuardado(false);
     setGuardandoFoto(true);
     try {
       await enviar({ photo_url: url });
-      setGuardado(true);
+      if (esta === ultimaFoto.current) setGuardado(true);
     } catch {
-      setErrorFoto("No pudimos guardar tu foto. Probá de nuevo.");
+      if (esta === ultimaFoto.current) setErrorFoto("No pudimos guardar tu foto. Probá de nuevo.");
     } finally {
-      setGuardandoFoto(false);
+      if (esta === ultimaFoto.current) setGuardandoFoto(false);
     }
   }
 
@@ -536,8 +539,12 @@ export default function WorkerProfileForm() {
             maxLength={2}
             aria-label="Años de oficio"
             placeholder="—"
-            value={enElPiso ? "" : v.years}
-            onChange={(e) => escribir("oficio", { years: e.target.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "") })}
+            value={enElPiso ? "" : String(anios)}
+            // Lo que se ve es lo que se guarda: sólo números, hasta el tope.
+            onChange={(e) => {
+              const cifras = e.target.value.replace(/\D/g, "");
+              poner(cifras ? parseYears(cifras) : 0);
+            }}
             className={estilos.cifraEditable}
           />
           <p className={estilos.sub} aria-hidden>

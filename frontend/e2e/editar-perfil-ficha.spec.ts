@@ -182,6 +182,8 @@ test("los años de oficio suben y bajan sin inventar un número", async ({ page 
   await menos.click();
   await menos.click();
   await expect(anios).toHaveValue("");
+  await mas.click();
+  await expect(hoja.getByText("1 año de oficio", { exact: true })).toHaveCount(1);
   await anios.fill("80");
   await expect(mas).toHaveAttribute("aria-disabled", "true");
   await anios.fill("7");
@@ -204,4 +206,94 @@ test("a 320 px y con la letra al doble nada se sale a lo ancho", async ({ page }
     await page.keyboard.press("Escape");
     await expect(hoja).toHaveCount(0);
   }
+});
+
+test("usar la ubicación limpia lo buscado: en una provincia corta la lista no queda vacía", async ({ page, context }) => {
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: -32.8895, longitude: -68.8458 });
+  await abrir(page);
+  await page.getByRole("button", { name: /^Zona\s/ }).click();
+  const hoja = page.getByRole("dialog", { name: "Zona" });
+  await hoja.getByRole("searchbox", { name: "Buscar barrio" }).fill("palermo");
+  await hoja.getByRole("button", { name: "Usar mi ubicación" }).click();
+  await expect(hoja.getByRole("status")).toContainText("Listo");
+  await expect(hoja.getByRole("radio", { name: "Mendoza Capital" })).toBeChecked();
+});
+
+test("en los años de oficio lo que se ve es lo que se guarda", async ({ page }) => {
+  const estado = await abrir(page);
+  await page.getByRole("button", { name: /^Oficio\s/ }).click();
+  const hoja = page.getByRole("dialog", { name: "Oficio" });
+  const anios = hoja.getByRole("textbox", { name: "Años de oficio" });
+  for (const [escrito, visto] of [["99", "80"], ["ab", ""], ["", ""], ["00", ""], ["07", "7"], ["99", "80"]]) {
+    await anios.fill(escrito);
+    await expect(anios).toHaveValue(visto);
+  }
+  await hoja.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect.poll(() => estado.puts.length).toBe(1);
+  expect(estado.puts[0].years_experience).toBe(80);
+});
+
+for (const [tema, filete] of [["light", false], ["dark", true]] as const) {
+  test(`${tema}: el filete claro del puesto elegido es sólo de noche`, async ({ page }) => {
+    await abrir(page);
+    await setTheme(page, tema);
+    await page.reload();
+    await page.getByRole("button", { name: /^Oficio\s/ }).click();
+    const elegida = page.getByRole("dialog").getByRole("button", { name: "Bartender" });
+    const borde = await elegida.evaluate((e) => getComputedStyle(e).borderTopColor);
+    expect(borde === "rgba(255, 255, 255, 0.28)").toBe(filete);
+  });
+}
+
+for (const [ancho, alto] of [[360, 640], [1024, 560]]) {
+  test(`a ${ancho} × ${alto} la cruz sigue a la vista al deslizar la parte`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: alto });
+    await abrir(page);
+    await page.getByRole("button", { name: /^Oficio\s/ }).click();
+    const dialogo = page.getByRole("dialog", { name: "Oficio" });
+    const ultimo = dialogo.getByRole("button", { name: "Maestranza y limpieza" });
+    await expect(ultimo).toBeVisible();
+    await page.waitForTimeout(600); // la hoja termina de subir
+    const corrido = await dialogo.evaluate((e) => ((e.scrollTop = e.scrollHeight), e.scrollTop));
+    expect(corrido).toBeGreaterThan(0);
+    const cruz = dialogo.getByRole("button", { name: "Cerrar" });
+    await expect(cruz).toHaveCount(1);
+    await expect(cruz).toBeInViewport({ ratio: 1 });
+    // Nada la tapa y ella no tapa lo último de la lista.
+    expect(await cruz.evaluate((e) => {
+      const r = e.getBoundingClientRect();
+      return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    })).toBe(true);
+    await ultimo.click({ trial: true });
+    await cruz.click();
+    await expect(dialogo).toHaveCount(0);
+  });
+}
+
+test("con la letra al doble los rótulos de las cifras no se pegan ni se parten", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await abrir(page, { events_completed: 123, years_experience: 12 });
+  const rotulos = () =>
+    bloque(page).evaluate((b) =>
+      [...b.querySelectorAll("p")]
+        .filter((p) => /^(Reputación|Turnos|Años)$/.test(p.textContent ?? ""))
+        .map((p) => {
+          const rango = document.createRange();
+          rango.selectNodeContents(p);
+          const cajas = [...rango.getClientRects()];
+          return { izq: cajas[0].left, der: cajas[0].right, y: cajas[0].top, renglones: cajas.length };
+        }),
+    );
+  const normal = await page.setViewportSize({ width: 390, height: 844 }).then(rotulos);
+  expect(new Set(normal.map((r) => Math.round(r.y))).size).toBe(1);
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.addStyleTag({ content: "html { font-size: 200%; }" });
+  const grandes = await rotulos();
+  expect(grandes).toHaveLength(3);
+  grandes.forEach((r, i) => {
+    expect(r.renglones).toBe(1);
+    const otro = grandes[i + 1];
+    if (otro && Math.abs(otro.y - r.y) < 5) expect(otro.izq - r.der).toBeGreaterThanOrEqual(8);
+  });
 });

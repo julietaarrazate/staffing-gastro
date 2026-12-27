@@ -33,13 +33,19 @@
 }
 .cifras {
   display: flex;
+  flex-wrap: wrap;
+  row-gap: 10px;
   align-items: center;
   margin-top: 10px;
 }
 .cifra {
   flex: 1 1 0;
-  min-width: 0;
   text-align: center;
+}
+/* Aire a los costados: con la letra grande el rótulo no se pega al de al lado y,
+   si no entra, la cifra baja entera. */
+.cifra > * {
+  padding-inline: 4px;
 }
 .cifra + .cifra {
   border-left: 1px solid rgb(255 255 255 / 0.22);

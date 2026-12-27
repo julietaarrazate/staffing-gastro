@@ -69,4 +69,24 @@ describe("WorkerProfileForm: la foto de la ficha", () => {
       expect(screen.getByText("No pudimos guardar tu foto. Probá de nuevo.")).toBeInTheDocument()
     );
   });
+
+  it("con dos fotos seguidas vale la última: no queda el error de la primera", async () => {
+    const pedidos: { resolver: (p: unknown) => void; rechazar: (e: unknown) => void }[] = [];
+    put.mockImplementation(
+      () => new Promise((resolver, rechazar) => pedidos.push({ resolver, rechazar }))
+    );
+    render(<WorkerProfileForm />);
+    const boton = await screen.findByRole("button", { name: "Subir foto de perfil" });
+    fireEvent.click(boton);
+    fireEvent.click(boton);
+    await waitFor(() => expect(pedidos).toHaveLength(1));
+    pedidos[0].rechazar(new Error("se cayó"));
+    await waitFor(() => expect(pedidos).toHaveLength(2));
+    expect(screen.getByText("Guardando tu foto…")).toBeInTheDocument();
+    expect(screen.queryByText("No pudimos guardar tu foto. Probá de nuevo.")).not.toBeInTheDocument();
+    pedidos[1].resolver(PERFIL);
+    await screen.findByText("Perfil guardado");
+    expect(screen.queryByText("Guardando tu foto…")).not.toBeInTheDocument();
+    expect(screen.queryByText("No pudimos guardar tu foto. Probá de nuevo.")).not.toBeInTheDocument();
+  });
 });

@@ -14,6 +14,6 @@ Pedido: Julieta (2026-12-27), sobre los dibujos aprobados de la segunda versión
 - Todo lo del bloque sale de `GET /workers/me/profile` y de la sesión, y es lo que la ficha pública muestra: no hay pedidos nuevos.
 - `LocationPicker` queda igual para las otras pantallas; la lógica común salió a `useUbicacion`.
 
-## Queda abierto
+## Después de la revisión
 
-- Con 320 px y la letra al doble, los rótulos de las tres cifras quedan pegados (pieza compartida `Cifra`).
+La cruz de cada parte queda arriba al deslizar; la foto avisa sólo por la última elegida; los años se recortan al escribir; buscar y «Usar mi ubicación» ya no dejan la lista vacía; los rótulos de las cifras no se pegan con la letra grande (`piezas.module.css`, compartida con el evento). Se sacó CSS y código que quedó sin uso.

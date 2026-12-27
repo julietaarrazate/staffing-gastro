@@ -24,13 +24,16 @@ export default function ElegirZona({
   initialCity?: string | null;
 }) {
   const id = useId();
-  const { provinceIdx, localityName, province, geoStatus, geoMsg, changeProvince, selectLocality, useMyLocation } =
+  const { provinceIdx, localityName, province, geoStatus, geoMsg, changeProvince, selectLocality, useMyLocation: ubicarme } =
     useUbicacion({ onSelect, initialCity });
   const [busqueda, setBusqueda] = useState("");
   const lista = useRef<HTMLDivElement>(null);
   const nivel = province.localityLabel;
   const larga = province.localities.length > LISTA_LARGA;
-  const visibles = province.localities.filter((l) => sinTildes(l.name).includes(sinTildes(busqueda.trim())));
+  // Sólo se filtra con el buscador a la vista: si no, no habría dónde borrarlo.
+  const visibles = larga
+    ? province.localities.filter((l) => sinTildes(l.name).includes(sinTildes(busqueda.trim())))
+    : province.localities;
 
   // La elegida queda a la vista dentro de la lista (no se mueve la hoja).
   useEffect(() => {
@@ -45,7 +48,10 @@ export default function ElegirZona({
 
   return (
     <div className="flex flex-col">
-      <button type="button" onClick={useMyLocation} disabled={geoStatus === "loading"} className={estilos.ubicar}>
+      <button type="button" onClick={() => {
+          setBusqueda("");
+          ubicarme();
+        }} disabled={geoStatus === "loading"} className={estilos.ubicar}>
         <LocateIcon size={20} />
         {geoStatus === "loading" ? "Obteniendo ubicación…" : "Usar mi ubicación"}
       </button>

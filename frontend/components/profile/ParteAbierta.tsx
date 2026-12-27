@@ -47,18 +47,23 @@ export default function ParteAbierta({
       }}
       className="flex flex-col"
     >
-      <BloqueNegro
-        titulo={tiza}
-        accion={
-          <button type="button" onClick={onCerrar} aria-label="Cerrar" className={estilos.cruz}>
-            <CloseIcon size={18} />
-          </button>
-        }
-        className="mb-3"
+      {/* El título y la cruz quedan arriba al deslizar; el resto del bloque sigue. */}
+      <div
+        className={`sticky z-10 bg-card ${celular ? "top-[calc(1.75rem+5px)]" : "-top-6 -mt-6 pt-6"} ${bloque ? "" : "pb-3"}`}
       >
-        {bloque}
-      </BloqueNegro>
-      {children}
+        <BloqueNegro
+          titulo={tiza}
+          accion={
+            <button type="button" onClick={onCerrar} aria-label="Cerrar" className={estilos.cruz}>
+              <CloseIcon size={18} />
+            </button>
+          }
+          className={bloque ? estilos.tapa : undefined}
+        />
+      </div>
+      {bloque && <BloqueNegro className={`${estilos.resto} mb-3`}>{bloque}</BloqueNegro>}
+      {/* El foco no tiene que quedar detrás del título ni de «Guardar». */}
+      <div className={estilos.contenido}>{children}</div>
       <div
         className={`sticky z-10 flex flex-col gap-2 bg-card pt-3 ${
           celular
