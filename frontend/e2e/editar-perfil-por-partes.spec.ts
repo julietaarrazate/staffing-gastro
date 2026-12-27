@@ -47,6 +47,10 @@ async function abrir(
     sinPerfil: false,
     /** Si está, el guardado espera a que se suelte. */
     enCamino: null as Promise<void> | null,
+    /** El alta contesta 409: el perfil ya estaba. */
+    yaExiste: false,
+    /** El servidor guarda, pero la respuesta no llega. */
+    sinContestar: false,
   };
   await setTheme(page, theme);
   await injectSession(page);
@@ -63,11 +67,16 @@ async function abrir(
     await estado.enCamino;
     if (estado.error) return r.fulfill(json({ detail: estado.error }, 400));
     const cuerpo = r.request().postDataJSON() as Cuerpo;
+    if (metodo === "POST" && estado.yaExiste) {
+      estado.sinPerfil = false;
+      return r.fulfill(json({ detail: "Ya tenés un perfil" }, 409));
+    }
     if (metodo === "POST") {
       estado.posts.push(cuerpo);
       estado.sinPerfil = false;
     } else estado.puts.push(cuerpo);
     estado.perfil = { ...estado.perfil, ...cuerpo };
+    if (estado.sinContestar) return;
     return r.fulfill(json(estado.perfil));
   });
   await antes(estado);
@@ -507,4 +516,48 @@ test("el aviso de una falla se anuncia fuera del botón del renglón", async ({ 
   await expect(renglon(page, "Zona")).toContainText(REINTENTAR);
   await expect(page.locator("button [role=alert]")).toHaveCount(0);
   await expect(page.getByRole("alert").filter({ hasText: `Zona: ${REINTENTAR}` })).toHaveCount(1);
+});
+
+test("sin perfil: un 409 en el alta sigue con lo que se cambió, sin quedar repitiéndolo", async ({ page }) => {
+  const estado = await abrir(page, {}, "light", (e) => void (e.sinPerfil = true));
+  estado.yaExiste = true;
+  await page.getByRole("switch").click();
+  await renglon(page, "Zona").click();
+  await elegirPalermo(page);
+  await parte(page, "Zona").getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(parte(page, "Zona")).toHaveCount(0);
+  expect(estado.puts).toHaveLength(1);
+  expect(estado.puts[0]).toMatchObject({ city: "Palermo, CABA", is_available: false });
+});
+
+test("sin perfil: «Disponible» apagado después de un alta cortada no se pierde", async ({ page }) => {
+  const estado = await abrir(page, {}, "light", (e) => void (e.sinPerfil = true));
+  estado.enCamino = NUNCA();
+  await renglon(page, "Zona").click();
+  await elegirPalermo(page);
+  const guardar = parte(page, "Zona").getByRole("button", { name: "Guardar", exact: true });
+  await guardar.click();
+  await expect(parte(page, "Zona").getByText(TARDO)).toBeVisible({ timeout: 16_000 });
+  await parte(page, "Zona").getByRole("button", { name: "Cerrar" }).click();
+  await page.getByRole("switch").click();
+  // El alta que quedó en camino recién ahora crea el perfil, disponible.
+  estado.sinPerfil = false;
+  estado.enCamino = null;
+  await renglon(page, "Zona").click();
+  await guardar.click();
+  await expect(parte(page, "Zona")).toHaveCount(0);
+  expect(estado.puts[0]).toMatchObject({ is_available: false });
+  await expect(page.getByRole("switch")).toHaveAttribute("aria-checked", "false");
+});
+
+test("un guardado cortado que sí llegó se da por guardado", async ({ page }) => {
+  const estado = await abrir(page);
+  estado.sinContestar = true;
+  await renglon(page, "Zona").click();
+  await elegirPalermo(page);
+  await parte(page, "Zona").getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(parte(page, "Zona")).toHaveCount(0, { timeout: 16_000 });
+  await expect(renglon(page, "Zona")).toContainText("Palermo, CABA");
+  await expect(renglon(page, "Zona")).not.toContainText(SIN_GUARDAR);
+  await expect(renglon(page, "Zona")).not.toContainText("No se pudo");
 });

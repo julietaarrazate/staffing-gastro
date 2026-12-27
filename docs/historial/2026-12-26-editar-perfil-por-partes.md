@@ -53,5 +53,13 @@ Código: `frontend/components/WorkerProfileForm.tsx`,
 - El renglón dice «Guardando…», y la falla de un guardado de texto se sigue
   viendo al volver a la pantalla. El aviso al lector de pantalla salió del botón.
 
+**Tercera revisión (el primer alta):**
+
+- Si el alta contesta 409 porque el perfil ya existe, se sigue guardando sobre
+  él en vez de repetir el alta.
+- «Disponible» apagado después de un alta cortada viaja con el reintento.
+- Tras un corte por tiempo se relee una vez: si el servidor ya tiene lo que se
+  mandó, se da por guardado.
+
 **Queda abierto:** el avance del perfil («4 de 5 partes», porcentaje) es una
 idea sin decidir y no se hizo.

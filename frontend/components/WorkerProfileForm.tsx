@@ -7,14 +7,14 @@
  * Qué campos tiene cada parte y qué se manda: `lib/perfil-partes.ts`.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api } from "@/lib/api";
+import { api, NetworkError, TIMEOUT_MESSAGE } from "@/lib/api";
 import { getErrorMessage, isNotFound } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
 import type { WorkerProfile, WorkerSkill } from "@/lib/types";
 import LocationPicker, { LocationSelection } from "@/components/LocationPicker";
 import CvUpload, { CvValue } from "@/components/CvUpload";
 import { openCv } from "@/lib/cv";
-import { saveProfilePart, WorkerProfileInput } from "@/lib/worker-profile";
+import { saveProfilePart, toWorkerProfileInput, WorkerProfileInput } from "@/lib/worker-profile";
 import { Button, ErrorBanner, Skeleton, TextField, Toggle } from "@/components/ui";
 import { ChevronRightIcon } from "@/components/icons";
 import ParteAbierta from "@/components/profile/ParteAbierta";
@@ -86,6 +86,14 @@ function fallasDe(owner: string | null, borradores: BorradoresPerfil): Partial<R
   return vigentes;
 }
 
+/** ¿El servidor ya tiene lo que se mandó? */
+function yaEsta(p: WorkerProfile, cambios: Partial<WorkerProfileInput>): boolean {
+  const tiene = toWorkerProfileInput(p);
+  return (Object.keys(cambios) as (keyof WorkerProfileInput)[]).every(
+    (campo) => JSON.stringify(tiene[campo]) === JSON.stringify(cambios[campo])
+  );
+}
+
 export default function WorkerProfileForm() {
   const { token, user } = useAuth();
   const owner = user?.id ?? null;
@@ -102,7 +110,8 @@ export default function WorkerProfileForm() {
   const [errorSubida, setErrorSubida] = useState<string | null>(null);
   const [guardado, setGuardado] = useState(false);
   // Sin perfil todavía, «Disponible» viaja con la primera parte que se guarde.
-  const [disponibleSinPerfil, setDisponibleSinPerfil] = useState(true);
+  // `null` = no lo tocó (queda disponible).
+  const [disponibleSinPerfil, setDisponibleSinPerfil] = useState<boolean | null>(null);
   const [disponibleEnViaje, setDisponibleEnViaje] = useState<boolean | null>(null);
   const [errorDisponible, setErrorDisponible] = useState<string | null>(null);
   const existe = useRef(false);
@@ -187,34 +196,60 @@ export default function WorkerProfileForm() {
     { alGuardar, alFallar }: { alGuardar?: () => void; alFallar?: (err: unknown) => void } = {}
   ): Promise<WorkerProfile> {
     const cuenta = owner ?? "";
+    // El perfil puede existir por un alta anterior: entonces va un PUT, con
+    // «Disponible» como lo haya dejado la persona.
+    const sobreElAlta = () => {
+      existe.current = true;
+      const elegido = disponibleSinPerfil === null ? {} : { is_available: disponibleSinPerfil };
+      return saveProfilePart(token, { ...elegido, ...cambios }, TOPE_MS);
+    };
+    const mandar = async () => {
+      if (existe.current) {
+        // El endpoint reemplaza, no parchea, y la foto se sube desde otra
+        // pantalla: `saveProfilePart` relee el perfil justo antes de guardar.
+        return saveProfilePart(token, cambios, TOPE_MS);
+      }
+      if (altaSinRespuesta.current) {
+        try {
+          await api.getFresco<WorkerProfile>("/workers/me/profile", token, TOPE_MS);
+          return sobreElAlta();
+        } catch (err) {
+          if (!isNotFound(err)) throw err;
+        }
+      }
+      // Todavía no hay perfil: no hay nada que preservar.
+      const payload: WorkerProfileInput = {
+        ...camposDe(valoresDe(null), disponibleSinPerfil ?? true),
+        cv_file: null,
+        cv_url: null,
+        cv_filename: null,
+        ...cambios,
+        photo_url: null,
+        birth_date: null,
+      };
+      altaSinRespuesta.current = true;
+      try {
+        return await api.post<WorkerProfile>("/workers/me/profile", payload, token, TOPE_MS);
+      } catch (err) {
+        // 409: ya estaba creado.
+        if ((err as { status?: number }).status !== 409) throw err;
+        return sobreElAlta();
+      }
+    };
     const turno = (filas.get(cuenta) ?? Promise.resolve()).then(async () => {
       try {
-        if (!existe.current && altaSinRespuesta.current) {
-          try {
-            await api.getFresco<WorkerProfile>("/workers/me/profile", token, TOPE_MS);
-            existe.current = true;
-          } catch (err) {
-            if (!isNotFound(err)) throw err;
-          }
-        }
         let p: WorkerProfile;
-        if (existe.current) {
-          // El endpoint reemplaza, no parchea, y la foto se sube desde otra
-          // pantalla: `saveProfilePart` relee el perfil justo antes de guardar.
-          p = await saveProfilePart(token, cambios, TOPE_MS);
-        } else {
-          // Todavía no hay perfil: no hay nada que preservar.
-          const payload: WorkerProfileInput = {
-            ...camposDe(valoresDe(null), disponibleSinPerfil),
-            cv_file: null,
-            cv_url: null,
-            cv_filename: null,
-            ...cambios,
-            photo_url: null,
-            birth_date: null,
-          };
-          altaSinRespuesta.current = true;
-          p = await api.post<WorkerProfile>("/workers/me/profile", payload, token, TOPE_MS);
+        try {
+          p = await mandar();
+        } catch (err) {
+          if (!(err instanceof NetworkError && err.message === TIMEOUT_MESSAGE)) throw err;
+          // Cortado por tiempo, quizá se guardó igual: se relee una sola vez.
+          const leido = await api
+            .getFresco<WorkerProfile>("/workers/me/profile", token, TOPE_MS)
+            .catch(() => null);
+          if (leido) recibir(leido);
+          if (!leido || !yaEsta(leido, cambios)) throw err;
+          p = leido;
         }
         alGuardar?.();
         recibir(p);
@@ -339,7 +374,7 @@ export default function WorkerProfileForm() {
   }
 
   const creando = !perfil && guardando !== null;
-  const disponible = disponibleEnViaje ?? perfil?.is_available ?? disponibleSinPerfil;
+  const disponible = disponibleEnViaje ?? perfil?.is_available ?? disponibleSinPerfil ?? true;
 
   function contenido(parte: Parte) {
     if (parte === "cv") {
