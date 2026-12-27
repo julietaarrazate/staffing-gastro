@@ -86,7 +86,8 @@ dedo lleva el mismo pliegue de la hoja que disparan las flechas.
 
 El «tirar para actualizar» del navegador está apagado a propósito
 (`overscroll-behavior-y: contain` en `globals.css`) porque recargaba toda la
-app. Si se suma, es uno propio que sólo vuelve a pedir la lista.
+app. El propio (`frontend/components/ui/TirarParaActualizar.tsx`) sólo vuelve a
+pedir la lista, y la pantalla que lo usa muestra un botón que hace lo mismo.
 
 ## Cómo se llama cada cosa
 
@@ -100,7 +101,7 @@ que es como aparece en la documentación y en los glosarios de diseño.
 | Partes que se abren | Una lista con lo ya cargado; cada renglón abre sólo lo suyo | Para editar algo que ya existe |
 | Pliegue de la hoja (*page curl*) | La hoja se despega desde una esquina y deja ver el dorso | Almanaque de «Servicios» |
 | Deslizar (*swipe*) | Pasar de una cosa a la siguiente con el dedo | «Descubrir rápido», el almanaque |
-| Tirar para actualizar (*pull to refresh*) | Bajar una lista para volver a pedirla | Hoy apagado; ver «Gestos» |
+| Tirar para actualizar (*pull to refresh*) | Bajar una lista para volver a pedirla | `frontend/components/ui/TirarParaActualizar.tsx`. Turnos en vivo y Soporte de Administración; ver «Gestos» |
 | Botón que contesta (*press feedback*) | Se hunde al tocarlo y avisa cuando terminó | Todo botón que decide algo |
 | Menos y más (*stepper*) | Una cantidad con − y +, sin teclado | Cantidades chicas |
 | Esquina de botón | 12 px (`--radius-relieve`) | Todo lo que se toca y tiene texto |
@@ -109,6 +110,8 @@ que es como aparece en la documentación y en los glosarios de diseño.
 | Cuadradito del oficio | El ícono del puesto sobre el tono de ese oficio | `heroTile()` en `frontend/lib/skill-style.tsx`. Donde se nombra un puesto |
 | Semáforo con palabra | El estado en color y, al lado, dicho en palabras («Cerca del tope») | `frontend/components/admin/SemaforoServicio.tsx`. El color nunca va solo |
 | Bloque pleno con la cifra | Un bloque negro (o del tono del oficio) dentro de la hoja de papel, con el título en tiza y la cifra que manda, enorme | `frontend/components/ui/BloqueNegro.tsx`. Es lo que más contraste da. Uno por pantalla, y es su único negro: abajo va todo claro. No repite el título de la cabecera |
+| Cabecera que se achica (*collapsing header*) | Al bajar, el bloque negro queda en un renglón con el nombre y el dato, pegado a la barra | `frontend/components/admin/CabeceraQueSeAchica.tsx`. En el teléfono, en listas largas |
+| Número que sube (*count up*) | La cifra que apura cuenta desde cero al entrar | `frontend/components/ui/CountUp.tsx`; en Turnos en vivo, `MinutosSinCubrir`. Uno por pantalla |
 | Rótulo chico en mayúsculas | El nombre de una sección o de una cifra, en mayúsculas chicas y espaciadas («TURNOS CERCA») | Encima de cada grupo, en vez de un título grande |
 | Hojita de almanaque | El día como una hoja chica («ENE / 28») con la fecha escrita al lado | Para mostrar una fecha ya elegida |
 | Biselado fino (*bevel*) | Un gris claro con una línea de luz arriba y una de sombra abajo, sin degradé: se nota que se toca sin gritar | Tokens `--fino-*` en `globals.css`. Botones, íconos y tarjetas claras de Administración |

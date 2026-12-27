@@ -28,7 +28,7 @@ Una línea por PR abierto: quién, área, PR. Se agrega al abrir el PR y se borr
 mismo PR que se mergea (`CLAUDE.md` → «Dos cuentas, un repo»). Si vas a tocar un área
 de esta lista que no es tuya, avisá primero.
 
-- Nadie por ahora.
+- **Julieta** · Administración: la compu con el estilo claro y tres efectos en el teléfono · #977 (borrador).
 
 ---
 
@@ -121,6 +121,7 @@ sección y queda la bitácora.
 | 17d | «Servicios» en el teléfono: el almanaque es más bajo y «Próximos» se ve sin deslizar (a 390 × 844, el mes entero y dos cobros); íconos de Google, Linear y Claude; con la página agrandada el gesto no pasa de mes; fondo propio al pasar el mouse por la barra de arriba ([historial](./historial/2026-12-26-almanaque-compacto.md)) | ✅ En producción (#972) |
 | 17e | Pantallas «hechas a mano» ([regla](./design-system/hecha-a-mano.md)): en el teléfono, «Uso y cupo» de «Servicios» en fichas con el estado en palabras ([historial](./historial/2026-12-26-uso-y-cupo-en-fichas.md)) y «Cargar vencimiento» en una hoja que sube ([historial](./historial/2026-12-26-cargar-vencimiento-en-hoja.md)); «Publicar para un evento» en tres pasos, con el día de cada puesto a la vista y aviso si no se sabe si se publicó ([historial](./historial/2026-12-26-evento-en-pasos.md)); «Editar perfil» por partes que se guardan solas ([historial](./historial/2026-12-26-editar-perfil-por-partes.md)) | ✅ En producción (#973). Lo que sigue (la segunda vuelta del evento y del perfil y el resto de las pantallas) está en «Qué sigue» |
 | 17f | Administración en el teléfono y la tablet: un solo bloque negro arriba y abajo todo claro, con tarjetas y botones del mismo gris; la compu no cambia ([historial](./historial/2026-12-27-administracion-un-solo-negro.md)). En toda la app los botones se hunden al tocarlos ([historial](./historial/2026-12-27-el-boton-contesta.md)) | ✅ En producción (#976) |
+| 17g | Administración en la compu con el mismo estilo claro; en el teléfono, la cabecera que se achica, tirar para actualizar (Turnos en vivo y Soporte) y los minutos que suben ([historial](./historial/2026-12-27-administracion-en-la-compu.md)) | 🔵 En el #977 |
 | 18 | PostHog con medición completa ([ADR-0044](./adr/ADR-0044-posthog-medicion-y-grabacion.md)): grabación de sesiones con los campos tapados, clics, mapas de calor y el embudo; identifica sólo con el id interno y el rol; la admin, `/admin`, «Ver como», el chat, la verificación de identidad y de comercio y el CV quedan afuera; `localStorage` sin cookies, servidores en la UE, empaquetado con la app (ningún `script-src` nuevo), topes propios; apagado sin `NEXT_PUBLIC_POSTHOG_KEY`. **El texto de `/privacidad` no cambia en este PR** ([historial](./historial/2026-12-19-posthog.md)) | ✅ En producción (#907), prendido desde el build del merge (2026-12-19): el proyecto de PostHog está configurado y la clave cargada en Cloudflare; mide, sólo en `oido.com.ar` (las vistas previas no miden) ([estado](./reference/PENDIENTE_OPERATIVO.md)). **Antes de abrir la beta a gente fuera del grupo de prueba:** `/privacidad` + versión de términos y la declaración en la AAIP (condición del ADR-0044) |
 | 19 | Baja de cuenta y exportación de los datos propios desde Ajustes → «Tus datos»: descarga en JSON y baja con contraseña; se rechaza con turnos sin terminar, con turnos trabajados sin pagar, para admin y para cuentas suspendidas; la cuenta queda anonimizada y el email libre ([historial](./historial/2026-12-19-baja-y-exportacion.md)) | ✅ En producción (#908, 2026-12-19), mergeado con GitGuardian en rojo por decisión de Julieta: era un valor de prueba. El texto de `/privacidad` sobre la baja va con el paso legal final |
 | 20 | Gemini: la tabla del nivel gratuito de AI Studio (2026-12-19) no lista `gemini-3.5-flash`, el modelo por defecto; figuran «3.5 Flash Lite» (500 pedidos por día), «3.6 Flash» (20) y «3 Flash» (20). Los topes propios suman 200 | ✅ En producción (#909, 2026-12-19): `gemini-3.5-flash-lite` con reserva y topes por persona. Medido con «Medir el asistente»: 37 de 40 casos enteros (124 de 128 campos). El día nombrado («el jueves», «mañana») lo calcula el servidor, no el modelo |
@@ -199,7 +200,7 @@ Si arrancás una sesión sin otra instrucción, esto es lo que hay, en orden.
 - **Pantallas «hechas a mano»: lo que sigue (pedido de Julieta, 2026-12-26).** La regla está
   en [`design-system/hecha-a-mano.md`](./design-system/hecha-a-mano.md). Hechas: «Servicios»
   en el teléfono, «Publicar para un evento» en tres pasos, «Editar perfil» por partes (#973) y
-  Administración entera en el teléfono y la tablet (#976), que es donde se define la estética.
+  Administración entera: teléfono y tablet (#976) y compu (#977). Es donde se define la estética.
   Sigue llevarla al comercio y a quien trabaja, de a una pantalla, cada una con su dibujo «hoy /
   propuesta» antes de programar: primero el puesto en «Publicar un turno» (aprobado sobre el
   dibujo), después el evento y el perfil. La segunda vuelta de esos dos que traía el #976 no
