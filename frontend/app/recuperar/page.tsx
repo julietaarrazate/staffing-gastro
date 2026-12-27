@@ -82,7 +82,6 @@ export default function RecuperarPage() {
             type="submit"
             fullWidth
             loading={submitting}
-            textoCargando="Enviando…"
             disabled={Boolean(TURNSTILE_SITE_KEY) && !turnstileToken}
             motivoApagado={
               Boolean(TURNSTILE_SITE_KEY) && !turnstileToken

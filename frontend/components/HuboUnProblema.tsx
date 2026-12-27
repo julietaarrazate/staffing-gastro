@@ -139,7 +139,7 @@ export function AvisarProblema({
           <Button type="button" variant="surface" size="sm" onClick={cerrar} disabled={enviando}>
             Volver
           </Button>
-          <Button type="submit" size="sm" loading={enviando} textoCargando="Enviando…" disabled={enviando}>
+          <Button type="submit" size="sm" loading={enviando} disabled={enviando}>
             Avisar a Oído
           </Button>
         </div>

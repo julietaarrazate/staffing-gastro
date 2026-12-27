@@ -260,7 +260,6 @@ export default function ReviewBox({
           variant="surface"
           className="boton-hondo"
           loading={submitting}
-          textoCargando="Enviando…"
           disabled={rating === 0 || submitting}
         >
           Enviar calificación

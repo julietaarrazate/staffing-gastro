@@ -24,16 +24,12 @@ export default function PasosTachados({
   className,
   tono = "lienzo",
   pastillas = false,
-  barras = false,
 }: {
   active: number;
   labels: readonly string[];
   className?: string;
   tono?: "lienzo" | "cielo";
   pastillas?: boolean;
-  /** En el celular, cada paso con su barrita arriba (llena hasta el de ahora)
-   *  en vez de tachar lo hecho. Desde `lg`, con `pastillas`, mandan las pastillas. */
-  barras?: boolean;
 }) {
   return (
     // `role="list"` explícito: sin viñetas, Safari le saca a la lista su rol.
@@ -44,7 +40,6 @@ export default function PasosTachados({
       className={cn(
         "pasos-tachados flex flex-wrap items-baseline gap-x-4 gap-y-1",
         pastillas && "pasos-pastillas",
-        barras && "max-lg:items-start max-lg:gap-x-2",
         className
       )}
     >
@@ -56,12 +51,7 @@ export default function PasosTachados({
             pastillas && i < active && "paso-hecho",
             "text-sm",
             i === active ? "font-bold" : "font-medium",
-            tono === "cielo" ? "text-[color:var(--app-cielo-tinta)]" : i === active ? "text-ink" : "text-ink-soft",
-            barras &&
-              cn(
-                "max-lg:flex-auto max-lg:border-t-4 max-lg:pt-1.5 max-lg:text-xs",
-                i <= active ? "max-lg:border-current" : "max-lg:border-white/25"
-              )
+            tono === "cielo" ? "text-[color:var(--app-cielo-tinta)]" : i === active ? "text-ink" : "text-ink-soft"
           )}
         >
           {pastillas && (
@@ -73,7 +63,7 @@ export default function PasosTachados({
             {label}
             {i < active && (
               <>
-                <svg className={cn("tacha", barras && "max-lg:hidden")} viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">
+                <svg className="tacha" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">
                   <path d="M2 6C20 2 40 8 60 4S90 3 98 6" />
                 </svg>
                 <span className="sr-only"> (hecho)</span>

@@ -1,19 +1,6 @@
-/* Los renglones de «Próximos» (`almanaque.module.css`), para cualquier lista
+/* Los renglones de «Próximos» (`AlmanaqueVencimientos.module.css`), para cualquier lista
    que se toca: el ícono, qué es, y a la derecha lo que importa. Sin cajas ni
    sombras: un filete entre uno y otro. */
-.titulo {
-  padding: 12px 4px 5px;
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  color: var(--color-ink);
-}
-.lista > li + li {
-  border-top: 1px solid var(--color-line);
-}
-.titulo + .lista {
-  border-top: 1px solid var(--color-line);
-}
 .renglon {
   display: flex;
   width: 100%;
@@ -54,10 +41,6 @@ button.renglon:disabled {
   color: var(--color-ink-soft);
   overflow-wrap: anywhere;
 }
-.conCampo {
-  flex-wrap: wrap;
-  row-gap: 0;
-}
 .derecha {
   display: flex;
   max-width: 45%;
@@ -77,57 +60,9 @@ button.renglon:disabled {
   font-weight: 700;
   white-space: nowrap;
 }
-.mas {
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 11px;
-  background: rgb(128 128 128 / 0.18);
-  color: var(--color-ink);
-  font-size: 1.25rem;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.llave {
-  display: flex;
-  flex-shrink: 0;
-  width: 48px;
-  height: 29px;
-  padding: 3px;
-  border-radius: 999px;
-  background: #8a8888;
-  transition: background 0.15s ease;
-}
-.llave::after {
-  content: "";
-  width: 23px;
-  height: 23px;
-  border-radius: 999px;
-  background: #ffffff;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
-  transition: transform 0.15s ease;
-}
-[aria-checked="true"] > .llave {
-  background: var(--color-ink);
-}
-[aria-checked="true"] > .llave::after {
-  background: var(--color-card);
-  transform: translateX(19px);
-}
-[aria-checked="true"] > .llave[data-verde] {
-  background: #15803d;
-}
-[aria-checked="true"] > .llave[data-verde]::after {
-  background: #ffffff;
-}
 
 @media (prefers-reduced-motion: reduce) {
-  .renglon,
-  .llave,
-  .llave::after {
+  .renglon {
     transition: none;
   }
   a.renglon:active,

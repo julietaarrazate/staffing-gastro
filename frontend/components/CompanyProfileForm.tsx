@@ -218,7 +218,6 @@ export default function CompanyProfileForm({
         type="submit"
         form={FORM_ID}
         loading={submitting}
-        textoCargando="Guardando…"
         disabled={submitting}
         className={alEncabezado ? "boton-compu boton-compu-ambar" : undefined}
       >

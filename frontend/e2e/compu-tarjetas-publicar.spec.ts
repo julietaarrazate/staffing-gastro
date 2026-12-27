@@ -161,7 +161,7 @@ for (const ancho of [1440, 1920]) {
     await expect(page.getByRole("button", { name: "Seguir" })).toBeEnabled();
     expect(await tomateVisibles(page)).toBe(1);
     await seguir(page);
-    await page.getByLabel("Nombre del evento").fill("Boda");
+    await page.getByPlaceholder("Ej: Boda Martínez").fill("Boda");
     await expect(page.getByRole("button", { name: "Publicar evento" })).toBeEnabled();
     expect(await tomateVisibles(page)).toBe(1);
     await sinScrollLateral(page);

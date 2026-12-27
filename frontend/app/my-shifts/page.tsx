@@ -598,7 +598,7 @@ function MatchesContent() {
     const chatear = (shift.status !== "cancelado" || canceladoConPago) && (
       <Link
         href={`/chats/${shift.id}`}
-        className={`boton ${QUIETO} inline-flex items-center justify-center gap-1.5 font-semibold ${
+        className={`boton ${QUIETO} inline-flex items-center justify-center gap-1.5 font-semibold transition active:scale-95 ${
           grande ? "min-h-[48px] px-4 text-body" : "min-h-[40px] px-3 text-sm"
         }`}
       >
@@ -1700,7 +1700,7 @@ function MatchesContent() {
                     type="button"
                     onClick={() => (compareMode ? exitCompareMode() : setCompareMode(true))}
                     aria-pressed={compareMode}
-                    className={`boton ${QUIETO} inline-flex min-h-[40px] items-center gap-1.5 px-3 py-1.5 text-sm font-semibold`}
+                    className={`boton ${QUIETO} inline-flex min-h-[40px] items-center gap-1.5 px-3 py-1.5 text-sm font-semibold transition active:scale-95`}
                   >
                     <ScaleIcon size={14} />
                     {compareMode ? "Cancelar comparación" : "Comparar"}

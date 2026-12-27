@@ -180,7 +180,7 @@ export function ConfirmarPublicacion({
       </p>
       <p className="mt-1.5 text-sm text-ink-soft">Se publica tal cual lo ves acá.</p>
       <div className="mt-5 flex flex-col gap-2">
-        <Button fullWidth size="lg" loading={publicando} textoCargando="Publicando…" onClick={onPublicar}>
+        <Button fullWidth size="lg" loading={publicando} onClick={onPublicar}>
           Sí, publicar
         </Button>
         <Button fullWidth variant="surface" disabled={publicando} onClick={onClose}>

@@ -876,7 +876,6 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
           size="lg"
           className={esCompu ? "boton-compu boton-compu-ambar min-w-[220px]" : undefined}
           loading={submitting && !confirmando}
-          textoCargando="Publicando…"
           disabled={!puedePublicar || tapGuard.locked}
           aria-describedby={!puedePublicar && motivoPublicar ? idMotivoPie : undefined}
           // Con chequeo previo, «Publicar» pide la confirmación final.

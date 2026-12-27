@@ -131,15 +131,15 @@ for (const ancho of [1024, 1440, 1920]) {
     await sinScrollLateral(page);
   });
 
-  test(`a ${ancho}: Editar perfil (trabajador) con la ficha (5) a un lado y las partes (7) al otro, alineadas, sin botón en el encabezado ni tomate`, async ({ page }) => {
+  test(`a ${ancho}: Editar perfil (trabajador) con las partes (8) y «Disponible» (4) arriba alineadas, sin botón en el encabezado ni tomate`, async ({ page }) => {
     await abrir(page, ancho, "worker", "/profile/edit");
     await expect(page.getByRole("button", { name: /^Zona/ })).toBeVisible();
     await expect(page.getByRole("button", { name: /Guardar/ })).toHaveCount(0);
-    const partes = (await page.locator("section", { has: page.getByTestId("partes") }).boundingBox())!;
-    const ficha = (await page.locator("section", { has: page.getByTestId("bloque-perfil") }).boundingBox())!;
-    expect(Math.abs(partes.y - ficha.y)).toBeLessThanOrEqual(1);
-    expect(Math.abs((partes.width + 20) / (ficha.width + 20) - 7 / 5)).toBeLessThan(0.05);
-    await encabezadoYBordes(page, ancho, "Editar perfil", { x: partes.x, width: partes.width });
+    const partes = (await page.locator(".tarjeta-compu-filas").boundingBox())!;
+    const disponible = (await page.locator(".tarjeta-compu-toggle").boundingBox())!;
+    expect(Math.abs(partes.y - disponible.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs((partes.width + 20) / (disponible.width + 20) - 2)).toBeLessThan(0.05);
+    await encabezadoYBordes(page, ancho, "Editar perfil", { x: disponible.x, width: disponible.width });
     expect(await ambarEnElContenido(page)).toBe(0);
     await sinScrollLateral(page);
   });

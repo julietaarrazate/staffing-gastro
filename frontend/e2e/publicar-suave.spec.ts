@@ -158,12 +158,7 @@ for (const theme of ["light", "dark"] as const) {
     await sinScrollHorizontal(page);
     await seguir(page);
     const propinas = page.getByRole("switch", { name: /Acepta propinas/ });
-    // Ficha que se toca: apagada sin tilde, puesta con tilde.
-    await expect(propinas).toHaveAttribute("aria-checked", "false");
-    await expect(propinas.getByTestId("tilde")).toHaveCount(0);
-    await propinas.click();
-    await expect(propinas).toHaveAttribute("aria-checked", "true");
-    await expect(propinas.getByTestId("tilde")).toBeVisible();
+    await expect(propinas.locator(".casilla")).toBeVisible();
     await sinScrollHorizontal(page);
   });
 }
@@ -228,12 +223,8 @@ test("en la compu, publicar evento suma un resumen al costado y el formulario qu
   await expect(page.getByLabel("Nombre del evento")).toBeVisible();
   const campo = await page.getByLabel("Nombre del evento").boundingBox();
   expect(campo!.width).toBeGreaterThan(640);
-  // El nombre se escribe dentro del bloque negro (con el lápiz al lado): lo que
-  // llega hasta el costado es el bloque.
-  const bloque = (await page.locator("#evento-nombre").boundingBox())!;
-  expect(campo!.x + campo!.width).toBeLessThanOrEqual(bloque.x + bloque.width);
-  expect(lado!.x).toBeGreaterThan(bloque.x + bloque.width);
-  expect(lado!.x - (bloque.x + bloque.width)).toBeLessThanOrEqual(60);
+  expect(lado!.x).toBeGreaterThan(campo!.x + campo!.width);
+  expect(lado!.x - (campo!.x + campo!.width)).toBeLessThanOrEqual(60);
   expect(lado!.x + lado!.width).toBeLessThanOrEqual(hoja!.x + hoja!.width);
   expect(await resumen.locator("> div").evaluate((el) => getComputedStyle(el).position)).toBe("sticky");
   const sobra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

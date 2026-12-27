@@ -272,7 +272,6 @@ export default function BusinessVerificationCard({
             disabled={!fileRef || uploading || submitting}
             motivoApagado={uploading ? "Estamos subiendo la constancia…" : !fileRef ? "Subí la constancia de AFIP para enviar." : null}
             loading={submitting}
-            textoCargando="Enviando…"
             className={enTarjeta ? "mt-3" : "mt-3 w-full"}
           >
             {status === "rechazada" ? "Reenviar a revisión" : "Enviar a revisión"}

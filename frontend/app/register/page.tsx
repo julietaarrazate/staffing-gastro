@@ -222,7 +222,6 @@ function RegisterForm() {
               type="submit"
               fullWidth
               loading={submitting}
-              textoCargando="Creando tu cuenta…"
               disabled={Boolean(motivoBloqueo) || servidorOcupado}
               motivoApagado={
                 motivoBloqueo ? (

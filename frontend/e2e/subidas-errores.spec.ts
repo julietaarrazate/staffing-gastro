@@ -93,7 +93,7 @@ test("años de experiencia se puede vaciar y no deja ceros a la izquierda", asyn
   await setup(page);
   await page.goto("/profile/edit");
   await page.getByRole("button", { name: /^Oficio/ }).click({ timeout: 15_000 });
-  const campo = page.getByRole("textbox", { name: "Años de oficio" });
+  const campo = page.locator('input[type="number"]').first();
   await expect(campo).toHaveValue("3", { timeout: 15_000 });
   await campo.fill("");
   await expect(campo).toHaveValue("");

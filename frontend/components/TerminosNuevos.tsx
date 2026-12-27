@@ -142,7 +142,7 @@ export default function TerminosNuevos() {
         . Para seguir usando Oído necesitamos que los aceptes.
       </p>
       <div className="mt-4 flex flex-col gap-2">
-        <Button fullWidth onClick={() => void aceptar()} loading={guardando} textoCargando="Guardando…">
+        <Button fullWidth onClick={() => void aceptar()} loading={guardando}>
           Acepto
         </Button>
         <Button fullWidth variant="surface" onClick={() => void logout()} disabled={guardando}>

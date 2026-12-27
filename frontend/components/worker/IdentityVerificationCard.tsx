@@ -300,7 +300,6 @@ export default function IdentityVerificationCard({
                     : null
             }
             loading={submitting}
-            textoCargando="Enviando…"
             className="mt-3 w-full"
           >
             {status === "rechazada" ? "Reenviar a revisión" : "Enviar a revisión"}

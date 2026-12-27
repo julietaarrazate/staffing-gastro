@@ -78,11 +78,7 @@ import {
   X,
   XCircle,
   Zap,
-  Coins,
   Globe,
-  LocateFixed,
-  Shirt,
-  Sunset,
   ChartLine,
   IdCard,
   KeyRound,
@@ -122,9 +118,6 @@ export const MicOffIcon = make(MicOff);
 export const BellIcon = make(Bell);
 export const StarIcon = make(Star);
 export const SunIcon = make(Sun);
-export const SunsetIcon = make(Sunset);
-export const ShirtIcon = make(Shirt);
-export const CoinsIcon = make(Coins);
 export const MoonIcon = make(Moon);
 export const MonitorIcon = make(Monitor);
 export const CheckIcon = make(Check);
@@ -199,7 +192,6 @@ export const PencilIcon = make(Pencil);
 export const HeartIcon = make(Heart);
 export const SettingsIcon = make(Settings);
 export const GlobeIcon = make(Globe);
-export const LocateIcon = make(LocateFixed);
 // Las secciones y los renglones de Administración.
 export const ActivityIcon = make(Activity);
 export const ArrowRightIcon = make(ArrowRight);

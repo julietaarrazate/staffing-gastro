@@ -48,7 +48,6 @@ export default function Sheet({
   title,
   etiqueta,
   sigueAlTeclado = false,
-  cruz = true,
   children,
 }: {
   open: boolean;
@@ -58,8 +57,6 @@ export default function Sheet({
   etiqueta?: string;
   /** Para hojas donde se escribe: sube la hoja por encima del teclado del teléfono. */
   sigueAlTeclado?: boolean;
-  /** Sin la cruz de la cabecera: la trae el contenido (un bloque con su título). */
-  cruz?: boolean;
   children: ReactNode;
 }) {
   const reducedMotion = useReducedMotion();
@@ -196,16 +193,14 @@ export default function Sheet({
                 <span className="manija-suave" />
               </div>
               {title && <h3 className="px-14 text-center text-lg font-extrabold leading-tight text-ink">{title}</h3>}
-              {cruz && (
-                <button
-                  type="button"
-                  onClick={onClose}
-                  aria-label="Cerrar"
-                  className="cruz-suave absolute right-3 top-1.5"
-                >
-                  <CloseIcon size={18} />
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Cerrar"
+                className="cruz-suave absolute right-3 top-1.5"
+              >
+                <CloseIcon size={18} />
+              </button>
             </div>
             <div className="px-5">{children}</div>
           </motion.div>

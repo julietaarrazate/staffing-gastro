@@ -382,7 +382,6 @@ export default function EditarTurnoPage() {
             size="lg"
             fullWidth
             loading={guardando}
-            textoCargando="Guardando…"
             disabled={!cambio || baja || Boolean(errorHorario || errorPago)}
             motivoApagado={
               errorHorario || errorPago || ofreceRehacer

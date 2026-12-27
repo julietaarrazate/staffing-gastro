@@ -79,7 +79,6 @@ export default function CandidatoDestacado({
       size="lg"
       onClick={onElegir}
       loading={eligiendo}
-      textoCargando="Eligiendo…"
       disabled={bloqueado}
       // Un nombre largo baja a dos renglones en vez de desbordar.
       className="h-auto whitespace-normal break-words py-3 text-center"

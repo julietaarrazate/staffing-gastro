@@ -701,30 +701,6 @@ button.elegido .n {
   margin-top: 20px;
 }
 
-/* ── El almanaque para elegir un día (`AlmanaqueEvento`) ── Los días se tocan
-   y llevan su número; el elegido, en negro, como el día desplegado. */
-button.eleccion .n {
-  display: grid;
-}
-button.eleccion:hover .n {
-  background: #ebe8e8;
-}
-button.eleccion.hoy .n {
-  background: none;
-  color: var(--alm-tomate-claro);
-  box-shadow: inset 0 0 0 2px var(--alm-tomate-claro);
-}
-button.eleccion[aria-pressed="true"] .n {
-  background: #0a0a0a;
-  color: #ffffff;
-  font-weight: 800;
-  transform: scale(1.12);
-  box-shadow: none;
-}
-button.eleccion:active .n {
-  transform: scale(0.9);
-}
-
 /* ── En el teléfono, compacto (Julieta, 2026-12-26): el mes entero y los
    próximos se ven sin desplazar. El título y el total van en un renglón, las
    semanas miden 44 px (no menos: es lo que se toca) y «Próximos» va pegado.
@@ -883,29 +859,5 @@ button.eleccion:active .n {
   }
   .corta {
     display: inline;
-  }
-}
-/* La fecha elegida, a plomo con el título. */
-@media (max-width: 767.98px) {
-  .deEvento .rotulo {
-    margin-left: 6px;
-  }
-}
-/* En la compu comparte la tarjeta con la lista: el título, más chico, y sin
-   lugar para el total, que está en el «Resumen» del costado. */
-@media (min-width: 1024px) {
-  .deEvento .tiza {
-    font-size: 34px;
-  }
-  .deEvento .rotulo {
-    margin: 8px 10px 0;
-    text-align: left;
-  }
-  .deEvento .montos {
-    display: none;
-  }
-  .deEvento .almanaque {
-    margin-top: 26px;
-    padding-bottom: 18px;
   }
 }

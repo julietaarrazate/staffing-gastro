@@ -5,7 +5,6 @@
  */
 import { PREFIJO_BORRADOR, borrarSesion, guardarSesion, leerSesion } from "@/lib/almacen-sesion";
 import type { ChequeoAsistente } from "@/lib/borrador-turno";
-import { esDia, esFechaYHora, esHora, type Cuando } from "@/lib/cuando";
 import type { RolEvento } from "@/lib/evento";
 import { WORKER_SKILLS } from "@/lib/types";
 import type { LocationSelection } from "@/components/LocationPicker";
@@ -20,9 +19,6 @@ export interface BorradorEvento {
   name: string;
   startAt: string;
   endAt: string;
-  /** Lo elegido a medias (día sin horas u horas sin día), que todavía no forma
-   *  `startAt`/`endAt`. */
-  medias?: Cuando;
   roles: RolEvento[];
   dressCode: string;
   urgent: boolean;
@@ -47,9 +43,6 @@ export function borrarBorradorEvento(): void {
 }
 
 const texto = (v: unknown) => (typeof v === "string" ? v : "");
-/** Una fecha rota no entra a la pantalla: queda sin elegir. */
-const fecha = (v: unknown) => (esFechaYHora(texto(v)) ? texto(v) : "");
-const parte = (es: (v: string) => boolean, v: unknown) => (es(texto(v)) ? texto(v) : "");
 
 function leerRol(r: Partial<RolEvento> | null): RolEvento | null {
   if (!r || typeof r.key !== "string" || !(WORKER_SKILLS as readonly unknown[]).includes(r.position)) return null;
@@ -60,8 +53,8 @@ function leerRol(r: Partial<RolEvento> | null): RolEvento | null {
     count: Math.floor(r.count),
     payAmount: texto(r.payAmount),
     propio: r.propio === true,
-    startAt: fecha(r.startAt),
-    endAt: fecha(r.endAt),
+    startAt: texto(r.startAt),
+    endAt: texto(r.endAt),
     ...(r.sigueAlEvento === true ? { sigueAlEvento: true } : {}),
   };
 }
@@ -79,11 +72,8 @@ export function leerBorradorEvento(owner: string | null): BorradorEvento | null 
   return {
     owner,
     name: texto(b.name),
-    startAt: fecha(b.startAt),
-    endAt: fecha(b.endAt),
-    ...(b.medias && typeof b.medias === "object"
-      ? { medias: { dia: parte(esDia, b.medias.dia), entra: parte(esHora, b.medias.entra), sale: parte(esHora, b.medias.sale) } }
-      : {}),
+    startAt: texto(b.startAt),
+    endAt: texto(b.endAt),
     roles: b.roles.map(leerRol).filter((r): r is RolEvento => r !== null),
     dressCode: texto(b.dressCode),
     urgent: b.urgent === true,

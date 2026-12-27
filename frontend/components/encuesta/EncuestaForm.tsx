@@ -139,7 +139,7 @@ export default function EncuestaForm({ refParam }: { refParam: string | null }) 
           Atrás
         </Button>
       )}
-      <Button size="lg" fullWidth onClick={siguiente} loading={enviando} textoCargando="Enviando…" className="flex-1">
+      <Button size="lg" fullWidth onClick={siguiente} loading={enviando} className="flex-1">
         {ultimo ? "Enviar respuestas" : "Siguiente"}
       </Button>
     </>

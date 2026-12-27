@@ -113,7 +113,7 @@ function VerificarEmailContent() {
                 value={resendEmail}
                 onChange={setResendEmail}
               />
-              <Button type="submit" fullWidth loading={resendSubmitting} textoCargando="Enviando…">
+              <Button type="submit" fullWidth loading={resendSubmitting}>
                 Reenviar enlace
               </Button>
             </form>

@@ -333,7 +333,6 @@ function SupportContent() {
               type="submit"
               fullWidth
               loading={submitting}
-              textoCargando="Enviando…"
               disabled={Boolean(reference) && !refInfo && !refMissing}
             >
               Enviar

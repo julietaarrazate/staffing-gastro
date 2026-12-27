@@ -1,6 +1,6 @@
 /* Las piezas «hechas a mano» que comparten varias pantallas
    (`docs/design-system/hecha-a-mano.md`, tabla de nombres). Salen del almanaque
-   de «Servicios» (`components/almanaque/almanaque.module.css`): el mismo negro, la misma
+   de «Servicios» (`components/admin/AlmanaqueVencimientos.module.css`): el mismo negro, la misma
    tiza y el mismo relieve de papel, para que se lean como una familia. */
 
 /* ── Bloque pleno con la cifra ── */
@@ -75,53 +75,20 @@
   color: rgb(255 255 255 / 0.75);
 }
 
-/* ── Cuadradito: el oficio en su tono, o un dato en negro ── */
+/* ── Cuadradito ── Claro, con el biselado fino: el ícono de un renglón o de una
+   sección cuando la pantalla ya tiene su bloque negro (Julieta, 2026-12-27:
+   «que no quede tan contrastado»). Un solo negro por pantalla. */
 .cuadro {
   display: grid;
   flex-shrink: 0;
   place-items: center;
-  border: 1px solid transparent;
-  color: #ffffff;
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.22),
-    0 3px 6px -2px rgb(0 0 0 / 0.4);
-}
-.neutro {
-  background: linear-gradient(160deg, #333333, #0a0a0a);
-}
-/* De noche los tonos hondos casi no se despegan de la tarjeta: llevan un
-   filete claro. Adentro de un papel (`data-theme="light"`) no hace falta. */
-:global(:root[data-theme="dark"]) .cuadro:not(:global([data-theme="light"] *)) {
-  border-color: rgb(255 255 255 / 0.28);
-}
-/* Claro, con el biselado fino: el ícono de un renglón o de una sección cuando
-   la pantalla ya tiene su bloque negro (Julieta, 2026-12-27: «que no quede tan
-   contrastado»). Un solo negro por pantalla. */
-.cuadro.papel {
-  border-width: 0;
   background: var(--fino-fondo);
   color: var(--color-ink);
   box-shadow: var(--fino-relieve);
 }
-.cuadro.suave {
-  border-color: transparent;
-  background: rgb(128 128 128 / 0.18);
-  color: var(--color-ink);
-  box-shadow: none;
-}
-.xs {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-}
 .sm {
   width: 36px;
   height: 36px;
-  border-radius: 11px;
-}
-.md {
-  width: 42px;
-  height: 42px;
   border-radius: 11px;
 }
 .lg {
@@ -133,53 +100,6 @@
   width: 56px;
   height: 56px;
   border-radius: 16px;
-}
-
-/* ── − y + ── El dedo tiene 44 px aunque el círculo mida menos. */
-.paso {
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 999px;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-}
-.circulo {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 999px;
-  background: var(--color-ink);
-  color: var(--color-card);
-  box-shadow: 0 3px 0 var(--canto, #6a6868);
-  transition:
-    transform 0.12s ease,
-    box-shadow 0.12s ease;
-}
-.sobreNegro .circulo {
-  width: 44px;
-  height: 44px;
-  background: #ffffff;
-  color: #0a0a0a;
-  --canto: #8a8888;
-}
-.paso:active:not([aria-disabled="true"], :disabled) .circulo {
-  transform: translateY(3px);
-  box-shadow: 0 0 0 var(--canto, #6a6868);
-}
-.paso:is([aria-disabled="true"], :disabled) .circulo {
-  opacity: 0.38;
-}
-@media (prefers-reduced-motion: reduce) {
-  .circulo {
-    transition: none;
-  }
-  .paso:active:not([aria-disabled="true"], :disabled) .circulo {
-    transform: none;
-  }
 }
 
 /* ── Selector sobre el bloque negro ── La marca blanca se corre de una opción
