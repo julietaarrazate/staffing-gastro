@@ -12571,6 +12571,48 @@ button.pase-mosaico-tarjeta {
 :root:root:has(main .bajo-barra-hoja) {
   --barra-velo: var(--pase-hoja);
 }
+/* La Administración en el celular y la tablet (Julieta, 2026-12-27): la página
+   blanca y las tarjetas en el gris de los botones claros, para que la lista y
+   los filtros sean de la misma familia. Es el lugar de prueba: el resto de la
+   app sigue con la hoja gris y las tarjetas blancas, y la compu no cambia. */
+@media screen and (max-width: 1023.98px) {
+  :root:has(main .admin-suave) {
+    --admin-pagina: #ffffff;
+    --admin-carta: var(--fino-fondo);
+    --admin-carta-relieve: var(--fino-relieve);
+  }
+  :root[data-theme="dark"]:has(main .admin-suave) {
+    --admin-pagina: #0f0f0f;
+    --admin-carta: #1c1c1c;
+    --admin-carta-relieve:
+      inset 0 0 0 1px #313131, inset 0 2px 0 rgb(255 255 255 / 0.06), inset 0 -2px 0 rgb(0 0 0 / 0.35);
+  }
+  :root:root:root .hoja.admin-hoja:not(.acceso-hoja) {
+    background: var(--admin-pagina);
+  }
+  :root:root:root:root main:has(.estilo-suave.admin-suave) {
+    background-color: var(--admin-pagina);
+  }
+  :root:root:has(main .estilo-suave.admin-suave) {
+    --barra-velo: var(--admin-pagina);
+  }
+  :root:root .admin-suave :is(.tarjeta-suave, .perfil-filas, .admin-ficha) {
+    background: var(--admin-carta);
+    box-shadow: var(--admin-carta-relieve);
+  }
+  /* Todos los botones secundarios, con el mismo biselado que los filtros. */
+  :root .admin-suave .boton.ring-line {
+    background: var(--fino-fondo);
+    color: var(--color-ink);
+    box-shadow: var(--fino-relieve);
+  }
+  :root .admin-suave .boton.ring-line:active:not(:disabled) {
+    box-shadow: var(--fino-hundido);
+  }
+  :root .admin-suave .boton.ring-line:disabled {
+    opacity: 0.5;
+  }
+}
 /* El aviso sin leer se distingue del leído (los dos quedaban blancos). */
 :root:root .ventana-suave .aviso-fila[data-sin-leer="true"] {
   background: var(--color-surface);

@@ -316,7 +316,7 @@ function ComerciosACaptar({
       <div className="print:hidden">
         <div className="mt-3 flex items-center gap-2.5">
           {!agregando && (
-            <Button size="md" className="min-w-0 flex-1 whitespace-nowrap px-2 text-sm" onClick={() => setAgregando(true)}>
+            <Button size="md" className="min-w-0 flex-1 px-2 text-sm" onClick={() => setAgregando(true)}>
               <PlusIcon size={18} aria-hidden="true" /> Agregar comercio a mano
             </Button>
           )}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import { motion } from "motion/react";
 import { cn } from "@/lib/cn";
 import estilos from "./piezas.module.css";
@@ -49,9 +49,23 @@ export default function SegmentedControl<T extends string>({
 }) {
   const id = useId();
   const segmentado = variante === "segmentado";
+  const negro = variante === "negro";
+  const tira = useRef<HTMLDivElement>(null);
+  const cuentas = options.map((o) => o.count ?? "").join("·");
+  // La elegida, a la vista: al entrar por un enlace (`?filtro=ausencias`) o
+  // cuando los números la corren. Mueve sólo la tira, nunca la página.
+  useEffect(() => {
+    const caja = tira.current;
+    const elegida = caja?.querySelector('[aria-pressed="true"]');
+    if (!negro || !caja || !elegida) return;
+    const c = caja.getBoundingClientRect();
+    const e = elegida.getBoundingClientRect();
+    if (e.left < c.left) caja.scrollLeft += e.left - c.left - 3;
+    else if (e.right > c.right) caja.scrollLeft += e.right - c.right + 3;
+  }, [negro, value, cuentas]);
   if (variante === "negro") {
     return (
-      <div data-pestanas className={cn(estilos.selector, className)}>
+      <div ref={tira} data-pestanas className={cn(estilos.selector, className)}>
         {options.map((o) => {
           const active = o.value === value;
           const nombre = o.nombre ?? o.label;

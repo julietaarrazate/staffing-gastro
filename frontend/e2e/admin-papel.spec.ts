@@ -126,3 +126,118 @@ test("problemas: las salidas se tocan desde los renglones y se confirman", async
   await expect(page.getByTestId("bloque-admin")).toContainText("0");
   expect(resueltos).toEqual([{ resolution: "parcial" }]);
 });
+
+/**
+ * La lista y los filtros, del mismo gris sobre la página blanca (Julieta,
+ * 2026-12-27: con la lista blanca y los botones grises «quedaría raro»).
+ * Sólo en la Administración, y sólo en el celular y la tablet.
+ */
+for (const tema of ["light", "dark"] as const) {
+  test(`personas · ${tema}: la lista es de la familia de los filtros y la página, aparte`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await prepararGuardian(page, "admin", tema);
+    await page.goto("/admin/personas");
+    const filtro = page.getByRole("button", { name: "Suspendidos" });
+    await expect(filtro).toBeVisible();
+    const c = await filtro.evaluate((f) => {
+      const fondo = (e: Element) => getComputedStyle(e).backgroundColor;
+      const fila = [...document.querySelectorAll('a[href^="/admin/personas/"]')].find((a) => a.getClientRects().length)!;
+      let carta: Element = fila;
+      while (fondo(carta) === "rgba(0, 0, 0, 0)") carta = carta.parentElement!;
+      const main = document.querySelector("main:has(.admin-suave)")!;
+      return { filtro: fondo(f), carta: fondo(carta), hoja: fondo(document.querySelector(".admin-hoja")!), main: fondo(main), esHoja: carta.classList.contains("admin-hoja") };
+    });
+    expect(c.esHoja).toBe(false);
+    if (tema === "light") expect(c.carta).toBe(c.filtro);
+    expect(c.hoja).toBe(tema === "light" ? "rgb(255, 255, 255)" : "rgb(15, 15, 15)");
+    expect(c.main).toBe(c.hoja);
+    expect(c.carta).not.toBe(c.hoja);
+  });
+}
+
+test("la página blanca no sale de la Administración", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await prepararGuardian(page, "trabajador", "light");
+  await page.goto("/profile");
+  const hoja = page.locator(".hoja").locator("visible=true").first();
+  await expect(hoja).toBeVisible();
+  expect(await hoja.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(240, 237, 237)");
+});
+
+const CASOS_LETRA = [
+  [320, 100],
+  [320, 130],
+  [390, 200],
+] as const;
+
+/** Las palabras que quedaron partidas al medio dentro de `caja`. */
+const palabrasPartidas = (caja: Locator) =>
+  caja.evaluate((raiz) => {
+    const partidas: string[] = [];
+    const textos = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT);
+    for (let n = textos.nextNode(); n; n = textos.nextNode()) {
+      for (const m of (n.textContent ?? "").matchAll(/\p{L}+/gu)) {
+        const r = document.createRange();
+        r.setStart(n, m.index);
+        r.setEnd(n, m.index + m[0].length);
+        if (new Set([...r.getClientRects()].filter((c) => c.width > 0).map((c) => Math.round(c.top))).size > 1) partidas.push(m[0]);
+      }
+    }
+    return partidas;
+  });
+
+for (const [ancho, letra] of CASOS_LETRA) {
+  test(`verificación a ${ancho} px y letra al ${letra} %: ninguna palabra se parte`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 844 });
+    await prepararGuardian(page, "admin", "light");
+    await page.route("**/api/v1/identity/claims/pending", (r) =>
+      r.fulfill(
+        json([
+          {
+            claim_id: "c1", user_id: "w1", full_name: "Maximiliano Fernández", company_name: null, provider: "manual",
+            created_at: "2026-12-20T12:00:00Z", waiting_application: true, overdue: true, evidences: [],
+          },
+        ])
+      )
+    );
+    await page.goto("/admin/verificacion");
+    const tarjeta = page.getByTestId("revision");
+    await expect(tarjeta.getByText("Maximiliano Fernández")).toBeVisible();
+    await page.evaluate((l) => (document.documentElement.style.fontSize = `${l}%`), letra);
+    await expect.poll(() => palabrasPartidas(tarjeta)).toEqual([]);
+    await sinDesborde(page);
+  });
+
+  test(`crecimiento a ${ancho} px y letra al ${letra} %: el botón de agregar contiene su texto`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 844 });
+    await prepararGuardian(page, "admin", "light");
+    await page.goto("/admin/leads");
+    const boton = page.getByRole("button", { name: "Agregar comercio a mano" });
+    await expect(boton).toBeVisible();
+    await page.evaluate((l) => (document.documentElement.style.fontSize = `${l}%`), letra);
+    await expect.poll(() => boton.evaluate((b) => b.scrollWidth - b.clientWidth)).toBeLessThanOrEqual(0);
+    expect(await palabrasPartidas(boton)).toEqual([]);
+    await sinDesborde(page);
+  });
+}
+
+for (const [ancho, letra] of [[320, 100], [360, 130]] as const) {
+  test(`en vivo a ${ancho} px y letra al ${letra} %: el filtro del enlace queda a la vista`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 844 });
+    await prepararGuardian(page, "admin", "light");
+    await page.addInitScript((l) => addEventListener("DOMContentLoaded", () => (document.documentElement.style.fontSize = `${l}%`)), letra);
+    await page.goto("/admin/en-vivo?filtro=ausencias");
+    const elegido = page.locator('[data-pestanas] [aria-pressed="true"]').locator("visible=true");
+    await expect(elegido).toContainText("Ausencias");
+    await expect
+      .poll(() =>
+        elegido.evaluate((b) => {
+          const c = b.parentElement!.getBoundingClientRect();
+          const e = b.getBoundingClientRect();
+          return Math.max(c.left - e.left, e.right - c.right);
+        })
+      )
+      .toBeLessThanOrEqual(0);
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+  });
+}

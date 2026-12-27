@@ -414,14 +414,16 @@ export default function IdentityReviewQueue() {
             persona !== null && claim.user_id === persona ? " ring-2 ring-ink" : ""
           }`}
         >
-          <div className="flex items-center gap-3">
+          {/* En el celular las etiquetas bajan de renglón si no entran al lado del
+              nombre (320 px o la letra grande): el nombre no se parte en sílabas. */}
+          <div className={`flex items-center gap-3${compu ? "" : " flex-wrap"}`}>
             <Avatar
               name={
                 (isBusiness(claim) ? claim.company_name : claim.full_name) ?? "?"
               }
               size="md"
             />
-            <div className="min-w-0">
+            <div className={compu ? "min-w-0" : "min-w-[7.5rem] flex-1"}>
               <p className={compu ? "truncate font-semibold text-ink" : "break-words text-body font-bold leading-snug text-ink"}>
                 {isBusiness(claim)
                   ? (claim.company_name ?? "Comercio")
@@ -493,7 +495,7 @@ export default function IdentityReviewQueue() {
               </div>
             </div>
           ) : (
-            <div className={compu ? "mt-3 flex flex-wrap gap-2" : "mt-4 grid grid-cols-2 gap-2.5"}>
+            <div className={compu ? "mt-3 flex flex-wrap gap-2" : "mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,7.25rem),1fr))] gap-2.5"}>
               <Button
                 size={compu ? "sm" : "md"}
                 variant={compu ? "secondary" : "surface"}

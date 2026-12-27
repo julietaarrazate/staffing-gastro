@@ -80,7 +80,7 @@ function Grilla({ servicios, alTocar }: { servicios: Servicio[]; alTocar: (clave
               aria-label={nombre}
               aria-haspopup="dialog"
               onClick={() => alTocar(servicio.clave)}
-              className="flex min-h-[96px] w-full min-w-0 flex-col justify-between gap-2 rounded-[var(--radius-relieve)] bg-card p-3 max-[359px]:p-2.5 text-left text-ink ring-1 ring-line transition active:scale-[0.98] motion-reduce:transition-none"
+              className="admin-ficha flex min-h-[96px] w-full min-w-0 flex-col justify-between gap-2 rounded-[var(--radius-relieve)] bg-card p-3 max-[359px]:p-2.5 text-left text-ink ring-1 ring-line transition active:scale-[0.98] motion-reduce:transition-none"
             >
               <span className="flex min-w-0 items-center gap-2 max-[359px]:gap-1.5">
                 <Ficha

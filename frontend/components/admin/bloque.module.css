@@ -36,19 +36,16 @@
     0 7px 0 #262626,
     0 8px 0 #444444;
 }
-/* Una tarjeta blanca suelta, con la sombra de abajo. */
+/* Una tarjeta suelta: el mismo gris y el mismo borde fino de los botones claros,
+   sobre la página blanca (`--admin-*`, en `globals.css`; Julieta, 2026-12-27). */
 .tarjeta {
+  --carta: var(--admin-carta, var(--color-card));
   min-width: 0;
   border-radius: 22px;
-  background: var(--color-card);
+  background: var(--carta);
   color: var(--color-ink);
   overflow-wrap: anywhere;
-  box-shadow:
-    0 1px 0 rgb(10 10 10 / 0.12),
-    0 10px 20px -12px rgb(10 10 10 / 0.28);
-}
-:global(:root[data-theme="dark"]) .tarjeta {
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12);
+  box-shadow: var(--admin-carta-relieve, 0 0 0 1px var(--color-line));
 }
 /* Las tablas guardan sus palabras enteras y se corren de costado dentro de la
    tarjeta, con la primera columna quieta y una sombra mientras quedan columnas
@@ -60,13 +57,17 @@
   position: sticky;
   left: 0;
   z-index: 1;
-  background: var(--color-card);
+  background: var(--carta);
 }
 .tarjeta:global(.overflow-x-auto) {
+  /* El borde va por fuera del contenido: la primera columna, que queda quieta,
+     tapaba la línea del relieve. */
+  border: 1px solid var(--color-line);
+  box-shadow: none;
   background:
-    linear-gradient(to left, var(--color-card) 40%, transparent) right / 36px 100% no-repeat local,
+    linear-gradient(to left, var(--carta) 40%, transparent) right / 36px 100% no-repeat local,
     radial-gradient(farthest-side at 100% 50%, rgb(0 0 0 / 0.2), transparent) right / 12px 100% no-repeat scroll,
-    var(--color-card);
+    var(--carta);
 }
 .cifrasPapel {
   display: grid;
@@ -259,6 +260,8 @@
    ícono. El selector largo le gana al `.admin-suave .boton.ring-line` de
    `globals.css`, que deja el secundario plano y sin borde. */
 :global(:root .admin-suave) .claro:global(.boton) {
+  padding-inline: 8px;
+  overflow-wrap: normal;
   background: var(--fino-fondo);
   color: var(--color-ink);
   box-shadow: var(--fino-relieve);

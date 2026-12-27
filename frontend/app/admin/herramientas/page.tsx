@@ -137,7 +137,7 @@ export default function AdminToolsPage() {
         </div>
         {explicacion}
         {cuentas}
-        <Link href="/admin/personas" className={`${BOTON_LISO} mt-2 min-h-12! w-full px-4 text-sm`}>
+        <Link href="/admin/personas" className={`boton ${BOTON_LISO} active:scale-100! mt-2 min-h-12! w-full px-4 text-sm`}>
           <UsersIcon size={18} aria-hidden="true" />
           Ir a Personas
         </Link>

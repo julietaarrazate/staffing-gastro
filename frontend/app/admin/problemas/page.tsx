@@ -176,11 +176,11 @@ function ProblemaPapel({ problema, ocupado, onElegir }: FilaDeProblema) {
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           {problema.ticket_id && (
-            <Link href={`/support/${problema.ticket_id}`} className={`${BOTON_LISO} min-h-11! flex-1 basis-36 px-3 py-2 text-center text-sm`}>
+            <Link href={`/support/${problema.ticket_id}`} className={`boton ${BOTON_LISO} active:scale-100! min-h-11! flex-1 basis-36 px-3 py-2 text-center text-sm`}>
               Leer la consulta de quien avisó
             </Link>
           )}
-          <Link href="/admin/support" className={`${BOTON_LISO} min-h-11! flex-1 basis-36 px-3 py-2 text-center text-sm`}>
+          <Link href="/admin/support" className={`boton ${BOTON_LISO} active:scale-100! min-h-11! flex-1 basis-36 px-3 py-2 text-center text-sm`}>
             Ver las demás consultas
           </Link>
         </div>
