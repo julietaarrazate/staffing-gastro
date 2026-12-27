@@ -32,7 +32,8 @@ import HojaVencimiento, { type Borrador } from "@/components/admin/HojaVencimien
 
 const OTRO = "__otro";
 
-type Envio = { apertura: number; borrador: Borrador };
+/** `linaje` sigue a un mismo borrador aunque se cierre, se vuelva a abrir o se edite. */
+type Envio = { tipo: "guardar" | "borrar"; linaje: number; borrador: Borrador };
 
 const comoBorrador = (v: Vencimiento): Borrador => ({
   id: v.id,
@@ -94,10 +95,8 @@ export default function AdminServiciosPage() {
   const [datos, setDatos] = useState<Servicios | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [borrador, setBorrador] = useState<Borrador | null>(null);
-  // Lo que se está mandando. Cada envío sabe de qué apertura y de qué borrador salió.
+  // Lo que se está mandando. Cada envío sabe qué mandó y desde qué borrador.
   const [enviando, setEnviando] = useState<Envio[]>([]);
-  // Falló algo de una hoja que ya no está a la vista: se avisa en la pantalla.
-  const [aviso, setAviso] = useState<string | null>(null);
   const [porBorrar, setPorBorrar] = useState(false);
   const [errorDelFormulario, setErrorDelFormulario] = useState<string | null>(null);
 
@@ -134,18 +133,19 @@ export default function AdminServiciosPage() {
   // Lo escrito en la hoja y no guardado espera acá mientras dure la visita: la
   // clave es el vencimiento que se editaba, o "" para uno nuevo. Vale igual en
   // los dos anchos (girar el teléfono no lo parte en dos).
-  const pendientes = useRef(new Map<string, { borrador: Borrador; otro: boolean }>());
+  const pendientes = useRef(new Map<string, { borrador: Borrador; otro: boolean; linaje: number }>());
   // Lo abierto viene de la hoja: cerrarlo lo conserva. Un diálogo abierto en la
   // compu, sin nada de la hoja, se descarta al cerrar.
   const deLaHoja = useRef(false);
   const [retomado, setRetomado] = useState(false);
-  const [apertura, setApertura] = useState(0);
+  const [linaje, setLinaje] = useState(0);
+  const linajes = useRef(0);
   // Lo que está abierto ahora, para cuando responde un pedido lento.
-  const abierto = useRef<{ apertura: number; borrador: Borrador | null }>({ apertura: 0, borrador: null });
+  const abierto = useRef<{ linaje: number; borrador: Borrador | null }>({ linaje: 0, borrador: null });
   useEffect(() => {
-    abierto.current = { apertura, borrador };
+    abierto.current = { linaje, borrador };
     if (celular && borrador) deLaHoja.current = true;
-  }, [apertura, borrador, celular]);
+  }, [linaje, borrador, celular]);
 
   function abrir(inicial: Borrador) {
     const pendiente = pendientes.current.get(inicial.id ?? "");
@@ -155,7 +155,7 @@ export default function AdminServiciosPage() {
     setBorrador(abre);
     setRetomado(Boolean(pendiente));
     deLaHoja.current = celular || Boolean(pendiente);
-    setApertura((n) => n + 1);
+    setLinaje(pendiente?.linaje ?? ++linajes.current);
     setPorBorrar(false);
     setErrorDelFormulario(null);
   }
@@ -165,9 +165,13 @@ export default function AdminServiciosPage() {
     if (borrador && deLaHoja.current) {
       const clave = borrador.id ?? "";
       const guardado = datos?.vencimientos.find((v) => v.id === borrador.id);
-      // Una edición sin cambios no deja nada pendiente.
-      if (guardado && sonIguales(borrador, comoBorrador(guardado))) pendientes.current.delete(clave);
-      else pendientes.current.set(clave, { borrador, otro: otroServicio });
+      // Una edición sin cambios no deja nada pendiente: igual a lo guardado y,
+      // si hay algo en viaje, igual también a eso (si fallara, no se pierde).
+      const enViaje = enviando.find((e) => e.tipo === "guardar" && e.borrador.id === borrador.id);
+      const sinCambios =
+        guardado && sonIguales(borrador, comoBorrador(guardado)) && (!enViaje || sonIguales(borrador, enViaje.borrador));
+      if (sinCambios) pendientes.current.delete(clave);
+      else pendientes.current.set(clave, { borrador, otro: otroServicio, linaje });
     }
     setBorrador(null);
   }
@@ -180,37 +184,24 @@ export default function AdminServiciosPage() {
 
   const editar = (vencimiento: Vencimiento) => abrir(comoBorrador(vencimiento));
 
-  const guardando = enviando.some((e) => e.apertura === apertura || e.borrador === borrador);
+  // Mientras viaja algo de este vencimiento (o un alta, si es uno nuevo), no se
+  // manda otra cosa: quedaría creado dos veces, o borrado y guardado a la vez.
+  const enViaje = borrador ? enviando.find((e) => e.borrador.id === borrador.id) : undefined;
 
   /**
-   * Manda un guardado o un borrado. Al responder sólo toca la hoja de ese
-   * intento: la misma apertura, o ese mismo borrador vuelto a abrir sin cambios.
-   * Si hay otra (o ninguna) y falló, el error va a la pantalla.
+   * Manda un guardado o un borrado y, si falla, lo dice en la hoja de ese
+   * intento. Si esa hoja ya no está a la vista, lo dice en un aviso flotante.
    */
-  async function mandar(
-    enviado: Borrador,
-    pedido: () => Promise<unknown>,
-    listo: string,
-    noSePudo: string,
-    alSalirBien: (clave: string) => void,
-  ) {
-    const envio = { apertura, borrador: enviado };
-    const esSuHoja = () =>
-      abierto.current.borrador !== null &&
-      (abierto.current.apertura === envio.apertura || abierto.current.borrador === enviado);
+  async function mandar<T>(envio: Envio, pedido: () => Promise<T>, noSePudo: string, alSalirBien: (respuesta: T) => void) {
     setEnviando((lista) => [...lista, envio]);
-    setAviso(null);
     try {
-      await pedido();
-      alSalirBien(enviado.id ?? "");
-      if (esSuHoja()) setBorrador(null);
-      toast(listo);
+      alSalirBien(await pedido());
       await cargar();
     } catch (err) {
-      const mensaje = getErrorMessage(err, noSePudo);
-      if (esSuHoja()) setErrorDelFormulario(mensaje);
-      else {
-        setAviso(`${noSePudo} «${enviado.concepto}»: ${mensaje}`);
+      if (abierto.current.borrador !== null && abierto.current.linaje === envio.linaje) {
+        setErrorDelFormulario(getErrorMessage(err, noSePudo));
+      } else {
+        toast(`${noSePudo} «${envio.borrador.concepto}»: ${getErrorMessage(err)}`, "error", 12000, true);
         await cargar();
       }
     } finally {
@@ -223,7 +214,7 @@ export default function AdminServiciosPage() {
 
   async function guardar(event: FormEvent) {
     event.preventDefault();
-    if (!borrador || !token || importeLeido === null || guardando) return;
+    if (!borrador || !token || importeLeido === null || enViaje) return;
     // Importe, moneda y repetición van siempre: lo que el PUT no recibe lo
     // deja como estaba, y acá la persona pudo haberlos vaciado a propósito.
     const cuerpo = {
@@ -235,37 +226,55 @@ export default function AdminServiciosPage() {
       moneda: borrador.moneda,
       repite: borrador.repite,
     };
+    const envio: Envio = { tipo: "guardar", linaje, borrador };
     const enviado = borrador;
-    const mismaApertura = apertura;
+    const clave = enviado.id ?? "";
     await mandar(
-      enviado,
+      envio,
       () =>
         enviado.id
-          ? api.put(`/admin/servicios/vencimientos/${enviado.id}`, cuerpo, token)
-          : api.post("/admin/servicios/vencimientos", cuerpo, token),
-      "Vencimiento guardado",
+          ? api.put<Vencimiento>(`/admin/servicios/vencimientos/${enviado.id}`, cuerpo, token)
+          : api.post<Vencimiento>("/admin/servicios/vencimientos", cuerpo, token),
       "No se pudo guardar",
-      (clave) => {
-        // Si mientras tanto se escribió otra cosa, eso se queda.
-        if (pendientes.current.get(clave)?.borrador === enviado || abierto.current.apertura === mismaApertura)
+      (creado) => {
+        const id = enviado.id ?? creado.id;
+        // Lo que se escribió después de tocar «Guardar» no se pierde: queda como
+        // cambios sin guardar de ese vencimiento (uno nuevo ya no es un alta).
+        const despues = (b: Borrador) => (sonIguales(b, enviado) ? null : { ...b, id });
+        const aLaVista = abierto.current.borrador;
+        const pendiente = pendientes.current.get(clave);
+        if (aLaVista && abierto.current.linaje === envio.linaje) {
           pendientes.current.delete(clave);
+          const resto = despues(aLaVista);
+          setBorrador(resto);
+          setRetomado(Boolean(resto));
+          setPorBorrar(false);
+        } else if (pendiente?.linaje === envio.linaje) {
+          pendientes.current.delete(clave);
+          const resto = despues(pendiente.borrador);
+          if (resto) pendientes.current.set(id, { ...pendiente, borrador: resto });
+        }
+        toast("Vencimiento guardado");
       },
     );
   }
 
   async function borrar() {
-    if (!borrador?.id || !token || guardando) return;
+    if (!borrador?.id || !token || enViaje) return;
     if (!porBorrar) {
       setPorBorrar(true);
       return;
     }
     const enviado = borrador;
     await mandar(
-      enviado,
+      { tipo: "borrar", linaje, borrador },
       () => api.del(`/admin/servicios/vencimientos/${enviado.id}`, undefined, token),
-      "Vencimiento borrado",
       "No se pudo borrar",
-      (clave) => pendientes.current.delete(clave),
+      () => {
+        pendientes.current.delete(enviado.id!);
+        if (abierto.current.borrador?.id === enviado.id) setBorrador(null);
+        toast("Vencimiento borrado");
+      },
     );
   }
 
@@ -278,7 +287,7 @@ export default function AdminServiciosPage() {
 
   const leyenda = datos && (
     <p className="text-sm text-ink-soft">
-      Amarillo desde el {datos.aviso_porcentaje} % del cupo y rojo desde el {datos.critico_porcentaje} %:
+      Cerca del tope desde el {datos.aviso_porcentaje} % del cupo y al límite desde el {datos.critico_porcentaje} %:
       en esos dos momentos también llega un mail.
     </p>
   );
@@ -348,7 +357,7 @@ export default function AdminServiciosPage() {
       otro={otroServicio}
       elegirOtro={setOtroServicio}
       catalogo={datos?.servicios ?? []}
-      guardando={guardando}
+      enViaje={enViaje?.tipo ?? null}
       porBorrar={porBorrar}
       errorDelServidor={errorDelFormulario}
       retomado={retomado}
@@ -475,15 +484,15 @@ export default function AdminServiciosPage() {
             maxLength={300}
           />
           {errorDelFormulario && <ErrorBanner message={errorDelFormulario} />}
-          <Button type="submit" fullWidth loading={guardando}>
-            Guardar
+          <Button type="submit" fullWidth disabled={Boolean(enViaje)}>
+            {enViaje?.tipo === "guardar" ? "Guardando…" : "Guardar"}
           </Button>
           {borrador.id && (
-            <Button variant="danger" fullWidth disabled={guardando} onClick={borrar}>
-              {porBorrar ? "Sí, borrar" : "Borrar"}
+            <Button variant="danger" fullWidth disabled={Boolean(enViaje)} onClick={borrar}>
+              {enViaje?.tipo === "borrar" ? "Borrando…" : porBorrar ? "Sí, borrar" : "Borrar"}
             </Button>
           )}
-          <Button variant="surface" fullWidth disabled={guardando} onClick={descartar}>
+          <Button variant="surface" fullWidth disabled={Boolean(enViaje)} onClick={descartar}>
             Cancelar
           </Button>
         </form>
@@ -498,11 +507,6 @@ export default function AdminServiciosPage() {
         {error && (
           <div className="admin-c12">
             <ErrorBanner message={error} onRetry={cargar} />
-          </div>
-        )}
-        {aviso && (
-          <div className="admin-c12">
-            <ErrorBanner message={aviso} />
           </div>
         )}
         <TarjetaAdmin titulo="Uso y cupo" className="admin-c7" testId="servicios-medidos">
@@ -531,7 +535,6 @@ export default function AdminServiciosPage() {
           <ErrorBanner message={error} onRetry={cargar} />
         </div>
       )}
-      {aviso && <ErrorBanner message={aviso} />}
       {/* En el celular, primero lo que vence: el almanaque y los próximos (Julieta, 2026-12-26). */}
       <div className="mt-5 max-md:mt-2" data-testid="servicios-vencimientos">
         {cargando && <Skeleton className="h-[560px] w-full max-md:h-[410px]" />}

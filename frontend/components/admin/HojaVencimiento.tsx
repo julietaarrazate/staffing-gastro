@@ -121,7 +121,8 @@ type Props = {
   otro: boolean;
   elegirOtro: (otro: boolean) => void;
   catalogo: { clave: string; nombre: string }[];
-  guardando: boolean;
+  /** Lo que se está mandando de este vencimiento: no se manda nada más. */
+  enViaje: "guardar" | "borrar" | null;
   porBorrar: boolean;
   errorDelServidor: string | null;
   /** Es una edición que se había cerrado con cambios sin guardar. */
@@ -149,7 +150,7 @@ export default function HojaVencimiento({ borrador, alCerrar, ...props }: Omit<P
   );
 }
 
-function Formulario({ borrador, cambiar, otro, elegirOtro, catalogo, guardando, porBorrar, errorDelServidor, retomado, alDescartar, alGuardar, alBorrar }: Props) {
+function Formulario({ borrador, cambiar, otro, elegirOtro, catalogo, enViaje, porBorrar, errorDelServidor, retomado, alDescartar, alGuardar, alBorrar }: Props) {
   const sinGuardar = retomado && Boolean(borrador.id);
   const formRef = useRef<HTMLFormElement>(null);
   const id = useId();
@@ -183,7 +184,7 @@ function Formulario({ borrador, cambiar, otro, elegirOtro, catalogo, guardando, 
       {sinGuardar && (
         <div className="flex flex-wrap items-center justify-between gap-x-3 rounded-[var(--radius-relieve)] bg-surface px-3 ring-1 ring-line">
           <p role="status" className="text-sm font-semibold text-ink">Tenés cambios sin guardar.</p>
-          <Button variant="ghost" disabled={guardando} onClick={alDescartar} className="!px-0">
+          <Button variant="ghost" disabled={enViaje !== null} onClick={alDescartar} className="!px-0">
             Descartar cambios
           </Button>
         </div>
@@ -278,18 +279,18 @@ function Formulario({ borrador, cambiar, otro, elegirOtro, catalogo, guardando, 
       {/* «Guardar» queda a la vista aunque la hoja se desplace (con el teclado abierto). */}
       <div className="sticky bottom-0 z-20 -mx-5 flex flex-col gap-2 bg-card px-5 pt-2 shadow-[0_24px_0_var(--color-card)]">
         {errorDelServidor && <ErrorBanner message={errorDelServidor} />}
-        <Button type="submit" fullWidth loading={guardando}>
-          Guardar
+        <Button type="submit" fullWidth disabled={enViaje !== null}>
+          {enViaje === "guardar" ? "Guardando…" : "Guardar"}
         </Button>
       </div>
       <div className="flex justify-center gap-4">
         {borrador.id && (
-          <Button variant="ghost" disabled={guardando} onClick={alBorrar} className="!text-danger-text">
-            {porBorrar ? "Sí, borrar" : "Borrar"}
+          <Button variant="ghost" disabled={enViaje !== null} onClick={alBorrar} className="!text-danger-text">
+            {enViaje === "borrar" ? "Borrando…" : porBorrar ? "Sí, borrar" : "Borrar"}
           </Button>
         )}
         {!sinGuardar && (
-          <Button variant="ghost" disabled={guardando} onClick={alDescartar}>
+          <Button variant="ghost" disabled={enViaje !== null} onClick={alDescartar}>
             Descartar
           </Button>
         )}

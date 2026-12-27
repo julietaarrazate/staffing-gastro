@@ -47,7 +47,7 @@ describe("servicios", () => {
     expect(textoDeUso("verde")).toBe("Bien");
     expect(textoDeUso("amarillo")).toBe("Cerca del tope");
     expect(textoDeUso("rojo")).toBe("Al límite");
-    expect(textoDeUso("sin_dato")).toBe("Sin dato");
+    expect(textoDeUso("sin_dato")).toBe("Sin lectura");
     expect(textoDeUso("a_mano")).toBe("Se mira a mano");
   });
 

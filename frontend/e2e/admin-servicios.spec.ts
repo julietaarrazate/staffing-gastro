@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { NO_CONNECTION_MESSAGE } from "../lib/api";
 import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
 
 /**
@@ -208,7 +209,7 @@ for (const [nombre, ancho, alto] of [["390", 390, 844], ["1280", 1280, 800]] as 
         await expect(page.getByTestId("servicio-resend").locator("[data-semaforo]").first()).toHaveText("Cerca del tope");
         await expect(page.getByTestId("servicio-gemini").locator("[data-semaforo]").first()).toHaveText("Bien");
         // Se mide, pero ahora no hay lectura: no se pinta de verde.
-        await expect(page.getByTestId("servicio-cloudinary")).toContainText("Sin dato");
+        await expect(page.getByTestId("servicio-cloudinary")).toContainText("Sin lectura");
         await expect(page.getByTestId("servicio-cloudinary")).toContainText("Ahora no se pudo leer el uso");
         // Cloudflare es pago y se mira en su panel.
         const cloudflare = page.getByTestId("servicios-a-mano").getByTestId("servicio-cloudflare");
@@ -1558,4 +1559,160 @@ test("en el teléfono, la hoja sólo se desplaza sola si el campo quedó tapado"
     return n;
   });
   expect(veces).toBe(0);
+});
+
+// ── Segunda revisión de la hoja (2026-12-26) ──
+
+const POSTS = "**/api/v1/admin/servicios/vencimientos";
+const PUT_NIC = "**/api/v1/admin/servicios/vencimientos/v-nic";
+/** «Guardar» de la hoja: mientras manda dice otra cosa. */
+const enviar = (hoja: Locator) => hoja.locator('button[type="submit"]');
+
+async function cargarNeon(page: Page) {
+  await page.getByRole("button", { name: "Cargar un vencimiento" }).click();
+  const hoja = page.getByRole("dialog", { name: "Cargar vencimiento" });
+  await tocar(hoja, "Servicio", "Neon");
+  await hoja.getByLabel("Qué vence").fill("Plan");
+  await hoja.getByLabel("Fecha de vencimiento").fill("2027-07-07");
+  return hoja;
+}
+
+test("en el teléfono, con un alta en viaje no se puede crear otra igual aunque se corrija", async ({ page }) => {
+  await panel(page, []);
+  const lento = await demorar(page, POSTS, json(DOMINIO, 201));
+  await abrir(page);
+  const hoja = await cargarNeon(page);
+  await enviar(hoja).click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Cargar un vencimiento" }).click();
+  await hoja.getByLabel("Qué vence").fill("Plan corregido");
+  await expect(enviar(hoja)).toBeDisabled();
+  await expect(enviar(hoja)).toHaveText("Guardando…");
+  await hoja.getByLabel("Qué vence").press("Enter");
+  await soltarYEsperar(page, lento);
+  expect(lento.pedidos).toEqual(["POST"]);
+  // Lo corregido no se pierde, y ya no es un alta: son cambios del que se creó.
+  const edicion = page.getByRole("dialog", { name: "Editar vencimiento" });
+  await expect(edicion.getByLabel("Qué vence")).toHaveValue("Plan corregido");
+  await expect(edicion.getByText("Tenés cambios sin guardar.")).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Cargar vencimiento" })).toHaveCount(0);
+});
+
+test("en el teléfono, con una edición en viaje no se puede borrar ni volver a guardar", async ({ page }) => {
+  await panel(page, [DOMINIO]);
+  const lento = await demorar(page, PUT_NIC, json(DOMINIO));
+  await abrir(page);
+  const hoja = page.getByRole("dialog", { name: "Editar vencimiento" });
+  await renglon(page, "NIC").click();
+  await enviar(hoja).click();
+  await page.keyboard.press("Escape");
+  await renglon(page, "NIC").click();
+  await hoja.getByLabel("Qué vence").fill("Otra cosa");
+  await expect(hoja.getByRole("button", { name: "Borrar", exact: true })).toBeDisabled();
+  await expect(enviar(hoja)).toBeDisabled();
+  await expect(enviar(hoja)).toHaveText("Guardando…");
+  await soltarYEsperar(page, lento);
+  expect(lento.pedidos).toEqual(["PUT"]);
+  await expect(hoja.getByLabel("Qué vence")).toHaveValue("Otra cosa");
+  await expect(enviar(hoja)).toBeEnabled();
+});
+
+test("en el teléfono, lo escrito después de «Guardar» no se pierde si la hoja se cerró", async ({ page }) => {
+  await panel(page, [DOMINIO]);
+  const lento = await demorar(page, PUT_NIC, json(DOMINIO));
+  await abrir(page);
+  const hoja = page.getByRole("dialog", { name: "Editar vencimiento" });
+  await renglon(page, "NIC").click();
+  await enviar(hoja).click();
+  await hoja.getByLabel("Qué vence").fill("Escrito después");
+  await page.keyboard.press("Escape");
+  await soltarYEsperar(page, lento);
+  await renglon(page, "NIC").click();
+  await expect(hoja.getByLabel("Qué vence")).toHaveValue("Escrito después");
+  await expect(hoja.getByText("Tenés cambios sin guardar.")).toBeVisible();
+});
+
+test("en el teléfono, lo escrito después de un alta queda en el vencimiento creado", async ({ page }) => {
+  await panel(page, []);
+  const lento = await demorar(page, POSTS, json(DOMINIO, 201));
+  await abrir(page);
+  const hoja = await cargarNeon(page);
+  await enviar(hoja).click();
+  await hoja.getByLabel("Qué vence").fill("Escrito después");
+  await page.keyboard.press("Escape");
+  // El que se creó ya está en la lista cuando se vuelve a leer.
+  await panel(page, [DOMINIO]);
+  await soltarYEsperar(page, lento);
+  await page.getByRole("button", { name: "Cargar un vencimiento" }).click();
+  await expect(hoja.getByLabel("Qué vence")).toHaveValue("");
+  await page.keyboard.press("Escape");
+  await renglon(page, "NIC").click();
+  await expect(page.getByRole("dialog").getByLabel("Qué vence")).toHaveValue("Escrito después");
+});
+
+for (const [que, falla, mensaje] of [
+  ["el servidor rechaza", json({ detail: "No hay lugar." }, 409), "No hay lugar."],
+  ["no hay red", null, NO_CONNECTION_MESSAGE],
+] as const) {
+  test(`en el teléfono, si ${que} y la hoja ya se cerró, avisa una vez, a la vista, y se puede cerrar`, async ({ page }) => {
+    await panel(page, []);
+    let soltar!: () => void;
+    const freno = new Promise<void>((listo) => (soltar = listo));
+    await page.route(POSTS, async (r) => {
+      await freno;
+      if (falla) await r.fulfill(falla);
+      else await r.abort("failed");
+    });
+    await abrir(page);
+    const hoja = await cargarNeon(page);
+    await enviar(hoja).click();
+    await page.keyboard.press("Escape");
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    soltar();
+    const aviso = page.getByRole("alert").filter({ hasText: "Plan" });
+    await expect(aviso).toHaveText(`No se pudo guardar «Plan»: ${mensaje}`);
+    await expect(aviso).toBeInViewport();
+    await aviso.click();
+    await expect(aviso).toHaveCount(0);
+  });
+}
+
+for (const accion of ["guardar", "borrar"]) {
+  test(`en el teléfono, al ${accion} se limpian los cambios que habían quedado a medias`, async ({ page }) => {
+    await panel(page, [DOMINIO]);
+    await page.route(PUT_NIC, (r) => r.fulfill(r.request().method() === "DELETE" ? { status: 204 } : json(DOMINIO)));
+    await abrir(page);
+    const hoja = page.getByRole("dialog", { name: "Editar vencimiento" });
+    await renglon(page, "NIC").click();
+    await hoja.getByLabel("Qué vence").fill("A medias");
+    await page.keyboard.press("Escape");
+    await renglon(page, "NIC").click();
+    await expect(hoja.getByText("Tenés cambios sin guardar.")).toBeVisible();
+    if (accion === "guardar") await enviar(hoja).click();
+    else {
+      await hoja.getByRole("button", { name: "Borrar", exact: true }).click();
+      await hoja.getByRole("button", { name: "Sí, borrar" }).click();
+    }
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await renglon(page, "NIC").click();
+    await expect(hoja.getByLabel("Qué vence")).toHaveValue("Dominio oido.com.ar");
+    await expect(hoja.getByText("Tenés cambios sin guardar.")).toHaveCount(0);
+  });
+}
+
+test("en el teléfono, si lo visible se corre sin cambiar de tamaño, la hoja lo sigue", async ({ page }) => {
+  const { hoja } = await hojaNueva(page);
+  await page.waitForTimeout(600);
+  const piso = () => hoja.evaluate((d) => d.parentElement!.style.bottom);
+  await page.evaluate(() => {
+    Object.defineProperty(window.visualViewport!, "height", { configurable: true, get: () => 480 });
+    window.visualViewport!.dispatchEvent(new Event("resize"));
+  });
+  await expect.poll(piso).toBe("364px");
+  // Como iOS al acomodar el teclado: sólo cambia el origen, y avisa con `scroll`.
+  await page.evaluate(() => {
+    Object.defineProperty(window.visualViewport!, "offsetTop", { configurable: true, get: () => 100 });
+    window.visualViewport!.dispatchEvent(new Event("scroll"));
+  });
+  await expect.poll(piso).toBe("264px");
 });

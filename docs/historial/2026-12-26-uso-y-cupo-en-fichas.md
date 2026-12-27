@@ -33,4 +33,5 @@ De 768 px para arriba sigue la lista de siempre.
 - Si algo no se pudo leer, la frase no dice «Todo en orden»: dice «Lo que se pudo leer está en
   orden» y, si no se leyó ninguno, «No se pudo leer ninguno. Miralos en su panel.».
 - La hoja de cada servicio usa las mismas palabras que su ficha («Sin lectura», «Cerca del tope»,
-  «Al límite»). La lista de la compu no cambió.
+  «Al límite»). La pastilla y la leyenda de la lista de la compu pasaron a las mismas palabras, sin
+  cambiar la disposición.

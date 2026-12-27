@@ -81,14 +81,18 @@ export default function Sheet({
 
   // El teclado del teléfono achica sólo lo que se ve (`visualViewport`), no la
   // página: sin esto tapa el pie de la hoja y el campo que se está escribiendo.
-  // Se mira sólo cuando cambia de tamaño (no en cada `scroll`, que en iOS se
-  // pelea con el desplazamiento de la persona), a lo sumo una vez por cuadro.
+  // La hoja se recoloca cuando lo visible cambia de tamaño o se corre (`scroll`:
+  // iOS a veces sólo mueve `offsetTop`); el campo se trae a la vista sólo al
+  // cambiar de tamaño, para no pelear con el desplazamiento de la persona.
   useEffect(() => {
     const vista = window.visualViewport;
     if (!open || !sigueAlTeclado || !vista) return;
     let cuadro = 0;
+    let cambioElTamano = false;
     function acomodar() {
       cuadro = 0;
+      const mostrarElCampo = cambioElTamano;
+      cambioElTamano = false;
       const panel = dialogRef.current;
       const capa = panel?.parentElement;
       // Agrandada con dos dedos, lo que se ve es menos a propósito: no se toca.
@@ -97,19 +101,25 @@ export default function Sheet({
       capa.style.bottom = tapado ? `${tapado}px` : "";
       panel.style.maxHeight = tapado ? `${Math.round(vista.height * 0.94)}px` : "";
       const activo = document.activeElement;
-      if (!tapado || !(activo instanceof HTMLElement) || !panel.contains(activo)) return;
+      if (!mostrarElCampo || !tapado || !(activo instanceof HTMLElement) || !panel.contains(activo)) return;
       // Sólo si quedó fuera de la vista o algo lo tapa (el pie fijo, el borde).
       const caja = activo.getBoundingClientRect();
       const enElCentro = document.elementFromPoint(caja.x + caja.width / 2, caja.y + caja.height / 2);
       const seVe = caja.top >= 0 && caja.bottom <= window.innerHeight - tapado && (enElCentro === activo || activo.contains(enElCentro));
       if (!seVe) activo.scrollIntoView({ block: "center" });
     }
-    function alCambiar() {
+    function alCorrerse() {
       cuadro ||= requestAnimationFrame(acomodar);
     }
-    vista.addEventListener("resize", alCambiar);
+    function alCambiarDeTamano() {
+      cambioElTamano = true;
+      alCorrerse();
+    }
+    vista.addEventListener("resize", alCambiarDeTamano);
+    vista.addEventListener("scroll", alCorrerse);
     return () => {
-      vista.removeEventListener("resize", alCambiar);
+      vista.removeEventListener("resize", alCambiarDeTamano);
+      vista.removeEventListener("scroll", alCorrerse);
       cancelAnimationFrame(cuadro);
     };
   }, [open, sigueAlTeclado]);

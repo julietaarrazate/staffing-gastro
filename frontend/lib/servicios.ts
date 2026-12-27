@@ -75,7 +75,7 @@ export function textoDeUso(semaforo: Semaforo): string {
     case "a_mano":
       return "Se mira a mano";
     default:
-      return "Sin dato";
+      return "Sin lectura";
   }
 }
 

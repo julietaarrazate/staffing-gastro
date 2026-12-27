@@ -42,3 +42,14 @@ un lector de pantalla.
   con un gesto, preguntar ahí pedía frenar el gesto o abrir otra capa, y así uno nuevo y una
   edición se comportan igual. Reemplaza a «editar arranca siempre de lo guardado».
 - La hoja se desplaza sola sólo cuando cambia de tamaño lo visible y el campo quedó tapado.
+
+**Segunda revisión:**
+
+- Mientras viaja un envío no se puede mandar otra cosa del mismo vencimiento (ni otra alta, si es
+  uno nuevo), aunque se cierre, se vuelva a abrir y se corrija: «Guardar» dice «Guardando…».
+- Lo escrito después de tocar «Guardar» no se pierde: queda como cambios sin guardar de ese
+  vencimiento. Si era un alta, la hoja pasa a editar el que se creó, así no se crea otro.
+- El aviso de un envío que falló con la hoja ya cerrada es el aviso flotante de la app, anunciado
+  como alerta: se ve desde cualquier punto de la pantalla, se cierra al tocarlo (o solo, a los
+  12 s) y dice el motivo una sola vez.
+- La hoja se recoloca también cuando lo visible se corre sin cambiar de tamaño.
