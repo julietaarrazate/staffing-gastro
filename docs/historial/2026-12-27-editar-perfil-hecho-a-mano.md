@@ -1,4 +1,4 @@
-# «Editar perfil» de quien trabaja, como la ve el comercio (#PR)
+# «Editar perfil» de quien trabaja, como la ve el comercio (#976)
 
 Pedido: Julieta (2026-12-27), sobre los dibujos aprobados de la segunda versión.
 

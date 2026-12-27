@@ -1,4 +1,4 @@
-# El botón contesta
+# El botón contesta (#976)
 
 **Pedido:** Julieta (2026-12-27): los efectos de los botones entran en el mismo PR visual que la
 segunda vuelta del evento y del perfil.

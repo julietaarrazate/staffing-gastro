@@ -1,4 +1,4 @@
-# «Publicar para un evento», hecho a mano
+# «Publicar para un evento», hecho a mano (#976)
 
 Pedido: Julieta (2026-12-27), sobre los dibujos aprobados «evento v2».
 
