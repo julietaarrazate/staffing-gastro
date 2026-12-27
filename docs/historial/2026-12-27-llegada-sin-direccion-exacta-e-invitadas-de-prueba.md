@@ -52,8 +52,22 @@ que publican no le llega a gente real, la migración). Web: `lib/evento.test.ts`
 `lib/cuando.test.ts`, `e2e/evento-con-zona.spec.ts`, `e2e/evento-a-mano.spec.ts`,
 `e2e/evento-en-pasos.spec.ts`. Los resultados están en el PR.
 
+**Una prueba del Panel que fallaba a veces** (`frontend/e2e/panel-botones.spec.ts`, «con "reducir
+movimiento" el día cambia sin correr»; entró el mismo día con el #979). Dio rojo en la corrida de
+GitHub de este PR, que no toca el Panel. La causa: con «reducir movimiento» la regla global de
+`globals.css` deja todo cambio de estilo en 0,01 ms, y la copia del círculo del día hereda el
+color que cambia al tocarlo; son dos parpadeos que viven hasta el cuadro siguiente, y la prueba
+los contaba como si el círculo hubiera corrido cuando miraba antes de ese cuadro. Ahora cuenta
+sólo la animación del círculo (`useMarcaQueCorre`), que es lo que quiere comprobar. La app no
+cambió. Repetida 25 veces en la sesión: 300 de 300. Otro agente la revisó: sacó a propósito la regla de
+«reducir movimiento» y la prueba lo detectó 10 de 10.
+
 **Queda abierto:**
 
+- La prueba hermana de `panel-botones.spec.ts` («el círculo del día corre hasta el que se toca»)
+  mira si el círculo está corriendo después del toque: la animación dura 360 ms, y si la máquina
+  tarda más que eso en mirar, daría 0. No se la vio fallar. Para dejarla firme habría que contar
+  las veces que se arma la animación, no si sigue viva.
 - «En otra zona» tiene que pedir la dirección exacta y dejar ajustar el punto, en el turno y en
   el evento; hasta entonces esos turnos no miden la llegada. Falta decidir quién ve esa dirección.
 - El alta y el perfil del comercio tienen que pedir la dirección escrita cuando el punto se marca

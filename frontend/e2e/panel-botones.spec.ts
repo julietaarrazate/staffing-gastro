@@ -86,8 +86,17 @@ test("con la lista lenta, el botón dice qué pasó antes de ofrecer lo que sigu
   await expect(page.getByTestId("lo-que-paso")).toHaveText("");
 });
 
+// Cuántas copias del círculo están corriendo: la animación que arma `useMarcaQueCorre`. Las
+// transiciones de CSS no cuentan: con «reducir movimiento» la regla global deja todo cambio de
+// estilo en 0,01 ms, y la copia (`::before`) hereda el color que cambia al tocar un día. Esos dos
+// parpadeos viven hasta el cuadro siguiente; contarlos hacía fallar la prueba según cuándo mirara.
 const correr = (page: Page) =>
-  page.evaluate(() => document.getAnimations().filter((a) => (a.effect as KeyframeEffect).pseudoElement === "::before").length);
+  page.evaluate(
+    () =>
+      document
+        .getAnimations()
+        .filter((a) => !(a instanceof CSSTransition) && (a.effect as KeyframeEffect).pseudoElement === "::before").length,
+  );
 
 test("el círculo del día corre hasta el que se toca", async ({ page }) => {
   await abrir(page, () => [turno("t1", "confirmado", "2026-11-21")]);
