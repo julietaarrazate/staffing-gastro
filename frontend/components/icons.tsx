@@ -76,6 +76,9 @@ import {
   X,
   XCircle,
   Zap,
+  Coins,
+  Shirt,
+  Sunset,
 } from "lucide-react";
 
 export type IconProps = LucideProps & { size?: number; filled?: boolean };
@@ -104,6 +107,9 @@ export const MicOffIcon = make(MicOff);
 export const BellIcon = make(Bell);
 export const StarIcon = make(Star);
 export const SunIcon = make(Sun);
+export const SunsetIcon = make(Sunset);
+export const ShirtIcon = make(Shirt);
+export const CoinsIcon = make(Coins);
 export const MoonIcon = make(Moon);
 export const MonitorIcon = make(Monitor);
 export const CheckIcon = make(Check);

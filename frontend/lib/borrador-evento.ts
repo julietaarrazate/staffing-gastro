@@ -5,6 +5,7 @@
  */
 import { PREFIJO_BORRADOR, borrarSesion, guardarSesion, leerSesion } from "@/lib/almacen-sesion";
 import type { ChequeoAsistente } from "@/lib/borrador-turno";
+import type { Cuando } from "@/lib/cuando";
 import type { RolEvento } from "@/lib/evento";
 import { WORKER_SKILLS } from "@/lib/types";
 import type { LocationSelection } from "@/components/LocationPicker";
@@ -19,6 +20,9 @@ export interface BorradorEvento {
   name: string;
   startAt: string;
   endAt: string;
+  /** Lo elegido a medias (día sin horas u horas sin día), que todavía no forma
+   *  `startAt`/`endAt`. */
+  medias?: Cuando;
   roles: RolEvento[];
   dressCode: string;
   urgent: boolean;
@@ -74,6 +78,9 @@ export function leerBorradorEvento(owner: string | null): BorradorEvento | null 
     name: texto(b.name),
     startAt: texto(b.startAt),
     endAt: texto(b.endAt),
+    ...(b.medias && typeof b.medias === "object"
+      ? { medias: { dia: texto(b.medias.dia), entra: texto(b.medias.entra), sale: texto(b.medias.sale) } }
+      : {}),
     roles: b.roles.map(leerRol).filter((r): r is RolEvento => r !== null),
     dressCode: texto(b.dressCode),
     urgent: b.urgent === true,
