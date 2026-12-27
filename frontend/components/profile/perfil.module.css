@@ -85,7 +85,7 @@
 .tarjetas {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 .tarjeta,
 .disponible {
@@ -292,12 +292,17 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 24px;
+  gap: min(24px, 4vw);
   margin-top: 8px;
   text-align: center;
 }
+/* Con la letra grande la cifra se achica antes que sacar el «+» de la hoja. */
+.anios > div {
+  min-width: 0;
+}
 .cifraEditable {
   width: 2.4em;
+  max-width: 100%;
   padding: 0;
   border: 0;
   border-radius: 12px;

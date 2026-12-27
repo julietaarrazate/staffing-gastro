@@ -569,8 +569,8 @@ export default function WorkerProfileForm() {
           : null;
 
   return (
-    <div className="flex flex-col gap-3 lg:grid lg:grid-cols-12 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-5 lg:gap-y-4">
-      <section className="flex flex-col gap-2 lg:col-span-5">
+    <div className="flex flex-col gap-2.5 lg:grid lg:grid-cols-12 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-5 lg:gap-y-4">
+      <section className="flex flex-col gap-1.5 lg:col-span-5">
         <h2 className={estilos.rotulo}>{perfil ? "Así te ve el comercio" : "Así te va a ver el comercio"}</h2>
         <BloquePerfil perfil={perfil} nombre={nombre} onFoto={guardarFoto} />
         {guardandoFoto && <p className="text-sm font-semibold text-ink-soft">Guardando tu foto…</p>}
@@ -581,7 +581,7 @@ export default function WorkerProfileForm() {
         )}
       </section>
 
-      <section className="flex flex-col gap-2 lg:col-span-7 lg:col-start-6 lg:row-span-2 lg:row-start-1">
+      <section className="flex flex-col gap-1.5 lg:col-span-7 lg:col-start-6 lg:row-span-2 lg:row-start-1">
         <h2 className={estilos.rotulo}>Tocá lo que quieras cambiar</h2>
         <div className={estilos.tarjetas} data-testid="partes">
           {TARJETAS.map((parte) => {
@@ -603,7 +603,7 @@ export default function WorkerProfileForm() {
         </div>
       </section>
 
-      <div className="flex flex-col gap-2 lg:col-span-5 lg:col-start-1">
+      <div className="flex flex-col gap-1.5 lg:col-span-5 lg:col-start-1">
         {/* Con el primer guardado en camino, el valor ya viajó: un toque ahora
             se perdería al responder. */}
         <TarjetaDisponible activa={disponible} onCambiar={cambiarDisponible} apagada={creando} />
