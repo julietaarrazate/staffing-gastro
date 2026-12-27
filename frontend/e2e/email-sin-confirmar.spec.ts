@@ -92,9 +92,11 @@ for (const tema of ["light", "dark"] as const) {
   test(`la banda de «confirmá tu email» con Reenviar mail (${tema})`, async ({ page }) => {
     await setTheme(page, tema);
     await preparar(page, ANA);
-    let pedido: unknown = null;
-    await page.route("**/api/v1/auth/resend-verification", (r) => {
-      pedido = r.request().postDataJSON();
+    // Con la sesión (la marca de la app) y sin dirección: el servidor lo manda
+    // a la de la cuenta que entró.
+    let pedido: { conSesion: boolean; cuerpo: string | null } | null = null;
+    await page.route("**/api/v1/auth/me/resend-verification", (r) => {
+      pedido = { conSesion: r.request().headers()["x-oido-app"] === "1", cuerpo: r.request().postData() };
       return r.fulfill(json({ ok: true }, 202));
     });
 
@@ -111,9 +113,28 @@ for (const tema of ["light", "dark"] as const) {
 
     await banda.getByRole("button", { name: "Reenviar mail" }).click();
     await expect(page.getByTestId("banda-email-pedido")).toContainText("Lo pedimos.");
-    expect(pedido).toEqual({ email: "ana.mozo@correo.com" });
+    expect(pedido).toEqual({ conSesion: true, cuerpo: null });
     if (process.env.CAPTURAS_MAIL) {
       await page.screenshot({ path: `${process.env.CAPTURAS_MAIL}/banda-pedido-${tema}.png` });
+    }
+  });
+}
+
+for (const tema of ["light", "dark"] as const) {
+  test(`si el pedido falla, la banda lo dice y no afirma «Lo pedimos» (${tema})`, async ({ page }) => {
+    await setTheme(page, tema);
+    await preparar(page, ANA);
+    await page.route("**/api/v1/auth/me/resend-verification", (r) => r.fulfill(json({ detail: "No se pudo" }, 403)));
+
+    await page.goto("/feed");
+    const banda = page.getByTestId("banda-email-sin-confirmar");
+    await banda.getByRole("button", { name: "Reenviar mail" }).click();
+    await expect(banda.getByRole("alert")).toHaveText("No pudimos pedir el mail. Probá de nuevo en un rato.");
+    await expect(page.getByTestId("banda-email-pedido")).toHaveCount(0);
+    await expect(banda.getByRole("button", { name: "Reenviar mail" })).toBeEnabled();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    if (process.env.CAPTURAS_MAIL) {
+      await page.screenshot({ path: `${process.env.CAPTURAS_MAIL}/banda-fallo-${tema}.png` });
     }
   });
 }
@@ -143,7 +164,7 @@ for (const tema of ["light", "dark"] as const) {
       )
     );
     let reenvios = 0;
-    await page.route("**/api/v1/auth/resend-verification", (r) => {
+    await page.route("**/api/v1/auth/me/resend-verification", (r) => {
       reenvios += 1;
       return r.fulfill(json({ ok: true }, 202));
     });

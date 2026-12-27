@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AvisoMail from "./AvisoMail";
 
+vi.mock("@/lib/auth-context", () => ({ useAuth: () => ({ token: "sesion" }) }));
 const post = vi.fn();
 let limitado = false;
 vi.mock("@/lib/api", () => ({
@@ -29,10 +30,19 @@ describe("AvisoMail", () => {
     render(<AvisoMail email="ana@correo.com" />);
     fireEvent.click(screen.getByRole("button", { name: "Pedir el mail de nuevo" }));
     await waitFor(() => expect(screen.getByTestId("aviso-mail-pedido")).toBeInTheDocument());
-    expect(post).toHaveBeenCalledWith("/auth/resend-verification", { email: "ana@correo.com" });
+    expect(post).toHaveBeenCalledWith("/auth/me/resend-verification", undefined, "sesion");
     // No afirma que salió: el pedido se hizo, el mail puede tardar o no salir.
     expect(screen.getByTestId("aviso-mail-pedido")).toHaveTextContent("Lo pedimos. Si la dirección es correcta");
     expect(screen.getByTestId("aviso-mail-pedido")).not.toHaveTextContent(/enviado/i);
+  });
+
+  it("si el pedido falla no dice «Lo pedimos»: avisa y deja volver a probar", async () => {
+    post.mockRejectedValue(new Error("403"));
+    render(<AvisoMail email="ana@correo.com" />);
+    fireEvent.click(screen.getByRole("button", { name: "Pedir el mail de nuevo" }));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("No pudimos pedir el mail"));
+    expect(screen.queryByTestId("aviso-mail-pedido")).toBeNull();
+    expect(screen.getByRole("button", { name: "Pedir el mail de nuevo" })).toBeEnabled();
   });
 
   it("si el límite de intentos corta, lo dice y deja volver a probar", async () => {

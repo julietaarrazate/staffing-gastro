@@ -1,10 +1,14 @@
 /**
- * Cloudflare Turnstile (anti-robots) en login, registro y recuperar contraseña.
+ * Cloudflare Turnstile (anti-robots) en login, registro, recuperar contraseña
+ * y el reenvío de la confirmación sin sesión.
  *
  * El widget (`components/TurnstileWidget.tsx`) deja acá el token que le da
  * Cloudflare, y `lib/api.ts` lo manda en `X-Turnstile-Token` sólo a
- * `/auth/login`, `/auth/register` y `/auth/forgot-password` (ese pedido manda
- * un mail, y el cupo diario de mails es de todos). El backend lo valida contra Cloudflare
+ * `/auth/login`, `/auth/register`, `/auth/forgot-password` y
+ * `/auth/resend-verification` (los dos últimos mandan un mail, y el cupo
+ * diario de mails es de todos). Quien ya entró pide el reenvío por
+ * `/auth/me/resend-verification`, con su sesión y sin este control. El
+ * backend lo valida contra Cloudflare
  * (`backend/app/core/turnstile.py`): el navegador no decide nada.
  *
  * Sin `NEXT_PUBLIC_TURNSTILE_SITE_KEY` no hay widget ni header (local, tests
@@ -12,7 +16,12 @@
  */
 export const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
 
-const PROTECTED_PATHS = new Set(["/auth/login", "/auth/register", "/auth/forgot-password"]);
+const PROTECTED_PATHS = new Set([
+  "/auth/login",
+  "/auth/register",
+  "/auth/forgot-password",
+  "/auth/resend-verification",
+]);
 let currentToken: string | null = null;
 
 export function setTurnstileToken(token: string | null) {

@@ -8,7 +8,10 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core import turnstile
+from app.core.config import settings
 from app.main import app
+from app.modules.identity.application import services as identity_services
 from app.modules.identity.infrastructure.models import EmailVerificationTokenModel
 from app.modules.notification.api.dependencies import get_email_sender
 from app.modules.notification.infrastructure.fake_email_sender import FakeEmailSender
@@ -202,3 +205,138 @@ async def test_la_bienvenida_dice_que_verificar_es_obligatorio_si_la_regla_esta_
     bienvenida = fake_email_sender.sent[1].html
     assert "sin la identidad verificada no te pueden elegir" in bienvenida
     assert "ve el sello de perfil verificado" not in bienvenida
+
+
+# --- El reenvío no se puede usar para gastar el cupo de mails de todos -------
+
+
+async def _envejecer_enlaces(
+    session_factory: async_sessionmaker[AsyncSession], cuanto: timedelta
+) -> None:
+    """Corre para atrás la fecha de todos los enlaces de confirmación."""
+    async with session_factory() as session:
+        for model in (await session.execute(select(EmailVerificationTokenModel))).scalars():
+            model.created_at = model.created_at - cuanto
+        await session.commit()
+
+
+async def test_reenviar_la_confirmacion_tiene_un_tope_por_dia_por_cuenta(
+    client: AsyncClient,
+    fake_email_sender: FakeEmailSender,
+    session_factory: async_sessionmaker[AsyncSession],
+):
+    """Sin tope salía un mail cada 5 minutos por cuenta, todo el día: con unas
+    pocas cuentas sin confirmar alcanzaba para gastar el cupo diario, y ese día
+    nadie más recibía su confirmación ni su «turno aceptado». Ahora son 5
+    enlaces por cuenta cada 24 horas, contando el del alta."""
+    tope = identity_services.EMAIL_VERIFICATION_MAX_PER_DAY
+    await register_user(client, email="tope_conf@staffya.com")
+    pedir = lambda: client.post(  # noqa: E731
+        "/api/v1/auth/resend-verification", json={"email": "tope_conf@staffya.com"}
+    )
+    for _ in range(tope - 1):
+        # Fuera de la espera de 5 minutos, dentro del mismo día.
+        await _envejecer_enlaces(session_factory, timedelta(minutes=10))
+        assert (await pedir()).status_code == 202
+    assert len(fake_email_sender.sent) == tope
+
+    # El siguiente responde igual (no revela nada) y no manda nada.
+    await _envejecer_enlaces(session_factory, timedelta(minutes=10))
+    assert (await pedir()).status_code == 202
+    assert len(fake_email_sender.sent) == tope
+
+    # Al otro día vuelve a poder.
+    await _envejecer_enlaces(session_factory, timedelta(hours=24))
+    assert (await pedir()).status_code == 202
+    assert len(fake_email_sender.sent) == tope + 1
+
+
+@pytest.fixture
+def prender_turnstile(monkeypatch):
+    """Prende el control de robot a mitad de la prueba (el alta y el ingreso
+    de preparación van sin él). Vale un solo token, «token-bueno»."""
+
+    def prender() -> None:
+        monkeypatch.setattr(settings, "turnstile_secret_key", "clave-turnstile")
+        turnstile.reset()
+
+        async def falso_siteverify(token: str, ip: str) -> bool:
+            return token == "token-bueno"
+
+        monkeypatch.setattr(turnstile, "_siteverify", falso_siteverify)
+
+    yield prender
+    turnstile.reset()
+
+
+async def test_reenviar_sin_sesion_pide_el_control_de_robot(
+    client: AsyncClient,
+    fake_email_sender: FakeEmailSender,
+    session_factory: async_sessionmaker[AsyncSession],
+    prender_turnstile,
+):
+    """El formulario de `/verificar-email` no pide sesión: sin el control,
+    cualquiera con un programa le hacía mandar mails a una dirección ajena."""
+    await register_user(client, email="sin_sesion@staffya.com")
+    await _envejecer_enlaces(session_factory, timedelta(minutes=10))
+    prender_turnstile()
+    cuerpo = {"email": "sin_sesion@staffya.com"}
+
+    sin_token = await client.post("/api/v1/auth/resend-verification", json=cuerpo)
+    assert sin_token.status_code == 400
+    assert "robot" in sin_token.json()["detail"]
+    assert len(fake_email_sender.sent) == 1
+
+    con_token = await client.post(
+        "/api/v1/auth/resend-verification",
+        json=cuerpo,
+        headers={"X-Turnstile-Token": "token-bueno"},
+    )
+    assert con_token.status_code == 202
+    assert len(fake_email_sender.sent) == 2
+
+
+async def test_reenviar_desde_adentro_va_con_la_sesion_y_a_la_cuenta_propia(
+    client: AsyncClient,
+    fake_email_sender: FakeEmailSender,
+    session_factory: async_sessionmaker[AsyncSession],
+    prender_turnstile,
+):
+    """La banda de adentro de la app y la bienvenida no muestran el control de
+    robot: piden el mail con la sesión, y sólo para la cuenta que entró."""
+    await register_user(client, email="adentro@staffya.com")
+    sesion = await login(client, "adentro@staffya.com")
+    headers = {"Authorization": f"Bearer {sesion['access_token']}"}
+    await _envejecer_enlaces(session_factory, timedelta(minutes=10))
+    prender_turnstile()
+
+    sin_sesion = await client.post("/api/v1/auth/me/resend-verification")
+    assert sin_sesion.status_code == 401
+    assert len(fake_email_sender.sent) == 1
+
+    res = await client.post("/api/v1/auth/me/resend-verification", headers=headers)
+    assert res.status_code == 202
+    assert len(fake_email_sender.sent) == 2
+    assert fake_email_sender.sent[1].to == "adentro@staffya.com"
+
+
+async def test_reenviar_desde_adentro_respeta_el_mismo_tope(
+    client: AsyncClient,
+    fake_email_sender: FakeEmailSender,
+    session_factory: async_sessionmaker[AsyncSession],
+):
+    """El tope es de la cuenta, no del camino: con sesión o sin ella."""
+    tope = identity_services.EMAIL_VERIFICATION_MAX_PER_DAY
+    await register_user(client, email="adentro_tope@staffya.com")
+    sesion = await login(client, "adentro_tope@staffya.com")
+    headers = {"Authorization": f"Bearer {sesion['access_token']}"}
+    for _ in range(tope - 1):
+        await _envejecer_enlaces(session_factory, timedelta(minutes=10))
+        res = await client.post("/api/v1/auth/me/resend-verification", headers=headers)
+        assert res.status_code == 202
+    assert len(fake_email_sender.sent) == tope
+
+    await _envejecer_enlaces(session_factory, timedelta(minutes=10))
+    res = await client.post("/api/v1/auth/me/resend-verification", headers=headers)
+    assert res.status_code == 202
+    assert len(fake_email_sender.sent) == tope

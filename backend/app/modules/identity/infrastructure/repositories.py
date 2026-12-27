@@ -896,6 +896,18 @@ class SqlAlchemyEmailVerificationTokenRepository(EmailVerificationTokenRepositor
         await self._session.refresh(model)
         return _verification_token_to_entity(model)
 
+    async def tomar_turno(self, user_id: UUID) -> None:
+        # La fila de la cuenta, tomada hasta el `commit` de `add` o el
+        # `rollback` de `soltar_turno`. Deja pasar a quien sólo la referencia
+        # (una sesión nueva, un aviso): choca nada más que con otro turno.
+        # (SQLite, el de las pruebas, ignora el bloqueo.)
+        await self._session.execute(
+            select(UserModel.id).where(UserModel.id == user_id).with_for_update(key_share=True)
+        )
+
+    async def soltar_turno(self) -> None:
+        await self._session.rollback()
+
     async def get_by_token_hash(self, token_hash: str) -> EmailVerificationToken | None:
         stmt = select(EmailVerificationTokenModel).where(
             EmailVerificationTokenModel.token_hash == token_hash
@@ -919,6 +931,18 @@ class SqlAlchemyEmailVerificationTokenRepository(EmailVerificationTokenRepositor
         result = await self._session.execute(stmt)
         model = result.scalar_one_or_none()
         return _verification_token_to_entity(model) if model else None
+
+    async def list_latest_for_user(
+        self, user_id: UUID, limit: int
+    ) -> list[EmailVerificationToken]:
+        stmt = (
+            select(EmailVerificationTokenModel)
+            .where(EmailVerificationTokenModel.user_id == user_id)
+            .order_by(desc(EmailVerificationTokenModel.created_at))
+            .limit(limit)
+        )
+        result = await self._session.execute(stmt)
+        return [_verification_token_to_entity(model) for model in result.scalars()]
 
     async def mark_used(self, token_id: UUID) -> None:
         model = await self._session.get(EmailVerificationTokenModel, token_id)

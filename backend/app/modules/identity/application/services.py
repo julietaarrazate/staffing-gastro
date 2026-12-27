@@ -189,6 +189,11 @@ PASSWORD_RESET_DAY = timedelta(hours=24)
 # queremos que alguien que se registró y no revisó el mail enseguida tenga
 # que reenviarse el link.
 EMAIL_VERIFICATION_RESEND_WINDOW = timedelta(minutes=5)
+# Tope por cuenta: enlaces de confirmación creados en 24 horas (el del alta,
+# los reenvíos y los del seguimiento). Cada uno gasta un mail del cupo diario,
+# que es de todos; mismo criterio que `PASSWORD_RESET_MAX_PER_DAY`.
+EMAIL_VERIFICATION_MAX_PER_DAY = 5
+EMAIL_VERIFICATION_DAY = timedelta(hours=24)
 
 # Claim de los tokens emitidos por un login que pasó por la verificación en
 # dos pasos (o por su alta). Va en el access y en el refresh, así sobrevive a
@@ -1310,20 +1315,40 @@ class IdentityService:
     async def resend_verification_email(self, email: str) -> None:
         """Reenvía el email de verificación (anti-enumeración, igual que
         `request_password_reset`): nunca revela si el email existe o si ya
-        estaba verificado, y respeta el mismo rate-limit silencioso."""
-        if self._verification_tokens is None:
+        estaba verificado, y respeta los mismos dos frenos silenciosos: la
+        espera de `EMAIL_VERIFICATION_RESEND_WINDOW` desde el último enlace y
+        el tope de `EMAIL_VERIFICATION_MAX_PER_DAY` enlaces en 24 horas (los
+        dos, con los pedidos de una misma cuenta en fila: `tomar_turno`). A una
+        cuenta de la casa (`is_reserved_email`) no se le manda nada: su
+        dirección no existe."""
+        if self._verification_tokens is None or is_reserved_email(email):
             return
         user = await self._users.get_by_email(email)
         if user is None or user.is_verified:
             return
 
-        now = datetime.now(timezone.utc)
-        latest = await self._verification_tokens.get_latest_unused_for_user(user.id)
-        if latest is not None and latest.created_within(
-            EMAIL_VERIFICATION_RESEND_WINDOW, now
-        ):
-            return
-        await self._send_verification_email(user)
+        # De a un pedido por cuenta: dos a la vez contaban los mismos enlaces
+        # y pasaban los dos. El turno se suelta solo cuando el enlace nuevo
+        # queda guardado; si no se guarda ninguno, al salir.
+        await self._verification_tokens.tomar_turno(user.id)
+        try:
+            now = datetime.now(timezone.utc)
+            latest = await self._verification_tokens.get_latest_unused_for_user(user.id)
+            if latest is not None and latest.created_within(
+                EMAIL_VERIFICATION_RESEND_WINDOW, now
+            ):
+                return
+            recientes = await self._verification_tokens.list_latest_for_user(
+                user.id, EMAIL_VERIFICATION_MAX_PER_DAY
+            )
+            if len(recientes) >= EMAIL_VERIFICATION_MAX_PER_DAY and all(
+                t.created_within(EMAIL_VERIFICATION_DAY, now) for t in recientes
+            ):
+                logger.warning("email_verification.tope_diario user_id=%s", user.id)
+                return
+            await self._send_verification_email(user)
+        finally:
+            await self._verification_tokens.soltar_turno()
 
     async def verify_email(self, token: str) -> None:
         """Valida el token de verificación y marca al usuario como

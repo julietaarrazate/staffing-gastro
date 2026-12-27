@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { RATE_LIMITED_MESSAGE, setEmailNotConfirmedHandler } from "@/lib/api";
-import { useReenviarMail } from "@/lib/use-reenviar-mail";
+import { REENVIO_FALLO, useReenviarMail } from "@/lib/use-reenviar-mail";
 import { Button, Modal } from "@/components/ui";
 import type { User } from "@/lib/types";
 
@@ -100,7 +100,7 @@ export default function EmailSinConfirmar() {
 }
 
 function Banda({ user }: { user: User }) {
-  const { enviando, pedido, limitado, reenviar } = useReenviarMail(user.email);
+  const { enviando, pedido, limitado, fallo, reenviar } = useReenviarMail();
   return (
     <div
       role="status"
@@ -130,9 +130,9 @@ function Banda({ user }: { user: User }) {
             {enviando ? "Pidiendo…" : "Reenviar mail"}
           </Button>
         )}
-        {limitado && (
+        {(limitado || fallo) && (
           <p role="alert" className="basis-full text-danger-text">
-            {RATE_LIMITED_MESSAGE}
+            {limitado ? RATE_LIMITED_MESSAGE : REENVIO_FALLO}
           </p>
         )}
       </div>
@@ -141,7 +141,7 @@ function Banda({ user }: { user: User }) {
 }
 
 function AvisoFrenado({ user, onClose }: { user: User; onClose: () => void }) {
-  const { enviando, pedido, limitado, reenviar } = useReenviarMail(user.email);
+  const { enviando, pedido, limitado, fallo, reenviar } = useReenviarMail();
   return (
     <div data-testid="aviso-email-sin-confirmar">
       <p className="text-sm text-ink-soft">
@@ -153,9 +153,9 @@ function AvisoFrenado({ user, onClose }: { user: User; onClose: () => void }) {
           {PEDIDO}
         </p>
       )}
-      {limitado && (
+      {(limitado || fallo) && (
         <p role="alert" className="mt-3 text-sm text-danger-text">
-          {RATE_LIMITED_MESSAGE}
+          {limitado ? RATE_LIMITED_MESSAGE : REENVIO_FALLO}
         </p>
       )}
       <div className="mt-5 flex flex-col gap-2">

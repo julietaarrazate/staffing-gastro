@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 const authState = vi.hoisted(() => ({
   current: {
+    token: "sesion" as string | null,
     user: null as unknown,
     impersonating: null as unknown,
     refreshUser: (() => Promise.resolve()) as () => Promise<void>,
@@ -70,7 +71,7 @@ describe("EmailSinConfirmar", () => {
     freno.handler = null;
     freno.limitado = false;
     ruta.actual = "/feed";
-    authState.current = { user: null, impersonating: null, refreshUser: () => Promise.resolve() };
+    authState.current = { token: "sesion", user: null, impersonating: null, refreshUser: () => Promise.resolve() };
   });
   afterEach(() => vi.restoreAllMocks());
 
@@ -110,14 +111,25 @@ describe("EmailSinConfirmar", () => {
     expect(banda).not.toHaveTextContent(/te mandamos/i);
   });
 
-  it("«Reenviar mail» es un botón secundario y usa el reenvío que ya existe", async () => {
+  it("«Reenviar mail» es un botón secundario y pide el mail con la sesión", async () => {
     conCuenta();
     render(<EmailSinConfirmar />);
     const boton = screen.getByRole("button", { name: "Reenviar mail" });
     expect(boton).toHaveAttribute("data-variant", "surface");
     fireEvent.click(boton);
     await waitFor(() => expect(screen.getByTestId("banda-email-pedido")).toHaveTextContent("Lo pedimos."));
-    expect(post).toHaveBeenCalledWith("/auth/resend-verification", { email: "ana@correo.com" });
+    // Con la sesión y sin dirección: el servidor lo manda a la de la cuenta.
+    expect(post).toHaveBeenCalledWith("/auth/me/resend-verification", undefined, "sesion");
+  });
+
+  it("si el pedido falla no dice «Lo pedimos»: avisa y deja volver a pedirlo", async () => {
+    conCuenta();
+    post.mockRejectedValue(new Error("403"));
+    render(<EmailSinConfirmar />);
+    fireEvent.click(screen.getByRole("button", { name: "Reenviar mail" }));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("No pudimos pedir el mail"));
+    expect(screen.queryByTestId("banda-email-pedido")).toBeNull();
+    expect(screen.getByRole("button", { name: "Reenviar mail" })).toBeEnabled();
   });
 
   it("con el límite de intentos lo dice y deja volver a pedirlo", async () => {

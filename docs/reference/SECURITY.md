@@ -131,7 +131,10 @@ asignado del turno; en notificaciones, el propio usuario. Ver
   decidió el 2026-12-11 que no depende de aceptar un texto nuevo: ver el
   plan, darlo de baja, arrepentirse y soporte
   (`get_current_user_allow_pending_terms`; la lista exacta la fija
-  `tests/test_freno_terminos_excepciones.py`). Esa excepción no vale para la
+  `tests/test_freno_terminos_excepciones.py`). Desde el 2026-12-27 también
+  pedir de nuevo el mail de confirmación con la sesión
+  (`POST /auth/me/resend-verification`): la banda se ve en esas pantallas
+  abiertas y antes el pedido iba sin sesión, sin pasar por el freno. Esa excepción no vale para la
   admin: en soporte su rol abre los tickets de los demás, así que sin
   aceptar sigue frenada.
 - **422 sin eco del input:** el handler de `RequestValidationError` en
@@ -165,8 +168,13 @@ asignado del turno; en notificaciones, el propio usuario. Ver
   email+contraseña se manda un link de confirmación de un solo uso (vence en
   48h, hash sha256 en `email_verification_tokens`), mismo patrón que la
   recuperación de contraseña — `POST /auth/verify-email` y
-  `POST /auth/resend-verification` (este último con el mismo rate-limit
-  silencioso de 5 min y anti-enumeración que `/auth/forgot-password`). No
+  `POST /auth/resend-verification` (este último con los mismos frenos que
+  `/auth/forgot-password`: anti-enumeración, espera silenciosa de 5 min, y
+  desde el 2026-12-27 un tope de 5 enlaces por cuenta cada 24 horas y el
+  control de robot; quien ya entró lo pide con su sesión por
+  `POST /auth/me/resend-verification`, que sólo manda a su propia dirección.
+  Los pedidos de una misma cuenta van en fila, tomando su fila en la base:
+  dos a la vez no pasan los dos el tope). No
   bloquea el login (no hay gating funcional todavía, sólo el flag
   `is_verified` en `User`); las cuentas de Google entran ya verificadas
   (`is_verified=true` desde el alta, ver
@@ -182,8 +190,9 @@ asignado del turno; en notificaciones, el propio usuario. Ver
 - **Backend detrás de Cloudflare y Turnstile** (código listo, apagado; ADR-0018):
   con `EDGE_SHARED_SECRET`, lo que no viene por Cloudflare recibe 403 y el
   límite de intentos usa la IP real (`app/core/edge.py`); con
-  `TURNSTILE_SECRET_KEY`, login, registro y, desde el 2026-12-26, recuperar
-  contraseña piden el token anti-robots (`app/core/turnstile.py`). Cómo prenderlo: DEPLOY.md, "Etapa 3".
+  `TURNSTILE_SECRET_KEY`, login, registro, desde el 2026-12-26 recuperar
+  contraseña y desde el 2026-12-27 el reenvío de la confirmación sin sesión
+  piden el token anti-robots (`app/core/turnstile.py`). Cómo prenderlo: DEPLOY.md, "Etapa 3".
 - **Todas las subidas a Cloudinary son firmadas** (2026-10-15): fotos de
   perfil, logo, portada, DNI y selfie usan `POST /uploads/sign-image?kind=…`
   (rol según el tipo), igual que el CV y la constancia. La firma fija formatos,

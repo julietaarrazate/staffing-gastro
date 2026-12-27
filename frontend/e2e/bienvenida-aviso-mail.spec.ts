@@ -21,10 +21,12 @@ for (const tema of ["light", "dark"] as const) {
       r.fulfill(json({ id: "u", email: "ana@correo.com", full_name: "Ana", role: "employer", status: "activo", is_active: true, is_verified: true })),
     );
     await page.route("**/api/v1/companies/me/profile", (r) => r.fulfill(json({ detail: "no" }, 404)));
-    let pedido: unknown = null;
-    await page.route("**/api/v1/auth/resend-verification", (r) => {
-      pedido = r.request().postDataJSON();
-      return r.fulfill(json({ ok: true }));
+    // Con la sesión (la marca de la app) y sin dirección: el servidor lo manda
+    // a la de la cuenta que entró.
+    let pedido: { conSesion: boolean; cuerpo: string | null } | null = null;
+    await page.route("**/api/v1/auth/me/resend-verification", (r) => {
+      pedido = { conSesion: r.request().headers()["x-oido-app"] === "1", cuerpo: r.request().postData() };
+      return r.fulfill(json({ ok: true }, 202));
     });
 
     await page.goto("/bienvenida");
@@ -37,6 +39,6 @@ for (const tema of ["light", "dark"] as const) {
     await aviso.getByRole("button", { name: "Pedir el mail de nuevo" }).click();
     await expect(page.getByTestId("aviso-mail-pedido")).toContainText("Lo pedimos.");
     await expect(page.getByTestId("aviso-mail-pedido")).not.toContainText("enviado");
-    expect(pedido).toEqual({ email: "ana@correo.com" });
+    expect(pedido).toEqual({ conSesion: true, cuerpo: null });
   });
 }

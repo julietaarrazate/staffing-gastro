@@ -17,6 +17,7 @@ from app.core.turnstile import require_turnstile
 from app.modules.identity.api.dependencies import (
     get_current_session,
     get_current_user,
+    get_current_user_allow_pending_terms,
     get_current_user_to_accept_terms,
     get_identity_service,
     get_identity_service_mailing_after_response,
@@ -711,15 +712,39 @@ async def verify_email(payload: VerifyEmailRequest, service: ServiceDep) -> None
     response_model=ResendVerificationResponse,
     status_code=status.HTTP_202_ACCEPTED,
     summary="Reenviar el email de verificación",
-    dependencies=[Depends(_resend_verification_rate_limit)],
+    dependencies=[Depends(_resend_verification_rate_limit), Depends(require_turnstile)],
 )
 async def resend_verification(
     payload: ResendVerificationRequest, service: MailLaterServiceDep
 ) -> ResendVerificationResponse:
     """Siempre responde 202 con el mismo body, exista o no el usuario y esté
     o no ya verificado (anti-enumeración, mismo criterio que
-    `forgot_password`)."""
+    `forgot_password`). No pide sesión (lo usa el formulario de
+    `/verificar-email`), así que pide el control de robot, como
+    `forgot_password`: sin él, un programa le hacía mandar mails a cualquier
+    dirección con una cuenta sin confirmar."""
     await service.resend_verification_email(payload.email)
+    return ResendVerificationResponse()
+
+
+@router.post(
+    "/me/resend-verification",
+    response_model=ResendVerificationResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Reenviar el email de verificación de la cuenta que entró",
+    dependencies=[Depends(_resend_verification_rate_limit)],
+)
+async def resend_my_verification(
+    current_user: Annotated[User, Depends(get_current_user_allow_pending_terms)],
+    service: MailLaterServiceDep,
+) -> ResendVerificationResponse:
+    """El mismo reenvío para quien ya entró (la banda de adentro de la app y
+    la bienvenida): va a la dirección de la sesión y a ninguna otra, así que
+    no pide el control de robot. Mismos frenos por cuenta y la misma
+    respuesta que `resend_verification`. Anda con los términos pendientes:
+    la banda se ve también en las pantallas que el freno deja abiertas, y
+    confirmar el mail es poner la cuenta en regla, no usar el servicio."""
+    await service.resend_verification_email(current_user.email)
     return ResendVerificationResponse()
 
 
