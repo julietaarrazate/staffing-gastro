@@ -7127,7 +7127,8 @@ body:has([data-landing]) main {
 .ventana-suave .boton-secundario {
   background: var(--suave-campo);
   color: var(--color-ink);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-ink) 26%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-ink) 26%, transparent);
+  box-shadow: none;
 }
 .ventana-suave .boton-secundario:hover {
   filter: brightness(0.97);

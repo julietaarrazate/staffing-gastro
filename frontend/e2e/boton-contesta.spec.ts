@@ -61,9 +61,9 @@ for (const tema of ["light", "dark"] as const) {
   test(`el secundario de un cartel tiene su filete (${tema === "light" ? "claro" : "oscuro"})`, async ({ page }) => {
     await cartel(page, tema);
     const volver = page.getByRole("button", { name: "Volver" });
-    const sombra = await volver.evaluate((b) => getComputedStyle(b).boxShadow);
-    expect(sombra).toContain("inset");
-    expect(sombra).toContain("0px 0px 0px 1px");
+    await expect(volver).toHaveCSS("border-top-width", "1px");
+    await expect(volver).toHaveCSS("border-top-style", "solid");
+    await expect(volver).not.toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
   });
 }
 
