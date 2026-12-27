@@ -1,11 +1,11 @@
-import { test, expect, type Page } from "@playwright/test";
-import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash } from "./mocks";
+import { test, expect, type Locator, type Page } from "@playwright/test";
+import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, skipSplash } from "./mocks";
 
 /**
  * Los botones y los efectos del Panel del comercio (Julieta, 2026-12-27,
  * docs/historial/2026-12-27-panel-botones-claros.md): el botón contesta lo que
  * hizo, el día marcado corre hasta el que se toca y la semana vacía ofrece
- * repetir el último turno. Reloj fijo: jueves 19/11/2026, 18:30 en Argentina.
+ * repetir el último turno (o seguir el que quedó a medio cargar). Reloj fijo: jueves 19/11/2026, 18:30 en Argentina.
  */
 const SESSION = { id: "u-e", email: "e@oido.test", full_name: "Julieta Demo", role: "employer", status: "activo", is_active: true, is_verified: true };
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
@@ -88,3 +88,75 @@ test("sin ningún turno anterior no se ofrece repetir", async ({ page }) => {
   await expect(page.getByTestId("panel-cielo")).toBeVisible();
   await expect(page.getByTestId("panel-repetir")).toHaveCount(0);
 });
+
+/** Carga puesto en «Publicar turno», como quien la deja a medias, y vuelve al Panel sin recargar la pestaña. */
+async function dejarTurnoAMedias(page: Page) {
+  await page.locator('a[href="/shifts/new"]:visible').first().click();
+  const puesto = page.getByRole("button", { name: "Bartender", exact: true });
+  // Elegir el puesto pasa solo al paso siguiente.
+  await puesto.click();
+  await expect(page).toHaveURL(/paso=1/);
+  await expect
+    .poll(() => page.evaluate(() => window.sessionStorage.getItem("staffya:borrador:publicar-turno")))
+    .toContain('"bartender"');
+  await page.goBack();
+  await expect(page).toHaveURL(/\/shifts\/new$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/shifts$/);
+}
+
+for (const [ancho, alto] of [[390, 844], [1440, 900]]) {
+  const compu = ancho >= 1024;
+
+  test(`${ancho}: con un turno a medio cargar se ofrece seguirlo, no «Repetir», y sigue ahí`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: alto });
+    await abrir(page, () => [turno("viejo", "pagado", "2026-11-05")]);
+    const repetir = page.locator('a[href="/shifts/new?duplicate=viejo"]:visible');
+    await expect(repetir).toHaveCount(1);
+    await dejarTurnoAMedias(page);
+
+    const seguir = compu
+      ? page.getByRole("link", { name: "Seguir con el que dejaste" })
+      : page.getByTestId("panel-repetir").getByRole("link", { name: "Seguir con el turno a medio cargar" });
+    await expect(seguir).toHaveAttribute("href", "/shifts/new");
+    if (!compu) await expect(page.getByTestId("panel-repetir")).toContainText("Dejaste un turno a medio cargar");
+    await expect(repetir).toHaveCount(0);
+
+    await seguir.click();
+    await expect(page.getByRole("button", { name: "Bartender", exact: true })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test(`${ancho}: con sólo haber abierto «Publicar turno» se sigue ofreciendo «Repetir»`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: alto });
+    await abrir(page, () => [turno("viejo", "pagado", "2026-11-05")]);
+    await page.locator('a[href="/shifts/new"]:visible').first().click();
+    await expect
+      .poll(() => page.evaluate(() => window.sessionStorage.getItem("staffya:borrador:publicar-turno")))
+      .not.toBeNull();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/shifts$/);
+    await expect(page.locator('a[href="/shifts/new?duplicate=viejo"]:visible')).toHaveCount(1);
+    await expect(page.getByText(/Dejaste un turno|Seguir con el que dejaste/)).toHaveCount(0);
+  });
+}
+
+for (const tema of ["light", "dark"] as const) {
+  test(`${tema}: el foco de teclado de la semana se ve sobre el bloque negro`, async ({ page }) => {
+    await setTheme(page, tema);
+    await abrir(page, () => [turno("t1", "confirmado", "2026-11-21")]);
+    const cielo = page.getByTestId("panel-cielo");
+    const anterior = cielo.getByRole("button", { name: /^Semana anterior/ });
+    // Ida y vuelta con Tab: así el foco es de teclado (`:focus-visible`).
+    const enfocar = async (boton: Locator) => {
+      await boton.focus();
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Shift+Tab");
+      await expect(boton).toBeFocused();
+      await expect(boton).not.toHaveCSS("outline-style", "none");
+      await expect(boton).toHaveCSS("outline-color", "rgb(255, 255, 255)");
+    };
+    await enfocar(anterior);
+    await page.keyboard.press("Enter");
+    await enfocar(cielo.getByRole("button", { name: "Volver a esta semana" }));
+  });
+}

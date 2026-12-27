@@ -52,7 +52,7 @@ import HistorialEnCamino from "@/components/employer/HistorialEnCamino";
 import DejarDeEsperar from "@/components/employer/DejarDeEsperar";
 import { medirCubiertos } from "@/lib/invitaciones";
 import PanelCompu from "@/components/employer/PanelCompu";
-import RepetirTurno from "@/components/employer/RepetirTurno";
+import RepetirTurno, { useHayBorradorTurno } from "@/components/employer/RepetirTurno";
 import { useEsCompu } from "@/lib/use-es-compu";
 import TarjetaSemana from "@/components/employer/TarjetaSemana";
 import ShiftActions, { palabraDeListo } from "@/components/ShiftActions";
@@ -214,6 +214,8 @@ function MyShiftsPanel() {
   const { token, user } = useRequireAuth({ roles: ["employer"] });
   // La compu (ADR-0033, desde `lg`): otra composición, la misma lógica.
   const esCompu = useEsCompu();
+  // Con un turno a medio cargar, «Repetir» lo borraría: se ofrece seguirlo.
+  const borrador = useHayBorradorTurno(user?.id ?? null);
   const router = useRouter();
   const firstName = user?.full_name?.split(" ")[0];
   const toast = useToast();
@@ -798,6 +800,7 @@ function MyShiftsPanel() {
           nombre={firstName}
           shifts={shifts}
           now={now}
+          borrador={borrador}
           estado={loading ? "cargando" : sinPerfil ? "sin-perfil" : error ? "error" : "listo"}
           error={error}
           onReintentar={() => load()}
@@ -1061,7 +1064,7 @@ function MyShiftsPanel() {
                   )}
                 </div>
               )}
-              {!dia && semanaOffset >= 0 && elUltimo && <RepetirTurno shift={elUltimo} />}
+              {!dia && semanaOffset >= 0 && elUltimo && <RepetirTurno shift={elUltimo} borrador={borrador} />}
             </VacioPanel>
           )}
           <div

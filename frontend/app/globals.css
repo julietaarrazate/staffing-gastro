@@ -13655,8 +13655,21 @@ main:has(.acceso-pase) {
   padding-inline: 10px;
 }
 /* «+ propinas»: sobre la tarjeta blanca no se veía el fondo. */
-:root:root .panel-fino .turno-fila .chip-suave {
+:root:root .panel-fino .turno-fila .chip-suave:not(.chip-filtro) {
   background: var(--fino-fondo);
+}
+/* «¿Llegó a horario?»: los dos botones con las esquinas del Panel, y el que no
+   está elegido con borde (de noche no se veía que fuera un botón). */
+:root:root .panel-fino fieldset .chip-filtro {
+  border-radius: 12px;
+}
+:root:root:root .panel-fino fieldset .chip-filtro:not(.chip-elegido) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-ink) 22%, transparent);
+}
+/* El foco se dibuja con el color de la letra, que en estos botones es oscura:
+   sobre el bloque negro va en blanco. */
+:root .panel-fino .panel-cielo :is(.flecha-vidrio, .volver-semana):focus-visible {
+  outline-color: #ffffff;
 }
 :root:root .panel-fino :is(.panel-cielo, .semana-compu) .flecha-punto {
   background: #b8321c;
