@@ -72,7 +72,7 @@ export default function AdminSupportPage() {
   }, [load]);
 
   // ADR-0033 (maqueta `compu-tarjetas/admin-soporte.html`): Abiertos / Cerrados /
-  // Todos en el encabezado y los tickets en la grilla de 3.
+  // Todos en el encabezado y los tickets en la grilla, que se reparten el ancho.
   const compu = useEsCompu();
   const bajada = "Problemas reportados por trabajadores y comercios.";
   const encabezado = <AdminHeading title="Soporte" subtitle={bajada} />;
@@ -95,7 +95,8 @@ export default function AdminSupportPage() {
   const actualizar = async () => {
     setActualizando(true);
     reload();
-    await Promise.all([load(true), contarCerradas()]);
+    // Si todavía carga (recién se cambió de filtro), lo que se ve es de otra pestaña: no se conserva.
+    await Promise.all([load(!loading), contarCerradas()]);
     setActualizando(false);
   };
   const pestanas = (

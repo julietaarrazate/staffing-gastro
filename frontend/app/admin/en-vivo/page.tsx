@@ -283,7 +283,7 @@ export default function AdminLiveShiftsPage() {
   const encabezado = (
     <AdminHeading
       title="Turnos en vivo"
-      subtitle="Lo publicado que todavía no tiene a nadie confirmado, lo más urgente primero."
+      subtitle="Lo publicado sin nadie confirmado, lo más urgente primero."
     />
   );
   const opciones = [

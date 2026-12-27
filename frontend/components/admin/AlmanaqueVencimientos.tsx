@@ -16,6 +16,7 @@ import { Button, EmptyState } from "@/components/ui";
 import { CalendarIcon } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { pasaLaHoja, rumboDelGesto } from "@/lib/gesto-hoja";
+import { paginaAgrandada } from "@/lib/pagina-agrandada";
 import { useEscapeLayer } from "@/lib/use-escape-layer";
 import {
   DIAS_DE_LA_SEMANA,
@@ -341,9 +342,6 @@ type Gesto = {
   soltar?: () => void;
 };
 
-/** La página está agrandada con dos dedos. */
-const agrandada = () => (window.visualViewport?.scale ?? 1) > 1.01;
-
 const sinMovimiento = () => typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Lo que dice arriba del taco: cuántos vencimientos tiene el mes que se ve. */
@@ -527,7 +525,7 @@ export default function AlmanaqueVencimientos({
     const elMes = mesRef.current;
     if (!vista || !elMes) return;
     const ajustar = () => {
-      elMes.style.touchAction = agrandada() ? "auto" : "";
+      elMes.style.touchAction = paginaAgrandada() ? "auto" : "";
     };
     ajustar();
     vista.addEventListener("resize", ajustar);
@@ -537,7 +535,7 @@ export default function AlmanaqueVencimientos({
   function alApoyar(e: PointerEvent<HTMLDivElement>) {
     if (!e.isPrimary || e.button !== 0) return;
     huboArrastre.current = false;
-    if (agrandada()) return;
+    if (paginaAgrandada()) return;
     // Ni en la tarjeta del día ni en las flechas: apretar una flecha y correrse unos
     // píxeles sigue siendo apretarla.
     if (pasando.current || (e.target as Element).closest(`.${estilos.desplegado}, .${estilos.flechas}`)) return;

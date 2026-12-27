@@ -93,7 +93,7 @@ for (const ancho of [1440, 1920]) {
       await sinScrollLateral(page);
     });
 
-    test("Hoy: Turnos de hoy (4) y Pendientes (8) arriba, la promesa abajo", async ({ page }) => {
+    test("Hoy: Turnos de hoy (4) y Pendientes (8) arriba; abajo, los números (8) y la promesa (4) en la misma fila", async ({ page }) => {
       await abrir(page, ancho, "/admin", "8 min");
       const hoy = await box(page, '.tarjeta-compu:has-text("Turnos de hoy")');
       const pend = await box(page, '.tarjeta-compu:has-text("Pendientes")');
@@ -101,24 +101,31 @@ for (const ancho of [1440, 1920]) {
       expect(Math.abs(hoy.y - pend.y)).toBeLessThan(2);
       expect(pend.width / hoy.width).toBeGreaterThan(1.7);
       expect(promesa.y).toBeGreaterThan(hoy.y + hoy.height);
+      // Toda la portada entra en la ventana de una notebook (1440 × 800), sin bajar.
+      const numeros = (await page.getByTestId("hoy-en-numeros").boundingBox())!;
+      expect(Math.abs(numeros.y - promesa.y)).toBeLessThan(2);
+      expect(Math.abs(numeros.height - promesa.height)).toBeLessThan(2);
+      expect(promesa.y + promesa.height).toBeLessThanOrEqual(800);
       await sinScrollLateral(page);
     });
 
-    test("Turnos en vivo: filtros y Actualizar en el encabezado, grilla de 3", async ({ page }) => {
+    test("Turnos en vivo: filtros y Actualizar en el encabezado; 3 por fila, y 4 en un monitor ancho", async ({ page }) => {
       await abrir(page, ancho, "/admin/en-vivo", "Cobertura de salón");
       const menu = await box(page, ".admin-menu");
       const actualizar = await box(page, 'button:has-text("Actualizar")');
       expect(actualizar.y + actualizar.height).toBeLessThan(menu.y);
       const tops = await page.locator(".admin-lista-3 > li").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
-      expect(tops.slice(0, 3).every((t) => Math.abs(t - tops[0]) < 2)).toBe(true);
-      expect(tops[3]).toBeGreaterThan(tops[0] + 50);
+      const porFila = ancho === 1920 ? 4 : 3;
+      expect(tops.length).toBeGreaterThanOrEqual(4);
+      expect(tops.slice(0, porFila).every((t) => Math.abs(t - tops[0]) < 2)).toBe(true);
+      if (tops.length > porFila) expect(tops[porFila]).toBeGreaterThan(tops[0] + 50);
       await sinScrollLateral(page);
     });
 
-    test("Personas: buscador y filtros en una tarjeta, la gente en dos columnas", async ({ page }) => {
+    test("Personas: buscador y filtros en una tarjeta; la gente en dos columnas, y tres en un monitor ancho", async ({ page }) => {
       await abrir(page, ancho, "/admin/personas", "Ana Mozo");
       const filas = await page.locator(".filas-compu-2 > li").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
-      expect(new Set(filas).size).toBe(2);
+      expect(new Set(filas).size).toBe(ancho === 1920 ? 3 : 2);
       await page.getByRole("button", { name: "Comercios" }).click();
       await expect(page.getByText("Pepe Bodegón").first()).toBeVisible();
     });

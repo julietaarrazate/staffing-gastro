@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { RefreshIcon } from "@/components/icons";
 import { ALTO_ACTUALIZANDO, TIRON_QUE_ACTUALIZA, altoDelTiron, esTiron } from "@/lib/gesto-tirar";
+import { paginaAgrandada } from "@/lib/pagina-agrandada";
 import estilos from "./tirar.module.css";
 
 /** Lo mínimo que se ve girar: una respuesta al instante parecería que no hizo nada. */
@@ -53,8 +54,10 @@ export default function TirarParaActualizar({
       tirando = false;
     };
     const empezar = (e: TouchEvent) => {
+      // Un segundo dedo a mitad del tirón: se cierra, no queda la lista corrida.
+      if (tirando) poner(0, true);
       soltarTodo();
-      if (ocupado || e.touches.length !== 1 || window.scrollY > 0) return;
+      if (ocupado || e.touches.length !== 1 || window.scrollY > 0 || paginaAgrandada()) return;
       desde = { x: e.touches[0].clientX, y: e.touches[0].clientY };
     };
     const mover = (e: TouchEvent) => {

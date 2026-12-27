@@ -223,7 +223,7 @@ function ComerciosACaptar({
     </>
   );
   const chips = summary && summary.total > 0 && (
-    <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Filtrar por estado">
+    <div className="flex flex-wrap gap-2 max-lg:mt-4" role="group" aria-label="Filtrar por estado">
       <FilterChip active={filter === "todos"} onClick={() => setFilter("todos")} label={`Todos · ${summary.total}`} />
       {LEAD_STATUSES.map((s) => (
         <FilterChip
@@ -273,11 +273,11 @@ function ComerciosACaptar({
 
   if (compu) {
     // Una tarjeta de herramientas (Agregar a mano, el único tomate, CSV e Imprimir) con los filtros por estado debajo, y los comercios en la
-    // grilla de 3.
+    // grilla, que se reparten el ancho.
     return (
       <>
         <div className="admin-grilla admin-grilla-alta print:hidden">
-          <TarjetaAdmin className="admin-c12">
+          <TarjetaAdmin className="admin-c12 admin-leads-tarjeta">
             <div className="admin-leads-barra">
               {botones}
             </div>

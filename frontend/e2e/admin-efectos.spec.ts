@@ -74,6 +74,17 @@ test.describe("la cabecera que se achica", () => {
     await expect(tira(page)).toBeHidden();
   });
 
+  test("con la letra al doble entra en la pantalla, y con el teléfono acostado no aparece", async ({ page }) => {
+    await enVivo(page);
+    await page.addStyleTag({ content: "html{font-size:200%!important}" });
+    await page.evaluate(() => window.scrollTo(0, 2400));
+    await expect(tira(page)).toBeVisible();
+    await expect(tira(page).getByText("En vivo")).toBeInViewport({ ratio: 1 });
+    await expect(tira(page).getByText("12 sin cubrir")).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: 700, height: 390 });
+    await expect(tira(page)).toBeHidden();
+  });
+
   for (const ancho of [820, 1280])
     test(`a ${ancho} px no hay cabecera chica`, async ({ page }) => {
       await page.setViewportSize({ width: ancho, height: 800 });
@@ -157,6 +168,59 @@ test.describe("tirar para actualizar", () => {
     await page.getByRole("button", { name: "Cerrados" }).click();
     await expect(page.getByText("No puedo subir mi CV")).toHaveCount(0);
   });
+
+  test("Soporte: tirar mientras carga otro filtro, y que falle, no deja la lista del anterior", async ({ page }) => {
+    await prepararGuardian(page, "admin", "light");
+    let fallar = () => {};
+    const lento = new Promise<void>((listo) => (fallar = listo));
+    let pidioCerrados = false;
+    await page.route("**/api/v1/support/tickets**", async (r) => {
+      const url = r.request().url();
+      if (url.includes("limit=")) return r.fulfill(json([]));
+      if (!url.includes("status=cerrado")) return r.fulfill(json([consulta(1, "No puedo subir mi CV")]));
+      // Red lenta. El tirón no repite el pedido: comparte el que ya está en camino.
+      pidioCerrados = true;
+      await lento;
+      return r.fulfill(json({ detail: "x" }, 500));
+    });
+    await page.goto("/admin/support");
+    await expect(page.getByText("No puedo subir mi CV")).toBeVisible();
+    await page.getByRole("button", { name: "Cerrados" }).click();
+    await expect.poll(() => pidioCerrados).toBe(true);
+    await dedo(page, { x: 200, y: 450 }, { x: 200, y: 620 });
+    await expect(indicador(page)).toHaveText("Actualizando…");
+    fallar();
+    await expect(page.getByRole("alert").filter({ hasText: /./ }).first()).toBeVisible();
+    await expect(page.getByText("No puedo subir mi CV")).toHaveCount(0);
+  });
+
+  test("un segundo dedo a mitad del tirón cierra el indicador y no actualiza", async ({ page }) => {
+    const pedidos = await enVivo(page);
+    const antes = pedidos.n;
+    await dedo(page, { x: 200, y: 300 }, { x: 200, y: 460 }, { soltar: false });
+    await expect(indicador(page)).toHaveText("Soltá para actualizar");
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 200, y: 460, id: 0 }, { x: 100, y: 500, id: 1 }] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect(indicador(page)).toBeHidden();
+    expect(pedidos.n).toBe(antes);
+  });
+
+  test("con la página agrandada con dos dedos, arrastrar es mover la vista y no actualiza", async ({ page }) => {
+    const pedidos = await enVivo(page);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2.5 });
+    const corrida = () => page.evaluate(() => window.visualViewport!.offsetTop);
+    await dedo(page, { x: 100, y: 280 }, { x: 100, y: 60 });
+    await expect.poll(corrida).toBeGreaterThan(100);
+    const abajo = await corrida();
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    const antes = pedidos.n;
+    await dedo(page, { x: 80, y: 100 }, { x: 80, y: 280 });
+    await expect.poll(corrida).toBeLessThan(abajo - 50);
+    await expect(indicador(page)).toBeHidden();
+    expect(pedidos.n).toBe(antes);
+  });
 });
 
 test.describe("la compu, con el mismo estilo claro", () => {
@@ -193,6 +257,21 @@ test.describe("la compu, con el mismo estilo claro", () => {
     await expect(page.getByText("Email confirmado", { exact: true })).toHaveCount(0);
   });
 
+  test("con el mouse encima, lo que lleva a otra pantalla contesta", async ({ page }) => {
+    await prepararGuardian(page, "admin", "light");
+    await page.route("**/api/v1/support/tickets**", (r) => r.fulfill(json([consulta(1, "No puedo subir mi CV")])));
+    await page.goto("/admin/support");
+    const tarjeta = page.locator("a.tarjeta-compu", { hasText: "No puedo subir mi CV" });
+    await expect(tarjeta).toHaveCSS("background-color", "rgb(244, 243, 242)");
+    await tarjeta.hover();
+    await expect(tarjeta).toHaveCSS("background-color", "rgb(233, 231, 229)");
+    await page.goto("/admin");
+    const cifra = page.locator("a.rec-compu").first();
+    await expect(cifra.locator(".rec-compu-a")).toHaveCSS("text-decoration-line", "none");
+    await cifra.hover();
+    await expect(cifra.locator(".rec-compu-a")).toHaveCSS("text-decoration-line", "underline");
+  });
+
   test("Aprobar y Rechazar son claros, con el color en el ícono", async ({ page }) => {
     await prepararGuardian(page, "admin", "light");
     await page.goto("/admin/verificacion");
@@ -201,5 +280,51 @@ test.describe("la compu, con el mismo estilo claro", () => {
       await expect(boton).toHaveCSS("background-color", "rgb(244, 243, 242)");
       await expect(boton.locator("svg")).toHaveCount(1);
     }
+  });
+});
+
+// «En computadora dijimos que tiene que ocupar todo el espacio» (Julieta, 2026-12-27; ADR-0032).
+test.describe("la compu usa toda la pantalla", () => {
+  for (const ancho of [1024, 1280, 1440, 1920])
+    test(`a ${ancho} px, dos tarjetas se reparten todo el ancho en Soporte, Turnos en vivo y Crecimiento`, async ({ page }) => {
+      await page.setViewportSize({ width: ancho, height: 800 });
+      await prepararGuardian(page, "admin", "light");
+      await page.route("**/api/v1/support/tickets**", (r) => r.fulfill(json([consulta(1, "No puedo subir mi CV"), consulta(2, "Me cobraron dos veces")])));
+      await page.route("**/api/v1/admin/live-shifts**", (r) =>
+        r.fulfill(json({ generated_at: "2026-12-27T15:00:00Z", total: 2, urgent: 1, nobody_near: 0, no_shows: 0, limit: 100, shown_live: 2, shifts: [turno(0, 25), turno(1, 20)] })));
+      for (const ruta of ["/admin/support", "/admin/en-vivo", "/admin/leads"]) {
+        await page.goto(ruta);
+        const tarjetas = page.locator(".admin-lista-3 > *");
+        await expect(tarjetas, ruta).toHaveCount(2);
+        const hoja = (await page.locator(".admin-hoja").boundingBox())!;
+        const [a, b] = [(await tarjetas.nth(0).boundingBox())!, (await tarjetas.nth(1).boundingBox())!];
+        expect(Math.abs(a.y - b.y), ruta).toBeLessThan(2);
+        expect(Math.abs(a.width - b.width), ruta).toBeLessThan(2);
+        // Hasta el borde derecho de la hoja: sin columna vacía.
+        expect(Math.abs(b.x + b.width - (hoja.x + hoja.width)), ruta).toBeLessThan(2);
+      }
+    });
+
+  test("las tarjetas de una misma fila terminan a la misma altura (Métricas y Seguridad)", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 800 });
+    await prepararGuardian(page, "admin", "light");
+    for (const [ruta, sel] of [["/admin/metricas", ".indicador-compu"], ["/admin/seguridad", ".admin-grilla > .tarjeta-compu"]] as const) {
+      await page.goto(ruta);
+      await expect(page.locator(sel).nth(1)).toBeVisible();
+      await page.waitForTimeout(500);
+      const cajas = await page.locator(sel).evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { y: Math.round(r.top), alto: Math.round(r.height) }; }));
+      const filas = new Map<number, number[]>();
+      for (const c of cajas) filas.set(c.y, [...(filas.get(c.y) ?? []), c.alto]);
+      expect([...filas.values()].some((f) => f.length > 1), ruta).toBe(true);
+      for (const [y, altos] of filas) expect(Math.max(...altos) - Math.min(...altos), `${ruta}, fila a ${y} px`).toBeLessThan(2);
+    }
+  });
+
+  test("a 1440 px la bajada de Turnos en vivo entra en un renglón", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 800 });
+    await enVivo(page);
+    const bajada = page.locator(".encabezado-compu-bajada");
+    await expect(bajada).toContainText("cada 30 s");
+    expect((await bajada.boundingBox())!.height).toBeLessThan(28);
   });
 });

@@ -30,6 +30,7 @@ import BloqueAdmin, { CifrasPapel, HojaEnBloque, Seccion } from "@/components/ad
 import { useEsCelular, useEsCompu } from "@/lib/use-es-compu";
 import { NAV } from "@/components/admin/secciones";
 import { RecAdmin, RecAdminSkeleton, TarjetaAdmin } from "@/components/admin/CompuAdmin";
+import { AdminCola } from "@/components/admin/PantallaAdmin";
 import HoyEnNumeros from "@/components/admin/HoyEnNumeros";
 import AvisosApagados from "@/components/admin/AvisosApagados";
 
@@ -305,7 +306,9 @@ export default function AdminTodayPage() {
     return (
       <div className="admin-grilla">
         {encabezado}
-        <AvisosApagados />
+        <AdminCola>
+          <AvisosApagados />
+        </AdminCola>
         {problemas}
         {avisoInbox && <div className="admin-c12">{avisoInbox}</div>}
         <TarjetaAdmin titulo="Turnos de hoy" className="admin-c4 admin-hoy-ancho">
