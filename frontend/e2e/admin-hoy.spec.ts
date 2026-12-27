@@ -111,7 +111,7 @@ test("Hoy (celular): cabecera de una línea, pendientes con número y todas las 
   // Pendientes: sólo lo que espera una acción, con el número y un toque que lleva a resolverlo.
   await expect(page.getByRole("link", { name: /Urgentes sin cubrir/ })).toContainText("2");
   await expect(page.getByRole("link", { name: /Identidades por verificar/ })).toContainText("3");
-  await expect(page.getByRole("link", { name: /Consultas de soporte abiertas/ })).toContainText("2");
+  await expect(page.getByRole("link", { name: /Consultas de soporte/ })).toContainText("2");
   await expect(page.getByRole("link", { name: /Comercios sin contactar/ })).toContainText("14");
   // Lo que está en cero, en una línea (no una tarjeta).
   await expect(page.getByRole("link", { name: /Ausencias de hoy/ })).toHaveCount(0);

@@ -11838,8 +11838,19 @@ button.pase-mosaico-tarjeta {
   --pase-hoja: #f0eded;
   --pase-apagado: #dedada;
   --pase-apagado-tinta: #575656;
+  /* El biselado fino de los íconos y los botones claros (Julieta, 2026-12-27):
+     relleno parejo, borde de 1 px, una línea de luz arriba y una de sombra
+     abajo; al tocarlo, se hunde. Sin degradé ni sombra por fuera. */
+  --fino-fondo: #f4f3f2;
+  --fino-relieve:
+    inset 0 0 0 1px #dedbd9, inset 0 2px 0 #ffffff, inset 0 -2px 0 rgb(10 10 10 / 0.055);
+  --fino-hundido: inset 0 0 0 1px #d4d0ce, inset 0 2px 3px rgb(10 10 10 / 0.12);
 }
 :root[data-theme="dark"] {
+  --fino-fondo: #2b2b2b;
+  --fino-relieve:
+    inset 0 0 0 1px #434343, inset 0 2px 0 rgb(255 255 255 / 0.1), inset 0 -2px 0 rgb(0 0 0 / 0.35);
+  --fino-hundido: inset 0 0 0 1px #434343, inset 0 2px 3px rgb(0 0 0 / 0.55);
   --background: #0a0a0a;
   --foreground: #ffffff;
   --color-ink: #ffffff;

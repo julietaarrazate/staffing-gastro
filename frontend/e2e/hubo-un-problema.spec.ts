@@ -167,7 +167,10 @@ for (const [tema, ancho] of COMBOS) {
 
     await page.goto("/admin");
     const aviso = page.getByTestId("problemas-en-turnos");
-    await expect(aviso).toContainText("Hay 1 turno en pausa porque avisaron un problema.");
+    // En el celular es un renglón con su motivo abajo; en la compu, una frase.
+    await expect(aviso).toContainText(
+      ancho < 768 ? "1 turno en pausa Avisaron un problema" : "Hay 1 turno en pausa porque avisaron un problema.",
+    );
     await captura(page, "problema-admin-hoy", tema, ancho);
     await aviso.getByRole("link", { name: "Resolver" }).click();
     await expect(page).toHaveURL("/admin/problemas");

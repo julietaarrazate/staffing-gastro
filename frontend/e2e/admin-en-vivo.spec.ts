@@ -437,10 +437,10 @@ test("Métricas compara el período con el anterior y cambia a 30 días", async 
   await expect(card("Locales activos")).toContainText("4 con un turno cubierto");
   // Postulaciones: bajar de 40 a 30 es malo (rojo).
   await expect(card("Postulaciones").getByText("↓ 25 %")).toHaveClass(/text-danger-text/);
-  await expect(page.getByText("Período: 17/10 al 23/10")).toBeVisible();
+  await expect(page.getByText("Del 17/10 al 23/10, contra los 7 días anteriores.")).toBeVisible();
 
   await page.getByRole("button", { name: "Últimos 30 días" }).click();
-  await expect(page.getByText("Contra los 30 días anteriores", { exact: false })).toBeVisible();
+  await expect(page.getByText("contra los 30 días anteriores.")).toBeVisible();
   await expect(card("Postulaciones")).toContainText("↑ desde 0");
   await expect(card("Turnos publicados")).toContainText("= igual");
   await expect(page.getByText("Hoy, sin comparación por período.")).toBeVisible();

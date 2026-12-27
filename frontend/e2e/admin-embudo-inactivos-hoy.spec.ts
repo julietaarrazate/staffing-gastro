@@ -335,7 +335,10 @@ for (const [nombre, ancho] of [
       const filaAna = page.getByRole("link", { name: /Ana Mozo/ });
       await expect(filaAna.getByText("Email sin confirmar")).toBeVisible();
       const filaPepe = page.getByRole("link", { name: /Pepe Bodegón/ });
-      await expect(filaPepe.getByText("Email confirmado")).toBeVisible();
+      // En el celular sólo se marca lo que falta; en la compu, los dos.
+      await expect(filaPepe).toBeVisible();
+      if (ancho < 1024) await expect(filaPepe.getByText(/Email (sin )?confirmado/)).toHaveCount(0);
+      else await expect(filaPepe.getByText("Email confirmado")).toBeVisible();
       // Las cuentas admin no llevan la marca.
       const filaAdmin = page.getByRole("link", { name: /Rita Admin/ });
       await expect(filaAdmin).toBeVisible();
