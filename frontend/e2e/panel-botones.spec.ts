@@ -123,8 +123,8 @@ test("sin ningún turno anterior no se ofrece repetir", async ({ page }) => {
 async function dejarTurnoAMedias(page: Page) {
   await page.locator('a[href="/shifts/new"]:visible').first().click();
   const puesto = page.getByRole("button", { name: "Bartender", exact: true });
-  // Elegir el puesto pasa solo al paso siguiente.
   await puesto.click();
+  await page.getByRole("button", { name: "Seguir con Bartender" }).click();
   await expect(page).toHaveURL(/paso=1/);
   await expect
     .poll(() => page.evaluate(() => window.sessionStorage.getItem("staffya:borrador:publicar-turno")))
