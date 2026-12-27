@@ -6,7 +6,9 @@ import { OG_SQUARE, OG_WIDE, renderBrandImage, respuestaConLaMiniatura } from ".
 
 /** El dibujo de cada fecha: el resumen de los PNG de la cuadrada y la apaisada. */
 const DIBUJOS: Record<string, string> = {
-  "2026-12-15": "fd1c63fbdc9a0282",
+  // Mismo dibujo; la huella cambió al subir Next de 16.5.1 a 16.5.3 (suaviza
+  // distinto el borde de las letras). Se compararon las dos a ojo y por punto.
+  "2026-12-15": "66e99fa9325aa89c",
 };
 
 async function huella() {
