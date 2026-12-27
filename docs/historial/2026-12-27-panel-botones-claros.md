@@ -25,6 +25,11 @@ la semana vacía.
 - Segunda revisión: el botón dice qué pasó apenas contesta el servidor, sin esperar a que se relea la
   lista (con el servidor lento mostraba antes la acción que sigue), y el lector de pantalla lo anuncia
   desde un aviso fijo de la pantalla.
+- La suite completa mostró que eso iba demasiado lejos: con la lista muy lenta, lo que sigue no
+  aparecía hasta que llegaba. Ahora la palabra se va a los dos segundos y medio aunque la lista
+  tarde (`ESPERA_LISTA_MS`).
+- En los pasos del turno, lo hecho va en gris y lo actual en verde (antes los dos iguales):
+  `e2e/shift-lifecycle-stepper.spec.ts` pide ahora los tres colores distintos.
 - El día que corre y el dibujo que se arma se ven también en «Mis turnos»: es la misma pieza.
 - `docs/design-system/marca-hoy.md`: en claro, el producto es blanco, gris y tomate; el negro es la
   versión oscura (Julieta, 2026-12-27).

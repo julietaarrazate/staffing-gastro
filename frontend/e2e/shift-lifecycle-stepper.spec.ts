@@ -329,11 +329,11 @@ test("el panel se refresca solo mientras alguien puede venir en camino", async (
 
 // Los pasos del panel del comercio son barras desde el 2026-11-20 (dirección
 // suave, `variante="barras"`; del 19 al 20 fueron palabras tachadas a mano):
-// lo hecho y lo actual llevan la barra en azul hondo (celeste de noche), lo
-// que falta en el relleno del campo; lo actual va en negrita. Todas las
+// desde el 2026-12-27 lo hecho va en gris y lo actual en verde (el color marca
+// dónde está el turno), y lo que falta más claro; lo actual va en negrita. Todas las
 // palabras se leen sobre la fila (4,5), de día y de noche.
 for (const theme of ["light", "dark"] as const) {
-  test(`comercio, ${theme}: lo hecho y lo actual con su barra llena, lo actual en negrita, todo se lee`, async ({ page }) => {
+  test(`comercio, ${theme}: lo hecho en gris, lo actual en verde y negrita, lo que falta aparte, todo se lee`, async ({ page }) => {
     await page.clock.setFixedTime(new Date("2026-07-20T12:00:00-03:00")); // el Panel filtra por semana (la tira de días)
     await injectSession(page);
     await setTheme(page, theme);
@@ -367,8 +367,9 @@ for (const theme of ["light", "dark"] as const) {
       });
     });
     expect(pasos.map((p) => p.estado)).toEqual(["completed", "current", "future", "future"]);
-    expect(pasos[0].barra).toBe(pasos[1].barra);
-    expect(pasos[2].barra).not.toBe(pasos[0].barra);
+    expect(pasos[1].barra).toBe(theme === "light" ? "rgb(21, 128, 61)" : "rgb(74, 222, 128)");
+    expect(new Set(pasos.slice(0, 3).map((p) => p.barra)).size).toBe(3);
+    expect(pasos[3].barra).toBe(pasos[2].barra);
     expect(pasos.some((p) => p.tachado)).toBe(false);
     expect(pasos[1].peso).toBe("700");
     for (const p of pasos) expect(p.contraste).toBeGreaterThanOrEqual(4.5);

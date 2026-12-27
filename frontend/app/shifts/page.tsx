@@ -130,6 +130,9 @@ const PRIMER_DIA = [
   },
 ];
 
+/** Cuánto espera el botón que dice lo hecho a que llegue la lista nueva. */
+const ESPERA_LISTA_MS = 2500;
+
 type Action = "publish" | "cancel" | "unassign" | "checkOut" | "finish" | "markPaid" | "noShow";
 
 const ACTION_PATH: Record<Action, string> = {
@@ -261,10 +264,11 @@ function MyShiftsPanel() {
     if (!palabra) return;
     clearTimeout(relojHecho.current);
     setHecho({ id, palabra });
+    relojHecho.current = setTimeout(() => setHecho(null), ESPERA_LISTA_MS);
   }, []);
-  // La palabra se dice apenas contesta el servidor y se va cuando la lista ya se
-  // releyó: si esperara a la lista, con el servidor lento se vería antes la acción
-  // que sigue. Va siempre en el `finally`: nunca queda puesta.
+  // La palabra se dice apenas contesta el servidor (si esperara a la lista, con el
+  // servidor lento se vería antes la acción que sigue) y se va cuando la lista ya
+  // se releyó o, si tarda, a los `ESPERA_LISTA_MS`: lo que sigue no espera más.
   const soltarRespuesta = useCallback(() => {
     clearTimeout(relojHecho.current);
     relojHecho.current = setTimeout(() => setHecho(null), TAP_SETTLE_MS);
