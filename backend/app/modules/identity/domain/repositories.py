@@ -403,6 +403,18 @@ class PasswordResetTokenRepository(ABC):
         en el dominio, como en `get_latest_unused_for_user`."""
 
     @abstractmethod
+    async def tomar_turno(self, user_id: UUID) -> None:
+        """Pone en fila los pedidos simultáneos de enlaces de una misma
+        cuenta, igual que `EmailVerificationTokenRepository.tomar_turno`: el
+        segundo espera acá hasta que el primero guarda el suyo (`add`) o
+        suelta el turno."""
+
+    @abstractmethod
+    async def soltar_turno(self) -> None:
+        """Suelta el turno si sigue tomado: el pedido terminó sin guardar un
+        enlace. Después de `add` no hace nada."""
+
+    @abstractmethod
     async def mark_used(self, token_id: UUID) -> None:
         """Marca el token como usado (no-op si no existe o ya lo estaba)."""
 

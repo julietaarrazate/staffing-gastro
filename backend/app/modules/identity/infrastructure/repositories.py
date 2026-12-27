@@ -795,7 +795,30 @@ def _reset_token_to_entity(model: PasswordResetTokenModel) -> PasswordResetToken
     )
 
 
-class SqlAlchemyPasswordResetTokenRepository(PasswordResetTokenRepository):
+class _TurnoPorCuenta:
+    """La fila de los pedidos de enlaces de una misma cuenta (`tomar_turno` y
+    `soltar_turno` de los dos repositorios de enlaces: recuperación y
+    confirmación). Los dos toman la misma fila, la de la cuenta."""
+
+    _session: AsyncSession
+
+    async def tomar_turno(self, user_id: UUID) -> None:
+        # La fila de la cuenta, tomada hasta el `commit` de `add` o el
+        # `rollback` de `soltar_turno`. Deja pasar a quien sólo la referencia
+        # por clave foránea (un aviso, un enlace nuevo); quien la modifica o
+        # la toma `FOR SHARE` (guardar una sesión al ingresar) espera a que
+        # el turno termine. Por eso adentro del turno no va nada lento: el
+        # mail sale después de soltarlo.
+        # (SQLite, el de las pruebas, ignora el bloqueo.)
+        await self._session.execute(
+            select(UserModel.id).where(UserModel.id == user_id).with_for_update(key_share=True)
+        )
+
+    async def soltar_turno(self) -> None:
+        await self._session.rollback()
+
+
+class SqlAlchemyPasswordResetTokenRepository(_TurnoPorCuenta, PasswordResetTokenRepository):
     """Implementación del puerto PasswordResetTokenRepository sobre SQLAlchemy async."""
 
     def __init__(self, session: AsyncSession) -> None:
@@ -877,7 +900,9 @@ def _verification_token_to_entity(
     )
 
 
-class SqlAlchemyEmailVerificationTokenRepository(EmailVerificationTokenRepository):
+class SqlAlchemyEmailVerificationTokenRepository(
+    _TurnoPorCuenta, EmailVerificationTokenRepository
+):
     """Implementación del puerto EmailVerificationTokenRepository sobre SQLAlchemy async."""
 
     def __init__(self, session: AsyncSession) -> None:
@@ -895,18 +920,6 @@ class SqlAlchemyEmailVerificationTokenRepository(EmailVerificationTokenRepositor
         await self._session.commit()
         await self._session.refresh(model)
         return _verification_token_to_entity(model)
-
-    async def tomar_turno(self, user_id: UUID) -> None:
-        # La fila de la cuenta, tomada hasta el `commit` de `add` o el
-        # `rollback` de `soltar_turno`. Deja pasar a quien sólo la referencia
-        # (una sesión nueva, un aviso): choca nada más que con otro turno.
-        # (SQLite, el de las pruebas, ignora el bloqueo.)
-        await self._session.execute(
-            select(UserModel.id).where(UserModel.id == user_id).with_for_update(key_share=True)
-        )
-
-    async def soltar_turno(self) -> None:
-        await self._session.rollback()
 
     async def get_by_token_hash(self, token_hash: str) -> EmailVerificationToken | None:
         stmt = select(EmailVerificationTokenModel).where(

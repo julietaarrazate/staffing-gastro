@@ -1176,7 +1176,8 @@ class IdentityService:
         usuario ya tiene un token vigente sin usar creado hace menos de
         `PASSWORD_RESET_RESEND_WINDOW`, tampoco genera ni manda uno nuevo
         (rate-limit silencioso de reenvío). Con `PASSWORD_RESET_MAX_PER_DAY`
-        pedidos en las últimas 24 horas, tampoco. Y a una cuenta de la casa
+        pedidos en las últimas 24 horas, tampoco (los pedidos de una misma
+        cuenta pasan de a uno, así dos a la vez no cuentan lo mismo). Y a una cuenta de la casa
         (`is_reserved_email`: invitadas y de prueba) no se le manda nada: no
         es de nadie y su dirección no existe."""
         if is_reserved_email(email):
@@ -1185,27 +1186,35 @@ class IdentityService:
         if user is None:
             return
 
-        now = datetime.now(timezone.utc)
-        latest = await self._reset_tokens.get_latest_unused_for_user(user.id)
-        if latest is not None and latest.created_within(PASSWORD_RESET_RESEND_WINDOW, now):
-            return
-        recientes = await self._reset_tokens.list_latest_for_user(
-            user.id, PASSWORD_RESET_MAX_PER_DAY
-        )
-        if len(recientes) >= PASSWORD_RESET_MAX_PER_DAY and all(
-            t.created_within(PASSWORD_RESET_DAY, now) for t in recientes
-        ):
-            logger.warning("password_reset.tope_diario user_id=%s", user.id)
-            return
-
-        raw_token = secrets.token_urlsafe(32)
-        await self._reset_tokens.add(
-            PasswordResetToken(
-                user_id=user.id,
-                token_hash=_hash_token(raw_token),
-                expires_at=now + PASSWORD_RESET_TOKEN_TTL,
+        # Los pedidos simultáneos de una misma cuenta pasan de a uno: sin el
+        # turno contaban los mismos enlaces y pasaban los dos el tope (igual
+        # que `resend_verification_email`). El turno se suelta al guardar el
+        # enlace, antes de mandar el mail.
+        await self._reset_tokens.tomar_turno(user.id)
+        try:
+            now = datetime.now(timezone.utc)
+            latest = await self._reset_tokens.get_latest_unused_for_user(user.id)
+            if latest is not None and latest.created_within(PASSWORD_RESET_RESEND_WINDOW, now):
+                return
+            recientes = await self._reset_tokens.list_latest_for_user(
+                user.id, PASSWORD_RESET_MAX_PER_DAY
             )
-        )
+            if len(recientes) >= PASSWORD_RESET_MAX_PER_DAY and all(
+                t.created_within(PASSWORD_RESET_DAY, now) for t in recientes
+            ):
+                logger.warning("password_reset.tope_diario user_id=%s", user.id)
+                return
+
+            raw_token = secrets.token_urlsafe(32)
+            await self._reset_tokens.add(
+                PasswordResetToken(
+                    user_id=user.id,
+                    token_hash=_hash_token(raw_token),
+                    expires_at=now + PASSWORD_RESET_TOKEN_TTL,
+                )
+            )
+        finally:
+            await self._reset_tokens.soltar_turno()
 
         link = f"{settings.frontend_url}/restablecer?token={raw_token}"
         # El TTL sale de la constante que de verdad vence el token, no de un

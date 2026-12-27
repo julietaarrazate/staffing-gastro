@@ -174,7 +174,8 @@ asignado del turno; en notificaciones, el propio usuario. Ver
   control de robot; quien ya entró lo pide con su sesión por
   `POST /auth/me/resend-verification`, que sólo manda a su propia dirección.
   Los pedidos de una misma cuenta van en fila, tomando su fila en la base:
-  dos a la vez no pasan los dos el tope). No
+  dos a la vez no pasan los dos el tope; los de recuperación de contraseña
+  toman esa misma fila). No
   bloquea el login (no hay gating funcional todavía, sólo el flag
   `is_verified` en `User`); las cuentas de Google entran ya verificadas
   (`is_verified=true` desde el alta, ver

@@ -28,6 +28,10 @@ pueda. Lo encontró el repaso de Acceso de ese día (hallazgo X2 de la lista pri
   cada pedido toma la fila de la cuenta en la base antes de contar y la suelta al guardar su
   enlace (`tomar_turno` y `soltar_turno`, `identity/infrastructure/repositories.py`). El segundo
   espera, vuelve a mirar y ve el enlace recién guardado.
+- **«Recuperar contraseña» usa la misma fila.** Contaba sus enlaces igual que el reenvío, así que
+  dos pedidos a la vez podían pasar los dos su tope de 5 por día (lo encontró el revisor de este
+  arreglo). Cada pedido pasa por el control de robot, así que costaba más aprovecharlo, pero el
+  tope tiene que ser un tope. Los dos caminos toman la misma fila, la de la cuenta.
 - **Si el pedido con sesión falla, la pantalla lo dice.** Antes cualquier error se mostraba como
   «Lo pedimos». Eso tiene sentido sin sesión (no revelar si la cuenta existe), no adentro: ahora
   dice «No pudimos pedir el mail. Probá de nuevo en un rato» y deja el botón
@@ -50,8 +54,9 @@ pueda. Lo encontró el repaso de Acceso de ese día (hallazgo X2 de la lista pri
 
 **Pruebas:** las del servidor fallaban con el código de antes (`backend/tests/test_email_verification.py`:
 el tope, el control de robot sin sesión, el reenvío con sesión y su tope;
-`tests/test_reenvio_de_confirmacion_postgres.py`: dos pedidos a la vez, que sólo corre contra
-Postgres, como en CI; `tests/test_freno_terminos_excepciones.py`: con los términos pendientes).
+`tests/test_reenvio_de_confirmacion_postgres.py` y `tests/test_recuperar_contrasena_postgres.py`:
+dos pedidos a la vez, que sólo corren contra Postgres, como en CI;
+`tests/test_freno_terminos_excepciones.py`: con los términos pendientes).
 En pantalla:
 `frontend/lib/turnstile.test.ts`, `components/EmailSinConfirmar.test.tsx`,
 `components/acceso/AvisoMail.test.tsx`, `e2e/email-sin-confirmar.spec.ts` y
@@ -73,8 +78,6 @@ dice, en claro y oscuro). Otro agente lo revisó y pidió los tres últimos punt
 
 **Queda abierto:**
 
-- «Recuperar contraseña» cuenta sus enlaces igual que contaba el reenvío: dos pedidos a la vez
-  pueden pasar los dos su tope de 5 por día. Va el mismo arreglo (tomar la fila de la cuenta).
 - Con unas 19 cuentas sin confirmar y el tope nuevo todavía se pueden gastar 75 mails en un día.
   Crear cada cuenta pide el control de robot. Si hiciera falta cerrarlo del todo: que los
   reenvíos a mano salgan con menos prioridad que la primera confirmación (cambia ADR-0030).
