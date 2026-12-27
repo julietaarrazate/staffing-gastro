@@ -198,10 +198,12 @@ export default function WorkerProfileForm() {
     const cuenta = owner ?? "";
     // El perfil puede existir por un alta anterior: entonces va un PUT, con
     // «Disponible» como lo haya dejado la persona.
+    let mandado: Partial<WorkerProfileInput> = cambios;
     const sobreElAlta = () => {
       existe.current = true;
       const elegido = disponibleSinPerfil === null ? {} : { is_available: disponibleSinPerfil };
-      return saveProfilePart(token, { ...elegido, ...cambios }, TOPE_MS);
+      mandado = { ...elegido, ...cambios };
+      return saveProfilePart(token, mandado, TOPE_MS);
     };
     const mandar = async () => {
       if (existe.current) {
@@ -248,7 +250,7 @@ export default function WorkerProfileForm() {
             .getFresco<WorkerProfile>("/workers/me/profile", token, TOPE_MS)
             .catch(() => null);
           if (leido) recibir(leido);
-          if (!leido || !yaEsta(leido, cambios)) throw err;
+          if (!leido || !yaEsta(leido, mandado)) throw err;
           p = leido;
         }
         alGuardar?.();

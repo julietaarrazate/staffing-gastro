@@ -561,3 +561,26 @@ test("un guardado cortado que sí llegó se da por guardado", async ({ page }) =
   await expect(renglon(page, "Zona")).not.toContainText(SIN_GUARDAR);
   await expect(renglon(page, "Zona")).not.toContainText("No se pudo");
 });
+
+test("sin perfil: dos cortes seguidos no dan por guardado un «Disponible» que no llegó", async ({ page }) => {
+  const estado = await abrir(page, {}, "light", (e) => void (e.sinPerfil = true));
+  estado.enCamino = NUNCA();
+  await renglon(page, "Zona").click();
+  await elegirPalermo(page);
+  const guardar = parte(page, "Zona").getByRole("button", { name: "Guardar", exact: true });
+  await guardar.click();
+  await expect(parte(page, "Zona").getByText(TARDO)).toBeVisible({ timeout: 16_000 });
+  await parte(page, "Zona").getByRole("button", { name: "Cerrar" }).click();
+  await page.getByRole("switch").click();
+  // El alta creó el perfil, disponible y con esa zona; el PUT que sigue se corta sin aplicarse.
+  estado.perfil = { ...estado.perfil, city: "Palermo, CABA", latitude: -34.5889, longitude: -58.4306 };
+  estado.sinPerfil = false;
+  await renglon(page, "Zona").click();
+  const put = page.waitForRequest((q) => q.method() === "PUT");
+  await guardar.click();
+  const mandado = (await put).postDataJSON() as Cuerpo;
+  // La zona leída es la mandada: sólo «Disponible» quedó distinto.
+  estado.perfil = { ...estado.perfil, city: mandado.city, latitude: mandado.latitude, longitude: mandado.longitude };
+  await expect(parte(page, "Zona").getByText(TARDO)).toBeVisible({ timeout: 16_000 });
+  await expect(page.getByText("Perfil guardado")).toHaveCount(0);
+});

@@ -61,5 +61,8 @@ Código: `frontend/components/WorkerProfileForm.tsx`,
 - Tras un corte por tiempo se relee una vez: si el servidor ya tiene lo que se
   mandó, se da por guardado.
 
+**Cuarta revisión:** la relectura tras un corte compara con lo que de verdad se
+mandó, «Disponible» incluido.
+
 **Queda abierto:** el avance del perfil («4 de 5 partes», porcentaje) es una
 idea sin decidir y no se hizo.
