@@ -310,7 +310,9 @@ test("evento: cada rol con su horario y su pago, chequeo previo y doble confirma
   await page.getByRole("button", { name: "Editar día" }).click();
   await expect(chequeo(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Publicar evento" })).toHaveCount(0);
-  await expect(page.getByTestId("horario-propio")).toHaveCount(1);
+  await expect(page.locator('li[id^="rol-"]').filter({ hasText: "Bartender" })).toContainText(/entra .*18:00/);
+  // Sólo ése tiene horario propio.
+  await expect(page.locator('li[id^="rol-"]').filter({ hasText: /entra / })).toHaveCount(1);
   await page.getByRole("button", { name: "Volver al chequeo" }).click();
 
   await expect(chequeo(page)).toContainText("Casamiento Pérez");
@@ -347,7 +349,6 @@ test("sin asistente, el evento se publica como siempre (sin chequeo ni confirmac
   await page.goto("/shifts/new-event");
   await expect(chequeo(page)).toHaveCount(0);
   await sumarPuesto(page, /^Mozo/, "30000");
-  await seguir(page);
   await ponerHorario(page, enDias(3, "20:00"), enDias(3, "23:00"));
   await seguir(page);
   await expect(chequeo(page)).toHaveCount(0);

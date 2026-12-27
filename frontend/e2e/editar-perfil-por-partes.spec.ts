@@ -85,6 +85,8 @@ async function abrir(
   return estado;
 }
 
+const elegirPalermo = (page: Page) => parte(page, "Zona").getByRole("radio", { name: "Palermo" }).check();
+
 // El nombre del renglón: el título, un espacio y lo que dice («CV-Vera.pdf» no es el renglón «CV»).
 const renglon = (page: Page, titulo: string) => page.getByRole("button", { name: new RegExp(`^${titulo}\\s`) });
 const parte = (page: Page, titulo: string) => page.getByRole("dialog", { name: titulo, exact: true });
@@ -94,10 +96,13 @@ for (const theme of ["light", "dark"] as const) {
     await page.setViewportSize({ width: 390, height: 844 });
     const estado = await abrir(page, {}, theme);
     await expect(renglon(page, "Zona")).toHaveAccessibleName(/Zona\s+Retiro, CABA/);
-    await expect(renglon(page, "Oficio")).toContainText("Mozo/a · 4 años · 3 habilidades");
+    await expect(renglon(page, "Oficio")).toHaveAccessibleName(/Oficio\s+Mozo\/a, Bartender, Cajero\/a/);
+    await expect(page.getByTestId("bloque-perfil")).toContainText(/4\s*Años/);
     await expect(renglon(page, "Sobre mí")).toContainText("Seis años en salón y barra.");
-    await expect(renglon(page, "Idiomas y certificaciones")).toContainText("Español · Manipulación de alimentos");
-    await expect(renglon(page, "CV")).toContainText("Falta tu CV");
+    for (const dato of ["Español", "Manipulación de alimentos"]) {
+      await expect(renglon(page, "Idiomas y certificaciones")).toContainText(dato);
+    }
+    await expect(renglon(page, "CV")).toContainText("Subí tu CV");
     await expect(renglon(page, "CV").getByTestId("falta")).toBeVisible();
     await expect(page.getByTestId("falta")).toHaveCount(1);
     // Ni el porcentaje ni «4 de 5 partes»: es una idea sin decidir.
@@ -109,7 +114,7 @@ for (const theme of ["light", "dark"] as const) {
     expect(interruptor.y + interruptor.height).toBeLessThanOrEqual(Math.min(barra.y, 844) - 12);
 
     await renglon(page, "Zona").click(); // 1
-    await parte(page, "Zona").getByLabel("Barrio").selectOption("Palermo"); // 2
+    await parte(page, "Zona").getByRole("radio", { name: "Palermo" }).check(); // 2
     await parte(page, "Zona").getByRole("button", { name: "Guardar", exact: true }).click(); // 3
     await expect(parte(page, "Zona")).toHaveCount(0);
     await expect(renglon(page, "Zona")).toContainText("Palermo, CABA");
@@ -126,7 +131,7 @@ test("guardar una parte manda lo tocado y el resto como está en el servidor", a
   // Con la hoja abierta, otra pantalla guarda.
   estado.perfil = { ...estado.perfil, city: "Rosario, Santa Fe", latitude: -32.95, longitude: -60.64, is_available: false, bio: "Otra bio" };
   await hoja.getByRole("button", { name: "Runner" }).click();
-  await hoja.getByLabel("Años de experiencia").fill("6");
+  await hoja.getByRole("textbox", { name: "Años de oficio" }).fill("6");
   await hoja.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect.poll(() => estado.puts.length).toBe(1);
   expect(estado.puts[0]).toMatchObject({
@@ -147,7 +152,8 @@ test("guardar una parte manda lo tocado y el resto como está en el servidor", a
     "bio", "birth_date", "certifications", "city", "cv_file", "cv_filename", "cv_url",
     "is_available", "languages", "latitude", "longitude", "photo_url", "skills", "years_experience",
   ]);
-  await expect(renglon(page, "Oficio")).toContainText("Mozo/a · 6 años · 4 habilidades");
+  await expect(renglon(page, "Oficio")).toContainText("Mozo/a, Bartender, Cajero/a, Runner");
+  await expect(page.getByTestId("bloque-perfil")).toContainText(/6\s*Años/);
 });
 
 test("cerrar sin guardar conserva lo escrito, también si se sale de la pantalla y se vuelve", async ({ page }) => {
@@ -192,20 +198,21 @@ test("un error del servidor se ve en la hoja y no se pierde lo escrito", async (
   await expect(renglon(page, "CV")).toContainText("Cargado como link");
 });
 
-test("las habilidades llevan la esquina de botón y la elegida, además, el tilde", async ({ page }) => {
+test("cada habilidad lleva su ícono y la elegida, además, el tilde", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await abrir(page);
   await renglon(page, "Oficio").click();
   const grupo = parte(page, "Oficio").getByRole("group", { name: "Habilidades" });
+  await grupo.getByRole("button", { name: "Ver más puestos" }).click();
   await expect(grupo.getByRole("button")).toHaveCount(20);
   const elegida = grupo.getByRole("button", { name: "Mozo/a" });
-  const otra = grupo.getByRole("button", { name: "Runner" });
-  for (const boton of [elegida, otra]) {
-    await expect(boton).toHaveCSS("border-radius", "12px");
-    expect((await boton.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  }
-  await expect(elegida.locator("svg")).toHaveCount(1);
-  await expect(otra.locator("svg")).toHaveCount(0);
+  const otra = grupo.getByRole("button", { name: "Barista" });
+  for (const boton of [elegida, otra]) expect((await boton.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // El ícono no se cambia por el tilde: el tilde va aparte.
+  await expect(elegida.locator('[data-oficio="mozo"]')).toHaveCount(1);
+  await expect(elegida.locator("svg")).toHaveCount(2);
+  await expect(otra.locator('[data-oficio="barista"]')).toHaveCount(1);
+  await expect(otra.locator("svg")).toHaveCount(1);
 });
 
 test("«Disponible» queda a la vista y se guarda al tocarlo", async ({ page }) => {
@@ -250,7 +257,7 @@ const SIN_GUARDAR = "Tenés cambios sin guardar";
 /** Elige Palermo, toca «Guardar» con el servidor lento y cierra la hoja. */
 async function guardarZonaYCerrar(page: Page) {
   await renglon(page, "Zona").click();
-  await parte(page, "Zona").getByLabel("Barrio").selectOption("Palermo");
+  await elegirPalermo(page);
   await parte(page, "Zona").getByRole("button", { name: "Guardar", exact: true }).click();
   await parte(page, "Zona").getByRole("button", { name: "Cerrar" }).click();
   await expect(parte(page, "Zona")).toHaveCount(0);
@@ -289,7 +296,8 @@ test("si el dato cambia después por otro lado, la parte muestra lo del servidor
   await page.reload();
   await expect(renglon(page, "Zona")).toContainText("Rosario, Santa Fe");
   await renglon(page, "Zona").click();
-  await expect(parte(page, "Zona").getByText("Tu zona:")).toContainText("Rosario, Santa Fe");
+  await expect(parte(page, "Zona").getByRole("radio", { name: "Rosario" })).toBeChecked();
+  await expect(parte(page, "Zona").getByRole("combobox", { name: "Provincia" }).locator("option:checked")).toHaveText("Santa Fe");
 });
 
 test("salir con el guardado en camino y volver: queda lo guardado y ningún borrador", async ({ page }) => {
@@ -345,7 +353,7 @@ test("si el guardado falla con la hoja cerrada, el renglón lo dice y lo escrito
   await expect(renglon(page, "Zona")).toContainText("No se pudo guardar. Tocá para reintentar");
   estado.error = null;
   await renglon(page, "Zona").click();
-  await expect(parte(page, "Zona").getByLabel("Barrio")).toHaveValue("Palermo");
+  await expect(parte(page, "Zona").getByRole("radio", { name: "Palermo" })).toBeChecked();
   await parte(page, "Zona").getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(renglon(page, "Zona")).toContainText("Palermo, CABA");
   await expect(renglon(page, "Zona")).not.toContainText("No se pudo");
@@ -388,7 +396,7 @@ test("sin perfil: el primer guardado lo crea con «Disponible» como quedó y lo
   await page.getByRole("switch", { name: "Disponible para tomar turnos" }).click();
   expect(estado.posts).toHaveLength(0);
   await renglon(page, "Zona").click();
-  await parte(page, "Zona").getByLabel("Barrio").selectOption("Palermo");
+  await elegirPalermo(page);
   await parte(page, "Zona").getByRole("button", { name: "Guardar", exact: true }).click();
   await expect.poll(() => estado.posts.length).toBe(1);
   expect(estado.posts[0]).toEqual({
@@ -426,7 +434,6 @@ test("si «Disponible» no se puede guardar, vuelve a como estaba y lo dice", as
 const NUNCA = () => new Promise<void>(() => {});
 const TARDO = "El servidor tardó demasiado en responder.";
 const REINTENTAR = "No se pudo guardar. Tocá para reintentar";
-const elegirPalermo = (page: Page) => parte(page, "Zona").getByLabel("Barrio").selectOption("Palermo");
 
 test("con un guardado sin respuesta, al volver la pantalla carga igual y se pone al día cuando contesta", async ({ page }) => {
   const estado = await abrir(page);

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
-import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash } from "./mocks";
-import { seguir, sumarPuesto } from "./evento-pasos";
+import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash, elegirPuesto } from "./mocks";
+import { ponerHorario, seguir, sumarPuesto } from "./evento-pasos";
 
 /**
  * Paso "¿Cuándo?" de publicar un turno (2026-09-16).
@@ -58,7 +58,7 @@ async function irAlPasoCuando(page: Page, tema: "light" | "dark") {
 
   // Mismo camino que employer-wizard.spec.ts: elegir el puesto avanza solo
   // al horario.
-  await page.getByRole("button", { name: "Mozo/a" }).click();
+  await elegirPuesto(page);
   await expect(page.getByText("¿Cuándo?")).toBeVisible();
 }
 
@@ -156,20 +156,33 @@ test("evento: la fecha también se lee en oscuro y confirma el día", async ({ p
   await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
 
   await sumarPuesto(page, /^Mozo/, "30000");
-  await seguir(page);
-  const campos = page.locator('input[type="datetime-local"]');
-  await campos.nth(0).fill("2026-09-19T21:00");
-  await campos.nth(1).fill("2026-09-20T04:00");
+  await ponerHorario(page, "2026-09-19T21:00", "2026-09-20T04:00");
 
-  const medida = await campos.nth(0).evaluate((el) => {
-    const cs = getComputedStyle(el as HTMLElement);
-    return { color: cs.color, fondo: cs.backgroundColor };
-  });
-  expect(
-    contraste(medida.color, medida.fondo),
-    `dark (evento): texto ${medida.color} sobre ${medida.fondo}`
-  ).toBeGreaterThan(4.5);
+  // El día elegido, las horas y el renglón del puesto: contra el primer fondo
+  // pintado.
+  const dia = page.locator("#evento-horario-dia");
+  const horas = page.locator("#evento-horario-entra");
+  const puesto = page.locator('li[id^="rol-"]');
+  for (const texto of [
+    dia.getByText("sábado 19 de septiembre", { exact: true }),
+    horas.getByText("21:00 a 04:00", { exact: true }),
+    horas.getByText(/termina el domingo 20/),
+    puesto.getByText(/Mozo\/a/),
+    puesto.getByText("$30.000"),
+  ]) {
+    const medida = await texto.evaluate((el) => {
+      let fondo = "rgba(0, 0, 0, 0)";
+      for (let n: Element | null = el; n && fondo === "rgba(0, 0, 0, 0)"; n = n.parentElement) {
+        fondo = getComputedStyle(n).backgroundColor;
+      }
+      return { color: getComputedStyle(el).color, fondo };
+    });
+    expect(
+      contraste(medida.color, medida.fondo),
+      `dark (evento): texto ${medida.color} sobre ${medida.fondo}`
+    ).toBeGreaterThan(4.5);
+  }
 
   await expect(page.getByText(/sábado.*19 de septiembre/i).first()).toBeVisible();
-  await expect(page.getByText(/domingo.*20 de septiembre/i).first()).toBeVisible();
+  await expect(page.getByText(/termina el domingo 20/i).first()).toBeVisible();
 });

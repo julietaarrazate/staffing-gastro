@@ -6,6 +6,7 @@ import {
   isoEnDias,
   mockEmptyNotifications,
   skipSplash,
+  elegirPuesto,
 } from "./mocks";
 
 /**
@@ -47,7 +48,7 @@ test("el paso va en la dirección: Atrás del navegador vuelve al paso anterior"
   await preparar(page);
   await page.goto("/shifts/new");
   // Elegir el puesto ya pasa a «Cuándo».
-  await page.getByRole("button", { name: "Mozo/a" }).click();
+  await elegirPuesto(page);
   await expect(page).toHaveURL(/paso=1/);
   await expect(page.getByRole("heading", { name: "¿Cuándo?" })).toBeVisible();
 
@@ -62,7 +63,7 @@ test("el paso va en la dirección: Atrás del navegador vuelve al paso anterior"
 test("recargar conserva el paso y lo cargado; una dirección vieja no saltea pasos", async ({ page }) => {
   await preparar(page);
   await page.goto("/shifts/new");
-  await page.getByRole("button", { name: "Mozo/a" }).click();
+  await elegirPuesto(page);
   await page.locator('input[type="datetime-local"]').first().fill(enDias(30, "20:00"));
   await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(30, "23:00"));
   await page.getByRole("button", { name: "Continuar" }).click();
@@ -104,7 +105,7 @@ test("se pierde la respuesta de crear y se recarga: el reintento usa la misma cl
   );
 
   await page.goto("/shifts/new");
-  await page.getByRole("button", { name: "Mozo/a" }).click();
+  await elegirPuesto(page);
   await page.locator('input[type="datetime-local"]').first().fill(enDias(30, "20:00"));
   await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(30, "23:00"));
   await page.getByRole("button", { name: "Continuar" }).click();
@@ -152,7 +153,7 @@ test("borrador retomado cuyo turno ya no existe (404): el siguiente intento crea
   );
 
   await page.goto("/shifts/new");
-  await page.getByRole("button", { name: "Mozo/a" }).click();
+  await elegirPuesto(page);
   await page.locator('input[type="datetime-local"]').first().fill(enDias(30, "20:00"));
   await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(30, "23:00"));
   await page.getByRole("button", { name: "Continuar" }).click();
@@ -198,15 +199,15 @@ test.describe("«Describí el turno» con una IA lenta", () => {
     await page.goto("/shifts/new");
     await page.getByPlaceholder(/necesito un mozo/).fill("mozo el sábado, 45000");
     const pedido = page.waitForRequest("**/api/v1/shifts/parse-text");
-    await page.getByRole("button", { name: "Completar" }).click();
+    await page.getByRole("button", { name: "Completarlo por mí" }).click();
     await pedido;
     return soltar;
   }
 
   test("no pisa el puesto ni la saca del paso donde ya avanzó", async ({ page }) => {
     const soltar = await conIALenta(page);
-    // Elegir el puesto avanza a «Cuándo» mientras la IA todavía piensa.
-    await page.getByRole("button", { name: "Cocinero/a" }).click();
+    // Elige el puesto y sigue a «Cuándo» mientras la IA todavía piensa.
+    await elegirPuesto(page, "Cocinero/a");
     await expect(page.getByRole("heading", { name: "¿Cuándo?" })).toBeVisible();
     soltar();
     await expect(page.getByText(/Completamos lo que no habías cargado/)).toBeVisible();
@@ -222,7 +223,7 @@ test.describe("«Describí el turno» con una IA lenta", () => {
 
   test("no pisa el horario que la persona ya escribió", async ({ page }) => {
     const soltar = await conIALenta(page);
-    await page.getByRole("button", { name: "Cocinero/a" }).click();
+    await elegirPuesto(page, "Cocinero/a");
     await page.locator('input[type="datetime-local"]').first().fill(enDias(40, "18:00"));
     soltar();
     await expect(page.getByText(/Completamos lo que no habías cargado/)).toBeVisible();
@@ -257,7 +258,7 @@ async function publicarDesdeCero(page: Page) {
     route.fulfill(json({ id: "turno-1", status: "publicado" }))
   );
   await page.goto("/shifts/new");
-  await page.getByRole("button", { name: "Mozo/a" }).click();
+  await elegirPuesto(page);
   await page.locator('input[type="datetime-local"]').first().fill(enDias(30, "20:00"));
   await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(30, "23:00"));
   await page.getByRole("button", { name: "Continuar" }).click();
@@ -301,7 +302,7 @@ test("publicado desde un enlace directo (sin historial previo): «Atrás» sale 
   );
 
   await page.goto("/shifts/new");
-  await page.getByRole("button", { name: "Mozo/a" }).click();
+  await elegirPuesto(page);
   await page.locator('input[type="datetime-local"]').first().fill(enDias(30, "20:00"));
   await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(30, "23:00"));
   await page.getByRole("button", { name: "Continuar" }).click();

@@ -113,7 +113,7 @@ for (const vp of VIEWPORTS) {
           "Ej: necesito un mozo el sábado a la noche, se paga 45000",
         )
         .fill("necesito un mozo el sábado a la noche, se paga 45000");
-      await page.getByRole("button", { name: "Completar" }).click();
+      await page.getByRole("button", { name: "Completarlo por mí" }).click();
 
       // El aviso está en pantalla, y el botón de publicar también.
       const aviso = page
@@ -269,7 +269,7 @@ async function avisoSobreCerrar(page: Page) {
     "Ej: necesito un mozo el sábado a la noche, se paga 45000",
   );
   await pedido.fill(ESCRITO);
-  await page.getByRole("button", { name: "Completar" }).click();
+  await page.getByRole("button", { name: "Completarlo por mí" }).click();
 
   const aviso = page
     .getByRole("status")

@@ -32,20 +32,15 @@ describe("el renglón de cada parte", () => {
   it("dice lo que está cargado con palabras", () => {
     const p = perfil();
     expect(renglonDe("zona", p)).toEqual({ texto: "Palermo, CABA", falta: false });
-    expect(renglonDe("oficio", p).texto).toBe("Mozo/a · 4 años");
+    expect(renglonDe("oficio", p).texto).toBe("Mozo/a");
     expect(renglonDe("sobre", p).texto).toBe("Seis años en salón y barra.");
     expect(renglonDe("idiomas", p).texto).toBe("Español, Inglés · Manipulación de alimentos");
   });
 
-  it("el oficio nombra uno o dos puestos y cuenta las habilidades desde tres", () => {
-    expect(renglonDe("oficio", perfil({ skills: ["mozo", "bartender"] })).texto).toBe(
-      "Mozo/a y Bartender · 4 años"
-    );
+  it("el oficio nombra todos los puestos, sin los años (van en la ficha)", () => {
+    expect(renglonDe("oficio", perfil({ skills: ["mozo", "bartender"] })).texto).toBe("Mozo/a, Bartender");
     const seis = perfil({ skills: ["mozo", "bartender", "cajero", "runner", "barista", "bachero"] });
-    expect(renglonDe("oficio", seis).texto).toBe("Mozo/a · 4 años · 6 habilidades");
-    expect(renglonDe("oficio", perfil({ years_experience: 1 })).texto).toBe("Mozo/a · 1 año");
-    // Cero años es «sin cargar»: no se escribe.
-    expect(renglonDe("oficio", perfil({ years_experience: 0 })).texto).toBe("Mozo/a");
+    expect(renglonDe("oficio", seis).texto.split(", ")).toHaveLength(6);
   });
 
   it("el CV dice qué hay cargado", () => {

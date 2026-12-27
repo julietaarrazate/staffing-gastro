@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { deContrato, fulfillContrato, opcionesDeContrato } from "./contrato";
-import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash, enDias } from "./mocks";
+import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash, enDias, elegirPuesto } from "./mocks";
 
 /**
  * Suscripción (ADR-0005, Fase 1 — mensualidad al comercio). Sin backend real:
@@ -106,7 +106,7 @@ test("publicar turno al límite del plan: muestra el mensaje con CTA, no un erro
 
   await page.goto("/shifts/new");
 
-  await page.getByRole("button", { name: "Mozo/a" }).click();
+  await elegirPuesto(page);
   await page.locator('input[type="datetime-local"]').first().fill(enDias(30, "20:00"));
   await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(30, "23:00"));
   await page.getByRole("button", { name: "Continuar" }).click();
@@ -284,7 +284,7 @@ test("publicar sin plan pago: modal propio con CTA a pagar", async ({ page }) =>
   );
 
   await page.goto("/shifts/new");
-  await page.getByRole("button", { name: "Mozo/a" }).click();
+  await elegirPuesto(page);
   await page.locator('input[type="datetime-local"]').first().fill(enDias(30, "20:00"));
   await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(30, "23:00"));
   await page.getByRole("button", { name: "Continuar" }).click();

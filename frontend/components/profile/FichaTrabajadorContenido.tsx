@@ -113,7 +113,7 @@ export function FavoriteToggle({
       onClick={toggle}
       disabled={busy}
       aria-pressed={isFavorite}
-      className={`boton inline-flex min-h-[48px] w-full items-center justify-center gap-2 px-5 py-2 text-sm font-semibold transition active:scale-[0.98] disabled:opacity-60 ${
+      className={`boton inline-flex min-h-[48px] w-full items-center justify-center gap-2 px-5 py-2 text-sm font-semibold disabled:opacity-60 ${
         isFavorite ? "boton-quieto" : "boton-hondo"
       }`}
     >
@@ -364,7 +364,7 @@ export default function FichaTrabajadorContenido({
               <button
                 type="button"
                 onClick={() => void abrirCv(false)}
-                className="boton boton-quieto inline-flex min-h-[44px] items-center justify-center gap-2 px-4 py-2 text-sm font-semibold transition active:scale-95"
+                className="boton boton-quieto inline-flex min-h-[44px] items-center justify-center gap-2 px-4 py-2 text-sm font-semibold"
               >
                 <ClipboardIcon size={16} /> Ver CV
               </button>
@@ -373,7 +373,7 @@ export default function FichaTrabajadorContenido({
                 <button
                   type="button"
                   onClick={() => void abrirCv(true)}
-                  className="boton boton-quieto inline-flex min-h-[44px] items-center justify-center gap-2 px-4 py-2 text-sm font-semibold transition active:scale-95"
+                  className="boton boton-quieto inline-flex min-h-[44px] items-center justify-center gap-2 px-4 py-2 text-sm font-semibold"
                 >
                   <DownloadIcon size={16} /> Descargar
                 </button>

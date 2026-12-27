@@ -198,6 +198,7 @@ function LoginForm() {
               type="submit"
               fullWidth
               loading={submitting}
+              textoCargando="Entrando…"
               disabled={(Boolean(TURNSTILE_SITE_KEY) && !turnstileToken) || servidorOcupado}
               motivoApagado={
                 servidorOcupado

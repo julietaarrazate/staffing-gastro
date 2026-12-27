@@ -1,0 +1,94 @@
+/* «Publicar para un evento», el último paso: el nombre en tiza y la comanda
+   sobre un papel, adentro del marco negro (como el taco en el almanaque). */
+.conNombre > div:first-child > div:first-child {
+  flex: 1;
+}
+.papel {
+  margin: 10px -8px -4px;
+  padding: 14px 14px 10px;
+  border-radius: 18px;
+  background: #ffffff;
+  color: #0a0a0a;
+  --focus-ring: #0a0a0a;
+}
+
+/* El nombre del evento, escrito en tiza sobre el bloque negro. */
+.nombre {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  resize: none;
+  overflow: hidden;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  padding: 2px 0;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: 1.1;
+}
+.nombre::placeholder {
+  color: rgb(255 255 255 / 0.68);
+}
+.nombre:placeholder-shown {
+  border-bottom: 2px dashed rgb(255 255 255 / 0.55);
+}
+
+/* El día ya elegido, en un renglón: el almanaque achicado. Blanco, como el
+   taco, también de noche. */
+.diaElegido {
+  display: flex;
+  width: 100%;
+  min-height: 60px;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 8px 14px 8px 10px;
+  border-radius: 16px;
+  background: #ffffff;
+  color: #0a0a0a;
+  text-align: left;
+  transition: transform 0.12s ease;
+}
+.diaElegido:active {
+  transform: scale(0.985);
+}
+.diaElegido b {
+  font-size: 1.0625rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.falta {
+  display: block;
+  font-size: 0.8125rem;
+  color: #575656;
+}
+.flecha {
+  flex-shrink: 0;
+  transition: transform 0.22s ease;
+}
+.diaElegido[aria-expanded="true"] .flecha {
+  transform: rotate(180deg);
+}
+.achicado {
+  padding-bottom: 10px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .diaElegido,
+  .flecha {
+    transition: none;
+  }
+  .diaElegido:active {
+    transform: none;
+  }
+}
+
+/* En la compu, con el almanaque achicado, la columna de la izquierda quedaba
+   vacía: el renglón va arriba y las listas usan el ancho. */
+@media (min-width: 1024px) {
+  .armar:has(.achicado) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

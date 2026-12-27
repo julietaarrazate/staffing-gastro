@@ -58,6 +58,7 @@ export default function Modal({
   open,
   onClose,
   title,
+  etiqueta,
   conCruz = false,
   ancha = false,
   children,
@@ -65,6 +66,8 @@ export default function Modal({
   open: boolean;
   onClose: () => void;
   title?: string;
+  /** El nombre del diálogo cuando el cartel trae su propio encabezado, sin `title`. */
+  etiqueta?: string;
   /** Con la cruz de cerrar arriba a la derecha: para un cartel que se llena,
    *  no para una confirmación (ésa trae su «Volver»). */
   conCruz?: boolean;
@@ -105,17 +108,20 @@ export default function Modal({
             ref={dialogRef}
             role="dialog"
             aria-modal="true"
-            aria-label={title ?? "Diálogo"}
+            aria-label={title ?? etiqueta ?? "Diálogo"}
             initial={reducedMotion ? false : { opacity: 0, scale: 0.92, y: 8 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: reducedMotion ? 1 : 0.96 }}
             transition={reducedMotion ? { duration: 0 } : { type: "spring", stiffness: 360, damping: 28 }}
             className={`dialogo-suave relative z-10 max-h-[85vh] w-full ${ancha ? "max-w-lg" : "max-w-sm"} overflow-y-auto overscroll-contain p-6`}
           >
+            {/* Pegada arriba: con el cartel deslizado se sigue pudiendo cerrar. */}
             {conCruz && (
-              <button type="button" onClick={onClose} aria-label="Cerrar" className="cruz-suave absolute right-3 top-3.5">
-                <CloseIcon size={18} />
-              </button>
+              <div className="sticky top-0 z-20 h-0">
+                <button type="button" onClick={onClose} aria-label="Cerrar" className="cruz-suave absolute -right-3 -top-2.5">
+                  <CloseIcon size={18} />
+                </button>
+              </div>
             )}
             {title && <h3 className={`text-xl font-extrabold leading-tight tracking-tight text-ink${conCruz ? " pr-10" : ""}`}>{title}</h3>}
             <div className={title ? "mt-2" : ""}>{children}</div>

@@ -15,11 +15,14 @@ import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, sk
  */
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 const TOMATE = /rgb\(184, 50, 28\)/;
-// Lo elegido (`--suave-elegido`): negro con letra blanca de día; de noche, blanco con letra negra.
+// Lo elegido: negro con letra blanca de día; de noche, blanco con letra negra.
 const ELEGIDO = {
   light: "linear-gradient(rgb(10, 10, 10), rgb(10, 10, 10))",
   dark: "linear-gradient(rgb(255, 255, 255), rgb(255, 255, 255))",
 } as const;
+const TINTA = { light: "rgb(10, 10, 10)", dark: "rgb(255, 255, 255)" } as const;
+// El mozo elegido escribe con el color del papel.
+const LETRA_MOZO = { light: "rgb(255, 255, 255)", dark: "rgb(31, 31, 31)" } as const;
 const LETRA_ELEGIDO = { light: "rgb(255, 255, 255)", dark: "rgb(10, 10, 10)" } as const;
 const tomates = (page: Page) =>
   page.locator("button:visible, a:visible").evaluateAll(
@@ -64,23 +67,25 @@ for (const theme of ["light", "dark"] as const) {
     const habilidades = page.getByRole("group", { name: "Habilidades" });
     const elegida = habilidades.getByRole("button", { name: "Bartender" });
     const otra = habilidades.getByRole("button", { name: "Mozo/a" });
+    // La elegida lleva su nombre en una etiqueta llena de tinta, y el tilde.
+    const nombreDe = (boton: typeof otra) => boton.locator(":scope > span").last();
     await expect(elegida).toHaveAttribute("aria-pressed", "true");
-    await expect(elegida).toHaveCSS("background-image", ELEGIDO[theme]);
-    await expect(elegida).toHaveCSS("color", LETRA_ELEGIDO[theme]);
+    await expect(nombreDe(elegida)).toHaveCSS("background-color", TINTA[theme]);
+    await expect(nombreDe(elegida)).toHaveCSS("color", LETRA_MOZO[theme]);
     await expect(otra).toHaveAttribute("aria-pressed", "false");
-    await expect(otra).toHaveCSS("background-image", "none");
+    await expect(nombreDe(otra)).not.toHaveCSS("background-color", TINTA[theme]);
     expect((await otra.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     // Tocar una la elige (y se puede sacar): la lógica es la de siempre.
     await otra.click();
     await expect(otra).toHaveAttribute("aria-pressed", "true");
-    await expect(otra).toHaveCSS("background-image", ELEGIDO[theme]);
+    await expect(nombreDe(otra)).toHaveCSS("background-color", TINTA[theme]);
     // Los campos, con relleno y sin filete; el único tomate es «Guardar».
-    await expect(page.getByLabel("Años de experiencia")).toHaveClass(/campo/);
+    await expect(page.getByRole("textbox", { name: "Años de oficio" })).toHaveValue("2");
     await expect(page.getByRole("button", { name: "Guardar", exact: true })).toHaveCSS("background-image", TOMATE);
     expect(await tomates(page)).toBe(1);
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: /^Zona/ }).click();
-    await expect(page.getByLabel("Provincia")).toHaveClass(/campo/);
+    await expect(page.getByRole("searchbox", { name: "Buscar barrio" })).toHaveClass(/campo/);
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: /^Sobre mí/ }).click();
     await expect(page.getByRole("textbox", { name: /Sobre mí/ })).toHaveClass(/campo/);
@@ -155,6 +160,7 @@ test("los puestos nuevos aparecen sin tildar, y se tildan y destildan como los d
   });
   await page.getByRole("button", { name: /^Oficio/ }).click();
   const habilidades = page.getByRole("group", { name: "Habilidades" });
+  await habilidades.getByRole("button", { name: "Ver más puestos" }).click();
   await expect(habilidades.getByRole("button")).toHaveCount(20);
   const parrillero = habilidades.getByRole("button", { name: "Parrillero/a" });
   await expect(parrillero).toHaveAttribute("aria-pressed", "false");
@@ -168,6 +174,7 @@ test("los puestos nuevos aparecen sin tildar, y se tildan y destildan como los d
 
   await page.goto("/profile/edit");
   await page.getByRole("button", { name: /^Oficio/ }).click();
+  // Lo elegido queda a la vista sin desplegar la lista.
   const otraVez = page.getByRole("group", { name: "Habilidades" }).getByRole("button", { name: "Parrillero/a" });
   await expect(otraVez).toHaveAttribute("aria-pressed", "true");
   await otraVez.click();

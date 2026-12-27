@@ -1,12 +1,35 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { WORKER_SKILLS } from "@/lib/types";
 import BloqueNegro, { Cifra, Cifras } from "./BloqueNegro";
-import { CuadroPapel } from "./Cuadro";
+import BotonPaso from "./BotonPaso";
+import { CuadroOficio } from "./Cuadro";
 
 describe("piezas compartidas «hechas a mano»", () => {
+  it("todos los oficios usan el mismo cuadradito: ninguno lleva color propio", () => {
+    const clases = WORKER_SKILLS.map((oficio) => {
+      const { container, unmount } = render(<CuadroOficio position={oficio} />);
+      const dicho = container.querySelector(`[data-oficio="${oficio}"]`)!.className;
+      unmount();
+      return dicho;
+    });
+    expect(new Set(clases).size).toBe(1);
+  });
+
   it("el cuadradito es un dibujo: no se lee en voz alta", () => {
-    render(<CuadroPapel>dibujo</CuadroPapel>);
-    expect(screen.getByText("dibujo")).toHaveAttribute("aria-hidden", "true");
+    const { container } = render(<CuadroOficio position="bartender" />);
+    expect(container.querySelector('[data-oficio="bartender"]')).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("− y + dicen qué hacen y en el tope siguen recibiendo el foco", () => {
+    const sumar = vi.fn();
+    render(<BotonPaso signo="mas" aria-label="Sumar un mozo" aria-disabled onClick={sumar} />);
+    const boton = screen.getByRole("button", { name: "Sumar un mozo" });
+    boton.focus();
+    expect(boton).toHaveFocus();
+    fireEvent.click(boton);
+    // Quien lo usa decide qué hacer en el tope (avisar), no el botón.
+    expect(sumar).toHaveBeenCalledOnce();
   });
 
   it("el bloque muestra su título y sus cifras con el rótulo", () => {

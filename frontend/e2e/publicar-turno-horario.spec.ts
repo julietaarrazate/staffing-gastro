@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
-import { blockExternalHosts, enDias, injectSession, isoEnDias, mockEmptyNotifications, skipSplash } from "./mocks";
-import { hastaCuando, seguir } from "./evento-pasos";
+import { blockExternalHosts, enDias, injectSession, isoEnDias, mockEmptyNotifications, skipSplash, elegirPuesto } from "./mocks";
+import { armar, elegirBarrio, seguir } from "./evento-pasos";
 
 /**
  * G14 (U055, U056, U060): el horario de un turno nuevo.
@@ -40,7 +40,7 @@ async function prepararSesion(page: Page) {
 async function irAlPasoCuando(page: Page) {
   await prepararSesion(page);
   await page.goto("/shifts/new");
-  await page.getByRole("button", { name: "Mozo/a" }).click();
+  await elegirPuesto(page);
   await expect(page.getByText("¿Cuándo?")).toBeVisible();
 }
 
@@ -108,7 +108,7 @@ test("el resumen del último paso dice fecha y horario en el celular, y se publi
     route.fulfill({ status: 200, contentType: "application/json", body: "{}" })
   );
   await page.goto("/shifts/new");
-  await page.getByRole("button", { name: "Mozo/a" }).click();
+  await elegirPuesto(page);
   await campos(page).nth(0).fill(enDias(3, "21:00"));
   await campos(page).nth(1).fill(enDias(3, "02:00"));
   await page.getByRole("button", { name: "Continuar" }).click();
@@ -158,9 +158,9 @@ test("evento: «Publicar evento» gris dice qué falta", async ({ page }) => {
   await prepararSesion(page);
   await page.goto("/shifts/new-event");
   await expect(page.getByRole("button", { name: "Seguir" })).toBeDisabled();
-  await expect(page.getByTestId("motivo-continuar")).toHaveText("Tocá un puesto para seguir.");
-  await hastaCuando(page);
-  await page.getByLabel("Barrio").selectOption("Palermo");
+  await expect(page.getByTestId("motivo-continuar")).toHaveText("Elegí el día del evento para seguir.");
+  await armar(page);
+  await elegirBarrio(page, "Palermo");
   await seguir(page);
   await expect(page.getByRole("button", { name: "Publicar evento" })).toBeDisabled();
   await expect(page.getByTestId("motivo-publicar")).toHaveText("Escribí el nombre del evento para publicar.");

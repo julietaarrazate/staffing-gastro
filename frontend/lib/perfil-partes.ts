@@ -1,10 +1,9 @@
 /**
  * «Editar perfil» de quien trabaja, por partes: qué campos tiene cada una, qué
- * dice su renglón del resumen y qué se manda al guardarla. Sin React: lo usa
+ * dice su tarjeta y qué se manda al guardarla. Sin React: lo usa
  * `components/WorkerProfileForm.tsx`.
  */
 import type { CvValue } from "@/components/CvUpload";
-import { plural } from "@/lib/format";
 import { LIMITES } from "@/lib/limites";
 import { SKILL_LABELS, type WorkerProfile, type WorkerSkill } from "@/lib/types";
 import type { WorkerProfileInput } from "@/lib/worker-profile";
@@ -224,21 +223,6 @@ export interface Renglon {
   falta: boolean;
 }
 
-/** «Mozo/a», «Mozo/a y Bartender · 6 años», «Mozo/a · 4 años · 6 habilidades». */
-function textoOficio(skills: WorkerSkill[], years: number): string {
-  const anios = years > 0 ? plural(years, "año", "años") : null;
-  if (skills.length === 2) {
-    return [skills.map((s) => SKILL_LABELS[s]).join(" y "), anios].filter(Boolean).join(" · ");
-  }
-  return [
-    SKILL_LABELS[skills[0]],
-    anios,
-    skills.length > 2 ? `${skills.length} habilidades` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
-
 /** Lo que dice el renglón de cada parte, con lo que tiene el servidor. */
 export function renglonDe(parte: Parte, p: WorkerProfile | null): Renglon {
   const hay = (texto: string): Renglon => ({ texto, falta: false });
@@ -248,7 +232,7 @@ export function renglonDe(parte: Parte, p: WorkerProfile | null): Renglon {
       return p?.city ? hay(p.city) : falta("Falta tu zona");
     case "oficio":
       return p && p.skills.length > 0
-        ? hay(textoOficio(p.skills, p.years_experience))
+        ? hay(p.skills.map((s) => SKILL_LABELS[s]).join(", "))
         : falta("Falta elegir en qué trabajás");
     case "sobre": {
       const bio = p?.bio?.trim();

@@ -1,0 +1,102 @@
+/* `ElegirZona`: el GPS primero, la provincia como un renglón y los barrios como
+   una lista con filetes; la elegida, más negra y con su tilde. */
+.ubicar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  border-radius: var(--radius-relieve);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px var(--color-line);
+}
+.ubicar:active:not(:disabled) {
+  transform: scale(0.985);
+}
+.rotulo {
+  margin: 16px 0 4px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-ink-soft);
+}
+.provincia {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 7px 4px;
+  border-block: 1px solid var(--color-line);
+}
+.provinciaRotulo {
+  display: block;
+  font-size: 0.78125rem;
+  color: var(--color-ink-soft);
+}
+.provincia select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  /* 16 px: con menos, el teléfono agranda la pantalla al tocarlo. */
+  font-size: 1rem;
+}
+.provincia:focus-within {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.lista {
+  position: relative;
+  max-height: clamp(190px, 32dvh, 320px);
+  overflow-y: auto;
+  border-bottom: 1px solid var(--color-line);
+}
+.fila {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px;
+  color: var(--color-ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.fila input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.tilde {
+  flex-shrink: 0;
+  visibility: hidden;
+}
+.fila + .fila {
+  border-top: 1px solid var(--color-line);
+}
+.fila:has(input:checked) {
+  font-weight: 800;
+}
+.fila:has(input:checked) .tilde {
+  visibility: visible;
+}
+.fila:has(input:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ubicar:active:not(:disabled) {
+    transform: none;
+  }
+}

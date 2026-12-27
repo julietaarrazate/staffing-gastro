@@ -1,6 +1,6 @@
 /* Las piezas «hechas a mano» que comparten varias pantallas
    (`docs/design-system/hecha-a-mano.md`, tabla de nombres). Salen del almanaque
-   de «Servicios» (`components/admin/AlmanaqueVencimientos.module.css`): el mismo negro, la misma
+   de «Servicios» (`components/almanaque/almanaque.module.css`): el mismo negro, la misma
    tiza y el mismo relieve de papel, para que se lean como una familia. */
 
 /* ── Bloque pleno con la cifra ── */
@@ -75,9 +75,9 @@
   color: rgb(255 255 255 / 0.75);
 }
 
-/* ── Cuadradito ── Claro, con el biselado fino: el ícono de un renglón o de una
-   sección cuando la pantalla ya tiene su bloque negro (Julieta, 2026-12-27:
-   «que no quede tan contrastado»). Un solo negro por pantalla. */
+/* ── Cuadradito: el oficio o un dato. Gris claro con el biselado fino y el ícono
+   en tinta; el elegido, en tomate (Julieta, 2026-12-27, la 2 de tres: en claro
+   Oído es blanco, gris y tomate, y el negro queda para el bloque de arriba). ── */
 .cuadro {
   display: grid;
   flex-shrink: 0;
@@ -86,9 +86,66 @@
   color: var(--color-ink);
   box-shadow: var(--fino-relieve);
 }
+.cuadro.tomate {
+  background: var(--color-primary);
+  color: #ffffff;
+  box-shadow: none;
+}
+
+/* La acción principal pegada arriba de la barra de abajo. El fondo es el de la
+   hoja y se desvanece hacia arriba, para que se vea que la lista sigue. */
+.pieFijo {
+  position: sticky;
+  bottom: var(--chrome-bottom);
+  z-index: 20;
+  margin-inline: -16px;
+  padding: 20px 16px 8px;
+  background: linear-gradient(transparent, var(--pase-hoja) 20px);
+}
+/* Lo que queda entre el botón y la barra de abajo también va tapado: si no, asoman
+   pedazos de la lista que pasa por detrás. */
+.pieFijo::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  height: var(--chrome-bottom);
+  background: var(--pase-hoja);
+  pointer-events: none;
+}
+@media (min-width: 768px) {
+  .pieFijo {
+    bottom: 0;
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+}
+/* En la compu el pie va adentro de la tarjeta: se pega al borde de abajo de
+   la ventana cuando la grilla no entra. */
+.pieCompuFijo {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  padding-bottom: 12px;
+  background: var(--color-card);
+}
+/* Lo que toma el foco no queda escondido detrás del botón. */
+:global(html):has(.pieFijo) {
+  scroll-padding-bottom: calc(var(--chrome-bottom) + 104px);
+}
+.xs {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
 .sm {
   width: 36px;
   height: 36px;
+  border-radius: 11px;
+}
+.md {
+  width: 42px;
+  height: 42px;
   border-radius: 11px;
 }
 .lg {
@@ -100,6 +157,47 @@
   width: 56px;
   height: 56px;
   border-radius: 16px;
+}
+
+/* ── − y + ── El dedo tiene 44 px aunque el círculo mida menos. */
+.paso {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.circulo {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  /* Un control secundario: el biselado gris de Administración, no negro lleno. */
+  background: var(--fino-fondo);
+  color: var(--color-ink);
+  box-shadow: var(--fino-relieve);
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease;
+}
+.paso:active:not([aria-disabled="true"], :disabled) .circulo {
+  transform: translateY(1px) scale(0.96);
+  box-shadow: var(--fino-hundido);
+}
+.paso:is([aria-disabled="true"], :disabled) .circulo {
+  opacity: 0.38;
+}
+@media (prefers-reduced-motion: reduce) {
+  .circulo {
+    transition: none;
+  }
+  .paso:active:not([aria-disabled="true"], :disabled) .circulo {
+    transform: none;
+  }
 }
 
 /* ── Selector sobre el bloque negro ── La marca blanca se corre de una opción

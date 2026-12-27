@@ -78,7 +78,7 @@ test("describir el turno con texto precarga el wizard, sin publicar nada solo", 
 
   await page.goto("/shifts/new");
 
-  const continuar = page.getByRole("button", { name: "Continuar" });
+  const continuar = page.getByRole("button", { name: "Seguir", exact: true });
   await expect(continuar).toBeDisabled();
 
   await page
@@ -89,7 +89,7 @@ test("describir el turno con texto precarga el wizard, sin publicar nada solo", 
   // una carrera que a veces daba null.
   await Promise.all([
     page.waitForRequest("**/api/v1/shifts/parse-text"),
-    page.getByRole("button", { name: "Completar" }).click(),
+    page.getByRole("button", { name: "Completarlo por mí" }).click(),
   ]);
 
   await expect.poll(() => parseRequestBody).not.toBeNull();
@@ -341,7 +341,7 @@ test("«Me falta saber…» se ve en el paso al que salta el asistente", async (
   );
   await page.goto("/shifts/new");
   await page.getByPlaceholder("Ej: necesito un mozo el sábado a la noche, se paga 45000").fill("necesito un mozo");
-  await page.getByRole("button", { name: "Completar" }).click();
+  await page.getByRole("button", { name: "Completarlo por mí" }).click();
   await expect(page.getByRole("heading", { name: "¿Cuándo?" })).toBeVisible();
   await expect(page.getByText("Me falta saber el horario, cuánto se paga.")).toBeVisible();
   // Al completar a mano el horario, el aviso de este paso se apaga.

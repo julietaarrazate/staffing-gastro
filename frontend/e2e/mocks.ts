@@ -199,3 +199,9 @@ export async function textosCortados(textos: Locator): Promise<(string | null)[]
       .map((el) => el.textContent)
   );
 }
+
+/** Primer paso de «Publicar turno»: se toca el puesto y se sigue. */
+export async function elegirPuesto(page: Page, puesto = "Mozo/a") {
+  await page.getByRole("button", { name: puesto, exact: true }).click();
+  await page.getByRole("button", { name: `Seguir con ${puesto}`, exact: true }).click();
+}

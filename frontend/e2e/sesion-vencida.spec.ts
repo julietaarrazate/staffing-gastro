@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { deContrato, opcionesDeContrato } from "./contrato";
-import { blockExternalHosts, enDias, injectSession, mockEmptyNotifications, skipSplash } from "./mocks";
-import { alUltimoPaso, hastaCuando } from "./evento-pasos";
+import { blockExternalHosts, enDias, injectSession, mockEmptyNotifications, skipSplash, elegirPuesto } from "./mocks";
+import { alUltimoPaso, armar, elegirBarrio, renglones } from "./evento-pasos";
 
 /**
  * G7 de la salida a beta (U112, U096, U114): la app siempre sabe si hay
@@ -218,8 +218,8 @@ for (const [quien, otra] of [["la misma cuenta lo encuentra", false], ["otra cue
   test(`sesión vencida publicando un evento: ${quien}`, async ({ page }) => {
     await venceAlPublicar(page, cuenta);
     await page.goto("/shifts/new-event");
-    await hastaCuando(page);
-    await page.getByLabel("Barrio").selectOption("Palermo");
+    await armar(page);
+    await elegirBarrio(page, "Palermo");
     await alUltimoPaso(page);
     await page.getByRole("button", { name: "Publicar evento" }).click();
     await volverAEntrar(page);
@@ -228,7 +228,7 @@ for (const [quien, otra] of [["la misma cuenta lo encuentra", false], ["otra cue
       // la pantalla quede quieta. Lo que no debe verse se mira en cada intento,
       // y verlo una sola vez alcanza para fallar: eso no se reintenta.
       let visto = 0;
-      const delBorrador = page.getByTestId("renglon-puesto").or(page.getByLabel("Nombre del evento"));
+      const delBorrador = renglones(page).or(page.getByLabel("Nombre del evento"));
       await expect(async () => {
         await page.goto("/shifts/new-event?paso=2");
         await page.evaluate(() => {
@@ -267,7 +267,7 @@ for (const [quien, otra] of [["la misma cuenta lo encuentra", false], ["otra cue
   test(`sesión vencida publicando un turno: ${quien}`, async ({ page }) => {
     await venceAlPublicar(page, cuenta);
     await page.goto("/shifts/new");
-    await page.getByRole("button", { name: "Mozo/a" }).click();
+    await elegirPuesto(page);
     await page.locator('input[type="datetime-local"]').nth(0).fill(enDias(3, "20:00"));
     await page.locator('input[type="datetime-local"]').nth(1).fill(enDias(3, "23:30"));
     await page.getByRole("button", { name: "Continuar" }).click();

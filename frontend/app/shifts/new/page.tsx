@@ -59,6 +59,7 @@ import PreChequeoAsistente, {
 } from "@/components/PreChequeoAsistente";
 import {
   Button,
+  GrillaOficios,
   OidoLoader,
   PasosTachados,
   PesosInput,
@@ -67,15 +68,16 @@ import {
   useToast,
 } from "@/components/ui";
 import { pesosDesdeApi } from "@/lib/pesos";
-import { LogoGlyph } from "@/components/Logo";
+import piezas from "@/components/ui/piezas.module.css";
 import {
-  CheckIcon,
+  ArrowRightIcon,
   ChevronLeftIcon,
   ClockIcon,
   FlameIcon,
   MapPinIcon,
   MicIcon,
   MicOffIcon,
+  OrejaIcon,
   UtensilsIcon,
 } from "@/components/icons";
 import { useTapGuard } from "@/lib/use-tap-guard";
@@ -651,19 +653,16 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
     }
   }
 
-  // Elegir el puesto avanza solo: el botón Continuar quedaba debajo de la
-  // grilla, fuera de pantalla en celulares (auditoría de interfaz 2026-10-11,
-  // U02). La grilla es `memo`: recibe un callback estable que lee siempre la
-  // versión más nueva de esta lógica, así tipear en «Describí tu turno» no la
-  // vuelve a dibujar entera.
+  // Tocar un puesto lo marca; se avanza con «Seguir con…», que queda siempre a
+  // la vista (2026-12-27; antes avanzaba solo porque el botón quedaba abajo de
+  // la grilla, U02). La grilla es `memo`: recibe un callback estable que lee
+  // siempre la versión más nueva de esta lógica.
   const elegirPuestoRef = useRef<(skill: WorkerSkill) => void>(() => {});
   useEffect(() => {
-    elegirPuestoRef.current = (skill) =>
-      void tapGuard.run(() => {
-        tocar("position");
-        setPosition(skill);
-        go(1);
-      });
+    elegirPuestoRef.current = (skill) => {
+      tocar("position");
+      setPosition(skill);
+    };
   });
   const elegirPuesto = useCallback((skill: WorkerSkill) => elegirPuestoRef.current(skill), []);
 
@@ -823,7 +822,7 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
   // El pie del formulario. En el celular va debajo de la hoja; en la compu,
   // adentro de la última tarjeta, con «Paso N de 4» y el motivo a la izquierda.
   const pie = (
-    <div data-pie data-paso={step} className={esCompu ? "pie-compu" : "pt-3"}>
+    <div data-pie data-paso={step} className={esCompu ? (step === 0 ? `pie-compu ${piezas.pieCompuFijo}` : "pie-compu") : step === 0 ? piezas.pieFijo : "pt-3"}>
       {esCompu ? (
         <p className="pie-compu-texto">
           Paso {step + 1} de {STEPS.length}
@@ -868,7 +867,16 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
             goGuarded(volverAlChequeo ? STEPS.length - 1 : step + 1);
           }}
         >
-          {volverAlChequeo ? "Volver al chequeo" : "Continuar"}
+          {volverAlChequeo ? (
+            "Volver al chequeo"
+          ) : step === 0 ? (
+            <>
+              {position ? `Seguir con ${SKILL_LABELS[position]}` : "Seguir"}
+              <ArrowRightIcon size={18} aria-hidden="true" className="shrink-0" />
+            </>
+          ) : (
+            "Continuar"
+          )}
         </Button>
       ) : (
         <Button
@@ -876,6 +884,7 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
           size="lg"
           className={esCompu ? "boton-compu boton-compu-ambar min-w-[220px]" : undefined}
           loading={submitting && !confirmando}
+          textoCargando="Publicando…"
           disabled={!puedePublicar || tapGuard.locked}
           aria-describedby={!puedePublicar && motivoPublicar ? idMotivoPie : undefined}
           // Con chequeo previo, «Publicar» pide la confirmación final.
@@ -1147,7 +1156,7 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
             <ChevronLeftIcon size={18} />
           </button>
         )}
-        <PasosTachados active={step} labels={STEPS} tono="cielo" pastillas className="cola-compu min-w-0 flex-1" />
+        <PasosTachados active={step} labels={STEPS} tono="cielo" pastillas barras className="cola-compu min-w-0 flex-1" />
       </div>
       <h1 className="titulo-pantalla encabezado-compu-titulo mt-5 break-words">
         {esCompu ? "Publicar turno" : PREGUNTAS[step]}
@@ -1167,7 +1176,7 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
           sombra de las tarjetas pide 24 px de aire a cada lado y abajo, y 20
           arriba (que el `-mt-5` devuelve para que la tarjeta arranque a la
           altura del costado). */}
-      <div className="relative -mx-4 flex-1 overflow-hidden px-4 pb-6 pt-5 lg:-ml-6 lg:-mr-5 lg:-mt-5 lg:pl-6 lg:pr-5 lg:pb-10">
+      <div className="relative -mx-4 flex-1 overflow-hidden px-4 pb-6 pt-5 lg:-ml-6 lg:-mr-5 lg:-mt-5 lg:overflow-clip lg:pl-6 lg:pr-5 lg:pb-10">
         <AnimatePresence mode="wait" custom={dir}>
           <motion.div
             key={step}
@@ -1184,26 +1193,23 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
                 {/* Turno por texto libre (P2, auditoría de producto 2026-08-10):
                     la IA sólo PRECARGA los pasos siguientes — nunca publica nada
                     sola, el comercio revisa y confirma cada paso a mano. */}
-                <div className="nota-ayuda tarjeta-compu tarjeta-cielo p-4">
+                <div className="tarjeta-compu tarjeta-cielo p-4 max-lg:rounded-[22px] max-lg:bg-card max-lg:shadow-[0_10px_22px_-12px_rgb(0_0_0/0.28)] max-lg:dark:ring-1 max-lg:dark:ring-line">
                   <div className="tarjeta-compu-cabeza">
-                    <p className="tarjeta-compu-titulo flex items-center gap-1.5 text-sm font-semibold text-ink">
-                      {!esCompu && <LogoGlyph size={14} color="var(--color-primary-text)" />} Describilo y lo completamos
-                    </p>
+                    <p className="tarjeta-compu-titulo text-body font-bold text-ink">Contalo con tus palabras</p>
                     <span className="pastilla-compu pastilla-compu-blanca hidden">Asistente</span>
                   </div>
-                  <div className="relative mt-2 lg:mt-0">
+                  <div className="mt-2 flex items-center gap-2.5 lg:mt-0">
                     <textarea
                       value={describeText}
                       onChange={(e) => {
                         setDescribeText(e.target.value);
                         setRevisarDictado(false);
                       }}
-                      rows={3}
+                      rows={2}
                       maxLength={LIMITES.pedidoAsistente}
+                      aria-label="Contalo con tus palabras"
                       placeholder="Ej: necesito un mozo el sábado a la noche, se paga 45000"
-                      className={`campo w-full resize-none rounded-[var(--radius-input)] px-3.5 py-2.5 text-sm text-ink outline-none ${
-                        "pr-10"
-                      }`}
+                      className="campo min-w-0 flex-1 resize-none rounded-[var(--radius-input)] px-3.5 py-2.5 text-sm text-ink outline-none"
                     />
                     {(capacidadDictado.puedeIntentar || listening) && (
                       <button
@@ -1211,13 +1217,13 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
                         onClick={toggleDictation}
                         aria-label={listening ? "Detener dictado" : "Dictar por voz"}
                         aria-pressed={listening}
-                        className={`absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full transition ${
+                        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition active:scale-95 motion-reduce:transition-none ${
                           listening
                             ? "animate-pulse bg-danger text-white"
-                            : "bg-card text-ink-soft ring-1 ring-line"
+                            : "bg-[var(--fino-fondo)] text-ink shadow-[var(--fino-relieve)]"
                         }`}
                       >
-                        {listening ? <MicOffIcon size={14} /> : <MicIcon size={14} />}
+                        {listening ? <MicOffIcon size={20} /> : <MicIcon size={20} />}
                       </button>
                     )}
                   </div>
@@ -1229,7 +1235,7 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
                       className="mt-1.5 text-xs text-ink-soft"
                     />
                   )}
-                  <div className="mt-2 flex items-center justify-between gap-2">
+                  <div className="mt-2 flex flex-col gap-2">
                     {listening ? (
                       <p role="status" className="min-w-0 text-xs font-semibold text-primary-text">
                         Escuchando…
@@ -1266,21 +1272,23 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
                     {/* Liso y no ámbar: el ámbar de la pantalla es «Continuar». */}
                     <Button
                       type="button"
-                      size="sm"
+                      size="md"
                       variant="surface"
-                      className={esCompu ? "boton-compu boton-compu-vidrio ml-auto" : "ml-auto"}
+                      fullWidth
+                      className={esCompu ? "boton-compu boton-compu-vidrio" : undefined}
                       disabled={!describeText.trim()}
                       loading={parsingText}
                       onClick={parseWithAI}
                     >
-                      Completar
+                      <OrejaIcon size={16} aria-hidden="true" className="shrink-0" />
+                      Completarlo por mí
                     </Button>
                   </div>
                 </div>
 
                 <div className="tarjeta-compu mt-7 lg:mt-5">
                   <div className="tarjeta-compu-cabeza">
-                    <p className="tarjeta-compu-titulo text-body font-bold text-ink">O elegí el puesto</p>
+                    <p className="tarjeta-compu-titulo text-body font-bold text-ink max-lg:px-1 max-lg:text-xs max-lg:uppercase max-lg:tracking-[0.1em] max-lg:text-ink-soft">O elegí el puesto</p>
                     <span className="pastilla-compu hidden">{WORKER_SKILLS.length} rubros</span>
                   </div>
                   <RejillaPuestos position={position} locked={tapGuard.locked} onPick={elegirPuesto} />
@@ -1641,7 +1649,7 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
 
 
 /** La grilla de puestos del primer paso. Va aparte y con `memo` para que
- * tipear en «Describí tu turno» no la redibuje (medido en
+ * tipear en «Contalo con tus palabras» no la redibuje (medido en
  * docs/reference/RENDIMIENTO.md). */
 const RejillaPuestos = memo(function RejillaPuestos({
   position,
@@ -1652,29 +1660,9 @@ const RejillaPuestos = memo(function RejillaPuestos({
   locked: boolean;
   onPick: (skill: WorkerSkill) => void;
 }) {
-  // Fichas rectas con el nombre, como los oficios de la bienvenida; el
-  // elegido, lleno en azul hondo (dirección «con relieve», 2026-11-19).
-  // Antes, tarjetas redondeadas con un ícono por puesto: Julieta los vio
-  // «muy genéricos», y la brocha queda para los títulos.
   return (
-    <div className="mt-3 grid grid-cols-2 gap-3 lg:mt-0 lg:grid-cols-5">
-      {WORKER_SKILLS.map((skill) => {
-        const active = position === skill;
-        return (
-          <motion.button
-            key={skill}
-            whileTap={{ scale: 0.97 }}
-            disabled={locked}
-            aria-pressed={active}
-            onClick={() => onPick(skill)}
-            className="tecla inline-flex min-h-[52px] items-center justify-center gap-1.5 px-3 py-2.5 text-center text-sm font-semibold text-ink disabled:opacity-60"
-          >
-            {active && <CheckIcon size={15} className="shrink-0" />}
-            {SKILL_LABELS[skill]}
-          </motion.button>
-        );
-      })}
+    <div className="mt-3 lg:mt-0">
+      <GrillaOficios tarjetas etiqueta="Puesto" elegidos={position ? [position] : []} apagada={locked} onTocar={onPick} />
     </div>
   );
 });
-

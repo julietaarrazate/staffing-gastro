@@ -5,7 +5,7 @@
  */
 import { formatShiftTime, formatShiftWeekday, localInputToArgentinaISO } from "@/lib/datetime";
 import { LIMITES } from "@/lib/limites";
-import { SKILL_LABELS, type WorkerSkill } from "@/lib/types";
+import { type WorkerSkill } from "@/lib/types";
 import { resolverHorario } from "@/lib/turno-horario";
 
 /** Un renglón: «N de este puesto, a tal pago». Puede haber dos del mismo
@@ -24,50 +24,19 @@ export interface RolEvento {
   sigueAlEvento?: boolean;
 }
 
-/** Los que se ofrecen a la vista; el resto está en «Ver todos los puestos». */
-export const PUESTOS_A_LA_VISTA: readonly WorkerSkill[] = [
-  "mozo",
-  "bartender",
-  "cocinero",
-  "bachero",
-  "runner",
-  "cajero",
-];
-
-/** Cómo se nombra una persona de cada puesto en «Sumar …» y «Sacar …». */
-const UNA_PERSONA: Record<WorkerSkill, string> = {
-  mozo: "un mozo",
-  bartender: "un bartender",
-  barista: "un barista",
-  runner: "un runner",
-  cocinero: "un cocinero",
-  cajero: "un cajero",
-  recepcionista: "un recepcionista",
-  personal_eventos: "una persona de eventos",
-  ayudante_cocina: "un ayudante de cocina",
-  personal_salon: "una persona de salón",
-  bachero: "un bachero",
-  parrillero: "un parrillero",
-  pizzero: "un pizzero",
-  pastelero: "un pastelero",
-  panadero: "un panadero",
-  sushiman: "un sushiman",
-  ayudante_barra: "un ayudante de barra",
-  sommelier: "un sommelier",
-  encargado_salon: "un encargado de salón",
-  maestranza: "una persona de maestranza",
-};
-
-export const unaPersona = (position: WorkerSkill) => UNA_PERSONA[position] ?? SKILL_LABELS[position] ?? position;
-
 const cantidad = (rol: RolEvento) => Math.max(0, rol.count || 0);
 const pago = (rol: RolEvento) => Math.max(0, Number(rol.payAmount) || 0);
 
+/** Lo que se está cargando de un puesto que todavía no está en el evento. */
+export interface PuestoNuevo {
+  position: WorkerSkill | null;
+  count: number;
+  payAmount: string;
+}
+export const PUESTO_NUEVO: PuestoNuevo = { position: null, count: 1, payAmount: "" };
+
 export const totalPersonas = (roles: RolEvento[]) => roles.reduce((suma, r) => suma + cantidad(r), 0);
 export const totalPagar = (roles: RolEvento[]) => roles.reduce((suma, r) => suma + cantidad(r) * pago(r), 0);
-
-/** Queda lugar para una persona más (el tope de puestos de un evento). */
-export const quedaLugar = (roles: RolEvento[]) => totalPersonas(roles) < LIMITES.puestosPorEventoMax;
 
 export function rolNuevo(position: WorkerSkill, extra?: Partial<Omit<RolEvento, "key" | "position">>): RolEvento {
   return {
@@ -82,31 +51,18 @@ export function rolNuevo(position: WorkerSkill, extra?: Partial<Omit<RolEvento, 
   };
 }
 
-/** Otro renglón: sólo si queda lugar en personas y en renglones. */
-export function otroGrupo(roles: RolEvento[], position: WorkerSkill): RolEvento[] {
-  if (!quedaLugar(roles) || roles.length >= LIMITES.rolesPorEventoMax) return roles;
-  return [...roles, rolNuevo(position)];
-}
-
-/** Tocar un puesto: si no está, suma su renglón; si está, una persona más en
- *  el último renglón de ese puesto. Con el tope lleno no cambia nada. */
-export function tocarPuesto(roles: RolEvento[], position: WorkerSkill): RolEvento[] {
-  if (!quedaLugar(roles)) return roles;
-  const ultimo = [...roles].reverse().find((r) => r.position === position);
-  return ultimo ? sumar(roles, ultimo.key) : otroGrupo(roles, position);
-}
-
-export function sumar(roles: RolEvento[], key: string): RolEvento[] {
-  if (!quedaLugar(roles)) return roles;
-  return roles.map((r) => (r.key === key ? { ...r, count: r.count + 1 } : r));
-}
-
-/** «−»: una persona menos; con una sola, sale el renglón. */
-export function restar(roles: RolEvento[], key: string): RolEvento[] {
-  return roles.flatMap((r) => {
-    if (r.key !== key) return [r];
-    return r.count > 1 ? [{ ...r, count: r.count - 1 }] : [];
-  });
+/**
+ * Suma un puesto con cuántas personas y cuánto se paga a cada una. Si ya había
+ * uno igual (mismo pago y el horario del evento), se juntan. Nunca pasa el tope
+ * del evento: entran las que quedan.
+ */
+export function sumarPuesto(roles: RolEvento[], position: WorkerSkill, cuantos: number, payAmount: string): RolEvento[] {
+  const entran = Math.min(cuantos, LIMITES.puestosPorEventoMax - totalPersonas(roles));
+  if (entran <= 0) return roles;
+  const igual = roles.find((r) => r.position === position && r.payAmount === payAmount && !r.propio);
+  if (igual) return roles.map((r) => (r === igual ? { ...r, count: r.count + entran } : r));
+  if (roles.length >= LIMITES.rolesPorEventoMax) return roles;
+  return [...roles, rolNuevo(position, { count: entran, payAmount })];
 }
 
 /** «viernes 5», a partir del valor de un `datetime-local`. */
@@ -219,14 +175,14 @@ export function armarPedido(p: PedidoEvento) {
 }
 
 /**
- * En qué paso (0 a 2) se arregla un rechazo del servidor; `null` si no se sabe
+ * En qué paso (0 o 1) se arregla un rechazo del servidor; `null` si no se sabe
  * (el mensaje se muestra donde está la persona). El 422 llega sin el campo
  * aparte, así que se mira el texto, que el servidor manda en castellano.
  */
-export function pasoDelError(status: number, mensaje: string): 0 | 1 | 2 | null {
+export function pasoDelError(status: number, mensaje: string): 0 | 1 | null {
   if (status !== 400 && status !== 422) return null;
   if (/puestos en total|cantidad|pago|posici[oó]n|puesto\b.*:/i.test(mensaje) && !/horario/i.test(mensaje)) return 0;
-  if (/zona|ciudad|latitud|longitud|inicio|\bfin\b|horario|empez|termin|turno dura/i.test(mensaje)) return 1;
-  if (/nombre|vestimenta/i.test(mensaje)) return 2;
+  if (/zona|ciudad|latitud|longitud|inicio|\bfin\b|horario|empez|termin|turno dura/i.test(mensaje)) return 0;
+  if (/nombre|vestimenta/i.test(mensaje)) return 1;
   return null;
 }
