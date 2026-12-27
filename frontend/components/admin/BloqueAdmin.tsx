@@ -8,6 +8,7 @@ import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 import { BloqueNegro, Cifra, Cifras, CuadroPapel } from "@/components/ui";
 import type { NavItem } from "@/components/admin/secciones";
+import CabeceraQueSeAchica, { type CifraDelBloque } from "@/components/admin/CabeceraQueSeAchica";
 import { cn } from "@/lib/cn";
 import estilos from "./bloque.module.css";
 
@@ -22,21 +23,23 @@ export default function BloqueAdmin({
   titulo: string;
   bajada?: ReactNode;
   /** `null` = todavía no se sabe o no cargó: se dibuja «—», nunca un cero. */
-  cifras?: { valor: ReactNode | null; rotulo: string }[];
+  cifras?: CifraDelBloque[];
   children?: ReactNode;
 }) {
   return (
-    <BloqueNegro titulo={<span aria-hidden="true">{titulo}</span>} data-testid="bloque-admin">
-      {bajada && <p className={estilos.bajada}>{bajada}</p>}
-      {cifras.length > 0 && (
-        <Cifras>
-          {cifras.map((c) => (
-            <Cifra key={c.rotulo} valor={c.valor ?? "—"} rotulo={c.rotulo} />
-          ))}
-        </Cifras>
-      )}
-      {children && <div className={estilos.pie}>{children}</div>}
-    </BloqueNegro>
+    <CabeceraQueSeAchica titulo={titulo} cifras={cifras}>
+      <BloqueNegro titulo={<span aria-hidden="true">{titulo}</span>} data-testid="bloque-admin">
+        {bajada && <p className={estilos.bajada}>{bajada}</p>}
+        {cifras.length > 0 && (
+          <Cifras>
+            {cifras.map((c) => (
+              <Cifra key={c.rotulo} valor={c.valor ?? "—"} rotulo={c.rotulo} />
+            ))}
+          </Cifras>
+        )}
+        {children && <div className={estilos.pie}>{children}</div>}
+      </BloqueNegro>
+    </CabeceraQueSeAchica>
   );
 }
 

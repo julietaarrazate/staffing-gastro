@@ -55,7 +55,15 @@ export default function CountUp({
 
   return (
     <span ref={ref} className={className}>
-      {format(display)}
+      {display === value ? (
+        format(value)
+      ) : (
+        // Mientras cuenta, la página ya dice el número de verdad.
+        <>
+          <span aria-hidden="true">{format(display)}</span>
+          <span className="sr-only">{format(value)}</span>
+        </>
+      )}
     </span>
   );
 }

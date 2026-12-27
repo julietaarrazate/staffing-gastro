@@ -1,24 +1,24 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
 import { AdminHeading } from "@/components/admin/AdminStats";
 import { AdminSupportTicket, TICKET_CATEGORY_LABELS, TicketStatus } from "@/lib/types";
-import { formatShiftDate } from "@/lib/datetime";
+import { formatShiftDate, formatShiftTime } from "@/lib/datetime";
 import {
-  Badge,
   CardSkeletons,
   CuadroPapel,
   EmptyState,
   ErrorBanner,
   Renglon,
   SegmentedControl,
+  TirarParaActualizar,
 } from "@/components/ui";
-import { ChevronRightIcon, MessageIcon } from "@/components/icons";
-import BloqueAdmin, { Etiqueta, TarjetaPapel } from "@/components/admin/BloqueAdmin";
+import { ChevronRightIcon, MessageIcon, RefreshIcon } from "@/components/icons";
+import BloqueAdmin, { Etiqueta, REDONDO, TarjetaPapel } from "@/components/admin/BloqueAdmin";
 import { INBOX_LIST_LIMIT, formatCount, useAdminInbox } from "@/components/admin/AdminInbox";
 import { AdminCola } from "@/components/admin/PantallaAdmin";
 import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
@@ -35,46 +35,70 @@ export default function AdminSupportPage() {
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("abierto");
 
-  const load = useCallback(() => {
-    if (!token) return;
-    setLoading(true);
-    api
-      .get<AdminSupportTicket[]>(
-        `/support/tickets${filter === "todos" ? "" : `?status=${filter}`}`,
-        token
-      )
-      .then((data) => {
+  const [actualizando, setActualizando] = useState(false);
+  /** Cuándo llegó lo que se ve. */
+  const [aLas, setALas] = useState<string | null>(null);
+  // Sólo vale la respuesta del último pedido: la de otro filtro llega tarde.
+  const ultimo = useRef(0);
+
+  // `sobreLaLista`: la lista queda a la vista mientras se renueva, y también si falla.
+  const load = useCallback(
+    async (sobreLaLista = false) => {
+      if (!token) return;
+      const pedido = ++ultimo.current;
+      if (!sobreLaLista) setLoading(true);
+      try {
+        const data = await api.get<AdminSupportTicket[]>(
+          `/support/tickets${filter === "todos" ? "" : `?status=${filter}`}`,
+          token
+        );
+        if (pedido !== ultimo.current) return;
         setTickets(data);
         setError(null);
-      })
-      .catch((err) => setError(getErrorMessage(err, "No se pudieron cargar las consultas")))
-      .finally(() => setLoading(false));
-  }, [token, filter]);
+        setALas(new Date().toISOString());
+      } catch (err) {
+        if (pedido !== ultimo.current) return;
+        if (!sobreLaLista) setTickets([]);
+        setError(getErrorMessage(err, "No se pudieron cargar las consultas"));
+      } finally {
+        if (pedido === ultimo.current) setLoading(false);
+      }
+    },
+    [token, filter]
+  );
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
   // ADR-0033 (maqueta `compu-tarjetas/admin-soporte.html`): Abiertos / Cerrados /
-  // Todos en el encabezado y los tickets en la grilla de 3.
+  // Todos en el encabezado y los tickets en la grilla, que se reparten el ancho.
   const compu = useEsCompu();
   const bajada = "Problemas reportados por trabajadores y comercios.";
   const encabezado = <AdminHeading title="Soporte" subtitle={bajada} />;
   // Las cifras del bloque (celular y tablet). Las abiertas ya las sabe el
   // panel; las cerradas se piden aparte. `null` = no se sabe: «—».
-  const { inbox } = useAdminInbox();
+  const { inbox, reload } = useAdminInbox();
   const [cerradas, setCerradas] = useState<number | null>(null);
-  useEffect(() => {
+  const contarCerradas = useCallback(async () => {
     if (!token || compu) return;
-    let vigente = true;
-    api
-      .get<AdminSupportTicket[]>(`/support/tickets?status=cerrado&limit=${INBOX_LIST_LIMIT}`, token)
-      .then((d) => vigente && setCerradas(d.length))
-      .catch(() => {});
-    return () => {
-      vigente = false;
-    };
+    try {
+      setCerradas((await api.get<AdminSupportTicket[]>(`/support/tickets?status=cerrado&limit=${INBOX_LIST_LIMIT}`, token)).length);
+    } catch {
+      // La cifra que ya se ve (o «—») queda.
+    }
   }, [token, compu]);
+  useEffect(() => {
+    void contarCerradas();
+  }, [contarCerradas]);
+  // El botón y el tirón hacen lo mismo: la lista y las dos cifras del bloque.
+  const actualizar = async () => {
+    setActualizando(true);
+    reload();
+    // Si todavía carga (recién se cambió de filtro), lo que se ve es de otra pestaña: no se conserva.
+    await Promise.all([load(!loading), contarCerradas()]);
+    setActualizando(false);
+  };
   const pestanas = (
     <SegmentedControl
       variante="segmentado"
@@ -112,9 +136,9 @@ export default function AdminSupportPage() {
     >
       <div className="flex min-w-0 items-center justify-between gap-2">
         <p className="min-w-0 break-words font-semibold text-ink">{t.subject}</p>
-        <Badge className="shrink-0" tone={t.status === "abierto" ? "secondary" : "neutral"}>
-          {t.status === "abierto" ? "Abierto" : "Cerrado"}
-        </Badge>
+        <span className="shrink-0">
+          <Etiqueta punto={t.status === "abierto"}>{t.status === "abierto" ? "Abierto" : "Cerrado"}</Etiqueta>
+        </span>
       </div>
       <p className="mt-1 break-words text-sm text-ink-soft">{quien(t)}</p>
       {referencia(t) && <p className="mt-1 break-words text-sm text-ink-soft">{referencia(t)}</p>}
@@ -134,7 +158,7 @@ export default function AdminSupportPage() {
         )}
         {error && (
           <div className="admin-c12">
-            <ErrorBanner message={error} onRetry={load} />
+            <ErrorBanner message={error} onRetry={() => void load()} />
           </div>
         )}
         {!loading && !error && tickets.length === 0 && <TarjetaAdmin className="admin-c12">{vacio}</TarjetaAdmin>}
@@ -144,7 +168,7 @@ export default function AdminSupportPage() {
   }
 
   return (
-    <div>
+    <TirarParaActualizar alActualizar={actualizar}>
       {encabezado}
 
       <BloqueAdmin
@@ -173,12 +197,21 @@ export default function AdminSupportPage() {
         />
       </BloqueAdmin>
 
+      <div className="mt-3 flex items-center justify-between gap-3 px-1">
+        <p className="min-w-0 text-sm text-ink-soft" aria-live="polite">
+          {aLas ? `Actualizado ${formatShiftTime(aLas)}` : ""}
+        </p>
+        <button type="button" aria-label="Actualizar" onClick={() => void actualizar()} disabled={actualizando || loading} className={REDONDO}>
+          <RefreshIcon size={20} className={actualizando ? "motion-safe:animate-spin" : ""} aria-hidden="true" />
+        </button>
+      </div>
+
       {loading && <div className="mt-3"><CardSkeletons /></div>}
-      {error && <div className="mt-3"><ErrorBanner message={error} onRetry={load} /></div>}
+      {error && <div className="mt-3"><ErrorBanner message={error} onRetry={() => void load()} /></div>}
 
       {!loading && !error && tickets.length === 0 && <div className="mt-3">{vacio}</div>}
 
-      {!loading && !error && tickets.length > 0 && (
+      {!loading && tickets.length > 0 && (
         <TarjetaPapel className="mt-3 px-3">
           <ul className="divide-y divide-line">
             {tickets.map((t) => (
@@ -207,6 +240,6 @@ export default function AdminSupportPage() {
           </ul>
         </TarjetaPapel>
       )}
-    </div>
+    </TirarParaActualizar>
   );
 }

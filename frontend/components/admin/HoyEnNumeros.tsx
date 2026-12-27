@@ -75,7 +75,7 @@ export default function HoyEnNumeros({ token }: { token: string | null }) {
 
   if (compu) {
     return (
-      <TarjetaAdmin titulo="Hoy en números" className="admin-c12" testId="hoy-en-numeros">
+      <TarjetaAdmin titulo="Hoy en números" className="admin-c12 admin-hoy-numeros" testId="hoy-en-numeros">
         {error ? (
           <ErrorBanner message={error} onRetry={load} />
         ) : (

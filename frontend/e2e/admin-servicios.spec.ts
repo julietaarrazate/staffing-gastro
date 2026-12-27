@@ -1377,13 +1377,14 @@ test("en el teléfono, editar uno de una marca suelta marca su ícono y manda lo
   // En la compu su lista no ofrece las marcas sueltas: sigue en «Otro».
   await page.setViewportSize({ width: 1280, height: 800 });
   await renglon(page, "Google").click();
-  await expect(page.getByRole("dialog").getByLabel("Servicio")).toHaveValue("__otro");
+  await expect(page.getByRole("dialog").getByRole("combobox", { name: "Servicio" })).toHaveValue("__otro");
   await expect(page.getByRole("dialog").getByLabel("¿Cuál?")).toHaveValue("Google");
-  // Y al girar con la ventana abierta, cada ancho lo muestra a su manera.
+  // Y al girar con la ventana abierta, cada ancho lo muestra a su manera. Se pide la lista
+  // (`combobox`) y no el rótulo: por un instante todavía están los íconos del teléfono, con el mismo.
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(radio(hoja, "Servicio", "Google")).toBeChecked();
   await page.setViewportSize({ width: 1280, height: 800 });
-  await expect(page.getByRole("dialog").getByLabel("Servicio")).toHaveValue("__otro");
+  await expect(page.getByRole("dialog").getByRole("combobox", { name: "Servicio" })).toHaveValue("__otro");
 });
 
 /** Deja el pedido esperando hasta que la prueba lo suelte. */

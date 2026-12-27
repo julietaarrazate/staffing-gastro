@@ -145,7 +145,7 @@ export default function AdminSecurityPage() {
   // paso es una o dos tarjetas de la grilla de 12 (el alta, sin menú, a todo el ancho).
   const compu = useEsCompu();
   return (
-    <div className={compu ? "admin-grilla admin-grilla-alta" : "max-w-[640px]"}>
+    <div className={compu ? "admin-grilla" : "max-w-[640px]"}>
       <AdminHeading title="Seguridad" subtitle={BAJADA} />
       {/* Celular y tablet: el bloque está en todos los pasos; con la verificación
           activa lo dibuja `ActiveStep`, con sus acciones apoyadas. */}

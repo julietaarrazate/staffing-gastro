@@ -1,0 +1,80 @@
+/* La tira que queda cuando el bloque negro se fue para arriba: sigue a la barra,
+   que también es negra, así se lee como una sola cabecera más chica. */
+.tira {
+  position: fixed;
+  top: var(--chrome-top);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  display: flex;
+  height: 2.75rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 0 18px 4px;
+  border-radius: 0 0 20px 20px;
+  background: var(--color-pase-fondo, #0a0a0a);
+  color: #ffffff;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(-100%);
+  transition:
+    transform 0.25s cubic-bezier(0.2, 0, 0, 1),
+    opacity 0.15s ease,
+    visibility 0.25s;
+}
+.tira[data-vista="true"] {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+}
+:global(:root[data-theme="dark"]) .tira {
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.14);
+}
+.nombre {
+  flex: none;
+  font-family: var(--font-pase-tiza), "Comic Sans MS", cursive;
+  font-size: 1.5rem;
+  line-height: 1;
+}
+/* Entran los datos que entran: el segundo, si no hay lugar, baja a un renglón
+   que no se ve en vez de cortarse por la mitad. */
+.datos {
+  display: flex;
+  height: 1.25rem;
+  min-width: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  column-gap: 12px;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  color: rgb(255 255 255 / 0.75);
+}
+.datos > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.datos b {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+}
+/* Con poco alto (el teléfono acostado) la pantalla es para la lista. */
+@media (max-height: 480px) {
+  .tira {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tira {
+    transition: none;
+  }
+}
+@media print {
+  .tira {
+    display: none;
+  }
+}
