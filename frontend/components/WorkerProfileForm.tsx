@@ -55,12 +55,36 @@ type BorradorCv = { cv: CvValue; base: CvValue };
  *  se miden (ADR-0044, `lib/analitica.ts`). */
 const PRIVADAS: readonly Parte[] = ["sobre", "idiomas", "cv"];
 
+/** El tope de cada pedido: el mismo que usa `lib/api.ts` para el pase del socket. */
+const TOPE_MS = 12_000;
+/** Cuánto espera la pantalla, al abrirse, un guardado que sigue en camino. */
+const ESPERA_FILA_MS = 3_000;
+
 /**
  * Los guardados van de a uno: cada uno relee el perfil antes de escribir, y dos
- * a la vez se pisarían. La fila es del módulo, no de la pantalla: quien sale y
- * vuelve con un guardado en camino espera a que termine antes de releer.
+ * a la vez se pisarían. La fila es del módulo, no de la pantalla (quien sale y
+ * vuelve con un guardado en camino lo espera antes de releer) y de cada cuenta:
+ * quien entra con otra no hereda la espera.
  */
-let cola: Promise<unknown> = Promise.resolve();
+const filas = new Map<string, Promise<unknown>>();
+
+/** Partes de texto cuyo último guardado falló, para avisarlo aunque la persona
+ *  se haya ido de la pantalla. El CV no: lo elegido queda sólo en memoria y al
+ *  volver no hay nada que reintentar. */
+const fallas = new Map<string, string>();
+const claveFalla = (owner: string | null, parte: Parte) => `${owner ?? ""}:${parte}`;
+
+/** Las fallas que siguen teniendo algo escrito sin guardar. */
+function fallasDe(owner: string | null, borradores: BorradoresPerfil): Partial<Record<Parte, string>> {
+  const vigentes: Partial<Record<Parte, string>> = {};
+  for (const parte of PARTES) {
+    const mensaje = fallas.get(claveFalla(owner, parte));
+    if (!mensaje || parte === "cv") continue;
+    if (Object.keys(cambiosDe(borradores[parte])).length > 0) vigentes[parte] = mensaje;
+    else fallas.delete(claveFalla(owner, parte));
+  }
+  return vigentes;
+}
 
 export default function WorkerProfileForm() {
   const { token, user } = useAuth();
@@ -82,6 +106,8 @@ export default function WorkerProfileForm() {
   const [disponibleEnViaje, setDisponibleEnViaje] = useState<boolean | null>(null);
   const [errorDisponible, setErrorDisponible] = useState<string | null>(null);
   const existe = useRef(false);
+  // El primer guardado puede haber creado el perfil aunque no llegó la respuesta.
+  const altaSinRespuesta = useRef(false);
 
   const recibir = useCallback((p: WorkerProfile) => {
     existe.current = true;
@@ -92,20 +118,46 @@ export default function WorkerProfileForm() {
     if (!token) return;
     setLoading(true);
     setLoadError(null);
-    cola
-      .then(() => api.get<WorkerProfile>("/workers/me/profile", token))
-      .then((p) => {
-        recibir(p);
-        // Lo escrito que el servidor ya tiene no es un cambio pendiente.
-        setTextos(sinLosYaGuardados(leerBorradoresPerfil(owner), p));
-      })
-      .catch((err) => {
-        // Sólo un 404 real significa "todavía no hay perfil". Cualquier otro
-        // error (red, 5xx) NO puede interpretarse como eso: si lo hiciéramos,
-        // el próximo guardado haría POST y pisaría un perfil existente.
-        if (!isNotFound(err)) setLoadError(getErrorMessage(err, "No pudimos cargar tu perfil"));
-      })
-      .finally(() => setLoading(false));
+    const fila = filas.get(owner ?? "") ?? Promise.resolve();
+    const leer = () => api.get<WorkerProfile>("/workers/me/profile", token, TOPE_MS);
+    const aplicar = (p: WorkerProfile) => {
+      recibir(p);
+      setLoadError(null);
+      // Lo escrito que el servidor ya tiene no es un cambio pendiente.
+      const borradores = sinLosYaGuardados(leerBorradoresPerfil(owner), p);
+      setTextos(borradores);
+      setErrores((prev) => ({ ...prev, ...fallasDe(owner, borradores) }));
+    };
+    let plazo: ReturnType<typeof setTimeout> | undefined;
+    const enPlazo = Promise.race([
+      fila.then(() => true),
+      new Promise<boolean>((listo) => {
+        plazo = setTimeout(() => listo(false), ESPERA_FILA_MS);
+      }),
+    ]);
+    enPlazo.then((llego) => {
+      clearTimeout(plazo);
+      const primera = leer()
+        .then(aplicar)
+        .catch((err) => {
+          // Sólo un 404 real significa "todavía no hay perfil". Cualquier otro
+          // error (red, 5xx) NO puede interpretarse como eso: si lo hiciéramos,
+          // el próximo guardado haría POST y pisaría un perfil existente.
+          if (!isNotFound(err)) setLoadError(getErrorMessage(err, "No pudimos cargar tu perfil"));
+        })
+        .finally(() => setLoading(false));
+      if (llego) return;
+      // Se cargó sin esperar el guardado: cuando termine se vuelve a leer,
+      // salvo que ya haya otro detrás (ese trae lo suyo).
+      const sigue = () => (filas.get(owner ?? "") ?? fila) === fila;
+      Promise.all([fila, primera])
+        .then(async () => {
+          if (!sigue()) return;
+          const p = await leer();
+          if (sigue()) aplicar(p);
+        })
+        .catch(() => undefined);
+    });
   }, [token, owner, recibir]);
 
   useEffect(() => {
@@ -128,36 +180,56 @@ export default function WorkerProfileForm() {
   }, [owner, textos]);
 
   /** Guarda una parte: sólo sus cambios, encima de lo que tenga el servidor.
-   *  `alGuardar` corre apenas responde, aunque la pantalla ya no esté. */
-  function enviar(cambios: Partial<WorkerProfileInput>, alGuardar?: () => void): Promise<WorkerProfile> {
-    const turno = cola.then(async () => {
-      let p: WorkerProfile;
-      if (existe.current) {
-        // El endpoint reemplaza, no parchea, y la foto se sube desde otra
-        // pantalla: `saveProfilePart` relee el perfil justo antes de guardar.
-        p = await saveProfilePart(token, cambios);
-      } else {
-        // Todavía no hay perfil: no hay nada que preservar.
-        const payload: WorkerProfileInput = {
-          ...camposDe(valoresDe(null), disponibleSinPerfil),
-          cv_file: null,
-          cv_url: null,
-          cv_filename: null,
-          ...cambios,
-          photo_url: null,
-          birth_date: null,
-        };
-        p = await api.post<WorkerProfile>("/workers/me/profile", payload, token);
+   *  `alGuardar` y `alFallar` corren apenas termina, aunque la pantalla ya no
+   *  esté. */
+  function enviar(
+    cambios: Partial<WorkerProfileInput>,
+    { alGuardar, alFallar }: { alGuardar?: () => void; alFallar?: (err: unknown) => void } = {}
+  ): Promise<WorkerProfile> {
+    const cuenta = owner ?? "";
+    const turno = (filas.get(cuenta) ?? Promise.resolve()).then(async () => {
+      try {
+        if (!existe.current && altaSinRespuesta.current) {
+          try {
+            await api.getFresco<WorkerProfile>("/workers/me/profile", token, TOPE_MS);
+            existe.current = true;
+          } catch (err) {
+            if (!isNotFound(err)) throw err;
+          }
+        }
+        let p: WorkerProfile;
+        if (existe.current) {
+          // El endpoint reemplaza, no parchea, y la foto se sube desde otra
+          // pantalla: `saveProfilePart` relee el perfil justo antes de guardar.
+          p = await saveProfilePart(token, cambios, TOPE_MS);
+        } else {
+          // Todavía no hay perfil: no hay nada que preservar.
+          const payload: WorkerProfileInput = {
+            ...camposDe(valoresDe(null), disponibleSinPerfil),
+            cv_file: null,
+            cv_url: null,
+            cv_filename: null,
+            ...cambios,
+            photo_url: null,
+            birth_date: null,
+          };
+          altaSinRespuesta.current = true;
+          p = await api.post<WorkerProfile>("/workers/me/profile", payload, token, TOPE_MS);
+        }
+        alGuardar?.();
+        recibir(p);
+        return p;
+      } catch (err) {
+        alFallar?.(err);
+        throw err;
       }
-      alGuardar?.();
-      recibir(p);
-      return p;
     });
-    cola = turno.catch(() => undefined);
+    filas.set(cuenta, turno.catch(() => undefined));
     return turno;
   }
 
   function sacarError(parte: Parte) {
+    fallas.delete(claveFalla(owner, parte));
     setErrores((prev) => ({ ...prev, [parte]: undefined }));
   }
 
@@ -208,13 +280,18 @@ export default function WorkerProfileForm() {
     setGuardado(false);
     sacarError(parte);
     try {
-      await enviar(cambios, () => {
-        if (parte !== "cv" && enviadoTexto) olvidarGuardado(owner, parte, enviadoTexto);
+      await enviar(cambios, {
+        alGuardar: () => {
+          if (parte !== "cv" && enviadoTexto) olvidarGuardado(owner, parte, enviadoTexto);
+        },
+        alFallar: (err) => {
+          fallas.set(claveFalla(owner, parte), getErrorMessage(err, "No se pudo guardar el perfil"));
+        },
       });
-      // Lo que se haya escrito mientras viajaba no se tira.
+      // Lo que se haya escrito o elegido mientras viajaba no se tira.
       if (parte === "cv") {
         setBorradorCv((prev) =>
-          !prev || !enviadoCv || sameCv(prev.cv, enviadoCv.cv) ? null : { cv: prev.cv, base: enviadoCv.cv }
+          !prev || !enviadoCv ? prev : sameCv(prev.cv, enviadoCv.cv) ? null : { cv: prev.cv, base: enviadoCv.cv }
         );
       } else {
         setTextos((prev) => ({ ...prev, [parte]: despuesDeGuardar(prev[parte], enviadoTexto) }));
@@ -373,21 +450,23 @@ export default function WorkerProfileForm() {
 
   const error = abierta ? errores[abierta] : undefined;
 
+  // Una falla con la parte cerrada se avisa en su renglón.
+  const falloDe = (parte: Parte) =>
+    abierta === parte
+      ? null
+      : errores[parte]
+        ? "No se pudo guardar. Tocá para reintentar"
+        : parte === "cv" && errorSubida
+          ? "No se pudo subir el archivo. Tocá para reintentar"
+          : null;
+
   return (
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-5">
       <div className="tarjeta-compu tarjeta-compu-filas lg:col-span-8">
         <FilasSuaves enTarjeta>
           {PARTES.map((parte) => {
             const { texto, falta } = renglonDe(parte, perfil);
-            // Una falla con la parte cerrada se avisa en su renglón.
-            const fallo =
-              abierta === parte
-                ? null
-                : errores[parte]
-                  ? "No se pudo guardar. Tocá para reintentar"
-                  : parte === "cv" && errorSubida
-                    ? "No se pudo subir el archivo. Tocá para reintentar"
-                    : null;
+            const fallo = falloDe(parte);
             return (
               <button
                 key={parte}
@@ -410,8 +489,10 @@ export default function WorkerProfileForm() {
                   >
                     {texto}
                   </span>
-                  {fallo ? (
-                    <span role="alert" className="block text-caption font-semibold text-danger-text"> {fallo}</span>
+                  {guardando === parte ? (
+                    <span className="block text-caption font-semibold text-ink-soft"> Guardando…</span>
+                  ) : fallo ? (
+                    <span className="block text-caption font-semibold text-danger-text"> {fallo}</span>
                   ) : (
                     conCambios(parte) && (
                       <span className="block text-caption font-semibold text-danger-text"> Tenés cambios sin guardar</span>
@@ -452,6 +533,15 @@ export default function WorkerProfileForm() {
         <p role="status" className="text-sm font-medium text-success-text">
           {guardado ? "Perfil guardado" : ""}
         </p>
+      </div>
+
+      {/* El aviso va fuera de los renglones: dentro de un botón, un lector de
+          pantalla puede no anunciarlo. */}
+      <div role="alert" className="sr-only">
+        {PARTES.map((parte) => {
+          const fallo = falloDe(parte);
+          return fallo ? <p key={parte}>{`${TITULO_PARTE[parte]}: ${fallo}`}</p> : null;
+        })}
       </div>
 
       <ParteAbierta

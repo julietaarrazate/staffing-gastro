@@ -700,8 +700,8 @@ export const api = {
       timeoutMs,
       idempotencyKey,
     }),
-  put: <T>(path: string, body?: unknown, token?: string | null) =>
-    request<T>(path, { method: "PUT", body: body ? JSON.stringify(body) : undefined, token }),
+  put: <T>(path: string, body?: unknown, token?: string | null, timeoutMs?: number) =>
+    request<T>(path, { method: "PUT", body: body ? JSON.stringify(body) : undefined, token, timeoutMs }),
   patch: <T>(path: string, body?: unknown, token?: string | null) =>
     request<T>(path, { method: "PATCH", body: body ? JSON.stringify(body) : undefined, token }),
   del: <T>(path: string, body?: unknown, token?: string | null) =>

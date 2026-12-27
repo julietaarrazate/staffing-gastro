@@ -43,5 +43,15 @@ Código: `frontend/components/WorkerProfileForm.tsx`,
 - Sin perfil todavía, «Disponible» no se puede tocar mientras viaja el primer
   guardado (antes el toque se revertía solo).
 
+**Segunda revisión:**
+
+- Los guardados y la lectura se cortan a los 12 s. La pantalla espera 3 s el
+  guardado que viaja y si no, carga igual y se vuelve a leer cuando termina. La
+  fila es de cada cuenta. Si el primer guardado no contesta, antes de reintentar
+  se pregunta si el perfil ya se creó.
+- Un CV elegido mientras viaja un guardado sin cambios ya no se descarta.
+- El renglón dice «Guardando…», y la falla de un guardado de texto se sigue
+  viendo al volver a la pantalla. El aviso al lector de pantalla salió del botón.
+
 **Queda abierto:** el avance del perfil («4 de 5 partes», porcentaje) es una
 idea sin decidir y no se hizo.

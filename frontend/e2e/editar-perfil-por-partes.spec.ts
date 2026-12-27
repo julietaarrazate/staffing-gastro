@@ -413,3 +413,98 @@ test("si «Disponible» no se puede guardar, vuelve a como estaba y lo dice", as
   await expect(interruptor).toHaveAttribute("aria-checked", "true");
   await expect(page.getByRole("alert").filter({ hasText: "No se pudo cambiar" })).toBeVisible();
 });
+
+const NUNCA = () => new Promise<void>(() => {});
+const TARDO = "El servidor tardó demasiado en responder.";
+const REINTENTAR = "No se pudo guardar. Tocá para reintentar";
+const elegirPalermo = (page: Page) => parte(page, "Zona").getByLabel("Barrio").selectOption("Palermo");
+
+test("con un guardado sin respuesta, al volver la pantalla carga igual y se pone al día cuando contesta", async ({ page }) => {
+  const estado = await abrir(page);
+  const f = freno();
+  estado.enCamino = f.pasa;
+  await guardarZonaYCerrar(page);
+  await salir(page);
+  await page.goBack();
+  await expect(renglon(page, "Zona")).toContainText(SIN_GUARDAR, { timeout: 8_000 });
+  await expect(renglon(page, "Zona")).toContainText("Retiro, CABA");
+  f.soltar();
+  await expect(renglon(page, "Zona")).toContainText("Palermo, CABA");
+  await expect(renglon(page, "Zona")).not.toContainText(SIN_GUARDAR);
+});
+
+test("un guardado sin respuesta se corta y la hoja lo dice", async ({ page }) => {
+  const estado = await abrir(page);
+  estado.enCamino = NUNCA();
+  await renglon(page, "Zona").click();
+  await elegirPalermo(page);
+  await parte(page, "Zona").getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(parte(page, "Zona").getByText(TARDO)).toBeVisible({ timeout: 16_000 });
+});
+
+test("sin perfil: si el alta se creó pero no llegó la respuesta, reintentar no crea otra", async ({ page }) => {
+  const estado = await abrir(page, {}, "light", (e) => void (e.sinPerfil = true));
+  estado.enCamino = NUNCA();
+  await renglon(page, "Zona").click();
+  await elegirPalermo(page);
+  const guardar = parte(page, "Zona").getByRole("button", { name: "Guardar", exact: true });
+  await guardar.click();
+  await expect(parte(page, "Zona").getByText(TARDO)).toBeVisible({ timeout: 16_000 });
+  estado.sinPerfil = false;
+  estado.enCamino = null;
+  await guardar.click();
+  await expect(parte(page, "Zona")).toHaveCount(0);
+  expect(estado.puts).toHaveLength(1);
+  expect(estado.posts).toHaveLength(0);
+});
+
+test("un link pegado mientras viaja un guardado sin cambios no se descarta", async ({ page }) => {
+  const estado = await abrir(page);
+  const f = freno();
+  estado.enCamino = f.pasa;
+  await renglon(page, "CV").click();
+  await parte(page, "CV").getByRole("button", { name: "Guardar", exact: true }).click();
+  await parte(page, "CV").getByRole("textbox").fill("https://ejemplo.com/cv.pdf");
+  f.soltar();
+  await expect(parte(page, "CV")).toHaveCount(0);
+  await expect(renglon(page, "CV")).toContainText(SIN_GUARDAR);
+  await renglon(page, "CV").click();
+  await expect(parte(page, "CV").getByRole("textbox")).toHaveValue("https://ejemplo.com/cv.pdf");
+});
+
+test("mientras viaja un guardado el renglón dice «Guardando…»", async ({ page }) => {
+  const estado = await abrir(page, {}, "light", (e) => void (e.sinPerfil = true));
+  const f = freno();
+  estado.enCamino = f.pasa;
+  await guardarZonaYCerrar(page);
+  await expect(renglon(page, "Zona")).toContainText("Guardando…");
+  await expect(renglon(page, "Zona")).not.toContainText(SIN_GUARDAR);
+  f.soltar();
+  await expect(renglon(page, "Zona")).not.toContainText("Guardando…");
+});
+
+test("si se va y el guardado falla, al volver el renglón lo dice", async ({ page }) => {
+  const estado = await abrir(page);
+  const f = freno();
+  estado.enCamino = f.pasa;
+  estado.error = "No pudimos validar la zona.";
+  await guardarZonaYCerrar(page);
+  await salir(page);
+  f.soltar();
+  await page.goBack();
+  await expect(renglon(page, "Zona")).toContainText(REINTENTAR);
+  await renglon(page, "Zona").click();
+  await expect(parte(page, "Zona").getByText("No pudimos validar la zona.")).toBeVisible();
+});
+
+test("el aviso de una falla se anuncia fuera del botón del renglón", async ({ page }) => {
+  const estado = await abrir(page);
+  const f = freno();
+  estado.enCamino = f.pasa;
+  estado.error = "No pudimos validar la zona.";
+  await guardarZonaYCerrar(page);
+  f.soltar();
+  await expect(renglon(page, "Zona")).toContainText(REINTENTAR);
+  await expect(page.locator("button [role=alert]")).toHaveCount(0);
+  await expect(page.getByRole("alert").filter({ hasText: `Zona: ${REINTENTAR}` })).toHaveCount(1);
+});
