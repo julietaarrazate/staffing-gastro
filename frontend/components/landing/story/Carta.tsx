@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { formatArs, plural } from "@/lib/format";
 import type { SubscriptionPlan } from "@/lib/types";
+import { RESPALDO } from "../planes";
 
 /**
  * PRECIOS. Responde "¿cuánto sale?" después de la historia, cuando ya hay
@@ -14,23 +15,12 @@ import type { SubscriptionPlan } from "@/lib/types";
  * del mes, un cuadradito por turno, para que la diferencia se vea antes de
  * leerla. Pro, sin tope, es una barra llena.
  *
- * El HTML del servidor trae `RESPALDO`, copia literal de
+ * El HTML del servidor trae `RESPALDO` (`../planes`), copia literal de
  * backend/app/modules/subscription/domain/plans.py; después se pide
  * GET /subscription/plans/public y, si responde bien, gana la API (una sola
  * fuente de verdad). Antes la sección dependía sólo del fetch: con el backend
  * de Render dormido no aparecía, y "/#precios" caía en cualquier lado.
  */
-const RESPALDO: SubscriptionPlan[] = [
-  { code: "inicial", name: "Inicial", price_ars: 9900, max_turnos_mes: 5, features: ["Hasta 5 turnos completados por mes", "Soporte por email"] },
-  { code: "basico", name: "Básico", price_ars: 20000, max_turnos_mes: 15, features: ["Hasta 15 turnos completados por mes", "Soporte prioritario"] },
-  {
-    code: "pro",
-    name: "Pro",
-    price_ars: 45000,
-    max_turnos_mes: null,
-    features: ["Turnos completados ilimitados", "Soporte prioritario", "Destacado en la lista de turnos"],
-  },
-];
 
 /** El tope del mes, dibujado: un cuadradito por turno (3, 15) o una barra
  *  llena si no hay tope. */

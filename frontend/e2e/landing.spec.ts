@@ -383,6 +383,22 @@ test("en la compu, la comanda acompaña al título: cada puesto sale con su pedi
   }
 });
 
+// Julieta, 2026-12-27: las tarjetas dicen «Identidad verificada» y un puntaje; tiene que poder saberse que son inventadas.
+for (const [width, height] of [[320, 568], [390, 844], [1440, 900]]) {
+  test(`el pie dice que las personas, los locales y los pagos son de ejemplo, a ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await sinSesion(page);
+    await page.goto("/");
+    await pasarApertura(page);
+    const aviso = page.locator("footer").getByText("Las personas, los locales y los pagos que ves son de ejemplo.", { exact: true });
+    await aviso.scrollIntoViewIfNeeded();
+    await expect(aviso).toBeVisible();
+    const caja = (await aviso.boundingBox())!;
+    expect(caja.x).toBeGreaterThanOrEqual(0);
+    expect(caja.x + caja.width).toBeLessThanOrEqual(width);
+  });
+}
+
 // Julieta, 2026-12-24: el papel arrugado sí, el bollo no. Hay una hoja corta y una larga, según el alto de la ventana.
 // 719 y 720 son los dos lados del corte: con la larga en 1366x680, el sello pisaba lo que se paga.
 for (const [width, height, hoja] of [[1536, 730, "largo"], [1920, 1080, "largo"], [1280, 720, "largo"], [1280, 719, "corto"], [1366, 680, "corto"], [1280, 577, "corto"], [768, 1024, "corto"]] as const) {
@@ -404,8 +420,14 @@ for (const [width, height, hoja] of [[1536, 730, "largo"], [1920, 1080, "largo"]
         nombre.textContent = puesto;
         const [desde, hasta] = papel.querySelectorAll(".pase-comanda-horas b");
         [desde.textContent, hasta.textContent] = ["19", "24"];
-        // Con «reducir movimiento» el tamaño nuevo llega en el cuadro que sigue.
-        await new Promise((listo) => requestAnimationFrame(() => requestAnimationFrame(listo)));
+        // El tamaño nuevo llega con una transición, aunque con «reducir movimiento» dure 0,01 ms: con la máquina
+        // ocupada, esperar dos cuadros a veces no alcanzaba. Se espera a que no quede ninguna en marcha.
+        for (;;) {
+          papel.getBoundingClientRect();
+          const enMarcha = papel.getAnimations({ subtree: true });
+          if (!enMarcha.length) break;
+          await Promise.allSettled(enMarcha.map((a) => a.finished));
+        }
         const caja = (e: Element) => {
           const r = document.createRange();
           r.selectNodeContents(e);

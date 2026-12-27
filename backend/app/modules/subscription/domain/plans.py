@@ -27,6 +27,9 @@ class Plan:
     features: tuple[str, ...] = field(default_factory=tuple)
 
 
+# `features` se muestra tal cual en «Mi plan» y en /historia: va sólo lo que la
+# app hace hoy. «Soporte prioritario» y «Destacado en la lista de turnos» salieron
+# el 2026-12-27 porque no existen; vuelven cuando estén hechos.
 PLANS: dict[str, Plan] = {
     # Sin plan gratis desde ADR-0020 (2026-10-22): un escalón de entrada pago
     # filtra a quien entra sólo a mirar o copiar, y el que es comercio de
@@ -43,18 +46,14 @@ PLANS: dict[str, Plan] = {
         name="Básico",
         price_ars=Decimal("20000"),
         max_turnos_mes=15,
-        features=("Hasta 15 turnos completados por mes", "Soporte prioritario"),
+        features=("Hasta 15 turnos completados por mes", "Soporte por email"),
     ),
     "pro": Plan(
         code="pro",
         name="Pro",
         price_ars=Decimal("45000"),
         max_turnos_mes=None,
-        features=(
-            "Turnos completados ilimitados",
-            "Soporte prioritario",
-            "Destacado en la lista de turnos",
-        ),
+        features=("Turnos completados ilimitados", "Soporte por email"),
     ),
 }
 

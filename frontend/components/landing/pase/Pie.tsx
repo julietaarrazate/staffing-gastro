@@ -11,7 +11,9 @@ import PinVivo from "./PinVivo";
  * gigante es un detalle, no se ve entero: asoman el pin, el palo de la «d» y
  * el arco de arriba de las letras, como en la referencia del diseñador.
  * Primero, el isotipo, la marca con el rubro y la ciudad (lo que un buscador
- * usa para ubicar la página) y los derechos; después, las cuatro redes con el
+ * usa para ubicar la página), los derechos y el aviso de que lo que se ve es
+ * inventado (Julieta, 2026-12-27: las tarjetas dicen «Identidad verificada» y
+ * muestran un puntaje); después, las cuatro redes con el
  * ícono real de cada una, compartir y lo legal (las páginas públicas pasaron
  * al menú de arriba el 2026-12-15, a prueba). En celular y tablet va todo
  * centrado (Julieta, 2026-12-13: «así se ve más prolijo»); en la compu, lo
@@ -40,6 +42,7 @@ export default function Pie() {
             <br />
             Todos los derechos reservados.
           </p>
+          <p className="mt-4 text-sm leading-snug sm:text-base">Las personas, los locales y los pagos que ves son de ejemplo.</p>
         </div>
         <div className="lg:-mb-3">
           {/* `role="list"` explícito: sin viñetas, Safari le saca a la lista su rol. */}

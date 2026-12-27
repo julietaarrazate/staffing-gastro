@@ -5,7 +5,9 @@ turnos completados, ADR-0048; básico más, pro ilimitado), `subscribe` con el f
 y encendido (`FakeBillingGateway`), config de planes y auth (401/404/403).
 """
 
+import re
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 from httpx import AsyncClient
@@ -13,6 +15,7 @@ from httpx import AsyncClient
 from app.core.config import settings
 from app.main import app
 from app.modules.subscription.api.dependencies import get_billing_gateway
+from app.modules.subscription.domain.plans import list_plans
 from app.modules.subscription.infrastructure.fake_billing_gateway import (
     FakeBillingGateway,
 )
@@ -261,6 +264,19 @@ async def test_get_plans_public_needs_no_auth_and_matches_catalog(client: AsyncC
     assert Decimal(str(basico["price_ars"])) == Decimal("20000")
     assert basico["max_turnos_mes"] == 15
     assert len(basico["features"]) > 0
+    # Sólo lo que la app hace hoy: ni prioridad en el soporte ni turnos destacados.
+    beneficios = " · ".join(f for p in plans for f in p["features"]).lower()
+    assert "prioritari" not in beneficios
+    assert "destacad" not in beneficios
+
+
+async def test_la_web_ofrece_los_mismos_beneficios_que_el_servidor():
+    """`landing/planes.ts` es la copia que se ve mientras la API no contesta. La
+    misma comprobación está en `planes.test.ts`; acá corre también cuando sólo
+    cambia el servidor."""
+    web = Path(__file__).resolve().parents[2] / "frontend" / "components" / "landing" / "planes.ts"
+    copia = re.findall(r"features: \[([^\]]*)\]", web.read_text(encoding="utf-8"))
+    assert [re.findall(r'"([^"]+)"', c) for c in copia] == [list(p.features) for p in list_plans()]
 
 
 # --- Auth -----------------------------------------------------------------
