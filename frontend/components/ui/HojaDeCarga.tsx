@@ -56,7 +56,7 @@ export default function HojaDeCarga({
       {contenido}
     </Sheet>
   ) : (
-    <Modal open={abierta} onClose={onCerrar} title={titulo} ancha={ancha}>
+    <Modal open={abierta} onClose={onCerrar} title={titulo} conCruz ancha={ancha}>
       {contenido}
     </Modal>
   );

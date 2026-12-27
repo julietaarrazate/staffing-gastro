@@ -87,8 +87,8 @@ test("quien recién empieza no ve ceros ni una identidad que no verificó", asyn
   await abrir(page, NUEVA);
   await expect(bloque(page)).toContainText("Nuevo en Oído");
   await expect(bloque(page)).not.toContainText(/Reputación|Turnos|Años|Identidad verificada|0/);
-  for (const invita of ["+ Elegí tu oficio", "+ Elegí tu zona", "+ Contá tu experiencia", "+ Sumá idiomas y cursos", "+ Subí tu CV"]) {
-    await expect(page.getByRole("button", { name: invita })).toBeVisible();
+  for (const invita of ["Elegí tu oficio", "Elegí tu zona", "Contá tu experiencia", "Sumá idiomas y cursos", "Subí tu CV"]) {
+    await expect(page.getByRole("button", { name: new RegExp(invita) })).toBeVisible();
   }
   await expect(page.getByTestId("falta")).toHaveCount(5);
 });
@@ -234,15 +234,17 @@ test("en los años de oficio lo que se ve es lo que se guarda", async ({ page })
   expect(estado.puts[0].years_experience).toBe(80);
 });
 
-for (const [tema, filete] of [["light", false], ["dark", true]] as const) {
-  test(`${tema}: el filete claro del puesto elegido es sólo de noche`, async ({ page }) => {
+for (const [tema, tinta] of [["light", "rgb(10, 10, 10)"], ["dark", "rgb(255, 255, 255)"]] as const) {
+  test(`${tema}: el puesto elegido se distingue por el aro de tinta`, async ({ page }) => {
     await abrir(page);
     await setTheme(page, tema);
     await page.reload();
     await page.getByRole("button", { name: /^Oficio\s/ }).click();
-    const elegida = page.getByRole("dialog").getByRole("button", { name: "Bartender" });
-    const borde = await elegida.evaluate((e) => getComputedStyle(e).borderTopColor);
-    expect(borde === "rgba(255, 255, 255, 0.28)").toBe(filete);
+    const hoja = page.getByRole("dialog");
+    const aro = (nombre: string) =>
+      hoja.getByRole("button", { name: nombre }).locator(":scope > span").first().evaluate((e) => getComputedStyle(e).boxShadow);
+    expect(await aro("Bartender")).toContain(tinta);
+    expect(await aro("Barista")).not.toContain(tinta);
   });
 }
 
@@ -252,6 +254,7 @@ for (const [ancho, alto] of [[360, 640], [1024, 560]]) {
     await abrir(page);
     await page.getByRole("button", { name: /^Oficio\s/ }).click();
     const dialogo = page.getByRole("dialog", { name: "Oficio" });
+    await dialogo.getByRole("button", { name: "Ver más puestos" }).click();
     const ultimo = dialogo.getByRole("button", { name: "Maestranza y limpieza" });
     await expect(ultimo).toBeVisible();
     await page.waitForTimeout(600); // la hoja termina de subir

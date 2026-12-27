@@ -27,7 +27,11 @@ export default function GrillaOficios({
   todos?: boolean;
 }) {
   const [abierta, setAbierta] = useState(todos);
-  const visibles = abierta ? ORDEN : ORDEN.filter((s) => A_LA_VISTA.includes(s) || elegidos.includes(s));
+  // Lo que venía elegido no se esconde al destildarlo: si no, desaparece bajo el dedo.
+  const [alAbrir] = useState(elegidos);
+  const visibles = abierta
+    ? ORDEN
+    : ORDEN.filter((s) => A_LA_VISTA.includes(s) || elegidos.includes(s) || alAbrir.includes(s));
   return (
     <div role="group" aria-label={etiqueta} className="grid grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))] gap-y-2.5">
       {visibles.map((puesto) => {

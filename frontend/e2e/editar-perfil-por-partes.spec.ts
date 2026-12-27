@@ -96,13 +96,13 @@ for (const theme of ["light", "dark"] as const) {
     await page.setViewportSize({ width: 390, height: 844 });
     const estado = await abrir(page, {}, theme);
     await expect(renglon(page, "Zona")).toHaveAccessibleName(/Zona\s+Retiro, CABA/);
-    await expect(renglon(page, "Oficio")).toHaveAccessibleName(/Oficio\s+Mozo\/a\s+Bartender\s+\+1\s*: Cajero\/a/);
+    await expect(renglon(page, "Oficio")).toHaveAccessibleName(/Oficio\s+Mozo\/a, Bartender, Cajero\/a/);
     await expect(page.getByTestId("bloque-perfil")).toContainText(/4\s*Años/);
     await expect(renglon(page, "Sobre mí")).toContainText("Seis años en salón y barra.");
     for (const dato of ["Español", "Manipulación de alimentos"]) {
       await expect(renglon(page, "Idiomas y certificaciones")).toContainText(dato);
     }
-    await expect(renglon(page, "CV")).toContainText("+ Subí tu CV");
+    await expect(renglon(page, "CV")).toContainText("Subí tu CV");
     await expect(renglon(page, "CV").getByTestId("falta")).toBeVisible();
     await expect(page.getByTestId("falta")).toHaveCount(1);
     // Ni el porcentaje ni «4 de 5 partes»: es una idea sin decidir.
@@ -152,7 +152,7 @@ test("guardar una parte manda lo tocado y el resto como está en el servidor", a
     "bio", "birth_date", "certifications", "city", "cv_file", "cv_filename", "cv_url",
     "is_available", "languages", "latitude", "longitude", "photo_url", "skills", "years_experience",
   ]);
-  await expect(renglon(page, "Oficio")).toContainText("+2: Cajero/a, Runner");
+  await expect(renglon(page, "Oficio")).toContainText("Mozo/a, Bartender, Cajero/a, Runner");
   await expect(page.getByTestId("bloque-perfil")).toContainText(/6\s*Años/);
 });
 
@@ -198,22 +198,21 @@ test("un error del servidor se ve en la hoja y no se pierde lo escrito", async (
   await expect(renglon(page, "CV")).toContainText("Cargado como link");
 });
 
-test("las habilidades llevan la esquina de botón y la elegida, además, el tilde", async ({ page }) => {
+test("cada habilidad lleva su ícono y la elegida, además, el tilde", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await abrir(page);
   await renglon(page, "Oficio").click();
   const grupo = parte(page, "Oficio").getByRole("group", { name: "Habilidades" });
+  await grupo.getByRole("button", { name: "Ver más puestos" }).click();
   await expect(grupo.getByRole("button")).toHaveCount(20);
   const elegida = grupo.getByRole("button", { name: "Mozo/a" });
-  const otra = grupo.getByRole("button", { name: "Runner" });
-  for (const boton of [elegida, otra]) {
-    await expect(boton).toHaveCSS("border-radius", "12px");
-    expect((await boton.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  }
-  // La elegida cambia el cuadradito de su oficio por el tilde.
-  await expect(elegida.locator("[data-oficio]")).toHaveCount(0);
-  await expect(elegida.locator("svg")).toHaveCount(1);
-  await expect(otra.locator('[data-oficio="runner"]')).toHaveCount(1);
+  const otra = grupo.getByRole("button", { name: "Barista" });
+  for (const boton of [elegida, otra]) expect((await boton.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // El ícono no se cambia por el tilde: el tilde va aparte.
+  await expect(elegida.locator('[data-oficio="mozo"]')).toHaveCount(1);
+  await expect(elegida.locator("svg")).toHaveCount(2);
+  await expect(otra.locator('[data-oficio="barista"]')).toHaveCount(1);
+  await expect(otra.locator("svg")).toHaveCount(1);
 });
 
 test("«Disponible» queda a la vista y se guarda al tocarlo", async ({ page }) => {
@@ -246,7 +245,7 @@ test("a 1280 la parte se abre en un cartel centrado, Escape la cierra y el foco 
   await cartel.getByLabel("Idiomas").fill("Español, Inglés");
   await cartel.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(cartel).toHaveCount(0);
-  await expect(renglon(page, "Idiomas y certificaciones")).toContainText("Español · Inglés");
+  await expect(renglon(page, "Idiomas y certificaciones")).toContainText("Español, Inglés");
   expect(estado.puts[0].languages).toEqual(["Español", "Inglés"]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

@@ -47,6 +47,26 @@ parecen un formulario. Lo de arriba queda como historia; lo que vale es esto:
 - El taco del almanaque es una pieza compartida (`components/almanaque/Taco.tsx`) entre
   «Servicios» y el evento.
 
-Estado: programado, tipos, estilo, unitarias y compilación en verde. **Falta** adaptar las E2E del
-evento y del perfil, la revisión de otro agente y la suite completa. El aspecto espera el visto
+## La opción D, la elegida, el mismo día
+
+Pedido: Julieta, sobre la lámina de tres opciones. Es la de arriba (la C) con:
+
+- Los cuadraditos de ícono, todos en negro. El color sale de un solo renglón de
+  `app/globals.css` (`--cuadro-fondo` y `--cuadro-tinta`), para poder aclararlo.
+- Las listas dentro de una tarjeta blanca de esquinas 22px y los rótulos en
+  mayúsculas chicas.
+- «−», «+», flechas de mes y volver: en el gris biselado de Administración.
+
+Y tres ajustes prometidos: «Seguir» queda siempre a la vista arriba del menú;
+con el día elegido el almanaque se achica a un renglón («Sábado 9 de enero»,
+cuántos días faltan) y con un toque vuelve; el paso «Publicar» lleva los íconos
+en negro.
+
+Al probarlo salieron y se arreglaron: el taco tapaba el «Seguir» en pantallas
+bajas; el cartel de la compu había perdido su cruz (queda pegada arriba); un
+puesto que venía elegido desaparecía de la grilla al destildarlo; con la letra
+al doble el título de la hoja no entraba a 320 px.
+
+Las E2E del evento y del perfil se reescribieron para estas pantallas (las que
+traía el guardado eran de un borrador posterior). El aspecto espera el visto
 bueno de Julieta.

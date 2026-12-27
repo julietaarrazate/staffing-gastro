@@ -500,7 +500,7 @@ export default function WorkerProfileForm() {
           : null;
 
   return (
-    <div className="flex flex-col gap-2.5 lg:grid lg:grid-cols-12 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-5 lg:gap-y-4">
+    <div className={`${estilos.compacta} flex flex-col gap-2.5 lg:grid lg:grid-cols-12 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-5 lg:gap-y-4`}>
       <section className="flex flex-col gap-1.5 lg:col-span-5">
         <h2 className={estilos.rotulo}>{perfil ? "Así te ve el comercio" : "Así te va a ver el comercio"}</h2>
         <BloquePerfil perfil={perfil} nombre={nombre} onFoto={guardarFoto} />

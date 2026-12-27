@@ -195,7 +195,7 @@ export default function Sheet({
               >
                 <span className="manija-suave" />
               </div>
-              {title && <h3 className="px-14 text-center text-lg font-extrabold leading-tight text-ink">{title}</h3>}
+              {title && <h3 className="px-[min(3.5rem,18vw)] text-center text-lg font-extrabold leading-tight text-ink">{title}</h3>}
               {cruz && (
                 <button
                   type="button"

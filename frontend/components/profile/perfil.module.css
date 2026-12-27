@@ -7,6 +7,18 @@
   color: var(--color-ink-soft);
 }
 
+/* En el teléfono la ficha entra entera, sin desplazar: renglones y rótulo más
+   juntos que en el resto de las listas. */
+@media (max-width: 1023px) {
+  .compacta li > button {
+    min-height: 56px;
+    padding-block: 6px;
+  }
+  .compacta h2:not(.rotulo) {
+    padding-block: 4px 6px;
+  }
+}
+
 /* ── El bloque ── */
 /* Con la letra grande el nombre baja entero en vez de partirse al lado de la foto. */
 .persona {
