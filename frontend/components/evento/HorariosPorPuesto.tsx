@@ -1,13 +1,17 @@
 "use client";
 
-import ShiftDayHint from "@/components/ShiftDayHint";
+import { CuandoCorto } from "@/components/turno/CuandoEs";
+import { CuadroOficio } from "@/components/ui";
+import { armarCuando, partesDe } from "@/lib/cuando";
 import { avisoDelPuesto, igualAlEvento, type RolEvento } from "@/lib/evento";
 import { SKILL_LABELS } from "@/lib/types";
-import { finConDiaResuelto, resolverHorario, terminaAlDiaSiguiente } from "@/lib/turno-horario";
+import { resolverHorario } from "@/lib/turno-horario";
+import { cn } from "@/lib/cn";
+import estilos from "./evento.module.css";
 
 /**
- * Debajo del horario del evento: una línea por renglón de puesto y, para el que
- * entra a otra hora, sus dos campos (cargados con el horario del evento).
+ * Debajo del horario del evento: un renglón por puesto y, para el que entra a
+ * otra hora, sus horas (arrancan con las del evento).
  */
 export default function HorariosPorPuesto({
   roles,
@@ -26,7 +30,7 @@ export default function HorariosPorPuesto({
   const lineas = roles.filter((r) => evento.valido || r.propio);
   if (lineas.length === 0) return null;
   return (
-    <ul aria-label="Horario de cada puesto" className="divide-y divide-line">
+    <ul aria-label="Horario de cada puesto" className={cn(estilos.tarjeta, "divide-y divide-line px-3")}>
       {lineas.map((rol) => {
         const grupo = roles.slice(0, roles.indexOf(rol) + 1).filter((r) => r.position === rol.position).length;
         const deGrupo = grupo > 1 ? `, grupo ${grupo}` : "";
@@ -34,10 +38,14 @@ export default function HorariosPorPuesto({
         const para = `${SKILL_LABELS[rol.position]}${deGrupo}`;
         const aviso = rol.propio ? avisoDelPuesto(rol.startAt, rol.endAt, inicioDelEvento, finDelEvento) : null;
         return (
-          <li key={rol.key} id={`horario-${rol.key}`} data-testid="horario-puesto" className="py-1">
-            <div className="flex items-center justify-between gap-3">
-              <span className="min-w-0 text-sm font-semibold text-ink">
-                {nombre} ({rol.count}) · {rol.propio ? "horario propio" : "mismo horario"}
+          <li key={rol.key} id={`horario-${rol.key}`} data-testid="horario-puesto" className="py-0.5">
+            <div className="flex flex-wrap items-center gap-x-2">
+              <CuadroOficio position={rol.position} size="xs" />
+              <span className="min-w-[min(7rem,100%)] flex-1 text-[0.8125rem] text-ink">
+                <b>
+                  {nombre} ({rol.count})
+                </b>{" "}
+                · {rol.propio ? "horario propio" : "mismo horario"}
               </span>
               <button
                 type="button"
@@ -50,7 +58,7 @@ export default function HorariosPorPuesto({
                   )
                 }
                 aria-label={rol.propio ? `Usar el horario del evento para ${para}` : `Otro horario para ${para}`}
-                className="min-h-11 shrink-0 text-sm font-semibold text-primary-text underline"
+                className="ml-auto min-h-11 max-w-[8rem] text-right text-xs font-bold leading-tight text-ink underline underline-offset-4"
               >
                 {rol.propio ? "Usar el del evento" : "Otro horario"}
               </button>
@@ -59,6 +67,7 @@ export default function HorariosPorPuesto({
               <HorarioPropio
                 rol={rol}
                 nombre={para}
+                diaDelEvento={inicioDelEvento.slice(0, 10)}
                 onCambiar={(cambio) => {
                   const { startAt, endAt } = { ...rol, ...cambio };
                   const sigueAlEvento = igualAlEvento(startAt, endAt, inicioDelEvento, finDelEvento);
@@ -67,7 +76,7 @@ export default function HorariosPorPuesto({
               />
             )}
             {aviso && (
-              <p data-testid="otro-dia" className="mt-1 pb-1 text-sm font-bold text-warning-text">
+              <p data-testid="otro-dia" className="mb-2 rounded-[10px] bg-warning-tint px-2.5 py-1.5 text-sm font-bold text-warning-text">
                 {aviso}
               </p>
             )}
@@ -83,52 +92,32 @@ export default function HorariosPorPuesto({
 function HorarioPropio({
   rol,
   nombre,
+  diaDelEvento,
   onCambiar,
 }: {
   rol: RolEvento;
   nombre: string;
+  diaDelEvento: string;
   onCambiar: (cambio: Partial<RolEvento>) => void;
 }) {
   const horario = resolverHorario(rol.startAt, rol.endAt);
+  const partes = partesDe(rol.startAt, rol.endAt);
   return (
-    <div
-      role="group"
-      aria-label={`Horario de ${nombre}`}
-      className="mt-1 flex flex-col gap-3 pb-1 lg:flex-row"
-      data-testid="horario-propio"
-    >
-      <label className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="text-xs font-semibold text-ink-soft">Inicio de este puesto</span>
-        <input
-          type="datetime-local"
-          value={rol.startAt}
-          onChange={(e) => onCambiar({ startAt: e.target.value, endAt: finConDiaResuelto(e.target.value, rol.endAt) })}
-          aria-invalid={horario.errorInicio ? true : undefined}
-          className="campo min-h-[44px] min-w-0 rounded-[var(--radius-input)] px-3 text-body text-ink"
-        />
-        {horario.errorInicio && (
-          <span role="alert" className="text-sm font-semibold text-danger-text">
-            {horario.errorInicio}
-          </span>
-        )}
-      </label>
-      <label className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="text-xs font-semibold text-ink-soft">Fin de este puesto</span>
-        <input
-          type="datetime-local"
-          value={rol.endAt}
-          onChange={(e) => onCambiar({ endAt: finConDiaResuelto(rol.startAt, e.target.value, rol.endAt) })}
-          aria-invalid={horario.errorFin ? true : undefined}
-          className="campo min-h-[44px] min-w-0 rounded-[var(--radius-input)] px-3 text-body text-ink"
-        />
-        {horario.errorFin ? (
-          <span role="alert" className="text-sm font-semibold text-danger-text">
-            {horario.errorFin}
-          </span>
-        ) : (
-          <ShiftDayHint value={horario.fin} alDiaSiguiente={horario.alDiaSiguiente || terminaAlDiaSiguiente(rol.startAt, horario.fin)} />
-        )}
-      </label>
+    <div role="group" aria-label={`Horario de ${nombre}`} className="pb-2" data-testid="horario-propio">
+      <CuandoCorto
+        id={`horario-${rol.key}`}
+        nombre={nombre}
+        valor={{ ...partes, dia: partes.dia || diaDelEvento }}
+        onCambiar={(valor) => {
+          const { inicio, fin } = armarCuando(valor);
+          onCambiar({ startAt: inicio, endAt: fin });
+        }}
+      />
+      {[horario.errorInicio, horario.errorFin].filter(Boolean).map((error) => (
+        <p key={error} role="alert" className="mt-1 text-sm font-semibold text-danger-text">
+          {error}
+        </p>
+      ))}
     </div>
   );
 }

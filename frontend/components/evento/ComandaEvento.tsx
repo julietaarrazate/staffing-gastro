@@ -7,16 +7,18 @@ import {
   type RolEvento,
 } from "@/lib/evento";
 import { SKILL_LABELS } from "@/lib/types";
-import { formatShiftDayLong, formatShiftTime, localInputToArgentinaISO } from "@/lib/datetime";
+import { formatShiftTime, localInputToArgentinaISO } from "@/lib/datetime";
 import { resolverHorario } from "@/lib/turno-horario";
+import { diaCompleto, diaDeSemana, sumarDias } from "@/lib/cuando";
+import { CuadroOficio } from "@/components/ui";
+import HojitaFecha from "@/components/turno/HojitaFecha";
 
-const tramo = (desde: string, hasta: string) =>
-  `${formatShiftTime(localInputToArgentinaISO(desde))} → ${formatShiftTime(localInputToArgentinaISO(hasta))}`;
+const hora = (local: string) => formatShiftTime(localInputToArgentinaISO(local));
 
 /**
- * La comanda del evento: cuándo, dónde, un renglón por puesto (cantidad × pago)
- * y los totales. Va en el último paso y, en la compu, en el costado desde el
- * principio (lo que falta lo dice).
+ * La comanda del evento: cuándo, dónde y un renglón por puesto. En el costado
+ * de la compu lleva además el nombre, los totales y los extras (en el celular
+ * eso ya está en el bloque negro y en las fichas).
  */
 export default function ComandaEvento({
   nombre,
@@ -26,61 +28,89 @@ export default function ComandaEvento({
   roles,
   extras,
 }: {
-  nombre: string;
+  /** Sin nombre (`undefined`) no van ni el nombre ni los totales. */
+  nombre?: string;
   startAt: string;
   endAt: string;
   lugar: string | null;
   roles: RolEvento[];
-  extras: string[];
+  extras?: string[];
 }) {
   const horario = resolverHorario(startAt, endAt);
-  const cuando = horario.valido
-    ? `${formatShiftDayLong(localInputToArgentinaISO(startAt))} · ${tramo(startAt, horario.fin)}`
-    : null;
+  const dia = horario.valido ? startAt.slice(0, 10) : "";
+  const diaFin = horario.valido ? horario.fin.slice(0, 10) : "";
+  const completo = nombre !== undefined;
   const todoPago = roles.length > 0 && roles.every((r) => Number(r.payAmount) > 0);
   return (
     <div>
-      <p className="break-words text-lg font-extrabold leading-tight text-ink">
-        {nombre.trim() || <span className="text-ink-soft">Sin nombre todavía</span>}
-      </p>
-      <p className="mt-1 text-sm text-ink-soft first-letter:uppercase">{cuando ?? "Día y horario sin definir"}</p>
-      <p className="break-words text-sm text-ink-soft">{lugar ?? "Lugar sin definir"}</p>
-      <ul className="mt-2">
-        {roles.map((r) => {
-          const propio = r.propio ? resolverHorario(r.startAt, r.endAt) : null;
-          const monto = Number(r.payAmount);
-          const aviso = r.propio ? avisoDelPuesto(r.startAt, r.endAt, startAt, endAt) : null;
-          return (
-            <li key={r.key} className="flex items-start justify-between gap-3 py-1.5">
-              <span className="min-w-0">
-                <span className="block text-sm font-bold text-ink">
-                  {r.count} × {SKILL_LABELS[r.position]}
-                </span>
-                <span className="block text-xs text-ink-soft">
-                  {monto > 0 ? `${formatArs(monto)} por persona` : "Sin pago"}
-                </span>
-                {propio?.valido && (
-                  <span className="block text-xs font-semibold text-ink">{horarioConDia(r.startAt, propio.fin)}</span>
-                )}
-                {aviso && <span className="block text-xs font-bold text-warning-text">{aviso}</span>}
-              </span>
-              {monto > 0 && (
-                <span className="shrink-0 text-sm font-bold tabular-nums text-ink">{formatArs(monto * r.count)}</span>
+      {completo && (
+        <p className="mb-3 break-words text-lg font-extrabold leading-tight">
+          {nombre.trim() || <span className="opacity-70">Sin nombre todavía</span>}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {dia && <HojitaFecha dia={dia} />}
+        <div className="min-w-[min(8rem,100%)] flex-1 text-xs text-ink-soft">
+          {horario.valido ? (
+            <>
+              <p className="text-[0.9rem] font-extrabold text-ink">
+                <span className="sr-only">{diaCompleto(dia)}: </span>
+                <span aria-hidden="true">{diaDeSemana(dia)} · </span>
+                {hora(startAt)} → {hora(horario.fin)}
+              </p>
+              {diaFin !== dia && (
+                <p>
+                  Termina el {diaDeSemana(sumarDias(dia, 1)).toLowerCase()} {Number(diaFin.slice(8, 10))}
+                </p>
               )}
-            </li>
-          );
-        })}
-      </ul>
-      <p className="mt-1.5 flex items-baseline justify-between gap-3 border-t-2 border-dashed border-line pt-2.5">
-        <span className="text-sm font-bold text-ink">{plural(totalPersonas(roles), "persona", "personas")}</span>
-        {todoPago && (
-          <span data-testid="comanda-total" className="text-2xl font-extrabold tabular-nums tracking-tight text-ink">
-            <span className="sr-only">Total en pagos: </span>
-            {formatArs(totalPagar(roles))}
-          </span>
-        )}
-      </p>
-      {extras.length > 0 && (
+            </>
+          ) : (
+            <p className="text-sm font-bold text-ink">Día y horario sin definir</p>
+          )}
+          <p className="break-words">{lugar ?? "Lugar sin definir"}</p>
+        </div>
+      </div>
+      {roles.length > 0 && (
+        <ul className="mt-2.5 border-t-2 border-dashed border-line pt-1">
+          {roles.map((r) => {
+            const propio = r.propio ? resolverHorario(r.startAt, r.endAt) : null;
+            const monto = Number(r.payAmount);
+            const aviso = r.propio ? avisoDelPuesto(r.startAt, r.endAt, startAt, endAt) : null;
+            return (
+              <li key={r.key} className="flex flex-wrap items-center gap-x-2.5 py-1.5">
+                <CuadroOficio position={r.position} />
+                <span className="min-w-[min(7rem,100%)] flex-1">
+                  <span className="block break-words text-[0.9rem] font-extrabold text-ink">
+                    {r.count} × {SKILL_LABELS[r.position]}
+                  </span>
+                  <span className="block text-xs text-ink-soft">
+                    {monto > 0 ? `${formatArs(monto)} por persona` : "Sin pago"}
+                  </span>
+                  {propio?.valido && (
+                    <span className="block text-xs font-bold text-ink">{horarioConDia(r.startAt, propio.fin)}</span>
+                  )}
+                  {aviso && <span className="block text-xs font-bold text-warning-text">{aviso}</span>}
+                </span>
+                {monto > 0 && (
+                  <span className="ml-auto text-base font-black tabular-nums text-ink">{formatArs(monto * r.count)}</span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {completo && (
+        <p className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-3 border-t-2 border-dashed border-line pt-2.5">
+          <span className="text-sm font-bold text-ink">{plural(totalPersonas(roles), "persona", "personas")}</span>
+          {todoPago && (
+            <span data-testid="comanda-total" className="text-2xl font-extrabold tabular-nums tracking-tight text-ink">
+              <span className="sr-only">Total en pagos: </span>
+              {formatArs(totalPagar(roles))}
+            </span>
+          )}
+        </p>
+      )}
+      {extras && extras.length > 0 && (
         <p className="mt-2.5 flex flex-wrap gap-1.5">
           {extras.map((x) => (
             <span key={x} className="chip-suave">

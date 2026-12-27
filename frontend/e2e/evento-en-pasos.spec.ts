@@ -1,6 +1,17 @@
 import { test, expect, type Page } from "@playwright/test";
 import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash, enDias } from "./mocks";
-import { alUltimoPaso, hastaElUltimoPaso, horarioDel, ponerHorario, seguir, sumarPuesto, tituloDePaso } from "./evento-pasos";
+import {
+  alUltimoPaso,
+  esperarHorario,
+  esperarHorarioPropio,
+  hastaElUltimoPaso,
+  horarioPropio,
+  ponerHorario,
+  ponerHorarioPropio,
+  seguir,
+  sumarPuesto,
+  tituloDePaso,
+} from "./evento-pasos";
 
 /**
  * «Publicar para un evento» en tres pasos (2026-12-26): qué necesitás, cuándo y
@@ -85,8 +96,7 @@ test("el pedido al servidor tiene la misma forma que antes, con todo cargado", a
   await seguir(page);
   await ponerHorario(page);
   await page.getByRole("button", { name: "Otro horario para Mozo/a, grupo 2" }).click();
-  await page.getByLabel("Inicio de este puesto").fill(enDias(30, "18:00"));
-  await page.getByLabel("Fin de este puesto").fill(enDias(31, "02:00"));
+  await ponerHorarioPropio(page, enDias(30, "18:00"), enDias(31, "02:00"));
   await page.getByRole("button", { name: "Cambiar" }).click();
   await page.getByLabel("Barrio").selectOption("Almagro");
   await seguir(page);
@@ -158,8 +168,7 @@ test("recargar en el paso 2 conserva todo, y salir y volver también; al publica
 
   await page.reload();
   await expect(tituloDePaso(page)).toHaveText("¿Cuándo y dónde?");
-  await expect(horarioDel(page).nth(0)).toHaveValue(enDias(30, "21:00"));
-  await expect(horarioDel(page).nth(1)).toHaveValue(enDias(31, "04:00"));
+  await esperarHorario(page, enDias(30, "21:00"), enDias(31, "04:00"));
   await expect(page.getByLabel("Barrio")).toHaveValue("Almagro");
   await seguir(page);
   await page.getByLabel("Nombre del evento").fill("Boda Martínez");
@@ -190,7 +199,7 @@ test("«Atrás», el de la pantalla y el del navegador, no pierden datos", async
   await hastaElUltimoPaso(page);
   await page.getByRole("button", { name: "Atrás" }).click();
   await expect(tituloDePaso(page)).toHaveText("¿Cuándo y dónde?");
-  await expect(horarioDel(page).nth(0)).toHaveValue(enDias(30, "21:00"));
+  await esperarHorario(page, enDias(30, "21:00"), enDias(31, "04:00"));
   await expect(page).toHaveURL(/paso=1$/);
   await page.goBack();
   await expect(tituloDePaso(page)).toHaveText("¿Publicamos?");
@@ -243,11 +252,10 @@ test("un puesto con horario propio que quedó en otro día se ve antes de public
   await ponerHorario(page, enDias(30, "18:00"), enDias(30, "23:00"));
   await expect(page.getByTestId("horario-puesto")).toContainText(["Mozo/a (1) · mismo horario", "Bartender (1) · mismo horario"]);
   await page.getByRole("button", { name: "Otro horario para Bartender" }).click();
-  // Los dos campos arrancan con el horario del evento.
-  await expect(page.getByLabel("Inicio de este puesto")).toHaveValue(enDias(30, "18:00"));
-  await expect(page.getByLabel("Fin de este puesto")).toHaveValue(enDias(30, "23:00"));
+  // Las horas arrancan con las del evento.
+  await esperarHorarioPropio(page, enDias(30, "18:00"), enDias(30, "23:00"));
   await expect(page.getByTestId("otro-dia")).toHaveCount(0);
-  await page.getByLabel("Inicio de este puesto").fill(enDias(30, "19:00"));
+  await horarioPropio(page).entra.fill("19:00");
 
   // El evento se corre una semana: el puesto se queda en el día viejo.
   await ponerHorario(page, enDias(37, "18:00"), enDias(37, "23:00"));
@@ -449,7 +457,7 @@ test("desde el chequeo, un puesto con horario propio lleva a su horario", async 
   await expect(chequeo).toContainText("Otro día que el evento");
   await chequeo.getByRole("button", { name: "Editar horario de Mozo/a" }).click();
   await expect(tituloDePaso(page)).toHaveText("¿Cuándo y dónde?");
-  await expect(page.getByLabel("Inicio de este puesto")).toHaveValue(enDias(31, "18:00"));
+  await esperarHorarioPropio(page, enDias(31, "18:00"), enDias(31, "23:00"));
   await page.getByRole("button", { name: "Volver al chequeo" }).click();
   // «Editar puesto» sigue yendo al puesto.
   // (El freno al doble toque puede comerse el primero.)
@@ -465,8 +473,7 @@ test("evento que pasa la medianoche: un puesto corrido 24 horas lo dice", async 
   await seguir(page);
   await ponerHorario(page, enDias(30, "21:00"), enDias(31, "04:00"));
   await page.getByRole("button", { name: "Otro horario para Mozo/a" }).click();
-  await page.getByLabel("Inicio de este puesto").fill(enDias(31, "18:00"));
-  await page.getByLabel("Fin de este puesto").fill(enDias(31, "23:00"));
+  await ponerHorarioPropio(page, enDias(31, "18:00"), enDias(31, "23:00"));
   const aviso = `Fuera del horario del evento: ${dia(enDias(31, "18:00")).split(" ")[0]} 18:00`;
   await expect(page.getByTestId("otro-dia")).toHaveText(aviso);
   await alUltimoPaso(page);
@@ -481,13 +488,11 @@ test("el horario propio que nadie cambió se mueve con el evento; el editado que
   await ponerHorario(page, enDias(30, "18:00"), enDias(30, "23:00"));
   await page.getByRole("button", { name: "Otro horario para Mozo/a" }).click();
   await page.getByRole("button", { name: "Otro horario para Runner" }).click();
-  const inicios = page.getByLabel("Inicio de este puesto");
-  await inicios.nth(1).fill(enDias(30, "17:00"));
+  await horarioPropio(page, 1).entra.fill("17:00");
   await page.reload();
   await ponerHorario(page, enDias(37, "18:00"), enDias(37, "23:00"));
-  await expect(inicios.nth(0)).toHaveValue(enDias(37, "18:00"));
-  await expect(page.getByLabel("Fin de este puesto").nth(0)).toHaveValue(enDias(37, "23:00"));
-  await expect(inicios.nth(1)).toHaveValue(enDias(30, "17:00"));
+  await esperarHorarioPropio(page, enDias(37, "18:00"), enDias(37, "23:00"), 0);
+  await esperarHorarioPropio(page, enDias(30, "17:00"), enDias(30, "23:00"), 1);
   await expect(page.getByTestId("otro-dia")).toHaveCount(1);
 });
 

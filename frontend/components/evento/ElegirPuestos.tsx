@@ -3,7 +3,10 @@
 import { useState } from "react";
 import { PUESTOS_A_LA_VISTA, quedaLugar, type RolEvento } from "@/lib/evento";
 import { SKILL_LABELS, WORKER_SKILLS, type WorkerSkill } from "@/lib/types";
+import { SKILL_ACCENT, tonoOficio } from "@/lib/skill-style";
+import { CuadroOficio } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import estilos from "./evento.module.css";
 
 /**
  * Los puestos del evento, para tocar: cada toque suma una persona. A la vista
@@ -28,9 +31,13 @@ export default function ElegirPuestos({
   const lleno = !quedaLugar(roles);
   return (
     <div role="group" aria-label="Tocá un puesto para sumarlo">
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-5 lg:gap-3">
+      <p aria-hidden="true" className="mb-1.5 px-1 text-[0.7rem] font-extrabold uppercase tracking-widest text-ink-soft">
+        Tocá un puesto para sumarlo
+      </p>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(5.5rem,40vw),1fr))] gap-2 lg:gap-3">
         {aLaVista.map((skill) => {
           const cuantos = sumados(skill);
+          const { Icon } = SKILL_ACCENT[skill];
           return (
             <button
               key={skill}
@@ -40,18 +47,13 @@ export default function ElegirPuestos({
               aria-disabled={lleno || undefined}
               data-sumado={cuantos > 0 || undefined}
               onClick={() => onTocar(skill)}
-              className={cn(
-                "tecla inline-flex min-h-12 items-center justify-center gap-1.5 px-2 py-2 text-center text-sm font-semibold leading-tight text-ink aria-disabled:opacity-55",
-                cuantos > 0 && "[background:var(--color-ink)]! font-bold text-card!"
-              )}
+              className={cn(estilos.ficha, "text-[clamp(0.72rem,3.4vw,0.8125rem)]!", cuantos > 0 && tonoOficio(skill))}
             >
-              {SKILL_LABELS[skill]}
+              {cuantos > 0 ? <Icon size={30} aria-hidden /> : <CuadroOficio position={skill} />}
+              <span className="max-w-full">{SKILL_LABELS[skill]}</span>
               {cuantos > 0 && (
                 <>
-                  <span
-                    aria-hidden="true"
-                    className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-card px-1 text-xs font-bold text-ink"
-                  >
+                  <span aria-hidden="true" className={estilos.globo}>
                     {cuantos}
                   </span>
                   <span className="sr-only">, {cuantos} en el evento</span>
@@ -65,10 +67,11 @@ export default function ElegirPuestos({
         id="ver-todos-los-puestos"
         type="button"
         aria-expanded={todos}
+        aria-label={todos ? "Ver menos puestos" : "Ver todos los puestos"}
         onClick={() => setTodos((v) => !v)}
-        className="mx-auto mt-1 flex min-h-11 items-center px-2 text-sm font-semibold text-primary-text underline"
+        className="mx-auto mt-0.5 flex min-h-11 items-center px-3 text-sm font-bold text-ink underline underline-offset-4"
       >
-        {todos ? "Ver menos puestos" : "Ver todos los puestos"}
+        {todos ? "Ver menos" : "Ver todos"}
       </button>
     </div>
   );

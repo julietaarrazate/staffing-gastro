@@ -1,17 +1,16 @@
 "use client";
 
-import { PesosInput } from "@/components/ui";
-import { MinusIcon, PlusIcon } from "@/components/icons";
+import { BotonPaso, CuadroOficio, PesosInput } from "@/components/ui";
 import { unaPersona, type RolEvento } from "@/lib/evento";
+import { formatearPesos } from "@/lib/pesos";
 import { SKILL_LABELS } from "@/lib/types";
-
-const ENLACE = "flex min-h-11 items-center text-sm font-semibold text-primary-text underline";
-const PASO =
-  "tecla flex h-11 w-11 shrink-0 items-center justify-center text-ink aria-disabled:opacity-45";
+import { cn } from "@/lib/cn";
+import estilos from "./evento.module.css";
 
 /**
- * Un puesto del evento: la cantidad con − y + y el pago por persona al lado.
- * Su horario propio, si lo tiene, se carga en «Cuándo y dónde».
+ * Un puesto del pedido: la cantidad con − y + y el pago por persona como una
+ * cifra que se toca. Su horario propio, si lo tiene, se carga en «Cuándo y
+ * dónde».
  */
 export default function RenglonPuesto({
   rol,
@@ -37,48 +36,61 @@ export default function RenglonPuesto({
   const nombre = SKILL_LABELS[rol.position];
   const deGrupo = grupo > 1 ? `, grupo ${grupo}` : "";
   return (
-    <li id={`rol-${rol.key}`} data-testid="renglon-puesto" className="tarjeta-suave px-3 py-2.5">
-      <div className="flex items-center gap-2">
-        <div className="min-w-0 flex-1">
-          <p className="break-words text-body font-bold leading-tight text-ink">
+    <li id={`rol-${rol.key}`} data-testid="renglon-puesto" className={cn(estilos.tarjeta, "flex flex-wrap items-center gap-x-2 px-2.5 py-1.5")}>
+      <CuadroOficio position={rol.position} size="md" />
+      <div className="min-w-[min(7rem,100%)] flex-1">
+        <div className="flex flex-wrap items-center gap-x-2">
+          <p className="break-words text-[0.9rem] font-extrabold leading-tight text-ink">
             {nombre}
             {grupo > 1 && <span className="font-medium text-ink-soft"> · grupo {grupo}</span>}
           </p>
-          <label className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs font-semibold text-ink-soft">
-            <span aria-hidden="true">$</span>
+          {puedeOtroGrupo && (
+            <button
+              type="button"
+              onClick={onOtroGrupo}
+              aria-label={`Otro grupo de ${nombre}`}
+              className="-my-3 flex min-h-11 items-center text-[0.7rem] font-bold text-ink-soft"
+            >
+              + Otro grupo
+            </button>
+          )}
+        </div>
+        <label className="flex min-h-11 flex-wrap items-center gap-x-1 text-ink">
+          <span aria-hidden="true" className={estilos.pago}>
+            $
+          </span>
+          {/* El campo mide lo que mide su cifra: la copia invisible le da el ancho. */}
+          <span className="inline-grid min-h-11 max-w-full items-center">
+            <span aria-hidden="true" className={cn(estilos.pago, "invisible col-start-1 row-start-1 min-w-[4ch] whitespace-pre")}>
+              {formatearPesos(rol.payAmount) || "15.000"}
+            </span>
             <PesosInput
               aria-label={`Pago por persona, ${nombre}${deGrupo}`}
               placeholder="15.000"
               value={rol.payAmount}
               onChange={(monto) => onCambiar({ payAmount: monto })}
-              className="campo min-h-11 w-24 min-w-0 rounded-[var(--radius-input)] px-2.5 text-body font-bold text-ink"
+              className={cn(
+                estilos.pago,
+                estilos.editable,
+                "col-start-1 row-start-1 h-8 w-0 min-w-full self-center text-ink placeholder:font-semibold placeholder:text-ink-soft"
+              )}
             />
-            <span>por persona</span>
-          </label>
-        </div>
-        <button type="button" onClick={onRestar} aria-label={`Sacar ${unaPersona(rol.position)}${deGrupo}`} className={PASO}>
-          <MinusIcon size={18} />
-        </button>
-        <span className="min-w-7 text-center text-xl font-extrabold tabular-nums text-ink" aria-live="polite">
-          <span data-testid="cantidad">{rol.count}</span>
+          </span>
+          <span className="text-[0.7rem] font-semibold text-ink-soft">c/u</span>
+        </label>
+      </div>
+      <div className="ml-auto flex items-center">
+        <BotonPaso signo="menos" onClick={onRestar} aria-label={`Sacar ${unaPersona(rol.position)}${deGrupo}`} />
+        <span data-testid="cantidad" className="min-w-7 text-center text-[1.6rem] font-black tabular-nums text-ink">
+          {rol.count}
         </span>
-        <button
-          type="button"
+        <BotonPaso
+          signo="mas"
           onClick={onSumar}
           aria-disabled={lleno || undefined}
           aria-label={`Sumar ${unaPersona(rol.position)}${deGrupo}`}
-          className={PASO}
-        >
-          <PlusIcon size={18} />
-        </button>
+        />
       </div>
-      {puedeOtroGrupo && (
-        <div className="flex justify-end">
-          <button type="button" onClick={onOtroGrupo} aria-label={`Otro grupo de ${nombre}`} className={ENLACE}>
-            Otro grupo
-          </button>
-        </div>
-      )}
     </li>
   );
 }
