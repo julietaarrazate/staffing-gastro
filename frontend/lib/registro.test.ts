@@ -16,6 +16,6 @@ describe("motivoBloqueoRegistro", () => {
     expect(motivoBloqueoRegistro({ ...ok, clave: "aaaaaaaa" })).toMatch(/repetido/));
   it("términos sin aceptar", () =>
     expect(motivoBloqueoRegistro({ ...ok, terminos: false })).toMatch(/términos/));
-  it("falta la verificación de seguridad", () =>
-    expect(motivoBloqueoRegistro({ ...ok, falta_verificacion: true })).toMatch(/verificación/));
+  it("falta el control de seguridad", () =>
+    expect(motivoBloqueoRegistro({ ...ok, falta_verificacion: true })).toMatch(/control de seguridad/));
 });

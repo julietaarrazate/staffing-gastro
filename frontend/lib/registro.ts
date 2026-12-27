@@ -1,4 +1,5 @@
 import { LIMITES } from "@/lib/limites";
+import { FALTA_CONTROL } from "@/lib/turnstile";
 import { motivoFechaNacimiento } from "@/lib/edad";
 
 /** Por qué el botón "Crear cuenta" todavía no se puede apretar (U041). Mismo
@@ -23,6 +24,6 @@ export function motivoBloqueoRegistro(v: {
   if (new Set(v.clave).size === 1)
     return "La contraseña no puede ser un solo carácter repetido.";
   if (!v.terminos) return "Aceptá los términos y la política de privacidad para seguir.";
-  if (v.falta_verificacion) return "Completá la verificación de seguridad para seguir.";
+  if (v.falta_verificacion) return FALTA_CONTROL;
   return null;
 }

@@ -7,7 +7,7 @@ import { api, ApiError, isRateLimited, RATE_LIMITED_MESSAGE } from "@/lib/api";
 import { Button, TextField } from "@/components/ui";
 import PantallaAcceso from "@/components/acceso/pase/PantallaAccesoPase";
 import TurnstileWidget from "@/components/TurnstileWidget";
-import { TURNSTILE_SITE_KEY } from "@/lib/turnstile";
+import { FALTA_CONTROL, TURNSTILE_SITE_KEY } from "@/lib/turnstile";
 import { useAuth } from "@/lib/auth-context";
 import { homeDelRol } from "@/lib/home-del-rol";
 
@@ -145,7 +145,7 @@ function VerificarEmailContent() {
                 disabled={Boolean(TURNSTILE_SITE_KEY) && !turnstileToken}
                 motivoApagado={
                   Boolean(TURNSTILE_SITE_KEY) && !turnstileToken
-                    ? "Esperá a que termine el control de seguridad, arriba."
+                    ? FALTA_CONTROL
                     : null
                 }
               >
