@@ -33,6 +33,15 @@ describe("borrador del evento", () => {
     expect(leerBorradorEvento("u1")).toBeNull();
   });
 
+  it("guarda lo elegido a medias, y un borrador de antes sin ese dato se sigue leyendo", () => {
+    const medias = { dia: "2027-03-05", entra: "", sale: "" };
+    guardarBorradorEvento({ ...borrador(), startAt: "", endAt: "", medias });
+    expect(leerBorradorEvento("u1")?.medias).toEqual(medias);
+    guardarBorradorEvento(borrador());
+    expect(leerBorradorEvento("u1")).not.toHaveProperty("medias");
+    expect(leerBorradorEvento("u1")?.startAt).toBe("2027-03-05T21:00");
+  });
+
   it("cerrar sesión lo borra", () => {
     guardarBorradorEvento(borrador());
     borrarBorradores();

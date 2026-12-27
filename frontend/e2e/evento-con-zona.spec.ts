@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash, enDias } from "./mocks";
-import { alUltimoPaso, hastaCuando, hastaElUltimoPaso, seguir, sumarPuesto, tituloDePaso } from "./evento-pasos";
+import { alUltimoPaso, hastaCuando, hastaElUltimoPaso, ponerHorario, seguir, sumarPuesto, tituloDePaso } from "./evento-pasos";
 
 /**
  * Publicar para un evento (`/shifts/new-event`) no sale sin zona.
@@ -130,8 +130,7 @@ test("el pago de cada puesto con coma se redondea al peso", async ({ page }) => 
   await pago.blur();
   await expect(pago).toHaveValue("15.001");
   await seguir(page);
-  await page.locator("#evento-horario input").nth(0).fill(enDias(30, "21:00"));
-  await page.locator("#evento-horario input").nth(1).fill(enDias(31, "04:00"));
+  await ponerHorario(page, enDias(30, "21:00"), enDias(31, "04:00"));
   await alUltimoPaso(page);
   await publicar(page).click();
 

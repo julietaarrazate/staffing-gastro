@@ -1,0 +1,123 @@
+/* «Editar perfil» de quien trabaja: la ficha (bloque negro) y los renglones. */
+.rotulo {
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--color-ink-soft);
+}
+
+/* ── El bloque ── */
+/* Con la letra grande el nombre baja entero en vez de partirse al lado de la foto. */
+.persona {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 13px;
+}
+/* La foto y su botón de cámara (`ImageUpload avatar camaraSiempre`). */
+.foto {
+  flex-shrink: 0;
+}
+.foto [role="alert"] {
+  max-width: 8rem;
+  color: #fca5a5;
+  text-align: center;
+}
+.iniciales {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  border-radius: 999px;
+  background: linear-gradient(160deg, #f3f1f1, #c9c6c6);
+  color: #0a0a0a;
+  font-size: 23px;
+  font-weight: 900;
+}
+.quien {
+  flex: 1 1 9rem;
+  min-width: 0;
+}
+.nombre {
+  margin: 0;
+  font-size: 1.625rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.lugar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #dddddd;
+}
+.verificada {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #f0fdf4;
+  color: #15803d;
+  font-size: 0.71875rem;
+  font-weight: 800;
+}
+.estrella {
+  /* El ámbar de las estrellas, sólo adentro de este bloque. */
+  color: #f59e0b;
+}
+.nuevo {
+  margin-top: 12px;
+  font-size: 1.25rem;
+  font-weight: 900;
+  text-align: center;
+}
+.nuevoDetalle {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: center;
+  color: #c4c2c2;
+}
+
+/* ── Los renglones ── */
+/* Lo que escribió la persona, cortado a dos renglones con sus puntos. */
+.cortado {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.punto {
+  display: block;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--color-primary);
+}
+.aviso {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+/* Los años de oficio: la cifra entre − y +, que también se escribe. */
+.cifraEditable {
+  width: 2.2em;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-ink);
+  font-weight: 800;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+input.cifraEditable {
+  font-size: 1.5rem !important;
+}

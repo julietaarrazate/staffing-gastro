@@ -194,7 +194,7 @@ export default function PublicCompanyProfilePage() {
                   "noopener,noreferrer"
                 )
               }
-              className="boton boton-hondo mt-3 inline-flex min-h-[48px] w-full items-center justify-center gap-2 px-5 py-2 text-sm font-semibold transition active:scale-[0.98]"
+              className="boton boton-hondo mt-3 inline-flex min-h-[48px] w-full items-center justify-center gap-2 px-5 py-2 text-sm font-semibold"
             >
               <RouteIcon size={16} /> Cómo llegar
             </button>

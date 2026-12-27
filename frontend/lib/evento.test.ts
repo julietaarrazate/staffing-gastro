@@ -1,19 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { armarPedido, avisoDelPuesto, esOtroDia, seguirAlEvento, horarioConDia, otroGrupo, pasoDelError, restar, rolNuevo, sumar, tocarPuesto, totalPagar, totalPersonas } from "@/lib/evento";
+import { armarPedido, avisoDelPuesto, esOtroDia, seguirAlEvento, horarioConDia, pasoDelError, rolNuevo, sumarPuesto, totalPagar, totalPersonas } from "@/lib/evento";
 import { LIMITES } from "@/lib/limites";
 
 describe("renglones del evento", () => {
-  it("tocar un puesto lo suma, y otro toque agrega una persona", () => {
-    const una = tocarPuesto([], "mozo");
-    expect(una).toMatchObject([{ position: "mozo", count: 1, payAmount: "", propio: false }]);
-    expect(tocarPuesto(una, "mozo")).toMatchObject([{ position: "mozo", count: 2 }]);
+  it("sumar un puesto trae cuántas personas y cuánto se paga", () => {
+    expect(sumarPuesto([], "mozo", 4, "15000")).toMatchObject([{ position: "mozo", count: 4, payAmount: "15000", propio: false }]);
   });
 
-  it("«−» saca una persona y, con una sola, el renglón", () => {
-    const dos = [rolNuevo("mozo", { count: 2 })];
-    const una = restar(dos, dos[0].key);
-    expect(una).toMatchObject([{ count: 1 }]);
-    expect(restar(una, dos[0].key)).toEqual([]);
+  it("el mismo puesto con el mismo pago se junta; con otro pago u otro horario va aparte", () => {
+    const uno = sumarPuesto([], "mozo", 2, "15000");
+    expect(sumarPuesto(uno, "mozo", 3, "15000")).toMatchObject([{ key: uno[0].key, count: 5 }]);
+    expect(sumarPuesto(uno, "mozo", 1, "18000")).toMatchObject([{ count: 2 }, { count: 1, payAmount: "18000" }]);
+    const propio = [{ ...uno[0], propio: true }];
+    expect(sumarPuesto(propio, "mozo", 1, "15000")).toHaveLength(2);
   });
 
   it("totales: personas y pesos", () => {
@@ -22,17 +21,18 @@ describe("renglones del evento", () => {
     expect(totalPagar(roles)).toBe(111000);
   });
 
-  it("con el tope de personas no se suma más por ningún camino", () => {
-    const lleno = [rolNuevo("mozo", { count: LIMITES.puestosPorEventoMax })];
-    expect(sumar(lleno, lleno[0].key)).toBe(lleno);
-    expect(tocarPuesto(lleno, "mozo")).toBe(lleno);
-    expect(tocarPuesto(lleno, "runner")).toBe(lleno);
-    expect(otroGrupo(lleno, "mozo")).toBe(lleno);
+  it("nunca pasa el tope de personas: entran las que quedan, y lleno no cambia", () => {
+    const casi = [rolNuevo("mozo", { count: LIMITES.puestosPorEventoMax - 2, payAmount: "1" })];
+    expect(sumarPuesto(casi, "runner", 5, "1")).toMatchObject([{}, { position: "runner", count: 2 }]);
+    expect(sumarPuesto(casi, "mozo", 5, "1")).toMatchObject([{ count: LIMITES.puestosPorEventoMax }]);
+    const lleno = [rolNuevo("mozo", { count: LIMITES.puestosPorEventoMax, payAmount: "1" })];
+    expect(sumarPuesto(lleno, "mozo", 1, "1")).toBe(lleno);
+    expect(sumarPuesto(lleno, "runner", 1, "1")).toBe(lleno);
   });
 
   it("no pasa de los renglones que acepta el servidor", () => {
-    const roles = Array.from({ length: LIMITES.rolesPorEventoMax }, () => rolNuevo("mozo"));
-    expect(otroGrupo(roles, "mozo")).toBe(roles);
+    const roles = Array.from({ length: LIMITES.rolesPorEventoMax }, (_, i) => rolNuevo("mozo", { payAmount: String(i + 1) }));
+    expect(sumarPuesto(roles, "runner", 1, "1")).toBe(roles);
   });
 });
 
@@ -77,10 +77,10 @@ describe("pasoDelError", () => {
   it.each([
     [422, "Un evento puede tener hasta 25 puestos en total. Si necesitás más, publicalo en dos eventos.", 0],
     [422, "Pago: Tiene que ser 1 o más.", 0],
-    [422, "El horario propio de un puesto necesita inicio y fin.", 1],
-    [422, "Elegí la zona del evento (provincia y barrio, o tu local con ubicación): sin eso no podemos avisar a la gente que está cerca.", 1],
-    [400, "Un turno dura hasta 16 horas. Para cubrir más tiempo, publicá dos turnos.", 1],
-    [422, "Nombre: Es demasiado largo.", 2],
+    [422, "El horario propio de un puesto necesita inicio y fin.", 0],
+    [422, "Elegí la zona del evento (provincia y barrio, o tu local con ubicación): sin eso no podemos avisar a la gente que está cerca.", 0],
+    [400, "Un turno dura hasta 16 horas. Para cubrir más tiempo, publicá dos turnos.", 0],
+    [422, "Nombre: Es demasiado largo.", 1],
     [402, "Tu plan no alcanza.", null],
     [500, "Error del servidor", null],
   ])("%s «%s» va al paso %s", (status, mensaje, paso) => {

@@ -16,6 +16,8 @@ export default function ImageUpload({
   shape = "circle",
   avatar = false,
   size = 96,
+  camaraSiempre = false,
+  sinFoto,
 }: {
   value: string | null;
   onChange: (url: string) => void;
@@ -28,6 +30,10 @@ export default function ImageUpload({
   avatar?: boolean;
   /** Lado del círculo en px. Sólo aplica con `avatar`. */
   size?: number;
+  /** La insignia de cámara también con foto («Editar perfil»). */
+  camaraSiempre?: boolean;
+  /** Lo que va si no hay foto, en lugar del cielo. */
+  sinFoto?: React.ReactNode;
 }) {
   const { token } = useAuth();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -100,7 +106,7 @@ export default function ImageUpload({
             />
           ) : (
             // El cielo que reemplaza a la foto que falta (nunca un color liso).
-            <SinFoto nombre={fallbackLabel} />
+            (sinFoto ?? <SinFoto nombre={fallbackLabel} />)
           )}
           {/* En celular no hay hover: con `opacity-0 group-hover:opacity-100`
               el ícono de cámara NUNCA se veía y la foto parecía no ser tocable.
@@ -133,10 +139,14 @@ export default function ImageUpload({
             cámara que no debería estar"); cambiarla sigue siendo tocar la foto,
             que lo dice su `aria-label`, y fuera del hero está el "Cambiar foto"
             de texto. Antes iba siempre, con foto y sin foto. */}
-        {!uploading && !value && (
+        {!uploading && (camaraSiempre || !value) && (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-full bg-night text-white ring-2 ring-white"
+            className={`pointer-events-none absolute flex h-7 w-7 items-center justify-center rounded-full ${
+              camaraSiempre
+                ? "-bottom-1 -right-1.5 bg-white text-[#0a0a0a] shadow-[0_2px_0_#8a8888]"
+                : "bottom-0 right-0 bg-night text-white ring-2 ring-white"
+            }`}
           >
             <CameraIcon size={avatar ? 13 : 14} />
           </span>

@@ -1,9 +1,9 @@
 "use client";
 
 /**
- * «Editar perfil» de quien trabaja: un resumen por partes. Cada renglón dice lo
- * que ya está cargado (o lo que falta) y al tocarlo se abre esa parte sola, con
- * su «Guardar». «Disponible» es un interruptor a la vista y se guarda al tocarlo.
+ * «Editar perfil» de quien trabaja: su ficha, por partes. Cada renglón dice lo
+ * que ya está cargado (o invita a sumar lo que falta) y al tocarlo se abre esa
+ * parte sola, con su «Guardar». «Disponible» y la foto se guardan al tocarlos.
  * Qué campos tiene cada parte y qué se manda: `lib/perfil-partes.ts`.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -11,17 +11,18 @@ import { api, NetworkError, TIMEOUT_MESSAGE } from "@/lib/api";
 import { getErrorMessage, isNotFound } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
 import type { WorkerProfile, WorkerSkill } from "@/lib/types";
-import LocationPicker, { LocationSelection } from "@/components/LocationPicker";
+import ElegirZona from "@/components/ElegirZona";
+import type { LocationSelection } from "@/components/LocationPicker";
 import CvUpload, { CvValue } from "@/components/CvUpload";
 import { openCv } from "@/lib/cv";
 import { saveProfilePart, toWorkerProfileInput, WorkerProfileInput } from "@/lib/worker-profile";
-import { Button, ErrorBanner, Skeleton, TextField, Toggle } from "@/components/ui";
-import { ChevronRightIcon } from "@/components/icons";
-import ParteAbierta from "@/components/profile/ParteAbierta";
-import { FilasSuaves } from "@/components/profile/ProfileParts";
-import SelectorPuestos from "@/components/worker/SelectorPuestos";
+import { BotonPaso, Button, CuadroSuave, ErrorBanner, GrillaOficios, HojaDeCarga, Renglones, RenglonLlave, Skeleton, TextField } from "@/components/ui";
+import { ClockIcon } from "@/components/icons";
+import { BloquePerfil, RenglonParte } from "@/components/profile/FichaPropia";
+import estilos from "@/components/profile/perfil.module.css";
 import { normalizeUserLink } from "@/lib/safe-url";
 import { LIMITES } from "@/lib/limites";
+import { plural } from "@/lib/format";
 import { useAlgoSinEnviar } from "@/lib/sin-enviar";
 import {
   guardarBorradoresPerfil,
@@ -38,11 +39,11 @@ import {
   camposDe,
   cvDe,
   despuesDeGuardar,
-  renglonDe,
   sameCv,
   valoresDe,
   type Parte,
   type ParteDeTexto,
+  parseYears,
   type Valores,
 } from "@/lib/perfil-partes";
 
@@ -51,9 +52,8 @@ export { changedFields, parseYears } from "@/lib/perfil-partes";
 /** El CV elegido y todavía sin guardar, con el que había al elegirlo. */
 type BorradorCv = { cv: CvValue; base: CvValue };
 
-/** Las partes cuyo renglón muestra texto propio de la persona: no se graban ni
- *  se miden (ADR-0044, `lib/analitica.ts`). */
-const PRIVADAS: readonly Parte[] = ["sobre", "idiomas", "cv"];
+/** El orden de los renglones. */
+const RENGLONES: readonly Parte[] = ["oficio", "zona", "sobre", "idiomas", "cv"];
 
 /** El tope de cada pedido: el mismo que usa `lib/api.ts` para el pase del socket. */
 const TOPE_MS = 12_000;
@@ -96,6 +96,7 @@ function yaEsta(p: WorkerProfile, cambios: Partial<WorkerProfileInput>): boolean
 
 export default function WorkerProfileForm() {
   const { token, user } = useAuth();
+  const nombre = user?.full_name ?? "";
   const owner = user?.id ?? null;
   // `null` después de cargar = todavía no hay perfil (404).
   const [perfil, setPerfil] = useState<WorkerProfile | null>(null);
@@ -114,6 +115,10 @@ export default function WorkerProfileForm() {
   const [disponibleSinPerfil, setDisponibleSinPerfil] = useState<boolean | null>(null);
   const [disponibleEnViaje, setDisponibleEnViaje] = useState<boolean | null>(null);
   const [errorDisponible, setErrorDisponible] = useState<string | null>(null);
+  const [guardandoFoto, setGuardandoFoto] = useState(false);
+  const [errorFoto, setErrorFoto] = useState<string | null>(null);
+  // La última foto elegida: las anteriores ya no avisan nada.
+  const ultimaFoto = useRef(0);
   const existe = useRef(false);
   // El primer guardado puede haber creado el perfil aunque no llegó la respuesta.
   const altaSinRespuesta = useRef(false);
@@ -362,6 +367,22 @@ export default function WorkerProfileForm() {
     }
   }
 
+  /** La foto va en la misma fila que el resto, para no pisarse. */
+  async function guardarFoto(url: string) {
+    const esta = ++ultimaFoto.current;
+    setErrorFoto(null);
+    setGuardado(false);
+    setGuardandoFoto(true);
+    try {
+      await enviar({ photo_url: url });
+      if (esta === ultimaFoto.current) setGuardado(true);
+    } catch {
+      if (esta === ultimaFoto.current) setErrorFoto("No pudimos guardar tu foto. Probá de nuevo.");
+    } finally {
+      if (esta === ultimaFoto.current) setGuardandoFoto(false);
+    }
+  }
+
   if (loading) {
     return (
       <div className="flex flex-col gap-4">
@@ -402,31 +423,21 @@ export default function WorkerProfileForm() {
     switch (parte) {
       case "zona":
         return (
-          <div className="perfil-zona">
-            <p className="mb-3 text-sm text-ink-soft">
-              Tu zona define qué turnos ves en el Inicio y de cuáles te avisamos.
-            </p>
-            <LocationPicker
-              initialCity={v.city}
-              onSelect={({ city, latitude, longitude }: LocationSelection) =>
-                escribir("zona", { city, latitude, longitude })
-              }
-            />
-            {v.city && (
-              <p className="mt-2 text-sm font-medium text-ink-soft">
-                Tu zona: <span className="text-primary-text">{v.city}</span>
-              </p>
-            )}
-          </div>
+          <ElegirZona
+            initialCity={v.city}
+            onSelect={({ city, latitude, longitude }: LocationSelection) =>
+              escribir("zona", { city, latitude, longitude })
+            }
+          />
         );
       case "oficio":
         return (
-          <div className="flex flex-col gap-4">
-            <p className="text-sm text-ink-soft">Elegí todo lo que puedas cubrir.</p>
-            <SelectorPuestos
+          <div>
+            <p className="mb-2 text-sm font-semibold text-ink/70">Todo lo que puedas cubrir</p>
+            <GrillaOficios
               etiqueta="Habilidades"
               elegidos={v.skills}
-              onAlternar={(puesto: WorkerSkill) =>
+              onTocar={(puesto: WorkerSkill) =>
                 escribir("oficio", {
                   skills: v.skills.includes(puesto)
                     ? v.skills.filter((s) => s !== puesto)
@@ -434,16 +445,7 @@ export default function WorkerProfileForm() {
                 })
               }
             />
-            <TextField
-              label="Años de experiencia"
-              type="number"
-              inputMode="numeric"
-              min={LIMITES.aniosExperienciaMin}
-              max={LIMITES.aniosExperienciaMax}
-              step={1}
-              value={v.years}
-              onChange={(t) => escribir("oficio", { years: t.replace(/\D/g, "").replace(/^0+(?=\d)/, "") })}
-            />
+            <AniosDeOficio anios={parseYears(v.years)} poner={(n) => escribir("oficio", { years: String(n) })} />
           </div>
         );
       case "sobre":
@@ -498,63 +500,60 @@ export default function WorkerProfileForm() {
           : null;
 
   return (
-    <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-5">
-      <div className="tarjeta-compu tarjeta-compu-filas lg:col-span-8">
-        <FilasSuaves enTarjeta>
-          {PARTES.map((parte) => {
-            const { texto, falta } = renglonDe(parte, perfil);
-            const fallo = falloDe(parte);
-            return (
-              <button
-                key={parte}
-                type="button"
-                aria-haspopup="dialog"
-                onClick={(e) => {
-                  // Safari no enfoca un botón al tocarlo: sin esto, al cerrar
-                  // el foco no vuelve al renglón.
-                  e.currentTarget.focus();
-                  abrir(parte);
-                }}
-                className="flex min-h-[64px] w-full items-center gap-3 py-2.5 pl-4 pr-3.5 text-left"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block text-fila font-extrabold text-ink">{TITULO_PARTE[parte]}</span>{" "}
-                  <span
-                    className={`block truncate text-sm ${falta ? "font-semibold text-ink" : "text-ink-soft"}${
-                      PRIVADAS.includes(parte) ? " ph-no-capture" : ""
-                    }`}
-                  >
-                    {texto}
-                  </span>
+    <div className="flex flex-col gap-2.5 lg:grid lg:grid-cols-12 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-5 lg:gap-y-4">
+      <section className="flex flex-col gap-1.5 lg:col-span-5">
+        <h2 className={estilos.rotulo}>{perfil ? "Así te ve el comercio" : "Así te va a ver el comercio"}</h2>
+        <BloquePerfil perfil={perfil} nombre={nombre} onFoto={guardarFoto} />
+        {guardandoFoto && <p className="text-sm font-semibold text-ink-soft">Guardando tu foto…</p>}
+        {errorFoto && (
+          <p role="alert" className="break-words text-sm text-danger-text">
+            {errorFoto}
+          </p>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-1.5 lg:col-span-7 lg:col-start-6 lg:row-span-2 lg:row-start-1">
+        <div data-testid="partes">
+          <Renglones titulo="Tu ficha">
+            {RENGLONES.map((parte) => {
+              const fallo = falloDe(parte);
+              return (
+                <RenglonParte key={parte} parte={parte} perfil={perfil} onAbrir={() => abrir(parte)}>
                   {guardando === parte ? (
-                    <span className="block text-caption font-semibold text-ink-soft"> Guardando…</span>
+                    <span className={`${estilos.aviso} text-ink-soft`}> Guardando…</span>
                   ) : fallo ? (
-                    <span className="block text-caption font-semibold text-danger-text"> {fallo}</span>
+                    <span className={`${estilos.aviso} text-danger-text`}> {fallo}</span>
                   ) : (
                     conCambios(parte) && (
-                      <span className="block text-caption font-semibold text-danger-text"> Tenés cambios sin guardar</span>
+                      <span className={`${estilos.aviso} text-danger-text`}> Tenés cambios sin guardar</span>
                     )
                   )}
-                </span>
-                {falta && <span aria-hidden data-testid="falta" className="h-2.5 w-2.5 shrink-0 rounded-full bg-primary" />}
-                <ChevronRightIcon size={18} className="shrink-0 text-ink-mute" aria-hidden />
-              </button>
-            );
-          })}
-        </FilasSuaves>
-      </div>
-
-      <div className="flex flex-col gap-2 lg:col-span-4">
-        <div className="tarjeta-compu tarjeta-compu-toggle flex flex-col">
-          {/* Con el primer guardado en camino, el valor ya viajó: un toque ahora
-              se perdería al responder. */}
-          <Toggle
-            label="Disponible para tomar turnos"
-            checked={disponible}
-            onChange={cambiarDisponible}
-            disabled={creando}
-          />
+                </RenglonParte>
+              );
+            })}
+          </Renglones>
         </div>
+      </section>
+
+      <div className="flex flex-col gap-1.5 lg:col-span-5 lg:col-start-1">
+        {/* Con el primer guardado en camino, el valor ya viajó: un toque ahora
+            se perdería al responder. */}
+        <Renglones etiqueta="Disponibilidad">
+          <RenglonLlave
+            verde
+            icono={
+              <CuadroSuave>
+                <ClockIcon size={19} />
+              </CuadroSuave>
+            }
+            titulo={disponible ? "Disponible" : "No disponible"}
+            detalle="para tomar turnos"
+            nombre="Disponible para tomar turnos"
+            puesta={disponible}
+            onCambiar={cambiarDisponible}
+            apagada={creando}
+          />
+        </Renglones>
         {!perfil && (
           <p className="text-sm text-ink-soft">
             {creando
@@ -581,7 +580,7 @@ export default function WorkerProfileForm() {
         })}
       </div>
 
-      <ParteAbierta
+      <HojaDeCarga
         abierta={abierta !== null}
         onCerrar={() => setAbierta(null)}
         titulo={abierta ? TITULO_PARTE[abierta] : undefined}
@@ -598,6 +597,7 @@ export default function WorkerProfileForm() {
               type="submit"
               fullWidth
               loading={guardando !== null && guardando === abierta}
+              textoCargando="Guardando…"
               disabled={guardando !== null || (abierta === "cv" && subiendoCv)}
               motivoApagado={abierta === "cv" && subiendoCv ? "Esperá a que termine de subir el archivo." : null}
             >
@@ -607,7 +607,50 @@ export default function WorkerProfileForm() {
         }
       >
         {abierta && contenido(abierta)}
-      </ParteAbierta>
+      </HojaDeCarga>
+    </div>
+  );
+}
+
+/** Los años de oficio, con − y +; la cifra también se puede escribir. Cero es
+ *  «sin cargar»: no se muestra un número que nadie puso. */
+function AniosDeOficio({ anios, poner }: { anios: number; poner: (anios: number) => void }) {
+  const enElPiso = anios <= LIMITES.aniosExperienciaMin;
+  const enElTope = anios >= LIMITES.aniosExperienciaMax;
+  return (
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 border-t border-line pt-3">
+      <span className="text-sm font-semibold text-ink/70">Años de oficio</span>
+      <span className="flex items-center gap-1">
+        <BotonPaso
+          signo="menos"
+          aria-label="Un año menos de oficio"
+          aria-disabled={enElPiso}
+          onClick={() => !enElPiso && poner(anios - 1)}
+        />
+        <input
+          type="text"
+          inputMode="numeric"
+          maxLength={2}
+          aria-label="Años de oficio"
+          placeholder="—"
+          value={enElPiso ? "" : String(anios)}
+          // Lo que se ve es lo que se guarda: sólo números, hasta el tope.
+          onChange={(e) => {
+            const cifras = e.target.value.replace(/\D/g, "");
+            poner(cifras ? parseYears(cifras) : 0);
+          }}
+          className={estilos.cifraEditable}
+        />
+        <BotonPaso
+          signo="mas"
+          aria-label="Un año más de oficio"
+          aria-disabled={enElTope}
+          onClick={() => !enElTope && poner(anios + 1)}
+        />
+      </span>
+      <p className="sr-only" aria-live="polite">
+        {enElPiso ? "Años sin cargar" : plural(anios, "año de oficio", "años de oficio")}
+      </p>
     </div>
   );
 }

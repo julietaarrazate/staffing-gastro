@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { blockExternalHosts, injectSession, mockEmptyNotifications, skipSplash } from "./mocks";
-import { seguir, sumarPuesto } from "./evento-pasos";
+import { ponerHorario, seguir, sumarPuesto } from "./evento-pasos";
 
 /**
  * Paso "¿Cuándo?" de publicar un turno (2026-09-16).
@@ -157,18 +157,32 @@ test("evento: la fecha también se lee en oscuro y confirma el día", async ({ p
 
   await sumarPuesto(page, /^Mozo/, "30000");
   await seguir(page);
-  const campos = page.locator('input[type="datetime-local"]');
-  await campos.nth(0).fill("2026-09-19T21:00");
-  await campos.nth(1).fill("2026-09-20T04:00");
+  await ponerHorario(page, "2026-09-19T21:00", "2026-09-20T04:00");
 
-  const medida = await campos.nth(0).evaluate((el) => {
-    const cs = getComputedStyle(el as HTMLElement);
-    return { color: cs.color, fondo: cs.backgroundColor };
-  });
-  expect(
-    contraste(medida.color, medida.fondo),
-    `dark (evento): texto ${medida.color} sobre ${medida.fondo}`
-  ).toBeGreaterThan(4.5);
+  // La fecha en palabras, la hora grande, la tira de días, las franjas y, fuera
+  // de la hoja blanca, el renglón del puesto: contra el primer fondo pintado.
+  const zona = page.locator("#evento-horario");
+  const puesto = page.getByRole("list", { name: "Horario de cada puesto" });
+  for (const texto of [
+    zona.getByText("sábado 19 de septiembre", { exact: true }),
+    zona.getByText("21:00", { exact: true }),
+    zona.getByRole("group", { name: "Próximos días" }).getByRole("button").first().locator("span").first(),
+    zona.getByRole("button", { name: "Mediodía" }),
+    puesto.getByText(/Mozo\/a \(1\)/),
+    puesto.getByRole("button", { name: /^Otro horario/ }),
+  ]) {
+    const medida = await texto.evaluate((el) => {
+      let fondo = "rgba(0, 0, 0, 0)";
+      for (let n: Element | null = el; n && fondo === "rgba(0, 0, 0, 0)"; n = n.parentElement) {
+        fondo = getComputedStyle(n).backgroundColor;
+      }
+      return { color: getComputedStyle(el).color, fondo };
+    });
+    expect(
+      contraste(medida.color, medida.fondo),
+      `dark (evento): texto ${medida.color} sobre ${medida.fondo}`
+    ).toBeGreaterThan(4.5);
+  }
 
   await expect(page.getByText(/sábado.*19 de septiembre/i).first()).toBeVisible();
   await expect(page.getByText(/domingo.*20 de septiembre/i).first()).toBeVisible();

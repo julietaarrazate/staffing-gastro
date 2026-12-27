@@ -4117,11 +4117,6 @@ body:has([data-landing]) main {
 :root .ventana-suave .chip-puesto:not(.chip-elegido) {
   box-shadow: inset 0 0 0 1px var(--color-line);
 }
-/* La zona en la hoja o el cartel de «Editar perfil»: provincia y barrio uno
-   debajo del otro, para que el nombre largo de la provincia entre entero. */
-.ventana-suave .perfil-zona .ubicacion-campos {
-  grid-template-columns: minmax(0, 1fr);
-}
 :root .chip-elegido,
 :root:root[data-theme="dark"] .chip-elegido {
   background: var(--suave-elegido);
@@ -7127,11 +7122,12 @@ body:has([data-landing]) main {
   box-shadow: var(--suave-sombra-alta);
 }
 /* El secundario de una ventana («Volver», «Ahora no»): quieto, con el relleno
-   del campo y la letra azul hondo, sin filete. El principal sigue siendo el
-   único ámbar (o el rojo de peligro de una confirmación destructiva). */
+   del campo y un filete. Sin el filete, de día quedaba blanco sobre blanco y se
+   leía como un texto suelto (2026-12-27). */
 .ventana-suave .boton-secundario {
   background: var(--suave-campo);
-  color: var(--color-primary-text);
+  color: var(--color-ink);
+  border: 1px solid color-mix(in srgb, var(--color-ink) 26%, transparent);
   box-shadow: none;
 }
 .ventana-suave .boton-secundario:hover {
@@ -8438,23 +8434,6 @@ body:has([data-landing]) main {
   }
   :root .tarjeta-compu .tarjeta-compu-titulo {
     margin-bottom: 4px;
-  }
-  :root .tarjeta-compu-toggle {
-    display: flex;
-    padding: 0;
-  }
-  :root .tarjeta-compu-toggle .tecla {
-    flex: 1;
-    min-height: 72px;
-    width: 100%;
-    padding: 0 24px;
-    border: 0;
-    border-radius: 20px;
-    background: transparent;
-  }
-  :root .tarjeta-compu-toggle .tecla > span:first-child {
-    font-size: 1rem;
-    color: var(--color-ink);
   }
   /* Datos del comercio: el logo a la izquierda y el nombre al lado. */
   :root .perfil-nombre-compu {

@@ -50,7 +50,7 @@ export default function EditProfilePage() {
       formulario
       tarjetas
       title={isWorker ? "Editar perfil" : "Datos del comercio"}
-      bajada={isWorker ? "Tocá lo que quieras cambiar. Cada parte se guarda sola." : undefined}
+      enRenglon={isWorker}
       cola={
         isWorker ? undefined : <div ref={setAcciones} className="encabezado-compu-acciones items-center" />
       }
