@@ -111,8 +111,14 @@ class Settings(BaseSettings):
     # el tráfico de la beta y queda muy lejos del cupo gratis (2026-10-23).
     sentry_traces_sample_rate: float = 0.1
     # Logging estructurado JSON con request_id (apto para agregadores).
-    # En desarrollo conviene texto plano legible.
+    # En desarrollo conviene texto plano legible. En producción va siempre en
+    # JSON (`setup_logging`): el texto plano no escribe lo que cada evento
+    # lleva en `extra`, y esos datos se perdían.
     log_json: bool = False
+    # El commit desplegado. Render lo pone solo en cada servicio
+    # (`RENDER_GIT_COMMIT`); fuera de Render queda vacío. Va a Sentry como
+    # versión y a cada línea del registro, para saber de qué deploy es un error.
+    render_git_commit: str = ""
 
     # --- CORS ---
     cors_origins: str = "http://localhost:3000"

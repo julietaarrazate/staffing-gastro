@@ -23,6 +23,7 @@ import {
 } from "../ConversationsContext";
 import { LIMITES } from "@/lib/limites";
 import { useIdempotencyKeys } from "@/lib/idempotency";
+import { useListo } from "@/lib/use-listo";
 
 /** Eventos que llegan por el socket de la conversación: un mensaje nuevo, o
  *  el aviso de que la otra parte ya leyó lo que le mandamos (confirmación de
@@ -109,6 +110,23 @@ export default function ConversationPage() {
     } finally {
       setLoading(false);
     }
+  }, [token, shiftId]);
+
+  // Si la conversación ya está cerrada se sabe al abrirla, antes de escribir
+  // (`GET /chats/{id}/estado`, la misma regla que el envío). Si la pregunta
+  // falla no se cierra nada: lo dirá el servidor al enviar.
+  useEffect(() => {
+    if (!token) return;
+    let vigente = true;
+    api
+      .get<{ closed?: boolean }>(`/chats/${shiftId}/estado`, token)
+      .then((estado) => {
+        if (vigente && estado?.closed === true) setClosed(true);
+      })
+      .catch(() => {});
+    return () => {
+      vigente = false;
+    };
   }, [token, shiftId]);
 
   // El GET es el que marca leído (`ChatService.list_messages`) y el que le
@@ -234,6 +252,16 @@ export default function ConversationPage() {
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
+
+  const [copiado, avisarCopiado] = useListo("Copiado");
+  async function copiarLoEscrito() {
+    try {
+      await navigator.clipboard.writeText(draft);
+      avisarCopiado();
+    } catch {
+      // Sin permiso de portapapeles: el texto queda a la vista y se selecciona.
+    }
+  }
 
   async function sendMessage() {
     // El campo sigue habilitado mientras el mensaje viaja.
@@ -426,6 +454,24 @@ export default function ConversationPage() {
             </Link>{" "}
             si necesitás algo de este turno.
           </p>
+        )}
+        {closed && draft.trim() !== "" && (
+          <div className="mx-4 mb-4 rounded-2xl border border-line bg-surface px-4 py-3 md:mx-5">
+            <p className="text-caption text-ink-soft">Esto no se envió:</p>
+            <p
+              data-testid="chat-sin-enviar"
+              className="ph-no-capture mt-1 select-text whitespace-pre-wrap break-words text-body text-ink"
+            >
+              {draft}
+            </p>
+            <button
+              type="button"
+              onClick={copiarLoEscrito}
+              className="-mb-2 -ml-2 mt-1 flex min-h-11 items-center px-2 text-sm font-semibold text-ink underline underline-offset-2"
+            >
+              {copiado ?? "Copiar"}
+            </button>
+          </div>
         )}
         {!unavailable &&
           !closed &&

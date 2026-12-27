@@ -131,6 +131,7 @@ Hasta el 2026-11-12 sólo respondía 200 en `publicado` y todo lo demás era 404
 |--------|------|----------|
 | GET | `/chats` | Inbox (conversaciones con no-leídos) |
 | GET | `/{shift_id}/messages` | Mensajes del hilo vigente del turno (comercio ↔ persona asignada ahora) |
+| GET | `/{shift_id}/estado` | Si la conversación ya cerró (`closed`): la misma regla que rechaza el envío con `chat_cerrado` (turno cancelado, sin cubrir, o terminado hace más de 30 días). La pantalla lo pregunta al abrir, para no dejar escribir algo que no va a salir. Ajeno o inexistente = 404 |
 | WS | `/{shift_id}/ws` | Mensajes en vivo |
 
 ### `review` — `/reviews`
@@ -145,7 +146,7 @@ Hasta el 2026-11-12 sólo respondía 200 en `publicado` y todo lo demás era 404
 |--------|------|----------|
 | GET | `/stats` | Métricas de la plataforma (usa la tabla completa de usuarios; no pagina — ver P5 en [PERFORMANCE_REPORT.md](../audits/PERFORMANCE_REPORT.md), fuera de alcance de R2.1) |
 | GET | `/users` | Listar usuarios — **paginado** |
-| POST | `/users/{id}/promote` · `/suspend` · `/activate` · `/verify` | Moderación |
+| POST | `/users/{id}/promote` · `/suspend` · `/activate` · `/verify` | Moderación. `/promote` contesta **409** con el motivo si la cuenta está suspendida, es de prueba o es una de las compartidas (invitadas y de demostración): ninguna de ésas puede administrar |
 
 ### `subscription` — `/subscription` (ADR-0005 Fase 1 + cobro mensual ADR-0022, rol employer salvo el webhook)
 | Método | Ruta | Qué hace |
@@ -165,6 +166,16 @@ exigido (además las dos credenciales de MP) y sin mes pago vigente → **402**
 cambia. El uso (`turnos_usados_mes`) sube recién cuando el turno quedó
 publicado: un `publish` que responde 400, 402, 404 o 409 no lo cambia, y
 repetirlo con la misma `Idempotency-Key` cuenta una sola vez.
+
+**Un evento no se duplica si el pedido falla después de guardarlo**
+(`POST /shifts/events`). Un pedido que falla suelta su `Idempotency-Key`, para
+que el reintento no quede trabado. El evento es la excepción: si los puestos
+ya quedaron guardados y algo falla después (releerlos, o anotar la
+reputación del comercio), la clave se queda y el reintento con la misma clave contesta **409**
+`{code: "ya_guardado", message}` en lugar de crear los puestos otra vez
+(`IdempotencyRecorder.retener`, `backend/app/core/idempotency.py`). La
+pantalla muestra el mensaje y manda al Panel. El turno suelto no lo usa: su
+alta guarda un borrador y el reintento es el camino normal del asistente.
 
 ## Paginación
 

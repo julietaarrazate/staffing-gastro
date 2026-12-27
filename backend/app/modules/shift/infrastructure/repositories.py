@@ -1,7 +1,7 @@
 """Adaptador SQLAlchemy del ShiftRepository."""
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from statistics import median
@@ -433,7 +433,9 @@ class SqlAlchemyShiftRepository(ShiftRepository):
         await self._session.refresh(model)
         return _to_entity(model)
 
-    async def add_many(self, shifts: list[Shift]) -> list[Shift]:
+    async def add_many(
+        self, shifts: list[Shift], *, al_guardar: Callable[[], None] | None = None
+    ) -> list[Shift]:
         if not shifts:
             return []
         # Cada uno con su hora de alta, un instante después del anterior: los
@@ -450,6 +452,10 @@ class SqlAlchemyShiftRepository(ShiftRepository):
         except BaseException:
             await self._session.rollback()
             raise
+        # Ya quedaron guardados: se avisa acá, antes de releerlos. Si la
+        # relectura falla, quien llama igual sabe que no debe repetirlos.
+        if al_guardar is not None:
+            al_guardar()
         # Se releen de la base, como hace `add` con `refresh`: lo que devuelve
         # trae las fechas y los valores por defecto tal como quedaron guardados
         # (sin esto las fechas volvían como llegaron, unas con zona y otras no).

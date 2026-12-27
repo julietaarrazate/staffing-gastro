@@ -167,3 +167,92 @@ def test_scrub_tapa_el_token_en_una_medicion():
     event = {"type": "transaction", "request": {"url": "https://api.oido.com.ar/ws?token=eyJabc"}}
     out = scrub_sentry_event(event, None)
     assert "eyJabc" not in out["request"]["url"]
+
+
+# --- Auditoría antes de la beta (A7): los registros de producción llevan sus
+# datos, y cada error dice de qué versión es. ---
+
+
+def _formato_de_los_registros(monkeypatch, *, environment: str, log_json: bool = False):
+    """El formato que `setup_logging` deja puesto, sin tocar el del resto de
+    la corrida: arma el root de nuevo y lo devuelve como estaba."""
+    from app.core import observability
+    from app.core.config import settings
+
+    root = logging.getLogger()
+    antes = (root.handlers[:], root.level, getattr(root, "_staffya_configured", False))
+    monkeypatch.setattr(settings, "environment", environment)
+    monkeypatch.setattr(settings, "log_json", log_json)
+    root._staffya_configured = False  # type: ignore[attr-defined]
+    try:
+        observability.setup_logging()
+        return root.handlers[0].formatter
+    finally:
+        root.handlers, root.level = antes[0], antes[1]
+        root._staffya_configured = antes[2]  # type: ignore[attr-defined]
+
+
+def test_en_produccion_los_registros_llevan_sus_datos(monkeypatch):
+    """Con el texto plano, lo que va en `extra` (cuántas sesiones borró la
+    limpieza, a quién se le avisó) no se escribía: en producción se perdía."""
+    formato = _formato_de_los_registros(monkeypatch, environment="production")
+    linea = json.loads(formato.format(_make_record("scheduler.retention", extra={"borradas": 3})))
+    assert linea["data"] == {"borradas": 3}
+
+
+def test_fuera_de_produccion_los_registros_siguen_en_texto(monkeypatch):
+    formato = _formato_de_los_registros(monkeypatch, environment="development")
+    assert not isinstance(formato, _JsonFormatter)
+    # Y se puede pedir el JSON a mano, como antes.
+    formato = _formato_de_los_registros(monkeypatch, environment="development", log_json=True)
+    assert isinstance(formato, _JsonFormatter)
+
+
+def test_cada_registro_dice_de_que_version_es(monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "render_git_commit", "0123456789abcdef0123456789abcdef01234567")
+    linea = json.loads(_JsonFormatter().format(_make_record("algo")))
+    assert linea["version"] == "0123456"
+    # Fuera de Render no hay versión que decir.
+    monkeypatch.setattr(settings, "render_git_commit", "")
+    assert "version" not in json.loads(_JsonFormatter().format(_make_record("algo")))
+
+
+def _arrancar_sentry(monkeypatch) -> dict:
+    """Arranca Sentry contra un SDK de mentira y devuelve con qué lo llamó."""
+    import sys
+    import types
+
+    from app.core import observability
+    from app.core.config import settings
+
+    recibido: dict = {}
+    falso = types.ModuleType("sentry_sdk")
+    falso.init = lambda **kwargs: recibido.update(kwargs)
+    fastapi = types.ModuleType("sentry_sdk.integrations.fastapi")
+    starlette = types.ModuleType("sentry_sdk.integrations.starlette")
+    fastapi.FastApiIntegration = lambda **kwargs: object()
+    starlette.StarletteIntegration = lambda **kwargs: object()
+    monkeypatch.setitem(sys.modules, "sentry_sdk", falso)
+    monkeypatch.setitem(sys.modules, "sentry_sdk.integrations", types.ModuleType("sentry_sdk.integrations"))
+    monkeypatch.setitem(sys.modules, "sentry_sdk.integrations.fastapi", fastapi)
+    monkeypatch.setitem(sys.modules, "sentry_sdk.integrations.starlette", starlette)
+    monkeypatch.setattr(settings, "sentry_dsn", "https://clave@o0.ingest.sentry.io/0")
+    observability.setup_sentry()
+    return recibido
+
+
+def test_sentry_recibe_la_version_desplegada(monkeypatch):
+    """Sin esto un error no dice si es del deploy de hoy o del de ayer."""
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "render_git_commit", "0123456789abcdef0123456789abcdef01234567")
+    assert _arrancar_sentry(monkeypatch)["release"] == "0123456789abcdef0123456789abcdef01234567"
+
+
+def test_sin_version_sentry_arranca_igual(monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "render_git_commit", "")
+    assert _arrancar_sentry(monkeypatch)["release"] is None

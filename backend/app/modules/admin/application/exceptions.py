@@ -34,6 +34,11 @@ class LastAdminError(AdminError):
     """No quedaría ninguna cuenta administradora activa."""
 
 
+class CannotPromoteError(AdminError):
+    """Esta cuenta no puede ser administradora. El mensaje dice por qué, en
+    palabras de quien lo intenta."""
+
+
 class NotATestAccountError(AdminError):
     """La acción sólo vale para una cuenta de prueba (ADR-0049): marcar
     verificada la identidad sin documentos nunca se hace en una cuenta real."""
