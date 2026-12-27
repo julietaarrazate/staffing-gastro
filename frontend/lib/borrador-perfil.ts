@@ -7,11 +7,14 @@
 import { PREFIJO_BORRADOR, borrarSesion, guardarSesion, leerSesion } from "@/lib/almacen-sesion";
 import {
   CLAVES_DE_PARTE,
+  despuesDeGuardar,
   valoresDe,
+  yaGuardado,
   type BorradorParte,
   type ParteDeTexto,
   type Valores,
 } from "@/lib/perfil-partes";
+import type { WorkerProfile } from "@/lib/types";
 
 export const CLAVE_BORRADOR_PERFIL = `${PREFIJO_BORRADOR}editar-perfil`;
 
@@ -40,4 +43,24 @@ export function leerBorradoresPerfil(owner: string | null): BorradoresPerfil {
 export function guardarBorradoresPerfil(owner: string | null, partes: BorradoresPerfil): void {
   if (Object.keys(partes).length === 0) borrarSesion(CLAVE_BORRADOR_PERFIL);
   else guardarSesion(CLAVE_BORRADOR_PERFIL, { owner, partes });
+}
+
+/**
+ * Saca del navegador lo que se acaba de guardar, sin depender de que la pantalla
+ * siga abierta. Si no hay nada de esa parte para esta cuenta, no escribe.
+ */
+export function olvidarGuardado(owner: string | null, parte: ParteDeTexto, enviado: BorradorParte): void {
+  const partes = leerBorradoresPerfil(owner);
+  if (!partes[parte]) return;
+  const queda = despuesDeGuardar(partes[parte], enviado);
+  if (queda) partes[parte] = queda;
+  else delete partes[parte];
+  guardarBorradoresPerfil(owner, partes);
+}
+
+/** Los borradores que todavía dicen algo distinto de lo que tiene el servidor. */
+export function sinLosYaGuardados(partes: BorradoresPerfil, p: WorkerProfile): BorradoresPerfil {
+  return Object.fromEntries(
+    Object.entries(partes).filter(([, b]) => !yaGuardado(b, p))
+  ) as BorradoresPerfil;
 }

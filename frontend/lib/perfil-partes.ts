@@ -146,6 +146,29 @@ export function cambiosDe(borrador: BorradorParte | undefined): Partial<FormFiel
   );
 }
 
+/**
+ * Lo que queda de un borrador cuando el guardado salió bien. Se compara por
+ * contenido (mientras viajaba se pudo cerrar y reabrir la parte, que arma otro
+ * objeto): si dice lo mismo que se mandó, no queda nada; si la persona siguió
+ * escribiendo, queda eso, contado desde lo recién guardado.
+ */
+export function despuesDeGuardar(
+  actual: BorradorParte | undefined,
+  enviado: BorradorParte | undefined
+): BorradorParte | undefined {
+  if (!actual || !enviado) return actual;
+  const queda = { base: enviado.valores, valores: actual.valores };
+  return Object.keys(cambiosDe(queda)).length > 0 ? queda : undefined;
+}
+
+/** ¿El servidor ya tiene todo lo que ese borrador cambiaba? */
+export function yaGuardado(borrador: BorradorParte, p: WorkerProfile): boolean {
+  const servidor = camposDe(valoresDe(p), true);
+  return Object.entries(cambiosDe(borrador)).every(
+    ([k, v]) => JSON.stringify(v) === JSON.stringify(servidor[k as keyof FormFields])
+  );
+}
+
 function tomar(v: Valores, claves: readonly (keyof Valores)[]): Partial<Valores> {
   return Object.fromEntries(claves.map((k) => [k, v[k]])) as Partial<Valores>;
 }

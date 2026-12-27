@@ -31,5 +31,17 @@ Código: `frontend/components/WorkerProfileForm.tsx`,
 - Mientras sube un archivo no se puede tocar «Guardar».
 - No se escribe la fecha del CV porque el servidor no la manda.
 
+**Correcciones de la revisión (mismo día):**
+
+- Lo ya guardado podía quedar como borrador «sin guardar» y pisar después un
+  cambio hecho por otro lado. Ahora el borrador se compara por contenido, se
+  borra del navegador apenas el servidor responde (aunque la pantalla ya no
+  esté) y al cargar se descarta el que coincide con el servidor. La fila de
+  guardados es del módulo: al volver a la pantalla se espera al que viaja.
+- Si un guardado o la subida del CV fallan con la hoja cerrada, el renglón lo
+  dice y lo escrito sigue ahí.
+- Sin perfil todavía, «Disponible» no se puede tocar mientras viaja el primer
+  guardado (antes el toque se revertía solo).
+
 **Queda abierto:** el avance del perfil («4 de 5 partes», porcentaje) es una
 idea sin decidir y no se hizo.

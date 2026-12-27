@@ -48,6 +48,8 @@ export default function CvUpload({
   onChange,
   onOpen,
   onSubiendo,
+  errorSubida,
+  onErrorSubida,
   sinTitulo = false,
 }: {
   value: CvValue;
@@ -58,6 +60,10 @@ export default function CvUpload({
   onOpen?: () => Promise<boolean>;
   /** Avisa que hay un archivo subiendo: todavía no se puede guardar. */
   onSubiendo?: (subiendo: boolean) => void;
+  /** Con `onErrorSubida`, la falla de una subida la guarda quien lo usa: así no
+   *  se pierde si el selector se cierra mientras el archivo viaja. */
+  errorSubida?: string | null;
+  onErrorSubida?: (mensaje: string | null) => void;
   /** Sin el «CV» de arriba, donde ya lo dice el título de la hoja. */
   sinTitulo?: boolean;
 }) {
@@ -77,11 +83,14 @@ export default function CvUpload({
     }
     setUploading(true);
     onSubiendo?.(true);
+    onErrorSubida?.(null);
     try {
       const ref = await uploadCv(file, token);
       onChange({ file: ref, url: "", fileName: file.name });
     } catch (err) {
-      setError(getErrorMessage(err, "No se pudo subir el archivo"));
+      const mensaje = getErrorMessage(err, "No se pudo subir el archivo");
+      if (onErrorSubida) onErrorSubida(mensaje);
+      else setError(mensaje);
     } finally {
       setUploading(false);
       onSubiendo?.(false);
@@ -187,7 +196,7 @@ export default function CvUpload({
         </button>
       )}
       <input ref={inputRef} type="file" accept={ACCEPT} onChange={handleFileInput} className="hidden" />
-      {error && <p className="mt-1 text-xs text-danger-text">{error}</p>}
+      {(error ?? errorSubida) && <p className="mt-1 text-xs text-danger-text">{error ?? errorSubida}</p>}
 
       {!isUploadedFile && (
         <div className="mt-2">

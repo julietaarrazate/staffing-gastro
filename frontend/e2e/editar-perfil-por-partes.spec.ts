@@ -26,8 +26,28 @@ const PERFIL = deContrato("perfil_trabajador", {
   is_available: true,
 }) as unknown as Cuerpo;
 
-async function abrir(page: Page, extra: Cuerpo = {}, theme: "light" | "dark" = "light") {
-  const estado = { perfil: { ...PERFIL, ...extra } as Cuerpo, puts: [] as Cuerpo[], error: null as string | null };
+/** Un freno para dejar un pedido en camino hasta que la prueba lo suelte. */
+function freno() {
+  let soltar = () => {};
+  const pasa = new Promise<void>((r) => (soltar = r));
+  return { pasa, soltar };
+}
+
+async function abrir(
+  page: Page,
+  extra: Cuerpo = {},
+  theme: "light" | "dark" = "light",
+  antes: (estado: { sinPerfil: boolean }) => unknown = () => {}
+) {
+  const estado = {
+    perfil: { ...PERFIL, ...extra } as Cuerpo,
+    puts: [] as Cuerpo[],
+    posts: [] as Cuerpo[],
+    error: null as string | null,
+    sinPerfil: false,
+    /** Si está, el guardado espera a que se suelte. */
+    enCamino: null as Promise<void> | null,
+  };
   await setTheme(page, theme);
   await injectSession(page);
   await skipSplash(page);
@@ -35,14 +55,22 @@ async function abrir(page: Page, extra: Cuerpo = {}, theme: "light" | "dark" = "
   await page.route("**/api/v1/**", (r) => (r.request().method() === "GET" ? r.fulfill(json([])) : r.continue()));
   await mockEmptyNotifications(page);
   await page.route("**/api/v1/auth/me", (r) => r.fulfill(opcionesDeContrato("auth_me_worker")));
-  await page.route("**/api/v1/workers/me/profile", (r) => {
-    if (r.request().method() !== "PUT") return r.fulfill(json(estado.perfil));
+  await page.route("**/api/v1/workers/me/profile", async (r) => {
+    const metodo = r.request().method();
+    if (metodo === "GET") {
+      return r.fulfill(estado.sinPerfil ? json({ detail: "No existe" }, 404) : json(estado.perfil));
+    }
+    await estado.enCamino;
     if (estado.error) return r.fulfill(json({ detail: estado.error }, 400));
     const cuerpo = r.request().postDataJSON() as Cuerpo;
-    estado.puts.push(cuerpo);
+    if (metodo === "POST") {
+      estado.posts.push(cuerpo);
+      estado.sinPerfil = false;
+    } else estado.puts.push(cuerpo);
     estado.perfil = { ...estado.perfil, ...cuerpo };
     return r.fulfill(json(estado.perfil));
   });
+  await antes(estado);
   await page.goto("/profile/edit");
   await expect(renglon(page, "Zona")).toBeVisible();
   return estado;
@@ -204,4 +232,184 @@ test("a 1280 la parte se abre en un cartel centrado, Escape la cierra y el foco 
   await expect(renglon(page, "Idiomas y certificaciones")).toContainText("Español, Inglés");
   expect(estado.puts[0].languages).toEqual(["Español", "Inglés"]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+const CLAVE = "staffya:borrador:editar-perfil";
+const enElNavegador = (page: Page) => page.evaluate((k) => sessionStorage.getItem(k), CLAVE);
+const SIN_GUARDAR = "Tenés cambios sin guardar";
+
+/** Elige Palermo, toca «Guardar» con el servidor lento y cierra la hoja. */
+async function guardarZonaYCerrar(page: Page) {
+  await renglon(page, "Zona").click();
+  await parte(page, "Zona").getByLabel("Barrio").selectOption("Palermo");
+  await parte(page, "Zona").getByRole("button", { name: "Guardar", exact: true }).click();
+  await parte(page, "Zona").getByRole("button", { name: "Cerrar" }).click();
+  await expect(parte(page, "Zona")).toHaveCount(0);
+}
+
+/** Sale de «Editar perfil» y vuelve sin recargar la app. */
+async function salir(page: Page) {
+  await page.getByRole("link", { name: "Volver al perfil" }).click();
+  await expect(page).toHaveURL("/profile");
+}
+
+test("cerrar y reabrir con el guardado en camino no deja nada «sin guardar»", async ({ page }) => {
+  const estado = await abrir(page);
+  const f = freno();
+  estado.enCamino = f.pasa;
+  await guardarZonaYCerrar(page);
+  await renglon(page, "Zona").click();
+  f.soltar();
+  await expect(parte(page, "Zona")).toHaveCount(0);
+  await expect(renglon(page, "Zona")).toContainText("Palermo, CABA");
+  await expect(renglon(page, "Zona")).not.toContainText(SIN_GUARDAR);
+  expect(await enElNavegador(page)).toBeNull();
+});
+
+test("si el dato cambia después por otro lado, la parte muestra lo del servidor y no el borrador viejo", async ({ page }) => {
+  const estado = await abrir(page);
+  const f = freno();
+  estado.enCamino = f.pasa;
+  await guardarZonaYCerrar(page);
+  await renglon(page, "Zona").click();
+  f.soltar();
+  // Al responder, la hoja reabierta se cierra.
+  await expect(parte(page, "Zona")).toHaveCount(0);
+  estado.perfil = { ...estado.perfil, city: "Rosario, Santa Fe", latitude: -32.95, longitude: -60.64 };
+  // Recarga: se lee de nuevo, con lo que haya quedado en el navegador.
+  await page.reload();
+  await expect(renglon(page, "Zona")).toContainText("Rosario, Santa Fe");
+  await renglon(page, "Zona").click();
+  await expect(parte(page, "Zona").getByText("Tu zona:")).toContainText("Rosario, Santa Fe");
+});
+
+test("salir con el guardado en camino y volver: queda lo guardado y ningún borrador", async ({ page }) => {
+  const estado = await abrir(page);
+  const f = freno();
+  estado.enCamino = f.pasa;
+  await guardarZonaYCerrar(page);
+  await salir(page);
+  await page.goBack();
+  await expect(page).toHaveURL("/profile/edit");
+  await page.waitForTimeout(500);
+  f.soltar();
+  await expect(renglon(page, "Zona")).toContainText("Palermo, CABA");
+  await expect(renglon(page, "Zona")).not.toContainText(SIN_GUARDAR);
+  expect(await enElNavegador(page)).toBeNull();
+});
+
+test("al cargar se descarta el borrador que ya coincide con el servidor", async ({ page }) => {
+  await abrir(page, {}, "light", () =>
+    page.addInitScript((k) => {
+      sessionStorage.setItem(k, JSON.stringify({
+        owner: "user-worker-1",
+        partes: { sobre: { base: { bio: "Vieja" }, valores: { bio: "Seis años en salón y barra." } } },
+      }));
+    }, CLAVE)
+  );
+  await expect(renglon(page, "Sobre mí")).toContainText("Seis años en salón y barra.");
+  await expect(renglon(page, "Sobre mí")).not.toContainText(SIN_GUARDAR);
+  await expect.poll(() => enElNavegador(page)).toBeNull();
+});
+
+test("el borrador de otra cuenta en el mismo navegador no se muestra", async ({ page }) => {
+  await abrir(page, {}, "light", () =>
+    page.addInitScript((k) => {
+      sessionStorage.setItem(k, JSON.stringify({
+        owner: "otra-cuenta",
+        partes: { sobre: { base: { bio: "" }, valores: { bio: "Texto de otra persona" } } },
+      }));
+    }, CLAVE)
+  );
+  await expect(renglon(page, "Sobre mí")).not.toContainText(SIN_GUARDAR);
+  await renglon(page, "Sobre mí").click();
+  await expect(parte(page, "Sobre mí").getByRole("textbox")).toHaveValue("Seis años en salón y barra.");
+});
+
+test("si el guardado falla con la hoja cerrada, el renglón lo dice y lo escrito sigue", async ({ page }) => {
+  const estado = await abrir(page);
+  const f = freno();
+  estado.enCamino = f.pasa;
+  estado.error = "No se pudo";
+  await guardarZonaYCerrar(page);
+  f.soltar();
+  await expect(renglon(page, "Zona")).toContainText("No se pudo guardar. Tocá para reintentar");
+  estado.error = null;
+  await renglon(page, "Zona").click();
+  await expect(parte(page, "Zona").getByLabel("Barrio")).toHaveValue("Palermo");
+  await parte(page, "Zona").getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(renglon(page, "Zona")).toContainText("Palermo, CABA");
+  await expect(renglon(page, "Zona")).not.toContainText("No se pudo");
+});
+
+test("si la subida del CV falla con la hoja cerrada, el renglón lo dice", async ({ page }) => {
+  await abrir(page);
+  const f = freno();
+  await page.route("**/api/v1/uploads/sign-cv", async (r) => {
+    await f.pasa;
+    await r.fulfill(json({ detail: "No se pudo firmar" }, 500));
+  });
+  await renglon(page, "CV").click();
+  await parte(page, "CV")
+    .locator('input[type="file"]')
+    .setInputFiles({ name: "cv.pdf", mimeType: "application/pdf", buffer: Buffer.from("x") });
+  await parte(page, "CV").getByRole("button", { name: "Cerrar" }).click();
+  await expect(parte(page, "CV")).toHaveCount(0);
+  f.soltar();
+  await expect(renglon(page, "CV")).toContainText("No se pudo subir el archivo. Tocá para reintentar");
+  await renglon(page, "CV").click();
+  await expect(parte(page, "CV").getByText("No se pudo subir el archivo", { exact: true })).toBeVisible();
+});
+
+test("sin perfil: «Disponible» no se puede tocar mientras viaja el primer guardado", async ({ page }) => {
+  const estado = await abrir(page, {}, "light", (e) => void (e.sinPerfil = true));
+  const f = freno();
+  estado.enCamino = f.pasa;
+  await guardarZonaYCerrar(page);
+  const interruptor = page.getByRole("switch", { name: "Disponible para tomar turnos" });
+  await expect(interruptor).toBeDisabled();
+  f.soltar();
+  await expect.poll(() => estado.posts.length).toBe(1);
+  await expect(interruptor).toBeEnabled();
+  await expect(interruptor).toHaveAttribute("aria-checked", "true");
+});
+
+test("sin perfil: el primer guardado lo crea con «Disponible» como quedó y lo demás vacío", async ({ page }) => {
+  const estado = await abrir(page, {}, "light", (e) => void (e.sinPerfil = true));
+  await page.getByRole("switch", { name: "Disponible para tomar turnos" }).click();
+  expect(estado.posts).toHaveLength(0);
+  await renglon(page, "Zona").click();
+  await parte(page, "Zona").getByLabel("Barrio").selectOption("Palermo");
+  await parte(page, "Zona").getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect.poll(() => estado.posts.length).toBe(1);
+  expect(estado.posts[0]).toEqual({
+    city: "Palermo, CABA",
+    latitude: expect.any(Number),
+    longitude: expect.any(Number),
+    bio: null,
+    skills: [],
+    years_experience: 0,
+    languages: [],
+    certifications: [],
+    is_available: false,
+    cv_file: null,
+    cv_url: null,
+    cv_filename: null,
+    photo_url: null,
+    birth_date: null,
+  });
+  expect(estado.puts).toHaveLength(0);
+});
+
+test("si «Disponible» no se puede guardar, vuelve a como estaba y lo dice", async ({ page }) => {
+  const estado = await abrir(page);
+  const f = freno();
+  estado.enCamino = f.pasa;
+  estado.error = "No se pudo cambiar";
+  const interruptor = page.getByRole("switch", { name: "Disponible para tomar turnos" });
+  await interruptor.click();
+  await expect(interruptor).toHaveAttribute("aria-checked", "false");
+  f.soltar();
+  await expect(interruptor).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("alert").filter({ hasText: "No se pudo cambiar" })).toBeVisible();
 });

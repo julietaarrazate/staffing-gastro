@@ -23,7 +23,13 @@ import SelectorPuestos from "@/components/worker/SelectorPuestos";
 import { normalizeUserLink } from "@/lib/safe-url";
 import { LIMITES } from "@/lib/limites";
 import { useAlgoSinEnviar } from "@/lib/sin-enviar";
-import { guardarBorradoresPerfil, leerBorradoresPerfil, type BorradoresPerfil } from "@/lib/borrador-perfil";
+import {
+  guardarBorradoresPerfil,
+  leerBorradoresPerfil,
+  olvidarGuardado,
+  sinLosYaGuardados,
+  type BorradoresPerfil,
+} from "@/lib/borrador-perfil";
 import {
   PARTES,
   TITULO_PARTE,
@@ -31,6 +37,7 @@ import {
   cambiosDe,
   camposDe,
   cvDe,
+  despuesDeGuardar,
   renglonDe,
   sameCv,
   valoresDe,
@@ -48,6 +55,13 @@ type BorradorCv = { cv: CvValue; base: CvValue };
  *  se miden (ADR-0044, `lib/analitica.ts`). */
 const PRIVADAS: readonly Parte[] = ["sobre", "idiomas", "cv"];
 
+/**
+ * Los guardados van de a uno: cada uno relee el perfil antes de escribir, y dos
+ * a la vez se pisarían. La fila es del módulo, no de la pantalla: quien sale y
+ * vuelve con un guardado en camino espera a que termine antes de releer.
+ */
+let cola: Promise<unknown> = Promise.resolve();
+
 export default function WorkerProfileForm() {
   const { token, user } = useAuth();
   const owner = user?.id ?? null;
@@ -61,15 +75,13 @@ export default function WorkerProfileForm() {
   const [errores, setErrores] = useState<Partial<Record<Parte, string>>>({});
   const [guardando, setGuardando] = useState<Parte | null>(null);
   const [subiendoCv, setSubiendoCv] = useState(false);
+  const [errorSubida, setErrorSubida] = useState<string | null>(null);
   const [guardado, setGuardado] = useState(false);
   // Sin perfil todavía, «Disponible» viaja con la primera parte que se guarde.
   const [disponibleSinPerfil, setDisponibleSinPerfil] = useState(true);
   const [disponibleEnViaje, setDisponibleEnViaje] = useState<boolean | null>(null);
   const [errorDisponible, setErrorDisponible] = useState<string | null>(null);
   const existe = useRef(false);
-  // Los guardados van de a uno: cada uno relee el perfil antes de escribir, y
-  // dos a la vez se pisarían.
-  const cola = useRef<Promise<unknown>>(Promise.resolve());
 
   const recibir = useCallback((p: WorkerProfile) => {
     existe.current = true;
@@ -80,9 +92,13 @@ export default function WorkerProfileForm() {
     if (!token) return;
     setLoading(true);
     setLoadError(null);
-    api
-      .get<WorkerProfile>("/workers/me/profile", token)
-      .then(recibir)
+    cola
+      .then(() => api.get<WorkerProfile>("/workers/me/profile", token))
+      .then((p) => {
+        recibir(p);
+        // Lo escrito que el servidor ya tiene no es un cambio pendiente.
+        setTextos(sinLosYaGuardados(leerBorradoresPerfil(owner), p));
+      })
       .catch((err) => {
         // Sólo un 404 real significa "todavía no hay perfil". Cualquier otro
         // error (red, 5xx) NO puede interpretarse como eso: si lo hiciéramos,
@@ -90,7 +106,7 @@ export default function WorkerProfileForm() {
         if (!isNotFound(err)) setLoadError(getErrorMessage(err, "No pudimos cargar tu perfil"));
       })
       .finally(() => setLoading(false));
-  }, [token, recibir]);
+  }, [token, owner, recibir]);
 
   useEffect(() => {
     load();
@@ -111,31 +127,34 @@ export default function WorkerProfileForm() {
     guardarBorradoresPerfil(owner, escritos);
   }, [owner, textos]);
 
-  /** Guarda una parte: sólo sus cambios, encima de lo que tenga el servidor. */
-  function enviar(cambios: Partial<WorkerProfileInput>): Promise<WorkerProfile> {
-    const turno = cola.current.then(async () => {
+  /** Guarda una parte: sólo sus cambios, encima de lo que tenga el servidor.
+   *  `alGuardar` corre apenas responde, aunque la pantalla ya no esté. */
+  function enviar(cambios: Partial<WorkerProfileInput>, alGuardar?: () => void): Promise<WorkerProfile> {
+    const turno = cola.then(async () => {
+      let p: WorkerProfile;
       if (existe.current) {
         // El endpoint reemplaza, no parchea, y la foto se sube desde otra
         // pantalla: `saveProfilePart` relee el perfil justo antes de guardar.
-        return saveProfilePart(token, cambios);
+        p = await saveProfilePart(token, cambios);
+      } else {
+        // Todavía no hay perfil: no hay nada que preservar.
+        const payload: WorkerProfileInput = {
+          ...camposDe(valoresDe(null), disponibleSinPerfil),
+          cv_file: null,
+          cv_url: null,
+          cv_filename: null,
+          ...cambios,
+          photo_url: null,
+          birth_date: null,
+        };
+        p = await api.post<WorkerProfile>("/workers/me/profile", payload, token);
       }
-      // Todavía no hay perfil: no hay nada que preservar.
-      const payload: WorkerProfileInput = {
-        ...camposDe(valoresDe(null), disponibleSinPerfil),
-        cv_file: null,
-        cv_url: null,
-        cv_filename: null,
-        ...cambios,
-        photo_url: null,
-        birth_date: null,
-      };
-      return api.post<WorkerProfile>("/workers/me/profile", payload, token);
-    });
-    cola.current = turno.catch(() => undefined);
-    return turno.then((p) => {
+      alGuardar?.();
       recibir(p);
       return p;
     });
+    cola = turno.catch(() => undefined);
+    return turno;
   }
 
   function sacarError(parte: Parte) {
@@ -162,6 +181,7 @@ export default function WorkerProfileForm() {
 
   function elegirCv(cv: CvValue) {
     sacarError("cv");
+    setErrorSubida(null);
     setBorradorCv((prev) => ({ cv, base: prev?.base ?? cvDe(perfil) }));
   }
 
@@ -188,12 +208,18 @@ export default function WorkerProfileForm() {
     setGuardado(false);
     sacarError(parte);
     try {
-      await enviar(cambios);
+      await enviar(cambios, () => {
+        if (parte !== "cv" && enviadoTexto) olvidarGuardado(owner, parte, enviadoTexto);
+      });
       // Lo que se haya escrito mientras viajaba no se tira.
-      if (parte === "cv") setBorradorCv((prev) => (prev === enviadoCv ? null : prev));
-      else {
-        setTextos((prev) => (prev[parte] === enviadoTexto ? { ...prev, [parte]: undefined } : prev));
+      if (parte === "cv") {
+        setBorradorCv((prev) =>
+          !prev || !enviadoCv || sameCv(prev.cv, enviadoCv.cv) ? null : { cv: prev.cv, base: enviadoCv.cv }
+        );
+      } else {
+        setTextos((prev) => ({ ...prev, [parte]: despuesDeGuardar(prev[parte], enviadoTexto) }));
       }
+      sacarError(parte);
       setAbierta((a) => (a === parte ? null : a));
       setGuardado(true);
     } catch (err) {
@@ -235,6 +261,7 @@ export default function WorkerProfileForm() {
     return <ErrorBanner message={loadError} onRetry={load} />;
   }
 
+  const creando = !perfil && guardando !== null;
   const disponible = disponibleEnViaje ?? perfil?.is_available ?? disponibleSinPerfil;
 
   function contenido(parte: Parte) {
@@ -247,6 +274,8 @@ export default function WorkerProfileForm() {
           sinTitulo
           onChange={elegirCv}
           onSubiendo={setSubiendoCv}
+          errorSubida={errorSubida}
+          onErrorSubida={setErrorSubida}
           onOpen={
             perfil && (cv.file || cv.url) && sameCv(cv, cvDe(perfil))
               ? () => openCv(perfil.id, token)
@@ -350,6 +379,15 @@ export default function WorkerProfileForm() {
         <FilasSuaves enTarjeta>
           {PARTES.map((parte) => {
             const { texto, falta } = renglonDe(parte, perfil);
+            // Una falla con la parte cerrada se avisa en su renglón.
+            const fallo =
+              abierta === parte
+                ? null
+                : errores[parte]
+                  ? "No se pudo guardar. Tocá para reintentar"
+                  : parte === "cv" && errorSubida
+                    ? "No se pudo subir el archivo. Tocá para reintentar"
+                    : null;
             return (
               <button
                 key={parte}
@@ -372,8 +410,12 @@ export default function WorkerProfileForm() {
                   >
                     {texto}
                   </span>
-                  {conCambios(parte) && (
-                    <span className="block text-caption font-semibold text-danger-text"> Tenés cambios sin guardar</span>
+                  {fallo ? (
+                    <span role="alert" className="block text-caption font-semibold text-danger-text"> {fallo}</span>
+                  ) : (
+                    conCambios(parte) && (
+                      <span className="block text-caption font-semibold text-danger-text"> Tenés cambios sin guardar</span>
+                    )
                   )}
                 </span>
                 {falta && <span aria-hidden data-testid="falta" className="h-2.5 w-2.5 shrink-0 rounded-full bg-primary" />}
@@ -386,10 +428,21 @@ export default function WorkerProfileForm() {
 
       <div className="flex flex-col gap-2 lg:col-span-4">
         <div className="tarjeta-compu tarjeta-compu-toggle flex flex-col">
-          <Toggle label="Disponible para tomar turnos" checked={disponible} onChange={cambiarDisponible} />
+          {/* Con el primer guardado en camino, el valor ya viajó: un toque ahora
+              se perdería al responder. */}
+          <Toggle
+            label="Disponible para tomar turnos"
+            checked={disponible}
+            onChange={cambiarDisponible}
+            disabled={creando}
+          />
         </div>
         {!perfil && (
-          <p className="text-sm text-ink-soft">Se guarda junto con la primera parte que guardes.</p>
+          <p className="text-sm text-ink-soft">
+            {creando
+              ? "Estamos creando tu perfil: en un momento lo podés cambiar."
+              : "Se guarda junto con la primera parte que guardes."}
+          </p>
         )}
         {errorDisponible && (
           <p role="alert" className="break-words text-sm text-danger-text">

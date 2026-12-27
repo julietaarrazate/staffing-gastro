@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { WorkerProfile } from "@/lib/types";
-import { PARTES, abrirBorrador, cambiosDe, renglonDe, valoresDe } from "./perfil-partes";
+import {
+  PARTES,
+  abrirBorrador,
+  cambiosDe,
+  despuesDeGuardar,
+  renglonDe,
+  valoresDe,
+  yaGuardado,
+} from "./perfil-partes";
 
 function perfil(extra: Partial<WorkerProfile> = {}): WorkerProfile {
   return {
@@ -83,5 +91,27 @@ describe("lo escrito en una parte", () => {
       latitude: -34.6,
       longitude: -58.43,
     });
+  });
+});
+
+describe("después de guardar", () => {
+  const enviado = () => {
+    const b = abrirBorrador("oficio", undefined, valoresDe(perfil()));
+    return { ...b, valores: { ...b.valores, years: "7" } };
+  };
+
+  it("un borrador con el mismo contenido (otro objeto) no deja nada", () => {
+    expect(despuesDeGuardar(structuredClone(enviado()), enviado())).toBeUndefined();
+  });
+
+  it("lo que se siguió escribiendo queda, contado desde lo guardado", () => {
+    const e = enviado();
+    const seguido = { ...e, valores: { ...e.valores, years: "4" } };
+    expect(cambiosDe(despuesDeGuardar(seguido, e))).toEqual({ years_experience: 4 });
+  });
+
+  it("reconoce lo que el servidor ya tiene", () => {
+    expect(yaGuardado(enviado(), perfil({ years_experience: 7 }))).toBe(true);
+    expect(yaGuardado(enviado(), perfil())).toBe(false);
   });
 });
