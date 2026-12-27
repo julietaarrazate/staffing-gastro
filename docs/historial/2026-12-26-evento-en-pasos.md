@@ -64,6 +64,11 @@ queda vacío porque la aplicación no tiene un pago sugerido por puesto.
 - En el evento, publicar algo distinto de lo que quedó sin respuesta pregunta
   antes: «¿Ya miraste tu Panel?».
 - Una prueba del servidor fija la frase «en curso».
+- La prueba de que otra cuenta no ve el borrador del evento
+  (`e2e/sesion-vencida.spec.ts`) vuelve a ser firme: verlo una sola vez, en
+  cualquier intento, la hace fallar, y no da por mirada la pantalla hasta que
+  ésta buscó el borrador de esa cuenta (cuando saca el `?paso=`). Se comprobó
+  simulando la fuga, también con una cuenta que tarda en cargar.
 
 **Queda abierto:**
 

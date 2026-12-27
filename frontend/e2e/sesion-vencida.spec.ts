@@ -225,14 +225,35 @@ for (const [quien, otra] of [["la misma cuenta lo encuentra", false], ["otra cue
     await volverAEntrar(page);
     if (otra) {
       // La app se vuelve a cargar al entrar otra cuenta: se reintenta hasta que
-      // la pantalla quede quieta.
+      // la pantalla quede quieta. Lo que no debe verse se mira en cada intento,
+      // y verlo una sola vez alcanza para fallar: eso no se reintenta.
+      let visto = 0;
+      const delBorrador = page.getByTestId("renglon-puesto").or(page.getByLabel("Nombre del evento"));
       await expect(async () => {
         await page.goto("/shifts/new-event?paso=2");
+        await page.evaluate(() => {
+          (window as unknown as { marca?: boolean }).marca = true;
+        });
+        // Un segundo mirando: si aparece algo del borrador, quedó visto.
+        await delBorrador
+          .first()
+          .waitFor({ state: "visible", timeout: 1000 })
+          .then(
+            () => {
+              visto += 1;
+            },
+            () => {},
+          );
+        if (visto > 0) return;
         await expect(page.getByRole("button", { name: "Seguir" })).toBeVisible({ timeout: 2000 });
-        // La recarga puede llegar después: lo que no debe verse se mira acá adentro.
-        await expect(page.getByTestId("renglon-puesto")).toHaveCount(0, { timeout: 1000 });
-        await expect(page.getByLabel("Nombre del evento")).toHaveCount(0, { timeout: 1000 });
+        // La pantalla saca el `?paso=` recién cuando ya buscó el borrador de esta
+        // cuenta y no encontró nada: hasta ahí no se da por mirado.
+        await expect(page).toHaveURL(/\/shifts\/new-event$/, { timeout: 2000 });
+        if (await delBorrador.count()) visto += 1;
+        // Si la app se recargó en el medio, lo mirado no fue esta pantalla: otra vuelta.
+        expect(await page.evaluate(() => (window as unknown as { marca?: boolean }).marca)).toBe(true);
       }).toPass();
+      expect(visto, "otra cuenta vio el borrador del evento").toBe(0);
     } else {
       await page.goto("/shifts/new-event?paso=2");
     }
