@@ -10,6 +10,7 @@ import { api } from "@/lib/api";
 import { getErrorMessage, isNotFound } from "@/lib/errors";
 import { SKILL_LABELS, WORKER_SKILLS, type PeopleByZone, type WorkerSkill } from "@/lib/types";
 import { EmptyState, ErrorBanner, Skeleton } from "@/components/ui";
+import { TARJETA_PAPEL } from "@/components/admin/BloqueAdmin";
 import { SectionLabel } from "@/components/admin/AdminStats";
 import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
 import { useEsCompu } from "@/lib/use-es-compu";
@@ -136,7 +137,7 @@ export default function GentePorZona({ token }: { token: string | null }) {
         <SectionLabel>Gente por zona</SectionLabel>
         {selector}
       </div>
-      <div className="tarjeta-suave mt-2 overflow-x-auto p-0">{cuerpo}</div>
+      <div className={`${TARJETA_PAPEL} mt-2 overflow-x-auto p-0`}>{cuerpo}</div>
       <p className="mt-1.5 px-1 text-xs text-ink-soft">{nota}</p>
     </div>
   );

@@ -5,6 +5,7 @@
 // de prueba e invitadas no cuentan. La etiqueta la arma el backend
 // (`identity/domain/origen_alta.py`).
 
+import { TARJETA_PAPEL } from "@/components/admin/BloqueAdmin";
 import { SectionLabel } from "@/components/admin/AdminStats";
 import type { SignupsByOrigin } from "@/lib/types";
 import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
@@ -96,7 +97,7 @@ export default function AltasPorOrigen({ filas }: { filas: SignupsByOrigin[] }) 
   return (
     <div className="mt-6" data-testid="altas-por-origen">
       <SectionLabel>Altas por origen</SectionLabel>
-      <div className="tarjeta-suave mt-2 overflow-x-auto p-0">{cuerpo}</div>
+      <div className={`${TARJETA_PAPEL} mt-2 overflow-x-auto p-0`}>{cuerpo}</div>
       <p className="mt-1.5 px-1 text-xs text-ink-soft">{nota}</p>
     </div>
   );

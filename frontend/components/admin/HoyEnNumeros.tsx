@@ -13,7 +13,8 @@ import type { AdminTodayNumbers } from "@/lib/types";
 import { ErrorBanner } from "@/components/ui";
 import { SectionLabel, StatCard, StatCardSkeleton } from "@/components/admin/AdminStats";
 import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
-import { useEsCelular, useEsCompu } from "@/lib/use-es-compu";
+import { CifrasPapel } from "@/components/admin/BloqueAdmin";
+import { useEsCompu } from "@/lib/use-es-compu";
 
 const FALLA = "No se pudieron cargar los números del día";
 
@@ -21,7 +22,6 @@ export default function HoyEnNumeros({ token }: { token: string | null }) {
   const [data, setData] = useState<AdminTodayNumbers | null>(null);
   const [error, setError] = useState<string | null>(null);
   const compu = useEsCompu();
-  const celular = useEsCelular();
 
   const load = useCallback(() => {
     if (!token) return;
@@ -61,13 +61,13 @@ export default function HoyEnNumeros({ token }: { token: string | null }) {
   ) : (
     Array.from({ length: 5 }, (_, i) => <StatCardSkeleton key={i} />)
   );
-  // Celular: una lista corta (etiqueta y número), no cinco cajas grandes.
+  // Celular y tablet: todas en una sola tarjeta, no cinco cajas.
   const filas = data
     ? ([
-        ["Altas: trabajadores · comercios", `${data.signups_workers} · ${data.signups_companies}`],
         ["Turnos publicados", data.shifts_published],
         ["Turnos cubiertos (la persona confirmó)", data.shifts_covered],
         ["Postulaciones", data.applications],
+        ["Altas: trabajadores · comercios", `${data.signups_workers} · ${data.signups_companies}`],
         ["Cuentas con email sin confirmar (total)", data.unconfirmed_accounts],
       ] as const)
     : null;
@@ -97,20 +97,16 @@ export default function HoyEnNumeros({ token }: { token: string | null }) {
         </div>
       ) : (
         <>
-          {celular && filas ? (
-            <dl className="tarjeta-suave mt-2 divide-y divide-line px-4">
-              {filas.map(([etiqueta, valor]) => (
-                <div key={etiqueta} className="flex items-baseline justify-between gap-4 py-2.5">
-                  <dt className="min-w-0 text-sm text-ink-soft">{etiqueta}</dt>
-                  <dd className="shrink-0 text-base font-extrabold text-ink">{valor}</dd>
-                </div>
-              ))}
-            </dl>
-          ) : (
-          <div className="mt-2 grid grid-cols-2 gap-3 [&>*:last-child:nth-child(odd)]:col-span-2 lg:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]">
-            {cajas}
+          <div className="mt-2">
+            {filas ? (
+              <CifrasPapel cifras={filas} />
+            ) : (
+              <div className="grid grid-cols-2 gap-3">
+                <StatCardSkeleton />
+                <StatCardSkeleton />
+              </div>
+            )}
           </div>
-          )}
           <p className="mt-1.5 px-1 text-xs text-ink-soft">{nota}</p>
         </>
       )}

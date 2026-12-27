@@ -11,6 +11,7 @@ import { api } from "@/lib/api";
 import { getErrorMessage } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
 import { AdminHeading } from "@/components/admin/AdminStats";
+import BloqueAdmin, { Estados, Etiqueta, REDONDO, TARJETA_PAPEL } from "@/components/admin/BloqueAdmin";
 import EncuestaPanel from "@/components/admin/EncuestaPanel";
 import ComerciosImprimir from "@/components/admin/ComerciosImprimir";
 import type { Lead, LeadKind, LeadStatus, LeadSummary } from "@/lib/types";
@@ -30,6 +31,7 @@ import {
   Badge,
   Button,
   CardSkeletons,
+  CuadroPapel,
   EmptyState,
   ErrorBanner,
   SegmentedControl,
@@ -39,9 +41,15 @@ import {
 import {
   BuildingIcon,
   DownloadIcon,
+  GlobeIcon,
+  MailIcon,
+  MapPinIcon,
+  PhoneIcon,
   PlusIcon,
   PrinterIcon,
+  StoreIcon,
 } from "@/components/icons";
+import { IconoRed } from "@/components/landing/pase/iconos";
 import { downloadCsv } from "@/lib/csv";
 import { AdminCola } from "@/components/admin/PantallaAdmin";
 import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
@@ -63,8 +71,7 @@ export default function AdminLeadsPage() {
   const compu = useEsCompu();
   const pestanas = (
     <SegmentedControl
-      className={compu ? "" : "mt-4 max-w-sm"}
-      variante={compu ? "segmentado" : "raya"}
+      variante={compu ? "segmentado" : "negro"}
       value={seccion}
       onChange={setSeccion}
       options={[
@@ -73,6 +80,9 @@ export default function AdminLeadsPage() {
       ]}
     />
   );
+  // Las cuentas de la lista: las trae la lista y las muestra el bloque de arriba.
+  const [summary, setSummary] = useState<LeadSummary | null>(null);
+  const cuantos = (estado: LeadStatus) => (summary ? (summary.counts[estado] ?? 0) : null);
   return (
     <div>
       <div className="print:hidden">
@@ -84,21 +94,52 @@ export default function AdminLeadsPage() {
               : "Cómo usan personal eventual los locales y quiénes quieren la beta."
           }
         />
-        {compu ? <AdminCola>{pestanas}</AdminCola> : pestanas}
+        {compu ? (
+          <AdminCola>{pestanas}</AdminCola>
+        ) : seccion === "comercios" ? (
+          <BloqueAdmin
+            titulo="Locales a sumar"
+            bajada={
+              summary ? (
+                <>
+                  De <strong>{summary.total}</strong> en la lista:
+                </>
+              ) : (
+                "La lista de locales y en qué está cada uno."
+              )
+            }
+            cifras={[
+              { valor: cuantos("nuevo"), rotulo: "Sin contactar" },
+              { valor: cuantos("contactado"), rotulo: cuantos("contactado") === 1 ? "Contactado" : "Contactados" },
+              { valor: cuantos("interesado"), rotulo: cuantos("interesado") === 1 ? "Interesado" : "Interesados" },
+            ]}
+          >
+            {pestanas}
+          </BloqueAdmin>
+        ) : (
+          <BloqueAdmin titulo="Encuesta" bajada="Cómo usan personal eventual los locales y quiénes quieren la beta.">
+            {pestanas}
+          </BloqueAdmin>
+        )}
       </div>
-      {seccion === "comercios" ? <ComerciosACaptar /> : <EncuestaPanel />}
+      {seccion === "comercios" ? <ComerciosACaptar summary={summary} setSummary={setSummary} /> : <EncuestaPanel />}
     </div>
   );
 }
 
-function ComerciosACaptar() {
+function ComerciosACaptar({
+  summary,
+  setSummary,
+}: {
+  summary: LeadSummary | null;
+  setSummary: (s: LeadSummary) => void;
+}) {
   // El control de acceso lo hace `app/admin/PanelAdmin.tsx`.
   const { user, token } = useAuth();
   const toast = useToast();
 
   const [filter, setFilter] = useState<Filter>("todos");
   const [leads, setLeads] = useState<Lead[]>([]);
-  const [summary, setSummary] = useState<LeadSummary | null>(null);
   const [listLoading, setListLoading] = useState(true);
   const [agregando, setAgregando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -121,7 +162,7 @@ function ComerciosACaptar() {
       })
       .catch((err) => setError(getErrorMessage(err, "No se pudo cargar la lista")))
       .finally(() => setListLoading(false));
-  }, [token, isAdmin, filter]);
+  }, [token, isAdmin, filter, setSummary]);
 
   useEffect(() => {
     load();
@@ -257,7 +298,7 @@ function ComerciosACaptar() {
           {!listLoading && !error && leads.length > 0 && (
             <ul className="admin-lista-3">
               {leads.map((lead) => (
-                <LeadCard key={lead.id} lead={lead} onPatch={patchLead} compu />
+                <LeadCard key={lead.id} lead={lead} onPatch={patchLead} />
               ))}
             </ul>
           )}
@@ -273,12 +314,34 @@ function ComerciosACaptar() {
       {/* Lo interactivo no sale en papel: al imprimir sólo queda la lista
           de `ComerciosImprimir`, la misma que está en pantalla. */}
       <div className="print:hidden">
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          {botones}
+        <div className="mt-3 flex items-center gap-2.5">
+          {!agregando && (
+            <Button size="md" className="min-w-0 flex-1 px-2 text-sm" onClick={() => setAgregando(true)}>
+              <PlusIcon size={18} aria-hidden="true" /> Agregar comercio a mano
+            </Button>
+          )}
+          <button type="button" aria-label="Descargar CSV" onClick={exportCsv} disabled={leads.length === 0} className={REDONDO}>
+            <DownloadIcon size={20} aria-hidden="true" />
+          </button>
+          <button type="button" aria-label="Imprimir" onClick={() => window.print()} disabled={leads.length === 0} className={REDONDO}>
+            <PrinterIcon size={20} aria-hidden="true" />
+          </button>
         </div>
-        {formulario && <div className="mt-4">{formulario}</div>}
+        {formulario && <div className="mt-3">{formulario}</div>}
 
-        {chips}
+        {summary && summary.total > 0 && (
+          <div className="mt-3">
+            <Estados
+              etiqueta="Filtrar por estado"
+              elegido={filter}
+              onElegir={(v) => setFilter(v as Filter)}
+              opciones={[
+                { valor: "todos", rotulo: "Todos", cuenta: summary.total },
+                ...LEAD_STATUSES.map((e) => ({ valor: e, rotulo: LEAD_STATUS_LABELS[e], cuenta: summary.counts[e] ?? 0 })),
+              ]}
+            />
+          </div>
+        )}
 
         {error && (
           <div className="mt-5">
@@ -294,9 +357,9 @@ function ComerciosACaptar() {
         {!listLoading && !error && leads.length === 0 && <div className="mt-5">{vacio}</div>}
 
         {!listLoading && !error && leads.length > 0 && (
-          <ul className="mt-5 grid gap-3 md:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(360px,1fr))]">
+          <ul className="mt-3 grid gap-3 md:grid-cols-2">
             {leads.map((lead) => (
-              <LeadCard key={lead.id} lead={lead} onPatch={patchLead} />
+              <LocalASumar key={lead.id} lead={lead} onPatch={patchLead} />
             ))}
           </ul>
         )}
@@ -329,24 +392,120 @@ function FilterChip({
   );
 }
 
+type PatchLead = (lead: Lead, body: { status?: LeadStatus; notes?: string }) => Promise<void>;
+
+function EstadoDelLead({ lead, onPatch }: { lead: Lead; onPatch: PatchLead }) {
+  return (
+    <select
+      aria-label={`Estado de ${lead.name}`}
+      value={lead.status}
+      onChange={(e) => onPatch(lead, { status: e.target.value as LeadStatus })}
+      className={SELECT_CLASS}
+    >
+      {LEAD_STATUSES.map((s) => (
+        <option key={s} value={s}>
+          {LEAD_STATUS_LABELS[s]}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function NotasDelLead({ lead, onPatch }: { lead: Lead; onPatch: PatchLead }) {
+  const [notes, setNotes] = useState(lead.notes);
+  useEffect(() => setNotes(lead.notes), [lead.notes]);
+  return (
+      <textarea
+        aria-label={`Notas de ${lead.name}`}
+        value={notes}
+        maxLength={2000}
+        rows={2}
+        placeholder="Notas: con quién hablaste, cuándo volver…"
+        onChange={(e) => setNotes(e.target.value)}
+        onBlur={() => {
+          if (notes !== lead.notes) onPatch(lead, { notes });
+        }}
+        className="campo mt-2 w-full resize-y px-3 py-2 text-sm text-ink"
+      />
+  );
+}
+
+function InstagramIcon() {
+  return <IconoRed red="Instagram" className="size-5" />;
+}
+
+/** Celular y tablet: la tarjeta de papel, con cada forma de contacto en un botón. */
+function LocalASumar({ lead, onPatch }: { lead: Lead; onPatch: PatchLead }) {
+  const web = websiteHref(lead.website);
+  const instagram = instagramHref(lead.instagram);
+  const contactos = [
+    lead.phone && { href: `tel:${lead.phone.replace(/[^\d+]/g, "")}`, nombre: `Llamar al ${lead.phone}`, Icon: PhoneIcon },
+    lead.email && { href: `mailto:${lead.email}`, nombre: "Email", Icon: MailIcon },
+    instagram && { href: instagram, nombre: "Instagram", Icon: InstagramIcon, afuera: true },
+    web && { href: web, nombre: "Web", Icon: GlobeIcon, afuera: true },
+    { href: mapsHref(lead), nombre: "Ver en Maps", Icon: MapPinIcon, afuera: true },
+  ].filter((c) => !!c);
+  return (
+    <li className={`${TARJETA_PAPEL} p-4`}>
+      <div className="flex min-w-0 items-start gap-3">
+        <CuadroPapel size="lg">
+          <StoreIcon size={24} />
+        </CuadroPapel>
+        <div className="min-w-0 flex-1">
+          <p className="break-words text-body font-bold leading-snug text-ink">{lead.name}</p>
+          <p className="break-words text-sm text-ink-soft">
+            {[LEAD_KIND_LABELS[lead.kind], lead.barrio, lead.address].filter(Boolean).join(" · ")}
+          </p>
+          {lead.phone && <p className="text-sm text-ink-soft">{lead.phone}</p>}
+          <p className="mt-1.5">
+            <Etiqueta>Prioridad {priorityLabel(lead.priority).toLowerCase()}</Etiqueta>
+          </p>
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {contactos.map(({ href, nombre, Icon, afuera }) => (
+          <a
+            key={nombre}
+            href={href}
+            aria-label={nombre}
+            className={REDONDO}
+            {...(afuera ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+          >
+            <Icon size={20} aria-hidden="true" />
+          </a>
+        ))}
+        {!lead.osm_ref.startsWith("manual/") && (
+          <a
+            href={osmHref(lead.osm_ref)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-[44px] items-center px-2 text-sm font-medium text-ink-soft underline"
+          >
+            OSM
+          </a>
+        )}
+      </div>
+      <div className="mt-3 [&>select]:w-full">
+        <EstadoDelLead lead={lead} onPatch={onPatch} />
+      </div>
+      <NotasDelLead lead={lead} onPatch={onPatch} />
+    </li>
+  );
+}
+
 function LeadCard({
   lead,
   onPatch,
-  compu = false,
 }: {
   lead: Lead;
-  onPatch: (lead: Lead, body: { status?: LeadStatus; notes?: string }) => Promise<void>;
-  compu?: boolean;
+  onPatch: PatchLead;
 }) {
-  const [notes, setNotes] = useState(lead.notes);
   const web = websiteHref(lead.website);
   const instagram = instagramHref(lead.instagram);
   const priority = priorityLabel(lead.priority);
 
-  useEffect(() => setNotes(lead.notes), [lead.notes]);
-
   return (
-    <li className={compu ? "tarjeta-compu flex-col" : "tarjeta-suave min-w-0 p-4"}>
+    <li className="tarjeta-compu flex-col">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="truncate font-semibold text-ink">{lead.name}</p>
@@ -393,31 +552,9 @@ function LeadCard({
       </div>
 
       <div className="mt-3 flex items-center gap-2">
-        <select
-          aria-label={`Estado de ${lead.name}`}
-          value={lead.status}
-          onChange={(e) => onPatch(lead, { status: e.target.value as LeadStatus })}
-          className={SELECT_CLASS}
-        >
-          {LEAD_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {LEAD_STATUS_LABELS[s]}
-            </option>
-          ))}
-        </select>
+        <EstadoDelLead lead={lead} onPatch={onPatch} />
       </div>
-      <textarea
-        aria-label={`Notas de ${lead.name}`}
-        value={notes}
-        maxLength={2000}
-        rows={2}
-        placeholder="Notas: con quién hablaste, cuándo volver…"
-        onChange={(e) => setNotes(e.target.value)}
-        onBlur={() => {
-          if (notes !== lead.notes) onPatch(lead, { notes });
-        }}
-        className="campo mt-2 w-full resize-y px-3 py-2 text-sm text-ink"
-      />
+      <NotasDelLead lead={lead} onPatch={onPatch} />
     </li>
   );
 }
@@ -452,13 +589,14 @@ function FormularioLead({
     notes: "",
   });
   const [guardando, setGuardando] = useState(false);
+  const compu = useEsCompu();
   const set = (k: keyof NuevoLead) => (value: string) => setV((c) => ({ ...c, [k]: value }));
   const vacio = v.name.trim() === "";
 
   return (
     <form
       aria-label="Agregar comercio a mano"
-      className="tarjeta-suave min-w-0 p-4"
+      className={compu ? "tarjeta-suave min-w-0 p-4" : `${TARJETA_PAPEL} p-4`}
       onSubmit={async (e) => {
         e.preventDefault();
         if (vacio) return;

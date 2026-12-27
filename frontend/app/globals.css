@@ -11859,8 +11859,19 @@ button.pase-mosaico-tarjeta {
   --pase-hoja: #f0eded;
   --pase-apagado: #dedada;
   --pase-apagado-tinta: #575656;
+  /* El biselado fino de los íconos y los botones claros (Julieta, 2026-12-27):
+     relleno parejo, borde de 1 px, una línea de luz arriba y una de sombra
+     abajo; al tocarlo, se hunde. Sin degradé ni sombra por fuera. */
+  --fino-fondo: #f4f3f2;
+  --fino-relieve:
+    inset 0 0 0 1px #dedbd9, inset 0 2px 0 #ffffff, inset 0 -2px 0 rgb(10 10 10 / 0.055);
+  --fino-hundido: inset 0 0 0 1px #d4d0ce, inset 0 2px 3px rgb(10 10 10 / 0.12);
 }
 :root[data-theme="dark"] {
+  --fino-fondo: #2b2b2b;
+  --fino-relieve:
+    inset 0 0 0 1px #434343, inset 0 2px 0 rgb(255 255 255 / 0.1), inset 0 -2px 0 rgb(0 0 0 / 0.35);
+  --fino-hundido: inset 0 0 0 1px #434343, inset 0 2px 3px rgb(0 0 0 / 0.55);
   --background: #0a0a0a;
   --foreground: #ffffff;
   --color-ink: #ffffff;
@@ -12161,6 +12172,27 @@ button.pase-mosaico-tarjeta {
 :root:root .boton:not(:where(.estilo-relieve *)) {
   border-radius: 12px;
 }
+/* El botón contesta (Julieta, 2026-12-27; `docs/design-system/motion.md`): se
+   hunde apenas al tocarlo, sin rebote. */
+:root:root .boton:not(:where(.estilo-relieve *)) {
+  touch-action: manipulation;
+  transition:
+    transform 0.12s ease,
+    filter 0.15s ease,
+    background-color 0.25s ease,
+    color 0.25s ease;
+}
+:root:root .boton:not(:where(.estilo-relieve *)):active:not(:disabled) {
+  transform: scale(0.97);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:root .boton:not(:where(.estilo-relieve *)) {
+    transition: none;
+  }
+  :root:root .boton:not(:where(.estilo-relieve *)):active:not(:disabled) {
+    transform: none;
+  }
+}
 /* La acción principal: tomate, plana, letra blanca. */
 :root:root .boton-relieve:not(:where(.estilo-relieve *)),
 :root:root .boton-compu-ambar,
@@ -12177,6 +12209,14 @@ button.pase-mosaico-tarjeta {
 :root:root .boton:not(:where(.estilo-relieve *)):disabled {
   background: var(--pase-apagado);
   color: var(--pase-apagado-tinta);
+}
+/* Salió bien («Copiado», «Guardado»): negro de día, blanco de noche. Con
+   `!important`: el cursor queda encima justo después del clic, y los `:hover`
+   de Administración pintaban el fondo del color de la letra. */
+.boton.boton-listo {
+  background: var(--color-ink) !important;
+  color: var(--color-card) !important;
+  box-shadow: none !important;
 }
 /* Lo elegido (teclas, chips, casillas, pasos): la letra y el tilde salen de
    un token, porque de noche el relleno es blanco y la letra, negra. */
@@ -12541,6 +12581,48 @@ button.pase-mosaico-tarjeta {
 :root:root:has(main .estilo-suave),
 :root:root:has(main .bajo-barra-hoja) {
   --barra-velo: var(--pase-hoja);
+}
+/* La Administración en el celular y la tablet (Julieta, 2026-12-27): la página
+   blanca y las tarjetas en el gris de los botones claros, para que la lista y
+   los filtros sean de la misma familia. Es el lugar de prueba: el resto de la
+   app sigue con la hoja gris y las tarjetas blancas, y la compu no cambia. */
+@media screen and (max-width: 1023.98px) {
+  :root:has(main .admin-suave) {
+    --admin-pagina: #ffffff;
+    --admin-carta: var(--fino-fondo);
+    --admin-carta-relieve: var(--fino-relieve);
+  }
+  :root[data-theme="dark"]:has(main .admin-suave) {
+    --admin-pagina: #0f0f0f;
+    --admin-carta: #1c1c1c;
+    --admin-carta-relieve:
+      inset 0 0 0 1px #313131, inset 0 2px 0 rgb(255 255 255 / 0.06), inset 0 -2px 0 rgb(0 0 0 / 0.35);
+  }
+  :root:root:root .hoja.admin-hoja:not(.acceso-hoja) {
+    background: var(--admin-pagina);
+  }
+  :root:root:root:root main:has(.estilo-suave.admin-suave) {
+    background-color: var(--admin-pagina);
+  }
+  :root:root:has(main .estilo-suave.admin-suave) {
+    --barra-velo: var(--admin-pagina);
+  }
+  :root:root .admin-suave :is(.tarjeta-suave, .perfil-filas, .admin-ficha) {
+    background: var(--admin-carta);
+    box-shadow: var(--admin-carta-relieve);
+  }
+  /* Todos los botones secundarios, con el mismo biselado que los filtros. */
+  :root .admin-suave .boton.ring-line {
+    background: var(--fino-fondo);
+    color: var(--color-ink);
+    box-shadow: var(--fino-relieve);
+  }
+  :root .admin-suave .boton.ring-line:active:not(:disabled) {
+    box-shadow: var(--fino-hundido);
+  }
+  :root .admin-suave .boton.ring-line:disabled {
+    opacity: 0.5;
+  }
 }
 /* El aviso sin leer se distingue del leído (los dos quedaban blancos). */
 :root:root .ventana-suave .aviso-fila[data-sin-leer="true"] {

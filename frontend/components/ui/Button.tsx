@@ -1,7 +1,7 @@
 "use client";
 
-import { motion } from "motion/react";
 import { useId, type ReactNode } from "react";
+import { CheckIcon } from "@/components/icons";
 import { cn } from "@/lib/cn";
 
 type Variant = "primary" | "dark" | "secondary" | "danger" | "surface" | "ghost";
@@ -66,6 +66,8 @@ export default function Button({
   fullWidth = false,
   disabled = false,
   loading = false,
+  textoCargando,
+  listo,
   leftIcon,
   rightIcon,
   className,
@@ -82,6 +84,13 @@ export default function Button({
   fullWidth?: boolean;
   disabled?: boolean;
   loading?: boolean;
+  /** Lo que dice mientras manda («Guardando…»). Sin esto muestra sólo el
+   *  giro. En un botón chico de una fila, sin texto: la palabra más larga
+   *  correría lo de al lado. */
+  textoCargando?: string;
+  /** Lo que dice cuando salió bien («Copiado», «Guardado»), con un tilde y en
+   *  negro. Vacío o `null` = todavía no. Con `useListo` se apaga solo. */
+  listo?: string | null;
   leftIcon?: ReactNode;
   rightIcon?: ReactNode;
   className?: string;
@@ -113,49 +122,76 @@ export default function Button({
   // Con motivo, las clases de ubicación de `className` pasan al envoltorio (ver abajo).
   const { ubicacion, resto } = conMotivo ? separarUbicacion(className) : { ubicacion: "", resto: className };
   const anchoTotal = fullWidth || ubicacion.split(" ").includes("w-full");
-  const boton = (
-    <motion.button
+  const contesto = Boolean(listo) && !loading;
+  const contenido = (
+    <>
+      {leftIcon}
+      {children}
+      {rightIcon}
+    </>
+  );
+  const giro = <span className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent" />;
+  // Lo que dice en vez de lo de siempre: mandando, o listo.
+  const enVez = loading ? (
+    <>
+      {giro}
+      {/* Sin palabra, el botón perdería su nombre: el giro no tiene texto
+          (auditoría de producto/UI 2026-08-09). */}
+      {textoCargando ?? <span className="sr-only">Cargando…</span>}
+    </>
+  ) : contesto ? (
+    <>
+      <CheckIcon size={18} strokeWidth={2.6} className="shrink-0" />
+      {listo}
+    </>
+  ) : null;
+  const elBoton = (
+    <button
       type={type}
       form={form}
       onClick={onClick}
       disabled={apagado}
       aria-busy={loading}
-      aria-label={ariaLabel}
+      aria-label={contesto ? undefined : ariaLabel}
       aria-describedby={describe}
-      // El principal se aprieta como su relieve: se corre lo que mide la
-      // sombra (que el CSS lleva a cero). Los demás se achican apenas.
-      whileTap={variant === "primary" ? { x: 3, y: 3 } : { scale: 0.96 }}
-      transition={{ type: "spring", stiffness: 400, damping: 25 }}
+      data-listo={contesto ? "" : undefined}
       className={cn(
         // Todos rectos, con el radio del principal (`--radius-relieve`, 10 px):
         // al lado del principal, un secundario de 6 px se veía de otra familia.
         // `boton`: el gancho de la dirección suave (ADR-0028), que adentro de
-        // `.estilo-suave` los redondea.
-        "boton inline-flex items-center justify-center rounded-[var(--radius-relieve)] font-semibold transition-[filter,background-color] outline-none disabled:opacity-50 disabled:pointer-events-none",
-        VARIANTS[variant],
+        // `.estilo-suave` los redondea, y el de cómo se hunde al tocarlo.
+        "boton inline-flex items-center justify-center rounded-[var(--radius-relieve)] font-semibold outline-none disabled:opacity-50 disabled:pointer-events-none",
+        contesto ? "boton-listo" : VARIANTS[variant],
         SIZES[size],
         (fullWidth || (conMotivo && anchoTotal)) && "w-full",
         resto
       )}
     >
-      {loading ? (
-        <>
-          <span className="h-5 w-5 animate-spin rounded-full border-2 border-current border-t-transparent" />
-          {/* F3 (auditoría de producto/UI 2026-08-09): sin esto, el botón
-              pierde su nombre accesible mientras carga (el spinner no tiene
-              texto) — un lector de pantalla no anuncia nada al re-enfocarlo
-              durante el submit. */}
-          <span className="sr-only">Cargando…</span>
-        </>
+      {enVez ? (
+        // Lo de antes queda abajo, invisible: el botón no se achica ni corre lo de al lado.
+        <span className="inline-grid place-items-center">
+          <span aria-hidden="true" className="invisible col-start-1 row-start-1 inline-flex items-center justify-center gap-2">
+            {contenido}
+          </span>
+          <span className="col-start-1 row-start-1 inline-flex items-center justify-center gap-2">{enVez}</span>
+        </span>
       ) : (
-        <>
-          {leftIcon}
-          {children}
-          {rightIcon}
-        </>
+        contenido
       )}
-    </motion.button>
+    </button>
   );
+  // Un lector de pantalla no lee el cambio adentro de un botón: lo dice al lado.
+  const boton =
+    listo === undefined ? (
+      elBoton
+    ) : (
+      <>
+        {elBoton}
+        <span role="status" className="sr-only">
+          {contesto ? listo : ""}
+        </span>
+      </>
+    );
   if (!conMotivo) return boton;
   // Con motivo, el botón va siempre dentro del mismo envoltorio (aunque esté
   // habilitado): así no se vuelve a montar ni pierde el foco al habilitarse.

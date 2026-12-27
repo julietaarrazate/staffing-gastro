@@ -29,7 +29,8 @@ import {
   Skeleton,
   TextField,
 } from "@/components/ui";
-import { FileTextIcon, ShieldIcon } from "@/components/icons";
+import BloqueAdmin, { CLARO, Etiqueta, TARJETA_PAPEL } from "@/components/admin/BloqueAdmin";
+import { CheckIcon, CloseIcon, FileTextIcon, ShieldIcon } from "@/components/icons";
 import { safeHttpsUrl } from "@/lib/safe-url";
 import { useEsCompu } from "@/lib/use-es-compu";
 
@@ -43,7 +44,7 @@ import { useEsCompu } from "@/lib/use-es-compu";
  * evidencia pide su propio link, que vence a los 5 minutos. Si el admin la
  * abre después de eso, se pide uno nuevo en el momento.
  */
-function EvidenceThumb({ evidence }: { evidence: PendingEvidence }) {
+function EvidenceThumb({ evidence, ancho }: { evidence: PendingEvidence; ancho: string }) {
   const { token } = useAuth();
   const [link, setLink] = useState<EvidenceLink | null>(null);
   const [failed, setFailed] = useState(false);
@@ -83,7 +84,7 @@ function EvidenceThumb({ evidence }: { evidence: PendingEvidence }) {
     }
   }
 
-  const tile = "aspect-[3/2] w-32 rounded-[14px] bg-[var(--suave-campo)]";
+  const tile = `aspect-[3/2] ${ancho} rounded-[14px] bg-[var(--suave-campo)]`;
   const caption = <span className="mt-1 block text-center text-label text-ink-soft">{label}</span>;
 
   if (!evidence.available || failed) {
@@ -156,7 +157,7 @@ function isBusiness(claim: PendingClaim): boolean {
 
 function ReviewCardSkeleton({ compu }: { compu: boolean }) {
   return (
-    <div className={compu ? "tarjeta-compu admin-c6" : "tarjeta-suave p-5"} aria-hidden>
+    <div className={compu ? "tarjeta-compu admin-c6" : `${TARJETA_PAPEL} p-4`} aria-hidden>
       <div className="flex items-center gap-3">
         <Skeleton className="h-11 w-11 rounded-full" />
         <Skeleton className="h-4 w-1/3" />
@@ -180,7 +181,7 @@ export default function IdentityReviewQueue() {
   const [reason, setReason] = useState("");
   // ADR-0033: desde `lg` las revisiones son tarjetas en dos columnas (2 × 2).
   const compu = useEsCompu();
-  const grilla = compu ? "admin-grilla admin-grilla-alta" : "mt-2 grid gap-3 md:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(360px,1fr))]";
+  const grilla = compu ? "admin-grilla admin-grilla-alta" : "grid gap-3 md:grid-cols-2";
 
   // La cola llega por páginas (con un pico de altas pueden ser cientos): el
   // servidor pone primero a quien ya se postuló a un turno.
@@ -309,27 +310,53 @@ export default function IdentityReviewQueue() {
     }
   }
 
-  const filtro = (
-    <div className="mb-3 flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-      <SegmentedControl<PendingKind>
-        variante={compu ? "segmentado" : "raya"}
-        value={kind}
-        onChange={setKind}
-        options={[
-          { value: "todas", label: "Todas" },
-          { value: "personas", label: "Personas" },
-          { value: "comercios", label: "Comercios" },
-        ]}
-      />
+  const selector = (
+    <SegmentedControl<PendingKind>
+      variante={compu ? "segmentado" : "negro"}
+      value={kind}
+      onChange={setKind}
+      options={[
+        { value: "todas", label: "Todas" },
+        { value: "personas", label: "Personas" },
+        { value: "comercios", label: "Comercios" },
+      ]}
+    />
+  );
+  const vencidas = summary?.overdue ?? 0;
+  const filtro = compu ? (
+    <div className="mb-3 flex flex-row items-center justify-between gap-2">
+      {selector}
       {summary && summary.total > 0 && (
         <p className="text-sm text-ink-soft" data-testid="cola-resumen">
           {summary.total === 1 ? "1 esperando" : `${summary.total} esperando`}
           {summary.waiting_application > 0 &&
             ` · ${summary.waiting_application} con postulación`}
-          {(summary.overdue ?? 0) > 0 &&
-            ` · ${summary.overdue === 1 ? "1 vencida" : `${summary.overdue} vencidas`}`}
+          {vencidas > 0 && ` · ${vencidas === 1 ? "1 vencida" : `${vencidas} vencidas`}`}
         </p>
       )}
+    </div>
+  ) : (
+    <div className="mb-3">
+      <BloqueAdmin
+        titulo="Verificación"
+        bajada={
+          <span data-testid="cola-resumen">
+            Identidades que esperan tu revisión
+            {vencidas > 0 && (
+              <>
+                , <strong>{vencidas === 1 ? "1 vencida" : `${vencidas} vencidas`}</strong>
+              </>
+            )}
+            .
+          </span>
+        }
+        cifras={[
+          { valor: summary?.total ?? null, rotulo: "Esperando" },
+          { valor: summary?.waiting_application ?? null, rotulo: "Con postulación" },
+        ]}
+      >
+        {selector}
+      </BloqueAdmin>
     </div>
   );
 
@@ -345,12 +372,19 @@ export default function IdentityReviewQueue() {
     );
   }
 
-  if (error) return <ErrorBanner message={error} onRetry={load} />;
+  if (error) {
+    return (
+      <>
+        {!compu && filtro}
+        <ErrorBanner message={error} onRetry={load} />
+      </>
+    );
+  }
 
   if (claims.length === 0) {
     return (
       <>
-        {kind !== "todas" && filtro}
+        {(!compu || kind !== "todas") && filtro}
         <div className={compu ? "tarjeta-compu" : "mt-2"}>
           <EmptyState
             icon={<ShieldIcon size={24} />}
@@ -374,25 +408,28 @@ export default function IdentityReviewQueue() {
       {ordenados.map((claim) => (
         <div
           key={claim.claim_id}
+          data-testid="revision"
           data-resaltada={persona !== null && claim.user_id === persona ? "true" : undefined}
-          className={`${compu ? "tarjeta-compu admin-c6" : "tarjeta-suave min-w-0 p-5"}${
+          className={`${compu ? "tarjeta-compu admin-c6" : `${TARJETA_PAPEL} p-4`}${
             persona !== null && claim.user_id === persona ? " ring-2 ring-ink" : ""
           }`}
         >
-          <div className="flex items-center gap-3">
+          {/* En el celular las etiquetas bajan de renglón si no entran al lado del
+              nombre (320 px o la letra grande): el nombre no se parte en sílabas. */}
+          <div className={`flex items-center gap-3${compu ? "" : " flex-wrap"}`}>
             <Avatar
               name={
                 (isBusiness(claim) ? claim.company_name : claim.full_name) ?? "?"
               }
               size="md"
             />
-            <div className="min-w-0">
-              <p className="truncate font-semibold text-ink">
+            <div className={compu ? "min-w-0" : "min-w-[7.5rem] flex-1"}>
+              <p className={compu ? "truncate font-semibold text-ink" : "break-words text-body font-bold leading-snug text-ink"}>
                 {isBusiness(claim)
                   ? (claim.company_name ?? "Comercio")
                   : (claim.full_name ?? "Trabajador")}
               </p>
-              <p className="truncate text-xs text-ink-soft">
+              <p className={compu ? "truncate text-xs text-ink-soft" : "break-words text-sm text-ink-soft"}>
                 {isBusiness(claim)
                   ? // El nombre del titular, porque la comprobación que hace
                     // revisable una constancia es que la razón social del PDF
@@ -403,7 +440,14 @@ export default function IdentityReviewQueue() {
             </div>
             {(claim.waiting_application || claim.overdue) && (
               <span className="ml-auto flex shrink-0 flex-col items-end gap-1">
-                {claim.waiting_application && <Badge tone="primary" dense>Se postuló a un turno</Badge>}
+                {claim.waiting_application &&
+                  (compu ? (
+                    <Badge tone="primary" dense>
+                      Se postuló a un turno
+                    </Badge>
+                  ) : (
+                    <Etiqueta punto>Ya se postuló</Etiqueta>
+                  ))}
                 {/* Pasó las 48 horas hábiles que se le dicen a la persona al
                     enviar (`review_deadline.py` en el backend). */}
                 {claim.overdue && <Badge tone="danger" dense>Vencida</Badge>}
@@ -411,9 +455,9 @@ export default function IdentityReviewQueue() {
             )}
           </div>
 
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className={compu ? "mt-3 flex flex-wrap gap-2" : "mt-3 grid grid-cols-2 gap-2"}>
             {claim.evidences.map((ev) => (
-              <EvidenceThumb key={ev.evidence_id} evidence={ev} />
+              <EvidenceThumb key={ev.evidence_id} evidence={ev} ancho={compu ? "w-32" : "w-full"} />
             ))}
           </div>
 
@@ -451,26 +495,28 @@ export default function IdentityReviewQueue() {
               </div>
             </div>
           ) : (
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className={compu ? "mt-3 flex flex-wrap gap-2" : "mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,7.25rem),1fr))] gap-2.5"}>
               <Button
-                size="sm"
-                variant="secondary"
+                size={compu ? "sm" : "md"}
+                variant={compu ? "secondary" : "surface"}
+                className={compu ? undefined : CLARO}
                 disabled={busy !== null}
                 loading={busy === `${claim.claim_id}:approve`}
                 onClick={() => decide(claim, "approve")}
               >
-                Aprobar
+                {!compu && <CheckIcon size={19} strokeWidth={2.8} className="text-success-text" aria-hidden="true" />} Aprobar
               </Button>
               <Button
-                size="sm"
+                size={compu ? "sm" : "md"}
                 variant="surface"
+                className={compu ? undefined : CLARO}
                 disabled={busy !== null}
                 onClick={() => {
                   setRejecting(claim.claim_id);
                   setReason("");
                 }}
               >
-                Rechazar
+                {!compu && <CloseIcon size={19} strokeWidth={2.8} className="text-danger-text" aria-hidden="true" />} Rechazar
               </Button>
             </div>
           )}

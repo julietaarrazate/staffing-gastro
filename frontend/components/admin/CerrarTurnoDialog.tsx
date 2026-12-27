@@ -110,6 +110,7 @@ export default function CerrarTurnoDialog({
           size="sm"
           disabled={tapGuard.locked && !sending}
           loading={sending}
+          textoCargando="Cerrando…"
           onClick={confirm}
         >
           Sí, cerrar turno

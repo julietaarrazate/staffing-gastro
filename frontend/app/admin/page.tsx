@@ -6,26 +6,27 @@
 // Las métricas completas están en `/admin/metricas`.
 
 import { useCallback, useEffect, useState } from "react";
-import type { ReactNode } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import type { PlatformStats } from "@/lib/types";
 import { useAuth } from "@/lib/auth-context";
 import {
   AlertTriangleIcon,
-  BuildingIcon,
+  ChevronRightIcon,
   FlameIcon,
+  IdCardIcon,
   MessageIcon,
-  ShieldIcon,
+  StoreIcon,
+  UserXIcon,
 } from "@/components/icons";
 import {
   AdminHeading,
   SectionLabel,
-  StatCard,
   StatCardSkeleton,
 } from "@/components/admin/AdminStats";
 import { INBOX_LIST_LIMIT, formatCount, inboxIncompleto, useAdminInbox } from "@/components/admin/AdminInbox";
-import { CARGA_FALLIDA_TEXTO, ErrorBanner } from "@/components/ui";
+import { CARGA_FALLIDA_TEXTO, CuadroPapel, ErrorBanner, Renglon, Skeleton } from "@/components/ui";
+import BloqueAdmin, { CifrasPapel, HojaEnBloque, Seccion } from "@/components/admin/BloqueAdmin";
 import { useEsCelular, useEsCompu } from "@/lib/use-es-compu";
 import { NAV } from "@/components/admin/secciones";
 import { RecAdmin, RecAdminSkeleton, TarjetaAdmin } from "@/components/admin/CompuAdmin";
@@ -34,58 +35,36 @@ import AvisosApagados from "@/components/admin/AvisosApagados";
 
 function PendingCard({
   href,
-  icon,
   count,
   label,
   doneLabel,
   action,
-  compu = false,
 }: {
   href: string;
-  icon: ReactNode;
   count: string | null;
   label: string;
   doneLabel: string;
   action: string;
-  /** ADR-0033: la caja con borde de la tarjeta (sin el ícono). */
-  compu?: boolean;
 }) {
   const pending = count !== null && count !== "0";
   // Sin número no se sabe: nunca «Al día» ni «Ninguno» (eso afirma que no hay nada).
   const noCargo = count === null;
-  if (compu) {
-    return (
-      <Link href={href} className="rec-compu rec-compu-link admin-tarjeta-link">
-        <span className={`rec-compu-n ${pending ? "" : "rec-compu-n-quieto"}`}>{count ?? "—"}</span>
-        <span className="rec-compu-l">{label}</span>
-        <span className="rec-compu-a">
-          {noCargo ? "No pudimos cargar" : pending ? `${action} →` : doneLabel}
-        </span>
-      </Link>
-    );
-  }
+  // ADR-0033: la caja con borde de la tarjeta de la compu.
   return (
-    <Link
-      href={href}
-      className="tarjeta-suave admin-tarjeta-link block p-5"
-    >
-      <div className="flex items-center gap-2 text-ink-soft">
-        {icon}
-        <p className="min-w-0 break-words text-xs font-medium">{label}</p>
-      </div>
-      <p className={`mt-1 text-2xl font-extrabold ${pending ? "text-ink" : "text-ink-mute"}`}>
-        {count ?? "—"}
-      </p>
-      <p className="mt-1 text-sm font-semibold text-ink-soft">
-        {noCargo ? "No pudimos cargar" : pending ? `${action} →` : doneLabel}
-      </p>
+    <Link href={href} className="rec-compu rec-compu-link admin-tarjeta-link">
+      <span className={`rec-compu-n ${pending ? "" : "rec-compu-n-quieto"}`}>{count ?? "—"}</span>
+      <span className="rec-compu-l">{label}</span>
+      <span className="rec-compu-a">{noCargo ? "No pudimos cargar" : pending ? `${action} →` : doneLabel}</span>
     </Link>
   );
 }
 
+const ART = "America/Argentina/Buenos_Aires";
+
 type Pendiente = {
   href: string;
   label: string;
+  Icon: typeof FlameIcon;
   /** `null` = no se pudo saber: nunca se cuenta como «en cero». */
   count: string | null;
   n: number | null;
@@ -95,79 +74,121 @@ type Pendiente = {
 };
 
 /**
- * Celular (Julieta, 2026-12-19): lo que espera una acción, con el número y un
- * toque para resolverlo; lo que está en cero se resume en UNA línea (sólo con
- * los que cargaron: uno que falló sigue como fila, «No pudimos cargar»); y
- * todas las secciones a la vista en dos columnas, sin arrastrar.
+ * Celular y tablet: el bloque con lo que apura y, apoyada, la hoja con lo que
+ * espera una acción (Julieta eligió la propuesta el 2026-12-27). Arriba de
+ * todo, el turno en pausa; lo que está en cero se resume en UNA línea (sólo con
+ * lo que cargó: lo que falló sigue como renglón, «No pudimos cargar»).
  */
-function HoyCelular({ pendientes, loaded }: { pendientes: Pendiente[]; loaded: boolean }) {
-  const { inbox } = useAdminInbox();
+function BloqueHoy({ pendientes, loaded, enPausa }: { pendientes: Pendiente[]; loaded: boolean; enPausa: number }) {
   const filas = pendientes.filter((p) => p.n === null || p.n > 0);
   const ceros = pendientes.filter((p) => p.n === 0).map((p) => p.cero);
   const linea = ceros.length ? `${ceros.join(", ")}.`.replace(/^./, (c) => c.toUpperCase()) : null;
+  const todoAlDia = filas.length === 0 && enPausa === 0 && ceros.length === pendientes.length;
+  const [urgentes, ausencias] = pendientes;
+  const apura = (urgentes.n ?? 0) + (ausencias.n ?? 0) + enPausa > 0;
+  const fecha = new Date().toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long", timeZone: ART });
   return (
-    <div>
-      <section aria-label="Pendientes" className="mt-1">
-        {loaded ? (
-          <>
-            {filas.length > 0 && (
-              <ul className="grid gap-1.5">
-                {filas.map((p) => (
-                  <li key={p.href}>
-                    <Link href={p.href} className="tarjeta-suave admin-tarjeta-link admin-boton-fila flex min-h-12 items-center gap-3 px-4 py-1.5">
-                      <span className={`w-9 shrink-0 text-xl font-extrabold ${p.n === null ? "text-ink-mute" : "text-ink"}`}>
-                        {p.count ?? "—"}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block break-words text-sm font-semibold text-ink">{p.label}</span>
-                        <span className="block text-xs font-semibold text-ink-soft">
-                          {p.n === null ? "No pudimos cargar" : `${p.action} →`}
+    <BloqueAdmin
+      titulo="Hoy"
+      bajada={
+        <>
+          <span className="inline-block first-letter:uppercase">{fecha}.</span>
+          {loaded && apura && (
+            <>
+              {" "}
+              Lo que <strong>apura</strong>:
+            </>
+          )}
+        </>
+      }
+      cifras={[
+        { valor: loaded ? urgentes.count : null, rotulo: urgentes.n === 1 ? "Urgente sin cubrir" : "Urgentes sin cubrir" },
+        { valor: loaded ? ausencias.count : null, rotulo: ausencias.n === 1 ? "Ausencia de hoy" : "Ausencias de hoy" },
+      ]}
+    >
+      <HojaEnBloque>
+        <section aria-label="Pendientes">
+          {loaded ? (
+            <>
+              {enPausa > 0 && (
+                <div data-testid="problemas-en-turnos" className="flex min-h-[72px] flex-wrap items-center gap-3 px-1 py-2.5">
+                  <CuadroPapel>
+                    <AlertTriangleIcon size={19} />
+                  </CuadroPapel>
+                  <p className="min-w-[8rem] flex-1 text-ink">
+                    <span className="block text-fila font-bold leading-snug">
+                      {enPausa === 1 ? "1 turno en pausa" : `${enPausa} turnos en pausa`}
+                    </span>{" "}
+                    <span className="block text-xs leading-snug text-ink-soft">Avisaron un problema</span>
+                  </p>
+                  <Link
+                    href="/admin/problemas"
+                    className="boton-relieve inline-flex min-h-11 items-center justify-center bg-primary px-4 text-sm font-bold text-night"
+                  >
+                    Resolver
+                  </Link>
+                </div>
+              )}
+              {filas.length > 0 && (
+                <ul className={`divide-y divide-line ${enPausa > 0 ? "border-t border-line" : ""}`}>
+                  {filas.map((p) => (
+                    <Renglon
+                      key={p.href}
+                      href={p.href}
+                      icono={
+                        <CuadroPapel>
+                          <p.Icon size={19} />
+                        </CuadroPapel>
+                      }
+                      titulo={p.label}
+                      detalle={p.n === null ? "No pudimos cargar" : p.action}
+                      derecha={
+                        <span className="flex items-center gap-2">
+                          <span className={`text-xl font-black tabular-nums ${p.n === null ? "text-ink-mute" : "text-ink"}`}>{p.count ?? "—"}</span>
+                          <ChevronRightIcon size={18} aria-hidden="true" className="text-ink-soft" />
                         </span>
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {linea && (
-              <p className={`px-1 text-sm font-medium text-ink-soft ${filas.length ? "mt-3" : ""}`} data-testid="hoy-ceros">
-                {filas.length === 0 && ceros.length === pendientes.length ? "Todo al día. " : ""}
-                {linea}
-              </p>
-            )}
-          </>
-        ) : (
-          <div className="grid gap-2" aria-hidden>
-            <StatCardSkeleton />
-            <StatCardSkeleton />
-          </div>
-        )}
-      </section>
-
-      <section aria-label="Secciones del panel" className="mt-5">
-        <SectionLabel>Secciones</SectionLabel>
-        <ul className="mt-2 grid grid-cols-2 gap-1.5">
-          {NAV.filter((item) => item.href !== "/admin").map((item) => {
-            const badge = item.badge?.(inbox) ?? null;
-            return (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  className="tarjeta-suave admin-tarjeta-link admin-boton-fila flex min-h-11 items-center justify-between gap-2 px-3.5 py-1.5 text-sm font-semibold text-ink"
+                      }
+                    />
+                  ))}
+                </ul>
+              )}
+              {linea && (
+                <p
+                  className={`px-1 py-3 text-sm font-medium text-ink-soft ${filas.length || enPausa ? "border-t border-line" : ""}`}
+                  data-testid="hoy-ceros"
                 >
-                  <span className="min-w-0 break-words">{item.label}</span>
-                  {badge && (
-                    <span className="shrink-0 rounded-full bg-danger-tint px-1.5 text-xs font-bold text-danger-text">
-                      {badge}
-                    </span>
-                  )}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-    </div>
+                  {todoAlDia ? "Todo al día. " : ""}
+                  {linea}
+                </p>
+              )}
+            </>
+          ) : (
+            <div className="grid gap-4 py-4" aria-hidden>
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-9 w-full" />
+            </div>
+          )}
+        </section>
+      </HojaEnBloque>
+    </BloqueAdmin>
+  );
+}
+
+/** Todas las secciones a la vista, sin arrastrar (Julieta, 2026-12-19). En la tablet y la compu está el menú. */
+function Secciones() {
+  const { inbox } = useAdminInbox();
+  return (
+    <section aria-label="Secciones del panel" className="mt-6">
+      <SectionLabel>Secciones</SectionLabel>
+      <ul className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))] gap-x-1 gap-y-5">
+        {NAV.filter((item) => item.href !== "/admin").map((item) => (
+          <li key={item.href} className="min-w-0">
+            <Seccion item={item} badge={item.badge?.(inbox) ?? null} />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -229,18 +250,14 @@ export default function AdminTodayPage() {
     const hoy = (
       <>
         <PendingCard
-          compu
           href="/admin/en-vivo?filtro=urgentes"
-          icon={null}
           label="Urgentes sin cubrir"
           count={inbox.urgentUncovered === null ? null : String(inbox.urgentUncovered)}
           doneLabel="Ninguno ahora"
           action="Ver en vivo"
         />
         <PendingCard
-          compu
           href="/admin/en-vivo?filtro=ausencias"
-          icon={null}
           label="Ausencias de hoy"
           count={inbox.noShowsToday === null ? null : String(inbox.noShowsToday)}
           doneLabel="Ninguna"
@@ -251,27 +268,21 @@ export default function AdminTodayPage() {
     const pendientes = (
       <>
         <PendingCard
-          compu
           href="/admin/verificacion"
-          icon={null}
           label="Identidades por verificar"
           count={inbox.identities === null ? null : formatCount(inbox.identities, Infinity)}
           doneLabel="Al día"
           action="Revisar"
         />
         <PendingCard
-          compu
           href="/admin/support"
-          icon={null}
           label="Consultas de soporte abiertas"
           count={inbox.openTickets === null ? null : formatCount(inbox.openTickets)}
           doneLabel="Al día"
           action="Responder"
         />
         <PendingCard
-          compu
           href="/admin/leads"
-          icon={null}
           label="Comercios sin contactar"
           count={inbox.newLeads === null ? null : formatCount(inbox.newLeads, Infinity)}
           doneLabel="Agregar uno a mano"
@@ -346,22 +357,18 @@ export default function AdminTodayPage() {
       <SectionLabel>La promesa: turno cubierto en menos de 10 minutos</SectionLabel>
       {stats ? (
         <>
-          <div className="mt-2 grid grid-cols-2 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]">
-            <StatCard
-              label="Tiempo promedio de cobertura"
-              value={
-                stats.avg_time_to_fill_minutes === null
-                  ? "—"
-                  : `${stats.avg_time_to_fill_minutes.toFixed(0)} min`
-              }
-            />
-            <StatCard
-              label="Cubiertos en menos de 10 min"
-              value={
-                stats.pct_filled_under_10_min === null
-                  ? "—"
-                  : `${stats.pct_filled_under_10_min.toFixed(0)}%`
-              }
+          <div className="mt-2">
+            <CifrasPapel
+              cifras={[
+                [
+                  "Tiempo promedio de cobertura",
+                  stats.avg_time_to_fill_minutes === null ? "—" : `${stats.avg_time_to_fill_minutes.toFixed(0)} min`,
+                ],
+                [
+                  "Cubiertos en menos de 10 min",
+                  stats.pct_filled_under_10_min === null ? "—" : `${stats.pct_filled_under_10_min.toFixed(0)}%`,
+                ],
+              ]}
             />
           </div>
           <p className="mt-1.5 px-1 text-xs text-ink-soft">
@@ -384,109 +391,22 @@ export default function AdminTodayPage() {
     </div>
   );
 
-  if (celular) {
-    const num = (n: number | null, tope?: number) => (n === null ? null : tope === undefined ? String(n) : formatCount(n, tope));
-    const pendientes: Pendiente[] = [
-      { href: "/admin/en-vivo?filtro=urgentes", label: "Urgentes sin cubrir", n: inbox.urgentUncovered, count: num(inbox.urgentUncovered), action: "Ver en vivo", cero: "sin urgentes" },
-      { href: "/admin/en-vivo?filtro=ausencias", label: "Ausencias de hoy", n: inbox.noShowsToday, count: num(inbox.noShowsToday), action: "Ver ausencias", cero: "sin ausencias" },
-      { href: "/admin/verificacion", label: "Identidades por verificar", n: inbox.identities, count: num(inbox.identities, Infinity), action: "Revisar", cero: "identidades al día" },
-      { href: "/admin/support", label: "Consultas de soporte abiertas", n: inbox.openTickets, count: num(inbox.openTickets, INBOX_LIST_LIMIT), action: "Responder", cero: "soporte al día" },
-      { href: "/admin/leads", label: "Comercios sin contactar", n: inbox.newLeads, count: num(inbox.newLeads, Infinity), action: "Contactar", cero: "sin comercios por contactar" },
-    ];
-    return (
-      <div>
-        {encabezado}
-        <AvisosApagados />
-        {problemas}
-        {avisoInbox}
-        <HoyCelular pendientes={pendientes} loaded={loaded} />
-        <HoyEnNumeros token={token} />
-        {promesa}
-      </div>
-    );
-  }
-
+  const num = (n: number | null, tope?: number) => (n === null ? null : tope === undefined ? String(n) : formatCount(n, tope));
+  const pendientes: Pendiente[] = [
+    { href: "/admin/en-vivo?filtro=urgentes", label: "Urgentes sin cubrir", Icon: FlameIcon, n: inbox.urgentUncovered, count: num(inbox.urgentUncovered), action: "Ver en vivo", cero: "sin urgentes" },
+    { href: "/admin/en-vivo?filtro=ausencias", label: "Ausencias de hoy", Icon: UserXIcon, n: inbox.noShowsToday, count: num(inbox.noShowsToday), action: "Ver ausencias", cero: "sin ausencias" },
+    { href: "/admin/verificacion", label: "Identidades por verificar", Icon: IdCardIcon, n: inbox.identities, count: num(inbox.identities, Infinity), action: "Revisar", cero: "identidades al día" },
+    { href: "/admin/support", label: "Consultas de soporte", Icon: MessageIcon, n: inbox.openTickets, count: num(inbox.openTickets, INBOX_LIST_LIMIT), action: "Responder", cero: "soporte al día" },
+    { href: "/admin/leads", label: "Comercios sin contactar", Icon: StoreIcon, n: inbox.newLeads, count: num(inbox.newLeads, Infinity), action: "Contactar", cero: "sin comercios por contactar" },
+  ];
   return (
     <div>
       {encabezado}
       <AvisosApagados />
-      {problemas}
-
-      {avisoInbox}
-
-      <div className="mt-6">
-        <SectionLabel>Turnos de hoy</SectionLabel>
-        <div className="mt-2 grid grid-cols-2 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]">
-          {loaded ? (
-            <>
-              <PendingCard
-                href="/admin/en-vivo?filtro=urgentes"
-                icon={<FlameIcon size={14} />}
-                label="Urgentes sin cubrir"
-                count={inbox.urgentUncovered === null ? null : String(inbox.urgentUncovered)}
-                doneLabel="Ninguno ahora"
-                action="Ver en vivo"
-              />
-              <PendingCard
-                href="/admin/en-vivo?filtro=ausencias"
-                icon={<AlertTriangleIcon size={14} />}
-                label="Ausencias de hoy"
-                count={inbox.noShowsToday === null ? null : String(inbox.noShowsToday)}
-                doneLabel="Ninguna"
-                action="Ver ausencias"
-              />
-            </>
-          ) : (
-            <>
-              <StatCardSkeleton />
-              <StatCardSkeleton />
-            </>
-          )}
-        </div>
-      </div>
-
-      <div className="mt-8">
-        <SectionLabel>Pendientes</SectionLabel>
-        <div className="mt-2 grid gap-3 sm:grid-cols-3 lg:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]">
-          {loaded ? (
-            <>
-              <PendingCard
-                href="/admin/verificacion"
-                icon={<ShieldIcon size={14} />}
-                label="Identidades por verificar"
-                count={inbox.identities === null ? null : formatCount(inbox.identities, Infinity)}
-                doneLabel="Al día"
-                action="Revisar"
-              />
-              <PendingCard
-                href="/admin/support"
-                icon={<MessageIcon size={14} />}
-                label="Consultas de soporte abiertas"
-                count={inbox.openTickets === null ? null : formatCount(inbox.openTickets)}
-                doneLabel="Al día"
-                action="Responder"
-              />
-              <PendingCard
-                href="/admin/leads"
-                icon={<BuildingIcon size={14} />}
-                label="Comercios sin contactar"
-                count={inbox.newLeads === null ? null : formatCount(inbox.newLeads, Infinity)}
-                doneLabel="Agregar uno a mano"
-                action="Contactar"
-              />
-            </>
-          ) : (
-            <>
-              <StatCardSkeleton />
-              <StatCardSkeleton />
-              <StatCardSkeleton />
-            </>
-          )}
-        </div>
-      </div>
-
+      {avisoInbox && <div className="mb-3">{avisoInbox}</div>}
+      <BloqueHoy pendientes={pendientes} loaded={loaded} enPausa={enPausa} />
+      {celular && <Secciones />}
       <HoyEnNumeros token={token} />
-
       {promesa}
     </div>
   );

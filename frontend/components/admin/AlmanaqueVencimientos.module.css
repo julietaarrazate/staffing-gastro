@@ -788,11 +788,18 @@ button.elegido .n {
   .semana span {
     padding-bottom: 0;
   }
+  /* Las siete columnas iguales aunque un día lleve dos fichas: a 320 px ese día
+     se ensanchaba y el domingo salía cortado. */
+  .semana,
+  .dias {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
   .dias {
     row-gap: 0;
   }
   .dia {
     height: 44px;
+    justify-content: center;
   }
 
   .proximos {

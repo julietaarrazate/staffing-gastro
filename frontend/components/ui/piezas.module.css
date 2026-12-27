@@ -1,0 +1,159 @@
+/* Las piezas «hechas a mano» que comparten varias pantallas
+   (`docs/design-system/hecha-a-mano.md`, tabla de nombres). Salen del almanaque
+   de «Servicios» (`components/admin/AlmanaqueVencimientos.module.css`): el mismo negro, la misma
+   tiza y el mismo relieve de papel, para que se lean como una familia. */
+
+/* ── Bloque pleno con la cifra ── */
+.bloque {
+  /* Fijo, también de noche: es un objeto, no una superficie de la app. */
+  background: var(--color-pase-fondo, #0a0a0a);
+  color: #ffffff;
+  border-radius: 24px;
+  padding: 14px 16px;
+  line-height: normal;
+  font-variant-numeric: tabular-nums;
+  --focus-ring: #ffffff;
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.08),
+    0 16px 24px -16px rgb(0 0 0 / 0.6);
+}
+.cabeza {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.tiza {
+  font-family: var(--font-pase-tiza), "Comic Sans MS", cursive;
+  font-weight: 400;
+  font-size: 38px;
+  line-height: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cifras {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 10px;
+  align-items: center;
+  margin-top: 10px;
+}
+.cifra {
+  flex: 1 1 0;
+  text-align: center;
+}
+/* Aire a los costados: con la letra grande el rótulo no se pega al de al lado y,
+   si no entra, la cifra baja entera. */
+.cifra > * {
+  padding-inline: 4px;
+}
+.cifra + .cifra {
+  border-left: 1px solid rgb(255 255 255 / 0.22);
+}
+.ancha {
+  flex-grow: 2.3;
+}
+.valor {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  /* La cifra no se corta ni empuja: con la letra agrandada o un total largo
+     baja de tamaño antes que salirse del bloque. */
+  font-size: clamp(24px, var(--cifra, 10vw), 42px);
+  font-weight: 900;
+  letter-spacing: -0.025em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.rotulo {
+  margin-top: 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 0.75);
+}
+
+/* ── Cuadradito ── Claro, con el biselado fino: el ícono de un renglón o de una
+   sección cuando la pantalla ya tiene su bloque negro (Julieta, 2026-12-27:
+   «que no quede tan contrastado»). Un solo negro por pantalla. */
+.cuadro {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  background: var(--fino-fondo);
+  color: var(--color-ink);
+  box-shadow: var(--fino-relieve);
+}
+.sm {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+}
+.lg {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+.xl {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+}
+
+/* ── Selector sobre el bloque negro ── La marca blanca se corre de una opción
+   a la otra. */
+.selector {
+  display: flex;
+  gap: 1px;
+  margin-inline: -5px;
+  padding: 3px;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.14);
+  /* Si no entran (letra grande, 320 px) se corre con el dedo. */
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.selector::-webkit-scrollbar {
+  display: none;
+}
+.opcion {
+  position: relative;
+  display: flex;
+  flex: 1 0 auto;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5px;
+  border-radius: 11px;
+  font-size: 0.8125rem;
+  letter-spacing: -0.01em;
+  font-weight: 700;
+  white-space: nowrap;
+  color: #ffffff;
+  -webkit-tap-highlight-color: transparent;
+}
+.opcion:focus-visible {
+  outline-offset: -3px;
+}
+.opcion[aria-pressed="true"] {
+  color: #0a0a0a;
+}
+.opcion[aria-pressed="true"]:focus-visible {
+  outline-color: #0a0a0a;
+}
+.marca {
+  position: absolute;
+  inset: 0;
+  border-radius: 11px;
+  background: #ffffff;
+}
+.opcion > span:last-child {
+  position: relative;
+}
+.cuenta {
+  margin-left: 4px;
+  font-weight: 800;
+  opacity: 0.72;
+}

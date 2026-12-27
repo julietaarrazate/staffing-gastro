@@ -25,3 +25,6 @@ export { default as DrawnCheck } from "./DrawnCheck";
 export { default as ConfirmOverlay } from "./ConfirmOverlay";
 export { default as MessageBubble } from "./MessageBubble";
 export { default as PesosInput } from "./PesosInput";
+export { default as BloqueNegro, Cifra, Cifras } from "./BloqueNegro";
+export { CuadroPapel } from "./Cuadro";
+export { default as Renglon } from "./Renglon";

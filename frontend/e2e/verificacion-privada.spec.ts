@@ -183,7 +183,7 @@ test("con ?persona= la cola pone primera y resalta a esa persona (ADM-08)", asyn
   await expect(resaltada).toContainText("Bar La Esquina");
   if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/verificacion-persona.png`, fullPage: true });
   // Va primera, aunque en la cola esté segunda.
-  const primera = page.locator('[data-resaltada], .tarjeta-suave, .tarjeta-compu').filter({ hasText: "Aprobar" }).first();
+  const primera = page.getByTestId("revision").first();
   await expect(primera).toContainText("Bar La Esquina");
 });
 

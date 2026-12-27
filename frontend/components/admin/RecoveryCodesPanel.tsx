@@ -3,19 +3,18 @@
 // Los códigos de recuperación de la verificación en dos pasos, la única vez
 // que se muestran (ADR-0023): copiarlos o bajarlos en un .txt.
 
-import { useState } from "react";
 import { recoveryCodesText } from "@/lib/two-factor";
 import { Button } from "@/components/ui";
-import { CheckIcon, CopyIcon, DownloadIcon } from "@/components/icons";
+import { CopyIcon, DownloadIcon } from "@/components/icons";
+import { useListo } from "@/lib/use-listo";
 
 export default function RecoveryCodesPanel({ codes, email }: { codes: string[]; email: string }) {
-  const [copied, setCopied] = useState(false);
+  const [copiados, avisarCopiados] = useListo("Copiados");
 
   async function copy() {
     try {
       await navigator.clipboard.writeText(codes.join("\n"));
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
+      avisarCopiados();
     } catch {
       // Sin permiso de portapapeles: quedan a la vista y se pueden bajar.
     }
@@ -52,9 +51,10 @@ export default function RecoveryCodesPanel({ codes, email }: { codes: string[]; 
           variant="surface"
           size="sm"
           onClick={copy}
-          leftIcon={copied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
+          leftIcon={<CopyIcon size={16} />}
+          listo={copiados}
         >
-          {copied ? "Copiados" : "Copiar"}
+          Copiar
         </Button>
         <Button variant="surface" size="sm" onClick={download} leftIcon={<DownloadIcon size={16} />}>
           Descargar
