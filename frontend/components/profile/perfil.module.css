@@ -1,7 +1,6 @@
 /* «Editar perfil» de quien trabaja: la ficha (bloque negro), las tarjetas que
    se tocan, «Disponible» y la cabecera de cada parte. */
 .rotulo {
-  margin: 0;
   font-size: 0.6875rem;
   font-weight: 800;
   letter-spacing: 0.09em;
@@ -330,7 +329,7 @@
   background: transparent;
   color: #ffffff;
   /* `!important`: en el teléfono `globals.css` pone 16 px a todo `input`. */
-  font-size: 3.25rem !important;
+  font-size: min(3.25rem, 19vw) !important;
   font-weight: 900;
   letter-spacing: -0.025em;
   line-height: 1;

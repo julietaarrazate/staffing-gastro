@@ -297,3 +297,14 @@ test("con la letra al doble los rótulos de las cifras no se pegan ni se parten"
     if (otro && Math.abs(otro.y - r.y) < 5) expect(otro.izq - r.der).toBeGreaterThanOrEqual(8);
   });
 });
+
+test("con la letra al 200 % en 320 px la cifra de los años se ve entera", async ({ page }) => {
+  await abrir(page, { years_experience: 12 });
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.addStyleTag({ content: "html { font-size: 200%; }" });
+  await page.getByRole("button", { name: /Mozo\/a/ }).first().click();
+  const cifra = page.getByRole("textbox", { name: "Años de oficio" });
+  await expect(cifra).toHaveValue("12");
+  const [ancho, lugar] = await cifra.evaluate((e) => [e.scrollWidth, e.clientWidth]);
+  expect(ancho).toBeLessThanOrEqual(lugar);
+});

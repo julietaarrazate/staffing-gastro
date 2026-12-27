@@ -659,6 +659,7 @@ export default function WorkerProfileForm() {
               type="submit"
               fullWidth
               loading={guardando !== null && guardando === abierta}
+              textoCargando="Guardando…"
               disabled={guardando !== null || (abierta === "cv" && subiendoCv)}
               motivoApagado={abierta === "cv" && subiendoCv ? "Esperá a que termine de subir el archivo." : null}
             >
