@@ -58,6 +58,7 @@ export default function Modal({
   open,
   onClose,
   title,
+  etiqueta,
   conCruz = false,
   ancha = false,
   children,
@@ -65,6 +66,8 @@ export default function Modal({
   open: boolean;
   onClose: () => void;
   title?: string;
+  /** El nombre del diálogo cuando el cartel trae su propio encabezado, sin `title`. */
+  etiqueta?: string;
   /** Con la cruz de cerrar arriba a la derecha: para un cartel que se llena,
    *  no para una confirmación (ésa trae su «Volver»). */
   conCruz?: boolean;
@@ -105,7 +108,7 @@ export default function Modal({
             ref={dialogRef}
             role="dialog"
             aria-modal="true"
-            aria-label={title ?? "Diálogo"}
+            aria-label={title ?? etiqueta ?? "Diálogo"}
             initial={reducedMotion ? false : { opacity: 0, scale: 0.92, y: 8 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: reducedMotion ? 1 : 0.96 }}

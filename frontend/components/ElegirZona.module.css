@@ -1,0 +1,132 @@
+/* `ElegirZona`: el GPS como botón lleno, la provincia como un renglón y los
+   barrios como lista, con la elegida en tinta y su tilde. */
+.ubicar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  border-radius: var(--radius-relieve);
+  background: var(--color-ink);
+  color: var(--color-card);
+  font-size: 0.9375rem;
+  font-weight: 800;
+  box-shadow: 0 3px 0 #6a6868;
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease;
+}
+.ubicar:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 #6a6868;
+}
+.rotulo {
+  margin: 14px 0 6px;
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--color-ink-soft);
+}
+.provincia {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 7px 13px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-relieve);
+  background: var(--color-card);
+  box-shadow: 0 3px 0 var(--canto);
+  --canto: #d0cccc;
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease;
+}
+.provinciaRotulo {
+  display: block;
+  font-size: 0.625rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--color-ink-soft);
+}
+.provincia select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  /* 16 px: con menos, el teléfono agranda la pantalla al tocarlo. */
+  font-size: 1rem;
+}
+.provincia:active {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 var(--canto);
+}
+.provincia:focus-within {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.lista {
+  position: relative;
+  max-height: clamp(190px, 32dvh, 320px);
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+}
+.fila {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 13px;
+  border-radius: var(--radius-relieve);
+  color: var(--color-ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.fila input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.tilde {
+  flex-shrink: 0;
+  visibility: hidden;
+}
+.fila:has(input:checked) {
+  background: var(--color-ink);
+  color: var(--color-card);
+  font-weight: 900;
+}
+.fila:has(input:checked) .tilde {
+  visibility: visible;
+}
+.fila:has(input:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+:global(:root[data-theme="dark"]) .provincia {
+  --canto: #000000;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ubicar,
+  .provincia {
+    transition: none;
+  }
+  .ubicar:active:not(:disabled),
+  .provincia:active {
+    transform: none;
+  }
+}

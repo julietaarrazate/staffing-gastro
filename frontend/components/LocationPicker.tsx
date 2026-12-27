@@ -19,7 +19,7 @@ export type LocationSelection = {
   longitude: number;
 };
 
-function shortProvince(name: string): string {
+export function shortProvince(name: string): string {
   if (name.startsWith("Ciudad Autónoma")) return "CABA";
   if (name.startsWith("Buenos Aires")) return "Buenos Aires";
   return name;
@@ -84,17 +84,18 @@ export function resolveGpsLocality(
 const selectClass =
   "campo mt-1 min-h-[48px] w-full rounded-[var(--radius-input)] bg-surface px-4 text-body text-ink outline-none ring-1 ring-line transition";
 
-export default function LocationPicker({
+/**
+ * Lo que pasa al elegir una zona (provincia, barrio o GPS), sin nada de cómo se
+ * ve: lo comparten `LocationPicker` y `ElegirZona` («Editar perfil»).
+ */
+export function useUbicacion({
   onSelect,
   initialCity,
 }: {
   onSelect: (selection: LocationSelection) => void;
-  /** Zona ya guardada («Palermo, CABA»): los selectores arrancan mostrándola. */
+  /** Zona ya guardada («Palermo, CABA»): la elección arranca mostrándola. */
   initialCity?: string | null;
 }) {
-  // Id único por instancia (no hardcodeado): el picker se usa en varios
-  // formularios y un id fijo colisionaría si dos llegaran a montarse juntos.
-  const idPrefix = useId();
   // Hasta que la persona toca un selector, se muestra la zona guardada (que
   // puede llegar después de montar, cuando termina de cargar el perfil).
   const [picked, setPicked] = useState<{ provinceIdx: number; localityName: string } | null>(null);
@@ -155,6 +156,32 @@ export default function LocationPicker({
       );
     }
   }
+
+  return {
+    provinceIdx,
+    localityName,
+    province,
+    geoStatus,
+    geoMsg,
+    changeProvince,
+    selectLocality,
+    useMyLocation,
+  };
+}
+
+export default function LocationPicker({
+  onSelect,
+  initialCity,
+}: {
+  onSelect: (selection: LocationSelection) => void;
+  /** Zona ya guardada («Palermo, CABA»): los selectores arrancan mostrándola. */
+  initialCity?: string | null;
+}) {
+  // Id único por instancia (no hardcodeado): el picker se usa en varios
+  // formularios y un id fijo colisionaría si dos llegaran a montarse juntos.
+  const idPrefix = useId();
+  const { provinceIdx, localityName, province, geoStatus, geoMsg, changeProvince, selectLocality, useMyLocation } =
+    useUbicacion({ onSelect, initialCity });
 
   return (
     <div className="grid gap-3">

@@ -77,6 +77,8 @@ import {
   XCircle,
   Zap,
   Coins,
+  Globe,
+  LocateFixed,
   Shirt,
   Sunset,
 } from "lucide-react";
@@ -183,3 +185,5 @@ export const PrinterIcon = make(Printer);
 export const PencilIcon = make(Pencil);
 export const HeartIcon = make(Heart);
 export const SettingsIcon = make(Settings);
+export const GlobeIcon = make(Globe);
+export const LocateIcon = make(LocateFixed);
