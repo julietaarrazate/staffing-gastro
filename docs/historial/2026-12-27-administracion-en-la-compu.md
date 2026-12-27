@@ -58,3 +58,9 @@ detalle del turno de quien trabaja), elegir el puesto con los íconos a la vista
 turno») y la palabra que cambia en los botones del comercio y de quien trabaja.
 
 **Sin comprobar:** en un teléfono de verdad y con lector de pantalla.
+
+**Una prueba que fallaba a veces.** La suite de GitHub se puso en rojo por
+`admin-servicios.spec.ts` («editar uno de una marca suelta»): al ensanchar la ventana, por un
+instante siguen los íconos del teléfono, con el mismo rótulo que la lista de la compu, y la prueba
+los tomaba por la lista. Ahora pide la lista. Se comprobó atrasando a propósito el aviso del cambio
+de ancho: antes fallaba siempre, ahora pasa.
