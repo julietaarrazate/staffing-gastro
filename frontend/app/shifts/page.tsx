@@ -261,6 +261,12 @@ function MyShiftsPanel() {
     if (!palabra) return;
     clearTimeout(relojHecho.current);
     setHecho({ id, palabra });
+  }, []);
+  // La palabra se dice apenas contesta el servidor y se va cuando la lista ya se
+  // releyó: si esperara a la lista, con el servidor lento se vería antes la acción
+  // que sigue. Va siempre en el `finally`: nunca queda puesta.
+  const soltarRespuesta = useCallback(() => {
+    clearTimeout(relojHecho.current);
     relojHecho.current = setTimeout(() => setHecho(null), TAP_SETTLE_MS);
   }, []);
   const [planLimitMessage, setPlanLimitMessage] = useState<string | null>(null);
@@ -412,8 +418,8 @@ function MyShiftsPanel() {
           return;
         }
         cambiarTurno(id, (s) => withFreshState(s, actualizado));
-        await load({ silent: true });
         contestar(id, action);
+        await load({ silent: true });
         if (action === "publish") {
           setPublicado(actualizado);
           setJustPublishedId(id);
@@ -431,6 +437,7 @@ function MyShiftsPanel() {
         await load({ silent: true });
       } finally {
         setBusy(null);
+        soltarRespuesta();
       }
     });
   }
@@ -445,13 +452,14 @@ function MyShiftsPanel() {
       try {
         const actualizado = await api.post<Shift>(`/shifts/${id}/company-check-in`, { on_time: aHorario }, token);
         cambiarTurno(id, (s) => withFreshState(s, actualizado));
-        await load({ silent: true });
         contestar(id, "yaLlego");
+        await load({ silent: true });
       } catch (err) {
         toast(getErrorMessage(err, "No se pudo marcar la llegada"), "error");
         await load({ silent: true });
       } finally {
         setBusy(null);
+        soltarRespuesta();
       }
     });
   }
@@ -793,6 +801,11 @@ function MyShiftsPanel() {
     // 2026-11-18 al 20 fue «con relieve» (saludo en brocha, comandas de papel
     // colgando del riel). La lógica no cambió.
     <div className="estilo-suave panel-fino pagina-compu lienzo-compu mx-auto flex min-h-[calc(100dvh-var(--chrome-top)-var(--chrome-bottom))] max-w-md flex-col md:min-h-[calc(100dvh-var(--chrome-top))] md:max-w-5xl md:px-4 md:pt-4">
+      {/* Lo que contestó el botón, para el lector de pantalla: siempre puesto, porque
+          un aviso que aparece ya con el texto adentro muchas veces no se lee. */}
+      <p role="status" data-testid="lo-que-paso" className="sr-only">
+        {hecho?.palabra ?? ""}
+      </p>
       {esCompu ? (
         // La compu (ADR-0033): el lienzo y las tarjetas. Las acciones de cada
         // fila son las de siempre (`ShiftActions`, compactas).

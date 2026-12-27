@@ -198,6 +198,7 @@ export default function ShiftActions({
             variant="surface"
             className={compacta ? "shrink-0" : "flex-1 basis-44"}
             listo={hecho}
+            avisa={false}
             disabled
           >
             {step.actionLabel ?? hecho}

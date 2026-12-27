@@ -56,6 +56,36 @@ test("el botón contesta: mientras cierra dice «Cerrando…», después «Turno
   await expect(fila.getByRole("button", { name: "Turno cerrado" })).toHaveCount(0);
 });
 
+test("con la lista lenta, el botón dice qué pasó antes de ofrecer lo que sigue, y el lector también", async ({ page }) => {
+  const enCurso = turno("t1", "check_out", "2026-11-19", { check_in_at: "2026-11-19T12:00:00-03:00", check_out_at: "2026-11-19T17:00:00-03:00" });
+  let ahora: Record<string, unknown> = enCurso;
+  await abrir(page, () => [ahora]);
+  const fila = page.locator('[data-shift-id="t1"]');
+  await expect(fila.getByRole("button", { name: "Cerrar turno" })).toBeVisible();
+  // Desde acá la lista tarda: el servidor ya cerró el turno y la relectura no llega.
+  let soltar = () => {};
+  const espera = new Promise<void>((listo) => (soltar = listo));
+  await page.route("**/api/v1/shifts/me", async (r) => {
+    await espera;
+    await r.fulfill(json([ahora]));
+  });
+  await page.route("**/api/v1/shifts/t1/finish", (r) => {
+    ahora = { ...enCurso, status: "finalizado" };
+    return r.fulfill(json(ahora));
+  });
+  await fila.getByRole("button", { name: "Cerrar turno" }).click();
+  await expect(fila.getByRole("button", { name: "Turno cerrado" })).toBeVisible();
+  await expect(page.getByTestId("lo-que-paso")).toHaveText("Turno cerrado");
+  await expect(fila.getByRole("button", { name: "Marcar como pagado" })).toHaveCount(0);
+  soltar();
+  await expect(async () => {
+    await page.clock.runFor(1200);
+    await expect(fila.getByRole("button", { name: "Marcar como pagado" })).toBeEnabled({ timeout: 300 });
+  }).toPass();
+  await expect(fila.getByRole("button", { name: "Turno cerrado" })).toHaveCount(0);
+  await expect(page.getByTestId("lo-que-paso")).toHaveText("");
+});
+
 const correr = (page: Page) =>
   page.evaluate(() => document.getAnimations().filter((a) => (a.effect as KeyframeEffect).pseudoElement === "::before").length);
 

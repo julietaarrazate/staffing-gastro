@@ -13556,7 +13556,8 @@ main:has(.acceso-pase) {
    Los botones llevan el biselado de Administración (`--fino-*`) y el color va sólo
    en el ícono: tomate para elegir o publicar, verde para lo que avanza el turno o
    el pago. En tomate lleno queda una sola cosa, publicar. Todo cuelga de
-   `.panel-fino` (la raíz de `/shifts`): el resto de la app no cambia. */
+   `.panel-fino` (la raíz de `/shifts`), menos dos efectos al final del bloque: el día
+   que corre y el dibujo que se arma son de piezas que también usa «Mis turnos». */
 .panel-fino {
   --tono-tomate: #b8321c;
   --tono-verde: #15803d;

@@ -22,13 +22,17 @@ la semana vacía.
 - Arreglos de la revisión: en «¿Llegó a horario?» la opción elegida quedaba con letra blanca sobre
   gris claro (en el teléfono), y los dos botones van con esquinas de 12 px; el foco de teclado de
   las flechas y de «Volver a esta semana» quedaba negro sobre el bloque negro.
+- Segunda revisión: el botón dice qué pasó apenas contesta el servidor, sin esperar a que se relea la
+  lista (con el servidor lento mostraba antes la acción que sigue), y el lector de pantalla lo anuncia
+  desde un aviso fijo de la pantalla.
+- El día que corre y el dibujo que se arma se ven también en «Mis turnos»: es la misma pieza.
+- `docs/design-system/marca-hoy.md`: en claro, el producto es blanco, gris y tomate; el negro es la
+  versión oscura (Julieta, 2026-12-27).
 
-**Pruebas (en la sesión):** typecheck y build en verde; lint sin errores; 2060 pruebas unitarias;
-151 E2E del área (`panel-*`, `shifts-panel-*`, `compu-tarjetas-panel`, `compu-panel-*`,
-`mis-turnos-*`, `puntualidad-y-uso-del-plan`). El guardián de
-diseño pide ahora en `/shifts` exactamente un tomate en la compu («Publicar turno») y ninguno en
-el celular, donde ese lugar es el «+» de la barra (`tomatesCelular`). La E2E completa no se corrió. Las nuevas están en `e2e/panel-botones.spec.ts`,
-`e2e/puntualidad-y-uso-del-plan.spec.ts` y `lib/borrador-turno.test.ts`.
+**Pruebas:** las nuevas están en `e2e/panel-botones.spec.ts`, `e2e/puntualidad-y-uso-del-plan.spec.ts`
+y `lib/borrador-turno.test.ts`. El guardián de diseño pide ahora en `/shifts` exactamente un tomate en
+la compu («Publicar turno») y ninguno en el celular, donde ese lugar es el «+» de la barra
+(`tomatesCelular`). Los resultados están en el PR.
 
 **Queda abierto:**
 
