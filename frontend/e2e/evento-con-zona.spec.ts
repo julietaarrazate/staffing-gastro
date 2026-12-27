@@ -93,7 +93,7 @@ test("con local cargado: toma su zona, la muestra y publica con ella", async ({ 
   expect(publicados[0]).toMatchObject({ city: "Palermo", latitude: -34.5875, longitude: -58.43 });
 });
 
-test("más de 25 puestos en total (pedido del asistente): no deja publicar y dice por qué", async ({ page }) => {
+test("más de 25 personas en total (pedido del asistente): no deja publicar y dice por qué", async ({ page }) => {
   // Con «+» no se puede pasar de 25: sólo un pedido del asistente puede traer más.
   const rol = (position: string, quantity: number) => ({ position, quantity, pay_amount: "30000", missing: [], assumptions: [] });
   await page.addInitScript(
@@ -109,7 +109,7 @@ test("más de 25 puestos en total (pedido del asistente): no deja publicar y dic
   await expect(publicar(page)).toBeDisabled();
   await page.getByRole("button", { name: "Editar puesto" }).first().click();
   await expect(tituloDePaso(page)).toHaveText("¿Qué necesitás?");
-  await expect(page.getByText("Un evento puede tener hasta 25 puestos en total.").first()).toBeVisible();
+  await expect(page.getByText("Un evento puede tener hasta 25 personas en total.").first()).toBeVisible();
 
   // Con 25 justos, sí.
   await page.getByRole("button", { name: "Sacar un runner" }).click();

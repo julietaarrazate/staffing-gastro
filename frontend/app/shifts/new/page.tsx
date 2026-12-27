@@ -4,10 +4,10 @@ import { Suspense, memo, useCallback, useEffect, useId, useRef, useState } from 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { api, ApiError, isEmailNotConfirmed, isTransientFailure } from "@/lib/api";
+import { api, ApiError, isEmailNotConfirmed, isServerBusy } from "@/lib/api";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import { usePushPrompt } from "@/lib/push-prompt-context";
-import { useIdempotencyKeys } from "@/lib/idempotency";
+import { noSeSabe, useIdempotencyKeys, VIGENCIA_PUBLICAR_MS } from "@/lib/idempotency";
 import { pasoAlcanzable, pasoDeUrl, urlDePaso } from "@/lib/paso-url";
 import {
   CLAVE_KEYS_TURNO,
@@ -258,7 +258,9 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [publishedShiftId]);
   const reducedMotion = useReducedMotion();
-  const { keyFor, clear: clearIdempotencyKey } = useIdempotencyKeys(CLAVE_KEYS_TURNO);
+  const { keyFor, clear: clearIdempotencyKey } = useIdempotencyKeys(CLAVE_KEYS_TURNO, {
+    vigenciaMs: VIGENCIA_PUBLICAR_MS,
+  });
   // Un intento del asistente crea UN solo turno (2026-11-12). Publicar son
   // dos pedidos (crear el borrador y publicarlo) y cualquiera puede fallar o
   // perder la respuesta. Antes el asistente se olvidaba del borrador apenas
@@ -940,6 +942,7 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
         // por intento del asistente (no por-turno: el turno todavía no existe
         // en el primer intento). Un reintento tras un corte que sí llegó a
         // crear el turno recibe el mismo borrador, no uno nuevo.
+        const habiaPendiente = pendingCreate.current !== null;
         const createBody = pendingCreate.current ?? payload;
         pendingCreate.current = createBody;
         // Se guarda ANTES de mandar: si la respuesta se pierde y la página se
@@ -956,12 +959,13 @@ function NewShiftWizard({ empezarDeNuevo }: { empezarDeNuevo: () => void }) {
             keyCrear
           );
         } catch (err) {
-          // Sin respuesta (o 409 "en curso") no se sabe si el borrador se
-          // creó: el pedido queda pendiente para repetirlo igual. Un rechazo
-          // del servidor (datos inválidos) sí es definitivo: no creó nada, y
-          // el próximo intento tiene que salir con el formulario corregido.
+          // Si no se sabe si el borrador se creó (`noSeSabe`), el pedido queda
+          // pendiente para repetirlo igual. Un «no» del servidor es definitivo:
+          // el próximo intento sale con el formulario corregido. El 429 y el
+          // «servidor ocupado» no dicen nada de un intento anterior en duda.
           const unresolved =
-            isTransientFailure(err) || (err instanceof ApiError && err.status === 409);
+            noSeSabe(err) ||
+            (habiaPendiente && (isServerBusy(err) || (err instanceof ApiError && err.status === 429)));
           if (!unresolved) {
             pendingCreate.current = null;
             clearIdempotencyKey("create-shift");

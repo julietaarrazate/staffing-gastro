@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
 import { api, ApiError, isEmailNotConfirmed } from "@/lib/api";
 import { useRequireAuth } from "@/lib/use-require-auth";
-import { useIdempotencyKeys } from "@/lib/idempotency";
+import { noSeSabe, useIdempotencyKeys, VIGENCIA_PUBLICAR_MS } from "@/lib/idempotency";
 import { pasoAlcanzable, pasoDeUrl, urlDePaso } from "@/lib/paso-url";
 import { EventResult, SKILL_LABELS, WorkerSkill } from "@/lib/types";
 import { argentinaDateOf, argentinaISOToLocalInput, formatShiftDayLong, formatShiftTime, localInputToArgentinaISO } from "@/lib/datetime";
@@ -44,13 +44,13 @@ import {
 } from "@/lib/borrador-evento";
 import {
   armarPedido,
-  avisoOtroDia,
-  esOtroDia,
+  avisoDelPuesto,
   horarioConDia,
   otroGrupo,
   pasoDelError,
   quedaLugar,
   restar,
+  seguirAlEvento,
   rolNuevo,
   sumar,
   tocarPuesto,
@@ -70,7 +70,7 @@ const PASO_PUESTOS = 0;
 const PASO_CUANDO = 1;
 const PASO_PUBLICAR = 2;
 const BASE_URL = "/shifts/new-event";
-const DEMASIADOS = `Un evento puede tener hasta ${LIMITES.puestosPorEventoMax} puestos en total. Si necesitás más, publicalo en dos eventos.`;
+const DEMASIADOS = `Un evento puede tener hasta ${LIMITES.puestosPorEventoMax} personas en total. Si necesitás más, publicalo en dos eventos.`;
 
 const mismoInstante = (a: string | null | undefined, b: string | null | undefined) =>
   !!a && !!b && new Date(a).getTime() === new Date(b).getTime();
@@ -83,7 +83,7 @@ const mayuscula = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice
  * la vez), en tres pasos: qué puestos, cuándo y dónde, y publicar (antes, una
  * sola planilla). Cada puesto se publica como turno individual
  * (`POST /shifts/events`) y el evento se publica entero o no se publica;
- * tiene hasta 25 puestos en total (2026-12-26). Lo escrito se guarda en la
+ * tiene hasta 25 personas en total (2026-12-26). Lo escrito se guarda en la
  * pestaña (`lib/borrador-evento.ts`); si se mandó a publicar y no llegó la
  * respuesta, el borrador lo recuerda y se puede «Empezar de nuevo».
  */
@@ -139,7 +139,9 @@ function NewEventWizard({
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<EventResult | null>(null);
   const [errorServidor, setErrorServidor] = useState<string | null>(null);
-  const { keyFor, clear: clearIdempotencyKey } = useIdempotencyKeys(CLAVE_KEYS_EVENTO);
+  const { keyFor, clear: clearIdempotencyKey } = useIdempotencyKeys(CLAVE_KEYS_EVENTO, {
+    vigenciaMs: VIGENCIA_PUBLICAR_MS,
+  });
   // Chequeo previo y doble confirmación (2026-12-19): si el evento lo cargó
   // el asistente, el último paso muestra qué cargó y qué supuso, con «Editar»
   // en cada dato. No se publica sin «Está todo bien» y sin la confirmación.
@@ -170,7 +172,9 @@ function NewEventWizard({
     if (hidratado || !user) return;
     setHidratado(true);
     if (searchParams.get("ai") === "1") {
-      borrarBorradorEvento();
+      // Un intento sin respuesta no se olvida porque llegue otro pedido.
+      if (leerBorradorEvento(owner)?.sinRespuesta) setSinRespuesta(true);
+      else borrarBorradorEvento();
       let raw: string | null = null;
       try {
         raw = sessionStorage.getItem(AI_EVENT_DRAFT_STORAGE_KEY);
@@ -295,6 +299,11 @@ function NewEventWizard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hidratado, user, result, owner, name, startAt, endAt, roles, dressCode, urgent, tips, meal, pickedPlace, changingPlace, chequeo, sinRespuesta]);
 
+  // Los horarios propios que nadie cambió se mueven con el del evento.
+  useEffect(() => {
+    setRoles((prev) => seguirAlEvento(prev, startAt, endAt));
+  }, [startAt, endAt]);
+
   // Cualquier dato que cambie pide confirmar de nuevo, y el rechazo del
   // servidor deja de describir lo que está cargado.
   useEffect(() => {
@@ -356,6 +365,10 @@ function NewEventWizard({
     setErrorServidor(null);
     enVuelo.current = true;
     guardarBorradorEvento(borrador(true));
+    const pedido = armarPedido({ name, startAt, endAt, city, latitude, longitude, dressCode, urgent, tips, meal, roles });
+    // Una key por pedido: el mismo pedido la reusa (hasta 23 h) y cualquier
+    // cambio sale con otra.
+    const intento = `create-event:${JSON.stringify(pedido)}`;
     try {
       // Idempotencia (D3, auditoría de producto/UI 2026-08-09): un evento
       // crea varios turnos de una sola vez (uno por rol) — sin esto, un
@@ -363,25 +376,26 @@ function NewEventWizard({
       // duplica el set entero, no sólo un turno.
       const created = await api.post<EventResult>(
         "/shifts/events",
-        armarPedido({ name, startAt, endAt, city, latitude, longitude, dressCode, urgent, tips, meal, roles }),
+        pedido,
         token,
         undefined,
-        keyFor("create-event")
+        keyFor(intento)
       );
-      clearIdempotencyKey("create-event");
+      clearIdempotencyKey(intento);
       yaPublicado.current = true;
       borrarBorradorEvento();
       medir("turno_publicado", { origen: "evento" });
       setResult(created);
     } catch (err) {
-      // Sin respuesta (red caída, tiempo agotado) no se sabe si se publicó.
-      if (!(err instanceof ApiError)) {
+      if (noSeSabe(err) || !(err instanceof ApiError)) {
         setSinRespuesta(true);
         window.scrollTo(0, 0);
         return;
       }
-      // El servidor contestó que no: la marca queda como estaba.
+      // El servidor contestó que no: la marca queda como estaba, y si no había
+      // un intento en duda la key no hace falta.
       guardarBorradorEvento(borrador(sinRespuesta));
+      if (!sinRespuesta) clearIdempotencyKey(intento);
       // Falta confirmar el email: el aviso con «Reenviar mail» ya se abrió.
       if (isEmailNotConfirmed(err)) return;
       // El mensaje del servidor se muestra en el paso donde se arregla.
@@ -551,7 +565,7 @@ function NewEventWizard({
         ]
       : roles.map((r): RenglonChequeo => {
           const propio = horarioDe(r);
-          const otroDiaQueElEvento = r.propio && esOtroDia(r.startAt, startAt, endAt);
+          const aviso = r.propio ? avisoDelPuesto(r.startAt, r.endAt, startAt, endAt) : null;
           return {
             clave: r.key,
             etiqueta: "Puesto",
@@ -563,7 +577,7 @@ function NewEventWizard({
                   : "Horario propio: falta corregirlo"
                 : "Horario del evento",
               Number(r.payAmount) > 0 ? `${formatArs(Number(r.payAmount))} por persona` : "Falta el pago",
-              otroDiaQueElEvento ? avisoOtroDia(r.startAt) : null,
+              aviso,
             ]
               .filter(Boolean)
               .join(" · "),
@@ -571,10 +585,14 @@ function NewEventWizard({
               Number(r.payAmount) > 0 ? null : `El pago de ${SKILL_LABELS[r.position]}`,
               (propio?.valido ?? true) ? null : `Un horario válido para ${SKILL_LABELS[r.position]}`,
             ].filter((f): f is string => f !== null),
-            onEditar: () =>
-              (propio?.valido ?? true)
-                ? editar(PASO_PUESTOS, `rol-${r.key}`)
-                : editar(PASO_CUANDO, `horario-${r.key}`),
+            onEditar: () => editar(PASO_PUESTOS, `rol-${r.key}`),
+            otraEdicion: r.propio
+              ? {
+                  texto: "Editar su horario",
+                  etiqueta: `Editar horario de ${SKILL_LABELS[r.position]}`,
+                  onEditar: () => editar(PASO_CUANDO, `horario-${r.key}`),
+                }
+              : undefined,
           };
         })),
     { clave: "extras", etiqueta: "Extras", valor: extras.join(" · "), onEditar: () => editar(PASO_PUBLICAR, "evento-extras") },
@@ -819,8 +837,8 @@ function NewEventWizard({
               )}
               <p role="status" className="mt-1 px-1 text-caption text-ink-soft" data-testid="tope-evento">
                 {personas === LIMITES.puestosPorEventoMax
-                  ? `Llegaste a ${LIMITES.puestosPorEventoMax}, el máximo por evento. Si necesitás más, publicalo en dos eventos.`
-                  : `Hasta ${LIMITES.puestosPorEventoMax} puestos por evento.`}
+                  ? `Llegaste a ${LIMITES.puestosPorEventoMax} personas, el máximo por evento. Si necesitás más, publicalo en dos eventos.`
+                  : `Hasta ${LIMITES.puestosPorEventoMax} personas por evento.`}
               </p>
             </div>
           )}

@@ -145,9 +145,11 @@ for (const ancho of [1440, 1920]) {
     expect(vuelta.x + vuelta.width).toBeLessThanOrEqual(t.x);
     const logo = await box(page, "header.barra-compu a");
     expect(Math.abs(vuelta.x - logo.x)).toBeLessThanOrEqual(1);
-    const primera = await box(page, '[data-testid="publicar-formulario"] .tarjeta-compu');
+    // El paso entra deslizándose (0,25 s): se mide cuando ya llegó.
+    const tarjeta = '[data-testid="publicar-formulario"] .tarjeta-compu';
+    await expect.poll(async () => Math.abs((await box(page, tarjeta)).x - logo.x)).toBeLessThanOrEqual(1);
+    const primera = await box(page, tarjeta);
     const costado = await box(page, '[data-testid="publicar-costado"]');
-    expect(Math.abs(primera.x - logo.x)).toBeLessThanOrEqual(1);
     expect(Math.abs(primera.y - costado.y)).toBeLessThanOrEqual(1);
     expect(Math.abs(primera.width / costado.width - 2)).toBeLessThan(0.1);
     expect(await tomateVisibles(page)).toBe(0);

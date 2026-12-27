@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { ApiError } from "@/lib/api";
+import { ApiError, isServerBusy, isTransientFailure } from "@/lib/api";
 import { borrarSesion, guardarSesion, leerSesion } from "@/lib/almacen-sesion";
 
 /**
@@ -30,6 +30,10 @@ import { borrarSesion, guardarSesion, leerSesion } from "@/lib/almacen-sesion";
  * primer intento (la posición de «Llegué»/«Terminé»): el reintento manda el
  * mismo cuerpo y no «un pedido distinto» (CON-01).
  *
+ * `vigenciaMs` alarga la ventana para publicar (turno y evento), donde repetir
+ * el mismo pedido con otra key crea un duplicado. Quien la usa tiene que
+ * soltar la key cuando el pedido cambia o el servidor dice que no.
+ *
  * Con `persistKey` las keys también se guardan en `sessionStorage`: una
  * recarga a mitad de un intento sin respuesta sigue siendo el MISMO intento
  * (BK-7DCC7E4AB945). Sin almacenamiento se comporta igual que sin la opción.
@@ -37,6 +41,22 @@ import { borrarSesion, guardarSesion, leerSesion } from "@/lib/almacen-sesion";
 /** Cuánto sigue siendo «el mismo intento» una key sin terminar. Un reintento
  * por una respuesta perdida llega en segundos o pocos minutos. */
 export const VENTANA_REINTENTO_MS = 5 * 60_000;
+
+/** Para publicar: el servidor recuerda una key al menos 24 h
+ * (`backend/app/core/idempotency.py`). */
+export const VIGENCIA_PUBLICAR_MS = 23 * 60 * 60_000;
+
+/**
+ * ¿El pedido pudo haberse hecho igual? Sin respuesta (red, tiempo agotado), un
+ * 5xx o un 408 (se puede caer después de guardar) y el 409 «en curso» de la
+ * key: no se sabe. El 429, el 503 `server_busy` (contestan antes de hacer nada)
+ * y el resto de los 4xx son un «no».
+ */
+export function noSeSabe(err: unknown): boolean {
+  if (!(err instanceof ApiError)) return true;
+  if (err.status === 409) return /en curso/i.test(err.message);
+  return isTransientFailure(err) && err.status !== 429 && !isServerBusy(err);
+}
 
 type Entrada = { k: string; t: number; p?: unknown };
 
@@ -55,7 +75,10 @@ export function esErrorDefinitivo(err: unknown): boolean {
   );
 }
 
-export function useIdempotencyKeys(persistKey?: string) {
+export function useIdempotencyKeys(
+  persistKey?: string,
+  { vigenciaMs = VENTANA_REINTENTO_MS }: { vigenciaMs?: number } = {}
+) {
   const keys = useRef<Record<string, Entrada> | null>(null);
 
   function current(): Record<string, Entrada> {
@@ -79,7 +102,7 @@ export function useIdempotencyKeys(persistKey?: string) {
 
   function vigente(action: string): Entrada | undefined {
     const e = current()[action];
-    if (e && Date.now() - e.t > VENTANA_REINTENTO_MS) {
+    if (e && Date.now() - e.t > vigenciaMs) {
       delete current()[action];
       persist();
       return undefined;

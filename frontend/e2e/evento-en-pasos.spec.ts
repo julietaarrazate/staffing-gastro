@@ -121,7 +121,7 @@ test("al llegar a 25 personas el + se apaga y lo dice", async ({ page }) => {
   await mas.click();
   await expect(renglones(page).getByTestId("cantidad")).toHaveText("25");
   await expect(mas).toBeDisabled();
-  await expect(page.getByTestId("tope-evento")).toContainText("Llegaste a 25, el máximo por evento.");
+  await expect(page.getByTestId("tope-evento")).toContainText("Llegaste a 25 personas, el máximo por evento.");
   // Ni tocando otro puesto se pasa.
   await page.getByRole("button", { name: /^Runner/ }).click({ force: true });
   await expect(renglones(page)).toHaveCount(1);
@@ -247,14 +247,15 @@ test("un puesto con horario propio que quedó en otro día se ve antes de public
   await expect(page.getByLabel("Inicio de este puesto")).toHaveValue(enDias(30, "18:00"));
   await expect(page.getByLabel("Fin de este puesto")).toHaveValue(enDias(30, "23:00"));
   await expect(page.getByTestId("otro-dia")).toHaveCount(0);
+  await page.getByLabel("Inicio de este puesto").fill(enDias(30, "19:00"));
 
   // El evento se corre una semana: el puesto se queda en el día viejo.
   await ponerHorario(page, enDias(37, "18:00"), enDias(37, "23:00"));
-  const aviso = `Otro día que el evento: ${dia(enDias(30, "18:00"))}`;
+  const aviso = `Otro día que el evento: ${dia(enDias(30, "19:00"))}`;
   await expect(page.getByTestId("otro-dia")).toHaveText(aviso);
   await alUltimoPaso(page);
   const comanda = page.getByRole("region", { name: "Lo que vas a publicar" });
-  await expect(comanda).toContainText(`${dia(enDias(30, "18:00"))} · 18:00 → 23:00`);
+  await expect(comanda).toContainText(`${dia(enDias(30, "19:00"))} · 19:00 → 23:00`);
   await expect(comanda).toContainText(aviso);
   // No bloquea.
   await expect(publicar(page)).toBeEnabled();
@@ -331,4 +332,160 @@ test("«Empezar de nuevo» descarta el borrador recuperado, con confirmación", 
   await page.reload();
   await expect(tituloDePaso(page)).toHaveText("¿Qué necesitás?");
   await expect(renglones(page)).toHaveCount(0);
+});
+
+/** Guarda la key de cada intento de publicar y contesta lo que se le diga. */
+async function conKeys(page: Page, respuestas: ("perdida" | number)[]) {
+  const keys: string[] = [];
+  await page.route("**/api/v1/shifts/events", (r) => {
+    keys.push(r.request().headers()["idempotency-key"]);
+    const respuesta = respuestas.shift() ?? 201;
+    if (respuesta === "perdida") return r.abort("failed");
+    return r.fulfill(
+      respuesta === 201
+        ? json({ event_id: "ev-1", requested: 1, shifts: [{ id: "s" }] }, 201)
+        : json({ detail: `Rechazado (${respuesta})` }, respuesta)
+    );
+  });
+  return keys;
+}
+const diezMinutosDespues = (page: Page) => page.clock.setFixedTime(new Date(Date.now() + 10 * 60_000));
+const publicado = (page: Page) => page.getByRole("heading", { name: /Evento publicado/ });
+
+test("un 500 no es un «no»: el evento pudo quedar creado", async ({ page }) => {
+  await abrir(page);
+  await conKeys(page, [500]);
+  await hastaElUltimoPaso(page);
+  await publicar(page).click();
+  await expect(banner(page)).toContainText("No sabemos si se publicó.");
+  await expect(page.getByText("Rechazado (500)")).toHaveCount(0);
+});
+
+test("a los 10 minutos, el mismo pedido sale con la misma clave", async ({ page }) => {
+  await abrir(page);
+  const keys = await conKeys(page, ["perdida"]);
+  await hastaElUltimoPaso(page);
+  await publicar(page).click();
+  await expect(banner(page)).toBeVisible();
+  await diezMinutosDespues(page);
+  await publicar(page).click();
+  await expect(publicado(page)).toBeVisible();
+  expect(keys).toHaveLength(2);
+  expect(keys[1]).toBe(keys[0]);
+});
+
+test("si cambia el pago, sale con otra clave y el aviso sigue", async ({ page }) => {
+  await abrir(page);
+  const keys = await conKeys(page, ["perdida", 429]);
+  await hastaElUltimoPaso(page);
+  await publicar(page).click();
+  await expect(banner(page)).toBeVisible();
+  await page.getByRole("button", { name: "Atrás" }).click();
+  await page.getByRole("button", { name: "Atrás" }).click();
+  await page.getByPlaceholder("15.000").fill("31000");
+  await seguir(page);
+  await seguir(page);
+  await publicar(page).click();
+  await expect(page.getByTestId("error-servidor")).toBeVisible();
+  expect(keys[1]).not.toBe(keys[0]);
+  await expect(banner(page)).toBeVisible();
+});
+
+test("«Empezar de nuevo» suelta la clave guardada", async ({ page }) => {
+  await abrir(page);
+  const keys = await conKeys(page, ["perdida", "perdida"]);
+  await hastaElUltimoPaso(page);
+  await publicar(page).click();
+  await expect(banner(page)).toBeVisible();
+  await diezMinutosDespues(page);
+  await publicar(page).click();
+  await expect.poll(() => keys.length).toBe(2);
+  expect(keys[1]).toBe(keys[0]);
+  await empezar(page).click();
+  await page.getByRole("button", { name: "Sí, borrar todo" }).click();
+  await expect(renglones(page)).toHaveCount(0);
+  await hastaElUltimoPaso(page);
+  await publicar(page).click();
+  await expect(publicado(page)).toBeVisible();
+  expect(keys[2]).not.toBe(keys[0]);
+});
+
+test("un pedido del asistente no borra un intento sin respuesta", async ({ page }) => {
+  await abrir(page);
+  await conKeys(page, ["perdida"]);
+  await hastaElUltimoPaso(page);
+  await publicar(page).click();
+  await expect(banner(page)).toBeVisible();
+  await page.evaluate(() =>
+    sessionStorage.setItem(
+      "staffya_ai_event_draft",
+      JSON.stringify({ event_positions: [{ position: "runner", quantity: 1, pay_amount: "20000", missing: [], assumptions: [] }], start_at: null, end_at: null, pay_amount: null, urgent: false, tips: false, meal: false })
+    )
+  );
+  await page.goto("/shifts/new-event?ai=1");
+  await expect(page.getByTestId("pre-chequeo")).toContainText("Runner");
+  await expect(banner(page)).toBeVisible();
+});
+
+test("desde el chequeo, un puesto con horario propio lleva a su horario", async ({ page }) => {
+  await page.addInitScript(
+    (draft) => sessionStorage.setItem("staffya_ai_event_draft", draft),
+    JSON.stringify({
+      event_positions: [
+        { position: "mozo", quantity: 1, pay_amount: "30000", start_at: `${enDias(31, "18:00")}:00-03:00`, end_at: `${enDias(31, "23:00")}:00-03:00`, missing: [], assumptions: [] },
+      ],
+      start_at: `${enDias(30, "21:00")}:00-03:00`,
+      end_at: `${enDias(30, "23:00")}:00-03:00`,
+      pay_amount: null,
+      urgent: false,
+      tips: false,
+      meal: false,
+    })
+  );
+  await abrir(page);
+  await page.goto("/shifts/new-event?ai=1");
+  const chequeo = page.getByTestId("pre-chequeo");
+  await expect(chequeo).toContainText("Otro día que el evento");
+  await chequeo.getByRole("button", { name: "Editar horario de Mozo/a" }).click();
+  await expect(tituloDePaso(page)).toHaveText("¿Cuándo y dónde?");
+  await expect(page.getByLabel("Inicio de este puesto")).toHaveValue(enDias(31, "18:00"));
+  await page.getByRole("button", { name: "Volver al chequeo" }).click();
+  // «Editar puesto» sigue yendo al puesto.
+  // (El freno al doble toque puede comerse el primero.)
+  await expect(async () => {
+    await chequeo.getByRole("button", { name: "Editar puesto" }).click({ timeout: 1000 });
+    await expect(tituloDePaso(page)).toHaveText("¿Qué necesitás?", { timeout: 1000 });
+  }).toPass();
+});
+
+test("evento que pasa la medianoche: un puesto corrido 24 horas lo dice", async ({ page }) => {
+  await abrir(page);
+  await sumarPuesto(page, /^Mozo/, "30000");
+  await seguir(page);
+  await ponerHorario(page, enDias(30, "21:00"), enDias(31, "04:00"));
+  await page.getByRole("button", { name: "Otro horario para Mozo/a" }).click();
+  await page.getByLabel("Inicio de este puesto").fill(enDias(31, "18:00"));
+  await page.getByLabel("Fin de este puesto").fill(enDias(31, "23:00"));
+  const aviso = `Fuera del horario del evento: ${dia(enDias(31, "18:00")).split(" ")[0]} 18:00`;
+  await expect(page.getByTestId("otro-dia")).toHaveText(aviso);
+  await alUltimoPaso(page);
+  await expect(page.getByRole("region", { name: "Lo que vas a publicar" })).toContainText(aviso);
+});
+
+test("el horario propio que nadie cambió se mueve con el evento; el editado queda", async ({ page }) => {
+  await abrir(page);
+  await sumarPuesto(page, /^Mozo/, "30000");
+  await sumarPuesto(page, /^Runner/, "20000");
+  await seguir(page);
+  await ponerHorario(page, enDias(30, "18:00"), enDias(30, "23:00"));
+  await page.getByRole("button", { name: "Otro horario para Mozo/a" }).click();
+  await page.getByRole("button", { name: "Otro horario para Runner" }).click();
+  const inicios = page.getByLabel("Inicio de este puesto");
+  await inicios.nth(1).fill(enDias(30, "17:00"));
+  await page.reload();
+  await ponerHorario(page, enDias(37, "18:00"), enDias(37, "23:00"));
+  await expect(inicios.nth(0)).toHaveValue(enDias(37, "18:00"));
+  await expect(page.getByLabel("Fin de este puesto").nth(0)).toHaveValue(enDias(37, "23:00"));
+  await expect(inicios.nth(1)).toHaveValue(enDias(30, "17:00"));
+  await expect(page.getByTestId("otro-dia")).toHaveCount(1);
 });

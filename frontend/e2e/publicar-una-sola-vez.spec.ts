@@ -622,3 +622,44 @@ test("publicar el borrador desde el Panel suelta el que esta pestaña tenía gua
   await expect(page.getByText("¡Turno publicado!")).toBeVisible();
   expect(await borradorDeLaPestana(page)).toBeNull();
 });
+
+// La key de publicar dura 23 horas, no 5 minutos: el servidor la recuerda 24.
+const diezMinutosDespues = (page: Page) => page.clock.setFixedTime(new Date(Date.now() + 10 * 60_000));
+
+test("a los 10 minutos de perder la respuesta de crear, sale la misma clave y queda un solo turno", async ({
+  page,
+}) => {
+  const servidor = await servidorDeTurnos(page, { crear: ["respuesta-perdida"] });
+  await llegarAPublicar(page);
+  await intentarYFallar(page);
+  await diezMinutosDespues(page);
+  await cambiarElPago(page, "17000");
+  await botonPublicar(page).click();
+  await expect(page.getByText("¡Turno publicado!")).toBeVisible();
+
+  // El crear repite su cuerpo (por eso la misma clave) y el pago nuevo va aparte.
+  const [primero, segundo] = servidor.de("POST", "/shifts");
+  expect(segundo.clave).toBe(primero.clave);
+  expect(segundo.cuerpo).toBe(primero.cuerpo);
+  expect(servidor.turnos.size).toBe(1);
+  expect(servidor.recorrido()).toEqual([
+    "POST /shifts",
+    "POST /shifts",
+    "PUT /shifts/turno-1",
+    "POST /shifts/turno-1/publish",
+  ]);
+});
+
+test("un 429 es un «no»: lo corregido sale directo, con otra clave", async ({ page }) => {
+  const servidor = await servidorDeTurnos(page, { crear: [429] });
+  await llegarAPublicar(page);
+  await intentarYFallar(page, "Rechazado (429)");
+  await cambiarElPago(page, "17000");
+  await botonPublicar(page).click();
+  await expect(page.getByText("¡Turno publicado!")).toBeVisible();
+
+  const [primero, segundo] = servidor.de("POST", "/shifts");
+  expect(segundo.cuerpo).toContain("17000");
+  expect(segundo.clave).not.toBe(primero.clave);
+  expect(servidor.recorrido()).toEqual(["POST /shifts", "POST /shifts", "POST /shifts/turno-1/publish"]);
+});

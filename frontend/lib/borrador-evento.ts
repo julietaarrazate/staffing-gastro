@@ -55,6 +55,7 @@ function leerRol(r: Partial<RolEvento> | null): RolEvento | null {
     propio: r.propio === true,
     startAt: texto(r.startAt),
     endAt: texto(r.endAt),
+    ...(r.sigueAlEvento === true ? { sigueAlEvento: true } : {}),
   };
 }
 

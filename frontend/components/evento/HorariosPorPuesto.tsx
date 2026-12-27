@@ -1,7 +1,7 @@
 "use client";
 
 import ShiftDayHint from "@/components/ShiftDayHint";
-import { avisoOtroDia, esOtroDia, type RolEvento } from "@/lib/evento";
+import { avisoDelPuesto, igualAlEvento, type RolEvento } from "@/lib/evento";
 import { SKILL_LABELS } from "@/lib/types";
 import { finConDiaResuelto, resolverHorario, terminaAlDiaSiguiente } from "@/lib/turno-horario";
 
@@ -32,6 +32,7 @@ export default function HorariosPorPuesto({
         const deGrupo = grupo > 1 ? `, grupo ${grupo}` : "";
         const nombre = `${SKILL_LABELS[rol.position]}${grupo > 1 ? ` · grupo ${grupo}` : ""}`;
         const para = `${SKILL_LABELS[rol.position]}${deGrupo}`;
+        const aviso = rol.propio ? avisoDelPuesto(rol.startAt, rol.endAt, inicioDelEvento, finDelEvento) : null;
         return (
           <li key={rol.key} id={`horario-${rol.key}`} data-testid="horario-puesto" className="py-1">
             <div className="flex items-center justify-between gap-3">
@@ -44,8 +45,8 @@ export default function HorariosPorPuesto({
                   onCambiar(
                     rol.key,
                     rol.propio
-                      ? { propio: false, startAt: "", endAt: "" }
-                      : { propio: true, startAt: inicioDelEvento, endAt: evento.fin }
+                      ? { propio: false, startAt: "", endAt: "", sigueAlEvento: false }
+                      : { propio: true, startAt: inicioDelEvento, endAt: evento.fin, sigueAlEvento: true }
                   )
                 }
                 aria-label={rol.propio ? `Usar el horario del evento para ${para}` : `Otro horario para ${para}`}
@@ -55,11 +56,19 @@ export default function HorariosPorPuesto({
               </button>
             </div>
             {rol.propio && (
-              <HorarioPropio rol={rol} nombre={para} onCambiar={(cambio) => onCambiar(rol.key, cambio)} />
+              <HorarioPropio
+                rol={rol}
+                nombre={para}
+                onCambiar={(cambio) => {
+                  const { startAt, endAt } = { ...rol, ...cambio };
+                  const sigueAlEvento = igualAlEvento(startAt, endAt, inicioDelEvento, finDelEvento);
+                  onCambiar(rol.key, { ...cambio, sigueAlEvento });
+                }}
+              />
             )}
-            {rol.propio && esOtroDia(rol.startAt, inicioDelEvento, finDelEvento) && (
+            {aviso && (
               <p data-testid="otro-dia" className="mt-1 pb-1 text-sm font-bold text-warning-text">
-                {avisoOtroDia(rol.startAt)}
+                {aviso}
               </p>
             )}
           </li>

@@ -20,6 +20,8 @@ export interface RolEvento {
   propio: boolean;
   startAt: string;
   endAt: string;
+  /** El horario propio sigue igual al del evento: si el evento se mueve, va con él. */
+  sigueAlEvento?: boolean;
 }
 
 /** Los que se ofrecen a la vista; el resto está en «Ver todos los puestos». */
@@ -111,8 +113,7 @@ export function restar(roles: RolEvento[], key: string): RolEvento[] {
 export const diaEnPalabras = (local: string) =>
   `${formatShiftWeekday(localInputToArgentinaISO(local))} ${Number(local.slice(8, 10))}`;
 
-/** El puesto empieza un día que no es ninguno de los del evento. No se
- *  bloquea (puede ser el armado del día anterior), pero se dice. */
+/** El puesto empieza un día que no es ninguno de los del evento. */
 export function esOtroDia(inicioDelPuesto: string, inicioDelEvento: string, finDelEvento: string): boolean {
   if (!inicioDelPuesto || !inicioDelEvento) return false;
   const dia = inicioDelPuesto.slice(0, 10);
@@ -121,7 +122,56 @@ export function esOtroDia(inicioDelPuesto: string, inicioDelEvento: string, finD
   return dia < primero || dia > (fin > primero ? fin : primero);
 }
 
-export const avisoOtroDia = (inicioDelPuesto: string) => `Otro día que el evento: ${diaEnPalabras(inicioDelPuesto)}`;
+/**
+ * Qué decir de un horario propio que no acompaña al del evento, o `null`. No
+ * bloquea (puede ser el armado), pero se dice: otro día, o (en un evento que
+ * pasa la medianoche) empieza cuando el evento ya terminó o termina antes de
+ * que empiece.
+ */
+export function avisoDelPuesto(
+  inicioDelPuesto: string,
+  finDelPuesto: string,
+  inicioDelEvento: string,
+  finDelEvento: string
+): string | null {
+  if (!inicioDelPuesto || !inicioDelEvento) return null;
+  if (esOtroDia(inicioDelPuesto, inicioDelEvento, finDelEvento)) {
+    return `Otro día que el evento: ${diaEnPalabras(inicioDelPuesto)}`;
+  }
+  const finEvento = resolverHorario(inicioDelEvento, finDelEvento).fin;
+  const finPuesto = resolverHorario(inicioDelPuesto, finDelPuesto).fin;
+  const despues = finEvento !== "" && inicioDelPuesto >= finEvento;
+  const antes = finPuesto !== "" && finPuesto <= inicioDelEvento;
+  if (!despues && !antes) return null;
+  const iso = localInputToArgentinaISO(inicioDelPuesto);
+  return `Fuera del horario del evento: ${formatShiftWeekday(iso)} ${formatShiftTime(iso)}`;
+}
+
+/** El horario propio es el mismo que el del evento (nadie eligió otro). */
+export function igualAlEvento(inicio: string, fin: string, inicioDelEvento: string, finDelEvento: string): boolean {
+  return (
+    inicio === inicioDelEvento &&
+    resolverHorario(inicio, fin).fin === resolverHorario(inicioDelEvento, finDelEvento).fin
+  );
+}
+
+/**
+ * Al cambiar el horario del evento, se mueven con él los horarios propios que
+ * seguían iguales; los editados quedan. Sin cambios devuelve la misma lista.
+ */
+export function seguirAlEvento(roles: RolEvento[], inicio: string, fin: string): RolEvento[] {
+  const finResuelto = resolverHorario(inicio, fin).fin || fin;
+  let cambio = false;
+  const nuevos = roles.map((r) => {
+    if (!r.propio || !r.sigueAlEvento) return r;
+    const startAt = inicio || r.startAt;
+    const endAt = finResuelto || r.endAt;
+    if (startAt === r.startAt && endAt === r.endAt) return r;
+    cambio = true;
+    return { ...r, startAt, endAt };
+  });
+  return cambio ? nuevos : roles;
+}
 
 /** «viernes 5 · 18:00 → 02:00»: el horario propio, siempre con su día. */
 export const horarioConDia = (inicio: string, fin: string) =>

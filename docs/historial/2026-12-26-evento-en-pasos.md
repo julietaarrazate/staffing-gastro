@@ -37,11 +37,24 @@ queda vacío porque la aplicación no tiene un pago sugerido por puesto.
   enlace al Panel; el borrador lo recuerda, y «Empezar de nuevo» lo descarta con
   confirmación.
 
+**Segunda revisión:**
+
+- «No se sabe si se hizo» es una sola función (`noSeSabe`, en
+  `lib/idempotency.ts`) para el evento y el turno: sin respuesta, 5xx, 408 y el
+  409 «en curso». El 429, el 503 `server_busy` y los demás 4xx son un «no».
+- La clave de reintento de publicar dura 23 horas (las demás acciones siguen en
+  5 minutos). En el evento va atada al pedido: si cambia algo, sale otra. En el
+  turno, el pedido de crear sin respuesta se repite igual, con su clave, y los
+  cambios van después sobre ese mismo borrador.
+- Un pedido del asistente ya no borra la marca de un intento sin respuesta.
+- En el chequeo, un puesto con horario propio ofrece «Editar su horario».
+- Se avisa también cuando el horario propio cae fuera del horario del evento el
+  mismo día (evento que pasa la medianoche).
+- El horario propio que nadie cambió se mueve con el del evento.
+- El texto del tope habla de personas. El mensaje del servidor todavía dice
+  «hasta 25 puestos en total» (`backend/app/modules/shift/api/schemas.py`).
+
 **Queda abierto:**
 
-- El aviso no impide publicar dos veces: la clave de reintento se descarta a
-  los 5 minutos (`lib/idempotency.ts`), también en «Publicar turno». El servidor
-  la recuerda 24 h.
-- Un 502 o 504 del proxy es una respuesta, así que muestra su mensaje y no el
-  aviso de duda, aunque el evento pueda haberse creado.
+- El aviso no impide publicar dos veces si se cambia el pedido del evento.
 - A 390 × 844, con tres puestos, los pasos 1 y 3 piden desplazar una vez.

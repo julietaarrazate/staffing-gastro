@@ -1,7 +1,6 @@
 import { formatArs, plural } from "@/lib/format";
 import {
-  avisoOtroDia,
-  esOtroDia,
+  avisoDelPuesto,
   horarioConDia,
   totalPagar,
   totalPersonas,
@@ -50,6 +49,7 @@ export default function ComandaEvento({
         {roles.map((r) => {
           const propio = r.propio ? resolverHorario(r.startAt, r.endAt) : null;
           const monto = Number(r.payAmount);
+          const aviso = r.propio ? avisoDelPuesto(r.startAt, r.endAt, startAt, endAt) : null;
           return (
             <li key={r.key} className="flex items-start justify-between gap-3 py-1.5">
               <span className="min-w-0">
@@ -62,9 +62,7 @@ export default function ComandaEvento({
                 {propio?.valido && (
                   <span className="block text-xs font-semibold text-ink">{horarioConDia(r.startAt, propio.fin)}</span>
                 )}
-                {propio && esOtroDia(r.startAt, startAt, endAt) && (
-                  <span className="block text-xs font-bold text-warning-text">{avisoOtroDia(r.startAt)}</span>
-                )}
+                {aviso && <span className="block text-xs font-bold text-warning-text">{aviso}</span>}
               </span>
               {monto > 0 && (
                 <span className="shrink-0 text-sm font-bold tabular-nums text-ink">{formatArs(monto * r.count)}</span>

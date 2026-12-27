@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { armarPedido, esOtroDia, horarioConDia, otroGrupo, pasoDelError, restar, rolNuevo, sumar, tocarPuesto, totalPagar, totalPersonas } from "@/lib/evento";
+import { armarPedido, avisoDelPuesto, esOtroDia, seguirAlEvento, horarioConDia, otroGrupo, pasoDelError, restar, rolNuevo, sumar, tocarPuesto, totalPagar, totalPersonas } from "@/lib/evento";
 import { LIMITES } from "@/lib/limites";
 
 describe("renglones del evento", () => {
@@ -113,5 +113,39 @@ describe("esOtroDia", () => {
 
   it("el horario propio se dice con su día", () => {
     expect(horarioConDia("2027-03-05T18:00", "2027-03-06T02:00")).toBe("viernes 5 · 18:00 → 02:00");
+  });
+});
+
+describe("avisoDelPuesto", () => {
+  const evento = ["2027-03-05T21:00", "2027-03-06T04:00"] as const;
+  it.each([
+    ["2027-03-06T18:00", "2027-03-06T23:00", "Fuera del horario del evento: sábado 18:00"],
+    ["2027-03-06T04:00", "2027-03-06T08:00", "Fuera del horario del evento: sábado 04:00"],
+    ["2027-03-05T14:00", "2027-03-05T21:00", "Fuera del horario del evento: viernes 14:00"],
+    ["2027-03-07T18:00", "2027-03-07T23:00", "Otro día que el evento: domingo 7"],
+    ["2027-03-05T18:00", "2027-03-05T22:00", null],
+    ["2027-03-06T03:00", "2027-03-06T06:00", null],
+    ["2027-03-05T21:00", "2027-03-06T04:00", null],
+  ])("de %s a %s: %s", (inicio, fin, aviso) => {
+    expect(avisoDelPuesto(inicio, fin, ...evento)).toBe(aviso);
+  });
+});
+
+describe("seguirAlEvento", () => {
+  const propio = (extra: object) =>
+    rolNuevo("mozo", { propio: true, startAt: "2027-03-05T21:00", endAt: "2027-03-06T02:00", ...extra });
+
+  it("el que nadie cambió se mueve con el evento; el editado y el sin horario quedan", () => {
+    const roles = [propio({ sigueAlEvento: true }), propio({ sigueAlEvento: false }), rolNuevo("runner")];
+    const movidos = seguirAlEvento(roles, "2027-03-12T21:00", "2027-03-12T02:00");
+    expect(movidos[0]).toMatchObject({ startAt: "2027-03-12T21:00", endAt: "2027-03-13T02:00" });
+    expect(movidos[1]).toBe(roles[1]);
+    expect(movidos[2]).toBe(roles[2]);
+  });
+
+  it("con el evento a medio escribir no se vacía, y sin cambios es la misma lista", () => {
+    const roles = [propio({ sigueAlEvento: true })];
+    expect(seguirAlEvento(roles, "", "")).toBe(roles);
+    expect(seguirAlEvento(roles, "2027-03-05T21:00", "2027-03-06T02:00")).toBe(roles);
   });
 });
