@@ -1,4 +1,4 @@
-# La llegada no se traba con sólo el barrio, las invitadas nacen de prueba y cuatro arreglos del evento (#PR)
+# La llegada no se traba con sólo el barrio, las invitadas nacen de prueba y cuatro arreglos del evento (#981)
 
 **Pedido:** Abril (2026-12-27), siguiendo lo que Julieta encontró probando en su teléfono ese día
 (publicó un evento de prueba, «Aperol», y lo miró como comercio y como quien trabaja). Es el
