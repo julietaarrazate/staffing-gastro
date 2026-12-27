@@ -25,8 +25,9 @@ import {
   type TwoFactorSetup,
   type TwoFactorStatus,
 } from "@/lib/two-factor";
-import { Button, ErrorBanner, Skeleton, TextField } from "@/components/ui";
-import { CheckIcon, CopyIcon, ShieldIcon, SmartphoneIcon } from "@/components/icons";
+import { Button, CuadroPapel, ErrorBanner, Renglon, Skeleton, TextField } from "@/components/ui";
+import { CheckIcon, ChevronRightIcon, CopyIcon, KeyIcon, ShieldIcon, SmartphoneIcon } from "@/components/icons";
+import BloqueAdmin, { HojaEnBloque, TarjetaPapel } from "@/components/admin/BloqueAdmin";
 import { AdminHeading } from "@/components/admin/AdminStats";
 import RecoveryCodesPanel from "@/components/admin/RecoveryCodesPanel";
 import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
@@ -46,6 +47,8 @@ type Phase =
   | { name: "scan"; setup: TwoFactorSetup; changingPhone: boolean }
   | { name: "codes"; codes: string[]; afterEnrollment: boolean; changingPhone: boolean }
   | { name: "active" };
+
+const BAJADA = "Verificación en dos pasos: además de la contraseña, un código de tu celular.";
 
 const NOT_CONFIGURED_MESSAGE =
   "Falta configurar la clave del servidor (TWO_FACTOR_ENCRYPTION_KEY en Render). Sin ella no se puede activar.";
@@ -143,10 +146,10 @@ export default function AdminSecurityPage() {
   const compu = useEsCompu();
   return (
     <div className={compu ? "admin-grilla admin-grilla-alta" : "max-w-[640px]"}>
-      <AdminHeading
-        title="Seguridad"
-        subtitle="Verificación en dos pasos: además de la contraseña, un código de tu celular."
-      />
+      <AdminHeading title="Seguridad" subtitle={BAJADA} />
+      {/* Celular y tablet: el bloque está en todos los pasos; con la verificación
+          activa lo dibuja `ActiveStep`, con sus acciones apoyadas. */}
+      {!compu && phase.name !== "active" && <BloqueAdmin titulo="Seguridad" bajada={BAJADA} />}
       {error && (
         <div className={compu ? "admin-c12" : "mt-4"}>
           <ErrorBanner message={error} onRetry={phase.name === "loading" ? load : undefined} />
@@ -155,18 +158,26 @@ export default function AdminSecurityPage() {
 
       {phase.name === "loading" && !error && <Skeleton className={`mt-5 h-48 w-full ${compu ? "admin-c12" : ""}`} />}
 
-      {phase.name === "intro" && (
-        <div className={compu ? "tarjeta-compu tarjeta-protagonista admin-c12" : "tarjeta-suave mt-5 p-5"}>
-          <p className={compu ? "max-w-[68ch] text-ink" : "text-sm text-ink-soft"}>
-            El panel de admin muestra datos de personas y sus documentos. Para entrar vas a usar tu
-            contraseña y un código de 6 dígitos que cambia cada 30 segundos en una app
-            autenticadora (Google Authenticator, Microsoft Authenticator, 1Password…).
-          </p>
-          <Button className="mt-4 lg:w-fit" fullWidth loading={busy} onClick={() => start()}>
-            Activar la verificación
-          </Button>
-        </div>
-      )}
+      {phase.name === "intro" &&
+        (() => {
+          const alta = (
+            <>
+              <p className={compu ? "max-w-[68ch] text-ink" : "text-sm text-ink-soft"}>
+                El panel de admin muestra datos de personas y sus documentos. Para entrar vas a usar tu
+                contraseña y un código de 6 dígitos que cambia cada 30 segundos en una app
+                autenticadora (Google Authenticator, Microsoft Authenticator, 1Password…).
+              </p>
+              <Button className="mt-4 lg:w-fit" fullWidth loading={busy} onClick={() => start()}>
+                Activar la verificación
+              </Button>
+            </>
+          );
+          return compu ? (
+            <div className="tarjeta-compu tarjeta-protagonista admin-c12">{alta}</div>
+          ) : (
+            <TarjetaPapel className="mt-3 p-5">{alta}</TarjetaPapel>
+          );
+        })()}
 
       {phase.name === "scan" && (
         <ScanStep
@@ -258,6 +269,7 @@ function ScanStep({
           variant="surface"
           size="sm"
           onClick={copySecret}
+          className="max-lg:min-h-11!"
           aria-label="Copiar la clave"
           leftIcon={<CopyIcon size={16} />}
           listo={copiada}
@@ -285,7 +297,7 @@ function ScanStep({
         {changingPhone ? "Usar este celular" : "Activar"}
       </Button>
       {onCancel && (
-        <Button variant="ghost" size="sm" onClick={onCancel} disabled={busy}>
+        <Button variant="ghost" size="sm" className="max-lg:min-h-11!" onClick={onCancel} disabled={busy}>
           Cancelar
         </Button>
       )}
@@ -301,10 +313,10 @@ function ScanStep({
     );
   }
   return (
-    <div className="tarjeta-suave mt-5 p-5">
+    <TarjetaPapel className="mt-3 p-5">
       {paso1}
       {paso2}
-    </div>
+    </TarjetaPapel>
   );
 }
 
@@ -371,10 +383,10 @@ function CodesStep({
     );
   }
   return (
-    <div className="tarjeta-suave mt-5 p-5">
+    <TarjetaPapel className="mt-3 p-5">
       {texto}
       {confirmar}
-    </div>
+    </TarjetaPapel>
   );
 }
 
@@ -438,6 +450,33 @@ function ActiveStep({
       </p>
     </>
   );
+  const formulario = action && (
+        <form onSubmit={submit} className="mt-4 flex flex-col gap-3">
+          <p className="text-sm text-ink-soft">
+            {action === "codes"
+              ? "Los códigos anteriores dejan de servir."
+              : "El celular actual deja de servir cuando confirmes el nuevo."}{" "}
+            Para seguir, escribí el código de la app o uno de recuperación.
+          </p>
+          <TextField
+            label="Código actual"
+            name="current-code"
+            autoComplete="one-time-code"
+            value={code}
+            onChange={setCode}
+            placeholder="123456 o xxxx-xxxx-xxxx"
+            maxLength={20}
+            error={fieldError ?? undefined}
+          />
+          <Button type="submit" fullWidth loading={busy}>
+            {action === "codes" ? "Generar códigos nuevos" : "Seguir"}
+          </Button>
+          <Button variant="ghost" size="sm" className="max-lg:min-h-11!" onClick={() => setAction(null)} disabled={busy}>
+            Cancelar
+          </Button>
+        </form>
+      );
+
   const acciones = (
     <>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -461,32 +500,7 @@ function ActiveStep({
           Cambiar de celular
         </Button>
       </div>
-      {action && (
-        <form onSubmit={submit} className="mt-4 flex flex-col gap-3">
-          <p className="text-sm text-ink-soft">
-            {action === "codes"
-              ? "Los códigos anteriores dejan de servir."
-              : "El celular actual deja de servir cuando confirmes el nuevo."}{" "}
-            Para seguir, escribí el código de la app o uno de recuperación.
-          </p>
-          <TextField
-            label="Código actual"
-            name="current-code"
-            autoComplete="one-time-code"
-            value={code}
-            onChange={setCode}
-            placeholder="123456 o xxxx-xxxx-xxxx"
-            maxLength={20}
-            error={fieldError ?? undefined}
-          />
-          <Button type="submit" fullWidth loading={busy}>
-            {action === "codes" ? "Generar códigos nuevos" : "Seguir"}
-          </Button>
-          <Button variant="ghost" size="sm" onClick={() => setAction(null)} disabled={busy}>
-            Cancelar
-          </Button>
-        </form>
-      )}
+      {formulario}
     </>
   );
 
@@ -504,11 +518,49 @@ function ActiveStep({
       </>
     );
   }
+  const opcion = (cual: "codes" | "phone", texto: string, icono: React.ReactNode) => (
+    <Renglon
+      onTocar={() => open(cual)}
+      className={action === cual ? "ring-2 ring-inset ring-ink/40" : undefined}
+      icono={<CuadroPapel>{icono}</CuadroPapel>}
+      titulo={texto}
+      derecha={<ChevronRightIcon size={18} aria-hidden="true" className="text-ink-soft" />}
+    />
+  );
+  const quedan = `Te quedan ${status.recovery_codes_left} códigos de recuperación.`;
   return (
     <>
-      <div className="tarjeta-suave mt-5 p-5">{estado}</div>
-
-      <div className="tarjeta-suave mt-4 p-5">{acciones}</div>
+      <BloqueAdmin
+        titulo="Seguridad"
+        bajada={
+          <>
+            Verificación en dos pasos. <strong>Activa</strong> desde el{" "}
+            {status.enabled_at ? formatShiftDate(status.enabled_at) : "—"}.
+          </>
+        }
+        cifras={[{ valor: status.recovery_codes_left, rotulo: "Códigos de recuperación" }]}
+      >
+        <HojaEnBloque>
+          <fieldset disabled={busy} className="min-w-0">
+            <ul className="divide-y divide-line">
+              {opcion("codes", "Generar códigos nuevos", <KeyIcon size={19} />)}
+              {opcion("phone", "Cambiar de celular", <SmartphoneIcon size={19} />)}
+            </ul>
+          </fieldset>
+          {/* Se abre pegado a lo que se tocó. */}
+          {formulario && <div className="border-t border-line pb-3">{formulario}</div>}
+        </HojaEnBloque>
+      </BloqueAdmin>
+      <p
+        className={
+          fewLeft
+            ? "mt-3 rounded-xl bg-warning-tint px-3.5 py-2.5 text-sm font-medium text-warning-text"
+            : "mt-3 px-1 text-sm text-ink-soft"
+        }
+      >
+        {quedan}
+        {fewLeft ? " Generá códigos nuevos." : " Cada uno te deja entrar una vez si no tenés el celular."}
+      </p>
     </>
   );
 }

@@ -12,8 +12,9 @@ import { getErrorMessage } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
 import type { TestAccount } from "@/lib/types";
 import Link from "next/link";
-import { Button, ErrorBanner, Skeleton } from "@/components/ui";
-import { EyeIcon, FlaskIcon } from "@/components/icons";
+import { BOTON_LISO, Button, CuadroPapel, ErrorBanner, Skeleton } from "@/components/ui";
+import { EyeIcon, FlaskIcon, UsersIcon } from "@/components/icons";
+import BloqueAdmin, { TarjetaPapel } from "@/components/admin/BloqueAdmin";
 import { AdminHeading } from "@/components/admin/AdminStats";
 import { TarjetaAdmin } from "@/components/admin/CompuAdmin";
 import { useEsCompu } from "@/lib/use-es-compu";
@@ -55,27 +56,23 @@ export default function AdminToolsPage() {
 
   // ADR-0033 (maqueta `compu-tarjetas/admin-herramientas.html`): una tarjeta ancha.
   const compu = useEsCompu();
-  const encabezado = (
-    <AdminHeading
-      title="Herramientas"
-      subtitle="Para probar la app sin tocar cuentas de usuarios reales."
-    />
-  );
+  const bajada = "Para probar la app sin tocar cuentas de usuarios reales.";
+  const encabezado = <AdminHeading title="Herramientas" subtitle={bajada} />;
   // Las cuentas de prueba arrancan vacías a propósito: sirven para ver cómo
   // empieza alguien nuevo. Para ver lo que ve una persona real se entra desde
   // su ficha (ADM-10).
   const explicacion = (
-    <p className={`${compu ? "" : "mt-2"} text-sm text-ink-soft`}>
+    <p className={`${compu ? "" : "mt-3"} text-sm text-ink-soft`}>
       Son cuentas de muestra, vacías: sirven para ver cómo arranca alguien nuevo. Para ver lo que
       ve una persona real, elegila en{" "}
-      <Link href="/admin/personas" className="font-semibold text-ink underline underline-offset-2">
+      <Link href="/admin/personas" className="py-3 font-semibold text-ink underline underline-offset-2 lg:py-0">
         Personas
       </Link>{" "}
       y tocá «Ver como esta persona».
     </p>
   );
   const cuentas = (
-    <div className={`${compu ? "mt-3" : "mt-3"} flex flex-wrap gap-2`}>
+    <div className={`mt-3 flex gap-2 ${compu ? "flex-wrap" : "flex-col"}`}>
       {accounts === null && !error ? (
         <Skeleton className="h-10 w-48" />
       ) : (
@@ -84,6 +81,7 @@ export default function AdminToolsPage() {
             key={account.id}
             size="sm"
             variant="surface"
+            className={compu ? undefined : "min-h-12!"}
             leftIcon={<EyeIcon size={14} />}
             disabled={busy !== null}
             loading={busy === account.id}
@@ -124,21 +122,26 @@ export default function AdminToolsPage() {
   return (
     <div>
       {encabezado}
+      <BloqueAdmin titulo="Herramientas" bajada={bajada} />
       {error && (
-        <div className="mt-4">
+        <div className="mt-3">
           <ErrorBanner message={error} />
         </div>
       )}
-      <div className="tarjeta-suave mt-5 p-5">
-        <div className="flex items-center gap-1.5">
-          <FlaskIcon size={16} className="text-ink-soft" />
-          <p className="text-xs font-semibold text-ink-soft">
-            Mis cuentas de prueba
-          </p>
+      <TarjetaPapel className="mt-3 p-4">
+        <div className="flex items-center gap-3">
+          <CuadroPapel size="xl">
+            <FlaskIcon size={24} />
+          </CuadroPapel>
+          <h2 className="min-w-0 text-fila font-extrabold text-ink">Mis cuentas de prueba</h2>
         </div>
         {explicacion}
         {cuentas}
-      </div>
+        <Link href="/admin/personas" className={`${BOTON_LISO} mt-2 min-h-12! w-full px-4 text-sm`}>
+          <UsersIcon size={18} aria-hidden="true" />
+          Ir a Personas
+        </Link>
+      </TarjetaPapel>
     </div>
   );
 }
