@@ -72,9 +72,19 @@ button.renglon:disabled {
   color: var(--color-ink-soft);
   overflow-wrap: anywhere;
 }
+/* Con campo, el foco lo dibuja el renglón entero (`.foco-contenedor`): un poco
+   más ancho que los demás para que el contorno, por dentro, no toque el ícono
+   ni lo recorte el borde de la tarjeta. El ícono queda en la misma columna. */
 .conCampo {
   flex-wrap: wrap;
   row-gap: 0;
+  width: calc(100% + 8px);
+  margin-inline: -4px;
+  padding-inline: 8px;
+  border-radius: 14px;
+}
+.conCampo:global(.foco-contenedor):has(input:focus-visible) {
+  outline-offset: -2px;
 }
 .derecha {
   display: flex;

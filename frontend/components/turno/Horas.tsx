@@ -91,14 +91,14 @@ export default function Horas({
           {error}
         </p>
       ))}
-      <div role="group" aria-label={`Horarios de siempre${para}`} className="mt-4 flex gap-1 rounded-[var(--radius-relieve)] bg-surface p-1 ring-1 ring-line">
+      <div role="group" aria-label={`Horarios de siempre${para}`} className="mt-4 grid grid-cols-4 gap-1.5">
         {FRANJAS.map((f) => (
           <button
             key={f.id}
             type="button"
             aria-pressed={franjaDe(entra, sale) === f.id}
             onClick={() => onCambiar({ ...valor, entra: f.entra, sale: f.sale })}
-            className="flex min-h-[44px] min-w-0 flex-1 flex-col items-center justify-center rounded-lg px-1 text-center text-caption font-bold leading-tight text-ink-soft aria-pressed:bg-ink aria-pressed:text-card"
+            className="flex min-h-[48px] min-w-0 flex-col items-center justify-center rounded-[var(--radius-relieve)] bg-card px-0.5 text-center text-caption font-bold leading-tight text-ink ring-1 ring-line transition-transform active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100 aria-pressed:bg-ink aria-pressed:text-card aria-pressed:ring-ink"
           >
             {f.nombre}
             <span className="text-label font-semibold">

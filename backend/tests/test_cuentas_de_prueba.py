@@ -7,6 +7,8 @@ del plan y reputación de las cuentas reales. Sólo en una cuenta de prueba la
 admin puede dar por verificada la identidad sin documentos.
 """
 
+import importlib.util
+from pathlib import Path
 from uuid import UUID
 
 import pytest
@@ -37,7 +39,7 @@ from tests._turno_completado import (
     publicar,
     trabajador_en_palermo,
 )
-from tests.conftest import make_admin
+from tests.conftest import TEST_GUEST_PIN, access_token_of, make_admin
 
 pytestmark = pytest.mark.asyncio
 
@@ -168,6 +170,86 @@ async def test_las_cuentas_de_ver_como_nacen_de_prueba(client: AsyncClient, sess
             )
         ).scalars().all()
     assert marcas == [True, True]
+
+
+# --- «Explorar sin cuenta»: las cuentas invitadas (J1, 2026-12-27) -----------
+#
+# Julieta publicó un evento de prueba entrando como invitada y quedó a la vista
+# de todos: los cinco turnos estaban en el mapa del sitio y les llegaron a
+# personas reales. La migración 0080 sólo había marcado las de «Ver como».
+
+
+async def _entrar_de_invitada(client: AsyncClient, rol: str) -> dict:
+    entrada = await client.post(f"{API}/auth/guest", json={"pin": TEST_GUEST_PIN, "role": rol})
+    assert entrada.status_code == 200, entrada.text
+    return {"Authorization": f"Bearer {access_token_of(entrada)}"}
+
+
+async def test_las_cuentas_invitadas_nacen_de_prueba(client: AsyncClient, session_factory):
+    for rol in ("worker", "employer"):
+        yo = await client.get(f"{API}/auth/me", headers=await _entrar_de_invitada(client, rol))
+        assert yo.json()["is_test_account"] is True
+    async with session_factory() as session:
+        marcas = (
+            await session.execute(
+                select(UserModel.is_test_account).where(UserModel.email.like("invitado.%@oido.beta"))
+            )
+        ).scalars().all()
+    assert marcas == [True, True]
+
+
+async def test_la_migracion_marca_las_invitadas_que_ya_existian(
+    client: AsyncClient, session_factory
+):
+    """Las dos cuentas ya existían sin la marca: la 0086 las marca, y a nadie más."""
+    await _entrar_de_invitada(client, "worker")
+    await _entrar_de_invitada(client, "employer")
+    await trabajador_en_palermo(client, "cp_w_real_mig@staffya.com")
+    for email in ("invitado.trabajador@oido.beta", "invitado.comercio@oido.beta"):
+        await _marcar(session_factory, email, False)
+
+    ruta = Path(__file__).resolve().parents[1] / "alembic/versions/0086_cuentas_invitadas_de_prueba.py"
+    spec = importlib.util.spec_from_file_location("migracion_0086", ruta)
+    migracion = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migracion)
+    async with session_factory() as session:
+        await session.execute(migracion.marcar_las_invitadas())
+        await session.commit()
+        marcas = dict(
+            (await session.execute(select(UserModel.email, UserModel.is_test_account))).all()
+        )
+    assert marcas == {
+        "invitado.trabajador@oido.beta": True,
+        "invitado.comercio@oido.beta": True,
+        "cp_w_real_mig@staffya.com": False,
+    }
+
+
+async def test_lo_que_publica_la_invitada_no_le_llega_a_gente_real(
+    client: AsyncClient, session_factory
+):
+    invitada = await _entrar_de_invitada(client, "employer")
+    local = await client.post(
+        f"{API}/companies/me/profile",
+        headers=invitada,
+        json={"name": "Mi comercio", "city": "Palermo", **PALERMO},
+    )
+    assert local.status_code in (200, 201), local.text
+    real_w, _ = await trabajador_en_palermo(client, "cp_w_real_inv@staffya.com")
+    prueba_w, _ = await trabajador_en_palermo(client, "cp_w_prueba_inv@staffya.com")
+    await _marcar(session_factory, "cp_w_prueba_inv@staffya.com")
+
+    turno = await publicar(client, invitada, **PALERMO)
+
+    assert await _feed_ids(client, real_w) == set()
+    assert (await client.get(f"{API}/shifts/{turno}", headers=real_w)).status_code == 404
+    assert (await client.post(f"{API}/applications/shifts/{turno}", headers=real_w)).status_code == 404
+    assert "new_shift_nearby" not in await _avisos(client, real_w)
+    # Ni en la web pública ni en el mapa del sitio.
+    assert (await client.get(f"{API}/shifts/{turno}/public")).status_code == 404
+    assert (await client.get(f"{API}/shifts/public-index")).json() == []
+    # Otra cuenta de prueba sí lo ve: para eso es el arenero.
+    assert await _feed_ids(client, prueba_w) == {turno}
 
 
 # --- El arenero: feed, detalle, postulación -----------------------------------

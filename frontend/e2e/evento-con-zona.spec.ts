@@ -102,7 +102,8 @@ test("con local cargado: toma su zona, la muestra y publica con ella", async ({ 
 
   await expect(page.getByText("¡Evento publicado!")).toBeVisible();
   expect(publicados).toHaveLength(1);
-  expect(publicados[0]).toMatchObject({ city: "Palermo", latitude: -34.5875, longitude: -58.43 });
+  // En el local, el evento lleva la dirección escrita (J11a, 2026-12-27).
+  expect(publicados[0]).toMatchObject({ address: "Honduras 5200, Palermo", city: "Palermo", latitude: -34.5875, longitude: -58.43 });
 });
 
 test("más de 25 personas en total (pedido del asistente): no deja publicar y dice por qué", async ({ page }) => {
@@ -167,7 +168,8 @@ test("con local cargado: se puede cambiar la zona y se publica la elegida", asyn
   await publicar(page).click();
 
   await expect(page.getByText("¡Evento publicado!")).toBeVisible();
-  expect(publicados[0]).toMatchObject({ city: "Almagro, CABA", latitude: -34.6106, longitude: -58.4214 });
+  // Con sólo el barrio no hay dirección: no se manda la del local.
+  expect(publicados[0]).toMatchObject({ address: null, city: "Almagro, CABA", latitude: -34.6106, longitude: -58.4214 });
 });
 
 test("sin local cargado: pide elegir zona, no publica hasta tenerla y ofrece cargar el local", async ({

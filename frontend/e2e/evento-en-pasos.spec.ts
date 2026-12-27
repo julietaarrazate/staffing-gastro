@@ -47,6 +47,39 @@ async function abrir(page: Page, respuesta: () => ReturnType<typeof json> = () =
 
 const publicar = (page: Page) => page.getByRole("button", { name: "Publicar evento" });
 
+for (const [ancho, alto] of [[360, 640], [1280, 600]] as const) {
+  test(`a ${ancho}: sin nombre, tocar «Publicar evento» apagado lleva al campo que falta y no publica`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: alto });
+    const pedidos = await abrir(page);
+    await hastaElUltimoPaso(page, { nombre: "" });
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const nombre = page.getByLabel("Nombre del evento");
+    // En el teléfono el campo quedó arriba, fuera de la vista.
+    if (ancho < 1024) await expect(nombre).not.toBeInViewport();
+    await expect(publicar(page)).toBeDisabled();
+    await expect(publicar(page)).toHaveAttribute("aria-disabled", "true");
+    // Se sigue viendo apagado, no en tomate.
+    await expect(publicar(page)).toHaveCSS("background-color", "rgb(222, 218, 218)");
+    await expect(publicar(page)).toHaveAccessibleDescription("Escribí el nombre del evento para publicar.");
+    // `force`: para Playwright un `aria-disabled` tampoco se toca; el dedo sí.
+    await publicar(page).click({ force: true });
+    await expect(nombre).toBeFocused();
+    await expect(nombre).toBeInViewport({ ratio: 1 });
+    // El contorno del nombre va redondeado, no un recuadro de puntas rectas.
+    await expect(nombre).toHaveCSS("outline-style", "solid");
+    await expect(nombre).toHaveCSS("border-top-left-radius", "12px");
+    expect(pedidos).toHaveLength(0);
+
+    // Con el nombre puesto vuelve a ser el botón de siempre.
+    await nombre.fill("Fin de año");
+    await expect(publicar(page)).toBeEnabled();
+    await expect(publicar(page)).not.toHaveAttribute("aria-disabled");
+    await publicar(page).click();
+    await expect(page.getByRole("heading", { name: /Evento publicado/ })).toBeVisible();
+    expect(pedidos).toHaveLength(1);
+  });
+}
+
 /** Cuánto hay que desplazar para ver el final, contra el alto a la vista. */
 async function seVeEnDosPantallas(page: Page) {
   // La barra de abajo tapa unos 100 px de la pantalla.
@@ -105,8 +138,9 @@ test("el pedido al servidor tiene la misma forma que antes, con todo cargado", a
 
   const iso = (local: string) => new Date(`${local}:00-03:00`).getTime();
   const cuerpo = pedidos[0];
-  expect(Object.keys(cuerpo)).toEqual(["name", "start_at", "end_at", "city", "latitude", "longitude", "dress_code", "urgent", "tips", "meal", "roles"]);
-  expect(cuerpo).toMatchObject({ name: "Boda Martínez", city: "Almagro, CABA", latitude: -34.6106, longitude: -58.4214, dress_code: "Camisa negra", urgent: true, tips: true, meal: true });
+  expect(Object.keys(cuerpo)).toEqual(["name", "start_at", "end_at", "address", "city", "latitude", "longitude", "dress_code", "urgent", "tips", "meal", "roles"]);
+  // Con sólo el barrio no hay dirección escrita.
+  expect(cuerpo).toMatchObject({ name: "Boda Martínez", address: null, city: "Almagro, CABA", latitude: -34.6106, longitude: -58.4214, dress_code: "Camisa negra", urgent: true, tips: true, meal: true });
   expect(Date.parse(cuerpo.start_at as string)).toBe(iso(enDias(30, "21:00")));
   expect(Date.parse(cuerpo.end_at as string)).toBe(iso(enDias(31, "04:00")));
   const roles = cuerpo.roles as Cuerpo[];

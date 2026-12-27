@@ -175,6 +175,7 @@ def test_no_show_de_un_turno_de_madrugada_dice_el_dia_argentino():
 
 def test_demasiado_lejos_dice_metros_en_palabras():
     turno = _turno(ShiftStatus.CONFIRMADO, datetime.now(timezone.utc))
+    turno.address = "Av. Corrientes 1234"
     turno.latitude = -34.60
     turno.longitude = -58.38
     with pytest.raises(WorkerTooFarFromShiftError) as e:

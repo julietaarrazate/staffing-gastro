@@ -35,6 +35,14 @@
 .nombre:placeholder-shown {
   border-bottom: 2px dashed rgb(255 255 255 / 0.55);
 }
+/* Con el foco, el contorno va redondeado y un poco separado de la tiza (antes,
+   un recuadro de puntas rectas pegado a la letra); el guion de abajo se apaga,
+   que el contorno ya dice dónde se escribe. */
+.nombre:focus-visible {
+  border-radius: 12px;
+  border-bottom-color: transparent;
+  outline-offset: 4px;
+}
 
 /* El día ya elegido, en un renglón: el almanaque achicado. Blanco, como el
    taco, también de noche. */

@@ -137,6 +137,9 @@ export interface PedidoEvento {
   name: string;
   startAt: string;
   endAt: string;
+  /** La dirección escrita, sólo si el evento es en el local: con ella el punto
+   *  es exacto (la llegada se mide contra él). Con sólo el barrio, `null`. */
+  address: string | null;
   city: string;
   latitude: number | null;
   longitude: number | null;
@@ -153,6 +156,7 @@ export function armarPedido(p: PedidoEvento) {
     name: p.name,
     start_at: localInputToArgentinaISO(p.startAt),
     end_at: localInputToArgentinaISO(resolverHorario(p.startAt, p.endAt).fin),
+    address: p.address?.trim() || null,
     city: p.city || null,
     latitude: p.latitude,
     longitude: p.longitude,

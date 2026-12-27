@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, skipSplash, enDias } from "./mocks";
+import { blockExternalHosts, injectSession, mockEmptyNotifications, setTheme, skipSplash, enDias, textosCortados } from "./mocks";
 import {
   abrirHorario,
   almanaque,
@@ -19,6 +19,7 @@ import {
  * manda, el día en el almanaque que se achica, los puestos en una tarjeta con
  * su ícono en gris, el horario en su hoja y el nombre escrito en el bloque negro.
  */
+const TINTA = "rgb(10, 10, 10)";
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 const EMPLOYER = { id: "user-1", email: "c@oido.test", full_name: "Bar La Esquina", role: "employer", status: "activo", is_active: true, is_verified: true };
 const PERFIL = { id: "c1", user_id: "user-1", name: "Bar La Esquina", address: "Honduras 5200, Palermo", city: "Palermo", latitude: -34.5875, longitude: -58.43 };
@@ -346,14 +347,57 @@ test("al volver a la pantalla después de medianoche, «hoy» es el día nuevo",
   await expect(dia(page, /, hoy$/)).toHaveAccessibleName("lunes 28 de diciembre, hoy");
 });
 
-test("a 320 de ancho las tres franjas entran en un renglón", async ({ page }) => {
-  await abrir(page, 320);
+for (const ancho of [320, 360]) {
+  test(`a ${ancho} de ancho los cuatro horarios de siempre entran enteros en un renglón y se ven tocables`, async ({ page }) => {
+    await abrir(page, ancho);
+    const h = await abrirHorario(page);
+    const grupo = h.caja.getByRole("group", { name: "Horarios de siempre" });
+    const botones = grupo.getByRole("button");
+    await expect(botones).toHaveText(["Mañana8 a 16", "Mediodía11 a 16", "Tarde16 a 20", "Noche20 a 2"]);
+    expect(await textosCortados(grupo.locator("button, button span"))).toEqual([]);
+    const cajas = await botones.evaluateAll((els) =>
+      els.map((b) => {
+        const c = b.getBoundingClientRect();
+        return { arriba: Math.round(c.top), izquierda: c.left, derecha: c.right, alto: c.height };
+      })
+    );
+    expect(new Set(cajas.map((c) => c.arriba)).size).toBe(1);
+    for (const c of cajas) {
+      expect(c.izquierda).toBeGreaterThanOrEqual(0);
+      expect(c.derecha).toBeLessThanOrEqual(ancho);
+      expect(c.alto).toBeGreaterThanOrEqual(44);
+    }
+    // Cada uno es una ficha suelta: fondo de tarjeta, aro y letra en tinta.
+    for (let i = 0; i < 4; i++) {
+      await expect(botones.nth(i)).toHaveCSS("background-color", "rgb(255, 255, 255)");
+      await expect(botones.nth(i)).toHaveCSS("color", TINTA);
+      await expect(botones.nth(i)).not.toHaveCSS("box-shadow", "none");
+    }
+
+    await botones.first().click();
+    await expect(botones.first()).toHaveAttribute("aria-pressed", "true");
+    await expect(botones.first()).toHaveCSS("background-color", TINTA);
+    await expect(h.entra).toHaveValue("08:00");
+    await expect(h.sale).toHaveValue("16:00");
+  });
+}
+
+test("con el foco en «Vestimenta» se marca el renglón entero, redondeado, y no el campo", async ({ page }) => {
+  await abrir(page);
+  await sumarPuesto(page, /^Mozo/);
+  await elegirDia(page, "2026-12-31");
   const h = await abrirHorario(page);
-  const arribas = await h.caja
-    .getByRole("group", { name: "Horarios de siempre" })
-    .getByRole("button")
-    .evaluateAll((botones) => botones.map((b) => Math.round(b.getBoundingClientRect().top)));
-  expect(new Set(arribas).size).toBe(1);
+  await h.caja.getByRole("button", { name: /^Noche/ }).click();
+  await h.listo();
+  await seguir(page);
+  await page.getByRole("switch", { name: "Urgente" }).focus();
+  await page.keyboard.press("Tab");
+  const campo = page.getByLabel("Vestimenta (opcional)");
+  await expect(campo).toBeFocused();
+  await expect(campo).toHaveCSS("outline-style", "none");
+  const renglon = campo.locator("xpath=ancestor::label");
+  await expect(renglon).toHaveCSS("outline-style", "solid");
+  expect(await renglon.evaluate((e) => parseFloat(getComputedStyle(e).borderTopLeftRadius))).toBeGreaterThan(8);
 });
 
 /** El gris claro de los íconos y de «−» y «+», de día y de noche. */
