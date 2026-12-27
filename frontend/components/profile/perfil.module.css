@@ -10,8 +10,10 @@
 }
 
 /* ── El bloque ── */
+/* Con la letra grande el nombre baja entero en vez de partirse al lado de la foto. */
 .persona {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 13px;
 }
@@ -34,6 +36,10 @@
   color: #0a0a0a;
   font-size: 23px;
   font-weight: 900;
+}
+.quien {
+  flex: 1 1 9rem;
+  min-width: 0;
 }
 .nombre {
   margin: 0;

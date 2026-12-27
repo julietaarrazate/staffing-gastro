@@ -68,7 +68,7 @@ export function BloquePerfil({
             </div>
           )}
         </div>
-        <div className="min-w-0 flex-1">
+        <div className={estilos.quien}>
           <p className={estilos.nombre}>{nombre}</p>
           {perfil?.city && (
             <p className={estilos.lugar}>
