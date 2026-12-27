@@ -12168,14 +12168,13 @@ button.pase-mosaico-tarjeta {
   cursor: pointer;
   touch-action: manipulation;
   transition:
-    scale 0.12s ease,
+    transform 0.12s ease,
     filter 0.15s ease,
     background-color 0.25s ease,
     color 0.25s ease;
 }
 :root:root .boton:not(:where(.estilo-relieve *)):active:not(:disabled) {
-  transform: none;
-  scale: 0.97;
+  transform: scale(0.97);
 }
 @media (hover: hover) and (pointer: fine) {
   :root:root .boton:not(:where(.estilo-relieve *)):hover:not(:disabled, :active) {
@@ -12190,7 +12189,7 @@ button.pase-mosaico-tarjeta {
     transition: none;
   }
   :root:root .boton:not(:where(.estilo-relieve *)):active:not(:disabled) {
-    scale: none;
+    transform: none;
   }
 }
 /* La acción principal: tomate, plana, letra blanca. */
