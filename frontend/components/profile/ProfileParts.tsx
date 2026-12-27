@@ -226,6 +226,7 @@ export function SubpaginaSuave({
   enBarra = false,
   tarjetas = false,
   cola,
+  enRenglon = false,
   lectura = false,
   formulario = false,
   volver = VOLVER_AL_PERFIL,
@@ -264,6 +265,9 @@ export function SubpaginaSuave({
   /** ADR-0033: con `tarjetas`, lo que va a la derecha del encabezado de una fila
    *  (una acción secundaria, p. ej. «Buscar personal»). Sólo desde `lg`. */
   cola?: React.ReactNode;
+  /** En el celular, la vuelta y el título en el mismo renglón («Editar
+   *  perfil»): lo de abajo entra sin desplazar. */
+  enRenglon?: boolean;
   children: React.ReactNode;
 }) {
   // ADR-0032: el formulario y la lectura pasan a la grilla de la compu (cielo
@@ -278,7 +282,7 @@ export function SubpaginaSuave({
       } ${tarjetas ? "pantalla-compu lienzo-compu lg:min-h-[calc(100dvh-var(--chrome-top))]" : ""}`}
     >
       <div
-        className={`app-cielo cielo-limpio px-4 pb-12 pt-4 ${enBarra ? "md:pt-6" : "md:pt-5"} ${ancha || grilla ? "cielo-franja" : "md:rounded-t-[28px] md:px-6"} ${tarjetas ? `cielo-compu${enBarra ? " cielo-compu-solo" : " cielo-compu-vuelta"}` : ""}`}
+        className={`app-cielo cielo-limpio px-4 pb-12 pt-4 ${enBarra ? "md:pt-6" : "md:pt-5"} ${ancha || grilla ? "cielo-franja" : "md:rounded-t-[28px] md:px-6"} ${tarjetas ? `cielo-compu${enBarra ? " cielo-compu-solo" : " cielo-compu-vuelta"}` : ""} ${enRenglon && !compu ? "flex flex-wrap items-center gap-x-3" : ""}`}
       >
         <Link
           href={volver.href}
@@ -292,7 +296,7 @@ export function SubpaginaSuave({
         >
           <ChevronLeftIcon size={18} />
         </Link>
-        <h1 className={`titulo-pantalla mt-4 break-words ${enBarra ? "md:mt-0" : ""} ${tarjetas ? "encabezado-compu-titulo" : ""}`}>{title}</h1>
+        <h1 className={`titulo-pantalla ${enRenglon && !compu ? "min-w-0 flex-1 text-[1.625rem]!" : "mt-4"} break-words ${enBarra ? "md:mt-0" : ""} ${tarjetas ? "encabezado-compu-titulo" : ""}`}>{title}</h1>
         {bajada && <p className={`mt-1 break-words text-sm font-medium ${tarjetas ? "encabezado-compu-bajada" : ""}`}>{bajada}</p>}
         {tarjetas && cola && <div className="cola-compu hidden lg:flex">{cola}</div>}
       </div>

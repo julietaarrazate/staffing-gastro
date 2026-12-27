@@ -1,9 +1,9 @@
 "use client";
 
 /**
- * «Editar perfil» de quien trabaja: un resumen por partes. Cada renglón dice lo
- * que ya está cargado (o lo que falta) y al tocarlo se abre esa parte sola, con
- * su «Guardar». «Disponible» es un interruptor a la vista y se guarda al tocarlo.
+ * «Editar perfil» de quien trabaja: su ficha, por partes. Cada tarjeta dice lo
+ * que ya está cargado (o invita a sumar lo que falta) y al tocarla se abre esa
+ * parte sola, con su «Guardar». «Disponible» y la foto se guardan al tocarlos.
  * Qué campos tiene cada parte y qué se manda: `lib/perfil-partes.ts`.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -11,17 +11,21 @@ import { api, NetworkError, TIMEOUT_MESSAGE } from "@/lib/api";
 import { getErrorMessage, isNotFound } from "@/lib/errors";
 import { useAuth } from "@/lib/auth-context";
 import type { WorkerProfile, WorkerSkill } from "@/lib/types";
-import LocationPicker, { LocationSelection } from "@/components/LocationPicker";
+import ElegirZona from "@/components/ElegirZona";
+import { parseSavedCity, type LocationSelection } from "@/components/LocationPicker";
+import { PROVINCES } from "@/lib/locations";
 import CvUpload, { CvValue } from "@/components/CvUpload";
 import { openCv } from "@/lib/cv";
 import { saveProfilePart, toWorkerProfileInput, WorkerProfileInput } from "@/lib/worker-profile";
-import { Button, ErrorBanner, Skeleton, TextField, Toggle } from "@/components/ui";
-import { ChevronRightIcon } from "@/components/icons";
+import { Button, ErrorBanner, Skeleton, TextField } from "@/components/ui";
+import BotonPaso from "@/components/ui/BotonPaso";
 import ParteAbierta from "@/components/profile/ParteAbierta";
-import { FilasSuaves } from "@/components/profile/ProfileParts";
+import { BloquePerfil, TarjetaDisponible, TarjetaParte } from "@/components/profile/FichaPropia";
+import estilos from "@/components/profile/perfil.module.css";
 import SelectorPuestos from "@/components/worker/SelectorPuestos";
 import { normalizeUserLink } from "@/lib/safe-url";
 import { LIMITES } from "@/lib/limites";
+import { plural } from "@/lib/format";
 import { useAlgoSinEnviar } from "@/lib/sin-enviar";
 import {
   guardarBorradoresPerfil,
@@ -38,11 +42,11 @@ import {
   camposDe,
   cvDe,
   despuesDeGuardar,
-  renglonDe,
   sameCv,
   valoresDe,
   type Parte,
   type ParteDeTexto,
+  parseYears,
   type Valores,
 } from "@/lib/perfil-partes";
 
@@ -51,9 +55,17 @@ export { changedFields, parseYears } from "@/lib/perfil-partes";
 /** El CV elegido y todavía sin guardar, con el que había al elegirlo. */
 type BorradorCv = { cv: CvValue; base: CvValue };
 
-/** Las partes cuyo renglón muestra texto propio de la persona: no se graban ni
- *  se miden (ADR-0044, `lib/analitica.ts`). */
-const PRIVADAS: readonly Parte[] = ["sobre", "idiomas", "cv"];
+/** El orden de las tarjetas. */
+const TARJETAS: readonly Parte[] = ["oficio", "zona", "sobre", "idiomas", "cv"];
+
+/** El título en tiza de cada parte abierta. */
+const TIZA: Record<Parte, string> = {
+  zona: "Tu zona",
+  oficio: "Tu oficio",
+  sobre: "Sobre mí",
+  idiomas: "Idiomas y cursos",
+  cv: "Tu CV",
+};
 
 /** El tope de cada pedido: el mismo que usa `lib/api.ts` para el pase del socket. */
 const TOPE_MS = 12_000;
@@ -96,6 +108,7 @@ function yaEsta(p: WorkerProfile, cambios: Partial<WorkerProfileInput>): boolean
 
 export default function WorkerProfileForm() {
   const { token, user } = useAuth();
+  const nombre = user?.full_name ?? "";
   const owner = user?.id ?? null;
   // `null` después de cargar = todavía no hay perfil (404).
   const [perfil, setPerfil] = useState<WorkerProfile | null>(null);
@@ -114,6 +127,8 @@ export default function WorkerProfileForm() {
   const [disponibleSinPerfil, setDisponibleSinPerfil] = useState<boolean | null>(null);
   const [disponibleEnViaje, setDisponibleEnViaje] = useState<boolean | null>(null);
   const [errorDisponible, setErrorDisponible] = useState<string | null>(null);
+  const [guardandoFoto, setGuardandoFoto] = useState(false);
+  const [errorFoto, setErrorFoto] = useState<string | null>(null);
   const existe = useRef(false);
   // El primer guardado puede haber creado el perfil aunque no llegó la respuesta.
   const altaSinRespuesta = useRef(false);
@@ -362,6 +377,21 @@ export default function WorkerProfileForm() {
     }
   }
 
+  /** La foto va en la misma fila que el resto, para no pisarse. */
+  async function guardarFoto(url: string) {
+    setErrorFoto(null);
+    setGuardado(false);
+    setGuardandoFoto(true);
+    try {
+      await enviar({ photo_url: url });
+      setGuardado(true);
+    } catch {
+      setErrorFoto("No pudimos guardar tu foto. Probá de nuevo.");
+    } finally {
+      setGuardandoFoto(false);
+    }
+  }
+
   if (loading) {
     return (
       <div className="flex flex-col gap-4">
@@ -402,28 +432,19 @@ export default function WorkerProfileForm() {
     switch (parte) {
       case "zona":
         return (
-          <div className="perfil-zona">
-            <p className="mb-3 text-sm text-ink-soft">
-              Tu zona define qué turnos ves en el Inicio y de cuáles te avisamos.
-            </p>
-            <LocationPicker
-              initialCity={v.city}
-              onSelect={({ city, latitude, longitude }: LocationSelection) =>
-                escribir("zona", { city, latitude, longitude })
-              }
-            />
-            {v.city && (
-              <p className="mt-2 text-sm font-medium text-ink-soft">
-                Tu zona: <span className="text-primary-text">{v.city}</span>
-              </p>
-            )}
-          </div>
+          <ElegirZona
+            initialCity={v.city}
+            onSelect={({ city, latitude, longitude }: LocationSelection) =>
+              escribir("zona", { city, latitude, longitude })
+            }
+          />
         );
       case "oficio":
         return (
-          <div className="flex flex-col gap-4">
-            <p className="text-sm text-ink-soft">Elegí todo lo que puedas cubrir.</p>
+          <div>
+            <p className={`${estilos.rotulo} mb-2`}>Elegí todo lo que puedas cubrir</p>
             <SelectorPuestos
+              conOficio
               etiqueta="Habilidades"
               elegidos={v.skills}
               onAlternar={(puesto: WorkerSkill) =>
@@ -433,16 +454,6 @@ export default function WorkerProfileForm() {
                     : [...v.skills, puesto],
                 })
               }
-            />
-            <TextField
-              label="Años de experiencia"
-              type="number"
-              inputMode="numeric"
-              min={LIMITES.aniosExperienciaMin}
-              max={LIMITES.aniosExperienciaMax}
-              step={1}
-              value={v.years}
-              onChange={(t) => escribir("oficio", { years: t.replace(/\D/g, "").replace(/^0+(?=\d)/, "") })}
             />
           </div>
         );
@@ -487,7 +498,67 @@ export default function WorkerProfileForm() {
 
   const error = abierta ? errores[abierta] : undefined;
 
-  // Una falla con la parte cerrada se avisa en su renglón.
+  /** Lo que manda en cada parte, arriba, en el bloque. */
+  function bloque(parte: Parte) {
+    if (parte !== "zona" && parte !== "oficio") return null;
+    const v: Valores = { ...valoresDe(perfil), ...textos[parte]?.valores };
+    if (parte === "zona") {
+      const elegida = parseSavedCity(v.city);
+      return (
+        <>
+          <p className={estilos.pregunta}>¿Dónde buscás turnos? Con esto te avisamos.</p>
+          <div aria-live="polite">
+            <p className={estilos.enorme}>{elegida?.localityName ?? (v.city || "Sin elegir")}</p>
+            {elegida && <p className={estilos.sub}>{PROVINCES[elegida.provinceIdx].name}</p>}
+          </div>
+        </>
+      );
+    }
+    // Cero es «sin cargar»: no se muestra un número que nadie puso.
+    const anios = parseYears(v.years);
+    const poner = (n: number) => escribir("oficio", { years: String(n) });
+    const enElPiso = anios <= LIMITES.aniosExperienciaMin;
+    const enElTope = anios >= LIMITES.aniosExperienciaMax;
+    return (
+      <div className={estilos.anios}>
+        <BotonPaso
+          signo="menos"
+          sobreNegro
+          aria-label="Un año menos de oficio"
+          aria-disabled={enElPiso}
+          onClick={() => !enElPiso && poner(anios - 1)}
+        />
+        <div>
+          {/* La cifra también se puede escribir. */}
+          <input
+            type="text"
+            inputMode="numeric"
+            maxLength={2}
+            aria-label="Años de oficio"
+            placeholder="—"
+            value={enElPiso ? "" : v.years}
+            onChange={(e) => escribir("oficio", { years: e.target.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "") })}
+            className={estilos.cifraEditable}
+          />
+          <p className={estilos.sub} aria-hidden>
+            años de oficio
+          </p>
+          <p className="sr-only" aria-live="polite">
+            {enElPiso ? "Años sin cargar" : plural(anios, "año de oficio", "años de oficio")}
+          </p>
+        </div>
+        <BotonPaso
+          signo="mas"
+          sobreNegro
+          aria-label="Un año más de oficio"
+          aria-disabled={enElTope}
+          onClick={() => !enElTope && poner(anios + 1)}
+        />
+      </div>
+    );
+  }
+
+  // Una falla con la parte cerrada se avisa en su tarjeta.
   const falloDe = (parte: Parte) =>
     abierta === parte
       ? null
@@ -498,63 +569,44 @@ export default function WorkerProfileForm() {
           : null;
 
   return (
-    <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-5">
-      <div className="tarjeta-compu tarjeta-compu-filas lg:col-span-8">
-        <FilasSuaves enTarjeta>
-          {PARTES.map((parte) => {
-            const { texto, falta } = renglonDe(parte, perfil);
+    <div className="flex flex-col gap-3 lg:grid lg:grid-cols-12 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-5 lg:gap-y-4">
+      <section className="flex flex-col gap-2 lg:col-span-5">
+        <h2 className={estilos.rotulo}>{perfil ? "Así te ve el comercio" : "Así te va a ver el comercio"}</h2>
+        <BloquePerfil perfil={perfil} nombre={nombre} onFoto={guardarFoto} />
+        {guardandoFoto && <p className="text-sm font-semibold text-ink-soft">Guardando tu foto…</p>}
+        {errorFoto && (
+          <p role="alert" className="break-words text-sm text-danger-text">
+            {errorFoto}
+          </p>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-2 lg:col-span-7 lg:col-start-6 lg:row-span-2 lg:row-start-1">
+        <h2 className={estilos.rotulo}>Tocá lo que quieras cambiar</h2>
+        <div className={estilos.tarjetas} data-testid="partes">
+          {TARJETAS.map((parte) => {
             const fallo = falloDe(parte);
             return (
-              <button
-                key={parte}
-                type="button"
-                aria-haspopup="dialog"
-                onClick={(e) => {
-                  // Safari no enfoca un botón al tocarlo: sin esto, al cerrar
-                  // el foco no vuelve al renglón.
-                  e.currentTarget.focus();
-                  abrir(parte);
-                }}
-                className="flex min-h-[64px] w-full items-center gap-3 py-2.5 pl-4 pr-3.5 text-left"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block text-fila font-extrabold text-ink">{TITULO_PARTE[parte]}</span>{" "}
-                  <span
-                    className={`block truncate text-sm ${falta ? "font-semibold text-ink" : "text-ink-soft"}${
-                      PRIVADAS.includes(parte) ? " ph-no-capture" : ""
-                    }`}
-                  >
-                    {texto}
-                  </span>
-                  {guardando === parte ? (
-                    <span className="block text-caption font-semibold text-ink-soft"> Guardando…</span>
-                  ) : fallo ? (
-                    <span className="block text-caption font-semibold text-danger-text"> {fallo}</span>
-                  ) : (
-                    conCambios(parte) && (
-                      <span className="block text-caption font-semibold text-danger-text"> Tenés cambios sin guardar</span>
-                    )
-                  )}
-                </span>
-                {falta && <span aria-hidden data-testid="falta" className="h-2.5 w-2.5 shrink-0 rounded-full bg-primary" />}
-                <ChevronRightIcon size={18} className="shrink-0 text-ink-mute" aria-hidden />
-              </button>
+              <TarjetaParte key={parte} parte={parte} perfil={perfil} onAbrir={() => abrir(parte)}>
+                {guardando === parte ? (
+                  <span className={`${estilos.aviso} text-ink-soft`}> Guardando…</span>
+                ) : fallo ? (
+                  <span className={`${estilos.aviso} text-danger-text`}> {fallo}</span>
+                ) : (
+                  conCambios(parte) && (
+                    <span className={`${estilos.aviso} text-danger-text`}> Tenés cambios sin guardar</span>
+                  )
+                )}
+              </TarjetaParte>
             );
           })}
-        </FilasSuaves>
-      </div>
-
-      <div className="flex flex-col gap-2 lg:col-span-4">
-        <div className="tarjeta-compu tarjeta-compu-toggle flex flex-col">
-          {/* Con el primer guardado en camino, el valor ya viajó: un toque ahora
-              se perdería al responder. */}
-          <Toggle
-            label="Disponible para tomar turnos"
-            checked={disponible}
-            onChange={cambiarDisponible}
-            disabled={creando}
-          />
         </div>
+      </section>
+
+      <div className="flex flex-col gap-2 lg:col-span-5 lg:col-start-1">
+        {/* Con el primer guardado en camino, el valor ya viajó: un toque ahora
+            se perdería al responder. */}
+        <TarjetaDisponible activa={disponible} onCambiar={cambiarDisponible} apagada={creando} />
         {!perfil && (
           <p className="text-sm text-ink-soft">
             {creando
@@ -572,7 +624,7 @@ export default function WorkerProfileForm() {
         </p>
       </div>
 
-      {/* El aviso va fuera de los renglones: dentro de un botón, un lector de
+      {/* El aviso va fuera de las tarjetas: dentro de un botón, un lector de
           pantalla puede no anunciarlo. */}
       <div role="alert" className="sr-only">
         {PARTES.map((parte) => {
@@ -585,6 +637,8 @@ export default function WorkerProfileForm() {
         abierta={abierta !== null}
         onCerrar={() => setAbierta(null)}
         titulo={abierta ? TITULO_PARTE[abierta] : undefined}
+        tiza={abierta ? TIZA[abierta] : undefined}
+        bloque={abierta && bloque(abierta)}
         ancha={abierta === "oficio"}
         onGuardar={() => abierta && void guardar(abierta)}
         pie={
